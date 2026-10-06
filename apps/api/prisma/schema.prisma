@@ -8,3 +8,395 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum Rol {
+  dueno
+  encargada
+  empacador
+  distribuidor
+  cliente
+
+  @@map("rol")
+}
+
+enum TipoMovimiento {
+  entrada
+  salida
+  ajuste
+  devolucion
+  merma
+
+  @@map("tipo_movimiento")
+}
+
+enum Origen {
+  persona
+  bot
+
+  @@map("origen")
+}
+
+enum EstadoPedido {
+  pendiente
+  facturado
+  empacado
+  en_reparto
+  entregado
+  cancelado
+
+  @@map("estado_pedido")
+}
+
+enum FormaPago {
+  contado
+  financiado
+
+  @@map("forma_pago")
+}
+
+enum EstadoFactura {
+  pendiente
+  pagada
+  anulada
+
+  @@map("estado_factura")
+}
+
+enum MedioPago {
+  efectivo
+  transferencia
+
+  @@map("medio_pago")
+}
+
+enum EstadoDevolucion {
+  pendiente
+  aprobada
+  rechazada
+
+  @@map("estado_devolucion")
+}
+
+model Usuario {
+  id             Int      @id @default(autoincrement())
+  nombre         String
+  telefono       String   @unique
+  correo         String?  @unique
+  contrasenaHash String   @map("contrasena_hash")
+  rol            Rol
+  activo         Boolean  @default(true)
+  creadoEn       DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  cliente                 Cliente?
+  precios                 Precio[]
+  movimientos             MovimientoInventario[]
+  pedidosDistribuidos     Pedido[]               @relation("PedidoDistribuidor")
+  pedidosEmpacados        Pedido[]               @relation("PedidoEmpacador")
+  pedidosCreados          Pedido[]               @relation("PedidoCreadoPor")
+  pagosRecibidos          Pago[]                 @relation("PagoRecibidoPor")
+  pagosConfirmados        Pago[]                 @relation("PagoConfirmadoPor")
+  cuadresComoDistribuidor CuadreEfectivo[]       @relation("CuadreDistribuidor")
+  cuadresRecibidos        CuadreEfectivo[]       @relation("CuadreRecibidoPor")
+  devolucionesResueltas   Devolucion[]
+
+  @@map("usuarios")
+}
+
+model Cliente {
+  id            Int      @id @default(autoincrement())
+  usuarioId     Int?     @unique @map("usuario_id")
+  nombre        String
+  telefono      String
+  direccion     String
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  pedidos Pedido[]
+
+  @@map("clientes")
+}
+
+model Categoria {
+  id            Int      @id @default(autoincrement())
+  nombre        String   @unique
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  productos Producto[]
+
+  @@map("categorias")
+}
+
+model Ubicacion {
+  id            Int      @id @default(autoincrement())
+  cuarto        String
+  caja          String
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  productos Producto[]
+
+  @@unique([cuarto, caja])
+  @@map("ubicaciones")
+}
+
+model Producto {
+  id              Int      @id @default(autoincrement())
+  codigo          String   @unique
+  nombre          String
+  descripcion     String?
+  categoriaId     Int      @map("categoria_id")
+  ubicacionId     Int?     @map("ubicacion_id")
+  manejaVariantes Boolean  @default(false) @map("maneja_variantes")
+  activo          Boolean  @default(true)
+  creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  categoria Categoria      @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
+  ubicacion Ubicacion?     @relation(fields: [ubicacionId], references: [id], onDelete: Restrict)
+  variantes Variante[]
+  fotos     ProductoFoto[]
+  precios   Precio[]
+
+  @@index([categoriaId])
+  @@index([ubicacionId])
+  @@map("productos")
+}
+
+model Variante {
+  id             Int      @id @default(autoincrement())
+  productoId     Int      @map("producto_id")
+  nombre         String
+  codigo         String?  @unique
+  stockActual    Int      @default(0) @map("stock_actual")
+  stockReservado Int      @default(0) @map("stock_reservado")
+  stockMinimo    Int      @default(0) @map("stock_minimo")
+  costoPromedio  Decimal  @default(0) @map("costo_promedio") @db.Decimal(12, 2)
+  activo         Boolean  @default(true)
+  creadoEn       DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  producto    Producto               @relation(fields: [productoId], references: [id], onDelete: Restrict)
+  fotos       ProductoFoto[]
+  movimientos MovimientoInventario[]
+  detalles    PedidoDetalle[]
+
+  @@unique([productoId, nombre])
+  @@map("variantes")
+}
+
+model ProductoFoto {
+  id            Int      @id @default(autoincrement())
+  productoId    Int      @map("producto_id")
+  varianteId    Int?     @map("variante_id")
+  url           String
+  urlMiniatura  String   @map("url_miniatura")
+  principal     Boolean  @default(false)
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  producto Producto  @relation(fields: [productoId], references: [id], onDelete: Restrict)
+  variante Variante? @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+
+  @@index([productoId])
+  @@index([varianteId])
+  @@map("producto_fotos")
+}
+
+model Precio {
+  id            Int      @id @default(autoincrement())
+  productoId    Int      @map("producto_id")
+  precio        Decimal  @db.Decimal(12, 2)
+  vigenteDesde  DateTime @map("vigente_desde") @db.Timestamptz(3)
+  usuarioId     Int      @map("usuario_id")
+  origen        Origen   @default(persona)
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  producto Producto @relation(fields: [productoId], references: [id], onDelete: Restrict)
+  usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([usuarioId])
+  @@index([productoId, vigenteDesde])
+  @@map("precios")
+}
+
+model MovimientoInventario {
+  id              Int            @id @default(autoincrement())
+  varianteId      Int            @map("variante_id")
+  usuarioId       Int            @map("usuario_id")
+  tipo            TipoMovimiento
+  cantidad        Int
+  costoUnitario   Decimal?       @map("costo_unitario") @db.Decimal(12, 2)
+  stockResultante Int            @map("stock_resultante")
+  motivo          String?
+  pedidoId        Int?           @map("pedido_id")
+  origen          Origen         @default(persona)
+  fecha           DateTime       @default(now()) @db.Timestamptz(3)
+  creadoEn        DateTime       @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime       @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  variante Variante @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  pedido   Pedido?  @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
+
+  @@index([usuarioId])
+  @@index([pedidoId])
+  @@index([varianteId, fecha])
+  @@map("movimientos_inventario")
+}
+
+model Pedido {
+  id             Int          @id @default(autoincrement())
+  numero         Int          @unique @default(autoincrement())
+  clienteId      Int          @map("cliente_id")
+  distribuidorId Int?         @map("distribuidor_id")
+  empacadorId    Int?         @map("empacador_id")
+  creadoPorId    Int          @map("creado_por")
+  estado         EstadoPedido @default(pendiente)
+  total          Decimal      @default(0) @db.Decimal(12, 2)
+  fechaEmpaque   DateTime?    @map("fecha_empaque") @db.Timestamptz(3)
+  fechaEntrega   DateTime?    @map("fecha_entrega") @db.Timestamptz(3)
+  origen         Origen       @default(persona)
+  creadoEn       DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  cliente      Cliente                @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  distribuidor Usuario?               @relation("PedidoDistribuidor", fields: [distribuidorId], references: [id], onDelete: Restrict)
+  empacador    Usuario?               @relation("PedidoEmpacador", fields: [empacadorId], references: [id], onDelete: Restrict)
+  creadoPor    Usuario                @relation("PedidoCreadoPor", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  detalles     PedidoDetalle[]
+  factura      Factura?
+  movimientos  MovimientoInventario[]
+
+  @@index([clienteId])
+  @@index([distribuidorId])
+  @@index([empacadorId])
+  @@index([creadoPorId])
+  @@index([estado])
+  @@map("pedidos")
+}
+
+model PedidoDetalle {
+  id             Int      @id @default(autoincrement())
+  pedidoId       Int      @map("pedido_id")
+  varianteId     Int      @map("variante_id")
+  cantidad       Int
+  precioUnitario Decimal  @map("precio_unitario") @db.Decimal(12, 2)
+  costoUnitario  Decimal  @map("costo_unitario") @db.Decimal(12, 2)
+  creadoEn       DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  pedido       Pedido       @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
+  variante     Variante     @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  devoluciones Devolucion[]
+
+  @@unique([pedidoId, varianteId])
+  @@index([varianteId])
+  @@map("pedido_detalles")
+}
+
+model Factura {
+  id               Int           @id @default(autoincrement())
+  numero           Int           @unique @default(autoincrement())
+  pedidoId         Int           @unique @map("pedido_id")
+  fecha            DateTime      @default(now()) @db.Timestamptz(3)
+  formaPago        FormaPago     @map("forma_pago")
+  fechaVencimiento DateTime?     @map("fecha_vencimiento") @db.Timestamptz(3)
+  total            Decimal       @db.Decimal(12, 2)
+  saldo            Decimal       @db.Decimal(12, 2)
+  estado           EstadoFactura @default(pendiente)
+  creadoEn         DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn    DateTime      @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  pedido Pedido @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
+  pagos  Pago[]
+
+  @@index([estado])
+  @@map("facturas")
+}
+
+model Pago {
+  id              Int       @id @default(autoincrement())
+  facturaId       Int       @map("factura_id")
+  monto           Decimal   @db.Decimal(12, 2)
+  medio           MedioPago
+  recibidoPorId   Int       @map("recibido_por")
+  confirmado      Boolean   @default(false)
+  confirmadoPorId Int?      @map("confirmado_por")
+  cuadreId        Int?      @map("cuadre_id")
+  origen          Origen    @default(persona)
+  fecha           DateTime  @default(now()) @db.Timestamptz(3)
+  creadoEn        DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  factura       Factura         @relation(fields: [facturaId], references: [id], onDelete: Restrict)
+  recibidoPor   Usuario         @relation("PagoRecibidoPor", fields: [recibidoPorId], references: [id], onDelete: Restrict)
+  confirmadoPor Usuario?        @relation("PagoConfirmadoPor", fields: [confirmadoPorId], references: [id], onDelete: Restrict)
+  cuadre        CuadreEfectivo? @relation(fields: [cuadreId], references: [id], onDelete: Restrict)
+
+  @@index([facturaId])
+  @@index([recibidoPorId])
+  @@index([confirmadoPorId])
+  @@index([cuadreId])
+  @@map("pagos")
+}
+
+model CuadreEfectivo {
+  id             Int      @id @default(autoincrement())
+  distribuidorId Int      @map("distribuidor_id")
+  recibidoPorId  Int      @map("recibido_por")
+  fecha          DateTime @default(now()) @db.Timestamptz(3)
+  montoEsperado  Decimal  @map("monto_esperado") @db.Decimal(12, 2)
+  montoEntregado Decimal  @map("monto_entregado") @db.Decimal(12, 2)
+  diferencia     Decimal  @db.Decimal(12, 2)
+  creadoEn       DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  distribuidor Usuario @relation("CuadreDistribuidor", fields: [distribuidorId], references: [id], onDelete: Restrict)
+  recibidoPor  Usuario @relation("CuadreRecibidoPor", fields: [recibidoPorId], references: [id], onDelete: Restrict)
+  pagos        Pago[]
+
+  @@index([distribuidorId, fecha])
+  @@index([recibidoPorId])
+  @@map("cuadres_efectivo")
+}
+
+model Devolucion {
+  id              Int              @id @default(autoincrement())
+  pedidoDetalleId Int              @map("pedido_detalle_id")
+  cantidad        Int
+  motivo          String
+  estado          EstadoDevolucion @default(pendiente)
+  montoCredito    Decimal          @default(0) @map("monto_credito") @db.Decimal(12, 2)
+  resueltoPorId   Int?             @map("resuelto_por")
+  fechaResolucion DateTime?        @map("fecha_resolucion") @db.Timestamptz(3)
+  origen          Origen           @default(persona)
+  creadoEn        DateTime         @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime         @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  pedidoDetalle PedidoDetalle    @relation(fields: [pedidoDetalleId], references: [id], onDelete: Restrict)
+  resueltoPor   Usuario?         @relation(fields: [resueltoPorId], references: [id], onDelete: Restrict)
+  fotos         DevolucionFoto[]
+
+  @@index([pedidoDetalleId])
+  @@index([resueltoPorId])
+  @@index([estado])
+  @@map("devoluciones")
+}
+
+model DevolucionFoto {
+  id            Int      @id @default(autoincrement())
+  devolucionId  Int      @map("devolucion_id")
+  url           String
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  devolucion Devolucion @relation(fields: [devolucionId], references: [id], onDelete: Restrict)
+
+  @@index([devolucionId])
+  @@map("devolucion_fotos")
+}
