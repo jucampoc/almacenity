@@ -22,7 +22,8 @@
     "prisma:studio": "prisma studio",
     "prisma:validate": "prisma validate",
     "postinstall": "prisma generate",
-    "prisma:seed": "prisma db seed"
+    "prisma:seed": "prisma db seed",
+    "prisma:reset": "prisma migrate reset --force"
   },
   "dependencies": {
     "@almacenity/tipos": "*",
