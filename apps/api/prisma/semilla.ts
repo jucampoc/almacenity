@@ -1,0 +1,335 @@
+import 'dotenv/config';
+import { hash } from 'bcryptjs';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { Prisma, PrismaClient, Rol, TipoMovimiento } from '../src/generated/prisma/client';
+
+const COSTO_HASH = 10;
+
+interface DatosUsuario {
+  nombre: string;
+  telefono: string;
+  rol: Rol;
+}
+
+interface DatosVariante {
+  nombre: string;
+  stock: number;
+  stockMinimo: number;
+  costo: number;
+}
+
+interface DatosProducto {
+  codigo: string;
+  nombre: string;
+  categoria: string;
+  ubicacion: { cuarto: string; caja: string } | null;
+  precio: number;
+  manejaVariantes: boolean;
+  variantes: DatosVariante[];
+}
+
+const USUARIOS_PRUEBA: DatosUsuario[] = [
+  { nombre: 'Encargada de prueba', telefono: '3000000001', rol: Rol.encargada },
+  { nombre: 'Empacador de prueba', telefono: '3000000002', rol: Rol.empacador },
+  { nombre: 'Distribuidor de prueba', telefono: '3000000003', rol: Rol.distribuidor },
+  { nombre: 'Cliente de prueba', telefono: '3000000004', rol: Rol.cliente },
+];
+
+const CLIENTES_SIN_USUARIO = [
+  { nombre: 'Tienda La Esquina', telefono: '3000000101', direccion: 'Calle 10 # 5-20' },
+  { nombre: 'Miscelánea El Centro', telefono: '3000000102', direccion: 'Carrera 7 # 12-45' },
+];
+
+const CATEGORIAS = ['Aseo', 'Cocina', 'Hogar'];
+
+const UBICACIONES = [
+  { cuarto: 'Cuarto 1', caja: 'Caja 1' },
+  { cuarto: 'Cuarto 1', caja: 'Caja 2' },
+  { cuarto: 'Cuarto 2', caja: 'Caja 1' },
+  { cuarto: 'Cuarto 2', caja: 'Caja 2' },
+];
+
+const NOMBRE_VARIANTE_UNICA = 'Única';
+
+const PRODUCTOS: DatosProducto[] = [
+  {
+    codigo: 'P-001',
+    nombre: 'Escoba plástica',
+    categoria: 'Aseo',
+    ubicacion: { cuarto: 'Cuarto 1', caja: 'Caja 1' },
+    precio: 9900,
+    manejaVariantes: false,
+    variantes: [{ nombre: NOMBRE_VARIANTE_UNICA, stock: 40, stockMinimo: 10, costo: 6500 }],
+  },
+  {
+    codigo: 'P-002',
+    nombre: 'Trapero de algodón',
+    categoria: 'Aseo',
+    ubicacion: { cuarto: 'Cuarto 1', caja: 'Caja 1' },
+    precio: 11000,
+    manejaVariantes: false,
+    variantes: [{ nombre: NOMBRE_VARIANTE_UNICA, stock: 3, stockMinimo: 8, costo: 7000 }],
+  },
+  {
+    codigo: 'P-003',
+    nombre: 'Olla de aluminio 20 cm',
+    categoria: 'Cocina',
+    ubicacion: { cuarto: 'Cuarto 1', caja: 'Caja 2' },
+    precio: 42000,
+    manejaVariantes: false,
+    variantes: [{ nombre: NOMBRE_VARIANTE_UNICA, stock: 15, stockMinimo: 5, costo: 28000 }],
+  },
+  {
+    codigo: 'P-004',
+    nombre: 'Juego de cubiertos x24',
+    categoria: 'Cocina',
+    ubicacion: { cuarto: 'Cuarto 2', caja: 'Caja 1' },
+    precio: 55000,
+    manejaVariantes: false,
+    variantes: [{ nombre: NOMBRE_VARIANTE_UNICA, stock: 12, stockMinimo: 4, costo: 35000 }],
+  },
+  {
+    codigo: 'P-005',
+    nombre: 'Canasta organizadora',
+    categoria: 'Hogar',
+    ubicacion: { cuarto: 'Cuarto 2', caja: 'Caja 2' },
+    precio: 15000,
+    manejaVariantes: false,
+    variantes: [{ nombre: NOMBRE_VARIANTE_UNICA, stock: 20, stockMinimo: 6, costo: 9000 }],
+  },
+  {
+    codigo: 'P-006',
+    nombre: 'Cortina de baño',
+    categoria: 'Hogar',
+    ubicacion: null,
+    precio: 19900,
+    manejaVariantes: false,
+    variantes: [{ nombre: NOMBRE_VARIANTE_UNICA, stock: 10, stockMinimo: 3, costo: 12000 }],
+  },
+  {
+    codigo: 'P-007',
+    nombre: 'Toalla de baño',
+    categoria: 'Hogar',
+    ubicacion: { cuarto: 'Cuarto 2', caja: 'Caja 1' },
+    precio: 22000,
+    manejaVariantes: true,
+    variantes: [
+      { nombre: 'Blanca', stock: 25, stockMinimo: 5, costo: 14000 },
+      { nombre: 'Azul', stock: 2, stockMinimo: 5, costo: 14000 },
+      { nombre: 'Gris', stock: 18, stockMinimo: 5, costo: 14000 },
+    ],
+  },
+  {
+    codigo: 'P-008',
+    nombre: 'Juego de vasos x6',
+    categoria: 'Cocina',
+    ubicacion: { cuarto: 'Cuarto 1', caja: 'Caja 2' },
+    precio: 18000,
+    manejaVariantes: true,
+    variantes: [
+      { nombre: 'Liso', stock: 30, stockMinimo: 4, costo: 11000 },
+      { nombre: 'Labrado', stock: 12, stockMinimo: 4, costo: 12500 },
+      { nombre: 'Color', stock: 9, stockMinimo: 4, costo: 12000 },
+    ],
+  },
+];
+
+function leerVariable(nombre: string): string {
+  const valor = process.env[nombre];
+  if (!valor) {
+    throw new Error(
+      `Falta la variable de entorno ${nombre}. Defínela en apps/api/.env (ver apps/api/.env.example).`,
+    );
+  }
+  return valor;
+}
+
+function inicioDeHoy(): Date {
+  const fecha = new Date();
+  fecha.setHours(0, 0, 0, 0);
+  return fecha;
+}
+
+async function sembrarUsuarios(
+  tx: Prisma.TransactionClient,
+  usuarios: DatosUsuario[],
+  hashes: string[],
+): Promise<Map<Rol, number>> {
+  const idsPorRol = new Map<Rol, number>();
+  for (let indice = 0; indice < usuarios.length; indice++) {
+    const datos = usuarios[indice];
+    const usuario = await tx.usuario.upsert({
+      where: { telefono: datos.telefono },
+      update: {},
+      create: {
+        nombre: datos.nombre,
+        telefono: datos.telefono,
+        rol: datos.rol,
+        contrasenaHash: hashes[indice],
+      },
+    });
+    idsPorRol.set(datos.rol, usuario.id);
+  }
+  return idsPorRol;
+}
+
+async function sembrarClientes(tx: Prisma.TransactionClient, usuarioClienteId: number) {
+  await tx.cliente.upsert({
+    where: { usuarioId: usuarioClienteId },
+    update: {},
+    create: {
+      usuarioId: usuarioClienteId,
+      nombre: 'Cliente de prueba',
+      telefono: '3000000004',
+      direccion: 'Calle 1 # 1-01',
+    },
+  });
+  for (const datos of CLIENTES_SIN_USUARIO) {
+    const existente = await tx.cliente.findFirst({
+      where: { telefono: datos.telefono, usuarioId: null },
+    });
+    if (!existente) {
+      await tx.cliente.create({ data: datos });
+    }
+  }
+}
+
+async function sembrarCatalogo(tx: Prisma.TransactionClient, encargadaId: number) {
+  const idsCategoria = new Map<string, number>();
+  for (const nombre of CATEGORIAS) {
+    const categoria = await tx.categoria.upsert({
+      where: { nombre },
+      update: {},
+      create: { nombre },
+    });
+    idsCategoria.set(nombre, categoria.id);
+  }
+
+  const idsUbicacion = new Map<string, number>();
+  for (const datos of UBICACIONES) {
+    const ubicacion = await tx.ubicacion.upsert({
+      where: { cuarto_caja: datos },
+      update: {},
+      create: datos,
+    });
+    idsUbicacion.set(`${datos.cuarto}|${datos.caja}`, ubicacion.id);
+  }
+
+  const vigenteDesde = inicioDeHoy();
+
+  for (const datos of PRODUCTOS) {
+    const ubicacionId = datos.ubicacion
+      ? idsUbicacion.get(`${datos.ubicacion.cuarto}|${datos.ubicacion.caja}`)
+      : null;
+    const producto = await tx.producto.upsert({
+      where: { codigo: datos.codigo },
+      update: {},
+      create: {
+        codigo: datos.codigo,
+        nombre: datos.nombre,
+        categoriaId: idsCategoria.get(datos.categoria) as number,
+        ubicacionId,
+        manejaVariantes: datos.manejaVariantes,
+      },
+    });
+
+    const totalPrecios = await tx.precio.count({ where: { productoId: producto.id } });
+    if (totalPrecios === 0) {
+      await tx.precio.create({
+        data: {
+          productoId: producto.id,
+          precio: datos.precio,
+          vigenteDesde,
+          usuarioId: encargadaId,
+        },
+      });
+    }
+
+    for (const datosVariante of datos.variantes) {
+      const variante = await tx.variante.upsert({
+        where: { productoId_nombre: { productoId: producto.id, nombre: datosVariante.nombre } },
+        update: {},
+        create: {
+          productoId: producto.id,
+          nombre: datosVariante.nombre,
+          stockMinimo: datosVariante.stockMinimo,
+        },
+      });
+
+      const totalMovimientos = await tx.movimientoInventario.count({
+        where: { varianteId: variante.id },
+      });
+      if (totalMovimientos === 0) {
+        const stockResultante = variante.stockActual + datosVariante.stock;
+        await tx.movimientoInventario.create({
+          data: {
+            varianteId: variante.id,
+            usuarioId: encargadaId,
+            tipo: TipoMovimiento.entrada,
+            cantidad: datosVariante.stock,
+            costoUnitario: datosVariante.costo,
+            stockResultante,
+            motivo: 'Inventario inicial',
+          },
+        });
+        await tx.variante.update({
+          where: { id: variante.id },
+          data: { stockActual: stockResultante, costoPromedio: datosVariante.costo },
+        });
+      }
+    }
+  }
+}
+
+async function imprimirResumen(prisma: PrismaClient) {
+  const conteos = {
+    usuarios: await prisma.usuario.count(),
+    clientes: await prisma.cliente.count(),
+    categorias: await prisma.categoria.count(),
+    ubicaciones: await prisma.ubicacion.count(),
+    productos: await prisma.producto.count(),
+    variantes: await prisma.variante.count(),
+    precios: await prisma.precio.count(),
+    movimientos_inventario: await prisma.movimientoInventario.count(),
+  };
+  console.log('Semilla aplicada. Registros por tabla:');
+  console.table(conteos);
+}
+
+async function sembrar() {
+  const dueno: DatosUsuario = {
+    nombre: leerVariable('SEMILLA_DUENO_NOMBRE'),
+    telefono: leerVariable('SEMILLA_DUENO_TELEFONO'),
+    rol: Rol.dueno,
+  };
+  const contrasena = leerVariable('SEMILLA_DUENO_CONTRASENA');
+  const usuarios = [dueno, ...USUARIOS_PRUEBA];
+  const hashes = await Promise.all(
+    usuarios.map(function () {
+      return hash(contrasena, COSTO_HASH);
+    }),
+  );
+
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: leerVariable('DATABASE_URL') }),
+  });
+
+  try {
+    await prisma.$transaction(
+      async function (tx) {
+        const idsPorRol = await sembrarUsuarios(tx, usuarios, hashes);
+        await sembrarClientes(tx, idsPorRol.get(Rol.cliente) as number);
+        await sembrarCatalogo(tx, idsPorRol.get(Rol.encargada) as number);
+      },
+      { timeout: 30000 },
+    );
+    await imprimirResumen(prisma);
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+sembrar().catch(function (error: unknown) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});

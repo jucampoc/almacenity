@@ -23,7 +23,8 @@
     "dev:tipos": "npm run dev -w @almacenity/tipos",
     "db:generate": "npm run prisma:generate -w @almacenity/api",
     "db:migrate": "npm run prisma:migrate -w @almacenity/api",
-    "db:studio": "npm run prisma:studio -w @almacenity/api"
+    "db:studio": "npm run prisma:studio -w @almacenity/api",
+    "db:seed": "npm run prisma:seed -w @almacenity/api"
   },
   "engines": {
     "node": ">=24.9"
