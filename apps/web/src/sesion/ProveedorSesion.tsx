@@ -1,0 +1,71 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { UsuarioSesion } from '@almacenity/tipos';
+import { alSesionExpirada } from '../api/cliente';
+import { iniciarSesion as solicitarInicioSesion, obtenerPerfil } from '../api/seguridad';
+import { borrarToken, guardarToken, leerToken } from './almacenamiento';
+import { ContextoSesion, type ValorSesion } from './contexto';
+
+interface PropiedadesProveedorSesion {
+  children: ReactNode;
+}
+
+export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
+  const [usuario, asignarUsuario] = useState<UsuarioSesion | null>(null);
+  const [cargando, asignarCargando] = useState(function () {
+    return leerToken() !== null;
+  });
+
+  const cerrarSesion = useCallback(function () {
+    borrarToken();
+    asignarUsuario(null);
+  }, []);
+
+  const iniciarSesion = useCallback(async function (telefono: string, contrasena: string) {
+    const respuesta = await solicitarInicioSesion({ telefono, contrasena });
+    guardarToken(respuesta.tokenAcceso);
+    asignarUsuario(respuesta.usuario);
+  }, []);
+
+  useEffect(
+    function () {
+      return alSesionExpirada(cerrarSesion);
+    },
+    [cerrarSesion],
+  );
+
+  useEffect(function () {
+    if (!leerToken()) {
+      return;
+    }
+    let vigente = true;
+    obtenerPerfil()
+      .then(function (perfil) {
+        if (vigente) {
+          asignarUsuario(perfil);
+        }
+      })
+      .catch(function () {
+        if (vigente) {
+          borrarToken();
+          asignarUsuario(null);
+        }
+      })
+      .finally(function () {
+        if (vigente) {
+          asignarCargando(false);
+        }
+      });
+    return function () {
+      vigente = false;
+    };
+  }, []);
+
+  const valor = useMemo<ValorSesion>(
+    function () {
+      return { usuario, cargando, iniciarSesion, cerrarSesion };
+    },
+    [usuario, cargando, iniciarSesion, cerrarSesion],
+  );
+
+  return <ContextoSesion value={valor}>{children}</ContextoSesion>;
+}

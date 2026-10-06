@@ -1,0 +1,104 @@
+import { alSesionExpirada, ErrorApi, solicitar } from './cliente';
+import { guardarToken } from '../sesion/almacenamiento';
+
+function crearRespuesta(estado: number, cuerpo: unknown): Response {
+  return new Response(JSON.stringify(cuerpo), {
+    status: estado,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+describe('solicitar', function () {
+  const fetchSimulado = vi.fn<typeof fetch>();
+
+  beforeEach(function () {
+    localStorage.clear();
+    fetchSimulado.mockReset();
+    vi.stubGlobal('fetch', fetchSimulado);
+  });
+
+  afterEach(function () {
+    vi.unstubAllGlobals();
+  });
+
+  it('antepone /api y agrega el encabezado Authorization cuando hay token', async function () {
+    guardarToken('token-de-prueba');
+    fetchSimulado.mockResolvedValue(crearRespuesta(200, { estado: 'ok' }));
+
+    const respuesta = await solicitar<{ estado: string }>('/salud');
+
+    expect(respuesta).toEqual({ estado: 'ok' });
+    const [url, inicializacion] = fetchSimulado.mock.calls[0];
+    expect(url).toBe('/api/salud');
+    expect(new Headers(inicializacion?.headers).get('Authorization')).toBe(
+      'Bearer token-de-prueba',
+    );
+  });
+
+  it('no agrega Authorization sin token y envía el cuerpo como JSON', async function () {
+    fetchSimulado.mockResolvedValue(crearRespuesta(200, {}));
+
+    await solicitar('/seguridad/iniciar-sesion', { metodo: 'POST', cuerpo: { telefono: '1' } });
+
+    const [, inicializacion] = fetchSimulado.mock.calls[0];
+    const encabezados = new Headers(inicializacion?.headers);
+    expect(encabezados.has('Authorization')).toBe(false);
+    expect(encabezados.get('Content-Type')).toBe('application/json');
+    expect(inicializacion?.method).toBe('POST');
+    expect(inicializacion?.body).toBe('{"telefono":"1"}');
+  });
+
+  it('convierte un 400 con message string[] en ErrorApi', async function () {
+    fetchSimulado.mockResolvedValue(
+      crearRespuesta(400, {
+        message: ['El teléfono es obligatorio', 'La contraseña es obligatoria'],
+        error: 'Bad Request',
+        statusCode: 400,
+      }),
+    );
+
+    const error: unknown = await solicitar('/seguridad/iniciar-sesion', {
+      metodo: 'POST',
+      cuerpo: {},
+    }).catch(function (motivo: unknown) {
+      return motivo;
+    });
+
+    expect(error).toBeInstanceOf(ErrorApi);
+    expect(error).toMatchObject({
+      estado: 400,
+      mensajes: ['El teléfono es obligatorio', 'La contraseña es obligatoria'],
+    });
+  });
+
+  it('convierte un 401 con message string en ErrorApi y dispara alSesionExpirada', async function () {
+    const manejador = vi.fn();
+    const quitarManejador = alSesionExpirada(manejador);
+    fetchSimulado.mockResolvedValue(
+      crearRespuesta(401, { message: 'Unauthorized', statusCode: 401 }),
+    );
+
+    const error: unknown = await solicitar('/seguridad/perfil').catch(function (motivo: unknown) {
+      return motivo;
+    });
+
+    expect(error).toBeInstanceOf(ErrorApi);
+    expect(error).toMatchObject({ estado: 401, mensajes: ['Unauthorized'] });
+    expect(manejador).toHaveBeenCalledTimes(1);
+    quitarManejador();
+  });
+
+  it('no dispara alSesionExpirada con un 401 de iniciar-sesion', async function () {
+    const manejador = vi.fn();
+    const quitarManejador = alSesionExpirada(manejador);
+    fetchSimulado.mockResolvedValue(
+      crearRespuesta(401, { message: 'Credenciales inválidas', statusCode: 401 }),
+    );
+
+    await expect(
+      solicitar('/seguridad/iniciar-sesion', { metodo: 'POST', cuerpo: {} }),
+    ).rejects.toMatchObject({ estado: 401, mensajes: ['Credenciales inválidas'] });
+    expect(manejador).not.toHaveBeenCalled();
+    quitarManejador();
+  });
+});
