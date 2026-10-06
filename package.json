@@ -26,7 +26,8 @@
     "db:studio": "npm run prisma:studio -w @almacenity/api",
     "db:seed": "npm run prisma:seed -w @almacenity/api",
     "db:reset": "npm run prisma:reset -w @almacenity/api && npm run db:seed",
-    "preview:web": "npm run preview -w @almacenity/web"
+    "preview:web": "npm run preview -w @almacenity/web",
+    "db:deploy": "npm run prisma:deploy -w @almacenity/api"
   },
   "engines": {
     "node": ">=24.9"
