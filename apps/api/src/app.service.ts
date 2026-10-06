@@ -1,8 +1,22 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { PrismaService } from './prisma/prisma.service';
+
+export interface RespuestaSalud {
+  estado: 'ok';
+  baseDatos: 'conectada';
+  fecha: string;
+}
 
 @Injectable()
 export class AppService {
-  getHello(): string {
-    return 'Hello World!';
+  constructor(private readonly prisma: PrismaService) {}
+
+  async consultarSalud(): Promise<RespuestaSalud> {
+    try {
+      await this.prisma.$queryRaw`SELECT 1`;
+    } catch {
+      throw new ServiceUnavailableException({ estado: 'error', baseDatos: 'desconectada' });
+    }
+    return { estado: 'ok', baseDatos: 'conectada', fecha: new Date().toISOString() };
   }
 }
