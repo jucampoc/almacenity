@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_PIPE } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { crearExcepcionValidacion } from './comun/validacion/excepcion-validacion';
 import { FinanzasModule } from './finanzas/finanzas.module';
 import { InventarioModule } from './inventario/inventario.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -27,6 +28,8 @@ import { VentasModule } from './ventas/ventas.module';
         whitelist: true,
         forbidNonWhitelisted: true,
         transform: true,
+        stopAtFirstError: true,
+        exceptionFactory: crearExcepcionValidacion,
       }),
     },
   ],
