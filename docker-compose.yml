@@ -1,0 +1,21 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: almacenity-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: almacenity
+      POSTGRES_PASSWORD: almacenity
+      POSTGRES_DB: almacenity
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - almacenity_datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U almacenity -d almacenity']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  almacenity_datos:
