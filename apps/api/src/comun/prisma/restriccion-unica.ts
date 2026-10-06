@@ -9,6 +9,11 @@ interface MetaErrorAdaptador {
   driverAdapterError?: { cause?: CausaErrorAdaptador };
 }
 
+export interface RestriccionUnica {
+  tabla: string | null;
+  campos: string[];
+}
+
 const CODIGO_RESTRICCION_UNICA = 'P2002';
 const SUFIJO_INDICE_UNICO = '_key';
 
@@ -23,7 +28,7 @@ function camposDesdeIndice(indice: string, tabla: string | undefined): string {
   return nombre;
 }
 
-export function camposRestriccionUnica(error: unknown): string[] | null {
+export function restriccionUnica(error: unknown): RestriccionUnica | null {
   if (
     !(error instanceof Prisma.PrismaClientKnownRequestError) ||
     error.code !== CODIGO_RESTRICCION_UNICA
@@ -31,12 +36,21 @@ export function camposRestriccionUnica(error: unknown): string[] | null {
     return null;
   }
   const causa = (error.meta as MetaErrorAdaptador | undefined)?.driverAdapterError?.cause;
+  const tabla = causa?.table ?? null;
   const restriccion = causa?.constraint;
   if (restriccion?.fields) {
-    return restriccion.fields;
+    return { tabla, campos: restriccion.fields };
   }
   if (restriccion?.index) {
-    return [camposDesdeIndice(restriccion.index, causa?.table)];
+    return { tabla, campos: [camposDesdeIndice(restriccion.index, causa?.table)] };
   }
-  return [];
+  return { tabla, campos: [] };
+}
+
+export function violaRestriccionUnica(
+  restriccion: RestriccionUnica | null,
+  tabla: string,
+  campo: string,
+): boolean {
+  return restriccion !== null && restriccion.tabla === tabla && restriccion.campos.includes(campo);
 }

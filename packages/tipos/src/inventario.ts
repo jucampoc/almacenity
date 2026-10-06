@@ -1,0 +1,77 @@
+export const NOMBRE_VARIANTE_UNICA = 'Única';
+
+export interface Categoria {
+  id: number;
+  nombre: string;
+}
+
+export interface UbicacionResumen {
+  id: number;
+  cuarto: string;
+  caja: string;
+}
+
+export interface VarianteResumen {
+  id: number;
+  nombre: string;
+  codigo: string | null;
+  stockActual: number;
+  stockReservado: number;
+  stockDisponible: number;
+  stockMinimo: number;
+  costoPromedio: number;
+  activo: boolean;
+}
+
+export interface ProductoResumen {
+  id: number;
+  codigo: string;
+  nombre: string;
+  categoria: Categoria;
+  ubicacion: UbicacionResumen | null;
+  precioVigente: number | null;
+  manejaVariantes: boolean;
+  activo: boolean;
+  stockDisponibleTotal: number;
+  bajoMinimo: boolean;
+}
+
+export interface ProductoDetalle extends ProductoResumen {
+  descripcion: string | null;
+  variantes: VarianteResumen[];
+  creadoEn: string;
+}
+
+export interface FiltroProductos {
+  busqueda?: string;
+  categoriaId?: number;
+  activo?: boolean;
+}
+
+export interface SolicitudVarianteNueva {
+  nombre?: string;
+  codigo?: string;
+  costo: number;
+  stockMinimo: number;
+}
+
+export interface SolicitudCrearProducto {
+  codigo: string;
+  nombre: string;
+  descripcion?: string;
+  categoriaId: number;
+  precio: number;
+  manejaVariantes: boolean;
+  variantes: SolicitudVarianteNueva[];
+}
+
+export interface SolicitudActualizarProducto {
+  nombre?: string;
+  descripcion?: string | null;
+  categoriaId?: number;
+  activo?: boolean;
+}
+
+export interface SolicitudCrearCategoria {
+  nombre: string;
+}

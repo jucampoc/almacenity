@@ -1,5 +1,5 @@
 import { Prisma } from '../../generated/prisma/client';
-import { camposRestriccionUnica } from './restriccion-unica';
+import { restriccionUnica, violaRestriccionUnica } from './restriccion-unica';
 
 function crearErrorPrisma(code: string, meta: Record<string, unknown>) {
   return new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
@@ -9,50 +9,69 @@ function crearErrorPrisma(code: string, meta: Record<string, unknown>) {
   });
 }
 
-function metaAdaptador(constraint: Record<string, unknown>) {
+function metaAdaptador(tabla: string, constraint: Record<string, unknown>) {
   return {
     driverAdapterError: {
       name: 'DriverAdapterError',
       cause: {
         originalCode: '23505',
-        originalMessage: 'duplicate key value violates unique constraint "usuarios_telefono_key"',
+        originalMessage: 'duplicate key value violates unique constraint',
         kind: 'UniqueConstraintViolation',
         constraint,
-        table: 'usuarios',
+        table: tabla,
       },
     },
-    modelName: 'Usuario',
+    modelName: 'Modelo',
   };
 }
 
-describe('camposRestriccionUnica', function () {
-  it('extrae el campo del índice con la forma real de Prisma 7 y el adapter de PostgreSQL', function () {
-    const error = crearErrorPrisma('P2002', metaAdaptador({ index: 'usuarios_telefono_key' }));
+describe('restriccionUnica', function () {
+  it.each([
+    ['usuarios', 'usuarios_telefono_key', ['telefono']],
+    ['usuarios', 'usuarios_correo_key', ['correo']],
+    ['productos', 'productos_codigo_key', ['codigo']],
+    ['variantes', 'variantes_codigo_key', ['codigo']],
+    ['categorias', 'categorias_nombre_key', ['nombre']],
+    ['variantes', 'variantes_producto_id_nombre_key', ['producto_id_nombre']],
+  ])(
+    'en %s con el índice %s devuelve la tabla y los campos',
+    function (tabla: string, indice: string, campos: string[]) {
+      const error = crearErrorPrisma('P2002', metaAdaptador(tabla, { index: indice }));
 
-    expect(camposRestriccionUnica(error)).toEqual(['telefono']);
-  });
-
-  it('extrae el campo correo', function () {
-    const error = crearErrorPrisma('P2002', metaAdaptador({ index: 'usuarios_correo_key' }));
-
-    expect(camposRestriccionUnica(error)).toEqual(['correo']);
-  });
+      expect(restriccionUnica(error)).toEqual({ tabla, campos });
+    },
+  );
 
   it('usa la lista de campos cuando el adaptador la entrega', function () {
-    const error = crearErrorPrisma('P2002', metaAdaptador({ fields: ['cuarto', 'caja'] }));
+    const error = crearErrorPrisma(
+      'P2002',
+      metaAdaptador('ubicaciones', { fields: ['cuarto', 'caja'] }),
+    );
 
-    expect(camposRestriccionUnica(error)).toEqual(['cuarto', 'caja']);
+    expect(restriccionUnica(error)).toEqual({ tabla: 'ubicaciones', campos: ['cuarto', 'caja'] });
   });
 
-  it('devuelve una lista vacía si el P2002 no identifica la restricción', function () {
-    expect(camposRestriccionUnica(crearErrorPrisma('P2002', {}))).toEqual([]);
+  it('devuelve tabla null y campos vacíos si el P2002 no identifica la restricción', function () {
+    expect(restriccionUnica(crearErrorPrisma('P2002', {}))).toEqual({ tabla: null, campos: [] });
   });
 
   it('devuelve null con otro código de Prisma', function () {
-    expect(camposRestriccionUnica(crearErrorPrisma('P2025', {}))).toBeNull();
+    expect(restriccionUnica(crearErrorPrisma('P2025', {}))).toBeNull();
   });
 
   it('devuelve null con un error que no es de Prisma', function () {
-    expect(camposRestriccionUnica(new Error('otro error'))).toBeNull();
+    expect(restriccionUnica(new Error('otro error'))).toBeNull();
+  });
+});
+
+describe('violaRestriccionUnica', function () {
+  it('distingue el código de productos del de variantes', function () {
+    const producto = restriccionUnica(
+      crearErrorPrisma('P2002', metaAdaptador('productos', { index: 'productos_codigo_key' })),
+    );
+
+    expect(violaRestriccionUnica(producto, 'productos', 'codigo')).toBe(true);
+    expect(violaRestriccionUnica(producto, 'variantes', 'codigo')).toBe(false);
+    expect(violaRestriccionUnica(null, 'productos', 'codigo')).toBe(false);
   });
 });

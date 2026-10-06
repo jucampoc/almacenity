@@ -1,16 +1,4 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  ParseIntPipe,
-  Patch,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { Publico } from '../comun/decoradores/publico.decorator';
 import type {
   CargaToken,
@@ -19,6 +7,7 @@ import type {
   UsuarioSesion,
 } from '@almacenity/tipos';
 import { Roles } from '../comun/decoradores/roles.decorator';
+import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto';
 import { CrearUsuarioDto } from './dto/crear-usuario.dto';
@@ -26,12 +15,6 @@ import { IniciarSesionDto } from './dto/iniciar-sesion.dto';
 import { ListarUsuariosDto } from './dto/listar-usuarios.dto';
 import { RestablecerContrasenaDto } from './dto/restablecer-contrasena.dto';
 import { SeguridadService } from './seguridad.service';
-
-const VALIDAR_ID = new ParseIntPipe({
-  exceptionFactory: function () {
-    return new BadRequestException(['El id debe ser un número entero']);
-  },
-});
 
 @Controller('seguridad')
 export class SeguridadController {

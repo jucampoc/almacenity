@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { hash } from 'bcryptjs';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { NOMBRE_VARIANTE_UNICA } from '@almacenity/tipos';
 import { Prisma, PrismaClient, Rol, TipoMovimiento } from '../src/generated/prisma/client';
 
 const COSTO_HASH = 10;
@@ -48,8 +49,6 @@ const UBICACIONES = [
   { cuarto: 'Cuarto 2', caja: 'Caja 1' },
   { cuarto: 'Cuarto 2', caja: 'Caja 2' },
 ];
-
-const NOMBRE_VARIANTE_UNICA = 'Única';
 
 const PRODUCTOS: DatosProducto[] = [
   {

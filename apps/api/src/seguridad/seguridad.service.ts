@@ -20,7 +20,7 @@ import type {
 } from '@almacenity/tipos';
 import type { Usuario } from '../generated/prisma/client';
 import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
-import { camposRestriccionUnica } from '../comun/prisma/restriccion-unica';
+import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { SeguridadRepository } from './seguridad.repository';
 
 const HASH_SIMULADO = '$2b$10$mEAl1vy8yY9Yzadfaq944.kFrkIovhk/qCgDQTskVB722i/UCG.Ai';
@@ -37,11 +37,11 @@ async function convertirConflicto<T>(operacion: Promise<T>): Promise<T> {
   try {
     return await operacion;
   } catch (error) {
-    const campos = camposRestriccionUnica(error);
-    if (campos?.includes('correo')) {
+    const restriccion = restriccionUnica(error);
+    if (violaRestriccionUnica(restriccion, 'usuarios', 'correo')) {
       throw new ConflictException(MENSAJE_CORREO_REPETIDO);
     }
-    if (campos?.includes('telefono')) {
+    if (violaRestriccionUnica(restriccion, 'usuarios', 'telefono')) {
       throw new ConflictException(MENSAJE_TELEFONO_REPETIDO);
     }
     throw error;

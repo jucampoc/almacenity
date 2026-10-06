@@ -1,7 +1,135 @@
 import { Injectable } from '@nestjs/common';
+import type { FiltroProductos } from '@almacenity/tipos';
+import { Categoria, Origen, Prisma, Producto, Variante } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+
+function inclusionProducto(ahora: Date) {
+  return {
+    categoria: true,
+    ubicacion: true,
+    variantes: { orderBy: { id: 'asc' } },
+    precios: {
+      where: { vigenteDesde: { lte: ahora } },
+      orderBy: [{ vigenteDesde: 'desc' }, { id: 'desc' }],
+      take: 1,
+    },
+  } satisfies Prisma.ProductoInclude;
+}
+
+export type ProductoConRelaciones = Prisma.ProductoGetPayload<{
+  include: ReturnType<typeof inclusionProducto>;
+}>;
+
+export interface DatosVarianteNueva {
+  nombre: string;
+  codigo: string | null;
+  costo: number;
+  stockMinimo: number;
+}
+
+export interface DatosProductoNuevo {
+  codigo: string;
+  nombre: string;
+  descripcion: string | null;
+  categoriaId: number;
+  manejaVariantes: boolean;
+  precio: number;
+  usuarioId: number;
+  variantes: DatosVarianteNueva[];
+}
+
+export interface CambiosProducto {
+  nombre?: string;
+  descripcion?: string | null;
+  categoriaId?: number;
+  activo?: boolean;
+}
 
 @Injectable()
 export class InventarioRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  listarCategorias(): Promise<Categoria[]> {
+    return this.prisma.categoria.findMany({ orderBy: { nombre: 'asc' } });
+  }
+
+  buscarCategoriaPorId(id: number): Promise<Categoria | null> {
+    return this.prisma.categoria.findUnique({ where: { id } });
+  }
+
+  buscarCategoriaPorNombre(nombre: string): Promise<Categoria | null> {
+    return this.prisma.categoria.findFirst({
+      where: { nombre: { equals: nombre, mode: 'insensitive' } },
+    });
+  }
+
+  crearCategoria(nombre: string): Promise<Categoria> {
+    return this.prisma.categoria.create({ data: { nombre } });
+  }
+
+  listarProductos(filtro: FiltroProductos, ahora: Date): Promise<ProductoConRelaciones[]> {
+    const busqueda = filtro.busqueda;
+    return this.prisma.producto.findMany({
+      where: {
+        categoriaId: filtro.categoriaId,
+        activo: filtro.activo,
+        OR: busqueda
+          ? [
+              { nombre: { contains: busqueda, mode: 'insensitive' } },
+              { codigo: { contains: busqueda, mode: 'insensitive' } },
+              { variantes: { some: { codigo: { contains: busqueda, mode: 'insensitive' } } } },
+            ]
+          : undefined,
+      },
+      include: inclusionProducto(ahora),
+      orderBy: { nombre: 'asc' },
+    });
+  }
+
+  buscarProductoPorId(id: number, ahora: Date): Promise<ProductoConRelaciones | null> {
+    return this.prisma.producto.findUnique({ where: { id }, include: inclusionProducto(ahora) });
+  }
+
+  buscarProductoPorCodigo(codigo: string): Promise<Producto | null> {
+    return this.prisma.producto.findUnique({ where: { codigo } });
+  }
+
+  buscarVariantesPorCodigos(codigos: string[]): Promise<Variante[]> {
+    return this.prisma.variante.findMany({ where: { codigo: { in: codigos } } });
+  }
+
+  crearProducto(datos: DatosProductoNuevo, ahora: Date): Promise<ProductoConRelaciones> {
+    return this.prisma.producto.create({
+      data: {
+        codigo: datos.codigo,
+        nombre: datos.nombre,
+        descripcion: datos.descripcion,
+        categoriaId: datos.categoriaId,
+        manejaVariantes: datos.manejaVariantes,
+        variantes: {
+          create: datos.variantes.map(function (variante) {
+            return {
+              nombre: variante.nombre,
+              codigo: variante.codigo,
+              stockMinimo: variante.stockMinimo,
+              costoPromedio: variante.costo,
+            };
+          }),
+        },
+        precios: {
+          create: {
+            precio: datos.precio,
+            vigenteDesde: ahora,
+            usuarioId: datos.usuarioId,
+            origen: Origen.persona,
+          },
+        },
+      },
+      include: inclusionProducto(ahora),
+    });
+  }
+
+  actualizarProducto(id: number, cambios: CambiosProducto): Promise<Producto> {
+    return this.prisma.producto.update({ where: { id }, data: cambios });
+  }
 }
