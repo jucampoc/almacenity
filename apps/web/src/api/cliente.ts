@@ -18,6 +18,10 @@ export class ErrorApi extends Error {
   }
 }
 
+export function mensajesDeError(error: unknown): string[] {
+  return error instanceof ErrorApi ? error.mensajes : [MENSAJE_SIN_CONEXION];
+}
+
 export interface OpcionesSolicitud {
   metodo?: string;
   cuerpo?: unknown;

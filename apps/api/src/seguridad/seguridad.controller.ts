@@ -56,6 +56,12 @@ export class SeguridadController {
   }
 
   @Roles('dueno')
+  @Get('usuarios/:id')
+  obtenerUsuario(@Param('id', VALIDAR_ID) id: number): Promise<UsuarioResumen> {
+    return this.servicio.obtenerUsuario(id);
+  }
+
+  @Roles('dueno')
   @Post('usuarios')
   crearUsuario(@Body() solicitud: CrearUsuarioDto): Promise<UsuarioResumen> {
     return this.servicio.crearUsuario(solicitud);

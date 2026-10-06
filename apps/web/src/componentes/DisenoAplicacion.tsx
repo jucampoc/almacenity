@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
-import { ETIQUETAS_ROL, seccionesPorRol, type Seccion } from '../rutas/secciones';
+import { seccionesPorRol, type Seccion } from '../rutas/secciones';
+import { ETIQUETAS_ROL } from '../sesion/etiquetasRol';
 import { useSesion } from '../sesion/useSesion';
 
 const ID_MENU_MOVIL = 'menu-movil';

@@ -1,9 +1,18 @@
+import { createElement, type ReactElement } from 'react';
 import type { Rol } from '@almacenity/tipos';
+import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
+import { PaginaUsuarios } from '../paginas/usuarios/PaginaUsuarios';
+
+export interface PaginaSeccion {
+  ruta?: string;
+  elemento: ReactElement;
+}
 
 export interface Seccion {
   ruta: string;
   etiqueta: string;
   roles: Rol[];
+  paginas?: PaginaSeccion[];
 }
 
 export const SECCIONES: Seccion[] = [
@@ -20,17 +29,18 @@ export const SECCIONES: Seccion[] = [
   { ruta: '/cobros', etiqueta: 'Cobros', roles: ['distribuidor'] },
   { ruta: '/mis-pedidos', etiqueta: 'Mis pedidos', roles: ['cliente'] },
   { ruta: '/reportes', etiqueta: 'Reportes', roles: ['dueno'] },
-  { ruta: '/usuarios', etiqueta: 'Usuarios', roles: ['dueno'] },
+  {
+    ruta: '/usuarios',
+    etiqueta: 'Usuarios',
+    roles: ['dueno'],
+    paginas: [
+      { elemento: createElement(PaginaUsuarios) },
+      { ruta: 'nuevo', elemento: createElement(PaginaEnConstruccion, { titulo: 'Nuevo usuario' }) },
+      { ruta: ':id', elemento: createElement(PaginaEnConstruccion, { titulo: 'Editar usuario' }) },
+    ],
+  },
   { ruta: '/auditoria', etiqueta: 'Auditoría', roles: ['dueno'] },
 ];
-
-export const ETIQUETAS_ROL: Record<Rol, string> = {
-  dueno: 'Dueño',
-  encargada: 'Encargada',
-  empacador: 'Empacador',
-  distribuidor: 'Distribuidor',
-  cliente: 'Cliente',
-};
 
 export function seccionesPorRol(rol: Rol): Seccion[] {
   if (rol === 'dueno') {

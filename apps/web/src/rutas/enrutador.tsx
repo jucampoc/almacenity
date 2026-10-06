@@ -6,12 +6,23 @@ import { PaginaInicio } from '../paginas/PaginaInicio';
 import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
 import { PaginaSinPermiso } from '../paginas/PaginaSinPermiso';
 import { RutaProtegida } from './RutaProtegida';
-import { SECCIONES } from './secciones';
+import { SECCIONES, type PaginaSeccion, type Seccion } from './secciones';
+
+function rutasDePaginas(seccion: Seccion): RouteObject[] {
+  const paginas: PaginaSeccion[] = seccion.paginas ?? [
+    { elemento: <PaginaEnConstruccion titulo={seccion.etiqueta} /> },
+  ];
+  return paginas.map(function (pagina) {
+    return pagina.ruta
+      ? { path: pagina.ruta, element: pagina.elemento }
+      : { index: true, element: pagina.elemento };
+  });
+}
 
 const rutasDeSecciones: RouteObject[] = SECCIONES.map(function (seccion) {
   return {
     element: <RutaProtegida roles={seccion.roles} />,
-    children: [{ path: seccion.ruta, element: <PaginaEnConstruccion titulo={seccion.etiqueta} /> }],
+    children: [{ path: seccion.ruta, children: rutasDePaginas(seccion) }],
   };
 });
 

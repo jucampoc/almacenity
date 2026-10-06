@@ -116,6 +116,14 @@ describe('Usuarios (e2e)', function () {
       ]);
     });
 
+    it('obtiene un usuario por id y responde 404 si no existe', async function () {
+      const respuesta = await comoDueno('get', `/seguridad/usuarios/${idDueno}`).expect(200);
+
+      expect(respuesta.body).toMatchObject({ id: idDueno, rol: 'dueno', telefono: TELEFONO_DUENO });
+      expect(respuesta.text).not.toContain('contrasena');
+      await comoDueno('get', '/seguridad/usuarios/999999').expect(404);
+    });
+
     it('filtra por rol', async function () {
       const respuesta = await comoDueno('get', '/seguridad/usuarios?rol=cliente').expect(200);
       const usuarios = respuesta.body as UsuarioResumen[];
@@ -395,6 +403,7 @@ describe('Usuarios (e2e)', function () {
   describe('acceso de la encargada', function () {
     it.each([
       ['get', '/seguridad/usuarios'],
+      ['get', '/seguridad/usuarios/1'],
       ['post', '/seguridad/usuarios'],
       ['patch', '/seguridad/usuarios/1'],
       ['put', '/seguridad/usuarios/1/contrasena'],

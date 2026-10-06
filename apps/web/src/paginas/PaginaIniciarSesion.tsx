@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { ErrorApi, MENSAJE_SIN_CONEXION } from '../api/cliente';
+import { mensajesDeError } from '../api/cliente';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
 import type { EstadoInicioSesion } from '../rutas/navegacion';
 import { useSesion } from '../sesion/useSesion';
@@ -31,7 +31,7 @@ export function PaginaIniciarSesion() {
       await iniciarSesion(telefono, contrasena);
       navegar(origen, { replace: true });
     } catch (error) {
-      asignarErrores(error instanceof ErrorApi ? error.mensajes : [MENSAJE_SIN_CONEXION]);
+      asignarErrores(mensajesDeError(error));
       asignarEnviando(false);
     }
   }

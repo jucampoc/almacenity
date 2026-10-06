@@ -1,6 +1,8 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
+import { clienteConsultas } from './api/consultas';
 import { registrarTrabajadorServicio } from './pwa/registrar';
 import { enrutador } from './rutas/enrutador';
 import { ProveedorSesion } from './sesion/ProveedorSesion';
@@ -10,8 +12,10 @@ registrarTrabajadorServicio();
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
-    <ProveedorSesion>
-      <RouterProvider router={enrutador} />
-    </ProveedorSesion>
+    <QueryClientProvider client={clienteConsultas}>
+      <ProveedorSesion>
+        <RouterProvider router={enrutador} />
+      </ProveedorSesion>
+    </QueryClientProvider>
   </StrictMode>,
 );

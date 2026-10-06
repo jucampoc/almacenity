@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { iniciarSesion, obtenerPerfil } from '../api/seguridad';
@@ -31,15 +32,25 @@ function ConsumidorSesion() {
       >
         Entrar
       </button>
+      <button
+        type="button"
+        onClick={function () {
+          sesion.cerrarSesion();
+        }}
+      >
+        Salir
+      </button>
     </div>
   );
 }
 
-function renderizar() {
+function renderizar(clienteConsultas: QueryClient = new QueryClient()) {
   return render(
-    <ProveedorSesion>
-      <ConsumidorSesion />
-    </ProveedorSesion>,
+    <QueryClientProvider client={clienteConsultas}>
+      <ProveedorSesion>
+        <ConsumidorSesion />
+      </ProveedorSesion>
+    </QueryClientProvider>,
   );
 }
 
@@ -93,5 +104,21 @@ describe('ProveedorSesion', function () {
       contrasena: 'clave',
     });
     expect(leerToken()).toBe('token-nuevo');
+  });
+
+  it('cerrar sesión limpia la caché de consultas', async function () {
+    guardarToken('token-valido');
+    obtenerPerfilSimulado.mockResolvedValue({ id: 1, nombre: 'Dueño', rol: 'dueno' });
+    const clienteConsultas = new QueryClient();
+    clienteConsultas.setQueryData(['usuarios', 'lista', {}], [{ id: 2 }]);
+    renderizar(clienteConsultas);
+    await screen.findByText('Dueño (dueno)');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Salir' }));
+
+    expect(await screen.findByText('Sin sesión')).toBeInTheDocument();
+    expect(clienteConsultas.getQueryData(['usuarios', 'lista', {}])).toBeUndefined();
+    expect(clienteConsultas.getQueryCache().getAll()).toHaveLength(0);
+    expect(leerToken()).toBeNull();
   });
 });

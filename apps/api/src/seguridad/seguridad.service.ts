@@ -102,6 +102,10 @@ export class SeguridadService {
     return usuarios.map(aResumen);
   }
 
+  async obtenerUsuario(id: number): Promise<UsuarioResumen> {
+    return aResumen(await this.obtenerUsuarioExistente(id));
+  }
+
   async crearUsuario(solicitud: SolicitudCrearUsuario): Promise<UsuarioResumen> {
     const correo = solicitud.correo ? normalizarCorreo(solicitud.correo) : null;
     await this.verificarTelefonoDisponible(solicitud.telefono);

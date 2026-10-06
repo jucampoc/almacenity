@@ -106,6 +106,29 @@ describe('SeguridadService (usuarios)', function () {
     });
   });
 
+  describe('obtenerUsuario', function () {
+    it('devuelve el resumen sin contrasenaHash', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(2, 'encargada'));
+
+      const usuario = await servicio.obtenerUsuario(2);
+
+      expect(usuario).toMatchObject({
+        id: 2,
+        rol: 'encargada',
+        creadoEn: '2026-10-01T12:00:00.000Z',
+      });
+      expect(JSON.stringify(usuario)).not.toContain('contrasena');
+    });
+
+    it('responde 404 si el usuario no existe', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(null);
+
+      await expect(servicio.obtenerUsuario(99)).rejects.toThrow(
+        new NotFoundException('El usuario no existe'),
+      );
+    });
+  });
+
   describe('crearUsuario', function () {
     const solicitud = {
       nombre: 'Nuevo',

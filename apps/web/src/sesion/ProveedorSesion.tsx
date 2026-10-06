@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { UsuarioSesion } from '@almacenity/tipos';
 import { alSesionExpirada } from '../api/cliente';
@@ -10,15 +11,20 @@ interface PropiedadesProveedorSesion {
 }
 
 export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
+  const clienteConsultas = useQueryClient();
   const [usuario, asignarUsuario] = useState<UsuarioSesion | null>(null);
   const [cargando, asignarCargando] = useState(function () {
     return leerToken() !== null;
   });
 
-  const cerrarSesion = useCallback(function () {
-    borrarToken();
-    asignarUsuario(null);
-  }, []);
+  const cerrarSesion = useCallback(
+    function () {
+      borrarToken();
+      asignarUsuario(null);
+      clienteConsultas.clear();
+    },
+    [clienteConsultas],
+  );
 
   const iniciarSesion = useCallback(async function (telefono: string, contrasena: string) {
     const respuesta = await solicitarInicioSesion({ telefono, contrasena });

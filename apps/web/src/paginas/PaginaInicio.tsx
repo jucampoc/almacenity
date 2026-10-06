@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
-import { ETIQUETAS_ROL, seccionesPorRol } from '../rutas/secciones';
+import { seccionesPorRol } from '../rutas/secciones';
+import { ETIQUETAS_ROL } from '../sesion/etiquetasRol';
 import { useSesion } from '../sesion/useSesion';
 
 export function PaginaInicio() {
