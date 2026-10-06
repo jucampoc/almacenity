@@ -35,7 +35,7 @@ const USUARIOS: UsuarioResumen[] = [
   },
 ];
 
-function renderizar(ruta = '/usuarios') {
+function renderizar(ruta: string | { pathname: string; state: unknown } = '/usuarios') {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const enrutador = createMemoryRouter(
     [
@@ -155,5 +155,23 @@ describe('PaginaUsuarios', function () {
     await userEvent.click(screen.getByRole('link', { name: 'Nuevo usuario' }));
 
     expect(await screen.findByText('Formulario nuevo')).toBeInTheDocument();
+  });
+
+  it('muestra el aviso recibido una sola vez y lo quita del historial', async function () {
+    const enrutador = renderizar({ pathname: '/usuarios', state: { aviso: 'Usuario creado' } });
+
+    expect(await screen.findByText('Usuario creado')).toBeInTheDocument();
+    await waitFor(function () {
+      expect(enrutador.state.location.state).toBeNull();
+    });
+    expect(enrutador.state.location.pathname).toBe('/usuarios');
+  });
+
+  it('no muestra aviso si se llega sin estado, como al recargar', async function () {
+    renderizar();
+
+    await screen.findByRole('table');
+
+    expect(screen.queryByText('Usuario creado')).not.toBeInTheDocument();
   });
 });

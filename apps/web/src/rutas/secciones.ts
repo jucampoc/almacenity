@@ -1,6 +1,7 @@
 import { createElement, type ReactElement } from 'react';
 import type { Rol } from '@almacenity/tipos';
-import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
+import { PaginaEditarUsuario } from '../paginas/usuarios/PaginaEditarUsuario';
+import { PaginaNuevoUsuario } from '../paginas/usuarios/PaginaNuevoUsuario';
 import { PaginaUsuarios } from '../paginas/usuarios/PaginaUsuarios';
 
 export interface PaginaSeccion {
@@ -35,8 +36,8 @@ export const SECCIONES: Seccion[] = [
     roles: ['dueno'],
     paginas: [
       { elemento: createElement(PaginaUsuarios) },
-      { ruta: 'nuevo', elemento: createElement(PaginaEnConstruccion, { titulo: 'Nuevo usuario' }) },
-      { ruta: ':id', elemento: createElement(PaginaEnConstruccion, { titulo: 'Editar usuario' }) },
+      { ruta: 'nuevo', elemento: createElement(PaginaNuevoUsuario) },
+      { ruta: ':id', elemento: createElement(PaginaEditarUsuario) },
     ],
   },
   { ruta: '/auditoria', etiqueta: 'Auditoría', roles: ['dueno'] },

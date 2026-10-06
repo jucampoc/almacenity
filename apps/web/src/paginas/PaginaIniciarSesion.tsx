@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { mensajesDeError } from '../api/cliente';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
+import { CampoTexto } from '../componentes/formulario/CampoTexto';
+import { ErroresApi } from '../componentes/formulario/ErroresApi';
+import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
 import type { EstadoInicioSesion } from '../rutas/navegacion';
 import { useSesion } from '../sesion/useSesion';
 
@@ -12,7 +14,7 @@ export function PaginaIniciarSesion() {
   const [telefono, asignarTelefono] = useState('');
   const [contrasena, asignarContrasena] = useState('');
   const [enviando, asignarEnviando] = useState(false);
-  const [errores, asignarErrores] = useState<string[]>([]);
+  const [error, asignarError] = useState<unknown>(null);
 
   const origen = (ubicacion.state as EstadoInicioSesion | null)?.origen ?? '/';
 
@@ -25,13 +27,13 @@ export function PaginaIniciarSesion() {
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    asignarErrores([]);
+    asignarError(null);
     asignarEnviando(true);
     try {
       await iniciarSesion(telefono, contrasena);
       navegar(origen, { replace: true });
-    } catch (error) {
-      asignarErrores(mensajesDeError(error));
+    } catch (motivo) {
+      asignarError(motivo);
       asignarEnviando(false);
     }
   }
@@ -46,51 +48,31 @@ export function PaginaIniciarSesion() {
             void enviar(evento);
           }}
         >
-          <div className="flex flex-col gap-1">
-            <label htmlFor="telefono" className="text-sm font-medium text-slate-700">
-              Teléfono
-            </label>
-            <input
-              id="telefono"
-              name="telefono"
-              type="tel"
-              inputMode="numeric"
-              autoComplete="username"
-              value={telefono}
-              onChange={function (evento) {
-                asignarTelefono(evento.target.value);
-              }}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-base focus:border-slate-500 focus:outline-none"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="contrasena" className="text-sm font-medium text-slate-700">
-              Contraseña
-            </label>
-            <input
-              id="contrasena"
-              name="contrasena"
-              type="password"
-              autoComplete="current-password"
-              value={contrasena}
-              onChange={function (evento) {
-                asignarContrasena(evento.target.value);
-              }}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-base focus:border-slate-500 focus:outline-none"
-            />
-          </div>
-          {errores.length > 0 && (
-            <ul role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-              {errores.map(function (mensaje) {
-                return <li key={mensaje}>{mensaje}</li>;
-              })}
-            </ul>
-          )}
-          <button
-            type="submit"
-            disabled={enviando}
-            className="rounded-lg bg-slate-800 px-4 py-2.5 font-semibold text-white disabled:opacity-60"
-          >
+          <CampoTexto
+            id="telefono"
+            etiqueta="Teléfono"
+            name="telefono"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="username"
+            value={telefono}
+            onChange={function (evento) {
+              asignarTelefono(evento.target.value);
+            }}
+          />
+          <CampoTexto
+            id="contrasena"
+            etiqueta="Contraseña"
+            name="contrasena"
+            type="password"
+            autoComplete="current-password"
+            value={contrasena}
+            onChange={function (evento) {
+              asignarContrasena(evento.target.value);
+            }}
+          />
+          <ErroresApi error={error} />
+          <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
             {enviando ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>

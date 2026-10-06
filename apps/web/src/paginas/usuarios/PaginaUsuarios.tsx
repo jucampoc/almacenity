@@ -1,12 +1,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ROLES, type FiltroUsuarios, type Rol } from '@almacenity/tipos';
 import { clavesUsuarios, listarUsuarios } from '../../api/usuarios';
+import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstado } from '../../componentes/EtiquetaEstado';
 import { MensajeError } from '../../componentes/MensajeError';
 import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
+import type { EstadoListaUsuarios } from './navegacionUsuarios';
 
 const ESPERA_BUSQUEDA_MS = 300;
 const FORMATO_FECHA = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' });
@@ -22,6 +24,22 @@ export function PaginaUsuarios() {
   const busquedaUrl = parametros.get('busqueda') ?? '';
   const rol = leerRol(parametros.get('rol'));
   const [textoBusqueda, asignarTextoBusqueda] = useState(busquedaUrl);
+  const ubicacion = useLocation();
+  const navegar = useNavigate();
+  const avisoRecibido = (ubicacion.state as EstadoListaUsuarios | null)?.aviso ?? null;
+  const [aviso] = useState(avisoRecibido);
+
+  useEffect(
+    function () {
+      if (avisoRecibido) {
+        navegar(
+          { pathname: ubicacion.pathname, search: ubicacion.search },
+          { replace: true, state: null },
+        );
+      }
+    },
+    [avisoRecibido, navegar, ubicacion.pathname, ubicacion.search],
+  );
 
   const filtro: FiltroUsuarios = {};
   if (busquedaUrl) {
@@ -165,6 +183,7 @@ export function PaginaUsuarios() {
           Nuevo usuario
         </Link>
       </div>
+      {aviso && <AvisoExito mensaje={aviso} />}
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="flex flex-1 flex-col gap-1">
           <label htmlFor="busqueda-usuarios" className="text-sm font-medium text-slate-700">

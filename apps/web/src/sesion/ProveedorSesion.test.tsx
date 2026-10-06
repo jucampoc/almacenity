@@ -40,6 +40,14 @@ function ConsumidorSesion() {
       >
         Salir
       </button>
+      <button
+        type="button"
+        onClick={function () {
+          void sesion.refrescarSesion();
+        }}
+      >
+        Refrescar
+      </button>
     </div>
   );
 }
@@ -120,5 +128,18 @@ describe('ProveedorSesion', function () {
     expect(clienteConsultas.getQueryData(['usuarios', 'lista', {}])).toBeUndefined();
     expect(clienteConsultas.getQueryCache().getAll()).toHaveLength(0);
     expect(leerToken()).toBeNull();
+  });
+
+  it('refrescarSesion actualiza el usuario de la sesión', async function () {
+    guardarToken('token-valido');
+    obtenerPerfilSimulado.mockResolvedValueOnce({ id: 1, nombre: 'Dueño', rol: 'dueno' });
+    renderizar();
+    await screen.findByText('Dueño (dueno)');
+    obtenerPerfilSimulado.mockResolvedValueOnce({ id: 1, nombre: 'Dueño principal', rol: 'dueno' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Refrescar' }));
+
+    expect(await screen.findByText('Dueño principal (dueno)')).toBeInTheDocument();
+    expect(obtenerPerfilSimulado).toHaveBeenCalledTimes(2);
   });
 });

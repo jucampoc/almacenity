@@ -6,6 +6,7 @@ export interface ValorSesion {
   cargando: boolean;
   iniciarSesion: (telefono: string, contrasena: string) => Promise<void>;
   cerrarSesion: () => void;
+  refrescarSesion: () => Promise<void>;
 }
 
 export const ContextoSesion = createContext<ValorSesion | null>(null);

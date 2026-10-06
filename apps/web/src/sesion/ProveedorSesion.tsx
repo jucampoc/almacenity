@@ -32,6 +32,10 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     asignarUsuario(respuesta.usuario);
   }, []);
 
+  const refrescarSesion = useCallback(async function () {
+    asignarUsuario(await obtenerPerfil());
+  }, []);
+
   useEffect(
     function () {
       return alSesionExpirada(cerrarSesion);
@@ -68,9 +72,9 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
 
   const valor = useMemo<ValorSesion>(
     function () {
-      return { usuario, cargando, iniciarSesion, cerrarSesion };
+      return { usuario, cargando, iniciarSesion, cerrarSesion, refrescarSesion };
     },
-    [usuario, cargando, iniciarSesion, cerrarSesion],
+    [usuario, cargando, iniciarSesion, cerrarSesion, refrescarSesion],
   );
 
   return <ContextoSesion value={valor}>{children}</ContextoSesion>;
