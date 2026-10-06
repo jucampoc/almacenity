@@ -1,0 +1,276 @@
+import 'dotenv/config';
+import { INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import type { RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
+import { AppModule } from './../src/app.module';
+import { PrismaService } from './../src/prisma/prisma.service';
+
+const PREFIJO_TELEFONO = '3990001';
+const TELEFONO_EMPACADOR = `${PREFIJO_TELEFONO}001`;
+const TELEFONO_CLIENTE = `${PREFIJO_TELEFONO}002`;
+const CONTRASENA_INICIAL = 'clave-inicial-1';
+const CONTRASENA_NUEVA = 'clave-nueva-22';
+const TELEFONO_DUENO = process.env.SEMILLA_DUENO_TELEFONO as string;
+const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
+
+describe('Usuarios (e2e)', function () {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  let tokenDueno: string;
+  let tokenEncargada: string;
+  let idDueno: number;
+  let idEmpacador: number;
+
+  async function limpiar() {
+    await prisma.cliente.deleteMany({
+      where: { usuario: { telefono: { startsWith: PREFIJO_TELEFONO } } },
+    });
+    await prisma.usuario.deleteMany({ where: { telefono: { startsWith: PREFIJO_TELEFONO } } });
+  }
+
+  function iniciarSesion(telefono: string, contrasena: string) {
+    return request(app.getHttpServer())
+      .post('/seguridad/iniciar-sesion')
+      .send({ telefono, contrasena });
+  }
+
+  function comoDueno(metodo: 'get' | 'post' | 'patch' | 'put', ruta: string) {
+    return request(app.getHttpServer())[metodo](ruta).set('Authorization', `Bearer ${tokenDueno}`);
+  }
+
+  function mensajes(cuerpo: unknown): string[] {
+    return (cuerpo as { message: string[] }).message;
+  }
+
+  beforeAll(async function () {
+    const moduloPrueba: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduloPrueba.createNestApplication();
+    await app.init();
+    prisma = app.get(PrismaService);
+    await limpiar();
+
+    const sesionDueno = await iniciarSesion(TELEFONO_DUENO, CONTRASENA_SEMILLA).expect(200);
+    tokenDueno = (sesionDueno.body as RespuestaInicioSesion).tokenAcceso;
+    idDueno = (sesionDueno.body as RespuestaInicioSesion).usuario.id;
+    const sesionEncargada = await iniciarSesion('3000000001', CONTRASENA_SEMILLA).expect(200);
+    tokenEncargada = (sesionEncargada.body as RespuestaInicioSesion).tokenAcceso;
+  });
+
+  afterAll(async function () {
+    await limpiar();
+    await app.close();
+  });
+
+  describe('listado', function () {
+    it('lista los usuarios ordenados por nombre sin contrasenaHash', async function () {
+      const respuesta = await comoDueno('get', '/seguridad/usuarios').expect(200);
+      const usuarios = respuesta.body as UsuarioResumen[];
+      const nombres = usuarios.map(function (usuario) {
+        return usuario.nombre;
+      });
+
+      expect(usuarios.length).toBeGreaterThanOrEqual(5);
+      expect(nombres).toEqual(
+        [...nombres].sort(function (a, b) {
+          return a.localeCompare(b, 'es');
+        }),
+      );
+      expect(respuesta.text).not.toContain('contrasena');
+    });
+
+    it('busca por nombre sin distinguir mayúsculas y por teléfono', async function () {
+      const porNombre = await comoDueno('get', '/seguridad/usuarios?busqueda=ENCARGADA').expect(
+        200,
+      );
+      const porTelefono = await comoDueno('get', '/seguridad/usuarios?busqueda=3000000002').expect(
+        200,
+      );
+
+      expect((porNombre.body as UsuarioResumen[])[0]).toMatchObject({
+        nombre: 'Encargada de prueba',
+      });
+      expect(porTelefono.body as UsuarioResumen[]).toEqual([
+        expect.objectContaining({ telefono: '3000000002', rol: 'empacador' }),
+      ]);
+    });
+
+    it('filtra por rol', async function () {
+      const respuesta = await comoDueno('get', '/seguridad/usuarios?rol=cliente').expect(200);
+      const usuarios = respuesta.body as UsuarioResumen[];
+
+      expect(usuarios.length).toBeGreaterThan(0);
+      expect(
+        usuarios.every(function (usuario) {
+          return usuario.rol === 'cliente';
+        }),
+      ).toBe(true);
+    });
+  });
+
+  describe('creación, actualización y contraseña', function () {
+    it('crea un empacador y este puede iniciar sesión', async function () {
+      const respuesta = await comoDueno('post', '/seguridad/usuarios')
+        .send({
+          nombre: 'Empacador e2e',
+          telefono: TELEFONO_EMPACADOR,
+          contrasena: CONTRASENA_INICIAL,
+          rol: 'empacador',
+        })
+        .expect(201);
+      const usuario = respuesta.body as UsuarioResumen;
+      idEmpacador = usuario.id;
+
+      expect(usuario).toMatchObject({
+        nombre: 'Empacador e2e',
+        telefono: TELEFONO_EMPACADOR,
+        correo: null,
+        rol: 'empacador',
+        activo: true,
+      });
+      expect(respuesta.text).not.toContain('contrasena');
+      await iniciarSesion(TELEFONO_EMPACADOR, CONTRASENA_INICIAL).expect(200);
+    });
+
+    it('crea un cliente con su fila en clientes', async function () {
+      const respuesta = await comoDueno('post', '/seguridad/usuarios')
+        .send({
+          nombre: 'Cliente e2e',
+          telefono: TELEFONO_CLIENTE,
+          correo: 'cliente.e2e@almacenity.co',
+          contrasena: CONTRASENA_INICIAL,
+          rol: 'cliente',
+          direccion: 'Calle 99 # 1-01',
+        })
+        .expect(201);
+      const usuario = respuesta.body as UsuarioResumen;
+
+      const cliente = await prisma.cliente.findUnique({ where: { usuarioId: usuario.id } });
+      expect(cliente).toMatchObject({
+        nombre: 'Cliente e2e',
+        telefono: TELEFONO_CLIENTE,
+        direccion: 'Calle 99 # 1-01',
+      });
+    });
+
+    it('actualiza nombre y correo', async function () {
+      const respuesta = await comoDueno('patch', `/seguridad/usuarios/${idEmpacador}`)
+        .send({ nombre: 'Empacador editado', correo: 'empacador.e2e@almacenity.co' })
+        .expect(200);
+
+      expect(respuesta.body).toMatchObject({
+        id: idEmpacador,
+        nombre: 'Empacador editado',
+        correo: 'empacador.e2e@almacenity.co',
+      });
+    });
+
+    it('restablece la contraseña con 204 y la nueva funciona', async function () {
+      await comoDueno('put', `/seguridad/usuarios/${idEmpacador}/contrasena`)
+        .send({ contrasena: CONTRASENA_NUEVA })
+        .expect(204);
+
+      await iniciarSesion(TELEFONO_EMPACADOR, CONTRASENA_INICIAL).expect(401);
+      await iniciarSesion(TELEFONO_EMPACADOR, CONTRASENA_NUEVA).expect(200);
+    });
+
+    it('desactiva al usuario y este ya no puede iniciar sesión', async function () {
+      await comoDueno('patch', `/seguridad/usuarios/${idEmpacador}`)
+        .send({ activo: false })
+        .expect(200);
+
+      await iniciarSesion(TELEFONO_EMPACADOR, CONTRASENA_NUEVA).expect(401);
+    });
+
+    it('responde 409 con un teléfono repetido', async function () {
+      const respuesta = await comoDueno('post', '/seguridad/usuarios')
+        .send({
+          nombre: 'Repetido',
+          telefono: '3000000001',
+          contrasena: CONTRASENA_INICIAL,
+          rol: 'empacador',
+        })
+        .expect(409);
+
+      expect((respuesta.body as { message: string }).message).toBe(
+        'El teléfono ya está registrado',
+      );
+    });
+
+    it('responde 400 cuando el dueño intenta desactivarse a sí mismo', async function () {
+      const respuesta = await comoDueno('patch', `/seguridad/usuarios/${idDueno}`)
+        .send({ activo: false })
+        .expect(400);
+
+      expect((respuesta.body as { message: string }).message).toBe(
+        'No puedes desactivar tu propio usuario',
+      );
+    });
+
+    it('responde 404 con un usuario inexistente', async function () {
+      await comoDueno('patch', '/seguridad/usuarios/999999').send({ nombre: 'X' }).expect(404);
+    });
+  });
+
+  describe('validaciones', function () {
+    const base = {
+      nombre: 'Validación e2e',
+      telefono: `${PREFIJO_TELEFONO}099`,
+      contrasena: CONTRASENA_INICIAL,
+      rol: 'empacador',
+    };
+
+    it.each([
+      [
+        'teléfono con letras',
+        { ...base, telefono: '300abc4567' },
+        'El teléfono solo puede contener dígitos',
+      ],
+      [
+        'correo inválido',
+        { ...base, correo: 'no-es-correo' },
+        'El correo no tiene un formato válido',
+      ],
+      [
+        'cliente sin dirección',
+        { ...base, rol: 'cliente' },
+        'La dirección es obligatoria para un cliente',
+      ],
+      [
+        'contraseña corta',
+        { ...base, contrasena: 'corta' },
+        'La contraseña debe tener entre 8 y 72 caracteres',
+      ],
+    ])('responde 400 con %s', async function (_caso: string, cuerpo: object, mensaje: string) {
+      const respuesta = await comoDueno('post', '/seguridad/usuarios').send(cuerpo).expect(400);
+
+      expect(mensajes(respuesta.body)).toEqual([mensaje]);
+    });
+
+    it('responde 400 con un id que no es número', async function () {
+      const respuesta = await comoDueno('patch', '/seguridad/usuarios/abc')
+        .send({ nombre: 'X' })
+        .expect(400);
+
+      expect(mensajes(respuesta.body)).toEqual(['El id debe ser un número entero']);
+    });
+  });
+
+  describe('acceso de la encargada', function () {
+    it.each([
+      ['get', '/seguridad/usuarios'],
+      ['post', '/seguridad/usuarios'],
+      ['patch', '/seguridad/usuarios/1'],
+      ['put', '/seguridad/usuarios/1/contrasena'],
+    ] as const)('%s %s responde 403', async function (metodo, ruta) {
+      await request(app.getHttpServer())
+        [metodo](ruta)
+        .set('Authorization', `Bearer ${tokenEncargada}`)
+        .send({})
+        .expect(403);
+    });
+  });
+});
