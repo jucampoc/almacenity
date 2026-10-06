@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
+import { AutenticacionGuard } from '../comun/guards/autenticacion.guard';
+import { RolesGuard } from '../comun/guards/roles.guard';
 import { SeguridadController } from './seguridad.controller';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
@@ -20,7 +23,12 @@ import { SeguridadService } from './seguridad.service';
     }),
   ],
   controllers: [SeguridadController],
-  providers: [SeguridadService, SeguridadRepository],
+  providers: [
+    SeguridadService,
+    SeguridadRepository,
+    { provide: APP_GUARD, useClass: AutenticacionGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+  ],
   exports: [SeguridadService],
 })
 export class SeguridadModule {}

@@ -23,6 +23,10 @@ describe('AppController (e2e)', function () {
     expect(typeof (respuesta.body as { fecha: unknown }).fecha).toBe('string');
   });
 
+  it('/inventario (GET) sin token en una ruta no registrada', async function () {
+    await request(app.getHttpServer()).get('/inventario').expect(404);
+  });
+
   afterEach(async function () {
     await app.close();
   });
