@@ -1,0 +1,146 @@
+import 'dotenv/config';
+import { Controller, Get, INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import type { Rol, UsuarioSesion } from '@almacenity/tipos';
+import { Roles } from './../src/comun/decoradores/roles.decorator';
+import { AppModule } from './../src/app.module';
+
+@Controller('prueba-roles')
+class ControladorPruebaRoles {
+  @Get('libre')
+  libre() {
+    return { ruta: 'libre' };
+  }
+
+  @Get('encargada')
+  @Roles('encargada')
+  encargada() {
+    return { ruta: 'encargada' };
+  }
+
+  @Get('empaque-reparto')
+  @Roles('empacador', 'distribuidor')
+  empaqueReparto() {
+    return { ruta: 'empaque-reparto' };
+  }
+}
+
+interface CasoAcceso {
+  ruta: string;
+  rol: Rol;
+  esperado: number;
+}
+
+const ROLES: Rol[] = ['dueno', 'encargada', 'empacador', 'distribuidor', 'cliente'];
+
+const TELEFONOS: Record<Rol, string> = {
+  dueno: process.env.SEMILLA_DUENO_TELEFONO as string,
+  encargada: '3000000001',
+  empacador: '3000000002',
+  distribuidor: '3000000003',
+  cliente: '3000000004',
+};
+
+const CONTRASENA = process.env.SEMILLA_DUENO_CONTRASENA as string;
+
+const PERMISOS: { ruta: string; permitidos: Rol[] }[] = [
+  { ruta: '/prueba-roles/libre', permitidos: ROLES },
+  { ruta: '/prueba-roles/encargada', permitidos: ['dueno', 'encargada'] },
+  { ruta: '/prueba-roles/empaque-reparto', permitidos: ['dueno', 'empacador', 'distribuidor'] },
+];
+
+const CASOS: CasoAcceso[] = [];
+PERMISOS.forEach(function (permiso) {
+  ROLES.forEach(function (rol) {
+    CASOS.push({
+      ruta: permiso.ruta,
+      rol,
+      esperado: permiso.permitidos.includes(rol) ? 200 : 403,
+    });
+  });
+});
+
+const RUTAS = PERMISOS.map(function (permiso) {
+  return permiso.ruta;
+});
+
+function manipularFirma(token: string): string {
+  const partes = token.split('.');
+  const firma = partes[2];
+  const posicion = Math.floor(firma.length / 2);
+  const reemplazo = firma[posicion] === 'A' ? 'B' : 'A';
+  partes[2] = firma.slice(0, posicion) + reemplazo + firma.slice(posicion + 1);
+  return partes.join('.');
+}
+
+describe('Acceso por rol (e2e)', function () {
+  let app: INestApplication<App>;
+  const tokens = {} as Record<Rol, string>;
+  const usuarios = {} as Record<Rol, UsuarioSesion>;
+
+  beforeAll(async function () {
+    const moduloPrueba: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+      controllers: [ControladorPruebaRoles],
+    }).compile();
+
+    app = moduloPrueba.createNestApplication();
+    await app.init();
+
+    for (const rol of ROLES) {
+      const respuesta = await request(app.getHttpServer())
+        .post('/seguridad/iniciar-sesion')
+        .send({ telefono: TELEFONOS[rol], contrasena: CONTRASENA })
+        .expect(200);
+      const cuerpo = respuesta.body as { tokenAcceso: string; usuario: UsuarioSesion };
+      tokens[rol] = cuerpo.tokenAcceso;
+      usuarios[rol] = cuerpo.usuario;
+    }
+  });
+
+  it.each(RUTAS)('%s responde 401 sin token', async function (ruta: string) {
+    await request(app.getHttpServer()).get(ruta).expect(401);
+  });
+
+  it.each(RUTAS)('%s responde 401 con la firma manipulada', async function (ruta: string) {
+    await request(app.getHttpServer())
+      .get(ruta)
+      .set('Authorization', `Bearer ${manipularFirma(tokens.dueno)}`)
+      .expect(401);
+  });
+
+  it.each(RUTAS)('%s responde 401 con un token inválido', async function (ruta: string) {
+    await request(app.getHttpServer())
+      .get(ruta)
+      .set('Authorization', 'Bearer no.es.un-token')
+      .expect(401);
+  });
+
+  it.each(CASOS)('$ruta con $rol responde $esperado', async function (caso: CasoAcceso) {
+    await request(app.getHttpServer())
+      .get(caso.ruta)
+      .set('Authorization', `Bearer ${tokens[caso.rol]}`)
+      .expect(caso.esperado);
+  });
+
+  it.each(ROLES)('/seguridad/perfil devuelve el perfil de %s', async function (rol: Rol) {
+    const respuesta = await request(app.getHttpServer())
+      .get('/seguridad/perfil')
+      .set('Authorization', `Bearer ${tokens[rol]}`)
+      .expect(200);
+
+    expect(respuesta.body).toEqual(usuarios[rol]);
+    expect((respuesta.body as UsuarioSesion).rol).toBe(rol);
+    expect(respuesta.text).not.toContain('contrasena');
+  });
+
+  it('/seguridad/perfil responde 401 sin token', async function () {
+    await request(app.getHttpServer()).get('/seguridad/perfil').expect(401);
+  });
+
+  afterAll(async function () {
+    await app.close();
+  });
+});

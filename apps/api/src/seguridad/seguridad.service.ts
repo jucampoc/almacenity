@@ -1,7 +1,12 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { compare } from 'bcryptjs';
-import type { CargaToken, RespuestaInicioSesion, SolicitudInicioSesion } from '@almacenity/tipos';
+import type {
+  CargaToken,
+  RespuestaInicioSesion,
+  SolicitudInicioSesion,
+  UsuarioSesion,
+} from '@almacenity/tipos';
 import { SeguridadRepository } from './seguridad.repository';
 
 const HASH_SIMULADO = '$2b$10$mEAl1vy8yY9Yzadfaq944.kFrkIovhk/qCgDQTskVB722i/UCG.Ai';
@@ -29,5 +34,13 @@ export class SeguridadService {
       tokenAcceso,
       usuario: { id: usuario.id, nombre: usuario.nombre, rol: usuario.rol },
     };
+  }
+
+  async obtenerPerfil(id: number): Promise<UsuarioSesion> {
+    const usuario = await this.repositorio.buscarUsuarioPorId(id);
+    if (!usuario || !usuario.activo) {
+      throw new UnauthorizedException();
+    }
+    return { id: usuario.id, nombre: usuario.nombre, rol: usuario.rol };
   }
 }

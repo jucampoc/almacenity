@@ -9,4 +9,8 @@ export class SeguridadRepository {
   buscarUsuarioPorTelefono(telefono: string): Promise<Usuario | null> {
     return this.prisma.usuario.findUnique({ where: { telefono } });
   }
+
+  buscarUsuarioPorId(id: number): Promise<Usuario | null> {
+    return this.prisma.usuario.findUnique({ where: { id } });
+  }
 }

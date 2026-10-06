@@ -64,11 +64,15 @@ describe('SeguridadModule', function () {
 
 describe('SeguridadService.iniciarSesion', function () {
   let servicio: SeguridadService;
-  const repositorioSimulado = { buscarUsuarioPorTelefono: jest.fn() };
+  const repositorioSimulado = {
+    buscarUsuarioPorTelefono: jest.fn(),
+    buscarUsuarioPorId: jest.fn(),
+  };
   const jwtSimulado = { signAsync: jest.fn() };
 
   beforeEach(async function () {
     repositorioSimulado.buscarUsuarioPorTelefono.mockReset();
+    repositorioSimulado.buscarUsuarioPorId.mockReset();
     jwtSimulado.signAsync.mockReset();
     jwtSimulado.signAsync.mockResolvedValue('cabecera.carga.firma');
     const modulo = await Test.createTestingModule({
@@ -125,5 +129,28 @@ describe('SeguridadService.iniciarSesion', function () {
       servicio.iniciarSesion({ telefono: '3000000001', contrasena: 'otra-clave' }),
     ).rejects.toThrow(new UnauthorizedException('Credenciales inválidas'));
     expect(jwtSimulado.signAsync).not.toHaveBeenCalled();
+  });
+
+  describe('obtenerPerfil', function () {
+    it('devuelve el perfil sin contrasenaHash para un usuario activo', async function () {
+      repositorioSimulado.buscarUsuarioPorId.mockResolvedValue(crearUsuario(true));
+
+      const perfil = await servicio.obtenerPerfil(7);
+
+      expect(perfil).toEqual({ id: 7, nombre: 'Encargada', rol: 'encargada' });
+      expect(repositorioSimulado.buscarUsuarioPorId).toHaveBeenCalledWith(7);
+    });
+
+    it('responde 401 si el usuario no existe', async function () {
+      repositorioSimulado.buscarUsuarioPorId.mockResolvedValue(null);
+
+      await expect(servicio.obtenerPerfil(99)).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('responde 401 si el usuario está inactivo', async function () {
+      repositorioSimulado.buscarUsuarioPorId.mockResolvedValue(crearUsuario(false));
+
+      await expect(servicio.obtenerPerfil(7)).rejects.toBeInstanceOf(UnauthorizedException);
+    });
   });
 });
