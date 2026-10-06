@@ -49,6 +49,48 @@ describe('SeguridadController (e2e)', function () {
     expect(respuesta.text).not.toContain('contrasena');
   });
 
+  function iniciarSesion(cuerpo: object) {
+    return request(app.getHttpServer()).post('/seguridad/iniciar-sesion').send(cuerpo);
+  }
+
+  function mensajes(cuerpo: unknown): string[] {
+    return (cuerpo as { message: string[] }).message;
+  }
+
+  it('responde 400 con cuerpo vacío', async function () {
+    const respuesta = await iniciarSesion({}).expect(400);
+
+    expect(mensajes(respuesta.body)).toEqual(
+      expect.arrayContaining(['El teléfono es obligatorio', 'La contraseña es obligatoria']),
+    );
+  });
+
+  it('responde 400 sin teléfono', async function () {
+    const respuesta = await iniciarSesion({ contrasena }).expect(400);
+
+    expect(mensajes(respuesta.body)).toEqual(
+      expect.arrayContaining(['El teléfono debe ser un texto', 'El teléfono es obligatorio']),
+    );
+  });
+
+  it('responde 400 con contraseña numérica', async function () {
+    const respuesta = await iniciarSesion({ telefono, contrasena: 123456 }).expect(400);
+
+    expect(mensajes(respuesta.body)).toContain('La contraseña debe ser un texto');
+  });
+
+  it('responde 400 con un campo no permitido', async function () {
+    const respuesta = await iniciarSesion({ telefono, contrasena, rol: 'dueno' }).expect(400);
+
+    expect(mensajes(respuesta.body)).toContain('property rol should not exist');
+  });
+
+  it('responde 400 con una contraseña de 73 caracteres', async function () {
+    const respuesta = await iniciarSesion({ telefono, contrasena: 'a'.repeat(73) }).expect(400);
+
+    expect(mensajes(respuesta.body)).toContain('La contraseña no puede tener más de 72 caracteres');
+  });
+
   afterAll(async function () {
     await app.close();
   });
