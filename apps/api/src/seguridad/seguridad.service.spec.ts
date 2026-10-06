@@ -67,12 +67,14 @@ describe('SeguridadService.iniciarSesion', function () {
   const repositorioSimulado = {
     buscarUsuarioPorTelefono: jest.fn(),
     buscarUsuarioPorId: jest.fn(),
+    buscarUsuarioVigente: jest.fn(),
   };
   const jwtSimulado = { signAsync: jest.fn() };
 
   beforeEach(async function () {
     repositorioSimulado.buscarUsuarioPorTelefono.mockReset();
     repositorioSimulado.buscarUsuarioPorId.mockReset();
+    repositorioSimulado.buscarUsuarioVigente.mockReset();
     jwtSimulado.signAsync.mockReset();
     jwtSimulado.signAsync.mockResolvedValue('cabecera.carga.firma');
     const modulo = await Test.createTestingModule({
@@ -131,26 +133,48 @@ describe('SeguridadService.iniciarSesion', function () {
     expect(jwtSimulado.signAsync).not.toHaveBeenCalled();
   });
 
+  describe('obtenerUsuarioVigente', function () {
+    it('devuelve la carga leída de la base para un usuario activo', async function () {
+      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue({
+        id: 7,
+        nombre: 'Encargada',
+        rol: 'empacador',
+      });
+
+      await expect(servicio.obtenerUsuarioVigente(7)).resolves.toEqual({
+        sub: 7,
+        nombre: 'Encargada',
+        rol: 'empacador',
+      });
+      expect(repositorioSimulado.buscarUsuarioVigente).toHaveBeenCalledWith(7);
+    });
+
+    it('devuelve null si el usuario no existe o está inactivo', async function () {
+      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(null);
+
+      await expect(servicio.obtenerUsuarioVigente(7)).resolves.toBeNull();
+    });
+  });
+
   describe('obtenerPerfil', function () {
-    it('devuelve el perfil sin contrasenaHash para un usuario activo', async function () {
-      repositorioSimulado.buscarUsuarioPorId.mockResolvedValue(crearUsuario(true));
+    it('devuelve el perfil sin contrasenaHash para un usuario vigente', async function () {
+      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue({
+        id: 7,
+        nombre: 'Encargada',
+        rol: 'encargada',
+      });
 
       const perfil = await servicio.obtenerPerfil(7);
 
       expect(perfil).toEqual({ id: 7, nombre: 'Encargada', rol: 'encargada' });
-      expect(repositorioSimulado.buscarUsuarioPorId).toHaveBeenCalledWith(7);
     });
 
-    it('responde 401 si el usuario no existe', async function () {
-      repositorioSimulado.buscarUsuarioPorId.mockResolvedValue(null);
+    it('responde 401 si el usuario no existe o está inactivo', async function () {
+      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(null);
 
-      await expect(servicio.obtenerPerfil(99)).rejects.toBeInstanceOf(UnauthorizedException);
-    });
-
-    it('responde 401 si el usuario está inactivo', async function () {
-      repositorioSimulado.buscarUsuarioPorId.mockResolvedValue(crearUsuario(false));
-
-      await expect(servicio.obtenerPerfil(7)).rejects.toBeInstanceOf(UnauthorizedException);
+      await expect(servicio.obtenerPerfil(99)).rejects.toThrow(
+        new UnauthorizedException('La sesión no es válida o expiró'),
+      );
     });
   });
 });

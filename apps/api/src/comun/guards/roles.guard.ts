@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import type { Rol } from '@almacenity/tipos';
 import { CLAVE_PUBLICO } from '../decoradores/publico.decorator';
 import { CLAVE_ROLES } from '../decoradores/roles.decorator';
+import { MENSAJE_SIN_PERMISO } from '../mensajes';
 import type { SolicitudAutenticada } from '../tipos/solicitud-autenticada';
 
 @Injectable()
@@ -20,6 +21,6 @@ export class RolesGuard implements CanActivate {
     if (usuario && (usuario.rol === 'dueno' || rolesPermitidos.includes(usuario.rol))) {
       return true;
     }
-    throw new ForbiddenException();
+    throw new ForbiddenException(MENSAJE_SIN_PERMISO);
   }
 }

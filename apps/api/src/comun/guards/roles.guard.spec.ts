@@ -52,7 +52,7 @@ describe('RolesGuard', function () {
   it('responde 403 a un rol no permitido', function () {
     expect(function () {
       guard.canActivate(crearContexto(ControladorPrueba.prototype.conRoles, 'distribuidor'));
-    }).toThrow(ForbiddenException);
+    }).toThrow(new ForbiddenException('No tienes permiso para realizar esta acción'));
   });
 
   it('deja pasar al dueño aunque no esté en la lista', function () {

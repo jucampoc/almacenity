@@ -30,6 +30,13 @@ export class SeguridadRepository {
     return this.prisma.usuario.findUnique({ where: { id } });
   }
 
+  buscarUsuarioVigente(id: number): Promise<Pick<Usuario, 'id' | 'nombre' | 'rol'> | null> {
+    return this.prisma.usuario.findFirst({
+      where: { id, activo: true },
+      select: { id: true, nombre: true, rol: true },
+    });
+  }
+
   buscarUsuarioPorCorreo(correo: string): Promise<Usuario | null> {
     return this.prisma.usuario.findUnique({ where: { correo } });
   }

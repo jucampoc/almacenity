@@ -1,10 +1,11 @@
 import 'dotenv/config';
-import { INestApplication } from '@nestjs/common';
+import { Controller, Get, INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type { RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { Roles } from './../src/comun/decoradores/roles.decorator';
 import { PrismaService } from './../src/prisma/prisma.service';
 
 const PREFIJO_TELEFONO = '3990001';
@@ -14,6 +15,22 @@ const CONTRASENA_INICIAL = 'clave-inicial-1';
 const CONTRASENA_NUEVA = 'clave-nueva-22';
 const TELEFONO_DUENO = process.env.SEMILLA_DUENO_TELEFONO as string;
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
+const MENSAJE_SESION_INVALIDA = 'La sesión no es válida o expiró';
+const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
+
+@Controller('prueba-vigencia')
+class ControladorPruebaVigencia {
+  @Get('libre')
+  libre() {
+    return { ruta: 'libre' };
+  }
+
+  @Get('encargada')
+  @Roles('encargada')
+  encargada() {
+    return { ruta: 'encargada' };
+  }
+}
 
 describe('Usuarios (e2e)', function () {
   let app: INestApplication<App>;
@@ -47,6 +64,7 @@ describe('Usuarios (e2e)', function () {
   beforeAll(async function () {
     const moduloPrueba: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
+      controllers: [ControladorPruebaVigencia],
     }).compile();
     app = moduloPrueba.createNestApplication();
     await app.init();
@@ -256,6 +274,51 @@ describe('Usuarios (e2e)', function () {
         .expect(400);
 
       expect(mensajes(respuesta.body)).toEqual(['El id debe ser un número entero']);
+    });
+  });
+
+  describe('vigencia de la sesión', function () {
+    async function crearYEntrar(telefono: string, rol: 'empacador' | 'encargada') {
+      const creado = await comoDueno('post', '/seguridad/usuarios')
+        .send({ nombre: `Vigencia ${rol}`, telefono, contrasena: CONTRASENA_INICIAL, rol })
+        .expect(201);
+      const sesion = await iniciarSesion(telefono, CONTRASENA_INICIAL).expect(200);
+      return {
+        id: (creado.body as UsuarioResumen).id,
+        token: (sesion.body as RespuestaInicioSesion).tokenAcceso,
+      };
+    }
+
+    function conToken(ruta: string, token: string) {
+      return request(app.getHttpServer()).get(ruta).set('Authorization', `Bearer ${token}`);
+    }
+
+    it('un usuario desactivado pierde el acceso con su mismo token de inmediato', async function () {
+      const { id, token } = await crearYEntrar(`${PREFIJO_TELEFONO}003`, 'empacador');
+      await conToken('/prueba-vigencia/libre', token).expect(200);
+
+      await comoDueno('patch', `/seguridad/usuarios/${id}`).send({ activo: false }).expect(200);
+
+      const respuesta = await conToken('/prueba-vigencia/libre', token).expect(401);
+      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SESION_INVALIDA);
+    });
+
+    it('un cambio de rol aplica en la siguiente petición con el mismo token', async function () {
+      const { id, token } = await crearYEntrar(`${PREFIJO_TELEFONO}004`, 'encargada');
+      await conToken('/prueba-vigencia/encargada', token).expect(200);
+
+      await comoDueno('patch', `/seguridad/usuarios/${id}`).send({ rol: 'empacador' }).expect(200);
+
+      const respuesta = await conToken('/prueba-vigencia/encargada', token).expect(403);
+      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
+      const perfil = await conToken('/seguridad/perfil', token).expect(200);
+      expect(perfil.body).toMatchObject({ id, rol: 'empacador' });
+    });
+
+    it('responde 401 en español sin token', async function () {
+      const respuesta = await request(app.getHttpServer()).get('/seguridad/usuarios').expect(401);
+
+      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SESION_INVALIDA);
     });
   });
 

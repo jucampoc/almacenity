@@ -19,6 +19,7 @@ import type {
   UsuarioSesion,
 } from '@almacenity/tipos';
 import type { Usuario } from '../generated/prisma/client';
+import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
 import { SeguridadRepository } from './seguridad.repository';
 
 const HASH_SIMULADO = '$2b$10$mEAl1vy8yY9Yzadfaq944.kFrkIovhk/qCgDQTskVB722i/UCG.Ai';
@@ -61,12 +62,17 @@ export class SeguridadService {
     };
   }
 
+  async obtenerUsuarioVigente(id: number): Promise<CargaToken | null> {
+    const usuario = await this.repositorio.buscarUsuarioVigente(id);
+    return usuario ? { sub: usuario.id, nombre: usuario.nombre, rol: usuario.rol } : null;
+  }
+
   async obtenerPerfil(id: number): Promise<UsuarioSesion> {
-    const usuario = await this.repositorio.buscarUsuarioPorId(id);
-    if (!usuario || !usuario.activo) {
-      throw new UnauthorizedException();
+    const vigente = await this.obtenerUsuarioVigente(id);
+    if (!vigente) {
+      throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
-    return { id: usuario.id, nombre: usuario.nombre, rol: usuario.rol };
+    return { id: vigente.sub, nombre: vigente.nombre, rol: vigente.rol };
   }
 
   async listarUsuarios(filtro: FiltroUsuarios): Promise<UsuarioResumen[]> {
