@@ -1,0 +1,11 @@
+import type { ValorSesion } from '../sesion/contexto';
+
+export function crearSesion(valores: Partial<ValorSesion> = {}): ValorSesion {
+  return {
+    usuario: null,
+    cargando: false,
+    iniciarSesion: vi.fn(),
+    cerrarSesion: vi.fn(),
+    ...valores,
+  };
+}
