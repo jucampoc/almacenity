@@ -2,6 +2,9 @@ import { leerToken } from '../sesion/almacenamiento';
 
 const PREFIJO_API = '/api';
 const RUTA_INICIAR_SESION = '/seguridad/iniciar-sesion';
+const ESTADOS_SIN_CONEXION = [502, 503, 504];
+
+export const MENSAJE_SIN_CONEXION = 'No se pudo conectar con el servidor';
 
 export class ErrorApi extends Error {
   estado: number;
@@ -29,6 +32,14 @@ export function alSesionExpirada(manejador: () => void): () => void {
       manejadorSesionExpirada = null;
     }
   };
+}
+
+function esFallaDeConexion(respuesta: Response): boolean {
+  if (ESTADOS_SIN_CONEXION.includes(respuesta.status)) {
+    return true;
+  }
+  const tipoContenido = respuesta.headers.get('Content-Type') ?? '';
+  return respuesta.status >= 500 && !tipoContenido.includes('application/json');
 }
 
 async function extraerMensajes(respuesta: Response): Promise<string[]> {
@@ -63,6 +74,9 @@ export async function solicitar<T>(ruta: string, opciones: OpcionesSolicitud = {
   });
 
   if (!respuesta.ok) {
+    if (esFallaDeConexion(respuesta)) {
+      throw new ErrorApi(respuesta.status, [MENSAJE_SIN_CONEXION]);
+    }
     if (respuesta.status === 401 && ruta !== RUTA_INICIAR_SESION && manejadorSesionExpirada) {
       manejadorSesionExpirada();
     }

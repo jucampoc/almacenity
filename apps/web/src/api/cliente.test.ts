@@ -1,4 +1,4 @@
-import { alSesionExpirada, ErrorApi, solicitar } from './cliente';
+import { alSesionExpirada, ErrorApi, MENSAJE_SIN_CONEXION, solicitar } from './cliente';
 import { guardarToken } from '../sesion/almacenamiento';
 
 function crearRespuesta(estado: number, cuerpo: unknown): Response {
@@ -100,5 +100,44 @@ describe('solicitar', function () {
     ).rejects.toMatchObject({ estado: 401, mensajes: ['Credenciales inválidas'] });
     expect(manejador).not.toHaveBeenCalled();
     quitarManejador();
+  });
+
+  it.each([502, 503, 504])(
+    'convierte un %i en el mensaje de conexión aunque traiga JSON',
+    async function (estado: number) {
+      fetchSimulado.mockResolvedValue(
+        crearRespuesta(estado, { message: 'Bad Gateway', statusCode: estado }),
+      );
+
+      await expect(solicitar('/salud')).rejects.toMatchObject({
+        estado,
+        mensajes: [MENSAJE_SIN_CONEXION],
+      });
+    },
+  );
+
+  it('convierte un 500 sin cuerpo JSON en el mensaje de conexión', async function () {
+    fetchSimulado.mockResolvedValue(
+      new Response('<html>Internal Server Error</html>', {
+        status: 500,
+        headers: { 'Content-Type': 'text/html' },
+      }),
+    );
+
+    await expect(solicitar('/salud')).rejects.toMatchObject({
+      estado: 500,
+      mensajes: [MENSAJE_SIN_CONEXION],
+    });
+  });
+
+  it('conserva el mensaje de un 500 con cuerpo JSON de la api', async function () {
+    fetchSimulado.mockResolvedValue(
+      crearRespuesta(500, { message: 'Internal server error', statusCode: 500 }),
+    );
+
+    await expect(solicitar('/salud')).rejects.toMatchObject({
+      estado: 500,
+      mensajes: ['Internal server error'],
+    });
   });
 });

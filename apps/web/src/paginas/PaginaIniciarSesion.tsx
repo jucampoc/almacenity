@@ -1,11 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { ErrorApi } from '../api/cliente';
+import { ErrorApi, MENSAJE_SIN_CONEXION } from '../api/cliente';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
 import type { EstadoInicioSesion } from '../rutas/navegacion';
 import { useSesion } from '../sesion/useSesion';
-
-const MENSAJE_SIN_CONEXION = 'No se pudo conectar con el servidor';
 
 export function PaginaIniciarSesion() {
   const { usuario, cargando, iniciarSesion } = useSesion();
