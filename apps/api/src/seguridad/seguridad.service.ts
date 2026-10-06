@@ -20,11 +20,33 @@ import type {
 } from '@almacenity/tipos';
 import type { Usuario } from '../generated/prisma/client';
 import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
+import { camposRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { SeguridadRepository } from './seguridad.repository';
 
 const HASH_SIMULADO = '$2b$10$mEAl1vy8yY9Yzadfaq944.kFrkIovhk/qCgDQTskVB722i/UCG.Ai';
 const MENSAJE_CREDENCIALES_INVALIDAS = 'Credenciales inválidas';
 const COSTO_HASH = 10;
+const MENSAJE_TELEFONO_REPETIDO = 'El teléfono ya está registrado';
+const MENSAJE_CORREO_REPETIDO = 'El correo ya está registrado';
+
+function normalizarCorreo(correo: string): string {
+  return correo.trim().toLowerCase();
+}
+
+async function convertirConflicto<T>(operacion: Promise<T>): Promise<T> {
+  try {
+    return await operacion;
+  } catch (error) {
+    const campos = camposRestriccionUnica(error);
+    if (campos?.includes('correo')) {
+      throw new ConflictException(MENSAJE_CORREO_REPETIDO);
+    }
+    if (campos?.includes('telefono')) {
+      throw new ConflictException(MENSAJE_TELEFONO_REPETIDO);
+    }
+    throw error;
+  }
+}
 
 function aResumen(usuario: Usuario): UsuarioResumen {
   return {
@@ -81,7 +103,7 @@ export class SeguridadService {
   }
 
   async crearUsuario(solicitud: SolicitudCrearUsuario): Promise<UsuarioResumen> {
-    const correo = solicitud.correo ?? null;
+    const correo = solicitud.correo ? normalizarCorreo(solicitud.correo) : null;
     await this.verificarTelefonoDisponible(solicitud.telefono);
     if (correo) {
       await this.verificarCorreoDisponible(correo, null);
@@ -93,10 +115,11 @@ export class SeguridadService {
       contrasenaHash: await hash(solicitud.contrasena, COSTO_HASH),
       rol: solicitud.rol,
     };
-    const usuario =
+    const usuario = await convertirConflicto(
       solicitud.rol === 'cliente'
-        ? await this.repositorio.crearUsuarioCliente(datos, solicitud.direccion as string)
-        : await this.repositorio.crearUsuario(datos);
+        ? this.repositorio.crearUsuarioCliente(datos, solicitud.direccion as string)
+        : this.repositorio.crearUsuario(datos),
+    );
     return aResumen(usuario);
   }
 
@@ -108,6 +131,9 @@ export class SeguridadService {
     const usuario = await this.obtenerUsuarioExistente(id);
     const desactiva = solicitud.activo === false;
     const quitaRolDueno = solicitud.rol !== undefined && solicitud.rol !== 'dueno';
+    const cambiaRol = solicitud.rol !== undefined && solicitud.rol !== usuario.rol;
+    const correo =
+      typeof solicitud.correo === 'string' ? normalizarCorreo(solicitud.correo) : solicitud.correo;
 
     if (id === actual.sub && desactiva) {
       throw new BadRequestException('No puedes desactivar tu propio usuario');
@@ -115,22 +141,34 @@ export class SeguridadService {
     if (id === actual.sub && quitaRolDueno) {
       throw new BadRequestException('No puedes quitarte el rol de dueño');
     }
+    if (cambiaRol && usuario.rol === 'cliente') {
+      throw new BadRequestException(
+        'Un cliente no puede cambiar a un rol de empleado. Crea un usuario nuevo.',
+      );
+    }
+    if (cambiaRol && solicitud.rol === 'cliente') {
+      throw new BadRequestException(
+        'Un empleado no puede convertirse en cliente. Crea un usuario nuevo.',
+      );
+    }
     if (usuario.rol === 'dueno' && usuario.activo && (desactiva || quitaRolDueno)) {
       const duenosActivos = await this.repositorio.contarDuenosActivos();
       if (duenosActivos <= 1) {
         throw new BadRequestException('Debe quedar al menos un dueño activo');
       }
     }
-    if (solicitud.correo) {
-      await this.verificarCorreoDisponible(solicitud.correo, id);
+    if (correo) {
+      await this.verificarCorreoDisponible(correo, id);
     }
 
-    const actualizado = await this.repositorio.actualizarUsuario(id, {
-      nombre: solicitud.nombre,
-      correo: solicitud.correo,
-      rol: solicitud.rol,
-      activo: solicitud.activo,
-    });
+    const actualizado = await convertirConflicto(
+      this.repositorio.actualizarUsuario(id, {
+        nombre: solicitud.nombre,
+        correo,
+        rol: solicitud.rol,
+        activo: solicitud.activo,
+      }),
+    );
     return aResumen(actualizado);
   }
 
@@ -153,14 +191,14 @@ export class SeguridadService {
   private async verificarTelefonoDisponible(telefono: string): Promise<void> {
     const existente = await this.repositorio.buscarUsuarioPorTelefono(telefono);
     if (existente) {
-      throw new ConflictException('El teléfono ya está registrado');
+      throw new ConflictException(MENSAJE_TELEFONO_REPETIDO);
     }
   }
 
   private async verificarCorreoDisponible(correo: string, idPropio: number | null): Promise<void> {
     const existente = await this.repositorio.buscarUsuarioPorCorreo(correo);
     if (existente && existente.id !== idPropio) {
-      throw new ConflictException('El correo ya está registrado');
+      throw new ConflictException(MENSAJE_CORREO_REPETIDO);
     }
   }
 }

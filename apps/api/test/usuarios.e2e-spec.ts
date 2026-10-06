@@ -322,6 +322,76 @@ describe('Usuarios (e2e)', function () {
     });
   });
 
+  describe('casos límite', function () {
+    function cuerpoEmpacador(telefono: string, cambios: object = {}) {
+      return {
+        nombre: 'Caso límite',
+        telefono,
+        contrasena: CONTRASENA_INICIAL,
+        rol: 'empacador',
+        ...cambios,
+      };
+    }
+
+    it('guarda el correo en minúsculas y rechaza la misma dirección con otras mayúsculas', async function () {
+      const creado = await comoDueno('post', '/seguridad/usuarios')
+        .send(cuerpoEmpacador(`${PREFIJO_TELEFONO}005`, { correo: 'Prueba@Correo.COM' }))
+        .expect(201);
+      const guardado = await prisma.usuario.findUnique({
+        where: { id: (creado.body as UsuarioResumen).id },
+      });
+
+      expect((creado.body as UsuarioResumen).correo).toBe('prueba@correo.com');
+      expect(guardado?.correo).toBe('prueba@correo.com');
+
+      const repetido = await comoDueno('post', '/seguridad/usuarios')
+        .send(cuerpoEmpacador(`${PREFIJO_TELEFONO}006`, { correo: 'prueba@correo.com' }))
+        .expect(409);
+      expect((repetido.body as { message: string }).message).toBe('El correo ya está registrado');
+    });
+
+    it('rechaza cambiar un cliente a encargada', async function () {
+      const cliente = await comoDueno('post', '/seguridad/usuarios')
+        .send(
+          cuerpoEmpacador(`${PREFIJO_TELEFONO}007`, { rol: 'cliente', direccion: 'Calle 1 # 2-3' }),
+        )
+        .expect(201);
+
+      const respuesta = await comoDueno(
+        'patch',
+        `/seguridad/usuarios/${(cliente.body as UsuarioResumen).id}`,
+      )
+        .send({ rol: 'encargada' })
+        .expect(400);
+
+      expect((respuesta.body as { message: string }).message).toBe(
+        'Un cliente no puede cambiar a un rol de empleado. Crea un usuario nuevo.',
+      );
+    });
+
+    it('dos creaciones simultáneas con el mismo teléfono dan un 201 y un 409, nunca 500', async function () {
+      const cuerpo = cuerpoEmpacador(`${PREFIJO_TELEFONO}008`);
+
+      const respuestas = await Promise.all([
+        comoDueno('post', '/seguridad/usuarios').send(cuerpo),
+        comoDueno('post', '/seguridad/usuarios').send(cuerpo),
+      ]);
+      const estados = respuestas
+        .map(function (respuesta) {
+          return respuesta.status;
+        })
+        .sort();
+      const conflicto = respuestas.find(function (respuesta) {
+        return respuesta.status === 409;
+      });
+
+      expect(estados).toEqual([201, 409]);
+      expect((conflicto?.body as { message: string }).message).toBe(
+        'El teléfono ya está registrado',
+      );
+    });
+  });
+
   describe('acceso de la encargada', function () {
     it.each([
       ['get', '/seguridad/usuarios'],

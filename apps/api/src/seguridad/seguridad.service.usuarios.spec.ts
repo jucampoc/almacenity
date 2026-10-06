@@ -3,11 +3,29 @@ import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { compareSync } from 'bcryptjs';
 import type { CargaToken, Rol } from '@almacenity/tipos';
-import type { Usuario } from '../generated/prisma/client';
+import { Prisma, type Usuario } from '../generated/prisma/client';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
 
 const DUENO_ACTUAL: CargaToken = { sub: 1, nombre: 'Dueño', rol: 'dueno' };
+
+function crearErrorUnico(indice: string) {
+  return new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+    code: 'P2002',
+    clientVersion: '7.10.0',
+    meta: {
+      driverAdapterError: {
+        name: 'DriverAdapterError',
+        cause: {
+          kind: 'UniqueConstraintViolation',
+          constraint: { index: indice },
+          table: 'usuarios',
+        },
+      },
+      modelName: 'Usuario',
+    },
+  });
+}
 
 function crearUsuario(id: number, rol: Rol, cambios: Partial<Usuario> = {}): Usuario {
   return {
@@ -131,6 +149,106 @@ describe('SeguridadService (usuarios)', function () {
         expect.objectContaining({ rol: 'cliente', telefono: '3990000001' }),
         'Calle 5 # 3-2',
       );
+    });
+  });
+
+  describe('crearUsuario: correo y conflictos simultáneos', function () {
+    const solicitud = {
+      nombre: 'Nuevo',
+      telefono: '3990000001',
+      contrasena: 'clave-segura',
+      rol: 'empacador' as const,
+    };
+
+    it('normaliza el correo antes de verificarlo y guardarlo', async function () {
+      const usuario = await servicio.crearUsuario({
+        ...solicitud,
+        correo: '  Prueba@Correo.COM ',
+      });
+
+      expect(repositorio.buscarUsuarioPorCorreo).toHaveBeenCalledWith('prueba@correo.com');
+      expect(repositorio.crearUsuario).toHaveBeenCalledWith(
+        expect.objectContaining({ correo: 'prueba@correo.com' }),
+      );
+      expect(usuario.correo).toBe('prueba@correo.com');
+    });
+
+    it.each([
+      ['usuarios_telefono_key', 'El teléfono ya está registrado'],
+      ['usuarios_correo_key', 'El correo ya está registrado'],
+    ])('convierte un P2002 en %s en 409', async function (indice: string, mensaje: string) {
+      repositorio.crearUsuario.mockRejectedValue(crearErrorUnico(indice));
+
+      await expect(servicio.crearUsuario(solicitud)).rejects.toThrow(
+        new ConflictException(mensaje),
+      );
+    });
+
+    it('relanza cualquier otro error tal cual', async function () {
+      const otroError = new Error('falla de conexión');
+      repositorio.crearUsuario.mockRejectedValue(otroError);
+
+      await expect(servicio.crearUsuario(solicitud)).rejects.toBe(otroError);
+    });
+  });
+
+  describe('actualizarUsuario: roles de cliente y correo', function () {
+    it('rechaza cambiar un cliente a un rol de empleado', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(5, 'cliente'));
+
+      await expect(
+        servicio.actualizarUsuario(5, { rol: 'encargada' }, DUENO_ACTUAL),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Un cliente no puede cambiar a un rol de empleado. Crea un usuario nuevo.',
+        ),
+      );
+      expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
+    });
+
+    it('rechaza convertir a un empleado en cliente', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
+
+      await expect(servicio.actualizarUsuario(3, { rol: 'cliente' }, DUENO_ACTUAL)).rejects.toThrow(
+        new BadRequestException(
+          'Un empleado no puede convertirse en cliente. Crea un usuario nuevo.',
+        ),
+      );
+    });
+
+    it.each(['cliente', 'encargada'] as const)(
+      'permite enviar el mismo rol %s que ya tiene',
+      async function (rol) {
+        repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(5, rol));
+
+        await servicio.actualizarUsuario(5, { rol, nombre: 'Nuevo nombre' }, DUENO_ACTUAL);
+
+        expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
+          5,
+          expect.objectContaining({ rol, nombre: 'Nuevo nombre' }),
+        );
+      },
+    );
+
+    it('normaliza el correo al actualizar', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
+
+      await servicio.actualizarUsuario(3, { correo: ' Otro@Correo.Co' }, DUENO_ACTUAL);
+
+      expect(repositorio.buscarUsuarioPorCorreo).toHaveBeenCalledWith('otro@correo.co');
+      expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
+        3,
+        expect.objectContaining({ correo: 'otro@correo.co' }),
+      );
+    });
+
+    it('convierte un P2002 del correo al actualizar en 409', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
+      repositorio.actualizarUsuario.mockRejectedValue(crearErrorUnico('usuarios_correo_key'));
+
+      await expect(
+        servicio.actualizarUsuario(3, { correo: 'otro@correo.co' }, DUENO_ACTUAL),
+      ).rejects.toThrow(new ConflictException('El correo ya está registrado'));
     });
   });
 
