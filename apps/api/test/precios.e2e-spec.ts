@@ -190,6 +190,7 @@ describe('Precios (e2e)', function () {
     const conProgramado = await detalle(idCanasta);
     expect(conProgramado.precioVigente).toBe(vigenteAntes);
     expect(conProgramado.precioProgramado).toEqual({
+      id: precio.id,
       precio: 16000,
       vigenteDesde: inicioDelDia(fecha).toISOString(),
     });

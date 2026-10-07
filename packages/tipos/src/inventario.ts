@@ -51,6 +51,7 @@ export interface ProductoResumen {
 }
 
 export interface PrecioProgramado {
+  id: number;
   precio: number;
   vigenteDesde: string;
 }

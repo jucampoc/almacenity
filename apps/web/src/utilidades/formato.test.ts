@@ -1,4 +1,4 @@
-import { formatearFecha, formatearPesos } from './formato';
+import { formatearPesos } from './formato';
 
 function normalizarEspacios(texto: string): string {
   return texto.replace(/\s/g, ' ');
@@ -13,11 +13,5 @@ describe('formatearPesos', function () {
     [8000.25, '$ 8.000,25'],
   ])('formatea %d como %s', function (valor: number, esperado: string) {
     expect(normalizarEspacios(formatearPesos(valor))).toBe(esperado);
-  });
-});
-
-describe('formatearFecha', function () {
-  it('formatea una fecha ISO en es-CO', function () {
-    expect(normalizarEspacios(formatearFecha('2026-10-06T17:00:00.000Z'))).toBe('6/10/2026');
   });
 });

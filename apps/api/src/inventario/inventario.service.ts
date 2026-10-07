@@ -150,7 +150,11 @@ function aDetalle(
     ...aResumen(producto, ahora),
     descripcion: producto.descripcion,
     precioProgramado: programado
-      ? { precio: Number(programado.precio), vigenteDesde: programado.vigenteDesde.toISOString() }
+      ? {
+          id: programado.id,
+          precio: Number(programado.precio),
+          vigenteDesde: programado.vigenteDesde.toISOString(),
+        }
       : null,
     variantes: producto.variantes.map(aVariante),
     fotos: producto.fotos.map(aFoto),
@@ -370,28 +374,28 @@ export class InventarioService {
       throw new BadRequestException('La fecha de inicio no puede ser anterior a hoy');
     }
 
-    let vigenteDesde = ahora;
-    if (solicitud.vigenteDesde === hoy) {
+    const esHoy = solicitud.vigenteDesde === hoy;
+    const vigenteDesde = esHoy ? ahora : inicioDelDia(solicitud.vigenteDesde);
+    const mensajeRepetido = `Ya hay un precio que inicia el ${formatearFechaLarga(vigenteDesde)}; cancélalo para programar otro`;
+    if (esHoy) {
       const vigente = producto.precios[0];
       if (vigente && new Prisma.Decimal(solicitud.precio).equals(vigente.precio)) {
         throw new BadRequestException('El precio nuevo es igual al vigente');
       }
-    } else {
-      vigenteDesde = inicioDelDia(solicitud.vigenteDesde);
-      if (await this.repositorio.buscarPrecioPorInicio(productoId, vigenteDesde)) {
-        throw new ConflictException(
-          `Ya hay un precio que inicia el ${formatearFechaLarga(vigenteDesde)}; cancélalo para programar otro`,
-        );
-      }
+    } else if (await this.repositorio.buscarPrecioPorInicio(productoId, vigenteDesde)) {
+      throw new ConflictException(mensajeRepetido);
     }
 
-    const precio = await this.repositorio.crearPrecio({
-      productoId,
-      precio: solicitud.precio,
-      vigenteDesde,
-      usuarioId,
-      origen: Origen.persona,
-    });
+    const precio = await convertirConflicto(
+      this.repositorio.crearPrecio({
+        productoId,
+        precio: solicitud.precio,
+        vigenteDesde,
+        usuarioId,
+        origen: Origen.persona,
+      }),
+      { 'precios.producto_id_vigente_desde': mensajeRepetido },
+    );
     return aPrecioHistorial(precio, vigenteDesde > ahora ? 'programado' : 'vigente');
   }
 

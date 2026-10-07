@@ -97,7 +97,10 @@ describe('PaginaProducto', function () {
     expect(await screen.findByRole('heading', { name: 'Trapero de algodón' })).toBeInTheDocument();
     expect(screen.getAllByText('Bajo mínimo').length).toBeGreaterThan(0);
     const datos = screen.getByRole('form', { name: 'Datos del producto' });
-    expect(normalizar(datos.textContent)).toContain('$ 11.000');
+    expect(normalizar(datos.textContent)).not.toContain('Precio vigente');
+    expect(normalizar(screen.getByRole('region', { name: 'Precio' }).textContent)).toContain(
+      '$ 11.000',
+    );
     expect(within(datos).getByText('Sin ubicación')).toBeInTheDocument();
     const variantes = screen.getByRole('region', { name: 'Stock' });
     const tabla = within(variantes).getByRole('table');

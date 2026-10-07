@@ -220,7 +220,7 @@ model Precio {
   usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
 
   @@index([usuarioId])
-  @@index([productoId, vigenteDesde])
+  @@unique([productoId, vigenteDesde])
   @@map("precios")
 }
 

@@ -7,7 +7,7 @@ import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstado } from '../../componentes/EtiquetaEstado';
 import { MensajeError } from '../../componentes/MensajeError';
 import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
-import { formatearFecha } from '../../utilidades/formato';
+import { formatearFecha } from '../../utilidades/fechas';
 import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 

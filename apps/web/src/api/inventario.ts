@@ -3,11 +3,13 @@ import type {
   FiltroProductos,
   FotoProducto,
   MovimientoRegistrado,
+  PrecioHistorial,
   ProductoDetalle,
   ProductoResumen,
   SolicitudActualizarProducto,
   SolicitudCrearCategoria,
   SolicitudCrearProducto,
+  SolicitudProgramarPrecio,
   SolicitudRegistrarAjuste,
   SolicitudRegistrarEntrada,
   SolicitudRegistrarSalida,
@@ -25,6 +27,9 @@ export const clavesInventario = {
   },
   detalleProducto: function (id: number) {
     return ['inventario', 'productos', 'detalle', id] as const;
+  },
+  preciosProducto: function (id: number) {
+    return ['inventario', 'productos', 'precios', id] as const;
   },
 };
 
@@ -132,5 +137,25 @@ export function registrarAjuste(
   return solicitar<MovimientoRegistrado[]>(`${RUTA_INVENTARIO}/movimientos/ajustes`, {
     metodo: 'POST',
     cuerpo: solicitud,
+  });
+}
+
+export function listarPrecios(productoId: number): Promise<PrecioHistorial[]> {
+  return solicitar<PrecioHistorial[]>(`${RUTA_INVENTARIO}/productos/${productoId}/precios`);
+}
+
+export function programarPrecio(
+  productoId: number,
+  solicitud: SolicitudProgramarPrecio,
+): Promise<PrecioHistorial> {
+  return solicitar<PrecioHistorial>(`${RUTA_INVENTARIO}/productos/${productoId}/precios`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function cancelarPrecio(productoId: number, precioId: number): Promise<void> {
+  return solicitar<void>(`${RUTA_INVENTARIO}/productos/${productoId}/precios/${precioId}`, {
+    metodo: 'DELETE',
   });
 }

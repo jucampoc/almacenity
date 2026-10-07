@@ -30,6 +30,7 @@ import { formatearPesos } from '../../utilidades/formato';
 import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
 import { useDesactivacionConfirmada } from '../../utilidades/useDesactivacionConfirmada';
 import { FotosProducto } from './FotosProducto';
+import { PrecioProducto } from './PrecioProducto';
 
 function varianteBajoMinimo(variante: VarianteResumen): boolean {
   return variante.activo && variante.stockDisponible < variante.stockMinimo;
@@ -106,14 +107,8 @@ function FormularioDatosProducto({ producto }: PropiedadesProducto) {
       <h2 id="titulo-datos" className="text-lg font-semibold text-slate-800">
         Datos del producto
       </h2>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <DatoLectura etiqueta="Código" valor={producto.codigo} />
-        <DatoLectura
-          etiqueta="Precio vigente"
-          valor={
-            producto.precioVigente === null ? 'Sin precio' : formatearPesos(producto.precioVigente)
-          }
-        />
         <DatoLectura
           etiqueta="Ubicación"
           valor={
@@ -326,6 +321,7 @@ export function PaginaProducto() {
         </div>
         {aviso && <AvisoExito mensaje={aviso} />}
         <FotosProducto producto={producto} />
+        <PrecioProducto key={`precio-${producto.id}`} producto={producto} />
         <FormularioDatosProducto key={producto.id} producto={producto} />
         <Variantes producto={producto} />
       </>

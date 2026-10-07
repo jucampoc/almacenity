@@ -272,6 +272,44 @@ describe('InventarioService (precios)', function () {
     });
   });
 
+  describe('programarPrecio con la restricción única', function () {
+    it('convierte el P2002 del índice de inicio en el 409 de fecha repetida', async function () {
+      repositorio.crearPrecio.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: '7.10.0',
+          meta: {
+            driverAdapterError: {
+              name: 'DriverAdapterError',
+              cause: {
+                kind: 'UniqueConstraintViolation',
+                constraint: { index: 'precios_producto_id_vigente_desde_key' },
+                table: 'precios',
+              },
+            },
+          },
+        }),
+      );
+
+      await expect(
+        servicio.programarPrecio(1, { precio: 12500, vigenteDesde: '2026-10-14' }, 2),
+      ).rejects.toThrow(
+        new ConflictException(
+          'Ya hay un precio que inicia el 14 de octubre de 2026; cancélalo para programar otro',
+        ),
+      );
+    });
+
+    it('no convierte otros errores', async function () {
+      const error = new Error('conexión perdida');
+      repositorio.crearPrecio.mockRejectedValue(error);
+
+      await expect(
+        servicio.programarPrecio(1, { precio: 12500, vigenteDesde: '2026-10-14' }, 2),
+      ).rejects.toBe(error);
+    });
+  });
+
   describe('obtenerProducto', function () {
     it('calcula vigente y programado con el mismo instante', async function () {
       repositorio.buscarPrecioProgramado.mockResolvedValue(
@@ -282,6 +320,7 @@ describe('InventarioService (precios)', function () {
 
       expect(producto.precioVigente).toBe(9900);
       expect(producto.precioProgramado).toEqual({
+        id: 4,
         precio: 12000,
         vigenteDesde: '2026-10-14T05:00:00.000Z',
       });

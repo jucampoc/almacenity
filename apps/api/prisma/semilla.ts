@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { hash } from 'bcryptjs';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { NOMBRE_VARIANTE_UNICA } from '@almacenity/tipos';
+import { inicioDeHoy } from '../src/comun/fechas/zona-horaria';
 import { Prisma, PrismaClient, Rol, TipoMovimiento } from '../src/generated/prisma/client';
 
 const COSTO_HASH = 10;
@@ -143,12 +144,6 @@ function leerVariable(nombre: string): string {
   return valor;
 }
 
-function inicioDeHoy(): Date {
-  const fecha = new Date();
-  fecha.setHours(0, 0, 0, 0);
-  return fecha;
-}
-
 async function sembrarUsuarios(
   tx: Prisma.TransactionClient,
   usuarios: DatosUsuario[],
@@ -214,7 +209,7 @@ async function sembrarCatalogo(tx: Prisma.TransactionClient, encargadaId: number
     idsUbicacion.set(`${datos.cuarto}|${datos.caja}`, ubicacion.id);
   }
 
-  const vigenteDesde = inicioDeHoy();
+  const vigenteDesde = inicioDeHoy(new Date());
 
   for (const datos of PRODUCTOS) {
     const ubicacionId = datos.ubicacion
