@@ -17,3 +17,14 @@ export const MENSAJES_MOVIMIENTOS = {
   motivoTexto: 'El motivo debe ser un texto',
   motivoLongitud: 'El motivo debe tener entre 3 y 300 caracteres',
 };
+
+export const MENSAJES_HISTORIAL = {
+  varianteEntero: 'La variante debe ser un número entero positivo',
+  tipoInvalido: 'El tipo debe ser entrada, salida, ajuste, devolucion o merma',
+  desdeFormato: 'La fecha desde debe tener el formato AAAA-MM-DD',
+  desdeInvalida: 'La fecha desde no es una fecha válida',
+  hastaFormato: 'La fecha hasta debe tener el formato AAAA-MM-DD',
+  hastaInvalida: 'La fecha hasta no es una fecha válida',
+  cursorInvalido: 'El cursor no es válido',
+  limiteRango: 'El límite debe ser un número entero entre 1 y 100',
+};

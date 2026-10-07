@@ -1,6 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
+  FiltroMovimientos,
+  MovimientoHistorial,
   MovimientoRegistrado,
+  PaginaMovimientos,
   SolicitudRegistrarAjuste,
   SolicitudRegistrarEntrada,
   SolicitudRegistrarSalida,
@@ -8,8 +11,10 @@ import type {
 } from '@almacenity/tipos';
 import { Origen, Prisma } from '../../generated/prisma/client';
 import { calcularCostoPromedio } from './costo-promedio';
+import { decodificarCursor, paginar, rangoFechas } from './historial';
 import {
   MovimientosRepository,
+  type MovimientoConRelaciones,
   type Transaccion,
   type VarianteBloqueada,
 } from './movimientos.repository';
@@ -122,6 +127,29 @@ function calcularSiguiente(estado: EstadoVariante, linea: LineaMovimiento): Resu
     stockActual,
     costoPromedio: estado.costoPromedio,
     costoUnitario: estado.costoPromedio,
+  };
+}
+
+export const LIMITE_HISTORIAL = 50;
+
+export function aMovimientoHistorial(
+  movimiento: MovimientoConRelaciones,
+  manejaVariantes: boolean,
+): MovimientoHistorial {
+  return {
+    id: movimiento.id,
+    fecha: movimiento.fecha.toISOString(),
+    tipo: movimiento.tipo,
+    cantidad: movimiento.cantidad,
+    variante: manejaVariantes
+      ? { id: movimiento.variante.id, nombre: movimiento.variante.nombre }
+      : null,
+    costoUnitario: movimiento.costoUnitario === null ? null : Number(movimiento.costoUnitario),
+    stockResultante: movimiento.stockResultante,
+    motivo: movimiento.motivo,
+    usuario: { id: movimiento.usuario.id, nombre: movimiento.usuario.nombre },
+    origen: movimiento.origen,
+    pedidoId: movimiento.pedidoId,
   };
 }
 
@@ -262,5 +290,35 @@ export class MovimientosService {
     return this.repositorio.enTransaccion(function (tx) {
       return aplicar(tx, lineas, { usuarioId, origen: Origen.persona });
     });
+  }
+
+  async listarHistorial(productoId: number, filtro: FiltroMovimientos): Promise<PaginaMovimientos> {
+    const cursor = filtro.cursor ? decodificarCursor(filtro.cursor) : null;
+    const fecha = rangoFechas(filtro.desde, filtro.hasta);
+    const limite = filtro.limite ?? LIMITE_HISTORIAL;
+    const producto = await this.repositorio.buscarProductoHistorial(productoId);
+    if (!producto) {
+      throw new NotFoundException('El producto no existe');
+    }
+    const idsProducto = producto.variantes.map(function (variante) {
+      return variante.id;
+    });
+    if (filtro.varianteId !== undefined && !idsProducto.includes(filtro.varianteId)) {
+      throw new BadRequestException('La variante no pertenece al producto');
+    }
+    const filas = await this.repositorio.listarHistorial({
+      varianteIds: filtro.varianteId !== undefined ? [filtro.varianteId] : idsProducto,
+      tipo: filtro.tipo,
+      fecha,
+      cursor,
+      cantidad: limite + 1,
+    });
+    const { pagina, siguienteCursor } = paginar(filas, limite);
+    return {
+      movimientos: pagina.map(function (movimiento) {
+        return aMovimientoHistorial(movimiento, producto.manejaVariantes);
+      }),
+      siguienteCursor,
+    };
   }
 }

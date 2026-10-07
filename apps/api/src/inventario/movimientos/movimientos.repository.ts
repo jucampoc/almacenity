@@ -37,6 +37,29 @@ export interface DatosMovimiento {
 
 const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
 
+const INCLUSION_HISTORIAL = {
+  variante: { select: { id: true, nombre: true } },
+  usuario: { select: { id: true, nombre: true } },
+} satisfies Prisma.MovimientoInventarioInclude;
+
+export type MovimientoConRelaciones = Prisma.MovimientoInventarioGetPayload<{
+  include: typeof INCLUSION_HISTORIAL;
+}>;
+
+export interface ProductoHistorial {
+  id: number;
+  manejaVariantes: boolean;
+  variantes: { id: number }[];
+}
+
+export interface ConsultaHistorial {
+  varianteIds: number[];
+  tipo?: TipoMovimiento;
+  fecha: { gte?: Date; lt?: Date };
+  cursor: { fecha: Date; id: number } | null;
+  cantidad: number;
+}
+
 @Injectable()
 export class MovimientosRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -80,5 +103,36 @@ export class MovimientosRepository {
 
   crearMovimiento(tx: Transaccion, datos: DatosMovimiento): Promise<MovimientoInventario> {
     return tx.movimientoInventario.create({ data: datos });
+  }
+
+  buscarProductoHistorial(id: number): Promise<ProductoHistorial | null> {
+    return this.prisma.producto.findUnique({
+      where: { id },
+      select: { id: true, manejaVariantes: true, variantes: { select: { id: true } } },
+    });
+  }
+
+  listarHistorial(consulta: ConsultaHistorial): Promise<MovimientoConRelaciones[]> {
+    const condiciones: Prisma.MovimientoInventarioWhereInput[] = [
+      { varianteId: { in: consulta.varianteIds } },
+      { fecha: consulta.fecha },
+    ];
+    if (consulta.tipo) {
+      condiciones.push({ tipo: consulta.tipo });
+    }
+    if (consulta.cursor) {
+      condiciones.push({
+        OR: [
+          { fecha: { lt: consulta.cursor.fecha } },
+          { fecha: consulta.cursor.fecha, id: { lt: consulta.cursor.id } },
+        ],
+      });
+    }
+    return this.prisma.movimientoInventario.findMany({
+      where: { AND: condiciones },
+      include: INCLUSION_HISTORIAL,
+      orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
+      take: consulta.cantidad,
+    });
   }
 }

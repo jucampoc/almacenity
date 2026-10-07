@@ -1,4 +1,5 @@
 import {
+  diaSiguiente,
   fechaEnZona,
   formatearFechaLarga,
   inicioDeHoy,
@@ -41,5 +42,15 @@ describe('zona horaria', function () {
 
   it('formatea la fecha larga en español en la zona', function () {
     expect(formatearFechaLarga(new Date('2026-10-14T05:00:00.000Z'))).toBe('14 de octubre de 2026');
+  });
+
+  it.each([
+    ['2026-10-06', '2026-10-07'],
+    ['2026-10-31', '2026-11-01'],
+    ['2026-12-31', '2027-01-01'],
+    ['2028-02-28', '2028-02-29'],
+    ['2027-02-28', '2027-03-01'],
+  ])('diaSiguiente de %s es %s', function (fecha: string, esperado: string) {
+    expect(diaSiguiente(fecha)).toBe(esperado);
   });
 });

@@ -65,3 +65,8 @@ export function inicioDeHoy(ahora: Date): Date {
 export function formatearFechaLarga(instante: Date): string {
   return FECHA_LARGA.format(instante);
 }
+
+export function diaSiguiente(fecha: string): string {
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  return new Date(Date.UTC(anio, mes - 1, dia + 1)).toISOString().slice(0, 10);
+}

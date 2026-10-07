@@ -214,3 +214,31 @@ export interface FiltroAlertas {
 export interface SolicitudActualizarVariante {
   stockMinimo: number;
 }
+
+export interface MovimientoHistorial {
+  id: number;
+  fecha: string;
+  tipo: TipoMovimiento;
+  cantidad: number;
+  variante: { id: number; nombre: string } | null;
+  costoUnitario: number | null;
+  stockResultante: number;
+  motivo: string | null;
+  usuario: { id: number; nombre: string };
+  origen: OrigenAccion;
+  pedidoId: number | null;
+}
+
+export interface FiltroMovimientos {
+  varianteId?: number;
+  tipo?: TipoMovimiento;
+  desde?: string;
+  hasta?: string;
+  cursor?: string;
+  limite?: number;
+}
+
+export interface PaginaMovimientos {
+  movimientos: MovimientoHistorial[];
+  siguienteCursor: string | null;
+}

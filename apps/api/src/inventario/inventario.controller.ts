@@ -20,6 +20,7 @@ import type {
   Categoria,
   FotoProducto,
   MovimientoRegistrado,
+  PaginaMovimientos,
   PrecioHistorial,
   ProductoDetalle,
   ProductoResumen,
@@ -37,6 +38,7 @@ import { AsignarUbicacionDto } from './dto/asignar-ubicacion.dto';
 import { CrearCategoriaDto } from './dto/crear-categoria.dto';
 import { CrearProductoDto } from './dto/crear-producto.dto';
 import { ListarAlertasDto } from './dto/listar-alertas.dto';
+import { ListarMovimientosDto } from './dto/listar-movimientos.dto';
 import { ListarProductosDto } from './dto/listar-productos.dto';
 import { ProgramarPrecioDto } from './dto/programar-precio.dto';
 import { RegistrarAjusteDto } from './dto/registrar-ajuste.dto';
@@ -143,6 +145,15 @@ export class InventarioController {
   @Delete('productos/:id/ubicacion')
   quitarUbicacion(@Param('id', VALIDAR_ID) id: number): Promise<ProductoResumen> {
     return this.servicio.quitarUbicacion(id);
+  }
+
+  @Roles('dueno', 'encargada')
+  @Get('productos/:id/movimientos')
+  listarMovimientos(
+    @Param('id', VALIDAR_ID) id: number,
+    @Query() filtro: ListarMovimientosDto,
+  ): Promise<PaginaMovimientos> {
+    return this.movimientos.listarHistorial(id, filtro);
   }
 
   @Roles('encargada')
