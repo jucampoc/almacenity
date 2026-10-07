@@ -18,6 +18,7 @@ import {
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import type { Variante } from '../generated/prisma/client';
 import { InventarioRepository, type ProductoConRelaciones } from './inventario.repository';
+import { aFoto } from './mapeo-fotos';
 
 const MENSAJE_CATEGORIA_INEXISTENTE = 'La categoría no existe';
 const MENSAJE_CATEGORIA_REPETIDA = 'La categoría ya existe';
@@ -56,6 +57,9 @@ function aResumen(producto: ProductoConRelaciones, ahora: Date): ProductoResumen
   const activas = producto.variantes.map(aVariante).filter(function (variante) {
     return variante.activo;
   });
+  const principal = producto.fotos.find(function (foto) {
+    return foto.principal;
+  });
   return {
     id: producto.id,
     codigo: producto.codigo,
@@ -77,6 +81,7 @@ function aResumen(producto: ProductoConRelaciones, ahora: Date): ProductoResumen
     bajoMinimo: activas.some(function (variante) {
       return variante.stockDisponible < variante.stockMinimo;
     }),
+    fotoPrincipal: principal ? { url: principal.url, urlMiniatura: principal.urlMiniatura } : null,
   };
 }
 
@@ -85,6 +90,7 @@ function aDetalle(producto: ProductoConRelaciones, ahora: Date): ProductoDetalle
     ...aResumen(producto, ahora),
     descripcion: producto.descripcion,
     variantes: producto.variantes.map(aVariante),
+    fotos: producto.fotos.map(aFoto),
     creadoEn: producto.creadoEn.toISOString(),
   };
 }
@@ -210,6 +216,15 @@ export class InventarioService {
       .filter(function (codigoVariante): codigoVariante is string {
         return codigoVariante !== null;
       });
+    const codigosVistos = new Set<string>();
+    for (const codigoVariante of codigosVariante) {
+      if (codigosVistos.has(codigoVariante)) {
+        throw new BadRequestException(
+          `El código de variante ${codigoVariante} está repetido en el formulario`,
+        );
+      }
+      codigosVistos.add(codigoVariante);
+    }
     if (codigosVariante.length > 0) {
       const existentes = await this.repositorio.buscarVariantesPorCodigos(codigosVariante);
       if (existentes.length > 0) {

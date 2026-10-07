@@ -40,6 +40,7 @@ function crearProducto(cambios: Partial<ProductoConRelaciones> = {}): ProductoCo
     categoria: CATEGORIA,
     ubicacion: null,
     variantes: [crearVariante(1)],
+    fotos: [],
     precios: [
       {
         id: 1,
@@ -288,6 +289,21 @@ describe('InventarioService (reglas)', function () {
         { nombre: 'Rojo', codigo: 'P-100-R', costo: 1000, stockMinimo: 1 },
         { nombre: 'Azul', codigo: null, costo: 1000, stockMinimo: 1 },
       ]);
+    });
+
+    it('rechaza códigos de variante repetidos en la misma solicitud sin distinguir mayúsculas', async function () {
+      const solicitud = {
+        ...SOLICITUD_VARIANTES,
+        variantes: [
+          { nombre: 'Rojo', codigo: 'p-100-x', costo: 1, stockMinimo: 0 },
+          { nombre: 'Azul', codigo: 'P-100-X', costo: 1, stockMinimo: 0 },
+        ],
+      };
+
+      await expect(servicio.crearProducto(solicitud, 2)).rejects.toThrow(
+        new BadRequestException('El código de variante P-100-X está repetido en el formulario'),
+      );
+      expect(repositorio.buscarVariantesPorCodigos).not.toHaveBeenCalled();
     });
 
     it('responde 409 si el código de producto ya existe', async function () {

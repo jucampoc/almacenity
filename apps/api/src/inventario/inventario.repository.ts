@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { FiltroProductos } from '@almacenity/tipos';
-import { Categoria, Origen, Prisma, Producto, Variante } from '../generated/prisma/client';
+import {
+  Categoria,
+  Origen,
+  Prisma,
+  Producto,
+  ProductoFoto,
+  Variante,
+} from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 function inclusionProducto(ahora: Date) {
@@ -8,6 +15,7 @@ function inclusionProducto(ahora: Date) {
     categoria: true,
     ubicacion: true,
     variantes: { orderBy: { id: 'asc' } },
+    fotos: { orderBy: [{ principal: 'desc' }, { creadoEn: 'asc' }, { id: 'asc' }] },
     precios: {
       where: { vigenteDesde: { lte: ahora } },
       orderBy: [{ vigenteDesde: 'desc' }, { id: 'desc' }],
@@ -36,6 +44,20 @@ export interface DatosProductoNuevo {
   precio: number;
   usuarioId: number;
   variantes: DatosVarianteNueva[];
+}
+
+export interface DatosFotoNueva {
+  productoId: number;
+  varianteId: number | null;
+  url: string;
+  urlMiniatura: string;
+  principal: boolean;
+}
+
+export interface ProductoParaFotos {
+  id: number;
+  variantes: { id: number }[];
+  _count: { fotos: number };
 }
 
 export interface CambiosProducto {
@@ -131,5 +153,50 @@ export class InventarioRepository {
 
   actualizarProducto(id: number, cambios: CambiosProducto): Promise<Producto> {
     return this.prisma.producto.update({ where: { id }, data: cambios });
+  }
+
+  buscarProductoParaFotos(id: number): Promise<ProductoParaFotos | null> {
+    return this.prisma.producto.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        variantes: { select: { id: true } },
+        _count: { select: { fotos: true } },
+      },
+    });
+  }
+
+  buscarFoto(id: number): Promise<ProductoFoto | null> {
+    return this.prisma.productoFoto.findUnique({ where: { id } });
+  }
+
+  crearFoto(datos: DatosFotoNueva): Promise<ProductoFoto> {
+    return this.prisma.productoFoto.create({ data: datos });
+  }
+
+  marcarFotoPrincipal(productoId: number, fotoId: number): Promise<ProductoFoto> {
+    return this.prisma.$transaction(async function (tx) {
+      await tx.productoFoto.updateMany({
+        where: { productoId, principal: true, id: { not: fotoId } },
+        data: { principal: false },
+      });
+      return tx.productoFoto.update({ where: { id: fotoId }, data: { principal: true } });
+    });
+  }
+
+  eliminarFoto(foto: ProductoFoto): Promise<void> {
+    return this.prisma.$transaction(async function (tx) {
+      await tx.productoFoto.delete({ where: { id: foto.id } });
+      if (!foto.principal) {
+        return;
+      }
+      const siguiente = await tx.productoFoto.findFirst({
+        where: { productoId: foto.productoId },
+        orderBy: [{ creadoEn: 'asc' }, { id: 'asc' }],
+      });
+      if (siguiente) {
+        await tx.productoFoto.update({ where: { id: siguiente.id }, data: { principal: true } });
+      }
+    });
   }
 }

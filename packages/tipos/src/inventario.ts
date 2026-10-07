@@ -23,6 +23,19 @@ export interface VarianteResumen {
   activo: boolean;
 }
 
+export interface FotoProducto {
+  id: number;
+  url: string;
+  urlMiniatura: string;
+  principal: boolean;
+  varianteId: number | null;
+}
+
+export interface FotoPrincipal {
+  url: string;
+  urlMiniatura: string;
+}
+
 export interface ProductoResumen {
   id: number;
   codigo: string;
@@ -34,11 +47,13 @@ export interface ProductoResumen {
   activo: boolean;
   stockDisponibleTotal: number;
   bajoMinimo: boolean;
+  fotoPrincipal: FotoPrincipal | null;
 }
 
 export interface ProductoDetalle extends ProductoResumen {
   descripcion: string | null;
   variantes: VarianteResumen[];
+  fotos: FotoProducto[];
   creadoEn: string;
 }
 

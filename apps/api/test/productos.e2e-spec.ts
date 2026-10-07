@@ -344,6 +344,17 @@ describe('Productos (e2e)', function () {
         'El nombre de variante "ROJA" está repetido',
       ],
       ['con categoría inexistente', { categoriaId: 999999 }, 'La categoría no existe'],
+      [
+        'con códigos de variante repetidos en el formulario',
+        {
+          manejaVariantes: true,
+          variantes: [
+            { nombre: 'Roja', codigo: 'e2e-rep', costo: 1, stockMinimo: 0 },
+            { nombre: 'Azul', codigo: 'E2E-REP', costo: 1, stockMinimo: 0 },
+          ],
+        },
+        'El código de variante E2E-REP está repetido en el formulario',
+      ],
     ])('responde 400 %s', async function (_caso: string, cambios: object, esperado: string) {
       const respuesta = await como(tokenEncargada, 'post', '/inventario/productos')
         .send(productoSimple({ codigo: 'E2E-400', ...cambios }))
