@@ -123,6 +123,7 @@ describe('InventarioService (reglas)', function () {
     crearCategoria: jest.fn(),
     listarProductos: jest.fn(),
     buscarProductoPorId: jest.fn(),
+    buscarPrecioProgramado: jest.fn(),
     buscarProductoPorCodigo: jest.fn(),
     buscarVariantesPorCodigos: jest.fn(),
     crearProducto: jest.fn(),

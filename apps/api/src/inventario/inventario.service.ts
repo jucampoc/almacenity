@@ -7,22 +7,32 @@ import {
 import {
   NOMBRE_VARIANTE_UNICA,
   type Categoria,
+  type EstadoPrecio,
   type FiltroProductos,
+  type PrecioHistorial,
   type ProductoDetalle,
   type ProductoResumen,
   type SolicitudActualizarProducto,
   type SolicitudCrearCategoria,
   type SolicitudCrearProducto,
+  type SolicitudProgramarPrecio,
   type VarianteResumen,
 } from '@almacenity/tipos';
+import { fechaEnZona, formatearFechaLarga, inicioDelDia } from '../comun/fechas/zona-horaria';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
-import type { Variante } from '../generated/prisma/client';
-import { InventarioRepository, type ProductoConRelaciones } from './inventario.repository';
+import { Origen, Prisma, type Precio, type Variante } from '../generated/prisma/client';
+import {
+  InventarioRepository,
+  type PrecioConUsuario,
+  type ProductoConRelaciones,
+} from './inventario.repository';
 import { aFoto } from './mapeo-fotos';
 
 const MENSAJE_CATEGORIA_INEXISTENTE = 'La categoría no existe';
 const MENSAJE_CATEGORIA_REPETIDA = 'La categoría ya existe';
 const MENSAJE_VARIANTE_REPETIDA = 'Un código de variante ya está registrado';
+const MENSAJE_PRODUCTO_INEXISTENTE = 'El producto no existe';
+const MENSAJE_SOLO_PROGRAMADOS = 'Solo se pueden cancelar precios programados';
 
 interface PrecioConFecha {
   precio: { toString(): string } | number;
@@ -37,6 +47,52 @@ export function calcularPrecioVigente(precios: PrecioConFecha[], ahora: Date): n
     }
   }
   return vigente ? Number(vigente.precio) : null;
+}
+
+interface PrecioConId {
+  id: number;
+  vigenteDesde: Date;
+}
+
+export function calcularEstadosPrecios(
+  precios: PrecioConId[],
+  ahora: Date,
+): Map<number, EstadoPrecio> {
+  let vigente: PrecioConId | null = null;
+  for (const precio of precios) {
+    if (
+      precio.vigenteDesde <= ahora &&
+      (!vigente ||
+        precio.vigenteDesde > vigente.vigenteDesde ||
+        (precio.vigenteDesde.getTime() === vigente.vigenteDesde.getTime() &&
+          precio.id > vigente.id))
+    ) {
+      vigente = precio;
+    }
+  }
+  const estados = new Map<number, EstadoPrecio>();
+  for (const precio of precios) {
+    if (vigente && precio.id === vigente.id) {
+      estados.set(precio.id, 'vigente');
+    } else if (precio.vigenteDesde > ahora) {
+      estados.set(precio.id, 'programado');
+    } else {
+      estados.set(precio.id, 'anterior');
+    }
+  }
+  return estados;
+}
+
+function aPrecioHistorial(precio: PrecioConUsuario, estado: EstadoPrecio): PrecioHistorial {
+  return {
+    id: precio.id,
+    precio: Number(precio.precio),
+    vigenteDesde: precio.vigenteDesde.toISOString(),
+    estado,
+    usuario: { id: precio.usuario.id, nombre: precio.usuario.nombre },
+    origen: precio.origen,
+    creadoEn: precio.creadoEn.toISOString(),
+  };
 }
 
 function aVariante(variante: Variante): VarianteResumen {
@@ -85,10 +141,17 @@ function aResumen(producto: ProductoConRelaciones, ahora: Date): ProductoResumen
   };
 }
 
-function aDetalle(producto: ProductoConRelaciones, ahora: Date): ProductoDetalle {
+function aDetalle(
+  producto: ProductoConRelaciones,
+  ahora: Date,
+  programado: Precio | null,
+): ProductoDetalle {
   return {
     ...aResumen(producto, ahora),
     descripcion: producto.descripcion,
+    precioProgramado: programado
+      ? { precio: Number(programado.precio), vigenteDesde: programado.vigenteDesde.toISOString() }
+      : null,
     variantes: producto.variantes.map(aVariante),
     fotos: producto.fotos.map(aFoto),
     creadoEn: producto.creadoEn.toISOString(),
@@ -181,11 +244,14 @@ export class InventarioService {
 
   async obtenerProducto(id: number): Promise<ProductoDetalle> {
     const ahora = new Date();
-    const producto = await this.repositorio.buscarProductoPorId(id, ahora);
+    const [producto, programado] = await Promise.all([
+      this.repositorio.buscarProductoPorId(id, ahora),
+      this.repositorio.buscarPrecioProgramado(id, ahora),
+    ]);
     if (!producto) {
-      throw new NotFoundException('El producto no existe');
+      throw new NotFoundException(MENSAJE_PRODUCTO_INEXISTENTE);
     }
-    return aDetalle(producto, ahora);
+    return aDetalle(producto, ahora, programado);
   }
 
   async crearProducto(
@@ -254,7 +320,7 @@ export class InventarioService {
         'variantes.codigo': MENSAJE_VARIANTE_REPETIDA,
       },
     );
-    return aDetalle(producto, ahora);
+    return aDetalle(producto, ahora, null);
   }
 
   async actualizarProducto(
@@ -272,6 +338,75 @@ export class InventarioService {
       activo: solicitud.activo,
     });
     return this.obtenerProducto(id);
+  }
+
+  async listarPrecios(productoId: number): Promise<PrecioHistorial[]> {
+    const ahora = new Date();
+    if (!(await this.repositorio.buscarProductoExistente(productoId))) {
+      throw new NotFoundException(MENSAJE_PRODUCTO_INEXISTENTE);
+    }
+    const precios = await this.repositorio.listarPrecios(productoId);
+    const estados = calcularEstadosPrecios(precios, ahora);
+    return precios.map(function (precio) {
+      return aPrecioHistorial(precio, estados.get(precio.id) as EstadoPrecio);
+    });
+  }
+
+  async programarPrecio(
+    productoId: number,
+    solicitud: SolicitudProgramarPrecio,
+    usuarioId: number,
+  ): Promise<PrecioHistorial> {
+    const ahora = new Date();
+    const producto = await this.repositorio.buscarProductoPorId(productoId, ahora);
+    if (!producto) {
+      throw new NotFoundException(MENSAJE_PRODUCTO_INEXISTENTE);
+    }
+    if (!producto.activo) {
+      throw new BadRequestException(`El producto ${producto.nombre} está inactivo`);
+    }
+    const hoy = fechaEnZona(ahora);
+    if (solicitud.vigenteDesde < hoy) {
+      throw new BadRequestException('La fecha de inicio no puede ser anterior a hoy');
+    }
+
+    let vigenteDesde = ahora;
+    if (solicitud.vigenteDesde === hoy) {
+      const vigente = producto.precios[0];
+      if (vigente && new Prisma.Decimal(solicitud.precio).equals(vigente.precio)) {
+        throw new BadRequestException('El precio nuevo es igual al vigente');
+      }
+    } else {
+      vigenteDesde = inicioDelDia(solicitud.vigenteDesde);
+      if (await this.repositorio.buscarPrecioPorInicio(productoId, vigenteDesde)) {
+        throw new ConflictException(
+          `Ya hay un precio que inicia el ${formatearFechaLarga(vigenteDesde)}; cancélalo para programar otro`,
+        );
+      }
+    }
+
+    const precio = await this.repositorio.crearPrecio({
+      productoId,
+      precio: solicitud.precio,
+      vigenteDesde,
+      usuarioId,
+      origen: Origen.persona,
+    });
+    return aPrecioHistorial(precio, vigenteDesde > ahora ? 'programado' : 'vigente');
+  }
+
+  async cancelarPrecio(productoId: number, precioId: number): Promise<void> {
+    const ahora = new Date();
+    const precio = await this.repositorio.buscarPrecio(precioId);
+    if (!precio || precio.productoId !== productoId) {
+      throw new NotFoundException('El precio no existe');
+    }
+    if (
+      precio.vigenteDesde <= ahora ||
+      !(await this.repositorio.eliminarPrecioProgramado(precioId, ahora))
+    ) {
+      throw new BadRequestException(MENSAJE_SOLO_PROGRAMADOS);
+    }
   }
 
   private async verificarCategoria(categoriaId: number): Promise<void> {

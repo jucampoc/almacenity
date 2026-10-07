@@ -23,6 +23,7 @@ export const ESCOBA: ProductoDetalle = {
   codigo: 'P-001',
   nombre: 'Escoba plástica',
   descripcion: null,
+  precioProgramado: null,
   categoria: { id: 1, nombre: 'Aseo' },
   ubicacion: null,
   precioVigente: 9900,

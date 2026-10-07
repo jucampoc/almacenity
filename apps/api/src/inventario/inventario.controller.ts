@@ -18,6 +18,7 @@ import type {
   Categoria,
   FotoProducto,
   MovimientoRegistrado,
+  PrecioHistorial,
   ProductoDetalle,
   ProductoResumen,
 } from '@almacenity/tipos';
@@ -28,6 +29,7 @@ import { ActualizarProductoDto } from './dto/actualizar-producto.dto';
 import { CrearCategoriaDto } from './dto/crear-categoria.dto';
 import { CrearProductoDto } from './dto/crear-producto.dto';
 import { ListarProductosDto } from './dto/listar-productos.dto';
+import { ProgramarPrecioDto } from './dto/programar-precio.dto';
 import { RegistrarAjusteDto } from './dto/registrar-ajuste.dto';
 import { RegistrarEntradaDto } from './dto/registrar-entrada.dto';
 import { RegistrarSalidaDto } from './dto/registrar-salida.dto';
@@ -89,6 +91,32 @@ export class InventarioController {
     @Body() solicitud: ActualizarProductoDto,
   ): Promise<ProductoDetalle> {
     return this.servicio.actualizarProducto(id, solicitud);
+  }
+
+  @Roles('encargada')
+  @Get('productos/:id/precios')
+  listarPrecios(@Param('id', VALIDAR_ID) id: number): Promise<PrecioHistorial[]> {
+    return this.servicio.listarPrecios(id);
+  }
+
+  @Roles('encargada')
+  @Post('productos/:id/precios')
+  programarPrecio(
+    @Param('id', VALIDAR_ID) id: number,
+    @Body() solicitud: ProgramarPrecioDto,
+    @UsuarioActual() usuario: CargaToken,
+  ): Promise<PrecioHistorial> {
+    return this.servicio.programarPrecio(id, solicitud, usuario.sub);
+  }
+
+  @Roles('encargada')
+  @Delete('productos/:id/precios/:precioId')
+  @HttpCode(204)
+  cancelarPrecio(
+    @Param('id', VALIDAR_ID) id: number,
+    @Param('precioId', VALIDAR_ID) precioId: number,
+  ): Promise<void> {
+    return this.servicio.cancelarPrecio(id, precioId);
   }
 
   @Roles('encargada')

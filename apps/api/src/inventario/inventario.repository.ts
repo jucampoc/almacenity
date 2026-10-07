@@ -3,6 +3,7 @@ import type { FiltroProductos } from '@almacenity/tipos';
 import {
   Categoria,
   Origen,
+  Precio,
   Prisma,
   Producto,
   ProductoFoto,
@@ -27,6 +28,20 @@ function inclusionProducto(ahora: Date) {
 export type ProductoConRelaciones = Prisma.ProductoGetPayload<{
   include: ReturnType<typeof inclusionProducto>;
 }>;
+
+const inclusionPrecio = {
+  usuario: { select: { id: true, nombre: true } },
+} satisfies Prisma.PrecioInclude;
+
+export type PrecioConUsuario = Prisma.PrecioGetPayload<{ include: typeof inclusionPrecio }>;
+
+export interface DatosPrecioNuevo {
+  productoId: number;
+  precio: number;
+  vigenteDesde: Date;
+  usuarioId: number;
+  origen: Origen;
+}
 
 export interface DatosVarianteNueva {
   nombre: string;
@@ -198,5 +213,46 @@ export class InventarioRepository {
         await tx.productoFoto.update({ where: { id: siguiente.id }, data: { principal: true } });
       }
     });
+  }
+
+  buscarProductoExistente(id: number): Promise<Producto | null> {
+    return this.prisma.producto.findUnique({ where: { id } });
+  }
+
+  listarPrecios(productoId: number): Promise<PrecioConUsuario[]> {
+    return this.prisma.precio.findMany({
+      where: { productoId },
+      include: inclusionPrecio,
+      orderBy: [{ vigenteDesde: 'desc' }, { id: 'desc' }],
+    });
+  }
+
+  buscarPrecioProgramado(productoId: number, ahora: Date): Promise<Precio | null> {
+    return this.prisma.precio.findFirst({
+      where: { productoId, vigenteDesde: { gt: ahora } },
+      orderBy: [{ vigenteDesde: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  buscarPrecioPorInicio(productoId: number, vigenteDesde: Date): Promise<Precio | null> {
+    return this.prisma.precio.findFirst({ where: { productoId, vigenteDesde } });
+  }
+
+  buscarPrecio(id: number): Promise<Precio | null> {
+    return this.prisma.precio.findUnique({ where: { id } });
+  }
+
+  crearPrecio(datos: DatosPrecioNuevo): Promise<PrecioConUsuario> {
+    return this.prisma.precio.create({
+      data: datos,
+      include: inclusionPrecio,
+    });
+  }
+
+  async eliminarPrecioProgramado(id: number, ahora: Date): Promise<boolean> {
+    const resultado = await this.prisma.precio.deleteMany({
+      where: { id, vigenteDesde: { gt: ahora } },
+    });
+    return resultado.count > 0;
   }
 }

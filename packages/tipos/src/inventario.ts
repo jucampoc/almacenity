@@ -50,8 +50,14 @@ export interface ProductoResumen {
   fotoPrincipal: FotoPrincipal | null;
 }
 
+export interface PrecioProgramado {
+  precio: number;
+  vigenteDesde: string;
+}
+
 export interface ProductoDetalle extends ProductoResumen {
   descripcion: string | null;
+  precioProgramado: PrecioProgramado | null;
   variantes: VarianteResumen[];
   fotos: FotoProducto[];
   creadoEn: string;
@@ -137,4 +143,25 @@ export interface LineaAjuste {
 export interface SolicitudRegistrarAjuste {
   lineas: LineaAjuste[];
   motivo: string;
+}
+
+export const ESTADOS_PRECIO = ['vigente', 'programado', 'anterior'] as const;
+
+export type EstadoPrecio = (typeof ESTADOS_PRECIO)[number];
+
+export type OrigenAccion = 'persona' | 'bot';
+
+export interface PrecioHistorial {
+  id: number;
+  precio: number;
+  vigenteDesde: string;
+  estado: EstadoPrecio;
+  usuario: { id: number; nombre: string };
+  origen: OrigenAccion;
+  creadoEn: string;
+}
+
+export interface SolicitudProgramarPrecio {
+  precio: number;
+  vigenteDesde: string;
 }

@@ -37,6 +37,7 @@ function crearProducto(cambios: Partial<ProductoDetalle> = {}): ProductoDetalle 
     codigo: 'P-007',
     nombre: 'Toalla',
     descripcion: null,
+    precioProgramado: null,
     categoria: { id: 3, nombre: 'Hogar' },
     ubicacion: null,
     precioVigente: 22000,

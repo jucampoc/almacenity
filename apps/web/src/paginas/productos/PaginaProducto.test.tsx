@@ -39,6 +39,7 @@ function crearProducto(cambios: Partial<ProductoDetalle> = {}): ProductoDetalle 
     codigo: 'P-002',
     nombre: 'Trapero de algodón',
     descripcion: null,
+    precioProgramado: null,
     categoria: { id: 1, nombre: 'Aseo' },
     ubicacion: null,
     precioVigente: 11000,
