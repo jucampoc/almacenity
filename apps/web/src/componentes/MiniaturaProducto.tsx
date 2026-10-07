@@ -3,12 +3,13 @@ import type { FotoPrincipal } from '@almacenity/tipos';
 interface PropiedadesMiniaturaProducto {
   foto: FotoPrincipal | null;
   nombre: string;
-  tamano: 'pequena' | 'mediana';
+  tamano: 'pequena' | 'mediana' | 'grande';
 }
 
 const CLASES_TAMANO = {
   pequena: 'h-10 w-10',
   mediana: 'h-16 w-16',
+  grande: 'h-20 w-20',
 };
 
 export function MiniaturaProducto({ foto, nombre, tamano }: PropiedadesMiniaturaProducto) {

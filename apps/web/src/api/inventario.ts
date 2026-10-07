@@ -7,12 +7,14 @@ import type {
   ProductoDetalle,
   ProductoResumen,
   SolicitudActualizarProducto,
+  SolicitudAsignarUbicacion,
   SolicitudCrearCategoria,
   SolicitudCrearProducto,
   SolicitudProgramarPrecio,
   SolicitudRegistrarAjuste,
   SolicitudRegistrarEntrada,
   SolicitudRegistrarSalida,
+  UbicacionConConteo,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
@@ -22,6 +24,7 @@ export const clavesInventario = {
   todas: ['inventario'] as const,
   categorias: ['inventario', 'categorias'] as const,
   productos: ['inventario', 'productos'] as const,
+  ubicaciones: ['inventario', 'ubicaciones'] as const,
   listaProductos: function (filtro: FiltroProductos) {
     return ['inventario', 'productos', 'lista', filtro] as const;
   },
@@ -43,6 +46,12 @@ function construirConsulta(filtro: FiltroProductos): string {
   }
   if (filtro.activo !== undefined) {
     parametros.set('activo', String(filtro.activo));
+  }
+  if (filtro.ubicacionId !== undefined) {
+    parametros.set('ubicacionId', String(filtro.ubicacionId));
+  }
+  if (filtro.sinUbicacion !== undefined) {
+    parametros.set('sinUbicacion', String(filtro.sinUbicacion));
   }
   const texto = parametros.toString();
   return texto ? `?${texto}` : '';
@@ -156,6 +165,26 @@ export function programarPrecio(
 
 export function cancelarPrecio(productoId: number, precioId: number): Promise<void> {
   return solicitar<void>(`${RUTA_INVENTARIO}/productos/${productoId}/precios/${precioId}`, {
+    metodo: 'DELETE',
+  });
+}
+
+export function listarUbicaciones(): Promise<UbicacionConConteo[]> {
+  return solicitar<UbicacionConConteo[]>(`${RUTA_INVENTARIO}/ubicaciones`);
+}
+
+export function asignarUbicacion(
+  productoId: number,
+  solicitud: SolicitudAsignarUbicacion,
+): Promise<ProductoResumen> {
+  return solicitar<ProductoResumen>(`${RUTA_INVENTARIO}/productos/${productoId}/ubicacion`, {
+    metodo: 'PUT',
+    cuerpo: solicitud,
+  });
+}
+
+export function quitarUbicacion(productoId: number): Promise<ProductoResumen> {
+  return solicitar<ProductoResumen>(`${RUTA_INVENTARIO}/productos/${productoId}/ubicacion`, {
     metodo: 'DELETE',
   });
 }

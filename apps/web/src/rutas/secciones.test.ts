@@ -6,6 +6,7 @@ const ESPERADAS: Record<Exclude<Rol, 'dueno'>, string[]> = {
     '/productos',
     '/movimientos',
     '/alertas-stock',
+    '/ubicaciones',
     '/pedidos',
     '/facturas',
     '/devoluciones',
@@ -39,5 +40,12 @@ describe('seccionesPorRol', function () {
         return seccion.ruta;
       }),
     );
+  });
+
+  it('la encargada tiene 7 secciones y Ubicaciones la ven el empacador y la encargada, no el distribuidor', function () {
+    expect(rutasDe('encargada')).toHaveLength(7);
+    expect(rutasDe('empacador')).toContain('/ubicaciones');
+    expect(rutasDe('encargada')).toContain('/ubicaciones');
+    expect(rutasDe('distribuidor')).not.toContain('/ubicaciones');
   });
 });

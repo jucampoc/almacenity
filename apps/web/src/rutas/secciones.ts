@@ -4,6 +4,7 @@ import { PaginaMovimientos } from '../paginas/movimientos/PaginaMovimientos';
 import { PaginaNuevoProducto } from '../paginas/productos/PaginaNuevoProducto';
 import { PaginaProducto } from '../paginas/productos/PaginaProducto';
 import { PaginaProductos } from '../paginas/productos/PaginaProductos';
+import { PaginaUbicaciones } from '../paginas/ubicaciones/PaginaUbicaciones';
 import { PaginaEditarUsuario } from '../paginas/usuarios/PaginaEditarUsuario';
 import { PaginaNuevoUsuario } from '../paginas/usuarios/PaginaNuevoUsuario';
 import { PaginaUsuarios } from '../paginas/usuarios/PaginaUsuarios';
@@ -38,7 +39,12 @@ export const SECCIONES: Seccion[] = [
     paginas: [{ elemento: createElement(PaginaMovimientos) }],
   },
   { ruta: '/alertas-stock', etiqueta: 'Alertas de stock', roles: ['encargada'] },
-  { ruta: '/ubicaciones', etiqueta: 'Ubicaciones', roles: ['empacador'] },
+  {
+    ruta: '/ubicaciones',
+    etiqueta: 'Ubicaciones',
+    roles: ['empacador', 'encargada'],
+    paginas: [{ elemento: createElement(PaginaUbicaciones) }],
+  },
   { ruta: '/pedidos', etiqueta: 'Pedidos', roles: ['encargada', 'distribuidor'] },
   { ruta: '/empaque', etiqueta: 'Por empacar', roles: ['empacador'] },
   { ruta: '/facturas', etiqueta: 'Facturas', roles: ['encargada'] },
