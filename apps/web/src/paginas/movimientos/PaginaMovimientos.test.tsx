@@ -6,6 +6,7 @@ import type { MovimientoRegistrado } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { listarProductos, obtenerProducto, registrarEntrada } from '../../api/inventario';
 import { aResumen, ESCOBA, TOALLA } from '../../pruebas/inventario';
+import { renderizarMovimientos } from '../../pruebas/movimientos';
 import { PaginaMovimientos } from './PaginaMovimientos';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
@@ -292,5 +293,59 @@ describe('PaginaMovimientos: registrar entrada', function () {
 
     await screen.findByRole('heading', { name: 'Entrada registrada' });
     expect(localStorage.getItem(CLAVE_BORRADOR)).toBeNull();
+  });
+});
+
+describe('PaginaMovimientos: pestañas', function () {
+  beforeEach(function () {
+    localStorage.clear();
+    listarProductosSimulado.mockReset();
+    obtenerProductoSimulado.mockReset();
+    listarProductosSimulado.mockResolvedValue([aResumen(ESCOBA), aResumen(TOALLA)]);
+    obtenerProductoSimulado.mockImplementation(function (id) {
+      return Promise.resolve(id === ESCOBA.id ? ESCOBA : TOALLA);
+    });
+  });
+
+  it('cambiar de pestaña actualiza ?tipo= y cada formulario conserva su propio borrador', async function () {
+    const usuario = userEvent.setup();
+    const { enrutador } = renderizarMovimientos('/movimientos');
+
+    await agregar(usuario, 'esc', /Escoba plástica/);
+    await screen.findByRole('listitem', { name: 'Escoba plástica' });
+    await usuario.type(screen.getByLabelText('Nota (opcional)'), 'Factura 1');
+
+    await usuario.click(screen.getByRole('tab', { name: 'Registrar salida' }));
+
+    expect(enrutador.state.location.search).toBe('?tipo=salida');
+    expect(screen.getByRole('tab', { name: 'Registrar salida' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByRole('list', { name: 'Líneas de la salida' })).not.toBeInTheDocument();
+    await agregar(usuario, 'toa', /Toalla de baño/);
+    await usuario.click(await screen.findByRole('button', { name: /Blanca/ }));
+    await screen.findByRole('listitem', { name: 'Toalla de baño (Blanca)' });
+    await usuario.click(screen.getByRole('button', { name: 'Pérdida' }));
+
+    await usuario.click(screen.getByRole('tab', { name: 'Ajuste' }));
+
+    expect(enrutador.state.location.search).toBe('?tipo=ajuste');
+    expect(screen.queryByRole('list', { name: 'Líneas del ajuste' })).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('tab', { name: 'Registrar entrada' }));
+
+    expect(enrutador.state.location.search).toBe('?tipo=entrada');
+    expect(lineas()).toHaveLength(1);
+    expect(screen.getByRole('listitem', { name: 'Escoba plástica' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nota (opcional)')).toHaveValue('Factura 1');
+
+    await usuario.click(screen.getByRole('tab', { name: 'Registrar salida' }));
+
+    expect(screen.getByRole('listitem', { name: 'Toalla de baño (Blanca)' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Motivo')).toHaveValue('Pérdida');
+    expect(localStorage.getItem('almacenity.borrador.entrada')).toContain('Factura 1');
+    expect(localStorage.getItem('almacenity.borrador.salida')).toContain('Pérdida');
+    expect(localStorage.getItem('almacenity.borrador.ajuste')).toBeNull();
   });
 });

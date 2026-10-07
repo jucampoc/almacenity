@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { listarProductos, obtenerProducto } from '../../api/inventario';
-import { aResumen, ESCOBA, TOALLA } from '../../pruebas/inventario';
+import { aResumen, CANASTA, ESCOBA, TOALLA } from '../../pruebas/inventario';
 import { BuscadorVariantes } from './BuscadorVariantes';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
@@ -13,12 +13,12 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
 const listarProductosSimulado = vi.mocked(listarProductos);
 const obtenerProductoSimulado = vi.mocked(obtenerProducto);
 
-function renderizar() {
+function renderizar(incluirInactivos?: boolean) {
   const alElegir = vi.fn();
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={clienteConsultas}>
-      <BuscadorVariantes alElegir={alElegir} />
+      <BuscadorVariantes incluirInactivos={incluirInactivos} alElegir={alElegir} />
     </QueryClientProvider>,
   );
   return alElegir;
@@ -71,7 +71,9 @@ describe('BuscadorVariantes', function () {
         producto: { id: 1, codigo: 'P-001', nombre: 'Escoba plástica' },
         variante: null,
         stockActual: 40,
+        stockDisponible: 40,
         costoPromedio: 6500,
+        activo: true,
       });
     });
     expect(campo).toHaveValue('');
@@ -97,5 +99,41 @@ describe('BuscadorVariantes', function () {
       expect.objectContaining({ varianteId: 8, variante: 'Azul', stockActual: 2 }),
     );
     expect(screen.getByLabelText('Agregar producto')).toHaveFocus();
+  });
+
+  it('con incluirInactivos consulta sin filtro de activo, marca los inactivos y los entrega', async function () {
+    listarProductosSimulado.mockResolvedValue([aResumen(ESCOBA), aResumen(CANASTA)]);
+    obtenerProductoSimulado.mockResolvedValue(CANASTA);
+    const usuario = userEvent.setup();
+    const alElegir = renderizar(true);
+
+    await usuario.type(screen.getByLabelText('Agregar producto'), 'can');
+    const canasta = await screen.findByRole('button', { name: /Canasta organizadora/ });
+
+    expect(listarProductosSimulado).toHaveBeenCalledWith({ busqueda: 'can' });
+    expect(canasta).toHaveTextContent('Inactivo');
+    expect(screen.getByRole('button', { name: /Escoba plástica/ })).not.toHaveTextContent(
+      'Inactivo',
+    );
+
+    await usuario.click(canasta);
+
+    await waitFor(function () {
+      expect(alElegir).toHaveBeenCalledWith(
+        expect.objectContaining({ varianteId: 5, activo: false, stockActual: 4 }),
+      );
+    });
+  });
+
+  it('con incluirInactivos muestra las variantes inactivas con su etiqueta', async function () {
+    const usuario = userEvent.setup();
+    renderizar(true);
+
+    await usuario.type(screen.getByLabelText('Agregar producto'), 'toa');
+    await usuario.click(await screen.findByRole('button', { name: /Toalla de baño/ }));
+
+    const lista = await screen.findByRole('list', { name: 'Variantes de Toalla de baño' });
+    expect(lista).toHaveTextContent('Gris');
+    expect(screen.getByRole('button', { name: /Gris/ })).toHaveTextContent('Inactivo');
   });
 });

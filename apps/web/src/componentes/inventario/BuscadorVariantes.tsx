@@ -1,8 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
-import type { ProductoDetalle, ProductoResumen, VarianteResumen } from '@almacenity/tipos';
+import type {
+  FiltroProductos,
+  ProductoDetalle,
+  ProductoResumen,
+  VarianteResumen,
+} from '@almacenity/tipos';
 import { clavesInventario, listarProductos, obtenerProducto } from '../../api/inventario';
 import { useValorDiferido } from '../../utilidades/useValorDiferido';
+import { Etiqueta } from '../Etiqueta';
 import { MiniaturaProducto } from '../MiniaturaProducto';
 import { ErroresApi } from '../formulario/ErroresApi';
 import { CLASES_CONTROL, CLASES_ETIQUETA } from '../formulario/estilos';
@@ -15,16 +21,20 @@ export interface VarianteElegida {
   producto: { id: number; codigo: string; nombre: string };
   variante: string | null;
   stockActual: number;
+  stockDisponible: number;
   costoPromedio: number;
+  activo: boolean;
 }
 
 interface PropiedadesBuscadorVariantes {
   etiqueta?: string;
+  incluirInactivos?: boolean;
   alElegir: (elegida: VarianteElegida) => void;
 }
 
 export function BuscadorVariantes({
   etiqueta = 'Agregar producto',
+  incluirInactivos = false,
   alElegir,
 }: PropiedadesBuscadorVariantes) {
   const clienteConsultas = useQueryClient();
@@ -35,11 +45,12 @@ export function BuscadorVariantes({
   const [cargandoDetalle, asignarCargandoDetalle] = useState(false);
   const [errorDetalle, asignarErrorDetalle] = useState<unknown>(null);
   const busqueda = useValorDiferido(texto.trim(), ESPERA_BUSQUEDA_MS);
+  const filtro: FiltroProductos = incluirInactivos ? { busqueda } : { busqueda, activo: true };
 
   const consulta = useQuery({
-    queryKey: clavesInventario.listaProductos({ busqueda, activo: true }),
+    queryKey: clavesInventario.listaProductos(filtro),
     queryFn: function () {
-      return listarProductos({ busqueda, activo: true });
+      return listarProductos(filtro);
     },
     enabled: busqueda !== '' && productoAbierto === null,
   });
@@ -53,7 +64,9 @@ export function BuscadorVariantes({
       producto: { id: producto.id, codigo: producto.codigo, nombre: producto.nombre },
       variante: producto.manejaVariantes ? variante.nombre : null,
       stockActual: variante.stockActual,
+      stockDisponible: variante.stockDisponible,
       costoPromedio: variante.costoPromedio,
+      activo: producto.activo && variante.activo,
     });
     asignarTexto('');
     asignarProductoAbierto(null);
@@ -94,9 +107,9 @@ export function BuscadorVariantes({
         : `${resultados.length} ${resultados.length === 1 ? 'resultado' : 'resultados'}`;
   }
 
-  const variantesActivas = productoAbierto
+  const variantesVisibles = productoAbierto
     ? productoAbierto.variantes.filter(function (variante) {
-        return variante.activo;
+        return incluirInactivos || variante.activo;
       })
     : [];
 
@@ -142,7 +155,7 @@ export function BuscadorVariantes({
             </button>
           </div>
           <ul aria-label={`Variantes de ${productoAbierto.nombre}`} className="flex flex-col gap-1">
-            {variantesActivas.map(function (variante) {
+            {variantesVisibles.map(function (variante) {
               return (
                 <li key={variante.id}>
                   <button
@@ -152,7 +165,12 @@ export function BuscadorVariantes({
                     }}
                     className="flex w-full justify-between gap-3 rounded-md px-3 py-2 text-left hover:bg-slate-100 focus:bg-slate-100"
                   >
-                    <span className="text-slate-800">{variante.nombre}</span>
+                    <span className="flex items-center gap-2 text-slate-800">
+                      {variante.nombre}
+                      {!(productoAbierto.activo && variante.activo) && (
+                        <Etiqueta variante="neutra">Inactivo</Etiqueta>
+                      )}
+                    </span>
                     <span className="text-sm text-slate-500">Stock: {variante.stockActual}</span>
                   </button>
                 </li>
@@ -181,7 +199,10 @@ export function BuscadorVariantes({
                     />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-slate-800">{producto.nombre}</span>
-                      <span className="text-xs text-slate-500">{producto.codigo}</span>
+                      <span className="flex items-center gap-2 text-xs text-slate-500">
+                        {producto.codigo}
+                        {!producto.activo && <Etiqueta variante="neutra">Inactivo</Etiqueta>}
+                      </span>
                     </span>
                     <span className="text-sm text-slate-600">
                       Disponible: {producto.stockDisponibleTotal}

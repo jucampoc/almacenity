@@ -8,7 +8,9 @@ import type {
   SolicitudActualizarProducto,
   SolicitudCrearCategoria,
   SolicitudCrearProducto,
+  SolicitudRegistrarAjuste,
   SolicitudRegistrarEntrada,
+  SolicitudRegistrarSalida,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
@@ -110,6 +112,24 @@ export function registrarEntrada(
   solicitud: SolicitudRegistrarEntrada,
 ): Promise<MovimientoRegistrado[]> {
   return solicitar<MovimientoRegistrado[]>(`${RUTA_INVENTARIO}/movimientos/entradas`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function registrarSalida(
+  solicitud: SolicitudRegistrarSalida,
+): Promise<MovimientoRegistrado[]> {
+  return solicitar<MovimientoRegistrado[]>(`${RUTA_INVENTARIO}/movimientos/salidas`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function registrarAjuste(
+  solicitud: SolicitudRegistrarAjuste,
+): Promise<MovimientoRegistrado[]> {
+  return solicitar<MovimientoRegistrado[]>(`${RUTA_INVENTARIO}/movimientos/ajustes`, {
     metodo: 'POST',
     cuerpo: solicitud,
   });

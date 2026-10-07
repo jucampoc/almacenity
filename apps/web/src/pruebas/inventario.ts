@@ -46,14 +46,37 @@ export const TOALLA: ProductoDetalle = {
   manejaVariantes: true,
   stockDisponibleTotal: 45,
   variantes: [
-    crearVarianteDePrueba(7, { nombre: 'Blanca', stockActual: 25, costoPromedio: 14000 }),
-    crearVarianteDePrueba(8, { nombre: 'Azul', stockActual: 2, costoPromedio: 14000 }),
+    crearVarianteDePrueba(7, {
+      nombre: 'Blanca',
+      stockActual: 25,
+      stockReservado: 5,
+      stockDisponible: 20,
+      costoPromedio: 14000,
+    }),
+    crearVarianteDePrueba(8, {
+      nombre: 'Azul',
+      stockActual: 2,
+      stockDisponible: 2,
+      costoPromedio: 14000,
+    }),
     crearVarianteDePrueba(9, {
       nombre: 'Gris',
       stockActual: 18,
       costoPromedio: 14000,
       activo: false,
     }),
+  ],
+};
+
+export const CANASTA: ProductoDetalle = {
+  ...ESCOBA,
+  id: 5,
+  codigo: 'P-005',
+  nombre: 'Canasta organizadora',
+  activo: false,
+  stockDisponibleTotal: 4,
+  variantes: [
+    crearVarianteDePrueba(5, { stockActual: 4, stockDisponible: 4, costoPromedio: 8000 }),
   ],
 };
 

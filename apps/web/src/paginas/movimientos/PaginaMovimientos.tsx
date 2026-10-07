@@ -1,6 +1,8 @@
 import type { ComponentType } from 'react';
 import { useSearchParams } from 'react-router';
+import { FormularioAjuste } from './FormularioAjuste';
 import { FormularioEntrada } from './FormularioEntrada';
+import { FormularioSalida } from './FormularioSalida';
 
 interface PestanaMovimiento {
   id: string;
@@ -10,6 +12,8 @@ interface PestanaMovimiento {
 
 const PESTANAS: PestanaMovimiento[] = [
   { id: 'entrada', etiqueta: 'Registrar entrada', Formulario: FormularioEntrada },
+  { id: 'salida', etiqueta: 'Registrar salida', Formulario: FormularioSalida },
+  { id: 'ajuste', etiqueta: 'Ajuste', Formulario: FormularioAjuste },
 ];
 
 const PARAMETRO_PESTANA = 'tipo';
