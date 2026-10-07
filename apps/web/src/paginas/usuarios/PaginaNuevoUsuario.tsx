@@ -11,7 +11,7 @@ import {
   CLASES_BOTON_SECUNDARIO,
 } from '../../componentes/formulario/estilos';
 import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
-import type { EstadoListaUsuarios } from './navegacionUsuarios';
+import type { EstadoConAviso } from '../../utilidades/navegacion';
 
 export function PaginaNuevoUsuario() {
   const clienteConsultas = useQueryClient();
@@ -29,7 +29,7 @@ export function PaginaNuevoUsuario() {
     },
     onSuccess: async function () {
       await clienteConsultas.invalidateQueries({ queryKey: clavesUsuarios.todas });
-      const estado: EstadoListaUsuarios = { aviso: 'Usuario creado' };
+      const estado: EstadoConAviso = { aviso: 'Usuario creado' };
       navegar('/usuarios', { state: estado });
     },
   });

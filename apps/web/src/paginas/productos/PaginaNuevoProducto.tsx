@@ -1,0 +1,410 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router';
+import type { Categoria, SolicitudCrearProducto, SolicitudVarianteNueva } from '@almacenity/tipos';
+import {
+  clavesInventario,
+  crearCategoria,
+  crearProducto,
+  listarCategorias,
+} from '../../api/inventario';
+import { CampoMonto } from '../../componentes/formulario/CampoMonto';
+import { CampoSelector } from '../../componentes/formulario/CampoSelector';
+import { CampoTexto } from '../../componentes/formulario/CampoTexto';
+import { ErroresApi } from '../../componentes/formulario/ErroresApi';
+import {
+  CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_SECUNDARIO,
+  CLASES_CONTROL,
+  CLASES_ETIQUETA,
+} from '../../componentes/formulario/estilos';
+import { interpretarMonto } from '../../utilidades/montos';
+import type { EstadoConAviso } from '../../utilidades/navegacion';
+
+const MINIMO_VARIANTES = 2;
+const MAXIMO_VARIANTES = 50;
+const MENSAJE_MONTO_INVALIDO = 'Escribe un valor válido, por ejemplo 22.000 o 12.500,50';
+const AVISO_PRODUCTO_CREADO = 'Producto creado. Agrega una foto para el catálogo.';
+
+interface FilaVariante {
+  clave: number;
+  nombre: string;
+  codigo: string;
+  costo: string;
+  stockMinimo: string;
+}
+
+function crearFila(clave: number): FilaVariante {
+  return { clave, nombre: '', codigo: '', costo: '', stockMinimo: '0' };
+}
+
+function ordenarCategorias(categorias: Categoria[]): Categoria[] {
+  return [...categorias].sort(function (a, b) {
+    return a.nombre.localeCompare(b.nombre, 'es');
+  });
+}
+
+interface PropiedadesSelectorCategoria {
+  categoriaId: string;
+  alCambiar: (categoriaId: string) => void;
+}
+
+function SelectorCategoria({ categoriaId, alCambiar }: PropiedadesSelectorCategoria) {
+  const clienteConsultas = useQueryClient();
+  const [creando, asignarCreando] = useState(false);
+  const [nombre, asignarNombre] = useState('');
+  const categorias = useQuery({ queryKey: clavesInventario.categorias, queryFn: listarCategorias });
+
+  const mutacion = useMutation({
+    mutationFn: function (nombreCategoria: string) {
+      return crearCategoria({ nombre: nombreCategoria });
+    },
+    onSuccess: async function (categoria) {
+      clienteConsultas.setQueryData<Categoria[]>(
+        clavesInventario.categorias,
+        function (anteriores) {
+          return ordenarCategorias([...(anteriores ?? []), categoria]);
+        },
+      );
+      alCambiar(String(categoria.id));
+      asignarNombre('');
+      asignarCreando(false);
+      await clienteConsultas.invalidateQueries({ queryKey: clavesInventario.categorias });
+    },
+  });
+
+  return (
+    <div className="flex flex-col gap-2">
+      <CampoSelector
+        id="categoria"
+        etiqueta="Categoría"
+        required
+        value={categoriaId}
+        onChange={function (evento) {
+          alCambiar(evento.target.value);
+        }}
+      >
+        <option value="">Selecciona una categoría</option>
+        {(categorias.data ?? []).map(function (categoria) {
+          return (
+            <option key={categoria.id} value={categoria.id}>
+              {categoria.nombre}
+            </option>
+          );
+        })}
+      </CampoSelector>
+      {creando ? (
+        <div className="flex flex-col gap-2 rounded-lg bg-slate-50 p-3">
+          <div className="flex gap-2">
+            <input
+              aria-label="Nombre de la nueva categoría"
+              maxLength={60}
+              value={nombre}
+              onChange={function (evento) {
+                asignarNombre(evento.target.value);
+              }}
+              className={`${CLASES_CONTROL} min-w-0 flex-1`}
+            />
+            <button
+              type="button"
+              disabled={mutacion.isPending}
+              onClick={function () {
+                mutacion.mutate(nombre);
+              }}
+              className={CLASES_BOTON_PRINCIPAL}
+            >
+              {mutacion.isPending ? 'Creando…' : 'Crear categoría'}
+            </button>
+          </div>
+          <ErroresApi error={mutacion.error} />
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={function () {
+            asignarCreando(true);
+          }}
+          className="self-start text-sm font-medium text-slate-700 underline"
+        >
+          Nueva categoría
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function PaginaNuevoProducto() {
+  const clienteConsultas = useQueryClient();
+  const navegar = useNavigate();
+  const siguienteClave = useRef(MINIMO_VARIANTES);
+  const [codigo, asignarCodigo] = useState('');
+  const [nombre, asignarNombre] = useState('');
+  const [descripcion, asignarDescripcion] = useState('');
+  const [categoriaId, asignarCategoriaId] = useState('');
+  const [precio, asignarPrecio] = useState('');
+  const [tieneVariantes, asignarTieneVariantes] = useState(false);
+  const [costo, asignarCosto] = useState('');
+  const [stockMinimo, asignarStockMinimo] = useState('0');
+  const [filas, asignarFilas] = useState<FilaVariante[]>([crearFila(0), crearFila(1)]);
+  const [erroresMonto, asignarErroresMonto] = useState<Record<string, string>>({});
+
+  const mutacion = useMutation({
+    mutationFn: function (solicitud: SolicitudCrearProducto) {
+      return crearProducto(solicitud);
+    },
+    onSuccess: async function (producto) {
+      await clienteConsultas.invalidateQueries({ queryKey: clavesInventario.productos });
+      const estado: EstadoConAviso = { aviso: AVISO_PRODUCTO_CREADO };
+      navegar(`/productos/${producto.id}`, { state: estado });
+    },
+  });
+
+  function actualizarFila(clave: number, cambios: Partial<FilaVariante>) {
+    asignarFilas(function (anteriores) {
+      return anteriores.map(function (fila) {
+        return fila.clave === clave ? { ...fila, ...cambios } : fila;
+      });
+    });
+  }
+
+  function agregarFila() {
+    const clave = siguienteClave.current;
+    siguienteClave.current += 1;
+    asignarFilas(function (anteriores) {
+      return [...anteriores, crearFila(clave)];
+    });
+  }
+
+  function quitarFila(clave: number) {
+    asignarFilas(function (anteriores) {
+      return anteriores.filter(function (fila) {
+        return fila.clave !== clave;
+      });
+    });
+  }
+
+  function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    const errores: Record<string, string> = {};
+    const precioInterpretado = interpretarMonto(precio);
+    if (precioInterpretado === null) {
+      errores.precio = MENSAJE_MONTO_INVALIDO;
+    }
+
+    let variantes: SolicitudVarianteNueva[];
+    if (tieneVariantes) {
+      variantes = filas.map(function (fila) {
+        const costoFila = interpretarMonto(fila.costo);
+        if (costoFila === null) {
+          errores[`costo-${fila.clave}`] = MENSAJE_MONTO_INVALIDO;
+        }
+        return {
+          nombre: fila.nombre,
+          codigo: fila.codigo.trim() || undefined,
+          costo: costoFila ?? 0,
+          stockMinimo: Number(fila.stockMinimo),
+        };
+      });
+    } else {
+      const costoUnico = interpretarMonto(costo);
+      if (costoUnico === null) {
+        errores.costo = MENSAJE_MONTO_INVALIDO;
+      }
+      variantes = [{ costo: costoUnico ?? 0, stockMinimo: Number(stockMinimo) }];
+    }
+
+    asignarErroresMonto(errores);
+    if (Object.keys(errores).length > 0) {
+      return;
+    }
+    mutacion.mutate({
+      codigo,
+      nombre,
+      descripcion: descripcion.trim() || undefined,
+      categoriaId: Number(categoriaId),
+      precio: precioInterpretado as number,
+      manejaVariantes: tieneVariantes,
+      variantes,
+    });
+  }
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      <h1 className="text-2xl font-bold text-slate-800">Nuevo producto</h1>
+      <form
+        onSubmit={enviar}
+        className="flex flex-col gap-4 rounded-xl bg-white p-4 shadow-sm md:p-6"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CampoTexto
+            id="codigo"
+            etiqueta="Código"
+            required
+            maxLength={30}
+            autoComplete="off"
+            ayuda="Letras, números y guiones."
+            value={codigo}
+            onChange={function (evento) {
+              asignarCodigo(evento.target.value.toUpperCase());
+            }}
+          />
+          <CampoTexto
+            id="nombre"
+            etiqueta="Nombre"
+            required
+            maxLength={150}
+            autoComplete="off"
+            value={nombre}
+            onChange={function (evento) {
+              asignarNombre(evento.target.value);
+            }}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="descripcion" className={CLASES_ETIQUETA}>
+            Descripción (opcional)
+          </label>
+          <textarea
+            id="descripcion"
+            rows={3}
+            maxLength={1000}
+            value={descripcion}
+            onChange={function (evento) {
+              asignarDescripcion(evento.target.value);
+            }}
+            className={CLASES_CONTROL}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectorCategoria categoriaId={categoriaId} alCambiar={asignarCategoriaId} />
+          <CampoMonto
+            id="precio"
+            etiqueta="Precio de venta"
+            valor={precio}
+            error={erroresMonto.precio}
+            alCambiar={asignarPrecio}
+          />
+        </div>
+        <label className="flex items-center gap-2 text-slate-800">
+          <input
+            type="checkbox"
+            checked={tieneVariantes}
+            onChange={function (evento) {
+              asignarTieneVariantes(evento.target.checked);
+            }}
+            className="h-5 w-5 rounded border-slate-300"
+          />
+          Este producto tiene variantes (por ejemplo colores o tallas)
+        </label>
+        {tieneVariantes ? (
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-2 text-sm font-semibold text-slate-800">Variantes</legend>
+            {filas.map(function (fila, indice) {
+              const numero = indice + 1;
+              return (
+                <div
+                  key={fila.clave}
+                  className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-[1fr_1fr_1fr_8rem_auto] sm:items-start"
+                >
+                  <CampoTexto
+                    id={`variante-nombre-${fila.clave}`}
+                    etiqueta={`Nombre de la variante ${numero}`}
+                    required
+                    maxLength={60}
+                    value={fila.nombre}
+                    onChange={function (evento) {
+                      actualizarFila(fila.clave, { nombre: evento.target.value });
+                    }}
+                  />
+                  <CampoTexto
+                    id={`variante-codigo-${fila.clave}`}
+                    etiqueta={`Código de la variante ${numero} (opcional)`}
+                    maxLength={30}
+                    value={fila.codigo}
+                    onChange={function (evento) {
+                      actualizarFila(fila.clave, { codigo: evento.target.value.toUpperCase() });
+                    }}
+                  />
+                  <CampoMonto
+                    id={`variante-costo-${fila.clave}`}
+                    etiqueta={`Costo de la variante ${numero}`}
+                    valor={fila.costo}
+                    error={erroresMonto[`costo-${fila.clave}`]}
+                    alCambiar={function (valor) {
+                      actualizarFila(fila.clave, { costo: valor });
+                    }}
+                  />
+                  <CampoTexto
+                    id={`variante-minimo-${fila.clave}`}
+                    etiqueta={`Stock mínimo de la variante ${numero}`}
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    required
+                    value={fila.stockMinimo}
+                    onChange={function (evento) {
+                      actualizarFila(fila.clave, { stockMinimo: evento.target.value });
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={filas.length <= MINIMO_VARIANTES}
+                    aria-label={`Quitar variante ${numero}`}
+                    onClick={function () {
+                      quitarFila(fila.clave);
+                    }}
+                    className={`${CLASES_BOTON_SECUNDARIO} sm:mt-6`}
+                  >
+                    Quitar
+                  </button>
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              disabled={filas.length >= MAXIMO_VARIANTES}
+              onClick={agregarFila}
+              className={`${CLASES_BOTON_SECUNDARIO} self-start`}
+            >
+              Agregar variante
+            </button>
+          </fieldset>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <CampoMonto
+              id="costo"
+              etiqueta="Costo"
+              valor={costo}
+              error={erroresMonto.costo}
+              alCambiar={asignarCosto}
+            />
+            <CampoTexto
+              id="stock-minimo"
+              etiqueta="Stock mínimo"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              required
+              ayuda="Por debajo de este número aparece en alertas de stock."
+              value={stockMinimo}
+              onChange={function (evento) {
+                asignarStockMinimo(evento.target.value);
+              }}
+            />
+          </div>
+        )}
+        <ErroresApi error={mutacion.error} />
+        <div className="flex gap-3">
+          <button type="submit" disabled={mutacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
+            {mutacion.isPending ? 'Guardando…' : 'Crear producto'}
+          </button>
+          <Link to="/productos" className={CLASES_BOTON_SECUNDARIO}>
+            Cancelar
+          </Link>
+        </div>
+      </form>
+    </div>
+  );
+}

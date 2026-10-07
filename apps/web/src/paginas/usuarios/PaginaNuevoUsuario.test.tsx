@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
 import { crearUsuario } from '../../api/usuarios';
-import type { EstadoListaUsuarios } from './navegacionUsuarios';
+import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { PaginaNuevoUsuario } from './PaginaNuevoUsuario';
 
 vi.mock('../../api/usuarios', async function (importarOriginal) {
@@ -15,7 +15,7 @@ vi.mock('../../api/usuarios', async function (importarOriginal) {
 const crearUsuarioSimulado = vi.mocked(crearUsuario);
 
 function ListaPrueba() {
-  const estado = useLocation().state as EstadoListaUsuarios | null;
+  const estado = useLocation().state as EstadoConAviso | null;
   return <p>Lista con aviso: {estado?.aviso ?? 'ninguno'}</p>;
 }
 

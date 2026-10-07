@@ -1,6 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { ROLES, type FiltroUsuarios, type Rol } from '@almacenity/tipos';
 import { clavesUsuarios, listarUsuarios } from '../../api/usuarios';
 import { AvisoExito } from '../../componentes/AvisoExito';
@@ -9,8 +8,8 @@ import { EtiquetaEstado } from '../../componentes/EtiquetaEstado';
 import { MensajeError } from '../../componentes/MensajeError';
 import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
 import { formatearFecha } from '../../utilidades/formato';
+import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
-import type { EstadoListaUsuarios } from './navegacionUsuarios';
 
 function leerRol(valor: string | null): Rol | undefined {
   return ROLES.find(function (rol) {
@@ -22,22 +21,7 @@ export function PaginaUsuarios() {
   const { parametros, busqueda, textoBusqueda, asignarTextoBusqueda, actualizarParametro } =
     useFiltrosUrl();
   const rol = leerRol(parametros.get('rol'));
-  const ubicacion = useLocation();
-  const navegar = useNavigate();
-  const avisoRecibido = (ubicacion.state as EstadoListaUsuarios | null)?.aviso ?? null;
-  const [aviso] = useState(avisoRecibido);
-
-  useEffect(
-    function () {
-      if (avisoRecibido) {
-        navegar(
-          { pathname: ubicacion.pathname, search: ubicacion.search },
-          { replace: true, state: null },
-        );
-      }
-    },
-    [avisoRecibido, navegar, ubicacion.pathname, ubicacion.search],
-  );
+  const aviso = useAvisoNavegacion();
 
   const filtro: FiltroUsuarios = {};
   if (busqueda) {

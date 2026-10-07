@@ -17,15 +17,14 @@ import {
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CampoSelector } from '../../componentes/formulario/CampoSelector';
+import { ConfirmacionDesactivacion } from '../../componentes/formulario/ConfirmacionDesactivacion';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_BOTON_PRINCIPAL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
 import { useSesion } from '../../sesion/useSesion';
+import { calcularCambios } from '../../utilidades/cambios';
+import { useDesactivacionConfirmada } from '../../utilidades/useDesactivacionConfirmada';
 
 const ROLES_EMPLEADO = ROLES.filter(function (rol) {
   return rol !== 'cliente';
@@ -44,23 +43,17 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
   const [nombre, asignarNombre] = useState(usuario.nombre);
   const [correo, asignarCorreo] = useState(usuario.correo ?? '');
   const [rol, asignarRol] = useState<Rol>(usuario.rol);
-  const [activo, asignarActivo] = useState(usuario.activo);
-  const [confirmandoDesactivacion, asignarConfirmandoDesactivacion] = useState(false);
+  const desactivacion = useDesactivacionConfirmada(usuario.activo);
 
-  const cambios: SolicitudActualizarUsuario = {};
-  if (nombre !== base.nombre) {
-    cambios.nombre = nombre;
-  }
-  const correoNuevo = correo.trim() === '' ? null : correo.trim();
-  if (correoNuevo !== base.correo) {
-    cambios.correo = correoNuevo;
-  }
-  if (rol !== base.rol) {
-    cambios.rol = rol;
-  }
-  if (activo !== base.activo) {
-    cambios.activo = activo;
-  }
+  const cambios: SolicitudActualizarUsuario = calcularCambios(
+    { nombre: base.nombre, correo: base.correo, rol: base.rol, activo: base.activo },
+    {
+      nombre,
+      correo: correo.trim() === '' ? null : correo.trim(),
+      rol,
+      activo: desactivacion.activo,
+    },
+  );
   const hayCambios = Object.keys(cambios).length > 0;
 
   const mutacion = useMutation({
@@ -72,8 +65,7 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
       asignarNombre(actualizado.nombre);
       asignarCorreo(actualizado.correo ?? '');
       asignarRol(actualizado.rol);
-      asignarActivo(actualizado.activo);
-      asignarConfirmandoDesactivacion(false);
+      desactivacion.reiniciar(actualizado.activo);
       clienteConsultas.setQueryData(clavesUsuarios.detalle(usuario.id), actualizado);
       await clienteConsultas.invalidateQueries({ queryKey: clavesUsuarios.todas });
       if (esPropio) {
@@ -89,16 +81,6 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     guardar();
-  }
-
-  function cambiarActivo(marcado: boolean) {
-    asignarActivo(marcado);
-    asignarConfirmandoDesactivacion(base.activo && !marcado);
-  }
-
-  function cancelarDesactivacion() {
-    asignarActivo(base.activo);
-    asignarConfirmandoDesactivacion(false);
   }
 
   return (
@@ -165,9 +147,9 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
         <input
           type="checkbox"
           disabled={esPropio}
-          checked={activo}
+          checked={desactivacion.activo}
           onChange={function (evento) {
-            cambiarActivo(evento.target.checked);
+            desactivacion.cambiarActivo(evento.target.checked);
           }}
           className="h-5 w-5 rounded border-slate-300"
         />
@@ -176,40 +158,20 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
       {esPropio && (
         <p className="text-sm text-slate-500">No puedes cambiar tu propio rol ni desactivarte.</p>
       )}
-      {confirmandoDesactivacion && (
-        <div
-          role="alertdialog"
-          aria-labelledby="titulo-desactivacion"
-          className="flex flex-col gap-3 rounded-lg bg-amber-50 p-4"
-        >
-          <p id="titulo-desactivacion" className="text-sm text-amber-900">
-            {usuario.nombre} no podrá iniciar sesión y perderá el acceso de inmediato.
-          </p>
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={guardar}
-              disabled={mutacion.isPending}
-              className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-            >
-              Confirmar desactivación
-            </button>
-            <button
-              type="button"
-              onClick={cancelarDesactivacion}
-              className={CLASES_BOTON_SECUNDARIO}
-            >
-              Cancelar
-            </button>
-          </div>
-        </div>
+      {desactivacion.confirmando && (
+        <ConfirmacionDesactivacion
+          mensaje={`${usuario.nombre} no podrá iniciar sesión y perderá el acceso de inmediato.`}
+          deshabilitado={mutacion.isPending}
+          alConfirmar={guardar}
+          alCancelar={desactivacion.cancelarDesactivacion}
+        />
       )}
       <ErroresApi error={mutacion.error} />
       {mutacion.isSuccess && !hayCambios && <AvisoExito mensaje="Cambios guardados" />}
       <div>
         <button
           type="submit"
-          disabled={!hayCambios || confirmandoDesactivacion || mutacion.isPending}
+          disabled={!hayCambios || desactivacion.confirmando || mutacion.isPending}
           className={CLASES_BOTON_PRINCIPAL}
         >
           {mutacion.isPending ? 'Guardando…' : 'Guardar cambios'}
