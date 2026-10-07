@@ -90,3 +90,31 @@ export interface SolicitudActualizarProducto {
 export interface SolicitudCrearCategoria {
   nombre: string;
 }
+
+export const TIPOS_MOVIMIENTO = ['entrada', 'salida', 'ajuste', 'devolucion', 'merma'] as const;
+
+export type TipoMovimiento = (typeof TIPOS_MOVIMIENTO)[number];
+
+export interface LineaEntrada {
+  varianteId: number;
+  cantidad: number;
+  costoUnitario: number;
+}
+
+export interface SolicitudRegistrarEntrada {
+  lineas: LineaEntrada[];
+  nota?: string;
+}
+
+export interface MovimientoRegistrado {
+  id: number;
+  varianteId: number;
+  producto: { id: number; codigo: string; nombre: string };
+  variante: string;
+  tipo: TipoMovimiento;
+  cantidad: number;
+  costoUnitario: number | null;
+  stockResultante: number;
+  costoPromedioResultante: number;
+  fecha: string;
+}

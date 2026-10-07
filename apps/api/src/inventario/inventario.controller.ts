@@ -17,6 +17,7 @@ import type {
   CargaToken,
   Categoria,
   FotoProducto,
+  MovimientoRegistrado,
   ProductoDetalle,
   ProductoResumen,
 } from '@almacenity/tipos';
@@ -27,9 +28,11 @@ import { ActualizarProductoDto } from './dto/actualizar-producto.dto';
 import { CrearCategoriaDto } from './dto/crear-categoria.dto';
 import { CrearProductoDto } from './dto/crear-producto.dto';
 import { ListarProductosDto } from './dto/listar-productos.dto';
+import { RegistrarEntradaDto } from './dto/registrar-entrada.dto';
 import { SubirFotoDto } from './dto/subir-foto.dto';
 import { FiltroFotoDemasiadoGrande, TAMANO_MAXIMO_FOTO } from './filtro-foto-demasiado-grande';
 import { FotosProductoService } from './fotos-producto.service';
+import { MovimientosService } from './movimientos/movimientos.service';
 import { InventarioService } from './inventario.service';
 
 interface ArchivoSubido {
@@ -41,6 +44,7 @@ export class InventarioController {
   constructor(
     private readonly servicio: InventarioService,
     private readonly fotos: FotosProductoService,
+    private readonly movimientos: MovimientosService,
   ) {}
 
   @Roles('encargada', 'empacador')
@@ -114,5 +118,14 @@ export class InventarioController {
     @Param('fotoId', VALIDAR_ID) fotoId: number,
   ): Promise<void> {
     return this.fotos.eliminarFoto(id, fotoId);
+  }
+
+  @Roles('encargada')
+  @Post('movimientos/entradas')
+  registrarEntrada(
+    @Body() solicitud: RegistrarEntradaDto,
+    @UsuarioActual() usuario: CargaToken,
+  ): Promise<MovimientoRegistrado[]> {
+    return this.movimientos.registrarEntrada(solicitud, usuario.sub);
   }
 }
