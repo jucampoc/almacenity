@@ -34,6 +34,7 @@ export const MENSAJES_INVENTARIO = {
   stockMinimoObligatorio: 'El stock mínimo es obligatorio',
   stockMinimoEntero: 'El stock mínimo debe ser un número entero',
   stockMinimoMinimo: 'El stock mínimo no puede ser negativo',
+  stockMinimoMaximo: 'El stock mínimo no puede ser mayor a 1000000',
   activoBooleano: 'El campo activo debe ser verdadero o falso',
   ubicacionEntero: 'La ubicación debe ser un número entero positivo',
   sinUbicacionBooleano: 'sinUbicacion debe ser verdadero o falso',

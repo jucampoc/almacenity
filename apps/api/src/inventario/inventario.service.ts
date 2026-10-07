@@ -13,6 +13,7 @@ import {
   type ProductoDetalle,
   type ProductoResumen,
   type SolicitudActualizarProducto,
+  type SolicitudActualizarVariante,
   type SolicitudAsignarUbicacion,
   type SolicitudCrearCategoria,
   type SolicitudCrearProducto,
@@ -423,6 +424,16 @@ export class InventarioService {
     ) {
       throw new BadRequestException(MENSAJE_SOLO_PROGRAMADOS);
     }
+  }
+
+  async actualizarVariante(
+    id: number,
+    solicitud: SolicitudActualizarVariante,
+  ): Promise<VarianteResumen> {
+    if (!(await this.repositorio.buscarVariante(id))) {
+      throw new NotFoundException('La variante no existe');
+    }
+    return aVariante(await this.repositorio.actualizarStockMinimo(id, solicitud.stockMinimo));
   }
 
   async listarUbicaciones(): Promise<UbicacionConConteo[]> {

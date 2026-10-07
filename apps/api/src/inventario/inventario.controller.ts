@@ -15,6 +15,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type {
+  AlertaStock,
   CargaToken,
   Categoria,
   FotoProducto,
@@ -22,15 +23,20 @@ import type {
   PrecioHistorial,
   ProductoDetalle,
   ProductoResumen,
+  ResumenAlertas,
   UbicacionConConteo,
+  VarianteResumen,
 } from '@almacenity/tipos';
 import { Roles } from '../comun/decoradores/roles.decorator';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
+import { AlertasStockService } from './alertas/alertas-stock.service';
 import { ActualizarProductoDto } from './dto/actualizar-producto.dto';
+import { ActualizarVarianteDto } from './dto/actualizar-variante.dto';
 import { AsignarUbicacionDto } from './dto/asignar-ubicacion.dto';
 import { CrearCategoriaDto } from './dto/crear-categoria.dto';
 import { CrearProductoDto } from './dto/crear-producto.dto';
+import { ListarAlertasDto } from './dto/listar-alertas.dto';
 import { ListarProductosDto } from './dto/listar-productos.dto';
 import { ProgramarPrecioDto } from './dto/programar-precio.dto';
 import { RegistrarAjusteDto } from './dto/registrar-ajuste.dto';
@@ -52,7 +58,29 @@ export class InventarioController {
     private readonly servicio: InventarioService,
     private readonly fotos: FotosProductoService,
     private readonly movimientos: MovimientosService,
+    private readonly alertas: AlertasStockService,
   ) {}
+
+  @Roles('encargada')
+  @Get('alertas-stock/resumen')
+  obtenerResumenAlertas(): Promise<ResumenAlertas> {
+    return this.alertas.obtenerResumen();
+  }
+
+  @Roles('encargada')
+  @Get('alertas-stock')
+  listarAlertas(@Query() filtro: ListarAlertasDto): Promise<AlertaStock[]> {
+    return this.alertas.listarAlertas(filtro);
+  }
+
+  @Roles('encargada')
+  @Patch('variantes/:id')
+  actualizarVariante(
+    @Param('id', VALIDAR_ID) id: number,
+    @Body() solicitud: ActualizarVarianteDto,
+  ): Promise<VarianteResumen> {
+    return this.servicio.actualizarVariante(id, solicitud);
+  }
 
   @Roles('encargada', 'empacador')
   @Get('categorias')

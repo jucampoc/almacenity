@@ -268,6 +268,14 @@ export class InventarioRepository {
     return resultado.count > 0;
   }
 
+  buscarVariante(id: number): Promise<Variante | null> {
+    return this.prisma.variante.findUnique({ where: { id } });
+  }
+
+  actualizarStockMinimo(id: number, stockMinimo: number): Promise<Variante> {
+    return this.prisma.variante.update({ where: { id }, data: { stockMinimo } });
+  }
+
   listarUbicaciones(): Promise<UbicacionConProductos[]> {
     return this.prisma.ubicacion.findMany({
       include: { _count: { select: { productos: { where: { activo: true } } } } },

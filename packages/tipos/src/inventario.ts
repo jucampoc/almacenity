@@ -177,3 +177,40 @@ export interface SolicitudAsignarUbicacion {
   cuarto: string;
   caja: string;
 }
+
+export interface ProductoAlerta {
+  id: number;
+  codigo: string;
+  nombre: string;
+  fotoPrincipal: FotoPrincipal | null;
+  ubicacion: UbicacionResumen | null;
+  categoria: Categoria;
+}
+
+export interface AlertaStock {
+  varianteId: number;
+  producto: ProductoAlerta;
+  variante: string | null;
+  stockActual: number;
+  stockReservado: number;
+  stockDisponible: number;
+  stockMinimo: number;
+  faltante: number;
+  agotado: boolean;
+  costoPromedio: number;
+  valorReposicion: number;
+}
+
+export interface ResumenAlertas {
+  total: number;
+  agotadas: number;
+}
+
+export interface FiltroAlertas {
+  categoriaId?: number;
+  busqueda?: string;
+}
+
+export interface SolicitudActualizarVariante {
+  stockMinimo: number;
+}
