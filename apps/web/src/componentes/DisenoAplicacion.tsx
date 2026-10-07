@@ -26,7 +26,10 @@ function ListaSecciones({ secciones, alElegir }: PropiedadesListaSecciones) {
                   : 'block rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100';
               }}
             >
-              {seccion.etiqueta}
+              <span className="flex items-center justify-between">
+                {seccion.etiqueta}
+                {seccion.Contador && <seccion.Contador />}
+              </span>
             </NavLink>
           </li>
         );

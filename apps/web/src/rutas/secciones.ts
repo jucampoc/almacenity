@@ -1,5 +1,7 @@
-import { createElement, type ReactElement } from 'react';
+import { createElement, type ComponentType, type ReactElement } from 'react';
 import type { Rol } from '@almacenity/tipos';
+import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
+import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
 import { PaginaMovimientos } from '../paginas/movimientos/PaginaMovimientos';
 import { PaginaNuevoProducto } from '../paginas/productos/PaginaNuevoProducto';
 import { PaginaProducto } from '../paginas/productos/PaginaProducto';
@@ -19,6 +21,7 @@ export interface Seccion {
   etiqueta: string;
   roles: Rol[];
   paginas?: PaginaSeccion[];
+  Contador?: ComponentType;
 }
 
 export const SECCIONES: Seccion[] = [
@@ -38,7 +41,13 @@ export const SECCIONES: Seccion[] = [
     roles: ['encargada'],
     paginas: [{ elemento: createElement(PaginaMovimientos) }],
   },
-  { ruta: '/alertas-stock', etiqueta: 'Alertas de stock', roles: ['encargada'] },
+  {
+    ruta: '/alertas-stock',
+    etiqueta: 'Alertas de stock',
+    roles: ['encargada'],
+    paginas: [{ elemento: createElement(PaginaAlertas) }],
+    Contador: ContadorAlertas,
+  },
   {
     ruta: '/ubicaciones',
     etiqueta: 'Ubicaciones',

@@ -4,6 +4,7 @@ import type { ProductoResumen, SolicitudAsignarUbicacion } from '@almacenity/tip
 import {
   asignarUbicacion,
   clavesInventario,
+  invalidarProductosYAlertas,
   listarUbicaciones,
   quitarUbicacion,
 } from '../../api/inventario';
@@ -94,7 +95,7 @@ export function AsignarUbicacion({
 
   async function invalidar() {
     await Promise.all([
-      clienteConsultas.invalidateQueries({ queryKey: clavesInventario.productos }),
+      invalidarProductosYAlertas(clienteConsultas),
       clienteConsultas.invalidateQueries({ queryKey: clavesInventario.ubicaciones }),
     ]);
   }

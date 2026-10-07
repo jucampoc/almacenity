@@ -10,6 +10,7 @@ import { ErrorApi } from '../../api/cliente';
 import {
   actualizarProducto,
   clavesInventario,
+  invalidarProductosYAlertas,
   listarCategorias,
   obtenerProducto,
 } from '../../api/inventario';
@@ -85,7 +86,7 @@ function FormularioDatosProducto({ producto }: PropiedadesProducto) {
       asignarCategoriaId(actualizado.categoria.id);
       desactivacion.reiniciar(actualizado.activo);
       clienteConsultas.setQueryData(clavesInventario.detalleProducto(producto.id), actualizado);
-      await clienteConsultas.invalidateQueries({ queryKey: clavesInventario.productos });
+      await invalidarProductosYAlertas(clienteConsultas);
     },
   });
 

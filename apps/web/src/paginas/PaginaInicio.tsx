@@ -19,9 +19,10 @@ export function PaginaInicio() {
             <li key={seccion.ruta}>
               <Link
                 to={seccion.ruta}
-                className="flex h-24 items-center justify-center rounded-xl border border-slate-200 bg-white p-3 text-center font-medium text-slate-800 shadow-sm hover:border-slate-400"
+                className="flex h-24 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white p-3 text-center font-medium text-slate-800 shadow-sm hover:border-slate-400"
               >
                 {seccion.etiqueta}
+                {seccion.Contador && <seccion.Contador />}
               </Link>
             </li>
           );

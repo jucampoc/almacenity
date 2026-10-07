@@ -15,6 +15,8 @@ import {
   type VarianteElegida,
 } from '../../componentes/inventario/BuscadorVariantes';
 import { formatearPesos } from '../../utilidades/formato';
+import type { EstadoReposicion, LineaReposicion } from '../../utilidades/navegacion';
+import { useEstadoNavegacion } from '../../utilidades/useEstadoNavegacion';
 import { formatearMontoEditable, interpretarMonto } from '../../utilidades/montos';
 import { CampoEntero } from './CampoEntero';
 import { DescarteBorrador } from './DescarteBorrador';
@@ -48,6 +50,28 @@ function crearLinea(elegida: VarianteElegida): LineaFormulario {
   };
 }
 
+function leerReposicion(estado: unknown): LineaReposicion[] | null {
+  const reposicion = (estado as EstadoReposicion | null)?.reposicion;
+  return Array.isArray(reposicion) && reposicion.length > 0 ? reposicion : null;
+}
+
+function crearLineaReposicion(linea: LineaReposicion): LineaFormulario {
+  return {
+    varianteId: linea.varianteId,
+    producto: linea.producto,
+    variante: linea.variante,
+    stockActual: linea.stockActual,
+    cantidad: String(linea.cantidad),
+    costo: formatearMontoEditable(linea.costoPromedio),
+  };
+}
+
+function textoRepetidas(cantidad: number): string {
+  return cantidad === 1
+    ? '1 producto ya estaba en la lista'
+    : `${cantidad} productos ya estaban en la lista`;
+}
+
 function subtotal(linea: LineaFormulario): number | null {
   const cantidad = interpretarEntero(linea.cantidad, 1);
   const costo = interpretarMonto(linea.costo);
@@ -55,9 +79,11 @@ function subtotal(linea: LineaFormulario): number | null {
 }
 
 export function FormularioEntrada() {
+  const reposicion = useEstadoNavegacion(leerReposicion);
   const formulario = useFormularioMovimientos<LineaFormulario, SolicitudRegistrarEntrada>(
     CLAVE_BORRADOR_ENTRADA,
     registrarEntrada,
+    reposicion ? reposicion.map(crearLineaReposicion) : [],
   );
   const { lineas, errores, mutacion } = formulario;
 
@@ -116,6 +142,11 @@ export function FormularioEntrada() {
           formulario.agregar(elegida, crearLinea);
         }}
       />
+      {formulario.repetidasAlIniciar > 0 && (
+        <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {textoRepetidas(formulario.repetidasAlIniciar)}
+        </p>
+      )}
       {formulario.avisoDuplicado && (
         <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
           {formulario.avisoDuplicado}

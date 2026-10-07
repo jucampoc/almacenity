@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import type { FotoProducto, ProductoDetalle } from '@almacenity/tipos';
 import { mensajesDeError } from '../../api/cliente';
 import {
-  clavesInventario,
   eliminarFoto,
+  invalidarProductosYAlertas,
   marcarFotoPrincipal,
   subirFoto,
 } from '../../api/inventario';
@@ -134,7 +134,7 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
   }
 
   function invalidarProductos() {
-    return clienteConsultas.invalidateQueries({ queryKey: clavesInventario.productos });
+    return invalidarProductosYAlertas(clienteConsultas);
   }
 
   const mutacionPrincipal = useMutation({

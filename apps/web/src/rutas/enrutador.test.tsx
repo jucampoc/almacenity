@@ -1,16 +1,28 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { UsuarioSesion } from '@almacenity/tipos';
 import { crearSesion } from '../pruebas/sesion';
 import { ContextoSesion } from '../sesion/contexto';
+import { obtenerResumenAlertas } from '../api/inventario';
 import { rutas } from './enrutador';
+
+vi.mock('../api/inventario', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../api/inventario')>();
+  return { ...original, obtenerResumenAlertas: vi.fn() };
+});
+
+vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 
 function renderizar(usuario: UsuarioSesion, ruta: string) {
   const enrutador = createMemoryRouter(rutas, { initialEntries: [ruta] });
+  const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <ContextoSesion value={crearSesion({ usuario })}>
-      <RouterProvider router={enrutador} />
-    </ContextoSesion>,
+    <QueryClientProvider client={clienteConsultas}>
+      <ContextoSesion value={crearSesion({ usuario })}>
+        <RouterProvider router={enrutador} />
+      </ContextoSesion>
+    </QueryClientProvider>,
   );
   return enrutador;
 }

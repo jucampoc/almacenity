@@ -6,6 +6,7 @@ import {
   clavesInventario,
   crearCategoria,
   crearProducto,
+  invalidarProductosYAlertas,
   listarCategorias,
 } from '../../api/inventario';
 import { CampoMonto } from '../../componentes/formulario/CampoMonto';
@@ -153,7 +154,7 @@ export function PaginaNuevoProducto() {
       return crearProducto(solicitud);
     },
     onSuccess: async function (producto) {
-      await clienteConsultas.invalidateQueries({ queryKey: clavesInventario.productos });
+      await invalidarProductosYAlertas(clienteConsultas);
       const estado: EstadoConAviso = { aviso: AVISO_PRODUCTO_CREADO };
       navegar(`/productos/${producto.id}`, { state: estado });
     },

@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { MovimientoRegistrado } from '@almacenity/tipos';
-import { clavesInventario } from '../../api/inventario';
+import { invalidarProductosYAlertas } from '../../api/inventario';
 import type { VarianteElegida } from '../../componentes/inventario/BuscadorVariantes';
 import { borrarBorrador, guardarBorrador, leerBorrador } from '../../utilidades/borrador';
 import { nombreLinea, type LineaBase } from './lineas';
@@ -22,19 +22,40 @@ function leerBorradorMovimientos<L>(clave: string): BorradorMovimientos<L> {
   };
 }
 
+function combinarLineas<L extends LineaBase>(
+  borrador: BorradorMovimientos<L>,
+  agregadas: L[],
+): BorradorMovimientos<L> & { repetidas: number } {
+  const lineas = [...borrador.lineas];
+  let repetidas = 0;
+  for (const linea of agregadas) {
+    const existe = lineas.some(function (actual) {
+      return actual.varianteId === linea.varianteId;
+    });
+    if (existe) {
+      repetidas += 1;
+    } else {
+      lineas.push(linea);
+    }
+  }
+  return { lineas, texto: borrador.texto, repetidas };
+}
+
 export function useFormularioMovimientos<L extends LineaBase, S>(
   clave: string,
   registrar: (solicitud: S) => Promise<MovimientoRegistrado[]>,
+  agregadas: L[] = [],
 ) {
   const clienteConsultas = useQueryClient();
   const [inicial] = useState(function () {
-    return leerBorradorMovimientos<L>(clave);
+    return combinarLineas(leerBorradorMovimientos<L>(clave), agregadas);
   });
   const campos = useRef(new Map<number, HTMLInputElement>());
   const [lineas, asignarLineas] = useState<L[]>(inicial.lineas);
   const [texto, asignarTexto] = useState(inicial.texto);
   const [errores, asignarErrores] = useState<Record<string, string>>({});
   const [avisoDuplicado, asignarAvisoDuplicado] = useState('');
+  const [repetidasAlIniciar, asignarRepetidasAlIniciar] = useState(inicial.repetidas);
   const [registrados, asignarRegistrados] = useState<MovimientoRegistrado[] | null>(null);
 
   useEffect(
@@ -53,6 +74,7 @@ export function useFormularioMovimientos<L extends LineaBase, S>(
     asignarTexto('');
     asignarErrores({});
     asignarAvisoDuplicado('');
+    asignarRepetidasAlIniciar(0);
     borrarBorrador(clave);
   }
 
@@ -63,7 +85,7 @@ export function useFormularioMovimientos<L extends LineaBase, S>(
     onSuccess: async function (movimientos) {
       asignarRegistrados(movimientos);
       descartar();
-      await clienteConsultas.invalidateQueries({ queryKey: clavesInventario.productos });
+      await invalidarProductosYAlertas(clienteConsultas);
     },
   });
 
@@ -114,6 +136,7 @@ export function useFormularioMovimientos<L extends LineaBase, S>(
   }
 
   return {
+    repetidasAlIniciar,
     lineas,
     texto,
     asignarTexto,

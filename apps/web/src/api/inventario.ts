@@ -1,12 +1,17 @@
+import type { QueryClient } from '@tanstack/react-query';
 import type {
+  AlertaStock,
   Categoria,
+  FiltroAlertas,
   FiltroProductos,
   FotoProducto,
   MovimientoRegistrado,
   PrecioHistorial,
   ProductoDetalle,
   ProductoResumen,
+  ResumenAlertas,
   SolicitudActualizarProducto,
+  SolicitudActualizarVariante,
   SolicitudAsignarUbicacion,
   SolicitudCrearCategoria,
   SolicitudCrearProducto,
@@ -15,6 +20,7 @@ import type {
   SolicitudRegistrarEntrada,
   SolicitudRegistrarSalida,
   UbicacionConConteo,
+  VarianteResumen,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
@@ -25,6 +31,11 @@ export const clavesInventario = {
   categorias: ['inventario', 'categorias'] as const,
   productos: ['inventario', 'productos'] as const,
   ubicaciones: ['inventario', 'ubicaciones'] as const,
+  alertasTodas: ['inventario', 'alertas'] as const,
+  resumenAlertas: ['inventario', 'alertas', 'resumen'] as const,
+  alertas: function (filtro: FiltroAlertas) {
+    return ['inventario', 'alertas', 'lista', filtro] as const;
+  },
   listaProductos: function (filtro: FiltroProductos) {
     return ['inventario', 'productos', 'lista', filtro] as const;
   },
@@ -35,6 +46,13 @@ export const clavesInventario = {
     return ['inventario', 'productos', 'precios', id] as const;
   },
 };
+
+export function invalidarProductosYAlertas(clienteConsultas: QueryClient): Promise<unknown> {
+  return Promise.all([
+    clienteConsultas.invalidateQueries({ queryKey: clavesInventario.productos }),
+    clienteConsultas.invalidateQueries({ queryKey: clavesInventario.alertasTodas }),
+  ]);
+}
 
 function construirConsulta(filtro: FiltroProductos): string {
   const parametros = new URLSearchParams();
@@ -186,5 +204,31 @@ export function asignarUbicacion(
 export function quitarUbicacion(productoId: number): Promise<ProductoResumen> {
   return solicitar<ProductoResumen>(`${RUTA_INVENTARIO}/productos/${productoId}/ubicacion`, {
     metodo: 'DELETE',
+  });
+}
+
+export function listarAlertas(filtro: FiltroAlertas): Promise<AlertaStock[]> {
+  const parametros = new URLSearchParams();
+  if (filtro.busqueda) {
+    parametros.set('busqueda', filtro.busqueda);
+  }
+  if (filtro.categoriaId !== undefined) {
+    parametros.set('categoriaId', String(filtro.categoriaId));
+  }
+  const texto = parametros.toString();
+  return solicitar<AlertaStock[]>(`${RUTA_INVENTARIO}/alertas-stock${texto ? `?${texto}` : ''}`);
+}
+
+export function obtenerResumenAlertas(): Promise<ResumenAlertas> {
+  return solicitar<ResumenAlertas>(`${RUTA_INVENTARIO}/alertas-stock/resumen`);
+}
+
+export function actualizarVariante(
+  id: number,
+  solicitud: SolicitudActualizarVariante,
+): Promise<VarianteResumen> {
+  return solicitar<VarianteResumen>(`${RUTA_INVENTARIO}/variantes/${id}`, {
+    metodo: 'PATCH',
+    cuerpo: solicitud,
   });
 }
