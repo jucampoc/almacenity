@@ -14,7 +14,6 @@ import {
   obtenerProducto,
 } from '../../api/inventario';
 import { AvisoExito } from '../../componentes/AvisoExito';
-import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CampoSelector } from '../../componentes/formulario/CampoSelector';
@@ -30,6 +29,7 @@ import { calcularCambios } from '../../utilidades/cambios';
 import { formatearPesos } from '../../utilidades/formato';
 import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
 import { useDesactivacionConfirmada } from '../../utilidades/useDesactivacionConfirmada';
+import { FotosProducto } from './FotosProducto';
 
 function varianteBajoMinimo(variante: VarianteResumen): boolean {
   return variante.activo && variante.stockDisponible < variante.stockMinimo;
@@ -325,15 +325,7 @@ export function PaginaProducto() {
           </div>
         </div>
         {aviso && <AvisoExito mensaje={aviso} />}
-        <section
-          aria-labelledby="titulo-fotos"
-          className="flex flex-col gap-3 rounded-xl bg-white p-4 shadow-sm md:p-6"
-        >
-          <h2 id="titulo-fotos" className="text-lg font-semibold text-slate-800">
-            Fotos
-          </h2>
-          <EstadoVacio mensaje="La gestión de fotos estará disponible aquí muy pronto." />
-        </section>
+        <FotosProducto producto={producto} />
         <FormularioDatosProducto key={producto.id} producto={producto} />
         <Variantes producto={producto} />
       </>
