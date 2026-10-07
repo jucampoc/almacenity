@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UploadedFile,
   UseFilters,
@@ -21,11 +22,13 @@ import type {
   PrecioHistorial,
   ProductoDetalle,
   ProductoResumen,
+  UbicacionConConteo,
 } from '@almacenity/tipos';
 import { Roles } from '../comun/decoradores/roles.decorator';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { ActualizarProductoDto } from './dto/actualizar-producto.dto';
+import { AsignarUbicacionDto } from './dto/asignar-ubicacion.dto';
 import { CrearCategoriaDto } from './dto/crear-categoria.dto';
 import { CrearProductoDto } from './dto/crear-producto.dto';
 import { ListarProductosDto } from './dto/listar-productos.dto';
@@ -91,6 +94,27 @@ export class InventarioController {
     @Body() solicitud: ActualizarProductoDto,
   ): Promise<ProductoDetalle> {
     return this.servicio.actualizarProducto(id, solicitud);
+  }
+
+  @Roles('encargada', 'empacador')
+  @Get('ubicaciones')
+  listarUbicaciones(): Promise<UbicacionConConteo[]> {
+    return this.servicio.listarUbicaciones();
+  }
+
+  @Roles('encargada', 'empacador')
+  @Put('productos/:id/ubicacion')
+  asignarUbicacion(
+    @Param('id', VALIDAR_ID) id: number,
+    @Body() solicitud: AsignarUbicacionDto,
+  ): Promise<ProductoResumen> {
+    return this.servicio.asignarUbicacion(id, solicitud);
+  }
+
+  @Roles('encargada', 'empacador')
+  @Delete('productos/:id/ubicacion')
+  quitarUbicacion(@Param('id', VALIDAR_ID) id: number): Promise<ProductoResumen> {
+    return this.servicio.quitarUbicacion(id);
   }
 
   @Roles('encargada')

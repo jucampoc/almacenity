@@ -3,6 +3,16 @@ import { IsBoolean, IsInt, IsOptional, IsPositive, IsString, MaxLength } from 'c
 import type { FiltroProductos } from '@almacenity/tipos';
 import { MENSAJES_INVENTARIO } from './mensajes-inventario';
 
+function convertirBooleano({ value }: { value: unknown }): unknown {
+  if (value === 'true') {
+    return true;
+  }
+  if (value === 'false') {
+    return false;
+  }
+  return value;
+}
+
 export class ListarProductosDto implements FiltroProductos {
   @MaxLength(100, { message: MENSAJES_INVENTARIO.busquedaLongitud })
   @IsString({ message: MENSAJES_INVENTARIO.busquedaTexto })
@@ -18,15 +28,20 @@ export class ListarProductosDto implements FiltroProductos {
   categoriaId?: number;
 
   @IsBoolean({ message: MENSAJES_INVENTARIO.activoBooleano })
-  @Transform(function ({ value }: { value: unknown }) {
-    if (value === 'true') {
-      return true;
-    }
-    if (value === 'false') {
-      return false;
-    }
-    return value;
-  })
+  @Transform(convertirBooleano)
   @IsOptional()
   activo?: boolean;
+
+  @IsPositive({ message: MENSAJES_INVENTARIO.ubicacionEntero })
+  @IsInt({ message: MENSAJES_INVENTARIO.ubicacionEntero })
+  @Type(function () {
+    return Number;
+  })
+  @IsOptional()
+  ubicacionId?: number;
+
+  @IsBoolean({ message: MENSAJES_INVENTARIO.sinUbicacionBooleano })
+  @Transform(convertirBooleano)
+  @IsOptional()
+  sinUbicacion?: boolean;
 }

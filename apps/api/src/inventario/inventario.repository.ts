@@ -7,9 +7,11 @@ import {
   Prisma,
   Producto,
   ProductoFoto,
+  Ubicacion,
   Variante,
 } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import type { Transaccion } from './movimientos/movimientos.repository';
 
 function inclusionProducto(ahora: Date) {
   return {
@@ -41,6 +43,15 @@ export interface DatosPrecioNuevo {
   vigenteDesde: Date;
   usuarioId: number;
   origen: Origen;
+}
+
+export interface UbicacionConProductos extends Ubicacion {
+  _count: { productos: number };
+}
+
+export interface DatosUbicacion {
+  cuarto: string;
+  caja: string;
 }
 
 export interface DatosVarianteNueva {
@@ -110,6 +121,7 @@ export class InventarioRepository {
       where: {
         categoriaId: filtro.categoriaId,
         activo: filtro.activo,
+        ubicacionId: filtro.sinUbicacion ? null : filtro.ubicacionId,
         OR: busqueda
           ? [
               { nombre: { contains: busqueda, mode: 'insensitive' } },
@@ -254,5 +266,44 @@ export class InventarioRepository {
       where: { id, vigenteDesde: { gt: ahora } },
     });
     return resultado.count > 0;
+  }
+
+  listarUbicaciones(): Promise<UbicacionConProductos[]> {
+    return this.prisma.ubicacion.findMany({
+      include: { _count: { select: { productos: { where: { activo: true } } } } },
+    });
+  }
+
+  enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(operacion);
+  }
+
+  buscarUbicacion(tx: Transaccion, datos: DatosUbicacion): Promise<Ubicacion | null> {
+    return tx.ubicacion.findFirst({
+      where: {
+        cuarto: { equals: datos.cuarto, mode: 'insensitive' },
+        caja: { equals: datos.caja, mode: 'insensitive' },
+      },
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  crearUbicacion(tx: Transaccion, datos: DatosUbicacion): Promise<Ubicacion> {
+    return tx.ubicacion.create({ data: datos });
+  }
+
+  asignarUbicacionProducto(
+    tx: Transaccion,
+    productoId: number,
+    ubicacionId: number,
+  ): Promise<Producto> {
+    return tx.producto.update({ where: { id: productoId }, data: { ubicacionId } });
+  }
+
+  quitarUbicacionProducto(productoId: number): Promise<Producto> {
+    return this.prisma.producto.update({
+      where: { id: productoId },
+      data: { ubicacionId: null },
+    });
   }
 }

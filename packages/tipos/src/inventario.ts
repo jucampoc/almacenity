@@ -68,6 +68,8 @@ export interface FiltroProductos {
   busqueda?: string;
   categoriaId?: number;
   activo?: boolean;
+  ubicacionId?: number;
+  sinUbicacion?: boolean;
 }
 
 export interface SolicitudVarianteNueva {
@@ -165,4 +167,13 @@ export interface PrecioHistorial {
 export interface SolicitudProgramarPrecio {
   precio: number;
   vigenteDesde: string;
+}
+
+export interface UbicacionConConteo extends UbicacionResumen {
+  productos: number;
+}
+
+export interface SolicitudAsignarUbicacion {
+  cuarto: string;
+  caja: string;
 }

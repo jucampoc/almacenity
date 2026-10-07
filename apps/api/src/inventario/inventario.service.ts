@@ -13,20 +13,29 @@ import {
   type ProductoDetalle,
   type ProductoResumen,
   type SolicitudActualizarProducto,
+  type SolicitudAsignarUbicacion,
   type SolicitudCrearCategoria,
   type SolicitudCrearProducto,
   type SolicitudProgramarPrecio,
+  type UbicacionConConteo,
   type VarianteResumen,
 } from '@almacenity/tipos';
 import { fechaEnZona, formatearFechaLarga, inicioDelDia } from '../comun/fechas/zona-horaria';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
-import { Origen, Prisma, type Precio, type Variante } from '../generated/prisma/client';
+import {
+  Origen,
+  Prisma,
+  type Precio,
+  type Producto,
+  type Variante,
+} from '../generated/prisma/client';
 import {
   InventarioRepository,
   type PrecioConUsuario,
   type ProductoConRelaciones,
 } from './inventario.repository';
 import { aFoto } from './mapeo-fotos';
+import { normalizarUbicacion, ordenarUbicaciones } from './ubicaciones/ubicaciones';
 
 const MENSAJE_CATEGORIA_INEXISTENTE = 'La categoría no existe';
 const MENSAJE_CATEGORIA_REPETIDA = 'La categoría ya existe';
@@ -239,6 +248,9 @@ export class InventarioService {
   }
 
   async listarProductos(filtro: FiltroProductos): Promise<ProductoResumen[]> {
+    if (filtro.ubicacionId !== undefined && filtro.sinUbicacion !== undefined) {
+      throw new BadRequestException('Filtra por ubicacionId o por sinUbicacion, no por los dos');
+    }
     const ahora = new Date();
     const productos = await this.repositorio.listarProductos(filtro, ahora);
     return productos.map(function (producto) {
@@ -411,6 +423,77 @@ export class InventarioService {
     ) {
       throw new BadRequestException(MENSAJE_SOLO_PROGRAMADOS);
     }
+  }
+
+  async listarUbicaciones(): Promise<UbicacionConConteo[]> {
+    const ubicaciones = await this.repositorio.listarUbicaciones();
+    return ordenarUbicaciones(
+      ubicaciones.map(function (ubicacion) {
+        return {
+          id: ubicacion.id,
+          cuarto: ubicacion.cuarto,
+          caja: ubicacion.caja,
+          productos: ubicacion._count.productos,
+        };
+      }),
+    );
+  }
+
+  async asignarUbicacion(
+    productoId: number,
+    solicitud: SolicitudAsignarUbicacion,
+  ): Promise<ProductoResumen> {
+    const producto = await this.verificarProducto(productoId);
+    const datos = normalizarUbicacion(solicitud);
+    try {
+      await this.asignarEnTransaccion(producto, datos);
+    } catch (error) {
+      if (!violaRestriccionUnica(restriccionUnica(error), 'ubicaciones', 'cuarto_caja')) {
+        throw error;
+      }
+      await this.asignarEnTransaccion(producto, datos);
+    }
+    return this.obtenerResumen(productoId);
+  }
+
+  async quitarUbicacion(productoId: number): Promise<ProductoResumen> {
+    const producto = await this.verificarProducto(productoId);
+    if (producto.ubicacionId !== null) {
+      await this.repositorio.quitarUbicacionProducto(productoId);
+    }
+    return this.obtenerResumen(productoId);
+  }
+
+  private asignarEnTransaccion(
+    producto: Producto,
+    datos: SolicitudAsignarUbicacion,
+  ): Promise<void> {
+    const repositorio = this.repositorio;
+    return repositorio.enTransaccion(async function (tx) {
+      const ubicacion =
+        (await repositorio.buscarUbicacion(tx, datos)) ??
+        (await repositorio.crearUbicacion(tx, datos));
+      if (producto.ubicacionId !== ubicacion.id) {
+        await repositorio.asignarUbicacionProducto(tx, producto.id, ubicacion.id);
+      }
+    });
+  }
+
+  private async verificarProducto(productoId: number): Promise<Producto> {
+    const producto = await this.repositorio.buscarProductoExistente(productoId);
+    if (!producto) {
+      throw new NotFoundException(MENSAJE_PRODUCTO_INEXISTENTE);
+    }
+    return producto;
+  }
+
+  private async obtenerResumen(productoId: number): Promise<ProductoResumen> {
+    const ahora = new Date();
+    const producto = await this.repositorio.buscarProductoPorId(productoId, ahora);
+    if (!producto) {
+      throw new NotFoundException(MENSAJE_PRODUCTO_INEXISTENTE);
+    }
+    return aResumen(producto, ahora);
   }
 
   private async verificarCategoria(categoriaId: number): Promise<void> {
