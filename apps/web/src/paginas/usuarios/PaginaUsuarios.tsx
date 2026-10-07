@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ROLES, type FiltroUsuarios, type Rol } from '@almacenity/tipos';
 import { clavesUsuarios, listarUsuarios } from '../../api/usuarios';
 import { AvisoExito } from '../../componentes/AvisoExito';
@@ -8,10 +8,9 @@ import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstado } from '../../componentes/EtiquetaEstado';
 import { MensajeError } from '../../componentes/MensajeError';
 import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
+import { formatearFecha } from '../../utilidades/formato';
+import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import type { EstadoListaUsuarios } from './navegacionUsuarios';
-
-const ESPERA_BUSQUEDA_MS = 300;
-const FORMATO_FECHA = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' });
 
 function leerRol(valor: string | null): Rol | undefined {
   return ROLES.find(function (rol) {
@@ -20,10 +19,9 @@ function leerRol(valor: string | null): Rol | undefined {
 }
 
 export function PaginaUsuarios() {
-  const [parametros, asignarParametros] = useSearchParams();
-  const busquedaUrl = parametros.get('busqueda') ?? '';
+  const { parametros, busqueda, textoBusqueda, asignarTextoBusqueda, actualizarParametro } =
+    useFiltrosUrl();
   const rol = leerRol(parametros.get('rol'));
-  const [textoBusqueda, asignarTextoBusqueda] = useState(busquedaUrl);
   const ubicacion = useLocation();
   const navegar = useNavigate();
   const avisoRecibido = (ubicacion.state as EstadoListaUsuarios | null)?.aviso ?? null;
@@ -42,8 +40,8 @@ export function PaginaUsuarios() {
   );
 
   const filtro: FiltroUsuarios = {};
-  if (busquedaUrl) {
-    filtro.busqueda = busquedaUrl;
+  if (busqueda) {
+    filtro.busqueda = busqueda;
   }
   if (rol) {
     filtro.rol = rol;
@@ -56,40 +54,6 @@ export function PaginaUsuarios() {
     },
     placeholderData: keepPreviousData,
   });
-
-  const actualizarParametro = useCallback(
-    function (nombre: string, valor: string) {
-      asignarParametros(
-        function (anteriores) {
-          const siguientes = new URLSearchParams(anteriores);
-          if (valor) {
-            siguientes.set(nombre, valor);
-          } else {
-            siguientes.delete(nombre);
-          }
-          return siguientes;
-        },
-        { replace: true },
-      );
-    },
-    [asignarParametros],
-  );
-
-  useEffect(
-    function () {
-      const texto = textoBusqueda.trim();
-      if (texto === busquedaUrl) {
-        return;
-      }
-      const temporizador = setTimeout(function () {
-        actualizarParametro('busqueda', texto);
-      }, ESPERA_BUSQUEDA_MS);
-      return function () {
-        clearTimeout(temporizador);
-      };
-    },
-    [textoBusqueda, busquedaUrl, actualizarParametro],
-  );
 
   let contenido;
   if (consulta.isPending) {
@@ -160,9 +124,7 @@ export function PaginaUsuarios() {
                   <td className="px-4 py-3">
                     <EtiquetaEstado activo={usuario.activo} />
                   </td>
-                  <td className="px-4 py-3 text-slate-600">
-                    {FORMATO_FECHA.format(new Date(usuario.creadoEn))}
-                  </td>
+                  <td className="px-4 py-3 text-slate-600">{formatearFecha(usuario.creadoEn)}</td>
                 </tr>
               );
             })}

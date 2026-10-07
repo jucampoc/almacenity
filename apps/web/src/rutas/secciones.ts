@@ -1,5 +1,7 @@
 import { createElement, type ReactElement } from 'react';
 import type { Rol } from '@almacenity/tipos';
+import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
+import { PaginaProductos } from '../paginas/productos/PaginaProductos';
 import { PaginaEditarUsuario } from '../paginas/usuarios/PaginaEditarUsuario';
 import { PaginaNuevoUsuario } from '../paginas/usuarios/PaginaNuevoUsuario';
 import { PaginaUsuarios } from '../paginas/usuarios/PaginaUsuarios';
@@ -17,7 +19,19 @@ export interface Seccion {
 }
 
 export const SECCIONES: Seccion[] = [
-  { ruta: '/productos', etiqueta: 'Productos', roles: ['encargada'] },
+  {
+    ruta: '/productos',
+    etiqueta: 'Productos',
+    roles: ['encargada'],
+    paginas: [
+      { elemento: createElement(PaginaProductos) },
+      {
+        ruta: 'nuevo',
+        elemento: createElement(PaginaEnConstruccion, { titulo: 'Nuevo producto' }),
+      },
+      { ruta: ':id', elemento: createElement(PaginaEnConstruccion, { titulo: 'Producto' }) },
+    ],
+  },
   { ruta: '/movimientos', etiqueta: 'Entradas y salidas', roles: ['encargada'] },
   { ruta: '/alertas-stock', etiqueta: 'Alertas de stock', roles: ['encargada'] },
   { ruta: '/ubicaciones', etiqueta: 'Ubicaciones', roles: ['empacador'] },

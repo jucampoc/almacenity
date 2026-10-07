@@ -1,0 +1,105 @@
+import type {
+  Categoria,
+  FiltroProductos,
+  FotoProducto,
+  ProductoDetalle,
+  ProductoResumen,
+  SolicitudActualizarProducto,
+  SolicitudCrearCategoria,
+  SolicitudCrearProducto,
+} from '@almacenity/tipos';
+import { solicitar } from './cliente';
+
+const RUTA_INVENTARIO = '/inventario';
+
+export const clavesInventario = {
+  todas: ['inventario'] as const,
+  categorias: ['inventario', 'categorias'] as const,
+  productos: ['inventario', 'productos'] as const,
+  listaProductos: function (filtro: FiltroProductos) {
+    return ['inventario', 'productos', 'lista', filtro] as const;
+  },
+  detalleProducto: function (id: number) {
+    return ['inventario', 'productos', 'detalle', id] as const;
+  },
+};
+
+function construirConsulta(filtro: FiltroProductos): string {
+  const parametros = new URLSearchParams();
+  if (filtro.busqueda) {
+    parametros.set('busqueda', filtro.busqueda);
+  }
+  if (filtro.categoriaId !== undefined) {
+    parametros.set('categoriaId', String(filtro.categoriaId));
+  }
+  if (filtro.activo !== undefined) {
+    parametros.set('activo', String(filtro.activo));
+  }
+  const texto = parametros.toString();
+  return texto ? `?${texto}` : '';
+}
+
+export function listarCategorias(): Promise<Categoria[]> {
+  return solicitar<Categoria[]>(`${RUTA_INVENTARIO}/categorias`);
+}
+
+export function crearCategoria(solicitud: SolicitudCrearCategoria): Promise<Categoria> {
+  return solicitar<Categoria>(`${RUTA_INVENTARIO}/categorias`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function listarProductos(filtro: FiltroProductos): Promise<ProductoResumen[]> {
+  return solicitar<ProductoResumen[]>(`${RUTA_INVENTARIO}/productos${construirConsulta(filtro)}`);
+}
+
+export function obtenerProducto(id: number): Promise<ProductoDetalle> {
+  return solicitar<ProductoDetalle>(`${RUTA_INVENTARIO}/productos/${id}`);
+}
+
+export function crearProducto(solicitud: SolicitudCrearProducto): Promise<ProductoDetalle> {
+  return solicitar<ProductoDetalle>(`${RUTA_INVENTARIO}/productos`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function actualizarProducto(
+  id: number,
+  solicitud: SolicitudActualizarProducto,
+): Promise<ProductoDetalle> {
+  return solicitar<ProductoDetalle>(`${RUTA_INVENTARIO}/productos/${id}`, {
+    metodo: 'PATCH',
+    cuerpo: solicitud,
+  });
+}
+
+export function subirFoto(
+  productoId: number,
+  archivo: Blob,
+  varianteId?: number,
+): Promise<FotoProducto> {
+  const formulario = new FormData();
+  formulario.append('foto', archivo);
+  if (varianteId !== undefined) {
+    formulario.append('varianteId', String(varianteId));
+  }
+  return solicitar<FotoProducto>(`${RUTA_INVENTARIO}/productos/${productoId}/fotos`, {
+    metodo: 'POST',
+    cuerpo: formulario,
+  });
+}
+
+export function marcarFotoPrincipal(productoId: number, fotoId: number): Promise<FotoProducto> {
+  return solicitar<FotoProducto>(
+    `${RUTA_INVENTARIO}/productos/${productoId}/fotos/${fotoId}/principal`,
+    { metodo: 'PATCH' },
+  );
+}
+
+export function eliminarFoto(productoId: number, fotoId: number): Promise<void> {
+  return solicitar<void>(`${RUTA_INVENTARIO}/productos/${productoId}/fotos/${fotoId}`, {
+    metodo: 'DELETE',
+  });
+}

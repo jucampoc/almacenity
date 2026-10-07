@@ -63,7 +63,8 @@ async function extraerMensajes(respuesta: Response): Promise<string[]> {
 
 export async function solicitar<T>(ruta: string, opciones: OpcionesSolicitud = {}): Promise<T> {
   const encabezados = new Headers({ Accept: 'application/json' });
-  if (opciones.cuerpo !== undefined) {
+  const esFormulario = opciones.cuerpo instanceof FormData;
+  if (opciones.cuerpo !== undefined && !esFormulario) {
     encabezados.set('Content-Type', 'application/json');
   }
   const token = leerToken();
@@ -74,7 +75,11 @@ export async function solicitar<T>(ruta: string, opciones: OpcionesSolicitud = {
   const respuesta = await fetch(`${PREFIJO_API}${ruta}`, {
     method: opciones.metodo ?? 'GET',
     headers: encabezados,
-    body: opciones.cuerpo !== undefined ? JSON.stringify(opciones.cuerpo) : undefined,
+    body: esFormulario
+      ? (opciones.cuerpo as FormData)
+      : opciones.cuerpo !== undefined
+        ? JSON.stringify(opciones.cuerpo)
+        : undefined,
   });
 
   if (!respuesta.ok) {

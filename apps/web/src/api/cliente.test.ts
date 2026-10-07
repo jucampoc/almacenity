@@ -140,4 +140,19 @@ describe('solicitar', function () {
       mensajes: ['Internal server error'],
     });
   });
+
+  it('envía un FormData sin Content-Type JSON para que el navegador ponga el boundary', async function () {
+    guardarToken('token-de-prueba');
+    fetchSimulado.mockResolvedValue(crearRespuesta(201, { id: 1 }));
+    const formulario = new FormData();
+    formulario.append('foto', new Blob(['contenido'], { type: 'image/jpeg' }), 'foto.jpg');
+
+    await solicitar('/inventario/productos/7/fotos', { metodo: 'POST', cuerpo: formulario });
+
+    const [, inicializacion] = fetchSimulado.mock.calls[0];
+    const encabezados = new Headers(inicializacion?.headers);
+    expect(inicializacion?.body).toBe(formulario);
+    expect(encabezados.has('Content-Type')).toBe(false);
+    expect(encabezados.get('Authorization')).toBe('Bearer token-de-prueba');
+  });
 });
