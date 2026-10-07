@@ -17,12 +17,14 @@ function crearVariante(id: number, cambios: Partial<VarianteBloqueada> = {}): Va
     id,
     nombre: 'Única',
     stockActual: 10,
+    stockReservado: 0,
     costoPromedio: new Prisma.Decimal('100'),
     activa: true,
     productoId: id * 10,
     productoCodigo: `P-${id}`,
     productoNombre: `Producto ${id}`,
     productoActivo: true,
+    manejaVariantes: false,
     ...cambios,
   };
 }
@@ -188,5 +190,203 @@ describe('MovimientosService', function () {
     );
 
     expect(movimiento).toMatchObject({ stockResultante: 1, costoPromedioResultante: 100 });
+  });
+
+  describe('salidas', function () {
+    it('resta, registra la cantidad negativa y el costo promedio vigente sin cambiarlo', async function () {
+      repositorio.bloquearVariantes.mockResolvedValue([
+        crearVariante(1, { stockActual: 10, costoPromedio: new Prisma.Decimal('6500.50') }),
+      ]);
+
+      const [movimiento] = await servicio.registrarSalida(
+        { lineas: [{ varianteId: 1, cantidad: 4 }], motivo: '  Venta de mostrador ' },
+        7,
+      );
+
+      const datos = repositorio.crearMovimiento.mock.calls[0][1];
+      expect(datos).toMatchObject({
+        tipo: 'salida',
+        cantidad: -4,
+        stockResultante: 6,
+        motivo: 'Venta de mostrador',
+        usuarioId: 7,
+        origen: 'persona',
+      });
+      expect(datos.costoUnitario?.toString()).toBe('6500.5');
+      expect(repositorio.actualizarStock.mock.calls[0][3].toString()).toBe('6500.5');
+      expect(movimiento).toMatchObject({
+        cantidad: -4,
+        costoUnitario: 6500.5,
+        costoPromedioResultante: 6500.5,
+      });
+    });
+
+    it('acumula la misma variante en varias líneas', async function () {
+      repositorio.bloquearVariantes.mockResolvedValue([crearVariante(1, { stockActual: 10 })]);
+
+      const registrados = await servicio.registrarSalida(
+        {
+          lineas: [
+            { varianteId: 1, cantidad: 3 },
+            { varianteId: 1, cantidad: 2 },
+          ],
+          motivo: 'Daño',
+        },
+        7,
+      );
+
+      expect(
+        registrados.map(function (movimiento) {
+          return movimiento.stockResultante;
+        }),
+      ).toEqual([7, 5]);
+    });
+
+    it('rechaza dejar el stock negativo con el mensaje de stock', async function () {
+      repositorio.bloquearVariantes.mockResolvedValue([
+        crearVariante(1, {
+          stockActual: 3,
+          manejaVariantes: true,
+          nombre: 'Azul',
+          productoNombre: 'Toalla',
+        }),
+      ]);
+
+      await expect(
+        servicio.registrarSalida({ lineas: [{ varianteId: 1, cantidad: 4 }], motivo: 'Daño' }, 7),
+      ).rejects.toThrow(
+        new BadRequestException('No hay stock suficiente de Toalla (Azul): quedan 3'),
+      );
+      expect(repositorio.crearMovimiento).not.toHaveBeenCalled();
+    });
+
+    it('rechaza invadir lo reservado con el mensaje de reserva', async function () {
+      repositorio.bloquearVariantes.mockResolvedValue([
+        crearVariante(1, { stockActual: 12, stockReservado: 10, productoNombre: 'Cubiertos' }),
+      ]);
+
+      await expect(
+        servicio.registrarSalida({ lineas: [{ varianteId: 1, cantidad: 3 }], motivo: 'Daño' }, 7),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Solo hay 2 unidades disponibles de Cubiertos; 10 están reservadas para pedidos',
+        ),
+      );
+    });
+
+    it('rechaza una salida sobre una variante inactiva', async function () {
+      repositorio.bloquearVariantes.mockResolvedValue([
+        crearVariante(1, { activa: false, nombre: 'Azul', productoNombre: 'Toalla' }),
+      ]);
+
+      await expect(
+        servicio.registrarSalida({ lineas: [{ varianteId: 1, cantidad: 1 }], motivo: 'Daño' }, 7),
+      ).rejects.toThrow(
+        new BadRequestException('La variante Azul del producto Toalla está inactiva'),
+      );
+    });
+  });
+
+  describe('ajustes', function () {
+    it.each([
+      ['a la baja', 10, 7, -3],
+      ['al alza', 10, 14, 4],
+    ])(
+      'calcula dentro del bloqueo la diferencia %s',
+      async function (_caso: string, actual: number, contado: number, diferencia: number) {
+        repositorio.bloquearVariantes.mockResolvedValue([
+          crearVariante(1, { stockActual: actual }),
+        ]);
+
+        const [movimiento] = await servicio.registrarAjuste(
+          { lineas: [{ varianteId: 1, stockContado: contado }], motivo: 'Conteo físico' },
+          7,
+        );
+
+        expect(movimiento).toMatchObject({
+          tipo: 'ajuste',
+          cantidad: diferencia,
+          stockResultante: contado,
+          costoUnitario: 100,
+          costoPromedioResultante: 100,
+        });
+      },
+    );
+
+    it('rechaza un ajuste sin diferencia', async function () {
+      repositorio.bloquearVariantes.mockResolvedValue([
+        crearVariante(1, { stockActual: 10, productoNombre: 'Escoba' }),
+      ]);
+
+      await expect(
+        servicio.registrarAjuste(
+          { lineas: [{ varianteId: 1, stockContado: 10 }], motivo: 'Conteo físico' },
+          7,
+        ),
+      ).rejects.toThrow(
+        new BadRequestException('Escoba ya tiene 10 unidades; no hay diferencia que ajustar'),
+      );
+    });
+
+    it('rechaza una variante repetida en el ajuste sin abrir la transacción', async function () {
+      await expect(
+        servicio.registrarAjuste(
+          {
+            lineas: [
+              { varianteId: 1, stockContado: 5 },
+              { varianteId: 1, stockContado: 6 },
+            ],
+            motivo: 'Conteo físico',
+          },
+          7,
+        ),
+      ).rejects.toThrow(
+        new BadRequestException('La variante 1 aparece más de una vez en el ajuste'),
+      );
+      expect(repositorio.enTransaccion).not.toHaveBeenCalled();
+    });
+
+    it('permite ajustar a 0 una variante inactiva y rechaza otro valor', async function () {
+      repositorio.bloquearVariantes.mockResolvedValue([
+        crearVariante(1, {
+          stockActual: 4,
+          activa: false,
+          nombre: 'Azul',
+          productoNombre: 'Toalla',
+        }),
+      ]);
+
+      const [movimiento] = await servicio.registrarAjuste(
+        { lineas: [{ varianteId: 1, stockContado: 0 }], motivo: 'Retiro de inventario' },
+        7,
+      );
+      expect(movimiento).toMatchObject({ cantidad: -4, stockResultante: 0 });
+
+      await expect(
+        servicio.registrarAjuste(
+          { lineas: [{ varianteId: 1, stockContado: 2 }], motivo: 'Conteo físico' },
+          7,
+        ),
+      ).rejects.toThrow(
+        new BadRequestException('La variante Azul del producto Toalla está inactiva'),
+      );
+    });
+
+    it('un ajuste por debajo de lo reservado da el mensaje de reserva', async function () {
+      repositorio.bloquearVariantes.mockResolvedValue([
+        crearVariante(1, { stockActual: 10, stockReservado: 6, productoNombre: 'Escoba' }),
+      ]);
+
+      await expect(
+        servicio.registrarAjuste(
+          { lineas: [{ varianteId: 1, stockContado: 5 }], motivo: 'Conteo físico' },
+          7,
+        ),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Solo hay 4 unidades disponibles de Escoba; 6 están reservadas para pedidos',
+        ),
+      );
+    });
   });
 });

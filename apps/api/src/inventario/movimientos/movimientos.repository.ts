@@ -13,12 +13,14 @@ export interface VarianteBloqueada {
   id: number;
   nombre: string;
   stockActual: number;
+  stockReservado: number;
   costoPromedio: Prisma.Decimal;
   activa: boolean;
   productoId: number;
   productoCodigo: string;
   productoNombre: string;
   productoActivo: boolean;
+  manejaVariantes: boolean;
 }
 
 export interface DatosMovimiento {
@@ -49,12 +51,14 @@ export class MovimientosRepository {
         v.id,
         v.nombre,
         v.stock_actual AS "stockActual",
+        v.stock_reservado AS "stockReservado",
         v.costo_promedio AS "costoPromedio",
         v.activo AS "activa",
         p.id AS "productoId",
         p.codigo AS "productoCodigo",
         p.nombre AS "productoNombre",
-        p.activo AS "productoActivo"
+        p.activo AS "productoActivo",
+        p.maneja_variantes AS "manejaVariantes"
       FROM variantes v
       JOIN productos p ON p.id = v.producto_id
       WHERE v.id = ANY(${ids})

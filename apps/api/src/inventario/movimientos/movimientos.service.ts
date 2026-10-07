@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type {
   MovimientoRegistrado,
+  SolicitudRegistrarAjuste,
   SolicitudRegistrarEntrada,
+  SolicitudRegistrarSalida,
   TipoMovimiento,
 } from '@almacenity/tipos';
 import { Origen, Prisma } from '../../generated/prisma/client';
@@ -16,6 +18,7 @@ export interface LineaMovimiento {
   varianteId: number;
   tipo: TipoMovimiento;
   cantidad: number;
+  stockObjetivo?: number;
   costoUnitario?: number;
   motivo?: string;
   pedidoId?: number;
@@ -34,13 +37,33 @@ interface EstadoVariante {
   costoPromedio: Prisma.Decimal;
 }
 
-function validarVariantes(ids: number[], bloqueadas: VarianteBloqueada[]): void {
-  for (const id of ids) {
+interface ResultadoLinea {
+  cantidad: number;
+  stockActual: number;
+  costoPromedio: Prisma.Decimal;
+  costoUnitario: Prisma.Decimal | null;
+}
+
+function nombreVariante(variante: VarianteBloqueada): string {
+  return variante.manejaVariantes
+    ? `${variante.productoNombre} (${variante.nombre})`
+    : variante.productoNombre;
+}
+
+function permiteInactiva(linea: LineaMovimiento): boolean {
+  return linea.tipo === 'ajuste' && linea.stockObjetivo === 0;
+}
+
+function validarVariantes(lineas: LineaMovimiento[], bloqueadas: VarianteBloqueada[]): void {
+  for (const linea of lineas) {
     const variante = bloqueadas.find(function (fila) {
-      return fila.id === id;
+      return fila.id === linea.varianteId;
     });
     if (!variante) {
-      throw new BadRequestException(`La variante ${id} no existe`);
+      throw new BadRequestException(`La variante ${linea.varianteId} no existe`);
+    }
+    if (permiteInactiva(linea)) {
+      continue;
     }
     if (!variante.productoActivo) {
       throw new BadRequestException(`El producto ${variante.productoNombre} está inactivo`);
@@ -53,32 +76,53 @@ function validarVariantes(ids: number[], bloqueadas: VarianteBloqueada[]): void 
   }
 }
 
-function calcularSiguiente(
-  estado: EstadoVariante,
-  linea: LineaMovimiento,
-): { stockActual: number; costoPromedio: Prisma.Decimal } {
-  const stockActual = estado.stockActual + linea.cantidad;
+function calcularSiguiente(estado: EstadoVariante, linea: LineaMovimiento): ResultadoLinea {
+  const variante = estado.variante;
+  let cantidad = linea.cantidad;
+  if (linea.stockObjetivo !== undefined) {
+    cantidad = linea.stockObjetivo - estado.stockActual;
+    if (cantidad === 0) {
+      throw new BadRequestException(
+        `${nombreVariante(variante)} ya tiene ${estado.stockActual} unidades; no hay diferencia que ajustar`,
+      );
+    }
+  }
+
+  const stockActual = estado.stockActual + cantidad;
   if (stockActual < 0) {
     throw new BadRequestException(
-      `No hay stock suficiente de ${estado.variante.productoNombre}: quedan ${estado.stockActual}`,
+      `No hay stock suficiente de ${nombreVariante(variante)}: quedan ${estado.stockActual}`,
     );
   }
+  if (stockActual < variante.stockReservado) {
+    throw new BadRequestException(
+      `Solo hay ${estado.stockActual - variante.stockReservado} unidades disponibles de ${nombreVariante(variante)}; ${variante.stockReservado} están reservadas para pedidos`,
+    );
+  }
+
   if (linea.tipo === 'entrada') {
-    if (linea.cantidad <= 0) {
+    if (cantidad <= 0) {
       throw new BadRequestException('La cantidad de una entrada debe ser positiva');
     }
     const costoUnitario = new Prisma.Decimal(linea.costoUnitario ?? 0);
     return {
+      cantidad,
       stockActual,
       costoPromedio: calcularCostoPromedio(
         estado.stockActual,
         estado.costoPromedio,
-        linea.cantidad,
+        cantidad,
         costoUnitario,
       ),
+      costoUnitario,
     };
   }
-  return { stockActual, costoPromedio: estado.costoPromedio };
+  return {
+    cantidad,
+    stockActual,
+    costoPromedio: estado.costoPromedio,
+    costoUnitario: estado.costoPromedio,
+  };
 }
 
 @Injectable()
@@ -100,7 +144,7 @@ export class MovimientosService {
       return a - b;
     });
     const bloqueadas = await this.repositorio.bloquearVariantes(tx, ids);
-    validarVariantes(ids, bloqueadas);
+    validarVariantes(lineas, bloqueadas);
 
     const estados = new Map<number, EstadoVariante>();
     for (const variante of bloqueadas) {
@@ -125,9 +169,8 @@ export class MovimientosService {
         varianteId: linea.varianteId,
         usuarioId: contexto.usuarioId,
         tipo: linea.tipo,
-        cantidad: linea.cantidad,
-        costoUnitario:
-          linea.costoUnitario === undefined ? null : new Prisma.Decimal(linea.costoUnitario),
+        cantidad: siguiente.cantidad,
+        costoUnitario: siguiente.costoUnitario,
         stockResultante: siguiente.stockActual,
         motivo: linea.motivo ?? null,
         pedidoId: linea.pedidoId ?? null,
@@ -169,6 +212,52 @@ export class MovimientosService {
         motivo,
       };
     });
+    return this.ejecutar(lineas, usuarioId);
+  }
+
+  registrarSalida(
+    solicitud: SolicitudRegistrarSalida,
+    usuarioId: number,
+  ): Promise<MovimientoRegistrado[]> {
+    const lineas = solicitud.lineas.map(function (linea): LineaMovimiento {
+      return {
+        varianteId: linea.varianteId,
+        tipo: 'salida',
+        cantidad: -linea.cantidad,
+        motivo: solicitud.motivo.trim(),
+      };
+    });
+    return this.ejecutar(lineas, usuarioId);
+  }
+
+  registrarAjuste(
+    solicitud: SolicitudRegistrarAjuste,
+    usuarioId: number,
+  ): Promise<MovimientoRegistrado[]> {
+    const vistas = new Set<number>();
+    for (const linea of solicitud.lineas) {
+      if (vistas.has(linea.varianteId)) {
+        return Promise.reject(
+          new BadRequestException(
+            `La variante ${linea.varianteId} aparece más de una vez en el ajuste`,
+          ),
+        );
+      }
+      vistas.add(linea.varianteId);
+    }
+    const lineas = solicitud.lineas.map(function (linea): LineaMovimiento {
+      return {
+        varianteId: linea.varianteId,
+        tipo: 'ajuste',
+        cantidad: 0,
+        stockObjetivo: linea.stockContado,
+        motivo: solicitud.motivo.trim(),
+      };
+    });
+    return this.ejecutar(lineas, usuarioId);
+  }
+
+  private ejecutar(lineas: LineaMovimiento[], usuarioId: number): Promise<MovimientoRegistrado[]> {
     const aplicar = this.aplicarMovimientos.bind(this);
     return this.repositorio.enTransaccion(function (tx) {
       return aplicar(tx, lineas, { usuarioId, origen: Origen.persona });

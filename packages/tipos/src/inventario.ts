@@ -118,3 +118,23 @@ export interface MovimientoRegistrado {
   costoPromedioResultante: number;
   fecha: string;
 }
+
+export interface LineaSalida {
+  varianteId: number;
+  cantidad: number;
+}
+
+export interface SolicitudRegistrarSalida {
+  lineas: LineaSalida[];
+  motivo: string;
+}
+
+export interface LineaAjuste {
+  varianteId: number;
+  stockContado: number;
+}
+
+export interface SolicitudRegistrarAjuste {
+  lineas: LineaAjuste[];
+  motivo: string;
+}

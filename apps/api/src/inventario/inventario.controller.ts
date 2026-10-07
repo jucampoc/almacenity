@@ -28,7 +28,9 @@ import { ActualizarProductoDto } from './dto/actualizar-producto.dto';
 import { CrearCategoriaDto } from './dto/crear-categoria.dto';
 import { CrearProductoDto } from './dto/crear-producto.dto';
 import { ListarProductosDto } from './dto/listar-productos.dto';
+import { RegistrarAjusteDto } from './dto/registrar-ajuste.dto';
 import { RegistrarEntradaDto } from './dto/registrar-entrada.dto';
+import { RegistrarSalidaDto } from './dto/registrar-salida.dto';
 import { SubirFotoDto } from './dto/subir-foto.dto';
 import { FiltroFotoDemasiadoGrande, TAMANO_MAXIMO_FOTO } from './filtro-foto-demasiado-grande';
 import { FotosProductoService } from './fotos-producto.service';
@@ -127,5 +129,23 @@ export class InventarioController {
     @UsuarioActual() usuario: CargaToken,
   ): Promise<MovimientoRegistrado[]> {
     return this.movimientos.registrarEntrada(solicitud, usuario.sub);
+  }
+
+  @Roles('encargada')
+  @Post('movimientos/salidas')
+  registrarSalida(
+    @Body() solicitud: RegistrarSalidaDto,
+    @UsuarioActual() usuario: CargaToken,
+  ): Promise<MovimientoRegistrado[]> {
+    return this.movimientos.registrarSalida(solicitud, usuario.sub);
+  }
+
+  @Roles('encargada')
+  @Post('movimientos/ajustes')
+  registrarAjuste(
+    @Body() solicitud: RegistrarAjusteDto,
+    @UsuarioActual() usuario: CargaToken,
+  ): Promise<MovimientoRegistrado[]> {
+    return this.movimientos.registrarAjuste(solicitud, usuario.sub);
   }
 }
