@@ -5,14 +5,22 @@ interface PropiedadesCampoMonto {
   etiqueta: string;
   valor: string;
   error?: string;
+  claseEtiqueta?: string;
   alCambiar: (valor: string) => void;
 }
 
-export function CampoMonto({ id, etiqueta, valor, error, alCambiar }: PropiedadesCampoMonto) {
+export function CampoMonto({
+  id,
+  etiqueta,
+  valor,
+  error,
+  claseEtiqueta = '',
+  alCambiar,
+}: PropiedadesCampoMonto) {
   const idError = `${id}-error`;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className={CLASES_ETIQUETA}>
+      <label htmlFor={id} className={`${CLASES_ETIQUETA} ${claseEtiqueta}`}>
         {etiqueta}
       </label>
       <input

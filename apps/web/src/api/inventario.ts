@@ -2,11 +2,13 @@ import type {
   Categoria,
   FiltroProductos,
   FotoProducto,
+  MovimientoRegistrado,
   ProductoDetalle,
   ProductoResumen,
   SolicitudActualizarProducto,
   SolicitudCrearCategoria,
   SolicitudCrearProducto,
+  SolicitudRegistrarEntrada,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
@@ -101,5 +103,14 @@ export function marcarFotoPrincipal(productoId: number, fotoId: number): Promise
 export function eliminarFoto(productoId: number, fotoId: number): Promise<void> {
   return solicitar<void>(`${RUTA_INVENTARIO}/productos/${productoId}/fotos/${fotoId}`, {
     metodo: 'DELETE',
+  });
+}
+
+export function registrarEntrada(
+  solicitud: SolicitudRegistrarEntrada,
+): Promise<MovimientoRegistrado[]> {
+  return solicitar<MovimientoRegistrado[]>(`${RUTA_INVENTARIO}/movimientos/entradas`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
   });
 }
