@@ -31,6 +31,7 @@ import { formatearPesos } from '../../utilidades/formato';
 import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
 import { useDesactivacionConfirmada } from '../../utilidades/useDesactivacionConfirmada';
 import { FotosProducto } from './FotosProducto';
+import { HistorialMovimientos } from './HistorialMovimientos';
 import { PrecioProducto } from './PrecioProducto';
 
 function varianteBajoMinimo(variante: VarianteResumen): boolean {
@@ -325,6 +326,7 @@ export function PaginaProducto() {
         <PrecioProducto key={`precio-${producto.id}`} producto={producto} />
         <FormularioDatosProducto key={producto.id} producto={producto} />
         <Variantes producto={producto} />
+        <HistorialMovimientos key={`movimientos-${producto.id}`} producto={producto} />
       </>
     );
   }

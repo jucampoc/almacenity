@@ -1,4 +1,9 @@
-import { asignarUbicacion, listarProductos, quitarUbicacion } from './inventario';
+import {
+  asignarUbicacion,
+  listarMovimientos,
+  listarProductos,
+  quitarUbicacion,
+} from './inventario';
 
 function crearRespuesta(cuerpo: unknown): Response {
   return new Response(JSON.stringify(cuerpo), {
@@ -45,5 +50,21 @@ describe('api de inventario', function () {
     const [urlQuitar, opcionesQuitar] = fetchSimulado.mock.calls[1];
     expect(urlQuitar).toBe('/api/inventario/productos/6/ubicacion');
     expect(opcionesQuitar?.method).toBe('DELETE');
+  });
+
+  it('listarMovimientos envía los filtros y el cursor en la URL', async function () {
+    await listarMovimientos(7, {});
+    await listarMovimientos(7, {
+      varianteId: 8,
+      tipo: 'salida',
+      desde: '2026-10-01',
+      hasta: '2026-10-07',
+      cursor: 'abc_-1',
+    });
+
+    expect(fetchSimulado.mock.calls[0][0]).toBe('/api/inventario/productos/7/movimientos');
+    expect(fetchSimulado.mock.calls[1][0]).toBe(
+      '/api/inventario/productos/7/movimientos?varianteId=8&tipo=salida&desde=2026-10-01&hasta=2026-10-07&cursor=abc_-1',
+    );
   });
 });

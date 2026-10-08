@@ -3,9 +3,11 @@ import type {
   AlertaStock,
   Categoria,
   FiltroAlertas,
+  FiltroMovimientos,
   FiltroProductos,
   FotoProducto,
   MovimientoRegistrado,
+  PaginaMovimientos,
   PrecioHistorial,
   ProductoDetalle,
   ProductoResumen,
@@ -41,6 +43,9 @@ export const clavesInventario = {
   },
   detalleProducto: function (id: number) {
     return ['inventario', 'productos', 'detalle', id] as const;
+  },
+  movimientosProducto: function (id: number, filtro: FiltroMovimientos) {
+    return ['inventario', 'productos', 'movimientos', id, filtro] as const;
   },
   preciosProducto: function (id: number) {
     return ['inventario', 'productos', 'precios', id] as const;
@@ -231,4 +236,33 @@ export function actualizarVariante(
     metodo: 'PATCH',
     cuerpo: solicitud,
   });
+}
+
+export function listarMovimientos(
+  productoId: number,
+  filtro: FiltroMovimientos,
+): Promise<PaginaMovimientos> {
+  const parametros = new URLSearchParams();
+  if (filtro.varianteId !== undefined) {
+    parametros.set('varianteId', String(filtro.varianteId));
+  }
+  if (filtro.tipo) {
+    parametros.set('tipo', filtro.tipo);
+  }
+  if (filtro.desde) {
+    parametros.set('desde', filtro.desde);
+  }
+  if (filtro.hasta) {
+    parametros.set('hasta', filtro.hasta);
+  }
+  if (filtro.cursor) {
+    parametros.set('cursor', filtro.cursor);
+  }
+  if (filtro.limite !== undefined) {
+    parametros.set('limite', String(filtro.limite));
+  }
+  const texto = parametros.toString();
+  return solicitar<PaginaMovimientos>(
+    `${RUTA_INVENTARIO}/productos/${productoId}/movimientos${texto ? `?${texto}` : ''}`,
+  );
 }
