@@ -6,10 +6,8 @@ import {
   crearOpcionesLimites,
   LIMITE_GENERAL,
   LIMITE_POR_IDENTIDAD,
-  LIMITE_POR_IP,
   LimitarIntentos,
   normalizarTelefono,
-  QUINCE_MINUTOS_MS,
   trackerPorIpYTelefono,
   UN_MINUTO_MS,
 } from './limites';
@@ -81,36 +79,32 @@ describe('tracker por IP y teléfono', function () {
 });
 
 describe('crearOpcionesLimites', function () {
-  it('usa los límites por defecto: 300 por minuto, 5 por minuto y 20 cada 15 minutos', function () {
+  it('usa los límites por defecto: 1000 por minuto por IP y 5 por minuto por IP y teléfono', function () {
     expect(
       limites().map(function (limite) {
         return [limite.name, limite.limit, limite.ttl];
       }),
     ).toEqual([
-      [LIMITE_GENERAL, 300, UN_MINUTO_MS],
+      [LIMITE_GENERAL, 1000, UN_MINUTO_MS],
       [LIMITE_POR_IDENTIDAD, 5, UN_MINUTO_MS],
-      [LIMITE_POR_IP, 20, QUINCE_MINUTOS_MS],
     ]);
   });
 
   it('lee los límites de las variables de entorno', function () {
     expect(
       limites({
-        LIMITE_PETICIONES_POR_MINUTO: '1000',
+        LIMITE_PETICIONES_POR_MINUTO: '2000',
         LIMITE_INTENTOS_POR_TELEFONO: '7',
-        LIMITE_INTENTOS_POR_IP: '30',
       }).map(function (limite) {
         return limite.limit;
       }),
-    ).toEqual([1000, 7, 30]);
+    ).toEqual([2000, 7]);
   });
 
-  it('los límites de intentos solo aplican a las rutas con @LimitarIntentos', function () {
-    for (const nombre of [LIMITE_POR_IDENTIDAD, LIMITE_POR_IP]) {
-      const omitir = buscar(nombre).skipIf;
-      expect(omitir?.(contexto(ControladorPrueba.prototype.conLimite))).toBe(false);
-      expect(omitir?.(contexto(ControladorPrueba.prototype.sinLimite))).toBe(true);
-    }
+  it('el límite por IP y teléfono solo aplica a las rutas con @LimitarIntentos', function () {
+    const omitir = buscar(LIMITE_POR_IDENTIDAD).skipIf;
+    expect(omitir?.(contexto(ControladorPrueba.prototype.conLimite))).toBe(false);
+    expect(omitir?.(contexto(ControladorPrueba.prototype.sinLimite))).toBe(true);
     expect(buscar(LIMITE_GENERAL).skipIf).toBeUndefined();
   });
 

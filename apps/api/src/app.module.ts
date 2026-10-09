@@ -1,9 +1,10 @@
 import { Module, ValidationPipe } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AlmacenamientoModule } from './comun/almacenamiento/almacenamiento.module';
+import { FiltroExcepciones } from './comun/filtros/filtro-excepciones';
 import { crearExcepcionValidacion } from './comun/validacion/excepcion-validacion';
 import { FinanzasModule } from './finanzas/finanzas.module';
 import { InventarioModule } from './inventario/inventario.module';
@@ -24,6 +25,7 @@ import { VentasModule } from './ventas/ventas.module';
   controllers: [AppController],
   providers: [
     AppService,
+    { provide: APP_FILTER, useClass: FiltroExcepciones },
     {
       provide: APP_PIPE,
       useValue: new ValidationPipe({

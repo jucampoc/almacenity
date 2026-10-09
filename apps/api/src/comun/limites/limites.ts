@@ -1,26 +1,34 @@
-import { SetMetadata, type ExecutionContext } from '@nestjs/common';
+import {
+  applyDecorators,
+  SetMetadata,
+  UseGuards,
+  UseInterceptors,
+  type ExecutionContext,
+} from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { ThrottlerModuleOptions } from '@nestjs/throttler';
+import { GuardFallosPorIp, InterceptorFallos } from './fallos-por-ip';
 
 export const LIMITE_GENERAL = 'general';
 export const LIMITE_POR_IDENTIDAD = 'intentosPorIdentidad';
-export const LIMITE_POR_IP = 'intentosPorIp';
 
 export const UN_MINUTO_MS = 60_000;
-export const QUINCE_MINUTOS_MS = 15 * UN_MINUTO_MS;
 
 export const LIMITES_POR_DEFECTO = {
-  peticionesPorMinuto: 300,
+  peticionesPorMinuto: 1000,
   intentosPorIdentidadPorMinuto: 5,
-  intentosPorIpCadaQuinceMinutos: 20,
 };
 
 const CLAVE_LIMITAR_INTENTOS = 'limitarIntentos';
 const reflector = new Reflector();
 
 export function LimitarIntentos() {
-  return SetMetadata(CLAVE_LIMITAR_INTENTOS, true);
+  return applyDecorators(
+    SetMetadata(CLAVE_LIMITAR_INTENTOS, true),
+    UseGuards(GuardFallosPorIp),
+    UseInterceptors(InterceptorFallos),
+  );
 }
 
 function limitaIntentos(contexto: ExecutionContext): boolean {
@@ -82,16 +90,6 @@ export function crearOpcionesLimites(configuracion: ConfigService): ThrottlerMod
         ),
         skipIf: sinLimiteDeIntentos,
         getTracker: trackerPorIpYTelefono,
-      },
-      {
-        name: LIMITE_POR_IP,
-        ttl: QUINCE_MINUTOS_MS,
-        limit: leerLimite(
-          configuracion,
-          'LIMITE_INTENTOS_POR_IP',
-          LIMITES_POR_DEFECTO.intentosPorIpCadaQuinceMinutos,
-        ),
-        skipIf: sinLimiteDeIntentos,
       },
     ],
   };

@@ -2,25 +2,33 @@ import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from './../src/app.module';
+import { hash } from 'bcryptjs';
 import sharp from 'sharp';
+import { AppModule } from './../src/app.module';
 import {
   ALMACENAMIENTO_ARCHIVOS,
   type AlmacenamientoArchivos,
 } from './../src/comun/almacenamiento/almacenamiento-archivos';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
+import { PrismaService } from './../src/prisma/prisma.service';
+
+const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
+const TELEFONOS_SEMILLA = ['3000000000', '3000000001', '3000000002', '3000000003', '3000000004'];
+const TELEFONOS_EXTRA = ['3029990001', '3029990002'];
+const TELEFONOS_VALIDOS = [...TELEFONOS_SEMILLA, ...TELEFONOS_EXTRA];
 
 const VARIABLES = {
   CONFIAR_PROXY: '1',
-  LIMITE_PETICIONES_POR_MINUTO: '300',
+  LIMITE_PETICIONES_POR_MINUTO: '1000',
   LIMITE_INTENTOS_POR_TELEFONO: '5',
-  LIMITE_INTENTOS_POR_IP: '20',
+  LIMITE_FALLOS_POR_IP: '30',
 };
 const PATRON_429 = /^Demasiados intentos\. Intenta de nuevo en \d+ segundos?\.$/;
 
 describe('Límites de intentos y encabezados de seguridad (e2e)', function () {
   let app: NestExpressApplication;
   let almacenamiento: AlmacenamientoArchivos;
+  let prisma: PrismaService;
   const CLAVE_FOTO = 'pruebas/limites-e2e.webp';
   const anteriores: Record<string, string | undefined> = {};
 
@@ -29,6 +37,16 @@ describe('Límites de intentos y encabezados de seguridad (e2e)', function () {
       .post('/api/seguridad/iniciar-sesion')
       .set('X-Forwarded-For', ip)
       .send({ telefono, contrasena: 'contrasena-incorrecta' });
+  }
+
+  function entrar(ip: string, indice: number) {
+    return request(app.getHttpServer())
+      .post('/api/seguridad/iniciar-sesion')
+      .set('X-Forwarded-For', ip)
+      .send({
+        telefono: TELEFONOS_VALIDOS[indice % TELEFONOS_VALIDOS.length],
+        contrasena: CONTRASENA_SEMILLA,
+      });
   }
 
   function mensaje(cuerpo: unknown) {
@@ -47,10 +65,18 @@ describe('Límites de intentos y encabezados de seguridad (e2e)', function () {
     configurarAplicacion(app);
     await app.init();
     almacenamiento = app.get<AlmacenamientoArchivos>(ALMACENAMIENTO_ARCHIVOS);
+    prisma = app.get(PrismaService);
+    const contrasenaHash = await hash(CONTRASENA_SEMILLA, 10);
+    await prisma.usuario.createMany({
+      data: TELEFONOS_EXTRA.map(function (telefono) {
+        return { nombre: `Prueba límites ${telefono}`, telefono, rol: 'empacador', contrasenaHash };
+      }),
+    });
   });
 
   afterAll(async function () {
     await almacenamiento.eliminar(CLAVE_FOTO);
+    await prisma.usuario.deleteMany({ where: { telefono: { in: TELEFONOS_EXTRA } } });
     for (const [variable, valor] of Object.entries(anteriores)) {
       if (valor === undefined) {
         delete process.env[variable];
@@ -86,16 +112,37 @@ describe('Límites de intentos y encabezados de seguridad (e2e)', function () {
       await intentar('203.0.113.2', '3000000001').expect(401);
     });
 
-    it('tras 20 intentos de una IP con teléfonos distintos, el siguiente responde 429', async function () {
-      for (let intento = 0; intento < 20; intento += 1) {
-        await intentar('203.0.113.3', `30100000${String(intento).padStart(2, '0')}`).expect(401);
+    it('30 inicios de sesión exitosos seguidos desde la misma IP no producen 429', async function () {
+      for (let intento = 0; intento < 30; intento += 1) {
+        await entrar('203.0.113.10', intento).expect(200);
+      }
+    });
+
+    it('tras 30 fallidos de una IP con teléfonos distintos, el siguiente responde 429', async function () {
+      for (let intento = 0; intento < 30; intento += 1) {
+        await intentar('203.0.113.11', `30100000${String(intento).padStart(2, '0')}`).expect(401);
       }
 
-      const respuesta = await intentar('203.0.113.3', '3019999999').expect(429);
+      const respuesta = await intentar('203.0.113.11', '3019999999').expect(429);
 
       expect(mensaje(respuesta.body)).toMatch(PATRON_429);
       expect(Number(respuesta.headers['retry-after'])).toBeGreaterThan(60);
       expect(Number(respuesta.headers['retry-after'])).toBeLessThanOrEqual(900);
+    });
+
+    it('los exitosos intercalados no suman al límite de fallidos', async function () {
+      for (let intento = 0; intento < 29; intento += 1) {
+        await intentar('203.0.113.12', `30200000${String(intento).padStart(2, '0')}`).expect(401);
+      }
+      for (let intento = 0; intento < 3; intento += 1) {
+        await entrar('203.0.113.12', intento).expect(200);
+      }
+
+      await intentar('203.0.113.12', '3020000099').expect(401);
+      const respuesta = await intentar('203.0.113.12', '3020000098').expect(429);
+
+      expect(mensaje(respuesta.body)).toMatch(PATRON_429);
+      await entrar('203.0.113.12', 3).expect(429);
     });
 
     it('los límites de intentos no se aplican a otras rutas', async function () {

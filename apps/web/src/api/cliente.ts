@@ -5,6 +5,21 @@ const RUTA_INICIAR_SESION = '/seguridad/iniciar-sesion';
 const ESTADOS_SIN_CONEXION = [502, 503, 504];
 
 export const MENSAJE_SIN_CONEXION = 'No se pudo conectar con el servidor';
+export const MENSAJE_ERROR_INESPERADO = 'Ocurrió un error inesperado. Intenta de nuevo.';
+
+const MENSAJES_POR_ESTADO: Record<number, string> = {
+  400: 'La petición no es válida',
+  401: 'La sesión no es válida o expiró',
+  403: 'No tienes permiso para realizar esta acción',
+  404: 'El recurso solicitado no existe',
+  409: 'La petición entra en conflicto con el estado actual',
+  413: 'La petición es demasiado grande',
+  429: 'Demasiados intentos. Intenta de nuevo más tarde.',
+};
+
+export function mensajePorEstado(estado: number): string {
+  return MENSAJES_POR_ESTADO[estado] ?? MENSAJE_ERROR_INESPERADO;
+}
 
 export class ErrorApi extends Error {
   estado: number;
@@ -56,9 +71,9 @@ async function extraerMensajes(respuesta: Response): Promise<string[]> {
       return [cuerpo.message];
     }
   } catch {
-    return [respuesta.statusText || 'Error inesperado'];
+    return [mensajePorEstado(respuesta.status)];
   }
-  return [respuesta.statusText || 'Error inesperado'];
+  return [mensajePorEstado(respuesta.status)];
 }
 
 export async function solicitar<T>(ruta: string, opciones: OpcionesSolicitud = {}): Promise<T> {

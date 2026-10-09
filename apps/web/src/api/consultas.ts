@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { ErrorApi } from './cliente';
 
-const ESTADOS_SIN_REINTENTO = [400, 401, 403, 404];
+const ESTADOS_SIN_REINTENTO = [400, 401, 403, 404, 429];
 const REINTENTOS_MAXIMOS = 1;
 
 export function debeReintentar(intentosFallidos: number, error: Error): boolean {

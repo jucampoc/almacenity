@@ -1,4 +1,10 @@
-import { alSesionExpirada, ErrorApi, MENSAJE_SIN_CONEXION, solicitar } from './cliente';
+import {
+  alSesionExpirada,
+  ErrorApi,
+  MENSAJE_ERROR_INESPERADO,
+  MENSAJE_SIN_CONEXION,
+  solicitar,
+} from './cliente';
 import { guardarToken } from '../sesion/almacenamiento';
 
 function crearRespuesta(estado: number, cuerpo: unknown): Response {
@@ -154,5 +160,32 @@ describe('solicitar', function () {
     expect(inicializacion?.body).toBe(formulario);
     expect(encabezados.has('Content-Type')).toBe(false);
     expect(encabezados.get('Authorization')).toBe('Bearer token-de-prueba');
+  });
+
+  it('sin message usa el respaldo en español según el código, nunca statusText', async function () {
+    fetchSimulado.mockResolvedValueOnce(crearRespuesta(500, { statusCode: 500 }));
+    fetchSimulado.mockResolvedValueOnce(
+      new Response('<html>Payload Too Large</html>', {
+        status: 413,
+        statusText: 'Payload Too Large',
+        headers: { 'Content-Type': 'text/html' },
+      }),
+    );
+    fetchSimulado.mockResolvedValueOnce(
+      new Response('', { status: 418, statusText: "I'm a Teapot" }),
+    );
+
+    await expect(solicitar('/inventario/productos')).rejects.toMatchObject({
+      estado: 500,
+      mensajes: [MENSAJE_ERROR_INESPERADO],
+    });
+    await expect(solicitar('/inventario/productos')).rejects.toMatchObject({
+      estado: 413,
+      mensajes: ['La petición es demasiado grande'],
+    });
+    await expect(solicitar('/inventario/productos')).rejects.toMatchObject({
+      estado: 418,
+      mensajes: [MENSAJE_ERROR_INESPERADO],
+    });
   });
 });
