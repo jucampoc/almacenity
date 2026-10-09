@@ -1,0 +1,266 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
+import type { FiltroProductos, ProductoResumen } from '@almacenity/tipos';
+import { clavesInventario, listarCategorias, listarProductos } from '../../api/inventario';
+import { EstadoVacio } from '../../componentes/EstadoVacio';
+import { Etiqueta } from '../../componentes/Etiqueta';
+import { MensajeError } from '../../componentes/MensajeError';
+import { MiniaturaProducto } from '../../componentes/MiniaturaProducto';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
+import { formatearPesos } from '../../utilidades/formato';
+import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
+
+const ESTADOS = {
+  activos: { etiqueta: 'Activos', activo: true },
+  inactivos: { etiqueta: 'Inactivos', activo: false },
+  todos: { etiqueta: 'Todos', activo: undefined },
+};
+
+type Estado = keyof typeof ESTADOS;
+
+function leerEstado(valor: string | null): Estado {
+  return valor === 'inactivos' || valor === 'todos' ? valor : 'activos';
+}
+
+function leerCategoria(valor: string | null): number | undefined {
+  const numero = Number(valor);
+  return valor && Number.isInteger(numero) && numero > 0 ? numero : undefined;
+}
+
+function textoPrecio(producto: ProductoResumen): string {
+  return producto.precioVigente === null ? 'Sin precio' : formatearPesos(producto.precioVigente);
+}
+
+function textoUbicacion(producto: ProductoResumen): string {
+  return producto.ubicacion
+    ? `${producto.ubicacion.cuarto} · ${producto.ubicacion.caja}`
+    : 'Sin ubicación';
+}
+
+interface PropiedadesEtiquetasProducto {
+  producto: ProductoResumen;
+}
+
+function EtiquetasProducto({ producto }: PropiedadesEtiquetasProducto) {
+  return (
+    <>
+      {producto.bajoMinimo && <Etiqueta variante="advertencia">Bajo mínimo</Etiqueta>}
+      {!producto.activo && <Etiqueta variante="neutra">Inactivo</Etiqueta>}
+    </>
+  );
+}
+
+export function PaginaProductos() {
+  const { parametros, busqueda, textoBusqueda, asignarTextoBusqueda, actualizarParametro } =
+    useFiltrosUrl();
+  const categoriaId = leerCategoria(parametros.get('categoria'));
+  const estado = leerEstado(parametros.get('estado'));
+
+  const filtro: FiltroProductos = {};
+  if (busqueda) {
+    filtro.busqueda = busqueda;
+  }
+  if (categoriaId !== undefined) {
+    filtro.categoriaId = categoriaId;
+  }
+  if (ESTADOS[estado].activo !== undefined) {
+    filtro.activo = ESTADOS[estado].activo;
+  }
+
+  const categorias = useQuery({
+    queryKey: clavesInventario.categorias,
+    queryFn: listarCategorias,
+  });
+
+  const consulta = useQuery({
+    queryKey: clavesInventario.listaProductos(filtro),
+    queryFn: function () {
+      return listarProductos(filtro);
+    },
+    placeholderData: keepPreviousData,
+  });
+
+  let contenido;
+  if (consulta.isPending) {
+    contenido = (
+      <p role="status" className="text-slate-500">
+        Cargando productos…
+      </p>
+    );
+  } else if (consulta.isError) {
+    contenido = (
+      <MensajeError
+        error={consulta.error}
+        alReintentar={function () {
+          void consulta.refetch();
+        }}
+      />
+    );
+  } else if (consulta.data.length === 0) {
+    contenido = <EstadoVacio mensaje="No hay productos que coincidan" />;
+  } else {
+    contenido = (
+      <>
+        <ul className="flex flex-col gap-3 md:hidden">
+          {consulta.data.map(function (producto) {
+            return (
+              <li key={producto.id}>
+                <Link
+                  to={`/productos/${producto.id}`}
+                  className="flex gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+                >
+                  <MiniaturaProducto
+                    foto={producto.fotoPrincipal}
+                    nombre={producto.nombre}
+                    tamano="mediana"
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="font-semibold text-slate-800">{producto.nombre}</span>
+                    <span className="text-xs text-slate-500">
+                      {producto.codigo} · {producto.categoria.nombre}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                      <span className="font-medium text-slate-800">{textoPrecio(producto)}</span>
+                      <span className="text-slate-600">
+                        Disponible: {producto.stockDisponibleTotal}
+                      </span>
+                    </span>
+                    <span className="text-xs text-slate-500">{textoUbicacion(producto)}</span>
+                    <span className="flex flex-wrap gap-1">
+                      <EtiquetasProducto producto={producto} />
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <table className="hidden w-full overflow-hidden rounded-xl bg-white text-left text-sm shadow-sm md:table">
+          <thead className="bg-slate-100 text-slate-600">
+            <tr>
+              <th className="px-4 py-3 font-medium">Producto</th>
+              <th className="px-4 py-3 font-medium">Código</th>
+              <th className="px-4 py-3 font-medium">Categoría</th>
+              <th className="px-4 py-3 text-right font-medium">Precio</th>
+              <th className="px-4 py-3 text-right font-medium">Disponible</th>
+              <th className="px-4 py-3 font-medium">Ubicación</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {consulta.data.map(function (producto) {
+              return (
+                <tr key={producto.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-3">
+                    <span className="flex items-center gap-3">
+                      <MiniaturaProducto
+                        foto={producto.fotoPrincipal}
+                        nombre={producto.nombre}
+                        tamano="pequena"
+                      />
+                      <span className="flex flex-col gap-1">
+                        <Link
+                          to={`/productos/${producto.id}`}
+                          className="font-medium text-slate-800 underline-offset-2 hover:underline"
+                        >
+                          {producto.nombre}
+                        </Link>
+                        <span className="flex flex-wrap gap-1">
+                          <EtiquetasProducto producto={producto} />
+                        </span>
+                      </span>
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-slate-600">{producto.codigo}</td>
+                  <td className="px-4 py-3 text-slate-600">{producto.categoria.nombre}</td>
+                  <td className="px-4 py-3 text-right text-slate-800">{textoPrecio(producto)}</td>
+                  <td className="px-4 py-3 text-right text-slate-800">
+                    {producto.stockDisponibleTotal}
+                  </td>
+                  <td className="px-4 py-3 text-slate-600">{textoUbicacion(producto)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-slate-800">Productos</h1>
+        <Link
+          to="/productos/nuevo"
+          className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white"
+        >
+          Nuevo producto
+        </Link>
+      </div>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex flex-1 flex-col gap-1">
+          <label htmlFor="busqueda-productos" className={CLASES_ETIQUETA}>
+            Buscar
+          </label>
+          <input
+            id="busqueda-productos"
+            type="search"
+            placeholder="Nombre o código"
+            value={textoBusqueda}
+            onChange={function (evento) {
+              asignarTextoBusqueda(evento.target.value);
+            }}
+            className={CLASES_CONTROL}
+          />
+        </div>
+        <div className="flex flex-col gap-1 sm:w-48">
+          <label htmlFor="categoria-productos" className={CLASES_ETIQUETA}>
+            Categoría
+          </label>
+          <select
+            id="categoria-productos"
+            value={categoriaId ?? ''}
+            onChange={function (evento) {
+              actualizarParametro('categoria', evento.target.value);
+            }}
+            className={CLASES_CONTROL}
+          >
+            <option value="">Todas</option>
+            {(categorias.data ?? []).map(function (categoria) {
+              return (
+                <option key={categoria.id} value={categoria.id}>
+                  {categoria.nombre}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+        <div className="flex flex-col gap-1 sm:w-40">
+          <label htmlFor="estado-productos" className={CLASES_ETIQUETA}>
+            Estado
+          </label>
+          <select
+            id="estado-productos"
+            value={estado}
+            onChange={function (evento) {
+              actualizarParametro(
+                'estado',
+                evento.target.value === 'activos' ? '' : evento.target.value,
+              );
+            }}
+            className={CLASES_CONTROL}
+          >
+            {Object.entries(ESTADOS).map(function ([clave, opcion]) {
+              return (
+                <option key={clave} value={clave}>
+                  {opcion.etiqueta}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+      </div>
+      {contenido}
+    </div>
+  );
+}

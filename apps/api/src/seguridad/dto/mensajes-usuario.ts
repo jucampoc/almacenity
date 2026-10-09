@@ -1,0 +1,25 @@
+import { ROLES } from '@almacenity/tipos';
+
+export const MENSAJES_USUARIO = {
+  nombreObligatorio: 'El nombre es obligatorio',
+  nombreTexto: 'El nombre debe ser un texto',
+  nombreLongitud: 'El nombre no puede tener más de 100 caracteres',
+  telefonoObligatorio: 'El teléfono es obligatorio',
+  telefonoTexto: 'El teléfono debe ser un texto',
+  telefonoDigitos: 'El teléfono solo puede contener dígitos',
+  telefonoLongitud: 'El teléfono debe tener entre 7 y 15 dígitos',
+  correoTexto: 'El correo debe ser un texto',
+  correoFormato: 'El correo no tiene un formato válido',
+  correoLongitud: 'El correo no puede tener más de 150 caracteres',
+  contrasenaObligatoria: 'La contraseña es obligatoria',
+  contrasenaTexto: 'La contraseña debe ser un texto',
+  contrasenaLongitud: 'La contraseña debe tener entre 8 y 72 caracteres',
+  rolObligatorio: 'El rol es obligatorio',
+  rolValido: `El rol debe ser uno de: ${ROLES.join(', ')}`,
+  direccionObligatoria: 'La dirección es obligatoria para un cliente',
+  direccionTexto: 'La dirección debe ser un texto',
+  direccionLongitud: 'La dirección no puede tener más de 200 caracteres',
+  activoBooleano: 'El campo activo debe ser verdadero o falso',
+  busquedaTexto: 'La búsqueda debe ser un texto',
+  busquedaLongitud: 'La búsqueda no puede tener más de 100 caracteres',
+};

@@ -1,0 +1,381 @@
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Test } from '@nestjs/testing';
+import { compareSync } from 'bcryptjs';
+import type { CargaToken, Rol } from '@almacenity/tipos';
+import { Prisma, type Usuario } from '../generated/prisma/client';
+import { SeguridadRepository } from './seguridad.repository';
+import { SeguridadService } from './seguridad.service';
+
+const DUENO_ACTUAL: CargaToken = { sub: 1, nombre: 'Dueño', rol: 'dueno' };
+
+function crearErrorUnico(indice: string) {
+  return new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+    code: 'P2002',
+    clientVersion: '7.10.0',
+    meta: {
+      driverAdapterError: {
+        name: 'DriverAdapterError',
+        cause: {
+          kind: 'UniqueConstraintViolation',
+          constraint: { index: indice },
+          table: 'usuarios',
+        },
+      },
+      modelName: 'Usuario',
+    },
+  });
+}
+
+function crearUsuario(id: number, rol: Rol, cambios: Partial<Usuario> = {}): Usuario {
+  return {
+    id,
+    nombre: `Usuario ${id}`,
+    telefono: `30000000${id}`,
+    correo: null,
+    contrasenaHash: 'hash-guardado',
+    rol,
+    activo: true,
+    creadoEn: new Date('2026-10-01T12:00:00.000Z'),
+    actualizadoEn: new Date('2026-10-01T12:00:00.000Z'),
+    ...cambios,
+  };
+}
+
+describe('SeguridadService (usuarios)', function () {
+  let servicio: SeguridadService;
+  const repositorio = {
+    buscarUsuarioPorTelefono: jest.fn(),
+    buscarUsuarioPorCorreo: jest.fn(),
+    buscarUsuarioPorId: jest.fn(),
+    listarUsuarios: jest.fn(),
+    crearUsuario: jest.fn(),
+    crearUsuarioCliente: jest.fn(),
+    actualizarUsuario: jest.fn(),
+    actualizarContrasena: jest.fn(),
+    contarDuenosActivos: jest.fn(),
+  };
+
+  beforeEach(async function () {
+    Object.values(repositorio).forEach(function (simulado) {
+      simulado.mockReset();
+    });
+    repositorio.buscarUsuarioPorTelefono.mockResolvedValue(null);
+    repositorio.buscarUsuarioPorCorreo.mockResolvedValue(null);
+    repositorio.crearUsuario.mockImplementation(function (datos: Partial<Usuario>) {
+      return Promise.resolve(crearUsuario(10, datos.rol as Rol, datos));
+    });
+    repositorio.crearUsuarioCliente.mockImplementation(function (datos: Partial<Usuario>) {
+      return Promise.resolve(crearUsuario(11, 'cliente', datos));
+    });
+    repositorio.actualizarUsuario.mockImplementation(function (
+      id: number,
+      cambios: Partial<Usuario>,
+    ) {
+      return Promise.resolve(crearUsuario(id, cambios.rol ?? 'encargada', cambios));
+    });
+    const modulo = await Test.createTestingModule({
+      providers: [
+        SeguridadService,
+        { provide: SeguridadRepository, useValue: repositorio },
+        { provide: JwtService, useValue: {} },
+      ],
+    }).compile();
+    servicio = modulo.get(SeguridadService);
+  });
+
+  describe('listarUsuarios', function () {
+    it('devuelve resúmenes sin contrasenaHash', async function () {
+      repositorio.listarUsuarios.mockResolvedValue([crearUsuario(2, 'encargada')]);
+
+      const usuarios = await servicio.listarUsuarios({ rol: 'encargada' });
+
+      expect(repositorio.listarUsuarios).toHaveBeenCalledWith({ rol: 'encargada' });
+      expect(usuarios).toEqual([
+        {
+          id: 2,
+          nombre: 'Usuario 2',
+          telefono: '300000002',
+          correo: null,
+          rol: 'encargada',
+          activo: true,
+          creadoEn: '2026-10-01T12:00:00.000Z',
+        },
+      ]);
+      expect(JSON.stringify(usuarios)).not.toContain('contrasena');
+    });
+  });
+
+  describe('obtenerUsuario', function () {
+    it('devuelve el resumen sin contrasenaHash', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(2, 'encargada'));
+
+      const usuario = await servicio.obtenerUsuario(2);
+
+      expect(usuario).toMatchObject({
+        id: 2,
+        rol: 'encargada',
+        creadoEn: '2026-10-01T12:00:00.000Z',
+      });
+      expect(JSON.stringify(usuario)).not.toContain('contrasena');
+    });
+
+    it('responde 404 si el usuario no existe', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(null);
+
+      await expect(servicio.obtenerUsuario(99)).rejects.toThrow(
+        new NotFoundException('El usuario no existe'),
+      );
+    });
+  });
+
+  describe('crearUsuario', function () {
+    const solicitud = {
+      nombre: 'Nuevo',
+      telefono: '3990000001',
+      contrasena: 'clave-segura',
+      rol: 'empacador' as const,
+    };
+
+    it('rechaza un teléfono ya registrado', async function () {
+      repositorio.buscarUsuarioPorTelefono.mockResolvedValue(crearUsuario(5, 'cliente'));
+
+      await expect(servicio.crearUsuario(solicitud)).rejects.toThrow(
+        new ConflictException('El teléfono ya está registrado'),
+      );
+      expect(repositorio.crearUsuario).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un correo ya registrado', async function () {
+      repositorio.buscarUsuarioPorCorreo.mockResolvedValue(crearUsuario(5, 'cliente'));
+
+      await expect(
+        servicio.crearUsuario({ ...solicitud, correo: 'repetido@almacenity.co' }),
+      ).rejects.toThrow(new ConflictException('El correo ya está registrado'));
+    });
+
+    it('guarda la contraseña con bcrypt de costo 10 y no la devuelve', async function () {
+      const usuario = await servicio.crearUsuario(solicitud);
+
+      const [datos] = repositorio.crearUsuario.mock.calls[0] as [{ contrasenaHash: string }];
+      expect(datos.contrasenaHash).toMatch(/^\$2[aby]\$10\$/);
+      expect(compareSync('clave-segura', datos.contrasenaHash)).toBe(true);
+      expect(usuario).toMatchObject({ telefono: '3990000001', rol: 'empacador', correo: null });
+      expect(JSON.stringify(usuario)).not.toContain('contrasena');
+    });
+
+    it('crea el cliente con su dirección en la transacción del repositorio', async function () {
+      await servicio.crearUsuario({ ...solicitud, rol: 'cliente', direccion: 'Calle 5 # 3-2' });
+
+      expect(repositorio.crearUsuario).not.toHaveBeenCalled();
+      expect(repositorio.crearUsuarioCliente).toHaveBeenCalledWith(
+        expect.objectContaining({ rol: 'cliente', telefono: '3990000001' }),
+        'Calle 5 # 3-2',
+      );
+    });
+  });
+
+  describe('crearUsuario: correo y conflictos simultáneos', function () {
+    const solicitud = {
+      nombre: 'Nuevo',
+      telefono: '3990000001',
+      contrasena: 'clave-segura',
+      rol: 'empacador' as const,
+    };
+
+    it('normaliza el correo antes de verificarlo y guardarlo', async function () {
+      const usuario = await servicio.crearUsuario({
+        ...solicitud,
+        correo: '  Prueba@Correo.COM ',
+      });
+
+      expect(repositorio.buscarUsuarioPorCorreo).toHaveBeenCalledWith('prueba@correo.com');
+      expect(repositorio.crearUsuario).toHaveBeenCalledWith(
+        expect.objectContaining({ correo: 'prueba@correo.com' }),
+      );
+      expect(usuario.correo).toBe('prueba@correo.com');
+    });
+
+    it.each([
+      ['usuarios_telefono_key', 'El teléfono ya está registrado'],
+      ['usuarios_correo_key', 'El correo ya está registrado'],
+    ])('convierte un P2002 en %s en 409', async function (indice: string, mensaje: string) {
+      repositorio.crearUsuario.mockRejectedValue(crearErrorUnico(indice));
+
+      await expect(servicio.crearUsuario(solicitud)).rejects.toThrow(
+        new ConflictException(mensaje),
+      );
+    });
+
+    it('relanza cualquier otro error tal cual', async function () {
+      const otroError = new Error('falla de conexión');
+      repositorio.crearUsuario.mockRejectedValue(otroError);
+
+      await expect(servicio.crearUsuario(solicitud)).rejects.toBe(otroError);
+    });
+  });
+
+  describe('actualizarUsuario: roles de cliente y correo', function () {
+    it('rechaza cambiar un cliente a un rol de empleado', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(5, 'cliente'));
+
+      await expect(
+        servicio.actualizarUsuario(5, { rol: 'encargada' }, DUENO_ACTUAL),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Un cliente no puede cambiar a un rol de empleado. Crea un usuario nuevo.',
+        ),
+      );
+      expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
+    });
+
+    it('rechaza convertir a un empleado en cliente', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
+
+      await expect(servicio.actualizarUsuario(3, { rol: 'cliente' }, DUENO_ACTUAL)).rejects.toThrow(
+        new BadRequestException(
+          'Un empleado no puede convertirse en cliente. Crea un usuario nuevo.',
+        ),
+      );
+    });
+
+    it.each(['cliente', 'encargada'] as const)(
+      'permite enviar el mismo rol %s que ya tiene',
+      async function (rol) {
+        repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(5, rol));
+
+        await servicio.actualizarUsuario(5, { rol, nombre: 'Nuevo nombre' }, DUENO_ACTUAL);
+
+        expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
+          5,
+          expect.objectContaining({ rol, nombre: 'Nuevo nombre' }),
+        );
+      },
+    );
+
+    it('normaliza el correo al actualizar', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
+
+      await servicio.actualizarUsuario(3, { correo: ' Otro@Correo.Co' }, DUENO_ACTUAL);
+
+      expect(repositorio.buscarUsuarioPorCorreo).toHaveBeenCalledWith('otro@correo.co');
+      expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
+        3,
+        expect.objectContaining({ correo: 'otro@correo.co' }),
+      );
+    });
+
+    it('convierte un P2002 del correo al actualizar en 409', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
+      repositorio.actualizarUsuario.mockRejectedValue(crearErrorUnico('usuarios_correo_key'));
+
+      await expect(
+        servicio.actualizarUsuario(3, { correo: 'otro@correo.co' }, DUENO_ACTUAL),
+      ).rejects.toThrow(new ConflictException('El correo ya está registrado'));
+    });
+  });
+
+  describe('actualizarUsuario', function () {
+    it('responde 404 si el usuario no existe', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(null);
+
+      await expect(servicio.actualizarUsuario(99, { nombre: 'X' }, DUENO_ACTUAL)).rejects.toThrow(
+        new NotFoundException('El usuario no existe'),
+      );
+    });
+
+    it('impide que el dueño se desactive a sí mismo', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(1, 'dueno'));
+      repositorio.contarDuenosActivos.mockResolvedValue(3);
+
+      await expect(servicio.actualizarUsuario(1, { activo: false }, DUENO_ACTUAL)).rejects.toThrow(
+        new BadRequestException('No puedes desactivar tu propio usuario'),
+      );
+    });
+
+    it('impide que el dueño se quite el rol de dueño', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(1, 'dueno'));
+      repositorio.contarDuenosActivos.mockResolvedValue(3);
+
+      await expect(
+        servicio.actualizarUsuario(1, { rol: 'encargada' }, DUENO_ACTUAL),
+      ).rejects.toThrow(new BadRequestException('No puedes quitarte el rol de dueño'));
+    });
+
+    it('impide desactivar al último dueño activo', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(2, 'dueno'));
+      repositorio.contarDuenosActivos.mockResolvedValue(1);
+
+      await expect(servicio.actualizarUsuario(2, { activo: false }, DUENO_ACTUAL)).rejects.toThrow(
+        new BadRequestException('Debe quedar al menos un dueño activo'),
+      );
+      expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
+    });
+
+    it('impide cambiar el rol del último dueño activo', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(2, 'dueno'));
+      repositorio.contarDuenosActivos.mockResolvedValue(1);
+
+      await expect(
+        servicio.actualizarUsuario(2, { rol: 'encargada' }, DUENO_ACTUAL),
+      ).rejects.toThrow(new BadRequestException('Debe quedar al menos un dueño activo'));
+    });
+
+    it('permite desactivar a otro dueño si quedan más dueños activos', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(2, 'dueno'));
+      repositorio.contarDuenosActivos.mockResolvedValue(2);
+
+      await servicio.actualizarUsuario(2, { activo: false }, DUENO_ACTUAL);
+
+      expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(2, {
+        nombre: undefined,
+        correo: undefined,
+        rol: undefined,
+        activo: false,
+      });
+    });
+
+    it('rechaza un correo que pertenece a otro usuario', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
+      repositorio.buscarUsuarioPorCorreo.mockResolvedValue(crearUsuario(4, 'cliente'));
+
+      await expect(
+        servicio.actualizarUsuario(3, { correo: 'otro@almacenity.co' }, DUENO_ACTUAL),
+      ).rejects.toThrow(new ConflictException('El correo ya está registrado'));
+    });
+
+    it('acepta conservar el propio correo y borrarlo con null', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
+      repositorio.buscarUsuarioPorCorreo.mockResolvedValue(crearUsuario(3, 'encargada'));
+
+      await servicio.actualizarUsuario(3, { correo: 'propio@almacenity.co' }, DUENO_ACTUAL);
+      const usuario = await servicio.actualizarUsuario(3, { correo: null }, DUENO_ACTUAL);
+
+      expect(usuario.correo).toBeNull();
+      expect(JSON.stringify(usuario)).not.toContain('contrasena');
+    });
+  });
+
+  describe('restablecerContrasena', function () {
+    it('responde 404 si el usuario no existe', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(null);
+
+      await expect(
+        servicio.restablecerContrasena(99, { contrasena: 'nueva-clave' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('guarda la nueva contraseña con bcrypt', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
+
+      await servicio.restablecerContrasena(3, { contrasena: 'nueva-clave' });
+
+      const [id, contrasenaHash] = repositorio.actualizarContrasena.mock.calls[0] as [
+        number,
+        string,
+      ];
+      expect(id).toBe(3);
+      expect(compareSync('nueva-clave', contrasenaHash)).toBe(true);
+    });
+  });
+});

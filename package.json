@@ -1,0 +1,35 @@
+{
+  "name": "almacenity",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.9.9"
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "dev:api": "npm run start:dev -w @almacenity/api",
+    "dev:web": "npm run dev -w @almacenity/web",
+    "build": "npm run build -w @almacenity/tipos && npm run build -w @almacenity/api -w @almacenity/web",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f db",
+    "dev:tipos": "npm run dev -w @almacenity/tipos",
+    "db:generate": "npm run prisma:generate -w @almacenity/api",
+    "db:migrate": "npm run prisma:migrate -w @almacenity/api",
+    "db:studio": "npm run prisma:studio -w @almacenity/api",
+    "db:seed": "npm run prisma:seed -w @almacenity/api",
+    "db:reset": "npm run prisma:reset -w @almacenity/api && npm run db:seed",
+    "preview:web": "npm run preview -w @almacenity/web",
+    "db:deploy": "npm run prisma:deploy -w @almacenity/api"
+  },
+  "engines": {
+    "node": ">=24.9"
+  }
+}

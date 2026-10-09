@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Verificar
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: almacenity
+          POSTGRES_PASSWORD: almacenity
+          POSTGRES_DB: almacenity
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U almacenity -d almacenity"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://almacenity:almacenity@localhost:5432/almacenity?schema=public
+      JWT_SECRETO: secreto-solo-para-ci-no-usar-en-produccion
+      JWT_EXPIRACION: 12h
+      SEMILLA_DUENO_NOMBRE: Dueño de CI
+      SEMILLA_DUENO_TELEFONO: '3000000000'
+      SEMILLA_DUENO_CONTRASENA: contrasena-solo-para-ci
+
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v7
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Revisar formato
+        run: npm run format:check
+
+      - name: Revisar lint
+        run: npm run lint
+
+      - name: Compilar
+        run: npm run build
+
+      - name: Ejecutar pruebas unitarias
+        run: npm test
+
+      - name: Aplicar migraciones
+        run: npm run db:deploy
+
+      - name: Cargar datos semilla
+        run: npm run db:seed
+
+      - name: Ejecutar pruebas e2e de la api
+        run: npm run test:e2e -w @almacenity/api

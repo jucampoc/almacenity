@@ -1,0 +1,47 @@
+import { createBrowserRouter, type RouteObject } from 'react-router';
+import { DisenoAplicacion } from '../componentes/DisenoAplicacion';
+import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
+import { PaginaIniciarSesion } from '../paginas/PaginaIniciarSesion';
+import { PaginaInicio } from '../paginas/PaginaInicio';
+import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
+import { PaginaSinPermiso } from '../paginas/PaginaSinPermiso';
+import { RutaProtegida } from './RutaProtegida';
+import { SECCIONES, type PaginaSeccion, type Seccion } from './secciones';
+
+function rutasDePaginas(seccion: Seccion): RouteObject[] {
+  const paginas: PaginaSeccion[] = seccion.paginas ?? [
+    { elemento: <PaginaEnConstruccion titulo={seccion.etiqueta} /> },
+  ];
+  return paginas.map(function (pagina) {
+    return pagina.ruta
+      ? { path: pagina.ruta, element: pagina.elemento }
+      : { index: true, element: pagina.elemento };
+  });
+}
+
+const rutasDeSecciones: RouteObject[] = SECCIONES.map(function (seccion) {
+  return {
+    element: <RutaProtegida roles={seccion.roles} />,
+    children: [{ path: seccion.ruta, children: rutasDePaginas(seccion) }],
+  };
+});
+
+export const rutas: RouteObject[] = [
+  { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
+  {
+    Component: RutaProtegida,
+    children: [
+      {
+        Component: DisenoAplicacion,
+        children: [
+          { path: '/', Component: PaginaInicio },
+          { path: '/sin-permiso', Component: PaginaSinPermiso },
+          ...rutasDeSecciones,
+        ],
+      },
+    ],
+  },
+  { path: '*', Component: PaginaNoEncontrada },
+];
+
+export const enrutador = createBrowserRouter(rutas);

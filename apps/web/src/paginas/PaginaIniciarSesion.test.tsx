@@ -1,0 +1,100 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { ErrorApi } from '../api/cliente';
+import { crearSesion } from '../pruebas/sesion';
+import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
+import { PaginaIniciarSesion } from './PaginaIniciarSesion';
+
+function renderizar(sesion: ValorSesion) {
+  const enrutador = createMemoryRouter(
+    [
+      { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
+      {
+        path: '/inventario',
+        Component: function () {
+          return <p>Inventario</p>;
+        },
+      },
+      {
+        path: '/',
+        Component: function () {
+          return <p>Inicio</p>;
+        },
+      },
+    ],
+    { initialEntries: [{ pathname: '/iniciar-sesion', state: { origen: '/inventario' } }] },
+  );
+  return render(
+    <ContextoSesion value={sesion}>
+      <RouterProvider router={enrutador} />
+    </ContextoSesion>,
+  );
+}
+
+async function completarYEnviar() {
+  const usuario = userEvent.setup();
+  await usuario.type(screen.getByLabelText('Teléfono'), '3000000001');
+  await usuario.type(screen.getByLabelText('Contraseña'), 'clave');
+  await usuario.click(screen.getByRole('button', { name: 'Ingresar' }));
+}
+
+describe('PaginaIniciarSesion', function () {
+  it('navega a la ruta de origen al iniciar sesión', async function () {
+    const iniciarSesion = vi.fn().mockResolvedValue(undefined);
+    renderizar(crearSesion({ iniciarSesion }));
+
+    await completarYEnviar();
+
+    expect(await screen.findByText('Inventario')).toBeInTheDocument();
+    expect(iniciarSesion).toHaveBeenCalledWith('3000000001', 'clave');
+  });
+
+  it('muestra los mensajes de un ErrorApi', async function () {
+    const iniciarSesion = vi
+      .fn()
+      .mockRejectedValue(new ErrorApi(400, ['El teléfono es obligatorio', 'Otro mensaje']));
+    renderizar(crearSesion({ iniciarSesion }));
+
+    await completarYEnviar();
+
+    const alerta = await screen.findByRole('alert');
+    expect(alerta).toHaveTextContent('El teléfono es obligatorio');
+    expect(alerta).toHaveTextContent('Otro mensaje');
+    expect(screen.getByRole('button', { name: 'Ingresar' })).toBeEnabled();
+  });
+
+  it('muestra el mensaje de conexión ante un error de red', async function () {
+    const iniciarSesion = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    renderizar(crearSesion({ iniciarSesion }));
+
+    await completarYEnviar();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo conectar con el servidor',
+    );
+  });
+
+  it('deshabilita el botón y muestra "Ingresando…" mientras espera', async function () {
+    let resolver: () => void = function () {};
+    const iniciarSesion = vi.fn().mockReturnValue(
+      new Promise<void>(function (resolverPromesa) {
+        resolver = resolverPromesa;
+      }),
+    );
+    renderizar(crearSesion({ iniciarSesion }));
+
+    await completarYEnviar();
+
+    const boton = screen.getByRole('button', { name: 'Ingresando…' });
+    expect(boton).toBeDisabled();
+    resolver();
+    expect(await screen.findByText('Inventario')).toBeInTheDocument();
+  });
+
+  it('redirige a "/" si ya hay sesión', async function () {
+    renderizar(crearSesion({ usuario: { id: 1, nombre: 'Dueño', rol: 'dueno' } }));
+
+    expect(await screen.findByText('Inicio')).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,317 @@
+import { Injectable } from '@nestjs/common';
+import type { FiltroProductos } from '@almacenity/tipos';
+import {
+  Categoria,
+  Origen,
+  Precio,
+  Prisma,
+  Producto,
+  ProductoFoto,
+  Ubicacion,
+  Variante,
+} from '../generated/prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import type { Transaccion } from './movimientos/movimientos.repository';
+
+function inclusionProducto(ahora: Date) {
+  return {
+    categoria: true,
+    ubicacion: true,
+    variantes: { orderBy: { id: 'asc' } },
+    fotos: { orderBy: [{ principal: 'desc' }, { creadoEn: 'asc' }, { id: 'asc' }] },
+    precios: {
+      where: { vigenteDesde: { lte: ahora } },
+      orderBy: [{ vigenteDesde: 'desc' }, { id: 'desc' }],
+      take: 1,
+    },
+  } satisfies Prisma.ProductoInclude;
+}
+
+export type ProductoConRelaciones = Prisma.ProductoGetPayload<{
+  include: ReturnType<typeof inclusionProducto>;
+}>;
+
+const inclusionPrecio = {
+  usuario: { select: { id: true, nombre: true } },
+} satisfies Prisma.PrecioInclude;
+
+export type PrecioConUsuario = Prisma.PrecioGetPayload<{ include: typeof inclusionPrecio }>;
+
+export interface DatosPrecioNuevo {
+  productoId: number;
+  precio: number;
+  vigenteDesde: Date;
+  usuarioId: number;
+  origen: Origen;
+}
+
+export interface UbicacionConProductos extends Ubicacion {
+  _count: { productos: number };
+}
+
+export interface DatosUbicacion {
+  cuarto: string;
+  caja: string;
+}
+
+export interface DatosVarianteNueva {
+  nombre: string;
+  codigo: string | null;
+  costo: number;
+  stockMinimo: number;
+}
+
+export interface DatosProductoNuevo {
+  codigo: string;
+  nombre: string;
+  descripcion: string | null;
+  categoriaId: number;
+  manejaVariantes: boolean;
+  precio: number;
+  usuarioId: number;
+  variantes: DatosVarianteNueva[];
+}
+
+export interface DatosFotoNueva {
+  productoId: number;
+  varianteId: number | null;
+  url: string;
+  urlMiniatura: string;
+  principal: boolean;
+}
+
+export interface ProductoParaFotos {
+  id: number;
+  variantes: { id: number }[];
+  _count: { fotos: number };
+}
+
+export interface CambiosProducto {
+  nombre?: string;
+  descripcion?: string | null;
+  categoriaId?: number;
+  activo?: boolean;
+}
+
+@Injectable()
+export class InventarioRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  listarCategorias(): Promise<Categoria[]> {
+    return this.prisma.categoria.findMany({ orderBy: { nombre: 'asc' } });
+  }
+
+  buscarCategoriaPorId(id: number): Promise<Categoria | null> {
+    return this.prisma.categoria.findUnique({ where: { id } });
+  }
+
+  buscarCategoriaPorNombre(nombre: string): Promise<Categoria | null> {
+    return this.prisma.categoria.findFirst({
+      where: { nombre: { equals: nombre, mode: 'insensitive' } },
+    });
+  }
+
+  crearCategoria(nombre: string): Promise<Categoria> {
+    return this.prisma.categoria.create({ data: { nombre } });
+  }
+
+  listarProductos(filtro: FiltroProductos, ahora: Date): Promise<ProductoConRelaciones[]> {
+    const busqueda = filtro.busqueda;
+    return this.prisma.producto.findMany({
+      where: {
+        categoriaId: filtro.categoriaId,
+        activo: filtro.activo,
+        ubicacionId: filtro.sinUbicacion ? null : filtro.ubicacionId,
+        OR: busqueda
+          ? [
+              { nombre: { contains: busqueda, mode: 'insensitive' } },
+              { codigo: { contains: busqueda, mode: 'insensitive' } },
+              { variantes: { some: { codigo: { contains: busqueda, mode: 'insensitive' } } } },
+            ]
+          : undefined,
+      },
+      include: inclusionProducto(ahora),
+      orderBy: { nombre: 'asc' },
+    });
+  }
+
+  buscarProductoPorId(id: number, ahora: Date): Promise<ProductoConRelaciones | null> {
+    return this.prisma.producto.findUnique({ where: { id }, include: inclusionProducto(ahora) });
+  }
+
+  buscarProductoPorCodigo(codigo: string): Promise<Producto | null> {
+    return this.prisma.producto.findUnique({ where: { codigo } });
+  }
+
+  buscarVariantesPorCodigos(codigos: string[]): Promise<Variante[]> {
+    return this.prisma.variante.findMany({ where: { codigo: { in: codigos } } });
+  }
+
+  crearProducto(datos: DatosProductoNuevo, ahora: Date): Promise<ProductoConRelaciones> {
+    return this.prisma.producto.create({
+      data: {
+        codigo: datos.codigo,
+        nombre: datos.nombre,
+        descripcion: datos.descripcion,
+        categoriaId: datos.categoriaId,
+        manejaVariantes: datos.manejaVariantes,
+        variantes: {
+          create: datos.variantes.map(function (variante) {
+            return {
+              nombre: variante.nombre,
+              codigo: variante.codigo,
+              stockMinimo: variante.stockMinimo,
+              costoPromedio: variante.costo,
+            };
+          }),
+        },
+        precios: {
+          create: {
+            precio: datos.precio,
+            vigenteDesde: ahora,
+            usuarioId: datos.usuarioId,
+            origen: Origen.persona,
+          },
+        },
+      },
+      include: inclusionProducto(ahora),
+    });
+  }
+
+  actualizarProducto(id: number, cambios: CambiosProducto): Promise<Producto> {
+    return this.prisma.producto.update({ where: { id }, data: cambios });
+  }
+
+  buscarProductoParaFotos(id: number): Promise<ProductoParaFotos | null> {
+    return this.prisma.producto.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        variantes: { select: { id: true } },
+        _count: { select: { fotos: true } },
+      },
+    });
+  }
+
+  buscarFoto(id: number): Promise<ProductoFoto | null> {
+    return this.prisma.productoFoto.findUnique({ where: { id } });
+  }
+
+  crearFoto(datos: DatosFotoNueva): Promise<ProductoFoto> {
+    return this.prisma.productoFoto.create({ data: datos });
+  }
+
+  marcarFotoPrincipal(productoId: number, fotoId: number): Promise<ProductoFoto> {
+    return this.prisma.$transaction(async function (tx) {
+      await tx.productoFoto.updateMany({
+        where: { productoId, principal: true, id: { not: fotoId } },
+        data: { principal: false },
+      });
+      return tx.productoFoto.update({ where: { id: fotoId }, data: { principal: true } });
+    });
+  }
+
+  eliminarFoto(foto: ProductoFoto): Promise<void> {
+    return this.prisma.$transaction(async function (tx) {
+      await tx.productoFoto.delete({ where: { id: foto.id } });
+      if (!foto.principal) {
+        return;
+      }
+      const siguiente = await tx.productoFoto.findFirst({
+        where: { productoId: foto.productoId },
+        orderBy: [{ creadoEn: 'asc' }, { id: 'asc' }],
+      });
+      if (siguiente) {
+        await tx.productoFoto.update({ where: { id: siguiente.id }, data: { principal: true } });
+      }
+    });
+  }
+
+  buscarProductoExistente(id: number): Promise<Producto | null> {
+    return this.prisma.producto.findUnique({ where: { id } });
+  }
+
+  listarPrecios(productoId: number): Promise<PrecioConUsuario[]> {
+    return this.prisma.precio.findMany({
+      where: { productoId },
+      include: inclusionPrecio,
+      orderBy: [{ vigenteDesde: 'desc' }, { id: 'desc' }],
+    });
+  }
+
+  buscarPrecioProgramado(productoId: number, ahora: Date): Promise<Precio | null> {
+    return this.prisma.precio.findFirst({
+      where: { productoId, vigenteDesde: { gt: ahora } },
+      orderBy: [{ vigenteDesde: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  buscarPrecioPorInicio(productoId: number, vigenteDesde: Date): Promise<Precio | null> {
+    return this.prisma.precio.findFirst({ where: { productoId, vigenteDesde } });
+  }
+
+  buscarPrecio(id: number): Promise<Precio | null> {
+    return this.prisma.precio.findUnique({ where: { id } });
+  }
+
+  crearPrecio(datos: DatosPrecioNuevo): Promise<PrecioConUsuario> {
+    return this.prisma.precio.create({
+      data: datos,
+      include: inclusionPrecio,
+    });
+  }
+
+  async eliminarPrecioProgramado(id: number, ahora: Date): Promise<boolean> {
+    const resultado = await this.prisma.precio.deleteMany({
+      where: { id, vigenteDesde: { gt: ahora } },
+    });
+    return resultado.count > 0;
+  }
+
+  buscarVariante(id: number): Promise<Variante | null> {
+    return this.prisma.variante.findUnique({ where: { id } });
+  }
+
+  actualizarStockMinimo(id: number, stockMinimo: number): Promise<Variante> {
+    return this.prisma.variante.update({ where: { id }, data: { stockMinimo } });
+  }
+
+  listarUbicaciones(): Promise<UbicacionConProductos[]> {
+    return this.prisma.ubicacion.findMany({
+      include: { _count: { select: { productos: { where: { activo: true } } } } },
+    });
+  }
+
+  enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(operacion);
+  }
+
+  buscarUbicacion(tx: Transaccion, datos: DatosUbicacion): Promise<Ubicacion | null> {
+    return tx.ubicacion.findFirst({
+      where: {
+        cuarto: { equals: datos.cuarto, mode: 'insensitive' },
+        caja: { equals: datos.caja, mode: 'insensitive' },
+      },
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  crearUbicacion(tx: Transaccion, datos: DatosUbicacion): Promise<Ubicacion> {
+    return tx.ubicacion.create({ data: datos });
+  }
+
+  asignarUbicacionProducto(
+    tx: Transaccion,
+    productoId: number,
+    ubicacionId: number,
+  ): Promise<Producto> {
+    return tx.producto.update({ where: { id: productoId }, data: { ubicacionId } });
+  }
+
+  quitarUbicacionProducto(productoId: number): Promise<Producto> {
+    return this.prisma.producto.update({
+      where: { id: productoId },
+      data: { ubicacionId: null },
+    });
+  }
+}

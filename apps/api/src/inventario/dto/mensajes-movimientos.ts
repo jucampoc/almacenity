@@ -1,0 +1,30 @@
+export const MENSAJES_MOVIMIENTOS = {
+  varianteObligatoria: 'La variante es obligatoria',
+  varianteEntero: 'La variante debe ser un número entero positivo',
+  cantidadObligatoria: 'La cantidad es obligatoria',
+  cantidadEntero: 'La cantidad debe ser un número entero',
+  cantidadMinima: 'La cantidad debe ser al menos 1',
+  cantidadMaxima: 'La cantidad no puede ser mayor a 100000',
+  stockContadoObligatorio: 'El stock contado es obligatorio',
+  stockContadoEntero: 'El stock contado debe ser un número entero',
+  stockContadoMinimo: 'El stock contado no puede ser negativo',
+  stockContadoMaximo: 'El stock contado no puede ser mayor a 1000000',
+  lineasObligatorias: 'Las líneas son obligatorias',
+  lineasArreglo: 'Las líneas deben ser una lista',
+  lineasMinimo: 'Debe haber al menos una línea',
+  lineasMaximo: 'Puede haber como máximo 100 líneas',
+  motivoObligatorio: 'El motivo es obligatorio',
+  motivoTexto: 'El motivo debe ser un texto',
+  motivoLongitud: 'El motivo debe tener entre 3 y 300 caracteres',
+};
+
+export const MENSAJES_HISTORIAL = {
+  varianteEntero: 'La variante debe ser un número entero positivo',
+  tipoInvalido: 'El tipo debe ser entrada, salida, ajuste, devolucion o merma',
+  desdeFormato: 'La fecha desde debe tener el formato AAAA-MM-DD',
+  desdeInvalida: 'La fecha desde no es una fecha válida',
+  hastaFormato: 'La fecha hasta debe tener el formato AAAA-MM-DD',
+  hastaInvalida: 'La fecha hasta no es una fecha válida',
+  cursorInvalido: 'El cursor no es válido',
+  limiteRango: 'El límite debe ser un número entero entre 1 y 100',
+};

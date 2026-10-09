@@ -1,0 +1,41 @@
+import { Module, ValidationPipe } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { AlmacenamientoModule } from './comun/almacenamiento/almacenamiento.module';
+import { FiltroExcepciones } from './comun/filtros/filtro-excepciones';
+import { crearExcepcionValidacion } from './comun/validacion/excepcion-validacion';
+import { FinanzasModule } from './finanzas/finanzas.module';
+import { InventarioModule } from './inventario/inventario.module';
+import { PrismaModule } from './prisma/prisma.module';
+import { SeguridadModule } from './seguridad/seguridad.module';
+import { VentasModule } from './ventas/ventas.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    PrismaModule,
+    AlmacenamientoModule,
+    SeguridadModule,
+    InventarioModule,
+    VentasModule,
+    FinanzasModule,
+  ],
+  controllers: [AppController],
+  providers: [
+    AppService,
+    { provide: APP_FILTER, useClass: FiltroExcepciones },
+    {
+      provide: APP_PIPE,
+      useValue: new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+        stopAtFirstError: true,
+        exceptionFactory: crearExcepcionValidacion,
+      }),
+    },
+  ],
+})
+export class AppModule {}
