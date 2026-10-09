@@ -1,10 +1,10 @@
 import 'dotenv/config';
-import { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types';
 import type { ProductoDetalleConCostos, RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -26,7 +26,7 @@ function clavesConCosto(valor: unknown, ruta = ''): string[] {
 }
 
 describe('Costos según el rol (e2e)', function () {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   let prisma: PrismaService;
   let tokenEmpacador: string;
   let tokenEncargada: string;
@@ -38,7 +38,7 @@ describe('Costos según el rol (e2e)', function () {
 
   async function entrar(telefono: string) {
     const respuesta = await request(app.getHttpServer())
-      .post('/seguridad/iniciar-sesion')
+      .post('/api/seguridad/iniciar-sesion')
       .send({ telefono, contrasena: CONTRASENA_SEMILLA })
       .expect(200);
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
@@ -55,7 +55,8 @@ describe('Costos según el rol (e2e)', function () {
     const moduloPrueba: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduloPrueba.createNestApplication();
+    app = moduloPrueba.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
     await app.init();
     prisma = app.get(PrismaService);
     tokenDueno = await entrar('3000000000');
@@ -81,42 +82,42 @@ describe('Costos según el rol (e2e)', function () {
       [
         'GET /inventario/productos',
         function () {
-          return llamar('get', '/inventario/productos', tokenEmpacador);
+          return llamar('get', '/api/inventario/productos', tokenEmpacador);
         },
         200,
       ],
       [
         'GET /inventario/productos/:id (toalla, con variantes)',
         function () {
-          return llamar('get', `/inventario/productos/${idToalla}`, tokenEmpacador);
+          return llamar('get', `/api/inventario/productos/${idToalla}`, tokenEmpacador);
         },
         200,
       ],
       [
         'GET /inventario/productos/:id (escoba, sin variantes)',
         function () {
-          return llamar('get', `/inventario/productos/${idEscoba}`, tokenEmpacador);
+          return llamar('get', `/api/inventario/productos/${idEscoba}`, tokenEmpacador);
         },
         200,
       ],
       [
         'GET /inventario/categorias',
         function () {
-          return llamar('get', '/inventario/categorias', tokenEmpacador);
+          return llamar('get', '/api/inventario/categorias', tokenEmpacador);
         },
         200,
       ],
       [
         'GET /inventario/ubicaciones',
         function () {
-          return llamar('get', '/inventario/ubicaciones', tokenEmpacador);
+          return llamar('get', '/api/inventario/ubicaciones', tokenEmpacador);
         },
         200,
       ],
       [
         'PUT /inventario/productos/:id/ubicacion',
         function () {
-          return llamar('put', `/inventario/productos/${idCortina}/ubicacion`, tokenEmpacador, {
+          return llamar('put', `/api/inventario/productos/${idCortina}/ubicacion`, tokenEmpacador, {
             cuarto: 'Cuarto 1',
             caja: 'Caja 2',
           });
@@ -126,7 +127,11 @@ describe('Costos según el rol (e2e)', function () {
       [
         'DELETE /inventario/productos/:id/ubicacion',
         function () {
-          return llamar('delete', `/inventario/productos/${idCortina}/ubicacion`, tokenEmpacador);
+          return llamar(
+            'delete',
+            `/api/inventario/productos/${idCortina}/ubicacion`,
+            tokenEmpacador,
+          );
         },
         200,
       ],
@@ -150,7 +155,7 @@ describe('Costos según el rol (e2e)', function () {
   it('el detalle de la toalla del empacador conserva el stock de cada variante', async function () {
     const respuesta = await llamar(
       'get',
-      `/inventario/productos/${idToalla}`,
+      `/api/inventario/productos/${idToalla}`,
       tokenEmpacador,
     ).expect(200);
     const producto = respuesta.body as ProductoDetalleConCostos;
@@ -175,7 +180,9 @@ describe('Costos según el rol (e2e)', function () {
     ['dueño', 'tokenDueno'],
   ])('para %s el detalle incluye costoPromedio en cada variante', async function (_rol, nombre) {
     const token = nombre === 'tokenEncargada' ? tokenEncargada : tokenDueno;
-    const respuesta = await llamar('get', `/inventario/productos/${idToalla}`, token).expect(200);
+    const respuesta = await llamar('get', `/api/inventario/productos/${idToalla}`, token).expect(
+      200,
+    );
     const producto = respuesta.body as ProductoDetalleConCostos;
 
     for (const variante of producto.variantes) {

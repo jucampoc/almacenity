@@ -1,8 +1,7 @@
 import 'dotenv/config';
-import { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types';
 import type {
   MovimientoHistorial,
   MovimientoRegistrado,
@@ -10,6 +9,7 @@ import type {
   RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { fechaEnZona, inicioDelDia } from './../src/comun/fechas/zona-horaria';
 import { Prisma } from './../src/generated/prisma/client';
 import { PrismaService } from './../src/prisma/prisma.service';
@@ -29,7 +29,7 @@ function diaAnterior(fecha: string): string {
 }
 
 describe('Historial de movimientos (e2e)', function () {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   let prisma: PrismaService;
   let tokenDueno: string;
   let tokenEncargada: string;
@@ -44,7 +44,7 @@ describe('Historial de movimientos (e2e)', function () {
 
   async function entrar(telefono: string) {
     const respuesta = await request(app.getHttpServer())
-      .post('/seguridad/iniciar-sesion')
+      .post('/api/seguridad/iniciar-sesion')
       .send({ telefono, contrasena: CONTRASENA_SEMILLA })
       .expect(200);
     return respuesta.body as RespuestaInicioSesion;
@@ -56,7 +56,7 @@ describe('Historial de movimientos (e2e)', function () {
     token = tokenDueno,
   ) {
     return request(app.getHttpServer())
-      .get(`/inventario/productos/${productoId}/movimientos`)
+      .get(`/api/inventario/productos/${productoId}/movimientos`)
       .query(consulta)
       .set('Authorization', `Bearer ${token}`);
   }
@@ -73,7 +73,7 @@ describe('Historial de movimientos (e2e)', function () {
 
   async function mover(ruta: string, cuerpo: object) {
     const respuesta = await request(app.getHttpServer())
-      .post(`/inventario/movimientos/${ruta}`)
+      .post(`/api/inventario/movimientos/${ruta}`)
       .set('Authorization', `Bearer ${tokenEncargada}`)
       .send(cuerpo)
       .expect(201);
@@ -92,7 +92,8 @@ describe('Historial de movimientos (e2e)', function () {
     const moduloPrueba: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduloPrueba.createNestApplication();
+    app = moduloPrueba.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
     await app.init();
     prisma = app.get(PrismaService);
     tokenDueno = (await entrar('3000000000')).tokenAcceso;

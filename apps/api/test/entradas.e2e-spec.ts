@@ -1,15 +1,15 @@
 import 'dotenv/config';
-import { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types';
 import type { MovimientoRegistrado, RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { Prisma } from './../src/generated/prisma/client';
 import { PrismaService } from './../src/prisma/prisma.service';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
-const RUTA = '/inventario/movimientos/entradas';
+const RUTA = '/api/inventario/movimientos/entradas';
 
 interface EstadoVariante {
   id: number;
@@ -18,7 +18,7 @@ interface EstadoVariante {
 }
 
 describe('Entradas de mercancía (e2e)', function () {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   let prisma: PrismaService;
   let tokenEncargada: string;
   let tokenEmpacador: string;
@@ -30,7 +30,7 @@ describe('Entradas de mercancía (e2e)', function () {
 
   async function entrar(telefono: string) {
     const respuesta = await request(app.getHttpServer())
-      .post('/seguridad/iniciar-sesion')
+      .post('/api/seguridad/iniciar-sesion')
       .send({ telefono, contrasena: CONTRASENA_SEMILLA })
       .expect(200);
     return respuesta.body as RespuestaInicioSesion;
@@ -58,7 +58,8 @@ describe('Entradas de mercancía (e2e)', function () {
     const moduloPrueba: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduloPrueba.createNestApplication();
+    app = moduloPrueba.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
     await app.init();
     prisma = app.get(PrismaService);
 

@@ -1,8 +1,7 @@
 import 'dotenv/config';
-import { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types';
 import type {
   ProductoDetalle,
   ProductoResumen,
@@ -10,13 +9,14 @@ import type {
   UbicacionConConteo,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
-const RUTA_UBICACIONES = '/inventario/ubicaciones';
+const RUTA_UBICACIONES = '/api/inventario/ubicaciones';
 
 describe('Ubicaciones (e2e)', function () {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   let prisma: PrismaService;
   let tokenEmpacador: string;
   let tokenDistribuidor: string;
@@ -28,14 +28,14 @@ describe('Ubicaciones (e2e)', function () {
 
   async function entrar(telefono: string) {
     const respuesta = await request(app.getHttpServer())
-      .post('/seguridad/iniciar-sesion')
+      .post('/api/seguridad/iniciar-sesion')
       .send({ telefono, contrasena: CONTRASENA_SEMILLA })
       .expect(200);
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
   }
 
   function rutaUbicacion(productoId: number) {
-    return `/inventario/productos/${productoId}/ubicacion`;
+    return `/api/inventario/productos/${productoId}/ubicacion`;
   }
 
   function asignar(token: string, productoId: number, cuerpo: object) {
@@ -67,7 +67,7 @@ describe('Ubicaciones (e2e)', function () {
 
   function listarProductos(consulta: Record<string, string>) {
     return request(app.getHttpServer())
-      .get('/inventario/productos')
+      .get('/api/inventario/productos')
       .query(consulta)
       .set('Authorization', `Bearer ${tokenEmpacador}`);
   }
@@ -91,7 +91,8 @@ describe('Ubicaciones (e2e)', function () {
     const moduloPrueba: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduloPrueba.createNestApplication();
+    app = moduloPrueba.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
     await app.init();
     prisma = app.get(PrismaService);
     tokenEmpacador = await entrar('3000000002');
@@ -145,7 +146,7 @@ describe('Ubicaciones (e2e)', function () {
       caja: 'Caja 2',
     });
     const ficha = await request(app.getHttpServer())
-      .get(`/inventario/productos/${idCortina}`)
+      .get(`/api/inventario/productos/${idCortina}`)
       .set('Authorization', `Bearer ${tokenEmpacador}`)
       .expect(200);
     expect((ficha.body as ProductoDetalle).ubicacion).toMatchObject({

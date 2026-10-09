@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { Publico } from '../comun/decoradores/publico.decorator';
+import { LimitarIntentos } from '../comun/limites/limites';
 import type {
   CargaToken,
   RespuestaInicioSesion,
@@ -21,6 +22,7 @@ export class SeguridadController {
   constructor(private readonly servicio: SeguridadService) {}
 
   @Publico()
+  @LimitarIntentos()
   @Post('iniciar-sesion')
   @HttpCode(200)
   iniciarSesion(@Body() solicitud: IniciarSesionDto): Promise<RespuestaInicioSesion> {

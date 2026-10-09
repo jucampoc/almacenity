@@ -1,12 +1,12 @@
 import 'dotenv/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 
 describe('SeguridadController (e2e)', function () {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   const telefono = process.env.SEMILLA_DUENO_TELEFONO as string;
   const contrasena = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
@@ -15,13 +15,14 @@ describe('SeguridadController (e2e)', function () {
       imports: [AppModule],
     }).compile();
 
-    app = moduloPrueba.createNestApplication();
+    app = moduloPrueba.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
     await app.init();
   });
 
   it('inicia sesión con el dueño de la semilla', async function () {
     const respuesta = await request(app.getHttpServer())
-      .post('/seguridad/iniciar-sesion')
+      .post('/api/seguridad/iniciar-sesion')
       .send({ telefono, contrasena })
       .expect(200);
 
@@ -33,7 +34,7 @@ describe('SeguridadController (e2e)', function () {
 
   it('responde 401 con contraseña incorrecta', async function () {
     const respuesta = await request(app.getHttpServer())
-      .post('/seguridad/iniciar-sesion')
+      .post('/api/seguridad/iniciar-sesion')
       .send({ telefono, contrasena: 'contrasena-incorrecta' })
       .expect(401);
 
@@ -42,7 +43,7 @@ describe('SeguridadController (e2e)', function () {
 
   it('responde 401 con teléfono inexistente', async function () {
     const respuesta = await request(app.getHttpServer())
-      .post('/seguridad/iniciar-sesion')
+      .post('/api/seguridad/iniciar-sesion')
       .send({ telefono: '3999999999', contrasena })
       .expect(401);
 
@@ -50,7 +51,7 @@ describe('SeguridadController (e2e)', function () {
   });
 
   function iniciarSesion(cuerpo: object) {
-    return request(app.getHttpServer()).post('/seguridad/iniciar-sesion').send(cuerpo);
+    return request(app.getHttpServer()).post('/api/seguridad/iniciar-sesion').send(cuerpo);
   }
 
   function mensajes(cuerpo: unknown): string[] {

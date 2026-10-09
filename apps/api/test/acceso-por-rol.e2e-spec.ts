@@ -1,11 +1,12 @@
 import 'dotenv/config';
-import { Controller, Get, INestApplication } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types';
 import type { Rol, UsuarioSesion } from '@almacenity/tipos';
 import { Roles } from './../src/comun/decoradores/roles.decorator';
 import { AppModule } from './../src/app.module';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 
 @Controller('prueba-roles')
 class ControladorPruebaRoles {
@@ -46,9 +47,9 @@ const TELEFONOS: Record<Rol, string> = {
 const CONTRASENA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
 const PERMISOS: { ruta: string; permitidos: Rol[] }[] = [
-  { ruta: '/prueba-roles/libre', permitidos: ROLES },
-  { ruta: '/prueba-roles/encargada', permitidos: ['dueno', 'encargada'] },
-  { ruta: '/prueba-roles/empaque-reparto', permitidos: ['dueno', 'empacador', 'distribuidor'] },
+  { ruta: '/api/prueba-roles/libre', permitidos: ROLES },
+  { ruta: '/api/prueba-roles/encargada', permitidos: ['dueno', 'encargada'] },
+  { ruta: '/api/prueba-roles/empaque-reparto', permitidos: ['dueno', 'empacador', 'distribuidor'] },
 ];
 
 const CASOS: CasoAcceso[] = [];
@@ -76,7 +77,7 @@ function manipularFirma(token: string): string {
 }
 
 describe('Acceso por rol (e2e)', function () {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   const tokens = {} as Record<Rol, string>;
   const usuarios = {} as Record<Rol, UsuarioSesion>;
 
@@ -86,12 +87,13 @@ describe('Acceso por rol (e2e)', function () {
       controllers: [ControladorPruebaRoles],
     }).compile();
 
-    app = moduloPrueba.createNestApplication();
+    app = moduloPrueba.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
     await app.init();
 
     for (const rol of ROLES) {
       const respuesta = await request(app.getHttpServer())
-        .post('/seguridad/iniciar-sesion')
+        .post('/api/seguridad/iniciar-sesion')
         .send({ telefono: TELEFONOS[rol], contrasena: CONTRASENA })
         .expect(200);
       const cuerpo = respuesta.body as { tokenAcceso: string; usuario: UsuarioSesion };
@@ -125,9 +127,9 @@ describe('Acceso por rol (e2e)', function () {
       .expect(caso.esperado);
   });
 
-  it.each(ROLES)('/seguridad/perfil devuelve el perfil de %s', async function (rol: Rol) {
+  it.each(ROLES)('/api/seguridad/perfil devuelve el perfil de %s', async function (rol: Rol) {
     const respuesta = await request(app.getHttpServer())
-      .get('/seguridad/perfil')
+      .get('/api/seguridad/perfil')
       .set('Authorization', `Bearer ${tokens[rol]}`)
       .expect(200);
 
@@ -136,8 +138,8 @@ describe('Acceso por rol (e2e)', function () {
     expect(respuesta.text).not.toContain('contrasena');
   });
 
-  it('/seguridad/perfil responde 401 sin token', async function () {
-    await request(app.getHttpServer()).get('/seguridad/perfil').expect(401);
+  it('/api/seguridad/perfil responde 401 sin token', async function () {
+    await request(app.getHttpServer()).get('/api/seguridad/perfil').expect(401);
   });
 
   afterAll(async function () {

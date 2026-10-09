@@ -1,8 +1,7 @@
 import 'dotenv/config';
-import { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types';
 import type {
   Categoria,
   ProductoDetalle,
@@ -10,6 +9,7 @@ import type {
   RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 
 const PREFIJO_CODIGO = 'E2E-';
@@ -17,7 +17,7 @@ const PREFIJO_CATEGORIA = 'E2E categoría';
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
 describe('Productos (e2e)', function () {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   let prisma: PrismaService;
   let tokenEncargada: string;
   let tokenEmpacador: string;
@@ -38,7 +38,7 @@ describe('Productos (e2e)', function () {
 
   async function entrar(telefono: string) {
     const respuesta = await request(app.getHttpServer())
-      .post('/seguridad/iniciar-sesion')
+      .post('/api/seguridad/iniciar-sesion')
       .send({ telefono, contrasena: CONTRASENA_SEMILLA })
       .expect(200);
     return respuesta.body as RespuestaInicioSesion;
@@ -74,7 +74,8 @@ describe('Productos (e2e)', function () {
     const moduloPrueba: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduloPrueba.createNestApplication();
+    app = moduloPrueba.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
     await app.init();
     prisma = app.get(PrismaService);
     await limpiar();
@@ -85,7 +86,7 @@ describe('Productos (e2e)', function () {
     tokenEmpacador = (await entrar('3000000002')).tokenAcceso;
     tokenCliente = (await entrar('3000000004')).tokenAcceso;
 
-    const categorias = await como(tokenEncargada, 'get', '/inventario/categorias').expect(200);
+    const categorias = await como(tokenEncargada, 'get', '/api/inventario/categorias').expect(200);
     idCategoriaHogar = (categorias.body as Categoria[]).find(function (categoria) {
       return categoria.nombre === 'Hogar';
     })!.id;
@@ -98,7 +99,7 @@ describe('Productos (e2e)', function () {
 
   describe('semilla', function () {
     it('lista los 8 productos de la semilla y marca los 2 bajo el mínimo', async function () {
-      const respuesta = await como(tokenEncargada, 'get', '/inventario/productos').expect(200);
+      const respuesta = await como(tokenEncargada, 'get', '/api/inventario/productos').expect(200);
       const productos = (respuesta.body as ProductoResumen[]).filter(function (producto) {
         return producto.codigo.startsWith('P-');
       });
@@ -134,12 +135,12 @@ describe('Productos (e2e)', function () {
 
   describe('categorías', function () {
     it('crea una categoría y responde 409 si se repite sin distinguir mayúsculas', async function () {
-      const creada = await como(tokenEncargada, 'post', '/inventario/categorias')
+      const creada = await como(tokenEncargada, 'post', '/api/inventario/categorias')
         .send({ nombre: `${PREFIJO_CATEGORIA} nueva` })
         .expect(201);
       idCategoriaNueva = (creada.body as Categoria).id;
 
-      const repetida = await como(tokenEncargada, 'post', '/inventario/categorias')
+      const repetida = await como(tokenEncargada, 'post', '/api/inventario/categorias')
         .send({ nombre: 'hOGAR' })
         .expect(409);
       expect(mensaje(repetida.body)).toBe('La categoría ya existe');
@@ -148,7 +149,7 @@ describe('Productos (e2e)', function () {
 
   describe('creación', function () {
     it('crea un producto sin variantes con la variante Única, stock 0, costo y precio', async function () {
-      const respuesta = await como(tokenEncargada, 'post', '/inventario/productos')
+      const respuesta = await como(tokenEncargada, 'post', '/api/inventario/productos')
         .send(
           productoSimple({
             codigo: 'e2e-001',
@@ -190,7 +191,7 @@ describe('Productos (e2e)', function () {
     });
 
     it('crea un producto con 3 variantes en la categoría nueva', async function () {
-      const respuesta = await como(tokenEncargada, 'post', '/inventario/productos')
+      const respuesta = await como(tokenEncargada, 'post', '/api/inventario/productos')
         .send(
           productoSimple({
             codigo: 'E2E-002',
@@ -230,7 +231,7 @@ describe('Productos (e2e)', function () {
       const respuesta = await como(
         tokenEncargada,
         'get',
-        `/inventario/productos?busqueda=${encodeURIComponent(busqueda)}`,
+        `/api/inventario/productos?busqueda=${encodeURIComponent(busqueda)}`,
       ).expect(200);
 
       expect(codigos(respuesta.body)).toEqual([codigo]);
@@ -240,7 +241,7 @@ describe('Productos (e2e)', function () {
       const respuesta = await como(
         tokenEncargada,
         'get',
-        `/inventario/productos?categoriaId=${idCategoriaNueva}`,
+        `/api/inventario/productos?categoriaId=${idCategoriaNueva}`,
       ).expect(200);
 
       expect(codigos(respuesta.body)).toEqual(['E2E-002']);
@@ -250,17 +251,17 @@ describe('Productos (e2e)', function () {
       const respuesta = await como(
         tokenEncargada,
         'get',
-        `/inventario/productos/${idConVariantes}`,
+        `/api/inventario/productos/${idConVariantes}`,
       ).expect(200);
 
       expect((respuesta.body as ProductoDetalle).variantes).toHaveLength(3);
-      await como(tokenEncargada, 'get', '/inventario/productos/999999').expect(404);
+      await como(tokenEncargada, 'get', '/api/inventario/productos/999999').expect(404);
     });
   });
 
   describe('actualización', function () {
     it('actualiza el nombre y desactiva el producto', async function () {
-      const respuesta = await como(tokenEncargada, 'patch', `/inventario/productos/${idSimple}`)
+      const respuesta = await como(tokenEncargada, 'patch', `/api/inventario/productos/${idSimple}`)
         .send({ nombre: 'Producto E2E renombrado', activo: false })
         .expect(200);
 
@@ -268,19 +269,21 @@ describe('Productos (e2e)', function () {
       const inactivos = await como(
         tokenEncargada,
         'get',
-        '/inventario/productos?activo=false',
+        '/api/inventario/productos?activo=false',
       ).expect(200);
       expect(codigos(inactivos.body)).toContain('E2E-001');
-      const activos = await como(tokenEncargada, 'get', '/inventario/productos?activo=true').expect(
-        200,
-      );
+      const activos = await como(
+        tokenEncargada,
+        'get',
+        '/api/inventario/productos?activo=true',
+      ).expect(200);
       expect(codigos(activos.body)).not.toContain('E2E-001');
     });
   });
 
   describe('errores', function () {
     it('responde 409 con un código de producto repetido', async function () {
-      const respuesta = await como(tokenEncargada, 'post', '/inventario/productos')
+      const respuesta = await como(tokenEncargada, 'post', '/api/inventario/productos')
         .send(productoSimple({ codigo: 'p-001' }))
         .expect(409);
 
@@ -288,7 +291,7 @@ describe('Productos (e2e)', function () {
     });
 
     it('responde 409 con un código de variante repetido', async function () {
-      const respuesta = await como(tokenEncargada, 'post', '/inventario/productos')
+      const respuesta = await como(tokenEncargada, 'post', '/api/inventario/productos')
         .send(
           productoSimple({
             codigo: 'E2E-003',
@@ -356,7 +359,7 @@ describe('Productos (e2e)', function () {
         'El código de variante E2E-REP está repetido en el formulario',
       ],
     ])('responde 400 %s', async function (_caso: string, cambios: object, esperado: string) {
-      const respuesta = await como(tokenEncargada, 'post', '/inventario/productos')
+      const respuesta = await como(tokenEncargada, 'post', '/api/inventario/productos')
         .send(productoSimple({ codigo: 'E2E-400', ...cambios }))
         .expect(400);
 
@@ -364,7 +367,7 @@ describe('Productos (e2e)', function () {
     });
 
     it('responde 400 con mensajes en español por formato', async function () {
-      const respuesta = await como(tokenEncargada, 'post', '/inventario/productos')
+      const respuesta = await como(tokenEncargada, 'post', '/api/inventario/productos')
         .send(
           productoSimple({
             codigo: 'con espacio',
@@ -384,18 +387,18 @@ describe('Productos (e2e)', function () {
 
   describe('permisos', function () {
     it('el empacador lista pero no crea', async function () {
-      await como(tokenEmpacador, 'get', '/inventario/productos').expect(200);
-      await como(tokenEmpacador, 'get', '/inventario/categorias').expect(200);
-      await como(tokenEmpacador, 'post', '/inventario/productos')
+      await como(tokenEmpacador, 'get', '/api/inventario/productos').expect(200);
+      await como(tokenEmpacador, 'get', '/api/inventario/categorias').expect(200);
+      await como(tokenEmpacador, 'post', '/api/inventario/productos')
         .send(productoSimple())
         .expect(403);
-      await como(tokenEmpacador, 'post', '/inventario/categorias')
+      await como(tokenEmpacador, 'post', '/api/inventario/categorias')
         .send({ nombre: 'X' })
         .expect(403);
     });
 
     it('el cliente no puede listar', async function () {
-      await como(tokenCliente, 'get', '/inventario/productos').expect(403);
+      await como(tokenCliente, 'get', '/api/inventario/productos').expect(403);
     });
   });
 });

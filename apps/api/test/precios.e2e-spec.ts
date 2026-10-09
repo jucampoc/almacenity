@@ -1,8 +1,7 @@
 import 'dotenv/config';
-import { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types';
 import type {
   PrecioHistorial,
   ProductoDetalle,
@@ -10,6 +9,7 @@ import type {
   RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { fechaEnZona, inicioDelDia } from './../src/comun/fechas/zona-horaria';
 import { PrismaService } from './../src/prisma/prisma.service';
 
@@ -22,7 +22,7 @@ function sumarDias(fecha: string, dias: number): string {
 }
 
 describe('Precios (e2e)', function () {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   let prisma: PrismaService;
   let tokenEncargada: string;
   let idEncargada: number;
@@ -34,14 +34,14 @@ describe('Precios (e2e)', function () {
 
   async function entrar(telefono: string) {
     const respuesta = await request(app.getHttpServer())
-      .post('/seguridad/iniciar-sesion')
+      .post('/api/seguridad/iniciar-sesion')
       .send({ telefono, contrasena: CONTRASENA_SEMILLA })
       .expect(200);
     return respuesta.body as RespuestaInicioSesion;
   }
 
   function ruta(productoId: number, precioId?: number) {
-    const base = `/inventario/productos/${productoId}/precios`;
+    const base = `/api/inventario/productos/${productoId}/precios`;
     return precioId === undefined ? base : `${base}/${precioId}`;
   }
 
@@ -66,7 +66,7 @@ describe('Precios (e2e)', function () {
 
   async function detalle(productoId: number) {
     const respuesta = await request(app.getHttpServer())
-      .get(`/inventario/productos/${productoId}`)
+      .get(`/api/inventario/productos/${productoId}`)
       .set('Authorization', `Bearer ${tokenEncargada}`)
       .expect(200);
     return respuesta.body as ProductoDetalle;
@@ -74,7 +74,7 @@ describe('Precios (e2e)', function () {
 
   async function enListado(codigo: string) {
     const respuesta = await request(app.getHttpServer())
-      .get('/inventario/productos')
+      .get('/api/inventario/productos')
       .query({ busqueda: codigo })
       .set('Authorization', `Bearer ${tokenEncargada}`)
       .expect(200);
@@ -98,7 +98,8 @@ describe('Precios (e2e)', function () {
     const moduloPrueba: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduloPrueba.createNestApplication();
+    app = moduloPrueba.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
     await app.init();
     prisma = app.get(PrismaService);
     const encargada = await entrar('3000000001');

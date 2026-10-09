@@ -1,10 +1,11 @@
 import 'dotenv/config';
-import { Controller, Get, INestApplication } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types';
 import type { RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { Roles } from './../src/comun/decoradores/roles.decorator';
 import { PrismaService } from './../src/prisma/prisma.service';
 
@@ -33,7 +34,7 @@ class ControladorPruebaVigencia {
 }
 
 describe('Usuarios (e2e)', function () {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   let prisma: PrismaService;
   let tokenDueno: string;
   let tokenEncargada: string;
@@ -49,7 +50,7 @@ describe('Usuarios (e2e)', function () {
 
   function iniciarSesion(telefono: string, contrasena: string) {
     return request(app.getHttpServer())
-      .post('/seguridad/iniciar-sesion')
+      .post('/api/seguridad/iniciar-sesion')
       .send({ telefono, contrasena });
   }
 
@@ -66,7 +67,8 @@ describe('Usuarios (e2e)', function () {
       imports: [AppModule],
       controllers: [ControladorPruebaVigencia],
     }).compile();
-    app = moduloPrueba.createNestApplication();
+    app = moduloPrueba.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
     await app.init();
     prisma = app.get(PrismaService);
     await limpiar();
@@ -85,7 +87,7 @@ describe('Usuarios (e2e)', function () {
 
   describe('listado', function () {
     it('lista los usuarios ordenados por nombre sin contrasenaHash', async function () {
-      const respuesta = await comoDueno('get', '/seguridad/usuarios').expect(200);
+      const respuesta = await comoDueno('get', '/api/seguridad/usuarios').expect(200);
       const usuarios = respuesta.body as UsuarioResumen[];
       const nombres = usuarios.map(function (usuario) {
         return usuario.nombre;
@@ -101,12 +103,13 @@ describe('Usuarios (e2e)', function () {
     });
 
     it('busca por nombre sin distinguir mayúsculas y por teléfono', async function () {
-      const porNombre = await comoDueno('get', '/seguridad/usuarios?busqueda=ENCARGADA').expect(
+      const porNombre = await comoDueno('get', '/api/seguridad/usuarios?busqueda=ENCARGADA').expect(
         200,
       );
-      const porTelefono = await comoDueno('get', '/seguridad/usuarios?busqueda=3000000002').expect(
-        200,
-      );
+      const porTelefono = await comoDueno(
+        'get',
+        '/api/seguridad/usuarios?busqueda=3000000002',
+      ).expect(200);
 
       expect((porNombre.body as UsuarioResumen[])[0]).toMatchObject({
         nombre: 'Encargada de prueba',
@@ -117,15 +120,15 @@ describe('Usuarios (e2e)', function () {
     });
 
     it('obtiene un usuario por id y responde 404 si no existe', async function () {
-      const respuesta = await comoDueno('get', `/seguridad/usuarios/${idDueno}`).expect(200);
+      const respuesta = await comoDueno('get', `/api/seguridad/usuarios/${idDueno}`).expect(200);
 
       expect(respuesta.body).toMatchObject({ id: idDueno, rol: 'dueno', telefono: TELEFONO_DUENO });
       expect(respuesta.text).not.toContain('contrasena');
-      await comoDueno('get', '/seguridad/usuarios/999999').expect(404);
+      await comoDueno('get', '/api/seguridad/usuarios/999999').expect(404);
     });
 
     it('filtra por rol', async function () {
-      const respuesta = await comoDueno('get', '/seguridad/usuarios?rol=cliente').expect(200);
+      const respuesta = await comoDueno('get', '/api/seguridad/usuarios?rol=cliente').expect(200);
       const usuarios = respuesta.body as UsuarioResumen[];
 
       expect(usuarios.length).toBeGreaterThan(0);
@@ -139,7 +142,7 @@ describe('Usuarios (e2e)', function () {
 
   describe('creación, actualización y contraseña', function () {
     it('crea un empacador y este puede iniciar sesión', async function () {
-      const respuesta = await comoDueno('post', '/seguridad/usuarios')
+      const respuesta = await comoDueno('post', '/api/seguridad/usuarios')
         .send({
           nombre: 'Empacador e2e',
           telefono: TELEFONO_EMPACADOR,
@@ -162,7 +165,7 @@ describe('Usuarios (e2e)', function () {
     });
 
     it('crea un cliente con su fila en clientes', async function () {
-      const respuesta = await comoDueno('post', '/seguridad/usuarios')
+      const respuesta = await comoDueno('post', '/api/seguridad/usuarios')
         .send({
           nombre: 'Cliente e2e',
           telefono: TELEFONO_CLIENTE,
@@ -183,7 +186,7 @@ describe('Usuarios (e2e)', function () {
     });
 
     it('actualiza nombre y correo', async function () {
-      const respuesta = await comoDueno('patch', `/seguridad/usuarios/${idEmpacador}`)
+      const respuesta = await comoDueno('patch', `/api/seguridad/usuarios/${idEmpacador}`)
         .send({ nombre: 'Empacador editado', correo: 'empacador.e2e@almacenity.co' })
         .expect(200);
 
@@ -195,7 +198,7 @@ describe('Usuarios (e2e)', function () {
     });
 
     it('restablece la contraseña con 204 y la nueva funciona', async function () {
-      await comoDueno('put', `/seguridad/usuarios/${idEmpacador}/contrasena`)
+      await comoDueno('put', `/api/seguridad/usuarios/${idEmpacador}/contrasena`)
         .send({ contrasena: CONTRASENA_NUEVA })
         .expect(204);
 
@@ -204,7 +207,7 @@ describe('Usuarios (e2e)', function () {
     });
 
     it('desactiva al usuario y este ya no puede iniciar sesión', async function () {
-      await comoDueno('patch', `/seguridad/usuarios/${idEmpacador}`)
+      await comoDueno('patch', `/api/seguridad/usuarios/${idEmpacador}`)
         .send({ activo: false })
         .expect(200);
 
@@ -212,7 +215,7 @@ describe('Usuarios (e2e)', function () {
     });
 
     it('responde 409 con un teléfono repetido', async function () {
-      const respuesta = await comoDueno('post', '/seguridad/usuarios')
+      const respuesta = await comoDueno('post', '/api/seguridad/usuarios')
         .send({
           nombre: 'Repetido',
           telefono: '3000000001',
@@ -227,7 +230,7 @@ describe('Usuarios (e2e)', function () {
     });
 
     it('responde 400 cuando el dueño intenta desactivarse a sí mismo', async function () {
-      const respuesta = await comoDueno('patch', `/seguridad/usuarios/${idDueno}`)
+      const respuesta = await comoDueno('patch', `/api/seguridad/usuarios/${idDueno}`)
         .send({ activo: false })
         .expect(400);
 
@@ -237,7 +240,7 @@ describe('Usuarios (e2e)', function () {
     });
 
     it('responde 404 con un usuario inexistente', async function () {
-      await comoDueno('patch', '/seguridad/usuarios/999999').send({ nombre: 'X' }).expect(404);
+      await comoDueno('patch', '/api/seguridad/usuarios/999999').send({ nombre: 'X' }).expect(404);
     });
   });
 
@@ -271,13 +274,13 @@ describe('Usuarios (e2e)', function () {
         'La contraseña debe tener entre 8 y 72 caracteres',
       ],
     ])('responde 400 con %s', async function (_caso: string, cuerpo: object, mensaje: string) {
-      const respuesta = await comoDueno('post', '/seguridad/usuarios').send(cuerpo).expect(400);
+      const respuesta = await comoDueno('post', '/api/seguridad/usuarios').send(cuerpo).expect(400);
 
       expect(mensajes(respuesta.body)).toEqual([mensaje]);
     });
 
     it('responde 400 con un id que no es número', async function () {
-      const respuesta = await comoDueno('patch', '/seguridad/usuarios/abc')
+      const respuesta = await comoDueno('patch', '/api/seguridad/usuarios/abc')
         .send({ nombre: 'X' })
         .expect(400);
 
@@ -287,7 +290,7 @@ describe('Usuarios (e2e)', function () {
 
   describe('vigencia de la sesión', function () {
     async function crearYEntrar(telefono: string, rol: 'empacador' | 'encargada') {
-      const creado = await comoDueno('post', '/seguridad/usuarios')
+      const creado = await comoDueno('post', '/api/seguridad/usuarios')
         .send({ nombre: `Vigencia ${rol}`, telefono, contrasena: CONTRASENA_INICIAL, rol })
         .expect(201);
       const sesion = await iniciarSesion(telefono, CONTRASENA_INICIAL).expect(200);
@@ -303,28 +306,32 @@ describe('Usuarios (e2e)', function () {
 
     it('un usuario desactivado pierde el acceso con su mismo token de inmediato', async function () {
       const { id, token } = await crearYEntrar(`${PREFIJO_TELEFONO}003`, 'empacador');
-      await conToken('/prueba-vigencia/libre', token).expect(200);
+      await conToken('/api/prueba-vigencia/libre', token).expect(200);
 
-      await comoDueno('patch', `/seguridad/usuarios/${id}`).send({ activo: false }).expect(200);
+      await comoDueno('patch', `/api/seguridad/usuarios/${id}`).send({ activo: false }).expect(200);
 
-      const respuesta = await conToken('/prueba-vigencia/libre', token).expect(401);
+      const respuesta = await conToken('/api/prueba-vigencia/libre', token).expect(401);
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SESION_INVALIDA);
     });
 
     it('un cambio de rol aplica en la siguiente petición con el mismo token', async function () {
       const { id, token } = await crearYEntrar(`${PREFIJO_TELEFONO}004`, 'encargada');
-      await conToken('/prueba-vigencia/encargada', token).expect(200);
+      await conToken('/api/prueba-vigencia/encargada', token).expect(200);
 
-      await comoDueno('patch', `/seguridad/usuarios/${id}`).send({ rol: 'empacador' }).expect(200);
+      await comoDueno('patch', `/api/seguridad/usuarios/${id}`)
+        .send({ rol: 'empacador' })
+        .expect(200);
 
-      const respuesta = await conToken('/prueba-vigencia/encargada', token).expect(403);
+      const respuesta = await conToken('/api/prueba-vigencia/encargada', token).expect(403);
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
-      const perfil = await conToken('/seguridad/perfil', token).expect(200);
+      const perfil = await conToken('/api/seguridad/perfil', token).expect(200);
       expect(perfil.body).toMatchObject({ id, rol: 'empacador' });
     });
 
     it('responde 401 en español sin token', async function () {
-      const respuesta = await request(app.getHttpServer()).get('/seguridad/usuarios').expect(401);
+      const respuesta = await request(app.getHttpServer())
+        .get('/api/seguridad/usuarios')
+        .expect(401);
 
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SESION_INVALIDA);
     });
@@ -342,7 +349,7 @@ describe('Usuarios (e2e)', function () {
     }
 
     it('guarda el correo en minúsculas y rechaza la misma dirección con otras mayúsculas', async function () {
-      const creado = await comoDueno('post', '/seguridad/usuarios')
+      const creado = await comoDueno('post', '/api/seguridad/usuarios')
         .send(cuerpoEmpacador(`${PREFIJO_TELEFONO}005`, { correo: 'Prueba@Correo.COM' }))
         .expect(201);
       const guardado = await prisma.usuario.findUnique({
@@ -352,14 +359,14 @@ describe('Usuarios (e2e)', function () {
       expect((creado.body as UsuarioResumen).correo).toBe('prueba@correo.com');
       expect(guardado?.correo).toBe('prueba@correo.com');
 
-      const repetido = await comoDueno('post', '/seguridad/usuarios')
+      const repetido = await comoDueno('post', '/api/seguridad/usuarios')
         .send(cuerpoEmpacador(`${PREFIJO_TELEFONO}006`, { correo: 'prueba@correo.com' }))
         .expect(409);
       expect((repetido.body as { message: string }).message).toBe('El correo ya está registrado');
     });
 
     it('rechaza cambiar un cliente a encargada', async function () {
-      const cliente = await comoDueno('post', '/seguridad/usuarios')
+      const cliente = await comoDueno('post', '/api/seguridad/usuarios')
         .send(
           cuerpoEmpacador(`${PREFIJO_TELEFONO}007`, { rol: 'cliente', direccion: 'Calle 1 # 2-3' }),
         )
@@ -367,7 +374,7 @@ describe('Usuarios (e2e)', function () {
 
       const respuesta = await comoDueno(
         'patch',
-        `/seguridad/usuarios/${(cliente.body as UsuarioResumen).id}`,
+        `/api/seguridad/usuarios/${(cliente.body as UsuarioResumen).id}`,
       )
         .send({ rol: 'encargada' })
         .expect(400);
@@ -381,8 +388,8 @@ describe('Usuarios (e2e)', function () {
       const cuerpo = cuerpoEmpacador(`${PREFIJO_TELEFONO}008`);
 
       const respuestas = await Promise.all([
-        comoDueno('post', '/seguridad/usuarios').send(cuerpo),
-        comoDueno('post', '/seguridad/usuarios').send(cuerpo),
+        comoDueno('post', '/api/seguridad/usuarios').send(cuerpo),
+        comoDueno('post', '/api/seguridad/usuarios').send(cuerpo),
       ]);
       const estados = respuestas
         .map(function (respuesta) {
@@ -402,11 +409,11 @@ describe('Usuarios (e2e)', function () {
 
   describe('acceso de la encargada', function () {
     it.each([
-      ['get', '/seguridad/usuarios'],
-      ['get', '/seguridad/usuarios/1'],
-      ['post', '/seguridad/usuarios'],
-      ['patch', '/seguridad/usuarios/1'],
-      ['put', '/seguridad/usuarios/1/contrasena'],
+      ['get', '/api/seguridad/usuarios'],
+      ['get', '/api/seguridad/usuarios/1'],
+      ['post', '/api/seguridad/usuarios'],
+      ['patch', '/api/seguridad/usuarios/1'],
+      ['put', '/api/seguridad/usuarios/1/contrasena'],
     ] as const)('%s %s responde 403', async function (metodo, ruta) {
       await request(app.getHttpServer())
         [metodo](ruta)

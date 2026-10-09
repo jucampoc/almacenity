@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import request from 'supertest';
-import { App } from 'supertest/types';
 import type {
   Categoria,
   FotoProducto,
@@ -16,6 +15,7 @@ import type {
   RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 
 const PREFIJO_CODIGO = 'E2EF-';
@@ -23,7 +23,7 @@ const RUTA_ARCHIVOS = '/api/archivos/';
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
 describe('Fotos de productos (e2e)', function () {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
   let prisma: PrismaService;
   let directorio: string;
   let tokenEncargada: string;
@@ -42,7 +42,7 @@ describe('Fotos de productos (e2e)', function () {
 
   async function entrar(telefono: string) {
     const respuesta = await request(app.getHttpServer())
-      .post('/seguridad/iniciar-sesion')
+      .post('/api/seguridad/iniciar-sesion')
       .send({ telefono, contrasena: CONTRASENA_SEMILLA })
       .expect(200);
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
@@ -65,7 +65,7 @@ describe('Fotos de productos (e2e)', function () {
   }
 
   function subir(token: string, contenido: Buffer, nombre = 'foto.jpg') {
-    return como(token, 'post', `/inventario/productos/${idProducto}/fotos`).attach(
+    return como(token, 'post', `/api/inventario/productos/${idProducto}/fotos`).attach(
       'foto',
       contenido,
       nombre,
@@ -79,15 +79,16 @@ describe('Fotos de productos (e2e)', function () {
     const moduloPrueba: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduloPrueba.createNestApplication();
+    app = moduloPrueba.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
     await app.init();
     prisma = app.get(PrismaService);
     await limpiarRegistros();
 
     tokenEncargada = await entrar('3000000001');
     tokenEmpacador = await entrar('3000000002');
-    const categorias = await como(tokenEncargada, 'get', '/inventario/categorias').expect(200);
-    const creado = await como(tokenEncargada, 'post', '/inventario/productos')
+    const categorias = await como(tokenEncargada, 'get', '/api/inventario/categorias').expect(200);
+    const creado = await como(tokenEncargada, 'post', '/api/inventario/productos')
       .send({
         codigo: `${PREFIJO_CODIGO}001`,
         nombre: 'Producto con fotos E2E',
@@ -135,13 +136,15 @@ describe('Fotos de productos (e2e)', function () {
     const respuesta = await como(
       tokenEncargada,
       'patch',
-      `/inventario/productos/${idProducto}/fotos/${segunda.id}/principal`,
+      `/api/inventario/productos/${idProducto}/fotos/${segunda.id}/principal`,
     ).expect(200);
     expect((respuesta.body as FotoProducto).principal).toBe(true);
 
-    const detalle = await como(tokenEncargada, 'get', `/inventario/productos/${idProducto}`).expect(
-      200,
-    );
+    const detalle = await como(
+      tokenEncargada,
+      'get',
+      `/api/inventario/productos/${idProducto}`,
+    ).expect(200);
     const fotos = (detalle.body as ProductoDetalle).fotos;
     expect(
       fotos.map(function (foto) {
@@ -154,7 +157,7 @@ describe('Fotos de productos (e2e)', function () {
     const listado = await como(
       tokenEncargada,
       'get',
-      `/inventario/productos?busqueda=${PREFIJO_CODIGO}001`,
+      `/api/inventario/productos?busqueda=${PREFIJO_CODIGO}001`,
     ).expect(200);
     expect((listado.body as ProductoResumen[])[0].fotoPrincipal).toEqual({
       url: segunda.url,
@@ -166,15 +169,17 @@ describe('Fotos de productos (e2e)', function () {
     await como(
       tokenEncargada,
       'delete',
-      `/inventario/productos/${idProducto}/fotos/${segunda.id}`,
+      `/api/inventario/productos/${idProducto}/fotos/${segunda.id}`,
     ).expect(204);
 
     expect(existsSync(rutaArchivo(segunda.url))).toBe(false);
     expect(existsSync(rutaArchivo(segunda.urlMiniatura))).toBe(false);
     await request(app.getHttpServer()).get(segunda.url).expect(404);
-    const detalle = await como(tokenEncargada, 'get', `/inventario/productos/${idProducto}`).expect(
-      200,
-    );
+    const detalle = await como(
+      tokenEncargada,
+      'get',
+      `/api/inventario/productos/${idProducto}`,
+    ).expect(200);
     expect((detalle.body as ProductoDetalle).fotos).toEqual([
       expect.objectContaining({ id: primera.id, principal: true }),
     ]);
@@ -184,7 +189,7 @@ describe('Fotos de productos (e2e)', function () {
     await como(
       tokenEncargada,
       'patch',
-      `/inventario/productos/${idProducto}/fotos/999999/principal`,
+      `/api/inventario/productos/${idProducto}/fotos/999999/principal`,
     ).expect(404);
   });
 
