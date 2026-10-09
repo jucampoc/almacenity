@@ -1,0 +1,47 @@
+import type { Categoria, FotoPrincipal } from './inventario.js';
+
+export interface VarianteCatalogo {
+  id: number;
+  nombre: string | null;
+  codigo: string | null;
+  disponible: number;
+}
+
+export interface ProductoCatalogo {
+  id: number;
+  codigo: string;
+  nombre: string;
+  categoria: Categoria;
+  precio: number;
+  fotoPrincipal: FotoPrincipal | null;
+  disponible: number;
+  agotado: boolean;
+}
+
+export interface FotoCatalogo {
+  url: string;
+  urlMiniatura: string;
+  varianteId: number | null;
+}
+
+export interface ProductoCatalogoDetalle extends ProductoCatalogo {
+  descripcion: string | null;
+  fotos: FotoCatalogo[];
+  variantes: VarianteCatalogo[];
+}
+
+export interface FiltroCatalogo {
+  busqueda?: string;
+  categoriaId?: number;
+  soloDisponibles?: boolean;
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface PaginaCatalogo {
+  productos: ProductoCatalogo[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
+}

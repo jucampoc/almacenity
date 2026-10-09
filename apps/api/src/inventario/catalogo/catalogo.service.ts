@@ -1,0 +1,150 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type {
+  Categoria,
+  FiltroCatalogo,
+  PaginaCatalogo,
+  ProductoCatalogo,
+  ProductoCatalogoDetalle,
+  VarianteCatalogo,
+} from '@almacenity/tipos';
+import { calcularPrecioVigente } from '../inventario.service';
+import {
+  CatalogoRepository,
+  type CandidatoCatalogo,
+  type ProductoPaginaCatalogo,
+} from './catalogo.repository';
+
+export const POR_PAGINA_CATALOGO = 24;
+
+const ORDEN_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
+
+interface StockVariante {
+  stockActual: number;
+  stockReservado: number;
+}
+
+export function disponibleDe(variante: StockVariante): number {
+  return Math.max(0, variante.stockActual - variante.stockReservado);
+}
+
+export function disponibleTotal(variantes: StockVariante[]): number {
+  return variantes.reduce(function (total, variante) {
+    return total + disponibleDe(variante);
+  }, 0);
+}
+
+interface Ordenable {
+  nombre: string;
+  disponible: number;
+}
+
+export function compararCatalogo(a: Ordenable, b: Ordenable): number {
+  const agotadoA = a.disponible <= 0;
+  const agotadoB = b.disponible <= 0;
+  if (agotadoA !== agotadoB) {
+    return agotadoA ? 1 : -1;
+  }
+  return ORDEN_NATURAL.compare(a.nombre, b.nombre);
+}
+
+function aProductoCatalogo(producto: ProductoPaginaCatalogo, ahora: Date): ProductoCatalogo {
+  const disponible = disponibleTotal(producto.variantes);
+  const [principal] = producto.fotos;
+  return {
+    id: producto.id,
+    codigo: producto.codigo,
+    nombre: producto.nombre,
+    categoria: { id: producto.categoria.id, nombre: producto.categoria.nombre },
+    precio: calcularPrecioVigente(producto.precios, ahora) as number,
+    fotoPrincipal: principal ? { url: principal.url, urlMiniatura: principal.urlMiniatura } : null,
+    disponible,
+    agotado: disponible <= 0,
+  };
+}
+
+@Injectable()
+export class CatalogoService {
+  constructor(private readonly repositorio: CatalogoRepository) {}
+
+  async listarCategorias(): Promise<Categoria[]> {
+    const categorias = await this.repositorio.listarCategoriasVisibles(new Date());
+    return categorias
+      .map(function (categoria) {
+        return { id: categoria.id, nombre: categoria.nombre };
+      })
+      .sort(function (a, b) {
+        return ORDEN_NATURAL.compare(a.nombre, b.nombre);
+      });
+  }
+
+  async listarProductos(filtro: FiltroCatalogo): Promise<PaginaCatalogo> {
+    const ahora = new Date();
+    const pagina = filtro.pagina ?? 1;
+    const porPagina = filtro.porPagina ?? POR_PAGINA_CATALOGO;
+    const candidatos = await this.repositorio.listarCandidatos(
+      { busqueda: filtro.busqueda, categoriaId: filtro.categoriaId },
+      ahora,
+    );
+    const ordenados = candidatos
+      .map(function (candidato: CandidatoCatalogo) {
+        return {
+          id: candidato.id,
+          nombre: candidato.nombre,
+          disponible: disponibleTotal(candidato.variantes),
+        };
+      })
+      .filter(function (candidato) {
+        return !filtro.soloDisponibles || candidato.disponible > 0;
+      })
+      .sort(compararCatalogo);
+    const ids = ordenados.slice((pagina - 1) * porPagina, pagina * porPagina).map(function (item) {
+      return item.id;
+    });
+    const productos = ids.length > 0 ? await this.repositorio.buscarPagina(ids, ahora) : [];
+    const porId = new Map(
+      productos.map(function (producto) {
+        return [producto.id, aProductoCatalogo(producto, ahora)] as const;
+      }),
+    );
+    return {
+      productos: ids
+        .map(function (id) {
+          return porId.get(id);
+        })
+        .filter(function (producto): producto is ProductoCatalogo {
+          return producto !== undefined;
+        }),
+      total: ordenados.length,
+      pagina,
+      porPagina,
+      totalPaginas: Math.ceil(ordenados.length / porPagina),
+    };
+  }
+
+  async obtenerProducto(id: number): Promise<ProductoCatalogoDetalle> {
+    const ahora = new Date();
+    const producto = await this.repositorio.buscarDetalle(id, ahora);
+    if (!producto) {
+      throw new NotFoundException('El producto no existe');
+    }
+    const principal = producto.fotos.find(function (foto) {
+      return foto.principal;
+    });
+    const resumen = aProductoCatalogo({ ...producto, fotos: principal ? [principal] : [] }, ahora);
+    return {
+      ...resumen,
+      descripcion: producto.descripcion,
+      fotos: producto.fotos.map(function (foto) {
+        return { url: foto.url, urlMiniatura: foto.urlMiniatura, varianteId: foto.varianteId };
+      }),
+      variantes: producto.variantes.map(function (variante): VarianteCatalogo {
+        return {
+          id: variante.id,
+          nombre: producto.manejaVariantes ? variante.nombre : null,
+          codigo: variante.codigo,
+          disponible: disponibleDe(variante),
+        };
+      }),
+    };
+  }
+}

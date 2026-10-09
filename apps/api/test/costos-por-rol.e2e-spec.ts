@@ -6,24 +6,9 @@ import type { ProductoDetalleConCostos, RespuestaInicioSesion } from '@almacenit
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { clavesConCosto } from './detector-claves';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
-const PATRON_COSTO = /costo|valorReposicion/i;
-
-function clavesConCosto(valor: unknown, ruta = ''): string[] {
-  if (Array.isArray(valor)) {
-    return valor.flatMap(function (elemento, indice) {
-      return clavesConCosto(elemento, `${ruta}[${indice}]`);
-    });
-  }
-  if (valor !== null && typeof valor === 'object') {
-    return Object.entries(valor).flatMap(function ([clave, interno]) {
-      const propia = PATRON_COSTO.test(clave) ? [`${ruta}.${clave}`] : [];
-      return [...propia, ...clavesConCosto(interno, `${ruta}.${clave}`)];
-    });
-  }
-  return [];
-}
 
 describe('Costos según el rol (e2e)', function () {
   let app: NestExpressApplication;

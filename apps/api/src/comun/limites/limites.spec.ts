@@ -6,6 +6,8 @@ import {
   crearOpcionesLimites,
   LIMITE_GENERAL,
   LIMITE_POR_IDENTIDAD,
+  LIMITE_PUBLICO,
+  LimitePublico,
   LimitarIntentos,
   normalizarTelefono,
   trackerPorIpYTelefono,
@@ -23,6 +25,12 @@ class ControladorPrueba {
   @Post('otra')
   sinLimite(this: void) {
     return 'sin';
+  }
+
+  @LimitePublico()
+  @Post('catalogo')
+  publico(this: void) {
+    return 'publico';
   }
 }
 
@@ -79,7 +87,7 @@ describe('tracker por IP y teléfono', function () {
 });
 
 describe('crearOpcionesLimites', function () {
-  it('usa los límites por defecto: 1000 por minuto por IP y 5 por minuto por IP y teléfono', function () {
+  it('usa los límites por defecto: 1000/min por IP, 5/min por IP y teléfono y 120/min en rutas públicas', function () {
     expect(
       limites().map(function (limite) {
         return [limite.name, limite.limit, limite.ttl];
@@ -87,6 +95,7 @@ describe('crearOpcionesLimites', function () {
     ).toEqual([
       [LIMITE_GENERAL, 1000, UN_MINUTO_MS],
       [LIMITE_POR_IDENTIDAD, 5, UN_MINUTO_MS],
+      [LIMITE_PUBLICO, 120, UN_MINUTO_MS],
     ]);
   });
 
@@ -95,10 +104,11 @@ describe('crearOpcionesLimites', function () {
       limites({
         LIMITE_PETICIONES_POR_MINUTO: '2000',
         LIMITE_INTENTOS_POR_TELEFONO: '7',
+        LIMITE_PUBLICO_POR_MINUTO: '60',
       }).map(function (limite) {
         return limite.limit;
       }),
-    ).toEqual([2000, 7]);
+    ).toEqual([2000, 7, 60]);
   });
 
   it('el límite por IP y teléfono solo aplica a las rutas con @LimitarIntentos', function () {
@@ -106,6 +116,20 @@ describe('crearOpcionesLimites', function () {
     expect(omitir?.(contexto(ControladorPrueba.prototype.conLimite))).toBe(false);
     expect(omitir?.(contexto(ControladorPrueba.prototype.sinLimite))).toBe(true);
     expect(buscar(LIMITE_GENERAL).skipIf).toBeUndefined();
+  });
+
+  it('el límite público solo aplica a las rutas con @LimitePublico y cuenta por IP entre ellas', function () {
+    const publico = buscar(LIMITE_PUBLICO);
+
+    expect(publico.skipIf?.(contexto(ControladorPrueba.prototype.publico))).toBe(false);
+    expect(publico.skipIf?.(contexto(ControladorPrueba.prototype.sinLimite))).toBe(true);
+    expect(
+      publico.generateKey?.(
+        contexto(ControladorPrueba.prototype.publico),
+        '203.0.113.1',
+        'publico',
+      ),
+    ).toBe('publico|203.0.113.1');
   });
 
   it('el límite general cuenta por IP en todas las rutas a la vez', function () {

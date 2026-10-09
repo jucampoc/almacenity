@@ -1,0 +1,256 @@
+import { NotFoundException } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client';
+import type { CatalogoRepository } from './catalogo.repository';
+import {
+  CatalogoService,
+  compararCatalogo,
+  disponibleDe,
+  disponibleTotal,
+} from './catalogo.service';
+
+const AHORA = new Date('2026-10-08T15:00:00.000Z');
+
+function variante(id: number, stockActual: number, stockReservado = 0, nombre = 'Única') {
+  return { id, nombre, codigo: null, stockActual, stockReservado };
+}
+
+function productoPagina(id: number, nombre: string, variantes = [variante(id, 10)]) {
+  return {
+    id,
+    codigo: `P-${String(id).padStart(3, '0')}`,
+    nombre,
+    descripcion: null,
+    categoriaId: 1,
+    ubicacionId: 1,
+    manejaVariantes: false,
+    activo: true,
+    creadoEn: AHORA,
+    actualizadoEn: AHORA,
+    categoria: { id: 1, nombre: 'Aseo', creadoEn: AHORA, actualizadoEn: AHORA },
+    variantes,
+    fotos: [],
+    precios: [
+      {
+        id,
+        productoId: id,
+        precio: new Prisma.Decimal('9900.00'),
+        vigenteDesde: new Date('2026-10-01T05:00:00.000Z'),
+        usuarioId: 2,
+        origen: 'persona' as const,
+        creadoEn: AHORA,
+        actualizadoEn: AHORA,
+      },
+    ],
+  };
+}
+
+function candidato(
+  id: number,
+  nombre: string,
+  variantes: { stockActual: number; stockReservado: number }[],
+) {
+  return { id, nombre, variantes };
+}
+
+describe('cálculos del catálogo', function () {
+  it('disponible es actual menos reservado y nunca negativo', function () {
+    expect(disponibleDe({ stockActual: 10, stockReservado: 3 })).toBe(7);
+    expect(disponibleDe({ stockActual: 2, stockReservado: 5 })).toBe(0);
+    expect(
+      disponibleTotal([
+        { stockActual: 10, stockReservado: 3 },
+        { stockActual: 2, stockReservado: 5 },
+        { stockActual: 4, stockReservado: 0 },
+      ]),
+    ).toBe(11);
+  });
+
+  it('ordena primero los disponibles y luego los agotados, cada grupo en orden natural', function () {
+    const ordenados = [
+      { nombre: 'Vaso 10', disponible: 0 },
+      { nombre: 'Vaso 2', disponible: 5 },
+      { nombre: 'escoba', disponible: 1 },
+      { nombre: 'Vaso 10', disponible: 3 },
+      { nombre: 'Balde', disponible: 0 },
+    ].sort(compararCatalogo);
+
+    expect(
+      ordenados.map(function (item) {
+        return `${item.nombre}:${item.disponible}`;
+      }),
+    ).toEqual(['escoba:1', 'Vaso 2:5', 'Vaso 10:3', 'Balde:0', 'Vaso 10:0']);
+  });
+});
+
+describe('CatalogoService', function () {
+  const repositorio = {
+    listarCategoriasVisibles: jest.fn(),
+    listarCandidatos: jest.fn(),
+    buscarPagina: jest.fn(),
+    buscarDetalle: jest.fn(),
+  };
+  const servicio = new CatalogoService(repositorio as unknown as CatalogoRepository);
+
+  beforeEach(function () {
+    jest.useFakeTimers({ now: AHORA });
+    Object.values(repositorio).forEach(function (simulado) {
+      simulado.mockReset();
+    });
+    repositorio.buscarPagina.mockImplementation(function (ids: number[]) {
+      return Promise.resolve(
+        ids.map(function (id) {
+          return productoPagina(id, `Producto ${id}`);
+        }),
+      );
+    });
+  });
+
+  afterEach(function () {
+    jest.useRealTimers();
+  });
+
+  it('pagina en el orden calculado y devuelve total y totalPaginas', async function () {
+    repositorio.listarCandidatos.mockResolvedValue([
+      candidato(1, 'Olla', [{ stockActual: 0, stockReservado: 0 }]),
+      candidato(2, 'Balde', [{ stockActual: 3, stockReservado: 0 }]),
+      candidato(3, 'Cubiertos', [{ stockActual: 5, stockReservado: 5 }]),
+      candidato(4, 'Escoba', [{ stockActual: 1, stockReservado: 0 }]),
+      candidato(5, 'Toalla', [{ stockActual: 2, stockReservado: 0 }]),
+    ]);
+
+    const primera = await servicio.listarProductos({ porPagina: 2 });
+    const tercera = await servicio.listarProductos({ porPagina: 2, pagina: 3 });
+
+    expect(primera).toMatchObject({ total: 5, pagina: 1, porPagina: 2, totalPaginas: 3 });
+    expect(
+      primera.productos.map(function (producto) {
+        return producto.id;
+      }),
+    ).toEqual([2, 4]);
+    expect(repositorio.buscarPagina).toHaveBeenCalledWith([2, 4], AHORA);
+    expect(
+      tercera.productos.map(function (producto) {
+        return producto.id;
+      }),
+    ).toEqual([1]);
+  });
+
+  it('soloDisponibles excluye los agotados del total', async function () {
+    repositorio.listarCandidatos.mockResolvedValue([
+      candidato(1, 'Olla', [{ stockActual: 0, stockReservado: 0 }]),
+      candidato(2, 'Balde', [{ stockActual: 3, stockReservado: 3 }]),
+      candidato(3, 'Escoba', [{ stockActual: 1, stockReservado: 0 }]),
+    ]);
+
+    const resultado = await servicio.listarProductos({ soloDisponibles: true });
+
+    expect(resultado.total).toBe(1);
+    expect(resultado.totalPaginas).toBe(1);
+    expect(
+      resultado.productos.map(function (producto) {
+        return producto.id;
+      }),
+    ).toEqual([3]);
+  });
+
+  it('usa 24 por página por defecto, pasa los filtros y no consulta la página si está vacía', async function () {
+    repositorio.listarCandidatos.mockResolvedValue([]);
+
+    const resultado = await servicio.listarProductos({ busqueda: 'toa', categoriaId: 3 });
+
+    expect(repositorio.listarCandidatos).toHaveBeenCalledWith(
+      { busqueda: 'toa', categoriaId: 3 },
+      AHORA,
+    );
+    expect(resultado).toEqual({
+      productos: [],
+      total: 0,
+      pagina: 1,
+      porPagina: 24,
+      totalPaginas: 0,
+    });
+    expect(repositorio.buscarPagina).not.toHaveBeenCalled();
+  });
+
+  it('calcula precio vigente, disponible y agotado de cada producto', async function () {
+    repositorio.listarCandidatos.mockResolvedValue([
+      candidato(7, 'Toalla', [{ stockActual: 5, stockReservado: 5 }]),
+    ]);
+    repositorio.buscarPagina.mockResolvedValue([
+      productoPagina(7, 'Toalla', [variante(7, 5, 5), variante(8, 0, 0)]),
+    ]);
+
+    const [toalla] = (await servicio.listarProductos({})).productos;
+
+    expect(toalla).toEqual({
+      id: 7,
+      codigo: 'P-007',
+      nombre: 'Toalla',
+      categoria: { id: 1, nombre: 'Aseo' },
+      precio: 9900,
+      fotoPrincipal: null,
+      disponible: 0,
+      agotado: true,
+    });
+  });
+
+  it('el detalle oculta el nombre "Única" y lista solo lo público', async function () {
+    repositorio.buscarDetalle.mockResolvedValue({
+      ...productoPagina(1, 'Escoba', [variante(1, 40, 2)]),
+      descripcion: 'De cerdas suaves',
+      fotos: [{ url: '/a.webp', urlMiniatura: '/a-m.webp', varianteId: null, principal: true }],
+    });
+
+    const detalle = await servicio.obtenerProducto(1);
+
+    expect(detalle).toEqual({
+      id: 1,
+      codigo: 'P-001',
+      nombre: 'Escoba',
+      categoria: { id: 1, nombre: 'Aseo' },
+      precio: 9900,
+      fotoPrincipal: { url: '/a.webp', urlMiniatura: '/a-m.webp' },
+      disponible: 38,
+      agotado: false,
+      descripcion: 'De cerdas suaves',
+      fotos: [{ url: '/a.webp', urlMiniatura: '/a-m.webp', varianteId: null }],
+      variantes: [{ id: 1, nombre: null, codigo: null, disponible: 38 }],
+    });
+  });
+
+  it('el detalle de un producto con variantes conserva sus nombres', async function () {
+    repositorio.buscarDetalle.mockResolvedValue({
+      ...productoPagina(7, 'Toalla', [variante(7, 25, 0, 'Blanca'), variante(8, 2, 3, 'Azul')]),
+      manejaVariantes: true,
+    });
+
+    const detalle = await servicio.obtenerProducto(7);
+
+    expect(detalle.variantes).toEqual([
+      { id: 7, nombre: 'Blanca', codigo: null, disponible: 25 },
+      { id: 8, nombre: 'Azul', codigo: null, disponible: 0 },
+    ]);
+    expect(detalle).toMatchObject({ disponible: 25, agotado: false, fotoPrincipal: null });
+  });
+
+  it('el detalle responde 404 si el producto no es visible', async function () {
+    repositorio.buscarDetalle.mockResolvedValue(null);
+
+    await expect(servicio.obtenerProducto(99)).rejects.toThrow(
+      new NotFoundException('El producto no existe'),
+    );
+    expect(repositorio.buscarDetalle).toHaveBeenCalledWith(99, AHORA);
+  });
+
+  it('las categorías salen en orden natural sin campos internos', async function () {
+    repositorio.listarCategoriasVisibles.mockResolvedValue([
+      { id: 2, nombre: 'Cocina 10', creadoEn: AHORA, actualizadoEn: AHORA },
+      { id: 1, nombre: 'cocina 2', creadoEn: AHORA, actualizadoEn: AHORA },
+    ]);
+
+    expect(await servicio.listarCategorias()).toEqual([
+      { id: 1, nombre: 'cocina 2' },
+      { id: 2, nombre: 'Cocina 10' },
+    ]);
+  });
+});

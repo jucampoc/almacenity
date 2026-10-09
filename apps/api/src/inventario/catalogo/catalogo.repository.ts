@@ -1,0 +1,121 @@
+import { Injectable } from '@nestjs/common';
+import type { Categoria } from '../../generated/prisma/client';
+import { Prisma } from '../../generated/prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+
+export interface FiltroCandidatos {
+  busqueda?: string;
+  categoriaId?: number;
+}
+
+const STOCK_VARIANTE = {
+  where: { activo: true },
+  orderBy: { id: 'asc' },
+  select: { id: true, nombre: true, codigo: true, stockActual: true, stockReservado: true },
+} satisfies Prisma.Producto$variantesArgs;
+
+function inclusionPagina(ahora: Date) {
+  return {
+    categoria: true,
+    variantes: STOCK_VARIANTE,
+    fotos: {
+      where: { principal: true },
+      take: 1,
+      select: { url: true, urlMiniatura: true },
+    },
+    precios: {
+      where: { vigenteDesde: { lte: ahora } },
+      orderBy: [{ vigenteDesde: 'desc' }, { id: 'desc' }],
+      take: 1,
+    },
+  } satisfies Prisma.ProductoInclude;
+}
+
+function inclusionDetalle(ahora: Date) {
+  return {
+    ...inclusionPagina(ahora),
+    fotos: {
+      where: { OR: [{ varianteId: null }, { variante: { activo: true } }] },
+      orderBy: [{ principal: 'desc' }, { creadoEn: 'asc' }, { id: 'asc' }],
+      select: { url: true, urlMiniatura: true, varianteId: true, principal: true },
+    },
+  } satisfies Prisma.ProductoInclude;
+}
+
+export type ProductoPaginaCatalogo = Prisma.ProductoGetPayload<{
+  include: ReturnType<typeof inclusionPagina>;
+}>;
+
+export type ProductoDetalleCatalogo = Prisma.ProductoGetPayload<{
+  include: ReturnType<typeof inclusionDetalle>;
+}>;
+
+export type CandidatoCatalogo = Prisma.ProductoGetPayload<{
+  select: {
+    id: true;
+    nombre: true;
+    variantes: { select: { stockActual: true; stockReservado: true } };
+  };
+}>;
+
+export function condicionVisible(ahora: Date): Prisma.ProductoWhereInput {
+  return {
+    activo: true,
+    variantes: { some: { activo: true } },
+    precios: { some: { vigenteDesde: { lte: ahora } } },
+  };
+}
+
+@Injectable()
+export class CatalogoRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  listarCategoriasVisibles(ahora: Date): Promise<Categoria[]> {
+    return this.prisma.categoria.findMany({
+      where: { productos: { some: condicionVisible(ahora) } },
+    });
+  }
+
+  listarCandidatos(filtro: FiltroCandidatos, ahora: Date): Promise<CandidatoCatalogo[]> {
+    const busqueda = filtro.busqueda?.trim();
+    return this.prisma.producto.findMany({
+      where: {
+        ...condicionVisible(ahora),
+        categoriaId: filtro.categoriaId,
+        OR: busqueda
+          ? [
+              { nombre: { contains: busqueda, mode: 'insensitive' } },
+              { codigo: { contains: busqueda, mode: 'insensitive' } },
+              {
+                variantes: {
+                  some: { activo: true, codigo: { contains: busqueda, mode: 'insensitive' } },
+                },
+              },
+            ]
+          : undefined,
+      },
+      select: {
+        id: true,
+        nombre: true,
+        variantes: {
+          where: { activo: true },
+          select: { stockActual: true, stockReservado: true },
+        },
+      },
+    });
+  }
+
+  buscarPagina(ids: number[], ahora: Date): Promise<ProductoPaginaCatalogo[]> {
+    return this.prisma.producto.findMany({
+      where: { id: { in: ids } },
+      include: inclusionPagina(ahora),
+    });
+  }
+
+  buscarDetalle(id: number, ahora: Date): Promise<ProductoDetalleCatalogo | null> {
+    return this.prisma.producto.findFirst({
+      where: { id, ...condicionVisible(ahora) },
+      include: inclusionDetalle(ahora),
+    });
+  }
+}

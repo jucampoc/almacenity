@@ -12,15 +12,18 @@ import { GuardFallosPorIp, InterceptorFallos } from './fallos-por-ip';
 
 export const LIMITE_GENERAL = 'general';
 export const LIMITE_POR_IDENTIDAD = 'intentosPorIdentidad';
+export const LIMITE_PUBLICO = 'publico';
 
 export const UN_MINUTO_MS = 60_000;
 
 export const LIMITES_POR_DEFECTO = {
   peticionesPorMinuto: 1000,
   intentosPorIdentidadPorMinuto: 5,
+  publicoPorMinuto: 120,
 };
 
 const CLAVE_LIMITAR_INTENTOS = 'limitarIntentos';
+const CLAVE_LIMITE_PUBLICO = 'limitePublico';
 const reflector = new Reflector();
 
 export function LimitarIntentos() {
@@ -31,17 +34,23 @@ export function LimitarIntentos() {
   );
 }
 
-function limitaIntentos(contexto: ExecutionContext): boolean {
+export function LimitePublico() {
+  return SetMetadata(CLAVE_LIMITE_PUBLICO, true);
+}
+
+function tieneMarca(contexto: ExecutionContext, clave: string): boolean {
   return (
-    reflector.getAllAndOverride<boolean>(CLAVE_LIMITAR_INTENTOS, [
-      contexto.getHandler(),
-      contexto.getClass(),
-    ]) === true
+    reflector.getAllAndOverride<boolean>(clave, [contexto.getHandler(), contexto.getClass()]) ===
+    true
   );
 }
 
 function sinLimiteDeIntentos(contexto: ExecutionContext): boolean {
-  return !limitaIntentos(contexto);
+  return !tieneMarca(contexto, CLAVE_LIMITAR_INTENTOS);
+}
+
+function sinLimitePublico(contexto: ExecutionContext): boolean {
+  return !tieneMarca(contexto, CLAVE_LIMITE_PUBLICO);
 }
 
 export function normalizarTelefono(valor: unknown): string {
@@ -90,6 +99,17 @@ export function crearOpcionesLimites(configuracion: ConfigService): ThrottlerMod
         ),
         skipIf: sinLimiteDeIntentos,
         getTracker: trackerPorIpYTelefono,
+      },
+      {
+        name: LIMITE_PUBLICO,
+        ttl: UN_MINUTO_MS,
+        limit: leerLimite(
+          configuracion,
+          'LIMITE_PUBLICO_POR_MINUTO',
+          LIMITES_POR_DEFECTO.publicoPorMinuto,
+        ),
+        skipIf: sinLimitePublico,
+        generateKey: claveGeneral,
       },
     ],
   };
