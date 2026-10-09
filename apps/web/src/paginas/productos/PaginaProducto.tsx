@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import type {
-  ProductoDetalle,
+  ProductoDetalleConCostos,
   SolicitudActualizarProducto,
-  VarianteResumen,
+  VarianteConCosto,
 } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import {
@@ -34,12 +34,12 @@ import { FotosProducto } from './FotosProducto';
 import { HistorialMovimientos } from './HistorialMovimientos';
 import { PrecioProducto } from './PrecioProducto';
 
-function varianteBajoMinimo(variante: VarianteResumen): boolean {
+function varianteBajoMinimo(variante: VarianteConCosto): boolean {
   return variante.activo && variante.stockDisponible < variante.stockMinimo;
 }
 
 interface PropiedadesProducto {
-  producto: ProductoDetalle;
+  producto: ProductoDetalleConCostos;
 }
 
 function DatoLectura({ etiqueta, valor }: { etiqueta: string; valor: string }) {

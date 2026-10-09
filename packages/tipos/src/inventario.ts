@@ -19,8 +19,11 @@ export interface VarianteResumen {
   stockReservado: number;
   stockDisponible: number;
   stockMinimo: number;
-  costoPromedio: number;
   activo: boolean;
+}
+
+export interface VarianteConCosto extends VarianteResumen {
+  costoPromedio: number;
 }
 
 export interface FotoProducto {
@@ -62,6 +65,10 @@ export interface ProductoDetalle extends ProductoResumen {
   variantes: VarianteResumen[];
   fotos: FotoProducto[];
   creadoEn: string;
+}
+
+export interface ProductoDetalleConCostos extends ProductoDetalle {
+  variantes: VarianteConCosto[];
 }
 
 export interface FiltroProductos {

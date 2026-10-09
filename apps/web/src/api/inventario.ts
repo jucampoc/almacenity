@@ -9,7 +9,7 @@ import type {
   MovimientoRegistrado,
   PaginaMovimientos,
   PrecioHistorial,
-  ProductoDetalle,
+  ProductoDetalleConCostos,
   ProductoResumen,
   ResumenAlertas,
   SolicitudActualizarProducto,
@@ -22,7 +22,7 @@ import type {
   SolicitudRegistrarEntrada,
   SolicitudRegistrarSalida,
   UbicacionConConteo,
-  VarianteResumen,
+  VarianteConCosto,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
@@ -95,12 +95,14 @@ export function listarProductos(filtro: FiltroProductos): Promise<ProductoResume
   return solicitar<ProductoResumen[]>(`${RUTA_INVENTARIO}/productos${construirConsulta(filtro)}`);
 }
 
-export function obtenerProducto(id: number): Promise<ProductoDetalle> {
-  return solicitar<ProductoDetalle>(`${RUTA_INVENTARIO}/productos/${id}`);
+export function obtenerProducto(id: number): Promise<ProductoDetalleConCostos> {
+  return solicitar<ProductoDetalleConCostos>(`${RUTA_INVENTARIO}/productos/${id}`);
 }
 
-export function crearProducto(solicitud: SolicitudCrearProducto): Promise<ProductoDetalle> {
-  return solicitar<ProductoDetalle>(`${RUTA_INVENTARIO}/productos`, {
+export function crearProducto(
+  solicitud: SolicitudCrearProducto,
+): Promise<ProductoDetalleConCostos> {
+  return solicitar<ProductoDetalleConCostos>(`${RUTA_INVENTARIO}/productos`, {
     metodo: 'POST',
     cuerpo: solicitud,
   });
@@ -109,8 +111,8 @@ export function crearProducto(solicitud: SolicitudCrearProducto): Promise<Produc
 export function actualizarProducto(
   id: number,
   solicitud: SolicitudActualizarProducto,
-): Promise<ProductoDetalle> {
-  return solicitar<ProductoDetalle>(`${RUTA_INVENTARIO}/productos/${id}`, {
+): Promise<ProductoDetalleConCostos> {
+  return solicitar<ProductoDetalleConCostos>(`${RUTA_INVENTARIO}/productos/${id}`, {
     metodo: 'PATCH',
     cuerpo: solicitud,
   });
@@ -231,8 +233,8 @@ export function obtenerResumenAlertas(): Promise<ResumenAlertas> {
 export function actualizarVariante(
   id: number,
   solicitud: SolicitudActualizarVariante,
-): Promise<VarianteResumen> {
-  return solicitar<VarianteResumen>(`${RUTA_INVENTARIO}/variantes/${id}`, {
+): Promise<VarianteConCosto> {
+  return solicitar<VarianteConCosto>(`${RUTA_INVENTARIO}/variantes/${id}`, {
     metodo: 'PATCH',
     cuerpo: solicitud,
   });

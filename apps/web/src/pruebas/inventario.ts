@@ -1,9 +1,13 @@
-import type { ProductoDetalle, ProductoResumen, VarianteResumen } from '@almacenity/tipos';
+import type {
+  ProductoDetalleConCostos,
+  ProductoResumen,
+  VarianteConCosto,
+} from '@almacenity/tipos';
 
 export function crearVarianteDePrueba(
   id: number,
-  cambios: Partial<VarianteResumen> = {},
-): VarianteResumen {
+  cambios: Partial<VarianteConCosto> = {},
+): VarianteConCosto {
   return {
     id,
     nombre: 'Única',
@@ -18,7 +22,7 @@ export function crearVarianteDePrueba(
   };
 }
 
-export const ESCOBA: ProductoDetalle = {
+export const ESCOBA: ProductoDetalleConCostos = {
   id: 1,
   codigo: 'P-001',
   nombre: 'Escoba plástica',
@@ -39,7 +43,7 @@ export const ESCOBA: ProductoDetalle = {
   creadoEn: '2026-10-06T12:00:00.000Z',
 };
 
-export const TOALLA: ProductoDetalle = {
+export const TOALLA: ProductoDetalleConCostos = {
   ...ESCOBA,
   id: 7,
   codigo: 'P-007',
@@ -69,7 +73,7 @@ export const TOALLA: ProductoDetalle = {
   ],
 };
 
-export const CANASTA: ProductoDetalle = {
+export const CANASTA: ProductoDetalleConCostos = {
   ...ESCOBA,
   id: 5,
   codigo: 'P-005',
@@ -81,7 +85,7 @@ export const CANASTA: ProductoDetalle = {
   ],
 };
 
-export function aResumen(producto: ProductoDetalle): ProductoResumen {
+export function aResumen(producto: ProductoDetalleConCostos): ProductoResumen {
   return {
     id: producto.id,
     codigo: producto.codigo,

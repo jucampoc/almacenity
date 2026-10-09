@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
-import type { ProductoDetalle } from '@almacenity/tipos';
+import type { ProductoDetalleConCostos } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { crearCategoria, crearProducto, listarCategorias } from '../../api/inventario';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
@@ -62,7 +62,7 @@ describe('PaginaNuevoProducto', function () {
       { id: 1, nombre: 'Aseo' },
       { id: 3, nombre: 'Hogar' },
     ]);
-    crearProductoSimulado.mockResolvedValue({ id: 42 } as ProductoDetalle);
+    crearProductoSimulado.mockResolvedValue({ id: 42 } as ProductoDetalleConCostos);
   });
 
   it('sin variantes envía una variante sin nombre con los montos interpretados y navega con el aviso', async function () {

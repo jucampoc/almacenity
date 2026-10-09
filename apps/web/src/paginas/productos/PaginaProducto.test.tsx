@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type { ProductoDetalle } from '@almacenity/tipos';
+import type { ProductoDetalleConCostos } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { actualizarProducto, listarCategorias, obtenerProducto } from '../../api/inventario';
 import { PaginaProducto } from './PaginaProducto';
@@ -33,7 +33,7 @@ const VARIANTE = {
   activo: true,
 };
 
-function crearProducto(cambios: Partial<ProductoDetalle> = {}): ProductoDetalle {
+function crearProducto(cambios: Partial<ProductoDetalleConCostos> = {}): ProductoDetalleConCostos {
   return {
     id: 2,
     codigo: 'P-002',

@@ -23,9 +23,11 @@ import type {
   PaginaMovimientos,
   PrecioHistorial,
   ProductoDetalle,
+  ProductoDetalleConCostos,
   ProductoResumen,
   ResumenAlertas,
   UbicacionConConteo,
+  VarianteConCosto,
   VarianteResumen,
 } from '@almacenity/tipos';
 import { Roles } from '../comun/decoradores/roles.decorator';
@@ -80,8 +82,9 @@ export class InventarioController {
   actualizarVariante(
     @Param('id', VALIDAR_ID) id: number,
     @Body() solicitud: ActualizarVarianteDto,
-  ): Promise<VarianteResumen> {
-    return this.servicio.actualizarVariante(id, solicitud);
+    @UsuarioActual() usuario: CargaToken,
+  ): Promise<VarianteResumen | VarianteConCosto> {
+    return this.servicio.actualizarVariante(id, solicitud, usuario.rol);
   }
 
   @Roles('encargada', 'empacador')
@@ -104,8 +107,11 @@ export class InventarioController {
 
   @Roles('encargada', 'empacador')
   @Get('productos/:id')
-  obtenerProducto(@Param('id', VALIDAR_ID) id: number): Promise<ProductoDetalle> {
-    return this.servicio.obtenerProducto(id);
+  obtenerProducto(
+    @Param('id', VALIDAR_ID) id: number,
+    @UsuarioActual() usuario: CargaToken,
+  ): Promise<ProductoDetalle | ProductoDetalleConCostos> {
+    return this.servicio.obtenerProducto(id, usuario.rol);
   }
 
   @Roles('encargada')
@@ -113,8 +119,8 @@ export class InventarioController {
   crearProducto(
     @Body() solicitud: CrearProductoDto,
     @UsuarioActual() usuario: CargaToken,
-  ): Promise<ProductoDetalle> {
-    return this.servicio.crearProducto(solicitud, usuario.sub);
+  ): Promise<ProductoDetalle | ProductoDetalleConCostos> {
+    return this.servicio.crearProducto(solicitud, usuario.sub, usuario.rol);
   }
 
   @Roles('encargada')
@@ -122,8 +128,9 @@ export class InventarioController {
   actualizarProducto(
     @Param('id', VALIDAR_ID) id: number,
     @Body() solicitud: ActualizarProductoDto,
-  ): Promise<ProductoDetalle> {
-    return this.servicio.actualizarProducto(id, solicitud);
+    @UsuarioActual() usuario: CargaToken,
+  ): Promise<ProductoDetalle | ProductoDetalleConCostos> {
+    return this.servicio.actualizarProducto(id, solicitud, usuario.rol);
   }
 
   @Roles('encargada', 'empacador')

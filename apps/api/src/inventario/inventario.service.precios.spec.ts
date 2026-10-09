@@ -316,7 +316,7 @@ describe('InventarioService (precios)', function () {
         crearPrecio(4, '12000', '2026-10-14T05:00:00.000Z'),
       );
 
-      const producto = await servicio.obtenerProducto(1);
+      const producto = await servicio.obtenerProducto(1, 'encargada');
 
       expect(producto.precioVigente).toBe(9900);
       expect(producto.precioProgramado).toEqual({
@@ -334,7 +334,7 @@ describe('InventarioService (precios)', function () {
     });
 
     it('sin precio futuro precioProgramado es null', async function () {
-      expect((await servicio.obtenerProducto(1)).precioProgramado).toBeNull();
+      expect((await servicio.obtenerProducto(1, 'encargada')).precioProgramado).toBeNull();
     });
   });
 

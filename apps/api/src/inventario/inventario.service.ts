@@ -11,6 +11,7 @@ import {
   type FiltroProductos,
   type PrecioHistorial,
   type ProductoDetalle,
+  type ProductoDetalleConCostos,
   type ProductoResumen,
   type SolicitudActualizarProducto,
   type SolicitudActualizarVariante,
@@ -18,10 +19,13 @@ import {
   type SolicitudCrearCategoria,
   type SolicitudCrearProducto,
   type SolicitudProgramarPrecio,
+  type Rol,
   type UbicacionConConteo,
+  type VarianteConCosto,
   type VarianteResumen,
 } from '@almacenity/tipos';
 import { fechaEnZona, formatearFechaLarga, inicioDelDia } from '../comun/fechas/zona-horaria';
+import { puedeVerCostos } from '../comun/permisos/costos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import {
   Origen,
@@ -114,9 +118,16 @@ function aVariante(variante: Variante): VarianteResumen {
     stockReservado: variante.stockReservado,
     stockDisponible: variante.stockActual - variante.stockReservado,
     stockMinimo: variante.stockMinimo,
-    costoPromedio: Number(variante.costoPromedio),
     activo: variante.activo,
   };
+}
+
+function aVarianteConCosto(variante: Variante): VarianteConCosto {
+  return { ...aVariante(variante), costoPromedio: Number(variante.costoPromedio) };
+}
+
+function aVarianteSegunRol(variante: Variante, rol: Rol): VarianteResumen | VarianteConCosto {
+  return puedeVerCostos(rol) ? aVarianteConCosto(variante) : aVariante(variante);
 }
 
 function aResumen(producto: ProductoConRelaciones, ahora: Date): ProductoResumen {
@@ -155,7 +166,8 @@ function aDetalle(
   producto: ProductoConRelaciones,
   ahora: Date,
   programado: Precio | null,
-): ProductoDetalle {
+  rol: Rol,
+): ProductoDetalle | ProductoDetalleConCostos {
   return {
     ...aResumen(producto, ahora),
     descripcion: producto.descripcion,
@@ -166,7 +178,9 @@ function aDetalle(
           vigenteDesde: programado.vigenteDesde.toISOString(),
         }
       : null,
-    variantes: producto.variantes.map(aVariante),
+    variantes: producto.variantes.map(function (variante) {
+      return aVarianteSegunRol(variante, rol);
+    }),
     fotos: producto.fotos.map(aFoto),
     creadoEn: producto.creadoEn.toISOString(),
   };
@@ -259,7 +273,7 @@ export class InventarioService {
     });
   }
 
-  async obtenerProducto(id: number): Promise<ProductoDetalle> {
+  async obtenerProducto(id: number, rol: Rol): Promise<ProductoDetalle | ProductoDetalleConCostos> {
     const ahora = new Date();
     const [producto, programado] = await Promise.all([
       this.repositorio.buscarProductoPorId(id, ahora),
@@ -268,13 +282,14 @@ export class InventarioService {
     if (!producto) {
       throw new NotFoundException(MENSAJE_PRODUCTO_INEXISTENTE);
     }
-    return aDetalle(producto, ahora, programado);
+    return aDetalle(producto, ahora, programado, rol);
   }
 
   async crearProducto(
     solicitud: SolicitudCrearProducto,
     usuarioId: number,
-  ): Promise<ProductoDetalle> {
+    rol: Rol,
+  ): Promise<ProductoDetalle | ProductoDetalleConCostos> {
     validarVariantes(solicitud);
     await this.verificarCategoria(solicitud.categoriaId);
 
@@ -337,14 +352,15 @@ export class InventarioService {
         'variantes.codigo': MENSAJE_VARIANTE_REPETIDA,
       },
     );
-    return aDetalle(producto, ahora, null);
+    return aDetalle(producto, ahora, null, rol);
   }
 
   async actualizarProducto(
     id: number,
     solicitud: SolicitudActualizarProducto,
-  ): Promise<ProductoDetalle> {
-    await this.obtenerProducto(id);
+    rol: Rol,
+  ): Promise<ProductoDetalle | ProductoDetalleConCostos> {
+    await this.obtenerProducto(id, rol);
     if (solicitud.categoriaId !== undefined) {
       await this.verificarCategoria(solicitud.categoriaId);
     }
@@ -354,7 +370,7 @@ export class InventarioService {
       categoriaId: solicitud.categoriaId,
       activo: solicitud.activo,
     });
-    return this.obtenerProducto(id);
+    return this.obtenerProducto(id, rol);
   }
 
   async listarPrecios(productoId: number): Promise<PrecioHistorial[]> {
@@ -429,11 +445,15 @@ export class InventarioService {
   async actualizarVariante(
     id: number,
     solicitud: SolicitudActualizarVariante,
-  ): Promise<VarianteResumen> {
+    rol: Rol,
+  ): Promise<VarianteResumen | VarianteConCosto> {
     if (!(await this.repositorio.buscarVariante(id))) {
       throw new NotFoundException('La variante no existe');
     }
-    return aVariante(await this.repositorio.actualizarStockMinimo(id, solicitud.stockMinimo));
+    return aVarianteSegunRol(
+      await this.repositorio.actualizarStockMinimo(id, solicitud.stockMinimo),
+      rol,
+    );
   }
 
   async listarUbicaciones(): Promise<UbicacionConConteo[]> {

@@ -2,9 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import type {
   FiltroProductos,
-  ProductoDetalle,
+  ProductoDetalleConCostos,
   ProductoResumen,
-  VarianteResumen,
+  VarianteConCosto,
 } from '@almacenity/tipos';
 import { clavesInventario, listarProductos, obtenerProducto } from '../../api/inventario';
 import { useValorDiferido } from '../../utilidades/useValorDiferido';
@@ -41,7 +41,7 @@ export function BuscadorVariantes({
   const idCampo = useId();
   const campo = useRef<HTMLInputElement>(null);
   const [texto, asignarTexto] = useState('');
-  const [productoAbierto, asignarProductoAbierto] = useState<ProductoDetalle | null>(null);
+  const [productoAbierto, asignarProductoAbierto] = useState<ProductoDetalleConCostos | null>(null);
   const [cargandoDetalle, asignarCargandoDetalle] = useState(false);
   const [errorDetalle, asignarErrorDetalle] = useState<unknown>(null);
   const busqueda = useValorDiferido(texto.trim(), ESPERA_BUSQUEDA_MS);
@@ -57,7 +57,7 @@ export function BuscadorVariantes({
 
   const resultados = (consulta.data ?? []).slice(0, MAXIMO_RESULTADOS);
 
-  function entregar(producto: ProductoDetalle, variante: VarianteResumen) {
+  function entregar(producto: ProductoDetalleConCostos, variante: VarianteConCosto) {
     const enfocadoAntes = document.activeElement;
     alElegir({
       varianteId: variante.id,

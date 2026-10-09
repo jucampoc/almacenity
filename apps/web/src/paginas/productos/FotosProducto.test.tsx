@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { FotoProducto, ProductoDetalle } from '@almacenity/tipos';
+import type { FotoProducto, ProductoDetalleConCostos } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { eliminarFoto, marcarFotoPrincipal, subirFoto } from '../../api/inventario';
 import { FotosProducto } from './FotosProducto';
@@ -31,7 +31,7 @@ function crearFoto(id: number, cambios: Partial<FotoProducto> = {}): FotoProduct
   };
 }
 
-function crearProducto(cambios: Partial<ProductoDetalle> = {}): ProductoDetalle {
+function crearProducto(cambios: Partial<ProductoDetalleConCostos> = {}): ProductoDetalleConCostos {
   return {
     id: 7,
     codigo: 'P-007',
@@ -57,7 +57,7 @@ function crearArchivo(nombre: string, tamano = 1024): File {
   return new File([new Uint8Array(tamano)], nombre, { type: 'image/jpeg' });
 }
 
-function renderizar(producto: ProductoDetalle) {
+function renderizar(producto: ProductoDetalleConCostos) {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidar = vi.spyOn(clienteConsultas, 'invalidateQueries');
   render(
