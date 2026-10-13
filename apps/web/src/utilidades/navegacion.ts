@@ -14,3 +14,7 @@ export interface LineaReposicion {
 export interface EstadoReposicion {
   reposicion: LineaReposicion[];
 }
+
+export interface EstadoDesdeCatalogo {
+  busquedaCatalogo: string;
+}

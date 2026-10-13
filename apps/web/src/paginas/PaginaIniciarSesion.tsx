@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
@@ -76,6 +76,12 @@ export function PaginaIniciarSesion() {
             {enviando ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
+        <Link
+          to="/catalogo"
+          className="mt-6 block text-center text-sm font-medium text-slate-700 underline"
+        >
+          Ver el catálogo sin iniciar sesión
+        </Link>
       </div>
     </main>
   );

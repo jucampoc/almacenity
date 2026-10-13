@@ -22,6 +22,7 @@ export interface Seccion {
   roles: Rol[];
   paginas?: PaginaSeccion[];
   Contador?: ComponentType;
+  publica?: boolean;
 }
 
 export const SECCIONES: Seccion[] = [
@@ -58,7 +59,7 @@ export const SECCIONES: Seccion[] = [
   { ruta: '/empaque', etiqueta: 'Por empacar', roles: ['empacador'] },
   { ruta: '/facturas', etiqueta: 'Facturas', roles: ['encargada'] },
   { ruta: '/devoluciones', etiqueta: 'Devoluciones', roles: ['encargada'] },
-  { ruta: '/catalogo', etiqueta: 'Catálogo', roles: ['distribuidor', 'cliente'] },
+  { ruta: '/catalogo', etiqueta: 'Catálogo', roles: ['distribuidor', 'cliente'], publica: true },
   { ruta: '/entregas', etiqueta: 'Entregas', roles: ['distribuidor'] },
   { ruta: '/cobros', etiqueta: 'Cobros', roles: ['distribuidor'] },
   { ruta: '/mis-pedidos', etiqueta: 'Mis pedidos', roles: ['cliente'] },

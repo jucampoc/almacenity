@@ -94,6 +94,30 @@ describe('solicitar', function () {
     quitarManejador();
   });
 
+  it('un 401 en el catálogo público no dispara alSesionExpirada', async function () {
+    const manejador = vi.fn();
+    const quitarManejador = alSesionExpirada(manejador);
+    fetchSimulado.mockResolvedValue(
+      crearRespuesta(401, { message: 'La sesión no es válida o expiró', statusCode: 401 }),
+    );
+
+    await expect(solicitar('/catalogo/productos')).rejects.toBeInstanceOf(ErrorApi);
+    await expect(solicitar('/catalogo/productos/7')).rejects.toBeInstanceOf(ErrorApi);
+
+    expect(manejador).not.toHaveBeenCalled();
+    quitarManejador();
+  });
+
+  it('el catálogo se consulta sin token y sin encabezado Authorization', async function () {
+    fetchSimulado.mockResolvedValue(crearRespuesta(200, []));
+
+    await solicitar('/catalogo/categorias');
+
+    const [url, inicializacion] = fetchSimulado.mock.calls[0];
+    expect(url).toBe('/api/catalogo/categorias');
+    expect(new Headers(inicializacion?.headers).has('Authorization')).toBe(false);
+  });
+
   it('no dispara alSesionExpirada con un 401 de iniciar-sesion', async function () {
     const manejador = vi.fn();
     const quitarManejador = alSesionExpirada(manejador);

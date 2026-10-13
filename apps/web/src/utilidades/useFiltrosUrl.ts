@@ -27,6 +27,22 @@ export function useFiltrosUrl() {
     [asignarParametros],
   );
 
+  const quitarParametros = useCallback(
+    function (nombres: string[]) {
+      asignarParametros(
+        function (anteriores) {
+          const siguientes = new URLSearchParams(anteriores);
+          for (const nombre of nombres) {
+            siguientes.delete(nombre);
+          }
+          return siguientes;
+        },
+        { replace: true },
+      );
+    },
+    [asignarParametros],
+  );
+
   useEffect(
     function () {
       const texto = textoBusqueda.trim();
@@ -49,5 +65,6 @@ export function useFiltrosUrl() {
     textoBusqueda,
     asignarTextoBusqueda,
     actualizarParametro,
+    quitarParametros,
   };
 }

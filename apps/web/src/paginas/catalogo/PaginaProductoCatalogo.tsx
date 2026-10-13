@@ -1,0 +1,287 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router';
+import type { FotoCatalogo, ProductoCatalogoDetalle } from '@almacenity/tipos';
+import { ErrorApi } from '../../api/cliente';
+import { clavesCatalogo, obtenerProductoCatalogo } from '../../api/catalogo';
+import { AvisoExito } from '../../componentes/AvisoExito';
+import { Etiqueta } from '../../componentes/Etiqueta';
+import { MensajeError } from '../../componentes/MensajeError';
+import {
+  CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_SECUNDARIO,
+  CLASES_CONTROL,
+} from '../../componentes/formulario/estilos';
+import { formatearPesos } from '../../utilidades/formato';
+import type { EstadoDesdeCatalogo } from '../../utilidades/navegacion';
+import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { fotosParaVariante } from './fotos';
+
+type ResultadoCompartir = 'compartido' | 'copiado' | 'manual' | null;
+
+function varianteInicial(producto: ProductoCatalogoDetalle): number | null {
+  if (producto.variantes.length === 0 || producto.variantes[0].nombre === null) {
+    return null;
+  }
+  const disponible = producto.variantes.find(function (variante) {
+    return variante.disponible > 0;
+  });
+  return disponible ? disponible.id : null;
+}
+
+interface PropiedadesGaleria {
+  nombre: string;
+  fotos: FotoCatalogo[];
+}
+
+function Galeria({ nombre, fotos }: PropiedadesGaleria) {
+  const [indice, asignarIndice] = useState(0);
+  const actual = fotos[Math.min(indice, fotos.length - 1)];
+
+  if (!actual) {
+    return (
+      <div
+        role="img"
+        aria-label={`${nombre} sin foto`}
+        className="flex aspect-square w-full items-center justify-center rounded-xl bg-slate-200 p-6 text-center text-slate-500"
+      >
+        {nombre}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <img
+        src={actual.url}
+        alt={nombre}
+        className="aspect-square w-full rounded-xl bg-slate-100 object-cover"
+      />
+      {fotos.length > 1 && (
+        <ul aria-label="Fotos" className="flex gap-2 overflow-x-auto">
+          {fotos.map(function (foto, posicion) {
+            return (
+              <li key={foto.url} className="shrink-0">
+                <button
+                  type="button"
+                  aria-label={`Ver foto ${posicion + 1} de ${fotos.length}`}
+                  aria-pressed={foto === actual}
+                  onClick={function () {
+                    asignarIndice(posicion);
+                  }}
+                  className={`overflow-hidden rounded-lg border-2 ${foto === actual ? 'border-slate-800' : 'border-transparent'}`}
+                >
+                  <img
+                    src={foto.urlMiniatura}
+                    alt=""
+                    loading="lazy"
+                    className="h-16 w-16 object-cover"
+                  />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+interface PropiedadesCompartir {
+  titulo: string;
+}
+
+function Compartir({ titulo }: PropiedadesCompartir) {
+  const [resultado, asignarResultado] = useState<ResultadoCompartir>(null);
+  const url = window.location.href;
+
+  async function compartir() {
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: titulo, url });
+        asignarResultado('compartido');
+      } catch {
+        asignarResultado(null);
+      }
+      return;
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(url);
+        asignarResultado('copiado');
+        return;
+      } catch {
+        asignarResultado('manual');
+        return;
+      }
+    }
+    asignarResultado('manual');
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        onClick={function () {
+          void compartir();
+        }}
+        className={`${CLASES_BOTON_SECUNDARIO} self-start`}
+      >
+        Compartir
+      </button>
+      {resultado === 'copiado' && <AvisoExito mensaje="Enlace copiado" />}
+      {resultado === 'manual' && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="enlace-producto" className="text-sm text-slate-600">
+            Copia este enlace para compartirlo
+          </label>
+          <input
+            id="enlace-producto"
+            readOnly
+            value={url}
+            onFocus={function (evento) {
+              evento.target.select();
+            }}
+            className={CLASES_CONTROL}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface PropiedadesFicha {
+  producto: ProductoCatalogoDetalle;
+}
+
+function FichaProducto({ producto }: PropiedadesFicha) {
+  const [varianteId, asignarVarianteId] = useState<number | null>(function () {
+    return varianteInicial(producto);
+  });
+  const manejaVariantes = producto.variantes.length > 0 && producto.variantes[0].nombre !== null;
+  const seleccionada = producto.variantes.find(function (variante) {
+    return variante.id === varianteId;
+  });
+  const disponible = manejaVariantes ? (seleccionada?.disponible ?? 0) : producto.disponible;
+  const fotos = fotosParaVariante(producto.fotos, manejaVariantes ? varianteId : null);
+
+  return (
+    <div className="grid gap-6 md:grid-cols-2">
+      <Galeria key={varianteId ?? 'general'} nombre={producto.nombre} fotos={fotos} />
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold text-slate-800">{producto.nombre}</h1>
+          <span className="text-sm text-slate-500">{producto.codigo}</span>
+        </div>
+        <span className="text-3xl font-bold text-slate-900">{formatearPesos(producto.precio)}</span>
+        {producto.descripcion && (
+          <p className="whitespace-pre-line text-slate-700">{producto.descripcion}</p>
+        )}
+        {manejaVariantes && (
+          <div role="group" aria-label="Variantes" className="flex flex-wrap gap-2">
+            {producto.variantes.map(function (variante) {
+              const agotada = variante.disponible <= 0;
+              const elegida = variante.id === varianteId;
+              return (
+                <button
+                  key={variante.id}
+                  type="button"
+                  disabled={agotada}
+                  aria-pressed={elegida}
+                  onClick={function () {
+                    asignarVarianteId(variante.id);
+                  }}
+                  className={
+                    elegida
+                      ? 'flex flex-col items-start rounded-lg border-2 border-slate-800 bg-white px-3 py-2 text-left'
+                      : 'flex flex-col items-start rounded-lg border border-slate-300 bg-white px-3 py-2 text-left disabled:bg-slate-100 disabled:text-slate-400'
+                  }
+                >
+                  <span className="font-medium">{variante.nombre}</span>
+                  <span className="text-xs">
+                    {agotada ? 'Agotada' : `Disponible: ${variante.disponible}`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div>
+          {disponible > 0 ? (
+            <span className="text-slate-700">Disponible: {disponible}</span>
+          ) : (
+            <Etiqueta variante="peligro">Agotado</Etiqueta>
+          )}
+        </div>
+        <div className="flex flex-col gap-2 rounded-xl border border-dashed border-slate-300 p-4">
+          <span className="text-sm text-slate-500">Cantidad</span>
+          <button type="button" disabled className={CLASES_BOTON_PRINCIPAL}>
+            Añadir al carrito · Próximamente
+          </button>
+        </div>
+        <Compartir titulo={producto.nombre} />
+      </div>
+    </div>
+  );
+}
+
+export function PaginaProductoCatalogo() {
+  const id = Number(useParams().id);
+  const ubicacion = useLocation();
+  const busquedaCatalogo = (ubicacion.state as EstadoDesdeCatalogo | null)?.busquedaCatalogo ?? '';
+  const consulta = useQuery({
+    queryKey: clavesCatalogo.producto(id),
+    queryFn: function () {
+      return obtenerProductoCatalogo(id);
+    },
+  });
+  useTituloDocumento(consulta.data ? consulta.data.nombre : null);
+
+  const volver = (
+    <Link
+      to={`/catalogo${busquedaCatalogo}`}
+      className="self-start text-sm font-medium text-slate-700 underline"
+    >
+      Volver al catálogo
+    </Link>
+  );
+
+  let contenido;
+  if (consulta.isPending) {
+    contenido = (
+      <p role="status" className="text-slate-500">
+        Cargando producto…
+      </p>
+    );
+  } else if (
+    consulta.isError &&
+    consulta.error instanceof ErrorApi &&
+    consulta.error.estado === 404
+  ) {
+    contenido = (
+      <div className="flex flex-col items-start gap-3 rounded-xl bg-white p-6 shadow-sm">
+        <p className="text-slate-700">Este producto ya no está disponible</p>
+        <Link to="/catalogo" className={CLASES_BOTON_PRINCIPAL}>
+          Ir al catálogo
+        </Link>
+      </div>
+    );
+  } else if (consulta.isError) {
+    contenido = (
+      <MensajeError
+        error={consulta.error}
+        alReintentar={function () {
+          void consulta.refetch();
+        }}
+      />
+    );
+  } else {
+    contenido = <FichaProducto key={consulta.data.id} producto={consulta.data} />;
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {volver}
+      {contenido}
+    </div>
+  );
+}

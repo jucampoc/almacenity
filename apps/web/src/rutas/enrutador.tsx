@@ -1,5 +1,8 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { DisenoAplicacion } from '../componentes/DisenoAplicacion';
+import { DisenoCatalogo } from '../componentes/catalogo/DisenoCatalogo';
+import { PaginaCatalogo } from '../paginas/catalogo/PaginaCatalogo';
+import { PaginaProductoCatalogo } from '../paginas/catalogo/PaginaProductoCatalogo';
 import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
 import { PaginaIniciarSesion } from '../paginas/PaginaIniciarSesion';
 import { PaginaInicio } from '../paginas/PaginaInicio';
@@ -19,7 +22,9 @@ function rutasDePaginas(seccion: Seccion): RouteObject[] {
   });
 }
 
-const rutasDeSecciones: RouteObject[] = SECCIONES.map(function (seccion) {
+const rutasDeSecciones: RouteObject[] = SECCIONES.filter(function (seccion) {
+  return !seccion.publica;
+}).map(function (seccion) {
   return {
     element: <RutaProtegida roles={seccion.roles} />,
     children: [{ path: seccion.ruta, children: rutasDePaginas(seccion) }],
@@ -28,6 +33,13 @@ const rutasDeSecciones: RouteObject[] = SECCIONES.map(function (seccion) {
 
 export const rutas: RouteObject[] = [
   { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
+  {
+    Component: DisenoCatalogo,
+    children: [
+      { path: '/catalogo', Component: PaginaCatalogo },
+      { path: '/catalogo/:id', Component: PaginaProductoCatalogo },
+    ],
+  },
   {
     Component: RutaProtegida,
     children: [
