@@ -8,6 +8,8 @@ import { CatalogoService } from './catalogo/catalogo.service';
 import { FotosProductoService } from './fotos-producto.service';
 import { MovimientosRepository } from './movimientos/movimientos.repository';
 import { MovimientosService } from './movimientos/movimientos.service';
+import { ReservasRepository } from './reservas/reservas.repository';
+import { ReservasService } from './reservas/reservas.service';
 import { InventarioController } from './inventario.controller';
 import { InventarioRepository } from './inventario.repository';
 import { InventarioService } from './inventario.service';
@@ -21,11 +23,13 @@ import { InventarioService } from './inventario.service';
     ProcesadorImagenes,
     MovimientosService,
     MovimientosRepository,
+    ReservasService,
+    ReservasRepository,
     AlertasStockService,
     AlertasStockRepository,
     CatalogoService,
     CatalogoRepository,
   ],
-  exports: [InventarioService, MovimientosService, CatalogoService],
+  exports: [InventarioService, MovimientosService, ReservasService, CatalogoService],
 })
 export class InventarioModule {}

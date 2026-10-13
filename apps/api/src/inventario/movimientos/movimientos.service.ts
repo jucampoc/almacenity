@@ -49,7 +49,7 @@ interface ResultadoLinea {
   costoUnitario: Prisma.Decimal | null;
 }
 
-function nombreVariante(variante: VarianteBloqueada): string {
+export function nombreVariante(variante: VarianteBloqueada): string {
   return variante.manejaVariantes
     ? `${variante.productoNombre} (${variante.nombre})`
     : variante.productoNombre;

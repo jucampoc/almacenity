@@ -60,6 +60,30 @@ export interface ConsultaHistorial {
   cantidad: number;
 }
 
+export function bloquearVariantesPorId(
+  tx: Transaccion,
+  ids: number[],
+): Promise<VarianteBloqueada[]> {
+  return tx.$queryRaw<VarianteBloqueada[]>`
+    SELECT
+      v.id,
+      v.nombre,
+      v.stock_actual AS "stockActual",
+      v.stock_reservado AS "stockReservado",
+      v.costo_promedio AS "costoPromedio",
+      v.activo AS "activa",
+      p.id AS "productoId",
+      p.codigo AS "productoCodigo",
+      p.nombre AS "productoNombre",
+      p.activo AS "productoActivo",
+      p.maneja_variantes AS "manejaVariantes"
+    FROM variantes v
+    JOIN productos p ON p.id = v.producto_id
+    WHERE v.id = ANY(${ids})
+    ORDER BY v.id
+    FOR UPDATE OF v`;
+}
+
 @Injectable()
 export class MovimientosRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -69,24 +93,7 @@ export class MovimientosRepository {
   }
 
   bloquearVariantes(tx: Transaccion, ids: number[]): Promise<VarianteBloqueada[]> {
-    return tx.$queryRaw<VarianteBloqueada[]>`
-      SELECT
-        v.id,
-        v.nombre,
-        v.stock_actual AS "stockActual",
-        v.stock_reservado AS "stockReservado",
-        v.costo_promedio AS "costoPromedio",
-        v.activo AS "activa",
-        p.id AS "productoId",
-        p.codigo AS "productoCodigo",
-        p.nombre AS "productoNombre",
-        p.activo AS "productoActivo",
-        p.maneja_variantes AS "manejaVariantes"
-      FROM variantes v
-      JOIN productos p ON p.id = v.producto_id
-      WHERE v.id = ANY(${ids})
-      ORDER BY v.id
-      FOR UPDATE OF v`;
+    return bloquearVariantesPorId(tx, ids);
   }
 
   async actualizarStock(

@@ -28,8 +28,12 @@ function esNoAutorizado(error: unknown): boolean {
   return error instanceof HttpException && error.getStatus() === ESTADO_NO_AUTORIZADO;
 }
 
-function verificarContador(contador: ContadorVentana, contexto: ExecutionContext): boolean {
-  const estado = contador.consultar(claveDe(contexto));
+export function verificarContador(
+  contador: ContadorVentana,
+  contexto: ExecutionContext,
+  clave = claveDe(contexto),
+): boolean {
+  const estado = contador.consultar(clave);
   if (!estado.bloqueado) {
     return true;
   }

@@ -1,3 +1,4 @@
 export * from './seguridad.js';
 export * from './inventario.js';
 export * from './catalogo.js';
+export * from './ventas.js';

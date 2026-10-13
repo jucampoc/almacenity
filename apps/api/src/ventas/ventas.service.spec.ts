@@ -1,4 +1,7 @@
+import { ConfigModule } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
+import { ALMACENAMIENTO_ARCHIVOS } from '../comun/almacenamiento/almacenamiento-archivos';
+import { AlmacenamientoModule } from '../comun/almacenamiento/almacenamiento.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { VentasController } from './ventas.controller';
@@ -10,9 +13,16 @@ describe('VentasModule', function () {
 
   beforeEach(async function () {
     modulo = await Test.createTestingModule({
-      imports: [PrismaModule, VentasModule],
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
+        PrismaModule,
+        AlmacenamientoModule,
+        VentasModule,
+      ],
     })
       .overrideProvider(PrismaService)
+      .useValue({})
+      .overrideProvider(ALMACENAMIENTO_ARCHIVOS)
       .useValue({})
       .compile();
   });
