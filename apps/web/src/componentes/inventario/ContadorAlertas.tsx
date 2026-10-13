@@ -19,7 +19,7 @@ export function ContadorAlertas() {
     <>
       <span
         aria-hidden="true"
-        className="ml-2 inline-flex min-w-6 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white"
+        className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-peligro px-1.5 text-etiqueta font-bold text-on-peligro tabular-nums"
       >
         {total > MAXIMO_VISIBLE ? `${MAXIMO_VISIBLE}+` : total}
       </span>

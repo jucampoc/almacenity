@@ -49,10 +49,10 @@ export function PaginaNuevoUsuario() {
 
   return (
     <div className="flex max-w-xl flex-col gap-4">
-      <h1 className="text-2xl font-bold text-slate-800">Nuevo usuario</h1>
+      <h1 className="text-titulo font-bold text-texto">Nuevo usuario</h1>
       <form
         onSubmit={enviar}
-        className="flex flex-col gap-4 rounded-xl bg-white p-4 shadow-sm md:p-6"
+        className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
       >
         <CampoTexto
           id="nombre"

@@ -74,9 +74,16 @@ export function PaginaRegistro() {
   const estadoInicioSesion: EstadoInicioSesion = { origen, telefono: telefono.trim() };
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-slate-50 px-4 py-8">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-sm">
-        <h1 className="mb-6 text-center text-3xl font-bold text-slate-800">Crear cuenta</h1>
+    <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
+      <div className="w-full max-w-sm rounded-lg bg-superficie p-6 border border-borde">
+        <img
+          src="/logo-completo.webp"
+          alt="Almacenity"
+          width={120}
+          height={96}
+          className="mx-auto mb-2"
+        />
+        <h1 className="mb-6 text-center text-titulo text-texto">Crear cuenta</h1>
         <form
           className="flex flex-col gap-4"
           onSubmit={function (evento) {
@@ -161,7 +168,7 @@ export function PaginaRegistro() {
             <Link
               to="/iniciar-sesion"
               state={estadoInicioSesion}
-              className="text-center text-sm font-medium text-slate-700 underline"
+              className="text-center text-cuerpo-pequeno font-medium text-texto underline"
             >
               Iniciar sesión
             </Link>
@@ -170,19 +177,19 @@ export function PaginaRegistro() {
             {enviando ? 'Creando cuenta…' : 'Crear cuenta'}
           </button>
         </form>
-        <p className="mt-6 text-center text-sm text-slate-600">
+        <p className="mt-6 text-center text-cuerpo-pequeno text-texto-suave">
           ¿Ya tienes cuenta?{' '}
           <Link
             to="/iniciar-sesion"
             state={{ origen }}
-            className="font-medium text-slate-700 underline"
+            className="font-semibold text-texto-primario underline"
           >
             Inicia sesión
           </Link>
         </p>
         <Link
           to="/catalogo"
-          className="mt-3 block text-center text-sm font-medium text-slate-700 underline"
+          className="mt-3 block text-center text-cuerpo font-semibold text-texto-primario underline"
         >
           Ver el catálogo
         </Link>

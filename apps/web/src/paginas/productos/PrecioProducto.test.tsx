@@ -230,9 +230,9 @@ describe('PrecioProducto', function () {
       '$ 10.5006/10/2026, 10:15 p. m.VigenteEncargada de prueba',
     );
     expect(normalizar(filas[2].textContent)).toBe('$ 9.9001/10/2026AnteriorEncargada de prueba');
-    expect(within(filas[0]).getByText('Programado')).toHaveClass('bg-amber-100');
-    expect(within(filas[1]).getByText('Vigente')).toHaveClass('bg-emerald-100');
-    expect(within(filas[2]).getByText('Anterior')).toHaveClass('bg-slate-200');
+    expect(within(filas[0]).getByText('Programado')).toHaveClass('bg-informacion-suave');
+    expect(within(filas[1]).getByText('Vigente')).toHaveClass('bg-exito-suave');
+    expect(within(filas[2]).getByText('Anterior')).toHaveClass('bg-borde');
     expect(screen.getByRole('list', { name: 'Historial de precios' })).toHaveTextContent(
       'Registró Encargada de prueba',
     );

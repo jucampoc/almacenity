@@ -86,13 +86,15 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
   return (
     <form
       onSubmit={enviar}
-      className="flex flex-col gap-4 rounded-xl bg-white p-4 shadow-sm md:p-6"
+      className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2 className="text-lg font-semibold text-slate-800">Datos del usuario</h2>
+      <h2 className="text-cuerpo-destacado font-semibold text-texto">Datos del usuario</h2>
       <div className="flex flex-col gap-1">
         <span className={CLASES_ETIQUETA}>Teléfono</span>
-        <span className="text-slate-800">{usuario.telefono}</span>
-        <span className="text-xs text-slate-500">El teléfono no se puede cambiar.</span>
+        <span className="text-texto">{usuario.telefono}</span>
+        <span className="text-cuerpo-pequeno text-texto-suave">
+          El teléfono no se puede cambiar.
+        </span>
       </div>
       <CampoTexto
         id="nombre"
@@ -118,8 +120,8 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
       {esCliente ? (
         <div className="flex flex-col gap-1">
           <span className={CLASES_ETIQUETA}>Rol</span>
-          <span className="text-slate-800">{ETIQUETAS_ROL.cliente}</span>
-          <span className="text-xs text-slate-500">
+          <span className="text-texto">{ETIQUETAS_ROL.cliente}</span>
+          <span className="text-cuerpo-pequeno text-texto-suave">
             Un cliente no puede cambiar a un rol de empleado. Si lo necesitas, crea un usuario
             nuevo.
           </span>
@@ -143,7 +145,7 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
           })}
         </CampoSelector>
       )}
-      <label className="flex items-center gap-2 text-slate-800">
+      <label className="flex items-center gap-2 text-texto">
         <input
           type="checkbox"
           disabled={esPropio}
@@ -151,12 +153,14 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
           onChange={function (evento) {
             desactivacion.cambiarActivo(evento.target.checked);
           }}
-          className="h-5 w-5 rounded border-slate-300"
+          className="h-5 w-5 rounded-sm border-borde-interactivo"
         />
         Usuario activo
       </label>
       {esPropio && (
-        <p className="text-sm text-slate-500">No puedes cambiar tu propio rol ni desactivarte.</p>
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          No puedes cambiar tu propio rol ni desactivarte.
+        </p>
       )}
       {desactivacion.confirmando && (
         <ConfirmacionDesactivacion
@@ -205,9 +209,9 @@ function FormularioContrasena({ id }: PropiedadesFormularioContrasena) {
   return (
     <form
       onSubmit={enviar}
-      className="flex flex-col gap-4 rounded-xl bg-white p-4 shadow-sm md:p-6"
+      className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2 className="text-lg font-semibold text-slate-800">Restablecer contraseña</h2>
+      <h2 className="text-cuerpo-destacado font-semibold text-texto">Restablecer contraseña</h2>
       <CampoTexto
         id="nueva-contrasena"
         etiqueta="Nueva contraseña"
@@ -245,7 +249,7 @@ export function PaginaEditarUsuario() {
   let contenido;
   if (consulta.isPending) {
     contenido = (
-      <p role="status" className="text-slate-500">
+      <p role="status" className="text-texto-suave">
         Cargando usuario…
       </p>
     );
@@ -256,8 +260,8 @@ export function PaginaEditarUsuario() {
   ) {
     contenido = (
       <div className="flex flex-col gap-3">
-        <p className="text-slate-700">El usuario no existe.</p>
-        <Link to="/usuarios" className="font-medium text-slate-800 underline">
+        <p className="text-texto">El usuario no existe.</p>
+        <Link to="/usuarios" className="font-semibold text-texto-primario underline">
           Volver a la lista de usuarios
         </Link>
       </div>
@@ -283,10 +287,10 @@ export function PaginaEditarUsuario() {
   return (
     <div className="flex max-w-xl flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-800">
+        <h1 className="text-titulo font-bold text-texto">
           {consulta.data ? consulta.data.nombre : 'Editar usuario'}
         </h1>
-        <Link to="/usuarios" className="text-sm font-medium text-slate-700 underline">
+        <Link to="/usuarios" className="text-cuerpo-pequeno font-medium text-texto underline">
           Volver
         </Link>
       </div>

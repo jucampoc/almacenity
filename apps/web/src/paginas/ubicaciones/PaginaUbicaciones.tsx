@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -10,12 +11,14 @@ import { MensajeError } from '../../componentes/MensajeError';
 import { MiniaturaProducto } from '../../componentes/MiniaturaProducto';
 import {
   CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_TEXTO,
   CLASES_CONTROL,
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { AsignarUbicacion } from './AsignarUbicacion';
 import { textoUbicacion } from './sugerencias';
+import { TAMANO_ICONO } from '../../componentes/iconos';
 
 const FILTRO_SIN_UBICACION: FiltroProductos = { activo: true, sinUbicacion: true };
 
@@ -42,7 +45,7 @@ function useProductos(filtro: FiltroProductos, habilitado = true) {
 
 function Cargando({ texto }: { texto: string }) {
   return (
-    <p role="status" className="text-slate-500">
+    <p role="status" className="text-texto-suave">
       {texto}
     </p>
   );
@@ -64,15 +67,17 @@ function TarjetaProducto({ producto, aviso, alTerminar }: PropiedadesTarjeta) {
   return (
     <li
       aria-label={producto.nombre}
-      className="flex flex-col gap-3 rounded-xl bg-white p-3 shadow-sm"
+      className="flex flex-col gap-3 rounded-lg bg-superficie p-3 border border-borde"
     >
       <div className="flex items-center gap-3">
         <MiniaturaProducto foto={producto.fotoPrincipal} nombre={producto.nombre} tamano="grande" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-lg font-semibold text-slate-800">{producto.nombre}</span>
-          <span className="text-sm text-slate-500">{producto.codigo}</span>
+          <span className="text-cuerpo-destacado font-semibold text-texto">{producto.nombre}</span>
+          <span className="text-cuerpo-pequeno text-texto-suave">{producto.codigo}</span>
           {producto.ubicacion ? (
-            <span className="text-sm text-slate-700">{textoUbicacion(producto.ubicacion)}</span>
+            <span className="text-cuerpo-pequeno text-texto">
+              {textoUbicacion(producto.ubicacion)}
+            </span>
           ) : (
             <span>
               <Etiqueta variante="advertencia">Sin ubicación</Etiqueta>
@@ -98,7 +103,7 @@ function TarjetaProducto({ producto, aviso, alTerminar }: PropiedadesTarjeta) {
           onClick={function () {
             asignarAbierto(true);
           }}
-          className={`${CLASES_BOTON_PRINCIPAL} w-full py-3 text-lg`}
+          className={`${CLASES_BOTON_PRINCIPAL} w-full py-3 text-cuerpo-destacado`}
         >
           {producto.ubicacion ? 'Cambiar ubicación' : 'Asignar ubicación'}
         </button>
@@ -190,14 +195,11 @@ function ContenidoCaja({ ubicacionId, ubicaciones, alVolver }: PropiedadesCaja) 
   });
   return (
     <div className="flex flex-col gap-3">
-      <button
-        type="button"
-        onClick={alVolver}
-        className="self-start text-sm font-medium text-slate-700 underline"
-      >
+      <button type="button" onClick={alVolver} className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}>
+        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
         Volver a las cajas
       </button>
-      <h2 className="text-lg font-semibold text-slate-800">
+      <h2 className="text-cuerpo-destacado font-semibold text-texto">
         {ubicacion ? textoUbicacion(ubicacion) : 'Caja'}
       </h2>
       <ListaProductos
@@ -246,7 +248,7 @@ function VistaPorCaja() {
       {agruparPorCuarto(consulta.data).map(function ([cuarto, cajas]) {
         return (
           <section key={cuarto} aria-label={cuarto} className="flex flex-col gap-2">
-            <h2 className="text-lg font-semibold text-slate-800">{cuarto}</h2>
+            <h2 className="text-cuerpo-destacado font-semibold text-texto">{cuarto}</h2>
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {cajas.map(function (ubicacion) {
                 return (
@@ -256,10 +258,12 @@ function VistaPorCaja() {
                       onClick={function () {
                         actualizarParametro('caja', String(ubicacion.id));
                       }}
-                      className="flex w-full flex-col items-start rounded-xl bg-white p-4 text-left shadow-sm hover:bg-slate-50"
+                      className="flex w-full flex-col items-start rounded-lg bg-superficie p-4 text-left border border-borde hover:bg-fondo"
                     >
-                      <span className="text-lg font-semibold text-slate-800">{ubicacion.caja}</span>
-                      <span className="text-sm text-slate-500">
+                      <span className="text-cuerpo-destacado font-semibold text-texto">
+                        {ubicacion.caja}
+                      </span>
+                      <span className="text-cuerpo-pequeno text-texto-suave">
                         {ubicacion.productos} {ubicacion.productos === 1 ? 'producto' : 'productos'}
                       </span>
                     </button>
@@ -327,8 +331,8 @@ export function PaginaUbicaciones() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <h1 className="text-2xl font-bold text-slate-800">Ubicaciones</h1>
-      <div role="tablist" aria-label="Vista" className="flex gap-1 border-b border-slate-200">
+      <h1 className="text-titulo font-bold text-texto">Ubicaciones</h1>
+      <div role="tablist" aria-label="Vista" className="flex gap-1 border-b border-borde">
         {VISTAS.map(function (vista) {
           const seleccionada = vista.id === activa.id;
           const contador =
@@ -349,8 +353,8 @@ export function PaginaUbicaciones() {
               }}
               className={
                 seleccionada
-                  ? '-mb-px border-b-2 border-slate-800 px-3 py-3 text-sm font-semibold text-slate-800'
-                  : 'px-3 py-3 text-sm text-slate-600 hover:text-slate-800'
+                  ? '-mb-px border-b-2 border-primario px-3 py-3 text-cuerpo-pequeno font-semibold text-texto'
+                  : 'px-3 py-3 text-cuerpo-pequeno text-texto-suave hover:text-texto'
               }
             >
               {vista.etiqueta}

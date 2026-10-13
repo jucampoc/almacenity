@@ -1,4 +1,6 @@
+import { Minus, Plus } from 'lucide-react';
 import { useId } from 'react';
+import { TAMANO_ICONO } from '../iconos';
 
 interface PropiedadesSelectorCantidad {
   valor: number;
@@ -23,7 +25,7 @@ export function SelectorCantidad({
   }
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-stretch gap-2">
       <label htmlFor={idCampo} className="sr-only">
         {etiqueta}
       </label>
@@ -34,9 +36,9 @@ export function SelectorCantidad({
         onClick={function () {
           fijar(valor - 1);
         }}
-        className="h-10 w-10 rounded-lg border border-slate-300 bg-white text-lg font-semibold text-slate-700 disabled:opacity-40"
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border-[1.5px] border-borde-interactivo bg-superficie text-texto hover:bg-primario-suave disabled:cursor-not-allowed disabled:border-borde disabled:text-texto-deshabilitado"
       >
-        −
+        <Minus size={TAMANO_ICONO.control} aria-hidden="true" />
       </button>
       <input
         id={idCampo}
@@ -50,7 +52,7 @@ export function SelectorCantidad({
             fijar(Number(limpio));
           }
         }}
-        className="h-10 w-14 rounded-lg border border-slate-300 bg-white text-center text-base disabled:bg-slate-100"
+        className="h-12 w-16 rounded-sm border-[1.5px] border-borde-interactivo bg-superficie text-center text-cuerpo tabular-nums disabled:border-borde disabled:bg-borde disabled:text-texto-deshabilitado"
       />
       <button
         type="button"
@@ -59,9 +61,9 @@ export function SelectorCantidad({
         onClick={function () {
           fijar(valor + 1);
         }}
-        className="h-10 w-10 rounded-lg border border-slate-300 bg-white text-lg font-semibold text-slate-700 disabled:opacity-40"
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border-[1.5px] border-borde-interactivo bg-superficie text-texto hover:bg-primario-suave disabled:cursor-not-allowed disabled:border-borde disabled:text-texto-deshabilitado"
       >
-        +
+        <Plus size={TAMANO_ICONO.control} aria-hidden="true" />
       </button>
     </div>
   );

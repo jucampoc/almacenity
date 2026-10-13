@@ -1,4 +1,4 @@
-import { CLASES_BOTON_SECUNDARIO } from './estilos';
+import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_SECUNDARIO } from './estilos';
 
 interface PropiedadesConfirmacionDesactivacion {
   mensaje: string;
@@ -17,9 +17,9 @@ export function ConfirmacionDesactivacion({
     <div
       role="alertdialog"
       aria-labelledby="mensaje-desactivacion"
-      className="flex flex-col gap-3 rounded-lg bg-amber-50 p-4"
+      className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie-elevada p-4 shadow-dialogo"
     >
-      <p id="mensaje-desactivacion" className="text-sm text-amber-900">
+      <p id="mensaje-desactivacion" className="text-cuerpo text-texto">
         {mensaje}
       </p>
       <div className="flex gap-3">
@@ -27,7 +27,7 @@ export function ConfirmacionDesactivacion({
           type="button"
           onClick={alConfirmar}
           disabled={deshabilitado}
-          className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+          className={CLASES_BOTON_PRINCIPAL}
         >
           Confirmar desactivación
         </button>

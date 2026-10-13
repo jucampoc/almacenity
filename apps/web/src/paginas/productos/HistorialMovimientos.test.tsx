@@ -110,11 +110,11 @@ describe('HistorialMovimientos', function () {
     expect(normalizar(salida.textContent)).toBe(
       '8/10/2026, 9:30 a. m.SalidaAzul−11$ 14.000,5Encargada de pruebaProducto dañado',
     );
-    expect(within(salida).getByText('Salida')).toHaveClass('bg-red-100');
-    expect(within(salida).getByText('−1')).toHaveClass('text-red-700');
-    expect(within(ajuste).getByText('Ajuste')).toHaveClass('bg-slate-200');
-    expect(within(ajuste).getByText('+2')).toHaveClass('text-emerald-700');
-    expect(within(entrada).getByText('Entrada')).toHaveClass('bg-emerald-100');
+    expect(within(salida).getByText('Salida')).toHaveClass('bg-error-suave');
+    expect(within(salida).getByText('−1')).toHaveClass('text-error-texto');
+    expect(within(ajuste).getByText('Ajuste')).toHaveClass('bg-borde');
+    expect(within(ajuste).getByText('+2')).toHaveClass('text-exito-texto');
+    expect(within(entrada).getByText('Entrada')).toHaveClass('bg-exito-suave');
     expect(normalizar(entrada.textContent)).toContain('$ 14.000');
     const tarjetas = within(screen.getByRole('list', { name: 'Movimientos' })).getAllByRole(
       'listitem',
@@ -139,9 +139,9 @@ describe('HistorialMovimientos', function () {
     await abrir(usuario);
 
     const [devolucion, merma] = await waitFor(filas);
-    expect(within(devolucion).getByText('Devolución')).toHaveClass('bg-amber-100');
+    expect(within(devolucion).getByText('Devolución')).toHaveClass('bg-advertencia-suave');
     expect(normalizar(devolucion.textContent)).toContain('—');
-    expect(within(merma).getByText('Merma')).toHaveClass('bg-red-100');
+    expect(within(merma).getByText('Merma')).toHaveClass('bg-error-suave');
   });
 
   it('"Cargar más" pide la página siguiente con el cursor y desaparece cuando no hay más', async function () {

@@ -16,6 +16,7 @@ import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
   CLASES_BOTON_PRINCIPAL,
   CLASES_BOTON_SECUNDARIO,
+  CLASES_BOTON_TEXTO,
   CLASES_CONTROL,
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
@@ -95,7 +96,7 @@ function SelectorCategoria({ categoriaId, alCambiar }: PropiedadesSelectorCatego
         })}
       </CampoSelector>
       {creando ? (
-        <div className="flex flex-col gap-2 rounded-lg bg-slate-50 p-3">
+        <div className="flex flex-col gap-2 rounded-md bg-fondo p-3">
           <div className="flex gap-2">
             <input
               aria-label="Nombre de la nueva categoría"
@@ -125,7 +126,7 @@ function SelectorCategoria({ categoriaId, alCambiar }: PropiedadesSelectorCatego
           onClick={function () {
             asignarCreando(true);
           }}
-          className="self-start text-sm font-medium text-slate-700 underline"
+          className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}
         >
           Nueva categoría
         </button>
@@ -231,10 +232,10 @@ export function PaginaNuevoProducto() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <h1 className="text-2xl font-bold text-slate-800">Nuevo producto</h1>
+      <h1 className="text-titulo font-bold text-texto">Nuevo producto</h1>
       <form
         onSubmit={enviar}
-        className="flex flex-col gap-4 rounded-xl bg-white p-4 shadow-sm md:p-6"
+        className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <CampoTexto
@@ -286,26 +287,26 @@ export function PaginaNuevoProducto() {
             alCambiar={asignarPrecio}
           />
         </div>
-        <label className="flex items-center gap-2 text-slate-800">
+        <label className="flex items-center gap-2 text-texto">
           <input
             type="checkbox"
             checked={tieneVariantes}
             onChange={function (evento) {
               asignarTieneVariantes(evento.target.checked);
             }}
-            className="h-5 w-5 rounded border-slate-300"
+            className="h-5 w-5 rounded-sm border-borde-interactivo"
           />
           Este producto tiene variantes (por ejemplo colores o tallas)
         </label>
         {tieneVariantes ? (
           <fieldset className="flex flex-col gap-3">
-            <legend className="mb-2 text-sm font-semibold text-slate-800">Variantes</legend>
+            <legend className="mb-2 text-cuerpo-pequeno font-semibold text-texto">Variantes</legend>
             {filas.map(function (fila, indice) {
               const numero = indice + 1;
               return (
                 <div
                   key={fila.clave}
-                  className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-[1fr_1fr_1fr_8rem_auto] sm:items-start"
+                  className="grid gap-3 rounded-md border border-borde p-3 sm:grid-cols-[1fr_1fr_1fr_8rem_auto] sm:items-start"
                 >
                   <CampoTexto
                     id={`variante-nombre-${fila.clave}`}

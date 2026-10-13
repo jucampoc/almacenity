@@ -1,4 +1,6 @@
-import { CLASES_CONTROL, CLASES_ETIQUETA } from './estilos';
+import { CircleAlert } from 'lucide-react';
+import { TAMANO_ICONO } from '../iconos';
+import { CLASES_CONTROL, CLASES_ERROR_CAMPO, CLASES_ETIQUETA } from './estilos';
 
 interface PropiedadesCampoMonto {
   id: string;
@@ -23,22 +25,31 @@ export function CampoMonto({
       <label htmlFor={id} className={`${CLASES_ETIQUETA} ${claseEtiqueta}`}>
         {etiqueta}
       </label>
-      <input
-        id={id}
-        inputMode="decimal"
-        required
-        autoComplete="off"
-        placeholder="0"
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? idError : undefined}
-        value={valor}
-        onChange={function (evento) {
-          alCambiar(evento.target.value);
-        }}
-        className={CLASES_CONTROL}
-      />
+      <div className="relative">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-cuerpo text-texto-suave"
+        >
+          $
+        </span>
+        <input
+          id={id}
+          inputMode="decimal"
+          required
+          autoComplete="off"
+          placeholder="0"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? idError : undefined}
+          value={valor}
+          onChange={function (evento) {
+            alCambiar(evento.target.value);
+          }}
+          className={`${CLASES_CONTROL} w-full pl-8 tabular-nums`}
+        />
+      </div>
       {error && (
-        <p id={idError} className="text-xs text-red-700">
+        <p id={idError} className={CLASES_ERROR_CAMPO}>
+          <CircleAlert size={TAMANO_ICONO.etiqueta} className="shrink-0" aria-hidden="true" />
           {error}
         </p>
       )}

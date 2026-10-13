@@ -39,11 +39,11 @@ export function PaginaMovimientos() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-4">
-      <h1 className="text-2xl font-bold text-slate-800">Entradas y salidas</h1>
+      <h1 className="text-titulo font-bold text-texto">Entradas y salidas</h1>
       <div
         role="tablist"
         aria-label="Tipo de movimiento"
-        className="flex gap-2 border-b border-slate-200"
+        className="flex gap-2 border-b border-borde"
       >
         {PESTANAS.map(function (pestana) {
           const seleccionada = pestana.id === activa.id;
@@ -61,8 +61,8 @@ export function PaginaMovimientos() {
               }}
               className={
                 seleccionada
-                  ? '-mb-px border-b-2 border-slate-800 px-3 py-2 text-sm font-semibold text-slate-800'
-                  : 'px-3 py-2 text-sm text-slate-600 hover:text-slate-800'
+                  ? '-mb-px border-b-2 border-primario px-3 py-2 text-cuerpo-pequeno font-semibold text-texto'
+                  : 'px-3 py-2 text-cuerpo-pequeno text-texto-suave hover:text-texto'
               }
             >
               {pestana.etiqueta}

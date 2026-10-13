@@ -1,3 +1,4 @@
+import { ArrowLeft, TriangleAlert } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
@@ -23,6 +24,7 @@ import { ConfirmacionDesactivacion } from '../../componentes/formulario/Confirma
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
   CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_TEXTO,
   CLASES_CONTROL,
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
@@ -33,6 +35,7 @@ import { useDesactivacionConfirmada } from '../../utilidades/useDesactivacionCon
 import { FotosProducto } from './FotosProducto';
 import { HistorialMovimientos } from './HistorialMovimientos';
 import { PrecioProducto } from './PrecioProducto';
+import { TAMANO_ICONO } from '../../componentes/iconos';
 
 function varianteBajoMinimo(variante: VarianteConCosto): boolean {
   return variante.activo && variante.stockDisponible < variante.stockMinimo;
@@ -46,7 +49,7 @@ function DatoLectura({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
     <div className="flex flex-col gap-0.5">
       <span className={CLASES_ETIQUETA}>{etiqueta}</span>
-      <span className="text-slate-800">{valor}</span>
+      <span className="text-texto">{valor}</span>
     </div>
   );
 }
@@ -104,9 +107,9 @@ function FormularioDatosProducto({ producto }: PropiedadesProducto) {
     <form
       onSubmit={enviar}
       aria-labelledby="titulo-datos"
-      className="flex flex-col gap-4 rounded-xl bg-white p-4 shadow-sm md:p-6"
+      className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2 id="titulo-datos" className="text-lg font-semibold text-slate-800">
+      <h2 id="titulo-datos" className="text-cuerpo-destacado font-semibold text-texto">
         Datos del producto
       </h2>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -161,14 +164,14 @@ function FormularioDatosProducto({ producto }: PropiedadesProducto) {
           );
         })}
       </CampoSelector>
-      <label className="flex items-center gap-2 text-slate-800">
+      <label className="flex items-center gap-2 text-texto">
         <input
           type="checkbox"
           checked={desactivacion.activo}
           onChange={function (evento) {
             desactivacion.cambiarActivo(evento.target.checked);
           }}
-          className="h-5 w-5 rounded border-slate-300"
+          className="h-5 w-5 rounded-sm border-borde-interactivo"
         />
         Producto activo
       </label>
@@ -200,24 +203,29 @@ function Variantes({ producto }: PropiedadesProducto) {
   return (
     <section
       aria-labelledby="titulo-variantes"
-      className="flex flex-col gap-3 rounded-xl bg-white p-4 shadow-sm md:p-6"
+      className="flex flex-col gap-3 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2 id="titulo-variantes" className="text-lg font-semibold text-slate-800">
+      <h2 id="titulo-variantes" className="text-cuerpo-destacado font-semibold text-texto">
         {conNombre ? 'Variantes y stock' : 'Stock'}
       </h2>
       <ul className="flex flex-col gap-3 md:hidden">
         {producto.variantes.map(function (variante) {
           return (
-            <li key={variante.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+            <li
+              key={variante.id}
+              className="rounded-md border border-borde p-3 text-cuerpo-pequeno"
+            >
               <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="font-semibold text-slate-800">
+                <span className="font-semibold text-texto">
                   {conNombre ? variante.nombre : producto.nombre}
                 </span>
                 {varianteBajoMinimo(variante) && (
-                  <Etiqueta variante="advertencia">Bajo mínimo</Etiqueta>
+                  <Etiqueta variante="advertencia" icono={TriangleAlert}>
+                    Bajo mínimo
+                  </Etiqueta>
                 )}
               </div>
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-slate-600">
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-texto-suave">
                 <dt>Código</dt>
                 <dd className="text-right">{variante.codigo ?? '—'}</dd>
                 <dt>Stock actual</dt>
@@ -225,9 +233,7 @@ function Variantes({ producto }: PropiedadesProducto) {
                 <dt>Reservado</dt>
                 <dd className="text-right">{variante.stockReservado}</dd>
                 <dt>Disponible</dt>
-                <dd className="text-right font-medium text-slate-800">
-                  {variante.stockDisponible}
-                </dd>
+                <dd className="text-right font-medium text-texto">{variante.stockDisponible}</dd>
                 <dt>Mínimo</dt>
                 <dd className="text-right">{variante.stockMinimo}</dd>
                 <dt>Costo promedio</dt>
@@ -237,8 +243,8 @@ function Variantes({ producto }: PropiedadesProducto) {
           );
         })}
       </ul>
-      <table className="hidden w-full text-left text-sm md:table">
-        <thead className="bg-slate-100 text-slate-600">
+      <table className="hidden w-full text-left text-cuerpo-pequeno md:table">
+        <thead className="bg-fondo text-texto-suave">
           <tr>
             {conNombre && <th className="px-3 py-2 font-medium">Variante</th>}
             <th className="px-3 py-2 font-medium">Código</th>
@@ -252,12 +258,12 @@ function Variantes({ producto }: PropiedadesProducto) {
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-borde">
           {producto.variantes.map(function (variante) {
             return (
               <tr key={variante.id}>
-                {conNombre && <td className="px-3 py-2 text-slate-800">{variante.nombre}</td>}
-                <td className="px-3 py-2 text-slate-600">{variante.codigo ?? '—'}</td>
+                {conNombre && <td className="px-3 py-2 text-texto">{variante.nombre}</td>}
+                <td className="px-3 py-2 text-texto-suave">{variante.codigo ?? '—'}</td>
                 <td className="px-3 py-2 text-right">{variante.stockActual}</td>
                 <td className="px-3 py-2 text-right">{variante.stockReservado}</td>
                 <td className="px-3 py-2 text-right font-medium">{variante.stockDisponible}</td>
@@ -265,7 +271,9 @@ function Variantes({ producto }: PropiedadesProducto) {
                 <td className="px-3 py-2 text-right">{formatearPesos(variante.costoPromedio)}</td>
                 <td className="px-3 py-2">
                   {varianteBajoMinimo(variante) && (
-                    <Etiqueta variante="advertencia">Bajo mínimo</Etiqueta>
+                    <Etiqueta variante="advertencia" icono={TriangleAlert}>
+                      Bajo mínimo
+                    </Etiqueta>
                   )}
                 </td>
               </tr>
@@ -290,7 +298,7 @@ export function PaginaProducto() {
   let contenido;
   if (consulta.isPending) {
     contenido = (
-      <p role="status" className="text-slate-500">
+      <p role="status" className="text-texto-suave">
         Cargando producto…
       </p>
     );
@@ -299,7 +307,7 @@ export function PaginaProducto() {
     consulta.error instanceof ErrorApi &&
     consulta.error.estado === 404
   ) {
-    contenido = <p className="text-slate-700">El producto no existe.</p>;
+    contenido = <p className="text-texto">El producto no existe.</p>;
   } else if (consulta.isError) {
     contenido = (
       <MensajeError
@@ -314,10 +322,14 @@ export function PaginaProducto() {
     contenido = (
       <>
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold text-slate-800">{producto.nombre}</h1>
+          <h1 className="text-titulo font-bold text-texto">{producto.nombre}</h1>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-slate-500">{producto.codigo}</span>
-            {producto.bajoMinimo && <Etiqueta variante="advertencia">Bajo mínimo</Etiqueta>}
+            <span className="text-cuerpo-pequeno text-texto-suave">{producto.codigo}</span>
+            {producto.bajoMinimo && (
+              <Etiqueta variante="advertencia" icono={TriangleAlert}>
+                Bajo mínimo
+              </Etiqueta>
+            )}
             {!producto.activo && <Etiqueta variante="neutra">Inactivo</Etiqueta>}
           </div>
         </div>
@@ -333,7 +345,8 @@ export function PaginaProducto() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-4">
-      <Link to="/productos" className="self-start text-sm font-medium text-slate-700 underline">
+      <Link to="/productos" className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}>
+        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
         Volver a productos
       </Link>
       {contenido}

@@ -1,7 +1,10 @@
+import { ShoppingCart } from 'lucide-react';
 import { Link, Outlet } from 'react-router';
 import { useCarrito } from '../../carrito/useCarrito';
 import type { EstadoInicioSesion } from '../../rutas/navegacion';
 import { useSesion } from '../../sesion/useSesion';
+import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_SECUNDARIO } from '../formulario/estilos';
+import { TAMANO_ICONO } from '../iconos';
 
 const ORIGEN_CATALOGO: EstadoInicioSesion = { origen: '/catalogo' };
 
@@ -10,13 +13,10 @@ function AccesoSesion() {
   if (usuario) {
     return (
       <div className="flex items-center gap-3">
-        <span className="hidden text-sm font-medium text-slate-700 sm:inline">
+        <span className="hidden text-cuerpo-pequeno font-medium text-texto sm:inline">
           {usuario.nombre}
         </span>
-        <Link
-          to="/"
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
-        >
+        <Link to="/" className={`${CLASES_BOTON_SECUNDARIO} px-3`}>
           Mi panel
         </Link>
       </div>
@@ -26,11 +26,7 @@ function AccesoSesion() {
     return null;
   }
   return (
-    <Link
-      to="/iniciar-sesion"
-      state={ORIGEN_CATALOGO}
-      className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-semibold text-white"
-    >
+    <Link to="/iniciar-sesion" state={ORIGEN_CATALOGO} className={`${CLASES_BOTON_PRINCIPAL} px-3`}>
       Iniciar sesión
     </Link>
   );
@@ -48,13 +44,14 @@ function BotonCarrito() {
     <Link
       to="/catalogo/carrito"
       aria-label={etiqueta}
-      className="flex items-center rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
+      className={`${CLASES_BOTON_SECUNDARIO} px-3`}
     >
-      Carrito
+      <ShoppingCart size={TAMANO_ICONO.control} aria-hidden="true" />
+      <span className="hidden sm:inline">Carrito</span>
       {unidades > 0 && (
         <span
           aria-hidden="true"
-          className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-slate-800 px-1.5 text-xs font-semibold text-white"
+          className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-texto px-1.5 text-etiqueta font-bold text-superficie tabular-nums"
         >
           {unidades > MAXIMO_VISIBLE ? `${MAXIMO_VISIBLE}+` : unidades}
         </span>
@@ -65,12 +62,12 @@ function BotonCarrito() {
 
 export function DisenoCatalogo() {
   return (
-    <div className="min-h-dvh bg-slate-50">
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3">
-        <Link to="/catalogo" className="text-xl font-bold text-slate-800">
+    <div className="min-h-dvh bg-fondo">
+      <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-borde bg-superficie px-4 py-2">
+        <Link to="/catalogo" className="text-subtitulo text-texto">
           Almacenity
         </Link>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center gap-2">
           <BotonCarrito />
           <AccesoSesion />
         </div>

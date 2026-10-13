@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import type { FiltroProductos, ProductoResumen } from '@almacenity/tipos';
@@ -44,7 +45,11 @@ interface PropiedadesEtiquetasProducto {
 function EtiquetasProducto({ producto }: PropiedadesEtiquetasProducto) {
   return (
     <>
-      {producto.bajoMinimo && <Etiqueta variante="advertencia">Bajo mínimo</Etiqueta>}
+      {producto.bajoMinimo && (
+        <Etiqueta variante="advertencia" icono={TriangleAlert}>
+          Bajo mínimo
+        </Etiqueta>
+      )}
       {!producto.activo && <Etiqueta variante="neutra">Inactivo</Etiqueta>}
     </>
   );
@@ -83,7 +88,7 @@ export function PaginaProductos() {
   let contenido;
   if (consulta.isPending) {
     contenido = (
-      <p role="status" className="text-slate-500">
+      <p role="status" className="text-texto-suave">
         Cargando productos…
       </p>
     );
@@ -107,7 +112,7 @@ export function PaginaProductos() {
               <li key={producto.id}>
                 <Link
                   to={`/productos/${producto.id}`}
-                  className="flex gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+                  className="flex gap-3 rounded-lg border border-borde bg-superficie p-3"
                 >
                   <MiniaturaProducto
                     foto={producto.fotoPrincipal}
@@ -115,17 +120,19 @@ export function PaginaProductos() {
                     tamano="mediana"
                   />
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="font-semibold text-slate-800">{producto.nombre}</span>
-                    <span className="text-xs text-slate-500">
+                    <span className="font-semibold text-texto">{producto.nombre}</span>
+                    <span className="text-cuerpo-pequeno text-texto-suave">
                       {producto.codigo} · {producto.categoria.nombre}
                     </span>
-                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                      <span className="font-medium text-slate-800">{textoPrecio(producto)}</span>
-                      <span className="text-slate-600">
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-cuerpo-pequeno">
+                      <span className="font-medium text-texto">{textoPrecio(producto)}</span>
+                      <span className="text-texto-suave">
                         Disponible: {producto.stockDisponibleTotal}
                       </span>
                     </span>
-                    <span className="text-xs text-slate-500">{textoUbicacion(producto)}</span>
+                    <span className="text-cuerpo-pequeno text-texto-suave">
+                      {textoUbicacion(producto)}
+                    </span>
                     <span className="flex flex-wrap gap-1">
                       <EtiquetasProducto producto={producto} />
                     </span>
@@ -135,8 +142,8 @@ export function PaginaProductos() {
             );
           })}
         </ul>
-        <table className="hidden w-full overflow-hidden rounded-xl bg-white text-left text-sm shadow-sm md:table">
-          <thead className="bg-slate-100 text-slate-600">
+        <table className="hidden w-full overflow-hidden rounded-lg bg-superficie text-left text-cuerpo-pequeno border border-borde md:table">
+          <thead className="bg-fondo text-texto-suave">
             <tr>
               <th className="px-4 py-3 font-medium">Producto</th>
               <th className="px-4 py-3 font-medium">Código</th>
@@ -146,10 +153,10 @@ export function PaginaProductos() {
               <th className="px-4 py-3 font-medium">Ubicación</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-borde">
             {consulta.data.map(function (producto) {
               return (
-                <tr key={producto.id} className="hover:bg-slate-50">
+                <tr key={producto.id} className="hover:bg-fondo">
                   <td className="px-4 py-3">
                     <span className="flex items-center gap-3">
                       <MiniaturaProducto
@@ -160,7 +167,7 @@ export function PaginaProductos() {
                       <span className="flex flex-col gap-1">
                         <Link
                           to={`/productos/${producto.id}`}
-                          className="font-medium text-slate-800 underline-offset-2 hover:underline"
+                          className="font-medium text-texto underline-offset-2 hover:underline"
                         >
                           {producto.nombre}
                         </Link>
@@ -170,13 +177,13 @@ export function PaginaProductos() {
                       </span>
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-slate-600">{producto.codigo}</td>
-                  <td className="px-4 py-3 text-slate-600">{producto.categoria.nombre}</td>
-                  <td className="px-4 py-3 text-right text-slate-800">{textoPrecio(producto)}</td>
-                  <td className="px-4 py-3 text-right text-slate-800">
+                  <td className="px-4 py-3 text-texto-suave">{producto.codigo}</td>
+                  <td className="px-4 py-3 text-texto-suave">{producto.categoria.nombre}</td>
+                  <td className="px-4 py-3 text-right text-texto">{textoPrecio(producto)}</td>
+                  <td className="px-4 py-3 text-right text-texto">
                     {producto.stockDisponibleTotal}
                   </td>
-                  <td className="px-4 py-3 text-slate-600">{textoUbicacion(producto)}</td>
+                  <td className="px-4 py-3 text-texto-suave">{textoUbicacion(producto)}</td>
                 </tr>
               );
             })}
@@ -189,10 +196,10 @@ export function PaginaProductos() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-800">Productos</h1>
+        <h1 className="text-titulo font-bold text-texto">Productos</h1>
         <Link
           to="/productos/nuevo"
-          className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white"
+          className="rounded-md bg-primario px-4 py-2 text-cuerpo-pequeno font-semibold text-on-primario"
         >
           Nuevo producto
         </Link>

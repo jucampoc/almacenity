@@ -1,3 +1,20 @@
+import {
+  ArrowLeftRight,
+  ChartColumn,
+  ClipboardList,
+  FileText,
+  MapPin,
+  PackageOpen,
+  ShieldCheck,
+  Store,
+  Tag,
+  TriangleAlert,
+  Truck,
+  Undo2,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import { createElement, type ComponentType, type ReactElement } from 'react';
 import type { Rol } from '@almacenity/tipos';
 import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
@@ -19,7 +36,10 @@ export interface PaginaSeccion {
 export interface Seccion {
   ruta: string;
   etiqueta: string;
+  etiquetaCorta?: string;
+  icono: LucideIcon;
   roles: Rol[];
+  enBarra?: Rol[];
   paginas?: PaginaSeccion[];
   Contador?: ComponentType;
   publica?: boolean;
@@ -29,6 +49,8 @@ export const SECCIONES: Seccion[] = [
   {
     ruta: '/productos',
     etiqueta: 'Productos',
+    icono: Tag,
+    enBarra: ['encargada'],
     roles: ['encargada'],
     paginas: [
       { elemento: createElement(PaginaProductos) },
@@ -39,12 +61,18 @@ export const SECCIONES: Seccion[] = [
   {
     ruta: '/movimientos',
     etiqueta: 'Entradas y salidas',
+    etiquetaCorta: 'Entradas',
+    icono: ArrowLeftRight,
+    enBarra: ['encargada'],
     roles: ['encargada'],
     paginas: [{ elemento: createElement(PaginaMovimientos) }],
   },
   {
     ruta: '/alertas-stock',
     etiqueta: 'Alertas de stock',
+    etiquetaCorta: 'Alertas',
+    icono: TriangleAlert,
+    enBarra: ['encargada'],
     roles: ['encargada'],
     paginas: [{ elemento: createElement(PaginaAlertas) }],
     Contador: ContadorAlertas,
@@ -52,21 +80,42 @@ export const SECCIONES: Seccion[] = [
   {
     ruta: '/ubicaciones',
     etiqueta: 'Ubicaciones',
+    icono: MapPin,
     roles: ['empacador', 'encargada'],
     paginas: [{ elemento: createElement(PaginaUbicaciones) }],
   },
-  { ruta: '/pedidos', etiqueta: 'Pedidos', roles: ['encargada', 'distribuidor'] },
-  { ruta: '/empaque', etiqueta: 'Por empacar', roles: ['empacador'] },
-  { ruta: '/facturas', etiqueta: 'Facturas', roles: ['encargada'] },
-  { ruta: '/devoluciones', etiqueta: 'Devoluciones', roles: ['encargada'] },
-  { ruta: '/catalogo', etiqueta: 'Catálogo', roles: ['distribuidor', 'cliente'], publica: true },
-  { ruta: '/entregas', etiqueta: 'Entregas', roles: ['distribuidor'] },
-  { ruta: '/cobros', etiqueta: 'Cobros', roles: ['distribuidor'] },
-  { ruta: '/mis-pedidos', etiqueta: 'Mis pedidos', roles: ['cliente'] },
-  { ruta: '/reportes', etiqueta: 'Reportes', roles: ['dueno'] },
+  {
+    ruta: '/pedidos',
+    etiqueta: 'Pedidos',
+    icono: ClipboardList,
+    roles: ['encargada', 'distribuidor'],
+    enBarra: ['encargada'],
+  },
+  { ruta: '/empaque', etiqueta: 'Por empacar', icono: PackageOpen, roles: ['empacador'] },
+  { ruta: '/facturas', etiqueta: 'Facturas', icono: FileText, roles: ['encargada'] },
+  { ruta: '/devoluciones', etiqueta: 'Devoluciones', icono: Undo2, roles: ['encargada'] },
+  {
+    ruta: '/catalogo',
+    etiqueta: 'Catálogo',
+    icono: Store,
+    roles: ['distribuidor', 'cliente'],
+    publica: true,
+  },
+  { ruta: '/entregas', etiqueta: 'Entregas', icono: Truck, roles: ['distribuidor'] },
+  { ruta: '/cobros', etiqueta: 'Cobros', icono: Wallet, roles: ['distribuidor'] },
+  { ruta: '/mis-pedidos', etiqueta: 'Mis pedidos', icono: ClipboardList, roles: ['cliente'] },
+  {
+    ruta: '/reportes',
+    etiqueta: 'Reportes',
+    icono: ChartColumn,
+    roles: ['dueno'],
+    enBarra: ['dueno'],
+  },
   {
     ruta: '/usuarios',
     etiqueta: 'Usuarios',
+    icono: Users,
+    enBarra: ['dueno'],
     roles: ['dueno'],
     paginas: [
       { elemento: createElement(PaginaUsuarios) },
@@ -74,7 +123,13 @@ export const SECCIONES: Seccion[] = [
       { ruta: ':id', elemento: createElement(PaginaEditarUsuario) },
     ],
   },
-  { ruta: '/auditoria', etiqueta: 'Auditoría', roles: ['dueno'] },
+  {
+    ruta: '/auditoria',
+    etiqueta: 'Auditoría',
+    icono: ShieldCheck,
+    roles: ['dueno'],
+    enBarra: ['dueno'],
+  },
 ];
 
 export function seccionesPorRol(rol: Rol): Seccion[] {
@@ -84,4 +139,26 @@ export function seccionesPorRol(rol: Rol): Seccion[] {
   return SECCIONES.filter(function (seccion) {
     return seccion.roles.includes(rol);
   });
+}
+
+const MAXIMO_EN_BARRA = 5;
+
+export interface SeccionesBarra {
+  enBarra: Seccion[];
+  enMas: Seccion[];
+}
+
+export function seccionesDeBarra(rol: Rol): SeccionesBarra {
+  const secciones = seccionesPorRol(rol);
+  if (secciones.length <= MAXIMO_EN_BARRA) {
+    return { enBarra: secciones, enMas: [] };
+  }
+  return {
+    enBarra: secciones.filter(function (seccion) {
+      return seccion.enBarra?.includes(rol);
+    }),
+    enMas: secciones.filter(function (seccion) {
+      return !seccion.enBarra?.includes(rol);
+    }),
+  };
 }

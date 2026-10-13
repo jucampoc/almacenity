@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -7,8 +8,18 @@ import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
 import { DisenoAplicacion } from './DisenoAplicacion';
 
 const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
+const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Marta', rol: 'encargada' };
 
-function renderizar(sesion: ValorSesion) {
+function renderizar(sesion: ValorSesion, ruta = '/pedidos') {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async function () {
+      return new Response(JSON.stringify({ total: 0 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }),
+  );
   const enrutador = createMemoryRouter(
     [
       {
@@ -29,12 +40,15 @@ function renderizar(sesion: ValorSesion) {
         ],
       },
     ],
-    { initialEntries: ['/pedidos'] },
+    { initialEntries: [ruta] },
   );
+  const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <ContextoSesion value={sesion}>
-      <RouterProvider router={enrutador} />
-    </ContextoSesion>,
+    <QueryClientProvider client={clienteConsultas}>
+      <ContextoSesion value={sesion}>
+        <RouterProvider router={enrutador} />
+      </ContextoSesion>
+    </QueryClientProvider>,
   );
 }
 
@@ -46,49 +60,55 @@ function nombresDeEnlaces(contenedor: HTMLElement): string[] {
     });
 }
 
+afterEach(function () {
+  vi.unstubAllGlobals();
+});
+
 describe('DisenoAplicacion', function () {
-  it('muestra solo las secciones del rol y resalta la activa', function () {
+  it('muestra solo las secciones del rol en el menú lateral y en la barra, y resalta la activa', function () {
     renderizar(crearSesion({ usuario: DISTRIBUIDOR }));
 
-    const navegacion = screen.getByRole('navigation', { name: 'Secciones' });
-    expect(nombresDeEnlaces(navegacion)).toEqual(['Pedidos', 'Catálogo', 'Entregas', 'Cobros']);
-    expect(within(navegacion).getByRole('link', { name: 'Pedidos' })).toHaveAttribute(
+    const [menuLateral, barra] = screen.getAllByRole('navigation', { name: 'Secciones' });
+    expect(nombresDeEnlaces(menuLateral)).toEqual(['Pedidos', 'Catálogo', 'Entregas', 'Cobros']);
+    expect(nombresDeEnlaces(barra)).toEqual(['Pedidos', 'Catálogo', 'Entregas', 'Cobros']);
+    expect(within(barra).getByRole('link', { name: 'Pedidos' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(screen.getByText('Distribuidor', { selector: 'p.text-slate-500' })).toBeInTheDocument();
+    expect(within(barra).queryByRole('button', { name: 'Más' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Distribuidor').length).toBeGreaterThan(0);
     expect(screen.getByText('Contenido')).toBeInTheDocument();
   });
 
-  it('el botón de menú alterna aria-expanded y el panel se cierra al elegir una sección', async function () {
+  it('con más de cinco secciones la barra muestra las de uso diario y el resto en Más', async function () {
     const usuario = userEvent.setup();
-    renderizar(crearSesion({ usuario: DISTRIBUIDOR }));
-    const botonMenu = screen.getByRole('button', { name: 'Menú' });
+    renderizar(crearSesion({ usuario: ENCARGADA }), '/facturas');
 
-    expect(botonMenu).toHaveAttribute('aria-expanded', 'false');
-    expect(botonMenu).toHaveAttribute('aria-controls', 'menu-movil');
-    expect(screen.getAllByRole('navigation', { name: 'Secciones' })).toHaveLength(1);
+    const barra = screen.getAllByRole('navigation', { name: 'Secciones' })[1];
+    expect(nombresDeEnlaces(barra)).toEqual(['Productos', 'Entradas', 'Alertas', 'Pedidos']);
+    const botonMas = within(barra).getByRole('button', { name: 'Más' });
+    expect(botonMas).toHaveAttribute('aria-expanded', 'false');
 
-    await usuario.click(botonMenu);
+    await usuario.click(botonMas);
 
-    expect(botonMenu).toHaveAttribute('aria-expanded', 'true');
-    const navegaciones = screen.getAllByRole('navigation', { name: 'Secciones' });
-    expect(navegaciones).toHaveLength(2);
+    expect(botonMas).toHaveAttribute('aria-expanded', 'true');
+    const panel = screen.getByRole('navigation', { name: 'Más secciones' });
+    expect(nombresDeEnlaces(panel)).toEqual(['Ubicaciones', 'Facturas', 'Devoluciones']);
 
-    await usuario.click(within(navegaciones[0]).getByRole('link', { name: 'Cobros' }));
+    await usuario.click(within(panel).getByRole('link', { name: 'Ubicaciones' }));
 
-    expect(botonMenu).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('navigation', { name: 'Más secciones' })).not.toBeInTheDocument();
+    expect(botonMas).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('el panel se cierra al tocar fuera', async function () {
+  it('el panel de Más se cierra al tocar fuera', async function () {
     const usuario = userEvent.setup();
-    renderizar(crearSesion({ usuario: DISTRIBUIDOR }));
-    const botonMenu = screen.getByRole('button', { name: 'Menú' });
+    renderizar(crearSesion({ usuario: ENCARGADA }));
 
-    await usuario.click(botonMenu);
-    await usuario.click(screen.getByRole('button', { name: 'Cerrar menú' }));
+    await usuario.click(screen.getByRole('button', { name: 'Más' }));
+    await usuario.click(screen.getByRole('button', { name: 'Cerrar más secciones' }));
 
-    expect(botonMenu).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('navigation', { name: 'Más secciones' })).not.toBeInTheDocument();
   });
 
   it('cerrar sesión llama a cerrarSesion y lleva a /iniciar-sesion', async function () {
@@ -99,5 +119,14 @@ describe('DisenoAplicacion', function () {
 
     expect(cerrarSesion).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Pantalla de inicio de sesión')).toBeInTheDocument();
+  });
+
+  it('en el celular se sale con el botón Salir del encabezado', async function () {
+    const cerrarSesion = vi.fn();
+    renderizar(crearSesion({ usuario: DISTRIBUIDOR, cerrarSesion }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Salir' }));
+
+    expect(cerrarSesion).toHaveBeenCalledTimes(1);
   });
 });

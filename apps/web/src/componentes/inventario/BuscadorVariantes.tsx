@@ -131,25 +131,27 @@ export function BuscadorVariantes({
         }}
         className={CLASES_CONTROL}
       />
-      <p aria-live="polite" className="text-xs text-slate-500">
+      <p aria-live="polite" className="text-cuerpo-pequeno text-texto-suave">
         {anuncio}
       </p>
       {cargandoDetalle && (
-        <p role="status" className="text-sm text-slate-500">
+        <p role="status" className="text-cuerpo-pequeno text-texto-suave">
           Cargando producto…
         </p>
       )}
       <ErroresApi error={errorDetalle} />
       {productoAbierto ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-slate-200 p-2">
+        <div className="flex flex-col gap-2 rounded-md border border-borde p-2">
           <div className="flex items-center justify-between gap-2 px-1">
-            <span className="text-sm font-medium text-slate-800">{productoAbierto.nombre}</span>
+            <span className="text-cuerpo-pequeno font-medium text-texto">
+              {productoAbierto.nombre}
+            </span>
             <button
               type="button"
               onClick={function () {
                 asignarProductoAbierto(null);
               }}
-              className="text-sm text-slate-600 underline"
+              className="text-cuerpo-pequeno text-texto-suave underline"
             >
               Volver a los resultados
             </button>
@@ -163,15 +165,17 @@ export function BuscadorVariantes({
                     onClick={function () {
                       entregar(productoAbierto, variante);
                     }}
-                    className="flex w-full justify-between gap-3 rounded-md px-3 py-2 text-left hover:bg-slate-100 focus:bg-slate-100"
+                    className="flex w-full justify-between gap-3 rounded-sm px-3 py-2 text-left hover:bg-fondo focus:bg-fondo"
                   >
-                    <span className="flex items-center gap-2 text-slate-800">
+                    <span className="flex items-center gap-2 text-texto">
                       {variante.nombre}
                       {!(productoAbierto.activo && variante.activo) && (
                         <Etiqueta variante="neutra">Inactivo</Etiqueta>
                       )}
                     </span>
-                    <span className="text-sm text-slate-500">Stock: {variante.stockActual}</span>
+                    <span className="text-cuerpo-pequeno text-texto-suave">
+                      Stock: {variante.stockActual}
+                    </span>
                   </button>
                 </li>
               );
@@ -190,7 +194,7 @@ export function BuscadorVariantes({
                     onClick={function () {
                       void elegirProducto(producto);
                     }}
-                    className="flex w-full items-center gap-3 rounded-md border border-slate-200 bg-white px-2 py-2 text-left hover:bg-slate-50 focus:bg-slate-50 disabled:opacity-60"
+                    className="flex w-full items-center gap-3 rounded-sm border border-borde bg-superficie px-2 py-2 text-left hover:bg-fondo focus:bg-fondo disabled:opacity-60"
                   >
                     <MiniaturaProducto
                       foto={producto.fotoPrincipal}
@@ -198,13 +202,13 @@ export function BuscadorVariantes({
                       tamano="pequena"
                     />
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-slate-800">{producto.nombre}</span>
-                      <span className="flex items-center gap-2 text-xs text-slate-500">
+                      <span className="truncate text-texto">{producto.nombre}</span>
+                      <span className="flex items-center gap-2 text-cuerpo-pequeno text-texto-suave">
                         {producto.codigo}
                         {!producto.activo && <Etiqueta variante="neutra">Inactivo</Etiqueta>}
                       </span>
                     </span>
-                    <span className="text-sm text-slate-600">
+                    <span className="text-cuerpo-pequeno text-texto-suave">
                       Disponible: {producto.stockDisponibleTotal}
                     </span>
                   </button>

@@ -86,7 +86,7 @@ function Panel({ numero }: PropiedadesPanel) {
   return (
     <section
       aria-label="Enviar pedido por WhatsApp"
-      className="flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50/40 p-3"
+      className="flex flex-col gap-3 rounded-md border border-exito bg-exito-suave p-3"
     >
       <div className="flex flex-col gap-1">
         <label htmlFor={idNombre} className={CLASES_ETIQUETA}>
@@ -115,7 +115,10 @@ function Panel({ numero }: PropiedadesPanel) {
         {preparando ? 'Preparando…' : 'Preparar mensaje'}
       </button>
       {cambios.length > 0 && (
-        <div role="status" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div
+          role="status"
+          className="rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo-pequeno text-advertencia-texto"
+        >
           <p className="font-medium">Actualizamos tu carrito:</p>
           <ul className="list-disc pl-5">
             {cambios.map(function (cambio) {
@@ -131,7 +134,7 @@ function Panel({ numero }: PropiedadesPanel) {
         <div className="flex flex-col gap-3">
           <pre
             aria-label="Vista previa del mensaje"
-            className="whitespace-pre-wrap break-words rounded-lg bg-white p-3 font-sans text-sm text-slate-800"
+            className="whitespace-pre-wrap break-words rounded-md bg-superficie p-3 font-sans text-cuerpo-pequeno text-texto"
           >
             {vigente.mensaje}
           </pre>
@@ -140,7 +143,7 @@ function Panel({ numero }: PropiedadesPanel) {
               href={enlaceWhatsApp(numero, vigente.mensaje)}
               target="_blank"
               rel="noopener noreferrer"
-              className={`${CLASES_BOTON_PRINCIPAL} bg-emerald-700 text-center`}
+              className={`${CLASES_BOTON_PRINCIPAL} bg-exito-texto text-center`}
             >
               Abrir WhatsApp
             </a>
@@ -169,7 +172,7 @@ function Panel({ numero }: PropiedadesPanel) {
           )}
         </div>
       )}
-      <p className="text-xs text-slate-600">
+      <p className="text-cuerpo-pequeno text-texto-suave">
         Este mensaje no reserva los productos. Para reservarlos, crea tu cuenta o inicia sesión.
       </p>
     </section>

@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
+import {
+  CLASES_BOTON_PELIGRO,
+  CLASES_BOTON_SECUNDARIO,
+} from '../../componentes/formulario/estilos';
 
 interface PropiedadesDescarteBorrador {
   mensaje: string;
@@ -27,9 +30,9 @@ export function DescarteBorrador({ mensaje, alDescartar }: PropiedadesDescarteBo
     <div
       role="alertdialog"
       aria-labelledby="mensaje-descartar"
-      className="flex basis-full flex-col gap-3 rounded-lg bg-amber-50 p-4"
+      className="flex basis-full flex-col gap-3 rounded-lg border border-borde bg-superficie-elevada p-4 shadow-dialogo"
     >
-      <p id="mensaje-descartar" className="text-sm text-amber-900">
+      <p id="mensaje-descartar" className="text-cuerpo text-texto">
         {mensaje}
       </p>
       <div className="flex gap-3">
@@ -39,7 +42,7 @@ export function DescarteBorrador({ mensaje, alDescartar }: PropiedadesDescarteBo
             asignarConfirmando(false);
             alDescartar();
           }}
-          className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white"
+          className={CLASES_BOTON_PELIGRO}
         >
           Confirmar descarte
         </button>

@@ -10,6 +10,7 @@ import {
 } from '../../api/inventario';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
+  CLASES_BOTON_PELIGRO,
   CLASES_BOTON_PRINCIPAL,
   CLASES_BOTON_SECUNDARIO,
   CLASES_CONTROL,
@@ -67,7 +68,7 @@ function CampoConSugerencias({
         })}
       </datalist>
       {error && (
-        <p id={`${id}-error`} className="text-xs text-red-700">
+        <p id={`${id}-error`} className="text-cuerpo-pequeno text-error-texto">
           {error}
         </p>
       )}
@@ -145,9 +146,9 @@ export function AsignarUbicacion({
       onSubmit={guardar}
       noValidate
       aria-labelledby={idPanel}
-      className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3"
+      className="flex flex-col gap-3 rounded-md border border-borde bg-fondo p-3"
     >
-      <h3 id={idPanel} className="font-semibold text-slate-800">
+      <h3 id={idPanel} className="font-semibold text-texto">
         Ubicación de {producto.nombre}
       </h3>
       {ultima && (
@@ -157,7 +158,7 @@ export function AsignarUbicacion({
           onClick={function () {
             asignacion.mutate(ultima);
           }}
-          className="rounded-lg bg-emerald-700 px-4 py-4 text-lg font-semibold text-white disabled:opacity-60"
+          className={`${CLASES_BOTON_PRINCIPAL} w-full`}
         >
           Usar {textoUbicacion(ultima)}
         </button>
@@ -194,9 +195,9 @@ export function AsignarUbicacion({
           <div
             role="alertdialog"
             aria-labelledby={`${idPanel}-quitar`}
-            className="flex flex-col gap-3 rounded-lg bg-amber-50 p-3"
+            className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie-elevada p-4 shadow-dialogo"
           >
-            <p id={`${idPanel}-quitar`} className="text-sm text-amber-900">
+            <p id={`${idPanel}-quitar`} className="text-cuerpo text-texto">
               {producto.nombre} quedará sin ubicación.
             </p>
             <div className="flex flex-wrap gap-3">
@@ -206,7 +207,7 @@ export function AsignarUbicacion({
                 onClick={function () {
                   quitada.mutate();
                 }}
-                className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                className={CLASES_BOTON_PELIGRO}
               >
                 Confirmar
               </button>
@@ -227,7 +228,7 @@ export function AsignarUbicacion({
             onClick={function () {
               asignarConfirmandoQuitar(true);
             }}
-            className="self-start text-sm font-medium text-red-700 underline"
+            className="-ml-2 inline-flex min-h-10 items-center gap-2 self-start rounded-sm px-2 text-boton text-error-texto hover:underline"
           >
             Quitar ubicación
           </button>

@@ -133,9 +133,9 @@ describe('PaginaAlertas', function () {
     renderizar();
 
     const olla = await screen.findByRole('listitem', { name: 'Olla de aluminio 20 cm' });
-    expect(within(olla).getByText('Agotado')).toHaveClass('bg-red-100');
+    expect(within(olla).getByText('Agotado')).toHaveClass('bg-error-suave');
     const trapero = screen.getByRole('listitem', { name: 'Trapero de algodón' });
-    expect(within(trapero).getByText('Bajo mínimo')).toHaveClass('bg-amber-100');
+    expect(within(trapero).getByText('Bajo mínimo')).toHaveClass('bg-advertencia-suave');
     const barra = within(trapero).getByRole('progressbar', {
       name: 'Disponible de Trapero de algodón',
     });

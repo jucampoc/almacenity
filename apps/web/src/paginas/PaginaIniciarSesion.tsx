@@ -40,9 +40,11 @@ export function PaginaIniciarSesion() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-sm">
-        <h1 className="mb-6 text-center text-3xl font-bold text-slate-800">Almacenity</h1>
+    <main className="flex min-h-dvh items-center justify-center bg-fondo px-4">
+      <div className="w-full max-w-sm rounded-lg bg-superficie p-6 border border-borde">
+        <h1 className="mb-6 flex justify-center">
+          <img src="/logo-completo.webp" alt="Almacenity" width={200} height={159} />
+        </h1>
         <form
           className="flex flex-col gap-4"
           onSubmit={function (evento) {
@@ -77,19 +79,19 @@ export function PaginaIniciarSesion() {
             {enviando ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
-        <p className="mt-6 text-center text-sm text-slate-600">
+        <p className="mt-6 text-center text-cuerpo-pequeno text-texto-suave">
           ¿No tienes cuenta?{' '}
           <Link
             to="/registro"
             state={estado ? { origen: estado.origen } : undefined}
-            className="font-medium text-slate-700 underline"
+            className="font-semibold text-texto-primario underline"
           >
             Créala
           </Link>
         </p>
         <Link
           to="/catalogo"
-          className="mt-3 block text-center text-sm font-medium text-slate-700 underline"
+          className="mt-3 block text-center text-cuerpo font-semibold text-texto-primario underline"
         >
           Ver el catálogo sin iniciar sesión
         </Link>

@@ -13,6 +13,7 @@ import { Etiqueta } from '../../componentes/Etiqueta';
 import { CampoSelector } from '../../componentes/formulario/CampoSelector';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
+  CLASES_BOTON_PELIGRO,
   CLASES_BOTON_PRINCIPAL,
   CLASES_BOTON_SECUNDARIO,
 } from '../../componentes/formulario/estilos';
@@ -75,21 +76,21 @@ function FotoAmpliada({ foto, descripcion, alCerrar }: PropiedadesFotoAmpliada) 
         tabIndex={-1}
         aria-label="Cerrar foto"
         onClick={alCerrar}
-        className="absolute inset-0 bg-black/80"
+        className="absolute inset-0 bg-texto/80"
       />
       <div className="relative flex max-h-full max-w-4xl flex-col items-end gap-2">
         <button
           ref={botonCerrar}
           type="button"
           onClick={alCerrar}
-          className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-800"
+          className="rounded-md bg-superficie px-3 py-1.5 text-cuerpo-pequeno font-medium text-texto"
         >
           Cerrar
         </button>
         <img
           src={foto.url}
           alt={descripcion}
-          className="max-h-[80dvh] w-auto rounded-lg object-contain"
+          className="max-h-[80dvh] w-auto rounded-md object-contain"
         />
       </div>
     </div>
@@ -214,13 +215,13 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
   return (
     <section
       aria-labelledby="titulo-fotos"
-      className="flex flex-col gap-4 rounded-xl bg-white p-4 shadow-sm md:p-6"
+      className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="titulo-fotos" className="text-lg font-semibold text-slate-800">
+        <h2 id="titulo-fotos" className="text-cuerpo-destacado font-semibold text-texto">
           Fotos
         </h2>
-        <span className="text-sm text-slate-500">
+        <span className="text-cuerpo-pequeno text-texto-suave">
           {fotos.length} de {MAXIMO_FOTOS} fotos
         </span>
       </div>
@@ -271,7 +272,10 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
       </div>
 
       {descartes.length > 0 && (
-        <ul role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <ul
+          role="alert"
+          className="rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo-pequeno text-advertencia-texto"
+        >
           {descartes.map(function (mensaje) {
             return <li key={mensaje}>{mensaje}</li>;
           })}
@@ -279,18 +283,18 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
       )}
 
       {subidas.length > 0 && (
-        <ul aria-label="Subidas" className="flex flex-col gap-1 text-sm">
+        <ul aria-label="Subidas" className="flex flex-col gap-1 text-cuerpo-pequeno">
           {subidas.map(function (subida) {
             return (
               <li key={subida.clave} className="flex justify-between gap-3">
-                <span className="truncate text-slate-700">{subida.nombre}</span>
+                <span className="truncate text-texto">{subida.nombre}</span>
                 <span
                   className={
                     subida.estado === 'error'
-                      ? 'text-red-700'
+                      ? 'text-error-texto'
                       : subida.estado === 'lista'
-                        ? 'text-emerald-700'
-                        : 'text-slate-500'
+                        ? 'text-exito-texto'
+                        : 'text-texto-suave'
                   }
                 >
                   {subida.estado === 'error'
@@ -316,7 +320,7 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
               <li
                 key={foto.id}
                 aria-label={descripcion}
-                className="flex flex-col gap-2 rounded-lg border border-slate-200 p-2"
+                className="flex flex-col gap-2 rounded-md border border-borde p-2"
               >
                 <button
                   type="button"
@@ -324,7 +328,7 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
                   onClick={function () {
                     asignarIdFotoAmpliada(foto.id);
                   }}
-                  className="overflow-hidden rounded-md bg-slate-100"
+                  className="overflow-hidden rounded-sm bg-fondo"
                 >
                   <img
                     src={foto.urlMiniatura}
@@ -338,8 +342,8 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
                   {variante && <Etiqueta variante="neutra">{variante}</Etiqueta>}
                 </div>
                 {confirmandoEliminar === foto.id ? (
-                  <div className="flex flex-col gap-2 rounded-md bg-red-50 p-2 text-sm">
-                    <span className="text-red-800">¿Eliminar esta foto?</span>
+                  <div className="flex flex-col gap-2 rounded-sm bg-error-suave p-2 text-cuerpo-pequeno">
+                    <span className="text-error-texto">¿Eliminar esta foto?</span>
                     <div className="flex gap-2">
                       <button
                         type="button"
@@ -347,7 +351,7 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
                         onClick={function () {
                           mutacionEliminar.mutate(foto.id);
                         }}
-                        className="rounded-md bg-red-700 px-2 py-1 font-medium text-white disabled:opacity-60"
+                        className={CLASES_BOTON_PELIGRO}
                       >
                         Confirmar
                       </button>
@@ -356,14 +360,14 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
                         onClick={function () {
                           asignarConfirmandoEliminar(null);
                         }}
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1 font-medium text-slate-700"
+                        className={CLASES_BOTON_SECUNDARIO}
                       >
                         Cancelar
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="flex flex-wrap gap-2 text-sm">
+                  <div className="flex flex-wrap gap-2 text-cuerpo-pequeno">
                     {!foto.principal && (
                       <button
                         type="button"
@@ -371,7 +375,7 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
                         onClick={function () {
                           mutacionPrincipal.mutate(foto.id);
                         }}
-                        className={`${CLASES_BOTON_SECUNDARIO} px-2 py-1 text-sm`}
+                        className={`${CLASES_BOTON_SECUNDARIO} px-2 py-1 text-cuerpo-pequeno`}
                       >
                         Hacer principal
                       </button>
@@ -381,7 +385,7 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
                       onClick={function () {
                         asignarConfirmandoEliminar(foto.id);
                       }}
-                      className="rounded-lg border border-red-200 bg-white px-2 py-1 font-medium text-red-700"
+                      className="rounded-md border border-error bg-superficie px-2 py-1 font-medium text-error-texto"
                     >
                       Eliminar
                     </button>

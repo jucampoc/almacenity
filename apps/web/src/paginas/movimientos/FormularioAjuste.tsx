@@ -60,13 +60,13 @@ function diferencia(linea: LineaFormulario): number | null {
 
 function Diferencia({ valor }: { valor: number | null }) {
   if (valor === null) {
-    return <span className="text-slate-400">—</span>;
+    return <span className="text-texto-deshabilitado">—</span>;
   }
   if (valor === 0) {
-    return <span className="text-slate-500">Sin diferencia</span>;
+    return <span className="text-texto-suave">Sin diferencia</span>;
   }
   return (
-    <span className={`font-semibold ${valor > 0 ? 'text-emerald-700' : 'text-red-700'}`}>
+    <span className={`font-semibold ${valor > 0 ? 'text-exito-texto' : 'text-error-texto'}`}>
       {formatearDiferencia(valor)}
     </span>
   );
@@ -120,7 +120,7 @@ export function FormularioAjuste() {
   return (
     <form
       onSubmit={enviar}
-      className="flex flex-col gap-4 rounded-xl bg-white p-4 shadow-sm md:p-6"
+      className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
       <BuscadorVariantes
         incluirInactivos
@@ -129,7 +129,10 @@ export function FormularioAjuste() {
         }}
       />
       {formulario.avisoDuplicado && (
-        <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p
+          role="status"
+          className="rounded-md bg-advertencia-suave px-3 py-2 text-cuerpo-pequeno text-advertencia-texto"
+        >
           {formulario.avisoDuplicado}
         </p>
       )}
@@ -140,7 +143,7 @@ export function FormularioAjuste() {
         <div className="flex flex-col gap-2">
           <div
             aria-hidden="true"
-            className="hidden gap-3 px-3 text-xs font-medium uppercase text-slate-500 md:grid md:grid-cols-[2fr_6rem_7rem_8rem_5rem]"
+            className="hidden gap-3 px-3 text-cuerpo-pequeno font-medium uppercase text-texto-suave md:grid md:grid-cols-[2fr_6rem_7rem_8rem_5rem]"
           >
             <span>Producto</span>
             <span className="text-right">En sistema</span>
@@ -155,24 +158,26 @@ export function FormularioAjuste() {
                 <li
                   key={linea.varianteId}
                   aria-label={nombre}
-                  className="grid gap-3 rounded-lg border border-slate-200 p-3 md:grid-cols-[2fr_6rem_7rem_8rem_5rem] md:items-start"
+                  className="grid gap-3 rounded-md border border-borde p-3 md:grid-cols-[2fr_6rem_7rem_8rem_5rem] md:items-start"
                 >
                   <div className="flex flex-col gap-1">
-                    <span className="flex flex-wrap items-center gap-2 font-medium text-slate-800">
+                    <span className="flex flex-wrap items-center gap-2 font-medium text-texto">
                       {linea.producto.nombre}
                       {!linea.activo && <Etiqueta variante="neutra">Inactivo</Etiqueta>}
                     </span>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-cuerpo-pequeno text-texto-suave">
                       {linea.producto.codigo}
                       {linea.variante ? ` · ${linea.variante}` : ''}
                     </span>
                     {!linea.activo && (
-                      <span className="text-xs text-amber-800">Solo se puede ajustar a 0</span>
+                      <span className="text-cuerpo-pequeno text-advertencia-texto">
+                        Solo se puede ajustar a 0
+                      </span>
                     )}
                   </div>
-                  <div className="flex justify-between text-sm md:block md:pt-2 md:text-right">
-                    <span className="text-slate-500 md:hidden">En sistema</span>
-                    <span className="text-slate-800">{linea.stockActual}</span>
+                  <div className="flex justify-between text-cuerpo-pequeno md:block md:pt-2 md:text-right">
+                    <span className="text-texto-suave md:hidden">En sistema</span>
+                    <span className="text-texto">{linea.stockActual}</span>
                   </div>
                   <CampoEntero
                     id={`contado-${linea.varianteId}`}
@@ -186,9 +191,9 @@ export function FormularioAjuste() {
                   />
                   <div
                     aria-label={`Diferencia de ${nombre}`}
-                    className="flex justify-between text-sm md:block md:pt-2 md:text-right"
+                    className="flex justify-between text-cuerpo-pequeno md:block md:pt-2 md:text-right"
                   >
-                    <span className="text-slate-500 md:hidden">Diferencia</span>
+                    <span className="text-texto-suave md:hidden">Diferencia</span>
                     <Diferencia valor={diferencia(linea)} />
                   </div>
                   <button
@@ -197,7 +202,7 @@ export function FormularioAjuste() {
                     onClick={function () {
                       formulario.quitar(linea.varianteId);
                     }}
-                    className={`${CLASES_BOTON_SECUNDARIO} px-3 py-2 text-sm`}
+                    className={`${CLASES_BOTON_SECUNDARIO} px-3 py-2 text-cuerpo-pequeno`}
                   >
                     Quitar
                   </button>
@@ -205,7 +210,7 @@ export function FormularioAjuste() {
               );
             })}
           </ul>
-          <p className="text-xs text-slate-500">
+          <p className="text-cuerpo-pequeno text-texto-suave">
             El sistema recalcula la diferencia al guardar con el stock de ese momento.
           </p>
         </div>

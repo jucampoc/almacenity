@@ -16,18 +16,21 @@ export function ResumenLineas({
   valor,
 }: PropiedadesResumenLineas) {
   return (
-    <dl aria-label={etiqueta} className="grid grid-cols-3 gap-3 rounded-lg bg-slate-50 p-3 text-sm">
+    <dl
+      aria-label={etiqueta}
+      className="grid grid-cols-3 gap-3 rounded-md bg-fondo p-3 text-cuerpo-pequeno"
+    >
       <div>
-        <dt className="text-slate-500">Líneas</dt>
-        <dd className="font-semibold text-slate-800">{lineas}</dd>
+        <dt className="text-texto-suave">Líneas</dt>
+        <dd className="font-semibold text-texto">{lineas}</dd>
       </div>
       <div>
-        <dt className="text-slate-500">Unidades</dt>
-        <dd className="font-semibold text-slate-800">{unidades}</dd>
+        <dt className="text-texto-suave">Unidades</dt>
+        <dd className="font-semibold text-texto">{unidades}</dd>
       </div>
       <div>
-        <dt className="text-slate-500">{etiquetaValor}</dt>
-        <dd className="font-semibold text-slate-800">{formatearPesos(valor)}</dd>
+        <dt className="text-texto-suave">{etiquetaValor}</dt>
+        <dd className="font-semibold text-texto">{formatearPesos(valor)}</dd>
       </div>
     </dl>
   );

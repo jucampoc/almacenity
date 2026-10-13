@@ -1,3 +1,4 @@
+import { PackageX, TriangleAlert } from 'lucide-react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
@@ -91,7 +92,7 @@ function EditarMinimo({ alerta, alGuardar, alCancelar }: PropiedadesEditarMinimo
   }
 
   return (
-    <form onSubmit={guardar} noValidate className="flex flex-col gap-2 rounded-lg bg-slate-50 p-3">
+    <form onSubmit={guardar} noValidate className="flex flex-col gap-2 rounded-md bg-fondo p-3">
       <label htmlFor={idCampo} className={CLASES_ETIQUETA}>
         Stock mínimo de {nombreAlerta(alerta)}
       </label>
@@ -108,7 +109,7 @@ function EditarMinimo({ alerta, alGuardar, alCancelar }: PropiedadesEditarMinimo
         className={CLASES_CONTROL}
       />
       {error && (
-        <p id={`${idCampo}-error`} className="text-xs text-red-700">
+        <p id={`${idCampo}-error`} className="text-cuerpo-pequeno text-error-texto">
           {error}
         </p>
       )}
@@ -117,14 +118,14 @@ function EditarMinimo({ alerta, alGuardar, alCancelar }: PropiedadesEditarMinimo
         <button
           type="submit"
           disabled={mutacion.isPending}
-          className={`${CLASES_BOTON_PRINCIPAL} py-2 text-sm`}
+          className={`${CLASES_BOTON_PRINCIPAL} py-2 text-cuerpo-pequeno`}
         >
           {mutacion.isPending ? 'Guardando…' : 'Guardar'}
         </button>
         <button
           type="button"
           onClick={alCancelar}
-          className={`${CLASES_BOTON_SECUNDARIO} py-2 text-sm`}
+          className={`${CLASES_BOTON_SECUNDARIO} py-2 text-cuerpo-pequeno`}
         >
           Cancelar
         </button>
@@ -146,7 +147,10 @@ function TarjetaAlerta({ alerta, alReponer, alActualizarMinimo }: PropiedadesTar
   const porcentaje = Math.min(100, Math.round((disponible / alerta.stockMinimo) * 100));
 
   return (
-    <li aria-label={nombre} className="flex flex-col gap-3 rounded-xl bg-white p-4 shadow-sm">
+    <li
+      aria-label={nombre}
+      className="flex flex-col gap-3 rounded-lg bg-superficie p-4 border border-borde"
+    >
       <div className="flex items-start gap-3">
         <MiniaturaProducto
           foto={alerta.producto.fotoPrincipal}
@@ -154,9 +158,11 @@ function TarjetaAlerta({ alerta, alReponer, alActualizarMinimo }: PropiedadesTar
           tamano="mediana"
         />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="font-semibold text-slate-800">{alerta.producto.nombre}</span>
-          {alerta.variante && <span className="text-sm text-slate-700">{alerta.variante}</span>}
-          <span className="text-xs text-slate-500">
+          <span className="font-semibold text-texto">{alerta.producto.nombre}</span>
+          {alerta.variante && (
+            <span className="text-cuerpo-pequeno text-texto">{alerta.variante}</span>
+          )}
+          <span className="text-cuerpo-pequeno text-texto-suave">
             {alerta.producto.codigo} ·{' '}
             {alerta.producto.ubicacion
               ? `${alerta.producto.ubicacion.cuarto} · ${alerta.producto.ubicacion.caja}`
@@ -164,9 +170,14 @@ function TarjetaAlerta({ alerta, alReponer, alActualizarMinimo }: PropiedadesTar
           </span>
         </div>
         {alerta.agotado ? (
-          <Etiqueta variante="peligro">Agotado</Etiqueta>
+          <Etiqueta variante="peligro" icono={PackageX}>
+            {' '}
+            Agotado{' '}
+          </Etiqueta>
         ) : (
-          <Etiqueta variante="advertencia">Bajo mínimo</Etiqueta>
+          <Etiqueta variante="advertencia" icono={TriangleAlert}>
+            Bajo mínimo
+          </Etiqueta>
         )}
       </div>
 
@@ -177,25 +188,25 @@ function TarjetaAlerta({ alerta, alReponer, alActualizarMinimo }: PropiedadesTar
           aria-valuenow={disponible}
           aria-valuemin={0}
           aria-valuemax={alerta.stockMinimo}
-          className="h-2 overflow-hidden rounded-full bg-slate-200"
+          className="h-2 overflow-hidden rounded-full bg-borde"
         >
           <div
-            className={`h-full ${alerta.agotado ? 'bg-red-600' : 'bg-amber-500'}`}
+            className={`h-full ${alerta.agotado ? 'bg-peligro' : 'bg-advertencia'}`}
             style={{ width: `${porcentaje}%` }}
           />
         </div>
-        <div className="flex flex-wrap justify-between gap-x-3 text-sm">
-          <span className="text-slate-700">
+        <div className="flex flex-wrap justify-between gap-x-3 text-cuerpo-pequeno">
+          <span className="text-texto">
             Disponible {alerta.stockDisponible} de {alerta.stockMinimo}
           </span>
-          <span className="font-medium text-slate-800">Faltan {alerta.faltante}</span>
+          <span className="font-medium text-texto">Faltan {alerta.faltante}</span>
         </div>
         {alerta.stockReservado > 0 && (
-          <span className="text-xs text-slate-500">
+          <span className="text-cuerpo-pequeno text-texto-suave">
             {alerta.stockReservado} reservadas para pedidos
           </span>
         )}
-        <span className="text-sm text-slate-600">
+        <span className="text-cuerpo-pequeno text-texto-suave">
           Reponer cuesta aprox. {formatearPesos(alerta.valorReposicion)}
         </span>
       </div>
@@ -219,7 +230,7 @@ function TarjetaAlerta({ alerta, alReponer, alActualizarMinimo }: PropiedadesTar
               alReponer([alerta]);
             }}
             aria-label={`Reponer ${nombre}`}
-            className={`${CLASES_BOTON_PRINCIPAL} flex-1 py-2 text-sm`}
+            className={`${CLASES_BOTON_PRINCIPAL} flex-1 py-2 text-cuerpo-pequeno`}
           >
             Reponer
           </button>
@@ -229,7 +240,7 @@ function TarjetaAlerta({ alerta, alReponer, alActualizarMinimo }: PropiedadesTar
               asignarEditando(true);
             }}
             aria-label={`Editar mínimo de ${nombre}`}
-            className={`${CLASES_BOTON_SECUNDARIO} flex-1 py-2 text-sm`}
+            className={`${CLASES_BOTON_SECUNDARIO} flex-1 py-2 text-cuerpo-pequeno`}
           >
             Editar mínimo
           </button>
@@ -279,7 +290,7 @@ export function PaginaAlertas() {
   let contenido;
   if (consulta.isPending) {
     contenido = (
-      <p role="status" className="text-slate-500">
+      <p role="status" className="text-texto-suave">
         Cargando alertas…
       </p>
     );
@@ -294,11 +305,11 @@ export function PaginaAlertas() {
     );
   } else if (alertas.length === 0) {
     contenido = (
-      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-emerald-300 bg-emerald-50 p-6 text-center">
-        <span aria-hidden="true" className="text-3xl text-emerald-600">
+      <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-exito bg-exito-suave p-6 text-center">
+        <span aria-hidden="true" className="text-titulo-grande text-exito-texto">
           ✓
         </span>
-        <p className="font-medium text-emerald-800">No hay productos bajo el stock mínimo</p>
+        <p className="font-medium text-exito-texto">No hay productos bajo el stock mínimo</p>
       </div>
     );
   } else {
@@ -324,9 +335,9 @@ export function PaginaAlertas() {
     <div className="flex max-w-6xl flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold text-slate-800">Alertas de stock</h1>
+          <h1 className="text-titulo font-bold text-texto">Alertas de stock</h1>
           {consulta.isSuccess && (
-            <p className="text-slate-600">
+            <p className="text-texto-suave">
               {plural(alertas.length, 'alerta', 'alertas')} ·{' '}
               {plural(agotadas, 'agotada', 'agotadas')} · Reponer todo cuesta aprox.{' '}
               {formatearPesos(valorTotal)}
@@ -346,7 +357,7 @@ export function PaginaAlertas() {
         )}
       </div>
 
-      <div className="grid gap-3 rounded-xl bg-white p-4 shadow-sm sm:grid-cols-2">
+      <div className="grid gap-3 rounded-lg bg-superficie p-4 border border-borde sm:grid-cols-2">
         <div className="flex flex-col gap-1">
           <label htmlFor="busqueda-alertas" className={CLASES_ETIQUETA}>
             Buscar

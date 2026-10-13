@@ -1,5 +1,7 @@
+import { CircleAlert } from 'lucide-react';
 import type { InputHTMLAttributes } from 'react';
-import { CLASES_CONTROL, CLASES_ETIQUETA } from './estilos';
+import { TAMANO_ICONO } from '../iconos';
+import { CLASES_AYUDA, CLASES_CONTROL, CLASES_ERROR_CAMPO, CLASES_ETIQUETA } from './estilos';
 
 interface PropiedadesCampoTexto extends InputHTMLAttributes<HTMLInputElement> {
   id: string;
@@ -25,12 +27,13 @@ export function CampoTexto({ id, etiqueta, ayuda, error, ...atributos }: Propied
         {...atributos}
       />
       {ayuda && (
-        <p id={idAyuda} className="text-xs text-slate-500">
+        <p id={idAyuda} className={CLASES_AYUDA}>
           {ayuda}
         </p>
       )}
       {error && (
-        <p id={idError} className="text-xs text-red-700">
+        <p id={idError} className={CLASES_ERROR_CAMPO}>
+          <CircleAlert size={TAMANO_ICONO.etiqueta} className="shrink-0" aria-hidden="true" />
           {error}
         </p>
       )}

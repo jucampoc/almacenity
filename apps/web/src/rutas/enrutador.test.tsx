@@ -56,7 +56,7 @@ describe('Navegación por rol', function () {
     renderizar({ id: 5, nombre: 'Cliente', rol: 'cliente' }, '/');
 
     expect(await screen.findByRole('heading', { name: 'Hola, Cliente' })).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Catálogo' })).toHaveLength(2);
+    expect(screen.getAllByRole('link', { name: 'Catálogo' })).toHaveLength(3);
     expect(screen.queryByRole('link', { name: 'Reportes' })).not.toBeInTheDocument();
   });
 

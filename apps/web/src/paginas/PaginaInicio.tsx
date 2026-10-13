@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { TAMANO_ICONO } from '../componentes/iconos';
 import { seccionesPorRol } from '../rutas/secciones';
 import { ETIQUETAS_ROL } from '../sesion/etiquetasRol';
 import { useSesion } from '../sesion/useSesion';
@@ -10,19 +11,25 @@ export function PaginaInicio() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-800">Hola, {usuario?.nombre}</h1>
-        <p className="text-slate-600">Rol: {usuario ? ETIQUETAS_ROL[usuario.rol] : ''}</p>
+        <h1 className="text-titulo text-texto">Hola, {usuario?.nombre}</h1>
+        <p className="text-texto-suave">Rol: {usuario ? ETIQUETAS_ROL[usuario.rol] : ''}</p>
       </div>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {secciones.map(function (seccion) {
+          const Icono = seccion.icono;
           return (
             <li key={seccion.ruta}>
               <Link
                 to={seccion.ruta}
-                className="flex h-24 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white p-3 text-center font-medium text-slate-800 shadow-sm hover:border-slate-400"
+                className="relative flex h-28 flex-col items-center justify-center gap-2 rounded-lg border border-borde bg-superficie p-3 text-center text-cuerpo-destacado text-texto hover:border-borde-interactivo"
               >
+                <Icono size={TAMANO_ICONO.nav} className="text-texto-primario" aria-hidden="true" />
                 {seccion.etiqueta}
-                {seccion.Contador && <seccion.Contador />}
+                {seccion.Contador && (
+                  <span className="absolute top-2 right-2">
+                    <seccion.Contador />
+                  </span>
+                )}
               </Link>
             </li>
           );

@@ -1,1 +1,134 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/public-sans';
+
+@theme {
+  --color-*: initial;
+  --color-blanco: #ffffff;
+  --color-transparente: transparent;
+  --color-actual: currentColor;
+
+  --color-fondo: #f8fafc;
+  --color-superficie: #ffffff;
+  --color-superficie-elevada: #ffffff;
+  --color-texto: #1e293b;
+  --color-texto-suave: #475569;
+  --color-texto-deshabilitado: #94a3b8;
+  --color-borde: #e2e8f0;
+  --color-borde-interactivo: #64748b;
+  --color-foco: #0f172a;
+  --color-velo: rgb(15 23 42 / 0.5);
+
+  --color-primario: #1377ac;
+  --color-primario-hover: #0e6394;
+  --color-primario-presionado: #004c7c;
+  --color-primario-suave: #d5ebf6;
+  --color-on-primario: #ffffff;
+  --color-on-primario-suave: #1e293b;
+  --color-texto-primario: #0e6394;
+
+  --color-acento: #02a798;
+  --color-magenta: #f72492;
+
+  --color-peligro: #dc2626;
+  --color-peligro-hover: #b91c1c;
+  --color-peligro-presionado: #991b1b;
+  --color-on-peligro: #ffffff;
+
+  --color-exito: #059669;
+  --color-exito-suave: #ecfdf5;
+  --color-exito-texto: #047857;
+  --color-advertencia: #ea580c;
+  --color-advertencia-suave: #fff7ed;
+  --color-advertencia-texto: #c2410c;
+  --color-error: #dc2626;
+  --color-error-suave: #fef2f2;
+  --color-error-texto: #b91c1c;
+  --color-informacion: #2563eb;
+  --color-informacion-suave: #eff6ff;
+  --color-informacion-texto: #1d4ed8;
+
+  --font-sans: 'Public Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --text-*: initial;
+  --text-etiqueta: 13px;
+  --text-etiqueta--line-height: 18px;
+  --text-etiqueta--font-weight: 600;
+  --text-etiqueta--letter-spacing: 0.02em;
+  --text-cuerpo-pequeno: 14px;
+  --text-cuerpo-pequeno--line-height: 20px;
+  --text-cuerpo: 16px;
+  --text-cuerpo--line-height: 24px;
+  --text-cuerpo-destacado: 17px;
+  --text-cuerpo-destacado--line-height: 26px;
+  --text-cuerpo-destacado--font-weight: 500;
+  --text-boton: 16px;
+  --text-boton--line-height: 24px;
+  --text-boton--font-weight: 600;
+  --text-precio: 18px;
+  --text-precio--line-height: 24px;
+  --text-precio--font-weight: 700;
+  --text-subtitulo: 20px;
+  --text-subtitulo--line-height: 28px;
+  --text-subtitulo--font-weight: 600;
+  --text-titulo: 24px;
+  --text-titulo--line-height: 30px;
+  --text-titulo--font-weight: 700;
+  --text-titulo-grande: 30px;
+  --text-titulo-grande--line-height: 36px;
+  --text-titulo-grande--font-weight: 700;
+
+  --radius-*: initial;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --shadow-*: initial;
+  --shadow-flotante: 0 2px 8px rgba(15, 23, 42, 0.12);
+  --shadow-dialogo: 0 8px 24px rgba(15, 23, 42, 0.18);
+
+  --breakpoint-*: initial;
+  --breakpoint-sm: 30rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+
+  --default-transition-duration: 120ms;
+}
+
+:root {
+  --duracion-rapida: 120ms;
+  --duracion-base: 180ms;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-fondo);
+    color: var(--color-texto);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-foco);
+    outline-offset: 2px;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--color-primario-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

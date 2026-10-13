@@ -14,6 +14,7 @@ import { MensajeError } from '../../componentes/MensajeError';
 import { CampoSelector } from '../../componentes/formulario/CampoSelector';
 import {
   CLASES_BOTON_SECUNDARIO,
+  CLASES_BOTON_TEXTO,
   CLASES_CONTROL,
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
@@ -63,7 +64,7 @@ function presentarMovimiento(movimiento: MovimientoHistorial) {
     tipo: TIPOS[movimiento.tipo],
     variante: movimiento.variante?.nombre ?? null,
     cantidad: positiva ? `+${movimiento.cantidad}` : `−${Math.abs(movimiento.cantidad)}`,
-    claseCantidad: positiva ? 'text-emerald-700' : 'text-red-700',
+    claseCantidad: positiva ? 'text-exito-texto' : 'text-error-texto',
     stock: movimiento.stockResultante,
     costo: movimiento.costoUnitario === null ? '—' : formatearPesos(movimiento.costoUnitario),
     usuario: movimiento.usuario.nombre,
@@ -103,31 +104,31 @@ function ListadoMovimientos({ movimientos, conVariante }: PropiedadesListado) {
           return (
             <li
               key={id}
-              className="flex flex-col gap-1 rounded-lg border border-slate-200 p-3 text-sm"
+              className="flex flex-col gap-1 rounded-md border border-borde p-3 text-cuerpo-pequeno"
             >
               <div className="flex items-center justify-between gap-2">
                 <Etiqueta variante={datos.tipo.variante}>{datos.tipo.texto}</Etiqueta>
-                <span className={`text-base font-semibold ${datos.claseCantidad}`}>
+                <span className={`text-cuerpo font-semibold ${datos.claseCantidad}`}>
                   {datos.cantidad}
                 </span>
               </div>
-              <span className="text-slate-500">{datos.fecha}</span>
+              <span className="text-texto-suave">{datos.fecha}</span>
               {conVariante && datos.variante && (
-                <span className="text-slate-700">Variante: {datos.variante}</span>
+                <span className="text-texto">Variante: {datos.variante}</span>
               )}
-              <span className="text-slate-700">
+              <span className="text-texto">
                 Stock resultante: {datos.stock} · Costo: {datos.costo}
               </span>
-              <span className="text-slate-700">
+              <span className="text-texto">
                 <Usuario nombre={datos.usuario} esBot={datos.esBot} />
               </span>
-              <span className="text-slate-500">{datos.motivo}</span>
+              <span className="text-texto-suave">{datos.motivo}</span>
             </li>
           );
         })}
       </ul>
-      <table className="hidden w-full text-left text-sm md:table">
-        <thead className="bg-slate-100 text-slate-600">
+      <table className="hidden w-full text-left text-cuerpo-pequeno md:table">
+        <thead className="bg-fondo text-texto-suave">
           <tr>
             <th className="px-3 py-2 font-medium">Fecha</th>
             <th className="px-3 py-2 font-medium">Tipo</th>
@@ -139,11 +140,11 @@ function ListadoMovimientos({ movimientos, conVariante }: PropiedadesListado) {
             <th className="px-3 py-2 font-medium">Motivo</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-borde">
           {presentados.map(function ({ id, datos }) {
             return (
               <tr key={id}>
-                <td className="px-3 py-2 text-slate-600">{datos.fecha}</td>
+                <td className="px-3 py-2 text-texto-suave">{datos.fecha}</td>
                 <td className="px-3 py-2">
                   <Etiqueta variante={datos.tipo.variante}>{datos.tipo.texto}</Etiqueta>
                 </td>
@@ -156,7 +157,7 @@ function ListadoMovimientos({ movimientos, conVariante }: PropiedadesListado) {
                 <td className="px-3 py-2">
                   <Usuario nombre={datos.usuario} esBot={datos.esBot} />
                 </td>
-                <td className="px-3 py-2 text-slate-600">{datos.motivo}</td>
+                <td className="px-3 py-2 text-texto-suave">{datos.motivo}</td>
               </tr>
             );
           })}
@@ -209,7 +210,7 @@ export function HistorialMovimientos({ producto }: PropiedadesHistorial) {
   let contenido = null;
   if (!rangoInvalido && consulta.isPending) {
     contenido = (
-      <p role="status" className="text-sm text-slate-500">
+      <p role="status" className="text-cuerpo-pequeno text-texto-suave">
         Cargando movimientos…
       </p>
     );
@@ -251,9 +252,12 @@ export function HistorialMovimientos({ producto }: PropiedadesHistorial) {
   return (
     <section
       aria-labelledby="titulo-historial-movimientos"
-      className="flex flex-col gap-3 rounded-xl bg-white p-4 shadow-sm md:p-6"
+      className="flex flex-col gap-3 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2 id="titulo-historial-movimientos" className="text-lg font-semibold text-slate-800">
+      <h2
+        id="titulo-historial-movimientos"
+        className="text-cuerpo-destacado font-semibold text-texto"
+      >
         Movimientos
       </h2>
       <button
@@ -263,7 +267,7 @@ export function HistorialMovimientos({ producto }: PropiedadesHistorial) {
         onClick={function () {
           asignarAbierto(!abierto);
         }}
-        className="self-start text-sm font-medium text-slate-700 underline"
+        className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}
       >
         {abierto ? 'Ocultar historial de movimientos' : 'Ver historial de movimientos'}
       </button>
@@ -323,7 +327,7 @@ export function HistorialMovimientos({ producto }: PropiedadesHistorial) {
                 className={CLASES_CONTROL}
               />
               {rangoInvalido && (
-                <p id="filtro-desde-error" className="text-xs text-red-700">
+                <p id="filtro-desde-error" className="text-cuerpo-pequeno text-error-texto">
                   {MENSAJE_RANGO_INVALIDO}
                 </p>
               )}
@@ -350,7 +354,7 @@ export function HistorialMovimientos({ producto }: PropiedadesHistorial) {
               onClick={function () {
                 asignarFiltros(SIN_FILTROS);
               }}
-              className="self-start text-sm font-medium text-slate-700 underline"
+              className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}
             >
               Limpiar filtros
             </button>

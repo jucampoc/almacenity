@@ -1,6 +1,6 @@
 import { defineConfig, minimal2023Preset } from '@vite-pwa/assets-generator/config';
 
-const FONDO = '#1e293b';
+const FONDO = '#ffffff';
 
 export default defineConfig({
   preset: {
@@ -14,5 +14,5 @@ export default defineConfig({
       resizeOptions: { background: FONDO },
     },
   },
-  images: ['public/logo.svg'],
+  images: ['public/icono.png'],
 });

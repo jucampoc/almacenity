@@ -1,3 +1,4 @@
+import { ArrowLeft, ImageOff, PackageX } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
@@ -13,8 +14,10 @@ import { MensajeError } from '../../componentes/MensajeError';
 import {
   CLASES_BOTON_PRINCIPAL,
   CLASES_BOTON_SECUNDARIO,
+  CLASES_BOTON_TEXTO,
   CLASES_CONTROL,
 } from '../../componentes/formulario/estilos';
+import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearPesos } from '../../utilidades/formato';
 import type { EstadoDesdeCatalogo } from '../../utilidades/navegacion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
@@ -46,9 +49,9 @@ function Galeria({ nombre, fotos }: PropiedadesGaleria) {
       <div
         role="img"
         aria-label={`${nombre} sin foto`}
-        className="flex aspect-square w-full items-center justify-center rounded-xl bg-slate-200 p-6 text-center text-slate-500"
+        className="flex aspect-square w-full items-center justify-center rounded-lg border border-borde bg-fondo text-texto-suave"
       >
-        {nombre}
+        <ImageOff size={TAMANO_ICONO.vacio} aria-hidden="true" />
       </div>
     );
   }
@@ -57,7 +60,7 @@ function Galeria({ nombre, fotos }: PropiedadesGaleria) {
       <img
         src={actual.url}
         alt={nombre}
-        className="aspect-square w-full rounded-xl bg-slate-100 object-cover"
+        className="aspect-square w-full rounded-lg bg-fondo object-cover"
       />
       {fotos.length > 1 && (
         <ul aria-label="Fotos" className="flex gap-2 overflow-x-auto">
@@ -71,7 +74,7 @@ function Galeria({ nombre, fotos }: PropiedadesGaleria) {
                   onClick={function () {
                     asignarIndice(posicion);
                   }}
-                  className={`overflow-hidden rounded-lg border-2 ${foto === actual ? 'border-slate-800' : 'border-transparent'}`}
+                  className={`overflow-hidden rounded-md border-2 ${foto === actual ? 'border-primario' : 'border-transparent'}`}
                 >
                   <img
                     src={foto.urlMiniatura}
@@ -134,7 +137,7 @@ function Compartir({ titulo }: PropiedadesCompartir) {
       {resultado === 'copiado' && <AvisoExito mensaje="Enlace copiado" />}
       {resultado === 'manual' && (
         <div className="flex flex-col gap-1">
-          <label htmlFor="enlace-producto" className="text-sm text-slate-600">
+          <label htmlFor="enlace-producto" className="text-cuerpo-pequeno text-texto-suave">
             Copia este enlace para compartirlo
           </label>
           <input
@@ -192,7 +195,7 @@ function AnadirAlCarrito({ producto, variante }: PropiedadesAnadir) {
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4">
+    <div className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
       <div className="flex flex-wrap items-center gap-3">
         <SelectorCantidad
           etiqueta="Cantidad"
@@ -211,24 +214,29 @@ function AnadirAlCarrito({ producto, variante }: PropiedadesAnadir) {
         </button>
       </div>
       {enCarrito && !resultado && (
-        <p className="text-sm text-slate-600">Ya tienes {enCarrito.cantidad} en el carrito</p>
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          Ya tienes {enCarrito.cantidad} en el carrito
+        </p>
       )}
       {resultado?.maximoLineas && (
-        <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p
+          role="status"
+          className="rounded-md bg-advertencia-suave px-3 py-2 text-cuerpo-pequeno text-advertencia-texto"
+        >
           Tu carrito ya tiene el máximo de productos distintos
         </p>
       )}
       {resultado?.agregado && (
         <div
           role="status"
-          className="flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+          className="flex flex-wrap items-center gap-2 rounded-md bg-exito-suave px-3 py-2 text-cuerpo-pequeno text-exito-texto"
         >
           <span>
             {resultado.limitada
               ? `Solo hay ${disponible} disponibles; tu carrito tiene ${resultado.cantidadEnCarrito}`
               : 'Añadido al carrito'}
           </span>
-          <Link to="/catalogo/carrito" className="font-medium underline">
+          <Link to="/catalogo/carrito" className="font-semibold text-texto-primario underline">
             Ver carrito
           </Link>
         </div>
@@ -257,12 +265,14 @@ function FichaProducto({ producto }: PropiedadesFicha) {
       <Galeria key={varianteId ?? 'general'} nombre={producto.nombre} fotos={fotos} />
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold text-slate-800">{producto.nombre}</h1>
-          <span className="text-sm text-slate-500">{producto.codigo}</span>
+          <h1 className="text-titulo font-bold text-texto">{producto.nombre}</h1>
+          <span className="text-cuerpo-pequeno text-texto-suave">{producto.codigo}</span>
         </div>
-        <span className="text-3xl font-bold text-slate-900">{formatearPesos(producto.precio)}</span>
+        <span className="text-titulo-grande font-bold text-texto">
+          {formatearPesos(producto.precio)}
+        </span>
         {producto.descripcion && (
-          <p className="whitespace-pre-line text-slate-700">{producto.descripcion}</p>
+          <p className="whitespace-pre-line text-texto">{producto.descripcion}</p>
         )}
         {manejaVariantes && (
           <div role="group" aria-label="Variantes" className="flex flex-wrap gap-2">
@@ -280,12 +290,12 @@ function FichaProducto({ producto }: PropiedadesFicha) {
                   }}
                   className={
                     elegida
-                      ? 'flex flex-col items-start rounded-lg border-2 border-slate-800 bg-white px-3 py-2 text-left'
-                      : 'flex flex-col items-start rounded-lg border border-slate-300 bg-white px-3 py-2 text-left disabled:bg-slate-100 disabled:text-slate-400'
+                      ? 'flex min-h-12 flex-col items-start rounded-md border-2 border-primario bg-primario-suave px-3 py-2 text-left text-on-primario-suave'
+                      : 'flex min-h-12 flex-col items-start rounded-md border-[1.5px] border-borde-interactivo bg-superficie px-3 py-2 text-left disabled:border-borde disabled:bg-fondo disabled:text-texto-deshabilitado'
                   }
                 >
                   <span className="font-medium">{variante.nombre}</span>
-                  <span className="text-xs">
+                  <span className="text-cuerpo-pequeno">
                     {agotada ? 'Agotada' : `Disponible: ${variante.disponible}`}
                   </span>
                 </button>
@@ -295,9 +305,12 @@ function FichaProducto({ producto }: PropiedadesFicha) {
         )}
         <div>
           {disponible > 0 ? (
-            <span className="text-slate-700">Disponible: {disponible}</span>
+            <span className="text-texto">Disponible: {disponible}</span>
           ) : (
-            <Etiqueta variante="peligro">Agotado</Etiqueta>
+            <Etiqueta variante="peligro" icono={PackageX}>
+              {' '}
+              Agotado{' '}
+            </Etiqueta>
           )}
         </div>
         <AnadirAlCarrito
@@ -324,10 +337,8 @@ export function PaginaProductoCatalogo() {
   useTituloDocumento(consulta.data ? consulta.data.nombre : null);
 
   const volver = (
-    <Link
-      to={`/catalogo${busquedaCatalogo}`}
-      className="self-start text-sm font-medium text-slate-700 underline"
-    >
+    <Link to={`/catalogo${busquedaCatalogo}`} className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}>
+      <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
       Volver al catálogo
     </Link>
   );
@@ -335,7 +346,7 @@ export function PaginaProductoCatalogo() {
   let contenido;
   if (consulta.isPending) {
     contenido = (
-      <p role="status" className="text-slate-500">
+      <p role="status" className="text-texto-suave">
         Cargando producto…
       </p>
     );
@@ -345,8 +356,8 @@ export function PaginaProductoCatalogo() {
     consulta.error.estado === 404
   ) {
     contenido = (
-      <div className="flex flex-col items-start gap-3 rounded-xl bg-white p-6 shadow-sm">
-        <p className="text-slate-700">Este producto ya no está disponible</p>
+      <div className="flex flex-col items-start gap-3 rounded-lg bg-superficie p-6 border border-borde">
+        <p className="text-texto">Este producto ya no está disponible</p>
         <Link to="/catalogo" className={CLASES_BOTON_PRINCIPAL}>
           Ir al catálogo
         </Link>

@@ -108,13 +108,13 @@ describe('PaginaMovimientos: ajuste', function () {
     const diferencia = screen.getByLabelText('Diferencia de Escoba plástica');
 
     await escribir(usuario, 'Contado de Escoba plástica', '43');
-    expect(within(diferencia).getByText('+3')).toHaveClass('text-emerald-700');
+    expect(within(diferencia).getByText('+3')).toHaveClass('text-exito-texto');
 
     await escribir(usuario, 'Contado de Escoba plástica', '37');
-    expect(within(diferencia).getByText('−3')).toHaveClass('text-red-700');
+    expect(within(diferencia).getByText('−3')).toHaveClass('text-error-texto');
 
     await escribir(usuario, 'Contado de Escoba plástica', '40');
-    expect(within(diferencia).getByText('Sin diferencia')).toHaveClass('text-slate-500');
+    expect(within(diferencia).getByText('Sin diferencia')).toHaveClass('text-texto-suave');
   });
 
   it('un contado vacío y una diferencia 0 muestran su error y no envían', async function () {

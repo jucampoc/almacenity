@@ -123,7 +123,7 @@ describe('PaginaCatalogo', function () {
       const escoba = tarjeta('Escoba plástica');
       expect(
         within(escoba).getByRole('img', { name: 'Escoba plástica sin foto' }),
-      ).toHaveTextContent('Escoba plástica');
+      ).toBeInTheDocument();
       expect(within(escoba).getByText('$ 9.900')).toBeInTheDocument();
     });
 
@@ -131,7 +131,7 @@ describe('PaginaCatalogo', function () {
       renderizarComo(null, '/catalogo');
 
       const olla = await screen.findByRole('link', { name: 'Olla de aluminio 20 cm' });
-      expect(within(olla).getByText('Agotado')).toHaveClass('bg-red-100');
+      expect(within(olla).getByText('Agotado')).toHaveClass('bg-error-suave');
       expect(within(olla).queryByText(/Disponible/)).not.toBeInTheDocument();
       expect(within(olla).getByRole('img', { name: 'Olla de aluminio 20 cm' })).toHaveClass(
         'opacity-50',
@@ -252,7 +252,7 @@ describe('PaginaCatalogo', function () {
       async function (usuario) {
         const interaccion = userEvent.setup();
         const enrutador = renderizarComo(usuario, '/');
-        const navegacion = await screen.findByRole('navigation', { name: 'Secciones' });
+        const [navegacion] = await screen.findAllByRole('navigation', { name: 'Secciones' });
         const enlace = within(navegacion).getByRole('link', { name: 'Catálogo' });
         expect(enlace).toHaveAttribute('href', '/catalogo');
 

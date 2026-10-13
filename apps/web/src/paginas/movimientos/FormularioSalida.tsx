@@ -106,7 +106,7 @@ export function FormularioSalida() {
   return (
     <form
       onSubmit={enviar}
-      className="flex flex-col gap-4 rounded-xl bg-white p-4 shadow-sm md:p-6"
+      className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
       <BuscadorVariantes
         alElegir={function (elegida) {
@@ -114,7 +114,10 @@ export function FormularioSalida() {
         }}
       />
       {formulario.avisoDuplicado && (
-        <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p
+          role="status"
+          className="rounded-md bg-advertencia-suave px-3 py-2 text-cuerpo-pequeno text-advertencia-texto"
+        >
           {formulario.avisoDuplicado}
         </p>
       )}
@@ -125,7 +128,7 @@ export function FormularioSalida() {
         <div className="flex flex-col gap-2">
           <div
             aria-hidden="true"
-            className="hidden gap-3 px-3 text-xs font-medium uppercase text-slate-500 md:grid md:grid-cols-[2fr_7rem_7rem_5rem]"
+            className="hidden gap-3 px-3 text-cuerpo-pequeno font-medium uppercase text-texto-suave md:grid md:grid-cols-[2fr_7rem_7rem_5rem]"
           >
             <span>Producto</span>
             <span className="text-right">Disponible</span>
@@ -139,18 +142,18 @@ export function FormularioSalida() {
                 <li
                   key={linea.varianteId}
                   aria-label={nombre}
-                  className="grid gap-3 rounded-lg border border-slate-200 p-3 md:grid-cols-[2fr_7rem_7rem_5rem] md:items-start"
+                  className="grid gap-3 rounded-md border border-borde p-3 md:grid-cols-[2fr_7rem_7rem_5rem] md:items-start"
                 >
                   <div className="flex flex-col">
-                    <span className="font-medium text-slate-800">{linea.producto.nombre}</span>
-                    <span className="text-xs text-slate-500">
+                    <span className="font-medium text-texto">{linea.producto.nombre}</span>
+                    <span className="text-cuerpo-pequeno text-texto-suave">
                       {linea.producto.codigo}
                       {linea.variante ? ` · ${linea.variante}` : ''}
                     </span>
                   </div>
-                  <div className="flex justify-between text-sm md:block md:pt-2 md:text-right">
-                    <span className="text-slate-500 md:hidden">Disponible</span>
-                    <span className="text-slate-800">{linea.stockDisponible}</span>
+                  <div className="flex justify-between text-cuerpo-pequeno md:block md:pt-2 md:text-right">
+                    <span className="text-texto-suave md:hidden">Disponible</span>
+                    <span className="text-texto">{linea.stockDisponible}</span>
                   </div>
                   <CampoEntero
                     id={`cantidad-${linea.varianteId}`}
@@ -168,7 +171,7 @@ export function FormularioSalida() {
                     onClick={function () {
                       formulario.quitar(linea.varianteId);
                     }}
-                    className={`${CLASES_BOTON_SECUNDARIO} px-3 py-2 text-sm`}
+                    className={`${CLASES_BOTON_SECUNDARIO} px-3 py-2 text-cuerpo-pequeno`}
                   >
                     Quitar
                   </button>

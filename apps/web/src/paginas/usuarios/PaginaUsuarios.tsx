@@ -6,6 +6,7 @@ import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstado } from '../../componentes/EtiquetaEstado';
 import { MensajeError } from '../../componentes/MensajeError';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
 import { formatearFecha } from '../../utilidades/fechas';
 import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
@@ -42,7 +43,7 @@ export function PaginaUsuarios() {
   let contenido;
   if (consulta.isPending) {
     contenido = (
-      <p role="status" className="text-slate-500">
+      <p role="status" className="text-texto-suave">
         Cargando usuarios…
       </p>
     );
@@ -66,21 +67,23 @@ export function PaginaUsuarios() {
               <li key={usuario.id}>
                 <Link
                   to={`/usuarios/${usuario.id}`}
-                  className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                  className="flex flex-col gap-1 rounded-lg border border-borde bg-superficie p-4"
                 >
                   <span className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-800">{usuario.nombre}</span>
+                    <span className="font-semibold text-texto">{usuario.nombre}</span>
                     <EtiquetaEstado activo={usuario.activo} />
                   </span>
-                  <span className="text-sm text-slate-600">{usuario.telefono}</span>
-                  <span className="text-sm text-slate-500">{ETIQUETAS_ROL[usuario.rol]}</span>
+                  <span className="text-cuerpo-pequeno text-texto-suave">{usuario.telefono}</span>
+                  <span className="text-cuerpo-pequeno text-texto-suave">
+                    {ETIQUETAS_ROL[usuario.rol]}
+                  </span>
                 </Link>
               </li>
             );
           })}
         </ul>
-        <table className="hidden w-full overflow-hidden rounded-xl bg-white text-left text-sm shadow-sm md:table">
-          <thead className="bg-slate-100 text-slate-600">
+        <table className="hidden w-full overflow-hidden rounded-lg bg-superficie text-left text-cuerpo-pequeno border border-borde md:table">
+          <thead className="bg-fondo text-texto-suave">
             <tr>
               <th className="px-4 py-3 font-medium">Nombre</th>
               <th className="px-4 py-3 font-medium">Teléfono</th>
@@ -90,25 +93,25 @@ export function PaginaUsuarios() {
               <th className="px-4 py-3 font-medium">Creado</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-borde">
             {consulta.data.map(function (usuario) {
               return (
-                <tr key={usuario.id} className="hover:bg-slate-50">
+                <tr key={usuario.id} className="hover:bg-fondo">
                   <td className="px-4 py-3">
                     <Link
                       to={`/usuarios/${usuario.id}`}
-                      className="font-medium text-slate-800 underline-offset-2 hover:underline"
+                      className="font-medium text-texto underline-offset-2 hover:underline"
                     >
                       {usuario.nombre}
                     </Link>
                   </td>
-                  <td className="px-4 py-3 text-slate-600">{usuario.telefono}</td>
-                  <td className="px-4 py-3 text-slate-600">{usuario.correo ?? '—'}</td>
-                  <td className="px-4 py-3 text-slate-600">{ETIQUETAS_ROL[usuario.rol]}</td>
+                  <td className="px-4 py-3 text-texto-suave">{usuario.telefono}</td>
+                  <td className="px-4 py-3 text-texto-suave">{usuario.correo ?? '—'}</td>
+                  <td className="px-4 py-3 text-texto-suave">{ETIQUETAS_ROL[usuario.rol]}</td>
                   <td className="px-4 py-3">
                     <EtiquetaEstado activo={usuario.activo} />
                   </td>
-                  <td className="px-4 py-3 text-slate-600">{formatearFecha(usuario.creadoEn)}</td>
+                  <td className="px-4 py-3 text-texto-suave">{formatearFecha(usuario.creadoEn)}</td>
                 </tr>
               );
             })}
@@ -121,10 +124,10 @@ export function PaginaUsuarios() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-800">Usuarios</h1>
+        <h1 className="text-titulo font-bold text-texto">Usuarios</h1>
         <Link
           to="/usuarios/nuevo"
-          className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white"
+          className="rounded-md bg-primario px-4 py-2 text-cuerpo-pequeno font-semibold text-on-primario"
         >
           Nuevo usuario
         </Link>
@@ -132,7 +135,7 @@ export function PaginaUsuarios() {
       {aviso && <AvisoExito mensaje={aviso} />}
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="flex flex-1 flex-col gap-1">
-          <label htmlFor="busqueda-usuarios" className="text-sm font-medium text-slate-700">
+          <label htmlFor="busqueda-usuarios" className={CLASES_ETIQUETA}>
             Buscar
           </label>
           <input
@@ -143,11 +146,11 @@ export function PaginaUsuarios() {
             onChange={function (evento) {
               asignarTextoBusqueda(evento.target.value);
             }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-base"
+            className={CLASES_CONTROL}
           />
         </div>
         <div className="flex flex-col gap-1 sm:w-48">
-          <label htmlFor="rol-usuarios" className="text-sm font-medium text-slate-700">
+          <label htmlFor="rol-usuarios" className={CLASES_ETIQUETA}>
             Rol
           </label>
           <select
@@ -156,7 +159,7 @@ export function PaginaUsuarios() {
             onChange={function (evento) {
               actualizarParametro('rol', evento.target.value);
             }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-base"
+            className={CLASES_CONTROL}
           >
             <option value="">Todos</option>
             {ROLES.map(function (opcion) {

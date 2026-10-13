@@ -1,3 +1,4 @@
+import { ImageOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useCarrito } from '../../carrito/useCarrito';
@@ -11,9 +12,12 @@ import {
 import { SelectorCantidad } from '../../componentes/catalogo/SelectorCantidad';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
+  CLASES_BOTON_PELIGRO,
   CLASES_BOTON_PRINCIPAL,
   CLASES_BOTON_SECUNDARIO,
+  CLASES_BOTON_TEXTO,
 } from '../../componentes/formulario/estilos';
+import { TAMANO_ICONO } from '../../componentes/iconos';
 import type { EstadoInicioSesion } from '../../rutas/navegacion';
 import { useSesion } from '../../sesion/useSesion';
 import { formatearPesos } from '../../utilidades/formato';
@@ -31,7 +35,7 @@ function AccionProxima({ texto }: { texto: string }) {
       className={`${CLASES_BOTON_SECUNDARIO} flex flex-col`}
     >
       <span>{texto}</span>
-      <span className="text-xs font-normal">Próximamente</span>
+      <span className="text-cuerpo-pequeno font-normal">Próximamente</span>
     </button>
   );
 }
@@ -81,36 +85,40 @@ function LineaDelCarrito({ linea }: PropiedadesLinea) {
   return (
     <li
       aria-label={nombre}
-      className={`flex gap-3 rounded-xl bg-white p-3 shadow-sm ${linea.noDisponible ? 'opacity-60' : ''}`}
+      className={`flex gap-3 rounded-lg bg-superficie p-3 border border-borde ${linea.noDisponible ? 'opacity-60' : ''}`}
     >
       {linea.fotoMiniatura ? (
         <img
           src={linea.fotoMiniatura}
           alt={linea.nombre}
           loading="lazy"
-          className="h-20 w-20 shrink-0 rounded-lg bg-slate-100 object-cover"
+          className="h-20 w-20 shrink-0 rounded-md bg-fondo object-cover"
         />
       ) : (
         <div
           role="img"
           aria-label={`${linea.nombre} sin foto`}
-          className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-slate-200 p-1 text-center text-xs text-slate-500"
+          className="flex h-20 w-20 shrink-0 items-center justify-center rounded-sm border border-borde bg-fondo text-texto-suave"
         >
-          {linea.nombre}
+          <ImageOff size={TAMANO_ICONO.nav} aria-hidden="true" />
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="font-medium text-slate-800">{linea.nombre}</span>
-        {linea.variante && <span className="text-sm text-slate-700">{linea.variante}</span>}
-        <span className="text-xs text-slate-500">
+        <span className="font-medium text-texto">{linea.nombre}</span>
+        {linea.variante && <span className="text-cuerpo-pequeno text-texto">{linea.variante}</span>}
+        <span className="text-cuerpo-pequeno text-texto-suave">
           {linea.codigo}
           {linea.codigoVariante ? ` · ${linea.codigoVariante}` : ''}
         </span>
         {linea.noDisponible ? (
-          <span className="text-sm font-medium text-red-700">Ya no está disponible</span>
+          <span className="text-cuerpo-pequeno font-medium text-error-texto">
+            Ya no está disponible
+          </span>
         ) : (
           <>
-            <span className="text-sm text-slate-600">{formatearPesos(linea.precio)} c/u</span>
+            <span className="text-cuerpo-pequeno text-texto-suave">
+              {formatearPesos(linea.precio)} c/u
+            </span>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <SelectorCantidad
                 etiqueta={`Cantidad de ${nombre}`}
@@ -120,7 +128,7 @@ function LineaDelCarrito({ linea }: PropiedadesLinea) {
                   cambiarCantidad(linea.varianteId, cantidad);
                 }}
               />
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-texto">
                 {formatearPesos(subtotalCentavos(linea) / 100)}
               </span>
             </div>
@@ -132,7 +140,7 @@ function LineaDelCarrito({ linea }: PropiedadesLinea) {
           onClick={function () {
             quitar(linea.varianteId);
           }}
-          className="self-start text-sm font-medium text-slate-700 underline"
+          className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}
         >
           Quitar
         </button>
@@ -174,9 +182,9 @@ export function PaginaCarrito() {
 
   if (lineas.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-300 p-8 text-center">
-        <h1 className="text-2xl font-bold text-slate-800">Carrito</h1>
-        <p className="text-slate-600">Tu carrito está vacío</p>
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-borde-interactivo p-8 text-center">
+        <h1 className="text-titulo font-bold text-texto">Carrito</h1>
+        <p className="text-texto-suave">Tu carrito está vacío</p>
         <Link to="/catalogo" className={CLASES_BOTON_PRINCIPAL}>
           Ver el catálogo
         </Link>
@@ -187,18 +195,21 @@ export function PaginaCarrito() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-800">Carrito</h1>
-        <Link to="/catalogo" className="text-sm font-medium text-slate-700 underline">
+        <h1 className="text-titulo font-bold text-texto">Carrito</h1>
+        <Link to="/catalogo" className="text-cuerpo-pequeno font-medium text-texto underline">
           Seguir comprando
         </Link>
       </div>
       {revalidando && (
-        <p role="status" className="text-sm text-slate-500">
+        <p role="status" className="text-cuerpo-pequeno text-texto-suave">
           Actualizando tu carrito…
         </p>
       )}
       {cambios.length > 0 && (
-        <div role="status" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div
+          role="status"
+          className="rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo-pequeno text-advertencia-texto"
+        >
           <p className="font-medium">Actualizamos tu carrito:</p>
           <ul className="list-disc pl-5">
             {cambios.map(function (cambio) {
@@ -216,19 +227,19 @@ export function PaginaCarrito() {
       </ul>
       <section
         aria-label="Resumen del carrito"
-        className="flex flex-col gap-3 rounded-xl bg-white p-4 shadow-sm"
+        className="flex flex-col gap-3 rounded-lg bg-superficie p-4 border border-borde"
       >
-        <div className="flex items-center justify-between text-slate-700">
+        <div className="flex items-center justify-between text-texto">
           <span>{unidades === 1 ? '1 unidad' : `${unidades} unidades`}</span>
-          <span className="text-xl font-bold text-slate-900">Total {formatearPesos(total)}</span>
+          <span className="text-subtitulo font-bold text-texto">Total {formatearPesos(total)}</span>
         </div>
         {confirmandoVaciar ? (
           <div
             role="alertdialog"
             aria-labelledby="mensaje-vaciar"
-            className="flex flex-col gap-3 rounded-lg bg-amber-50 p-3"
+            className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie-elevada p-4 shadow-dialogo"
           >
-            <p id="mensaje-vaciar" className="text-sm text-amber-900">
+            <p id="mensaje-vaciar" className="text-cuerpo text-texto">
               Se quitarán todos los productos del carrito.
             </p>
             <div className="flex gap-2">
@@ -238,7 +249,7 @@ export function PaginaCarrito() {
                   vaciar();
                   asignarConfirmandoVaciar(false);
                 }}
-                className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white"
+                className={CLASES_BOTON_PELIGRO}
               >
                 Confirmar
               </button>
@@ -259,7 +270,7 @@ export function PaginaCarrito() {
             onClick={function () {
               asignarConfirmandoVaciar(true);
             }}
-            className="self-start text-sm font-medium text-red-700 underline"
+            className="-ml-2 inline-flex min-h-10 items-center gap-2 self-start rounded-sm px-2 text-boton text-error-texto hover:underline"
           >
             Vaciar carrito
           </button>

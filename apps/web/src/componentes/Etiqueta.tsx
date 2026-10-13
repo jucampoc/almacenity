@@ -1,24 +1,29 @@
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { TAMANO_ICONO } from './iconos';
 
-export type VarianteEtiqueta = 'exito' | 'neutra' | 'advertencia' | 'peligro';
+export type VarianteEtiqueta = 'exito' | 'neutra' | 'advertencia' | 'peligro' | 'informacion';
 
 const CLASES_VARIANTE: Record<VarianteEtiqueta, string> = {
-  exito: 'bg-emerald-100 text-emerald-800',
-  neutra: 'bg-slate-200 text-slate-700',
-  advertencia: 'bg-amber-100 text-amber-800',
-  peligro: 'bg-red-100 text-red-800',
+  exito: 'bg-exito-suave text-exito-texto',
+  neutra: 'bg-borde text-texto',
+  advertencia: 'bg-advertencia-suave text-advertencia-texto',
+  peligro: 'bg-error-suave text-error-texto',
+  informacion: 'bg-informacion-suave text-informacion-texto',
 };
 
 interface PropiedadesEtiqueta {
   variante: VarianteEtiqueta;
+  icono?: LucideIcon;
   children: ReactNode;
 }
 
-export function Etiqueta({ variante, children }: PropiedadesEtiqueta) {
+export function Etiqueta({ variante, icono: Icono, children }: PropiedadesEtiqueta) {
   return (
     <span
-      className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${CLASES_VARIANTE[variante]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-etiqueta ${CLASES_VARIANTE[variante]}`}
     >
+      {Icono && <Icono size={TAMANO_ICONO.etiqueta} aria-hidden="true" />}
       {children}
     </span>
   );

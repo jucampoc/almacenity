@@ -1,3 +1,4 @@
+import { ImageOff, PackageX } from 'lucide-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -6,7 +7,12 @@ import { clavesCatalogo, listarCatalogo, listarCategoriasCatalogo } from '../../
 import { useCarrito } from '../../carrito/useCarrito';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
-import { CLASES_BOTON_SECUNDARIO, CLASES_CONTROL } from '../../componentes/formulario/estilos';
+import {
+  CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_SECUNDARIO,
+  CLASES_CONTROL,
+} from '../../componentes/formulario/estilos';
+import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearPesos } from '../../utilidades/formato';
 import type { EstadoDesdeCatalogo } from '../../utilidades/navegacion';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
@@ -53,7 +59,7 @@ function AccionTarjeta({ producto, estado }: PropiedadesTarjeta) {
         to={`/catalogo/${producto.id}`}
         state={estado}
         aria-label={`Elegir variante de ${producto.nombre}`}
-        className="rounded-lg border border-slate-300 px-3 py-2 text-center text-sm font-medium text-slate-700"
+        className={`${CLASES_BOTON_SECUNDARIO} w-full`}
       >
         Elegir
       </Link>
@@ -94,11 +100,11 @@ function AccionTarjeta({ producto, estado }: PropiedadesTarjeta) {
         type="button"
         aria-label={`Añadir ${producto.nombre} al carrito`}
         onClick={anadir}
-        className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white"
+        className={`${CLASES_BOTON_PRINCIPAL} w-full`}
       >
         Añadir
       </button>
-      <span role="status" className="min-h-4 text-center text-xs text-emerald-700">
+      <span role="status" className="min-h-4 text-center text-cuerpo-pequeno text-exito-texto">
         {aviso}
       </span>
     </div>
@@ -108,7 +114,7 @@ function AccionTarjeta({ producto, estado }: PropiedadesTarjeta) {
 function TarjetaCatalogo({ producto, estado }: PropiedadesTarjeta) {
   const atenuada = producto.agotado ? 'opacity-50 grayscale' : '';
   return (
-    <li className="flex flex-col overflow-hidden rounded-xl bg-white shadow-sm hover:shadow-md">
+    <li className="flex flex-col overflow-hidden rounded-lg bg-superficie border border-borde hover:border-borde-interactivo">
       <Link
         to={`/catalogo/${producto.id}`}
         state={estado}
@@ -120,28 +126,33 @@ function TarjetaCatalogo({ producto, estado }: PropiedadesTarjeta) {
             src={producto.fotoPrincipal.urlMiniatura}
             alt={producto.nombre}
             loading="lazy"
-            className={`aspect-square w-full bg-slate-100 object-cover ${atenuada}`}
+            className={`aspect-square w-full bg-fondo object-cover ${atenuada}`}
           />
         ) : (
           <div
             role="img"
             aria-label={`${producto.nombre} sin foto`}
-            className={`flex aspect-square w-full items-center justify-center bg-slate-200 p-3 text-center text-sm text-slate-500 ${atenuada}`}
+            className={`flex aspect-square w-full items-center justify-center bg-fondo text-texto-suave ${atenuada}`}
           >
-            {producto.nombre}
+            <ImageOff size={TAMANO_ICONO.vacio} aria-hidden="true" />
           </div>
         )}
         <div className="flex flex-1 flex-col gap-1 p-3">
-          <span className="line-clamp-2 font-medium text-slate-800">{producto.nombre}</span>
-          <span className="text-lg font-bold text-slate-900">
+          <span className="line-clamp-2 font-medium text-texto">{producto.nombre}</span>
+          <span className="text-cuerpo-destacado font-bold text-texto">
             {formatearPesos(producto.precio)}
           </span>
           {producto.agotado ? (
             <span>
-              <Etiqueta variante="peligro">Agotado</Etiqueta>
+              <Etiqueta variante="peligro" icono={PackageX}>
+                {' '}
+                Agotado{' '}
+              </Etiqueta>
             </span>
           ) : (
-            <span className="text-sm text-slate-600">Disponible: {producto.disponible}</span>
+            <span className="text-cuerpo-pequeno text-texto-suave">
+              Disponible: {producto.disponible}
+            </span>
           )}
         </div>
       </Link>
@@ -163,12 +174,12 @@ function Esqueletos() {
         return (
           <div
             key={numero}
-            className="flex animate-pulse flex-col overflow-hidden rounded-xl bg-white shadow-sm"
+            className="flex animate-pulse flex-col overflow-hidden rounded-lg bg-superficie border border-borde"
           >
-            <div className="aspect-square w-full bg-slate-200" />
+            <div className="aspect-square w-full bg-borde" />
             <div className="flex flex-col gap-2 p-3">
-              <div className="h-4 w-3/4 rounded bg-slate-200" />
-              <div className="h-5 w-1/2 rounded bg-slate-200" />
+              <div className="h-4 w-3/4 rounded-sm bg-borde" />
+              <div className="h-5 w-1/2 rounded-sm bg-borde" />
             </div>
           </div>
         );
@@ -245,8 +256,8 @@ export function PaginaCatalogo() {
     );
   } else if (productos.length === 0) {
     contenido = (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-300 p-8 text-center">
-        <p className="text-slate-600">No encontramos productos</p>
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-borde-interactivo p-8 text-center">
+        <p className="text-texto-suave">No encontramos productos</p>
         {hayFiltros && (
           <button type="button" onClick={limpiarFiltros} className={CLASES_BOTON_SECUNDARIO}>
             Limpiar filtros
@@ -282,7 +293,7 @@ export function PaginaCatalogo() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold text-slate-800">Catálogo</h1>
+      <h1 className="text-titulo font-bold text-texto">Catálogo</h1>
       <div className="flex flex-col gap-3">
         <input
           type="search"
@@ -316,8 +327,8 @@ export function PaginaCatalogo() {
                   }}
                   className={
                     seleccionada
-                      ? 'shrink-0 rounded-full bg-slate-800 px-4 py-2 text-sm font-medium text-white'
-                      : 'shrink-0 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700'
+                      ? 'min-h-10 shrink-0 rounded-full border-[1.5px] border-primario-hover bg-primario-suave px-4 text-cuerpo-pequeno font-semibold text-on-primario-suave'
+                      : 'min-h-10 shrink-0 rounded-full border-[1.5px] border-borde-interactivo bg-superficie px-4 text-cuerpo-pequeno font-medium text-texto'
                   }
                 >
                   {categoria.nombre}
@@ -326,7 +337,7 @@ export function PaginaCatalogo() {
             },
           )}
         </div>
-        <label className="flex items-center gap-2 self-start text-sm text-slate-700">
+        <label className="flex items-center gap-2 self-start text-cuerpo-pequeno text-texto">
           <input
             type="checkbox"
             role="switch"
@@ -334,12 +345,12 @@ export function PaginaCatalogo() {
             onChange={function (evento) {
               actualizarParametro(PARAMETRO_DISPONIBLES, evento.target.checked ? '1' : '');
             }}
-            className="h-5 w-5 rounded border-slate-300"
+            className="h-5 w-5 rounded-sm border-borde-interactivo"
           />
           Solo disponibles
         </label>
       </div>
-      <p aria-live="polite" className="text-sm text-slate-500">
+      <p aria-live="polite" className="text-cuerpo-pequeno text-texto-suave">
         {consulta.isSuccess ? `${productos.length} de ${total} productos` : ''}
       </p>
       {contenido}

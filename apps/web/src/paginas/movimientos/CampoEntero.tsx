@@ -37,7 +37,7 @@ export function CampoEntero({
         className={CLASES_CONTROL}
       />
       {error && (
-        <p id={`${id}-error`} className="text-xs text-red-700">
+        <p id={`${id}-error`} className="text-cuerpo-pequeno text-error-texto">
           {error}
         </p>
       )}

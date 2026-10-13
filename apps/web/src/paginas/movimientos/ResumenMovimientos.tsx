@@ -22,23 +22,23 @@ export function ResumenMovimientos({
   return (
     <section
       aria-labelledby={idTitulo}
-      className="flex flex-col gap-4 rounded-xl bg-white p-4 shadow-sm md:p-6"
+      className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2 id={idTitulo} className="text-lg font-semibold text-slate-800">
+      <h2 id={idTitulo} className="text-cuerpo-destacado font-semibold text-texto">
         {titulo}
       </h2>
       <AvisoExito
         mensaje={`Se registraron ${movimientos.length} ${movimientos.length === 1 ? 'movimiento' : 'movimientos'}.`}
       />
-      <ul className="flex flex-col divide-y divide-slate-100">
+      <ul className="flex flex-col divide-y divide-borde">
         {movimientos.map(function (movimiento) {
           return (
-            <li key={movimiento.id} className="flex flex-col gap-1 py-2 text-sm">
-              <span className="font-medium text-slate-800">
+            <li key={movimiento.id} className="flex flex-col gap-1 py-2 text-cuerpo-pequeno">
+              <span className="font-medium text-texto">
                 {movimiento.producto.nombre}
                 {movimiento.variante !== NOMBRE_VARIANTE_UNICA ? ` (${movimiento.variante})` : ''}
               </span>
-              <span className="text-slate-600">{describir(movimiento)}</span>
+              <span className="text-texto-suave">{describir(movimiento)}</span>
             </li>
           );
         })}
