@@ -88,6 +88,7 @@ describe('CatalogoService', function () {
     listarCandidatos: jest.fn(),
     buscarPagina: jest.fn(),
     buscarDetalle: jest.fn(),
+    buscarVariantesVisibles: jest.fn(),
   };
   const servicio = new CatalogoService(repositorio as unknown as CatalogoRepository);
 
@@ -191,6 +192,7 @@ describe('CatalogoService', function () {
       fotoPrincipal: null,
       disponible: 0,
       agotado: true,
+      varianteId: 7,
     });
   });
 
@@ -212,6 +214,7 @@ describe('CatalogoService', function () {
       fotoPrincipal: { url: '/a.webp', urlMiniatura: '/a-m.webp' },
       disponible: 38,
       agotado: false,
+      varianteId: 1,
       descripcion: 'De cerdas suaves',
       fotos: [{ url: '/a.webp', urlMiniatura: '/a-m.webp', varianteId: null }],
       variantes: [{ id: 1, nombre: null, codigo: null, disponible: 38 }],
@@ -230,7 +233,12 @@ describe('CatalogoService', function () {
       { id: 7, nombre: 'Blanca', codigo: null, disponible: 25 },
       { id: 8, nombre: 'Azul', codigo: null, disponible: 0 },
     ]);
-    expect(detalle).toMatchObject({ disponible: 25, agotado: false, fotoPrincipal: null });
+    expect(detalle).toMatchObject({
+      disponible: 25,
+      agotado: false,
+      fotoPrincipal: null,
+      varianteId: null,
+    });
   });
 
   it('el detalle responde 404 si el producto no es visible', async function () {
@@ -252,5 +260,65 @@ describe('CatalogoService', function () {
       { id: 1, nombre: 'cocina 2' },
       { id: 2, nombre: 'Cocina 10' },
     ]);
+  });
+
+  describe('listarVariantes', function () {
+    function varianteVisible(
+      id: number,
+      nombre: string,
+      manejaVariantes: boolean,
+      stockReservado = 0,
+    ) {
+      return {
+        id,
+        nombre,
+        codigo: manejaVariantes ? `TOA-${id}` : null,
+        stockActual: 10,
+        stockReservado,
+        producto: {
+          id: manejaVariantes ? 7 : 1,
+          codigo: manejaVariantes ? 'P-007' : 'P-001',
+          nombre: manejaVariantes ? 'Toalla de baño' : 'Escoba plástica',
+          manejaVariantes,
+          fotos: manejaVariantes ? [{ urlMiniatura: '/t-m.webp' }] : [],
+          precios: productoPagina(1, 'x').precios,
+        },
+      };
+    }
+
+    it('devuelve las visibles en el orden pedido, sin repetir y sin las que faltan', async function () {
+      repositorio.buscarVariantesVisibles.mockResolvedValue([
+        varianteVisible(1, 'Única', false),
+        varianteVisible(8, 'Azul', true, 12),
+      ]);
+
+      const variantes = await servicio.listarVariantes([8, 99, 1, 8]);
+
+      expect(repositorio.buscarVariantesVisibles).toHaveBeenCalledWith([8, 99, 1], AHORA);
+      expect(variantes).toEqual([
+        {
+          varianteId: 8,
+          productoId: 7,
+          codigo: 'P-007',
+          nombre: 'Toalla de baño',
+          variante: 'Azul',
+          codigoVariante: 'TOA-8',
+          precio: 9900,
+          disponible: 0,
+          fotoMiniatura: '/t-m.webp',
+        },
+        {
+          varianteId: 1,
+          productoId: 1,
+          codigo: 'P-001',
+          nombre: 'Escoba plástica',
+          variante: null,
+          codigoVariante: null,
+          precio: 9900,
+          disponible: 10,
+          fotoMiniatura: null,
+        },
+      ]);
+    });
   });
 });

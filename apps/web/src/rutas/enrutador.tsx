@@ -1,6 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { DisenoAplicacion } from '../componentes/DisenoAplicacion';
 import { DisenoCatalogo } from '../componentes/catalogo/DisenoCatalogo';
+import { PaginaCarrito } from '../paginas/catalogo/PaginaCarrito';
 import { PaginaCatalogo } from '../paginas/catalogo/PaginaCatalogo';
 import { PaginaProductoCatalogo } from '../paginas/catalogo/PaginaProductoCatalogo';
 import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
@@ -37,6 +38,7 @@ export const rutas: RouteObject[] = [
     Component: DisenoCatalogo,
     children: [
       { path: '/catalogo', Component: PaginaCatalogo },
+      { path: '/catalogo/carrito', Component: PaginaCarrito },
       { path: '/catalogo/:id', Component: PaginaProductoCatalogo },
     ],
   },

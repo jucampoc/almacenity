@@ -16,6 +16,7 @@ export interface ProductoCatalogo {
   fotoPrincipal: FotoPrincipal | null;
   disponible: number;
   agotado: boolean;
+  varianteId: number | null;
 }
 
 export interface FotoCatalogo {
@@ -44,4 +45,16 @@ export interface PaginaCatalogo {
   pagina: number;
   porPagina: number;
   totalPaginas: number;
+}
+
+export interface VarianteCarrito {
+  varianteId: number;
+  productoId: number;
+  codigo: string;
+  nombre: string;
+  variante: string | null;
+  codigoVariante: string | null;
+  precio: number;
+  disponible: number;
+  fotoMiniatura: string | null;
 }

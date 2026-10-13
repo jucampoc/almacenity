@@ -7,6 +7,9 @@ import type {
   ProductoCatalogoDetalle,
   UsuarioSesion,
 } from '@almacenity/tipos';
+import { CLAVE_CARRITO, serializarCarrito } from '../carrito/almacenamiento';
+import type { LineaCarrito } from '../carrito/lineas';
+import { ProveedorCarrito } from '../carrito/ProveedorCarrito';
 import { rutas } from '../rutas/enrutador';
 import { ContextoSesion } from '../sesion/contexto';
 import { ProveedorSesion } from '../sesion/ProveedorSesion';
@@ -25,6 +28,7 @@ export function crearProductoCatalogo(cambios: Partial<ProductoCatalogo> = {}): 
     },
     disponible: 45,
     agotado: false,
+    varianteId: null,
     ...cambios,
   };
 }
@@ -38,6 +42,7 @@ export const ESCOBA_CATALOGO = crearProductoCatalogo({
   precio: 9900,
   fotoPrincipal: null,
   disponible: 40,
+  varianteId: 1,
 });
 export const OLLA_AGOTADA = crearProductoCatalogo({
   id: 3,
@@ -47,6 +52,7 @@ export const OLLA_AGOTADA = crearProductoCatalogo({
   precio: 42000,
   disponible: 0,
   agotado: true,
+  varianteId: 3,
 });
 
 export function crearPagina(
@@ -94,7 +100,9 @@ export function renderizarConProveedor(ruta: string) {
   render(
     <QueryClientProvider client={crearClienteConsultas()}>
       <ProveedorSesion>
-        <RouterProvider router={enrutador} />
+        <ProveedorCarrito>
+          <RouterProvider router={enrutador} />
+        </ProveedorCarrito>
       </ProveedorSesion>
     </QueryClientProvider>,
   );
@@ -106,9 +114,32 @@ export function renderizarComo(usuario: UsuarioSesion | null, ruta: string) {
   render(
     <QueryClientProvider client={crearClienteConsultas()}>
       <ContextoSesion value={crearSesion({ usuario })}>
-        <RouterProvider router={enrutador} />
+        <ProveedorCarrito>
+          <RouterProvider router={enrutador} />
+        </ProveedorCarrito>
       </ContextoSesion>
     </QueryClientProvider>,
   );
   return enrutador;
+}
+
+export function crearLineaCarrito(cambios: Partial<LineaCarrito> = {}): LineaCarrito {
+  return {
+    varianteId: 1,
+    productoId: 1,
+    codigo: 'P-001',
+    nombre: 'Escoba plástica',
+    variante: null,
+    codigoVariante: null,
+    precio: 9900,
+    disponible: 40,
+    fotoMiniatura: null,
+    cantidad: 1,
+    noDisponible: false,
+    ...cambios,
+  };
+}
+
+export function cargarCarrito(lineas: LineaCarrito[]): void {
+  localStorage.setItem(CLAVE_CARRITO, serializarCarrito(lineas));
 }

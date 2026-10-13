@@ -7,6 +7,7 @@ import type {
   PaginaCatalogo,
   ProductoCatalogoDetalle,
   RespuestaInicioSesion,
+  VarianteCarrito,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -117,7 +118,12 @@ describe('Catálogo público (e2e)', function () {
       pagina.productos.find(function (producto) {
         return producto.codigo === 'P-007';
       }),
-    ).toMatchObject({ disponible: 45, agotado: false, categoria: { nombre: 'Hogar' } });
+    ).toMatchObject({
+      disponible: 45,
+      agotado: false,
+      categoria: { nombre: 'Hogar' },
+      varianteId: null,
+    });
   });
 
   it('las categorías son las que tienen productos visibles', async function () {
@@ -303,6 +309,7 @@ describe('Catálogo público (e2e)', function () {
     it('la escoba trae una variante con nombre null', async function () {
       const escoba = await detalle('P-001');
 
+      expect(escoba.varianteId).toBe(variantes['P-001-Única']);
       expect(escoba.variantes).toEqual([
         { id: variantes['P-001-Única'], nombre: null, codigo: null, disponible: 40 },
       ]);
@@ -333,6 +340,99 @@ describe('Catálogo público (e2e)', function () {
       expect(buscarClaves(conSesion.body, PATRON_PRIVADO)).toEqual([]);
       expect(conSesion.body).toEqual(anonima.body);
     }
+  });
+
+  describe('variantes para el carrito', function () {
+    async function variantesDe(ids: string, token?: string) {
+      return (await obtener('/variantes', { ids }, token).expect(200)).body as VarianteCarrito[];
+    }
+
+    it('devuelve las variantes visibles en el orden pedido con precio y disponible', async function () {
+      const lista = [variantes['P-007-Azul'], variantes['P-001-Única'], 999999].join(',');
+
+      expect(await variantesDe(lista)).toEqual([
+        {
+          varianteId: variantes['P-007-Azul'],
+          productoId: ids['P-007'],
+          codigo: 'P-007',
+          nombre: 'Toalla de baño',
+          variante: 'Azul',
+          codigoVariante: null,
+          precio: 22000,
+          disponible: 2,
+          fotoMiniatura: null,
+        },
+        {
+          varianteId: variantes['P-001-Única'],
+          productoId: ids['P-001'],
+          codigo: 'P-001',
+          nombre: 'Escoba plástica',
+          variante: null,
+          codigoVariante: null,
+          precio: 9900,
+          disponible: 40,
+          fotoMiniatura: null,
+        },
+      ]);
+    });
+
+    it('no incluye datos privados, con o sin sesión de encargada', async function () {
+      const lista = [variantes['P-007-Azul'], variantes['P-001-Única']].join(',');
+      const anonima = await variantesDe(lista);
+      const conSesion = await variantesDe(lista, tokenEncargada);
+
+      expect(buscarClaves(anonima, PATRON_PRIVADO)).toEqual([]);
+      expect(conSesion).toEqual(anonima);
+    });
+
+    it('un producto desactivado o una variante inactiva no aparecen', async function () {
+      await prisma.producto.update({ where: { id: ids['P-001'] }, data: { activo: false } });
+      await prisma.variante.update({
+        where: { id: variantes['P-007-Gris'] },
+        data: { activo: false },
+      });
+      try {
+        const resultado = await variantesDe(
+          [variantes['P-001-Única'], variantes['P-007-Gris'], variantes['P-007-Blanca']].join(','),
+        );
+        expect(
+          resultado.map(function (variante) {
+            return variante.varianteId;
+          }),
+        ).toEqual([variantes['P-007-Blanca']]);
+      } finally {
+        await prisma.producto.update({ where: { id: ids['P-001'] }, data: { activo: true } });
+        await prisma.variante.update({
+          where: { id: variantes['P-007-Gris'] },
+          data: { activo: true },
+        });
+      }
+    });
+
+    it.each([
+      [
+        Array.from({ length: 101 }, function (_valor, indice) {
+          return String(indice + 1);
+        }).join(','),
+        'ids puede tener como máximo 100 variantes',
+      ],
+      ['1,a', 'Cada id de ids debe ser un número entero positivo'],
+      ['1,-2', 'Cada id de ids debe ser un número entero positivo'],
+      ['1.5', 'Cada id de ids debe ser un número entero positivo'],
+      ['', 'Cada id de ids debe ser un número entero positivo'],
+    ])('ids inválidos responden 400 (%#)', async function (lista: string, esperado: string) {
+      const respuesta = await obtener('/variantes', { ids: lista }).expect(400);
+
+      expect((respuesta.body as { message: string[] }).message).toEqual([esperado]);
+    });
+
+    it('sin ids responde 400', async function () {
+      const respuesta = await obtener('/variantes').expect(400);
+
+      expect((respuesta.body as { message: string[] }).message).toEqual([
+        'Indica al menos una variante en ids',
+      ]);
+    });
   });
 
   it('el límite público responde 429 en la petición 121 de una IP', async function () {

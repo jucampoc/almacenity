@@ -3,6 +3,7 @@ import type {
   FiltroCatalogo,
   PaginaCatalogo,
   ProductoCatalogoDetalle,
+  VarianteCarrito,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
@@ -46,4 +47,8 @@ export function listarCatalogo(filtro: FiltroCatalogo): Promise<PaginaCatalogo> 
 
 export function obtenerProductoCatalogo(id: number): Promise<ProductoCatalogoDetalle> {
   return solicitar<ProductoCatalogoDetalle>(`${RUTA_CATALOGO}/productos/${id}`);
+}
+
+export function listarVariantesCarrito(ids: number[]): Promise<VarianteCarrito[]> {
+  return solicitar<VarianteCarrito[]>(`${RUTA_CATALOGO}/variantes?ids=${ids.join(',')}`);
 }

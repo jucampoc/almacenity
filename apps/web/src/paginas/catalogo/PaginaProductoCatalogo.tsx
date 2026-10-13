@@ -1,10 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import type { FotoCatalogo, ProductoCatalogoDetalle } from '@almacenity/tipos';
+import type { FotoCatalogo, ProductoCatalogoDetalle, VarianteCatalogo } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { clavesCatalogo, obtenerProductoCatalogo } from '../../api/catalogo';
+import { useCarrito } from '../../carrito/useCarrito';
+import type { ResultadoAgregarCarrito } from '../../carrito/contexto';
 import { AvisoExito } from '../../componentes/AvisoExito';
+import { SelectorCantidad } from '../../componentes/catalogo/SelectorCantidad';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import {
@@ -149,6 +152,91 @@ function Compartir({ titulo }: PropiedadesCompartir) {
   );
 }
 
+interface PropiedadesAnadir {
+  producto: ProductoCatalogoDetalle;
+  variante: VarianteCatalogo | undefined;
+}
+
+function AnadirAlCarrito({ producto, variante }: PropiedadesAnadir) {
+  const { lineas, agregar } = useCarrito();
+  const [cantidad, asignarCantidad] = useState(1);
+  const [resultado, asignarResultado] = useState<ResultadoAgregarCarrito | null>(null);
+  const disponible = variante ? variante.disponible : 0;
+  const enCarrito = variante
+    ? lineas.find(function (linea) {
+        return linea.varianteId === variante.id && !linea.noDisponible;
+      })
+    : undefined;
+
+  function anadir() {
+    if (!variante) {
+      return;
+    }
+    asignarResultado(
+      agregar(
+        {
+          varianteId: variante.id,
+          productoId: producto.id,
+          codigo: producto.codigo,
+          nombre: producto.nombre,
+          variante: variante.nombre,
+          codigoVariante: variante.codigo,
+          precio: producto.precio,
+          disponible: variante.disponible,
+          fotoMiniatura: producto.fotoPrincipal ? producto.fotoPrincipal.urlMiniatura : null,
+        },
+        cantidad,
+      ),
+    );
+    asignarCantidad(1);
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <SelectorCantidad
+          etiqueta="Cantidad"
+          valor={cantidad}
+          maximo={disponible}
+          deshabilitado={disponible <= 0}
+          alCambiar={asignarCantidad}
+        />
+        <button
+          type="button"
+          disabled={disponible <= 0}
+          onClick={anadir}
+          className={CLASES_BOTON_PRINCIPAL}
+        >
+          Añadir al carrito
+        </button>
+      </div>
+      {enCarrito && !resultado && (
+        <p className="text-sm text-slate-600">Ya tienes {enCarrito.cantidad} en el carrito</p>
+      )}
+      {resultado?.maximoLineas && (
+        <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Tu carrito ya tiene el máximo de productos distintos
+        </p>
+      )}
+      {resultado?.agregado && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+        >
+          <span>
+            {resultado.limitada
+              ? `Solo hay ${disponible} disponibles; tu carrito tiene ${resultado.cantidadEnCarrito}`
+              : 'Añadido al carrito'}
+          </span>
+          <Link to="/catalogo/carrito" className="font-medium underline">
+            Ver carrito
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface PropiedadesFicha {
   producto: ProductoCatalogoDetalle;
 }
@@ -212,12 +300,11 @@ function FichaProducto({ producto }: PropiedadesFicha) {
             <Etiqueta variante="peligro">Agotado</Etiqueta>
           )}
         </div>
-        <div className="flex flex-col gap-2 rounded-xl border border-dashed border-slate-300 p-4">
-          <span className="text-sm text-slate-500">Cantidad</span>
-          <button type="button" disabled className={CLASES_BOTON_PRINCIPAL}>
-            Añadir al carrito · Próximamente
-          </button>
-        </div>
+        <AnadirAlCarrito
+          key={seleccionada?.id ?? 'sin-variante'}
+          producto={producto}
+          variante={manejaVariantes ? seleccionada : producto.variantes[0]}
+        />
         <Compartir titulo={producto.nombre} />
       </div>
     </div>

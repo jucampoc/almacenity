@@ -1,7 +1,9 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { FiltroCatalogo, ProductoCatalogo } from '@almacenity/tipos';
 import { clavesCatalogo, listarCatalogo, listarCategoriasCatalogo } from '../../api/catalogo';
+import { useCarrito } from '../../carrito/useCarrito';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CLASES_BOTON_SECUNDARIO, CLASES_CONTROL } from '../../componentes/formulario/estilos';
@@ -24,15 +26,94 @@ interface PropiedadesTarjeta {
   estado: EstadoDesdeCatalogo;
 }
 
+const DURACION_AVISO_MS = 2500;
+
+function AccionTarjeta({ producto, estado }: PropiedadesTarjeta) {
+  const { agregar } = useCarrito();
+  const [aviso, asignarAviso] = useState('');
+
+  useEffect(
+    function () {
+      if (!aviso) {
+        return;
+      }
+      const temporizador = setTimeout(function () {
+        asignarAviso('');
+      }, DURACION_AVISO_MS);
+      return function () {
+        clearTimeout(temporizador);
+      };
+    },
+    [aviso],
+  );
+
+  if (producto.varianteId === null) {
+    return (
+      <Link
+        to={`/catalogo/${producto.id}`}
+        state={estado}
+        aria-label={`Elegir variante de ${producto.nombre}`}
+        className="rounded-lg border border-slate-300 px-3 py-2 text-center text-sm font-medium text-slate-700"
+      >
+        Elegir
+      </Link>
+    );
+  }
+  if (producto.agotado) {
+    return null;
+  }
+  const varianteId = producto.varianteId;
+
+  function anadir() {
+    const resultado = agregar(
+      {
+        varianteId,
+        productoId: producto.id,
+        codigo: producto.codigo,
+        nombre: producto.nombre,
+        variante: null,
+        codigoVariante: null,
+        precio: producto.precio,
+        disponible: producto.disponible,
+        fotoMiniatura: producto.fotoPrincipal ? producto.fotoPrincipal.urlMiniatura : null,
+      },
+      1,
+    );
+    if (resultado.maximoLineas) {
+      asignarAviso('Tu carrito está lleno');
+    } else if (resultado.limitada) {
+      asignarAviso(`Solo hay ${producto.disponible} disponibles`);
+    } else {
+      asignarAviso('Añadido');
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <button
+        type="button"
+        aria-label={`Añadir ${producto.nombre} al carrito`}
+        onClick={anadir}
+        className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white"
+      >
+        Añadir
+      </button>
+      <span role="status" className="min-h-4 text-center text-xs text-emerald-700">
+        {aviso}
+      </span>
+    </div>
+  );
+}
+
 function TarjetaCatalogo({ producto, estado }: PropiedadesTarjeta) {
   const atenuada = producto.agotado ? 'opacity-50 grayscale' : '';
   return (
-    <li>
+    <li className="flex flex-col overflow-hidden rounded-xl bg-white shadow-sm hover:shadow-md">
       <Link
         to={`/catalogo/${producto.id}`}
         state={estado}
         aria-label={producto.nombre}
-        className="flex h-full flex-col overflow-hidden rounded-xl bg-white shadow-sm hover:shadow-md"
+        className="flex flex-1 flex-col"
       >
         {producto.fotoPrincipal ? (
           <img
@@ -64,6 +145,9 @@ function TarjetaCatalogo({ producto, estado }: PropiedadesTarjeta) {
           )}
         </div>
       </Link>
+      <div className="px-3 pb-3">
+        <AccionTarjeta producto={producto} estado={estado} />
+      </div>
     </li>
   );
 }

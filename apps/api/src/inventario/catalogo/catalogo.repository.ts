@@ -58,6 +58,38 @@ export type CandidatoCatalogo = Prisma.ProductoGetPayload<{
   };
 }>;
 
+export type VarianteVisible = Prisma.VarianteGetPayload<{
+  select: ReturnType<typeof seleccionVarianteCarrito>;
+}>;
+
+function seleccionVarianteCarrito(ahora: Date) {
+  return {
+    id: true,
+    nombre: true,
+    codigo: true,
+    stockActual: true,
+    stockReservado: true,
+    producto: {
+      select: {
+        id: true,
+        codigo: true,
+        nombre: true,
+        manejaVariantes: true,
+        fotos: {
+          where: { principal: true },
+          take: 1,
+          select: { urlMiniatura: true },
+        },
+        precios: {
+          where: { vigenteDesde: { lte: ahora } },
+          orderBy: [{ vigenteDesde: 'desc' }, { id: 'desc' }],
+          take: 1,
+        },
+      },
+    },
+  } satisfies Prisma.VarianteSelect;
+}
+
 export function condicionVisible(ahora: Date): Prisma.ProductoWhereInput {
   return {
     activo: true,
@@ -116,6 +148,13 @@ export class CatalogoRepository {
     return this.prisma.producto.findFirst({
       where: { id, ...condicionVisible(ahora) },
       include: inclusionDetalle(ahora),
+    });
+  }
+
+  buscarVariantesVisibles(ids: number[], ahora: Date): Promise<VarianteVisible[]> {
+    return this.prisma.variante.findMany({
+      where: { id: { in: ids }, activo: true, producto: condicionVisible(ahora) },
+      select: seleccionVarianteCarrito(ahora),
     });
   }
 }

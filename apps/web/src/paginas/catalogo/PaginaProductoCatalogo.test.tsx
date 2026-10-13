@@ -1,12 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
+import { CLAVE_CARRITO } from '../../carrito/almacenamiento';
 import {
   listarCatalogo,
   listarCategoriasCatalogo,
   obtenerProductoCatalogo,
 } from '../../api/catalogo';
 import {
+  cargarCarrito,
+  crearLineaCarrito,
   crearPagina,
   DETALLE_ESCOBA,
   DETALLE_TOALLA,
@@ -86,7 +89,7 @@ describe('PaginaProductoCatalogo', function () {
     expect(screen.getByText('$ 22.000')).toBeInTheDocument();
     expect(screen.getByText(/Algodón 100 %/)).toHaveClass('whitespace-pre-line');
     expect(document.title).toBe('Toalla de baño · Almacenity');
-    expect(screen.getByRole('button', { name: 'Añadir al carrito · Próximamente' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Añadir al carrito' })).toBeEnabled();
   });
 
   it('selecciona la primera variante disponible y deshabilita las agotadas', async function () {
@@ -202,5 +205,81 @@ describe('PaginaProductoCatalogo', function () {
       'href',
       '/catalogo',
     );
+  });
+
+  describe('añadir al carrito', function () {
+    beforeEach(function () {
+      localStorage.clear();
+    });
+
+    it('añade la variante elegida con la cantidad del selector', async function () {
+      const usuario = userEvent.setup();
+      renderizarComo(null, '/catalogo/7');
+      await screen.findByRole('heading', { name: 'Toalla de baño' });
+
+      await usuario.click(screen.getByRole('button', { name: 'Sumar uno a cantidad' }));
+      expect(screen.getByLabelText('Cantidad')).toHaveValue('2');
+      expect(screen.getByRole('button', { name: 'Sumar uno a cantidad' })).toBeDisabled();
+      await usuario.click(screen.getByRole('button', { name: 'Añadir al carrito' }));
+
+      expect(screen.getByText('Añadido al carrito')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Ver carrito' })).toHaveAttribute(
+        'href',
+        '/catalogo/carrito',
+      );
+      expect(screen.getByRole('link', { name: 'Carrito, 2 unidades' })).toBeInTheDocument();
+      const guardado = JSON.parse(localStorage.getItem(CLAVE_CARRITO) as string) as {
+        lineas: {
+          varianteId: number;
+          cantidad: number;
+          variante: string;
+          codigoVariante: string;
+        }[];
+      };
+      expect(guardado.lineas).toEqual([
+        expect.objectContaining({
+          varianteId: 8,
+          cantidad: 2,
+          variante: 'Azul',
+          codigoVariante: 'TOA-AZ',
+          precio: 22000,
+        }),
+      ]);
+    });
+
+    it('muestra lo que ya hay en el carrito y avisa cuando se limita al disponible', async function () {
+      cargarCarrito([
+        crearLineaCarrito({
+          varianteId: 8,
+          productoId: 7,
+          variante: 'Azul',
+          disponible: 2,
+          cantidad: 2,
+        }),
+      ]);
+      const usuario = userEvent.setup();
+      renderizarComo(null, '/catalogo/7');
+      await screen.findByRole('heading', { name: 'Toalla de baño' });
+
+      expect(screen.getByText('Ya tienes 2 en el carrito')).toBeInTheDocument();
+      await usuario.click(screen.getByRole('button', { name: 'Añadir al carrito' }));
+
+      expect(screen.getByText('Solo hay 2 disponibles; tu carrito tiene 2')).toBeInTheDocument();
+    });
+
+    it('un producto agotado no se puede añadir', async function () {
+      obtenerSimulado.mockResolvedValue({
+        ...DETALLE_ESCOBA,
+        disponible: 0,
+        agotado: true,
+        variantes: [{ id: 1, nombre: null, codigo: null, disponible: 0 }],
+      });
+      renderizarComo(null, '/catalogo/1');
+      await screen.findByRole('heading', { name: 'Escoba plástica' });
+
+      expect(screen.getByRole('button', { name: 'Añadir al carrito' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Sumar uno a cantidad' })).toBeDisabled();
+      expect(screen.getByLabelText('Cantidad')).toBeDisabled();
+    });
   });
 });

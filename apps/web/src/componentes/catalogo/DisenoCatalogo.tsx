@@ -1,4 +1,5 @@
 import { Link, Outlet } from 'react-router';
+import { useCarrito } from '../../carrito/useCarrito';
 import type { EstadoInicioSesion } from '../../rutas/navegacion';
 import { useSesion } from '../../sesion/useSesion';
 
@@ -35,6 +36,33 @@ function AccesoSesion() {
   );
 }
 
+const MAXIMO_VISIBLE = 99;
+
+function BotonCarrito() {
+  const { unidades } = useCarrito();
+  const etiqueta =
+    unidades === 0
+      ? 'Carrito vacío'
+      : `Carrito, ${unidades} ${unidades === 1 ? 'unidad' : 'unidades'}`;
+  return (
+    <Link
+      to="/catalogo/carrito"
+      aria-label={etiqueta}
+      className="flex items-center rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
+    >
+      Carrito
+      {unidades > 0 && (
+        <span
+          aria-hidden="true"
+          className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-slate-800 px-1.5 text-xs font-semibold text-white"
+        >
+          {unidades > MAXIMO_VISIBLE ? `${MAXIMO_VISIBLE}+` : unidades}
+        </span>
+      )}
+    </Link>
+  );
+}
+
 export function DisenoCatalogo() {
   return (
     <div className="min-h-dvh bg-slate-50">
@@ -43,21 +71,7 @@ export function DisenoCatalogo() {
           Almacenity
         </Link>
         <div className="ml-auto flex items-center gap-3">
-          <button
-            type="button"
-            disabled
-            aria-label="Carrito, 0 productos"
-            title="Próximamente"
-            className="relative rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 disabled:opacity-60"
-          >
-            Carrito
-            <span
-              aria-hidden="true"
-              className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-slate-200 px-1.5 text-xs font-semibold text-slate-700"
-            >
-              0
-            </span>
-          </button>
+          <BotonCarrito />
           <AccesoSesion />
         </div>
       </header>

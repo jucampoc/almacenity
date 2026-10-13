@@ -66,7 +66,10 @@ describe('PaginaCatalogo', function () {
       );
       expect(obtenerPerfilSimulado).not.toHaveBeenCalled();
       expect(document.title).toBe('Catálogo · Almacenity');
-      expect(screen.getByRole('button', { name: 'Carrito, 0 productos' })).toBeDisabled();
+      expect(screen.getByRole('link', { name: 'Carrito vacío' })).toHaveAttribute(
+        'href',
+        '/catalogo/carrito',
+      );
     });
 
     it('"Iniciar sesión" guarda /catalogo como origen', async function () {
@@ -266,6 +269,35 @@ describe('PaginaCatalogo', function () {
 
       expect(await screen.findByRole('heading', { name: 'Catálogo' })).toBeInTheDocument();
       expect(enrutador.state.location.pathname).toBe('/catalogo');
+    });
+  });
+
+  describe('añadir desde la tarjeta', function () {
+    it('"Añadir" agrega una unidad sin entrar al detalle', async function () {
+      const usuario = userEvent.setup();
+      const enrutador = renderizarComo(null, '/catalogo');
+
+      await usuario.click(
+        await screen.findByRole('button', { name: 'Añadir Escoba plástica al carrito' }),
+      );
+
+      expect(enrutador.state.location.pathname).toBe('/catalogo');
+      expect(screen.getByText('Añadido')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Carrito, 1 unidad' })).toBeInTheDocument();
+    });
+
+    it('los productos con variantes muestran "Elegir" y los agotados no ofrecen añadir', async function () {
+      renderizarComo(null, '/catalogo');
+
+      expect(
+        await screen.findByRole('link', { name: 'Elegir variante de Toalla de baño' }),
+      ).toHaveAttribute('href', '/catalogo/7');
+      expect(
+        screen.queryByRole('button', { name: 'Añadir Toalla de baño al carrito' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Añadir Olla de aluminio 20 cm al carrito' }),
+      ).not.toBeInTheDocument();
     });
   });
 });

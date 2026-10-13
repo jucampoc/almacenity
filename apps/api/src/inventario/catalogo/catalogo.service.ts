@@ -5,6 +5,7 @@ import type {
   PaginaCatalogo,
   ProductoCatalogo,
   ProductoCatalogoDetalle,
+  VarianteCarrito,
   VarianteCatalogo,
 } from '@almacenity/tipos';
 import { calcularPrecioVigente } from '../inventario.service';
@@ -12,6 +13,7 @@ import {
   CatalogoRepository,
   type CandidatoCatalogo,
   type ProductoPaginaCatalogo,
+  type VarianteVisible,
 } from './catalogo.repository';
 
 export const POR_PAGINA_CATALOGO = 24;
@@ -59,6 +61,23 @@ function aProductoCatalogo(producto: ProductoPaginaCatalogo, ahora: Date): Produ
     fotoPrincipal: principal ? { url: principal.url, urlMiniatura: principal.urlMiniatura } : null,
     disponible,
     agotado: disponible <= 0,
+    varianteId: producto.manejaVariantes ? null : (producto.variantes[0]?.id ?? null),
+  };
+}
+
+function aVarianteCarrito(variante: VarianteVisible, ahora: Date): VarianteCarrito {
+  const producto = variante.producto;
+  const [foto] = producto.fotos;
+  return {
+    varianteId: variante.id,
+    productoId: producto.id,
+    codigo: producto.codigo,
+    nombre: producto.nombre,
+    variante: producto.manejaVariantes ? variante.nombre : null,
+    codigoVariante: variante.codigo,
+    precio: calcularPrecioVigente(producto.precios, ahora) as number,
+    disponible: disponibleDe(variante),
+    fotoMiniatura: foto ? foto.urlMiniatura : null,
   };
 }
 
@@ -146,5 +165,23 @@ export class CatalogoService {
         };
       }),
     };
+  }
+
+  async listarVariantes(ids: number[]): Promise<VarianteCarrito[]> {
+    const ahora = new Date();
+    const unicos = [...new Set(ids)];
+    const variantes = await this.repositorio.buscarVariantesVisibles(unicos, ahora);
+    const porId = new Map(
+      variantes.map(function (variante) {
+        return [variante.id, aVarianteCarrito(variante, ahora)] as const;
+      }),
+    );
+    return unicos
+      .map(function (id) {
+        return porId.get(id);
+      })
+      .filter(function (variante): variante is VarianteCarrito {
+        return variante !== undefined;
+      });
   }
 }
