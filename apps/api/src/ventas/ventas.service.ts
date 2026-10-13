@@ -6,17 +6,25 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type {
+  AutorCancelacion,
+  CancelacionPedido,
   DetallePedidoCliente,
+  DetallePedidoEmpleado,
   ErrorPrecioCambiado,
+  ErrorVersionPedido,
   FacturaPedidoCliente,
   FiltroMisPedidos,
   LineaPrecioCambiado,
+  LineaSolicitudPedido,
   PaginaMisPedidos,
   PedidoCliente,
   PedidoConCliente,
   ResumenPedidoCliente,
   SolicitudCrearPedidoCliente,
   SolicitudCrearPedidoPorCliente,
+  SolicitudCancelarPedido,
+  SolicitudEditarPedido,
+  Rol,
 } from '@almacenity/tipos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { Origen, Prisma } from '../generated/prisma/client';
@@ -34,7 +42,9 @@ import {
   type DetalleNuevo,
   type PedidoConDetalles,
   type PedidoConFactura,
+  type PedidoBloqueado,
   type PedidoCreado,
+  type PedidoGestion,
   type PedidoResumido,
   type PrecioProducto,
 } from './ventas.repository';
@@ -46,6 +56,105 @@ export const MENSAJE_CLAVE_AJENA = 'La clave de idempotencia ya se usó en otro 
 export const MENSAJE_CLIENTE_NO_DISPONIBLE = 'El cliente no existe o está inactivo';
 export const MENSAJE_PEDIDO_INEXISTENTE = 'El pedido no existe';
 export const POR_PAGINA_MIS_PEDIDOS = 20;
+export const MENSAJE_VERSION_CAMBIADA =
+  'El pedido cambió mientras lo editabas. Recárgalo para ver la versión actual.';
+export const MENSAJE_PEDIDO_CANCELADO = 'Este pedido fue cancelado y no se puede modificar';
+export const MENSAJE_PEDIDO_NO_EDITABLE = 'Este pedido ya fue facturado y no se puede editar';
+export const MENSAJE_FACTURADO_NO_CANCELABLE =
+  'Este pedido ya fue facturado; para cancelarlo hay que anular su factura';
+export const MENSAJE_PEDIDO_NO_CANCELABLE = 'Este pedido ya no se puede cancelar';
+export const MENSAJE_PEDIDO_AJENO = 'Solo puedes modificar los pedidos que creaste';
+export const MENSAJE_MOTIVO_OBLIGATORIO =
+  'El motivo de la cancelación es obligatorio (entre 3 y 300 caracteres)';
+
+const ROLES_GESTION_TOTAL: readonly Rol[] = ['encargada', 'dueno'];
+
+export class VersionCambiadaException<P> extends ConflictException {
+  constructor(readonly pedido: P) {
+    const cuerpo: ErrorVersionPedido<P> = {
+      statusCode: 409,
+      message: MENSAJE_VERSION_CAMBIADA,
+      error: 'Conflict',
+      pedido,
+    };
+    super(cuerpo);
+  }
+}
+
+export type ActorPedido =
+  | { tipo: 'cliente'; usuarioId: number; clienteId: number }
+  | { tipo: 'empleado'; usuarioId: number; rol: Rol };
+
+export interface DetalleActual {
+  varianteId: number;
+  cantidad: number;
+  precioUnitario: Prisma.Decimal;
+}
+
+export interface DiferenciaLineas {
+  ajustes: { varianteId: number; cantidad: number }[];
+  conservadas: LineaSolicitudPedido[];
+  nuevas: LineaSolicitudPedido[];
+  quitadas: number[];
+}
+
+export function calcularDiferencias(
+  actuales: DetalleActual[],
+  solicitadas: LineaSolicitudPedido[],
+): DiferenciaLineas {
+  const porVariante = new Map(
+    actuales.map(function (detalle) {
+      return [detalle.varianteId, detalle] as const;
+    }),
+  );
+  const pedidas = new Set(
+    solicitadas.map(function (linea) {
+      return linea.varianteId;
+    }),
+  );
+  const diferencia: DiferenciaLineas = { ajustes: [], conservadas: [], nuevas: [], quitadas: [] };
+  for (const linea of solicitadas) {
+    const actual = porVariante.get(linea.varianteId);
+    if (actual) {
+      diferencia.conservadas.push(linea);
+      if (linea.cantidad !== actual.cantidad) {
+        diferencia.ajustes.push({
+          varianteId: linea.varianteId,
+          cantidad: linea.cantidad - actual.cantidad,
+        });
+      }
+    } else {
+      diferencia.nuevas.push(linea);
+      diferencia.ajustes.push({ varianteId: linea.varianteId, cantidad: linea.cantidad });
+    }
+  }
+  for (const actual of actuales) {
+    if (!pedidas.has(actual.varianteId)) {
+      diferencia.quitadas.push(actual.varianteId);
+      diferencia.ajustes.push({ varianteId: actual.varianteId, cantidad: -actual.cantidad });
+    }
+  }
+  return diferencia;
+}
+
+export function normalizarNota(nota: string | null | undefined): string | null {
+  return nota?.trim() || null;
+}
+
+export function esEdicionIdentica(
+  actuales: DetalleActual[],
+  notaActual: string | null,
+  solicitud: SolicitudEditarPedido,
+): boolean {
+  const diferencia = calcularDiferencias(actuales, solicitud.lineas);
+  return (
+    diferencia.ajustes.length === 0 && normalizarNota(solicitud.nota) === normalizarNota(notaActual)
+  );
+}
+
+export function mismaVersion(actualizadoEn: Date, versionEsperada: string): boolean {
+  return new Date(versionEsperada).getTime() === actualizadoEn.getTime();
+}
 
 export class PrecioCambiadoException extends ConflictException {
   constructor(readonly lineas: LineaPrecioCambiado[]) {
@@ -130,6 +239,45 @@ export function aDetallePedidoCliente(pedido: PedidoConFactura): DetallePedidoCl
     ...aPedidoCliente(pedido),
     factura: vigente,
     fechaEntrega: pedido.fechaEntrega ? pedido.fechaEntrega.toISOString() : null,
+    version: pedido.actualizadoEn.toISOString(),
+    cancelacion:
+      pedido.estado === 'cancelado' && pedido.fechaCancelacion
+        ? {
+            motivo: pedido.motivoCancelacion,
+            fecha: pedido.fechaCancelacion.toISOString(),
+            canceladoPor: autorCancelacion(pedido),
+          }
+        : null,
+  };
+}
+
+function autorCancelacion(pedido: PedidoConFactura): AutorCancelacion {
+  return pedido.canceladoPorId !== null && pedido.canceladoPorId === pedido.cliente.usuarioId
+    ? 'cliente'
+    : 'bodega';
+}
+
+export function aCancelacionEmpleado(pedido: PedidoGestion): CancelacionPedido | null {
+  if (pedido.estado !== 'cancelado' || pedido.fechaCancelacion === null) {
+    return null;
+  }
+  return {
+    motivo: pedido.motivoCancelacion,
+    fecha: pedido.fechaCancelacion.toISOString(),
+    canceladoPor: pedido.canceladoPor,
+  };
+}
+
+export function aDetallePedidoEmpleado(pedido: PedidoGestion): DetallePedidoEmpleado {
+  const detalle = aDetallePedidoCliente(pedido);
+  return {
+    ...aPedidoCliente(pedido),
+    version: detalle.version,
+    cliente: aClienteResumen(pedido.cliente),
+    creadoPor: pedido.creadoPor,
+    factura: detalle.factura,
+    fechaEntrega: detalle.fechaEntrega,
+    cancelacion: aCancelacionEmpleado(pedido),
   };
 }
 
@@ -168,7 +316,26 @@ function exigirClienteDisponible(cliente: ClienteDeUsuario | null): ClienteDeUsu
   return cliente;
 }
 
-function validarSinRepetidas(solicitud: SolicitudCrearPedidoCliente): void {
+export function verificarAcceso(
+  pedido: PedidoBloqueado | null,
+  actor: ActorPedido,
+): PedidoBloqueado {
+  if (!pedido) {
+    throw new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE);
+  }
+  if (actor.tipo === 'cliente') {
+    if (pedido.clienteId !== actor.clienteId) {
+      throw new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE);
+    }
+    return pedido;
+  }
+  if (!ROLES_GESTION_TOTAL.includes(actor.rol) && pedido.creadoPorId !== actor.usuarioId) {
+    throw new ForbiddenException(MENSAJE_PEDIDO_AJENO);
+  }
+  return pedido;
+}
+
+function validarSinRepetidas(solicitud: { lineas: LineaSolicitudPedido[] }): void {
   const vistas = new Set<number>();
   for (const linea of solicitud.lineas) {
     if (vistas.has(linea.varianteId)) {
@@ -264,23 +431,50 @@ export class VentasService {
     }
 
     const variantes = await this.reservas.reservar(tx, solicitud.lineas);
-    const ahora = new Date();
-    const precios = await this.repositorio.buscarPreciosVigentes(
-      tx,
-      [
-        ...new Set(
-          variantes.map(function (variante) {
-            return variante.productoId;
-          }),
-        ),
-      ],
-      ahora,
-    );
+    const cotizacion = await this.cotizar(tx, solicitud.lineas, variantes);
+    if (cotizacion.cambiados.length > 0) {
+      throw new PrecioCambiadoException(cotizacion.cambiados);
+    }
+    const totalCentavos = cotizacion.totalCentavos;
+    const detalles = cotizacion.detalles;
 
+    const pedido = await this.repositorio.crearPedido(tx, {
+      clienteId: cliente.id,
+      creadoPorId: autor.creadoPorId,
+      total: new Prisma.Decimal(totalCentavos).div(100),
+      nota: solicitud.nota?.trim() || null,
+      claveIdempotencia: solicitud.claveIdempotencia,
+      origen: Origen.persona,
+      detalles,
+    });
+    return { pedido, creado: true };
+  }
+
+  private async cotizar(
+    tx: Transaccion,
+    lineas: LineaSolicitudPedido[],
+    variantes: VarianteBloqueada[],
+  ): Promise<{
+    detalles: DetalleNuevo[];
+    cambiados: LineaPrecioCambiado[];
+    totalCentavos: number;
+  }> {
+    const ahora = new Date();
+    const productos = new Set<number>();
+    for (const linea of lineas) {
+      const variante = variantes.find(function (fila) {
+        return fila.id === linea.varianteId;
+      }) as VarianteBloqueada;
+      productos.add(variante.productoId);
+    }
+    const precios =
+      productos.size > 0
+        ? await this.repositorio.buscarPreciosVigentes(tx, [...productos], ahora)
+        : [];
     const detalles: DetalleNuevo[] = [];
     const cambiados: LineaPrecioCambiado[] = [];
     let totalCentavos = 0;
-    for (const linea of solicitud.lineas) {
+    for (const linea of lineas) {
       const variante = variantes.find(function (fila) {
         return fila.id === linea.varianteId;
       }) as VarianteBloqueada;
@@ -302,20 +496,198 @@ export class VentasService {
         costoUnitario: new Prisma.Decimal(variante.costoPromedio),
       });
     }
+    return { detalles, cambiados, totalCentavos };
+  }
+
+  async editarPedido<P>(
+    numero: number,
+    solicitud: SolicitudEditarPedido,
+    actor: ActorPedido,
+    mapear: (pedido: PedidoGestion) => P,
+  ): Promise<P> {
+    validarSinRepetidas(solicitud);
+    const editar = this.editarEnTransaccion.bind(this);
+    const pedido = await this.repositorio.enTransaccion(function (tx) {
+      return editar(tx, numero, solicitud, actor, mapear);
+    });
+    return mapear(pedido);
+  }
+
+  private async editarEnTransaccion<P>(
+    tx: Transaccion,
+    numero: number,
+    solicitud: SolicitudEditarPedido,
+    actor: ActorPedido,
+    mapear: (pedido: PedidoGestion) => P,
+  ): Promise<PedidoGestion> {
+    const bloqueado = verificarAcceso(await this.repositorio.bloquearPedido(tx, numero), actor);
+    if (bloqueado.estado === 'cancelado') {
+      throw new ConflictException(MENSAJE_PEDIDO_CANCELADO);
+    }
+    if (bloqueado.estado !== 'pendiente') {
+      throw new ConflictException(MENSAJE_PEDIDO_NO_EDITABLE);
+    }
+    const actual = (await this.repositorio.buscarPedidoGestion(
+      { id: bloqueado.id },
+      tx,
+    )) as PedidoGestion;
+    if (esEdicionIdentica(actual.detalles, actual.nota, solicitud)) {
+      return actual;
+    }
+    if (!mismaVersion(actual.actualizadoEn, solicitud.versionEsperada)) {
+      throw new VersionCambiadaException(mapear(actual));
+    }
+
+    const diferencia = calcularDiferencias(actual.detalles, solicitud.lineas);
+    const cambiados: LineaPrecioCambiado[] = [];
+    const conservadas: { varianteId: number; cantidad: number }[] = [];
+    let totalCentavos = 0;
+    for (const linea of diferencia.conservadas) {
+      const detalle = actual.detalles.find(function (fila) {
+        return fila.varianteId === linea.varianteId;
+      }) as PedidoGestion['detalles'][number];
+      const copiado = detalle.precioUnitario;
+      if (aCentavos(copiado) !== aCentavos(linea.precioEsperado)) {
+        const producto = detalle.variante.producto;
+        cambiados.push({
+          varianteId: linea.varianteId,
+          nombre: producto.manejaVariantes
+            ? `${producto.nombre} (${detalle.variante.nombre})`
+            : producto.nombre,
+          precioEsperado: linea.precioEsperado,
+          precioActual: copiado.toNumber(),
+        });
+        continue;
+      }
+      totalCentavos += aCentavos(copiado) * linea.cantidad;
+      if (linea.cantidad !== detalle.cantidad) {
+        conservadas.push({ varianteId: linea.varianteId, cantidad: linea.cantidad });
+      }
+    }
+
+    const variantes = await this.reservas.ajustar(tx, diferencia.ajustes);
+    const cotizacion = await this.cotizar(tx, diferencia.nuevas, variantes);
+    cambiados.push(...cotizacion.cambiados);
     if (cambiados.length > 0) {
       throw new PrecioCambiadoException(cambiados);
     }
 
-    const pedido = await this.repositorio.crearPedido(tx, {
-      clienteId: cliente.id,
-      creadoPorId: autor.creadoPorId,
-      total: new Prisma.Decimal(totalCentavos).div(100),
-      nota: solicitud.nota?.trim() || null,
-      claveIdempotencia: solicitud.claveIdempotencia,
-      origen: Origen.persona,
-      detalles,
+    return this.repositorio.aplicarEdicion(tx, bloqueado.id, {
+      actualizar: conservadas,
+      crear: cotizacion.detalles,
+      borrar: diferencia.quitadas,
+      total: new Prisma.Decimal(totalCentavos + cotizacion.totalCentavos).div(100),
+      nota: normalizarNota(solicitud.nota),
     });
-    return { pedido, creado: true };
+  }
+
+  async cancelarPedido<P>(
+    numero: number,
+    solicitud: SolicitudCancelarPedido,
+    actor: ActorPedido,
+    mapear: (pedido: PedidoGestion) => P,
+  ): Promise<P> {
+    const motivo = normalizarNota(solicitud.motivo);
+    if (actor.tipo === 'empleado' && (motivo === null || motivo.length < 3)) {
+      throw new BadRequestException(MENSAJE_MOTIVO_OBLIGATORIO);
+    }
+    const reservas = this.reservas;
+    const repositorio = this.repositorio;
+    const pedido = await repositorio.enTransaccion(async function (tx) {
+      const bloqueado = verificarAcceso(await repositorio.bloquearPedido(tx, numero), actor);
+      const actual = (await repositorio.buscarPedidoGestion(
+        { id: bloqueado.id },
+        tx,
+      )) as PedidoGestion;
+      if (bloqueado.estado === 'cancelado') {
+        return actual;
+      }
+      if (bloqueado.estado === 'facturado') {
+        throw new ConflictException(MENSAJE_FACTURADO_NO_CANCELABLE);
+      }
+      if (bloqueado.estado !== 'pendiente') {
+        throw new ConflictException(MENSAJE_PEDIDO_NO_CANCELABLE);
+      }
+      if (!mismaVersion(actual.actualizadoEn, solicitud.versionEsperada)) {
+        throw new VersionCambiadaException(mapear(actual));
+      }
+      await reservas.liberar(tx, actual.detalles);
+      return repositorio.cancelarPedido(tx, bloqueado.id, {
+        motivo,
+        canceladoPorId: actor.usuarioId,
+        fecha: new Date(),
+      });
+    });
+    return mapear(pedido);
+  }
+
+  async actorCliente(usuarioId: number): Promise<ActorPedido> {
+    const cliente = exigirClienteActivo(await this.repositorio.buscarClienteDeUsuario(usuarioId));
+    return { tipo: 'cliente', usuarioId, clienteId: cliente.id };
+  }
+
+  async editarMiPedido(
+    numero: number,
+    solicitud: SolicitudEditarPedido,
+    usuarioId: number,
+  ): Promise<DetallePedidoCliente> {
+    return this.editarPedido(
+      numero,
+      solicitud,
+      await this.actorCliente(usuarioId),
+      aDetallePedidoCliente,
+    );
+  }
+
+  async cancelarMiPedido(
+    numero: number,
+    solicitud: SolicitudCancelarPedido,
+    usuarioId: number,
+  ): Promise<DetallePedidoCliente> {
+    return this.cancelarPedido(
+      numero,
+      solicitud,
+      await this.actorCliente(usuarioId),
+      aDetallePedidoCliente,
+    );
+  }
+
+  editarPedidoEmpleado(
+    numero: number,
+    solicitud: SolicitudEditarPedido,
+    usuarioId: number,
+    rol: Rol,
+  ): Promise<DetallePedidoEmpleado> {
+    return this.editarPedido(
+      numero,
+      solicitud,
+      { tipo: 'empleado', usuarioId, rol },
+      aDetallePedidoEmpleado,
+    );
+  }
+
+  cancelarPedidoEmpleado(
+    numero: number,
+    solicitud: SolicitudCancelarPedido,
+    usuarioId: number,
+    rol: Rol,
+  ): Promise<DetallePedidoEmpleado> {
+    return this.cancelarPedido(
+      numero,
+      solicitud,
+      { tipo: 'empleado', usuarioId, rol },
+      aDetallePedidoEmpleado,
+    );
+  }
+
+  async obtenerPedidoEmpleado(
+    numero: number,
+    usuarioId: number,
+    rol: Rol,
+  ): Promise<DetallePedidoEmpleado> {
+    const pedido = await this.repositorio.buscarPedidoGestion({ numero });
+    verificarAcceso(pedido, { tipo: 'empleado', usuarioId, rol });
+    return aDetallePedidoEmpleado(pedido as PedidoGestion);
   }
 
   async listarMisPedidos(filtro: FiltroMisPedidos, usuarioId: number): Promise<PaginaMisPedidos> {

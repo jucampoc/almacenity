@@ -69,16 +69,44 @@ function validarLinea(
   return null;
 }
 
+function validarLiberacion(
+  variante: VarianteBloqueada | null,
+  varianteId: number,
+  cantidad: number,
+): void {
+  if (!variante) {
+    throw new Error(`No se puede liberar la reserva de la variante ${varianteId}: no existe`);
+  }
+  const restante = variante.stockReservado - cantidad;
+  if (restante < 0) {
+    throw new Error(
+      `Liberar ${cantidad} unidades de la variante ${varianteId} dejaría el reservado en ${restante}`,
+    );
+  }
+}
+
 @Injectable()
 export class ReservasService {
   constructor(private readonly repositorio: ReservasRepository) {}
 
-  async reservar(tx: Transaccion, lineas: LineaReserva[]): Promise<VarianteBloqueada[]> {
-    const acumuladas = acumularLineas(lineas);
+  async ajustar(tx: Transaccion, ajustes: LineaReserva[]): Promise<VarianteBloqueada[]> {
+    const acumuladas = new Map(
+      [...acumularLineas(ajustes)].filter(function ([, cantidad]) {
+        return cantidad !== 0;
+      }),
+    );
+    if (acumuladas.size === 0) {
+      return [];
+    }
     const bloqueadas = await this.repositorio.bloquearVariantes(tx, [...acumuladas.keys()]);
     const fallidas: LineaSinStock[] = [];
-    for (const [varianteId, solicitado] of acumuladas) {
-      const fallida = validarLinea(buscar(bloqueadas, varianteId), varianteId, solicitado);
+    for (const [varianteId, cantidad] of acumuladas) {
+      const variante = buscar(bloqueadas, varianteId);
+      if (cantidad < 0) {
+        validarLiberacion(variante, varianteId, -cantidad);
+        continue;
+      }
+      const fallida = validarLinea(variante, varianteId, cantidad);
       if (fallida) {
         fallidas.push(fallida);
       }
@@ -86,30 +114,24 @@ export class ReservasService {
     if (fallidas.length > 0) {
       throw new StockInsuficienteException(fallidas);
     }
-    for (const [varianteId, solicitado] of acumuladas) {
+    for (const [varianteId, cantidad] of acumuladas) {
       const variante = buscar(bloqueadas, varianteId) as VarianteBloqueada;
-      variante.stockReservado += solicitado;
+      variante.stockReservado += cantidad;
       await this.repositorio.actualizarReservado(tx, varianteId, variante.stockReservado);
     }
     return bloqueadas;
   }
 
+  reservar(tx: Transaccion, lineas: LineaReserva[]): Promise<VarianteBloqueada[]> {
+    return this.ajustar(tx, lineas);
+  }
+
   async liberar(tx: Transaccion, lineas: LineaReserva[]): Promise<void> {
-    const acumuladas = acumularLineas(lineas);
-    const bloqueadas = await this.repositorio.bloquearVariantes(tx, [...acumuladas.keys()]);
-    for (const [varianteId, cantidad] of acumuladas) {
-      const variante = buscar(bloqueadas, varianteId);
-      if (!variante) {
-        throw new Error(`No se puede liberar la reserva de la variante ${varianteId}: no existe`);
-      }
-      const restante = variante.stockReservado - cantidad;
-      if (restante < 0) {
-        throw new Error(
-          `Liberar ${cantidad} unidades de la variante ${varianteId} dejaría el reservado en ${restante}`,
-        );
-      }
-      variante.stockReservado = restante;
-      await this.repositorio.actualizarReservado(tx, varianteId, restante);
-    }
+    await this.ajustar(
+      tx,
+      lineas.map(function (linea) {
+        return { varianteId: linea.varianteId, cantidad: -linea.cantidad };
+      }),
+    );
   }
 }

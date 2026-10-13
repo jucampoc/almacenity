@@ -36,7 +36,7 @@ export class LineaPedidoDto implements LineaSolicitudPedido {
   precioEsperado: number;
 }
 
-export class CrearPedidoClienteDto implements SolicitudCrearPedidoCliente {
+export class LineasPedidoDto {
   @ValidateNested({ each: true })
   @Type(function () {
     return LineaPedidoDto;
@@ -51,7 +51,9 @@ export class CrearPedidoClienteDto implements SolicitudCrearPedidoCliente {
   @IsString({ message: MENSAJES_PEDIDO.notaTexto })
   @IsOptional()
   nota?: string;
+}
 
+export class CrearPedidoClienteDto extends LineasPedidoDto implements SolicitudCrearPedidoCliente {
   @IsUUID('4', { message: MENSAJES_PEDIDO.claveFormato })
   @IsDefined({ message: MENSAJES_PEDIDO.claveObligatoria })
   claveIdempotencia: string;

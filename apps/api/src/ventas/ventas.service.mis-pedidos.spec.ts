@@ -47,6 +47,10 @@ function pedidoConFactura(cambios: Partial<PedidoConFactura> = {}): PedidoConFac
     origen: 'persona',
     creadoEn: FECHA,
     actualizadoEn: FECHA,
+    motivoCancelacion: null,
+    canceladoPorId: null,
+    fechaCancelacion: null,
+    cliente: { usuarioId: 5 },
     factura: null,
     detalles: [
       {
@@ -244,6 +248,8 @@ describe('VentasService: mis pedidos', function () {
         ],
         factura: null,
         fechaEntrega: null,
+        version: FECHA.toISOString(),
+        cancelacion: null,
       });
       expect(clavesProhibidas(detalle)).toEqual([]);
     });

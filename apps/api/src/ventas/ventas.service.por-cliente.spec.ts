@@ -49,6 +49,9 @@ function pedidoCreado(cambios: Partial<PedidoCreado> = {}): PedidoCreado {
     origen: 'persona',
     creadoEn: FECHA,
     actualizadoEn: FECHA,
+    motivoCancelacion: null,
+    canceladoPorId: null,
+    fechaCancelacion: null,
     cliente: {
       id: 2,
       nombre: 'Tienda La Esquina',

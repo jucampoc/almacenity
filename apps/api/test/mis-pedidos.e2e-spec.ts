@@ -213,6 +213,8 @@ describe('Mis pedidos (e2e)', function () {
         ...pedidosCliente[0],
         factura: null,
         fechaEntrega: null,
+        version: expect.any(String) as string,
+        cancelacion: null,
       });
       expect((respuesta.body as DetallePedidoCliente).lineas[0]).toEqual({
         varianteId: variantes['P-001'],

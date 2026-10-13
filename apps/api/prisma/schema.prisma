@@ -94,6 +94,7 @@ model Usuario {
   pedidosDistribuidos     Pedido[]               @relation("PedidoDistribuidor")
   pedidosEmpacados        Pedido[]               @relation("PedidoEmpacador")
   pedidosCreados          Pedido[]               @relation("PedidoCreadoPor")
+  pedidosCancelados       Pedido[]               @relation("PedidoCanceladoPor")
   pagosRecibidos          Pago[]                 @relation("PagoRecibidoPor")
   pagosConfirmados        Pago[]                 @relation("PagoConfirmadoPor")
   cuadresComoDistribuidor CuadreEfectivo[]       @relation("CuadreDistribuidor")
@@ -262,6 +263,9 @@ model Pedido {
   fechaEntrega      DateTime?    @map("fecha_entrega") @db.Timestamptz(3)
   nota              String?
   claveIdempotencia String?      @unique @map("clave_idempotencia")
+  motivoCancelacion String?      @map("motivo_cancelacion")
+  canceladoPorId    Int?         @map("cancelado_por")
+  fechaCancelacion  DateTime?    @map("fecha_cancelacion") @db.Timestamptz(3)
   origen            Origen       @default(persona)
   creadoEn          DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn     DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
@@ -270,6 +274,7 @@ model Pedido {
   distribuidor Usuario?               @relation("PedidoDistribuidor", fields: [distribuidorId], references: [id], onDelete: Restrict)
   empacador    Usuario?               @relation("PedidoEmpacador", fields: [empacadorId], references: [id], onDelete: Restrict)
   creadoPor    Usuario                @relation("PedidoCreadoPor", fields: [creadoPorId], references: [id], onDelete: Restrict)
+  canceladoPor Usuario?               @relation("PedidoCanceladoPor", fields: [canceladoPorId], references: [id], onDelete: Restrict)
   detalles     PedidoDetalle[]
   factura      Factura?
   movimientos  MovimientoInventario[]
@@ -278,6 +283,7 @@ model Pedido {
   @@index([distribuidorId])
   @@index([empacadorId])
   @@index([creadoPorId])
+  @@index([canceladoPorId])
   @@index([estado])
   @@map("pedidos")
 }

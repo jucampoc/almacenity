@@ -34,3 +34,12 @@ export const MENSAJES_PEDIDO_POR_CLIENTE = {
   clienteObligatorio: 'El cliente es obligatorio',
   clienteEntero: 'El cliente debe ser un número entero positivo',
 };
+
+export const MENSAJES_EDICION = {
+  versionObligatoria: 'La versión esperada del pedido es obligatoria',
+  versionFormato: 'La versión esperada debe ser una fecha ISO 8601',
+  motivoTexto: 'El motivo debe ser un texto',
+  motivoObligatorio: 'El motivo de la cancelación es obligatorio',
+  motivoLongitud: 'El motivo debe tener entre 3 y 300 caracteres',
+  motivoMaximo: 'El motivo no puede tener más de 300 caracteres',
+};

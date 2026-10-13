@@ -71,6 +71,9 @@ function pedidoGuardado(
     origen: 'persona',
     creadoEn: FECHA,
     actualizadoEn: FECHA,
+    motivoCancelacion: null,
+    canceladoPorId: null,
+    fechaCancelacion: null,
     cliente: {
       id: datos.clienteId,
       nombre: 'Cliente de prueba',

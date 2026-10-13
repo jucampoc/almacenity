@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type {
   CargaToken,
   DetallePedidoCliente,
+  DetallePedidoEmpleado,
   PaginaMisPedidos,
   PedidoCliente,
   PedidoConCliente,
@@ -12,6 +13,8 @@ import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import { LimitarPedidos, LimitarPedidosEmpleado } from '../comun/limites/limites';
 import { CrearPedidoClienteDto } from './dto/crear-pedido-cliente.dto';
 import { CrearPedidoPorClienteDto } from './dto/crear-pedido-por-cliente.dto';
+import { CancelarMiPedidoDto, CancelarPedidoDto } from './dto/cancelar-pedido.dto';
+import { EditarPedidoDto } from './dto/editar-pedido.dto';
 import { ListarMisPedidosDto } from './dto/listar-mis-pedidos.dto';
 import { VALIDAR_NUMERO_PEDIDO } from './dto/validar-numero';
 import { VentasService } from './ventas.service';
@@ -68,5 +71,56 @@ export class VentasController {
     @UsuarioActual() usuario: CargaToken,
   ): Promise<DetallePedidoCliente> {
     return this.servicio.obtenerMiPedido(numero, usuario.sub);
+  }
+
+  @Roles('cliente')
+  @Put('mis-pedidos/:numero')
+  editarMiPedido(
+    @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
+    @Body() solicitud: EditarPedidoDto,
+    @UsuarioActual() usuario: CargaToken,
+  ): Promise<DetallePedidoCliente> {
+    return this.servicio.editarMiPedido(numero, solicitud, usuario.sub);
+  }
+
+  @Roles('cliente')
+  @Post('mis-pedidos/:numero/cancelar')
+  @HttpCode(200)
+  cancelarMiPedido(
+    @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
+    @Body() solicitud: CancelarMiPedidoDto,
+    @UsuarioActual() usuario: CargaToken,
+  ): Promise<DetallePedidoCliente> {
+    return this.servicio.cancelarMiPedido(numero, solicitud, usuario.sub);
+  }
+
+  @Roles('distribuidor', 'encargada')
+  @Get('pedidos/:numero')
+  obtenerPedido(
+    @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
+    @UsuarioActual() usuario: CargaToken,
+  ): Promise<DetallePedidoEmpleado> {
+    return this.servicio.obtenerPedidoEmpleado(numero, usuario.sub, usuario.rol);
+  }
+
+  @Roles('distribuidor', 'encargada')
+  @Put('pedidos/:numero')
+  editarPedido(
+    @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
+    @Body() solicitud: EditarPedidoDto,
+    @UsuarioActual() usuario: CargaToken,
+  ): Promise<DetallePedidoEmpleado> {
+    return this.servicio.editarPedidoEmpleado(numero, solicitud, usuario.sub, usuario.rol);
+  }
+
+  @Roles('distribuidor', 'encargada')
+  @Post('pedidos/:numero/cancelar')
+  @HttpCode(200)
+  cancelarPedido(
+    @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
+    @Body() solicitud: CancelarPedidoDto,
+    @UsuarioActual() usuario: CargaToken,
+  ): Promise<DetallePedidoEmpleado> {
+    return this.servicio.cancelarPedidoEmpleado(numero, solicitud, usuario.sub, usuario.rol);
   }
 }

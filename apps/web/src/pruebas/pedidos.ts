@@ -63,6 +63,8 @@ export function crearDetalle(cambios: Partial<DetallePedidoCliente> = {}): Detal
     ],
     factura: null,
     fechaEntrega: null,
+    version: '2026-10-13T15:00:00.000Z',
+    cancelacion: null,
     ...cambios,
   };
 }

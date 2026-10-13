@@ -95,9 +95,19 @@ export interface FacturaPedidoCliente {
   estado: EstadoFactura;
 }
 
+export type AutorCancelacion = 'cliente' | 'bodega';
+
+export interface CancelacionPedidoCliente {
+  motivo: string | null;
+  fecha: string;
+  canceladoPor: AutorCancelacion;
+}
+
 export interface DetallePedidoCliente extends PedidoCliente {
   factura: FacturaPedidoCliente | null;
   fechaEntrega: string | null;
+  version: string;
+  cancelacion: CancelacionPedidoCliente | null;
 }
 
 export interface FiltroMisPedidos {
@@ -155,4 +165,42 @@ export interface SolicitudCrearPedidoPorCliente extends SolicitudCrearPedidoClie
 
 export interface PedidoConCliente extends PedidoCliente {
   cliente: ClienteResumen;
+}
+
+export interface UsuarioReferencia {
+  id: number;
+  nombre: string;
+}
+
+export interface CancelacionPedido {
+  motivo: string | null;
+  fecha: string;
+  canceladoPor: UsuarioReferencia | null;
+}
+
+export interface DetallePedidoEmpleado extends PedidoCliente {
+  version: string;
+  cliente: ClienteResumen;
+  creadoPor: UsuarioReferencia;
+  factura: FacturaPedidoCliente | null;
+  fechaEntrega: string | null;
+  cancelacion: CancelacionPedido | null;
+}
+
+export interface SolicitudEditarPedido {
+  lineas: LineaSolicitudPedido[];
+  nota?: string;
+  versionEsperada: string;
+}
+
+export interface SolicitudCancelarPedido {
+  motivo?: string;
+  versionEsperada: string;
+}
+
+export interface ErrorVersionPedido<P> {
+  statusCode: 409;
+  message: string;
+  error: string;
+  pedido: P;
 }

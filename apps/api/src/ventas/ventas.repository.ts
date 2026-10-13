@@ -34,6 +34,7 @@ export type PedidoCreado = Prisma.PedidoGetPayload<{ include: typeof INCLUSION_C
 
 const INCLUSION_DETALLE = {
   ...INCLUSION_PEDIDO,
+  cliente: { select: { usuarioId: true } },
   factura: {
     select: {
       numero: true,
@@ -48,6 +49,43 @@ const INCLUSION_DETALLE = {
 } satisfies Prisma.PedidoInclude;
 
 export type PedidoConFactura = Prisma.PedidoGetPayload<{ include: typeof INCLUSION_DETALLE }>;
+
+const INCLUSION_GESTION = {
+  ...INCLUSION_DETALLE,
+  detalles: {
+    orderBy: { id: 'asc' },
+    select: {
+      ...INCLUSION_PEDIDO.detalles.select,
+      costoUnitario: true,
+    },
+  },
+  cliente: { select: SELECCION_CLIENTE },
+  creadoPor: { select: { id: true, nombre: true } },
+  canceladoPor: { select: { id: true, nombre: true } },
+} satisfies Prisma.PedidoInclude;
+
+export type PedidoGestion = Prisma.PedidoGetPayload<{ include: typeof INCLUSION_GESTION }>;
+
+export interface PedidoBloqueado {
+  id: number;
+  estado: EstadoPedido;
+  clienteId: number;
+  creadoPorId: number;
+}
+
+export interface CambiosEdicion {
+  actualizar: { varianteId: number; cantidad: number }[];
+  crear: DetalleNuevo[];
+  borrar: number[];
+  total: Prisma.Decimal;
+  nota: string | null;
+}
+
+export interface DatosCancelacion {
+  motivo: string | null;
+  canceladoPorId: number;
+  fecha: Date;
+}
 
 const SELECCION_RESUMEN = {
   id: true,
@@ -188,6 +226,66 @@ export class VentasRepository {
     return this.prisma.pedido.findFirst({
       where: { numero, clienteId },
       include: INCLUSION_DETALLE,
+    });
+  }
+
+  async bloquearPedido(tx: Transaccion, numero: number): Promise<PedidoBloqueado | null> {
+    const filas = await tx.$queryRaw<PedidoBloqueado[]>`
+      SELECT id, estado, cliente_id AS "clienteId", creado_por AS "creadoPorId"
+      FROM pedidos
+      WHERE numero = ${numero}
+      FOR UPDATE`;
+    return filas[0] ?? null;
+  }
+
+  buscarPedidoGestion(
+    filtro: { id: number } | { numero: number },
+    tx: Transaccion = this.prisma,
+  ): Promise<PedidoGestion | null> {
+    return tx.pedido.findUnique({ where: filtro, include: INCLUSION_GESTION });
+  }
+
+  async aplicarEdicion(
+    tx: Transaccion,
+    pedidoId: number,
+    cambios: CambiosEdicion,
+  ): Promise<PedidoGestion> {
+    if (cambios.borrar.length > 0) {
+      await tx.pedidoDetalle.deleteMany({
+        where: { pedidoId, varianteId: { in: cambios.borrar } },
+      });
+    }
+    for (const linea of cambios.actualizar) {
+      await tx.pedidoDetalle.update({
+        where: { pedidoId_varianteId: { pedidoId, varianteId: linea.varianteId } },
+        data: { cantidad: linea.cantidad },
+      });
+    }
+    return tx.pedido.update({
+      where: { id: pedidoId },
+      data: {
+        total: cambios.total,
+        nota: cambios.nota,
+        detalles: { create: cambios.crear },
+      },
+      include: INCLUSION_GESTION,
+    });
+  }
+
+  cancelarPedido(
+    tx: Transaccion,
+    pedidoId: number,
+    datos: DatosCancelacion,
+  ): Promise<PedidoGestion> {
+    return tx.pedido.update({
+      where: { id: pedidoId },
+      data: {
+        estado: 'cancelado',
+        motivoCancelacion: datos.motivo,
+        canceladoPorId: datos.canceladoPorId,
+        fechaCancelacion: datos.fecha,
+      },
+      include: INCLUSION_GESTION,
     });
   }
 }
