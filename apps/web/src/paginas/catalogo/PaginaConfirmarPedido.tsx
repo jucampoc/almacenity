@@ -1,14 +1,8 @@
-import type { LineaPrecioCambiado, LineaSinStock } from '@almacenity/tipos';
-import { ClipboardList, TriangleAlert } from 'lucide-react';
+import { ClipboardList } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  clavesVentas,
-  crearPedidoCliente,
-  lineasPrecioCambiado,
-  lineasSinStock,
-} from '../../api/ventas';
+import { clavesVentas, crearPedidoCliente } from '../../api/ventas';
 import {
   describirCambio,
   nombreLineaCarrito,
@@ -19,15 +13,15 @@ import {
 import { useCarrito } from '../../carrito/useCarrito';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
-  CLASES_AYUDA,
   CLASES_BOTON_PRINCIPAL,
   CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { IndicadorCarga } from '../../componentes/IndicadorCarga';
 import { MiniaturaProducto } from '../../componentes/MiniaturaProducto';
+import { AvisoConflicto } from '../../componentes/pedidos/AvisoConflicto';
+import { CampoNota } from '../../componentes/pedidos/CampoNota';
+import { leerConflicto, type Conflicto } from '../../pedidos/conflictos';
 import {
   descartarClaveIdempotencia,
   firmaCarrito,
@@ -40,57 +34,8 @@ import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { RUTA_CONFIRMAR_PEDIDO } from './PaginaCarrito';
 
-export const MAXIMO_NOTA = 500;
 const RUTA_CARRITO = '/catalogo/carrito';
 const ORIGEN_CONFIRMAR: EstadoInicioSesion = { origen: RUTA_CONFIRMAR_PEDIDO };
-
-type Conflicto =
-  { tipo: 'stock'; lineas: LineaSinStock[] } | { tipo: 'precio'; lineas: LineaPrecioCambiado[] };
-
-function describirSinStock(linea: LineaSinStock): string {
-  if (linea.motivo === 'no_disponible') {
-    return `${linea.nombre}: ya no está disponible`;
-  }
-  return `${linea.nombre}: pediste ${linea.solicitado}, hay ${linea.disponible}`;
-}
-
-function describirPrecio(linea: LineaPrecioCambiado): string {
-  const nuevo =
-    linea.precioActual === null ? 'sin precio vigente' : formatearPesos(linea.precioActual);
-  return `${linea.nombre}: antes ${formatearPesos(linea.precioEsperado)}, ahora ${nuevo}`;
-}
-
-function AvisoConflicto({ conflicto }: { conflicto: Conflicto }) {
-  const titulo =
-    conflicto.tipo === 'stock'
-      ? 'Algunos productos no tienen stock suficiente'
-      : 'El precio de algunos productos cambió';
-  const detalle =
-    conflicto.tipo === 'stock'
-      ? conflicto.lineas.map(describirSinStock)
-      : conflicto.lineas.map(describirPrecio);
-  const indicacion =
-    conflicto.tipo === 'stock'
-      ? 'Ajustamos el resumen a lo disponible. Revísalo y confirma de nuevo, o vuelve al carrito para cambiarlo.'
-      : 'El resumen ya tiene los precios nuevos. Revísalo y confirma de nuevo.';
-  return (
-    <div
-      role="alert"
-      className="flex gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto"
-    >
-      <TriangleAlert size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
-      <div className="flex flex-col gap-1">
-        <p className="font-semibold">{titulo}</p>
-        <ul className="list-disc pl-5">
-          {detalle.map(function (texto) {
-            return <li key={texto}>{texto}</li>;
-          })}
-        </ul>
-        <p className="text-cuerpo-pequeno">{indicacion}</p>
-      </div>
-    </div>
-  );
-}
 
 function LineaResumen({ linea }: { linea: LineaCarrito }) {
   const nombre = nombreLineaCarrito(linea);
@@ -119,6 +64,12 @@ function LineaResumen({ linea }: { linea: LineaCarrito }) {
   );
 }
 
+function indicacionConflicto(conflicto: Conflicto): string {
+  return conflicto.tipo === 'stock'
+    ? 'Ajustamos el resumen a lo disponible. Revísalo y confirma de nuevo, o vuelve al carrito para cambiarlo.'
+    : 'El resumen ya tiene los precios nuevos. Revísalo y confirma de nuevo.';
+}
+
 function filtrarCambios(cambios: CambioCarrito[], conflicto: Conflicto): CambioCarrito[] {
   const nombres = new Set<string>(
     conflicto.lineas.map(function (linea) {
@@ -128,18 +79,6 @@ function filtrarCambios(cambios: CambioCarrito[], conflicto: Conflicto): CambioC
   return cambios.filter(function (cambio) {
     return !nombres.has(cambio.nombre);
   });
-}
-
-function leerConflicto(error: unknown): Conflicto | null {
-  const sinStock = lineasSinStock(error);
-  if (sinStock.length > 0) {
-    return { tipo: 'stock', lineas: sinStock };
-  }
-  const precios = lineasPrecioCambiado(error);
-  if (precios.length > 0) {
-    return { tipo: 'precio', lineas: precios };
-  }
-  return null;
 }
 
 function FormularioConfirmacion() {
@@ -234,7 +173,9 @@ function FormularioConfirmacion() {
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-borde-interactivo p-8 text-center">
         <h1 className="text-titulo font-bold text-texto">Confirmar pedido</h1>
-        {conflicto && <AvisoConflicto conflicto={conflicto} />}
+        {conflicto && (
+          <AvisoConflicto conflicto={conflicto} indicacion={indicacionConflicto(conflicto)} />
+        )}
         <ErroresApi error={error} />
         <p className="text-texto-suave">No hay productos disponibles para pedir</p>
         <Link to={RUTA_CARRITO} className={CLASES_BOTON_PRINCIPAL}>
@@ -252,7 +193,9 @@ function FormularioConfirmacion() {
           Actualizando tu pedido…
         </p>
       )}
-      {conflicto && <AvisoConflicto conflicto={conflicto} />}
+      {conflicto && (
+        <AvisoConflicto conflicto={conflicto} indicacion={indicacionConflicto(conflicto)} />
+      )}
       {cambios.length > 0 && (
         <div
           role="status"
@@ -295,25 +238,7 @@ function FormularioConfirmacion() {
           <span className="text-subtitulo font-bold text-texto">{formatearPesos(total)}</span>
         </div>
       </section>
-      <div className="flex flex-col gap-2">
-        <label htmlFor="nota-pedido" className={CLASES_ETIQUETA}>
-          Indicaciones para la bodega (opcional)
-        </label>
-        <textarea
-          id="nota-pedido"
-          rows={3}
-          maxLength={MAXIMO_NOTA}
-          aria-describedby="contador-nota"
-          value={nota}
-          onChange={function (evento) {
-            asignarNota(evento.target.value);
-          }}
-          className={CLASES_CONTROL}
-        />
-        <p id="contador-nota" className={`${CLASES_AYUDA} self-end`}>
-          {`${nota.length}/${MAXIMO_NOTA}`}
-        </p>
-      </div>
+      <CampoNota valor={nota} alCambiar={asignarNota} />
       <ErroresApi error={error} />
       <div className="flex flex-col gap-2 sm:flex-row">
         <button type="submit" disabled={enviando || revalidando} className={CLASES_BOTON_PRINCIPAL}>

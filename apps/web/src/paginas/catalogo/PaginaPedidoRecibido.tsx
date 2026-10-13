@@ -57,14 +57,14 @@ function DetallePedido({ pedido }: { pedido: PedidoCliente }) {
 export function PaginaPedidoRecibido() {
   const { numero } = useParams();
   const pedido = useEstadoNavegacion(leerPedidoRecibido);
-  useTituloDocumento(`Pedido N.º ${numero ?? ''}`);
+  useTituloDocumento(`Pedido #${numero ?? ''}`);
   const coincide = pedido !== null && String(pedido.numero) === numero;
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-3 rounded-lg border border-borde bg-superficie p-6 text-center">
         <CircleCheck size={TAMANO_ICONO.vacio} className="text-exito" aria-hidden="true" />
-        <h1 className="text-titulo font-bold text-texto">Pedido N.º {numero} recibido</h1>
+        <h1 className="text-titulo font-bold text-texto">Pedido #{numero} recibido</h1>
         <p className="text-texto-suave">La bodega revisará tu pedido y te confirmará la factura.</p>
       </div>
       {coincide && <DetallePedido pedido={pedido} />}

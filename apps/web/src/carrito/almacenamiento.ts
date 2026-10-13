@@ -8,7 +8,7 @@ interface CarritoGuardado {
   lineas: LineaCarrito[];
 }
 
-function esLinea(valor: unknown): valor is LineaCarrito {
+export function esLineaCarrito(valor: unknown): valor is LineaCarrito {
   if (valor === null || typeof valor !== 'object') {
     return false;
   }
@@ -33,7 +33,7 @@ export function interpretarCarrito(texto: string | null): LineaCarrito[] {
     if (guardado.version !== VERSION_CARRITO || !Array.isArray(guardado.lineas)) {
       return [];
     }
-    return guardado.lineas.filter(esLinea).map(function (linea) {
+    return guardado.lineas.filter(esLineaCarrito).map(function (linea) {
       return { ...linea, noDisponible: linea.noDisponible === true };
     });
   } catch {

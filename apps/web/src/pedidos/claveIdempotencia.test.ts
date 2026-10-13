@@ -1,8 +1,10 @@
 import { crearLineaCarrito } from '../pruebas/catalogo';
 import {
   CLAVE_IDEMPOTENCIA,
+  claveIdempotenciaEmpleado,
   descartarClaveIdempotencia,
   firmaCarrito,
+  firmaPedidoPorCliente,
   obtenerClaveIdempotencia,
 } from './claveIdempotencia';
 
@@ -84,5 +86,32 @@ describe('clave de idempotencia', function () {
     } finally {
       Object.defineProperty(crypto, 'randomUUID', { value: original, configurable: true });
     }
+  });
+
+  describe('pedido a nombre de un cliente', function () {
+    it('la firma incluye el cliente', function () {
+      expect(firmaPedidoPorCliente(2, [ESCOBA])).not.toBe(firmaPedidoPorCliente(3, [ESCOBA]));
+      expect(firmaPedidoPorCliente(2, [ESCOBA, TOALLA])).toBe(
+        firmaPedidoPorCliente(2, [TOALLA, ESCOBA]),
+      );
+    });
+
+    it('usa un almacén por empleado distinto del carrito del cliente', function () {
+      const almacen = claveIdempotenciaEmpleado(4);
+      const delCliente = obtenerClaveIdempotencia(firmaCarrito([ESCOBA]));
+      const delEmpleado = obtenerClaveIdempotencia(firmaPedidoPorCliente(2, [ESCOBA]), almacen);
+
+      expect(almacen).toBe('almacenity.pedido-empleado.clave.4');
+      expect(delEmpleado).not.toBe(delCliente);
+      expect(obtenerClaveIdempotencia(firmaCarrito([ESCOBA]))).toBe(delCliente);
+      expect(obtenerClaveIdempotencia(firmaPedidoPorCliente(2, [ESCOBA]), almacen)).toBe(
+        delEmpleado,
+      );
+
+      descartarClaveIdempotencia(almacen);
+
+      expect(sessionStorage.getItem(almacen)).toBeNull();
+      expect(sessionStorage.getItem(CLAVE_IDEMPOTENCIA)).not.toBeNull();
+    });
   });
 });

@@ -22,6 +22,8 @@ import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
 import { PaginaMovimientos } from '../paginas/movimientos/PaginaMovimientos';
 import { PaginaMiPedido } from '../paginas/pedidos/PaginaMiPedido';
 import { PaginaMisPedidos } from '../paginas/pedidos/PaginaMisPedidos';
+import { PaginaNuevoPedido } from '../paginas/pedidos/PaginaNuevoPedido';
+import { PaginaPedidos } from '../paginas/pedidos/PaginaPedidos';
 import { PaginaNuevoProducto } from '../paginas/productos/PaginaNuevoProducto';
 import { PaginaProducto } from '../paginas/productos/PaginaProducto';
 import { PaginaProductos } from '../paginas/productos/PaginaProductos';
@@ -92,6 +94,10 @@ export const SECCIONES: Seccion[] = [
     icono: ClipboardList,
     roles: ['encargada', 'distribuidor'],
     enBarra: ['encargada'],
+    paginas: [
+      { elemento: createElement(PaginaPedidos) },
+      { ruta: 'nuevo', elemento: createElement(PaginaNuevoPedido) },
+    ],
   },
   { ruta: '/empaque', etiqueta: 'Por empacar', icono: PackageOpen, roles: ['empacador'] },
   { ruta: '/facturas', etiqueta: 'Facturas', icono: FileText, roles: ['encargada'] },

@@ -28,7 +28,7 @@ function normalizar(texto: string | null): string {
 }
 
 function tarjeta(numero: number) {
-  return screen.getByRole('link', { name: new RegExp(`^Pedido N\\.º ${numero},`) });
+  return screen.getByRole('link', { name: new RegExp(`^Pedido #${numero},`) });
 }
 
 describe('PaginaMisPedidos', function () {
@@ -40,14 +40,14 @@ describe('PaginaMisPedidos', function () {
   it('muestra cada pedido con estado, fecha, unidades, productos y total, y enlaza al detalle', async function () {
     renderizarComo(CLIENTE, '/mis-pedidos');
 
-    const primera = await screen.findByRole('link', { name: /^Pedido N\.º 8,/ });
+    const primera = await screen.findByRole('link', { name: /^Pedido #8,/ });
 
     expect(document.title).toBe('Mis pedidos · Almacenity');
     expect(listarSimulado).toHaveBeenCalledWith({ estado: undefined, pagina: 1 });
     expect(primera).toHaveAttribute('href', '/mis-pedidos/8');
-    expect(primera).toHaveAccessibleName(`Pedido N.º 8, En revisión, ${formatearPesos(41800)}`);
+    expect(primera).toHaveAccessibleName(`Pedido #8, En revisión, ${formatearPesos(41800)}`);
     const texto = normalizar(primera.textContent);
-    expect(texto).toContain('Pedido N.º 8');
+    expect(texto).toContain('Pedido #8');
     expect(texto).toContain('En revisión');
     expect(texto).toContain(normalizar(formatearFecha(EN_REVISION.fecha)));
     expect(texto).toContain('3 unidades · 2 productos');
@@ -59,7 +59,7 @@ describe('PaginaMisPedidos', function () {
   it('el filtro por estado se refleja en la URL y en la consulta', async function () {
     const usuario = userEvent.setup();
     const enrutador = renderizarComo(CLIENTE, '/mis-pedidos');
-    await screen.findByRole('link', { name: /^Pedido N\.º 8,/ });
+    await screen.findByRole('link', { name: /^Pedido #8,/ });
     const filtros = screen.getByRole('group', { name: 'Filtrar por estado' });
 
     expect(within(filtros).getAllByRole('button')[0]).toHaveTextContent('Todos');
@@ -86,7 +86,7 @@ describe('PaginaMisPedidos', function () {
   it('al abrir con un estado en la URL lo aplica', async function () {
     renderizarComo(CLIENTE, '/mis-pedidos?estado=en_reparto');
 
-    await screen.findByRole('link', { name: /^Pedido N\.º 8,/ });
+    await screen.findByRole('link', { name: /^Pedido #8,/ });
 
     expect(listarSimulado).toHaveBeenCalledWith({ estado: 'en_reparto', pagina: 1 });
     expect(screen.getByRole('button', { name: 'En camino' })).toHaveAttribute(
@@ -98,7 +98,7 @@ describe('PaginaMisPedidos', function () {
   it('un estado inválido en la URL se ignora', async function () {
     renderizarComo(CLIENTE, '/mis-pedidos?estado=perdido');
 
-    await screen.findByRole('link', { name: /^Pedido N\.º 8,/ });
+    await screen.findByRole('link', { name: /^Pedido #8,/ });
 
     expect(listarSimulado).toHaveBeenCalledWith({ estado: undefined, pagina: 1 });
   });
@@ -113,11 +113,11 @@ describe('PaginaMisPedidos', function () {
       );
     });
     renderizarComo(CLIENTE, '/mis-pedidos');
-    await screen.findByRole('link', { name: /^Pedido N\.º 8,/ });
+    await screen.findByRole('link', { name: /^Pedido #8,/ });
 
     await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
 
-    expect(await screen.findByRole('link', { name: /^Pedido N\.º 5,/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Pedido #5,/ })).toBeInTheDocument();
     expect(listarSimulado).toHaveBeenLastCalledWith({ estado: undefined, pagina: 2 });
     expect(tarjeta(8)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
@@ -159,6 +159,6 @@ describe('PaginaMisPedidos', function () {
 
     await usuario.click(within(alerta).getByRole('button', { name: 'Reintentar' }));
 
-    expect(await screen.findByRole('link', { name: /^Pedido N\.º 8,/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Pedido #8,/ })).toBeInTheDocument();
   });
 });

@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import {
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
+import { CLASES_BOTON_PELIGRO, CLASES_BOTON_SECUNDARIO } from './estilos';
 
 interface PropiedadesDescarteBorrador {
   mensaje: string;
+  textoBoton?: string;
   alDescartar: () => void;
 }
 
-export function DescarteBorrador({ mensaje, alDescartar }: PropiedadesDescarteBorrador) {
+export function DescarteBorrador({
+  mensaje,
+  textoBoton = 'Descartar borrador',
+  alDescartar,
+}: PropiedadesDescarteBorrador) {
   const [confirmando, asignarConfirmando] = useState(false);
 
   if (!confirmando) {
@@ -21,7 +23,7 @@ export function DescarteBorrador({ mensaje, alDescartar }: PropiedadesDescarteBo
         }}
         className={CLASES_BOTON_SECUNDARIO}
       >
-        Descartar borrador
+        {textoBoton}
       </button>
     );
   }

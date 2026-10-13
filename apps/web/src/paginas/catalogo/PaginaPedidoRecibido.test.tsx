@@ -47,7 +47,7 @@ function renderizar(estado: unknown, numero = '15') {
 }
 
 function comprobarEncabezadoYEnlaces() {
-  expect(screen.getByRole('heading', { name: 'Pedido N.º 15 recibido' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Pedido #15 recibido' })).toBeInTheDocument();
   expect(
     screen.getByText('La bodega revisará tu pedido y te confirmará la factura.'),
   ).toBeInTheDocument();
@@ -59,7 +59,7 @@ function comprobarEncabezadoYEnlaces() {
     'href',
     '/mis-pedidos/15',
   );
-  expect(document.title).toBe('Pedido N.º 15 · Almacenity');
+  expect(document.title).toBe('Pedido #15 · Almacenity');
 }
 
 describe('PaginaPedidoRecibido', function () {

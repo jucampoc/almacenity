@@ -1,16 +1,24 @@
 import type {
+  ClienteResumen,
   DetallePedidoCliente,
+  FiltroClientes,
   FiltroMisPedidos,
   LineaPrecioCambiado,
   LineaSinStock,
+  PaginaClientes,
   PaginaMisPedidos,
   PedidoCliente,
+  PedidoConCliente,
+  SolicitudCrearCliente,
   SolicitudCrearPedidoCliente,
+  SolicitudCrearPedidoPorCliente,
 } from '@almacenity/tipos';
-import { lineasDeError, solicitar } from './cliente';
+import { ErrorApi, lineasDeError, solicitar } from './cliente';
 
 const RUTA_PEDIDOS = '/ventas/pedidos';
 const RUTA_MIS_PEDIDOS = '/ventas/mis-pedidos';
+const RUTA_CLIENTES = '/ventas/clientes';
+const RUTA_PEDIDO_POR_CLIENTE = '/ventas/pedidos/por-cliente';
 
 export const clavesVentas = {
   todas: ['ventas'] as const,
@@ -20,6 +28,10 @@ export const clavesVentas = {
   },
   miPedido: function (numero: number) {
     return ['ventas', 'mis-pedidos', 'detalle', numero] as const;
+  },
+  clientes: ['ventas', 'clientes'] as const,
+  listaClientes: function (filtro: FiltroClientes) {
+    return ['ventas', 'clientes', 'lista', filtro] as const;
   },
 };
 const ESTADO_CONFLICTO = 409;
@@ -51,6 +63,25 @@ function esLineaPrecioCambiado(valor: unknown): valor is LineaPrecioCambiado {
   );
 }
 
+function esClienteResumen(valor: unknown): valor is ClienteResumen {
+  return (
+    esObjeto(valor) &&
+    typeof valor.id === 'number' &&
+    typeof valor.nombre === 'string' &&
+    typeof valor.telefono === 'string' &&
+    typeof valor.direccion === 'string' &&
+    typeof valor.tieneCuenta === 'boolean'
+  );
+}
+
+export function clienteRepetido(error: unknown): ClienteResumen | null {
+  if (!(error instanceof ErrorApi) || error.estado !== ESTADO_CONFLICTO || !esObjeto(error.datos)) {
+    return null;
+  }
+  const cliente = error.datos.cliente;
+  return esClienteResumen(cliente) ? cliente : null;
+}
+
 export function lineasSinStock(error: unknown): LineaSinStock[] {
   return lineasDeError(error, ESTADO_CONFLICTO, esLineaSinStock);
 }
@@ -80,4 +111,32 @@ export function listarMisPedidos(filtro: FiltroMisPedidos): Promise<PaginaMisPed
 
 export function obtenerMiPedido(numero: number): Promise<DetallePedidoCliente> {
   return solicitar<DetallePedidoCliente>(`${RUTA_MIS_PEDIDOS}/${numero}`);
+}
+
+export function listarClientes(filtro: FiltroClientes): Promise<PaginaClientes> {
+  const parametros = new URLSearchParams();
+  if (filtro.busqueda) {
+    parametros.set('busqueda', filtro.busqueda);
+  }
+  if (filtro.pagina !== undefined) {
+    parametros.set('pagina', String(filtro.pagina));
+  }
+  if (filtro.porPagina !== undefined) {
+    parametros.set('porPagina', String(filtro.porPagina));
+  }
+  const texto = parametros.toString();
+  return solicitar<PaginaClientes>(`${RUTA_CLIENTES}${texto ? `?${texto}` : ''}`);
+}
+
+export function crearCliente(solicitud: SolicitudCrearCliente): Promise<ClienteResumen> {
+  return solicitar<ClienteResumen>(RUTA_CLIENTES, { metodo: 'POST', cuerpo: solicitud });
+}
+
+export function crearPedidoPorCliente(
+  solicitud: SolicitudCrearPedidoPorCliente,
+): Promise<PedidoConCliente> {
+  return solicitar<PedidoConCliente>(RUTA_PEDIDO_POR_CLIENTE, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
 }

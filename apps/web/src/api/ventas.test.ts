@@ -1,7 +1,11 @@
 import { ErrorApi, solicitar } from './cliente';
 import {
   clavesVentas,
+  clienteRepetido,
+  crearCliente,
   crearPedidoCliente,
+  crearPedidoPorCliente,
+  listarClientes,
   lineasPrecioCambiado,
   lineasSinStock,
   listarMisPedidos,
@@ -118,5 +122,76 @@ describe('mis pedidos', function () {
       clavesVentas.misPedidos,
     );
     expect(clavesVentas.miPedido(3).slice(0, 2)).toEqual(clavesVentas.misPedidos);
+  });
+});
+
+describe('clientes y pedido por cliente', function () {
+  const CLIENTE = {
+    id: 2,
+    nombre: 'Tienda La Esquina',
+    telefono: '3000000101',
+    direccion: 'Calle 10 # 5-20',
+    tieneCuenta: false,
+  };
+
+  beforeEach(function () {
+    vi.mocked(solicitar).mockReset();
+    vi.mocked(solicitar).mockResolvedValue({});
+  });
+
+  it('listarClientes arma la consulta solo con los filtros presentes', async function () {
+    await listarClientes({});
+    await listarClientes({ busqueda: '300 000', pagina: 2, porPagina: 10 });
+
+    expect(vi.mocked(solicitar).mock.calls).toEqual([
+      ['/ventas/clientes'],
+      ['/ventas/clientes?busqueda=300+000&pagina=2&porPagina=10'],
+    ]);
+  });
+
+  it('crearCliente y crearPedidoPorCliente envían por POST', async function () {
+    const solicitudCliente = { nombre: 'X', telefono: '3001234567', direccion: 'Calle' };
+    const solicitudPedido = {
+      clienteId: 2,
+      lineas: [{ varianteId: 1, cantidad: 1, precioEsperado: 9900 }],
+      claveIdempotencia: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b',
+    };
+
+    await crearCliente(solicitudCliente);
+    await crearPedidoPorCliente(solicitudPedido);
+
+    expect(vi.mocked(solicitar).mock.calls).toEqual([
+      ['/ventas/clientes', { metodo: 'POST', cuerpo: solicitudCliente }],
+      ['/ventas/pedidos/por-cliente', { metodo: 'POST', cuerpo: solicitudPedido }],
+    ]);
+  });
+
+  it('las claves de clientes cuelgan de ventas', function () {
+    expect(clavesVentas.clientes).toEqual(['ventas', 'clientes']);
+    expect(clavesVentas.listaClientes({ busqueda: 'a' }).slice(0, 2)).toEqual(
+      clavesVentas.clientes,
+    );
+  });
+
+  it('clienteRepetido devuelve el cliente cuando la forma es válida', function () {
+    const error = new ErrorApi(409, ['Ya existe un cliente con ese teléfono'], {
+      statusCode: 409,
+      message: 'Ya existe un cliente con ese teléfono',
+      error: 'Conflict',
+      cliente: CLIENTE,
+    });
+
+    expect(clienteRepetido(error)).toEqual(CLIENTE);
+  });
+
+  it.each([
+    ['un error que no es ErrorApi', new Error('red')],
+    ['otro estado', new ErrorApi(400, ['x'], { cliente: CLIENTE })],
+    ['sin datos', new ErrorApi(409, ['x'])],
+    ['sin cliente', new ErrorApi(409, ['x'], { message: 'x' })],
+    ['un cliente incompleto', new ErrorApi(409, ['x'], { cliente: { ...CLIENTE, id: '2' } })],
+    ['un cliente sin tieneCuenta', new ErrorApi(409, ['x'], { cliente: { id: 2, nombre: 'A' } })],
+  ])('con %s devuelve null', function (_caso, error) {
+    expect(clienteRepetido(error)).toBeNull();
   });
 });

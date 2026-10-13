@@ -9,6 +9,8 @@ import { useCarrito } from '../../carrito/useCarrito';
 import type { ResultadoAgregarCarrito } from '../../carrito/contexto';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { SelectorCantidad } from '../../componentes/catalogo/SelectorCantidad';
+import { SelectorVariante } from '../../componentes/catalogo/SelectorVariante';
+import { manejaVariantes, varianteInicial } from '../../componentes/catalogo/variantes';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import {
@@ -24,16 +26,6 @@ import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { fotosParaVariante } from './fotos';
 
 type ResultadoCompartir = 'compartido' | 'copiado' | 'manual' | null;
-
-function varianteInicial(producto: ProductoCatalogoDetalle): number | null {
-  if (producto.variantes.length === 0 || producto.variantes[0].nombre === null) {
-    return null;
-  }
-  const disponible = producto.variantes.find(function (variante) {
-    return variante.disponible > 0;
-  });
-  return disponible ? disponible.id : null;
-}
 
 interface PropiedadesGaleria {
   nombre: string;
@@ -253,12 +245,12 @@ function FichaProducto({ producto }: PropiedadesFicha) {
   const [varianteId, asignarVarianteId] = useState<number | null>(function () {
     return varianteInicial(producto);
   });
-  const manejaVariantes = producto.variantes.length > 0 && producto.variantes[0].nombre !== null;
+  const conVariantes = manejaVariantes(producto);
   const seleccionada = producto.variantes.find(function (variante) {
     return variante.id === varianteId;
   });
-  const disponible = manejaVariantes ? (seleccionada?.disponible ?? 0) : producto.disponible;
-  const fotos = fotosParaVariante(producto.fotos, manejaVariantes ? varianteId : null);
+  const disponible = conVariantes ? (seleccionada?.disponible ?? 0) : producto.disponible;
+  const fotos = fotosParaVariante(producto.fotos, conVariantes ? varianteId : null);
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
@@ -274,34 +266,12 @@ function FichaProducto({ producto }: PropiedadesFicha) {
         {producto.descripcion && (
           <p className="whitespace-pre-line text-texto">{producto.descripcion}</p>
         )}
-        {manejaVariantes && (
-          <div role="group" aria-label="Variantes" className="flex flex-wrap gap-2">
-            {producto.variantes.map(function (variante) {
-              const agotada = variante.disponible <= 0;
-              const elegida = variante.id === varianteId;
-              return (
-                <button
-                  key={variante.id}
-                  type="button"
-                  disabled={agotada}
-                  aria-pressed={elegida}
-                  onClick={function () {
-                    asignarVarianteId(variante.id);
-                  }}
-                  className={
-                    elegida
-                      ? 'flex min-h-12 flex-col items-start rounded-md border-2 border-primario bg-primario-suave px-3 py-2 text-left text-on-primario-suave'
-                      : 'flex min-h-12 flex-col items-start rounded-md border-[1.5px] border-borde-interactivo bg-superficie px-3 py-2 text-left disabled:border-borde disabled:bg-fondo disabled:text-texto-deshabilitado'
-                  }
-                >
-                  <span className="font-medium">{variante.nombre}</span>
-                  <span className="text-cuerpo-pequeno">
-                    {agotada ? 'Agotada' : `Disponible: ${variante.disponible}`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        {conVariantes && (
+          <SelectorVariante
+            variantes={producto.variantes}
+            seleccionada={varianteId}
+            alElegir={asignarVarianteId}
+          />
         )}
         <div>
           {disponible > 0 ? (
@@ -316,7 +286,7 @@ function FichaProducto({ producto }: PropiedadesFicha) {
         <AnadirAlCarrito
           key={seleccionada?.id ?? 'sin-variante'}
           producto={producto}
-          variante={manejaVariantes ? seleccionada : producto.variantes[0]}
+          variante={conVariantes ? seleccionada : producto.variantes[0]}
         />
         <Compartir titulo={producto.nombre} />
       </div>

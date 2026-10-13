@@ -13,7 +13,7 @@ import {
 } from '../../componentes/inventario/BuscadorVariantes';
 import { CampoEntero } from './CampoEntero';
 import { CampoMotivo } from './CampoMotivo';
-import { DescarteBorrador } from './DescarteBorrador';
+import { DescarteBorrador } from '../../componentes/formulario/DescarteBorrador';
 import {
   formatearDiferencia,
   interpretarEntero,

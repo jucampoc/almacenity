@@ -100,7 +100,7 @@ function AvisoVolverAPedir({ resumen }: { resumen: ResumenVolverAPedir }) {
       <CircleCheck size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
       <div className="flex flex-col gap-1">
         <p className="font-semibold">
-          {`Agregamos ${textoProductos(resumen.agregados)} de tu pedido N.º ${resumen.numero} al carrito.`}
+          {`Agregamos ${textoProductos(resumen.agregados)} de tu pedido #${resumen.numero} al carrito.`}
         </p>
         {resumen.sinEspacio > 0 && (
           <p>{`${textoProductos(resumen.sinEspacio)} no ${resumen.sinEspacio === 1 ? 'cupo' : 'cupieron'}: el carrito admite hasta ${MAXIMO_LINEAS_CARRITO} productos.`}</p>

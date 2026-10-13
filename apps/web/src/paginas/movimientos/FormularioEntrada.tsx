@@ -19,7 +19,7 @@ import type { EstadoReposicion, LineaReposicion } from '../../utilidades/navegac
 import { useEstadoNavegacion } from '../../utilidades/useEstadoNavegacion';
 import { formatearMontoEditable, interpretarMonto } from '../../utilidades/montos';
 import { CampoEntero } from './CampoEntero';
-import { DescarteBorrador } from './DescarteBorrador';
+import { DescarteBorrador } from '../../componentes/formulario/DescarteBorrador';
 import {
   interpretarEntero,
   MENSAJE_CANTIDAD_INVALIDA,

@@ -40,13 +40,13 @@ function TarjetaPedido({ pedido, estado }: PropiedadesTarjeta) {
       <Link
         to={rutaMiPedido(pedido.numero)}
         state={estado}
-        aria-label={`Pedido N.º ${pedido.numero}, ${ESTADOS_PEDIDO_CLIENTE[pedido.estado].etiqueta}, ${formatearPesos(pedido.total)}`}
+        aria-label={`Pedido #${pedido.numero}, ${ESTADOS_PEDIDO_CLIENTE[pedido.estado].etiqueta}, ${formatearPesos(pedido.total)}`}
         className="flex min-h-12 items-center gap-3 rounded-lg border border-borde bg-superficie p-4 hover:border-borde-interactivo"
       >
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-cuerpo-destacado font-semibold text-texto">
-              Pedido N.º {pedido.numero}
+              Pedido #{pedido.numero}
             </span>
             <EtiquetaEstadoPedido estado={pedido.estado} />
           </div>

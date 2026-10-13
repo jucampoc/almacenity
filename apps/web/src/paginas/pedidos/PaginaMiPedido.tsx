@@ -92,7 +92,7 @@ function SeccionFactura({ factura }: { factura: FacturaPedidoCliente | null }) {
       {factura ? (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-cuerpo">
           <dt className="text-texto-suave">Número</dt>
-          <dd className="text-texto">N.º {factura.numero}</dd>
+          <dd className="text-texto">#{factura.numero}</dd>
           <dt className="text-texto-suave">Forma de pago</dt>
           <dd className="text-texto">{FORMAS_PAGO[factura.formaPago]}</dd>
           {factura.fechaVencimiento && (
@@ -167,7 +167,7 @@ function DetalleDelPedido({ pedido }: { pedido: DetallePedidoCliente }) {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="text-titulo font-bold text-texto">Pedido N.º {pedido.numero}</h1>
+        <h1 className="text-titulo font-bold text-texto">Pedido #{pedido.numero}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-cuerpo-pequeno text-texto-suave">
             {formatearFecha(pedido.fecha)}
@@ -207,7 +207,7 @@ export function PaginaMiPedido() {
   const { numero } = useParams();
   const ubicacion = useLocation();
   const numeroPedido = Number(numero);
-  useTituloDocumento(`Pedido N.º ${numero ?? ''}`);
+  useTituloDocumento(`Pedido #${numero ?? ''}`);
   const rutaVolver = `${RUTA_MIS_PEDIDOS}${leerBusquedaMisPedidos(ubicacion.state)}`;
 
   const consulta = useQuery({

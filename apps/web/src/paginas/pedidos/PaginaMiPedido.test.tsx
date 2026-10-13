@@ -62,7 +62,7 @@ function variante(varianteId: number, cambios: Partial<VarianteCarrito> = {}): V
 async function abrir(estado: EstadoPedido) {
   obtenerSimulado.mockResolvedValue(crearDetalle({ estado }));
   renderizarComo(CLIENTE, '/mis-pedidos/7');
-  return screen.findByRole('heading', { name: 'Pedido N.º 7' });
+  return screen.findByRole('heading', { name: 'Pedido #7' });
 }
 
 function pasos() {
@@ -89,7 +89,7 @@ describe('PaginaMiPedido', function () {
     await abrir('pendiente');
 
     expect(obtenerSimulado).toHaveBeenCalledWith(7);
-    expect(document.title).toBe('Pedido N.º 7 · Almacenity');
+    expect(document.title).toBe('Pedido #7 · Almacenity');
     expect(screen.getByText(formatearFecha('2026-10-13T15:00:00.000Z'))).toBeInTheDocument();
     const productos = screen.getByRole('region', { name: 'Productos del pedido' });
     const toalla = within(productos).getByRole('listitem', { name: 'Toalla de baño (Azul)' });
@@ -154,7 +154,7 @@ describe('PaginaMiPedido', function () {
 
     const factura = await screen.findByRole('region', { name: 'Factura' });
     const texto = normalizar(factura.textContent);
-    expect(texto).toContain('N.º 12');
+    expect(texto).toContain('#12');
     expect(texto).toContain('Financiado');
     expect(texto).toContain(normalizar(formatearFecha(FACTURA.fechaVencimiento)));
     expect(texto).toContain(normalizar(formatearPesos(20000)));
@@ -201,9 +201,9 @@ describe('PaginaMiPedido', function () {
     obtenerSimulado.mockResolvedValue(crearDetalle());
     renderizarComo(CLIENTE, '/mis-pedidos?estado=pendiente');
 
-    await usuario.click(await screen.findByRole('link', { name: /^Pedido N\.º 7,/ }));
+    await usuario.click(await screen.findByRole('link', { name: /^Pedido #7,/ }));
 
-    await screen.findByRole('heading', { name: 'Pedido N.º 7' });
+    await screen.findByRole('heading', { name: 'Pedido #7' });
     expect(screen.getByRole('link', { name: 'Volver a mis pedidos' })).toHaveAttribute(
       'href',
       '/mis-pedidos?estado=pendiente',
@@ -252,14 +252,14 @@ describe('PaginaMiPedido', function () {
         }),
       ]);
       const enrutador = renderizarComo(CLIENTE, '/mis-pedidos/7');
-      await screen.findByRole('heading', { name: 'Pedido N.º 7' });
+      await screen.findByRole('heading', { name: 'Pedido #7' });
 
       await usuario.click(screen.getByRole('button', { name: 'Volver a pedir' }));
 
       await waitFor(function () {
         expect(enrutador.state.location.pathname).toBe('/catalogo/carrito');
       });
-      const aviso = await screen.findByText('Agregamos 3 productos de tu pedido N.º 7 al carrito.');
+      const aviso = await screen.findByText('Agregamos 3 productos de tu pedido #7 al carrito.');
       const contenedor = aviso.closest('[role="status"]') as HTMLElement;
       const textoAviso = normalizar(contenedor.textContent);
       expect(textoAviso).toContain(
@@ -303,11 +303,11 @@ describe('PaginaMiPedido', function () {
         );
       });
       renderizarComo(CLIENTE, '/mis-pedidos/7');
-      await screen.findByRole('heading', { name: 'Pedido N.º 7' });
+      await screen.findByRole('heading', { name: 'Pedido #7' });
 
       await usuario.click(screen.getByRole('button', { name: 'Volver a pedir' }));
 
-      const aviso = await screen.findByText('Agregamos 1 producto de tu pedido N.º 7 al carrito.');
+      const aviso = await screen.findByText('Agregamos 1 producto de tu pedido #7 al carrito.');
       expect(aviso.closest('[role="status"]')).toHaveTextContent(
         '1 producto no cupo: el carrito admite hasta 50 productos.',
       );

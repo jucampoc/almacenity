@@ -214,9 +214,7 @@ describe('PaginaConfirmarPedido', function () {
 
     await usuario.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
 
-    expect(
-      await screen.findByRole('heading', { name: 'Pedido N.º 15 recibido' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Pedido #15 recibido' })).toBeInTheDocument();
     expect(enrutador.state.location.pathname).toBe('/catalogo/pedido/15');
     expect(screen.getByRole('listitem', { name: 'Toalla de baño (Azul)' })).toBeInTheDocument();
     expect(screen.getByText('Entregar en la tarde')).toBeInTheDocument();
@@ -235,7 +233,7 @@ describe('PaginaConfirmarPedido', function () {
 
     await usuario.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
 
-    await screen.findByRole('heading', { name: 'Pedido N.º 15 recibido' });
+    await screen.findByRole('heading', { name: 'Pedido #15 recibido' });
     expect(invalidar).toHaveBeenCalledWith({ queryKey: clavesVentas.misPedidos });
     invalidar.mockRestore();
   });
@@ -279,7 +277,7 @@ describe('PaginaConfirmarPedido', function () {
     expect(await screen.findByText('No se pudo conectar con el servidor')).toBeInTheDocument();
     await usuario.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
 
-    await screen.findByRole('heading', { name: 'Pedido N.º 15 recibido' });
+    await screen.findByRole('heading', { name: 'Pedido #15 recibido' });
     const [primera, segunda] = clavesEnviadas();
     expect(segunda).toBe(primera);
   });
@@ -398,7 +396,7 @@ describe('PaginaConfirmarPedido', function () {
 
     await usuario.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
 
-    await screen.findByRole('heading', { name: 'Pedido N.º 15 recibido' });
+    await screen.findByRole('heading', { name: 'Pedido #15 recibido' });
     expect(crearSimulado.mock.calls[1][0].lineas).toEqual([
       { varianteId: 1, cantidad: 3, precioEsperado: 9900 },
       { varianteId: 8, cantidad: 2, precioEsperado: 23500 },

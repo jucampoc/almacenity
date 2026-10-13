@@ -1,6 +1,7 @@
 import { aCentavos, type LineaCarrito } from '../carrito/lineas';
 
 export const CLAVE_IDEMPOTENCIA = 'almacenity.pedido.clave';
+export const CLAVE_IDEMPOTENCIA_EMPLEADO = 'almacenity.pedido-empleado.clave';
 
 interface ClaveGuardada {
   clave: string;
@@ -20,24 +21,43 @@ function generarUuid(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+interface LineaFirmada {
+  varianteId: number;
+  cantidad: number;
+  precio: number;
+}
+
+function firmaLineas(lineas: LineaFirmada[]): number[][] {
+  return lineas
+    .map(function (linea) {
+      return [linea.varianteId, linea.cantidad, aCentavos(linea.precio)];
+    })
+    .sort(function (a, b) {
+      return a[0] - b[0];
+    });
+}
+
 export function firmaCarrito(lineas: LineaCarrito[]): string {
   return JSON.stringify(
-    lineas
-      .filter(function (linea) {
+    firmaLineas(
+      lineas.filter(function (linea) {
         return !linea.noDisponible;
-      })
-      .map(function (linea) {
-        return [linea.varianteId, linea.cantidad, aCentavos(linea.precio)];
-      })
-      .sort(function (a, b) {
-        return a[0] - b[0];
       }),
+    ),
   );
 }
 
-function leerGuardada(): ClaveGuardada | null {
+export function firmaPedidoPorCliente(clienteId: number, lineas: LineaFirmada[]): string {
+  return JSON.stringify({ clienteId, lineas: firmaLineas(lineas) });
+}
+
+export function claveIdempotenciaEmpleado(usuarioId: number): string {
+  return `${CLAVE_IDEMPOTENCIA_EMPLEADO}.${usuarioId}`;
+}
+
+function leerGuardada(almacen: string): ClaveGuardada | null {
   try {
-    const texto = sessionStorage.getItem(CLAVE_IDEMPOTENCIA);
+    const texto = sessionStorage.getItem(almacen);
     if (!texto) {
       return null;
     }
@@ -51,23 +71,23 @@ function leerGuardada(): ClaveGuardada | null {
   }
 }
 
-export function obtenerClaveIdempotencia(firma: string): string {
-  const guardada = leerGuardada();
+export function obtenerClaveIdempotencia(firma: string, almacen = CLAVE_IDEMPOTENCIA): string {
+  const guardada = leerGuardada(almacen);
   if (guardada && guardada.firma === firma) {
     return guardada.clave;
   }
   const nueva: ClaveGuardada = { clave: generarUuid(), firma };
   try {
-    sessionStorage.setItem(CLAVE_IDEMPOTENCIA, JSON.stringify(nueva));
+    sessionStorage.setItem(almacen, JSON.stringify(nueva));
   } catch {
     return nueva.clave;
   }
   return nueva.clave;
 }
 
-export function descartarClaveIdempotencia(): void {
+export function descartarClaveIdempotencia(almacen = CLAVE_IDEMPOTENCIA): void {
   try {
-    sessionStorage.removeItem(CLAVE_IDEMPOTENCIA);
+    sessionStorage.removeItem(almacen);
   } catch {
     return;
   }
