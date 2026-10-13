@@ -3,6 +3,8 @@ import { DisenoAplicacion } from '../componentes/DisenoAplicacion';
 import { DisenoCatalogo } from '../componentes/catalogo/DisenoCatalogo';
 import { PaginaCarrito } from '../paginas/catalogo/PaginaCarrito';
 import { PaginaCatalogo } from '../paginas/catalogo/PaginaCatalogo';
+import { PaginaConfirmarPedido } from '../paginas/catalogo/PaginaConfirmarPedido';
+import { PaginaPedidoRecibido } from '../paginas/catalogo/PaginaPedidoRecibido';
 import { PaginaProductoCatalogo } from '../paginas/catalogo/PaginaProductoCatalogo';
 import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
 import { PaginaIniciarSesion } from '../paginas/PaginaIniciarSesion';
@@ -41,6 +43,8 @@ export const rutas: RouteObject[] = [
     children: [
       { path: '/catalogo', Component: PaginaCatalogo },
       { path: '/catalogo/carrito', Component: PaginaCarrito },
+      { path: '/catalogo/carrito/confirmar', Component: PaginaConfirmarPedido },
+      { path: '/catalogo/pedido/:numero', Component: PaginaPedidoRecibido },
       { path: '/catalogo/:id', Component: PaginaProductoCatalogo },
     ],
   },

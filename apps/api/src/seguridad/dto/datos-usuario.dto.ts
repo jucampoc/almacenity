@@ -1,24 +1,12 @@
-import {
-  IsEmail,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  Length,
-  Matches,
-  MaxLength,
-} from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, Length, MaxLength } from 'class-validator';
 import { MENSAJES_USUARIO } from './mensajes-usuario';
+import { ReglasNombre, ReglasTelefono } from './reglas-datos';
 
 export class DatosUsuarioDto {
-  @MaxLength(100, { message: MENSAJES_USUARIO.nombreLongitud })
-  @IsString({ message: MENSAJES_USUARIO.nombreTexto })
-  @IsNotEmpty({ message: MENSAJES_USUARIO.nombreObligatorio })
+  @ReglasNombre()
   nombre: string;
 
-  @Length(7, 15, { message: MENSAJES_USUARIO.telefonoLongitud })
-  @Matches(/^\d+$/, { message: MENSAJES_USUARIO.telefonoDigitos })
-  @IsString({ message: MENSAJES_USUARIO.telefonoTexto })
-  @IsNotEmpty({ message: MENSAJES_USUARIO.telefonoObligatorio })
+  @ReglasTelefono()
   telefono: string;
 
   @MaxLength(150, { message: MENSAJES_USUARIO.correoLongitud })

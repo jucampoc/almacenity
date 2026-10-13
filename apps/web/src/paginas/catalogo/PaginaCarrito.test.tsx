@@ -175,19 +175,50 @@ describe('PaginaCarrito', function () {
     expect(await screen.findByRole('heading', { name: 'Crear cuenta' })).toBeInTheDocument();
   });
 
-  it('con sesión de cliente muestra "Generar pedido" deshabilitado', async function () {
+  it('con sesión de cliente "Generar pedido" está habilitado y lleva a la confirmación', async function () {
     cargarCarrito([ESCOBA]);
-    renderizarComo({ id: 9, nombre: 'Cliente Uno', rol: 'cliente' }, '/catalogo/carrito');
+    const usuario = userEvent.setup();
+    const enrutador = renderizarComo(
+      { id: 9, nombre: 'Cliente Uno', rol: 'cliente' },
+      '/catalogo/carrito',
+    );
     await screen.findByRole('listitem', { name: 'Escoba plástica' });
 
-    expect(screen.getByRole('button', { name: 'Generar pedido, próximamente' })).toBeDisabled();
+    const boton = screen.getByRole('button', { name: 'Generar pedido' });
+    expect(boton).toBeEnabled();
     expect(
       within(screen.getByRole('region', { name: 'Resumen del carrito' })).queryByRole('link', {
         name: 'Iniciar sesión',
       }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Crear cuenta' })).not.toBeInTheDocument();
+
+    await usuario.click(boton);
+
+    expect(enrutador.state.location.pathname).toBe('/catalogo/carrito/confirmar');
   });
+
+  it('con sesión de cliente "Generar pedido" queda deshabilitado si ninguna línea está disponible', async function () {
+    cargarCarrito([ESCOBA, TOALLA_AZUL]);
+    listarSimulado.mockResolvedValue([]);
+    renderizarComo({ id: 9, nombre: 'Cliente Uno', rol: 'cliente' }, '/catalogo/carrito');
+
+    await waitFor(function () {
+      expect(screen.getAllByText('Ya no está disponible')).toHaveLength(2);
+    });
+    expect(screen.getByRole('button', { name: 'Generar pedido' })).toBeDisabled();
+  });
+
+  it.each(['encargada', 'distribuidor', 'empacador', 'dueno'] as const)(
+    'con sesión de %s no aparece "Generar pedido"',
+    async function (rol) {
+      cargarCarrito([ESCOBA]);
+      renderizarComo({ id: 2, nombre: 'Personal', rol }, '/catalogo/carrito');
+      await screen.findByRole('listitem', { name: 'Escoba plástica' });
+
+      expect(screen.queryByRole('button', { name: /Generar pedido/ })).not.toBeInTheDocument();
+    },
+  );
 });
 
 describe('encabezado del catálogo', function () {
@@ -212,5 +243,25 @@ describe('encabezado del catálogo', function () {
 
     const carrito = await screen.findByRole('link', { name: 'Carrito, 150 unidades' });
     expect(within(carrito).getByText('99+')).toBeInTheDocument();
+  });
+
+  it('con sesión de cliente muestra "Mis pedidos" junto a "Mi panel"', async function () {
+    renderizarComo({ id: 9, nombre: 'Cliente Uno', rol: 'cliente' }, '/catalogo/carrito');
+
+    const enlace = await screen.findByRole('link', { name: 'Mis pedidos' });
+    expect(enlace).toHaveAttribute('href', '/mis-pedidos');
+    expect(enlace.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('link', { name: 'Mi panel' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['sin sesión', null],
+    ['con sesión de encargada', { id: 2, nombre: 'Encargada', rol: 'encargada' as const }],
+    ['con sesión de distribuidor', { id: 3, nombre: 'Distribuidor', rol: 'distribuidor' as const }],
+  ])('%s no muestra "Mis pedidos"', async function (_caso, usuario) {
+    renderizarComo(usuario, '/catalogo/carrito');
+
+    await screen.findByRole('link', { name: 'Carrito vacío' });
+    expect(screen.queryByRole('link', { name: 'Mis pedidos' })).not.toBeInTheDocument();
   });
 });

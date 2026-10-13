@@ -1,0 +1,88 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma, type Rol } from '../../generated/prisma/client';
+import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
+import { PrismaService } from '../../prisma/prisma.service';
+
+const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
+
+export const SELECCION_CLIENTE = {
+  id: true,
+  nombre: true,
+  telefono: true,
+  direccion: true,
+  usuarioId: true,
+} satisfies Prisma.ClienteSelect;
+
+export type ClienteSeleccionado = Prisma.ClienteGetPayload<{ select: typeof SELECCION_CLIENTE }>;
+
+export interface ConsultaClientes {
+  texto: string | null;
+  digitos: string | null;
+}
+
+export interface DatosClienteNuevo {
+  nombre: string;
+  telefono: string;
+  direccion: string;
+}
+
+@Injectable()
+export class ClientesRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(operacion, OPCIONES_TRANSACCION);
+  }
+
+  listarActivos(consulta: ConsultaClientes): Promise<ClienteSeleccionado[]> {
+    return this.prisma.$queryRaw<ClienteSeleccionado[]>`
+      SELECT c.id, c.nombre, c.telefono, c.direccion, c.usuario_id AS "usuarioId"
+      FROM clientes c
+      WHERE c.activo
+        AND (
+          ${consulta.texto}::text IS NULL
+          OR strpos(lower(c.nombre), lower(${consulta.texto}::text)) > 0
+          OR (
+            ${consulta.digitos}::text IS NOT NULL
+            AND strpos(regexp_replace(c.telefono, '[^0-9]', '', 'g'), ${consulta.digitos}::text) > 0
+          )
+        )`;
+  }
+
+  buscarActivoPorId(
+    id: number,
+    tx: Transaccion = this.prisma,
+  ): Promise<ClienteSeleccionado | null> {
+    return tx.cliente.findFirst({ where: { id, activo: true }, select: SELECCION_CLIENTE });
+  }
+
+  async bloquearTelefono(tx: Transaccion, digitos: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cliente-telefono:${digitos}`}, 0))`;
+  }
+
+  async buscarActivoPorTelefono(
+    tx: Transaccion,
+    digitos: string,
+  ): Promise<ClienteSeleccionado | null> {
+    const filas = await tx.$queryRaw<ClienteSeleccionado[]>`
+      SELECT c.id, c.nombre, c.telefono, c.direccion, c.usuario_id AS "usuarioId"
+      FROM clientes c
+      WHERE c.activo AND regexp_replace(c.telefono, '[^0-9]', '', 'g') = ${digitos}
+      ORDER BY c.id
+      LIMIT 1`;
+    return filas[0] ?? null;
+  }
+
+  async buscarRolPorTelefono(tx: Transaccion, digitos: string): Promise<Rol | null> {
+    const filas = await tx.$queryRaw<{ rol: Rol }[]>`
+      SELECT u.rol
+      FROM usuarios u
+      WHERE regexp_replace(u.telefono, '[^0-9]', '', 'g') = ${digitos}
+      LIMIT 1`;
+    return filas[0]?.rol ?? null;
+  }
+
+  crear(tx: Transaccion, datos: DatosClienteNuevo): Promise<ClienteSeleccionado> {
+    return tx.cliente.create({ data: datos, select: SELECCION_CLIENTE });
+  }
+}

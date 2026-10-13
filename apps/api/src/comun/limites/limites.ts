@@ -14,7 +14,12 @@ import {
   InterceptorAltas,
   InterceptorFallos,
 } from './fallos-por-ip';
-import { GuardPedidosPorCliente, InterceptorPedidos } from './pedidos-por-cliente';
+import {
+  GuardPedidosEmpleado,
+  GuardPedidosPorCliente,
+  InterceptorPedidos,
+  InterceptorPedidosEmpleado,
+} from './pedidos-por-cliente';
 
 export const LIMITE_GENERAL = 'general';
 export const LIMITE_POR_IDENTIDAD = 'intentosPorIdentidad';
@@ -46,6 +51,13 @@ export function LimitarAltas() {
 
 export function LimitarPedidos() {
   return applyDecorators(UseGuards(GuardPedidosPorCliente), UseInterceptors(InterceptorPedidos));
+}
+
+export function LimitarPedidosEmpleado() {
+  return applyDecorators(
+    UseGuards(GuardPedidosEmpleado),
+    UseInterceptors(InterceptorPedidosEmpleado),
+  );
 }
 
 export function LimitePublico() {

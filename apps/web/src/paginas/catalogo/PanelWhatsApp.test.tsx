@@ -193,7 +193,7 @@ describe('Enviar pedido por WhatsApp', function () {
     const panel = await abrirPanel(usuario);
 
     expect(within(panel).getByLabelText('Tu nombre (opcional)')).toHaveValue('Cliente Uno');
-    expect(screen.getByRole('button', { name: 'Generar pedido, próximamente' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Generar pedido' })).toBeEnabled();
   });
 
   it('el carrito no se vacía al preparar el mensaje', async function () {

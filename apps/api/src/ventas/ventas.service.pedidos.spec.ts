@@ -13,7 +13,7 @@ import {
 import {
   VentasRepository,
   type DatosPedidoNuevo,
-  type PedidoConDetalles,
+  type PedidoCreado,
   type PrecioProducto,
 } from './ventas.repository';
 import {
@@ -54,7 +54,7 @@ function precio(productoId: number, valor: string, vigenteDesde = AYER): PrecioP
 function pedidoGuardado(
   datos: Pick<DatosPedidoNuevo, 'clienteId' | 'total' | 'nota' | 'detalles'>,
   id = 7,
-): PedidoConDetalles {
+): PedidoCreado {
   return {
     id,
     numero: 100 + id,
@@ -71,6 +71,13 @@ function pedidoGuardado(
     origen: 'persona',
     creadoEn: FECHA,
     actualizadoEn: FECHA,
+    cliente: {
+      id: datos.clienteId,
+      nombre: 'Cliente de prueba',
+      telefono: '3000000004',
+      direccion: 'Calle 1 # 1-01',
+      usuarioId: 5,
+    },
     detalles: datos.detalles.map(function (detalle) {
       return {
         varianteId: detalle.varianteId,
@@ -119,9 +126,9 @@ describe('VentasService.crearPedidoCliente', function () {
       [number, Transaccion?]
     >(),
     bloquearClave: jest.fn<Promise<void>, [Transaccion, string]>(),
-    buscarPedidoPorClave: jest.fn<Promise<PedidoConDetalles | null>, [string, Transaccion?]>(),
+    buscarPedidoPorClave: jest.fn<Promise<PedidoCreado | null>, [string, Transaccion?]>(),
     buscarPreciosVigentes: jest.fn<Promise<PrecioProducto[]>, [Transaccion, number[], Date]>(),
-    crearPedido: jest.fn<Promise<PedidoConDetalles>, [Transaccion, DatosPedidoNuevo]>(),
+    crearPedido: jest.fn<Promise<PedidoCreado>, [Transaccion, DatosPedidoNuevo]>(),
   };
   const reservas = {
     reservar: jest.fn<Promise<VarianteBloqueada[]>, [Transaccion, unknown[]]>(),
@@ -358,8 +365,8 @@ describe('VentasService.crearPedidoCliente', function () {
       expect(repositorio.crearPedido).not.toHaveBeenCalled();
     });
 
-    it('con la clave de un pedido de otro cliente responde 409', async function () {
-      repositorio.buscarPedidoPorClave.mockResolvedValue({ ...existente, clienteId: 99 });
+    it('con la clave de un pedido creado por otro usuario responde 409', async function () {
+      repositorio.buscarPedidoPorClave.mockResolvedValue({ ...existente, creadoPorId: 99 });
 
       const error = await capturar(servicio.crearPedidoCliente(solicitud(), 5));
 
@@ -378,11 +385,11 @@ describe('VentasService.crearPedidoCliente', function () {
       expect(repositorio.buscarPedidoPorClave).toHaveBeenLastCalledWith(CLAVE);
     });
 
-    it('si en la carrera la clave quedó en un pedido de otro cliente responde 409', async function () {
+    it('si en la carrera la clave quedó en un pedido de otro usuario responde 409', async function () {
       repositorio.crearPedido.mockRejectedValue(errorUnicoClave());
       repositorio.buscarPedidoPorClave
         .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ ...existente, clienteId: 99 });
+        .mockResolvedValueOnce({ ...existente, creadoPorId: 99 });
 
       await expect(servicio.crearPedidoCliente(solicitud(), 5)).rejects.toThrow(
         MENSAJE_CLAVE_AJENA,

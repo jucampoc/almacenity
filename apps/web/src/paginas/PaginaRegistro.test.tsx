@@ -213,9 +213,7 @@ describe('PaginaRegistro', function () {
 
     await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
-    expect(
-      await screen.findByRole('button', { name: 'Generar pedido, próximamente' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Generar pedido' })).toBeInTheDocument();
     expect(enrutador.state.location.pathname).toBe('/catalogo/carrito');
     expect(screen.getByRole('listitem', { name: 'Escoba plástica' })).toBeInTheDocument();
     expect(screen.getByLabelText('Cantidad de Escoba plástica')).toHaveValue('3');

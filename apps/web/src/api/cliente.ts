@@ -25,13 +25,34 @@ export function mensajePorEstado(estado: number): string {
 export class ErrorApi extends Error {
   estado: number;
   mensajes: string[];
+  datos: unknown;
 
-  constructor(estado: number, mensajes: string[]) {
+  constructor(estado: number, mensajes: string[], datos: unknown = null) {
     super(mensajes.join('. '));
     this.name = 'ErrorApi';
     this.estado = estado;
     this.mensajes = mensajes;
+    this.datos = datos;
   }
+}
+
+export function lineasDeError<T>(
+  error: unknown,
+  estado: number,
+  esLinea: (valor: unknown) => valor is T,
+): T[] {
+  if (!(error instanceof ErrorApi) || error.estado !== estado) {
+    return [];
+  }
+  const datos = error.datos;
+  if (datos === null || typeof datos !== 'object') {
+    return [];
+  }
+  const lineas = (datos as Record<string, unknown>).lineas;
+  if (!Array.isArray(lineas) || lineas.length === 0 || !lineas.every(esLinea)) {
+    return [];
+  }
+  return lineas;
 }
 
 export function mensajesDeError(error: unknown): string[] {
@@ -71,19 +92,37 @@ function esRutaSinSesion(ruta: string): boolean {
   );
 }
 
-async function extraerMensajes(respuesta: Response): Promise<string[]> {
-  try {
-    const cuerpo = (await respuesta.json()) as { message?: string | string[] };
-    if (Array.isArray(cuerpo.message)) {
-      return cuerpo.message;
-    }
-    if (typeof cuerpo.message === 'string') {
-      return [cuerpo.message];
-    }
-  } catch {
-    return [mensajePorEstado(respuesta.status)];
+interface CuerpoError {
+  mensajes: string[];
+  datos: unknown;
+}
+
+function mensajesDelCuerpo(cuerpo: unknown, estado: number): string[] {
+  const mensaje =
+    cuerpo !== null && typeof cuerpo === 'object'
+      ? (cuerpo as Record<string, unknown>).message
+      : undefined;
+  if (
+    Array.isArray(mensaje) &&
+    mensaje.every(function (texto) {
+      return typeof texto === 'string';
+    })
+  ) {
+    return mensaje;
   }
-  return [mensajePorEstado(respuesta.status)];
+  if (typeof mensaje === 'string') {
+    return [mensaje];
+  }
+  return [mensajePorEstado(estado)];
+}
+
+async function leerCuerpoError(respuesta: Response): Promise<CuerpoError> {
+  try {
+    const cuerpo: unknown = await respuesta.json();
+    return { mensajes: mensajesDelCuerpo(cuerpo, respuesta.status), datos: cuerpo };
+  } catch {
+    return { mensajes: [mensajePorEstado(respuesta.status)], datos: null };
+  }
 }
 
 export async function solicitar<T>(ruta: string, opciones: OpcionesSolicitud = {}): Promise<T> {
@@ -114,7 +153,8 @@ export async function solicitar<T>(ruta: string, opciones: OpcionesSolicitud = {
     if (respuesta.status === 401 && !esRutaSinSesion(ruta) && manejadorSesionExpirada) {
       manejadorSesionExpirada();
     }
-    throw new ErrorApi(respuesta.status, await extraerMensajes(respuesta));
+    const cuerpo = await leerCuerpoError(respuesta);
+    throw new ErrorApi(respuesta.status, cuerpo.mensajes, cuerpo.datos);
   }
 
   if (respuesta.status === 204) {

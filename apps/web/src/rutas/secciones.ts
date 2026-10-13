@@ -20,6 +20,8 @@ import type { Rol } from '@almacenity/tipos';
 import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
 import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
 import { PaginaMovimientos } from '../paginas/movimientos/PaginaMovimientos';
+import { PaginaMiPedido } from '../paginas/pedidos/PaginaMiPedido';
+import { PaginaMisPedidos } from '../paginas/pedidos/PaginaMisPedidos';
 import { PaginaNuevoProducto } from '../paginas/productos/PaginaNuevoProducto';
 import { PaginaProducto } from '../paginas/productos/PaginaProducto';
 import { PaginaProductos } from '../paginas/productos/PaginaProductos';
@@ -103,7 +105,16 @@ export const SECCIONES: Seccion[] = [
   },
   { ruta: '/entregas', etiqueta: 'Entregas', icono: Truck, roles: ['distribuidor'] },
   { ruta: '/cobros', etiqueta: 'Cobros', icono: Wallet, roles: ['distribuidor'] },
-  { ruta: '/mis-pedidos', etiqueta: 'Mis pedidos', icono: ClipboardList, roles: ['cliente'] },
+  {
+    ruta: '/mis-pedidos',
+    etiqueta: 'Mis pedidos',
+    icono: ClipboardList,
+    roles: ['cliente'],
+    paginas: [
+      { elemento: createElement(PaginaMisPedidos) },
+      { ruta: ':numero', elemento: createElement(PaginaMiPedido) },
+    ],
+  },
   {
     ruta: '/reportes',
     etiqueta: 'Reportes',

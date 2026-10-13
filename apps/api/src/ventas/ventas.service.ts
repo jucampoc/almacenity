@@ -3,12 +3,20 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import type {
+  DetallePedidoCliente,
   ErrorPrecioCambiado,
+  FacturaPedidoCliente,
+  FiltroMisPedidos,
   LineaPrecioCambiado,
+  PaginaMisPedidos,
   PedidoCliente,
+  PedidoConCliente,
+  ResumenPedidoCliente,
   SolicitudCrearPedidoCliente,
+  SolicitudCrearPedidoPorCliente,
 } from '@almacenity/tipos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { Origen, Prisma } from '../generated/prisma/client';
@@ -19,18 +27,25 @@ import type {
 } from '../inventario/movimientos/movimientos.repository';
 import { nombreVariante } from '../inventario/movimientos/movimientos.service';
 import { ReservasService } from '../inventario/reservas/reservas.service';
+import { aClienteResumen } from './clientes/clientes.service';
 import {
   VentasRepository,
+  type ClienteDeUsuario,
   type DetalleNuevo,
   type PedidoConDetalles,
+  type PedidoConFactura,
+  type PedidoCreado,
+  type PedidoResumido,
   type PrecioProducto,
 } from './ventas.repository';
 
 export const MENSAJE_PRECIO_CAMBIADO = 'El precio de algunos productos cambió';
 export const MENSAJE_SIN_CLIENTE =
   'Tu usuario no tiene un registro de cliente activo. Comunícate con la bodega para hacer pedidos.';
-export const MENSAJE_CLAVE_AJENA =
-  'La clave de idempotencia ya se usó en un pedido de otro cliente';
+export const MENSAJE_CLAVE_AJENA = 'La clave de idempotencia ya se usó en otro pedido';
+export const MENSAJE_CLIENTE_NO_DISPONIBLE = 'El cliente no existe o está inactivo';
+export const MENSAJE_PEDIDO_INEXISTENTE = 'El pedido no existe';
+export const POR_PAGINA_MIS_PEDIDOS = 20;
 
 export class PrecioCambiadoException extends ConflictException {
   constructor(readonly lineas: LineaPrecioCambiado[]) {
@@ -47,6 +62,21 @@ export class PrecioCambiadoException extends ConflictException {
 export interface ResultadoCrearPedido {
   pedido: PedidoCliente;
   creado: boolean;
+}
+
+export interface ResultadoCrearPedidoPorCliente {
+  pedido: PedidoConCliente;
+  creado: boolean;
+}
+
+export interface ResultadoCreacion {
+  pedido: PedidoCreado;
+  creado: boolean;
+}
+
+export interface AutorPedido {
+  creadoPorId: number;
+  obtenerCliente: (tx: Transaccion) => Promise<ClienteDeUsuario>;
 }
 
 export function aCentavos(valor: number | Prisma.Decimal): number {
@@ -80,11 +110,62 @@ export function aPedidoCliente(pedido: PedidoConDetalles): PedidoCliente {
   };
 }
 
-function resolverExistente(pedido: PedidoConDetalles, clienteId: number): ResultadoCrearPedido {
-  if (pedido.clienteId !== clienteId) {
+export function aDetallePedidoCliente(pedido: PedidoConFactura): DetallePedidoCliente {
+  const factura = pedido.factura;
+  const vigente: FacturaPedidoCliente | null =
+    factura && factura.estado !== 'anulada'
+      ? {
+          numero: factura.numero,
+          fecha: factura.fecha.toISOString(),
+          formaPago: factura.formaPago,
+          fechaVencimiento: factura.fechaVencimiento
+            ? factura.fechaVencimiento.toISOString()
+            : null,
+          total: factura.total.toNumber(),
+          saldo: factura.saldo.toNumber(),
+          estado: factura.estado,
+        }
+      : null;
+  return {
+    ...aPedidoCliente(pedido),
+    factura: vigente,
+    fechaEntrega: pedido.fechaEntrega ? pedido.fechaEntrega.toISOString() : null,
+  };
+}
+
+export function aResumenPedidoCliente(
+  pedido: PedidoResumido,
+  unidades: number,
+): ResumenPedidoCliente {
+  return {
+    numero: pedido.numero,
+    fecha: pedido.creadoEn.toISOString(),
+    estado: pedido.estado,
+    total: pedido.total.toNumber(),
+    unidades,
+    lineas: pedido._count.detalles,
+  };
+}
+
+function exigirClienteActivo(cliente: ClienteDeUsuario | null): ClienteDeUsuario {
+  if (!cliente || !cliente.activo) {
+    throw new ForbiddenException(MENSAJE_SIN_CLIENTE);
+  }
+  return cliente;
+}
+
+function resolverExistente(pedido: PedidoCreado, creadoPorId: number): ResultadoCreacion {
+  if (pedido.creadoPorId !== creadoPorId) {
     throw new ConflictException(MENSAJE_CLAVE_AJENA);
   }
-  return { pedido: aPedidoCliente(pedido), creado: false };
+  return { pedido, creado: false };
+}
+
+function exigirClienteDisponible(cliente: ClienteDeUsuario | null): ClienteDeUsuario {
+  if (!cliente || !cliente.activo) {
+    throw new BadRequestException(MENSAJE_CLIENTE_NO_DISPONIBLE);
+  }
+  return cliente;
 }
 
 function validarSinRepetidas(solicitud: SolicitudCrearPedidoCliente): void {
@@ -116,38 +197,70 @@ export class VentasService {
     solicitud: SolicitudCrearPedidoCliente,
     usuarioId: number,
   ): Promise<ResultadoCrearPedido> {
+    const repositorio = this.repositorio;
+    const resultado = await this.crearPedido(solicitud, {
+      creadoPorId: usuarioId,
+      obtenerCliente: async function (tx) {
+        return exigirClienteActivo(await repositorio.buscarClienteDeUsuario(usuarioId, tx));
+      },
+    });
+    return { pedido: aPedidoCliente(resultado.pedido), creado: resultado.creado };
+  }
+
+  async crearPedidoPorCliente(
+    solicitud: SolicitudCrearPedidoPorCliente,
+    usuarioId: number,
+  ): Promise<ResultadoCrearPedidoPorCliente> {
+    const repositorio = this.repositorio;
+    const resultado = await this.crearPedido(solicitud, {
+      creadoPorId: usuarioId,
+      obtenerCliente: async function (tx) {
+        return exigirClienteDisponible(
+          await repositorio.buscarClientePorId(solicitud.clienteId, tx),
+        );
+      },
+    });
+    return {
+      pedido: {
+        ...aPedidoCliente(resultado.pedido),
+        cliente: aClienteResumen(resultado.pedido.cliente),
+      },
+      creado: resultado.creado,
+    };
+  }
+
+  async crearPedido(
+    solicitud: SolicitudCrearPedidoCliente,
+    autor: AutorPedido,
+  ): Promise<ResultadoCreacion> {
     validarSinRepetidas(solicitud);
     const crear = this.crearEnTransaccion.bind(this);
     try {
       return await this.repositorio.enTransaccion(function (tx) {
-        return crear(tx, solicitud, usuarioId);
+        return crear(tx, solicitud, autor);
       });
     } catch (error) {
       if (!violaRestriccionUnica(restriccionUnica(error), 'pedidos', 'clave_idempotencia')) {
         throw error;
       }
-      const cliente = await this.repositorio.buscarClienteDeUsuario(usuarioId);
       const existente = await this.repositorio.buscarPedidoPorClave(solicitud.claveIdempotencia);
-      if (!cliente || !existente) {
+      if (!existente) {
         throw error;
       }
-      return resolverExistente(existente, cliente.id);
+      return resolverExistente(existente, autor.creadoPorId);
     }
   }
 
   private async crearEnTransaccion(
     tx: Transaccion,
     solicitud: SolicitudCrearPedidoCliente,
-    usuarioId: number,
-  ): Promise<ResultadoCrearPedido> {
-    const cliente = await this.repositorio.buscarClienteDeUsuario(usuarioId, tx);
-    if (!cliente || !cliente.activo) {
-      throw new ForbiddenException(MENSAJE_SIN_CLIENTE);
-    }
+    autor: AutorPedido,
+  ): Promise<ResultadoCreacion> {
+    const cliente = await autor.obtenerCliente(tx);
     await this.repositorio.bloquearClave(tx, solicitud.claveIdempotencia);
     const existente = await this.repositorio.buscarPedidoPorClave(solicitud.claveIdempotencia, tx);
     if (existente) {
-      return resolverExistente(existente, cliente.id);
+      return resolverExistente(existente, autor.creadoPorId);
     }
 
     const variantes = await this.reservas.reservar(tx, solicitud.lineas);
@@ -195,13 +308,56 @@ export class VentasService {
 
     const pedido = await this.repositorio.crearPedido(tx, {
       clienteId: cliente.id,
-      creadoPorId: usuarioId,
+      creadoPorId: autor.creadoPorId,
       total: new Prisma.Decimal(totalCentavos).div(100),
       nota: solicitud.nota?.trim() || null,
       claveIdempotencia: solicitud.claveIdempotencia,
       origen: Origen.persona,
       detalles,
     });
-    return { pedido: aPedidoCliente(pedido), creado: true };
+    return { pedido, creado: true };
+  }
+
+  async listarMisPedidos(filtro: FiltroMisPedidos, usuarioId: number): Promise<PaginaMisPedidos> {
+    const cliente = exigirClienteActivo(await this.repositorio.buscarClienteDeUsuario(usuarioId));
+    const pagina = filtro.pagina ?? 1;
+    const porPagina = filtro.porPagina ?? POR_PAGINA_MIS_PEDIDOS;
+    const [pedidos, total] = await this.repositorio.listarPedidosCliente({
+      clienteId: cliente.id,
+      estado: filtro.estado,
+      saltar: (pagina - 1) * porPagina,
+      tomar: porPagina,
+    });
+    const unidades =
+      pedidos.length > 0
+        ? await this.repositorio.sumarUnidades(
+            pedidos.map(function (pedido) {
+              return pedido.id;
+            }),
+          )
+        : [];
+    const unidadesPorPedido = new Map(
+      unidades.map(function (fila) {
+        return [fila.pedidoId, fila.unidades] as const;
+      }),
+    );
+    return {
+      pedidos: pedidos.map(function (pedido) {
+        return aResumenPedidoCliente(pedido, unidadesPorPedido.get(pedido.id) ?? 0);
+      }),
+      total,
+      pagina,
+      porPagina,
+      totalPaginas: Math.ceil(total / porPagina),
+    };
+  }
+
+  async obtenerMiPedido(numero: number, usuarioId: number): Promise<DetallePedidoCliente> {
+    const cliente = exigirClienteActivo(await this.repositorio.buscarClienteDeUsuario(usuarioId));
+    const pedido = await this.repositorio.buscarPedidoCliente(numero, cliente.id);
+    if (!pedido) {
+      throw new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE);
+    }
+    return aDetallePedidoCliente(pedido);
   }
 }

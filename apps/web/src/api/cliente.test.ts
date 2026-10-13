@@ -213,3 +213,55 @@ describe('solicitar', function () {
     });
   });
 });
+
+describe('ErrorApi conserva el cuerpo', function () {
+  const fetchSimulado = vi.fn<typeof fetch>();
+
+  beforeEach(function () {
+    fetchSimulado.mockReset();
+    vi.stubGlobal('fetch', fetchSimulado);
+  });
+
+  afterEach(function () {
+    vi.unstubAllGlobals();
+  });
+
+  it('guarda el cuerpo completo en datos además de los mensajes', async function () {
+    const cuerpo = {
+      statusCode: 409,
+      message: 'Algunos productos no tienen stock suficiente',
+      error: 'Conflict',
+      lineas: [{ varianteId: 8 }],
+    };
+    fetchSimulado.mockResolvedValue(crearRespuesta(409, cuerpo));
+
+    const error = await solicitar('/ventas/pedidos', { metodo: 'POST', cuerpo: {} }).catch(
+      function (motivo: unknown) {
+        return motivo;
+      },
+    );
+
+    expect(error).toBeInstanceOf(ErrorApi);
+    expect((error as ErrorApi).mensajes).toEqual(['Algunos productos no tienen stock suficiente']);
+    expect((error as ErrorApi).datos).toEqual(cuerpo);
+  });
+
+  it('sin cuerpo JSON deja datos en null', async function () {
+    fetchSimulado.mockResolvedValue(
+      new Response('texto', { status: 409, headers: { 'Content-Type': 'text/plain' } }),
+    );
+
+    const error = await solicitar('/ventas/pedidos').catch(function (motivo: unknown) {
+      return motivo;
+    });
+
+    expect((error as ErrorApi).datos).toBeNull();
+    expect((error as ErrorApi).mensajes).toEqual([
+      'La petición entra en conflicto con el estado actual',
+    ]);
+  });
+
+  it('un error construido sin datos los deja en null', function () {
+    expect(new ErrorApi(500, ['x']).datos).toBeNull();
+  });
+});

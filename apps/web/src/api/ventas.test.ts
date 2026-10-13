@@ -1,0 +1,122 @@
+import { ErrorApi, solicitar } from './cliente';
+import {
+  clavesVentas,
+  crearPedidoCliente,
+  lineasPrecioCambiado,
+  lineasSinStock,
+  listarMisPedidos,
+  obtenerMiPedido,
+} from './ventas';
+
+vi.mock('./cliente', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('./cliente')>();
+  return { ...original, solicitar: vi.fn() };
+});
+
+const LINEA_STOCK = {
+  varianteId: 8,
+  nombre: 'Toalla de baño (Azul)',
+  solicitado: 3,
+  disponible: 2,
+  motivo: 'stock',
+};
+const LINEA_PRECIO = {
+  varianteId: 5,
+  nombre: 'Canasta organizadora',
+  precioEsperado: 15000,
+  precioActual: 16500,
+};
+
+function conflicto(lineas: unknown, estado = 409): ErrorApi {
+  return new ErrorApi(estado, ['Conflicto'], { statusCode: estado, message: 'Conflicto', lineas });
+}
+
+describe('lineasSinStock', function () {
+  it('devuelve las líneas cuando la forma es válida', function () {
+    const sinPrecio = { ...LINEA_STOCK, varianteId: 9, motivo: 'no_disponible', disponible: 0 };
+
+    expect(lineasSinStock(conflicto([LINEA_STOCK, sinPrecio]))).toEqual([LINEA_STOCK, sinPrecio]);
+  });
+
+  it.each([
+    ['un error que no es ErrorApi', new Error('red')],
+    ['otro estado', conflicto([LINEA_STOCK], 400)],
+    ['datos nulos', new ErrorApi(409, ['x'])],
+    ['datos que no son objeto', new ErrorApi(409, ['x'], 'texto')],
+    ['lineas que no son lista', conflicto({ varianteId: 8 })],
+    ['lineas vacías', conflicto([])],
+    ['un motivo desconocido', conflicto([{ ...LINEA_STOCK, motivo: 'otro' }])],
+    ['un campo con otro tipo', conflicto([{ ...LINEA_STOCK, solicitado: '3' }])],
+    ['líneas de precio', conflicto([LINEA_PRECIO])],
+  ])('con %s devuelve una lista vacía', function (_caso, error) {
+    expect(lineasSinStock(error)).toEqual([]);
+  });
+});
+
+describe('lineasPrecioCambiado', function () {
+  it('devuelve las líneas, también con precio actual nulo', function () {
+    const sinVigente = { ...LINEA_PRECIO, varianteId: 6, precioActual: null };
+
+    expect(lineasPrecioCambiado(conflicto([LINEA_PRECIO, sinVigente]))).toEqual([
+      LINEA_PRECIO,
+      sinVigente,
+    ]);
+  });
+
+  it.each([
+    ['líneas de stock', conflicto([LINEA_STOCK])],
+    ['un precio esperado que no es número', conflicto([{ ...LINEA_PRECIO, precioEsperado: null }])],
+    ['una línea nula', conflicto([LINEA_PRECIO, null])],
+    ['un error que no es ErrorApi', 'error'],
+  ])('con %s devuelve una lista vacía', function (_caso, error) {
+    expect(lineasPrecioCambiado(error)).toEqual([]);
+  });
+});
+
+describe('crearPedidoCliente', function () {
+  it('envía la solicitud por POST a /ventas/pedidos', async function () {
+    const solicitud = {
+      lineas: [{ varianteId: 1, cantidad: 2, precioEsperado: 9900 }],
+      claveIdempotencia: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b',
+    };
+    vi.mocked(solicitar).mockResolvedValue({ id: 1 });
+
+    await crearPedidoCliente(solicitud);
+
+    expect(solicitar).toHaveBeenCalledWith('/ventas/pedidos', {
+      metodo: 'POST',
+      cuerpo: solicitud,
+    });
+  });
+});
+
+describe('mis pedidos', function () {
+  beforeEach(function () {
+    vi.mocked(solicitar).mockReset();
+    vi.mocked(solicitar).mockResolvedValue({});
+  });
+
+  it('listarMisPedidos arma la consulta solo con los filtros presentes', async function () {
+    await listarMisPedidos({});
+    await listarMisPedidos({ estado: 'entregado', pagina: 2, porPagina: 10 });
+
+    expect(vi.mocked(solicitar).mock.calls).toEqual([
+      ['/ventas/mis-pedidos'],
+      ['/ventas/mis-pedidos?estado=entregado&pagina=2&porPagina=10'],
+    ]);
+  });
+
+  it('obtenerMiPedido consulta el detalle por número', async function () {
+    await obtenerMiPedido(15);
+
+    expect(solicitar).toHaveBeenCalledWith('/ventas/mis-pedidos/15');
+  });
+
+  it('las claves de mis pedidos cuelgan del prefijo de ventas', function () {
+    expect(clavesVentas.misPedidos.slice(0, 1)).toEqual(clavesVentas.todas);
+    expect(clavesVentas.listaMisPedidos({ estado: 'pendiente' }).slice(0, 2)).toEqual(
+      clavesVentas.misPedidos,
+    );
+    expect(clavesVentas.miPedido(3).slice(0, 2)).toEqual(clavesVentas.misPedidos);
+  });
+});

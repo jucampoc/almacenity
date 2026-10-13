@@ -51,7 +51,11 @@ describe('Pedidos del cliente (e2e)', function () {
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
   }
 
-  async function pedir(token: string, lineas: LineaSolicitudPedido[], clave = randomUUID()) {
+  async function pedir(
+    token: string,
+    lineas: LineaSolicitudPedido[],
+    clave: string = randomUUID(),
+  ) {
     const respuesta = await request(app.getHttpServer())
       .post(RUTA_PEDIDOS)
       .set('Authorization', `Bearer ${token}`)
@@ -433,7 +437,7 @@ describe('Pedidos del cliente (e2e)', function () {
       expect((await estado(escoba.id)).stockReservado).toBe(escoba.stockReservado + 2);
     });
 
-    it('la clave de un pedido de otro cliente responde 409', async function () {
+    it('la clave de un pedido creado por otro usuario responde 409', async function () {
       const clave = randomUUID();
       const lineas = [await linea('P-001', 1)];
       await pedir(tokenCliente, lineas, clave);
@@ -442,7 +446,7 @@ describe('Pedidos del cliente (e2e)', function () {
 
       expect(respuesta.status).toBe(409);
       expect(respuesta.body).toMatchObject({
-        message: 'La clave de idempotencia ya se usó en un pedido de otro cliente',
+        message: 'La clave de idempotencia ya se usó en otro pedido',
       });
     });
   });

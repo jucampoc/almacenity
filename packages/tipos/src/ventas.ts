@@ -1,5 +1,13 @@
-export type EstadoPedido =
-  'pendiente' | 'facturado' | 'empacado' | 'en_reparto' | 'entregado' | 'cancelado';
+export const ESTADOS_PEDIDO = [
+  'pendiente',
+  'facturado',
+  'empacado',
+  'en_reparto',
+  'entregado',
+  'cancelado',
+] as const;
+
+export type EstadoPedido = (typeof ESTADOS_PEDIDO)[number];
 
 export interface LineaSolicitudPedido {
   varianteId: number;
@@ -62,4 +70,89 @@ export interface ErrorPrecioCambiado {
   message: string;
   error: string;
   lineas: LineaPrecioCambiado[];
+}
+
+export type FormaPago = 'contado' | 'financiado';
+
+export type EstadoFactura = 'pendiente' | 'pagada' | 'anulada';
+
+export interface ResumenPedidoCliente {
+  numero: number;
+  fecha: string;
+  estado: EstadoPedido;
+  total: number;
+  unidades: number;
+  lineas: number;
+}
+
+export interface FacturaPedidoCliente {
+  numero: number;
+  fecha: string;
+  formaPago: FormaPago;
+  fechaVencimiento: string | null;
+  total: number;
+  saldo: number;
+  estado: EstadoFactura;
+}
+
+export interface DetallePedidoCliente extends PedidoCliente {
+  factura: FacturaPedidoCliente | null;
+  fechaEntrega: string | null;
+}
+
+export interface FiltroMisPedidos {
+  estado?: EstadoPedido;
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface PaginaMisPedidos {
+  pedidos: ResumenPedidoCliente[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
+}
+
+export interface ClienteResumen {
+  id: number;
+  nombre: string;
+  telefono: string;
+  direccion: string;
+  tieneCuenta: boolean;
+}
+
+export interface FiltroClientes {
+  busqueda?: string;
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface PaginaClientes {
+  clientes: ClienteResumen[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
+}
+
+export interface SolicitudCrearCliente {
+  nombre: string;
+  telefono: string;
+  direccion: string;
+}
+
+export interface ErrorClienteRepetido {
+  statusCode: 409;
+  message: string;
+  error: string;
+  cliente: ClienteResumen;
+}
+
+export interface SolicitudCrearPedidoPorCliente extends SolicitudCrearPedidoCliente {
+  clienteId: number;
+}
+
+export interface PedidoConCliente extends PedidoCliente {
+  cliente: ClienteResumen;
 }

@@ -1,0 +1,207 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import type { ErrorClienteRepetido } from '@almacenity/tipos';
+import type { Rol } from '../../generated/prisma/client';
+import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
+import {
+  ClientesRepository,
+  type ClienteSeleccionado,
+  type ConsultaClientes,
+  type DatosClienteNuevo,
+} from './clientes.repository';
+import {
+  ClienteRepetidoException,
+  ClientesService,
+  MENSAJE_CLIENTE_INEXISTENTE,
+  MENSAJE_CLIENTE_REPETIDO,
+  MENSAJE_TELEFONO_NO_DISPONIBLE,
+  interpretarBusqueda,
+} from './clientes.service';
+
+const TX = { soy: 'tx' } as unknown as Transaccion;
+
+function cliente(id: number, nombre: string, cambios: Partial<ClienteSeleccionado> = {}) {
+  return {
+    id,
+    nombre,
+    telefono: `30000001${String(id).padStart(2, '0')}`,
+    direccion: `Calle ${id}`,
+    usuarioId: null,
+    ...cambios,
+  };
+}
+
+describe('interpretarBusqueda', function () {
+  it.each([
+    [undefined, { texto: null, digitos: null }],
+    ['   ', { texto: null, digitos: null }],
+    ['tienda', { texto: 'tienda', digitos: null }],
+    ['300 000 0101', { texto: '300 000 0101', digitos: '3000000101' }],
+    ['(300) 000-0101', { texto: '(300) 000-0101', digitos: '3000000101' }],
+    ['+57 300', { texto: '+57 300', digitos: '57300' }],
+    ['Calle 10', { texto: 'Calle 10', digitos: null }],
+  ])('"%s" se interpreta como %j', function (busqueda, esperado) {
+    expect(interpretarBusqueda(busqueda)).toEqual(esperado);
+  });
+});
+
+describe('ClientesService', function () {
+  let servicio: ClientesService;
+  const repositorio = {
+    enTransaccion: jest.fn<Promise<unknown>, [(tx: Transaccion) => Promise<unknown>]>(),
+    listarActivos: jest.fn<Promise<ClienteSeleccionado[]>, [ConsultaClientes]>(),
+    buscarActivoPorId: jest.fn<Promise<ClienteSeleccionado | null>, [number]>(),
+    bloquearTelefono: jest.fn<Promise<void>, [Transaccion, string]>(),
+    buscarActivoPorTelefono: jest.fn<Promise<ClienteSeleccionado | null>, [Transaccion, string]>(),
+    buscarRolPorTelefono: jest.fn<Promise<Rol | null>, [Transaccion, string]>(),
+    crear: jest.fn<Promise<ClienteSeleccionado>, [Transaccion, DatosClienteNuevo]>(),
+  };
+
+  beforeEach(async function () {
+    Object.values(repositorio).forEach(function (simulado) {
+      simulado.mockReset();
+    });
+    repositorio.enTransaccion.mockImplementation(function (operacion) {
+      return operacion(TX);
+    });
+    repositorio.bloquearTelefono.mockResolvedValue(undefined);
+    repositorio.buscarActivoPorTelefono.mockResolvedValue(null);
+    repositorio.buscarRolPorTelefono.mockResolvedValue(null);
+    repositorio.crear.mockImplementation(function (_tx, datos) {
+      return Promise.resolve({ id: 40, usuarioId: null, ...datos });
+    });
+    const modulo = await Test.createTestingModule({
+      providers: [ClientesService, { provide: ClientesRepository, useValue: repositorio }],
+    }).compile();
+    servicio = modulo.get(ClientesService);
+  });
+
+  describe('listar', function () {
+    it('busca por teléfono comparando solo dígitos y ordena por nombre de forma natural', async function () {
+      repositorio.listarActivos.mockResolvedValue([
+        cliente(3, 'Tienda 10'),
+        cliente(1, 'tienda 2', { usuarioId: 9 }),
+        cliente(2, 'Ábaco'),
+      ]);
+
+      const resultado = await servicio.listar({ busqueda: ' 300-000 ' });
+
+      expect(repositorio.listarActivos).toHaveBeenCalledWith({
+        texto: '300-000',
+        digitos: '300000',
+      });
+      expect(
+        resultado.clientes.map(function (fila) {
+          return fila.nombre;
+        }),
+      ).toEqual(['Ábaco', 'tienda 2', 'Tienda 10']);
+      expect(resultado.clientes[1]).toEqual({
+        id: 1,
+        nombre: 'tienda 2',
+        telefono: '3000000101',
+        direccion: 'Calle 1',
+        tieneCuenta: true,
+      });
+      expect(resultado).toMatchObject({ total: 3, pagina: 1, porPagina: 20, totalPaginas: 1 });
+    });
+
+    it('pagina después de ordenar', async function () {
+      repositorio.listarActivos.mockResolvedValue([
+        cliente(1, 'C'),
+        cliente(2, 'A'),
+        cliente(3, 'B'),
+      ]);
+
+      const resultado = await servicio.listar({ pagina: 2, porPagina: 2 });
+
+      expect(repositorio.listarActivos).toHaveBeenCalledWith({ texto: null, digitos: null });
+      expect(resultado.clientes).toHaveLength(1);
+      expect(resultado.clientes[0].nombre).toBe('C');
+      expect(resultado).toMatchObject({ total: 3, pagina: 2, porPagina: 2, totalPaginas: 2 });
+    });
+  });
+
+  it('obtener responde 404 si el cliente no existe o está inactivo', async function () {
+    repositorio.buscarActivoPorId.mockResolvedValue(null);
+
+    await expect(servicio.obtener(9)).rejects.toThrow(
+      new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE),
+    );
+  });
+
+  describe('crear', function () {
+    it('bloquea el teléfono por sus dígitos y crea el cliente sin usuario', async function () {
+      const creado = await servicio.crear({
+        nombre: '  Tienda Nueva ',
+        telefono: '3001234567',
+        direccion: ' Calle 5 ',
+      });
+
+      expect(repositorio.bloquearTelefono).toHaveBeenCalledWith(TX, '3001234567');
+      expect(repositorio.crear).toHaveBeenCalledWith(TX, {
+        nombre: 'Tienda Nueva',
+        telefono: '3001234567',
+        direccion: 'Calle 5',
+      });
+      expect(creado).toEqual({
+        id: 40,
+        nombre: 'Tienda Nueva',
+        telefono: '3001234567',
+        direccion: 'Calle 5',
+        tieneCuenta: false,
+      });
+    });
+
+    it('con un cliente activo del mismo teléfono responde 409 con ese cliente', async function () {
+      repositorio.buscarActivoPorTelefono.mockResolvedValue(cliente(2, 'Tienda La Esquina'));
+
+      const error = await servicio
+        .crear({ nombre: 'Otra', telefono: '3000000102', direccion: 'Calle' })
+        .catch(function (motivo: unknown) {
+          return motivo;
+        });
+
+      expect(error).toBeInstanceOf(ClienteRepetidoException);
+      expect((error as ClienteRepetidoException).getResponse() as ErrorClienteRepetido).toEqual({
+        statusCode: 409,
+        message: MENSAJE_CLIENTE_REPETIDO,
+        error: 'Conflict',
+        cliente: {
+          id: 2,
+          nombre: 'Tienda La Esquina',
+          telefono: '3000000102',
+          direccion: 'Calle 2',
+          tieneCuenta: false,
+        },
+      });
+      expect(repositorio.crear).not.toHaveBeenCalled();
+    });
+
+    it.each(['dueno', 'encargada', 'empacador', 'distribuidor'] as const)(
+      'si el teléfono es de un %s responde 409 sin revelar sus datos',
+      async function (rol) {
+        repositorio.buscarRolPorTelefono.mockResolvedValue(rol);
+
+        const error = await servicio
+          .crear({ nombre: 'Otra', telefono: '3000000003', direccion: 'Calle' })
+          .catch(function (motivo: unknown) {
+            return motivo;
+          });
+
+        expect(error).toEqual(new ConflictException(MENSAJE_TELEFONO_NO_DISPONIBLE));
+        expect(JSON.stringify((error as ConflictException).getResponse())).not.toMatch(
+          new RegExp(rol, 'i'),
+        );
+        expect(repositorio.crear).not.toHaveBeenCalled();
+      },
+    );
+
+    it('si el teléfono es de un usuario cliente sin registro activo, crea el cliente', async function () {
+      repositorio.buscarRolPorTelefono.mockResolvedValue('cliente');
+
+      await servicio.crear({ nombre: 'Otra', telefono: '3000000099', direccion: 'Calle' });
+
+      expect(repositorio.crear).toHaveBeenCalled();
+    });
+  });
+});

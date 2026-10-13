@@ -17,3 +17,20 @@ export const MENSAJES_PEDIDO = {
   claveObligatoria: 'La clave de idempotencia es obligatoria',
   claveFormato: 'La clave de idempotencia debe ser un UUID v4',
 };
+
+export const MENSAJES_PAGINACION = {
+  paginaMinima: 'La página debe ser un número entero mayor o igual a 1',
+  porPaginaRango: 'El tamaño de página debe ser un número entero entre 1 y 50',
+};
+
+export const MENSAJES_MIS_PEDIDOS = {
+  ...MENSAJES_PAGINACION,
+  estadoInvalido:
+    'El estado debe ser pendiente, facturado, empacado, en_reparto, entregado o cancelado',
+  numeroEntero: 'El número de pedido debe ser un número entero',
+};
+
+export const MENSAJES_PEDIDO_POR_CLIENTE = {
+  clienteObligatorio: 'El cliente es obligatorio',
+  clienteEntero: 'El cliente debe ser un número entero positivo',
+};

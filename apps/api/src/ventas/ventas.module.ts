@@ -1,14 +1,17 @@
 import { Module } from '@nestjs/common';
 import { LimitesModule } from '../comun/limites/limites.module';
 import { InventarioModule } from '../inventario/inventario.module';
+import { ClientesController } from './clientes/clientes.controller';
+import { ClientesRepository } from './clientes/clientes.repository';
+import { ClientesService } from './clientes/clientes.service';
 import { VentasController } from './ventas.controller';
 import { VentasRepository } from './ventas.repository';
 import { VentasService } from './ventas.service';
 
 @Module({
   imports: [InventarioModule, LimitesModule],
-  controllers: [VentasController],
-  providers: [VentasService, VentasRepository],
-  exports: [VentasService],
+  controllers: [VentasController, ClientesController],
+  providers: [VentasService, VentasRepository, ClientesService, ClientesRepository],
+  exports: [VentasService, ClientesService],
 })
 export class VentasModule {}

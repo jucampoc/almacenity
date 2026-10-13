@@ -1,4 +1,4 @@
-import { ShoppingCart } from 'lucide-react';
+import { ClipboardList, ShoppingCart } from 'lucide-react';
 import { Link, Outlet } from 'react-router';
 import { useCarrito } from '../../carrito/useCarrito';
 import type { EstadoInicioSesion } from '../../rutas/navegacion';
@@ -16,6 +16,16 @@ function AccesoSesion() {
         <span className="hidden text-cuerpo-pequeno font-medium text-texto sm:inline">
           {usuario.nombre}
         </span>
+        {usuario.rol === 'cliente' && (
+          <Link
+            to="/mis-pedidos"
+            aria-label="Mis pedidos"
+            className={`${CLASES_BOTON_SECUNDARIO} px-3`}
+          >
+            <ClipboardList size={TAMANO_ICONO.control} aria-hidden="true" />
+            <span className="hidden sm:inline">Mis pedidos</span>
+          </Link>
+        )}
         <Link to="/" className={`${CLASES_BOTON_SECUNDARIO} px-3`}>
           Mi panel
         </Link>

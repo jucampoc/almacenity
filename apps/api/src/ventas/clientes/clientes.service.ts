@@ -1,0 +1,104 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type {
+  ClienteResumen,
+  ErrorClienteRepetido,
+  FiltroClientes,
+  PaginaClientes,
+  SolicitudCrearCliente,
+} from '@almacenity/tipos';
+import { digitosDe } from '../../seguridad/seguridad.service';
+import { ClientesRepository, type ClienteSeleccionado } from './clientes.repository';
+
+export const POR_PAGINA_CLIENTES = 20;
+export const MENSAJE_CLIENTE_INEXISTENTE = 'El cliente no existe';
+export const MENSAJE_CLIENTE_REPETIDO = 'Ya existe un cliente con ese teléfono';
+export const MENSAJE_TELEFONO_NO_DISPONIBLE =
+  'Este teléfono no se puede registrar para un cliente. Usa otro número.';
+
+const ORDEN_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
+const PATRON_TELEFONO = /^[\d\s()+.-]+$/;
+
+export class ClienteRepetidoException extends ConflictException {
+  constructor(readonly cliente: ClienteResumen) {
+    const cuerpo: ErrorClienteRepetido = {
+      statusCode: 409,
+      message: MENSAJE_CLIENTE_REPETIDO,
+      error: 'Conflict',
+      cliente,
+    };
+    super(cuerpo);
+  }
+}
+
+export function aClienteResumen(cliente: ClienteSeleccionado): ClienteResumen {
+  return {
+    id: cliente.id,
+    nombre: cliente.nombre,
+    telefono: cliente.telefono,
+    direccion: cliente.direccion,
+    tieneCuenta: cliente.usuarioId !== null,
+  };
+}
+
+export function interpretarBusqueda(busqueda: string | undefined): {
+  texto: string | null;
+  digitos: string | null;
+} {
+  const texto = busqueda?.trim() ?? '';
+  if (!texto) {
+    return { texto: null, digitos: null };
+  }
+  const digitos = PATRON_TELEFONO.test(texto) ? digitosDe(texto) : '';
+  return { texto, digitos: digitos || null };
+}
+
+@Injectable()
+export class ClientesService {
+  constructor(private readonly repositorio: ClientesRepository) {}
+
+  async listar(filtro: FiltroClientes): Promise<PaginaClientes> {
+    const pagina = filtro.pagina ?? 1;
+    const porPagina = filtro.porPagina ?? POR_PAGINA_CLIENTES;
+    const filas = await this.repositorio.listarActivos(interpretarBusqueda(filtro.busqueda));
+    const ordenados = [...filas].sort(function (a, b) {
+      return ORDEN_NATURAL.compare(a.nombre, b.nombre) || a.id - b.id;
+    });
+    return {
+      clientes: ordenados.slice((pagina - 1) * porPagina, pagina * porPagina).map(aClienteResumen),
+      total: ordenados.length,
+      pagina,
+      porPagina,
+      totalPaginas: Math.ceil(ordenados.length / porPagina),
+    };
+  }
+
+  async obtener(id: number): Promise<ClienteResumen> {
+    const cliente = await this.repositorio.buscarActivoPorId(id);
+    if (!cliente) {
+      throw new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE);
+    }
+    return aClienteResumen(cliente);
+  }
+
+  crear(solicitud: SolicitudCrearCliente): Promise<ClienteResumen> {
+    const repositorio = this.repositorio;
+    const telefono = digitosDe(solicitud.telefono);
+    return repositorio.enTransaccion(async function (tx) {
+      await repositorio.bloquearTelefono(tx, telefono);
+      const existente = await repositorio.buscarActivoPorTelefono(tx, telefono);
+      if (existente) {
+        throw new ClienteRepetidoException(aClienteResumen(existente));
+      }
+      const rol = await repositorio.buscarRolPorTelefono(tx, telefono);
+      if (rol !== null && rol !== 'cliente') {
+        throw new ConflictException(MENSAJE_TELEFONO_NO_DISPONIBLE);
+      }
+      const creado = await repositorio.crear(tx, {
+        nombre: solicitud.nombre.trim(),
+        telefono,
+        direccion: solicitud.direccion.trim(),
+      });
+      return aClienteResumen(creado);
+    });
+  }
+}

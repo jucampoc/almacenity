@@ -1,8 +1,9 @@
-import { ImageOff } from 'lucide-react';
+import { CircleCheck, ClipboardList, ImageOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useCarrito } from '../../carrito/useCarrito';
 import {
+  MAXIMO_LINEAS_CARRITO,
   describirCambio,
   nombreLineaCarrito,
   subtotalCentavos,
@@ -21,21 +22,32 @@ import { TAMANO_ICONO } from '../../componentes/iconos';
 import type { EstadoInicioSesion } from '../../rutas/navegacion';
 import { useSesion } from '../../sesion/useSesion';
 import { formatearPesos } from '../../utilidades/formato';
+import { leerVolverAPedir, type ResumenVolverAPedir } from '../../pedidos/volverAPedir';
+import { useEstadoNavegacion } from '../../utilidades/useEstadoNavegacion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { BotonWhatsApp } from './PanelWhatsApp';
 
 const ORIGEN_CARRITO: EstadoInicioSesion = { origen: '/catalogo/carrito' };
 
-function AccionProxima({ texto }: { texto: string }) {
+export const RUTA_CONFIRMAR_PEDIDO = '/catalogo/carrito/confirmar';
+
+function BotonGenerarPedido() {
+  const { lineas } = useCarrito();
+  const navegar = useNavigate();
+  const hayDisponibles = lineas.some(function (linea) {
+    return !linea.noDisponible;
+  });
   return (
     <button
       type="button"
-      disabled
-      aria-label={`${texto}, próximamente`}
-      className={`${CLASES_BOTON_SECUNDARIO} flex flex-col`}
+      disabled={!hayDisponibles}
+      onClick={function () {
+        navegar(RUTA_CONFIRMAR_PEDIDO);
+      }}
+      className={CLASES_BOTON_PRINCIPAL}
     >
-      <span>{texto}</span>
-      <span className="text-cuerpo-pequeno font-normal">Próximamente</span>
+      <ClipboardList size={TAMANO_ICONO.control} aria-hidden="true" />
+      Generar pedido
     </button>
   );
 }
@@ -45,7 +57,7 @@ function AccionesFinales() {
   if (usuario?.rol === 'cliente') {
     return (
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <AccionProxima texto="Generar pedido" />
+        <BotonGenerarPedido />
         <BotonWhatsApp />
       </div>
     );
@@ -71,6 +83,40 @@ function AccionesFinales() {
         </Link>
       )}
       <BotonWhatsApp />
+    </div>
+  );
+}
+
+function textoProductos(cantidad: number): string {
+  return cantidad === 1 ? '1 producto' : `${cantidad} productos`;
+}
+
+function AvisoVolverAPedir({ resumen }: { resumen: ResumenVolverAPedir }) {
+  return (
+    <div
+      role="status"
+      className="flex gap-2 rounded-md bg-exito-suave px-4 py-3 text-cuerpo text-exito-texto"
+    >
+      <CircleCheck size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <div className="flex flex-col gap-1">
+        <p className="font-semibold">
+          {`Agregamos ${textoProductos(resumen.agregados)} de tu pedido N.º ${resumen.numero} al carrito.`}
+        </p>
+        {resumen.sinEspacio > 0 && (
+          <p>{`${textoProductos(resumen.sinEspacio)} no ${resumen.sinEspacio === 1 ? 'cupo' : 'cupieron'}: el carrito admite hasta ${MAXIMO_LINEAS_CARRITO} productos.`}</p>
+        )}
+        {resumen.cambios.length > 0 && (
+          <>
+            <p>Cambios frente a tu pedido:</p>
+            <ul className="list-disc pl-5">
+              {resumen.cambios.map(function (cambio) {
+                const texto = describirCambio(cambio);
+                return <li key={texto}>{texto}</li>;
+              })}
+            </ul>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -157,6 +203,7 @@ export function PaginaCarrito() {
   const [revalidando, asignarRevalidando] = useState(lineas.length > 0);
   const [confirmandoVaciar, asignarConfirmandoVaciar] = useState(false);
   const revalidado = useRef(false);
+  const volverAPedir = useEstadoNavegacion(leerVolverAPedir);
 
   useEffect(
     function () {
@@ -200,6 +247,7 @@ export function PaginaCarrito() {
           Seguir comprando
         </Link>
       </div>
+      {volverAPedir && <AvisoVolverAPedir resumen={volverAPedir} />}
       {revalidando && (
         <p role="status" className="text-cuerpo-pequeno text-texto-suave">
           Actualizando tu carrito…
