@@ -18,6 +18,7 @@ import type { EstadoInicioSesion } from '../../rutas/navegacion';
 import { useSesion } from '../../sesion/useSesion';
 import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { BotonWhatsApp } from './PanelWhatsApp';
 
 const ORIGEN_CARRITO: EstadoInicioSesion = { origen: '/catalogo/carrito' };
 
@@ -39,8 +40,9 @@ function AccionesFinales() {
   const { usuario } = useSesion();
   if (usuario?.rol === 'cliente') {
     return (
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <AccionProxima texto="Generar pedido" />
+        <BotonWhatsApp />
       </div>
     );
   }
@@ -56,7 +58,7 @@ function AccionesFinales() {
         </Link>
       )}
       {!usuario && <AccionProxima texto="Crear cuenta" />}
-      <AccionProxima texto="Enviar pedido por WhatsApp" />
+      <BotonWhatsApp />
     </div>
   );
 }

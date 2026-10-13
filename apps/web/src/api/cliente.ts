@@ -2,7 +2,7 @@ import { leerToken } from '../sesion/almacenamiento';
 
 const PREFIJO_API = '/api';
 const RUTA_INICIAR_SESION = '/seguridad/iniciar-sesion';
-const PREFIJO_RUTAS_PUBLICAS = '/catalogo';
+const PREFIJOS_RUTAS_PUBLICAS = ['/catalogo', '/configuracion/publica'];
 const ESTADOS_SIN_CONEXION = [502, 503, 504];
 
 export const MENSAJE_SIN_CONEXION = 'No se pudo conectar con el servidor';
@@ -63,7 +63,12 @@ function esFallaDeConexion(respuesta: Response): boolean {
 }
 
 function esRutaSinSesion(ruta: string): boolean {
-  return ruta === RUTA_INICIAR_SESION || ruta.startsWith(PREFIJO_RUTAS_PUBLICAS);
+  return (
+    ruta === RUTA_INICIAR_SESION ||
+    PREFIJOS_RUTAS_PUBLICAS.some(function (prefijo) {
+      return ruta.startsWith(prefijo);
+    })
+  );
 }
 
 async function extraerMensajes(respuesta: Response): Promise<string[]> {

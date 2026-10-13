@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { VarianteCarrito } from '@almacenity/tipos';
 import { listarVariantesCarrito } from '../../api/catalogo';
+import { obtenerConfiguracionPublica } from '../../api/configuracion';
 import { CLAVE_CARRITO } from '../../carrito/almacenamiento';
 import { cargarCarrito, crearLineaCarrito, renderizarComo } from '../../pruebas/catalogo';
 
@@ -10,7 +11,13 @@ vi.mock('../../api/catalogo', async function (importarOriginal) {
   return { ...original, listarVariantesCarrito: vi.fn() };
 });
 
+vi.mock('../../api/configuracion', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/configuracion')>();
+  return { ...original, obtenerConfiguracionPublica: vi.fn() };
+});
+
 const listarSimulado = vi.mocked(listarVariantesCarrito);
+vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({ whatsappBodega: null });
 const ESCOBA = crearLineaCarrito({ cantidad: 3 });
 const TOALLA_AZUL = crearLineaCarrito({
   varianteId: 8,
@@ -145,9 +152,7 @@ describe('PaginaCarrito', function () {
     await screen.findByRole('listitem', { name: 'Escoba plástica' });
 
     expect(screen.getByRole('button', { name: 'Crear cuenta, próximamente' })).toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: 'Enviar pedido por WhatsApp, próximamente' }),
-    ).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /WhatsApp/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generar pedido/ })).not.toBeInTheDocument();
 
     const zonaResumen = screen.getByRole('region', { name: 'Resumen del carrito' });

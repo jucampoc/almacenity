@@ -58,3 +58,7 @@ export interface VarianteCarrito {
   disponible: number;
   fotoMiniatura: string | null;
 }
+
+export interface ConfiguracionPublica {
+  whatsappBodega: string | null;
+}
