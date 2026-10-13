@@ -27,3 +27,6 @@ lerna-debug.log*
 CLAUDE.md
 apps/api/src/generated
 apps/api/almacenamiento
+
+.claude/settings.local.json
+.claude/hooks/
