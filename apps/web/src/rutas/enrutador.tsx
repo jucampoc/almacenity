@@ -8,6 +8,7 @@ import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
 import { PaginaIniciarSesion } from '../paginas/PaginaIniciarSesion';
 import { PaginaInicio } from '../paginas/PaginaInicio';
 import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
+import { PaginaRegistro } from '../paginas/PaginaRegistro';
 import { PaginaSinPermiso } from '../paginas/PaginaSinPermiso';
 import { RutaProtegida } from './RutaProtegida';
 import { SECCIONES, type PaginaSeccion, type Seccion } from './secciones';
@@ -34,6 +35,7 @@ const rutasDeSecciones: RouteObject[] = SECCIONES.filter(function (seccion) {
 
 export const rutas: RouteObject[] = [
   { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
+  { path: '/registro', Component: PaginaRegistro },
   {
     Component: DisenoCatalogo,
     children: [

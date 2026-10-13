@@ -1,0 +1,225 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { MENSAJE_TELEFONO_CON_CUENTA, type VarianteCarrito } from '@almacenity/tipos';
+import { listarVariantesCarrito } from '../api/catalogo';
+import { ErrorApi } from '../api/cliente';
+import { obtenerConfiguracionPublica } from '../api/configuracion';
+import { registrarCliente } from '../api/seguridad';
+import { CLAVE_CARRITO } from '../carrito/almacenamiento';
+import { cargarCarrito, crearLineaCarrito, renderizarConProveedor } from '../pruebas/catalogo';
+import { crearSesion } from '../pruebas/sesion';
+import type { EstadoInicioSesion } from '../rutas/navegacion';
+import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
+import { PaginaIniciarSesion } from './PaginaIniciarSesion';
+import { PaginaRegistro } from './PaginaRegistro';
+
+vi.mock('../api/seguridad', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../api/seguridad')>();
+  return { ...original, registrarCliente: vi.fn() };
+});
+
+vi.mock('../api/catalogo', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../api/catalogo')>();
+  return { ...original, listarVariantesCarrito: vi.fn() };
+});
+
+vi.mock('../api/configuracion', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../api/configuracion')>();
+  return { ...original, obtenerConfiguracionPublica: vi.fn() };
+});
+
+const registrarSimulado = vi.mocked(registrarCliente);
+const ESCOBA = crearLineaCarrito({ cantidad: 3 });
+const RESPUESTA = {
+  tokenAcceso: 'token.nuevo',
+  usuario: { id: 40, nombre: 'Ana Pérez', rol: 'cliente' as const },
+};
+
+function paginaSimple(texto: string) {
+  return function () {
+    return <p>{texto}</p>;
+  };
+}
+
+function renderizar(sesion: ValorSesion, estado: EstadoInicioSesion | null = null) {
+  const enrutador = createMemoryRouter(
+    [
+      { path: '/registro', Component: PaginaRegistro },
+      { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
+      { path: '/catalogo', Component: paginaSimple('Catálogo') },
+      { path: '/', Component: paginaSimple('Inicio') },
+    ],
+    { initialEntries: [{ pathname: '/registro', state: estado }] },
+  );
+  render(
+    <ContextoSesion value={sesion}>
+      <RouterProvider router={enrutador} />
+    </ContextoSesion>,
+  );
+  return enrutador;
+}
+
+async function completar(contrasena = 'clave-segura', confirmacion = contrasena) {
+  const usuario = userEvent.setup();
+  await usuario.type(screen.getByLabelText('Nombre'), 'Ana Pérez');
+  await usuario.type(screen.getByLabelText('Teléfono'), '3101234567');
+  await usuario.type(screen.getByLabelText('Dirección'), 'Calle 5 # 6-7');
+  await usuario.type(screen.getByLabelText('Contraseña'), contrasena);
+  await usuario.type(screen.getByLabelText('Confirma la contraseña'), confirmacion);
+  return usuario;
+}
+
+describe('PaginaRegistro', function () {
+  beforeEach(function () {
+    localStorage.clear();
+    registrarSimulado.mockReset();
+    vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({ whatsappBodega: null });
+  });
+
+  it('pone el título del documento y los atributos de los campos', function () {
+    renderizar(crearSesion());
+
+    expect(document.title).toBe('Crear cuenta · Almacenity');
+    const telefono = screen.getByLabelText('Teléfono');
+    expect(telefono).toHaveAttribute('type', 'tel');
+    expect(telefono).toHaveAttribute('inputmode', 'numeric');
+    expect(telefono).toHaveAttribute('autocomplete', 'tel');
+    expect(screen.getByLabelText('Correo (opcional)')).toHaveAttribute('type', 'email');
+    expect(screen.getByLabelText('Contraseña')).toHaveAttribute('autocomplete', 'new-password');
+    expect(screen.getByLabelText('Confirma la contraseña')).toHaveAttribute(
+      'autocomplete',
+      'new-password',
+    );
+  });
+
+  it('si la confirmación no coincide muestra el error junto al campo y no envía', async function () {
+    renderizar(crearSesion());
+    const usuario = await completar('clave-segura', 'otra-clave');
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+    const confirmacion = screen.getByLabelText('Confirma la contraseña');
+    expect(confirmacion).toHaveAttribute('aria-invalid', 'true');
+    expect(confirmacion).toHaveAccessibleDescription('Las contraseñas no coinciden');
+    expect(registrarSimulado).not.toHaveBeenCalled();
+  });
+
+  it('al registrarse inicia la sesión y navega al catálogo por defecto', async function () {
+    registrarSimulado.mockResolvedValue(RESPUESTA);
+    const establecerSesion = vi.fn();
+    const enrutador = renderizar(crearSesion({ establecerSesion }));
+    const usuario = await completar();
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+    expect(await screen.findByText('Catálogo')).toBeInTheDocument();
+    expect(registrarSimulado).toHaveBeenCalledWith({
+      nombre: 'Ana Pérez',
+      telefono: '3101234567',
+      direccion: 'Calle 5 # 6-7',
+      contrasena: 'clave-segura',
+    });
+    expect(establecerSesion).toHaveBeenCalledWith(RESPUESTA);
+    expect(enrutador.state.location.pathname).toBe('/catalogo');
+  });
+
+  it('envía el correo solo si se escribió', async function () {
+    registrarSimulado.mockResolvedValue(RESPUESTA);
+    renderizar(crearSesion());
+    const usuario = await completar();
+    await usuario.type(screen.getByLabelText('Correo (opcional)'), 'ana@correo.com');
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+    await screen.findByText('Catálogo');
+    expect(registrarSimulado).toHaveBeenCalledWith(
+      expect.objectContaining({ correo: 'ana@correo.com' }),
+    );
+  });
+
+  it('deshabilita el botón y muestra "Creando cuenta…" mientras espera', async function () {
+    registrarSimulado.mockReturnValue(new Promise(function () {}));
+    renderizar(crearSesion());
+    const usuario = await completar();
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+    expect(screen.getByRole('button', { name: 'Creando cuenta…' })).toBeDisabled();
+  });
+
+  it('con el 409 del teléfono ofrece iniciar sesión con el teléfono y el mismo origen', async function () {
+    registrarSimulado.mockRejectedValue(new ErrorApi(409, [MENSAJE_TELEFONO_CON_CUENTA]));
+    const enrutador = renderizar(crearSesion(), { origen: '/catalogo/carrito' });
+    const usuario = await completar();
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAJE_TELEFONO_CON_CUENTA);
+    await usuario.click(screen.getByRole('link', { name: 'Iniciar sesión' }));
+
+    expect(enrutador.state.location.pathname).toBe('/iniciar-sesion');
+    expect(enrutador.state.location.state).toEqual({
+      origen: '/catalogo/carrito',
+      telefono: '3101234567',
+    });
+    expect(screen.getByLabelText('Teléfono')).toHaveValue('3101234567');
+  });
+
+  it('otros errores se muestran sin el enlace para iniciar sesión', async function () {
+    registrarSimulado.mockRejectedValue(new ErrorApi(409, ['El correo ya está registrado']));
+    renderizar(crearSesion());
+    const usuario = await completar();
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El correo ya está registrado');
+    expect(screen.queryByRole('link', { name: 'Iniciar sesión' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeEnabled();
+  });
+
+  it('con una sesión iniciada redirige al inicio', async function () {
+    const enrutador = renderizar(
+      crearSesion({ usuario: { id: 9, nombre: 'Cliente Uno', rol: 'cliente' } }),
+    );
+
+    expect(await screen.findByText('Inicio')).toBeInTheDocument();
+    expect(enrutador.state.location.pathname).toBe('/');
+  });
+
+  it('desde el carrito crea la cuenta, inicia la sesión y vuelve al carrito intacto', async function () {
+    cargarCarrito([ESCOBA]);
+    const variantes: VarianteCarrito[] = [
+      {
+        varianteId: ESCOBA.varianteId,
+        productoId: ESCOBA.productoId,
+        codigo: ESCOBA.codigo,
+        nombre: ESCOBA.nombre,
+        variante: ESCOBA.variante,
+        codigoVariante: ESCOBA.codigoVariante,
+        precio: ESCOBA.precio,
+        disponible: ESCOBA.disponible,
+        fotoMiniatura: ESCOBA.fotoMiniatura,
+      },
+    ];
+    vi.mocked(listarVariantesCarrito).mockResolvedValue(variantes);
+    registrarSimulado.mockResolvedValue(RESPUESTA);
+    const carritoAntes = localStorage.getItem(CLAVE_CARRITO);
+    const enrutador = renderizarConProveedor('/catalogo/carrito');
+    await screen.findByRole('listitem', { name: 'Escoba plástica' });
+    const zonaResumen = screen.getByRole('region', { name: 'Resumen del carrito' });
+    await userEvent.setup().click(within(zonaResumen).getByRole('link', { name: 'Crear cuenta' }));
+    const usuario = await completar();
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Generar pedido, próximamente' }),
+    ).toBeInTheDocument();
+    expect(enrutador.state.location.pathname).toBe('/catalogo/carrito');
+    expect(screen.getByRole('listitem', { name: 'Escoba plástica' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Cantidad de Escoba plástica')).toHaveValue('3');
+    expect(localStorage.getItem(CLAVE_CARRITO)).toBe(carritoAntes);
+    expect(localStorage.getItem('almacenity.token')).toBe('token.nuevo');
+  });
+});

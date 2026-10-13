@@ -57,7 +57,15 @@ function AccionesFinales() {
           Iniciar sesión
         </Link>
       )}
-      {!usuario && <AccionProxima texto="Crear cuenta" />}
+      {!usuario && (
+        <Link
+          to="/registro"
+          state={ORIGEN_CARRITO}
+          className={`${CLASES_BOTON_SECUNDARIO} text-center`}
+        >
+          Crear cuenta
+        </Link>
+      )}
       <BotonWhatsApp />
     </div>
   );

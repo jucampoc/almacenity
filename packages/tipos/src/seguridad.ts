@@ -1,5 +1,7 @@
 export const ROLES = ['dueno', 'encargada', 'empacador', 'distribuidor', 'cliente'] as const;
 
+export const MENSAJE_TELEFONO_CON_CUENTA = 'Este teléfono ya tiene una cuenta. Inicia sesión.';
+
 export type Rol = (typeof ROLES)[number];
 
 export interface SolicitudInicioSesion {
@@ -57,4 +59,12 @@ export interface SolicitudActualizarUsuario {
 
 export interface SolicitudRestablecerContrasena {
   contrasena: string;
+}
+
+export interface SolicitudRegistroCliente {
+  nombre: string;
+  telefono: string;
+  direccion: string;
+  contrasena: string;
+  correo?: string;
 }

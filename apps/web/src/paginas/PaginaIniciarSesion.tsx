@@ -11,12 +11,13 @@ export function PaginaIniciarSesion() {
   const { usuario, cargando, iniciarSesion } = useSesion();
   const navegar = useNavigate();
   const ubicacion = useLocation();
-  const [telefono, asignarTelefono] = useState('');
+  const estado = ubicacion.state as EstadoInicioSesion | null;
+  const [telefono, asignarTelefono] = useState(estado?.telefono ?? '');
   const [contrasena, asignarContrasena] = useState('');
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
 
-  const origen = (ubicacion.state as EstadoInicioSesion | null)?.origen ?? '/';
+  const origen = estado?.origen ?? '/';
 
   if (cargando) {
     return <IndicadorCarga />;
@@ -76,9 +77,19 @@ export function PaginaIniciarSesion() {
             {enviando ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
+        <p className="mt-6 text-center text-sm text-slate-600">
+          ¿No tienes cuenta?{' '}
+          <Link
+            to="/registro"
+            state={estado ? { origen: estado.origen } : undefined}
+            className="font-medium text-slate-700 underline"
+          >
+            Créala
+          </Link>
+        </p>
         <Link
           to="/catalogo"
-          className="mt-6 block text-center text-sm font-medium text-slate-700 underline"
+          className="mt-3 block text-center text-sm font-medium text-slate-700 underline"
         >
           Ver el catálogo sin iniciar sesión
         </Link>

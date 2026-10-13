@@ -8,7 +8,12 @@ import {
 import type { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { ThrottlerModuleOptions } from '@nestjs/throttler';
-import { GuardFallosPorIp, InterceptorFallos } from './fallos-por-ip';
+import {
+  GuardAltasPorIp,
+  GuardFallosPorIp,
+  InterceptorAltas,
+  InterceptorFallos,
+} from './fallos-por-ip';
 
 export const LIMITE_GENERAL = 'general';
 export const LIMITE_POR_IDENTIDAD = 'intentosPorIdentidad';
@@ -32,6 +37,10 @@ export function LimitarIntentos() {
     UseGuards(GuardFallosPorIp),
     UseInterceptors(InterceptorFallos),
   );
+}
+
+export function LimitarAltas() {
+  return applyDecorators(UseGuards(GuardAltasPorIp), UseInterceptors(InterceptorAltas));
 }
 
 export function LimitePublico() {

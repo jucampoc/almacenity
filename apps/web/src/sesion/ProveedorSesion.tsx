@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { UsuarioSesion } from '@almacenity/tipos';
+import type { RespuestaInicioSesion, UsuarioSesion } from '@almacenity/tipos';
 import { alSesionExpirada } from '../api/cliente';
 import { iniciarSesion as solicitarInicioSesion, obtenerPerfil } from '../api/seguridad';
 import { borrarToken, guardarToken, leerToken } from './almacenamiento';
@@ -26,11 +26,17 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     [clienteConsultas],
   );
 
-  const iniciarSesion = useCallback(async function (telefono: string, contrasena: string) {
-    const respuesta = await solicitarInicioSesion({ telefono, contrasena });
+  const establecerSesion = useCallback(function (respuesta: RespuestaInicioSesion) {
     guardarToken(respuesta.tokenAcceso);
     asignarUsuario(respuesta.usuario);
   }, []);
+
+  const iniciarSesion = useCallback(
+    async function (telefono: string, contrasena: string) {
+      establecerSesion(await solicitarInicioSesion({ telefono, contrasena }));
+    },
+    [establecerSesion],
+  );
 
   const refrescarSesion = useCallback(async function () {
     asignarUsuario(await obtenerPerfil());
@@ -72,9 +78,16 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
 
   const valor = useMemo<ValorSesion>(
     function () {
-      return { usuario, cargando, iniciarSesion, cerrarSesion, refrescarSesion };
+      return {
+        usuario,
+        cargando,
+        iniciarSesion,
+        establecerSesion,
+        cerrarSesion,
+        refrescarSesion,
+      };
     },
-    [usuario, cargando, iniciarSesion, cerrarSesion, refrescarSesion],
+    [usuario, cargando, iniciarSesion, establecerSesion, cerrarSesion, refrescarSesion],
   );
 
   return <ContextoSesion value={valor}>{children}</ContextoSesion>;

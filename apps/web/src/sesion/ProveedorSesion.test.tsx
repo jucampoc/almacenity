@@ -35,6 +35,17 @@ function ConsumidorSesion() {
       <button
         type="button"
         onClick={function () {
+          sesion.establecerSesion({
+            tokenAcceso: 'token-registro',
+            usuario: { id: 40, nombre: 'Ana', rol: 'cliente' },
+          });
+        }}
+      >
+        Establecer
+      </button>
+      <button
+        type="button"
+        onClick={function () {
           sesion.cerrarSesion();
         }}
       >
@@ -112,6 +123,17 @@ describe('ProveedorSesion', function () {
       contrasena: 'clave',
     });
     expect(leerToken()).toBe('token-nuevo');
+  });
+
+  it('establecerSesion guarda el token y el usuario de una respuesta ya obtenida', async function () {
+    renderizar();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Establecer' }));
+
+    expect(await screen.findByText('Ana (cliente)')).toBeInTheDocument();
+    expect(leerToken()).toBe('token-registro');
+    expect(iniciarSesionSimulado).not.toHaveBeenCalled();
+    expect(obtenerPerfilSimulado).not.toHaveBeenCalled();
   });
 
   it('cerrar sesión limpia la caché de consultas', async function () {

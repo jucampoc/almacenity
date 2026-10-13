@@ -14,11 +14,13 @@ import type {
   SolicitudActualizarUsuario,
   SolicitudCrearUsuario,
   SolicitudInicioSesion,
+  SolicitudRegistroCliente,
   SolicitudRestablecerContrasena,
   UsuarioResumen,
   UsuarioSesion,
 } from '@almacenity/tipos';
-import type { Usuario } from '../generated/prisma/client';
+import { MENSAJE_TELEFONO_CON_CUENTA } from '@almacenity/tipos';
+import { Rol, type Usuario } from '../generated/prisma/client';
 import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { SeguridadRepository } from './seguridad.repository';
@@ -33,7 +35,14 @@ function normalizarCorreo(correo: string): string {
   return correo.trim().toLowerCase();
 }
 
-async function convertirConflicto<T>(operacion: Promise<T>): Promise<T> {
+export function digitosDe(telefono: string): string {
+  return telefono.replace(/\D/g, '');
+}
+
+async function convertirConflicto<T>(
+  operacion: Promise<T>,
+  mensajeTelefono = MENSAJE_TELEFONO_REPETIDO,
+): Promise<T> {
   try {
     return await operacion;
   } catch (error) {
@@ -42,7 +51,7 @@ async function convertirConflicto<T>(operacion: Promise<T>): Promise<T> {
       throw new ConflictException(MENSAJE_CORREO_REPETIDO);
     }
     if (violaRestriccionUnica(restriccion, 'usuarios', 'telefono')) {
-      throw new ConflictException(MENSAJE_TELEFONO_REPETIDO);
+      throw new ConflictException(mensajeTelefono);
     }
     throw error;
   }
@@ -76,6 +85,50 @@ export class SeguridadService {
     if (!usuario || !usuario.activo || !contrasenaValida) {
       throw new UnauthorizedException(MENSAJE_CREDENCIALES_INVALIDAS);
     }
+    return this.emitirSesion(usuario);
+  }
+
+  async registrarCliente(solicitud: SolicitudRegistroCliente): Promise<RespuestaInicioSesion> {
+    const correo = solicitud.correo ? normalizarCorreo(solicitud.correo) : null;
+    if (await this.repositorio.buscarUsuarioPorTelefono(solicitud.telefono)) {
+      throw new ConflictException(MENSAJE_TELEFONO_CON_CUENTA);
+    }
+    if (correo) {
+      await this.verificarCorreoDisponible(correo, null);
+    }
+    const datos = {
+      nombre: solicitud.nombre,
+      telefono: solicitud.telefono,
+      correo,
+      contrasenaHash: await hash(solicitud.contrasena, COSTO_HASH),
+      rol: Rol.cliente,
+    };
+    const repositorio = this.repositorio;
+    const usuario = await convertirConflicto(
+      repositorio.enTransaccion(async function (tx) {
+        const creado = await repositorio.crearUsuarioEnTransaccion(tx, datos);
+        const existente = await repositorio.bloquearClienteSinUsuario(
+          tx,
+          digitosDe(solicitud.telefono),
+        );
+        if (existente) {
+          await repositorio.enlazarCliente(tx, existente.id, creado.id);
+        } else {
+          await repositorio.crearCliente(tx, {
+            usuarioId: creado.id,
+            nombre: solicitud.nombre,
+            telefono: solicitud.telefono,
+            direccion: solicitud.direccion,
+          });
+        }
+        return creado;
+      }),
+      MENSAJE_TELEFONO_CON_CUENTA,
+    );
+    return this.emitirSesion(usuario);
+  }
+
+  private async emitirSesion(usuario: Usuario): Promise<RespuestaInicioSesion> {
     const carga: CargaToken = { sub: usuario.id, nombre: usuario.nombre, rol: usuario.rol };
     const tokenAcceso = await this.jwt.signAsync(carga);
     return {

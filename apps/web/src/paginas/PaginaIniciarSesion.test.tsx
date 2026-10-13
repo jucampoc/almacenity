@@ -3,13 +3,23 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ErrorApi } from '../api/cliente';
 import { crearSesion } from '../pruebas/sesion';
+import type { EstadoInicioSesion } from '../rutas/navegacion';
 import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
 import { PaginaIniciarSesion } from './PaginaIniciarSesion';
 
-function renderizar(sesion: ValorSesion) {
+function renderizar(
+  sesion: ValorSesion,
+  estado: EstadoInicioSesion | null = { origen: '/inventario' },
+) {
   const enrutador = createMemoryRouter(
     [
       { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
+      {
+        path: '/registro',
+        Component: function () {
+          return <p>Registro</p>;
+        },
+      },
       {
         path: '/inventario',
         Component: function () {
@@ -23,13 +33,14 @@ function renderizar(sesion: ValorSesion) {
         },
       },
     ],
-    { initialEntries: [{ pathname: '/iniciar-sesion', state: { origen: '/inventario' } }] },
+    { initialEntries: [{ pathname: '/iniciar-sesion', state: estado }] },
   );
-  return render(
+  render(
     <ContextoSesion value={sesion}>
       <RouterProvider router={enrutador} />
     </ContextoSesion>,
   );
+  return enrutador;
 }
 
 async function completarYEnviar() {
@@ -96,5 +107,38 @@ describe('PaginaIniciarSesion', function () {
     renderizar(crearSesion({ usuario: { id: 1, nombre: 'Dueño', rol: 'dueno' } }));
 
     expect(await screen.findByText('Inicio')).toBeInTheDocument();
+  });
+
+  it('"Créala" lleva al registro conservando el origen', async function () {
+    const usuario = userEvent.setup();
+    const enrutador = renderizar(crearSesion());
+
+    await usuario.click(screen.getByRole('link', { name: 'Créala' }));
+
+    expect(await screen.findByText('Registro')).toBeInTheDocument();
+    expect(enrutador.state.location.state).toEqual({ origen: '/inventario' });
+  });
+
+  it('"Créala" sin origen lleva al registro sin estado', async function () {
+    const usuario = userEvent.setup();
+    const enrutador = renderizar(crearSesion(), null);
+
+    await usuario.click(screen.getByRole('link', { name: 'Créala' }));
+
+    expect(enrutador.state.location.pathname).toBe('/registro');
+    expect(enrutador.state.location.state).toBeNull();
+  });
+
+  it('precarga el teléfono recibido en el estado de navegación', async function () {
+    const iniciarSesion = vi.fn().mockResolvedValue(undefined);
+    renderizar(crearSesion({ iniciarSesion }), { origen: '/inventario', telefono: '3101234567' });
+
+    expect(screen.getByLabelText('Teléfono')).toHaveValue('3101234567');
+    const usuario = userEvent.setup();
+    await usuario.type(screen.getByLabelText('Contraseña'), 'clave');
+    await usuario.click(screen.getByRole('button', { name: 'Ingresar' }));
+
+    expect(iniciarSesion).toHaveBeenCalledWith('3101234567', 'clave');
+    expect(await screen.findByText('Inventario')).toBeInTheDocument();
   });
 });

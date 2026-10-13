@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { Publico } from '../comun/decoradores/publico.decorator';
-import { LimitarIntentos } from '../comun/limites/limites';
+import { LimitarAltas, LimitarIntentos, LimitePublico } from '../comun/limites/limites';
 import type {
   CargaToken,
   RespuestaInicioSesion,
@@ -11,6 +11,7 @@ import { Roles } from '../comun/decoradores/roles.decorator';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto';
+import { RegistroClienteDto } from './dto/registro-cliente.dto';
 import { CrearUsuarioDto } from './dto/crear-usuario.dto';
 import { IniciarSesionDto } from './dto/iniciar-sesion.dto';
 import { ListarUsuariosDto } from './dto/listar-usuarios.dto';
@@ -27,6 +28,15 @@ export class SeguridadController {
   @HttpCode(200)
   iniciarSesion(@Body() solicitud: IniciarSesionDto): Promise<RespuestaInicioSesion> {
     return this.servicio.iniciarSesion(solicitud);
+  }
+
+  @Publico()
+  @LimitePublico()
+  @LimitarIntentos()
+  @LimitarAltas()
+  @Post('registro')
+  registrarCliente(@Body() solicitud: RegistroClienteDto): Promise<RespuestaInicioSesion> {
+    return this.servicio.registrarCliente(solicitud);
   }
 
   @Get('perfil')

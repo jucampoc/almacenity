@@ -5,6 +5,7 @@ export function crearSesion(valores: Partial<ValorSesion> = {}): ValorSesion {
     usuario: null,
     cargando: false,
     iniciarSesion: vi.fn(),
+    establecerSesion: vi.fn(),
     cerrarSesion: vi.fn(),
     refrescarSesion: vi.fn(),
     ...valores,

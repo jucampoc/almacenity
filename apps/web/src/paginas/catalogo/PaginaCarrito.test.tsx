@@ -145,13 +145,12 @@ describe('PaginaCarrito', function () {
     expect(localStorage.getItem(CLAVE_CARRITO)).toBeNull();
   });
 
-  it('sin sesión ofrece iniciar sesión con origen el carrito y las demás acciones próximamente', async function () {
+  it('sin sesión ofrece iniciar sesión con origen el carrito y no ofrece generar pedido', async function () {
     cargarCarrito([ESCOBA]);
     const usuario = userEvent.setup();
     const enrutador = renderizarComo(null, '/catalogo/carrito');
     await screen.findByRole('listitem', { name: 'Escoba plástica' });
 
-    expect(screen.getByRole('button', { name: 'Crear cuenta, próximamente' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /WhatsApp/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generar pedido/ })).not.toBeInTheDocument();
 
@@ -160,6 +159,20 @@ describe('PaginaCarrito', function () {
 
     expect(enrutador.state.location.pathname).toBe('/iniciar-sesion');
     expect(enrutador.state.location.state).toEqual({ origen: '/catalogo/carrito' });
+  });
+
+  it('sin sesión "Crear cuenta" lleva al registro con origen el carrito', async function () {
+    cargarCarrito([ESCOBA]);
+    const usuario = userEvent.setup();
+    const enrutador = renderizarComo(null, '/catalogo/carrito');
+    await screen.findByRole('listitem', { name: 'Escoba plástica' });
+
+    const zonaResumen = screen.getByRole('region', { name: 'Resumen del carrito' });
+    await usuario.click(within(zonaResumen).getByRole('link', { name: 'Crear cuenta' }));
+
+    expect(enrutador.state.location.pathname).toBe('/registro');
+    expect(enrutador.state.location.state).toEqual({ origen: '/catalogo/carrito' });
+    expect(await screen.findByRole('heading', { name: 'Crear cuenta' })).toBeInTheDocument();
   });
 
   it('con sesión de cliente muestra "Generar pedido" deshabilitado', async function () {
@@ -173,7 +186,7 @@ describe('PaginaCarrito', function () {
         name: 'Iniciar sesión',
       }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Crear cuenta/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Crear cuenta' })).not.toBeInTheDocument();
   });
 });
 

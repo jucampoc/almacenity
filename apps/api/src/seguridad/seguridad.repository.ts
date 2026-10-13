@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { FiltroUsuarios } from '@almacenity/tipos';
-import { Rol, Usuario } from '../generated/prisma/client';
+import { Prisma, Rol, Usuario } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface DatosNuevoUsuario {
@@ -9,6 +9,23 @@ export interface DatosNuevoUsuario {
   correo: string | null;
   contrasenaHash: string;
   rol: Rol;
+}
+
+export type Transaccion = Prisma.TransactionClient;
+
+export interface DatosNuevoCliente {
+  usuarioId: number;
+  nombre: string;
+  telefono: string;
+  direccion: string;
+}
+
+function crearUsuarioEn(tx: Transaccion, datos: DatosNuevoUsuario): Promise<Usuario> {
+  return tx.usuario.create({ data: datos });
+}
+
+async function crearClienteEn(tx: Transaccion, datos: DatosNuevoCliente): Promise<void> {
+  await tx.cliente.create({ data: datos });
 }
 
 export interface CambiosUsuario {
@@ -61,15 +78,13 @@ export class SeguridadRepository {
   }
 
   crearUsuarioCliente(datos: DatosNuevoUsuario, direccion: string): Promise<Usuario> {
-    return this.prisma.$transaction(async function (tx) {
-      const usuario = await tx.usuario.create({ data: datos });
-      await tx.cliente.create({
-        data: {
-          usuarioId: usuario.id,
-          nombre: datos.nombre,
-          telefono: datos.telefono,
-          direccion,
-        },
+    return this.enTransaccion(async function (tx) {
+      const usuario = await crearUsuarioEn(tx, datos);
+      await crearClienteEn(tx, {
+        usuarioId: usuario.id,
+        nombre: datos.nombre,
+        telefono: datos.telefono,
+        direccion,
       });
       return usuario;
     });
@@ -85,5 +100,37 @@ export class SeguridadRepository {
 
   contarDuenosActivos(): Promise<number> {
     return this.prisma.usuario.count({ where: { rol: Rol.dueno, activo: true } });
+  }
+
+  enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(operacion);
+  }
+
+  crearUsuarioEnTransaccion(tx: Transaccion, datos: DatosNuevoUsuario): Promise<Usuario> {
+    return crearUsuarioEn(tx, datos);
+  }
+
+  async bloquearClienteSinUsuario(
+    tx: Transaccion,
+    digitosTelefono: string,
+  ): Promise<{ id: number } | null> {
+    const filas = await tx.$queryRaw<{ id: number }[]>`
+      SELECT c.id
+      FROM clientes c
+      WHERE c.usuario_id IS NULL
+        AND c.activo
+        AND regexp_replace(c.telefono, '[^0-9]', '', 'g') = ${digitosTelefono}
+      ORDER BY c.creado_en, c.id
+      LIMIT 1
+      FOR UPDATE`;
+    return filas[0] ?? null;
+  }
+
+  async enlazarCliente(tx: Transaccion, clienteId: number, usuarioId: number): Promise<void> {
+    await tx.cliente.update({ where: { id: clienteId }, data: { usuarioId } });
+  }
+
+  crearCliente(tx: Transaccion, datos: DatosNuevoCliente): Promise<void> {
+    return crearClienteEn(tx, datos);
   }
 }

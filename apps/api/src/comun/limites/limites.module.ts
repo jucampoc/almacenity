@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { crearOpcionesLimites } from './limites';
+import { RegistroAltas } from './registro-altas';
 import { RegistroFallos } from './registro-fallos';
 
 @Module({
@@ -11,7 +12,7 @@ import { RegistroFallos } from './registro-fallos';
       useFactory: crearOpcionesLimites,
     }),
   ],
-  providers: [RegistroFallos],
-  exports: [ThrottlerModule, RegistroFallos],
+  providers: [RegistroFallos, RegistroAltas],
+  exports: [ThrottlerModule, RegistroFallos, RegistroAltas],
 })
 export class LimitesModule {}
