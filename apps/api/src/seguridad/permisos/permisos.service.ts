@@ -8,6 +8,7 @@ import {
   type FiltroHistorialPermisos,
   type PaginaHistorialPermisos,
   type PermisosUsuario,
+  type Rol,
   type SolicitudCambiarPermiso,
 } from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
@@ -16,8 +17,18 @@ import {
   aPermisosUsuario,
   construirCatalogoPermisos,
 } from './permisos.mapeo';
-import { ACCION_POR_ESTADO, calcularAjusteNormalizado } from './permisos.normalizacion';
-import { PermisosRepository, type UsuarioConAjustes } from './permisos.repository';
+import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
+import {
+  ACCION_POR_ESTADO,
+  ajusteSigueVigente,
+  calcularAjusteNormalizado,
+} from './permisos.normalizacion';
+import {
+  PermisosRepository,
+  type DatosEntradaHistorial,
+  type UsuarioBloqueado,
+  type UsuarioConAjustes,
+} from './permisos.repository';
 
 export const MENSAJE_USUARIO_INEXISTENTE = 'El usuario no existe';
 export const POR_PAGINA_HISTORIAL_PERMISOS = 20;
@@ -33,6 +44,16 @@ export function mensajePermisoExclusivo(codigo: string, rol: string): string {
   });
   const exclusivoDe = definicion && 'exclusivoDe' in definicion ? definicion.exclusivoDe : '';
   return `El permiso ${codigo} es exclusivo del rol ${exclusivoDe} y no se puede cambiar a un usuario con rol ${rol}`;
+}
+
+function entradasRestablecer(
+  usuarioId: number,
+  codigos: string[],
+  autorId: number,
+): DatosEntradaHistorial[] {
+  return codigos.map(function (codigo) {
+    return { usuarioId, permiso: codigo, accion: 'restablecer', realizadoPorId: autorId };
+  });
 }
 
 @Injectable()
@@ -147,18 +168,40 @@ export class PermisosService {
         await repositorio.eliminarAjustes(tx, usuarioId);
         await repositorio.registrarHistorialVarios(
           tx,
-          codigos.map(function (codigo) {
-            return {
-              usuarioId,
-              permiso: codigo,
-              accion: 'restablecer' as const,
-              realizadoPorId: actor.sub,
-            };
-          }),
+          entradasRestablecer(usuarioId, codigos, actor.sub),
         );
       }
       return (await repositorio.buscarUsuarioConAjustes(usuarioId, tx)) as UsuarioConAjustes;
     });
     return aPermisosUsuario(actualizado);
+  }
+
+  bloquearUsuario(tx: Transaccion, usuarioId: number): Promise<UsuarioBloqueado | null> {
+    return this.repositorio.bloquearUsuario(tx, usuarioId);
+  }
+
+  async limpiarAjustesPorCambioDeRol(
+    tx: Transaccion,
+    usuarioId: number,
+    rolNuevo: Rol,
+    autorId: number,
+  ): Promise<string[]> {
+    const ajustes = await this.repositorio.listarAjustes(tx, usuarioId);
+    const obsoletos = ajustes
+      .filter(function (ajuste) {
+        return !ajusteSigueVigente(ajuste, rolNuevo);
+      })
+      .map(function (ajuste) {
+        return ajuste.permiso;
+      });
+    if (obsoletos.length === 0) {
+      return [];
+    }
+    await this.repositorio.eliminarAjustesDe(tx, usuarioId, obsoletos);
+    await this.repositorio.registrarHistorialVarios(
+      tx,
+      entradasRestablecer(usuarioId, obsoletos, autorId),
+    );
+    return obsoletos;
   }
 }

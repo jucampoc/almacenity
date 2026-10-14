@@ -59,6 +59,11 @@ export interface DatosAjustePermiso {
   asignadoPorId: number;
 }
 
+export interface DatosAjusteLeido {
+  permiso: string;
+  tipo: TipoPermisoUsuario;
+}
+
 export interface DatosEntradaHistorial {
   usuarioId: number;
   permiso: string;
@@ -162,5 +167,17 @@ export class PermisosRepository {
     entradas: DatosEntradaHistorial[],
   ): Promise<void> {
     await tx.usuarioPermisoHistorial.createMany({ data: entradas });
+  }
+
+  listarAjustes(tx: Transaccion, usuarioId: number): Promise<DatosAjusteLeido[]> {
+    return tx.usuarioPermiso.findMany({
+      where: { usuarioId },
+      select: { permiso: true, tipo: true },
+      orderBy: { permiso: 'asc' },
+    });
+  }
+
+  async eliminarAjustesDe(tx: Transaccion, usuarioId: number, permisos: string[]): Promise<void> {
+    await tx.usuarioPermiso.deleteMany({ where: { usuarioId, permiso: { in: permisos } } });
   }
 }

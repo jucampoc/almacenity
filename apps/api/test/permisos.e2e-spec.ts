@@ -1254,4 +1254,198 @@ describe('Permisos (e2e)', function () {
       await request(app.getHttpServer()).post(rutaRestablecer(idEmpacadorPrueba)).expect(401);
     });
   });
+
+  describe('limpieza de ajustes al cambiar el rol', function () {
+    let idRotativo: number;
+
+    function cambiarRol(rol: Rol, token = tokenDesarrollador) {
+      return llamar('patch', `/api/seguridad/usuarios/${idRotativo}`, token, { rol });
+    }
+
+    function cambiarPermiso(codigo: string, estado: string) {
+      return llamar(
+        'put',
+        `/api/seguridad/usuarios/${idRotativo}/permisos/${codigo}`,
+        tokenDesarrollador,
+        {
+          estado,
+        },
+      );
+    }
+
+    async function ajustesActuales() {
+      const ajustes = await prisma.usuarioPermiso.findMany({
+        where: { usuarioId: idRotativo },
+        orderBy: { permiso: 'asc' },
+      });
+      return ajustes.map(function (ajuste) {
+        return [ajuste.permiso, ajuste.tipo];
+      });
+    }
+
+    async function historial() {
+      return prisma.usuarioPermisoHistorial.findMany({
+        where: { usuarioId: idRotativo },
+        orderBy: { id: 'asc' },
+      });
+    }
+
+    async function prepararAjustesDeEncargada() {
+      await cambiarPermiso('usuarios.gestionar', 'concedido').expect(200);
+      await cambiarPermiso('reportes.ver', 'concedido').expect(200);
+      await cambiarPermiso('empaque.gestionar', 'concedido').expect(200);
+      await cambiarPermiso('categorias.gestionar', 'quitado').expect(200);
+      await cambiarPermiso('costos.ver', 'quitado').expect(200);
+      await ajustar(idRotativo, 'mis_pedidos.ver', 'concedido');
+      await prisma.usuarioPermisoHistorial.deleteMany({ where: { usuarioId: idRotativo } });
+    }
+
+    beforeAll(async function () {
+      idRotativo = await crearUsuarioPrueba(`${PREFIJO_TELEFONO}050`, 'encargada', 'Rotativo e2e');
+    });
+
+    beforeEach(async function () {
+      await prisma.usuario.update({ where: { id: idRotativo }, data: { rol: 'encargada' } });
+    });
+
+    afterEach(async function () {
+      await prisma.usuarioPermisoHistorial.deleteMany({ where: { usuarioId: idRotativo } });
+      await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idRotativo } });
+    });
+
+    it('al pasar a empacador elimina los ajustes inválidos o innecesarios y conserva los demás', async function () {
+      await prepararAjustesDeEncargada();
+
+      await cambiarRol('empacador').expect(200);
+
+      expect(await ajustesActuales()).toEqual([
+        ['reportes.ver', 'concedido'],
+        ['usuarios.gestionar', 'concedido'],
+      ]);
+      const permisos = await llamar(
+        'get',
+        `/api/seguridad/usuarios/${idRotativo}/permisos`,
+        tokenDesarrollador,
+      ).expect(200);
+      expect((permisos.body as PermisosUsuario).efectivos).toEqual([
+        'usuarios.gestionar',
+        'productos.ver',
+        'ubicaciones.gestionar',
+        'empaque.gestionar',
+        'reportes.ver',
+      ]);
+    });
+
+    it('registra un restablecer por cada ajuste eliminado con el desarrollador como autor', async function () {
+      await prepararAjustesDeEncargada();
+
+      await cambiarRol('empacador').expect(200);
+
+      const entradas = await historial();
+      expect(
+        entradas
+          .map(function (entrada) {
+            return entrada.permiso;
+          })
+          .sort(),
+      ).toEqual(['categorias.gestionar', 'costos.ver', 'empaque.gestionar', 'mis_pedidos.ver']);
+      for (const entrada of entradas) {
+        expect(entrada).toMatchObject({ accion: 'restablecer', realizadoPorId: idDesarrollador });
+      }
+      const pagina = await llamar(
+        'get',
+        `/api/seguridad/usuarios/${idRotativo}/permisos/historial`,
+        tokenDesarrollador,
+      ).expect(200);
+      expect((pagina.body as PaginaHistorialPermisos).total).toBe(4);
+    });
+
+    it('si el dueño cambia el rol, el autor del historial es el dueño', async function () {
+      await cambiarPermiso('costos.ver', 'quitado').expect(200);
+      await prisma.usuarioPermisoHistorial.deleteMany({ where: { usuarioId: idRotativo } });
+
+      await cambiarRol('distribuidor', tokenDueno).expect(200);
+
+      expect(await ajustesActuales()).toEqual([]);
+      expect(await historial()).toEqual([
+        expect.objectContaining({
+          permiso: 'costos.ver',
+          accion: 'restablecer',
+          realizadoPorId: idDueno,
+        }),
+      ]);
+    });
+
+    it('al pasar a desarrollador no queda ningún ajuste', async function () {
+      await prepararAjustesDeEncargada();
+
+      await cambiarRol('desarrollador').expect(200);
+
+      expect(await ajustesActuales()).toEqual([]);
+      expect(await historial()).toHaveLength(6);
+      await prisma.usuario.update({ where: { id: idRotativo }, data: { rol: 'encargada' } });
+    });
+
+    it.each([
+      ['con el mismo rol', { rol: 'encargada' }],
+      ['sin rol', { nombre: 'Rotativo renombrado e2e' }],
+    ])('una edición %s no limpia ni agrega historial', async function (_caso, cuerpo) {
+      await prepararAjustesDeEncargada();
+      const antes = await ajustesActuales();
+
+      await llamar(
+        'patch',
+        `/api/seguridad/usuarios/${idRotativo}`,
+        tokenDesarrollador,
+        cuerpo,
+      ).expect(200);
+
+      expect(await ajustesActuales()).toEqual(antes);
+      expect(await historial()).toEqual([]);
+    });
+
+    it('si la limpieza falla, el cambio de rol también se revierte', async function () {
+      await prepararAjustesDeEncargada();
+      const antes = await ajustesActuales();
+      await prisma.$executeRawUnsafe(`
+        CREATE OR REPLACE FUNCTION e2e_fallar_historial() RETURNS trigger AS $$
+        BEGIN
+          RAISE EXCEPTION 'fallo forzado por la prueba';
+        END;
+        $$ LANGUAGE plpgsql`);
+      await prisma.$executeRawUnsafe(`
+        CREATE TRIGGER e2e_fallar_historial BEFORE INSERT ON usuario_permisos_historial
+        FOR EACH ROW WHEN (NEW.usuario_id = ${idRotativo}) EXECUTE FUNCTION e2e_fallar_historial()`);
+      try {
+        const respuesta = await cambiarRol('empacador');
+        expect(respuesta.status).toBe(500);
+      } finally {
+        await prisma.$executeRawUnsafe(
+          'DROP TRIGGER IF EXISTS e2e_fallar_historial ON usuario_permisos_historial',
+        );
+        await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS e2e_fallar_historial()');
+      }
+
+      const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: idRotativo } });
+      expect(usuario.rol).toBe('encargada');
+      expect(await ajustesActuales()).toEqual(antes);
+      expect(await historial()).toEqual([]);
+    });
+
+    it('un cambio de rol simultáneo con un cambio de permiso deja ajustes válidos para el rol final', async function () {
+      for (let intento = 0; intento < 5; intento++) {
+        await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idRotativo } });
+        await prisma.usuario.update({ where: { id: idRotativo }, data: { rol: 'encargada' } });
+
+        const [rol, permiso] = await Promise.all([
+          cambiarRol('empacador'),
+          cambiarPermiso('empaque.gestionar', 'concedido'),
+        ]);
+
+        expect(rol.status).toBe(200);
+        expect(permiso.status).toBe(200);
+        expect(await ajustesActuales()).toEqual([]);
+      }
+    });
+  });
 });

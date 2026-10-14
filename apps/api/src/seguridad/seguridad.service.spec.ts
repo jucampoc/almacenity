@@ -8,6 +8,7 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { SeguridadController } from './seguridad.controller';
 import { SeguridadModule } from './seguridad.module';
+import { PermisosService } from './permisos/permisos.service';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
 
@@ -27,6 +28,8 @@ function crearUsuario(activo: boolean) {
     actualizadoEn: new Date(),
   };
 }
+
+const permisosSimulado = {};
 
 describe('SeguridadModule', function () {
   let modulo: TestingModule;
@@ -83,6 +86,7 @@ describe('SeguridadService.iniciarSesion', function () {
         SeguridadService,
         { provide: SeguridadRepository, useValue: repositorioSimulado },
         { provide: JwtService, useValue: jwtSimulado },
+        { provide: PermisosService, useValue: permisosSimulado },
       ],
     }).compile();
     servicio = modulo.get<SeguridadService>(SeguridadService);

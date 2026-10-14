@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { compareSync } from 'bcryptjs';
 import type { SolicitudRegistroCliente } from '@almacenity/tipos';
 import { Prisma, type Usuario } from '../generated/prisma/client';
+import { PermisosService } from './permisos/permisos.service';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
 
@@ -41,6 +42,8 @@ function crearUsuario(cambios: Partial<Usuario>): Usuario {
     ...cambios,
   };
 }
+
+const permisosSimulado = {};
 
 describe('SeguridadService.registrarCliente', function () {
   let servicio: SeguridadService;
@@ -86,6 +89,7 @@ describe('SeguridadService.registrarCliente', function () {
         SeguridadService,
         { provide: SeguridadRepository, useValue: repositorio },
         { provide: JwtService, useValue: jwt },
+        { provide: PermisosService, useValue: permisosSimulado },
       ],
     }).compile();
     servicio = modulo.get(SeguridadService);

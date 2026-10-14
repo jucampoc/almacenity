@@ -1,4 +1,8 @@
-import { ACCION_POR_ESTADO, calcularAjusteNormalizado } from './permisos.normalizacion';
+import {
+  ACCION_POR_ESTADO,
+  ajusteSigueVigente,
+  calcularAjusteNormalizado,
+} from './permisos.normalizacion';
 
 describe('calcularAjusteNormalizado', function () {
   it.each([
@@ -21,5 +25,34 @@ describe('calcularAjusteNormalizado', function () {
       quitado: 'quitar',
       por_defecto: 'restablecer',
     });
+  });
+});
+
+describe('ajusteSigueVigente', function () {
+  it.each([
+    [
+      'concedido de un permiso que el rol nuevo no trae',
+      'costos.ver',
+      'concedido',
+      'empacador',
+      true,
+    ],
+    ['quitado de un permiso que el rol nuevo trae', 'costos.ver', 'quitado', 'encargada', true],
+    ['concedido de un permiso que el rol nuevo ya trae', 'costos.ver', 'concedido', 'dueno', false],
+    ['quitado de un permiso que el rol nuevo no trae', 'costos.ver', 'quitado', 'empacador', false],
+    ['exclusivo del cliente en otro rol', 'mis_pedidos.ver', 'quitado', 'encargada', false],
+    [
+      'exclusivo del desarrollador en otro rol',
+      'permisos.administrar',
+      'concedido',
+      'dueno',
+      false,
+    ],
+    ['exclusivo del cliente en el cliente', 'mis_pedidos.ver', 'quitado', 'cliente', true],
+    ['código que no existe', 'inventado.todo', 'concedido', 'encargada', false],
+    ['concedido en el desarrollador', 'costos.ver', 'concedido', 'desarrollador', false],
+    ['quitado en el desarrollador', 'costos.ver', 'quitado', 'desarrollador', false],
+  ] as const)('%s: %s %s para %s se conserva %s', function (_caso, permiso, tipo, rol, esperado) {
+    expect(ajusteSigueVigente({ permiso, tipo }, rol)).toBe(esperado);
   });
 });

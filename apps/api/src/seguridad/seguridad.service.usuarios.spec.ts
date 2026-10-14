@@ -9,6 +9,7 @@ import { Test } from '@nestjs/testing';
 import { compareSync } from 'bcryptjs';
 import type { CargaToken, Rol } from '@almacenity/tipos';
 import { Prisma, type Usuario } from '../generated/prisma/client';
+import { PermisosService } from './permisos/permisos.service';
 import { SeguridadRepository } from './seguridad.repository';
 import {
   MENSAJE_SOLO_DESARROLLADOR,
@@ -65,11 +66,31 @@ describe('SeguridadService (usuarios)', function () {
     actualizarContrasena: jest.fn(),
     contarDuenosActivos: jest.fn(),
     contarDesarrolladoresActivos: jest.fn(),
+    enTransaccion: jest.fn(),
+  };
+  const TX = { soy: 'transaccion' };
+  const orden: string[] = [];
+  const permisosSimulado = {
+    bloquearUsuario: jest.fn(),
+    limpiarAjustesPorCambioDeRol: jest.fn(),
   };
 
   beforeEach(async function () {
+    orden.length = 0;
     Object.values(repositorio).forEach(function (simulado) {
       simulado.mockReset();
+    });
+    Object.values(permisosSimulado).forEach(function (simulado) {
+      simulado.mockReset();
+    });
+    repositorio.enTransaccion.mockImplementation(function (
+      operacion: (tx: unknown) => Promise<unknown>,
+    ) {
+      return operacion(TX);
+    });
+    permisosSimulado.limpiarAjustesPorCambioDeRol.mockImplementation(function () {
+      orden.push('limpiar');
+      return Promise.resolve([]);
     });
     repositorio.buscarUsuarioPorTelefono.mockResolvedValue(null);
     repositorio.buscarUsuarioPorCorreo.mockResolvedValue(null);
@@ -90,6 +111,7 @@ describe('SeguridadService (usuarios)', function () {
         SeguridadService,
         { provide: SeguridadRepository, useValue: repositorio },
         { provide: JwtService, useValue: {} },
+        { provide: PermisosService, useValue: permisosSimulado },
       ],
     }).compile();
     servicio = modulo.get(SeguridadService);
@@ -483,6 +505,104 @@ describe('SeguridadService (usuarios)', function () {
       await expect(
         servicio.actualizarUsuario(2, { activo: false }, DESARROLLADOR_ACTUAL),
       ).rejects.toThrow(new BadRequestException('Debe quedar al menos un dueño activo'));
+    });
+  });
+
+  describe('cambio de rol y limpieza de permisos', function () {
+    function prepararCambio(rolActual: Rol) {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, rolActual));
+      permisosSimulado.bloquearUsuario.mockImplementation(function () {
+        orden.push('bloquear');
+        return Promise.resolve({ id: 3, rol: rolActual });
+      });
+      repositorio.actualizarUsuario.mockImplementation(function (
+        id: number,
+        cambios: Partial<Usuario>,
+      ) {
+        orden.push('actualizar');
+        return Promise.resolve(crearUsuario(id, cambios.rol ?? rolActual, cambios));
+      });
+    }
+
+    it('bloquea, cambia el rol y limpia los ajustes en la misma transacción con el autor', async function () {
+      prepararCambio('encargada');
+
+      await servicio.actualizarUsuario(3, { rol: 'empacador' }, DESARROLLADOR_ACTUAL);
+
+      expect(repositorio.enTransaccion).toHaveBeenCalledTimes(1);
+      expect(orden).toEqual(['bloquear', 'actualizar', 'limpiar']);
+      expect(permisosSimulado.bloquearUsuario).toHaveBeenCalledWith(TX, 3);
+      expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
+        3,
+        { nombre: undefined, correo: undefined, rol: 'empacador', activo: undefined },
+        TX,
+      );
+      expect(permisosSimulado.limpiarAjustesPorCambioDeRol).toHaveBeenCalledWith(
+        TX,
+        3,
+        'empacador',
+        DESARROLLADOR_ACTUAL.sub,
+      );
+    });
+
+    it('el autor del historial es quien hizo el cambio de rol', async function () {
+      prepararCambio('encargada');
+
+      await servicio.actualizarUsuario(3, { rol: 'distribuidor' }, DUENO_ACTUAL);
+
+      expect(permisosSimulado.limpiarAjustesPorCambioDeRol).toHaveBeenCalledWith(
+        TX,
+        3,
+        'distribuidor',
+        DUENO_ACTUAL.sub,
+      );
+    });
+
+    it('al cambiar a desarrollador limpia con el rol nuevo', async function () {
+      prepararCambio('encargada');
+
+      await servicio.actualizarUsuario(3, { rol: 'desarrollador' }, DESARROLLADOR_ACTUAL);
+
+      expect(permisosSimulado.limpiarAjustesPorCambioDeRol).toHaveBeenCalledWith(
+        TX,
+        3,
+        'desarrollador',
+        DESARROLLADOR_ACTUAL.sub,
+      );
+    });
+
+    it.each([
+      ['sin rol en la solicitud', { nombre: 'Nuevo nombre' }],
+      ['con el mismo rol', { rol: 'encargada' as const }],
+    ])('%s no abre transacción ni limpia', async function (_caso, solicitud) {
+      prepararCambio('encargada');
+
+      await servicio.actualizarUsuario(3, solicitud, DESARROLLADOR_ACTUAL);
+
+      expect(repositorio.enTransaccion).not.toHaveBeenCalled();
+      expect(permisosSimulado.bloquearUsuario).not.toHaveBeenCalled();
+      expect(permisosSimulado.limpiarAjustesPorCambioDeRol).not.toHaveBeenCalled();
+      expect(repositorio.actualizarUsuario).toHaveBeenCalledTimes(1);
+    });
+
+    it('si el rol bloqueado ya es el nuevo, no limpia', async function () {
+      prepararCambio('encargada');
+      permisosSimulado.bloquearUsuario.mockResolvedValue({ id: 3, rol: 'empacador' });
+
+      await servicio.actualizarUsuario(3, { rol: 'empacador' }, DESARROLLADOR_ACTUAL);
+
+      expect(permisosSimulado.limpiarAjustesPorCambioDeRol).not.toHaveBeenCalled();
+    });
+
+    it('un error al limpiar propaga el fallo de la transacción que también cambió el rol', async function () {
+      prepararCambio('encargada');
+      permisosSimulado.limpiarAjustesPorCambioDeRol.mockRejectedValue(new Error('fallo'));
+
+      await expect(
+        servicio.actualizarUsuario(3, { rol: 'empacador' }, DESARROLLADOR_ACTUAL),
+      ).rejects.toThrow('fallo');
+      expect(orden).toEqual(['bloquear', 'actualizar']);
+      expect(repositorio.enTransaccion).toHaveBeenCalledTimes(1);
     });
   });
 });

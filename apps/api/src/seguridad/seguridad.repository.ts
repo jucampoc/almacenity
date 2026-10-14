@@ -108,8 +108,12 @@ export class SeguridadRepository {
     });
   }
 
-  actualizarUsuario(id: number, cambios: CambiosUsuario): Promise<Usuario> {
-    return this.prisma.usuario.update({ where: { id }, data: cambios });
+  actualizarUsuario(
+    id: number,
+    cambios: CambiosUsuario,
+    tx: Transaccion = this.prisma,
+  ): Promise<Usuario> {
+    return tx.usuario.update({ where: { id }, data: cambios });
   }
 
   actualizarContrasena(id: number, contrasenaHash: string): Promise<Usuario> {

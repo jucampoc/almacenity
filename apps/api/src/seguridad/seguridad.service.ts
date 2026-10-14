@@ -26,6 +26,7 @@ import { Rol, type Usuario } from '../generated/prisma/client';
 import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
+import { PermisosService } from './permisos/permisos.service';
 import { SeguridadRepository } from './seguridad.repository';
 
 const HASH_SIMULADO = '$2b$10$mEAl1vy8yY9Yzadfaq944.kFrkIovhk/qCgDQTskVB722i/UCG.Ai';
@@ -86,6 +87,7 @@ export class SeguridadService {
   constructor(
     private readonly repositorio: SeguridadRepository,
     private readonly jwt: JwtService,
+    private readonly permisos: PermisosService,
   ) {}
 
   async iniciarSesion(solicitud: SolicitudInicioSesion): Promise<RespuestaInicioSesion> {
@@ -259,13 +261,25 @@ export class SeguridadService {
       await this.verificarCorreoDisponible(correo, id);
     }
 
+    const cambios = {
+      nombre: solicitud.nombre,
+      correo,
+      rol: solicitud.rol,
+      activo: solicitud.activo,
+    };
+    const repositorio = this.repositorio;
+    const permisos = this.permisos;
     const actualizado = await convertirConflicto(
-      this.repositorio.actualizarUsuario(id, {
-        nombre: solicitud.nombre,
-        correo,
-        rol: solicitud.rol,
-        activo: solicitud.activo,
-      }),
+      cambiaRol
+        ? repositorio.enTransaccion(async function (tx) {
+            const anterior = await permisos.bloquearUsuario(tx, id);
+            const resultado = await repositorio.actualizarUsuario(id, cambios, tx);
+            if (anterior && anterior.rol !== resultado.rol) {
+              await permisos.limpiarAjustesPorCambioDeRol(tx, id, resultado.rol, actual.sub);
+            }
+            return resultado;
+          })
+        : repositorio.actualizarUsuario(id, cambios),
     );
     return aResumen(actualizado);
   }
