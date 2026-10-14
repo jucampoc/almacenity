@@ -312,15 +312,24 @@ describe('PaginaCategorias', function () {
 
   describe('acceso', function () {
     it.each([
-      ['encargada', ENCARGADA],
-      ['dueño', { id: 1, nombre: 'Dueño', rol: 'dueno' as const }],
-    ])('la %s ve la sección', async function (_rol, usuario) {
+      ['la encargada', ENCARGADA],
+      [
+        'un dueño con categorias.gestionar concedido',
+        {
+          id: 1,
+          nombre: 'Dueño',
+          rol: 'dueno' as const,
+          permisos: ['usuarios.gestionar' as const, 'categorias.gestionar' as const],
+        },
+      ],
+    ])('%s ve la sección', async function (_rol, usuario) {
       await abrir(usuario);
 
       expect(screen.getAllByRole('link', { name: 'Categorías' }).length).toBeGreaterThan(0);
     });
 
     it.each([
+      ['dueño', { id: 1, nombre: 'Dueño', rol: 'dueno' as const }],
       ['empacador', { id: 3, nombre: 'Empacador', rol: 'empacador' as const }],
       ['distribuidor', { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' as const }],
       ['cliente', { id: 5, nombre: 'Cliente', rol: 'cliente' as const }],

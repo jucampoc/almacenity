@@ -1,78 +1,207 @@
-import type { Rol } from '@almacenity/tipos';
-import { SECCIONES, seccionesDeBarra, seccionesPorRol } from './secciones';
+import {
+  CATALOGO_PERMISOS,
+  PERMISOS,
+  type PerfilUsuario,
+  type Permiso,
+  type Rol,
+} from '@almacenity/tipos';
+import { crearPerfil } from '../pruebas/sesion';
+import { SECCIONES, seccionesDeBarra, seccionesVisibles } from './secciones';
 
-const ESPERADAS: Record<Exclude<Rol, 'dueno' | 'desarrollador'>, string[]> = {
-  encargada: [
-    '/productos',
-    '/categorias',
-    '/movimientos',
-    '/alertas-stock',
-    '/ubicaciones',
-    '/pedidos',
-    '/facturas',
-    '/devoluciones',
-  ],
-  empacador: ['/ubicaciones', '/empaque'],
-  distribuidor: ['/pedidos', '/catalogo', '/entregas', '/cobros'],
-  cliente: ['/catalogo', '/mis-pedidos'],
-};
+function perfil(rol: Rol, permisos?: Permiso[]): PerfilUsuario {
+  const base = crearPerfil({ id: 1, nombre: 'Usuario', rol });
+  return permisos ? { ...base, permisos } : base;
+}
 
-function rutasDe(rol: Rol): string[] {
-  return seccionesPorRol(rol).map(function (seccion) {
+function rutas(usuario: PerfilUsuario): string[] {
+  return seccionesVisibles(usuario).map(function (seccion) {
     return seccion.ruta;
   });
 }
 
-describe('seccionesPorRol', function () {
-  it.each(Object.entries(ESPERADAS))(
-    '%s recibe exactamente sus secciones',
-    function (rol: string, rutas: string[]) {
-      expect(rutasDe(rol as Rol)).toEqual(rutas);
-    },
-  );
+function rutasDeBarra(usuario: PerfilUsuario) {
+  const barra = seccionesDeBarra(usuario);
+  return {
+    enBarra: barra.enBarra.map(function (seccion) {
+      return seccion.ruta;
+    }),
+    enMas: barra.enMas.map(function (seccion) {
+      return seccion.ruta;
+    }),
+  };
+}
 
-  it('el dueño recibe las 16 secciones sin duplicados', function () {
-    const rutas = rutasDe('dueno');
+describe('seccionesVisibles con los permisos por defecto', function () {
+  it.each([
+    [
+      'encargada',
+      [
+        '/productos',
+        '/categorias',
+        '/movimientos',
+        '/alertas-stock',
+        '/ubicaciones',
+        '/pedidos',
+        '/facturas',
+        '/devoluciones',
+        '/catalogo',
+      ],
+    ],
+    ['empacador', ['/ubicaciones', '/empaque']],
+    ['distribuidor', ['/pedidos', '/catalogo', '/entregas', '/cobros']],
+    ['cliente', ['/catalogo', '/mis-pedidos']],
+    [
+      'dueno',
+      [
+        '/productos',
+        '/alertas-stock',
+        '/pedidos',
+        '/facturas',
+        '/reportes',
+        '/usuarios',
+        '/auditoria',
+      ],
+    ],
+  ] as [Rol, string[]][])('%s recibe exactamente sus secciones', function (rol, esperadas) {
+    expect(rutas(perfil(rol))).toEqual(esperadas);
+  });
 
-    expect(rutas).toHaveLength(16);
-    expect(new Set(rutas).size).toBe(16);
-    expect(rutas).toEqual(
-      SECCIONES.map(function (seccion) {
+  it('el dueño no ve Categorías, Ubicaciones ni Entradas y salidas', function () {
+    const delDueno = rutas(perfil('dueno'));
+
+    expect(delDueno).not.toContain('/categorias');
+    expect(delDueno).not.toContain('/ubicaciones');
+    expect(delDueno).not.toContain('/movimientos');
+  });
+
+  it('el desarrollador ve todas las secciones salvo Mis pedidos', function () {
+    expect(rutas(perfil('desarrollador'))).toEqual(
+      SECCIONES.filter(function (seccion) {
+        return seccion.ruta !== '/mis-pedidos';
+      }).map(function (seccion) {
         return seccion.ruta;
       }),
     );
   });
+});
 
-  it('el desarrollador recibe las mismas secciones y la misma barra que el dueño', function () {
-    expect(rutasDe('desarrollador')).toEqual(rutasDe('dueno'));
+describe('seccionesVisibles con permisos ajustados', function () {
+  it('un dueño con ubicaciones.gestionar concedido ve Ubicaciones', function () {
+    const dueno = perfil('dueno');
+
+    expect(rutas({ ...dueno, permisos: [...dueno.permisos, 'ubicaciones.gestionar'] })).toContain(
+      '/ubicaciones',
+    );
+  });
+
+  it('un empacador con usuarios.gestionar y categorias.gestionar concedidos ve esas secciones', function () {
+    const empacador = perfil('empacador');
+
     expect(
-      seccionesDeBarra('desarrollador').enBarra.map(function (seccion) {
-        return seccion.ruta;
+      rutas({
+        ...empacador,
+        permisos: [...empacador.permisos, 'usuarios.gestionar', 'categorias.gestionar'],
       }),
-    ).toEqual(
-      seccionesDeBarra('dueno').enBarra.map(function (seccion) {
-        return seccion.ruta;
-      }),
-    );
+    ).toEqual(['/categorias', '/ubicaciones', '/empaque', '/usuarios']);
   });
 
-  it('la encargada tiene 8 secciones y Ubicaciones la ven el empacador y la encargada, no el distribuidor', function () {
-    expect(rutasDe('encargada')).toHaveLength(8);
-    expect(rutasDe('empacador')).toContain('/ubicaciones');
-    expect(rutasDe('encargada')).toContain('/ubicaciones');
-    expect(rutasDe('distribuidor')).not.toContain('/ubicaciones');
+  it('una encargada sin categorias.gestionar deja de ver Categorías', function () {
+    const encargada = perfil('encargada');
+
+    expect(
+      rutas({
+        ...encargada,
+        permisos: encargada.permisos.filter(function (permiso) {
+          return permiso !== 'categorias.gestionar';
+        }),
+      }),
+    ).not.toContain('/categorias');
   });
 
-  it('Categorías es solo de la encargada (y del dueño) y va en "Más", no en la barra', function () {
-    const categorias = SECCIONES.find(function (seccion) {
-      return seccion.ruta === '/categorias';
-    });
-
-    expect(categorias).toMatchObject({ etiqueta: 'Categorías', roles: ['encargada'] });
-    expect(categorias?.enBarra).toBeUndefined();
-    expect(rutasDe('dueno')).toContain('/categorias');
-    for (const rol of ['empacador', 'distribuidor', 'cliente'] as const) {
-      expect(rutasDe(rol)).not.toContain('/categorias');
+  it('una sección con varias operaciones aparece con cualquiera de sus permisos', function () {
+    for (const permiso of [
+      'pedidos.crear_por_cliente',
+      'pedidos.ver_todos',
+      'pedidos.ver_propios',
+      'pedidos.gestionar_todos',
+      'pedidos.gestionar_propios',
+    ] as Permiso[]) {
+      expect(rutas(perfil('empacador', [permiso]))).toContain('/pedidos');
     }
+    expect(rutas(perfil('empacador', ['facturas.ver']))).toContain('/facturas');
+    expect(rutas(perfil('empacador', ['facturas.emitir']))).toContain('/facturas');
+  });
+
+  it('Mis pedidos solo aparece para el rol cliente, aunque otro rol tenga todos los permisos', function () {
+    for (const rol of [
+      'desarrollador',
+      'dueno',
+      'encargada',
+      'empacador',
+      'distribuidor',
+    ] as Rol[]) {
+      expect(rutas(perfil(rol, [...PERMISOS]))).not.toContain('/mis-pedidos');
+    }
+    expect(rutas(perfil('cliente'))).toContain('/mis-pedidos');
+  });
+
+  it('un cliente sin permisos de mis pedidos no ve la sección', function () {
+    expect(rutas(perfil('cliente', ['mis_pedidos.crear']))).toEqual(['/catalogo']);
+  });
+
+  it('sin permisos no se ve ninguna sección', function () {
+    expect(rutas(perfil('encargada', []))).toEqual([]);
+  });
+
+  it('cada sección usa solo permisos que existen en el catálogo', function () {
+    const codigos = CATALOGO_PERMISOS.map(function (definicion) {
+      return definicion.codigo as string;
+    });
+    for (const seccion of SECCIONES) {
+      expect(seccion.permisos.length).toBeGreaterThan(0);
+      for (const permiso of seccion.permisos) {
+        expect(codigos).toContain(permiso);
+      }
+    }
+  });
+});
+
+describe('seccionesDeBarra', function () {
+  it('con cinco secciones o menos todas van en la barra', function () {
+    expect(rutasDeBarra(perfil('distribuidor'))).toEqual({
+      enBarra: ['/pedidos', '/catalogo', '/entregas', '/cobros'],
+      enMas: [],
+    });
+  });
+
+  it('la encargada conserva su barra y el resto va en "Más"', function () {
+    expect(rutasDeBarra(perfil('encargada'))).toEqual({
+      enBarra: ['/productos', '/movimientos', '/alertas-stock', '/pedidos'],
+      enMas: ['/categorias', '/ubicaciones', '/facturas', '/devoluciones', '/catalogo'],
+    });
+  });
+
+  it('el dueño y el desarrollador tienen en la barra Reportes, Usuarios y Auditoría', function () {
+    for (const rol of ['dueno', 'desarrollador'] as Rol[]) {
+      expect(rutasDeBarra(perfil(rol)).enBarra).toEqual(['/reportes', '/usuarios', '/auditoria']);
+    }
+  });
+
+  it('si el rol no tiene preferidas visibles, la barra toma las primeras cuatro', function () {
+    const barra = rutasDeBarra(
+      perfil('empacador', [
+        'categorias.gestionar',
+        'ubicaciones.gestionar',
+        'empaque.gestionar',
+        'entregas.gestionar',
+        'cobros.registrar',
+        'reportes.ver',
+      ]),
+    );
+
+    expect(barra).toEqual({
+      enBarra: ['/categorias', '/ubicaciones', '/empaque', '/entregas'],
+      enMas: ['/cobros', '/reportes'],
+    });
   });
 });

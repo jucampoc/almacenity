@@ -1,12 +1,12 @@
 import { Link } from 'react-router';
 import { TAMANO_ICONO } from '../componentes/iconos';
-import { seccionesPorRol } from '../rutas/secciones';
+import { seccionesVisibles } from '../rutas/secciones';
 import { ETIQUETAS_ROL } from '../sesion/etiquetasRol';
 import { useSesion } from '../sesion/useSesion';
 
 export function PaginaInicio() {
   const { usuario } = useSesion();
-  const secciones = usuario ? seccionesPorRol(usuario.rol) : [];
+  const secciones = usuario ? seccionesVisibles(usuario) : [];
 
   return (
     <div className="flex flex-col gap-6">

@@ -1,6 +1,6 @@
 import { LogOut } from 'lucide-react';
 import { Outlet, useNavigate } from 'react-router';
-import { seccionesDeBarra, seccionesPorRol } from '../rutas/secciones';
+import { seccionesDeBarra, seccionesVisibles } from '../rutas/secciones';
 import { ETIQUETAS_ROL } from '../sesion/etiquetasRol';
 import { useSesion } from '../sesion/useSesion';
 import { CLASES_BOTON_TEXTO } from './formulario/estilos';
@@ -11,8 +11,8 @@ import { MenuLateral } from './navegacion/MenuLateral';
 export function DisenoAplicacion() {
   const { usuario, cerrarSesion } = useSesion();
   const navegar = useNavigate();
-  const secciones = usuario ? seccionesPorRol(usuario.rol) : [];
-  const barra = usuario ? seccionesDeBarra(usuario.rol) : { enBarra: [], enMas: [] };
+  const secciones = usuario ? seccionesVisibles(usuario) : [];
+  const barra = usuario ? seccionesDeBarra(usuario) : { enBarra: [], enMas: [] };
   const nombre = usuario?.nombre ?? '';
   const rol = usuario ? ETIQUETAS_ROL[usuario.rol] : '';
 

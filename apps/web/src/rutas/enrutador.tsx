@@ -20,9 +20,12 @@ function rutasDePaginas(seccion: Seccion): RouteObject[] {
     { elemento: <PaginaEnConstruccion titulo={seccion.etiqueta} /> },
   ];
   return paginas.map(function (pagina) {
-    return pagina.ruta
+    const ruta: RouteObject = pagina.ruta
       ? { path: pagina.ruta, element: pagina.elemento }
       : { index: true, element: pagina.elemento };
+    return pagina.permisos
+      ? { element: <RutaProtegida permisos={pagina.permisos} />, children: [ruta] }
+      : ruta;
   });
 }
 
@@ -30,7 +33,7 @@ const rutasDeSecciones: RouteObject[] = SECCIONES.filter(function (seccion) {
   return !seccion.publica;
 }).map(function (seccion) {
   return {
-    element: <RutaProtegida roles={seccion.roles} />,
+    element: <RutaProtegida permisos={seccion.permisos} soloRol={seccion.soloRol} />,
     children: [{ path: seccion.ruta, children: rutasDePaginas(seccion) }],
   };
 });

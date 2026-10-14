@@ -593,6 +593,7 @@ describe('PaginaNuevoPedido', function () {
     it.each([
       ['cliente', { id: 9, nombre: 'Cliente Uno', rol: 'cliente' as const }],
       ['empacador', { id: 3, nombre: 'Empacador Uno', rol: 'empacador' as const }],
+      ['dueño', { id: 1, nombre: 'Dueño', rol: 'dueno' as const }],
     ])('%s no puede entrar', async function (_rol, sesion) {
       const enrutador = renderizarComo(sesion, RUTA);
 

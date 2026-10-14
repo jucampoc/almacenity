@@ -1,15 +1,10 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
-import type { Rol } from '@almacenity/tipos';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
+import { cumpleRequisito, type RequisitoAcceso } from '../sesion/permisos';
 import { useSesion } from '../sesion/useSesion';
-import { veTodasLasSecciones } from './secciones';
 import type { EstadoInicioSesion } from './navegacion';
 
-interface PropiedadesRutaProtegida {
-  roles?: Rol[];
-}
-
-export function RutaProtegida({ roles }: PropiedadesRutaProtegida) {
+export function RutaProtegida({ permisos, soloRol }: RequisitoAcceso) {
   const { usuario, cargando } = useSesion();
   const ubicacion = useLocation();
 
@@ -22,7 +17,7 @@ export function RutaProtegida({ roles }: PropiedadesRutaProtegida) {
     };
     return <Navigate to="/iniciar-sesion" replace state={estado} />;
   }
-  if (roles && !veTodasLasSecciones(usuario.rol) && !roles.includes(usuario.rol)) {
+  if (!cumpleRequisito(usuario, { permisos, soloRol })) {
     return <Navigate to="/sin-permiso" replace />;
   }
   return <Outlet />;
