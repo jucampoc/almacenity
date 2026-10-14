@@ -4,6 +4,7 @@ import { SECCIONES, seccionesPorRol } from './secciones';
 const ESPERADAS: Record<Exclude<Rol, 'dueno'>, string[]> = {
   encargada: [
     '/productos',
+    '/categorias',
     '/movimientos',
     '/alertas-stock',
     '/ubicaciones',
@@ -30,11 +31,11 @@ describe('seccionesPorRol', function () {
     },
   );
 
-  it('el dueño recibe las 15 secciones sin duplicados', function () {
+  it('el dueño recibe las 16 secciones sin duplicados', function () {
     const rutas = rutasDe('dueno');
 
-    expect(rutas).toHaveLength(15);
-    expect(new Set(rutas).size).toBe(15);
+    expect(rutas).toHaveLength(16);
+    expect(new Set(rutas).size).toBe(16);
     expect(rutas).toEqual(
       SECCIONES.map(function (seccion) {
         return seccion.ruta;
@@ -42,10 +43,23 @@ describe('seccionesPorRol', function () {
     );
   });
 
-  it('la encargada tiene 7 secciones y Ubicaciones la ven el empacador y la encargada, no el distribuidor', function () {
-    expect(rutasDe('encargada')).toHaveLength(7);
+  it('la encargada tiene 8 secciones y Ubicaciones la ven el empacador y la encargada, no el distribuidor', function () {
+    expect(rutasDe('encargada')).toHaveLength(8);
     expect(rutasDe('empacador')).toContain('/ubicaciones');
     expect(rutasDe('encargada')).toContain('/ubicaciones');
     expect(rutasDe('distribuidor')).not.toContain('/ubicaciones');
+  });
+
+  it('Categorías es solo de la encargada (y del dueño) y va en "Más", no en la barra', function () {
+    const categorias = SECCIONES.find(function (seccion) {
+      return seccion.ruta === '/categorias';
+    });
+
+    expect(categorias).toMatchObject({ etiqueta: 'Categorías', roles: ['encargada'] });
+    expect(categorias?.enBarra).toBeUndefined();
+    expect(rutasDe('dueno')).toContain('/categorias');
+    for (const rol of ['empacador', 'distribuidor', 'cliente'] as const) {
+      expect(rutasDe(rol)).not.toContain('/categorias');
+    }
   });
 });

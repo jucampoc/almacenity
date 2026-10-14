@@ -7,6 +7,7 @@ import { ErrorApi } from '../../api/cliente';
 import { actualizarVariante, listarAlertas, listarCategorias } from '../../api/inventario';
 import { PaginaMovimientos } from '../movimientos/PaginaMovimientos';
 import { PaginaAlertas } from './PaginaAlertas';
+import { crearCategoriaDePrueba } from '../../pruebas/inventario';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -31,7 +32,7 @@ function crearAlerta(cambios: Partial<AlertaStock>): AlertaStock {
       nombre: 'Trapero de algodón',
       fotoPrincipal: null,
       ubicacion: { id: 1, cuarto: 'Cuarto 1', caja: 'Caja 1' },
-      categoria: { id: 1, nombre: 'Aseo' },
+      categoria: crearCategoriaDePrueba(1, 'Aseo'),
     },
     variante: null,
     stockActual: 3,
@@ -55,7 +56,7 @@ const TOALLA_AZUL = crearAlerta({
     nombre: 'Toalla de baño',
     fotoPrincipal: null,
     ubicacion: null,
-    categoria: { id: 3, nombre: 'Hogar' },
+    categoria: crearCategoriaDePrueba(3, 'Hogar'),
   },
   variante: 'Azul',
   stockActual: 4,
@@ -120,8 +121,8 @@ describe('PaginaAlertas', function () {
     actualizarVarianteSimulado.mockReset();
     listarAlertasSimulado.mockResolvedValue([OLLA_AGOTADA, TRAPERO, TOALLA_AZUL]);
     vi.mocked(listarCategorias).mockResolvedValue([
-      { id: 1, nombre: 'Aseo' },
-      { id: 3, nombre: 'Hogar' },
+      crearCategoriaDePrueba(1, 'Aseo'),
+      crearCategoriaDePrueba(3, 'Hogar'),
     ]);
   });
 

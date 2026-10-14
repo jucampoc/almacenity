@@ -6,6 +6,7 @@ import type { ProductoDetalleConCostos } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { actualizarProducto, listarCategorias, obtenerProducto } from '../../api/inventario';
 import { PaginaProducto } from './PaginaProducto';
+import { crearCategoriaDePrueba } from '../../pruebas/inventario';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -40,7 +41,7 @@ function crearProducto(cambios: Partial<ProductoDetalleConCostos> = {}): Product
     nombre: 'Trapero de algodón',
     descripcion: null,
     precioProgramado: null,
-    categoria: { id: 1, nombre: 'Aseo' },
+    categoria: crearCategoriaDePrueba(1, 'Aseo'),
     ubicacion: null,
     precioVigente: 11000,
     manejaVariantes: false,
@@ -78,8 +79,8 @@ describe('PaginaProducto', function () {
     listarCategoriasSimulado.mockReset();
     obtenerProductoSimulado.mockResolvedValue(crearProducto());
     listarCategoriasSimulado.mockResolvedValue([
-      { id: 1, nombre: 'Aseo' },
-      { id: 3, nombre: 'Hogar' },
+      crearCategoriaDePrueba(1, 'Aseo'),
+      crearCategoriaDePrueba(3, 'Hogar'),
     ]);
     actualizarProductoSimulado.mockImplementation(function (_id, cambios) {
       return Promise.resolve(

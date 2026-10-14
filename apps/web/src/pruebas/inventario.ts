@@ -1,4 +1,5 @@
 import type {
+  CategoriaConConteo,
   ProductoDetalleConCostos,
   ProductoResumen,
   VarianteConCosto,
@@ -99,4 +100,13 @@ export function aResumen(producto: ProductoDetalleConCostos): ProductoResumen {
     bajoMinimo: producto.bajoMinimo,
     fotoPrincipal: producto.fotoPrincipal,
   };
+}
+
+export function crearCategoriaDePrueba(
+  id: number,
+  nombre: string,
+  productos = 0,
+  productosActivos = productos,
+): CategoriaConConteo {
+  return { id, nombre, productos, productosActivos };
 }

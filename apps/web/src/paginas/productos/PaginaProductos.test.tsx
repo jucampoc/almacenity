@@ -7,6 +7,7 @@ import { ErrorApi } from '../../api/cliente';
 import { listarCategorias, listarProductos } from '../../api/inventario';
 import { formatearPesos } from '../../utilidades/formato';
 import { PaginaProductos } from './PaginaProductos';
+import { crearCategoriaDePrueba } from '../../pruebas/inventario';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -20,7 +21,7 @@ const TOALLA: ProductoResumen = {
   id: 7,
   codigo: 'P-007',
   nombre: 'Toalla de baño',
-  categoria: { id: 3, nombre: 'Hogar' },
+  categoria: crearCategoriaDePrueba(3, 'Hogar'),
   ubicacion: { id: 3, cuarto: 'Cuarto 2', caja: 'Caja 1' },
   precioVigente: 22000,
   manejaVariantes: true,
@@ -66,8 +67,8 @@ describe('PaginaProductos', function () {
     listarCategoriasSimulado.mockReset();
     listarProductosSimulado.mockResolvedValue([TOALLA, CORTINA]);
     listarCategoriasSimulado.mockResolvedValue([
-      { id: 1, nombre: 'Aseo' },
-      { id: 3, nombre: 'Hogar' },
+      crearCategoriaDePrueba(1, 'Aseo'),
+      crearCategoriaDePrueba(3, 'Hogar'),
     ]);
   });
 

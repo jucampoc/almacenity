@@ -1,5 +1,10 @@
+import { ErrorApi } from './cliente';
 import {
   asignarUbicacion,
+  eliminarCategoria,
+  moverProductosCategoria,
+  productosDeConflicto,
+  renombrarCategoria,
   listarMovimientos,
   listarProductos,
   quitarUbicacion,
@@ -66,5 +71,49 @@ describe('api de inventario', function () {
     expect(fetchSimulado.mock.calls[1][0]).toBe(
       '/api/inventario/productos/7/movimientos?varianteId=8&tipo=salida&desde=2026-10-01&hasta=2026-10-07&cursor=abc_-1',
     );
+  });
+
+  it('renombra, mueve y elimina categorías con el método y la ruta correctos', async function () {
+    fetchSimulado.mockImplementation(function () {
+      return Promise.resolve(crearRespuesta({}));
+    });
+
+    await renombrarCategoria(3, { nombre: 'Jardinería' });
+    await moverProductosCategoria(3, { categoriaDestinoId: 5 });
+    fetchSimulado.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await eliminarCategoria(3);
+
+    const llamadas = fetchSimulado.mock.calls.map(function ([url, inicializacion]) {
+      return [url, inicializacion?.method, inicializacion?.body];
+    });
+    expect(llamadas).toEqual([
+      ['/api/inventario/categorias/3', 'PATCH', '{"nombre":"Jardinería"}'],
+      ['/api/inventario/categorias/3/mover-productos', 'POST', '{"categoriaDestinoId":5}'],
+      ['/api/inventario/categorias/3', 'DELETE', undefined],
+    ]);
+  });
+});
+
+describe('productosDeConflicto', function () {
+  it('lee el conteo del 409 de categoría con productos', function () {
+    const error = new ErrorApi(409, ['La categoría tiene 4 productos.'], {
+      statusCode: 409,
+      message: 'La categoría tiene 4 productos.',
+      error: 'Conflict',
+      productos: 4,
+    });
+
+    expect(productosDeConflicto(error)).toBe(4);
+  });
+
+  it.each([
+    ['un error que no es ErrorApi', new Error('x')],
+    ['otro estado', new ErrorApi(400, ['x'], { productos: 4 })],
+    ['sin datos', new ErrorApi(409, ['x'])],
+    ['un conteo que no es número', new ErrorApi(409, ['x'], { productos: '4' })],
+    ['un conteo negativo', new ErrorApi(409, ['x'], { productos: -1 })],
+    ['sin conteo', new ErrorApi(409, ['La categoría ya existe'], { message: 'x' })],
+  ])('con %s devuelve null', function (_caso, error) {
+    expect(productosDeConflicto(error)).toBeNull();
   });
 });

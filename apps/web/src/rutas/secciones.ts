@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Store,
   Tag,
+  Tags,
   TriangleAlert,
   Truck,
   Undo2,
@@ -19,6 +20,7 @@ import { createElement, type ComponentType, type ReactElement } from 'react';
 import type { Rol } from '@almacenity/tipos';
 import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
 import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
+import { PaginaCategorias } from '../paginas/categorias/PaginaCategorias';
 import { PaginaMovimientos } from '../paginas/movimientos/PaginaMovimientos';
 import { PaginaMiPedido } from '../paginas/pedidos/PaginaMiPedido';
 import { PaginaMisPedidos } from '../paginas/pedidos/PaginaMisPedidos';
@@ -62,6 +64,13 @@ export const SECCIONES: Seccion[] = [
       { ruta: 'nuevo', elemento: createElement(PaginaNuevoProducto) },
       { ruta: ':id', elemento: createElement(PaginaProducto) },
     ],
+  },
+  {
+    ruta: '/categorias',
+    etiqueta: 'Categorías',
+    icono: Tags,
+    roles: ['encargada'],
+    paginas: [{ elemento: createElement(PaginaCategorias) }],
   },
   {
     ruta: '/movimientos',

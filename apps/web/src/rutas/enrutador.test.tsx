@@ -5,7 +5,7 @@ import type { UsuarioSesion } from '@almacenity/tipos';
 import { crearSesion } from '../pruebas/sesion';
 import { ContextoSesion } from '../sesion/contexto';
 import { listarCategorias, obtenerProducto, obtenerResumenAlertas } from '../api/inventario';
-import { ESCOBA } from '../pruebas/inventario';
+import { crearCategoriaDePrueba, ESCOBA } from '../pruebas/inventario';
 import { rutas } from './enrutador';
 
 vi.mock('../api/inventario', async function (importarOriginal) {
@@ -20,7 +20,7 @@ vi.mock('../api/inventario', async function (importarOriginal) {
 
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 vi.mocked(obtenerProducto).mockResolvedValue(ESCOBA);
-vi.mocked(listarCategorias).mockResolvedValue([{ id: 1, nombre: 'Aseo' }]);
+vi.mocked(listarCategorias).mockResolvedValue([crearCategoriaDePrueba(1, 'Aseo')]);
 
 function renderizar(usuario: UsuarioSesion, ruta: string) {
   const enrutador = createMemoryRouter(rutas, { initialEntries: [ruta] });

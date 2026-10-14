@@ -7,6 +7,7 @@ import { ErrorApi } from '../../api/cliente';
 import { crearCategoria, crearProducto, listarCategorias } from '../../api/inventario';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { PaginaNuevoProducto } from './PaginaNuevoProducto';
+import { crearCategoriaDePrueba } from '../../pruebas/inventario';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -59,8 +60,8 @@ describe('PaginaNuevoProducto', function () {
     crearCategoriaSimulado.mockReset();
     crearProductoSimulado.mockReset();
     listarCategoriasSimulado.mockResolvedValue([
-      { id: 1, nombre: 'Aseo' },
-      { id: 3, nombre: 'Hogar' },
+      crearCategoriaDePrueba(1, 'Aseo'),
+      crearCategoriaDePrueba(3, 'Hogar'),
     ]);
     crearProductoSimulado.mockResolvedValue({ id: 42 } as ProductoDetalleConCostos);
   });
@@ -156,11 +157,11 @@ describe('PaginaNuevoProducto', function () {
   });
 
   it('crear una categoría la deja seleccionada', async function () {
-    const jardin = { id: 9, nombre: 'Jardín' };
+    const jardin = crearCategoriaDePrueba(9, 'Jardín');
     crearCategoriaSimulado.mockImplementation(function () {
       listarCategoriasSimulado.mockResolvedValue([
-        { id: 1, nombre: 'Aseo' },
-        { id: 3, nombre: 'Hogar' },
+        crearCategoriaDePrueba(1, 'Aseo'),
+        crearCategoriaDePrueba(3, 'Hogar'),
         jardin,
       ]);
       return Promise.resolve(jardin);

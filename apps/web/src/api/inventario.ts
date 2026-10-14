@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type {
   AlertaStock,
   Categoria,
+  CategoriaConConteo,
   FiltroAlertas,
   FiltroMovimientos,
   FiltroProductos,
@@ -11,22 +12,26 @@ import type {
   PrecioHistorial,
   ProductoDetalleConCostos,
   ProductoResumen,
+  ResultadoMoverProductos,
   ResumenAlertas,
   SolicitudActualizarProducto,
   SolicitudActualizarVariante,
   SolicitudAsignarUbicacion,
   SolicitudCrearCategoria,
   SolicitudCrearProducto,
+  SolicitudMoverProductos,
   SolicitudProgramarPrecio,
   SolicitudRegistrarAjuste,
   SolicitudRegistrarEntrada,
   SolicitudRegistrarSalida,
+  SolicitudRenombrarCategoria,
   UbicacionConConteo,
   VarianteConCosto,
 } from '@almacenity/tipos';
-import { solicitar } from './cliente';
+import { ErrorApi, solicitar } from './cliente';
 
 const RUTA_INVENTARIO = '/inventario';
+const ESTADO_CONFLICTO = 409;
 
 export const clavesInventario = {
   todas: ['inventario'] as const,
@@ -80,8 +85,47 @@ function construirConsulta(filtro: FiltroProductos): string {
   return texto ? `?${texto}` : '';
 }
 
-export function listarCategorias(): Promise<Categoria[]> {
-  return solicitar<Categoria[]>(`${RUTA_INVENTARIO}/categorias`);
+export function listarCategorias(): Promise<CategoriaConConteo[]> {
+  return solicitar<CategoriaConConteo[]>(`${RUTA_INVENTARIO}/categorias`);
+}
+
+export function renombrarCategoria(
+  id: number,
+  solicitud: SolicitudRenombrarCategoria,
+): Promise<Categoria> {
+  return solicitar<Categoria>(`${RUTA_INVENTARIO}/categorias/${id}`, {
+    metodo: 'PATCH',
+    cuerpo: solicitud,
+  });
+}
+
+export function moverProductosCategoria(
+  id: number,
+  solicitud: SolicitudMoverProductos,
+): Promise<ResultadoMoverProductos> {
+  return solicitar<ResultadoMoverProductos>(`${RUTA_INVENTARIO}/categorias/${id}/mover-productos`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function eliminarCategoria(id: number): Promise<void> {
+  return solicitar<void>(`${RUTA_INVENTARIO}/categorias/${id}`, { metodo: 'DELETE' });
+}
+
+export function productosDeConflicto(error: unknown): number | null {
+  if (
+    !(error instanceof ErrorApi) ||
+    error.estado !== ESTADO_CONFLICTO ||
+    error.datos === null ||
+    typeof error.datos !== 'object'
+  ) {
+    return null;
+  }
+  const productos = (error.datos as Record<string, unknown>).productos;
+  return typeof productos === 'number' && Number.isInteger(productos) && productos >= 0
+    ? productos
+    : null;
 }
 
 export function crearCategoria(solicitud: SolicitudCrearCategoria): Promise<Categoria> {

@@ -93,7 +93,12 @@ describe('DisenoAplicacion', function () {
 
     expect(botonMas).toHaveAttribute('aria-expanded', 'true');
     const panel = screen.getByRole('navigation', { name: 'Más secciones' });
-    expect(nombresDeEnlaces(panel)).toEqual(['Ubicaciones', 'Facturas', 'Devoluciones']);
+    expect(nombresDeEnlaces(panel)).toEqual([
+      'Categorías',
+      'Ubicaciones',
+      'Facturas',
+      'Devoluciones',
+    ]);
 
     await usuario.click(within(panel).getByRole('link', { name: 'Ubicaciones' }));
 
