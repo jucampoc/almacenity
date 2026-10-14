@@ -4,9 +4,10 @@ import {
   PERMISOS_POR_ROL,
   ROLES,
   type CatalogoPermisos,
+  type EntradaHistorialPermisos,
   type PermisosUsuario,
 } from '@almacenity/tipos';
-import type { UsuarioConAjustes } from './permisos.repository';
+import type { EntradaHistorialConUsuarios, UsuarioConAjustes } from './permisos.repository';
 
 export function construirCatalogoPermisos(): CatalogoPermisos {
   return CATALOGO_PERMISOS.map(function (definicion) {
@@ -36,5 +37,18 @@ export function aPermisosUsuario(usuario: UsuarioConAjustes): PermisosUsuario {
         fecha: ajuste.actualizadoEn.toISOString(),
       };
     }),
+  };
+}
+
+export function aEntradaHistorialPermisos(
+  entrada: EntradaHistorialConUsuarios,
+): EntradaHistorialPermisos {
+  return {
+    id: entrada.id,
+    usuario: { id: entrada.usuario.id, nombre: entrada.usuario.nombre },
+    permiso: entrada.permiso,
+    accion: entrada.accion,
+    fecha: entrada.fecha.toISOString(),
+    realizadoPor: { id: entrada.realizadoPor.id, nombre: entrada.realizadoPor.nombre },
   };
 }

@@ -8,6 +8,7 @@ import {
   PERMISOS,
   PERMISOS_POR_ROL,
   type CatalogoPermisos,
+  type PaginaHistorialPermisos,
   type PedidoCliente,
   type PermisosUsuario,
   type PerfilUsuario,
@@ -120,6 +121,9 @@ describe('Permisos (e2e)', function () {
     });
     const ids = usuarios.map(function (usuario) {
       return usuario.id;
+    });
+    await prisma.usuarioPermisoHistorial.deleteMany({
+      where: { OR: [{ usuarioId: { in: ids } }, { realizadoPorId: { in: ids } }] },
     });
     await prisma.usuarioPermiso.deleteMany({
       where: { OR: [{ usuarioId: { in: ids } }, { asignadoPorId: { in: ids } }] },
@@ -568,6 +572,211 @@ describe('Permisos (e2e)', function () {
       expect((respuesta.body as { message: string }).message).toBe('El usuario no existe');
 
       await llamar('get', rutaPermisos('abc'), tokenDesarrollador).expect(400);
+    });
+  });
+
+  describe('historial de permisos', function () {
+    const TOTAL = 25;
+    const BASE = Date.parse('2026-10-01T12:00:00.000Z');
+    let idOtroDesarrollador: number;
+
+    function rutaHistorial(id: number | string, consulta = '') {
+      return `/api/seguridad/usuarios/${id}/permisos/historial${consulta}`;
+    }
+
+    async function consultar(consulta = '', id: number | string = idEmpacadorPrueba) {
+      const respuesta = await llamar('get', rutaHistorial(id, consulta), tokenDesarrollador);
+      expect(respuesta.status).toBe(200);
+      return respuesta.body as PaginaHistorialPermisos;
+    }
+
+    beforeAll(async function () {
+      idOtroDesarrollador = await crearUsuarioPrueba(
+        `${PREFIJO_TELEFONO}020`,
+        'desarrollador',
+        'Otro desarrollador e2e',
+      );
+      const acciones = ['conceder', 'quitar', 'restablecer'] as const;
+      await prisma.usuarioPermisoHistorial.createMany({
+        data: Array.from({ length: TOTAL }, function (_valor, indice) {
+          return {
+            usuarioId: idEmpacadorPrueba,
+            permiso: indice % 2 === 0 ? 'costos.ver' : 'ubicaciones.gestionar',
+            accion: acciones[indice % 3],
+            realizadoPorId: indice % 2 === 0 ? idDesarrollador : idOtroDesarrollador,
+            fecha: new Date(BASE + Math.floor(indice / 2) * 60000),
+          };
+        }),
+      });
+      await prisma.usuarioPermisoHistorial.create({
+        data: {
+          usuarioId: idDueno,
+          permiso: 'ubicaciones.gestionar',
+          accion: 'conceder',
+          realizadoPorId: idDesarrollador,
+          fecha: new Date(BASE + 3600000),
+        },
+      });
+    });
+
+    afterAll(async function () {
+      await prisma.usuarioPermisoHistorial.deleteMany({
+        where: { usuarioId: { in: [idEmpacadorPrueba, idDueno] } },
+      });
+    });
+
+    it('por defecto devuelve la página 1 con 20 entradas del usuario y el total', async function () {
+      const pagina = await consultar();
+
+      expect(pagina).toMatchObject({ total: TOTAL, pagina: 1, porPagina: 20, totalPaginas: 2 });
+      expect(pagina.entradas).toHaveLength(20);
+      for (const entrada of pagina.entradas) {
+        expect(entrada.usuario).toEqual({ id: idEmpacadorPrueba, nombre: 'Empacador e2e' });
+      }
+    });
+
+    it('ordena de la más reciente a la más antigua y desempata por id', async function () {
+      const { entradas } = await consultar('?porPagina=50');
+
+      expect(entradas).toHaveLength(TOTAL);
+      for (let indice = 1; indice < entradas.length; indice++) {
+        const anterior = entradas[indice - 1];
+        const actual = entradas[indice];
+        const fechaAnterior = Date.parse(anterior.fecha);
+        const fechaActual = Date.parse(actual.fecha);
+        expect(fechaAnterior).toBeGreaterThanOrEqual(fechaActual);
+        if (fechaAnterior === fechaActual) {
+          expect(anterior.id).toBeGreaterThan(actual.id);
+        }
+      }
+      expect(entradas[0].fecha).toBe(new Date(BASE + 12 * 60000).toISOString());
+      expect(entradas[TOTAL - 1].fecha).toBe(new Date(BASE).toISOString());
+    });
+
+    it('incluye quién realizó cada acción', async function () {
+      const { entradas } = await consultar('?porPagina=50');
+      const autores = new Map(
+        entradas.map(function (entrada) {
+          return [entrada.permiso, entrada.realizadoPor] as const;
+        }),
+      );
+
+      expect(autores.get('costos.ver')).toEqual({
+        id: idDesarrollador,
+        nombre: 'Desarrollador e2e',
+      });
+      expect(autores.get('ubicaciones.gestionar')).toEqual({
+        id: idOtroDesarrollador,
+        nombre: 'Otro desarrollador e2e',
+      });
+      expect(
+        new Set(
+          entradas.map(function (entrada) {
+            return entrada.accion;
+          }),
+        ),
+      ).toEqual(new Set(['conceder', 'quitar', 'restablecer']));
+    });
+
+    it('las páginas siguen el mismo orden sin repetir ni saltar entradas', async function () {
+      const completa = await consultar('?porPagina=50');
+      const ids: number[] = [];
+      for (const numero of [1, 2, 3]) {
+        const pagina = await consultar(`?pagina=${numero}&porPagina=10`);
+        expect(pagina).toMatchObject({ pagina: numero, porPagina: 10, totalPaginas: 3 });
+        ids.push(
+          ...pagina.entradas.map(function (entrada) {
+            return entrada.id;
+          }),
+        );
+      }
+
+      expect(ids).toEqual(
+        completa.entradas.map(function (entrada) {
+          return entrada.id;
+        }),
+      );
+    });
+
+    it('una página después de la última viene vacía con el total', async function () {
+      await expect(consultar('?pagina=4&porPagina=10')).resolves.toEqual({
+        entradas: [],
+        total: TOTAL,
+        pagina: 4,
+        porPagina: 10,
+        totalPaginas: 3,
+      });
+    });
+
+    it('un usuario sin historial devuelve una página vacía', async function () {
+      await expect(consultar('', idEncargadaPrueba)).resolves.toEqual({
+        entradas: [],
+        total: 0,
+        pagina: 1,
+        porPagina: 20,
+        totalPaginas: 0,
+      });
+    });
+
+    it('no mezcla el historial de otros usuarios', async function () {
+      const pagina = await consultar('', idDueno);
+
+      expect(pagina.total).toBe(1);
+      expect(pagina.entradas[0]).toMatchObject({
+        usuario: { id: idDueno, nombre: 'Dueño e2e' },
+        permiso: 'ubicaciones.gestionar',
+        accion: 'conceder',
+      });
+    });
+
+    it.each([
+      ['?porPagina=51', 'El tamaño de página debe ser un número entero entre 1 y 50'],
+      ['?porPagina=0', 'El tamaño de página debe ser un número entero entre 1 y 50'],
+      ['?porPagina=abc', 'El tamaño de página debe ser un número entero entre 1 y 50'],
+      ['?pagina=0', 'La página debe ser un número entero mayor o igual a 1'],
+      ['?pagina=1.5', 'La página debe ser un número entero mayor o igual a 1'],
+    ])('rechaza %s con 400', async function (consulta, mensaje) {
+      const respuesta = await llamar(
+        'get',
+        rutaHistorial(idEmpacadorPrueba, consulta),
+        tokenDesarrollador,
+      ).expect(400);
+
+      expect(JSON.stringify(respuesta.body)).toContain(mensaje);
+    });
+
+    it('acepta el máximo de 50 por página', async function () {
+      const pagina = await consultar('?porPagina=50');
+
+      expect(pagina).toMatchObject({ porPagina: 50, totalPaginas: 1 });
+    });
+
+    it.each([
+      ['el dueño', 'dueno'],
+      ['el dueño de la semilla', 'duenoSemilla'],
+      ['la encargada', 'encargada'],
+    ])('%s recibe 403', async function (_nombre, clave) {
+      const tokens: Record<string, string> = {
+        dueno: tokenDueno,
+        duenoSemilla: tokenDuenoSemilla,
+        encargada: tokenEncargada,
+      };
+
+      const respuesta = await llamar('get', rutaHistorial(idEmpacadorPrueba), tokens[clave]).expect(
+        403,
+      );
+      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
+    });
+
+    it('sin token responde 401', async function () {
+      await request(app.getHttpServer()).get(rutaHistorial(idEmpacadorPrueba)).expect(401);
+    });
+
+    it('un usuario inexistente responde 404 y un id inválido 400', async function () {
+      const respuesta = await llamar('get', rutaHistorial(999999), tokenDesarrollador).expect(404);
+      expect((respuesta.body as { message: string }).message).toBe('El usuario no existe');
+
+      await llamar('get', rutaHistorial('abc'), tokenDesarrollador).expect(400);
     });
   });
 });

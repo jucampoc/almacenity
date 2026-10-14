@@ -209,3 +209,34 @@ export interface PermisosUsuario {
   porDefecto: Permiso[];
   ajustes: AjustePermisoDetalle[];
 }
+
+export const ACCIONES_PERMISO_USUARIO = ['conceder', 'quitar', 'restablecer'] as const;
+
+export type AccionPermisoUsuario = (typeof ACCIONES_PERMISO_USUARIO)[number];
+
+export interface ReferenciaUsuario {
+  id: number;
+  nombre: string;
+}
+
+export interface EntradaHistorialPermisos {
+  id: number;
+  usuario: ReferenciaUsuario;
+  permiso: string;
+  accion: AccionPermisoUsuario;
+  fecha: string;
+  realizadoPor: ReferenciaUsuario;
+}
+
+export interface FiltroHistorialPermisos {
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface PaginaHistorialPermisos {
+  entradas: EntradaHistorialPermisos[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
+}

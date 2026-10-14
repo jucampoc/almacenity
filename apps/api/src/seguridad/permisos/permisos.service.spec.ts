@@ -3,7 +3,11 @@ import { Test } from '@nestjs/testing';
 import { CATALOGO_PERMISOS, PERMISOS, PERMISOS_POR_ROL, ROLES, type Rol } from '@almacenity/tipos';
 import type { UsuarioConAjustes } from './permisos.repository';
 import { PermisosRepository } from './permisos.repository';
-import { MENSAJE_USUARIO_INEXISTENTE, PermisosService } from './permisos.service';
+import {
+  MENSAJE_USUARIO_INEXISTENTE,
+  PermisosService,
+  POR_PAGINA_HISTORIAL_PERMISOS,
+} from './permisos.service';
 
 const FECHA = new Date('2026-10-14T15:30:00.000Z');
 const DESARROLLADOR = { id: 1, nombre: 'Desarrollador' };
@@ -23,10 +27,16 @@ function crearUsuario(
 
 describe('PermisosService', function () {
   let servicio: PermisosService;
-  const repositorio = { buscarUsuarioConAjustes: jest.fn() };
+  const repositorio = {
+    buscarUsuarioConAjustes: jest.fn(),
+    existeUsuario: jest.fn(),
+    listarHistorial: jest.fn(),
+  };
 
   beforeEach(async function () {
-    repositorio.buscarUsuarioConAjustes.mockReset();
+    Object.values(repositorio).forEach(function (simulado) {
+      simulado.mockReset();
+    });
     const modulo = await Test.createTestingModule({
       providers: [PermisosService, { provide: PermisosRepository, useValue: repositorio }],
     }).compile();
@@ -161,6 +171,98 @@ describe('PermisosService', function () {
       await expect(servicio.obtenerPermisosUsuario(999)).rejects.toThrow(
         new NotFoundException(MENSAJE_USUARIO_INEXISTENTE),
       );
+    });
+  });
+
+  describe('listarHistorial', function () {
+    const AFECTADO = { id: 7, nombre: 'Empacador' };
+
+    function crearEntrada(
+      id: number,
+      accion: 'conceder' | 'quitar' | 'restablecer',
+      fecha: string,
+    ) {
+      return {
+        id,
+        permiso: 'costos.ver',
+        accion,
+        fecha: new Date(fecha),
+        usuario: AFECTADO,
+        realizadoPor: DESARROLLADOR,
+      };
+    }
+
+    it('responde 404 si el usuario no existe, sin consultar el historial', async function () {
+      repositorio.existeUsuario.mockResolvedValue(false);
+
+      await expect(servicio.listarHistorial(999, {})).rejects.toThrow(
+        new NotFoundException(MENSAJE_USUARIO_INEXISTENTE),
+      );
+      expect(repositorio.listarHistorial).not.toHaveBeenCalled();
+    });
+
+    it('usa la página 1 y 20 por página por defecto', async function () {
+      repositorio.existeUsuario.mockResolvedValue(true);
+      repositorio.listarHistorial.mockResolvedValue([[], 0]);
+
+      await expect(servicio.listarHistorial(7, {})).resolves.toEqual({
+        entradas: [],
+        total: 0,
+        pagina: 1,
+        porPagina: POR_PAGINA_HISTORIAL_PERMISOS,
+        totalPaginas: 0,
+      });
+      expect(repositorio.listarHistorial).toHaveBeenCalledWith({
+        usuarioId: 7,
+        saltar: 0,
+        tomar: 20,
+      });
+    });
+
+    it('calcula el salto y el total de páginas', async function () {
+      repositorio.existeUsuario.mockResolvedValue(true);
+      repositorio.listarHistorial.mockResolvedValue([[], 11]);
+
+      const pagina = await servicio.listarHistorial(7, { pagina: 3, porPagina: 5 });
+
+      expect(repositorio.listarHistorial).toHaveBeenCalledWith({
+        usuarioId: 7,
+        saltar: 10,
+        tomar: 5,
+      });
+      expect(pagina).toMatchObject({ total: 11, pagina: 3, porPagina: 5, totalPaginas: 3 });
+    });
+
+    it('conserva el orden del repositorio y mapea el usuario, el autor y la fecha', async function () {
+      repositorio.existeUsuario.mockResolvedValue(true);
+      repositorio.listarHistorial.mockResolvedValue([
+        [
+          crearEntrada(2, 'quitar', '2026-10-14T16:00:00.000Z'),
+          crearEntrada(1, 'conceder', '2026-10-14T15:00:00.000Z'),
+        ],
+        2,
+      ]);
+
+      const pagina = await servicio.listarHistorial(7, {});
+
+      expect(pagina.entradas).toEqual([
+        {
+          id: 2,
+          usuario: AFECTADO,
+          permiso: 'costos.ver',
+          accion: 'quitar',
+          fecha: '2026-10-14T16:00:00.000Z',
+          realizadoPor: DESARROLLADOR,
+        },
+        {
+          id: 1,
+          usuario: AFECTADO,
+          permiso: 'costos.ver',
+          accion: 'conceder',
+          fecha: '2026-10-14T15:00:00.000Z',
+          realizadoPor: DESARROLLADOR,
+        },
+      ]);
     });
   });
 });

@@ -23,3 +23,8 @@ export const MENSAJES_USUARIO = {
   busquedaTexto: 'La búsqueda debe ser un texto',
   busquedaLongitud: 'La búsqueda no puede tener más de 100 caracteres',
 };
+
+export const MENSAJES_HISTORIAL_PERMISOS = {
+  paginaMinima: 'La página debe ser un número entero mayor o igual a 1',
+  porPaginaRango: 'El tamaño de página debe ser un número entero entre 1 y 50',
+};
