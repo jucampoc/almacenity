@@ -1,19 +1,38 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type {
-  CatalogoPermisos,
-  FiltroHistorialPermisos,
-  PaginaHistorialPermisos,
-  PermisosUsuario,
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  CATALOGO_PERMISOS,
+  esPermiso,
+  PERMISOS_POR_ROL,
+  permisoConcedibleA,
+  type CatalogoPermisos,
+  type FiltroHistorialPermisos,
+  type PaginaHistorialPermisos,
+  type PermisosUsuario,
+  type SolicitudCambiarPermiso,
 } from '@almacenity/tipos';
+import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import {
   aEntradaHistorialPermisos,
   aPermisosUsuario,
   construirCatalogoPermisos,
 } from './permisos.mapeo';
-import { PermisosRepository } from './permisos.repository';
+import { ACCION_POR_ESTADO, calcularAjusteNormalizado } from './permisos.normalizacion';
+import { PermisosRepository, type UsuarioConAjustes } from './permisos.repository';
 
 export const MENSAJE_USUARIO_INEXISTENTE = 'El usuario no existe';
 export const POR_PAGINA_HISTORIAL_PERMISOS = 20;
+export const MENSAJE_PERMISO_DESCONOCIDO = 'El permiso no existe';
+export const MENSAJE_PERMISOS_PROPIOS = 'No puedes cambiar tus propios permisos';
+export const MENSAJE_PERMISOS_DESARROLLADOR =
+  'Los permisos de un desarrollador no se pueden cambiar: siempre tiene todos';
+
+export function mensajePermisoExclusivo(codigo: string, rol: string): string {
+  const definicion = CATALOGO_PERMISOS.find(function (permiso) {
+    return permiso.codigo === codigo;
+  });
+  const exclusivoDe = definicion && 'exclusivoDe' in definicion ? definicion.exclusivoDe : '';
+  return `El permiso ${codigo} es exclusivo del rol ${exclusivoDe} y no se puede cambiar a un usuario con rol ${rol}`;
+}
 
 @Injectable()
 export class PermisosService {
@@ -52,5 +71,57 @@ export class PermisosService {
       porPagina,
       totalPaginas: Math.ceil(total / porPagina),
     };
+  }
+
+  async cambiarPermiso(
+    usuarioId: number,
+    codigo: string,
+    solicitud: SolicitudCambiarPermiso,
+    actor: UsuarioAutenticado,
+  ): Promise<PermisosUsuario> {
+    if (usuarioId === actor.sub) {
+      throw new BadRequestException(MENSAJE_PERMISOS_PROPIOS);
+    }
+    if (!esPermiso(codigo)) {
+      throw new BadRequestException(MENSAJE_PERMISO_DESCONOCIDO);
+    }
+    const repositorio = this.repositorio;
+    const actualizado = await repositorio.enTransaccion(async function (tx) {
+      const usuario = await repositorio.bloquearUsuario(tx, usuarioId);
+      if (!usuario) {
+        throw new NotFoundException(MENSAJE_USUARIO_INEXISTENTE);
+      }
+      if (usuario.rol === 'desarrollador') {
+        throw new BadRequestException(MENSAJE_PERMISOS_DESARROLLADOR);
+      }
+      if (!permisoConcedibleA(codigo, usuario.rol)) {
+        throw new BadRequestException(mensajePermisoExclusivo(codigo, usuario.rol));
+      }
+      const deseado = calcularAjusteNormalizado(
+        solicitud.estado,
+        PERMISOS_POR_ROL[usuario.rol].includes(codigo),
+      );
+      const actual = await repositorio.buscarTipoAjuste(tx, usuarioId, codigo);
+      if (actual !== deseado) {
+        if (deseado === null) {
+          await repositorio.eliminarAjuste(tx, usuarioId, codigo);
+        } else {
+          await repositorio.guardarAjuste(tx, {
+            usuarioId,
+            permiso: codigo,
+            tipo: deseado,
+            asignadoPorId: actor.sub,
+          });
+        }
+        await repositorio.registrarHistorial(tx, {
+          usuarioId,
+          permiso: codigo,
+          accion: ACCION_POR_ESTADO[solicitud.estado],
+          realizadoPorId: actor.sub,
+        });
+      }
+      return (await repositorio.buscarUsuarioConAjustes(usuarioId, tx)) as UsuarioConAjustes;
+    });
+    return aPermisosUsuario(actualizado);
   }
 }

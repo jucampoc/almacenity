@@ -1,7 +1,10 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
 import type { CatalogoPermisos, PaginaHistorialPermisos, PermisosUsuario } from '@almacenity/tipos';
 import { Permiso } from '../../comun/decoradores/permiso.decorator';
+import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
+import { UsuarioActual } from '../../comun/decoradores/usuario-actual.decorator';
 import { VALIDAR_ID } from '../../comun/validacion/validar-id';
+import { CambiarPermisoDto } from './dto/cambiar-permiso.dto';
 import { ListarHistorialPermisosDto } from './dto/listar-historial-permisos.dto';
 import { PermisosService } from './permisos.service';
 
@@ -26,5 +29,15 @@ export class PermisosController {
     @Query() filtro: ListarHistorialPermisosDto,
   ): Promise<PaginaHistorialPermisos> {
     return this.servicio.listarHistorial(id, filtro);
+  }
+
+  @Put('usuarios/:id/permisos/:codigo')
+  cambiarPermiso(
+    @Param('id', VALIDAR_ID) id: number,
+    @Param('codigo') codigo: string,
+    @Body() solicitud: CambiarPermisoDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<PermisosUsuario> {
+    return this.servicio.cambiarPermiso(id, codigo, solicitud, usuario);
   }
 }

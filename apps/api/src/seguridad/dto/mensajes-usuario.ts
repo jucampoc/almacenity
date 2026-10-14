@@ -28,3 +28,8 @@ export const MENSAJES_HISTORIAL_PERMISOS = {
   paginaMinima: 'La página debe ser un número entero mayor o igual a 1',
   porPaginaRango: 'El tamaño de página debe ser un número entero entre 1 y 50',
 };
+
+export const MENSAJES_CAMBIO_PERMISO = {
+  estadoObligatorio: 'El estado es obligatorio',
+  estadoInvalido: 'El estado debe ser concedido, quitado o por_defecto',
+};

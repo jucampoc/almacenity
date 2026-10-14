@@ -240,3 +240,11 @@ export interface PaginaHistorialPermisos {
   porPagina: number;
   totalPaginas: number;
 }
+
+export const ESTADOS_PERMISO_USUARIO = ['concedido', 'quitado', 'por_defecto'] as const;
+
+export type EstadoPermisoUsuario = (typeof ESTADOS_PERMISO_USUARIO)[number];
+
+export interface SolicitudCambiarPermiso {
+  estado: EstadoPermisoUsuario;
+}

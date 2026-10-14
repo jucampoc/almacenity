@@ -1,6 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../generated/prisma/client';
+import type {
+  AccionPermisoUsuario,
+  Prisma,
+  Rol,
+  TipoPermisoUsuario,
+} from '../../generated/prisma/client';
+import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
+
+const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
 
 const SELECCION_PERMISOS_USUARIO = {
   id: true,
@@ -39,12 +47,34 @@ export interface ConsultaHistorialPermisos {
   tomar: number;
 }
 
+export interface UsuarioBloqueado {
+  id: number;
+  rol: Rol;
+}
+
+export interface DatosAjustePermiso {
+  usuarioId: number;
+  permiso: string;
+  tipo: TipoPermisoUsuario;
+  asignadoPorId: number;
+}
+
+export interface DatosEntradaHistorial {
+  usuarioId: number;
+  permiso: string;
+  accion: AccionPermisoUsuario;
+  realizadoPorId: number;
+}
+
 @Injectable()
 export class PermisosRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  buscarUsuarioConAjustes(id: number): Promise<UsuarioConAjustes | null> {
-    return this.prisma.usuario.findUnique({
+  buscarUsuarioConAjustes(
+    id: number,
+    tx: Transaccion = this.prisma,
+  ): Promise<UsuarioConAjustes | null> {
+    return tx.usuario.findUnique({
       where: { id },
       select: SELECCION_PERMISOS_USUARIO,
     });
@@ -69,5 +99,46 @@ export class PermisosRepository {
       }),
       this.prisma.usuarioPermisoHistorial.count({ where }),
     ]);
+  }
+
+  enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(operacion, OPCIONES_TRANSACCION);
+  }
+
+  async bloquearUsuario(tx: Transaccion, id: number): Promise<UsuarioBloqueado | null> {
+    const filas = await tx.$queryRaw<UsuarioBloqueado[]>`
+      SELECT id, rol::text AS rol
+      FROM usuarios
+      WHERE id = ${id}
+      FOR UPDATE`;
+    return filas[0] ?? null;
+  }
+
+  async buscarTipoAjuste(
+    tx: Transaccion,
+    usuarioId: number,
+    permiso: string,
+  ): Promise<TipoPermisoUsuario | null> {
+    const ajuste = await tx.usuarioPermiso.findUnique({
+      where: { usuarioId_permiso: { usuarioId, permiso } },
+      select: { tipo: true },
+    });
+    return ajuste?.tipo ?? null;
+  }
+
+  async guardarAjuste(tx: Transaccion, datos: DatosAjustePermiso): Promise<void> {
+    await tx.usuarioPermiso.upsert({
+      where: { usuarioId_permiso: { usuarioId: datos.usuarioId, permiso: datos.permiso } },
+      update: { tipo: datos.tipo, asignadoPorId: datos.asignadoPorId },
+      create: datos,
+    });
+  }
+
+  async eliminarAjuste(tx: Transaccion, usuarioId: number, permiso: string): Promise<void> {
+    await tx.usuarioPermiso.deleteMany({ where: { usuarioId, permiso } });
+  }
+
+  async registrarHistorial(tx: Transaccion, datos: DatosEntradaHistorial): Promise<void> {
+    await tx.usuarioPermisoHistorial.create({ data: datos });
   }
 }
