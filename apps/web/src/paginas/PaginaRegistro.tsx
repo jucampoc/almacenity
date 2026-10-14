@@ -63,7 +63,7 @@ export function PaginaRegistro() {
         contrasena,
         ...(correo.trim() ? { correo: correo.trim() } : {}),
       });
-      establecerSesion(respuesta);
+      await establecerSesion(respuesta);
       navegar(origen, { replace: true });
     } catch (motivo) {
       asignarError(motivo);

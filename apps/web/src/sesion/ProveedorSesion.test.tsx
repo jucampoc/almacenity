@@ -1,7 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { ErrorApi } from '../api/cliente';
 import { iniciarSesion, obtenerPerfil } from '../api/seguridad';
+import { crearPerfil } from '../pruebas/sesion';
 import { guardarToken, leerToken } from './almacenamiento';
 import { ProveedorSesion } from './ProveedorSesion';
 import { useSesion } from './useSesion';
@@ -15,6 +18,7 @@ const obtenerPerfilSimulado = vi.mocked(obtenerPerfil);
 
 function ConsumidorSesion() {
   const sesion = useSesion();
+  const [error, asignarError] = useState<string | null>(null);
   let texto = 'Sin sesión';
   if (sesion.cargando) {
     texto = 'Cargando';
@@ -24,10 +28,14 @@ function ConsumidorSesion() {
   return (
     <div>
       <p>{texto}</p>
+      {sesion.usuario && <p>Permisos: {sesion.usuario.permisos.join(', ')}</p>}
+      {error && <p>Error: {error}</p>}
       <button
         type="button"
         onClick={function () {
-          void sesion.iniciarSesion('3000000001', 'clave');
+          sesion.iniciarSesion('3000000001', 'clave').catch(function (motivo: Error) {
+            asignarError(motivo.message);
+          });
         }}
       >
         Entrar
@@ -35,10 +43,14 @@ function ConsumidorSesion() {
       <button
         type="button"
         onClick={function () {
-          sesion.establecerSesion({
-            tokenAcceso: 'token-registro',
-            usuario: { id: 40, nombre: 'Ana', rol: 'cliente' },
-          });
+          sesion
+            .establecerSesion({
+              tokenAcceso: 'token-registro',
+              usuario: { id: 40, nombre: 'Ana', rol: 'cliente' },
+            })
+            .catch(function (motivo: Error) {
+              asignarError(motivo.message);
+            });
         }}
       >
         Establecer
@@ -82,7 +94,9 @@ describe('ProveedorSesion', function () {
 
   it('restaura la sesión desde un token válido', async function () {
     guardarToken('token-valido');
-    obtenerPerfilSimulado.mockResolvedValue({ id: 2, nombre: 'Encargada', rol: 'encargada' });
+    obtenerPerfilSimulado.mockResolvedValue(
+      crearPerfil({ id: 2, nombre: 'Encargada', rol: 'encargada' }),
+    );
 
     renderizar();
 
@@ -108,37 +122,80 @@ describe('ProveedorSesion', function () {
     expect(obtenerPerfilSimulado).not.toHaveBeenCalled();
   });
 
-  it('iniciarSesion guarda el token y el usuario', async function () {
+  it('iniciarSesion guarda el token y carga el perfil con sus permisos antes de resolver', async function () {
     iniciarSesionSimulado.mockResolvedValue({
       tokenAcceso: 'token-nuevo',
       usuario: { id: 1, nombre: 'Dueño', rol: 'dueno' },
+    });
+    obtenerPerfilSimulado.mockImplementation(function () {
+      expect(leerToken()).toBe('token-nuevo');
+      return Promise.resolve({
+        id: 1,
+        nombre: 'Dueño',
+        rol: 'dueno',
+        permisos: ['usuarios.gestionar', 'ubicaciones.gestionar'],
+      });
     });
     renderizar();
 
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
     expect(await screen.findByText('Dueño (dueno)')).toBeInTheDocument();
+    expect(
+      screen.getByText('Permisos: usuarios.gestionar, ubicaciones.gestionar'),
+    ).toBeInTheDocument();
     expect(iniciarSesionSimulado).toHaveBeenCalledWith({
       telefono: '3000000001',
       contrasena: 'clave',
     });
+    expect(obtenerPerfilSimulado).toHaveBeenCalledTimes(1);
     expect(leerToken()).toBe('token-nuevo');
   });
 
-  it('establecerSesion guarda el token y el usuario de una respuesta ya obtenida', async function () {
+  it('establecerSesion guarda el token y usa el perfil, no el usuario de la respuesta', async function () {
+    obtenerPerfilSimulado.mockResolvedValue({
+      id: 40,
+      nombre: 'Ana Pérez',
+      rol: 'cliente',
+      permisos: ['mis_pedidos.ver'],
+    });
     renderizar();
 
     await userEvent.click(screen.getByRole('button', { name: 'Establecer' }));
 
-    expect(await screen.findByText('Ana (cliente)')).toBeInTheDocument();
+    expect(await screen.findByText('Ana Pérez (cliente)')).toBeInTheDocument();
+    expect(screen.getByText('Permisos: mis_pedidos.ver')).toBeInTheDocument();
     expect(leerToken()).toBe('token-registro');
     expect(iniciarSesionSimulado).not.toHaveBeenCalled();
-    expect(obtenerPerfilSimulado).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['iniciar sesión', 'Entrar'],
+    ['establecer la sesión', 'Establecer'],
+  ])(
+    'si falla el perfil al %s, borra el token, no deja usuario y propaga el error',
+    async function (_caso, boton) {
+      iniciarSesionSimulado.mockResolvedValue({
+        tokenAcceso: 'token-nuevo',
+        usuario: { id: 1, nombre: 'Dueño', rol: 'dueno' },
+      });
+      obtenerPerfilSimulado.mockRejectedValue(new ErrorApi(500, ['Falló el perfil']));
+      const clienteConsultas = new QueryClient();
+      clienteConsultas.setQueryData(['usuarios', 'lista', {}], [{ id: 2 }]);
+      renderizar(clienteConsultas);
+
+      await userEvent.click(screen.getByRole('button', { name: boton }));
+
+      expect(await screen.findByText('Error: Falló el perfil')).toBeInTheDocument();
+      expect(screen.getByText('Sin sesión')).toBeInTheDocument();
+      expect(leerToken()).toBeNull();
+      expect(clienteConsultas.getQueryCache().getAll()).toHaveLength(0);
+    },
+  );
 
   it('cerrar sesión limpia la caché de consultas', async function () {
     guardarToken('token-valido');
-    obtenerPerfilSimulado.mockResolvedValue({ id: 1, nombre: 'Dueño', rol: 'dueno' });
+    obtenerPerfilSimulado.mockResolvedValue(crearPerfil({ id: 1, nombre: 'Dueño', rol: 'dueno' }));
     const clienteConsultas = new QueryClient();
     clienteConsultas.setQueryData(['usuarios', 'lista', {}], [{ id: 2 }]);
     renderizar(clienteConsultas);
@@ -154,14 +211,22 @@ describe('ProveedorSesion', function () {
 
   it('refrescarSesion actualiza el usuario de la sesión', async function () {
     guardarToken('token-valido');
-    obtenerPerfilSimulado.mockResolvedValueOnce({ id: 1, nombre: 'Dueño', rol: 'dueno' });
+    obtenerPerfilSimulado.mockResolvedValueOnce(
+      crearPerfil({ id: 1, nombre: 'Dueño', rol: 'dueno' }),
+    );
     renderizar();
     await screen.findByText('Dueño (dueno)');
-    obtenerPerfilSimulado.mockResolvedValueOnce({ id: 1, nombre: 'Dueño principal', rol: 'dueno' });
+    obtenerPerfilSimulado.mockResolvedValueOnce({
+      id: 1,
+      nombre: 'Dueño principal',
+      rol: 'dueno',
+      permisos: ['usuarios.gestionar', 'costos.ver'],
+    });
 
     await userEvent.click(screen.getByRole('button', { name: 'Refrescar' }));
 
     expect(await screen.findByText('Dueño principal (dueno)')).toBeInTheDocument();
+    expect(screen.getByText('Permisos: usuarios.gestionar, costos.ver')).toBeInTheDocument();
     expect(obtenerPerfilSimulado).toHaveBeenCalledTimes(2);
   });
 });

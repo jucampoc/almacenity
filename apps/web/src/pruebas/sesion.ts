@@ -1,13 +1,26 @@
+import { PERMISOS_POR_ROL, type PerfilUsuario, type UsuarioSesion } from '@almacenity/tipos';
 import type { ValorSesion } from '../sesion/contexto';
 
-export function crearSesion(valores: Partial<ValorSesion> = {}): ValorSesion {
+type ValoresSesion = Omit<Partial<ValorSesion>, 'usuario'> & {
+  usuario?: UsuarioSesion | PerfilUsuario | null;
+};
+
+export function crearPerfil(usuario: UsuarioSesion | PerfilUsuario): PerfilUsuario {
   return {
-    usuario: null,
+    ...usuario,
+    permisos: 'permisos' in usuario ? usuario.permisos : [...PERMISOS_POR_ROL[usuario.rol]],
+  };
+}
+
+export function crearSesion(valores: ValoresSesion = {}): ValorSesion {
+  const { usuario, ...resto } = valores;
+  return {
     cargando: false,
     iniciarSesion: vi.fn(),
     establecerSesion: vi.fn(),
     cerrarSesion: vi.fn(),
     refrescarSesion: vi.fn(),
-    ...valores,
+    ...resto,
+    usuario: usuario ? crearPerfil(usuario) : null,
   };
 }

@@ -5,10 +5,10 @@ import { MENSAJE_TELEFONO_CON_CUENTA, type VarianteCarrito } from '@almacenity/t
 import { listarVariantesCarrito } from '../api/catalogo';
 import { ErrorApi } from '../api/cliente';
 import { obtenerConfiguracionPublica } from '../api/configuracion';
-import { registrarCliente } from '../api/seguridad';
+import { obtenerPerfil, registrarCliente } from '../api/seguridad';
 import { CLAVE_CARRITO } from '../carrito/almacenamiento';
 import { cargarCarrito, crearLineaCarrito, renderizarConProveedor } from '../pruebas/catalogo';
-import { crearSesion } from '../pruebas/sesion';
+import { crearPerfil, crearSesion } from '../pruebas/sesion';
 import type { EstadoInicioSesion } from '../rutas/navegacion';
 import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
 import { PaginaIniciarSesion } from './PaginaIniciarSesion';
@@ -16,7 +16,7 @@ import { PaginaRegistro } from './PaginaRegistro';
 
 vi.mock('../api/seguridad', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/seguridad')>();
-  return { ...original, registrarCliente: vi.fn() };
+  return { ...original, registrarCliente: vi.fn(), obtenerPerfil: vi.fn() };
 });
 
 vi.mock('../api/catalogo', async function (importarOriginal) {
@@ -124,6 +124,38 @@ describe('PaginaRegistro', function () {
     expect(enrutador.state.location.pathname).toBe('/catalogo');
   });
 
+  it('espera a que la sesión quede establecida antes de navegar', async function () {
+    registrarSimulado.mockResolvedValue(RESPUESTA);
+    let completarSesion: () => void = function () {};
+    const establecerSesion = vi.fn(function () {
+      return new Promise<void>(function (resolver) {
+        completarSesion = resolver;
+      });
+    });
+    const enrutador = renderizar(crearSesion({ establecerSesion }));
+    const usuario = await completar();
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+    expect(establecerSesion).toHaveBeenCalledWith(RESPUESTA);
+    expect(enrutador.state.location.pathname).toBe('/registro');
+    completarSesion();
+    expect(await screen.findByText('Catálogo')).toBeInTheDocument();
+  });
+
+  it('si falla la carga del perfil muestra el error y se queda en el registro', async function () {
+    registrarSimulado.mockResolvedValue(RESPUESTA);
+    const establecerSesion = vi.fn().mockRejectedValue(new ErrorApi(500, ['Falló el perfil']));
+    const enrutador = renderizar(crearSesion({ establecerSesion }));
+    const usuario = await completar();
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+    expect(await screen.findByText('Falló el perfil')).toBeInTheDocument();
+    expect(enrutador.state.location.pathname).toBe('/registro');
+    expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeEnabled();
+  });
+
   it('envía el correo solo si se escribió', async function () {
     registrarSimulado.mockResolvedValue(RESPUESTA);
     renderizar(crearSesion());
@@ -204,6 +236,7 @@ describe('PaginaRegistro', function () {
     ];
     vi.mocked(listarVariantesCarrito).mockResolvedValue(variantes);
     registrarSimulado.mockResolvedValue(RESPUESTA);
+    vi.mocked(obtenerPerfil).mockResolvedValue(crearPerfil(RESPUESTA.usuario));
     const carritoAntes = localStorage.getItem(CLAVE_CARRITO);
     const enrutador = renderizarConProveedor('/catalogo/carrito');
     await screen.findByRole('listitem', { name: 'Escoba plástica' });

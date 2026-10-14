@@ -1,8 +1,8 @@
 import type {
+  PerfilUsuario,
   RespuestaInicioSesion,
   SolicitudInicioSesion,
   SolicitudRegistroCliente,
-  UsuarioSesion,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
@@ -22,6 +22,6 @@ export function registrarCliente(
   });
 }
 
-export function obtenerPerfil(): Promise<UsuarioSesion> {
-  return solicitar<UsuarioSesion>('/seguridad/perfil');
+export function obtenerPerfil(): Promise<PerfilUsuario> {
+  return solicitar<PerfilUsuario>('/seguridad/perfil');
 }

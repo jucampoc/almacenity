@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { RespuestaInicioSesion, UsuarioSesion } from '@almacenity/tipos';
+import type { PerfilUsuario, RespuestaInicioSesion } from '@almacenity/tipos';
 import { alSesionExpirada } from '../api/cliente';
 import { iniciarSesion as solicitarInicioSesion, obtenerPerfil } from '../api/seguridad';
 import { borrarToken, guardarToken, leerToken } from './almacenamiento';
@@ -12,7 +12,7 @@ interface PropiedadesProveedorSesion {
 
 export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
   const clienteConsultas = useQueryClient();
-  const [usuario, asignarUsuario] = useState<UsuarioSesion | null>(null);
+  const [usuario, asignarUsuario] = useState<PerfilUsuario | null>(null);
   const [cargando, asignarCargando] = useState(function () {
     return leerToken() !== null;
   });
@@ -26,14 +26,22 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     [clienteConsultas],
   );
 
-  const establecerSesion = useCallback(function (respuesta: RespuestaInicioSesion) {
-    guardarToken(respuesta.tokenAcceso);
-    asignarUsuario(respuesta.usuario);
-  }, []);
+  const establecerSesion = useCallback(
+    async function (respuesta: RespuestaInicioSesion) {
+      guardarToken(respuesta.tokenAcceso);
+      try {
+        asignarUsuario(await obtenerPerfil());
+      } catch (motivo) {
+        cerrarSesion();
+        throw motivo;
+      }
+    },
+    [cerrarSesion],
+  );
 
   const iniciarSesion = useCallback(
     async function (telefono: string, contrasena: string) {
-      establecerSesion(await solicitarInicioSesion({ telefono, contrasena }));
+      await establecerSesion(await solicitarInicioSesion({ telefono, contrasena }));
     },
     [establecerSesion],
   );

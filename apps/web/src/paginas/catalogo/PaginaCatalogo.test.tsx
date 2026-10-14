@@ -11,6 +11,7 @@ import {
   renderizarConProveedor,
   TOALLA_CATALOGO,
 } from '../../pruebas/catalogo';
+import { crearPerfil } from '../../pruebas/sesion';
 import { guardarToken } from '../../sesion/almacenamiento';
 
 vi.mock('../../api/catalogo', async function (importarOriginal) {
@@ -84,7 +85,9 @@ describe('PaginaCatalogo', function () {
 
     it('con sesión muestra el nombre del usuario y "Mi panel"', async function () {
       guardarToken('token-de-prueba');
-      obtenerPerfilSimulado.mockResolvedValue({ id: 9, nombre: 'Cliente Uno', rol: 'cliente' });
+      obtenerPerfilSimulado.mockResolvedValue(
+        crearPerfil({ id: 9, nombre: 'Cliente Uno', rol: 'cliente' }),
+      );
       renderizarConProveedor('/catalogo');
 
       expect(await screen.findByText('Cliente Uno')).toBeInTheDocument();
