@@ -27,6 +27,14 @@ enum TipoPermisoUsuario {
   @@map("tipo_permiso_usuario")
 }
 
+enum AccionPermisoUsuario {
+  conceder
+  quitar
+  restablecer
+
+  @@map("accion_permiso_usuario")
+}
+
 enum TipoMovimiento {
   entrada
   salida
@@ -96,20 +104,22 @@ model Usuario {
   creadoEn       DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn  DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  cliente                 Cliente?
-  precios                 Precio[]
-  movimientos             MovimientoInventario[]
-  pedidosDistribuidos     Pedido[]               @relation("PedidoDistribuidor")
-  pedidosEmpacados        Pedido[]               @relation("PedidoEmpacador")
-  pedidosCreados          Pedido[]               @relation("PedidoCreadoPor")
-  pedidosCancelados       Pedido[]               @relation("PedidoCanceladoPor")
-  pagosRecibidos          Pago[]                 @relation("PagoRecibidoPor")
-  pagosConfirmados        Pago[]                 @relation("PagoConfirmadoPor")
-  cuadresComoDistribuidor CuadreEfectivo[]       @relation("CuadreDistribuidor")
-  cuadresRecibidos        CuadreEfectivo[]       @relation("CuadreRecibidoPor")
-  devolucionesResueltas   Devolucion[]
-  permisos                UsuarioPermiso[]       @relation("PermisosDelUsuario")
-  permisosAsignados       UsuarioPermiso[]       @relation("PermisosAsignados")
+  cliente                     Cliente?
+  precios                     Precio[]
+  movimientos                 MovimientoInventario[]
+  pedidosDistribuidos         Pedido[]                  @relation("PedidoDistribuidor")
+  pedidosEmpacados            Pedido[]                  @relation("PedidoEmpacador")
+  pedidosCreados              Pedido[]                  @relation("PedidoCreadoPor")
+  pedidosCancelados           Pedido[]                  @relation("PedidoCanceladoPor")
+  pagosRecibidos              Pago[]                    @relation("PagoRecibidoPor")
+  pagosConfirmados            Pago[]                    @relation("PagoConfirmadoPor")
+  cuadresComoDistribuidor     CuadreEfectivo[]          @relation("CuadreDistribuidor")
+  cuadresRecibidos            CuadreEfectivo[]          @relation("CuadreRecibidoPor")
+  devolucionesResueltas       Devolucion[]
+  permisos                    UsuarioPermiso[]          @relation("PermisosDelUsuario")
+  permisosAsignados           UsuarioPermiso[]          @relation("PermisosAsignados")
+  historialPermisos           UsuarioPermisoHistorial[] @relation("HistorialPermisosDelUsuario")
+  historialPermisosRealizados UsuarioPermisoHistorial[] @relation("HistorialPermisosRealizados")
 
   @@map("usuarios")
 }
@@ -129,6 +139,24 @@ model UsuarioPermiso {
   @@unique([usuarioId, permiso])
   @@index([asignadoPorId])
   @@map("usuario_permisos")
+}
+
+model UsuarioPermisoHistorial {
+  id             Int                  @id @default(autoincrement())
+  usuarioId      Int                  @map("usuario_id")
+  permiso        String
+  accion         AccionPermisoUsuario
+  realizadoPorId Int                  @map("realizado_por")
+  fecha          DateTime             @default(now()) @db.Timestamptz(3)
+  creadoEn       DateTime             @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime             @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  usuario      Usuario @relation("HistorialPermisosDelUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+  realizadoPor Usuario @relation("HistorialPermisosRealizados", fields: [realizadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([usuarioId, fecha])
+  @@index([realizadoPorId])
+  @@map("usuario_permisos_historial")
 }
 
 model Cliente {
