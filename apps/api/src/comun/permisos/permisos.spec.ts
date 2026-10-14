@@ -1,0 +1,123 @@
+import {
+  calcularPermisosEfectivos,
+  CATALOGO_PERMISOS,
+  PERMISOS,
+  PERMISOS_POR_ROL,
+  permisoConcedibleA,
+  ROLES,
+  type Rol,
+} from '@almacenity/tipos';
+import { puedeVerCostos, tienePermiso } from './permisos';
+
+const ROLES_NO_DESARROLLADOR = ROLES.filter(function (rol) {
+  return rol !== 'desarrollador';
+});
+
+describe('calcularPermisosEfectivos', function () {
+  it.each(ROLES_NO_DESARROLLADOR)('sin ajustes, %s tiene los permisos de su rol', function (rol) {
+    expect(calcularPermisosEfectivos(rol, [])).toEqual([...PERMISOS_POR_ROL[rol]]);
+  });
+
+  it('un permiso concedido se suma a los del rol', function () {
+    const efectivos = calcularPermisosEfectivos('empacador', [
+      { permiso: 'costos.ver', tipo: 'concedido' },
+    ]);
+
+    expect(efectivos).toEqual(
+      PERMISOS.filter(function (permiso) {
+        return permiso === 'costos.ver' || PERMISOS_POR_ROL.empacador.includes(permiso);
+      }),
+    );
+  });
+
+  it('un permiso quitado se resta de los del rol', function () {
+    const efectivos = calcularPermisosEfectivos('dueno', [
+      { permiso: 'usuarios.gestionar', tipo: 'quitado' },
+    ]);
+
+    expect(efectivos).not.toContain('usuarios.gestionar');
+    expect(efectivos).toHaveLength(PERMISOS_POR_ROL.dueno.length - 1);
+  });
+
+  it('el desarrollador siempre tiene todos, aunque se le quiten', function () {
+    expect(calcularPermisosEfectivos('desarrollador', [])).toEqual([...PERMISOS]);
+    expect(
+      calcularPermisosEfectivos(
+        'desarrollador',
+        PERMISOS.map(function (permiso) {
+          return { permiso, tipo: 'quitado' as const };
+        }),
+      ),
+    ).toEqual([...PERMISOS]);
+  });
+
+  it.each(ROLES_NO_DESARROLLADOR)(
+    'los exclusivos de otro rol no se pueden conceder a %s',
+    function (rol) {
+      const exclusivosAjenos = CATALOGO_PERMISOS.filter(function (definicion) {
+        return 'exclusivoDe' in definicion && definicion.exclusivoDe !== rol;
+      }).map(function (definicion) {
+        return definicion.codigo;
+      });
+
+      const efectivos = calcularPermisosEfectivos(
+        rol,
+        exclusivosAjenos.map(function (permiso) {
+          return { permiso, tipo: 'concedido' as const };
+        }),
+      );
+
+      expect(exclusivosAjenos.length).toBeGreaterThan(0);
+      for (const permiso of exclusivosAjenos) {
+        expect(efectivos).not.toContain(permiso);
+      }
+    },
+  );
+
+  it('administrar permisos es solo del desarrollador y los personales del cliente solo del cliente', function () {
+    for (const rol of ROLES) {
+      expect(permisoConcedibleA('permisos.administrar', rol)).toBe(rol === 'desarrollador');
+      for (const permiso of ['mis_pedidos.crear', 'mis_pedidos.ver', 'mis_pedidos.gestionar']) {
+        expect(permisoConcedibleA(permiso, rol)).toBe(rol === 'cliente');
+      }
+    }
+  });
+
+  it('ignora códigos que no están en el catálogo', function () {
+    expect(
+      calcularPermisosEfectivos('cliente', [{ permiso: 'inventado.todo', tipo: 'concedido' }]),
+    ).toEqual([...PERMISOS_POR_ROL.cliente]);
+  });
+
+  it('ningún rol tiene por defecto un exclusivo de otro rol', function () {
+    for (const rol of ROLES_NO_DESARROLLADOR) {
+      for (const permiso of PERMISOS_POR_ROL[rol]) {
+        expect(permisoConcedibleA(permiso, rol)).toBe(true);
+      }
+    }
+  });
+});
+
+describe('puedeVerCostos', function () {
+  it('por defecto solo el desarrollador, el dueño y la encargada ven costos', function () {
+    expect(
+      ROLES.filter(function (rol: Rol) {
+        return puedeVerCostos(PERMISOS_POR_ROL[rol]);
+      }),
+    ).toEqual(['desarrollador', 'dueno', 'encargada']);
+  });
+
+  it('depende del permiso y no del rol', function () {
+    expect(
+      puedeVerCostos(
+        calcularPermisosEfectivos('empacador', [{ permiso: 'costos.ver', tipo: 'concedido' }]),
+      ),
+    ).toBe(true);
+    expect(
+      puedeVerCostos(
+        calcularPermisosEfectivos('encargada', [{ permiso: 'costos.ver', tipo: 'quitado' }]),
+      ),
+    ).toBe(false);
+    expect(tienePermiso([], 'costos.ver')).toBe(false);
+  });
+});

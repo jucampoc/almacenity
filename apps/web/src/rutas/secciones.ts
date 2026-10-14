@@ -137,13 +137,13 @@ export const SECCIONES: Seccion[] = [
     etiqueta: 'Reportes',
     icono: ChartColumn,
     roles: ['dueno'],
-    enBarra: ['dueno'],
+    enBarra: ['dueno', 'desarrollador'],
   },
   {
     ruta: '/usuarios',
     etiqueta: 'Usuarios',
     icono: Users,
-    enBarra: ['dueno'],
+    enBarra: ['dueno', 'desarrollador'],
     roles: ['dueno'],
     paginas: [
       { elemento: createElement(PaginaUsuarios) },
@@ -156,12 +156,16 @@ export const SECCIONES: Seccion[] = [
     etiqueta: 'Auditoría',
     icono: ShieldCheck,
     roles: ['dueno'],
-    enBarra: ['dueno'],
+    enBarra: ['dueno', 'desarrollador'],
   },
 ];
 
+export function veTodasLasSecciones(rol: Rol): boolean {
+  return rol === 'dueno' || rol === 'desarrollador';
+}
+
 export function seccionesPorRol(rol: Rol): Seccion[] {
-  if (rol === 'dueno') {
+  if (veTodasLasSecciones(rol)) {
     return SECCIONES;
   }
   return SECCIONES.filter(function (seccion) {

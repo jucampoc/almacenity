@@ -2,16 +2,17 @@ import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type {
-  Categoria,
-  PaginaCatalogo,
-  ProductoCatalogoDetalle,
-  RespuestaInicioSesion,
-  VarianteCarrito,
+import {
+  PERMISOS_POR_ROL,
+  type Categoria,
+  type PaginaCatalogo,
+  type ProductoCatalogoDetalle,
+  type RespuestaInicioSesion,
+  type VarianteCarrito,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { puedeVerCostos } from './../src/comun/permisos/costos';
+import { puedeVerCostos } from './../src/comun/permisos/permisos';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { buscarClaves } from './detector-claves';
 
@@ -323,7 +324,7 @@ describe('Catálogo público (e2e)', function () {
   });
 
   it('ninguna respuesta tiene datos privados, con o sin sesión de encargada', async function () {
-    expect(puedeVerCostos('encargada')).toBe(true);
+    expect(puedeVerCostos(PERMISOS_POR_ROL.encargada)).toBe(true);
     const rutas: [string, Record<string, string>][] = [
       ['/categorias', {}],
       ['/productos', {}],

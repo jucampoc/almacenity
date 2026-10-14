@@ -24,8 +24,9 @@ import type {
   SolicitudCrearPedidoPorCliente,
   SolicitudCancelarPedido,
   SolicitudEditarPedido,
-  Rol,
+  Permiso,
 } from '@almacenity/tipos';
+import { tienePermiso } from '../comun/permisos/permisos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { Origen, Prisma } from '../generated/prisma/client';
 import { calcularPrecioVigente } from '../inventario/inventario.service';
@@ -65,10 +66,10 @@ export const MENSAJE_FACTURADO_NO_CANCELABLE =
   'Este pedido ya fue facturado; para cancelarlo hay que anular su factura';
 export const MENSAJE_PEDIDO_NO_CANCELABLE = 'Este pedido ya no se puede cancelar';
 export const MENSAJE_PEDIDO_AJENO = 'Solo puedes modificar los pedidos que creaste';
+const PERMISO_GESTION_TOTAL: Permiso = 'pedidos.gestionar_todos';
+const PERMISO_VER_TODOS: Permiso = 'pedidos.ver_todos';
 export const MENSAJE_MOTIVO_OBLIGATORIO =
   'El motivo de la cancelación es obligatorio (entre 3 y 300 caracteres)';
-
-const ROLES_GESTION_TOTAL: readonly Rol[] = ['encargada', 'dueno'];
 
 export class VersionCambiadaException<P> extends ConflictException {
   constructor(readonly pedido: P) {
@@ -84,7 +85,7 @@ export class VersionCambiadaException<P> extends ConflictException {
 
 export type ActorPedido =
   | { tipo: 'cliente'; usuarioId: number; clienteId: number }
-  | { tipo: 'empleado'; usuarioId: number; rol: Rol };
+  | { tipo: 'empleado'; usuarioId: number; permisos: readonly string[] };
 
 export interface DetalleActual {
   varianteId: number;
@@ -308,6 +309,7 @@ function exigirClienteDisponible(cliente: ClienteDeUsuario | null): ClienteDeUsu
 export function verificarAcceso(
   pedido: PedidoBloqueado | null,
   actor: ActorPedido,
+  permisoSobreTodos: Permiso,
 ): PedidoBloqueado {
   if (!pedido) {
     throw new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE);
@@ -318,7 +320,7 @@ export function verificarAcceso(
     }
     return pedido;
   }
-  if (!ROLES_GESTION_TOTAL.includes(actor.rol) && pedido.creadoPorId !== actor.usuarioId) {
+  if (!tienePermiso(actor.permisos, permisoSobreTodos) && pedido.creadoPorId !== actor.usuarioId) {
     throw new ForbiddenException(MENSAJE_PEDIDO_AJENO);
   }
   return pedido;
@@ -509,7 +511,11 @@ export class VentasService {
     actor: ActorPedido,
     mapear: (pedido: PedidoGestion) => P,
   ): Promise<PedidoGestion> {
-    const bloqueado = verificarAcceso(await this.repositorio.bloquearPedido(tx, numero), actor);
+    const bloqueado = verificarAcceso(
+      await this.repositorio.bloquearPedido(tx, numero),
+      actor,
+      PERMISO_GESTION_TOTAL,
+    );
     if (bloqueado.estado === 'cancelado') {
       throw new ConflictException(MENSAJE_PEDIDO_CANCELADO);
     }
@@ -583,7 +589,11 @@ export class VentasService {
     const reservas = this.reservas;
     const repositorio = this.repositorio;
     const pedido = await repositorio.enTransaccion(async function (tx) {
-      const bloqueado = verificarAcceso(await repositorio.bloquearPedido(tx, numero), actor);
+      const bloqueado = verificarAcceso(
+        await repositorio.bloquearPedido(tx, numero),
+        actor,
+        PERMISO_GESTION_TOTAL,
+      );
       const actual = (await repositorio.buscarPedidoGestion(
         { id: bloqueado.id },
         tx,
@@ -645,12 +655,12 @@ export class VentasService {
     numero: number,
     solicitud: SolicitudEditarPedido,
     usuarioId: number,
-    rol: Rol,
+    permisos: readonly string[],
   ): Promise<DetallePedidoEmpleado> {
     return this.editarPedido(
       numero,
       solicitud,
-      { tipo: 'empleado', usuarioId, rol },
+      { tipo: 'empleado', usuarioId, permisos },
       aDetallePedidoEmpleado,
     );
   }
@@ -659,12 +669,12 @@ export class VentasService {
     numero: number,
     solicitud: SolicitudCancelarPedido,
     usuarioId: number,
-    rol: Rol,
+    permisos: readonly string[],
   ): Promise<DetallePedidoEmpleado> {
     return this.cancelarPedido(
       numero,
       solicitud,
-      { tipo: 'empleado', usuarioId, rol },
+      { tipo: 'empleado', usuarioId, permisos },
       aDetallePedidoEmpleado,
     );
   }
@@ -672,10 +682,10 @@ export class VentasService {
   async obtenerPedidoEmpleado(
     numero: number,
     usuarioId: number,
-    rol: Rol,
+    permisos: readonly string[],
   ): Promise<DetallePedidoEmpleado> {
     const pedido = await this.repositorio.buscarPedidoGestion({ numero });
-    verificarAcceso(pedido, { tipo: 'empleado', usuarioId, rol });
+    verificarAcceso(pedido, { tipo: 'empleado', usuarioId, permisos }, PERMISO_VER_TODOS);
     return aDetallePedidoEmpleado(pedido as PedidoGestion);
   }
 

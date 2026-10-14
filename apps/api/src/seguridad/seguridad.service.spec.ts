@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hashSync } from 'bcryptjs';
+import { PERMISOS, PERMISOS_POR_ROL } from '@almacenity/tipos';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { SeguridadController } from './seguridad.controller';
@@ -134,19 +135,52 @@ describe('SeguridadService.iniciarSesion', function () {
   });
 
   describe('obtenerUsuarioVigente', function () {
-    it('devuelve la carga leída de la base para un usuario activo', async function () {
+    it('devuelve la carga leída de la base con los permisos del rol', async function () {
       repositorioSimulado.buscarUsuarioVigente.mockResolvedValue({
         id: 7,
         nombre: 'Encargada',
         rol: 'empacador',
+        ajustes: [],
       });
 
       await expect(servicio.obtenerUsuarioVigente(7)).resolves.toEqual({
         sub: 7,
         nombre: 'Encargada',
         rol: 'empacador',
+        permisos: [...PERMISOS_POR_ROL.empacador],
       });
       expect(repositorioSimulado.buscarUsuarioVigente).toHaveBeenCalledWith(7);
+    });
+
+    it('aplica los permisos concedidos y quitados al usuario', async function () {
+      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue({
+        id: 7,
+        nombre: 'Empacador',
+        rol: 'empacador',
+        ajustes: [
+          { permiso: 'costos.ver', tipo: 'concedido' },
+          { permiso: 'ubicaciones.gestionar', tipo: 'quitado' },
+        ],
+      });
+
+      const vigente = await servicio.obtenerUsuarioVigente(7);
+
+      expect(vigente?.permisos).toContain('costos.ver');
+      expect(vigente?.permisos).not.toContain('ubicaciones.gestionar');
+      expect(vigente?.permisos).toContain('empaque.gestionar');
+    });
+
+    it('el desarrollador tiene todos los permisos aunque tenga quitados', async function () {
+      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue({
+        id: 1,
+        nombre: 'Desarrollador',
+        rol: 'desarrollador',
+        ajustes: [{ permiso: 'usuarios.gestionar', tipo: 'quitado' }],
+      });
+
+      const vigente = await servicio.obtenerUsuarioVigente(1);
+
+      expect(vigente?.permisos).toEqual([...PERMISOS]);
     });
 
     it('devuelve null si el usuario no existe o está inactivo', async function () {
@@ -162,11 +196,17 @@ describe('SeguridadService.iniciarSesion', function () {
         id: 7,
         nombre: 'Encargada',
         rol: 'encargada',
+        ajustes: [],
       });
 
       const perfil = await servicio.obtenerPerfil(7);
 
-      expect(perfil).toEqual({ id: 7, nombre: 'Encargada', rol: 'encargada' });
+      expect(perfil).toEqual({
+        id: 7,
+        nombre: 'Encargada',
+        rol: 'encargada',
+        permisos: [...PERMISOS_POR_ROL.encargada],
+      });
     });
 
     it('responde 401 si el usuario no existe o está inactivo', async function () {

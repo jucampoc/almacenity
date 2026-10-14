@@ -10,6 +10,7 @@ datasource db {
 }
 
 enum Rol {
+  desarrollador
   dueno
   encargada
   empacador
@@ -17,6 +18,13 @@ enum Rol {
   cliente
 
   @@map("rol")
+}
+
+enum TipoPermisoUsuario {
+  concedido
+  quitado
+
+  @@map("tipo_permiso_usuario")
 }
 
 enum TipoMovimiento {
@@ -100,8 +108,27 @@ model Usuario {
   cuadresComoDistribuidor CuadreEfectivo[]       @relation("CuadreDistribuidor")
   cuadresRecibidos        CuadreEfectivo[]       @relation("CuadreRecibidoPor")
   devolucionesResueltas   Devolucion[]
+  permisos                UsuarioPermiso[]       @relation("PermisosDelUsuario")
+  permisosAsignados       UsuarioPermiso[]       @relation("PermisosAsignados")
 
   @@map("usuarios")
+}
+
+model UsuarioPermiso {
+  id            Int                @id @default(autoincrement())
+  usuarioId     Int                @map("usuario_id")
+  permiso       String
+  tipo          TipoPermisoUsuario
+  asignadoPorId Int                @map("asignado_por")
+  creadoEn      DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime           @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  usuario     Usuario @relation("PermisosDelUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+  asignadoPor Usuario @relation("PermisosAsignados", fields: [asignadoPorId], references: [id], onDelete: Restrict)
+
+  @@unique([usuarioId, permiso])
+  @@index([asignadoPorId])
+  @@map("usuario_permisos")
 }
 
 model Cliente {

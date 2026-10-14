@@ -6,7 +6,7 @@ import request from 'supertest';
 import type { RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { Roles } from './../src/comun/decoradores/roles.decorator';
+import { Permiso } from './../src/comun/decoradores/permiso.decorator';
 import { PrismaService } from './../src/prisma/prisma.service';
 
 const PREFIJO_TELEFONO = '3990001';
@@ -27,7 +27,7 @@ class ControladorPruebaVigencia {
   }
 
   @Get('encargada')
-  @Roles('encargada')
+  @Permiso('categorias.gestionar')
   encargada() {
     return { ruta: 'encargada' };
   }

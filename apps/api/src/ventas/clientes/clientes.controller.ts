@@ -1,12 +1,12 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import type { ClienteResumen, PaginaClientes } from '@almacenity/tipos';
-import { Roles } from '../../comun/decoradores/roles.decorator';
+import { Permiso } from '../../comun/decoradores/permiso.decorator';
 import { VALIDAR_ID } from '../../comun/validacion/validar-id';
 import { ClientesService } from './clientes.service';
 import { CrearClienteDto } from './dto/crear-cliente.dto';
 import { ListarClientesDto } from './dto/listar-clientes.dto';
 
-@Roles('distribuidor', 'encargada')
+@Permiso('clientes.registrar')
 @Controller('ventas/clientes')
 export class ClientesController {
   constructor(private readonly servicio: ClientesService) {}

@@ -1,13 +1,9 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { Publico } from '../comun/decoradores/publico.decorator';
 import { LimitarAltas, LimitarIntentos, LimitePublico } from '../comun/limites/limites';
-import type {
-  CargaToken,
-  RespuestaInicioSesion,
-  UsuarioResumen,
-  UsuarioSesion,
-} from '@almacenity/tipos';
-import { Roles } from '../comun/decoradores/roles.decorator';
+import type { PerfilUsuario, RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
+import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
+import { Permiso } from '../comun/decoradores/permiso.decorator';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto';
@@ -40,45 +36,49 @@ export class SeguridadController {
   }
 
   @Get('perfil')
-  obtenerPerfil(@UsuarioActual() usuario: CargaToken): Promise<UsuarioSesion> {
+  obtenerPerfil(@UsuarioActual() usuario: UsuarioAutenticado): Promise<PerfilUsuario> {
     return this.servicio.obtenerPerfil(usuario.sub);
   }
 
-  @Roles('dueno')
+  @Permiso('usuarios.gestionar')
   @Get('usuarios')
   listarUsuarios(@Query() filtro: ListarUsuariosDto): Promise<UsuarioResumen[]> {
     return this.servicio.listarUsuarios(filtro);
   }
 
-  @Roles('dueno')
+  @Permiso('usuarios.gestionar')
   @Get('usuarios/:id')
   obtenerUsuario(@Param('id', VALIDAR_ID) id: number): Promise<UsuarioResumen> {
     return this.servicio.obtenerUsuario(id);
   }
 
-  @Roles('dueno')
+  @Permiso('usuarios.gestionar')
   @Post('usuarios')
-  crearUsuario(@Body() solicitud: CrearUsuarioDto): Promise<UsuarioResumen> {
-    return this.servicio.crearUsuario(solicitud);
+  crearUsuario(
+    @Body() solicitud: CrearUsuarioDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<UsuarioResumen> {
+    return this.servicio.crearUsuario(solicitud, usuario);
   }
 
-  @Roles('dueno')
+  @Permiso('usuarios.gestionar')
   @Patch('usuarios/:id')
   actualizarUsuario(
     @Param('id', VALIDAR_ID) id: number,
     @Body() solicitud: ActualizarUsuarioDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<UsuarioResumen> {
     return this.servicio.actualizarUsuario(id, solicitud, usuario);
   }
 
-  @Roles('dueno')
+  @Permiso('usuarios.gestionar')
   @Put('usuarios/:id/contrasena')
   @HttpCode(204)
   restablecerContrasena(
     @Param('id', VALIDAR_ID) id: number,
     @Body() solicitud: RestablecerContrasenaDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<void> {
-    return this.servicio.restablecerContrasena(id, solicitud);
+    return this.servicio.restablecerContrasena(id, solicitud, usuario);
   }
 }

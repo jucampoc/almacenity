@@ -3,8 +3,13 @@ import { Controller, Get } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { Rol, UsuarioSesion } from '@almacenity/tipos';
-import { Roles } from './../src/comun/decoradores/roles.decorator';
+import {
+  PERMISOS_POR_ROL,
+  type PerfilUsuario,
+  type Rol,
+  type UsuarioSesion,
+} from '@almacenity/tipos';
+import { Permiso } from './../src/comun/decoradores/permiso.decorator';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 
@@ -16,13 +21,13 @@ class ControladorPruebaRoles {
   }
 
   @Get('encargada')
-  @Roles('encargada')
+  @Permiso('categorias.gestionar')
   encargada() {
     return { ruta: 'encargada' };
   }
 
   @Get('empaque-reparto')
-  @Roles('empacador', 'distribuidor')
+  @Permiso('empaque.gestionar', 'entregas.gestionar')
   empaqueReparto() {
     return { ruta: 'empaque-reparto' };
   }
@@ -30,13 +35,15 @@ class ControladorPruebaRoles {
 
 interface CasoAcceso {
   ruta: string;
-  rol: Rol;
+  rol: RolSemilla;
   esperado: number;
 }
 
-const ROLES: Rol[] = ['dueno', 'encargada', 'empacador', 'distribuidor', 'cliente'];
+type RolSemilla = Exclude<Rol, 'desarrollador'>;
 
-const TELEFONOS: Record<Rol, string> = {
+const ROLES: RolSemilla[] = ['dueno', 'encargada', 'empacador', 'distribuidor', 'cliente'];
+
+const TELEFONOS: Record<RolSemilla, string> = {
   dueno: process.env.SEMILLA_DUENO_TELEFONO as string,
   encargada: '3000000001',
   empacador: '3000000002',
@@ -46,10 +53,10 @@ const TELEFONOS: Record<Rol, string> = {
 
 const CONTRASENA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
-const PERMISOS: { ruta: string; permitidos: Rol[] }[] = [
+const PERMISOS: { ruta: string; permitidos: RolSemilla[] }[] = [
   { ruta: '/api/prueba-roles/libre', permitidos: ROLES },
-  { ruta: '/api/prueba-roles/encargada', permitidos: ['dueno', 'encargada'] },
-  { ruta: '/api/prueba-roles/empaque-reparto', permitidos: ['dueno', 'empacador', 'distribuidor'] },
+  { ruta: '/api/prueba-roles/encargada', permitidos: ['encargada'] },
+  { ruta: '/api/prueba-roles/empaque-reparto', permitidos: ['empacador', 'distribuidor'] },
 ];
 
 const CASOS: CasoAcceso[] = [];
@@ -78,8 +85,8 @@ function manipularFirma(token: string): string {
 
 describe('Acceso por rol (e2e)', function () {
   let app: NestExpressApplication;
-  const tokens = {} as Record<Rol, string>;
-  const usuarios = {} as Record<Rol, UsuarioSesion>;
+  const tokens = {} as Record<RolSemilla, string>;
+  const usuarios = {} as Record<RolSemilla, UsuarioSesion>;
 
   beforeAll(async function () {
     const moduloPrueba: TestingModule = await Test.createTestingModule({
@@ -127,16 +134,19 @@ describe('Acceso por rol (e2e)', function () {
       .expect(caso.esperado);
   });
 
-  it.each(ROLES)('/api/seguridad/perfil devuelve el perfil de %s', async function (rol: Rol) {
-    const respuesta = await request(app.getHttpServer())
-      .get('/api/seguridad/perfil')
-      .set('Authorization', `Bearer ${tokens[rol]}`)
-      .expect(200);
+  it.each(ROLES)(
+    '/api/seguridad/perfil devuelve el perfil de %s',
+    async function (rol: RolSemilla) {
+      const respuesta = await request(app.getHttpServer())
+        .get('/api/seguridad/perfil')
+        .set('Authorization', `Bearer ${tokens[rol]}`)
+        .expect(200);
 
-    expect(respuesta.body).toEqual(usuarios[rol]);
-    expect((respuesta.body as UsuarioSesion).rol).toBe(rol);
-    expect(respuesta.text).not.toContain('contrasena');
-  });
+      expect(respuesta.body).toEqual({ ...usuarios[rol], permisos: [...PERMISOS_POR_ROL[rol]] });
+      expect((respuesta.body as PerfilUsuario).rol).toBe(rol);
+      expect(respuesta.text).not.toContain('contrasena');
+    },
+  );
 
   it('/api/seguridad/perfil responde 401 sin token', async function () {
     await request(app.getHttpServer()).get('/api/seguridad/perfil').expect(401);

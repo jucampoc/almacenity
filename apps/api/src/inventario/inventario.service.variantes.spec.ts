@@ -1,3 +1,4 @@
+import { PERMISOS_POR_ROL } from '@almacenity/tipos';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '../generated/prisma/client';
@@ -39,7 +40,11 @@ describe('InventarioService (variantes)', function () {
     repositorio.buscarVariante.mockResolvedValue(crearVariante(5));
     repositorio.actualizarStockMinimo.mockResolvedValue(crearVariante(2));
 
-    const variante = await servicio.actualizarVariante(8, { stockMinimo: 2 }, 'encargada');
+    const variante = await servicio.actualizarVariante(
+      8,
+      { stockMinimo: 2 },
+      PERMISOS_POR_ROL.encargada,
+    );
 
     expect(repositorio.actualizarStockMinimo).toHaveBeenCalledWith(8, 2);
     expect(variante).toMatchObject({ id: 8, stockMinimo: 2, stockDisponible: 2, activo: false });
@@ -48,9 +53,9 @@ describe('InventarioService (variantes)', function () {
   it('responde 404 si la variante no existe', async function () {
     repositorio.buscarVariante.mockResolvedValue(null);
 
-    await expect(servicio.actualizarVariante(999, { stockMinimo: 2 }, 'encargada')).rejects.toThrow(
-      new NotFoundException('La variante no existe'),
-    );
+    await expect(
+      servicio.actualizarVariante(999, { stockMinimo: 2 }, PERMISOS_POR_ROL.encargada),
+    ).rejects.toThrow(new NotFoundException('La variante no existe'));
     expect(repositorio.actualizarStockMinimo).not.toHaveBeenCalled();
   });
 });

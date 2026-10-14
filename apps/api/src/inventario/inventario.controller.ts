@@ -16,7 +16,6 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import type {
   AlertaStock,
-  CargaToken,
   Categoria,
   CategoriaConConteo,
   FotoProducto,
@@ -32,8 +31,9 @@ import type {
   VarianteConCosto,
   VarianteResumen,
 } from '@almacenity/tipos';
-import { Roles } from '../comun/decoradores/roles.decorator';
+import { Permiso } from '../comun/decoradores/permiso.decorator';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
+import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { AlertasStockService } from './alertas/alertas-stock.service';
 import { ActualizarProductoDto } from './dto/actualizar-producto.dto';
@@ -69,41 +69,41 @@ export class InventarioController {
     private readonly alertas: AlertasStockService,
   ) {}
 
-  @Roles('encargada')
+  @Permiso('alertas.ver')
   @Get('alertas-stock/resumen')
   obtenerResumenAlertas(): Promise<ResumenAlertas> {
     return this.alertas.obtenerResumen();
   }
 
-  @Roles('encargada')
+  @Permiso('alertas.ver')
   @Get('alertas-stock')
   listarAlertas(@Query() filtro: ListarAlertasDto): Promise<AlertaStock[]> {
     return this.alertas.listarAlertas(filtro);
   }
 
-  @Roles('encargada')
+  @Permiso('productos.gestionar')
   @Patch('variantes/:id')
   actualizarVariante(
     @Param('id', VALIDAR_ID) id: number,
     @Body() solicitud: ActualizarVarianteDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<VarianteResumen | VarianteConCosto> {
-    return this.servicio.actualizarVariante(id, solicitud, usuario.rol);
+    return this.servicio.actualizarVariante(id, solicitud, usuario.permisos);
   }
 
-  @Roles('encargada', 'empacador')
+  @Permiso('productos.ver')
   @Get('categorias')
   listarCategorias(): Promise<CategoriaConConteo[]> {
     return this.servicio.listarCategorias();
   }
 
-  @Roles('encargada')
+  @Permiso('categorias.gestionar')
   @Post('categorias')
   crearCategoria(@Body() solicitud: CrearCategoriaDto): Promise<Categoria> {
     return this.servicio.crearCategoria(solicitud);
   }
 
-  @Roles('encargada')
+  @Permiso('categorias.gestionar')
   @Patch('categorias/:id')
   renombrarCategoria(
     @Param('id', VALIDAR_ID) id: number,
@@ -112,7 +112,7 @@ export class InventarioController {
     return this.servicio.renombrarCategoria(id, solicitud);
   }
 
-  @Roles('encargada')
+  @Permiso('categorias.gestionar')
   @Post('categorias/:id/mover-productos')
   @HttpCode(200)
   moverProductos(
@@ -122,54 +122,54 @@ export class InventarioController {
     return this.servicio.moverProductos(id, solicitud);
   }
 
-  @Roles('encargada')
+  @Permiso('categorias.gestionar')
   @Delete('categorias/:id')
   @HttpCode(204)
   eliminarCategoria(@Param('id', VALIDAR_ID) id: number): Promise<void> {
     return this.servicio.eliminarCategoria(id);
   }
 
-  @Roles('encargada', 'empacador')
+  @Permiso('productos.ver')
   @Get('productos')
   listarProductos(@Query() filtro: ListarProductosDto): Promise<ProductoResumen[]> {
     return this.servicio.listarProductos(filtro);
   }
 
-  @Roles('encargada', 'empacador')
+  @Permiso('productos.ver')
   @Get('productos/:id')
   obtenerProducto(
     @Param('id', VALIDAR_ID) id: number,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<ProductoDetalle | ProductoDetalleConCostos> {
-    return this.servicio.obtenerProducto(id, usuario.rol);
+    return this.servicio.obtenerProducto(id, usuario.permisos);
   }
 
-  @Roles('encargada')
+  @Permiso('productos.gestionar')
   @Post('productos')
   crearProducto(
     @Body() solicitud: CrearProductoDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<ProductoDetalle | ProductoDetalleConCostos> {
-    return this.servicio.crearProducto(solicitud, usuario.sub, usuario.rol);
+    return this.servicio.crearProducto(solicitud, usuario.sub, usuario.permisos);
   }
 
-  @Roles('encargada')
+  @Permiso('productos.gestionar')
   @Patch('productos/:id')
   actualizarProducto(
     @Param('id', VALIDAR_ID) id: number,
     @Body() solicitud: ActualizarProductoDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<ProductoDetalle | ProductoDetalleConCostos> {
-    return this.servicio.actualizarProducto(id, solicitud, usuario.rol);
+    return this.servicio.actualizarProducto(id, solicitud, usuario.permisos);
   }
 
-  @Roles('encargada', 'empacador')
+  @Permiso('ubicaciones.gestionar')
   @Get('ubicaciones')
   listarUbicaciones(): Promise<UbicacionConConteo[]> {
     return this.servicio.listarUbicaciones();
   }
 
-  @Roles('encargada', 'empacador')
+  @Permiso('ubicaciones.gestionar')
   @Put('productos/:id/ubicacion')
   asignarUbicacion(
     @Param('id', VALIDAR_ID) id: number,
@@ -178,13 +178,13 @@ export class InventarioController {
     return this.servicio.asignarUbicacion(id, solicitud);
   }
 
-  @Roles('encargada', 'empacador')
+  @Permiso('ubicaciones.gestionar')
   @Delete('productos/:id/ubicacion')
   quitarUbicacion(@Param('id', VALIDAR_ID) id: number): Promise<ProductoResumen> {
     return this.servicio.quitarUbicacion(id);
   }
 
-  @Roles('dueno', 'encargada')
+  @Permiso('movimientos.historial')
   @Get('productos/:id/movimientos')
   listarMovimientos(
     @Param('id', VALIDAR_ID) id: number,
@@ -193,23 +193,23 @@ export class InventarioController {
     return this.movimientos.listarHistorial(id, filtro);
   }
 
-  @Roles('encargada')
+  @Permiso('productos.gestionar')
   @Get('productos/:id/precios')
   listarPrecios(@Param('id', VALIDAR_ID) id: number): Promise<PrecioHistorial[]> {
     return this.servicio.listarPrecios(id);
   }
 
-  @Roles('encargada')
+  @Permiso('productos.gestionar')
   @Post('productos/:id/precios')
   programarPrecio(
     @Param('id', VALIDAR_ID) id: number,
     @Body() solicitud: ProgramarPrecioDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<PrecioHistorial> {
     return this.servicio.programarPrecio(id, solicitud, usuario.sub);
   }
 
-  @Roles('encargada')
+  @Permiso('productos.gestionar')
   @Delete('productos/:id/precios/:precioId')
   @HttpCode(204)
   cancelarPrecio(
@@ -219,7 +219,7 @@ export class InventarioController {
     return this.servicio.cancelarPrecio(id, precioId);
   }
 
-  @Roles('encargada')
+  @Permiso('productos.gestionar')
   @Post('productos/:id/fotos')
   @UseFilters(FiltroFotoDemasiadoGrande)
   @UseInterceptors(FileInterceptor('foto', { limits: { fileSize: TAMANO_MAXIMO_FOTO } }))
@@ -231,7 +231,7 @@ export class InventarioController {
     return this.fotos.subirFoto(id, archivo?.buffer, datos.varianteId);
   }
 
-  @Roles('encargada')
+  @Permiso('productos.gestionar')
   @Patch('productos/:id/fotos/:fotoId/principal')
   marcarFotoPrincipal(
     @Param('id', VALIDAR_ID) id: number,
@@ -240,7 +240,7 @@ export class InventarioController {
     return this.fotos.marcarPrincipal(id, fotoId);
   }
 
-  @Roles('encargada')
+  @Permiso('productos.gestionar')
   @Delete('productos/:id/fotos/:fotoId')
   @HttpCode(204)
   eliminarFoto(
@@ -250,29 +250,29 @@ export class InventarioController {
     return this.fotos.eliminarFoto(id, fotoId);
   }
 
-  @Roles('encargada')
+  @Permiso('movimientos.registrar')
   @Post('movimientos/entradas')
   registrarEntrada(
     @Body() solicitud: RegistrarEntradaDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<MovimientoRegistrado[]> {
     return this.movimientos.registrarEntrada(solicitud, usuario.sub);
   }
 
-  @Roles('encargada')
+  @Permiso('movimientos.registrar')
   @Post('movimientos/salidas')
   registrarSalida(
     @Body() solicitud: RegistrarSalidaDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<MovimientoRegistrado[]> {
     return this.movimientos.registrarSalida(solicitud, usuario.sub);
   }
 
-  @Roles('encargada')
+  @Permiso('movimientos.registrar')
   @Post('movimientos/ajustes')
   registrarAjuste(
     @Body() solicitud: RegistrarAjusteDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<MovimientoRegistrado[]> {
     return this.movimientos.registrarAjuste(solicitud, usuario.sub);
   }

@@ -1,7 +1,7 @@
 import type { Rol } from '@almacenity/tipos';
-import { SECCIONES, seccionesPorRol } from './secciones';
+import { SECCIONES, seccionesDeBarra, seccionesPorRol } from './secciones';
 
-const ESPERADAS: Record<Exclude<Rol, 'dueno'>, string[]> = {
+const ESPERADAS: Record<Exclude<Rol, 'dueno' | 'desarrollador'>, string[]> = {
   encargada: [
     '/productos',
     '/categorias',
@@ -38,6 +38,19 @@ describe('seccionesPorRol', function () {
     expect(new Set(rutas).size).toBe(16);
     expect(rutas).toEqual(
       SECCIONES.map(function (seccion) {
+        return seccion.ruta;
+      }),
+    );
+  });
+
+  it('el desarrollador recibe las mismas secciones y la misma barra que el dueño', function () {
+    expect(rutasDe('desarrollador')).toEqual(rutasDe('dueno'));
+    expect(
+      seccionesDeBarra('desarrollador').enBarra.map(function (seccion) {
+        return seccion.ruta;
+      }),
+    ).toEqual(
+      seccionesDeBarra('dueno').enBarra.map(function (seccion) {
         return seccion.ruta;
       }),
     );

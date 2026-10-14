@@ -1,7 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type {
-  CargaToken,
   DetallePedidoCliente,
   DetallePedidoEmpleado,
   FacturaEmpleado,
@@ -9,8 +8,9 @@ import type {
   PedidoCliente,
   PedidoConCliente,
 } from '@almacenity/tipos';
-import { Roles } from '../comun/decoradores/roles.decorator';
+import { Permiso } from '../comun/decoradores/permiso.decorator';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
+import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { LimitarPedidos, LimitarPedidosEmpleado } from '../comun/limites/limites';
 import { CrearPedidoClienteDto } from './dto/crear-pedido-cliente.dto';
 import { CrearPedidoPorClienteDto } from './dto/crear-pedido-por-cliente.dto';
@@ -31,12 +31,12 @@ export class VentasController {
     private readonly facturas: FacturasService,
   ) {}
 
-  @Roles('cliente')
+  @Permiso('mis_pedidos.crear')
   @LimitarPedidos()
   @Post('pedidos')
   async crearPedido(
     @Body() solicitud: CrearPedidoClienteDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<PedidoCliente> {
     const resultado = await this.servicio.crearPedidoCliente(solicitud, usuario.sub);
@@ -46,12 +46,12 @@ export class VentasController {
     return resultado.pedido;
   }
 
-  @Roles('distribuidor', 'encargada')
+  @Permiso('pedidos.crear_por_cliente')
   @LimitarPedidosEmpleado()
   @Post('pedidos/por-cliente')
   async crearPedidoPorCliente(
     @Body() solicitud: CrearPedidoPorClienteDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<PedidoConCliente> {
     const resultado = await this.servicio.crearPedidoPorCliente(solicitud, usuario.sub);
@@ -61,76 +61,76 @@ export class VentasController {
     return resultado.pedido;
   }
 
-  @Roles('cliente')
+  @Permiso('mis_pedidos.ver')
   @Get('mis-pedidos')
   listarMisPedidos(
     @Query() filtro: ListarMisPedidosDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<PaginaMisPedidos> {
     return this.servicio.listarMisPedidos(filtro, usuario.sub);
   }
 
-  @Roles('cliente')
+  @Permiso('mis_pedidos.ver')
   @Get('mis-pedidos/:numero')
   obtenerMiPedido(
     @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<DetallePedidoCliente> {
     return this.servicio.obtenerMiPedido(numero, usuario.sub);
   }
 
-  @Roles('cliente')
+  @Permiso('mis_pedidos.gestionar')
   @Put('mis-pedidos/:numero')
   editarMiPedido(
     @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
     @Body() solicitud: EditarPedidoDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<DetallePedidoCliente> {
     return this.servicio.editarMiPedido(numero, solicitud, usuario.sub);
   }
 
-  @Roles('cliente')
+  @Permiso('mis_pedidos.gestionar')
   @Post('mis-pedidos/:numero/cancelar')
   @HttpCode(200)
   cancelarMiPedido(
     @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
     @Body() solicitud: CancelarMiPedidoDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<DetallePedidoCliente> {
     return this.servicio.cancelarMiPedido(numero, solicitud, usuario.sub);
   }
 
-  @Roles('distribuidor', 'encargada')
+  @Permiso('pedidos.ver_todos', 'pedidos.ver_propios')
   @Get('pedidos/:numero')
   obtenerPedido(
     @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<DetallePedidoEmpleado> {
-    return this.servicio.obtenerPedidoEmpleado(numero, usuario.sub, usuario.rol);
+    return this.servicio.obtenerPedidoEmpleado(numero, usuario.sub, usuario.permisos);
   }
 
-  @Roles('distribuidor', 'encargada')
+  @Permiso('pedidos.gestionar_todos', 'pedidos.gestionar_propios')
   @Put('pedidos/:numero')
   editarPedido(
     @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
     @Body() solicitud: EditarPedidoDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<DetallePedidoEmpleado> {
-    return this.servicio.editarPedidoEmpleado(numero, solicitud, usuario.sub, usuario.rol);
+    return this.servicio.editarPedidoEmpleado(numero, solicitud, usuario.sub, usuario.permisos);
   }
 
-  @Roles('distribuidor', 'encargada')
+  @Permiso('pedidos.gestionar_todos', 'pedidos.gestionar_propios')
   @Post('pedidos/:numero/cancelar')
   @HttpCode(200)
   cancelarPedido(
     @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
     @Body() solicitud: CancelarPedidoDto,
-    @UsuarioActual() usuario: CargaToken,
+    @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<DetallePedidoEmpleado> {
-    return this.servicio.cancelarPedidoEmpleado(numero, solicitud, usuario.sub, usuario.rol);
+    return this.servicio.cancelarPedidoEmpleado(numero, solicitud, usuario.sub, usuario.permisos);
   }
 
-  @Roles('encargada')
+  @Permiso('facturas.emitir')
   @Post('pedidos/:numero/facturar')
   async facturarPedido(
     @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,

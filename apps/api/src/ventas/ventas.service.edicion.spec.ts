@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { SolicitudEditarPedido } from '@almacenity/tipos';
+import { PERMISOS_POR_ROL, type SolicitudEditarPedido } from '@almacenity/tipos';
 import { Prisma } from '../generated/prisma/client';
 import type {
   Transaccion,
@@ -197,47 +197,70 @@ describe('esEdicionIdentica', function () {
 });
 
 describe('verificarAcceso', function () {
+  const DISTRIBUIDOR_ACTOR: ActorPedido = {
+    tipo: 'empleado',
+    usuarioId: DISTRIBUIDOR,
+    permisos: PERMISOS_POR_ROL.distribuidor,
+  };
+
   it.each([
     ['un pedido inexistente', null, ACTOR_CLIENTE, NotFoundException],
     ['un pedido de otro cliente', bloqueado({ clienteId: 9 }), ACTOR_CLIENTE, NotFoundException],
     [
-      'un distribuidor con un pedido que no creó',
+      'un empleado sin el permiso sobre todos con un pedido que no creó',
       bloqueado({ creadoPorId: 99 }),
-      { tipo: 'empleado', usuarioId: DISTRIBUIDOR, rol: 'distribuidor' },
+      DISTRIBUIDOR_ACTOR,
       ForbiddenException,
     ],
   ] as const)('rechaza %s', function (_caso, fila, actor, Excepcion) {
     expect(function () {
-      verificarAcceso(fila, actor);
+      verificarAcceso(fila, actor, 'pedidos.gestionar_todos');
     }).toThrow(Excepcion);
   });
 
-  it('el distribuidor que lo creó, la encargada y el dueño pueden', function () {
+  it('quien lo creó y quien tiene el permiso sobre todos pueden', function () {
     const ajeno = bloqueado({ creadoPorId: 99 });
-    expect(
-      verificarAcceso(bloqueado(), {
-        tipo: 'empleado',
-        usuarioId: DISTRIBUIDOR,
-        rol: 'distribuidor',
-      }),
-    ).toEqual(bloqueado());
-    expect(verificarAcceso(ajeno, { tipo: 'empleado', usuarioId: 2, rol: 'encargada' })).toBe(
-      ajeno,
+    expect(verificarAcceso(bloqueado(), DISTRIBUIDOR_ACTOR, 'pedidos.gestionar_todos')).toEqual(
+      bloqueado(),
     );
-    expect(verificarAcceso(ajeno, { tipo: 'empleado', usuarioId: 1, rol: 'dueno' })).toBe(ajeno);
-    expect(verificarAcceso(bloqueado(), ACTOR_CLIENTE)).toEqual(bloqueado());
+    for (const rol of ['encargada', 'dueno', 'desarrollador'] as const) {
+      expect(
+        verificarAcceso(
+          ajeno,
+          { tipo: 'empleado', usuarioId: 2, permisos: PERMISOS_POR_ROL[rol] },
+          'pedidos.gestionar_todos',
+        ),
+      ).toBe(ajeno);
+    }
+    expect(verificarAcceso(bloqueado(), ACTOR_CLIENTE, 'pedidos.gestionar_todos')).toEqual(
+      bloqueado(),
+    );
+  });
+
+  it('el permiso que se exige es el de la operación: ver todos no basta para editar', function () {
+    const ajeno = bloqueado({ creadoPorId: 99 });
+    const soloVer: ActorPedido = {
+      tipo: 'empleado',
+      usuarioId: 7,
+      permisos: ['pedidos.ver_todos', 'pedidos.gestionar_propios'],
+    };
+
+    expect(verificarAcceso(ajeno, soloVer, 'pedidos.ver_todos')).toBe(ajeno);
+    expect(function () {
+      verificarAcceso(ajeno, soloVer, 'pedidos.gestionar_todos');
+    }).toThrow(ForbiddenException);
   });
 
   it('el 404 del cliente usa el mensaje de pedido inexistente y el 403 el de pedido ajeno', function () {
     expect(function () {
-      verificarAcceso(bloqueado({ clienteId: 9 }), ACTOR_CLIENTE);
+      verificarAcceso(bloqueado({ clienteId: 9 }), ACTOR_CLIENTE, 'pedidos.gestionar_todos');
     }).toThrow(MENSAJE_PEDIDO_INEXISTENTE);
     expect(function () {
-      verificarAcceso(bloqueado({ creadoPorId: 99 }), {
-        tipo: 'empleado',
-        usuarioId: DISTRIBUIDOR,
-        rol: 'distribuidor',
-      });
+      verificarAcceso(
+        bloqueado({ creadoPorId: 99 }),
+        DISTRIBUIDOR_ACTOR,
+        'pedidos.gestionar_todos',
+      );
     }).toThrow(MENSAJE_PEDIDO_AJENO);
   });
 });
@@ -432,7 +455,10 @@ describe('VentasService: edición y cancelación', function () {
       repositorio.bloquearPedido.mockResolvedValue(bloqueado({ creadoPorId: 99 }));
 
       await expect(
-        editar({}, { tipo: 'empleado', usuarioId: DISTRIBUIDOR, rol: 'distribuidor' }),
+        editar(
+          {},
+          { tipo: 'empleado', usuarioId: DISTRIBUIDOR, permisos: PERMISOS_POR_ROL.distribuidor },
+        ),
       ).rejects.toThrow(new ForbiddenException(MENSAJE_PEDIDO_AJENO));
     });
   });
@@ -453,7 +479,11 @@ describe('VentasService: edición y cancelación', function () {
       'un empleado sin motivo válido (%j) recibe 400 sin abrir la transacción',
       async function (motivo) {
         await expect(
-          cancelar(motivo, { tipo: 'empleado', usuarioId: 2, rol: 'encargada' }),
+          cancelar(motivo, {
+            tipo: 'empleado',
+            usuarioId: 2,
+            permisos: PERMISOS_POR_ROL.encargada,
+          }),
         ).rejects.toThrow(new BadRequestException(MENSAJE_MOTIVO_OBLIGATORIO));
         expect(repositorio.enTransaccion).not.toHaveBeenCalled();
       },
@@ -470,7 +500,11 @@ describe('VentasService: edición y cancelación', function () {
     });
 
     it('la encargada cancela con motivo recortado', async function () {
-      await cancelar('  Cliente desistió ', { tipo: 'empleado', usuarioId: 2, rol: 'encargada' });
+      await cancelar('  Cliente desistió ', {
+        tipo: 'empleado',
+        usuarioId: 2,
+        permisos: PERMISOS_POR_ROL.encargada,
+      });
 
       expect(repositorio.cancelarPedido.mock.calls[0][2]).toMatchObject({
         motivo: 'Cliente desistió',

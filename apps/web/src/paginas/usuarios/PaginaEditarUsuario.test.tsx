@@ -119,6 +119,24 @@ describe('PaginaEditarUsuario', function () {
     expect(opciones).toEqual(['Dueño', 'Encargada', 'Empacador', 'Distribuidor']);
   });
 
+  it('muestra Desarrollador en un usuario que ya lo es', async function () {
+    obtenerUsuarioSimulado.mockResolvedValue(
+      crearUsuario({ id: 7, nombre: 'Desarrollador', rol: 'desarrollador' }),
+    );
+    renderizar(7);
+    expect(await screen.findByLabelText('Rol')).toHaveValue('desarrollador');
+  });
+
+  it('el desarrollador puede elegir Desarrollador para un empleado', async function () {
+    renderizar(
+      5,
+      crearSesion({ usuario: { id: 2, nombre: 'Desarrollador', rol: 'desarrollador' } }),
+    );
+    const selector = await screen.findByLabelText('Rol');
+
+    expect(within(selector).getByRole('option', { name: 'Desarrollador' })).toBeInTheDocument();
+  });
+
   it('el propio dueño no puede cambiar su rol ni desactivarse', async function () {
     obtenerUsuarioSimulado.mockResolvedValue(
       crearUsuario({ id: 1, nombre: 'Dueño', rol: 'dueno' }),

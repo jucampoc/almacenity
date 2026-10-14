@@ -1,4 +1,11 @@
-export const ROLES = ['dueno', 'encargada', 'empacador', 'distribuidor', 'cliente'] as const;
+export const ROLES = [
+  'desarrollador',
+  'dueno',
+  'encargada',
+  'empacador',
+  'distribuidor',
+  'cliente',
+] as const;
 
 export const MENSAJE_TELEFONO_CON_CUENTA = 'Este teléfono ya tiene una cuenta. Inicia sesión.';
 
@@ -13,6 +20,10 @@ export interface UsuarioSesion {
   id: number;
   nombre: string;
   rol: Rol;
+}
+
+export interface PerfilUsuario extends UsuarioSesion {
+  permisos: string[];
 }
 
 export interface CargaToken {

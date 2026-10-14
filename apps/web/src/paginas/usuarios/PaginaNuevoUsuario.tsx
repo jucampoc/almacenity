@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ROLES, type Rol, type SolicitudCrearUsuario } from '@almacenity/tipos';
+import type { Rol, SolicitudCrearUsuario } from '@almacenity/tipos';
 import { clavesUsuarios, crearUsuario } from '../../api/usuarios';
 import { CampoSelector } from '../../componentes/formulario/CampoSelector';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
@@ -11,11 +11,14 @@ import {
   CLASES_BOTON_SECUNDARIO,
 } from '../../componentes/formulario/estilos';
 import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
+import { rolesAsignables } from '../../sesion/rolesAsignables';
+import { useSesion } from '../../sesion/useSesion';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 
 export function PaginaNuevoUsuario() {
   const clienteConsultas = useQueryClient();
   const navegar = useNavigate();
+  const sesion = useSesion();
   const [nombre, asignarNombre] = useState('');
   const [telefono, asignarTelefono] = useState('');
   const [correo, asignarCorreo] = useState('');
@@ -113,7 +116,7 @@ export function PaginaNuevoUsuario() {
           }}
         >
           <option value="">Selecciona un rol</option>
-          {ROLES.map(function (opcion) {
+          {rolesAsignables(sesion.usuario?.rol).map(function (opcion) {
             return (
               <option key={opcion} value={opcion}>
                 {ETIQUETAS_ROL[opcion]}

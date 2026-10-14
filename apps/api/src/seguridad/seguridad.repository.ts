@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { FiltroUsuarios } from '@almacenity/tipos';
+import type { AjustePermisoUsuario, FiltroUsuarios } from '@almacenity/tipos';
 import { Prisma, Rol, Usuario } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -12,6 +12,13 @@ export interface DatosNuevoUsuario {
 }
 
 export type Transaccion = Prisma.TransactionClient;
+
+export interface UsuarioVigente {
+  id: number;
+  nombre: string;
+  rol: Rol;
+  ajustes: AjustePermisoUsuario[];
+}
 
 export interface DatosNuevoCliente {
   usuarioId: number;
@@ -47,11 +54,22 @@ export class SeguridadRepository {
     return this.prisma.usuario.findUnique({ where: { id } });
   }
 
-  buscarUsuarioVigente(id: number): Promise<Pick<Usuario, 'id' | 'nombre' | 'rol'> | null> {
-    return this.prisma.usuario.findFirst({
-      where: { id, activo: true },
-      select: { id: true, nombre: true, rol: true },
-    });
+  async buscarUsuarioVigente(id: number): Promise<UsuarioVigente | null> {
+    const filas = await this.prisma.$queryRaw<UsuarioVigente[]>`
+      SELECT
+        u.id,
+        u.nombre,
+        u.rol,
+        COALESCE(
+          json_agg(json_build_object('permiso', p.permiso, 'tipo', p.tipo))
+            FILTER (WHERE p.id IS NOT NULL),
+          '[]'::json
+        ) AS ajustes
+      FROM usuarios u
+      LEFT JOIN usuario_permisos p ON p.usuario_id = u.id
+      WHERE u.id = ${id} AND u.activo
+      GROUP BY u.id`;
+    return filas[0] ?? null;
   }
 
   buscarUsuarioPorCorreo(correo: string): Promise<Usuario | null> {
@@ -100,6 +118,10 @@ export class SeguridadRepository {
 
   contarDuenosActivos(): Promise<number> {
     return this.prisma.usuario.count({ where: { rol: Rol.dueno, activo: true } });
+  }
+
+  contarDesarrolladoresActivos(): Promise<number> {
+    return this.prisma.usuario.count({ where: { rol: Rol.desarrollador, activo: true } });
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {

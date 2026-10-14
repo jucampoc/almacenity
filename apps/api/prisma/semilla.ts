@@ -144,6 +144,34 @@ function leerVariable(nombre: string): string {
   return valor;
 }
 
+interface DatosDesarrollador extends DatosUsuario {
+  contrasena: string;
+}
+
+const VARIABLES_DESARROLLADOR = [
+  'SEMILLA_DESARROLLADOR_NOMBRE',
+  'SEMILLA_DESARROLLADOR_TELEFONO',
+  'SEMILLA_DESARROLLADOR_CONTRASENA',
+];
+
+function leerDesarrollador(): DatosDesarrollador | null {
+  const faltantes = VARIABLES_DESARROLLADOR.filter(function (nombre) {
+    return !process.env[nombre];
+  });
+  if (faltantes.length > 0) {
+    console.warn(
+      `No se crea el usuario desarrollador: faltan ${faltantes.join(', ')} en apps/api/.env (ver apps/api/.env.example).`,
+    );
+    return null;
+  }
+  return {
+    nombre: process.env.SEMILLA_DESARROLLADOR_NOMBRE as string,
+    telefono: process.env.SEMILLA_DESARROLLADOR_TELEFONO as string,
+    contrasena: process.env.SEMILLA_DESARROLLADOR_CONTRASENA as string,
+    rol: Rol.desarrollador,
+  };
+}
+
 async function sembrarUsuarios(
   tx: Prisma.TransactionClient,
   usuarios: DatosUsuario[],
@@ -297,12 +325,17 @@ async function sembrar() {
     rol: Rol.dueno,
   };
   const contrasena = leerVariable('SEMILLA_DUENO_CONTRASENA');
+  const desarrollador = leerDesarrollador();
   const usuarios = [dueno, ...USUARIOS_PRUEBA];
   const hashes = await Promise.all(
     usuarios.map(function () {
       return hash(contrasena, COSTO_HASH);
     }),
   );
+  if (desarrollador) {
+    usuarios.push(desarrollador);
+    hashes.push(await hash(desarrollador.contrasena, COSTO_HASH));
+  }
 
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: leerVariable('DATABASE_URL') }),

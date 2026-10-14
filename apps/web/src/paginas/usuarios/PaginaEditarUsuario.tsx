@@ -1,12 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
-import {
-  ROLES,
-  type Rol,
-  type SolicitudActualizarUsuario,
-  type UsuarioResumen,
-} from '@almacenity/tipos';
+import type { Rol, SolicitudActualizarUsuario, UsuarioResumen } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import {
   actualizarUsuario,
@@ -22,13 +17,10 @@ import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
+import { rolesAsignables } from '../../sesion/rolesAsignables';
 import { useSesion } from '../../sesion/useSesion';
 import { calcularCambios } from '../../utilidades/cambios';
 import { useDesactivacionConfirmada } from '../../utilidades/useDesactivacionConfirmada';
-
-const ROLES_EMPLEADO = ROLES.filter(function (rol) {
-  return rol !== 'cliente';
-});
 
 interface PropiedadesFormulario {
   usuario: UsuarioResumen;
@@ -136,13 +128,17 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
             asignarRol(evento.target.value as Rol);
           }}
         >
-          {ROLES_EMPLEADO.map(function (opcion) {
-            return (
-              <option key={opcion} value={opcion}>
-                {ETIQUETAS_ROL[opcion]}
-              </option>
-            );
-          })}
+          {rolesAsignables(sesion.usuario?.rol, usuario.rol)
+            .filter(function (opcion) {
+              return opcion !== 'cliente';
+            })
+            .map(function (opcion) {
+              return (
+                <option key={opcion} value={opcion}>
+                  {ETIQUETAS_ROL[opcion]}
+                </option>
+              );
+            })}
         </CampoSelector>
       )}
       <label className="flex items-center gap-2 text-texto">

@@ -5,7 +5,7 @@ import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
 import { AutenticacionGuard } from '../comun/guards/autenticacion.guard';
 import { GuardLimites } from '../comun/limites/guard-limites';
 import { LimitesModule } from '../comun/limites/limites.module';
-import { RolesGuard } from '../comun/guards/roles.guard';
+import { PermisosGuard } from '../comun/guards/permisos.guard';
 import { SeguridadController } from './seguridad.controller';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
@@ -31,7 +31,7 @@ import { SeguridadService } from './seguridad.service';
     SeguridadRepository,
     { provide: APP_GUARD, useClass: GuardLimites },
     { provide: APP_GUARD, useClass: AutenticacionGuard },
-    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: PermisosGuard },
   ],
   exports: [SeguridadService],
 })

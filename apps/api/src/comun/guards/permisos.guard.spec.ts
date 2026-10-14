@@ -1,0 +1,94 @@
+import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import type { Permiso as CodigoPermiso } from '@almacenity/tipos';
+import { Permiso } from '../decoradores/permiso.decorator';
+import { Publico } from '../decoradores/publico.decorator';
+import type { UsuarioAutenticado } from '../tipos/solicitud-autenticada';
+import { PermisosGuard } from './permisos.guard';
+
+class ControladorPrueba {
+  sinPermiso(this: void) {}
+
+  @Permiso('categorias.gestionar')
+  conPermiso(this: void) {}
+
+  @Permiso('pedidos.ver_todos', 'pedidos.ver_propios')
+  conAlternativas(this: void) {}
+
+  @Publico()
+  @Permiso('categorias.gestionar')
+  publico(this: void) {}
+}
+
+function crearContexto(manejador: () => void, permisos: CodigoPermiso[] | null): ExecutionContext {
+  const usuario: UsuarioAutenticado | undefined = permisos
+    ? { sub: 1, nombre: 'Usuario', rol: 'dueno', permisos }
+    : undefined;
+  return {
+    getHandler: function () {
+      return manejador;
+    },
+    getClass: function () {
+      return ControladorPrueba;
+    },
+    switchToHttp: function () {
+      return {
+        getRequest: function () {
+          return { usuario };
+        },
+      };
+    },
+  } as unknown as ExecutionContext;
+}
+
+describe('PermisosGuard', function () {
+  let guard: PermisosGuard;
+  const ERROR = new ForbiddenException('No tienes permiso para realizar esta acción');
+
+  beforeEach(function () {
+    guard = new PermisosGuard(new Reflector());
+  });
+
+  it('deja pasar cuando la ruta no exige permiso', function () {
+    expect(guard.canActivate(crearContexto(ControladorPrueba.prototype.sinPermiso, []))).toBe(true);
+  });
+
+  it('deja pasar a quien tiene el permiso', function () {
+    expect(
+      guard.canActivate(
+        crearContexto(ControladorPrueba.prototype.conPermiso, ['categorias.gestionar']),
+      ),
+    ).toBe(true);
+  });
+
+  it('responde 403 a quien no tiene el permiso, sin importar su rol', function () {
+    expect(function () {
+      guard.canActivate(
+        crearContexto(ControladorPrueba.prototype.conPermiso, ['usuarios.gestionar']),
+      );
+    }).toThrow(ERROR);
+  });
+
+  it('con varios permisos basta tener uno', function () {
+    expect(
+      guard.canActivate(
+        crearContexto(ControladorPrueba.prototype.conAlternativas, ['pedidos.ver_propios']),
+      ),
+    ).toBe(true);
+    expect(function () {
+      guard.canActivate(
+        crearContexto(ControladorPrueba.prototype.conAlternativas, ['pedidos.gestionar_todos']),
+      );
+    }).toThrow(ERROR);
+  });
+
+  it('responde 403 si no hay usuario en la solicitud', function () {
+    expect(function () {
+      guard.canActivate(crearContexto(ControladorPrueba.prototype.conPermiso, null));
+    }).toThrow(ERROR);
+  });
+
+  it('deja pasar una ruta pública', function () {
+    expect(guard.canActivate(crearContexto(ControladorPrueba.prototype.publico, null))).toBe(true);
+  });
+});

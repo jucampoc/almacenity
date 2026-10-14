@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
 import { crearUsuario } from '../../api/usuarios';
+import { crearSesion } from '../../pruebas/sesion';
+import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { PaginaNuevoUsuario } from './PaginaNuevoUsuario';
 
@@ -19,7 +21,9 @@ function ListaPrueba() {
   return <p>Lista con aviso: {estado?.aviso ?? 'ninguno'}</p>;
 }
 
-function renderizar() {
+const DUENO = { id: 1, nombre: 'Dueño', rol: 'dueno' as const };
+
+function renderizar(sesion: ValorSesion = crearSesion({ usuario: DUENO })) {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidar = vi.spyOn(clienteConsultas, 'invalidateQueries');
   const enrutador = createMemoryRouter(
@@ -31,7 +35,9 @@ function renderizar() {
   );
   render(
     <QueryClientProvider client={clienteConsultas}>
-      <RouterProvider router={enrutador} />
+      <ContextoSesion value={sesion}>
+        <RouterProvider router={enrutador} />
+      </ContextoSesion>
     </QueryClientProvider>,
   );
   return { enrutador, invalidar };
@@ -49,6 +55,16 @@ async function completarFormulario(rol: string) {
 describe('PaginaNuevoUsuario', function () {
   beforeEach(function () {
     crearUsuarioSimulado.mockReset();
+  });
+
+  it('solo el desarrollador puede elegir el rol Desarrollador', function () {
+    renderizar();
+    expect(screen.queryByRole('option', { name: 'Desarrollador' })).not.toBeInTheDocument();
+  });
+
+  it('el desarrollador ve la opción Desarrollador', function () {
+    renderizar(crearSesion({ usuario: { id: 2, nombre: 'Desarrollador', rol: 'desarrollador' } }));
+    expect(screen.getByRole('option', { name: 'Desarrollador' })).toBeInTheDocument();
   });
 
   it('muestra la dirección solo cuando el rol es cliente', async function () {

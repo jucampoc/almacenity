@@ -1,33 +1,45 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { compare, hash } from 'bcryptjs';
-import type {
-  CargaToken,
-  FiltroUsuarios,
-  RespuestaInicioSesion,
-  SolicitudActualizarUsuario,
-  SolicitudCrearUsuario,
-  SolicitudInicioSesion,
-  SolicitudRegistroCliente,
-  SolicitudRestablecerContrasena,
-  UsuarioResumen,
-  UsuarioSesion,
+import {
+  calcularPermisosEfectivos,
+  type CargaToken,
+  type FiltroUsuarios,
+  type PerfilUsuario,
+  type RespuestaInicioSesion,
+  type SolicitudActualizarUsuario,
+  type SolicitudCrearUsuario,
+  type SolicitudInicioSesion,
+  type SolicitudRegistroCliente,
+  type SolicitudRestablecerContrasena,
+  type UsuarioResumen,
 } from '@almacenity/tipos';
 import { MENSAJE_TELEFONO_CON_CUENTA } from '@almacenity/tipos';
 import { Rol, type Usuario } from '../generated/prisma/client';
 import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
+import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { SeguridadRepository } from './seguridad.repository';
 
 const HASH_SIMULADO = '$2b$10$mEAl1vy8yY9Yzadfaq944.kFrkIovhk/qCgDQTskVB722i/UCG.Ai';
 const MENSAJE_CREDENCIALES_INVALIDAS = 'Credenciales inválidas';
 const COSTO_HASH = 10;
+export const MENSAJE_SOLO_DESARROLLADOR =
+  'Solo un desarrollador puede crear o modificar usuarios desarrolladores';
+export const MENSAJE_ULTIMO_DESARROLLADOR = 'Debe quedar al menos un desarrollador activo';
+
+function exigirDesarrolladorSiAplica(actor: CargaToken, ...roles: Rol[]): void {
+  if (actor.rol !== Rol.desarrollador && roles.includes(Rol.desarrollador)) {
+    throw new ForbiddenException(MENSAJE_SOLO_DESARROLLADOR);
+  }
+}
 const MENSAJE_TELEFONO_REPETIDO = 'El teléfono ya está registrado';
 const MENSAJE_CORREO_REPETIDO = 'El correo ya está registrado';
 
@@ -137,17 +149,29 @@ export class SeguridadService {
     };
   }
 
-  async obtenerUsuarioVigente(id: number): Promise<CargaToken | null> {
+  async obtenerUsuarioVigente(id: number): Promise<UsuarioAutenticado | null> {
     const usuario = await this.repositorio.buscarUsuarioVigente(id);
-    return usuario ? { sub: usuario.id, nombre: usuario.nombre, rol: usuario.rol } : null;
+    return usuario
+      ? {
+          sub: usuario.id,
+          nombre: usuario.nombre,
+          rol: usuario.rol,
+          permisos: calcularPermisosEfectivos(usuario.rol, usuario.ajustes),
+        }
+      : null;
   }
 
-  async obtenerPerfil(id: number): Promise<UsuarioSesion> {
+  async obtenerPerfil(id: number): Promise<PerfilUsuario> {
     const vigente = await this.obtenerUsuarioVigente(id);
     if (!vigente) {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
-    return { id: vigente.sub, nombre: vigente.nombre, rol: vigente.rol };
+    return {
+      id: vigente.sub,
+      nombre: vigente.nombre,
+      rol: vigente.rol,
+      permisos: vigente.permisos,
+    };
   }
 
   async listarUsuarios(filtro: FiltroUsuarios): Promise<UsuarioResumen[]> {
@@ -159,7 +183,8 @@ export class SeguridadService {
     return aResumen(await this.obtenerUsuarioExistente(id));
   }
 
-  async crearUsuario(solicitud: SolicitudCrearUsuario): Promise<UsuarioResumen> {
+  async crearUsuario(solicitud: SolicitudCrearUsuario, actor: CargaToken): Promise<UsuarioResumen> {
+    exigirDesarrolladorSiAplica(actor, solicitud.rol);
     const correo = solicitud.correo ? normalizarCorreo(solicitud.correo) : null;
     await this.verificarTelefonoDisponible(solicitud.telefono);
     if (correo) {
@@ -186,8 +211,11 @@ export class SeguridadService {
     actual: CargaToken,
   ): Promise<UsuarioResumen> {
     const usuario = await this.obtenerUsuarioExistente(id);
+    exigirDesarrolladorSiAplica(actual, usuario.rol, ...(solicitud.rol ? [solicitud.rol] : []));
     const desactiva = solicitud.activo === false;
     const quitaRolDueno = solicitud.rol !== undefined && solicitud.rol !== 'dueno';
+    const quitaRolDesarrollador =
+      solicitud.rol !== undefined && solicitud.rol !== Rol.desarrollador;
     const cambiaRol = solicitud.rol !== undefined && solicitud.rol !== usuario.rol;
     const correo =
       typeof solicitud.correo === 'string' ? normalizarCorreo(solicitud.correo) : solicitud.correo;
@@ -195,8 +223,11 @@ export class SeguridadService {
     if (id === actual.sub && desactiva) {
       throw new BadRequestException('No puedes desactivar tu propio usuario');
     }
-    if (id === actual.sub && quitaRolDueno) {
+    if (id === actual.sub && usuario.rol === 'dueno' && quitaRolDueno) {
       throw new BadRequestException('No puedes quitarte el rol de dueño');
+    }
+    if (id === actual.sub && usuario.rol === Rol.desarrollador && quitaRolDesarrollador) {
+      throw new BadRequestException('No puedes quitarte el rol de desarrollador');
     }
     if (cambiaRol && usuario.rol === 'cliente') {
       throw new BadRequestException(
@@ -212,6 +243,16 @@ export class SeguridadService {
       const duenosActivos = await this.repositorio.contarDuenosActivos();
       if (duenosActivos <= 1) {
         throw new BadRequestException('Debe quedar al menos un dueño activo');
+      }
+    }
+    if (
+      usuario.rol === Rol.desarrollador &&
+      usuario.activo &&
+      (desactiva || quitaRolDesarrollador)
+    ) {
+      const desarrolladoresActivos = await this.repositorio.contarDesarrolladoresActivos();
+      if (desarrolladoresActivos <= 1) {
+        throw new BadRequestException(MENSAJE_ULTIMO_DESARROLLADOR);
       }
     }
     if (correo) {
@@ -232,8 +273,10 @@ export class SeguridadService {
   async restablecerContrasena(
     id: number,
     solicitud: SolicitudRestablecerContrasena,
+    actor: CargaToken,
   ): Promise<void> {
-    await this.obtenerUsuarioExistente(id);
+    const usuario = await this.obtenerUsuarioExistente(id);
+    exigirDesarrolladorSiAplica(actor, usuario.rol);
     await this.repositorio.actualizarContrasena(id, await hash(solicitud.contrasena, COSTO_HASH));
   }
 

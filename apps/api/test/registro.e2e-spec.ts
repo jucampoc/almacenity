@@ -3,7 +3,11 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { hash } from 'bcryptjs';
-import type { RespuestaInicioSesion, UsuarioSesion } from '@almacenity/tipos';
+import {
+  PERMISOS_POR_ROL,
+  type PerfilUsuario,
+  type RespuestaInicioSesion,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
@@ -111,7 +115,10 @@ describe('Registro de clientes (e2e)', function () {
       .get('/api/seguridad/perfil')
       .set('Authorization', `Bearer ${sesion.tokenAcceso}`)
       .expect(200);
-    expect(perfil.body as UsuarioSesion).toEqual(sesion.usuario);
+    expect(perfil.body as PerfilUsuario).toEqual({
+      ...sesion.usuario,
+      permisos: [...PERMISOS_POR_ROL.cliente],
+    });
     const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: sesion.usuario.id } });
     expect(usuario.correo).toBe('nueva@correo.com');
     expect(usuario.rol).toBe('cliente');

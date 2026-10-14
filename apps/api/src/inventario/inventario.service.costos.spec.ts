@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import type { Rol } from '@almacenity/tipos';
+import { PERMISOS_POR_ROL, type Rol } from '@almacenity/tipos';
 import { Prisma } from '../generated/prisma/client';
 import { InventarioRepository, type ProductoConRelaciones } from './inventario.repository';
 import { InventarioService } from './inventario.service';
@@ -53,7 +53,7 @@ function clavesConCosto(valor: unknown): string[] {
   return [];
 }
 
-describe('InventarioService (costos según el rol)', function () {
+describe('InventarioService (costos según el permiso)', function () {
   let servicio: InventarioService;
   const repositorio = {
     buscarProductoPorId: jest.fn(),
@@ -74,7 +74,7 @@ describe('InventarioService (costos según el rol)', function () {
   });
 
   it('el detalle para el empacador no tiene ninguna clave de costo', async function () {
-    const producto = await servicio.obtenerProducto(7, 'empacador');
+    const producto = await servicio.obtenerProducto(7, PERMISOS_POR_ROL.empacador);
 
     expect(clavesConCosto(producto)).toEqual([]);
     for (const variante of producto.variantes) {
@@ -83,10 +83,10 @@ describe('InventarioService (costos según el rol)', function () {
     }
   });
 
-  it.each(['encargada', 'dueno'] as Rol[])(
+  it.each(['encargada', 'dueno', 'desarrollador'] as Rol[])(
     'el detalle para %s incluye el costo promedio de cada variante',
     async function (rol: Rol) {
-      const producto = await servicio.obtenerProducto(7, rol);
+      const producto = await servicio.obtenerProducto(7, PERMISOS_POR_ROL[rol]);
 
       expect(
         producto.variantes.map(function (variante) {
@@ -105,9 +105,26 @@ describe('InventarioService (costos según el rol)', function () {
   ] as [Rol, boolean][])(
     'actualizarVariante para %s incluye el costo: %s',
     async function (rol: Rol, conCosto: boolean) {
-      const variante = await servicio.actualizarVariante(8, { stockMinimo: 3 }, rol);
+      const variante = await servicio.actualizarVariante(
+        8,
+        { stockMinimo: 3 },
+        PERMISOS_POR_ROL[rol],
+      );
 
       expect('costoPromedio' in variante).toBe(conCosto);
     },
   );
+
+  it('el costo depende del permiso costos.ver y no del rol', async function () {
+    const empacadorConCostos = [...PERMISOS_POR_ROL.empacador, 'costos.ver'];
+    const encargadaSinCostos = PERMISOS_POR_ROL.encargada.filter(function (permiso) {
+      return permiso !== 'costos.ver';
+    });
+
+    const conCosto = await servicio.obtenerProducto(7, empacadorConCostos);
+    const sinCosto = await servicio.obtenerProducto(7, encargadaSinCostos);
+
+    expect(clavesConCosto(conCosto)).not.toEqual([]);
+    expect(clavesConCosto(sinCosto)).toEqual([]);
+  });
 });
