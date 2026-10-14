@@ -27,7 +27,7 @@ import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { PermisosService } from './permisos/permisos.service';
-import { SeguridadRepository } from './seguridad.repository';
+import { SeguridadRepository, type Transaccion } from './seguridad.repository';
 
 const HASH_SIMULADO = '$2b$10$mEAl1vy8yY9Yzadfaq944.kFrkIovhk/qCgDQTskVB722i/UCG.Ai';
 const MENSAJE_CREDENCIALES_INVALIDAS = 'Credenciales inválidas';
@@ -41,6 +41,67 @@ function exigirDesarrolladorSiAplica(actor: CargaToken, ...roles: Rol[]): void {
     throw new ForbiddenException(MENSAJE_SOLO_DESARROLLADOR);
   }
 }
+const MENSAJE_USUARIO_INEXISTENTE = 'El usuario no existe';
+
+interface EstadoUsuarioBloqueado {
+  id: number;
+  rol: Rol;
+  activo: boolean;
+}
+
+function validarActualizacion(
+  usuario: EstadoUsuarioBloqueado,
+  solicitud: SolicitudActualizarUsuario,
+  actor: CargaToken,
+): void {
+  exigirDesarrolladorSiAplica(actor, usuario.rol, ...(solicitud.rol ? [solicitud.rol] : []));
+  const cambiaRol = solicitud.rol !== undefined && solicitud.rol !== usuario.rol;
+  if (usuario.id === actor.sub && solicitud.activo === false) {
+    throw new BadRequestException('No puedes desactivar tu propio usuario');
+  }
+  if (usuario.id === actor.sub && usuario.rol === Rol.dueno && cambiaRol) {
+    throw new BadRequestException('No puedes quitarte el rol de dueño');
+  }
+  if (usuario.id === actor.sub && usuario.rol === Rol.desarrollador && cambiaRol) {
+    throw new BadRequestException('No puedes quitarte el rol de desarrollador');
+  }
+  if (cambiaRol && usuario.rol === Rol.cliente) {
+    throw new BadRequestException(
+      'Un cliente no puede cambiar a un rol de empleado. Crea un usuario nuevo.',
+    );
+  }
+  if (cambiaRol && solicitud.rol === Rol.cliente) {
+    throw new BadRequestException(
+      'Un empleado no puede convertirse en cliente. Crea un usuario nuevo.',
+    );
+  }
+}
+
+async function verificarUltimosActivos(
+  repositorio: SeguridadRepository,
+  tx: Transaccion,
+  usuario: EstadoUsuarioBloqueado,
+  solicitud: SolicitudActualizarUsuario,
+): Promise<void> {
+  if (!usuario.activo) {
+    return;
+  }
+  const sale =
+    solicitud.activo === false || (solicitud.rol !== undefined && solicitud.rol !== usuario.rol);
+  if (!sale) {
+    return;
+  }
+  if (usuario.rol === Rol.dueno && (await repositorio.contarDuenosActivos(tx)) <= 1) {
+    throw new BadRequestException('Debe quedar al menos un dueño activo');
+  }
+  if (
+    usuario.rol === Rol.desarrollador &&
+    (await repositorio.contarDesarrolladoresActivos(tx)) <= 1
+  ) {
+    throw new BadRequestException(MENSAJE_ULTIMO_DESARROLLADOR);
+  }
+}
+
 const MENSAJE_TELEFONO_REPETIDO = 'El teléfono ya está registrado';
 const MENSAJE_CORREO_REPETIDO = 'El correo ya está registrado';
 
@@ -212,74 +273,38 @@ export class SeguridadService {
     solicitud: SolicitudActualizarUsuario,
     actual: CargaToken,
   ): Promise<UsuarioResumen> {
-    const usuario = await this.obtenerUsuarioExistente(id);
-    exigirDesarrolladorSiAplica(actual, usuario.rol, ...(solicitud.rol ? [solicitud.rol] : []));
-    const desactiva = solicitud.activo === false;
-    const quitaRolDueno = solicitud.rol !== undefined && solicitud.rol !== 'dueno';
-    const quitaRolDesarrollador =
-      solicitud.rol !== undefined && solicitud.rol !== Rol.desarrollador;
-    const cambiaRol = solicitud.rol !== undefined && solicitud.rol !== usuario.rol;
     const correo =
       typeof solicitud.correo === 'string' ? normalizarCorreo(solicitud.correo) : solicitud.correo;
-
-    if (id === actual.sub && desactiva) {
-      throw new BadRequestException('No puedes desactivar tu propio usuario');
-    }
-    if (id === actual.sub && usuario.rol === 'dueno' && quitaRolDueno) {
-      throw new BadRequestException('No puedes quitarte el rol de dueño');
-    }
-    if (id === actual.sub && usuario.rol === Rol.desarrollador && quitaRolDesarrollador) {
-      throw new BadRequestException('No puedes quitarte el rol de desarrollador');
-    }
-    if (cambiaRol && usuario.rol === 'cliente') {
-      throw new BadRequestException(
-        'Un cliente no puede cambiar a un rol de empleado. Crea un usuario nuevo.',
-      );
-    }
-    if (cambiaRol && solicitud.rol === 'cliente') {
-      throw new BadRequestException(
-        'Un empleado no puede convertirse en cliente. Crea un usuario nuevo.',
-      );
-    }
-    if (usuario.rol === 'dueno' && usuario.activo && (desactiva || quitaRolDueno)) {
-      const duenosActivos = await this.repositorio.contarDuenosActivos();
-      if (duenosActivos <= 1) {
-        throw new BadRequestException('Debe quedar al menos un dueño activo');
-      }
-    }
-    if (
-      usuario.rol === Rol.desarrollador &&
-      usuario.activo &&
-      (desactiva || quitaRolDesarrollador)
-    ) {
-      const desarrolladoresActivos = await this.repositorio.contarDesarrolladoresActivos();
-      if (desarrolladoresActivos <= 1) {
-        throw new BadRequestException(MENSAJE_ULTIMO_DESARROLLADOR);
-      }
-    }
-    if (correo) {
-      await this.verificarCorreoDisponible(correo, id);
-    }
-
     const cambios = {
       nombre: solicitud.nombre,
       correo,
       rol: solicitud.rol,
       activo: solicitud.activo,
     };
+    const afectaRolesActivos = solicitud.rol !== undefined || solicitud.activo !== undefined;
     const repositorio = this.repositorio;
     const permisos = this.permisos;
+    const verificarCorreo = this.verificarCorreoDisponible.bind(this);
     const actualizado = await convertirConflicto(
-      cambiaRol
-        ? repositorio.enTransaccion(async function (tx) {
-            const anterior = await permisos.bloquearUsuario(tx, id);
-            const resultado = await repositorio.actualizarUsuario(id, cambios, tx);
-            if (anterior && anterior.rol !== resultado.rol) {
-              await permisos.limpiarAjustesPorCambioDeRol(tx, id, resultado.rol, actual.sub);
-            }
-            return resultado;
-          })
-        : repositorio.actualizarUsuario(id, cambios),
+      repositorio.enTransaccion(async function (tx) {
+        if (afectaRolesActivos) {
+          await repositorio.bloquearRolesActivos(tx);
+        }
+        const usuario = await permisos.bloquearUsuario(tx, id);
+        if (!usuario) {
+          throw new NotFoundException(MENSAJE_USUARIO_INEXISTENTE);
+        }
+        validarActualizacion(usuario, solicitud, actual);
+        await verificarUltimosActivos(repositorio, tx, usuario, solicitud);
+        if (correo) {
+          await verificarCorreo(correo, id);
+        }
+        const resultado = await repositorio.actualizarUsuario(id, cambios, tx);
+        if (solicitud.rol !== undefined && solicitud.rol !== usuario.rol) {
+          await permisos.limpiarAjustesPorCambioDeRol(tx, id, solicitud.rol, actual.sub);
+        }
+        return resultado;
+      }),
     );
     return aResumen(actualizado);
   }
@@ -297,7 +322,7 @@ export class SeguridadService {
   private async obtenerUsuarioExistente(id: number): Promise<Usuario> {
     const usuario = await this.repositorio.buscarUsuarioPorId(id);
     if (!usuario) {
-      throw new NotFoundException('El usuario no existe');
+      throw new NotFoundException(MENSAJE_USUARIO_INEXISTENTE);
     }
     return usuario;
   }

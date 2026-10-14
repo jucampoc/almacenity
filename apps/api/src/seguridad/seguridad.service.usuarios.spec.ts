@@ -67,6 +67,7 @@ describe('SeguridadService (usuarios)', function () {
     contarDuenosActivos: jest.fn(),
     contarDesarrolladoresActivos: jest.fn(),
     enTransaccion: jest.fn(),
+    bloquearRolesActivos: jest.fn(),
   };
   const TX = { soy: 'transaccion' };
   const orden: string[] = [];
@@ -87,6 +88,14 @@ describe('SeguridadService (usuarios)', function () {
       operacion: (tx: unknown) => Promise<unknown>,
     ) {
       return operacion(TX);
+    });
+    repositorio.bloquearRolesActivos.mockImplementation(function () {
+      orden.push('roles');
+      return Promise.resolve();
+    });
+    permisosSimulado.bloquearUsuario.mockImplementation(function (_tx: unknown, id: number) {
+      orden.push('bloquear');
+      return repositorio.buscarUsuarioPorId(id) as Promise<Usuario | null>;
     });
     permisosSimulado.limpiarAjustesPorCambioDeRol.mockImplementation(function () {
       orden.push('limpiar');
@@ -288,6 +297,7 @@ describe('SeguridadService (usuarios)', function () {
         expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
           5,
           expect.objectContaining({ rol, nombre: 'Nuevo nombre' }),
+          TX,
         );
       },
     );
@@ -301,6 +311,7 @@ describe('SeguridadService (usuarios)', function () {
       expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
         3,
         expect.objectContaining({ correo: 'otro@correo.co' }),
+        TX,
       );
     });
 
@@ -366,12 +377,16 @@ describe('SeguridadService (usuarios)', function () {
 
       await servicio.actualizarUsuario(2, { activo: false }, DUENO_ACTUAL);
 
-      expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(2, {
-        nombre: undefined,
-        correo: undefined,
-        rol: undefined,
-        activo: false,
-      });
+      expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
+        2,
+        {
+          nombre: undefined,
+          correo: undefined,
+          rol: undefined,
+          activo: false,
+        },
+        TX,
+      );
     });
 
     it('rechaza un correo que pertenece a otro usuario', async function () {
@@ -513,7 +528,7 @@ describe('SeguridadService (usuarios)', function () {
       repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, rolActual));
       permisosSimulado.bloquearUsuario.mockImplementation(function () {
         orden.push('bloquear');
-        return Promise.resolve({ id: 3, rol: rolActual });
+        return Promise.resolve({ id: 3, rol: rolActual, activo: true });
       });
       repositorio.actualizarUsuario.mockImplementation(function (
         id: number,
@@ -530,7 +545,7 @@ describe('SeguridadService (usuarios)', function () {
       await servicio.actualizarUsuario(3, { rol: 'empacador' }, DESARROLLADOR_ACTUAL);
 
       expect(repositorio.enTransaccion).toHaveBeenCalledTimes(1);
-      expect(orden).toEqual(['bloquear', 'actualizar', 'limpiar']);
+      expect(orden).toEqual(['roles', 'bloquear', 'actualizar', 'limpiar']);
       expect(permisosSimulado.bloquearUsuario).toHaveBeenCalledWith(TX, 3);
       expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
         3,
@@ -571,23 +586,27 @@ describe('SeguridadService (usuarios)', function () {
       );
     });
 
-    it.each([
-      ['sin rol en la solicitud', { nombre: 'Nuevo nombre' }],
-      ['con el mismo rol', { rol: 'encargada' as const }],
-    ])('%s no abre transacción ni limpia', async function (_caso, solicitud) {
+    it('una edición sin rol ni estado bloquea solo la fila y no limpia', async function () {
       prepararCambio('encargada');
 
-      await servicio.actualizarUsuario(3, solicitud, DESARROLLADOR_ACTUAL);
+      await servicio.actualizarUsuario(3, { nombre: 'Nuevo nombre' }, DESARROLLADOR_ACTUAL);
 
-      expect(repositorio.enTransaccion).not.toHaveBeenCalled();
-      expect(permisosSimulado.bloquearUsuario).not.toHaveBeenCalled();
+      expect(orden).toEqual(['bloquear', 'actualizar']);
       expect(permisosSimulado.limpiarAjustesPorCambioDeRol).not.toHaveBeenCalled();
-      expect(repositorio.actualizarUsuario).toHaveBeenCalledTimes(1);
+    });
+
+    it('con el mismo rol no limpia', async function () {
+      prepararCambio('encargada');
+
+      await servicio.actualizarUsuario(3, { rol: 'encargada' }, DESARROLLADOR_ACTUAL);
+
+      expect(orden).toEqual(['roles', 'bloquear', 'actualizar']);
+      expect(permisosSimulado.limpiarAjustesPorCambioDeRol).not.toHaveBeenCalled();
     });
 
     it('si el rol bloqueado ya es el nuevo, no limpia', async function () {
       prepararCambio('encargada');
-      permisosSimulado.bloquearUsuario.mockResolvedValue({ id: 3, rol: 'empacador' });
+      permisosSimulado.bloquearUsuario.mockResolvedValue({ id: 3, rol: 'empacador', activo: true });
 
       await servicio.actualizarUsuario(3, { rol: 'empacador' }, DESARROLLADOR_ACTUAL);
 
@@ -601,8 +620,92 @@ describe('SeguridadService (usuarios)', function () {
       await expect(
         servicio.actualizarUsuario(3, { rol: 'empacador' }, DESARROLLADOR_ACTUAL),
       ).rejects.toThrow('fallo');
-      expect(orden).toEqual(['bloquear', 'actualizar']);
+      expect(orden).toEqual(['roles', 'bloquear', 'actualizar']);
       expect(repositorio.enTransaccion).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('validaciones bajo bloqueo', function () {
+    function bloqueado(rol: Rol, activo = true, id = 3) {
+      permisosSimulado.bloquearUsuario.mockImplementation(function () {
+        orden.push('bloquear');
+        return Promise.resolve({ id, rol, activo });
+      });
+    }
+
+    it('usa el rol leído bajo bloqueo y no una lectura previa', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
+      bloqueado('desarrollador');
+
+      await expect(
+        servicio.actualizarUsuario(3, { rol: 'empacador' }, DUENO_ACTUAL),
+      ).rejects.toThrow(new ForbiddenException(MENSAJE_SOLO_DESARROLLADOR));
+      expect(repositorio.buscarUsuarioPorId).not.toHaveBeenCalled();
+      expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
+      expect(permisosSimulado.limpiarAjustesPorCambioDeRol).not.toHaveBeenCalled();
+    });
+
+    it('revalida la restricción de clientes con el rol bloqueado', async function () {
+      bloqueado('cliente');
+
+      await expect(
+        servicio.actualizarUsuario(3, { rol: 'encargada' }, DESARROLLADOR_ACTUAL),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Un cliente no puede cambiar a un rol de empleado. Crea un usuario nuevo.',
+        ),
+      );
+      expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
+    });
+
+    it('revalida la autoedición con el rol bloqueado', async function () {
+      bloqueado('dueno', true, 1);
+
+      await expect(
+        servicio.actualizarUsuario(1, { rol: 'encargada' }, DUENO_ACTUAL),
+      ).rejects.toThrow(new BadRequestException('No puedes quitarte el rol de dueño'));
+    });
+
+    it('toma el bloqueo de roles activos antes de la fila y cuenta dentro de la transacción', async function () {
+      bloqueado('dueno');
+      repositorio.contarDuenosActivos.mockImplementation(function () {
+        orden.push('contar');
+        return Promise.resolve(1);
+      });
+
+      await expect(
+        servicio.actualizarUsuario(3, { activo: false }, DESARROLLADOR_ACTUAL),
+      ).rejects.toThrow(new BadRequestException('Debe quedar al menos un dueño activo'));
+      expect(orden).toEqual(['roles', 'bloquear', 'contar']);
+      expect(repositorio.contarDuenosActivos).toHaveBeenCalledWith(TX);
+      expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
+    });
+
+    it('cuenta los desarrolladores dentro de la transacción', async function () {
+      bloqueado('desarrollador');
+      repositorio.contarDesarrolladoresActivos.mockResolvedValue(1);
+
+      await expect(
+        servicio.actualizarUsuario(3, { rol: 'dueno' }, DESARROLLADOR_ACTUAL),
+      ).rejects.toThrow(new BadRequestException(MENSAJE_ULTIMO_DESARROLLADOR));
+      expect(repositorio.contarDesarrolladoresActivos).toHaveBeenCalledWith(TX);
+    });
+
+    it('un dueño que ya está inactivo no cuenta como último activo', async function () {
+      bloqueado('dueno', false);
+
+      await servicio.actualizarUsuario(3, { rol: 'encargada' }, DESARROLLADOR_ACTUAL);
+
+      expect(repositorio.contarDuenosActivos).not.toHaveBeenCalled();
+      expect(repositorio.actualizarUsuario).toHaveBeenCalledTimes(1);
+    });
+
+    it('responde 404 si la fila bloqueada no existe', async function () {
+      permisosSimulado.bloquearUsuario.mockResolvedValue(null);
+
+      await expect(
+        servicio.actualizarUsuario(3, { rol: 'encargada' }, DESARROLLADOR_ACTUAL),
+      ).rejects.toThrow(new NotFoundException('El usuario no existe'));
     });
   });
 });

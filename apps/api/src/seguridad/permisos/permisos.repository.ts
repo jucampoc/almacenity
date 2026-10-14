@@ -50,6 +50,7 @@ export interface ConsultaHistorialPermisos {
 export interface UsuarioBloqueado {
   id: number;
   rol: Rol;
+  activo: boolean;
 }
 
 export interface DatosAjustePermiso {
@@ -112,7 +113,7 @@ export class PermisosRepository {
 
   async bloquearUsuario(tx: Transaccion, id: number): Promise<UsuarioBloqueado | null> {
     const filas = await tx.$queryRaw<UsuarioBloqueado[]>`
-      SELECT id, rol::text AS rol
+      SELECT id, rol::text AS rol, activo
       FROM usuarios
       WHERE id = ${id}
       FOR UPDATE`;

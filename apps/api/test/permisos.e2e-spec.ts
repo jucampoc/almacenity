@@ -1448,4 +1448,211 @@ describe('Permisos (e2e)', function () {
       }
     });
   });
+
+  describe('carreras al cambiar el rol', function () {
+    function patch(id: number, cuerpo: object, token = tokenDesarrollador) {
+      return llamar('patch', `/api/seguridad/usuarios/${id}`, token, cuerpo);
+    }
+
+    function enviar(peticion: request.Test): Promise<request.Response> {
+      return peticion.then(function (respuesta) {
+        return respuesta;
+      });
+    }
+
+    async function esperarBloqueo() {
+      for (let intento = 0; intento < 100; intento++) {
+        const filas = await prisma.$queryRaw<{ esperando: bigint }[]>`
+          SELECT count(*) AS esperando
+          FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+        if (Number(filas[0].esperando) > 0) {
+          return;
+        }
+        await new Promise(function (resolver) {
+          setTimeout(resolver, 50);
+        });
+      }
+      throw new Error('La petición nunca quedó esperando el bloqueo');
+    }
+
+    async function activosDe(rol: Rol, ids: number[]) {
+      return prisma.usuario.count({ where: { rol, activo: true, id: { in: ids } } });
+    }
+
+    it('revalida con el rol bloqueado: un dueño no puede cambiar a quien pasó a desarrollador mientras esperaba', async function () {
+      const idObjetivo = await crearUsuarioPrueba(
+        `${PREFIJO_TELEFONO}060`,
+        'encargada',
+        'Objetivo carrera e2e',
+      );
+      let enCurso: Promise<request.Response> | null = null;
+
+      await prisma.$transaction(
+        async function (tx) {
+          await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${idObjetivo} FOR UPDATE`;
+          await tx.usuario.update({ where: { id: idObjetivo }, data: { rol: 'desarrollador' } });
+          enCurso = enviar(patch(idObjetivo, { rol: 'empacador' }, tokenDueno));
+          await esperarBloqueo();
+        },
+        { timeout: 15000 },
+      );
+      const respuesta = await (enCurso as unknown as Promise<request.Response>);
+
+      expect(respuesta.status).toBe(403);
+      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SOLO_DESARROLLADOR);
+      const objetivo = await prisma.usuario.findUniqueOrThrow({ where: { id: idObjetivo } });
+      expect(objetivo.rol).toBe('desarrollador');
+      expect(await prisma.usuarioPermisoHistorial.count({ where: { usuarioId: idObjetivo } })).toBe(
+        0,
+      );
+      await prisma.usuario.update({ where: { id: idObjetivo }, data: { activo: false } });
+    });
+
+    it('dos cambios simultáneos no pueden dejar cero dueños activos ni cambios parciales', async function () {
+      const idA = await crearUsuarioPrueba(`${PREFIJO_TELEFONO}070`, 'dueno', 'Dueño A e2e');
+      const idB = await crearUsuarioPrueba(`${PREFIJO_TELEFONO}071`, 'dueno', 'Dueño B e2e');
+      const otros = await prisma.usuario.findMany({
+        where: { rol: 'dueno', activo: true, id: { notIn: [idA, idB] } },
+        select: { id: true },
+      });
+      const idsOtros = otros.map(function (usuario) {
+        return usuario.id;
+      });
+      await prisma.usuario.updateMany({ where: { id: { in: idsOtros } }, data: { activo: false } });
+      try {
+        for (let ronda = 0; ronda < 4; ronda++) {
+          await prisma.usuarioPermisoHistorial.deleteMany({ where: { usuarioId: idB } });
+          await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idB } });
+          await prisma.usuario.updateMany({
+            where: { id: { in: [idA, idB] } },
+            data: { rol: 'dueno', activo: true },
+          });
+          await ajustar(idB, 'usuarios.gestionar', 'quitado');
+
+          const respuestas = await Promise.all([
+            patch(idA, { activo: false }),
+            patch(idB, { rol: 'encargada' }),
+          ]);
+
+          expect(
+            respuestas
+              .map(function (respuesta) {
+                return respuesta.status;
+              })
+              .sort(),
+          ).toEqual([200, 400]);
+          const rechazada = respuestas.find(function (respuesta) {
+            return respuesta.status === 400;
+          });
+          expect((rechazada?.body as { message: string }).message).toBe(
+            'Debe quedar al menos un dueño activo',
+          );
+          expect(await activosDe('dueno', [idA, idB])).toBe(1);
+          const b = await prisma.usuario.findUniqueOrThrow({ where: { id: idB } });
+          const ajustesB = await prisma.usuarioPermiso.count({ where: { usuarioId: idB } });
+          const historialB = await prisma.usuarioPermisoHistorial.findMany({
+            where: { usuarioId: idB },
+          });
+          if (b.rol === 'encargada') {
+            expect(ajustesB).toBe(0);
+            expect(historialB).toEqual([
+              expect.objectContaining({
+                permiso: 'usuarios.gestionar',
+                accion: 'restablecer',
+                realizadoPorId: idDesarrollador,
+              }),
+            ]);
+            expect((await prisma.usuario.findUniqueOrThrow({ where: { id: idA } })).activo).toBe(
+              true,
+            );
+          } else {
+            expect(b.activo).toBe(true);
+            expect(ajustesB).toBe(1);
+            expect(historialB).toEqual([]);
+          }
+        }
+      } finally {
+        await prisma.usuario.updateMany({
+          where: { id: { in: idsOtros } },
+          data: { activo: true },
+        });
+        await prisma.usuario.updateMany({
+          where: { id: { in: [idA, idB] } },
+          data: { activo: false },
+        });
+      }
+    });
+
+    it('dos desarrolladores que se quitan mutuamente no dejan cero desarrolladores activos', async function () {
+      const idSegundo = await crearUsuarioPrueba(
+        `${PREFIJO_TELEFONO}080`,
+        'desarrollador',
+        'Segundo desarrollador carrera e2e',
+      );
+      const tokenSegundo = (await entrar(`${PREFIJO_TELEFONO}080`, CONTRASENA_PRUEBA)).tokenAcceso;
+      const otros = await prisma.usuario.findMany({
+        where: {
+          rol: 'desarrollador',
+          activo: true,
+          id: { notIn: [idDesarrollador, idSegundo] },
+        },
+        select: { id: true },
+      });
+      const idsOtros = otros.map(function (usuario) {
+        return usuario.id;
+      });
+      await prisma.usuario.updateMany({ where: { id: { in: idsOtros } }, data: { activo: false } });
+      try {
+        for (let ronda = 0; ronda < 4; ronda++) {
+          await prisma.usuario.updateMany({
+            where: { id: { in: [idDesarrollador, idSegundo] } },
+            data: { rol: 'desarrollador', activo: true },
+          });
+
+          const respuestas = await Promise.all([
+            patch(idSegundo, { activo: false }, tokenDesarrollador),
+            patch(idDesarrollador, { rol: 'dueno' }, tokenSegundo),
+          ]);
+
+          const estados = respuestas.map(function (respuesta) {
+            return respuesta.status;
+          });
+          expect(
+            estados.filter(function (estado) {
+              return estado === 200;
+            }),
+          ).toHaveLength(1);
+          expect(
+            estados.every(function (estado) {
+              return [200, 400, 401].includes(estado);
+            }),
+          ).toBe(true);
+          expect(await activosDe('desarrollador', [idDesarrollador, idSegundo])).toBe(1);
+          const primero = await prisma.usuario.findUniqueOrThrow({
+            where: { id: idDesarrollador },
+          });
+          const segundo = await prisma.usuario.findUniqueOrThrow({ where: { id: idSegundo } });
+          if (estados[0] === 200) {
+            expect(segundo.activo).toBe(false);
+            expect(primero).toMatchObject({ rol: 'desarrollador', activo: true });
+          } else {
+            expect(primero.rol).toBe('dueno');
+            expect(segundo).toMatchObject({ rol: 'desarrollador', activo: true });
+          }
+        }
+      } finally {
+        await prisma.usuario.update({
+          where: { id: idDesarrollador },
+          data: { rol: 'desarrollador', activo: true },
+        });
+        await prisma.usuario.update({ where: { id: idSegundo }, data: { activo: false } });
+        await prisma.usuario.updateMany({
+          where: { id: { in: idsOtros } },
+          data: { activo: true },
+        });
+        await prisma.usuarioPermisoHistorial.deleteMany({ where: { usuarioId: idDesarrollador } });
+      }
+    });
+  });
 });

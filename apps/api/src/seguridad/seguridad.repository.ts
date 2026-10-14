@@ -13,6 +13,8 @@ export interface DatosNuevoUsuario {
 
 export type Transaccion = Prisma.TransactionClient;
 
+const CLAVE_BLOQUEO_ROLES_ACTIVOS = 'usuarios.roles_activos';
+
 export interface UsuarioVigente {
   id: number;
   nombre: string;
@@ -120,12 +122,16 @@ export class SeguridadRepository {
     return this.prisma.usuario.update({ where: { id }, data: { contrasenaHash } });
   }
 
-  contarDuenosActivos(): Promise<number> {
-    return this.prisma.usuario.count({ where: { rol: Rol.dueno, activo: true } });
+  contarDuenosActivos(tx: Transaccion = this.prisma): Promise<number> {
+    return tx.usuario.count({ where: { rol: Rol.dueno, activo: true } });
   }
 
-  contarDesarrolladoresActivos(): Promise<number> {
-    return this.prisma.usuario.count({ where: { rol: Rol.desarrollador, activo: true } });
+  contarDesarrolladoresActivos(tx: Transaccion = this.prisma): Promise<number> {
+    return tx.usuario.count({ where: { rol: Rol.desarrollador, activo: true } });
+  }
+
+  async bloquearRolesActivos(tx: Transaccion): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${CLAVE_BLOQUEO_ROLES_ACTIVOS}, 0))`;
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
