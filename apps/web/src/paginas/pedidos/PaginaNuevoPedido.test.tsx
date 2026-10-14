@@ -485,6 +485,10 @@ describe('PaginaNuevoPedido', function () {
         'href',
         '/pedidos',
       );
+      expect(screen.getByRole('link', { name: 'Ver pedido' })).toHaveAttribute(
+        'href',
+        '/pedidos/12',
+      );
       invalidar.mockRestore();
 
       await usuario.click(screen.getByRole('button', { name: 'Crear otro pedido' }));

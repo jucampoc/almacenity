@@ -5,12 +5,15 @@ import type {
   FormaPago,
 } from '@almacenity/tipos';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Calendar, CircleX, PackageX, ShoppingCart } from 'lucide-react';
+import { ArrowLeft, Calendar, CircleX, PackageX, Pencil, ShoppingCart } from 'lucide-react';
 import { Link, useLocation, useParams } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
-import { clavesVentas, obtenerMiPedido } from '../../api/ventas';
+import { cancelarMiPedido, clavesVentas, editarMiPedido, obtenerMiPedido } from '../../api/ventas';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
+import {
+  CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_SECUNDARIO,
+} from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { nombreLineaCarrito } from '../../carrito/lineas';
@@ -21,7 +24,12 @@ import {
   type EstadoPaso,
 } from '../../pedidos/estados';
 import { useVolverAPedir } from '../../pedidos/useVolverAPedir';
-import { formatearFecha } from '../../utilidades/fechas';
+import { formatearFecha, formatearFechaHora } from '../../utilidades/fechas';
+import { useGestionPedido } from '../../pedidos/useGestionPedido';
+import { ErroresApi } from '../../componentes/formulario/ErroresApi';
+import { AvisoGestionPedido } from '../../componentes/pedidos/AvisoGestionPedido';
+import { ConfirmarCancelacion } from '../../componentes/pedidos/ConfirmarCancelacion';
+import { FormularioEdicionPedido } from '../../componentes/pedidos/FormularioEdicionPedido';
 import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { RUTA_MIS_PEDIDOS, leerBusquedaMisPedidos } from './navegacion';
@@ -162,8 +170,34 @@ function LineasDelPedido({ pedido }: { pedido: DetallePedidoCliente }) {
   );
 }
 
+function AvisoCancelado({ pedido }: { pedido: DetallePedidoCliente }) {
+  const cancelacion = pedido.cancelacion;
+  return (
+    <div
+      role="status"
+      className="flex gap-2 rounded-md bg-error-suave px-4 py-3 text-cuerpo text-error-texto"
+    >
+      <CircleX size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <div className="flex flex-col gap-1">
+        <p className="font-semibold">Este pedido fue cancelado</p>
+        {cancelacion && (
+          <p>
+            {cancelacion.canceladoPor === 'cliente'
+              ? 'Cancelado por ti'
+              : 'Cancelado por la bodega'}{' '}
+            el {formatearFechaHora(cancelacion.fecha)}
+          </p>
+        )}
+        {cancelacion?.motivo && <p>Motivo: {cancelacion.motivo}</p>}
+      </div>
+    </div>
+  );
+}
+
 function DetalleDelPedido({ pedido }: { pedido: DetallePedidoCliente }) {
   const { volverAPedir, agregando } = useVolverAPedir();
+  const gestion = useGestionPedido<DetallePedidoCliente>(clavesVentas.miPedido(pedido.numero));
+  const pendiente = pedido.estado === 'pendiente';
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -175,30 +209,64 @@ function DetalleDelPedido({ pedido }: { pedido: DetallePedidoCliente }) {
           <EtiquetaEstadoPedido estado={pedido.estado} />
         </div>
       </div>
+      <AvisoGestionPedido aviso={gestion.aviso} />
+      <ErroresApi error={gestion.error} />
       {pedido.estado === 'cancelado' ? (
-        <p
-          role="status"
-          className="flex items-center gap-2 rounded-md bg-error-suave px-4 py-3 text-cuerpo text-error-texto"
-        >
-          <CircleX size={TAMANO_ICONO.control} className="shrink-0" aria-hidden="true" />
-          Este pedido fue cancelado
-        </p>
+        <AvisoCancelado pedido={pedido} />
       ) : (
         <LineaTiempo estado={pedido.estado} />
       )}
-      <LineasDelPedido pedido={pedido} />
-      <SeccionFactura factura={pedido.factura} />
-      <button
-        type="button"
-        disabled={agregando}
-        onClick={function () {
-          void volverAPedir(pedido);
-        }}
-        className={CLASES_BOTON_PRINCIPAL}
-      >
-        <ShoppingCart size={TAMANO_ICONO.control} aria-hidden="true" />
-        {agregando ? 'Agregando…' : 'Volver a pedir'}
-      </button>
+      {gestion.editando && pendiente ? (
+        <FormularioEdicionPedido
+          pedido={pedido}
+          guardar={function (solicitud) {
+            return editarMiPedido(pedido.numero, solicitud);
+          }}
+          alGuardar={gestion.alGuardar}
+          alConflictoVersion={gestion.alConflictoVersion}
+          alConflictoEstado={gestion.alConflictoEstado}
+          alCerrar={gestion.cerrarEdicion}
+        />
+      ) : (
+        <>
+          <LineasDelPedido pedido={pedido} />
+          <SeccionFactura factura={pedido.factura} />
+          {pendiente ? (
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              <button type="button" onClick={gestion.editar} className={CLASES_BOTON_SECUNDARIO}>
+                <Pencil size={TAMANO_ICONO.control} aria-hidden="true" />
+                Editar pedido
+              </button>
+              <ConfirmarCancelacion
+                motivoObligatorio={false}
+                alConfirmar={function (motivo) {
+                  return gestion.cancelar(function () {
+                    return cancelarMiPedido(pedido.numero, {
+                      ...(motivo ? { motivo } : {}),
+                      versionEsperada: pedido.version,
+                    });
+                  });
+                }}
+              />
+            </div>
+          ) : (
+            <p className="text-cuerpo-pequeno text-texto-suave">
+              Este pedido ya no se puede modificar.
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={agregando}
+            onClick={function () {
+              void volverAPedir(pedido);
+            }}
+            className={CLASES_BOTON_PRINCIPAL}
+          >
+            <ShoppingCart size={TAMANO_ICONO.control} aria-hidden="true" />
+            {agregando ? 'Agregando…' : 'Volver a pedir'}
+          </button>
+        </>
+      )}
     </>
   );
 }

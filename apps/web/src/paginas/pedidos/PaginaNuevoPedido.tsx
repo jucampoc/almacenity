@@ -4,14 +4,7 @@ import { CircleCheck, ClipboardList } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { clavesVentas, crearPedidoPorCliente } from '../../api/ventas';
-import {
-  agregarLinea,
-  cambiarCantidadLinea,
-  nombreLineaCarrito,
-  quitarLinea,
-  type DatosLineaCarrito,
-  type LineaCarrito,
-} from '../../carrito/lineas';
+import { nombreLineaCarrito } from '../../carrito/lineas';
 import { DescarteBorrador } from '../../componentes/formulario/DescarteBorrador';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
@@ -38,26 +31,15 @@ import {
   leerBorradorPedido,
 } from './nuevo/borrador';
 import { PasoCliente } from './nuevo/PasoCliente';
-import {
-  aplicarConflicto,
-  idLineaPedido,
-  RUTA_PEDIDOS,
-  type ResultadoAgregarLinea,
-} from './nuevo/pedidoNuevo';
-import { PasoProductos } from './nuevo/PasoProductos';
+import { EditorLineasPedido } from '../../componentes/pedidos/EditorLineasPedido';
+import { aplicarConflicto } from '../../pedidos/lineasPedido';
+import { useLineasPedido } from '../../pedidos/useLineasPedido';
+import { RUTA_PEDIDOS, rutaPedido } from './navegacion';
 
 const INDICACIONES: Record<Conflicto['tipo'], string> = {
   stock: 'Ajustamos las cantidades a lo disponible. Revisa el pedido y vuelve a confirmarlo.',
   precio: 'Actualizamos los precios del pedido. Revísalo y vuelve a confirmarlo.',
 };
-
-function enfocarLinea(varianteId: number) {
-  const elemento = document.getElementById(idLineaPedido(varianteId));
-  const campo = elemento?.querySelector('input');
-  if (campo) {
-    campo.focus();
-  }
-}
 
 function ResumenCreado({
   pedido,
@@ -110,7 +92,10 @@ function ResumenCreado({
         </div>
       </section>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="button" onClick={alCrearOtro} className={CLASES_BOTON_PRINCIPAL}>
+        <Link to={rutaPedido(pedido.numero)} className={`${CLASES_BOTON_PRINCIPAL} text-center`}>
+          Ver pedido
+        </Link>
+        <button type="button" onClick={alCrearOtro} className={CLASES_BOTON_SECUNDARIO}>
           Crear otro pedido
         </button>
         <Link to={RUTA_PEDIDOS} className={`${CLASES_BOTON_SECUNDARIO} text-center`}>
@@ -129,7 +114,9 @@ function FormularioNuevoPedido({ usuarioId }: { usuarioId: number }) {
     return leerBorradorPedido(claveBorrador);
   });
   const [cliente, asignarCliente] = useState<ClienteResumen | null>(inicial.cliente);
-  const [lineas, asignarLineas] = useState<LineaCarrito[]>(inicial.lineas);
+  const { lineas, asignarLineas, agregar, cambiarCantidad, quitar } = useLineasPedido(
+    inicial.lineas,
+  );
   const [nota, asignarNota] = useState(inicial.nota);
   const [conflicto, asignarConflicto] = useState<Conflicto | null>(null);
   const [error, asignarError] = useState<unknown>(null);
@@ -155,22 +142,6 @@ function FormularioNuevoPedido({ usuarioId }: { usuarioId: number }) {
     asignarNota(BORRADOR_VACIO.nota);
     asignarConflicto(null);
     asignarError(null);
-  }
-
-  function agregar(datos: DatosLineaCarrito): ResultadoAgregarLinea {
-    const existente = lineas.find(function (linea) {
-      return linea.varianteId === datos.varianteId;
-    });
-    if (existente) {
-      enfocarLinea(datos.varianteId);
-      return 'repetida';
-    }
-    const resultado = agregarLinea(lineas, datos, 1);
-    if (resultado.maximoLineas) {
-      return 'maximo';
-    }
-    asignarLineas(resultado.lineas);
-    return 'agregada';
   }
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
@@ -247,16 +218,14 @@ function FormularioNuevoPedido({ usuarioId }: { usuarioId: number }) {
           asignarError(null);
         }}
       />
-      <PasoProductos
+      <EditorLineasPedido
+        titulo="2. Productos"
         habilitado={cliente !== null}
+        avisoDeshabilitado="Elige primero un cliente."
         lineas={lineas}
         alAgregar={agregar}
-        alCambiarCantidad={function (varianteId, cantidad) {
-          asignarLineas(cambiarCantidadLinea(lineas, varianteId, cantidad));
-        }}
-        alQuitar={function (varianteId) {
-          asignarLineas(quitarLinea(lineas, varianteId));
-        }}
+        alCambiarCantidad={cambiarCantidad}
+        alQuitar={quitar}
       />
       <section aria-labelledby="paso-confirmar" className="flex flex-col gap-3">
         <h2 id="paso-confirmar" className="text-subtitulo font-semibold text-texto">

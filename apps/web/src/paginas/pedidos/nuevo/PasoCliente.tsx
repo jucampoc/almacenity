@@ -14,7 +14,7 @@ import {
 import { TAMANO_ICONO } from '../../../componentes/iconos';
 import { DatosCliente } from '../../../componentes/pedidos/DatosCliente';
 import { useValorDiferido } from '../../../utilidades/useValorDiferido';
-import { ESPERA_BUSQUEDA_MS } from './pedidoNuevo';
+import { ESPERA_BUSQUEDA_MS } from '../../../pedidos/lineasPedido';
 
 const CLASES_TARJETA =
   'flex min-h-12 w-full items-center gap-3 rounded-lg border border-borde bg-superficie p-4';

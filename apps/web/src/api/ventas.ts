@@ -1,6 +1,8 @@
+import type { QueryClient } from '@tanstack/react-query';
 import type {
   ClienteResumen,
   DetallePedidoCliente,
+  DetallePedidoEmpleado,
   FiltroClientes,
   FiltroMisPedidos,
   LineaPrecioCambiado,
@@ -12,6 +14,8 @@ import type {
   SolicitudCrearCliente,
   SolicitudCrearPedidoCliente,
   SolicitudCrearPedidoPorCliente,
+  SolicitudCancelarPedido,
+  SolicitudEditarPedido,
 } from '@almacenity/tipos';
 import { ErrorApi, lineasDeError, solicitar } from './cliente';
 
@@ -19,6 +23,8 @@ const RUTA_PEDIDOS = '/ventas/pedidos';
 const RUTA_MIS_PEDIDOS = '/ventas/mis-pedidos';
 const RUTA_CLIENTES = '/ventas/clientes';
 const RUTA_PEDIDO_POR_CLIENTE = '/ventas/pedidos/por-cliente';
+const RUTA_PEDIDOS_EMPLEADO = '/ventas/pedidos';
+const PARTE_DETALLE = 'detalle';
 
 export const clavesVentas = {
   todas: ['ventas'] as const,
@@ -28,6 +34,9 @@ export const clavesVentas = {
   },
   miPedido: function (numero: number) {
     return ['ventas', 'mis-pedidos', 'detalle', numero] as const;
+  },
+  pedido: function (numero: number) {
+    return ['ventas', 'pedidos', 'detalle', numero] as const;
   },
   clientes: ['ventas', 'clientes'] as const,
   listaClientes: function (filtro: FiltroClientes) {
@@ -80,6 +89,32 @@ export function clienteRepetido(error: unknown): ClienteResumen | null {
   }
   const cliente = error.datos.cliente;
   return esClienteResumen(cliente) ? cliente : null;
+}
+
+export function pedidoActualDeConflicto<P extends { version: string }>(error: unknown): P | null {
+  if (!(error instanceof ErrorApi) || error.estado !== ESTADO_CONFLICTO || !esObjeto(error.datos)) {
+    return null;
+  }
+  const pedido = error.datos.pedido;
+  if (
+    !esObjeto(pedido) ||
+    typeof pedido.numero !== 'number' ||
+    typeof pedido.version !== 'string' ||
+    typeof pedido.estado !== 'string' ||
+    !Array.isArray(pedido.lineas)
+  ) {
+    return null;
+  }
+  return pedido as unknown as P;
+}
+
+export function invalidarListasVentas(clienteConsultas: QueryClient): Promise<void> {
+  return clienteConsultas.invalidateQueries({
+    queryKey: clavesVentas.todas,
+    predicate: function (consulta) {
+      return consulta.queryKey[2] !== PARTE_DETALLE;
+    },
+  });
 }
 
 export function lineasSinStock(error: unknown): LineaSinStock[] {
@@ -136,6 +171,50 @@ export function crearPedidoPorCliente(
   solicitud: SolicitudCrearPedidoPorCliente,
 ): Promise<PedidoConCliente> {
   return solicitar<PedidoConCliente>(RUTA_PEDIDO_POR_CLIENTE, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function editarMiPedido(
+  numero: number,
+  solicitud: SolicitudEditarPedido,
+): Promise<DetallePedidoCliente> {
+  return solicitar<DetallePedidoCliente>(`${RUTA_MIS_PEDIDOS}/${numero}`, {
+    metodo: 'PUT',
+    cuerpo: solicitud,
+  });
+}
+
+export function cancelarMiPedido(
+  numero: number,
+  solicitud: SolicitudCancelarPedido,
+): Promise<DetallePedidoCliente> {
+  return solicitar<DetallePedidoCliente>(`${RUTA_MIS_PEDIDOS}/${numero}/cancelar`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function obtenerPedido(numero: number): Promise<DetallePedidoEmpleado> {
+  return solicitar<DetallePedidoEmpleado>(`${RUTA_PEDIDOS_EMPLEADO}/${numero}`);
+}
+
+export function editarPedido(
+  numero: number,
+  solicitud: SolicitudEditarPedido,
+): Promise<DetallePedidoEmpleado> {
+  return solicitar<DetallePedidoEmpleado>(`${RUTA_PEDIDOS_EMPLEADO}/${numero}`, {
+    metodo: 'PUT',
+    cuerpo: solicitud,
+  });
+}
+
+export function cancelarPedido(
+  numero: number,
+  solicitud: SolicitudCancelarPedido,
+): Promise<DetallePedidoEmpleado> {
+  return solicitar<DetallePedidoEmpleado>(`${RUTA_PEDIDOS_EMPLEADO}/${numero}/cancelar`, {
     metodo: 'POST',
     cuerpo: solicitud,
   });

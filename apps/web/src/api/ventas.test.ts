@@ -1,7 +1,13 @@
 import { ErrorApi, solicitar } from './cliente';
 import {
+  cancelarMiPedido,
+  cancelarPedido,
   clavesVentas,
   clienteRepetido,
+  editarMiPedido,
+  editarPedido,
+  obtenerPedido,
+  pedidoActualDeConflicto,
   crearCliente,
   crearPedidoCliente,
   crearPedidoPorCliente,
@@ -193,5 +199,71 @@ describe('clientes y pedido por cliente', function () {
     ['un cliente sin tieneCuenta', new ErrorApi(409, ['x'], { cliente: { id: 2, nombre: 'A' } })],
   ])('con %s devuelve null', function (_caso, error) {
     expect(clienteRepetido(error)).toBeNull();
+  });
+});
+
+describe('edición y cancelación', function () {
+  const SOLICITUD = {
+    lineas: [{ varianteId: 1, cantidad: 2, precioEsperado: 9900 }],
+    versionEsperada: '2026-10-14T15:00:00.000Z',
+  };
+
+  beforeEach(function () {
+    vi.mocked(solicitar).mockReset();
+    vi.mocked(solicitar).mockResolvedValue({});
+  });
+
+  it('usa las rutas del cliente y de los empleados', async function () {
+    await editarMiPedido(3, SOLICITUD);
+    await cancelarMiPedido(3, { versionEsperada: SOLICITUD.versionEsperada });
+    await obtenerPedido(4);
+    await editarPedido(4, SOLICITUD);
+    await cancelarPedido(4, { motivo: 'Sin stock', versionEsperada: SOLICITUD.versionEsperada });
+
+    expect(vi.mocked(solicitar).mock.calls).toEqual([
+      ['/ventas/mis-pedidos/3', { metodo: 'PUT', cuerpo: SOLICITUD }],
+      [
+        '/ventas/mis-pedidos/3/cancelar',
+        { metodo: 'POST', cuerpo: { versionEsperada: SOLICITUD.versionEsperada } },
+      ],
+      ['/ventas/pedidos/4'],
+      ['/ventas/pedidos/4', { metodo: 'PUT', cuerpo: SOLICITUD }],
+      [
+        '/ventas/pedidos/4/cancelar',
+        {
+          metodo: 'POST',
+          cuerpo: { motivo: 'Sin stock', versionEsperada: SOLICITUD.versionEsperada },
+        },
+      ],
+    ]);
+    expect(clavesVentas.pedido(4)).toEqual(['ventas', 'pedidos', 'detalle', 4]);
+  });
+
+  it('pedidoActualDeConflicto devuelve el pedido del 409 de versión', function () {
+    const pedido = { numero: 3, estado: 'pendiente', version: 'v2', lineas: [] };
+    const error = new ErrorApi(409, ['El pedido cambió'], {
+      statusCode: 409,
+      message: 'El pedido cambió',
+      error: 'Conflict',
+      pedido,
+    });
+
+    expect(pedidoActualDeConflicto(error)).toEqual(pedido);
+  });
+
+  it.each([
+    ['un error que no es ErrorApi', new Error('x')],
+    ['otro estado', new ErrorApi(400, ['x'], { pedido: { numero: 3 } })],
+    ['sin pedido', new ErrorApi(409, ['x'], { lineas: [] })],
+    [
+      'un pedido sin versión',
+      new ErrorApi(409, ['x'], { pedido: { numero: 3, estado: 'x', lineas: [] } }),
+    ],
+    [
+      'un pedido sin líneas',
+      new ErrorApi(409, ['x'], { pedido: { numero: 3, estado: 'x', version: 'v' } }),
+    ],
+  ])('pedidoActualDeConflicto con %s devuelve null', function (_caso, error) {
+    expect(pedidoActualDeConflicto(error)).toBeNull();
   });
 });

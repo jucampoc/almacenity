@@ -1,28 +1,28 @@
 import type { ProductoCatalogo, ProductoCatalogoDetalle } from '@almacenity/tipos';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { clavesCatalogo, listarCatalogo, obtenerProductoCatalogo } from '../../../api/catalogo';
+import { useId, useState } from 'react';
+import { clavesCatalogo, listarCatalogo, obtenerProductoCatalogo } from '../../api/catalogo';
 import {
   calcularTotales,
   MAXIMO_LINEAS_CARRITO,
   nombreLineaCarrito,
   subtotalCentavos,
   type DatosLineaCarrito,
-  type LineaCarrito,
-} from '../../../carrito/lineas';
-import { SelectorCantidad } from '../../../componentes/catalogo/SelectorCantidad';
-import { SelectorVariante } from '../../../componentes/catalogo/SelectorVariante';
-import { manejaVariantes } from '../../../componentes/catalogo/variantes';
-import { ErroresApi } from '../../../componentes/formulario/ErroresApi';
+} from '../../carrito/lineas';
+import { SelectorCantidad } from '../catalogo/SelectorCantidad';
+import { SelectorVariante } from '../catalogo/SelectorVariante';
+import { manejaVariantes } from '../catalogo/variantes';
+import { ErroresApi } from '../formulario/ErroresApi';
+import { CLASES_BOTON_TEXTO, CLASES_CONTROL, CLASES_ETIQUETA } from '../formulario/estilos';
+import { MiniaturaProducto } from '../MiniaturaProducto';
+import { formatearPesos } from '../../utilidades/formato';
+import { useValorDiferido } from '../../utilidades/useValorDiferido';
 import {
-  CLASES_BOTON_TEXTO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../../componentes/formulario/estilos';
-import { MiniaturaProducto } from '../../../componentes/MiniaturaProducto';
-import { formatearPesos } from '../../../utilidades/formato';
-import { useValorDiferido } from '../../../utilidades/useValorDiferido';
-import { ESPERA_BUSQUEDA_MS, idLineaPedido, type ResultadoAgregarLinea } from './pedidoNuevo';
+  ESPERA_BUSQUEDA_MS,
+  idLineaPedido,
+  type LineaEditable,
+  type ResultadoAgregarLinea,
+} from '../../pedidos/lineasPedido';
 
 const MAXIMO_RESULTADOS = 10;
 const CLASES_ACCION_TEXTO = CLASES_BOTON_TEXTO.replace('min-h-10', 'min-h-12');
@@ -112,7 +112,7 @@ function ElegirVariante({ productoId, alElegir, alCancelar }: PropiedadesElegirV
 }
 
 interface PropiedadesLinea {
-  linea: LineaCarrito;
+  linea: LineaEditable;
   alCambiarCantidad: (varianteId: number, cantidad: number) => void;
   alQuitar: (varianteId: number) => void;
 }
@@ -140,7 +140,9 @@ function LineaPedido({ linea, alCambiarCantidad, alQuitar }: PropiedadesLinea) {
       ) : (
         <>
           <span className="text-cuerpo-pequeno text-texto-suave">
-            {formatearPesos(linea.precio)} c/u · Disponible: {linea.disponible}
+            {linea.precioCopiado
+              ? `Precio de tu pedido: ${formatearPesos(linea.precio)} c/u · Hasta ${linea.disponible}`
+              : `${formatearPesos(linea.precio)} c/u · Disponible: ${linea.disponible}`}
           </span>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SelectorCantidad
@@ -171,21 +173,27 @@ function LineaPedido({ linea, alCambiarCantidad, alQuitar }: PropiedadesLinea) {
   );
 }
 
-interface PropiedadesPasoProductos {
+interface PropiedadesEditorLineasPedido {
+  titulo: string;
   habilitado: boolean;
-  lineas: LineaCarrito[];
+  avisoDeshabilitado?: string;
+  lineas: LineaEditable[];
   alAgregar: (datos: DatosLineaCarrito) => ResultadoAgregarLinea;
   alCambiarCantidad: (varianteId: number, cantidad: number) => void;
   alQuitar: (varianteId: number) => void;
 }
 
-export function PasoProductos({
+export function EditorLineasPedido({
+  titulo,
   habilitado,
+  avisoDeshabilitado,
   lineas,
   alAgregar,
   alCambiarCantidad,
   alQuitar,
-}: PropiedadesPasoProductos) {
+}: PropiedadesEditorLineasPedido) {
+  const idTitulo = useId();
+  const idBuscador = useId();
   const [texto, asignarTexto] = useState('');
   const [productoAbierto, asignarProductoAbierto] = useState<number | null>(null);
   const [aviso, asignarAviso] = useState('');
@@ -287,19 +295,19 @@ export function PasoProductos({
   const totales = calcularTotales(lineas);
 
   return (
-    <section aria-labelledby="paso-productos" className="flex flex-col gap-3">
-      <h2 id="paso-productos" className="text-subtitulo font-semibold text-texto">
-        2. Productos
+    <section aria-labelledby={idTitulo} className="flex flex-col gap-3">
+      <h2 id={idTitulo} className="text-subtitulo font-semibold text-texto">
+        {titulo}
       </h2>
-      {!habilitado && (
-        <p className="text-cuerpo-pequeno text-texto-suave">Elige primero un cliente.</p>
+      {!habilitado && avisoDeshabilitado && (
+        <p className="text-cuerpo-pequeno text-texto-suave">{avisoDeshabilitado}</p>
       )}
       <div className="flex flex-col gap-1">
-        <label htmlFor="buscar-producto" className={CLASES_ETIQUETA}>
+        <label htmlFor={idBuscador} className={CLASES_ETIQUETA}>
           Buscar producto
         </label>
         <input
-          id="buscar-producto"
+          id={idBuscador}
           type="search"
           placeholder="Nombre o código"
           autoComplete="off"

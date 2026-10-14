@@ -23,6 +23,7 @@ import { PaginaMovimientos } from '../paginas/movimientos/PaginaMovimientos';
 import { PaginaMiPedido } from '../paginas/pedidos/PaginaMiPedido';
 import { PaginaMisPedidos } from '../paginas/pedidos/PaginaMisPedidos';
 import { PaginaNuevoPedido } from '../paginas/pedidos/PaginaNuevoPedido';
+import { PaginaPedido } from '../paginas/pedidos/PaginaPedido';
 import { PaginaPedidos } from '../paginas/pedidos/PaginaPedidos';
 import { PaginaNuevoProducto } from '../paginas/productos/PaginaNuevoProducto';
 import { PaginaProducto } from '../paginas/productos/PaginaProducto';
@@ -97,6 +98,7 @@ export const SECCIONES: Seccion[] = [
     paginas: [
       { elemento: createElement(PaginaPedidos) },
       { ruta: 'nuevo', elemento: createElement(PaginaNuevoPedido) },
+      { ruta: ':numero', elemento: createElement(PaginaPedido) },
     ],
   },
   { ruta: '/empaque', etiqueta: 'Por empacar', icono: PackageOpen, roles: ['empacador'] },

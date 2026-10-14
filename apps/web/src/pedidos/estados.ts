@@ -25,6 +25,24 @@ export const ESTADOS_PEDIDO_CLIENTE: Record<EstadoPedido, EstadoPedidoCliente> =
   cancelado: { etiqueta: 'Cancelado', variante: 'peligro', icono: CircleX },
 };
 
+const ETIQUETAS_INTERNAS: Record<EstadoPedido, string> = {
+  pendiente: 'Pendiente',
+  facturado: 'Facturado',
+  empacado: 'Empacado',
+  en_reparto: 'En reparto',
+  entregado: 'Entregado',
+  cancelado: 'Cancelado',
+};
+
+export const ESTADOS_PEDIDO_INTERNOS: Record<EstadoPedido, EstadoPedidoCliente> = {
+  pendiente: { ...ESTADOS_PEDIDO_CLIENTE.pendiente, etiqueta: ETIQUETAS_INTERNAS.pendiente },
+  facturado: { ...ESTADOS_PEDIDO_CLIENTE.facturado, etiqueta: ETIQUETAS_INTERNAS.facturado },
+  empacado: { ...ESTADOS_PEDIDO_CLIENTE.empacado, etiqueta: ETIQUETAS_INTERNAS.empacado },
+  en_reparto: { ...ESTADOS_PEDIDO_CLIENTE.en_reparto, etiqueta: ETIQUETAS_INTERNAS.en_reparto },
+  entregado: { ...ESTADOS_PEDIDO_CLIENTE.entregado, etiqueta: ETIQUETAS_INTERNAS.entregado },
+  cancelado: { ...ESTADOS_PEDIDO_CLIENTE.cancelado, etiqueta: ETIQUETAS_INTERNAS.cancelado },
+};
+
 export const PASOS_PEDIDO: EstadoPedido[] = [
   'pendiente',
   'facturado',
