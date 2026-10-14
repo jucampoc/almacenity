@@ -8,6 +8,8 @@ import { listarCategorias, listarProductos } from '../../api/inventario';
 import { formatearPesos } from '../../utilidades/formato';
 import { PaginaProductos } from './PaginaProductos';
 import { crearCategoriaDePrueba } from '../../pruebas/inventario';
+import { crearSesion } from '../../pruebas/sesion';
+import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -44,14 +46,19 @@ const CORTINA: ProductoResumen = {
   fotoPrincipal: null,
 };
 
-function renderizar(ruta = '/productos') {
+const SESION_ENCARGADA = crearSesion({ usuario: { id: 2, nombre: 'Encargada', rol: 'encargada' } });
+const SESION_EMPACADOR = crearSesion({ usuario: { id: 3, nombre: 'Empacador', rol: 'empacador' } });
+
+function renderizar(ruta = '/productos', sesion: ValorSesion = SESION_ENCARGADA) {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const enrutador = createMemoryRouter([{ path: '/productos', Component: PaginaProductos }], {
     initialEntries: [ruta],
   });
   render(
     <QueryClientProvider client={clienteConsultas}>
-      <RouterProvider router={enrutador} />
+      <ContextoSesion value={sesion}>
+        <RouterProvider router={enrutador} />
+      </ContextoSesion>
     </QueryClientProvider>,
   );
   return enrutador;
@@ -175,5 +182,22 @@ describe('PaginaProductos', function () {
     renderizar();
 
     expect(await screen.findByText('No hay productos que coincidan')).toBeInTheDocument();
+  });
+
+  it('con productos.gestionar muestra el botón Nuevo producto', async function () {
+    renderizar();
+
+    expect(await screen.findByRole('link', { name: 'Nuevo producto' })).toHaveAttribute(
+      'href',
+      '/productos/nuevo',
+    );
+  });
+
+  it('un empacador con productos.ver ve la lista sin el botón Nuevo producto', async function () {
+    renderizar('/productos', SESION_EMPACADOR);
+
+    expect(await screen.findAllByText('Toalla de baño')).not.toHaveLength(0);
+    expect(screen.getByRole('heading', { name: 'Productos' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Nuevo producto' })).not.toBeInTheDocument();
   });
 });

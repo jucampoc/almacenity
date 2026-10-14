@@ -140,8 +140,20 @@ describe('Navegación por permisos', function () {
     expect(enrutador.state.location.pathname).toBe('/productos/1');
   });
 
-  it('el empacador que entra a la ficha de un producto termina en /sin-permiso', async function () {
+  it('el empacador abre la lista y la ficha de productos en solo lectura', async function () {
     const enrutador = renderizar({ id: 3, nombre: 'Empacador', rol: 'empacador' }, '/productos/1');
+
+    expect(await screen.findByRole('heading', { name: 'Escoba plástica' })).toBeInTheDocument();
+    expect(enrutador.state.location.pathname).toBe('/productos/1');
+    expect(screen.queryByRole('button', { name: 'Guardar cambios' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Productos' }).length).toBeGreaterThan(0);
+  });
+
+  it('el empacador que entra a /productos/nuevo termina en /sin-permiso', async function () {
+    const enrutador = renderizar(
+      { id: 3, nombre: 'Empacador', rol: 'empacador' },
+      '/productos/nuevo',
+    );
 
     expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
     expect(enrutador.state.location.pathname).toBe('/sin-permiso');

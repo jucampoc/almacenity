@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import type {
+  ProductoDetalle,
   ProductoDetalleConCostos,
   SolicitudActualizarProducto,
   VarianteConCosto,
+  VarianteResumen,
 } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import {
@@ -36,8 +38,9 @@ import { FotosProducto } from './FotosProducto';
 import { HistorialMovimientos } from './HistorialMovimientos';
 import { PrecioProducto } from './PrecioProducto';
 import { TAMANO_ICONO } from '../../componentes/iconos';
+import { useTienePermiso } from '../../sesion/useTienePermiso';
 
-function varianteBajoMinimo(variante: VarianteConCosto): boolean {
+function varianteBajoMinimo(variante: VarianteResumen): boolean {
   return variante.activo && variante.stockDisponible < variante.stockMinimo;
 }
 
@@ -51,6 +54,34 @@ function DatoLectura({ etiqueta, valor }: { etiqueta: string; valor: string }) {
       <span className={CLASES_ETIQUETA}>{etiqueta}</span>
       <span className="text-texto">{valor}</span>
     </div>
+  );
+}
+
+function DatosProductoLectura({ producto }: { producto: ProductoDetalle }) {
+  return (
+    <section
+      aria-labelledby="titulo-datos"
+      className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
+    >
+      <h2 id="titulo-datos" className="text-cuerpo-destacado font-semibold text-texto">
+        Datos del producto
+      </h2>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <DatoLectura etiqueta="Código" valor={producto.codigo} />
+        <DatoLectura
+          etiqueta="Ubicación"
+          valor={
+            producto.ubicacion
+              ? `${producto.ubicacion.cuarto} · ${producto.ubicacion.caja}`
+              : 'Sin ubicación'
+          }
+        />
+        <DatoLectura etiqueta="Nombre" valor={producto.nombre} />
+        <DatoLectura etiqueta="Categoría" valor={producto.categoria.nombre} />
+        <DatoLectura etiqueta="Descripción" valor={producto.descripcion ?? 'Sin descripción'} />
+        <DatoLectura etiqueta="Estado" valor={producto.activo ? 'Activo' : 'Inactivo'} />
+      </div>
+    </section>
   );
 }
 
@@ -198,7 +229,16 @@ function FormularioDatosProducto({ producto }: PropiedadesProducto) {
   );
 }
 
-function Variantes({ producto }: PropiedadesProducto) {
+interface PropiedadesVariantes {
+  producto: ProductoDetalle;
+  conCostos: boolean;
+}
+
+function costoDe(variante: VarianteResumen): string {
+  return formatearPesos((variante as VarianteConCosto).costoPromedio);
+}
+
+function Variantes({ producto, conCostos }: PropiedadesVariantes) {
   const conNombre = producto.manejaVariantes;
   return (
     <section
@@ -236,8 +276,12 @@ function Variantes({ producto }: PropiedadesProducto) {
                 <dd className="text-right font-medium text-texto">{variante.stockDisponible}</dd>
                 <dt>Mínimo</dt>
                 <dd className="text-right">{variante.stockMinimo}</dd>
-                <dt>Costo promedio</dt>
-                <dd className="text-right">{formatearPesos(variante.costoPromedio)}</dd>
+                {conCostos && (
+                  <>
+                    <dt>Costo promedio</dt>
+                    <dd className="text-right">{costoDe(variante)}</dd>
+                  </>
+                )}
               </dl>
             </li>
           );
@@ -252,7 +296,7 @@ function Variantes({ producto }: PropiedadesProducto) {
             <th className="px-3 py-2 text-right font-medium">Reservado</th>
             <th className="px-3 py-2 text-right font-medium">Disponible</th>
             <th className="px-3 py-2 text-right font-medium">Mínimo</th>
-            <th className="px-3 py-2 text-right font-medium">Costo promedio</th>
+            {conCostos && <th className="px-3 py-2 text-right font-medium">Costo promedio</th>}
             <th className="px-3 py-2 font-medium">
               <span className="sr-only">Alertas</span>
             </th>
@@ -268,7 +312,7 @@ function Variantes({ producto }: PropiedadesProducto) {
                 <td className="px-3 py-2 text-right">{variante.stockReservado}</td>
                 <td className="px-3 py-2 text-right font-medium">{variante.stockDisponible}</td>
                 <td className="px-3 py-2 text-right">{variante.stockMinimo}</td>
-                <td className="px-3 py-2 text-right">{formatearPesos(variante.costoPromedio)}</td>
+                {conCostos && <td className="px-3 py-2 text-right">{costoDe(variante)}</td>}
                 <td className="px-3 py-2">
                   {varianteBajoMinimo(variante) && (
                     <Etiqueta variante="advertencia" icono={TriangleAlert}>
@@ -287,6 +331,9 @@ function Variantes({ producto }: PropiedadesProducto) {
 
 export function PaginaProducto() {
   const id = Number(useParams().id);
+  const puedeGestionar = useTienePermiso('productos.gestionar');
+  const puedeVerCostos = useTienePermiso('costos.ver');
+  const puedeVerHistorial = useTienePermiso('movimientos.historial');
   const aviso = useAvisoNavegacion();
   const consulta = useQuery({
     queryKey: clavesInventario.detalleProducto(id),
@@ -334,11 +381,21 @@ export function PaginaProducto() {
           </div>
         </div>
         {aviso && <AvisoExito mensaje={aviso} />}
-        <FotosProducto producto={producto} />
-        <PrecioProducto key={`precio-${producto.id}`} producto={producto} />
-        <FormularioDatosProducto key={producto.id} producto={producto} />
-        <Variantes producto={producto} />
-        <HistorialMovimientos key={`movimientos-${producto.id}`} producto={producto} />
+        <FotosProducto producto={producto} editable={puedeGestionar} />
+        <PrecioProducto
+          key={`precio-${producto.id}`}
+          producto={producto}
+          editable={puedeGestionar}
+        />
+        {puedeGestionar ? (
+          <FormularioDatosProducto key={producto.id} producto={producto} />
+        ) : (
+          <DatosProductoLectura producto={producto} />
+        )}
+        <Variantes producto={producto} conCostos={puedeVerCostos} />
+        {puedeVerHistorial && (
+          <HistorialMovimientos key={`movimientos-${producto.id}`} producto={producto} />
+        )}
       </>
     );
   }

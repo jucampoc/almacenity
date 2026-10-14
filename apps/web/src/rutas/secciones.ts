@@ -60,10 +60,14 @@ export const SECCIONES: Seccion[] = [
     etiqueta: 'Productos',
     icono: Tag,
     enBarra: ['encargada'],
-    permisos: ['productos.gestionar'],
+    permisos: ['productos.ver', 'productos.gestionar'],
     paginas: [
       { elemento: createElement(PaginaProductos) },
-      { ruta: 'nuevo', elemento: createElement(PaginaNuevoProducto) },
+      {
+        ruta: 'nuevo',
+        elemento: createElement(PaginaNuevoProducto),
+        permisos: ['productos.gestionar'],
+      },
       { ruta: ':id', elemento: createElement(PaginaProducto) },
     ],
   },

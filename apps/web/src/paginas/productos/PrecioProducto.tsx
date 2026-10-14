@@ -48,6 +48,10 @@ interface PropiedadesPrecio {
   producto: ProductoDetalle;
 }
 
+interface PropiedadesPrecioProducto extends PropiedadesPrecio {
+  editable?: boolean;
+}
+
 function HistorialPrecios({ producto }: PropiedadesPrecio) {
   const [abierto, asignarAbierto] = useState(false);
   const consulta = useQuery({
@@ -147,7 +151,7 @@ function HistorialPrecios({ producto }: PropiedadesPrecio) {
   );
 }
 
-export function PrecioProducto({ producto }: PropiedadesPrecio) {
+export function PrecioProducto({ producto, editable = true }: PropiedadesPrecioProducto) {
   const clienteConsultas = useQueryClient();
   const [precio, asignarPrecio] = useState('');
   const [fecha, asignarFecha] = useState(hoyEnZona);
@@ -222,7 +226,7 @@ export function PrecioProducto({ producto }: PropiedadesPrecio) {
               Próximo precio: {formatearPesos(programado.precio)} desde el{' '}
               {formatearFechaLarga(programado.vigenteDesde)}
             </p>
-            {!confirmandoCancelacion && (
+            {editable && !confirmandoCancelacion && (
               <button
                 type="button"
                 onClick={function () {
@@ -274,7 +278,7 @@ export function PrecioProducto({ producto }: PropiedadesPrecio) {
 
       {aviso && <AvisoExito mensaje={aviso} />}
 
-      {producto.activo ? (
+      {!editable ? null : producto.activo ? (
         <form
           onSubmit={guardar}
           aria-labelledby="titulo-cambiar-precio"
@@ -330,7 +334,7 @@ export function PrecioProducto({ producto }: PropiedadesPrecio) {
         </p>
       )}
 
-      <HistorialPrecios producto={producto} />
+      {editable && <HistorialPrecios producto={producto} />}
     </section>
   );
 }

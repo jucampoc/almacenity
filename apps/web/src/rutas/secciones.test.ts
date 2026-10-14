@@ -47,7 +47,7 @@ describe('seccionesVisibles con los permisos por defecto', function () {
         '/catalogo',
       ],
     ],
-    ['empacador', ['/ubicaciones', '/empaque']],
+    ['empacador', ['/productos', '/ubicaciones', '/empaque']],
     ['distribuidor', ['/pedidos', '/catalogo', '/entregas', '/cobros']],
     ['cliente', ['/catalogo', '/mis-pedidos']],
     [
@@ -102,7 +102,7 @@ describe('seccionesVisibles con permisos ajustados', function () {
         ...empacador,
         permisos: [...empacador.permisos, 'usuarios.gestionar', 'categorias.gestionar'],
       }),
-    ).toEqual(['/categorias', '/ubicaciones', '/empaque', '/usuarios']);
+    ).toEqual(['/productos', '/categorias', '/ubicaciones', '/empaque', '/usuarios']);
   });
 
   it('una encargada sin categorias.gestionar deja de ver Categorías', function () {

@@ -4,9 +4,16 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { ProductoDetalleConCostos } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
-import { actualizarProducto, listarCategorias, obtenerProducto } from '../../api/inventario';
+import {
+  actualizarProducto,
+  listarCategorias,
+  listarPrecios,
+  obtenerProducto,
+} from '../../api/inventario';
 import { PaginaProducto } from './PaginaProducto';
 import { crearCategoriaDePrueba } from '../../pruebas/inventario';
+import { crearSesion } from '../../pruebas/sesion';
+import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -15,6 +22,7 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
     obtenerProducto: vi.fn(),
     actualizarProducto: vi.fn(),
     listarCategorias: vi.fn(),
+    listarPrecios: vi.fn(),
   };
 });
 
@@ -60,14 +68,19 @@ function normalizar(texto: string | null): string {
   return (texto ?? '').replace(/\s/g, ' ');
 }
 
-function renderizar(id = 2) {
+const SESION_ENCARGADA = crearSesion({ usuario: { id: 2, nombre: 'Encargada', rol: 'encargada' } });
+const SESION_EMPACADOR = crearSesion({ usuario: { id: 3, nombre: 'Empacador', rol: 'empacador' } });
+
+function renderizar(id = 2, sesion: ValorSesion = SESION_ENCARGADA) {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const enrutador = createMemoryRouter([{ path: '/productos/:id', Component: PaginaProducto }], {
     initialEntries: [`/productos/${id}`],
   });
   render(
     <QueryClientProvider client={clienteConsultas}>
-      <RouterProvider router={enrutador} />
+      <ContextoSesion value={sesion}>
+        <RouterProvider router={enrutador} />
+      </ContextoSesion>
     </QueryClientProvider>,
   );
 }
@@ -183,5 +196,85 @@ describe('PaginaProducto', function () {
       'href',
       '/productos',
     );
+  });
+
+  describe('permisos de gestión', function () {
+    const FOTO = {
+      id: 5,
+      url: '/api/archivos/b.webp',
+      urlMiniatura: '/api/archivos/b-miniatura.webp',
+      principal: false,
+      varianteId: null,
+    };
+    const CON_FOTO_Y_PROGRAMADO = {
+      fotos: [FOTO],
+      precioProgramado: {
+        id: 9,
+        precio: 12500,
+        vigenteDesde: '2026-11-01T05:00:00.000Z',
+        estado: 'programado' as const,
+      },
+    };
+    const ACCIONES_DE_GESTION = [
+      'Agregar fotos',
+      'Hacer principal',
+      'Eliminar',
+      'Cancelar',
+      'Guardar precio',
+      'Ver historial de precios',
+      'Guardar cambios',
+    ];
+
+    it('un empacador con productos.ver ve la ficha en solo lectura sin acciones de gestión', async function () {
+      const sinCosto: Partial<typeof VARIANTE> = { ...VARIANTE };
+      delete sinCosto.costoPromedio;
+      obtenerProductoSimulado.mockResolvedValue(
+        crearProducto({
+          ...CON_FOTO_Y_PROGRAMADO,
+          variantes: [sinCosto as typeof VARIANTE],
+        }),
+      );
+
+      renderizar(2, SESION_EMPACADOR);
+
+      expect(
+        await screen.findByRole('heading', { name: 'Trapero de algodón' }),
+      ).toBeInTheDocument();
+      const datos = screen.getByRole('region', { name: 'Datos del producto' });
+      expect(within(datos).getByText('Aseo')).toBeInTheDocument();
+      expect(within(datos).getByText('Activo')).toBeInTheDocument();
+      expect(screen.getByText(/Próximo precio:/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Ver foto 1/ })).toBeInTheDocument();
+      for (const nombre of ACCIONES_DE_GESTION) {
+        expect(screen.queryByRole('button', { name: nombre })).not.toBeInTheDocument();
+      }
+      expect(screen.queryByRole('textbox', { name: 'Nombre' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('checkbox', { name: 'Producto activo' })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Elegir fotos')).not.toBeInTheDocument();
+      expect(screen.queryByText('Costo promedio')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Ver historial de movimientos' }),
+      ).not.toBeInTheDocument();
+      expect(listarPrecios).not.toHaveBeenCalled();
+      expect(listarCategoriasSimulado).not.toHaveBeenCalled();
+    });
+
+    it('con productos.gestionar muestra las acciones de gestión y el costo', async function () {
+      obtenerProductoSimulado.mockResolvedValue(crearProducto(CON_FOTO_Y_PROGRAMADO));
+
+      renderizar();
+
+      expect(
+        await screen.findByRole('heading', { name: 'Trapero de algodón' }),
+      ).toBeInTheDocument();
+      for (const nombre of ACCIONES_DE_GESTION) {
+        expect(screen.getByRole('button', { name: nombre })).toBeInTheDocument();
+      }
+      expect(screen.getByRole('textbox', { name: 'Nombre' })).toBeInTheDocument();
+      expect(screen.getAllByText('Costo promedio').length).toBeGreaterThan(0);
+      expect(
+        screen.getByRole('button', { name: 'Ver historial de movimientos' }),
+      ).toBeInTheDocument();
+    });
   });
 });

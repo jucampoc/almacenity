@@ -9,6 +9,7 @@ import { MensajeError } from '../../componentes/MensajeError';
 import { MiniaturaProducto } from '../../componentes/MiniaturaProducto';
 import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { formatearPesos } from '../../utilidades/formato';
+import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 
 const ESTADOS = {
@@ -56,6 +57,7 @@ function EtiquetasProducto({ producto }: PropiedadesEtiquetasProducto) {
 }
 
 export function PaginaProductos() {
+  const puedeGestionar = useTienePermiso('productos.gestionar');
   const { parametros, busqueda, textoBusqueda, asignarTextoBusqueda, actualizarParametro } =
     useFiltrosUrl();
   const categoriaId = leerCategoria(parametros.get('categoria'));
@@ -197,12 +199,14 @@ export function PaginaProductos() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-titulo font-bold text-texto">Productos</h1>
-        <Link
-          to="/productos/nuevo"
-          className="rounded-md bg-primario px-4 py-2 text-cuerpo-pequeno font-semibold text-on-primario"
-        >
-          Nuevo producto
-        </Link>
+        {puedeGestionar && (
+          <Link
+            to="/productos/nuevo"
+            className="rounded-md bg-primario px-4 py-2 text-cuerpo-pequeno font-semibold text-on-primario"
+          >
+            Nuevo producto
+          </Link>
+        )}
       </div>
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="flex flex-1 flex-col gap-1">

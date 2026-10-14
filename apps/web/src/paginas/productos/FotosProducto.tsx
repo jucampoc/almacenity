@@ -99,9 +99,10 @@ function FotoAmpliada({ foto, descripcion, alCerrar }: PropiedadesFotoAmpliada) 
 
 interface PropiedadesFotosProducto {
   producto: ProductoDetalle;
+  editable?: boolean;
 }
 
-export function FotosProducto({ producto }: PropiedadesFotosProducto) {
+export function FotosProducto({ producto, editable = true }: PropiedadesFotosProducto) {
   const clienteConsultas = useQueryClient();
   const entradaArchivos = useRef<HTMLInputElement>(null);
   const contadorLotes = useRef(0);
@@ -226,50 +227,52 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
         </span>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        {producto.manejaVariantes && (
-          <div className="sm:w-64">
-            <CampoSelector
-              id="variante-fotos"
-              etiqueta="Asociar a variante"
-              value={varianteId}
-              disabled={subiendo}
-              onChange={function (evento) {
-                asignarVarianteId(evento.target.value);
-              }}
-            >
-              <option value="">Todo el producto</option>
-              {producto.variantes.map(function (variante) {
-                return (
-                  <option key={variante.id} value={variante.id}>
-                    {variante.nombre}
-                  </option>
-                );
-              })}
-            </CampoSelector>
-          </div>
-        )}
-        <input
-          ref={entradaArchivos}
-          type="file"
-          accept={TIPOS_ACEPTADOS}
-          multiple
-          aria-label="Elegir fotos"
-          onChange={alElegirArchivos}
-          className="sr-only"
-          tabIndex={-1}
-        />
-        <button
-          type="button"
-          disabled={cupoAgotado || subiendo}
-          onClick={function () {
-            entradaArchivos.current?.click();
-          }}
-          className={`${CLASES_BOTON_PRINCIPAL} self-start`}
-        >
-          Agregar fotos
-        </button>
-      </div>
+      {editable && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          {producto.manejaVariantes && (
+            <div className="sm:w-64">
+              <CampoSelector
+                id="variante-fotos"
+                etiqueta="Asociar a variante"
+                value={varianteId}
+                disabled={subiendo}
+                onChange={function (evento) {
+                  asignarVarianteId(evento.target.value);
+                }}
+              >
+                <option value="">Todo el producto</option>
+                {producto.variantes.map(function (variante) {
+                  return (
+                    <option key={variante.id} value={variante.id}>
+                      {variante.nombre}
+                    </option>
+                  );
+                })}
+              </CampoSelector>
+            </div>
+          )}
+          <input
+            ref={entradaArchivos}
+            type="file"
+            accept={TIPOS_ACEPTADOS}
+            multiple
+            aria-label="Elegir fotos"
+            onChange={alElegirArchivos}
+            className="sr-only"
+            tabIndex={-1}
+          />
+          <button
+            type="button"
+            disabled={cupoAgotado || subiendo}
+            onClick={function () {
+              entradaArchivos.current?.click();
+            }}
+            className={`${CLASES_BOTON_PRINCIPAL} self-start`}
+          >
+            Agregar fotos
+          </button>
+        </div>
+      )}
 
       {descartes.length > 0 && (
         <ul
@@ -310,7 +313,13 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
       <ErroresApi error={mutacionPrincipal.error ?? mutacionEliminar.error} />
 
       {fotos.length === 0 ? (
-        <EstadoVacio mensaje="Aún no hay fotos. Agrega la primera: la primera foto será la principal del catálogo." />
+        <EstadoVacio
+          mensaje={
+            editable
+              ? 'Aún no hay fotos. Agrega la primera: la primera foto será la principal del catálogo.'
+              : 'Este producto aún no tiene fotos.'
+          }
+        />
       ) : (
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {fotos.map(function (foto, indice) {
@@ -341,7 +350,7 @@ export function FotosProducto({ producto }: PropiedadesFotosProducto) {
                   {foto.principal && <Etiqueta variante="exito">Principal</Etiqueta>}
                   {variante && <Etiqueta variante="neutra">{variante}</Etiqueta>}
                 </div>
-                {confirmandoEliminar === foto.id ? (
+                {!editable ? null : confirmandoEliminar === foto.id ? (
                   <div className="flex flex-col gap-2 rounded-sm bg-error-suave p-2 text-cuerpo-pequeno">
                     <span className="text-error-texto">¿Eliminar esta foto?</span>
                     <div className="flex gap-2">
