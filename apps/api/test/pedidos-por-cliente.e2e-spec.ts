@@ -163,10 +163,6 @@ describe('Pedidos a nombre de un cliente (e2e)', function () {
     await prisma.cliente.deleteMany({
       where: { telefono: { startsWith: PREFIJO_TELEFONOS }, usuarioId: null },
     });
-    await prisma.$executeRaw`
-      SELECT setval('pedidos_id_seq', 1, false), setval('pedidos_numero_seq', 1, false),
-        setval('pedido_detalles_id_seq', 1, false)
-      WHERE NOT EXISTS (SELECT 1 FROM pedidos)`;
     await app.close();
   });
 

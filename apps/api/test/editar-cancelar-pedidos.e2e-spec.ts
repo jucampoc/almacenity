@@ -221,10 +221,6 @@ describe('Editar y cancelar pedidos (e2e)', function () {
   afterAll(async function () {
     await prisma.cliente.deleteMany({ where: { telefono: TELEFONO_OTRO_CLIENTE } });
     await prisma.usuario.deleteMany({ where: { telefono: TELEFONO_OTRO_CLIENTE } });
-    await prisma.$executeRaw`
-      SELECT setval('pedidos_id_seq', 1, false), setval('pedidos_numero_seq', 1, false),
-        setval('pedido_detalles_id_seq', 1, false)
-      WHERE NOT EXISTS (SELECT 1 FROM pedidos)`;
     await app.close();
   });
 

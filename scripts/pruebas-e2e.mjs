@@ -1,0 +1,98 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+
+const RAIZ = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
+const ARCHIVO_ENTORNO = join(RAIZ, 'apps', 'api', '.env');
+const URL_E2E_POR_DEFECTO =
+  'postgresql://almacenity:almacenity@localhost:5432/almacenity_e2e?schema=public';
+const SUFIJO_E2E = '_e2e';
+const SERVIDORES_LOCALES = ['localhost', '127.0.0.1', '::1', '[::1]'];
+
+function detener(mensaje) {
+  console.error(`\n${mensaje}\n`);
+  process.exit(1);
+}
+
+function destino(url) {
+  const direccion = new URL(url);
+  const servidor = SERVIDORES_LOCALES.includes(direccion.hostname)
+    ? 'localhost'
+    : direccion.hostname;
+  return {
+    servidor: `${servidor}:${direccion.port || '5432'}`,
+    base: decodeURIComponent(direccion.pathname.slice(1)),
+  };
+}
+
+function ejecutar(argumentos, entorno) {
+  const resultado = spawnSync('npm', argumentos, { cwd: RAIZ, env: entorno, stdio: 'inherit' });
+  return resultado.status ?? 1;
+}
+
+async function recrearBase(url, base) {
+  const mantenimiento = new URL(url);
+  mantenimiento.pathname = '/postgres';
+  mantenimiento.search = '';
+  const cliente = new pg.Client({ connectionString: mantenimiento.toString() });
+  await cliente.connect();
+  try {
+    const nombre = cliente.escapeIdentifier(base);
+    await cliente.query(`DROP DATABASE IF EXISTS ${nombre} WITH (FORCE)`);
+    await cliente.query(`CREATE DATABASE ${nombre}`);
+  } finally {
+    await cliente.end();
+  }
+}
+
+if (existsSync(ARCHIVO_ENTORNO)) {
+  process.loadEnvFile(ARCHIVO_ENTORNO);
+}
+
+const urlDesarrollo = process.env.DATABASE_URL;
+const urlE2e = process.env.DATABASE_URL_E2E || URL_E2E_POR_DEFECTO;
+const e2e = destino(urlE2e);
+
+if (!e2e.base.endsWith(SUFIJO_E2E)) {
+  detener(
+    `DATABASE_URL_E2E apunta a la base "${e2e.base}". La base de las pruebas e2e debe terminar en "${SUFIJO_E2E}" porque se elimina y se vuelve a crear en cada corrida.`,
+  );
+}
+if (urlDesarrollo) {
+  const desarrollo = destino(urlDesarrollo);
+  if (desarrollo.servidor === e2e.servidor && desarrollo.base === e2e.base) {
+    detener(
+      'DATABASE_URL_E2E apunta a la misma base que DATABASE_URL (desarrollo). Las pruebas e2e nunca deben usar la base de desarrollo.',
+    );
+  }
+}
+
+console.log(`Preparando la base de pruebas ${e2e.base} en ${e2e.servidor}…`);
+try {
+  await recrearBase(urlE2e, e2e.base);
+} catch (error) {
+  detener(`No se pudo recrear la base ${e2e.base}: ${error.message}`);
+}
+
+const directorioArchivos = mkdtempSync(join(tmpdir(), 'almacenity-e2e-'));
+const entorno = {
+  ...process.env,
+  DATABASE_URL: urlE2e,
+  ALMACENAMIENTO_DIRECTORIO: directorioArchivos,
+};
+
+let estado = ejecutar(['run', 'prisma:deploy', '-w', '@almacenity/api'], entorno);
+if (estado === 0) {
+  estado = ejecutar(['run', 'prisma:seed', '-w', '@almacenity/api'], entorno);
+}
+if (estado === 0) {
+  estado = ejecutar(
+    ['run', 'test:e2e', '-w', '@almacenity/api', '--', ...process.argv.slice(2)],
+    entorno,
+  );
+}
+rmSync(directorioArchivos, { recursive: true, force: true });
+process.exit(estado);

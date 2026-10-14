@@ -1,3 +1,8 @@
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { parseEnv } from 'node:util';
+
 const LIMITES_DE_PRUEBA: Record<string, string> = {
   LIMITE_PETICIONES_POR_MINUTO: '100000',
   LIMITE_INTENTOS_POR_TELEFONO: '100000',
@@ -7,6 +12,33 @@ const LIMITES_DE_PRUEBA: Record<string, string> = {
   LIMITE_PEDIDOS_POR_HORA: '100000',
   LIMITE_PEDIDOS_EMPLEADO_POR_HORA: '100000',
 };
+
+const MENSAJE_SIN_BASE =
+  'Las pruebas e2e necesitan DATABASE_URL de una base de pruebas en el entorno. En local ejecuta "npm run test:e2e" desde la raíz del repositorio.';
+const MENSAJE_BASE_DESARROLLO =
+  'DATABASE_URL apunta a la base de desarrollo de apps/api/.env y las pruebas e2e nunca deben usarla. En local ejecuta "npm run test:e2e" desde la raíz del repositorio.';
+
+function baseDe(url: string): string {
+  const direccion = new URL(url);
+  const servidor = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(direccion.hostname)
+    ? 'localhost'
+    : direccion.hostname;
+  return `${servidor}:${direccion.port || '5432'}/${direccion.pathname.slice(1)}`;
+}
+
+const urlPruebas = process.env.DATABASE_URL;
+if (!urlPruebas) {
+  throw new Error(MENSAJE_SIN_BASE);
+}
+const archivoEntorno = resolve(__dirname, '..', '.env');
+if (existsSync(archivoEntorno)) {
+  const urlDesarrollo = parseEnv(readFileSync(archivoEntorno, 'utf8')).DATABASE_URL;
+  if (urlDesarrollo && baseDe(urlDesarrollo) === baseDe(urlPruebas)) {
+    throw new Error(MENSAJE_BASE_DESARROLLO);
+  }
+}
+
+process.env.ALMACENAMIENTO_DIRECTORIO ??= mkdtempSync(join(tmpdir(), 'almacenity-e2e-'));
 
 for (const [variable, valor] of Object.entries(LIMITES_DE_PRUEBA)) {
   process.env[variable] ??= valor;
