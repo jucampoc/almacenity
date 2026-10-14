@@ -1,10 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { PERMISOS, type PerfilUsuario, type UsuarioSesion } from '@almacenity/tipos';
+import { PERMISOS, type PerfilUsuario, type Permiso, type UsuarioSesion } from '@almacenity/tipos';
+import { listarCategoriasCatalogo } from '../api/catalogo';
 import { crearSesion } from '../pruebas/sesion';
 import { ContextoSesion } from '../sesion/contexto';
-import { listarCategorias, obtenerProducto, obtenerResumenAlertas } from '../api/inventario';
+import {
+  listarCategorias,
+  listarProductos,
+  obtenerProducto,
+  obtenerResumenAlertas,
+} from '../api/inventario';
 import { crearCategoriaDePrueba, ESCOBA } from '../pruebas/inventario';
 import { rutas } from './enrutador';
 
@@ -15,12 +22,20 @@ vi.mock('../api/inventario', async function (importarOriginal) {
     obtenerResumenAlertas: vi.fn(),
     obtenerProducto: vi.fn(),
     listarCategorias: vi.fn(),
+    listarProductos: vi.fn(),
   };
 });
 
+vi.mock('../api/catalogo', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../api/catalogo')>();
+  return { ...original, listarCategoriasCatalogo: vi.fn() };
+});
+
+vi.mocked(listarCategoriasCatalogo).mockResolvedValue([crearCategoriaDePrueba(1, 'Aseo')]);
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 vi.mocked(obtenerProducto).mockResolvedValue(ESCOBA);
 vi.mocked(listarCategorias).mockResolvedValue([crearCategoriaDePrueba(1, 'Aseo')]);
+vi.mocked(listarProductos).mockResolvedValue([]);
 
 function renderizar(usuario: UsuarioSesion | PerfilUsuario, ruta: string) {
   const enrutador = createMemoryRouter(rutas, { initialEntries: [ruta] });
@@ -157,5 +172,85 @@ describe('Navegación por permisos', function () {
 
     expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
     expect(enrutador.state.location.pathname).toBe('/sin-permiso');
+  });
+
+  describe('Productos por permiso', function () {
+    function conPermisos(permisos: Permiso[]): PerfilUsuario {
+      return { id: 8, nombre: 'Usuario', rol: 'empacador', permisos };
+    }
+
+    async function terminaEn(ruta: string, permisos: Permiso[]) {
+      const enrutador = renderizar(conPermisos(permisos), ruta);
+      return { enrutador };
+    }
+
+    it('con solo productos.ver abre la lista sin el botón Nuevo producto', async function () {
+      const { enrutador } = await terminaEn('/productos', ['productos.ver']);
+      expect(await screen.findByRole('heading', { name: 'Productos' })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Nuevo producto' })).not.toBeInTheDocument();
+      expect(enrutador.state.location.pathname).toBe('/productos');
+      expect(screen.getAllByRole('link', { name: 'Productos' })[0]).toHaveAttribute(
+        'href',
+        '/productos',
+      );
+    });
+
+    it('con solo productos.ver abre la ficha', async function () {
+      const { enrutador } = await terminaEn('/productos/1', ['productos.ver']);
+
+      expect(await screen.findByRole('heading', { name: 'Escoba plástica' })).toBeInTheDocument();
+      expect(enrutador.state.location.pathname).toBe('/productos/1');
+    });
+
+    it('con solo productos.ver la creación termina en /sin-permiso', async function () {
+      const { enrutador } = await terminaEn('/productos/nuevo', ['productos.ver']);
+
+      expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
+      expect(enrutador.state.location.pathname).toBe('/sin-permiso');
+    });
+
+    it('con solo productos.gestionar el menú lleva a la creación y esta abre sin errores', async function () {
+      const usuario = userEvent.setup();
+      const { enrutador } = await terminaEn('/', ['productos.gestionar']);
+      const accesos = await screen.findAllByRole('link', { name: 'Productos' });
+      for (const acceso of accesos) {
+        expect(acceso).toHaveAttribute('href', '/productos/nuevo');
+      }
+
+      await usuario.click(accesos[0]);
+
+      expect(await screen.findByRole('heading', { name: 'Nuevo producto' })).toBeInTheDocument();
+      expect(enrutador.state.location.pathname).toBe('/productos/nuevo');
+      expect(await screen.findByRole('option', { name: 'Aseo' })).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(listarCategorias).not.toHaveBeenCalled();
+    });
+
+    it.each(['/productos', '/productos/1'])(
+      'con solo productos.gestionar %s termina en /sin-permiso',
+      async function (ruta) {
+        const { enrutador } = await terminaEn(ruta, ['productos.gestionar']);
+
+        expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
+        expect(enrutador.state.location.pathname).toBe('/sin-permiso');
+      },
+    );
+
+    it.each(['/productos', '/productos/1', '/productos/nuevo'])(
+      'con productos.ver y productos.gestionar abre %s',
+      async function (ruta) {
+        const { enrutador } = await terminaEn(ruta, ['productos.ver', 'productos.gestionar']);
+
+        await waitFor(function () {
+          expect(screen.queryByRole('status')).not.toBeInTheDocument();
+        });
+        expect(screen.queryByRole('heading', { name: 'Sin permiso' })).not.toBeInTheDocument();
+        expect(enrutador.state.location.pathname).toBe(ruta);
+        expect(screen.getAllByRole('link', { name: 'Productos' })[0]).toHaveAttribute(
+          'href',
+          '/productos',
+        );
+      },
+    );
   });
 });

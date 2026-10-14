@@ -22,11 +22,15 @@ import {
 } from '../../componentes/formulario/estilos';
 import { interpretarMonto } from '../../utilidades/montos';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
+import { clavesCatalogo, listarCategoriasCatalogo } from '../../api/catalogo';
+import { AvisoExito } from '../../componentes/AvisoExito';
+import { useTienePermiso } from '../../sesion/useTienePermiso';
 
 const MINIMO_VARIANTES = 2;
 const MAXIMO_VARIANTES = 50;
 const MENSAJE_MONTO_INVALIDO = 'Escribe un valor válido, por ejemplo 22.000 o 12.500,50';
 const AVISO_PRODUCTO_CREADO = 'Producto creado. Agrega una foto para el catálogo.';
+const AVISO_PRODUCTO_CREADO_SIN_FICHA = 'Producto creado.';
 
 interface FilaVariante {
   clave: number;
@@ -55,23 +59,28 @@ function SelectorCategoria({ categoriaId, alCambiar }: PropiedadesSelectorCatego
   const clienteConsultas = useQueryClient();
   const [creando, asignarCreando] = useState(false);
   const [nombre, asignarNombre] = useState('');
-  const categorias = useQuery({ queryKey: clavesInventario.categorias, queryFn: listarCategorias });
+  const puedeVerProductos = useTienePermiso('productos.ver');
+  const puedeCrearCategorias = useTienePermiso('categorias.gestionar');
+  const claveCategorias = puedeVerProductos
+    ? clavesInventario.categorias
+    : clavesCatalogo.categorias;
+  const categorias = useQuery({
+    queryKey: claveCategorias,
+    queryFn: puedeVerProductos ? listarCategorias : listarCategoriasCatalogo,
+  });
 
   const mutacion = useMutation({
     mutationFn: function (nombreCategoria: string) {
       return crearCategoria({ nombre: nombreCategoria });
     },
     onSuccess: async function (categoria) {
-      clienteConsultas.setQueryData<Categoria[]>(
-        clavesInventario.categorias,
-        function (anteriores) {
-          return ordenarCategorias([...(anteriores ?? []), categoria]);
-        },
-      );
+      clienteConsultas.setQueryData<Categoria[]>(claveCategorias, function (anteriores) {
+        return ordenarCategorias([...(anteriores ?? []), categoria]);
+      });
       alCambiar(String(categoria.id));
       asignarNombre('');
       asignarCreando(false);
-      await clienteConsultas.invalidateQueries({ queryKey: clavesInventario.categorias });
+      await clienteConsultas.invalidateQueries({ queryKey: claveCategorias });
     },
   });
 
@@ -95,7 +104,13 @@ function SelectorCategoria({ categoriaId, alCambiar }: PropiedadesSelectorCatego
           );
         })}
       </CampoSelector>
-      {creando ? (
+      {!puedeVerProductos && (
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          Solo aparecen las categorías que ya tienen productos en el catálogo.
+        </p>
+      )}
+      {categorias.isError && <ErroresApi error={categorias.error} />}
+      {!puedeCrearCategorias ? null : creando ? (
         <div className="flex flex-col gap-2 rounded-md bg-fondo p-3">
           <div className="flex gap-2">
             <input
@@ -136,8 +151,27 @@ function SelectorCategoria({ categoriaId, alCambiar }: PropiedadesSelectorCatego
 }
 
 export function PaginaNuevoProducto() {
+  const [creados, asignarCreados] = useState(0);
+  return (
+    <FormularioNuevoProducto
+      key={creados}
+      aviso={creados > 0 ? AVISO_PRODUCTO_CREADO_SIN_FICHA : null}
+      alCrearSinFicha={function () {
+        asignarCreados(creados + 1);
+      }}
+    />
+  );
+}
+
+interface PropiedadesFormularioNuevoProducto {
+  aviso: string | null;
+  alCrearSinFicha: () => void;
+}
+
+function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormularioNuevoProducto) {
   const clienteConsultas = useQueryClient();
   const navegar = useNavigate();
+  const puedeVerProductos = useTienePermiso('productos.ver');
   const siguienteClave = useRef(MINIMO_VARIANTES);
   const [codigo, asignarCodigo] = useState('');
   const [nombre, asignarNombre] = useState('');
@@ -157,7 +191,11 @@ export function PaginaNuevoProducto() {
     onSuccess: async function (producto) {
       await invalidarProductosYAlertas(clienteConsultas);
       const estado: EstadoConAviso = { aviso: AVISO_PRODUCTO_CREADO };
-      navegar(`/productos/${producto.id}`, { state: estado });
+      if (puedeVerProductos) {
+        navegar(`/productos/${producto.id}`, { state: estado });
+      } else {
+        alCrearSinFicha();
+      }
     },
   });
 
@@ -233,6 +271,7 @@ export function PaginaNuevoProducto() {
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <h1 className="text-titulo font-bold text-texto">Nuevo producto</h1>
+      {aviso && <AvisoExito mensaje={aviso} />}
       <form
         onSubmit={enviar}
         className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
@@ -402,7 +441,7 @@ export function PaginaNuevoProducto() {
           <button type="submit" disabled={mutacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
             {mutacion.isPending ? 'Guardando…' : 'Crear producto'}
           </button>
-          <Link to="/productos" className={CLASES_BOTON_SECUNDARIO}>
+          <Link to={puedeVerProductos ? '/productos' : '/'} className={CLASES_BOTON_SECUNDARIO}>
             Cancelar
           </Link>
         </div>

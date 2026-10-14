@@ -166,6 +166,20 @@ describe('seccionesVisibles con permisos ajustados', function () {
   });
 });
 
+describe('entrada a Productos según sus permisos', function () {
+  it.each([
+    ['solo productos.ver', ['productos.ver'], '/productos'],
+    ['solo productos.gestionar', ['productos.gestionar'], '/productos/nuevo'],
+    ['productos.ver y productos.gestionar', ['productos.ver', 'productos.gestionar'], '/productos'],
+  ] as [string, Permiso[], string][])('con %s lleva a %s', function (_caso, permisos, ruta) {
+    expect(rutas(perfil('empacador', permisos))).toEqual([ruta]);
+  });
+
+  it('sin ninguno de los dos no aparece', function () {
+    expect(rutas(perfil('empacador', ['costos.ver']))).toEqual([]);
+  });
+});
+
 describe('seccionesDeBarra', function () {
   it('con cinco secciones o menos todas van en la barra', function () {
     expect(rutasDeBarra(perfil('distribuidor'))).toEqual({

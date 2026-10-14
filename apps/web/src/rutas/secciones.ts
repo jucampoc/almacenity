@@ -42,8 +42,14 @@ export interface PaginaSeccion {
   permisos?: Permiso[];
 }
 
+export interface EntradaSeccion {
+  ruta: string;
+  permisos: Permiso[];
+}
+
 export interface Seccion extends RequisitoAcceso {
   ruta: string;
+  entradas?: EntradaSeccion[];
   etiqueta: string;
   etiquetaCorta?: string;
   icono: LucideIcon;
@@ -61,14 +67,18 @@ export const SECCIONES: Seccion[] = [
     icono: Tag,
     enBarra: ['encargada'],
     permisos: ['productos.ver', 'productos.gestionar'],
+    entradas: [
+      { ruta: '/productos', permisos: ['productos.ver'] },
+      { ruta: '/productos/nuevo', permisos: ['productos.gestionar'] },
+    ],
     paginas: [
-      { elemento: createElement(PaginaProductos) },
+      { elemento: createElement(PaginaProductos), permisos: ['productos.ver'] },
       {
         ruta: 'nuevo',
         elemento: createElement(PaginaNuevoProducto),
         permisos: ['productos.gestionar'],
       },
-      { ruta: ':id', elemento: createElement(PaginaProducto) },
+      { ruta: ':id', elemento: createElement(PaginaProducto), permisos: ['productos.ver'] },
     ],
   },
   {
@@ -197,9 +207,18 @@ export const SECCIONES: Seccion[] = [
   },
 ];
 
+export function rutaDeEntrada(seccion: Seccion, usuario: PerfilUsuario): string {
+  const entrada = seccion.entradas?.find(function (opcion) {
+    return cumpleRequisito(usuario, opcion);
+  });
+  return entrada ? entrada.ruta : seccion.ruta;
+}
+
 export function seccionesVisibles(usuario: PerfilUsuario): Seccion[] {
   return SECCIONES.filter(function (seccion) {
     return cumpleRequisito(usuario, seccion);
+  }).map(function (seccion) {
+    return seccion.entradas ? { ...seccion, ruta: rutaDeEntrada(seccion, usuario) } : seccion;
   });
 }
 

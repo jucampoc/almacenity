@@ -2,12 +2,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
-import type { ProductoDetalleConCostos } from '@almacenity/tipos';
+import type { Permiso, ProductoDetalleConCostos } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
+import { listarCategoriasCatalogo } from '../../api/catalogo';
 import { crearCategoria, crearProducto, listarCategorias } from '../../api/inventario';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { PaginaNuevoProducto } from './PaginaNuevoProducto';
 import { crearCategoriaDePrueba } from '../../pruebas/inventario';
+import { crearSesion } from '../../pruebas/sesion';
+import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
+
+vi.mock('../../api/catalogo', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/catalogo')>();
+  return { ...original, listarCategoriasCatalogo: vi.fn() };
+});
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -28,19 +36,33 @@ function FichaPrueba() {
   return <p>Ficha con aviso: {estado?.aviso ?? 'ninguno'}</p>;
 }
 
-function renderizar() {
+const SESION_ENCARGADA = crearSesion({ usuario: { id: 2, nombre: 'Encargada', rol: 'encargada' } });
+
+function sesionCon(permisos: Permiso[]) {
+  return crearSesion({ usuario: { id: 8, nombre: 'Usuario', rol: 'empacador', permisos } });
+}
+
+function renderizar(sesion: ValorSesion = SESION_ENCARGADA) {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidar = vi.spyOn(clienteConsultas, 'invalidateQueries');
   const enrutador = createMemoryRouter(
     [
       { path: '/productos/nuevo', Component: PaginaNuevoProducto },
       { path: '/productos/:id', Component: FichaPrueba },
+      {
+        path: '/',
+        Component: function () {
+          return <p>Inicio</p>;
+        },
+      },
     ],
     { initialEntries: ['/productos/nuevo'] },
   );
   render(
     <QueryClientProvider client={clienteConsultas}>
-      <RouterProvider router={enrutador} />
+      <ContextoSesion value={sesion}>
+        <RouterProvider router={enrutador} />
+      </ContextoSesion>
     </QueryClientProvider>,
   );
   return { enrutador, invalidar };
@@ -64,6 +86,8 @@ describe('PaginaNuevoProducto', function () {
       crearCategoriaDePrueba(3, 'Hogar'),
     ]);
     crearProductoSimulado.mockResolvedValue({ id: 42 } as ProductoDetalleConCostos);
+    vi.mocked(listarCategoriasCatalogo).mockReset();
+    vi.mocked(listarCategoriasCatalogo).mockResolvedValue([crearCategoriaDePrueba(3, 'Hogar')]);
   });
 
   it('sin variantes envía una variante sin nombre con los montos interpretados y navega con el aviso', async function () {
@@ -195,5 +219,48 @@ describe('PaginaNuevoProducto', function () {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'El código de producto P-200 ya está registrado',
     );
+  });
+
+  describe('según los permisos', function () {
+    it('con productos.ver y productos.gestionar usa las categorías de inventario y vuelve a la lista al cancelar', async function () {
+      renderizar(sesionCon(['productos.ver', 'productos.gestionar']));
+
+      expect(await screen.findByRole('option', { name: 'Aseo' })).toBeInTheDocument();
+      expect(listarCategoriasCatalogo).not.toHaveBeenCalled();
+      expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/productos');
+      expect(screen.queryByRole('button', { name: 'Nueva categoría' })).not.toBeInTheDocument();
+    });
+
+    it('con solo productos.gestionar carga las categorías públicas sin errores', async function () {
+      renderizar(sesionCon(['productos.gestionar']));
+
+      expect(await screen.findByRole('option', { name: 'Hogar' })).toBeInTheDocument();
+      expect(listarCategoriasSimulado).not.toHaveBeenCalled();
+      expect(
+        screen.getByText('Solo aparecen las categorías que ya tienen productos en el catálogo.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/');
+    });
+
+    it('con solo productos.gestionar, al crear se queda en un formulario limpio con el aviso', async function () {
+      const usuario = userEvent.setup();
+      const { enrutador } = renderizar(sesionCon(['productos.gestionar']));
+      await completarBasicos(usuario);
+      await usuario.type(screen.getByLabelText('Costo'), '8000');
+
+      await usuario.click(screen.getByRole('button', { name: 'Crear producto' }));
+
+      expect(await screen.findByText('Producto creado.')).toBeInTheDocument();
+      expect(enrutador.state.location.pathname).toBe('/productos/nuevo');
+      expect(screen.getByLabelText('Código')).toHaveValue('');
+      expect(crearProductoSimulado).toHaveBeenCalledTimes(1);
+    });
+
+    it('sin categorias.gestionar no ofrece crear categorías y con el permiso sí', async function () {
+      renderizar(sesionCon(['productos.ver', 'productos.gestionar', 'categorias.gestionar']));
+
+      expect(await screen.findByRole('button', { name: 'Nueva categoría' })).toBeInTheDocument();
+    });
   });
 });
