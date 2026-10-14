@@ -36,6 +36,7 @@ import type {
 import { nombreVariante } from '../inventario/movimientos/movimientos.service';
 import { ReservasService } from '../inventario/reservas/reservas.service';
 import { aClienteResumen } from './clientes/clientes.service';
+import { aFacturaPedidoCliente } from './facturas/facturas.mapeo';
 import {
   VentasRepository,
   type ClienteDeUsuario,
@@ -222,19 +223,7 @@ export function aPedidoCliente(pedido: PedidoConDetalles): PedidoCliente {
 export function aDetallePedidoCliente(pedido: PedidoConFactura): DetallePedidoCliente {
   const factura = pedido.factura;
   const vigente: FacturaPedidoCliente | null =
-    factura && factura.estado !== 'anulada'
-      ? {
-          numero: factura.numero,
-          fecha: factura.fecha.toISOString(),
-          formaPago: factura.formaPago,
-          fechaVencimiento: factura.fechaVencimiento
-            ? factura.fechaVencimiento.toISOString()
-            : null,
-          total: factura.total.toNumber(),
-          saldo: factura.saldo.toNumber(),
-          estado: factura.estado,
-        }
-      : null;
+    factura && factura.estado !== 'anulada' ? aFacturaPedidoCliente(factura) : null;
   return {
     ...aPedidoCliente(pedido),
     factura: vigente,

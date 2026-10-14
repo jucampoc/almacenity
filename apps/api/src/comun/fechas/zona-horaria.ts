@@ -66,7 +66,24 @@ export function formatearFechaLarga(instante: Date): string {
   return FECHA_LARGA.format(instante);
 }
 
-export function diaSiguiente(fecha: string): string {
+export function sumarDias(fecha: string, dias: number): string {
   const [anio, mes, dia] = fecha.split('-').map(Number);
-  return new Date(Date.UTC(anio, mes - 1, dia + 1)).toISOString().slice(0, 10);
+  return new Date(Date.UTC(anio, mes - 1, dia + dias)).toISOString().slice(0, 10);
+}
+
+export function diaSiguiente(fecha: string): string {
+  return sumarDias(fecha, 1);
+}
+
+export function finDelDia(fecha: string): Date {
+  return new Date(inicioDelDia(diaSiguiente(fecha)).getTime() - 1);
+}
+
+export function diasEntre(desde: string, hasta: string): number {
+  const [anioDesde, mesDesde, diaDesde] = desde.split('-').map(Number);
+  const [anioHasta, mesHasta, diaHasta] = hasta.split('-').map(Number);
+  return Math.round(
+    (Date.UTC(anioHasta, mesHasta - 1, diaHasta) - Date.UTC(anioDesde, mesDesde - 1, diaDesde)) /
+      86_400_000,
+  );
 }

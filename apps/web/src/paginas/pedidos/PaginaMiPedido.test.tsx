@@ -34,6 +34,7 @@ const FACTURA = {
   numero: 12,
   fecha: '2026-10-14T15:00:00.000Z',
   formaPago: 'financiado' as const,
+  plazoDias: 30,
   fechaVencimiento: '2026-11-13T05:00:00.000Z',
   total: 73700,
   saldo: 20000,
@@ -165,7 +166,7 @@ describe('PaginaMiPedido', function () {
     obtenerSimulado.mockResolvedValue(
       crearDetalle({
         estado: 'facturado',
-        factura: { ...FACTURA, formaPago: 'contado', fechaVencimiento: null },
+        factura: { ...FACTURA, formaPago: 'contado', plazoDias: null, fechaVencimiento: null },
       }),
     );
     renderizarComo(CLIENTE, '/mis-pedidos/7');

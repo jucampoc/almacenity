@@ -1,4 +1,7 @@
 import {
+  diasEntre,
+  finDelDia,
+  sumarDias,
   diaSiguiente,
   fechaEnZona,
   formatearFechaLarga,
@@ -52,5 +55,21 @@ describe('zona horaria', function () {
     ['2027-02-28', '2027-03-01'],
   ])('diaSiguiente de %s es %s', function (fecha: string, esperado: string) {
     expect(diaSiguiente(fecha)).toBe(esperado);
+  });
+});
+
+describe('sumarDias, finDelDia y diasEntre', function () {
+  it.each([
+    ['2026-10-14', 30, '2026-11-13'],
+    ['2026-12-31', 1, '2027-01-01'],
+    ['2028-02-28', 1, '2028-02-29'],
+    ['2026-10-14', 365, '2027-10-14'],
+  ])('sumarDias(%s, %i) es %s', function (fecha: string, dias: number, esperado: string) {
+    expect(sumarDias(fecha, dias)).toBe(esperado);
+    expect(diasEntre(fecha, esperado)).toBe(dias);
+  });
+
+  it('finDelDia es el último milisegundo del día en Bogotá', function () {
+    expect(finDelDia('2026-11-13').toISOString()).toBe('2026-11-14T04:59:59.999Z');
   });
 });

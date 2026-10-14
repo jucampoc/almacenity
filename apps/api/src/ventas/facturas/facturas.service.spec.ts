@@ -1,0 +1,268 @@
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import type { SolicitudFacturarPedido } from '@almacenity/tipos';
+import { Prisma } from '../../generated/prisma/client';
+import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
+import { VentasRepository, type PedidoBloqueado, type PedidoGestion } from '../ventas.repository';
+import { VersionCambiadaException } from '../ventas.service';
+import {
+  FacturasRepository,
+  type DatosFacturaNueva,
+  type FacturaConPedido,
+} from './facturas.repository';
+import { plazoDeFactura } from './facturas.mapeo';
+import {
+  calcularVencimiento,
+  FacturasService,
+  MENSAJE_PEDIDO_CANCELADO_NO_FACTURABLE,
+  MENSAJE_PLAZO_OBLIGATORIO,
+  MENSAJE_PLAZO_PROHIBIDO,
+  PedidoFacturadoException,
+  validarPlazo,
+} from './facturas.service';
+
+const TX = { soy: 'tx' } as unknown as Transaccion;
+const VERSION = new Date('2026-10-14T15:00:00.000Z');
+const CLIENTE = {
+  id: 2,
+  nombre: 'Tienda La Esquina',
+  telefono: '3000000101',
+  direccion: 'Calle 10 # 5-20',
+  usuarioId: null,
+};
+
+function bloqueado(cambios: Partial<PedidoBloqueado> = {}): PedidoBloqueado {
+  return { id: 30, estado: 'pendiente', clienteId: 2, creadoPorId: 4, ...cambios };
+}
+
+function pedidoGestion(): PedidoGestion {
+  return {
+    id: 30,
+    numero: 3,
+    clienteId: 2,
+    distribuidorId: null,
+    empacadorId: null,
+    creadoPorId: 4,
+    estado: 'pendiente',
+    total: new Prisma.Decimal('61800'),
+    fechaEmpaque: null,
+    fechaEntrega: null,
+    nota: null,
+    claveIdempotencia: 'c',
+    origen: 'persona',
+    motivoCancelacion: null,
+    canceladoPorId: null,
+    fechaCancelacion: null,
+    creadoEn: VERSION,
+    actualizadoEn: VERSION,
+    factura: null,
+    cliente: CLIENTE,
+    creadoPor: { id: 4, nombre: 'Distribuidor' },
+    canceladoPor: null,
+    detalles: [],
+  };
+}
+
+function facturaGuardada(datos: Partial<DatosFacturaNueva> = {}): FacturaConPedido {
+  const fecha = datos.fecha ?? new Date('2026-10-14T15:00:00.000Z');
+  return {
+    id: 1,
+    numero: datos.numero ?? 7,
+    pedidoId: 30,
+    fecha,
+    formaPago: datos.formaPago ?? 'financiado',
+    fechaVencimiento:
+      datos.fechaVencimiento === undefined
+        ? new Date('2026-11-14T04:59:59.999Z')
+        : datos.fechaVencimiento,
+    total: new Prisma.Decimal('61800'),
+    saldo: new Prisma.Decimal('61800'),
+    estado: 'pendiente',
+    creadoEn: fecha,
+    actualizadoEn: fecha,
+    pedido: {
+      numero: 3,
+      estado: 'facturado',
+      actualizadoEn: new Date('2026-10-14T15:00:01.000Z'),
+      cliente: CLIENTE,
+    },
+  };
+}
+
+describe('validarPlazo', function () {
+  it('financiado exige plazo y contado lo prohíbe', function () {
+    expect(validarPlazo({ formaPago: 'financiado', plazoDias: 30, versionEsperada: 'v' })).toBe(30);
+    expect(validarPlazo({ formaPago: 'contado', versionEsperada: 'v' })).toBeNull();
+    expect(function () {
+      validarPlazo({ formaPago: 'financiado', versionEsperada: 'v' });
+    }).toThrow(new BadRequestException(MENSAJE_PLAZO_OBLIGATORIO));
+    expect(function () {
+      validarPlazo({ formaPago: 'contado', plazoDias: 15, versionEsperada: 'v' });
+    }).toThrow(new BadRequestException(MENSAJE_PLAZO_PROHIBIDO));
+  });
+});
+
+describe('calcularVencimiento', function () {
+  it('es el último instante del día hoy + plazo en Bogotá', function () {
+    expect(calcularVencimiento(new Date('2026-10-14T15:00:00.000Z'), 30).toISOString()).toBe(
+      '2026-11-14T04:59:59.999Z',
+    );
+  });
+
+  it('a las 23:30 de Bogotá (ya el día siguiente en UTC) cuenta desde el día de Bogotá', function () {
+    const ahora = new Date('2026-10-15T04:30:00.000Z');
+
+    expect(calcularVencimiento(ahora, 1).toISOString()).toBe('2026-10-16T04:59:59.999Z');
+    expect(plazoDeFactura(ahora, calcularVencimiento(ahora, 1))).toBe(1);
+  });
+
+  it('el plazo guardado se recupera desde la fecha y el vencimiento', function () {
+    const fecha = new Date('2026-10-14T23:00:00.000Z');
+
+    expect(plazoDeFactura(fecha, calcularVencimiento(fecha, 15))).toBe(15);
+    expect(plazoDeFactura(fecha, null)).toBeNull();
+  });
+});
+
+describe('FacturasService.facturarPedido', function () {
+  let servicio: FacturasService;
+  const repositorio = {
+    siguienteNumero: jest.fn<Promise<number>, [Transaccion]>(),
+    buscarPorPedido: jest.fn<Promise<FacturaConPedido | null>, [Transaccion, number]>(),
+    crear: jest.fn<Promise<FacturaConPedido>, [Transaccion, DatosFacturaNueva]>(),
+  };
+  const pedidos = {
+    enTransaccion: jest.fn<Promise<unknown>, [(tx: Transaccion) => Promise<unknown>]>(),
+    bloquearPedido: jest.fn<Promise<PedidoBloqueado | null>, [Transaccion, number]>(),
+    buscarPedidoGestion: jest.fn<Promise<PedidoGestion | null>, [unknown, Transaccion?]>(),
+  };
+
+  function facturar(solicitud: Partial<SolicitudFacturarPedido> = {}) {
+    return servicio.facturarPedido(3, {
+      formaPago: 'financiado',
+      plazoDias: 30,
+      versionEsperada: VERSION.toISOString(),
+      ...solicitud,
+    });
+  }
+
+  beforeEach(async function () {
+    Object.values(repositorio).forEach(function (simulado) {
+      simulado.mockReset();
+    });
+    Object.values(pedidos).forEach(function (simulado) {
+      simulado.mockReset();
+    });
+    pedidos.enTransaccion.mockImplementation(function (operacion) {
+      return operacion(TX);
+    });
+    pedidos.bloquearPedido.mockResolvedValue(bloqueado());
+    pedidos.buscarPedidoGestion.mockResolvedValue(pedidoGestion());
+    repositorio.buscarPorPedido.mockResolvedValue(null);
+    repositorio.siguienteNumero.mockResolvedValue(8);
+    repositorio.crear.mockImplementation(function (_tx, datos) {
+      return Promise.resolve(facturaGuardada(datos));
+    });
+    const modulo = await Test.createTestingModule({
+      providers: [
+        FacturasService,
+        { provide: FacturasRepository, useValue: repositorio },
+        { provide: VentasRepository, useValue: pedidos },
+      ],
+    }).compile();
+    servicio = modulo.get(FacturasService);
+  });
+
+  it('bloquea el pedido, toma el siguiente número y crea la factura con el total del pedido', async function () {
+    const resultado = await facturar();
+
+    expect(pedidos.bloquearPedido).toHaveBeenCalledWith(TX, 3);
+    expect(pedidos.bloquearPedido.mock.invocationCallOrder[0]).toBeLessThan(
+      repositorio.siguienteNumero.mock.invocationCallOrder[0],
+    );
+    const datos = repositorio.crear.mock.calls[0][1];
+    expect(datos).toMatchObject({ numero: 8, pedidoId: 30, formaPago: 'financiado' });
+    expect(datos.total.toString()).toBe('61800');
+    expect(datos.fechaVencimiento?.toISOString()).toBe(
+      calcularVencimiento(datos.fecha, 30).toISOString(),
+    );
+    expect(resultado.creada).toBe(true);
+    expect(resultado.factura).toMatchObject({
+      numero: 8,
+      formaPago: 'financiado',
+      plazoDias: 30,
+      total: 61800,
+      saldo: 61800,
+      estado: 'pendiente',
+      pedido: { numero: 3, estado: 'facturado' },
+      cliente: { id: 2, nombre: 'Tienda La Esquina', tieneCuenta: false },
+    });
+    expect(JSON.stringify(resultado.factura)).not.toMatch(/costo/i);
+  });
+
+  it('de contado no lleva vencimiento', async function () {
+    await facturar({ formaPago: 'contado', plazoDias: undefined });
+
+    expect(repositorio.crear.mock.calls[0][1].fechaVencimiento).toBeNull();
+  });
+
+  it('valida el plazo antes de abrir la transacción', async function () {
+    await expect(facturar({ plazoDias: undefined })).rejects.toBeInstanceOf(BadRequestException);
+    expect(pedidos.enTransaccion).not.toHaveBeenCalled();
+  });
+
+  it('un reintento con la misma forma de pago y plazo devuelve la factura sin crear otra', async function () {
+    pedidos.bloquearPedido.mockResolvedValue(bloqueado({ estado: 'facturado' }));
+    repositorio.buscarPorPedido.mockResolvedValue(facturaGuardada({ numero: 5 }));
+
+    const resultado = await facturar({ versionEsperada: '2020-01-01T00:00:00.000Z' });
+
+    expect(resultado).toMatchObject({ creada: false, factura: { numero: 5 } });
+    expect(repositorio.siguienteNumero).not.toHaveBeenCalled();
+    expect(repositorio.crear).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['otra forma de pago', { formaPago: 'contado' as const, plazoDias: undefined }],
+    ['otro plazo', { plazoDias: 15 }],
+  ])('con %s responde 409 con la factura existente', async function (_caso, cambios) {
+    pedidos.bloquearPedido.mockResolvedValue(bloqueado({ estado: 'facturado' }));
+    repositorio.buscarPorPedido.mockResolvedValue(facturaGuardada({ numero: 5 }));
+
+    const error = await facturar(cambios).catch(function (motivo: unknown) {
+      return motivo;
+    });
+
+    expect(error).toBeInstanceOf(PedidoFacturadoException);
+    expect((error as PedidoFacturadoException).getResponse()).toMatchObject({
+      statusCode: 409,
+      message: 'Este pedido ya fue facturado',
+      factura: { numero: 5, plazoDias: 30 },
+    });
+  });
+
+  it('un pedido cancelado responde 409', async function () {
+    pedidos.bloquearPedido.mockResolvedValue(bloqueado({ estado: 'cancelado' }));
+
+    await expect(facturar()).rejects.toThrow(
+      new ConflictException(MENSAJE_PEDIDO_CANCELADO_NO_FACTURABLE),
+    );
+  });
+
+  it('con otra versión responde 409 con el pedido y no toma número', async function () {
+    const error = await facturar({ versionEsperada: '2026-10-14T14:00:00.000Z' }).catch(function (
+      motivo: unknown,
+    ) {
+      return motivo;
+    });
+
+    expect(error).toBeInstanceOf(VersionCambiadaException);
+    expect(repositorio.siguienteNumero).not.toHaveBeenCalled();
+  });
+
+  it('un pedido inexistente responde 404', async function () {
+    pedidos.bloquearPedido.mockResolvedValue(null);
+
+    await expect(facturar()).rejects.toBeInstanceOf(NotFoundException);
+  });
+});

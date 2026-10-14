@@ -309,7 +309,7 @@ model PedidoDetalle {
 
 model Factura {
   id               Int           @id @default(autoincrement())
-  numero           Int           @unique @default(autoincrement())
+  numero           Int           @unique
   pedidoId         Int           @unique @map("pedido_id")
   fecha            DateTime      @default(now()) @db.Timestamptz(3)
   formaPago        FormaPago     @map("forma_pago")

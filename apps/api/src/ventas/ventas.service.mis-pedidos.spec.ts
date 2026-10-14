@@ -266,6 +266,7 @@ describe('VentasService: mis pedidos', function () {
         numero: 12,
         fecha: '2026-10-14T10:00:00.000Z',
         formaPago: 'financiado',
+        plazoDias: 30,
         fechaVencimiento: '2026-11-13T05:00:00.000Z',
         total: 51700,
         saldo: 20000.5,

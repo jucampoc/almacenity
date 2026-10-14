@@ -72,7 +72,9 @@ export interface ErrorPrecioCambiado {
   lineas: LineaPrecioCambiado[];
 }
 
-export type FormaPago = 'contado' | 'financiado';
+export const FORMAS_PAGO = ['contado', 'financiado'] as const;
+
+export type FormaPago = (typeof FORMAS_PAGO)[number];
 
 export type EstadoFactura = 'pendiente' | 'pagada' | 'anulada';
 
@@ -89,6 +91,7 @@ export interface FacturaPedidoCliente {
   numero: number;
   fecha: string;
   formaPago: FormaPago;
+  plazoDias: number | null;
   fechaVencimiento: string | null;
   total: number;
   saldo: number;
@@ -203,4 +206,24 @@ export interface ErrorVersionPedido<P> {
   message: string;
   error: string;
   pedido: P;
+}
+
+export const PLAZO_MAXIMO_DIAS = 365;
+
+export interface SolicitudFacturarPedido {
+  formaPago: FormaPago;
+  plazoDias?: number;
+  versionEsperada: string;
+}
+
+export interface FacturaEmpleado extends FacturaPedidoCliente {
+  pedido: { numero: number; version: string; estado: EstadoPedido };
+  cliente: ClienteResumen;
+}
+
+export interface ErrorPedidoFacturado {
+  statusCode: 409;
+  message: string;
+  error: string;
+  factura: FacturaEmpleado;
 }

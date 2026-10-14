@@ -4,6 +4,7 @@ import type {
   CargaToken,
   DetallePedidoCliente,
   DetallePedidoEmpleado,
+  FacturaEmpleado,
   PaginaMisPedidos,
   PedidoCliente,
   PedidoConCliente,
@@ -15,6 +16,8 @@ import { CrearPedidoClienteDto } from './dto/crear-pedido-cliente.dto';
 import { CrearPedidoPorClienteDto } from './dto/crear-pedido-por-cliente.dto';
 import { CancelarMiPedidoDto, CancelarPedidoDto } from './dto/cancelar-pedido.dto';
 import { EditarPedidoDto } from './dto/editar-pedido.dto';
+import { FacturarPedidoDto } from './facturas/dto/facturar-pedido.dto';
+import { FacturasService } from './facturas/facturas.service';
 import { ListarMisPedidosDto } from './dto/listar-mis-pedidos.dto';
 import { VALIDAR_NUMERO_PEDIDO } from './dto/validar-numero';
 import { VentasService } from './ventas.service';
@@ -23,7 +26,10 @@ const ESTADO_EXISTENTE = 200;
 
 @Controller('ventas')
 export class VentasController {
-  constructor(private readonly servicio: VentasService) {}
+  constructor(
+    private readonly servicio: VentasService,
+    private readonly facturas: FacturasService,
+  ) {}
 
   @Roles('cliente')
   @LimitarPedidos()
@@ -122,5 +128,19 @@ export class VentasController {
     @UsuarioActual() usuario: CargaToken,
   ): Promise<DetallePedidoEmpleado> {
     return this.servicio.cancelarPedidoEmpleado(numero, solicitud, usuario.sub, usuario.rol);
+  }
+
+  @Roles('encargada')
+  @Post('pedidos/:numero/facturar')
+  async facturarPedido(
+    @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
+    @Body() solicitud: FacturarPedidoDto,
+    @Res({ passthrough: true }) respuesta: Response,
+  ): Promise<FacturaEmpleado> {
+    const resultado = await this.facturas.facturarPedido(numero, solicitud);
+    if (!resultado.creada) {
+      respuesta.status(ESTADO_EXISTENTE);
+    }
+    return resultado.factura;
   }
 }
