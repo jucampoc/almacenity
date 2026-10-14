@@ -5,6 +5,30 @@ export interface Categoria {
   nombre: string;
 }
 
+export interface CategoriaConConteo extends Categoria {
+  productos: number;
+  productosActivos: number;
+}
+
+export interface SolicitudRenombrarCategoria {
+  nombre: string;
+}
+
+export interface SolicitudMoverProductos {
+  categoriaDestinoId: number;
+}
+
+export interface ResultadoMoverProductos {
+  movidos: number;
+}
+
+export interface ErrorCategoriaConProductos {
+  statusCode: 409;
+  message: string;
+  error: string;
+  productos: number;
+}
+
 export interface UbicacionResumen {
   id: number;
   cuarto: string;

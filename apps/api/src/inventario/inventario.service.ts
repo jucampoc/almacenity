@@ -7,6 +7,11 @@ import {
 import {
   NOMBRE_VARIANTE_UNICA,
   type Categoria,
+  type CategoriaConConteo,
+  type ErrorCategoriaConProductos,
+  type ResultadoMoverProductos,
+  type SolicitudMoverProductos,
+  type SolicitudRenombrarCategoria,
   type EstadoPrecio,
   type FiltroProductos,
   type PrecioHistorial,
@@ -26,6 +31,7 @@ import {
 } from '@almacenity/tipos';
 import { fechaEnZona, formatearFechaLarga, inicioDelDia } from '../comun/fechas/zona-horaria';
 import { puedeVerCostos } from '../comun/permisos/costos';
+import { violaLlaveForanea } from '../comun/prisma/llave-foranea';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import {
   Origen,
@@ -44,6 +50,34 @@ import { normalizarUbicacion, ordenarUbicaciones } from './ubicaciones/ubicacion
 
 const MENSAJE_CATEGORIA_INEXISTENTE = 'La categoría no existe';
 const MENSAJE_CATEGORIA_REPETIDA = 'La categoría ya existe';
+export const MENSAJE_DESTINO_IGUAL = 'La categoría de destino debe ser distinta de la de origen';
+export const MENSAJE_DESTINO_INEXISTENTE = 'La categoría de destino no existe';
+const CONFLICTOS_CATEGORIA = {
+  'categorias.nombre': MENSAJE_CATEGORIA_REPETIDA,
+  'categorias.nombre_minusculas': MENSAJE_CATEGORIA_REPETIDA,
+};
+const ORDEN_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
+
+export function mensajeCategoriaConProductos(productos: number): string {
+  const texto = productos === 1 ? '1 producto' : `${productos} productos`;
+  return `La categoría tiene ${texto}. Muévelos a otra categoría antes de eliminarla.`;
+}
+
+export class CategoriaConProductosException extends ConflictException {
+  constructor(readonly productos: number) {
+    const cuerpo: ErrorCategoriaConProductos = {
+      statusCode: 409,
+      message: mensajeCategoriaConProductos(productos),
+      error: 'Conflict',
+      productos,
+    };
+    super(cuerpo);
+  }
+}
+
+function mismoNombre(a: string, b: string): boolean {
+  return a.toLocaleLowerCase('es') === b.toLocaleLowerCase('es');
+}
 const MENSAJE_VARIANTE_REPETIDA = 'Un código de variante ya está registrado';
 const MENSAJE_PRODUCTO_INEXISTENTE = 'El producto no existe';
 const MENSAJE_SOLO_PROGRAMADOS = 'Solo se pueden cancelar precios programados';
@@ -244,11 +278,20 @@ async function convertirConflicto<T>(
 export class InventarioService {
   constructor(private readonly repositorio: InventarioRepository) {}
 
-  async listarCategorias(): Promise<Categoria[]> {
+  async listarCategorias(): Promise<CategoriaConConteo[]> {
     const categorias = await this.repositorio.listarCategorias();
-    return categorias.map(function (categoria) {
-      return { id: categoria.id, nombre: categoria.nombre };
-    });
+    return categorias
+      .map(function (categoria) {
+        return {
+          id: categoria.id,
+          nombre: categoria.nombre,
+          productos: categoria.productos,
+          productosActivos: categoria.productosActivos,
+        };
+      })
+      .sort(function (a, b) {
+        return ORDEN_NATURAL.compare(a.nombre, b.nombre) || a.id - b.id;
+      });
   }
 
   async crearCategoria(solicitud: SolicitudCrearCategoria): Promise<Categoria> {
@@ -256,10 +299,82 @@ export class InventarioService {
     if (await this.repositorio.buscarCategoriaPorNombre(nombre)) {
       throw new ConflictException(MENSAJE_CATEGORIA_REPETIDA);
     }
-    const categoria = await convertirConflicto(this.repositorio.crearCategoria(nombre), {
-      'categorias.nombre': MENSAJE_CATEGORIA_REPETIDA,
-    });
+    const categoria = await convertirConflicto(
+      this.repositorio.crearCategoria(nombre),
+      CONFLICTOS_CATEGORIA,
+    );
     return { id: categoria.id, nombre: categoria.nombre };
+  }
+
+  async renombrarCategoria(id: number, solicitud: SolicitudRenombrarCategoria): Promise<Categoria> {
+    const nombre = solicitud.nombre.trim();
+    const actual = await this.repositorio.buscarCategoriaPorId(id);
+    if (!actual) {
+      throw new NotFoundException(MENSAJE_CATEGORIA_INEXISTENTE);
+    }
+    if (mismoNombre(actual.nombre, nombre)) {
+      return { id: actual.id, nombre: actual.nombre };
+    }
+    const otra = await this.repositorio.buscarCategoriaPorNombre(nombre);
+    if (otra && otra.id !== id) {
+      throw new ConflictException(MENSAJE_CATEGORIA_REPETIDA);
+    }
+    const categoria = await convertirConflicto(
+      this.repositorio.renombrarCategoria(id, nombre),
+      CONFLICTOS_CATEGORIA,
+    );
+    return { id: categoria.id, nombre: categoria.nombre };
+  }
+
+  async moverProductos(
+    origenId: number,
+    solicitud: SolicitudMoverProductos,
+  ): Promise<ResultadoMoverProductos> {
+    const destinoId = solicitud.categoriaDestinoId;
+    if (destinoId === origenId) {
+      throw new BadRequestException(MENSAJE_DESTINO_IGUAL);
+    }
+    const repositorio = this.repositorio;
+    const movidos = await repositorio.enTransaccion(async function (tx) {
+      const existentes = await repositorio.bloquearCategorias(
+        tx,
+        [origenId, destinoId].sort(function (a, b) {
+          return a - b;
+        }),
+      );
+      if (!existentes.includes(origenId)) {
+        throw new NotFoundException(MENSAJE_CATEGORIA_INEXISTENTE);
+      }
+      if (!existentes.includes(destinoId)) {
+        throw new BadRequestException(MENSAJE_DESTINO_INEXISTENTE);
+      }
+      return repositorio.moverProductos(tx, origenId, destinoId);
+    });
+    return { movidos };
+  }
+
+  async eliminarCategoria(id: number): Promise<void> {
+    const repositorio = this.repositorio;
+    try {
+      await repositorio.enTransaccion(async function (tx) {
+        const existentes = await repositorio.bloquearCategorias(tx, [id]);
+        if (existentes.length === 0) {
+          throw new NotFoundException(MENSAJE_CATEGORIA_INEXISTENTE);
+        }
+        const productos = await repositorio.contarProductosDeCategoria(id, tx);
+        if (productos > 0) {
+          throw new CategoriaConProductosException(productos);
+        }
+        await repositorio.eliminarCategoria(tx, id);
+      });
+    } catch (error) {
+      if (!violaLlaveForanea(error)) {
+        throw error;
+      }
+      throw new CategoriaConProductosException(
+        Math.max(1, await repositorio.contarProductosDeCategoria(id)),
+      );
+    }
   }
 
   async listarProductos(filtro: FiltroProductos): Promise<ProductoResumen[]> {

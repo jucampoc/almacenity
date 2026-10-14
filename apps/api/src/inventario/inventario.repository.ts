@@ -37,6 +37,13 @@ const inclusionPrecio = {
 
 export type PrecioConUsuario = Prisma.PrecioGetPayload<{ include: typeof inclusionPrecio }>;
 
+export interface CategoriaContada {
+  id: number;
+  nombre: string;
+  productos: number;
+  productosActivos: number;
+}
+
 export interface DatosPrecioNuevo {
   productoId: number;
   precio: number;
@@ -97,8 +104,44 @@ export interface CambiosProducto {
 export class InventarioRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  listarCategorias(): Promise<Categoria[]> {
-    return this.prisma.categoria.findMany({ orderBy: { nombre: 'asc' } });
+  listarCategorias(): Promise<CategoriaContada[]> {
+    return this.prisma.$queryRaw<CategoriaContada[]>`
+      SELECT
+        c.id,
+        c.nombre,
+        COUNT(p.id)::int AS productos,
+        (COUNT(p.id) FILTER (WHERE p.activo))::int AS "productosActivos"
+      FROM categorias c
+      LEFT JOIN productos p ON p.categoria_id = c.id
+      GROUP BY c.id, c.nombre`;
+  }
+
+  renombrarCategoria(id: number, nombre: string): Promise<Categoria> {
+    return this.prisma.categoria.update({ where: { id }, data: { nombre } });
+  }
+
+  async bloquearCategorias(tx: Transaccion, ids: number[]): Promise<number[]> {
+    const filas = await tx.$queryRaw<{ id: number }[]>`
+      SELECT id FROM categorias WHERE id = ANY(${ids}) ORDER BY id FOR UPDATE`;
+    return filas.map(function (fila) {
+      return fila.id;
+    });
+  }
+
+  async moverProductos(tx: Transaccion, origenId: number, destinoId: number): Promise<number> {
+    const resultado = await tx.producto.updateMany({
+      where: { categoriaId: origenId },
+      data: { categoriaId: destinoId },
+    });
+    return resultado.count;
+  }
+
+  contarProductosDeCategoria(id: number, tx: Transaccion = this.prisma): Promise<number> {
+    return tx.producto.count({ where: { categoriaId: id } });
+  }
+
+  async eliminarCategoria(tx: Transaccion, id: number): Promise<void> {
+    await tx.categoria.delete({ where: { id } });
   }
 
   buscarCategoriaPorId(id: number): Promise<Categoria | null> {

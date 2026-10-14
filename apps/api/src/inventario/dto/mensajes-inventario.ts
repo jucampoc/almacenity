@@ -55,4 +55,6 @@ export const MENSAJES_INVENTARIO = {
   categoriaNombreObligatorio: 'El nombre de la categoría es obligatorio',
   categoriaNombreTexto: 'El nombre de la categoría debe ser un texto',
   categoriaNombreLongitud: 'El nombre de la categoría no puede tener más de 60 caracteres',
+  categoriaDestinoObligatoria: 'La categoría de destino es obligatoria',
+  categoriaDestinoEntero: 'La categoría de destino debe ser un número entero positivo',
 };

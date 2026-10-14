@@ -18,6 +18,7 @@ import type {
   AlertaStock,
   CargaToken,
   Categoria,
+  CategoriaConConteo,
   FotoProducto,
   MovimientoRegistrado,
   PaginaMovimientos,
@@ -25,6 +26,7 @@ import type {
   ProductoDetalle,
   ProductoDetalleConCostos,
   ProductoResumen,
+  ResultadoMoverProductos,
   ResumenAlertas,
   UbicacionConConteo,
   VarianteConCosto,
@@ -38,6 +40,8 @@ import { ActualizarProductoDto } from './dto/actualizar-producto.dto';
 import { ActualizarVarianteDto } from './dto/actualizar-variante.dto';
 import { AsignarUbicacionDto } from './dto/asignar-ubicacion.dto';
 import { CrearCategoriaDto } from './dto/crear-categoria.dto';
+import { MoverProductosDto } from './dto/mover-productos.dto';
+import { RenombrarCategoriaDto } from './dto/renombrar-categoria.dto';
 import { CrearProductoDto } from './dto/crear-producto.dto';
 import { ListarAlertasDto } from './dto/listar-alertas.dto';
 import { ListarMovimientosDto } from './dto/listar-movimientos.dto';
@@ -89,7 +93,7 @@ export class InventarioController {
 
   @Roles('encargada', 'empacador')
   @Get('categorias')
-  listarCategorias(): Promise<Categoria[]> {
+  listarCategorias(): Promise<CategoriaConConteo[]> {
     return this.servicio.listarCategorias();
   }
 
@@ -97,6 +101,32 @@ export class InventarioController {
   @Post('categorias')
   crearCategoria(@Body() solicitud: CrearCategoriaDto): Promise<Categoria> {
     return this.servicio.crearCategoria(solicitud);
+  }
+
+  @Roles('encargada')
+  @Patch('categorias/:id')
+  renombrarCategoria(
+    @Param('id', VALIDAR_ID) id: number,
+    @Body() solicitud: RenombrarCategoriaDto,
+  ): Promise<Categoria> {
+    return this.servicio.renombrarCategoria(id, solicitud);
+  }
+
+  @Roles('encargada')
+  @Post('categorias/:id/mover-productos')
+  @HttpCode(200)
+  moverProductos(
+    @Param('id', VALIDAR_ID) id: number,
+    @Body() solicitud: MoverProductosDto,
+  ): Promise<ResultadoMoverProductos> {
+    return this.servicio.moverProductos(id, solicitud);
+  }
+
+  @Roles('encargada')
+  @Delete('categorias/:id')
+  @HttpCode(204)
+  eliminarCategoria(@Param('id', VALIDAR_ID) id: number): Promise<void> {
+    return this.servicio.eliminarCategoria(id);
   }
 
   @Roles('encargada', 'empacador')
