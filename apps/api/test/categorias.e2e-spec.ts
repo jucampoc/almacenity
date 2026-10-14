@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
+import { hash } from 'bcryptjs';
 import request from 'supertest';
 import type {
   Categoria,
@@ -17,6 +18,8 @@ const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA = '/api/inventario/categorias';
 const PREFIJO_CATEGORIA = 'E2E Cat';
 const PREFIJO_CODIGO = 'e2e-cat-';
+const TELEFONO_PRUEBA = '3990003001';
+const CONTRASENA_PRUEBA = 'clave-categorias-1';
 const ORDEN_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 
 type Metodo = 'get' | 'post' | 'patch' | 'delete';
@@ -365,6 +368,98 @@ describe('Categorías (e2e)', function () {
     it('sin sesión responde 401', async function () {
       await request(app.getHttpServer()).get(RUTA).expect(401);
       await request(app.getHttpServer()).delete(`${RUTA}/${idHogar}`).expect(401);
+    });
+  });
+
+  describe('listado según productos.ver y productos.gestionar', function () {
+    let idUsuario: number;
+    let idAsignador: number;
+    let tokenUsuario: string;
+
+    async function ajustar(ajustes: [string, 'concedido' | 'quitado'][]) {
+      await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idUsuario } });
+      await prisma.usuarioPermiso.createMany({
+        data: ajustes.map(function ([permiso, tipo]) {
+          return { usuarioId: idUsuario, permiso, tipo, asignadoPorId: idAsignador };
+        }),
+      });
+    }
+
+    async function idsListados(token: string): Promise<number[]> {
+      const respuesta = await como(token, 'get', RUTA).expect(200);
+      return (respuesta.body as CategoriaConConteo[]).map(function (categoria) {
+        return categoria.id;
+      });
+    }
+
+    beforeAll(async function () {
+      await prisma.usuario.deleteMany({ where: { telefono: TELEFONO_PRUEBA } });
+      idAsignador = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
+        .id;
+      idUsuario = (
+        await prisma.usuario.create({
+          data: {
+            nombre: 'Usuario categorías e2e',
+            telefono: TELEFONO_PRUEBA,
+            rol: 'empacador',
+            contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
+          },
+        })
+      ).id;
+      const respuesta = await request(app.getHttpServer())
+        .post('/api/seguridad/iniciar-sesion')
+        .send({ telefono: TELEFONO_PRUEBA, contrasena: CONTRASENA_PRUEBA })
+        .expect(200);
+      tokenUsuario = (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    });
+
+    afterAll(async function () {
+      await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idUsuario } });
+      await prisma.usuario.deleteMany({ where: { id: idUsuario } });
+    });
+
+    it.each([
+      ['solo productos.ver', []],
+      [
+        'solo productos.gestionar',
+        [
+          ['productos.ver', 'quitado'],
+          ['productos.gestionar', 'concedido'],
+        ],
+      ],
+      ['productos.ver y productos.gestionar', [['productos.gestionar', 'concedido']]],
+    ] as [string, [string, 'concedido' | 'quitado'][]][])(
+      'con %s recibe la lista completa, incluidas las categorías sin productos',
+      async function (_caso, ajustes) {
+        const vacia = await crearCategoria(`${PREFIJO_CATEGORIA} vacía`);
+        await ajustar(ajustes);
+
+        const ids = await idsListados(tokenUsuario);
+
+        expect(ids).toContain(vacia.id);
+        expect(ids).toEqual(await idsListados(tokenEncargada));
+      },
+    );
+
+    it('con solo productos.gestionar sigue sin poder crear categorías', async function () {
+      await ajustar([
+        ['productos.ver', 'quitado'],
+        ['productos.gestionar', 'concedido'],
+      ]);
+
+      await como(tokenUsuario, 'post', RUTA)
+        .send({ nombre: `${PREFIJO_CATEGORIA} sin permiso` })
+        .expect(403);
+    });
+
+    it('sin ninguno de los dos permisos recibe 403', async function () {
+      await ajustar([['productos.ver', 'quitado']]);
+
+      const respuesta = await como(tokenUsuario, 'get', RUTA).expect(403);
+
+      expect((respuesta.body as { message: string }).message).toBe(
+        'No tienes permiso para realizar esta acción',
+      );
     });
   });
 });

@@ -91,7 +91,7 @@ export class InventarioController {
     return this.servicio.actualizarVariante(id, solicitud, usuario.permisos);
   }
 
-  @Permiso('productos.ver')
+  @Permiso('productos.ver', 'productos.gestionar')
   @Get('categorias')
   listarCategorias(): Promise<CategoriaConConteo[]> {
     return this.servicio.listarCategorias();
