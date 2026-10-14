@@ -6,6 +6,9 @@ import { AutenticacionGuard } from '../comun/guards/autenticacion.guard';
 import { GuardLimites } from '../comun/limites/guard-limites';
 import { LimitesModule } from '../comun/limites/limites.module';
 import { PermisosGuard } from '../comun/guards/permisos.guard';
+import { PermisosController } from './permisos/permisos.controller';
+import { PermisosRepository } from './permisos/permisos.repository';
+import { PermisosService } from './permisos/permisos.service';
 import { SeguridadController } from './seguridad.controller';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
@@ -25,10 +28,12 @@ import { SeguridadService } from './seguridad.service';
       },
     }),
   ],
-  controllers: [SeguridadController],
+  controllers: [SeguridadController, PermisosController],
   providers: [
     SeguridadService,
     SeguridadRepository,
+    PermisosService,
+    PermisosRepository,
     { provide: APP_GUARD, useClass: GuardLimites },
     { provide: APP_GUARD, useClass: AutenticacionGuard },
     { provide: APP_GUARD, useClass: PermisosGuard },

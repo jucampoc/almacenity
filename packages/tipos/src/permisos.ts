@@ -179,3 +179,33 @@ export function calcularPermisosEfectivos(
     return efectivos.has(permiso);
   });
 }
+
+export interface PermisoCatalogo {
+  codigo: Permiso;
+  nombre: string;
+  grupo: string;
+  exclusivoDe: Rol | null;
+  rolesPorDefecto: Rol[];
+}
+
+export type CatalogoPermisos = PermisoCatalogo[];
+
+export interface AsignadorPermiso {
+  id: number;
+  nombre: string;
+}
+
+export interface AjustePermisoDetalle {
+  permiso: string;
+  tipo: TipoPermisoUsuario;
+  asignadoPor: AsignadorPermiso;
+  fecha: string;
+}
+
+export interface PermisosUsuario {
+  usuarioId: number;
+  rol: Rol;
+  efectivos: Permiso[];
+  porDefecto: Permiso[];
+  ajustes: AjustePermisoDetalle[];
+}

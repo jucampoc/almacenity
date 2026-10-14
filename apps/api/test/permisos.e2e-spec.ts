@@ -6,7 +6,10 @@ import { hash } from 'bcryptjs';
 import request from 'supertest';
 import {
   PERMISOS,
+  PERMISOS_POR_ROL,
+  type CatalogoPermisos,
   type PedidoCliente,
+  type PermisosUsuario,
   type PerfilUsuario,
   type RespuestaInicioSesion,
   type Rol,
@@ -452,6 +455,119 @@ describe('Permisos (e2e)', function () {
       } finally {
         await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idEncargadaPrueba } });
       }
+    });
+  });
+
+  describe('consulta de permisos', function () {
+    const RUTA_CATALOGO = '/api/seguridad/permisos/catalogo';
+
+    function rutaPermisos(id: number | string) {
+      return `/api/seguridad/usuarios/${id}/permisos`;
+    }
+
+    it('el desarrollador recibe el catálogo completo con roles por defecto y exclusivos', async function () {
+      const respuesta = await llamar('get', RUTA_CATALOGO, tokenDesarrollador).expect(200);
+      const catalogo = respuesta.body as CatalogoPermisos;
+
+      expect(
+        catalogo.map(function (permiso) {
+          return permiso.codigo;
+        }),
+      ).toEqual([...PERMISOS]);
+      expect(
+        catalogo.find(function (permiso) {
+          return permiso.codigo === 'costos.ver';
+        }),
+      ).toEqual({
+        codigo: 'costos.ver',
+        nombre: 'Ver costos',
+        grupo: 'Productos',
+        exclusivoDe: null,
+        rolesPorDefecto: ['desarrollador', 'dueno', 'encargada'],
+      });
+      expect(
+        catalogo.find(function (permiso) {
+          return permiso.codigo === 'permisos.administrar';
+        })?.exclusivoDe,
+      ).toBe('desarrollador');
+    });
+
+    it('el desarrollador ve los permisos de un usuario con sus ajustes y quién los asignó', async function () {
+      await ajustar(idEmpacadorPrueba, 'costos.ver', 'concedido');
+      await ajustar(idEmpacadorPrueba, 'ubicaciones.gestionar', 'quitado');
+
+      const respuesta = await llamar(
+        'get',
+        rutaPermisos(idEmpacadorPrueba),
+        tokenDesarrollador,
+      ).expect(200);
+      const permisos = respuesta.body as PermisosUsuario;
+
+      expect(permisos).toMatchObject({
+        usuarioId: idEmpacadorPrueba,
+        rol: 'empacador',
+        efectivos: ['productos.ver', 'costos.ver', 'empaque.gestionar'],
+        porDefecto: [...PERMISOS_POR_ROL.empacador],
+      });
+      expect(permisos.ajustes).toEqual([
+        {
+          permiso: 'costos.ver',
+          tipo: 'concedido',
+          asignadoPor: { id: idDesarrollador, nombre: 'Desarrollador e2e' },
+          fecha: expect.any(String) as string,
+        },
+        {
+          permiso: 'ubicaciones.gestionar',
+          tipo: 'quitado',
+          asignadoPor: { id: idDesarrollador, nombre: 'Desarrollador e2e' },
+          fecha: expect.any(String) as string,
+        },
+      ]);
+      expect(Number.isNaN(Date.parse(permisos.ajustes[0].fecha))).toBe(false);
+    });
+
+    it('un desarrollador muestra todos los permisos efectivos', async function () {
+      const respuesta = await llamar(
+        'get',
+        rutaPermisos(idDesarrollador),
+        tokenDesarrollador,
+      ).expect(200);
+
+      expect(respuesta.body).toMatchObject({
+        usuarioId: idDesarrollador,
+        rol: 'desarrollador',
+        efectivos: [...PERMISOS],
+        ajustes: [],
+      });
+    });
+
+    it.each([
+      ['el dueño', 'dueno'],
+      ['el dueño de la semilla', 'duenoSemilla'],
+      ['la encargada', 'encargada'],
+    ])('%s recibe 403 en ambas rutas', async function (_nombre, clave) {
+      const tokens: Record<string, string> = {
+        dueno: tokenDueno,
+        duenoSemilla: tokenDuenoSemilla,
+        encargada: tokenEncargada,
+      };
+
+      for (const ruta of [RUTA_CATALOGO, rutaPermisos(idEmpacadorPrueba)]) {
+        const respuesta = await llamar('get', ruta, tokens[clave]).expect(403);
+        expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
+      }
+    });
+
+    it('sin token ambas rutas responden 401', async function () {
+      await request(app.getHttpServer()).get(RUTA_CATALOGO).expect(401);
+      await request(app.getHttpServer()).get(rutaPermisos(idEmpacadorPrueba)).expect(401);
+    });
+
+    it('un usuario inexistente responde 404 y un id inválido 400', async function () {
+      const respuesta = await llamar('get', rutaPermisos(999999), tokenDesarrollador).expect(404);
+      expect((respuesta.body as { message: string }).message).toBe('El usuario no existe');
+
+      await llamar('get', rutaPermisos('abc'), tokenDesarrollador).expect(400);
     });
   });
 });
