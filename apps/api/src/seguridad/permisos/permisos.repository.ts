@@ -141,4 +141,26 @@ export class PermisosRepository {
   async registrarHistorial(tx: Transaccion, datos: DatosEntradaHistorial): Promise<void> {
     await tx.usuarioPermisoHistorial.create({ data: datos });
   }
+
+  async listarCodigosAjustes(tx: Transaccion, usuarioId: number): Promise<string[]> {
+    const ajustes = await tx.usuarioPermiso.findMany({
+      where: { usuarioId },
+      select: { permiso: true },
+      orderBy: { permiso: 'asc' },
+    });
+    return ajustes.map(function (ajuste) {
+      return ajuste.permiso;
+    });
+  }
+
+  async eliminarAjustes(tx: Transaccion, usuarioId: number): Promise<void> {
+    await tx.usuarioPermiso.deleteMany({ where: { usuarioId } });
+  }
+
+  async registrarHistorialVarios(
+    tx: Transaccion,
+    entradas: DatosEntradaHistorial[],
+  ): Promise<void> {
+    await tx.usuarioPermisoHistorial.createMany({ data: entradas });
+  }
 }

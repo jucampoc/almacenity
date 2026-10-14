@@ -1040,4 +1040,218 @@ describe('Permisos (e2e)', function () {
         .expect(401);
     });
   });
+
+  describe('restablecimiento de permisos', function () {
+    let tokenEncargadaPrueba: string;
+    let idDesarrolladorDestino: number;
+
+    function rutaRestablecer(id: number | string) {
+      return `/api/seguridad/usuarios/${id}/permisos/restablecer`;
+    }
+
+    function restablecer(id: number | string, token = tokenDesarrollador) {
+      return llamar('post', rutaRestablecer(id), token);
+    }
+
+    function cambiar(id: number, codigo: string, estado: string) {
+      return llamar('put', `/api/seguridad/usuarios/${id}/permisos/${codigo}`, tokenDesarrollador, {
+        estado,
+      }).expect(200);
+    }
+
+    async function historialDe(id: number, consulta = '?porPagina=50') {
+      const respuesta = await llamar(
+        'get',
+        `/api/seguridad/usuarios/${id}/permisos/historial${consulta}`,
+        tokenDesarrollador,
+      ).expect(200);
+      return respuesta.body as PaginaHistorialPermisos;
+    }
+
+    async function prepararAjustes() {
+      await cambiar(idEncargadaPrueba, 'usuarios.gestionar', 'concedido');
+      await cambiar(idEncargadaPrueba, 'categorias.gestionar', 'quitado');
+      await cambiar(idEncargadaPrueba, 'reportes.ver', 'concedido');
+    }
+
+    beforeAll(async function () {
+      tokenEncargadaPrueba = (await entrar(TELEFONO_ENCARGADA, CONTRASENA_PRUEBA)).tokenAcceso;
+      idDesarrolladorDestino = await crearUsuarioPrueba(
+        `${PREFIJO_TELEFONO}040`,
+        'desarrollador',
+        'Desarrollador a restablecer e2e',
+      );
+    });
+
+    afterEach(async function () {
+      const ids = [idEncargadaPrueba, idEmpacadorPrueba, idDesarrolladorDestino];
+      await prisma.usuarioPermisoHistorial.deleteMany({ where: { usuarioId: { in: ids } } });
+      await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: ids } } });
+    });
+
+    it('elimina varios ajustes, devuelve los permisos del rol y el mismo token recupera el acceso por defecto', async function () {
+      await prepararAjustes();
+      await llamar('get', '/api/seguridad/usuarios', tokenEncargadaPrueba).expect(200);
+      await llamar('post', '/api/inventario/categorias', tokenEncargadaPrueba, {}).expect(403);
+
+      const respuesta = await restablecer(idEncargadaPrueba).expect(200);
+
+      expect(respuesta.body).toEqual({
+        usuarioId: idEncargadaPrueba,
+        rol: 'encargada',
+        efectivos: [...PERMISOS_POR_ROL.encargada],
+        porDefecto: [...PERMISOS_POR_ROL.encargada],
+        ajustes: [],
+      });
+      expect(await prisma.usuarioPermiso.count({ where: { usuarioId: idEncargadaPrueba } })).toBe(
+        0,
+      );
+      await llamar('get', '/api/seguridad/usuarios', tokenEncargadaPrueba).expect(403);
+      await llamar('post', '/api/inventario/categorias', tokenEncargadaPrueba, {}).expect(400);
+    });
+
+    it('registra un restablecer por cada ajuste eliminado con el desarrollador como autor', async function () {
+      await prepararAjustes();
+
+      await restablecer(idEncargadaPrueba).expect(200);
+
+      const historial = await historialDe(idEncargadaPrueba);
+      expect(historial.total).toBe(6);
+      const restablecidas = historial.entradas.slice(0, 3);
+      for (const entrada of restablecidas) {
+        expect(entrada).toMatchObject({
+          usuario: { id: idEncargadaPrueba, nombre: 'Encargada e2e' },
+          accion: 'restablecer',
+          realizadoPor: { id: idDesarrollador, nombre: 'Desarrollador e2e' },
+        });
+      }
+      expect(
+        restablecidas
+          .map(function (entrada) {
+            return entrada.permiso;
+          })
+          .sort(),
+      ).toEqual(['categorias.gestionar', 'reportes.ver', 'usuarios.gestionar']);
+      expect(
+        historial.entradas.slice(3).map(function (entrada) {
+          return entrada.accion;
+        }),
+      ).toEqual(['conceder', 'quitar', 'conceder']);
+    });
+
+    it('elimina también ajustes guardados sin normalizar', async function () {
+      await ajustar(idEmpacadorPrueba, 'productos.ver', 'concedido');
+      await ajustar(idEmpacadorPrueba, 'costos.ver', 'quitado');
+
+      await restablecer(idEmpacadorPrueba).expect(200);
+
+      expect(await prisma.usuarioPermiso.count({ where: { usuarioId: idEmpacadorPrueba } })).toBe(
+        0,
+      );
+      expect((await historialDe(idEmpacadorPrueba)).total).toBe(2);
+    });
+
+    it('un reintento sin ajustes responde 200 sin escribir historial', async function () {
+      await prepararAjustes();
+      await restablecer(idEncargadaPrueba).expect(200);
+      const antes = await historialDe(idEncargadaPrueba);
+
+      const reintento = await restablecer(idEncargadaPrueba).expect(200);
+
+      expect((reintento.body as PermisosUsuario).ajustes).toEqual([]);
+      expect(await historialDe(idEncargadaPrueba)).toEqual(antes);
+    });
+
+    it('un usuario sin ajustes nunca cambiados responde sus permisos sin historial', async function () {
+      const respuesta = await restablecer(idEmpacadorPrueba).expect(200);
+
+      expect((respuesta.body as PermisosUsuario).efectivos).toEqual([
+        ...PERMISOS_POR_ROL.empacador,
+      ]);
+      expect((await historialDe(idEmpacadorPrueba)).total).toBe(0);
+    });
+
+    it('el historial paginado conserva el orden y no repite ni salta entradas', async function () {
+      await prepararAjustes();
+      await restablecer(idEncargadaPrueba).expect(200);
+
+      const completo = await historialDe(idEncargadaPrueba);
+      const ids: number[] = [];
+      for (const numero of [1, 2, 3]) {
+        const pagina = await historialDe(idEncargadaPrueba, `?pagina=${numero}&porPagina=2`);
+        expect(pagina).toMatchObject({ total: 6, pagina: numero, porPagina: 2, totalPaginas: 3 });
+        ids.push(
+          ...pagina.entradas.map(function (entrada) {
+            return entrada.id;
+          }),
+        );
+      }
+
+      expect(ids).toEqual(
+        completo.entradas.map(function (entrada) {
+          return entrada.id;
+        }),
+      );
+      const primeraPagina = await historialDe(idEncargadaPrueba, '?porPagina=3');
+      expect(
+        primeraPagina.entradas.every(function (entrada) {
+          return entrada.accion === 'restablecer';
+        }),
+      ).toBe(true);
+    });
+
+    it('rechaza a un usuario desarrollador y los propios permisos con 400', async function () {
+      await ajustar(idDesarrolladorDestino, 'costos.ver', 'quitado');
+
+      const destino = await restablecer(idDesarrolladorDestino).expect(400);
+      expect((destino.body as { message: string }).message).toBe(
+        'Los permisos de un desarrollador no se pueden cambiar: siempre tiene todos',
+      );
+      const propio = await restablecer(idDesarrollador).expect(400);
+      expect((propio.body as { message: string }).message).toBe(
+        'No puedes restablecer tus propios permisos',
+      );
+      expect(
+        await prisma.usuarioPermiso.count({ where: { usuarioId: idDesarrolladorDestino } }),
+      ).toBe(1);
+      expect((await historialDe(idDesarrolladorDestino)).total).toBe(0);
+    });
+
+    it('un usuario inexistente responde 404 y un id inválido 400', async function () {
+      const respuesta = await restablecer(999999).expect(404);
+      expect((respuesta.body as { message: string }).message).toBe('El usuario no existe');
+
+      await restablecer('abc').expect(400);
+    });
+
+    it.each([
+      ['el dueño', 'dueno'],
+      ['el dueño de la semilla', 'duenoSemilla'],
+      ['la encargada', 'encargada'],
+      ['el empacador', 'empacador'],
+      ['el distribuidor', 'distribuidor'],
+      ['el cliente', 'cliente'],
+    ])('%s recibe 403 sin borrar ajustes', async function (_nombre, clave) {
+      const tokens: Record<string, string> = {
+        dueno: tokenDueno,
+        duenoSemilla: tokenDuenoSemilla,
+        encargada: tokenEncargada,
+        empacador: tokenEmpacador,
+        distribuidor: tokenDistribuidor,
+        cliente: tokenCliente,
+      };
+      await ajustar(idEmpacadorPrueba, 'costos.ver', 'concedido');
+
+      const respuesta = await restablecer(idEmpacadorPrueba, tokens[clave]).expect(403);
+
+      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
+      expect(await prisma.usuarioPermiso.count({ where: { usuarioId: idEmpacadorPrueba } })).toBe(
+        1,
+      );
+    });
+
+    it('sin token responde 401', async function () {
+      await request(app.getHttpServer()).post(rutaRestablecer(idEmpacadorPrueba)).expect(401);
+    });
+  });
 });

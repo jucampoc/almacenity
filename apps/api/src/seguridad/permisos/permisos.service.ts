@@ -23,6 +23,7 @@ export const MENSAJE_USUARIO_INEXISTENTE = 'El usuario no existe';
 export const POR_PAGINA_HISTORIAL_PERMISOS = 20;
 export const MENSAJE_PERMISO_DESCONOCIDO = 'El permiso no existe';
 export const MENSAJE_PERMISOS_PROPIOS = 'No puedes cambiar tus propios permisos';
+export const MENSAJE_RESTABLECER_PROPIOS = 'No puedes restablecer tus propios permisos';
 export const MENSAJE_PERMISOS_DESARROLLADOR =
   'Los permisos de un desarrollador no se pueden cambiar: siempre tiene todos';
 
@@ -119,6 +120,42 @@ export class PermisosService {
           accion: ACCION_POR_ESTADO[solicitud.estado],
           realizadoPorId: actor.sub,
         });
+      }
+      return (await repositorio.buscarUsuarioConAjustes(usuarioId, tx)) as UsuarioConAjustes;
+    });
+    return aPermisosUsuario(actualizado);
+  }
+
+  async restablecerPermisos(
+    usuarioId: number,
+    actor: UsuarioAutenticado,
+  ): Promise<PermisosUsuario> {
+    if (usuarioId === actor.sub) {
+      throw new BadRequestException(MENSAJE_RESTABLECER_PROPIOS);
+    }
+    const repositorio = this.repositorio;
+    const actualizado = await repositorio.enTransaccion(async function (tx) {
+      const usuario = await repositorio.bloquearUsuario(tx, usuarioId);
+      if (!usuario) {
+        throw new NotFoundException(MENSAJE_USUARIO_INEXISTENTE);
+      }
+      if (usuario.rol === 'desarrollador') {
+        throw new BadRequestException(MENSAJE_PERMISOS_DESARROLLADOR);
+      }
+      const codigos = await repositorio.listarCodigosAjustes(tx, usuarioId);
+      if (codigos.length > 0) {
+        await repositorio.eliminarAjustes(tx, usuarioId);
+        await repositorio.registrarHistorialVarios(
+          tx,
+          codigos.map(function (codigo) {
+            return {
+              usuarioId,
+              permiso: codigo,
+              accion: 'restablecer' as const,
+              realizadoPorId: actor.sub,
+            };
+          }),
+        );
       }
       return (await repositorio.buscarUsuarioConAjustes(usuarioId, tx)) as UsuarioConAjustes;
     });
