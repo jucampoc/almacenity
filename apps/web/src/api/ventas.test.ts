@@ -19,6 +19,7 @@ import {
   listarFacturas,
   listarMisPedidos,
   listarPedidosPorEmpacar,
+  obtenerClienteFactura,
   obtenerMiPedido,
 } from './ventas';
 
@@ -189,6 +190,21 @@ describe('mis pedidos', function () {
     await buscarClientesFacturas({ busqueda });
 
     expect(solicitar).toHaveBeenCalledWith(`/ventas/facturas/clientes?${consulta}`);
+  });
+
+  it('obtenerClienteFactura consulta el cliente por id', async function () {
+    await obtenerClienteFactura(4);
+
+    expect(solicitar).toHaveBeenCalledWith('/ventas/facturas/clientes/4');
+  });
+
+  it('la clave del cliente de facturas cuelga del prefijo de facturas y distingue el id', function () {
+    expect(clavesVentas.clienteFactura(4)).toEqual(['ventas', 'facturas', 'cliente', 4]);
+    expect(clavesVentas.clienteFactura(4).slice(0, 2)).toEqual(clavesVentas.facturas);
+    expect(clavesVentas.clienteFactura(4)).not.toEqual(clavesVentas.clienteFactura(5));
+    expect(clavesVentas.clienteFactura(4).slice(0, 3)).not.toEqual(
+      clavesVentas.clientesFacturas({}).slice(0, 3),
+    );
   });
 
   it('obtenerMiPedido consulta el detalle por número', async function () {

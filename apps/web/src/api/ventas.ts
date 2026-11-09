@@ -55,6 +55,9 @@ export const clavesVentas = {
   clientesFacturas: function (filtro: BusquedaClientesFacturas) {
     return ['ventas', 'facturas', 'clientes', filtro] as const;
   },
+  clienteFactura: function (id: number) {
+    return ['ventas', 'facturas', 'cliente', id] as const;
+  },
   clientes: ['ventas', 'clientes'] as const,
   listaClientes: function (filtro: FiltroClientes) {
     return ['ventas', 'clientes', 'lista', filtro] as const;
@@ -288,4 +291,8 @@ export function buscarClientesFacturas(
   }
   const texto = parametros.toString();
   return solicitar<ClienteFiltroFacturas[]>(`${RUTA_FACTURAS}/clientes${texto ? `?${texto}` : ''}`);
+}
+
+export function obtenerClienteFactura(id: number): Promise<ClienteFiltroFacturas> {
+  return solicitar<ClienteFiltroFacturas>(`${RUTA_FACTURAS}/clientes/${id}`);
 }
