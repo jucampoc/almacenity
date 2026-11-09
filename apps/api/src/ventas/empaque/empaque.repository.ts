@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EstadoPedido, type Prisma } from '../../generated/prisma/client';
+import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
 
 const SELECCION_POR_EMPACAR = {
@@ -34,6 +35,15 @@ export type FilaPedidoPorEmpacar = Prisma.PedidoGetPayload<{
   select: typeof SELECCION_POR_EMPACAR;
 }>;
 
+const SELECCION_EMPAQUE = {
+  numero: true,
+  estado: true,
+  fechaEmpaque: true,
+  empacador: { select: { id: true, nombre: true } },
+} satisfies Prisma.PedidoSelect;
+
+export type FilaEmpaque = Prisma.PedidoGetPayload<{ select: typeof SELECCION_EMPAQUE }>;
+
 export interface ConsultaPedidosPorEmpacar {
   saltar: number;
   tomar: number;
@@ -55,5 +65,22 @@ export class EmpaqueRepository {
       }),
       this.prisma.pedido.count({ where }),
     ]);
+  }
+
+  buscarEmpaque(tx: Transaccion, id: number): Promise<FilaEmpaque> {
+    return tx.pedido.findUniqueOrThrow({ where: { id }, select: SELECCION_EMPAQUE });
+  }
+
+  marcarEmpacado(
+    tx: Transaccion,
+    id: number,
+    empacadorId: number,
+    fecha: Date,
+  ): Promise<FilaEmpaque> {
+    return tx.pedido.update({
+      where: { id },
+      data: { estado: EstadoPedido.empacado, empacadorId, fechaEmpaque: fecha },
+      select: SELECCION_EMPAQUE,
+    });
   }
 }

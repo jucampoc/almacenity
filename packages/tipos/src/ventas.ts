@@ -1,4 +1,5 @@
 import type { UbicacionResumen } from './inventario.js';
+import type { ReferenciaUsuario } from './permisos.js';
 export const ESTADOS_PEDIDO = [
   'pendiente',
   'facturado',
@@ -258,4 +259,11 @@ export interface PaginaPedidosPorEmpacar {
   pagina: number;
   porPagina: number;
   totalPaginas: number;
+}
+
+export interface PedidoEmpacado {
+  numero: number;
+  estado: EstadoPedido;
+  fechaEmpaque: string | null;
+  empacador: ReferenciaUsuario | null;
 }

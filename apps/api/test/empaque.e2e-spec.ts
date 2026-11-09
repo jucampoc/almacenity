@@ -7,6 +7,7 @@ import request from 'supertest';
 import type {
   DetallePedidoEmpleado,
   PaginaPedidosPorEmpacar,
+  PedidoEmpacado,
   PedidoCliente,
   RespuestaInicioSesion,
   Rol,
@@ -402,6 +403,256 @@ describe('Pedidos por empacar (e2e)', function () {
 
       await como(distribuidor.token, 'get', RUTA).expect(200);
       await como(empacador.token, 'get', RUTA).expect(403);
+    });
+  });
+
+  describe('empacar', function () {
+    function rutaEmpacar(numero: number | string) {
+      return `${RUTA}/${numero}/empacar`;
+    }
+
+    function empacar(numero: number | string, token = tokenEmpacador) {
+      return como(token, 'post', rutaEmpacar(numero));
+    }
+
+    function enviar(peticion: request.Test): Promise<request.Response> {
+      return peticion.then(function (respuesta) {
+        return respuesta;
+      });
+    }
+
+    async function esperarBloqueo() {
+      for (let intento = 0; intento < 100; intento++) {
+        const filas = await prisma.$queryRaw<{ esperando: bigint }[]>`
+          SELECT count(*) AS esperando
+          FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+        if (Number(filas[0].esperando) > 0) {
+          return;
+        }
+        await new Promise(function (resolver) {
+          setTimeout(resolver, 50);
+        });
+      }
+      throw new Error('La petición nunca quedó esperando el bloqueo');
+    }
+
+    function fila(id: number) {
+      return prisma.pedido.findUniqueOrThrow({ where: { id } });
+    }
+
+    it('pasa de facturado a empacado con empacador y fecha, y sale de la lista', async function () {
+      const idEmpacador = (
+        await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000002' } })
+      ).id;
+      const pedido = await crearFacturado();
+      const antes = Date.now();
+
+      const respuesta = await empacar(pedido.numero).expect(200);
+
+      const actual = await fila(pedido.id);
+      expect(actual).toMatchObject({ estado: 'empacado', empacadorId: idEmpacador });
+      expect(actual.fechaEmpaque?.getTime()).toBeGreaterThanOrEqual(antes - 1000);
+      expect(respuesta.body).toEqual({
+        numero: pedido.numero,
+        estado: 'empacado',
+        fechaEmpaque: actual.fechaEmpaque?.toISOString(),
+        empacador: { id: idEmpacador, nombre: expect.any(String) as string },
+      });
+      const { pedidos } = await consultar('?porPagina=50');
+      expect(
+        pedidos.some(function (actualEnLista) {
+          return actualEnLista.numero === pedido.numero;
+        }),
+      ).toBe(false);
+    });
+
+    it('no cambia el stock ni la reserva', async function () {
+      const pedido = await crearFacturado();
+      const antes = await prisma.variante.findUniqueOrThrow({
+        where: { id: escoba.varianteId },
+      });
+
+      await empacar(pedido.numero).expect(200);
+
+      const despues = await prisma.variante.findUniqueOrThrow({
+        where: { id: escoba.varianteId },
+      });
+      expect(despues.stockActual).toBe(antes.stockActual);
+      expect(despues.stockReservado).toBe(antes.stockReservado);
+    });
+
+    it('un reintento de otro empacador responde el estado actual sin reemplazar quién ni cuándo', async function () {
+      const otro = await crearUsuarioPrueba('010', 'empacador');
+      const pedido = await crearFacturado();
+      const primera = await empacar(pedido.numero).expect(200);
+      const tras = await fila(pedido.id);
+
+      const reintento = await empacar(pedido.numero, otro.token).expect(200);
+
+      expect(reintento.body).toEqual(primera.body);
+      const actual = await fila(pedido.id);
+      expect(actual.empacadorId).toBe(tras.empacadorId);
+      expect(actual.fechaEmpaque).toEqual(tras.fechaEmpaque);
+      expect(actual.actualizadoEn).toEqual(tras.actualizadoEn);
+    });
+
+    it.each(['pendiente', 'en_reparto', 'entregado', 'cancelado'] as const)(
+      'rechaza un pedido %s con 409 sin modificarlo',
+      async function (estado) {
+        const pedido = await crearPedido([escoba]);
+        await prisma.pedido.update({ where: { id: pedido.id }, data: { estado } });
+        const antes = await fila(pedido.id);
+
+        const respuesta = await empacar(pedido.numero).expect(409);
+
+        expect((respuesta.body as { message: string }).message).toBe(
+          'Solo se pueden empacar pedidos facturados',
+        );
+        expect(await fila(pedido.id)).toEqual(antes);
+      },
+    );
+
+    it('un pedido inexistente responde 404 y un número inválido 400', async function () {
+      const respuesta = await empacar(99999999).expect(404);
+
+      expect((respuesta.body as { message: string }).message).toBe('El pedido no existe');
+      await empacar('abc').expect(400);
+    });
+
+    it('empaques simultáneos de varios empacadores dejan un solo autor y la misma respuesta', async function () {
+      const segundo = await crearUsuarioPrueba('011', 'empacador');
+      const tercero = await crearUsuarioPrueba('012', 'empacador');
+      for (let ronda = 0; ronda < 3; ronda++) {
+        const pedido = await crearFacturado();
+
+        const respuestas = await Promise.all([
+          empacar(pedido.numero),
+          empacar(pedido.numero, segundo.token),
+          empacar(pedido.numero, tercero.token),
+        ]);
+
+        const actual = await fila(pedido.id);
+        for (const respuesta of respuestas) {
+          expect(respuesta.status).toBe(200);
+          const cuerpo = respuesta.body as PedidoEmpacado;
+          expect(cuerpo.empacador?.id).toBe(actual.empacadorId);
+          expect(cuerpo.fechaEmpaque).toBe(actual.fechaEmpaque?.toISOString());
+        }
+      }
+    });
+
+    it('espera el bloqueo y usa el estado confirmado: un pedido cancelado mientras esperaba se rechaza', async function () {
+      const pedido = await crearFacturado();
+      let enCurso: Promise<request.Response> | null = null;
+
+      await prisma.$transaction(
+        async function (tx) {
+          await tx.$queryRaw`SELECT id FROM pedidos WHERE id = ${pedido.id} FOR UPDATE`;
+          await tx.pedido.update({ where: { id: pedido.id }, data: { estado: 'cancelado' } });
+          enCurso = enviar(empacar(pedido.numero));
+          await esperarBloqueo();
+        },
+        { timeout: 15000 },
+      );
+      const respuesta = await (enCurso as unknown as Promise<request.Response>);
+
+      expect(respuesta.status).toBe(409);
+      expect(await fila(pedido.id)).toMatchObject({
+        estado: 'cancelado',
+        empacadorId: null,
+        fechaEmpaque: null,
+      });
+    });
+
+    it('si otro lo empacó mientras esperaba, conserva a ese empacador', async function () {
+      const otro = await crearUsuarioPrueba('013', 'empacador');
+      const pedido = await crearFacturado();
+      const fecha = new Date('2026-11-01T12:00:00.000Z');
+      let enCurso: Promise<request.Response> | null = null;
+
+      await prisma.$transaction(
+        async function (tx) {
+          await tx.$queryRaw`SELECT id FROM pedidos WHERE id = ${pedido.id} FOR UPDATE`;
+          await tx.pedido.update({
+            where: { id: pedido.id },
+            data: { estado: 'empacado', empacadorId: otro.id, fechaEmpaque: fecha },
+          });
+          enCurso = enviar(empacar(pedido.numero));
+          await esperarBloqueo();
+        },
+        { timeout: 15000 },
+      );
+      const respuesta = await (enCurso as unknown as Promise<request.Response>);
+
+      expect(respuesta.status).toBe(200);
+      expect((respuesta.body as PedidoEmpacado).empacador?.id).toBe(otro.id);
+      expect(await fila(pedido.id)).toMatchObject({ empacadorId: otro.id, fechaEmpaque: fecha });
+    });
+
+    it.each([
+      [
+        'dueño',
+        function () {
+          return tokenDueno;
+        },
+      ],
+      [
+        'encargada',
+        function () {
+          return tokenEncargada;
+        },
+      ],
+      [
+        'distribuidor',
+        function () {
+          return tokenDistribuidor;
+        },
+      ],
+      [
+        'cliente',
+        function () {
+          return tokenCliente;
+        },
+      ],
+    ])('el %s recibe 403 y el pedido no cambia', async function (_rol, token) {
+      const pedido = await crearFacturado();
+
+      const respuesta = await empacar(pedido.numero, token()).expect(403);
+
+      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
+      expect(await fila(pedido.id)).toMatchObject({ estado: 'facturado', empacadorId: null });
+    });
+
+    it('sin sesión responde 401', async function () {
+      await request(app.getHttpServer()).post(rutaEmpacar(1)).expect(401);
+    });
+
+    it('un permiso concedido permite empacar y uno quitado lo impide, con el mismo token', async function () {
+      const distribuidor = await crearUsuarioPrueba('014', 'distribuidor');
+      const empacador = await crearUsuarioPrueba('015', 'empacador');
+      await prisma.usuarioPermiso.createMany({
+        data: [
+          {
+            usuarioId: distribuidor.id,
+            permiso: 'empaque.gestionar',
+            tipo: 'concedido',
+            asignadoPorId: idEncargada,
+          },
+          {
+            usuarioId: empacador.id,
+            permiso: 'empaque.gestionar',
+            tipo: 'quitado',
+            asignadoPorId: idEncargada,
+          },
+        ],
+      });
+      const pedido = await crearFacturado();
+
+      await empacar(pedido.numero, empacador.token).expect(403);
+      await empacar(pedido.numero, distribuidor.token).expect(200);
+
+      expect((await fila(pedido.id)).empacadorId).toBe(distribuidor.id);
     });
   });
 });
