@@ -182,6 +182,21 @@ describe('FotosProducto', function () {
     expect(subirFotoSimulado).toHaveBeenCalledTimes(2);
   });
 
+  it('rechaza un archivo que no es JPG, PNG ni WebP', async function () {
+    const usuario = userEvent.setup({ applyAccept: false });
+    renderizar(crearProducto());
+
+    await usuario.upload(
+      screen.getByLabelText('Elegir fotos'),
+      new File(['x'], 'doc.pdf', { type: 'application/pdf' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'doc.pdf: el formato debe ser JPG, PNG o WebP',
+    );
+    expect(subirFoto).not.toHaveBeenCalled();
+  });
+
   it('descarta un archivo de más de 10 MB sin llamar a la api', async function () {
     renderizar(crearProducto());
 

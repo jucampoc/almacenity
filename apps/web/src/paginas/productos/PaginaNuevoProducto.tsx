@@ -1,13 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { Categoria, SolicitudCrearProducto, SolicitudVarianteNueva } from '@almacenity/tipos';
+import type {
+  Categoria,
+  ProductoDetalle,
+  SolicitudCrearProducto,
+  SolicitudVarianteNueva,
+} from '@almacenity/tipos';
+import { mensajesDeError } from '../../api/cliente';
 import {
   clavesInventario,
   crearCategoria,
   crearProducto,
   invalidarProductosYAlertas,
   listarCategorias,
+  subirFoto,
 } from '../../api/inventario';
 import { CampoMonto } from '../../componentes/formulario/CampoMonto';
 import { CampoSelector } from '../../componentes/formulario/CampoSelector';
@@ -25,12 +32,20 @@ import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { clavesCatalogo, listarCategoriasCatalogo } from '../../api/catalogo';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
+import { ListaSubidas } from './ListaSubidas';
+import { clasificarArchivos, MAXIMO_FOTOS, type Subida } from './reglasFotos';
+import { SelectorFotosNuevoProducto } from './SelectorFotosNuevoProducto';
 
 const MINIMO_VARIANTES = 2;
 const MAXIMO_VARIANTES = 50;
 const MENSAJE_MONTO_INVALIDO = 'Escribe un valor válido, por ejemplo 22.000 o 12.500,50';
 const AVISO_PRODUCTO_CREADO = 'Producto creado. Agrega una foto para el catálogo.';
 const AVISO_PRODUCTO_CREADO_SIN_FICHA = 'Producto creado.';
+const AVISO_PRODUCTO_CON_FOTOS = 'Producto creado con sus fotos.';
+
+interface FotoSeleccionada extends Subida {
+  archivo: File;
+}
 
 interface FilaVariante {
   clave: number;
@@ -183,6 +198,72 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
   const [stockMinimo, asignarStockMinimo] = useState('0');
   const [filas, asignarFilas] = useState<FilaVariante[]>([crearFila(0), crearFila(1)]);
   const [erroresMonto, asignarErroresMonto] = useState<Record<string, string>>({});
+  const siguienteFoto = useRef(0);
+  const [fotos, asignarFotos] = useState<FotoSeleccionada[]>([]);
+  const [rechazosFotos, asignarRechazosFotos] = useState<string[]>([]);
+  const [productoCreado, asignarProductoCreado] = useState<ProductoDetalle | null>(null);
+  const [subiendoFotos, asignarSubiendoFotos] = useState(false);
+
+  function finalizar(producto: ProductoDetalle, avisoFicha: string) {
+    const estado: EstadoConAviso = { aviso: avisoFicha };
+    if (puedeVerProductos) {
+      navegar(`/productos/${producto.id}`, { state: estado });
+    } else {
+      alCrearSinFicha();
+    }
+  }
+
+  function actualizarFoto(clave: string, cambios: Partial<FotoSeleccionada>) {
+    asignarFotos(function (anteriores) {
+      return anteriores.map(function (foto) {
+        return foto.clave === clave ? { ...foto, ...cambios } : foto;
+      });
+    });
+  }
+
+  async function subirFotos(producto: ProductoDetalle, pendientes: FotoSeleccionada[]) {
+    asignarSubiendoFotos(true);
+    let fallidas = 0;
+    for (const foto of pendientes) {
+      actualizarFoto(foto.clave, { estado: 'subiendo', mensaje: undefined });
+      try {
+        await subirFoto(producto.id, foto.archivo);
+        actualizarFoto(foto.clave, { estado: 'lista' });
+      } catch (error) {
+        fallidas += 1;
+        actualizarFoto(foto.clave, {
+          estado: 'error',
+          mensaje: mensajesDeError(error).join('. '),
+        });
+      }
+    }
+    await invalidarProductosYAlertas(clienteConsultas);
+    if (fallidas === 0) {
+      finalizar(producto, AVISO_PRODUCTO_CON_FOTOS);
+    } else {
+      asignarSubiendoFotos(false);
+    }
+  }
+
+  function agregarFotos(archivos: File[]) {
+    const { aceptados, rechazos } = clasificarArchivos(archivos, MAXIMO_FOTOS - fotos.length);
+    asignarRechazosFotos(rechazos);
+    const nuevas = aceptados.map(function (archivo): FotoSeleccionada {
+      const clave = String(siguienteFoto.current);
+      siguienteFoto.current += 1;
+      return { clave, nombre: archivo.name, estado: 'espera', archivo };
+    });
+    asignarFotos([...fotos, ...nuevas]);
+  }
+
+  function quitarFoto(clave: string) {
+    asignarRechazosFotos([]);
+    asignarFotos(
+      fotos.filter(function (foto) {
+        return foto.clave !== clave;
+      }),
+    );
+  }
 
   const mutacion = useMutation({
     mutationFn: function (solicitud: SolicitudCrearProducto) {
@@ -190,12 +271,12 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
     },
     onSuccess: async function (producto) {
       await invalidarProductosYAlertas(clienteConsultas);
-      const estado: EstadoConAviso = { aviso: AVISO_PRODUCTO_CREADO };
-      if (puedeVerProductos) {
-        navegar(`/productos/${producto.id}`, { state: estado });
-      } else {
-        alCrearSinFicha();
+      if (fotos.length === 0) {
+        finalizar(producto, AVISO_PRODUCTO_CREADO);
+        return;
       }
+      asignarProductoCreado(producto);
+      await subirFotos(producto, fotos);
     },
   });
 
@@ -266,6 +347,62 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
       manejaVariantes: tieneVariantes,
       variantes,
     });
+  }
+
+  if (productoCreado) {
+    const pendientes = fotos.filter(function (foto) {
+      return foto.estado !== 'lista';
+    });
+    return (
+      <div className="flex max-w-3xl flex-col gap-4">
+        <h1 className="text-titulo font-bold text-texto">Nuevo producto</h1>
+        <section
+          aria-labelledby="titulo-fotos-producto-creado"
+          className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
+        >
+          <h2
+            id="titulo-fotos-producto-creado"
+            className="text-cuerpo-destacado font-semibold text-texto"
+          >
+            Producto {codigo} creado
+          </h2>
+          {subiendoFotos ? (
+            <p role="status" className="text-texto-suave">
+              Subiendo fotos…
+            </p>
+          ) : (
+            <p role="alert" className="text-error-texto">
+              El producto ya quedó guardado, pero{' '}
+              {pendientes.length === 1 ? 'una foto' : `${pendientes.length} fotos`} no se{' '}
+              {pendientes.length === 1 ? 'pudo' : 'pudieron'} subir.
+            </p>
+          )}
+          <ListaSubidas subidas={fotos} />
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              disabled={subiendoFotos}
+              onClick={function () {
+                void subirFotos(productoCreado, pendientes);
+              }}
+              className={CLASES_BOTON_PRINCIPAL}
+            >
+              Reintentar fotos pendientes
+            </button>
+            <button
+              type="button"
+              disabled={subiendoFotos}
+              onClick={function () {
+                finalizar(productoCreado, AVISO_PRODUCTO_CREADO);
+              }}
+              className={CLASES_BOTON_SECUNDARIO}
+            >
+              Continuar sin estas fotos
+            </button>
+          </div>
+        </section>
+      </div>
+    );
   }
 
   return (
@@ -436,6 +573,13 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
             />
           </div>
         )}
+        <SelectorFotosNuevoProducto
+          seleccionadas={fotos}
+          rechazos={rechazosFotos}
+          deshabilitado={mutacion.isPending}
+          alElegir={agregarFotos}
+          alQuitar={quitarFoto}
+        />
         <ErroresApi error={mutacion.error} />
         <div className="flex gap-3">
           <button type="submit" disabled={mutacion.isPending} className={CLASES_BOTON_PRINCIPAL}>

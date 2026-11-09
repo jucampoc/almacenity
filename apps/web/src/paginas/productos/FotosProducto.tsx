@@ -17,27 +17,8 @@ import {
   CLASES_BOTON_PRINCIPAL,
   CLASES_BOTON_SECUNDARIO,
 } from '../../componentes/formulario/estilos';
-
-const MAXIMO_FOTOS = 10;
-const TAMANO_MAXIMO_MB = 10;
-const TAMANO_MAXIMO_BYTES = TAMANO_MAXIMO_MB * 1024 * 1024;
-const TIPOS_ACEPTADOS = 'image/jpeg,image/png,image/webp';
-
-type EstadoSubida = 'espera' | 'subiendo' | 'lista' | 'error';
-
-interface Subida {
-  clave: string;
-  nombre: string;
-  estado: EstadoSubida;
-  mensaje?: string;
-}
-
-const TEXTOS_ESTADO: Record<EstadoSubida, string> = {
-  espera: 'En espera',
-  subiendo: 'Subiendo…',
-  lista: 'Lista',
-  error: 'Error',
-};
+import { ListaSubidas } from './ListaSubidas';
+import { clasificarArchivos, MAXIMO_FOTOS, TIPOS_ACEPTADOS, type Subida } from './reglasFotos';
 
 interface PropiedadesFotoAmpliada {
   foto: FotoProducto;
@@ -165,18 +146,7 @@ export function FotosProducto({ producto, editable = true }: PropiedadesFotosPro
   }
 
   async function subirArchivos(archivos: File[]) {
-    const cupo = MAXIMO_FOTOS - fotos.length;
-    const aceptados: File[] = [];
-    const rechazos: string[] = [];
-    for (const archivo of archivos) {
-      if (archivo.size > TAMANO_MAXIMO_BYTES) {
-        rechazos.push(`${archivo.name}: pesa más de ${TAMANO_MAXIMO_MB} MB`);
-      } else if (aceptados.length >= cupo) {
-        rechazos.push(`${archivo.name}: supera el máximo de ${MAXIMO_FOTOS} fotos por producto`);
-      } else {
-        aceptados.push(archivo);
-      }
-    }
+    const { aceptados, rechazos } = clasificarArchivos(archivos, MAXIMO_FOTOS - fotos.length);
 
     contadorLotes.current += 1;
     const lote = contadorLotes.current;
@@ -285,30 +255,7 @@ export function FotosProducto({ producto, editable = true }: PropiedadesFotosPro
         </ul>
       )}
 
-      {subidas.length > 0 && (
-        <ul aria-label="Subidas" className="flex flex-col gap-1 text-cuerpo-pequeno">
-          {subidas.map(function (subida) {
-            return (
-              <li key={subida.clave} className="flex justify-between gap-3">
-                <span className="truncate text-texto">{subida.nombre}</span>
-                <span
-                  className={
-                    subida.estado === 'error'
-                      ? 'text-error-texto'
-                      : subida.estado === 'lista'
-                        ? 'text-exito-texto'
-                        : 'text-texto-suave'
-                  }
-                >
-                  {subida.estado === 'error'
-                    ? `${TEXTOS_ESTADO.error}: ${subida.mensaje ?? ''}`
-                    : TEXTOS_ESTADO[subida.estado]}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {subidas.length > 0 && <ListaSubidas subidas={subidas} />}
 
       <ErroresApi error={mutacionPrincipal.error ?? mutacionEliminar.error} />
 

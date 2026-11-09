@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
-import type { Permiso, ProductoDetalleConCostos } from '@almacenity/tipos';
+import type { FotoProducto, Permiso, ProductoDetalleConCostos } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { listarCategoriasCatalogo } from '../../api/catalogo';
-import { crearCategoria, crearProducto, listarCategorias } from '../../api/inventario';
+import { crearCategoria, crearProducto, listarCategorias, subirFoto } from '../../api/inventario';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { PaginaNuevoProducto } from './PaginaNuevoProducto';
 import { crearCategoriaDePrueba } from '../../pruebas/inventario';
@@ -24,12 +24,18 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
     listarCategorias: vi.fn(),
     crearCategoria: vi.fn(),
     crearProducto: vi.fn(),
+    subirFoto: vi.fn(),
   };
 });
 
 const listarCategoriasSimulado = vi.mocked(listarCategorias);
 const crearCategoriaSimulado = vi.mocked(crearCategoria);
 const crearProductoSimulado = vi.mocked(crearProducto);
+const subirFotoSimulado = vi.mocked(subirFoto);
+
+function crearArchivo(nombre: string, tipo = 'image/jpeg', tamano = 10): File {
+  return new File([new Uint8Array(tamano)], nombre, { type: tipo });
+}
 
 function FichaPrueba() {
   const estado = useLocation().state as EstadoConAviso | null;
@@ -81,6 +87,8 @@ describe('PaginaNuevoProducto', function () {
     listarCategoriasSimulado.mockReset();
     crearCategoriaSimulado.mockReset();
     crearProductoSimulado.mockReset();
+    subirFotoSimulado.mockReset();
+    subirFotoSimulado.mockResolvedValue({} as FotoProducto);
     listarCategoriasSimulado.mockResolvedValue([
       crearCategoriaDePrueba(1, 'Aseo'),
       crearCategoriaDePrueba(3, 'Hogar'),
@@ -261,6 +269,172 @@ describe('PaginaNuevoProducto', function () {
       renderizar(sesionCon(['productos.ver', 'productos.gestionar', 'categorias.gestionar']));
 
       expect(await screen.findByRole('button', { name: 'Nueva categoría' })).toBeInTheDocument();
+    });
+  });
+
+  describe('fotos al crear', function () {
+    const A = crearArchivo('a.jpg');
+    const B = crearArchivo('b.png', 'image/png');
+    const C = crearArchivo('c.webp', 'image/webp');
+
+    async function completar(usuario: ReturnType<typeof userEvent.setup>, archivos: File[]) {
+      await completarBasicos(usuario);
+      await usuario.type(screen.getByLabelText('Costo'), '8000');
+      await usuario.upload(screen.getByLabelText('Elegir fotos'), archivos);
+    }
+
+    function crear(usuario: ReturnType<typeof userEvent.setup>) {
+      return usuario.click(screen.getByRole('button', { name: 'Crear producto' }));
+    }
+
+    it('sin fotos no llama a la subida', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      await completarBasicos(usuario);
+      await usuario.type(screen.getByLabelText('Costo'), '8000');
+
+      await crear(usuario);
+
+      await screen.findByText(/Ficha con aviso: Producto creado\. Agrega/);
+      expect(subirFotoSimulado).not.toHaveBeenCalled();
+    });
+
+    it('crea el producto, sube todas las fotos en orden y llega a la ficha', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      await completar(usuario, [A, B]);
+
+      await crear(usuario);
+
+      expect(
+        await screen.findByText('Ficha con aviso: Producto creado con sus fotos.'),
+      ).toBeInTheDocument();
+      expect(crearProductoSimulado).toHaveBeenCalledTimes(1);
+      expect(subirFotoSimulado.mock.calls).toEqual([
+        [42, A],
+        [42, B],
+      ]);
+    });
+
+    it('con solo productos.gestionar sube las fotos y deja un formulario limpio', async function () {
+      const usuario = userEvent.setup();
+      renderizar(sesionCon(['productos.gestionar']));
+      await completar(usuario, [A]);
+
+      await crear(usuario);
+
+      expect(await screen.findByText('Producto creado.')).toBeInTheDocument();
+      expect(subirFotoSimulado).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText('Código')).toHaveValue('');
+      expect(screen.queryByRole('list', { name: 'Fotos seleccionadas' })).not.toBeInTheDocument();
+    });
+
+    it('rechaza tipo y tamaño, y conserva las válidas', async function () {
+      const usuario = userEvent.setup({ applyAccept: false });
+      renderizar();
+
+      await usuario.upload(screen.getByLabelText('Elegir fotos'), [
+        crearArchivo('doc.pdf', 'application/pdf'),
+        crearArchivo('enorme.jpg', 'image/jpeg', 10 * 1024 * 1024 + 1),
+        A,
+      ]);
+
+      const aviso = screen.getByRole('alert');
+      expect(aviso).toHaveTextContent('doc.pdf: el formato debe ser JPG, PNG o WebP');
+      expect(aviso).toHaveTextContent('enorme.jpg: pesa más de 10 MB');
+      expect(
+        within(screen.getByRole('list', { name: 'Fotos seleccionadas' })).getAllByRole('listitem'),
+      ).toHaveLength(1);
+    });
+
+    it('no acepta más de 10 fotos y bloquea Agregar fotos', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      const archivos = Array.from({ length: 11 }, function (_valor, indice) {
+        return crearArchivo(`f${indice}.jpg`);
+      });
+
+      await usuario.upload(screen.getByLabelText('Elegir fotos'), archivos);
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'f10.jpg: supera el máximo de 10 fotos por producto',
+      );
+      expect(screen.getByText('10 de 10 fotos')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Agregar fotos' })).toBeDisabled();
+    });
+
+    it('una foto quitada no se sube', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      await completar(usuario, [A, B]);
+
+      await usuario.click(screen.getByRole('button', { name: 'Quitar a.jpg' }));
+      await crear(usuario);
+
+      await screen.findByText('Ficha con aviso: Producto creado con sus fotos.');
+      expect(subirFotoSimulado.mock.calls).toEqual([[42, B]]);
+    });
+
+    it('si el producto no se crea no sube nada y conserva la selección', async function () {
+      const usuario = userEvent.setup();
+      crearProductoSimulado.mockRejectedValue(new ErrorApi(409, ['El código ya existe']));
+      renderizar();
+      await completar(usuario, [A]);
+
+      await crear(usuario);
+
+      expect(await screen.findByText('El código ya existe')).toBeInTheDocument();
+      expect(subirFotoSimulado).not.toHaveBeenCalled();
+      expect(screen.getByRole('list', { name: 'Fotos seleccionadas' })).toHaveTextContent('a.jpg');
+    });
+
+    it('si una foto falla conserva el producto y el reintento solo sube las pendientes', async function () {
+      const usuario = userEvent.setup();
+      subirFotoSimulado
+        .mockResolvedValueOnce({} as FotoProducto)
+        .mockRejectedValueOnce(new ErrorApi(500, ['Falló el servidor']))
+        .mockResolvedValueOnce({} as FotoProducto);
+      const { enrutador } = renderizar();
+      await completar(usuario, [A, B, C]);
+
+      await crear(usuario);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'El producto ya quedó guardado, pero una foto no se pudo subir.',
+      );
+      expect(screen.getByRole('list', { name: 'Subidas' })).toHaveTextContent(
+        'Error: Falló el servidor',
+      );
+      expect(enrutador.state.location.pathname).toBe('/productos/nuevo');
+      expect(subirFotoSimulado).toHaveBeenCalledTimes(3);
+      expect(screen.queryByRole('button', { name: 'Crear producto' })).not.toBeInTheDocument();
+
+      await usuario.click(screen.getByRole('button', { name: 'Reintentar fotos pendientes' }));
+
+      await screen.findByText('Ficha con aviso: Producto creado con sus fotos.');
+      expect(subirFotoSimulado).toHaveBeenCalledTimes(4);
+      expect(subirFotoSimulado.mock.calls[3]).toEqual([42, B]);
+      expect(crearProductoSimulado).toHaveBeenCalledTimes(1);
+    });
+
+    it('si el reintento falla sigue ofreciéndolo y se puede continuar sin esas fotos', async function () {
+      const usuario = userEvent.setup();
+      subirFotoSimulado.mockRejectedValue(new ErrorApi(500, ['Falló el servidor']));
+      renderizar();
+      await completar(usuario, [A, B]);
+
+      await crear(usuario);
+      await screen.findByText(/2 fotos no se pudieron subir/);
+      await usuario.click(screen.getByRole('button', { name: 'Reintentar fotos pendientes' }));
+      await waitFor(function () {
+        expect(subirFotoSimulado).toHaveBeenCalledTimes(4);
+      });
+      await screen.findByText(/2 fotos no se pudieron subir/);
+
+      await usuario.click(screen.getByRole('button', { name: 'Continuar sin estas fotos' }));
+
+      await screen.findByText(/Ficha con aviso: Producto creado\. Agrega/);
+      expect(crearProductoSimulado).toHaveBeenCalledTimes(1);
     });
   });
 });
