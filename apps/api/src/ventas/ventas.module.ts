@@ -4,6 +4,9 @@ import { InventarioModule } from '../inventario/inventario.module';
 import { ClientesController } from './clientes/clientes.controller';
 import { ClientesRepository } from './clientes/clientes.repository';
 import { ClientesService } from './clientes/clientes.service';
+import { EmpaqueController } from './empaque/empaque.controller';
+import { EmpaqueRepository } from './empaque/empaque.repository';
+import { EmpaqueService } from './empaque/empaque.service';
 import { FacturasRepository } from './facturas/facturas.repository';
 import { FacturasService } from './facturas/facturas.service';
 import { VentasController } from './ventas.controller';
@@ -12,7 +15,7 @@ import { VentasService } from './ventas.service';
 
 @Module({
   imports: [InventarioModule, LimitesModule],
-  controllers: [VentasController, ClientesController],
+  controllers: [VentasController, ClientesController, EmpaqueController],
   providers: [
     VentasService,
     VentasRepository,
@@ -20,6 +23,8 @@ import { VentasService } from './ventas.service';
     ClientesRepository,
     FacturasService,
     FacturasRepository,
+    EmpaqueService,
+    EmpaqueRepository,
   ],
   exports: [VentasService, ClientesService],
 })

@@ -1,3 +1,4 @@
+import type { UbicacionResumen } from './inventario.js';
 export const ESTADOS_PEDIDO = [
   'pendiente',
   'facturado',
@@ -226,4 +227,35 @@ export interface ErrorPedidoFacturado {
   message: string;
   error: string;
   factura: FacturaEmpleado;
+}
+
+export interface LineaPedidoPorEmpacar {
+  varianteId: number;
+  codigo: string;
+  nombre: string;
+  variante: string | null;
+  codigoVariante: string | null;
+  cantidad: number;
+  ubicacion: UbicacionResumen | null;
+}
+
+export interface PedidoPorEmpacar {
+  numero: number;
+  fecha: string;
+  cliente: Pick<ClienteResumen, 'id' | 'nombre'>;
+  nota: string | null;
+  lineas: LineaPedidoPorEmpacar[];
+}
+
+export interface FiltroPedidosPorEmpacar {
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface PaginaPedidosPorEmpacar {
+  pedidos: PedidoPorEmpacar[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
 }
