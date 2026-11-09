@@ -1,4 +1,4 @@
-import type { EstadoFactura, ResumenFacturaListado } from '@almacenity/tipos';
+import { ESTADOS_FACTURA, type EstadoFactura, type ResumenFacturaListado } from '@almacenity/tipos';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { clavesVentas, listarFacturas } from '../../api/ventas';
 import { Etiqueta, type VarianteEtiqueta } from '../../componentes/Etiqueta';
@@ -7,6 +7,7 @@ import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
 const ESTADOS: Record<EstadoFactura, { etiqueta: string; variante: VarianteEtiqueta }> = {
@@ -14,6 +15,25 @@ const ESTADOS: Record<EstadoFactura, { etiqueta: string; variante: VarianteEtiqu
   pagada: { etiqueta: 'Pagada', variante: 'exito' },
   anulada: { etiqueta: 'Anulada', variante: 'neutra' },
 };
+
+const PARAMETRO_ESTADO = 'estado';
+const CLASES_FILTRO =
+  'min-h-12 shrink-0 rounded-full border-[1.5px] px-4 text-cuerpo-pequeno whitespace-nowrap';
+const CLASES_FILTRO_ACTIVO = `${CLASES_FILTRO} border-primario-hover bg-primario-suave font-semibold text-on-primario-suave`;
+const CLASES_FILTRO_INACTIVO = `${CLASES_FILTRO} border-borde-interactivo bg-superficie font-medium text-texto`;
+
+const FILTROS: { valor: EstadoFactura | undefined; etiqueta: string; vacio: string }[] = [
+  { valor: undefined, etiqueta: 'Todas', vacio: 'No hay facturas pendientes ni pagadas' },
+  { valor: 'pendiente', etiqueta: 'Pendientes', vacio: 'No hay facturas pendientes' },
+  { valor: 'pagada', etiqueta: 'Pagadas', vacio: 'No hay facturas pagadas' },
+  { valor: 'anulada', etiqueta: 'Anuladas', vacio: 'No hay facturas anuladas' },
+];
+
+function leerEstado(valor: string | null): EstadoFactura | undefined {
+  return ESTADOS_FACTURA.find(function (estado) {
+    return estado === valor;
+  });
+}
 
 function describirTotal(total: number): string {
   return total === 1 ? '1 factura' : `${total} facturas`;
@@ -61,11 +81,17 @@ function TarjetaFactura({ factura }: { factura: ResumenFacturaListado }) {
 
 export function PaginaFacturas() {
   useTituloDocumento('Facturas');
+  const { parametros, actualizarParametro } = useFiltrosUrl();
+  const estado = leerEstado(parametros.get(PARAMETRO_ESTADO));
+  const filtroActivo =
+    FILTROS.find(function (filtro) {
+      return filtro.valor === estado;
+    }) ?? FILTROS[0];
 
   const consulta = useInfiniteQuery({
-    queryKey: clavesVentas.listaFacturas({}),
+    queryKey: clavesVentas.listaFacturas({ estado }),
     queryFn: function ({ pageParam }) {
-      return listarFacturas({ pagina: pageParam });
+      return listarFacturas({ estado, pagina: pageParam });
     },
     initialPageParam: 1,
     getNextPageParam: function (ultima) {
@@ -95,7 +121,7 @@ export function PaginaFacturas() {
       />
     );
   } else if (facturas.length === 0) {
-    contenido = <EstadoVacio mensaje="Aún no hay facturas" />;
+    contenido = <EstadoVacio mensaje={filtroActivo.vacio} />;
   } else {
     contenido = (
       <>
@@ -133,6 +159,28 @@ export function PaginaFacturas() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-titulo font-bold text-texto">Facturas</h1>
+      <div
+        role="group"
+        aria-label="Filtrar por estado"
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
+      >
+        {FILTROS.map(function (filtro) {
+          const seleccionado = filtro === filtroActivo;
+          return (
+            <button
+              key={filtro.etiqueta}
+              type="button"
+              aria-pressed={seleccionado}
+              onClick={function () {
+                actualizarParametro(PARAMETRO_ESTADO, filtro.valor ?? '');
+              }}
+              className={seleccionado ? CLASES_FILTRO_ACTIVO : CLASES_FILTRO_INACTIVO}
+            >
+              {filtro.etiqueta}
+            </button>
+          );
+        })}
+      </div>
       {contenido}
     </div>
   );

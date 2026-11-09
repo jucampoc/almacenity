@@ -106,6 +106,7 @@ describe('PaginaFacturas', function () {
     const factura = await tarjeta(8);
     expect(within(factura).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
   it('muestra el estado de carga mientras consulta', function () {
@@ -125,7 +126,7 @@ describe('PaginaFacturas', function () {
 
     renderizarComo(ENCARGADA, '/facturas');
 
-    expect(await screen.findByText('Aún no hay facturas')).toBeInTheDocument();
+    expect(await screen.findByText('No hay facturas pendientes ni pagadas')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
   });
 
@@ -185,6 +186,165 @@ describe('PaginaFacturas', function () {
       expect(await tarjeta(8)).toBeInTheDocument();
       expect(listarSimulado).toHaveBeenCalledTimes(3);
       expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 2 });
+    });
+  });
+
+  describe('filtro por estado', function () {
+    function grupo() {
+      return screen.getByRole('group', { name: 'Filtrar por estado' });
+    }
+
+    function opcion(nombre: string) {
+      return within(grupo()).getByRole('button', { name: nombre });
+    }
+
+    function responderPorEstado() {
+      listarSimulado.mockImplementation(function (filtro) {
+        const numero = { pendiente: 1, pagada: 2, anulada: 3 }[filtro.estado ?? 'pendiente'];
+        return Promise.resolve(
+          crearPagina([crearFactura({ numero, estado: filtro.estado ?? 'pendiente' })]),
+        );
+      });
+    }
+
+    it('por defecto Todas está activa y omite el estado', async function () {
+      responderPorEstado();
+
+      renderizarComo(ENCARGADA, '/facturas');
+
+      await tarjeta(1);
+      expect(
+        within(grupo())
+          .getAllByRole('button')
+          .map(function (boton) {
+            return boton.textContent;
+          }),
+      ).toEqual(['Todas', 'Pendientes', 'Pagadas', 'Anuladas']);
+      expect(opcion('Todas')).toHaveAttribute('aria-pressed', 'true');
+      expect(listarSimulado.mock.calls[0][0].estado).toBeUndefined();
+    });
+
+    it.each([
+      ['Pendientes', 'pendiente', 1],
+      ['Pagadas', 'pagada', 2],
+      ['Anuladas', 'anulada', 3],
+    ] as const)(
+      '%s consulta el estado %s y lo refleja en la URL',
+      async function (nombre, estado, numero) {
+        const usuario = userEvent.setup();
+        listarSimulado.mockResolvedValueOnce(crearPagina([crearFactura({ numero: 99 })]));
+        const enrutador = renderizarComo(ENCARGADA, '/facturas');
+        await tarjeta(99);
+        responderPorEstado();
+
+        await usuario.click(opcion(nombre));
+
+        expect(await tarjeta(numero)).toBeInTheDocument();
+        expect(listarSimulado).toHaveBeenLastCalledWith({ estado, pagina: 1 });
+        expect(opcion(nombre)).toHaveAttribute('aria-pressed', 'true');
+        expect(opcion('Todas')).toHaveAttribute('aria-pressed', 'false');
+        expect(enrutador.state.location.search).toBe(`?estado=${estado}`);
+      },
+    );
+
+    it('volver a Todas omite el estado y limpia la URL', async function () {
+      const usuario = userEvent.setup();
+      responderPorEstado();
+      const enrutador = renderizarComo(ENCARGADA, '/facturas?estado=anulada');
+      await tarjeta(3);
+
+      await usuario.click(opcion('Todas'));
+
+      await waitFor(function () {
+        expect(enrutador.state.location.search).toBe('');
+      });
+      expect(opcion('Todas')).toHaveAttribute('aria-pressed', 'true');
+      await tarjeta(1);
+    });
+
+    it('abre con el estado de la URL', async function () {
+      responderPorEstado();
+
+      renderizarComo(ENCARGADA, '/facturas?estado=pagada');
+
+      await tarjeta(2);
+      expect(listarSimulado).toHaveBeenCalledWith({ estado: 'pagada', pagina: 1 });
+      expect(opcion('Pagadas')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('un estado desconocido en la URL se trata como Todas', async function () {
+      responderPorEstado();
+
+      renderizarComo(ENCARGADA, '/facturas?estado=otro');
+
+      await tarjeta(1);
+      expect(listarSimulado.mock.calls[0][0].estado).toBeUndefined();
+      expect(opcion('Todas')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it.each([
+      ['pendiente', 'No hay facturas pendientes'],
+      ['pagada', 'No hay facturas pagadas'],
+      ['anulada', 'No hay facturas anuladas'],
+    ])('con estado %s y sin resultados muestra su mensaje', async function (estado, mensaje) {
+      listarSimulado.mockResolvedValue(crearPagina([]));
+
+      renderizarComo(ENCARGADA, `/facturas?estado=${estado}`);
+
+      expect(await screen.findByText(mensaje)).toBeInTheDocument();
+    });
+
+    it('al cambiar el filtro reinicia la paginación', async function () {
+      const usuario = userEvent.setup();
+      listarSimulado
+        .mockResolvedValueOnce(
+          crearPagina([crearFactura({ numero: 9 })], { total: 2, totalPaginas: 2 }),
+        )
+        .mockResolvedValueOnce(
+          crearPagina([crearFactura({ numero: 8 })], { total: 2, pagina: 2, totalPaginas: 2 }),
+        );
+      renderizarComo(ENCARGADA, '/facturas');
+      await tarjeta(9);
+      await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+      await tarjeta(8);
+      listarSimulado.mockResolvedValue(
+        crearPagina([crearFactura({ numero: 5, estado: 'pagada' })], { total: 3, totalPaginas: 2 }),
+      );
+
+      await usuario.click(opcion('Pagadas'));
+
+      expect(await tarjeta(5)).toBeInTheDocument();
+      expect(listarSimulado).toHaveBeenCalledTimes(3);
+      expect(listarSimulado).toHaveBeenLastCalledWith({ estado: 'pagada', pagina: 1 });
+      expect(screen.queryByRole('listitem', { name: 'Factura #9' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('listitem', { name: 'Factura #8' })).not.toBeInTheDocument();
+      expect(screen.getByText('3 facturas')).toBeInTheDocument();
+    });
+
+    it('mantiene el filtro al cargar más páginas', async function () {
+      const usuario = userEvent.setup();
+      listarSimulado
+        .mockResolvedValueOnce(
+          crearPagina([crearFactura({ numero: 7, estado: 'anulada' })], {
+            total: 2,
+            totalPaginas: 2,
+          }),
+        )
+        .mockResolvedValueOnce(
+          crearPagina([crearFactura({ numero: 6, estado: 'anulada' })], {
+            total: 2,
+            pagina: 2,
+            totalPaginas: 2,
+          }),
+        );
+      renderizarComo(ENCARGADA, '/facturas?estado=anulada');
+      await tarjeta(7);
+
+      await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+
+      expect(await tarjeta(6)).toBeInTheDocument();
+      expect(listarSimulado).toHaveBeenLastCalledWith({ estado: 'anulada', pagina: 2 });
+      expect(opcion('Anuladas')).toHaveAttribute('aria-pressed', 'true');
     });
   });
 
