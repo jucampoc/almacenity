@@ -7,9 +7,12 @@ import {
 import type {
   ErrorPedidoFacturado,
   FacturaEmpleado,
+  FiltroFacturas,
+  PaginaFacturas,
   SolicitudFacturarPedido,
 } from '@almacenity/tipos';
 import { fechaEnZona, finDelDia, sumarDias } from '../../comun/fechas/zona-horaria';
+import { rangoFechas } from '../../inventario/movimientos/historial';
 import { aClienteResumen } from '../clientes/clientes.service';
 import {
   aDetallePedidoEmpleado,
@@ -21,6 +24,7 @@ import { VentasRepository, type PedidoGestion } from '../ventas.repository';
 import { FacturasRepository, type FacturaConPedido } from './facturas.repository';
 import { aFacturaPedidoCliente } from './facturas.mapeo';
 
+export const POR_PAGINA_FACTURAS = 20;
 export const MENSAJE_PEDIDO_FACTURADO = 'Este pedido ya fue facturado';
 export const MENSAJE_PEDIDO_CANCELADO_NO_FACTURABLE =
   'Este pedido fue cancelado y no se puede facturar';
@@ -81,6 +85,26 @@ export class FacturasService {
     private readonly repositorio: FacturasRepository,
     private readonly pedidos: VentasRepository,
   ) {}
+
+  async listar(filtro: FiltroFacturas): Promise<PaginaFacturas> {
+    const fecha = rangoFechas(filtro.desde, filtro.hasta);
+    const pagina = filtro.pagina ?? 1;
+    const porPagina = filtro.porPagina ?? POR_PAGINA_FACTURAS;
+    const [facturas, total] = await this.repositorio.listar({
+      estado: filtro.estado,
+      clienteId: filtro.clienteId,
+      fecha,
+      saltar: (pagina - 1) * porPagina,
+      tomar: porPagina,
+    });
+    return {
+      facturas: facturas.map(aFacturaEmpleado),
+      total,
+      pagina,
+      porPagina,
+      totalPaginas: Math.ceil(total / porPagina),
+    };
+  }
 
   async facturarPedido(
     numero: number,

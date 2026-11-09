@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { FormaPago, Prisma } from '../../generated/prisma/client';
+import type { EstadoFactura, FormaPago, Prisma } from '../../generated/prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { SELECCION_CLIENTE } from '../clientes/clientes.repository';
 
@@ -27,8 +28,36 @@ export interface DatosFacturaNueva {
   total: Prisma.Decimal;
 }
 
+export interface ConsultaFacturas {
+  estado?: EstadoFactura;
+  clienteId?: number;
+  fecha: Prisma.DateTimeFilter;
+  saltar: number;
+  tomar: number;
+}
+
 @Injectable()
 export class FacturasRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  listar(consulta: ConsultaFacturas): Promise<[FacturaConPedido[], number]> {
+    const where: Prisma.FacturaWhereInput = {
+      estado: consulta.estado ?? { not: 'anulada' },
+      fecha: consulta.fecha,
+      pedido: consulta.clienteId === undefined ? undefined : { clienteId: consulta.clienteId },
+    };
+    return this.prisma.$transaction([
+      this.prisma.factura.findMany({
+        where,
+        include: INCLUSION_FACTURA,
+        orderBy: { numero: 'desc' },
+        skip: consulta.saltar,
+        take: consulta.tomar,
+      }),
+      this.prisma.factura.count({ where }),
+    ]);
+  }
+
   async siguienteNumero(tx: Transaccion): Promise<number> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${CLAVE_BLOQUEO_NUMERO}, 0))`;
     const filas = await tx.$queryRaw<{ siguiente: number }[]>`

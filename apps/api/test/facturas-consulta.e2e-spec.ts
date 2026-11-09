@@ -1,0 +1,428 @@
+import 'dotenv/config';
+import { randomUUID } from 'node:crypto';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test, TestingModule } from '@nestjs/testing';
+import { hash } from 'bcryptjs';
+import request from 'supertest';
+import type {
+  DetallePedidoEmpleado,
+  FacturaEmpleado,
+  PaginaFacturas,
+  RespuestaInicioSesion,
+  Rol,
+} from '@almacenity/tipos';
+import { AppModule } from './../src/app.module';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
+import { PrismaService } from './../src/prisma/prisma.service';
+import { clavesConCosto } from './detector-claves';
+
+const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
+const CONTRASENA_PRUEBA = 'clave-facturas-1';
+const PREFIJO_TELEFONO = '3990005';
+const RUTA = '/api/ventas/facturas';
+const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
+
+interface Creada {
+  numero: number;
+  numeroPedido: number;
+}
+
+describe('Consulta de facturas (e2e)', function () {
+  let app: NestExpressApplication;
+  let prisma: PrismaService;
+  let tokenDueno: string;
+  let tokenEncargada: string;
+  let tokenEmpacador: string;
+  let tokenDistribuidor: string;
+  let tokenCliente: string;
+  let idEncargada: number;
+  let idClienteA: number;
+  let idClienteB: number;
+  let varianteId: number;
+  let precio: number;
+  let respaldo: { stockActual: number; stockReservado: number };
+  const idsPedidos = new Set<number>();
+
+  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+    const respuesta = await request(app.getHttpServer())
+      .post('/api/seguridad/iniciar-sesion')
+      .send({ telefono, contrasena })
+      .expect(200);
+    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+  }
+
+  function como(token: string, metodo: 'get' | 'post', ruta: string) {
+    return request(app.getHttpServer())[metodo](ruta).set('Authorization', `Bearer ${token}`);
+  }
+
+  async function crearFactura(clienteId: number): Promise<Creada> {
+    const creado = await como(tokenEncargada, 'post', '/api/ventas/pedidos/por-cliente')
+      .send({
+        clienteId,
+        lineas: [{ varianteId, cantidad: 1, precioEsperado: precio }],
+        claveIdempotencia: randomUUID(),
+      })
+      .expect(201);
+    const { id, numero } = creado.body as { id: number; numero: number };
+    idsPedidos.add(id);
+    const detalle = await como(tokenEncargada, 'get', `/api/ventas/pedidos/${numero}`).expect(200);
+    const factura = await como(tokenEncargada, 'post', `/api/ventas/pedidos/${numero}/facturar`)
+      .send({
+        formaPago: 'contado',
+        versionEsperada: (detalle.body as DetallePedidoEmpleado).version,
+      })
+      .expect(201);
+    return { numero: (factura.body as FacturaEmpleado).numero, numeroPedido: numero };
+  }
+
+  function actualizar(numero: number, data: { estado?: 'pagada' | 'anulada'; fecha?: Date }) {
+    return prisma.factura.update({ where: { numero }, data });
+  }
+
+  async function consultar(consulta = '', token = tokenEncargada) {
+    const respuesta = await como(token, 'get', `${RUTA}${consulta}`).expect(200);
+    return respuesta.body as PaginaFacturas;
+  }
+
+  async function numeros(consulta: string) {
+    const separador = consulta ? `${consulta}&` : '?';
+    const { facturas } = await consultar(`${separador}porPagina=50`);
+    return facturas.map(function (factura) {
+      return factura.numero;
+    });
+  }
+
+  async function crearUsuarioPrueba(sufijo: string, rol: Rol) {
+    const telefono = `${PREFIJO_TELEFONO}${sufijo}`;
+    const usuario = await prisma.usuario.create({
+      data: {
+        nombre: `Facturas e2e ${sufijo}`,
+        telefono,
+        rol,
+        contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
+      },
+    });
+    return { id: usuario.id, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+  }
+
+  async function limpiarUsuarios() {
+    const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
+    await prisma.usuarioPermiso.deleteMany({ where: { usuario } });
+    await prisma.usuario.deleteMany({ where: usuario });
+  }
+
+  beforeAll(async function () {
+    const moduloPrueba: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduloPrueba.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
+    await app.init();
+    prisma = app.get(PrismaService);
+    await limpiarUsuarios();
+    tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
+    tokenEncargada = await entrar('3000000001');
+    tokenEmpacador = await entrar('3000000002');
+    tokenDistribuidor = await entrar('3000000003');
+    tokenCliente = await entrar('3000000004');
+    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
+      .id;
+    idClienteA = (await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000101' } })).id;
+    idClienteB = (await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000102' } })).id;
+    const variante = await prisma.variante.findFirstOrThrow({
+      where: { producto: { codigo: 'P-001' } },
+      orderBy: { id: 'asc' },
+    });
+    varianteId = variante.id;
+    respaldo = { stockActual: variante.stockActual, stockReservado: variante.stockReservado };
+    const vigente = await prisma.precio.findFirstOrThrow({
+      where: { producto: { codigo: 'P-001' }, vigenteDesde: { lte: new Date() } },
+      orderBy: { vigenteDesde: 'desc' },
+    });
+    precio = Number(vigente.precio);
+  });
+
+  afterEach(async function () {
+    const ids = [...idsPedidos];
+    await prisma.factura.deleteMany({ where: { pedidoId: { in: ids } } });
+    await prisma.pedidoDetalle.deleteMany({ where: { pedidoId: { in: ids } } });
+    await prisma.pedido.deleteMany({ where: { id: { in: ids } } });
+    idsPedidos.clear();
+    await prisma.variante.update({ where: { id: varianteId }, data: respaldo });
+  });
+
+  afterAll(async function () {
+    await limpiarUsuarios();
+    await app.close();
+  });
+
+  describe('contenido', function () {
+    it('devuelve número, fechas, forma de pago, montos, estado, cliente y pedido, sin costos', async function () {
+      const creada = await crearFactura(idClienteA);
+
+      const pagina = await consultar('?porPagina=50');
+
+      const factura = pagina.facturas.find(function (actual) {
+        return actual.numero === creada.numero;
+      });
+      const fila = await prisma.factura.findUniqueOrThrow({
+        where: { numero: creada.numero },
+        include: { pedido: true },
+      });
+      const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idClienteA } });
+      expect(factura).toEqual({
+        numero: creada.numero,
+        fecha: fila.fecha.toISOString(),
+        formaPago: 'contado',
+        plazoDias: null,
+        fechaVencimiento: null,
+        total: precio,
+        saldo: precio,
+        estado: 'pendiente',
+        pedido: {
+          numero: creada.numeroPedido,
+          version: fila.pedido.actualizadoEn.toISOString(),
+          estado: 'facturado',
+        },
+        cliente: {
+          id: idClienteA,
+          nombre: cliente.nombre,
+          telefono: cliente.telefono,
+          direccion: cliente.direccion,
+          tieneCuenta: false,
+        },
+      });
+      expect(clavesConCosto(pagina)).toEqual([]);
+    });
+
+    it('consultar no modifica la factura', async function () {
+      const creada = await crearFactura(idClienteA);
+      const antes = await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } });
+
+      await consultar();
+
+      expect(await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } })).toEqual(
+        antes,
+      );
+    });
+  });
+
+  describe('filtros', function () {
+    it('por defecto excluye las anuladas y conserva pendientes y pagadas', async function () {
+      const pendiente = await crearFactura(idClienteA);
+      const pagada = await crearFactura(idClienteA);
+      const anulada = await crearFactura(idClienteA);
+      await actualizar(pagada.numero, { estado: 'pagada' });
+      await actualizar(anulada.numero, { estado: 'anulada' });
+
+      const lista = await numeros('');
+
+      expect(lista).toContain(pendiente.numero);
+      expect(lista).toContain(pagada.numero);
+      expect(lista).not.toContain(anulada.numero);
+    });
+
+    it.each([
+      ['pendiente', 0],
+      ['pagada', 1],
+      ['anulada', 2],
+    ] as const)('estado=%s devuelve solo ese estado', async function (estado, indice) {
+      const creadas = [
+        await crearFactura(idClienteA),
+        await crearFactura(idClienteA),
+        await crearFactura(idClienteA),
+      ];
+      await actualizar(creadas[1].numero, { estado: 'pagada' });
+      await actualizar(creadas[2].numero, { estado: 'anulada' });
+
+      const { facturas } = await consultar(`?estado=${estado}&porPagina=50`);
+
+      expect(
+        facturas.every(function (factura) {
+          return factura.estado === estado;
+        }),
+      ).toBe(true);
+      expect(
+        facturas.map(function (factura) {
+          return factura.numero;
+        }),
+      ).toContain(creadas[indice].numero);
+    });
+
+    it('filtra por cliente', async function () {
+      const delA = await crearFactura(idClienteA);
+      const delB = await crearFactura(idClienteB);
+
+      const lista = await numeros(`?clienteId=${idClienteB}`);
+
+      expect(lista).toContain(delB.numero);
+      expect(lista).not.toContain(delA.numero);
+    });
+
+    it('un cliente sin facturas devuelve una página vacía', async function () {
+      await crearFactura(idClienteA);
+
+      await expect(consultar('?clienteId=99999999')).resolves.toMatchObject({
+        facturas: [],
+        total: 0,
+        totalPaginas: 0,
+      });
+    });
+
+    it('el rango de fechas incluye sus extremos y usa días de Bogotá', async function () {
+      const antes = await crearFactura(idClienteA);
+      const inicio = await crearFactura(idClienteA);
+      const fin = await crearFactura(idClienteA);
+      const despues = await crearFactura(idClienteA);
+      await actualizar(antes.numero, { fecha: new Date('2025-03-10T04:59:59.999Z') });
+      await actualizar(inicio.numero, { fecha: new Date('2025-03-10T05:00:00.000Z') });
+      await actualizar(fin.numero, { fecha: new Date('2025-03-12T04:59:59.999Z') });
+      await actualizar(despues.numero, { fecha: new Date('2025-03-12T05:00:00.000Z') });
+
+      await expect(numeros('?desde=2025-03-10&hasta=2025-03-11')).resolves.toEqual([
+        fin.numero,
+        inicio.numero,
+      ]);
+    });
+
+    it('combina estado, cliente y fechas', async function () {
+      const objetivo = await crearFactura(idClienteA);
+      const otroCliente = await crearFactura(idClienteB);
+      const otroEstado = await crearFactura(idClienteA);
+      for (const creada of [objetivo, otroCliente, otroEstado]) {
+        await actualizar(creada.numero, { fecha: new Date('2025-04-10T15:00:00.000Z') });
+      }
+      await actualizar(objetivo.numero, { estado: 'anulada' });
+      await actualizar(otroCliente.numero, { estado: 'anulada' });
+
+      await expect(
+        numeros(`?estado=anulada&clienteId=${idClienteA}&desde=2025-04-10&hasta=2025-04-10`),
+      ).resolves.toEqual([objetivo.numero]);
+    });
+
+    it.each([
+      '?estado=vigente',
+      '?clienteId=abc',
+      '?clienteId=0',
+      '?desde=10-03-2025',
+      '?desde=2025-02-30',
+      '?hasta=ayer',
+      '?desde=2025-03-11&hasta=2025-03-10',
+    ])('rechaza %s con 400', async function (consulta) {
+      await como(tokenEncargada, 'get', `${RUTA}${consulta}`).expect(400);
+    });
+  });
+
+  describe('paginación', function () {
+    it('por defecto usa la página 1 y 20 por página', async function () {
+      await expect(consultar()).resolves.toMatchObject({ pagina: 1, porPagina: 20 });
+    });
+
+    it('recorre de la más reciente a la más antigua sin repetir ni saltar', async function () {
+      const creadas = [
+        await crearFactura(idClienteA),
+        await crearFactura(idClienteA),
+        await crearFactura(idClienteA),
+      ];
+      const total = await prisma.factura.count({ where: { estado: { not: 'anulada' } } });
+      const totalPaginas = Math.ceil(total / 2);
+
+      const lista: number[] = [];
+      for (let numero = 1; numero <= totalPaginas; numero++) {
+        const pagina = await consultar(`?pagina=${numero}&porPagina=2`);
+        expect(pagina).toMatchObject({ total, pagina: numero, porPagina: 2, totalPaginas });
+        lista.push(
+          ...pagina.facturas.map(function (factura) {
+            return factura.numero;
+          }),
+        );
+      }
+
+      expect(lista).toHaveLength(total);
+      expect(new Set(lista).size).toBe(total);
+      expect(lista.slice(0, 3)).toEqual([creadas[2].numero, creadas[1].numero, creadas[0].numero]);
+    });
+
+    it('una página después de la última viene vacía', async function () {
+      await crearFactura(idClienteA);
+
+      const pagina = await consultar('?pagina=9999&porPagina=50');
+
+      expect(pagina.facturas).toEqual([]);
+      expect(pagina.total).toBeGreaterThan(0);
+    });
+
+    it.each(['?porPagina=51', '?porPagina=0', '?porPagina=abc', '?pagina=0', '?pagina=1.5'])(
+      'rechaza %s con 400',
+      async function (consulta) {
+        await como(tokenEncargada, 'get', `${RUTA}${consulta}`).expect(400);
+      },
+    );
+  });
+
+  describe('permisos', function () {
+    it('el dueño, la encargada y el desarrollador acceden', async function () {
+      const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
+
+      await consultar('', tokenDueno);
+      await consultar('', tokenEncargada);
+      await consultar('', desarrollador.token);
+    });
+
+    it.each([
+      [
+        'empacador',
+        function () {
+          return tokenEmpacador;
+        },
+      ],
+      [
+        'distribuidor',
+        function () {
+          return tokenDistribuidor;
+        },
+      ],
+      [
+        'cliente',
+        function () {
+          return tokenCliente;
+        },
+      ],
+    ])('el %s recibe 403', async function (_rol, token) {
+      const respuesta = await como(token(), 'get', RUTA).expect(403);
+
+      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
+    });
+
+    it('sin sesión responde 401', async function () {
+      await request(app.getHttpServer()).get(RUTA).expect(401);
+    });
+
+    it('un permiso concedido da acceso y uno quitado lo retira con el mismo token', async function () {
+      const empacador = await crearUsuarioPrueba('002', 'empacador');
+      const encargada = await crearUsuarioPrueba('003', 'encargada');
+      await como(empacador.token, 'get', RUTA).expect(403);
+      await como(encargada.token, 'get', RUTA).expect(200);
+
+      await prisma.usuarioPermiso.createMany({
+        data: [
+          {
+            usuarioId: empacador.id,
+            permiso: 'facturas.ver',
+            tipo: 'concedido',
+            asignadoPorId: idEncargada,
+          },
+          {
+            usuarioId: encargada.id,
+            permiso: 'facturas.ver',
+            tipo: 'quitado',
+            asignadoPorId: idEncargada,
+          },
+        ],
+      });
+
+      await como(empacador.token, 'get', RUTA).expect(200);
+      await como(encargada.token, 'get', RUTA).expect(403);
+    });
+  });
+});

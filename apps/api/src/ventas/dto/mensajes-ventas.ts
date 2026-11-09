@@ -43,3 +43,13 @@ export const MENSAJES_EDICION = {
   motivoLongitud: 'El motivo debe tener entre 3 y 300 caracteres',
   motivoMaximo: 'El motivo no puede tener más de 300 caracteres',
 };
+
+export const MENSAJES_LISTAR_FACTURAS = {
+  ...MENSAJES_PAGINACION,
+  estadoInvalido: 'El estado debe ser pendiente, pagada o anulada',
+  clienteEntero: 'El cliente debe ser un número entero positivo',
+  desdeFormato: 'La fecha desde debe tener el formato AAAA-MM-DD',
+  desdeInvalida: 'La fecha desde no es una fecha válida',
+  hastaFormato: 'La fecha hasta debe tener el formato AAAA-MM-DD',
+  hastaInvalida: 'La fecha hasta no es una fecha válida',
+};

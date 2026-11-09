@@ -78,7 +78,9 @@ export const FORMAS_PAGO = ['contado', 'financiado'] as const;
 
 export type FormaPago = (typeof FORMAS_PAGO)[number];
 
-export type EstadoFactura = 'pendiente' | 'pagada' | 'anulada';
+export const ESTADOS_FACTURA = ['pendiente', 'pagada', 'anulada'] as const;
+
+export type EstadoFactura = (typeof ESTADOS_FACTURA)[number];
 
 export interface ResumenPedidoCliente {
   numero: number;
@@ -266,4 +268,21 @@ export interface PedidoEmpacado {
   estado: EstadoPedido;
   fechaEmpaque: string | null;
   empacador: ReferenciaUsuario | null;
+}
+
+export interface FiltroFacturas {
+  estado?: EstadoFactura;
+  clienteId?: number;
+  desde?: string;
+  hasta?: string;
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface PaginaFacturas {
+  facturas: FacturaEmpleado[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
 }
