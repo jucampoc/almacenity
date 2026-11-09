@@ -1,6 +1,7 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import type { ClienteFiltroFacturas, PaginaFacturas } from '@almacenity/tipos';
 import { Permiso } from '../../comun/decoradores/permiso.decorator';
+import { VALIDAR_ID } from '../../comun/validacion/validar-id';
 import { BuscarClientesFacturasDto } from './dto/buscar-clientes-facturas.dto';
 import { ListarFacturasDto } from './dto/listar-facturas.dto';
 import { FacturasService } from './facturas.service';
@@ -18,5 +19,10 @@ export class FacturasController {
   @Get('clientes')
   buscarClientes(@Query() filtro: BuscarClientesFacturasDto): Promise<ClienteFiltroFacturas[]> {
     return this.servicio.buscarClientes(filtro);
+  }
+
+  @Get('clientes/:id')
+  obtenerCliente(@Param('id', VALIDAR_ID) id: number): Promise<ClienteFiltroFacturas> {
+    return this.servicio.obtenerCliente(id);
   }
 }

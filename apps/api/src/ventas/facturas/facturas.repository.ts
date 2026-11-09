@@ -52,6 +52,10 @@ export interface ConsultaFacturas {
 export class FacturasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  buscarClientePorId(id: number): Promise<ClienteFiltroFacturas | null> {
+    return this.prisma.cliente.findUnique({ where: { id }, select: { id: true, nombre: true } });
+  }
+
   buscarClientesPorNombre(texto: string | null): Promise<ClienteFiltroFacturas[]> {
     return this.prisma.$queryRaw<ClienteFiltroFacturas[]>`
       SELECT c.id, c.nombre

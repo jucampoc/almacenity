@@ -15,7 +15,11 @@ import type {
 } from '@almacenity/tipos';
 import { fechaEnZona, finDelDia, sumarDias } from '../../comun/fechas/zona-horaria';
 import { rangoFechas } from '../../inventario/movimientos/historial';
-import { aClienteResumen, ORDEN_NATURAL } from '../clientes/clientes.service';
+import {
+  aClienteResumen,
+  MENSAJE_CLIENTE_INEXISTENTE,
+  ORDEN_NATURAL,
+} from '../clientes/clientes.service';
 import {
   aDetallePedidoEmpleado,
   MENSAJE_PEDIDO_INEXISTENTE,
@@ -88,6 +92,14 @@ export class FacturasService {
     private readonly repositorio: FacturasRepository,
     private readonly pedidos: VentasRepository,
   ) {}
+
+  async obtenerCliente(id: number): Promise<ClienteFiltroFacturas> {
+    const cliente = await this.repositorio.buscarClientePorId(id);
+    if (!cliente) {
+      throw new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE);
+    }
+    return cliente;
+  }
 
   async buscarClientes(filtro: BusquedaClientesFacturas): Promise<ClienteFiltroFacturas[]> {
     const filas = await this.repositorio.buscarClientesPorNombre(filtro.busqueda?.trim() || null);

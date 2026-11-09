@@ -552,6 +552,140 @@ describe('Consulta de facturas (e2e)', function () {
     });
   });
 
+  describe('cliente por id', function () {
+    const PREFIJO_TELEFONO_CLIENTE = '39900058';
+    const NOMBRE = 'Zeta Cliente por id';
+
+    function ruta(id: number | string) {
+      return `${RUTA}/clientes/${id}`;
+    }
+
+    function crearCliente(sufijo: string, activo = true) {
+      return prisma.cliente.create({
+        data: {
+          nombre: NOMBRE,
+          telefono: `${PREFIJO_TELEFONO_CLIENTE}${sufijo}`,
+          direccion: 'Calle reservada 45',
+          activo,
+        },
+      });
+    }
+
+    afterEach(async function () {
+      await prisma.cliente.deleteMany({
+        where: { telefono: { startsWith: PREFIJO_TELEFONO_CLIENTE } },
+      });
+    });
+
+    it('devuelve únicamente id y nombre', async function () {
+      const cliente = await crearCliente('001');
+
+      const respuesta = await como(tokenEncargada, 'get', ruta(cliente.id)).expect(200);
+
+      expect(respuesta.body).toEqual({ id: cliente.id, nombre: NOMBRE });
+      expect(respuesta.text).not.toContain(cliente.telefono);
+      expect(respuesta.text).not.toContain('Calle reservada');
+    });
+
+    it('devuelve un cliente inactivo', async function () {
+      const cliente = await crearCliente('002', false);
+
+      const respuesta = await como(tokenEncargada, 'get', ruta(cliente.id)).expect(200);
+
+      expect(respuesta.body).toEqual({ id: cliente.id, nombre: NOMBRE });
+    });
+
+    it('un cliente inexistente responde 404', async function () {
+      const respuesta = await como(tokenEncargada, 'get', ruta(99999999)).expect(404);
+
+      expect((respuesta.body as { message: string }).message).toBe('El cliente no existe');
+    });
+
+    it.each(['abc', '1.5'])('el id inválido %s responde 400', async function (id) {
+      await como(tokenEncargada, 'get', ruta(id)).expect(400);
+    });
+
+    it('la búsqueda por nombre sigue respondiendo una lista', async function () {
+      const cliente = await crearCliente('003');
+
+      const respuesta = await como(
+        tokenEncargada,
+        'get',
+        `${RUTA}/clientes?busqueda=${encodeURIComponent(NOMBRE)}`,
+      ).expect(200);
+
+      expect(respuesta.body).toEqual([{ id: cliente.id, nombre: NOMBRE }]);
+    });
+
+    it('el dueño, la encargada y el desarrollador acceden', async function () {
+      const desarrollador = await crearUsuarioPrueba('020', 'desarrollador');
+      const cliente = await crearCliente('004');
+
+      await como(tokenDueno, 'get', ruta(cliente.id)).expect(200);
+      await como(tokenEncargada, 'get', ruta(cliente.id)).expect(200);
+      await como(desarrollador.token, 'get', ruta(cliente.id)).expect(200);
+    });
+
+    it.each([
+      [
+        'empacador',
+        function () {
+          return tokenEmpacador;
+        },
+      ],
+      [
+        'distribuidor',
+        function () {
+          return tokenDistribuidor;
+        },
+      ],
+      [
+        'cliente',
+        function () {
+          return tokenCliente;
+        },
+      ],
+    ])('el %s recibe 403', async function (_rol, token) {
+      const cliente = await crearCliente('005');
+
+      const respuesta = await como(token(), 'get', ruta(cliente.id)).expect(403);
+
+      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
+    });
+
+    it('sin sesión responde 401', async function () {
+      await request(app.getHttpServer()).get(ruta(1)).expect(401);
+    });
+
+    it('un permiso concedido da acceso y uno quitado lo retira con el mismo token', async function () {
+      const empacador = await crearUsuarioPrueba('021', 'empacador');
+      const encargada = await crearUsuarioPrueba('022', 'encargada');
+      const cliente = await crearCliente('006');
+      await como(empacador.token, 'get', ruta(cliente.id)).expect(403);
+      await como(encargada.token, 'get', ruta(cliente.id)).expect(200);
+
+      await prisma.usuarioPermiso.createMany({
+        data: [
+          {
+            usuarioId: empacador.id,
+            permiso: 'facturas.ver',
+            tipo: 'concedido',
+            asignadoPorId: idEncargada,
+          },
+          {
+            usuarioId: encargada.id,
+            permiso: 'facturas.ver',
+            tipo: 'quitado',
+            asignadoPorId: idEncargada,
+          },
+        ],
+      });
+
+      await como(empacador.token, 'get', ruta(cliente.id)).expect(200);
+      await como(encargada.token, 'get', ruta(cliente.id)).expect(403);
+    });
+  });
+
   describe('permisos', function () {
     it('el dueño, la encargada y el desarrollador acceden', async function () {
       const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
