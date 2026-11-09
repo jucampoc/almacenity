@@ -14,6 +14,7 @@ import {
   listarClientes,
   lineasPrecioCambiado,
   lineasSinStock,
+  empacarPedido,
   listarMisPedidos,
   listarPedidosPorEmpacar,
   obtenerMiPedido,
@@ -125,6 +126,14 @@ describe('mis pedidos', function () {
       ['/ventas/empaque/pedidos'],
       ['/ventas/empaque/pedidos?pagina=2&porPagina=10'],
     ]);
+  });
+
+  it('empacarPedido envía el POST del pedido', async function () {
+    await empacarPedido(15);
+
+    expect(solicitar).toHaveBeenCalledWith('/ventas/empaque/pedidos/15/empacar', {
+      metodo: 'POST',
+    });
   });
 
   it('obtenerMiPedido consulta el detalle por número', async function () {

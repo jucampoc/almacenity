@@ -13,6 +13,7 @@ import type {
   PaginaPedidosPorEmpacar,
   PedidoCliente,
   PedidoConCliente,
+  PedidoEmpacado,
   SolicitudCrearCliente,
   SolicitudCrearPedidoCliente,
   SolicitudCrearPedidoPorCliente,
@@ -236,4 +237,8 @@ export function listarPedidosPorEmpacar(
   }
   const texto = parametros.toString();
   return solicitar<PaginaPedidosPorEmpacar>(`${RUTA_EMPAQUE}${texto ? `?${texto}` : ''}`);
+}
+
+export function empacarPedido(numero: number): Promise<PedidoEmpacado> {
+  return solicitar<PedidoEmpacado>(`${RUTA_EMPAQUE}/${numero}/empacar`, { metodo: 'POST' });
 }

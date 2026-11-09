@@ -1,9 +1,23 @@
-import type { LineaPedidoPorEmpacar, PedidoPorEmpacar } from '@almacenity/tipos';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import type {
+  LineaPedidoPorEmpacar,
+  PaginaPedidosPorEmpacar,
+  PedidoPorEmpacar,
+} from '@almacenity/tipos';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { MapPin } from 'lucide-react';
-import { clavesVentas, listarPedidosPorEmpacar } from '../../api/ventas';
+import { clavesVentas, empacarPedido, listarPedidosPorEmpacar } from '../../api/ventas';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
+import { ErroresApi } from '../../componentes/formulario/ErroresApi';
+import {
+  CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_SECUNDARIO,
+} from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
@@ -11,6 +25,29 @@ import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
 function describirTotal(total: number): string {
   return total === 1 ? '1 pedido por empacar' : `${total} pedidos por empacar`;
+}
+
+function retirarDeLaCola(clienteConsultas: QueryClient, numero: number) {
+  clienteConsultas.setQueryData<InfiniteData<PaginaPedidosPorEmpacar>>(
+    clavesVentas.porEmpacar,
+    function (anterior) {
+      if (!anterior) {
+        return anterior;
+      }
+      return {
+        ...anterior,
+        pages: anterior.pages.map(function (pagina) {
+          return {
+            ...pagina,
+            total: pagina.total - 1,
+            pedidos: pagina.pedidos.filter(function (pedido) {
+              return pedido.numero !== numero;
+            }),
+          };
+        }),
+      };
+    },
+  );
 }
 
 function LineaPedido({ linea }: { linea: LineaPedidoPorEmpacar }) {
@@ -42,6 +79,25 @@ function LineaPedido({ linea }: { linea: LineaPedidoPorEmpacar }) {
 }
 
 function TarjetaPedido({ pedido }: { pedido: PedidoPorEmpacar }) {
+  const clienteConsultas = useQueryClient();
+  const mutacion = useMutation({
+    mutationFn: function () {
+      return empacarPedido(pedido.numero);
+    },
+    onSuccess: async function () {
+      await clienteConsultas.cancelQueries({ queryKey: clavesVentas.porEmpacar });
+      retirarDeLaCola(clienteConsultas, pedido.numero);
+      void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.porEmpacar });
+    },
+  });
+
+  let textoBoton = 'Marcar como empacado';
+  if (mutacion.isPending) {
+    textoBoton = 'Marcando…';
+  } else if (mutacion.isError) {
+    textoBoton = 'Reintentar';
+  }
+
   return (
     <li
       aria-label={`Pedido #${pedido.numero}`}
@@ -66,6 +122,17 @@ function TarjetaPedido({ pedido }: { pedido: PedidoPorEmpacar }) {
           return <LineaPedido key={linea.varianteId} linea={linea} />;
         })}
       </ul>
+      <ErroresApi error={mutacion.error} />
+      <button
+        type="button"
+        disabled={mutacion.isPending}
+        onClick={function () {
+          mutacion.mutate();
+        }}
+        className={`${CLASES_BOTON_PRINCIPAL} w-full sm:w-auto sm:self-end`}
+      >
+        {textoBoton}
+      </button>
     </li>
   );
 }

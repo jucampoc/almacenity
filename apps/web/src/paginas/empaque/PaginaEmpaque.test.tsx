@@ -1,21 +1,29 @@
 import type {
   LineaPedidoPorEmpacar,
   PaginaPedidosPorEmpacar,
+  PedidoEmpacado,
   PedidoPorEmpacar,
 } from '@almacenity/tipos';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
-import { listarPedidosPorEmpacar } from '../../api/ventas';
+import { empacarPedido, listarPedidosPorEmpacar } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
-  return { ...original, listarPedidosPorEmpacar: vi.fn() };
+  return { ...original, listarPedidosPorEmpacar: vi.fn(), empacarPedido: vi.fn() };
 });
 
 const listarSimulado = vi.mocked(listarPedidosPorEmpacar);
+const empacarSimulado = vi.mocked(empacarPedido);
+const RESPUESTA_EMPACADO: PedidoEmpacado = {
+  numero: 1,
+  estado: 'empacado',
+  fechaEmpaque: '2026-11-09T15:00:00.000Z',
+  empacador: { id: 3, nombre: 'Empacador' },
+};
 const EMPACADOR = { id: 3, nombre: 'Empacador', rol: 'empacador' as const };
 
 function crearLinea(cambios: Partial<LineaPedidoPorEmpacar> = {}): LineaPedidoPorEmpacar {
@@ -60,6 +68,8 @@ function tarjeta(numero: number) {
 describe('PaginaEmpaque', function () {
   beforeEach(function () {
     listarSimulado.mockReset();
+    empacarSimulado.mockReset();
+    empacarSimulado.mockResolvedValue(RESPUESTA_EMPACADO);
   });
 
   it('muestra número, fecha, cliente, indicaciones y cada línea con su ubicación', async function () {
@@ -119,15 +129,6 @@ describe('PaginaEmpaque', function () {
 
     await tarjeta(15);
     expect(screen.queryByText(/Indicaciones/)).not.toBeInTheDocument();
-  });
-
-  it('no ofrece marcar como empacado', async function () {
-    listarSimulado.mockResolvedValue(crearPagina([crearPedido()]));
-
-    renderizarComo(EMPACADOR, '/empaque');
-
-    await tarjeta(15);
-    expect(screen.queryByRole('button', { name: /empacad|empacar/i })).not.toBeInTheDocument();
   });
 
   it('muestra el estado de carga mientras consulta', function () {
@@ -219,6 +220,141 @@ describe('PaginaEmpaque', function () {
       });
       expect(listarSimulado).toHaveBeenCalledTimes(3);
       expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 2 });
+    });
+  });
+
+  describe('marcar como empacado', function () {
+    const UNO = crearPedido({ numero: 1 });
+    const DOS = crearPedido({ numero: 2 });
+
+    function botonDe(pedido: HTMLElement, nombre = 'Marcar como empacado') {
+      return within(pedido).getByRole('button', { name: nombre });
+    }
+
+    async function abrirCola() {
+      listarSimulado.mockResolvedValueOnce(crearPagina([UNO, DOS]));
+      renderizarComo(EMPACADOR, '/empaque');
+      return tarjeta(1);
+    }
+
+    it('llama a la acción solo con el pedido elegido', async function () {
+      const usuario = userEvent.setup();
+      const pedido = await abrirCola();
+      listarSimulado.mockResolvedValue(crearPagina([DOS]));
+
+      await usuario.click(botonDe(pedido));
+
+      await waitFor(function () {
+        expect(empacarSimulado).toHaveBeenCalledTimes(1);
+      });
+      expect(empacarSimulado).toHaveBeenCalledWith(1);
+    });
+
+    it('al responder retira el pedido y actualiza el total sin esperar la recarga', async function () {
+      const usuario = userEvent.setup();
+      const pedido = await abrirCola();
+      listarSimulado.mockReturnValue(
+        new Promise(function () {
+          return undefined;
+        }),
+      );
+      expect(screen.getByText('2 pedidos por empacar')).toBeInTheDocument();
+
+      await usuario.click(botonDe(pedido));
+
+      await waitFor(function () {
+        expect(screen.queryByRole('listitem', { name: 'Pedido #1' })).not.toBeInTheDocument();
+      });
+      expect(screen.getByRole('listitem', { name: 'Pedido #2' })).toBeInTheDocument();
+      expect(screen.getByText('1 pedido por empacar')).toBeInTheDocument();
+    });
+
+    it('recarga la cola para que la paginación no salte pedidos', async function () {
+      const usuario = userEvent.setup();
+      const pedido = await abrirCola();
+      listarSimulado.mockResolvedValue(crearPagina([DOS]));
+
+      await usuario.click(botonDe(pedido));
+
+      await waitFor(function () {
+        expect(listarSimulado).toHaveBeenCalledTimes(2);
+      });
+      expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 1 });
+    });
+
+    it('al empacar el último pedido muestra la lista vacía', async function () {
+      const usuario = userEvent.setup();
+      listarSimulado.mockResolvedValueOnce(crearPagina([UNO]));
+      listarSimulado.mockResolvedValue(crearPagina([]));
+      renderizarComo(EMPACADOR, '/empaque');
+
+      await usuario.click(botonDe(await tarjeta(1)));
+
+      expect(await screen.findByText('No hay pedidos por empacar')).toBeInTheDocument();
+    });
+
+    it('bloquea solo ese pedido mientras procesa y no envía duplicados', async function () {
+      const usuario = userEvent.setup();
+      let responder: (valor: PedidoEmpacado) => void = function () {};
+      empacarSimulado.mockReturnValue(
+        new Promise(function (resolver) {
+          responder = resolver;
+        }),
+      );
+      const pedido = await abrirCola();
+      const otro = screen.getByRole('listitem', { name: 'Pedido #2' });
+      listarSimulado.mockResolvedValue(crearPagina([DOS]));
+
+      await usuario.dblClick(botonDe(pedido));
+
+      const procesando = await within(pedido).findByRole('button', { name: 'Marcando…' });
+      expect(procesando).toBeDisabled();
+      await usuario.click(procesando);
+      expect(empacarSimulado).toHaveBeenCalledTimes(1);
+      expect(botonDe(otro)).toBeEnabled();
+
+      responder(RESPUESTA_EMPACADO);
+
+      await waitFor(function () {
+        expect(screen.queryByRole('listitem', { name: 'Pedido #1' })).not.toBeInTheDocument();
+      });
+    });
+
+    it('si falla conserva el pedido, muestra el error y Reintentar vuelve a llamar', async function () {
+      const usuario = userEvent.setup();
+      empacarSimulado.mockRejectedValueOnce(new ErrorApi(500, ['No se pudo empacar']));
+      const pedido = await abrirCola();
+
+      await usuario.click(botonDe(pedido));
+
+      expect(await within(pedido).findByRole('alert')).toHaveTextContent('No se pudo empacar');
+      expect(screen.getByRole('listitem', { name: 'Pedido #1' })).toBeInTheDocument();
+      expect(screen.getByText('2 pedidos por empacar')).toBeInTheDocument();
+      expect(listarSimulado).toHaveBeenCalledTimes(1);
+
+      listarSimulado.mockResolvedValue(crearPagina([DOS]));
+      await usuario.click(botonDe(pedido, 'Reintentar'));
+
+      await waitFor(function () {
+        expect(screen.queryByRole('listitem', { name: 'Pedido #1' })).not.toBeInTheDocument();
+      });
+      expect(empacarSimulado).toHaveBeenCalledTimes(2);
+      expect(screen.getByText('1 pedido por empacar')).toBeInTheDocument();
+    });
+
+    it('un reintento que vuelve a fallar sigue ofreciendo Reintentar', async function () {
+      const usuario = userEvent.setup();
+      empacarSimulado.mockRejectedValue(new ErrorApi(500, ['No se pudo empacar']));
+      const pedido = await abrirCola();
+
+      await usuario.click(botonDe(pedido));
+      await usuario.click(await within(pedido).findByRole('button', { name: 'Reintentar' }));
+
+      await waitFor(function () {
+        expect(empacarSimulado).toHaveBeenCalledTimes(2);
+      });
+      expect(await within(pedido).findByRole('alert')).toHaveTextContent('No se pudo empacar');
+      expect(await within(pedido).findByRole('button', { name: 'Reintentar' })).toBeEnabled();
     });
   });
 
