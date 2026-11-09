@@ -1,5 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type {
+  BusquedaClientesFacturas,
+  ClienteFiltroFacturas,
   ClienteResumen,
   DetallePedidoCliente,
   DetallePedidoEmpleado,
@@ -49,6 +51,9 @@ export const clavesVentas = {
   facturas: ['ventas', 'facturas'] as const,
   listaFacturas: function (filtro: FiltroFacturas) {
     return ['ventas', 'facturas', 'lista', filtro] as const;
+  },
+  clientesFacturas: function (filtro: BusquedaClientesFacturas) {
+    return ['ventas', 'facturas', 'clientes', filtro] as const;
   },
   clientes: ['ventas', 'clientes'] as const,
   listaClientes: function (filtro: FiltroClientes) {
@@ -272,4 +277,15 @@ export function listarFacturas(filtro: FiltroFacturas): Promise<PaginaFacturas> 
   }
   const texto = parametros.toString();
   return solicitar<PaginaFacturas>(`${RUTA_FACTURAS}${texto ? `?${texto}` : ''}`);
+}
+
+export function buscarClientesFacturas(
+  filtro: BusquedaClientesFacturas,
+): Promise<ClienteFiltroFacturas[]> {
+  const parametros = new URLSearchParams();
+  if (filtro.busqueda) {
+    parametros.set('busqueda', filtro.busqueda);
+  }
+  const texto = parametros.toString();
+  return solicitar<ClienteFiltroFacturas[]>(`${RUTA_FACTURAS}/clientes${texto ? `?${texto}` : ''}`);
 }

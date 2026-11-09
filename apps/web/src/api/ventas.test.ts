@@ -2,6 +2,7 @@ import { ErrorApi, solicitar } from './cliente';
 import {
   cancelarMiPedido,
   cancelarPedido,
+  buscarClientesFacturas,
   clavesVentas,
   clienteRepetido,
   editarMiPedido,
@@ -169,6 +170,25 @@ describe('mis pedidos', function () {
     await listarFacturas(filtro);
 
     expect(solicitar).toHaveBeenCalledWith(`/ventas/facturas?${consulta}`);
+  });
+
+  it.each([[{}], [{ busqueda: '' }]])(
+    'buscarClientesFacturas con %j consulta la ruta base',
+    async function (filtro) {
+      await buscarClientesFacturas(filtro);
+
+      expect(solicitar).toHaveBeenCalledWith('/ventas/facturas/clientes');
+    },
+  );
+
+  it.each([
+    ['esquina', 'busqueda=esquina'],
+    ['Tienda La Ñ', 'busqueda=Tienda+La+%C3%91'],
+    ['100% & más=1', 'busqueda=100%25+%26+m%C3%A1s%3D1'],
+  ])('buscarClientesFacturas codifica %j', async function (busqueda, consulta) {
+    await buscarClientesFacturas({ busqueda });
+
+    expect(solicitar).toHaveBeenCalledWith(`/ventas/facturas/clientes?${consulta}`);
   });
 
   it('obtenerMiPedido consulta el detalle por número', async function () {
