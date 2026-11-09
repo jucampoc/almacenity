@@ -1,9 +1,14 @@
 import { NOMBRE_VARIANTE_UNICA } from '@almacenity/tipos';
-import { TipoMovimiento, type Prisma } from '../src/generated/prisma/client';
+import { calcularCostoPromedio } from '../src/inventario/movimientos/costo-promedio';
+import { Prisma, TipoMovimiento } from '../src/generated/prisma/client';
 
 const FECHA_PRECIO = new Date('2026-01-01T05:00:00.000Z');
 const FECHA_ENTRADA = new Date('2026-01-15T14:00:00.000Z');
-const FECHA_SALIDA = new Date('2026-01-20T14:00:00.000Z');
+const FECHA_HISTORIAL = new Date('2026-02-02T13:00:00.000Z');
+const DIA_MS = 86_400_000;
+const HORA_MS = 3_600_000;
+const DIAS_HASTA_SALIDA = 5;
+const CODIGO_HISTORIAL = 'DEMO-134';
 const PRIMER_CODIGO = 101;
 const TOTAL_VISIBLES = 32;
 const STOCK_NORMAL = 40;
@@ -18,6 +23,7 @@ export type EscenarioStock = 'normal' | 'bajo' | 'agotado' | 'limite' | 'sin_min
 export interface MovimientoInventarioDemo {
   tipo: 'entrada' | 'salida';
   cantidad: number;
+  costoUnitario: number;
   stockResultante: number;
   motivo: string;
   fecha: Date;
@@ -30,7 +36,7 @@ export interface VarianteInventarioDemo {
   escenario: EscenarioStock;
   stockActual: number;
   stockMinimo: number;
-  costo: number;
+  costoPromedio: number;
   movimientos: MovimientoInventarioDemo[];
 }
 
@@ -116,13 +122,18 @@ function escenarioDe(indice: number): EscenarioStock {
   return indice % 8 === 7 ? 'sin_minimo' : 'normal';
 }
 
-function movimientoEntrada(cantidad: number): MovimientoInventarioDemo {
+function sumarDias(fecha: Date, dias: number): Date {
+  return new Date(fecha.getTime() + dias * DIA_MS);
+}
+
+function movimientoEntrada(cantidad: number, costo: number, fecha: Date): MovimientoInventarioDemo {
   return {
     tipo: 'entrada',
     cantidad,
+    costoUnitario: costo,
     stockResultante: cantidad,
     motivo: 'Inventario inicial de demostración',
-    fecha: FECHA_ENTRADA,
+    fecha,
   };
 }
 
@@ -131,22 +142,24 @@ function crearVariante(
   codigo: string | null,
   escenario: EscenarioStock,
   costo: number,
+  fecha: Date,
   activo = true,
 ): VarianteInventarioDemo {
-  const base = { nombre, codigo, activo, escenario, costo };
+  const base = { nombre, codigo, activo, escenario, costoPromedio: costo };
   if (escenario === 'agotado') {
     return {
       ...base,
       stockActual: 0,
       stockMinimo: MINIMO_NORMAL,
       movimientos: [
-        movimientoEntrada(STOCK_VENDIDO),
+        movimientoEntrada(STOCK_VENDIDO, costo, fecha),
         {
           tipo: 'salida',
           cantidad: -STOCK_VENDIDO,
+          costoUnitario: costo,
           stockResultante: 0,
           motivo: 'Salida de demostración',
-          fecha: FECHA_SALIDA,
+          fecha: sumarDias(fecha, DIAS_HASTA_SALIDA),
         },
       ],
     };
@@ -158,23 +171,103 @@ function crearVariante(
     sin_minimo: [STOCK_SIN_MINIMO, 0],
   };
   const [stockActual, stockMinimo] = niveles[escenario];
-  return { ...base, stockActual, stockMinimo, movimientos: [movimientoEntrada(stockActual)] };
+  return {
+    ...base,
+    stockActual,
+    stockMinimo,
+    movimientos: [movimientoEntrada(stockActual, costo, fecha)],
+  };
 }
 
 function crearVariantes(indice: number, codigo: string, costo: number): VarianteInventarioDemo[] {
   const escenario = escenarioDe(indice);
+  const fecha = sumarDias(FECHA_ENTRADA, indice);
   if (indice % 5 !== 0) {
-    return [crearVariante(NOMBRE_VARIANTE_UNICA, null, escenario, costo)];
+    return [crearVariante(NOMBRE_VARIANTE_UNICA, null, escenario, costo, fecha)];
   }
   const variantes = [
-    crearVariante('Pequeño', `${codigo}-P`, escenario, costo),
-    crearVariante('Mediano', `${codigo}-M`, 'normal', costo),
-    crearVariante('Grande', `${codigo}-G`, 'bajo', costo + 500),
+    crearVariante('Pequeño', `${codigo}-P`, escenario, costo, fecha),
+    crearVariante('Mediano', `${codigo}-M`, 'normal', costo, sumarDias(fecha, 1)),
+    crearVariante('Grande', `${codigo}-G`, 'bajo', costo + 500, sumarDias(fecha, 2)),
   ];
   if (indice % 10 === 0) {
-    variantes.push(crearVariante('Descontinuada', `${codigo}-D`, 'bajo', costo, false));
+    variantes.push(crearVariante('Descontinuada', `${codigo}-D`, 'bajo', costo, fecha, false));
   }
   return variantes;
+}
+
+function crearVarianteConHistorial(
+  nombre: string,
+  codigo: string,
+  totalMovimientos: number,
+  costoBase: number,
+  desfaseHoras: number,
+): VarianteInventarioDemo {
+  const movimientos: MovimientoInventarioDemo[] = [];
+  let stock = 0;
+  let costoPromedio = new Prisma.Decimal(0);
+  let fecha = new Date(FECHA_HISTORIAL.getTime() + desfaseHoras * HORA_MS);
+  for (let paso = 0; paso < totalMovimientos; paso++) {
+    if (paso > 0 && paso % 10 !== 9) {
+      fecha = sumarDias(fecha, 3 + (paso % 4));
+    }
+    if (paso % 3 === 2 && stock > 0) {
+      const cantidad = Math.min(stock, 4 + (paso % 5) * 2);
+      stock -= cantidad;
+      movimientos.push({
+        tipo: 'salida',
+        cantidad: -cantidad,
+        costoUnitario: costoPromedio.toNumber(),
+        stockResultante: stock,
+        motivo: `Despacho de demostración ${paso + 1}`,
+        fecha,
+      });
+    } else {
+      const cantidad = 10 + (paso % 4) * 5;
+      const costoUnitario = costoBase + (paso % 5) * 150;
+      costoPromedio = calcularCostoPromedio(
+        stock,
+        costoPromedio,
+        cantidad,
+        new Prisma.Decimal(costoUnitario),
+      );
+      stock += cantidad;
+      movimientos.push({
+        tipo: 'entrada',
+        cantidad,
+        costoUnitario,
+        stockResultante: stock,
+        motivo: `Compra de demostración ${paso + 1}`,
+        fecha,
+      });
+    }
+  }
+  return {
+    nombre,
+    codigo,
+    activo: true,
+    escenario: 'normal',
+    stockActual: stock,
+    stockMinimo: MINIMO_ALTO,
+    costoPromedio: costoPromedio.toNumber(),
+    movimientos,
+  };
+}
+
+function crearProductoConHistorial(): ProductoInventarioDemo {
+  return {
+    codigo: CODIGO_HISTORIAL,
+    nombre: 'Demo Arroz con historial',
+    categoria: CATEGORIAS[1],
+    ubicacion: UBICACIONES[0],
+    precio: 9000,
+    activo: true,
+    manejaVariantes: true,
+    variantes: [
+      crearVarianteConHistorial('Blanco', `${CODIGO_HISTORIAL}-B`, 36, 4000, 0),
+      crearVarianteConHistorial('Integral', `${CODIGO_HISTORIAL}-I`, 20, 4800, 5),
+    ],
+  };
 }
 
 export function generarInventarioDemo(): PlanInventarioDemo {
@@ -193,7 +286,12 @@ export function generarInventarioDemo(): PlanInventarioDemo {
       variantes,
     };
   });
-  return { categorias: CATEGORIAS, ubicaciones: UBICACIONES, productos, fechaPrecio: FECHA_PRECIO };
+  return {
+    categorias: CATEGORIAS,
+    ubicaciones: UBICACIONES,
+    productos: [...productos, crearProductoConHistorial()],
+    fechaPrecio: FECHA_PRECIO,
+  };
 }
 
 async function resolverCategorias(
@@ -242,7 +340,8 @@ async function crearVarianteDemo(
       activo: datos.activo,
       stockActual: datos.stockActual,
       stockMinimo: datos.stockMinimo,
-      costoPromedio: datos.costo,
+      stockReservado: 0,
+      costoPromedio: datos.costoPromedio,
     },
   });
   for (const movimiento of datos.movimientos) {
@@ -252,7 +351,7 @@ async function crearVarianteDemo(
         usuarioId,
         tipo: TipoMovimiento[movimiento.tipo],
         cantidad: movimiento.cantidad,
-        costoUnitario: datos.costo,
+        costoUnitario: movimiento.costoUnitario,
         stockResultante: movimiento.stockResultante,
         motivo: movimiento.motivo,
         fecha: movimiento.fecha,

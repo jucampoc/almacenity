@@ -18,7 +18,7 @@ const EMPACADOS = [7, 18, 29, 43, 52];
 const FACTURAS_CON_POSIBLE_PAGO_TOTAL = 44;
 const PLAZOS = [15, 30, 60];
 const DIAS_PRECIO_INICIAL = 200;
-const STOCK_INICIAL = 1000;
+export const STOCK_INICIAL = 1000;
 const HORA_MS = 3_600_000;
 const DIA_MS = 24 * HORA_MS;
 

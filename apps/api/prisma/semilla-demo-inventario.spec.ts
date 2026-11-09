@@ -1,4 +1,6 @@
-import type { Prisma } from '../src/generated/prisma/client';
+import { Prisma } from '../src/generated/prisma/client';
+import { calcularCostoPromedio } from '../src/inventario/movimientos/costo-promedio';
+import { generarDemo, STOCK_INICIAL } from './semilla-demo';
 import {
   generarInventarioDemo,
   sembrarInventarioDemo,
@@ -167,13 +169,155 @@ describe('generarInventarioDemo', function () {
     }
   });
 
-  it('cada producto tiene precio positivo y el costo no lo supera', function () {
+  it('cada producto tiene precio positivo y ningún costo lo supera', function () {
     for (const producto of plan.productos) {
       expect(producto.precio).toBeGreaterThan(0);
       for (const variante of producto.variantes) {
-        expect(variante.costo).toBeGreaterThan(0);
-        expect(variante.costo).toBeLessThanOrEqual(producto.precio);
+        expect(variante.costoPromedio).toBeGreaterThan(0);
+        expect(variante.costoPromedio).toBeLessThanOrEqual(producto.precio);
+        for (const movimiento of variante.movimientos) {
+          expect(movimiento.costoUnitario).toBeGreaterThan(0);
+          expect(movimiento.costoUnitario).toBeLessThanOrEqual(producto.precio);
+        }
       }
+    }
+  });
+
+  it('el costo promedio final resulta de las entradas y las salidas salen al promedio vigente', function () {
+    for (const variante of variantes()) {
+      let stock = 0;
+      let promedio = new Prisma.Decimal(0);
+      for (const movimiento of variante.movimientos) {
+        if (movimiento.tipo === 'entrada') {
+          promedio = calcularCostoPromedio(
+            stock,
+            promedio,
+            movimiento.cantidad,
+            new Prisma.Decimal(movimiento.costoUnitario),
+          );
+        } else {
+          expect(movimiento.costoUnitario).toBe(promedio.toNumber());
+        }
+        stock += movimiento.cantidad;
+      }
+      expect(variante.costoPromedio).toBe(promedio.toNumber());
+    }
+  });
+
+  it('las fechas de cada variante no retroceden y varían entre productos', function () {
+    for (const variante of variantes()) {
+      for (let indice = 1; indice < variante.movimientos.length; indice++) {
+        expect(variante.movimientos[indice].fecha.getTime()).toBeGreaterThanOrEqual(
+          variante.movimientos[indice - 1].fecha.getTime(),
+        );
+      }
+    }
+    const dias = new Set(
+      variantes().flatMap(function (variante) {
+        return variante.movimientos.map(function (movimiento) {
+          return movimiento.fecha.toISOString().slice(0, 10);
+        });
+      }),
+    );
+    expect(dias.size).toBeGreaterThan(40);
+  });
+
+  it('las fechas de los movimientos no son futuras respecto a la fecha de la semilla', function () {
+    for (const variante of variantes()) {
+      for (const movimiento of variante.movimientos) {
+        expect(movimiento.fecha.getTime()).toBeLessThan(
+          new Date('2026-11-01T00:00:00.000Z').getTime(),
+        );
+      }
+    }
+  });
+
+  describe('producto con historial largo', function () {
+    function historial(): ProductoInventarioDemo {
+      return plan.productos.find(function (producto) {
+        return producto.codigo === 'DEMO-134';
+      }) as ProductoInventarioDemo;
+    }
+
+    function movimientos() {
+      return historial().variantes.flatMap(function (variante) {
+        return variante.movimientos;
+      });
+    }
+
+    it('es visible y tiene al menos 51 movimientos entre sus variantes', function () {
+      expect(visibles()).toContain(historial());
+      expect(historial().variantes.length).toBeGreaterThan(1);
+      expect(movimientos().length).toBeGreaterThanOrEqual(51);
+    });
+
+    it('mezcla entradas y salidas con fechas variadas', function () {
+      const tipos = movimientos().map(function (movimiento) {
+        return movimiento.tipo;
+      });
+      const dias = new Set(
+        movimientos().map(function (movimiento) {
+          return movimiento.fecha.toISOString().slice(0, 10);
+        }),
+      );
+
+      expect(
+        tipos.filter(function (tipo) {
+          return tipo === 'salida';
+        }).length,
+      ).toBeGreaterThanOrEqual(10);
+      expect(
+        tipos.filter(function (tipo) {
+          return tipo === 'entrada';
+        }).length,
+      ).toBeGreaterThanOrEqual(10);
+      expect(dias.size).toBeGreaterThanOrEqual(30);
+    });
+
+    it('incluye movimientos con la misma fecha para probar el desempate del cursor', function () {
+      const instantes = movimientos().map(function (movimiento) {
+        return movimiento.fecha.getTime();
+      });
+
+      expect(new Set(instantes).size).toBeLessThan(instantes.length);
+    });
+
+    it('usa varios costos de entrada y termina con stock sobre el mínimo', function () {
+      for (const variante of historial().variantes) {
+        const costos = new Set(
+          variante.movimientos
+            .filter(function (movimiento) {
+              return movimiento.tipo === 'entrada';
+            })
+            .map(function (movimiento) {
+              return movimiento.costoUnitario;
+            }),
+        );
+        expect(costos.size).toBeGreaterThan(1);
+        expect(variante.stockActual).toBeGreaterThan(variante.stockMinimo);
+      }
+    });
+  });
+
+  it('las reservas de los pedidos de demostración no superan el stock de sus productos', function () {
+    const reservado = new Map<string, number>();
+    for (const pedido of generarDemo(new Date('2026-11-09T15:00:00.000Z')).pedidos) {
+      if (pedido.estado === 'cancelado') {
+        continue;
+      }
+      for (const linea of pedido.lineas) {
+        const clave = `${linea.codigo}|${linea.variante}`;
+        reservado.set(clave, (reservado.get(clave) ?? 0) + linea.cantidad);
+      }
+    }
+    const codigosInventario = new Set(
+      plan.productos.map(function (producto) {
+        return producto.codigo;
+      }),
+    );
+    for (const [clave, cantidad] of reservado) {
+      expect(codigosInventario.has(clave.split('|')[0])).toBe(false);
+      expect(cantidad).toBeLessThanOrEqual(STOCK_INICIAL);
     }
   });
 
@@ -286,6 +430,12 @@ describe('sembrarInventarioDemo', function () {
     const llamadas = tx.movimientoInventario.create.mock.calls as [
       { data: { usuarioId: number; tipo: string; costoUnitario: number } },
     ][];
+    const variantesCreadas = tx.variante.create.mock.calls as [
+      { data: { stockReservado: number } },
+    ][];
+    for (const [{ data }] of variantesCreadas) {
+      expect(data.stockReservado).toBe(0);
+    }
     for (const [{ data }] of llamadas) {
       expect(data.usuarioId).toBe(7);
       expect(data.costoUnitario).toBeGreaterThan(0);
