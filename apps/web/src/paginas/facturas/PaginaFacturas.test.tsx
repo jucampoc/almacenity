@@ -2,17 +2,24 @@ import type { PaginaFacturas as Pagina, ResumenFacturaListado } from '@almacenit
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
-import { listarFacturas } from '../../api/ventas';
+import { buscarClientesFacturas, listarFacturas, obtenerClienteFactura } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
-  return { ...original, listarFacturas: vi.fn() };
+  return {
+    ...original,
+    listarFacturas: vi.fn(),
+    buscarClientesFacturas: vi.fn(),
+    obtenerClienteFactura: vi.fn(),
+  };
 });
 
 const listarSimulado = vi.mocked(listarFacturas);
+const buscarSimulado = vi.mocked(buscarClientesFacturas);
+const obtenerClienteSimulado = vi.mocked(obtenerClienteFactura);
 const ENCARGADA = { id: 2, nombre: 'Encargada', rol: 'encargada' as const };
 
 function crearFactura(cambios: Partial<ResumenFacturaListado> = {}): ResumenFacturaListado {
@@ -53,6 +60,9 @@ function tarjeta(numero: number) {
 describe('PaginaFacturas', function () {
   beforeEach(function () {
     listarSimulado.mockReset();
+    buscarSimulado.mockReset();
+    obtenerClienteSimulado.mockReset();
+    buscarSimulado.mockResolvedValue([]);
   });
 
   it('muestra número, fecha, vencimiento, cliente, pedido, estado, total y saldo', async function () {
@@ -98,7 +108,7 @@ describe('PaginaFacturas', function () {
     expect(within(await tarjeta(8)).getByText(etiqueta)).toBeInTheDocument();
   });
 
-  it('no ofrece filtros ni acciones', async function () {
+  it('no ofrece acciones sobre la factura', async function () {
     listarSimulado.mockResolvedValue(crearPagina([crearFactura()]));
 
     renderizarComo(ENCARGADA, '/facturas');
@@ -106,8 +116,6 @@ describe('PaginaFacturas', function () {
     const factura = await tarjeta(8);
     expect(within(factura).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
   it('muestra el estado de carga mientras consulta', function () {
@@ -564,6 +572,327 @@ describe('PaginaFacturas', function () {
         desde: '2026-09-01',
         hasta: '2026-10-01',
         pagina: 1,
+      });
+    });
+  });
+
+  describe('filtro por cliente', function () {
+    const ESQUINA = { id: 4, nombre: 'Distribuciones Norte' };
+    const CENTRO = { id: 6, nombre: 'Miscelánea El Centro' };
+
+    function responderCon(numero: number, cambios: Partial<Pagina> = {}) {
+      listarSimulado.mockResolvedValue(crearPagina([crearFactura({ numero })], cambios));
+    }
+
+    function campo() {
+      return screen.getByRole('textbox', { name: 'Cliente' });
+    }
+
+    async function buscarYElegir(usuario: ReturnType<typeof userEvent.setup>, texto: string) {
+      await usuario.type(campo(), texto);
+      await usuario.click(await screen.findByRole('button', { name: ESQUINA.nombre }));
+    }
+
+    describe('búsqueda y selección', function () {
+      it('busca por el texto escrito y muestra solo los nombres', async function () {
+        const usuario = userEvent.setup();
+        responderCon(8);
+        buscarSimulado.mockResolvedValue([ESQUINA, CENTRO]);
+        renderizarComo(ENCARGADA, '/facturas');
+        await tarjeta(8);
+
+        await usuario.type(campo(), ' tienda ');
+
+        const lista = await screen.findByRole('list', { name: 'Clientes encontrados' });
+        expect(buscarSimulado).toHaveBeenLastCalledWith({ busqueda: 'tienda' });
+        expect(
+          within(lista)
+            .getAllByRole('button')
+            .map(function (boton) {
+              return boton.textContent;
+            }),
+        ).toEqual([ESQUINA.nombre, CENTRO.nombre]);
+      });
+
+      it('sin texto no busca', async function () {
+        responderCon(8);
+
+        renderizarComo(ENCARGADA, '/facturas');
+
+        await tarjeta(8);
+        expect(buscarSimulado).not.toHaveBeenCalled();
+      });
+
+      it('indica cuando ningún cliente coincide', async function () {
+        const usuario = userEvent.setup();
+        responderCon(8);
+        renderizarComo(ENCARGADA, '/facturas');
+        await tarjeta(8);
+
+        await usuario.type(campo(), 'zzz');
+
+        expect(await screen.findByText('Ningún cliente coincide')).toBeInTheDocument();
+      });
+
+      it('si falla la búsqueda muestra el error y permite reintentar', async function () {
+        const usuario = userEvent.setup();
+        responderCon(8);
+        buscarSimulado.mockRejectedValueOnce(new ErrorApi(500, ['Falló la búsqueda']));
+        buscarSimulado.mockResolvedValue([ESQUINA]);
+        renderizarComo(ENCARGADA, '/facturas');
+        await tarjeta(8);
+        await usuario.type(campo(), 'tienda');
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Falló la búsqueda');
+        await usuario.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+        expect(await screen.findByRole('button', { name: ESQUINA.nombre })).toBeInTheDocument();
+      });
+
+      it('al elegir guarda clienteId en la URL, filtra y muestra el nombre sin volver a pedirlo', async function () {
+        const usuario = userEvent.setup();
+        responderCon(8);
+        buscarSimulado.mockResolvedValue([ESQUINA]);
+        const enrutador = renderizarComo(ENCARGADA, '/facturas');
+        await tarjeta(8);
+
+        await buscarYElegir(usuario, 'tienda');
+
+        await waitFor(function () {
+          expect(listarSimulado).toHaveBeenLastCalledWith({ clienteId: 4, pagina: 1 });
+        });
+        expect(enrutador.state.location.search).toBe('?clienteId=4');
+        expect(await screen.findByText(ESQUINA.nombre)).toBeInTheDocument();
+        expect(screen.queryByRole('textbox', { name: 'Cliente' })).not.toBeInTheDocument();
+        expect(obtenerClienteSimulado).not.toHaveBeenCalled();
+      });
+
+      it('al elegir reinicia la paginación', async function () {
+        const usuario = userEvent.setup();
+        listarSimulado
+          .mockResolvedValueOnce(
+            crearPagina([crearFactura({ numero: 9 })], { total: 2, totalPaginas: 2 }),
+          )
+          .mockResolvedValueOnce(
+            crearPagina([crearFactura({ numero: 8 })], { total: 2, pagina: 2, totalPaginas: 2 }),
+          );
+        buscarSimulado.mockResolvedValue([ESQUINA]);
+        renderizarComo(ENCARGADA, '/facturas');
+        await tarjeta(9);
+        await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+        await tarjeta(8);
+        responderCon(5);
+
+        await buscarYElegir(usuario, 'tienda');
+
+        expect(await tarjeta(5)).toBeInTheDocument();
+        expect(listarSimulado).toHaveBeenLastCalledWith({ clienteId: 4, pagina: 1 });
+        expect(screen.queryByRole('listitem', { name: 'Factura #9' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('listitem', { name: 'Factura #8' })).not.toBeInTheDocument();
+      });
+    });
+
+    describe('restauración desde la URL', function () {
+      it('resuelve el nombre desde el id y filtra', async function () {
+        responderCon(8);
+        obtenerClienteSimulado.mockResolvedValue(ESQUINA);
+
+        renderizarComo(ENCARGADA, '/facturas?clienteId=4');
+
+        expect(await screen.findByText(ESQUINA.nombre)).toBeInTheDocument();
+        expect(obtenerClienteSimulado).toHaveBeenCalledWith(4);
+        expect(listarSimulado).toHaveBeenCalledWith({ clienteId: 4, pagina: 1 });
+      });
+
+      it('mientras resuelve el nombre lo indica', async function () {
+        responderCon(8);
+        obtenerClienteSimulado.mockReturnValue(
+          new Promise(function () {
+            return undefined;
+          }),
+        );
+
+        renderizarComo(ENCARGADA, '/facturas?clienteId=4');
+
+        expect(await screen.findByText('Cargando cliente…')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Quitar cliente' })).toBeInTheDocument();
+      });
+
+      it.each(['abc', '0', '-1', '1.5', '2147483648'])(
+        'ignora el clienteId inválido %s',
+        async function (valor) {
+          responderCon(8);
+
+          renderizarComo(ENCARGADA, `/facturas?clienteId=${valor}`);
+
+          await tarjeta(8);
+          expect(listarSimulado.mock.calls[0][0].clienteId).toBeUndefined();
+          expect(obtenerClienteSimulado).not.toHaveBeenCalled();
+          expect(campo()).toBeInTheDocument();
+        },
+      );
+
+      it('un cliente que no existe se quita de la URL y deja de filtrar', async function () {
+        responderCon(8);
+        obtenerClienteSimulado.mockRejectedValue(new ErrorApi(404, ['El cliente no existe']));
+        const enrutador = renderizarComo(ENCARGADA, '/facturas?clienteId=99&estado=pagada');
+
+        await waitFor(function () {
+          expect(enrutador.state.location.search).toBe('?estado=pagada');
+        });
+        await waitFor(function () {
+          expect(listarSimulado).toHaveBeenLastCalledWith({ estado: 'pagada', pagina: 1 });
+        });
+        expect(campo()).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      });
+
+      it('si falla el nombre conserva el filtro y permite reintentar o quitar', async function () {
+        const usuario = userEvent.setup();
+        responderCon(8);
+        obtenerClienteSimulado.mockRejectedValueOnce(new ErrorApi(500, ['Falló']));
+        obtenerClienteSimulado.mockResolvedValue(ESQUINA);
+        const enrutador = renderizarComo(ENCARGADA, '/facturas?clienteId=4');
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'No se pudo cargar el nombre del cliente',
+        );
+        expect(enrutador.state.location.search).toBe('?clienteId=4');
+        expect(screen.getByRole('button', { name: 'Quitar cliente' })).toBeInTheDocument();
+
+        await usuario.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+        expect(await screen.findByText(ESQUINA.nombre)).toBeInTheDocument();
+      });
+    });
+
+    describe('limpieza', function () {
+      it('Quitar cliente limpia la URL, deja de filtrar y vuelve al buscador', async function () {
+        const usuario = userEvent.setup();
+        responderCon(8);
+        obtenerClienteSimulado.mockResolvedValue(ESQUINA);
+        const enrutador = renderizarComo(ENCARGADA, '/facturas?clienteId=4');
+        await screen.findByText(ESQUINA.nombre);
+
+        await usuario.click(screen.getByRole('button', { name: 'Quitar cliente' }));
+
+        await waitFor(function () {
+          expect(enrutador.state.location.search).toBe('');
+        });
+        expect(campo()).toHaveValue('');
+        await waitFor(function () {
+          expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 1 });
+        });
+        expect(listarSimulado.mock.lastCall?.[0].clienteId).toBeUndefined();
+      });
+
+      it('quitar el cliente conserva el estado y las fechas', async function () {
+        const usuario = userEvent.setup();
+        responderCon(8);
+        obtenerClienteSimulado.mockResolvedValue(ESQUINA);
+        const enrutador = renderizarComo(
+          ENCARGADA,
+          '/facturas?clienteId=4&estado=anulada&desde=2026-10-01',
+        );
+        await screen.findByText(ESQUINA.nombre);
+
+        await usuario.click(screen.getByRole('button', { name: 'Quitar cliente' }));
+
+        await waitFor(function () {
+          expect(enrutador.state.location.search).toBe('?estado=anulada&desde=2026-10-01');
+        });
+        await waitFor(function () {
+          expect(listarSimulado).toHaveBeenLastCalledWith({
+            estado: 'anulada',
+            desde: '2026-10-01',
+            pagina: 1,
+          });
+        });
+      });
+    });
+
+    describe('combinación con los demás filtros', function () {
+      it('elegir un cliente conserva el estado y las fechas', async function () {
+        const usuario = userEvent.setup();
+        responderCon(8);
+        buscarSimulado.mockResolvedValue([ESQUINA]);
+        const enrutador = renderizarComo(
+          ENCARGADA,
+          '/facturas?estado=pagada&desde=2026-10-01&hasta=2026-10-31',
+        );
+        await tarjeta(8);
+
+        await buscarYElegir(usuario, 'tienda');
+
+        await waitFor(function () {
+          expect(listarSimulado).toHaveBeenLastCalledWith({
+            estado: 'pagada',
+            clienteId: 4,
+            desde: '2026-10-01',
+            hasta: '2026-10-31',
+            pagina: 1,
+          });
+        });
+        expect(enrutador.state.location.search).toBe(
+          '?estado=pagada&desde=2026-10-01&hasta=2026-10-31&clienteId=4',
+        );
+      });
+
+      it('cambiar el estado conserva el cliente', async function () {
+        const usuario = userEvent.setup();
+        responderCon(8);
+        obtenerClienteSimulado.mockResolvedValue(ESQUINA);
+        renderizarComo(ENCARGADA, '/facturas?clienteId=4');
+        await tarjeta(8);
+
+        await usuario.click(screen.getByRole('button', { name: 'Anuladas' }));
+
+        await waitFor(function () {
+          expect(listarSimulado).toHaveBeenLastCalledWith({
+            estado: 'anulada',
+            clienteId: 4,
+            pagina: 1,
+          });
+        });
+      });
+
+      it('Cargar más conserva cliente, estado y fechas', async function () {
+        const usuario = userEvent.setup();
+        obtenerClienteSimulado.mockResolvedValue(ESQUINA);
+        listarSimulado
+          .mockResolvedValueOnce(
+            crearPagina([crearFactura({ numero: 7 })], { total: 2, totalPaginas: 2 }),
+          )
+          .mockResolvedValueOnce(
+            crearPagina([crearFactura({ numero: 6 })], { total: 2, pagina: 2, totalPaginas: 2 }),
+          );
+        renderizarComo(
+          ENCARGADA,
+          '/facturas?clienteId=4&estado=pagada&desde=2026-10-01&hasta=2026-10-31',
+        );
+        await tarjeta(7);
+
+        await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+
+        expect(await tarjeta(6)).toBeInTheDocument();
+        expect(listarSimulado).toHaveBeenLastCalledWith({
+          estado: 'pagada',
+          clienteId: 4,
+          desde: '2026-10-01',
+          hasta: '2026-10-31',
+          pagina: 2,
+        });
+      });
+
+      it('sin resultados indica el cliente y las fechas', async function () {
+        listarSimulado.mockResolvedValue(crearPagina([]));
+        obtenerClienteSimulado.mockResolvedValue(ESQUINA);
+
+        renderizarComo(ENCARGADA, '/facturas?clienteId=4&estado=pagada&desde=2026-10-01');
+
+        expect(
+          await screen.findByText('No hay facturas pagadas de este cliente en estas fechas'),
+        ).toBeInTheDocument();
       });
     });
   });

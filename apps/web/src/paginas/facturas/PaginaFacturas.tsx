@@ -1,5 +1,6 @@
 import { ESTADOS_FACTURA, type EstadoFactura, type ResumenFacturaListado } from '@almacenity/tipos';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { clavesVentas, listarFacturas } from '../../api/ventas';
 import { Etiqueta, type VarianteEtiqueta } from '../../componentes/Etiqueta';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
@@ -13,6 +14,7 @@ import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { SelectorClienteFactura } from './SelectorClienteFactura';
 
 const ESTADOS: Record<EstadoFactura, { etiqueta: string; variante: VarianteEtiqueta }> = {
   pendiente: { etiqueta: 'Pendiente', variante: 'advertencia' },
@@ -23,6 +25,9 @@ const ESTADOS: Record<EstadoFactura, { etiqueta: string; variante: VarianteEtiqu
 const PARAMETRO_ESTADO = 'estado';
 const PARAMETRO_DESDE = 'desde';
 const PARAMETRO_HASTA = 'hasta';
+const PARAMETRO_CLIENTE = 'clienteId';
+const PATRON_ID = /^[1-9]\d*$/;
+const MAXIMO_ID = 2147483647;
 const PATRON_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const MENSAJE_RANGO_INVALIDO = 'La fecha desde no puede ser posterior a la fecha hasta';
 const CLASES_FILTRO =
@@ -49,6 +54,14 @@ function leerFecha(valor: string | null): string {
   }
   const instante = new Date(`${valor}T00:00:00.000Z`);
   return !Number.isNaN(instante.getTime()) && instante.toISOString().startsWith(valor) ? valor : '';
+}
+
+function leerClienteId(valor: string | null): number | undefined {
+  if (!valor || !PATRON_ID.test(valor)) {
+    return undefined;
+  }
+  const id = Number(valor);
+  return id <= MAXIMO_ID ? id : undefined;
 }
 
 function describirTotal(total: number): string {
@@ -105,13 +118,20 @@ export function PaginaFacturas() {
     }) ?? FILTROS[0];
   const desde = leerFecha(parametros.get(PARAMETRO_DESDE));
   const hasta = leerFecha(parametros.get(PARAMETRO_HASTA));
+  const clienteId = leerClienteId(parametros.get(PARAMETRO_CLIENTE));
+  const cambiarCliente = useCallback(
+    function (id: number | undefined) {
+      actualizarParametro(PARAMETRO_CLIENTE, id === undefined ? '' : String(id));
+    },
+    [actualizarParametro],
+  );
   const rangoInvalido = desde !== '' && hasta !== '' && desde > hasta;
   const filtroFechas = { desde: desde || undefined, hasta: hasta || undefined };
 
   const consulta = useInfiniteQuery({
-    queryKey: clavesVentas.listaFacturas({ estado, ...filtroFechas }),
+    queryKey: clavesVentas.listaFacturas({ estado, clienteId, ...filtroFechas }),
     queryFn: function ({ pageParam }) {
-      return listarFacturas({ estado, ...filtroFechas, pagina: pageParam });
+      return listarFacturas({ estado, clienteId, ...filtroFechas, pagina: pageParam });
     },
     initialPageParam: 1,
     getNextPageParam: function (ultima) {
@@ -146,7 +166,9 @@ export function PaginaFacturas() {
   } else if (facturas.length === 0) {
     contenido = (
       <EstadoVacio
-        mensaje={desde || hasta ? `${filtroActivo.vacio} en estas fechas` : filtroActivo.vacio}
+        mensaje={`${filtroActivo.vacio}${clienteId === undefined ? '' : ' de este cliente'}${
+          desde || hasta ? ' en estas fechas' : ''
+        }`}
       />
     );
   } else {
@@ -207,6 +229,9 @@ export function PaginaFacturas() {
             </button>
           );
         })}
+      </div>
+      <div className="sm:max-w-md">
+        <SelectorClienteFactura clienteId={clienteId} alCambiar={cambiarCliente} />
       </div>
       <div className="grid grid-cols-2 gap-3 sm:max-w-md">
         <div className="flex min-w-0 flex-col gap-1">
