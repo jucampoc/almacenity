@@ -82,6 +82,7 @@ const entorno = {
   ...process.env,
   DATABASE_URL: urlE2e,
   ALMACENAMIENTO_DIRECTORIO: directorioArchivos,
+  SEMILLA_DEMO: 'false',
 };
 
 let estado = ejecutar(['run', 'prisma:deploy', '-w', '@almacenity/api'], entorno);

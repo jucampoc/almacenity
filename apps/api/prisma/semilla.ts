@@ -4,6 +4,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { NOMBRE_VARIANTE_UNICA } from '@almacenity/tipos';
 import { inicioDeHoy } from '../src/comun/fechas/zona-horaria';
 import { Prisma, PrismaClient, Rol, TipoMovimiento } from '../src/generated/prisma/client';
+import { sembrarDemo } from './semilla-demo';
 
 const COSTO_HASH = 10;
 
@@ -326,6 +327,7 @@ async function sembrar() {
   };
   const contrasena = leerVariable('SEMILLA_DUENO_CONTRASENA');
   const desarrollador = leerDesarrollador();
+  const conDemo = process.env.SEMILLA_DEMO === 'true';
   const usuarios = [dueno, ...USUARIOS_PRUEBA];
   const hashes = await Promise.all(
     usuarios.map(function () {
@@ -347,8 +349,20 @@ async function sembrar() {
         const idsPorRol = await sembrarUsuarios(tx, usuarios, hashes);
         await sembrarClientes(tx, idsPorRol.get(Rol.cliente) as number);
         await sembrarCatalogo(tx, idsPorRol.get(Rol.encargada) as number);
+        if (conDemo) {
+          await sembrarDemo(
+            tx,
+            {
+              encargadaId: idsPorRol.get(Rol.encargada) as number,
+              empacadorId: idsPorRol.get(Rol.empacador) as number,
+              distribuidorId: idsPorRol.get(Rol.distribuidor) as number,
+              duenoId: idsPorRol.get(Rol.dueno) as number,
+            },
+            new Date(),
+          );
+        }
       },
-      { timeout: 30000 },
+      { timeout: conDemo ? 120000 : 30000 },
     );
     await imprimirResumen(prisma);
   } finally {
