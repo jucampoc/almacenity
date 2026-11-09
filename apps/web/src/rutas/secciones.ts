@@ -21,6 +21,7 @@ import type { PerfilUsuario, Permiso, Rol } from '@almacenity/tipos';
 import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
 import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
 import { PaginaCategorias } from '../paginas/categorias/PaginaCategorias';
+import { PaginaEmpaque } from '../paginas/empaque/PaginaEmpaque';
 import { PaginaMovimientos } from '../paginas/movimientos/PaginaMovimientos';
 import { PaginaMiPedido } from '../paginas/pedidos/PaginaMiPedido';
 import { PaginaMisPedidos } from '../paginas/pedidos/PaginaMisPedidos';
@@ -141,6 +142,7 @@ export const SECCIONES: Seccion[] = [
     etiqueta: 'Por empacar',
     icono: PackageOpen,
     permisos: ['empaque.gestionar'],
+    paginas: [{ elemento: createElement(PaginaEmpaque) }],
   },
   {
     ruta: '/facturas',

@@ -15,6 +15,7 @@ import {
   lineasPrecioCambiado,
   lineasSinStock,
   listarMisPedidos,
+  listarPedidosPorEmpacar,
   obtenerMiPedido,
 } from './ventas';
 
@@ -113,6 +114,16 @@ describe('mis pedidos', function () {
     expect(vi.mocked(solicitar).mock.calls).toEqual([
       ['/ventas/mis-pedidos'],
       ['/ventas/mis-pedidos?estado=entregado&pagina=2&porPagina=10'],
+    ]);
+  });
+
+  it('listarPedidosPorEmpacar arma la consulta solo con la paginación presente', async function () {
+    await listarPedidosPorEmpacar({});
+    await listarPedidosPorEmpacar({ pagina: 2, porPagina: 10 });
+
+    expect(vi.mocked(solicitar).mock.calls).toEqual([
+      ['/ventas/empaque/pedidos'],
+      ['/ventas/empaque/pedidos?pagina=2&porPagina=10'],
     ]);
   });
 

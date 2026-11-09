@@ -5,10 +5,12 @@ import type {
   DetallePedidoEmpleado,
   FiltroClientes,
   FiltroMisPedidos,
+  FiltroPedidosPorEmpacar,
   LineaPrecioCambiado,
   LineaSinStock,
   PaginaClientes,
   PaginaMisPedidos,
+  PaginaPedidosPorEmpacar,
   PedidoCliente,
   PedidoConCliente,
   SolicitudCrearCliente,
@@ -24,6 +26,7 @@ const RUTA_MIS_PEDIDOS = '/ventas/mis-pedidos';
 const RUTA_CLIENTES = '/ventas/clientes';
 const RUTA_PEDIDO_POR_CLIENTE = '/ventas/pedidos/por-cliente';
 const RUTA_PEDIDOS_EMPLEADO = '/ventas/pedidos';
+const RUTA_EMPAQUE = '/ventas/empaque/pedidos';
 const PARTE_DETALLE = 'detalle';
 
 export const clavesVentas = {
@@ -38,6 +41,7 @@ export const clavesVentas = {
   pedido: function (numero: number) {
     return ['ventas', 'pedidos', 'detalle', numero] as const;
   },
+  porEmpacar: ['ventas', 'empaque', 'pedidos'] as const,
   clientes: ['ventas', 'clientes'] as const,
   listaClientes: function (filtro: FiltroClientes) {
     return ['ventas', 'clientes', 'lista', filtro] as const;
@@ -218,4 +222,18 @@ export function cancelarPedido(
     metodo: 'POST',
     cuerpo: solicitud,
   });
+}
+
+export function listarPedidosPorEmpacar(
+  filtro: FiltroPedidosPorEmpacar,
+): Promise<PaginaPedidosPorEmpacar> {
+  const parametros = new URLSearchParams();
+  if (filtro.pagina !== undefined) {
+    parametros.set('pagina', String(filtro.pagina));
+  }
+  if (filtro.porPagina !== undefined) {
+    parametros.set('porPagina', String(filtro.porPagina));
+  }
+  const texto = parametros.toString();
+  return solicitar<PaginaPedidosPorEmpacar>(`${RUTA_EMPAQUE}${texto ? `?${texto}` : ''}`);
 }
