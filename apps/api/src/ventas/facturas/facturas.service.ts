@@ -22,7 +22,7 @@ import {
 } from '../ventas.service';
 import { VentasRepository, type PedidoGestion } from '../ventas.repository';
 import { FacturasRepository, type FacturaConPedido } from './facturas.repository';
-import { aFacturaPedidoCliente } from './facturas.mapeo';
+import { aFacturaPedidoCliente, aResumenFacturaListado } from './facturas.mapeo';
 
 export const POR_PAGINA_FACTURAS = 20;
 export const MENSAJE_PEDIDO_FACTURADO = 'Este pedido ya fue facturado';
@@ -98,7 +98,7 @@ export class FacturasService {
       tomar: porPagina,
     });
     return {
-      facturas: facturas.map(aFacturaEmpleado),
+      facturas: facturas.map(aResumenFacturaListado),
       total,
       pagina,
       porPagina,

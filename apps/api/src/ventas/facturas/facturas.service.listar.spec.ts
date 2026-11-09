@@ -2,13 +2,13 @@ import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '../../generated/prisma/client';
 import { VentasRepository } from '../ventas.repository';
-import { FacturasRepository, type FacturaConPedido } from './facturas.repository';
+import { FacturasRepository, type FacturaListada } from './facturas.repository';
 import { FacturasService, POR_PAGINA_FACTURAS } from './facturas.service';
 
 const FECHA = new Date('2026-10-14T15:00:00.000Z');
 const VENCIMIENTO = new Date('2026-11-14T04:59:59.999Z');
 
-function crearFila(): FacturaConPedido {
+function crearFila(): FacturaListada {
   return {
     id: 1,
     numero: 8,
@@ -23,15 +23,7 @@ function crearFila(): FacturaConPedido {
     actualizadoEn: FECHA,
     pedido: {
       numero: 3,
-      estado: 'facturado',
-      actualizadoEn: FECHA,
-      cliente: {
-        id: 2,
-        nombre: 'Tienda La Esquina',
-        telefono: '3000000101',
-        direccion: 'Calle 10 # 5-20',
-        usuarioId: null,
-      },
+      cliente: { id: 2, nombre: 'Tienda La Esquina' },
     },
   };
 }
@@ -102,7 +94,7 @@ describe('FacturasService.listar', function () {
     expect(repositorio.listar).not.toHaveBeenCalled();
   });
 
-  it('mapea el resumen con montos numéricos, cliente y pedido', async function () {
+  it('mapea el resumen con montos numéricos y solo el id y nombre del cliente y el número del pedido', async function () {
     repositorio.listar.mockResolvedValue([[crearFila()], 1]);
 
     const { facturas } = await servicio.listar({});
@@ -117,14 +109,8 @@ describe('FacturasService.listar', function () {
         total: 61800,
         saldo: 50000.5,
         estado: 'pendiente',
-        pedido: { numero: 3, version: FECHA.toISOString(), estado: 'facturado' },
-        cliente: {
-          id: 2,
-          nombre: 'Tienda La Esquina',
-          telefono: '3000000101',
-          direccion: 'Calle 10 # 5-20',
-          tieneCuenta: false,
-        },
+        cliente: { id: 2, nombre: 'Tienda La Esquina' },
+        pedido: { numero: 3 },
       },
     ]);
   });

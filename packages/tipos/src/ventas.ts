@@ -279,8 +279,13 @@ export interface FiltroFacturas {
   porPagina?: number;
 }
 
+export interface ResumenFacturaListado extends FacturaPedidoCliente {
+  cliente: Pick<ClienteResumen, 'id' | 'nombre'>;
+  pedido: { numero: number };
+}
+
 export interface PaginaFacturas {
-  facturas: FacturaEmpleado[];
+  facturas: ResumenFacturaListado[];
   total: number;
   pagina: number;
   porPagina: number;

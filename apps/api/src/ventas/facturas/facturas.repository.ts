@@ -28,6 +28,17 @@ export interface DatosFacturaNueva {
   total: Prisma.Decimal;
 }
 
+const INCLUSION_LISTADO = {
+  pedido: {
+    select: {
+      numero: true,
+      cliente: { select: { id: true, nombre: true } },
+    },
+  },
+} satisfies Prisma.FacturaInclude;
+
+export type FacturaListada = Prisma.FacturaGetPayload<{ include: typeof INCLUSION_LISTADO }>;
+
 export interface ConsultaFacturas {
   estado?: EstadoFactura;
   clienteId?: number;
@@ -40,7 +51,7 @@ export interface ConsultaFacturas {
 export class FacturasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  listar(consulta: ConsultaFacturas): Promise<[FacturaConPedido[], number]> {
+  listar(consulta: ConsultaFacturas): Promise<[FacturaListada[], number]> {
     const where: Prisma.FacturaWhereInput = {
       estado: consulta.estado ?? { not: 'anulada' },
       fecha: consulta.fecha,
@@ -49,7 +60,7 @@ export class FacturasRepository {
     return this.prisma.$transaction([
       this.prisma.factura.findMany({
         where,
-        include: INCLUSION_FACTURA,
+        include: INCLUSION_LISTADO,
         orderBy: { numero: 'desc' },
         skip: consulta.saltar,
         take: consulta.tomar,

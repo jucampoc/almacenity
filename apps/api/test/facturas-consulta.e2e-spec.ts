@@ -14,7 +14,7 @@ import type {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
-import { clavesConCosto } from './detector-claves';
+import { buscarClaves, clavesConCosto } from './detector-claves';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-facturas-1';
@@ -165,10 +165,7 @@ describe('Consulta de facturas (e2e)', function () {
       const factura = pagina.facturas.find(function (actual) {
         return actual.numero === creada.numero;
       });
-      const fila = await prisma.factura.findUniqueOrThrow({
-        where: { numero: creada.numero },
-        include: { pedido: true },
-      });
+      const fila = await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } });
       const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idClienteA } });
       expect(factura).toEqual({
         numero: creada.numero,
@@ -179,20 +176,27 @@ describe('Consulta de facturas (e2e)', function () {
         total: precio,
         saldo: precio,
         estado: 'pendiente',
-        pedido: {
-          numero: creada.numeroPedido,
-          version: fila.pedido.actualizadoEn.toISOString(),
-          estado: 'facturado',
-        },
-        cliente: {
-          id: idClienteA,
-          nombre: cliente.nombre,
-          telefono: cliente.telefono,
-          direccion: cliente.direccion,
-          tieneCuenta: false,
-        },
+        pedido: { numero: creada.numeroPedido },
+        cliente: { id: idClienteA, nombre: cliente.nombre },
       });
       expect(clavesConCosto(pagina)).toEqual([]);
+    });
+
+    it('no expone el teléfono ni la dirección del cliente, ni otros datos del pedido', async function () {
+      await crearFactura(idClienteA);
+      const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idClienteA } });
+
+      const respuesta = await como(tokenEncargada, 'get', `${RUTA}?porPagina=50`).expect(200);
+      const { facturas } = respuesta.body as PaginaFacturas;
+
+      expect(facturas.length).toBeGreaterThan(0);
+      expect(buscarClaves(facturas, /telefono|direccion|tieneCuenta/i)).toEqual([]);
+      expect(respuesta.text).not.toContain(cliente.telefono);
+      expect(respuesta.text).not.toContain(cliente.direccion);
+      for (const factura of facturas) {
+        expect(Object.keys(factura.cliente).sort()).toEqual(['id', 'nombre']);
+        expect(Object.keys(factura.pedido)).toEqual(['numero']);
+      }
     });
 
     it('consultar no modifica la factura', async function () {
