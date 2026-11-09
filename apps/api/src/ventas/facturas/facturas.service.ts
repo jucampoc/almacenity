@@ -5,6 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type {
+  BusquedaClientesFacturas,
+  ClienteFiltroFacturas,
   ErrorPedidoFacturado,
   FacturaEmpleado,
   FiltroFacturas,
@@ -13,7 +15,7 @@ import type {
 } from '@almacenity/tipos';
 import { fechaEnZona, finDelDia, sumarDias } from '../../comun/fechas/zona-horaria';
 import { rangoFechas } from '../../inventario/movimientos/historial';
-import { aClienteResumen } from '../clientes/clientes.service';
+import { aClienteResumen, ORDEN_NATURAL } from '../clientes/clientes.service';
 import {
   aDetallePedidoEmpleado,
   MENSAJE_PEDIDO_INEXISTENTE,
@@ -25,6 +27,7 @@ import { FacturasRepository, type FacturaConPedido } from './facturas.repository
 import { aFacturaPedidoCliente, aResumenFacturaListado } from './facturas.mapeo';
 
 export const POR_PAGINA_FACTURAS = 20;
+export const MAXIMO_CLIENTES_FILTRO = 10;
 export const MENSAJE_PEDIDO_FACTURADO = 'Este pedido ya fue facturado';
 export const MENSAJE_PEDIDO_CANCELADO_NO_FACTURABLE =
   'Este pedido fue cancelado y no se puede facturar';
@@ -85,6 +88,15 @@ export class FacturasService {
     private readonly repositorio: FacturasRepository,
     private readonly pedidos: VentasRepository,
   ) {}
+
+  async buscarClientes(filtro: BusquedaClientesFacturas): Promise<ClienteFiltroFacturas[]> {
+    const filas = await this.repositorio.buscarClientesPorNombre(filtro.busqueda?.trim() || null);
+    return [...filas]
+      .sort(function (a, b) {
+        return ORDEN_NATURAL.compare(a.nombre, b.nombre) || a.id - b.id;
+      })
+      .slice(0, MAXIMO_CLIENTES_FILTRO);
+  }
 
   async listar(filtro: FiltroFacturas): Promise<PaginaFacturas> {
     const fecha = rangoFechas(filtro.desde, filtro.hasta);

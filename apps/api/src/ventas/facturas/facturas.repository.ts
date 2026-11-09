@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { EstadoFactura, FormaPago, Prisma } from '../../generated/prisma/client';
+import type { ClienteFiltroFacturas } from '@almacenity/tipos';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { SELECCION_CLIENTE } from '../clientes/clientes.repository';
@@ -50,6 +51,13 @@ export interface ConsultaFacturas {
 @Injectable()
 export class FacturasRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  buscarClientesPorNombre(texto: string | null): Promise<ClienteFiltroFacturas[]> {
+    return this.prisma.$queryRaw<ClienteFiltroFacturas[]>`
+      SELECT c.id, c.nombre
+      FROM clientes c
+      WHERE ${texto}::text IS NULL OR strpos(lower(c.nombre), lower(${texto}::text)) > 0`;
+  }
 
   listar(consulta: ConsultaFacturas): Promise<[FacturaListada[], number]> {
     const where: Prisma.FacturaWhereInput = {

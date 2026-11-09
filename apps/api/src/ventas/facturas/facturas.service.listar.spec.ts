@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import { Prisma } from '../../generated/prisma/client';
 import { VentasRepository } from '../ventas.repository';
 import { FacturasRepository, type FacturaListada } from './facturas.repository';
-import { FacturasService, POR_PAGINA_FACTURAS } from './facturas.service';
+import { FacturasService, MAXIMO_CLIENTES_FILTRO, POR_PAGINA_FACTURAS } from './facturas.service';
 
 const FECHA = new Date('2026-10-14T15:00:00.000Z');
 const VENCIMIENTO = new Date('2026-11-14T04:59:59.999Z');
@@ -30,10 +30,12 @@ function crearFila(): FacturaListada {
 
 describe('FacturasService.listar', function () {
   let servicio: FacturasService;
-  const repositorio = { listar: jest.fn() };
+  const repositorio = { listar: jest.fn(), buscarClientesPorNombre: jest.fn() };
 
   beforeEach(async function () {
     repositorio.listar.mockReset();
+    repositorio.buscarClientesPorNombre.mockReset();
+    repositorio.buscarClientesPorNombre.mockResolvedValue([]);
     repositorio.listar.mockResolvedValue([[], 0]);
     const modulo = await Test.createTestingModule({
       providers: [
@@ -113,5 +115,50 @@ describe('FacturasService.listar', function () {
         pedido: { numero: 3 },
       },
     ]);
+  });
+
+  describe('buscarClientes', function () {
+    it('recorta el texto antes de buscar', async function () {
+      await servicio.buscarClientes({ busqueda: '  esquina ' });
+
+      expect(repositorio.buscarClientesPorNombre).toHaveBeenCalledWith('esquina');
+    });
+
+    it.each([[{}], [{ busqueda: '' }], [{ busqueda: '   ' }]])(
+      'sin texto en %j busca sin filtro de nombre',
+      async function (filtro) {
+        await servicio.buscarClientes(filtro);
+
+        expect(repositorio.buscarClientesPorNombre).toHaveBeenCalledWith(null);
+      },
+    );
+
+    it('ordena de forma natural y desempata por id', async function () {
+      repositorio.buscarClientesPorNombre.mockResolvedValue([
+        { id: 3, nombre: 'Tienda 10' },
+        { id: 5, nombre: 'Tienda 2' },
+        { id: 4, nombre: 'Tienda 2' },
+      ]);
+
+      await expect(servicio.buscarClientes({})).resolves.toEqual([
+        { id: 4, nombre: 'Tienda 2' },
+        { id: 5, nombre: 'Tienda 2' },
+        { id: 3, nombre: 'Tienda 10' },
+      ]);
+    });
+
+    it('devuelve como máximo 10 coincidencias, después de ordenar', async function () {
+      repositorio.buscarClientesPorNombre.mockResolvedValue(
+        Array.from({ length: 12 }, function (_valor, indice) {
+          return { id: indice + 1, nombre: `Tienda ${12 - indice}` };
+        }),
+      );
+
+      const clientes = await servicio.buscarClientes({});
+
+      expect(clientes).toHaveLength(MAXIMO_CLIENTES_FILTRO);
+      expect(clientes[0].nombre).toBe('Tienda 1');
+      expect(clientes[9].nombre).toBe('Tienda 10');
+    });
   });
 });

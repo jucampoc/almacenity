@@ -15,7 +15,7 @@ export const MENSAJE_CLIENTE_REPETIDO = 'Ya existe un cliente con ese teléfono'
 export const MENSAJE_TELEFONO_NO_DISPONIBLE =
   'Este teléfono no se puede registrar para un cliente. Usa otro número.';
 
-const ORDEN_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
+export const ORDEN_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 const PATRON_TELEFONO = /^[\d\s()+.-]+$/;
 
 export class ClienteRepetidoException extends ConflictException {

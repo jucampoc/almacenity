@@ -291,3 +291,9 @@ export interface PaginaFacturas {
   porPagina: number;
   totalPaginas: number;
 }
+
+export type ClienteFiltroFacturas = Pick<ClienteResumen, 'id' | 'nombre'>;
+
+export interface BusquedaClientesFacturas {
+  busqueda?: string;
+}

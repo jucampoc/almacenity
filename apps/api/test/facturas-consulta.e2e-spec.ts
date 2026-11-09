@@ -5,6 +5,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
 import type {
+  ClienteFiltroFacturas,
   DetallePedidoEmpleado,
   FacturaEmpleado,
   PaginaFacturas,
@@ -362,6 +363,193 @@ describe('Consulta de facturas (e2e)', function () {
         await como(tokenEncargada, 'get', `${RUTA}${consulta}`).expect(400);
       },
     );
+  });
+
+  describe('búsqueda de clientes', function () {
+    const RUTA_CLIENTES = `${RUTA}/clientes`;
+    const PREFIJO_NOMBRE = 'Zeta Facturas';
+    const PREFIJO_TELEFONO_CLIENTE = '39900059';
+
+    function crearClientes(nombres: string[], activo = true) {
+      return prisma.cliente.createMany({
+        data: nombres.map(function (nombre, indice) {
+          return {
+            nombre,
+            activo,
+            telefono: `${PREFIJO_TELEFONO_CLIENTE}${activo ? 1 : 2}${String(indice).padStart(2, '0')}`,
+            direccion: 'Calle privada 123',
+          };
+        }),
+      });
+    }
+
+    async function buscar(busqueda: string, token = tokenEncargada) {
+      const respuesta = await como(
+        token,
+        'get',
+        `${RUTA_CLIENTES}?busqueda=${encodeURIComponent(busqueda)}`,
+      ).expect(200);
+      return respuesta.body as ClienteFiltroFacturas[];
+    }
+
+    function nombres(clientes: ClienteFiltroFacturas[]) {
+      return clientes.map(function (cliente) {
+        return cliente.nombre;
+      });
+    }
+
+    afterEach(async function () {
+      await prisma.cliente.deleteMany({
+        where: { telefono: { startsWith: PREFIJO_TELEFONO_CLIENTE } },
+      });
+    });
+
+    it('busca por parte del nombre sin distinguir mayúsculas y recorta espacios', async function () {
+      await crearClientes([`${PREFIJO_NOMBRE} Norte`, `${PREFIJO_NOMBRE} Sur`, 'Otro comercio']);
+
+      await expect(buscar('  zeta facturas no  ').then(nombres)).resolves.toEqual([
+        `${PREFIJO_NOMBRE} Norte`,
+      ]);
+      await expect(buscar('FACTURAS S').then(nombres)).resolves.toEqual([`${PREFIJO_NOMBRE} Sur`]);
+    });
+
+    it('sin coincidencias devuelve una lista vacía', async function () {
+      await expect(buscar('Nombre inexistente xyz')).resolves.toEqual([]);
+    });
+
+    it('trata % y _ como texto literal', async function () {
+      await crearClientes([`${PREFIJO_NOMBRE} 100% algodón`, `${PREFIJO_NOMBRE} sin signo`]);
+
+      await expect(buscar(`${PREFIJO_NOMBRE} 100%`).then(nombres)).resolves.toEqual([
+        `${PREFIJO_NOMBRE} 100% algodón`,
+      ]);
+      await expect(buscar('%')).resolves.toHaveLength(1);
+      await expect(buscar('_')).resolves.toEqual([]);
+    });
+
+    it('devuelve hasta 10 coincidencias en orden natural', async function () {
+      await crearClientes(
+        Array.from({ length: 12 }, function (_valor, indice) {
+          return `${PREFIJO_NOMBRE} ${indice + 1}`;
+        }),
+      );
+
+      const clientes = await buscar(PREFIJO_NOMBRE);
+
+      expect(nombres(clientes)).toEqual(
+        Array.from({ length: 10 }, function (_valor, indice) {
+          return `${PREFIJO_NOMBRE} ${indice + 1}`;
+        }),
+      );
+    });
+
+    it('sin el parámetro devuelve como máximo 10 clientes', async function () {
+      await crearClientes(
+        Array.from({ length: 12 }, function (_valor, indice) {
+          return `${PREFIJO_NOMBRE} ${indice + 1}`;
+        }),
+      );
+
+      const respuesta = await como(tokenEncargada, 'get', RUTA_CLIENTES).expect(200);
+
+      expect(respuesta.body).toHaveLength(10);
+    });
+
+    it('incluye clientes inactivos, que pueden tener facturas', async function () {
+      await crearClientes([`${PREFIJO_NOMBRE} Inactivo`], false);
+
+      await expect(buscar(`${PREFIJO_NOMBRE} Inactivo`).then(nombres)).resolves.toEqual([
+        `${PREFIJO_NOMBRE} Inactivo`,
+      ]);
+    });
+
+    it('solo expone id y nombre, y no busca por teléfono', async function () {
+      await crearClientes([`${PREFIJO_NOMBRE} Privado`]);
+      const telefono = `${PREFIJO_TELEFONO_CLIENTE}100`;
+
+      const respuesta = await como(
+        tokenEncargada,
+        'get',
+        `${RUTA_CLIENTES}?busqueda=${encodeURIComponent(`${PREFIJO_NOMBRE} Privado`)}`,
+      ).expect(200);
+
+      const [cliente] = respuesta.body as ClienteFiltroFacturas[];
+      expect(Object.keys(cliente).sort()).toEqual(['id', 'nombre']);
+      expect(respuesta.text).not.toContain(telefono);
+      expect(respuesta.text).not.toContain('Calle privada');
+      await expect(buscar(telefono)).resolves.toEqual([]);
+    });
+
+    it.each([`?busqueda=${'a'.repeat(101)}`, '?busqueda=a&busqueda=b'])(
+      'rechaza %s con 400',
+      async function (consulta) {
+        await como(tokenEncargada, 'get', `${RUTA_CLIENTES}${consulta}`).expect(400);
+      },
+    );
+
+    it('el dueño, la encargada y el desarrollador acceden', async function () {
+      const desarrollador = await crearUsuarioPrueba('010', 'desarrollador');
+
+      await buscar('a', tokenDueno);
+      await buscar('a', tokenEncargada);
+      await buscar('a', desarrollador.token);
+    });
+
+    it.each([
+      [
+        'empacador',
+        function () {
+          return tokenEmpacador;
+        },
+      ],
+      [
+        'distribuidor',
+        function () {
+          return tokenDistribuidor;
+        },
+      ],
+      [
+        'cliente',
+        function () {
+          return tokenCliente;
+        },
+      ],
+    ])('el %s recibe 403', async function (_rol, token) {
+      const respuesta = await como(token(), 'get', RUTA_CLIENTES).expect(403);
+
+      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
+    });
+
+    it('sin sesión responde 401', async function () {
+      await request(app.getHttpServer()).get(RUTA_CLIENTES).expect(401);
+    });
+
+    it('un permiso concedido da acceso y uno quitado lo retira con el mismo token', async function () {
+      const empacador = await crearUsuarioPrueba('011', 'empacador');
+      const encargada = await crearUsuarioPrueba('012', 'encargada');
+      await como(empacador.token, 'get', RUTA_CLIENTES).expect(403);
+      await como(encargada.token, 'get', RUTA_CLIENTES).expect(200);
+
+      await prisma.usuarioPermiso.createMany({
+        data: [
+          {
+            usuarioId: empacador.id,
+            permiso: 'facturas.ver',
+            tipo: 'concedido',
+            asignadoPorId: idEncargada,
+          },
+          {
+            usuarioId: encargada.id,
+            permiso: 'facturas.ver',
+            tipo: 'quitado',
+            asignadoPorId: idEncargada,
+          },
+        ],
+      });
+
+      await como(empacador.token, 'get', RUTA_CLIENTES).expect(200);
+      await como(encargada.token, 'get', RUTA_CLIENTES).expect(403);
+    });
   });
 
   describe('permisos', function () {
