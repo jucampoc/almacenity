@@ -342,6 +342,109 @@ describe('PaginaEmpaque', function () {
       expect(screen.getByText('1 pedido por empacar')).toBeInTheDocument();
     });
 
+    describe('cuando el pedido cambió de estado', function () {
+      const TRES = crearPedido({ numero: 3 });
+      const AVISO = 'El pedido #1 cambió de estado y la lista se actualizó.';
+      const CONFLICTO = new ErrorApi(409, ['Solo se pueden empacar pedidos facturados']);
+
+      it('avisa, recarga la cola y retira el pedido sin ofrecer reintento', async function () {
+        const usuario = userEvent.setup();
+        empacarSimulado.mockRejectedValue(CONFLICTO);
+        const pedido = await abrirCola();
+        listarSimulado.mockResolvedValue(crearPagina([DOS]));
+
+        await usuario.click(botonDe(pedido));
+
+        expect(await screen.findByText(AVISO)).toHaveAttribute('role', 'status');
+        expect(screen.queryByRole('listitem', { name: 'Pedido #1' })).not.toBeInTheDocument();
+        expect(screen.getByRole('listitem', { name: 'Pedido #2' })).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+        expect(empacarSimulado).toHaveBeenCalledTimes(1);
+        await waitFor(function () {
+          expect(listarSimulado).toHaveBeenCalledTimes(2);
+        });
+        expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 1 });
+        expect(await screen.findByText('1 pedido por empacar')).toBeInTheDocument();
+      });
+
+      it('también retira los demás pedidos que la recarga ya no trae', async function () {
+        const usuario = userEvent.setup();
+        empacarSimulado.mockRejectedValue(CONFLICTO);
+        listarSimulado.mockResolvedValueOnce(crearPagina([UNO, DOS, TRES]));
+        listarSimulado.mockResolvedValue(crearPagina([TRES]));
+        renderizarComo(EMPACADOR, '/empaque');
+
+        await usuario.click(botonDe(await tarjeta(1)));
+
+        await waitFor(function () {
+          expect(screen.queryByRole('listitem', { name: 'Pedido #2' })).not.toBeInTheDocument();
+        });
+        expect(screen.getByRole('listitem', { name: 'Pedido #3' })).toBeInTheDocument();
+        expect(screen.getByText('1 pedido por empacar')).toBeInTheDocument();
+        expect(screen.getByText(AVISO)).toBeInTheDocument();
+      });
+
+      it('conserva el aviso si la cola queda vacía', async function () {
+        const usuario = userEvent.setup();
+        empacarSimulado.mockRejectedValue(CONFLICTO);
+        listarSimulado.mockResolvedValueOnce(crearPagina([UNO]));
+        listarSimulado.mockResolvedValue(crearPagina([]));
+        renderizarComo(EMPACADOR, '/empaque');
+
+        await usuario.click(botonDe(await tarjeta(1)));
+
+        expect(await screen.findByText('No hay pedidos por empacar')).toBeInTheDocument();
+        expect(screen.getByText(AVISO)).toBeInTheDocument();
+      });
+
+      it('el aviso desaparece al marcar otro pedido', async function () {
+        const usuario = userEvent.setup();
+        empacarSimulado.mockRejectedValueOnce(CONFLICTO);
+        const pedido = await abrirCola();
+        listarSimulado.mockResolvedValue(crearPagina([DOS]));
+        await usuario.click(botonDe(pedido));
+        await screen.findByText(AVISO);
+        await waitFor(function () {
+          expect(listarSimulado).toHaveBeenCalledTimes(2);
+        });
+        listarSimulado.mockResolvedValue(crearPagina([]));
+
+        await usuario.click(botonDe(await tarjeta(2)));
+
+        await waitFor(function () {
+          expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+        });
+      });
+    });
+
+    it.each([
+      [403, 'No tienes permiso'],
+      [404, 'El pedido no existe'],
+      [500, 'Falló el servidor'],
+    ])(
+      'un error %i conserva el pedido, sin aviso ni recarga, y permite reintentar',
+      async function (estado, mensaje) {
+        const usuario = userEvent.setup();
+        empacarSimulado.mockRejectedValueOnce(new ErrorApi(estado, [mensaje]));
+        const pedido = await abrirCola();
+
+        await usuario.click(botonDe(pedido));
+
+        expect(await within(pedido).findByRole('alert')).toHaveTextContent(mensaje);
+        expect(screen.queryByText(/cambió de estado/)).not.toBeInTheDocument();
+        expect(listarSimulado).toHaveBeenCalledTimes(1);
+        expect(screen.getByText('2 pedidos por empacar')).toBeInTheDocument();
+
+        listarSimulado.mockResolvedValue(crearPagina([DOS]));
+        await usuario.click(botonDe(pedido, 'Reintentar'));
+
+        await waitFor(function () {
+          expect(empacarSimulado).toHaveBeenCalledTimes(2);
+        });
+      },
+    );
+
     it('un reintento que vuelve a fallar sigue ofreciendo Reintentar', async function () {
       const usuario = userEvent.setup();
       empacarSimulado.mockRejectedValue(new ErrorApi(500, ['No se pudo empacar']));

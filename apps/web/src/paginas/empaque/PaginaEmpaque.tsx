@@ -11,6 +11,8 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { MapPin } from 'lucide-react';
+import { useState } from 'react';
+import { ErrorApi } from '../../api/cliente';
 import { clavesVentas, empacarPedido, listarPedidosPorEmpacar } from '../../api/ventas';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
@@ -22,6 +24,8 @@ import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+
+const ESTADO_CONFLICTO = 409;
 
 function describirTotal(total: number): string {
   return total === 1 ? '1 pedido por empacar' : `${total} pedidos por empacar`;
@@ -78,16 +82,33 @@ function LineaPedido({ linea }: { linea: LineaPedidoPorEmpacar }) {
   );
 }
 
-function TarjetaPedido({ pedido }: { pedido: PedidoPorEmpacar }) {
+interface PropiedadesTarjetaPedido {
+  pedido: PedidoPorEmpacar;
+  alCambiarAviso: (aviso: string | null) => void;
+}
+
+function TarjetaPedido({ pedido, alCambiarAviso }: PropiedadesTarjetaPedido) {
   const clienteConsultas = useQueryClient();
+
+  async function actualizarCola() {
+    await clienteConsultas.cancelQueries({ queryKey: clavesVentas.porEmpacar });
+    retirarDeLaCola(clienteConsultas, pedido.numero);
+    void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.porEmpacar });
+  }
+
   const mutacion = useMutation({
     mutationFn: function () {
       return empacarPedido(pedido.numero);
     },
-    onSuccess: async function () {
-      await clienteConsultas.cancelQueries({ queryKey: clavesVentas.porEmpacar });
-      retirarDeLaCola(clienteConsultas, pedido.numero);
-      void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.porEmpacar });
+    onMutate: function () {
+      alCambiarAviso(null);
+    },
+    onSuccess: actualizarCola,
+    onError: async function (error) {
+      if (error instanceof ErrorApi && error.estado === ESTADO_CONFLICTO) {
+        await actualizarCola();
+        alCambiarAviso(`El pedido #${pedido.numero} cambió de estado y la lista se actualizó.`);
+      }
     },
   });
 
@@ -139,6 +160,7 @@ function TarjetaPedido({ pedido }: { pedido: PedidoPorEmpacar }) {
 
 export function PaginaEmpaque() {
   useTituloDocumento('Por empacar');
+  const [aviso, asignarAviso] = useState<string | null>(null);
 
   const consulta = useInfiniteQuery({
     queryKey: clavesVentas.porEmpacar,
@@ -180,7 +202,9 @@ export function PaginaEmpaque() {
         <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
         <ul aria-label="Pedidos por empacar" className="flex flex-col gap-3">
           {pedidos.map(function (pedido) {
-            return <TarjetaPedido key={pedido.numero} pedido={pedido} />;
+            return (
+              <TarjetaPedido key={pedido.numero} pedido={pedido} alCambiarAviso={asignarAviso} />
+            );
           })}
         </ul>
         {consulta.isFetchNextPageError ? (
@@ -211,6 +235,14 @@ export function PaginaEmpaque() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-titulo font-bold text-texto">Por empacar</h1>
+      {aviso && (
+        <p
+          role="status"
+          className="rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto"
+        >
+          {aviso}
+        </p>
+      )}
       {contenido}
     </div>
   );
