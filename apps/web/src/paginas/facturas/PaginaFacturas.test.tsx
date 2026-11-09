@@ -1,5 +1,5 @@
 import type { PaginaFacturas as Pagina, ResumenFacturaListado } from '@almacenity/tipos';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import { listarFacturas } from '../../api/ventas';
@@ -107,6 +107,7 @@ describe('PaginaFacturas', function () {
     expect(within(factura).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
   it('muestra el estado de carga mientras consulta', function () {
@@ -345,6 +346,225 @@ describe('PaginaFacturas', function () {
       expect(await tarjeta(6)).toBeInTheDocument();
       expect(listarSimulado).toHaveBeenLastCalledWith({ estado: 'anulada', pagina: 2 });
       expect(opcion('Anuladas')).toHaveAttribute('aria-pressed', 'true');
+    });
+  });
+
+  describe('filtro por fechas', function () {
+    function desde() {
+      return screen.getByLabelText('Desde');
+    }
+
+    function hasta() {
+      return screen.getByLabelText('Hasta');
+    }
+
+    function cambiarFecha(campo: HTMLElement, valor: string) {
+      fireEvent.change(campo, { target: { value: valor } });
+    }
+
+    function responderCon(numero: number, cambios: Partial<Pagina> = {}) {
+      listarSimulado.mockResolvedValue(crearPagina([crearFactura({ numero })], cambios));
+    }
+
+    it('sin fechas no las envía y los campos quedan vacíos', async function () {
+      responderCon(8);
+
+      renderizarComo(ENCARGADA, '/facturas');
+
+      await tarjeta(8);
+      const filtro = listarSimulado.mock.calls[0][0];
+      expect(filtro.desde).toBeUndefined();
+      expect(filtro.hasta).toBeUndefined();
+      expect(desde()).toHaveValue('');
+      expect(hasta()).toHaveValue('');
+    });
+
+    it('abre con las fechas de la URL y las consulta', async function () {
+      responderCon(8);
+
+      renderizarComo(ENCARGADA, '/facturas?desde=2026-10-01&hasta=2026-10-31');
+
+      await tarjeta(8);
+      expect(listarSimulado).toHaveBeenCalledWith({
+        desde: '2026-10-01',
+        hasta: '2026-10-31',
+        pagina: 1,
+      });
+      expect(desde()).toHaveValue('2026-10-01');
+      expect(hasta()).toHaveValue('2026-10-31');
+    });
+
+    it.each(['ayer', '01-10-2026', '2026-02-30'])(
+      'ignora la fecha inválida %s de la URL',
+      async function (valor) {
+        responderCon(8);
+
+        renderizarComo(ENCARGADA, `/facturas?desde=${valor}`);
+
+        await tarjeta(8);
+        expect(listarSimulado.mock.calls[0][0].desde).toBeUndefined();
+        expect(desde()).toHaveValue('');
+      },
+    );
+
+    it('cambiar Desde y Hasta actualiza la URL y la consulta', async function () {
+      responderCon(8);
+      const enrutador = renderizarComo(ENCARGADA, '/facturas');
+      await tarjeta(8);
+
+      cambiarFecha(desde(), '2026-10-01');
+
+      await waitFor(function () {
+        expect(enrutador.state.location.search).toBe('?desde=2026-10-01');
+      });
+      await waitFor(function () {
+        expect(listarSimulado).toHaveBeenLastCalledWith({ desde: '2026-10-01', pagina: 1 });
+      });
+
+      cambiarFecha(hasta(), '2026-10-31');
+
+      await waitFor(function () {
+        expect(enrutador.state.location.search).toBe('?desde=2026-10-01&hasta=2026-10-31');
+      });
+      await waitFor(function () {
+        expect(listarSimulado).toHaveBeenLastCalledWith({
+          desde: '2026-10-01',
+          hasta: '2026-10-31',
+          pagina: 1,
+        });
+      });
+    });
+
+    it('borrar una fecha la quita de la URL y de la consulta', async function () {
+      responderCon(8);
+      const enrutador = renderizarComo(ENCARGADA, '/facturas?desde=2026-10-01&hasta=2026-10-31');
+      await tarjeta(8);
+
+      cambiarFecha(desde(), '');
+
+      await waitFor(function () {
+        expect(enrutador.state.location.search).toBe('?hasta=2026-10-31');
+      });
+      await waitFor(function () {
+        expect(listarSimulado).toHaveBeenLastCalledWith({ hasta: '2026-10-31', pagina: 1 });
+      });
+    });
+
+    it('cambiar el estado conserva las fechas en la URL y en la consulta', async function () {
+      const usuario = userEvent.setup();
+      responderCon(8);
+      const enrutador = renderizarComo(ENCARGADA, '/facturas?desde=2026-10-01');
+      await tarjeta(8);
+
+      await usuario.click(screen.getByRole('button', { name: 'Pagadas' }));
+
+      await waitFor(function () {
+        expect(listarSimulado).toHaveBeenLastCalledWith({
+          estado: 'pagada',
+          desde: '2026-10-01',
+          pagina: 1,
+        });
+      });
+      expect(enrutador.state.location.search).toBe('?desde=2026-10-01&estado=pagada');
+    });
+
+    it('al cambiar una fecha reinicia la paginación', async function () {
+      const usuario = userEvent.setup();
+      listarSimulado
+        .mockResolvedValueOnce(
+          crearPagina([crearFactura({ numero: 9 })], { total: 2, totalPaginas: 2 }),
+        )
+        .mockResolvedValueOnce(
+          crearPagina([crearFactura({ numero: 8 })], { total: 2, pagina: 2, totalPaginas: 2 }),
+        );
+      renderizarComo(ENCARGADA, '/facturas');
+      await tarjeta(9);
+      await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+      await tarjeta(8);
+      responderCon(5);
+
+      cambiarFecha(hasta(), '2026-10-31');
+
+      expect(await tarjeta(5)).toBeInTheDocument();
+      expect(listarSimulado).toHaveBeenCalledTimes(3);
+      expect(listarSimulado).toHaveBeenLastCalledWith({ hasta: '2026-10-31', pagina: 1 });
+      expect(screen.queryByRole('listitem', { name: 'Factura #9' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('listitem', { name: 'Factura #8' })).not.toBeInTheDocument();
+    });
+
+    it('Cargar más conserva las fechas y el estado', async function () {
+      const usuario = userEvent.setup();
+      listarSimulado
+        .mockResolvedValueOnce(
+          crearPagina([crearFactura({ numero: 7, estado: 'pagada' })], {
+            total: 2,
+            totalPaginas: 2,
+          }),
+        )
+        .mockResolvedValueOnce(
+          crearPagina([crearFactura({ numero: 6, estado: 'pagada' })], {
+            total: 2,
+            pagina: 2,
+            totalPaginas: 2,
+          }),
+        );
+      const enrutador = renderizarComo(
+        ENCARGADA,
+        '/facturas?estado=pagada&desde=2026-10-01&hasta=2026-10-31',
+      );
+      await tarjeta(7);
+
+      await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+
+      expect(await tarjeta(6)).toBeInTheDocument();
+      expect(listarSimulado).toHaveBeenLastCalledWith({
+        estado: 'pagada',
+        desde: '2026-10-01',
+        hasta: '2026-10-31',
+        pagina: 2,
+      });
+      expect(enrutador.state.location.search).toBe(
+        '?estado=pagada&desde=2026-10-01&hasta=2026-10-31',
+      );
+    });
+
+    it('sin resultados en el rango lo indica', async function () {
+      listarSimulado.mockResolvedValue(crearPagina([]));
+
+      renderizarComo(ENCARGADA, '/facturas?estado=pagada&desde=2026-10-01');
+
+      expect(
+        await screen.findByText('No hay facturas pagadas en estas fechas'),
+      ).toBeInTheDocument();
+    });
+
+    it('un rango invertido avisa junto a los campos y no consulta', async function () {
+      responderCon(8);
+
+      renderizarComo(ENCARGADA, '/facturas?desde=2026-10-31&hasta=2026-10-01');
+
+      expect(
+        await screen.findByText('La fecha desde no puede ser posterior a la fecha hasta'),
+      ).toBeInTheDocument();
+      expect(desde()).toHaveAttribute('aria-invalid', 'true');
+      expect(listarSimulado).not.toHaveBeenCalled();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: 'Facturas' })).not.toBeInTheDocument();
+    });
+
+    it('al corregir un rango invertido vuelve a consultar', async function () {
+      responderCon(8);
+      renderizarComo(ENCARGADA, '/facturas?desde=2026-10-31&hasta=2026-10-01');
+      await screen.findByText('La fecha desde no puede ser posterior a la fecha hasta');
+
+      cambiarFecha(desde(), '2026-09-01');
+
+      expect(await tarjeta(8)).toBeInTheDocument();
+      expect(listarSimulado).toHaveBeenCalledWith({
+        desde: '2026-09-01',
+        hasta: '2026-10-01',
+        pagina: 1,
+      });
     });
   });
 

@@ -3,7 +3,11 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { clavesVentas, listarFacturas } from '../../api/ventas';
 import { Etiqueta, type VarianteEtiqueta } from '../../componentes/Etiqueta';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
+import {
+  CLASES_BOTON_SECUNDARIO,
+  CLASES_CONTROL,
+  CLASES_ETIQUETA,
+} from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
@@ -17,6 +21,10 @@ const ESTADOS: Record<EstadoFactura, { etiqueta: string; variante: VarianteEtiqu
 };
 
 const PARAMETRO_ESTADO = 'estado';
+const PARAMETRO_DESDE = 'desde';
+const PARAMETRO_HASTA = 'hasta';
+const PATRON_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const MENSAJE_RANGO_INVALIDO = 'La fecha desde no puede ser posterior a la fecha hasta';
 const CLASES_FILTRO =
   'min-h-12 shrink-0 rounded-full border-[1.5px] px-4 text-cuerpo-pequeno whitespace-nowrap';
 const CLASES_FILTRO_ACTIVO = `${CLASES_FILTRO} border-primario-hover bg-primario-suave font-semibold text-on-primario-suave`;
@@ -33,6 +41,14 @@ function leerEstado(valor: string | null): EstadoFactura | undefined {
   return ESTADOS_FACTURA.find(function (estado) {
     return estado === valor;
   });
+}
+
+function leerFecha(valor: string | null): string {
+  if (!valor || !PATRON_FECHA.test(valor)) {
+    return '';
+  }
+  const instante = new Date(`${valor}T00:00:00.000Z`);
+  return !Number.isNaN(instante.getTime()) && instante.toISOString().startsWith(valor) ? valor : '';
 }
 
 function describirTotal(total: number): string {
@@ -87,16 +103,21 @@ export function PaginaFacturas() {
     FILTROS.find(function (filtro) {
       return filtro.valor === estado;
     }) ?? FILTROS[0];
+  const desde = leerFecha(parametros.get(PARAMETRO_DESDE));
+  const hasta = leerFecha(parametros.get(PARAMETRO_HASTA));
+  const rangoInvalido = desde !== '' && hasta !== '' && desde > hasta;
+  const filtroFechas = { desde: desde || undefined, hasta: hasta || undefined };
 
   const consulta = useInfiniteQuery({
-    queryKey: clavesVentas.listaFacturas({ estado }),
+    queryKey: clavesVentas.listaFacturas({ estado, ...filtroFechas }),
     queryFn: function ({ pageParam }) {
-      return listarFacturas({ estado, pagina: pageParam });
+      return listarFacturas({ estado, ...filtroFechas, pagina: pageParam });
     },
     initialPageParam: 1,
     getNextPageParam: function (ultima) {
       return ultima.pagina < ultima.totalPaginas ? ultima.pagina + 1 : undefined;
     },
+    enabled: !rangoInvalido,
   });
 
   const paginas = consulta.data?.pages ?? [];
@@ -105,7 +126,9 @@ export function PaginaFacturas() {
   });
 
   let contenido;
-  if (consulta.isPending) {
+  if (rangoInvalido) {
+    contenido = null;
+  } else if (consulta.isPending) {
     contenido = (
       <p role="status" className="py-8 text-center text-cuerpo text-texto-suave">
         Cargando facturas…
@@ -121,7 +144,11 @@ export function PaginaFacturas() {
       />
     );
   } else if (facturas.length === 0) {
-    contenido = <EstadoVacio mensaje={filtroActivo.vacio} />;
+    contenido = (
+      <EstadoVacio
+        mensaje={desde || hasta ? `${filtroActivo.vacio} en estas fechas` : filtroActivo.vacio}
+      />
+    );
   } else {
     contenido = (
       <>
@@ -180,6 +207,43 @@ export function PaginaFacturas() {
             </button>
           );
         })}
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+        <div className="flex min-w-0 flex-col gap-1">
+          <label htmlFor="facturas-desde" className={CLASES_ETIQUETA}>
+            Desde
+          </label>
+          <input
+            id="facturas-desde"
+            type="date"
+            value={desde}
+            aria-invalid={rangoInvalido ? true : undefined}
+            aria-describedby={rangoInvalido ? 'facturas-rango-error' : undefined}
+            onChange={function (evento) {
+              actualizarParametro(PARAMETRO_DESDE, evento.target.value);
+            }}
+            className={CLASES_CONTROL}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1">
+          <label htmlFor="facturas-hasta" className={CLASES_ETIQUETA}>
+            Hasta
+          </label>
+          <input
+            id="facturas-hasta"
+            type="date"
+            value={hasta}
+            onChange={function (evento) {
+              actualizarParametro(PARAMETRO_HASTA, evento.target.value);
+            }}
+            className={CLASES_CONTROL}
+          />
+        </div>
+        {rangoInvalido && (
+          <p id="facturas-rango-error" className="col-span-2 text-cuerpo-pequeno text-error-texto">
+            {MENSAJE_RANGO_INVALIDO}
+          </p>
+        )}
       </div>
       {contenido}
     </div>
