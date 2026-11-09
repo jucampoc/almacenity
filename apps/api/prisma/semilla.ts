@@ -5,6 +5,7 @@ import { NOMBRE_VARIANTE_UNICA } from '@almacenity/tipos';
 import { inicioDeHoy } from '../src/comun/fechas/zona-horaria';
 import { Prisma, PrismaClient, Rol, TipoMovimiento } from '../src/generated/prisma/client';
 import { sembrarDemo } from './semilla-demo';
+import { sembrarInventarioDemo } from './semilla-demo-inventario';
 
 const COSTO_HASH = 10;
 
@@ -350,6 +351,7 @@ async function sembrar() {
         await sembrarClientes(tx, idsPorRol.get(Rol.cliente) as number);
         await sembrarCatalogo(tx, idsPorRol.get(Rol.encargada) as number);
         if (conDemo) {
+          await sembrarInventarioDemo(tx, idsPorRol.get(Rol.encargada) as number);
           await sembrarDemo(
             tx,
             {
