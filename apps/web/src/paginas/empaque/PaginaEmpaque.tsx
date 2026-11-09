@@ -4,6 +4,7 @@ import type {
   PedidoPorEmpacar,
 } from '@almacenity/tipos';
 import {
+  isCancelledError,
   useInfiniteQuery,
   useMutation,
   useQueryClient,
@@ -11,7 +12,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { MapPin } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ErrorApi } from '../../api/cliente';
 import { clavesVentas, empacarPedido, listarPedidosPorEmpacar } from '../../api/ventas';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
@@ -26,6 +27,9 @@ import { formatearFecha } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
 const ESTADO_CONFLICTO = 409;
+const CLASES_AVISO = 'rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto';
+
+type ActualizacionTrasConflicto = 'actualizando' | 'actualizada' | 'fallida';
 
 function describirTotal(total: number): string {
   return total === 1 ? '1 pedido por empacar' : `${total} pedidos por empacar`;
@@ -84,30 +88,35 @@ function LineaPedido({ linea }: { linea: LineaPedidoPorEmpacar }) {
 
 interface PropiedadesTarjetaPedido {
   pedido: PedidoPorEmpacar;
-  alCambiarAviso: (aviso: string | null) => void;
+  alIniciarEmpaque: () => void;
+  alDetectarConflicto: () => Promise<void>;
 }
 
-function TarjetaPedido({ pedido, alCambiarAviso }: PropiedadesTarjetaPedido) {
+function TarjetaPedido({
+  pedido,
+  alIniciarEmpaque,
+  alDetectarConflicto,
+}: PropiedadesTarjetaPedido) {
   const clienteConsultas = useQueryClient();
 
-  async function actualizarCola() {
+  async function retirar() {
     await clienteConsultas.cancelQueries({ queryKey: clavesVentas.porEmpacar });
     retirarDeLaCola(clienteConsultas, pedido.numero);
-    void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.porEmpacar });
   }
 
   const mutacion = useMutation({
     mutationFn: function () {
       return empacarPedido(pedido.numero);
     },
-    onMutate: function () {
-      alCambiarAviso(null);
+    onMutate: alIniciarEmpaque,
+    onSuccess: async function () {
+      await retirar();
+      void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.porEmpacar });
     },
-    onSuccess: actualizarCola,
     onError: async function (error) {
       if (error instanceof ErrorApi && error.estado === ESTADO_CONFLICTO) {
-        await actualizarCola();
-        alCambiarAviso(`El pedido #${pedido.numero} cambió de estado y la lista se actualizó.`);
+        await retirar();
+        await alDetectarConflicto();
       }
     },
   });
@@ -160,7 +169,40 @@ function TarjetaPedido({ pedido, alCambiarAviso }: PropiedadesTarjetaPedido) {
 
 export function PaginaEmpaque() {
   useTituloDocumento('Por empacar');
-  const [aviso, asignarAviso] = useState<string | null>(null);
+  const clienteConsultas = useQueryClient();
+  const [actualizacion, asignarActualizacion] = useState<ActualizacionTrasConflicto | null>(null);
+  const ultimaActualizacion = useRef(0);
+
+  function iniciarEmpaque() {
+    ultimaActualizacion.current += 1;
+    asignarActualizacion(null);
+  }
+
+  async function actualizarLista(): Promise<void> {
+    ultimaActualizacion.current += 1;
+    const actual = ultimaActualizacion.current;
+    asignarActualizacion('actualizando');
+    await consultarLista(actual);
+  }
+
+  async function consultarLista(actual: number): Promise<void> {
+    try {
+      await clienteConsultas.invalidateQueries(
+        { queryKey: clavesVentas.porEmpacar },
+        { throwOnError: true },
+      );
+    } catch (motivo) {
+      if (isCancelledError(motivo) && actual === ultimaActualizacion.current) {
+        await consultarLista(actual);
+      } else if (actual === ultimaActualizacion.current) {
+        asignarActualizacion('fallida');
+      }
+      return;
+    }
+    if (actual === ultimaActualizacion.current) {
+      asignarActualizacion('actualizada');
+    }
+  }
 
   const consulta = useInfiniteQuery({
     queryKey: clavesVentas.porEmpacar,
@@ -185,6 +227,8 @@ export function PaginaEmpaque() {
         Cargando pedidos por empacar…
       </p>
     );
+  } else if (consulta.isError && pedidos.length === 0 && actualizacion === 'fallida') {
+    contenido = null;
   } else if (consulta.isError && pedidos.length === 0) {
     contenido = (
       <MensajeError
@@ -203,7 +247,12 @@ export function PaginaEmpaque() {
         <ul aria-label="Pedidos por empacar" className="flex flex-col gap-3">
           {pedidos.map(function (pedido) {
             return (
-              <TarjetaPedido key={pedido.numero} pedido={pedido} alCambiarAviso={asignarAviso} />
+              <TarjetaPedido
+                key={pedido.numero}
+                pedido={pedido}
+                alIniciarEmpaque={iniciarEmpaque}
+                alDetectarConflicto={actualizarLista}
+              />
             );
           })}
         </ul>
@@ -235,13 +284,29 @@ export function PaginaEmpaque() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-titulo font-bold text-texto">Por empacar</h1>
-      {aviso && (
-        <p
-          role="status"
-          className="rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto"
-        >
-          {aviso}
+      {actualizacion === 'actualizando' && (
+        <p role="status" className={CLASES_AVISO}>
+          El pedido cambió de estado. Actualizando la lista…
         </p>
+      )}
+      {actualizacion === 'actualizada' && (
+        <p role="status" className={CLASES_AVISO}>
+          El pedido cambió de estado y la lista se actualizó
+        </p>
+      )}
+      {actualizacion === 'fallida' && (
+        <div role="alert" className={`${CLASES_AVISO} flex flex-col items-start gap-3`}>
+          <p>El pedido cambió de estado, pero no se pudo actualizar la lista.</p>
+          <button
+            type="button"
+            onClick={function () {
+              void actualizarLista();
+            }}
+            className={CLASES_BOTON_SECUNDARIO}
+          >
+            Actualizar la lista
+          </button>
+        </div>
       )}
       {contenido}
     </div>

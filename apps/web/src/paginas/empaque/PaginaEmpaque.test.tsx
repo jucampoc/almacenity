@@ -344,7 +344,9 @@ describe('PaginaEmpaque', function () {
 
     describe('cuando el pedido cambió de estado', function () {
       const TRES = crearPedido({ numero: 3 });
-      const AVISO = 'El pedido #1 cambió de estado y la lista se actualizó.';
+      const AVISO = 'El pedido cambió de estado y la lista se actualizó';
+      const AVISO_FALLO = 'El pedido cambió de estado, pero no se pudo actualizar la lista.';
+      const ERROR_LISTA = new ErrorApi(500, ['Falló la consulta']);
       const CONFLICTO = new ErrorApi(409, ['Solo se pueden empacar pedidos facturados']);
 
       it('avisa, recarga la cola y retira el pedido sin ofrecer reintento', async function () {
@@ -366,6 +368,98 @@ describe('PaginaEmpaque', function () {
         });
         expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 1 });
         expect(await screen.findByText('1 pedido por empacar')).toBeInTheDocument();
+      });
+
+      it('muestra el aviso de actualización solo cuando termina la consulta', async function () {
+        const usuario = userEvent.setup();
+        let responder: (pagina: PaginaPedidosPorEmpacar) => void = function () {};
+        empacarSimulado.mockRejectedValue(CONFLICTO);
+        const pedido = await abrirCola();
+        listarSimulado.mockReturnValue(
+          new Promise(function (resolver) {
+            responder = resolver;
+          }),
+        );
+
+        await usuario.click(botonDe(pedido));
+
+        expect(
+          await screen.findByText('El pedido cambió de estado. Actualizando la lista…'),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+
+        responder(crearPagina([DOS]));
+
+        expect(await screen.findByText(AVISO)).toBeInTheDocument();
+        expect(screen.queryByText(/Actualizando la lista/)).not.toBeInTheDocument();
+      });
+
+      it('si falla la consulta conserva el retiro, informa y ofrece actualizar', async function () {
+        const usuario = userEvent.setup();
+        empacarSimulado.mockRejectedValue(CONFLICTO);
+        const pedido = await abrirCola();
+        listarSimulado.mockRejectedValue(ERROR_LISTA);
+
+        await usuario.click(botonDe(pedido));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(AVISO_FALLO);
+        expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+        expect(screen.queryByRole('listitem', { name: 'Pedido #1' })).not.toBeInTheDocument();
+        expect(screen.getByRole('listitem', { name: 'Pedido #2' })).toBeInTheDocument();
+        expect(screen.getByText('1 pedido por empacar')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Actualizar la lista' })).toBeEnabled();
+      });
+
+      it('reintentar la consulta no repite el POST y confirma al terminar', async function () {
+        const usuario = userEvent.setup();
+        empacarSimulado.mockRejectedValue(CONFLICTO);
+        const pedido = await abrirCola();
+        listarSimulado.mockRejectedValueOnce(ERROR_LISTA);
+        listarSimulado.mockResolvedValue(crearPagina([DOS]));
+        await usuario.click(botonDe(pedido));
+        const reintentar = await screen.findByRole('button', { name: 'Actualizar la lista' });
+        expect(listarSimulado).toHaveBeenCalledTimes(2);
+
+        await usuario.click(reintentar);
+
+        expect(await screen.findByText(AVISO)).toBeInTheDocument();
+        expect(listarSimulado).toHaveBeenCalledTimes(3);
+        expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 1 });
+        expect(empacarSimulado).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', { name: 'Actualizar la lista' }),
+        ).not.toBeInTheDocument();
+      });
+
+      it('si el reintento de la consulta falla sigue ofreciéndolo sin repetir el POST', async function () {
+        const usuario = userEvent.setup();
+        empacarSimulado.mockRejectedValue(CONFLICTO);
+        const pedido = await abrirCola();
+        listarSimulado.mockRejectedValue(ERROR_LISTA);
+        await usuario.click(botonDe(pedido));
+
+        await usuario.click(await screen.findByRole('button', { name: 'Actualizar la lista' }));
+
+        await waitFor(function () {
+          expect(listarSimulado).toHaveBeenCalledTimes(3);
+        });
+        expect(await screen.findByRole('alert')).toHaveTextContent(AVISO_FALLO);
+        expect(empacarSimulado).toHaveBeenCalledTimes(1);
+      });
+
+      it('si la cola queda vacía y falla la consulta solo ofrece actualizar', async function () {
+        const usuario = userEvent.setup();
+        empacarSimulado.mockRejectedValue(CONFLICTO);
+        listarSimulado.mockResolvedValueOnce(crearPagina([UNO]));
+        listarSimulado.mockRejectedValue(ERROR_LISTA);
+        renderizarComo(EMPACADOR, '/empaque');
+
+        await usuario.click(botonDe(await tarjeta(1)));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(AVISO_FALLO);
+        expect(screen.queryByText('No hay pedidos por empacar')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
       });
 
       it('también retira los demás pedidos que la recarga ya no trae', async function () {
