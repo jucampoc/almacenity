@@ -15,6 +15,7 @@ import {
   lineasPrecioCambiado,
   lineasSinStock,
   empacarPedido,
+  listarFacturas,
   listarMisPedidos,
   listarPedidosPorEmpacar,
   obtenerMiPedido,
@@ -134,6 +135,40 @@ describe('mis pedidos', function () {
     expect(solicitar).toHaveBeenCalledWith('/ventas/empaque/pedidos/15/empacar', {
       metodo: 'POST',
     });
+  });
+
+  it('listarFacturas sin filtros consulta la ruta base', async function () {
+    await listarFacturas({});
+
+    expect(solicitar).toHaveBeenCalledWith('/ventas/facturas');
+  });
+
+  it('listarFacturas envía todos los filtros presentes', async function () {
+    await listarFacturas({
+      estado: 'anulada',
+      clienteId: 4,
+      desde: '2026-10-01',
+      hasta: '2026-10-31',
+      pagina: 2,
+      porPagina: 10,
+    });
+
+    expect(solicitar).toHaveBeenCalledWith(
+      '/ventas/facturas?estado=anulada&clienteId=4&desde=2026-10-01&hasta=2026-10-31&pagina=2&porPagina=10',
+    );
+  });
+
+  it.each([
+    [{ estado: 'pagada' as const }, 'estado=pagada'],
+    [{ clienteId: 7 }, 'clienteId=7'],
+    [{ desde: '2026-10-01' }, 'desde=2026-10-01'],
+    [{ hasta: '2026-10-31' }, 'hasta=2026-10-31'],
+    [{ pagina: 3 }, 'pagina=3'],
+    [{ porPagina: 50 }, 'porPagina=50'],
+  ])('listarFacturas con %j solo envía ese parámetro', async function (filtro, consulta) {
+    await listarFacturas(filtro);
+
+    expect(solicitar).toHaveBeenCalledWith(`/ventas/facturas?${consulta}`);
   });
 
   it('obtenerMiPedido consulta el detalle por número', async function () {

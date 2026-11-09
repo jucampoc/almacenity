@@ -4,11 +4,13 @@ import type {
   DetallePedidoCliente,
   DetallePedidoEmpleado,
   FiltroClientes,
+  FiltroFacturas,
   FiltroMisPedidos,
   FiltroPedidosPorEmpacar,
   LineaPrecioCambiado,
   LineaSinStock,
   PaginaClientes,
+  PaginaFacturas,
   PaginaMisPedidos,
   PaginaPedidosPorEmpacar,
   PedidoCliente,
@@ -27,6 +29,7 @@ const RUTA_MIS_PEDIDOS = '/ventas/mis-pedidos';
 const RUTA_CLIENTES = '/ventas/clientes';
 const RUTA_PEDIDO_POR_CLIENTE = '/ventas/pedidos/por-cliente';
 const RUTA_PEDIDOS_EMPLEADO = '/ventas/pedidos';
+const RUTA_FACTURAS = '/ventas/facturas';
 const RUTA_EMPAQUE = '/ventas/empaque/pedidos';
 const PARTE_DETALLE = 'detalle';
 
@@ -43,6 +46,10 @@ export const clavesVentas = {
     return ['ventas', 'pedidos', 'detalle', numero] as const;
   },
   porEmpacar: ['ventas', 'empaque', 'pedidos'] as const,
+  facturas: ['ventas', 'facturas'] as const,
+  listaFacturas: function (filtro: FiltroFacturas) {
+    return ['ventas', 'facturas', 'lista', filtro] as const;
+  },
   clientes: ['ventas', 'clientes'] as const,
   listaClientes: function (filtro: FiltroClientes) {
     return ['ventas', 'clientes', 'lista', filtro] as const;
@@ -241,4 +248,28 @@ export function listarPedidosPorEmpacar(
 
 export function empacarPedido(numero: number): Promise<PedidoEmpacado> {
   return solicitar<PedidoEmpacado>(`${RUTA_EMPAQUE}/${numero}/empacar`, { metodo: 'POST' });
+}
+
+export function listarFacturas(filtro: FiltroFacturas): Promise<PaginaFacturas> {
+  const parametros = new URLSearchParams();
+  if (filtro.estado) {
+    parametros.set('estado', filtro.estado);
+  }
+  if (filtro.clienteId !== undefined) {
+    parametros.set('clienteId', String(filtro.clienteId));
+  }
+  if (filtro.desde) {
+    parametros.set('desde', filtro.desde);
+  }
+  if (filtro.hasta) {
+    parametros.set('hasta', filtro.hasta);
+  }
+  if (filtro.pagina !== undefined) {
+    parametros.set('pagina', String(filtro.pagina));
+  }
+  if (filtro.porPagina !== undefined) {
+    parametros.set('porPagina', String(filtro.porPagina));
+  }
+  const texto = parametros.toString();
+  return solicitar<PaginaFacturas>(`${RUTA_FACTURAS}${texto ? `?${texto}` : ''}`);
 }
