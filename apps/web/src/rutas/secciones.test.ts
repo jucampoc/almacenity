@@ -129,7 +129,7 @@ describe('seccionesVisibles con permisos ajustados', function () {
       expect(rutas(perfil('empacador', [permiso]))).toContain('/pedidos');
     }
     expect(rutas(perfil('empacador', ['facturas.ver']))).toContain('/facturas');
-    expect(rutas(perfil('empacador', ['facturas.emitir']))).toContain('/facturas');
+    expect(rutas(perfil('empacador', ['facturas.emitir']))).not.toContain('/facturas');
   });
 
   it('Mis pedidos solo aparece para el rol cliente, aunque otro rol tenga todos los permisos', function () {

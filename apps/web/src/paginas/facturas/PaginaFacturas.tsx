@@ -1,0 +1,139 @@
+import type { EstadoFactura, ResumenFacturaListado } from '@almacenity/tipos';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { clavesVentas, listarFacturas } from '../../api/ventas';
+import { Etiqueta, type VarianteEtiqueta } from '../../componentes/Etiqueta';
+import { EstadoVacio } from '../../componentes/EstadoVacio';
+import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
+import { MensajeError } from '../../componentes/MensajeError';
+import { formatearFecha } from '../../utilidades/fechas';
+import { formatearPesos } from '../../utilidades/formato';
+import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+
+const ESTADOS: Record<EstadoFactura, { etiqueta: string; variante: VarianteEtiqueta }> = {
+  pendiente: { etiqueta: 'Pendiente', variante: 'advertencia' },
+  pagada: { etiqueta: 'Pagada', variante: 'exito' },
+  anulada: { etiqueta: 'Anulada', variante: 'neutra' },
+};
+
+function describirTotal(total: number): string {
+  return total === 1 ? '1 factura' : `${total} facturas`;
+}
+
+function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
+  return (
+    <>
+      <dt className="text-texto-suave">{etiqueta}</dt>
+      <dd className="text-right break-words text-texto">{valor}</dd>
+    </>
+  );
+}
+
+function TarjetaFactura({ factura }: { factura: ResumenFacturaListado }) {
+  const estado = ESTADOS[factura.estado];
+  return (
+    <li
+      aria-label={`Factura #${factura.numero}`}
+      className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-cuerpo-destacado font-semibold text-texto">
+          Factura #{factura.numero}
+        </h2>
+        <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+      </div>
+      <p className="break-words text-texto">{factura.cliente.nombre}</p>
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-cuerpo-pequeno">
+        <Dato etiqueta="Pedido" valor={`Pedido #${factura.pedido.numero}`} />
+        <Dato etiqueta="Fecha" valor={formatearFecha(factura.fecha)} />
+        <Dato
+          etiqueta="Vencimiento"
+          valor={factura.fechaVencimiento ? formatearFecha(factura.fechaVencimiento) : 'No aplica'}
+        />
+        <Dato etiqueta="Total" valor={formatearPesos(factura.total)} />
+        <dt className="font-semibold text-texto">Saldo</dt>
+        <dd className="text-right font-bold text-texto tabular-nums">
+          {formatearPesos(factura.saldo)}
+        </dd>
+      </dl>
+    </li>
+  );
+}
+
+export function PaginaFacturas() {
+  useTituloDocumento('Facturas');
+
+  const consulta = useInfiniteQuery({
+    queryKey: clavesVentas.listaFacturas({}),
+    queryFn: function ({ pageParam }) {
+      return listarFacturas({ pagina: pageParam });
+    },
+    initialPageParam: 1,
+    getNextPageParam: function (ultima) {
+      return ultima.pagina < ultima.totalPaginas ? ultima.pagina + 1 : undefined;
+    },
+  });
+
+  const paginas = consulta.data?.pages ?? [];
+  const facturas = paginas.flatMap(function (pagina) {
+    return pagina.facturas;
+  });
+
+  let contenido;
+  if (consulta.isPending) {
+    contenido = (
+      <p role="status" className="py-8 text-center text-cuerpo text-texto-suave">
+        Cargando facturas…
+      </p>
+    );
+  } else if (consulta.isError && facturas.length === 0) {
+    contenido = (
+      <MensajeError
+        error={consulta.error}
+        alReintentar={function () {
+          void consulta.refetch();
+        }}
+      />
+    );
+  } else if (facturas.length === 0) {
+    contenido = <EstadoVacio mensaje="Aún no hay facturas" />;
+  } else {
+    contenido = (
+      <>
+        <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
+        <ul aria-label="Facturas" className="flex flex-col gap-3">
+          {facturas.map(function (factura) {
+            return <TarjetaFactura key={factura.numero} factura={factura} />;
+          })}
+        </ul>
+        {consulta.isFetchNextPageError ? (
+          <MensajeError
+            error={consulta.error}
+            alReintentar={function () {
+              void consulta.fetchNextPage();
+            }}
+          />
+        ) : (
+          consulta.hasNextPage && (
+            <button
+              type="button"
+              disabled={consulta.isFetchingNextPage}
+              onClick={function () {
+                void consulta.fetchNextPage();
+              }}
+              className={`${CLASES_BOTON_SECUNDARIO} self-center`}
+            >
+              {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
+            </button>
+          )
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-titulo font-bold text-texto">Facturas</h1>
+      {contenido}
+    </div>
+  );
+}
