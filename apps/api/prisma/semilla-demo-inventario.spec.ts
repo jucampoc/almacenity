@@ -4,6 +4,7 @@ import { generarDemo, STOCK_INICIAL } from './semilla-demo';
 import {
   generarInventarioDemo,
   sembrarInventarioDemo,
+  simularMovimientos,
   type ProductoInventarioDemo,
   type VarianteInventarioDemo,
 } from './semilla-demo-inventario';
@@ -164,6 +165,9 @@ describe('generarInventarioDemo', function () {
         if (movimiento.tipo === 'salida') {
           expect(movimiento.cantidad).toBeLessThan(0);
         }
+        if (movimiento.tipo === 'entrada') {
+          expect(movimiento.cantidad).toBeGreaterThan(0);
+        }
         expect(movimiento.fecha.getTime()).toBeGreaterThan(plan.fechaPrecio.getTime());
       }
     }
@@ -296,6 +300,168 @@ describe('generarInventarioDemo', function () {
         expect(costos.size).toBeGreaterThan(1);
         expect(variante.stockActual).toBeGreaterThan(variante.stockMinimo);
       }
+    });
+  });
+
+  describe('ajustes manuales', function () {
+    function producto(): ProductoInventarioDemo {
+      return plan.productos.find(function (actual) {
+        return actual.codigo === 'DEMO-135';
+      }) as ProductoInventarioDemo;
+    }
+
+    function ajustes(variante: VarianteInventarioDemo) {
+      return variante.movimientos.filter(function (movimiento) {
+        return movimiento.tipo === 'ajuste';
+      });
+    }
+
+    it('solo el producto nuevo DEMO-135 tiene ajustes; los productos anteriores no cambian', function () {
+      const conAjustes = plan.productos.filter(function (actual) {
+        return actual.variantes.some(function (variante) {
+          return ajustes(variante).length > 0;
+        });
+      });
+
+      expect(
+        conAjustes.map(function (actual) {
+          return actual.codigo;
+        }),
+      ).toEqual(['DEMO-135']);
+      expect(visibles()).toContain(producto());
+    });
+
+    it('incluye ajustes positivos y negativos, también hasta cero y desde cero', function () {
+      const cantidades = producto().variantes.flatMap(function (variante) {
+        return ajustes(variante).map(function (movimiento) {
+          return movimiento.cantidad;
+        });
+      });
+      const resultantes = producto().variantes.flatMap(function (variante) {
+        return ajustes(variante).map(function (movimiento) {
+          return movimiento.stockResultante;
+        });
+      });
+
+      expect(
+        cantidades.some(function (cantidad) {
+          return cantidad > 0;
+        }),
+      ).toBe(true);
+      expect(
+        cantidades.some(function (cantidad) {
+          return cantidad < 0;
+        }),
+      ).toBe(true);
+      expect(resultantes).toContain(0);
+      expect(cantidades).toEqual([3, -8, -6, 4]);
+    });
+
+    it('cada ajuste lleva motivo, costo igual al promedio y no cambia el costo promedio', function () {
+      for (const variante of producto().variantes) {
+        let promedio = 0;
+        let stock = 0;
+        for (const movimiento of variante.movimientos) {
+          if (movimiento.tipo === 'entrada') {
+            promedio = calcularCostoPromedio(
+              stock,
+              new Prisma.Decimal(promedio),
+              movimiento.cantidad,
+              new Prisma.Decimal(movimiento.costoUnitario),
+            ).toNumber();
+          } else if (movimiento.tipo === 'ajuste') {
+            expect(movimiento.motivo).toMatch(/^Conteo físico/);
+            expect(movimiento.costoUnitario).toBe(promedio);
+          }
+          stock += movimiento.cantidad;
+        }
+        expect(variante.costoPromedio).toBe(promedio);
+      }
+    });
+
+    it('los resultados finales cuadran con su escenario', function () {
+      const [blanco, gris] = producto().variantes;
+
+      expect(blanco).toMatchObject({ stockActual: 36, escenario: 'normal' });
+      expect(blanco.stockActual).toBeGreaterThan(blanco.stockMinimo);
+      expect(gris).toMatchObject({ stockActual: 4, escenario: 'bajo' });
+      expect(gris.stockActual).toBeLessThan(gris.stockMinimo);
+    });
+  });
+
+  describe('simularMovimientos aplica las reglas de registrarAjuste', function () {
+    const INICIO = new Date('2026-03-02T15:00:00.000Z');
+
+    it('un ajuste positivo suma la diferencia con el conteo al costo promedio', function () {
+      const { movimientos, stockActual, costoPromedio } = simularMovimientos(
+        [
+          { tipo: 'entrada', cantidad: 10, costoUnitario: 1000, motivo: 'Compra' },
+          { tipo: 'ajuste', stockContado: 13, motivo: 'Conteo' },
+        ],
+        INICIO,
+      );
+
+      expect(movimientos[1]).toMatchObject({
+        tipo: 'ajuste',
+        cantidad: 3,
+        stockResultante: 13,
+        costoUnitario: 1000,
+      });
+      expect(stockActual).toBe(13);
+      expect(costoPromedio).toBe(1000);
+    });
+
+    it('un ajuste negativo resta la diferencia y puede dejar el stock en cero', function () {
+      const { movimientos, stockActual } = simularMovimientos(
+        [
+          { tipo: 'entrada', cantidad: 10, costoUnitario: 1000, motivo: 'Compra' },
+          { tipo: 'ajuste', stockContado: 7, motivo: 'Conteo' },
+          { tipo: 'ajuste', stockContado: 0, motivo: 'Conteo' },
+        ],
+        INICIO,
+      );
+
+      expect(
+        movimientos.slice(1).map(function (movimiento) {
+          return [movimiento.cantidad, movimiento.stockResultante];
+        }),
+      ).toEqual([
+        [-3, 7],
+        [-7, 0],
+      ]);
+      expect(stockActual).toBe(0);
+    });
+
+    it('rechaza un ajuste sin diferencia, como la api', function () {
+      expect(function () {
+        simularMovimientos(
+          [
+            { tipo: 'entrada', cantidad: 5, costoUnitario: 1000, motivo: 'Compra' },
+            { tipo: 'ajuste', stockContado: 5, motivo: 'Conteo' },
+          ],
+          INICIO,
+        );
+      }).toThrow('no cambia el stock');
+    });
+
+    it('rechaza un ajuste por debajo de lo reservado o negativo', function () {
+      const pasos = [
+        { tipo: 'entrada' as const, cantidad: 5, costoUnitario: 1000, motivo: 'Compra' },
+        { tipo: 'ajuste' as const, stockContado: 1, motivo: 'Conteo' },
+      ];
+
+      expect(function () {
+        simularMovimientos(pasos, INICIO, 2);
+      }).toThrow('por debajo de lo reservado');
+      expect(function () {
+        simularMovimientos(
+          [
+            { tipo: 'entrada', cantidad: 5, costoUnitario: 1000, motivo: 'Compra' },
+            { tipo: 'salida', cantidad: 6, motivo: 'Despacho' },
+          ],
+          INICIO,
+        );
+      }).toThrow('por debajo de lo reservado');
     });
   });
 
@@ -439,7 +605,7 @@ describe('sembrarInventarioDemo', function () {
     for (const [{ data }] of llamadas) {
       expect(data.usuarioId).toBe(7);
       expect(data.costoUnitario).toBeGreaterThan(0);
-      expect(['entrada', 'salida']).toContain(data.tipo);
+      expect(['entrada', 'salida', 'ajuste']).toContain(data.tipo);
     }
   });
 });

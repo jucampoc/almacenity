@@ -9,6 +9,9 @@ const DIA_MS = 86_400_000;
 const HORA_MS = 3_600_000;
 const DIAS_HASTA_SALIDA = 5;
 const CODIGO_HISTORIAL = 'DEMO-134';
+const CODIGO_AJUSTES = 'DEMO-135';
+const FECHA_AJUSTES = new Date('2026-03-02T15:00:00.000Z');
+const DIAS_ENTRE_AJUSTES = 9;
 const PRIMER_CODIGO = 101;
 const TOTAL_VISIBLES = 32;
 const STOCK_NORMAL = 40;
@@ -21,7 +24,7 @@ const MINIMO_ALTO = 10;
 export type EscenarioStock = 'normal' | 'bajo' | 'agotado' | 'limite' | 'sin_minimo';
 
 export interface MovimientoInventarioDemo {
-  tipo: 'entrada' | 'salida';
+  tipo: 'entrada' | 'salida' | 'ajuste';
   cantidad: number;
   costoUnitario: number;
   stockResultante: number;
@@ -254,6 +257,120 @@ function crearVarianteConHistorial(
   };
 }
 
+export type PasoMovimientoDemo =
+  | { tipo: 'entrada'; cantidad: number; costoUnitario: number; motivo: string }
+  | { tipo: 'salida'; cantidad: number; motivo: string }
+  | { tipo: 'ajuste'; stockContado: number; motivo: string };
+
+export function simularMovimientos(
+  pasos: PasoMovimientoDemo[],
+  inicio: Date,
+  stockReservado = 0,
+): { movimientos: MovimientoInventarioDemo[]; stockActual: number; costoPromedio: number } {
+  const movimientos: MovimientoInventarioDemo[] = [];
+  let stock = 0;
+  let promedio = new Prisma.Decimal(0);
+  pasos.forEach(function (paso, indice) {
+    const cantidad =
+      paso.tipo === 'entrada'
+        ? paso.cantidad
+        : paso.tipo === 'salida'
+          ? -paso.cantidad
+          : paso.stockContado - stock;
+    if (cantidad === 0) {
+      throw new Error(`El paso ${indice + 1} no cambia el stock`);
+    }
+    if (stock + cantidad < stockReservado) {
+      throw new Error(`El paso ${indice + 1} deja el stock por debajo de lo reservado`);
+    }
+    let costoUnitario = promedio.toNumber();
+    if (paso.tipo === 'entrada') {
+      costoUnitario = paso.costoUnitario;
+      promedio = calcularCostoPromedio(
+        stock,
+        promedio,
+        cantidad,
+        new Prisma.Decimal(costoUnitario),
+      );
+    }
+    stock += cantidad;
+    movimientos.push({
+      tipo: paso.tipo,
+      cantidad,
+      costoUnitario,
+      stockResultante: stock,
+      motivo: paso.motivo,
+      fecha: sumarDias(inicio, indice * DIAS_ENTRE_AJUSTES),
+    });
+  });
+  return { movimientos, stockActual: stock, costoPromedio: promedio.toNumber() };
+}
+
+function crearVarianteConAjustes(
+  nombre: string,
+  codigo: string,
+  escenario: EscenarioStock,
+  stockMinimo: number,
+  pasos: PasoMovimientoDemo[],
+  desfaseHoras: number,
+): VarianteInventarioDemo {
+  const resultado = simularMovimientos(
+    pasos,
+    new Date(FECHA_AJUSTES.getTime() + desfaseHoras * HORA_MS),
+  );
+  return {
+    nombre,
+    codigo,
+    activo: true,
+    escenario,
+    stockMinimo,
+    stockActual: resultado.stockActual,
+    costoPromedio: resultado.costoPromedio,
+    movimientos: resultado.movimientos,
+  };
+}
+
+function crearProductoConAjustes(): ProductoInventarioDemo {
+  return {
+    codigo: CODIGO_AJUSTES,
+    nombre: 'Demo Pintura con ajustes',
+    categoria: CATEGORIAS[4],
+    ubicacion: UBICACIONES[5],
+    precio: 32000,
+    activo: true,
+    manejaVariantes: true,
+    variantes: [
+      crearVarianteConAjustes(
+        'Blanco',
+        `${CODIGO_AJUSTES}-B`,
+        'normal',
+        MINIMO_NORMAL,
+        [
+          { tipo: 'entrada', cantidad: 30, costoUnitario: 18000, motivo: 'Compra de demostración' },
+          { tipo: 'salida', cantidad: 5, motivo: 'Despacho de demostración' },
+          { tipo: 'ajuste', stockContado: 28, motivo: 'Conteo físico: sobrante de 3 galones' },
+          { tipo: 'entrada', cantidad: 20, costoUnitario: 21000, motivo: 'Compra de demostración' },
+          { tipo: 'ajuste', stockContado: 40, motivo: 'Conteo físico: 8 galones dañados' },
+          { tipo: 'salida', cantidad: 4, motivo: 'Despacho de demostración' },
+        ],
+        0,
+      ),
+      crearVarianteConAjustes(
+        'Gris',
+        `${CODIGO_AJUSTES}-G`,
+        'bajo',
+        MINIMO_NORMAL,
+        [
+          { tipo: 'entrada', cantidad: 6, costoUnitario: 19000, motivo: 'Compra de demostración' },
+          { tipo: 'ajuste', stockContado: 0, motivo: 'Conteo físico: unidades perdidas' },
+          { tipo: 'ajuste', stockContado: 4, motivo: 'Conteo físico: unidades encontradas' },
+        ],
+        6,
+      ),
+    ],
+  };
+}
+
 function crearProductoConHistorial(): ProductoInventarioDemo {
   return {
     codigo: CODIGO_HISTORIAL,
@@ -289,7 +406,7 @@ export function generarInventarioDemo(): PlanInventarioDemo {
   return {
     categorias: CATEGORIAS,
     ubicaciones: UBICACIONES,
-    productos: [...productos, crearProductoConHistorial()],
+    productos: [...productos, crearProductoConHistorial(), crearProductoConAjustes()],
     fechaPrecio: FECHA_PRECIO,
   };
 }
