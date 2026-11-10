@@ -6,6 +6,7 @@ import type {
   DetallePedidoCliente,
   DetalleFacturaInterna,
   DetallePedidoEmpleado,
+  FacturaEmpleado,
   FiltroClientes,
   FiltroFacturas,
   FiltroMisPedidos,
@@ -24,6 +25,7 @@ import type {
   SolicitudCrearPedidoPorCliente,
   SolicitudCancelarPedido,
   SolicitudEditarPedido,
+  SolicitudFacturarPedido,
 } from '@almacenity/tipos';
 import { ErrorApi, lineasDeError, solicitar } from './cliente';
 
@@ -222,6 +224,16 @@ export function cancelarMiPedido(
 
 export function obtenerPedido(numero: number): Promise<DetallePedidoEmpleado> {
   return solicitar<DetallePedidoEmpleado>(`${RUTA_PEDIDOS_EMPLEADO}/${numero}`);
+}
+
+export function facturarPedido(
+  numero: number,
+  solicitud: SolicitudFacturarPedido,
+): Promise<FacturaEmpleado> {
+  return solicitar<FacturaEmpleado>(`${RUTA_PEDIDOS_EMPLEADO}/${numero}/facturar`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
 }
 
 export function editarPedido(

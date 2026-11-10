@@ -16,6 +16,7 @@ import {
   lineasPrecioCambiado,
   lineasSinStock,
   empacarPedido,
+  facturarPedido,
   listarFacturas,
   listarMisPedidos,
   listarPedidosPorEmpacar,
@@ -224,6 +225,42 @@ describe('mis pedidos', function () {
     expect(clavesVentas.factura(4).slice(0, 3)).not.toEqual(
       clavesVentas.clienteFactura(4).slice(0, 3),
     );
+  });
+
+  it('facturarPedido envía un POST al pedido con la forma de pago y la versión', async function () {
+    await facturarPedido(15, {
+      formaPago: 'contado',
+      versionEsperada: '2026-11-10T15:00:00.000Z',
+    });
+
+    expect(solicitar).toHaveBeenCalledWith('/ventas/pedidos/15/facturar', {
+      metodo: 'POST',
+      cuerpo: { formaPago: 'contado', versionEsperada: '2026-11-10T15:00:00.000Z' },
+    });
+  });
+
+  it('facturarPedido envía el plazo de una factura financiada sin modificarlo', async function () {
+    const solicitud = {
+      formaPago: 'financiado' as const,
+      plazoDias: 30,
+      versionEsperada: '2026-11-10T15:00:00.000Z',
+    };
+
+    await facturarPedido(7, solicitud);
+
+    expect(solicitar).toHaveBeenCalledWith('/ventas/pedidos/7/facturar', {
+      metodo: 'POST',
+      cuerpo: solicitud,
+    });
+  });
+
+  it('facturarPedido devuelve la factura que responde la api', async function () {
+    const factura = { numero: 8, estado: 'pendiente' };
+    vi.mocked(solicitar).mockResolvedValueOnce(factura);
+
+    await expect(
+      facturarPedido(15, { formaPago: 'contado', versionEsperada: '2026-11-10T15:00:00.000Z' }),
+    ).resolves.toBe(factura);
   });
 
   it('obtenerMiPedido consulta el detalle por número', async function () {
