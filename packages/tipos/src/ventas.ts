@@ -314,3 +314,7 @@ export interface DetalleFacturaInterna extends FacturaPedidoCliente {
   pedido: { numero: number; estado: EstadoPedido };
   lineas: LineaFacturaDetalle[];
 }
+
+export interface SolicitudAnularFactura {
+  motivo: string;
+}

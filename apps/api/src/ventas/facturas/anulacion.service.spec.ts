@@ -1,0 +1,191 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { Prisma } from '../../generated/prisma/client';
+import { ReservasService } from '../../inventario/reservas/reservas.service';
+import { VentasRepository } from '../ventas.repository';
+import {
+  AnulacionFacturasService,
+  MENSAJE_FACTURA_NO_ANULABLE,
+  MENSAJE_FACTURA_PEDIDO_AVANZADO,
+} from './anulacion.service';
+import { FacturasRepository } from './facturas.repository';
+import { MENSAJE_FACTURA_INEXISTENTE } from './facturas.service';
+
+const TX = { soy: 'transaccion' };
+const FECHA = new Date('2026-11-01T15:00:00.000Z');
+const DETALLES = [
+  { varianteId: 10, cantidad: 2 },
+  { varianteId: 11, cantidad: 1 },
+];
+
+function facturaParaAnular(estado: 'pendiente' | 'pagada' | 'anulada' = 'pendiente') {
+  return { id: 5, estado, pedido: { id: 30, numero: 3 } };
+}
+
+function detalle(estado: 'pendiente' | 'anulada') {
+  return {
+    numero: 8,
+    fecha: FECHA,
+    formaPago: 'contado',
+    fechaVencimiento: null,
+    total: new Prisma.Decimal('9900'),
+    saldo: new Prisma.Decimal('9900'),
+    estado,
+    pedido: {
+      numero: 3,
+      estado: estado === 'anulada' ? 'cancelado' : 'facturado',
+      cliente: { id: 2, nombre: 'Tienda' },
+      detalles: [],
+    },
+  };
+}
+
+describe('AnulacionFacturasService', function () {
+  let servicio: AnulacionFacturasService;
+  const orden: string[] = [];
+  const repositorio = {
+    buscarParaAnular: jest.fn(),
+    marcarAnulada: jest.fn(),
+    buscarDetalle: jest.fn(),
+  };
+  const pedidos = {
+    enTransaccion: jest.fn(),
+    bloquearPedido: jest.fn(),
+    buscarPedidoGestion: jest.fn(),
+    cancelarPedido: jest.fn(),
+  };
+  const reservas = { liberar: jest.fn() };
+
+  function bloqueado(estado: string) {
+    pedidos.bloquearPedido.mockImplementation(function () {
+      orden.push('bloquear');
+      return Promise.resolve({ id: 30, estado, clienteId: 2, creadoPorId: 4 });
+    });
+  }
+
+  function sinEscrituras() {
+    expect(reservas.liberar).not.toHaveBeenCalled();
+    expect(pedidos.cancelarPedido).not.toHaveBeenCalled();
+    expect(repositorio.marcarAnulada).not.toHaveBeenCalled();
+  }
+
+  beforeEach(async function () {
+    orden.length = 0;
+    for (const grupo of [repositorio, pedidos, reservas]) {
+      Object.values(grupo).forEach(function (simulado) {
+        simulado.mockReset();
+      });
+    }
+    pedidos.enTransaccion.mockImplementation(function (
+      operacion: (tx: unknown) => Promise<unknown>,
+    ) {
+      return operacion(TX);
+    });
+    repositorio.buscarParaAnular.mockResolvedValue(facturaParaAnular());
+    repositorio.buscarDetalle.mockResolvedValue(detalle('anulada'));
+    pedidos.buscarPedidoGestion.mockResolvedValue({ id: 30, detalles: DETALLES });
+    reservas.liberar.mockImplementation(function () {
+      orden.push('liberar');
+      return Promise.resolve();
+    });
+    pedidos.cancelarPedido.mockImplementation(function () {
+      orden.push('cancelar');
+      return Promise.resolve({});
+    });
+    repositorio.marcarAnulada.mockImplementation(function () {
+      orden.push('anular');
+      return Promise.resolve();
+    });
+    const modulo = await Test.createTestingModule({
+      providers: [
+        AnulacionFacturasService,
+        { provide: FacturasRepository, useValue: repositorio },
+        { provide: VentasRepository, useValue: pedidos },
+        { provide: ReservasService, useValue: reservas },
+      ],
+    }).compile();
+    servicio = modulo.get(AnulacionFacturasService);
+  });
+
+  it('bloquea el pedido, libera las reservas, cancela el pedido y anula la factura', async function () {
+    bloqueado('facturado');
+
+    const resultado = await servicio.anularFactura(8, { motivo: 'Cliente desistió' }, 2);
+
+    expect(orden).toEqual(['bloquear', 'liberar', 'cancelar', 'anular']);
+    expect(pedidos.bloquearPedido).toHaveBeenCalledWith(TX, 3);
+    expect(reservas.liberar).toHaveBeenCalledWith(TX, DETALLES);
+    expect(pedidos.cancelarPedido).toHaveBeenCalledWith(TX, 30, {
+      motivo: 'Cliente desistió',
+      canceladoPorId: 2,
+      fecha: expect.any(Date) as Date,
+    });
+    expect(repositorio.marcarAnulada).toHaveBeenCalledWith(TX, 5);
+    expect(repositorio.buscarDetalle).toHaveBeenCalledWith(8, TX);
+    expect(resultado).toMatchObject({ estado: 'anulada', pedido: { estado: 'cancelado' } });
+  });
+
+  it('una factura pagada también se anula sin tocar sus pagos', async function () {
+    bloqueado('facturado');
+    repositorio.buscarParaAnular.mockResolvedValue(facturaParaAnular('pagada'));
+
+    await servicio.anularFactura(8, { motivo: 'Error al facturar' }, 2);
+
+    expect(repositorio.marcarAnulada).toHaveBeenCalledWith(TX, 5);
+  });
+
+  it('usa el estado leído después del bloqueo', async function () {
+    bloqueado('facturado');
+    repositorio.buscarParaAnular
+      .mockResolvedValueOnce(facturaParaAnular('pendiente'))
+      .mockResolvedValueOnce(facturaParaAnular('anulada'));
+
+    await servicio.anularFactura(8, { motivo: 'Otro motivo' }, 9);
+
+    sinEscrituras();
+  });
+
+  it('un reintento sobre una factura anulada devuelve su estado sin escribir', async function () {
+    bloqueado('cancelado');
+    repositorio.buscarParaAnular.mockResolvedValue(facturaParaAnular('anulada'));
+
+    await expect(servicio.anularFactura(8, { motivo: 'Otro motivo' }, 9)).resolves.toMatchObject({
+      estado: 'anulada',
+    });
+    sinEscrituras();
+  });
+
+  it.each(['empacado', 'en_reparto', 'entregado'])(
+    'rechaza con 409 un pedido %s',
+    async function (estado) {
+      bloqueado(estado);
+
+      await expect(servicio.anularFactura(8, { motivo: 'Motivo' }, 2)).rejects.toThrow(
+        new ConflictException(MENSAJE_FACTURA_PEDIDO_AVANZADO),
+      );
+      sinEscrituras();
+    },
+  );
+
+  it.each(['pendiente', 'cancelado'])(
+    'rechaza con 409 una factura vigente de un pedido %s',
+    async function (estado) {
+      bloqueado(estado);
+
+      await expect(servicio.anularFactura(8, { motivo: 'Motivo' }, 2)).rejects.toThrow(
+        new ConflictException(MENSAJE_FACTURA_NO_ANULABLE),
+      );
+      sinEscrituras();
+    },
+  );
+
+  it('responde 404 si la factura no existe, sin bloquear', async function () {
+    repositorio.buscarParaAnular.mockResolvedValue(null);
+
+    await expect(servicio.anularFactura(99, { motivo: 'Motivo' }, 2)).rejects.toThrow(
+      new NotFoundException(MENSAJE_FACTURA_INEXISTENTE),
+    );
+    expect(pedidos.bloquearPedido).not.toHaveBeenCalled();
+    sinEscrituras();
+  });
+});

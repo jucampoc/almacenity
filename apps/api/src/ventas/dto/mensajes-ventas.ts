@@ -55,3 +55,9 @@ export const MENSAJES_LISTAR_FACTURAS = {
 };
 
 export const MENSAJE_NUMERO_FACTURA = 'El número de factura debe ser un número entero';
+
+export const MENSAJES_ANULACION = {
+  motivoObligatorio: 'El motivo de la anulación es obligatorio',
+  motivoTexto: 'El motivo debe ser un texto',
+  motivoLongitud: 'El motivo debe tener entre 3 y 300 caracteres',
+};

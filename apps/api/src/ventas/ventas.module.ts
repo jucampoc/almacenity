@@ -7,6 +7,7 @@ import { ClientesService } from './clientes/clientes.service';
 import { EmpaqueController } from './empaque/empaque.controller';
 import { EmpaqueRepository } from './empaque/empaque.repository';
 import { EmpaqueService } from './empaque/empaque.service';
+import { AnulacionFacturasService } from './facturas/anulacion.service';
 import { FacturasController } from './facturas/facturas.controller';
 import { FacturasRepository } from './facturas/facturas.repository';
 import { FacturasService } from './facturas/facturas.service';
@@ -24,6 +25,7 @@ import { VentasService } from './ventas.service';
     ClientesRepository,
     FacturasService,
     FacturasRepository,
+    AnulacionFacturasService,
     EmpaqueService,
     EmpaqueRepository,
   ],

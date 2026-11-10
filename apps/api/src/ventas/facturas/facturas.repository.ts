@@ -54,6 +54,12 @@ const SELECCION_DETALLE = {
 
 export type FacturaDetallada = Prisma.FacturaGetPayload<{ select: typeof SELECCION_DETALLE }>;
 
+export interface FacturaParaAnular {
+  id: number;
+  estado: EstadoFactura;
+  pedido: { id: number; numero: number };
+}
+
 export interface DatosFacturaNueva {
   numero: number;
   pedidoId: number;
@@ -86,8 +92,19 @@ export interface ConsultaFacturas {
 export class FacturasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  buscarDetalle(numero: number): Promise<FacturaDetallada | null> {
-    return this.prisma.factura.findUnique({ where: { numero }, select: SELECCION_DETALLE });
+  buscarDetalle(numero: number, tx: Transaccion = this.prisma): Promise<FacturaDetallada | null> {
+    return tx.factura.findUnique({ where: { numero }, select: SELECCION_DETALLE });
+  }
+
+  buscarParaAnular(tx: Transaccion, numero: number): Promise<FacturaParaAnular | null> {
+    return tx.factura.findUnique({
+      where: { numero },
+      select: { id: true, estado: true, pedido: { select: { id: true, numero: true } } },
+    });
+  }
+
+  async marcarAnulada(tx: Transaccion, id: number): Promise<void> {
+    await tx.factura.update({ where: { id }, data: { estado: 'anulada' } });
   }
 
   buscarClientePorId(id: number): Promise<ClienteFiltroFacturas | null> {
