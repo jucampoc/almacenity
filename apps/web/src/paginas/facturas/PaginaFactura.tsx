@@ -13,6 +13,7 @@ import {
 } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
+import { ESTADOS_PEDIDO_INTERNOS } from '../../pedidos/estados';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
@@ -74,6 +75,15 @@ function EncabezadoImpresion({ factura }: { factura: DetalleFacturaInterna }) {
           <span>Cliente: {factura.cliente.nombre}</span>
           <span>Fecha: {formatearFecha(factura.fecha)}</span>
           <span>Pedido #{factura.pedido.numero}</span>
+          <span>Estado del pedido: {ESTADOS_PEDIDO_INTERNOS[factura.pedido.estado].etiqueta}</span>
+        </div>
+        <div className="flex flex-wrap gap-x-6">
+          <span>Forma de pago: {FORMAS_PAGO_ETIQUETA[factura.formaPago]}</span>
+          <span>Plazo: {describirPlazo(factura.plazoDias)}</span>
+          <span>
+            Vencimiento:{' '}
+            {factura.fechaVencimiento ? formatearFecha(factura.fechaVencimiento) : 'No aplica'}
+          </span>
         </div>
       </th>
     </tr>
@@ -218,9 +228,6 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
         Forma de pago: {FORMAS_PAGO_ETIQUETA[factura.formaPago]} · Plazo:{' '}
         {describirPlazo(factura.plazoDias)} · Vencimiento:{' '}
         {factura.fechaVencimiento ? formatearFecha(factura.fechaVencimiento) : 'No aplica'}
-      </p>
-      <p className="hidden text-cuerpo-pequeno text-texto-suave print:block">
-        Importes en pesos colombianos (COP).
       </p>
     </>
   );

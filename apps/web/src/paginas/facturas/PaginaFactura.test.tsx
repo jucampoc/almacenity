@@ -418,19 +418,47 @@ describe('PaginaFactura', function () {
       expect(filas[1].parentElement).toBe(thead);
     });
 
-    it('la fila de identificación ocupa todo el ancho con factura, estado, cliente, fecha y pedido', async function () {
+    function celdaIdentificacion() {
+      const identificacion = within(tabla()).getByRole('row', { name: 'Encabezado de la factura' });
+      return within(identificacion).getByRole('columnheader');
+    }
+
+    it('la fila de identificación ocupa todo el ancho con todos los datos de la factura y el pedido', async function () {
       await abrir();
 
-      const identificacion = within(tabla()).getByRole('row', { name: 'Encabezado de la factura' });
-      const celda = within(identificacion).getByRole('columnheader');
+      const celda = celdaIdentificacion();
       expect(celda).toHaveAttribute('colspan', '6');
+      expect(celda.closest('thead')).toBe(tabla().querySelector('thead'));
       const texto = normalizar(celda.textContent);
       expect(texto).toContain('Factura #8');
       expect(texto).toContain('Pendiente');
       expect(texto).toContain('Cliente: Tienda La Esquina');
       expect(texto).toContain(`Fecha: ${normalizar(formatearFecha('2026-11-01T15:00:00.000Z'))}`);
       expect(texto).toContain('Pedido #15');
+      expect(texto).toContain('Estado del pedido: Facturado');
+      expect(texto).toContain('Forma de pago: Financiado');
+      expect(texto).toContain('Plazo: 30 días');
+      expect(texto).toContain(
+        `Vencimiento: ${normalizar(formatearFecha('2026-12-01T15:00:00.000Z'))}`,
+      );
       expect(texto).not.toMatch(/teléfono|dirección|NIT/i);
+    });
+
+    it('el encabezado repetible de una factura de contado indica que no aplica vencimiento', async function () {
+      await abrir({ formaPago: 'contado', plazoDias: null, fechaVencimiento: null });
+
+      const texto = normalizar(celdaIdentificacion().textContent);
+      expect(texto).toContain('Forma de pago: Contado');
+      expect(texto).toContain('Plazo: No aplica');
+      expect(texto).toContain('Vencimiento: No aplica');
+    });
+
+    it('el encabezado repetible muestra el estado actual del pedido', async function () {
+      await abrir({ estado: 'anulada', pedido: { numero: 15, estado: 'cancelado' } });
+
+      const texto = normalizar(celdaIdentificacion().textContent);
+      expect(texto).toContain('Factura anulada');
+      expect(texto).toContain('Estado del pedido: Cancelado');
     });
 
     it('los títulos de columnas se repiten con el encabezado', async function () {
@@ -505,10 +533,10 @@ describe('PaginaFactura', function () {
       );
     });
 
-    it('forma de pago, plazo y vencimiento se imprimen una vez al final', async function () {
+    it('forma de pago, plazo y vencimiento también se imprimen al final, fuera de la tabla', async function () {
       await abrir();
 
-      const condiciones = screen.getByText(/^Forma de pago: Financiado/);
+      const condiciones = screen.getByText(/^Forma de pago: Financiado ·/, { selector: 'p' });
       expect(condiciones.className).toContain('print:block');
       expect(normalizar(condiciones.textContent)).toBe(
         `Forma de pago: Financiado · Plazo: 30 días · Vencimiento: ${normalizar(
@@ -521,7 +549,7 @@ describe('PaginaFactura', function () {
     it('en papel indica que los importes están en COP, sin advertencias adicionales', async function () {
       await abrir();
 
-      const nota = screen.getByText('');
+      const nota = screen.getByText(/^Importes en pesos colombianos \(COP\)\.$/);
       expect(nota.className).toContain('print:block');
       expect(screen.getByRole('main').textContent).not.toMatch(
         /documento interno|no reemplaza|factura electrónica/i,
