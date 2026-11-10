@@ -1,9 +1,18 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '../../generated/prisma/client';
 import { VentasRepository } from '../ventas.repository';
-import { FacturasRepository, type FacturaListada } from './facturas.repository';
-import { FacturasService, MAXIMO_CLIENTES_FILTRO, POR_PAGINA_FACTURAS } from './facturas.service';
+import {
+  FacturasRepository,
+  type FacturaDetallada,
+  type FacturaListada,
+} from './facturas.repository';
+import {
+  FacturasService,
+  MAXIMO_CLIENTES_FILTRO,
+  MENSAJE_FACTURA_INEXISTENTE,
+  POR_PAGINA_FACTURAS,
+} from './facturas.service';
 
 const FECHA = new Date('2026-10-14T15:00:00.000Z');
 const VENCIMIENTO = new Date('2026-11-14T04:59:59.999Z');
@@ -30,11 +39,16 @@ function crearFila(): FacturaListada {
 
 describe('FacturasService.listar', function () {
   let servicio: FacturasService;
-  const repositorio = { listar: jest.fn(), buscarClientesPorNombre: jest.fn() };
+  const repositorio = {
+    listar: jest.fn(),
+    buscarClientesPorNombre: jest.fn(),
+    buscarDetalle: jest.fn(),
+  };
 
   beforeEach(async function () {
     repositorio.listar.mockReset();
     repositorio.buscarClientesPorNombre.mockReset();
+    repositorio.buscarDetalle.mockReset();
     repositorio.buscarClientesPorNombre.mockResolvedValue([]);
     repositorio.listar.mockResolvedValue([[], 0]);
     const modulo = await Test.createTestingModule({
@@ -159,6 +173,95 @@ describe('FacturasService.listar', function () {
       expect(clientes).toHaveLength(MAXIMO_CLIENTES_FILTRO);
       expect(clientes[0].nombre).toBe('Tienda 1');
       expect(clientes[9].nombre).toBe('Tienda 10');
+    });
+  });
+
+  describe('obtenerDetalle', function () {
+    function crearDetalle(): FacturaDetallada {
+      return {
+        numero: 8,
+        fecha: FECHA,
+        formaPago: 'financiado',
+        fechaVencimiento: VENCIMIENTO,
+        total: new Prisma.Decimal('63800'),
+        saldo: new Prisma.Decimal('63800'),
+        estado: 'pendiente',
+        pedido: {
+          numero: 3,
+          estado: 'facturado',
+          cliente: { id: 2, nombre: 'Tienda La Esquina' },
+          detalles: [
+            {
+              varianteId: 10,
+              cantidad: 2,
+              precioUnitario: new Prisma.Decimal('22000'),
+              variante: {
+                nombre: 'Azul',
+                codigo: 'T-AZ',
+                producto: { codigo: 'P-007', nombre: 'Toalla', manejaVariantes: true },
+              },
+            },
+            {
+              varianteId: 11,
+              cantidad: 2,
+              precioUnitario: new Prisma.Decimal('9900.5'),
+              variante: {
+                nombre: 'Única',
+                codigo: null,
+                producto: { codigo: 'P-001', nombre: 'Escoba', manejaVariantes: false },
+              },
+            },
+          ],
+        },
+      };
+    }
+
+    it('mapea pago, vencimiento, cliente, pedido y líneas con subtotales', async function () {
+      repositorio.buscarDetalle.mockResolvedValue(crearDetalle());
+
+      await expect(servicio.obtenerDetalle(8)).resolves.toEqual({
+        numero: 8,
+        fecha: FECHA.toISOString(),
+        formaPago: 'financiado',
+        plazoDias: 30,
+        fechaVencimiento: VENCIMIENTO.toISOString(),
+        total: 63800,
+        saldo: 63800,
+        estado: 'pendiente',
+        cliente: { id: 2, nombre: 'Tienda La Esquina' },
+        pedido: { numero: 3, estado: 'facturado' },
+        lineas: [
+          {
+            varianteId: 10,
+            codigo: 'P-007',
+            producto: 'Toalla',
+            variante: 'Azul',
+            codigoVariante: 'T-AZ',
+            cantidad: 2,
+            precioUnitario: 22000,
+            subtotal: 44000,
+          },
+          {
+            varianteId: 11,
+            codigo: 'P-001',
+            producto: 'Escoba',
+            variante: null,
+            codigoVariante: null,
+            cantidad: 2,
+            precioUnitario: 9900.5,
+            subtotal: 19801,
+          },
+        ],
+      });
+      expect(repositorio.buscarDetalle).toHaveBeenCalledWith(8);
+    });
+
+    it('responde 404 si la factura no existe', async function () {
+      repositorio.buscarDetalle.mockResolvedValue(null);
+
+      await expect(servicio.obtenerDetalle(99)).rejects.toThrow(
+        new NotFoundException(MENSAJE_FACTURA_INEXISTENTE),
+      );
     });
   });
 });

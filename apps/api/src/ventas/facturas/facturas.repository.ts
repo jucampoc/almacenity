@@ -20,6 +20,40 @@ const INCLUSION_FACTURA = {
 
 export type FacturaConPedido = Prisma.FacturaGetPayload<{ include: typeof INCLUSION_FACTURA }>;
 
+const SELECCION_DETALLE = {
+  numero: true,
+  fecha: true,
+  formaPago: true,
+  fechaVencimiento: true,
+  total: true,
+  saldo: true,
+  estado: true,
+  pedido: {
+    select: {
+      numero: true,
+      estado: true,
+      cliente: { select: { id: true, nombre: true } },
+      detalles: {
+        orderBy: { id: 'asc' },
+        select: {
+          varianteId: true,
+          cantidad: true,
+          precioUnitario: true,
+          variante: {
+            select: {
+              nombre: true,
+              codigo: true,
+              producto: { select: { codigo: true, nombre: true, manejaVariantes: true } },
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.FacturaSelect;
+
+export type FacturaDetallada = Prisma.FacturaGetPayload<{ select: typeof SELECCION_DETALLE }>;
+
 export interface DatosFacturaNueva {
   numero: number;
   pedidoId: number;
@@ -51,6 +85,10 @@ export interface ConsultaFacturas {
 @Injectable()
 export class FacturasRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  buscarDetalle(numero: number): Promise<FacturaDetallada | null> {
+    return this.prisma.factura.findUnique({ where: { numero }, select: SELECCION_DETALLE });
+  }
 
   buscarClientePorId(id: number): Promise<ClienteFiltroFacturas | null> {
     return this.prisma.cliente.findUnique({ where: { id }, select: { id: true, nombre: true } });

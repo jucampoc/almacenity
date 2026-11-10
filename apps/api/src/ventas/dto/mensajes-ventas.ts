@@ -53,3 +53,5 @@ export const MENSAJES_LISTAR_FACTURAS = {
   hastaFormato: 'La fecha hasta debe tener el formato AAAA-MM-DD',
   hastaInvalida: 'La fecha hasta no es una fecha válida',
 };
+
+export const MENSAJE_NUMERO_FACTURA = 'El número de factura debe ser un número entero';

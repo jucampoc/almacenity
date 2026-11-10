@@ -7,6 +7,7 @@ import {
 import type {
   BusquedaClientesFacturas,
   ClienteFiltroFacturas,
+  DetalleFacturaInterna,
   ErrorPedidoFacturado,
   FacturaEmpleado,
   FiltroFacturas,
@@ -28,10 +29,15 @@ import {
 } from '../ventas.service';
 import { VentasRepository, type PedidoGestion } from '../ventas.repository';
 import { FacturasRepository, type FacturaConPedido } from './facturas.repository';
-import { aFacturaPedidoCliente, aResumenFacturaListado } from './facturas.mapeo';
+import {
+  aDetalleFacturaInterna,
+  aFacturaPedidoCliente,
+  aResumenFacturaListado,
+} from './facturas.mapeo';
 
 export const POR_PAGINA_FACTURAS = 20;
 export const MAXIMO_CLIENTES_FILTRO = 10;
+export const MENSAJE_FACTURA_INEXISTENTE = 'La factura no existe';
 export const MENSAJE_PEDIDO_FACTURADO = 'Este pedido ya fue facturado';
 export const MENSAJE_PEDIDO_CANCELADO_NO_FACTURABLE =
   'Este pedido fue cancelado y no se puede facturar';
@@ -92,6 +98,14 @@ export class FacturasService {
     private readonly repositorio: FacturasRepository,
     private readonly pedidos: VentasRepository,
   ) {}
+
+  async obtenerDetalle(numero: number): Promise<DetalleFacturaInterna> {
+    const factura = await this.repositorio.buscarDetalle(numero);
+    if (!factura) {
+      throw new NotFoundException(MENSAJE_FACTURA_INEXISTENTE);
+    }
+    return aDetalleFacturaInterna(factura);
+  }
 
   async obtenerCliente(id: number): Promise<ClienteFiltroFacturas> {
     const cliente = await this.repositorio.buscarClientePorId(id);

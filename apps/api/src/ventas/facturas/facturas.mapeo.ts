@@ -1,7 +1,11 @@
-import type { FacturaPedidoCliente, ResumenFacturaListado } from '@almacenity/tipos';
+import type {
+  DetalleFacturaInterna,
+  FacturaPedidoCliente,
+  ResumenFacturaListado,
+} from '@almacenity/tipos';
 import { diasEntre, fechaEnZona } from '../../comun/fechas/zona-horaria';
 import type { EstadoFactura, FormaPago, Prisma } from '../../generated/prisma/client';
-import type { FacturaListada } from './facturas.repository';
+import type { FacturaDetallada, FacturaListada } from './facturas.repository';
 
 export interface DatosFactura {
   numero: number;
@@ -37,5 +41,26 @@ export function aResumenFacturaListado(factura: FacturaListada): ResumenFacturaL
     ...aFacturaPedidoCliente(factura),
     cliente: { id: factura.pedido.cliente.id, nombre: factura.pedido.cliente.nombre },
     pedido: { numero: factura.pedido.numero },
+  };
+}
+
+export function aDetalleFacturaInterna(factura: FacturaDetallada): DetalleFacturaInterna {
+  return {
+    ...aFacturaPedidoCliente(factura),
+    cliente: { id: factura.pedido.cliente.id, nombre: factura.pedido.cliente.nombre },
+    pedido: { numero: factura.pedido.numero, estado: factura.pedido.estado },
+    lineas: factura.pedido.detalles.map(function (detalle) {
+      const producto = detalle.variante.producto;
+      return {
+        varianteId: detalle.varianteId,
+        codigo: producto.codigo,
+        producto: producto.nombre,
+        variante: producto.manejaVariantes ? detalle.variante.nombre : null,
+        codigoVariante: detalle.variante.codigo,
+        cantidad: detalle.cantidad,
+        precioUnitario: detalle.precioUnitario.toNumber(),
+        subtotal: detalle.precioUnitario.times(detalle.cantidad).toNumber(),
+      };
+    }),
   };
 }

@@ -297,3 +297,20 @@ export type ClienteFiltroFacturas = Pick<ClienteResumen, 'id' | 'nombre'>;
 export interface BusquedaClientesFacturas {
   busqueda?: string;
 }
+
+export interface LineaFacturaDetalle {
+  varianteId: number;
+  codigo: string;
+  producto: string;
+  variante: string | null;
+  codigoVariante: string | null;
+  cantidad: number;
+  precioUnitario: number;
+  subtotal: number;
+}
+
+export interface DetalleFacturaInterna extends FacturaPedidoCliente {
+  cliente: Pick<ClienteResumen, 'id' | 'nombre'>;
+  pedido: { numero: number; estado: EstadoPedido };
+  lineas: LineaFacturaDetalle[];
+}
