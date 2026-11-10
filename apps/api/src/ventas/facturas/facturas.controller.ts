@@ -33,8 +33,8 @@ export class FacturasController {
 
   @Get(':numero')
   obtenerDetalle(
-    @Param('numero', VALIDAR_NUMERO_FACTURA) numero: number,
+    @Param('numero', VALIDAR_NUMERO_FACTURA) numero: string | number,
   ): Promise<DetalleFacturaInterna> {
-    return this.servicio.obtenerDetalle(numero);
+    return this.servicio.obtenerDetalle(Number(numero));
   }
 }

@@ -838,6 +838,23 @@ describe('Consulta de facturas (e2e)', function () {
       );
     });
 
+    it('2e3 responde 400 con el mensaje de número entero inválido', async function () {
+      const respuesta = await como(tokenEncargada, 'get', `${RUTA}/2e3`).expect(400);
+
+      expect(respuesta.body).toMatchObject({
+        statusCode: 400,
+        message: ['El número de factura debe ser un número entero'],
+      });
+    });
+
+    it('un número válido sigue llegando como entero al servicio', async function () {
+      const creada = await crearFactura(idClienteA);
+
+      const respuesta = await como(tokenEncargada, 'get', ruta(String(creada.numero))).expect(200);
+
+      expect((respuesta.body as DetalleFacturaInterna).numero).toBe(creada.numero);
+    });
+
     it('las rutas de clientes siguen respondiendo', async function () {
       await como(tokenEncargada, 'get', `${RUTA}/clientes?busqueda=a`).expect(200);
       await como(tokenEncargada, 'get', `${RUTA}/clientes/${idClienteA}`).expect(200);
