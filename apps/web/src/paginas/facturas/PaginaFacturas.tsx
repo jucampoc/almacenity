@@ -16,7 +16,7 @@ import { formatearPesos } from '../../utilidades/formato';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { ESTADOS_FACTURA_ETIQUETA } from './estados';
-import { rutaFactura, type EstadoDesdeFacturas } from './navegacion';
+import { rutaFactura } from './navegacion';
 import { SelectorClienteFactura } from './SelectorClienteFactura';
 
 const PARAMETRO_ESTADO = 'estado';
@@ -76,16 +76,15 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 
 interface PropiedadesTarjetaFactura {
   factura: ResumenFacturaListado;
-  estadoNavegacion: EstadoDesdeFacturas;
+  busqueda: string;
 }
 
-function TarjetaFactura({ factura, estadoNavegacion }: PropiedadesTarjetaFactura) {
+function TarjetaFactura({ factura, busqueda }: PropiedadesTarjetaFactura) {
   const estado = ESTADOS_FACTURA_ETIQUETA[factura.estado];
   return (
     <li aria-label={`Factura #${factura.numero}`}>
       <Link
-        to={rutaFactura(factura.numero)}
-        state={estadoNavegacion}
+        to={rutaFactura(factura.numero, busqueda)}
         aria-label={`Ver factura #${factura.numero}`}
         className="flex min-h-12 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4 hover:border-borde-interactivo"
       >
@@ -119,7 +118,6 @@ function TarjetaFactura({ factura, estadoNavegacion }: PropiedadesTarjetaFactura
 export function PaginaFacturas() {
   useTituloDocumento('Facturas');
   const ubicacion = useLocation();
-  const estadoNavegacion: EstadoDesdeFacturas = { busquedaFacturas: ubicacion.search };
   const { parametros, actualizarParametro } = useFiltrosUrl();
   const estado = leerEstado(parametros.get(PARAMETRO_ESTADO));
   const filtroActivo =
@@ -188,11 +186,7 @@ export function PaginaFacturas() {
         <ul aria-label="Facturas" className="flex flex-col gap-3">
           {facturas.map(function (factura) {
             return (
-              <TarjetaFactura
-                key={factura.numero}
-                factura={factura}
-                estadoNavegacion={estadoNavegacion}
-              />
+              <TarjetaFactura key={factura.numero} factura={factura} busqueda={ubicacion.search} />
             );
           })}
         </ul>

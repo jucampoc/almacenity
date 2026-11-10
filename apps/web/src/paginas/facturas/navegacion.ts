@@ -1,17 +1,9 @@
-export interface EstadoDesdeFacturas {
-  busquedaFacturas: string;
-}
-
 export const RUTA_FACTURAS = '/facturas';
 
-export function rutaFactura(numero: number): string {
-  return `${RUTA_FACTURAS}/${numero}`;
+export function rutaFactura(numero: number, busqueda = ''): string {
+  return `${RUTA_FACTURAS}/${numero}${busqueda}`;
 }
 
-export function leerBusquedaFacturas(estado: unknown): string {
-  if (estado === null || typeof estado !== 'object') {
-    return '';
-  }
-  const busqueda = (estado as Record<string, unknown>).busquedaFacturas;
-  return typeof busqueda === 'string' && busqueda.startsWith('?') ? busqueda : '';
+export function rutaListado(busqueda = ''): string {
+  return `${RUTA_FACTURAS}${busqueda}`;
 }

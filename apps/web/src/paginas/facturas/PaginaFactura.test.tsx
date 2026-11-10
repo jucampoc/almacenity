@@ -239,6 +239,8 @@ describe('PaginaFactura', function () {
       const enrutador = renderizarComo(ENCARGADA, `/facturas${filtros}`);
       await usuario.click(await screen.findByRole('link', { name: 'Ver factura #8' }));
       await screen.findByRole('heading', { level: 1, name: 'Factura #8' });
+      expect(enrutador.state.location.search).toBe(filtros);
+      expect(enrutador.state.location.state).toBeNull();
 
       const volver = screen.getByRole('link', { name: 'Volver a facturas' });
       expect(volver).toHaveAttribute('href', `/facturas${filtros}`);
@@ -259,7 +261,60 @@ describe('PaginaFactura', function () {
       });
     });
 
-    it('al abrir el detalle directamente vuelve al listado sin filtros', async function () {
+    it('el enlace de cada tarjeta lleva los filtros en la query string', async function () {
+      listarSimulado.mockResolvedValue(crearPagina([crearResumen(8)]));
+      const filtros = '?estado=anulada&clienteId=4&desde=2026-10-01';
+
+      renderizarComo(ENCARGADA, `/facturas${filtros}`);
+
+      expect(await screen.findByRole('link', { name: 'Ver factura #8' })).toHaveAttribute(
+        'href',
+        `/facturas/8${filtros}`,
+      );
+    });
+
+    it('sin filtros el enlace de la tarjeta no agrega query string', async function () {
+      listarSimulado.mockResolvedValue(crearPagina([crearResumen(8)]));
+
+      renderizarComo(ENCARGADA, '/facturas');
+
+      expect(await screen.findByRole('link', { name: 'Ver factura #8' })).toHaveAttribute(
+        'href',
+        '/facturas/8',
+      );
+    });
+
+    it('abrir directamente un detalle con filtros permite volver al listado filtrado', async function () {
+      const usuario = userEvent.setup();
+      obtenerSimulado.mockResolvedValue(crearDetalle());
+      listarSimulado.mockResolvedValue(crearPagina([crearResumen(8)]));
+      const filtros = '?estado=pagada&hasta=2026-10-31&clienteId=4';
+      const enrutador = renderizarComo(ENCARGADA, `/facturas/8${filtros}`);
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Factura #8' }),
+      ).toBeInTheDocument();
+      expect(obtenerSimulado).toHaveBeenCalledWith(8);
+      const volver = screen.getByRole('link', { name: 'Volver a facturas' });
+      expect(volver).toHaveAttribute('href', `/facturas${filtros}`);
+
+      await usuario.click(volver);
+
+      await waitFor(function () {
+        expect(enrutador.state.location.pathname).toBe('/facturas');
+      });
+      expect(enrutador.state.location.search).toBe(filtros);
+      await waitFor(function () {
+        expect(listarSimulado).toHaveBeenLastCalledWith({
+          estado: 'pagada',
+          clienteId: 4,
+          hasta: '2026-10-31',
+          pagina: 1,
+        });
+      });
+    });
+
+    it('al abrir el detalle directamente sin filtros vuelve al listado sin filtros', async function () {
       obtenerSimulado.mockResolvedValue(crearDetalle());
 
       renderizarComo(ENCARGADA, '/facturas/8');

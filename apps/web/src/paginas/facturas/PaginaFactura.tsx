@@ -14,7 +14,7 @@ import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { ESTADOS_FACTURA_ETIQUETA, FORMAS_PAGO_ETIQUETA } from './estados';
-import { leerBusquedaFacturas, RUTA_FACTURAS } from './navegacion';
+import { RUTA_FACTURAS, rutaListado } from './navegacion';
 
 const ESTADO_NO_ENCONTRADO = 404;
 const PATRON_NUMERO = /^[1-9]\d*$/;
@@ -135,7 +135,7 @@ export function PaginaFactura() {
   const ubicacion = useLocation();
   const numeroFactura = leerNumero(numero);
   useTituloDocumento(`Factura #${numero ?? ''}`);
-  const rutaVolver = `${RUTA_FACTURAS}${leerBusquedaFacturas(ubicacion.state)}`;
+  const rutaVolver = rutaListado(ubicacion.search);
 
   const consulta = useQuery({
     queryKey: clavesVentas.factura(numeroFactura ?? 0),
