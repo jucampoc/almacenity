@@ -20,6 +20,7 @@ import {
   listarMisPedidos,
   listarPedidosPorEmpacar,
   obtenerClienteFactura,
+  obtenerFactura,
   obtenerMiPedido,
 } from './ventas';
 
@@ -204,6 +205,24 @@ describe('mis pedidos', function () {
     expect(clavesVentas.clienteFactura(4)).not.toEqual(clavesVentas.clienteFactura(5));
     expect(clavesVentas.clienteFactura(4).slice(0, 3)).not.toEqual(
       clavesVentas.clientesFacturas({}).slice(0, 3),
+    );
+  });
+
+  it('obtenerFactura consulta el detalle por número', async function () {
+    await obtenerFactura(8);
+
+    expect(solicitar).toHaveBeenCalledWith('/ventas/facturas/8');
+  });
+
+  it('la clave del detalle de factura cuelga del prefijo de facturas y distingue el número', function () {
+    expect(clavesVentas.factura(8)).toEqual(['ventas', 'facturas', 'detalle', 8]);
+    expect(clavesVentas.factura(8).slice(0, 2)).toEqual(clavesVentas.facturas);
+    expect(clavesVentas.factura(8)).not.toEqual(clavesVentas.factura(9));
+    expect(clavesVentas.factura(8).slice(0, 3)).not.toEqual(
+      clavesVentas.listaFacturas({}).slice(0, 3),
+    );
+    expect(clavesVentas.factura(4).slice(0, 3)).not.toEqual(
+      clavesVentas.clienteFactura(4).slice(0, 3),
     );
   });
 

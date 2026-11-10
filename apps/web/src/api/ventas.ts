@@ -4,6 +4,7 @@ import type {
   ClienteFiltroFacturas,
   ClienteResumen,
   DetallePedidoCliente,
+  DetalleFacturaInterna,
   DetallePedidoEmpleado,
   FiltroClientes,
   FiltroFacturas,
@@ -57,6 +58,9 @@ export const clavesVentas = {
   },
   clienteFactura: function (id: number) {
     return ['ventas', 'facturas', 'cliente', id] as const;
+  },
+  factura: function (numero: number) {
+    return ['ventas', 'facturas', 'detalle', numero] as const;
   },
   clientes: ['ventas', 'clientes'] as const,
   listaClientes: function (filtro: FiltroClientes) {
@@ -295,4 +299,8 @@ export function buscarClientesFacturas(
 
 export function obtenerClienteFactura(id: number): Promise<ClienteFiltroFacturas> {
   return solicitar<ClienteFiltroFacturas>(`${RUTA_FACTURAS}/clientes/${id}`);
+}
+
+export function obtenerFactura(numero: number): Promise<DetalleFacturaInterna> {
+  return solicitar<DetalleFacturaInterna>(`${RUTA_FACTURAS}/${numero}`);
 }
