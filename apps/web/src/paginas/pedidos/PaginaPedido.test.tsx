@@ -1,10 +1,23 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { DetallePedidoEmpleado, UsuarioSesion } from '@almacenity/tipos';
+import type {
+  DetalleFacturaInterna,
+  DetallePedidoEmpleado,
+  FacturaEmpleado,
+  PerfilUsuario,
+  UsuarioSesion,
+} from '@almacenity/tipos';
 import { listarCatalogo, listarVariantesCarrito } from '../../api/catalogo';
 import { ErrorApi } from '../../api/cliente';
 import { obtenerResumenAlertas } from '../../api/inventario';
-import { cancelarPedido, editarPedido, obtenerPedido } from '../../api/ventas';
+import {
+  cancelarPedido,
+  editarPedido,
+  facturarPedido,
+  obtenerFactura,
+  obtenerPedido,
+} from '../../api/ventas';
+import { crearPerfil } from '../../pruebas/sesion';
 import { crearPagina, renderizarComo } from '../../pruebas/catalogo';
 import { crearDetalle } from '../../pruebas/pedidos';
 import { formatearFechaHora } from '../../utilidades/fechas';
@@ -16,6 +29,8 @@ vi.mock('../../api/ventas', async function (importarOriginal) {
     obtenerPedido: vi.fn(),
     editarPedido: vi.fn(),
     cancelarPedido: vi.fn(),
+    facturarPedido: vi.fn(),
+    obtenerFactura: vi.fn(),
   };
 });
 
@@ -32,6 +47,8 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
 const obtenerSimulado = vi.mocked(obtenerPedido);
 const editarSimulado = vi.mocked(editarPedido);
 const cancelarSimulado = vi.mocked(cancelarPedido);
+const facturarSimulado = vi.mocked(facturarPedido);
+const obtenerFacturaSimulado = vi.mocked(obtenerFactura);
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 vi.mocked(listarCatalogo).mockResolvedValue(crearPagina([]));
 
@@ -69,7 +86,7 @@ function crearPedidoEmpleado(cambios: Partial<DetallePedidoEmpleado> = {}): Deta
   };
 }
 
-async function abrir(usuario: UsuarioSesion = DISTRIBUIDOR) {
+async function abrir(usuario: UsuarioSesion | PerfilUsuario = DISTRIBUIDOR) {
   renderizarComo(usuario, '/pedidos/12');
   return screen.findByRole('heading', { name: 'Pedido #12' });
 }
@@ -195,6 +212,258 @@ describe('PaginaPedido', function () {
 
     expect(await screen.findByRole('heading', { name: mensaje })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ir a pedidos' })).toHaveAttribute('href', '/pedidos');
+  });
+});
+
+describe('PaginaPedido: emisión de factura', function () {
+  const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño de prueba', rol: 'dueno' };
+  const FACTURA = { numero: 8 } as FacturaEmpleado;
+
+  function formulario() {
+    return screen.getByRole('form', { name: 'Emitir factura' });
+  }
+
+  async function abrirFormulario(usuario: UsuarioSesion | PerfilUsuario = ENCARGADA) {
+    const interaccion = userEvent.setup();
+    await abrir(usuario);
+    await interaccion.click(screen.getByRole('button', { name: 'Facturar pedido' }));
+    return interaccion;
+  }
+
+  beforeEach(function () {
+    obtenerSimulado.mockReset();
+    facturarSimulado.mockReset();
+    obtenerFacturaSimulado.mockReset();
+    obtenerSimulado.mockResolvedValue(crearPedidoEmpleado());
+    obtenerFacturaSimulado.mockResolvedValue({
+      numero: 8,
+      fecha: '2026-11-10T15:00:00.000Z',
+      formaPago: 'contado',
+      plazoDias: null,
+      fechaVencimiento: null,
+      total: 41800,
+      saldo: 41800,
+      estado: 'pendiente',
+      cliente: { id: 2, nombre: 'Tienda La Esquina' },
+      pedido: { numero: 12, estado: 'facturado' },
+      lineas: [],
+    } as DetalleFacturaInterna);
+  });
+
+  describe('visibilidad', function () {
+    it.each([
+      ['la encargada', ENCARGADA],
+      ['el dueño', DUENO],
+    ])('%s ve Facturar pedido en un pedido pendiente', async function (_caso, usuario) {
+      await abrir(usuario);
+
+      expect(screen.getByRole('button', { name: 'Facturar pedido' })).toBeInTheDocument();
+    });
+
+    it('sin facturas.emitir no aparece', async function () {
+      await abrir(DISTRIBUIDOR);
+
+      expect(screen.queryByRole('button', { name: 'Facturar pedido' })).not.toBeInTheDocument();
+    });
+
+    it('una encargada sin facturas.emitir no lo ve', async function () {
+      const perfil = crearPerfil(ENCARGADA);
+      await abrir({
+        ...perfil,
+        permisos: perfil.permisos.filter(function (permiso) {
+          return permiso !== 'facturas.emitir';
+        }),
+      });
+
+      expect(screen.queryByRole('button', { name: 'Facturar pedido' })).not.toBeInTheDocument();
+    });
+
+    it('un pedido que no está pendiente no ofrece facturar', async function () {
+      obtenerSimulado.mockResolvedValue(crearPedidoEmpleado({ estado: 'facturado' }));
+
+      await abrir(ENCARGADA);
+
+      expect(screen.queryByRole('button', { name: 'Facturar pedido' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('opciones de pago', function () {
+    it('Contado viene elegido y no pide plazo', async function () {
+      await abrirFormulario();
+
+      expect(within(formulario()).getByRole('radio', { name: 'Contado' })).toBeChecked();
+      expect(within(formulario()).getByRole('radio', { name: 'Financiado' })).not.toBeChecked();
+      expect(within(formulario()).queryByLabelText('Plazo en días')).not.toBeInTheDocument();
+    });
+
+    it('Financiado pide el plazo y volver a Contado lo oculta', async function () {
+      const interaccion = await abrirFormulario();
+
+      await interaccion.click(within(formulario()).getByRole('radio', { name: 'Financiado' }));
+      expect(within(formulario()).getByLabelText('Plazo en días')).toBeInTheDocument();
+
+      await interaccion.click(within(formulario()).getByRole('radio', { name: 'Contado' }));
+      expect(within(formulario()).queryByLabelText('Plazo en días')).not.toBeInTheDocument();
+    });
+
+    it.each(['', '0', '366', '1.5', 'treinta'])(
+      'con el plazo inválido "%s" avisa junto al campo y no envía',
+      async function (plazo) {
+        const interaccion = await abrirFormulario();
+        await interaccion.click(within(formulario()).getByRole('radio', { name: 'Financiado' }));
+        if (plazo) {
+          await interaccion.type(within(formulario()).getByLabelText('Plazo en días'), plazo);
+        }
+
+        await interaccion.click(
+          within(formulario()).getByRole('button', { name: 'Emitir factura' }),
+        );
+
+        const campo = within(formulario()).getByLabelText('Plazo en días');
+        expect(campo).toHaveAttribute('aria-invalid', 'true');
+        expect(campo).toHaveAccessibleDescription(
+          expect.stringContaining('Escribe un plazo entero de días entre 1 y 365') as string,
+        );
+        expect(facturarSimulado).not.toHaveBeenCalled();
+      },
+    );
+
+    it('Cancelar cierra el formulario sin emitir', async function () {
+      const interaccion = await abrirFormulario();
+
+      await interaccion.click(within(formulario()).getByRole('button', { name: 'Cancelar' }));
+
+      expect(screen.queryByRole('form', { name: 'Emitir factura' })).not.toBeInTheDocument();
+      expect(facturarSimulado).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('éxito', function () {
+    it('de contado envía la forma de pago y la versión, sin plazo, y abre la factura creada', async function () {
+      facturarSimulado.mockResolvedValue(FACTURA);
+      const interaccion = await abrirFormulario();
+
+      await interaccion.click(within(formulario()).getByRole('button', { name: 'Emitir factura' }));
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Factura #8' }),
+      ).toBeInTheDocument();
+      expect(facturarSimulado).toHaveBeenCalledWith(12, {
+        formaPago: 'contado',
+        versionEsperada: VERSION,
+      });
+      expect(obtenerFacturaSimulado).toHaveBeenCalledWith(8);
+    });
+
+    it('financiada envía el plazo en días', async function () {
+      facturarSimulado.mockResolvedValue(FACTURA);
+      const interaccion = await abrirFormulario();
+      await interaccion.click(within(formulario()).getByRole('radio', { name: 'Financiado' }));
+      await interaccion.type(within(formulario()).getByLabelText('Plazo en días'), ' 30 ');
+
+      await interaccion.click(within(formulario()).getByRole('button', { name: 'Emitir factura' }));
+
+      await screen.findByRole('heading', { level: 1, name: 'Factura #8' });
+      expect(facturarSimulado).toHaveBeenCalledWith(12, {
+        formaPago: 'financiado',
+        plazoDias: 30,
+        versionEsperada: VERSION,
+      });
+    });
+
+    it('mientras emite no se puede enviar dos veces', async function () {
+      let responder: (factura: FacturaEmpleado) => void = function () {};
+      facturarSimulado.mockReturnValue(
+        new Promise(function (resolver) {
+          responder = resolver;
+        }),
+      );
+      const interaccion = await abrirFormulario();
+
+      await interaccion.dblClick(
+        within(formulario()).getByRole('button', { name: 'Emitir factura' }),
+      );
+
+      expect(within(formulario()).getByRole('button', { name: 'Emitiendo…' })).toBeDisabled();
+      expect(facturarSimulado).toHaveBeenCalledTimes(1);
+      responder(FACTURA);
+      await screen.findByRole('heading', { level: 1, name: 'Factura #8' });
+    });
+
+    it('sin facturas.ver actualiza el pedido y avisa la factura emitida sin salir', async function () {
+      facturarSimulado.mockResolvedValue(FACTURA);
+      const perfil = crearPerfil(ENCARGADA);
+      const sinVer = {
+        ...perfil,
+        permisos: perfil.permisos.filter(function (permiso) {
+          return permiso !== 'facturas.ver';
+        }),
+      };
+      const interaccion = await abrirFormulario(sinVer);
+      obtenerSimulado.mockResolvedValue(crearPedidoEmpleado({ estado: 'facturado' }));
+
+      await interaccion.click(within(formulario()).getByRole('button', { name: 'Emitir factura' }));
+
+      expect(await screen.findByText('Factura #8 emitida')).toBeInTheDocument();
+      await waitFor(function () {
+        expect(screen.queryByRole('button', { name: 'Facturar pedido' })).not.toBeInTheDocument();
+      });
+      expect(obtenerSimulado).toHaveBeenCalledTimes(2);
+      expect(screen.getByText('Este pedido ya no se puede modificar.')).toBeInTheDocument();
+      expect(obtenerFacturaSimulado).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('errores 409', function () {
+    it('si la versión cambió muestra el pedido actualizado y avisa, sin salir', async function () {
+      const actualizado = crearPedidoEmpleado({
+        version: '2026-10-13T16:00:00.000Z',
+        total: 99000,
+      });
+      facturarSimulado.mockRejectedValue(
+        new ErrorApi(409, ['El pedido cambió'], { pedido: actualizado }),
+      );
+      const interaccion = await abrirFormulario();
+
+      await interaccion.click(within(formulario()).getByRole('button', { name: 'Emitir factura' }));
+
+      expect(await screen.findByText('El pedido cambió mientras lo editabas.')).toBeInTheDocument();
+      expect(screen.queryByRole('form', { name: 'Emitir factura' })).not.toBeInTheDocument();
+      expect(
+        within(screen.getByRole('region', { name: 'Productos del pedido' })).getByText('$ 99.000'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Pedido #12' })).toBeInTheDocument();
+    });
+
+    it('si el pedido ya fue facturado o cambió de estado avisa y recarga el pedido', async function () {
+      facturarSimulado.mockRejectedValue(
+        new ErrorApi(409, ['Este pedido ya fue facturado'], { factura: FACTURA }),
+      );
+      const interaccion = await abrirFormulario();
+      obtenerSimulado.mockResolvedValue(crearPedidoEmpleado({ estado: 'facturado' }));
+
+      await interaccion.click(within(formulario()).getByRole('button', { name: 'Emitir factura' }));
+
+      expect(await screen.findByText('Este pedido ya fue facturado')).toBeInTheDocument();
+      await waitFor(function () {
+        expect(screen.getByText('Este pedido ya no se puede modificar.')).toBeInTheDocument();
+      });
+      expect(screen.queryByRole('form', { name: 'Emitir factura' })).not.toBeInTheDocument();
+    });
+
+    it('otro error se muestra en el formulario y permite reintentar', async function () {
+      facturarSimulado.mockRejectedValueOnce(new ErrorApi(500, ['Falló el servidor']));
+      facturarSimulado.mockResolvedValue(FACTURA);
+      const interaccion = await abrirFormulario();
+
+      await interaccion.click(within(formulario()).getByRole('button', { name: 'Emitir factura' }));
+
+      expect(await within(formulario()).findByRole('alert')).toHaveTextContent('Falló el servidor');
+      await interaccion.click(within(formulario()).getByRole('button', { name: 'Emitir factura' }));
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Factura #8' }),
+      ).toBeInTheDocument();
+    });
   });
 });
 

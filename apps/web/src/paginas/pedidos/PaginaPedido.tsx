@@ -1,9 +1,17 @@
-import type { DetallePedidoEmpleado } from '@almacenity/tipos';
-import { useQuery } from '@tanstack/react-query';
+import type { DetallePedidoEmpleado, FacturaEmpleado } from '@almacenity/tipos';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { ArrowLeft, CircleAlert, CircleX, PackageX, Pencil, type LucideIcon } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
-import { cancelarPedido, clavesVentas, editarPedido, obtenerPedido } from '../../api/ventas';
+import {
+  cancelarPedido,
+  clavesVentas,
+  editarPedido,
+  invalidarListasVentas,
+  obtenerPedido,
+} from '../../api/ventas';
+import { AvisoExito } from '../../componentes/AvisoExito';
 import { nombreLineaCarrito } from '../../carrito/lineas';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
@@ -18,9 +26,12 @@ import { ConfirmarCancelacion } from '../../componentes/pedidos/ConfirmarCancela
 import { DatosCliente } from '../../componentes/pedidos/DatosCliente';
 import { FormularioEdicionPedido } from '../../componentes/pedidos/FormularioEdicionPedido';
 import { useGestionPedido } from '../../pedidos/useGestionPedido';
+import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { formatearFecha, formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { rutaFactura } from '../facturas/navegacion';
+import { EmisionFactura } from './EmisionFactura';
 import { RUTA_PEDIDOS } from './navegacion';
 
 const ESTADO_SIN_PERMISO = 403;
@@ -98,8 +109,23 @@ function Cancelacion({ pedido }: { pedido: DetallePedidoEmpleado }) {
 }
 
 function FichaPedido({ pedido }: { pedido: DetallePedidoEmpleado }) {
+  const clienteConsultas = useQueryClient();
+  const navegar = useNavigate();
   const gestion = useGestionPedido<DetallePedidoEmpleado>(clavesVentas.pedido(pedido.numero));
+  const puedeEmitir = useTienePermiso('facturas.emitir');
+  const puedeVerFacturas = useTienePermiso('facturas.ver');
+  const [facturaEmitida, asignarFacturaEmitida] = useState<number | null>(null);
   const pendiente = pedido.estado === 'pendiente';
+
+  function alEmitir(factura: FacturaEmpleado) {
+    void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.pedido(pedido.numero) });
+    void invalidarListasVentas(clienteConsultas);
+    if (puedeVerFacturas) {
+      navegar(rutaFactura(factura.numero));
+    } else {
+      asignarFacturaEmitida(factura.numero);
+    }
+  }
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -114,6 +140,7 @@ function FichaPedido({ pedido }: { pedido: DetallePedidoEmpleado }) {
           Creado por {pedido.creadoPor.nombre}
         </span>
       </div>
+      {facturaEmitida !== null && <AvisoExito mensaje={`Factura #${facturaEmitida} emitida`} />}
       <AvisoGestionPedido aviso={gestion.aviso} />
       <ErroresApi error={gestion.error} />
       <section
@@ -137,6 +164,14 @@ function FichaPedido({ pedido }: { pedido: DetallePedidoEmpleado }) {
       ) : (
         <>
           <Lineas pedido={pedido} />
+          {pendiente && puedeEmitir && (
+            <EmisionFactura
+              pedido={pedido}
+              alEmitir={alEmitir}
+              alConflictoVersion={gestion.alConflictoVersion}
+              alConflictoEstado={gestion.alConflictoEstado}
+            />
+          )}
           {pendiente ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               <button type="button" onClick={gestion.editar} className={CLASES_BOTON_SECUNDARIO}>
