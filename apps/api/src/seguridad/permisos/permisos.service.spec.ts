@@ -77,6 +77,26 @@ describe('PermisosService', function () {
       ).toEqual(['desarrollador', 'dueno', 'encargada']);
     });
 
+    it('incluye facturas.anular en el grupo Facturas con sus roles por defecto', function () {
+      const catalogo = servicio.obtenerCatalogo();
+      const codigos = catalogo.map(function (permiso) {
+        return permiso.codigo;
+      });
+
+      expect(
+        catalogo.find(function (permiso) {
+          return permiso.codigo === 'facturas.anular';
+        }),
+      ).toEqual({
+        codigo: 'facturas.anular',
+        nombre: 'Anular facturas',
+        grupo: 'Facturas',
+        exclusivoDe: null,
+        rolesPorDefecto: ['desarrollador', 'dueno', 'encargada'],
+      });
+      expect(codigos.indexOf('facturas.anular')).toBe(codigos.indexOf('facturas.ver') + 1);
+    });
+
     it('marca los exclusivos según la definición y deja null en los demás', function () {
       const exclusivos = servicio
         .obtenerCatalogo()

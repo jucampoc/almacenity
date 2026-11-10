@@ -496,6 +496,35 @@ describe('Permisos (e2e)', function () {
       ).toBe('desarrollador');
     });
 
+    it('el catálogo incluye facturas.anular para el desarrollador, el dueño y la encargada', async function () {
+      const respuesta = await llamar('get', RUTA_CATALOGO, tokenDesarrollador).expect(200);
+
+      expect(
+        (respuesta.body as CatalogoPermisos).find(function (permiso) {
+          return permiso.codigo === 'facturas.anular';
+        }),
+      ).toEqual({
+        codigo: 'facturas.anular',
+        nombre: 'Anular facturas',
+        grupo: 'Facturas',
+        exclusivoDe: null,
+        rolesPorDefecto: ['desarrollador', 'dueno', 'encargada'],
+      });
+    });
+
+    it('el perfil del dueño, la encargada y el desarrollador trae facturas.anular; el de los demás no', async function () {
+      const conPermiso = [tokenDuenoSemilla, tokenEncargada, tokenDesarrollador];
+      const sinPermiso = [tokenEmpacador, tokenDistribuidor, tokenCliente];
+      for (const token of conPermiso) {
+        const perfil = await llamar('get', '/api/seguridad/perfil', token).expect(200);
+        expect((perfil.body as PerfilUsuario).permisos).toContain('facturas.anular');
+      }
+      for (const token of sinPermiso) {
+        const perfil = await llamar('get', '/api/seguridad/perfil', token).expect(200);
+        expect((perfil.body as PerfilUsuario).permisos).not.toContain('facturas.anular');
+      }
+    });
+
     it('el desarrollador ve los permisos de un usuario con sus ajustes y quién los asignó', async function () {
       await ajustar(idEmpacadorPrueba, 'costos.ver', 'concedido');
       await ajustar(idEmpacadorPrueba, 'ubicaciones.gestionar', 'quitado');

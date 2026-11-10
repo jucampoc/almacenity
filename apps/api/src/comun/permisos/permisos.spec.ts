@@ -83,6 +83,28 @@ describe('calcularPermisosEfectivos', function () {
     }
   });
 
+  it('facturas.anular viene por defecto solo para el desarrollador, el dueño y la encargada', function () {
+    expect(
+      ROLES.filter(function (rol: Rol) {
+        return calcularPermisosEfectivos(rol, []).includes('facturas.anular');
+      }),
+    ).toEqual(['desarrollador', 'dueno', 'encargada']);
+    expect(PERMISOS_POR_ROL.dueno).toContain('facturas.anular');
+    expect(PERMISOS_POR_ROL.encargada).toContain('facturas.anular');
+  });
+
+  it('facturas.anular no es exclusivo: se puede conceder y quitar', function () {
+    expect(
+      calcularPermisosEfectivos('empacador', [{ permiso: 'facturas.anular', tipo: 'concedido' }]),
+    ).toContain('facturas.anular');
+    expect(
+      calcularPermisosEfectivos('dueno', [{ permiso: 'facturas.anular', tipo: 'quitado' }]),
+    ).not.toContain('facturas.anular');
+    expect(
+      calcularPermisosEfectivos('desarrollador', [{ permiso: 'facturas.anular', tipo: 'quitado' }]),
+    ).toContain('facturas.anular');
+  });
+
   it('ignora códigos que no están en el catálogo', function () {
     expect(
       calcularPermisosEfectivos('cliente', [{ permiso: 'inventado.todo', tipo: 'concedido' }]),
