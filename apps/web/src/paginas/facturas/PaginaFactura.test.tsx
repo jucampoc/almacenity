@@ -98,7 +98,12 @@ describe('PaginaFactura', function () {
       ).toBeInTheDocument();
       expect(document.title).toBe('Factura #8 · Almacenity');
       expect(obtenerSimulado).toHaveBeenCalledWith(8);
-      expect(screen.getByText('Pendiente')).toBeInTheDocument();
+      expect(
+        within(
+          screen.getByRole('heading', { level: 1, name: 'Factura #8' })
+            .parentElement as HTMLElement,
+        ).getByText('Pendiente'),
+      ).toBeInTheDocument();
       const datos = normalizar(
         screen.getByRole('region', { name: 'Datos de la factura' }).textContent,
       );
@@ -381,20 +386,81 @@ describe('PaginaFactura', function () {
       expect(screen.queryByRole('button', { name: 'Imprimir' })).not.toBeInTheDocument();
     });
 
-    it('la tabla para papel tiene cantidad, producto, variante, código, precio y subtotal en COP', async function () {
+    function tabla() {
+      return screen.getByRole('table', { name: 'Factura para imprimir' });
+    }
+
+    function filasEncabezado() {
+      return within(tabla()).getAllByRole('rowgroup')[0].querySelectorAll('tr');
+    }
+
+    it('la tabla para papel solo se muestra al imprimir y la lista de pantalla se oculta', async function () {
       await abrir();
 
-      const tabla = screen.getByRole('table', { name: 'Líneas para imprimir' });
-      expect(tabla.className).toContain('print:table');
-      expect(tabla.className).toContain('hidden');
+      expect(tabla().className).toContain('hidden');
+      expect(tabla().className).toContain('print:table');
+      expect(screen.getByRole('list', { name: 'Líneas de la factura' }).className).toContain(
+        'print:hidden',
+      );
+    });
+
+    it('el encabezado repetible está en el thead con la identificación y los títulos de columnas', async function () {
+      await abrir();
+
+      const thead = tabla().querySelector('thead') as HTMLElement;
+      expect(thead).not.toBeNull();
+      expect(thead.className).toContain('table-header-group');
+      const filas = filasEncabezado();
+      expect(filas).toHaveLength(2);
+      expect(filas[0]).toHaveAccessibleName('Encabezado de la factura');
+      expect(filas[1]).toHaveAccessibleName('Columnas de productos');
+      expect(filas[0].parentElement).toBe(thead);
+      expect(filas[1].parentElement).toBe(thead);
+    });
+
+    it('la fila de identificación ocupa todo el ancho con factura, estado, cliente, fecha y pedido', async function () {
+      await abrir();
+
+      const identificacion = within(tabla()).getByRole('row', { name: 'Encabezado de la factura' });
+      const celda = within(identificacion).getByRole('columnheader');
+      expect(celda).toHaveAttribute('colspan', '6');
+      const texto = normalizar(celda.textContent);
+      expect(texto).toContain('Factura #8');
+      expect(texto).toContain('Pendiente');
+      expect(texto).toContain('Cliente: Tienda La Esquina');
+      expect(texto).toContain(`Fecha: ${normalizar(formatearFecha('2026-11-01T15:00:00.000Z'))}`);
+      expect(texto).toContain('Pedido #15');
+      expect(texto).not.toMatch(/teléfono|dirección|NIT/i);
+    });
+
+    it('los títulos de columnas se repiten con el encabezado', async function () {
+      await abrir();
+
+      const columnas = within(tabla()).getByRole('row', { name: 'Columnas de productos' });
       expect(
-        within(tabla)
+        within(columnas)
           .getAllByRole('columnheader')
           .map(function (celda) {
-            return celda.textContent;
+            return [celda.textContent, celda.getAttribute('scope')];
           }),
-      ).toEqual(['Cant.', 'Producto', 'Variante', 'Código', 'Precio unitario', 'Subtotal']);
-      const filas = within(tabla).getAllByRole('row').slice(1);
+      ).toEqual([
+        ['Cant.', 'col'],
+        ['Producto', 'col'],
+        ['Variante', 'col'],
+        ['Código', 'col'],
+        ['Precio unitario', 'col'],
+        ['Subtotal', 'col'],
+      ]);
+    });
+
+    it('las líneas van en el cuerpo de la tabla, en COP y sin partirse entre páginas', async function () {
+      await abrir();
+
+      const cuerpo = tabla().querySelector('tbody') as HTMLElement;
+      const filas = within(cuerpo).getAllByRole('row');
+      for (const fila of filas) {
+        expect(fila.className).toContain('break-inside-avoid');
+      }
       expect(
         filas.map(function (fila) {
           return within(fila)
@@ -422,15 +488,40 @@ describe('PaginaFactura', function () {
         ],
       ]);
       expect(normalizar(formatearPesos(63800))).toBe('$ 63.800');
-      expect(screen.getByRole('list', { name: 'Líneas de la factura' }).className).toContain(
+    });
+
+    it('en papel no se duplica la identificación fuera del encabezado repetible', async function () {
+      await abrir();
+
+      expect(
+        (screen.getByRole('heading', { level: 1, name: 'Factura #8' }).parentElement as HTMLElement)
+          .className,
+      ).toContain('print:hidden');
+      expect(screen.getByRole('region', { name: 'Datos de la factura' }).className).toContain(
         'print:hidden',
       );
+      expect(screen.getByRole('heading', { name: 'Productos' }).className).toContain(
+        'print:hidden',
+      );
+    });
+
+    it('forma de pago, plazo y vencimiento se imprimen una vez al final', async function () {
+      await abrir();
+
+      const condiciones = screen.getByText(/^Forma de pago: Financiado/);
+      expect(condiciones.className).toContain('print:block');
+      expect(normalizar(condiciones.textContent)).toBe(
+        `Forma de pago: Financiado · Plazo: 30 días · Vencimiento: ${normalizar(
+          formatearFecha('2026-12-01T15:00:00.000Z'),
+        )}`,
+      );
+      expect(tabla().contains(condiciones)).toBe(false);
     });
 
     it('en papel indica que los importes están en COP, sin advertencias adicionales', async function () {
       await abrir();
 
-      const nota = screen.getByText('Importes en pesos colombianos (COP).');
+      const nota = screen.getByText('');
       expect(nota.className).toContain('print:block');
       expect(screen.getByRole('main').textContent).not.toMatch(
         /documento interno|no reemplaza|factura electrónica/i,
@@ -443,16 +534,21 @@ describe('PaginaFactura', function () {
       expect(screen.getByRole('link', { name: 'Volver a facturas' }).className).toContain(
         'print:hidden',
       );
-      expect(screen.getByRole('button', { name: 'Imprimir' }).className).toContain('print:hidden');
+      expect(
+        (screen.getByRole('button', { name: 'Imprimir' }).parentElement as HTMLElement).className,
+      ).toContain('print:hidden');
     });
 
-    it('identifica claramente una factura anulada', async function () {
+    it('identifica claramente una factura anulada en pantalla y en cada página impresa', async function () {
       await abrir({ estado: 'anulada', pedido: { numero: 15, estado: 'cancelado' } });
 
       const marca = screen.getByRole('note');
       expect(marca).toHaveTextContent('Factura anulada');
       expect(marca.className).toContain('uppercase');
-      expect(screen.getByRole('button', { name: 'Imprimir' })).toBeInTheDocument();
+      const identificacion = within(tabla()).getByRole('row', { name: 'Encabezado de la factura' });
+      const enEncabezado = within(identificacion).getByText('Factura anulada');
+      expect(enEncabezado.className).toContain('uppercase');
+      expect(enEncabezado.className).toContain('text-error-texto');
     });
 
     it('una factura vigente no lleva la marca de anulada', async function () {

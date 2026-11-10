@@ -55,24 +55,62 @@ function imprimir() {
   window.print();
 }
 
-function TablaImpresion({ lineas }: { lineas: LineaFacturaDetalle[] }) {
+function EncabezadoImpresion({ factura }: { factura: DetalleFacturaInterna }) {
+  const anulada = factura.estado === 'anulada';
+  return (
+    <tr aria-label="Encabezado de la factura" className="border-b-2 border-texto text-left">
+      <th colSpan={6} scope="colgroup" className="pb-2 font-normal">
+        <div className="flex items-baseline justify-between gap-4">
+          <span className="text-subtitulo font-bold">Factura #{factura.numero}</span>
+          <span
+            className={
+              anulada ? 'font-bold tracking-wide text-error-texto uppercase' : 'font-semibold'
+            }
+          >
+            {anulada ? 'Factura anulada' : ESTADOS_FACTURA_ETIQUETA[factura.estado].etiqueta}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-x-6">
+          <span>Cliente: {factura.cliente.nombre}</span>
+          <span>Fecha: {formatearFecha(factura.fecha)}</span>
+          <span>Pedido #{factura.pedido.numero}</span>
+        </div>
+      </th>
+    </tr>
+  );
+}
+
+function TablaImpresion({ factura }: { factura: DetalleFacturaInterna }) {
   return (
     <table
-      aria-label="Líneas para imprimir"
+      aria-label="Factura para imprimir"
       className="hidden w-full text-cuerpo-pequeno print:table"
     >
-      <thead>
-        <tr className="border-b border-texto text-left">
-          <th className="py-1 pr-2 font-semibold">Cant.</th>
-          <th className="py-1 pr-2 font-semibold">Producto</th>
-          <th className="py-1 pr-2 font-semibold">Variante</th>
-          <th className="py-1 pr-2 font-semibold">Código</th>
-          <th className="py-1 pr-2 text-right font-semibold">Precio unitario</th>
-          <th className="py-1 text-right font-semibold">Subtotal</th>
+      <thead className="table-header-group">
+        <EncabezadoImpresion factura={factura} />
+        <tr aria-label="Columnas de productos" className="border-b border-texto text-left">
+          <th scope="col" className="py-1 pr-2 font-semibold">
+            Cant.
+          </th>
+          <th scope="col" className="py-1 pr-2 font-semibold">
+            Producto
+          </th>
+          <th scope="col" className="py-1 pr-2 font-semibold">
+            Variante
+          </th>
+          <th scope="col" className="py-1 pr-2 font-semibold">
+            Código
+          </th>
+          <th scope="col" className="py-1 pr-2 text-right font-semibold">
+            Precio unitario
+          </th>
+          <th scope="col" className="py-1 text-right font-semibold">
+            Subtotal
+          </th>
         </tr>
       </thead>
       <tbody>
-        {lineas.map(function (linea) {
+        {factura.lineas.map(function (linea) {
           return (
             <tr key={linea.varianteId} className="break-inside-avoid border-b border-borde">
               <td className="py-1 pr-2 tabular-nums">{linea.cantidad}</td>
@@ -121,14 +159,10 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
   const estado = ESTADOS_FACTURA_ETIQUETA[factura.estado];
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 print:hidden">
         <h1 className="text-titulo font-bold text-texto">Factura #{factura.numero}</h1>
         <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
-        <button
-          type="button"
-          onClick={imprimir}
-          className={`${CLASES_BOTON_SECUNDARIO} ml-auto print:hidden`}
-        >
+        <button type="button" onClick={imprimir} className={`${CLASES_BOTON_SECUNDARIO} ml-auto`}>
           <Printer size={TAMANO_ICONO.control} aria-hidden="true" />
           Imprimir
         </button>
@@ -136,12 +170,12 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
       {factura.estado === 'anulada' && (
         <p
           role="note"
-          className="rounded-md border-2 border-error bg-error-suave p-3 text-center text-subtitulo font-bold tracking-wide text-error-texto uppercase print:bg-superficie"
+          className="rounded-md border-2 border-error bg-error-suave p-3 text-center text-subtitulo font-bold tracking-wide text-error-texto uppercase print:hidden"
         >
           Factura anulada
         </p>
       )}
-      <section aria-label="Datos de la factura" className={CLASES_SECCION}>
+      <section aria-label="Datos de la factura" className={`${CLASES_SECCION} print:hidden`}>
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-cuerpo">
           <Dato etiqueta="Cliente">{factura.cliente.nombre}</Dato>
           <Dato etiqueta="Pedido">
@@ -159,7 +193,10 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
         </dl>
       </section>
       <section aria-labelledby="titulo-lineas" className={CLASES_SECCION}>
-        <h2 id="titulo-lineas" className="text-cuerpo-destacado font-semibold text-texto">
+        <h2
+          id="titulo-lineas"
+          className="text-cuerpo-destacado font-semibold text-texto print:hidden"
+        >
           Productos
         </h2>
         <ul aria-label="Líneas de la factura" className="divide-y divide-borde print:hidden">
@@ -167,7 +204,7 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
             return <LineaFactura key={linea.varianteId} linea={linea} />;
           })}
         </ul>
-        <TablaImpresion lineas={factura.lineas} />
+        <TablaImpresion factura={factura} />
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-borde pt-3">
           <dt className="text-texto">Total</dt>
           <dd className="text-right text-texto tabular-nums">{formatearPesos(factura.total)}</dd>
@@ -177,6 +214,11 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
           </dd>
         </dl>
       </section>
+      <p className="hidden text-cuerpo-pequeno text-texto print:block">
+        Forma de pago: {FORMAS_PAGO_ETIQUETA[factura.formaPago]} · Plazo:{' '}
+        {describirPlazo(factura.plazoDias)} · Vencimiento:{' '}
+        {factura.fechaVencimiento ? formatearFecha(factura.fechaVencimiento) : 'No aplica'}
+      </p>
       <p className="hidden text-cuerpo-pequeno text-texto-suave print:block">
         Importes en pesos colombianos (COP).
       </p>
