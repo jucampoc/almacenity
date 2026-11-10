@@ -1,8 +1,9 @@
 import { ESTADOS_FACTURA, type EstadoFactura, type ResumenFacturaListado } from '@almacenity/tipos';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { Link, useLocation } from 'react-router';
 import { clavesVentas, listarFacturas } from '../../api/ventas';
-import { Etiqueta, type VarianteEtiqueta } from '../../componentes/Etiqueta';
+import { Etiqueta } from '../../componentes/Etiqueta';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import {
   CLASES_BOTON_SECUNDARIO,
@@ -14,13 +15,9 @@ import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { ESTADOS_FACTURA_ETIQUETA } from './estados';
+import { rutaFactura, type EstadoDesdeFacturas } from './navegacion';
 import { SelectorClienteFactura } from './SelectorClienteFactura';
-
-const ESTADOS: Record<EstadoFactura, { etiqueta: string; variante: VarianteEtiqueta }> = {
-  pendiente: { etiqueta: 'Pendiente', variante: 'advertencia' },
-  pagada: { etiqueta: 'Pagada', variante: 'exito' },
-  anulada: { etiqueta: 'Anulada', variante: 'neutra' },
-};
 
 const PARAMETRO_ESTADO = 'estado';
 const PARAMETRO_DESDE = 'desde';
@@ -77,39 +74,52 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
-function TarjetaFactura({ factura }: { factura: ResumenFacturaListado }) {
-  const estado = ESTADOS[factura.estado];
+interface PropiedadesTarjetaFactura {
+  factura: ResumenFacturaListado;
+  estadoNavegacion: EstadoDesdeFacturas;
+}
+
+function TarjetaFactura({ factura, estadoNavegacion }: PropiedadesTarjetaFactura) {
+  const estado = ESTADOS_FACTURA_ETIQUETA[factura.estado];
   return (
-    <li
-      aria-label={`Factura #${factura.numero}`}
-      className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-cuerpo-destacado font-semibold text-texto">
-          Factura #{factura.numero}
-        </h2>
-        <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
-      </div>
-      <p className="break-words text-texto">{factura.cliente.nombre}</p>
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-cuerpo-pequeno">
-        <Dato etiqueta="Pedido" valor={`Pedido #${factura.pedido.numero}`} />
-        <Dato etiqueta="Fecha" valor={formatearFecha(factura.fecha)} />
-        <Dato
-          etiqueta="Vencimiento"
-          valor={factura.fechaVencimiento ? formatearFecha(factura.fechaVencimiento) : 'No aplica'}
-        />
-        <Dato etiqueta="Total" valor={formatearPesos(factura.total)} />
-        <dt className="font-semibold text-texto">Saldo</dt>
-        <dd className="text-right font-bold text-texto tabular-nums">
-          {formatearPesos(factura.saldo)}
-        </dd>
-      </dl>
+    <li aria-label={`Factura #${factura.numero}`}>
+      <Link
+        to={rutaFactura(factura.numero)}
+        state={estadoNavegacion}
+        aria-label={`Ver factura #${factura.numero}`}
+        className="flex min-h-12 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4 hover:border-borde-interactivo"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-cuerpo-destacado font-semibold text-texto">
+            Factura #{factura.numero}
+          </h2>
+          <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+        </div>
+        <p className="break-words text-texto">{factura.cliente.nombre}</p>
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-cuerpo-pequeno">
+          <Dato etiqueta="Pedido" valor={`Pedido #${factura.pedido.numero}`} />
+          <Dato etiqueta="Fecha" valor={formatearFecha(factura.fecha)} />
+          <Dato
+            etiqueta="Vencimiento"
+            valor={
+              factura.fechaVencimiento ? formatearFecha(factura.fechaVencimiento) : 'No aplica'
+            }
+          />
+          <Dato etiqueta="Total" valor={formatearPesos(factura.total)} />
+          <dt className="font-semibold text-texto">Saldo</dt>
+          <dd className="text-right font-bold text-texto tabular-nums">
+            {formatearPesos(factura.saldo)}
+          </dd>
+        </dl>
+      </Link>
     </li>
   );
 }
 
 export function PaginaFacturas() {
   useTituloDocumento('Facturas');
+  const ubicacion = useLocation();
+  const estadoNavegacion: EstadoDesdeFacturas = { busquedaFacturas: ubicacion.search };
   const { parametros, actualizarParametro } = useFiltrosUrl();
   const estado = leerEstado(parametros.get(PARAMETRO_ESTADO));
   const filtroActivo =
@@ -177,7 +187,13 @@ export function PaginaFacturas() {
         <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
         <ul aria-label="Facturas" className="flex flex-col gap-3">
           {facturas.map(function (factura) {
-            return <TarjetaFactura key={factura.numero} factura={factura} />;
+            return (
+              <TarjetaFactura
+                key={factura.numero}
+                factura={factura}
+                estadoNavegacion={estadoNavegacion}
+              />
+            );
           })}
         </ul>
         {consulta.isFetchNextPageError ? (

@@ -22,6 +22,7 @@ import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
 import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
 import { PaginaCategorias } from '../paginas/categorias/PaginaCategorias';
 import { PaginaEmpaque } from '../paginas/empaque/PaginaEmpaque';
+import { PaginaFactura } from '../paginas/facturas/PaginaFactura';
 import { PaginaFacturas } from '../paginas/facturas/PaginaFacturas';
 import { PaginaMovimientos } from '../paginas/movimientos/PaginaMovimientos';
 import { PaginaMiPedido } from '../paginas/pedidos/PaginaMiPedido';
@@ -150,7 +151,10 @@ export const SECCIONES: Seccion[] = [
     etiqueta: 'Facturas',
     icono: FileText,
     permisos: ['facturas.ver'],
-    paginas: [{ elemento: createElement(PaginaFacturas) }],
+    paginas: [
+      { elemento: createElement(PaginaFacturas) },
+      { ruta: ':numero', elemento: createElement(PaginaFactura) },
+    ],
   },
   {
     ruta: '/devoluciones',

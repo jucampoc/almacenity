@@ -1,0 +1,285 @@
+import type {
+  DetalleFacturaInterna,
+  PaginaFacturas as Pagina,
+  ResumenFacturaListado,
+} from '@almacenity/tipos';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ErrorApi } from '../../api/cliente';
+import { listarFacturas, obtenerFactura } from '../../api/ventas';
+import { renderizarComo } from '../../pruebas/catalogo';
+import { formatearFecha } from '../../utilidades/fechas';
+import { formatearPesos } from '../../utilidades/formato';
+
+vi.mock('../../api/ventas', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/ventas')>();
+  return { ...original, listarFacturas: vi.fn(), obtenerFactura: vi.fn() };
+});
+
+const obtenerSimulado = vi.mocked(obtenerFactura);
+const listarSimulado = vi.mocked(listarFacturas);
+const ENCARGADA = { id: 2, nombre: 'Encargada', rol: 'encargada' as const };
+
+function crearDetalle(cambios: Partial<DetalleFacturaInterna> = {}): DetalleFacturaInterna {
+  return {
+    numero: 8,
+    fecha: '2026-11-01T15:00:00.000Z',
+    formaPago: 'financiado',
+    plazoDias: 30,
+    fechaVencimiento: '2026-12-01T15:00:00.000Z',
+    total: 63800,
+    saldo: 40000,
+    estado: 'pendiente',
+    cliente: { id: 4, nombre: 'Tienda La Esquina' },
+    pedido: { numero: 15, estado: 'facturado' },
+    lineas: [
+      {
+        varianteId: 10,
+        codigo: 'P-007',
+        producto: 'Toalla de baño',
+        variante: 'Azul',
+        codigoVariante: 'T-AZ',
+        cantidad: 2,
+        precioUnitario: 22000,
+        subtotal: 44000,
+      },
+      {
+        varianteId: 11,
+        codigo: 'P-001',
+        producto: 'Escoba plástica',
+        variante: null,
+        codigoVariante: null,
+        cantidad: 2,
+        precioUnitario: 9900,
+        subtotal: 19800,
+      },
+    ],
+    ...cambios,
+  };
+}
+
+function crearResumen(numero: number): ResumenFacturaListado {
+  return {
+    numero,
+    fecha: '2026-11-01T15:00:00.000Z',
+    formaPago: 'contado',
+    plazoDias: null,
+    fechaVencimiento: null,
+    total: 9900,
+    saldo: 9900,
+    estado: 'pendiente',
+    cliente: { id: 4, nombre: 'Tienda La Esquina' },
+    pedido: { numero: 15 },
+  };
+}
+
+function crearPagina(facturas: ResumenFacturaListado[]): Pagina {
+  return { facturas, total: facturas.length, pagina: 1, porPagina: 20, totalPaginas: 1 };
+}
+
+function normalizar(texto: string | null): string {
+  return (texto ?? '').replace(/\s/g, ' ');
+}
+
+describe('PaginaFactura', function () {
+  beforeEach(function () {
+    obtenerSimulado.mockReset();
+    listarSimulado.mockReset();
+  });
+
+  describe('contenido', function () {
+    it('muestra estado, cliente, pedido, fechas, forma de pago, plazo, líneas, total y saldo', async function () {
+      obtenerSimulado.mockResolvedValue(crearDetalle());
+
+      renderizarComo(ENCARGADA, '/facturas/8');
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Factura #8' }),
+      ).toBeInTheDocument();
+      expect(document.title).toBe('Factura #8 · Almacenity');
+      expect(obtenerSimulado).toHaveBeenCalledWith(8);
+      expect(screen.getByText('Pendiente')).toBeInTheDocument();
+      const datos = normalizar(
+        screen.getByRole('region', { name: 'Datos de la factura' }).textContent,
+      );
+      expect(datos).toContain('ClienteTienda La Esquina');
+      expect(datos).toContain('PedidoPedido #15');
+      expect(datos).toContain('Facturado');
+      expect(datos).toContain(`Fecha${normalizar(formatearFecha('2026-11-01T15:00:00.000Z'))}`);
+      expect(datos).toContain('Forma de pagoFinanciado');
+      expect(datos).toContain('Plazo30 días');
+      expect(datos).toContain(
+        `Vencimiento${normalizar(formatearFecha('2026-12-01T15:00:00.000Z'))}`,
+      );
+
+      const [conVariante, sinVariante] = within(
+        screen.getByRole('list', { name: 'Líneas de la factura' }),
+      ).getAllByRole('listitem');
+      const primera = normalizar(conVariante.textContent);
+      expect(primera).toContain('2 ×');
+      expect(primera).toContain('Toalla de baño');
+      expect(primera).toContain('Azul');
+      expect(primera).toContain('P-007 · T-AZ');
+      expect(primera).toContain(`${normalizar(formatearPesos(22000))} c/u`);
+      expect(primera).toContain(normalizar(formatearPesos(44000)));
+      const segunda = normalizar(sinVariante.textContent);
+      expect(segunda).toContain('Escoba plástica');
+      expect(segunda).not.toContain('P-001 ·');
+      expect(segunda).toContain(normalizar(formatearPesos(19800)));
+
+      const pagina = normalizar(document.body.textContent);
+      expect(pagina).toContain(`Total${normalizar(formatearPesos(63800))}`);
+      expect(pagina).toContain(`Saldo${normalizar(formatearPesos(40000))}`);
+    });
+
+    it('una factura de contado indica que plazo y vencimiento no aplican', async function () {
+      obtenerSimulado.mockResolvedValue(
+        crearDetalle({ formaPago: 'contado', plazoDias: null, fechaVencimiento: null }),
+      );
+
+      renderizarComo(ENCARGADA, '/facturas/8');
+
+      const datos = await screen.findByRole('region', { name: 'Datos de la factura' });
+      const texto = normalizar(datos.textContent);
+      expect(texto).toContain('Forma de pagoContado');
+      expect(texto).toContain('PlazoNo aplica');
+      expect(texto).toContain('VencimientoNo aplica');
+    });
+
+    it('no muestra teléfono, dirección, costos ni datos fiscales', async function () {
+      obtenerSimulado.mockResolvedValue(crearDetalle());
+
+      renderizarComo(ENCARGADA, '/facturas/8');
+
+      await screen.findByRole('heading', { level: 1, name: 'Factura #8' });
+      expect(screen.getByRole('main').textContent).not.toMatch(
+        /\b(teléfono|dirección|costos?|NIT|CUFE|DIAN|IVA|impuestos?)\b/i,
+      );
+    });
+  });
+
+  describe('estados', function () {
+    it('muestra la carga mientras consulta', function () {
+      obtenerSimulado.mockReturnValue(
+        new Promise(function () {
+          return undefined;
+        }),
+      );
+
+      renderizarComo(ENCARGADA, '/facturas/8');
+
+      expect(screen.getByRole('status')).toHaveTextContent('Cargando la factura…');
+    });
+
+    it('muestra el error y Reintentar vuelve a consultar', async function () {
+      const usuario = userEvent.setup();
+      obtenerSimulado.mockRejectedValueOnce(new ErrorApi(500, ['Falló la consulta']));
+      obtenerSimulado.mockResolvedValue(crearDetalle());
+      renderizarComo(ENCARGADA, '/facturas/8');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Falló la consulta');
+      await usuario.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Factura #8' }),
+      ).toBeInTheDocument();
+      expect(obtenerSimulado).toHaveBeenCalledTimes(2);
+    });
+
+    it('una factura inexistente muestra el aviso y el acceso al listado', async function () {
+      obtenerSimulado.mockRejectedValue(new ErrorApi(404, ['La factura no existe']));
+
+      renderizarComo(ENCARGADA, '/facturas/99');
+
+      expect(
+        await screen.findByRole('heading', { name: 'No encontramos esta factura' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Ir a facturas' })).toHaveAttribute(
+        'href',
+        '/facturas',
+      );
+      expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+    });
+
+    it.each(['abc', '0', '1.5', '2e3'])(
+      'un número inválido %s se trata como inexistente sin consultar',
+      async function (numero) {
+        renderizarComo(ENCARGADA, `/facturas/${numero}`);
+
+        expect(
+          await screen.findByRole('heading', { name: 'No encontramos esta factura' }),
+        ).toBeInTheDocument();
+        expect(obtenerSimulado).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  describe('navegación', function () {
+    it('desde una tarjeta del listado se abre su detalle', async function () {
+      const usuario = userEvent.setup();
+      listarSimulado.mockResolvedValue(crearPagina([crearResumen(8), crearResumen(9)]));
+      obtenerSimulado.mockResolvedValue(crearDetalle());
+      const enrutador = renderizarComo(ENCARGADA, '/facturas');
+
+      const enlace = await screen.findByRole('link', { name: 'Ver factura #8' });
+      expect(enlace).toHaveAttribute('href', '/facturas/8');
+      await usuario.click(enlace);
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Factura #8' }),
+      ).toBeInTheDocument();
+      expect(enrutador.state.location.pathname).toBe('/facturas/8');
+    });
+
+    it('Volver a facturas conserva los filtros de la URL', async function () {
+      const usuario = userEvent.setup();
+      listarSimulado.mockResolvedValue(crearPagina([crearResumen(8)]));
+      obtenerSimulado.mockResolvedValue(crearDetalle());
+      const filtros = '?estado=pagada&desde=2026-10-01&hasta=2026-10-31&clienteId=4';
+      const enrutador = renderizarComo(ENCARGADA, `/facturas${filtros}`);
+      await usuario.click(await screen.findByRole('link', { name: 'Ver factura #8' }));
+      await screen.findByRole('heading', { level: 1, name: 'Factura #8' });
+
+      const volver = screen.getByRole('link', { name: 'Volver a facturas' });
+      expect(volver).toHaveAttribute('href', `/facturas${filtros}`);
+      await usuario.click(volver);
+
+      await waitFor(function () {
+        expect(enrutador.state.location.pathname).toBe('/facturas');
+      });
+      expect(enrutador.state.location.search).toBe(filtros);
+      await waitFor(function () {
+        expect(listarSimulado).toHaveBeenLastCalledWith({
+          estado: 'pagada',
+          clienteId: 4,
+          desde: '2026-10-01',
+          hasta: '2026-10-31',
+          pagina: 1,
+        });
+      });
+    });
+
+    it('al abrir el detalle directamente vuelve al listado sin filtros', async function () {
+      obtenerSimulado.mockResolvedValue(crearDetalle());
+
+      renderizarComo(ENCARGADA, '/facturas/8');
+
+      expect(await screen.findByRole('link', { name: 'Volver a facturas' })).toHaveAttribute(
+        'href',
+        '/facturas',
+      );
+    });
+
+    it('sin facturas.ver el detalle termina en /sin-permiso sin consultar', async function () {
+      const enrutador = renderizarComo(
+        { id: 3, nombre: 'Empacador', rol: 'empacador' as const },
+        '/facturas/8',
+      );
+
+      await waitFor(function () {
+        expect(enrutador.state.location.pathname).toBe('/sin-permiso');
+      });
+      expect(obtenerSimulado).not.toHaveBeenCalled();
+    });
+  });
+});
