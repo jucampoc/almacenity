@@ -178,7 +178,7 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
         </dl>
       </section>
       <p className="hidden text-cuerpo-pequeno text-texto-suave print:block">
-        Importes en pesos colombianos (COP). Documento interno: no reemplaza la factura electrónica.
+        Importes en pesos colombianos (COP).
       </p>
     </>
   );

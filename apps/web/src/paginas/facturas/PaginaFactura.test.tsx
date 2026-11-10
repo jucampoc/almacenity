@@ -427,12 +427,14 @@ describe('PaginaFactura', function () {
       );
     });
 
-    it('en papel indica que los importes están en COP y que es un documento interno', async function () {
+    it('en papel indica que los importes están en COP, sin advertencias adicionales', async function () {
       await abrir();
 
-      const nota = screen.getByText(/Importes en pesos colombianos \(COP\)/);
+      const nota = screen.getByText('Importes en pesos colombianos (COP).');
       expect(nota.className).toContain('print:block');
-      expect(nota).toHaveTextContent('Documento interno: no reemplaza la factura electrónica.');
+      expect(screen.getByRole('main').textContent).not.toMatch(
+        /documento interno|no reemplaza|factura electrónica/i,
+      );
     });
 
     it('oculta al imprimir el enlace de volver y el botón Imprimir', async function () {
