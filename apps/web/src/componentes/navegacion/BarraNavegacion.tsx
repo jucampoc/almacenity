@@ -32,7 +32,7 @@ export function BarraNavegacion({ enBarra, enMas }: PropiedadesBarraNavegacion) 
   return (
     <>
       {masAbierto && (
-        <div id={ID_PANEL_MAS} className="fixed inset-0 z-40 lg:hidden">
+        <div id={ID_PANEL_MAS} className="fixed inset-0 z-40 lg:hidden print:hidden!">
           <button
             type="button"
             aria-label="Cerrar más secciones"
@@ -49,7 +49,7 @@ export function BarraNavegacion({ enBarra, enMas }: PropiedadesBarraNavegacion) 
       )}
       <nav
         aria-label="Secciones"
-        className="fixed inset-x-0 bottom-0 z-50 flex h-16 border-t border-borde bg-superficie shadow-flotante lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 flex h-16 border-t border-borde bg-superficie shadow-flotante lg:hidden print:hidden!"
       >
         {enBarra.map(function (seccion) {
           const Icono = seccion.icono;

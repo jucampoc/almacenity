@@ -132,3 +132,14 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+
+  body {
+    background: var(--color-superficie);
+  }
+}

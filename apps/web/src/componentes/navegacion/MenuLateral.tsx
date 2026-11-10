@@ -45,7 +45,7 @@ interface PropiedadesMenuLateral {
 
 export function MenuLateral({ secciones, nombre, rol, alSalir }: PropiedadesMenuLateral) {
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-borde bg-superficie lg:flex">
+    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-borde bg-superficie lg:flex print:hidden!">
       <div className="px-5 py-4">
         <span className="text-subtitulo text-texto">Almacenity</span>
       </div>

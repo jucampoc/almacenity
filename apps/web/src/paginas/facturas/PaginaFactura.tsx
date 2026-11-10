@@ -1,13 +1,16 @@
 import type { DetalleFacturaInterna, LineaFacturaDetalle } from '@almacenity/tipos';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, FileX } from 'lucide-react';
+import { ArrowLeft, FileX, Printer } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
 import { clavesVentas, obtenerFactura } from '../../api/ventas';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
+import {
+  CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_SECUNDARIO,
+} from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
@@ -20,8 +23,9 @@ const ESTADO_NO_ENCONTRADO = 404;
 const PATRON_NUMERO = /^[1-9]\d*$/;
 const MAXIMO_NUMERO = 2147483647;
 const CLASES_ENLACE_VOLVER =
-  'inline-flex min-h-12 items-center gap-2 self-start rounded-sm px-2 -ml-2 text-boton text-texto-primario hover:underline';
-const CLASES_SECCION = 'flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4';
+  'inline-flex min-h-12 items-center gap-2 self-start rounded-sm px-2 -ml-2 text-boton text-texto-primario hover:underline print:hidden';
+const CLASES_SECCION =
+  'flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4 print:rounded-none print:border-0 print:p-0';
 
 function leerNumero(valor: string | undefined): number | null {
   if (!valor || !PATRON_NUMERO.test(valor)) {
@@ -44,6 +48,48 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
       <dt className="text-texto-suave">{etiqueta}</dt>
       <dd className="text-right break-words text-texto">{children}</dd>
     </>
+  );
+}
+
+function imprimir() {
+  window.print();
+}
+
+function TablaImpresion({ lineas }: { lineas: LineaFacturaDetalle[] }) {
+  return (
+    <table
+      aria-label="Líneas para imprimir"
+      className="hidden w-full text-cuerpo-pequeno print:table"
+    >
+      <thead>
+        <tr className="border-b border-texto text-left">
+          <th className="py-1 pr-2 font-semibold">Cant.</th>
+          <th className="py-1 pr-2 font-semibold">Producto</th>
+          <th className="py-1 pr-2 font-semibold">Variante</th>
+          <th className="py-1 pr-2 font-semibold">Código</th>
+          <th className="py-1 pr-2 text-right font-semibold">Precio unitario</th>
+          <th className="py-1 text-right font-semibold">Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        {lineas.map(function (linea) {
+          return (
+            <tr key={linea.varianteId} className="break-inside-avoid border-b border-borde">
+              <td className="py-1 pr-2 tabular-nums">{linea.cantidad}</td>
+              <td className="py-1 pr-2">{linea.producto}</td>
+              <td className="py-1 pr-2">{linea.variante ?? '—'}</td>
+              <td className="py-1 pr-2">
+                {linea.codigoVariante ? `${linea.codigo} · ${linea.codigoVariante}` : linea.codigo}
+              </td>
+              <td className="py-1 pr-2 text-right tabular-nums">
+                {formatearPesos(linea.precioUnitario)}
+              </td>
+              <td className="py-1 text-right tabular-nums">{formatearPesos(linea.subtotal)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
@@ -78,7 +124,23 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-titulo font-bold text-texto">Factura #{factura.numero}</h1>
         <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+        <button
+          type="button"
+          onClick={imprimir}
+          className={`${CLASES_BOTON_SECUNDARIO} ml-auto print:hidden`}
+        >
+          <Printer size={TAMANO_ICONO.control} aria-hidden="true" />
+          Imprimir
+        </button>
       </div>
+      {factura.estado === 'anulada' && (
+        <p
+          role="note"
+          className="rounded-md border-2 border-error bg-error-suave p-3 text-center text-subtitulo font-bold tracking-wide text-error-texto uppercase print:bg-superficie"
+        >
+          Factura anulada
+        </p>
+      )}
       <section aria-label="Datos de la factura" className={CLASES_SECCION}>
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-cuerpo">
           <Dato etiqueta="Cliente">{factura.cliente.nombre}</Dato>
@@ -100,11 +162,12 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
         <h2 id="titulo-lineas" className="text-cuerpo-destacado font-semibold text-texto">
           Productos
         </h2>
-        <ul aria-label="Líneas de la factura" className="divide-y divide-borde">
+        <ul aria-label="Líneas de la factura" className="divide-y divide-borde print:hidden">
           {factura.lineas.map(function (linea) {
             return <LineaFactura key={linea.varianteId} linea={linea} />;
           })}
         </ul>
+        <TablaImpresion lineas={factura.lineas} />
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-borde pt-3">
           <dt className="text-texto">Total</dt>
           <dd className="text-right text-texto tabular-nums">{formatearPesos(factura.total)}</dd>
@@ -114,6 +177,9 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
           </dd>
         </dl>
       </section>
+      <p className="hidden text-cuerpo-pequeno text-texto-suave print:block">
+        Importes en pesos colombianos (COP). Documento interno: no reemplaza la factura electrónica.
+      </p>
     </>
   );
 }
@@ -174,7 +240,7 @@ export function PaginaFactura() {
   }
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex max-w-3xl flex-col gap-4 print:max-w-none">
       <Link to={rutaVolver} className={CLASES_ENLACE_VOLVER}>
         <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
         Volver a facturas

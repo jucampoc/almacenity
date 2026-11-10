@@ -337,4 +337,127 @@ describe('PaginaFactura', function () {
       expect(obtenerSimulado).not.toHaveBeenCalled();
     });
   });
+
+  describe('impresión', function () {
+    async function abrir(cambios: Partial<DetalleFacturaInterna> = {}) {
+      obtenerSimulado.mockResolvedValue(crearDetalle(cambios));
+      renderizarComo(ENCARGADA, '/facturas/8?estado=pagada');
+      await screen.findByRole('heading', { level: 1, name: 'Factura #8' });
+    }
+
+    afterEach(function () {
+      vi.restoreAllMocks();
+    });
+
+    it('Imprimir abre el diálogo de impresión del navegador', async function () {
+      const usuario = userEvent.setup();
+      const imprimir = vi.spyOn(window, 'print').mockImplementation(function () {
+        return undefined;
+      });
+      await abrir();
+
+      await usuario.click(screen.getByRole('button', { name: 'Imprimir' }));
+
+      expect(imprimir).toHaveBeenCalledTimes(1);
+    });
+
+    it('solo ofrece Imprimir cuando la factura cargó', async function () {
+      obtenerSimulado.mockReturnValue(
+        new Promise(function () {
+          return undefined;
+        }),
+      );
+      renderizarComo(ENCARGADA, '/facturas/8');
+
+      expect(screen.getByRole('status')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Imprimir' })).not.toBeInTheDocument();
+    });
+
+    it('no ofrece Imprimir para una factura inexistente', async function () {
+      obtenerSimulado.mockRejectedValue(new ErrorApi(404, ['La factura no existe']));
+      renderizarComo(ENCARGADA, '/facturas/99');
+
+      await screen.findByRole('heading', { name: 'No encontramos esta factura' });
+      expect(screen.queryByRole('button', { name: 'Imprimir' })).not.toBeInTheDocument();
+    });
+
+    it('la tabla para papel tiene cantidad, producto, variante, código, precio y subtotal en COP', async function () {
+      await abrir();
+
+      const tabla = screen.getByRole('table', { name: 'Líneas para imprimir' });
+      expect(tabla.className).toContain('print:table');
+      expect(tabla.className).toContain('hidden');
+      expect(
+        within(tabla)
+          .getAllByRole('columnheader')
+          .map(function (celda) {
+            return celda.textContent;
+          }),
+      ).toEqual(['Cant.', 'Producto', 'Variante', 'Código', 'Precio unitario', 'Subtotal']);
+      const filas = within(tabla).getAllByRole('row').slice(1);
+      expect(
+        filas.map(function (fila) {
+          return within(fila)
+            .getAllByRole('cell')
+            .map(function (celda) {
+              return normalizar(celda.textContent);
+            });
+        }),
+      ).toEqual([
+        [
+          '2',
+          'Toalla de baño',
+          'Azul',
+          'P-007 · T-AZ',
+          normalizar(formatearPesos(22000)),
+          normalizar(formatearPesos(44000)),
+        ],
+        [
+          '2',
+          'Escoba plástica',
+          '—',
+          'P-001',
+          normalizar(formatearPesos(9900)),
+          normalizar(formatearPesos(19800)),
+        ],
+      ]);
+      expect(normalizar(formatearPesos(63800))).toBe('$ 63.800');
+      expect(screen.getByRole('list', { name: 'Líneas de la factura' }).className).toContain(
+        'print:hidden',
+      );
+    });
+
+    it('en papel indica que los importes están en COP y que es un documento interno', async function () {
+      await abrir();
+
+      const nota = screen.getByText(/Importes en pesos colombianos \(COP\)/);
+      expect(nota.className).toContain('print:block');
+      expect(nota).toHaveTextContent('Documento interno: no reemplaza la factura electrónica.');
+    });
+
+    it('oculta al imprimir el enlace de volver y el botón Imprimir', async function () {
+      await abrir();
+
+      expect(screen.getByRole('link', { name: 'Volver a facturas' }).className).toContain(
+        'print:hidden',
+      );
+      expect(screen.getByRole('button', { name: 'Imprimir' }).className).toContain('print:hidden');
+    });
+
+    it('identifica claramente una factura anulada', async function () {
+      await abrir({ estado: 'anulada', pedido: { numero: 15, estado: 'cancelado' } });
+
+      const marca = screen.getByRole('note');
+      expect(marca).toHaveTextContent('Factura anulada');
+      expect(marca.className).toContain('uppercase');
+      expect(screen.getByRole('button', { name: 'Imprimir' })).toBeInTheDocument();
+    });
+
+    it('una factura vigente no lleva la marca de anulada', async function () {
+      await abrir();
+
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+      expect(screen.queryByText('Factura anulada')).not.toBeInTheDocument();
+    });
+  });
 });

@@ -25,7 +25,7 @@ export function DisenoAplicacion() {
     <div className="flex min-h-dvh bg-fondo">
       <MenuLateral secciones={secciones} nombre={nombre} rol={rol} alSalir={salir} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b border-borde bg-superficie px-4 lg:hidden">
+        <header className="sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b border-borde bg-superficie px-4 lg:hidden print:hidden!">
           <span className="flex-1 text-subtitulo text-texto">Almacenity</span>
           <div className="hidden text-right sm:block">
             <p className="text-cuerpo-pequeno text-texto">{nombre}</p>
@@ -36,7 +36,7 @@ export function DisenoAplicacion() {
             Salir
           </button>
         </header>
-        <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:pb-6">
+        <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:pb-6 print:p-0">
           <Outlet />
         </main>
       </div>

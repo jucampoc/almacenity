@@ -135,4 +135,14 @@ describe('DisenoAplicacion', function () {
 
     expect(cerrarSesion).toHaveBeenCalledTimes(1);
   });
+
+  it('oculta al imprimir el menú lateral, el encabezado y la barra inferior', function () {
+    renderizar(crearSesion({ usuario: ENCARGADA }));
+
+    const navegaciones = screen.getAllByRole('navigation', { name: 'Secciones' });
+    expect(navegaciones[0].closest('aside')?.className).toContain('print:hidden!');
+    expect(navegaciones[1].className).toContain('print:hidden!');
+    expect(screen.getByRole('banner').className).toContain('print:hidden!');
+    expect(screen.getByRole('main').className).toContain('print:p-0');
+  });
 });
