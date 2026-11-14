@@ -1,5 +1,5 @@
-import type { ResumenPedidoEmpleado } from '@almacenity/tipos';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { ESTADOS_PEDIDO, type EstadoPedido, type ResumenPedidoEmpleado } from '@almacenity/tipos';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, CircleAlert, Plus, Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -15,14 +15,19 @@ import {
 } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
-import { ESTADOS_PEDIDO_INTERNOS } from '../../pedidos/estados';
+import { ESTADOS_PEDIDO_INTERNOS, esEstadoPedido } from '../../pedidos/estados';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
-import { rutaPedido } from './navegacion';
+import { PARAMETRO_ESTADO, rutaPedido } from './navegacion';
 
 const PATRON_NUMERO = /^\d+$/;
+const CLASES_FILTRO =
+  'min-h-12 shrink-0 rounded-full border-[1.5px] px-4 text-cuerpo-pequeno whitespace-nowrap';
+const CLASES_FILTRO_ACTIVO = `${CLASES_FILTRO} border-primario-hover bg-primario-suave font-semibold text-on-primario-suave`;
+const CLASES_FILTRO_INACTIVO = `${CLASES_FILTRO} border-borde-interactivo bg-superficie font-medium text-texto`;
 
 function describirTotal(total: number): string {
   return total === 1 ? '1 pedido' : `${total} pedidos`;
@@ -70,11 +75,53 @@ function TarjetaPedido({ pedido }: { pedido: ResumenPedidoEmpleado }) {
   );
 }
 
-function ListadoPedidos() {
+interface PropiedadesFiltroEstado {
+  estado: EstadoPedido | undefined;
+  alCambiar: (estado: EstadoPedido | undefined) => void;
+}
+
+function FiltroEstado({ estado, alCambiar }: PropiedadesFiltroEstado) {
+  return (
+    <div
+      role="group"
+      aria-label="Filtrar por estado"
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
+    >
+      <button
+        type="button"
+        aria-pressed={estado === undefined}
+        onClick={function () {
+          alCambiar(undefined);
+        }}
+        className={estado === undefined ? CLASES_FILTRO_ACTIVO : CLASES_FILTRO_INACTIVO}
+      >
+        Todos
+      </button>
+      {ESTADOS_PEDIDO.map(function (opcion) {
+        const seleccionado = opcion === estado;
+        return (
+          <button
+            key={opcion}
+            type="button"
+            aria-pressed={seleccionado}
+            onClick={function () {
+              alCambiar(opcion);
+            }}
+            className={seleccionado ? CLASES_FILTRO_ACTIVO : CLASES_FILTRO_INACTIVO}
+          >
+            {ESTADOS_PEDIDO_INTERNOS[opcion].etiqueta}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ListadoPedidos({ estado, alCambiar }: PropiedadesFiltroEstado) {
   const consulta = useInfiniteQuery({
-    queryKey: clavesVentas.listaPedidosEmpleado({}),
+    queryKey: clavesVentas.listaPedidosEmpleado({ estado }),
     queryFn: function ({ pageParam }) {
-      return listarPedidosEmpleado({ pagina: pageParam });
+      return listarPedidosEmpleado({ estado, pagina: pageParam });
     },
     initialPageParam: 1,
     getNextPageParam: function (ultima) {
@@ -105,7 +152,24 @@ function ListadoPedidos() {
     );
   }
   if (pedidos.length === 0) {
-    return <EstadoVacio mensaje="Aún no hay pedidos" />;
+    return estado ? (
+      <EstadoVacio
+        mensaje={`No hay pedidos con estado ${ESTADOS_PEDIDO_INTERNOS[estado].etiqueta}`}
+        accion={
+          <button
+            type="button"
+            onClick={function () {
+              alCambiar(undefined);
+            }}
+            className={CLASES_BOTON_SECUNDARIO}
+          >
+            Ver todos los pedidos
+          </button>
+        }
+      />
+    ) : (
+      <EstadoVacio mensaje="Aún no hay pedidos" />
+    );
   }
   return (
     <>
@@ -145,8 +209,23 @@ export function PaginaPedidos() {
   const navegar = useNavigate();
   const verTodos = useTienePermiso('pedidos.ver_todos');
   const verPropios = useTienePermiso('pedidos.ver_propios');
+  const clienteConsultas = useQueryClient();
+  const { parametros, actualizarParametro } = useFiltrosUrl();
+  const valorEstado = parametros.get(PARAMETRO_ESTADO);
+  const estado = esEstadoPedido(valorEstado) ? valorEstado : undefined;
   const [numero, asignarNumero] = useState('');
   const [error, asignarError] = useState('');
+
+  function cambiarEstado(nuevo: EstadoPedido | undefined) {
+    if (nuevo === estado) {
+      return;
+    }
+    clienteConsultas.removeQueries({
+      queryKey: clavesVentas.listaPedidosEmpleado({ estado: nuevo }),
+      exact: true,
+    });
+    actualizarParametro(PARAMETRO_ESTADO, nuevo ?? '');
+  }
 
   function ir(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -198,7 +277,12 @@ export function PaginaPedidos() {
           </p>
         )}
       </form>
-      {(verTodos || verPropios) && <ListadoPedidos />}
+      {(verTodos || verPropios) && (
+        <>
+          <FiltroEstado estado={estado} alCambiar={cambiarEstado} />
+          <ListadoPedidos estado={estado} alCambiar={cambiarEstado} />
+        </>
+      )}
     </div>
   );
 }

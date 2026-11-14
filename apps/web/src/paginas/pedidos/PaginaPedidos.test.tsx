@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
   PaginaPedidosEmpleado,
@@ -250,6 +250,182 @@ describe('PaginaPedidos: sin permiso de consulta', function () {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Pedidos' })).not.toBeInTheDocument();
     expect(screen.queryByText('Aún no hay pedidos')).not.toBeInTheDocument();
+    expect(listarSimulado).not.toHaveBeenCalled();
+  });
+});
+
+describe('PaginaPedidos: filtro por estado', function () {
+  const ETIQUETAS = [
+    'Todos',
+    'Pendiente',
+    'Facturado',
+    'Empacado',
+    'En reparto',
+    'Entregado',
+    'Cancelado',
+  ];
+
+  beforeEach(function () {
+    listarSimulado.mockReset();
+    listarSimulado.mockResolvedValue(crearPagina([PRIMERO, SEGUNDO]));
+  });
+
+  function grupo() {
+    return screen.getByRole('group', { name: 'Filtrar por estado' });
+  }
+
+  function opcion(nombre: string) {
+    return within(grupo()).getByRole('button', { name: nombre });
+  }
+
+  function seleccionadas() {
+    return within(grupo())
+      .getAllByRole('button')
+      .filter(function (boton) {
+        return boton.getAttribute('aria-pressed') === 'true';
+      })
+      .map(function (boton) {
+        return boton.textContent;
+      });
+  }
+
+  it('ofrece Todos y los seis estados con las etiquetas internas, con Todos activo por defecto', async function () {
+    renderizarComo(ENCARGADA, '/pedidos');
+    await screen.findByRole('list', { name: 'Pedidos' });
+
+    expect(
+      within(grupo())
+        .getAllByRole('button')
+        .map(function (boton) {
+          return boton.textContent;
+        }),
+    ).toEqual(ETIQUETAS);
+    expect(seleccionadas()).toEqual(['Todos']);
+    expect(listarSimulado).toHaveBeenCalledWith({ estado: undefined, pagina: 1 });
+  });
+
+  it('lee el estado de ?estado= y consulta con él', async function () {
+    renderizarComo(ENCARGADA, '/pedidos?estado=en_reparto');
+    await screen.findByRole('list', { name: 'Pedidos' });
+
+    expect(seleccionadas()).toEqual(['En reparto']);
+    expect(listarSimulado).toHaveBeenCalledTimes(1);
+    expect(listarSimulado).toHaveBeenCalledWith({ estado: 'en_reparto', pagina: 1 });
+  });
+
+  it.each(['abierto', 'PENDIENTE', ''])(
+    'un estado desconocido (%p) se trata como Todos',
+    async function (valor) {
+      renderizarComo(ENCARGADA, `/pedidos?estado=${valor}`);
+      await screen.findByRole('list', { name: 'Pedidos' });
+
+      expect(seleccionadas()).toEqual(['Todos']);
+      expect(listarSimulado).toHaveBeenCalledTimes(1);
+      expect(listarSimulado).toHaveBeenCalledWith({ estado: undefined, pagina: 1 });
+    },
+  );
+
+  it('seleccionar un estado actualiza la URL y consulta la página 1 de ese estado', async function () {
+    const usuario = userEvent.setup();
+    const enrutador = renderizarComo(ENCARGADA, '/pedidos');
+    await screen.findByRole('list', { name: 'Pedidos' });
+
+    await usuario.click(opcion('Cancelado'));
+
+    expect(enrutador.state.location.search).toBe('?estado=cancelado');
+    expect(seleccionadas()).toEqual(['Cancelado']);
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenLastCalledWith({ estado: 'cancelado', pagina: 1 });
+    });
+
+    await usuario.click(opcion('Todos'));
+
+    expect(enrutador.state.location.search).toBe('');
+    expect(seleccionadas()).toEqual(['Todos']);
+  });
+
+  it('al cambiar el filtro la lista reinicia en la página 1, también al volver a uno ya paginado', async function () {
+    const usuario = userEvent.setup();
+    paginado(function () {
+      return Promise.resolve(
+        crearPagina([SEGUNDO], { pagina: 2, total: 2, porPagina: 1, totalPaginas: 2 }),
+      );
+    });
+    renderizarComo(ENCARGADA, '/pedidos');
+    await screen.findByRole('link', { name: /^Pedido #15,/ });
+    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await screen.findByRole('link', { name: /^Pedido #9,/ });
+
+    await usuario.click(opcion('Pendiente'));
+
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenLastCalledWith({ estado: 'pendiente', pagina: 1 });
+    });
+    await waitFor(function () {
+      expect(screen.queryByRole('link', { name: /^Pedido #9,/ })).not.toBeInTheDocument();
+    });
+    expect(tarjeta(15)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cargar más' })).toBeInTheDocument();
+
+    listarSimulado.mockClear();
+    await usuario.click(opcion('Todos'));
+
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenCalledWith({ estado: undefined, pagina: 1 });
+    });
+    expect(listarSimulado).not.toHaveBeenCalledWith({ estado: undefined, pagina: 2 });
+    await screen.findByRole('link', { name: /^Pedido #15,/ });
+    expect(screen.queryByRole('link', { name: /^Pedido #9,/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cargar más' })).toBeInTheDocument();
+  });
+
+  it('"Cargar más" conserva el estado filtrado', async function () {
+    const usuario = userEvent.setup();
+    paginado(function () {
+      return Promise.resolve(
+        crearPagina([SEGUNDO], { pagina: 2, total: 2, porPagina: 1, totalPaginas: 2 }),
+      );
+    });
+    const enrutador = renderizarComo(ENCARGADA, '/pedidos?estado=facturado');
+    await screen.findByRole('link', { name: /^Pedido #15,/ });
+
+    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+
+    await screen.findByRole('link', { name: /^Pedido #9,/ });
+    expect(
+      listarSimulado.mock.calls.map(function (llamada) {
+        return llamada[0];
+      }),
+    ).toEqual([
+      { estado: 'facturado', pagina: 1 },
+      { estado: 'facturado', pagina: 2 },
+    ]);
+    expect(enrutador.state.location.search).toBe('?estado=facturado');
+    expect(seleccionadas()).toEqual(['Facturado']);
+  });
+
+  it('sin pedidos en el estado elegido lo indica y ofrece ver todos', async function () {
+    const usuario = userEvent.setup();
+    listarSimulado.mockImplementation(function (filtro) {
+      return Promise.resolve(crearPagina(filtro.estado ? [] : [PRIMERO]));
+    });
+    const enrutador = renderizarComo(ENCARGADA, '/pedidos?estado=entregado');
+
+    expect(await screen.findByText('No hay pedidos con estado Entregado')).toBeInTheDocument();
+    expect(screen.queryByText('Aún no hay pedidos')).not.toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Ver todos los pedidos' }));
+
+    expect(enrutador.state.location.search).toBe('');
+    expect(await screen.findByRole('link', { name: /^Pedido #15,/ })).toBeInTheDocument();
+    expect(seleccionadas()).toEqual(['Todos']);
+  });
+
+  it('sin permiso de consulta no muestra el filtro ni consulta, aunque la URL traiga un estado', async function () {
+    renderizarComo(SIN_CONSULTA, '/pedidos?estado=pendiente');
+
+    expect(await screen.findByRole('heading', { name: 'Pedidos' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Filtrar por estado' })).not.toBeInTheDocument();
     expect(listarSimulado).not.toHaveBeenCalled();
   });
 });
