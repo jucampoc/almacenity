@@ -30,6 +30,7 @@ import { PaginaMisPedidos } from '../paginas/pedidos/PaginaMisPedidos';
 import { PaginaNuevoPedido } from '../paginas/pedidos/PaginaNuevoPedido';
 import { PaginaPedido } from '../paginas/pedidos/PaginaPedido';
 import { PaginaPedidos } from '../paginas/pedidos/PaginaPedidos';
+import { PaginaDevoluciones } from '../paginas/devoluciones/PaginaDevoluciones';
 import { PaginaNuevoProducto } from '../paginas/productos/PaginaNuevoProducto';
 import { PaginaProducto } from '../paginas/productos/PaginaProducto';
 import { PaginaProductos } from '../paginas/productos/PaginaProductos';
@@ -161,6 +162,7 @@ export const SECCIONES: Seccion[] = [
     etiqueta: 'Devoluciones',
     icono: Undo2,
     permisos: ['devoluciones.gestionar'],
+    paginas: [{ elemento: createElement(PaginaDevoluciones) }],
   },
   {
     ruta: '/catalogo',
