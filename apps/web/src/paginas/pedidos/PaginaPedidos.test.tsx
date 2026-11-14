@@ -12,6 +12,7 @@ import {
   buscarClientesPedidos,
   listarPedidosEmpleado,
   obtenerClientePedido,
+  obtenerPedido,
 } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
@@ -24,6 +25,7 @@ vi.mock('../../api/ventas', async function (importarOriginal) {
     listarPedidosEmpleado: vi.fn(),
     buscarClientesPedidos: vi.fn(),
     obtenerClientePedido: vi.fn(),
+    obtenerPedido: vi.fn(),
   };
 });
 
@@ -899,4 +901,93 @@ describe('PaginaPedidos: filtro por cliente', function () {
       expect(screen.getByLabelText('Cliente')).toHaveValue('');
     },
   );
+});
+
+describe('PaginaPedidos: ir al detalle y volver con los filtros', function () {
+  const BUSQUEDA = '?estado=pendiente&clienteId=4&desde=2026-10-01&hasta=2026-10-31';
+
+  beforeEach(function () {
+    listarSimulado.mockReset();
+    obtenerClienteSimulado.mockReset();
+    vi.mocked(obtenerPedido).mockReset();
+    listarSimulado.mockResolvedValue(crearPagina([PRIMERO, SEGUNDO]));
+    obtenerClienteSimulado.mockResolvedValue({ id: 4, nombre: 'Tienda La Esquina' });
+    vi.mocked(obtenerPedido).mockReturnValue(new Promise(function () {}));
+  });
+
+  async function comprobarFiltrosRestaurados() {
+    expect(
+      await within(screen.getByRole('group', { name: 'Filtrar por estado' })).findByRole('button', {
+        name: 'Pendiente',
+        pressed: true,
+      }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Quitar cliente' })).toBeInTheDocument();
+    expect(obtenerClienteSimulado).toHaveBeenCalledWith(4);
+    expect(screen.queryByLabelText('Cliente')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-10-01');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2026-10-31');
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenLastCalledWith({
+        estado: 'pendiente',
+        clienteId: 4,
+        desde: '2026-10-01',
+        hasta: '2026-10-31',
+        pagina: 1,
+      });
+    });
+  }
+
+  it('cada tarjeta abre el detalle llevando los filtros y "Volver a pedidos" los conserva', async function () {
+    const usuario = userEvent.setup();
+    const enrutador = renderizarComo(ENCARGADA, `/pedidos${BUSQUEDA}`);
+    await screen.findByRole('list', { name: 'Pedidos' });
+
+    expect(tarjeta(15)).toHaveAttribute('href', `/pedidos/15${BUSQUEDA}`);
+    expect(tarjeta(9)).toHaveAttribute('href', `/pedidos/9${BUSQUEDA}`);
+
+    await usuario.click(tarjeta(15));
+
+    expect(enrutador.state.location.pathname).toBe('/pedidos/15');
+    expect(enrutador.state.location.search).toBe(BUSQUEDA);
+    expect(vi.mocked(obtenerPedido)).toHaveBeenCalledWith(15);
+    const volver = await screen.findByRole('link', { name: 'Volver a pedidos' });
+    expect(volver).toHaveAttribute('href', `/pedidos${BUSQUEDA}`);
+
+    await usuario.click(volver);
+
+    expect(enrutador.state.location.pathname).toBe('/pedidos');
+    expect(enrutador.state.location.search).toBe(BUSQUEDA);
+    await comprobarFiltrosRestaurados();
+  });
+
+  it('al abrir directamente un enlace del detalle con filtros, "Volver a pedidos" los restaura', async function () {
+    const usuario = userEvent.setup();
+    const enrutador = renderizarComo(ENCARGADA, `/pedidos/15${BUSQUEDA}`);
+
+    const volver = await screen.findByRole('link', { name: 'Volver a pedidos' });
+    expect(volver).toHaveAttribute('href', `/pedidos${BUSQUEDA}`);
+    expect(listarSimulado).not.toHaveBeenCalled();
+
+    await usuario.click(volver);
+
+    expect(enrutador.state.location.search).toBe(BUSQUEDA);
+    await comprobarFiltrosRestaurados();
+  });
+
+  it('sin filtros la tarjeta y "Volver a pedidos" usan las rutas simples', async function () {
+    const usuario = userEvent.setup();
+    const enrutador = renderizarComo(ENCARGADA, '/pedidos');
+    await screen.findByRole('list', { name: 'Pedidos' });
+
+    expect(tarjeta(15)).toHaveAttribute('href', '/pedidos/15');
+
+    await usuario.click(tarjeta(15));
+
+    expect(await screen.findByRole('link', { name: 'Volver a pedidos' })).toHaveAttribute(
+      'href',
+      '/pedidos',
+    );
+    expect(enrutador.state.location.search).toBe('');
+  });
 });

@@ -7,7 +7,7 @@ import {
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, CircleAlert, Plus, Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { clavesVentas, listarPedidosEmpleado } from '../../api/ventas';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
@@ -91,11 +91,11 @@ function describirCantidades(pedido: ResumenPedidoEmpleado): string {
   return `${unidades} · ${lineas}`;
 }
 
-function TarjetaPedido({ pedido }: { pedido: ResumenPedidoEmpleado }) {
+function TarjetaPedido({ pedido, busqueda }: { pedido: ResumenPedidoEmpleado; busqueda: string }) {
   return (
     <li>
       <Link
-        to={rutaPedido(pedido.numero)}
+        to={rutaPedido(pedido.numero, busqueda)}
         aria-label={`Pedido #${pedido.numero}, ${ESTADOS_PEDIDO_INTERNOS[pedido.estado].etiqueta}, ${pedido.cliente.nombre}, ${formatearPesos(pedido.total)}`}
         className="flex min-h-12 items-center gap-3 rounded-lg border border-borde bg-superficie p-4 hover:border-borde-interactivo"
       >
@@ -175,6 +175,7 @@ interface PropiedadesListado {
 }
 
 function ListadoPedidos({ filtro, alVerTodos }: PropiedadesListado) {
+  const ubicacion = useLocation();
   const consulta = useInfiniteQuery({
     queryKey: clavesVentas.listaPedidosEmpleado(filtro),
     queryFn: function ({ pageParam }) {
@@ -230,7 +231,7 @@ function ListadoPedidos({ filtro, alVerTodos }: PropiedadesListado) {
       <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
       <ul aria-label="Pedidos" className="flex flex-col gap-3">
         {pedidos.map(function (pedido) {
-          return <TarjetaPedido key={pedido.numero} pedido={pedido} />;
+          return <TarjetaPedido key={pedido.numero} pedido={pedido} busqueda={ubicacion.search} />;
         })}
       </ul>
       {consulta.isFetchNextPageError ? (

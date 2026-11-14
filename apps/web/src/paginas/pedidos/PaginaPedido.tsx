@@ -2,7 +2,7 @@ import type { DetallePedidoEmpleado, FacturaEmpleado } from '@almacenity/tipos';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ArrowLeft, CircleAlert, CircleX, PackageX, Pencil, type LucideIcon } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
 import {
   cancelarPedido,
@@ -32,7 +32,7 @@ import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { rutaFactura } from '../facturas/navegacion';
 import { EmisionFactura } from './EmisionFactura';
-import { RUTA_PEDIDOS } from './navegacion';
+import { RUTA_PEDIDOS, rutaListadoPedidos } from './navegacion';
 
 const ESTADO_SIN_PERMISO = 403;
 const ESTADO_NO_ENCONTRADO = 404;
@@ -215,6 +215,7 @@ function SinAcceso({ mensaje, icono: Icono }: { mensaje: string; icono: LucideIc
 
 export function PaginaPedido() {
   const { numero } = useParams();
+  const ubicacion = useLocation();
   const numeroPedido = Number(numero);
   useTituloDocumento(`Pedido #${numero ?? ''}`);
 
@@ -256,7 +257,7 @@ export function PaginaPedido() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to={RUTA_PEDIDOS} className={CLASES_ENLACE_VOLVER}>
+      <Link to={rutaListadoPedidos(ubicacion.search)} className={CLASES_ENLACE_VOLVER}>
         <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
         Volver a pedidos
       </Link>

@@ -18,6 +18,10 @@ export function leerBusquedaMisPedidos(estado: unknown): string {
   return typeof busqueda === 'string' ? busqueda : '';
 }
 
-export function rutaPedido(numero: number): string {
-  return `${RUTA_PEDIDOS}/${numero}`;
+export function rutaPedido(numero: number, busqueda = ''): string {
+  return `${RUTA_PEDIDOS}/${numero}${busqueda}`;
+}
+
+export function rutaListadoPedidos(busqueda = ''): string {
+  return `${RUTA_PEDIDOS}${busqueda}`;
 }
