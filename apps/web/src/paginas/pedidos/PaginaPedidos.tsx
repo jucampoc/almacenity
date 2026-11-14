@@ -1,4 +1,9 @@
-import { ESTADOS_PEDIDO, type EstadoPedido, type ResumenPedidoEmpleado } from '@almacenity/tipos';
+import {
+  ESTADOS_PEDIDO,
+  type EstadoPedido,
+  type FiltroPedidosEmpleado,
+  type ResumenPedidoEmpleado,
+} from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, CircleAlert, Plus, Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -24,10 +29,36 @@ import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { PARAMETRO_ESTADO, rutaPedido } from './navegacion';
 
 const PATRON_NUMERO = /^\d+$/;
+const PATRON_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const PARAMETRO_DESDE = 'desde';
+const PARAMETRO_HASTA = 'hasta';
+const MENSAJE_RANGO_INVALIDO = 'La fecha desde no puede ser posterior a la fecha hasta';
 const CLASES_FILTRO =
   'min-h-12 shrink-0 rounded-full border-[1.5px] px-4 text-cuerpo-pequeno whitespace-nowrap';
 const CLASES_FILTRO_ACTIVO = `${CLASES_FILTRO} border-primario-hover bg-primario-suave font-semibold text-on-primario-suave`;
 const CLASES_FILTRO_INACTIVO = `${CLASES_FILTRO} border-borde-interactivo bg-superficie font-medium text-texto`;
+
+function leerFecha(valor: string | null): string | undefined {
+  if (!valor || !PATRON_FECHA.test(valor)) {
+    return undefined;
+  }
+  const instante = new Date(`${valor}T00:00:00.000Z`);
+  return !Number.isNaN(instante.getTime()) && instante.toISOString().startsWith(valor)
+    ? valor
+    : undefined;
+}
+
+function mismoFiltro(a: FiltroPedidosEmpleado, b: FiltroPedidosEmpleado): boolean {
+  return a.estado === b.estado && a.desde === b.desde && a.hasta === b.hasta;
+}
+
+function mensajeVacio(filtro: FiltroPedidosEmpleado): string {
+  const fechas = filtro.desde || filtro.hasta ? ' en estas fechas' : '';
+  if (filtro.estado) {
+    return `No hay pedidos con estado ${ESTADOS_PEDIDO_INTERNOS[filtro.estado].etiqueta}${fechas}`;
+  }
+  return fechas ? `No hay pedidos${fechas}` : 'Aún no hay pedidos';
+}
 
 function describirTotal(total: number): string {
   return total === 1 ? '1 pedido' : `${total} pedidos`;
@@ -117,11 +148,16 @@ function FiltroEstado({ estado, alCambiar }: PropiedadesFiltroEstado) {
   );
 }
 
-function ListadoPedidos({ estado, alCambiar }: PropiedadesFiltroEstado) {
+interface PropiedadesListado {
+  filtro: FiltroPedidosEmpleado;
+  alVerTodos: () => void;
+}
+
+function ListadoPedidos({ filtro, alVerTodos }: PropiedadesListado) {
   const consulta = useInfiniteQuery({
-    queryKey: clavesVentas.listaPedidosEmpleado({ estado }),
+    queryKey: clavesVentas.listaPedidosEmpleado(filtro),
     queryFn: function ({ pageParam }) {
-      return listarPedidosEmpleado({ estado, pagina: pageParam });
+      return listarPedidosEmpleado({ ...filtro, pagina: pageParam });
     },
     initialPageParam: 1,
     getNextPageParam: function (ultima) {
@@ -152,23 +188,18 @@ function ListadoPedidos({ estado, alCambiar }: PropiedadesFiltroEstado) {
     );
   }
   if (pedidos.length === 0) {
-    return estado ? (
+    const filtrado = Boolean(filtro.estado || filtro.desde || filtro.hasta);
+    return filtrado ? (
       <EstadoVacio
-        mensaje={`No hay pedidos con estado ${ESTADOS_PEDIDO_INTERNOS[estado].etiqueta}`}
+        mensaje={mensajeVacio(filtro)}
         accion={
-          <button
-            type="button"
-            onClick={function () {
-              alCambiar(undefined);
-            }}
-            className={CLASES_BOTON_SECUNDARIO}
-          >
+          <button type="button" onClick={alVerTodos} className={CLASES_BOTON_SECUNDARIO}>
             Ver todos los pedidos
           </button>
         }
       />
     ) : (
-      <EstadoVacio mensaje="Aún no hay pedidos" />
+      <EstadoVacio mensaje={mensajeVacio(filtro)} />
     );
   }
   return (
@@ -210,21 +241,44 @@ export function PaginaPedidos() {
   const verTodos = useTienePermiso('pedidos.ver_todos');
   const verPropios = useTienePermiso('pedidos.ver_propios');
   const clienteConsultas = useQueryClient();
-  const { parametros, actualizarParametro } = useFiltrosUrl();
+  const { parametros, actualizarParametro, quitarParametros } = useFiltrosUrl();
   const valorEstado = parametros.get(PARAMETRO_ESTADO);
-  const estado = esEstadoPedido(valorEstado) ? valorEstado : undefined;
+  const filtro: FiltroPedidosEmpleado = {
+    estado: esEstadoPedido(valorEstado) ? valorEstado : undefined,
+    desde: leerFecha(parametros.get(PARAMETRO_DESDE)),
+    hasta: leerFecha(parametros.get(PARAMETRO_HASTA)),
+  };
+  const rangoInvalido =
+    filtro.desde !== undefined && filtro.hasta !== undefined && filtro.desde > filtro.hasta;
   const [numero, asignarNumero] = useState('');
   const [error, asignarError] = useState('');
 
-  function cambiarEstado(nuevo: EstadoPedido | undefined) {
-    if (nuevo === estado) {
-      return;
+  function reiniciar(siguiente: FiltroPedidosEmpleado): boolean {
+    if (mismoFiltro(siguiente, filtro)) {
+      return false;
     }
     clienteConsultas.removeQueries({
-      queryKey: clavesVentas.listaPedidosEmpleado({ estado: nuevo }),
+      queryKey: clavesVentas.listaPedidosEmpleado(siguiente),
       exact: true,
     });
-    actualizarParametro(PARAMETRO_ESTADO, nuevo ?? '');
+    return true;
+  }
+
+  function cambiarEstado(nuevo: EstadoPedido | undefined) {
+    if (reiniciar({ ...filtro, estado: nuevo })) {
+      actualizarParametro(PARAMETRO_ESTADO, nuevo ?? '');
+    }
+  }
+
+  function cambiarFecha(parametro: typeof PARAMETRO_DESDE | typeof PARAMETRO_HASTA, valor: string) {
+    const fecha = leerFecha(valor);
+    reiniciar({ ...filtro, [parametro]: fecha });
+    actualizarParametro(parametro, fecha ?? '');
+  }
+
+  function limpiarFiltros() {
+    reiniciar({});
+    quitarParametros([PARAMETRO_ESTADO, PARAMETRO_DESDE, PARAMETRO_HASTA]);
   }
 
   function ir(evento: FormEvent<HTMLFormElement>) {
@@ -279,8 +333,51 @@ export function PaginaPedidos() {
       </form>
       {(verTodos || verPropios) && (
         <>
-          <FiltroEstado estado={estado} alCambiar={cambiarEstado} />
-          <ListadoPedidos estado={estado} alCambiar={cambiarEstado} />
+          <FiltroEstado estado={filtro.estado} alCambiar={cambiarEstado} />
+          <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+            <div className="flex min-w-0 flex-col gap-1">
+              <label htmlFor="pedidos-desde" className={CLASES_ETIQUETA}>
+                Desde
+              </label>
+              <input
+                id="pedidos-desde"
+                type="date"
+                value={filtro.desde ?? ''}
+                aria-invalid={rangoInvalido ? true : undefined}
+                aria-describedby={rangoInvalido ? 'pedidos-rango-error' : undefined}
+                onChange={function (evento) {
+                  cambiarFecha(PARAMETRO_DESDE, evento.target.value);
+                }}
+                className={CLASES_CONTROL}
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              <label htmlFor="pedidos-hasta" className={CLASES_ETIQUETA}>
+                Hasta
+              </label>
+              <input
+                id="pedidos-hasta"
+                type="date"
+                value={filtro.hasta ?? ''}
+                aria-invalid={rangoInvalido ? true : undefined}
+                aria-describedby={rangoInvalido ? 'pedidos-rango-error' : undefined}
+                onChange={function (evento) {
+                  cambiarFecha(PARAMETRO_HASTA, evento.target.value);
+                }}
+                className={CLASES_CONTROL}
+              />
+            </div>
+            {rangoInvalido && (
+              <p
+                id="pedidos-rango-error"
+                role="alert"
+                className="col-span-2 text-cuerpo-pequeno text-error-texto"
+              >
+                {MENSAJE_RANGO_INVALIDO}
+              </p>
+            )}
+          </div>
+          {!rangoInvalido && <ListadoPedidos filtro={filtro} alVerTodos={limpiarFiltros} />}
         </>
       )}
     </div>

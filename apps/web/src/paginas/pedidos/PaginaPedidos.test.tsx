@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
   PaginaPedidosEmpleado,
@@ -24,6 +24,7 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
 });
 
 const listarSimulado = vi.mocked(listarPedidosEmpleado);
+const MENSAJE_RANGO = 'La fecha desde no puede ser posterior a la fecha hasta';
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 
 const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada de prueba', rol: 'encargada' };
@@ -426,6 +427,254 @@ describe('PaginaPedidos: filtro por estado', function () {
 
     expect(await screen.findByRole('heading', { name: 'Pedidos' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Filtrar por estado' })).not.toBeInTheDocument();
+    expect(listarSimulado).not.toHaveBeenCalled();
+  });
+});
+
+describe('PaginaPedidos: filtro por fechas', function () {
+  const PAGINA_UNO = crearPagina([PRIMERO], { total: 2, porPagina: 1, totalPaginas: 2 });
+  const PAGINA_DOS = crearPagina([SEGUNDO], { pagina: 2, total: 2, porPagina: 1, totalPaginas: 2 });
+
+  beforeEach(function () {
+    listarSimulado.mockReset();
+    listarSimulado.mockImplementation(function (filtro) {
+      return Promise.resolve(filtro.pagina === 2 ? PAGINA_DOS : PAGINA_UNO);
+    });
+  });
+
+  function campo(nombre: 'Desde' | 'Hasta') {
+    return screen.getByLabelText(nombre);
+  }
+
+  function cambiarFecha(nombre: 'Desde' | 'Hasta', valor: string) {
+    fireEvent.change(campo(nombre), { target: { value: valor } });
+  }
+
+  function parametrosUrl(enrutador: ReturnType<typeof renderizarComo>) {
+    return Object.fromEntries(new URLSearchParams(enrutador.state.location.search));
+  }
+
+  function llamadas() {
+    return listarSimulado.mock.calls.map(function (llamada) {
+      return llamada[0];
+    });
+  }
+
+  it('lee desde y hasta de la URL y consulta con ambos', async function () {
+    renderizarComo(ENCARGADA, '/pedidos?desde=2026-10-01&hasta=2026-10-31');
+    await screen.findByRole('list', { name: 'Pedidos' });
+
+    expect(campo('Desde')).toHaveValue('2026-10-01');
+    expect(campo('Hasta')).toHaveValue('2026-10-31');
+    expect(llamadas()).toEqual([
+      { estado: undefined, desde: '2026-10-01', hasta: '2026-10-31', pagina: 1 },
+    ]);
+  });
+
+  it.each([
+    ['2026-02-30', '2026-13-01'],
+    ['ayer', '01/10/2026'],
+    ['2026-1-5', '2026-10-01T00:00'],
+  ])('ignora las fechas inválidas de la URL (%s, %s)', async function (desde, hasta) {
+    renderizarComo(ENCARGADA, `/pedidos?desde=${desde}&hasta=${hasta}`);
+    await screen.findByRole('list', { name: 'Pedidos' });
+
+    expect(campo('Desde')).toHaveValue('');
+    expect(campo('Hasta')).toHaveValue('');
+    expect(screen.queryByText(MENSAJE_RANGO)).not.toBeInTheDocument();
+    expect(llamadas()).toEqual([
+      { estado: undefined, desde: undefined, hasta: undefined, pagina: 1 },
+    ]);
+  });
+
+  it('cambiar las fechas actualiza la URL y consulta la página 1; vaciar una la quita', async function () {
+    const enrutador = renderizarComo(ENCARGADA, '/pedidos');
+    await screen.findByRole('list', { name: 'Pedidos' });
+
+    cambiarFecha('Desde', '2026-10-01');
+    cambiarFecha('Hasta', '2026-10-15');
+
+    expect(parametrosUrl(enrutador)).toEqual({ desde: '2026-10-01', hasta: '2026-10-15' });
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenLastCalledWith({
+        estado: undefined,
+        desde: '2026-10-01',
+        hasta: '2026-10-15',
+        pagina: 1,
+      });
+    });
+
+    cambiarFecha('Desde', '');
+
+    expect(parametrosUrl(enrutador)).toEqual({ hasta: '2026-10-15' });
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenLastCalledWith({
+        estado: undefined,
+        desde: undefined,
+        hasta: '2026-10-15',
+        pagina: 1,
+      });
+    });
+  });
+
+  it('con desde posterior a hasta en la URL muestra el error y no consulta', async function () {
+    renderizarComo(ENCARGADA, '/pedidos?estado=pendiente&desde=2026-10-31&hasta=2026-10-01');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAJE_RANGO);
+    expect(campo('Desde')).toHaveAttribute('aria-invalid', 'true');
+    expect(campo('Hasta')).toHaveAttribute('aria-invalid', 'true');
+    expect(campo('Desde')).toHaveAccessibleDescription(MENSAJE_RANGO);
+    expect(screen.queryByRole('list', { name: 'Pedidos' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(listarSimulado).not.toHaveBeenCalled();
+  });
+
+  it('el mismo día en desde y hasta es un rango válido', async function () {
+    renderizarComo(ENCARGADA, '/pedidos?desde=2026-10-05&hasta=2026-10-05');
+    await screen.findByRole('list', { name: 'Pedidos' });
+
+    expect(screen.queryByText(MENSAJE_RANGO)).not.toBeInTheDocument();
+    expect(llamadas()).toEqual([
+      { estado: undefined, desde: '2026-10-05', hasta: '2026-10-05', pagina: 1 },
+    ]);
+  });
+
+  it('al invertir el rango deja de consultar y al corregirlo vuelve a la página 1', async function () {
+    renderizarComo(ENCARGADA, '/pedidos?hasta=2026-10-10');
+    await screen.findByRole('list', { name: 'Pedidos' });
+    listarSimulado.mockClear();
+
+    cambiarFecha('Desde', '2026-10-20');
+
+    expect(await screen.findByText(MENSAJE_RANGO)).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Pedidos' })).not.toBeInTheDocument();
+    expect(listarSimulado).not.toHaveBeenCalled();
+
+    cambiarFecha('Hasta', '2026-10-31');
+
+    await screen.findByRole('list', { name: 'Pedidos' });
+    expect(screen.queryByText(MENSAJE_RANGO)).not.toBeInTheDocument();
+    expect(llamadas()).toEqual([
+      { estado: undefined, desde: '2026-10-20', hasta: '2026-10-31', pagina: 1 },
+    ]);
+  });
+
+  it('cambiar fechas conserva el estado y cambiar el estado conserva las fechas', async function () {
+    const usuario = userEvent.setup();
+    const enrutador = renderizarComo(ENCARGADA, '/pedidos?estado=pendiente');
+    await screen.findByRole('list', { name: 'Pedidos' });
+
+    cambiarFecha('Desde', '2026-10-01');
+
+    expect(parametrosUrl(enrutador)).toEqual({ estado: 'pendiente', desde: '2026-10-01' });
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenLastCalledWith({
+        estado: 'pendiente',
+        desde: '2026-10-01',
+        hasta: undefined,
+        pagina: 1,
+      });
+    });
+
+    await usuario.click(
+      within(screen.getByRole('group', { name: 'Filtrar por estado' })).getByRole('button', {
+        name: 'Cancelado',
+      }),
+    );
+
+    expect(parametrosUrl(enrutador)).toEqual({ estado: 'cancelado', desde: '2026-10-01' });
+    expect(campo('Desde')).toHaveValue('2026-10-01');
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenLastCalledWith({
+        estado: 'cancelado',
+        desde: '2026-10-01',
+        hasta: undefined,
+        pagina: 1,
+      });
+    });
+  });
+
+  it('"Cargar más" conserva el estado y las fechas', async function () {
+    const usuario = userEvent.setup();
+    renderizarComo(ENCARGADA, '/pedidos?estado=facturado&desde=2026-10-01&hasta=2026-10-31');
+    await screen.findByRole('link', { name: /^Pedido #15,/ });
+
+    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+
+    await screen.findByRole('link', { name: /^Pedido #9,/ });
+    expect(llamadas()).toEqual([
+      { estado: 'facturado', desde: '2026-10-01', hasta: '2026-10-31', pagina: 1 },
+      { estado: 'facturado', desde: '2026-10-01', hasta: '2026-10-31', pagina: 2 },
+    ]);
+  });
+
+  it('al volver a una combinación de fechas ya paginada reinicia en la página 1', async function () {
+    const usuario = userEvent.setup();
+    renderizarComo(ENCARGADA, '/pedidos?desde=2026-10-01');
+    await screen.findByRole('link', { name: /^Pedido #15,/ });
+    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await screen.findByRole('link', { name: /^Pedido #9,/ });
+
+    cambiarFecha('Desde', '2026-10-02');
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenLastCalledWith(
+        expect.objectContaining({ desde: '2026-10-02', pagina: 1 }),
+      );
+    });
+    await waitFor(function () {
+      expect(screen.queryByRole('link', { name: /^Pedido #9,/ })).not.toBeInTheDocument();
+    });
+    listarSimulado.mockClear();
+
+    cambiarFecha('Desde', '2026-10-01');
+
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenCalledWith(
+        expect.objectContaining({ desde: '2026-10-01', pagina: 1 }),
+      );
+    });
+    await screen.findByRole('link', { name: /^Pedido #15,/ });
+    expect(llamadas()).toEqual([
+      { estado: undefined, desde: '2026-10-01', hasta: undefined, pagina: 1 },
+    ]);
+    expect(screen.queryByRole('link', { name: /^Pedido #9,/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cargar más' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['/pedidos?desde=2026-10-01', 'No hay pedidos en estas fechas'],
+    [
+      '/pedidos?estado=entregado&hasta=2026-10-31',
+      'No hay pedidos con estado Entregado en estas fechas',
+    ],
+  ])(
+    'sin resultados en %s lo indica y "Ver todos" quita todos los filtros',
+    async function (ruta, mensaje) {
+      const usuario = userEvent.setup();
+      listarSimulado.mockImplementation(function (filtro) {
+        return Promise.resolve(
+          crearPagina(filtro.estado || filtro.desde || filtro.hasta ? [] : [PRIMERO]),
+        );
+      });
+      const enrutador = renderizarComo(ENCARGADA, ruta);
+
+      expect(await screen.findByText(mensaje)).toBeInTheDocument();
+
+      await usuario.click(screen.getByRole('button', { name: 'Ver todos los pedidos' }));
+
+      expect(enrutador.state.location.search).toBe('');
+      expect(await screen.findByRole('link', { name: /^Pedido #15,/ })).toBeInTheDocument();
+      expect(campo('Desde')).toHaveValue('');
+      expect(campo('Hasta')).toHaveValue('');
+    },
+  );
+
+  it('sin permiso de consulta no muestra los campos de fecha', async function () {
+    renderizarComo(SIN_CONSULTA, '/pedidos?desde=2026-10-01');
+
+    expect(await screen.findByRole('heading', { name: 'Pedidos' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Desde')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Hasta')).not.toBeInTheDocument();
     expect(listarSimulado).not.toHaveBeenCalled();
   });
 });
