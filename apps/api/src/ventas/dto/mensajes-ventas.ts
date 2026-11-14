@@ -23,6 +23,11 @@ export const MENSAJES_PAGINACION = {
   porPaginaRango: 'El tamaño de página debe ser un número entero entre 1 y 50',
 };
 
+export const MENSAJES_LISTAR_DEVOLUCIONES = {
+  ...MENSAJES_PAGINACION,
+  estadoInvalido: 'El estado debe ser pendiente, aprobada o rechazada',
+};
+
 export const MENSAJES_MIS_PEDIDOS = {
   ...MENSAJES_PAGINACION,
   estadoInvalido:

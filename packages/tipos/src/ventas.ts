@@ -82,6 +82,10 @@ export const ESTADOS_FACTURA = ['pendiente', 'pagada', 'anulada'] as const;
 
 export type EstadoFactura = (typeof ESTADOS_FACTURA)[number];
 
+export const ESTADOS_DEVOLUCION = ['pendiente', 'aprobada', 'rechazada'] as const;
+
+export type EstadoDevolucion = (typeof ESTADOS_DEVOLUCION)[number];
+
 export interface ResumenPedidoCliente {
   numero: number;
   fecha: string;
@@ -284,6 +288,49 @@ export interface FiltroPedidosPorEmpacar {
 
 export interface PaginaPedidosPorEmpacar {
   pedidos: PedidoPorEmpacar[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
+}
+
+export interface FiltroDevoluciones {
+  estado?: EstadoDevolucion;
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface LineaDevolucion {
+  varianteId: number;
+  codigo: string;
+  nombre: string;
+  variante: string | null;
+  codigoVariante: string | null;
+  cantidadPedida: number;
+  precioUnitario: number;
+}
+
+export interface ResolucionDevolucion {
+  fecha: string;
+  usuario: ReferenciaUsuario;
+}
+
+export interface ResumenDevolucion {
+  id: number;
+  fecha: string;
+  estado: EstadoDevolucion;
+  cantidad: number;
+  motivo: string;
+  montoCredito: number;
+  fotos: number;
+  pedido: { numero: number; estado: EstadoPedido };
+  cliente: Pick<ClienteResumen, 'id' | 'nombre'>;
+  linea: LineaDevolucion;
+  resolucion: ResolucionDevolucion | null;
+}
+
+export interface PaginaDevoluciones {
+  devoluciones: ResumenDevolucion[];
   total: number;
   pagina: number;
   porPagina: number;
