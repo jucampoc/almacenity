@@ -26,6 +26,7 @@ import {
   obtenerDevolucion,
   obtenerFactura,
   obtenerMiPedido,
+  resolverDevolucion,
 } from './ventas';
 
 vi.mock('./cliente', async function (importarOriginal) {
@@ -265,6 +266,30 @@ describe('mis pedidos', function () {
     expect(clavesVentas.listaDevoluciones(filtro)).not.toEqual(
       clavesVentas.listaDevoluciones({ estado: 'aprobada', pagina: 3 }),
     );
+  });
+
+  it.each(['aprobada', 'rechazada'] as const)(
+    'resolverDevolucion envía un POST con el estado %s y devuelve el detalle',
+    async function (estado) {
+      const detalle = { id: 31, estado, montoCredito: estado === 'aprobada' ? 22000 : 0 };
+      vi.mocked(solicitar).mockResolvedValueOnce(detalle);
+
+      const resultado = await resolverDevolucion(31, { estado });
+
+      expect(solicitar).toHaveBeenCalledTimes(1);
+      expect(solicitar).toHaveBeenCalledWith('/ventas/devoluciones/31/resolver', {
+        metodo: 'POST',
+        cuerpo: { estado },
+      });
+      expect(resultado).toBe(detalle);
+    },
+  );
+
+  it('resolverDevolucion propaga el error de la api', async function () {
+    const error = new ErrorApi(409, ['La devolución ya fue aprobada y no se puede cambiar']);
+    vi.mocked(solicitar).mockRejectedValueOnce(error);
+
+    await expect(resolverDevolucion(31, { estado: 'rechazada' })).rejects.toBe(error);
   });
 
   it('obtenerDevolucion consulta la devolución por id', async function () {
