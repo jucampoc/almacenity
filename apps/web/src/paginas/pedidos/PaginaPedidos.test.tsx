@@ -117,7 +117,7 @@ describe('PaginaPedidos: listado', function () {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Cargando pedidos…');
     expect(screen.getByRole('link', { name: 'Nuevo pedido' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Ir al pedido #')).toBeInTheDocument();
+    expect(screen.getByLabelText('Buscar cliente o pedido')).toBeInTheDocument();
   });
 
   it('muestra número, estado, fecha, cliente, total, unidades y líneas, y enlaza a la ficha', async function () {
@@ -718,15 +718,21 @@ describe('PaginaPedidos: filtro por cliente', function () {
     });
   }
 
+  async function clienteMostrado() {
+    await waitFor(function () {
+      expect(screen.getByLabelText('Buscar cliente o pedido')).toHaveValue('Tienda La Esquina');
+    });
+  }
+
   async function elegirCliente(usuario: ReturnType<typeof userEvent.setup>) {
-    await usuario.type(screen.getByLabelText('Cliente'), 'esq');
+    await usuario.type(screen.getByLabelText('Buscar cliente o pedido'), 'esq');
     await usuario.click(await screen.findByRole('button', { name: 'Tienda La Esquina' }));
   }
 
   it('lee clienteId de la URL, resuelve su nombre y consulta con él', async function () {
     renderizarComo(ENCARGADA, '/pedidos?clienteId=4');
 
-    expect(await screen.findByText('Tienda La Esquina')).toBeInTheDocument();
+    await clienteMostrado();
     await screen.findByRole('list', { name: 'Pedidos' });
     expect(obtenerClienteSimulado).toHaveBeenCalledWith(4);
     expect(llamadas()).toEqual([{ clienteId: 4, pagina: 1 }]);
@@ -738,7 +744,7 @@ describe('PaginaPedidos: filtro por cliente', function () {
       renderizarComo(ENCARGADA, `/pedidos?clienteId=${valor}`);
       await screen.findByRole('list', { name: 'Pedidos' });
 
-      expect(screen.getByLabelText('Cliente')).toBeInTheDocument();
+      expect(screen.getByLabelText('Buscar cliente o pedido')).toBeInTheDocument();
       expect(obtenerClienteSimulado).not.toHaveBeenCalled();
       expect(llamadas()).toEqual([{ clienteId: undefined, pagina: 1 }]);
     },
@@ -771,13 +777,35 @@ describe('PaginaPedidos: filtro por cliente', function () {
     });
   });
 
+  it('borrar el campo quita el cliente y conserva estado y fechas', async function () {
+    const usuario = userEvent.setup();
+    const enrutador = renderizarComo(
+      ENCARGADA,
+      '/pedidos?estado=pendiente&clienteId=4&hasta=2026-10-31',
+    );
+    await clienteMostrado();
+
+    await usuario.clear(screen.getByLabelText('Buscar cliente o pedido'));
+
+    expect(parametrosUrl(enrutador)).toEqual({ estado: 'pendiente', hasta: '2026-10-31' });
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenLastCalledWith({
+        estado: 'pendiente',
+        clienteId: undefined,
+        desde: undefined,
+        hasta: '2026-10-31',
+        pagina: 1,
+      });
+    });
+  });
+
   it('quitar el cliente conserva estado y fechas', async function () {
     const usuario = userEvent.setup();
     const enrutador = renderizarComo(
       ENCARGADA,
       '/pedidos?estado=empacado&desde=2026-10-01&clienteId=4',
     );
-    await screen.findByText('Tienda La Esquina');
+    await clienteMostrado();
 
     await usuario.click(screen.getByRole('button', { name: 'Quitar cliente' }));
 
@@ -796,7 +824,7 @@ describe('PaginaPedidos: filtro por cliente', function () {
   it('cambiar estado o fechas conserva el cliente', async function () {
     const usuario = userEvent.setup();
     const enrutador = renderizarComo(ENCARGADA, '/pedidos?clienteId=4');
-    await screen.findByText('Tienda La Esquina');
+    await clienteMostrado();
 
     await usuario.click(
       within(screen.getByRole('group', { name: 'Filtrar por estado' })).getByRole('button', {
@@ -810,7 +838,7 @@ describe('PaginaPedidos: filtro por cliente', function () {
       estado: 'entregado',
       hasta: '2026-10-31',
     });
-    expect(screen.getByText('Tienda La Esquina')).toBeInTheDocument();
+    expect(screen.getByLabelText('Buscar cliente o pedido')).toHaveValue('Tienda La Esquina');
     await waitFor(function () {
       expect(listarSimulado).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -868,7 +896,7 @@ describe('PaginaPedidos: filtro por cliente', function () {
     await waitFor(function () {
       expect(parametrosUrl(enrutador)).toEqual({ estado: 'pendiente' });
     });
-    expect(await screen.findByLabelText('Cliente')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Buscar cliente o pedido')).toBeInTheDocument();
   });
 
   it.each([
@@ -898,7 +926,7 @@ describe('PaginaPedidos: filtro por cliente', function () {
 
       expect(enrutador.state.location.search).toBe('');
       expect(await screen.findByRole('link', { name: /^Pedido #15,/ })).toBeInTheDocument();
-      expect(screen.getByLabelText('Cliente')).toHaveValue('');
+      expect(screen.getByLabelText('Buscar cliente o pedido')).toHaveValue('');
     },
   );
 });
@@ -924,7 +952,7 @@ describe('PaginaPedidos: ir al detalle y volver con los filtros', function () {
     ).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Quitar cliente' })).toBeInTheDocument();
     expect(obtenerClienteSimulado).toHaveBeenCalledWith(4);
-    expect(screen.queryByLabelText('Cliente')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Buscar cliente o pedido')).toHaveValue('Tienda La Esquina');
     expect(screen.getByLabelText('Desde')).toHaveValue('2026-10-01');
     expect(screen.getByLabelText('Hasta')).toHaveValue('2026-10-31');
     await waitFor(function () {

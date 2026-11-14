@@ -477,30 +477,32 @@ describe('PaginaPedido: emisión de factura', function () {
 });
 
 describe('PaginaPedidos: ir al pedido', function () {
-  it('lleva al pedido escrito, aceptando "#"', async function () {
+  it('escribir el número no navega; Enter lleva al pedido, aceptando "#"', async function () {
     const usuario = userEvent.setup();
     obtenerSimulado.mockResolvedValue(crearPedidoEmpleado());
     const enrutador = renderizarComo(DISTRIBUIDOR, '/pedidos');
+    const campo = await screen.findByLabelText('Buscar cliente o pedido');
 
-    await usuario.type(await screen.findByLabelText('Ir al pedido #'), '#12');
-    await usuario.click(screen.getByRole('button', { name: 'Ir' }));
+    await usuario.type(campo, '#12');
+
+    expect(screen.getByRole('button', { name: 'Ir al pedido #12' })).toBeInTheDocument();
+    expect(enrutador.state.location.pathname).toBe('/pedidos');
+
+    await usuario.type(campo, '{Enter}');
 
     expect(enrutador.state.location.pathname).toBe('/pedidos/12');
     expect(await screen.findByRole('heading', { name: 'Pedido #12' })).toBeInTheDocument();
   });
 
-  it.each(['abc', '0', '1.5', ''])('"%s" no es un número válido', async function (texto) {
+  it('elegir la opción "Ir al pedido #N" lleva al detalle', async function () {
     const usuario = userEvent.setup();
+    obtenerSimulado.mockResolvedValue(crearPedidoEmpleado());
     const enrutador = renderizarComo(DISTRIBUIDOR, '/pedidos');
-    const campo = await screen.findByLabelText('Ir al pedido #');
 
-    if (texto) {
-      await usuario.type(campo, texto);
-    }
-    await usuario.click(screen.getByRole('button', { name: 'Ir' }));
+    await usuario.type(await screen.findByLabelText('Buscar cliente o pedido'), '12');
+    await usuario.click(screen.getByRole('button', { name: 'Ir al pedido #12' }));
 
-    expect(screen.getByText('Escribe un número de pedido válido')).toBeInTheDocument();
-    expect(campo).toHaveAttribute('aria-invalid', 'true');
-    expect(enrutador.state.location.pathname).toBe('/pedidos');
+    expect(enrutador.state.location.pathname).toBe('/pedidos/12');
+    expect(await screen.findByRole('heading', { name: 'Pedido #12' })).toBeInTheDocument();
   });
 });

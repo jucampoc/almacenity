@@ -5,8 +5,7 @@ import {
   type ResumenPedidoEmpleado,
 } from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, CircleAlert, Plus, Search } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { clavesVentas, listarPedidosEmpleado } from '../../api/ventas';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
@@ -15,7 +14,6 @@ import {
   CLASES_BOTON_PRINCIPAL,
   CLASES_BOTON_SECUNDARIO,
   CLASES_CONTROL,
-  CLASES_ERROR_CAMPO,
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
@@ -29,7 +27,6 @@ import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { PARAMETRO_ESTADO, rutaPedido } from './navegacion';
 import { SelectorClientePedido } from './SelectorClientePedido';
 
-const PATRON_NUMERO = /^\d+$/;
 const PATRON_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const PARAMETRO_DESDE = 'desde';
 const PARAMETRO_HASTA = 'hasta';
@@ -275,8 +272,7 @@ export function PaginaPedidos() {
   };
   const rangoInvalido =
     filtro.desde !== undefined && filtro.hasta !== undefined && filtro.desde > filtro.hasta;
-  const [numero, asignarNumero] = useState('');
-  const [error, asignarError] = useState('');
+  const puedeVer = verTodos || verPropios;
 
   function reiniciar(siguiente: FiltroPedidosEmpleado): boolean {
     if (mismoFiltro(siguiente, filtro)) {
@@ -312,14 +308,8 @@ export function PaginaPedidos() {
     quitarParametros([PARAMETRO_ESTADO, PARAMETRO_CLIENTE, PARAMETRO_DESDE, PARAMETRO_HASTA]);
   }
 
-  function ir(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    const texto = numero.trim().replace(/^#/, '');
-    if (!PATRON_NUMERO.test(texto) || Number(texto) < 1) {
-      asignarError('Escribe un número de pedido válido');
-      return;
-    }
-    navegar(rutaPedido(Number(texto)));
+  function irAPedido(numeroPedido: number) {
+    navegar(rutaPedido(numeroPedido));
   }
 
   return (
@@ -331,43 +321,15 @@ export function PaginaPedidos() {
           Nuevo pedido
         </Link>
       </div>
-      <form onSubmit={ir} className="flex flex-col gap-1" noValidate>
-        <label htmlFor="ir-pedido" className={CLASES_ETIQUETA}>
-          Ir al pedido #
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="ir-pedido"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="Número"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? 'error-ir-pedido' : undefined}
-            value={numero}
-            onChange={function (evento) {
-              asignarNumero(evento.target.value);
-              asignarError('');
-            }}
-            className={`${CLASES_CONTROL} w-full max-w-xs`}
-          />
-          <button type="submit" className={CLASES_BOTON_SECUNDARIO}>
-            <Search size={TAMANO_ICONO.control} aria-hidden="true" />
-            Ir
-          </button>
-        </div>
-        {error && (
-          <p id="error-ir-pedido" className={CLASES_ERROR_CAMPO}>
-            <CircleAlert size={TAMANO_ICONO.etiqueta} className="shrink-0" aria-hidden="true" />
-            {error}
-          </p>
-        )}
-      </form>
-      {(verTodos || verPropios) && (
+      <SelectorClientePedido
+        clienteId={puedeVer ? filtro.clienteId : undefined}
+        alCambiar={cambiarCliente}
+        alIrAPedido={irAPedido}
+        permiteClientes={puedeVer}
+      />
+      {puedeVer && (
         <>
           <FiltroEstado estado={filtro.estado} alCambiar={cambiarEstado} />
-          <div className="sm:max-w-md">
-            <SelectorClientePedido clienteId={filtro.clienteId} alCambiar={cambiarCliente} />
-          </div>
           <div className="grid grid-cols-2 gap-3 sm:max-w-md">
             <div className="flex min-w-0 flex-col gap-1">
               <label htmlFor="pedidos-desde" className={CLASES_ETIQUETA}>
