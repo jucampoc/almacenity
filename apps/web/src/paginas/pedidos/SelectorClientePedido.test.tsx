@@ -178,6 +178,66 @@ describe('SelectorClientePedido', function () {
       expect(campo()).toHaveValue('Esquinera del Sur');
     });
 
+    it('al editar el texto indica qué cliente sigue filtrando hasta elegir otro', async function () {
+      const usuario = userEvent.setup();
+      const { alCambiar } = renderizar(4);
+      await waitFor(function () {
+        expect(campo()).toHaveValue('Tienda La Esquina');
+      });
+      expect(screen.queryByText(/Sigue filtrando por/)).not.toBeInTheDocument();
+      expect(campo()).not.toHaveAccessibleDescription();
+
+      await usuario.type(campo(), ' x');
+
+      expect(screen.getByText(/Sigue filtrando por/)).toHaveTextContent(
+        'Sigue filtrando por Tienda La Esquina',
+      );
+      expect(campo()).toHaveAccessibleDescription('Sigue filtrando por Tienda La Esquina');
+      expect(screen.getByRole('button', { name: 'Quitar cliente' })).toBeInTheDocument();
+      expect(alCambiar).not.toHaveBeenCalled();
+
+      await usuario.clear(campo());
+      await usuario.type(campo(), 'esqui');
+      expect(screen.queryByText(/Sigue filtrando por/)).not.toBeInTheDocument();
+      expect(alCambiar).toHaveBeenLastCalledWith(undefined);
+    });
+
+    it('el aviso desaparece al elegir otro cliente', async function () {
+      const usuario = userEvent.setup();
+      const { alCambiar } = renderizar(4);
+      await waitFor(function () {
+        expect(campo()).toHaveValue('Tienda La Esquina');
+      });
+
+      await usuario.type(campo(), '{Backspace}{Backspace}');
+      expect(screen.getByText(/Sigue filtrando por/)).toHaveTextContent(
+        'Sigue filtrando por Tienda La Esquina',
+      );
+      await usuario.clear(campo());
+      await usuario.type(campo(), 'sur');
+      await usuario.click(await screen.findByRole('button', { name: 'Esquinera del Sur' }));
+
+      expect(alCambiar).toHaveBeenLastCalledWith(9);
+      expect(campo()).toHaveValue('Esquinera del Sur');
+      expect(screen.queryByText(/Sigue filtrando por/)).not.toBeInTheDocument();
+    });
+
+    it('durante la edición con un número también conserva el aviso', async function () {
+      const usuario = userEvent.setup();
+      renderizar(4);
+      await waitFor(function () {
+        expect(campo()).toHaveValue('Tienda La Esquina');
+      });
+
+      await usuario.type(campo(), '{Control>}a{/Control}15');
+
+      expect(campo()).toHaveValue('15');
+      expect(screen.getByRole('button', { name: 'Ir al pedido #15' })).toBeInTheDocument();
+      expect(screen.getByText(/Sigue filtrando por/)).toHaveTextContent(
+        'Sigue filtrando por Tienda La Esquina',
+      );
+    });
+
     it('Quitar cliente entrega undefined y vacía el campo', async function () {
       const usuario = userEvent.setup();
       const { alCambiar } = renderizar(4);

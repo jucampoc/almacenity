@@ -17,6 +17,7 @@ import { useValorDiferido } from '../../utilidades/useValorDiferido';
 const ESTADO_NO_ENCONTRADO = 404;
 const PATRON_NUMERO = /^#?\s*(\d+)$/;
 const MAXIMO_NUMERO = 2147483647;
+const ID_CLIENTE_ACTIVO = 'cliente-activo-pedidos';
 const CLASES_OPCION =
   'flex min-h-12 w-full items-center gap-2 rounded-sm border border-borde bg-superficie px-3 py-2 text-left break-words text-texto hover:border-borde-interactivo';
 
@@ -181,6 +182,17 @@ export function SelectorClientePedido({
       );
     }
   }
+  const editandoConCliente = conCliente && texto !== null;
+  if (editandoConCliente) {
+    estadoCliente = (
+      <span id={ID_CLIENTE_ACTIVO} className="text-cuerpo-pequeno text-texto">
+        Sigue filtrando por{' '}
+        <strong className="font-semibold">
+          {consultaCliente.data?.nombre ?? 'el cliente seleccionado'}
+        </strong>
+      </span>
+    );
+  }
 
   return (
     <form role="search" onSubmit={confirmar} noValidate className="flex flex-col gap-2 sm:max-w-md">
@@ -195,6 +207,7 @@ export function SelectorClientePedido({
           maxLength={100}
           placeholder={permiteClientes ? 'Nombre del cliente o número de pedido' : 'Número'}
           value={valor}
+          aria-describedby={editandoConCliente ? ID_CLIENTE_ACTIVO : undefined}
           onChange={function (evento) {
             cambiarTexto(evento.target.value);
           }}

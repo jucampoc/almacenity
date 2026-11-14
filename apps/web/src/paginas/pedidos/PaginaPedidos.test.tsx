@@ -777,6 +777,23 @@ describe('PaginaPedidos: filtro por cliente', function () {
     });
   });
 
+  it('al editar el texto el listado y la URL siguen filtrando por el cliente indicado', async function () {
+    const usuario = userEvent.setup();
+    const enrutador = renderizarComo(ENCARGADA, '/pedidos?estado=pendiente&clienteId=4');
+    await clienteMostrado();
+    await screen.findByRole('list', { name: 'Pedidos' });
+    listarSimulado.mockClear();
+
+    await usuario.type(screen.getByLabelText('Buscar cliente o pedido'), ' sur');
+
+    expect(screen.getByText(/Sigue filtrando por/)).toHaveTextContent(
+      'Sigue filtrando por Tienda La Esquina',
+    );
+    expect(parametrosUrl(enrutador)).toEqual({ estado: 'pendiente', clienteId: '4' });
+    expect(screen.getByRole('list', { name: 'Pedidos' })).toBeInTheDocument();
+    expect(listarSimulado).not.toHaveBeenCalled();
+  });
+
   it('borrar el campo quita el cliente y conserva estado y fechas', async function () {
     const usuario = userEvent.setup();
     const enrutador = renderizarComo(
