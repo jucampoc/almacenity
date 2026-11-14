@@ -5,9 +5,9 @@ import {
 } from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { clavesVentas, listarDevoluciones } from '../../api/ventas';
-import { Etiqueta, type VarianteEtiqueta } from '../../componentes/Etiqueta';
+import { Etiqueta } from '../../componentes/Etiqueta';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
@@ -17,21 +17,14 @@ import { formatearPesos } from '../../utilidades/formato';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { rutaPedido } from '../pedidos/navegacion';
+import { describirProducto, describirUnidades, ESTADOS_DEVOLUCION_ETIQUETA } from './formato';
+import { rutaDevolucion } from './navegacion';
 
 const PARAMETRO_ESTADO = 'estado';
 const CLASES_FILTRO =
   'min-h-12 shrink-0 rounded-full border-[1.5px] px-4 text-cuerpo-pequeno whitespace-nowrap';
 const CLASES_FILTRO_ACTIVO = `${CLASES_FILTRO} border-primario-hover bg-primario-suave font-semibold text-on-primario-suave`;
 const CLASES_FILTRO_INACTIVO = `${CLASES_FILTRO} border-borde-interactivo bg-superficie font-medium text-texto`;
-
-const ESTADOS_DEVOLUCION_ETIQUETA: Record<
-  EstadoDevolucion,
-  { etiqueta: string; variante: VarianteEtiqueta }
-> = {
-  pendiente: { etiqueta: 'Pendiente', variante: 'advertencia' },
-  aprobada: { etiqueta: 'Aprobada', variante: 'exito' },
-  rechazada: { etiqueta: 'Rechazada', variante: 'peligro' },
-};
 
 const FILTROS: { valor: EstadoDevolucion | undefined; etiqueta: string; vacio: string }[] = [
   { valor: undefined, etiqueta: 'Todas', vacio: 'No hay devoluciones' },
@@ -50,22 +43,11 @@ function describirTotal(total: number): string {
   return total === 1 ? '1 devolución' : `${total} devoluciones`;
 }
 
-function describirUnidades(cantidad: number): string {
-  return cantidad === 1 ? '1 unidad' : `${cantidad} unidades`;
-}
-
 function describirFotos(fotos: number): string {
   if (fotos === 0) {
     return 'Sin fotos';
   }
   return fotos === 1 ? '1 foto' : `${fotos} fotos`;
-}
-
-function describirProducto(devolucion: ResumenDevolucion): string {
-  const linea = devolucion.linea;
-  const codigo = linea.codigoVariante ? `${linea.codigo} · ${linea.codigoVariante}` : linea.codigo;
-  const nombre = linea.variante ? `${linea.nombre} (${linea.variante})` : linea.nombre;
-  return `${codigo} · ${nombre}`;
 }
 
 function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
@@ -80,9 +62,10 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
 interface PropiedadesTarjeta {
   devolucion: ResumenDevolucion;
   enlazarPedido: boolean;
+  busqueda: string;
 }
 
-function TarjetaDevolucion({ devolucion, enlazarPedido }: PropiedadesTarjeta) {
+function TarjetaDevolucion({ devolucion, enlazarPedido, busqueda }: PropiedadesTarjeta) {
   const estado = ESTADOS_DEVOLUCION_ETIQUETA[devolucion.estado];
   const pedido = `Pedido #${devolucion.pedido.numero}`;
   return (
@@ -92,11 +75,17 @@ function TarjetaDevolucion({ devolucion, enlazarPedido }: PropiedadesTarjeta) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-cuerpo-destacado font-semibold text-texto">
-          Devolución #{devolucion.id}
+          <Link
+            to={rutaDevolucion(devolucion.id, busqueda)}
+            aria-label={`Ver devolución #${devolucion.id}`}
+            className="inline-flex min-h-12 items-center text-primario hover:underline"
+          >
+            Devolución #{devolucion.id}
+          </Link>
         </h2>
         <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
       </div>
-      <p className="break-words text-texto">{describirProducto(devolucion)}</p>
+      <p className="break-words text-texto">{describirProducto(devolucion.linea)}</p>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-cuerpo-pequeno">
         <Dato etiqueta="Fecha">{formatearFecha(devolucion.fecha)}</Dato>
         <Dato etiqueta="Pedido">
@@ -135,6 +124,7 @@ function TarjetaDevolucion({ devolucion, enlazarPedido }: PropiedadesTarjeta) {
 
 export function PaginaDevoluciones() {
   useTituloDocumento('Devoluciones');
+  const ubicacion = useLocation();
   const clienteConsultas = useQueryClient();
   const enlazarPedido = useTienePermiso('pedidos.ver_todos');
   const { parametros, actualizarParametro } = useFiltrosUrl();
@@ -200,6 +190,7 @@ export function PaginaDevoluciones() {
                 key={devolucion.id}
                 devolucion={devolucion}
                 enlazarPedido={enlazarPedido}
+                busqueda={ubicacion.search}
               />
             );
           })}
