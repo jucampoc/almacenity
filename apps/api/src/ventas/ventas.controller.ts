@@ -5,6 +5,7 @@ import type {
   DetallePedidoEmpleado,
   FacturaEmpleado,
   PaginaMisPedidos,
+  PaginaPedidosEmpleado,
   PedidoCliente,
   PedidoConCliente,
 } from '@almacenity/tipos';
@@ -19,6 +20,7 @@ import { EditarPedidoDto } from './dto/editar-pedido.dto';
 import { FacturarPedidoDto } from './facturas/dto/facturar-pedido.dto';
 import { FacturasService } from './facturas/facturas.service';
 import { ListarMisPedidosDto } from './dto/listar-mis-pedidos.dto';
+import { ListarPedidosDto } from './dto/listar-pedidos.dto';
 import { VALIDAR_NUMERO_PEDIDO } from './dto/validar-numero';
 import { VentasService } from './ventas.service';
 
@@ -98,6 +100,15 @@ export class VentasController {
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<DetallePedidoCliente> {
     return this.servicio.cancelarMiPedido(numero, solicitud, usuario.sub);
+  }
+
+  @Permiso('pedidos.ver_todos', 'pedidos.ver_propios')
+  @Get('pedidos')
+  listarPedidos(
+    @Query() filtro: ListarPedidosDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<PaginaPedidosEmpleado> {
+    return this.servicio.listarPedidosEmpleado(filtro, usuario.sub, usuario.permisos);
   }
 
   @Permiso('pedidos.ver_todos', 'pedidos.ver_propios')

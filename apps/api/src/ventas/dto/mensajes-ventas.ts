@@ -30,6 +30,15 @@ export const MENSAJES_MIS_PEDIDOS = {
   numeroEntero: 'El número de pedido debe ser un número entero',
 };
 
+export const MENSAJES_LISTAR_PEDIDOS = {
+  ...MENSAJES_MIS_PEDIDOS,
+  clienteEntero: 'El cliente debe ser un número entero positivo',
+  desdeFormato: 'La fecha desde debe tener el formato AAAA-MM-DD',
+  desdeInvalida: 'La fecha desde no es una fecha válida',
+  hastaFormato: 'La fecha hasta debe tener el formato AAAA-MM-DD',
+  hastaInvalida: 'La fecha hasta no es una fecha válida',
+};
+
 export const MENSAJES_PEDIDO_POR_CLIENTE = {
   clienteObligatorio: 'El cliente es obligatorio',
   clienteEntero: 'El cliente debe ser un número entero positivo',

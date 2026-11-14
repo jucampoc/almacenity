@@ -14,12 +14,15 @@ import type {
   ErrorVersionPedido,
   FacturaPedidoCliente,
   FiltroMisPedidos,
+  FiltroPedidosEmpleado,
   LineaPrecioCambiado,
   LineaSolicitudPedido,
   PaginaMisPedidos,
+  PaginaPedidosEmpleado,
   PedidoCliente,
   PedidoConCliente,
   ResumenPedidoCliente,
+  ResumenPedidoEmpleado,
   SolicitudCrearPedidoCliente,
   SolicitudCrearPedidoPorCliente,
   SolicitudCancelarPedido,
@@ -30,6 +33,7 @@ import { tienePermiso } from '../comun/permisos/permisos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { Origen, Prisma } from '../generated/prisma/client';
 import { calcularPrecioVigente } from '../inventario/inventario.service';
+import { rangoFechas } from '../inventario/movimientos/historial';
 import type {
   Transaccion,
   VarianteBloqueada,
@@ -48,6 +52,7 @@ import {
   type PedidoCreado,
   type PedidoGestion,
   type PedidoResumido,
+  type PedidoResumidoEmpleado,
   type PrecioProducto,
 } from './ventas.repository';
 
@@ -58,6 +63,7 @@ export const MENSAJE_CLAVE_AJENA = 'La clave de idempotencia ya se usó en otro 
 export const MENSAJE_CLIENTE_NO_DISPONIBLE = 'El cliente no existe o está inactivo';
 export const MENSAJE_PEDIDO_INEXISTENTE = 'El pedido no existe';
 export const POR_PAGINA_MIS_PEDIDOS = 20;
+export const POR_PAGINA_PEDIDOS = 20;
 export const MENSAJE_VERSION_CAMBIADA =
   'El pedido cambió mientras lo editabas. Recárgalo para ver la versión actual.';
 export const MENSAJE_PEDIDO_CANCELADO = 'Este pedido fue cancelado y no se puede modificar';
@@ -282,6 +288,16 @@ export function aResumenPedidoCliente(
     total: pedido.total.toNumber(),
     unidades,
     lineas: pedido._count.detalles,
+  };
+}
+
+export function aResumenPedidoEmpleado(
+  pedido: PedidoResumidoEmpleado,
+  unidades: number,
+): ResumenPedidoEmpleado {
+  return {
+    ...aResumenPedidoCliente(pedido, unidades),
+    cliente: { id: pedido.cliente.id, nombre: pedido.cliente.nombre },
   };
 }
 
@@ -699,19 +715,7 @@ export class VentasService {
       saltar: (pagina - 1) * porPagina,
       tomar: porPagina,
     });
-    const unidades =
-      pedidos.length > 0
-        ? await this.repositorio.sumarUnidades(
-            pedidos.map(function (pedido) {
-              return pedido.id;
-            }),
-          )
-        : [];
-    const unidadesPorPedido = new Map(
-      unidades.map(function (fila) {
-        return [fila.pedidoId, fila.unidades] as const;
-      }),
-    );
+    const unidadesPorPedido = await this.unidadesPorPedido(pedidos);
     return {
       pedidos: pedidos.map(function (pedido) {
         return aResumenPedidoCliente(pedido, unidadesPorPedido.get(pedido.id) ?? 0);
@@ -721,6 +725,50 @@ export class VentasService {
       porPagina,
       totalPaginas: Math.ceil(total / porPagina),
     };
+  }
+
+  async listarPedidosEmpleado(
+    filtro: FiltroPedidosEmpleado,
+    usuarioId: number,
+    permisos: readonly string[],
+  ): Promise<PaginaPedidosEmpleado> {
+    const fecha = rangoFechas(filtro.desde, filtro.hasta);
+    const pagina = filtro.pagina ?? 1;
+    const porPagina = filtro.porPagina ?? POR_PAGINA_PEDIDOS;
+    const [pedidos, total] = await this.repositorio.listarPedidosEmpleado({
+      estado: filtro.estado,
+      clienteId: filtro.clienteId,
+      creadoPorId: tienePermiso(permisos, PERMISO_VER_TODOS) ? undefined : usuarioId,
+      fecha,
+      saltar: (pagina - 1) * porPagina,
+      tomar: porPagina,
+    });
+    const unidadesPorPedido = await this.unidadesPorPedido(pedidos);
+    return {
+      pedidos: pedidos.map(function (pedido) {
+        return aResumenPedidoEmpleado(pedido, unidadesPorPedido.get(pedido.id) ?? 0);
+      }),
+      total,
+      pagina,
+      porPagina,
+      totalPaginas: Math.ceil(total / porPagina),
+    };
+  }
+
+  private async unidadesPorPedido(pedidos: { id: number }[]): Promise<Map<number, number>> {
+    if (pedidos.length === 0) {
+      return new Map();
+    }
+    const unidades = await this.repositorio.sumarUnidades(
+      pedidos.map(function (pedido) {
+        return pedido.id;
+      }),
+    );
+    return new Map(
+      unidades.map(function (fila) {
+        return [fila.pedidoId, fila.unidades] as const;
+      }),
+    );
   }
 
   async obtenerMiPedido(numero: number, usuarioId: number): Promise<DetallePedidoCliente> {

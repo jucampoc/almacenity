@@ -131,6 +131,27 @@ export interface PaginaMisPedidos {
   totalPaginas: number;
 }
 
+export interface FiltroPedidosEmpleado {
+  estado?: EstadoPedido;
+  clienteId?: number;
+  desde?: string;
+  hasta?: string;
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface ResumenPedidoEmpleado extends ResumenPedidoCliente {
+  cliente: Pick<ClienteResumen, 'id' | 'nombre'>;
+}
+
+export interface PaginaPedidosEmpleado {
+  pedidos: ResumenPedidoEmpleado[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
+}
+
 export interface ClienteResumen {
   id: number;
   nombre: string;

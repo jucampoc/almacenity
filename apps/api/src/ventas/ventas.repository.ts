@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EstadoPedido, Origen, Prisma } from '../generated/prisma/client';
+import type { RangoFechas } from '../inventario/movimientos/historial';
 import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import { SELECCION_CLIENTE } from './clientes/clientes.repository';
@@ -105,6 +106,24 @@ export interface ConsultaMisPedidos {
   tomar: number;
 }
 
+const SELECCION_RESUMEN_EMPLEADO = {
+  ...SELECCION_RESUMEN,
+  cliente: { select: { id: true, nombre: true } },
+} satisfies Prisma.PedidoSelect;
+
+export type PedidoResumidoEmpleado = Prisma.PedidoGetPayload<{
+  select: typeof SELECCION_RESUMEN_EMPLEADO;
+}>;
+
+export interface ConsultaPedidosEmpleado {
+  estado?: EstadoPedido;
+  clienteId?: number;
+  creadoPorId?: number;
+  fecha: RangoFechas;
+  saltar: number;
+  tomar: number;
+}
+
 export interface UnidadesPedido {
   pedidoId: number;
   unidades: number;
@@ -203,6 +222,27 @@ export class VentasRepository {
       this.prisma.pedido.findMany({
         where,
         select: SELECCION_RESUMEN,
+        orderBy: [{ creadoEn: 'desc' }, { numero: 'desc' }],
+        skip: consulta.saltar,
+        take: consulta.tomar,
+      }),
+      this.prisma.pedido.count({ where }),
+    ]);
+  }
+
+  listarPedidosEmpleado(
+    consulta: ConsultaPedidosEmpleado,
+  ): Promise<[PedidoResumidoEmpleado[], number]> {
+    const where: Prisma.PedidoWhereInput = {
+      estado: consulta.estado,
+      clienteId: consulta.clienteId,
+      creadoPorId: consulta.creadoPorId,
+      creadoEn: consulta.fecha,
+    };
+    return this.prisma.$transaction([
+      this.prisma.pedido.findMany({
+        where,
+        select: SELECCION_RESUMEN_EMPLEADO,
         orderBy: [{ creadoEn: 'desc' }, { numero: 'desc' }],
         skip: consulta.saltar,
         take: consulta.tomar,
