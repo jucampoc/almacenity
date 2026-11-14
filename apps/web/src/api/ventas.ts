@@ -6,6 +6,7 @@ import type {
   ClienteFiltroPedidos,
   ClienteResumen,
   DetallePedidoCliente,
+  DetalleDevolucion,
   DetalleFacturaInterna,
   DetallePedidoEmpleado,
   FacturaEmpleado,
@@ -83,6 +84,9 @@ export const clavesVentas = {
   devoluciones: ['ventas', 'devoluciones'] as const,
   listaDevoluciones: function (filtro: FiltroDevoluciones) {
     return ['ventas', 'devoluciones', 'lista', filtro] as const;
+  },
+  devolucion: function (id: number) {
+    return ['ventas', 'devoluciones', 'detalle', id] as const;
   },
   clientes: ['ventas', 'clientes'] as const,
   listaClientes: function (filtro: FiltroClientes) {
@@ -350,6 +354,10 @@ export function listarDevoluciones(filtro: FiltroDevoluciones): Promise<PaginaDe
   }
   const texto = parametros.toString();
   return solicitar<PaginaDevoluciones>(`${RUTA_DEVOLUCIONES}${texto ? `?${texto}` : ''}`);
+}
+
+export function obtenerDevolucion(id: number): Promise<DetalleDevolucion> {
+  return solicitar<DetalleDevolucion>(`${RUTA_DEVOLUCIONES}/${id}`);
 }
 
 export function listarFacturas(filtro: FiltroFacturas): Promise<PaginaFacturas> {

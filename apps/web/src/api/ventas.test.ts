@@ -23,6 +23,7 @@ import {
   listarPedidosEmpleado,
   listarPedidosPorEmpacar,
   obtenerClienteFactura,
+  obtenerDevolucion,
   obtenerFactura,
   obtenerMiPedido,
 } from './ventas';
@@ -263,6 +264,24 @@ describe('mis pedidos', function () {
     expect(clavesVentas.listaDevoluciones(filtro).slice(0, 2)).not.toEqual(clavesVentas.facturas);
     expect(clavesVentas.listaDevoluciones(filtro)).not.toEqual(
       clavesVentas.listaDevoluciones({ estado: 'aprobada', pagina: 3 }),
+    );
+  });
+
+  it('obtenerDevolucion consulta la devolución por id', async function () {
+    await obtenerDevolucion(31);
+
+    expect(solicitar).toHaveBeenCalledWith('/ventas/devoluciones/31');
+  });
+
+  it('la clave del detalle de devolución distingue el id y pertenece al prefijo de devoluciones', function () {
+    expect(clavesVentas.devolucion(31)).toEqual(['ventas', 'devoluciones', 'detalle', 31]);
+    expect(clavesVentas.devolucion(31).slice(0, 2)).toEqual(clavesVentas.devoluciones);
+    expect(clavesVentas.devolucion(31)).not.toEqual(clavesVentas.devolucion(32));
+    expect(clavesVentas.devolucion(31).slice(0, 3)).not.toEqual(
+      clavesVentas.listaDevoluciones({}).slice(0, 3),
+    );
+    expect(clavesVentas.devolucion(31).slice(0, 2)).not.toEqual(
+      clavesVentas.pedido(31).slice(0, 2),
     );
   });
 
