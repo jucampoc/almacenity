@@ -5,6 +5,7 @@ import { NOMBRE_VARIANTE_UNICA } from '@almacenity/tipos';
 import { inicioDeHoy } from '../src/comun/fechas/zona-horaria';
 import { Prisma, PrismaClient, Rol, TipoMovimiento } from '../src/generated/prisma/client';
 import { sembrarDemo } from './semilla-demo';
+import { sembrarDevolucionesDemo } from './semilla-demo-devoluciones';
 import { sembrarInventarioDemo } from './semilla-demo-inventario';
 
 const COSTO_HASH = 10;
@@ -352,16 +353,14 @@ async function sembrar() {
         await sembrarCatalogo(tx, idsPorRol.get(Rol.encargada) as number);
         if (conDemo) {
           await sembrarInventarioDemo(tx, idsPorRol.get(Rol.encargada) as number);
-          await sembrarDemo(
-            tx,
-            {
-              encargadaId: idsPorRol.get(Rol.encargada) as number,
-              empacadorId: idsPorRol.get(Rol.empacador) as number,
-              distribuidorId: idsPorRol.get(Rol.distribuidor) as number,
-              duenoId: idsPorRol.get(Rol.dueno) as number,
-            },
-            new Date(),
-          );
+          const usuariosDemo = {
+            encargadaId: idsPorRol.get(Rol.encargada) as number,
+            empacadorId: idsPorRol.get(Rol.empacador) as number,
+            distribuidorId: idsPorRol.get(Rol.distribuidor) as number,
+            duenoId: idsPorRol.get(Rol.dueno) as number,
+          };
+          await sembrarDemo(tx, usuariosDemo, new Date());
+          await sembrarDevolucionesDemo(tx, usuariosDemo);
         }
       },
       { timeout: conDemo ? 120000 : 30000 },
