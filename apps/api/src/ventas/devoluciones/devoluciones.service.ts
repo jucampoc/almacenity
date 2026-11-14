@@ -1,10 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   DetalleDevolucion,
   FiltroDevoluciones,
   PaginaDevoluciones,
   ResumenDevolucion,
+  SolicitudResolverDevolucion,
 } from '@almacenity/tipos';
+import { Origen, Prisma } from '../../generated/prisma/client';
+import { MovimientosService } from '../../inventario/movimientos/movimientos.service';
+import { VentasRepository } from '../ventas.repository';
 import {
   DevolucionesRepository,
   type FilaDetalleDevolucion,
@@ -14,6 +18,26 @@ import {
 
 export const POR_PAGINA_DEVOLUCIONES = 20;
 export const MENSAJE_DEVOLUCION_INEXISTENTE = 'La devolución no existe';
+export const MENSAJE_SIN_FACTURA_VIGENTE =
+  'El pedido de esta devolución no tiene una factura vigente donde aplicar el crédito';
+export function mensajeYaResuelta(estado: string): string {
+  return `La devolución ya fue ${estado} y no se puede cambiar`;
+}
+
+const PESOS = new Intl.NumberFormat('es-CO', {
+  style: 'currency',
+  currency: 'COP',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
+function formatearPesos(valor: Prisma.Decimal): string {
+  return PESOS.format(valor.toNumber());
+}
+
+export function mensajeCreditoExcedido(credito: Prisma.Decimal, saldo: Prisma.Decimal): string {
+  return `El crédito de ${formatearPesos(credito)} supera el saldo de la factura (${formatearPesos(saldo)})`;
+}
 const MAXIMO_ID = 2147483647;
 
 function aDatosDevolucion(fila: FilaDevolucionBase): Omit<ResumenDevolucion, 'fotos'> {
@@ -62,7 +86,87 @@ export function aDetalleDevolucion(fila: FilaDetalleDevolucion): DetalleDevoluci
 
 @Injectable()
 export class DevolucionesService {
-  constructor(private readonly repositorio: DevolucionesRepository) {}
+  constructor(
+    private readonly repositorio: DevolucionesRepository,
+    private readonly pedidos: VentasRepository,
+    private readonly movimientos: MovimientosService,
+  ) {}
+
+  resolver(
+    id: number,
+    solicitud: SolicitudResolverDevolucion,
+    usuarioId: number,
+  ): Promise<DetalleDevolucion> {
+    if (id < 1 || id > MAXIMO_ID) {
+      return Promise.reject(new NotFoundException(MENSAJE_DEVOLUCION_INEXISTENTE));
+    }
+    const repositorio = this.repositorio;
+    const pedidos = this.pedidos;
+    const movimientos = this.movimientos;
+    return pedidos.enTransaccion(async function (tx) {
+      const numeroPedido = await repositorio.buscarNumeroPedido(tx, id);
+      if (numeroPedido === null) {
+        throw new NotFoundException(MENSAJE_DEVOLUCION_INEXISTENTE);
+      }
+      await pedidos.bloquearPedido(tx, numeroPedido);
+      const devolucion = await repositorio.bloquear(tx, id);
+      if (!devolucion) {
+        throw new NotFoundException(MENSAJE_DEVOLUCION_INEXISTENTE);
+      }
+      if (devolucion.estado !== 'pendiente') {
+        if (devolucion.estado !== solicitud.estado) {
+          throw new ConflictException(mensajeYaResuelta(devolucion.estado));
+        }
+      } else {
+        let credito = new Prisma.Decimal(0);
+        if (solicitud.estado === 'aprobada') {
+          credito = new Prisma.Decimal(devolucion.precioUnitario).times(devolucion.cantidad);
+          const factura = await repositorio.bloquearFactura(tx, devolucion.pedidoId);
+          if (!factura || factura.estado === 'anulada') {
+            throw new ConflictException(MENSAJE_SIN_FACTURA_VIGENTE);
+          }
+          const saldo = new Prisma.Decimal(factura.saldo);
+          if (credito.greaterThan(saldo)) {
+            throw new ConflictException(mensajeCreditoExcedido(credito, saldo));
+          }
+          const nuevoSaldo = saldo.minus(credito);
+          await repositorio.actualizarSaldo(
+            tx,
+            factura.id,
+            nuevoSaldo,
+            nuevoSaldo.isZero() ? 'pagada' : factura.estado,
+          );
+          await movimientos.aplicarMovimientos(
+            tx,
+            [
+              {
+                varianteId: devolucion.varianteId,
+                tipo: 'devolucion',
+                cantidad: devolucion.cantidad,
+                motivo: `Devolución #${id} aprobada: llega dañada y no vuelve al stock vendible`,
+                pedidoId: devolucion.pedidoId,
+              },
+              {
+                varianteId: devolucion.varianteId,
+                tipo: 'merma',
+                cantidad: -devolucion.cantidad,
+                motivo: `Merma por la devolución #${id}`,
+                pedidoId: devolucion.pedidoId,
+              },
+            ],
+            { usuarioId, origen: Origen.persona },
+          );
+        }
+        await repositorio.resolver(tx, id, {
+          estado: solicitud.estado,
+          montoCredito: credito,
+          resueltoPorId: usuarioId,
+          fechaResolucion: new Date(),
+        });
+      }
+      return aDetalleDevolucion((await repositorio.buscar(id, tx)) as FilaDetalleDevolucion);
+    });
+  }
 
   async obtener(id: number): Promise<DetalleDevolucion> {
     const fila = id >= 1 && id <= MAXIMO_ID ? await this.repositorio.buscar(id) : null;

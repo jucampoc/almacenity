@@ -250,7 +250,7 @@ describe('generarDevolucionesDemo', function () {
     });
 
     it('los movimientos salen al costo de la variante y la línea copia precio y costo', function () {
-      const costos = new Map(
+      const costos = new Map<string, number>(
         plan.productos.flatMap(function (producto) {
           return producto.variantes.map(function (variante) {
             return [`${producto.codigo}|${variante.nombre}`, variante.costo] as const;

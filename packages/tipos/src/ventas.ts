@@ -86,6 +86,14 @@ export const ESTADOS_DEVOLUCION = ['pendiente', 'aprobada', 'rechazada'] as cons
 
 export type EstadoDevolucion = (typeof ESTADOS_DEVOLUCION)[number];
 
+export const RESOLUCIONES_DEVOLUCION = ['aprobada', 'rechazada'] as const;
+
+export type ResolucionEstadoDevolucion = (typeof RESOLUCIONES_DEVOLUCION)[number];
+
+export interface SolicitudResolverDevolucion {
+  estado: ResolucionEstadoDevolucion;
+}
+
 export interface ResumenPedidoCliente {
   numero: number;
   fecha: string;

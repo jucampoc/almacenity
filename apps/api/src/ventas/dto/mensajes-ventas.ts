@@ -28,6 +28,11 @@ export const MENSAJES_LISTAR_DEVOLUCIONES = {
   estadoInvalido: 'El estado debe ser pendiente, aprobada o rechazada',
 };
 
+export const MENSAJES_RESOLVER_DEVOLUCION = {
+  estadoObligatorio: 'El estado es obligatorio',
+  estadoInvalido: 'El estado debe ser aprobada o rechazada',
+};
+
 export const MENSAJES_MIS_PEDIDOS = {
   ...MENSAJES_PAGINACION,
   estadoInvalido:

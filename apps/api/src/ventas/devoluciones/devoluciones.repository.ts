@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { EstadoDevolucion, Prisma } from '../../generated/prisma/client';
+import type { EstadoDevolucion, EstadoFactura, Prisma } from '../../generated/prisma/client';
+import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
 
 const SELECCION_BASE = {
@@ -56,6 +57,28 @@ export type FilaDetalleDevolucion = Prisma.DevolucionGetPayload<{
   select: typeof SELECCION_DETALLE;
 }>;
 
+export interface DevolucionBloqueada {
+  id: number;
+  estado: EstadoDevolucion;
+  cantidad: number;
+  precioUnitario: Prisma.Decimal;
+  varianteId: number;
+  pedidoId: number;
+}
+
+export interface FacturaBloqueada {
+  id: number;
+  estado: EstadoFactura;
+  saldo: Prisma.Decimal;
+}
+
+export interface DatosResolucion {
+  estado: EstadoDevolucion;
+  montoCredito: Prisma.Decimal;
+  resueltoPorId: number;
+  fechaResolucion: Date;
+}
+
 export interface ConsultaDevoluciones {
   estado?: EstadoDevolucion;
   saltar: number;
@@ -80,7 +103,53 @@ export class DevolucionesRepository {
     ]);
   }
 
-  buscar(id: number): Promise<FilaDetalleDevolucion | null> {
-    return this.prisma.devolucion.findUnique({ where: { id }, select: SELECCION_DETALLE });
+  buscar(id: number, tx: Transaccion = this.prisma): Promise<FilaDetalleDevolucion | null> {
+    return tx.devolucion.findUnique({ where: { id }, select: SELECCION_DETALLE });
+  }
+
+  async buscarNumeroPedido(tx: Transaccion, id: number): Promise<number | null> {
+    const fila = await tx.devolucion.findUnique({
+      where: { id },
+      select: { pedidoDetalle: { select: { pedido: { select: { numero: true } } } } },
+    });
+    return fila ? fila.pedidoDetalle.pedido.numero : null;
+  }
+
+  async bloquear(tx: Transaccion, id: number): Promise<DevolucionBloqueada | null> {
+    const filas = await tx.$queryRaw<DevolucionBloqueada[]>`
+      SELECT
+        d.id,
+        d.estado,
+        d.cantidad,
+        pd.precio_unitario AS "precioUnitario",
+        pd.variante_id AS "varianteId",
+        pd.pedido_id AS "pedidoId"
+      FROM devoluciones d
+      JOIN pedido_detalles pd ON pd.id = d.pedido_detalle_id
+      WHERE d.id = ${id}
+      FOR UPDATE OF d`;
+    return filas[0] ?? null;
+  }
+
+  async bloquearFactura(tx: Transaccion, pedidoId: number): Promise<FacturaBloqueada | null> {
+    const filas = await tx.$queryRaw<FacturaBloqueada[]>`
+      SELECT id, estado, saldo
+      FROM facturas
+      WHERE pedido_id = ${pedidoId}
+      FOR UPDATE`;
+    return filas[0] ?? null;
+  }
+
+  async actualizarSaldo(
+    tx: Transaccion,
+    facturaId: number,
+    saldo: Prisma.Decimal,
+    estado: EstadoFactura,
+  ): Promise<void> {
+    await tx.factura.update({ where: { id: facturaId }, data: { saldo, estado } });
+  }
+
+  async resolver(tx: Transaccion, id: number, datos: DatosResolucion): Promise<void> {
+    await tx.devolucion.update({ where: { id }, data: datos });
   }
 }
