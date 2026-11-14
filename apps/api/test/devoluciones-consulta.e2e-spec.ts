@@ -4,6 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
 import type {
+  DetalleDevolucion,
   EstadoDevolucion,
   PaginaDevoluciones,
   Permiso,
@@ -514,5 +515,253 @@ describe('Consulta de devoluciones (e2e)', function () {
         await como(tokenEncargada, `${RUTA}${consulta}`).expect(400);
       },
     );
+  });
+
+  describe('detalle', function () {
+    const MENSAJE_INEXISTENTE = 'La devolución no existe';
+
+    function ruta(id: number | string) {
+      return `${RUTA}/${id}`;
+    }
+
+    async function obtener(id: number | string, token = tokenEncargada) {
+      const respuesta = await como(token, ruta(id)).expect(200);
+      return respuesta.body as DetalleDevolucion;
+    }
+
+    async function fotosDe(id: number) {
+      return prisma.devolucionFoto.findMany({
+        where: { devolucionId: id },
+        orderBy: { id: 'asc' },
+      });
+    }
+
+    describe('respuesta', function () {
+      it('devuelve la devolución con sus fotos, pedido, cliente, producto y variante', async function () {
+        const id = await crearDevolucion({
+          detalle: 'variante',
+          cantidad: 2,
+          motivo: 'Manchada de fábrica',
+          fotos: 3,
+        });
+        const fila = await prisma.devolucion.findUniqueOrThrow({ where: { id } });
+        const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idCliente } });
+        const variante = await prisma.variante.findUniqueOrThrow({ where: { id: varianteAzul } });
+        const fotos = await fotosDe(id);
+
+        await expect(obtener(id)).resolves.toEqual({
+          id,
+          fecha: fila.creadoEn.toISOString(),
+          estado: 'pendiente',
+          cantidad: 2,
+          motivo: 'Manchada de fábrica',
+          montoCredito: 0,
+          fotos: fotos.map(function (foto) {
+            return { id: foto.id, url: foto.url };
+          }),
+          pedido: { numero: numeroPedido, estado: 'entregado' },
+          cliente: { id: idCliente, nombre: cliente.nombre },
+          linea: {
+            varianteId: varianteAzul,
+            codigo: 'P-007',
+            nombre: 'Toalla de baño',
+            variante: 'Azul',
+            codigoVariante: variante.codigo,
+            cantidadPedida: 3,
+            precioUnitario: 22000,
+          },
+          resolucion: null,
+        });
+        expect(fotos).toHaveLength(3);
+      });
+
+      it('una devolución resuelta incluye quién y cuándo, y el crédito', async function () {
+        const id = await crearDevolucion({ estado: 'rechazada', montoCredito: 0 });
+        const encargada = await prisma.usuario.findUniqueOrThrow({ where: { id: idEncargada } });
+
+        await expect(obtener(id)).resolves.toMatchObject({
+          estado: 'rechazada',
+          resolucion: {
+            fecha: '2026-10-20T15:00:00.000Z',
+            usuario: { id: idEncargada, nombre: encargada.nombre },
+          },
+        });
+      });
+
+      it('sin fotos devuelve una lista vacía y en un producto sin variantes no muestra la variante única', async function () {
+        const id = await crearDevolucion({
+          detalle: 'simple',
+          estado: 'aprobada',
+          montoCredito: 9900,
+        });
+
+        const detalle = await obtener(id);
+
+        expect(detalle.fotos).toEqual([]);
+        expect(detalle.montoCredito).toBe(9900);
+        expect(detalle.linea).toMatchObject({
+          varianteId: varianteSimple,
+          codigo: 'P-001',
+          variante: null,
+          codigoVariante: null,
+        });
+      });
+
+      it('consultar no modifica la devolución ni sus fotos', async function () {
+        const id = await crearDevolucion({ fotos: 2 });
+        const antes = await prisma.devolucion.findUniqueOrThrow({
+          where: { id },
+          include: { fotos: true },
+        });
+
+        await obtener(id);
+
+        await expect(
+          prisma.devolucion.findUniqueOrThrow({ where: { id }, include: { fotos: true } }),
+        ).resolves.toEqual(antes);
+      });
+
+      it('el listado sigue respondiendo en la ruta base', async function () {
+        const id = await crearDevolucion();
+
+        await expect(ids()).resolves.toContain(id);
+      });
+    });
+
+    describe('privacidad', function () {
+      it('no expone costos, datos de contacto ni campos internos', async function () {
+        const id = await crearDevolucion({ detalle: 'variante', estado: 'aprobada', fotos: 1 });
+        const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idCliente } });
+
+        const respuesta = await como(tokenEncargada, ruta(id)).expect(200);
+        const detalle = respuesta.body as DetalleDevolucion;
+
+        expect(clavesConCosto(detalle)).toEqual([]);
+        expect(
+          buscarClaves(
+            detalle,
+            /telefono|direccion|origen|pedidoDetalleId|resueltoPorId|devolucionId|creadoPor|clienteId|rol|correo|creadoEn|actualizadoEn/i,
+          ),
+        ).toEqual([]);
+        expect(respuesta.text).not.toContain(COSTO_SIMPLE);
+        expect(respuesta.text).not.toContain(COSTO_VARIANTE);
+        expect(respuesta.text).not.toContain(cliente.telefono);
+        expect(respuesta.text).not.toContain(cliente.direccion);
+        expect(Object.keys(detalle).sort()).toEqual([
+          'cantidad',
+          'cliente',
+          'estado',
+          'fecha',
+          'fotos',
+          'id',
+          'linea',
+          'montoCredito',
+          'motivo',
+          'pedido',
+          'resolucion',
+        ]);
+        expect(Object.keys(detalle.cliente).sort()).toEqual(['id', 'nombre']);
+        expect(Object.keys(detalle.pedido).sort()).toEqual(['estado', 'numero']);
+        expect(Object.keys(detalle.fotos[0]).sort()).toEqual(['id', 'url']);
+        expect(Object.keys(detalle.resolucion ?? {}).sort()).toEqual(['fecha', 'usuario']);
+        expect(Object.keys(detalle.resolucion?.usuario ?? {}).sort()).toEqual(['id', 'nombre']);
+      });
+    });
+
+    describe('autorización', function () {
+      it('la encargada y el desarrollador acceden', async function () {
+        const id = await crearDevolucion();
+        const desarrollador = await crearUsuarioPrueba('010', 'desarrollador');
+
+        await obtener(id, tokenEncargada);
+        await obtener(id, desarrollador.token);
+      });
+
+      it.each([
+        [
+          'dueño',
+          function () {
+            return tokenDueno;
+          },
+        ],
+        [
+          'empacador',
+          function () {
+            return tokenEmpacador;
+          },
+        ],
+        [
+          'distribuidor',
+          function () {
+            return tokenDistribuidor;
+          },
+        ],
+        [
+          'cliente',
+          function () {
+            return tokenCliente;
+          },
+        ],
+      ])('el %s recibe 403 sin ver datos de la devolución', async function (_rol, token) {
+        const id = await crearDevolucion({ motivo: 'Motivo reservado', fotos: 1 });
+
+        const respuesta = await como(token(), ruta(id)).expect(403);
+
+        expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
+        expect(respuesta.text).not.toContain('Motivo reservado');
+        expect(respuesta.text).not.toContain('/api/archivos/devoluciones');
+      });
+
+      it('sin sesión responde 401', async function () {
+        const id = await crearDevolucion();
+
+        await request(app.getHttpServer()).get(ruta(id)).expect(401);
+      });
+
+      it('conceder el permiso da acceso y quitarlo lo retira con el mismo token', async function () {
+        const id = await crearDevolucion();
+        const empacador = await crearUsuarioPrueba('011', 'empacador');
+        const encargada = await crearUsuarioPrueba('012', 'encargada');
+        await como(empacador.token, ruta(id)).expect(403);
+        await como(encargada.token, ruta(id)).expect(200);
+
+        await ajustarPermiso(empacador.id, 'devoluciones.gestionar', 'concedido');
+        await ajustarPermiso(encargada.id, 'devoluciones.gestionar', 'quitado');
+
+        await como(empacador.token, ruta(id)).expect(200);
+        await como(encargada.token, ruta(id)).expect(403);
+      });
+    });
+
+    describe('inexistentes y validación del id', function () {
+      it('una devolución borrada responde 404', async function () {
+        const id = await crearDevolucion();
+        await limpiarDevoluciones();
+
+        const respuesta = await como(tokenEncargada, ruta(id)).expect(404);
+
+        expect((respuesta.body as { message: string }).message).toBe(MENSAJE_INEXISTENTE);
+      });
+
+      it.each([99999999, 0, -1, 2147483648, 99999999999])(
+        'el id %s responde 404',
+        async function (id) {
+          const respuesta = await como(tokenEncargada, ruta(id)).expect(404);
+
+          expect((respuesta.body as { message: string }).message).toBe(MENSAJE_INEXISTENTE);
+        },
+      );
+
+      it.each(['abc', '1.5', '2e3', '1a', '%20', '0x10'])(
+        'el id %s responde 400',
+        async function (id) {
+          const respuesta = await como(tokenEncargada, ruta(id)).expect(400);
+
+          expect((respuesta.body as { message: string[] }).message).toEqual([
+            'El id debe ser un número entero',
+          ]);
+        },
+      );
+    });
   });
 });

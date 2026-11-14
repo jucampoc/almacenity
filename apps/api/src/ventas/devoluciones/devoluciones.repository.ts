@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { EstadoDevolucion, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
-const SELECCION_DEVOLUCION = {
+const SELECCION_BASE = {
   id: true,
   creadoEn: true,
   estado: true,
@@ -11,7 +11,6 @@ const SELECCION_DEVOLUCION = {
   montoCredito: true,
   fechaResolucion: true,
   resueltoPor: { select: { id: true, nombre: true } },
-  _count: { select: { fotos: true } },
   pedidoDetalle: {
     select: {
       varianteId: true,
@@ -35,8 +34,26 @@ const SELECCION_DEVOLUCION = {
   },
 } satisfies Prisma.DevolucionSelect;
 
+const SELECCION_DEVOLUCION = {
+  ...SELECCION_BASE,
+  _count: { select: { fotos: true } },
+} satisfies Prisma.DevolucionSelect;
+
+const SELECCION_DETALLE = {
+  ...SELECCION_BASE,
+  fotos: { orderBy: { id: 'asc' }, select: { id: true, url: true } },
+} satisfies Prisma.DevolucionSelect;
+
+export type FilaDevolucionBase = Prisma.DevolucionGetPayload<{
+  select: typeof SELECCION_BASE;
+}>;
+
 export type FilaDevolucion = Prisma.DevolucionGetPayload<{
   select: typeof SELECCION_DEVOLUCION;
+}>;
+
+export type FilaDetalleDevolucion = Prisma.DevolucionGetPayload<{
+  select: typeof SELECCION_DETALLE;
 }>;
 
 export interface ConsultaDevoluciones {
@@ -61,5 +78,9 @@ export class DevolucionesRepository {
       }),
       this.prisma.devolucion.count({ where }),
     ]);
+  }
+
+  buscar(id: number): Promise<FilaDetalleDevolucion | null> {
+    return this.prisma.devolucion.findUnique({ where: { id }, select: SELECCION_DETALLE });
   }
 }

@@ -1,10 +1,22 @@
-import { Injectable } from '@nestjs/common';
-import type { FiltroDevoluciones, PaginaDevoluciones, ResumenDevolucion } from '@almacenity/tipos';
-import { DevolucionesRepository, type FilaDevolucion } from './devoluciones.repository';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type {
+  DetalleDevolucion,
+  FiltroDevoluciones,
+  PaginaDevoluciones,
+  ResumenDevolucion,
+} from '@almacenity/tipos';
+import {
+  DevolucionesRepository,
+  type FilaDetalleDevolucion,
+  type FilaDevolucion,
+  type FilaDevolucionBase,
+} from './devoluciones.repository';
 
 export const POR_PAGINA_DEVOLUCIONES = 20;
+export const MENSAJE_DEVOLUCION_INEXISTENTE = 'La devolución no existe';
+const MAXIMO_ID = 2147483647;
 
-export function aResumenDevolucion(fila: FilaDevolucion): ResumenDevolucion {
+function aDatosDevolucion(fila: FilaDevolucionBase): Omit<ResumenDevolucion, 'fotos'> {
   const detalle = fila.pedidoDetalle;
   const producto = detalle.variante.producto;
   return {
@@ -14,7 +26,6 @@ export function aResumenDevolucion(fila: FilaDevolucion): ResumenDevolucion {
     cantidad: fila.cantidad,
     motivo: fila.motivo,
     montoCredito: fila.montoCredito.toNumber(),
-    fotos: fila._count.fotos,
     pedido: { numero: detalle.pedido.numero, estado: detalle.pedido.estado },
     cliente: { id: detalle.pedido.cliente.id, nombre: detalle.pedido.cliente.nombre },
     linea: {
@@ -36,9 +47,30 @@ export function aResumenDevolucion(fila: FilaDevolucion): ResumenDevolucion {
   };
 }
 
+export function aResumenDevolucion(fila: FilaDevolucion): ResumenDevolucion {
+  return { ...aDatosDevolucion(fila), fotos: fila._count.fotos };
+}
+
+export function aDetalleDevolucion(fila: FilaDetalleDevolucion): DetalleDevolucion {
+  return {
+    ...aDatosDevolucion(fila),
+    fotos: fila.fotos.map(function (foto) {
+      return { id: foto.id, url: foto.url };
+    }),
+  };
+}
+
 @Injectable()
 export class DevolucionesService {
   constructor(private readonly repositorio: DevolucionesRepository) {}
+
+  async obtener(id: number): Promise<DetalleDevolucion> {
+    const fila = id >= 1 && id <= MAXIMO_ID ? await this.repositorio.buscar(id) : null;
+    if (!fila) {
+      throw new NotFoundException(MENSAJE_DEVOLUCION_INEXISTENTE);
+    }
+    return aDetalleDevolucion(fila);
+  }
 
   async listar(filtro: FiltroDevoluciones): Promise<PaginaDevoluciones> {
     const pagina = filtro.pagina ?? 1;

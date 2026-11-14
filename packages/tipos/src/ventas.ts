@@ -329,6 +329,15 @@ export interface ResumenDevolucion {
   resolucion: ResolucionDevolucion | null;
 }
 
+export interface FotoDevolucion {
+  id: number;
+  url: string;
+}
+
+export interface DetalleDevolucion extends Omit<ResumenDevolucion, 'fotos'> {
+  fotos: FotoDevolucion[];
+}
+
 export interface PaginaDevoluciones {
   devoluciones: ResumenDevolucion[];
   total: number;
