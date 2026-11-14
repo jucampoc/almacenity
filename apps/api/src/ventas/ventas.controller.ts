@@ -11,6 +11,7 @@ import type {
   PedidoConCliente,
 } from '@almacenity/tipos';
 import { Permiso } from '../comun/decoradores/permiso.decorator';
+import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { LimitarPedidos, LimitarPedidosEmpleado } from '../comun/limites/limites';
@@ -120,6 +121,15 @@ export class VentasController {
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<ClienteFiltroPedidos[]> {
     return this.servicio.buscarClientesPedidos(filtro, usuario.sub, usuario.permisos);
+  }
+
+  @Permiso('pedidos.ver_todos', 'pedidos.ver_propios')
+  @Get('pedidos/clientes/:id')
+  obtenerClientePedidos(
+    @Param('id', VALIDAR_ID) id: string | number,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<ClienteFiltroPedidos> {
+    return this.servicio.obtenerClientePedidos(Number(id), usuario.sub, usuario.permisos);
   }
 
   @Permiso('pedidos.ver_todos', 'pedidos.ver_propios')

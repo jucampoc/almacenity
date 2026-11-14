@@ -267,6 +267,16 @@ export class VentasRepository {
         )`;
   }
 
+  buscarClienteConPedidos(
+    id: number,
+    creadoPorId: number | null,
+  ): Promise<ClienteFiltroPedidos | null> {
+    return this.prisma.cliente.findFirst({
+      where: { id, pedidos: { some: creadoPorId === null ? {} : { creadoPorId } } },
+      select: { id: true, nombre: true },
+    });
+  }
+
   async sumarUnidades(pedidoIds: number[]): Promise<UnidadesPedido[]> {
     const grupos = await this.prisma.pedidoDetalle.groupBy({
       by: ['pedidoId'],

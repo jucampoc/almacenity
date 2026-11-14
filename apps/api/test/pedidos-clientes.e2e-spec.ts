@@ -371,4 +371,218 @@ describe('Clientes para el filtro de pedidos (e2e)', function () {
       await expect(buscar('a'.repeat(100))).resolves.toEqual([]);
     });
   });
+
+  describe('cliente por id', function () {
+    const MENSAJE_INEXISTENTE = 'El cliente no existe';
+
+    function ruta(id: number | string) {
+      return `${RUTA}/${id}`;
+    }
+
+    async function obtener(id: number | string, token = tokenEncargada) {
+      const respuesta = await como(token, ruta(id)).expect(200);
+      return respuesta.body as ClienteFiltroPedidos;
+    }
+
+    async function noEncontrado(id: number | string, token = tokenEncargada) {
+      const respuesta = await como(token, ruta(id)).expect(404);
+      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_INEXISTENTE);
+    }
+
+    describe('autorización', function () {
+      it('el dueño, la encargada y el desarrollador resuelven un cliente con pedidos', async function () {
+        const desarrollador = await crearUsuarioPrueba('010', 'desarrollador');
+        const cliente = await crearClienteConPedido(`${PREFIJO_NOMBRE} Acceso`);
+
+        for (const token of [tokenDueno, tokenEncargada, desarrollador.token]) {
+          await expect(obtener(cliente.id, token)).resolves.toEqual({
+            id: cliente.id,
+            nombre: `${PREFIJO_NOMBRE} Acceso`,
+          });
+        }
+      });
+
+      it.each([
+        [
+          'empacador',
+          function () {
+            return tokenEmpacador;
+          },
+        ],
+        [
+          'cliente',
+          function () {
+            return tokenCliente;
+          },
+        ],
+      ])('el %s recibe 403 aunque el cliente tenga pedidos', async function (_rol, token) {
+        const cliente = await crearClienteConPedido(`${PREFIJO_NOMBRE} Prohibido`);
+
+        const respuesta = await como(token(), ruta(cliente.id)).expect(403);
+
+        expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
+        expect(respuesta.text).not.toContain(`${PREFIJO_NOMBRE} Prohibido`);
+      });
+
+      it('sin sesión responde 401', async function () {
+        const cliente = await crearClienteConPedido(`${PREFIJO_NOMBRE} Anonimo`);
+
+        await request(app.getHttpServer()).get(ruta(cliente.id)).expect(401);
+      });
+
+      it('conceder pedidos.ver_propios da acceso y quitar pedidos.ver_todos lo retira', async function () {
+        const empacador = await crearUsuarioPrueba('011', 'empacador');
+        const encargada = await crearUsuarioPrueba('012', 'encargada');
+        const propio = await crearClienteConPedido(`${PREFIJO_NOMBRE} Empaque`, empacador.id);
+        await como(empacador.token, ruta(propio.id)).expect(403);
+        await como(encargada.token, ruta(propio.id)).expect(200);
+
+        await ajustarPermiso(empacador.id, 'pedidos.ver_propios', 'concedido');
+        await ajustarPermiso(encargada.id, 'pedidos.ver_todos', 'quitado');
+
+        await expect(obtener(propio.id, empacador.token)).resolves.toEqual({
+          id: propio.id,
+          nombre: `${PREFIJO_NOMBRE} Empaque`,
+        });
+        await como(encargada.token, ruta(propio.id)).expect(403);
+      });
+    });
+
+    describe('alcance', function () {
+      it('con pedidos.ver_todos resuelve clientes con pedidos de cualquier creador', async function () {
+        const deDistribuidor = await crearClienteConPedido(
+          `${PREFIJO_NOMBRE} Del distribuidor`,
+          idDistribuidor,
+        );
+
+        await expect(obtener(deDistribuidor.id)).resolves.toEqual({
+          id: deDistribuidor.id,
+          nombre: `${PREFIJO_NOMBRE} Del distribuidor`,
+        });
+      });
+
+      it('con pedidos.ver_propios resuelve los suyos y responde 404 a los ajenos', async function () {
+        const propio = await crearClienteConPedido(`${PREFIJO_NOMBRE} Propio`, idDistribuidor);
+        const ajeno = await crearClienteConPedido(`${PREFIJO_NOMBRE} Ajeno`, idEncargada);
+        const mixto = await crearClienteConPedido(`${PREFIJO_NOMBRE} Mixto`, idEncargada);
+        await crearPedido(mixto.id, idDistribuidor);
+
+        await expect(obtener(propio.id, tokenDistribuidor)).resolves.toEqual({
+          id: propio.id,
+          nombre: `${PREFIJO_NOMBRE} Propio`,
+        });
+        await expect(obtener(mixto.id, tokenDistribuidor)).resolves.toEqual({
+          id: mixto.id,
+          nombre: `${PREFIJO_NOMBRE} Mixto`,
+        });
+        const respuesta = await como(tokenDistribuidor, ruta(ajeno.id)).expect(404);
+        expect((respuesta.body as { message: string }).message).toBe(MENSAJE_INEXISTENTE);
+        expect(respuesta.text).not.toContain(`${PREFIJO_NOMBRE} Ajeno`);
+      });
+
+      it('un cliente existente sin pedidos responde 404 incluso con pedidos.ver_todos', async function () {
+        const cliente = await crearCliente(`${PREFIJO_NOMBRE} Sin pedidos`);
+
+        await noEncontrado(cliente.id);
+        await noEncontrado(cliente.id, tokenDueno);
+      });
+
+      it('resuelve clientes inactivos con pedidos visibles', async function () {
+        const inactivo = await crearClienteConPedido(
+          `${PREFIJO_NOMBRE} Inactivo`,
+          idDistribuidor,
+          false,
+        );
+
+        for (const token of [tokenEncargada, tokenDistribuidor]) {
+          await expect(obtener(inactivo.id, token)).resolves.toEqual({
+            id: inactivo.id,
+            nombre: `${PREFIJO_NOMBRE} Inactivo`,
+          });
+        }
+      });
+
+      it('resuelve clientes cuyos pedidos visibles están cancelados', async function () {
+        const cliente = await crearCliente(`${PREFIJO_NOMBRE} Cancelado`);
+        await prisma.pedido.create({
+          data: {
+            clienteId: cliente.id,
+            creadoPorId: idDistribuidor,
+            total: 9900,
+            estado: 'cancelado',
+          },
+        });
+
+        await expect(obtener(cliente.id, tokenDistribuidor)).resolves.toEqual({
+          id: cliente.id,
+          nombre: `${PREFIJO_NOMBRE} Cancelado`,
+        });
+      });
+
+      it('conceder pedidos.ver_todos amplía el alcance con el mismo token', async function () {
+        const distribuidor = await crearUsuarioPrueba('013', 'distribuidor');
+        const ajeno = await crearClienteConPedido(`${PREFIJO_NOMBRE} Ajeno`, idEncargada);
+        await noEncontrado(ajeno.id, distribuidor.token);
+
+        await ajustarPermiso(distribuidor.id, 'pedidos.ver_todos', 'concedido');
+
+        await expect(obtener(ajeno.id, distribuidor.token)).resolves.toEqual({
+          id: ajeno.id,
+          nombre: `${PREFIJO_NOMBRE} Ajeno`,
+        });
+      });
+
+      it('coincide con la búsqueda: lo que se resuelve por id también aparece al buscar', async function () {
+        const propio = await crearClienteConPedido(`${PREFIJO_NOMBRE} Coherente`, idDistribuidor);
+        const ajeno = await crearClienteConPedido(`${PREFIJO_NOMBRE} Oculto`, idEncargada);
+
+        await expect(buscar(PREFIJO_NOMBRE, tokenDistribuidor)).resolves.toEqual([
+          { id: propio.id, nombre: `${PREFIJO_NOMBRE} Coherente` },
+        ]);
+        await obtener(propio.id, tokenDistribuidor);
+        await noEncontrado(ajeno.id, tokenDistribuidor);
+      });
+    });
+
+    describe('respuesta', function () {
+      it('devuelve únicamente id y nombre, sin teléfono ni dirección', async function () {
+        const cliente = await crearClienteConPedido(`${PREFIJO_NOMBRE} Privado`);
+
+        const respuesta = await como(tokenEncargada, ruta(cliente.id)).expect(200);
+
+        expect(respuesta.body).toEqual({ id: cliente.id, nombre: `${PREFIJO_NOMBRE} Privado` });
+        expect(Object.keys(respuesta.body as object).sort()).toEqual(['id', 'nombre']);
+        expect(respuesta.text).not.toContain(cliente.telefono);
+        expect(respuesta.text).not.toContain(DIRECCION);
+      });
+
+      it.each([99999999, 0, -1, 2147483648, 99999999999])(
+        'el cliente inexistente %s responde 404',
+        async function (id) {
+          await noEncontrado(id);
+        },
+      );
+    });
+
+    describe('validación del id', function () {
+      it.each(['abc', '1.5', '2e3', '1a', '%20', '0x10'])(
+        'el id %s responde 400',
+        async function (id) {
+          const respuesta = await como(tokenEncargada, ruta(id)).expect(400);
+
+          expect((respuesta.body as { message: string[] }).message).toEqual([
+            'El id debe ser un número entero',
+          ]);
+        },
+      );
+
+      it('la búsqueda sin id sigue respondiendo una lista', async function () {
+        const cliente = await crearClienteConPedido(`${PREFIJO_NOMBRE} Lista`);
+
+        await expect(buscar(`${PREFIJO_NOMBRE} Lista`)).resolves.toEqual([
+          { id: cliente.id, nombre: `${PREFIJO_NOMBRE} Lista` },
+        ]);
+      });
+    });
+  });
 });

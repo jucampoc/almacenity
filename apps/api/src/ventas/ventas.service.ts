@@ -42,7 +42,11 @@ import type {
 } from '../inventario/movimientos/movimientos.repository';
 import { nombreVariante } from '../inventario/movimientos/movimientos.service';
 import { ReservasService } from '../inventario/reservas/reservas.service';
-import { aClienteResumen, ORDEN_NATURAL } from './clientes/clientes.service';
+import {
+  aClienteResumen,
+  MENSAJE_CLIENTE_INEXISTENTE,
+  ORDEN_NATURAL,
+} from './clientes/clientes.service';
 import { aFacturaPedidoCliente } from './facturas/facturas.mapeo';
 import {
   VentasRepository,
@@ -67,6 +71,7 @@ export const MENSAJE_PEDIDO_INEXISTENTE = 'El pedido no existe';
 export const POR_PAGINA_MIS_PEDIDOS = 20;
 export const POR_PAGINA_PEDIDOS = 20;
 export const MAXIMO_CLIENTES_FILTRO_PEDIDOS = 10;
+const MAXIMO_ID = 2147483647;
 export const MENSAJE_VERSION_CAMBIADA =
   'El pedido cambió mientras lo editabas. Recárgalo para ver la versión actual.';
 export const MENSAJE_PEDIDO_CANCELADO = 'Este pedido fue cancelado y no se puede modificar';
@@ -772,6 +777,24 @@ export class VentasService {
         return ORDEN_NATURAL.compare(a.nombre, b.nombre) || a.id - b.id;
       })
       .slice(0, MAXIMO_CLIENTES_FILTRO_PEDIDOS);
+  }
+
+  async obtenerClientePedidos(
+    id: number,
+    usuarioId: number,
+    permisos: readonly string[],
+  ): Promise<ClienteFiltroPedidos> {
+    const cliente =
+      id >= 1 && id <= MAXIMO_ID
+        ? await this.repositorio.buscarClienteConPedidos(
+            id,
+            tienePermiso(permisos, PERMISO_VER_TODOS) ? null : usuarioId,
+          )
+        : null;
+    if (!cliente) {
+      throw new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE);
+    }
+    return cliente;
   }
 
   private async unidadesPorPedido(pedidos: { id: number }[]): Promise<Map<number, number>> {
