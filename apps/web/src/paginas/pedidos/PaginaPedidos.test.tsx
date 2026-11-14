@@ -8,14 +8,23 @@ import type {
 } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { obtenerResumenAlertas } from '../../api/inventario';
-import { listarPedidosEmpleado } from '../../api/ventas';
+import {
+  buscarClientesPedidos,
+  listarPedidosEmpleado,
+  obtenerClientePedido,
+} from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
-  return { ...original, listarPedidosEmpleado: vi.fn() };
+  return {
+    ...original,
+    listarPedidosEmpleado: vi.fn(),
+    buscarClientesPedidos: vi.fn(),
+    obtenerClientePedido: vi.fn(),
+  };
 });
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
@@ -24,6 +33,8 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
 });
 
 const listarSimulado = vi.mocked(listarPedidosEmpleado);
+const buscarClientesSimulado = vi.mocked(buscarClientesPedidos);
+const obtenerClienteSimulado = vi.mocked(obtenerClientePedido);
 const MENSAJE_RANGO = 'La fecha desde no puede ser posterior a la fecha hasta';
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 
@@ -677,4 +688,215 @@ describe('PaginaPedidos: filtro por fechas', function () {
     expect(screen.queryByLabelText('Hasta')).not.toBeInTheDocument();
     expect(listarSimulado).not.toHaveBeenCalled();
   });
+});
+
+describe('PaginaPedidos: filtro por cliente', function () {
+  const ESQUINA = { id: 4, nombre: 'Tienda La Esquina' };
+  const PAGINA_UNO = crearPagina([PRIMERO], { total: 2, porPagina: 1, totalPaginas: 2 });
+  const PAGINA_DOS = crearPagina([SEGUNDO], { pagina: 2, total: 2, porPagina: 1, totalPaginas: 2 });
+
+  beforeEach(function () {
+    listarSimulado.mockReset();
+    buscarClientesSimulado.mockReset();
+    obtenerClienteSimulado.mockReset();
+    listarSimulado.mockImplementation(function (filtro) {
+      return Promise.resolve(filtro.pagina === 2 ? PAGINA_DOS : PAGINA_UNO);
+    });
+    buscarClientesSimulado.mockResolvedValue([ESQUINA]);
+    obtenerClienteSimulado.mockResolvedValue(ESQUINA);
+  });
+
+  function parametrosUrl(enrutador: ReturnType<typeof renderizarComo>) {
+    return Object.fromEntries(new URLSearchParams(enrutador.state.location.search));
+  }
+
+  function llamadas() {
+    return listarSimulado.mock.calls.map(function (llamada) {
+      return llamada[0];
+    });
+  }
+
+  async function elegirCliente(usuario: ReturnType<typeof userEvent.setup>) {
+    await usuario.type(screen.getByLabelText('Cliente'), 'esq');
+    await usuario.click(await screen.findByRole('button', { name: 'Tienda La Esquina' }));
+  }
+
+  it('lee clienteId de la URL, resuelve su nombre y consulta con él', async function () {
+    renderizarComo(ENCARGADA, '/pedidos?clienteId=4');
+
+    expect(await screen.findByText('Tienda La Esquina')).toBeInTheDocument();
+    await screen.findByRole('list', { name: 'Pedidos' });
+    expect(obtenerClienteSimulado).toHaveBeenCalledWith(4);
+    expect(llamadas()).toEqual([{ clienteId: 4, pagina: 1 }]);
+  });
+
+  it.each(['abc', '0', '-4', '1.5', '2147483648'])(
+    'ignora el clienteId inválido %s',
+    async function (valor) {
+      renderizarComo(ENCARGADA, `/pedidos?clienteId=${valor}`);
+      await screen.findByRole('list', { name: 'Pedidos' });
+
+      expect(screen.getByLabelText('Cliente')).toBeInTheDocument();
+      expect(obtenerClienteSimulado).not.toHaveBeenCalled();
+      expect(llamadas()).toEqual([{ clienteId: undefined, pagina: 1 }]);
+    },
+  );
+
+  it('elegir un cliente conserva estado y fechas en la URL y en la consulta', async function () {
+    const usuario = userEvent.setup();
+    const enrutador = renderizarComo(
+      ENCARGADA,
+      '/pedidos?estado=pendiente&desde=2026-10-01&hasta=2026-10-31',
+    );
+    await screen.findByRole('list', { name: 'Pedidos' });
+
+    await elegirCliente(usuario);
+
+    expect(parametrosUrl(enrutador)).toEqual({
+      estado: 'pendiente',
+      desde: '2026-10-01',
+      hasta: '2026-10-31',
+      clienteId: '4',
+    });
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenLastCalledWith({
+        estado: 'pendiente',
+        clienteId: 4,
+        desde: '2026-10-01',
+        hasta: '2026-10-31',
+        pagina: 1,
+      });
+    });
+  });
+
+  it('quitar el cliente conserva estado y fechas', async function () {
+    const usuario = userEvent.setup();
+    const enrutador = renderizarComo(
+      ENCARGADA,
+      '/pedidos?estado=empacado&desde=2026-10-01&clienteId=4',
+    );
+    await screen.findByText('Tienda La Esquina');
+
+    await usuario.click(screen.getByRole('button', { name: 'Quitar cliente' }));
+
+    expect(parametrosUrl(enrutador)).toEqual({ estado: 'empacado', desde: '2026-10-01' });
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenLastCalledWith({
+        estado: 'empacado',
+        clienteId: undefined,
+        desde: '2026-10-01',
+        hasta: undefined,
+        pagina: 1,
+      });
+    });
+  });
+
+  it('cambiar estado o fechas conserva el cliente', async function () {
+    const usuario = userEvent.setup();
+    const enrutador = renderizarComo(ENCARGADA, '/pedidos?clienteId=4');
+    await screen.findByText('Tienda La Esquina');
+
+    await usuario.click(
+      within(screen.getByRole('group', { name: 'Filtrar por estado' })).getByRole('button', {
+        name: 'Entregado',
+      }),
+    );
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-10-31' } });
+
+    expect(parametrosUrl(enrutador)).toEqual({
+      clienteId: '4',
+      estado: 'entregado',
+      hasta: '2026-10-31',
+    });
+    expect(screen.getByText('Tienda La Esquina')).toBeInTheDocument();
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          estado: 'entregado',
+          clienteId: 4,
+          hasta: '2026-10-31',
+          pagina: 1,
+        }),
+      );
+    });
+  });
+
+  it('"Cargar más" conserva cliente, estado y fechas', async function () {
+    const usuario = userEvent.setup();
+    renderizarComo(ENCARGADA, '/pedidos?estado=facturado&clienteId=4&desde=2026-10-01');
+    await screen.findByRole('link', { name: /^Pedido #15,/ });
+
+    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+
+    await screen.findByRole('link', { name: /^Pedido #9,/ });
+    expect(llamadas()).toEqual([
+      { estado: 'facturado', clienteId: 4, desde: '2026-10-01', pagina: 1 },
+      { estado: 'facturado', clienteId: 4, desde: '2026-10-01', pagina: 2 },
+    ]);
+  });
+
+  it('al volver a un cliente ya paginado reinicia en la página 1', async function () {
+    const usuario = userEvent.setup();
+    renderizarComo(ENCARGADA, '/pedidos?clienteId=4');
+    await screen.findByRole('link', { name: /^Pedido #15,/ });
+    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await screen.findByRole('link', { name: /^Pedido #9,/ });
+    await usuario.click(screen.getByRole('button', { name: 'Quitar cliente' }));
+    await waitFor(function () {
+      expect(screen.queryByRole('link', { name: /^Pedido #9,/ })).not.toBeInTheDocument();
+    });
+    listarSimulado.mockClear();
+
+    await elegirCliente(usuario);
+
+    await waitFor(function () {
+      expect(listarSimulado).toHaveBeenCalledWith(
+        expect.objectContaining({ clienteId: 4, pagina: 1 }),
+      );
+    });
+    await screen.findByRole('link', { name: /^Pedido #15,/ });
+    expect(llamadas()).toEqual([{ clienteId: 4, pagina: 1 }]);
+    expect(screen.queryByRole('link', { name: /^Pedido #9,/ })).not.toBeInTheDocument();
+  });
+
+  it('si el cliente de la URL no existe lo quita y conserva el resto de filtros', async function () {
+    obtenerClienteSimulado.mockRejectedValue(new ErrorApi(404, ['El cliente no existe']));
+    const enrutador = renderizarComo(ENCARGADA, '/pedidos?estado=pendiente&clienteId=99');
+
+    await waitFor(function () {
+      expect(parametrosUrl(enrutador)).toEqual({ estado: 'pendiente' });
+    });
+    expect(await screen.findByLabelText('Cliente')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['/pedidos?clienteId=4', 'No hay pedidos de este cliente'],
+    [
+      '/pedidos?estado=pendiente&clienteId=4&desde=2026-10-01',
+      'No hay pedidos con estado Pendiente de este cliente en estas fechas',
+    ],
+  ])(
+    'sin resultados en %s lo indica y "Ver todos" quita también el cliente',
+    async function (ruta, mensaje) {
+      const usuario = userEvent.setup();
+      listarSimulado.mockImplementation(function (filtro) {
+        return Promise.resolve(
+          crearPagina(
+            filtro.estado || filtro.clienteId !== undefined || filtro.desde || filtro.hasta
+              ? []
+              : [PRIMERO],
+          ),
+        );
+      });
+      const enrutador = renderizarComo(ENCARGADA, ruta);
+
+      expect(await screen.findByText(mensaje)).toBeInTheDocument();
+
+      await usuario.click(screen.getByRole('button', { name: 'Ver todos los pedidos' }));
+
+      expect(enrutador.state.location.search).toBe('');
+      expect(await screen.findByRole('link', { name: /^Pedido #15,/ })).toBeInTheDocument();
+      expect(screen.getByLabelText('Cliente')).toHaveValue('');
+    },
+  );
 });

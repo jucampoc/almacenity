@@ -27,11 +27,15 @@ import { formatearPesos } from '../../utilidades/formato';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { PARAMETRO_ESTADO, rutaPedido } from './navegacion';
+import { SelectorClientePedido } from './SelectorClientePedido';
 
 const PATRON_NUMERO = /^\d+$/;
 const PATRON_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const PARAMETRO_DESDE = 'desde';
 const PARAMETRO_HASTA = 'hasta';
+const PARAMETRO_CLIENTE = 'clienteId';
+const PATRON_ID = /^[1-9]\d*$/;
+const MAXIMO_ID = 2147483647;
 const MENSAJE_RANGO_INVALIDO = 'La fecha desde no puede ser posterior a la fecha hasta';
 const CLASES_FILTRO =
   'min-h-12 shrink-0 rounded-full border-[1.5px] px-4 text-cuerpo-pequeno whitespace-nowrap';
@@ -48,16 +52,33 @@ function leerFecha(valor: string | null): string | undefined {
     : undefined;
 }
 
+function leerClienteId(valor: string | null): number | undefined {
+  if (!valor || !PATRON_ID.test(valor)) {
+    return undefined;
+  }
+  const id = Number(valor);
+  return id <= MAXIMO_ID ? id : undefined;
+}
+
 function mismoFiltro(a: FiltroPedidosEmpleado, b: FiltroPedidosEmpleado): boolean {
-  return a.estado === b.estado && a.desde === b.desde && a.hasta === b.hasta;
+  return (
+    a.estado === b.estado &&
+    a.clienteId === b.clienteId &&
+    a.desde === b.desde &&
+    a.hasta === b.hasta
+  );
 }
 
 function mensajeVacio(filtro: FiltroPedidosEmpleado): string {
-  const fechas = filtro.desde || filtro.hasta ? ' en estas fechas' : '';
-  if (filtro.estado) {
-    return `No hay pedidos con estado ${ESTADOS_PEDIDO_INTERNOS[filtro.estado].etiqueta}${fechas}`;
+  if (!filtro.estado && filtro.clienteId === undefined && !filtro.desde && !filtro.hasta) {
+    return 'Aún no hay pedidos';
   }
-  return fechas ? `No hay pedidos${fechas}` : 'Aún no hay pedidos';
+  const estado = filtro.estado
+    ? ` con estado ${ESTADOS_PEDIDO_INTERNOS[filtro.estado].etiqueta}`
+    : '';
+  const cliente = filtro.clienteId === undefined ? '' : ' de este cliente';
+  const fechas = filtro.desde || filtro.hasta ? ' en estas fechas' : '';
+  return `No hay pedidos${estado}${cliente}${fechas}`;
 }
 
 function describirTotal(total: number): string {
@@ -188,7 +209,9 @@ function ListadoPedidos({ filtro, alVerTodos }: PropiedadesListado) {
     );
   }
   if (pedidos.length === 0) {
-    const filtrado = Boolean(filtro.estado || filtro.desde || filtro.hasta);
+    const filtrado = Boolean(
+      filtro.estado || filtro.clienteId !== undefined || filtro.desde || filtro.hasta,
+    );
     return filtrado ? (
       <EstadoVacio
         mensaje={mensajeVacio(filtro)}
@@ -247,6 +270,7 @@ export function PaginaPedidos() {
     estado: esEstadoPedido(valorEstado) ? valorEstado : undefined,
     desde: leerFecha(parametros.get(PARAMETRO_DESDE)),
     hasta: leerFecha(parametros.get(PARAMETRO_HASTA)),
+    clienteId: leerClienteId(parametros.get(PARAMETRO_CLIENTE)),
   };
   const rangoInvalido =
     filtro.desde !== undefined && filtro.hasta !== undefined && filtro.desde > filtro.hasta;
@@ -276,9 +300,15 @@ export function PaginaPedidos() {
     actualizarParametro(parametro, fecha ?? '');
   }
 
+  function cambiarCliente(id: number | undefined) {
+    if (reiniciar({ ...filtro, clienteId: id })) {
+      actualizarParametro(PARAMETRO_CLIENTE, id === undefined ? '' : String(id));
+    }
+  }
+
   function limpiarFiltros() {
     reiniciar({});
-    quitarParametros([PARAMETRO_ESTADO, PARAMETRO_DESDE, PARAMETRO_HASTA]);
+    quitarParametros([PARAMETRO_ESTADO, PARAMETRO_CLIENTE, PARAMETRO_DESDE, PARAMETRO_HASTA]);
   }
 
   function ir(evento: FormEvent<HTMLFormElement>) {
@@ -334,6 +364,9 @@ export function PaginaPedidos() {
       {(verTodos || verPropios) && (
         <>
           <FiltroEstado estado={filtro.estado} alCambiar={cambiarEstado} />
+          <div className="sm:max-w-md">
+            <SelectorClientePedido clienteId={filtro.clienteId} alCambiar={cambiarCliente} />
+          </div>
           <div className="grid grid-cols-2 gap-3 sm:max-w-md">
             <div className="flex min-w-0 flex-col gap-1">
               <label htmlFor="pedidos-desde" className={CLASES_ETIQUETA}>
