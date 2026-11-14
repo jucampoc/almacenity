@@ -7,7 +7,9 @@ import {
 } from '@nestjs/common';
 import type {
   AutorCancelacion,
+  BusquedaClientesPedidos,
   CancelacionPedido,
+  ClienteFiltroPedidos,
   DetallePedidoCliente,
   DetallePedidoEmpleado,
   ErrorPrecioCambiado,
@@ -40,7 +42,7 @@ import type {
 } from '../inventario/movimientos/movimientos.repository';
 import { nombreVariante } from '../inventario/movimientos/movimientos.service';
 import { ReservasService } from '../inventario/reservas/reservas.service';
-import { aClienteResumen } from './clientes/clientes.service';
+import { aClienteResumen, ORDEN_NATURAL } from './clientes/clientes.service';
 import { aFacturaPedidoCliente } from './facturas/facturas.mapeo';
 import {
   VentasRepository,
@@ -64,6 +66,7 @@ export const MENSAJE_CLIENTE_NO_DISPONIBLE = 'El cliente no existe o está inact
 export const MENSAJE_PEDIDO_INEXISTENTE = 'El pedido no existe';
 export const POR_PAGINA_MIS_PEDIDOS = 20;
 export const POR_PAGINA_PEDIDOS = 20;
+export const MAXIMO_CLIENTES_FILTRO_PEDIDOS = 10;
 export const MENSAJE_VERSION_CAMBIADA =
   'El pedido cambió mientras lo editabas. Recárgalo para ver la versión actual.';
 export const MENSAJE_PEDIDO_CANCELADO = 'Este pedido fue cancelado y no se puede modificar';
@@ -753,6 +756,22 @@ export class VentasService {
       porPagina,
       totalPaginas: Math.ceil(total / porPagina),
     };
+  }
+
+  async buscarClientesPedidos(
+    filtro: BusquedaClientesPedidos,
+    usuarioId: number,
+    permisos: readonly string[],
+  ): Promise<ClienteFiltroPedidos[]> {
+    const filas = await this.repositorio.buscarClientesConPedidos(
+      filtro.busqueda?.trim() || null,
+      tienePermiso(permisos, PERMISO_VER_TODOS) ? null : usuarioId,
+    );
+    return [...filas]
+      .sort(function (a, b) {
+        return ORDEN_NATURAL.compare(a.nombre, b.nombre) || a.id - b.id;
+      })
+      .slice(0, MAXIMO_CLIENTES_FILTRO_PEDIDOS);
   }
 
   private async unidadesPorPedido(pedidos: { id: number }[]): Promise<Map<number, number>> {

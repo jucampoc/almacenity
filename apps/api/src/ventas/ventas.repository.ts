@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { ClienteFiltroPedidos } from '@almacenity/tipos';
 import { EstadoPedido, Origen, Prisma } from '../generated/prisma/client';
 import type { RangoFechas } from '../inventario/movimientos/historial';
 import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
@@ -249,6 +250,21 @@ export class VentasRepository {
       }),
       this.prisma.pedido.count({ where }),
     ]);
+  }
+
+  buscarClientesConPedidos(
+    texto: string | null,
+    creadoPorId: number | null,
+  ): Promise<ClienteFiltroPedidos[]> {
+    return this.prisma.$queryRaw<ClienteFiltroPedidos[]>`
+      SELECT c.id, c.nombre
+      FROM clientes c
+      WHERE (${texto}::text IS NULL OR strpos(lower(c.nombre), lower(${texto}::text)) > 0)
+        AND EXISTS (
+          SELECT 1 FROM pedidos p
+          WHERE p.cliente_id = c.id
+            AND (${creadoPorId}::int IS NULL OR p.creado_por = ${creadoPorId}::int)
+        )`;
   }
 
   async sumarUnidades(pedidoIds: number[]): Promise<UnidadesPedido[]> {

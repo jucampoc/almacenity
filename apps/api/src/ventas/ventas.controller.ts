@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type {
+  ClienteFiltroPedidos,
   DetallePedidoCliente,
   DetallePedidoEmpleado,
   FacturaEmpleado,
@@ -21,6 +22,7 @@ import { FacturarPedidoDto } from './facturas/dto/facturar-pedido.dto';
 import { FacturasService } from './facturas/facturas.service';
 import { ListarMisPedidosDto } from './dto/listar-mis-pedidos.dto';
 import { ListarPedidosDto } from './dto/listar-pedidos.dto';
+import { BuscarClientesPedidosDto } from './dto/buscar-clientes-pedidos.dto';
 import { VALIDAR_NUMERO_PEDIDO } from './dto/validar-numero';
 import { VentasService } from './ventas.service';
 
@@ -109,6 +111,15 @@ export class VentasController {
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<PaginaPedidosEmpleado> {
     return this.servicio.listarPedidosEmpleado(filtro, usuario.sub, usuario.permisos);
+  }
+
+  @Permiso('pedidos.ver_todos', 'pedidos.ver_propios')
+  @Get('pedidos/clientes')
+  buscarClientesPedidos(
+    @Query() filtro: BuscarClientesPedidosDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<ClienteFiltroPedidos[]> {
+    return this.servicio.buscarClientesPedidos(filtro, usuario.sub, usuario.permisos);
   }
 
   @Permiso('pedidos.ver_todos', 'pedidos.ver_propios')

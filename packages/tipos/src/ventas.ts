@@ -144,6 +144,12 @@ export interface ResumenPedidoEmpleado extends ResumenPedidoCliente {
   cliente: Pick<ClienteResumen, 'id' | 'nombre'>;
 }
 
+export type ClienteFiltroPedidos = Pick<ClienteResumen, 'id' | 'nombre'>;
+
+export interface BusquedaClientesPedidos {
+  busqueda?: string;
+}
+
 export interface PaginaPedidosEmpleado {
   pedidos: ResumenPedidoEmpleado[];
   total: number;
