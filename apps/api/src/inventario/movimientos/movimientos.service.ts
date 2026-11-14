@@ -27,6 +27,7 @@ export interface LineaMovimiento {
   costoUnitario?: number;
   motivo?: string;
   pedidoId?: number;
+  permitirInactiva?: boolean;
 }
 
 export interface ContextoMovimiento {
@@ -56,7 +57,7 @@ export function nombreVariante(variante: VarianteBloqueada): string {
 }
 
 function permiteInactiva(linea: LineaMovimiento): boolean {
-  return linea.tipo === 'ajuste' && linea.stockObjetivo === 0;
+  return linea.permitirInactiva === true || (linea.tipo === 'ajuste' && linea.stockObjetivo === 0);
 }
 
 function validarVariantes(lineas: LineaMovimiento[], bloqueadas: VarianteBloqueada[]): void {

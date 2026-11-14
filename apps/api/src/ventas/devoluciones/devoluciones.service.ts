@@ -145,6 +145,7 @@ export class DevolucionesService {
                 cantidad: devolucion.cantidad,
                 motivo: `Devolución #${id} aprobada: llega dañada y no vuelve al stock vendible`,
                 pedidoId: devolucion.pedidoId,
+                permitirInactiva: true,
               },
               {
                 varianteId: devolucion.varianteId,
@@ -152,6 +153,7 @@ export class DevolucionesService {
                 cantidad: -devolucion.cantidad,
                 motivo: `Merma por la devolución #${id}`,
                 pedidoId: devolucion.pedidoId,
+                permitirInactiva: true,
               },
             ],
             { usuarioId, origen: Origen.persona },

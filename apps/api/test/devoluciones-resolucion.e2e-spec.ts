@@ -539,6 +539,81 @@ describe('Resolución de devoluciones (e2e)', function () {
     });
   });
 
+  describe('artículos inactivos', function () {
+    function movimientoOrdinario(ruta: 'entradas' | 'salidas', varianteId: number, extra = {}) {
+      const linea =
+        ruta === 'entradas'
+          ? { varianteId, cantidad: 1, costoUnitario: 1000, ...extra }
+          : { varianteId, cantidad: 1, ...extra };
+      return request(app.getHttpServer())
+        .post(`/api/inventario/movimientos/${ruta}`)
+        .set('Authorization', `Bearer ${tokenEncargada}`)
+        .send(ruta === 'entradas' ? { lineas: [linea] } : { lineas: [linea], motivo: 'Daño' });
+    }
+
+    it.each([
+      ['el producto inactivo', 'producto'],
+      ['la variante inactiva', 'variante'],
+    ] as const)(
+      'aprueba con %s registrando devolución y merma, y los movimientos ordinarios siguen rechazados',
+      async function (_caso, articulo) {
+        const escenario = await crearEscenario();
+        const id = await crearDevolucion(escenario.detalleAzul, 2);
+        const variante = await prisma.variante.findUniqueOrThrow({
+          where: { id: varianteAzul },
+          include: { producto: true },
+        });
+        const mensajeInactivo =
+          articulo === 'producto'
+            ? `El producto ${variante.producto.nombre} está inactivo`
+            : `La variante ${variante.nombre} del producto ${variante.producto.nombre} está inactiva`;
+        if (articulo === 'producto') {
+          await prisma.producto.update({
+            where: { id: variante.productoId },
+            data: { activo: false },
+          });
+        } else {
+          await prisma.variante.update({ where: { id: varianteAzul }, data: { activo: false } });
+        }
+        try {
+          const antes = await leerVariante(varianteAzul);
+
+          const respuesta = await resolver(id, { estado: 'aprobada' }).expect(200);
+
+          expect(respuesta.body).toMatchObject({
+            estado: 'aprobada',
+            montoCredito: 2 * PRECIO_AZUL,
+          });
+          expect(Number((await leerFactura(escenario.facturaId)).saldo)).toBe(
+            TOTAL - 2 * PRECIO_AZUL,
+          );
+          expect(
+            (await movimientosDe(escenario.pedidoId)).map(function (movimiento) {
+              return [movimiento.tipo, movimiento.cantidad, movimiento.stockResultante];
+            }),
+          ).toEqual([
+            ['devolucion', 2, antes.stockActual + 2],
+            ['merma', -2, antes.stockActual],
+          ]);
+          expect(await leerVariante(varianteAzul)).toEqual(antes);
+
+          for (const ruta of ['entradas', 'salidas'] as const) {
+            const ordinario = await movimientoOrdinario(ruta, varianteAzul).expect(400);
+            expect(mensaje(ordinario)).toBe(mensajeInactivo);
+            await movimientoOrdinario(ruta, varianteAzul, { permitirInactiva: true }).expect(400);
+          }
+          expect(await leerVariante(varianteAzul)).toEqual(antes);
+        } finally {
+          await prisma.producto.update({
+            where: { id: variante.productoId },
+            data: { activo: true },
+          });
+          await prisma.variante.update({ where: { id: varianteAzul }, data: { activo: true } });
+        }
+      },
+    );
+  });
+
   describe('concurrencia', function () {
     it('aprobaciones simultáneas de la misma devolución aplican el crédito y los movimientos una sola vez', async function () {
       const escenario = await crearEscenario();

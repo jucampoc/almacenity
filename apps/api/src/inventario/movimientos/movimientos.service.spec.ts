@@ -168,6 +168,99 @@ describe('MovimientosService', function () {
     },
   );
 
+  describe('artículos inactivos en devoluciones aprobadas', function () {
+    const LINEAS_DEVOLUCION = [
+      { varianteId: 1, tipo: 'devolucion' as const, cantidad: 2, pedidoId: 9 },
+      { varianteId: 1, tipo: 'merma' as const, cantidad: -2, pedidoId: 9 },
+    ];
+
+    it.each([
+      ['un producto inactivo', { productoActivo: false }],
+      ['una variante inactiva', { activa: false }],
+    ])(
+      'con permitirInactiva registra devolución y merma sobre %s sin cambiar el stock',
+      async function (_caso: string, cambios: Partial<VarianteBloqueada>) {
+        repositorio.bloquearVariantes.mockResolvedValue([crearVariante(1, cambios)]);
+
+        const registrados = await servicio.aplicarMovimientos(
+          TX,
+          LINEAS_DEVOLUCION.map(function (linea) {
+            return { ...linea, permitirInactiva: true };
+          }),
+          { usuarioId: 2, origen: 'persona' },
+        );
+
+        expect(repositorio.bloquearVariantes).toHaveBeenCalledWith(TX, [1]);
+        expect(
+          registrados.map(function (movimiento) {
+            return [movimiento.tipo, movimiento.cantidad, movimiento.stockResultante];
+          }),
+        ).toEqual([
+          ['devolucion', 2, 12],
+          ['merma', -2, 10],
+        ]);
+        expect(repositorio.actualizarStock).toHaveBeenLastCalledWith(
+          TX,
+          1,
+          10,
+          new Prisma.Decimal('100'),
+        );
+      },
+    );
+
+    it.each([
+      [
+        'un producto inactivo',
+        { productoActivo: false, productoNombre: 'Escoba' },
+        'El producto Escoba está inactivo',
+      ],
+      [
+        'una variante inactiva',
+        { activa: false, nombre: 'Azul', productoNombre: 'Toalla' },
+        'La variante Azul del producto Toalla está inactiva',
+      ],
+    ])(
+      'sin permitirInactiva, devolución y merma sobre %s se rechazan sin escribir',
+      async function (_caso: string, cambios: Partial<VarianteBloqueada>, mensaje: string) {
+        repositorio.bloquearVariantes.mockResolvedValue([crearVariante(1, cambios)]);
+
+        await expect(
+          servicio.aplicarMovimientos(TX, LINEAS_DEVOLUCION, { usuarioId: 2, origen: 'persona' }),
+        ).rejects.toThrow(new BadRequestException(mensaje));
+        expect(repositorio.actualizarStock).not.toHaveBeenCalled();
+        expect(repositorio.crearMovimiento).not.toHaveBeenCalled();
+      },
+    );
+
+    it('las entradas, salidas y ajustes ordinarios ignoran permitirInactiva y siguen rechazando', async function () {
+      repositorio.bloquearVariantes.mockResolvedValue([
+        crearVariante(1, { activa: false, nombre: 'Azul', productoNombre: 'Toalla' }),
+      ]);
+      const mensaje = new BadRequestException('La variante Azul del producto Toalla está inactiva');
+      const extra = { permitirInactiva: true };
+
+      await expect(
+        servicio.registrarEntrada(
+          { lineas: [{ varianteId: 1, cantidad: 1, costoUnitario: 1, ...extra }] },
+          2,
+        ),
+      ).rejects.toThrow(mensaje);
+      await expect(
+        servicio.registrarSalida(
+          { lineas: [{ varianteId: 1, cantidad: 1, ...extra }], motivo: 'Daño' },
+          2,
+        ),
+      ).rejects.toThrow(mensaje);
+      await expect(
+        servicio.registrarAjuste(
+          { lineas: [{ varianteId: 1, stockContado: 4, ...extra }], motivo: 'Conteo' },
+          2,
+        ),
+      ).rejects.toThrow(mensaje);
+      expect(repositorio.crearMovimiento).not.toHaveBeenCalled();
+    });
+  });
+
   it('el método central impide que el stock quede negativo', async function () {
     repositorio.bloquearVariantes.mockResolvedValue([crearVariante(1, { stockActual: 3 })]);
 
