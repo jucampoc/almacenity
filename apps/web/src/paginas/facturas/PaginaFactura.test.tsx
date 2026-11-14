@@ -546,13 +546,11 @@ describe('PaginaFactura', function () {
       expect(tabla().contains(condiciones)).toBe(false);
     });
 
-    it('en papel indica que los importes están en COP, sin advertencias adicionales', async function () {
+    it('no muestra notas ni advertencias sobre los importes o el documento', async function () {
       await abrir();
 
-      const nota = screen.getByText(/^Importes en pesos colombianos \(COP\)\.$/);
-      expect(nota.className).toContain('print:block');
       expect(screen.getByRole('main').textContent).not.toMatch(
-        /documento interno|no reemplaza|factura electrónica/i,
+        /pesos colombianos|\(COP\)|documento interno|no reemplaza|factura electrónica/i,
       );
     });
 
