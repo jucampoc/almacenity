@@ -1,7 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type {
   BusquedaClientesFacturas,
+  BusquedaClientesPedidos,
   ClienteFiltroFacturas,
+  ClienteFiltroPedidos,
   ClienteResumen,
   DetallePedidoCliente,
   DetalleFacturaInterna,
@@ -54,6 +56,12 @@ export const clavesVentas = {
   },
   listaPedidosEmpleado: function (filtro: FiltroPedidosEmpleado) {
     return ['ventas', 'pedidos', 'lista', filtro] as const;
+  },
+  clientesPedidos: function (filtro: BusquedaClientesPedidos) {
+    return ['ventas', 'pedidos', 'clientes', filtro] as const;
+  },
+  clientePedido: function (id: number) {
+    return ['ventas', 'pedidos', 'cliente', id] as const;
   },
   porEmpacar: ['ventas', 'empaque', 'pedidos'] as const,
   facturas: ['ventas', 'facturas'] as const,
@@ -251,6 +259,23 @@ export function listarPedidosEmpleado(
   }
   const texto = parametros.toString();
   return solicitar<PaginaPedidosEmpleado>(`${RUTA_PEDIDOS_EMPLEADO}${texto ? `?${texto}` : ''}`);
+}
+
+export function buscarClientesPedidos(
+  filtro: BusquedaClientesPedidos,
+): Promise<ClienteFiltroPedidos[]> {
+  const parametros = new URLSearchParams();
+  if (filtro.busqueda) {
+    parametros.set('busqueda', filtro.busqueda);
+  }
+  const texto = parametros.toString();
+  return solicitar<ClienteFiltroPedidos[]>(
+    `${RUTA_PEDIDOS_EMPLEADO}/clientes${texto ? `?${texto}` : ''}`,
+  );
+}
+
+export function obtenerClientePedido(id: number): Promise<ClienteFiltroPedidos> {
+  return solicitar<ClienteFiltroPedidos>(`${RUTA_PEDIDOS_EMPLEADO}/clientes/${id}`);
 }
 
 export function obtenerPedido(numero: number): Promise<DetallePedidoEmpleado> {
