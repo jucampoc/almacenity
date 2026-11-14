@@ -10,6 +10,7 @@ import type {
   DetallePedidoEmpleado,
   FacturaEmpleado,
   FiltroClientes,
+  FiltroDevoluciones,
   FiltroFacturas,
   FiltroMisPedidos,
   FiltroPedidosEmpleado,
@@ -17,6 +18,7 @@ import type {
   LineaPrecioCambiado,
   LineaSinStock,
   PaginaClientes,
+  PaginaDevoluciones,
   PaginaFacturas,
   PaginaMisPedidos,
   PaginaPedidosEmpleado,
@@ -40,6 +42,7 @@ const RUTA_PEDIDO_POR_CLIENTE = '/ventas/pedidos/por-cliente';
 const RUTA_PEDIDOS_EMPLEADO = '/ventas/pedidos';
 const RUTA_FACTURAS = '/ventas/facturas';
 const RUTA_EMPAQUE = '/ventas/empaque/pedidos';
+const RUTA_DEVOLUCIONES = '/ventas/devoluciones';
 const PARTE_DETALLE = 'detalle';
 
 export const clavesVentas = {
@@ -76,6 +79,10 @@ export const clavesVentas = {
   },
   factura: function (numero: number) {
     return ['ventas', 'facturas', 'detalle', numero] as const;
+  },
+  devoluciones: ['ventas', 'devoluciones'] as const,
+  listaDevoluciones: function (filtro: FiltroDevoluciones) {
+    return ['ventas', 'devoluciones', 'lista', filtro] as const;
   },
   clientes: ['ventas', 'clientes'] as const,
   listaClientes: function (filtro: FiltroClientes) {
@@ -328,6 +335,21 @@ export function listarPedidosPorEmpacar(
 
 export function empacarPedido(numero: number): Promise<PedidoEmpacado> {
   return solicitar<PedidoEmpacado>(`${RUTA_EMPAQUE}/${numero}/empacar`, { metodo: 'POST' });
+}
+
+export function listarDevoluciones(filtro: FiltroDevoluciones): Promise<PaginaDevoluciones> {
+  const parametros = new URLSearchParams();
+  if (filtro.estado) {
+    parametros.set('estado', filtro.estado);
+  }
+  if (filtro.pagina !== undefined) {
+    parametros.set('pagina', String(filtro.pagina));
+  }
+  if (filtro.porPagina !== undefined) {
+    parametros.set('porPagina', String(filtro.porPagina));
+  }
+  const texto = parametros.toString();
+  return solicitar<PaginaDevoluciones>(`${RUTA_DEVOLUCIONES}${texto ? `?${texto}` : ''}`);
 }
 
 export function listarFacturas(filtro: FiltroFacturas): Promise<PaginaFacturas> {

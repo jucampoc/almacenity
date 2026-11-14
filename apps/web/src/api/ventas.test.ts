@@ -13,6 +13,7 @@ import {
   crearPedidoCliente,
   crearPedidoPorCliente,
   listarClientes,
+  listarDevoluciones,
   lineasPrecioCambiado,
   lineasSinStock,
   empacarPedido,
@@ -213,6 +214,55 @@ describe('mis pedidos', function () {
     );
     expect(clavesVentas.listaPedidosEmpleado(filtro)).not.toEqual(
       clavesVentas.listaPedidosEmpleado({ estado: 'pendiente', pagina: 3 }),
+    );
+  });
+
+  it('listarDevoluciones sin filtros consulta la ruta base', async function () {
+    await listarDevoluciones({});
+
+    expect(solicitar).toHaveBeenCalledWith('/ventas/devoluciones');
+  });
+
+  it('listarDevoluciones envía todos los filtros presentes', async function () {
+    await listarDevoluciones({ estado: 'rechazada', pagina: 2, porPagina: 50 });
+
+    expect(solicitar).toHaveBeenCalledWith(
+      '/ventas/devoluciones?estado=rechazada&pagina=2&porPagina=50',
+    );
+  });
+
+  it.each([
+    [{ estado: 'pendiente' as const }, 'estado=pendiente'],
+    [{ pagina: 3 }, 'pagina=3'],
+    [{ porPagina: 10 }, 'porPagina=10'],
+  ])('listarDevoluciones con %j solo envía ese parámetro', async function (filtro, consulta) {
+    await listarDevoluciones(filtro);
+
+    expect(solicitar).toHaveBeenCalledWith(`/ventas/devoluciones?${consulta}`);
+  });
+
+  it('listarDevoluciones omite los filtros sin definir', async function () {
+    await listarDevoluciones({ estado: undefined, pagina: undefined, porPagina: undefined });
+
+    expect(solicitar).toHaveBeenCalledWith('/ventas/devoluciones');
+  });
+
+  it('la clave de devoluciones es propia y distinta de las de pedidos y facturas', function () {
+    const filtro = { estado: 'aprobada' as const, pagina: 2 };
+
+    expect(clavesVentas.listaDevoluciones(filtro)).toEqual([
+      'ventas',
+      'devoluciones',
+      'lista',
+      filtro,
+    ]);
+    expect(clavesVentas.listaDevoluciones(filtro).slice(0, 2)).toEqual(clavesVentas.devoluciones);
+    expect(clavesVentas.listaDevoluciones(filtro).slice(0, 2)).not.toEqual(
+      clavesVentas.listaPedidosEmpleado({}).slice(0, 2),
+    );
+    expect(clavesVentas.listaDevoluciones(filtro).slice(0, 2)).not.toEqual(clavesVentas.facturas);
+    expect(clavesVentas.listaDevoluciones(filtro)).not.toEqual(
+      clavesVentas.listaDevoluciones({ estado: 'aprobada', pagina: 3 }),
     );
   });
 
