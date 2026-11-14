@@ -14,7 +14,10 @@ const FECHA_ENTRADA = new Date('2026-04-15T14:00:00.000Z');
 const FECHA_PRIMER_PEDIDO = new Date('2026-05-04T14:00:00.000Z');
 const CATEGORIA = 'Hogar';
 const UBICACION = { cuarto: 'Cuarto 2', caja: 'Caja 1' };
-const FOTOS_DISPONIBLES = ['/icono.png', '/logo-completo.webp'];
+export const RUTA_FOTOS_DEMO = '/demo/devoluciones/';
+const FOTOS_DISPONIBLES = [1, 2, 3].map(function (numero) {
+  return `${RUTA_FOTOS_DEMO}foto-demo-${numero}.svg`;
+});
 const ESTADOS: EstadoDevolucion[] = ['pendiente', 'aprobada', 'rechazada'];
 const MOTIVOS = [
   'Llegó con el empaque roto',

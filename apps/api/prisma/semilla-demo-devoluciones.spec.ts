@@ -1,7 +1,10 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { Prisma } from '../src/generated/prisma/client';
 import { generarDemo } from './semilla-demo';
 import {
   generarDevolucionesDemo,
+  RUTA_FOTOS_DEMO,
   sembrarDevolucionesDemo,
   type DevolucionDemo,
   type PedidoDevolucionDemo,
@@ -55,6 +58,23 @@ describe('generarDevolucionesDemo', function () {
           }),
       );
       expect([...fotos].sort()).toEqual([0, 1, 2]);
+    }
+  });
+
+  it('las fotos son imágenes de demostración locales que existen en la web y no se repiten en una devolución', function () {
+    const publico = join(__dirname, '..', '..', 'web', 'public');
+    const urls = new Set<string>();
+    for (const { devolucion } of devoluciones()) {
+      expect(new Set(devolucion.fotos).size).toBe(devolucion.fotos.length);
+      for (const url of devolucion.fotos) {
+        urls.add(url);
+      }
+    }
+    expect(urls.size).toBeGreaterThan(1);
+    for (const url of urls) {
+      expect(url).toMatch(/^\/demo\/devoluciones\/foto-demo-\d+\.svg$/);
+      expect(url.startsWith(RUTA_FOTOS_DEMO)).toBe(true);
+      expect(existsSync(join(publico, url))).toBe(true);
     }
   });
 

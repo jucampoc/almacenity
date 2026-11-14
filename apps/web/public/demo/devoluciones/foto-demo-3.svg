@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600" role="img" aria-label="Imagen de demostración 3">
+  <title>Imagen de demostración 3</title>
+  <rect width="600" height="600" fill="#eef0f3"/>
+  <polygon points="300,160 390,330 210,330" fill="#c9ced6"/>
+  <text x="300" y="420" text-anchor="middle" font-family="sans-serif" font-size="34" fill="#4a5361">Imagen de demostración</text>
+  <text x="300" y="465" text-anchor="middle" font-family="sans-serif" font-size="26" fill="#6b7482">Foto 3 de ejemplo</text>
+</svg>
