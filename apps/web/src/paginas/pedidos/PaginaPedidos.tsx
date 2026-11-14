@@ -1,6 +1,11 @@
-import { CircleAlert, Plus, Search } from 'lucide-react';
+import type { ResumenPedidoEmpleado } from '@almacenity/tipos';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { ChevronRight, CircleAlert, Plus, Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { clavesVentas, listarPedidosEmpleado } from '../../api/ventas';
+import { EstadoVacio } from '../../componentes/EstadoVacio';
+import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
 import {
   CLASES_BOTON_PRINCIPAL,
   CLASES_BOTON_SECUNDARIO,
@@ -9,14 +14,137 @@ import {
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
+import { MensajeError } from '../../componentes/MensajeError';
+import { ESTADOS_PEDIDO_INTERNOS } from '../../pedidos/estados';
+import { useTienePermiso } from '../../sesion/useTienePermiso';
+import { formatearFecha } from '../../utilidades/fechas';
+import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { rutaPedido } from './navegacion';
 
 const PATRON_NUMERO = /^\d+$/;
 
+function describirTotal(total: number): string {
+  return total === 1 ? '1 pedido' : `${total} pedidos`;
+}
+
+function describirCantidades(pedido: ResumenPedidoEmpleado): string {
+  const unidades = pedido.unidades === 1 ? '1 unidad' : `${pedido.unidades} unidades`;
+  const lineas = pedido.lineas === 1 ? '1 línea' : `${pedido.lineas} líneas`;
+  return `${unidades} · ${lineas}`;
+}
+
+function TarjetaPedido({ pedido }: { pedido: ResumenPedidoEmpleado }) {
+  return (
+    <li>
+      <Link
+        to={rutaPedido(pedido.numero)}
+        aria-label={`Pedido #${pedido.numero}, ${ESTADOS_PEDIDO_INTERNOS[pedido.estado].etiqueta}, ${pedido.cliente.nombre}, ${formatearPesos(pedido.total)}`}
+        className="flex min-h-12 items-center gap-3 rounded-lg border border-borde bg-superficie p-4 hover:border-borde-interactivo"
+      >
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-cuerpo-destacado font-semibold text-texto">
+              Pedido #{pedido.numero}
+            </span>
+            <EtiquetaEstadoPedido estado={pedido.estado} interna />
+          </div>
+          <span className="truncate text-cuerpo text-texto">{pedido.cliente.nombre}</span>
+          <span className="text-cuerpo-pequeno text-texto-suave">
+            {formatearFecha(pedido.fecha)}
+          </span>
+          <span className="text-cuerpo-pequeno text-texto-suave">
+            {describirCantidades(pedido)}
+          </span>
+        </div>
+        <span className="text-precio font-bold text-texto tabular-nums">
+          {formatearPesos(pedido.total)}
+        </span>
+        <ChevronRight
+          size={TAMANO_ICONO.control}
+          className="shrink-0 text-texto-suave"
+          aria-hidden="true"
+        />
+      </Link>
+    </li>
+  );
+}
+
+function ListadoPedidos() {
+  const consulta = useInfiniteQuery({
+    queryKey: clavesVentas.listaPedidosEmpleado({}),
+    queryFn: function ({ pageParam }) {
+      return listarPedidosEmpleado({ pagina: pageParam });
+    },
+    initialPageParam: 1,
+    getNextPageParam: function (ultima) {
+      return ultima.pagina < ultima.totalPaginas ? ultima.pagina + 1 : undefined;
+    },
+  });
+
+  const paginas = consulta.data?.pages ?? [];
+  const pedidos = paginas.flatMap(function (pagina) {
+    return pagina.pedidos;
+  });
+
+  if (consulta.isPending) {
+    return (
+      <p role="status" className="py-8 text-center text-cuerpo text-texto-suave">
+        Cargando pedidos…
+      </p>
+    );
+  }
+  if (consulta.isError && pedidos.length === 0) {
+    return (
+      <MensajeError
+        error={consulta.error}
+        alReintentar={function () {
+          void consulta.refetch();
+        }}
+      />
+    );
+  }
+  if (pedidos.length === 0) {
+    return <EstadoVacio mensaje="Aún no hay pedidos" />;
+  }
+  return (
+    <>
+      <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
+      <ul aria-label="Pedidos" className="flex flex-col gap-3">
+        {pedidos.map(function (pedido) {
+          return <TarjetaPedido key={pedido.numero} pedido={pedido} />;
+        })}
+      </ul>
+      {consulta.isFetchNextPageError ? (
+        <MensajeError
+          error={consulta.error}
+          alReintentar={function () {
+            void consulta.fetchNextPage();
+          }}
+        />
+      ) : (
+        consulta.hasNextPage && (
+          <button
+            type="button"
+            disabled={consulta.isFetchingNextPage}
+            onClick={function () {
+              void consulta.fetchNextPage();
+            }}
+            className={`${CLASES_BOTON_SECUNDARIO} self-center`}
+          >
+            {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
+          </button>
+        )
+      )}
+    </>
+  );
+}
+
 export function PaginaPedidos() {
   useTituloDocumento('Pedidos');
   const navegar = useNavigate();
+  const verTodos = useTienePermiso('pedidos.ver_todos');
+  const verPropios = useTienePermiso('pedidos.ver_propios');
   const [numero, asignarNumero] = useState('');
   const [error, asignarError] = useState('');
 
@@ -70,7 +198,7 @@ export function PaginaPedidos() {
           </p>
         )}
       </form>
-      <p className="text-cuerpo text-texto-suave">El listado de pedidos llega pronto.</p>
+      {(verTodos || verPropios) && <ListadoPedidos />}
     </div>
   );
 }

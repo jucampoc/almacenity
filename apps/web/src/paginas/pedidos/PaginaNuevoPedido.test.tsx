@@ -10,6 +10,7 @@ import {
   crearCliente,
   crearPedidoPorCliente,
   listarClientes,
+  listarPedidosEmpleado,
 } from '../../api/ventas';
 import {
   DETALLE_TOALLA,
@@ -28,6 +29,7 @@ vi.mock('../../api/ventas', async function (importarOriginal) {
     listarClientes: vi.fn(),
     crearCliente: vi.fn(),
     crearPedidoPorCliente: vi.fn(),
+    listarPedidosEmpleado: vi.fn(),
   };
 });
 
@@ -47,6 +49,13 @@ const crearPedidoSimulado = vi.mocked(crearPedidoPorCliente);
 const listarCatalogoSimulado = vi.mocked(listarCatalogo);
 vi.mocked(obtenerProductoCatalogo).mockResolvedValue(DETALLE_TOALLA);
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
+vi.mocked(listarPedidosEmpleado).mockResolvedValue({
+  pedidos: [],
+  total: 0,
+  pagina: 1,
+  porPagina: 20,
+  totalPaginas: 0,
+});
 
 const RUTA = '/pedidos/nuevo';
 const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor Uno', rol: 'distribuidor' };
@@ -581,7 +590,7 @@ describe('PaginaNuevoPedido', function () {
       const enrutador = renderizarComo(sesion, '/pedidos');
 
       expect(await screen.findByRole('heading', { name: 'Pedidos' })).toBeInTheDocument();
-      expect(screen.getByText('El listado de pedidos llega pronto.')).toBeInTheDocument();
+      expect(await screen.findByText('Aún no hay pedidos')).toBeInTheDocument();
       expect(document.title).toBe('Pedidos · Almacenity');
 
       await usuario.click(screen.getByRole('link', { name: 'Nuevo pedido' }));

@@ -14,6 +14,7 @@ import {
   cancelarPedido,
   editarPedido,
   facturarPedido,
+  listarPedidosEmpleado,
   obtenerFactura,
   obtenerPedido,
 } from '../../api/ventas';
@@ -31,6 +32,7 @@ vi.mock('../../api/ventas', async function (importarOriginal) {
     cancelarPedido: vi.fn(),
     facturarPedido: vi.fn(),
     obtenerFactura: vi.fn(),
+    listarPedidosEmpleado: vi.fn(),
   };
 });
 
@@ -51,6 +53,13 @@ const facturarSimulado = vi.mocked(facturarPedido);
 const obtenerFacturaSimulado = vi.mocked(obtenerFactura);
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 vi.mocked(listarCatalogo).mockResolvedValue(crearPagina([]));
+vi.mocked(listarPedidosEmpleado).mockResolvedValue({
+  pedidos: [],
+  total: 0,
+  pagina: 1,
+  porPagina: 20,
+  totalPaginas: 0,
+});
 
 const DISTRIBUIDOR: UsuarioSesion = {
   id: 4,
