@@ -10,12 +10,14 @@ import type {
   FiltroClientes,
   FiltroFacturas,
   FiltroMisPedidos,
+  FiltroPedidosEmpleado,
   FiltroPedidosPorEmpacar,
   LineaPrecioCambiado,
   LineaSinStock,
   PaginaClientes,
   PaginaFacturas,
   PaginaMisPedidos,
+  PaginaPedidosEmpleado,
   PaginaPedidosPorEmpacar,
   PedidoCliente,
   PedidoConCliente,
@@ -49,6 +51,9 @@ export const clavesVentas = {
   },
   pedido: function (numero: number) {
     return ['ventas', 'pedidos', 'detalle', numero] as const;
+  },
+  listaPedidosEmpleado: function (filtro: FiltroPedidosEmpleado) {
+    return ['ventas', 'pedidos', 'lista', filtro] as const;
   },
   porEmpacar: ['ventas', 'empaque', 'pedidos'] as const,
   facturas: ['ventas', 'facturas'] as const,
@@ -220,6 +225,32 @@ export function cancelarMiPedido(
     metodo: 'POST',
     cuerpo: solicitud,
   });
+}
+
+export function listarPedidosEmpleado(
+  filtro: FiltroPedidosEmpleado,
+): Promise<PaginaPedidosEmpleado> {
+  const parametros = new URLSearchParams();
+  if (filtro.estado) {
+    parametros.set('estado', filtro.estado);
+  }
+  if (filtro.clienteId !== undefined) {
+    parametros.set('clienteId', String(filtro.clienteId));
+  }
+  if (filtro.desde) {
+    parametros.set('desde', filtro.desde);
+  }
+  if (filtro.hasta) {
+    parametros.set('hasta', filtro.hasta);
+  }
+  if (filtro.pagina !== undefined) {
+    parametros.set('pagina', String(filtro.pagina));
+  }
+  if (filtro.porPagina !== undefined) {
+    parametros.set('porPagina', String(filtro.porPagina));
+  }
+  const texto = parametros.toString();
+  return solicitar<PaginaPedidosEmpleado>(`${RUTA_PEDIDOS_EMPLEADO}${texto ? `?${texto}` : ''}`);
 }
 
 export function obtenerPedido(numero: number): Promise<DetallePedidoEmpleado> {

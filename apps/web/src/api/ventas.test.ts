@@ -19,6 +19,7 @@ import {
   facturarPedido,
   listarFacturas,
   listarMisPedidos,
+  listarPedidosEmpleado,
   listarPedidosPorEmpacar,
   obtenerClienteFactura,
   obtenerFactura,
@@ -139,6 +140,80 @@ describe('mis pedidos', function () {
     expect(solicitar).toHaveBeenCalledWith('/ventas/empaque/pedidos/15/empacar', {
       metodo: 'POST',
     });
+  });
+
+  it('listarPedidosEmpleado sin filtros consulta la ruta base', async function () {
+    await listarPedidosEmpleado({});
+
+    expect(solicitar).toHaveBeenCalledWith('/ventas/pedidos');
+  });
+
+  it('listarPedidosEmpleado envía todos los filtros presentes', async function () {
+    await listarPedidosEmpleado({
+      estado: 'en_reparto',
+      clienteId: 4,
+      desde: '2026-10-01',
+      hasta: '2026-10-31',
+      pagina: 2,
+      porPagina: 50,
+    });
+
+    expect(solicitar).toHaveBeenCalledWith(
+      '/ventas/pedidos?estado=en_reparto&clienteId=4&desde=2026-10-01&hasta=2026-10-31&pagina=2&porPagina=50',
+    );
+  });
+
+  it.each([
+    [{ estado: 'cancelado' as const }, 'estado=cancelado'],
+    [{ clienteId: 7 }, 'clienteId=7'],
+    [{ desde: '2026-10-01' }, 'desde=2026-10-01'],
+    [{ hasta: '2026-10-31' }, 'hasta=2026-10-31'],
+    [{ pagina: 3 }, 'pagina=3'],
+    [{ porPagina: 20 }, 'porPagina=20'],
+  ])('listarPedidosEmpleado con %j solo envía ese parámetro', async function (filtro, consulta) {
+    await listarPedidosEmpleado(filtro);
+
+    expect(solicitar).toHaveBeenCalledWith(`/ventas/pedidos?${consulta}`);
+  });
+
+  it('listarPedidosEmpleado omite los filtros vacíos o sin definir', async function () {
+    await listarPedidosEmpleado({
+      estado: undefined,
+      clienteId: undefined,
+      desde: '',
+      hasta: '',
+      pagina: undefined,
+      porPagina: undefined,
+    });
+
+    expect(solicitar).toHaveBeenCalledWith('/ventas/pedidos');
+  });
+
+  it('la clave de pedidos del personal es propia y distinta de Mis pedidos y Por empacar', function () {
+    const filtro = { estado: 'pendiente' as const, pagina: 2 };
+
+    expect(clavesVentas.listaPedidosEmpleado(filtro)).toEqual([
+      'ventas',
+      'pedidos',
+      'lista',
+      filtro,
+    ]);
+    expect(clavesVentas.listaPedidosEmpleado(filtro).slice(0, 1)).toEqual(clavesVentas.todas);
+    expect(clavesVentas.listaPedidosEmpleado(filtro).slice(0, 2)).not.toEqual(
+      clavesVentas.misPedidos,
+    );
+    expect(clavesVentas.listaPedidosEmpleado(filtro).slice(0, 3)).not.toEqual(
+      clavesVentas.listaMisPedidos(filtro).slice(0, 3),
+    );
+    expect(clavesVentas.listaPedidosEmpleado(filtro).slice(0, 3)).not.toEqual(
+      clavesVentas.porEmpacar,
+    );
+    expect(clavesVentas.listaPedidosEmpleado(filtro).slice(0, 3)).not.toEqual(
+      clavesVentas.pedido(2).slice(0, 3),
+    );
+    expect(clavesVentas.listaPedidosEmpleado(filtro)).not.toEqual(
+      clavesVentas.listaPedidosEmpleado({ estado: 'pendiente', pagina: 3 }),
+    );
   });
 
   it('listarFacturas sin filtros consulta la ruta base', async function () {
