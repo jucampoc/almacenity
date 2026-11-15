@@ -58,6 +58,7 @@ const INCLUSION_GESTION = {
     orderBy: { id: 'asc' },
     select: {
       ...INCLUSION_PEDIDO.detalles.select,
+      id: true,
       costoUnitario: true,
     },
   },

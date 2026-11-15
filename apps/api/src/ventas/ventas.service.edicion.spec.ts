@@ -45,6 +45,7 @@ const ACTOR_CLIENTE: ActorPedido = { tipo: 'cliente', usuarioId: CLIENTE_USUARIO
 
 function detalle(varianteId: number, cantidad: number, precio: string, costo = '100') {
   return {
+    id: 500 + varianteId,
     varianteId,
     cantidad,
     precioUnitario: new Prisma.Decimal(precio),

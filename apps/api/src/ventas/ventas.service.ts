@@ -274,8 +274,12 @@ export function aCancelacionEmpleado(pedido: PedidoGestion): CancelacionPedido |
 
 export function aDetallePedidoEmpleado(pedido: PedidoGestion): DetallePedidoEmpleado {
   const detalle = aDetallePedidoCliente(pedido);
+  const base = aPedidoCliente(pedido);
   return {
-    ...aPedidoCliente(pedido),
+    ...base,
+    lineas: base.lineas.map(function (linea, indice) {
+      return { ...linea, pedidoDetalleId: pedido.detalles[indice].id };
+    }),
     version: detalle.version,
     cliente: aClienteResumen(pedido.cliente),
     creadoPor: pedido.creadoPor,

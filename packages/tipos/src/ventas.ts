@@ -230,7 +230,12 @@ export interface CancelacionPedido {
   canceladoPor: UsuarioReferencia | null;
 }
 
-export interface DetallePedidoEmpleado extends PedidoCliente {
+export interface LineaPedidoEmpleado extends LineaPedidoCliente {
+  pedidoDetalleId: number;
+}
+
+export interface DetallePedidoEmpleado extends Omit<PedidoCliente, 'lineas'> {
+  lineas: LineaPedidoEmpleado[];
   version: string;
   cliente: ClienteResumen;
   creadoPor: UsuarioReferencia;

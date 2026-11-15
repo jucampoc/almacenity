@@ -670,6 +670,45 @@ describe('Editar y cancelar pedidos (e2e)', function () {
     });
   });
 
+  describe('identificador de línea', function () {
+    it('el detalle del personal trae el id de cada línea y el del cliente no lo expone', async function () {
+      const creado = await pedidoDelCliente(tokenCliente, [
+        await linea('P-001', 2),
+        await linea('P-003', 1),
+      ]);
+      const filas = await prisma.pedidoDetalle.findMany({
+        where: { pedido: { numero: creado.numero } },
+        select: { id: true, varianteId: true },
+      });
+      const idPorVariante = new Map(
+        filas.map(function (fila) {
+          return [fila.varianteId, fila.id] as const;
+        }),
+      );
+
+      const empleado = await detalleEmpleado(tokenEncargada, creado.numero);
+      const cliente = await detalleCliente(tokenCliente, creado.numero);
+
+      expect(empleado.lineas).toHaveLength(2);
+      for (const lineaEmpleado of empleado.lineas) {
+        expect(lineaEmpleado.pedidoDetalleId).toBe(idPorVariante.get(lineaEmpleado.varianteId));
+      }
+      expect(
+        new Set(
+          empleado.lineas.map(function (actual) {
+            return actual.pedidoDetalleId;
+          }),
+        ).size,
+      ).toBe(2);
+      for (const respuesta of [creado, cliente]) {
+        expect(respuesta.lineas).toHaveLength(2);
+        for (const lineaCliente of respuesta.lineas) {
+          expect(lineaCliente).not.toHaveProperty('pedidoDetalleId');
+        }
+      }
+    });
+  });
+
   it('ninguna respuesta incluye claves de costo', function () {
     expect(respuestas.length).toBeGreaterThan(40);
     for (const cuerpo of respuestas) {

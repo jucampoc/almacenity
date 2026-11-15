@@ -78,7 +78,9 @@ function crearPedidoEmpleado(cambios: Partial<DetallePedidoEmpleado> = {}): Deta
     fecha: detalle.fecha,
     nota: detalle.nota,
     total: detalle.total,
-    lineas: detalle.lineas,
+    lineas: detalle.lineas.map(function (linea, indice) {
+      return { ...linea, pedidoDetalleId: 900 + indice };
+    }),
     version: VERSION,
     cliente: {
       id: 2,
