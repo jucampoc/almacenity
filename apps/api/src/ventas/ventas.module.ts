@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ProcesadorImagenes } from '../comun/imagenes/procesador-imagenes';
 import { LimitesModule } from '../comun/limites/limites.module';
 import { InventarioModule } from '../inventario/inventario.module';
 import { ClientesController } from './clientes/clientes.controller';
@@ -7,6 +8,7 @@ import { ClientesService } from './clientes/clientes.service';
 import { DevolucionesController } from './devoluciones/devoluciones.controller';
 import { DevolucionesRepository } from './devoluciones/devoluciones.repository';
 import { DevolucionesService } from './devoluciones/devoluciones.service';
+import { FotosDevolucionService } from './devoluciones/fotos-devolucion.service';
 import { PedidoDevolucionesController } from './devoluciones/pedido-devoluciones.controller';
 import { EmpaqueController } from './empaque/empaque.controller';
 import { EmpaqueRepository } from './empaque/empaque.repository';
@@ -41,6 +43,8 @@ import { VentasService } from './ventas.service';
     EmpaqueRepository,
     DevolucionesService,
     DevolucionesRepository,
+    FotosDevolucionService,
+    ProcesadorImagenes,
   ],
   exports: [VentasService, ClientesService],
 })

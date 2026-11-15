@@ -134,6 +134,34 @@ export class DevolucionesRepository {
     return creada.id;
   }
 
+  async buscarParaFotos(
+    id: number,
+  ): Promise<{ estado: EstadoDevolucion; fotos: number; numeroPedido: number } | null> {
+    const fila = await this.prisma.devolucion.findUnique({
+      where: { id },
+      select: {
+        estado: true,
+        _count: { select: { fotos: true } },
+        pedidoDetalle: { select: { pedido: { select: { numero: true } } } },
+      },
+    });
+    return fila
+      ? {
+          estado: fila.estado,
+          fotos: fila._count.fotos,
+          numeroPedido: fila.pedidoDetalle.pedido.numero,
+        }
+      : null;
+  }
+
+  contarFotos(tx: Transaccion, devolucionId: number): Promise<number> {
+    return tx.devolucionFoto.count({ where: { devolucionId } });
+  }
+
+  async crearFoto(tx: Transaccion, devolucionId: number, url: string): Promise<void> {
+    await tx.devolucionFoto.create({ data: { devolucionId, url } });
+  }
+
   async buscarNumeroPedido(tx: Transaccion, id: number): Promise<number | null> {
     const fila = await tx.devolucion.findUnique({
       where: { id },
