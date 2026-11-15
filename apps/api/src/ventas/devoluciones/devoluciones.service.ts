@@ -1,14 +1,21 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type {
   DetalleDevolucion,
   FiltroDevoluciones,
   PaginaDevoluciones,
   ResumenDevolucion,
+  SolicitudRegistrarDevolucion,
   SolicitudResolverDevolucion,
 } from '@almacenity/tipos';
 import { Origen, Prisma } from '../../generated/prisma/client';
 import { MovimientosService } from '../../inventario/movimientos/movimientos.service';
 import { VentasRepository } from '../ventas.repository';
+import { MENSAJE_PEDIDO_INEXISTENTE } from '../ventas.service';
 import {
   DevolucionesRepository,
   type FilaDetalleDevolucion,
@@ -20,6 +27,18 @@ export const POR_PAGINA_DEVOLUCIONES = 20;
 export const MENSAJE_DEVOLUCION_INEXISTENTE = 'La devolución no existe';
 export const MENSAJE_SIN_FACTURA_VIGENTE =
   'El pedido de esta devolución no tiene una factura vigente donde aplicar el crédito';
+export const MENSAJE_PEDIDO_NO_ENTREGADO =
+  'Solo se pueden registrar devoluciones de pedidos entregados';
+export const MENSAJE_LINEA_AJENA = 'La línea indicada no pertenece a este pedido';
+
+export function mensajeCantidadExcedida(disponible: number, vendida: number): string {
+  if (disponible === 0) {
+    return `Ya hay devoluciones por las ${vendida} unidades vendidas de esta línea`;
+  }
+  const unidades = disponible === 1 ? '1 unidad más' : `${disponible} unidades más`;
+  return `Solo se puede devolver ${unidades} de esta línea (se vendieron ${vendida})`;
+}
+
 export function mensajeYaResuelta(estado: string): string {
   return `La devolución ya fue ${estado} y no se puede cambiar`;
 }
@@ -91,6 +110,42 @@ export class DevolucionesService {
     private readonly pedidos: VentasRepository,
     private readonly movimientos: MovimientosService,
   ) {}
+
+  registrar(numero: number, solicitud: SolicitudRegistrarDevolucion): Promise<DetalleDevolucion> {
+    if (numero < 1 || numero > MAXIMO_ID) {
+      return Promise.reject(new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE));
+    }
+    const repositorio = this.repositorio;
+    const pedidos = this.pedidos;
+    return pedidos.enTransaccion(async function (tx) {
+      const pedido = await pedidos.bloquearPedido(tx, numero);
+      if (!pedido) {
+        throw new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE);
+      }
+      if (pedido.estado !== 'entregado') {
+        throw new ConflictException(MENSAJE_PEDIDO_NO_ENTREGADO);
+      }
+      const linea =
+        solicitud.pedidoDetalleId <= MAXIMO_ID
+          ? await repositorio.buscarLinea(tx, pedido.id, solicitud.pedidoDetalleId)
+          : null;
+      if (!linea) {
+        throw new BadRequestException(MENSAJE_LINEA_AJENA);
+      }
+      const comprometida = await repositorio.sumarComprometido(tx, linea.id);
+      if (comprometida + solicitud.cantidad > linea.cantidad) {
+        throw new ConflictException(
+          mensajeCantidadExcedida(linea.cantidad - comprometida, linea.cantidad),
+        );
+      }
+      const id = await repositorio.crear(tx, {
+        pedidoDetalleId: linea.id,
+        cantidad: solicitud.cantidad,
+        motivo: solicitud.motivo,
+      });
+      return aDetalleDevolucion((await repositorio.buscar(id, tx)) as FilaDetalleDevolucion);
+    });
+  }
 
   resolver(
     id: number,

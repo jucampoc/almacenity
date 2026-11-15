@@ -90,6 +90,12 @@ export const RESOLUCIONES_DEVOLUCION = ['aprobada', 'rechazada'] as const;
 
 export type ResolucionEstadoDevolucion = (typeof RESOLUCIONES_DEVOLUCION)[number];
 
+export interface SolicitudRegistrarDevolucion {
+  pedidoDetalleId: number;
+  cantidad: number;
+  motivo: string;
+}
+
 export interface SolicitudResolverDevolucion {
   estado: ResolucionEstadoDevolucion;
 }

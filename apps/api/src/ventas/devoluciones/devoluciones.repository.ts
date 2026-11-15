@@ -107,6 +107,33 @@ export class DevolucionesRepository {
     return tx.devolucion.findUnique({ where: { id }, select: SELECCION_DETALLE });
   }
 
+  buscarLinea(
+    tx: Transaccion,
+    pedidoId: number,
+    pedidoDetalleId: number,
+  ): Promise<{ id: number; cantidad: number } | null> {
+    return tx.pedidoDetalle.findFirst({
+      where: { id: pedidoDetalleId, pedidoId },
+      select: { id: true, cantidad: true },
+    });
+  }
+
+  async sumarComprometido(tx: Transaccion, pedidoDetalleId: number): Promise<number> {
+    const resultado = await tx.devolucion.aggregate({
+      where: { pedidoDetalleId, estado: { in: ['pendiente', 'aprobada'] } },
+      _sum: { cantidad: true },
+    });
+    return resultado._sum.cantidad ?? 0;
+  }
+
+  async crear(
+    tx: Transaccion,
+    datos: { pedidoDetalleId: number; cantidad: number; motivo: string },
+  ): Promise<number> {
+    const creada = await tx.devolucion.create({ data: datos, select: { id: true } });
+    return creada.id;
+  }
+
   async buscarNumeroPedido(tx: Transaccion, id: number): Promise<number | null> {
     const fila = await tx.devolucion.findUnique({
       where: { id },

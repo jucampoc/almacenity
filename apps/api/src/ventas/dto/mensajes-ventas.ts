@@ -28,6 +28,18 @@ export const MENSAJES_LISTAR_DEVOLUCIONES = {
   estadoInvalido: 'El estado debe ser pendiente, aprobada o rechazada',
 };
 
+export const MENSAJES_REGISTRAR_DEVOLUCION = {
+  lineaObligatoria: 'La línea del pedido es obligatoria',
+  lineaEntero: 'La línea del pedido debe ser un número entero positivo',
+  cantidadObligatoria: 'La cantidad es obligatoria',
+  cantidadEntero: 'La cantidad debe ser un número entero',
+  cantidadMinima: 'La cantidad debe ser al menos 1',
+  cantidadMaxima: 'La cantidad no puede ser mayor a 10000',
+  motivoObligatorio: 'El motivo de la devolución es obligatorio',
+  motivoTexto: 'El motivo debe ser un texto',
+  motivoLongitud: 'El motivo debe tener entre 3 y 500 caracteres',
+};
+
 export const MENSAJES_RESOLVER_DEVOLUCION = {
   estadoObligatorio: 'El estado es obligatorio',
   estadoInvalido: 'El estado debe ser aprobada o rechazada',

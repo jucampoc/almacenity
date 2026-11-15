@@ -7,6 +7,7 @@ import { ClientesService } from './clientes/clientes.service';
 import { DevolucionesController } from './devoluciones/devoluciones.controller';
 import { DevolucionesRepository } from './devoluciones/devoluciones.repository';
 import { DevolucionesService } from './devoluciones/devoluciones.service';
+import { PedidoDevolucionesController } from './devoluciones/pedido-devoluciones.controller';
 import { EmpaqueController } from './empaque/empaque.controller';
 import { EmpaqueRepository } from './empaque/empaque.repository';
 import { EmpaqueService } from './empaque/empaque.service';
@@ -26,6 +27,7 @@ import { VentasService } from './ventas.service';
     EmpaqueController,
     FacturasController,
     DevolucionesController,
+    PedidoDevolucionesController,
   ],
   providers: [
     VentasService,
