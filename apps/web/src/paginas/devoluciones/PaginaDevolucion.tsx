@@ -16,6 +16,7 @@ import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { rutaPedido } from '../pedidos/navegacion';
 import { describirProducto, describirUnidades, ESTADOS_DEVOLUCION_ETIQUETA } from './formato';
+import { AdjuntarFotoDevolucion } from './AdjuntarFotoDevolucion';
 import { rutaListadoDevoluciones } from './navegacion';
 import { ResolucionDevolucion } from './ResolucionDevolucion';
 
@@ -99,6 +100,12 @@ function FichaDevolucion({ devolucion }: { devolucion: DetalleDevolucion }) {
     void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.facturas });
     asignarAviso(detalle.estado === 'aprobada' ? 'Devolución aprobada' : 'Devolución rechazada');
   }
+
+  function alSubirFoto(detalle: DetalleDevolucion) {
+    clienteConsultas.setQueryData(clavesVentas.devolucion(detalle.id), detalle);
+    void invalidarListasVentas(clienteConsultas);
+    asignarAviso('Foto agregada a la devolución');
+  }
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
@@ -151,6 +158,9 @@ function FichaDevolucion({ devolucion }: { devolucion: DetalleDevolucion }) {
           Fotos
         </h2>
         <FotosDevolucion devolucion={devolucion} />
+        {devolucion.estado === 'pendiente' && (
+          <AdjuntarFotoDevolucion devolucion={devolucion} alSubir={alSubirFoto} />
+        )}
       </section>
     </>
   );
