@@ -1,10 +1,11 @@
 import type { DetalleDevolucion } from '@almacenity/tipos';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Undo2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
-import { clavesVentas, obtenerDevolucion } from '../../api/ventas';
+import { clavesVentas, invalidarListasVentas, obtenerDevolucion } from '../../api/ventas';
+import { AvisoExito } from '../../componentes/AvisoExito';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
@@ -16,6 +17,7 @@ import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { rutaPedido } from '../pedidos/navegacion';
 import { describirProducto, describirUnidades, ESTADOS_DEVOLUCION_ETIQUETA } from './formato';
 import { rutaListadoDevoluciones } from './navegacion';
+import { ResolucionDevolucion } from './ResolucionDevolucion';
 
 const ESTADO_NO_ENCONTRADO = 404;
 const PATRON_ID = /^[1-9]\d*$/;
@@ -87,13 +89,26 @@ function FotosDevolucion({ devolucion }: { devolucion: DetalleDevolucion }) {
 function FichaDevolucion({ devolucion }: { devolucion: DetalleDevolucion }) {
   const estado = ESTADOS_DEVOLUCION_ETIQUETA[devolucion.estado];
   const enlazarPedido = useTienePermiso('pedidos.ver_todos');
+  const clienteConsultas = useQueryClient();
+  const [aviso, asignarAviso] = useState('');
   const pedido = `Pedido #${devolucion.pedido.numero}`;
+
+  function alResolver(detalle: DetalleDevolucion) {
+    clienteConsultas.setQueryData(clavesVentas.devolucion(detalle.id), detalle);
+    void invalidarListasVentas(clienteConsultas);
+    void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.facturas });
+    asignarAviso(detalle.estado === 'aprobada' ? 'Devolución aprobada' : 'Devolución rechazada');
+  }
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-titulo font-bold text-texto">Devolución #{devolucion.id}</h1>
         <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
       </div>
+      {aviso && <AvisoExito mensaje={aviso} />}
+      {devolucion.estado === 'pendiente' && (
+        <ResolucionDevolucion devolucion={devolucion} alResolver={alResolver} />
+      )}
       <section aria-label="Datos de la devolución" className={CLASES_SECCION}>
         <p className="break-words text-cuerpo-destacado font-semibold text-texto">
           {describirProducto(devolucion.linea)}
