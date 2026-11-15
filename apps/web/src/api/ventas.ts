@@ -372,6 +372,15 @@ export function registrarDevolucion(
   });
 }
 
+export function subirFotoDevolucion(id: number, archivo: Blob): Promise<DetalleDevolucion> {
+  const formulario = new FormData();
+  formulario.append('foto', archivo);
+  return solicitar<DetalleDevolucion>(`${RUTA_DEVOLUCIONES}/${id}/fotos`, {
+    metodo: 'POST',
+    cuerpo: formulario,
+  });
+}
+
 export function resolverDevolucion(
   id: number,
   solicitud: SolicitudResolverDevolucion,

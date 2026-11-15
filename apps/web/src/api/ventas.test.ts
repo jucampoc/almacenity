@@ -28,6 +28,7 @@ import {
   obtenerMiPedido,
   registrarDevolucion,
   resolverDevolucion,
+  subirFotoDevolucion,
 } from './ventas';
 
 vi.mock('./cliente', async function (importarOriginal) {
@@ -311,6 +312,29 @@ describe('mis pedidos', function () {
     await expect(
       registrarDevolucion(15, { pedidoDetalleId: 88, cantidad: 3, motivo: 'Rota' }),
     ).rejects.toBe(error);
+  });
+
+  it('subirFotoDevolucion envía la foto en FormData con POST y devuelve el detalle', async function () {
+    const detalle = { id: 31, fotos: [{ id: 5, url: '/api/archivos/devoluciones/31/a.webp' }] };
+    vi.mocked(solicitar).mockResolvedValueOnce(detalle);
+    const archivo = new File(['contenido'], 'tapa.jpg', { type: 'image/jpeg' });
+
+    const resultado = await subirFotoDevolucion(31, archivo);
+
+    expect(solicitar).toHaveBeenCalledTimes(1);
+    const [ruta, opciones] = vi.mocked(solicitar).mock.calls[0] as [
+      string,
+      { metodo: string; cuerpo: FormData },
+    ];
+    expect(ruta).toBe('/ventas/devoluciones/31/fotos');
+    expect(opciones.metodo).toBe('POST');
+    expect(opciones.cuerpo).toBeInstanceOf(FormData);
+    expect([...opciones.cuerpo.keys()]).toEqual(['foto']);
+    const enviado = opciones.cuerpo.get('foto') as File;
+    expect(enviado.name).toBe('tapa.jpg');
+    expect(enviado.type).toBe('image/jpeg');
+    expect(await enviado.text()).toBe('contenido');
+    expect(resultado).toBe(detalle);
   });
 
   it('resolverDevolucion propaga el error de la api', async function () {
