@@ -33,6 +33,7 @@ import type {
   SolicitudCancelarPedido,
   SolicitudEditarPedido,
   SolicitudFacturarPedido,
+  SolicitudRegistrarDevolucion,
   SolicitudResolverDevolucion,
 } from '@almacenity/tipos';
 import { ErrorApi, lineasDeError, solicitar } from './cliente';
@@ -359,6 +360,16 @@ export function listarDevoluciones(filtro: FiltroDevoluciones): Promise<PaginaDe
 
 export function obtenerDevolucion(id: number): Promise<DetalleDevolucion> {
   return solicitar<DetalleDevolucion>(`${RUTA_DEVOLUCIONES}/${id}`);
+}
+
+export function registrarDevolucion(
+  numeroPedido: number,
+  solicitud: SolicitudRegistrarDevolucion,
+): Promise<DetalleDevolucion> {
+  return solicitar<DetalleDevolucion>(`${RUTA_PEDIDOS_EMPLEADO}/${numeroPedido}/devoluciones`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
 }
 
 export function resolverDevolucion(

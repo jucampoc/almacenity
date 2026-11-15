@@ -26,6 +26,7 @@ import {
   obtenerDevolucion,
   obtenerFactura,
   obtenerMiPedido,
+  registrarDevolucion,
   resolverDevolucion,
 } from './ventas';
 
@@ -284,6 +285,33 @@ describe('mis pedidos', function () {
       expect(resultado).toBe(detalle);
     },
   );
+
+  it('registrarDevolucion envía un POST al pedido con la línea, la cantidad y el motivo', async function () {
+    const detalle = { id: 40, estado: 'pendiente', cantidad: 2, montoCredito: 0 };
+    vi.mocked(solicitar).mockResolvedValueOnce(detalle);
+    const solicitud = { pedidoDetalleId: 88, cantidad: 2, motivo: 'Llegó con la tapa rota' };
+
+    const resultado = await registrarDevolucion(15, solicitud);
+
+    expect(solicitar).toHaveBeenCalledTimes(1);
+    expect(solicitar).toHaveBeenCalledWith('/ventas/pedidos/15/devoluciones', {
+      metodo: 'POST',
+      cuerpo: { pedidoDetalleId: 88, cantidad: 2, motivo: 'Llegó con la tapa rota' },
+    });
+    expect(resultado).toBe(detalle);
+  });
+
+  it.each([
+    [409, 'Solo se puede devolver 2 unidades más de esta línea (se vendieron 4)'],
+    [400, 'La línea indicada no pertenece a este pedido'],
+  ])('registrarDevolucion propaga el error %s de la api', async function (estado, texto) {
+    const error = new ErrorApi(estado, [texto]);
+    vi.mocked(solicitar).mockRejectedValueOnce(error);
+
+    await expect(
+      registrarDevolucion(15, { pedidoDetalleId: 88, cantidad: 3, motivo: 'Rota' }),
+    ).rejects.toBe(error);
+  });
 
   it('resolverDevolucion propaga el error de la api', async function () {
     const error = new ErrorApi(409, ['La devolución ya fue aprobada y no se puede cambiar']);
