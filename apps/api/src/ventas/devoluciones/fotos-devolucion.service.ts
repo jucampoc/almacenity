@@ -11,6 +11,7 @@ import {
   ALMACENAMIENTO_ARCHIVOS,
   type AlmacenamientoArchivos,
 } from '../../comun/almacenamiento/almacenamiento-archivos';
+import { RUTA_PUBLICA_ARCHIVOS } from '../../comun/almacenamiento/almacenamiento-local';
 import { ProcesadorImagenes } from '../../comun/imagenes/procesador-imagenes';
 import { MAXIMO_FOTOS_POR_PRODUCTO } from '../../inventario/fotos-producto.service';
 import { VentasRepository } from '../ventas.repository';
@@ -23,8 +24,18 @@ export const MENSAJE_MAXIMO_FOTOS_DEVOLUCION = `Una devolución puede tener como
 const MAXIMO_ID = 2147483647;
 const TIPO_WEBP = 'image/webp';
 
+export const MENSAJE_FOTO_AJENA = 'La foto no existe en esta devolución';
+
 export function mensajeFotoResuelta(estado: EstadoDevolucion): string {
   return `Solo se pueden agregar fotos a devoluciones pendientes; esta ya fue ${estado}`;
+}
+
+export function mensajeEliminarFotoResuelta(estado: EstadoDevolucion): string {
+  return `Solo se pueden eliminar fotos de devoluciones pendientes; esta ya fue ${estado}`;
+}
+
+function esArchivoPropio(url: string, devolucionId: number): boolean {
+  return url.startsWith(`${RUTA_PUBLICA_ARCHIVOS}/devoluciones/${devolucionId}/`);
 }
 
 function validarEstado(estado: EstadoDevolucion, fotos: number): void {
@@ -44,6 +55,43 @@ export class FotosDevolucionService {
     private readonly procesador: ProcesadorImagenes,
     @Inject(ALMACENAMIENTO_ARCHIVOS) private readonly almacenamiento: AlmacenamientoArchivos,
   ) {}
+
+  async eliminarFoto(id: number, fotoId: number): Promise<DetalleDevolucion> {
+    if (id < 1 || id > MAXIMO_ID) {
+      throw new NotFoundException(MENSAJE_DEVOLUCION_INEXISTENTE);
+    }
+    const previa = await this.repositorio.buscarParaFotos(id);
+    if (!previa) {
+      throw new NotFoundException(MENSAJE_DEVOLUCION_INEXISTENTE);
+    }
+    const repositorio = this.repositorio;
+    const pedidos = this.pedidos;
+    const resultado = await pedidos.enTransaccion(async function (tx) {
+      await pedidos.bloquearPedido(tx, previa.numeroPedido);
+      const devolucion = await repositorio.bloquear(tx, id);
+      if (!devolucion) {
+        throw new NotFoundException(MENSAJE_DEVOLUCION_INEXISTENTE);
+      }
+      if (devolucion.estado !== 'pendiente') {
+        throw new ConflictException(mensajeEliminarFotoResuelta(devolucion.estado));
+      }
+      const foto = fotoId <= MAXIMO_ID ? await repositorio.buscarFoto(tx, id, fotoId) : null;
+      if (!foto) {
+        throw new NotFoundException(MENSAJE_FOTO_AJENA);
+      }
+      await repositorio.eliminarFoto(tx, foto.id);
+      return {
+        url: foto.url,
+        detalle: aDetalleDevolucion((await repositorio.buscar(id, tx)) as FilaDetalleDevolucion),
+      };
+    });
+    if (esArchivoPropio(resultado.url, id)) {
+      await Promise.allSettled([
+        this.almacenamiento.eliminar(this.almacenamiento.claveDesdeUrl(resultado.url)),
+      ]);
+    }
+    return resultado.detalle;
+  }
 
   async subirFoto(id: number, contenido: Buffer | undefined): Promise<DetalleDevolucion> {
     if (!contenido) {

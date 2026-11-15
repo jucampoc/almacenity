@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -55,6 +56,14 @@ export class DevolucionesController {
     @UploadedFile() archivo: ArchivoSubido | undefined,
   ): Promise<DetalleDevolucion> {
     return this.fotos.subirFoto(Number(id), archivo?.buffer);
+  }
+
+  @Delete(':id/fotos/:fotoId')
+  eliminarFoto(
+    @Param('id', VALIDAR_ID) id: string | number,
+    @Param('fotoId', VALIDAR_ID) fotoId: string | number,
+  ): Promise<DetalleDevolucion> {
+    return this.fotos.eliminarFoto(Number(id), Number(fotoId));
   }
 
   @Post(':id/resolver')

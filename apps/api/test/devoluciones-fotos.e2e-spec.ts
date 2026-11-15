@@ -17,7 +17,12 @@ import type {
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
+import {
+  ALMACENAMIENTO_ARCHIVOS,
+  type AlmacenamientoArchivos,
+} from './../src/comun/almacenamiento/almacenamiento-archivos';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { DevolucionesRepository } from './../src/ventas/devoluciones/devoluciones.repository';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-fotos-dev-1';
@@ -183,6 +188,7 @@ describe('Fotos de devoluciones (e2e)', function () {
   });
 
   afterEach(async function () {
+    jest.restoreAllMocks();
     const ids = [...pedidos];
     const devolucion = { pedidoDetalle: { pedidoId: { in: ids } } };
     await prisma.devolucionFoto.deleteMany({ where: { devolucion } });
@@ -417,6 +423,229 @@ describe('Fotos de devoluciones (e2e)', function () {
       ).toEqual([201, 400, 400]);
       expect(await fotosDe(id)).toHaveLength(10);
       expect(archivosDe(id)).toHaveLength(1);
+    });
+  });
+
+  describe('eliminar fotos', function () {
+    const MENSAJE_FOTO_AJENA = 'La foto no existe en esta devolución';
+
+    function eliminar(id: number | string, fotoId: number | string, token = tokenEncargada) {
+      return request(app.getHttpServer())
+        .delete(`/api/ventas/devoluciones/${id}/fotos/${fotoId}`)
+        .set('Authorization', `Bearer ${token}`);
+    }
+
+    async function conFotos(cantidad: number) {
+      const id = await crearDevolucion();
+      for (let indice = 0; indice < cantidad; indice++) {
+        await subir(id, jpeg).expect(201);
+      }
+      return { id, fotos: await fotosDe(id) };
+    }
+
+    function almacenamiento() {
+      return app.get<AlmacenamientoArchivos>(ALMACENAMIENTO_ARCHIVOS, { strict: false });
+    }
+
+    async function resolverDirecto(id: number, estado: EstadoDevolucion) {
+      await prisma.devolucion.update({
+        where: { id },
+        data: { estado, resueltoPorId: idEncargada, fechaResolucion: new Date() },
+      });
+    }
+
+    it('elimina el registro y el archivo, y devuelve el detalle sin la foto', async function () {
+      const { id, fotos } = await conFotos(2);
+      const [primera, segunda] = fotos;
+
+      const respuesta = await eliminar(id, primera.id).expect(200);
+
+      expect((respuesta.body as DetalleDevolucion).fotos).toEqual([
+        { id: segunda.id, url: segunda.url },
+      ]);
+      expect(await fotosDe(id)).toEqual([segunda]);
+      expect(existsSync(rutaArchivo(primera.url))).toBe(false);
+      expect(existsSync(rutaArchivo(segunda.url))).toBe(true);
+      await request(app.getHttpServer()).get(primera.url).expect(404);
+    });
+
+    it('una foto sin archivo propio solo borra el registro y no toca el almacenamiento', async function () {
+      const id = await crearDevolucion('pendiente', 1);
+      const [demo] = await fotosDe(id);
+      const borrar = jest.spyOn(almacenamiento(), 'eliminar');
+
+      await eliminar(id, demo.id).expect(200);
+
+      expect(await fotosDe(id)).toEqual([]);
+      expect(borrar).not.toHaveBeenCalled();
+    });
+
+    describe('permisos', function () {
+      it.each([
+        [
+          'dueño',
+          function () {
+            return tokenDueno;
+          },
+        ],
+        [
+          'empacador',
+          function () {
+            return tokenEmpacador;
+          },
+        ],
+        [
+          'distribuidor',
+          function () {
+            return tokenDistribuidor;
+          },
+        ],
+        [
+          'cliente',
+          function () {
+            return tokenCliente;
+          },
+        ],
+      ])('el %s recibe 403 y la foto se conserva', async function (_rol, token) {
+        const { id, fotos } = await conFotos(1);
+
+        const respuesta = await eliminar(id, fotos[0].id, token()).expect(403);
+
+        expect(mensaje(respuesta)).toBe(MENSAJE_SIN_PERMISO);
+        expect(await fotosDe(id)).toHaveLength(1);
+        expect(existsSync(rutaArchivo(fotos[0].url))).toBe(true);
+      });
+
+      it('sin sesión responde 401', async function () {
+        const { id, fotos } = await conFotos(1);
+
+        await request(app.getHttpServer())
+          .delete(`/api/ventas/devoluciones/${id}/fotos/${fotos[0].id}`)
+          .expect(401);
+        expect(await fotosDe(id)).toHaveLength(1);
+      });
+
+      it('conceder el permiso da acceso y quitarlo lo retira con el mismo token', async function () {
+        const { id, fotos } = await conFotos(2);
+        const empacador = await crearUsuarioPrueba('011', 'empacador');
+        const encargada = await crearUsuarioPrueba('012', 'encargada');
+        await eliminar(id, fotos[0].id, empacador.token).expect(403);
+
+        await ajustarPermiso(empacador.id, 'devoluciones.gestionar', 'concedido');
+        await ajustarPermiso(encargada.id, 'devoluciones.gestionar', 'quitado');
+
+        await eliminar(id, fotos[0].id, empacador.token).expect(200);
+        await eliminar(id, fotos[1].id, encargada.token).expect(403);
+        expect(await fotosDe(id)).toEqual([fotos[1]]);
+      });
+    });
+
+    describe('foto ajena o inexistente', function () {
+      it('una foto de otra devolución responde 404 y no se borra en ninguna', async function () {
+        const propia = await conFotos(1);
+        const ajena = await conFotos(1);
+
+        const respuesta = await eliminar(propia.id, ajena.fotos[0].id).expect(404);
+
+        expect(mensaje(respuesta)).toBe(MENSAJE_FOTO_AJENA);
+        expect(await fotosDe(propia.id)).toHaveLength(1);
+        expect(await fotosDe(ajena.id)).toHaveLength(1);
+        expect(existsSync(rutaArchivo(ajena.fotos[0].url))).toBe(true);
+      });
+
+      it.each([99999999, 2147483648])(
+        'la foto %s inexistente responde 404',
+        async function (fotoId) {
+          const { id } = await conFotos(1);
+
+          const respuesta = await eliminar(id, fotoId).expect(404);
+
+          expect(mensaje(respuesta)).toBe(MENSAJE_FOTO_AJENA);
+          expect(await fotosDe(id)).toHaveLength(1);
+        },
+      );
+
+      it('una devolución inexistente responde 404', async function () {
+        const respuesta = await eliminar(99999999, 1).expect(404);
+
+        expect(mensaje(respuesta)).toBe(MENSAJE_INEXISTENTE);
+      });
+
+      it.each([
+        ['abc', '1'],
+        ['1', '1.5'],
+        ['1', '2e3'],
+      ])('ids inválidos %s/%s responden 400', async function (id, fotoId) {
+        await eliminar(id, fotoId).expect(400);
+      });
+    });
+
+    describe('estado resuelto', function () {
+      it.each(['aprobada', 'rechazada'] as const)(
+        'en una devolución %s responde 409 y conserva registro y archivo',
+        async function (estado) {
+          const { id, fotos } = await conFotos(1);
+          await resolverDirecto(id, estado);
+          const borrar = jest.spyOn(almacenamiento(), 'eliminar');
+
+          const respuesta = await eliminar(id, fotos[0].id).expect(409);
+
+          expect(mensaje(respuesta)).toBe(
+            `Solo se pueden eliminar fotos de devoluciones pendientes; esta ya fue ${estado}`,
+          );
+          expect(await fotosDe(id)).toHaveLength(1);
+          expect(existsSync(rutaArchivo(fotos[0].url))).toBe(true);
+          expect(borrar).not.toHaveBeenCalled();
+        },
+      );
+
+      it('si se resuelve a la vez, la foto solo desaparece si la eliminación llegó antes', async function () {
+        const { id, fotos } = await conFotos(1);
+
+        const [borrado, resolucion] = await Promise.all([
+          eliminar(id, fotos[0].id),
+          request(app.getHttpServer())
+            .post(`/api/ventas/devoluciones/${id}/resolver`)
+            .set('Authorization', `Bearer ${tokenEncargada}`)
+            .send({ estado: 'rechazada' }),
+        ]);
+
+        expect(resolucion.status).toBe(200);
+        expect([200, 409]).toContain(borrado.status);
+        const quedan = await fotosDe(id);
+        expect(quedan).toHaveLength(borrado.status === 200 ? 0 : 1);
+        expect(existsSync(rutaArchivo(fotos[0].url))).toBe(borrado.status !== 200);
+      });
+    });
+
+    describe('fallos', function () {
+      it('si falla el borrado del archivo, el registro queda eliminado y responde 200', async function () {
+        const { id, fotos } = await conFotos(1);
+        const borrar = jest
+          .spyOn(almacenamiento(), 'eliminar')
+          .mockRejectedValueOnce(new Error('disco no disponible'));
+
+        const respuesta = await eliminar(id, fotos[0].id).expect(200);
+
+        expect((respuesta.body as DetalleDevolucion).fotos).toEqual([]);
+        expect(await fotosDe(id)).toEqual([]);
+        expect(borrar).toHaveBeenCalledTimes(1);
+        expect(existsSync(rutaArchivo(fotos[0].url))).toBe(true);
+      });
+
+      it('si la operación en la base falla, no borra el archivo y conserva el registro', async function () {
+        const { id, fotos } = await conFotos(1);
+        jest
+          .spyOn(app.get(DevolucionesRepository, { strict: false }), 'eliminarFoto')
+          .mockRejectedValueOnce(new Error('fallo forzado por la prueba'));
+        const borrar = jest.spyOn(almacenamiento(), 'eliminar');
+
+        await eliminar(id, fotos[0].id).expect(500);
+
+        expect(await fotosDe(id)).toHaveLength(1);
+        expect(existsSync(rutaArchivo(fotos[0].url))).toBe(true);
+        expect(borrar).not.toHaveBeenCalled();
+      });
     });
   });
 });

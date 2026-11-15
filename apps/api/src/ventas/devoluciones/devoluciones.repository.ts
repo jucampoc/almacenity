@@ -158,6 +158,21 @@ export class DevolucionesRepository {
     return tx.devolucionFoto.count({ where: { devolucionId } });
   }
 
+  buscarFoto(
+    tx: Transaccion,
+    devolucionId: number,
+    fotoId: number,
+  ): Promise<{ id: number; url: string } | null> {
+    return tx.devolucionFoto.findFirst({
+      where: { id: fotoId, devolucionId },
+      select: { id: true, url: true },
+    });
+  }
+
+  async eliminarFoto(tx: Transaccion, fotoId: number): Promise<void> {
+    await tx.devolucionFoto.delete({ where: { id: fotoId } });
+  }
+
   async crearFoto(tx: Transaccion, devolucionId: number, url: string): Promise<void> {
     await tx.devolucionFoto.create({ data: { devolucionId, url } });
   }
