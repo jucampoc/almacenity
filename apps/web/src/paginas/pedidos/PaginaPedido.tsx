@@ -33,13 +33,19 @@ import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { rutaFactura } from '../facturas/navegacion';
 import { EmisionFactura } from './EmisionFactura';
 import { RUTA_PEDIDOS, rutaListadoPedidos } from './navegacion';
+import { RegistroDevolucion } from './RegistroDevolucion';
 
 const ESTADO_SIN_PERMISO = 403;
 const ESTADO_NO_ENCONTRADO = 404;
 const CLASES_ENLACE_VOLVER =
   'inline-flex min-h-12 items-center gap-2 self-start rounded-sm px-2 -ml-2 text-boton text-texto-primario hover:underline';
 
-function Lineas({ pedido }: { pedido: DetallePedidoEmpleado }) {
+interface PropiedadesLineas {
+  pedido: DetallePedidoEmpleado;
+  registrarDevoluciones: boolean;
+}
+
+function Lineas({ pedido, registrarDevoluciones }: PropiedadesLineas) {
   return (
     <section
       aria-label="Productos del pedido"
@@ -49,20 +55,25 @@ function Lineas({ pedido }: { pedido: DetallePedidoEmpleado }) {
         {pedido.lineas.map(function (linea) {
           const nombre = nombreLineaCarrito(linea);
           return (
-            <li key={linea.varianteId} aria-label={nombre} className="flex gap-3 py-3">
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="font-medium text-texto">{linea.nombre}</span>
-                {linea.variante && (
-                  <span className="text-cuerpo-pequeno text-texto">{linea.variante}</span>
-                )}
-                <span className="text-cuerpo-pequeno text-texto-suave">{linea.codigo}</span>
-                <span className="text-cuerpo-pequeno text-texto-suave">
-                  {linea.cantidad} × {formatearPesos(linea.precioUnitario)}
+            <li key={linea.varianteId} aria-label={nombre} className="flex flex-col gap-3 py-3">
+              <div className="flex gap-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="font-medium text-texto">{linea.nombre}</span>
+                  {linea.variante && (
+                    <span className="text-cuerpo-pequeno text-texto">{linea.variante}</span>
+                  )}
+                  <span className="text-cuerpo-pequeno text-texto-suave">{linea.codigo}</span>
+                  <span className="text-cuerpo-pequeno text-texto-suave">
+                    {linea.cantidad} × {formatearPesos(linea.precioUnitario)}
+                  </span>
+                </div>
+                <span className="font-semibold text-texto tabular-nums">
+                  {formatearPesos(linea.subtotal)}
                 </span>
               </div>
-              <span className="font-semibold text-texto tabular-nums">
-                {formatearPesos(linea.subtotal)}
-              </span>
+              {registrarDevoluciones && (
+                <RegistroDevolucion numeroPedido={pedido.numero} linea={linea} />
+              )}
             </li>
           );
         })}
@@ -114,6 +125,7 @@ function FichaPedido({ pedido }: { pedido: DetallePedidoEmpleado }) {
   const gestion = useGestionPedido<DetallePedidoEmpleado>(clavesVentas.pedido(pedido.numero));
   const puedeEmitir = useTienePermiso('facturas.emitir');
   const puedeVerFacturas = useTienePermiso('facturas.ver');
+  const puedeRegistrarDevoluciones = useTienePermiso('devoluciones.gestionar');
   const [facturaEmitida, asignarFacturaEmitida] = useState<number | null>(null);
   const pendiente = pedido.estado === 'pendiente';
 
@@ -163,7 +175,10 @@ function FichaPedido({ pedido }: { pedido: DetallePedidoEmpleado }) {
         />
       ) : (
         <>
-          <Lineas pedido={pedido} />
+          <Lineas
+            pedido={pedido}
+            registrarDevoluciones={pedido.estado === 'entregado' && puedeRegistrarDevoluciones}
+          />
           {pendiente && puedeEmitir && (
             <EmisionFactura
               pedido={pedido}
