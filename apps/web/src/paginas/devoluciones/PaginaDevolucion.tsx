@@ -17,6 +17,7 @@ import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { rutaPedido } from '../pedidos/navegacion';
 import { describirProducto, describirUnidades, ESTADOS_DEVOLUCION_ETIQUETA } from './formato';
 import { AdjuntarFotoDevolucion } from './AdjuntarFotoDevolucion';
+import { GaleriaFotosDevolucion } from './GaleriaFotosDevolucion';
 import { rutaListadoDevoluciones } from './navegacion';
 import { ResolucionDevolucion } from './ResolucionDevolucion';
 
@@ -56,37 +57,6 @@ function DevolucionInexistente({ rutaVolver }: { rutaVolver: string }) {
   );
 }
 
-function FotosDevolucion({ devolucion }: { devolucion: DetalleDevolucion }) {
-  if (devolucion.fotos.length === 0) {
-    return <p className="text-cuerpo-pequeno text-texto-suave">Sin fotos</p>;
-  }
-  return (
-    <ul aria-label="Fotos de la devolución" className="grid grid-cols-2 gap-3 md:grid-cols-3">
-      {devolucion.fotos.map(function (foto, indice) {
-        const descripcion = `Foto ${indice + 1} de la devolución #${devolucion.id}`;
-        return (
-          <li key={foto.id}>
-            <a
-              href={foto.url}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Abrir ${descripcion.charAt(0).toLowerCase()}${descripcion.slice(1)}`}
-              className="block overflow-hidden rounded-md border border-borde bg-fondo"
-            >
-              <img
-                src={foto.url}
-                alt={descripcion}
-                loading="lazy"
-                className="aspect-square w-full object-cover"
-              />
-            </a>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 function FichaDevolucion({ devolucion }: { devolucion: DetalleDevolucion }) {
   const estado = ESTADOS_DEVOLUCION_ETIQUETA[devolucion.estado];
   const enlazarPedido = useTienePermiso('pedidos.ver_todos');
@@ -99,6 +69,12 @@ function FichaDevolucion({ devolucion }: { devolucion: DetalleDevolucion }) {
     void invalidarListasVentas(clienteConsultas);
     void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.facturas });
     asignarAviso(detalle.estado === 'aprobada' ? 'Devolución aprobada' : 'Devolución rechazada');
+  }
+
+  function alEliminarFoto(detalle: DetalleDevolucion) {
+    clienteConsultas.setQueryData(clavesVentas.devolucion(detalle.id), detalle);
+    void invalidarListasVentas(clienteConsultas);
+    asignarAviso('Foto eliminada de la devolución');
   }
 
   function alSubirFoto(detalle: DetalleDevolucion) {
@@ -157,7 +133,10 @@ function FichaDevolucion({ devolucion }: { devolucion: DetalleDevolucion }) {
         <h2 id="titulo-fotos-devolucion" className="text-cuerpo-destacado font-semibold text-texto">
           Fotos
         </h2>
-        <FotosDevolucion devolucion={devolucion} />
+        <GaleriaFotosDevolucion
+          devolucion={devolucion}
+          alEliminar={devolucion.estado === 'pendiente' ? alEliminarFoto : undefined}
+        />
         {devolucion.estado === 'pendiente' && (
           <AdjuntarFotoDevolucion devolucion={devolucion} alSubir={alSubirFoto} />
         )}
