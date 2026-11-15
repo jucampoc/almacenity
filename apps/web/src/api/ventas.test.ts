@@ -7,6 +7,7 @@ import {
   clienteRepetido,
   editarMiPedido,
   editarPedido,
+  eliminarFotoDevolucion,
   obtenerPedido,
   pedidoActualDeConflicto,
   crearCliente,
@@ -335,6 +336,26 @@ describe('mis pedidos', function () {
     expect(enviado.type).toBe('image/jpeg');
     expect(await enviado.text()).toBe('contenido');
     expect(resultado).toBe(detalle);
+  });
+
+  it('eliminarFotoDevolucion envía un DELETE a la foto de la devolución y devuelve el detalle', async function () {
+    const detalle = { id: 31, fotos: [{ id: 6, url: '/api/archivos/devoluciones/31/b.webp' }] };
+    vi.mocked(solicitar).mockResolvedValueOnce(detalle);
+
+    const resultado = await eliminarFotoDevolucion(31, 5);
+
+    expect(solicitar).toHaveBeenCalledTimes(1);
+    expect(solicitar).toHaveBeenCalledWith('/ventas/devoluciones/31/fotos/5', { metodo: 'DELETE' });
+    expect(resultado).toBe(detalle);
+  });
+
+  it('eliminarFotoDevolucion propaga el error de la api', async function () {
+    const error = new ErrorApi(409, [
+      'Solo se pueden eliminar fotos de devoluciones pendientes; esta ya fue aprobada',
+    ]);
+    vi.mocked(solicitar).mockRejectedValueOnce(error);
+
+    await expect(eliminarFotoDevolucion(31, 5)).rejects.toBe(error);
   });
 
   it('resolverDevolucion propaga el error de la api', async function () {

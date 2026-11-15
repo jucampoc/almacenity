@@ -381,6 +381,12 @@ export function subirFotoDevolucion(id: number, archivo: Blob): Promise<DetalleD
   });
 }
 
+export function eliminarFotoDevolucion(id: number, fotoId: number): Promise<DetalleDevolucion> {
+  return solicitar<DetalleDevolucion>(`${RUTA_DEVOLUCIONES}/${id}/fotos/${fotoId}`, {
+    metodo: 'DELETE',
+  });
+}
+
 export function resolverDevolucion(
   id: number,
   solicitud: SolicitudResolverDevolucion,
