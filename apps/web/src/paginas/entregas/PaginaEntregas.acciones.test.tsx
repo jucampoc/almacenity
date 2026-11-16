@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PedidoEntrega, TableroEntregas, UsuarioSesion } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
@@ -75,6 +75,43 @@ function pendiente<T>() {
   return { promesa, resolver };
 }
 
+const RECORRIDO = 252;
+
+function medir(this: HTMLElement): DOMRect {
+  const ancho = this.getAttribute('role') === 'slider' ? 48 : RECORRIDO + 56;
+  return {
+    width: ancho,
+    height: 48,
+    top: 0,
+    left: 0,
+    right: ancho,
+    bottom: 48,
+    x: 0,
+    y: 0,
+  } as DOMRect;
+}
+
+function deslizador(numero: number) {
+  return within(tarjeta(numero)).getByRole('slider', {
+    name: `Marcar entregado pedido #${numero}`,
+  });
+}
+
+async function deslizar(
+  usuario: ReturnType<typeof userEvent.setup>,
+  numero: number,
+  distancia: number,
+  puntero: 'MouseLeft' | 'TouchA' = 'MouseLeft',
+) {
+  const perilla = deslizador(numero);
+  const nombre = puntero === 'TouchA' ? 'TouchA' : 'mouse';
+  await usuario.pointer([
+    { keys: `[${puntero}>]`, target: perilla, coords: { clientX: 10 } },
+    { pointerName: nombre, target: perilla, coords: { clientX: 10 + distancia } },
+    { keys: `[/${puntero}]`, target: perilla, coords: { clientX: 10 + distancia } },
+  ]);
+}
+
 async function abrir() {
   renderizarComo(DISTRIBUIDOR, '/entregas');
   await screen.findByRole('list', { name: 'Mis entregas' });
@@ -86,6 +123,11 @@ describe('PaginaEntregas: acciones', function () {
     iniciarSimulado.mockReset();
     entregarSimulado.mockReset();
     tableroSimulado.mockResolvedValue(tablero());
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(medir);
+  });
+
+  afterEach(function () {
+    vi.restoreAllMocks();
   });
 
   it('ofrece la acción que corresponde a cada pedido según su grupo y estado', async function () {
@@ -100,16 +142,12 @@ describe('PaginaEntregas: acciones', function () {
           return boton.getAttribute('aria-label');
         }),
     ).toEqual(['Iniciar reparto pedido #15']);
-    expect(
-      within(tarjeta(16))
-        .getAllByRole('button')
-        .map(function (boton) {
-          return boton.getAttribute('aria-label');
-        }),
-    ).toEqual(['Marcar entregado pedido #16']);
-    for (const numero of [15, 16]) {
-      expect(within(tarjeta(numero)).getByRole('button').className).toContain('min-h-12');
-    }
+    expect(within(tarjeta(16)).queryByRole('button')).not.toBeInTheDocument();
+    expect(deslizador(16)).toHaveAttribute('aria-valuenow', '0');
+    expect(within(tarjeta(16)).getByText('Desliza para marcar entregado')).toBeInTheDocument();
+    expect(within(tarjeta(15)).queryByRole('slider')).not.toBeInTheDocument();
+    expect(within(tarjeta(15)).getByRole('button').className).toContain('min-h-12');
+    expect(deslizador(16).className).toContain('h-12');
   });
 
   describe('éxito', function () {
@@ -136,43 +174,20 @@ describe('PaginaEntregas: acciones', function () {
       );
       expect(iniciarSimulado).toHaveBeenCalledWith(15);
       expect(
-        await screen.findByRole('button', { name: 'Marcar entregado pedido #15' }),
+        await screen.findByRole('slider', { name: 'Marcar entregado pedido #15' }),
       ).toBeInTheDocument();
       expect(tableroSimulado).toHaveBeenCalledTimes(2);
     });
   });
 
-  describe('confirmación de entrega', function () {
-    it('marcar entregado pide confirmación y cancelar no envía nada', async function () {
-      const usuario = userEvent.setup();
-      await abrir();
-
-      await usuario.click(screen.getByRole('button', { name: 'Marcar entregado pedido #16' }));
-
-      const dialogo = within(tarjeta(16)).getByRole('alertdialog');
-      expect(dialogo).toHaveAccessibleName('¿Marcar el pedido #16 como entregado?');
-      expect(dialogo).toHaveAccessibleDescription(
-        'Se descontarán del inventario las unidades del pedido. No se puede deshacer.',
-      );
-      expect(entregarSimulado).not.toHaveBeenCalled();
-
-      await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
-
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-      expect(entregarSimulado).not.toHaveBeenCalled();
-      expect(
-        screen.getByRole('button', { name: 'Marcar entregado pedido #16' }),
-      ).toBeInTheDocument();
-    });
-
-    it('confirmar entrega envía una vez, avisa y vuelve a consultar el tablero', async function () {
+  describe('deslizar para entregar', function () {
+    it('el deslizamiento completo entrega una vez, avisa y vuelve a consultar el tablero', async function () {
       const usuario = userEvent.setup();
       entregarSimulado.mockResolvedValue({ ...EN_REPARTO, estado: 'entregado' });
       await abrir();
       tableroSimulado.mockResolvedValue(tablero({ asignadas: [EMPACADO_PROPIO] }));
 
-      await usuario.click(screen.getByRole('button', { name: 'Marcar entregado pedido #16' }));
-      await usuario.click(within(tarjeta(16)).getByRole('button', { name: 'Confirmar entrega' }));
+      await deslizar(usuario, 16, RECORRIDO);
 
       expect(await screen.findByRole('status')).toHaveTextContent('Pedido #16 entregado');
       expect(entregarSimulado).toHaveBeenCalledTimes(1);
@@ -181,6 +196,44 @@ describe('PaginaEntregas: acciones', function () {
         expect(screen.queryByRole('listitem', { name: 'Pedido #16' })).not.toBeInTheDocument();
       });
       expect(tableroSimulado).toHaveBeenCalledTimes(2);
+    });
+
+    it('con el tacto también entrega al completar el deslizamiento', async function () {
+      const usuario = userEvent.setup();
+      entregarSimulado.mockResolvedValue({ ...EN_REPARTO, estado: 'entregado' });
+      await abrir();
+
+      await deslizar(usuario, 16, RECORRIDO, 'TouchA');
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Pedido #16 entregado');
+      expect(entregarSimulado).toHaveBeenCalledTimes(1);
+    });
+
+    it('con el teclado entrega al llegar al final', async function () {
+      const usuario = userEvent.setup();
+      entregarSimulado.mockResolvedValue({ ...EN_REPARTO, estado: 'entregado' });
+      await abrir();
+      deslizador(16).focus();
+
+      await usuario.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
+      expect(entregarSimulado).not.toHaveBeenCalled();
+      await usuario.keyboard('{ArrowRight}');
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Pedido #16 entregado');
+      expect(entregarSimulado).toHaveBeenCalledTimes(1);
+    });
+
+    it('un deslizamiento incompleto vuelve al inicio y no envía nada', async function () {
+      const usuario = userEvent.setup();
+      await abrir();
+
+      await deslizar(usuario, 16, RECORRIDO * 0.6);
+
+      expect(deslizador(16)).toHaveAttribute('aria-valuenow', '0');
+      expect(deslizador(16)).toHaveAttribute('aria-disabled', 'false');
+      expect(entregarSimulado).not.toHaveBeenCalled();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(tableroSimulado).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -206,23 +259,44 @@ describe('PaginaEntregas: acciones', function () {
       expect(iniciarSimulado).toHaveBeenCalledTimes(1);
     });
 
-    it('confirmar entrega con doble clic envía una sola vez', async function () {
+    it('dos clics en el mismo instante en Iniciar reparto envían una sola vez', async function () {
+      const espera = pendiente<PedidoEntrega>();
+      iniciarSimulado.mockReturnValue(espera.promesa);
+      await abrir();
+      const boton = screen.getByRole('button', { name: 'Iniciar reparto pedido #15' });
+
+      fireEvent.click(boton);
+      fireEvent.click(boton);
+
+      await waitFor(function () {
+        expect(iniciarSimulado).toHaveBeenCalled();
+      });
+      await new Promise(function (resolver) {
+        setTimeout(resolver, 20);
+      });
+      expect(iniciarSimulado).toHaveBeenCalledTimes(1);
+      espera.resolver({ ...EMPACADO_PROPIO, estado: 'en_reparto' });
+      await screen.findByRole('status');
+    });
+
+    it('durante el envío el control queda deshabilitado y un segundo deslizamiento no envía', async function () {
       const usuario = userEvent.setup();
       const espera = pendiente<PedidoEntrega>();
       entregarSimulado.mockReturnValue(espera.promesa);
       await abrir();
-      await usuario.click(screen.getByRole('button', { name: 'Marcar entregado pedido #16' }));
-      const confirmar = within(tarjeta(16)).getByRole('button', { name: 'Confirmar entrega' });
 
-      await usuario.dblClick(confirmar);
+      await deslizar(usuario, 16, RECORRIDO);
+      await deslizar(usuario, 16, RECORRIDO);
+      deslizador(16).focus();
+      await usuario.keyboard('{End}');
 
-      expect(confirmar).toBeDisabled();
-      expect(confirmar).toHaveTextContent('Registrando entrega…');
-      expect(within(tarjeta(16)).getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+      expect(deslizador(16)).toHaveAttribute('aria-disabled', 'true');
+      expect(deslizador(16)).toHaveAttribute('aria-valuetext', 'Registrando entrega…');
       expect(entregarSimulado).toHaveBeenCalledTimes(1);
 
       espera.resolver({ ...EN_REPARTO, estado: 'entregado' });
       expect(await screen.findByRole('status')).toHaveTextContent('Pedido #16 entregado');
+      expect(entregarSimulado).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -257,8 +331,7 @@ describe('PaginaEntregas: acciones', function () {
       await abrir();
       tableroSimulado.mockResolvedValue(tablero({ asignadas: [EMPACADO_PROPIO] }));
 
-      await usuario.click(screen.getByRole('button', { name: 'Marcar entregado pedido #16' }));
-      await usuario.click(within(tarjeta(16)).getByRole('button', { name: 'Confirmar entrega' }));
+      await deslizar(usuario, 16, RECORRIDO);
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'No se pudo marcar como entregado el pedido #16: Este pedido está asignado a otro repartidor',
@@ -266,6 +339,30 @@ describe('PaginaEntregas: acciones', function () {
       await waitFor(function () {
         expect(screen.queryByRole('listitem', { name: 'Pedido #16' })).not.toBeInTheDocument();
       });
+    });
+
+    it('si entregar falla, el control vuelve al inicio, conserva el pedido y permite reintentar', async function () {
+      const usuario = userEvent.setup();
+      entregarSimulado
+        .mockRejectedValueOnce(new ErrorApi(500, ['Error del servidor']))
+        .mockResolvedValueOnce({ ...EN_REPARTO, estado: 'entregado' });
+      await abrir();
+
+      await deslizar(usuario, 16, RECORRIDO);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'No se pudo marcar como entregado el pedido #16: Error del servidor',
+      );
+      expect(tarjeta(16)).toBeInTheDocument();
+      expect(deslizador(16)).toHaveAttribute('aria-valuenow', '0');
+      expect(deslizador(16)).toHaveAttribute('aria-disabled', 'false');
+      expect(tableroSimulado).toHaveBeenCalledTimes(1);
+
+      await deslizar(usuario, 16, RECORRIDO);
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Pedido #16 entregado');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(entregarSimulado).toHaveBeenCalledTimes(2);
     });
 
     it('otro error informa sin refrescar, conserva el pedido y permite reintentar', async function () {

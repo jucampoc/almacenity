@@ -1,12 +1,10 @@
 import type { PedidoEntrega } from '@almacenity/tipos';
 import { useMutation } from '@tanstack/react-query';
 import { CircleCheck, Truck } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { entregarPedido, iniciarEntrega } from '../../api/ventas';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
+import { DeslizarParaConfirmar } from '../../componentes/DeslizarParaConfirmar';
+import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 
 export type AccionEntrega = 'iniciar' | 'entregar';
@@ -41,18 +39,26 @@ interface PropiedadesAcciones {
 }
 
 export function AccionesEntrega({ pedido, propio, alCompletar, alFallar }: PropiedadesAcciones) {
-  const [confirmando, asignarConfirmando] = useState(false);
+  const [intentos, asignarIntentos] = useState(0);
+  const enviando = useRef(false);
   const accion = accionDisponible(pedido, propio);
   const mutacion = useMutation({
     mutationFn: function (elegida: AccionEntrega) {
       return LLAMADAS[elegida](pedido.numero);
     },
     onSuccess: function (actualizado, elegida) {
-      asignarConfirmando(false);
       alCompletar(elegida, actualizado);
     },
     onError: function (error, elegida) {
+      if (elegida === 'entregar') {
+        asignarIntentos(function (anteriores) {
+          return anteriores + 1;
+        });
+      }
       alFallar(elegida, pedido.numero, error);
+    },
+    onSettled: function () {
+      enviando.current = false;
     },
   });
 
@@ -61,52 +67,29 @@ export function AccionesEntrega({ pedido, propio, alCompletar, alFallar }: Propi
   }
 
   function ejecutar(elegida: AccionEntrega) {
-    if (mutacion.isPending) {
+    if (enviando.current) {
       return;
     }
+    enviando.current = true;
     mutacion.mutate(elegida);
   }
 
   const textos = TEXTOS[accion];
   const Icono = ICONOS[accion];
 
-  if (accion === 'entregar' && confirmando) {
+  if (accion === 'entregar') {
     return (
-      <div
-        role="alertdialog"
-        aria-labelledby={`titulo-entregar-${pedido.numero}`}
-        aria-describedby={`detalle-entregar-${pedido.numero}`}
-        className="flex flex-col gap-3 rounded-md border border-borde bg-fondo p-3"
-      >
-        <p id={`titulo-entregar-${pedido.numero}`} className="font-semibold text-texto">
-          ¿Marcar el pedido #{pedido.numero} como entregado?
-        </p>
-        <p id={`detalle-entregar-${pedido.numero}`} className="text-cuerpo-pequeno text-texto">
-          Se descontarán del inventario las unidades del pedido. No se puede deshacer.
-        </p>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            disabled={mutacion.isPending}
-            onClick={function () {
-              ejecutar('entregar');
-            }}
-            className={CLASES_BOTON_PRINCIPAL}
-          >
-            {mutacion.isPending ? textos.enviando : 'Confirmar entrega'}
-          </button>
-          <button
-            type="button"
-            disabled={mutacion.isPending}
-            onClick={function () {
-              asignarConfirmando(false);
-            }}
-            className={CLASES_BOTON_SECUNDARIO}
-          >
-            Cancelar
-          </button>
-        </div>
-      </div>
+      <DeslizarParaConfirmar
+        key={intentos}
+        etiqueta="Desliza para marcar entregado"
+        nombre={`Marcar entregado pedido #${pedido.numero}`}
+        textoEnviando={textos.enviando}
+        enviando={mutacion.isPending}
+        icono={Icono}
+        alConfirmar={function () {
+          ejecutar('entregar');
+        }}
+      />
     );
   }
 
@@ -116,10 +99,6 @@ export function AccionesEntrega({ pedido, propio, alCompletar, alFallar }: Propi
       disabled={mutacion.isPending}
       aria-label={`${textos.boton} pedido #${pedido.numero}`}
       onClick={function () {
-        if (accion === 'entregar') {
-          asignarConfirmando(true);
-          return;
-        }
         ejecutar(accion);
       }}
       className={`${CLASES_BOTON_PRINCIPAL} w-full`}
