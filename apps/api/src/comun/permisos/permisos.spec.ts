@@ -13,6 +13,49 @@ const ROLES_NO_DESARROLLADOR = ROLES.filter(function (rol) {
   return rol !== 'desarrollador';
 });
 
+describe('permiso entregas.asignar', function () {
+  it('está en el catálogo con su nombre y grupo, sin ser exclusivo', function () {
+    expect(
+      CATALOGO_PERMISOS.find(function (definicion) {
+        return definicion.codigo === 'entregas.asignar';
+      }),
+    ).toEqual({
+      codigo: 'entregas.asignar',
+      nombre: 'Asignar pedidos a repartidores',
+      grupo: 'Operación',
+    });
+    expect(PERMISOS).toContain('entregas.asignar');
+  });
+
+  it('por defecto lo tienen el dueño, la encargada y el desarrollador', function () {
+    expect(PERMISOS_POR_ROL.dueno).toContain('entregas.asignar');
+    expect(PERMISOS_POR_ROL.encargada).toContain('entregas.asignar');
+    expect(PERMISOS_POR_ROL.desarrollador).toContain('entregas.asignar');
+    expect(calcularPermisosEfectivos('desarrollador', [])).toContain('entregas.asignar');
+    expect(
+      calcularPermisosEfectivos('desarrollador', [
+        { permiso: 'entregas.asignar', tipo: 'quitado' },
+      ]),
+    ).toContain('entregas.asignar');
+  });
+
+  it('el distribuidor conserva entregas.gestionar y no asigna; nadie más lo tiene por defecto', function () {
+    expect(PERMISOS_POR_ROL.distribuidor).toContain('entregas.gestionar');
+    expect(PERMISOS_POR_ROL.distribuidor).not.toContain('entregas.asignar');
+    expect(PERMISOS_POR_ROL.empacador).not.toContain('entregas.asignar');
+    expect(PERMISOS_POR_ROL.cliente).not.toContain('entregas.asignar');
+    expect(PERMISOS_POR_ROL.dueno).not.toContain('entregas.gestionar');
+    expect(PERMISOS_POR_ROL.encargada).not.toContain('entregas.gestionar');
+  });
+
+  it.each(['dueno', 'encargada', 'empacador', 'distribuidor'] as const)(
+    'se puede conceder o quitar a %s',
+    function (rol) {
+      expect(permisoConcedibleA('entregas.asignar', rol)).toBe(true);
+    },
+  );
+});
+
 describe('calcularPermisosEfectivos', function () {
   it.each(ROLES_NO_DESARROLLADOR)('sin ajustes, %s tiene los permisos de su rol', function (rol) {
     expect(calcularPermisosEfectivos(rol, [])).toEqual([...PERMISOS_POR_ROL[rol]]);

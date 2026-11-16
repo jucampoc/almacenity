@@ -180,7 +180,7 @@ export const SECCIONES: Seccion[] = [
     ruta: '/entregas',
     etiqueta: 'Entregas',
     icono: Truck,
-    permisos: ['entregas.gestionar'],
+    permisos: ['entregas.gestionar', 'entregas.asignar'],
     paginas: [{ elemento: createElement(PaginaEntregas) }],
   },
   { ruta: '/cobros', etiqueta: 'Cobros', icono: Wallet, permisos: ['cobros.registrar'] },

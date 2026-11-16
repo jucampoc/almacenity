@@ -11,6 +11,7 @@ import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
 import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
+import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { AccionesEntrega, type AccionEntrega } from './AccionesEntrega';
 
@@ -177,11 +178,13 @@ function GrupoEntregas({
 export function PaginaEntregas() {
   useTituloDocumento('Entregas');
   const clienteConsultas = useQueryClient();
+  const gestionaEntregas = useTienePermiso('entregas.gestionar');
   const [exito, asignarExito] = useState('');
   const [fallo, asignarFallo] = useState('');
   const consulta = useQuery({
     queryKey: clavesVentas.tableroEntregas,
     queryFn: obtenerTableroEntregas,
+    enabled: gestionaEntregas,
   });
 
   function alCompletar(accion: AccionEntrega, pedido: PedidoEntrega) {
@@ -199,7 +202,14 @@ export function PaginaEntregas() {
   }
 
   let contenido;
-  if (consulta.isPending) {
+  if (!gestionaEntregas) {
+    contenido = (
+      <p className="rounded-md bg-informacion-suave px-4 py-3 text-cuerpo text-informacion-texto">
+        Tu acceso a esta sección es para asignar pedidos a repartidores. Esa función estará
+        disponible próximamente.
+      </p>
+    );
+  } else if (consulta.isPending) {
     contenido = (
       <p role="status" className="py-8 text-center text-cuerpo text-texto-suave">
         Cargando entregas…

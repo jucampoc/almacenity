@@ -99,6 +99,7 @@ describe('DisenoAplicacion', function () {
       'Facturas',
       'Devoluciones',
       'Catálogo',
+      'Entregas',
     ]);
 
     await usuario.click(within(panel).getByRole('link', { name: 'Ubicaciones' }));

@@ -30,6 +30,14 @@ const DISTRIBUIDOR_SIN_PERMISO: PerfilUsuario = {
     return permiso !== 'entregas.gestionar';
   }),
 };
+const EMPACADOR: UsuarioSesion = { id: 3, nombre: 'Empacador de prueba', rol: 'empacador' };
+const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño de prueba', rol: 'dueno' };
+const ENCARGADA_SIN_ASIGNAR: PerfilUsuario = {
+  ...ENCARGADA,
+  permisos: PERMISOS_POR_ROL.encargada.filter(function (permiso) {
+    return permiso !== 'entregas.asignar';
+  }),
+};
 const ENCARGADA_CON_PERMISO: PerfilUsuario = {
   ...ENCARGADA,
   permisos: [...PERMISOS_POR_ROL.encargada, 'entregas.gestionar'],
@@ -251,14 +259,33 @@ describe('PaginaEntregas', function () {
 
   describe('acceso', function () {
     it.each([
-      ['la encargada sin el permiso', ENCARGADA],
+      ['un empacador sin permisos de entregas', EMPACADOR],
       ['un distribuidor al que se le quitó el permiso', DISTRIBUIDOR_SIN_PERMISO],
+      ['una encargada a la que se le quitó entregas.asignar', ENCARGADA_SIN_ASIGNAR],
     ])('%s ve la página sin permiso y no consulta', async function (_caso, usuario) {
       renderizarComo(usuario, '/entregas');
 
       expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
       expect(obtenerSimulado).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ['la encargada por defecto', ENCARGADA],
+      ['el dueño por defecto', DUENO],
+    ])(
+      '%s entra con entregas.asignar, ve la nota y no consulta el tablero',
+      async function (_caso, usuario) {
+        await abrir(usuario);
+
+        expect(
+          screen.getByText(/Tu acceso a esta sección es para asignar pedidos a repartidores/),
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Sin permiso' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('region', { name: /^Mis entregas/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+        expect(obtenerSimulado).not.toHaveBeenCalled();
+      },
+    );
 
     it('con entregas.gestionar concedido, otro rol accede al tablero', async function () {
       await abrir(ENCARGADA_CON_PERMISO);

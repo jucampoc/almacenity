@@ -45,6 +45,7 @@ describe('seccionesVisibles con los permisos por defecto', function () {
         '/facturas',
         '/devoluciones',
         '/catalogo',
+        '/entregas',
       ],
     ],
     ['empacador', ['/productos', '/ubicaciones', '/empaque']],
@@ -57,6 +58,7 @@ describe('seccionesVisibles con los permisos por defecto', function () {
         '/alertas-stock',
         '/pedidos',
         '/facturas',
+        '/entregas',
         '/reportes',
         '/usuarios',
         '/auditoria',
@@ -64,6 +66,18 @@ describe('seccionesVisibles con los permisos por defecto', function () {
     ],
   ] as [Rol, string[]][])('%s recibe exactamente sus secciones', function (rol, esperadas) {
     expect(rutas(perfil(rol))).toEqual(esperadas);
+  });
+
+  it.each([
+    ['solo entregas.gestionar', ['entregas.gestionar']],
+    ['solo entregas.asignar', ['entregas.asignar']],
+  ] as [string, Permiso[]][])('con %s se ve Entregas', function (_caso, permisos) {
+    expect(rutas(perfil('empacador', permisos))).toContain('/entregas');
+  });
+
+  it('sin entregas.gestionar ni entregas.asignar no se ve Entregas', function () {
+    expect(rutas(perfil('empacador'))).not.toContain('/entregas');
+    expect(rutas(perfil('cliente'))).not.toContain('/entregas');
   });
 
   it('el dueño no ve Categorías, Ubicaciones ni Entradas y salidas', function () {
@@ -191,7 +205,14 @@ describe('seccionesDeBarra', function () {
   it('la encargada conserva su barra y el resto va en "Más"', function () {
     expect(rutasDeBarra(perfil('encargada'))).toEqual({
       enBarra: ['/productos', '/movimientos', '/alertas-stock', '/pedidos'],
-      enMas: ['/categorias', '/ubicaciones', '/facturas', '/devoluciones', '/catalogo'],
+      enMas: [
+        '/categorias',
+        '/ubicaciones',
+        '/facturas',
+        '/devoluciones',
+        '/catalogo',
+        '/entregas',
+      ],
     });
   });
 
