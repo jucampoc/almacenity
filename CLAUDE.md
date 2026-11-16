@@ -1,0 +1,345 @@
+# Almacenity
+
+Sistema de gestión de inventario, pedidos, facturación interna y finanzas para una bodega. Este archivo resume todo lo acordado en la fase de análisis y diseño. Úsalo como fuente de verdad del proyecto.
+
+## 1. Contexto del negocio
+
+Bodega con cientos de productos, entre 20 y 30 clientes y de 30 a 60 pedidos al día. Hay internet estable en la bodega.
+
+### Flujo actual (sin sistema)
+
+1. Los productos ingresan y se organizan en cajas, dentro de distintos cuartos.
+2. La encargada fotografía cada producto para armar un catálogo.
+3. Envía las fotos a los distribuidores por WhatsApp, y ellos a los clientes.
+4. El cliente reenvía las fotos de lo que quiere pedir.
+5. La encargada escribe la factura a mano.
+6. Los empacadores arman el pedido y los distribuidores lo entregan.
+
+### Problemas a resolver
+
+- El catálogo son fotos reenviadas, sin stock ni precios actualizados.
+- Los pedidos no quedan registrados de forma estructurada.
+- Las facturas en papel se pierden o se dañan.
+- No hay contabilidad centralizada: el dueño solo conoce las ganancias yendo a la bodega.
+- No hay trazabilidad del pedido ni control del efectivo que cobran los distribuidores.
+
+## 2. Roles
+
+| Rol | Permisos |
+|---|---|
+| `desarrollador` | Acceso técnico total: todos los permisos siempre, irrevocables. Único que administra permisos y usuarios desarrolladores |
+| `dueno` | Información del negocio: reportes, auditoría, usuarios, pedidos (con editar, cancelar y facturar), facturas, productos, alertas, historial de movimientos y costos |
+| `encargada` | Productos, fotos, entradas de mercancía, pedidos, facturas, alertas de stock, aprobar devoluciones |
+| `empacador` | Asignar ubicación (cuarto y caja) a los productos, ver pedidos por empacar y marcarlos como empacados |
+| `distribuidor` | Compartir catálogo, crear pedidos de clientes, marcar entregas, registrar cobros |
+| `cliente` | Ver catálogo con stock disponible y hacer pedidos |
+
+La autorización es por permisos, no por roles fijos. Cada rol trae permisos por defecto (`PERMISOS_POR_ROL` en `packages/tipos/src/permisos.ts`); el desarrollador puede conceder o quitar permisos a un usuario concreto (tabla `usuario_permisos`). Permisos efectivos = los del rol + concedidos − quitados. Los permisos personales del cliente (`mis_pedidos.*`) y `permisos.administrar` son exclusivos y no se conceden a otros roles. La api usa `@Permiso('codigo')` y `PermisosGuard`; los permisos se leen de la base en cada petición, así que un cambio aplica de inmediato.
+
+Empacadores y organizadores son el mismo rol. Los distribuidores son empleados y no ganan comisión.
+
+## 3. Reglas de negocio
+
+- Los precios son iguales para todos los clientes, pero cambian por temporada.
+- Un producto puede tener o no variantes. Todas las variantes de un producto tienen el mismo precio.
+- Cada producto está en una sola ubicación (una caja).
+- Los clientes no tienen distribuidor asignado. Solo se registra quién entregó cada pedido, a qué cliente y en qué fecha.
+- Formas de pago: contado o financiado.
+- Medios de pago: transferencia a las cuentas del dueño, o efectivo entregado al distribuidor.
+- Devoluciones por producto dañado: el cliente envía fotos y la encargada aprueba o rechaza.
+- Las facturas del sistema son documentos internos de la bodega (ventas, cartera y cobros). No reemplazan la factura electrónica de la DIAN, que se emite aparte si la bodega está obligada.
+- Los costos (costo promedio, costo unitario de movimientos y de pedidos, valor de reposición) y la utilidad solo los ve quien tiene el permiso `costos.ver` (por defecto dueño, encargada y desarrollador). Ninguna otra respuesta de la api, ni el catálogo público, incluye campos de costo.
+
+## 4. Stack
+
+| Capa | Tecnología |
+|---|---|
+| Backend | NestJS (TypeScript), monolito modular, API REST |
+| Base de datos | PostgreSQL (pgvector cuando llegue la IA) |
+| ORM | Prisma 7.10, con migraciones; generador `prisma-client` en CommonJS hacia `apps/api/src/generated/prisma`, con `@prisma/adapter-pg` |
+| Web | React con Vite, como PWA responsiva; Tailwind CSS 4, React Router 8 y Vitest |
+| Diseño | Design system "Almacenity" en claude.ai (https://claude.ai/artifact/AnSvYjz7CvGHUtvRTW6jfe); íconos Lucide (`lucide-react`), fuente Public Sans |
+| Móvil (futuro) | React Native |
+| Fotos | Almacenamiento local en desarrollo (`/api/archivos`); Cloudflare R2 (API compatible con S3) al desplegar. Interfaz intercambiable en `apps/api/src/comun/almacenamiento` |
+| Repositorio | GitHub, con GitHub Actions |
+| Runtime | Node.js 24 LTS, fijado en `.nvmrc` y `engines` (`>=24.9`) |
+| Pruebas | Jest 30 en api, en CommonJS; Vitest y Testing Library en web |
+| Calidad de código | ESLint 10 por app, Prettier único en la raíz, finales de línea LF |
+
+Los scripts de prueba de la api usan `node --experimental-vm-modules ../../node_modules/jest/bin/jest.js` porque NestJS 12 se publica solo como ESM.
+
+Se descartó la app de escritorio: casi todos los roles trabajan desde el celular, así que la PWA cubre el PC de la bodega y los móviles.
+
+## 5. Arquitectura
+
+```
+almacenity/
+├── apps/
+│   ├── api/      NestJS
+│   └── web/      React con Vite (PWA)
+├── packages/
+│   └── tipos/    tipos compartidos entre api y web
+└── docker-compose.yml
+```
+
+Monorepo con npm workspaces. El backend se divide en cuatro módulos: `seguridad`, `inventario`, `ventas`, `finanzas`. Cada uno separa controlador, servicio y acceso a datos.
+
+```
+apps/api/src/
+├── prisma/       PrismaModule global y PrismaService
+├── comun/        decoradores, guards, validación, almacenamiento, imágenes, fechas (zona horaria de Bogotá), mensajes y utilidades de Prisma
+├── seguridad/    <modulo>.module, .controller, .service, .repository
+├── inventario/   dto/, alertas/, ubicaciones/ y movimientos/ (única vía que modifica stock_actual, principio 3)
+├── ventas/
+├── finanzas/
+└── generated/    cliente de Prisma generado (ignorado por git)
+```
+
+Controlador → servicio → repositorio. Solo el repositorio usa PrismaService; el servicio contiene la lógica de negocio; el controlador solo delega.
+
+Excepción: AppService (endpoint de salud) usa PrismaService directamente porque es infraestructura, no negocio.
+
+Todo cambio de stock pasa por `MovimientosService.aplicarMovimientos`, dentro de una transacción y con bloqueo de filas (`SELECT … FOR UPDATE`) sobre las variantes afectadas.
+
+```
+apps/web/src/
+├── api/          cliente.ts (fetch con /api, token y ErrorApi) y un archivo por módulo
+├── sesion/       token en localStorage, ContextoSesion, ProveedorSesion y useSesion
+├── paginas/      una página por ruta
+├── componentes/  componentes reutilizables; navegacion/ (MenuLateral, BarraNavegacion) e iconos.ts (TAMANO_ICONO)
+├── rutas/        definición del enrutador y rutas protegidas
+├── estilos/      global.css con los tokens del design system en @theme
+├── utilidades/   fechas, formato de pesos, montos, borradores y hooks compartidos
+├── pwa/          registro del service worker
+└── pruebas/      configuración de Vitest
+```
+
+`apps/web/src/rutas/secciones.ts` es la fuente única del menú y de las rutas por permisos: cada sección define su ruta, etiqueta, ícono y permisos requeridos; `soloRol` reserva secciones personales. `enBarra` prioriza secciones para la barra inferior del celular; el resto va en "Más".
+
+### Desarrollo local
+
+| Servicio | Puerto | Ruta |
+|---|---|---|
+| API | 3000 | prefijo `/api` |
+| Web | 5173 | proxy `/api` → `http://localhost:3000` |
+| Web (preview del build) | 4173 | `npm run preview:web`, proxy `/api` → `http://localhost:3000` |
+| PostgreSQL | 5432 (solo 127.0.0.1) | contenedor `almacenity-db`, imagen `pgvector/pgvector:pg17` |
+| Inicio de sesión | 3000 | `POST /api/seguridad/iniciar-sesion` |
+| Perfil del usuario autenticado | 3000 | `GET /api/seguridad/perfil` (requiere token) |
+
+Scripts raíz: `dev:api`, `dev:web`, `build`, `lint`, `test`, `format`, `format:check`, `db:up`, `db:down`, `db:logs`, `db:seed`, `db:reset`, `dev:tipos`, `preview:web`, `db:deploy`, `db:generate`, `db:migrate`, `db:studio`, `test:e2e`.
+
+Las e2e de la api corren con `npm run test:e2e` (raíz) sobre la base `almacenity_e2e` (variable `DATABASE_URL_E2E`), que se elimina y se recrea con migraciones y semilla en cada corrida (`scripts/pruebas-e2e.mjs`). Nunca usan la base de desarrollo `almacenity`, que puede tener datos manuales del usuario. En CI siguen usando la base nueva del job.
+
+El service worker nunca guarda en caché respuestas de /api.
+
+### Principios
+
+1. La lógica de negocio vive en los servicios, nunca en los controladores. Esas operaciones se expondrán después como herramientas para un chatbot.
+2. Autenticación con JWT y un guard que restringe cada ruta por permiso (`@Permiso`).
+3. El stock solo cambia mediante un registro en `movimientos_inventario`. Nunca se edita `stock_actual` directamente.
+4. La reserva de stock al crear un pedido se hace dentro de una transacción.
+5. Las fotos se comprimen y redimensionan al subirlas (1200 px, WebP) y se genera una miniatura.
+6. Cada acción registra su origen (persona o bot), pensando en la integración futura con IA.
+
+### Design system
+
+- Los colores, tamaños de texto, radios, sombras y puntos de quiebre salen solo de los tokens de `apps/web/src/estilos/global.css`, copiados del design system. La paleta, los tamaños y los radios por defecto de Tailwind están desactivados (`--color-*: initial`): clases como `bg-slate-800` o `text-sm` no generan estilos.
+- Colores semánticos: `fondo`, `superficie`, `texto`, `texto-suave`, `borde`, `borde-interactivo`, `primario` (azul del logo, con `on-primario` blanco), `peligro`, `exito`, `advertencia`, `error`, `informacion` y sus variantes `-suave` y `-texto`. `acento` y `magenta` son solo decorativos.
+- Tamaños de texto: `text-cuerpo-pequeno`, `text-cuerpo`, `text-cuerpo-destacado`, `text-boton`, `text-etiqueta`, `text-precio`, `text-subtitulo`, `text-titulo`, `text-titulo-grande`.
+- Botones y campos usan las clases de `componentes/formulario/estilos.ts` (`CLASES_BOTON_PRINCIPAL`, `CLASES_BOTON_SECUNDARIO`, `CLASES_BOTON_PELIGRO`, `CLASES_BOTON_TEXTO`, `CLASES_CONTROL`, `CLASES_ETIQUETA`). Toda área táctil mide al menos 48 px.
+- Íconos: solo Lucide, con los tamaños de `TAMANO_ICONO` (16, 20, 24, 48), siempre junto a texto visible o con `aria-label`. Sin emojis. Cada concepto tiene un ícono fijo (tabla de Iconografía del design system); cada sección de `secciones.ts` define el suyo.
+- Logo: `public/logo-completo.webp` en inicio de sesión y registro; `public/icono.png` es la fuente del favicon y los íconos de la PWA (`npm run generar-iconos -w @almacenity/web`).
+
+## 6. Modelo de datos (17 tablas)
+
+Todas las tablas llevan `creado_en` y `actualizado_en`.
+
+### Seguridad
+
+- `usuarios`: id, nombre, telefono, correo, contrasena_hash, rol [desarrollador | dueno | encargada | empacador | distribuidor | cliente], activo
+- `usuario_permisos`: id, usuario_id (FK), permiso (código del catálogo), tipo [concedido | quitado], asignado_por (FK usuarios); único por (usuario_id, permiso)
+- `clientes`: id, usuario_id (FK usuarios, opcional), nombre, telefono, direccion, activo
+
+### Inventario
+
+- `categorias`: id, nombre; índice único sobre `lower(nombre)` (SQL manual, Prisma no lo representa ni lo detecta como diferencia)
+- `ubicaciones`: id, cuarto, caja
+- `productos`: id, codigo, nombre, descripcion, categoria_id (FK), ubicacion_id (FK), maneja_variantes, activo
+- `variantes`: id, producto_id (FK), nombre, codigo, stock_actual, stock_reservado, stock_minimo, costo_promedio, activo
+- `producto_fotos`: id, producto_id (FK), variante_id (FK, opcional), url, url_miniatura, principal
+- `precios`: id, producto_id (FK), precio, vigente_desde, usuario_id (FK), origen; único por (producto_id, vigente_desde)
+- `movimientos_inventario`: id, variante_id (FK), usuario_id (FK), tipo [entrada | salida | ajuste | devolucion | merma], cantidad, costo_unitario, stock_resultante, motivo, pedido_id (FK, opcional), origen, fecha
+
+### Ventas
+
+- `pedidos`: id, numero, cliente_id (FK), distribuidor_id (FK usuarios, opcional hasta asignar), empacador_id (FK usuarios, opcional), creado_por (FK usuarios), estado [pendiente | facturado | empacado | en_reparto | entregado | cancelado], total, fecha_empaque, fecha_entrega, origen, nota, clave_idempotencia (única), motivo_cancelacion, cancelado_por (FK usuarios, opcional), fecha_cancelacion
+- `pedido_detalles`: id, pedido_id (FK), variante_id (FK), cantidad, precio_unitario, costo_unitario
+- `facturas`: id, numero (sin secuencia: se asigna como el mayor + 1 bajo `pg_advisory_xact_lock`, nunca se reutiliza), pedido_id (FK, único), fecha, forma_pago [contado | financiado], fecha_vencimiento, total, saldo, estado [pendiente | pagada | anulada]
+
+### Finanzas
+
+- `pagos`: id, factura_id (FK), monto, medio [efectivo | transferencia], recibido_por (FK usuarios), confirmado, confirmado_por (FK usuarios, opcional), cuadre_id (FK, opcional), origen, fecha
+- `cuadres_efectivo`: id, distribuidor_id (FK usuarios), recibido_por (FK usuarios), fecha, monto_esperado, monto_entregado, diferencia
+- `devoluciones`: id, pedido_detalle_id (FK), cantidad, motivo, estado [pendiente | aprobada | rechazada], monto_credito, resuelto_por (FK usuarios, opcional), fecha_resolucion, origen
+- `devolucion_fotos`: id, devolucion_id (FK), url
+
+### Reglas del modelo
+
+1. Todo producto tiene al menos una variante. Si `maneja_variantes` es falso, se crea una variante única automáticamente y no se muestra en la interfaz.
+2. Stock disponible = `stock_actual - stock_reservado`. Es lo que ve el cliente.
+3. Las alertas de stock mínimo se calculan por variante.
+4. Precio vigente = registro de `precios` con el `vigente_desde` más reciente que no supere la fecha actual.
+5. `pedido_detalles` copia precio y costo al momento de la venta. Utilidad = suma de `cantidad * (precio_unitario - costo_unitario)`.
+6. La factura no tiene detalles propios: usa los del pedido (relación uno a uno).
+7. Saldo de la factura = `total - pagos confirmados - créditos por devoluciones aprobadas`. La cartera de un cliente es la suma de sus saldos.
+8. El efectivo queda pendiente hasta incluirse en un cuadre. `diferencia = monto_entregado - monto_esperado`.
+9. Una devolución aprobada genera un movimiento de tipo `merma` y descuenta `monto_credito` del saldo. El producto no vuelve al stock vendible.
+10. El stock nunca puede quedar negativo.
+11. Las restricciones CHECK de integridad viven en la migración inicial (`apps/api/prisma/migrations`); toda migración futura que toque esas columnas debe conservarlas.
+12. `origen` [persona | bot] (principio 6) existe en `precios`, `movimientos_inventario`, `pedidos`, `pagos` y `devoluciones`, con `persona` por defecto.
+13. Todas las fechas son `timestamptz`. Las fechas "AAAA-MM-DD" que escribe el usuario se interpretan en America/Bogota.
+
+
+## 7. Plan de iteraciones
+
+0. Preparación: monorepo, entorno local, esquema de base de datos, autenticación, integración continua, despliegue de prueba.
+1. Usuarios y roles, productos con foto y ubicación, entradas y salidas, alertas de stock.
+2. Catálogo, pedidos con reserva de stock y factura automática.
+3. Empaque, entrega, pagos, cartera y cuadre de efectivo.
+4. Devoluciones y merma.
+5. Panel financiero del dueño.
+
+Futuro: app móvil nativa, chatbot (idealmente por WhatsApp Business) y predicción de demanda.
+
+### Historias de usuario de la iteración 1
+
+| ID | Historia | Criterio de aceptación |
+|---|---|---|
+| HU-01 | Como dueño, quiero crear usuarios con un rol. | Cada usuario inicia sesión y solo ve las funciones de su rol. |
+| HU-02 | Como encargada, quiero registrar un producto con nombre, código, foto, costo, precio y stock mínimo. | El producto aparece en el listado y se puede buscar por nombre o código. |
+| HU-03 | Como encargada, quiero cambiar el precio de un producto con fecha de inicio. | El precio anterior queda en el historial y el nuevo rige desde la fecha indicada. |
+| HU-04 | Como encargada, quiero registrar una entrada de mercancía con cantidad y costo. | El stock aumenta y queda el movimiento con fecha y usuario. |
+| HU-05 | Como empacador, quiero asignar cuarto y caja a un producto. | La ubicación se muestra en la ficha del producto. |
+| HU-06 | Como encargada, quiero registrar salidas y ajustes con un motivo. | El stock disminuye y nunca queda negativo. |
+| HU-07 | Como encargada, quiero ver los productos por debajo del stock mínimo. | La lista se actualiza con cada movimiento. |
+| HU-08 | Como dueño, quiero ver el historial de movimientos de un producto. | Muestra fecha, tipo, cantidad, usuario y stock resultante. |
+
+Orden de desarrollo: HU-01, HU-02, HU-04, HU-06 y luego el resto.
+
+### Decisiones de la iteración 2
+
+1. Crean pedidos el cliente (desde el catálogo), el distribuidor (a nombre de un cliente) y la encargada (pedidos que llegan por WhatsApp o teléfono).
+2. El catálogo tiene un enlace público, sin iniciar sesión, con fotos, precios y disponibilidad. Cualquier visitante puede añadir productos a un carrito guardado en su navegador. Al terminar puede iniciar sesión, crear su cuenta de cliente o, si no quiere, exportar el carrito a un chat de WhatsApp de la bodega con código, variante, cantidad, precio unitario y total. El stock solo se reserva cuando un cliente con sesión genera el pedido. El número de WhatsApp de la bodega es configurable (variable de entorno, nunca escrito en el código); el provisional para pruebas es +57 313 278 8496 y solo va en el `.env` local, no en `.env.example`.
+3. El pedido nace `pendiente` con el stock reservado. La encargada lo revisa y lo factura; la factura se crea en ese momento y el pedido pasa a `facturado`.
+4. Al facturar, quien factura elige contado o financiado y, si es financiado, digita el plazo.
+5. El cliente y el distribuidor pueden cancelar un pedido mientras está `pendiente`; la encargada, hasta antes de empacarlo. Cancelar libera la reserva. Si el pedido tenía factura, la factura no se borra: pasa a `anulada` con un motivo obligatorio, quién la anuló y cuándo, y sale del listado principal de facturas a un apartado de anuladas.
+6. Un pedido `pendiente` se puede editar (agregar o quitar productos y cambiar cantidades), ajustando la reserva.
+
+### Historias de usuario de la iteración 2
+
+| ID | Historia | Criterio de aceptación |
+|---|---|---|
+| HU-09 | Como visitante, quiero ver el catálogo por un enlace público sin iniciar sesión. | Muestra productos activos con foto, precio vigente y disponibilidad; se puede buscar y filtrar por categoría. |
+| HU-10 | Como visitante o cliente, quiero añadir productos al carrito. | El carrito se conserva en el navegador, no supera el disponible y muestra el total. |
+| HU-11 | Como visitante, quiero enviar mi carrito por WhatsApp sin crear cuenta. | Abre un chat con la bodega con código, variante, cantidad, precio unitario y total de cada línea, y el total del pedido. |
+| HU-12 | Como visitante, quiero crear mi cuenta de cliente. | Con nombre, teléfono, dirección y contraseña queda creado el usuario con rol cliente y su registro en clientes, y conserva el carrito. |
+| HU-13 | Como cliente, quiero convertir mi carrito en un pedido. | El pedido queda `pendiente`, con precio y costo copiados y el stock reservado en una transacción; si algo no alcanza, indica qué líneas. |
+| HU-14 | Como distribuidor o encargada, quiero crear un pedido a nombre de un cliente. | El pedido queda registrado con el cliente y con quién lo creó, con la misma reserva que HU-13. |
+| HU-15 | Como cliente, distribuidor o encargada, quiero editar o cancelar un pedido según su estado. | La reserva se ajusta o se libera y nunca queda stock negativo ni reservado de más. |
+| HU-16 | Como encargada, quiero facturar un pedido pendiente. | Se crea la factura con número consecutivo, forma de pago, plazo si es financiada, total y saldo, y el pedido pasa a `facturado`. |
+| HU-17 | Como encargada, quiero anular una factura con un motivo. | La factura queda `anulada` con motivo, usuario y fecha, sale del listado principal, aparece en el apartado de anuladas y el pedido se cancela liberando la reserva. |
+| HU-18 | Como encargada, quiero ver los pedidos por estado y las facturas con su saldo. | Listados con filtros por estado, cliente y fechas. |
+| HU-19 | Como cliente, quiero ver mis pedidos y su estado. | Lista solo los pedidos del cliente, con su detalle y estado. |
+| HU-20 | Como encargada, quiero crear, renombrar y eliminar categorías. | Los nombres no se repiten (sin distinguir mayúsculas) y una categoría con productos no se puede eliminar hasta moverlos. |
+| HU-21 | Como encargada, quiero ver y editar los clientes. | Puede buscar, corregir nombre, teléfono y dirección, y desactivar un cliente sin perder su historial. |
+| HU-22 | Como cliente, quiero editar mi perfil. | Puede cambiar su dirección, su nombre y su contraseña (con la contraseña actual). |
+| HU-23 | Como dueño, quiero cambiar el teléfono de un usuario. | El teléfono nuevo no puede estar en uso y el usuario inicia sesión con él desde ese momento. |
+
+Orden de desarrollo: HU-09, HU-10, HU-11, HU-12, HU-13, HU-19, HU-14, HU-15, HU-20, HU-16, HU-17, HU-18, HU-21, HU-22 y HU-23.
+
+### Decisiones de la iteración 3 (cobros y cuadres)
+
+1. El distribuidor solo puede consultar y registrar pagos de facturas de los pedidos que él entregó (pedido `entregado` con él como repartidor).
+2. Los pagos por transferencia quedan pendientes hasta que el dueño o la encargada los confirman. Las transferencias no se rechazan ni llevan comprobante adjunto.
+3. El dueño o la encargada registran el cuadre de efectivo de un distribuidor. La diferencia queda registrada en el cuadre y no crea otra deuda.
+4. Al registrar un pago, la suma de los pagos pendientes de la factura más el nuevo pago no puede superar su saldo actual.
+5. Se conservan las reglas 7 y 8 del modelo: solo los pagos confirmados (y los créditos por devoluciones aprobadas) descuentan el saldo, y el efectivo queda pendiente hasta incluirse en un cuadre.
+
+## 8. Estado actual
+
+### Iteración 0: terminada
+
+Monorepo, entorno local con Docker, esquema de 16 tablas con migración inicial y semilla, autenticación JWT con guard de roles, esqueleto del frontend como PWA, ESLint, Prettier y GitHub Actions en verde.
+
+El despliegue en un entorno de pruebas (paso 10) se pospone hasta antes del uso real en la bodega. Mientras tanto, las pruebas se hacen en local y desde el celular por la red local (`http://<IP-del-PC>:5173`). Para probar la instalación de la PWA se puede usar un túnel HTTPS temporal (`cloudflared tunnel --url http://localhost:4173`).
+
+### Iteración 1: terminada
+
+HU-01 a HU-08 terminadas: usuarios y roles, productos con variantes, fotos, precios programados, ubicaciones, entradas, salidas y ajustes con bloqueo de filas, alertas de stock con reposición directa e historial de movimientos paginado.
+
+### Iteración 2: en curso
+
+Terminadas:
+- HU-09: catálogo público en `/catalogo` y `/api/catalogo`, módulo `inventario/catalogo`, sin campos internos ni de costo.
+- HU-10: carrito en `apps/web/src/carrito/` (localStorage `almacenity.carrito` con versión, montos en centavos, sincronización entre pestañas) y revalidación con `GET /api/catalogo/variantes?ids=`.
+- HU-11: exportar el carrito a WhatsApp (`apps/web/src/carrito/whatsapp.ts`); el número sale de `GET /api/configuracion/publica` (`comun/configuracion`, variable `WHATSAPP_BODEGA`).
+- HU-12: registro de clientes en `POST /api/seguridad/registro` y `/registro`; si existe un cliente sin usuario con el mismo teléfono, se enlaza sin sobrescribir sus datos. Límite de 10 registros exitosos por hora por IP (en memoria).
+
+- HU-13 (api): `POST /api/ventas/pedidos` para el cliente, con `ReservasService` (`inventario/reservas`, única vía que modifica `stock_reservado`, mismo bloqueo ordenado que movimientos), validación de `precioEsperado`, `clave_idempotencia` única con `pg_advisory_xact_lock`, columna `nota` y límite de 30 pedidos por hora por usuario. Errores 409 estructurados con `lineas` (stock o precio).
+- HU-13 (web): confirmación en `/catalogo/carrito/confirmar` y pedido recibido en `/catalogo/pedido/:numero`; clave de idempotencia en sessionStorage ligada a la firma del carrito (`apps/web/src/pedidos/claveIdempotencia.ts`), con respaldo de UUID para HTTP sin contexto seguro; `ErrorApi.datos` conserva el cuerpo de los 409.
+
+- HU-19 (api): `GET /api/ventas/mis-pedidos` (paginado, filtro por estado, tres consultas por página) y `GET /api/ventas/mis-pedidos/:numero` (404 para pedidos ajenos, factura vigente o null).
+- HU-19 (web): `/mis-pedidos` y `/mis-pedidos/:numero` con línea de tiempo y "Volver a pedir"; estados en lenguaje del cliente en `apps/web/src/pedidos/estados.ts` (las pantallas internas usan los nombres del design system).
+- HU-14 (api): clientes en `ventas/clientes` (`GET/POST /api/ventas/clientes`, búsqueda por nombre o dígitos del teléfono, 409 con el cliente existente) y `POST /api/ventas/pedidos/por-cliente`. La creación de pedidos es un único `crearPedido(solicitud, autor)` compartido con HU-13; la idempotencia se compara con `creado_por`. `distribuidor_id` queda null hasta la entrega (iteración 3). Límite de 120 pedidos por hora por empleado.
+- HU-14 (web): `/pedidos/nuevo` en tres pasos (cliente, productos desde el catálogo público, confirmar), borrador por usuario (`almacenity.borrador.pedido.<idUsuario>`) y clave de idempotencia propia del empleado. `/pedidos` es un índice provisional hasta HU-18. Los números se muestran como "Pedido #X" y "Factura #X" (design system).
+
+- HU-15 (api): editar (`PUT`) y cancelar (`POST …/cancelar`) pedidos pendientes en `/api/ventas/mis-pedidos/:numero` (cliente) y `/api/ventas/pedidos/:numero` (distribuidor solo los que creó; encargada y dueño todos). `ReservasService.ajustar` aplica aumentos y disminuciones en un solo bloqueo. Versión = `actualizado_en` (`versionEsperada`, 409 si cambió, salvo edición idéntica). Las líneas existentes conservan su precio copiado; las nuevas toman el vigente. Motivo de cancelación obligatorio para empleados. Cancelar un pedido facturado queda para HU-17.
+
+- HU-15 (web): editar y cancelar desde `/mis-pedidos/:numero` y desde la ficha del empleado `/pedidos/:numero`, con `EditorLineasPedido`, `FormularioEdicionPedido`, `ConfirmarCancelacion` y `useGestionPedido` compartidos; `/pedidos` tiene "Ir al pedido #".
+
+- Infraestructura: e2e sobre `almacenity_e2e` con doble protección contra la base de desarrollo (script raíz y `test/entorno-e2e.ts`).
+
+- HU-20 (api): `GET/POST /inventario/categorias` con conteos, `PATCH /inventario/categorias/:id`, `POST …/:id/mover-productos` y `DELETE …/:id` (409 si tiene productos, también en carrera por llave foránea).
+- HU-20 (web): `/categorias` para la encargada (ícono `Tags`, en "Más"), con creación, renombre en línea y "Mover y eliminar".
+- HU-16 (api): `POST /api/ventas/pedidos/:numero/facturar` (encargada) en `ventas/facturas/`, con numeración sin saltos, vencimiento al final del día (hoy + plazo) en Bogotá, `plazoDias` calculado (no se guarda), reintento idéntico → 200 y versión como en HU-15. La reserva no cambia al facturar.
+- Facturas (api, parcial HU-18): `GET /api/ventas/facturas`, protegido por `facturas.ver`, lista paginada por estado, clienteId y rango de fechas en hora de Bogotá; excluye anuladas por defecto. La respuesta actual reutiliza `FacturaEmpleado` e incluye teléfono/dirección del cliente; limitar el listado a campos de resumen antes de exponerlo en la web.
+- Empaque: flujo completo en API y web. `GET /api/ventas/empaque/pedidos` devuelve la cola paginada de pedidos facturados con cliente, indicaciones, líneas y ubicación. `POST /api/ventas/empaque/pedidos/:numero/empacar` cambia estado bajo bloqueo, registra empacador/fecha y es idempotente en reintentos. La web presenta la cola, maneja carga/error/vacío/paginación, marca pedidos, actualiza el total y resuelve conflictos 409 con recarga verificable y reintento de consulta.
+- Permisos (api): rol `desarrollador`, catálogo de permisos con valores por defecto por rol, `usuario_permisos`, `@Permiso` y `PermisosGuard`; `GET /api/seguridad/perfil` devuelve `permisos`. El dueño ya no pasa todas las rutas.
+- Administración de permisos (api): catálogo, permisos efectivos, historial paginado, cambio individual, restablecimiento y limpieza al cambiar de rol; historial transaccional. `PATCH /api/seguridad/usuarios/:id` revalida bajo bloqueo y serializa cambios que afectarían al último dueño o desarrollador activo. La migración de `usuario_permisos_historial` está escrita, pendiente de aplicar.
+- Administración de permisos (web, preparación): `obtenerPerfil()` y el estado de sesión conservan `PerfilUsuario.permisos`; el perfil se carga después del inicio de sesión/registro antes de completar la navegación.
+- Administración de permisos (web, parcial): menú, barra, inicio y rutas protegidas usan permisos efectivos. Catálogo aparece para quien puede iniciar pedidos desde él; Mis pedidos queda solo para clientes. Productos usa `productos.ver` para lista/ficha y `productos.gestionar` para crear/editar, con destinos de navegación según los permisos. La API ya permite listar categorías con cualquiera de esos dos permisos; falta que el formulario de creación use siempre esa lista completa de inventario en vez del catálogo público cuando el usuario no tiene `productos.ver`. Después sigue la pantalla web de administración de permisos.
+
+Pendientes, en este orden: completar el acceso de solo lectura y las acciones por permiso en la web, pantalla de administración de permisos, protección de la base contra borrados masivos, HU-16 (web), HU-17, HU-18, HU-21 (clientes), HU-22 (mi perfil) y HU-23 (cambio de teléfono).
+
+### Limitaciones conocidas
+
+- Las ubicaciones se comparan sin distinguir mayúsculas en el servicio, pero su índice único sí las distingue: dos creaciones simultáneas que solo difieren en mayúsculas pueden quedar duplicadas. Las categorías ya no tienen esta limitación (índice único sobre `lower(nombre)`); la misma solución sirve para ubicaciones.
+- Subidas simultáneas de fotos al mismo producto pueden superar el máximo de 10 o dejar dos principales.
+- Si falla el borrado de un archivo de foto después de borrar su registro, el archivo queda huérfano.
+- Los límites de intentos (`@nestjs/throttler`) se guardan en memoria: se pierden al reiniciar y no se comparten entre varias instancias (haría falta Redis).
+- Los límites cuentan por IP y todos los celulares del Wi-Fi de la bodega comparten una IP pública; los límites por IP deben dimensionarse para todo el personal.
+- `CONFIAR_PROXY` debe coincidir con los proxies reales (1 detrás de Caddy). Un valor mayor permite falsificar la IP con `X-Forwarded-For`.
+- `/api/archivos` es un middleware estático: no pasa por los guards ni por el límite de peticiones.
+- El conteo de inicios de sesión fallidos por IP (30 cada 15 minutos) también vive en memoria; al llegar al límite bloquea toda la IP, incluidos los intentos correctos. Bajo concurrencia puede superarse por unos pocos intentos.
+- El filtro global de excepciones reconoce los mensajes del framework por patrones de texto (`PATRONES_DEL_FRAMEWORK`); si NestJS o body-parser cambian sus textos, hay que actualizarlos (las e2e de errores lo detectan).
+
+### Mejoras técnicas pendientes
+
+- El paquete principal de la web pesa más de 500 kB: cargar las páginas bajo demanda (`React.lazy` por ruta) antes del despliegue.
+- `nest build` y Jest no revisan los tipos de las pruebas de la api: agregar un paso `tsc --noEmit` (con un tsconfig que incluya `test/` y los `.spec.ts`) al CI.
+- El registro de cuentas (HU-12) exige un teléfono solo con dígitos, mientras que el registro de clientes por empleados (HU-14) acepta espacios, guiones y "+" y los normaliza: unificar cuando se toque ese formulario.
+- Antes del uso real, el registro de clientes debe pedir la autorización de tratamiento de datos personales (Ley 1581 de 2012) y guardar la evidencia.
+
+## 9. Convenciones de código
+
+- Nombres de variables, funciones, tablas y campos en español.
+- Sintaxis clásica `function() {}` en lugar de funciones flecha.
+- Sin comentarios en el código, salvo que se pidan.
+- Sin validaciones adicionales, salvo que se pidan.
+- JavaScript en archivos separados, nunca en línea.
+- Comunicación en español.
+- Respuestas directas y procedimentales, sin explicaciones innecesarias.
+- Excepción: los cuerpos y parámetros de las peticiones se validan en formato (tipos, obligatorios, longitudes) con DTO y ValidationPipe. Las reglas de negocio siguen en los servicios.
+- Excepción: los hooks de React conservan el prefijo técnico `use` exigido por React (`useSesion`); el resto del nombre va en español.
+
