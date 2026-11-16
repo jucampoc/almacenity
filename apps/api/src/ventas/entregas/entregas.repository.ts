@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EstadoPedido, type Prisma } from '../../generated/prisma/client';
+import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
 
 const SELECCION_ENTREGA = {
@@ -41,6 +42,24 @@ export class EntregasRepository {
       select: SELECCION_ENTREGA,
       orderBy: ORDEN_ENTREGAS,
     });
+  }
+
+  buscarAsignacion(
+    tx: Transaccion,
+    id: number,
+  ): Promise<{ estado: EstadoPedido; distribuidorId: number | null }> {
+    return tx.pedido.findUniqueOrThrow({
+      where: { id },
+      select: { estado: true, distribuidorId: true },
+    });
+  }
+
+  async asignar(tx: Transaccion, id: number, distribuidorId: number): Promise<void> {
+    await tx.pedido.update({ where: { id }, data: { distribuidorId } });
+  }
+
+  buscarEntrega(tx: Transaccion, id: number): Promise<FilaEntrega> {
+    return tx.pedido.findUniqueOrThrow({ where: { id }, select: SELECCION_ENTREGA });
   }
 
   listarAsignadas(distribuidorId: number): Promise<FilaEntrega[]> {
