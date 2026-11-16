@@ -7,6 +7,7 @@ import {
 import type {
   DetalleDevolucion,
   FiltroDevoluciones,
+  PedidoParaDevolucion,
   PaginaDevoluciones,
   ResumenDevolucion,
   SolicitudRegistrarDevolucion,
@@ -19,6 +20,7 @@ import { MENSAJE_PEDIDO_INEXISTENTE } from '../ventas.service';
 import {
   DevolucionesRepository,
   type FilaDetalleDevolucion,
+  type FilaPedidoDevolucion,
   type FilaDevolucion,
   type FilaDevolucionBase,
 } from './devoluciones.repository';
@@ -103,6 +105,31 @@ export function aDetalleDevolucion(fila: FilaDetalleDevolucion): DetalleDevoluci
   };
 }
 
+export function aPedidoParaDevolucion(
+  fila: FilaPedidoDevolucion,
+  comprometido: Map<number, number>,
+): PedidoParaDevolucion {
+  return {
+    numero: fila.numero,
+    fecha: fila.creadoEn.toISOString(),
+    fechaEntrega: fila.fechaEntrega ? fila.fechaEntrega.toISOString() : null,
+    cliente: { id: fila.cliente.id, nombre: fila.cliente.nombre },
+    lineas: fila.detalles.map(function (detalle) {
+      const producto = detalle.variante.producto;
+      return {
+        pedidoDetalleId: detalle.id,
+        varianteId: detalle.varianteId,
+        codigo: producto.codigo,
+        nombre: producto.nombre,
+        variante: producto.manejaVariantes ? detalle.variante.nombre : null,
+        codigoVariante: producto.manejaVariantes ? detalle.variante.codigo : null,
+        cantidadVendida: detalle.cantidad,
+        cantidadDisponible: Math.max(detalle.cantidad - (comprometido.get(detalle.id) ?? 0), 0),
+      };
+    }),
+  };
+}
+
 @Injectable()
 export class DevolucionesService {
   constructor(
@@ -110,6 +137,25 @@ export class DevolucionesService {
     private readonly pedidos: VentasRepository,
     private readonly movimientos: MovimientosService,
   ) {}
+
+  async buscarPedido(numero: number): Promise<PedidoParaDevolucion> {
+    const fila =
+      numero >= 1 && numero <= MAXIMO_ID
+        ? await this.repositorio.buscarPedidoParaDevolucion(numero)
+        : null;
+    if (!fila) {
+      throw new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE);
+    }
+    if (fila.estado !== 'entregado') {
+      throw new ConflictException(MENSAJE_PEDIDO_NO_ENTREGADO);
+    }
+    const comprometido = await this.repositorio.sumarComprometidoPorLinea(
+      fila.detalles.map(function (detalle) {
+        return detalle.id;
+      }),
+    );
+    return aPedidoParaDevolucion(fila, comprometido);
+  }
 
   registrar(numero: number, solicitud: SolicitudRegistrarDevolucion): Promise<DetalleDevolucion> {
     if (numero < 1 || numero > MAXIMO_ID) {

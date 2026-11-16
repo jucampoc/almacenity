@@ -57,6 +57,33 @@ export type FilaDetalleDevolucion = Prisma.DevolucionGetPayload<{
   select: typeof SELECCION_DETALLE;
 }>;
 
+const SELECCION_PEDIDO_DEVOLUCION = {
+  numero: true,
+  estado: true,
+  creadoEn: true,
+  fechaEntrega: true,
+  cliente: { select: { id: true, nombre: true } },
+  detalles: {
+    orderBy: { id: 'asc' },
+    select: {
+      id: true,
+      varianteId: true,
+      cantidad: true,
+      variante: {
+        select: {
+          nombre: true,
+          codigo: true,
+          producto: { select: { codigo: true, nombre: true, manejaVariantes: true } },
+        },
+      },
+    },
+  },
+} satisfies Prisma.PedidoSelect;
+
+export type FilaPedidoDevolucion = Prisma.PedidoGetPayload<{
+  select: typeof SELECCION_PEDIDO_DEVOLUCION;
+}>;
+
 export interface DevolucionBloqueada {
   id: number;
   estado: EstadoDevolucion;
@@ -105,6 +132,32 @@ export class DevolucionesRepository {
 
   buscar(id: number, tx: Transaccion = this.prisma): Promise<FilaDetalleDevolucion | null> {
     return tx.devolucion.findUnique({ where: { id }, select: SELECCION_DETALLE });
+  }
+
+  buscarPedidoParaDevolucion(numero: number): Promise<FilaPedidoDevolucion | null> {
+    return this.prisma.pedido.findUnique({
+      where: { numero },
+      select: SELECCION_PEDIDO_DEVOLUCION,
+    });
+  }
+
+  async sumarComprometidoPorLinea(pedidoDetalleIds: number[]): Promise<Map<number, number>> {
+    if (pedidoDetalleIds.length === 0) {
+      return new Map();
+    }
+    const grupos = await this.prisma.devolucion.groupBy({
+      by: ['pedidoDetalleId'],
+      where: {
+        pedidoDetalleId: { in: pedidoDetalleIds },
+        estado: { in: ['pendiente', 'aprobada'] },
+      },
+      _sum: { cantidad: true },
+    });
+    return new Map(
+      grupos.map(function (grupo) {
+        return [grupo.pedidoDetalleId, grupo._sum.cantidad ?? 0] as const;
+      }),
+    );
   }
 
   buscarLinea(

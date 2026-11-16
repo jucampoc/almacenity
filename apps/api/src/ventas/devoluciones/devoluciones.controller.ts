@@ -12,11 +12,16 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { DetalleDevolucion, PaginaDevoluciones } from '@almacenity/tipos';
+import type {
+  DetalleDevolucion,
+  PaginaDevoluciones,
+  PedidoParaDevolucion,
+} from '@almacenity/tipos';
 import { Permiso } from '../../comun/decoradores/permiso.decorator';
 import { UsuarioActual } from '../../comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { VALIDAR_ID } from '../../comun/validacion/validar-id';
+import { VALIDAR_NUMERO_PEDIDO } from '../dto/validar-numero';
 import {
   FiltroFotoDemasiadoGrande,
   TAMANO_MAXIMO_FOTO,
@@ -41,6 +46,13 @@ export class DevolucionesController {
   @Get()
   listar(@Query() filtro: ListarDevolucionesDto): Promise<PaginaDevoluciones> {
     return this.servicio.listar(filtro);
+  }
+
+  @Get('pedidos/:numero')
+  buscarPedido(
+    @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: string | number,
+  ): Promise<PedidoParaDevolucion> {
+    return this.servicio.buscarPedido(Number(numero));
   }
 
   @Get(':id')
