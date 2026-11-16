@@ -27,6 +27,7 @@ import type {
   PedidoCliente,
   PedidoConCliente,
   PedidoEmpacado,
+  PedidoParaDevolucion,
   SolicitudCrearCliente,
   SolicitudCrearPedidoCliente,
   SolicitudCrearPedidoPorCliente,
@@ -89,6 +90,9 @@ export const clavesVentas = {
   },
   devolucion: function (id: number) {
     return ['ventas', 'devoluciones', 'detalle', id] as const;
+  },
+  pedidoParaDevolucion: function (numero: number) {
+    return ['ventas', 'devoluciones', 'pedido', numero] as const;
   },
   clientes: ['ventas', 'clientes'] as const,
   listaClientes: function (filtro: FiltroClientes) {
@@ -356,6 +360,10 @@ export function listarDevoluciones(filtro: FiltroDevoluciones): Promise<PaginaDe
   }
   const texto = parametros.toString();
   return solicitar<PaginaDevoluciones>(`${RUTA_DEVOLUCIONES}${texto ? `?${texto}` : ''}`);
+}
+
+export function obtenerPedidoParaDevolucion(numero: number): Promise<PedidoParaDevolucion> {
+  return solicitar<PedidoParaDevolucion>(`${RUTA_DEVOLUCIONES}/pedidos/${numero}`);
 }
 
 export function obtenerDevolucion(id: number): Promise<DetalleDevolucion> {

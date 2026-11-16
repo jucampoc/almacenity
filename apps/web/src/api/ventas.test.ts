@@ -27,6 +27,7 @@ import {
   obtenerDevolucion,
   obtenerFactura,
   obtenerMiPedido,
+  obtenerPedidoParaDevolucion,
   registrarDevolucion,
   resolverDevolucion,
   subirFotoDevolucion,
@@ -363,6 +364,29 @@ describe('mis pedidos', function () {
     vi.mocked(solicitar).mockRejectedValueOnce(error);
 
     await expect(resolverDevolucion(31, { estado: 'rechazada' })).rejects.toBe(error);
+  });
+
+  it('obtenerPedidoParaDevolucion consulta el pedido por número en la ruta de devoluciones', async function () {
+    const pedido = { numero: 15, lineas: [] };
+    vi.mocked(solicitar).mockResolvedValueOnce(pedido);
+
+    const resultado = await obtenerPedidoParaDevolucion(15);
+
+    expect(solicitar).toHaveBeenCalledTimes(1);
+    expect(solicitar).toHaveBeenCalledWith('/ventas/devoluciones/pedidos/15');
+    expect(resultado).toBe(pedido);
+  });
+
+  it('la clave del pedido para devolución distingue el número y pertenece al prefijo de devoluciones', function () {
+    expect(clavesVentas.pedidoParaDevolucion(15)).toEqual(['ventas', 'devoluciones', 'pedido', 15]);
+    expect(clavesVentas.pedidoParaDevolucion(15).slice(0, 2)).toEqual(clavesVentas.devoluciones);
+    expect(clavesVentas.pedidoParaDevolucion(15)).not.toEqual(
+      clavesVentas.pedidoParaDevolucion(16),
+    );
+    expect(clavesVentas.pedidoParaDevolucion(15)).not.toEqual(clavesVentas.devolucion(15));
+    expect(clavesVentas.pedidoParaDevolucion(15).slice(0, 2)).not.toEqual(
+      clavesVentas.pedido(15).slice(0, 2),
+    );
   });
 
   it('obtenerDevolucion consulta la devolución por id', async function () {
