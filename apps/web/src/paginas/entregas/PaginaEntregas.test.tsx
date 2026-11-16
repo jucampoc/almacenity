@@ -8,15 +8,16 @@ import {
   type UsuarioSesion,
 } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
-import { obtenerTableroEntregas } from '../../api/ventas';
+import { obtenerDespachoEntregas, obtenerTableroEntregas } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
-  return { ...original, obtenerTableroEntregas: vi.fn() };
+  return { ...original, obtenerTableroEntregas: vi.fn(), obtenerDespachoEntregas: vi.fn() };
 });
 
 const obtenerSimulado = vi.mocked(obtenerTableroEntregas);
+const despachoSimulado = vi.mocked(obtenerDespachoEntregas);
 
 const DISTRIBUIDOR: UsuarioSesion = {
   id: 4,
@@ -122,6 +123,8 @@ describe('PaginaEntregas', function () {
   beforeEach(function () {
     obtenerSimulado.mockReset();
     obtenerSimulado.mockResolvedValue(tablero());
+    despachoSimulado.mockReset();
+    despachoSimulado.mockResolvedValue({ sinAsignar: [], asignados: [], repartidores: [] });
   });
 
   describe('datos', function () {
@@ -267,31 +270,41 @@ describe('PaginaEntregas', function () {
 
       expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
       expect(obtenerSimulado).not.toHaveBeenCalled();
+      expect(despachoSimulado).not.toHaveBeenCalled();
     });
 
     it.each([
       ['la encargada por defecto', ENCARGADA],
       ['el dueño por defecto', DUENO],
     ])(
-      '%s entra con entregas.asignar, ve la nota y no consulta el tablero',
+      '%s entra con entregas.asignar al despacho y no consulta el tablero del repartidor',
       async function (_caso, usuario) {
         await abrir(usuario);
 
-        expect(
-          screen.getByText(/Tu acceso a esta sección es para asignar pedidos a repartidores/),
-        ).toBeInTheDocument();
-        expect(screen.queryByRole('heading', { name: 'Sin permiso' })).not.toBeInTheDocument();
+        expect(await screen.findByRole('region', { name: 'Sin asignar (0)' })).toBeInTheDocument();
+        expect(screen.queryByText(/estará disponible próximamente/)).not.toBeInTheDocument();
         expect(screen.queryByRole('region', { name: /^Mis entregas/ })).not.toBeInTheDocument();
-        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+        expect(despachoSimulado).toHaveBeenCalledTimes(1);
         expect(obtenerSimulado).not.toHaveBeenCalled();
       },
     );
 
-    it('con entregas.gestionar concedido, otro rol accede al tablero', async function () {
+    it('con ambos permisos prioriza el despacho', async function () {
       await abrir(ENCARGADA_CON_PERMISO);
 
+      expect(await screen.findByRole('region', { name: 'Asignados (0)' })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: /^Mis entregas/ })).not.toBeInTheDocument();
+      expect(despachoSimulado).toHaveBeenCalledTimes(1);
+      expect(obtenerSimulado).not.toHaveBeenCalled();
+    });
+
+    it('con solo entregas.gestionar ve su tablero y no consulta el despacho', async function () {
+      await abrir(DISTRIBUIDOR);
+
       expect(await screen.findByRole('list', { name: 'Mis entregas' })).toBeInTheDocument();
-      expect(obtenerSimulado).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('region', { name: /^Sin asignar/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Aceptar/ })).not.toBeInTheDocument();
+      expect(despachoSimulado).not.toHaveBeenCalled();
     });
   });
 });

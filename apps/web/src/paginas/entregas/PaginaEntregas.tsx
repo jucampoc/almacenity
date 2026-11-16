@@ -5,7 +5,6 @@ import { MapPin, Phone } from 'lucide-react';
 import { ErrorApi, mensajesDeError } from '../../api/cliente';
 import { clavesVentas, invalidarListasVentas, obtenerTableroEntregas } from '../../api/ventas';
 import { AvisoExito } from '../../componentes/AvisoExito';
-import { nombreLineaCarrito } from '../../carrito/lineas';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
 import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
@@ -14,6 +13,8 @@ import { MensajeError } from '../../componentes/MensajeError';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { AccionesEntrega, type AccionEntrega } from './AccionesEntrega';
+import { PanelDespacho } from './PanelDespacho';
+import { ProductosEntrega } from './ProductosEntrega';
 
 const URL_MAPAS = 'https://www.google.com/maps/search/?api=1&query=';
 
@@ -81,21 +82,7 @@ function TarjetaEntrega({ pedido, propio, alCompletar, alFallar }: PropiedadesTa
           </p>
         </div>
       )}
-      <div className="flex flex-col gap-1">
-        <span className="text-cuerpo-pequeno text-texto-suave">Productos</span>
-        <ul aria-label={`Productos del pedido #${pedido.numero}`} className="flex flex-col gap-1">
-          {pedido.lineas.map(function (linea) {
-            return (
-              <li key={linea.varianteId} className="flex gap-2 text-cuerpo text-texto">
-                <span className="w-10 shrink-0 text-right font-semibold tabular-nums">
-                  {linea.cantidad} ×
-                </span>
-                <span className="min-w-0 break-words">{nombreLineaCarrito(linea)}</span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      <ProductosEntrega numero={pedido.numero} lineas={pedido.lineas} />
       <div className="grid grid-cols-2 gap-2">
         <a
           href={enlaceTelefono(cliente.telefono)}
@@ -173,12 +160,14 @@ export function PaginaEntregas() {
   useTituloDocumento('Entregas');
   const clienteConsultas = useQueryClient();
   const gestionaEntregas = useTienePermiso('entregas.gestionar');
+  const asignaEntregas = useTienePermiso('entregas.asignar');
+  const modoRepartidor = gestionaEntregas && !asignaEntregas;
   const [exito, asignarExito] = useState('');
   const [fallo, asignarFallo] = useState('');
   const consulta = useQuery({
     queryKey: clavesVentas.tableroEntregas,
     queryFn: obtenerTableroEntregas,
-    enabled: gestionaEntregas,
+    enabled: modoRepartidor,
   });
 
   function alCompletar(accion: AccionEntrega, pedido: PedidoEntrega) {
@@ -196,13 +185,10 @@ export function PaginaEntregas() {
   }
 
   let contenido;
-  if (!gestionaEntregas) {
-    contenido = (
-      <p className="rounded-md bg-informacion-suave px-4 py-3 text-cuerpo text-informacion-texto">
-        Tu acceso a esta sección es para asignar pedidos a repartidores. Esa función estará
-        disponible próximamente.
-      </p>
-    );
+  if (asignaEntregas) {
+    contenido = <PanelDespacho />;
+  } else if (!gestionaEntregas) {
+    contenido = null;
   } else if (consulta.isPending) {
     contenido = (
       <p role="status" className="py-8 text-center text-cuerpo text-texto-suave">
