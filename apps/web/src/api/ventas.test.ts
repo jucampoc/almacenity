@@ -1,5 +1,6 @@
 import { ErrorApi, solicitar } from './cliente';
 import {
+  aceptarEntrega,
   cancelarMiPedido,
   cancelarPedido,
   buscarClientesFacturas,
@@ -19,6 +20,9 @@ import {
   lineasPrecioCambiado,
   lineasSinStock,
   empacarPedido,
+  entregarPedido,
+  iniciarEntrega,
+  obtenerTableroEntregas,
   facturarPedido,
   listarFacturas,
   listarMisPedidos,
@@ -222,6 +226,82 @@ describe('mis pedidos', function () {
     expect(clavesVentas.listaPedidosEmpleado(filtro)).not.toEqual(
       clavesVentas.listaPedidosEmpleado({ estado: 'pendiente', pagina: 3 }),
     );
+  });
+
+  it('obtenerTableroEntregas consulta la ruta de entregas y devuelve el tablero', async function () {
+    const tablero = { disponibles: [], asignadas: [] };
+    vi.mocked(solicitar).mockResolvedValueOnce(tablero);
+
+    const resultado = await obtenerTableroEntregas();
+
+    expect(solicitar).toHaveBeenCalledTimes(1);
+    expect(solicitar).toHaveBeenCalledWith('/ventas/entregas');
+    expect(resultado).toBe(tablero);
+  });
+
+  it.each([
+    ['aceptarEntrega', aceptarEntrega, 'aceptar'],
+    ['iniciarEntrega', iniciarEntrega, 'iniciar'],
+    ['entregarPedido', entregarPedido, 'entregar'],
+  ] as const)(
+    '%s envía un POST a la acción del pedido y devuelve el pedido',
+    async function (_nombre, accion, ruta) {
+      const pedido = { numero: 15, estado: 'en_reparto' };
+      vi.mocked(solicitar).mockResolvedValueOnce(pedido);
+
+      const resultado = await accion(15);
+
+      expect(solicitar).toHaveBeenCalledTimes(1);
+      expect(solicitar).toHaveBeenCalledWith(`/ventas/entregas/15/${ruta}`, { metodo: 'POST' });
+      expect(resultado).toBe(pedido);
+    },
+  );
+
+  it.each([
+    [
+      'obtenerTableroEntregas',
+      obtenerTableroEntregas,
+      403,
+      'No tienes permiso para realizar esta acción',
+    ],
+    [
+      'aceptarEntrega',
+      function () {
+        return aceptarEntrega(15);
+      },
+      409,
+      'Otro repartidor ya tomó este pedido',
+    ],
+    [
+      'iniciarEntrega',
+      function () {
+        return iniciarEntrega(15);
+      },
+      409,
+      'Debes aceptar el pedido antes de iniciar el reparto',
+    ],
+    [
+      'entregarPedido',
+      function () {
+        return entregarPedido(15);
+      },
+      409,
+      'Solo se pueden entregar pedidos en reparto',
+    ],
+  ] as const)('%s propaga el error %s de la api', async function (_nombre, llamar, estado, texto) {
+    const error = new ErrorApi(estado, [texto]);
+    vi.mocked(solicitar).mockRejectedValueOnce(error);
+
+    await expect(llamar()).rejects.toBe(error);
+  });
+
+  it('la clave del tablero de entregas es propia y se refresca con las listas de ventas', function () {
+    expect(clavesVentas.tableroEntregas).toEqual(['ventas', 'entregas', 'tablero']);
+    expect(clavesVentas.tableroEntregas.slice(0, 2)).toEqual(clavesVentas.entregas);
+    expect(clavesVentas.tableroEntregas.slice(0, 1)).toEqual(clavesVentas.todas);
+    expect(clavesVentas.tableroEntregas[2]).not.toBe('detalle');
+    expect(clavesVentas.entregas).not.toEqual(clavesVentas.porEmpacar.slice(0, 2));
+    expect(clavesVentas.entregas).not.toEqual(clavesVentas.devoluciones);
   });
 
   it('listarDevoluciones sin filtros consulta la ruta base', async function () {

@@ -29,6 +29,7 @@ import type {
   PedidoCliente,
   PedidoConCliente,
   PedidoEmpacado,
+  PedidoEntrega,
   PedidoParaDevolucion,
   SolicitudCrearCliente,
   SolicitudCrearPedidoCliente,
@@ -38,6 +39,7 @@ import type {
   SolicitudFacturarPedido,
   SolicitudRegistrarDevolucion,
   SolicitudResolverDevolucion,
+  TableroEntregas,
 } from '@almacenity/tipos';
 import { ErrorApi, lineasDeError, solicitar } from './cliente';
 
@@ -49,6 +51,7 @@ const RUTA_PEDIDOS_EMPLEADO = '/ventas/pedidos';
 const RUTA_FACTURAS = '/ventas/facturas';
 const RUTA_EMPAQUE = '/ventas/empaque/pedidos';
 const RUTA_DEVOLUCIONES = '/ventas/devoluciones';
+const RUTA_ENTREGAS = '/ventas/entregas';
 const PARTE_DETALLE = 'detalle';
 
 export const clavesVentas = {
@@ -86,6 +89,8 @@ export const clavesVentas = {
   factura: function (numero: number) {
     return ['ventas', 'facturas', 'detalle', numero] as const;
   },
+  entregas: ['ventas', 'entregas'] as const,
+  tableroEntregas: ['ventas', 'entregas', 'tablero'] as const,
   devoluciones: ['ventas', 'devoluciones'] as const,
   listaDevoluciones: function (filtro: FiltroDevoluciones) {
     return ['ventas', 'devoluciones', 'lista', filtro] as const;
@@ -350,6 +355,26 @@ export function listarPedidosPorEmpacar(
 
 export function empacarPedido(numero: number): Promise<PedidoEmpacado> {
   return solicitar<PedidoEmpacado>(`${RUTA_EMPAQUE}/${numero}/empacar`, { metodo: 'POST' });
+}
+
+export function obtenerTableroEntregas(): Promise<TableroEntregas> {
+  return solicitar<TableroEntregas>(RUTA_ENTREGAS);
+}
+
+function accionEntrega(numero: number, accion: string): Promise<PedidoEntrega> {
+  return solicitar<PedidoEntrega>(`${RUTA_ENTREGAS}/${numero}/${accion}`, { metodo: 'POST' });
+}
+
+export function aceptarEntrega(numero: number): Promise<PedidoEntrega> {
+  return accionEntrega(numero, 'aceptar');
+}
+
+export function iniciarEntrega(numero: number): Promise<PedidoEntrega> {
+  return accionEntrega(numero, 'iniciar');
+}
+
+export function entregarPedido(numero: number): Promise<PedidoEntrega> {
+  return accionEntrega(numero, 'entregar');
 }
 
 export function listarDevoluciones(filtro: FiltroDevoluciones): Promise<PaginaDevoluciones> {
