@@ -6,6 +6,7 @@ import request from 'supertest';
 import type {
   EstadoDevolucion,
   EstadoPedido,
+  PaginaPedidosParaDevolucion,
   PedidoParaDevolucion,
   Permiso,
   RespuestaInicioSesion,
@@ -19,6 +20,8 @@ import { buscarClaves, clavesConCosto } from './detector-claves';
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-buscar-pedido-1';
 const PREFIJO_TELEFONO = '3990014';
+const PREFIJO_CLIENTE = '3990015';
+const NOMBRE = 'Zeta Búsqueda';
 const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
 const MENSAJE_NO_ENTREGADO = 'Solo se pueden registrar devoluciones de pedidos entregados';
 const VENDIDAS_SIMPLE = 4;
@@ -195,6 +198,7 @@ describe('Buscar pedido para devolución (e2e)', function () {
     await prisma.pedidoDetalle.deleteMany({ where: { pedidoId: { in: ids } } });
     await prisma.pedido.deleteMany({ where: { id: { in: ids } } });
     pedidos.clear();
+    await prisma.cliente.deleteMany({ where: { telefono: { startsWith: PREFIJO_CLIENTE } } });
     await limpiarUsuarios();
   });
 
@@ -449,6 +453,342 @@ describe('Buscar pedido para devolución (e2e)', function () {
       await ajustarPermiso(encargada.id, 'devoluciones.gestionar', 'quitado');
 
       await buscar(escenario.numero, encargada.token).expect(403);
+    });
+  });
+
+  describe('búsqueda por cliente', function () {
+    let contadorClientes = 0;
+
+    async function crearCliente(nombre: string) {
+      contadorClientes += 1;
+      return prisma.cliente.create({
+        data: {
+          nombre,
+          telefono: `${PREFIJO_CLIENTE}${String(contadorClientes).padStart(3, '0')}`,
+          direccion: 'Calle reservada 99',
+        },
+      });
+    }
+
+    async function crearPedidoDe(
+      clienteId: number,
+      estado: EstadoPedido = 'entregado',
+      fechaEntrega: Date | null = new Date('2026-11-10T15:00:00.000Z'),
+    ) {
+      const pedido = await prisma.pedido.create({
+        data: {
+          clienteId,
+          creadoPorId: idEncargada,
+          estado,
+          total: 9900,
+          fechaEntrega: estado === 'entregado' ? fechaEntrega : null,
+          detalles: {
+            create: [
+              {
+                varianteId: varianteSimple,
+                cantidad: 1,
+                precioUnitario: 9900,
+                costoUnitario: COSTO_SIMPLE,
+              },
+            ],
+          },
+        },
+      });
+      pedidos.add(pedido.id);
+      return pedido.numero;
+    }
+
+    function listar(consulta: string, token = tokenEncargada) {
+      return request(app.getHttpServer())
+        .get(`/api/ventas/devoluciones/pedidos${consulta}`)
+        .set('Authorization', `Bearer ${token}`);
+    }
+
+    async function pagina(consulta: string, token = tokenEncargada) {
+      return (await listar(consulta, token).expect(200)).body as PaginaPedidosParaDevolucion;
+    }
+
+    async function numeros(busqueda: string) {
+      const resultado = await pagina(`?busqueda=${encodeURIComponent(busqueda)}&porPagina=50`);
+      return resultado.pedidos.map(function (pedido) {
+        return pedido.numero;
+      });
+    }
+
+    describe('búsqueda', function () {
+      it('coincide por parte del nombre sin distinguir mayúsculas y recortando espacios', async function () {
+        const norte = await crearCliente(`${NOMBRE} Norte`);
+        const sur = await crearCliente(`${NOMBRE} Sur`);
+        const delNorte = await crearPedidoDe(norte.id);
+        const delSur = await crearPedidoDe(sur.id);
+
+        await expect(numeros('  zeta búsqueda no  ')).resolves.toEqual([delNorte]);
+        await expect(numeros('BÚSQUEDA SUR')).resolves.toEqual([delSur]);
+      });
+
+      it('solo devuelve pedidos entregados', async function () {
+        const cliente = await crearCliente(`${NOMBRE} Estados`);
+        const entregado = await crearPedidoDe(cliente.id);
+        for (const estado of [
+          'pendiente',
+          'facturado',
+          'empacado',
+          'en_reparto',
+          'cancelado',
+        ] as const) {
+          await crearPedidoDe(cliente.id, estado);
+        }
+
+        await expect(numeros(`${NOMBRE} Estados`)).resolves.toEqual([entregado]);
+      });
+
+      it('trata % y _ como texto literal', async function () {
+        const porcentaje = await crearCliente(`${NOMBRE} 100% algodón`);
+        const guion = await crearCliente(`${NOMBRE} a_b`);
+        await crearCliente(`${NOMBRE} sin signos`).then(function (cliente) {
+          return crearPedidoDe(cliente.id);
+        });
+        const conPorcentaje = await crearPedidoDe(porcentaje.id);
+        const conGuion = await crearPedidoDe(guion.id);
+
+        await expect(numeros(`${NOMBRE} 100%`)).resolves.toEqual([conPorcentaje]);
+        await expect(numeros(`${NOMBRE} a_b`)).resolves.toEqual([conGuion]);
+        const todosPorcentaje = await pagina('?busqueda=%25&porPagina=50');
+        for (const pedido of todosPorcentaje.pedidos) {
+          expect(pedido.cliente.nombre).toContain('%');
+        }
+        const todosGuion = await pagina('?busqueda=_&porPagina=50');
+        for (const pedido of todosGuion.pedidos) {
+          expect(pedido.cliente.nombre).toContain('_');
+        }
+      });
+
+      it('sin coincidencias devuelve una página vacía', async function () {
+        await expect(pagina('?busqueda=Nombre%20inexistente%20xyz')).resolves.toEqual({
+          pedidos: [],
+          total: 0,
+          pagina: 1,
+          porPagina: 20,
+          totalPaginas: 0,
+        });
+      });
+
+      it('sin búsqueda o con búsqueda vacía lista pedidos entregados', async function () {
+        const cliente = await crearCliente(`${NOMBRE} Todos`);
+        const numero = await crearPedidoDe(cliente.id);
+
+        for (const consulta of [
+          '?porPagina=50',
+          '?busqueda=&porPagina=50',
+          '?busqueda=%20%20&porPagina=50',
+        ]) {
+          const resultado = await pagina(consulta);
+          const filas = await prisma.pedido.findMany({
+            where: {
+              numero: {
+                in: resultado.pedidos.map(function (pedido) {
+                  return pedido.numero;
+                }),
+              },
+            },
+          });
+          expect(resultado.total).toBe(
+            await prisma.pedido.count({ where: { estado: 'entregado' } }),
+          );
+          for (const fila of filas) {
+            expect(fila.estado).toBe('entregado');
+          }
+          if (resultado.total <= 50) {
+            expect(
+              resultado.pedidos.map(function (pedido) {
+                return pedido.numero;
+              }),
+            ).toContain(numero);
+          }
+        }
+      });
+
+      it('no busca por teléfono', async function () {
+        const cliente = await crearCliente(`${NOMBRE} Telefono`);
+        await crearPedidoDe(cliente.id);
+
+        await expect(numeros(cliente.telefono)).resolves.toEqual([]);
+      });
+
+      it('ordena por fecha de entrega descendente, desempata por número y deja sin fecha al final', async function () {
+        const cliente = await crearCliente(`${NOMBRE} Orden`);
+        const antiguo = await crearPedidoDe(
+          cliente.id,
+          'entregado',
+          new Date('2026-10-01T15:00:00.000Z'),
+        );
+        const sinFecha = await crearPedidoDe(cliente.id, 'entregado', null);
+        const reciente = await crearPedidoDe(
+          cliente.id,
+          'entregado',
+          new Date('2026-11-05T15:00:00.000Z'),
+        );
+        const empate = await crearPedidoDe(
+          cliente.id,
+          'entregado',
+          new Date('2026-11-05T15:00:00.000Z'),
+        );
+
+        await expect(numeros(`${NOMBRE} Orden`)).resolves.toEqual([
+          empate,
+          reciente,
+          antiguo,
+          sinFecha,
+        ]);
+      });
+    });
+
+    describe('privacidad', function () {
+      it('solo devuelve número, fecha de entrega y cliente con id y nombre', async function () {
+        const cliente = await crearCliente(`${NOMBRE} Privado`);
+        const numero = await crearPedidoDe(cliente.id);
+
+        const respuesta = await listar(
+          `?busqueda=${encodeURIComponent(`${NOMBRE} Privado`)}`,
+        ).expect(200);
+
+        expect(respuesta.body).toEqual({
+          pedidos: [
+            {
+              numero,
+              fechaEntrega: '2026-11-10T15:00:00.000Z',
+              cliente: { id: cliente.id, nombre: `${NOMBRE} Privado` },
+            },
+          ],
+          total: 1,
+          pagina: 1,
+          porPagina: 20,
+          totalPaginas: 1,
+        });
+        expect(clavesConCosto(respuesta.body)).toEqual([]);
+        expect(
+          buscarClaves(
+            respuesta.body,
+            /precio|total$|subtotal|telefono|direccion|estado|lineas|creadoPor/i,
+          ).filter(function (clave) {
+            return clave !== '.total';
+          }),
+        ).toEqual([]);
+        expect(respuesta.text).not.toContain(cliente.telefono);
+        expect(respuesta.text).not.toContain('Calle reservada');
+        expect(respuesta.text).not.toContain(COSTO_SIMPLE);
+        expect(respuesta.text).not.toContain('9900');
+      });
+    });
+
+    describe('paginación', function () {
+      it('recorre los resultados sin repetir ni saltar', async function () {
+        const cliente = await crearCliente(`${NOMBRE} Paginado`);
+        const creados: number[] = [];
+        for (let dia = 1; dia <= 5; dia++) {
+          creados.push(
+            await crearPedidoDe(cliente.id, 'entregado', new Date(`2026-09-0${dia}T15:00:00.000Z`)),
+          );
+        }
+        const busqueda = encodeURIComponent(`${NOMBRE} Paginado`);
+
+        const lista: number[] = [];
+        for (let numero = 1; numero <= 3; numero++) {
+          const resultado = await pagina(`?busqueda=${busqueda}&pagina=${numero}&porPagina=2`);
+          expect(resultado).toMatchObject({
+            total: 5,
+            pagina: numero,
+            porPagina: 2,
+            totalPaginas: 3,
+          });
+          lista.push(
+            ...resultado.pedidos.map(function (pedido) {
+              return pedido.numero;
+            }),
+          );
+        }
+
+        expect(lista).toEqual([...creados].reverse());
+        await expect(pagina(`?busqueda=${busqueda}&pagina=9&porPagina=2`)).resolves.toMatchObject({
+          pedidos: [],
+          total: 5,
+          pagina: 9,
+        });
+      });
+
+      it('por defecto usa la página 1 y 20 por página, y acepta hasta 50', async function () {
+        await expect(pagina('')).resolves.toMatchObject({ pagina: 1, porPagina: 20 });
+        await expect(pagina('?porPagina=50')).resolves.toMatchObject({ porPagina: 50 });
+      });
+
+      it.each([
+        '?porPagina=51',
+        '?porPagina=0',
+        '?pagina=0',
+        '?pagina=1.5',
+        `?busqueda=${'a'.repeat(101)}`,
+        '?busqueda=a&busqueda=b',
+      ])('rechaza %s con 400', async function (consulta) {
+        await listar(consulta).expect(400);
+      });
+    });
+
+    describe('permisos', function () {
+      it('la encargada y el desarrollador acceden', async function () {
+        const desarrollador = await crearUsuarioPrueba('010', 'desarrollador');
+
+        await pagina('', tokenEncargada);
+        await pagina('', desarrollador.token);
+      });
+
+      it.each([
+        [
+          'dueño',
+          function () {
+            return tokenDueno;
+          },
+        ],
+        [
+          'empacador',
+          function () {
+            return tokenEmpacador;
+          },
+        ],
+        [
+          'distribuidor',
+          function () {
+            return tokenDistribuidor;
+          },
+        ],
+        [
+          'cliente',
+          function () {
+            return tokenCliente;
+          },
+        ],
+      ])('el %s sin devoluciones.gestionar recibe 403', async function (_rol, token) {
+        const cliente = await crearCliente(`${NOMBRE} Prohibido`);
+        await crearPedidoDe(cliente.id);
+
+        const respuesta = await listar('', token()).expect(403);
+
+        expect(mensaje(respuesta)).toBe(MENSAJE_SIN_PERMISO);
+        expect(respuesta.text).not.toContain(`${NOMBRE} Prohibido`);
+      });
+
+      it('sin sesión responde 401', async function () {
+        await request(app.getHttpServer()).get('/api/ventas/devoluciones/pedidos').expect(401);
+      });
+
+      it('basta devoluciones.gestionar y sin él no alcanzan los permisos de pedidos', async function () {
+        const empacador = await crearUsuarioPrueba('011', 'empacador');
+        const encargada = await crearUsuarioPrueba('012', 'encargada');
+        await ajustarPermiso(empacador.id, 'devoluciones.gestionar', 'concedido');
+        await ajustarPermiso(encargada.id, 'devoluciones.gestionar', 'quitado');
+
+        await pagina('', empacador.token);
+        await listar('', encargada.token).expect(403);
+      });
     });
   });
 });

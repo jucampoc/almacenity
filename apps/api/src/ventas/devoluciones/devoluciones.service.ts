@@ -7,6 +7,8 @@ import {
 import type {
   DetalleDevolucion,
   FiltroDevoluciones,
+  FiltroPedidosParaDevolucion,
+  PaginaPedidosParaDevolucion,
   PedidoParaDevolucion,
   PaginaDevoluciones,
   ResumenDevolucion,
@@ -137,6 +139,31 @@ export class DevolucionesService {
     private readonly pedidos: VentasRepository,
     private readonly movimientos: MovimientosService,
   ) {}
+
+  async buscarPedidosEntregados(
+    filtro: FiltroPedidosParaDevolucion,
+  ): Promise<PaginaPedidosParaDevolucion> {
+    const pagina = filtro.pagina ?? 1;
+    const porPagina = filtro.porPagina ?? POR_PAGINA_DEVOLUCIONES;
+    const [filas, total] = await this.repositorio.buscarPedidosEntregados({
+      texto: filtro.busqueda?.trim() || null,
+      saltar: (pagina - 1) * porPagina,
+      tomar: porPagina,
+    });
+    return {
+      pedidos: filas.map(function (fila) {
+        return {
+          numero: fila.numero,
+          fechaEntrega: fila.fechaEntrega ? fila.fechaEntrega.toISOString() : null,
+          cliente: { id: fila.clienteId, nombre: fila.clienteNombre },
+        };
+      }),
+      total,
+      pagina,
+      porPagina,
+      totalPaginas: Math.ceil(total / porPagina),
+    };
+  }
 
   async buscarPedido(numero: number): Promise<PedidoParaDevolucion> {
     const fila =

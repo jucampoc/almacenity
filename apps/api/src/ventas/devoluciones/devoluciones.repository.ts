@@ -84,6 +84,19 @@ export type FilaPedidoDevolucion = Prisma.PedidoGetPayload<{
   select: typeof SELECCION_PEDIDO_DEVOLUCION;
 }>;
 
+export interface FilaOpcionPedido {
+  numero: number;
+  fechaEntrega: Date | null;
+  clienteId: number;
+  clienteNombre: string;
+}
+
+export interface ConsultaPedidosEntregados {
+  texto: string | null;
+  saltar: number;
+  tomar: number;
+}
+
 export interface DevolucionBloqueada {
   id: number;
   estado: EstadoDevolucion;
@@ -132,6 +145,33 @@ export class DevolucionesRepository {
 
   buscar(id: number, tx: Transaccion = this.prisma): Promise<FilaDetalleDevolucion | null> {
     return tx.devolucion.findUnique({ where: { id }, select: SELECCION_DETALLE });
+  }
+
+  async buscarPedidosEntregados(
+    consulta: ConsultaPedidosEntregados,
+  ): Promise<[FilaOpcionPedido[], number]> {
+    const texto = consulta.texto;
+    const [filas, conteo] = await this.prisma.$transaction([
+      this.prisma.$queryRaw<FilaOpcionPedido[]>`
+        SELECT
+          p.numero,
+          p.fecha_entrega AS "fechaEntrega",
+          c.id AS "clienteId",
+          c.nombre AS "clienteNombre"
+        FROM pedidos p
+        JOIN clientes c ON c.id = p.cliente_id
+        WHERE p.estado = 'entregado'
+          AND (${texto}::text IS NULL OR strpos(lower(c.nombre), lower(${texto}::text)) > 0)
+        ORDER BY p.fecha_entrega DESC NULLS LAST, p.numero DESC
+        LIMIT ${consulta.tomar} OFFSET ${consulta.saltar}`,
+      this.prisma.$queryRaw<{ total: number }[]>`
+        SELECT count(*)::int AS total
+        FROM pedidos p
+        JOIN clientes c ON c.id = p.cliente_id
+        WHERE p.estado = 'entregado'
+          AND (${texto}::text IS NULL OR strpos(lower(c.nombre), lower(${texto}::text)) > 0)`,
+    ]);
+    return [filas, conteo[0].total];
   }
 
   buscarPedidoParaDevolucion(numero: number): Promise<FilaPedidoDevolucion | null> {

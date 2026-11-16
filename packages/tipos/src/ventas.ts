@@ -90,6 +90,26 @@ export const RESOLUCIONES_DEVOLUCION = ['aprobada', 'rechazada'] as const;
 
 export type ResolucionEstadoDevolucion = (typeof RESOLUCIONES_DEVOLUCION)[number];
 
+export interface FiltroPedidosParaDevolucion {
+  busqueda?: string;
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface OpcionPedidoDevolucion {
+  numero: number;
+  fechaEntrega: string | null;
+  cliente: Pick<ClienteResumen, 'id' | 'nombre'>;
+}
+
+export interface PaginaPedidosParaDevolucion {
+  pedidos: OpcionPedidoDevolucion[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
+}
+
 export interface LineaPedidoParaDevolucion {
   pedidoDetalleId: number;
   varianteId: number;

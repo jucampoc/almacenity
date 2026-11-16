@@ -15,6 +15,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type {
   DetalleDevolucion,
   PaginaDevoluciones,
+  PaginaPedidosParaDevolucion,
   PedidoParaDevolucion,
 } from '@almacenity/tipos';
 import { Permiso } from '../../comun/decoradores/permiso.decorator';
@@ -26,6 +27,7 @@ import {
   FiltroFotoDemasiadoGrande,
   TAMANO_MAXIMO_FOTO,
 } from '../../inventario/filtro-foto-demasiado-grande';
+import { BuscarPedidosDevolucionDto } from './dto/buscar-pedidos-devolucion.dto';
 import { ListarDevolucionesDto } from './dto/listar-devoluciones.dto';
 import { FotosDevolucionService } from './fotos-devolucion.service';
 import { ResolverDevolucionDto } from './dto/resolver-devolucion.dto';
@@ -46,6 +48,13 @@ export class DevolucionesController {
   @Get()
   listar(@Query() filtro: ListarDevolucionesDto): Promise<PaginaDevoluciones> {
     return this.servicio.listar(filtro);
+  }
+
+  @Get('pedidos')
+  buscarPedidosEntregados(
+    @Query() filtro: BuscarPedidosDevolucionDto,
+  ): Promise<PaginaPedidosParaDevolucion> {
+    return this.servicio.buscarPedidosEntregados(filtro);
   }
 
   @Get('pedidos/:numero')
