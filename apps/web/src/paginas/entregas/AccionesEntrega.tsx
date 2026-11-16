@@ -21,10 +21,7 @@ const TEXTOS: Record<AccionEntrega, { boton: string; enviando: string }> = {
 
 const ICONOS = { iniciar: Truck, entregar: CircleCheck };
 
-function accionDisponible(pedido: PedidoEntrega, propio: boolean): AccionEntrega | null {
-  if (!propio) {
-    return null;
-  }
+function accionDisponible(pedido: PedidoEntrega): AccionEntrega | null {
   if (pedido.estado === 'empacado') {
     return 'iniciar';
   }
@@ -33,15 +30,14 @@ function accionDisponible(pedido: PedidoEntrega, propio: boolean): AccionEntrega
 
 interface PropiedadesAcciones {
   pedido: PedidoEntrega;
-  propio: boolean;
   alCompletar: (accion: AccionEntrega, pedido: PedidoEntrega) => void;
   alFallar: (accion: AccionEntrega, numero: number, error: unknown) => void;
 }
 
-export function AccionesEntrega({ pedido, propio, alCompletar, alFallar }: PropiedadesAcciones) {
+export function AccionesEntrega({ pedido, alCompletar, alFallar }: PropiedadesAcciones) {
   const [intentos, asignarIntentos] = useState(0);
   const enviando = useRef(false);
-  const accion = accionDisponible(pedido, propio);
+  const accion = accionDisponible(pedido);
   const mutacion = useMutation({
     mutationFn: function (elegida: AccionEntrega) {
       return LLAMADAS[elegida](pedido.numero);

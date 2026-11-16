@@ -53,10 +53,9 @@ interface Manejadores {
 
 interface PropiedadesTarjeta extends Manejadores {
   pedido: PedidoEntrega;
-  propio: boolean;
 }
 
-function TarjetaEntrega({ pedido, propio, alCompletar, alFallar }: PropiedadesTarjeta) {
+function TarjetaEntrega({ pedido, alCompletar, alFallar }: PropiedadesTarjeta) {
   const cliente = pedido.cliente;
   return (
     <li
@@ -103,33 +102,19 @@ function TarjetaEntrega({ pedido, propio, alCompletar, alFallar }: PropiedadesTa
           Ver en mapas
         </a>
       </div>
-      <AccionesEntrega
-        pedido={pedido}
-        propio={propio}
-        alCompletar={alCompletar}
-        alFallar={alFallar}
-      />
+      <AccionesEntrega pedido={pedido} alCompletar={alCompletar} alFallar={alFallar} />
     </li>
   );
 }
 
 interface PropiedadesGrupo extends Manejadores {
-  propio: boolean;
   id: string;
   titulo: string;
   vacio: string;
   pedidos: PedidoEntrega[];
 }
 
-function GrupoEntregas({
-  id,
-  titulo,
-  vacio,
-  pedidos,
-  propio,
-  alCompletar,
-  alFallar,
-}: PropiedadesGrupo) {
+function GrupoEntregas({ id, titulo, vacio, pedidos, alCompletar, alFallar }: PropiedadesGrupo) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <h2 id={id} className="text-subtitulo font-semibold text-texto">
@@ -144,7 +129,6 @@ function GrupoEntregas({
               <TarjetaEntrega
                 key={pedido.numero}
                 pedido={pedido}
-                propio={propio}
                 alCompletar={alCompletar}
                 alFallar={alFallar}
               />
@@ -212,7 +196,6 @@ export function PaginaEntregas() {
           titulo="Mis entregas"
           vacio="No tienes entregas asignadas"
           pedidos={consulta.data.asignadas}
-          propio
           alCompletar={alCompletar}
           alFallar={alFallar}
         />
