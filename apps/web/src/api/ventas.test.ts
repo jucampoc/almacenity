@@ -349,7 +349,7 @@ describe('mis pedidos', function () {
         return iniciarEntrega(15);
       },
       409,
-      'Debes aceptar el pedido antes de iniciar el reparto',
+      'Este pedido aún no tiene repartidor; debe asignarse uno antes de iniciar el reparto',
     ],
     [
       'entregarPedido',
