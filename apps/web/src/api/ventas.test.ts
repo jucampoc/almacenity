@@ -3,6 +3,7 @@ import {
   cancelarMiPedido,
   cancelarPedido,
   buscarClientesFacturas,
+  buscarPedidosParaDevolucion,
   clavesVentas,
   clienteRepetido,
   editarMiPedido,
@@ -364,6 +365,58 @@ describe('mis pedidos', function () {
     vi.mocked(solicitar).mockRejectedValueOnce(error);
 
     await expect(resolverDevolucion(31, { estado: 'rechazada' })).rejects.toBe(error);
+  });
+
+  it.each([
+    [{}, '/ventas/devoluciones/pedidos'],
+    [{ busqueda: '' }, '/ventas/devoluciones/pedidos'],
+    [{ busqueda: 'esquina' }, '/ventas/devoluciones/pedidos?busqueda=esquina'],
+    [
+      { busqueda: 'Tienda La Ñ 100% & más=1' },
+      '/ventas/devoluciones/pedidos?busqueda=Tienda+La+%C3%91+100%25+%26+m%C3%A1s%3D1',
+    ],
+    [{ pagina: 3 }, '/ventas/devoluciones/pedidos?pagina=3'],
+    [{ porPagina: 50 }, '/ventas/devoluciones/pedidos?porPagina=50'],
+    [
+      { busqueda: 'sur', pagina: 2, porPagina: 10 },
+      '/ventas/devoluciones/pedidos?busqueda=sur&pagina=2&porPagina=10',
+    ],
+    [
+      { busqueda: undefined, pagina: undefined, porPagina: undefined },
+      '/ventas/devoluciones/pedidos',
+    ],
+  ])('buscarPedidosParaDevolucion con %j consulta %s', async function (filtro, ruta) {
+    const pagina = { pedidos: [], total: 0, pagina: 1, porPagina: 20, totalPaginas: 0 };
+    vi.mocked(solicitar).mockResolvedValueOnce(pagina);
+
+    const resultado = await buscarPedidosParaDevolucion(filtro);
+
+    expect(solicitar).toHaveBeenCalledTimes(1);
+    expect(solicitar).toHaveBeenCalledWith(ruta);
+    expect(resultado).toBe(pagina);
+  });
+
+  it('la clave de la búsqueda de pedidos para devolución depende del filtro y no choca con la del pedido', function () {
+    const filtro = { busqueda: 'sur', pagina: 2 };
+
+    expect(clavesVentas.pedidosParaDevolucion(filtro)).toEqual([
+      'ventas',
+      'devoluciones',
+      'pedidos',
+      filtro,
+    ]);
+    expect(clavesVentas.pedidosParaDevolucion(filtro).slice(0, 2)).toEqual(
+      clavesVentas.devoluciones,
+    );
+    expect(clavesVentas.pedidosParaDevolucion(filtro)).not.toEqual(
+      clavesVentas.pedidosParaDevolucion({ busqueda: 'sur', pagina: 3 }),
+    );
+    expect(clavesVentas.pedidosParaDevolucion(filtro).slice(0, 3)).not.toEqual(
+      clavesVentas.pedidoParaDevolucion(15).slice(0, 3),
+    );
+    expect(clavesVentas.pedidosParaDevolucion(filtro).slice(0, 3)).not.toEqual(
+      clavesVentas.listaDevoluciones({}).slice(0, 3),
+    );
   });
 
   it('obtenerPedidoParaDevolucion consulta el pedido por número en la ruta de devoluciones', async function () {

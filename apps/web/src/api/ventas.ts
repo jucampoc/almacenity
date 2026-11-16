@@ -15,6 +15,7 @@ import type {
   FiltroFacturas,
   FiltroMisPedidos,
   FiltroPedidosEmpleado,
+  FiltroPedidosParaDevolucion,
   FiltroPedidosPorEmpacar,
   LineaPrecioCambiado,
   LineaSinStock,
@@ -23,6 +24,7 @@ import type {
   PaginaFacturas,
   PaginaMisPedidos,
   PaginaPedidosEmpleado,
+  PaginaPedidosParaDevolucion,
   PaginaPedidosPorEmpacar,
   PedidoCliente,
   PedidoConCliente,
@@ -93,6 +95,9 @@ export const clavesVentas = {
   },
   pedidoParaDevolucion: function (numero: number) {
     return ['ventas', 'devoluciones', 'pedido', numero] as const;
+  },
+  pedidosParaDevolucion: function (filtro: FiltroPedidosParaDevolucion) {
+    return ['ventas', 'devoluciones', 'pedidos', filtro] as const;
   },
   clientes: ['ventas', 'clientes'] as const,
   listaClientes: function (filtro: FiltroClientes) {
@@ -360,6 +365,25 @@ export function listarDevoluciones(filtro: FiltroDevoluciones): Promise<PaginaDe
   }
   const texto = parametros.toString();
   return solicitar<PaginaDevoluciones>(`${RUTA_DEVOLUCIONES}${texto ? `?${texto}` : ''}`);
+}
+
+export function buscarPedidosParaDevolucion(
+  filtro: FiltroPedidosParaDevolucion,
+): Promise<PaginaPedidosParaDevolucion> {
+  const parametros = new URLSearchParams();
+  if (filtro.busqueda) {
+    parametros.set('busqueda', filtro.busqueda);
+  }
+  if (filtro.pagina !== undefined) {
+    parametros.set('pagina', String(filtro.pagina));
+  }
+  if (filtro.porPagina !== undefined) {
+    parametros.set('porPagina', String(filtro.porPagina));
+  }
+  const texto = parametros.toString();
+  return solicitar<PaginaPedidosParaDevolucion>(
+    `${RUTA_DEVOLUCIONES}/pedidos${texto ? `?${texto}` : ''}`,
+  );
 }
 
 export function obtenerPedidoParaDevolucion(numero: number): Promise<PedidoParaDevolucion> {
