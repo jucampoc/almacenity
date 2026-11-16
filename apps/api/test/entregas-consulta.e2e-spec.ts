@@ -14,6 +14,7 @@ import type {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { EntregasRepository } from './../src/ventas/entregas/entregas.repository';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -369,6 +370,7 @@ describe('Consulta de entregas (e2e)', function () {
         numero: pedido.numero,
         estado: 'empacado',
         fecha: pedido.creadoEn.toISOString(),
+        fechaEntrega: null,
         cliente: {
           id: idCliente,
           nombre: cliente.nombre,
@@ -414,6 +416,7 @@ describe('Consulta de entregas (e2e)', function () {
           'cliente',
           'estado',
           'fecha',
+          'fechaEntrega',
           'lineas',
           'nota',
           'numero',
@@ -685,6 +688,7 @@ describe('Consulta de entregas (e2e)', function () {
         'cliente',
         'estado',
         'fecha',
+        'fechaEntrega',
         'lineas',
         'nota',
         'numero',
@@ -869,6 +873,261 @@ describe('Consulta de entregas (e2e)', function () {
         expect(mensaje(inicioAjeno)).toBe(MENSAJE_OTRO);
         expect(await leer(pedido.id)).toMatchObject({
           estado: 'en_reparto',
+          distribuidorId: idDistribuidor,
+        });
+      });
+    });
+  });
+
+  describe('entregar', function () {
+    const MENSAJE_SIN_REPARTIDOR =
+      'Este pedido no tiene repartidor; debe aceptarse e iniciar el reparto antes de entregarlo';
+    const MENSAJE_OTRO = 'Este pedido está asignado a otro repartidor';
+    const MENSAJE_NO_ENTREGABLE = 'Solo se pueden entregar pedidos en reparto';
+
+    function entregar(numero: number | string, token = tokenDistribuidor) {
+      return request(app.getHttpServer())
+        .post(`${RUTA}/${numero}/entregar`)
+        .set('Authorization', `Bearer ${token}`);
+    }
+
+    function leer(id: number) {
+      return prisma.pedido.findUniqueOrThrow({ where: { id } });
+    }
+
+    function mensaje(respuesta: request.Response) {
+      return (respuesta.body as { message: string | string[] }).message;
+    }
+
+    it('pasa un pedido propio en reparto a entregado, guarda la fecha y la devuelve', async function () {
+      const pedido = await crearPedido({ estado: 'en_reparto', distribuidorId: idDistribuidor });
+      const antes = Date.now();
+
+      const respuesta = await entregar(pedido.numero).expect(200);
+
+      const fila = await leer(pedido.id);
+      expect(fila).toMatchObject({ estado: 'entregado', distribuidorId: idDistribuidor });
+      expect(fila.fechaEntrega).not.toBeNull();
+      expect(fila.fechaEntrega!.getTime()).toBeGreaterThanOrEqual(antes - 1000);
+      expect(fila.fechaEntrega!.getTime()).toBeLessThanOrEqual(Date.now() + 1000);
+      expect(respuesta.body).toMatchObject({
+        numero: pedido.numero,
+        estado: 'entregado',
+        fechaEntrega: fila.fechaEntrega!.toISOString(),
+      });
+      expect(clavesConCosto(respuesta.body)).toEqual([]);
+      const resultado = await tablero();
+      expect(numeros(resultado.asignadas, [pedido.numero])).toEqual([]);
+      expect(numeros(resultado.disponibles, [pedido.numero])).toEqual([]);
+    });
+
+    it('aceptar, iniciar y entregar completan el flujo', async function () {
+      const pedido = await crearPedido({ estado: 'empacado' });
+      for (const accion of ['aceptar', 'iniciar']) {
+        await request(app.getHttpServer())
+          .post(`${RUTA}/${pedido.numero}/${accion}`)
+          .set('Authorization', `Bearer ${tokenDistribuidor}`)
+          .expect(200);
+      }
+
+      await entregar(pedido.numero).expect(200);
+
+      expect((await leer(pedido.id)).estado).toBe('entregado');
+    });
+
+    it('el reintento del mismo repartidor responde 200 sin cambiar la fecha', async function () {
+      const pedido = await crearPedido({ estado: 'en_reparto', distribuidorId: idDistribuidor });
+      const primera = await entregar(pedido.numero).expect(200);
+      const despues = await leer(pedido.id);
+      await new Promise(function (resolver) {
+        setTimeout(resolver, 20);
+      });
+
+      const segunda = await entregar(pedido.numero).expect(200);
+
+      expect(segunda.body).toEqual(primera.body);
+      expect(await leer(pedido.id)).toEqual(despues);
+    });
+
+    it('un pedido sin repartidor responde 409 sin cambios', async function () {
+      const pedido = await crearPedido({ estado: 'en_reparto' });
+      const antes = await leer(pedido.id);
+
+      const respuesta = await entregar(pedido.numero).expect(409);
+
+      expect(mensaje(respuesta)).toBe(MENSAJE_SIN_REPARTIDOR);
+      expect(await leer(pedido.id)).toEqual(antes);
+    });
+
+    it.each(['en_reparto', 'entregado'] as const)(
+      'un pedido %s de otro repartidor responde 409 sin cambios',
+      async function (estado) {
+        const otro = await crearUsuarioPrueba('040', 'distribuidor');
+        const pedido = await crearPedido({ estado, distribuidorId: otro.id });
+        const antes = await leer(pedido.id);
+
+        const respuesta = await entregar(pedido.numero).expect(409);
+
+        expect(mensaje(respuesta)).toBe(MENSAJE_OTRO);
+        expect(await leer(pedido.id)).toEqual(antes);
+      },
+    );
+
+    it.each(['pendiente', 'facturado', 'empacado', 'cancelado'] as const)(
+      'un pedido propio %s responde 409 sin cambios',
+      async function (estado) {
+        const pedido = await crearPedido({ estado, distribuidorId: idDistribuidor });
+        const antes = await leer(pedido.id);
+
+        const respuesta = await entregar(pedido.numero).expect(409);
+
+        expect(mensaje(respuesta)).toBe(MENSAJE_NO_ENTREGABLE);
+        expect(await leer(pedido.id)).toEqual(antes);
+      },
+    );
+
+    it.each([99999999, 2147483648])(
+      'el pedido inexistente %s responde 404',
+      async function (numero) {
+        const respuesta = await entregar(numero).expect(404);
+
+        expect(mensaje(respuesta)).toBe('El pedido no existe');
+      },
+    );
+
+    it.each(['abc', '1.5', '2e3'])('el número %s responde 400', async function (numero) {
+      await entregar(numero).expect(400);
+    });
+
+    describe('permisos', function () {
+      it.each([
+        [
+          'dueño',
+          function () {
+            return tokenDueno;
+          },
+        ],
+        [
+          'encargada',
+          function () {
+            return tokenEncargada;
+          },
+        ],
+        [
+          'empacador',
+          function () {
+            return tokenEmpacador;
+          },
+        ],
+        [
+          'cliente',
+          function () {
+            return tokenCliente;
+          },
+        ],
+      ])('el %s sin entregas.gestionar recibe 403 sin cambios', async function (_rol, token) {
+        const pedido = await crearPedido({ estado: 'en_reparto', distribuidorId: idDistribuidor });
+
+        const respuesta = await entregar(pedido.numero, token()).expect(403);
+
+        expect(mensaje(respuesta)).toBe(MENSAJE_SIN_PERMISO);
+        expect(await leer(pedido.id)).toMatchObject({ estado: 'en_reparto', fechaEntrega: null });
+      });
+
+      it('sin sesión responde 401 sin cambios', async function () {
+        const pedido = await crearPedido({ estado: 'en_reparto', distribuidorId: idDistribuidor });
+
+        await request(app.getHttpServer()).post(`${RUTA}/${pedido.numero}/entregar`).expect(401);
+        expect((await leer(pedido.id)).estado).toBe('en_reparto');
+      });
+
+      it('al quitar entregas.gestionar el repartidor asignado ya no puede entregar', async function () {
+        const repartidor = await crearUsuarioPrueba('041', 'distribuidor');
+        const pedido = await crearPedido({ estado: 'en_reparto', distribuidorId: repartidor.id });
+
+        await ajustarPermiso(repartidor.id, 'entregas.gestionar', 'quitado');
+
+        await entregar(pedido.numero, repartidor.token).expect(403);
+        expect((await leer(pedido.id)).estado).toBe('en_reparto');
+      });
+    });
+
+    describe('concurrencia', function () {
+      it('entregas simultáneas del mismo repartidor fijan una sola fecha y todas la devuelven', async function () {
+        const pedido = await crearPedido({ estado: 'en_reparto', distribuidorId: idDistribuidor });
+
+        const respuestas = await Promise.all(
+          Array.from({ length: 8 }, function () {
+            return entregar(pedido.numero);
+          }),
+        );
+
+        expect(
+          respuestas.map(function (respuesta) {
+            return respuesta.status;
+          }),
+        ).toEqual([200, 200, 200, 200, 200, 200, 200, 200]);
+        const fila = await leer(pedido.id);
+        const fechas = new Set(
+          respuestas.map(function (respuesta) {
+            return (respuesta.body as PedidoEntrega).fechaEntrega;
+          }),
+        );
+        expect([...fechas]).toEqual([fila.fechaEntrega!.toISOString()]);
+      });
+
+      it('con la lectura del pedido demorada dentro de la transacción, el bloqueo mantiene una sola fecha', async function () {
+        const pedido = await crearPedido({ estado: 'en_reparto', distribuidorId: idDistribuidor });
+        const repositorio = app.get(EntregasRepository, { strict: false });
+        const original = repositorio.buscarAsignacion.bind(repositorio);
+        const espia = jest
+          .spyOn(repositorio, 'buscarAsignacion')
+          .mockImplementation(async function (tx, id) {
+            const resultado = await original(tx, id);
+            await new Promise(function (resolver) {
+              setTimeout(resolver, 150);
+            });
+            return resultado;
+          });
+        try {
+          const respuestas = await Promise.all(
+            Array.from({ length: 4 }, function () {
+              return entregar(pedido.numero);
+            }),
+          );
+
+          expect(
+            respuestas.map(function (respuesta) {
+              return respuesta.status;
+            }),
+          ).toEqual([200, 200, 200, 200]);
+          const fila = await leer(pedido.id);
+          expect(
+            new Set(
+              respuestas.map(function (respuesta) {
+                return (respuesta.body as PedidoEntrega).fechaEntrega;
+              }),
+            ),
+          ).toEqual(new Set([fila.fechaEntrega!.toISOString()]));
+          expect(espia).toHaveBeenCalledTimes(4);
+        } finally {
+          espia.mockRestore();
+        }
+      });
+
+      it('si otro repartidor intenta entregar a la vez, solo cuenta la entrega del asignado', async function () {
+        const otro = await crearUsuarioPrueba('042', 'distribuidor');
+        const pedido = await crearPedido({ estado: 'en_reparto', distribuidorId: idDistribuidor });
+
+        const [propia, ajena] = await Promise.all([
+          entregar(pedido.numero),
+          entregar(pedido.numero, otro.token),
+        ]);
+
+        expect(propia.status).toBe(200);
+        expect(ajena.status).toBe(409);
+        expect(await leer(pedido.id)).toMatchObject({
+          estado: 'entregado',
           distribuidorId: idDistribuidor,
         });
       });

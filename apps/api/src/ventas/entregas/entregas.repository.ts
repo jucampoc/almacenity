@@ -7,6 +7,7 @@ const SELECCION_ENTREGA = {
   numero: true,
   estado: true,
   creadoEn: true,
+  fechaEntrega: true,
   nota: true,
   cliente: { select: { id: true, nombre: true, telefono: true, direccion: true } },
   detalles: {
@@ -60,6 +61,13 @@ export class EntregasRepository {
 
   async iniciarReparto(tx: Transaccion, id: number): Promise<void> {
     await tx.pedido.update({ where: { id }, data: { estado: EstadoPedido.en_reparto } });
+  }
+
+  async marcarEntregado(tx: Transaccion, id: number, fecha: Date): Promise<void> {
+    await tx.pedido.update({
+      where: { id },
+      data: { estado: EstadoPedido.entregado, fechaEntrega: fecha },
+    });
   }
 
   buscarEntrega(tx: Transaccion, id: number): Promise<FilaEntrega> {

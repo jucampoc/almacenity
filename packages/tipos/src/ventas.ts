@@ -344,6 +344,7 @@ export interface PedidoEntrega {
   numero: number;
   estado: EstadoPedido;
   fecha: string;
+  fechaEntrega: string | null;
   cliente: Pick<ClienteResumen, 'id' | 'nombre' | 'telefono' | 'direccion'>;
   nota: string | null;
   lineas: LineaPedidoEntrega[];
