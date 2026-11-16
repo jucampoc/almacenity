@@ -364,6 +364,14 @@ export interface PedidoDespacho extends PedidoEntrega {
   repartidor: RepartidorDespacho;
 }
 
+export interface PedidoAsignacion extends PedidoEntrega {
+  repartidor: RepartidorDespacho | null;
+}
+
+export interface SolicitudAsignarEntrega {
+  repartidorId: number | null;
+}
+
 export interface TableroDespacho {
   sinAsignar: PedidoEntrega[];
   asignados: PedidoDespacho[];

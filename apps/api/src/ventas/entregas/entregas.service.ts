@@ -1,6 +1,12 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   calcularPermisosEfectivos,
+  type PedidoAsignacion,
   type PedidoDespacho,
   type PedidoEntrega,
   type TableroDespacho,
@@ -18,8 +24,12 @@ import {
   type FilaEntrega,
 } from './entregas.repository';
 
-export const MENSAJE_PEDIDO_TOMADO = 'Otro repartidor ya tomó este pedido';
-export const MENSAJE_PEDIDO_NO_ACEPTABLE = 'Solo se pueden aceptar pedidos empacados';
+export const MENSAJE_ASIGNACION_EN_REPARTO =
+  'No se puede cambiar el repartidor de un pedido que ya está en reparto';
+export const MENSAJE_ASIGNACION_NO_EMPACADO =
+  'Solo se puede asignar repartidor a pedidos empacados';
+export const MENSAJE_REPARTIDOR_NO_ELEGIBLE =
+  'El usuario elegido no está activo o no puede hacer entregas';
 export const MENSAJE_SIN_ACEPTAR = 'Debes aceptar el pedido antes de iniciar el reparto';
 export const MENSAJE_ASIGNADO_A_OTRO = 'Este pedido está asignado a otro repartidor';
 export const MENSAJE_NO_INICIABLE = 'Solo se puede iniciar el reparto de pedidos empacados';
@@ -27,7 +37,6 @@ export const MENSAJE_SIN_REPARTIDOR =
   'Este pedido no tiene repartidor; debe aceptarse e iniciar el reparto antes de entregarlo';
 export const MENSAJE_NO_ENTREGABLE = 'Solo se pueden entregar pedidos en reparto';
 const MAXIMO_NUMERO = 2147483647;
-const ESTADOS_PROPIOS = ['empacado', 'en_reparto'];
 
 export function aPedidoEntrega(fila: FilaEntrega): PedidoEntrega {
   return {
@@ -66,7 +75,19 @@ function aPedidoDespacho(fila: FilaDespacho): PedidoDespacho {
   };
 }
 
+function aPedidoAsignacion(fila: FilaDespacho): PedidoAsignacion {
+  return {
+    ...aPedidoEntrega(fila),
+    repartidor: fila.distribuidor
+      ? { id: fila.distribuidor.id, nombre: fila.distribuidor.nombre }
+      : null,
+  };
+}
+
 function esRepartidorElegible(candidato: CandidatoRepartidor): boolean {
+  if (candidato.rol === 'desarrollador') {
+    return false;
+  }
   return calcularPermisosEfectivos(candidato.rol, candidato.permisos).includes(
     'entregas.gestionar',
   );
@@ -154,7 +175,7 @@ export class EntregasService {
     });
   }
 
-  aceptar(numero: number, usuarioId: number): Promise<PedidoEntrega> {
+  asignar(numero: number, repartidorId: number | null): Promise<PedidoAsignacion> {
     if (numero < 1 || numero > MAXIMO_NUMERO) {
       return Promise.reject(new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE));
     }
@@ -166,21 +187,22 @@ export class EntregasService {
         throw new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE);
       }
       const actual = await repositorio.buscarAsignacion(tx, bloqueado.id);
-      if (actual.distribuidorId === usuarioId && ESTADOS_PROPIOS.includes(actual.estado)) {
-        return aPedidoEntrega(await repositorio.buscarEntrega(tx, bloqueado.id));
-      }
-      if (
-        actual.distribuidorId !== null &&
-        actual.distribuidorId !== usuarioId &&
-        actual.estado !== 'cancelado'
-      ) {
-        throw new ConflictException(MENSAJE_PEDIDO_TOMADO);
+      if (actual.estado === 'en_reparto') {
+        throw new ConflictException(MENSAJE_ASIGNACION_EN_REPARTO);
       }
       if (actual.estado !== 'empacado') {
-        throw new ConflictException(MENSAJE_PEDIDO_NO_ACEPTABLE);
+        throw new ConflictException(MENSAJE_ASIGNACION_NO_EMPACADO);
       }
-      await repositorio.asignar(tx, bloqueado.id, usuarioId);
-      return aPedidoEntrega(await repositorio.buscarEntrega(tx, bloqueado.id));
+      if (repartidorId !== null) {
+        const candidato = await repositorio.buscarCandidatoRepartidor(tx, repartidorId);
+        if (!candidato || !candidato.activo || !esRepartidorElegible(candidato)) {
+          throw new BadRequestException(MENSAJE_REPARTIDOR_NO_ELEGIBLE);
+        }
+      }
+      if (actual.distribuidorId !== repartidorId) {
+        await repositorio.asignar(tx, bloqueado.id, repartidorId);
+      }
+      return aPedidoAsignacion(await repositorio.buscarDespacho(tx, bloqueado.id));
     });
   }
 

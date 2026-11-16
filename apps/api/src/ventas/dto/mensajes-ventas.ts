@@ -66,6 +66,11 @@ export const MENSAJES_PEDIDO_POR_CLIENTE = {
   clienteEntero: 'El cliente debe ser un número entero positivo',
 };
 
+export const MENSAJES_ASIGNACION = {
+  repartidorValido:
+    'El repartidor debe ser un número entero positivo, o null para dejar el pedido sin asignar',
+};
+
 export const MENSAJES_EDICION = {
   versionObligatoria: 'La versión esperada del pedido es obligatoria',
   versionFormato: 'La versión esperada debe ser una fecha ISO 8601',

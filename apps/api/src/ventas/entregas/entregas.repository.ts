@@ -74,7 +74,27 @@ export class EntregasRepository {
     });
   }
 
-  async asignar(tx: Transaccion, id: number, distribuidorId: number): Promise<void> {
+  buscarCandidatoRepartidor(
+    tx: Transaccion,
+    id: number,
+  ): Promise<(CandidatoRepartidor & { activo: boolean }) | null> {
+    return tx.usuario.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        nombre: true,
+        rol: true,
+        activo: true,
+        permisos: { select: { permiso: true, tipo: true } },
+      },
+    });
+  }
+
+  buscarDespacho(tx: Transaccion, id: number): Promise<FilaDespacho> {
+    return tx.pedido.findUniqueOrThrow({ where: { id }, select: SELECCION_DESPACHO });
+  }
+
+  async asignar(tx: Transaccion, id: number, distribuidorId: number | null): Promise<void> {
     await tx.pedido.update({ where: { id }, data: { distribuidorId } });
   }
 
