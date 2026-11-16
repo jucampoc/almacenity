@@ -1,0 +1,162 @@
+import type { PedidoEntrega } from '@almacenity/tipos';
+import { useQuery } from '@tanstack/react-query';
+import { MapPin, Phone } from 'lucide-react';
+import { clavesVentas, obtenerTableroEntregas } from '../../api/ventas';
+import { nombreLineaCarrito } from '../../carrito/lineas';
+import { EstadoVacio } from '../../componentes/EstadoVacio';
+import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
+import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
+import { TAMANO_ICONO } from '../../componentes/iconos';
+import { MensajeError } from '../../componentes/MensajeError';
+import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+
+const URL_MAPAS = 'https://www.google.com/maps/search/?api=1&query=';
+
+function enlaceTelefono(telefono: string): string {
+  return `tel:${telefono.replace(/[^\d+]/g, '')}`;
+}
+
+function enlaceMapas(direccion: string): string {
+  return `${URL_MAPAS}${encodeURIComponent(direccion)}`;
+}
+
+function TarjetaEntrega({ pedido }: { pedido: PedidoEntrega }) {
+  const cliente = pedido.cliente;
+  return (
+    <li
+      aria-label={`Pedido #${pedido.numero}`}
+      className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-subtitulo font-semibold text-texto">Pedido #{pedido.numero}</h3>
+        <EtiquetaEstadoPedido estado={pedido.estado} interna />
+      </div>
+      <div className="flex flex-col gap-1">
+        <p className="break-words text-cuerpo-destacado font-medium text-texto">{cliente.nombre}</p>
+        <p className="break-words text-cuerpo text-texto">{cliente.direccion}</p>
+        <p className="text-cuerpo-pequeno text-texto-suave">{cliente.telefono}</p>
+      </div>
+      {pedido.nota && (
+        <div className="flex flex-col gap-0.5 rounded-md bg-advertencia-suave px-3 py-2">
+          <span className="text-cuerpo-pequeno font-semibold text-advertencia-texto">
+            Indicaciones
+          </span>
+          <p className="break-words whitespace-pre-line text-cuerpo text-advertencia-texto">
+            {pedido.nota}
+          </p>
+        </div>
+      )}
+      <div className="flex flex-col gap-1">
+        <span className="text-cuerpo-pequeno text-texto-suave">Productos</span>
+        <ul aria-label={`Productos del pedido #${pedido.numero}`} className="flex flex-col gap-1">
+          {pedido.lineas.map(function (linea) {
+            return (
+              <li key={linea.varianteId} className="flex gap-2 text-cuerpo text-texto">
+                <span className="w-10 shrink-0 text-right font-semibold tabular-nums">
+                  {linea.cantidad} ×
+                </span>
+                <span className="min-w-0 break-words">{nombreLineaCarrito(linea)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <a
+          href={enlaceTelefono(cliente.telefono)}
+          aria-label={`Llamar a ${cliente.nombre}`}
+          className={CLASES_BOTON_SECUNDARIO}
+        >
+          <Phone size={TAMANO_ICONO.control} aria-hidden="true" />
+          Llamar
+        </a>
+        <a
+          href={enlaceMapas(cliente.direccion)}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Ver en mapas la dirección de ${cliente.nombre}`}
+          className={CLASES_BOTON_SECUNDARIO}
+        >
+          <MapPin size={TAMANO_ICONO.control} aria-hidden="true" />
+          Ver en mapas
+        </a>
+      </div>
+    </li>
+  );
+}
+
+interface PropiedadesGrupo {
+  id: string;
+  titulo: string;
+  vacio: string;
+  pedidos: PedidoEntrega[];
+}
+
+function GrupoEntregas({ id, titulo, vacio, pedidos }: PropiedadesGrupo) {
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <h2 id={id} className="text-subtitulo font-semibold text-texto">
+        {titulo} <span className="text-texto-suave">({pedidos.length})</span>
+      </h2>
+      {pedidos.length === 0 ? (
+        <EstadoVacio mensaje={vacio} />
+      ) : (
+        <ul aria-label={titulo} className="flex flex-col gap-3">
+          {pedidos.map(function (pedido) {
+            return <TarjetaEntrega key={pedido.numero} pedido={pedido} />;
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function PaginaEntregas() {
+  useTituloDocumento('Entregas');
+  const consulta = useQuery({
+    queryKey: clavesVentas.tableroEntregas,
+    queryFn: obtenerTableroEntregas,
+  });
+
+  let contenido;
+  if (consulta.isPending) {
+    contenido = (
+      <p role="status" className="py-8 text-center text-cuerpo text-texto-suave">
+        Cargando entregas…
+      </p>
+    );
+  } else if (consulta.isError) {
+    contenido = (
+      <MensajeError
+        error={consulta.error}
+        alReintentar={function () {
+          void consulta.refetch();
+        }}
+      />
+    );
+  } else {
+    contenido = (
+      <>
+        <GrupoEntregas
+          id="titulo-mis-entregas"
+          titulo="Mis entregas"
+          vacio="No tienes entregas asignadas"
+          pedidos={consulta.data.asignadas}
+        />
+        <GrupoEntregas
+          id="titulo-disponibles"
+          titulo="Disponibles"
+          vacio="No hay pedidos disponibles para repartir"
+          pedidos={consulta.data.disponibles}
+        />
+      </>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-titulo font-bold text-texto">Entregas</h1>
+      {contenido}
+    </div>
+  );
+}

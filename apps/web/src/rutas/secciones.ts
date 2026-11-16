@@ -31,6 +31,7 @@ import { PaginaNuevoPedido } from '../paginas/pedidos/PaginaNuevoPedido';
 import { PaginaPedido } from '../paginas/pedidos/PaginaPedido';
 import { PaginaPedidos } from '../paginas/pedidos/PaginaPedidos';
 import { PaginaDevolucion } from '../paginas/devoluciones/PaginaDevolucion';
+import { PaginaEntregas } from '../paginas/entregas/PaginaEntregas';
 import { PaginaDevoluciones } from '../paginas/devoluciones/PaginaDevoluciones';
 import { PaginaNuevoProducto } from '../paginas/productos/PaginaNuevoProducto';
 import { PaginaProducto } from '../paginas/productos/PaginaProducto';
@@ -180,6 +181,7 @@ export const SECCIONES: Seccion[] = [
     etiqueta: 'Entregas',
     icono: Truck,
     permisos: ['entregas.gestionar'],
+    paginas: [{ elemento: createElement(PaginaEntregas) }],
   },
   { ruta: '/cobros', etiqueta: 'Cobros', icono: Wallet, permisos: ['cobros.registrar'] },
   {
