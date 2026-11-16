@@ -1,11 +1,22 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import type { PedidoEntrega, TableroEntregas } from '@almacenity/tipos';
+import {
+  calcularPermisosEfectivos,
+  type PedidoDespacho,
+  type PedidoEntrega,
+  type TableroDespacho,
+  type TableroEntregas,
+} from '@almacenity/tipos';
 import { Origen } from '../../generated/prisma/client';
 import { MovimientosService } from '../../inventario/movimientos/movimientos.service';
 import { ReservasService } from '../../inventario/reservas/reservas.service';
 import { VentasRepository } from '../ventas.repository';
 import { MENSAJE_PEDIDO_INEXISTENTE } from '../ventas.service';
-import { EntregasRepository, type FilaEntrega } from './entregas.repository';
+import {
+  EntregasRepository,
+  type CandidatoRepartidor,
+  type FilaDespacho,
+  type FilaEntrega,
+} from './entregas.repository';
 
 export const MENSAJE_PEDIDO_TOMADO = 'Otro repartidor ya tomó este pedido';
 export const MENSAJE_PEDIDO_NO_ACEPTABLE = 'Solo se pueden aceptar pedidos empacados';
@@ -43,6 +54,22 @@ export function aPedidoEntrega(fila: FilaEntrega): PedidoEntrega {
       };
     }),
   };
+}
+
+function aPedidoDespacho(fila: FilaDespacho): PedidoDespacho {
+  if (!fila.distribuidor) {
+    throw new Error(`El pedido #${fila.numero} no tiene repartidor`);
+  }
+  return {
+    ...aPedidoEntrega(fila),
+    repartidor: { id: fila.distribuidor.id, nombre: fila.distribuidor.nombre },
+  };
+}
+
+function esRepartidorElegible(candidato: CandidatoRepartidor): boolean {
+  return calcularPermisosEfectivos(candidato.rol, candidato.permisos).includes(
+    'entregas.gestionar',
+  );
 }
 
 @Injectable()
@@ -165,6 +192,21 @@ export class EntregasService {
     return {
       disponibles: disponibles.map(aPedidoEntrega),
       asignadas: asignadas.map(aPedidoEntrega),
+    };
+  }
+
+  async despacho(): Promise<TableroDespacho> {
+    const [sinAsignar, asignados, candidatos] = await Promise.all([
+      this.repositorio.listarDisponibles(),
+      this.repositorio.listarAsignadosDespacho(),
+      this.repositorio.listarCandidatosRepartidor(),
+    ]);
+    return {
+      sinAsignar: sinAsignar.map(aPedidoEntrega),
+      asignados: asignados.map(aPedidoDespacho),
+      repartidores: candidatos.filter(esRepartidorElegible).map(function (candidato) {
+        return { id: candidato.id, nombre: candidato.nombre };
+      }),
     };
   }
 }

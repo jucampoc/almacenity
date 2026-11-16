@@ -1,5 +1,5 @@
 import { Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
-import type { PedidoEntrega, TableroEntregas } from '@almacenity/tipos';
+import type { PedidoEntrega, TableroDespacho, TableroEntregas } from '@almacenity/tipos';
 import { Permiso } from '../../comun/decoradores/permiso.decorator';
 import { UsuarioActual } from '../../comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
@@ -14,6 +14,12 @@ export class EntregasController {
   @Get()
   listar(@UsuarioActual() usuario: UsuarioAutenticado): Promise<TableroEntregas> {
     return this.servicio.listar(usuario.sub);
+  }
+
+  @Get('despacho')
+  @Permiso('entregas.asignar')
+  despacho(): Promise<TableroDespacho> {
+    return this.servicio.despacho();
   }
 
   @Post(':numero/entregar')

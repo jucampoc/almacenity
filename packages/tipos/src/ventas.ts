@@ -355,6 +355,21 @@ export interface TableroEntregas {
   asignadas: PedidoEntrega[];
 }
 
+export interface RepartidorDespacho {
+  id: number;
+  nombre: string;
+}
+
+export interface PedidoDespacho extends PedidoEntrega {
+  repartidor: RepartidorDespacho;
+}
+
+export interface TableroDespacho {
+  sinAsignar: PedidoEntrega[];
+  asignados: PedidoDespacho[];
+  repartidores: RepartidorDespacho[];
+}
+
 export interface PedidoPorEmpacar {
   numero: number;
   fecha: string;

@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { EstadoPedido, type Prisma } from '../../generated/prisma/client';
+import {
+  EstadoPedido,
+  type Prisma,
+  type Rol,
+  type TipoPermisoUsuario,
+} from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -27,6 +32,20 @@ const SELECCION_ENTREGA = {
 } satisfies Prisma.PedidoSelect;
 
 export type FilaEntrega = Prisma.PedidoGetPayload<{ select: typeof SELECCION_ENTREGA }>;
+
+const SELECCION_DESPACHO = {
+  ...SELECCION_ENTREGA,
+  distribuidor: { select: { id: true, nombre: true } },
+} satisfies Prisma.PedidoSelect;
+
+export type FilaDespacho = Prisma.PedidoGetPayload<{ select: typeof SELECCION_DESPACHO }>;
+
+export interface CandidatoRepartidor {
+  id: number;
+  nombre: string;
+  rol: Rol;
+  permisos: { permiso: string; tipo: TipoPermisoUsuario }[];
+}
 
 const ORDEN_ENTREGAS: Prisma.PedidoOrderByWithRelationInput[] = [
   { creadoEn: 'asc' },
@@ -93,6 +112,30 @@ export class EntregasRepository {
       },
       select: SELECCION_ENTREGA,
       orderBy: ORDEN_ENTREGAS,
+    });
+  }
+
+  listarAsignadosDespacho(): Promise<FilaDespacho[]> {
+    return this.prisma.pedido.findMany({
+      where: {
+        distribuidorId: { not: null },
+        estado: { in: [EstadoPedido.empacado, EstadoPedido.en_reparto] },
+      },
+      select: SELECCION_DESPACHO,
+      orderBy: ORDEN_ENTREGAS,
+    });
+  }
+
+  listarCandidatosRepartidor(): Promise<CandidatoRepartidor[]> {
+    return this.prisma.usuario.findMany({
+      where: { activo: true },
+      select: {
+        id: true,
+        nombre: true,
+        rol: true,
+        permisos: { select: { permiso: true, tipo: true } },
+      },
+      orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
     });
   }
 }
