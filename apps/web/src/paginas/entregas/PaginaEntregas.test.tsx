@@ -185,15 +185,6 @@ describe('PaginaEntregas', function () {
         within(tarjeta(22)).getByRole('link', { name: 'Llamar a Miscelánea Don Pepe' }),
       ).toHaveAttribute('href', 'tel:3011112233');
     });
-
-    it('no ofrece acciones para aceptar, iniciar ni entregar', async function () {
-      await abrir();
-      await screen.findByRole('list', { name: 'Mis entregas' });
-
-      expect(
-        screen.queryByRole('button', { name: /aceptar|iniciar|entregar/i }),
-      ).not.toBeInTheDocument();
-    });
   });
 
   describe('estados', function () {

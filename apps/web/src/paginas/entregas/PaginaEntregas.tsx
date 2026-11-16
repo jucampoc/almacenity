@@ -1,7 +1,10 @@
 import type { PedidoEntrega } from '@almacenity/tipos';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { MapPin, Phone } from 'lucide-react';
-import { clavesVentas, obtenerTableroEntregas } from '../../api/ventas';
+import { ErrorApi, mensajesDeError } from '../../api/cliente';
+import { clavesVentas, invalidarListasVentas, obtenerTableroEntregas } from '../../api/ventas';
+import { AvisoExito } from '../../componentes/AvisoExito';
 import { nombreLineaCarrito } from '../../carrito/lineas';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
@@ -9,6 +12,7 @@ import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { AccionesEntrega, type AccionEntrega } from './AccionesEntrega';
 
 const URL_MAPAS = 'https://www.google.com/maps/search/?api=1&query=';
 
@@ -20,7 +24,43 @@ function enlaceMapas(direccion: string): string {
   return `${URL_MAPAS}${encodeURIComponent(direccion)}`;
 }
 
-function TarjetaEntrega({ pedido }: { pedido: PedidoEntrega }) {
+const ESTADO_CONFLICTO = 409;
+
+const EXITOS: Record<AccionEntrega, (numero: number) => string> = {
+  aceptar: function (numero) {
+    return `Aceptaste el pedido #${numero}`;
+  },
+  iniciar: function (numero) {
+    return `Iniciaste el reparto del pedido #${numero}`;
+  },
+  entregar: function (numero) {
+    return `Pedido #${numero} entregado`;
+  },
+};
+
+const FALLOS: Record<AccionEntrega, (numero: number) => string> = {
+  aceptar: function (numero) {
+    return `No se pudo aceptar el pedido #${numero}`;
+  },
+  iniciar: function (numero) {
+    return `No se pudo iniciar el reparto del pedido #${numero}`;
+  },
+  entregar: function (numero) {
+    return `No se pudo marcar como entregado el pedido #${numero}`;
+  },
+};
+
+interface Manejadores {
+  alCompletar: (accion: AccionEntrega, pedido: PedidoEntrega) => void;
+  alFallar: (accion: AccionEntrega, numero: number, error: unknown) => void;
+}
+
+interface PropiedadesTarjeta extends Manejadores {
+  pedido: PedidoEntrega;
+  propio: boolean;
+}
+
+function TarjetaEntrega({ pedido, propio, alCompletar, alFallar }: PropiedadesTarjeta) {
   const cliente = pedido.cliente;
   return (
     <li
@@ -81,18 +121,33 @@ function TarjetaEntrega({ pedido }: { pedido: PedidoEntrega }) {
           Ver en mapas
         </a>
       </div>
+      <AccionesEntrega
+        pedido={pedido}
+        propio={propio}
+        alCompletar={alCompletar}
+        alFallar={alFallar}
+      />
     </li>
   );
 }
 
-interface PropiedadesGrupo {
+interface PropiedadesGrupo extends Manejadores {
+  propio: boolean;
   id: string;
   titulo: string;
   vacio: string;
   pedidos: PedidoEntrega[];
 }
 
-function GrupoEntregas({ id, titulo, vacio, pedidos }: PropiedadesGrupo) {
+function GrupoEntregas({
+  id,
+  titulo,
+  vacio,
+  pedidos,
+  propio,
+  alCompletar,
+  alFallar,
+}: PropiedadesGrupo) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <h2 id={id} className="text-subtitulo font-semibold text-texto">
@@ -103,7 +158,15 @@ function GrupoEntregas({ id, titulo, vacio, pedidos }: PropiedadesGrupo) {
       ) : (
         <ul aria-label={titulo} className="flex flex-col gap-3">
           {pedidos.map(function (pedido) {
-            return <TarjetaEntrega key={pedido.numero} pedido={pedido} />;
+            return (
+              <TarjetaEntrega
+                key={pedido.numero}
+                pedido={pedido}
+                propio={propio}
+                alCompletar={alCompletar}
+                alFallar={alFallar}
+              />
+            );
           })}
         </ul>
       )}
@@ -113,10 +176,27 @@ function GrupoEntregas({ id, titulo, vacio, pedidos }: PropiedadesGrupo) {
 
 export function PaginaEntregas() {
   useTituloDocumento('Entregas');
+  const clienteConsultas = useQueryClient();
+  const [exito, asignarExito] = useState('');
+  const [fallo, asignarFallo] = useState('');
   const consulta = useQuery({
     queryKey: clavesVentas.tableroEntregas,
     queryFn: obtenerTableroEntregas,
   });
+
+  function alCompletar(accion: AccionEntrega, pedido: PedidoEntrega) {
+    asignarFallo('');
+    asignarExito(EXITOS[accion](pedido.numero));
+    void invalidarListasVentas(clienteConsultas);
+  }
+
+  function alFallar(accion: AccionEntrega, numero: number, error: unknown) {
+    asignarExito('');
+    asignarFallo(`${FALLOS[accion](numero)}: ${mensajesDeError(error).join(' ')}`);
+    if (error instanceof ErrorApi && error.estado === ESTADO_CONFLICTO) {
+      void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.tableroEntregas });
+    }
+  }
 
   let contenido;
   if (consulta.isPending) {
@@ -142,12 +222,18 @@ export function PaginaEntregas() {
           titulo="Mis entregas"
           vacio="No tienes entregas asignadas"
           pedidos={consulta.data.asignadas}
+          propio
+          alCompletar={alCompletar}
+          alFallar={alFallar}
         />
         <GrupoEntregas
           id="titulo-disponibles"
           titulo="Disponibles"
           vacio="No hay pedidos disponibles para repartir"
           pedidos={consulta.data.disponibles}
+          propio={false}
+          alCompletar={alCompletar}
+          alFallar={alFallar}
         />
       </>
     );
@@ -156,6 +242,15 @@ export function PaginaEntregas() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-titulo font-bold text-texto">Entregas</h1>
+      {exito && <AvisoExito mensaje={exito} />}
+      {fallo && (
+        <p
+          role="alert"
+          className="rounded-md bg-error-suave px-4 py-3 text-cuerpo text-error-texto"
+        >
+          {fallo}
+        </p>
+      )}
       {contenido}
     </div>
   );
