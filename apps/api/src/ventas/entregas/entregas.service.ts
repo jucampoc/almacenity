@@ -6,6 +6,9 @@ import { EntregasRepository, type FilaEntrega } from './entregas.repository';
 
 export const MENSAJE_PEDIDO_TOMADO = 'Otro repartidor ya tomó este pedido';
 export const MENSAJE_PEDIDO_NO_ACEPTABLE = 'Solo se pueden aceptar pedidos empacados';
+export const MENSAJE_SIN_ACEPTAR = 'Debes aceptar el pedido antes de iniciar el reparto';
+export const MENSAJE_ASIGNADO_A_OTRO = 'Este pedido está asignado a otro repartidor';
+export const MENSAJE_NO_INICIABLE = 'Solo se puede iniciar el reparto de pedidos empacados';
 const MAXIMO_NUMERO = 2147483647;
 const ESTADOS_PROPIOS = ['empacado', 'en_reparto'];
 
@@ -41,6 +44,33 @@ export class EntregasService {
     private readonly repositorio: EntregasRepository,
     private readonly pedidos: VentasRepository,
   ) {}
+
+  iniciar(numero: number, usuarioId: number): Promise<PedidoEntrega> {
+    if (numero < 1 || numero > MAXIMO_NUMERO) {
+      return Promise.reject(new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE));
+    }
+    const repositorio = this.repositorio;
+    const pedidos = this.pedidos;
+    return pedidos.enTransaccion(async function (tx) {
+      const bloqueado = await pedidos.bloquearPedido(tx, numero);
+      if (!bloqueado) {
+        throw new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE);
+      }
+      const actual = await repositorio.buscarAsignacion(tx, bloqueado.id);
+      if (actual.distribuidorId === null) {
+        throw new ConflictException(MENSAJE_SIN_ACEPTAR);
+      }
+      if (actual.distribuidorId !== usuarioId) {
+        throw new ConflictException(MENSAJE_ASIGNADO_A_OTRO);
+      }
+      if (actual.estado === 'empacado') {
+        await repositorio.iniciarReparto(tx, bloqueado.id);
+      } else if (actual.estado !== 'en_reparto') {
+        throw new ConflictException(MENSAJE_NO_INICIABLE);
+      }
+      return aPedidoEntrega(await repositorio.buscarEntrega(tx, bloqueado.id));
+    });
+  }
 
   aceptar(numero: number, usuarioId: number): Promise<PedidoEntrega> {
     if (numero < 1 || numero > MAXIMO_NUMERO) {

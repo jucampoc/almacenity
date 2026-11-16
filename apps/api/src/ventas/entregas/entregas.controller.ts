@@ -16,6 +16,15 @@ export class EntregasController {
     return this.servicio.listar(usuario.sub);
   }
 
+  @Post(':numero/iniciar')
+  @HttpCode(200)
+  iniciar(
+    @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: string | number,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<PedidoEntrega> {
+    return this.servicio.iniciar(Number(numero), usuario.sub);
+  }
+
   @Post(':numero/aceptar')
   @HttpCode(200)
   aceptar(

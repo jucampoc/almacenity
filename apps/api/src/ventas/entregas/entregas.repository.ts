@@ -58,6 +58,10 @@ export class EntregasRepository {
     await tx.pedido.update({ where: { id }, data: { distribuidorId } });
   }
 
+  async iniciarReparto(tx: Transaccion, id: number): Promise<void> {
+    await tx.pedido.update({ where: { id }, data: { estado: EstadoPedido.en_reparto } });
+  }
+
   buscarEntrega(tx: Transaccion, id: number): Promise<FilaEntrega> {
     return tx.pedido.findUniqueOrThrow({ where: { id }, select: SELECCION_ENTREGA });
   }
