@@ -56,6 +56,77 @@ describe('permiso entregas.asignar', function () {
   );
 });
 
+describe('permisos de finanzas pagos.confirmar y cuadres.registrar', function () {
+  const NUEVOS = ['pagos.confirmar', 'cuadres.registrar'] as const;
+
+  it('están en el catálogo con su nombre y grupo, sin ser exclusivos', function () {
+    expect(
+      CATALOGO_PERMISOS.filter(function (definicion) {
+        return (NUEVOS as readonly string[]).includes(definicion.codigo);
+      }),
+    ).toEqual([
+      { codigo: 'pagos.confirmar', nombre: 'Confirmar transferencias', grupo: 'Finanzas' },
+      { codigo: 'cuadres.registrar', nombre: 'Registrar cuadres de efectivo', grupo: 'Finanzas' },
+    ]);
+    for (const permiso of NUEVOS) {
+      expect(PERMISOS).toContain(permiso);
+    }
+  });
+
+  it.each(['dueno', 'encargada'] as const)(
+    'por defecto los tiene %s y aparecen en sus permisos efectivos',
+    function (rol) {
+      for (const permiso of NUEVOS) {
+        expect(PERMISOS_POR_ROL[rol]).toContain(permiso);
+        expect(calcularPermisosEfectivos(rol, [])).toContain(permiso);
+      }
+    },
+  );
+
+  it.each(['distribuidor', 'empacador', 'cliente'] as const)(
+    '%s no los tiene por defecto',
+    function (rol) {
+      for (const permiso of NUEVOS) {
+        expect(PERMISOS_POR_ROL[rol]).not.toContain(permiso);
+        expect(calcularPermisosEfectivos(rol, [])).not.toContain(permiso);
+      }
+    },
+  );
+
+  it('el distribuidor conserva cobros.registrar y es el único rol no técnico que lo tiene', function () {
+    expect(calcularPermisosEfectivos('distribuidor', [])).toContain('cobros.registrar');
+    for (const rol of ['dueno', 'encargada', 'empacador', 'cliente'] as const) {
+      expect(PERMISOS_POR_ROL[rol]).not.toContain('cobros.registrar');
+    }
+  });
+
+  it('el desarrollador los tiene siempre, aunque se le quiten', function () {
+    expect(PERMISOS_POR_ROL.desarrollador).toEqual(expect.arrayContaining([...NUEVOS]));
+    const efectivos = calcularPermisosEfectivos('desarrollador', [
+      { permiso: 'pagos.confirmar', tipo: 'quitado' },
+      { permiso: 'cuadres.registrar', tipo: 'quitado' },
+    ]);
+    expect(efectivos).toEqual(expect.arrayContaining([...NUEVOS]));
+    expect(efectivos).toEqual([...PERMISOS]);
+  });
+
+  it('se pueden quitar a la encargada y conceder a otros roles', function () {
+    expect(
+      calcularPermisosEfectivos('encargada', [{ permiso: 'pagos.confirmar', tipo: 'quitado' }]),
+    ).not.toContain('pagos.confirmar');
+    expect(
+      calcularPermisosEfectivos('distribuidor', [
+        { permiso: 'cuadres.registrar', tipo: 'concedido' },
+      ]),
+    ).toContain('cuadres.registrar');
+    for (const rol of ['dueno', 'encargada', 'empacador', 'distribuidor'] as const) {
+      for (const permiso of NUEVOS) {
+        expect(permisoConcedibleA(permiso, rol)).toBe(true);
+      }
+    }
+  });
+});
+
 describe('calcularPermisosEfectivos', function () {
   it.each(ROLES_NO_DESARROLLADOR)('sin ajustes, %s tiene los permisos de su rol', function (rol) {
     expect(calcularPermisosEfectivos(rol, [])).toEqual([...PERMISOS_POR_ROL[rol]]);
