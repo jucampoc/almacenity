@@ -331,6 +331,29 @@ export interface LineaPedidoPorEmpacar {
   ubicacion: UbicacionResumen | null;
 }
 
+export interface LineaPedidoEntrega {
+  varianteId: number;
+  codigo: string;
+  nombre: string;
+  variante: string | null;
+  codigoVariante: string | null;
+  cantidad: number;
+}
+
+export interface PedidoEntrega {
+  numero: number;
+  estado: EstadoPedido;
+  fecha: string;
+  cliente: Pick<ClienteResumen, 'id' | 'nombre' | 'telefono' | 'direccion'>;
+  nota: string | null;
+  lineas: LineaPedidoEntrega[];
+}
+
+export interface TableroEntregas {
+  disponibles: PedidoEntrega[];
+  asignadas: PedidoEntrega[];
+}
+
 export interface PedidoPorEmpacar {
   numero: number;
   fecha: string;

@@ -11,6 +11,9 @@ import { DevolucionesService } from './devoluciones/devoluciones.service';
 import { FotosDevolucionService } from './devoluciones/fotos-devolucion.service';
 import { PedidoDevolucionesController } from './devoluciones/pedido-devoluciones.controller';
 import { EmpaqueController } from './empaque/empaque.controller';
+import { EntregasController } from './entregas/entregas.controller';
+import { EntregasRepository } from './entregas/entregas.repository';
+import { EntregasService } from './entregas/entregas.service';
 import { EmpaqueRepository } from './empaque/empaque.repository';
 import { EmpaqueService } from './empaque/empaque.service';
 import { AnulacionFacturasService } from './facturas/anulacion.service';
@@ -30,6 +33,7 @@ import { VentasService } from './ventas.service';
     FacturasController,
     DevolucionesController,
     PedidoDevolucionesController,
+    EntregasController,
   ],
   providers: [
     VentasService,
@@ -45,6 +49,8 @@ import { VentasService } from './ventas.service';
     DevolucionesRepository,
     FotosDevolucionService,
     ProcesadorImagenes,
+    EntregasService,
+    EntregasRepository,
   ],
   exports: [VentasService, ClientesService],
 })
