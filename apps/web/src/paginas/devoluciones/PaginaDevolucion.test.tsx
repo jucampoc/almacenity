@@ -129,6 +129,63 @@ describe('PaginaDevolucion', function () {
     });
   });
 
+  describe('card del listado', function () {
+    it('tiene solo dos enlaces sin anidar: el que abre el detalle sobre toda la card y el del pedido', async function () {
+      renderizarComo(ENCARGADA, '/devoluciones?estado=aprobada');
+      const card = await screen.findByRole('listitem', { name: 'Devolución #31' });
+
+      const enlaces = within(card).getAllByRole('link');
+      expect(
+        enlaces.map(function (enlace) {
+          return [
+            enlace.getAttribute('aria-label') ?? enlace.textContent,
+            enlace.getAttribute('href'),
+          ];
+        }),
+      ).toEqual([
+        ['Ver devolución #31', '/devoluciones/31?estado=aprobada'],
+        ['Pedido #15', '/pedidos/15'],
+      ]);
+      for (const enlace of enlaces) {
+        expect(enlace.querySelector('a')).toBeNull();
+        expect(enlace.parentElement?.closest('a')).toBeNull();
+      }
+      expect(enlaces[0].className).toContain('after:absolute');
+      expect(enlaces[0].className).toContain('after:inset-0');
+      expect(card.className).toContain('relative');
+      expect(card.className).toContain('hover:border-borde-interactivo');
+      expect(card.className).toContain('focus-within:border-borde-interactivo');
+      expect(enlaces[1].className).toContain('relative');
+      expect(enlaces[1].className).toContain('z-10');
+    });
+
+    it('el enlace del pedido lleva al pedido y no al detalle de la devolución', async function () {
+      const usuario = userEvent.setup();
+      const enrutador = renderizarComo(ENCARGADA, '/devoluciones?estado=aprobada');
+      const card = await screen.findByRole('listitem', { name: 'Devolución #31' });
+
+      await usuario.click(within(card).getByRole('link', { name: 'Pedido #15' }));
+
+      expect(enrutador.state.location.pathname).toBe('/pedidos/15');
+      expect(obtenerSimulado).not.toHaveBeenCalled();
+    });
+
+    it('con el teclado, el enlace principal de la card abre el detalle', async function () {
+      const usuario = userEvent.setup();
+      const enrutador = renderizarComo(ENCARGADA, '/devoluciones');
+      const card = await screen.findByRole('listitem', { name: 'Devolución #31' });
+      const principal = within(card).getByRole('link', { name: 'Ver devolución #31' });
+
+      principal.focus();
+      await usuario.keyboard('{Enter}');
+
+      expect(enrutador.state.location.pathname).toBe('/devoluciones/31');
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Devolución #31' }),
+      ).toBeInTheDocument();
+    });
+  });
+
   describe('fotos', function () {
     it('muestra cada foto en orden y la abre en una pestaña nueva', async function () {
       renderizarComo(ENCARGADA, '/devoluciones/31');

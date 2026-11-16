@@ -4,7 +4,7 @@ import {
   type ResumenDevolucion,
 } from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, X } from 'lucide-react';
+import { ChevronRight, Plus, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { clavesVentas, listarDevoluciones } from '../../api/ventas';
@@ -58,10 +58,10 @@ function describirFotos(fotos: number): string {
 
 function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return (
-    <>
-      <dt className="text-texto-suave">{etiqueta}</dt>
-      <dd className="text-right break-words text-texto">{children}</dd>
-    </>
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <dt className="text-cuerpo-pequeno text-texto-suave">{etiqueta}</dt>
+      <dd className="break-words text-cuerpo text-texto">{children}</dd>
+    </div>
   );
 }
 
@@ -77,28 +77,39 @@ function TarjetaDevolucion({ devolucion, enlazarPedido, busqueda }: PropiedadesT
   return (
     <li
       aria-label={`Devolución #${devolucion.id}`}
-      className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
+      className="relative flex flex-col gap-4 rounded-lg border border-borde bg-superficie p-4 transition-colors hover:border-borde-interactivo focus-within:border-borde-interactivo"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-cuerpo-destacado font-semibold text-texto">
-          <Link
-            to={rutaDevolucion(devolucion.id, busqueda)}
-            aria-label={`Ver devolución #${devolucion.id}`}
-            className="inline-flex min-h-12 items-center text-primario hover:underline"
-          >
-            Devolución #{devolucion.id}
-          </Link>
-        </h2>
-        <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+      <div className="flex items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-subtitulo font-semibold text-texto">
+              <Link
+                to={rutaDevolucion(devolucion.id, busqueda)}
+                aria-label={`Ver devolución #${devolucion.id}`}
+                className="after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foco"
+              >
+                Devolución #{devolucion.id}
+              </Link>
+            </h2>
+            <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+          </div>
+          <p className="break-words text-cuerpo-destacado font-medium text-texto">
+            {describirProducto(devolucion.linea)}
+          </p>
+        </div>
+        <ChevronRight
+          size={TAMANO_ICONO.control}
+          className="mt-1 shrink-0 text-texto-suave"
+          aria-hidden="true"
+        />
       </div>
-      <p className="break-words text-texto">{describirProducto(devolucion.linea)}</p>
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-cuerpo-pequeno">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
         <Dato etiqueta="Fecha">{formatearFecha(devolucion.fecha)}</Dato>
         <Dato etiqueta="Pedido">
           {enlazarPedido ? (
             <Link
               to={rutaPedido(devolucion.pedido.numero)}
-              className="font-medium text-primario underline"
+              className="relative z-10 inline-flex min-h-12 items-center font-medium text-primario underline"
             >
               {pedido}
             </Link>
@@ -113,12 +124,14 @@ function TarjetaDevolucion({ devolucion, enlazarPedido, busqueda }: PropiedadesT
         <Dato etiqueta="Crédito">{formatearPesos(devolucion.montoCredito)}</Dato>
         <Dato etiqueta="Fotos">{describirFotos(devolucion.fotos)}</Dato>
       </dl>
-      <div className="flex flex-col gap-1 text-cuerpo-pequeno">
-        <span className="text-texto-suave">Motivo</span>
-        <p className="break-words whitespace-pre-line text-texto">{devolucion.motivo}</p>
+      <div className="flex flex-col gap-0.5">
+        <span className="text-cuerpo-pequeno text-texto-suave">Motivo</span>
+        <p className="break-words whitespace-pre-line text-cuerpo text-texto">
+          {devolucion.motivo}
+        </p>
       </div>
       {devolucion.resolucion && (
-        <p className="text-cuerpo-pequeno text-texto-suave">
+        <p className="border-t border-borde pt-3 text-cuerpo-pequeno text-texto-suave">
           {`${estado.etiqueta} por ${devolucion.resolucion.usuario.nombre} el ${formatearFechaHora(
             devolucion.resolucion.fecha,
           )}`}
