@@ -30,11 +30,12 @@ export const MENSAJE_ASIGNACION_NO_EMPACADO =
   'Solo se puede asignar repartidor a pedidos empacados';
 export const MENSAJE_REPARTIDOR_NO_ELEGIBLE =
   'El usuario elegido no está activo o no puede hacer entregas';
-export const MENSAJE_SIN_ACEPTAR = 'Debes aceptar el pedido antes de iniciar el reparto';
+export const MENSAJE_SIN_ASIGNAR =
+  'Este pedido aún no tiene repartidor; debe asignarse uno antes de iniciar el reparto';
 export const MENSAJE_ASIGNADO_A_OTRO = 'Este pedido está asignado a otro repartidor';
 export const MENSAJE_NO_INICIABLE = 'Solo se puede iniciar el reparto de pedidos empacados';
 export const MENSAJE_SIN_REPARTIDOR =
-  'Este pedido no tiene repartidor; debe aceptarse e iniciar el reparto antes de entregarlo';
+  'Este pedido no tiene repartidor; debe asignarse uno e iniciar el reparto antes de entregarlo';
 export const MENSAJE_NO_ENTREGABLE = 'Solo se pueden entregar pedidos en reparto';
 const MAXIMO_NUMERO = 2147483647;
 
@@ -161,7 +162,7 @@ export class EntregasService {
       }
       const actual = await repositorio.buscarAsignacion(tx, bloqueado.id);
       if (actual.distribuidorId === null) {
-        throw new ConflictException(MENSAJE_SIN_ACEPTAR);
+        throw new ConflictException(MENSAJE_SIN_ASIGNAR);
       }
       if (actual.distribuidorId !== usuarioId) {
         throw new ConflictException(MENSAJE_ASIGNADO_A_OTRO);

@@ -538,7 +538,8 @@ describe('Consulta de entregas (e2e)', function () {
   });
 
   describe('iniciar', function () {
-    const MENSAJE_SIN_ACEPTAR = 'Debes aceptar el pedido antes de iniciar el reparto';
+    const MENSAJE_SIN_ASIGNAR =
+      'Este pedido aún no tiene repartidor; debe asignarse uno antes de iniciar el reparto';
     const MENSAJE_OTRO = 'Este pedido está asignado a otro repartidor';
     const MENSAJE_NO_INICIABLE = 'Solo se puede iniciar el reparto de pedidos empacados';
 
@@ -619,13 +620,13 @@ describe('Consulta de entregas (e2e)', function () {
       expect(await leer(pedido.id)).toEqual(antes);
     });
 
-    it('un pedido sin repartidor responde 409 y pide aceptarlo primero', async function () {
+    it('un pedido sin repartidor responde 409 y pide asignarle uno primero', async function () {
       const pedido = await crearPedido({ estado: 'empacado' });
       const antes = await leer(pedido.id);
 
       const respuesta = await iniciar(pedido.numero).expect(409);
 
-      expect(mensaje(respuesta)).toBe(MENSAJE_SIN_ACEPTAR);
+      expect(mensaje(respuesta)).toBe(MENSAJE_SIN_ASIGNAR);
       expect(await leer(pedido.id)).toEqual(antes);
     });
 
@@ -765,7 +766,7 @@ describe('Consulta de entregas (e2e)', function () {
 
   describe('entregar', function () {
     const MENSAJE_SIN_REPARTIDOR =
-      'Este pedido no tiene repartidor; debe aceptarse e iniciar el reparto antes de entregarlo';
+      'Este pedido no tiene repartidor; debe asignarse uno e iniciar el reparto antes de entregarlo';
     const MENSAJE_OTRO = 'Este pedido está asignado a otro repartidor';
     const MENSAJE_NO_ENTREGABLE = 'Solo se pueden entregar pedidos en reparto';
 
