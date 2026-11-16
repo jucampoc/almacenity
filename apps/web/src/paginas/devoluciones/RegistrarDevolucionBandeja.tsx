@@ -1,19 +1,30 @@
 import type { PedidoParaDevolucion } from '@almacenity/tipos';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { clavesVentas, obtenerPedidoParaDevolucion } from '../../api/ventas';
+import {
+  buscarPedidosParaDevolucion,
+  clavesVentas,
+  obtenerPedidoParaDevolucion,
+} from '../../api/ventas';
 import { nombreLineaCarrito } from '../../carrito/lineas';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
+import {
+  CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_SECUNDARIO,
+} from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
+import { ESPERA_BUSQUEDA_MS } from '../../pedidos/lineasPedido';
 import { formatearFecha } from '../../utilidades/fechas';
+import { useValorDiferido } from '../../utilidades/useValorDiferido';
 import { RegistroDevolucion } from '../pedidos/RegistroDevolucion';
 
 const PATRON_NUMERO = /^#?\s*(\d+)$/;
 const MAXIMO_NUMERO = 2147483647;
 const MENSAJE_NUMERO_INVALIDO = 'Escribe un número de pedido válido';
+const MENSAJE_CAMPO_VACIO = 'Escribe un número de pedido o el nombre del cliente';
+const PATRON_LETRA = /\p{L}/u;
 
 function leerNumero(texto: string): number | null {
   const coincidencia = PATRON_NUMERO.exec(texto.trim());
@@ -81,10 +92,109 @@ function LineasPedido({ pedido }: { pedido: PedidoParaDevolucion }) {
   );
 }
 
+interface PropiedadesResultados {
+  busqueda: string;
+  alElegir: (numero: number) => void;
+}
+
+function ResultadosPedidos({ busqueda, alElegir }: PropiedadesResultados) {
+  const consulta = useInfiniteQuery({
+    queryKey: clavesVentas.pedidosParaDevolucion({ busqueda }),
+    queryFn: function ({ pageParam }) {
+      return buscarPedidosParaDevolucion({ busqueda, pagina: pageParam });
+    },
+    initialPageParam: 1,
+    getNextPageParam: function (ultima) {
+      return ultima.pagina < ultima.totalPaginas ? ultima.pagina + 1 : undefined;
+    },
+  });
+  const pedidos = (consulta.data?.pages ?? []).flatMap(function (pagina) {
+    return pagina.pedidos;
+  });
+
+  if (consulta.isPending) {
+    return (
+      <p role="status" className="text-cuerpo-pequeno text-texto-suave">
+        Buscando pedidos…
+      </p>
+    );
+  }
+  if (consulta.isError && pedidos.length === 0) {
+    return (
+      <MensajeError
+        error={consulta.error}
+        alReintentar={function () {
+          void consulta.refetch();
+        }}
+      />
+    );
+  }
+  if (pedidos.length === 0) {
+    return (
+      <p className="text-cuerpo-pequeno text-texto-suave">
+        Ningún pedido entregado coincide con ese cliente
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <ul aria-label="Pedidos encontrados" className="flex flex-col gap-2">
+        {pedidos.map(function (pedido) {
+          return (
+            <li key={pedido.numero}>
+              <button
+                type="button"
+                aria-label={`Elegir pedido #${pedido.numero} de ${pedido.cliente.nombre}`}
+                onClick={function () {
+                  alElegir(pedido.numero);
+                }}
+                className="flex min-h-12 w-full flex-col items-start gap-1 rounded-md border border-borde bg-superficie px-3 py-2 text-left hover:border-borde-interactivo"
+              >
+                <span className="font-semibold text-texto">Pedido #{pedido.numero}</span>
+                <span className="break-words text-cuerpo-pequeno text-texto">
+                  {pedido.cliente.nombre}
+                </span>
+                {pedido.fechaEntrega && (
+                  <span className="text-cuerpo-pequeno text-texto-suave">
+                    Entregado el {formatearFecha(pedido.fechaEntrega)}
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {consulta.isFetchNextPageError ? (
+        <MensajeError
+          error={consulta.error}
+          alReintentar={function () {
+            void consulta.fetchNextPage();
+          }}
+        />
+      ) : (
+        consulta.hasNextPage && (
+          <button
+            type="button"
+            disabled={consulta.isFetchingNextPage}
+            onClick={function () {
+              void consulta.fetchNextPage();
+            }}
+            className={`${CLASES_BOTON_SECUNDARIO} self-start`}
+          >
+            {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más pedidos'}
+          </button>
+        )
+      )}
+    </div>
+  );
+}
+
 export function RegistrarDevolucionBandeja() {
   const [texto, asignarTexto] = useState('');
   const [error, asignarError] = useState('');
   const [numero, asignarNumero] = useState<number | null>(null);
+  const busquedaCliente = PATRON_LETRA.test(texto) ? texto.trim() : '';
+  const busquedaDiferida = useValorDiferido(busquedaCliente, ESPERA_BUSQUEDA_MS);
 
   const consulta = useQuery({
     queryKey: clavesVentas.pedidoParaDevolucion(numero ?? 0),
@@ -94,19 +204,30 @@ export function RegistrarDevolucionBandeja() {
     enabled: numero !== null,
   });
 
+  function elegir(elegido: number) {
+    asignarError('');
+    if (elegido === numero) {
+      void consulta.refetch();
+      return;
+    }
+    asignarNumero(elegido);
+  }
+
   function buscar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (busquedaCliente !== '') {
+      return;
+    }
+    if (texto.trim() === '') {
+      asignarError(MENSAJE_CAMPO_VACIO);
+      return;
+    }
     const leido = leerNumero(texto);
     if (leido === null) {
       asignarError(MENSAJE_NUMERO_INVALIDO);
       return;
     }
-    asignarError('');
-    if (leido === numero) {
-      void consulta.refetch();
-      return;
-    }
-    asignarNumero(leido);
+    elegir(leido);
   }
 
   let resultado = null;
@@ -129,6 +250,8 @@ export function RegistrarDevolucionBandeja() {
     } else {
       resultado = <LineasPedido pedido={consulta.data} />;
     }
+  } else if (busquedaCliente !== '' && busquedaDiferida !== '') {
+    resultado = <ResultadosPedidos busqueda={busquedaDiferida} alElegir={elegir} />;
   }
 
   return (
@@ -144,14 +267,17 @@ export function RegistrarDevolucionBandeja() {
       >
         <CampoTexto
           id="devolucion-numero-pedido"
-          etiqueta="Número de pedido"
-          inputMode="numeric"
+          etiqueta="Número de pedido o cliente"
           autoComplete="off"
-          placeholder="Por ejemplo 15"
+          maxLength={100}
+          placeholder="Por ejemplo 15 o Tienda La Esquina"
+          ayuda="Escribe el número y pulsa Buscar pedido, o parte del nombre del cliente"
           error={error}
           value={texto}
           onChange={function (evento) {
             asignarTexto(evento.target.value);
+            asignarError('');
+            asignarNumero(null);
           }}
         />
         <button type="submit" className={`${CLASES_BOTON_PRINCIPAL} self-start`}>

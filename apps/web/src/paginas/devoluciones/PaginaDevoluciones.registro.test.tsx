@@ -2,11 +2,18 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type { DetalleDevolucion, PedidoParaDevolucion, UsuarioSesion } from '@almacenity/tipos';
+import type {
+  DetalleDevolucion,
+  OpcionPedidoDevolucion,
+  PaginaPedidosParaDevolucion,
+  PedidoParaDevolucion,
+  UsuarioSesion,
+} from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { obtenerResumenAlertas } from '../../api/inventario';
 import {
   clavesVentas,
+  buscarPedidosParaDevolucion,
   listarDevoluciones,
   obtenerPedidoParaDevolucion,
   registrarDevolucion,
@@ -22,6 +29,7 @@ vi.mock('../../api/ventas', async function (importarOriginal) {
     ...original,
     listarDevoluciones: vi.fn(),
     obtenerPedidoParaDevolucion: vi.fn(),
+    buscarPedidosParaDevolucion: vi.fn(),
     registrarDevolucion: vi.fn(),
   };
 });
@@ -33,6 +41,7 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
 
 const listarSimulado = vi.mocked(listarDevoluciones);
 const buscarSimulado = vi.mocked(obtenerPedidoParaDevolucion);
+const buscarClientesSimulado = vi.mocked(buscarPedidosParaDevolucion);
 const registrarSimulado = vi.mocked(registrarDevolucion);
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 
@@ -122,7 +131,7 @@ async function abrirPanel(usuario: ReturnType<typeof userEvent.setup>) {
 
 async function buscarPedido(usuario: ReturnType<typeof userEvent.setup>, texto: string) {
   const zona = await abrirPanel(usuario);
-  await usuario.type(within(zona).getByLabelText('Número de pedido'), texto);
+  await usuario.type(within(zona).getByLabelText('Número de pedido o cliente'), texto);
   await usuario.click(within(zona).getByRole('button', { name: 'Buscar pedido' }));
   return zona;
 }
@@ -159,6 +168,7 @@ describe('PaginaDevoluciones: registrar devolución', function () {
   beforeEach(function () {
     listarSimulado.mockReset();
     buscarSimulado.mockReset();
+    buscarClientesSimulado.mockReset();
     registrarSimulado.mockReset();
     listarSimulado.mockResolvedValue({
       devoluciones: [],
@@ -191,22 +201,29 @@ describe('PaginaDevoluciones: registrar devolución', function () {
       expect(within(linea(TOALLA)).queryByRole('button')).not.toBeInTheDocument();
     });
 
-    it.each(['abc', '0', '1.5', ''])(
-      'el número "%s" no es válido y no consulta',
-      async function (texto) {
-        const usuario = userEvent.setup();
-        renderizar();
-        const zona = await abrirPanel(usuario);
+    it.each([
+      ['0', 'Escribe un número de pedido válido'],
+      ['1.5', 'Escribe un número de pedido válido'],
+      ['#', 'Escribe un número de pedido válido'],
+      ['', 'Escribe un número de pedido o el nombre del cliente'],
+      ['   ', 'Escribe un número de pedido o el nombre del cliente'],
+    ])('con "%s" indica el error y no consulta', async function (texto, mensajeEsperado) {
+      const usuario = userEvent.setup();
+      renderizar();
+      const zona = await abrirPanel(usuario);
 
-        if (texto) {
-          await usuario.type(within(zona).getByLabelText('Número de pedido'), texto);
-        }
-        await usuario.click(within(zona).getByRole('button', { name: 'Buscar pedido' }));
+      if (texto) {
+        await usuario.type(within(zona).getByLabelText('Número de pedido o cliente'), texto);
+      }
+      await usuario.click(within(zona).getByRole('button', { name: 'Buscar pedido' }));
+      await new Promise(function (resolver) {
+        setTimeout(resolver, 400);
+      });
 
-        expect(within(zona).getByText('Escribe un número de pedido válido')).toBeInTheDocument();
-        expect(buscarSimulado).not.toHaveBeenCalled();
-      },
-    );
+      expect(within(zona).getByText(mensajeEsperado)).toBeInTheDocument();
+      expect(buscarSimulado).not.toHaveBeenCalled();
+      expect(buscarClientesSimulado).not.toHaveBeenCalled();
+    });
 
     it.each([
       [404, 'El pedido no existe'],
@@ -321,6 +338,186 @@ describe('PaginaDevoluciones: registrar devolución', function () {
       expect(clienteConsultas.getQueryData(clavesVentas.pedidoParaDevolucion(15))).toEqual(
         crearPedido(0),
       );
+    });
+  });
+
+  describe('búsqueda por cliente', function () {
+    function opcion(numero: number, nombre = 'Tienda La Esquina'): OpcionPedidoDevolucion {
+      return { numero, fechaEntrega: '2026-11-03T15:00:00.000Z', cliente: { id: 4, nombre } };
+    }
+
+    function paginaOpciones(
+      pedidos: OpcionPedidoDevolucion[],
+      cambios: Partial<PaginaPedidosParaDevolucion> = {},
+    ): PaginaPedidosParaDevolucion {
+      return {
+        pedidos,
+        total: pedidos.length,
+        pagina: 1,
+        porPagina: 20,
+        totalPaginas: pedidos.length > 0 ? 1 : 0,
+        ...cambios,
+      };
+    }
+
+    async function escribir(usuario: ReturnType<typeof userEvent.setup>, texto: string) {
+      const zona = await abrirPanel(usuario);
+      await usuario.type(within(zona).getByLabelText('Número de pedido o cliente'), texto);
+      return zona;
+    }
+
+    function esperar(ms: number) {
+      return new Promise(function (resolver) {
+        setTimeout(resolver, ms);
+      });
+    }
+
+    beforeEach(function () {
+      buscarClientesSimulado.mockResolvedValue(
+        paginaOpciones([opcion(15), opcion(9, 'Tienda La Esquina Sur')]),
+      );
+    });
+
+    it('con letras busca por cliente tras una espera y una sola vez, sin pulsar el botón', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+
+      await escribir(usuario, '  esquina  ');
+
+      expect(buscarClientesSimulado).not.toHaveBeenCalled();
+      const lista = await screen.findByRole('list', { name: 'Pedidos encontrados' });
+      expect(buscarClientesSimulado).toHaveBeenCalledTimes(1);
+      expect(buscarClientesSimulado).toHaveBeenCalledWith({ busqueda: 'esquina', pagina: 1 });
+      expect(buscarSimulado).not.toHaveBeenCalled();
+      expect(
+        within(lista)
+          .getAllByRole('button')
+          .map(function (boton) {
+            return boton.getAttribute('aria-label');
+          }),
+      ).toEqual([
+        'Elegir pedido #15 de Tienda La Esquina',
+        'Elegir pedido #9 de Tienda La Esquina Sur',
+      ]);
+    });
+
+    it('con un número no busca por cliente y solo consulta al pulsar Buscar pedido', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      const zona = await escribir(usuario, '#15');
+      await esperar(400);
+
+      expect(buscarClientesSimulado).not.toHaveBeenCalled();
+      expect(buscarSimulado).not.toHaveBeenCalled();
+
+      await usuario.click(within(zona).getByRole('button', { name: 'Buscar pedido' }));
+
+      expect(await screen.findByRole('region', { name: 'Pedido #15' })).toBeInTheDocument();
+      expect(buscarSimulado).toHaveBeenCalledWith(15);
+      expect(buscarClientesSimulado).not.toHaveBeenCalled();
+    });
+
+    it('con letras, Buscar pedido no muestra error de número', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      const zona = await escribir(usuario, 'esquina');
+
+      await usuario.click(within(zona).getByRole('button', { name: 'Buscar pedido' }));
+
+      expect(
+        within(zona).queryByText('Escribe un número de pedido válido'),
+      ).not.toBeInTheDocument();
+      expect(await screen.findByRole('list', { name: 'Pedidos encontrados' })).toBeInTheDocument();
+      expect(buscarSimulado).not.toHaveBeenCalled();
+    });
+
+    it('sin coincidencias lo indica', async function () {
+      const usuario = userEvent.setup();
+      buscarClientesSimulado.mockResolvedValue(paginaOpciones([]));
+      renderizar();
+
+      await escribir(usuario, 'xyz');
+
+      expect(
+        await screen.findByText('Ningún pedido entregado coincide con ese cliente'),
+      ).toBeInTheDocument();
+    });
+
+    it('elegir un pedido carga sus líneas y continúa el registro', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      await escribir(usuario, 'esquina');
+
+      await usuario.click(
+        await screen.findByRole('button', { name: 'Elegir pedido #15 de Tienda La Esquina' }),
+      );
+
+      expect(await screen.findByRole('region', { name: 'Pedido #15' })).toBeInTheDocument();
+      expect(buscarSimulado).toHaveBeenCalledWith(15);
+      expect(screen.queryByRole('list', { name: 'Pedidos encontrados' })).not.toBeInTheDocument();
+      const form = await abrirFormulario(usuario);
+      await llenar(usuario, form, '1', 'Mango quebrado');
+      await usuario.click(within(form).getByRole('button', { name: 'Registrar devolución' }));
+
+      expect(await screen.findByRole('link', { name: 'Ver devolución #41' })).toBeInTheDocument();
+      expect(registrarSimulado).toHaveBeenCalledWith(15, {
+        pedidoDetalleId: 900,
+        cantidad: 1,
+        motivo: 'Mango quebrado',
+      });
+    });
+
+    it('editar el campo después de elegir vuelve a mostrar los resultados', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      const zona = await escribir(usuario, 'esquina');
+      await usuario.click(
+        await screen.findByRole('button', { name: 'Elegir pedido #15 de Tienda La Esquina' }),
+      );
+      await screen.findByRole('region', { name: 'Pedido #15' });
+
+      await usuario.type(within(zona).getByLabelText('Número de pedido o cliente'), ' sur');
+
+      expect(screen.queryByRole('region', { name: 'Pedido #15' })).not.toBeInTheDocument();
+      await waitFor(function () {
+        expect(buscarClientesSimulado).toHaveBeenLastCalledWith({
+          busqueda: 'esquina sur',
+          pagina: 1,
+        });
+      });
+      expect(await screen.findByRole('list', { name: 'Pedidos encontrados' })).toBeInTheDocument();
+    });
+
+    it('"Cargar más pedidos" trae la siguiente página conservando la búsqueda', async function () {
+      const usuario = userEvent.setup();
+      buscarClientesSimulado.mockImplementation(function (filtro) {
+        return Promise.resolve(
+          filtro.pagina === 2
+            ? paginaOpciones([opcion(7)], { pagina: 2, total: 2, porPagina: 1, totalPaginas: 2 })
+            : paginaOpciones([opcion(15)], { total: 2, porPagina: 1, totalPaginas: 2 }),
+        );
+      });
+      renderizar();
+      await escribir(usuario, 'esquina');
+      await screen.findByRole('list', { name: 'Pedidos encontrados' });
+
+      await usuario.click(screen.getByRole('button', { name: 'Cargar más pedidos' }));
+
+      expect(
+        await screen.findByRole('button', { name: 'Elegir pedido #7 de Tienda La Esquina' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Elegir pedido #15 de Tienda La Esquina' }),
+      ).toBeInTheDocument();
+      expect(
+        buscarClientesSimulado.mock.calls.map(function (llamada) {
+          return llamada[0];
+        }),
+      ).toEqual([
+        { busqueda: 'esquina', pagina: 1 },
+        { busqueda: 'esquina', pagina: 2 },
+      ]);
+      expect(screen.queryByRole('button', { name: 'Cargar más pedidos' })).not.toBeInTheDocument();
     });
   });
 });
