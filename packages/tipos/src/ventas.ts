@@ -351,7 +351,6 @@ export interface PedidoEntrega {
 }
 
 export interface TableroEntregas {
-  disponibles: PedidoEntrega[];
   asignadas: PedidoEntrega[];
 }
 

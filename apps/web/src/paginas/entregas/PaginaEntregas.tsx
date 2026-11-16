@@ -216,15 +216,6 @@ export function PaginaEntregas() {
           alCompletar={alCompletar}
           alFallar={alFallar}
         />
-        <GrupoEntregas
-          id="titulo-disponibles"
-          titulo="Disponibles"
-          vacio="No hay pedidos disponibles para repartir"
-          pedidos={consulta.data.disponibles}
-          propio={false}
-          alCompletar={alCompletar}
-          alFallar={alFallar}
-        />
       </>
     );
   }

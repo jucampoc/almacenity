@@ -53,18 +53,13 @@ function crearPedido(numero: number, estado: PedidoEntrega['estado']): PedidoEnt
 
 const EMPACADO_PROPIO = crearPedido(15, 'empacado');
 const EN_REPARTO = crearPedido(16, 'en_reparto');
-const LIBRE = crearPedido(22, 'empacado');
 
 function tablero(cambios: Partial<TableroEntregas> = {}): TableroEntregas {
-  return { asignadas: [EMPACADO_PROPIO, EN_REPARTO], disponibles: [LIBRE], ...cambios };
+  return { asignadas: [EMPACADO_PROPIO, EN_REPARTO], ...cambios };
 }
 
 function tarjeta(numero: number) {
   return screen.getByRole('listitem', { name: `Pedido #${numero}` });
-}
-
-function grupo(nombre: 'Mis entregas' | 'Disponibles') {
-  return screen.getByRole('region', { name: new RegExp(`^${nombre}`) });
 }
 
 function pendiente<T>() {
@@ -130,11 +125,9 @@ describe('PaginaEntregas: acciones', function () {
     vi.restoreAllMocks();
   });
 
-  it('ofrece la acción que corresponde a cada pedido según su grupo y estado', async function () {
+  it('ofrece la acción que corresponde a cada pedido según su estado', async function () {
     await abrir();
 
-    expect(within(tarjeta(22)).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(tarjeta(22)).getAllByRole('link')).toHaveLength(2);
     expect(
       within(tarjeta(15))
         .getAllByRole('button')
@@ -151,10 +144,10 @@ describe('PaginaEntregas: acciones', function () {
   });
 
   describe('éxito', function () {
-    it('los pedidos disponibles no ofrecen autoasignarse', async function () {
+    it('no ofrece autoasignarse ni muestra pedidos disponibles', async function () {
       await abrir();
 
-      expect(within(grupo('Disponibles')).queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: /^Disponibles/ })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Aceptar/ })).not.toBeInTheDocument();
       expect(screen.getByRole('main')).not.toHaveTextContent(/Aceptar/);
     });

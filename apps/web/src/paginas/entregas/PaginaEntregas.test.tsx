@@ -103,10 +103,10 @@ const LIBRE = crearPedido({
 });
 
 function tablero(cambios: Partial<TableroEntregas> = {}): TableroEntregas {
-  return { disponibles: [LIBRE], asignadas: [PROPIO], ...cambios };
+  return { asignadas: [PROPIO, LIBRE], ...cambios };
 }
 
-function grupo(nombre: 'Mis entregas' | 'Disponibles') {
+function grupo(nombre: 'Mis entregas') {
   return screen.getByRole('region', { name: new RegExp(`^${nombre}`) });
 }
 
@@ -128,24 +128,19 @@ describe('PaginaEntregas', function () {
   });
 
   describe('datos', function () {
-    it('separa mis entregas de las disponibles, con su conteo', async function () {
+    it('muestra solo mis entregas asignadas, con su conteo y sin sección de disponibles', async function () {
       await abrir();
       await screen.findByRole('list', { name: 'Mis entregas' });
 
-      expect(grupo('Mis entregas')).toHaveAccessibleName('Mis entregas (1)');
-      expect(grupo('Disponibles')).toHaveAccessibleName('Disponibles (1)');
+      expect(grupo('Mis entregas')).toHaveAccessibleName('Mis entregas (2)');
       expect(
         within(grupo('Mis entregas')).getByRole('listitem', { name: 'Pedido #15' }),
       ).toBeInTheDocument();
       expect(
-        within(grupo('Mis entregas')).queryByRole('listitem', { name: 'Pedido #22' }),
-      ).not.toBeInTheDocument();
-      expect(
-        within(grupo('Disponibles')).getByRole('listitem', { name: 'Pedido #22' }),
+        within(grupo('Mis entregas')).getByRole('listitem', { name: 'Pedido #22' }),
       ).toBeInTheDocument();
-      expect(
-        within(grupo('Disponibles')).queryByRole('listitem', { name: 'Pedido #15' }),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: /^Disponibles/ })).not.toBeInTheDocument();
+      expect(screen.getAllByRole('region')).toHaveLength(1);
       expect(obtenerSimulado).toHaveBeenCalledTimes(1);
     });
 
@@ -221,42 +216,16 @@ describe('PaginaEntregas', function () {
       expect(obtenerSimulado).toHaveBeenCalledTimes(2);
     });
 
-    it.each([
-      [
-        'sin entregas asignadas',
-        'asignadas',
-        'No tienes entregas asignadas',
-        'Mis entregas',
-        'Disponibles',
-      ],
-      [
-        'sin pedidos disponibles',
-        'disponibles',
-        'No hay pedidos disponibles para repartir',
-        'Disponibles',
-        'Mis entregas',
-      ],
-    ] as const)(
-      '%s muestra el vacío solo en su lista',
-      async function (_caso, listaVacia, mensaje, vacio, lleno) {
-        obtenerSimulado.mockResolvedValue(tablero({ [listaVacia]: [] }));
-        await abrir();
-        await screen.findByRole('region', { name: new RegExp(`^${lleno}`) });
-
-        expect(within(grupo(vacio)).getByText(mensaje)).toBeInTheDocument();
-        expect(grupo(vacio)).toHaveAccessibleName(`${vacio} (0)`);
-        expect(within(grupo(vacio)).queryByRole('list')).not.toBeInTheDocument();
-        expect(within(grupo(lleno)).getByRole('list', { name: lleno })).toBeInTheDocument();
-        expect(screen.getAllByText(mensaje)).toHaveLength(1);
-      },
-    );
-
-    it('sin ninguna entrega muestra ambos vacíos', async function () {
-      obtenerSimulado.mockResolvedValue({ disponibles: [], asignadas: [] });
+    it('sin entregas asignadas muestra el vacío y ninguna sección de disponibles', async function () {
+      obtenerSimulado.mockResolvedValue({ asignadas: [] });
       await abrir();
 
       expect(await screen.findByText('No tienes entregas asignadas')).toBeInTheDocument();
-      expect(screen.getByText('No hay pedidos disponibles para repartir')).toBeInTheDocument();
+      expect(grupo('Mis entregas')).toHaveAccessibleName('Mis entregas (0)');
+      expect(within(grupo('Mis entregas')).queryByRole('list')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('No hay pedidos disponibles para repartir'),
+      ).not.toBeInTheDocument();
     });
   });
 

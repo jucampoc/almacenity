@@ -230,7 +230,7 @@ describe('mis pedidos', function () {
   });
 
   it('obtenerTableroEntregas consulta la ruta de entregas y devuelve el tablero', async function () {
-    const tablero = { disponibles: [], asignadas: [] };
+    const tablero = { asignadas: [] };
     vi.mocked(solicitar).mockResolvedValueOnce(tablero);
 
     const resultado = await obtenerTableroEntregas();

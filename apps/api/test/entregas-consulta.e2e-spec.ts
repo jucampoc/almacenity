@@ -9,6 +9,7 @@ import type {
   Permiso,
   RespuestaInicioSesion,
   Rol,
+  TableroDespacho,
   TableroEntregas,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
@@ -230,8 +231,8 @@ describe('Consulta de entregas (e2e)', function () {
     });
   });
 
-  describe('separación entre disponibles y asignadas', function () {
-    it('disponibles son los empacados sin distribuidor y asignadas los del usuario en empacado o en reparto', async function () {
+  describe('solo pedidos asignados al repartidor', function () {
+    it('devuelve únicamente los pedidos del usuario en empacado o en reparto', async function () {
       const otro = await crearUsuarioPrueba('004', 'distribuidor');
       const libre = await crearPedido({ estado: 'empacado' });
       const propioEmpacado = await crearPedido({
@@ -255,12 +256,11 @@ describe('Consulta de entregas (e2e)', function () {
       const mio = await tablero(tokenDistribuidor);
       const delOtro = await tablero(otro.token);
 
-      expect(numeros(mio.disponibles, todos)).toEqual([libre.numero]);
+      expect(Object.keys(mio)).toEqual(['asignadas']);
       expect(numeros(mio.asignadas, todos)).toEqual([
         propioEmpacado.numero,
         propioEnReparto.numero,
       ]);
-      expect(numeros(delOtro.disponibles, todos)).toEqual([libre.numero]);
       expect(numeros(delOtro.asignadas, todos)).toEqual(
         [ajenoEmpacado.numero, ajenoEnReparto.numero].sort(function (a, b) {
           return a - b;
@@ -268,25 +268,73 @@ describe('Consulta de entregas (e2e)', function () {
       );
     });
 
-    it('todas las disponibles cumplen el criterio y todas las asignadas son del usuario', async function () {
+    it('no incluye pedidos sin asignar ni datos de sus clientes', async function () {
+      const ajeno = await prisma.cliente.create({
+        data: {
+          nombre: 'Cliente sin asignar e2e',
+          telefono: `${PREFIJO_TELEFONO}9001`,
+          direccion: 'Calle Reservada 99 # 1-23',
+        },
+      });
+      const libre = await prisma.pedido.create({
+        data: {
+          clienteId: ajeno.id,
+          creadoPorId: idEncargada,
+          estado: 'empacado',
+          total: 22000,
+          nota: 'Indicación sin asignar',
+          detalles: {
+            create: [
+              {
+                varianteId: varianteAzul,
+                cantidad: 1,
+                precioUnitario: 22000,
+                costoUnitario: 14000,
+              },
+            ],
+          },
+        },
+      });
+      pedidos.add(libre.id);
+      try {
+        const propio = await crearPedido({ estado: 'en_reparto', distribuidorId: idDistribuidor });
+
+        const respuesta = await consultar(tokenDistribuidor).expect(200);
+        const resultado = respuesta.body as TableroEntregas;
+
+        expect(numeros(resultado.asignadas, [libre.numero, propio.numero])).toEqual([
+          propio.numero,
+        ]);
+        expect(respuesta.text).not.toContain('Cliente sin asignar e2e');
+        expect(respuesta.text).not.toContain(`${PREFIJO_TELEFONO}9001`);
+        expect(respuesta.text).not.toContain('Calle Reservada 99');
+        expect(respuesta.text).not.toContain('Indicación sin asignar');
+        expect(
+          resultado.asignadas.some(function (pedido) {
+            return pedido.cliente.id === ajeno.id;
+          }),
+        ).toBe(false);
+      } finally {
+        await prisma.pedidoDetalle.deleteMany({ where: { pedidoId: libre.id } });
+        await prisma.pedido.delete({ where: { id: libre.id } });
+        pedidos.delete(libre.id);
+        await prisma.cliente.delete({ where: { id: ajeno.id } });
+      }
+    });
+
+    it('sin pedidos asignados devuelve una lista vacía aunque haya empacados sin asignar', async function () {
+      const repartidor = await crearUsuarioPrueba('005', 'distribuidor');
+      await crearPedido({ estado: 'empacado' });
+
+      expect(await tablero(repartidor.token)).toEqual({ asignadas: [] });
+    });
+
+    it('todas las asignadas son del usuario y están en empacado o en reparto', async function () {
       await crearPedido({ estado: 'empacado' });
       await crearPedido({ estado: 'en_reparto', distribuidorId: idDistribuidor });
 
       const resultado = await tablero(tokenDistribuidor);
 
-      const disponibles = await prisma.pedido.findMany({
-        where: {
-          numero: {
-            in: resultado.disponibles.map(function (pedido) {
-              return pedido.numero;
-            }),
-          },
-        },
-      });
-      for (const pedido of disponibles) {
-        expect(pedido.estado).toBe('empacado');
-        expect(pedido.distribuidorId).toBeNull();
-      }
       const asignadas = await prisma.pedido.findMany({
         where: {
           numero: {
@@ -300,25 +348,41 @@ describe('Consulta de entregas (e2e)', function () {
         expect(pedido.distribuidorId).toBe(idDistribuidor);
         expect(['empacado', 'en_reparto']).toContain(pedido.estado);
       }
-      expect(disponibles).toHaveLength(resultado.disponibles.length);
       expect(asignadas).toHaveLength(resultado.asignadas.length);
     });
 
     it('ordena del más antiguo al más reciente', async function () {
       const reciente = await crearPedido({
         estado: 'empacado',
+        distribuidorId: idDistribuidor,
         creadoEn: new Date('2026-11-05T15:00:00.000Z'),
       });
       const antiguo = await crearPedido({
-        estado: 'empacado',
+        estado: 'en_reparto',
+        distribuidorId: idDistribuidor,
         creadoEn: new Date('2026-11-04T15:00:00.000Z'),
       });
 
       const resultado = await tablero();
 
-      expect(numeros(resultado.disponibles, [reciente.numero, antiguo.numero])).toEqual([
+      expect(numeros(resultado.asignadas, [reciente.numero, antiguo.numero])).toEqual([
         antiguo.numero,
         reciente.numero,
+      ]);
+    });
+
+    it('el despacho conserva los pedidos sin asignar que el repartidor ya no recibe', async function () {
+      const libre = await crearPedido({ estado: 'empacado' });
+
+      const resultado = await tablero(tokenDistribuidor);
+      const despacho = await request(app.getHttpServer())
+        .get(`${RUTA}/despacho`)
+        .set('Authorization', `Bearer ${tokenEncargada}`)
+        .expect(200);
+
+      expect(numeros(resultado.asignadas, [libre.numero])).toEqual([]);
+      expect(numeros((despacho.body as TableroDespacho).sinAsignar, [libre.numero])).toEqual([
+        libre.numero,
       ]);
     });
   });
@@ -333,24 +397,26 @@ describe('Consulta de entregas (e2e)', function () {
 
         const resultado = await tablero();
 
-        expect(numeros(resultado.disponibles, propios)).toEqual([]);
         expect(numeros(resultado.asignadas, propios)).toEqual([]);
       },
     );
 
-    it('un pedido en reparto sin distribuidor no aparece como disponible', async function () {
+    it('un pedido en reparto sin distribuidor no aparece', async function () {
       const enReparto = await crearPedido({ estado: 'en_reparto' });
 
       const resultado = await tablero();
 
-      expect(numeros(resultado.disponibles, [enReparto.numero])).toEqual([]);
       expect(numeros(resultado.asignadas, [enReparto.numero])).toEqual([]);
     });
   });
 
   describe('datos devueltos', function () {
     it('incluye número, estado, fecha, cliente con contacto, indicaciones y líneas', async function () {
-      const pedido = await crearPedido({ estado: 'empacado', nota: 'Llamar antes de llegar' });
+      const pedido = await crearPedido({
+        estado: 'empacado',
+        distribuidorId: idDistribuidor,
+        nota: 'Llamar antes de llegar',
+      });
       const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idCliente } });
       const simple = await prisma.variante.findUniqueOrThrow({
         where: { id: varianteSimple },
@@ -364,7 +430,7 @@ describe('Consulta de entregas (e2e)', function () {
       const resultado = await tablero();
 
       expect(
-        resultado.disponibles.find(function (actual) {
+        resultado.asignadas.find(function (actual) {
           return actual.numero === pedido.numero;
         }),
       ).toEqual({
@@ -401,7 +467,7 @@ describe('Consulta de entregas (e2e)', function () {
     });
 
     it('excluye precios, costos y totales', async function () {
-      await crearPedido({ estado: 'empacado' });
+      await crearPedido({ estado: 'empacado', distribuidorId: idDistribuidor });
       await crearPedido({ estado: 'en_reparto', distribuidorId: idDistribuidor });
 
       const respuesta = await consultar().expect(200);
@@ -410,9 +476,10 @@ describe('Consulta de entregas (e2e)', function () {
       expect(buscarClaves(respuesta.body, /precio|total|subtotal|credito|saldo/i)).toEqual([]);
       expect(respuesta.text).not.toContain(PRECIO);
       expect(respuesta.text).not.toContain(COSTO);
-      const { disponibles, asignadas } = respuesta.body as TableroEntregas;
-      expect(Object.keys(respuesta.body as object).sort()).toEqual(['asignadas', 'disponibles']);
-      for (const pedido of [...disponibles, ...asignadas]) {
+      const { asignadas } = respuesta.body as TableroEntregas;
+      expect(Object.keys(respuesta.body as object)).toEqual(['asignadas']);
+      expect(asignadas.length).toBeGreaterThanOrEqual(2);
+      for (const pedido of asignadas) {
         expect(Object.keys(pedido).sort()).toEqual([
           'cliente',
           'estado',
@@ -814,7 +881,6 @@ describe('Consulta de entregas (e2e)', function () {
       expect(clavesConCosto(respuesta.body)).toEqual([]);
       const resultado = await tablero();
       expect(numeros(resultado.asignadas, [pedido.numero])).toEqual([]);
-      expect(numeros(resultado.disponibles, [pedido.numero])).toEqual([]);
     });
 
     describe('inventario', function () {

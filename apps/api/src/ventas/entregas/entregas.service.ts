@@ -207,14 +207,8 @@ export class EntregasService {
   }
 
   async listar(usuarioId: number): Promise<TableroEntregas> {
-    const [disponibles, asignadas] = await Promise.all([
-      this.repositorio.listarDisponibles(),
-      this.repositorio.listarAsignadas(usuarioId),
-    ]);
-    return {
-      disponibles: disponibles.map(aPedidoEntrega),
-      asignadas: asignadas.map(aPedidoEntrega),
-    };
+    const asignadas = await this.repositorio.listarAsignadas(usuarioId);
+    return { asignadas: asignadas.map(aPedidoEntrega) };
   }
 
   async despacho(): Promise<TableroDespacho> {
