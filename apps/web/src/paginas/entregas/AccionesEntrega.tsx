@@ -1,33 +1,31 @@
 import type { PedidoEntrega } from '@almacenity/tipos';
 import { useMutation } from '@tanstack/react-query';
-import { CircleCheck, Hand, Truck } from 'lucide-react';
+import { CircleCheck, Truck } from 'lucide-react';
 import { useState } from 'react';
-import { aceptarEntrega, entregarPedido, iniciarEntrega } from '../../api/ventas';
+import { entregarPedido, iniciarEntrega } from '../../api/ventas';
 import {
   CLASES_BOTON_PRINCIPAL,
   CLASES_BOTON_SECUNDARIO,
 } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 
-export type AccionEntrega = 'aceptar' | 'iniciar' | 'entregar';
+export type AccionEntrega = 'iniciar' | 'entregar';
 
 const LLAMADAS: Record<AccionEntrega, (numero: number) => Promise<PedidoEntrega>> = {
-  aceptar: aceptarEntrega,
   iniciar: iniciarEntrega,
   entregar: entregarPedido,
 };
 
 const TEXTOS: Record<AccionEntrega, { boton: string; enviando: string }> = {
-  aceptar: { boton: 'Aceptar', enviando: 'Aceptando…' },
   iniciar: { boton: 'Iniciar reparto', enviando: 'Iniciando…' },
   entregar: { boton: 'Marcar entregado', enviando: 'Registrando entrega…' },
 };
 
-const ICONOS = { aceptar: Hand, iniciar: Truck, entregar: CircleCheck };
+const ICONOS = { iniciar: Truck, entregar: CircleCheck };
 
 function accionDisponible(pedido: PedidoEntrega, propio: boolean): AccionEntrega | null {
   if (!propio) {
-    return 'aceptar';
+    return null;
   }
   if (pedido.estado === 'empacado') {
     return 'iniciar';

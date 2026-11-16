@@ -1,6 +1,6 @@
 import { ErrorApi, solicitar } from './cliente';
 import {
-  aceptarEntrega,
+  asignarEntrega,
   cancelarMiPedido,
   cancelarPedido,
   buscarClientesFacturas,
@@ -22,6 +22,7 @@ import {
   empacarPedido,
   entregarPedido,
   iniciarEntrega,
+  obtenerDespachoEntregas,
   obtenerTableroEntregas,
   facturarPedido,
   listarFacturas,
@@ -239,8 +240,56 @@ describe('mis pedidos', function () {
     expect(resultado).toBe(tablero);
   });
 
+  it('obtenerDespachoEntregas consulta la ruta de despacho y devuelve el tablero', async function () {
+    const despacho = {
+      sinAsignar: [],
+      asignados: [],
+      repartidores: [{ id: 7, nombre: 'Distribuidor de prueba' }],
+    };
+    vi.mocked(solicitar).mockResolvedValueOnce(despacho);
+
+    const resultado = await obtenerDespachoEntregas();
+
+    expect(solicitar).toHaveBeenCalledTimes(1);
+    expect(solicitar).toHaveBeenCalledWith('/ventas/entregas/despacho');
+    expect(resultado).toBe(despacho);
+  });
+
   it.each([
-    ['aceptarEntrega', aceptarEntrega, 'aceptar'],
+    ['asigna un repartidor', 7],
+    ['reasigna a otro repartidor', 12],
+    ['quita la asignación con null', null],
+  ] as const)(
+    'asignarEntrega %s con un PATCH y devuelve el pedido',
+    async function (_caso, repartidorId) {
+      const pedido = {
+        numero: 15,
+        estado: 'empacado',
+        repartidor: repartidorId === null ? null : { id: repartidorId, nombre: 'Repartidor' },
+      };
+      vi.mocked(solicitar).mockResolvedValueOnce(pedido);
+
+      const resultado = await asignarEntrega(15, repartidorId);
+
+      expect(solicitar).toHaveBeenCalledTimes(1);
+      expect(solicitar).toHaveBeenCalledWith('/ventas/entregas/15/asignacion', {
+        metodo: 'PATCH',
+        cuerpo: { repartidorId },
+      });
+      expect(resultado).toBe(pedido);
+    },
+  );
+
+  it('asignarEntrega envía null explícito para quitar la asignación', async function () {
+    vi.mocked(solicitar).mockResolvedValueOnce({});
+
+    await asignarEntrega(22, null);
+
+    const opciones = vi.mocked(solicitar).mock.calls[0][1] as { cuerpo: unknown };
+    expect(JSON.stringify(opciones.cuerpo)).toBe('{"repartidorId":null}');
+  });
+
+  it.each([
     ['iniciarEntrega', iniciarEntrega, 'iniciar'],
     ['entregarPedido', entregarPedido, 'entregar'],
   ] as const)(
@@ -265,12 +314,34 @@ describe('mis pedidos', function () {
       'No tienes permiso para realizar esta acción',
     ],
     [
-      'aceptarEntrega',
+      'obtenerDespachoEntregas',
+      obtenerDespachoEntregas,
+      403,
+      'No tienes permiso para realizar esta acción',
+    ],
+    [
+      'asignarEntrega',
       function () {
-        return aceptarEntrega(15);
+        return asignarEntrega(15, 7);
       },
       409,
-      'Otro repartidor ya tomó este pedido',
+      'No se puede cambiar el repartidor de un pedido que ya está en reparto',
+    ],
+    [
+      'asignarEntrega',
+      function () {
+        return asignarEntrega(15, 9);
+      },
+      400,
+      'El usuario elegido no está activo o no puede hacer entregas',
+    ],
+    [
+      'asignarEntrega',
+      function () {
+        return asignarEntrega(15, null);
+      },
+      409,
+      'Solo se puede asignar repartidor a pedidos empacados',
     ],
     [
       'iniciarEntrega',
@@ -302,6 +373,19 @@ describe('mis pedidos', function () {
     expect(clavesVentas.tableroEntregas[2]).not.toBe('detalle');
     expect(clavesVentas.entregas).not.toEqual(clavesVentas.porEmpacar.slice(0, 2));
     expect(clavesVentas.entregas).not.toEqual(clavesVentas.devoluciones);
+  });
+
+  it('la clave del despacho es distinta del tablero y se refresca con las listas de ventas', function () {
+    expect(clavesVentas.despachoEntregas).toEqual(['ventas', 'entregas', 'despacho']);
+    expect(clavesVentas.despachoEntregas.slice(0, 2)).toEqual(clavesVentas.entregas);
+    expect(clavesVentas.despachoEntregas).not.toEqual(clavesVentas.tableroEntregas);
+    expect(clavesVentas.despachoEntregas[2]).not.toBe('detalle');
+  });
+
+  it('ya no expone el cliente para aceptar entregas', async function () {
+    const modulo: Record<string, unknown> = await import('./ventas');
+
+    expect(modulo).not.toHaveProperty('aceptarEntrega');
   });
 
   it('listarDevoluciones sin filtros consulta la ruta base', async function () {

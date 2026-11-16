@@ -29,16 +29,19 @@ import type {
   PedidoCliente,
   PedidoConCliente,
   PedidoEmpacado,
+  PedidoAsignacion,
   PedidoEntrega,
   PedidoParaDevolucion,
   SolicitudCrearCliente,
   SolicitudCrearPedidoCliente,
   SolicitudCrearPedidoPorCliente,
+  SolicitudAsignarEntrega,
   SolicitudCancelarPedido,
   SolicitudEditarPedido,
   SolicitudFacturarPedido,
   SolicitudRegistrarDevolucion,
   SolicitudResolverDevolucion,
+  TableroDespacho,
   TableroEntregas,
 } from '@almacenity/tipos';
 import { ErrorApi, lineasDeError, solicitar } from './cliente';
@@ -91,6 +94,7 @@ export const clavesVentas = {
   },
   entregas: ['ventas', 'entregas'] as const,
   tableroEntregas: ['ventas', 'entregas', 'tablero'] as const,
+  despachoEntregas: ['ventas', 'entregas', 'despacho'] as const,
   devoluciones: ['ventas', 'devoluciones'] as const,
   listaDevoluciones: function (filtro: FiltroDevoluciones) {
     return ['ventas', 'devoluciones', 'lista', filtro] as const;
@@ -361,12 +365,23 @@ export function obtenerTableroEntregas(): Promise<TableroEntregas> {
   return solicitar<TableroEntregas>(RUTA_ENTREGAS);
 }
 
-function accionEntrega(numero: number, accion: string): Promise<PedidoEntrega> {
-  return solicitar<PedidoEntrega>(`${RUTA_ENTREGAS}/${numero}/${accion}`, { metodo: 'POST' });
+export function obtenerDespachoEntregas(): Promise<TableroDespacho> {
+  return solicitar<TableroDespacho>(`${RUTA_ENTREGAS}/despacho`);
 }
 
-export function aceptarEntrega(numero: number): Promise<PedidoEntrega> {
-  return accionEntrega(numero, 'aceptar');
+export function asignarEntrega(
+  numero: number,
+  repartidorId: number | null,
+): Promise<PedidoAsignacion> {
+  const cuerpo: SolicitudAsignarEntrega = { repartidorId };
+  return solicitar<PedidoAsignacion>(`${RUTA_ENTREGAS}/${numero}/asignacion`, {
+    metodo: 'PATCH',
+    cuerpo,
+  });
+}
+
+function accionEntrega(numero: number, accion: string): Promise<PedidoEntrega> {
+  return solicitar<PedidoEntrega>(`${RUTA_ENTREGAS}/${numero}/${accion}`, { metodo: 'POST' });
 }
 
 export function iniciarEntrega(numero: number): Promise<PedidoEntrega> {

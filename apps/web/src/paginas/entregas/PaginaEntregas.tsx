@@ -28,9 +28,6 @@ function enlaceMapas(direccion: string): string {
 const ESTADO_CONFLICTO = 409;
 
 const EXITOS: Record<AccionEntrega, (numero: number) => string> = {
-  aceptar: function (numero) {
-    return `Aceptaste el pedido #${numero}`;
-  },
   iniciar: function (numero) {
     return `Iniciaste el reparto del pedido #${numero}`;
   },
@@ -40,9 +37,6 @@ const EXITOS: Record<AccionEntrega, (numero: number) => string> = {
 };
 
 const FALLOS: Record<AccionEntrega, (numero: number) => string> = {
-  aceptar: function (numero) {
-    return `No se pudo aceptar el pedido #${numero}`;
-  },
   iniciar: function (numero) {
     return `No se pudo iniciar el reparto del pedido #${numero}`;
   },
