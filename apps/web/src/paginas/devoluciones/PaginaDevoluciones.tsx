@@ -4,12 +4,17 @@ import {
   type ResumenDevolucion,
 } from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { Plus, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { clavesVentas, listarDevoluciones } from '../../api/ventas';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
+import {
+  CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_SECUNDARIO,
+} from '../../componentes/formulario/estilos';
+import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { formatearFecha, formatearFechaHora } from '../../utilidades/fechas';
@@ -19,6 +24,7 @@ import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { rutaPedido } from '../pedidos/navegacion';
 import { describirProducto, describirUnidades, ESTADOS_DEVOLUCION_ETIQUETA } from './formato';
 import { rutaDevolucion } from './navegacion';
+import { RegistrarDevolucionBandeja } from './RegistrarDevolucionBandeja';
 
 const PARAMETRO_ESTADO = 'estado';
 const CLASES_FILTRO =
@@ -127,6 +133,7 @@ export function PaginaDevoluciones() {
   const ubicacion = useLocation();
   const clienteConsultas = useQueryClient();
   const enlazarPedido = useTienePermiso('pedidos.ver_todos');
+  const [registrando, asignarRegistrando] = useState(false);
   const { parametros, actualizarParametro } = useFiltrosUrl();
   const estado = leerEstado(parametros.get(PARAMETRO_ESTADO));
   const filtroActivo =
@@ -222,7 +229,25 @@ export function PaginaDevoluciones() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Devoluciones</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-titulo font-bold text-texto">Devoluciones</h1>
+        <button
+          type="button"
+          aria-expanded={registrando}
+          onClick={function () {
+            asignarRegistrando(!registrando);
+          }}
+          className={registrando ? CLASES_BOTON_SECUNDARIO : CLASES_BOTON_PRINCIPAL}
+        >
+          {registrando ? (
+            <X size={TAMANO_ICONO.control} aria-hidden="true" />
+          ) : (
+            <Plus size={TAMANO_ICONO.control} aria-hidden="true" />
+          )}
+          {registrando ? 'Cerrar registro' : 'Registrar devolución'}
+        </button>
+      </div>
+      {registrando && <RegistrarDevolucionBandeja />}
       <div
         role="group"
         aria-label="Filtrar por estado"

@@ -1,4 +1,4 @@
-import type { DetalleDevolucion, LineaPedidoEmpleado } from '@almacenity/tipos';
+import type { DetalleDevolucion } from '@almacenity/tipos';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, CircleCheck, Undo2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -34,12 +34,20 @@ interface ErroresFormulario {
   motivo?: string;
 }
 
-interface PropiedadesRegistroDevolucion {
-  numeroPedido: number;
-  linea: LineaPedidoEmpleado;
+export interface LineaRegistrable {
+  pedidoDetalleId: number;
+  nombre: string;
+  variante: string | null;
+  cantidad: number;
 }
 
-export function RegistroDevolucion({ numeroPedido, linea }: PropiedadesRegistroDevolucion) {
+interface PropiedadesRegistroDevolucion {
+  numeroPedido: number;
+  linea: LineaRegistrable;
+  ayuda?: string;
+}
+
+export function RegistroDevolucion({ numeroPedido, linea, ayuda }: PropiedadesRegistroDevolucion) {
   const clienteConsultas = useQueryClient();
   const nombre = nombreLineaCarrito(linea);
   const prefijo = `devolucion-${linea.pedidoDetalleId}`;
@@ -118,15 +126,19 @@ export function RegistroDevolucion({ numeroPedido, linea }: PropiedadesRegistroD
             </Link>
           </div>
         )}
-        <button
-          type="button"
-          onClick={abrir}
-          aria-label={`Registrar devolución de ${nombre}`}
-          className={CLASES_BOTON_SECUNDARIO}
-        >
-          <Undo2 size={TAMANO_ICONO.control} aria-hidden="true" />
-          Registrar devolución
-        </button>
+        {linea.cantidad < 1 ? (
+          <p className={CLASES_AYUDA}>Sin unidades disponibles para devolver</p>
+        ) : (
+          <button
+            type="button"
+            onClick={abrir}
+            aria-label={`Registrar devolución de ${nombre}`}
+            className={CLASES_BOTON_SECUNDARIO}
+          >
+            <Undo2 size={TAMANO_ICONO.control} aria-hidden="true" />
+            Registrar devolución
+          </button>
+        )}
       </div>
     );
   }
@@ -146,7 +158,7 @@ export function RegistroDevolucion({ numeroPedido, linea }: PropiedadesRegistroD
         etiqueta="Cantidad a devolver"
         inputMode="numeric"
         autoComplete="off"
-        ayuda={`Se vendieron ${linea.cantidad}`}
+        ayuda={ayuda ?? `Se vendieron ${linea.cantidad}`}
         error={errores.cantidad}
         value={cantidad}
         onChange={function (evento) {
