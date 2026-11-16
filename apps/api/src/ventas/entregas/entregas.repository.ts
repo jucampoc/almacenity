@@ -63,6 +63,17 @@ export class EntregasRepository {
     await tx.pedido.update({ where: { id }, data: { estado: EstadoPedido.en_reparto } });
   }
 
+  buscarLineasEntrega(
+    tx: Transaccion,
+    pedidoId: number,
+  ): Promise<{ varianteId: number; cantidad: number; costoUnitario: Prisma.Decimal }[]> {
+    return tx.pedidoDetalle.findMany({
+      where: { pedidoId },
+      select: { varianteId: true, cantidad: true, costoUnitario: true },
+      orderBy: { id: 'asc' },
+    });
+  }
+
   async marcarEntregado(tx: Transaccion, id: number, fecha: Date): Promise<void> {
     await tx.pedido.update({
       where: { id },

@@ -1,5 +1,8 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { PedidoEntrega, TableroEntregas } from '@almacenity/tipos';
+import { Origen } from '../../generated/prisma/client';
+import { MovimientosService } from '../../inventario/movimientos/movimientos.service';
+import { ReservasService } from '../../inventario/reservas/reservas.service';
 import { VentasRepository } from '../ventas.repository';
 import { MENSAJE_PEDIDO_INEXISTENTE } from '../ventas.service';
 import { EntregasRepository, type FilaEntrega } from './entregas.repository';
@@ -47,6 +50,8 @@ export class EntregasService {
   constructor(
     private readonly repositorio: EntregasRepository,
     private readonly pedidos: VentasRepository,
+    private readonly reservas: ReservasService,
+    private readonly movimientos: MovimientosService,
   ) {}
 
   entregar(numero: number, usuarioId: number): Promise<PedidoEntrega> {
@@ -55,6 +60,8 @@ export class EntregasService {
     }
     const repositorio = this.repositorio;
     const pedidos = this.pedidos;
+    const reservas = this.reservas;
+    const movimientos = this.movimientos;
     return pedidos.enTransaccion(async function (tx) {
       const bloqueado = await pedidos.bloquearPedido(tx, numero);
       if (!bloqueado) {
@@ -68,6 +75,23 @@ export class EntregasService {
         throw new ConflictException(MENSAJE_ASIGNADO_A_OTRO);
       }
       if (actual.estado === 'en_reparto') {
+        const lineas = await repositorio.buscarLineasEntrega(tx, bloqueado.id);
+        await reservas.liberar(tx, lineas);
+        await movimientos.aplicarMovimientos(
+          tx,
+          lineas.map(function (linea) {
+            return {
+              varianteId: linea.varianteId,
+              tipo: 'salida' as const,
+              cantidad: -linea.cantidad,
+              costoUnitario: linea.costoUnitario.toNumber(),
+              motivo: `Entrega del pedido #${numero}`,
+              pedidoId: bloqueado.id,
+              permitirInactiva: true,
+            };
+          }),
+          { usuarioId, origen: Origen.persona },
+        );
         await repositorio.marcarEntregado(tx, bloqueado.id, new Date());
       } else if (actual.estado !== 'entregado') {
         throw new ConflictException(MENSAJE_NO_ENTREGABLE);

@@ -127,7 +127,10 @@ function calcularSiguiente(estado: EstadoVariante, linea: LineaMovimiento): Resu
     cantidad,
     stockActual,
     costoPromedio: estado.costoPromedio,
-    costoUnitario: estado.costoPromedio,
+    costoUnitario:
+      linea.costoUnitario === undefined
+        ? estado.costoPromedio
+        : new Prisma.Decimal(linea.costoUnitario),
   };
 }
 
