@@ -1,5 +1,6 @@
 import type {
   CuadreRegistrado,
+  DetalleCuadre,
   EfectivoPendiente,
   FiltroCuadres,
   FiltroFacturasPorCobrar,
@@ -34,6 +35,9 @@ export const clavesFinanzas = {
   cuadres: ['finanzas', 'cuadres', 'historial'] as const,
   listaCuadres: function (filtro: FiltroCuadres) {
     return ['finanzas', 'cuadres', 'historial', 'lista', filtro] as const;
+  },
+  cuadre: function (id: number) {
+    return ['finanzas', 'cuadres', 'detalle', id] as const;
   },
 };
 
@@ -112,4 +116,8 @@ export function listarCuadres(filtro: FiltroCuadres = {}): Promise<PaginaCuadres
   }
   const texto = parametros.toString();
   return solicitar<PaginaCuadres>(`${RUTA_CUADRES}${texto ? `?${texto}` : ''}`);
+}
+
+export function obtenerCuadre(id: number): Promise<DetalleCuadre> {
+  return solicitar<DetalleCuadre>(`${RUTA_CUADRES}/${id}`);
 }

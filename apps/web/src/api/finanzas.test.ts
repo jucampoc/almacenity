@@ -1,5 +1,6 @@
 import type {
   CuadreRegistrado,
+  DetalleCuadre,
   EfectivoPendiente,
   PaginaCuadres,
   PaginaFacturasPorCobrar,
@@ -14,6 +15,7 @@ import {
   listarCuadres,
   listarFacturasPorCobrar,
   listarTransferenciasPendientes,
+  obtenerCuadre,
   obtenerEfectivoPendiente,
   registrarCuadre,
   registrarPago,
@@ -618,6 +620,71 @@ describe('api de finanzas', function () {
     });
   });
 
+  describe('obtenerCuadre', function () {
+    const DETALLE: DetalleCuadre = {
+      id: 12,
+      fecha: '2026-11-18T19:00:00.000Z',
+      repartidor: { id: 4, nombre: 'Carlos Repartidor' },
+      recibidoPor: { id: 2, nombre: 'Laura Encargada' },
+      montoEsperado: 999.99,
+      montoEntregado: 1000.5,
+      diferencia: 0.51,
+      cantidadPagos: 1,
+      pagos: [
+        {
+          id: 70,
+          monto: 999.99,
+          fecha: '2026-11-17T10:00:00.000Z',
+          factura: { numero: 31 },
+          pedido: { numero: 57 },
+          cliente: { id: 9, nombre: 'Tienda La Esquina' },
+          recibidoPor: { id: 4, nombre: 'Carlos Repartidor' },
+        },
+      ],
+    };
+
+    it('consulta la ruta del cuadre con GET, sin cuerpo ni parámetros, y devuelve el detalle', async function () {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(DETALLE));
+
+      const resultado = await obtenerCuadre(12);
+
+      expect(fetchSimulado).toHaveBeenCalledTimes(1);
+      expect(llamada().url).toBe('/api/finanzas/cuadres/12');
+      expect(llamada().opciones.method).toBe('GET');
+      expect(llamada().opciones.body).toBeUndefined();
+      expect(resultado).toEqual(DETALLE);
+    });
+
+    it.each([
+      [404, 'El cuadre no existe'],
+      [400, 'El id debe ser un número entero'],
+      [403, 'No tienes permiso para realizar esta acción'],
+      [500, 'Error del servidor'],
+    ])('propaga el error %s de la api con sus datos', async function (estado, mensaje) {
+      const cuerpo = { statusCode: estado, message: estado === 400 ? [mensaje] : mensaje };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
+
+      const error = await obtenerCuadre(12).catch(function (fallo: unknown) {
+        return fallo;
+      });
+
+      expect(error).toBeInstanceOf(ErrorApi);
+      expect(error).toMatchObject({ estado, mensajes: [mensaje], datos: cuerpo });
+    });
+
+    it('sin conexión propaga el fallo de red', async function () {
+      const fallo = new TypeError('Failed to fetch');
+      fetchSimulado.mockRejectedValueOnce(fallo);
+
+      const error = await obtenerCuadre(12).catch(function (rechazo: unknown) {
+        return rechazo;
+      });
+
+      expect(error).toBe(fallo);
+      expect(mensajesDeError(error)).toEqual([MENSAJE_SIN_CONEXION]);
+    });
+  });
+
   describe('claves de consulta', function () {
     it('usan el prefijo propio de finanzas', function () {
       expect(clavesFinanzas.todas).toEqual(['finanzas']);
@@ -686,6 +753,17 @@ describe('api de finanzas', function () {
       expect(lista.slice(0, 1)).toEqual(clavesFinanzas.todas);
       expect(lista).not.toEqual(clavesFinanzas.listaCuadres({ ...filtro, pagina: 3 }));
       expect(clavesFinanzas.efectivoPendiente.slice(0, 3)).not.toEqual(clavesFinanzas.cuadres);
+    });
+
+    it('el detalle de un cuadre tiene una clave propia bajo finanzas y cuadres', function () {
+      const clave = clavesFinanzas.cuadre(12);
+
+      expect(clave).toEqual(['finanzas', 'cuadres', 'detalle', 12]);
+      expect(clave.slice(0, 2)).toEqual(clavesFinanzas.efectivoPendiente.slice(0, 2));
+      expect(clave.slice(0, 3)).not.toEqual(clavesFinanzas.cuadres);
+      expect(clave.slice(0, 3)).not.toEqual(clavesFinanzas.efectivoPendiente);
+      expect(clavesFinanzas.listaCuadres({}).slice(0, 3)).not.toEqual(clave.slice(0, 3));
+      expect(clave).not.toEqual(clavesFinanzas.cuadre(13));
     });
 
     it('no comparten prefijo con las facturas por cobrar', function () {
