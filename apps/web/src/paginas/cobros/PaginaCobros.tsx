@@ -11,6 +11,7 @@ import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { BandejaEfectivo } from './BandejaEfectivo';
+import { BandejaHistorialCuadres } from './BandejaHistorialCuadres';
 import { BandejaTransferencias } from './BandejaTransferencias';
 import { RegistroCobro } from './RegistroCobro';
 import { mensajeCobroRegistrado } from './textos';
@@ -178,6 +179,7 @@ export function PaginaCobros() {
       {registraCobros && <BandejaFacturasPorCobrar />}
       {confirmaPagos && <BandejaTransferencias />}
       {registraCuadres && <BandejaEfectivo />}
+      {registraCuadres && <BandejaHistorialCuadres />}
     </div>
   );
 }

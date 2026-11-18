@@ -9,13 +9,23 @@ import { QueryClient } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
-import { clavesFinanzas, obtenerEfectivoPendiente, registrarCuadre } from '../../api/finanzas';
+import {
+  clavesFinanzas,
+  listarCuadres,
+  obtenerEfectivoPendiente,
+  registrarCuadre,
+} from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
-  return { ...original, obtenerEfectivoPendiente: vi.fn(), registrarCuadre: vi.fn() };
+  return {
+    ...original,
+    obtenerEfectivoPendiente: vi.fn(),
+    registrarCuadre: vi.fn(),
+    listarCuadres: vi.fn(),
+  };
 });
 
 const efectivoSimulado = vi.mocked(obtenerEfectivoPendiente);
@@ -137,6 +147,14 @@ async function confirmar(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('PaginaCobros: registro de cuadres', function () {
   beforeEach(function () {
+    vi.mocked(listarCuadres).mockReset();
+    vi.mocked(listarCuadres).mockResolvedValue({
+      cuadres: [],
+      total: 0,
+      pagina: 1,
+      porPagina: 20,
+      totalPaginas: 0,
+    });
     efectivoSimulado.mockReset();
     registrarSimulado.mockReset();
     efectivoSimulado.mockResolvedValue(EFECTIVO);

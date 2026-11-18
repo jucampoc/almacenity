@@ -11,6 +11,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import {
+  listarCuadres,
   listarFacturasPorCobrar,
   listarTransferenciasPendientes,
   obtenerEfectivoPendiente,
@@ -26,6 +27,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarFacturasPorCobrar: vi.fn(),
     listarTransferenciasPendientes: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
+    listarCuadres: vi.fn(),
   };
 });
 
@@ -134,6 +136,14 @@ function tarjeta(nombre: string) {
 
 describe('PaginaCobros: efectivo pendiente de cuadre', function () {
   beforeEach(function () {
+    vi.mocked(listarCuadres).mockReset();
+    vi.mocked(listarCuadres).mockResolvedValue({
+      cuadres: [],
+      total: 0,
+      pagina: 1,
+      porPagina: 20,
+      totalPaginas: 0,
+    });
     facturasSimulado.mockReset();
     transferenciasSimulado.mockReset();
     efectivoSimulado.mockReset();
@@ -152,7 +162,7 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
         screen.getAllByRole('heading', { level: 2 }).map(function (titulo) {
           return titulo.textContent;
         }),
-      ).toEqual(['Efectivo pendiente de cuadre']);
+      ).toEqual(['Efectivo pendiente de cuadre', 'Historial de cuadres']);
       expect(facturasSimulado).not.toHaveBeenCalled();
       expect(transferenciasSimulado).not.toHaveBeenCalled();
       expect(efectivoSimulado).toHaveBeenCalledTimes(1);
@@ -170,7 +180,11 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
         screen.getAllByRole('heading', { level: 2 }).map(function (titulo) {
           return titulo.textContent;
         }),
-      ).toEqual(['Transferencias pendientes', 'Efectivo pendiente de cuadre']);
+      ).toEqual([
+        'Transferencias pendientes',
+        'Efectivo pendiente de cuadre',
+        'Historial de cuadres',
+      ]);
       expect(facturasSimulado).not.toHaveBeenCalled();
     });
 
@@ -187,6 +201,7 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
         'Facturas por cobrar',
         'Transferencias pendientes',
         'Efectivo pendiente de cuadre',
+        'Historial de cuadres',
       ]);
     });
 

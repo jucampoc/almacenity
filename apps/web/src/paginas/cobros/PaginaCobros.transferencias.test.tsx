@@ -10,6 +10,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import {
+  listarCuadres,
   listarFacturasPorCobrar,
   listarTransferenciasPendientes,
   obtenerEfectivoPendiente,
@@ -25,6 +26,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarFacturasPorCobrar: vi.fn(),
     listarTransferenciasPendientes: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
+    listarCuadres: vi.fn(),
   };
 });
 
@@ -97,6 +99,14 @@ function tarjeta(id: number) {
 
 describe('PaginaCobros: transferencias pendientes', function () {
   beforeEach(function () {
+    vi.mocked(listarCuadres).mockReset();
+    vi.mocked(listarCuadres).mockResolvedValue({
+      cuadres: [],
+      total: 0,
+      pagina: 1,
+      porPagina: 20,
+      totalPaginas: 0,
+    });
     facturasSimulado.mockReset();
     transferenciasSimulado.mockReset();
     facturasSimulado.mockResolvedValue(SIN_FACTURAS);
@@ -157,6 +167,7 @@ describe('PaginaCobros: transferencias pendientes', function () {
           'Facturas por cobrar',
           'Transferencias pendientes',
           'Efectivo pendiente de cuadre',
+          'Historial de cuadres',
         ]);
         expect(facturasSimulado).toHaveBeenCalledTimes(1);
         expect(transferenciasSimulado).toHaveBeenCalledTimes(1);

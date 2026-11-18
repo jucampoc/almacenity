@@ -98,6 +98,7 @@ export function BandejaEfectivo() {
       clavesFinanzas.efectivoPendiente,
       clavesFinanzas.facturasPorCobrar,
       clavesFinanzas.transferenciasPendientes,
+      clavesFinanzas.cuadres,
     ]) {
       void clienteConsultas.invalidateQueries({ queryKey: clave });
     }

@@ -11,6 +11,7 @@ import { ErrorApi } from '../../api/cliente';
 import {
   clavesFinanzas,
   confirmarTransferencia,
+  listarCuadres,
   listarFacturasPorCobrar,
   listarTransferenciasPendientes,
   obtenerEfectivoPendiente,
@@ -26,6 +27,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarTransferenciasPendientes: vi.fn(),
     confirmarTransferencia: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
+    listarCuadres: vi.fn(),
   };
 });
 
@@ -101,6 +103,14 @@ async function abrirDialogo(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('PaginaCobros: confirmación de transferencias', function () {
   beforeEach(function () {
+    vi.mocked(listarCuadres).mockReset();
+    vi.mocked(listarCuadres).mockResolvedValue({
+      cuadres: [],
+      total: 0,
+      pagina: 1,
+      porPagina: 20,
+      totalPaginas: 0,
+    });
     transferenciasSimulado.mockReset();
     facturasSimulado.mockReset();
     confirmarSimulado.mockReset();
