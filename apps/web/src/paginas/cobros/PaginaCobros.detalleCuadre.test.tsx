@@ -6,6 +6,7 @@ import { ErrorApi } from '../../api/cliente';
 import {
   listarCuadres,
   listarFacturasPorCobrar,
+  listarRepartidoresConCuadres,
   listarTransferenciasPendientes,
   obtenerCuadre,
   obtenerEfectivoPendiente,
@@ -23,6 +24,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarTransferenciasPendientes: vi.fn(),
     obtenerCuadre: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
+    listarRepartidoresConCuadres: vi.fn(),
   };
 });
 
@@ -98,6 +100,8 @@ async function verDetalle(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('PaginaCobros: detalle de un cuadre', function () {
   beforeEach(function () {
+    vi.mocked(listarRepartidoresConCuadres).mockReset();
+    vi.mocked(listarRepartidoresConCuadres).mockResolvedValue([]);
     cuadresSimulado.mockReset();
     detalleSimulado.mockReset();
     efectivoSimulado.mockReset();

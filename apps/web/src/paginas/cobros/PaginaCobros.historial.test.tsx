@@ -14,6 +14,7 @@ import {
   clavesFinanzas,
   listarCuadres,
   listarFacturasPorCobrar,
+  listarRepartidoresConCuadres,
   listarTransferenciasPendientes,
   obtenerEfectivoPendiente,
   registrarCuadre,
@@ -31,6 +32,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarTransferenciasPendientes: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
     registrarCuadre: vi.fn(),
+    listarRepartidoresConCuadres: vi.fn(),
   };
 });
 
@@ -101,6 +103,8 @@ function titulos() {
 
 describe('PaginaCobros: historial de cuadres', function () {
   beforeEach(function () {
+    vi.mocked(listarRepartidoresConCuadres).mockReset();
+    vi.mocked(listarRepartidoresConCuadres).mockResolvedValue([]);
     cuadresSimulado.mockReset();
     facturasSimulado.mockReset();
     transferenciasSimulado.mockReset();

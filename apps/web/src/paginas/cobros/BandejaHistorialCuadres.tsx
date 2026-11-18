@@ -13,14 +13,30 @@ import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { DetalleCuadre } from './DetalleCuadre';
+import { SelectorRepartidorCuadres } from './SelectorRepartidorCuadres';
 import { describirDiferencia } from './textos';
 
 const PATRON_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const PARAMETRO_DESDE = 'desde';
 const PARAMETRO_HASTA = 'hasta';
+const PARAMETRO_REPARTIDOR = 'repartidorId';
+const PATRON_ID = /^[1-9]\d*$/;
+const MAXIMO_ID = 2147483647;
 const MENSAJE_RANGO_INVALIDO = 'La fecha desde no puede ser posterior a la fecha hasta';
 
-type FiltroFechas = Pick<FiltroCuadres, 'desde' | 'hasta'>;
+type FiltroHistorial = Pick<FiltroCuadres, 'repartidorId' | 'desde' | 'hasta'>;
+
+function leerRepartidorId(valor: string | null): number | undefined {
+  if (!valor || !PATRON_ID.test(valor)) {
+    return undefined;
+  }
+  const id = Number(valor);
+  return id <= MAXIMO_ID ? id : undefined;
+}
+
+function mismoFiltro(a: FiltroHistorial, b: FiltroHistorial): boolean {
+  return a.repartidorId === b.repartidorId && a.desde === b.desde && a.hasta === b.hasta;
+}
 
 function leerFecha(valor: string | null): string | undefined {
   if (!valor || !PATRON_FECHA.test(valor)) {
@@ -32,8 +48,9 @@ function leerFecha(valor: string | null): string | undefined {
     : undefined;
 }
 
-function filtroDefinido(filtro: FiltroFechas): FiltroFechas {
+function filtroDefinido(filtro: FiltroHistorial): FiltroHistorial {
   return {
+    ...(filtro.repartidorId === undefined ? {} : { repartidorId: filtro.repartidorId }),
     ...(filtro.desde === undefined ? {} : { desde: filtro.desde }),
     ...(filtro.hasta === undefined ? {} : { hasta: filtro.hasta }),
   };
@@ -100,12 +117,14 @@ export function BandejaHistorialCuadres() {
   const clienteConsultas = useQueryClient();
   const { parametros, actualizarParametro } = useFiltrosUrl();
   const filtro = filtroDefinido({
+    repartidorId: leerRepartidorId(parametros.get(PARAMETRO_REPARTIDOR)),
     desde: leerFecha(parametros.get(PARAMETRO_DESDE)),
     hasta: leerFecha(parametros.get(PARAMETRO_HASTA)),
   });
   const rangoInvalido =
     filtro.desde !== undefined && filtro.hasta !== undefined && filtro.desde > filtro.hasta;
-  const conFechas = filtro.desde !== undefined || filtro.hasta !== undefined;
+  const conFiltros =
+    filtro.repartidorId !== undefined || filtro.desde !== undefined || filtro.hasta !== undefined;
 
   const consulta = useInfiniteQuery({
     queryKey: clavesFinanzas.listaCuadres(filtro),
@@ -124,16 +143,27 @@ export function BandejaHistorialCuadres() {
     return pagina.cuadres;
   });
 
-  function cambiarFecha(parametro: typeof PARAMETRO_DESDE | typeof PARAMETRO_HASTA, valor: string) {
-    const fecha = leerFecha(valor);
-    const siguiente = filtroDefinido({ ...filtro, [parametro]: fecha });
-    if (siguiente.desde !== filtro.desde || siguiente.hasta !== filtro.hasta) {
+  function reiniciar(siguiente: FiltroHistorial) {
+    if (!mismoFiltro(siguiente, filtro)) {
       clienteConsultas.removeQueries({
         queryKey: clavesFinanzas.listaCuadres(siguiente),
         exact: true,
       });
     }
+  }
+
+  function cambiarFecha(parametro: typeof PARAMETRO_DESDE | typeof PARAMETRO_HASTA, valor: string) {
+    const fecha = leerFecha(valor);
+    reiniciar(filtroDefinido({ ...filtro, [parametro]: fecha }));
     actualizarParametro(parametro, fecha ?? '');
+  }
+
+  function cambiarRepartidor(repartidorId: number | undefined) {
+    reiniciar(filtroDefinido({ ...filtro, repartidorId }));
+    actualizarParametro(
+      PARAMETRO_REPARTIDOR,
+      repartidorId === undefined ? '' : String(repartidorId),
+    );
   }
 
   let contenido;
@@ -158,7 +188,7 @@ export function BandejaHistorialCuadres() {
     contenido = (
       <EstadoVacio
         mensaje={
-          conFechas ? 'No hay cuadres en estas fechas' : 'Todavía no hay cuadres registrados'
+          conFiltros ? 'No hay cuadres con estos filtros' : 'Todavía no hay cuadres registrados'
         }
       />
     );
@@ -201,6 +231,7 @@ export function BandejaHistorialCuadres() {
       <h2 id="titulo-historial-cuadres" className="text-subtitulo font-semibold text-texto">
         Historial de cuadres
       </h2>
+      <SelectorRepartidorCuadres repartidorId={filtro.repartidorId} alCambiar={cambiarRepartidor} />
       <div className="grid grid-cols-2 gap-3 sm:max-w-md">
         <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor="cuadres-desde" className={CLASES_ETIQUETA}>

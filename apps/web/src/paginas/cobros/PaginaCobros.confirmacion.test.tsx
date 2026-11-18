@@ -13,6 +13,7 @@ import {
   confirmarTransferencia,
   listarCuadres,
   listarFacturasPorCobrar,
+  listarRepartidoresConCuadres,
   listarTransferenciasPendientes,
   obtenerEfectivoPendiente,
 } from '../../api/finanzas';
@@ -28,6 +29,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     confirmarTransferencia: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
     listarCuadres: vi.fn(),
+    listarRepartidoresConCuadres: vi.fn(),
   };
 });
 
@@ -103,6 +105,8 @@ async function abrirDialogo(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('PaginaCobros: confirmación de transferencias', function () {
   beforeEach(function () {
+    vi.mocked(listarRepartidoresConCuadres).mockReset();
+    vi.mocked(listarRepartidoresConCuadres).mockResolvedValue([]);
     vi.mocked(listarCuadres).mockReset();
     vi.mocked(listarCuadres).mockResolvedValue({
       cuadres: [],

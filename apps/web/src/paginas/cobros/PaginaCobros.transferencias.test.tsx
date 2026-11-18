@@ -12,6 +12,7 @@ import { ErrorApi } from '../../api/cliente';
 import {
   listarCuadres,
   listarFacturasPorCobrar,
+  listarRepartidoresConCuadres,
   listarTransferenciasPendientes,
   obtenerEfectivoPendiente,
 } from '../../api/finanzas';
@@ -27,6 +28,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarTransferenciasPendientes: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
     listarCuadres: vi.fn(),
+    listarRepartidoresConCuadres: vi.fn(),
   };
 });
 
@@ -99,6 +101,8 @@ function tarjeta(id: number) {
 
 describe('PaginaCobros: transferencias pendientes', function () {
   beforeEach(function () {
+    vi.mocked(listarRepartidoresConCuadres).mockReset();
+    vi.mocked(listarRepartidoresConCuadres).mockResolvedValue([]);
     vi.mocked(listarCuadres).mockReset();
     vi.mocked(listarCuadres).mockResolvedValue({
       cuadres: [],

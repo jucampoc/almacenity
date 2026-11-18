@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import {
   listarCuadres,
   listarFacturasPorCobrar,
+  listarRepartidoresConCuadres,
   listarTransferenciasPendientes,
   obtenerEfectivoPendiente,
 } from '../../api/finanzas';
@@ -18,6 +19,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarFacturasPorCobrar: vi.fn(),
     listarTransferenciasPendientes: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
+    listarRepartidoresConCuadres: vi.fn(),
   };
 });
 
@@ -79,6 +81,8 @@ function abrir(ruta = '/cobros', usuario: UsuarioSesion | PerfilUsuario = SOLO_C
 
 describe('PaginaCobros: filtros del historial de cuadres', function () {
   beforeEach(function () {
+    vi.mocked(listarRepartidoresConCuadres).mockReset();
+    vi.mocked(listarRepartidoresConCuadres).mockResolvedValue([]);
     cuadresSimulado.mockReset();
     efectivoSimulado.mockReset();
     transferenciasSimulado.mockReset();
@@ -154,7 +158,7 @@ describe('PaginaCobros: filtros del historial de cuadres', function () {
       fireEvent.change(campo('Desde'), { target: { value: '2026-11-01' } });
       fireEvent.change(campo('Hasta'), { target: { value: '2026-11-15' } });
 
-      expect(await screen.findByText('No hay cuadres en estas fechas')).toBeInTheDocument();
+      expect(await screen.findByText('No hay cuadres con estos filtros')).toBeInTheDocument();
       expect(enrutador.state.location.search).toBe('?desde=2026-11-01&hasta=2026-11-15');
       expect(cuadresSimulado.mock.lastCall?.[0]).toStrictEqual({
         desde: '2026-11-01',
