@@ -1,4 +1,4 @@
-import { IsDefined, IsIn, IsNumber, IsPositive } from 'class-validator';
+import { IsDefined, IsIn, IsNumber, IsPositive, IsUUID } from 'class-validator';
 import { MEDIOS_PAGO, type MedioPago, type SolicitudRegistrarPago } from '@almacenity/tipos';
 import { MENSAJES_PAGO } from './mensajes-finanzas';
 
@@ -11,4 +11,8 @@ export class RegistrarPagoDto implements SolicitudRegistrarPago {
   @IsIn(MEDIOS_PAGO, { message: MENSAJES_PAGO.medioValido })
   @IsDefined({ message: MENSAJES_PAGO.medioObligatorio })
   medio: MedioPago;
+
+  @IsUUID('4', { message: MENSAJES_PAGO.claveFormato })
+  @IsDefined({ message: MENSAJES_PAGO.claveObligatoria })
+  claveIdempotencia: string;
 }

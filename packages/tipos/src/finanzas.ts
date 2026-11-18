@@ -30,6 +30,7 @@ export type MedioPago = (typeof MEDIOS_PAGO)[number];
 export interface SolicitudRegistrarPago {
   monto: number;
   medio: MedioPago;
+  claveIdempotencia: string;
 }
 
 export interface PagoRegistrado {

@@ -46,6 +46,7 @@ export interface DatosPago {
   monto: Prisma.Decimal;
   medio: MedioPago;
   recibidoPorId: number;
+  claveIdempotencia: string;
 }
 
 const SELECCION_PAGO = {
@@ -57,6 +58,17 @@ const SELECCION_PAGO = {
 } satisfies Prisma.PagoSelect;
 
 export type FilaPago = Prisma.PagoGetPayload<{ select: typeof SELECCION_PAGO }>;
+
+const SELECCION_PAGO_EXISTENTE = {
+  ...SELECCION_PAGO,
+  facturaId: true,
+  recibidoPorId: true,
+  factura: { select: { numero: true } },
+} satisfies Prisma.PagoSelect;
+
+export type FilaPagoExistente = Prisma.PagoGetPayload<{
+  select: typeof SELECCION_PAGO_EXISTENTE;
+}>;
 
 @Injectable()
 export class FinanzasRepository {
@@ -105,6 +117,20 @@ export class FinanzasRepository {
     return fila ? { id: fila.id, saldo: new Prisma.Decimal(fila.saldo) } : null;
   }
 
+  async bloquearClave(tx: Transaccion, clave: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${clave}, 1))`;
+  }
+
+  buscarPagoPorClave(
+    claveIdempotencia: string,
+    tx: Transaccion = this.prisma,
+  ): Promise<FilaPagoExistente | null> {
+    return tx.pago.findUnique({
+      where: { claveIdempotencia },
+      select: SELECCION_PAGO_EXISTENTE,
+    });
+  }
+
   async sumarPagosPendientes(tx: Transaccion, facturaId: number): Promise<Prisma.Decimal> {
     const resultado = await tx.pago.aggregate({
       where: { facturaId, confirmado: false },
@@ -120,7 +146,7 @@ export class FinanzasRepository {
     });
   }
 
-  buscarFacturaPorCobrar(tx: Transaccion, id: number): Promise<FilaFacturaPorCobrar> {
+  buscarFacturaPorCobrar(id: number, tx: Transaccion = this.prisma): Promise<FilaFacturaPorCobrar> {
     return tx.factura.findUniqueOrThrow({ where: { id }, select: SELECCION_FACTURA_POR_COBRAR });
   }
 }

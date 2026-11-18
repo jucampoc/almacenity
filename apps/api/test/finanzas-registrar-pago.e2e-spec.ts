@@ -2,6 +2,7 @@ import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type {
   EstadoFactura,
@@ -28,7 +29,11 @@ const MENSAJES = {
   montoPositivo: 'El monto debe ser mayor que 0',
   medioObligatorio: 'El medio de pago es obligatorio',
   medioValido: 'El medio de pago debe ser efectivo o transferencia',
+  claveObligatoria: 'La clave de idempotencia es obligatoria',
+  claveFormato: 'La clave de idempotencia debe ser un UUID v4',
 };
+const MENSAJE_CLAVE_REUTILIZADA =
+  'La clave de idempotencia ya se usó en otro pago con datos distintos';
 
 interface DatosFactura {
   repartidorId: number | null;
@@ -59,11 +64,11 @@ describe('Registro de pagos del repartidor (e2e)', function () {
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
   }
 
-  function registrar(numero: number | string, cuerpo: unknown, token = repartidor.token) {
+  function registrar(numero: number | string, cuerpo: object, token = repartidor.token) {
     return request(app.getHttpServer())
       .post(`/api/finanzas/facturas/${numero}/pagos`)
       .set('Authorization', `Bearer ${token}`)
-      .send(cuerpo as object);
+      .send({ claveIdempotencia: randomUUID(), ...cuerpo });
   }
 
   function mensaje(respuesta: request.Response) {
@@ -148,6 +153,20 @@ describe('Registro de pagos del repartidor (e2e)', function () {
     return resultado._sum.monto?.toString() ?? '0';
   }
 
+  function demorarSumaDePendientes() {
+    const repositorio = app.get(FinanzasRepository, { strict: false });
+    const original = repositorio.sumarPagosPendientes.bind(repositorio);
+    return jest
+      .spyOn(repositorio, 'sumarPagosPendientes')
+      .mockImplementation(async function (tx, facturaId) {
+        const resultado = await original(tx, facturaId);
+        await new Promise(function (resolver) {
+          setTimeout(resolver, 150);
+        });
+        return resultado;
+      });
+  }
+
   async function limpiar() {
     const ids = [...pedidos];
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: ids } } } });
@@ -216,6 +235,7 @@ describe('Registro de pagos del repartidor (e2e)', function () {
           origen: 'persona',
         });
         expect(pago.monto.toString()).toBe('25000');
+        expect(pago.claveIdempotencia).toMatch(/^[0-9a-f-]{36}$/);
         expect(cuerpo.factura).toMatchObject({
           numero: factura.numero,
           saldo: 100000,
@@ -325,6 +345,16 @@ describe('Registro de pagos del repartidor (e2e)', function () {
       ['sin medio', { monto: 1000 }, MENSAJES.medioObligatorio],
       ['medio desconocido', { monto: 1000, medio: 'tarjeta' }, MENSAJES.medioValido],
       ['medio en mayúsculas', { monto: 1000, medio: 'EFECTIVO' }, MENSAJES.medioValido],
+      [
+        'sin clave de idempotencia',
+        { monto: 1000, medio: 'efectivo', claveIdempotencia: undefined },
+        MENSAJES.claveObligatoria,
+      ],
+      [
+        'clave que no es UUID v4',
+        { monto: 1000, medio: 'efectivo', claveIdempotencia: 'pago-1' },
+        MENSAJES.claveFormato,
+      ],
     ])('rechaza %s con 400 sin crear pagos', async function (_caso, cuerpo, esperado) {
       const factura = await crearFactura({ repartidorId: repartidor.id });
 
@@ -505,21 +535,162 @@ describe('Registro de pagos del repartidor (e2e)', function () {
     });
   });
 
-  describe('concurrencia', function () {
-    function demorarSumaDePendientes() {
-      const repositorio = app.get(FinanzasRepository, { strict: false });
-      const original = repositorio.sumarPagosPendientes.bind(repositorio);
-      return jest
-        .spyOn(repositorio, 'sumarPagosPendientes')
-        .mockImplementation(async function (tx, facturaId) {
-          const resultado = await original(tx, facturaId);
-          await new Promise(function (resolver) {
-            setTimeout(resolver, 150);
-          });
-          return resultado;
-        });
-    }
+  describe('idempotencia', function () {
+    it('un reintento idéntico devuelve 200 con el mismo pago sin crear otro', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+      const cuerpo = { monto: 25000.5, medio: 'transferencia', claveIdempotencia: randomUUID() };
+      const primera = await registrar(factura.numero, cuerpo).expect(201);
+      const antes = await leerFactura(factura.id);
 
+      const segunda = await registrar(factura.numero, cuerpo).expect(200);
+
+      expect(segunda.body).toEqual(primera.body);
+      const pagos = await pagosDe(factura.id);
+      expect(pagos).toHaveLength(1);
+      expect(pagos[0].claveIdempotencia).toBe(cuerpo.claveIdempotencia);
+      expect(await leerFactura(factura.id)).toEqual(antes);
+    });
+
+    it('el reintento no cuenta contra el límite aunque el pago original agote el saldo', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id, saldo: 30000 });
+      const cuerpo = { monto: 30000, medio: 'efectivo', claveIdempotencia: randomUUID() };
+      await registrar(factura.numero, cuerpo).expect(201);
+
+      const reintento = await registrar(factura.numero, cuerpo).expect(200);
+
+      expect((reintento.body as RespuestaRegistrarPago).factura).toMatchObject({
+        pagosPendientes: 30000,
+        disponible: 0,
+      });
+      expect(await pagosDe(factura.id)).toHaveLength(1);
+    });
+
+    it('el reintento refleja el estado actual de la factura', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+      const cuerpo = { monto: 10000, medio: 'efectivo', claveIdempotencia: randomUUID() };
+      await registrar(factura.numero, cuerpo).expect(201);
+      await registrar(factura.numero, { monto: 5000, medio: 'transferencia' }).expect(201);
+
+      const reintento = await registrar(factura.numero, cuerpo).expect(200);
+
+      expect((reintento.body as RespuestaRegistrarPago).pago.monto).toBe(10000);
+      expect((reintento.body as RespuestaRegistrarPago).factura).toMatchObject({
+        pagosPendientes: 15000,
+        disponible: 85000,
+      });
+    });
+
+    it.each([
+      ['otro monto', { monto: 20001 }],
+      ['otro medio', { medio: 'transferencia' }],
+      ['un centavo de diferencia', { monto: 20000.01 }],
+    ])(
+      'reutilizar la clave con %s responde 409 sin crear ni cambiar pagos',
+      async function (_caso, cambio) {
+        const factura = await crearFactura({ repartidorId: repartidor.id });
+        const cuerpo = { monto: 20000, medio: 'efectivo', claveIdempotencia: randomUUID() };
+        await registrar(factura.numero, cuerpo).expect(201);
+        const antes = await pagosDe(factura.id);
+
+        const respuesta = await registrar(factura.numero, { ...cuerpo, ...cambio }).expect(409);
+
+        expect(mensaje(respuesta)).toBe(MENSAJE_CLAVE_REUTILIZADA);
+        expect(await pagosDe(factura.id)).toEqual(antes);
+      },
+    );
+
+    it('reutilizar la clave en otra factura propia responde 409', async function () {
+      const primera = await crearFactura({ repartidorId: repartidor.id });
+      const segunda = await crearFactura({ repartidorId: repartidor.id });
+      const cuerpo = { monto: 20000, medio: 'efectivo', claveIdempotencia: randomUUID() };
+      await registrar(primera.numero, cuerpo).expect(201);
+
+      const respuesta = await registrar(segunda.numero, cuerpo).expect(409);
+
+      expect(mensaje(respuesta)).toBe(MENSAJE_CLAVE_REUTILIZADA);
+      expect(await pagosDe(segunda.id)).toEqual([]);
+    });
+
+    it('otro usuario con la misma clave y los mismos datos recibe 409 sin ver el pago', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+      const otro = await crearUsuarioPrueba('400', 'distribuidor');
+      const cuerpo = { monto: 20000, medio: 'efectivo', claveIdempotencia: randomUUID() };
+      const original = await registrar(factura.numero, cuerpo).expect(201);
+
+      const respuesta = await registrar(factura.numero, cuerpo, otro.token).expect(409);
+
+      expect(mensaje(respuesta)).toBe(MENSAJE_CLAVE_REUTILIZADA);
+      expect(respuesta.text).not.toContain(
+        String((original.body as RespuestaRegistrarPago).pago.id),
+      );
+      expect(await pagosDe(factura.id)).toHaveLength(1);
+    });
+
+    it('dos solicitudes simultáneas con la misma clave crean un solo pago', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+      const cuerpo = { monto: 40000, medio: 'efectivo', claveIdempotencia: randomUUID() };
+      demorarSumaDePendientes();
+
+      const respuestas = await Promise.all([
+        registrar(factura.numero, cuerpo),
+        registrar(factura.numero, cuerpo),
+      ]);
+
+      expect(
+        respuestas
+          .map(function (respuesta) {
+            return respuesta.status;
+          })
+          .sort(),
+      ).toEqual([200, 201]);
+      expect(respuestas[0].body).toEqual(respuestas[1].body);
+      expect(await pagosDe(factura.id)).toHaveLength(1);
+      expect(await sumaPendiente(factura.id)).toBe('40000');
+    });
+
+    it('dos solicitudes simultáneas con la misma clave que agotan el saldo responden 201 y 200, no 409', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id, saldo: 40000 });
+      const cuerpo = { monto: 40000, medio: 'efectivo', claveIdempotencia: randomUUID() };
+      demorarSumaDePendientes();
+
+      const respuestas = await Promise.all([
+        registrar(factura.numero, cuerpo),
+        registrar(factura.numero, cuerpo),
+      ]);
+
+      expect(
+        respuestas
+          .map(function (respuesta) {
+            return respuesta.status;
+          })
+          .sort(),
+      ).toEqual([200, 201]);
+      expect(await pagosDe(factura.id)).toHaveLength(1);
+    });
+
+    it('cinco solicitudes simultáneas con la misma clave crean un solo pago', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+      const cuerpo = { monto: 1000, medio: 'transferencia', claveIdempotencia: randomUUID() };
+      demorarSumaDePendientes();
+
+      const respuestas = await Promise.all(
+        Array.from({ length: 5 }, function () {
+          return registrar(factura.numero, cuerpo);
+        }),
+      );
+
+      expect(
+        respuestas
+          .map(function (respuesta) {
+            return respuesta.status;
+          })
+          .sort(),
+      ).toEqual([200, 200, 200, 200, 201]);
+      expect(await pagosDe(factura.id)).toHaveLength(1);
+    });
+  });
+
+  describe('concurrencia', function () {
     it('cobros simultáneos nunca superan el saldo: solo pasan los que caben', async function () {
       const factura = await crearFactura({ repartidorId: repartidor.id, saldo: 100000 });
       const espia = demorarSumaDePendientes();

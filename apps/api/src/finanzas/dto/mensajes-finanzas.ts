@@ -4,4 +4,6 @@ export const MENSAJES_PAGO = {
   montoPositivo: 'El monto debe ser mayor que 0',
   medioObligatorio: 'El medio de pago es obligatorio',
   medioValido: 'El medio de pago debe ser efectivo o transferencia',
+  claveObligatoria: 'La clave de idempotencia es obligatoria',
+  claveFormato: 'La clave de idempotencia debe ser un UUID v4',
 };

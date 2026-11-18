@@ -383,18 +383,19 @@ model Factura {
 }
 
 model Pago {
-  id              Int       @id @default(autoincrement())
-  facturaId       Int       @map("factura_id")
-  monto           Decimal   @db.Decimal(12, 2)
-  medio           MedioPago
-  recibidoPorId   Int       @map("recibido_por")
-  confirmado      Boolean   @default(false)
-  confirmadoPorId Int?      @map("confirmado_por")
-  cuadreId        Int?      @map("cuadre_id")
-  origen          Origen    @default(persona)
-  fecha           DateTime  @default(now()) @db.Timestamptz(3)
-  creadoEn        DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn   DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  id                Int       @id @default(autoincrement())
+  facturaId         Int       @map("factura_id")
+  monto             Decimal   @db.Decimal(12, 2)
+  medio             MedioPago
+  recibidoPorId     Int       @map("recibido_por")
+  confirmado        Boolean   @default(false)
+  confirmadoPorId   Int?      @map("confirmado_por")
+  cuadreId          Int?      @map("cuadre_id")
+  claveIdempotencia String?   @unique @map("clave_idempotencia")
+  origen            Origen    @default(persona)
+  fecha             DateTime  @default(now()) @db.Timestamptz(3)
+  creadoEn          DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn     DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   factura       Factura         @relation(fields: [facturaId], references: [id], onDelete: Restrict)
   recibidoPor   Usuario         @relation("PagoRecibidoPor", fields: [recibidoPorId], references: [id], onDelete: Restrict)

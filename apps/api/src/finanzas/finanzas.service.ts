@@ -3,11 +3,19 @@ import type {
   FacturaPorCobrar,
   FiltroFacturasPorCobrar,
   PaginaFacturasPorCobrar,
+  PagoRegistrado,
   RespuestaRegistrarPago,
   SolicitudRegistrarPago,
 } from '@almacenity/tipos';
+import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { Prisma } from '../generated/prisma/client';
-import { FinanzasRepository, type FilaFacturaPorCobrar } from './finanzas.repository';
+import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
+import {
+  FinanzasRepository,
+  type FilaFacturaPorCobrar,
+  type FilaPago,
+  type FilaPagoExistente,
+} from './finanzas.repository';
 
 const POR_PAGINA_FACTURAS_POR_COBRAR = 20;
 const MAXIMO_NUMERO = 2147483647;
@@ -22,6 +30,58 @@ const PESOS = new Intl.NumberFormat('es-CO', {
 
 export function mensajePagoExcedido(disponible: Prisma.Decimal): string {
   return `El pago supera lo que falta por cobrar de la factura (${PESOS.format(disponible.toNumber())})`;
+}
+
+export const MENSAJE_CLAVE_PAGO_REUTILIZADA =
+  'La clave de idempotencia ya se usó en otro pago con datos distintos';
+
+export interface ResultadoRegistrarPago {
+  respuesta: RespuestaRegistrarPago;
+  creado: boolean;
+}
+
+function aPagoRegistrado(pago: FilaPago): PagoRegistrado {
+  return {
+    id: pago.id,
+    monto: pago.monto.toNumber(),
+    medio: pago.medio,
+    confirmado: pago.confirmado,
+    fecha: pago.fecha.toISOString(),
+  };
+}
+
+function esMismoPago(
+  existente: FilaPagoExistente,
+  numero: number,
+  solicitud: SolicitudRegistrarPago,
+  usuarioId: number,
+): boolean {
+  return (
+    existente.recibidoPorId === usuarioId &&
+    existente.factura.numero === numero &&
+    existente.medio === solicitud.medio &&
+    existente.monto.equals(new Prisma.Decimal(solicitud.monto))
+  );
+}
+
+async function resolverReintento(
+  existente: FilaPagoExistente,
+  numero: number,
+  solicitud: SolicitudRegistrarPago,
+  usuarioId: number,
+  tx: Transaccion | undefined,
+  repositorio: FinanzasRepository,
+): Promise<ResultadoRegistrarPago> {
+  if (!esMismoPago(existente, numero, solicitud, usuarioId)) {
+    throw new ConflictException(MENSAJE_CLAVE_PAGO_REUTILIZADA);
+  }
+  return {
+    respuesta: {
+      pago: aPagoRegistrado(existente),
+      factura: aFacturaPorCobrar(await repositorio.buscarFacturaPorCobrar(existente.facturaId, tx)),
+    },
+    creado: false,
+  };
 }
 
 export function aFacturaPorCobrar(fila: FilaFacturaPorCobrar): FacturaPorCobrar {
@@ -66,43 +126,57 @@ export class FinanzasService {
     };
   }
 
-  registrarPago(
+  async registrarPago(
     numero: number,
     solicitud: SolicitudRegistrarPago,
     usuarioId: number,
-  ): Promise<RespuestaRegistrarPago> {
+  ): Promise<ResultadoRegistrarPago> {
     if (numero < 1 || numero > MAXIMO_NUMERO) {
-      return Promise.reject(new NotFoundException(MENSAJE_FACTURA_NO_COBRABLE));
+      throw new NotFoundException(MENSAJE_FACTURA_NO_COBRABLE);
     }
     const repositorio = this.repositorio;
     const monto = new Prisma.Decimal(solicitud.monto);
-    return repositorio.enTransaccion(async function (tx) {
-      const factura = await repositorio.bloquearFacturaCobrable(tx, numero, usuarioId);
-      if (!factura) {
-        throw new NotFoundException(MENSAJE_FACTURA_NO_COBRABLE);
-      }
-      const pendientes = await repositorio.sumarPagosPendientes(tx, factura.id);
-      if (pendientes.plus(monto).greaterThan(factura.saldo)) {
-        throw new ConflictException(
-          mensajePagoExcedido(Prisma.Decimal.max(factura.saldo.minus(pendientes), 0)),
-        );
-      }
-      const pago = await repositorio.crearPago(tx, {
-        facturaId: factura.id,
-        monto,
-        medio: solicitud.medio,
-        recibidoPorId: usuarioId,
+    try {
+      return await repositorio.enTransaccion(async function (tx) {
+        await repositorio.bloquearClave(tx, solicitud.claveIdempotencia);
+        const existente = await repositorio.buscarPagoPorClave(solicitud.claveIdempotencia, tx);
+        if (existente) {
+          return resolverReintento(existente, numero, solicitud, usuarioId, tx, repositorio);
+        }
+        const factura = await repositorio.bloquearFacturaCobrable(tx, numero, usuarioId);
+        if (!factura) {
+          throw new NotFoundException(MENSAJE_FACTURA_NO_COBRABLE);
+        }
+        const pendientes = await repositorio.sumarPagosPendientes(tx, factura.id);
+        if (pendientes.plus(monto).greaterThan(factura.saldo)) {
+          throw new ConflictException(
+            mensajePagoExcedido(Prisma.Decimal.max(factura.saldo.minus(pendientes), 0)),
+          );
+        }
+        const pago = await repositorio.crearPago(tx, {
+          facturaId: factura.id,
+          monto,
+          medio: solicitud.medio,
+          recibidoPorId: usuarioId,
+          claveIdempotencia: solicitud.claveIdempotencia,
+        });
+        return {
+          respuesta: {
+            pago: aPagoRegistrado(pago),
+            factura: aFacturaPorCobrar(await repositorio.buscarFacturaPorCobrar(factura.id, tx)),
+          },
+          creado: true,
+        };
       });
-      return {
-        pago: {
-          id: pago.id,
-          monto: pago.monto.toNumber(),
-          medio: pago.medio,
-          confirmado: pago.confirmado,
-          fecha: pago.fecha.toISOString(),
-        },
-        factura: aFacturaPorCobrar(await repositorio.buscarFacturaPorCobrar(tx, factura.id)),
-      };
-    });
+    } catch (error) {
+      if (!violaRestriccionUnica(restriccionUnica(error), 'pagos', 'clave_idempotencia')) {
+        throw error;
+      }
+      const existente = await repositorio.buscarPagoPorClave(solicitud.claveIdempotencia);
+      if (!existente) {
+        throw error;
+      }
+      return resolverReintento(existente, numero, solicitud, usuarioId, undefined, repositorio);
+    }
   }
 }
