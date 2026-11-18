@@ -123,6 +123,28 @@ export type FilaEfectivoPendiente = Prisma.PagoGetPayload<{
 
 const CLAVE_BLOQUEO_CUADRE = 7301;
 
+const SELECCION_RESUMEN_CUADRE = {
+  id: true,
+  fecha: true,
+  montoEsperado: true,
+  montoEntregado: true,
+  diferencia: true,
+  distribuidor: { select: { id: true, nombre: true } },
+  recibidoPor: { select: { id: true, nombre: true } },
+  _count: { select: { pagos: true } },
+} satisfies Prisma.CuadreEfectivoSelect;
+
+export type FilaResumenCuadre = Prisma.CuadreEfectivoGetPayload<{
+  select: typeof SELECCION_RESUMEN_CUADRE;
+}>;
+
+export interface ConsultaCuadres {
+  repartidorId?: number;
+  fecha: { gte?: Date; lt?: Date };
+  saltar: number;
+  tomar: number;
+}
+
 export interface PagoPorCuadrar {
   id: number;
   facturaId: number;
@@ -195,6 +217,23 @@ export class FinanzasRepository {
       select: SELECCION_EFECTIVO_PENDIENTE,
       orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
     });
+  }
+
+  listarCuadres(consulta: ConsultaCuadres): Promise<[FilaResumenCuadre[], number]> {
+    const where: Prisma.CuadreEfectivoWhereInput = {
+      distribuidorId: consulta.repartidorId,
+      fecha: consulta.fecha,
+    };
+    return this.prisma.$transaction([
+      this.prisma.cuadreEfectivo.findMany({
+        where,
+        select: SELECCION_RESUMEN_CUADRE,
+        orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
+        skip: consulta.saltar,
+        take: consulta.tomar,
+      }),
+      this.prisma.cuadreEfectivo.count({ where }),
+    ]);
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {

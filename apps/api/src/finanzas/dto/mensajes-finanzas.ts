@@ -16,3 +16,11 @@ export const MENSAJES_CUADRE = {
   montoNoNegativo: 'El monto entregado no puede ser negativo',
   montoMaximo: 'El monto entregado es demasiado alto',
 };
+
+export const MENSAJES_LISTAR_CUADRES = {
+  repartidorEntero: 'El repartidor debe ser un número entero positivo',
+  desdeFormato: 'La fecha desde debe tener el formato AAAA-MM-DD',
+  desdeInvalida: 'La fecha desde no es una fecha válida',
+  hastaFormato: 'La fecha hasta debe tener el formato AAAA-MM-DD',
+  hastaInvalida: 'La fecha hasta no es una fecha válida',
+};

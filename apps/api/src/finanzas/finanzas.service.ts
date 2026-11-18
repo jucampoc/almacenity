@@ -1,6 +1,9 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   CuadreRegistrado,
+  FiltroCuadres,
+  PaginaCuadres,
+  ResumenCuadre,
   EfectivoPendiente,
   EfectivoPendienteRepartidor,
   FacturaPorCobrar,
@@ -16,6 +19,7 @@ import type {
   TransferenciaPendiente,
 } from '@almacenity/tipos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
+import { rangoFechas } from '../inventario/movimientos/historial';
 import { Prisma } from '../generated/prisma/client';
 import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
 import {
@@ -23,6 +27,7 @@ import {
   type FacturaBloqueada,
   type FilaEfectivoPendiente,
   type FilaFacturaPorCobrar,
+  type FilaResumenCuadre,
   type FilaPago,
   type FilaPagoExistente,
   type FilaTransferenciaPendiente,
@@ -30,6 +35,7 @@ import {
 
 const POR_PAGINA_FACTURAS_POR_COBRAR = 20;
 const POR_PAGINA_TRANSFERENCIAS = 20;
+const POR_PAGINA_CUADRES = 20;
 const MAXIMO_NUMERO = 2147483647;
 export const MENSAJE_FACTURA_NO_COBRABLE = 'La factura no existe o no está entre tus cobros';
 export const MENSAJE_PAGO_INEXISTENTE = 'El pago no existe';
@@ -171,6 +177,19 @@ export function agruparEfectivoPendiente(filas: FilaEfectivoPendiente[]): Efecti
   };
 }
 
+export function aResumenCuadre(fila: FilaResumenCuadre): ResumenCuadre {
+  return {
+    id: fila.id,
+    fecha: fila.fecha.toISOString(),
+    repartidor: { id: fila.distribuidor.id, nombre: fila.distribuidor.nombre },
+    recibidoPor: { id: fila.recibidoPor.id, nombre: fila.recibidoPor.nombre },
+    montoEsperado: fila.montoEsperado.toNumber(),
+    montoEntregado: fila.montoEntregado.toNumber(),
+    diferencia: fila.diferencia.toNumber(),
+    cantidadPagos: fila._count.pagos,
+  };
+}
+
 export function aTransferenciaPendiente(fila: FilaTransferenciaPendiente): TransferenciaPendiente {
   return {
     id: fila.id,
@@ -218,6 +237,25 @@ export class FinanzasService {
     });
     return {
       facturas: filas.map(aFacturaPorCobrar),
+      total,
+      pagina,
+      porPagina,
+      totalPaginas: Math.ceil(total / porPagina),
+    };
+  }
+
+  async listarCuadres(filtro: FiltroCuadres): Promise<PaginaCuadres> {
+    const fecha = rangoFechas(filtro.desde, filtro.hasta);
+    const pagina = filtro.pagina ?? 1;
+    const porPagina = filtro.porPagina ?? POR_PAGINA_CUADRES;
+    const [filas, total] = await this.repositorio.listarCuadres({
+      repartidorId: filtro.repartidorId,
+      fecha,
+      saltar: (pagina - 1) * porPagina,
+      tomar: porPagina,
+    });
+    return {
+      cuadres: filas.map(aResumenCuadre),
       total,
       pagina,
       porPagina,

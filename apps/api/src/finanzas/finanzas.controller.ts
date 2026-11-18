@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import type {
   CuadreRegistrado,
   EfectivoPendiente,
+  PaginaCuadres,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
   RespuestaConfirmarTransferencia,
@@ -13,6 +14,7 @@ import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { VALIDAR_NUMERO_FACTURA } from '../ventas/dto/validar-numero';
+import { ListarCuadresDto } from './dto/listar-cuadres.dto';
 import { ListarFacturasPorCobrarDto } from './dto/listar-facturas-por-cobrar.dto';
 import { ListarTransferenciasPendientesDto } from './dto/listar-transferencias-pendientes.dto';
 import { RegistrarCuadreDto } from './dto/registrar-cuadre.dto';
@@ -32,6 +34,12 @@ export class FinanzasController {
     @Query() filtro: ListarFacturasPorCobrarDto,
   ): Promise<PaginaFacturasPorCobrar> {
     return this.servicio.listarFacturasPorCobrar(usuario.sub, filtro);
+  }
+
+  @Get('cuadres')
+  @Permiso('cuadres.registrar')
+  listarCuadres(@Query() filtro: ListarCuadresDto): Promise<PaginaCuadres> {
+    return this.servicio.listarCuadres(filtro);
   }
 
   @Post('cuadres')

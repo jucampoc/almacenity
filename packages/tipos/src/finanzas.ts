@@ -109,3 +109,30 @@ export interface CuadreRegistrado {
   cantidadPagos: number;
   facturas: { numero: number; saldo: number; estado: 'pendiente' | 'pagada' | 'anulada' }[];
 }
+
+export interface ResumenCuadre {
+  id: number;
+  fecha: string;
+  repartidor: { id: number; nombre: string };
+  recibidoPor: { id: number; nombre: string };
+  montoEsperado: number;
+  montoEntregado: number;
+  diferencia: number;
+  cantidadPagos: number;
+}
+
+export interface FiltroCuadres {
+  repartidorId?: number;
+  desde?: string;
+  hasta?: string;
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface PaginaCuadres {
+  cuadres: ResumenCuadre[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
+}
