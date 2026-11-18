@@ -5,6 +5,7 @@ import { NOMBRE_VARIANTE_UNICA } from '@almacenity/tipos';
 import { inicioDeHoy } from '../src/comun/fechas/zona-horaria';
 import { Prisma, PrismaClient, Rol, TipoMovimiento } from '../src/generated/prisma/client';
 import { sembrarDemo } from './semilla-demo';
+import { sembrarCobrosDemo } from './semilla-demo-cobros';
 import { sembrarDevolucionesDemo } from './semilla-demo-devoluciones';
 import { sembrarInventarioDemo } from './semilla-demo-inventario';
 
@@ -361,6 +362,7 @@ async function sembrar() {
           };
           await sembrarDemo(tx, usuariosDemo, new Date());
           await sembrarDevolucionesDemo(tx, usuariosDemo);
+          await sembrarCobrosDemo(tx, usuariosDemo);
         }
       },
       { timeout: conDemo ? 120000 : 30000 },
