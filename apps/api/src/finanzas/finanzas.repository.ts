@@ -138,6 +138,29 @@ export type FilaResumenCuadre = Prisma.CuadreEfectivoGetPayload<{
   select: typeof SELECCION_RESUMEN_CUADRE;
 }>;
 
+const SELECCION_DETALLE_CUADRE = {
+  ...SELECCION_RESUMEN_CUADRE,
+  pagos: {
+    orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      monto: true,
+      fecha: true,
+      recibidoPor: { select: { id: true, nombre: true } },
+      factura: {
+        select: {
+          numero: true,
+          pedido: { select: { numero: true, cliente: { select: { id: true, nombre: true } } } },
+        },
+      },
+    },
+  },
+} satisfies Prisma.CuadreEfectivoSelect;
+
+export type FilaDetalleCuadre = Prisma.CuadreEfectivoGetPayload<{
+  select: typeof SELECCION_DETALLE_CUADRE;
+}>;
+
 export interface ConsultaCuadres {
   repartidorId?: number;
   fecha: { gte?: Date; lt?: Date };
@@ -234,6 +257,13 @@ export class FinanzasRepository {
       }),
       this.prisma.cuadreEfectivo.count({ where }),
     ]);
+  }
+
+  buscarCuadre(id: number): Promise<FilaDetalleCuadre | null> {
+    return this.prisma.cuadreEfectivo.findUnique({
+      where: { id },
+      select: SELECCION_DETALLE_CUADRE,
+    });
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {

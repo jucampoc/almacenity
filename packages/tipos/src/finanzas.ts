@@ -136,3 +136,17 @@ export interface PaginaCuadres {
   porPagina: number;
   totalPaginas: number;
 }
+
+export interface PagoDeCuadre {
+  id: number;
+  monto: number;
+  fecha: string;
+  factura: { numero: number };
+  pedido: { numero: number };
+  cliente: { id: number; nombre: string };
+  recibidoPor: { id: number; nombre: string };
+}
+
+export interface DetalleCuadre extends ResumenCuadre {
+  pagos: PagoDeCuadre[];
+}

@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   CuadreRegistrado,
+  DetalleCuadre,
   FiltroCuadres,
   PaginaCuadres,
   ResumenCuadre,
@@ -27,6 +28,7 @@ import {
   type FacturaBloqueada,
   type FilaEfectivoPendiente,
   type FilaFacturaPorCobrar,
+  type FilaDetalleCuadre,
   type FilaResumenCuadre,
   type FilaPago,
   type FilaPagoExistente,
@@ -39,6 +41,7 @@ const POR_PAGINA_CUADRES = 20;
 const MAXIMO_NUMERO = 2147483647;
 export const MENSAJE_FACTURA_NO_COBRABLE = 'La factura no existe o no está entre tus cobros';
 export const MENSAJE_PAGO_INEXISTENTE = 'El pago no existe';
+export const MENSAJE_CUADRE_INEXISTENTE = 'El cuadre no existe';
 export const MENSAJE_SOLO_TRANSFERENCIAS =
   'Solo se confirman transferencias; el efectivo se confirma al registrar el cuadre';
 export const MENSAJE_FACTURA_ANULADA = 'La factura de esta transferencia está anulada';
@@ -190,6 +193,23 @@ export function aResumenCuadre(fila: FilaResumenCuadre): ResumenCuadre {
   };
 }
 
+export function aDetalleCuadre(fila: FilaDetalleCuadre): DetalleCuadre {
+  return {
+    ...aResumenCuadre(fila),
+    pagos: fila.pagos.map(function (pago) {
+      return {
+        id: pago.id,
+        monto: pago.monto.toNumber(),
+        fecha: pago.fecha.toISOString(),
+        factura: { numero: pago.factura.numero },
+        pedido: { numero: pago.factura.pedido.numero },
+        cliente: { id: pago.factura.pedido.cliente.id, nombre: pago.factura.pedido.cliente.nombre },
+        recibidoPor: { id: pago.recibidoPor.id, nombre: pago.recibidoPor.nombre },
+      };
+    }),
+  };
+}
+
 export function aTransferenciaPendiente(fila: FilaTransferenciaPendiente): TransferenciaPendiente {
   return {
     id: fila.id,
@@ -261,6 +281,17 @@ export class FinanzasService {
       porPagina,
       totalPaginas: Math.ceil(total / porPagina),
     };
+  }
+
+  async obtenerCuadre(id: number): Promise<DetalleCuadre> {
+    if (id < 1 || id > MAXIMO_NUMERO) {
+      throw new NotFoundException(MENSAJE_CUADRE_INEXISTENTE);
+    }
+    const fila = await this.repositorio.buscarCuadre(id);
+    if (!fila) {
+      throw new NotFoundException(MENSAJE_CUADRE_INEXISTENTE);
+    }
+    return aDetalleCuadre(fila);
   }
 
   async listarEfectivoPendiente(): Promise<EfectivoPendiente> {

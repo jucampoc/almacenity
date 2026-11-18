@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestj
 import type { Response } from 'express';
 import type {
   CuadreRegistrado,
+  DetalleCuadre,
   EfectivoPendiente,
   PaginaCuadres,
   PaginaFacturasPorCobrar,
@@ -55,6 +56,12 @@ export class FinanzasController {
   @Permiso('cuadres.registrar')
   listarEfectivoPendiente(): Promise<EfectivoPendiente> {
     return this.servicio.listarEfectivoPendiente();
+  }
+
+  @Get('cuadres/:id')
+  @Permiso('cuadres.registrar')
+  obtenerCuadre(@Param('id', VALIDAR_ID) id: string | number): Promise<DetalleCuadre> {
+    return this.servicio.obtenerCuadre(Number(id));
   }
 
   @Get('cobros/transferencias-pendientes')
