@@ -73,3 +73,23 @@ export interface RespuestaConfirmarTransferencia {
   pago: { id: number; monto: number; confirmado: boolean };
   factura: { numero: number; saldo: number; estado: 'pendiente' | 'pagada' | 'anulada' };
 }
+
+export interface PagoEfectivoPendiente {
+  id: number;
+  monto: number;
+  fecha: string;
+  factura: { numero: number };
+  pedido: { numero: number };
+  cliente: { nombre: string };
+}
+
+export interface EfectivoPendienteRepartidor {
+  repartidor: { id: number; nombre: string };
+  montoEsperado: number;
+  cantidadPagos: number;
+  pagos: PagoEfectivoPendiente[];
+}
+
+export interface EfectivoPendiente {
+  repartidores: EfectivoPendienteRepartidor[];
+}

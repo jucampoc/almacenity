@@ -104,6 +104,23 @@ export interface PagoBloqueado {
   confirmado: boolean;
 }
 
+const SELECCION_EFECTIVO_PENDIENTE = {
+  id: true,
+  monto: true,
+  fecha: true,
+  recibidoPor: { select: { id: true, nombre: true } },
+  factura: {
+    select: {
+      numero: true,
+      pedido: { select: { numero: true, cliente: { select: { nombre: true } } } },
+    },
+  },
+} satisfies Prisma.PagoSelect;
+
+export type FilaEfectivoPendiente = Prisma.PagoGetPayload<{
+  select: typeof SELECCION_EFECTIVO_PENDIENTE;
+}>;
+
 export interface ConsultaPaginada {
   saltar: number;
   tomar: number;
@@ -150,6 +167,14 @@ export class FinanzasRepository {
       }),
       this.prisma.pago.count({ where }),
     ]);
+  }
+
+  listarEfectivoPendiente(): Promise<FilaEfectivoPendiente[]> {
+    return this.prisma.pago.findMany({
+      where: { medio: MedioPagoPrisma.efectivo, confirmado: false, cuadreId: null },
+      select: SELECCION_EFECTIVO_PENDIENTE,
+      orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
+    });
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {

@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type {
+  EfectivoPendiente,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
   RespuestaConfirmarTransferencia,
@@ -29,6 +30,12 @@ export class FinanzasController {
     @Query() filtro: ListarFacturasPorCobrarDto,
   ): Promise<PaginaFacturasPorCobrar> {
     return this.servicio.listarFacturasPorCobrar(usuario.sub, filtro);
+  }
+
+  @Get('cuadres/efectivo-pendiente')
+  @Permiso('cuadres.registrar')
+  listarEfectivoPendiente(): Promise<EfectivoPendiente> {
+    return this.servicio.listarEfectivoPendiente();
   }
 
   @Get('cobros/transferencias-pendientes')
