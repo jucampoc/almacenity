@@ -13,6 +13,7 @@ import type {
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
   PagoRegistrado,
+  RepartidorConCuadres,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
   SolicitudRegistrarCuadre,
@@ -38,6 +39,7 @@ import {
 const POR_PAGINA_FACTURAS_POR_COBRAR = 20;
 const POR_PAGINA_TRANSFERENCIAS = 20;
 const POR_PAGINA_CUADRES = 20;
+const ORDEN_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 const MAXIMO_NUMERO = 2147483647;
 export const MENSAJE_FACTURA_NO_COBRABLE = 'La factura no existe o no está entre tus cobros';
 export const MENSAJE_PAGO_INEXISTENTE = 'El pago no existe';
@@ -281,6 +283,17 @@ export class FinanzasService {
       porPagina,
       totalPaginas: Math.ceil(total / porPagina),
     };
+  }
+
+  async listarRepartidoresConCuadres(): Promise<RepartidorConCuadres[]> {
+    const filas = await this.repositorio.listarRepartidoresConCuadres();
+    return filas
+      .map(function (fila) {
+        return { id: fila.id, nombre: fila.nombre };
+      })
+      .sort(function (a, b) {
+        return ORDEN_NATURAL.compare(a.nombre, b.nombre) || a.id - b.id;
+      });
   }
 
   async obtenerCuadre(id: number): Promise<DetalleCuadre> {

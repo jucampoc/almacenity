@@ -150,3 +150,8 @@ export interface PagoDeCuadre {
 export interface DetalleCuadre extends ResumenCuadre {
   pagos: PagoDeCuadre[];
 }
+
+export interface RepartidorConCuadres {
+  id: number;
+  nombre: string;
+}

@@ -259,6 +259,13 @@ export class FinanzasRepository {
     ]);
   }
 
+  listarRepartidoresConCuadres(): Promise<{ id: number; nombre: string }[]> {
+    return this.prisma.usuario.findMany({
+      where: { activo: true, cuadresComoDistribuidor: { some: {} } },
+      select: { id: true, nombre: true },
+    });
+  }
+
   buscarCuadre(id: number): Promise<FilaDetalleCuadre | null> {
     return this.prisma.cuadreEfectivo.findUnique({
       where: { id },
