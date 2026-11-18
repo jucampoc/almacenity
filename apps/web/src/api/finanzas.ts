@@ -8,6 +8,7 @@ import type {
   PaginaCuadres,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
+  RepartidorConCuadres,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
   SolicitudRegistrarCuadre,
@@ -39,6 +40,7 @@ export const clavesFinanzas = {
   cuadre: function (id: number) {
     return ['finanzas', 'cuadres', 'detalle', id] as const;
   },
+  repartidoresConCuadres: ['finanzas', 'cuadres', 'repartidores'] as const,
 };
 
 export function listarFacturasPorCobrar(
@@ -120,4 +122,8 @@ export function listarCuadres(filtro: FiltroCuadres = {}): Promise<PaginaCuadres
 
 export function obtenerCuadre(id: number): Promise<DetalleCuadre> {
   return solicitar<DetalleCuadre>(`${RUTA_CUADRES}/${id}`);
+}
+
+export function listarRepartidoresConCuadres(): Promise<RepartidorConCuadres[]> {
+  return solicitar<RepartidorConCuadres[]>(`${RUTA_CUADRES}/repartidores`);
 }

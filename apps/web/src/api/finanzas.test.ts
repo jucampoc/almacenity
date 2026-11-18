@@ -5,6 +5,7 @@ import type {
   PaginaCuadres,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
+  RepartidorConCuadres,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
 } from '@almacenity/tipos';
@@ -14,6 +15,7 @@ import {
   confirmarTransferencia,
   listarCuadres,
   listarFacturasPorCobrar,
+  listarRepartidoresConCuadres,
   listarTransferenciasPendientes,
   obtenerCuadre,
   obtenerEfectivoPendiente,
@@ -685,6 +687,58 @@ describe('api de finanzas', function () {
     });
   });
 
+  describe('listarRepartidoresConCuadres', function () {
+    const REPARTIDORES: RepartidorConCuadres[] = [
+      { id: 7, nombre: 'Álvaro Mensajero' },
+      { id: 4, nombre: 'Carlos Repartidor' },
+    ];
+
+    it('consulta la ruta con GET, sin cuerpo ni parámetros, y devuelve la lista', async function () {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(REPARTIDORES));
+
+      const resultado = await listarRepartidoresConCuadres();
+
+      expect(fetchSimulado).toHaveBeenCalledTimes(1);
+      expect(llamada().url).toBe('/api/finanzas/cuadres/repartidores');
+      expect(llamada().opciones.method).toBe('GET');
+      expect(llamada().opciones.body).toBeUndefined();
+      expect(resultado).toEqual(REPARTIDORES);
+    });
+
+    it('devuelve una lista vacía tal cual', async function () {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta([]));
+
+      expect(await listarRepartidoresConCuadres()).toEqual([]);
+    });
+
+    it.each([
+      [403, 'No tienes permiso para realizar esta acción'],
+      [500, 'Error del servidor'],
+    ])('propaga el error %s de la api con sus datos', async function (estado, mensaje) {
+      const cuerpo = { statusCode: estado, message: mensaje };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
+
+      const error = await listarRepartidoresConCuadres().catch(function (fallo: unknown) {
+        return fallo;
+      });
+
+      expect(error).toBeInstanceOf(ErrorApi);
+      expect(error).toMatchObject({ estado, mensajes: [mensaje], datos: cuerpo });
+    });
+
+    it('sin conexión propaga el fallo de red', async function () {
+      const fallo = new TypeError('Failed to fetch');
+      fetchSimulado.mockRejectedValueOnce(fallo);
+
+      const error = await listarRepartidoresConCuadres().catch(function (rechazo: unknown) {
+        return rechazo;
+      });
+
+      expect(error).toBe(fallo);
+      expect(mensajesDeError(error)).toEqual([MENSAJE_SIN_CONEXION]);
+    });
+  });
+
   describe('claves de consulta', function () {
     it('usan el prefijo propio de finanzas', function () {
       expect(clavesFinanzas.todas).toEqual(['finanzas']);
@@ -764,6 +818,21 @@ describe('api de finanzas', function () {
       expect(clave.slice(0, 3)).not.toEqual(clavesFinanzas.efectivoPendiente);
       expect(clavesFinanzas.listaCuadres({}).slice(0, 3)).not.toEqual(clave.slice(0, 3));
       expect(clave).not.toEqual(clavesFinanzas.cuadre(13));
+    });
+
+    it('los repartidores con cuadres tienen una clave propia bajo finanzas y cuadres', function () {
+      const clave = clavesFinanzas.repartidoresConCuadres;
+
+      expect(clave).toEqual(['finanzas', 'cuadres', 'repartidores']);
+      for (const otra of [
+        clavesFinanzas.cuadres,
+        clavesFinanzas.listaCuadres({}),
+        clavesFinanzas.cuadre(1),
+        clavesFinanzas.efectivoPendiente,
+      ]) {
+        expect(otra.slice(0, 2)).toEqual(clave.slice(0, 2));
+        expect(otra.slice(0, 3)).not.toEqual(clave);
+      }
     });
 
     it('no comparten prefijo con las facturas por cobrar', function () {
