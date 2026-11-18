@@ -21,6 +21,7 @@ import type { PerfilUsuario, Permiso, Rol } from '@almacenity/tipos';
 import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
 import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
 import { PaginaCategorias } from '../paginas/categorias/PaginaCategorias';
+import { PaginaCobros } from '../paginas/cobros/PaginaCobros';
 import { PaginaEmpaque } from '../paginas/empaque/PaginaEmpaque';
 import { PaginaFactura } from '../paginas/facturas/PaginaFactura';
 import { PaginaFacturas } from '../paginas/facturas/PaginaFacturas';
@@ -183,7 +184,13 @@ export const SECCIONES: Seccion[] = [
     permisos: ['entregas.gestionar', 'entregas.asignar'],
     paginas: [{ elemento: createElement(PaginaEntregas) }],
   },
-  { ruta: '/cobros', etiqueta: 'Cobros', icono: Wallet, permisos: ['cobros.registrar'] },
+  {
+    ruta: '/cobros',
+    etiqueta: 'Cobros',
+    icono: Wallet,
+    permisos: ['cobros.registrar'],
+    paginas: [{ elemento: createElement(PaginaCobros) }],
+  },
   {
     ruta: '/mis-pedidos',
     etiqueta: 'Mis pedidos',
