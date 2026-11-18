@@ -4,8 +4,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   listarCuadres,
+  listarEfectivoEnRevision,
   listarFacturasPorCobrar,
   listarRepartidoresConCuadres,
+  listarTransferenciasEnRevision,
   listarTransferenciasPendientes,
   obtenerEfectivoPendiente,
 } from '../../api/finanzas';
@@ -20,6 +22,8 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarTransferenciasPendientes: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
     listarRepartidoresConCuadres: vi.fn(),
+    listarTransferenciasEnRevision: vi.fn(),
+    listarEfectivoEnRevision: vi.fn(),
   };
 });
 
@@ -81,6 +85,10 @@ function abrir(ruta = '/cobros', usuario: UsuarioSesion | PerfilUsuario = SOLO_C
 
 describe('PaginaCobros: filtros del historial de cuadres', function () {
   beforeEach(function () {
+    vi.mocked(listarTransferenciasEnRevision).mockReset();
+    vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
+    vi.mocked(listarEfectivoEnRevision).mockReset();
+    vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
     vi.mocked(listarRepartidoresConCuadres).mockReset();
     vi.mocked(listarRepartidoresConCuadres).mockResolvedValue([]);
     cuadresSimulado.mockReset();

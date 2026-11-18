@@ -8,6 +8,7 @@ import type {
   PaginaCuadres,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
+  PagosEnRevision,
   RepartidorConCuadres,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
@@ -41,6 +42,8 @@ export const clavesFinanzas = {
     return ['finanzas', 'cuadres', 'detalle', id] as const;
   },
   repartidoresConCuadres: ['finanzas', 'cuadres', 'repartidores'] as const,
+  transferenciasEnRevision: ['finanzas', 'cobros', 'transferencias-en-revision'] as const,
+  efectivoEnRevision: ['finanzas', 'cuadres', 'efectivo-en-revision'] as const,
 };
 
 export function listarFacturasPorCobrar(
@@ -126,4 +129,12 @@ export function obtenerCuadre(id: number): Promise<DetalleCuadre> {
 
 export function listarRepartidoresConCuadres(): Promise<RepartidorConCuadres[]> {
   return solicitar<RepartidorConCuadres[]>(`${RUTA_CUADRES}/repartidores`);
+}
+
+export function listarTransferenciasEnRevision(): Promise<PagosEnRevision> {
+  return solicitar<PagosEnRevision>('/finanzas/cobros/transferencias-en-revision');
+}
+
+export function listarEfectivoEnRevision(): Promise<PagosEnRevision> {
+  return solicitar<PagosEnRevision>(`${RUTA_CUADRES}/efectivo-en-revision`);
 }

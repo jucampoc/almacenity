@@ -229,6 +229,18 @@ describe('Transferencias pendientes de confirmar (e2e)', function () {
   });
 
   describe('inclusión y exclusión', function () {
+    it('excluye las transferencias de facturas anuladas sin cambiarlas', async function () {
+      const vigente = await crearPago();
+      const anulada = await crearPago({ estadoFactura: 'anulada' });
+      const antes = await prisma.pago.findUniqueOrThrow({ where: { id: anulada.id } });
+
+      const resultado = await pagina();
+
+      expect(ids(resultado.transferencias)).toEqual([vigente.id]);
+      expect(resultado.total).toBe(1);
+      expect(await prisma.pago.findUniqueOrThrow({ where: { id: anulada.id } })).toEqual(antes);
+    });
+
     it('devuelve solo transferencias sin confirmar, de cualquier repartidor', async function () {
       const otro = await crearUsuarioPrueba('010', 'distribuidor');
       const propia = await crearPago();

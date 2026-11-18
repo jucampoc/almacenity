@@ -5,8 +5,10 @@ import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import {
   listarCuadres,
+  listarEfectivoEnRevision,
   listarFacturasPorCobrar,
   listarRepartidoresConCuadres,
+  listarTransferenciasEnRevision,
   listarTransferenciasPendientes,
   obtenerEfectivoPendiente,
 } from '../../api/finanzas';
@@ -21,6 +23,8 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarRepartidoresConCuadres: vi.fn(),
     listarTransferenciasPendientes: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
+    listarTransferenciasEnRevision: vi.fn(),
+    listarEfectivoEnRevision: vi.fn(),
   };
 });
 
@@ -99,6 +103,10 @@ async function abrir(ruta = '/cobros') {
 
 describe('PaginaCobros: filtro de repartidor del historial', function () {
   beforeEach(function () {
+    vi.mocked(listarTransferenciasEnRevision).mockReset();
+    vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
+    vi.mocked(listarEfectivoEnRevision).mockReset();
+    vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
     cuadresSimulado.mockReset();
     repartidoresSimulado.mockReset();
     efectivoSimulado.mockReset();

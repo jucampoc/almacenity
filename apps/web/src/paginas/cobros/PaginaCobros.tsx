@@ -1,7 +1,12 @@
 import type { FacturaPorCobrar, RespuestaRegistrarPago } from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { clavesFinanzas, listarFacturasPorCobrar } from '../../api/finanzas';
+import {
+  clavesFinanzas,
+  listarEfectivoEnRevision,
+  listarFacturasPorCobrar,
+  listarTransferenciasEnRevision,
+} from '../../api/finanzas';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
@@ -11,6 +16,7 @@ import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { BandejaEfectivo } from './BandejaEfectivo';
+import { BandejaPagosEnRevision } from './BandejaPagosEnRevision';
 import { BandejaHistorialCuadres } from './BandejaHistorialCuadres';
 import { BandejaTransferencias } from './BandejaTransferencias';
 import { RegistroCobro } from './RegistroCobro';
@@ -178,7 +184,25 @@ export function PaginaCobros() {
       <h1 className="text-titulo font-bold text-texto">Cobros</h1>
       {registraCobros && <BandejaFacturasPorCobrar />}
       {confirmaPagos && <BandejaTransferencias />}
+      {confirmaPagos && (
+        <BandejaPagosEnRevision
+          id="titulo-transferencias-en-revision"
+          titulo="Transferencias en revisión"
+          descripcion="Transferencias pendientes de facturas anuladas. No se pueden confirmar; revísalas manualmente."
+          claveConsulta={clavesFinanzas.transferenciasEnRevision}
+          consultar={listarTransferenciasEnRevision}
+        />
+      )}
       {registraCuadres && <BandejaEfectivo />}
+      {registraCuadres && (
+        <BandejaPagosEnRevision
+          id="titulo-efectivo-en-revision"
+          titulo="Efectivo en revisión"
+          descripcion="Efectivo de facturas anuladas. No entra en los cuadres; revísalo manualmente."
+          claveConsulta={clavesFinanzas.efectivoEnRevision}
+          consultar={listarEfectivoEnRevision}
+        />
+      )}
       {registraCuadres && <BandejaHistorialCuadres />}
     </div>
   );

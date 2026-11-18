@@ -5,6 +5,7 @@ import type {
   PaginaCuadres,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
+  PagosEnRevision,
   RepartidorConCuadres,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
@@ -14,8 +15,10 @@ import {
   clavesFinanzas,
   confirmarTransferencia,
   listarCuadres,
+  listarEfectivoEnRevision,
   listarFacturasPorCobrar,
   listarRepartidoresConCuadres,
+  listarTransferenciasEnRevision,
   listarTransferenciasPendientes,
   obtenerCuadre,
   obtenerEfectivoPendiente,
@@ -739,6 +742,64 @@ describe('api de finanzas', function () {
     });
   });
 
+  describe('pagos en revisión', function () {
+    const EN_REVISION: PagosEnRevision = {
+      pagos: [
+        {
+          id: 70,
+          monto: 5000,
+          fecha: '2026-11-16T15:00:00.000Z',
+          factura: { numero: 31 },
+          pedido: { numero: 57 },
+          cliente: { nombre: 'Tienda La Esquina' },
+          recibidoPor: { id: 4, nombre: 'Carlos Repartidor' },
+          motivo: 'Factura anulada; requiere revisión manual',
+        },
+      ],
+    };
+
+    it.each([
+      [
+        'listarTransferenciasEnRevision',
+        listarTransferenciasEnRevision,
+        '/api/finanzas/cobros/transferencias-en-revision',
+      ],
+      [
+        'listarEfectivoEnRevision',
+        listarEfectivoEnRevision,
+        '/api/finanzas/cuadres/efectivo-en-revision',
+      ],
+    ] as const)(
+      '%s consulta su ruta con GET y devuelve la respuesta',
+      async function (_nombre, listar, ruta) {
+        fetchSimulado.mockResolvedValueOnce(crearRespuesta(EN_REVISION));
+
+        const resultado = await listar();
+
+        expect(fetchSimulado).toHaveBeenCalledTimes(1);
+        expect(llamada().url).toBe(ruta);
+        expect(llamada().opciones.method).toBe('GET');
+        expect(llamada().opciones.body).toBeUndefined();
+        expect(resultado).toEqual(EN_REVISION);
+      },
+    );
+
+    it.each([
+      ['listarTransferenciasEnRevision', listarTransferenciasEnRevision],
+      ['listarEfectivoEnRevision', listarEfectivoEnRevision],
+    ] as const)('%s propaga los errores de la api', async function (_nombre, listar) {
+      const cuerpo = { statusCode: 403, message: 'No tienes permiso para realizar esta acción' };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, 403));
+
+      const error = await listar().catch(function (fallo: unknown) {
+        return fallo;
+      });
+
+      expect(error).toBeInstanceOf(ErrorApi);
+      expect(error).toMatchObject({ estado: 403, datos: cuerpo });
+    });
+  });
+
   describe('claves de consulta', function () {
     it('usan el prefijo propio de finanzas', function () {
       expect(clavesFinanzas.todas).toEqual(['finanzas']);
@@ -833,6 +894,23 @@ describe('api de finanzas', function () {
         expect(otra.slice(0, 2)).toEqual(clave.slice(0, 2));
         expect(otra.slice(0, 3)).not.toEqual(clave);
       }
+    });
+
+    it('las bandejas en revisión tienen claves propias, separadas de las normales', function () {
+      expect(clavesFinanzas.transferenciasEnRevision).toEqual([
+        'finanzas',
+        'cobros',
+        'transferencias-en-revision',
+      ]);
+      expect(clavesFinanzas.efectivoEnRevision).toEqual([
+        'finanzas',
+        'cuadres',
+        'efectivo-en-revision',
+      ]);
+      expect(clavesFinanzas.transferenciasEnRevision).not.toEqual(
+        clavesFinanzas.transferenciasPendientes,
+      );
+      expect(clavesFinanzas.efectivoEnRevision).not.toEqual(clavesFinanzas.efectivoPendiente);
     });
 
     it('no comparten prefijo con las facturas por cobrar', function () {

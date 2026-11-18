@@ -12,7 +12,9 @@ import { ErrorApi } from '../../api/cliente';
 import {
   clavesFinanzas,
   listarCuadres,
+  listarEfectivoEnRevision,
   listarRepartidoresConCuadres,
+  listarTransferenciasEnRevision,
   obtenerEfectivoPendiente,
   registrarCuadre,
 } from '../../api/finanzas';
@@ -27,6 +29,8 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     registrarCuadre: vi.fn(),
     listarCuadres: vi.fn(),
     listarRepartidoresConCuadres: vi.fn(),
+    listarTransferenciasEnRevision: vi.fn(),
+    listarEfectivoEnRevision: vi.fn(),
   };
 });
 
@@ -149,6 +153,10 @@ async function confirmar(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('PaginaCobros: registro de cuadres', function () {
   beforeEach(function () {
+    vi.mocked(listarTransferenciasEnRevision).mockReset();
+    vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
+    vi.mocked(listarEfectivoEnRevision).mockReset();
+    vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
     vi.mocked(listarRepartidoresConCuadres).mockReset();
     vi.mocked(listarRepartidoresConCuadres).mockResolvedValue([]);
     vi.mocked(listarCuadres).mockReset();

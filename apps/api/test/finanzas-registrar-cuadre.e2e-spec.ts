@@ -571,12 +571,24 @@ describe('Registro de cuadres de efectivo (e2e)', function () {
       expect(mensaje(respuesta)).toBe(MENSAJE_SIN_EFECTIVO);
     });
 
-    it('si una factura está anulada responde 409 y no modifica ninguna factura, pago ni cuadre', async function () {
+    it('si la factura se anula durante el registro responde 409 y no modifica nada', async function () {
       const sana = await crearFactura({ saldo: 50000 });
-      const anulada = await crearFactura({ saldo: 50000, estado: 'anulada' });
+      const porAnular = await crearFactura({ saldo: 50000 });
       await crearPago(sana.id, { monto: 10000 });
-      await crearPago(anulada.id, { monto: 5000 });
-      const antes = await foto([sana.id, anulada.id]);
+      await crearPago(porAnular.id, { monto: 5000 });
+      const repositorio = app.get(FinanzasRepository, { strict: false });
+      const original = repositorio.listarPagosPorCuadrar.bind(repositorio);
+      jest
+        .spyOn(repositorio, 'listarPagosPorCuadrar')
+        .mockImplementation(async function (tx, repartidorId) {
+          const resultado = await original(tx, repartidorId);
+          await prisma.factura.update({
+            where: { id: porAnular.id },
+            data: { estado: 'anulada' },
+          });
+          return resultado;
+        });
+      const antesDeAnular = await foto([sana.id, porAnular.id]);
 
       const respuesta = await registrar({
         repartidorId: repartidor.id,
@@ -584,9 +596,16 @@ describe('Registro de cuadres de efectivo (e2e)', function () {
       }).expect(409);
 
       expect(mensaje(respuesta)).toBe(
-        `La factura #${anulada.numero} está anulada y tiene efectivo pendiente; revísala antes de cuadrar`,
+        `La factura #${porAnular.numero} está anulada y tiene efectivo pendiente; revísala antes de cuadrar`,
       );
-      expect(await foto([sana.id, anulada.id])).toEqual(antes);
+      const despues = await foto([sana.id, porAnular.id]);
+      expect(despues.pagos).toEqual(antesDeAnular.pagos);
+      expect(despues.cuadres).toBe(antesDeAnular.cuadres);
+      expect(despues.facturas[0]).toEqual(antesDeAnular.facturas[0]);
+      expect(despues.facturas[1]).toMatchObject({
+        estado: 'anulada',
+        saldo: antesDeAnular.facturas[1].saldo,
+      });
     });
 
     it.each([
@@ -611,6 +630,104 @@ describe('Registro de cuadres de efectivo (e2e)', function () {
         ),
       );
       expect(await foto([sana.id, corta.id])).toEqual(antes);
+    });
+  });
+
+  describe('pagos de facturas anuladas', function () {
+    it('cuadra los pagos válidos y deja fuera los de facturas anuladas sin tocar esa factura', async function () {
+      const sana = await crearFactura({ saldo: 50000 });
+      const otraSana = await crearFactura({ saldo: 20000 });
+      const anulada = await crearFactura({ saldo: 50000, estado: 'anulada' });
+      const valido = await crearPago(sana.id, { monto: '10000.25' });
+      const otroValido = await crearPago(otraSana.id, { monto: 20000 });
+      const excepcion = await crearPago(anulada.id, { monto: 5000 });
+      const facturaAnuladaAntes = await prisma.factura.findUniqueOrThrow({
+        where: { id: anulada.id },
+      });
+      const excepcionAntes = await prisma.pago.findUniqueOrThrow({ where: { id: excepcion.id } });
+
+      const respuesta = await registrar({
+        repartidorId: repartidor.id,
+        montoEntregado: 30000,
+      }).expect(201);
+
+      const cuerpo = respuesta.body as CuadreRegistrado;
+      expect(cuerpo).toMatchObject({
+        montoEsperado: 30000.25,
+        montoEntregado: 30000,
+        diferencia: -0.25,
+        cantidadPagos: 2,
+      });
+      expect(
+        cuerpo.facturas.map(function (factura) {
+          return factura.numero;
+        }),
+      ).toEqual([sana.numero, otraSana.numero]);
+      const [cuadre] = await cuadresDe(repartidor.id);
+      expect(cuadre.montoEsperado.toString()).toBe('30000.25');
+      for (const id of [valido.id, otroValido.id]) {
+        expect(await prisma.pago.findUniqueOrThrow({ where: { id } })).toMatchObject({
+          confirmado: true,
+          cuadreId: cuadre.id,
+        });
+      }
+      expect(await prisma.pago.findUniqueOrThrow({ where: { id: excepcion.id } })).toEqual(
+        excepcionAntes,
+      );
+      expect(await prisma.factura.findUniqueOrThrow({ where: { id: anulada.id } })).toEqual(
+        facturaAnuladaAntes,
+      );
+      expect(await leerFactura(otraSana.id)).toMatchObject({ estado: 'pagada' });
+    });
+
+    it('si solo quedan pagos de facturas anuladas no registra un cuadre vacío y los conserva', async function () {
+      const anulada = await crearFactura({ saldo: 50000, estado: 'anulada' });
+      await crearPago(anulada.id, { monto: 5000 });
+      await crearPago(anulada.id, { monto: 3000 });
+      const antes = await foto([anulada.id]);
+
+      const respuesta = await registrar({
+        repartidorId: repartidor.id,
+        montoEntregado: 8000,
+      }).expect(409);
+
+      expect(mensaje(respuesta)).toBe(
+        'Este repartidor solo tiene efectivo de facturas anuladas, que requiere revisión manual',
+      );
+      expect(await foto([anulada.id])).toEqual(antes);
+      expect(await cuadresDe(repartidor.id)).toEqual([]);
+      const enRevision = await request(app.getHttpServer())
+        .get('/api/finanzas/cuadres/efectivo-en-revision')
+        .set('Authorization', `Bearer ${tokenEncargada}`)
+        .expect(200);
+      expect(
+        (enRevision.body as { pagos: { recibidoPor: { id: number } }[] }).pagos.filter(
+          function (pago) {
+            return pago.recibidoPor.id === repartidor.id;
+          },
+        ),
+      ).toHaveLength(2);
+    });
+
+    it('los pagos de facturas anuladas siguen en revisión después del cuadre de los válidos', async function () {
+      const sana = await crearFactura({ saldo: 50000 });
+      const anulada = await crearFactura({ saldo: 50000, estado: 'anulada' });
+      await crearPago(sana.id, { monto: 10000 });
+      const excepcion = await crearPago(anulada.id, { monto: 5000 });
+
+      await registrar({ repartidorId: repartidor.id, montoEntregado: 10000 }).expect(201);
+      const segundo = await registrar({ repartidorId: repartidor.id, montoEntregado: 0 }).expect(
+        409,
+      );
+
+      expect(mensaje(segundo)).toBe(
+        'Este repartidor solo tiene efectivo de facturas anuladas, que requiere revisión manual',
+      );
+      expect(await prisma.pago.findUniqueOrThrow({ where: { id: excepcion.id } })).toMatchObject({
+        confirmado: false,
+        cuadreId: null,
+      });
+      expect(await cuadresDe(repartidor.id)).toHaveLength(1);
     });
   });
 

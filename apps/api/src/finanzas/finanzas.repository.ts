@@ -186,6 +186,28 @@ export interface DatosCuadre {
   diferencia: Prisma.Decimal;
 }
 
+const FACTURA_VIGENTE = {
+  estado: { not: EstadoFactura.anulada },
+} satisfies Prisma.FacturaWhereInput;
+const FACTURA_ANULADA = { estado: EstadoFactura.anulada } satisfies Prisma.FacturaWhereInput;
+
+const SELECCION_PAGO_EN_REVISION = {
+  id: true,
+  monto: true,
+  fecha: true,
+  recibidoPor: { select: { id: true, nombre: true } },
+  factura: {
+    select: {
+      numero: true,
+      pedido: { select: { numero: true, cliente: { select: { nombre: true } } } },
+    },
+  },
+} satisfies Prisma.PagoSelect;
+
+export type FilaPagoEnRevision = Prisma.PagoGetPayload<{
+  select: typeof SELECCION_PAGO_EN_REVISION;
+}>;
+
 export interface ConsultaPaginada {
   saltar: number;
   tomar: number;
@@ -221,6 +243,7 @@ export class FinanzasRepository {
     const where: Prisma.PagoWhereInput = {
       medio: MedioPagoPrisma.transferencia,
       confirmado: false,
+      factura: FACTURA_VIGENTE,
     };
     return this.prisma.$transaction([
       this.prisma.pago.findMany({
@@ -234,9 +257,47 @@ export class FinanzasRepository {
     ]);
   }
 
+  listarTransferenciasEnRevision(): Promise<FilaPagoEnRevision[]> {
+    return this.prisma.pago.findMany({
+      where: { medio: MedioPagoPrisma.transferencia, confirmado: false, factura: FACTURA_ANULADA },
+      select: SELECCION_PAGO_EN_REVISION,
+      orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  listarEfectivoEnRevision(): Promise<FilaPagoEnRevision[]> {
+    return this.prisma.pago.findMany({
+      where: {
+        medio: MedioPagoPrisma.efectivo,
+        confirmado: false,
+        cuadreId: null,
+        factura: FACTURA_ANULADA,
+      },
+      select: SELECCION_PAGO_EN_REVISION,
+      orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  contarEfectivoEnRevisionDe(tx: Transaccion, repartidorId: number): Promise<number> {
+    return tx.pago.count({
+      where: {
+        recibidoPorId: repartidorId,
+        medio: MedioPagoPrisma.efectivo,
+        confirmado: false,
+        cuadreId: null,
+        factura: FACTURA_ANULADA,
+      },
+    });
+  }
+
   listarEfectivoPendiente(): Promise<FilaEfectivoPendiente[]> {
     return this.prisma.pago.findMany({
-      where: { medio: MedioPagoPrisma.efectivo, confirmado: false, cuadreId: null },
+      where: {
+        medio: MedioPagoPrisma.efectivo,
+        confirmado: false,
+        cuadreId: null,
+        factura: FACTURA_VIGENTE,
+      },
       select: SELECCION_EFECTIVO_PENDIENTE,
       orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
     });
@@ -386,6 +447,7 @@ export class FinanzasRepository {
         medio: MedioPagoPrisma.efectivo,
         confirmado: false,
         cuadreId: null,
+        factura: FACTURA_VIGENTE,
       },
       select: { id: true, facturaId: true },
       orderBy: { id: 'asc' },

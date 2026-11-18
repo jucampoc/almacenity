@@ -7,6 +7,7 @@ import type {
   PaginaCuadres,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
+  PagosEnRevision,
   RepartidorConCuadres,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
@@ -59,6 +60,12 @@ export class FinanzasController {
     return this.servicio.listarEfectivoPendiente();
   }
 
+  @Get('cuadres/efectivo-en-revision')
+  @Permiso('cuadres.registrar')
+  listarEfectivoEnRevision(): Promise<PagosEnRevision> {
+    return this.servicio.listarEfectivoEnRevision();
+  }
+
   @Get('cuadres/repartidores')
   @Permiso('cuadres.registrar')
   listarRepartidoresConCuadres(): Promise<RepartidorConCuadres[]> {
@@ -77,6 +84,12 @@ export class FinanzasController {
     @Query() filtro: ListarTransferenciasPendientesDto,
   ): Promise<PaginaTransferenciasPendientes> {
     return this.servicio.listarTransferenciasPendientes(filtro);
+  }
+
+  @Get('cobros/transferencias-en-revision')
+  @Permiso('pagos.confirmar')
+  listarTransferenciasEnRevision(): Promise<PagosEnRevision> {
+    return this.servicio.listarTransferenciasEnRevision();
   }
 
   @Post('pagos/:id/confirmar')

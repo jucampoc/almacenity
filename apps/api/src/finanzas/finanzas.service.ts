@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { MOTIVO_PAGO_EN_REVISION } from '@almacenity/tipos';
 import type {
   CuadreRegistrado,
   DetalleCuadre,
@@ -12,6 +13,8 @@ import type {
   FiltroTransferenciasPendientes,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
+  PagoEnRevision,
+  PagosEnRevision,
   PagoRegistrado,
   RepartidorConCuadres,
   RespuestaConfirmarTransferencia,
@@ -29,6 +32,7 @@ import {
   type FacturaBloqueada,
   type FilaEfectivoPendiente,
   type FilaFacturaPorCobrar,
+  type FilaPagoEnRevision,
   type FilaDetalleCuadre,
   type FilaResumenCuadre,
   type FilaPago,
@@ -52,6 +56,9 @@ export const MENSAJE_SIN_EFECTIVO_PENDIENTE =
   'Este repartidor no tiene efectivo pendiente de cuadre';
 export const MENSAJE_EFECTIVO_CAMBIO =
   'El efectivo pendiente cambió mientras se registraba el cuadre; vuelve a consultarlo';
+
+export const MENSAJE_SOLO_EFECTIVO_EN_REVISION =
+  'Este repartidor solo tiene efectivo de facturas anuladas, que requiere revisión manual';
 
 export function mensajeFacturaAnuladaEnCuadre(numero: number): string {
   return `La factura #${numero} está anulada y tiene efectivo pendiente; revísala antes de cuadrar`;
@@ -212,6 +219,19 @@ export function aDetalleCuadre(fila: FilaDetalleCuadre): DetalleCuadre {
   };
 }
 
+export function aPagoEnRevision(fila: FilaPagoEnRevision): PagoEnRevision {
+  return {
+    id: fila.id,
+    monto: fila.monto.toNumber(),
+    fecha: fila.fecha.toISOString(),
+    factura: { numero: fila.factura.numero },
+    pedido: { numero: fila.factura.pedido.numero },
+    cliente: { nombre: fila.factura.pedido.cliente.nombre },
+    recibidoPor: { id: fila.recibidoPor.id, nombre: fila.recibidoPor.nombre },
+    motivo: MOTIVO_PAGO_EN_REVISION,
+  };
+}
+
 export function aTransferenciaPendiente(fila: FilaTransferenciaPendiente): TransferenciaPendiente {
   return {
     id: fila.id,
@@ -305,6 +325,16 @@ export class FinanzasService {
       throw new NotFoundException(MENSAJE_CUADRE_INEXISTENTE);
     }
     return aDetalleCuadre(fila);
+  }
+
+  async listarTransferenciasEnRevision(): Promise<PagosEnRevision> {
+    return {
+      pagos: (await this.repositorio.listarTransferenciasEnRevision()).map(aPagoEnRevision),
+    };
+  }
+
+  async listarEfectivoEnRevision(): Promise<PagosEnRevision> {
+    return { pagos: (await this.repositorio.listarEfectivoEnRevision()).map(aPagoEnRevision) };
   }
 
   async listarEfectivoPendiente(): Promise<EfectivoPendiente> {
@@ -438,7 +468,12 @@ export class FinanzasService {
       const repartidor = await repositorio.buscarRepartidor(tx, solicitud.repartidorId);
       const candidatos = await repositorio.listarPagosPorCuadrar(tx, solicitud.repartidorId);
       if (!repartidor || candidatos.length === 0) {
-        throw new ConflictException(MENSAJE_SIN_EFECTIVO_PENDIENTE);
+        const enRevision = repartidor
+          ? await repositorio.contarEfectivoEnRevisionDe(tx, solicitud.repartidorId)
+          : 0;
+        throw new ConflictException(
+          enRevision > 0 ? MENSAJE_SOLO_EFECTIVO_EN_REVISION : MENSAJE_SIN_EFECTIVO_PENDIENTE,
+        );
       }
       const idsFacturas = [
         ...new Set(

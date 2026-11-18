@@ -2,14 +2,23 @@ import type { FacturaPorCobrar, PaginaFacturasPorCobrar } from '@almacenity/tipo
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
-import { listarFacturasPorCobrar } from '../../api/finanzas';
+import {
+  listarEfectivoEnRevision,
+  listarFacturasPorCobrar,
+  listarTransferenciasEnRevision,
+} from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
-  return { ...original, listarFacturasPorCobrar: vi.fn() };
+  return {
+    ...original,
+    listarFacturasPorCobrar: vi.fn(),
+    listarTransferenciasEnRevision: vi.fn(),
+    listarEfectivoEnRevision: vi.fn(),
+  };
 });
 
 const listarSimulado = vi.mocked(listarFacturasPorCobrar);
@@ -62,6 +71,10 @@ function abrir() {
 
 describe('PaginaCobros', function () {
   beforeEach(function () {
+    vi.mocked(listarTransferenciasEnRevision).mockReset();
+    vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
+    vi.mocked(listarEfectivoEnRevision).mockReset();
+    vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
     listarSimulado.mockReset();
   });
 

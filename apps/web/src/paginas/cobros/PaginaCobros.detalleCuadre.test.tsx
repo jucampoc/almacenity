@@ -5,8 +5,10 @@ import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import {
   listarCuadres,
+  listarEfectivoEnRevision,
   listarFacturasPorCobrar,
   listarRepartidoresConCuadres,
+  listarTransferenciasEnRevision,
   listarTransferenciasPendientes,
   obtenerCuadre,
   obtenerEfectivoPendiente,
@@ -25,6 +27,8 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     obtenerCuadre: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
     listarRepartidoresConCuadres: vi.fn(),
+    listarTransferenciasEnRevision: vi.fn(),
+    listarEfectivoEnRevision: vi.fn(),
   };
 });
 
@@ -100,6 +104,10 @@ async function verDetalle(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('PaginaCobros: detalle de un cuadre', function () {
   beforeEach(function () {
+    vi.mocked(listarTransferenciasEnRevision).mockReset();
+    vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
+    vi.mocked(listarEfectivoEnRevision).mockReset();
+    vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
     vi.mocked(listarRepartidoresConCuadres).mockReset();
     vi.mocked(listarRepartidoresConCuadres).mockResolvedValue([]);
     cuadresSimulado.mockReset();

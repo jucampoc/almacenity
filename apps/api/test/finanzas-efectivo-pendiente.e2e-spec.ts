@@ -303,6 +303,29 @@ describe('Efectivo pendiente de cuadre (e2e)', function () {
   });
 
   describe('exclusiones', function () {
+    it('excluye el efectivo de facturas anuladas y no lo suma al monto esperado', async function () {
+      const ana = await crearUsuarioPrueba('032', 'distribuidor');
+      const vigente = await crearPago({ repartidorId: ana.id, monto: 1000 });
+      const anulado = await crearPago({ repartidorId: ana.id, monto: 7000 });
+      await prisma.factura.update({
+        where: { id: anulado.facturaId },
+        data: { estado: 'anulada' },
+      });
+
+      const resultado = await efectivo();
+
+      expect(idsPagos(resultado, ana.id)).toEqual([vigente.id]);
+      expect(grupoDe(resultado, ana.id)).toMatchObject({ montoEsperado: 1000, cantidadPagos: 1 });
+    });
+
+    it('un repartidor con solo efectivo de facturas anuladas no aparece', async function () {
+      const solo = await crearUsuarioPrueba('033', 'distribuidor');
+      const pago = await crearPago({ repartidorId: solo.id });
+      await prisma.factura.update({ where: { id: pago.facturaId }, data: { estado: 'anulada' } });
+
+      expect(grupoDe(await efectivo(), solo.id)).toBeUndefined();
+    });
+
     it('excluye transferencias, pagos confirmados y pagos ya incluidos en un cuadre', async function () {
       const ana = await crearUsuarioPrueba('030', 'distribuidor');
       const solo = await crearUsuarioPrueba('031', 'distribuidor');

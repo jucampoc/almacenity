@@ -7,12 +7,23 @@ import type {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
-import { listarFacturasPorCobrar, registrarPago } from '../../api/finanzas';
+import {
+  listarEfectivoEnRevision,
+  listarFacturasPorCobrar,
+  listarTransferenciasEnRevision,
+  registrarPago,
+} from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
-  return { ...original, listarFacturasPorCobrar: vi.fn(), registrarPago: vi.fn() };
+  return {
+    ...original,
+    listarFacturasPorCobrar: vi.fn(),
+    registrarPago: vi.fn(),
+    listarTransferenciasEnRevision: vi.fn(),
+    listarEfectivoEnRevision: vi.fn(),
+  };
 });
 
 const listarSimulado = vi.mocked(listarFacturasPorCobrar);
@@ -122,6 +133,10 @@ async function enviar(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('PaginaCobros: registro de cobros', function () {
   beforeEach(function () {
+    vi.mocked(listarTransferenciasEnRevision).mockReset();
+    vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
+    vi.mocked(listarEfectivoEnRevision).mockReset();
+    vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
     listarSimulado.mockReset();
     registrarSimulado.mockReset();
     registrarSimulado.mockImplementation(function (_numero, solicitud) {
