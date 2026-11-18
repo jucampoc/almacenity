@@ -300,6 +300,46 @@ describe('PaginaCobros: registro de cobros', function () {
       expect(claves[0]).toMatch(PATRON_UUID_V4);
     });
 
+    it('durante el envío el monto no se puede editar y, si falla, el reintento conserva monto, medio y clave', async function () {
+      const usuario = await abrir();
+      let rechazar: (error: unknown) => void = function () {};
+      registrarSimulado.mockReturnValueOnce(
+        new Promise<RespuestaRegistrarPago>(function (_resolver, rechazo) {
+          rechazar = rechazo;
+        }),
+      );
+      await abrirFormulario(usuario);
+      await completar(usuario, '20.000', 'Transferencia');
+
+      await enviar(usuario);
+
+      expect(campoMonto()).toBeDisabled();
+      await usuario.type(campoMonto(), '5');
+      expect(campoMonto()).toHaveValue('20.000');
+      expect(within(formulario()).getByRole('radio', { name: 'Transferencia' })).toBeDisabled();
+
+      rechazar(new ErrorApi(500, ['Error del servidor']));
+
+      expect(await within(formulario()).findByRole('alert')).toHaveTextContent(
+        'Error del servidor',
+      );
+      expect(campoMonto()).toBeEnabled();
+      expect(campoMonto()).toHaveValue('20.000');
+      expect(within(formulario()).getByRole('radio', { name: 'Transferencia' })).toBeChecked();
+
+      await enviar(usuario);
+
+      await waitFor(function () {
+        expect(solicitudes()).toHaveLength(2);
+      });
+      expect(solicitudes()[1]).toEqual(solicitudes()[0]);
+      expect(solicitudes()[0]).toEqual({
+        monto: 20000,
+        medio: 'transferencia',
+        claveIdempotencia: expect.stringMatching(PATRON_UUID_V4) as string,
+      });
+    });
+
     it('muestra el 409 de la api y conserva el formulario abierto', async function () {
       const usuario = await abrir();
       registrarSimulado.mockRejectedValueOnce(

@@ -141,6 +141,7 @@ export function RegistroCobro({ factura, alRegistrar }: PropiedadesRegistroCobro
         etiqueta="Monto cobrado"
         valor={monto}
         error={errorMonto}
+        deshabilitado={ocupado}
         alCambiar={function (valor) {
           asignarMonto(valor);
           asignarErrorMonto(undefined);

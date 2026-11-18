@@ -8,6 +8,7 @@ interface PropiedadesCampoMonto {
   valor: string;
   error?: string;
   claseEtiqueta?: string;
+  deshabilitado?: boolean;
   alCambiar: (valor: string) => void;
 }
 
@@ -17,6 +18,7 @@ export function CampoMonto({
   valor,
   error,
   claseEtiqueta = '',
+  deshabilitado = false,
   alCambiar,
 }: PropiedadesCampoMonto) {
   const idError = `${id}-error`;
@@ -41,6 +43,7 @@ export function CampoMonto({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? idError : undefined}
           value={valor}
+          disabled={deshabilitado}
           onChange={function (evento) {
             alCambiar(evento.target.value);
           }}
