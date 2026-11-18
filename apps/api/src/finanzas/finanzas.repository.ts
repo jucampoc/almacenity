@@ -89,6 +89,21 @@ export type FilaTransferenciaPendiente = Prisma.PagoGetPayload<{
   select: typeof SELECCION_TRANSFERENCIA_PENDIENTE;
 }>;
 
+export interface FacturaBloqueada {
+  id: number;
+  numero: number;
+  estado: EstadoFactura;
+  saldo: Prisma.Decimal;
+}
+
+export interface PagoBloqueado {
+  id: number;
+  facturaId: number;
+  medio: MedioPago;
+  monto: Prisma.Decimal;
+  confirmado: boolean;
+}
+
 export interface ConsultaPaginada {
   saltar: number;
   tomar: number;
@@ -191,5 +206,44 @@ export class FinanzasRepository {
 
   buscarFacturaPorCobrar(id: number, tx: Transaccion = this.prisma): Promise<FilaFacturaPorCobrar> {
     return tx.factura.findUniqueOrThrow({ where: { id }, select: SELECCION_FACTURA_POR_COBRAR });
+  }
+
+  async buscarFacturaDePago(tx: Transaccion, pagoId: number): Promise<number | null> {
+    const filas = await tx.$queryRaw<{ facturaId: number }[]>`
+      SELECT factura_id AS "facturaId" FROM pagos WHERE id = ${pagoId}`;
+    return filas[0]?.facturaId ?? null;
+  }
+
+  async bloquearFactura(tx: Transaccion, facturaId: number): Promise<FacturaBloqueada> {
+    const filas = await tx.$queryRaw<FacturaBloqueada[]>`
+      SELECT id, numero, estado::text AS estado, saldo
+      FROM facturas
+      WHERE id = ${facturaId}
+      FOR UPDATE`;
+    const fila = filas[0];
+    return { ...fila, saldo: new Prisma.Decimal(fila.saldo) };
+  }
+
+  async bloquearPago(tx: Transaccion, pagoId: number): Promise<PagoBloqueado> {
+    const filas = await tx.$queryRaw<PagoBloqueado[]>`
+      SELECT id, factura_id AS "facturaId", medio::text AS medio, monto, confirmado
+      FROM pagos
+      WHERE id = ${pagoId}
+      FOR UPDATE`;
+    const fila = filas[0];
+    return { ...fila, monto: new Prisma.Decimal(fila.monto) };
+  }
+
+  async confirmarPago(tx: Transaccion, pagoId: number, confirmadoPorId: number): Promise<void> {
+    await tx.pago.update({ where: { id: pagoId }, data: { confirmado: true, confirmadoPorId } });
+  }
+
+  async actualizarSaldo(
+    tx: Transaccion,
+    facturaId: number,
+    saldo: Prisma.Decimal,
+    estado: EstadoFactura,
+  ): Promise<void> {
+    await tx.factura.update({ where: { id: facturaId }, data: { saldo, estado } });
   }
 }

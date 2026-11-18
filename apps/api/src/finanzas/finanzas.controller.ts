@@ -1,13 +1,15 @@
-import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type {
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
+  RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
 } from '@almacenity/tipos';
 import { Permiso } from '../comun/decoradores/permiso.decorator';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
+import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { VALIDAR_NUMERO_FACTURA } from '../ventas/dto/validar-numero';
 import { ListarFacturasPorCobrarDto } from './dto/listar-facturas-por-cobrar.dto';
 import { ListarTransferenciasPendientesDto } from './dto/listar-transferencias-pendientes.dto';
@@ -35,6 +37,16 @@ export class FinanzasController {
     @Query() filtro: ListarTransferenciasPendientesDto,
   ): Promise<PaginaTransferenciasPendientes> {
     return this.servicio.listarTransferenciasPendientes(filtro);
+  }
+
+  @Post('pagos/:id/confirmar')
+  @HttpCode(200)
+  @Permiso('pagos.confirmar')
+  confirmarTransferencia(
+    @Param('id', VALIDAR_ID) id: string | number,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<RespuestaConfirmarTransferencia> {
+    return this.servicio.confirmarTransferencia(Number(id), usuario.sub);
   }
 
   @Post('facturas/:numero/pagos')

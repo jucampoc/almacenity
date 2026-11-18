@@ -68,3 +68,8 @@ export interface PaginaTransferenciasPendientes {
   porPagina: number;
   totalPaginas: number;
 }
+
+export interface RespuestaConfirmarTransferencia {
+  pago: { id: number; monto: number; confirmado: boolean };
+  factura: { numero: number; saldo: number; estado: 'pendiente' | 'pagada' | 'anulada' };
+}

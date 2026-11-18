@@ -6,6 +6,7 @@ import type {
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
   PagoRegistrado,
+  RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
   SolicitudRegistrarPago,
   TransferenciaPendiente,
@@ -25,6 +26,11 @@ const POR_PAGINA_FACTURAS_POR_COBRAR = 20;
 const POR_PAGINA_TRANSFERENCIAS = 20;
 const MAXIMO_NUMERO = 2147483647;
 export const MENSAJE_FACTURA_NO_COBRABLE = 'La factura no existe o no está entre tus cobros';
+export const MENSAJE_PAGO_INEXISTENTE = 'El pago no existe';
+export const MENSAJE_SOLO_TRANSFERENCIAS =
+  'Solo se confirman transferencias; el efectivo se confirma al registrar el cuadre';
+export const MENSAJE_FACTURA_ANULADA = 'La factura de esta transferencia está anulada';
+export const MENSAJE_FACTURA_PAGADA = 'La factura de esta transferencia ya está pagada';
 
 const PESOS = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -86,6 +92,23 @@ async function resolverReintento(
       factura: aFacturaPorCobrar(await repositorio.buscarFacturaPorCobrar(existente.facturaId, tx)),
     },
     creado: false,
+  };
+}
+
+export function mensajeSaldoInsuficiente(saldo: Prisma.Decimal, monto: Prisma.Decimal): string {
+  return `El saldo actual de la factura (${PESOS.format(saldo.toNumber())}) no alcanza para cubrir la transferencia de ${PESOS.format(monto.toNumber())}`;
+}
+
+function respuestaConfirmacion(
+  id: number,
+  monto: Prisma.Decimal,
+  numero: number,
+  saldo: Prisma.Decimal,
+  estado: RespuestaConfirmarTransferencia['factura']['estado'],
+): RespuestaConfirmarTransferencia {
+  return {
+    pago: { id, monto: monto.toNumber(), confirmado: true },
+    factura: { numero, saldo: saldo.toNumber(), estado },
   };
 }
 
@@ -213,5 +236,49 @@ export class FinanzasService {
       }
       return resolverReintento(existente, numero, solicitud, usuarioId, undefined, repositorio);
     }
+  }
+
+  confirmarTransferencia(
+    pagoId: number,
+    usuarioId: number,
+  ): Promise<RespuestaConfirmarTransferencia> {
+    if (pagoId < 1 || pagoId > MAXIMO_NUMERO) {
+      return Promise.reject(new NotFoundException(MENSAJE_PAGO_INEXISTENTE));
+    }
+    const repositorio = this.repositorio;
+    return repositorio.enTransaccion(async function (tx) {
+      const facturaId = await repositorio.buscarFacturaDePago(tx, pagoId);
+      if (facturaId === null) {
+        throw new NotFoundException(MENSAJE_PAGO_INEXISTENTE);
+      }
+      const factura = await repositorio.bloquearFactura(tx, facturaId);
+      const pago = await repositorio.bloquearPago(tx, pagoId);
+      if (pago.medio !== 'transferencia') {
+        throw new ConflictException(MENSAJE_SOLO_TRANSFERENCIAS);
+      }
+      if (pago.confirmado) {
+        return respuestaConfirmacion(
+          pago.id,
+          pago.monto,
+          factura.numero,
+          factura.saldo,
+          factura.estado,
+        );
+      }
+      if (factura.estado === 'anulada') {
+        throw new ConflictException(MENSAJE_FACTURA_ANULADA);
+      }
+      if (factura.estado === 'pagada' || factura.saldo.isZero()) {
+        throw new ConflictException(MENSAJE_FACTURA_PAGADA);
+      }
+      if (pago.monto.greaterThan(factura.saldo)) {
+        throw new ConflictException(mensajeSaldoInsuficiente(factura.saldo, pago.monto));
+      }
+      const saldo = factura.saldo.minus(pago.monto);
+      const estado = saldo.isZero() ? 'pagada' : factura.estado;
+      await repositorio.confirmarPago(tx, pago.id, usuarioId);
+      await repositorio.actualizarSaldo(tx, factura.id, saldo, estado);
+      return respuestaConfirmacion(pago.id, pago.monto, factura.numero, saldo, estado);
+    });
   }
 }
