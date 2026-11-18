@@ -1,0 +1,567 @@
+import 'dotenv/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test, TestingModule } from '@nestjs/testing';
+import { hash } from 'bcryptjs';
+import request from 'supertest';
+import type {
+  EstadoFactura,
+  EstadoPedido,
+  Permiso,
+  RespuestaInicioSesion,
+  RespuestaRegistrarPago,
+  Rol,
+} from '@almacenity/tipos';
+import { AppModule } from './../src/app.module';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
+import { FinanzasRepository } from './../src/finanzas/finanzas.repository';
+import { PrismaService } from './../src/prisma/prisma.service';
+import { buscarClaves, clavesConCosto } from './detector-claves';
+
+const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
+const CONTRASENA_PRUEBA = 'clave-pagos-1';
+const PREFIJO_TELEFONO = '3990019';
+const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
+const MENSAJE_NO_COBRABLE = 'La factura no existe o no está entre tus cobros';
+const MENSAJES = {
+  montoObligatorio: 'El monto es obligatorio',
+  montoNumero: 'El monto debe ser un número con máximo 2 decimales',
+  montoPositivo: 'El monto debe ser mayor que 0',
+  medioObligatorio: 'El medio de pago es obligatorio',
+  medioValido: 'El medio de pago debe ser efectivo o transferencia',
+};
+
+interface DatosFactura {
+  repartidorId: number | null;
+  estadoPedido?: EstadoPedido;
+  estadoFactura?: EstadoFactura;
+  total?: string | number;
+  saldo?: string | number;
+  pagos?: { monto: string | number; confirmado: boolean }[];
+}
+
+describe('Registro de pagos del repartidor (e2e)', function () {
+  let app: NestExpressApplication;
+  let prisma: PrismaService;
+  let tokenDueno: string;
+  let tokenEncargada: string;
+  let tokenEmpacador: string;
+  let tokenCliente: string;
+  let idEncargada: number;
+  let idCliente: number;
+  let repartidor: { id: number; token: string };
+  const pedidos = new Set<number>();
+
+  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+    const respuesta = await request(app.getHttpServer())
+      .post('/api/seguridad/iniciar-sesion')
+      .send({ telefono, contrasena })
+      .expect(200);
+    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+  }
+
+  function registrar(numero: number | string, cuerpo: unknown, token = repartidor.token) {
+    return request(app.getHttpServer())
+      .post(`/api/finanzas/facturas/${numero}/pagos`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(cuerpo as object);
+  }
+
+  function mensaje(respuesta: request.Response) {
+    return (respuesta.body as { message: string | string[] }).message;
+  }
+
+  async function crearUsuarioPrueba(sufijo: string, rol: Rol) {
+    const telefono = `${PREFIJO_TELEFONO}${sufijo}`;
+    const usuario = await prisma.usuario.create({
+      data: {
+        nombre: `Pagos e2e ${sufijo}`,
+        telefono,
+        rol,
+        contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
+      },
+    });
+    return { id: usuario.id, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+  }
+
+  function ajustarPermiso(usuarioId: number, permiso: Permiso, tipo: 'concedido' | 'quitado') {
+    return prisma.usuarioPermiso.create({
+      data: { usuarioId, permiso, tipo, asignadoPorId: idEncargada },
+    });
+  }
+
+  async function crearFactura(datos: DatosFactura) {
+    const total = datos.total ?? 100000;
+    const estadoPedido = datos.estadoPedido ?? 'entregado';
+    const pedido = await prisma.pedido.create({
+      data: {
+        clienteId: idCliente,
+        creadoPorId: idEncargada,
+        estado: estadoPedido,
+        distribuidorId: datos.repartidorId,
+        total,
+        fechaEntrega: estadoPedido === 'entregado' ? new Date() : null,
+      },
+    });
+    pedidos.add(pedido.id);
+    const maximo = await prisma.factura.aggregate({ _max: { numero: true } });
+    const factura = await prisma.factura.create({
+      data: {
+        numero: (maximo._max.numero ?? 0) + 1,
+        pedidoId: pedido.id,
+        formaPago: 'contado',
+        total,
+        saldo: datos.saldo ?? total,
+        estado: datos.estadoFactura ?? 'pendiente',
+      },
+    });
+    for (const pago of datos.pagos ?? []) {
+      await prisma.pago.create({
+        data: {
+          facturaId: factura.id,
+          monto: pago.monto,
+          medio: 'efectivo',
+          recibidoPorId: datos.repartidorId ?? idEncargada,
+          confirmado: pago.confirmado,
+          confirmadoPorId: pago.confirmado ? idEncargada : null,
+        },
+      });
+    }
+    return factura;
+  }
+
+  function leerFactura(id: number) {
+    return prisma.factura.findUniqueOrThrow({
+      where: { id },
+      select: { saldo: true, estado: true, actualizadoEn: true },
+    });
+  }
+
+  function pagosDe(facturaId: number) {
+    return prisma.pago.findMany({ where: { facturaId }, orderBy: { id: 'asc' } });
+  }
+
+  async function sumaPendiente(facturaId: number) {
+    const resultado = await prisma.pago.aggregate({
+      where: { facturaId, confirmado: false },
+      _sum: { monto: true },
+    });
+    return resultado._sum.monto?.toString() ?? '0';
+  }
+
+  async function limpiar() {
+    const ids = [...pedidos];
+    await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: ids } } } });
+    await prisma.factura.deleteMany({ where: { pedidoId: { in: ids } } });
+    await prisma.pedido.deleteMany({ where: { id: { in: ids } } });
+    pedidos.clear();
+    const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
+    await prisma.usuarioPermiso.deleteMany({ where: { usuario } });
+    await prisma.usuario.deleteMany({ where: usuario });
+  }
+
+  beforeAll(async function () {
+    const moduloPrueba: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduloPrueba.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
+    await app.init();
+    prisma = app.get(PrismaService);
+    await limpiar();
+    tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
+    tokenEncargada = await entrar('3000000001');
+    tokenEmpacador = await entrar('3000000002');
+    tokenCliente = await entrar('3000000004');
+    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
+      .id;
+    idCliente = (await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000101' } })).id;
+  });
+
+  beforeEach(async function () {
+    repartidor = await crearUsuarioPrueba('100', 'distribuidor');
+  });
+
+  afterEach(async function () {
+    jest.restoreAllMocks();
+    await limpiar();
+  });
+
+  afterAll(async function () {
+    await app.close();
+  });
+
+  describe('medios de pago', function () {
+    it.each(['efectivo', 'transferencia'] as const)(
+      'registra un pago en %s como pendiente, recibido por el repartidor',
+      async function (medio) {
+        const factura = await crearFactura({ repartidorId: repartidor.id });
+
+        const respuesta = await registrar(factura.numero, { monto: 25000, medio }).expect(201);
+
+        const cuerpo = respuesta.body as RespuestaRegistrarPago;
+        const [pago] = await pagosDe(factura.id);
+        expect(cuerpo.pago).toEqual({
+          id: pago.id,
+          monto: 25000,
+          medio,
+          confirmado: false,
+          fecha: pago.fecha.toISOString(),
+        });
+        expect(pago).toMatchObject({
+          medio,
+          recibidoPorId: repartidor.id,
+          confirmado: false,
+          confirmadoPorId: null,
+          cuadreId: null,
+          origen: 'persona',
+        });
+        expect(pago.monto.toString()).toBe('25000');
+        expect(cuerpo.factura).toMatchObject({
+          numero: factura.numero,
+          saldo: 100000,
+          pagosPendientes: 25000,
+          disponible: 75000,
+        });
+      },
+    );
+  });
+
+  describe('saldo inalterado', function () {
+    it('registrar pagos no cambia el saldo, el estado ni la fecha de actualización de la factura', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id, saldo: 80000 });
+      const antes = await leerFactura(factura.id);
+
+      await registrar(factura.numero, { monto: 30000, medio: 'efectivo' }).expect(201);
+      await registrar(factura.numero, { monto: 50000, medio: 'transferencia' }).expect(201);
+
+      expect(await leerFactura(factura.id)).toEqual(antes);
+      expect(await sumaPendiente(factura.id)).toBe('80000');
+    });
+  });
+
+  describe('pagos pendientes y límite', function () {
+    it('acepta exactamente lo disponible considerando los pendientes y rechaza un centavo más', async function () {
+      const factura = await crearFactura({
+        repartidorId: repartidor.id,
+        total: 100000,
+        saldo: '1000.10',
+        pagos: [
+          { monto: 99000, confirmado: true },
+          { monto: '500.05', confirmado: false },
+        ],
+      });
+
+      const exceso = await registrar(factura.numero, { monto: 500.06, medio: 'efectivo' }).expect(
+        409,
+      );
+      expect(mensaje(exceso)).toBe(
+        'El pago supera lo que falta por cobrar de la factura ($\u00a0500,05)',
+      );
+
+      const exacto = await registrar(factura.numero, { monto: 500.05, medio: 'efectivo' }).expect(
+        201,
+      );
+      expect((exacto.body as RespuestaRegistrarPago).factura).toMatchObject({
+        saldo: 1000.1,
+        pagosPendientes: 1000.1,
+        disponible: 0,
+      });
+
+      const otro = await registrar(factura.numero, { monto: 0.01, medio: 'transferencia' }).expect(
+        409,
+      );
+      expect(mensaje(otro)).toBe('El pago supera lo que falta por cobrar de la factura ($\u00a00)');
+      expect(await sumaPendiente(factura.id)).toBe('1000.1');
+      expect(await pagosDe(factura.id)).toHaveLength(3);
+    });
+
+    it('los pagos confirmados no cuentan contra el límite porque ya están descontados del saldo', async function () {
+      const factura = await crearFactura({
+        repartidorId: repartidor.id,
+        total: 100000,
+        saldo: 40000,
+        pagos: [{ monto: 60000, confirmado: true }],
+      });
+
+      await registrar(factura.numero, { monto: 40000, medio: 'efectivo' }).expect(201);
+    });
+
+    it('rechaza el pago cuando los pendientes ya cubren el saldo, sin crear el registro', async function () {
+      const factura = await crearFactura({
+        repartidorId: repartidor.id,
+        saldo: 50000,
+        pagos: [{ monto: 50000, confirmado: false }],
+      });
+
+      await registrar(factura.numero, { monto: 1, medio: 'efectivo' }).expect(409);
+
+      expect(await pagosDe(factura.id)).toHaveLength(1);
+    });
+
+    it('conserva los decimales exactos del monto', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+
+      await registrar(factura.numero, { monto: 1234.56, medio: 'efectivo' }).expect(201);
+      await registrar(factura.numero, { monto: 0.1, medio: 'efectivo' }).expect(201);
+      await registrar(factura.numero, { monto: 0.2, medio: 'efectivo' }).expect(201);
+
+      expect(
+        (await pagosDe(factura.id)).map(function (pago) {
+          return pago.monto.toString();
+        }),
+      ).toEqual(['1234.56', '0.1', '0.2']);
+      expect(await sumaPendiente(factura.id)).toBe('1234.86');
+    });
+  });
+
+  describe('validación', function () {
+    it.each([
+      ['sin monto', { medio: 'efectivo' }, MENSAJES.montoObligatorio],
+      ['monto nulo', { monto: null, medio: 'efectivo' }, MENSAJES.montoObligatorio],
+      ['monto en texto', { monto: '1000', medio: 'efectivo' }, MENSAJES.montoNumero],
+      ['monto con tres decimales', { monto: 10.005, medio: 'efectivo' }, MENSAJES.montoNumero],
+      ['monto cero', { monto: 0, medio: 'efectivo' }, MENSAJES.montoPositivo],
+      ['monto negativo', { monto: -500, medio: 'efectivo' }, MENSAJES.montoPositivo],
+      ['sin medio', { monto: 1000 }, MENSAJES.medioObligatorio],
+      ['medio desconocido', { monto: 1000, medio: 'tarjeta' }, MENSAJES.medioValido],
+      ['medio en mayúsculas', { monto: 1000, medio: 'EFECTIVO' }, MENSAJES.medioValido],
+    ])('rechaza %s con 400 sin crear pagos', async function (_caso, cuerpo, esperado) {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+
+      const respuesta = await registrar(factura.numero, cuerpo).expect(400);
+
+      expect(mensaje(respuesta)).toEqual([esperado]);
+      expect(await pagosDe(factura.id)).toEqual([]);
+    });
+
+    it.each([
+      ['confirmado', { confirmado: true }],
+      ['recibidoPorId', { recibidoPorId: 1 }],
+      ['cuadreId', { cuadreId: 1 }],
+      ['origen', { origen: 'bot' }],
+    ])('rechaza el campo extra %s', async function (_campo, extra) {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+
+      await registrar(factura.numero, { monto: 1000, medio: 'efectivo', ...extra }).expect(400);
+
+      expect(await pagosDe(factura.id)).toEqual([]);
+    });
+
+    it('un número de factura no entero responde 400', async function () {
+      await registrar('abc', { monto: 1000, medio: 'efectivo' }).expect(400);
+    });
+  });
+
+  describe('alcance y privacidad', function () {
+    it.each([
+      ['de otro repartidor', 'ajena'],
+      ['sin repartidor', 'sin_repartidor'],
+      ['de un pedido en reparto', 'en_reparto'],
+      ['de un pedido empacado', 'empacado'],
+      ['anulada', 'anulada'],
+      ['pagada', 'pagada'],
+    ])(
+      'una factura %s responde 404 genérico sin datos y sin crear pagos',
+      async function (_caso, tipo) {
+        const otro = await crearUsuarioPrueba('200', 'distribuidor');
+        const datos: Record<string, DatosFactura> = {
+          ajena: { repartidorId: otro.id, total: '87654.32' },
+          sin_repartidor: { repartidorId: null, total: '87654.32' },
+          en_reparto: {
+            repartidorId: repartidor.id,
+            estadoPedido: 'en_reparto',
+            total: '87654.32',
+          },
+          empacado: { repartidorId: repartidor.id, estadoPedido: 'empacado', total: '87654.32' },
+          anulada: { repartidorId: repartidor.id, estadoFactura: 'anulada', total: '87654.32' },
+          pagada: {
+            repartidorId: repartidor.id,
+            estadoFactura: 'pagada',
+            total: '87654.32',
+            saldo: 0,
+          },
+        };
+        const factura = await crearFactura(datos[tipo]);
+        const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idCliente } });
+
+        const respuesta = await registrar(factura.numero, {
+          monto: 1000,
+          medio: 'efectivo',
+        }).expect(404);
+
+        expect(mensaje(respuesta)).toBe(MENSAJE_NO_COBRABLE);
+        expect(Object.keys(respuesta.body as object).sort()).toEqual([
+          'error',
+          'message',
+          'statusCode',
+        ]);
+        expect(respuesta.text).not.toContain(cliente.nombre);
+        expect(respuesta.text).not.toContain('87654');
+        expect(await pagosDe(factura.id)).toEqual([]);
+      },
+    );
+
+    it.each([2147483647, 2147483648])(
+      'una factura inexistente (%s) responde el mismo 404',
+      async function (numero) {
+        const respuesta = await registrar(numero, { monto: 1000, medio: 'efectivo' }).expect(404);
+
+        expect(mensaje(respuesta)).toBe(MENSAJE_NO_COBRABLE);
+      },
+    );
+
+    it('la respuesta exitosa no incluye teléfono, dirección, costos ni datos internos', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+      const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idCliente } });
+
+      const respuesta = await registrar(factura.numero, { monto: 1000, medio: 'efectivo' }).expect(
+        201,
+      );
+
+      expect(Object.keys(respuesta.body as object).sort()).toEqual(['factura', 'pago']);
+      expect(Object.keys((respuesta.body as RespuestaRegistrarPago).pago).sort()).toEqual([
+        'confirmado',
+        'fecha',
+        'id',
+        'medio',
+        'monto',
+      ]);
+      expect(respuesta.text).not.toContain(cliente.telefono);
+      expect(respuesta.text).not.toContain(cliente.direccion);
+      expect(clavesConCosto(respuesta.body)).toEqual([]);
+      expect(
+        buscarClaves(respuesta.body, /telefono|direccion|recibido|cuadre|origen|estado/i),
+      ).toEqual([]);
+    });
+  });
+
+  describe('permisos', function () {
+    it.each([
+      [
+        'dueño',
+        function () {
+          return tokenDueno;
+        },
+      ],
+      [
+        'encargada',
+        function () {
+          return tokenEncargada;
+        },
+      ],
+      [
+        'empacador',
+        function () {
+          return tokenEmpacador;
+        },
+      ],
+      [
+        'cliente',
+        function () {
+          return tokenCliente;
+        },
+      ],
+    ])('el %s sin cobros.registrar recibe 403 sin crear pagos', async function (_rol, token) {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+
+      const respuesta = await registrar(
+        factura.numero,
+        { monto: 1000, medio: 'efectivo' },
+        token(),
+      ).expect(403);
+
+      expect(mensaje(respuesta)).toBe(MENSAJE_SIN_PERMISO);
+      expect(await pagosDe(factura.id)).toEqual([]);
+    });
+
+    it('sin sesión responde 401', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+
+      await request(app.getHttpServer())
+        .post(`/api/finanzas/facturas/${factura.numero}/pagos`)
+        .send({ monto: 1000, medio: 'efectivo' })
+        .expect(401);
+    });
+
+    it('quitar cobros.registrar al repartidor le impide registrar', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+      await ajustarPermiso(repartidor.id, 'cobros.registrar', 'quitado');
+
+      await registrar(factura.numero, { monto: 1000, medio: 'efectivo' }).expect(403);
+
+      expect(await pagosDe(factura.id)).toEqual([]);
+    });
+
+    it('con cobros.registrar concedido, otro usuario solo cobra lo que él entregó', async function () {
+      const encargada = await crearUsuarioPrueba('300', 'encargada');
+      await ajustarPermiso(encargada.id, 'cobros.registrar', 'concedido');
+      const ajena = await crearFactura({ repartidorId: repartidor.id });
+
+      await registrar(ajena.numero, { monto: 1000, medio: 'efectivo' }, encargada.token).expect(
+        404,
+      );
+
+      expect(await pagosDe(ajena.id)).toEqual([]);
+    });
+  });
+
+  describe('concurrencia', function () {
+    function demorarSumaDePendientes() {
+      const repositorio = app.get(FinanzasRepository, { strict: false });
+      const original = repositorio.sumarPagosPendientes.bind(repositorio);
+      return jest
+        .spyOn(repositorio, 'sumarPagosPendientes')
+        .mockImplementation(async function (tx, facturaId) {
+          const resultado = await original(tx, facturaId);
+          await new Promise(function (resolver) {
+            setTimeout(resolver, 150);
+          });
+          return resultado;
+        });
+    }
+
+    it('cobros simultáneos nunca superan el saldo: solo pasan los que caben', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id, saldo: 100000 });
+      const espia = demorarSumaDePendientes();
+
+      const respuestas = await Promise.all(
+        Array.from({ length: 5 }, function (_valor, indice) {
+          return registrar(factura.numero, {
+            monto: 30000,
+            medio: indice % 2 === 0 ? 'efectivo' : 'transferencia',
+          });
+        }),
+      );
+
+      const estados = respuestas
+        .map(function (respuesta) {
+          return respuesta.status;
+        })
+        .sort();
+      expect(estados).toEqual([201, 201, 201, 409, 409]);
+      expect(await sumaPendiente(factura.id)).toBe('90000');
+      expect(await pagosDe(factura.id)).toHaveLength(3);
+      expect(espia).toHaveBeenCalledTimes(5);
+      expect((await leerFactura(factura.id)).saldo.toString()).toBe('100000');
+    });
+
+    it('dos cobros simultáneos que juntos superan el saldo dejan pasar solo uno', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id, saldo: 100000 });
+      demorarSumaDePendientes();
+
+      const respuestas = await Promise.all([
+        registrar(factura.numero, { monto: 60000, medio: 'efectivo' }),
+        registrar(factura.numero, { monto: 60000, medio: 'transferencia' }),
+      ]);
+
+      expect(
+        respuestas
+          .map(function (respuesta) {
+            return respuesta.status;
+          })
+          .sort(),
+      ).toEqual([201, 409]);
+      expect(await sumaPendiente(factura.id)).toBe('60000');
+    });
+  });
+});

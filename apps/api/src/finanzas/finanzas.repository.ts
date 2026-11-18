@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { EstadoFactura, EstadoPedido, type Prisma } from '../generated/prisma/client';
+import {
+  EstadoFactura,
+  EstadoPedido,
+  Origen,
+  type MedioPago,
+  Prisma,
+} from '../generated/prisma/client';
+import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../prisma/prisma.service';
 
 const SELECCION_FACTURA_POR_COBRAR = {
@@ -27,6 +34,30 @@ export interface ConsultaFacturasPorCobrar {
   tomar: number;
 }
 
+const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
+
+export interface FacturaCobrableBloqueada {
+  id: number;
+  saldo: Prisma.Decimal;
+}
+
+export interface DatosPago {
+  facturaId: number;
+  monto: Prisma.Decimal;
+  medio: MedioPago;
+  recibidoPorId: number;
+}
+
+const SELECCION_PAGO = {
+  id: true,
+  monto: true,
+  medio: true,
+  confirmado: true,
+  fecha: true,
+} satisfies Prisma.PagoSelect;
+
+export type FilaPago = Prisma.PagoGetPayload<{ select: typeof SELECCION_PAGO }>;
+
 @Injectable()
 export class FinanzasRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -49,5 +80,47 @@ export class FinanzasRepository {
       }),
       this.prisma.factura.count({ where }),
     ]);
+  }
+
+  enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(operacion, OPCIONES_TRANSACCION);
+  }
+
+  async bloquearFacturaCobrable(
+    tx: Transaccion,
+    numero: number,
+    distribuidorId: number,
+  ): Promise<FacturaCobrableBloqueada | null> {
+    const filas = await tx.$queryRaw<FacturaCobrableBloqueada[]>`
+      SELECT f.id, f.saldo
+      FROM facturas f
+      JOIN pedidos p ON p.id = f.pedido_id
+      WHERE f.numero = ${numero}
+        AND f.estado <> 'anulada'
+        AND f.saldo > 0
+        AND p.estado = 'entregado'
+        AND p.distribuidor_id = ${distribuidorId}
+      FOR UPDATE OF f`;
+    const fila = filas[0];
+    return fila ? { id: fila.id, saldo: new Prisma.Decimal(fila.saldo) } : null;
+  }
+
+  async sumarPagosPendientes(tx: Transaccion, facturaId: number): Promise<Prisma.Decimal> {
+    const resultado = await tx.pago.aggregate({
+      where: { facturaId, confirmado: false },
+      _sum: { monto: true },
+    });
+    return resultado._sum.monto ?? new Prisma.Decimal(0);
+  }
+
+  crearPago(tx: Transaccion, datos: DatosPago): Promise<FilaPago> {
+    return tx.pago.create({
+      data: { ...datos, confirmado: false, origen: Origen.persona },
+      select: SELECCION_PAGO,
+    });
+  }
+
+  buscarFacturaPorCobrar(tx: Transaccion, id: number): Promise<FilaFacturaPorCobrar> {
+    return tx.factura.findUniqueOrThrow({ where: { id }, select: SELECCION_FACTURA_POR_COBRAR });
   }
 }

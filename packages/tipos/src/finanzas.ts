@@ -22,3 +22,25 @@ export interface PaginaFacturasPorCobrar {
   porPagina: number;
   totalPaginas: number;
 }
+
+export const MEDIOS_PAGO = ['efectivo', 'transferencia'] as const;
+
+export type MedioPago = (typeof MEDIOS_PAGO)[number];
+
+export interface SolicitudRegistrarPago {
+  monto: number;
+  medio: MedioPago;
+}
+
+export interface PagoRegistrado {
+  id: number;
+  monto: number;
+  medio: MedioPago;
+  confirmado: boolean;
+  fecha: string;
+}
+
+export interface RespuestaRegistrarPago {
+  pago: PagoRegistrado;
+  factura: FacturaPorCobrar;
+}
