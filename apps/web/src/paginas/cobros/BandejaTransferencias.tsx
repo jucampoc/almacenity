@@ -1,11 +1,15 @@
-import type { TransferenciaPendiente } from '@almacenity/tipos';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import type { RespuestaConfirmarTransferencia, TransferenciaPendiente } from '@almacenity/tipos';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { clavesFinanzas, listarTransferenciasPendientes } from '../../api/finanzas';
+import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import { ConfirmacionTransferencia } from './ConfirmacionTransferencia';
+import { mensajeTransferenciaConfirmada } from './textos';
 
 function describirTotal(total: number): string {
   return total === 1 ? '1 transferencia pendiente' : `${total} transferencias pendientes`;
@@ -20,7 +24,12 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
-function TarjetaTransferencia({ transferencia }: { transferencia: TransferenciaPendiente }) {
+interface PropiedadesTarjetaTransferencia {
+  transferencia: TransferenciaPendiente;
+  alConfirmar: (respuesta: RespuestaConfirmarTransferencia) => void;
+}
+
+function TarjetaTransferencia({ transferencia, alConfirmar }: PropiedadesTarjetaTransferencia) {
   return (
     <li
       aria-label={`Transferencia #${transferencia.id}`}
@@ -42,11 +51,14 @@ function TarjetaTransferencia({ transferencia }: { transferencia: TransferenciaP
         <Dato etiqueta="Pedido" valor={`Pedido #${transferencia.pedido.numero}`} />
         <Dato etiqueta="Recibió" valor={transferencia.recibidoPor.nombre} />
       </dl>
+      <ConfirmacionTransferencia transferencia={transferencia} alConfirmar={alConfirmar} />
     </li>
   );
 }
 
 export function BandejaTransferencias() {
+  const clienteConsultas = useQueryClient();
+  const [exito, asignarExito] = useState('');
   const consulta = useInfiniteQuery({
     queryKey: clavesFinanzas.listaTransferenciasPendientes({}),
     queryFn: function ({ pageParam }) {
@@ -57,6 +69,14 @@ export function BandejaTransferencias() {
       return ultima.pagina < ultima.totalPaginas ? ultima.pagina + 1 : undefined;
     },
   });
+
+  function alConfirmar(respuesta: RespuestaConfirmarTransferencia) {
+    asignarExito(mensajeTransferenciaConfirmada(respuesta));
+    void clienteConsultas.invalidateQueries({
+      queryKey: clavesFinanzas.transferenciasPendientes,
+    });
+    void clienteConsultas.invalidateQueries({ queryKey: clavesFinanzas.facturasPorCobrar });
+  }
 
   const paginas = consulta.data?.pages ?? [];
   const transferencias = paginas.flatMap(function (pagina) {
@@ -87,7 +107,13 @@ export function BandejaTransferencias() {
         <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
         <ul aria-label="Transferencias pendientes" className="flex flex-col gap-3">
           {transferencias.map(function (transferencia) {
-            return <TarjetaTransferencia key={transferencia.id} transferencia={transferencia} />;
+            return (
+              <TarjetaTransferencia
+                key={transferencia.id}
+                transferencia={transferencia}
+                alConfirmar={alConfirmar}
+              />
+            );
           })}
         </ul>
         {consulta.isFetchNextPageError ? (
@@ -120,6 +146,7 @@ export function BandejaTransferencias() {
       <h2 id="titulo-transferencias-pendientes" className="text-subtitulo font-semibold text-texto">
         Transferencias pendientes
       </h2>
+      {exito && <AvisoExito mensaje={exito} />}
       {contenido}
     </section>
   );

@@ -167,7 +167,7 @@ describe('PaginaCobros: transferencias pendientes', function () {
   });
 
   describe('contenido', function () {
-    it('muestra fecha, factura, pedido, cliente, monto y quién recibió, sin acciones', async function () {
+    it('muestra fecha, factura, pedido, cliente, monto y quién recibió, con la acción de confirmar', async function () {
       renderizarComo(ENCARGADA, '/cobros');
 
       const transferencia = await tarjeta(90);
@@ -182,9 +182,14 @@ describe('PaginaCobros: transferencias pendientes', function () {
       expect(texto).toContain('PedidoPedido #57');
       expect(texto).toContain('RecibióCarlos Repartidor');
       expect(texto).not.toMatch(/teléfono|dirección|costo/i);
-      expect(within(transferencia).queryByRole('button')).not.toBeInTheDocument();
+      expect(
+        within(transferencia)
+          .getAllByRole('button')
+          .map(function (boton) {
+            return boton.getAttribute('aria-label');
+          }),
+      ).toEqual(['Confirmar transferencia de la factura #31']);
       expect(within(transferencia).queryByRole('link')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /confirmar/i })).not.toBeInTheDocument();
     });
 
     it('lista varias transferencias en el orden de la api', async function () {
