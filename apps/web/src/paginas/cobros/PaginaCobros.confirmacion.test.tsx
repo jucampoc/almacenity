@@ -128,6 +128,13 @@ describe('PaginaCobros: confirmación de transferencias', function () {
     confirmarSimulado.mockReset();
     transferenciasSimulado.mockResolvedValue(pagina([crearTransferencia()]));
     confirmarSimulado.mockResolvedValue(confirmacion());
+    facturasSimulado.mockResolvedValue({
+      facturas: [],
+      total: 0,
+      pagina: 1,
+      porPagina: 20,
+      totalPaginas: 0,
+    });
     vi.mocked(obtenerEfectivoPendiente).mockReset();
     vi.mocked(obtenerEfectivoPendiente).mockResolvedValue({ repartidores: [] });
   });

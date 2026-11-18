@@ -105,6 +105,13 @@ describe('PaginaCobros: pagos en revisión', function () {
       totalPaginas: 0,
     });
     vi.mocked(listarRepartidoresConCuadres).mockResolvedValue([]);
+    vi.mocked(listarFacturasPorCobrar).mockResolvedValue({
+      facturas: [],
+      total: 0,
+      pagina: 1,
+      porPagina: 20,
+      totalPaginas: 0,
+    });
   });
 
   describe('permisos y separación', function () {
@@ -118,6 +125,7 @@ describe('PaginaCobros: pagos en revisión', function () {
         await screen.findByRole('region', { name: 'Transferencias en revisión' }),
       ).toBeInTheDocument();
       expect(titulos()).toEqual([
+        'Facturas por cobrar',
         'Transferencias pendientes',
         'Transferencias en revisión',
         'Efectivo pendiente de cuadre',

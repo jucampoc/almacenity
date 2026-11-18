@@ -30,7 +30,7 @@ export type FilaFacturaPorCobrar = Prisma.FacturaGetPayload<{
 }>;
 
 export interface ConsultaFacturasPorCobrar {
-  distribuidorId: number;
+  distribuidorId: number | null;
   saltar: number;
   tomar: number;
 }
@@ -223,7 +223,10 @@ export class FinanzasRepository {
     const where: Prisma.FacturaWhereInput = {
       estado: { not: EstadoFactura.anulada },
       saldo: { gt: 0 },
-      pedido: { estado: EstadoPedido.entregado, distribuidorId: consulta.distribuidorId },
+      pedido: {
+        estado: EstadoPedido.entregado,
+        ...(consulta.distribuidorId === null ? {} : { distribuidorId: consulta.distribuidorId }),
+      },
     };
     return this.prisma.$transaction([
       this.prisma.factura.findMany({

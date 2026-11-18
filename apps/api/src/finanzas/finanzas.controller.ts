@@ -31,12 +31,12 @@ export class FinanzasController {
   constructor(private readonly servicio: FinanzasService) {}
 
   @Get('cobros/facturas')
-  @Permiso('cobros.registrar')
+  @Permiso('cobros.registrar', 'cobros.ver_todos')
   listarFacturasPorCobrar(
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Query() filtro: ListarFacturasPorCobrarDto,
   ): Promise<PaginaFacturasPorCobrar> {
-    return this.servicio.listarFacturasPorCobrar(usuario.sub, filtro);
+    return this.servicio.listarFacturasPorCobrar(usuario.sub, usuario.permisos, filtro);
   }
 
   @Get('cuadres')

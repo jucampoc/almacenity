@@ -193,11 +193,12 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
           return titulo.textContent;
         }),
       ).toEqual([
+        'Facturas por cobrar',
         'Transferencias pendientes',
         'Efectivo pendiente de cuadre',
         'Historial de cuadres',
       ]);
-      expect(facturasSimulado).not.toHaveBeenCalled();
+      expect(facturasSimulado).toHaveBeenCalledTimes(1);
     });
 
     it('el desarrollador ve las tres secciones bajo un solo título', async function () {
@@ -335,7 +336,7 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
         }),
       ).toBeInTheDocument();
       expect(
-        await within(seccion('Facturas por cobrar')).findByText('No tienes facturas por cobrar'),
+        await within(seccion('Facturas por cobrar')).findByText('No hay facturas por cobrar'),
       ).toBeInTheDocument();
       expect(screen.getAllByRole('alert')).toHaveLength(1);
 

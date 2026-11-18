@@ -127,6 +127,51 @@ describe('permisos de finanzas pagos.confirmar y cuadres.registrar', function ()
   });
 });
 
+describe('permiso de consulta global cobros.ver_todos', function () {
+  it('está en el catálogo con su nombre y grupo, sin ser exclusivo', function () {
+    expect(
+      CATALOGO_PERMISOS.find(function (definicion) {
+        return definicion.codigo === 'cobros.ver_todos';
+      }),
+    ).toEqual({
+      codigo: 'cobros.ver_todos',
+      nombre: 'Ver todas las facturas por cobrar',
+      grupo: 'Finanzas',
+    });
+    expect(PERMISOS).toContain('cobros.ver_todos');
+  });
+
+  it.each(['dueno', 'encargada', 'desarrollador'] as const)(
+    '%s lo tiene por defecto',
+    function (rol) {
+      expect(PERMISOS_POR_ROL[rol]).toContain('cobros.ver_todos');
+      expect(calcularPermisosEfectivos(rol, [])).toContain('cobros.ver_todos');
+    },
+  );
+
+  it.each(['distribuidor', 'empacador', 'cliente'] as const)(
+    '%s no lo tiene por defecto',
+    function (rol) {
+      expect(PERMISOS_POR_ROL[rol]).not.toContain('cobros.ver_todos');
+      expect(calcularPermisosEfectivos(rol, [])).not.toContain('cobros.ver_todos');
+    },
+  );
+
+  it('el desarrollador lo conserva aunque se le quite y a otros roles se les puede ajustar', function () {
+    expect(
+      calcularPermisosEfectivos('desarrollador', [
+        { permiso: 'cobros.ver_todos', tipo: 'quitado' },
+      ]),
+    ).toContain('cobros.ver_todos');
+    expect(
+      calcularPermisosEfectivos('dueno', [{ permiso: 'cobros.ver_todos', tipo: 'quitado' }]),
+    ).not.toContain('cobros.ver_todos');
+    expect(
+      calcularPermisosEfectivos('empacador', [{ permiso: 'cobros.ver_todos', tipo: 'concedido' }]),
+    ).toContain('cobros.ver_todos');
+  });
+});
+
 describe('calcularPermisosEfectivos', function () {
   it.each(ROLES_NO_DESARROLLADOR)('sin ajustes, %s tiene los permisos de su rol', function (rol) {
     expect(calcularPermisosEfectivos(rol, [])).toEqual([...PERMISOS_POR_ROL[rol]]);

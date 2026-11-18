@@ -160,6 +160,7 @@ describe('PaginaCobros: historial de cuadres', function () {
       await tarjeta(12);
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
       expect(titulos()).toEqual([
+        'Facturas por cobrar',
         'Transferencias pendientes',
         'Efectivo pendiente de cuadre',
         'Historial de cuadres',

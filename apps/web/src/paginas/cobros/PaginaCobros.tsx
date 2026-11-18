@@ -37,10 +37,11 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 
 interface PropiedadesTarjetaCobro {
   factura: FacturaPorCobrar;
+  soloConsulta: boolean;
   alRegistrar: (respuesta: RespuestaRegistrarPago) => void;
 }
 
-function TarjetaCobro({ factura, alRegistrar }: PropiedadesTarjetaCobro) {
+function TarjetaCobro({ factura, soloConsulta, alRegistrar }: PropiedadesTarjetaCobro) {
   const sinDisponible = factura.disponible <= 0;
   return (
     <li
@@ -74,7 +75,7 @@ function TarjetaCobro({ factura, alRegistrar }: PropiedadesTarjetaCobro) {
           {formatearPesos(factura.disponible)}
         </span>
       </div>
-      {sinDisponible ? (
+      {soloConsulta ? null : sinDisponible ? (
         <p className="text-cuerpo-pequeno text-texto-suave">
           Los pagos pendientes ya cubren el saldo; no se puede registrar otro cobro.
         </p>
@@ -85,7 +86,7 @@ function TarjetaCobro({ factura, alRegistrar }: PropiedadesTarjetaCobro) {
   );
 }
 
-function BandejaFacturasPorCobrar() {
+function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boolean }) {
   const clienteConsultas = useQueryClient();
   const [exito, asignarExito] = useState('');
   const consulta = useInfiniteQuery({
@@ -126,7 +127,11 @@ function BandejaFacturasPorCobrar() {
       />
     );
   } else if (facturas.length === 0) {
-    contenido = <EstadoVacio mensaje="No tienes facturas por cobrar" />;
+    contenido = (
+      <EstadoVacio
+        mensaje={soloConsulta ? 'No hay facturas por cobrar' : 'No tienes facturas por cobrar'}
+      />
+    );
   } else {
     contenido = (
       <>
@@ -134,7 +139,12 @@ function BandejaFacturasPorCobrar() {
         <ul aria-label="Facturas por cobrar" className="flex flex-col gap-3">
           {facturas.map(function (factura) {
             return (
-              <TarjetaCobro key={factura.numero} factura={factura} alRegistrar={alRegistrar} />
+              <TarjetaCobro
+                key={factura.numero}
+                factura={factura}
+                soloConsulta={soloConsulta}
+                alRegistrar={alRegistrar}
+              />
             );
           })}
         </ul>
@@ -168,6 +178,12 @@ function BandejaFacturasPorCobrar() {
       <h2 id="titulo-facturas-por-cobrar" className="text-subtitulo font-semibold text-texto">
         Facturas por cobrar
       </h2>
+      {soloConsulta && (
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          Facturas de pedidos entregados por todos los repartidores. Solo consulta: el cobro lo
+          registra el repartidor.
+        </p>
+      )}
       {exito && <AvisoExito mensaje={exito} />}
       {contenido}
     </section>
@@ -177,12 +193,15 @@ function BandejaFacturasPorCobrar() {
 export function PaginaCobros() {
   useTituloDocumento('Cobros');
   const registraCobros = useTienePermiso('cobros.registrar');
+  const veTodosLosCobros = useTienePermiso('cobros.ver_todos');
   const confirmaPagos = useTienePermiso('pagos.confirmar');
   const registraCuadres = useTienePermiso('cuadres.registrar');
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-titulo font-bold text-texto">Cobros</h1>
-      {registraCobros && <BandejaFacturasPorCobrar />}
+      {(registraCobros || veTodosLosCobros) && (
+        <BandejaFacturasPorCobrar soloConsulta={veTodosLosCobros} />
+      )}
       {confirmaPagos && <BandejaTransferencias />}
       {confirmaPagos && (
         <BandejaPagosEnRevision

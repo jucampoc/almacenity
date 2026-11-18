@@ -188,7 +188,7 @@ export const SECCIONES: Seccion[] = [
     ruta: '/cobros',
     etiqueta: 'Cobros',
     icono: Wallet,
-    permisos: ['cobros.registrar', 'pagos.confirmar', 'cuadres.registrar'],
+    permisos: ['cobros.registrar', 'cobros.ver_todos', 'pagos.confirmar', 'cuadres.registrar'],
     paginas: [{ elemento: createElement(PaginaCobros) }],
   },
   {

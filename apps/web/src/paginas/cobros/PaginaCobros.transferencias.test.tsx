@@ -48,7 +48,23 @@ const EMPACADOR: UsuarioSesion = { id: 3, nombre: 'Empacador', rol: 'empacador' 
 const ENCARGADA_SIN_CONFIRMAR: PerfilUsuario = {
   ...ENCARGADA,
   permisos: PERMISOS_POR_ROL.encargada.filter(function (permiso) {
-    return permiso !== 'pagos.confirmar' && permiso !== 'cuadres.registrar';
+    return (
+      permiso !== 'pagos.confirmar' &&
+      permiso !== 'cuadres.registrar' &&
+      permiso !== 'cobros.ver_todos'
+    );
+  }),
+};
+const ENCARGADA_SIN_VER_TODOS: PerfilUsuario = {
+  ...ENCARGADA,
+  permisos: PERMISOS_POR_ROL.encargada.filter(function (permiso) {
+    return permiso !== 'cobros.ver_todos';
+  }),
+};
+const DUENO_SIN_VER_TODOS: PerfilUsuario = {
+  ...DUENO,
+  permisos: PERMISOS_POR_ROL.dueno.filter(function (permiso) {
+    return permiso !== 'cobros.ver_todos';
   }),
 };
 const ENCARGADA_CON_COBROS: PerfilUsuario = {
@@ -141,10 +157,10 @@ describe('PaginaCobros: transferencias pendientes', function () {
     });
 
     it.each([
-      ['la encargada', ENCARGADA],
-      ['el dueño', DUENO],
+      ['la encargada', ENCARGADA_SIN_VER_TODOS],
+      ['el dueño', DUENO_SIN_VER_TODOS],
     ])(
-      '%s con solo pagos.confirmar ve únicamente las transferencias',
+      '%s sin cobros.ver_todos ve las transferencias y no las facturas',
       async function (_caso, usuario) {
         renderizarComo(usuario, '/cobros');
 
@@ -188,7 +204,10 @@ describe('PaginaCobros: transferencias pendientes', function () {
 
     it.each([
       ['un empacador', EMPACADOR],
-      ['una encargada sin pagos.confirmar ni cuadres.registrar', ENCARGADA_SIN_CONFIRMAR],
+      [
+        'una encargada sin pagos.confirmar, cuadres.registrar ni cobros.ver_todos',
+        ENCARGADA_SIN_CONFIRMAR,
+      ],
     ])(
       '%s sin ninguno de los permisos ve Sin permiso y no consulta',
       async function (_caso, usuario) {
@@ -290,7 +309,7 @@ describe('PaginaCobros: transferencias pendientes', function () {
         await within(seccion('Transferencias pendientes')).findByRole('alert'),
       ).toHaveTextContent('Falló la consulta');
       expect(
-        await within(seccion('Facturas por cobrar')).findByText('No tienes facturas por cobrar'),
+        await within(seccion('Facturas por cobrar')).findByText('No hay facturas por cobrar'),
       ).toBeInTheDocument();
       expect(within(seccion('Facturas por cobrar')).queryByRole('alert')).not.toBeInTheDocument();
     });

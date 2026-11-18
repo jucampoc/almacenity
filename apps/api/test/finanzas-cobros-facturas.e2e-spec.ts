@@ -189,19 +189,12 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
       await pagina(desarrollador.token);
     });
 
+    it('el dueño y la encargada acceden con cobros.ver_todos', async function () {
+      await pagina(tokenDueno);
+      await pagina(tokenEncargada);
+    });
+
     it.each([
-      [
-        'dueño',
-        function () {
-          return tokenDueno;
-        },
-      ],
-      [
-        'encargada',
-        function () {
-          return tokenEncargada;
-        },
-      ],
       [
         'empacador',
         function () {
@@ -214,7 +207,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
           return tokenCliente;
         },
       ],
-    ])('el %s sin cobros.registrar recibe 403', async function (_rol, token) {
+    ])('el %s sin cobros.registrar ni cobros.ver_todos recibe 403', async function (_rol, token) {
       const respuesta = await consultar(token()).expect(403);
 
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
@@ -225,14 +218,27 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     });
 
     it('quitar cobros.registrar retira el acceso y concederlo lo da, con el mismo token', async function () {
-      const encargada = await crearUsuarioPrueba('002', 'encargada');
-      await consultar(encargada.token).expect(403);
+      const empacador = await crearUsuarioPrueba('002', 'empacador');
+      await consultar(empacador.token).expect(403);
 
       await ajustarPermiso(repartidor.id, 'cobros.registrar', 'quitado');
-      await ajustarPermiso(encargada.id, 'cobros.registrar', 'concedido');
+      await ajustarPermiso(empacador.id, 'cobros.registrar', 'concedido');
 
       await consultar(repartidor.token).expect(403);
+      await consultar(empacador.token).expect(200);
+    });
+
+    it('quitar cobros.ver_todos a la encargada le retira el acceso y concederlo lo da, con el mismo token', async function () {
+      const encargada = await crearUsuarioPrueba('004', 'encargada');
+      const empacador = await crearUsuarioPrueba('005', 'empacador');
       await consultar(encargada.token).expect(200);
+      await consultar(empacador.token).expect(403);
+
+      await ajustarPermiso(encargada.id, 'cobros.ver_todos', 'quitado');
+      await ajustarPermiso(empacador.id, 'cobros.ver_todos', 'concedido');
+
+      await consultar(encargada.token).expect(403);
+      await consultar(empacador.token).expect(200);
     });
   });
 
@@ -270,6 +276,110 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
         expect(numeros(mia.facturas)).not.toContain(excluida.numero);
         expect(numeros(delOtro.facturas)).not.toContain(excluida.numero);
       }
+    });
+
+    it.each([
+      [
+        'el dueño',
+        function () {
+          return Promise.resolve(tokenDueno);
+        },
+      ],
+      [
+        'la encargada',
+        function () {
+          return Promise.resolve(tokenEncargada);
+        },
+      ],
+      [
+        'el desarrollador',
+        async function () {
+          return (await crearUsuarioPrueba('006', 'desarrollador')).token;
+        },
+      ],
+      [
+        'un empacador con cobros.ver_todos',
+        async function () {
+          const empacador = await crearUsuarioPrueba('007', 'empacador');
+          await ajustarPermiso(empacador.id, 'cobros.ver_todos', 'concedido');
+          return empacador.token;
+        },
+      ],
+      [
+        'un repartidor con cobros.ver_todos',
+        async function () {
+          const otro = await crearUsuarioPrueba('008', 'distribuidor');
+          await ajustarPermiso(otro.id, 'cobros.ver_todos', 'concedido');
+          return otro.token;
+        },
+      ],
+    ])(
+      '%s ve las facturas vigentes con saldo de pedidos entregados de todos los repartidores',
+      async function (_quien, obtenerToken) {
+        const otro = await crearUsuarioPrueba('003', 'distribuidor');
+        const propia = await crearFactura({ repartidorId: repartidor.id });
+        const ajena = await crearFactura({ repartidorId: otro.id });
+        const sinRepartidor = await crearFactura({ repartidorId: null });
+        const excluidas = [
+          await crearFactura({ repartidorId: repartidor.id, estadoPedido: 'en_reparto' }),
+          await crearFactura({ repartidorId: otro.id, estadoPedido: 'empacado' }),
+          await crearFactura({ repartidorId: null, estadoPedido: 'facturado' }),
+          await crearFactura({
+            repartidorId: otro.id,
+            estadoPedido: 'cancelado',
+            estadoFactura: 'anulada',
+          }),
+          await crearFactura({ repartidorId: repartidor.id, estadoFactura: 'anulada' }),
+          await crearFactura({ repartidorId: otro.id, estadoFactura: 'pagada', saldo: 0 }),
+        ];
+        const token = await obtenerToken();
+
+        const resultado = numeros((await pagina(token, '?porPagina=50')).facturas);
+
+        expect(resultado).toEqual(
+          expect.arrayContaining([propia.numero, ajena.numero, sinRepartidor.numero]),
+        );
+        for (const excluida of excluidas) {
+          expect(resultado).not.toContain(excluida.numero);
+        }
+        expect(numeros((await pagina()).facturas)).toEqual([propia.numero]);
+        expect(numeros((await pagina(otro.token)).facturas)).toEqual([ajena.numero]);
+      },
+    );
+
+    it('la consulta global cuenta todas las facturas por cobrar con el mismo orden', async function () {
+      const otro = await crearUsuarioPrueba('003', 'distribuidor');
+      const sinVencimiento = await crearFactura({ repartidorId: otro.id });
+      const tarde = await crearFactura({
+        repartidorId: repartidor.id,
+        vencimiento: new Date('2027-01-15T04:59:59.999Z'),
+      });
+      const temprano = await crearFactura({
+        repartidorId: otro.id,
+        vencimiento: new Date('2026-12-01T04:59:59.999Z'),
+      });
+      const tempranoPropia = await crearFactura({
+        repartidorId: repartidor.id,
+        vencimiento: new Date('2026-12-01T04:59:59.999Z'),
+      });
+      const esperadas = await prisma.factura.count({
+        where: { estado: { not: 'anulada' }, saldo: { gt: 0 }, pedido: { estado: 'entregado' } },
+      });
+
+      const resultado = await pagina(tokenEncargada, '?porPagina=50');
+      const creadas = new Set([
+        sinVencimiento.numero,
+        tarde.numero,
+        temprano.numero,
+        tempranoPropia.numero,
+      ]);
+
+      expect(resultado.total).toBe(esperadas);
+      expect(
+        numeros(resultado.facturas).filter(function (numero) {
+          return creadas.has(numero);
+        }),
+      ).toEqual([temprano.numero, tempranoPropia.numero, tarde.numero, sinVencimiento.numero]);
     });
 
     it('un repartidor sin entregas facturadas recibe una página vacía', async function () {

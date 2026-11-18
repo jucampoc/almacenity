@@ -16,6 +16,7 @@ import type {
   PagoEnRevision,
   PagosEnRevision,
   PagoRegistrado,
+  Permiso,
   RepartidorConCuadres,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
@@ -23,6 +24,7 @@ import type {
   SolicitudRegistrarPago,
   TransferenciaPendiente,
 } from '@almacenity/tipos';
+import { tienePermiso } from '../comun/permisos/permisos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { rangoFechas } from '../inventario/movimientos/historial';
 import { Prisma } from '../generated/prisma/client';
@@ -45,6 +47,7 @@ const POR_PAGINA_TRANSFERENCIAS = 20;
 const POR_PAGINA_CUADRES = 20;
 const ORDEN_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 const MAXIMO_NUMERO = 2147483647;
+const PERMISO_VER_TODOS_COBROS: Permiso = 'cobros.ver_todos';
 export const MENSAJE_FACTURA_NO_COBRABLE = 'La factura no existe o no está entre tus cobros';
 export const MENSAJE_PAGO_INEXISTENTE = 'El pago no existe';
 export const MENSAJE_CUADRE_INEXISTENTE = 'El cuadre no existe';
@@ -267,13 +270,14 @@ export class FinanzasService {
   constructor(private readonly repositorio: FinanzasRepository) {}
 
   async listarFacturasPorCobrar(
-    distribuidorId: number,
+    usuarioId: number,
+    permisos: readonly string[],
     filtro: FiltroFacturasPorCobrar,
   ): Promise<PaginaFacturasPorCobrar> {
     const pagina = filtro.pagina ?? 1;
     const porPagina = filtro.porPagina ?? POR_PAGINA_FACTURAS_POR_COBRAR;
     const [filas, total] = await this.repositorio.listarFacturasPorCobrar({
-      distribuidorId,
+      distribuidorId: tienePermiso(permisos, PERMISO_VER_TODOS_COBROS) ? null : usuarioId,
       saltar: (pagina - 1) * porPagina,
       tomar: porPagina,
     });
