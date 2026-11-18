@@ -46,6 +46,7 @@ describe('seccionesVisibles con los permisos por defecto', function () {
         '/devoluciones',
         '/catalogo',
         '/entregas',
+        '/cobros',
       ],
     ],
     ['empacador', ['/productos', '/ubicaciones', '/empaque']],
@@ -59,6 +60,7 @@ describe('seccionesVisibles con los permisos por defecto', function () {
         '/pedidos',
         '/facturas',
         '/entregas',
+        '/cobros',
         '/reportes',
         '/usuarios',
         '/auditoria',
@@ -66,6 +68,18 @@ describe('seccionesVisibles con los permisos por defecto', function () {
     ],
   ] as [Rol, string[]][])('%s recibe exactamente sus secciones', function (rol, esperadas) {
     expect(rutas(perfil(rol))).toEqual(esperadas);
+  });
+
+  it.each([
+    ['solo cobros.registrar', ['cobros.registrar']],
+    ['solo pagos.confirmar', ['pagos.confirmar']],
+  ] as [string, Permiso[]][])('con %s se ve Cobros', function (_caso, permisos) {
+    expect(rutas(perfil('empacador', permisos))).toContain('/cobros');
+  });
+
+  it('sin cobros.registrar ni pagos.confirmar no se ve Cobros', function () {
+    expect(rutas(perfil('empacador'))).not.toContain('/cobros');
+    expect(rutas(perfil('cliente'))).not.toContain('/cobros');
   });
 
   it.each([
@@ -212,6 +226,7 @@ describe('seccionesDeBarra', function () {
         '/devoluciones',
         '/catalogo',
         '/entregas',
+        '/cobros',
       ],
     });
   });

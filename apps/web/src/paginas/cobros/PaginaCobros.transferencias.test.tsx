@@ -1,0 +1,310 @@
+import type {
+  PaginaFacturasPorCobrar,
+  PaginaTransferenciasPendientes,
+  PerfilUsuario,
+  TransferenciaPendiente,
+  UsuarioSesion,
+} from '@almacenity/tipos';
+import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ErrorApi } from '../../api/cliente';
+import { listarFacturasPorCobrar, listarTransferenciasPendientes } from '../../api/finanzas';
+import { renderizarComo } from '../../pruebas/catalogo';
+import { formatearFechaHora } from '../../utilidades/fechas';
+import { formatearPesos } from '../../utilidades/formato';
+
+vi.mock('../../api/finanzas', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/finanzas')>();
+  return {
+    ...original,
+    listarFacturasPorCobrar: vi.fn(),
+    listarTransferenciasPendientes: vi.fn(),
+  };
+});
+
+const facturasSimulado = vi.mocked(listarFacturasPorCobrar);
+const transferenciasSimulado = vi.mocked(listarTransferenciasPendientes);
+
+const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
+const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
+const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño', rol: 'dueno' };
+const DESARROLLADOR: UsuarioSesion = { id: 9, nombre: 'Desarrollador', rol: 'desarrollador' };
+const EMPACADOR: UsuarioSesion = { id: 3, nombre: 'Empacador', rol: 'empacador' };
+const ENCARGADA_SIN_CONFIRMAR: PerfilUsuario = {
+  ...ENCARGADA,
+  permisos: PERMISOS_POR_ROL.encargada.filter(function (permiso) {
+    return permiso !== 'pagos.confirmar';
+  }),
+};
+const ENCARGADA_CON_COBROS: PerfilUsuario = {
+  ...ENCARGADA,
+  permisos: [...PERMISOS_POR_ROL.encargada, 'cobros.registrar'],
+};
+
+function crearTransferencia(cambios: Partial<TransferenciaPendiente> = {}): TransferenciaPendiente {
+  return {
+    id: 90,
+    monto: 30000.5,
+    fecha: '2026-11-15T14:20:00.000Z',
+    recibidoPor: { id: 4, nombre: 'Carlos Repartidor' },
+    factura: { numero: 31, saldo: 70000 },
+    pedido: { numero: 57 },
+    cliente: { nombre: 'Tienda La Esquina' },
+    ...cambios,
+  };
+}
+
+function paginaTransferencias(
+  transferencias: TransferenciaPendiente[],
+  cambios: Partial<PaginaTransferenciasPendientes> = {},
+): PaginaTransferenciasPendientes {
+  return {
+    transferencias,
+    total: transferencias.length,
+    pagina: 1,
+    porPagina: 20,
+    totalPaginas: 1,
+    ...cambios,
+  };
+}
+
+const SIN_FACTURAS: PaginaFacturasPorCobrar = {
+  facturas: [],
+  total: 0,
+  pagina: 1,
+  porPagina: 20,
+  totalPaginas: 0,
+};
+
+function normalizar(texto: string | null): string {
+  return (texto ?? '').replace(/\s+/g, ' ');
+}
+
+function seccion(nombre: 'Facturas por cobrar' | 'Transferencias pendientes') {
+  return screen.getByRole('region', { name: nombre });
+}
+
+function tarjeta(id: number) {
+  return screen.findByRole('listitem', { name: `Transferencia #${id}` });
+}
+
+describe('PaginaCobros: transferencias pendientes', function () {
+  beforeEach(function () {
+    facturasSimulado.mockReset();
+    transferenciasSimulado.mockReset();
+    facturasSimulado.mockResolvedValue(SIN_FACTURAS);
+    transferenciasSimulado.mockResolvedValue(paginaTransferencias([crearTransferencia()]));
+  });
+
+  describe('permisos', function () {
+    it('con solo cobros.registrar muestra únicamente las facturas por cobrar', async function () {
+      renderizarComo(DISTRIBUIDOR, '/cobros');
+
+      expect(
+        await screen.findByRole('region', { name: 'Facturas por cobrar' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('region', { name: 'Transferencias pendientes' }),
+      ).not.toBeInTheDocument();
+      expect(transferenciasSimulado).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['la encargada', ENCARGADA],
+      ['el dueño', DUENO],
+    ])(
+      '%s con solo pagos.confirmar ve únicamente las transferencias',
+      async function (_caso, usuario) {
+        renderizarComo(usuario, '/cobros');
+
+        expect(await tarjeta(90)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: 'Cobros' })).toBeInTheDocument();
+        expect(
+          screen.queryByRole('region', { name: 'Facturas por cobrar' }),
+        ).not.toBeInTheDocument();
+        expect(facturasSimulado).not.toHaveBeenCalled();
+        expect(transferenciasSimulado).toHaveBeenCalledWith({ pagina: 1 });
+      },
+    );
+
+    it.each([
+      ['el desarrollador', DESARROLLADOR],
+      ['una encargada con cobros.registrar concedido', ENCARGADA_CON_COBROS],
+    ])(
+      '%s con ambos permisos ve las dos secciones bajo un solo título',
+      async function (_caso, usuario) {
+        renderizarComo(usuario, '/cobros');
+
+        await tarjeta(90);
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+        expect(screen.getByRole('heading', { level: 1, name: 'Cobros' })).toBeInTheDocument();
+        expect(seccion('Facturas por cobrar')).toBeInTheDocument();
+        expect(seccion('Transferencias pendientes')).toBeInTheDocument();
+        expect(
+          screen.getAllByRole('heading', { level: 2 }).map(function (titulo) {
+            return titulo.textContent;
+          }),
+        ).toEqual(['Facturas por cobrar', 'Transferencias pendientes']);
+        expect(facturasSimulado).toHaveBeenCalledTimes(1);
+        expect(transferenciasSimulado).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it.each([
+      ['un empacador', EMPACADOR],
+      ['una encargada sin pagos.confirmar', ENCARGADA_SIN_CONFIRMAR],
+    ])(
+      '%s sin ninguno de los permisos ve Sin permiso y no consulta',
+      async function (_caso, usuario) {
+        renderizarComo(usuario, '/cobros');
+
+        expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
+        expect(facturasSimulado).not.toHaveBeenCalled();
+        expect(transferenciasSimulado).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  describe('contenido', function () {
+    it('muestra fecha, factura, pedido, cliente, monto y quién recibió, sin acciones', async function () {
+      renderizarComo(ENCARGADA, '/cobros');
+
+      const transferencia = await tarjeta(90);
+      expect(screen.getByText('1 transferencia pendiente')).toBeInTheDocument();
+      expect(
+        within(transferencia).getByRole('heading', { name: 'Factura #31' }),
+      ).toBeInTheDocument();
+      const texto = normalizar(transferencia.textContent);
+      expect(texto).toContain('Tienda La Esquina');
+      expect(texto).toContain(normalizar(formatearPesos(30000.5)));
+      expect(texto).toContain(`Fecha${normalizar(formatearFechaHora('2026-11-15T14:20:00.000Z'))}`);
+      expect(texto).toContain('PedidoPedido #57');
+      expect(texto).toContain('RecibióCarlos Repartidor');
+      expect(texto).not.toMatch(/teléfono|dirección|costo/i);
+      expect(within(transferencia).queryByRole('button')).not.toBeInTheDocument();
+      expect(within(transferencia).queryByRole('link')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /confirmar/i })).not.toBeInTheDocument();
+    });
+
+    it('lista varias transferencias en el orden de la api', async function () {
+      transferenciasSimulado.mockResolvedValue(
+        paginaTransferencias([
+          crearTransferencia({ id: 7 }),
+          crearTransferencia({ id: 3, factura: { numero: 12, saldo: 5000 } }),
+        ]),
+      );
+      renderizarComo(ENCARGADA, '/cobros');
+
+      await tarjeta(7);
+      expect(screen.getByText('2 transferencias pendientes')).toBeInTheDocument();
+      expect(
+        within(screen.getByRole('list', { name: 'Transferencias pendientes' }))
+          .getAllByRole('listitem')
+          .map(function (item) {
+            return item.getAttribute('aria-label');
+          }),
+      ).toEqual(['Transferencia #7', 'Transferencia #3']);
+    });
+  });
+
+  describe('estados', function () {
+    it('muestra la carga mientras consulta', async function () {
+      transferenciasSimulado.mockReturnValue(new Promise(function () {}));
+      renderizarComo(ENCARGADA, '/cobros');
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Cargando transferencias…');
+    });
+
+    it('muestra el vacío sin Cargar más', async function () {
+      transferenciasSimulado.mockResolvedValue(paginaTransferencias([]));
+      renderizarComo(ENCARGADA, '/cobros');
+
+      expect(
+        await screen.findByText('No hay transferencias pendientes de confirmar'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
+    });
+
+    it('si falla la consulta inicial muestra el error y Reintentar vuelve a consultar', async function () {
+      const usuario = userEvent.setup();
+      transferenciasSimulado
+        .mockRejectedValueOnce(new ErrorApi(500, ['Falló la consulta']))
+        .mockResolvedValueOnce(paginaTransferencias([crearTransferencia()]));
+      renderizarComo(ENCARGADA, '/cobros');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Falló la consulta');
+      await usuario.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+      expect(await tarjeta(90)).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(transferenciasSimulado).toHaveBeenCalledTimes(2);
+      expect(transferenciasSimulado).toHaveBeenLastCalledWith({ pagina: 1 });
+    });
+
+    it('con ambos permisos, un error en transferencias no afecta a las facturas', async function () {
+      transferenciasSimulado.mockRejectedValue(new ErrorApi(500, ['Falló la consulta']));
+      renderizarComo(DESARROLLADOR, '/cobros');
+
+      expect(
+        await within(seccion('Transferencias pendientes')).findByRole('alert'),
+      ).toHaveTextContent('Falló la consulta');
+      expect(
+        await within(seccion('Facturas por cobrar')).findByText('No tienes facturas por cobrar'),
+      ).toBeInTheDocument();
+      expect(within(seccion('Facturas por cobrar')).queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('paginación', function () {
+    const PRIMERA = paginaTransferencias([crearTransferencia({ id: 9 })], {
+      total: 2,
+      totalPaginas: 2,
+    });
+    const SEGUNDA = paginaTransferencias([crearTransferencia({ id: 8 })], {
+      total: 2,
+      pagina: 2,
+      totalPaginas: 2,
+    });
+
+    it('Cargar más agrega la página siguiente y desaparece al llegar al final', async function () {
+      const usuario = userEvent.setup();
+      transferenciasSimulado.mockResolvedValueOnce(PRIMERA).mockResolvedValueOnce(SEGUNDA);
+      renderizarComo(ENCARGADA, '/cobros');
+      await tarjeta(9);
+      const boton = screen.getByRole('button', { name: 'Cargar más' });
+      expect(boton.className).toContain('min-h-12');
+
+      await usuario.click(boton);
+
+      expect(await tarjeta(8)).toBeInTheDocument();
+      expect(screen.getByRole('listitem', { name: 'Transferencia #9' })).toBeInTheDocument();
+      expect(transferenciasSimulado).toHaveBeenLastCalledWith({ pagina: 2 });
+      expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
+    });
+
+    it('si falla la página siguiente conserva las anteriores y reintenta solo esa página', async function () {
+      const usuario = userEvent.setup();
+      transferenciasSimulado
+        .mockResolvedValueOnce(PRIMERA)
+        .mockRejectedValueOnce(new ErrorApi(500, ['Falló la página']))
+        .mockResolvedValueOnce(SEGUNDA);
+      renderizarComo(ENCARGADA, '/cobros');
+      await tarjeta(9);
+
+      await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Falló la página');
+      expect(screen.getByRole('listitem', { name: 'Transferencia #9' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
+
+      await usuario.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+      expect(await tarjeta(8)).toBeInTheDocument();
+      expect(screen.getByRole('listitem', { name: 'Transferencia #9' })).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(transferenciasSimulado).toHaveBeenCalledTimes(3);
+      expect(transferenciasSimulado).toHaveBeenLastCalledWith({ pagina: 2 });
+    });
+  });
+});

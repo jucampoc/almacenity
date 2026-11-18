@@ -9,6 +9,8 @@ import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { useTienePermiso } from '../../sesion/useTienePermiso';
+import { BandejaTransferencias } from './BandejaTransferencias';
 import { RegistroCobro } from './RegistroCobro';
 import { mensajeCobroRegistrado } from './textos';
 
@@ -38,9 +40,9 @@ function TarjetaCobro({ factura, alRegistrar }: PropiedadesTarjetaCobro) {
       className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
     >
       <div className="flex flex-col gap-1">
-        <h2 className="text-cuerpo-destacado font-semibold text-texto">
+        <h3 className="text-cuerpo-destacado font-semibold text-texto">
           Factura #{factura.numero}
-        </h2>
+        </h3>
         <p className="break-words text-texto">{factura.cliente.nombre}</p>
       </div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-cuerpo-pequeno">
@@ -75,8 +77,7 @@ function TarjetaCobro({ factura, alRegistrar }: PropiedadesTarjetaCobro) {
   );
 }
 
-export function PaginaCobros() {
-  useTituloDocumento('Cobros');
+function BandejaFacturasPorCobrar() {
   const clienteConsultas = useQueryClient();
   const [exito, asignarExito] = useState('');
   const consulta = useInfiniteQuery({
@@ -155,10 +156,25 @@ export function PaginaCobros() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Cobros</h1>
+    <section aria-labelledby="titulo-facturas-por-cobrar" className="flex flex-col gap-4">
+      <h2 id="titulo-facturas-por-cobrar" className="text-subtitulo font-semibold text-texto">
+        Facturas por cobrar
+      </h2>
       {exito && <AvisoExito mensaje={exito} />}
       {contenido}
+    </section>
+  );
+}
+
+export function PaginaCobros() {
+  useTituloDocumento('Cobros');
+  const registraCobros = useTienePermiso('cobros.registrar');
+  const confirmaPagos = useTienePermiso('pagos.confirmar');
+  return (
+    <div className="flex flex-col gap-8">
+      <h1 className="text-titulo font-bold text-texto">Cobros</h1>
+      {registraCobros && <BandejaFacturasPorCobrar />}
+      {confirmaPagos && <BandejaTransferencias />}
     </div>
   );
 }
