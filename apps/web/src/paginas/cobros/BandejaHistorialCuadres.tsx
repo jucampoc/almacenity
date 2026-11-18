@@ -1,14 +1,43 @@
-import type { ResumenCuadre } from '@almacenity/tipos';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import type { FiltroCuadres, ResumenCuadre } from '@almacenity/tipos';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { clavesFinanzas, listarCuadres } from '../../api/finanzas';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
+import {
+  CLASES_BOTON_SECUNDARIO,
+  CLASES_CONTROL,
+  CLASES_ETIQUETA,
+} from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { DetalleCuadre } from './DetalleCuadre';
 import { describirDiferencia } from './textos';
+
+const PATRON_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const PARAMETRO_DESDE = 'desde';
+const PARAMETRO_HASTA = 'hasta';
+const MENSAJE_RANGO_INVALIDO = 'La fecha desde no puede ser posterior a la fecha hasta';
+
+type FiltroFechas = Pick<FiltroCuadres, 'desde' | 'hasta'>;
+
+function leerFecha(valor: string | null): string | undefined {
+  if (!valor || !PATRON_FECHA.test(valor)) {
+    return undefined;
+  }
+  const instante = new Date(`${valor}T00:00:00.000Z`);
+  return !Number.isNaN(instante.getTime()) && instante.toISOString().startsWith(valor)
+    ? valor
+    : undefined;
+}
+
+function filtroDefinido(filtro: FiltroFechas): FiltroFechas {
+  return {
+    ...(filtro.desde === undefined ? {} : { desde: filtro.desde }),
+    ...(filtro.hasta === undefined ? {} : { hasta: filtro.hasta }),
+  };
+}
 
 function describirTotal(total: number): string {
   return total === 1 ? '1 cuadre' : `${total} cuadres`;
@@ -68,11 +97,22 @@ function TarjetaCuadre({ cuadre }: { cuadre: ResumenCuadre }) {
 }
 
 export function BandejaHistorialCuadres() {
+  const clienteConsultas = useQueryClient();
+  const { parametros, actualizarParametro } = useFiltrosUrl();
+  const filtro = filtroDefinido({
+    desde: leerFecha(parametros.get(PARAMETRO_DESDE)),
+    hasta: leerFecha(parametros.get(PARAMETRO_HASTA)),
+  });
+  const rangoInvalido =
+    filtro.desde !== undefined && filtro.hasta !== undefined && filtro.desde > filtro.hasta;
+  const conFechas = filtro.desde !== undefined || filtro.hasta !== undefined;
+
   const consulta = useInfiniteQuery({
-    queryKey: clavesFinanzas.listaCuadres({}),
+    queryKey: clavesFinanzas.listaCuadres(filtro),
     queryFn: function ({ pageParam }) {
-      return listarCuadres({ pagina: pageParam });
+      return listarCuadres({ ...filtro, pagina: pageParam });
     },
+    enabled: !rangoInvalido,
     initialPageParam: 1,
     getNextPageParam: function (ultima) {
       return ultima.pagina < ultima.totalPaginas ? ultima.pagina + 1 : undefined;
@@ -84,8 +124,22 @@ export function BandejaHistorialCuadres() {
     return pagina.cuadres;
   });
 
+  function cambiarFecha(parametro: typeof PARAMETRO_DESDE | typeof PARAMETRO_HASTA, valor: string) {
+    const fecha = leerFecha(valor);
+    const siguiente = filtroDefinido({ ...filtro, [parametro]: fecha });
+    if (siguiente.desde !== filtro.desde || siguiente.hasta !== filtro.hasta) {
+      clienteConsultas.removeQueries({
+        queryKey: clavesFinanzas.listaCuadres(siguiente),
+        exact: true,
+      });
+    }
+    actualizarParametro(parametro, fecha ?? '');
+  }
+
   let contenido;
-  if (consulta.isPending) {
+  if (rangoInvalido) {
+    contenido = null;
+  } else if (consulta.isPending) {
     contenido = (
       <p role="status" className="py-8 text-center text-cuerpo text-texto-suave">
         Cargando historial de cuadres…
@@ -101,7 +155,13 @@ export function BandejaHistorialCuadres() {
       />
     );
   } else if (cuadres.length === 0) {
-    contenido = <EstadoVacio mensaje="Todavía no hay cuadres registrados" />;
+    contenido = (
+      <EstadoVacio
+        mensaje={
+          conFechas ? 'No hay cuadres en estas fechas' : 'Todavía no hay cuadres registrados'
+        }
+      />
+    );
   } else {
     contenido = (
       <>
@@ -141,6 +201,49 @@ export function BandejaHistorialCuadres() {
       <h2 id="titulo-historial-cuadres" className="text-subtitulo font-semibold text-texto">
         Historial de cuadres
       </h2>
+      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+        <div className="flex min-w-0 flex-col gap-1">
+          <label htmlFor="cuadres-desde" className={CLASES_ETIQUETA}>
+            Desde
+          </label>
+          <input
+            id="cuadres-desde"
+            type="date"
+            value={filtro.desde ?? ''}
+            aria-invalid={rangoInvalido ? true : undefined}
+            aria-describedby={rangoInvalido ? 'cuadres-rango-error' : undefined}
+            onChange={function (evento) {
+              cambiarFecha(PARAMETRO_DESDE, evento.target.value);
+            }}
+            className={CLASES_CONTROL}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1">
+          <label htmlFor="cuadres-hasta" className={CLASES_ETIQUETA}>
+            Hasta
+          </label>
+          <input
+            id="cuadres-hasta"
+            type="date"
+            value={filtro.hasta ?? ''}
+            aria-invalid={rangoInvalido ? true : undefined}
+            aria-describedby={rangoInvalido ? 'cuadres-rango-error' : undefined}
+            onChange={function (evento) {
+              cambiarFecha(PARAMETRO_HASTA, evento.target.value);
+            }}
+            className={CLASES_CONTROL}
+          />
+        </div>
+        {rangoInvalido && (
+          <p
+            id="cuadres-rango-error"
+            role="alert"
+            className="col-span-2 text-cuerpo-pequeno text-error-texto"
+          >
+            {MENSAJE_RANGO_INVALIDO}
+          </p>
+        )}
+      </div>
       {contenido}
     </section>
   );
