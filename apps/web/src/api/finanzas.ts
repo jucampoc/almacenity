@@ -3,6 +3,7 @@ import type {
   FiltroTransferenciasPendientes,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
+  RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
   SolicitudRegistrarPago,
 } from '@almacenity/tipos';
@@ -11,6 +12,7 @@ import { solicitar } from './cliente';
 const RUTA_FACTURAS_POR_COBRAR = '/finanzas/cobros/facturas';
 const RUTA_FACTURAS = '/finanzas/facturas';
 const RUTA_TRANSFERENCIAS_PENDIENTES = '/finanzas/cobros/transferencias-pendientes';
+const RUTA_PAGOS = '/finanzas/pagos';
 
 export const clavesFinanzas = {
   todas: ['finanzas'] as const,
@@ -64,4 +66,10 @@ export function listarTransferenciasPendientes(
   return solicitar<PaginaTransferenciasPendientes>(
     `${RUTA_TRANSFERENCIAS_PENDIENTES}${texto ? `?${texto}` : ''}`,
   );
+}
+
+export function confirmarTransferencia(id: number): Promise<RespuestaConfirmarTransferencia> {
+  return solicitar<RespuestaConfirmarTransferencia>(`${RUTA_PAGOS}/${id}/confirmar`, {
+    metodo: 'POST',
+  });
 }

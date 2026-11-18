@@ -1,11 +1,13 @@
 import type {
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
+  RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
 } from '@almacenity/tipos';
 import { ErrorApi, MENSAJE_SIN_CONEXION, mensajesDeError } from './cliente';
 import {
   clavesFinanzas,
+  confirmarTransferencia,
   listarFacturasPorCobrar,
   listarTransferenciasPendientes,
   registrarPago,
@@ -267,6 +269,69 @@ describe('api de finanzas', function () {
       fetchSimulado.mockRejectedValueOnce(fallo);
 
       const error = await listarTransferenciasPendientes().catch(function (rechazo: unknown) {
+        return rechazo;
+      });
+
+      expect(error).toBe(fallo);
+      expect(mensajesDeError(error)).toEqual([MENSAJE_SIN_CONEXION]);
+    });
+  });
+
+  describe('confirmarTransferencia', function () {
+    const CONFIRMACION: RespuestaConfirmarTransferencia = {
+      pago: { id: 90, monto: 30000.25, confirmado: true },
+      factura: { numero: 31, saldo: 50000.5, estado: 'pendiente' },
+    };
+
+    it('envía un POST sin cuerpo a la ruta del pago y devuelve la confirmación', async function () {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(CONFIRMACION));
+
+      const resultado = await confirmarTransferencia(90);
+
+      expect(fetchSimulado).toHaveBeenCalledTimes(1);
+      expect(llamada().url).toBe('/api/finanzas/pagos/90/confirmar');
+      expect(llamada().opciones.method).toBe('POST');
+      expect(llamada().opciones.body).toBeUndefined();
+      expect(new Headers(llamada().opciones.headers).has('Content-Type')).toBe(false);
+      expect(resultado).toEqual(CONFIRMACION);
+    });
+
+    it('un reintento repite exactamente la misma petición, sin claves de idempotencia', async function () {
+      fetchSimulado
+        .mockResolvedValueOnce(crearRespuesta(CONFIRMACION))
+        .mockResolvedValueOnce(crearRespuesta(CONFIRMACION));
+
+      await confirmarTransferencia(90);
+      await confirmarTransferencia(90);
+
+      expect(llamada(1).url).toBe(llamada(0).url);
+      expect(llamada(1).opciones.body).toBeUndefined();
+      expect(llamada(1).url).not.toContain('?');
+    });
+
+    it.each([
+      [409, 'Solo se confirman transferencias; el efectivo se confirma al registrar el cuadre'],
+      [409, 'La factura de esta transferencia está anulada'],
+      [404, 'El pago no existe'],
+      [403, 'No tienes permiso para realizar esta acción'],
+      [400, 'El id debe ser un número entero'],
+    ])('propaga el error %s "%s" con sus datos', async function (estado, mensaje) {
+      const cuerpo = { statusCode: estado, message: estado === 400 ? [mensaje] : mensaje };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
+
+      const error = await confirmarTransferencia(90).catch(function (fallo: unknown) {
+        return fallo;
+      });
+
+      expect(error).toBeInstanceOf(ErrorApi);
+      expect(error).toMatchObject({ estado, mensajes: [mensaje], datos: cuerpo });
+    });
+
+    it('sin conexión propaga el fallo de red', async function () {
+      const fallo = new TypeError('Failed to fetch');
+      fetchSimulado.mockRejectedValueOnce(fallo);
+
+      const error = await confirmarTransferencia(90).catch(function (rechazo: unknown) {
         return rechazo;
       });
 
