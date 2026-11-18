@@ -1,8 +1,10 @@
 import type {
   CuadreRegistrado,
   EfectivoPendiente,
+  FiltroCuadres,
   FiltroFacturasPorCobrar,
   FiltroTransferenciasPendientes,
+  PaginaCuadres,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
   RespuestaConfirmarTransferencia,
@@ -29,6 +31,10 @@ export const clavesFinanzas = {
     return ['finanzas', 'cobros', 'transferencias-pendientes', 'lista', filtro] as const;
   },
   efectivoPendiente: ['finanzas', 'cuadres', 'efectivo-pendiente'] as const,
+  cuadres: ['finanzas', 'cuadres', 'historial'] as const,
+  listaCuadres: function (filtro: FiltroCuadres) {
+    return ['finanzas', 'cuadres', 'historial', 'lista', filtro] as const;
+  },
 };
 
 export function listarFacturasPorCobrar(
@@ -85,4 +91,25 @@ export function obtenerEfectivoPendiente(): Promise<EfectivoPendiente> {
 
 export function registrarCuadre(solicitud: SolicitudRegistrarCuadre): Promise<CuadreRegistrado> {
   return solicitar<CuadreRegistrado>(RUTA_CUADRES, { metodo: 'POST', cuerpo: solicitud });
+}
+
+export function listarCuadres(filtro: FiltroCuadres = {}): Promise<PaginaCuadres> {
+  const parametros = new URLSearchParams();
+  if (filtro.repartidorId !== undefined) {
+    parametros.set('repartidorId', String(filtro.repartidorId));
+  }
+  if (filtro.desde !== undefined) {
+    parametros.set('desde', filtro.desde);
+  }
+  if (filtro.hasta !== undefined) {
+    parametros.set('hasta', filtro.hasta);
+  }
+  if (filtro.pagina !== undefined) {
+    parametros.set('pagina', String(filtro.pagina));
+  }
+  if (filtro.porPagina !== undefined) {
+    parametros.set('porPagina', String(filtro.porPagina));
+  }
+  const texto = parametros.toString();
+  return solicitar<PaginaCuadres>(`${RUTA_CUADRES}${texto ? `?${texto}` : ''}`);
 }

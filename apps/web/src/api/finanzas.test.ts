@@ -1,6 +1,7 @@
 import type {
   CuadreRegistrado,
   EfectivoPendiente,
+  PaginaCuadres,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
   RespuestaConfirmarTransferencia,
@@ -10,6 +11,7 @@ import { ErrorApi, MENSAJE_SIN_CONEXION, mensajesDeError } from './cliente';
 import {
   clavesFinanzas,
   confirmarTransferencia,
+  listarCuadres,
   listarFacturasPorCobrar,
   listarTransferenciasPendientes,
   obtenerEfectivoPendiente,
@@ -496,6 +498,126 @@ describe('api de finanzas', function () {
     });
   });
 
+  describe('listarCuadres', function () {
+    const RUTA = '/api/finanzas/cuadres';
+    const CUADRES: PaginaCuadres = {
+      cuadres: [
+        {
+          id: 12,
+          fecha: '2026-11-18T18:00:00.000Z',
+          repartidor: { id: 4, nombre: 'Carlos Repartidor' },
+          recibidoPor: { id: 2, nombre: 'Encargada' },
+          montoEsperado: 15000.3,
+          montoEntregado: 14999.8,
+          diferencia: -0.5,
+          cantidadPagos: 2,
+        },
+      ],
+      total: 1,
+      pagina: 1,
+      porPagina: 20,
+      totalPaginas: 1,
+    };
+
+    it('sin filtro consulta la ruta con GET, sin parámetros ni cuerpo, y devuelve la página', async function () {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(CUADRES));
+
+      const resultado = await listarCuadres();
+
+      expect(fetchSimulado).toHaveBeenCalledTimes(1);
+      expect(llamada().url).toBe(RUTA);
+      expect(llamada().opciones.method).toBe('GET');
+      expect(llamada().opciones.body).toBeUndefined();
+      expect(resultado).toEqual(CUADRES);
+    });
+
+    it('un filtro vacío tampoco agrega parámetros', async function () {
+      await listarCuadres({});
+
+      expect(llamada().url).toBe(RUTA);
+    });
+
+    it('envía los cinco parámetros juntos', async function () {
+      await listarCuadres({
+        repartidorId: 4,
+        desde: '2026-11-01',
+        hasta: '2026-11-30',
+        pagina: 2,
+        porPagina: 10,
+      });
+
+      const url = new URL(llamada().url as string, 'http://localhost');
+      expect(url.pathname).toBe(RUTA);
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        repartidorId: '4',
+        desde: '2026-11-01',
+        hasta: '2026-11-30',
+        pagina: '2',
+        porPagina: '10',
+      });
+    });
+
+    it.each([
+      ['repartidorId', { repartidorId: 4 }, '?repartidorId=4'],
+      ['desde', { desde: '2026-11-01' }, '?desde=2026-11-01'],
+      ['hasta', { hasta: '2026-11-30' }, '?hasta=2026-11-30'],
+      ['pagina', { pagina: 3 }, '?pagina=3'],
+      ['porPagina', { porPagina: 50 }, '?porPagina=50'],
+    ])('envía solo %s cuando es el único definido', async function (_nombre, filtro, consulta) {
+      await listarCuadres(filtro);
+
+      expect(llamada().url).toBe(`${RUTA}${consulta}`);
+    });
+
+    it('envía ceros para que la api los valide', async function () {
+      await listarCuadres({ repartidorId: 0, pagina: 0, porPagina: 0 });
+
+      expect(llamada().url).toBe(`${RUTA}?repartidorId=0&pagina=0&porPagina=0`);
+    });
+
+    it('omite los valores indefinidos', async function () {
+      await listarCuadres({
+        repartidorId: undefined,
+        desde: undefined,
+        hasta: '2026-11-30',
+        pagina: undefined,
+        porPagina: undefined,
+      });
+
+      expect(llamada().url).toBe(`${RUTA}?hasta=2026-11-30`);
+    });
+
+    it.each([
+      [403, 'No tienes permiso para realizar esta acción'],
+      [400, 'La fecha desde no puede ser posterior a la fecha hasta'],
+      [500, 'Error del servidor'],
+    ])('propaga el error %s de la api con sus datos', async function (estado, mensaje) {
+      const cuerpo = { statusCode: estado, message: mensaje };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
+
+      const error = await listarCuadres({ desde: '2026-11-30', hasta: '2026-11-01' }).catch(
+        function (fallo: unknown) {
+          return fallo;
+        },
+      );
+
+      expect(error).toBeInstanceOf(ErrorApi);
+      expect(error).toMatchObject({ estado, mensajes: [mensaje], datos: cuerpo });
+    });
+
+    it('sin conexión propaga el fallo de red', async function () {
+      const fallo = new TypeError('Failed to fetch');
+      fetchSimulado.mockRejectedValueOnce(fallo);
+
+      const error = await listarCuadres().catch(function (rechazo: unknown) {
+        return rechazo;
+      });
+
+      expect(error).toBe(fallo);
+      expect(mensajesDeError(error)).toEqual([MENSAJE_SIN_CONEXION]);
+    });
+  });
+
   describe('claves de consulta', function () {
     it('usan el prefijo propio de finanzas', function () {
       expect(clavesFinanzas.todas).toEqual(['finanzas']);
@@ -552,6 +674,18 @@ describe('api de finanzas', function () {
       expect(clavesFinanzas.efectivoPendiente.slice(0, 2)).not.toEqual(
         clavesFinanzas.transferenciasPendientes.slice(0, 2),
       );
+    });
+
+    it('el historial de cuadres tiene claves propias bajo finanzas', function () {
+      const filtro = { repartidorId: 4, desde: '2026-11-01', pagina: 2 };
+      const lista = clavesFinanzas.listaCuadres(filtro);
+
+      expect(clavesFinanzas.cuadres).toEqual(['finanzas', 'cuadres', 'historial']);
+      expect(lista).toEqual(['finanzas', 'cuadres', 'historial', 'lista', filtro]);
+      expect(lista.slice(0, 3)).toEqual(clavesFinanzas.cuadres);
+      expect(lista.slice(0, 1)).toEqual(clavesFinanzas.todas);
+      expect(lista).not.toEqual(clavesFinanzas.listaCuadres({ ...filtro, pagina: 3 }));
+      expect(clavesFinanzas.efectivoPendiente.slice(0, 3)).not.toEqual(clavesFinanzas.cuadres);
     });
 
     it('no comparten prefijo con las facturas por cobrar', function () {
