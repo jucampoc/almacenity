@@ -93,3 +93,19 @@ export interface EfectivoPendienteRepartidor {
 export interface EfectivoPendiente {
   repartidores: EfectivoPendienteRepartidor[];
 }
+
+export interface SolicitudRegistrarCuadre {
+  repartidorId: number;
+  montoEntregado: number;
+}
+
+export interface CuadreRegistrado {
+  id: number;
+  fecha: string;
+  repartidor: { id: number; nombre: string };
+  montoEsperado: number;
+  montoEntregado: number;
+  diferencia: number;
+  cantidadPagos: number;
+  facturas: { numero: number; saldo: number; estado: 'pendiente' | 'pagada' | 'anulada' }[];
+}

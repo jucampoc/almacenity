@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type {
+  CuadreRegistrado,
   EfectivoPendiente,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
@@ -14,6 +15,7 @@ import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { VALIDAR_NUMERO_FACTURA } from '../ventas/dto/validar-numero';
 import { ListarFacturasPorCobrarDto } from './dto/listar-facturas-por-cobrar.dto';
 import { ListarTransferenciasPendientesDto } from './dto/listar-transferencias-pendientes.dto';
+import { RegistrarCuadreDto } from './dto/registrar-cuadre.dto';
 import { RegistrarPagoDto } from './dto/registrar-pago.dto';
 import { FinanzasService } from './finanzas.service';
 
@@ -30,6 +32,15 @@ export class FinanzasController {
     @Query() filtro: ListarFacturasPorCobrarDto,
   ): Promise<PaginaFacturasPorCobrar> {
     return this.servicio.listarFacturasPorCobrar(usuario.sub, filtro);
+  }
+
+  @Post('cuadres')
+  @Permiso('cuadres.registrar')
+  registrarCuadre(
+    @Body() solicitud: RegistrarCuadreDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<CuadreRegistrado> {
+    return this.servicio.registrarCuadre(solicitud, usuario.sub);
   }
 
   @Get('cuadres/efectivo-pendiente')

@@ -7,3 +7,12 @@ export const MENSAJES_PAGO = {
   claveObligatoria: 'La clave de idempotencia es obligatoria',
   claveFormato: 'La clave de idempotencia debe ser un UUID v4',
 };
+
+export const MENSAJES_CUADRE = {
+  repartidorObligatorio: 'El repartidor es obligatorio',
+  repartidorValido: 'El repartidor debe ser un número entero positivo',
+  montoObligatorio: 'El monto entregado es obligatorio',
+  montoNumero: 'El monto entregado debe ser un número con máximo 2 decimales',
+  montoNoNegativo: 'El monto entregado no puede ser negativo',
+  montoMaximo: 'El monto entregado es demasiado alto',
+};

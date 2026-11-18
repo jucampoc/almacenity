@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
+  CuadreRegistrado,
   EfectivoPendiente,
   EfectivoPendienteRepartidor,
   FacturaPorCobrar,
@@ -10,6 +11,7 @@ import type {
   PagoRegistrado,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
+  SolicitudRegistrarCuadre,
   SolicitudRegistrarPago,
   TransferenciaPendiente,
 } from '@almacenity/tipos';
@@ -18,6 +20,7 @@ import { Prisma } from '../generated/prisma/client';
 import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
 import {
   FinanzasRepository,
+  type FacturaBloqueada,
   type FilaEfectivoPendiente,
   type FilaFacturaPorCobrar,
   type FilaPago,
@@ -34,6 +37,22 @@ export const MENSAJE_SOLO_TRANSFERENCIAS =
   'Solo se confirman transferencias; el efectivo se confirma al registrar el cuadre';
 export const MENSAJE_FACTURA_ANULADA = 'La factura de esta transferencia está anulada';
 export const MENSAJE_FACTURA_PAGADA = 'La factura de esta transferencia ya está pagada';
+export const MENSAJE_SIN_EFECTIVO_PENDIENTE =
+  'Este repartidor no tiene efectivo pendiente de cuadre';
+export const MENSAJE_EFECTIVO_CAMBIO =
+  'El efectivo pendiente cambió mientras se registraba el cuadre; vuelve a consultarlo';
+
+export function mensajeFacturaAnuladaEnCuadre(numero: number): string {
+  return `La factura #${numero} está anulada y tiene efectivo pendiente; revísala antes de cuadrar`;
+}
+
+export function mensajeSaldoNoCubreCuadre(
+  numero: number,
+  saldo: Prisma.Decimal,
+  pagos: Prisma.Decimal,
+): string {
+  return `El saldo de la factura #${numero} (${PESOS.format(saldo.toNumber())}) no cubre el efectivo por cuadrar (${PESOS.format(pagos.toNumber())})`;
+}
 
 const PESOS = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -323,6 +342,98 @@ export class FinanzasService {
       await repositorio.confirmarPago(tx, pago.id, usuarioId);
       await repositorio.actualizarSaldo(tx, factura.id, saldo, estado);
       return respuestaConfirmacion(pago.id, pago.monto, factura.numero, saldo, estado);
+    });
+  }
+
+  registrarCuadre(
+    solicitud: SolicitudRegistrarCuadre,
+    usuarioId: number,
+  ): Promise<CuadreRegistrado> {
+    const repositorio = this.repositorio;
+    const montoEntregado = new Prisma.Decimal(solicitud.montoEntregado);
+    return repositorio.enTransaccion(async function (tx) {
+      await repositorio.bloquearCuadreDeRepartidor(tx, solicitud.repartidorId);
+      const repartidor = await repositorio.buscarRepartidor(tx, solicitud.repartidorId);
+      const candidatos = await repositorio.listarPagosPorCuadrar(tx, solicitud.repartidorId);
+      if (!repartidor || candidatos.length === 0) {
+        throw new ConflictException(MENSAJE_SIN_EFECTIVO_PENDIENTE);
+      }
+      const idsFacturas = [
+        ...new Set(
+          candidatos.map(function (pago) {
+            return pago.facturaId;
+          }),
+        ),
+      ].sort(function (a, b) {
+        return a - b;
+      });
+      const idsPagos = candidatos.map(function (pago) {
+        return pago.id;
+      });
+      const facturas = await repositorio.bloquearFacturas(tx, idsFacturas);
+      const pagos = await repositorio.bloquearPagosPorCuadrar(tx, idsPagos);
+      const vigentes = pagos.filter(function (pago) {
+        return (
+          pago.recibidoPorId === solicitud.repartidorId &&
+          pago.medio === 'efectivo' &&
+          !pago.confirmado &&
+          pago.cuadreId === null
+        );
+      });
+      if (vigentes.length !== candidatos.length) {
+        throw new ConflictException(MENSAJE_EFECTIVO_CAMBIO);
+      }
+      const porFactura = new Map<number, Prisma.Decimal>();
+      let montoEsperado = new Prisma.Decimal(0);
+      for (const pago of vigentes) {
+        porFactura.set(
+          pago.facturaId,
+          (porFactura.get(pago.facturaId) ?? new Prisma.Decimal(0)).plus(pago.monto),
+        );
+        montoEsperado = montoEsperado.plus(pago.monto);
+      }
+      const ajustes: { factura: FacturaBloqueada; saldo: Prisma.Decimal }[] = [];
+      for (const factura of facturas) {
+        const suma = porFactura.get(factura.id) ?? new Prisma.Decimal(0);
+        if (factura.estado === 'anulada') {
+          throw new ConflictException(mensajeFacturaAnuladaEnCuadre(factura.numero));
+        }
+        if (suma.greaterThan(factura.saldo)) {
+          throw new ConflictException(
+            mensajeSaldoNoCubreCuadre(factura.numero, factura.saldo, suma),
+          );
+        }
+        ajustes.push({ factura, saldo: factura.saldo.minus(suma) });
+      }
+      const diferencia = montoEntregado.minus(montoEsperado);
+      const cuadre = await repositorio.crearCuadre(tx, {
+        distribuidorId: solicitud.repartidorId,
+        recibidoPorId: usuarioId,
+        montoEsperado,
+        montoEntregado,
+        diferencia,
+      });
+      await repositorio.confirmarPagosEnCuadre(tx, idsPagos, usuarioId, cuadre.id);
+      const resumenFacturas: CuadreRegistrado['facturas'] = [];
+      for (const ajuste of ajustes) {
+        const estado = ajuste.saldo.isZero() ? 'pagada' : ajuste.factura.estado;
+        await repositorio.actualizarSaldo(tx, ajuste.factura.id, ajuste.saldo, estado);
+        resumenFacturas.push({
+          numero: ajuste.factura.numero,
+          saldo: ajuste.saldo.toNumber(),
+          estado,
+        });
+      }
+      return {
+        id: cuadre.id,
+        fecha: cuadre.fecha.toISOString(),
+        repartidor: { id: repartidor.id, nombre: repartidor.nombre },
+        montoEsperado: montoEsperado.toNumber(),
+        montoEntregado: montoEntregado.toNumber(),
+        diferencia: diferencia.toNumber(),
+        cantidadPagos: vigentes.length,
+        facturas: resumenFacturas,
+      };
     });
   }
 }

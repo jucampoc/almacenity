@@ -121,6 +121,26 @@ export type FilaEfectivoPendiente = Prisma.PagoGetPayload<{
   select: typeof SELECCION_EFECTIVO_PENDIENTE;
 }>;
 
+const CLAVE_BLOQUEO_CUADRE = 7301;
+
+export interface PagoPorCuadrar {
+  id: number;
+  facturaId: number;
+  recibidoPorId: number;
+  medio: MedioPago;
+  monto: Prisma.Decimal;
+  confirmado: boolean;
+  cuadreId: number | null;
+}
+
+export interface DatosCuadre {
+  distribuidorId: number;
+  recibidoPorId: number;
+  montoEsperado: Prisma.Decimal;
+  montoEntregado: Prisma.Decimal;
+  diferencia: Prisma.Decimal;
+}
+
 export interface ConsultaPaginada {
   saltar: number;
   tomar: number;
@@ -270,5 +290,70 @@ export class FinanzasRepository {
     estado: EstadoFactura,
   ): Promise<void> {
     await tx.factura.update({ where: { id: facturaId }, data: { saldo, estado } });
+  }
+
+  async bloquearCuadreDeRepartidor(tx: Transaccion, repartidorId: number): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CLAVE_BLOQUEO_CUADRE}::int, ${repartidorId}::int)`;
+  }
+
+  buscarRepartidor(tx: Transaccion, id: number): Promise<{ id: number; nombre: string } | null> {
+    return tx.usuario.findUnique({ where: { id }, select: { id: true, nombre: true } });
+  }
+
+  listarPagosPorCuadrar(
+    tx: Transaccion,
+    repartidorId: number,
+  ): Promise<{ id: number; facturaId: number }[]> {
+    return tx.pago.findMany({
+      where: {
+        recibidoPorId: repartidorId,
+        medio: MedioPagoPrisma.efectivo,
+        confirmado: false,
+        cuadreId: null,
+      },
+      select: { id: true, facturaId: true },
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  async bloquearFacturas(tx: Transaccion, ids: number[]): Promise<FacturaBloqueada[]> {
+    const filas = await tx.$queryRaw<FacturaBloqueada[]>`
+      SELECT id, numero, estado::text AS estado, saldo
+      FROM facturas
+      WHERE id = ANY(${ids})
+      ORDER BY id
+      FOR UPDATE`;
+    return filas.map(function (fila) {
+      return { ...fila, saldo: new Prisma.Decimal(fila.saldo) };
+    });
+  }
+
+  async bloquearPagosPorCuadrar(tx: Transaccion, ids: number[]): Promise<PagoPorCuadrar[]> {
+    const filas = await tx.$queryRaw<PagoPorCuadrar[]>`
+      SELECT id, factura_id AS "facturaId", recibido_por AS "recibidoPorId",
+        medio::text AS medio, monto, confirmado, cuadre_id AS "cuadreId"
+      FROM pagos
+      WHERE id = ANY(${ids})
+      ORDER BY id
+      FOR UPDATE`;
+    return filas.map(function (fila) {
+      return { ...fila, monto: new Prisma.Decimal(fila.monto) };
+    });
+  }
+
+  crearCuadre(tx: Transaccion, datos: DatosCuadre): Promise<{ id: number; fecha: Date }> {
+    return tx.cuadreEfectivo.create({ data: datos, select: { id: true, fecha: true } });
+  }
+
+  async confirmarPagosEnCuadre(
+    tx: Transaccion,
+    ids: number[],
+    confirmadoPorId: number,
+    cuadreId: number,
+  ): Promise<void> {
+    await tx.pago.updateMany({
+      where: { id: { in: ids } },
+      data: { confirmado: true, confirmadoPorId, cuadreId },
+    });
   }
 }
