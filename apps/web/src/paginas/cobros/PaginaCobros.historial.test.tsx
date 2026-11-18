@@ -185,7 +185,13 @@ describe('PaginaCobros: historial de cuadres', function () {
       expect(texto).toContain(dato('Diferencia', `Faltante de ${formatearPesos(0.5)}`));
       expect(texto).toContain('Pagos2');
       expect(texto).not.toMatch(/teléfono|dirección|costo|saldo/i);
-      expect(within(cuadre).queryByRole('button')).not.toBeInTheDocument();
+      expect(
+        within(cuadre)
+          .getAllByRole('button')
+          .map(function (boton) {
+            return boton.getAttribute('aria-label');
+          }),
+      ).toEqual(['Ver detalle del cuadre #12']);
     });
 
     it.each([

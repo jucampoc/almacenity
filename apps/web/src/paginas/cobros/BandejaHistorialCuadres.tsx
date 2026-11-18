@@ -1,11 +1,13 @@
 import type { ResumenCuadre } from '@almacenity/tipos';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { clavesFinanzas, listarCuadres } from '../../api/finanzas';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import { DetalleCuadre } from './DetalleCuadre';
 import { describirDiferencia } from './textos';
 
 function describirTotal(total: number): string {
@@ -26,6 +28,8 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 }
 
 function TarjetaCuadre({ cuadre }: { cuadre: ResumenCuadre }) {
+  const [abierto, asignarAbierto] = useState(false);
+  const idPanel = `detalle-cuadre-${cuadre.id}`;
   return (
     <li
       aria-label={`Cuadre #${cuadre.id}`}
@@ -46,6 +50,19 @@ function TarjetaCuadre({ cuadre }: { cuadre: ResumenCuadre }) {
         <Dato etiqueta="Diferencia" valor={capitalizar(describirDiferencia(cuadre.diferencia))} />
         <Dato etiqueta="Pagos" valor={String(cuadre.cantidadPagos)} />
       </dl>
+      <button
+        type="button"
+        aria-expanded={abierto}
+        aria-controls={abierto ? idPanel : undefined}
+        aria-label={`${abierto ? 'Ocultar' : 'Ver'} detalle del cuadre #${cuadre.id}`}
+        onClick={function () {
+          asignarAbierto(!abierto);
+        }}
+        className={`${CLASES_BOTON_SECUNDARIO} w-full`}
+      >
+        {abierto ? 'Ocultar detalle' : 'Ver detalle'}
+      </button>
+      {abierto && <DetalleCuadre id={cuadre.id} idPanel={idPanel} />}
     </li>
   );
 }
