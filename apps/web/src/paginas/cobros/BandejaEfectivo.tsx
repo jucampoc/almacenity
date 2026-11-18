@@ -1,10 +1,21 @@
-import type { EfectivoPendienteRepartidor, PagoEfectivoPendiente } from '@almacenity/tipos';
-import { useQuery } from '@tanstack/react-query';
+import type {
+  CuadreRegistrado,
+  EfectivoPendienteRepartidor,
+  PagoEfectivoPendiente,
+} from '@almacenity/tipos';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { ErrorApi, mensajesDeError } from '../../api/cliente';
 import { clavesFinanzas, obtenerEfectivoPendiente } from '../../api/finanzas';
+import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import { RegistroCuadre } from './RegistroCuadre';
+import { mensajeCuadreFallido, mensajeCuadreRegistrado } from './textos';
+
+const ESTADO_CONFLICTO = 409;
 
 function describirPagos(cantidad: number): string {
   return cantidad === 1 ? '1 pago' : `${cantidad} pagos`;
@@ -30,7 +41,13 @@ function PagoPendiente({ pago }: { pago: PagoEfectivoPendiente }) {
   );
 }
 
-function TarjetaRepartidor({ grupo }: { grupo: EfectivoPendienteRepartidor }) {
+interface PropiedadesTarjetaRepartidor {
+  grupo: EfectivoPendienteRepartidor;
+  alRegistrar: (cuadre: CuadreRegistrado) => void;
+  alFallar: (nombre: string, error: unknown) => void;
+}
+
+function TarjetaRepartidor({ grupo, alRegistrar, alFallar }: PropiedadesTarjetaRepartidor) {
   return (
     <li
       aria-label={`Efectivo de ${grupo.repartidor.nombre}`}
@@ -60,15 +77,41 @@ function TarjetaRepartidor({ grupo }: { grupo: EfectivoPendienteRepartidor }) {
           return <PagoPendiente key={pago.id} pago={pago} />;
         })}
       </ul>
+      <RegistroCuadre grupo={grupo} alRegistrar={alRegistrar} alFallar={alFallar} />
     </li>
   );
 }
 
 export function BandejaEfectivo() {
+  const clienteConsultas = useQueryClient();
+  const [exito, asignarExito] = useState('');
+  const [fallo, asignarFallo] = useState('');
   const consulta = useQuery({
     queryKey: clavesFinanzas.efectivoPendiente,
     queryFn: obtenerEfectivoPendiente,
   });
+
+  function alRegistrar(cuadre: CuadreRegistrado) {
+    asignarFallo('');
+    asignarExito(mensajeCuadreRegistrado(cuadre));
+    for (const clave of [
+      clavesFinanzas.efectivoPendiente,
+      clavesFinanzas.facturasPorCobrar,
+      clavesFinanzas.transferenciasPendientes,
+    ]) {
+      void clienteConsultas.invalidateQueries({ queryKey: clave });
+    }
+  }
+
+  function alFallar(nombre: string, error: unknown) {
+    asignarExito('');
+    if (error instanceof ErrorApi && error.estado === ESTADO_CONFLICTO) {
+      asignarFallo(mensajeCuadreFallido(nombre, mensajesDeError(error)));
+      void clienteConsultas.invalidateQueries({ queryKey: clavesFinanzas.todas });
+    } else {
+      asignarFallo('');
+    }
+  }
 
   let contenido;
   if (consulta.isPending) {
@@ -92,7 +135,14 @@ export function BandejaEfectivo() {
     contenido = (
       <ul aria-label="Efectivo pendiente por repartidor" className="flex flex-col gap-3">
         {consulta.data.repartidores.map(function (grupo) {
-          return <TarjetaRepartidor key={grupo.repartidor.id} grupo={grupo} />;
+          return (
+            <TarjetaRepartidor
+              key={grupo.repartidor.id}
+              grupo={grupo}
+              alRegistrar={alRegistrar}
+              alFallar={alFallar}
+            />
+          );
         })}
       </ul>
     );
@@ -103,6 +153,15 @@ export function BandejaEfectivo() {
       <h2 id="titulo-efectivo-pendiente" className="text-subtitulo font-semibold text-texto">
         Efectivo pendiente de cuadre
       </h2>
+      {exito && <AvisoExito mensaje={exito} />}
+      {fallo && (
+        <p
+          role="alert"
+          className="rounded-md bg-error-suave px-4 py-3 text-cuerpo text-error-texto"
+        >
+          {fallo}
+        </p>
+      )}
       {contenido}
     </section>
   );

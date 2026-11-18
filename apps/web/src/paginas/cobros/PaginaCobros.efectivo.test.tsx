@@ -233,7 +233,7 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
       expect(normalizar((await tarjeta('Diana Mensajera')).textContent)).toContain('1 pago');
     });
 
-    it('respeta el orden de la api y no muestra teléfonos, direcciones, costos ni acciones', async function () {
+    it('respeta el orden de la api y no muestra teléfonos, direcciones ni costos; solo la acción de cuadre', async function () {
       renderizarComo(SOLO_CUADRES, '/cobros');
 
       await tarjeta('Carlos Repartidor');
@@ -246,7 +246,13 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
           }),
       ).toEqual(['Efectivo de Carlos Repartidor', 'Efectivo de Diana Mensajera']);
       expect(bandeja.textContent).not.toMatch(/teléfono|dirección|costo|saldo/i);
-      expect(within(bandeja).queryByRole('button')).not.toBeInTheDocument();
+      expect(
+        within(bandeja)
+          .getAllByRole('button')
+          .map(function (boton) {
+            return boton.getAttribute('aria-label');
+          }),
+      ).toEqual(['Registrar cuadre de Carlos Repartidor', 'Registrar cuadre de Diana Mensajera']);
       expect(within(bandeja).queryByRole('form')).not.toBeInTheDocument();
       expect(within(bandeja).queryByRole('textbox')).not.toBeInTheDocument();
     });
