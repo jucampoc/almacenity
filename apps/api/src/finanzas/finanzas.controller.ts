@@ -1,11 +1,16 @@
 import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import type { PaginaFacturasPorCobrar, RespuestaRegistrarPago } from '@almacenity/tipos';
+import type {
+  PaginaFacturasPorCobrar,
+  PaginaTransferenciasPendientes,
+  RespuestaRegistrarPago,
+} from '@almacenity/tipos';
 import { Permiso } from '../comun/decoradores/permiso.decorator';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { VALIDAR_NUMERO_FACTURA } from '../ventas/dto/validar-numero';
 import { ListarFacturasPorCobrarDto } from './dto/listar-facturas-por-cobrar.dto';
+import { ListarTransferenciasPendientesDto } from './dto/listar-transferencias-pendientes.dto';
 import { RegistrarPagoDto } from './dto/registrar-pago.dto';
 import { FinanzasService } from './finanzas.service';
 
@@ -22,6 +27,14 @@ export class FinanzasController {
     @Query() filtro: ListarFacturasPorCobrarDto,
   ): Promise<PaginaFacturasPorCobrar> {
     return this.servicio.listarFacturasPorCobrar(usuario.sub, filtro);
+  }
+
+  @Get('cobros/transferencias-pendientes')
+  @Permiso('pagos.confirmar')
+  listarTransferenciasPendientes(
+    @Query() filtro: ListarTransferenciasPendientesDto,
+  ): Promise<PaginaTransferenciasPendientes> {
+    return this.servicio.listarTransferenciasPendientes(filtro);
   }
 
   @Post('facturas/:numero/pagos')

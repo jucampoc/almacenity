@@ -2,10 +2,13 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import type {
   FacturaPorCobrar,
   FiltroFacturasPorCobrar,
+  FiltroTransferenciasPendientes,
   PaginaFacturasPorCobrar,
+  PaginaTransferenciasPendientes,
   PagoRegistrado,
   RespuestaRegistrarPago,
   SolicitudRegistrarPago,
+  TransferenciaPendiente,
 } from '@almacenity/tipos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { Prisma } from '../generated/prisma/client';
@@ -15,9 +18,11 @@ import {
   type FilaFacturaPorCobrar,
   type FilaPago,
   type FilaPagoExistente,
+  type FilaTransferenciaPendiente,
 } from './finanzas.repository';
 
 const POR_PAGINA_FACTURAS_POR_COBRAR = 20;
+const POR_PAGINA_TRANSFERENCIAS = 20;
 const MAXIMO_NUMERO = 2147483647;
 export const MENSAJE_FACTURA_NO_COBRABLE = 'La factura no existe o no está entre tus cobros';
 
@@ -84,6 +89,18 @@ async function resolverReintento(
   };
 }
 
+export function aTransferenciaPendiente(fila: FilaTransferenciaPendiente): TransferenciaPendiente {
+  return {
+    id: fila.id,
+    monto: fila.monto.toNumber(),
+    fecha: fila.fecha.toISOString(),
+    recibidoPor: { id: fila.recibidoPor.id, nombre: fila.recibidoPor.nombre },
+    factura: { numero: fila.factura.numero, saldo: fila.factura.saldo.toNumber() },
+    pedido: { numero: fila.factura.pedido.numero },
+    cliente: { nombre: fila.factura.pedido.cliente.nombre },
+  };
+}
+
 export function aFacturaPorCobrar(fila: FilaFacturaPorCobrar): FacturaPorCobrar {
   const pendientes = fila.pagos.reduce(function (suma, pago) {
     return suma.plus(pago.monto);
@@ -119,6 +136,24 @@ export class FinanzasService {
     });
     return {
       facturas: filas.map(aFacturaPorCobrar),
+      total,
+      pagina,
+      porPagina,
+      totalPaginas: Math.ceil(total / porPagina),
+    };
+  }
+
+  async listarTransferenciasPendientes(
+    filtro: FiltroTransferenciasPendientes,
+  ): Promise<PaginaTransferenciasPendientes> {
+    const pagina = filtro.pagina ?? 1;
+    const porPagina = filtro.porPagina ?? POR_PAGINA_TRANSFERENCIAS;
+    const [filas, total] = await this.repositorio.listarTransferenciasPendientes({
+      saltar: (pagina - 1) * porPagina,
+      tomar: porPagina,
+    });
+    return {
+      transferencias: filas.map(aTransferenciaPendiente),
       total,
       pagina,
       porPagina,

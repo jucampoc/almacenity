@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   EstadoFactura,
   EstadoPedido,
+  MedioPago as MedioPagoPrisma,
   Origen,
   type MedioPago,
   Prisma,
@@ -70,6 +71,29 @@ export type FilaPagoExistente = Prisma.PagoGetPayload<{
   select: typeof SELECCION_PAGO_EXISTENTE;
 }>;
 
+const SELECCION_TRANSFERENCIA_PENDIENTE = {
+  id: true,
+  monto: true,
+  fecha: true,
+  recibidoPor: { select: { id: true, nombre: true } },
+  factura: {
+    select: {
+      numero: true,
+      saldo: true,
+      pedido: { select: { numero: true, cliente: { select: { nombre: true } } } },
+    },
+  },
+} satisfies Prisma.PagoSelect;
+
+export type FilaTransferenciaPendiente = Prisma.PagoGetPayload<{
+  select: typeof SELECCION_TRANSFERENCIA_PENDIENTE;
+}>;
+
+export interface ConsultaPaginada {
+  saltar: number;
+  tomar: number;
+}
+
 @Injectable()
 export class FinanzasRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -91,6 +115,25 @@ export class FinanzasRepository {
         take: consulta.tomar,
       }),
       this.prisma.factura.count({ where }),
+    ]);
+  }
+
+  listarTransferenciasPendientes(
+    consulta: ConsultaPaginada,
+  ): Promise<[FilaTransferenciaPendiente[], number]> {
+    const where: Prisma.PagoWhereInput = {
+      medio: MedioPagoPrisma.transferencia,
+      confirmado: false,
+    };
+    return this.prisma.$transaction([
+      this.prisma.pago.findMany({
+        where,
+        select: SELECCION_TRANSFERENCIA_PENDIENTE,
+        orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
+        skip: consulta.saltar,
+        take: consulta.tomar,
+      }),
+      this.prisma.pago.count({ where }),
     ]);
   }
 

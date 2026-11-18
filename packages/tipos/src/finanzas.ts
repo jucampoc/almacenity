@@ -45,3 +45,26 @@ export interface RespuestaRegistrarPago {
   pago: PagoRegistrado;
   factura: FacturaPorCobrar;
 }
+
+export interface TransferenciaPendiente {
+  id: number;
+  monto: number;
+  fecha: string;
+  recibidoPor: { id: number; nombre: string };
+  factura: { numero: number; saldo: number };
+  pedido: { numero: number };
+  cliente: { nombre: string };
+}
+
+export interface FiltroTransferenciasPendientes {
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface PaginaTransferenciasPendientes {
+  transferencias: TransferenciaPendiente[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
+}
