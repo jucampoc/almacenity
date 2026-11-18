@@ -1,12 +1,16 @@
-import type { FacturaPorCobrar } from '@almacenity/tipos';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import type { FacturaPorCobrar, RespuestaRegistrarPago } from '@almacenity/tipos';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { clavesFinanzas, listarFacturasPorCobrar } from '../../api/finanzas';
+import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { RegistroCobro } from './RegistroCobro';
+import { mensajeCobroRegistrado } from './textos';
 
 function describirTotal(total: number): string {
   return total === 1 ? '1 factura por cobrar' : `${total} facturas por cobrar`;
@@ -21,7 +25,12 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
-function TarjetaCobro({ factura }: { factura: FacturaPorCobrar }) {
+interface PropiedadesTarjetaCobro {
+  factura: FacturaPorCobrar;
+  alRegistrar: (respuesta: RespuestaRegistrarPago) => void;
+}
+
+function TarjetaCobro({ factura, alRegistrar }: PropiedadesTarjetaCobro) {
   const sinDisponible = factura.disponible <= 0;
   return (
     <li
@@ -55,10 +64,12 @@ function TarjetaCobro({ factura }: { factura: FacturaPorCobrar }) {
           {formatearPesos(factura.disponible)}
         </span>
       </div>
-      {sinDisponible && (
+      {sinDisponible ? (
         <p className="text-cuerpo-pequeno text-texto-suave">
           Los pagos pendientes ya cubren el saldo; no se puede registrar otro cobro.
         </p>
+      ) : (
+        <RegistroCobro factura={factura} alRegistrar={alRegistrar} />
       )}
     </li>
   );
@@ -66,6 +77,8 @@ function TarjetaCobro({ factura }: { factura: FacturaPorCobrar }) {
 
 export function PaginaCobros() {
   useTituloDocumento('Cobros');
+  const clienteConsultas = useQueryClient();
+  const [exito, asignarExito] = useState('');
   const consulta = useInfiniteQuery({
     queryKey: clavesFinanzas.listaFacturasPorCobrar({}),
     queryFn: function ({ pageParam }) {
@@ -76,6 +89,11 @@ export function PaginaCobros() {
       return ultima.pagina < ultima.totalPaginas ? ultima.pagina + 1 : undefined;
     },
   });
+
+  function alRegistrar(respuesta: RespuestaRegistrarPago) {
+    asignarExito(mensajeCobroRegistrado(respuesta));
+    void clienteConsultas.invalidateQueries({ queryKey: clavesFinanzas.facturasPorCobrar });
+  }
 
   const paginas = consulta.data?.pages ?? [];
   const facturas = paginas.flatMap(function (pagina) {
@@ -106,7 +124,9 @@ export function PaginaCobros() {
         <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
         <ul aria-label="Facturas por cobrar" className="flex flex-col gap-3">
           {facturas.map(function (factura) {
-            return <TarjetaCobro key={factura.numero} factura={factura} />;
+            return (
+              <TarjetaCobro key={factura.numero} factura={factura} alRegistrar={alRegistrar} />
+            );
           })}
         </ul>
         {consulta.isFetchNextPageError ? (
@@ -137,6 +157,7 @@ export function PaginaCobros() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-titulo font-bold text-texto">Cobros</h1>
+      {exito && <AvisoExito mensaje={exito} />}
       {contenido}
     </div>
   );

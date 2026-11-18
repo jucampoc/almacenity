@@ -8,7 +8,7 @@ interface ClaveGuardada {
   firma: string;
 }
 
-function generarUuid(): string {
+export function generarUuid(): string {
   if (typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
