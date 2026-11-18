@@ -10,6 +10,7 @@ import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
+import { BandejaEfectivo } from './BandejaEfectivo';
 import { BandejaTransferencias } from './BandejaTransferencias';
 import { RegistroCobro } from './RegistroCobro';
 import { mensajeCobroRegistrado } from './textos';
@@ -170,11 +171,13 @@ export function PaginaCobros() {
   useTituloDocumento('Cobros');
   const registraCobros = useTienePermiso('cobros.registrar');
   const confirmaPagos = useTienePermiso('pagos.confirmar');
+  const registraCuadres = useTienePermiso('cuadres.registrar');
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-titulo font-bold text-texto">Cobros</h1>
       {registraCobros && <BandejaFacturasPorCobrar />}
       {confirmaPagos && <BandejaTransferencias />}
+      {registraCuadres && <BandejaEfectivo />}
     </div>
   );
 }

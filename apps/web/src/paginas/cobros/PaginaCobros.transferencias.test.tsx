@@ -9,7 +9,11 @@ import { PERMISOS_POR_ROL } from '@almacenity/tipos';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
-import { listarFacturasPorCobrar, listarTransferenciasPendientes } from '../../api/finanzas';
+import {
+  listarFacturasPorCobrar,
+  listarTransferenciasPendientes,
+  obtenerEfectivoPendiente,
+} from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
@@ -20,11 +24,13 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     ...original,
     listarFacturasPorCobrar: vi.fn(),
     listarTransferenciasPendientes: vi.fn(),
+    obtenerEfectivoPendiente: vi.fn(),
   };
 });
 
 const facturasSimulado = vi.mocked(listarFacturasPorCobrar);
 const transferenciasSimulado = vi.mocked(listarTransferenciasPendientes);
+const efectivoSimulado = vi.mocked(obtenerEfectivoPendiente);
 
 const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
 const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
@@ -34,7 +40,7 @@ const EMPACADOR: UsuarioSesion = { id: 3, nombre: 'Empacador', rol: 'empacador' 
 const ENCARGADA_SIN_CONFIRMAR: PerfilUsuario = {
   ...ENCARGADA,
   permisos: PERMISOS_POR_ROL.encargada.filter(function (permiso) {
-    return permiso !== 'pagos.confirmar';
+    return permiso !== 'pagos.confirmar' && permiso !== 'cuadres.registrar';
   }),
 };
 const ENCARGADA_CON_COBROS: PerfilUsuario = {
@@ -95,6 +101,8 @@ describe('PaginaCobros: transferencias pendientes', function () {
     transferenciasSimulado.mockReset();
     facturasSimulado.mockResolvedValue(SIN_FACTURAS);
     transferenciasSimulado.mockResolvedValue(paginaTransferencias([crearTransferencia()]));
+    efectivoSimulado.mockReset();
+    efectivoSimulado.mockResolvedValue({ repartidores: [] });
   });
 
   describe('permisos', function () {
@@ -145,7 +153,11 @@ describe('PaginaCobros: transferencias pendientes', function () {
           screen.getAllByRole('heading', { level: 2 }).map(function (titulo) {
             return titulo.textContent;
           }),
-        ).toEqual(['Facturas por cobrar', 'Transferencias pendientes']);
+        ).toEqual([
+          'Facturas por cobrar',
+          'Transferencias pendientes',
+          'Efectivo pendiente de cuadre',
+        ]);
         expect(facturasSimulado).toHaveBeenCalledTimes(1);
         expect(transferenciasSimulado).toHaveBeenCalledTimes(1);
       },
@@ -153,7 +165,7 @@ describe('PaginaCobros: transferencias pendientes', function () {
 
     it.each([
       ['un empacador', EMPACADOR],
-      ['una encargada sin pagos.confirmar', ENCARGADA_SIN_CONFIRMAR],
+      ['una encargada sin pagos.confirmar ni cuadres.registrar', ENCARGADA_SIN_CONFIRMAR],
     ])(
       '%s sin ninguno de los permisos ve Sin permiso y no consulta',
       async function (_caso, usuario) {

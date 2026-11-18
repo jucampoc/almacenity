@@ -13,6 +13,7 @@ import {
   confirmarTransferencia,
   listarFacturasPorCobrar,
   listarTransferenciasPendientes,
+  obtenerEfectivoPendiente,
 } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
@@ -24,6 +25,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarFacturasPorCobrar: vi.fn(),
     listarTransferenciasPendientes: vi.fn(),
     confirmarTransferencia: vi.fn(),
+    obtenerEfectivoPendiente: vi.fn(),
   };
 });
 
@@ -104,6 +106,8 @@ describe('PaginaCobros: confirmación de transferencias', function () {
     confirmarSimulado.mockReset();
     transferenciasSimulado.mockResolvedValue(pagina([crearTransferencia()]));
     confirmarSimulado.mockResolvedValue(confirmacion());
+    vi.mocked(obtenerEfectivoPendiente).mockReset();
+    vi.mocked(obtenerEfectivoPendiente).mockResolvedValue({ repartidores: [] });
   });
 
   afterEach(function () {
