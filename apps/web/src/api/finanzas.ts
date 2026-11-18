@@ -1,10 +1,13 @@
 import type {
+  CuadreRegistrado,
+  EfectivoPendiente,
   FiltroFacturasPorCobrar,
   FiltroTransferenciasPendientes,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
+  SolicitudRegistrarCuadre,
   SolicitudRegistrarPago,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
@@ -13,6 +16,7 @@ const RUTA_FACTURAS_POR_COBRAR = '/finanzas/cobros/facturas';
 const RUTA_FACTURAS = '/finanzas/facturas';
 const RUTA_TRANSFERENCIAS_PENDIENTES = '/finanzas/cobros/transferencias-pendientes';
 const RUTA_PAGOS = '/finanzas/pagos';
+const RUTA_CUADRES = '/finanzas/cuadres';
 
 export const clavesFinanzas = {
   todas: ['finanzas'] as const,
@@ -24,6 +28,7 @@ export const clavesFinanzas = {
   listaTransferenciasPendientes: function (filtro: FiltroTransferenciasPendientes) {
     return ['finanzas', 'cobros', 'transferencias-pendientes', 'lista', filtro] as const;
   },
+  efectivoPendiente: ['finanzas', 'cuadres', 'efectivo-pendiente'] as const,
 };
 
 export function listarFacturasPorCobrar(
@@ -72,4 +77,12 @@ export function confirmarTransferencia(id: number): Promise<RespuestaConfirmarTr
   return solicitar<RespuestaConfirmarTransferencia>(`${RUTA_PAGOS}/${id}/confirmar`, {
     metodo: 'POST',
   });
+}
+
+export function obtenerEfectivoPendiente(): Promise<EfectivoPendiente> {
+  return solicitar<EfectivoPendiente>(`${RUTA_CUADRES}/efectivo-pendiente`);
+}
+
+export function registrarCuadre(solicitud: SolicitudRegistrarCuadre): Promise<CuadreRegistrado> {
+  return solicitar<CuadreRegistrado>(RUTA_CUADRES, { metodo: 'POST', cuerpo: solicitud });
 }

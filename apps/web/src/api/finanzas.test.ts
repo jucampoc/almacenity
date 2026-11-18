@@ -1,4 +1,6 @@
 import type {
+  CuadreRegistrado,
+  EfectivoPendiente,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
   RespuestaConfirmarTransferencia,
@@ -10,6 +12,8 @@ import {
   confirmarTransferencia,
   listarFacturasPorCobrar,
   listarTransferenciasPendientes,
+  obtenerEfectivoPendiente,
+  registrarCuadre,
   registrarPago,
 } from './finanzas';
 
@@ -340,6 +344,158 @@ describe('api de finanzas', function () {
     });
   });
 
+  describe('obtenerEfectivoPendiente', function () {
+    const EFECTIVO: EfectivoPendiente = {
+      repartidores: [
+        {
+          repartidor: { id: 4, nombre: 'Carlos Repartidor' },
+          montoEsperado: 15000.3,
+          cantidadPagos: 2,
+          pagos: [
+            {
+              id: 70,
+              monto: 15000.1,
+              fecha: '2026-11-15T14:20:00.000Z',
+              factura: { numero: 31 },
+              pedido: { numero: 57 },
+              cliente: { nombre: 'Tienda La Esquina' },
+            },
+            {
+              id: 71,
+              monto: 0.2,
+              fecha: '2026-11-16T09:00:00.000Z',
+              factura: { numero: 32 },
+              pedido: { numero: 58 },
+              cliente: { nombre: 'Miscelánea Don Pepe' },
+            },
+          ],
+        },
+      ],
+    };
+
+    it('consulta la ruta con GET sin cuerpo ni parámetros y devuelve la respuesta', async function () {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(EFECTIVO));
+
+      const resultado = await obtenerEfectivoPendiente();
+
+      expect(fetchSimulado).toHaveBeenCalledTimes(1);
+      expect(llamada().url).toBe('/api/finanzas/cuadres/efectivo-pendiente');
+      expect(llamada().opciones.method).toBe('GET');
+      expect(llamada().opciones.body).toBeUndefined();
+      expect(resultado).toEqual(EFECTIVO);
+    });
+
+    it.each([
+      [403, 'No tienes permiso para realizar esta acción'],
+      [500, 'Error del servidor'],
+    ])('propaga el error %s de la api con sus datos', async function (estado, mensaje) {
+      const cuerpo = { statusCode: estado, message: mensaje };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
+
+      const error = await obtenerEfectivoPendiente().catch(function (fallo: unknown) {
+        return fallo;
+      });
+
+      expect(error).toBeInstanceOf(ErrorApi);
+      expect(error).toMatchObject({ estado, mensajes: [mensaje], datos: cuerpo });
+    });
+  });
+
+  describe('registrarCuadre', function () {
+    const CUADRE: CuadreRegistrado = {
+      id: 12,
+      fecha: '2026-11-18T18:00:00.000Z',
+      repartidor: { id: 4, nombre: 'Carlos Repartidor' },
+      montoEsperado: 15000.3,
+      montoEntregado: 14999.8,
+      diferencia: -0.5,
+      cantidadPagos: 2,
+      facturas: [
+        { numero: 31, saldo: 0, estado: 'pagada' },
+        { numero: 32, saldo: 999.8, estado: 'pendiente' },
+      ],
+    };
+
+    it('envía un POST con el cuerpo exacto y devuelve el cuadre', async function () {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(CUADRE, 201));
+      const solicitud = { repartidorId: 4, montoEntregado: 14999.8 };
+
+      const resultado = await registrarCuadre(solicitud);
+
+      expect(llamada().url).toBe('/api/finanzas/cuadres');
+      expect(llamada().opciones.method).toBe('POST');
+      expect(llamada().opciones.body).toBe('{"repartidorId":4,"montoEntregado":14999.8}');
+      expect(new Headers(llamada().opciones.headers).get('Content-Type')).toBe('application/json');
+      expect(resultado).toEqual(CUADRE);
+      expect(solicitud).toEqual({ repartidorId: 4, montoEntregado: 14999.8 });
+    });
+
+    it('envía un monto entregado en cero tal cual', async function () {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(CUADRE, 201));
+
+      await registrarCuadre({ repartidorId: 4, montoEntregado: 0 });
+
+      expect(llamada().opciones.body).toBe('{"repartidorId":4,"montoEntregado":0}');
+    });
+
+    it('no agrega claves de idempotencia: repetir envía exactamente lo mismo', async function () {
+      fetchSimulado
+        .mockResolvedValueOnce(crearRespuesta(CUADRE, 201))
+        .mockResolvedValueOnce(
+          crearRespuesta(
+            { statusCode: 409, message: 'Este repartidor no tiene efectivo pendiente de cuadre' },
+            409,
+          ),
+        );
+      const solicitud = { repartidorId: 4, montoEntregado: 14999.8 };
+
+      await registrarCuadre(solicitud);
+      const error = await registrarCuadre(solicitud).catch(function (fallo: unknown) {
+        return fallo;
+      });
+
+      expect(llamada(1).opciones.body).toBe(llamada(0).opciones.body);
+      expect(JSON.parse(llamada(1).opciones.body as string)).toEqual(solicitud);
+      expect(error).toMatchObject({
+        estado: 409,
+        mensajes: ['Este repartidor no tiene efectivo pendiente de cuadre'],
+      });
+    });
+
+    it.each([
+      [409, 'Este repartidor no tiene efectivo pendiente de cuadre'],
+      [409, 'La factura #31 está anulada y tiene efectivo pendiente; revísala antes de cuadrar'],
+      [400, 'El monto entregado debe ser un número con máximo 2 decimales'],
+      [403, 'No tienes permiso para realizar esta acción'],
+    ])('propaga el error %s "%s" con sus datos', async function (estado, mensaje) {
+      const cuerpo = { statusCode: estado, message: estado === 400 ? [mensaje] : mensaje };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
+
+      const error = await registrarCuadre({ repartidorId: 4, montoEntregado: 1000 }).catch(
+        function (fallo: unknown) {
+          return fallo;
+        },
+      );
+
+      expect(error).toBeInstanceOf(ErrorApi);
+      expect(error).toMatchObject({ estado, mensajes: [mensaje], datos: cuerpo });
+    });
+
+    it('sin conexión propaga el fallo de red', async function () {
+      const fallo = new TypeError('Failed to fetch');
+      fetchSimulado.mockRejectedValueOnce(fallo);
+
+      const error = await registrarCuadre({ repartidorId: 4, montoEntregado: 1000 }).catch(
+        function (rechazo: unknown) {
+          return rechazo;
+        },
+      );
+
+      expect(error).toBe(fallo);
+      expect(mensajesDeError(error)).toEqual([MENSAJE_SIN_CONEXION]);
+    });
+  });
+
   describe('claves de consulta', function () {
     it('usan el prefijo propio de finanzas', function () {
       expect(clavesFinanzas.todas).toEqual(['finanzas']);
@@ -383,6 +539,18 @@ describe('api de finanzas', function () {
       expect(lista.slice(0, 1)).toEqual(clavesFinanzas.todas);
       expect(lista).not.toEqual(
         clavesFinanzas.listaTransferenciasPendientes({ pagina: 3, porPagina: 10 }),
+      );
+    });
+
+    it('el efectivo pendiente tiene su propia clave bajo finanzas', function () {
+      expect(clavesFinanzas.efectivoPendiente).toEqual([
+        'finanzas',
+        'cuadres',
+        'efectivo-pendiente',
+      ]);
+      expect(clavesFinanzas.efectivoPendiente.slice(0, 1)).toEqual(clavesFinanzas.todas);
+      expect(clavesFinanzas.efectivoPendiente.slice(0, 2)).not.toEqual(
+        clavesFinanzas.transferenciasPendientes.slice(0, 2),
       );
     });
 
