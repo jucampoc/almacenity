@@ -20,6 +20,7 @@ export function crearSesion(valores: ValoresSesion = {}): ValorSesion {
     establecerSesion: vi.fn(),
     cerrarSesion: vi.fn(),
     refrescarSesion: vi.fn(),
+    actualizarUsuario: vi.fn(),
     ...resto,
     usuario: usuario ? crearPerfil(usuario) : null,
   };

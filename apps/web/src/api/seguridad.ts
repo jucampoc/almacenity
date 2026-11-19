@@ -1,7 +1,10 @@
 import type {
+  PerfilPropio,
   PerfilUsuario,
   RespuestaInicioSesion,
   SolicitudInicioSesion,
+  SolicitudActualizarPerfil,
+  SolicitudCambiarContrasena,
   SolicitudRegistroCliente,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
@@ -24,4 +27,24 @@ export function registrarCliente(
 
 export function obtenerPerfil(): Promise<PerfilUsuario> {
   return solicitar<PerfilUsuario>('/seguridad/perfil');
+}
+
+const RUTA_PERFIL = '/seguridad/perfil';
+
+export const clavesSeguridad = {
+  perfilPropio: ['seguridad', 'perfil'] as const,
+};
+
+export function obtenerPerfilPropio(): Promise<PerfilPropio> {
+  return solicitar<PerfilPropio>(RUTA_PERFIL);
+}
+
+export function actualizarPerfilPropio(
+  solicitud: SolicitudActualizarPerfil,
+): Promise<PerfilPropio> {
+  return solicitar<PerfilPropio>(RUTA_PERFIL, { metodo: 'PATCH', cuerpo: solicitud });
+}
+
+export function cambiarContrasenaPropia(solicitud: SolicitudCambiarContrasena): Promise<void> {
+  return solicitar<void>(`${RUTA_PERFIL}/contrasena`, { metodo: 'PUT', cuerpo: solicitud });
 }

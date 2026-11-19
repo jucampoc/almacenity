@@ -8,6 +8,7 @@ export interface ValorSesion {
   establecerSesion: (respuesta: RespuestaInicioSesion) => Promise<void>;
   cerrarSesion: () => void;
   refrescarSesion: () => Promise<void>;
+  actualizarUsuario: (perfil: PerfilUsuario) => void;
 }
 
 export const ContextoSesion = createContext<ValorSesion | null>(null);

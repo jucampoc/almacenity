@@ -7,7 +7,7 @@ import {
   listarVariantesCarrito,
   obtenerProductoCatalogo,
 } from '../api/catalogo';
-import { iniciarSesion, obtenerPerfil } from '../api/seguridad';
+import { iniciarSesion, obtenerPerfil, obtenerPerfilPropio } from '../api/seguridad';
 import { listarMisPedidos } from '../api/ventas';
 import {
   cargarCarrito,
@@ -35,7 +35,12 @@ vi.mock('../api/catalogo', async function (importarOriginal) {
 
 vi.mock('../api/seguridad', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/seguridad')>();
-  return { ...original, iniciarSesion: vi.fn(), obtenerPerfil: vi.fn() };
+  return {
+    ...original,
+    iniciarSesion: vi.fn(),
+    obtenerPerfil: vi.fn(),
+    obtenerPerfilPropio: vi.fn(),
+  };
 });
 
 vi.mock('../api/ventas', async function (importarOriginal) {
@@ -62,6 +67,11 @@ describe('inicio y navegación del cliente', function () {
     vi.mocked(obtenerProductoCatalogo).mockResolvedValue(DETALLE_ESCOBA);
     vi.mocked(listarVariantesCarrito).mockResolvedValue([]);
     vi.mocked(listarMisPedidos).mockResolvedValue(crearPaginaPedidos([]));
+    vi.mocked(obtenerPerfilPropio).mockResolvedValue({
+      ...crearPerfil(CLIENTE),
+      telefono: '3000000004',
+      correo: null,
+    });
   });
 
   describe('inicio', function () {
@@ -264,9 +274,7 @@ describe('inicio y navegación del cliente', function () {
 
       await usuario.click(within(navegacionCliente()).getByRole('link', { name: 'Perfil' }));
       expect(await screen.findByRole('heading', { level: 1, name: 'Perfil' })).toBeInTheDocument();
-      const datos = screen.getByRole('region', { name: 'Datos de la cuenta' });
-      expect(within(datos).getByText('Cliente Uno')).toBeInTheDocument();
-      expect(within(datos).getByText('Cliente')).toBeInTheDocument();
+      expect(await screen.findByLabelText('Teléfono')).toHaveValue('3000000004');
 
       await usuario.click(screen.getByRole('link', { name: 'Almacenity, ir al inicio' }));
       expect(

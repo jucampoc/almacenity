@@ -48,6 +48,15 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     [establecerSesion],
   );
 
+  const actualizarUsuario = useCallback(function (perfil: PerfilUsuario) {
+    asignarUsuario({
+      id: perfil.id,
+      nombre: perfil.nombre,
+      rol: perfil.rol,
+      permisos: perfil.permisos,
+    });
+  }, []);
+
   const refrescarSesion = useCallback(async function () {
     asignarUsuario(await obtenerPerfil());
   }, []);
@@ -95,9 +104,18 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
         establecerSesion,
         cerrarSesion,
         refrescarSesion,
+        actualizarUsuario,
       };
     },
-    [usuario, cargando, iniciarSesion, establecerSesion, cerrarSesion, refrescarSesion],
+    [
+      usuario,
+      cargando,
+      iniciarSesion,
+      establecerSesion,
+      cerrarSesion,
+      refrescarSesion,
+      actualizarUsuario,
+    ],
   );
 
   return <ContextoSesion value={valor}>{children}</ContextoSesion>;

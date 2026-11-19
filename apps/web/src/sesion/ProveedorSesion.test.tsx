@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import type { PerfilUsuario } from '@almacenity/tipos';
 import { ErrorApi } from '../api/cliente';
 import { iniciarSesion, obtenerPerfil } from '../api/seguridad';
 import { retirarPushDelDispositivo } from '../notificaciones/push';
@@ -252,5 +253,38 @@ describe('ProveedorSesion', function () {
     expect(await screen.findByText('Dueño principal (dueno)')).toBeInTheDocument();
     expect(screen.getByText('Permisos: usuarios.gestionar, costos.ver')).toBeInTheDocument();
     expect(obtenerPerfilSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it('actualizarUsuario reemplaza el usuario en memoria sin guardar datos de contacto', async function () {
+    guardarToken('token-valido');
+    obtenerPerfilSimulado.mockResolvedValue(
+      crearPerfil({ id: 9, nombre: 'Cliente Uno', rol: 'cliente' }),
+    );
+    const clienteConsultas = new QueryClient();
+    const { result } = renderHook(useSesion, {
+      wrapper: function Envoltorio({ children }: { children: ReactNode }) {
+        return (
+          <QueryClientProvider client={clienteConsultas}>
+            <ProveedorSesion>{children}</ProveedorSesion>
+          </QueryClientProvider>
+        );
+      },
+    });
+    await waitFor(function () {
+      expect(result.current.usuario).not.toBeNull();
+    });
+
+    act(function () {
+      result.current.actualizarUsuario({
+        ...crearPerfil({ id: 9, nombre: 'Cliente Renombrado', rol: 'cliente' }),
+        telefono: '3009998877',
+        correo: 'nuevo@ejemplo.com',
+      } as PerfilUsuario);
+    });
+
+    expect(result.current.usuario).toEqual(
+      crearPerfil({ id: 9, nombre: 'Cliente Renombrado', rol: 'cliente' }),
+    );
+    expect(JSON.stringify({ ...localStorage })).not.toContain('3009998877');
   });
 });
