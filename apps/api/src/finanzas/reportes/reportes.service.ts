@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { TRAMOS_CARTERA } from '@almacenity/tipos';
+import { LIMITE_REPORTE_PRODUCTOS, TRAMOS_CARTERA } from '@almacenity/tipos';
 import type {
   FiltroReporteVentas,
   ReporteCartera,
+  ReporteProductos,
   ReporteUtilidad,
   ReporteVentas,
   UtilidadDelDia,
@@ -132,5 +133,31 @@ export class ReportesService {
       return { tramo, cantidad: cantidadTramo, saldo: saldoTramo.toNumber() };
     });
     return { fechaCorte, cantidad, saldo: saldo.toNumber(), tramos };
+  }
+
+  async productos(filtro: FiltroReporteVentas): Promise<ReporteProductos> {
+    const rango = rangoFechas(filtro.desde, filtro.hasta);
+    const filas = await this.repositorio.productosEntregados(
+      rango.gte as Date,
+      rango.lt as Date,
+      LIMITE_REPORTE_PRODUCTOS,
+    );
+    return {
+      desde: filtro.desde,
+      hasta: filtro.hasta,
+      limite: LIMITE_REPORTE_PRODUCTOS,
+      total: filas.length > 0 ? filas[0].total : 0,
+      productos: filas.map(function (fila, indice) {
+        return {
+          posicion: indice + 1,
+          producto: { codigo: fila.productoCodigo, nombre: fila.productoNombre },
+          variante: fila.manejaVariantes
+            ? { codigo: fila.varianteCodigo, nombre: fila.varianteNombre }
+            : null,
+          unidadesEntregadas: fila.unidades,
+          ventasBrutas: fila.ventas.toNumber(),
+        };
+      }),
+    };
   }
 }

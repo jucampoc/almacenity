@@ -27,6 +27,17 @@ export interface FilaTramoCartera {
   saldo: Prisma.Decimal;
 }
 
+export interface FilaProductoEntregado {
+  productoCodigo: string;
+  productoNombre: string;
+  manejaVariantes: boolean;
+  varianteCodigo: string | null;
+  varianteNombre: string;
+  unidades: number;
+  ventas: Prisma.Decimal;
+  total: number;
+}
+
 @Injectable()
 export class ReportesRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -114,6 +125,37 @@ export class ReportesRepository {
       GROUP BY 1`;
     return filas.map(function (fila) {
       return { tramo: fila.tramo, cantidad: fila.cantidad, saldo: new Prisma.Decimal(fila.saldo) };
+    });
+  }
+
+  async productosEntregados(
+    desde: Date,
+    hasta: Date,
+    limite: number,
+  ): Promise<FilaProductoEntregado[]> {
+    const filas = await this.prisma.$queryRaw<FilaProductoEntregado[]>`
+      SELECT pr.codigo AS "productoCodigo",
+             pr.nombre AS "productoNombre",
+             pr.maneja_variantes AS "manejaVariantes",
+             v.codigo AS "varianteCodigo",
+             v.nombre AS "varianteNombre",
+             sum(d.cantidad)::int AS unidades,
+             sum(d.cantidad * d.precio_unitario) AS ventas,
+             (count(*) OVER ())::int AS total
+      FROM pedidos p
+      JOIN facturas f ON f.pedido_id = p.id
+      JOIN pedido_detalles d ON d.pedido_id = p.id
+      JOIN variantes v ON v.id = d.variante_id
+      JOIN productos pr ON pr.id = v.producto_id
+      WHERE p.estado = 'entregado'
+        AND f.estado <> 'anulada'
+        AND p.fecha_entrega >= ${desde}
+        AND p.fecha_entrega < ${hasta}
+      GROUP BY v.id, pr.id
+      ORDER BY unidades DESC, pr.codigo ASC, v.nombre ASC, v.id ASC
+      LIMIT ${limite}`;
+    return filas.map(function (fila) {
+      return { ...fila, ventas: new Prisma.Decimal(fila.ventas) };
     });
   }
 }

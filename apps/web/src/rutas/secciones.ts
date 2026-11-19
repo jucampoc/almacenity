@@ -209,7 +209,11 @@ export const SECCIONES: Seccion[] = [
     icono: ChartColumn,
     permisos: ['reportes.ver'],
     enBarra: ['dueno', 'desarrollador'],
-    paginas: [{ elemento: createElement(PaginaReportes) }],
+    paginas: [
+      { elemento: createElement(PaginaReportes, { seccion: 'resumen' }) },
+      { ruta: 'facturacion', elemento: createElement(PaginaReportes, { seccion: 'facturacion' }) },
+      { ruta: 'productos', elemento: createElement(PaginaReportes, { seccion: 'productos' }) },
+    ],
   },
   {
     ruta: '/usuarios',

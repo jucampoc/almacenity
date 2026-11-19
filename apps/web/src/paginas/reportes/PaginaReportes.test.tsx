@@ -9,7 +9,12 @@ import { formatearPesos } from '../../utilidades/formato';
 
 vi.mock('../../api/reportes', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/reportes')>();
-  return { ...original, obtenerReporteVentas: vi.fn(), obtenerReporteUtilidad: vi.fn() };
+  return {
+    ...original,
+    obtenerReporteVentas: vi.fn(),
+    obtenerReporteUtilidad: vi.fn(),
+    obtenerReporteProductos: vi.fn(),
+  };
 });
 
 const reporteSimulado = vi.mocked(obtenerReporteVentas);
@@ -68,7 +73,7 @@ function busqueda(enrutador: ReturnType<typeof renderizarComo>) {
   return Object.fromEntries(new URLSearchParams(enrutador.state.location.search));
 }
 
-function abrir(ruta = '/reportes', usuario: UsuarioSesion = DUENO_SIN_COSTOS) {
+function abrir(ruta = '/reportes/facturacion', usuario: UsuarioSesion = DUENO_SIN_COSTOS) {
   return renderizarComo(usuario, ruta);
 }
 
@@ -97,7 +102,7 @@ describe('PaginaReportes: facturación por período', function () {
       await waitFor(function () {
         expect(busqueda(enrutador)).toEqual({ desde: '2026-11-01', hasta: '2026-11-18' });
       });
-      expect(enrutador.state.location.pathname).toBe('/reportes');
+      expect(enrutador.state.location.pathname).toBe('/reportes/facturacion');
       expect(reporteSimulado).toHaveBeenCalledTimes(1);
       expect(reporteSimulado).toHaveBeenCalledWith({ desde: '2026-11-01', hasta: '2026-11-18' });
     });
@@ -125,7 +130,7 @@ describe('PaginaReportes: facturación por período', function () {
 
   describe('filtros y URL', function () {
     it('usa las fechas de la URL al recargar o compartir, sin reemplazarlas', async function () {
-      const enrutador = abrir('/reportes?desde=2026-10-05&hasta=2026-10-20');
+      const enrutador = abrir('/reportes/facturacion?desde=2026-10-05&hasta=2026-10-20');
 
       await waitFor(function () {
         expect(reporteSimulado).toHaveBeenCalledWith({ desde: '2026-10-05', hasta: '2026-10-20' });
@@ -137,7 +142,7 @@ describe('PaginaReportes: facturación por período', function () {
     });
 
     it('completa en la URL solo la fecha que falta y conserva otros parámetros', async function () {
-      const enrutador = abrir('/reportes?desde=2026-10-05&vista=diaria');
+      const enrutador = abrir('/reportes/facturacion?desde=2026-10-05&vista=diaria');
 
       await waitFor(function () {
         expect(busqueda(enrutador)).toEqual({
@@ -150,7 +155,7 @@ describe('PaginaReportes: facturación por período', function () {
     });
 
     it('con solo hasta en la URL completa desde y conserva hasta', async function () {
-      const enrutador = abrir('/reportes?hasta=2026-11-10');
+      const enrutador = abrir('/reportes/facturacion?hasta=2026-11-10');
 
       await waitFor(function () {
         expect(busqueda(enrutador)).toEqual({ desde: '2026-11-01', hasta: '2026-11-10' });
@@ -163,7 +168,7 @@ describe('PaginaReportes: facturación por período', function () {
     });
 
     it('cambiar Desde y Hasta actualiza la URL y consulta con las fechas nuevas', async function () {
-      const enrutador = abrir('/reportes?desde=2026-11-01&hasta=2026-11-18');
+      const enrutador = abrir('/reportes/facturacion?desde=2026-11-01&hasta=2026-11-18');
       await waitFor(function () {
         expect(reporteSimulado).toHaveBeenCalledTimes(1);
       });
@@ -193,7 +198,7 @@ describe('PaginaReportes: facturación por período', function () {
     });
 
     it('una fecha imposible en la URL pide fechas válidas y no consulta', async function () {
-      abrir('/reportes?desde=2026-02-30&hasta=2026-03-10');
+      abrir('/reportes/facturacion?desde=2026-02-30&hasta=2026-03-10');
 
       expect(await screen.findByRole('alert')).toHaveTextContent(MENSAJE_INCOMPLETO);
       expect(campo('Desde')).toHaveValue('');
@@ -201,7 +206,7 @@ describe('PaginaReportes: facturación por período', function () {
     });
 
     it('borrar una fecha pide fechas válidas, no consulta y no vuelve a la fecha inicial', async function () {
-      const enrutador = abrir('/reportes?desde=2026-11-01&hasta=2026-11-18');
+      const enrutador = abrir('/reportes/facturacion?desde=2026-11-01&hasta=2026-11-18');
       await waitFor(function () {
         expect(reporteSimulado).toHaveBeenCalledTimes(1);
       });
@@ -218,7 +223,7 @@ describe('PaginaReportes: facturación por período', function () {
 
   describe('rango invertido', function () {
     it('desde la URL muestra el error, marca los campos y no consulta', async function () {
-      abrir('/reportes?desde=2026-11-20&hasta=2026-11-10');
+      abrir('/reportes/facturacion?desde=2026-11-20&hasta=2026-11-10');
 
       const alerta = await screen.findByRole('alert');
       expect(alerta).toHaveTextContent(MENSAJE_INVERTIDO);
@@ -231,7 +236,7 @@ describe('PaginaReportes: facturación por período', function () {
     });
 
     it('al invertirlo desde los filtros oculta el informe y al corregirlo vuelve a consultar', async function () {
-      abrir('/reportes?desde=2026-11-01&hasta=2026-11-18');
+      abrir('/reportes/facturacion?desde=2026-11-01&hasta=2026-11-18');
       expect(await screen.findByRole('table')).toBeInTheDocument();
 
       fireEvent.change(campo('Desde'), { target: { value: '2026-11-19' } });
@@ -323,7 +328,7 @@ describe('PaginaReportes: facturación por período', function () {
       reporteSimulado
         .mockRejectedValueOnce(new ErrorApi(500, ['Falló el reporte']))
         .mockResolvedValueOnce(crearReporte());
-      abrir('/reportes?desde=2026-11-01&hasta=2026-11-18');
+      abrir('/reportes/facturacion?desde=2026-11-01&hasta=2026-11-18');
 
       const alerta = await screen.findByRole('alert');
       expect(alerta).toHaveTextContent('Falló el reporte');
@@ -355,7 +360,7 @@ describe('PaginaReportes: facturación por período', function () {
       ['el desarrollador', DESARROLLADOR],
       ['una encargada con reportes.ver concedido', ENCARGADA_CON_REPORTES],
     ])('%s ve el informe', async function (_caso, usuario) {
-      abrir('/reportes', usuario);
+      abrir('/reportes/facturacion', usuario);
 
       expect(await screen.findByRole('table', { name: 'Subtotales por día' })).toBeInTheDocument();
     });
@@ -364,7 +369,7 @@ describe('PaginaReportes: facturación por período', function () {
       ['un empacador', EMPACADOR],
       ['un dueño sin reportes.ver', DUENO_SIN_REPORTES],
     ])('%s ve Sin permiso y no consulta', async function (_caso, usuario) {
-      abrir('/reportes', usuario);
+      abrir('/reportes/facturacion', usuario);
 
       expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
       expect(reporteSimulado).not.toHaveBeenCalled();

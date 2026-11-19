@@ -14,7 +14,12 @@ import { formatearPesos } from '../../utilidades/formato';
 
 vi.mock('../../api/reportes', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/reportes')>();
-  return { ...original, obtenerReporteVentas: vi.fn(), obtenerReporteUtilidad: vi.fn() };
+  return {
+    ...original,
+    obtenerReporteVentas: vi.fn(),
+    obtenerReporteUtilidad: vi.fn(),
+    obtenerReporteProductos: vi.fn(),
+  };
 });
 
 const ventasSimulado = vi.mocked(obtenerReporteVentas);
@@ -117,7 +122,7 @@ function resumenUtilidad() {
   return screen.findByLabelText('Resumen de utilidad');
 }
 
-function abrir(usuario: UsuarioSesion = DUENO, ruta = '/reportes') {
+function abrir(usuario: UsuarioSesion = DUENO, ruta = '/reportes/facturacion') {
   return renderizarComo(usuario, ruta);
 }
 
@@ -178,7 +183,7 @@ describe('PaginaReportes: utilidad bruta', function () {
     });
 
     it('usan el rango de la URL y ambos se actualizan al cambiar las fechas', async function () {
-      abrir(DUENO, '/reportes?desde=2026-10-05&hasta=2026-10-20');
+      abrir(DUENO, '/reportes/facturacion?desde=2026-10-05&hasta=2026-10-20');
       await waitFor(function () {
         expect(utilidadSimulado).toHaveBeenCalledWith({ desde: '2026-10-05', hasta: '2026-10-20' });
       });
@@ -198,7 +203,7 @@ describe('PaginaReportes: utilidad bruta', function () {
     });
 
     it('con el rango invertido no consulta ninguno de los dos informes', async function () {
-      abrir(DUENO, '/reportes?desde=2026-11-20&hasta=2026-11-10');
+      abrir(DUENO, '/reportes/facturacion?desde=2026-11-20&hasta=2026-11-10');
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'La fecha desde no puede ser posterior a la fecha hasta',

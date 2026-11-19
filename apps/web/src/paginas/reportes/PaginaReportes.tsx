@@ -1,12 +1,14 @@
 import type { FiltroReporteVentas } from '@almacenity/tipos';
 import { useEffect } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { hoyEnZona } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { InformeFacturacion } from './InformeFacturacion';
+import { InformeProductos } from './InformeProductos';
 import { InformeUtilidad } from './InformeUtilidad';
+import { SeccionResumen } from './SeccionResumen';
 
 const PATRON_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const PARAMETRO_DESDE = 'desde';
@@ -16,6 +18,42 @@ const MENSAJE_FECHAS_INCOMPLETAS = 'Elige una fecha desde y una fecha hasta vál
 const ID_ERROR_RANGO = 'reporte-rango-error';
 
 type ParametroFecha = typeof PARAMETRO_DESDE | typeof PARAMETRO_HASTA;
+
+export type SeccionReportes = 'resumen' | 'facturacion' | 'productos';
+
+const NAVEGACION: { seccion: SeccionReportes; ruta: string; etiqueta: string }[] = [
+  { seccion: 'resumen', ruta: '/reportes', etiqueta: 'Resumen' },
+  { seccion: 'facturacion', ruta: '/reportes/facturacion', etiqueta: 'Facturación' },
+  { seccion: 'productos', ruta: '/reportes/productos', etiqueta: 'Productos' },
+];
+
+function NavegacionReportes({ actual }: { actual: SeccionReportes }) {
+  const { search } = useLocation();
+  return (
+    <nav aria-label="Secciones de reportes">
+      <ul className="flex gap-2 overflow-x-auto border-b border-borde">
+        {NAVEGACION.map(function (entrada) {
+          const activa = entrada.seccion === actual;
+          return (
+            <li key={entrada.seccion} className="shrink-0">
+              <Link
+                to={{ pathname: entrada.ruta, search }}
+                aria-current={activa ? 'page' : undefined}
+                className={`-mb-px flex min-h-12 items-center border-b-2 px-4 text-cuerpo ${
+                  activa
+                    ? 'border-primario font-semibold text-primario'
+                    : 'border-transparent text-texto-suave hover:text-texto'
+                }`}
+              >
+                {entrada.etiqueta}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
 
 function leerFecha(valor: string): string | undefined {
   if (!PATRON_FECHA.test(valor)) {
@@ -32,7 +70,7 @@ function rangoInicial(): FiltroReporteVentas {
   return { desde: `${hoy.slice(0, 8)}01`, hasta: hoy };
 }
 
-export function PaginaReportes() {
+export function PaginaReportes({ seccion }: { seccion: SeccionReportes }) {
   useTituloDocumento('Reportes');
   const [parametros, asignarParametros] = useSearchParams();
   const inicial = rangoInicial();
@@ -88,7 +126,10 @@ export function PaginaReportes() {
 
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="text-titulo font-bold text-texto">Reportes</h1>
+      <div className="flex flex-col gap-4">
+        <h1 className="text-titulo font-bold text-texto">Reportes</h1>
+        <NavegacionReportes actual={seccion} />
+      </div>
       <div className="grid grid-cols-2 gap-3 sm:max-w-md">
         <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor="reporte-desde" className={CLASES_ETIQUETA}>
@@ -132,8 +173,14 @@ export function PaginaReportes() {
           </p>
         )}
       </div>
-      <InformeFacturacion filtro={filtro} habilitado={!errorRango} />
-      {veCostos && <InformeUtilidad filtro={filtro} habilitado={!errorRango} />}
+      {seccion === 'resumen' && <SeccionResumen filtro={filtro} habilitado={!errorRango} />}
+      {seccion === 'facturacion' && (
+        <>
+          <InformeFacturacion filtro={filtro} habilitado={!errorRango} />
+          {veCostos && <InformeUtilidad filtro={filtro} habilitado={!errorRango} />}
+        </>
+      )}
+      {seccion === 'productos' && <InformeProductos filtro={filtro} habilitado={!errorRango} />}
     </div>
   );
 }

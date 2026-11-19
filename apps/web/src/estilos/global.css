@@ -92,6 +92,27 @@
   --breakpoint-lg: 64rem;
 
   --default-transition-duration: 120ms;
+
+  --animate-crecer-barra: crecer-barra 600ms ease-out both;
+  --animate-crecer-columna: crecer-columna 600ms ease-out both;
+
+  @keyframes crecer-barra {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes crecer-columna {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
 }
 
 :root {

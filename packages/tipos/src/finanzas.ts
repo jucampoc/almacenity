@@ -237,3 +237,21 @@ export interface ReporteCartera {
   saldo: number;
   tramos: SaldoTramoCartera[];
 }
+
+export const LIMITE_REPORTE_PRODUCTOS = 20;
+
+export interface ProductoEntregado {
+  posicion: number;
+  producto: { codigo: string; nombre: string };
+  variante: { codigo: string | null; nombre: string } | null;
+  unidadesEntregadas: number;
+  ventasBrutas: number;
+}
+
+export interface ReporteProductos {
+  desde: string;
+  hasta: string;
+  limite: number;
+  total: number;
+  productos: ProductoEntregado[];
+}

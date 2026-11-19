@@ -1,5 +1,10 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import type { ReporteCartera, ReporteUtilidad, ReporteVentas } from '@almacenity/tipos';
+import type {
+  ReporteCartera,
+  ReporteProductos,
+  ReporteUtilidad,
+  ReporteVentas,
+} from '@almacenity/tipos';
 import { Permiso, PermisosTodos } from '../../comun/decoradores/permiso.decorator';
 import { ReporteVentasDto } from './dto/reporte-ventas.dto';
 import { ReportesService } from './reportes.service';
@@ -23,5 +28,10 @@ export class ReportesController {
   @Get('cartera')
   cartera(): Promise<ReporteCartera> {
     return this.servicio.cartera();
+  }
+
+  @Get('productos')
+  productos(@Query() filtro: ReporteVentasDto): Promise<ReporteProductos> {
+    return this.servicio.productos(filtro);
   }
 }

@@ -4,7 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { PERMISOS, type PerfilUsuario, type Permiso, type UsuarioSesion } from '@almacenity/tipos';
 import { listarCategoriasCatalogo } from '../api/catalogo';
-import { obtenerReporteUtilidad, obtenerReporteVentas } from '../api/reportes';
+import {
+  obtenerReporteProductos,
+  obtenerReporteUtilidad,
+  obtenerReporteVentas,
+} from '../api/reportes';
 import { crearSesion } from '../pruebas/sesion';
 import { ContextoSesion } from '../sesion/contexto';
 import {
@@ -34,7 +38,12 @@ vi.mock('../api/catalogo', async function (importarOriginal) {
 
 vi.mock('../api/reportes', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/reportes')>();
-  return { ...original, obtenerReporteVentas: vi.fn(), obtenerReporteUtilidad: vi.fn() };
+  return {
+    ...original,
+    obtenerReporteVentas: vi.fn(),
+    obtenerReporteUtilidad: vi.fn(),
+    obtenerReporteProductos: vi.fn(),
+  };
 });
 
 vi.mocked(listarCategoriasCatalogo).mockResolvedValue([crearCategoriaDePrueba(1, 'Aseo')]);
@@ -43,6 +52,7 @@ vi.mocked(obtenerProducto).mockResolvedValue(ESCOBA);
 vi.mocked(listarCategorias).mockResolvedValue([crearCategoriaDePrueba(1, 'Aseo')]);
 vi.mocked(listarProductos).mockResolvedValue([]);
 vi.mocked(obtenerReporteUtilidad).mockReturnValue(new Promise(function () {}));
+vi.mocked(obtenerReporteProductos).mockReturnValue(new Promise(function () {}));
 vi.mocked(obtenerReporteVentas).mockResolvedValue({
   desde: '2026-11-01',
   hasta: '2026-11-18',

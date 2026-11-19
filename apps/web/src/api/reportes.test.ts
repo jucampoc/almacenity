@@ -1,7 +1,12 @@
-import type { ReporteUtilidad, ReporteVentas } from '@almacenity/tipos';
+import type { ReporteProductos, ReporteUtilidad, ReporteVentas } from '@almacenity/tipos';
 import { clavesFinanzas } from './finanzas';
 import { ErrorApi, MENSAJE_SIN_CONEXION, mensajesDeError } from './cliente';
-import { clavesReportes, obtenerReporteUtilidad, obtenerReporteVentas } from './reportes';
+import {
+  clavesReportes,
+  obtenerReporteProductos,
+  obtenerReporteUtilidad,
+  obtenerReporteVentas,
+} from './reportes';
 
 const RUTA = '/api/reportes/ventas';
 const FILTRO = { desde: '2026-11-01', hasta: '2026-11-30' };
@@ -43,6 +48,30 @@ const UTILIDAD: ReporteUtilidad = {
       ventasNetas: -20000.1,
       costoVendido: 0,
       utilidadBruta: -20000.1,
+    },
+  ],
+};
+
+const RUTA_PRODUCTOS = '/api/reportes/productos';
+const PRODUCTOS: ReporteProductos = {
+  desde: '2026-11-01',
+  hasta: '2026-11-30',
+  limite: 20,
+  total: 2,
+  productos: [
+    {
+      posicion: 1,
+      producto: { codigo: 'CAM-1', nombre: 'Camiseta' },
+      variante: { codigo: 'CAM-1-R', nombre: 'Roja' },
+      unidadesEntregadas: 12,
+      ventasBrutas: 240000.5,
+    },
+    {
+      posicion: 2,
+      producto: { codigo: 'ESC-1', nombre: 'Escoba' },
+      variante: null,
+      unidadesEntregadas: 4,
+      ventasBrutas: 32000,
     },
   ],
 };
@@ -331,6 +360,77 @@ describe('api de reportes', function () {
         clavesReportes.reporteUtilidad({ desde: '2026-11-01', hasta: '2026-11-02' }),
       ).not.toEqual(clavesReportes.reporteUtilidad({ desde: '2026-11-02', hasta: '2026-11-01' }));
       expect(clavesReportes.reporteUtilidad({ ...FILTRO })).toEqual(clave);
+    });
+  });
+
+  describe('obtenerReporteProductos', function () {
+    beforeEach(function () {
+      fetchSimulado.mockImplementation(function () {
+        return Promise.resolve(crearRespuesta(PRODUCTOS));
+      });
+    });
+
+    it('consulta la ruta con GET, desde y hasta, y devuelve el ranking sin transformarlo', async function () {
+      const resultado = await obtenerReporteProductos(FILTRO);
+
+      expect(llamada().url).toBe(`${RUTA_PRODUCTOS}?desde=2026-11-01&hasta=2026-11-30`);
+      expect(llamada().opciones.method).toBe('GET');
+      expect(llamada().opciones.body).toBeUndefined();
+      expect(resultado).toEqual(PRODUCTOS);
+    });
+
+    it('codifica los valores y envía los vacíos para que la api los valide', async function () {
+      await obtenerReporteProductos({ desde: '', hasta: '2026-11-30&limite=99' });
+
+      const url = new URL(llamada().url, 'http://localhost');
+      expect([...url.searchParams.keys()]).toEqual(['desde', 'hasta']);
+      expect(url.searchParams.get('hasta')).toBe('2026-11-30&limite=99');
+    });
+
+    it.each([
+      [400, 'La fecha desde no puede ser posterior a la fecha hasta'],
+      [403, 'No tienes permiso para realizar esta acción'],
+      [500, 'Error del servidor'],
+    ])('propaga el error %s de la api con sus datos', async function (estado, mensaje) {
+      const cuerpo = { statusCode: estado, message: mensaje };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
+
+      const error = await obtenerReporteProductos(FILTRO).catch(function (fallo: unknown) {
+        return fallo;
+      });
+
+      expect(error).toBeInstanceOf(ErrorApi);
+      expect(error).toMatchObject({ estado, mensajes: [mensaje], datos: cuerpo });
+    });
+
+    it('sin conexión propaga el fallo de red', async function () {
+      const fallo = new TypeError('Failed to fetch');
+      fetchSimulado.mockRejectedValueOnce(fallo);
+
+      const error = await obtenerReporteProductos(FILTRO).catch(function (rechazo: unknown) {
+        return rechazo;
+      });
+
+      expect(error).toBe(fallo);
+      expect(mensajesDeError(error)).toEqual([MENSAJE_SIN_CONEXION]);
+    });
+  });
+
+  describe('claves del reporte de productos', function () {
+    it('cuelgan de reportes y productos con ambas fechas, separadas de ventas y utilidad', function () {
+      const clave = clavesReportes.reporteProductos(FILTRO);
+
+      expect(clavesReportes.productos).toEqual(['reportes', 'productos']);
+      expect(clave).toEqual(['reportes', 'productos', '2026-11-01', '2026-11-30']);
+      expect(clave.slice(0, 1)).toEqual(clavesReportes.todas);
+      expect(clave.slice(0, 2)).not.toEqual(clavesReportes.ventas);
+      expect(clave.slice(0, 2)).not.toEqual(clavesReportes.utilidad);
+      expect(clave).not.toEqual(
+        clavesReportes.reporteProductos({ ...FILTRO, hasta: '2026-11-29' }),
+      );
+      expect(
+        clavesReportes.reporteProductos({ desde: '2026-11-01', hasta: '2026-11-02' }),
+      ).not.toEqual(clavesReportes.reporteProductos({ desde: '2026-11-02', hasta: '2026-11-01' }));
     });
   });
 });
