@@ -125,7 +125,7 @@ function busqueda(enrutador: ReturnType<typeof renderizarComo>) {
 }
 
 function tarjeta(etiqueta: string) {
-  return screen.getByText(etiqueta, { selector: 'dt' }).closest('dl') as HTMLElement;
+  return screen.getByText(etiqueta, { selector: 'dt, dt span' }).closest('dl') as HTMLElement;
 }
 
 function panel(nombre: string) {
@@ -271,7 +271,7 @@ describe('PaginaReportes: secciones y resumen visual', function () {
     it('con costos.ver muestra facturación, utilidad bruta y margen como tarjetas destacadas', async function () {
       renderizarComo(DUENO, '/reportes');
 
-      await screen.findByText('Margen', { selector: 'dt' });
+      await screen.findByText('Margen', { selector: 'dt, dt span' });
       expect(normalizar(tarjeta('Facturación').textContent)).toBe(
         `Facturación${pesos(350000.5)}7 facturas`,
       );
@@ -476,7 +476,7 @@ describe('PaginaReportes: secciones y resumen visual', function () {
     it('las tarjetas se apilan en el celular y forman tres columnas desde pantallas pequeñas', async function () {
       renderizarComo(DUENO, '/reportes');
 
-      await screen.findByText('Margen', { selector: 'dt' });
+      await screen.findByText('Margen', { selector: 'dt, dt span' });
       const rejilla = tarjeta('Facturación').parentElement as HTMLElement;
       expect(rejilla).toHaveClass('grid', 'grid-cols-1', 'sm:grid-cols-3');
       expect(tarjeta('Facturación')).toHaveClass('border-primario');

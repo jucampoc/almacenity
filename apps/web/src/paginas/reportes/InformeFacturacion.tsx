@@ -1,10 +1,12 @@
 import type { FiltroReporteVentas, ReporteVentas } from '@almacenity/tipos';
+import { EtiquetaConAyuda } from '../../componentes/EtiquetaConAyuda';
 import { GraficaColumnas } from '../../componentes/graficas/GraficaColumnas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useReporteVentas } from './consultas';
 import { ControlesPaginacion } from './ControlesPaginacion';
 import { claveDeRango, columnasFacturacion } from './detalles';
 import { EstadoConsulta } from './EstadoConsulta';
+import { EXPLICACION_FACTURACION } from './explicaciones';
 import { describirCantidadFacturas, formatearDia } from './formato';
 import { describirDiasVisibles, filasDePagina, totalPaginas } from './paginacion';
 import { usePaginaDelRango } from './usePaginaDelRango';
@@ -28,7 +30,13 @@ function ResumenVentas({ reporte }: { reporte: ReporteVentas }) {
         data-serie="ventas"
         className="flex min-w-0 flex-col rounded-lg border border-borde border-l-4 border-l-primario bg-superficie px-3 py-2"
       >
-        <dt className="text-cuerpo-pequeno text-texto-suave">Total facturado</dt>
+        <dt className="text-cuerpo-pequeno text-texto-suave">
+          <EtiquetaConAyuda
+            etiqueta="Total facturado"
+            tema={EXPLICACION_FACTURACION.tema}
+            explicacion={EXPLICACION_FACTURACION.texto}
+          />
+        </dt>
         <dd className="text-titulo font-bold break-words text-texto tabular-nums">
           {formatearPesos(reporte.total)}
         </dd>

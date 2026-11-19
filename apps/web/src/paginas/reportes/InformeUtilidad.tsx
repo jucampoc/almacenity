@@ -5,8 +5,10 @@ import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearPesos } from '../../utilidades/formato';
 import { GraficaColumnas } from '../../componentes/graficas/GraficaColumnas';
+import { EtiquetaConAyuda } from '../../componentes/EtiquetaConAyuda';
 import { ControlesPaginacion } from './ControlesPaginacion';
 import { claveDeRango, columnasUtilidad } from './detalles';
+import { EXPLICACION_MARGEN, EXPLICACION_UTILIDAD_BRUTA, type Explicacion } from './explicaciones';
 import { describirLineasSinCosto, formatearDia, formatearMargen } from './formato';
 import { describirDiasVisibles, filasDePagina, totalPaginas } from './paginacion';
 import { usePaginaDelRango } from './usePaginaDelRango';
@@ -18,10 +20,26 @@ interface PropiedadesInforme {
 
 const COLUMNAS = ['Ventas brutas', 'Devoluciones', 'Ventas netas', 'Costo vendido', 'Utilidad'];
 
-function Cifra({ etiqueta, valor }: { etiqueta: string; valor: string }) {
+interface PropiedadesCifra {
+  etiqueta: string;
+  valor: string;
+  explicacion?: Explicacion;
+}
+
+function Cifra({ etiqueta, valor, explicacion }: PropiedadesCifra) {
   return (
     <div className="flex min-w-0 flex-col rounded-lg border border-borde bg-superficie px-3 py-2">
-      <dt className="text-cuerpo-pequeno text-texto-suave">{etiqueta}</dt>
+      <dt className="text-cuerpo-pequeno text-texto-suave">
+        {explicacion ? (
+          <EtiquetaConAyuda
+            etiqueta={etiqueta}
+            tema={explicacion.tema}
+            explicacion={explicacion.texto}
+          />
+        ) : (
+          etiqueta
+        )}
+      </dt>
       <dd className="text-precio font-bold break-words text-texto tabular-nums">{valor}</dd>
     </div>
   );
@@ -53,8 +71,16 @@ function ResumenUtilidad({ reporte, rango, pagina, alCambiarPagina }: Propiedade
         <Cifra etiqueta="Devoluciones" valor={formatearPesos(reporte.creditosAprobados)} />
         <Cifra etiqueta="Ventas netas" valor={formatearPesos(reporte.ventasNetas)} />
         <Cifra etiqueta="Costo vendido" valor={formatearPesos(reporte.costoVendido)} />
-        <Cifra etiqueta="Utilidad bruta" valor={formatearPesos(reporte.utilidadBruta)} />
-        <Cifra etiqueta="Margen" valor={formatearMargen(reporte.margen)} />
+        <Cifra
+          etiqueta="Utilidad bruta"
+          valor={formatearPesos(reporte.utilidadBruta)}
+          explicacion={EXPLICACION_UTILIDAD_BRUTA}
+        />
+        <Cifra
+          etiqueta="Margen"
+          valor={formatearMargen(reporte.margen)}
+          explicacion={EXPLICACION_MARGEN}
+        />
       </dl>
       <GraficaColumnas
         key={rango}

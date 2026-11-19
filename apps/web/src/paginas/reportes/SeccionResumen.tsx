@@ -7,6 +7,11 @@ import { formatearPesos } from '../../utilidades/formato';
 import { useReporteProductos, useReporteUtilidad, useReporteVentas } from './consultas';
 import { describirCantidadFacturas, formatearMargen } from './formato';
 import { barrasComposicion, barrasProductos, claveDeRango, columnasFacturacion } from './detalles';
+import {
+  EXPLICACION_FACTURACION,
+  EXPLICACION_MARGEN,
+  EXPLICACION_UTILIDAD_BRUTA,
+} from './explicaciones';
 import { PanelConsulta } from './PanelConsulta';
 import { TarjetaMetrica } from './TarjetaMetrica';
 
@@ -55,6 +60,7 @@ export function SeccionResumen({ filtro, habilitado }: PropiedadesSeccionResumen
                 return (
                   <TarjetaMetrica
                     etiqueta="Facturación"
+                    explicacion={EXPLICACION_FACTURACION}
                     valor={formatearPesos(reporte.total)}
                     detalle={describirCantidadFacturas(reporte.cantidad)}
                     serie="ventas"
@@ -76,12 +82,14 @@ export function SeccionResumen({ filtro, habilitado }: PropiedadesSeccionResumen
                     <>
                       <TarjetaMetrica
                         etiqueta="Utilidad bruta"
+                        explicacion={EXPLICACION_UTILIDAD_BRUTA}
                         valor={formatearPesos(reporte.utilidadBruta)}
                         detalle={`Ventas netas ${formatearPesos(reporte.ventasNetas)}`}
                         serie={reporte.utilidadBruta < 0 ? 'perdida' : 'utilidad'}
                       />
                       <TarjetaMetrica
                         etiqueta="Margen"
+                        explicacion={EXPLICACION_MARGEN}
                         valor={formatearMargen(reporte.margen)}
                         detalle="Utilidad bruta sobre ventas netas"
                         serie={reporte.utilidadBruta < 0 ? 'perdida' : 'utilidad'}
