@@ -11,6 +11,7 @@ import {
   listarCategorias,
 } from '../../api/inventario';
 import { AvisoExito } from '../../componentes/AvisoExito';
+import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { MiniaturaProducto } from '../../componentes/MiniaturaProducto';
@@ -27,6 +28,7 @@ import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 
 const RUTA_ENTRADA = '/movimientos?tipo=entrada';
 const MENSAJE_MINIMO_INVALIDO = 'Escribe un número entero mayor o igual a 0';
+const ALERTAS_POR_PAGINA = 10;
 
 function leerCategoria(valor: string | null): number | undefined {
   const numero = Number(valor);
@@ -149,7 +151,7 @@ function TarjetaAlerta({ alerta, alReponer, alActualizarMinimo }: PropiedadesTar
   return (
     <li
       aria-label={nombre}
-      className="flex flex-col gap-3 rounded-lg bg-superficie p-4 border border-borde"
+      className="flex h-full min-w-0 flex-col gap-3 rounded-lg bg-superficie p-4 border border-borde"
     >
       <div className="flex items-start gap-3">
         <MiniaturaProducto
@@ -157,8 +159,8 @@ function TarjetaAlerta({ alerta, alReponer, alActualizarMinimo }: PropiedadesTar
           nombre={alerta.producto.nombre}
           tamano="mediana"
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="font-semibold text-texto">{alerta.producto.nombre}</span>
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+          <span className="font-semibold break-words text-texto">{alerta.producto.nombre}</span>
           {alerta.variante && (
             <span className="text-cuerpo-pequeno text-texto">{alerta.variante}</span>
           )}
@@ -168,17 +170,17 @@ function TarjetaAlerta({ alerta, alReponer, alActualizarMinimo }: PropiedadesTar
               ? `${alerta.producto.ubicacion.cuarto} · ${alerta.producto.ubicacion.caja}`
               : 'Sin ubicación'}
           </span>
+          {alerta.agotado ? (
+            <Etiqueta variante="peligro" icono={PackageX}>
+              {' '}
+              Agotado{' '}
+            </Etiqueta>
+          ) : (
+            <Etiqueta variante="advertencia" icono={TriangleAlert}>
+              Bajo mínimo
+            </Etiqueta>
+          )}
         </div>
-        {alerta.agotado ? (
-          <Etiqueta variante="peligro" icono={PackageX}>
-            {' '}
-            Agotado{' '}
-          </Etiqueta>
-        ) : (
-          <Etiqueta variante="advertencia" icono={TriangleAlert}>
-            Bajo mínimo
-          </Etiqueta>
-        )}
       </div>
 
       <div className="flex flex-col gap-1">
@@ -211,41 +213,43 @@ function TarjetaAlerta({ alerta, alReponer, alActualizarMinimo }: PropiedadesTar
         </span>
       </div>
 
-      {editando ? (
-        <EditarMinimo
-          alerta={alerta}
-          alGuardar={function () {
-            asignarEditando(false);
-            alActualizarMinimo();
-          }}
-          alCancelar={function () {
-            asignarEditando(false);
-          }}
-        />
-      ) : (
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={function () {
-              alReponer([alerta]);
+      <div className="mt-auto">
+        {editando ? (
+          <EditarMinimo
+            alerta={alerta}
+            alGuardar={function () {
+              asignarEditando(false);
+              alActualizarMinimo();
             }}
-            aria-label={`Reponer ${nombre}`}
-            className={`${CLASES_BOTON_PRINCIPAL} flex-1 py-2 text-cuerpo-pequeno`}
-          >
-            Reponer
-          </button>
-          <button
-            type="button"
-            onClick={function () {
-              asignarEditando(true);
+            alCancelar={function () {
+              asignarEditando(false);
             }}
-            aria-label={`Editar mínimo de ${nombre}`}
-            className={`${CLASES_BOTON_SECUNDARIO} flex-1 py-2 text-cuerpo-pequeno`}
-          >
-            Editar mínimo
-          </button>
-        </div>
-      )}
+          />
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={function () {
+                alReponer([alerta]);
+              }}
+              aria-label={`Reponer ${nombre}`}
+              className={`${CLASES_BOTON_PRINCIPAL} flex-1 py-2 text-cuerpo-pequeno`}
+            >
+              Reponer
+            </button>
+            <button
+              type="button"
+              onClick={function () {
+                asignarEditando(true);
+              }}
+              aria-label={`Editar mínimo de ${nombre}`}
+              className={`${CLASES_BOTON_SECUNDARIO} flex-1 py-2 text-cuerpo-pequeno`}
+            >
+              Editar mínimo
+            </button>
+          </div>
+        )}
+      </div>
     </li>
   );
 }
@@ -263,6 +267,14 @@ export function PaginaAlertas() {
   }
   if (categoriaId !== undefined) {
     filtro.categoriaId = categoriaId;
+  }
+
+  const claveFiltro = `${busqueda}|${categoriaId ?? ''}`;
+  const [paginacion, asignarPaginacion] = useState({ clave: claveFiltro, pagina: 1 });
+  const paginaPedida = paginacion.clave === claveFiltro ? paginacion.pagina : 1;
+
+  function cambiarPagina(pagina: number) {
+    asignarPaginacion({ clave: claveFiltro, pagina });
   }
 
   const categorias = useQuery({ queryKey: clavesInventario.categorias, queryFn: listarCategorias });
@@ -313,26 +325,43 @@ export function PaginaAlertas() {
       </div>
     );
   } else {
+    const totalPaginas = Math.ceil(alertas.length / ALERTAS_POR_PAGINA);
+    const pagina = Math.min(paginaPedida, totalPaginas);
+    const inicio = (pagina - 1) * ALERTAS_POR_PAGINA;
+    const visibles = alertas.slice(inicio, inicio + ALERTAS_POR_PAGINA);
     contenido = (
-      <ul aria-label="Alertas de stock" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {alertas.map(function (alerta) {
-          return (
-            <TarjetaAlerta
-              key={alerta.varianteId}
-              alerta={alerta}
-              alReponer={reponer}
-              alActualizarMinimo={function () {
-                asignarAviso('Mínimo actualizado');
-              }}
-            />
-          );
-        })}
-      </ul>
+      <>
+        <ul
+          aria-label="Alertas de stock"
+          className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3"
+        >
+          {visibles.map(function (alerta) {
+            return (
+              <TarjetaAlerta
+                key={alerta.varianteId}
+                alerta={alerta}
+                alReponer={reponer}
+                alActualizarMinimo={function () {
+                  asignarAviso('Mínimo actualizado');
+                }}
+              />
+            );
+          })}
+        </ul>
+        {totalPaginas > 1 && (
+          <ControlesPaginacion
+            etiqueta="Páginas de alertas"
+            pagina={pagina}
+            total={totalPaginas}
+            alCambiar={cambiarPagina}
+          />
+        )}
+      </>
     );
   }
 
   return (
-    <div className="flex max-w-6xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-titulo font-bold text-texto">Alertas de stock</h1>
