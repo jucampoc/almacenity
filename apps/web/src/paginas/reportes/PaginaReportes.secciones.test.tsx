@@ -492,6 +492,24 @@ describe('PaginaReportes: secciones y resumen visual', function () {
       await screen.findByRole('heading', { level: 2, name: 'Resumen del período' });
       expect(within(nav()).getByRole('list')).toHaveClass('overflow-x-auto');
     });
+
+    it('las pestañas no usan márgenes negativos que desborden verticalmente la lista desplazable', async function () {
+      renderizarComo(DUENO, '/reportes');
+
+      await screen.findByRole('heading', { level: 2, name: 'Resumen del período' });
+      const lista = within(nav()).getByRole('list');
+      expect(lista).not.toHaveClass('border-b');
+      for (const elemento of [
+        ...lista.querySelectorAll('li'),
+        ...within(lista).getAllByRole('link'),
+      ]) {
+        expect(
+          [...elemento.classList].filter(function (clase) {
+            return /^-m[trblxy]?-/.test(clase);
+          }),
+        ).toEqual([]);
+      }
+    });
   });
 
   describe('sección Productos', function () {

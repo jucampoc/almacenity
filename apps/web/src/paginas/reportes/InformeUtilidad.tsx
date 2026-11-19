@@ -18,9 +18,9 @@ const COLUMNAS = ['Ventas brutas', 'Devoluciones', 'Ventas netas', 'Costo vendid
 
 function Cifra({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-borde bg-superficie p-4">
+    <div className="flex min-w-0 flex-col rounded-lg border border-borde bg-superficie px-3 py-2">
       <dt className="text-cuerpo-pequeno text-texto-suave">{etiqueta}</dt>
-      <dd className="text-precio font-bold text-texto tabular-nums">{valor}</dd>
+      <dd className="text-precio font-bold break-words text-texto tabular-nums">{valor}</dd>
     </div>
   );
 }
@@ -45,7 +45,7 @@ function ResumenUtilidad({ reporte, pagina, alCambiarPagina }: PropiedadesResume
           {describirLineasSinCosto(reporte.lineasSinCosto)}
         </p>
       )}
-      <dl aria-label="Resumen de utilidad" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <dl aria-label="Resumen de utilidad" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Cifra etiqueta="Ventas brutas" valor={formatearPesos(reporte.ventasBrutas)} />
         <Cifra etiqueta="Devoluciones" valor={formatearPesos(reporte.creditosAprobados)} />
         <Cifra etiqueta="Ventas netas" valor={formatearPesos(reporte.ventasNetas)} />
@@ -55,17 +55,17 @@ function ResumenUtilidad({ reporte, pagina, alCambiarPagina }: PropiedadesResume
       </dl>
       <div className="overflow-x-auto">
         <table className="w-full rounded-lg border border-borde bg-superficie text-left text-cuerpo-pequeno">
-          <caption className="pb-2 text-left text-cuerpo-destacado font-semibold text-texto">
+          <caption className="pb-1 text-left text-cuerpo font-semibold text-texto">
             Utilidad por día
           </caption>
           <thead className="bg-fondo text-texto-suave">
             <tr>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-3 py-2 font-medium">
                 Día
               </th>
               {COLUMNAS.map(function (columna) {
                 return (
-                  <th key={columna} scope="col" className="px-4 py-3 text-right font-medium">
+                  <th key={columna} scope="col" className="px-3 py-2 text-right font-medium">
                     {columna}
                   </th>
                 );
@@ -76,7 +76,7 @@ function ResumenUtilidad({ reporte, pagina, alCambiarPagina }: PropiedadesResume
             {filas.map(function (dia) {
               return (
                 <tr key={dia.fecha} className="border-t border-borde">
-                  <th scope="row" className="px-4 py-3 font-normal whitespace-nowrap text-texto">
+                  <th scope="row" className="px-3 py-2 font-normal whitespace-nowrap text-texto">
                     <time dateTime={dia.fecha}>{formatearDia(dia.fecha)}</time>
                   </th>
                   {[
@@ -89,7 +89,7 @@ function ResumenUtilidad({ reporte, pagina, alCambiarPagina }: PropiedadesResume
                     return (
                       <td
                         key={COLUMNAS[indice]}
-                        className="px-4 py-3 text-right whitespace-nowrap text-texto tabular-nums"
+                        className="px-3 py-2 text-right whitespace-nowrap text-texto tabular-nums"
                       >
                         {formatearPesos(valor)}
                       </td>
@@ -101,17 +101,19 @@ function ResumenUtilidad({ reporte, pagina, alCambiarPagina }: PropiedadesResume
           </tbody>
         </table>
       </div>
-      <p className="text-cuerpo-pequeno text-texto-suave">
-        {`${describirDiasVisibles(actual, filas.length, reporte.dias.length)} con entregas o devoluciones`}
-      </p>
-      {paginas > 1 && (
-        <ControlesPaginacion
-          etiqueta="Páginas de utilidad por día"
-          pagina={actual}
-          total={paginas}
-          alCambiar={alCambiarPagina}
-        />
-      )}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          {`${describirDiasVisibles(actual, filas.length, reporte.dias.length)} con entregas o devoluciones`}
+        </p>
+        {paginas > 1 && (
+          <ControlesPaginacion
+            etiqueta="Páginas de utilidad por día"
+            pagina={actual}
+            total={paginas}
+            alCambiar={alCambiarPagina}
+          />
+        )}
+      </div>
     </>
   );
 }
@@ -153,14 +155,16 @@ export function InformeUtilidad({ filtro, habilitado }: PropiedadesInforme) {
   }
 
   return (
-    <section aria-labelledby="titulo-utilidad" className="flex flex-col gap-4">
-      <h2 id="titulo-utilidad" className="text-subtitulo font-semibold text-texto">
-        Utilidad bruta
-      </h2>
-      <p className="text-cuerpo-pequeno text-texto-suave">
-        Pedidos entregados en el período, por fecha de entrega. Las devoluciones se descuentan en la
-        fecha en que se aprobaron y su costo no se recupera.
-      </p>
+    <section aria-labelledby="titulo-utilidad" className="flex flex-col gap-3">
+      <div className="flex flex-col">
+        <h2 id="titulo-utilidad" className="text-subtitulo font-semibold text-texto">
+          Utilidad bruta
+        </h2>
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          Pedidos entregados en el período, por fecha de entrega. Las devoluciones se descuentan en
+          la fecha en que se aprobaron y su costo no se recupera.
+        </p>
+      </div>
       {contenido}
     </section>
   );

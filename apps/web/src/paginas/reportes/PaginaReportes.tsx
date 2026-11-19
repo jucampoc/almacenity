@@ -31,7 +31,7 @@ function NavegacionReportes({ actual }: { actual: SeccionReportes }) {
   const { search } = useLocation();
   return (
     <nav aria-label="Secciones de reportes">
-      <ul className="flex gap-2 overflow-x-auto border-b border-borde">
+      <ul className="flex gap-2 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-borde)]">
         {NAVEGACION.map(function (entrada) {
           const activa = entrada.seccion === actual;
           return (
@@ -39,7 +39,7 @@ function NavegacionReportes({ actual }: { actual: SeccionReportes }) {
               <Link
                 to={{ pathname: entrada.ruta, search }}
                 aria-current={activa ? 'page' : undefined}
-                className={`-mb-px flex min-h-12 items-center border-b-2 px-4 text-cuerpo ${
+                className={`flex min-h-12 items-center border-b-2 px-4 text-cuerpo whitespace-nowrap ${
                   activa
                     ? 'border-primario font-semibold text-primario'
                     : 'border-transparent text-texto-suave hover:text-texto'

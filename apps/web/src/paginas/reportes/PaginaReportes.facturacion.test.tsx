@@ -310,6 +310,22 @@ describe('PaginaReportes: vista compacta de facturación', function () {
       });
     });
 
+    it('agrupa resumen y gráfica en una columna y pone los días visibles junto a los controles', async function () {
+      ventasSimulado.mockResolvedValue(crearReporte(crearDias(12)));
+      abrir();
+
+      await screen.findByRole('table', { name: 'Subtotales por día' });
+      const resumen = screen.getByLabelText('Resumen del período');
+      const figura = within(seccion()).getByRole('figure', { name: 'Facturación por día' });
+      expect(resumen.parentElement).toBe(figura.parentElement);
+      const rejilla = resumen.parentElement?.parentElement as HTMLElement;
+      expect(rejilla).toHaveClass('grid', 'grid-cols-1', 'lg:grid-cols-2');
+      expect(rejilla).toContainElement(tabla());
+      const pie = (paginacion() as HTMLElement).parentElement as HTMLElement;
+      expect(pie).toHaveTextContent('Días 1 a 10 de 12 con facturas');
+      expect(pie).toHaveClass('flex-col', 'sm:flex-row');
+    });
+
     it('la tabla queda en un contenedor desplazable, enfocable y con nombre propio', async function () {
       abrir();
 

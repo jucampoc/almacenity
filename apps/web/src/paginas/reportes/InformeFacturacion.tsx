@@ -51,7 +51,7 @@ function TablaSubtotales({ reporte, pagina, alCambiarPagina }: PropiedadesTabla)
   const actual = Math.min(pagina, paginas);
   const filas = filasDePagina(reporte.dias, actual);
   return (
-    <div className="flex flex-col gap-2 sm:max-w-xl">
+    <div className="flex min-w-0 flex-col gap-2">
       <div
         role="region"
         aria-label="Subtotales por día, desplazable"
@@ -92,17 +92,19 @@ function TablaSubtotales({ reporte, pagina, alCambiarPagina }: PropiedadesTabla)
           </tbody>
         </table>
       </div>
-      <p className="text-cuerpo-pequeno text-texto-suave">
-        {`${describirDiasVisibles(actual, filas.length, reporte.dias.length)} con facturas`}
-      </p>
-      {paginas > 1 && (
-        <ControlesPaginacion
-          etiqueta="Páginas de subtotales por día"
-          pagina={actual}
-          total={paginas}
-          alCambiar={alCambiarPagina}
-        />
-      )}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          {`${describirDiasVisibles(actual, filas.length, reporte.dias.length)} con facturas`}
+        </p>
+        {paginas > 1 && (
+          <ControlesPaginacion
+            etiqueta="Páginas de subtotales por día"
+            pagina={actual}
+            total={paginas}
+            alCambiar={alCambiarPagina}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -130,9 +132,9 @@ export function InformeFacturacion({ filtro, habilitado }: PropiedadesInforme) {
       >
         {function (reporte) {
           return (
-            <>
-              <ResumenVentas reporte={reporte} />
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
+              <div className="flex min-w-0 flex-col gap-3">
+                <ResumenVentas reporte={reporte} />
                 <GraficaColumnas
                   compacta
                   titulo="Facturación por día"
@@ -148,13 +150,9 @@ export function InformeFacturacion({ filtro, habilitado }: PropiedadesInforme) {
                     };
                   })}
                 />
-                <TablaSubtotales
-                  reporte={reporte}
-                  pagina={pagina}
-                  alCambiarPagina={cambiarPagina}
-                />
               </div>
-            </>
+              <TablaSubtotales reporte={reporte} pagina={pagina} alCambiarPagina={cambiarPagina} />
+            </div>
           );
         }}
       </EstadoConsulta>
