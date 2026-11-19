@@ -71,8 +71,26 @@ export function datosSuscripcion(suscripcion: PushSubscription): SolicitudGuarda
   };
 }
 
+export const ESPERA_TRABAJADOR_MS = 5000;
+
 async function registroActual(): Promise<ServiceWorkerRegistration | undefined> {
   return navigator.serviceWorker.getRegistration();
+}
+
+async function registroListo(): Promise<ServiceWorkerRegistration | undefined> {
+  const registro = await registroActual();
+  if (registro?.active) {
+    return registro;
+  }
+  let temporizador: number | undefined;
+  const limite = new Promise<undefined>(function (resolver) {
+    temporizador = window.setTimeout(resolver, ESPERA_TRABAJADOR_MS);
+  });
+  try {
+    return await Promise.race([navigator.serviceWorker.ready, limite]);
+  } finally {
+    window.clearTimeout(temporizador);
+  }
 }
 
 async function suscripcionActual(): Promise<PushSubscription | null> {
@@ -87,7 +105,7 @@ export async function consultarEstadoPush(): Promise<EstadoPush> {
   if (Notification.permission === 'denied') {
     return 'bloqueado';
   }
-  const registro = await registroActual();
+  const registro = await registroListo();
   if (!registro) {
     return 'sin-trabajador';
   }
@@ -115,7 +133,7 @@ export async function activarPush(): Promise<ResultadoActivacion> {
   if (permiso !== 'granted') {
     return 'sin-permiso';
   }
-  const registro = await registroActual();
+  const registro = await registroListo();
   if (!registro) {
     throw new ErrorPush(MENSAJE_SIN_TRABAJADOR);
   }

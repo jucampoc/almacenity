@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../api/cliente';
 import {
@@ -8,7 +8,7 @@ import {
   obtenerConfiguracionPush,
 } from '../api/notificaciones';
 import { AjustesNotificaciones } from './AjustesNotificaciones';
-import { claveAplicacion, retirarPushDelDispositivo } from './push';
+import { claveAplicacion, ESPERA_TRABAJADOR_MS, retirarPushDelDispositivo } from './push';
 import { TEXTOS_ESTADO_PUSH } from './textosPush';
 import { MENSAJE_FALLO_ACTIVACION, MENSAJE_SIN_PERMISO_PUSH } from './usePush';
 
@@ -79,12 +79,15 @@ function instalar(entorno: Entorno = {}) {
   pushManager.getSubscription.mockResolvedValue(entorno.suscripcion ?? null);
   vi.stubGlobal('Notification', notificacion);
   vi.stubGlobal('PushManager', function () {});
+  const registro = { active: {}, pushManager };
   Object.defineProperty(navigator, 'serviceWorker', {
     configurable: true,
     value: {
       getRegistration: vi
         .fn()
-        .mockResolvedValue(entorno.conTrabajador === false ? undefined : { pushManager }),
+        .mockResolvedValue(entorno.conTrabajador === false ? undefined : registro),
+      ready:
+        entorno.conTrabajador === false ? new Promise(function () {}) : Promise.resolve(registro),
     },
   });
 }
@@ -139,11 +142,66 @@ describe('AjustesNotificaciones', function () {
       expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 
-    it('sin service worker activo pide recargar', async function () {
-      instalar({ conTrabajador: false });
+    it('si el service worker no queda activo a tiempo, pide recargar', async function () {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        instalar({ conTrabajador: false });
+        render(<AjustesNotificaciones />);
+        await act(async function () {
+          await vi.advanceTimersByTimeAsync(ESPERA_TRABAJADOR_MS - 1);
+        });
+        expect(screen.getByText(TEXTOS_ESTADO_PUSH.cargando)).toBeInTheDocument();
+
+        await act(async function () {
+          await vi.advanceTimersByTimeAsync(1);
+        });
+
+        expect(screen.getByText(TEXTOS_ESTADO_PUSH['sin-trabajador'])).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('espera a que el service worker recién registrado quede activo, como en desarrollo', async function () {
+      instalar();
+      let activar: (valor: unknown) => void = function () {};
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: {
+          getRegistration: vi.fn().mockResolvedValue(undefined),
+          ready: new Promise(function (resolver) {
+            activar = resolver;
+          }),
+        },
+      });
+      render(<AjustesNotificaciones />);
+      expect(screen.getByText(TEXTOS_ESTADO_PUSH.cargando)).toBeInTheDocument();
+
+      act(function () {
+        activar({ active: {}, pushManager });
+      });
+
+      expect(
+        await screen.findByRole('button', { name: 'Activar notificaciones' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(TEXTOS_ESTADO_PUSH['sin-trabajador'])).not.toBeInTheDocument();
+    });
+
+    it('un registro que todavía se instala también espera a quedar activo', async function () {
+      instalar();
+      const instalando = { active: null, pushManager };
+      Object.defineProperty(navigator, 'serviceWorker', {
+        configurable: true,
+        value: {
+          getRegistration: vi.fn().mockResolvedValue(instalando),
+          ready: Promise.resolve({ active: {}, pushManager }),
+        },
+      });
       render(<AjustesNotificaciones />);
 
-      expect(await screen.findByText(TEXTOS_ESTADO_PUSH['sin-trabajador'])).toBeInTheDocument();
+      expect(
+        await screen.findByRole('button', { name: 'Activar notificaciones' }),
+      ).toBeInTheDocument();
     });
 
     it('sin claves en el servidor lo indica', async function () {
