@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { TRAMOS_CARTERA } from '@almacenity/tipos';
 import type {
   FiltroReporteVentas,
+  ReporteCartera,
   ReporteUtilidad,
   ReporteVentas,
   UtilidadDelDia,
 } from '@almacenity/tipos';
+import { fechaEnZona } from '../../comun/fechas/zona-horaria';
 import { Prisma } from '../../generated/prisma/client';
 import { rangoFechas } from '../../inventario/movimientos/historial';
 import { ReportesRepository } from './reportes.repository';
@@ -108,5 +111,26 @@ export class ReportesService {
         return aUtilidadDelDia(fecha, dias.get(fecha) as AcumuladoDia);
       }),
     };
+  }
+
+  async cartera(): Promise<ReporteCartera> {
+    const fechaCorte = fechaEnZona(new Date());
+    const filas = await this.repositorio.carteraPorTramo(fechaCorte);
+    const porTramo = new Map(
+      filas.map(function (fila) {
+        return [fila.tramo, fila] as const;
+      }),
+    );
+    let cantidad = 0;
+    let saldo = new Prisma.Decimal(0);
+    const tramos = TRAMOS_CARTERA.map(function (tramo) {
+      const fila = porTramo.get(tramo);
+      const cantidadTramo = fila ? fila.cantidad : 0;
+      const saldoTramo = fila ? fila.saldo : new Prisma.Decimal(0);
+      cantidad += cantidadTramo;
+      saldo = saldo.plus(saldoTramo);
+      return { tramo, cantidad: cantidadTramo, saldo: saldoTramo.toNumber() };
+    });
+    return { fechaCorte, cantidad, saldo: saldo.toNumber(), tramos };
   }
 }

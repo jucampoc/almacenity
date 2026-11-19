@@ -213,3 +213,27 @@ export interface ReporteUtilidad {
   lineasSinCosto: number;
   dias: UtilidadDelDia[];
 }
+
+export const TRAMOS_CARTERA = [
+  'sin_vencimiento',
+  'por_vencer',
+  'vencida_1_30',
+  'vencida_31_60',
+  'vencida_61_90',
+  'vencida_mas_90',
+] as const;
+
+export type TramoCartera = (typeof TRAMOS_CARTERA)[number];
+
+export interface SaldoTramoCartera {
+  tramo: TramoCartera;
+  cantidad: number;
+  saldo: number;
+}
+
+export interface ReporteCartera {
+  fechaCorte: string;
+  cantidad: number;
+  saldo: number;
+  tramos: SaldoTramoCartera[];
+}

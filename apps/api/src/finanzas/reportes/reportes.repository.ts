@@ -21,6 +21,12 @@ export interface FilaCreditosDelDia {
   creditos: Prisma.Decimal;
 }
 
+export interface FilaTramoCartera {
+  tramo: string;
+  cantidad: number;
+  saldo: Prisma.Decimal;
+}
+
 @Injectable()
 export class ReportesRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -83,6 +89,31 @@ export class ReportesRepository {
       ORDER BY 1`;
     return filas.map(function (fila) {
       return { fecha: fila.fecha, creditos: new Prisma.Decimal(fila.creditos) };
+    });
+  }
+
+  async carteraPorTramo(fechaCorte: string): Promise<FilaTramoCartera[]> {
+    const filas = await this.prisma.$queryRaw<FilaTramoCartera[]>`
+      SELECT CASE
+               WHEN dias IS NULL THEN 'sin_vencimiento'
+               WHEN dias <= 0 THEN 'por_vencer'
+               WHEN dias <= 30 THEN 'vencida_1_30'
+               WHEN dias <= 60 THEN 'vencida_31_60'
+               WHEN dias <= 90 THEN 'vencida_61_90'
+               ELSE 'vencida_mas_90'
+             END AS tramo,
+             count(*)::int AS cantidad,
+             sum(saldo) AS saldo
+      FROM (
+        SELECT saldo,
+               ${fechaCorte}::date - (fecha_vencimiento AT TIME ZONE ${ZONA_HORARIA})::date AS dias
+        FROM facturas
+        WHERE estado <> 'anulada'
+          AND saldo > 0
+      ) AS facturas_con_saldo
+      GROUP BY 1`;
+    return filas.map(function (fila) {
+      return { tramo: fila.tramo, cantidad: fila.cantidad, saldo: new Prisma.Decimal(fila.saldo) };
     });
   }
 }
