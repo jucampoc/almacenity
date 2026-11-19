@@ -28,13 +28,15 @@ Bodega con cientos de productos, entre 20 y 30 clientes y de 30 a 60 pedidos al 
 | Rol | Permisos |
 |---|---|
 | `desarrollador` | Acceso técnico total: todos los permisos siempre, irrevocables. Único que administra permisos y usuarios desarrolladores |
-| `dueno` | Información del negocio: reportes, auditoría, usuarios, pedidos (con editar, cancelar y facturar), facturas, productos, alertas, historial de movimientos y costos |
-| `encargada` | Productos, fotos, entradas de mercancía, pedidos, facturas, alertas de stock, aprobar devoluciones |
+| `dueno` | Información del negocio: reportes, auditoría, usuarios, pedidos (con editar, cancelar y facturar), facturas, productos, alertas, historial de movimientos y costos, y administración de cuartos y cajas (sin asignar ubicaciones a productos) |
+| `encargada` | Productos, fotos, entradas de mercancía, pedidos, facturas, alertas de stock, aprobar devoluciones, asignar ubicaciones y administrar cuartos y cajas |
 | `empacador` | Asignar ubicación (cuarto y caja) a los productos, ver pedidos por empacar y marcarlos como empacados |
 | `distribuidor` | Compartir catálogo, crear pedidos de clientes, marcar entregas, registrar cobros |
 | `cliente` | Ver catálogo con stock disponible y hacer pedidos |
 
 La autorización es por permisos, no por roles fijos. Cada rol trae permisos por defecto (`PERMISOS_POR_ROL` en `packages/tipos/src/permisos.ts`); el desarrollador puede conceder o quitar permisos a un usuario concreto (tabla `usuario_permisos`). Permisos efectivos = los del rol + concedidos − quitados. Los permisos personales del cliente (`mis_pedidos.*`) y `permisos.administrar` son exclusivos y no se conceden a otros roles. La api usa `@Permiso('codigo')` y `PermisosGuard`; los permisos se leen de la base en cada petición, así que un cambio aplica de inmediato.
+
+Ubicaciones usa dos permisos distintos: `ubicaciones.gestionar` ("Asignar ubicaciones", encargada y empacador por defecto) es el trabajo diario de asignar o quitar la ubicación de un producto; `ubicaciones.administrar` ("Crear y editar ubicaciones y cuartos", dueño y encargada por defecto) permite crear y renombrar cuartos y crear y editar cajas. El desarrollador tiene ambos por tener todos los permisos. El empacador no tiene `ubicaciones.administrar`.
 
 Empacadores y organizadores son el mismo rol. Los distribuidores son empleados y no ganan comisión.
 
@@ -151,7 +153,7 @@ El service worker nunca guarda en caché respuestas de /api.
 - Íconos: solo Lucide, con los tamaños de `TAMANO_ICONO` (16, 20, 24, 48), siempre junto a texto visible o con `aria-label`. Sin emojis. Cada concepto tiene un ícono fijo (tabla de Iconografía del design system); cada sección de `secciones.ts` define el suyo.
 - Logo: `public/logo-completo.webp` en inicio de sesión y registro; `public/icono.png` es la fuente del favicon y los íconos de la PWA (`npm run generar-iconos -w @almacenity/web`).
 
-## 6. Modelo de datos (17 tablas)
+## 6. Modelo de datos (18 tablas)
 
 Todas las tablas llevan `creado_en` y `actualizado_en`.
 
@@ -164,7 +166,8 @@ Todas las tablas llevan `creado_en` y `actualizado_en`.
 ### Inventario
 
 - `categorias`: id, nombre; índice único sobre `lower(nombre)` (SQL manual, Prisma no lo representa ni lo detecta como diferencia)
-- `ubicaciones`: id, cuarto, caja
+- `cuartos`: id, nombre (único exacto, `cuartos_nombre_key`)
+- `ubicaciones`: id, cuarto (FK a `cuartos.nombre`), caja; único exacto por (cuarto, caja). Cada ubicación es una caja dentro de un cuarto
 - `productos`: id, codigo, nombre, descripcion, categoria_id (FK), ubicacion_id (FK), maneja_variantes, activo
 - `variantes`: id, producto_id (FK), nombre, codigo, stock_actual, stock_reservado, stock_minimo, costo_promedio, activo
 - `producto_fotos`: id, producto_id (FK), variante_id (FK, opcional), url, url_miniatura, principal
@@ -199,6 +202,7 @@ Todas las tablas llevan `creado_en` y `actualizado_en`.
 11. Las restricciones CHECK de integridad viven en la migración inicial (`apps/api/prisma/migrations`); toda migración futura que toque esas columnas debe conservarlas.
 12. `origen` [persona | bot] (principio 6) existe en `precios`, `movimientos_inventario`, `pedidos`, `pagos` y `devoluciones`, con `persona` por defecto.
 13. Todas las fechas son `timestamptz`. Las fechas "AAAA-MM-DD" que escribe el usuario se interpretan en America/Bogota.
+14. Cada ubicación pertenece a un cuarto registrado: la llave foránea `ubicaciones_cuarto_fkey` (`ON UPDATE CASCADE`, `ON DELETE RESTRICT`) hace que renombrar un cuarto renombre sus cajas y que no se pueda borrar un cuarto con cajas. Un cuarto puede existir sin cajas. La migración `20261119120000_cuartos` crea la tabla y la llena con los nombres distintos que ya existían en `ubicaciones.cuarto`. Las semillas (`semilla.ts` y `semilla-demo-inventario.ts`) registran el cuarto con `upsert` antes de crear sus ubicaciones.
 
 
 ## 7. Plan de iteraciones
@@ -310,11 +314,14 @@ Terminadas:
 - Administración de permisos (web, preparación): `obtenerPerfil()` y el estado de sesión conservan `PerfilUsuario.permisos`; el perfil se carga después del inicio de sesión/registro antes de completar la navegación.
 - Administración de permisos (web, parcial): menú, barra, inicio y rutas protegidas usan permisos efectivos. Catálogo aparece para quien puede iniciar pedidos desde él; Mis pedidos queda solo para clientes. Productos usa `productos.ver` para lista/ficha y `productos.gestionar` para crear/editar, con destinos de navegación según los permisos. La API ya permite listar categorías con cualquiera de esos dos permisos; falta que el formulario de creación use siempre esa lista completa de inventario en vez del catálogo público cuando el usuario no tiene `productos.ver`. Después sigue la pantalla web de administración de permisos.
 
+- Ubicaciones y cuartos (api): `GET /api/inventario/cuartos` (cuartos con su número de cajas, incluidos los vacíos) y `GET /api/inventario/ubicaciones`, con `ubicaciones.gestionar` o `ubicaciones.administrar`; `POST /api/inventario/cuartos` y `PATCH /api/inventario/cuartos/:id` (`{ nombre }`), y `POST /api/inventario/ubicaciones` y `PATCH /api/inventario/ubicaciones/:id` (`{ cuartoId, caja }`, editar cambia el nombre de la caja o la mueve de cuarto), con `ubicaciones.administrar`. Los nombres se normalizan (espacios recortados y colapsados) y miden de 1 a 40 caracteres; un nombre que choca con otro sin distinguir mayúsculas responde 409 (cambiar solo las mayúsculas del mismo cuarto o caja se permite); un cuarto o ubicación inexistente responde 404. No hay eliminación de cuartos ni de cajas. La asignación (`PUT /api/inventario/productos/:id/ubicacion`, `ubicaciones.gestionar`) sigue creando la ubicación y su cuarto si no existen, y reutiliza el cuarto registrado sin distinguir mayúsculas. Crear y renombrar cuartos, crear y editar cajas y asignar comparten el bloqueo `pg_advisory_xact_lock(7302, 0)` dentro de su transacción.
+- Ubicaciones y cuartos (web): pestaña "Administrar" en `/ubicaciones`, visible solo con `ubicaciones.administrar`, para crear y renombrar cuartos y crear y editar cajas. La sección `/ubicaciones` se muestra con cualquiera de los dos permisos; sin `ubicaciones.gestionar` (dueño) no aparece el botón de asignar ubicación. La migración `20261119120000_cuartos` debe aplicarse en cada base con `npm run db:deploy`.
+
 Pendientes, en este orden: completar el acceso de solo lectura y las acciones por permiso en la web, pantalla de administración de permisos, protección de la base contra borrados masivos, HU-16 (web), HU-17, HU-18, HU-21 (clientes), HU-22 (mi perfil) y HU-23 (cambio de teléfono).
 
 ### Limitaciones conocidas
 
-- Las ubicaciones se comparan sin distinguir mayúsculas en el servicio, pero su índice único sí las distingue: dos creaciones simultáneas que solo difieren en mayúsculas pueden quedar duplicadas. Las categorías ya no tienen esta limitación (índice único sobre `lower(nombre)`); la misma solución sirve para ubicaciones.
+- Cuartos y ubicaciones se comparan sin distinguir mayúsculas en el servicio, pero la base solo exige unicidad exacta (`cuartos_nombre_key` y `ubicaciones_cuarto_caja_key`); no hay índice sobre `lower(...)`. Por la API ya no se crean duplicados que solo difieran en mayúsculas, porque todas las operaciones que crean, renombran, editan o asignan comparten el bloqueo `pg_advisory_xact_lock(7302, 0)` y buscan sin distinguir mayúsculas dentro de él. La base no lo impide en inserciones directas (scripts o semillas), y los duplicados que ya existieran antes de la migración `20261119120000_cuartos` se conservan como cuartos distintos.
 - Subidas simultáneas de fotos al mismo producto pueden superar el máximo de 10 o dejar dos principales.
 - Si falla el borrado de un archivo de foto después de borrar su registro, el archivo queda huérfano.
 - Los límites de intentos (`@nestjs/throttler`) se guardan en memoria: se pierden al reiniciar y no se comparten entre varias instancias (haría falta Redis).
