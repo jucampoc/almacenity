@@ -1,12 +1,12 @@
 import type { FiltroReporteVentas, ReporteProductos, ReporteUtilidad } from '@almacenity/tipos';
 import { Link, useLocation } from 'react-router';
-import { GraficaBarras, type DatoBarra } from '../../componentes/graficas/GraficaBarras';
+import { GraficaBarras } from '../../componentes/graficas/GraficaBarras';
 import { GraficaColumnas } from '../../componentes/graficas/GraficaColumnas';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { formatearPesos } from '../../utilidades/formato';
 import { useReporteProductos, useReporteUtilidad, useReporteVentas } from './consultas';
 import { describirCantidadFacturas, formatearMargen } from './formato';
-import { barrasProductos, claveDeRango, columnasFacturacion } from './detalles';
+import { barrasComposicion, barrasProductos, claveDeRango, columnasFacturacion } from './detalles';
 import { PanelConsulta } from './PanelConsulta';
 import { TarjetaMetrica } from './TarjetaMetrica';
 
@@ -22,39 +22,6 @@ function sinProductos(reporte: ReporteProductos): boolean {
 
 function nunca(): boolean {
   return false;
-}
-
-function composicion(reporte: ReporteUtilidad): DatoBarra[] {
-  return [
-    {
-      clave: 'ventas',
-      etiqueta: 'Ventas brutas',
-      valor: reporte.ventasBrutas,
-      texto: formatearPesos(reporte.ventasBrutas),
-      serie: 'ventas',
-    },
-    {
-      clave: 'creditos',
-      etiqueta: 'Devoluciones',
-      valor: reporte.creditosAprobados,
-      texto: formatearPesos(reporte.creditosAprobados),
-      serie: 'creditos',
-    },
-    {
-      clave: 'costos',
-      etiqueta: 'Costo vendido',
-      valor: reporte.costoVendido,
-      texto: formatearPesos(reporte.costoVendido),
-      serie: 'costos',
-    },
-    {
-      clave: 'utilidad',
-      etiqueta: reporte.utilidadBruta < 0 ? 'Utilidad bruta (pérdida)' : 'Utilidad bruta',
-      valor: reporte.utilidadBruta,
-      texto: formatearPesos(reporte.utilidadBruta),
-      serie: reporte.utilidadBruta < 0 ? 'perdida' : 'utilidad',
-    },
-  ];
 }
 
 interface PropiedadesSeccionResumen {
@@ -159,9 +126,10 @@ export function SeccionResumen({ filtro, habilitado }: PropiedadesSeccionResumen
                 {function (reporte) {
                   return (
                     <GraficaBarras
+                      key={claveDeRango(filtro)}
                       titulo="Ventas, costo y utilidad"
                       unidad="Pesos (COP) de pedidos entregados en el período"
-                      datos={composicion(reporte)}
+                      datos={barrasComposicion(reporte)}
                     />
                   );
                 }}

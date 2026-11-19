@@ -4,7 +4,8 @@ import type {
   ReporteVentas,
   UsuarioSesion,
 } from '@almacenity/tipos';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   obtenerReporteProductos,
@@ -299,5 +300,229 @@ describe('PaginaReportes: gráficas interactivas', function () {
         }),
     ).toEqual([`${dia('2026-11-04')}${pesos(90000.5)}`, `${dia('2026-11-08')}${pesos(-7000)}`]);
     expect(screen.getByRole('table', { name: 'Utilidad por día' })).toBeInTheDocument();
+  });
+});
+
+describe('PaginaReportes: gráfica interactiva de ventas, costo y utilidad', function () {
+  const TITULO = 'Ventas, costo y utilidad';
+  const COMPOSICION: ReporteUtilidad = {
+    ...UTILIDAD,
+    ventasBrutas: 300000.1,
+    creditosAprobados: 10000.2,
+    ventasNetas: 290000.3,
+    costoVendido: 200000.4,
+    utilidadBruta: 90000.5,
+  };
+
+  function periodo() {
+    return `Período=${dia('2026-11-01')} – ${dia('2026-11-18')}`;
+  }
+
+  async function abrirGrafica() {
+    renderizarComo(DUENO, `/reportes${RANGO}`);
+    return screen.findByRole('figure', { name: TITULO });
+  }
+
+  function boton(figura: HTMLElement, nombre: RegExp) {
+    return within(within(figura).getByRole('list', { name: TITULO })).getByRole('button', {
+      name: nombre,
+    });
+  }
+
+  beforeEach(function () {
+    vi.useFakeTimers({ now: AHORA, shouldAdvanceTime: true });
+    ventasSimulado.mockReset();
+    utilidadSimulado.mockReset();
+    productosSimulado.mockReset();
+    ventasSimulado.mockResolvedValue(VENTAS);
+    utilidadSimulado.mockResolvedValue(COMPOSICION);
+    productosSimulado.mockResolvedValue(PRODUCTOS);
+  });
+
+  afterEach(function () {
+    vi.useRealTimers();
+  });
+
+  it('al enfocar una barra muestra el período y las cifras del reporte sin recalcular', async function () {
+    const figura = await abrirGrafica();
+
+    fireEvent.focus(boton(figura, /^Costo vendido/));
+
+    expect(
+      within(detalle(TITULO)).getByText('Costo vendido', { selector: 'p' }),
+    ).toBeInTheDocument();
+    expect(cifras(TITULO)).toEqual([
+      periodo(),
+      `Ventas brutas=${pesos(300000.1)}`,
+      `Devoluciones=${pesos(10000.2)}`,
+      `Costo vendido=${pesos(200000.4)}`,
+      `Utilidad bruta=${pesos(90000.5)}`,
+    ]);
+    expect(boton(figura, /^Costo vendido/)).toHaveAttribute('data-activo', 'true');
+  });
+
+  it('con pérdida rotula la utilidad y conserva el color y la leyenda', async function () {
+    utilidadSimulado.mockResolvedValue({ ...COMPOSICION, utilidadBruta: -44, margen: null });
+    const figura = await abrirGrafica();
+
+    fireEvent.mouseEnter(boton(figura, /^Utilidad bruta \(pérdida\)/));
+
+    expect(cifras(TITULO)).toContain(`Utilidad bruta (pérdida)=${pesos(-44)}`);
+    expect(figura.querySelector('[data-serie="perdida"]')).toHaveClass('bg-peligro');
+    expect(within(figura).getByRole('list', { name: 'Leyenda' })).toHaveTextContent(
+      'VentasDevolucionesCostoPérdida',
+    );
+  });
+
+  it('con teclado recorre las barras, fija con Enter y cierra con Escape', async function () {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const figura = await abrirGrafica();
+    const ventas = boton(figura, /^Ventas brutas/);
+    expect(ventas).toHaveAttribute('tabindex', '0');
+    act(function () {
+      ventas.focus();
+    });
+
+    await usuario.keyboard('{ArrowDown}');
+    expect(boton(figura, /^Devoluciones/)).toHaveFocus();
+    await usuario.keyboard('{End}');
+    const utilidad = boton(figura, /^Utilidad bruta/);
+    expect(utilidad).toHaveFocus();
+
+    await usuario.keyboard('{Enter}');
+    expect(utilidad).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      within(detalle(TITULO)).getByRole('button', { name: 'Cerrar detalle' }),
+    ).toBeInTheDocument();
+
+    await usuario.keyboard('{Escape}');
+    expect(utilidad).toHaveAttribute('aria-pressed', 'false');
+    expect(cifras(TITULO)).toEqual([]);
+  });
+
+  it('con un toque fija el detalle y Cerrar detalle lo quita devolviendo el foco', async function () {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const figura = await abrirGrafica();
+    const devoluciones = boton(figura, /^Devoluciones/);
+
+    await usuario.pointer({ keys: '[TouchA]', target: devoluciones });
+
+    expect(devoluciones).toHaveAttribute('aria-pressed', 'true');
+    expect(cifras(TITULO)[0]).toBe(periodo());
+
+    await usuario.click(within(detalle(TITULO)).getByRole('button', { name: 'Cerrar detalle' }));
+
+    expect(cifras(TITULO)).toEqual([]);
+    expect(devoluciones).toHaveFocus();
+  });
+
+  it('respeta el movimiento reducido en barras y detalle', async function () {
+    const figura = await abrirGrafica();
+
+    fireEvent.focus(boton(figura, /^Ventas brutas/));
+
+    for (const barra of figura.querySelectorAll('[data-serie]')) {
+      expect(barra).toHaveClass('motion-reduce:animate-none', 'motion-reduce:transition-none');
+    }
+    expect(
+      within(detalle(TITULO)).getByText('Ventas brutas', { selector: 'p' }).parentElement
+        ?.parentElement,
+    ).toHaveClass('motion-reduce:animate-none');
+  });
+
+  it('las barras conservan su etiqueta accesible con el valor como alternativa a la gráfica', async function () {
+    const figura = await abrirGrafica();
+
+    expect(
+      within(within(figura).getByRole('list', { name: TITULO }))
+        .getAllByRole('listitem')
+        .map(function (item) {
+          return normalizar(item.getAttribute('aria-label'));
+        }),
+    ).toEqual([
+      `Ventas brutas: ${pesos(300000.1)}`,
+      `Devoluciones: ${pesos(10000.2)}`,
+      `Costo vendido: ${pesos(200000.4)}`,
+      `Utilidad bruta: ${pesos(90000.5)}`,
+    ]);
+  });
+
+  it('sin entregas ni devoluciones muestra el vacío sin gráfica ni detalle', async function () {
+    utilidadSimulado.mockResolvedValue({ ...COMPOSICION, dias: [] });
+    renderizarComo(DUENO, `/reportes${RANGO}`);
+
+    expect(
+      await within(await screen.findByRole('region', { name: TITULO })).findByText(
+        'No hay entregas ni devoluciones en este período',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('figure', { name: TITULO })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: `Detalle de ${TITULO}` })).not.toBeInTheDocument();
+  });
+
+  it('al cambiar el rango no conserva la barra seleccionada', async function () {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const figura = await abrirGrafica();
+    await usuario.click(boton(figura, /^Costo vendido/));
+    expect(cifras(TITULO)).toHaveLength(5);
+
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-02' } });
+
+    await waitFor(function () {
+      expect(utilidadSimulado).toHaveBeenLastCalledWith({
+        desde: '2026-11-02',
+        hasta: '2026-11-18',
+      });
+    });
+    const nueva = await screen.findByRole('figure', { name: TITULO });
+    await waitFor(function () {
+      expect(cifras(TITULO)).toEqual([]);
+    });
+    expect(within(nueva).queryByRole('button', { pressed: true })).not.toBeInTheDocument();
+  });
+
+  it('al volver a un rango ya consultado con las mismas cifras tampoco conserva la selección', async function () {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await abrirGrafica();
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-02' } });
+    await waitFor(function () {
+      expect(utilidadSimulado).toHaveBeenCalledTimes(2);
+    });
+    const otra = await screen.findByRole('figure', { name: TITULO });
+    await usuario.click(boton(otra, /^Costo vendido/));
+    expect(cifras(TITULO)).toHaveLength(5);
+
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } });
+
+    await waitFor(function () {
+      expect(cifras(TITULO)).toEqual([]);
+    });
+    expect(
+      within(screen.getByRole('figure', { name: TITULO })).queryByRole('button', {
+        pressed: true,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('si al recargar cambian las cifras del mismo rango, libera la selección', async function () {
+    const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const figura = await abrirGrafica();
+    await usuario.click(boton(figura, /^Costo vendido/));
+    expect(boton(figura, /^Costo vendido/)).toHaveAttribute('aria-pressed', 'true');
+    utilidadSimulado.mockResolvedValue({ ...COMPOSICION, costoVendido: 123456 });
+
+    act(function () {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    await waitFor(function () {
+      expect(boton(figura, /^Costo vendido/)).toHaveTextContent(pesos(123456));
+    });
+    expect(boton(figura, /^Costo vendido/)).toHaveAttribute('aria-pressed', 'false');
+    expect(cifras(TITULO)).toEqual([]);
+    act(function () {
+      focusManager.setFocused(undefined);
+    });
   });
 });

@@ -1,6 +1,7 @@
 import type {
   FiltroReporteVentas,
   ProductoEntregado,
+  ReporteUtilidad,
   UtilidadDelDia,
   VentasDelDia,
 } from '@almacenity/tipos';
@@ -72,4 +73,53 @@ export function barrasProductos(productos: ProductoEntregado[]): DatoBarra[] {
       ],
     };
   });
+}
+
+export function barrasComposicion(reporte: ReporteUtilidad): DatoBarra[] {
+  const perdida = reporte.utilidadBruta < 0;
+  const etiquetaUtilidad = perdida ? 'Utilidad bruta (pérdida)' : 'Utilidad bruta';
+  const detalles = [
+    {
+      etiqueta: 'Período',
+      valor: `${formatearDia(reporte.desde)} – ${formatearDia(reporte.hasta)}`,
+    },
+    { etiqueta: 'Ventas brutas', valor: formatearPesos(reporte.ventasBrutas) },
+    { etiqueta: 'Devoluciones', valor: formatearPesos(reporte.creditosAprobados) },
+    { etiqueta: 'Costo vendido', valor: formatearPesos(reporte.costoVendido) },
+    { etiqueta: etiquetaUtilidad, valor: formatearPesos(reporte.utilidadBruta) },
+  ];
+  return [
+    {
+      clave: `ventas:${reporte.ventasBrutas}`,
+      etiqueta: 'Ventas brutas',
+      valor: reporte.ventasBrutas,
+      texto: formatearPesos(reporte.ventasBrutas),
+      serie: 'ventas',
+      detalles,
+    },
+    {
+      clave: `creditos:${reporte.creditosAprobados}`,
+      etiqueta: 'Devoluciones',
+      valor: reporte.creditosAprobados,
+      texto: formatearPesos(reporte.creditosAprobados),
+      serie: 'creditos',
+      detalles,
+    },
+    {
+      clave: `costos:${reporte.costoVendido}`,
+      etiqueta: 'Costo vendido',
+      valor: reporte.costoVendido,
+      texto: formatearPesos(reporte.costoVendido),
+      serie: 'costos',
+      detalles,
+    },
+    {
+      clave: `utilidad:${reporte.utilidadBruta}`,
+      etiqueta: etiquetaUtilidad,
+      valor: reporte.utilidadBruta,
+      texto: formatearPesos(reporte.utilidadBruta),
+      serie: perdida ? 'perdida' : 'utilidad',
+      detalles,
+    },
+  ];
 }
