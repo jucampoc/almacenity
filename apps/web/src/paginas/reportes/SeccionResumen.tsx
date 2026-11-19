@@ -178,40 +178,42 @@ export function SeccionResumen({ filtro, habilitado }: PropiedadesSeccionResumen
                 }}
               </PanelConsulta>
             )}
-            <PanelConsulta
-              titulo="Productos más entregados"
-              consulta={productos}
-              textoCarga="Cargando productos…"
-              textoVacio="No hay productos entregados en este período"
-              estaVacio={sinProductos}
-            >
-              {function (reporte) {
-                return (
-                  <GraficaBarras
-                    titulo="Productos más entregados"
-                    unidad={`Unidades entregadas, los ${Math.min(PRODUCTOS_EN_RESUMEN, reporte.productos.length)} primeros`}
-                    datos={reporte.productos.slice(0, PRODUCTOS_EN_RESUMEN).map(function (fila) {
-                      return {
-                        clave: String(fila.posicion),
-                        etiqueta: fila.producto.nombre,
-                        detalle: fila.variante ? fila.variante.nombre : SIN_VARIANTE,
-                        valor: fila.unidadesEntregadas,
-                        texto: formatearUnidades(fila.unidadesEntregadas),
-                        serie: 'unidades',
-                      };
-                    })}
-                    pie={
-                      <Link
-                        to={{ pathname: '/reportes/productos', search }}
-                        className="inline-flex min-h-12 items-center text-cuerpo font-semibold text-primario underline-offset-4 hover:underline"
-                      >
-                        Ver el ranking completo
-                      </Link>
-                    }
-                  />
-                );
-              }}
-            </PanelConsulta>
+            <div className={`grid min-w-0 ${veCostos ? 'lg:col-span-2' : ''}`}>
+              <PanelConsulta
+                titulo="Productos más entregados"
+                consulta={productos}
+                textoCarga="Cargando productos…"
+                textoVacio="No hay productos entregados en este período"
+                estaVacio={sinProductos}
+              >
+                {function (reporte) {
+                  return (
+                    <GraficaBarras
+                      titulo="Productos más entregados"
+                      unidad={`Unidades entregadas, los ${Math.min(PRODUCTOS_EN_RESUMEN, reporte.productos.length)} primeros`}
+                      datos={reporte.productos.slice(0, PRODUCTOS_EN_RESUMEN).map(function (fila) {
+                        return {
+                          clave: String(fila.posicion),
+                          etiqueta: fila.producto.nombre,
+                          detalle: fila.variante ? fila.variante.nombre : SIN_VARIANTE,
+                          valor: fila.unidadesEntregadas,
+                          texto: formatearUnidades(fila.unidadesEntregadas),
+                          serie: 'unidades',
+                        };
+                      })}
+                      pie={
+                        <Link
+                          to={{ pathname: '/reportes/productos', search }}
+                          className="inline-flex min-h-12 items-center text-cuerpo font-semibold text-primario underline-offset-4 hover:underline"
+                        >
+                          Ver el ranking completo
+                        </Link>
+                      }
+                    />
+                  );
+                }}
+              </PanelConsulta>
+            </div>
           </div>
         </>
       )}

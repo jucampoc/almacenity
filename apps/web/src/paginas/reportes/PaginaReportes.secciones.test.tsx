@@ -486,6 +486,42 @@ describe('PaginaReportes: secciones y resumen visual', function () {
       expect(graficas).toHaveClass('grid-cols-1', 'lg:grid-cols-2');
     });
 
+    it('con costos.ver el ranking ocupa todo el ancho bajo las dos gráficas en lugar de dejar media fila vacía', async function () {
+      renderizarComo(DUENO, '/reportes');
+
+      const productos = await screen.findByRole('figure', { name: 'Productos más entregados' });
+      await screen.findByRole('figure', { name: 'Ventas, costo y utilidad' });
+      const rejilla = screen.getByRole('figure', { name: 'Facturación por día' })
+        .parentElement as HTMLElement;
+      const contenedor = productos.parentElement as HTMLElement;
+      expect(contenedor.parentElement).toBe(rejilla);
+      expect(contenedor).toHaveClass('grid', 'min-w-0', 'lg:col-span-2');
+      expect(rejilla.children).toHaveLength(3);
+    });
+
+    it('sin costos.ver el ranking comparte la fila con la facturación diaria', async function () {
+      renderizarComo(DUENO_SIN_COSTOS, '/reportes');
+
+      const productos = await screen.findByRole('figure', { name: 'Productos más entregados' });
+      const rejilla = (await screen.findByRole('figure', { name: 'Facturación por día' }))
+        .parentElement as HTMLElement;
+      const contenedor = productos.parentElement as HTMLElement;
+      expect(contenedor.parentElement).toBe(rejilla);
+      expect(contenedor).not.toHaveClass('lg:col-span-2');
+      expect(rejilla.children).toHaveLength(2);
+    });
+
+    it('el error del ranking ocupa el mismo ancho que tendría la gráfica', async function () {
+      productosSimulado.mockRejectedValue(new ErrorApi(500, ['Falló el ranking']));
+      renderizarComo(DUENO, '/reportes');
+
+      const panelProductos = await screen.findByRole('region', {
+        name: 'Productos más entregados',
+      });
+      await within(panelProductos).findByRole('alert');
+      expect(panelProductos.parentElement).toHaveClass('lg:col-span-2');
+    });
+
     it('la navegación interna se desplaza horizontalmente sin desbordar la página', async function () {
       renderizarComo(DUENO, '/reportes');
 
