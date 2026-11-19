@@ -4,10 +4,13 @@ import {
   type FiltroPedidosEmpleado,
   type ResumenPedidoEmpleado,
 } from '@almacenity/tipos';
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Plus } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronRight, Clock, Plus } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { clavesVentas, listarPedidosEmpleado } from '../../api/ventas';
+import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
+import { Etiqueta } from '../../componentes/Etiqueta';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
 import {
@@ -34,6 +37,9 @@ const PARAMETRO_CLIENTE = 'clienteId';
 const PATRON_ID = /^[1-9]\d*$/;
 const MAXIMO_ID = 2147483647;
 const MENSAJE_RANGO_INVALIDO = 'La fecha desde no puede ser posterior a la fecha hasta';
+const PEDIDOS_POR_PAGINA = 20;
+const CLASES_TARJETA =
+  'flex min-h-12 items-center gap-3 rounded-lg border p-4 hover:border-borde-interactivo';
 const CLASES_FILTRO =
   'min-h-12 shrink-0 rounded-full border-[1.5px] px-4 text-cuerpo-pequeno whitespace-nowrap';
 const CLASES_FILTRO_ACTIVO = `${CLASES_FILTRO} border-primario-hover bg-primario-suave font-semibold text-on-primario-suave`;
@@ -89,20 +95,37 @@ function describirCantidades(pedido: ResumenPedidoEmpleado): string {
 }
 
 function TarjetaPedido({ pedido, busqueda }: { pedido: ResumenPedidoEmpleado; busqueda: string }) {
+  const pendiente = pedido.estado === 'pendiente';
   return (
     <li>
       <Link
         to={rutaPedido(pedido.numero, busqueda)}
-        aria-label={`Pedido #${pedido.numero}, ${ESTADOS_PEDIDO_INTERNOS[pedido.estado].etiqueta}, ${pedido.cliente.nombre}, ${formatearPesos(pedido.total)}`}
-        className="flex min-h-12 items-center gap-3 rounded-lg border border-borde bg-superficie p-4 hover:border-borde-interactivo"
+        aria-label={`Pedido #${pedido.numero}, ${ESTADOS_PEDIDO_INTERNOS[pedido.estado].etiqueta}${pendiente ? ', por revisar y facturar' : ''}, ${pedido.cliente.nombre}, ${formatearPesos(pedido.total)}`}
+        data-pendiente={pendiente ? 'true' : undefined}
+        className={`${CLASES_TARJETA} ${
+          pendiente
+            ? 'border-borde border-l-4 border-l-advertencia bg-advertencia-suave'
+            : 'border-borde bg-superficie'
+        }`}
       >
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-cuerpo-destacado font-semibold text-texto">
               Pedido #{pedido.numero}
             </span>
-            <EtiquetaEstadoPedido estado={pedido.estado} interna />
+            {pendiente ? (
+              <Etiqueta variante="advertencia" icono={Clock}>
+                {ESTADOS_PEDIDO_INTERNOS.pendiente.etiqueta}
+              </Etiqueta>
+            ) : (
+              <EtiquetaEstadoPedido estado={pedido.estado} interna />
+            )}
           </div>
+          {pendiente && (
+            <span className="text-cuerpo-pequeno font-semibold text-advertencia-texto">
+              Por revisar y facturar
+            </span>
+          )}
           <span className="truncate text-cuerpo text-texto">{pedido.cliente.nombre}</span>
           <span className="text-cuerpo-pequeno text-texto-suave">
             {formatearFecha(pedido.fecha)}
@@ -171,23 +194,43 @@ interface PropiedadesListado {
   alVerTodos: () => void;
 }
 
+function claveFiltro(filtro: FiltroPedidosEmpleado): string {
+  return [filtro.estado ?? '', filtro.clienteId ?? '', filtro.desde ?? '', filtro.hasta ?? ''].join(
+    '|',
+  );
+}
+
 function ListadoPedidos({ filtro, alVerTodos }: PropiedadesListado) {
   const ubicacion = useLocation();
-  const consulta = useInfiniteQuery({
-    queryKey: clavesVentas.listaPedidosEmpleado(filtro),
-    queryFn: function ({ pageParam }) {
-      return listarPedidosEmpleado({ ...filtro, pagina: pageParam });
+  const clave = claveFiltro(filtro);
+  const [paginacion, asignarPaginacion] = useState({ clave, pagina: 1 });
+  if (paginacion.clave !== clave) {
+    asignarPaginacion({ clave, pagina: 1 });
+  }
+  const pagina = paginacion.clave === clave ? paginacion.pagina : 1;
+  const consulta = useQuery({
+    queryKey: clavesVentas.listaPedidosEmpleado({
+      ...filtro,
+      pagina,
+      porPagina: PEDIDOS_POR_PAGINA,
+    }),
+    queryFn: function () {
+      return listarPedidosEmpleado({ ...filtro, pagina, porPagina: PEDIDOS_POR_PAGINA });
     },
-    initialPageParam: 1,
-    getNextPageParam: function (ultima) {
-      return ultima.pagina < ultima.totalPaginas ? ultima.pagina + 1 : undefined;
+    placeholderData: function (anterior, consultaAnterior) {
+      const filtroAnterior = consultaAnterior?.queryKey[3] as FiltroPedidosEmpleado | undefined;
+      return filtroAnterior && claveFiltro(filtroAnterior) === clave ? anterior : undefined;
     },
   });
 
-  const paginas = consulta.data?.pages ?? [];
-  const pedidos = paginas.flatMap(function (pagina) {
-    return pagina.pedidos;
-  });
+  function cambiarPagina(siguiente: number) {
+    asignarPaginacion({ clave, pagina: siguiente });
+  }
+
+  const datos = consulta.data;
+  if (datos && !consulta.isPlaceholderData && pagina > Math.max(1, datos.totalPaginas)) {
+    cambiarPagina(Math.max(1, datos.totalPaginas));
+  }
 
   if (consulta.isPending) {
     return (
@@ -196,7 +239,7 @@ function ListadoPedidos({ filtro, alVerTodos }: PropiedadesListado) {
       </p>
     );
   }
-  if (consulta.isError && pedidos.length === 0) {
+  if (consulta.isError) {
     return (
       <MensajeError
         error={consulta.error}
@@ -206,7 +249,7 @@ function ListadoPedidos({ filtro, alVerTodos }: PropiedadesListado) {
       />
     );
   }
-  if (pedidos.length === 0) {
+  if (consulta.data.total === 0) {
     const filtrado = Boolean(
       filtro.estado || filtro.clienteId !== undefined || filtro.desde || filtro.hasta,
     );
@@ -225,32 +268,19 @@ function ListadoPedidos({ filtro, alVerTodos }: PropiedadesListado) {
   }
   return (
     <>
-      <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
+      <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(consulta.data.total)}</p>
       <ul aria-label="Pedidos" className="flex flex-col gap-3">
-        {pedidos.map(function (pedido) {
+        {consulta.data.pedidos.slice(0, PEDIDOS_POR_PAGINA).map(function (pedido) {
           return <TarjetaPedido key={pedido.numero} pedido={pedido} busqueda={ubicacion.search} />;
         })}
       </ul>
-      {consulta.isFetchNextPageError ? (
-        <MensajeError
-          error={consulta.error}
-          alReintentar={function () {
-            void consulta.fetchNextPage();
-          }}
+      {consulta.data.totalPaginas > 1 && (
+        <ControlesPaginacion
+          etiqueta="Páginas de pedidos"
+          pagina={Math.min(pagina, consulta.data.totalPaginas)}
+          total={consulta.data.totalPaginas}
+          alCambiar={cambiarPagina}
         />
-      ) : (
-        consulta.hasNextPage && (
-          <button
-            type="button"
-            disabled={consulta.isFetchingNextPage}
-            onClick={function () {
-              void consulta.fetchNextPage();
-            }}
-            className={`${CLASES_BOTON_SECUNDARIO} self-center`}
-          >
-            {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
-          </button>
-        )
       )}
     </>
   );
@@ -280,7 +310,6 @@ export function PaginaPedidos() {
     }
     clienteConsultas.removeQueries({
       queryKey: clavesVentas.listaPedidosEmpleado(siguiente),
-      exact: true,
     });
     return true;
   }

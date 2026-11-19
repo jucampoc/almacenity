@@ -125,7 +125,7 @@ describe('PaginaPedidos: listado', function () {
 
     await screen.findByRole('list', { name: 'Pedidos' });
 
-    expect(listarSimulado).toHaveBeenCalledWith({ pagina: 1 });
+    expect(listarSimulado).toHaveBeenCalledWith({ pagina: 1, porPagina: 20 });
     expect(screen.getByText('2 pedidos')).toBeInTheDocument();
     const primero = tarjeta(15);
     expect(primero).toHaveAttribute('href', '/pedidos/15');
@@ -150,7 +150,7 @@ describe('PaginaPedidos: listado', function () {
           return enlace.getAttribute('href');
         }),
     ).toEqual(['/pedidos/15', '/pedidos/9']);
-    expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Página siguiente' })).not.toBeInTheDocument();
   });
 
   it('al pulsar un pedido abre su ficha', async function () {
@@ -166,7 +166,7 @@ describe('PaginaPedidos: listado', function () {
     renderizarComo(DISTRIBUIDOR, '/pedidos');
 
     expect(await screen.findByRole('link', { name: /^Pedido #15,/ })).toBeInTheDocument();
-    expect(listarSimulado).toHaveBeenCalledWith({ pagina: 1 });
+    expect(listarSimulado).toHaveBeenCalledWith({ pagina: 1, porPagina: 20 });
   });
 
   it('sin pedidos muestra el estado vacío y conserva Nuevo pedido', async function () {
@@ -196,7 +196,7 @@ describe('PaginaPedidos: listado', function () {
     expect(listarSimulado).toHaveBeenCalledTimes(2);
   });
 
-  it('"Cargar más" agrega la siguiente página a la lista', async function () {
+  it('"Página siguiente" muestra la siguiente página en lugar de la anterior', async function () {
     const usuario = userEvent.setup();
     paginado(function () {
       return Promise.resolve(
@@ -205,16 +205,18 @@ describe('PaginaPedidos: listado', function () {
     });
     renderizarComo(ENCARGADA, '/pedidos');
     await screen.findByRole('link', { name: /^Pedido #15,/ });
+    expect(screen.getByRole('button', { name: 'Página anterior' })).toBeDisabled();
 
-    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await usuario.click(screen.getByRole('button', { name: 'Página siguiente' }));
 
     expect(await screen.findByRole('link', { name: /^Pedido #9,/ })).toBeInTheDocument();
-    expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 2 });
-    expect(tarjeta(15)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
+    expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 2, porPagina: 20 });
+    expect(screen.queryByRole('link', { name: /^Pedido #15,/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Página siguiente' })).toBeDisabled();
+    expect(screen.getByText('Página 2 de 2')).toBeInTheDocument();
   });
 
-  it('si falla la siguiente página conserva las anteriores y permite reintentarla', async function () {
+  it('si falla la siguiente página muestra el error y permite reintentarla', async function () {
     const usuario = userEvent.setup();
     let fallar = true;
     paginado(function () {
@@ -228,21 +230,17 @@ describe('PaginaPedidos: listado', function () {
     renderizarComo(ENCARGADA, '/pedidos');
     await screen.findByRole('link', { name: /^Pedido #15,/ });
 
-    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await usuario.click(screen.getByRole('button', { name: 'Página siguiente' }));
 
     const alerta = await screen.findByRole('alert');
     expect(alerta).toHaveTextContent('Servicio no disponible');
-    expect(tarjeta(15)).toBeInTheDocument();
-    expect(screen.getByText('2 pedidos')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
 
     fallar = false;
     await usuario.click(within(alerta).getByRole('button', { name: 'Reintentar' }));
 
     expect(await screen.findByRole('link', { name: /^Pedido #9,/ })).toBeInTheDocument();
-    expect(tarjeta(15)).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 2 });
+    expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 2, porPagina: 20 });
   });
 });
 
@@ -315,7 +313,7 @@ describe('PaginaPedidos: filtro por estado', function () {
         }),
     ).toEqual(ETIQUETAS);
     expect(seleccionadas()).toEqual(['Todos']);
-    expect(listarSimulado).toHaveBeenCalledWith({ estado: undefined, pagina: 1 });
+    expect(listarSimulado).toHaveBeenCalledWith({ estado: undefined, pagina: 1, porPagina: 20 });
   });
 
   it('lee el estado de ?estado= y consulta con él', async function () {
@@ -324,7 +322,7 @@ describe('PaginaPedidos: filtro por estado', function () {
 
     expect(seleccionadas()).toEqual(['En reparto']);
     expect(listarSimulado).toHaveBeenCalledTimes(1);
-    expect(listarSimulado).toHaveBeenCalledWith({ estado: 'en_reparto', pagina: 1 });
+    expect(listarSimulado).toHaveBeenCalledWith({ estado: 'en_reparto', pagina: 1, porPagina: 20 });
   });
 
   it.each(['abierto', 'PENDIENTE', ''])(
@@ -335,7 +333,7 @@ describe('PaginaPedidos: filtro por estado', function () {
 
       expect(seleccionadas()).toEqual(['Todos']);
       expect(listarSimulado).toHaveBeenCalledTimes(1);
-      expect(listarSimulado).toHaveBeenCalledWith({ estado: undefined, pagina: 1 });
+      expect(listarSimulado).toHaveBeenCalledWith({ estado: undefined, pagina: 1, porPagina: 20 });
     },
   );
 
@@ -349,7 +347,11 @@ describe('PaginaPedidos: filtro por estado', function () {
     expect(enrutador.state.location.search).toBe('?estado=cancelado');
     expect(seleccionadas()).toEqual(['Cancelado']);
     await waitFor(function () {
-      expect(listarSimulado).toHaveBeenLastCalledWith({ estado: 'cancelado', pagina: 1 });
+      expect(listarSimulado).toHaveBeenLastCalledWith({
+        estado: 'cancelado',
+        pagina: 1,
+        porPagina: 20,
+      });
     });
 
     await usuario.click(opcion('Todos'));
@@ -367,33 +369,41 @@ describe('PaginaPedidos: filtro por estado', function () {
     });
     renderizarComo(ENCARGADA, '/pedidos');
     await screen.findByRole('link', { name: /^Pedido #15,/ });
-    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await usuario.click(screen.getByRole('button', { name: 'Página siguiente' }));
     await screen.findByRole('link', { name: /^Pedido #9,/ });
 
     await usuario.click(opcion('Pendiente'));
 
     await waitFor(function () {
-      expect(listarSimulado).toHaveBeenLastCalledWith({ estado: 'pendiente', pagina: 1 });
+      expect(listarSimulado).toHaveBeenLastCalledWith({
+        estado: 'pendiente',
+        pagina: 1,
+        porPagina: 20,
+      });
     });
     await waitFor(function () {
       expect(screen.queryByRole('link', { name: /^Pedido #9,/ })).not.toBeInTheDocument();
     });
     expect(tarjeta(15)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cargar más' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Página siguiente' })).toBeInTheDocument();
 
     listarSimulado.mockClear();
     await usuario.click(opcion('Todos'));
 
     await waitFor(function () {
-      expect(listarSimulado).toHaveBeenCalledWith({ estado: undefined, pagina: 1 });
+      expect(listarSimulado).toHaveBeenCalledWith({ estado: undefined, pagina: 1, porPagina: 20 });
     });
-    expect(listarSimulado).not.toHaveBeenCalledWith({ estado: undefined, pagina: 2 });
+    expect(listarSimulado).not.toHaveBeenCalledWith({
+      estado: undefined,
+      pagina: 2,
+      porPagina: 20,
+    });
     await screen.findByRole('link', { name: /^Pedido #15,/ });
     expect(screen.queryByRole('link', { name: /^Pedido #9,/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cargar más' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Página siguiente' })).toBeInTheDocument();
   });
 
-  it('"Cargar más" conserva el estado filtrado', async function () {
+  it('"Página siguiente" conserva el estado filtrado', async function () {
     const usuario = userEvent.setup();
     paginado(function () {
       return Promise.resolve(
@@ -403,7 +413,7 @@ describe('PaginaPedidos: filtro por estado', function () {
     const enrutador = renderizarComo(ENCARGADA, '/pedidos?estado=facturado');
     await screen.findByRole('link', { name: /^Pedido #15,/ });
 
-    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await usuario.click(screen.getByRole('button', { name: 'Página siguiente' }));
 
     await screen.findByRole('link', { name: /^Pedido #9,/ });
     expect(
@@ -411,8 +421,8 @@ describe('PaginaPedidos: filtro por estado', function () {
         return llamada[0];
       }),
     ).toEqual([
-      { estado: 'facturado', pagina: 1 },
-      { estado: 'facturado', pagina: 2 },
+      { estado: 'facturado', pagina: 1, porPagina: 20 },
+      { estado: 'facturado', pagina: 2, porPagina: 20 },
     ]);
     expect(enrutador.state.location.search).toBe('?estado=facturado');
     expect(seleccionadas()).toEqual(['Facturado']);
@@ -480,7 +490,7 @@ describe('PaginaPedidos: filtro por fechas', function () {
     expect(campo('Desde')).toHaveValue('2026-10-01');
     expect(campo('Hasta')).toHaveValue('2026-10-31');
     expect(llamadas()).toEqual([
-      { estado: undefined, desde: '2026-10-01', hasta: '2026-10-31', pagina: 1 },
+      { estado: undefined, desde: '2026-10-01', hasta: '2026-10-31', pagina: 1, porPagina: 20 },
     ]);
   });
 
@@ -496,7 +506,7 @@ describe('PaginaPedidos: filtro por fechas', function () {
     expect(campo('Hasta')).toHaveValue('');
     expect(screen.queryByText(MENSAJE_RANGO)).not.toBeInTheDocument();
     expect(llamadas()).toEqual([
-      { estado: undefined, desde: undefined, hasta: undefined, pagina: 1 },
+      { estado: undefined, desde: undefined, hasta: undefined, pagina: 1, porPagina: 20 },
     ]);
   });
 
@@ -514,6 +524,7 @@ describe('PaginaPedidos: filtro por fechas', function () {
         desde: '2026-10-01',
         hasta: '2026-10-15',
         pagina: 1,
+        porPagina: 20,
       });
     });
 
@@ -526,6 +537,7 @@ describe('PaginaPedidos: filtro por fechas', function () {
         desde: undefined,
         hasta: '2026-10-15',
         pagina: 1,
+        porPagina: 20,
       });
     });
   });
@@ -548,7 +560,7 @@ describe('PaginaPedidos: filtro por fechas', function () {
 
     expect(screen.queryByText(MENSAJE_RANGO)).not.toBeInTheDocument();
     expect(llamadas()).toEqual([
-      { estado: undefined, desde: '2026-10-05', hasta: '2026-10-05', pagina: 1 },
+      { estado: undefined, desde: '2026-10-05', hasta: '2026-10-05', pagina: 1, porPagina: 20 },
     ]);
   });
 
@@ -568,7 +580,7 @@ describe('PaginaPedidos: filtro por fechas', function () {
     await screen.findByRole('list', { name: 'Pedidos' });
     expect(screen.queryByText(MENSAJE_RANGO)).not.toBeInTheDocument();
     expect(llamadas()).toEqual([
-      { estado: undefined, desde: '2026-10-20', hasta: '2026-10-31', pagina: 1 },
+      { estado: undefined, desde: '2026-10-20', hasta: '2026-10-31', pagina: 1, porPagina: 20 },
     ]);
   });
 
@@ -586,6 +598,7 @@ describe('PaginaPedidos: filtro por fechas', function () {
         desde: '2026-10-01',
         hasta: undefined,
         pagina: 1,
+        porPagina: 20,
       });
     });
 
@@ -603,21 +616,22 @@ describe('PaginaPedidos: filtro por fechas', function () {
         desde: '2026-10-01',
         hasta: undefined,
         pagina: 1,
+        porPagina: 20,
       });
     });
   });
 
-  it('"Cargar más" conserva el estado y las fechas', async function () {
+  it('"Página siguiente" conserva el estado y las fechas', async function () {
     const usuario = userEvent.setup();
     renderizarComo(ENCARGADA, '/pedidos?estado=facturado&desde=2026-10-01&hasta=2026-10-31');
     await screen.findByRole('link', { name: /^Pedido #15,/ });
 
-    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await usuario.click(screen.getByRole('button', { name: 'Página siguiente' }));
 
     await screen.findByRole('link', { name: /^Pedido #9,/ });
     expect(llamadas()).toEqual([
-      { estado: 'facturado', desde: '2026-10-01', hasta: '2026-10-31', pagina: 1 },
-      { estado: 'facturado', desde: '2026-10-01', hasta: '2026-10-31', pagina: 2 },
+      { estado: 'facturado', desde: '2026-10-01', hasta: '2026-10-31', pagina: 1, porPagina: 20 },
+      { estado: 'facturado', desde: '2026-10-01', hasta: '2026-10-31', pagina: 2, porPagina: 20 },
     ]);
   });
 
@@ -625,13 +639,13 @@ describe('PaginaPedidos: filtro por fechas', function () {
     const usuario = userEvent.setup();
     renderizarComo(ENCARGADA, '/pedidos?desde=2026-10-01');
     await screen.findByRole('link', { name: /^Pedido #15,/ });
-    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await usuario.click(screen.getByRole('button', { name: 'Página siguiente' }));
     await screen.findByRole('link', { name: /^Pedido #9,/ });
 
     cambiarFecha('Desde', '2026-10-02');
     await waitFor(function () {
       expect(listarSimulado).toHaveBeenLastCalledWith(
-        expect.objectContaining({ desde: '2026-10-02', pagina: 1 }),
+        expect.objectContaining({ desde: '2026-10-02', pagina: 1, porPagina: 20 }),
       );
     });
     await waitFor(function () {
@@ -643,15 +657,15 @@ describe('PaginaPedidos: filtro por fechas', function () {
 
     await waitFor(function () {
       expect(listarSimulado).toHaveBeenCalledWith(
-        expect.objectContaining({ desde: '2026-10-01', pagina: 1 }),
+        expect.objectContaining({ desde: '2026-10-01', pagina: 1, porPagina: 20 }),
       );
     });
     await screen.findByRole('link', { name: /^Pedido #15,/ });
     expect(llamadas()).toEqual([
-      { estado: undefined, desde: '2026-10-01', hasta: undefined, pagina: 1 },
+      { estado: undefined, desde: '2026-10-01', hasta: undefined, pagina: 1, porPagina: 20 },
     ]);
     expect(screen.queryByRole('link', { name: /^Pedido #9,/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cargar más' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Página siguiente' })).toBeInTheDocument();
   });
 
   it.each([
@@ -735,7 +749,7 @@ describe('PaginaPedidos: filtro por cliente', function () {
     await clienteMostrado();
     await screen.findByRole('list', { name: 'Pedidos' });
     expect(obtenerClienteSimulado).toHaveBeenCalledWith(4);
-    expect(llamadas()).toEqual([{ clienteId: 4, pagina: 1 }]);
+    expect(llamadas()).toEqual([{ clienteId: 4, pagina: 1, porPagina: 20 }]);
   });
 
   it.each(['abc', '0', '-4', '1.5', '2147483648'])(
@@ -746,7 +760,7 @@ describe('PaginaPedidos: filtro por cliente', function () {
 
       expect(screen.getByLabelText('Buscar cliente o pedido')).toBeInTheDocument();
       expect(obtenerClienteSimulado).not.toHaveBeenCalled();
-      expect(llamadas()).toEqual([{ clienteId: undefined, pagina: 1 }]);
+      expect(llamadas()).toEqual([{ clienteId: undefined, pagina: 1, porPagina: 20 }]);
     },
   );
 
@@ -773,6 +787,7 @@ describe('PaginaPedidos: filtro por cliente', function () {
         desde: '2026-10-01',
         hasta: '2026-10-31',
         pagina: 1,
+        porPagina: 20,
       });
     });
   });
@@ -812,6 +827,7 @@ describe('PaginaPedidos: filtro por cliente', function () {
         desde: undefined,
         hasta: '2026-10-31',
         pagina: 1,
+        porPagina: 20,
       });
     });
   });
@@ -834,6 +850,7 @@ describe('PaginaPedidos: filtro por cliente', function () {
         desde: '2026-10-01',
         hasta: undefined,
         pagina: 1,
+        porPagina: 20,
       });
     });
   });
@@ -863,22 +880,23 @@ describe('PaginaPedidos: filtro por cliente', function () {
           clienteId: 4,
           hasta: '2026-10-31',
           pagina: 1,
+          porPagina: 20,
         }),
       );
     });
   });
 
-  it('"Cargar más" conserva cliente, estado y fechas', async function () {
+  it('"Página siguiente" conserva cliente, estado y fechas', async function () {
     const usuario = userEvent.setup();
     renderizarComo(ENCARGADA, '/pedidos?estado=facturado&clienteId=4&desde=2026-10-01');
     await screen.findByRole('link', { name: /^Pedido #15,/ });
 
-    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await usuario.click(screen.getByRole('button', { name: 'Página siguiente' }));
 
     await screen.findByRole('link', { name: /^Pedido #9,/ });
     expect(llamadas()).toEqual([
-      { estado: 'facturado', clienteId: 4, desde: '2026-10-01', pagina: 1 },
-      { estado: 'facturado', clienteId: 4, desde: '2026-10-01', pagina: 2 },
+      { estado: 'facturado', clienteId: 4, desde: '2026-10-01', pagina: 1, porPagina: 20 },
+      { estado: 'facturado', clienteId: 4, desde: '2026-10-01', pagina: 2, porPagina: 20 },
     ]);
   });
 
@@ -886,7 +904,7 @@ describe('PaginaPedidos: filtro por cliente', function () {
     const usuario = userEvent.setup();
     renderizarComo(ENCARGADA, '/pedidos?clienteId=4');
     await screen.findByRole('link', { name: /^Pedido #15,/ });
-    await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await usuario.click(screen.getByRole('button', { name: 'Página siguiente' }));
     await screen.findByRole('link', { name: /^Pedido #9,/ });
     await usuario.click(screen.getByRole('button', { name: 'Quitar cliente' }));
     await waitFor(function () {
@@ -898,11 +916,11 @@ describe('PaginaPedidos: filtro por cliente', function () {
 
     await waitFor(function () {
       expect(listarSimulado).toHaveBeenCalledWith(
-        expect.objectContaining({ clienteId: 4, pagina: 1 }),
+        expect.objectContaining({ clienteId: 4, pagina: 1, porPagina: 20 }),
       );
     });
     await screen.findByRole('link', { name: /^Pedido #15,/ });
-    expect(llamadas()).toEqual([{ clienteId: 4, pagina: 1 }]);
+    expect(llamadas()).toEqual([{ clienteId: 4, pagina: 1, porPagina: 20 }]);
     expect(screen.queryByRole('link', { name: /^Pedido #9,/ })).not.toBeInTheDocument();
   });
 
@@ -979,6 +997,7 @@ describe('PaginaPedidos: ir al detalle y volver con los filtros', function () {
         desde: '2026-10-01',
         hasta: '2026-10-31',
         pagina: 1,
+        porPagina: 20,
       });
     });
   }
