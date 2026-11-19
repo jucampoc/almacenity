@@ -24,6 +24,7 @@ function productoPagina(id: number, nombre: string, variantes = [variante(id, 10
     ubicacionId: 1,
     manejaVariantes: false,
     activo: true,
+    descuentoPorcentaje: null as Prisma.Decimal | null,
     creadoEn: AHORA,
     actualizadoEn: AHORA,
     categoria: { id: 1, nombre: 'Aseo', creadoEn: AHORA, actualizadoEn: AHORA },
@@ -173,6 +174,47 @@ describe('CatalogoService', function () {
     expect(repositorio.buscarPagina).not.toHaveBeenCalled();
   });
 
+  describe('descuentos', function () {
+    function conDescuento(valor: string | null) {
+      return {
+        ...productoPagina(5, 'Balde', [variante(5, 3), variante(6, 2, 0, 'Rojo')]),
+        descuentoPorcentaje: valor === null ? null : new Prisma.Decimal(valor),
+      };
+    }
+
+    it('el precio es el final y trae el normal y el porcentaje', async function () {
+      repositorio.listarCandidatos.mockResolvedValue([candidato(5, 'Balde', [])]);
+      repositorio.buscarPagina.mockResolvedValue([conDescuento('12.5')]);
+
+      const [balde] = (await servicio.listarProductos({})).productos;
+
+      expect(balde).toMatchObject({
+        precio: 8662.5,
+        precioNormal: 9900,
+        descuentoPorcentaje: 12.5,
+      });
+    });
+
+    it('0 % se publica como sin descuento', async function () {
+      repositorio.listarCandidatos.mockResolvedValue([candidato(5, 'Balde', [])]);
+      repositorio.buscarPagina.mockResolvedValue([conDescuento('0')]);
+
+      const [balde] = (await servicio.listarProductos({})).productos;
+
+      expect(balde).toMatchObject({ precio: 9900, precioNormal: 9900, descuentoPorcentaje: null });
+    });
+
+    it('el detalle usa el mismo precio final', async function () {
+      repositorio.buscarDetalle.mockResolvedValue({ ...conDescuento('15'), descripcion: null });
+
+      await expect(servicio.obtenerProducto(5)).resolves.toMatchObject({
+        precio: 8415,
+        precioNormal: 9900,
+        descuentoPorcentaje: 15,
+      });
+    });
+  });
+
   it('calcula precio vigente, disponible y agotado de cada producto', async function () {
     repositorio.listarCandidatos.mockResolvedValue([
       candidato(7, 'Toalla', [{ stockActual: 5, stockReservado: 5 }]),
@@ -189,6 +231,8 @@ describe('CatalogoService', function () {
       nombre: 'Toalla',
       categoria: { id: 1, nombre: 'Aseo' },
       precio: 9900,
+      precioNormal: 9900,
+      descuentoPorcentaje: null,
       fotoPrincipal: null,
       disponible: 0,
       agotado: true,
@@ -211,6 +255,8 @@ describe('CatalogoService', function () {
       nombre: 'Escoba',
       categoria: { id: 1, nombre: 'Aseo' },
       precio: 9900,
+      precioNormal: 9900,
+      descuentoPorcentaje: null,
       fotoPrincipal: { url: '/a.webp', urlMiniatura: '/a-m.webp' },
       disponible: 38,
       agotado: false,
@@ -280,11 +326,36 @@ describe('CatalogoService', function () {
           codigo: manejaVariantes ? 'P-007' : 'P-001',
           nombre: manejaVariantes ? 'Toalla de baño' : 'Escoba plástica',
           manejaVariantes,
+          descuentoPorcentaje: null,
           fotos: manejaVariantes ? [{ urlMiniatura: '/t-m.webp' }] : [],
           precios: productoPagina(1, 'x').precios,
         },
       };
     }
+
+    it('todas las variantes de un producto con descuento comparten el precio final', async function () {
+      const conDescuento = function (id: number, nombre: string) {
+        const base = varianteVisible(id, nombre, true);
+        return {
+          ...base,
+          producto: { ...base.producto, descuentoPorcentaje: new Prisma.Decimal('33.33') },
+        };
+      };
+      repositorio.buscarVariantesVisibles.mockResolvedValue([
+        conDescuento(7, 'Blanca'),
+        conDescuento(8, 'Azul'),
+      ]);
+
+      const variantes = await servicio.listarVariantes([7, 8]);
+
+      for (const fila of variantes) {
+        expect(fila).toMatchObject({
+          precio: 6600.33,
+          precioNormal: 9900,
+          descuentoPorcentaje: 33.33,
+        });
+      }
+    });
 
     it('devuelve las visibles en el orden pedido, sin repetir y sin las que faltan', async function () {
       repositorio.buscarVariantesVisibles.mockResolvedValue([
@@ -304,6 +375,8 @@ describe('CatalogoService', function () {
           variante: 'Azul',
           codigoVariante: 'TOA-8',
           precio: 9900,
+          precioNormal: 9900,
+          descuentoPorcentaje: null,
           disponible: 0,
           fotoMiniatura: '/t-m.webp',
         },
@@ -315,6 +388,8 @@ describe('CatalogoService', function () {
           variante: null,
           codigoVariante: null,
           precio: 9900,
+          precioNormal: 9900,
+          descuentoPorcentaje: null,
           disponible: 10,
           fotoMiniatura: null,
         },

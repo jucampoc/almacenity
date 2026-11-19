@@ -57,6 +57,8 @@ const PRODUCTO_SIN_UBICACION: ProductoResumen = {
   categoria: crearCategoriaDePrueba(1, 'Aseo'),
   ubicacion: null,
   precioVigente: 1000,
+  descuentoPorcentaje: null,
+  precioFinal: 1000,
   manejaVariantes: false,
   activo: true,
   stockDisponibleTotal: 1,

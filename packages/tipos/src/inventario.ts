@@ -70,6 +70,8 @@ export interface ProductoResumen {
   categoria: Categoria;
   ubicacion: UbicacionResumen | null;
   precioVigente: number | null;
+  descuentoPorcentaje: number | null;
+  precioFinal: number | null;
   manejaVariantes: boolean;
   activo: boolean;
   stockDisponibleTotal: number;
@@ -116,6 +118,7 @@ export interface SolicitudCrearProducto {
   descripcion?: string;
   categoriaId: number;
   precio: number;
+  descuentoPorcentaje?: number | null;
   manejaVariantes: boolean;
   variantes: SolicitudVarianteNueva[];
 }
@@ -125,6 +128,7 @@ export interface SolicitudActualizarProducto {
   descripcion?: string | null;
   categoriaId?: number;
   activo?: boolean;
+  descuentoPorcentaje?: number | null;
 }
 
 export interface SolicitudCrearCategoria {

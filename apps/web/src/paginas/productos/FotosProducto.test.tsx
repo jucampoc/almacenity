@@ -41,6 +41,8 @@ function crearProducto(cambios: Partial<ProductoDetalleConCostos> = {}): Product
     categoria: { id: 3, nombre: 'Hogar' },
     ubicacion: null,
     precioVigente: 22000,
+    descuentoPorcentaje: null,
+    precioFinal: 22000,
     manejaVariantes: false,
     activo: true,
     stockDisponibleTotal: 10,

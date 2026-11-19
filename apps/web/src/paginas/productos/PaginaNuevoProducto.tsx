@@ -28,6 +28,9 @@ import {
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
 import { interpretarMonto } from '../../utilidades/montos';
+import { interpretarPorcentaje, MENSAJE_PORCENTAJE_INVALIDO } from '../../utilidades/porcentajes';
+import { CampoDescuento } from '../../componentes/precios/CampoDescuento';
+import { VistaPreviaDescuento } from '../../componentes/precios/VistaPreviaDescuento';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { clavesCatalogo, listarCategoriasCatalogo } from '../../api/catalogo';
 import { AvisoExito } from '../../componentes/AvisoExito';
@@ -193,6 +196,7 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
   const [descripcion, asignarDescripcion] = useState('');
   const [categoriaId, asignarCategoriaId] = useState('');
   const [precio, asignarPrecio] = useState('');
+  const [descuento, asignarDescuento] = useState('');
   const [tieneVariantes, asignarTieneVariantes] = useState(false);
   const [costo, asignarCosto] = useState('');
   const [stockMinimo, asignarStockMinimo] = useState('0');
@@ -288,6 +292,8 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
     });
   }
 
+  const vistaDescuento = interpretarPorcentaje(descuento);
+
   function agregarFila() {
     const clave = siguienteClave.current;
     siguienteClave.current += 1;
@@ -310,6 +316,10 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
     const precioInterpretado = interpretarMonto(precio);
     if (precioInterpretado === null) {
       errores.precio = MENSAJE_MONTO_INVALIDO;
+    }
+    const descuentoInterpretado = interpretarPorcentaje(descuento);
+    if (!descuentoInterpretado.valido) {
+      errores.descuento = MENSAJE_PORCENTAJE_INVALIDO;
     }
 
     let variantes: SolicitudVarianteNueva[];
@@ -344,6 +354,7 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
       descripcion: descripcion.trim() || undefined,
       categoriaId: Number(categoriaId),
       precio: precioInterpretado as number,
+      descuentoPorcentaje: descuentoInterpretado.valido ? descuentoInterpretado.valor : null,
       manejaVariantes: tieneVariantes,
       variantes,
     });
@@ -461,6 +472,18 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
             valor={precio}
             error={erroresMonto.precio}
             alCambiar={asignarPrecio}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CampoDescuento
+            id="descuento"
+            valor={descuento}
+            error={erroresMonto.descuento}
+            alCambiar={asignarDescuento}
+          />
+          <VistaPreviaDescuento
+            precioNormal={interpretarMonto(precio)}
+            porcentaje={vistaDescuento.valido ? vistaDescuento.valor : null}
           />
         </div>
         <label className="flex items-center gap-2 text-texto">

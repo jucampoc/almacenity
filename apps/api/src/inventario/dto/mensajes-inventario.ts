@@ -15,6 +15,8 @@ export const MENSAJES_INVENTARIO = {
   precioObligatorio: 'El precio es obligatorio',
   precioNumero: 'El precio debe ser un número con máximo 2 decimales',
   precioMinimo: 'El precio no puede ser negativo',
+  descuentoNumero: 'El descuento debe ser un número con máximo 2 decimales',
+  descuentoRango: 'El descuento debe estar entre 0 y 100',
   vigenteDesdeObligatoria: 'La fecha de inicio es obligatoria',
   vigenteDesdeFormato: 'La fecha de inicio debe tener el formato AAAA-MM-DD',
   vigenteDesdeInvalida: 'La fecha de inicio no es una fecha válida',

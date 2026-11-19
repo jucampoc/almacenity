@@ -120,6 +120,7 @@ describe('PaginaNuevoProducto', function () {
       descripcion: undefined,
       categoriaId: 3,
       precio: 22000,
+      descuentoPorcentaje: null,
       manejaVariantes: false,
       variantes: [{ costo: 8000.25, stockMinimo: 5 }],
     });
@@ -436,5 +437,80 @@ describe('PaginaNuevoProducto', function () {
       await screen.findByText(/Ficha con aviso: Producto creado\. Agrega/);
       expect(crearProductoSimulado).toHaveBeenCalledTimes(1);
     });
+  });
+
+  describe('descuento', function () {
+    function vistaPrevia() {
+      return screen.getByRole('region', { name: 'Vista previa del precio' });
+    }
+
+    async function completarSinVariantes(usuario: ReturnType<typeof userEvent.setup>) {
+      await completarBasicos(usuario);
+      await usuario.type(screen.getByLabelText('Costo'), '8.000');
+    }
+
+    it('muestra la vista previa del precio normal, el descuento y el final', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      await completarBasicos(usuario);
+
+      expect(vistaPrevia()).toHaveTextContent('Sin descuento');
+      await usuario.type(screen.getByLabelText('Descuento (opcional)'), '12,5');
+
+      const texto = (vistaPrevia().textContent ?? '').replace(/\s/g, ' ');
+      expect(texto).toContain('Precio normal$ 22.000');
+      expect(texto).toContain('Descuento12,5 %');
+      expect(texto).toContain('Precio final$ 19.250');
+    });
+
+    it('envía el porcentaje interpretado junto al precio normal', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      await completarSinVariantes(usuario);
+      await usuario.type(screen.getByLabelText('Descuento (opcional)'), '33,33');
+      await usuario.click(screen.getByRole('button', { name: 'Crear producto' }));
+
+      await screen.findByText(/Ficha con aviso/);
+      expect(crearProductoSimulado).toHaveBeenCalledWith(
+        expect.objectContaining({ precio: 22000, descuentoPorcentaje: 33.33 }),
+      );
+    });
+
+    it('acepta 0 como sin descuento', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      await completarSinVariantes(usuario);
+      await usuario.type(screen.getByLabelText('Descuento (opcional)'), '0');
+
+      expect(vistaPrevia()).toHaveTextContent('Sin descuento');
+      await usuario.click(screen.getByRole('button', { name: 'Crear producto' }));
+
+      await screen.findByText(/Ficha con aviso/);
+      expect(crearProductoSimulado).toHaveBeenCalledWith(
+        expect.objectContaining({ descuentoPorcentaje: 0 }),
+      );
+    });
+
+    it.each(['101', '12,345', '-5', 'diez'])(
+      'con %s muestra el error y no envía',
+      async function (valor) {
+        const usuario = userEvent.setup();
+        renderizar();
+        await completarSinVariantes(usuario);
+        await usuario.type(screen.getByLabelText('Descuento (opcional)'), valor);
+        await usuario.click(screen.getByRole('button', { name: 'Crear producto' }));
+
+        expect(
+          await screen.findByText(
+            'Escribe un porcentaje entre 0 y 100, con máximo 2 decimales, por ejemplo 15 o 12,5',
+          ),
+        ).toBeInTheDocument();
+        expect(screen.getByLabelText('Descuento (opcional)')).toHaveAttribute(
+          'aria-invalid',
+          'true',
+        );
+        expect(crearProductoSimulado).not.toHaveBeenCalled();
+      },
+    );
   });
 });

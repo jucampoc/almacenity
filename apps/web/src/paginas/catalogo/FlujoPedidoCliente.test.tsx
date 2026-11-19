@@ -34,6 +34,8 @@ const VARIANTE: VarianteCarrito = {
   variante: ESCOBA.variante,
   codigoVariante: ESCOBA.codigoVariante,
   precio: ESCOBA.precio,
+  precioNormal: ESCOBA.precio,
+  descuentoPorcentaje: null,
   disponible: ESCOBA.disponible,
   fotoMiniatura: ESCOBA.fotoMiniatura,
 };

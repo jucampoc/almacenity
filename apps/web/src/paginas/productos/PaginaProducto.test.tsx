@@ -52,6 +52,8 @@ function crearProducto(cambios: Partial<ProductoDetalleConCostos> = {}): Product
     categoria: crearCategoriaDePrueba(1, 'Aseo'),
     ubicacion: null,
     precioVigente: 11000,
+    descuentoPorcentaje: null,
+    precioFinal: 11000,
     manejaVariantes: false,
     activo: true,
     stockDisponibleTotal: 2,

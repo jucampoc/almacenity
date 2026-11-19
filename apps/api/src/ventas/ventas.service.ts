@@ -35,7 +35,7 @@ import type {
 import { tienePermiso } from '../comun/permisos/permisos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { Origen, Prisma } from '../generated/prisma/client';
-import { calcularPrecioVigente } from '../inventario/inventario.service';
+import { calcularPrecioFinalVigente } from '../inventario/inventario.service';
 import { rangoFechas } from '../inventario/movimientos/historial';
 import type {
   Transaccion,
@@ -498,6 +498,13 @@ export class VentasService {
       productos.size > 0
         ? await this.repositorio.buscarPreciosVigentes(tx, [...productos], ahora)
         : [];
+    const descuentos = new Map(
+      (productos.size > 0 ? await this.repositorio.buscarDescuentos(tx, [...productos]) : []).map(
+        function (fila) {
+          return [fila.id, fila.descuentoPorcentaje] as const;
+        },
+      ),
+    );
     const detalles: DetalleNuevo[] = [];
     const cambiados: LineaPrecioCambiado[] = [];
     let totalCentavos = 0;
@@ -505,7 +512,11 @@ export class VentasService {
       const variante = variantes.find(function (fila) {
         return fila.id === linea.varianteId;
       }) as VarianteBloqueada;
-      const precio = calcularPrecioVigente(preciosDe(precios, variante.productoId), ahora);
+      const precio = calcularPrecioFinalVigente(
+        preciosDe(precios, variante.productoId),
+        descuentos.get(variante.productoId) ?? null,
+        ahora,
+      );
       if (precio === null || aCentavos(precio) !== aCentavos(linea.precioEsperado)) {
         cambiados.push({
           varianteId: linea.varianteId,

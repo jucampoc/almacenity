@@ -27,6 +27,8 @@ function crearProductos(cantidad: number): ProductoResumen[] {
       categoria: crearCategoriaDePrueba(3, 'Hogar'),
       ubicacion: null,
       precioVigente: 1000,
+      descuentoPorcentaje: null,
+      precioFinal: 1000,
       manejaVariantes: false,
       activo: true,
       stockDisponibleTotal: numero,

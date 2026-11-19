@@ -82,6 +82,7 @@ export interface DatosProductoNuevo {
   categoriaId: number;
   manejaVariantes: boolean;
   precio: number;
+  descuentoPorcentaje: number | null;
   usuarioId: number;
   variantes: DatosVarianteNueva[];
 }
@@ -105,6 +106,7 @@ export interface CambiosProducto {
   descripcion?: string | null;
   categoriaId?: number;
   activo?: boolean;
+  descuentoPorcentaje?: number | null;
 }
 
 @Injectable()
@@ -205,6 +207,7 @@ export class InventarioRepository {
         descripcion: datos.descripcion,
         categoriaId: datos.categoriaId,
         manejaVariantes: datos.manejaVariantes,
+        descuentoPorcentaje: datos.descuentoPorcentaje,
         variantes: {
           create: datos.variantes.map(function (variante) {
             return {

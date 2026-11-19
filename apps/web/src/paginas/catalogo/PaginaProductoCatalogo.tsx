@@ -20,8 +20,8 @@ import {
   CLASES_CONTROL,
 } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
-import { formatearPesos } from '../../utilidades/formato';
 import type { EstadoDesdeCatalogo } from '../../utilidades/navegacion';
+import { PrecioConDescuento } from '../../componentes/precios/PrecioConDescuento';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { fotosParaVariante } from './fotos';
 
@@ -260,9 +260,12 @@ function FichaProducto({ producto }: PropiedadesFicha) {
           <h1 className="text-titulo font-bold text-texto">{producto.nombre}</h1>
           <span className="text-cuerpo-pequeno text-texto-suave">{producto.codigo}</span>
         </div>
-        <span className="text-titulo-grande font-bold text-texto">
-          {formatearPesos(producto.precio)}
-        </span>
+        <PrecioConDescuento
+          precio={producto.precio}
+          precioNormal={producto.precioNormal}
+          descuentoPorcentaje={producto.descuentoPorcentaje}
+          tamano="detalle"
+        />
         {producto.descripcion && (
           <p className="whitespace-pre-line text-texto">{producto.descripcion}</p>
         )}

@@ -47,6 +47,8 @@ function variante(varianteId: number, cambios: Partial<VarianteCarrito> = {}): V
     variante: null,
     codigoVariante: null,
     precio: 1000,
+    precioNormal: 1000,
+    descuentoPorcentaje: null,
     disponible: 50,
     fotoMiniatura: null,
     ...cambios,

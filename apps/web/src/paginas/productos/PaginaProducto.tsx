@@ -36,6 +36,7 @@ import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
 import { useDesactivacionConfirmada } from '../../utilidades/useDesactivacionConfirmada';
 import { FotosProducto } from './FotosProducto';
 import { HistorialMovimientos } from './HistorialMovimientos';
+import { DescuentoProducto } from './DescuentoProducto';
 import { PrecioProducto } from './PrecioProducto';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
@@ -384,6 +385,11 @@ export function PaginaProducto() {
         <FotosProducto producto={producto} editable={puedeGestionar} />
         <PrecioProducto
           key={`precio-${producto.id}`}
+          producto={producto}
+          editable={puedeGestionar}
+        />
+        <DescuentoProducto
+          key={`descuento-${producto.id}`}
           producto={producto}
           editable={puedeGestionar}
         />

@@ -12,6 +12,7 @@ import {
   type DatosPedidoNuevo,
   type PedidoCreado,
   type PrecioProducto,
+  type DescuentoProducto,
 } from './ventas.repository';
 import {
   MENSAJE_CLAVE_AJENA,
@@ -103,6 +104,7 @@ describe('VentasService.crearPedidoPorCliente', function () {
     bloquearClave: jest.fn<Promise<void>, [Transaccion, string]>(),
     buscarPedidoPorClave: jest.fn<Promise<PedidoCreado | null>, [string, Transaccion?]>(),
     buscarPreciosVigentes: jest.fn<Promise<PrecioProducto[]>, [Transaccion, number[], Date]>(),
+    buscarDescuentos: jest.fn<Promise<DescuentoProducto[]>, [Transaccion, number[]]>(),
     crearPedido: jest.fn<Promise<PedidoCreado>, [Transaccion, DatosPedidoNuevo]>(),
   };
   const reservas = {
@@ -115,6 +117,7 @@ describe('VentasService.crearPedidoPorCliente', function () {
     Object.values(repositorio).forEach(function (simulado) {
       simulado.mockReset();
     });
+    repositorio.buscarDescuentos.mockResolvedValue([]);
     reservas.reservar.mockReset();
     repositorio.enTransaccion.mockImplementation(function (operacion) {
       return operacion(TX);

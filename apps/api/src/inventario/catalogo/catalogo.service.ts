@@ -8,7 +8,8 @@ import type {
   VarianteCarrito,
   VarianteCatalogo,
 } from '@almacenity/tipos';
-import { calcularPrecioVigente } from '../inventario.service';
+import { calcularPrecioFinal, descuentoEfectivo } from '@almacenity/tipos';
+import { aPorcentaje, calcularPrecioVigente } from '../inventario.service';
 import {
   CatalogoRepository,
   type CandidatoCatalogo,
@@ -40,6 +41,27 @@ interface Ordenable {
   disponible: number;
 }
 
+interface ProductoConPrecios {
+  precios: { precio: { toString(): string } | number; vigenteDesde: Date }[];
+  descuentoPorcentaje: { toString(): string } | number | null;
+}
+
+export interface PreciosCatalogo {
+  precio: number;
+  precioNormal: number;
+  descuentoPorcentaje: number | null;
+}
+
+export function preciosCatalogo(producto: ProductoConPrecios, ahora: Date): PreciosCatalogo {
+  const precioNormal = calcularPrecioVigente(producto.precios, ahora) as number;
+  const descuento = descuentoEfectivo(aPorcentaje(producto.descuentoPorcentaje));
+  return {
+    precio: calcularPrecioFinal(precioNormal, descuento),
+    precioNormal,
+    descuentoPorcentaje: descuento,
+  };
+}
+
 export function compararCatalogo(a: Ordenable, b: Ordenable): number {
   const agotadoA = a.disponible <= 0;
   const agotadoB = b.disponible <= 0;
@@ -57,7 +79,7 @@ function aProductoCatalogo(producto: ProductoPaginaCatalogo, ahora: Date): Produ
     codigo: producto.codigo,
     nombre: producto.nombre,
     categoria: { id: producto.categoria.id, nombre: producto.categoria.nombre },
-    precio: calcularPrecioVigente(producto.precios, ahora) as number,
+    ...preciosCatalogo(producto, ahora),
     fotoPrincipal: principal ? { url: principal.url, urlMiniatura: principal.urlMiniatura } : null,
     disponible,
     agotado: disponible <= 0,
@@ -75,7 +97,7 @@ function aVarianteCarrito(variante: VarianteVisible, ahora: Date): VarianteCarri
     nombre: producto.nombre,
     variante: producto.manejaVariantes ? variante.nombre : null,
     codigoVariante: variante.codigo,
-    precio: calcularPrecioVigente(producto.precios, ahora) as number,
+    ...preciosCatalogo(producto, ahora),
     disponible: disponibleDe(variante),
     fotoMiniatura: foto ? foto.urlMiniatura : null,
   };

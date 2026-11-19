@@ -2,12 +2,19 @@ import {
   IsBoolean,
   IsInt,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsPositive,
   IsString,
+  Max,
   MaxLength,
+  Min,
 } from 'class-validator';
-import type { SolicitudActualizarProducto } from '@almacenity/tipos';
+import {
+  DESCUENTO_MAXIMO,
+  DESCUENTO_MINIMO,
+  type SolicitudActualizarProducto,
+} from '@almacenity/tipos';
 import { MENSAJES_INVENTARIO } from './mensajes-inventario';
 
 export class ActualizarProductoDto implements SolicitudActualizarProducto {
@@ -30,4 +37,13 @@ export class ActualizarProductoDto implements SolicitudActualizarProducto {
   @IsBoolean({ message: MENSAJES_INVENTARIO.activoBooleano })
   @IsOptional()
   activo?: boolean;
+
+  @Max(DESCUENTO_MAXIMO, { message: MENSAJES_INVENTARIO.descuentoRango })
+  @Min(DESCUENTO_MINIMO, { message: MENSAJES_INVENTARIO.descuentoRango })
+  @IsNumber(
+    { maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false },
+    { message: MENSAJES_INVENTARIO.descuentoNumero },
+  )
+  @IsOptional()
+  descuentoPorcentaje?: number | null;
 }

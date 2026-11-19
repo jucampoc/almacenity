@@ -13,9 +13,9 @@ import {
   CLASES_CONTROL,
 } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
-import { formatearPesos } from '../../utilidades/formato';
 import type { EstadoDesdeCatalogo } from '../../utilidades/navegacion';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
+import { PrecioConDescuento } from '../../componentes/precios/PrecioConDescuento';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
 const PARAMETRO_CATEGORIA = 'categoria';
@@ -139,9 +139,11 @@ function TarjetaCatalogo({ producto, estado }: PropiedadesTarjeta) {
         )}
         <div className="flex flex-1 flex-col gap-1 p-3">
           <span className="line-clamp-2 font-medium text-texto">{producto.nombre}</span>
-          <span className="text-cuerpo-destacado font-bold text-texto">
-            {formatearPesos(producto.precio)}
-          </span>
+          <PrecioConDescuento
+            precio={producto.precio}
+            precioNormal={producto.precioNormal}
+            descuentoPorcentaje={producto.descuentoPorcentaje}
+          />
           {producto.agotado ? (
             <span>
               <Etiqueta variante="peligro" icono={PackageX}>

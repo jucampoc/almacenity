@@ -19,6 +19,7 @@ import {
   type PedidoBloqueado,
   type PedidoGestion,
   type PrecioProducto,
+  type DescuentoProducto,
 } from './ventas.repository';
 import {
   MENSAJE_FACTURADO_NO_CANCELABLE,
@@ -277,6 +278,7 @@ describe('VentasService: edición y cancelación', function () {
     aplicarEdicion: jest.fn<Promise<PedidoGestion>, [Transaccion, number, CambiosEdicion]>(),
     cancelarPedido: jest.fn<Promise<PedidoGestion>, [Transaccion, number, DatosCancelacion]>(),
     buscarPreciosVigentes: jest.fn<Promise<PrecioProducto[]>, [Transaccion, number[], Date]>(),
+    buscarDescuentos: jest.fn<Promise<DescuentoProducto[]>, [Transaccion, number[]]>(),
     buscarClienteDeUsuario: jest.fn<Promise<{ id: number; activo: boolean } | null>, [number]>(),
   };
   const reservas = {
@@ -307,6 +309,7 @@ describe('VentasService: edición y cancelación', function () {
     Object.values(repositorio).forEach(function (simulado) {
       simulado.mockReset();
     });
+    repositorio.buscarDescuentos.mockResolvedValue([]);
     avisos.pedidoCambiado.mockReset();
     Object.values(reservas).forEach(function (simulado) {
       simulado.mockReset();

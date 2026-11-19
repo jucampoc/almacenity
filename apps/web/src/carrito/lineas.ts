@@ -120,6 +120,20 @@ export function quitarLinea(lineas: LineaCarrito[], varianteId: number): LineaCa
   });
 }
 
+function datosDeVariante(variante: VarianteCarrito): DatosLineaCarrito {
+  return {
+    varianteId: variante.varianteId,
+    productoId: variante.productoId,
+    codigo: variante.codigo,
+    nombre: variante.nombre,
+    variante: variante.variante,
+    codigoVariante: variante.codigoVariante,
+    precio: variante.precio,
+    disponible: variante.disponible,
+    fotoMiniatura: variante.fotoMiniatura,
+  };
+}
+
 export function aplicarRevalidacion(
   lineas: LineaCarrito[],
   variantes: VarianteCarrito[],
@@ -137,7 +151,7 @@ export function aplicarRevalidacion(
       if (!linea.noDisponible) {
         cambios.push({ tipo: 'noDisponible', nombre });
       }
-      return { ...linea, ...(actual ?? {}), noDisponible: true };
+      return { ...linea, ...(actual ? datosDeVariante(actual) : {}), noDisponible: true };
     }
     if (!linea.noDisponible && aCentavos(actual.precio) !== aCentavos(linea.precio)) {
       cambios.push({ tipo: 'precio', nombre, anterior: linea.precio, nuevo: actual.precio });
@@ -146,7 +160,7 @@ export function aplicarRevalidacion(
     if (!linea.noDisponible && cantidad < linea.cantidad) {
       cambios.push({ tipo: 'cantidad', nombre, cantidad });
     }
-    return { ...actual, cantidad: Math.max(1, cantidad), noDisponible: false };
+    return { ...datosDeVariante(actual), cantidad: Math.max(1, cantidad), noDisponible: false };
   });
   return { lineas: nuevas, cambios };
 }

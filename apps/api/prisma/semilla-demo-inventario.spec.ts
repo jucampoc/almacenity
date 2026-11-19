@@ -173,6 +173,27 @@ describe('generarInventarioDemo', function () {
     }
   });
 
+  it('unos pocos productos visibles tienen descuento válido y los demás no tienen', function () {
+    const conDescuento = plan.productos.filter(function (producto) {
+      return producto.descuentoPorcentaje !== null;
+    });
+
+    expect(conDescuento.length).toBeGreaterThanOrEqual(3);
+    expect(conDescuento.length).toBeLessThanOrEqual(5);
+    for (const producto of conDescuento) {
+      const porcentaje = producto.descuentoPorcentaje as number;
+      expect(producto.activo).toBe(true);
+      expect(porcentaje).toBeGreaterThan(0);
+      expect(porcentaje).toBeLessThan(100);
+      expect(Math.round(porcentaje * 100) / 100).toBe(porcentaje);
+    }
+    expect(
+      conDescuento.some(function (producto) {
+        return !Number.isInteger(producto.descuentoPorcentaje);
+      }),
+    ).toBe(true);
+  });
+
   it('cada producto tiene precio positivo y ningún costo lo supera', function () {
     for (const producto of plan.productos) {
       expect(producto.precio).toBeGreaterThan(0);

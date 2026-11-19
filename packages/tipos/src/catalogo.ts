@@ -13,6 +13,8 @@ export interface ProductoCatalogo {
   nombre: string;
   categoria: Categoria;
   precio: number;
+  precioNormal: number;
+  descuentoPorcentaje: number | null;
   fotoPrincipal: FotoPrincipal | null;
   disponible: number;
   agotado: boolean;
@@ -55,6 +57,8 @@ export interface VarianteCarrito {
   variante: string | null;
   codigoVariante: string | null;
   precio: number;
+  precioNormal: number;
+  descuentoPorcentaje: number | null;
   disponible: number;
   fotoMiniatura: string | null;
 }

@@ -32,6 +32,7 @@ function crearProducto(cambios: Partial<ProductoConRelaciones> = {}): ProductoCo
     ubicacionId: null,
     manejaVariantes: false,
     activo: true,
+    descuentoPorcentaje: null,
     creadoEn: AHORA,
     actualizadoEn: AHORA,
     categoria: { id: 1, nombre: 'Aseo', creadoEn: AHORA, actualizadoEn: AHORA },

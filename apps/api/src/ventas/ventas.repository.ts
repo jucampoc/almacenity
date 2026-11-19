@@ -136,6 +136,11 @@ export interface ClienteDeUsuario {
   activo: boolean;
 }
 
+export interface DescuentoProducto {
+  id: number;
+  descuentoPorcentaje: Prisma.Decimal | null;
+}
+
 export interface PrecioProducto {
   productoId: number;
   precio: Prisma.Decimal;
@@ -197,6 +202,13 @@ export class VentasRepository {
     return tx.precio.findMany({
       where: { productoId: { in: productoIds }, vigenteDesde: { lte: ahora } },
       select: { productoId: true, precio: true, vigenteDesde: true },
+    });
+  }
+
+  buscarDescuentos(tx: Transaccion, productoIds: number[]): Promise<DescuentoProducto[]> {
+    return tx.producto.findMany({
+      where: { id: { in: productoIds } },
+      select: { id: true, descuentoPorcentaje: true },
     });
   }
 

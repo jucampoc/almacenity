@@ -26,6 +26,8 @@ const TOALLA: ProductoResumen = {
   categoria: crearCategoriaDePrueba(3, 'Hogar'),
   ubicacion: { id: 3, cuarto: 'Cuarto 2', caja: 'Caja 1' },
   precioVigente: 22000,
+  descuentoPorcentaje: null,
+  precioFinal: 22000,
   manejaVariantes: true,
   activo: true,
   stockDisponibleTotal: 45,
@@ -40,6 +42,8 @@ const CORTINA: ProductoResumen = {
   nombre: 'Cortina de baño',
   ubicacion: null,
   precioVigente: null,
+  descuentoPorcentaje: null,
+  precioFinal: null,
   activo: false,
   stockDisponibleTotal: 10,
   bajoMinimo: false,
@@ -101,6 +105,28 @@ describe('PaginaProductos', function () {
     expect(within(filaCortina).getByText('Sin ubicación')).toBeInTheDocument();
     expect(within(filaCortina).getByText('Inactivo')).toBeInTheDocument();
     expect(within(filaCortina).queryByText('Bajo mínimo')).not.toBeInTheDocument();
+  });
+
+  it('con descuento muestra el precio final y el porcentaje', async function () {
+    listarProductosSimulado.mockResolvedValue([
+      { ...TOALLA, descuentoPorcentaje: 12.5, precioFinal: 19250 },
+    ]);
+    renderizar();
+
+    const tabla = await screen.findByRole('table');
+    const [, fila] = within(tabla).getAllByRole('row');
+    expect(normalizar(fila.textContent ?? '')).toContain('$ 19.250 (-12,5 %)');
+    expect(normalizar(fila.textContent ?? '')).not.toContain('$ 22.000');
+  });
+
+  it('con 0 % muestra el precio normal sin porcentaje', async function () {
+    listarProductosSimulado.mockResolvedValue([{ ...TOALLA, descuentoPorcentaje: 0 }]);
+    renderizar();
+
+    const tabla = await screen.findByRole('table');
+    const [, fila] = within(tabla).getAllByRole('row');
+    expect(normalizar(fila.textContent ?? '')).toContain('$ 22.000');
+    expect(normalizar(fila.textContent ?? '')).not.toContain('%');
   });
 
   it('muestra la miniatura cuando hay foto y el recuadro cuando no', async function () {

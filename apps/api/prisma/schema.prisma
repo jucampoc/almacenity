@@ -228,16 +228,17 @@ model Ubicacion {
 }
 
 model Producto {
-  id              Int      @id @default(autoincrement())
-  codigo          String   @unique
-  nombre          String
-  descripcion     String?
-  categoriaId     Int      @map("categoria_id")
-  ubicacionId     Int?     @map("ubicacion_id")
-  manejaVariantes Boolean  @default(false) @map("maneja_variantes")
-  activo          Boolean  @default(true)
-  creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn   DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  id                  Int      @id @default(autoincrement())
+  codigo              String   @unique
+  nombre              String
+  descripcion         String?
+  categoriaId         Int      @map("categoria_id")
+  ubicacionId         Int?     @map("ubicacion_id")
+  manejaVariantes     Boolean  @default(false) @map("maneja_variantes")
+  activo              Boolean  @default(true)
+  descuentoPorcentaje Decimal? @map("descuento_porcentaje") @db.Decimal(5, 2)
+  creadoEn            DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn       DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   categoria Categoria      @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
   ubicacion Ubicacion?     @relation(fields: [ubicacionId], references: [id], onDelete: Restrict)

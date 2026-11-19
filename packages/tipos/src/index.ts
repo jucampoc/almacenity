@@ -5,3 +5,4 @@ export * from './ventas.js';
 export * from './permisos.js';
 export * from './finanzas.js';
 export * from './notificaciones.js';
+export * from './precios.js';

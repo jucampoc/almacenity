@@ -2,7 +2,7 @@ import { TriangleAlert } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import type { FiltroProductos, ProductoResumen } from '@almacenity/tipos';
+import { tieneDescuento, type FiltroProductos, type ProductoResumen } from '@almacenity/tipos';
 import { clavesInventario, listarCategorias, listarProductos } from '../../api/inventario';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
@@ -11,6 +11,7 @@ import { MensajeError } from '../../componentes/MensajeError';
 import { MiniaturaProducto } from '../../componentes/MiniaturaProducto';
 import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { formatearPesos } from '../../utilidades/formato';
+import { formatearPorcentaje } from '../../utilidades/porcentajes';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 
@@ -34,7 +35,13 @@ function leerCategoria(valor: string | null): number | undefined {
 }
 
 function textoPrecio(producto: ProductoResumen): string {
-  return producto.precioVigente === null ? 'Sin precio' : formatearPesos(producto.precioVigente);
+  if (producto.precioVigente === null || producto.precioFinal === null) {
+    return 'Sin precio';
+  }
+  if (!tieneDescuento(producto.descuentoPorcentaje)) {
+    return formatearPesos(producto.precioVigente);
+  }
+  return `${formatearPesos(producto.precioFinal)} (-${formatearPorcentaje(producto.descuentoPorcentaje)})`;
 }
 
 function textoUbicacion(producto: ProductoResumen): string {

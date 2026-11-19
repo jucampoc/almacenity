@@ -33,6 +33,8 @@ describe('lineasDesdePedido', function () {
         variante: null,
         codigoVariante: null,
         precio: 10500,
+        precioNormal: 10500,
+        descuentoPorcentaje: null,
         disponible: 37,
         fotoMiniatura: '/escoba.webp',
       },

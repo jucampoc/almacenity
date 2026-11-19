@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  calcularPrecioFinal,
   NOMBRE_VARIANTE_UNICA,
   type Categoria,
   type CategoriaConConteo,
@@ -131,6 +132,19 @@ export function calcularPrecioVigente(precios: PrecioConFecha[], ahora: Date): n
   return vigente ? Number(vigente.precio) : null;
 }
 
+export function aPorcentaje(valor: { toString(): string } | number | null): number | null {
+  return valor === null ? null : Number(valor);
+}
+
+export function calcularPrecioFinalVigente(
+  precios: PrecioConFecha[],
+  descuento: { toString(): string } | number | null,
+  ahora: Date,
+): number | null {
+  const normal = calcularPrecioVigente(precios, ahora);
+  return normal === null ? null : calcularPrecioFinal(normal, aPorcentaje(descuento));
+}
+
 interface PrecioConId {
   id: number;
   vigenteDesde: Date;
@@ -221,6 +235,8 @@ function aResumen(producto: ProductoConRelaciones, ahora: Date): ProductoResumen
         }
       : null,
     precioVigente: calcularPrecioVigente(producto.precios, ahora),
+    descuentoPorcentaje: aPorcentaje(producto.descuentoPorcentaje),
+    precioFinal: calcularPrecioFinalVigente(producto.precios, producto.descuentoPorcentaje, ahora),
     manejaVariantes: producto.manejaVariantes,
     activo: producto.activo,
     stockDisponibleTotal: activas.reduce(function (total, variante) {
@@ -509,6 +525,7 @@ export class InventarioService {
           categoriaId: solicitud.categoriaId,
           manejaVariantes: solicitud.manejaVariantes,
           precio: solicitud.precio,
+          descuentoPorcentaje: solicitud.descuentoPorcentaje ?? null,
           usuarioId,
           variantes,
         },
@@ -536,6 +553,7 @@ export class InventarioService {
       descripcion: solicitud.descripcion,
       categoriaId: solicitud.categoriaId,
       activo: solicitud.activo,
+      descuentoPorcentaje: solicitud.descuentoPorcentaje,
     });
     return this.obtenerProducto(id, permisos);
   }

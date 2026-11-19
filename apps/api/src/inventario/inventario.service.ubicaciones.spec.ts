@@ -25,6 +25,7 @@ function crearProducto(ubicacionId: number | null) {
     ubicacionId,
     manejaVariantes: false,
     activo: true,
+    descuentoPorcentaje: null,
     creadoEn: AHORA,
     actualizadoEn: AHORA,
   };

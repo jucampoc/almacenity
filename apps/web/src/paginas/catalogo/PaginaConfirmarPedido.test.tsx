@@ -84,6 +84,8 @@ function aVariante(linea: LineaCarrito, cambios: Partial<VarianteCarrito> = {}):
     variante: linea.variante,
     codigoVariante: linea.codigoVariante,
     precio: linea.precio,
+    precioNormal: linea.precio,
+    descuentoPorcentaje: null,
     disponible: linea.disponible,
     fotoMiniatura: linea.fotoMiniatura,
     ...cambios,

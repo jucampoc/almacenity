@@ -49,6 +49,7 @@ export interface ProductoInventarioDemo {
   categoria: string;
   ubicacion: { cuarto: string; caja: string } | null;
   precio: number;
+  descuentoPorcentaje: number | null;
   activo: boolean;
   manejaVariantes: boolean;
   variantes: VarianteInventarioDemo[];
@@ -337,6 +338,7 @@ function crearProductoConAjustes(): ProductoInventarioDemo {
     categoria: CATEGORIAS[4],
     ubicacion: UBICACIONES[5],
     precio: 32000,
+    descuentoPorcentaje: null,
     activo: true,
     manejaVariantes: true,
     variantes: [
@@ -378,6 +380,7 @@ function crearProductoConHistorial(): ProductoInventarioDemo {
     categoria: CATEGORIAS[1],
     ubicacion: UBICACIONES[0],
     precio: 9000,
+    descuentoPorcentaje: null,
     activo: true,
     manejaVariantes: true,
     variantes: [
@@ -386,6 +389,13 @@ function crearProductoConHistorial(): ProductoInventarioDemo {
     ],
   };
 }
+
+const DESCUENTOS_DEMO = new Map<number, number>([
+  [0, 10],
+  [4, 15],
+  [9, 12.5],
+  [13, 33.33],
+]);
 
 export function generarInventarioDemo(): PlanInventarioDemo {
   const productos = NOMBRES.map(function (nombre, indice): ProductoInventarioDemo {
@@ -398,6 +408,7 @@ export function generarInventarioDemo(): PlanInventarioDemo {
       categoria: CATEGORIAS[indice % CATEGORIAS.length],
       ubicacion: indice % 7 === 3 ? null : UBICACIONES[indice % UBICACIONES.length],
       precio,
+      descuentoPorcentaje: DESCUENTOS_DEMO.get(indice) ?? null,
       activo: indice < TOTAL_VISIBLES,
       manejaVariantes: variantes.length > 1,
       variantes,
@@ -524,6 +535,7 @@ export async function sembrarInventarioDemo(
           : null,
         manejaVariantes: datos.manejaVariantes,
         activo: datos.activo,
+        descuentoPorcentaje: datos.descuentoPorcentaje,
       },
     });
     await tx.precio.create({

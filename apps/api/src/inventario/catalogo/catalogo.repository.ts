@@ -75,6 +75,7 @@ function seleccionVarianteCarrito(ahora: Date) {
         codigo: true,
         nombre: true,
         manejaVariantes: true,
+        descuentoPorcentaje: true,
         fotos: {
           where: { principal: true },
           take: 1,

@@ -35,7 +35,7 @@ function linea(
 }
 
 function variante(varianteId: number, cambios: Partial<VarianteCarrito> = {}): VarianteCarrito {
-  return { ...datos(varianteId), ...cambios };
+  return { ...datos(varianteId), precioNormal: 1000, descuentoPorcentaje: null, ...cambios };
 }
 
 describe('agregarLinea', function () {

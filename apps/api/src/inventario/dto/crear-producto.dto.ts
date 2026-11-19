@@ -12,11 +12,17 @@ import {
   IsPositive,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
-import type { SolicitudCrearProducto, SolicitudVarianteNueva } from '@almacenity/tipos';
+import {
+  DESCUENTO_MAXIMO,
+  DESCUENTO_MINIMO,
+  type SolicitudCrearProducto,
+  type SolicitudVarianteNueva,
+} from '@almacenity/tipos';
 import { MENSAJES_INVENTARIO, PATRON_CODIGO } from './mensajes-inventario';
 
 export class VarianteNuevaDto implements SolicitudVarianteNueva {
@@ -68,6 +74,15 @@ export class CrearProductoDto implements SolicitudCrearProducto {
   @IsNumber({ maxDecimalPlaces: 2 }, { message: MENSAJES_INVENTARIO.precioNumero })
   @IsDefined({ message: MENSAJES_INVENTARIO.precioObligatorio })
   precio: number;
+
+  @Max(DESCUENTO_MAXIMO, { message: MENSAJES_INVENTARIO.descuentoRango })
+  @Min(DESCUENTO_MINIMO, { message: MENSAJES_INVENTARIO.descuentoRango })
+  @IsNumber(
+    { maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false },
+    { message: MENSAJES_INVENTARIO.descuentoNumero },
+  )
+  @IsOptional()
+  descuentoPorcentaje?: number | null;
 
   @IsBoolean({ message: MENSAJES_INVENTARIO.manejaVariantesBooleano })
   @IsDefined({ message: MENSAJES_INVENTARIO.manejaVariantesObligatorio })

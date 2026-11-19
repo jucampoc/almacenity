@@ -136,7 +136,9 @@ describe('ProveedorCarrito', function () {
       CLAVE_CARRITO,
       serializarCarrito([{ ...ESCOBA, cantidad: 3, noDisponible: false }]),
     );
-    listarSimulado.mockResolvedValue([{ ...ESCOBA, precio: 10500, disponible: 2 }]);
+    listarSimulado.mockResolvedValue([
+      { ...ESCOBA, precio: 10500, precioNormal: 10500, descuentoPorcentaje: null, disponible: 2 },
+    ]);
     const usuario = userEvent.setup();
     renderizar();
 

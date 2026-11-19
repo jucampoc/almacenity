@@ -15,6 +15,7 @@ import {
   type DatosPedidoNuevo,
   type PedidoCreado,
   type PrecioProducto,
+  type DescuentoProducto,
 } from './ventas.repository';
 import {
   MENSAJE_CLAVE_AJENA,
@@ -132,6 +133,7 @@ describe('VentasService.crearPedidoCliente', function () {
     bloquearClave: jest.fn<Promise<void>, [Transaccion, string]>(),
     buscarPedidoPorClave: jest.fn<Promise<PedidoCreado | null>, [string, Transaccion?]>(),
     buscarPreciosVigentes: jest.fn<Promise<PrecioProducto[]>, [Transaccion, number[], Date]>(),
+    buscarDescuentos: jest.fn<Promise<DescuentoProducto[]>, [Transaccion, number[]]>(),
     crearPedido: jest.fn<Promise<PedidoCreado>, [Transaccion, DatosPedidoNuevo]>(),
   };
   const reservas = {
@@ -156,6 +158,7 @@ describe('VentasService.crearPedidoCliente', function () {
     Object.values(repositorio).forEach(function (simulado) {
       simulado.mockReset();
     });
+    repositorio.buscarDescuentos.mockResolvedValue([]);
     reservas.reservar.mockReset();
     avisos.pedidoCreado.mockReset();
     avisos.pedidoCambiado.mockReset();
@@ -275,6 +278,73 @@ describe('VentasService.crearPedidoCliente', function () {
       ],
     });
     expect(repositorio.crearPedido).not.toHaveBeenCalled();
+  });
+
+  describe('descuentos', function () {
+    function descuento(id: number, valor: string | null): DescuentoProducto {
+      return { id, descuentoPorcentaje: valor === null ? null : new Prisma.Decimal(valor) };
+    }
+
+    it('valida y copia el precio final con descuento en cada línea', async function () {
+      repositorio.buscarDescuentos.mockResolvedValue([descuento(10, '10'), descuento(20, null)]);
+
+      const resultado = await servicio.crearPedidoCliente(
+        solicitud({
+          lineas: [
+            { varianteId: 1, cantidad: 3, precioEsperado: 8910.09 },
+            { varianteId: 2, cantidad: 2, precioEsperado: 0.2 },
+          ],
+        }),
+        5,
+      );
+
+      expect(repositorio.buscarDescuentos).toHaveBeenCalledWith(TX, [10, 20]);
+      const datos = repositorio.crearPedido.mock.calls[0][1];
+      expect(
+        datos.detalles.map(function (detalle) {
+          return detalle.precioUnitario.toString();
+        }),
+      ).toEqual(['8910.09', '0.2']);
+      expect(datos.total.toString()).toBe('26730.67');
+      expect(resultado.creado).toBe(true);
+    });
+
+    it('si el cliente espera el precio normal de un producto rebajado, responde 409 con el final', async function () {
+      repositorio.buscarDescuentos.mockResolvedValue([descuento(10, '10')]);
+
+      const error = await capturar(servicio.crearPedidoCliente(solicitud(), 5));
+
+      expect((error as PrecioCambiadoException).lineas).toEqual([
+        { varianteId: 1, nombre: 'Producto 1', precioEsperado: 9900.1, precioActual: 8910.09 },
+      ]);
+      expect(repositorio.crearPedido).not.toHaveBeenCalled();
+    });
+
+    it('si el descuento se retiró antes de confirmar, el precio rebajado esperado responde 409', async function () {
+      repositorio.buscarDescuentos.mockResolvedValue([descuento(10, null)]);
+
+      const error = await capturar(
+        servicio.crearPedidoCliente(
+          solicitud({ lineas: [{ varianteId: 1, cantidad: 1, precioEsperado: 8910.09 }] }),
+          5,
+        ),
+      );
+
+      expect((error as PrecioCambiadoException).lineas).toEqual([
+        { varianteId: 1, nombre: 'Producto 1', precioEsperado: 8910.09, precioActual: 9900.1 },
+      ]);
+    });
+
+    it('un 100 % de descuento deja la línea en 0', async function () {
+      repositorio.buscarDescuentos.mockResolvedValue([descuento(10, '100')]);
+
+      await servicio.crearPedidoCliente(
+        solicitud({ lineas: [{ varianteId: 1, cantidad: 2, precioEsperado: 0 }] }),
+        5,
+      );
+
+      expect(repositorio.crearPedido.mock.calls[0][1].total.toString()).toBe('0');
+    });
   });
 
   it('un producto sin precio vigente cuenta como precio cambiado', async function () {
