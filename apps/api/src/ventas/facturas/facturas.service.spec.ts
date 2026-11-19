@@ -126,7 +126,11 @@ describe('calcularVencimiento', function () {
 });
 
 describe('FacturasService.facturarPedido', function () {
-  const avisos = { pedidoCreado: jest.fn(), pedidoCambiado: jest.fn() };
+  const avisos = {
+    pedidoCreado: jest.fn(),
+    pedidoCambiado: jest.fn(),
+    pedidoListoParaEmpacar: jest.fn(),
+  };
   let servicio: FacturasService;
   const repositorio = {
     siguienteNumero: jest.fn<Promise<number>, [Transaccion]>(),
@@ -156,6 +160,7 @@ describe('FacturasService.facturarPedido', function () {
       simulado.mockReset();
     });
     avisos.pedidoCambiado.mockReset();
+    avisos.pedidoListoParaEmpacar.mockReset();
     pedidos.enTransaccion.mockImplementation(function (operacion) {
       return operacion(TX);
     });
@@ -270,24 +275,38 @@ describe('FacturasService.facturarPedido', function () {
     await expect(facturar()).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  describe('aviso del cambio de estado', function () {
-    it('al facturar avisa con el creador del pedido después de la transacción', async function () {
+  describe('aviso de pedido listo para empacar', function () {
+    it('al facturar avisa una vez, después de la transacción, con el número y el creador', async function () {
       await facturar();
 
-      expect(avisos.pedidoCambiado).toHaveBeenCalledTimes(1);
-      expect(avisos.pedidoCambiado).toHaveBeenCalledWith({ creadoPorId: 4 });
+      expect(avisos.pedidoListoParaEmpacar).toHaveBeenCalledTimes(1);
+      expect(avisos.pedidoListoParaEmpacar).toHaveBeenCalledWith({ numero: 3, creadoPorId: 4 });
       expect(pedidos.enTransaccion.mock.invocationCallOrder[0]).toBeLessThan(
-        avisos.pedidoCambiado.mock.invocationCallOrder[0],
+        avisos.pedidoListoParaEmpacar.mock.invocationCallOrder[0],
       );
     });
 
-    it('un reintento o un error no avisan', async function () {
+    it('si la transacción no se confirma no avisa', async function () {
+      pedidos.enTransaccion.mockImplementation(async function (operacion) {
+        await operacion(TX);
+        throw new Error('fallo al confirmar');
+      });
+
+      await expect(facturar()).rejects.toThrow('fallo al confirmar');
+      expect(avisos.pedidoListoParaEmpacar).not.toHaveBeenCalled();
+    });
+
+    it('un reintento que no cambia el estado o un error no avisan', async function () {
       pedidos.bloquearPedido.mockResolvedValue(bloqueado({ estado: 'facturado' }));
       repositorio.buscarPorPedido.mockResolvedValue(facturaGuardada({ numero: 5 }));
       await facturar({ versionEsperada: '2020-01-01T00:00:00.000Z' });
+      pedidos.bloquearPedido.mockResolvedValue(bloqueado({ estado: 'cancelado' }));
+      repositorio.buscarPorPedido.mockResolvedValue(null);
+      await expect(facturar()).rejects.toBeInstanceOf(ConflictException);
       pedidos.bloquearPedido.mockResolvedValue(null);
       await expect(facturar()).rejects.toBeInstanceOf(NotFoundException);
 
+      expect(avisos.pedidoListoParaEmpacar).not.toHaveBeenCalled();
       expect(avisos.pedidoCambiado).not.toHaveBeenCalled();
     });
   });

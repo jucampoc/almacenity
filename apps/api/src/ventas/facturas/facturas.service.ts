@@ -191,7 +191,7 @@ export class FacturasService {
       return { factura: aFacturaEmpleado(creada), creada: true };
     });
     if (resultado.creada) {
-      this.avisos.pedidoCambiado({ creadoPorId });
+      this.avisos.pedidoListoParaEmpacar({ numero, creadoPorId });
     }
     return resultado;
   }

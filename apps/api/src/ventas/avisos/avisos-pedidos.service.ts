@@ -1,5 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { PERMISO_AVISOS_PEDIDOS, type NotificacionPush } from '@almacenity/tipos';
+import {
+  PERMISO_AVISOS_EMPAQUE,
+  PERMISO_AVISOS_PEDIDOS,
+  type NotificacionPush,
+  type Permiso,
+} from '@almacenity/tipos';
 import { PushService } from '../../comun/push/push.service';
 import { EventosPedidos } from '../../comun/tiempo-real/eventos-pedidos';
 
@@ -17,6 +22,15 @@ export function notificacionPedidoNuevo(numero: number): NotificacionPush {
   };
 }
 
+export function notificacionListoParaEmpacar(numero: number): NotificacionPush {
+  return {
+    titulo: `Pedido #${numero} listo para empacar`,
+    cuerpo: 'Ya está facturado. Ábrelo en la bandeja de empaque.',
+    url: '/empaque',
+    etiqueta: `empaque-${numero}`,
+  };
+}
+
 @Injectable()
 export class AvisosPedidosService {
   private readonly registro = new Logger(AvisosPedidosService.name);
@@ -28,18 +42,39 @@ export class AvisosPedidosService {
 
   pedidoCreado(pedido: PedidoAvisado): void {
     this.pedidoCambiado(pedido);
+    this.enviar(
+      PERMISO_AVISOS_PEDIDOS,
+      pedido.creadoPorId,
+      notificacionPedidoNuevo(pedido.numero),
+      pedido.numero,
+    );
+  }
+
+  pedidoListoParaEmpacar(pedido: PedidoAvisado): void {
+    this.pedidoCambiado(pedido);
+    this.enviar(
+      PERMISO_AVISOS_EMPAQUE,
+      null,
+      notificacionListoParaEmpacar(pedido.numero),
+      pedido.numero,
+    );
+  }
+
+  private enviar(
+    permiso: Permiso,
+    excluirUsuarioId: number | null,
+    notificacion: NotificacionPush,
+    numero: number,
+  ): void {
     const registro = this.registro;
-    this.push
-      .notificar(
-        { permiso: PERMISO_AVISOS_PEDIDOS, excluirUsuarioId: pedido.creadoPorId },
-        notificacionPedidoNuevo(pedido.numero),
-      )
-      .catch(function (error: unknown) {
-        registro.error(
-          `No se pudieron enviar las notificaciones del pedido #${pedido.numero}`,
-          error instanceof Error ? error.stack : String(error),
-        );
-      });
+    this.push.notificar({ permiso, excluirUsuarioId }, notificacion).catch(function (
+      error: unknown,
+    ) {
+      registro.error(
+        `No se pudieron enviar las notificaciones del pedido #${numero}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    });
   }
 
   pedidoCambiado(pedido: Pick<PedidoAvisado, 'creadoPorId'>): void {

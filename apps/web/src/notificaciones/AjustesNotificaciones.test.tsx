@@ -241,6 +241,41 @@ describe('AjustesNotificaciones', function () {
     });
   });
 
+  describe('textos configurables', function () {
+    it('usa el título y la descripción indicados mientras está inactivo', async function () {
+      instalar();
+      render(
+        <AjustesNotificaciones
+          titulo="Avisos de pedidos para empacar"
+          descripcion="Te avisaremos cuando un pedido quede listo para empacar."
+        />,
+      );
+
+      expect(
+        await screen.findByText('Te avisaremos cuando un pedido quede listo para empacar.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Avisos de pedidos para empacar' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Activar notificaciones' })).toBeInTheDocument();
+    });
+
+    it('en los demás estados conserva la explicación estándar', async function () {
+      instalar({ permiso: 'denied' });
+      render(
+        <AjustesNotificaciones
+          titulo="Avisos de pedidos para empacar"
+          descripcion="Te avisaremos cuando un pedido quede listo para empacar."
+        />,
+      );
+
+      expect(await screen.findByText(TEXTOS_ESTADO_PUSH.bloqueado)).toBeInTheDocument();
+      expect(
+        screen.queryByText('Te avisaremos cuando un pedido quede listo para empacar.'),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   describe('activar', function () {
     it('solo pide permiso con la acción explícita, guarda la suscripción y oculta la tarjeta', async function () {
       const usuario = userEvent.setup();

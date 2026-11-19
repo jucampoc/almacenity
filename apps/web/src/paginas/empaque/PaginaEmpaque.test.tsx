@@ -563,4 +563,16 @@ describe('PaginaEmpaque', function () {
     });
     expect(listarSimulado).not.toHaveBeenCalled();
   });
+
+  it('el empacador encuentra el control para activar los avisos de pedidos para empacar', async function () {
+    listarSimulado.mockResolvedValue(crearPagina([]));
+    renderizarComo(EMPACADOR, '/empaque');
+
+    const control = await screen.findByRole('region', { name: 'Avisos de pedidos para empacar' });
+    const titulo = screen.getByRole('heading', { level: 1, name: 'Por empacar' });
+    expect(titulo.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: 'Avisos de pedidos nuevos' }),
+    ).not.toBeInTheDocument();
+  });
 });

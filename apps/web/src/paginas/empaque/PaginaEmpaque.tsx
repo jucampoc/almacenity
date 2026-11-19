@@ -25,6 +25,7 @@ import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { AjustesNotificaciones } from '../../notificaciones/AjustesNotificaciones';
 
 const ESTADO_CONFLICTO = 409;
 const CLASES_AVISO = 'rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto';
@@ -284,6 +285,10 @@ export function PaginaEmpaque() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-titulo font-bold text-texto">Por empacar</h1>
+      <AjustesNotificaciones
+        titulo="Avisos de pedidos para empacar"
+        descripcion="Activa las notificaciones para recibir un aviso en este dispositivo cuando un pedido quede listo para empacar."
+      />
       {actualizacion === 'actualizando' && (
         <p role="status" className={CLASES_AVISO}>
           El pedido cambió de estado. Actualizando la lista…

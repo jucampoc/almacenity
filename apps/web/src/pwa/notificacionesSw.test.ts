@@ -133,6 +133,39 @@ describe('notificaciones del service worker', function () {
       expect(clientes.openWindow).not.toHaveBeenCalled();
     });
 
+    it('el aviso de empaque abre la bandeja de empaque', async function () {
+      const ventana = crearVentana();
+      const clientes = crearClientes([ventana]);
+
+      await tocar(clientes, { url: '/empaque' }).terminado;
+      await tocar(crearClientes([]), { url: '/empaque' }).terminado;
+
+      expect(ventana.postMessage).toHaveBeenCalledWith({
+        tipo: MENSAJE_ABRIR_RUTA,
+        url: '/empaque',
+      });
+      expect(rutaDeMensaje({ tipo: MENSAJE_ABRIR_RUTA, url: '/empaque' })).toBe('/empaque');
+    });
+
+    it('la carga del aviso de empaque se muestra con su título y lleva a /empaque', async function () {
+      const registro = { showNotification: vi.fn().mockResolvedValue(undefined) };
+
+      await mostrarNotificacion(
+        registro,
+        datos({
+          titulo: 'Pedido #57 listo para empacar',
+          cuerpo: 'Ya está facturado. Ábrelo en la bandeja de empaque.',
+          url: '/empaque',
+          etiqueta: 'empaque-57',
+        }),
+      );
+
+      expect(registro.showNotification).toHaveBeenCalledWith(
+        'Pedido #57 listo para empacar',
+        expect.objectContaining({ tag: 'empaque-57', data: { url: '/empaque' } }),
+      );
+    });
+
     it('si la app no está abierta, abre una ventana en el pedido', async function () {
       const clientes = crearClientes([]);
 

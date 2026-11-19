@@ -193,7 +193,7 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
       expect(respuesta.text).not.toMatch(/privad|private/i);
     });
 
-    it.each(['distribuidor', 'cliente', 'empacador'])(
+    it.each(['distribuidor', 'cliente'])(
       'el %s no puede consultar la configuración ni suscribirse',
       async function (quien) {
         await como(quien, 'get', '/api/push/configuracion').expect(403);

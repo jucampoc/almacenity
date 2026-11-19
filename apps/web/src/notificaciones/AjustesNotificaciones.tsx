@@ -4,7 +4,15 @@ import { TAMANO_ICONO } from '../componentes/iconos';
 import { TEXTOS_ESTADO_PUSH } from './textosPush';
 import { usePush } from './usePush';
 
-export function AjustesNotificaciones() {
+interface PropiedadesAjustesNotificaciones {
+  titulo?: string;
+  descripcion?: string;
+}
+
+export function AjustesNotificaciones({
+  titulo = 'Avisos de pedidos nuevos',
+  descripcion = TEXTOS_ESTADO_PUSH.inactivo,
+}: PropiedadesAjustesNotificaciones) {
   const { estado, procesando, error, activar } = usePush();
 
   if (estado === 'cargando' || estado === 'activo') {
@@ -24,10 +32,10 @@ export function AjustesNotificaciones() {
         />
         <div className="flex min-w-0 flex-col gap-1">
           <h2 id="titulo-notificaciones" className="text-cuerpo-destacado font-semibold text-texto">
-            Avisos de pedidos nuevos
+            {titulo}
           </h2>
           <p aria-live="polite" className="text-cuerpo-pequeno text-texto-suave">
-            {TEXTOS_ESTADO_PUSH[estado]}
+            {estado === 'inactivo' ? descripcion : TEXTOS_ESTADO_PUSH[estado]}
           </p>
           {error && (
             <p role="alert" className="text-cuerpo-pequeno text-error-texto">
