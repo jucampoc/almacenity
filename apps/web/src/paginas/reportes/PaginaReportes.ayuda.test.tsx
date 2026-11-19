@@ -6,7 +6,7 @@ import type {
   UsuarioSesion,
 } from '@almacenity/tipos';
 import { PERMISOS_POR_ROL } from '@almacenity/tipos';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   obtenerReporteProductos,
@@ -105,7 +105,7 @@ describe('PaginaReportes: explicaciones de las cifras', function () {
       for (const tema of ['facturación', 'utilidad bruta', 'margen']) {
         expect(boton(tema)).toHaveAttribute('aria-expanded', 'false');
       }
-      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('explica la facturación por fecha de factura y que no equivale a dinero cobrado', async function () {
@@ -116,7 +116,7 @@ describe('PaginaReportes: explicaciones de las cifras', function () {
         await screen.findByRole('button', { name: 'Información sobre facturación' }),
       );
 
-      const nota = screen.getByRole('note', { name: 'Qué significa facturación' });
+      const nota = screen.getByRole('dialog', { name: '¿Qué significa facturación?' });
       expect(nota).toHaveTextContent('Suma de las facturas no anuladas emitidas en el período');
       expect(nota).toHaveTextContent('fecha de cada factura');
       expect(nota).toHaveTextContent('no significa que todo ese dinero ya se haya cobrado');
@@ -130,7 +130,7 @@ describe('PaginaReportes: explicaciones de las cifras', function () {
         await screen.findByRole('button', { name: 'Información sobre utilidad bruta' }),
       );
 
-      const nota = screen.getByRole('note', { name: 'Qué significa utilidad bruta' });
+      const nota = screen.getByRole('dialog', { name: '¿Qué significa utilidad bruta?' });
       expect(nota).toHaveTextContent('Ventas netas menos el costo de los productos vendidos');
       expect(nota).toHaveTextContent('descuentan los créditos de devoluciones aprobadas');
       expect(nota).toHaveTextContent('no es la ganancia final');
@@ -145,7 +145,7 @@ describe('PaginaReportes: explicaciones de las cifras', function () {
 
       await usuario.click(await screen.findByRole('button', { name: 'Información sobre margen' }));
 
-      expect(screen.getByRole('note', { name: 'Qué significa margen' })).toHaveTextContent(
+      expect(screen.getByRole('dialog', { name: '¿Qué significa margen?' })).toHaveTextContent(
         'Qué porcentaje de las ventas netas queda como utilidad bruta',
       );
       const tarjeta = boton('margen').closest('dl') as HTMLElement;
@@ -154,21 +154,30 @@ describe('PaginaReportes: explicaciones de las cifras', function () {
       ).toBe('31,03%');
     });
 
-    it('abrir una explicación no tapa las otras cifras ni sus botones', async function () {
+    it('la explicación flota fuera de la tarjeta sin cambiar su contenido y solo hay una abierta', async function () {
       const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       renderizarComo(DUENO, `/reportes${RANGO}`);
-
-      await usuario.click(
-        await screen.findByRole('button', { name: 'Información sobre facturación' }),
-      );
-      await usuario.click(boton('margen'));
-
-      expect(screen.getAllByRole('note')).toHaveLength(2);
-      expect(boton('utilidad bruta')).toBeVisible();
+      await screen.findByRole('button', { name: 'Información sobre margen' });
       const tarjeta = boton('facturación').closest('dl') as HTMLElement;
+      const rejilla = tarjeta.parentElement as HTMLElement;
+      const textoTarjeta = tarjeta.textContent;
+      const textoRejilla = rejilla.textContent;
+
+      await usuario.click(boton('facturación'));
+
+      const panel = screen.getByRole('dialog', { name: '¿Qué significa facturación?' });
+      expect(panel.parentElement).toBe(document.body);
+      expect(rejilla).not.toContainElement(panel);
+      expect(tarjeta.textContent).toBe(textoTarjeta);
+      expect(rejilla.textContent).toBe(textoRejilla);
       expect(normalizar(within(tarjeta).getAllByRole('definition')[0].textContent)).toBe(
         normalizar(formatearPesos(350000.5)),
       );
+
+      await usuario.click(boton('margen'));
+
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+      expect(screen.getByRole('dialog')).toHaveAccessibleName('¿Qué significa margen?');
     });
 
     it('sin costos.ver solo explica la facturación y no muestra utilidad ni margen', async function () {
@@ -196,16 +205,21 @@ describe('PaginaReportes: explicaciones de las cifras', function () {
       await usuario.click(
         within(resumen).getByRole('button', { name: 'Información sobre facturación' }),
       );
-      expect(within(resumen).getByRole('note')).toHaveTextContent('fecha de cada factura');
+      expect(screen.getByRole('dialog', { name: '¿Qué significa facturación?' })).toHaveTextContent(
+        'fecha de cada factura',
+      );
+      expect(resumen).not.toContainElement(screen.getByRole('dialog'));
 
       const utilidad = await screen.findByLabelText('Resumen de utilidad');
       await usuario.click(
         within(utilidad).getByRole('button', { name: 'Información sobre utilidad bruta' }),
       );
+      expect(screen.getByRole('dialog')).toHaveAccessibleName('¿Qué significa utilidad bruta?');
       await usuario.click(
         within(utilidad).getByRole('button', { name: 'Información sobre margen' }),
       );
-      expect(within(utilidad).getAllByRole('note')).toHaveLength(2);
+      expect(screen.getByRole('dialog')).toHaveAccessibleName('¿Qué significa margen?');
+      expect(utilidad).not.toContainElement(screen.getByRole('dialog'));
     });
 
     it('con teclado abre y cierra con Escape devolviendo el foco', async function () {
@@ -216,12 +230,14 @@ describe('PaginaReportes: explicaciones de las cifras', function () {
         name: 'Información sobre facturación',
       });
 
-      informacion.focus();
+      act(function () {
+        informacion.focus();
+      });
       await usuario.keyboard('{Enter}');
-      expect(within(resumen).getByRole('note')).toBeInTheDocument();
+      expect(screen.getByRole('dialog')).toHaveFocus();
       await usuario.keyboard('{Escape}');
 
-      expect(within(resumen).queryByRole('note')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(informacion).toHaveFocus();
     });
   });
