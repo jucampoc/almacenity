@@ -19,6 +19,7 @@ import {
 import { createElement, type ComponentType, type ReactElement } from 'react';
 import type { PerfilUsuario, Permiso, Rol } from '@almacenity/tipos';
 import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
+import { ContadorPedidos } from '../componentes/pedidos/ContadorPedidos';
 import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
 import { PaginaCategorias } from '../paginas/categorias/PaginaCategorias';
 import { PaginaCobros } from '../paginas/cobros/PaginaCobros';
@@ -143,6 +144,7 @@ export const SECCIONES: Seccion[] = [
       },
       { ruta: ':numero', elemento: createElement(PaginaPedido) },
     ],
+    Contador: ContadorPedidos,
   },
   {
     ruta: '/empaque',

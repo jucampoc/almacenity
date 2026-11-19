@@ -32,6 +32,7 @@ import type {
   PedidoAsignacion,
   PedidoEntrega,
   PedidoParaDevolucion,
+  ResumenPedidosPendientes,
   SolicitudCrearCliente,
   SolicitudCrearPedidoCliente,
   SolicitudCrearPedidoPorCliente,
@@ -69,6 +70,7 @@ export const clavesVentas = {
   pedido: function (numero: number) {
     return ['ventas', 'pedidos', 'detalle', numero] as const;
   },
+  resumenPedidos: ['ventas', 'pedidos', 'resumen'] as const,
   listaPedidosEmpleado: function (filtro: FiltroPedidosEmpleado) {
     return ['ventas', 'pedidos', 'lista', filtro] as const;
   },
@@ -264,6 +266,10 @@ export function cancelarMiPedido(
     metodo: 'POST',
     cuerpo: solicitud,
   });
+}
+
+export function obtenerResumenPedidos(): Promise<ResumenPedidosPendientes> {
+  return solicitar<ResumenPedidosPendientes>(`${RUTA_PEDIDOS_EMPLEADO}/resumen`);
 }
 
 export function listarPedidosEmpleado(

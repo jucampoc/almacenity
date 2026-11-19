@@ -21,9 +21,9 @@ export function BarraNavegacion({ enBarra, enMas }: PropiedadesBarraNavegacion) 
   const masActivo = enMas.some(function (seccion) {
     return pathname.startsWith(seccion.ruta);
   });
-  const ContadorEnMas = enMas.find(function (seccion) {
+  const contadoresEnMas = enMas.filter(function (seccion) {
     return seccion.Contador;
-  })?.Contador;
+  });
 
   function cerrarMas() {
     asignarMasAbierto(false);
@@ -93,9 +93,12 @@ export function BarraNavegacion({ enBarra, enMas }: PropiedadesBarraNavegacion) 
             ) : (
               <Ellipsis size={TAMANO_ICONO.nav} aria-hidden="true" />
             )}
-            {ContadorEnMas && !masAbierto && (
-              <span className="absolute top-1 left-[calc(50%+6px)]">
-                <ContadorEnMas />
+            {contadoresEnMas.length > 0 && !masAbierto && (
+              <span className="absolute top-1 left-[calc(50%+6px)] flex gap-0.5">
+                {contadoresEnMas.map(function (seccion) {
+                  const Contador = seccion.Contador as NonNullable<Seccion['Contador']>;
+                  return <Contador key={seccion.ruta} />;
+                })}
               </span>
             )}
             <span>Más</span>
