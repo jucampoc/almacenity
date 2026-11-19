@@ -8,6 +8,7 @@ import { useTiempoRealPedidos } from '../tiempoReal/useTiempoRealPedidos';
 import { CLASES_BOTON_TEXTO } from './formulario/estilos';
 import { TAMANO_ICONO } from './iconos';
 import { BarraNavegacion } from './navegacion/BarraNavegacion';
+import { MarcaAplicacion } from './navegacion/MarcaAplicacion';
 import { MenuLateral } from './navegacion/MenuLateral';
 
 export function DisenoAplicacion() {
@@ -30,7 +31,9 @@ export function DisenoAplicacion() {
       <MenuLateral secciones={secciones} nombre={nombre} rol={rol} alSalir={salir} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b border-borde bg-superficie px-4 lg:hidden print:hidden!">
-          <span className="flex-1 text-subtitulo text-texto">Almacenity</span>
+          <div className="flex min-w-0 flex-1">
+            <MarcaAplicacion />
+          </div>
           <div className="hidden text-right sm:block">
             <p className="text-cuerpo-pequeno text-texto">{nombre}</p>
             <p className="text-cuerpo-pequeno text-texto-suave">{rol}</p>

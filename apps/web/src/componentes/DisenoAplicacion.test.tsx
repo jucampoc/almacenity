@@ -3,9 +3,11 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { UsuarioSesion } from '@almacenity/tipos';
+import { renderizarComo } from '../pruebas/catalogo';
 import { crearSesion } from '../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
 import { DisenoAplicacion } from './DisenoAplicacion';
+import { RUTA_LOGO_MARCA } from './navegacion/MarcaAplicacion';
 
 const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
 const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Marta', rol: 'encargada' };
@@ -136,6 +138,72 @@ describe('DisenoAplicacion', function () {
     await userEvent.click(screen.getByRole('button', { name: 'Salir' }));
 
     expect(cerrarSesion).toHaveBeenCalledTimes(1);
+  });
+
+  describe('marca de la aplicación', function () {
+    function marcas() {
+      return {
+        escritorio: within(screen.getByRole('complementary')).getByRole('link', {
+          name: 'Almacenity, ir al inicio',
+        }),
+        movil: within(screen.getByRole('banner')).getByRole('link', {
+          name: 'Almacenity, ir al inicio',
+        }),
+      };
+    }
+
+    it.each(['escritorio', 'movil'] as const)(
+      'en %s es un enlace a / con el logo existente y el nombre visible',
+      function (vista) {
+        renderizar(crearSesion({ usuario: ENCARGADA }));
+
+        const marca = marcas()[vista];
+        expect(marca).toHaveAttribute('href', '/');
+        expect(marca).toHaveTextContent('Almacenity');
+        const logo = within(marca).getByRole('presentation');
+        expect(logo).toHaveAttribute('src', RUTA_LOGO_MARCA);
+        expect(logo).toHaveAttribute('alt', '');
+        expect(logo).toHaveAttribute('width', '32');
+        expect(logo).toHaveAttribute('height', '32');
+        expect(marca).toHaveClass('min-h-12');
+      },
+    );
+
+    it('la marca no forma parte de la lista de secciones', function () {
+      renderizar(crearSesion({ usuario: DISTRIBUIDOR }));
+
+      const [menuLateral, barra] = screen.getAllByRole('navigation', { name: 'Secciones' });
+      expect(
+        within(menuLateral).queryByRole('link', { name: 'Almacenity, ir al inicio' }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(barra).queryByRole('link', { name: 'Almacenity, ir al inicio' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('el encabezado móvil conserva el botón Salir junto a la marca', function () {
+      renderizar(crearSesion({ usuario: DISTRIBUIDOR }));
+
+      const encabezado = screen.getByRole('banner');
+      expect(within(encabezado).getByRole('button', { name: 'Salir' })).toBeInTheDocument();
+      expect(marcas().movil.parentElement).toHaveClass('flex-1', 'min-w-0');
+    });
+
+    it.each(['escritorio', 'movil'] as const)(
+      'al activarla en %s navega sin recargar a la página inicial de la sesión',
+      async function (vista) {
+        const usuario = userEvent.setup();
+        const enrutador = renderizarComo(ENCARGADA, '/categorias');
+        await screen.findByRole('heading', { level: 1, name: 'Categorías' });
+
+        await usuario.click(marcas()[vista]);
+
+        expect(enrutador.state.location.pathname).toBe('/');
+        expect(
+          await screen.findByRole('heading', { level: 1, name: 'Hola, Marta' }),
+        ).toBeInTheDocument();
+      },
+    );
   });
 
   it('oculta al imprimir el menú lateral, el encabezado y la barra inferior', function () {
