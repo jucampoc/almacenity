@@ -2,6 +2,7 @@ import type { FiltroReporteVentas, ReporteProductos } from '@almacenity/tipos';
 import { GraficaBarras } from '../../componentes/graficas/GraficaBarras';
 import { formatearPesos } from '../../utilidades/formato';
 import { useReporteProductos } from './consultas';
+import { barrasProductos, claveDeRango } from './detalles';
 import { EstadoConsulta } from './EstadoConsulta';
 import { formatearUnidades, SIN_VARIANTE } from './formato';
 
@@ -16,22 +17,14 @@ function sinProductos(reporte: ReporteProductos): boolean {
   return reporte.productos.length === 0;
 }
 
-function RankingProductos({ reporte }: { reporte: ReporteProductos }) {
+function RankingProductos({ reporte, rango }: { reporte: ReporteProductos; rango: string }) {
   return (
     <>
       <GraficaBarras
+        key={rango}
         titulo={`Los ${Math.min(PRODUCTOS_EN_GRAFICA, reporte.productos.length)} con más unidades entregadas`}
         unidad="Unidades entregadas"
-        datos={reporte.productos.slice(0, PRODUCTOS_EN_GRAFICA).map(function (fila) {
-          return {
-            clave: String(fila.posicion),
-            etiqueta: fila.producto.nombre,
-            detalle: fila.variante ? fila.variante.nombre : SIN_VARIANTE,
-            valor: fila.unidadesEntregadas,
-            texto: formatearUnidades(fila.unidadesEntregadas),
-            serie: 'unidades',
-          };
-        })}
+        datos={barrasProductos(reporte.productos.slice(0, PRODUCTOS_EN_GRAFICA))}
       />
       <div className="overflow-x-auto">
         <table className="w-full rounded-lg border border-borde bg-superficie text-left text-cuerpo-pequeno">
@@ -114,7 +107,7 @@ export function InformeProductos({ filtro, habilitado }: PropiedadesInforme) {
         estaVacio={sinProductos}
       >
         {function (reporte) {
-          return <RankingProductos reporte={reporte} />;
+          return <RankingProductos reporte={reporte} rango={claveDeRango(filtro)} />;
         }}
       </EstadoConsulta>
     </section>

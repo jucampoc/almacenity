@@ -5,13 +5,8 @@ import { GraficaColumnas } from '../../componentes/graficas/GraficaColumnas';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { formatearPesos } from '../../utilidades/formato';
 import { useReporteProductos, useReporteUtilidad, useReporteVentas } from './consultas';
-import {
-  describirCantidadFacturas,
-  formatearDia,
-  formatearMargen,
-  formatearUnidades,
-  SIN_VARIANTE,
-} from './formato';
+import { describirCantidadFacturas, formatearMargen } from './formato';
+import { barrasProductos, claveDeRango, columnasFacturacion } from './detalles';
 import { PanelConsulta } from './PanelConsulta';
 import { TarjetaMetrica } from './TarjetaMetrica';
 
@@ -143,18 +138,12 @@ export function SeccionResumen({ filtro, habilitado }: PropiedadesSeccionResumen
               {function (reporte) {
                 return (
                   <GraficaColumnas
+                    key={claveDeRango(filtro)}
                     titulo="Facturación por día"
                     unidad="Pesos (COP) facturados cada día, sin facturas anuladas"
                     encabezadoValor="Total facturado"
                     serie="ventas"
-                    datos={reporte.dias.map(function (dia) {
-                      return {
-                        clave: dia.fecha,
-                        etiqueta: formatearDia(dia.fecha),
-                        valor: dia.total,
-                        texto: formatearPesos(dia.total),
-                      };
-                    })}
+                    datos={columnasFacturacion(reporte.dias)}
                   />
                 );
               }}
@@ -189,18 +178,10 @@ export function SeccionResumen({ filtro, habilitado }: PropiedadesSeccionResumen
                 {function (reporte) {
                   return (
                     <GraficaBarras
+                      key={claveDeRango(filtro)}
                       titulo="Productos más entregados"
                       unidad={`Unidades entregadas, los ${Math.min(PRODUCTOS_EN_RESUMEN, reporte.productos.length)} primeros`}
-                      datos={reporte.productos.slice(0, PRODUCTOS_EN_RESUMEN).map(function (fila) {
-                        return {
-                          clave: String(fila.posicion),
-                          etiqueta: fila.producto.nombre,
-                          detalle: fila.variante ? fila.variante.nombre : SIN_VARIANTE,
-                          valor: fila.unidadesEntregadas,
-                          texto: formatearUnidades(fila.unidadesEntregadas),
-                          serie: 'unidades',
-                        };
-                      })}
+                      datos={barrasProductos(reporte.productos.slice(0, PRODUCTOS_EN_RESUMEN))}
                       pie={
                         <Link
                           to={{ pathname: '/reportes/productos', search }}

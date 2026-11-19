@@ -4,7 +4,9 @@ import { clavesReportes, obtenerReporteUtilidad } from '../../api/reportes';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearPesos } from '../../utilidades/formato';
+import { GraficaColumnas } from '../../componentes/graficas/GraficaColumnas';
 import { ControlesPaginacion } from './ControlesPaginacion';
+import { claveDeRango, columnasUtilidad } from './detalles';
 import { describirLineasSinCosto, formatearDia, formatearMargen } from './formato';
 import { describirDiasVisibles, filasDePagina, totalPaginas } from './paginacion';
 import { usePaginaDelRango } from './usePaginaDelRango';
@@ -27,11 +29,12 @@ function Cifra({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 
 interface PropiedadesResumenUtilidad {
   reporte: ReporteUtilidad;
+  rango: string;
   pagina: number;
   alCambiarPagina: (pagina: number) => void;
 }
 
-function ResumenUtilidad({ reporte, pagina, alCambiarPagina }: PropiedadesResumenUtilidad) {
+function ResumenUtilidad({ reporte, rango, pagina, alCambiarPagina }: PropiedadesResumenUtilidad) {
   const paginas = totalPaginas(reporte.dias.length);
   const actual = Math.min(pagina, paginas);
   const filas = filasDePagina(reporte.dias, actual);
@@ -53,6 +56,15 @@ function ResumenUtilidad({ reporte, pagina, alCambiarPagina }: PropiedadesResume
         <Cifra etiqueta="Utilidad bruta" valor={formatearPesos(reporte.utilidadBruta)} />
         <Cifra etiqueta="Margen" valor={formatearMargen(reporte.margen)} />
       </dl>
+      <GraficaColumnas
+        key={rango}
+        compacta
+        titulo="Utilidad bruta por día"
+        unidad="Pesos (COP) por día de entrega o devolución; las barras rojas son pérdidas y su altura es el valor absoluto"
+        encabezadoValor="Utilidad bruta"
+        serie="utilidad"
+        datos={columnasUtilidad(reporte.dias)}
+      />
       <div className="overflow-x-auto">
         <table className="w-full rounded-lg border border-borde bg-superficie text-left text-cuerpo-pequeno">
           <caption className="pb-1 text-left text-cuerpo font-semibold text-texto">
@@ -150,7 +162,12 @@ export function InformeUtilidad({ filtro, habilitado }: PropiedadesInforme) {
     contenido = <EstadoVacio mensaje="No hay entregas ni devoluciones en este período" />;
   } else {
     contenido = (
-      <ResumenUtilidad reporte={consulta.data} pagina={pagina} alCambiarPagina={cambiarPagina} />
+      <ResumenUtilidad
+        reporte={consulta.data}
+        rango={claveDeRango(filtro)}
+        pagina={pagina}
+        alCambiarPagina={cambiarPagina}
+      />
     );
   }
 

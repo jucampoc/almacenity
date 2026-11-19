@@ -1,5 +1,7 @@
 import { useId } from 'react';
 import { LeyendaGrafica } from './LeyendaGrafica';
+import { PanelDetalle } from './PanelDetalle';
+import { CLASE_TRANSICION_SELECCION, useSeleccionGrafica, type DetalleDato } from './seleccion';
 import {
   CLASE_ANIMACION_COLUMNA,
   maximoAbsoluto,
@@ -13,6 +15,8 @@ export interface DatoColumna {
   etiqueta: string;
   valor: number;
   texto: string;
+  serie?: SerieGrafica;
+  detalles?: DetalleDato[];
 }
 
 interface PropiedadesGraficaColumnas {
@@ -33,6 +37,12 @@ export function GraficaColumnas({
   compacta = false,
 }: PropiedadesGraficaColumnas) {
   const idTitulo = useId();
+  const idDetalle = useId();
+  const seleccion = useSeleccionGrafica(
+    datos.map(function (dato) {
+      return dato.clave;
+    }),
+  );
   const maximo = maximoAbsoluto(
     datos.map(function (dato) {
       return dato.valor;
@@ -40,6 +50,16 @@ export function GraficaColumnas({
   );
   const mayor = datos.find(function (dato) {
     return Math.abs(dato.valor) === maximo;
+  });
+  const series = [
+    ...new Set(
+      datos.map(function (dato) {
+        return dato.serie ?? serie;
+      }),
+    ),
+  ];
+  const activo = datos.find(function (dato) {
+    return dato.clave === seleccion.activa;
   });
   return (
     <figure
@@ -54,38 +74,61 @@ export function GraficaColumnas({
         </span>
         <span className="text-cuerpo-pequeno text-texto-suave">{unidad}</span>
       </figcaption>
-      <LeyendaGrafica series={[serie]} />
+      <LeyendaGrafica series={series} />
       {mayor && (
         <p className="text-cuerpo-pequeno text-texto-suave">
           Día más alto: <span className="font-semibold text-texto">{mayor.etiqueta}</span> ·{' '}
           <span className="font-semibold text-texto tabular-nums">{mayor.texto}</span>
         </p>
       )}
-      <div aria-hidden="true" className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1">
         <div
+          role="group"
+          aria-label={`${titulo}: elige un día para ver su detalle`}
+          onMouseLeave={seleccion.salir}
           className={`flex items-end gap-0.5 border-b border-borde ${compacta ? 'h-24' : 'h-40'}`}
         >
-          {datos.map(function (dato) {
+          {datos.map(function (dato, indice) {
+            const serieDato = dato.serie ?? serie;
+            const activa = seleccion.activa === dato.clave;
             return (
-              <div
+              <button
                 key={dato.clave}
+                {...seleccion.propiedadesBoton(dato.clave, indice)}
+                aria-label={`${dato.etiqueta}: ${dato.texto}`}
+                aria-controls={idDetalle}
                 title={`${dato.etiqueta}: ${dato.texto}`}
-                className="flex h-full min-w-0 flex-1 items-end"
+                className="flex h-full min-w-0 flex-1 cursor-pointer items-end rounded-t-sm"
               >
-                <div
-                  data-serie={serie}
-                  className={`w-full rounded-t-sm ${SERIES[serie].fondo} ${CLASE_ANIMACION_COLUMNA}`}
+                <span
+                  data-serie={serieDato}
+                  className={`block w-full rounded-t-sm ${SERIES[serieDato].fondo} ${CLASE_ANIMACION_COLUMNA} ${CLASE_TRANSICION_SELECCION} ${
+                    seleccion.activa !== null && !activa ? 'opacity-40' : 'opacity-100'
+                  } ${activa ? 'outline-2 outline-offset-1 outline-texto' : ''}`}
                   style={{ height: `${proporcion(dato.valor, maximo)}%` }}
                 />
-              </div>
+              </button>
             );
           })}
         </div>
-        <div className="flex justify-between gap-3 text-cuerpo-pequeno text-texto-suave">
+        <div
+          aria-hidden="true"
+          className="flex justify-between gap-3 text-cuerpo-pequeno text-texto-suave"
+        >
           <span>{datos[0]?.etiqueta}</span>
           {datos.length > 1 && <span>{datos[datos.length - 1].etiqueta}</span>}
         </div>
       </div>
+      <PanelDetalle
+        id={idDetalle}
+        titulo={titulo}
+        clave={activo ? activo.clave : null}
+        encabezado={activo?.etiqueta}
+        detalles={activo?.detalles}
+        fijado={activo !== undefined && seleccion.fijada === activo.clave}
+        indicacion="Pasa el cursor, toca o enfoca un día para ver su detalle. Toca o pulsa Enter para dejarlo fijo."
+        alCerrar={seleccion.cerrar}
+      />
       <div className="sr-only">
         <table>
           <caption>{titulo}</caption>

@@ -3,6 +3,7 @@ import { GraficaColumnas } from '../../componentes/graficas/GraficaColumnas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useReporteVentas } from './consultas';
 import { ControlesPaginacion } from './ControlesPaginacion';
+import { claveDeRango, columnasFacturacion } from './detalles';
 import { EstadoConsulta } from './EstadoConsulta';
 import { describirCantidadFacturas, formatearDia } from './formato';
 import { describirDiasVisibles, filasDePagina, totalPaginas } from './paginacion';
@@ -136,19 +137,13 @@ export function InformeFacturacion({ filtro, habilitado }: PropiedadesInforme) {
               <div className="flex min-w-0 flex-col gap-3">
                 <ResumenVentas reporte={reporte} />
                 <GraficaColumnas
+                  key={claveDeRango(filtro)}
                   compacta
                   titulo="Facturación por día"
                   unidad={`Pesos (COP) facturados cada día · ${describirCantidadFacturas(reporte.cantidad)}`}
                   encabezadoValor="Total facturado"
                   serie="ventas"
-                  datos={reporte.dias.map(function (dia) {
-                    return {
-                      clave: dia.fecha,
-                      etiqueta: formatearDia(dia.fecha),
-                      valor: dia.total,
-                      texto: formatearPesos(dia.total),
-                    };
-                  })}
+                  datos={columnasFacturacion(reporte.dias)}
                 />
               </div>
               <TablaSubtotales reporte={reporte} pagina={pagina} alCambiarPagina={cambiarPagina} />

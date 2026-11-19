@@ -133,7 +133,7 @@ describe('GraficaColumnas', function () {
     const figura = screen.getByRole('figure');
     expect(within(figura).getByRole('list', { name: 'Leyenda' })).toHaveTextContent('Ventas');
     expect(figura).toHaveTextContent('Día más alto: 5 nov 2026 · $ 4.000');
-    const eje = container.querySelector('[aria-hidden="true"] > div:last-child');
+    const eje = container.querySelector('div[aria-hidden="true"]');
     expect(eje?.textContent).toBe('2 nov 20269 nov 2026');
   });
 
