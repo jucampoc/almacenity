@@ -216,7 +216,7 @@ describe('PaginaReportes: facturación por período', function () {
       expect(await screen.findByRole('alert')).toHaveTextContent(MENSAJE_INCOMPLETO);
       expect(campo('Hasta')).toHaveValue('');
       expect(busqueda(enrutador)).toEqual({ desde: '2026-11-01', hasta: '' });
-      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(screen.queryByRole('table', { name: 'Subtotales por día' })).not.toBeInTheDocument();
       expect(reporteSimulado).toHaveBeenCalledTimes(1);
     });
   });
@@ -237,12 +237,12 @@ describe('PaginaReportes: facturación por período', function () {
 
     it('al invertirlo desde los filtros oculta el informe y al corregirlo vuelve a consultar', async function () {
       abrir('/reportes/facturacion?desde=2026-11-01&hasta=2026-11-18');
-      expect(await screen.findByRole('table')).toBeInTheDocument();
+      expect(await screen.findByRole('table', { name: 'Subtotales por día' })).toBeInTheDocument();
 
       fireEvent.change(campo('Desde'), { target: { value: '2026-11-19' } });
 
       expect(await screen.findByRole('alert')).toHaveTextContent(MENSAJE_INVERTIDO);
-      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(screen.queryByRole('table', { name: 'Subtotales por día' })).not.toBeInTheDocument();
       expect(reporteSimulado).toHaveBeenCalledTimes(1);
 
       fireEvent.change(campo('Hasta'), { target: { value: '2026-11-19' } });
@@ -264,7 +264,7 @@ describe('PaginaReportes: facturación por período', function () {
 
       const resumen = await screen.findByLabelText('Resumen del período');
       expect(normalizar(resumen.textContent)).toBe(
-        normalizar(`Facturas5Total facturado${formatearPesos(350000.3)}`),
+        normalizar(`Total facturado${formatearPesos(350000.3)}Facturas5`),
       );
     });
 
@@ -308,7 +308,7 @@ describe('PaginaReportes: facturación por período', function () {
     it('no muestra utilidad, costos ni datos de clientes', async function () {
       abrir();
 
-      await screen.findByRole('table');
+      await screen.findByRole('table', { name: 'Subtotales por día' });
       expect(document.body.textContent).not.toMatch(/utilidad|costo|ganancia|cliente/i);
     });
   });
@@ -319,7 +319,7 @@ describe('PaginaReportes: facturación por período', function () {
       abrir();
 
       expect(await screen.findByRole('status')).toHaveTextContent('Cargando facturación…');
-      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(screen.queryByRole('table', { name: 'Subtotales por día' })).not.toBeInTheDocument();
       expect(screen.queryByText('No hay facturas en este período')).not.toBeInTheDocument();
     });
 
@@ -332,11 +332,11 @@ describe('PaginaReportes: facturación por período', function () {
 
       const alerta = await screen.findByRole('alert');
       expect(alerta).toHaveTextContent('Falló el reporte');
-      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(screen.queryByRole('table', { name: 'Subtotales por día' })).not.toBeInTheDocument();
 
       await usuario.click(within(alerta).getByRole('button', { name: 'Reintentar' }));
 
-      expect(await screen.findByRole('table')).toBeInTheDocument();
+      expect(await screen.findByRole('table', { name: 'Subtotales por día' })).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(reporteSimulado).toHaveBeenCalledTimes(2);
       expect(reporteSimulado).toHaveBeenLastCalledWith({
@@ -350,7 +350,7 @@ describe('PaginaReportes: facturación por período', function () {
       abrir();
 
       expect(await screen.findByText('No hay facturas en este período')).toBeInTheDocument();
-      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(screen.queryByRole('table', { name: 'Subtotales por día' })).not.toBeInTheDocument();
       expect(screen.queryByLabelText('Resumen del período')).not.toBeInTheDocument();
     });
   });

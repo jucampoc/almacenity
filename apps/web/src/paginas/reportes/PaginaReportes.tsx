@@ -125,12 +125,12 @@ export function PaginaReportes({ seccion }: { seccion: SeccionReportes }) {
       : '';
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3">
         <h1 className="text-titulo font-bold text-texto">Reportes</h1>
         <NavegacionReportes actual={seccion} />
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1 sm:max-w-md">
         <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor="reporte-desde" className={CLASES_ETIQUETA}>
             Desde

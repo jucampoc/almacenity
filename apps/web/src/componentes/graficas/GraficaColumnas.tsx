@@ -21,6 +21,7 @@ interface PropiedadesGraficaColumnas {
   encabezadoValor: string;
   serie: SerieGrafica;
   datos: DatoColumna[];
+  compacta?: boolean;
 }
 
 export function GraficaColumnas({
@@ -29,6 +30,7 @@ export function GraficaColumnas({
   encabezadoValor,
   serie,
   datos,
+  compacta = false,
 }: PropiedadesGraficaColumnas) {
   const idTitulo = useId();
   const maximo = maximoAbsoluto(
@@ -42,7 +44,9 @@ export function GraficaColumnas({
   return (
     <figure
       aria-labelledby={idTitulo}
-      className="flex min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
+      className={`flex min-w-0 flex-col rounded-lg border border-borde bg-superficie ${
+        compacta ? 'gap-2 p-3' : 'gap-3 p-4'
+      }`}
     >
       <figcaption className="flex flex-col">
         <span id={idTitulo} className="text-cuerpo-destacado font-semibold text-texto">
@@ -58,7 +62,9 @@ export function GraficaColumnas({
         </p>
       )}
       <div aria-hidden="true" className="flex flex-col gap-1">
-        <div className="flex h-40 items-end gap-0.5 border-b border-borde">
+        <div
+          className={`flex items-end gap-0.5 border-b border-borde ${compacta ? 'h-24' : 'h-40'}`}
+        >
           {datos.map(function (dato) {
             return (
               <div

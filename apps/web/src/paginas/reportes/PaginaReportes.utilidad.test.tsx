@@ -164,7 +164,9 @@ describe('PaginaReportes: utilidad bruta', function () {
       abrir(usuario);
 
       expect(
-        await within(region('Facturación por período')).findByRole('table'),
+        await within(region('Facturación por período')).findByRole('table', {
+          name: 'Subtotales por día',
+        }),
       ).toBeInTheDocument();
       expect(screen.queryByRole('region', { name: 'Utilidad bruta' })).not.toBeInTheDocument();
       expect(document.body.textContent).not.toMatch(/utilidad|costo|margen/i);
@@ -305,7 +307,9 @@ describe('PaginaReportes: utilidad bruta', function () {
 
       await resumenUtilidad();
       const facturacion = region('Facturación por período');
-      expect(await within(facturacion).findByRole('table')).toBeInTheDocument();
+      expect(
+        await within(facturacion).findByRole('table', { name: 'Subtotales por día' }),
+      ).toBeInTheDocument();
       expect(facturacion.textContent).not.toMatch(/costo|utilidad|margen|devoluci/i);
     });
   });
@@ -336,7 +340,9 @@ describe('PaginaReportes: utilidad bruta', function () {
       abrir();
 
       expect(
-        await within(region('Facturación por período')).findByRole('table'),
+        await within(region('Facturación por período')).findByRole('table', {
+          name: 'Subtotales por día',
+        }),
       ).toBeInTheDocument();
       expect(within(region('Utilidad bruta')).getByRole('status')).toHaveTextContent(
         'Cargando utilidad…',
@@ -353,7 +359,9 @@ describe('PaginaReportes: utilidad bruta', function () {
       const alerta = await within(region('Utilidad bruta')).findByRole('alert');
       expect(alerta).toHaveTextContent('Falló la utilidad');
       expect(
-        await within(region('Facturación por período')).findByRole('table'),
+        await within(region('Facturación por período')).findByRole('table', {
+          name: 'Subtotales por día',
+        }),
       ).toBeInTheDocument();
       expect(
         within(region('Facturación por período')).queryByRole('alert'),
@@ -381,7 +389,9 @@ describe('PaginaReportes: utilidad bruta', function () {
       await usuario.click(within(alerta).getByRole('button', { name: 'Reintentar' }));
 
       expect(
-        await within(region('Facturación por período')).findByRole('table'),
+        await within(region('Facturación por período')).findByRole('table', {
+          name: 'Subtotales por día',
+        }),
       ).toBeInTheDocument();
       expect(ventasSimulado).toHaveBeenCalledTimes(2);
       expect(utilidadSimulado).toHaveBeenCalledTimes(1);
@@ -425,7 +435,9 @@ describe('PaginaReportes: utilidad bruta', function () {
       ).toBeInTheDocument();
       expect(within(region('Utilidad bruta')).queryByRole('table')).not.toBeInTheDocument();
       expect(
-        await within(region('Facturación por período')).findByRole('table'),
+        await within(region('Facturación por período')).findByRole('table', {
+          name: 'Subtotales por día',
+        }),
       ).toBeInTheDocument();
     });
   });
