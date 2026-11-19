@@ -26,6 +26,21 @@ export interface PerfilUsuario extends UsuarioSesion {
   permisos: string[];
 }
 
+export interface PerfilPropio extends PerfilUsuario {
+  telefono: string;
+  correo: string | null;
+}
+
+export interface SolicitudActualizarPerfil {
+  telefono?: string;
+  correo?: string | null;
+}
+
+export interface SolicitudCambiarContrasena {
+  contrasenaActual: string;
+  contrasenaNueva: string;
+}
+
 export interface CargaToken {
   sub: number;
   nombre: string;

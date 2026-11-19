@@ -1,12 +1,14 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { Publico } from '../comun/decoradores/publico.decorator';
 import { LimitarAltas, LimitarIntentos, LimitePublico } from '../comun/limites/limites';
-import type { PerfilUsuario, RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
+import type { PerfilPropio, RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { Permiso } from '../comun/decoradores/permiso.decorator';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
+import { ActualizarPerfilDto } from './dto/actualizar-perfil.dto';
 import { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto';
+import { CambiarContrasenaDto } from './dto/cambiar-contrasena.dto';
 import { RegistroClienteDto } from './dto/registro-cliente.dto';
 import { CrearUsuarioDto } from './dto/crear-usuario.dto';
 import { IniciarSesionDto } from './dto/iniciar-sesion.dto';
@@ -36,8 +38,25 @@ export class SeguridadController {
   }
 
   @Get('perfil')
-  obtenerPerfil(@UsuarioActual() usuario: UsuarioAutenticado): Promise<PerfilUsuario> {
+  obtenerPerfil(@UsuarioActual() usuario: UsuarioAutenticado): Promise<PerfilPropio> {
     return this.servicio.obtenerPerfil(usuario.sub);
+  }
+
+  @Patch('perfil')
+  actualizarPerfil(
+    @Body() solicitud: ActualizarPerfilDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<PerfilPropio> {
+    return this.servicio.actualizarPerfil(usuario.sub, solicitud);
+  }
+
+  @Put('perfil/contrasena')
+  @HttpCode(204)
+  cambiarContrasena(
+    @Body() solicitud: CambiarContrasenaDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<void> {
+    return this.servicio.cambiarContrasena(usuario.sub, solicitud);
   }
 
   @Permiso('usuarios.gestionar')

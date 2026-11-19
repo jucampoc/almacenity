@@ -39,6 +39,7 @@ async function crearClienteEn(tx: Transaccion, datos: DatosNuevoCliente): Promis
 
 export interface CambiosUsuario {
   nombre?: string;
+  telefono?: string;
   correo?: string | null;
   rol?: Rol;
   activo?: boolean;
@@ -48,8 +49,11 @@ export interface CambiosUsuario {
 export class SeguridadRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  buscarUsuarioPorTelefono(telefono: string): Promise<Usuario | null> {
-    return this.prisma.usuario.findUnique({ where: { telefono } });
+  buscarUsuarioPorTelefono(
+    telefono: string,
+    tx: Transaccion = this.prisma,
+  ): Promise<Usuario | null> {
+    return tx.usuario.findUnique({ where: { telefono } });
   }
 
   buscarUsuarioPorId(id: number): Promise<Usuario | null> {
@@ -74,8 +78,22 @@ export class SeguridadRepository {
     return filas[0] ?? null;
   }
 
-  buscarUsuarioPorCorreo(correo: string): Promise<Usuario | null> {
-    return this.prisma.usuario.findUnique({ where: { correo } });
+  buscarUsuarioPorCorreo(correo: string, tx: Transaccion = this.prisma): Promise<Usuario | null> {
+    return tx.usuario.findUnique({ where: { correo } });
+  }
+
+  async bloquearUsuarioActivo(tx: Transaccion, id: number): Promise<Usuario | null> {
+    const filas = await tx.$queryRaw<{ id: number }[]>`
+      SELECT id FROM usuarios WHERE id = ${id} AND activo FOR UPDATE`;
+    return filas.length > 0 ? tx.usuario.findUnique({ where: { id } }) : null;
+  }
+
+  async actualizarTelefonoCliente(
+    tx: Transaccion,
+    usuarioId: number,
+    telefono: string,
+  ): Promise<void> {
+    await tx.cliente.updateMany({ where: { usuarioId }, data: { telefono } });
   }
 
   listarUsuarios(filtro: FiltroUsuarios): Promise<Usuario[]> {

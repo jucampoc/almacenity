@@ -12,9 +12,11 @@ import {
   calcularPermisosEfectivos,
   type CargaToken,
   type FiltroUsuarios,
-  type PerfilUsuario,
+  type PerfilPropio,
   type RespuestaInicioSesion,
+  type SolicitudActualizarPerfil,
   type SolicitudActualizarUsuario,
+  type SolicitudCambiarContrasena,
   type SolicitudCrearUsuario,
   type SolicitudInicioSesion,
   type SolicitudRegistroCliente,
@@ -102,8 +104,9 @@ async function verificarUltimosActivos(
   }
 }
 
-const MENSAJE_TELEFONO_REPETIDO = 'El teléfono ya está registrado';
-const MENSAJE_CORREO_REPETIDO = 'El correo ya está registrado';
+export const MENSAJE_TELEFONO_REPETIDO = 'El teléfono ya está registrado';
+export const MENSAJE_CORREO_REPETIDO = 'El correo ya está registrado';
+export const MENSAJE_CONTRASENA_ACTUAL_INCORRECTA = 'La contraseña actual no es correcta';
 
 function normalizarCorreo(correo: string): string {
   return correo.trim().toLowerCase();
@@ -234,9 +237,10 @@ export class SeguridadService {
     return this.obtenerUsuarioVigente(carga.sub);
   }
 
-  async obtenerPerfil(id: number): Promise<PerfilUsuario> {
+  async obtenerPerfil(id: number): Promise<PerfilPropio> {
     const vigente = await this.obtenerUsuarioVigente(id);
-    if (!vigente) {
+    const usuario = vigente ? await this.repositorio.buscarUsuarioPorId(id) : null;
+    if (!vigente || !usuario) {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
     return {
@@ -244,7 +248,56 @@ export class SeguridadService {
       nombre: vigente.nombre,
       rol: vigente.rol,
       permisos: vigente.permisos,
+      telefono: usuario.telefono,
+      correo: usuario.correo,
     };
+  }
+
+  async actualizarPerfil(id: number, solicitud: SolicitudActualizarPerfil): Promise<PerfilPropio> {
+    const telefono = solicitud.telefono;
+    const correo =
+      typeof solicitud.correo === 'string' ? normalizarCorreo(solicitud.correo) : solicitud.correo;
+    const repositorio = this.repositorio;
+    await convertirConflicto(
+      repositorio.enTransaccion(async function (tx) {
+        const usuario = await repositorio.bloquearUsuarioActivo(tx, id);
+        if (!usuario) {
+          throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
+        }
+        const cambiaTelefono = telefono !== undefined && telefono !== usuario.telefono;
+        if (cambiaTelefono) {
+          const otro = await repositorio.buscarUsuarioPorTelefono(telefono, tx);
+          if (otro && otro.id !== id) {
+            throw new ConflictException(MENSAJE_TELEFONO_REPETIDO);
+          }
+        }
+        if (correo) {
+          const otro = await repositorio.buscarUsuarioPorCorreo(correo, tx);
+          if (otro && otro.id !== id) {
+            throw new ConflictException(MENSAJE_CORREO_REPETIDO);
+          }
+        }
+        await repositorio.actualizarUsuario(id, { telefono, correo }, tx);
+        if (cambiaTelefono) {
+          await repositorio.actualizarTelefonoCliente(tx, id, telefono);
+        }
+      }),
+    );
+    return this.obtenerPerfil(id);
+  }
+
+  async cambiarContrasena(id: number, solicitud: SolicitudCambiarContrasena): Promise<void> {
+    const usuario = await this.repositorio.buscarUsuarioPorId(id);
+    if (!usuario || !usuario.activo) {
+      throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
+    }
+    if (!(await compare(solicitud.contrasenaActual, usuario.contrasenaHash))) {
+      throw new BadRequestException(MENSAJE_CONTRASENA_ACTUAL_INCORRECTA);
+    }
+    await this.repositorio.actualizarContrasena(
+      id,
+      await hash(solicitud.contrasenaNueva, COSTO_HASH),
+    );
   }
 
   async listarUsuarios(filtro: FiltroUsuarios): Promise<UsuarioResumen[]> {

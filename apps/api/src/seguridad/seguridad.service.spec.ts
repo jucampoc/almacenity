@@ -202,6 +202,10 @@ describe('SeguridadService.iniciarSesion', function () {
         rol: 'encargada',
         ajustes: [],
       });
+      repositorioSimulado.buscarUsuarioPorId.mockResolvedValue({
+        ...crearUsuario(true),
+        correo: 'encargada@ejemplo.com',
+      });
 
       const perfil = await servicio.obtenerPerfil(7);
 
@@ -210,7 +214,10 @@ describe('SeguridadService.iniciarSesion', function () {
         nombre: 'Encargada',
         rol: 'encargada',
         permisos: [...PERMISOS_POR_ROL.encargada],
+        telefono: '3000000001',
+        correo: 'encargada@ejemplo.com',
       });
+      expect(JSON.stringify(perfil)).not.toMatch(/contrasena|hash/i);
     });
 
     it('responde 401 si el usuario no existe o está inactivo', async function () {

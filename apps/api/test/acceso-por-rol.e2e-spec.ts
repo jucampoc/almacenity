@@ -142,7 +142,12 @@ describe('Acceso por rol (e2e)', function () {
         .set('Authorization', `Bearer ${tokens[rol]}`)
         .expect(200);
 
-      expect(respuesta.body).toEqual({ ...usuarios[rol], permisos: [...PERMISOS_POR_ROL[rol]] });
+      expect(respuesta.body).toEqual({
+        ...usuarios[rol],
+        permisos: [...PERMISOS_POR_ROL[rol]],
+        telefono: TELEFONOS[rol],
+        correo: null,
+      });
       expect((respuesta.body as PerfilUsuario).rol).toBe(rol);
       expect(respuesta.text).not.toContain('contrasena');
     },

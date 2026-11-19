@@ -118,6 +118,8 @@ describe('Registro de clientes (e2e)', function () {
     expect(perfil.body as PerfilUsuario).toEqual({
       ...sesion.usuario,
       permisos: [...PERMISOS_POR_ROL.cliente],
+      telefono: '3059990001',
+      correo: 'nueva@correo.com',
     });
     const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: sesion.usuario.id } });
     expect(usuario.correo).toBe('nueva@correo.com');
