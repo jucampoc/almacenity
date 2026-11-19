@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { CuartoConCajas, UbicacionConConteo } from '@almacenity/tipos';
 import {
@@ -15,6 +15,7 @@ import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
 import {
+  CLASES_BOTON_SECUNDARIO,
   CLASES_BOTON_TEXTO,
   CLASES_CONTROL,
   CLASES_ETIQUETA,
@@ -114,11 +115,12 @@ interface PropiedadesCuarto {
 function CuartoEditable({ cuarto, cuartos, cajas, alAviso }: PropiedadesCuarto) {
   const clienteConsultas = useQueryClient();
   const [renombrando, asignarRenombrando] = useState(false);
+  const [creandoCaja, asignarCreandoCaja] = useState(false);
 
   return (
     <section
       aria-label={cuarto.nombre}
-      className="flex min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
+      className="flex h-full min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
     >
       {renombrando ? (
         <FormularioNombre
@@ -159,33 +161,62 @@ function CuartoEditable({ cuarto, cuartos, cajas, alAviso }: PropiedadesCuarto) 
           </button>
         </div>
       )}
-      {cajas.length > 0 && (
-        <ul aria-label={`Cajas de ${cuarto.nombre}`} className="divide-y divide-borde">
-          {cajas.map(function (ubicacion) {
-            return (
-              <CajaEditable
-                key={ubicacion.id}
-                ubicacion={ubicacion}
-                cuartos={cuartos}
-                cuartoActual={cuarto}
-                alAviso={alAviso}
-              />
-            );
-          })}
-        </ul>
+      {cajas.length > 0 ? (
+        <div
+          role="region"
+          aria-label={`Cajas de ${cuarto.nombre}, desplazable`}
+          tabIndex={0}
+          className="max-h-72 overflow-y-auto rounded-md border border-borde px-3"
+        >
+          <ul aria-label={`Cajas de ${cuarto.nombre}`} className="divide-y divide-borde">
+            {cajas.map(function (ubicacion) {
+              return (
+                <CajaEditable
+                  key={ubicacion.id}
+                  ubicacion={ubicacion}
+                  cuartos={cuartos}
+                  cuartoActual={cuarto}
+                  alAviso={alAviso}
+                />
+              );
+            })}
+          </ul>
+        </div>
+      ) : (
+        <p className="text-cuerpo-pequeno text-texto-suave">Este cuarto todavía no tiene cajas.</p>
       )}
-      <FormularioNombre
-        id={`nueva-caja-${cuarto.id}`}
-        nombreFormulario={`Nueva caja en ${cuarto.nombre}`}
-        etiqueta="Nueva caja"
-        textoBoton="Agregar caja"
-        textoGuardando="Agregando…"
-        alGuardar={async function (caja) {
-          await crearUbicacion({ cuartoId: cuarto.id, caja });
-          alAviso('Caja creada');
-          void invalidarUbicaciones(clienteConsultas);
-        }}
-      />
+      <div className="mt-auto">
+        {creandoCaja ? (
+          <FormularioNombre
+            id={`nueva-caja-${cuarto.id}`}
+            nombreFormulario={`Nueva caja en ${cuarto.nombre}`}
+            etiqueta="Nueva caja"
+            textoBoton="Agregar caja"
+            textoGuardando="Agregando…"
+            alGuardar={async function (caja) {
+              await crearUbicacion({ cuartoId: cuarto.id, caja });
+              asignarCreandoCaja(false);
+              alAviso('Caja creada');
+              void invalidarUbicaciones(clienteConsultas);
+            }}
+            alCancelar={function () {
+              asignarCreandoCaja(false);
+            }}
+          />
+        ) : (
+          <button
+            type="button"
+            aria-label={`Nueva caja en ${cuarto.nombre}`}
+            onClick={function () {
+              asignarCreandoCaja(true);
+            }}
+            className={`${CLASES_BOTON_SECUNDARIO} w-full sm:w-auto`}
+          >
+            <Plus size={TAMANO_ICONO.control} aria-hidden="true" />
+            Nueva caja
+          </button>
+        )}
+      </div>
     </section>
   );
 }
@@ -220,7 +251,7 @@ export function AdministrarUbicaciones() {
     contenido = <EstadoVacio mensaje="Todavía no hay cuartos. Crea el primero arriba." />;
   } else {
     contenido = (
-      <div className="grid grid-cols-1 items-start gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
+      <div className="grid grid-cols-1 items-stretch gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
         {cuartos.data.map(function (cuarto) {
           return (
             <CuartoEditable

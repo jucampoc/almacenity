@@ -254,6 +254,140 @@ describe('PaginaUbicaciones: administración de ubicaciones y cuartos', function
   });
 
   describe('cajas', function () {
+    it('el formulario de nueva caja está oculto al inicio en cada cuarto', async function () {
+      await abrirAdministracion();
+
+      for (const nombre of ['Cuarto 1', 'Cuarto vacío']) {
+        const seccion = seccionCuarto(nombre);
+        expect(
+          within(seccion).getByRole('button', { name: `Nueva caja en ${nombre}` }),
+        ).toHaveTextContent('Nueva caja');
+        expect(within(seccion).queryByRole('form', { name: /Nueva caja/ })).not.toBeInTheDocument();
+      }
+    });
+
+    it('"Nueva caja" abre el formulario solo en ese cuarto y Cancelar lo cierra sin guardar', async function () {
+      const usuario = userEvent.setup();
+      await abrirAdministracion();
+
+      await usuario.click(screen.getByRole('button', { name: 'Nueva caja en Cuarto vacío' }));
+
+      const formulario = within(seccionCuarto('Cuarto vacío')).getByRole('form', {
+        name: 'Nueva caja en Cuarto vacío',
+      });
+      expect(within(formulario).getByLabelText('Nueva caja')).toBeInTheDocument();
+      expect(
+        within(seccionCuarto('Cuarto 1')).queryByRole('form', { name: /Nueva caja/ }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(seccionCuarto('Cuarto 1')).getByRole('button', { name: 'Nueva caja en Cuarto 1' }),
+      ).toBeInTheDocument();
+      expect(
+        within(seccionCuarto('Cuarto vacío')).queryByRole('button', {
+          name: 'Nueva caja en Cuarto vacío',
+        }),
+      ).not.toBeInTheDocument();
+
+      await usuario.click(within(formulario).getByRole('button', { name: 'Cancelar' }));
+
+      expect(
+        within(seccionCuarto('Cuarto vacío')).queryByRole('form', { name: /Nueva caja/ }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(seccionCuarto('Cuarto vacío')).getByRole('button', {
+          name: 'Nueva caja en Cuarto vacío',
+        }),
+      ).toBeInTheDocument();
+      expect(crearUbicacion).not.toHaveBeenCalled();
+    });
+
+    it('los formularios de nueva caja son independientes entre cuartos', async function () {
+      const usuario = userEvent.setup();
+      await abrirAdministracion();
+
+      await usuario.click(screen.getByRole('button', { name: 'Nueva caja en Cuarto 1' }));
+      await usuario.click(screen.getByRole('button', { name: 'Nueva caja en Cuarto vacío' }));
+      const formularioUno = screen.getByRole('form', { name: 'Nueva caja en Cuarto 1' });
+      await usuario.click(within(formularioUno).getByRole('button', { name: 'Cancelar' }));
+
+      expect(
+        screen.queryByRole('form', { name: 'Nueva caja en Cuarto 1' }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole('form', { name: 'Nueva caja en Cuarto vacío' })).toBeInTheDocument();
+    });
+
+    it('crear una caja la guarda en ese cuarto, cierra solo su formulario y vuelve a consultar', async function () {
+      const usuario = userEvent.setup();
+      vi.mocked(crearUbicacion).mockResolvedValue({
+        id: 12,
+        cuarto: 'Cuarto vacío',
+        caja: 'Caja A',
+        productos: 0,
+      });
+      await abrirAdministracion();
+      await usuario.click(screen.getByRole('button', { name: 'Nueva caja en Cuarto 1' }));
+      await usuario.click(screen.getByRole('button', { name: 'Nueva caja en Cuarto vacío' }));
+      const formulario = screen.getByRole('form', { name: 'Nueva caja en Cuarto vacío' });
+
+      await usuario.type(within(formulario).getByLabelText('Nueva caja'), 'Caja A');
+      await usuario.click(within(formulario).getByRole('button', { name: 'Agregar caja' }));
+
+      expect(crearUbicacion).toHaveBeenCalledWith({ cuartoId: 2, caja: 'Caja A' });
+      expect(await screen.findByText('Caja creada')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('form', { name: 'Nueva caja en Cuarto vacío' }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole('form', { name: 'Nueva caja en Cuarto 1' })).toBeInTheDocument();
+      await waitFor(function () {
+        expect(listarCuartos).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    it('una caja repetida muestra el error en su campo y deja el formulario abierto', async function () {
+      const usuario = userEvent.setup();
+      vi.mocked(crearUbicacion).mockRejectedValue(
+        new ErrorApi(409, ['Ya existe la caja "Caja 1" en el cuarto "Cuarto 1"']),
+      );
+      await abrirAdministracion();
+      await usuario.click(screen.getByRole('button', { name: 'Nueva caja en Cuarto 1' }));
+      const formulario = screen.getByRole('form', { name: 'Nueva caja en Cuarto 1' });
+
+      await usuario.type(within(formulario).getByLabelText('Nueva caja'), 'caja 1');
+      await usuario.click(within(formulario).getByRole('button', { name: 'Agregar caja' }));
+
+      expect(
+        await within(formulario).findByText('Ya existe la caja "Caja 1" en el cuarto "Cuarto 1"'),
+      ).toBeInTheDocument();
+      expect(within(formulario).getByLabelText('Nueva caja')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      expect(screen.getByRole('form', { name: 'Nueva caja en Cuarto 1' })).toBeInTheDocument();
+    });
+
+    it('tras un error del servidor se puede reintentar y al lograrlo se cierra el formulario', async function () {
+      const usuario = userEvent.setup();
+      vi.mocked(crearUbicacion)
+        .mockRejectedValueOnce(new ErrorApi(500, ['Error del servidor']))
+        .mockResolvedValueOnce({ id: 13, cuarto: 'Cuarto 1', caja: 'Caja 3', productos: 0 });
+      await abrirAdministracion();
+      await usuario.click(screen.getByRole('button', { name: 'Nueva caja en Cuarto 1' }));
+      const formulario = screen.getByRole('form', { name: 'Nueva caja en Cuarto 1' });
+      await usuario.type(within(formulario).getByLabelText('Nueva caja'), 'Caja 3');
+
+      await usuario.click(within(formulario).getByRole('button', { name: 'Agregar caja' }));
+      expect(await within(formulario).findByText('Error del servidor')).toBeInTheDocument();
+      expect(within(formulario).getByLabelText('Nueva caja')).toHaveValue('Caja 3');
+
+      await usuario.click(within(formulario).getByRole('button', { name: 'Agregar caja' }));
+
+      expect(await screen.findByText('Caja creada')).toBeInTheDocument();
+      expect(crearUbicacion).toHaveBeenCalledTimes(2);
+      expect(
+        screen.queryByRole('form', { name: 'Nueva caja en Cuarto 1' }),
+      ).not.toBeInTheDocument();
+    });
+
     it('lista las cajas de cada cuarto con sus productos', async function () {
       await abrirAdministracion();
 
@@ -266,47 +400,6 @@ describe('PaginaUbicaciones: administración de ubicaciones y cuartos', function
       ).toEqual(['Caja 1', 'Caja 2']);
       expect(seccionCuarto('Cuarto 1')).toHaveTextContent('3 productos');
       expect(within(seccionCuarto('Cuarto vacío')).queryByRole('list')).not.toBeInTheDocument();
-    });
-
-    it('crea una caja en un cuarto y vuelve a consultar', async function () {
-      const usuario = userEvent.setup();
-      vi.mocked(crearUbicacion).mockResolvedValue({
-        id: 12,
-        cuarto: 'Cuarto vacío',
-        caja: 'Caja A',
-        productos: 0,
-      });
-      await abrirAdministracion();
-      const formulario = within(seccionCuarto('Cuarto vacío')).getByRole('form', {
-        name: 'Nueva caja en Cuarto vacío',
-      });
-
-      await usuario.type(within(formulario).getByLabelText('Nueva caja'), 'Caja A');
-      await usuario.click(within(formulario).getByRole('button', { name: 'Agregar caja' }));
-
-      expect(crearUbicacion).toHaveBeenCalledWith({ cuartoId: 2, caja: 'Caja A' });
-      expect(await screen.findByText('Caja creada')).toBeInTheDocument();
-      await waitFor(function () {
-        expect(listarCuartos).toHaveBeenCalledTimes(2);
-      });
-    });
-
-    it('una caja repetida muestra el error en su formulario', async function () {
-      const usuario = userEvent.setup();
-      vi.mocked(crearUbicacion).mockRejectedValue(
-        new ErrorApi(409, ['Ya existe la caja "Caja 1" en el cuarto "Cuarto 1"']),
-      );
-      await abrirAdministracion();
-      const formulario = within(seccionCuarto('Cuarto 1')).getByRole('form', {
-        name: 'Nueva caja en Cuarto 1',
-      });
-
-      await usuario.type(within(formulario).getByLabelText('Nueva caja'), 'caja 1');
-      await usuario.click(within(formulario).getByRole('button', { name: 'Agregar caja' }));
-
-      expect(
-        await within(formulario).findByText('Ya existe la caja "Caja 1" en el cuarto "Cuarto 1"'),
-      ).toBeInTheDocument();
     });
 
     it('edita el nombre de una caja y la mueve a otro cuarto', async function () {
@@ -347,21 +440,56 @@ describe('PaginaUbicaciones: administración de ubicaciones y cuartos', function
   });
 
   describe('distribución', function () {
-    it('los cuartos se reparten en una cuadrícula según el ancho disponible, sin estirarse', async function () {
+    it('las tarjetas de una fila se estiran a la misma altura con la misma estructura', async function () {
       await abrirAdministracion();
 
       const rejilla = seccionCuarto('Cuarto 1').parentElement as HTMLElement;
       expect(rejilla).toHaveClass(
         'grid',
         'grid-cols-1',
-        'items-start',
+        'items-stretch',
         '@3xl:grid-cols-2',
         '@6xl:grid-cols-3',
       );
-      expect(rejilla).toContainElement(seccionCuarto('Cuarto vacío'));
+      expect(rejilla).not.toHaveClass('items-start');
       expect(rejilla.parentElement).toHaveClass('@container');
-      expect(seccionCuarto('Cuarto 1')).toHaveClass('min-w-0');
-      expect(seccionCuarto('Cuarto 1').className).not.toMatch(/\bh-\d|\bmin-h-\[|\bh-\[/);
+      for (const nombre of ['Cuarto 1', 'Cuarto vacío']) {
+        const seccion = seccionCuarto(nombre);
+        expect(seccion.parentElement).toBe(rejilla);
+        expect(seccion).toHaveClass('flex', 'flex-col', 'h-full', 'min-w-0');
+        expect(seccion.className).not.toMatch(/\bh-\d|\bmin-h-\[|\bh-\[/);
+        const accion = within(seccion).getByRole('button', { name: `Nueva caja en ${nombre}` });
+        expect(accion.parentElement).toHaveClass('mt-auto');
+        expect(seccion.lastElementChild).toBe(accion.parentElement);
+      }
+      expect(seccionCuarto('Cuarto vacío')).toHaveTextContent(
+        'Este cuarto todavía no tiene cajas.',
+      );
+    });
+
+    it('la lista de cajas tiene una altura máxima común y se desplaza por dentro', async function () {
+      vi.mocked(listarCuartos).mockResolvedValue([{ id: 1, nombre: 'Cuarto 1', cajas: 25 }]);
+      vi.mocked(listarUbicaciones).mockResolvedValue(
+        Array.from({ length: 25 }, function (_valor, indice) {
+          return { id: 100 + indice, cuarto: 'Cuarto 1', caja: `Caja ${indice + 1}`, productos: 0 };
+        }),
+      );
+      await abrirAdministracion();
+
+      const desplazable = within(seccionCuarto('Cuarto 1')).getByRole('region', {
+        name: 'Cajas de Cuarto 1, desplazable',
+      });
+      expect(desplazable).toHaveClass('max-h-72', 'overflow-y-auto');
+      expect(desplazable).toHaveAttribute('tabindex', '0');
+      const lista = within(desplazable).getByRole('list', { name: 'Cajas de Cuarto 1' });
+      expect(within(lista).getAllByRole('listitem')).toHaveLength(25);
+      expect(seccionCuarto('Cuarto 1')).not.toHaveClass('overflow-y-auto');
+      expect(
+        within(seccionCuarto('Cuarto 1')).getByRole('button', { name: 'Nueva caja en Cuarto 1' }),
+      ).not.toBeNull();
+      expect(desplazable).not.toContainElement(
+        within(seccionCuarto('Cuarto 1')).getByRole('button', { name: 'Nueva caja en Cuarto 1' }),
+      );
     });
 
     it('el formulario de nuevo cuarto conserva un ancho cómodo y la página usa todo el ancho', async function () {
