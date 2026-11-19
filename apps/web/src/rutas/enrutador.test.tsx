@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { PERMISOS, type PerfilUsuario, type Permiso, type UsuarioSesion } from '@almacenity/tipos';
 import { listarCategoriasCatalogo } from '../api/catalogo';
+import { obtenerReporteVentas } from '../api/reportes';
 import { crearSesion } from '../pruebas/sesion';
 import { ContextoSesion } from '../sesion/contexto';
 import {
@@ -31,11 +32,23 @@ vi.mock('../api/catalogo', async function (importarOriginal) {
   return { ...original, listarCategoriasCatalogo: vi.fn() };
 });
 
+vi.mock('../api/reportes', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../api/reportes')>();
+  return { ...original, obtenerReporteVentas: vi.fn() };
+});
+
 vi.mocked(listarCategoriasCatalogo).mockResolvedValue([crearCategoriaDePrueba(1, 'Aseo')]);
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 vi.mocked(obtenerProducto).mockResolvedValue(ESCOBA);
 vi.mocked(listarCategorias).mockResolvedValue([crearCategoriaDePrueba(1, 'Aseo')]);
 vi.mocked(listarProductos).mockResolvedValue([]);
+vi.mocked(obtenerReporteVentas).mockResolvedValue({
+  desde: '2026-11-01',
+  hasta: '2026-11-18',
+  cantidad: 0,
+  total: 0,
+  dias: [],
+});
 
 function renderizar(usuario: UsuarioSesion | PerfilUsuario, ruta: string) {
   const enrutador = createMemoryRouter(rutas, { initialEntries: [ruta] });
@@ -62,7 +75,7 @@ describe('Navegación por permisos', function () {
     const enrutador = renderizar({ id: 1, nombre: 'Dueño', rol: 'dueno' }, '/reportes');
 
     expect(
-      await screen.findByRole('heading', { name: 'Reportes: en construcción' }),
+      await screen.findByRole('heading', { level: 1, name: 'Facturación por período' }),
     ).toBeInTheDocument();
     expect(enrutador.state.location.pathname).toBe('/reportes');
   });

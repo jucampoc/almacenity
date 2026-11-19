@@ -1,0 +1,365 @@
+import type { PerfilUsuario, ReporteVentas, UsuarioSesion } from '@almacenity/tipos';
+import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ErrorApi } from '../../api/cliente';
+import { obtenerReporteVentas } from '../../api/reportes';
+import { renderizarComo } from '../../pruebas/catalogo';
+import { formatearPesos } from '../../utilidades/formato';
+
+vi.mock('../../api/reportes', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/reportes')>();
+  return { ...original, obtenerReporteVentas: vi.fn() };
+});
+
+const reporteSimulado = vi.mocked(obtenerReporteVentas);
+const AHORA = new Date('2026-11-18T15:00:00.000Z');
+const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño', rol: 'dueno' };
+const DESARROLLADOR: UsuarioSesion = { id: 9, nombre: 'Desarrollador', rol: 'desarrollador' };
+const EMPACADOR: UsuarioSesion = { id: 3, nombre: 'Empacador', rol: 'empacador' };
+const ENCARGADA_CON_REPORTES: PerfilUsuario = {
+  id: 2,
+  nombre: 'Encargada',
+  rol: 'encargada',
+  permisos: [...PERMISOS_POR_ROL.encargada, 'reportes.ver'],
+};
+const DUENO_SIN_REPORTES: PerfilUsuario = {
+  ...DUENO,
+  permisos: PERMISOS_POR_ROL.dueno.filter(function (permiso) {
+    return permiso !== 'reportes.ver';
+  }),
+};
+const MENSAJE_INVERTIDO = 'La fecha desde no puede ser posterior a la fecha hasta';
+const MENSAJE_INCOMPLETO = 'Elige una fecha desde y una fecha hasta válidas';
+const DIA_BOGOTA = new Intl.DateTimeFormat('es-CO', {
+  dateStyle: 'medium',
+  timeZone: 'America/Bogota',
+});
+
+function crearReporte(cambios: Partial<ReporteVentas> = {}): ReporteVentas {
+  return {
+    desde: '2026-11-01',
+    hasta: '2026-11-18',
+    cantidad: 5,
+    total: 350000.3,
+    dias: [
+      { fecha: '2026-11-15', cantidad: 3, total: 300000.1 },
+      { fecha: '2026-11-01', cantidad: 2, total: 50000.2 },
+    ],
+    ...cambios,
+  };
+}
+
+function normalizar(texto: string | null): string {
+  return (texto ?? '').replace(/\s+/g, ' ').trim();
+}
+
+function campo(nombre: 'Desde' | 'Hasta') {
+  return screen.getByLabelText(nombre);
+}
+
+function busqueda(enrutador: ReturnType<typeof renderizarComo>) {
+  return Object.fromEntries(new URLSearchParams(enrutador.state.location.search));
+}
+
+function abrir(ruta = '/reportes', usuario: UsuarioSesion = DUENO) {
+  return renderizarComo(usuario, ruta);
+}
+
+describe('PaginaReportes: facturación por período', function () {
+  beforeEach(function () {
+    vi.useFakeTimers({ now: AHORA, shouldAdvanceTime: true });
+    reporteSimulado.mockReset();
+    reporteSimulado.mockResolvedValue(crearReporte());
+  });
+
+  afterEach(function () {
+    vi.useRealTimers();
+  });
+
+  describe('rango inicial', function () {
+    it('al abrir usa del primer día del mes a hoy, consulta y lo escribe en la URL', async function () {
+      const enrutador = abrir();
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Facturación por período' }),
+      ).toBeInTheDocument();
+      expect(campo('Desde')).toHaveValue('2026-11-01');
+      expect(campo('Hasta')).toHaveValue('2026-11-18');
+      await waitFor(function () {
+        expect(busqueda(enrutador)).toEqual({ desde: '2026-11-01', hasta: '2026-11-18' });
+      });
+      expect(enrutador.state.location.pathname).toBe('/reportes');
+      expect(reporteSimulado).toHaveBeenCalledTimes(1);
+      expect(reporteSimulado).toHaveBeenCalledWith({ desde: '2026-11-01', hasta: '2026-11-18' });
+    });
+
+    it('calcula el mes y el día en hora de Bogotá, no en UTC', async function () {
+      vi.setSystemTime(new Date('2026-12-01T04:30:00.000Z'));
+      abrir();
+
+      await waitFor(function () {
+        expect(reporteSimulado).toHaveBeenCalledWith({ desde: '2026-11-01', hasta: '2026-11-30' });
+      });
+      expect(campo('Desde')).toHaveValue('2026-11-01');
+      expect(campo('Hasta')).toHaveValue('2026-11-30');
+    });
+
+    it('el primer día del mes consulta un solo día', async function () {
+      vi.setSystemTime(new Date('2026-11-01T05:00:00.000Z'));
+      abrir();
+
+      await waitFor(function () {
+        expect(reporteSimulado).toHaveBeenCalledWith({ desde: '2026-11-01', hasta: '2026-11-01' });
+      });
+    });
+  });
+
+  describe('filtros y URL', function () {
+    it('usa las fechas de la URL al recargar o compartir, sin reemplazarlas', async function () {
+      const enrutador = abrir('/reportes?desde=2026-10-05&hasta=2026-10-20');
+
+      await waitFor(function () {
+        expect(reporteSimulado).toHaveBeenCalledWith({ desde: '2026-10-05', hasta: '2026-10-20' });
+      });
+      expect(reporteSimulado).toHaveBeenCalledTimes(1);
+      expect(campo('Desde')).toHaveValue('2026-10-05');
+      expect(campo('Hasta')).toHaveValue('2026-10-20');
+      expect(busqueda(enrutador)).toEqual({ desde: '2026-10-05', hasta: '2026-10-20' });
+    });
+
+    it('completa en la URL solo la fecha que falta y conserva otros parámetros', async function () {
+      const enrutador = abrir('/reportes?desde=2026-10-05&vista=diaria');
+
+      await waitFor(function () {
+        expect(busqueda(enrutador)).toEqual({
+          desde: '2026-10-05',
+          hasta: '2026-11-18',
+          vista: 'diaria',
+        });
+      });
+      expect(reporteSimulado).toHaveBeenCalledWith({ desde: '2026-10-05', hasta: '2026-11-18' });
+    });
+
+    it('con solo hasta en la URL completa desde y conserva hasta', async function () {
+      const enrutador = abrir('/reportes?hasta=2026-11-10');
+
+      await waitFor(function () {
+        expect(busqueda(enrutador)).toEqual({ desde: '2026-11-01', hasta: '2026-11-10' });
+      });
+      expect(reporteSimulado).toHaveBeenCalledWith({ desde: '2026-11-01', hasta: '2026-11-10' });
+      expect(reporteSimulado).not.toHaveBeenCalledWith({
+        desde: '2026-11-01',
+        hasta: '2026-11-18',
+      });
+    });
+
+    it('cambiar Desde y Hasta actualiza la URL y consulta con las fechas nuevas', async function () {
+      const enrutador = abrir('/reportes?desde=2026-11-01&hasta=2026-11-18');
+      await waitFor(function () {
+        expect(reporteSimulado).toHaveBeenCalledTimes(1);
+      });
+
+      fireEvent.change(campo('Desde'), { target: { value: '2026-09-10' } });
+
+      await waitFor(function () {
+        expect(reporteSimulado).toHaveBeenLastCalledWith({
+          desde: '2026-09-10',
+          hasta: '2026-11-18',
+        });
+      });
+      expect(busqueda(enrutador)).toEqual({ desde: '2026-09-10', hasta: '2026-11-18' });
+
+      fireEvent.change(campo('Hasta'), { target: { value: '2026-09-30' } });
+
+      await waitFor(function () {
+        expect(reporteSimulado).toHaveBeenLastCalledWith({
+          desde: '2026-09-10',
+          hasta: '2026-09-30',
+        });
+      });
+      expect(busqueda(enrutador)).toEqual({ desde: '2026-09-10', hasta: '2026-09-30' });
+      expect(campo('Desde')).toHaveValue('2026-09-10');
+      expect(campo('Hasta')).toHaveValue('2026-09-30');
+      expect(reporteSimulado).toHaveBeenCalledTimes(3);
+    });
+
+    it('una fecha imposible en la URL pide fechas válidas y no consulta', async function () {
+      abrir('/reportes?desde=2026-02-30&hasta=2026-03-10');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(MENSAJE_INCOMPLETO);
+      expect(campo('Desde')).toHaveValue('');
+      expect(reporteSimulado).not.toHaveBeenCalled();
+    });
+
+    it('borrar una fecha pide fechas válidas, no consulta y no vuelve a la fecha inicial', async function () {
+      const enrutador = abrir('/reportes?desde=2026-11-01&hasta=2026-11-18');
+      await waitFor(function () {
+        expect(reporteSimulado).toHaveBeenCalledTimes(1);
+      });
+
+      fireEvent.change(campo('Hasta'), { target: { value: '' } });
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(MENSAJE_INCOMPLETO);
+      expect(campo('Hasta')).toHaveValue('');
+      expect(busqueda(enrutador)).toEqual({ desde: '2026-11-01', hasta: '' });
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(reporteSimulado).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('rango invertido', function () {
+    it('desde la URL muestra el error, marca los campos y no consulta', async function () {
+      abrir('/reportes?desde=2026-11-20&hasta=2026-11-10');
+
+      const alerta = await screen.findByRole('alert');
+      expect(alerta).toHaveTextContent(MENSAJE_INVERTIDO);
+      for (const nombre of ['Desde', 'Hasta'] as const) {
+        expect(campo(nombre)).toHaveAttribute('aria-invalid', 'true');
+        expect(campo(nombre)).toHaveAccessibleDescription(MENSAJE_INVERTIDO);
+      }
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(reporteSimulado).not.toHaveBeenCalled();
+    });
+
+    it('al invertirlo desde los filtros oculta el informe y al corregirlo vuelve a consultar', async function () {
+      abrir('/reportes?desde=2026-11-01&hasta=2026-11-18');
+      expect(await screen.findByRole('table')).toBeInTheDocument();
+
+      fireEvent.change(campo('Desde'), { target: { value: '2026-11-19' } });
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(MENSAJE_INVERTIDO);
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(reporteSimulado).toHaveBeenCalledTimes(1);
+
+      fireEvent.change(campo('Hasta'), { target: { value: '2026-11-19' } });
+
+      await waitFor(function () {
+        expect(reporteSimulado).toHaveBeenLastCalledWith({
+          desde: '2026-11-19',
+          hasta: '2026-11-19',
+        });
+      });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(campo('Desde')).not.toHaveAttribute('aria-invalid');
+    });
+  });
+
+  describe('contenido', function () {
+    it('muestra la cantidad de facturas y el total facturado', async function () {
+      abrir();
+
+      const resumen = await screen.findByLabelText('Resumen del período');
+      expect(normalizar(resumen.textContent)).toBe(
+        normalizar(`Facturas5Total facturado${formatearPesos(350000.3)}`),
+      );
+    });
+
+    it('lista los subtotales diarios en el orden recibido con día de Bogotá, facturas y total', async function () {
+      abrir();
+
+      const tabla = await screen.findByRole('table', { name: 'Subtotales por día' });
+      const encabezados = within(tabla)
+        .getAllByRole('columnheader')
+        .map(function (celda) {
+          return celda.textContent;
+        });
+      expect(encabezados).toEqual(['Día', 'Facturas', 'Total']);
+      const filas = within(tabla).getAllByRole('row').slice(1);
+      expect(
+        filas.map(function (fila) {
+          return [within(fila).getByRole('rowheader'), ...within(fila).getAllByRole('cell')].map(
+            function (celda) {
+              return normalizar(celda.textContent);
+            },
+          );
+        }),
+      ).toEqual([
+        [
+          normalizar(DIA_BOGOTA.format(new Date('2026-11-15T17:00:00.000Z'))),
+          '3',
+          normalizar(formatearPesos(300000.1)),
+        ],
+        [
+          normalizar(DIA_BOGOTA.format(new Date('2026-11-01T17:00:00.000Z'))),
+          '2',
+          normalizar(formatearPesos(50000.2)),
+        ],
+      ]);
+      expect(within(filas[1]).getByRole('rowheader').querySelector('time')).toHaveAttribute(
+        'dateTime',
+        '2026-11-01',
+      );
+    });
+
+    it('no muestra utilidad, costos ni datos de clientes', async function () {
+      abrir();
+
+      await screen.findByRole('table');
+      expect(document.body.textContent).not.toMatch(/utilidad|costo|ganancia|cliente/i);
+    });
+  });
+
+  describe('estados', function () {
+    it('muestra la carga mientras consulta', async function () {
+      reporteSimulado.mockReturnValue(new Promise(function () {}));
+      abrir();
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Cargando reporte…');
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(screen.queryByText('No hay facturas en este período')).not.toBeInTheDocument();
+    });
+
+    it('si falla muestra el error y Reintentar vuelve a consultar el mismo rango', async function () {
+      const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      reporteSimulado
+        .mockRejectedValueOnce(new ErrorApi(500, ['Falló el reporte']))
+        .mockResolvedValueOnce(crearReporte());
+      abrir('/reportes?desde=2026-11-01&hasta=2026-11-18');
+
+      const alerta = await screen.findByRole('alert');
+      expect(alerta).toHaveTextContent('Falló el reporte');
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+      await usuario.click(within(alerta).getByRole('button', { name: 'Reintentar' }));
+
+      expect(await screen.findByRole('table')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(reporteSimulado).toHaveBeenCalledTimes(2);
+      expect(reporteSimulado).toHaveBeenLastCalledWith({
+        desde: '2026-11-01',
+        hasta: '2026-11-18',
+      });
+    });
+
+    it('un período sin facturas muestra el estado vacío sin resumen ni tabla', async function () {
+      reporteSimulado.mockResolvedValue(crearReporte({ cantidad: 0, total: 0, dias: [] }));
+      abrir();
+
+      expect(await screen.findByText('No hay facturas en este período')).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Resumen del período')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('permisos', function () {
+    it.each([
+      ['el desarrollador', DESARROLLADOR],
+      ['una encargada con reportes.ver concedido', ENCARGADA_CON_REPORTES],
+    ])('%s ve el informe', async function (_caso, usuario) {
+      abrir('/reportes', usuario);
+
+      expect(await screen.findByRole('table', { name: 'Subtotales por día' })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['un empacador', EMPACADOR],
+      ['un dueño sin reportes.ver', DUENO_SIN_REPORTES],
+    ])('%s ve Sin permiso y no consulta', async function (_caso, usuario) {
+      abrir('/reportes', usuario);
+
+      expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
+      expect(reporteSimulado).not.toHaveBeenCalled();
+    });
+  });
+});

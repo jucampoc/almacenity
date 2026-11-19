@@ -31,6 +31,7 @@ import { PaginaMisPedidos } from '../paginas/pedidos/PaginaMisPedidos';
 import { PaginaNuevoPedido } from '../paginas/pedidos/PaginaNuevoPedido';
 import { PaginaPedido } from '../paginas/pedidos/PaginaPedido';
 import { PaginaPedidos } from '../paginas/pedidos/PaginaPedidos';
+import { PaginaReportes } from '../paginas/reportes/PaginaReportes';
 import { PaginaDevolucion } from '../paginas/devoluciones/PaginaDevolucion';
 import { PaginaEntregas } from '../paginas/entregas/PaginaEntregas';
 import { PaginaDevoluciones } from '../paginas/devoluciones/PaginaDevoluciones';
@@ -208,6 +209,7 @@ export const SECCIONES: Seccion[] = [
     icono: ChartColumn,
     permisos: ['reportes.ver'],
     enBarra: ['dueno', 'desarrollador'],
+    paginas: [{ elemento: createElement(PaginaReportes) }],
   },
   {
     ruta: '/usuarios',
