@@ -3,13 +3,13 @@ import { PERMISOS_POR_ROL } from '@almacenity/tipos';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
-import { obtenerReporteVentas } from '../../api/reportes';
+import { obtenerReporteUtilidad, obtenerReporteVentas } from '../../api/reportes';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
 
 vi.mock('../../api/reportes', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/reportes')>();
-  return { ...original, obtenerReporteVentas: vi.fn() };
+  return { ...original, obtenerReporteVentas: vi.fn(), obtenerReporteUtilidad: vi.fn() };
 });
 
 const reporteSimulado = vi.mocked(obtenerReporteVentas);
@@ -22,6 +22,12 @@ const ENCARGADA_CON_REPORTES: PerfilUsuario = {
   nombre: 'Encargada',
   rol: 'encargada',
   permisos: [...PERMISOS_POR_ROL.encargada, 'reportes.ver'],
+};
+const DUENO_SIN_COSTOS: PerfilUsuario = {
+  ...DUENO,
+  permisos: PERMISOS_POR_ROL.dueno.filter(function (permiso) {
+    return permiso !== 'costos.ver';
+  }),
 };
 const DUENO_SIN_REPORTES: PerfilUsuario = {
   ...DUENO,
@@ -62,7 +68,7 @@ function busqueda(enrutador: ReturnType<typeof renderizarComo>) {
   return Object.fromEntries(new URLSearchParams(enrutador.state.location.search));
 }
 
-function abrir(ruta = '/reportes', usuario: UsuarioSesion = DUENO) {
+function abrir(ruta = '/reportes', usuario: UsuarioSesion = DUENO_SIN_COSTOS) {
   return renderizarComo(usuario, ruta);
 }
 
@@ -71,6 +77,8 @@ describe('PaginaReportes: facturación por período', function () {
     vi.useFakeTimers({ now: AHORA, shouldAdvanceTime: true });
     reporteSimulado.mockReset();
     reporteSimulado.mockResolvedValue(crearReporte());
+    vi.mocked(obtenerReporteUtilidad).mockReset();
+    vi.mocked(obtenerReporteUtilidad).mockReturnValue(new Promise(function () {}));
   });
 
   afterEach(function () {
@@ -82,7 +90,7 @@ describe('PaginaReportes: facturación por período', function () {
       const enrutador = abrir();
 
       expect(
-        await screen.findByRole('heading', { level: 1, name: 'Facturación por período' }),
+        await screen.findByRole('heading', { level: 1, name: 'Reportes' }),
       ).toBeInTheDocument();
       expect(campo('Desde')).toHaveValue('2026-11-01');
       expect(campo('Hasta')).toHaveValue('2026-11-18');
@@ -305,7 +313,7 @@ describe('PaginaReportes: facturación por período', function () {
       reporteSimulado.mockReturnValue(new Promise(function () {}));
       abrir();
 
-      expect(await screen.findByRole('status')).toHaveTextContent('Cargando reporte…');
+      expect(await screen.findByRole('status')).toHaveTextContent('Cargando facturación…');
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
       expect(screen.queryByText('No hay facturas en este período')).not.toBeInTheDocument();
     });
