@@ -10,6 +10,7 @@ import {
   MENSAJE_DESTINO_INEXISTENTE,
   mensajeCategoriaConProductos,
 } from './inventario.service';
+import { MovimientosService } from './movimientos/movimientos.service';
 
 const AHORA = new Date('2026-10-14T12:00:00.000Z');
 const TX = { soy: 'transaccion' };
@@ -74,7 +75,11 @@ describe('InventarioService: categorías', function () {
       return operacion(TX);
     });
     const modulo = await Test.createTestingModule({
-      providers: [InventarioService, { provide: InventarioRepository, useValue: repositorio }],
+      providers: [
+        InventarioService,
+        { provide: InventarioRepository, useValue: repositorio },
+        { provide: MovimientosService, useValue: {} },
+      ],
     }).compile();
     servicio = modulo.get(InventarioService);
   });

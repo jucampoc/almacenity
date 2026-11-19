@@ -110,6 +110,7 @@ export interface SolicitudVarianteNueva {
   codigo?: string;
   costo: number;
   stockMinimo: number;
+  stockInicial?: number;
 }
 
 export interface SolicitudCrearProducto {

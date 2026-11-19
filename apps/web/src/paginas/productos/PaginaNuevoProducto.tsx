@@ -56,10 +56,20 @@ interface FilaVariante {
   codigo: string;
   costo: string;
   stockMinimo: string;
+  stockInicial: string;
 }
 
+const MENSAJE_STOCK_INICIAL_INVALIDO = 'Escribe un número entero de 0 en adelante, sin decimales';
+const AYUDA_STOCK_INICIAL = 'Unidades que ya tienes. Se registran como entrada de mercancía.';
+const AYUDA_STOCK_MINIMO = 'Por debajo de este número aparece en alertas de stock.';
+
 function crearFila(clave: number): FilaVariante {
-  return { clave, nombre: '', codigo: '', costo: '', stockMinimo: '0' };
+  return { clave, nombre: '', codigo: '', costo: '', stockMinimo: '0', stockInicial: '0' };
+}
+
+function interpretarStockInicial(texto: string): number | null {
+  const limpio = texto.trim();
+  return /^\d+$/.test(limpio) ? Number(limpio) : null;
 }
 
 function ordenarCategorias(categorias: Categoria[]): Categoria[] {
@@ -190,6 +200,7 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
   const clienteConsultas = useQueryClient();
   const navegar = useNavigate();
   const puedeVerProductos = useTienePermiso('productos.ver');
+  const puedeRegistrarStock = useTienePermiso('movimientos.registrar');
   const siguienteClave = useRef(MINIMO_VARIANTES);
   const [codigo, asignarCodigo] = useState('');
   const [nombre, asignarNombre] = useState('');
@@ -200,6 +211,7 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
   const [tieneVariantes, asignarTieneVariantes] = useState(false);
   const [costo, asignarCosto] = useState('');
   const [stockMinimo, asignarStockMinimo] = useState('0');
+  const [stockInicial, asignarStockInicial] = useState('0');
   const [filas, asignarFilas] = useState<FilaVariante[]>([crearFila(0), crearFila(1)]);
   const [erroresMonto, asignarErroresMonto] = useState<Record<string, string>>({});
   const siguienteFoto = useRef(0);
@@ -329,19 +341,38 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
         if (costoFila === null) {
           errores[`costo-${fila.clave}`] = MENSAJE_MONTO_INVALIDO;
         }
-        return {
+        const variante: SolicitudVarianteNueva = {
           nombre: fila.nombre,
           codigo: fila.codigo.trim() || undefined,
           costo: costoFila ?? 0,
           stockMinimo: Number(fila.stockMinimo),
         };
+        if (puedeRegistrarStock) {
+          const inicialFila = interpretarStockInicial(fila.stockInicial);
+          if (inicialFila === null) {
+            errores[`stock-inicial-${fila.clave}`] = MENSAJE_STOCK_INICIAL_INVALIDO;
+          }
+          variante.stockInicial = inicialFila ?? 0;
+        }
+        return variante;
       });
     } else {
       const costoUnico = interpretarMonto(costo);
       if (costoUnico === null) {
         errores.costo = MENSAJE_MONTO_INVALIDO;
       }
-      variantes = [{ costo: costoUnico ?? 0, stockMinimo: Number(stockMinimo) }];
+      const unica: SolicitudVarianteNueva = {
+        costo: costoUnico ?? 0,
+        stockMinimo: Number(stockMinimo),
+      };
+      if (puedeRegistrarStock) {
+        const inicialUnico = interpretarStockInicial(stockInicial);
+        if (inicialUnico === null) {
+          errores['stock-inicial'] = MENSAJE_STOCK_INICIAL_INVALIDO;
+        }
+        unica.stockInicial = inicialUnico ?? 0;
+      }
+      variantes = [unica];
     }
 
     asignarErroresMonto(errores);
@@ -498,14 +529,14 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
           Este producto tiene variantes (por ejemplo colores o tallas)
         </label>
         {tieneVariantes ? (
-          <fieldset className="flex flex-col gap-3">
+          <fieldset className="@container flex flex-col gap-3">
             <legend className="mb-2 text-cuerpo-pequeno font-semibold text-texto">Variantes</legend>
             {filas.map(function (fila, indice) {
               const numero = indice + 1;
               return (
                 <div
                   key={fila.clave}
-                  className="grid gap-3 rounded-md border border-borde p-3 sm:grid-cols-[1fr_1fr_1fr_8rem_auto] sm:items-start"
+                  className="grid gap-3 rounded-md border border-borde p-3 @xl:grid-cols-2 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_9rem_9rem_auto] @5xl:items-start"
                 >
                   <CampoTexto
                     id={`variante-nombre-${fila.clave}`}
@@ -535,6 +566,20 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
                       actualizarFila(fila.clave, { costo: valor });
                     }}
                   />
+                  {puedeRegistrarStock && (
+                    <CampoTexto
+                      id={`variante-inicial-${fila.clave}`}
+                      etiqueta={`Stock inicial de la variante ${numero}`}
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      error={erroresMonto[`stock-inicial-${fila.clave}`]}
+                      value={fila.stockInicial}
+                      onChange={function (evento) {
+                        actualizarFila(fila.clave, { stockInicial: evento.target.value });
+                      }}
+                    />
+                  )}
                   <CampoTexto
                     id={`variante-minimo-${fila.clave}`}
                     etiqueta={`Stock mínimo de la variante ${numero}`}
@@ -555,7 +600,7 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
                     onClick={function () {
                       quitarFila(fila.clave);
                     }}
-                    className={`${CLASES_BOTON_SECUNDARIO} sm:mt-6`}
+                    className={`${CLASES_BOTON_SECUNDARIO} @5xl:mt-6`}
                   >
                     Quitar
                   </button>
@@ -572,7 +617,7 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
             </button>
           </fieldset>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <CampoMonto
               id="costo"
               etiqueta="Costo"
@@ -580,6 +625,21 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
               error={erroresMonto.costo}
               alCambiar={asignarCosto}
             />
+            {puedeRegistrarStock && (
+              <CampoTexto
+                id="stock-inicial"
+                etiqueta="Stock inicial"
+                type="text"
+                inputMode="numeric"
+                required
+                ayuda={AYUDA_STOCK_INICIAL}
+                error={erroresMonto['stock-inicial']}
+                value={stockInicial}
+                onChange={function (evento) {
+                  asignarStockInicial(evento.target.value);
+                }}
+              />
+            )}
             <CampoTexto
               id="stock-minimo"
               etiqueta="Stock mínimo"
@@ -588,7 +648,7 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
               min={0}
               step={1}
               required
-              ayuda="Por debajo de este número aparece en alertas de stock."
+              ayuda={AYUDA_STOCK_MINIMO}
               value={stockMinimo}
               onChange={function (evento) {
                 asignarStockMinimo(evento.target.value);

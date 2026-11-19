@@ -187,8 +187,12 @@ export class InventarioRepository {
     });
   }
 
-  buscarProductoPorId(id: number, ahora: Date): Promise<ProductoConRelaciones | null> {
-    return this.prisma.producto.findUnique({ where: { id }, include: inclusionProducto(ahora) });
+  buscarProductoPorId(
+    id: number,
+    ahora: Date,
+    tx: Transaccion = this.prisma,
+  ): Promise<ProductoConRelaciones | null> {
+    return tx.producto.findUnique({ where: { id }, include: inclusionProducto(ahora) });
   }
 
   buscarProductoPorCodigo(codigo: string): Promise<Producto | null> {
@@ -199,8 +203,12 @@ export class InventarioRepository {
     return this.prisma.variante.findMany({ where: { codigo: { in: codigos } } });
   }
 
-  crearProducto(datos: DatosProductoNuevo, ahora: Date): Promise<ProductoConRelaciones> {
-    return this.prisma.producto.create({
+  crearProducto(
+    datos: DatosProductoNuevo,
+    ahora: Date,
+    tx: Transaccion = this.prisma,
+  ): Promise<ProductoConRelaciones> {
+    return tx.producto.create({
       data: {
         codigo: datos.codigo,
         nombre: datos.nombre,

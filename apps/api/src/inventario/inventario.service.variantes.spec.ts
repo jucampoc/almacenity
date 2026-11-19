@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { Prisma } from '../generated/prisma/client';
 import { InventarioRepository } from './inventario.repository';
 import { InventarioService } from './inventario.service';
+import { MovimientosService } from './movimientos/movimientos.service';
 
 const AHORA = new Date('2026-10-07T12:00:00.000Z');
 
@@ -31,7 +32,11 @@ describe('InventarioService (variantes)', function () {
     repositorio.buscarVariante.mockReset();
     repositorio.actualizarStockMinimo.mockReset();
     const modulo = await Test.createTestingModule({
-      providers: [InventarioService, { provide: InventarioRepository, useValue: repositorio }],
+      providers: [
+        InventarioService,
+        { provide: InventarioRepository, useValue: repositorio },
+        { provide: MovimientosService, useValue: {} },
+      ],
     }).compile();
     servicio = modulo.get(InventarioService);
   });

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -33,7 +34,7 @@ import {
   type VarianteResumen,
 } from '@almacenity/tipos';
 import { fechaEnZona, formatearFechaLarga, inicioDelDia } from '../comun/fechas/zona-horaria';
-import { puedeVerCostos } from '../comun/permisos/permisos';
+import { puedeVerCostos, tienePermiso } from '../comun/permisos/permisos';
 import { violaLlaveForanea } from '../comun/prisma/llave-foranea';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import {
@@ -52,6 +53,7 @@ import {
   type UbicacionConProductos,
 } from './inventario.repository';
 import type { Transaccion } from './movimientos/movimientos.repository';
+import { MovimientosService, type LineaMovimiento } from './movimientos/movimientos.service';
 import { aFoto } from './mapeo-fotos';
 import {
   normalizarTextoUbicacion,
@@ -116,6 +118,10 @@ function aUbicacionConConteo(ubicacion: UbicacionConProductos): UbicacionConCont
   };
 }
 const MENSAJE_SOLO_PROGRAMADOS = 'Solo se pueden cancelar precios programados';
+export const MOTIVO_STOCK_INICIAL = 'Stock inicial';
+export const MENSAJE_SIN_PERMISO_STOCK_INICIAL =
+  'No tienes permiso para registrar stock inicial. Crea el producto con stock inicial en 0 o pide que registren la entrada.';
+const PERMISO_REGISTRAR_MOVIMIENTOS = 'movimientos.registrar';
 
 interface PrecioConFecha {
   precio: { toString(): string } | number;
@@ -341,7 +347,10 @@ async function resolverDatosUbicacion(
 
 @Injectable()
 export class InventarioService {
-  constructor(private readonly repositorio: InventarioRepository) {}
+  constructor(
+    private readonly repositorio: InventarioRepository,
+    private readonly movimientos: MovimientosService,
+  ) {}
 
   async listarCategorias(): Promise<CategoriaConConteo[]> {
     const categorias = await this.repositorio.listarCategorias();
@@ -516,21 +525,58 @@ export class InventarioService {
     }
 
     const ahora = new Date();
+    const datos = {
+      codigo,
+      nombre: solicitud.nombre,
+      descripcion: solicitud.descripcion ?? null,
+      categoriaId: solicitud.categoriaId,
+      manejaVariantes: solicitud.manejaVariantes,
+      precio: solicitud.precio,
+      descuentoPorcentaje: solicitud.descuentoPorcentaje ?? null,
+      usuarioId,
+      variantes,
+    };
+    const iniciales = solicitud.variantes.map(function (variante) {
+      return variante.stockInicial ?? 0;
+    });
+    const conStockInicial = iniciales.some(function (cantidad) {
+      return cantidad > 0;
+    });
+    if (conStockInicial && !tienePermiso(permisos, PERMISO_REGISTRAR_MOVIMIENTOS)) {
+      throw new ForbiddenException(MENSAJE_SIN_PERMISO_STOCK_INICIAL);
+    }
+    const repositorio = this.repositorio;
+    const movimientos = this.movimientos;
     const producto = await convertirConflicto(
-      this.repositorio.crearProducto(
-        {
-          codigo,
-          nombre: solicitud.nombre,
-          descripcion: solicitud.descripcion ?? null,
-          categoriaId: solicitud.categoriaId,
-          manejaVariantes: solicitud.manejaVariantes,
-          precio: solicitud.precio,
-          descuentoPorcentaje: solicitud.descuentoPorcentaje ?? null,
-          usuarioId,
-          variantes,
-        },
-        ahora,
-      ),
+      repositorio.enTransaccion(async function (tx) {
+        const creado = await repositorio.crearProducto(datos, ahora, tx);
+        const lineas: LineaMovimiento[] = [];
+        variantes.forEach(function (variante, indice) {
+          const cantidad = iniciales[indice];
+          if (cantidad <= 0) {
+            return;
+          }
+          const fila = creado.variantes.find(function (existente) {
+            return existente.nombre === variante.nombre;
+          }) as Variante;
+          lineas.push({
+            varianteId: fila.id,
+            tipo: 'entrada',
+            cantidad,
+            costoUnitario: variante.costo,
+            motivo: MOTIVO_STOCK_INICIAL,
+          });
+        });
+        if (lineas.length === 0) {
+          return creado;
+        }
+        await movimientos.aplicarMovimientos(tx, lineas, { usuarioId, origen: Origen.persona });
+        return (await repositorio.buscarProductoPorId(
+          creado.id,
+          ahora,
+          tx,
+        )) as ProductoConRelaciones;
+      }),
       {
         'productos.codigo': `El código de producto ${codigo} ya está registrado`,
         'variantes.codigo': MENSAJE_VARIANTE_REPETIDA,

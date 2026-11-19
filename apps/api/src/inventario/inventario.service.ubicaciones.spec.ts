@@ -7,6 +7,7 @@ import {
   MENSAJE_CUARTO_INEXISTENTE,
   MENSAJE_UBICACION_INEXISTENTE,
 } from './inventario.service';
+import { MovimientosService } from './movimientos/movimientos.service';
 
 const AHORA = new Date('2026-10-06T17:00:00.000Z');
 const TX = { soy: 'transaccion' };
@@ -105,7 +106,11 @@ describe('InventarioService (ubicaciones)', function () {
     );
     repositorio.listarProductos.mockResolvedValue([]);
     const modulo = await Test.createTestingModule({
-      providers: [InventarioService, { provide: InventarioRepository, useValue: repositorio }],
+      providers: [
+        InventarioService,
+        { provide: InventarioRepository, useValue: repositorio },
+        { provide: MovimientosService, useValue: {} },
+      ],
     }).compile();
     servicio = modulo.get(InventarioService);
   });

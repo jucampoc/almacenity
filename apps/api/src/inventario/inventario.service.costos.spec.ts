@@ -3,6 +3,7 @@ import { PERMISOS_POR_ROL, type Rol } from '@almacenity/tipos';
 import { Prisma } from '../generated/prisma/client';
 import { InventarioRepository, type ProductoConRelaciones } from './inventario.repository';
 import { InventarioService } from './inventario.service';
+import { MovimientosService } from './movimientos/movimientos.service';
 
 const AHORA = new Date('2026-10-08T12:00:00.000Z');
 
@@ -69,7 +70,11 @@ describe('InventarioService (costos según el permiso)', function () {
     repositorio.buscarVariante.mockResolvedValue(crearVariante(8, 'Azul'));
     repositorio.actualizarStockMinimo.mockResolvedValue(crearVariante(8, 'Azul'));
     const modulo = await Test.createTestingModule({
-      providers: [InventarioService, { provide: InventarioRepository, useValue: repositorio }],
+      providers: [
+        InventarioService,
+        { provide: InventarioRepository, useValue: repositorio },
+        { provide: MovimientosService, useValue: {} },
+      ],
     }).compile();
     servicio = modulo.get(InventarioService);
   });

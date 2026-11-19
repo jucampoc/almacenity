@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { Origen, Prisma } from '../generated/prisma/client';
 import { InventarioRepository, type ProductoConRelaciones } from './inventario.repository';
 import { calcularEstadosPrecios, InventarioService } from './inventario.service';
+import { MovimientosService } from './movimientos/movimientos.service';
 
 const AHORA = new Date('2026-10-06T17:00:00.000Z');
 const USUARIO = { id: 2, nombre: 'Encargada' };
@@ -125,7 +126,11 @@ describe('InventarioService (precios)', function () {
       );
     });
     const modulo = await Test.createTestingModule({
-      providers: [InventarioService, { provide: InventarioRepository, useValue: repositorio }],
+      providers: [
+        InventarioService,
+        { provide: InventarioRepository, useValue: repositorio },
+        { provide: MovimientosService, useValue: {} },
+      ],
     }).compile();
     servicio = modulo.get(InventarioService);
   });

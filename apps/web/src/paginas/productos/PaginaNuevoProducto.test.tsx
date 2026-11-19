@@ -122,7 +122,7 @@ describe('PaginaNuevoProducto', function () {
       precio: 22000,
       descuentoPorcentaje: null,
       manejaVariantes: false,
-      variantes: [{ costo: 8000.25, stockMinimo: 5 }],
+      variantes: [{ costo: 8000.25, stockMinimo: 5, stockInicial: 0 }],
     });
     expect(invalidar).toHaveBeenCalledWith({ queryKey: ['inventario', 'productos'] });
   });
@@ -512,5 +512,147 @@ describe('PaginaNuevoProducto', function () {
         expect(crearProductoSimulado).not.toHaveBeenCalled();
       },
     );
+  });
+
+  describe('stock inicial', function () {
+    async function completarSinVariantes(usuario: ReturnType<typeof userEvent.setup>) {
+      await completarBasicos(usuario);
+      await usuario.type(screen.getByLabelText('Costo'), '8.000');
+    }
+
+    it('sin variantes distingue stock inicial de stock mínimo y envía ambos', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      await completarSinVariantes(usuario);
+
+      const inicial = screen.getByLabelText('Stock inicial');
+      const minimo = screen.getByLabelText('Stock mínimo');
+      expect(inicial).toHaveValue('0');
+      expect(inicial).toHaveAttribute('inputmode', 'numeric');
+      expect(inicial).toHaveAccessibleDescription(
+        'Unidades que ya tienes. Se registran como entrada de mercancía.',
+      );
+      expect(minimo).toHaveAccessibleDescription(
+        'Por debajo de este número aparece en alertas de stock.',
+      );
+      await usuario.clear(inicial);
+      await usuario.type(inicial, '12');
+      await usuario.clear(minimo);
+      await usuario.type(minimo, '3');
+      await usuario.click(screen.getByRole('button', { name: 'Crear producto' }));
+
+      await screen.findByText(/Ficha con aviso/);
+      expect(crearProductoSimulado.mock.calls[0][0].variantes).toEqual([
+        { costo: 8000, stockMinimo: 3, stockInicial: 12 },
+      ]);
+    });
+
+    it('con variantes envía el stock inicial de cada una, también cero', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      await completarBasicos(usuario);
+      await usuario.click(screen.getByLabelText(/Este producto tiene variantes/));
+      await usuario.type(screen.getByLabelText('Nombre de la variante 1'), 'Rojo');
+      await usuario.type(screen.getByLabelText('Costo de la variante 1'), '1.000');
+      await usuario.clear(screen.getByLabelText('Stock inicial de la variante 1'));
+      await usuario.type(screen.getByLabelText('Stock inicial de la variante 1'), '5');
+      await usuario.type(screen.getByLabelText('Nombre de la variante 2'), 'Azul');
+      await usuario.type(screen.getByLabelText('Costo de la variante 2'), '1.200');
+
+      expect(screen.getByLabelText('Stock mínimo de la variante 1')).toBeInTheDocument();
+      await usuario.click(screen.getByRole('button', { name: 'Crear producto' }));
+
+      await screen.findByText(/Ficha con aviso/);
+      expect(crearProductoSimulado.mock.calls[0][0].variantes).toEqual([
+        expect.objectContaining({ nombre: 'Rojo', stockInicial: 5, stockMinimo: 0 }),
+        expect.objectContaining({ nombre: 'Azul', stockInicial: 0, stockMinimo: 0 }),
+      ]);
+    });
+
+    it.each(['-1', '1.5', '2,5', 'e'])(
+      'con %s muestra el error junto al campo y no envía',
+      async function (valor) {
+        const usuario = userEvent.setup();
+        renderizar();
+        await completarSinVariantes(usuario);
+        const inicial = screen.getByLabelText('Stock inicial');
+        await usuario.clear(inicial);
+        await usuario.type(inicial, valor);
+        await usuario.click(screen.getByRole('button', { name: 'Crear producto' }));
+
+        expect(
+          await screen.findByText('Escribe un número entero de 0 en adelante, sin decimales'),
+        ).toBeInTheDocument();
+        expect(screen.getByLabelText('Stock inicial')).toHaveAttribute('aria-invalid', 'true');
+        expect(crearProductoSimulado).not.toHaveBeenCalled();
+      },
+    );
+
+    it('un valor inválido en una variante marca solo ese campo', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      await completarBasicos(usuario);
+      await usuario.click(screen.getByLabelText(/Este producto tiene variantes/));
+      await usuario.type(screen.getByLabelText('Nombre de la variante 1'), 'Rojo');
+      await usuario.type(screen.getByLabelText('Costo de la variante 1'), '1.000');
+      await usuario.type(screen.getByLabelText('Nombre de la variante 2'), 'Azul');
+      await usuario.type(screen.getByLabelText('Costo de la variante 2'), '1.200');
+      await usuario.clear(screen.getByLabelText('Stock inicial de la variante 2'));
+      await usuario.type(screen.getByLabelText('Stock inicial de la variante 2'), '-4');
+      await usuario.click(screen.getByRole('button', { name: 'Crear producto' }));
+
+      expect(screen.getByLabelText('Stock inicial de la variante 2')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      expect(screen.getByLabelText('Stock inicial de la variante 1')).not.toHaveAttribute(
+        'aria-invalid',
+      );
+      expect(crearProductoSimulado).not.toHaveBeenCalled();
+    });
+
+    it('sin permiso para registrar entradas no muestra el campo ni envía stock inicial', async function () {
+      const usuario = userEvent.setup();
+      renderizar(sesionCon(['productos.ver', 'productos.gestionar']));
+      await completarSinVariantes(usuario);
+
+      expect(screen.queryByLabelText('Stock inicial')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Stock mínimo')).toBeInTheDocument();
+      await usuario.click(screen.getByRole('button', { name: 'Crear producto' }));
+
+      await screen.findByText(/Ficha con aviso/);
+      expect(crearProductoSimulado.mock.calls[0][0].variantes[0]).not.toHaveProperty(
+        'stockInicial',
+      );
+    });
+
+    it('si la api rechaza el stock inicial muestra su mensaje', async function () {
+      const usuario = userEvent.setup();
+      crearProductoSimulado.mockRejectedValue(
+        new ErrorApi(403, [
+          'No tienes permiso para registrar stock inicial. Crea el producto con stock inicial en 0 o pide que registren la entrada.',
+        ]),
+      );
+      renderizar();
+      await completarSinVariantes(usuario);
+      await usuario.clear(screen.getByLabelText('Stock inicial'));
+      await usuario.type(screen.getByLabelText('Stock inicial'), '4');
+      await usuario.click(screen.getByRole('button', { name: 'Crear producto' }));
+
+      expect(
+        await screen.findByText(/No tienes permiso para registrar stock inicial/),
+      ).toBeInTheDocument();
+    });
+
+    it('las filas de variantes se adaptan al ancho del formulario', async function () {
+      const usuario = userEvent.setup();
+      renderizar();
+      await completarBasicos(usuario);
+      await usuario.click(screen.getByLabelText(/Este producto tiene variantes/));
+
+      const fila = screen.getByLabelText('Nombre de la variante 1').closest('.grid') as HTMLElement;
+      expect(fila).toHaveClass('@xl:grid-cols-2');
+      expect(fila.closest('fieldset')).toHaveClass('@container');
+    });
   });
 });

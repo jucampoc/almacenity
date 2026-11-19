@@ -46,6 +46,11 @@ export class VarianteNuevaDto implements SolicitudVarianteNueva {
   @IsInt({ message: MENSAJES_INVENTARIO.stockMinimoEntero })
   @IsDefined({ message: MENSAJES_INVENTARIO.stockMinimoObligatorio })
   stockMinimo: number;
+
+  @Min(0, { message: MENSAJES_INVENTARIO.stockInicialMinimo })
+  @IsInt({ message: MENSAJES_INVENTARIO.stockInicialEntero })
+  @IsOptional()
+  stockInicial?: number;
 }
 
 export class CrearProductoDto implements SolicitudCrearProducto {

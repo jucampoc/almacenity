@@ -4,6 +4,10 @@ import { PERMISOS_POR_ROL, type SolicitudCrearProducto } from '@almacenity/tipos
 import { Prisma } from '../generated/prisma/client';
 import { InventarioRepository, type ProductoConRelaciones } from './inventario.repository';
 import { calcularPrecioVigente, InventarioService } from './inventario.service';
+import type { Transaccion } from './movimientos/movimientos.repository';
+import { MovimientosService } from './movimientos/movimientos.service';
+
+const TX_REGLAS = { soy: 'tx' } as unknown as Transaccion;
 
 const AHORA = new Date('2026-10-06T12:00:00.000Z');
 const CATEGORIA = { id: 1, nombre: 'Hogar', creadoEn: AHORA, actualizadoEn: AHORA };
@@ -129,6 +133,7 @@ describe('InventarioService (reglas)', function () {
     buscarVariantesPorCodigos: jest.fn(),
     crearProducto: jest.fn(),
     actualizarProducto: jest.fn(),
+    enTransaccion: jest.fn(),
   };
 
   beforeEach(async function () {
@@ -139,8 +144,17 @@ describe('InventarioService (reglas)', function () {
     repositorio.buscarProductoPorCodigo.mockResolvedValue(null);
     repositorio.buscarVariantesPorCodigos.mockResolvedValue([]);
     repositorio.crearProducto.mockResolvedValue(crearProducto());
+    repositorio.enTransaccion.mockImplementation(function (
+      operacion: (tx: Transaccion) => Promise<unknown>,
+    ) {
+      return operacion(TX_REGLAS);
+    });
     const modulo = await Test.createTestingModule({
-      providers: [InventarioService, { provide: InventarioRepository, useValue: repositorio }],
+      providers: [
+        InventarioService,
+        { provide: InventarioRepository, useValue: repositorio },
+        { provide: MovimientosService, useValue: { aplicarMovimientos: jest.fn() } },
+      ],
     }).compile();
     servicio = modulo.get(InventarioService);
   });
@@ -280,6 +294,7 @@ describe('InventarioService (reglas)', function () {
           variantes: [{ nombre: 'Única', codigo: null, costo: 1500.5, stockMinimo: 2 }],
         },
         expect.any(Date),
+        TX_REGLAS,
       );
     });
 
