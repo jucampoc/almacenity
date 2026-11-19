@@ -24,3 +24,12 @@ export const MENSAJES_LISTAR_CUADRES = {
   hastaFormato: 'La fecha hasta debe tener el formato AAAA-MM-DD',
   hastaInvalida: 'La fecha hasta no es una fecha válida',
 };
+
+export const MENSAJES_REPORTE_VENTAS = {
+  desdeObligatoria: 'La fecha desde es obligatoria',
+  desdeFormato: 'La fecha desde debe tener el formato AAAA-MM-DD',
+  desdeInvalida: 'La fecha desde no es una fecha válida',
+  hastaObligatoria: 'La fecha hasta es obligatoria',
+  hastaFormato: 'La fecha hasta debe tener el formato AAAA-MM-DD',
+  hastaInvalida: 'La fecha hasta no es una fecha válida',
+};

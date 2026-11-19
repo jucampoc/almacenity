@@ -172,3 +172,22 @@ export interface PagoEnRevision {
 export interface PagosEnRevision {
   pagos: PagoEnRevision[];
 }
+
+export interface FiltroReporteVentas {
+  desde: string;
+  hasta: string;
+}
+
+export interface VentasDelDia {
+  fecha: string;
+  cantidad: number;
+  total: number;
+}
+
+export interface ReporteVentas {
+  desde: string;
+  hasta: string;
+  cantidad: number;
+  total: number;
+  dias: VentasDelDia[];
+}
