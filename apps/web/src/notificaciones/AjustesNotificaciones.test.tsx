@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../api/cliente';
 import {
@@ -10,7 +10,7 @@ import {
 import { AjustesNotificaciones } from './AjustesNotificaciones';
 import { claveAplicacion, ESPERA_TRABAJADOR_MS, retirarPushDelDispositivo } from './push';
 import { TEXTOS_ESTADO_PUSH } from './textosPush';
-import { MENSAJE_FALLO_ACTIVACION, MENSAJE_SIN_PERMISO_PUSH } from './usePush';
+import { MENSAJE_FALLO_ACTIVACION, MENSAJE_SIN_PERMISO_PUSH, usePush } from './usePush';
 
 vi.mock('../api/notificaciones', function () {
   return {
@@ -92,6 +92,33 @@ function instalar(entorno: Entorno = {}) {
   });
 }
 
+function tarjeta() {
+  return screen.queryByRole('region', { name: 'Avisos de pedidos nuevos' });
+}
+
+function vigilarTarjeta(contenedor: HTMLElement) {
+  const registro = { aparecio: false };
+  const observador = new MutationObserver(function () {
+    if (contenedor.childNodes.length > 0) {
+      registro.aparecio = true;
+    }
+  });
+  observador.observe(contenedor, { childList: true, subtree: true });
+  return {
+    registro,
+    detener: function () {
+      observador.disconnect();
+    },
+  };
+}
+
+function esperarSinTarjeta(contenedor: HTMLElement) {
+  return waitFor(function () {
+    expect(tarjeta()).not.toBeInTheDocument();
+    expect(contenedor).toBeEmptyDOMElement();
+  });
+}
+
 function boton(nombre: string) {
   return screen.findByRole('button', { name: nombre });
 }
@@ -146,11 +173,11 @@ describe('AjustesNotificaciones', function () {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       try {
         instalar({ conTrabajador: false });
-        render(<AjustesNotificaciones />);
+        const { container } = render(<AjustesNotificaciones />);
         await act(async function () {
           await vi.advanceTimersByTimeAsync(ESPERA_TRABAJADOR_MS - 1);
         });
-        expect(screen.getByText(TEXTOS_ESTADO_PUSH.cargando)).toBeInTheDocument();
+        expect(container).toBeEmptyDOMElement();
 
         await act(async function () {
           await vi.advanceTimersByTimeAsync(1);
@@ -174,8 +201,8 @@ describe('AjustesNotificaciones', function () {
           }),
         },
       });
-      render(<AjustesNotificaciones />);
-      expect(screen.getByText(TEXTOS_ESTADO_PUSH.cargando)).toBeInTheDocument();
+      const { container } = render(<AjustesNotificaciones />);
+      expect(container).toBeEmptyDOMElement();
 
       act(function () {
         activar({ active: {}, pushManager });
@@ -215,18 +242,19 @@ describe('AjustesNotificaciones', function () {
   });
 
   describe('activar', function () {
-    it('solo pide permiso con la acción explícita y guarda la suscripción del dispositivo', async function () {
+    it('solo pide permiso con la acción explícita, guarda la suscripción y oculta la tarjeta', async function () {
       const usuario = userEvent.setup();
       instalar();
       pushManager.subscribe.mockResolvedValue(crearSuscripcion());
-      render(<AjustesNotificaciones />);
+      const { container } = render(<AjustesNotificaciones />);
 
       const activar = await boton('Activar notificaciones');
       expect(notificacion.requestPermission).not.toHaveBeenCalled();
       await usuario.click(activar);
 
-      expect(await boton('Desactivar notificaciones')).toBeInTheDocument();
-      expect(screen.getByText(TEXTOS_ESTADO_PUSH.activo)).toBeInTheDocument();
+      await waitFor(function () {
+        expect(tarjeta()).not.toBeInTheDocument();
+      });
       expect(notificacion.requestPermission).toHaveBeenCalledTimes(1);
       const opciones = pushManager.subscribe.mock.calls[0][0] as PushSubscriptionOptionsInit;
       expect(opciones.userVisibleOnly).toBe(true);
@@ -236,6 +264,7 @@ describe('AjustesNotificaciones', function () {
         p256dh: 'clave-p256dh',
         auth: 'clave-auth',
       });
+      await esperarSinTarjeta(container);
     });
 
     it('si el usuario bloquea el permiso muestra cómo desbloquearlo', async function () {
@@ -306,11 +335,11 @@ describe('AjustesNotificaciones', function () {
       pushManager.getSubscription
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(crearSuscripcion());
-      render(<AjustesNotificaciones />);
+      const { container } = render(<AjustesNotificaciones />);
 
       await usuario.click(await boton('Activar notificaciones'));
 
-      expect(await boton('Desactivar notificaciones')).toBeInTheDocument();
+      await esperarSinTarjeta(container);
       expect(pushManager.subscribe).not.toHaveBeenCalled();
     });
 
@@ -320,62 +349,128 @@ describe('AjustesNotificaciones', function () {
       instalar();
       pushManager.getSubscription.mockResolvedValueOnce(null).mockResolvedValueOnce(vieja);
       pushManager.subscribe.mockResolvedValue(crearSuscripcion());
-      render(<AjustesNotificaciones />);
+      const { container } = render(<AjustesNotificaciones />);
 
       await usuario.click(await boton('Activar notificaciones'));
 
-      expect(await boton('Desactivar notificaciones')).toBeInTheDocument();
+      await esperarSinTarjeta(container);
       expect(vieja.unsubscribe).toHaveBeenCalled();
       expect(pushManager.subscribe).toHaveBeenCalledTimes(1);
     });
   });
 
-  describe('estado inicial y desactivar', function () {
-    it('con una suscripción vigente se muestra activo y la sincroniza con el servidor', async function () {
+  describe('estado inicial', function () {
+    it('con las notificaciones activas no muestra la tarjeta en ningún momento', async function () {
       instalar({ permiso: 'granted', suscripcion: crearSuscripcion() });
-      render(<AjustesNotificaciones />);
+      const contenedor = document.createElement('div');
+      document.body.appendChild(contenedor);
+      const vigilancia = vigilarTarjeta(contenedor);
 
-      expect(await boton('Desactivar notificaciones')).toBeInTheDocument();
-      expect(guardar).toHaveBeenCalledWith(expect.objectContaining({ endpoint: ENDPOINT }));
+      render(<AjustesNotificaciones />, { container: contenedor });
+      await waitFor(function () {
+        expect(guardar).toHaveBeenCalledWith(expect.objectContaining({ endpoint: ENDPOINT }));
+      });
+      await act(async function () {
+        await Promise.resolve();
+      });
+      vigilancia.detener();
+
+      expect(vigilancia.registro.aparecio).toBe(false);
+      expect(contenedor).toBeEmptyDOMElement();
+      expect(screen.queryByText('Avisos de pedidos nuevos')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /notificaciones/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('una suscripción de otra clave se retira y queda inactivo', async function () {
+    it('mientras comprueba el estado no muestra la tarjeta', function () {
+      instalar({ permiso: 'granted', suscripcion: crearSuscripcion() });
+      configuracion.mockReturnValue(new Promise(function () {}));
+
+      const { container } = render(<AjustesNotificaciones />);
+
+      expect(container).toBeEmptyDOMElement();
+    });
+
+    it('una suscripción de otra clave se retira y muestra la tarjeta para activarlas', async function () {
       const vieja = crearSuscripcion(OTRA_CLAVE);
       instalar({ permiso: 'granted', suscripcion: vieja });
       render(<AjustesNotificaciones />);
 
       expect(await boton('Activar notificaciones')).toBeInTheDocument();
+      expect(tarjeta()).toHaveTextContent(TEXTOS_ESTADO_PUSH.inactivo);
       expect(vieja.unsubscribe).toHaveBeenCalled();
       expect(guardar).not.toHaveBeenCalled();
     });
 
-    it('desactivar elimina la suscripción del servidor y del navegador', async function () {
-      const usuario = userEvent.setup();
-      const suscripcion = crearSuscripcion();
-      instalar({ permiso: 'granted', suscripcion });
+    it('si falla la comprobación inicial muestra la tarjeta con el error para reintentar', async function () {
+      instalar();
+      configuracion.mockRejectedValue(new ErrorApi(503, ['No se pudo conectar con el servidor']));
       render(<AjustesNotificaciones />);
-
-      await usuario.click(await boton('Desactivar notificaciones'));
-
-      expect(await boton('Activar notificaciones')).toBeInTheDocument();
-      expect(eliminar).toHaveBeenCalledWith({ endpoint: ENDPOINT });
-      expect(suscripcion.unsubscribe).toHaveBeenCalled();
-    });
-
-    it('si el servidor falla al desactivar, igual la retira del navegador', async function () {
-      const usuario = userEvent.setup();
-      const suscripcion = crearSuscripcion();
-      instalar({ permiso: 'granted', suscripcion });
-      eliminar.mockRejectedValue(new ErrorApi(503, ['No se pudo conectar con el servidor']));
-      render(<AjustesNotificaciones />);
-
-      await usuario.click(await boton('Desactivar notificaciones'));
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'No se pudo conectar con el servidor',
       );
-      expect(suscripcion.unsubscribe).toHaveBeenCalled();
       expect(screen.getByRole('button', { name: 'Activar notificaciones' })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['navegador no compatible', { soportado: false }, 'no-soportado'],
+      ['sin HTTPS', { soportado: false, seguro: false }, 'inseguro'],
+      ['permiso bloqueado', { permiso: 'denied' as NotificationPermission }, 'bloqueado'],
+      ['inactivo', {}, 'inactivo'],
+    ] as const)('con %s muestra la tarjeta completa', async function (_caso, entorno, estado) {
+      instalar(entorno);
+      render(<AjustesNotificaciones />);
+
+      expect(await screen.findByText(TEXTOS_ESTADO_PUSH[estado])).toBeInTheDocument();
+      expect(tarjeta()).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Avisos de pedidos nuevos' })).toBeInTheDocument();
+    });
+
+    it('con el servidor sin configurar muestra la tarjeta completa', async function () {
+      instalar();
+      configuracion.mockResolvedValue({ clavePublica: null });
+      render(<AjustesNotificaciones />);
+
+      expect(await screen.findByText(TEXTOS_ESTADO_PUSH['sin-configurar'])).toBeInTheDocument();
+      expect(tarjeta()).toBeInTheDocument();
+    });
+  });
+
+  describe('desactivar (usePush)', function () {
+    it('elimina la suscripción del servidor y del navegador', async function () {
+      const suscripcion = crearSuscripcion();
+      instalar({ permiso: 'granted', suscripcion });
+      const { result } = renderHook(usePush);
+      await waitFor(function () {
+        expect(result.current.estado).toBe('activo');
+      });
+
+      await act(async function () {
+        await result.current.desactivar();
+      });
+
+      expect(result.current.estado).toBe('inactivo');
+      expect(eliminar).toHaveBeenCalledWith({ endpoint: ENDPOINT });
+      expect(suscripcion.unsubscribe).toHaveBeenCalled();
+    });
+
+    it('si el servidor falla, igual la retira del navegador e informa el error', async function () {
+      const suscripcion = crearSuscripcion();
+      instalar({ permiso: 'granted', suscripcion });
+      eliminar.mockRejectedValue(new ErrorApi(503, ['No se pudo conectar con el servidor']));
+      const { result } = renderHook(usePush);
+      await waitFor(function () {
+        expect(result.current.estado).toBe('activo');
+      });
+
+      await act(async function () {
+        await result.current.desactivar();
+      });
+
+      expect(result.current.error).toBe('No se pudo conectar con el servidor');
+      expect(result.current.estado).toBe('inactivo');
+      expect(suscripcion.unsubscribe).toHaveBeenCalled();
     });
   });
 
