@@ -1,4 +1,4 @@
-import { CircleCheck, ClipboardList, ImageOff } from 'lucide-react';
+import { CircleCheck, ClipboardList, ImageOff, Info, LogOut } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useCarrito } from '../../carrito/useCarrito';
@@ -21,11 +21,11 @@ import {
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import type { EstadoInicioSesion } from '../../rutas/navegacion';
 import { useSesion } from '../../sesion/useSesion';
+import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { formatearPesos } from '../../utilidades/formato';
 import { leerVolverAPedir, type ResumenVolverAPedir } from '../../pedidos/volverAPedir';
 import { useEstadoNavegacion } from '../../utilidades/useEstadoNavegacion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
-import { BotonWhatsApp } from './PanelWhatsApp';
 
 const ORIGEN_CARRITO: EstadoInicioSesion = { origen: '/catalogo/carrito' };
 
@@ -52,19 +52,13 @@ function BotonGenerarPedido() {
   );
 }
 
-function AccionesFinales() {
-  const { usuario } = useSesion();
-  if (usuario?.rol === 'cliente') {
-    return (
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <BotonGenerarPedido />
-        <BotonWhatsApp />
-      </div>
-    );
-  }
+function AccionesVisitante() {
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-      {!usuario && (
+    <div className="flex flex-col gap-2">
+      <p className="text-cuerpo-pequeno text-texto-suave">
+        Para hacer el pedido, inicia sesión o crea tu cuenta de cliente. Tu carrito se conserva.
+      </p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Link
           to="/iniciar-sesion"
           state={ORIGEN_CARRITO}
@@ -72,8 +66,6 @@ function AccionesFinales() {
         >
           Iniciar sesión
         </Link>
-      )}
-      {!usuario && (
         <Link
           to="/registro"
           state={ORIGEN_CARRITO}
@@ -81,10 +73,66 @@ function AccionesFinales() {
         >
           Crear cuenta
         </Link>
-      )}
-      <BotonWhatsApp />
+      </div>
     </div>
   );
+}
+
+function AvisoCuentaPersonal() {
+  const { cerrarSesion } = useSesion();
+  const creaPorCliente = useTienePermiso('pedidos.crear_por_cliente');
+  return (
+    <div
+      role="note"
+      aria-labelledby="titulo-cuenta-personal"
+      className="flex flex-col gap-3 rounded-md bg-informacion-suave px-4 py-3 text-cuerpo text-informacion-texto"
+    >
+      <div className="flex gap-2">
+        <Info size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <div className="flex flex-col gap-1">
+          <p id="titulo-cuenta-personal" className="font-semibold">
+            Necesitas una cuenta de cliente para hacer este pedido
+          </p>
+          <p>
+            Iniciaste sesión con una cuenta del personal. Cierra sesión y luego inicia sesión o crea
+            una cuenta de cliente. Tu carrito se conserva.
+          </p>
+          {creaPorCliente && (
+            <p>
+              Para registrar un pedido a nombre de un cliente, usa{' '}
+              <Link to="/pedidos/nuevo" className="font-semibold underline">
+                Nuevo pedido
+              </Link>
+              .
+            </p>
+          )}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={cerrarSesion}
+        className={`${CLASES_BOTON_SECUNDARIO} self-start`}
+      >
+        <LogOut size={TAMANO_ICONO.control} aria-hidden="true" />
+        Cerrar sesión
+      </button>
+    </div>
+  );
+}
+
+function AccionesFinales() {
+  const { usuario } = useSesion();
+  if (!usuario) {
+    return <AccionesVisitante />;
+  }
+  if (usuario.rol === 'cliente') {
+    return (
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <BotonGenerarPedido />
+      </div>
+    );
+  }
+  return <AvisoCuentaPersonal />;
 }
 
 function textoProductos(cantidad: number): string {

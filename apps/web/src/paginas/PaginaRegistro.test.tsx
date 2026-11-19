@@ -4,7 +4,6 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { MENSAJE_TELEFONO_CON_CUENTA, type VarianteCarrito } from '@almacenity/tipos';
 import { listarVariantesCarrito } from '../api/catalogo';
 import { ErrorApi } from '../api/cliente';
-import { obtenerConfiguracionPublica } from '../api/configuracion';
 import { obtenerPerfil, registrarCliente } from '../api/seguridad';
 import { CLAVE_CARRITO } from '../carrito/almacenamiento';
 import { cargarCarrito, crearLineaCarrito, renderizarConProveedor } from '../pruebas/catalogo';
@@ -22,11 +21,6 @@ vi.mock('../api/seguridad', async function (importarOriginal) {
 vi.mock('../api/catalogo', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/catalogo')>();
   return { ...original, listarVariantesCarrito: vi.fn() };
-});
-
-vi.mock('../api/configuracion', async function (importarOriginal) {
-  const original = await importarOriginal<typeof import('../api/configuracion')>();
-  return { ...original, obtenerConfiguracionPublica: vi.fn() };
 });
 
 const registrarSimulado = vi.mocked(registrarCliente);
@@ -74,7 +68,6 @@ describe('PaginaRegistro', function () {
   beforeEach(function () {
     localStorage.clear();
     registrarSimulado.mockReset();
-    vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({ whatsappBodega: null });
   });
 
   it('pone el título del documento y los atributos de los campos', function () {
@@ -247,6 +240,7 @@ describe('PaginaRegistro', function () {
     await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
     expect(await screen.findByRole('button', { name: 'Generar pedido' })).toBeInTheDocument();
+    expect(screen.queryByText(/whatsapp/i)).not.toBeInTheDocument();
     expect(enrutador.state.location.pathname).toBe('/catalogo/carrito');
     expect(screen.getByRole('listitem', { name: 'Escoba plástica' })).toBeInTheDocument();
     expect(screen.getByLabelText('Cantidad de Escoba plástica')).toHaveValue('3');

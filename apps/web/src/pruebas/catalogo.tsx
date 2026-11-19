@@ -11,7 +11,7 @@ import { CLAVE_CARRITO, serializarCarrito } from '../carrito/almacenamiento';
 import type { LineaCarrito } from '../carrito/lineas';
 import { ProveedorCarrito } from '../carrito/ProveedorCarrito';
 import { rutas } from '../rutas/enrutador';
-import { ContextoSesion } from '../sesion/contexto';
+import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
 import { ProveedorSesion } from '../sesion/ProveedorSesion';
 import { crearSesion } from './sesion';
 
@@ -109,11 +109,15 @@ export function renderizarConProveedor(ruta: string) {
   return enrutador;
 }
 
-export function renderizarComo(usuario: UsuarioSesion | null, ruta: string) {
+export function renderizarComo(
+  usuario: UsuarioSesion | null,
+  ruta: string,
+  sesion: Partial<Omit<ValorSesion, 'usuario'>> = {},
+) {
   const enrutador = createMemoryRouter(rutas, { initialEntries: [ruta] });
   render(
     <QueryClientProvider client={crearClienteConsultas()}>
-      <ContextoSesion value={crearSesion({ usuario })}>
+      <ContextoSesion value={crearSesion({ ...sesion, usuario })}>
         <ProveedorCarrito>
           <RouterProvider router={enrutador} />
         </ProveedorCarrito>

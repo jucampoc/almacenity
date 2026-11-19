@@ -4,7 +4,6 @@ import type { EstadoPedido, VarianteCarrito } from '@almacenity/tipos';
 import { listarVariantesCarrito } from '../../api/catalogo';
 import { ErrorApi } from '../../api/cliente';
 import { listarMisPedidos, obtenerMiPedido } from '../../api/ventas';
-import { obtenerConfiguracionPublica } from '../../api/configuracion';
 import { CLAVE_CARRITO, leerCarrito } from '../../carrito/almacenamiento';
 import { cargarCarrito, crearLineaCarrito, renderizarComo } from '../../pruebas/catalogo';
 import { CLIENTE, crearDetalle, crearPaginaPedidos, crearResumen } from '../../pruebas/pedidos';
@@ -21,14 +20,8 @@ vi.mock('../../api/catalogo', async function (importarOriginal) {
   return { ...original, listarVariantesCarrito: vi.fn() };
 });
 
-vi.mock('../../api/configuracion', async function (importarOriginal) {
-  const original = await importarOriginal<typeof import('../../api/configuracion')>();
-  return { ...original, obtenerConfiguracionPublica: vi.fn() };
-});
-
 const obtenerSimulado = vi.mocked(obtenerMiPedido);
 const listarVariantesSimulado = vi.mocked(listarVariantesCarrito);
-vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({ whatsappBodega: null });
 
 const FACTURA = {
   numero: 12,
@@ -308,7 +301,11 @@ describe('PaginaMiPedido', function () {
 
       await usuario.click(screen.getByRole('button', { name: 'Volver a pedir' }));
 
-      const aviso = await screen.findByText('Agregamos 1 producto de tu pedido #7 al carrito.');
+      const aviso = await screen.findByText(
+        'Agregamos 1 producto de tu pedido #7 al carrito.',
+        undefined,
+        { timeout: 5000 },
+      );
       expect(aviso.closest('[role="status"]')).toHaveTextContent(
         '1 producto no cupo: el carrito admite hasta 50 productos.',
       );

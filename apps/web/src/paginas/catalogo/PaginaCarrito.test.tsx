@@ -17,7 +17,7 @@ vi.mock('../../api/configuracion', async function (importarOriginal) {
 });
 
 const listarSimulado = vi.mocked(listarVariantesCarrito);
-vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({ whatsappBodega: null });
+vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({ whatsappBodega: '573132788496' });
 const ESCOBA = crearLineaCarrito({ cantidad: 3 });
 const TOALLA_AZUL = crearLineaCarrito({
   varianteId: 8,
@@ -49,6 +49,15 @@ function sinCambios(lineas: (typeof ESCOBA)[]): VarianteCarrito[] {
       fotoMiniatura: linea.fotoMiniatura,
     };
   });
+}
+
+function sinWhatsApp() {
+  expect(screen.queryByText(/whatsapp/i)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /whatsapp/i })).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: /whatsapp/i })).not.toBeInTheDocument();
+  for (const enlace of screen.queryAllByRole('link')) {
+    expect(enlace.getAttribute('href') ?? '').not.toMatch(/wa\.me|whatsapp/i);
+  }
 }
 
 function resumen() {
@@ -151,8 +160,14 @@ describe('PaginaCarrito', function () {
     const enrutador = renderizarComo(null, '/catalogo/carrito');
     await screen.findByRole('listitem', { name: 'Escoba plástica' });
 
-    expect(screen.queryByRole('button', { name: /WhatsApp/ })).not.toBeInTheDocument();
+    sinWhatsApp();
     expect(screen.queryByRole('button', { name: /Generar pedido/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/inicia sesión o crea tu cuenta de cliente/)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Resumen del carrito' })).getByRole('link', {
+        name: 'Crear cuenta',
+      }),
+    ).toHaveAttribute('href', '/registro');
 
     const zonaResumen = screen.getByRole('region', { name: 'Resumen del carrito' });
     await usuario.click(within(zonaResumen).getByRole('link', { name: 'Iniciar sesión' }));
@@ -186,6 +201,7 @@ describe('PaginaCarrito', function () {
 
     const boton = screen.getByRole('button', { name: 'Generar pedido' });
     expect(boton).toBeEnabled();
+    sinWhatsApp();
     expect(
       within(screen.getByRole('region', { name: 'Resumen del carrito' })).queryByRole('link', {
         name: 'Iniciar sesión',
@@ -209,16 +225,75 @@ describe('PaginaCarrito', function () {
     expect(screen.getByRole('button', { name: 'Generar pedido' })).toBeDisabled();
   });
 
-  it.each(['encargada', 'distribuidor', 'empacador', 'dueno'] as const)(
-    'con sesión de %s no aparece "Generar pedido"',
-    async function (rol) {
+  describe('con sesión de personal', function () {
+    it.each(['dueno', 'encargada', 'desarrollador', 'distribuidor', 'empacador'] as const)(
+      'el %s no puede generar el pedido y recibe una explicación, sin WhatsApp',
+      async function (rol) {
+        cargarCarrito([ESCOBA]);
+        renderizarComo({ id: 2, nombre: 'Personal', rol }, '/catalogo/carrito');
+        await screen.findByRole('listitem', { name: 'Escoba plástica' });
+        const zonaResumen = screen.getByRole('region', { name: 'Resumen del carrito' });
+
+        expect(screen.queryByRole('button', { name: /Generar pedido/ })).not.toBeInTheDocument();
+        sinWhatsApp();
+        const aviso = within(zonaResumen).getByRole('note', {
+          name: 'Necesitas una cuenta de cliente para hacer este pedido',
+        });
+        expect(aviso).toHaveTextContent('Iniciaste sesión con una cuenta del personal');
+        expect(within(aviso).getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
+        expect(
+          within(zonaResumen).queryByRole('link', { name: 'Iniciar sesión' }),
+        ).not.toBeInTheDocument();
+      },
+    );
+
+    it('cerrar sesión usa el cierre de la sesión y conserva el carrito', async function () {
       cargarCarrito([ESCOBA]);
-      renderizarComo({ id: 2, nombre: 'Personal', rol }, '/catalogo/carrito');
+      const carritoAntes = localStorage.getItem(CLAVE_CARRITO);
+      const usuario = userEvent.setup();
+      const cerrarSesion = vi.fn();
+      renderizarComo({ id: 1, nombre: 'Dueño', rol: 'dueno' }, '/catalogo/carrito', {
+        cerrarSesion,
+      });
       await screen.findByRole('listitem', { name: 'Escoba plástica' });
 
-      expect(screen.queryByRole('button', { name: /Generar pedido/ })).not.toBeInTheDocument();
-    },
-  );
+      await usuario.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+
+      expect(cerrarSesion).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(CLAVE_CARRITO)).toBe(carritoAntes);
+    });
+
+    it('quien registra pedidos a nombre de clientes ve el acceso a "Nuevo pedido"', async function () {
+      cargarCarrito([ESCOBA]);
+      renderizarComo({ id: 2, nombre: 'Encargada', rol: 'encargada' }, '/catalogo/carrito');
+      await screen.findByRole('listitem', { name: 'Escoba plástica' });
+
+      expect(screen.getByRole('link', { name: 'Nuevo pedido' })).toHaveAttribute(
+        'href',
+        '/pedidos/nuevo',
+      );
+    });
+
+    it('el dueño no ve el acceso a "Nuevo pedido"', async function () {
+      cargarCarrito([ESCOBA]);
+      renderizarComo({ id: 1, nombre: 'Dueño', rol: 'dueno' }, '/catalogo/carrito');
+      await screen.findByRole('listitem', { name: 'Escoba plástica' });
+
+      expect(screen.queryByRole('link', { name: 'Nuevo pedido' })).not.toBeInTheDocument();
+    });
+
+    it('si abre la confirmación directamente vuelve al carrito', async function () {
+      cargarCarrito([ESCOBA]);
+      const enrutador = renderizarComo(
+        { id: 1, nombre: 'Dueño', rol: 'dueno' },
+        '/catalogo/carrito/confirmar',
+      );
+
+      await screen.findByRole('listitem', { name: 'Escoba plástica' });
+      expect(enrutador.state.location.pathname).toBe('/catalogo/carrito');
+      expect(screen.queryByRole('button', { name: 'Confirmar pedido' })).not.toBeInTheDocument();
+    });
+  });
 });
 
 describe('encabezado del catálogo', function () {
