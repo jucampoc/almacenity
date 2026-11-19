@@ -163,13 +163,12 @@ function TarjetaCatalogo({ producto, estado }: PropiedadesTarjeta) {
   );
 }
 
+const CLASES_CUADRICULA_CATALOGO =
+  'grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-4';
+
 function Esqueletos() {
   return (
-    <div
-      role="status"
-      aria-label="Cargando productos"
-      className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4"
-    >
+    <div role="status" aria-label="Cargando productos" className={CLASES_CUADRICULA_CATALOGO}>
       {ESQUELETOS.map(function (numero) {
         return (
           <div
@@ -268,7 +267,7 @@ export function PaginaCatalogo() {
   } else {
     contenido = (
       <>
-        <ul aria-label="Productos" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+        <ul aria-label="Productos" className={CLASES_CUADRICULA_CATALOGO}>
           {productos.map(function (producto) {
             return (
               <TarjetaCatalogo key={producto.id} producto={producto} estado={estadoDesdeCatalogo} />
@@ -294,22 +293,39 @@ export function PaginaCatalogo() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-titulo font-bold text-texto">Catálogo</h1>
-      <div className="flex flex-col gap-3">
-        <input
-          type="search"
-          aria-label="Buscar productos"
-          placeholder="Buscar por nombre o código"
-          autoComplete="off"
-          value={textoBusqueda}
-          onChange={function (evento) {
-            asignarTextoBusqueda(evento.target.value);
-          }}
-          className={CLASES_CONTROL}
-        />
+      <section
+        aria-label="Filtros del catálogo"
+        className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
+      >
+        <div className="flex flex-col gap-3 md:flex-row md:items-center">
+          <input
+            type="search"
+            aria-label="Buscar productos"
+            placeholder="Buscar por nombre o código"
+            autoComplete="off"
+            value={textoBusqueda}
+            onChange={function (evento) {
+              asignarTextoBusqueda(evento.target.value);
+            }}
+            className={`${CLASES_CONTROL} md:max-w-xl md:flex-1`}
+          />
+          <label className="flex min-h-12 items-center gap-2 self-start text-cuerpo-pequeno text-texto md:self-auto">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={soloDisponibles}
+              onChange={function (evento) {
+                actualizarParametro(PARAMETRO_DISPONIBLES, evento.target.checked ? '1' : '');
+              }}
+              className="h-5 w-5 rounded-sm border-borde-interactivo"
+            />
+            Solo disponibles
+          </label>
+        </div>
         <div
           role="group"
           aria-label="Categorías"
-          className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
+          className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
         >
           {[{ id: undefined, nombre: 'Todas' }, ...(categorias.data ?? [])].map(
             function (categoria) {
@@ -327,8 +343,8 @@ export function PaginaCatalogo() {
                   }}
                   className={
                     seleccionada
-                      ? 'min-h-10 shrink-0 rounded-full border-[1.5px] border-primario-hover bg-primario-suave px-4 text-cuerpo-pequeno font-semibold text-on-primario-suave'
-                      : 'min-h-10 shrink-0 rounded-full border-[1.5px] border-borde-interactivo bg-superficie px-4 text-cuerpo-pequeno font-medium text-texto'
+                      ? 'min-h-12 shrink-0 rounded-full border-[1.5px] border-primario-hover bg-primario-suave px-4 text-cuerpo-pequeno font-semibold text-on-primario-suave'
+                      : 'min-h-12 shrink-0 rounded-full border-[1.5px] border-borde-interactivo bg-superficie px-4 text-cuerpo-pequeno font-medium text-texto'
                   }
                 >
                   {categoria.nombre}
@@ -337,19 +353,7 @@ export function PaginaCatalogo() {
             },
           )}
         </div>
-        <label className="flex items-center gap-2 self-start text-cuerpo-pequeno text-texto">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={soloDisponibles}
-            onChange={function (evento) {
-              actualizarParametro(PARAMETRO_DISPONIBLES, evento.target.checked ? '1' : '');
-            }}
-            className="h-5 w-5 rounded-sm border-borde-interactivo"
-          />
-          Solo disponibles
-        </label>
-      </div>
+      </section>
       <p aria-live="polite" className="text-cuerpo-pequeno text-texto-suave">
         {consulta.isSuccess ? `${productos.length} de ${total} productos` : ''}
       </p>

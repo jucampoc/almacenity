@@ -1,10 +1,11 @@
 import { ClipboardList, ShoppingCart } from 'lucide-react';
-import { Link, Outlet } from 'react-router';
+import { Link, Outlet, useMatch } from 'react-router';
 import { useCarrito } from '../../carrito/useCarrito';
 import type { EstadoInicioSesion } from '../../rutas/navegacion';
 import { useSesion } from '../../sesion/useSesion';
 import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_SECUNDARIO } from '../formulario/estilos';
 import { TAMANO_ICONO } from '../iconos';
+import { MarcaAplicacion } from '../navegacion/MarcaAplicacion';
 
 const ORIGEN_CATALOGO: EstadoInicioSesion = { origen: '/catalogo' };
 
@@ -70,19 +71,21 @@ function BotonCarrito() {
   );
 }
 
+const CLASES_ANCHO_COMPLETO = 'w-full';
+const CLASES_ANCHO_COMODO = 'mx-auto max-w-6xl';
+
 export function DisenoCatalogo() {
+  const esListado = useMatch({ path: '/catalogo', end: true }) !== null;
   return (
     <div className="min-h-dvh bg-fondo">
       <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-borde bg-superficie px-4 py-2">
-        <Link to="/catalogo" className="text-subtitulo text-texto">
-          Almacenity
-        </Link>
+        <MarcaAplicacion compacta className="shrink-0" />
         <div className="ml-auto flex items-center gap-2">
           <BotonCarrito />
           <AccesoSesion />
         </div>
       </header>
-      <main className="mx-auto max-w-6xl p-4 md:p-6">
+      <main className={`${esListado ? CLASES_ANCHO_COMPLETO : CLASES_ANCHO_COMODO} p-4 md:p-6`}>
         <Outlet />
       </main>
     </div>

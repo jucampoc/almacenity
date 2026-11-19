@@ -5,9 +5,10 @@ const TAMANO_LOGO = 32;
 
 interface PropiedadesMarcaAplicacion {
   className?: string;
+  compacta?: boolean;
 }
 
-export function MarcaAplicacion({ className = '' }: PropiedadesMarcaAplicacion) {
+export function MarcaAplicacion({ className = '', compacta = false }: PropiedadesMarcaAplicacion) {
   return (
     <Link
       to="/"
@@ -21,7 +22,7 @@ export function MarcaAplicacion({ className = '' }: PropiedadesMarcaAplicacion) 
         height={TAMANO_LOGO}
         className="h-8 w-8 shrink-0 rounded-sm"
       />
-      <span>Almacenity</span>
+      <span className={compacta ? 'hidden sm:inline' : undefined}>Almacenity</span>
     </Link>
   );
 }
