@@ -1,7 +1,7 @@
-import type { ReporteVentas } from '@almacenity/tipos';
+import type { ReporteUtilidad, ReporteVentas } from '@almacenity/tipos';
 import { clavesFinanzas } from './finanzas';
 import { ErrorApi, MENSAJE_SIN_CONEXION, mensajesDeError } from './cliente';
-import { clavesReportes, obtenerReporteVentas } from './reportes';
+import { clavesReportes, obtenerReporteUtilidad, obtenerReporteVentas } from './reportes';
 
 const RUTA = '/api/reportes/ventas';
 const FILTRO = { desde: '2026-11-01', hasta: '2026-11-30' };
@@ -13,6 +13,37 @@ const REPORTE: ReporteVentas = {
   dias: [
     { fecha: '2026-11-02', cantidad: 2, total: 100000.1 },
     { fecha: '2026-11-15', cantidad: 1, total: 50000.2 },
+  ],
+};
+
+const RUTA_UTILIDAD = '/api/reportes/utilidad';
+const UTILIDAD: ReporteUtilidad = {
+  desde: '2026-11-01',
+  hasta: '2026-11-30',
+  ventasBrutas: 150000.3,
+  creditosAprobados: 20000.1,
+  ventasNetas: 130000.2,
+  costoVendido: 90000.05,
+  utilidadBruta: 40000.15,
+  margen: 0.3077,
+  lineasSinCosto: 2,
+  dias: [
+    {
+      fecha: '2026-11-02',
+      ventasBrutas: 150000.3,
+      creditosAprobados: 0,
+      ventasNetas: 150000.3,
+      costoVendido: 90000.05,
+      utilidadBruta: 60000.25,
+    },
+    {
+      fecha: '2026-11-20',
+      ventasBrutas: 0,
+      creditosAprobados: 20000.1,
+      ventasNetas: -20000.1,
+      costoVendido: 0,
+      utilidadBruta: -20000.1,
+    },
   ],
 };
 
@@ -136,6 +167,113 @@ describe('api de reportes', function () {
     });
   });
 
+  describe('obtenerReporteUtilidad', function () {
+    beforeEach(function () {
+      fetchSimulado.mockImplementation(function () {
+        return Promise.resolve(crearRespuesta(UTILIDAD));
+      });
+    });
+
+    it('consulta la ruta de utilidad con GET, sin cuerpo, y devuelve el reporte sin transformarlo', async function () {
+      const resultado = await obtenerReporteUtilidad(FILTRO);
+
+      expect(fetchSimulado).toHaveBeenCalledTimes(1);
+      expect(new URL(llamada().url, 'http://localhost').pathname).toBe(RUTA_UTILIDAD);
+      expect(llamada().opciones.method).toBe('GET');
+      expect(llamada().opciones.body).toBeUndefined();
+      expect(resultado).toEqual(UTILIDAD);
+    });
+
+    it('envía desde y hasta, en ese orden y sin otros parámetros', async function () {
+      await obtenerReporteUtilidad(FILTRO);
+
+      expect(llamada().url).toBe(`${RUTA_UTILIDAD}?desde=2026-11-01&hasta=2026-11-30`);
+      const url = new URL(llamada().url, 'http://localhost');
+      expect(Object.fromEntries(url.searchParams)).toEqual(FILTRO);
+    });
+
+    it('con desde igual a hasta envía ambos', async function () {
+      await obtenerReporteUtilidad({ desde: '2026-11-18', hasta: '2026-11-18' });
+
+      expect(llamada().url).toBe(`${RUTA_UTILIDAD}?desde=2026-11-18&hasta=2026-11-18`);
+    });
+
+    it('codifica los valores y envía los vacíos para que la api los valide', async function () {
+      await obtenerReporteUtilidad({ desde: '', hasta: '2026-11-30&x=1' });
+
+      const url = new URL(llamada().url, 'http://localhost');
+      expect(url.searchParams.get('desde')).toBe('');
+      expect(url.searchParams.get('hasta')).toBe('2026-11-30&x=1');
+      expect([...url.searchParams.keys()]).toEqual(['desde', 'hasta']);
+    });
+
+    it('conserva el margen null y un reporte vacío tal como llegan', async function () {
+      const vacio: ReporteUtilidad = {
+        ...UTILIDAD,
+        ventasBrutas: 0,
+        creditosAprobados: 0,
+        ventasNetas: 0,
+        costoVendido: 0,
+        utilidadBruta: 0,
+        margen: null,
+        lineasSinCosto: 0,
+        dias: [],
+      };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(vacio));
+
+      expect(await obtenerReporteUtilidad(FILTRO)).toEqual(vacio);
+    });
+
+    it.each([
+      [400, 'La fecha desde no puede ser posterior a la fecha hasta'],
+      [401, 'Tu sesión expiró'],
+      [403, 'No tienes permiso para realizar esta acción'],
+      [500, 'Error del servidor'],
+    ])('propaga el error %s de la api con sus datos', async function (estado, mensaje) {
+      const cuerpo = { statusCode: estado, message: mensaje };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
+
+      const error = await obtenerReporteUtilidad({
+        desde: '2026-11-30',
+        hasta: '2026-11-01',
+      }).catch(function (fallo: unknown) {
+        return fallo;
+      });
+
+      expect(error).toBeInstanceOf(ErrorApi);
+      expect(error).toMatchObject({ estado, mensajes: [mensaje], datos: cuerpo });
+    });
+
+    it('propaga los mensajes de validación como lista', async function () {
+      const cuerpo = { statusCode: 400, message: ['La fecha hasta es obligatoria'] };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, 400));
+
+      const error = await obtenerReporteUtilidad({ desde: '2026-11-01', hasta: '' }).catch(
+        function (fallo: unknown) {
+          return fallo;
+        },
+      );
+
+      expect(error).toMatchObject({
+        estado: 400,
+        mensajes: ['La fecha hasta es obligatoria'],
+        datos: cuerpo,
+      });
+    });
+
+    it('sin conexión propaga el fallo de red', async function () {
+      const fallo = new TypeError('Failed to fetch');
+      fetchSimulado.mockRejectedValueOnce(fallo);
+
+      const error = await obtenerReporteUtilidad(FILTRO).catch(function (rechazo: unknown) {
+        return rechazo;
+      });
+
+      expect(error).toBe(fallo);
+      expect(mensajesDeError(error)).toEqual([MENSAJE_SIN_CONEXION]);
+    });
+  });
+
   describe('claves de consulta', function () {
     it('el reporte de ventas cuelga de reportes y ventas con desde y hasta', function () {
       const clave = clavesReportes.reporteVentas(FILTRO);
@@ -161,6 +299,38 @@ describe('api de reportes', function () {
     it('no comparte prefijo con las claves de finanzas', function () {
       expect(clavesReportes.todas).not.toEqual(clavesFinanzas.todas);
       expect(clavesReportes.reporteVentas(FILTRO)[0]).not.toBe(clavesFinanzas.todas[0]);
+    });
+  });
+
+  describe('claves del reporte de utilidad', function () {
+    it('cuelgan de reportes y utilidad con desde y hasta', function () {
+      const clave = clavesReportes.reporteUtilidad(FILTRO);
+
+      expect(clavesReportes.utilidad).toEqual(['reportes', 'utilidad']);
+      expect(clave).toEqual(['reportes', 'utilidad', '2026-11-01', '2026-11-30']);
+      expect(clave.slice(0, 2)).toEqual(clavesReportes.utilidad);
+      expect(clave.slice(0, 1)).toEqual(clavesReportes.todas);
+    });
+
+    it('son distintas de las del reporte de ventas para las mismas fechas', function () {
+      const utilidad = clavesReportes.reporteUtilidad(FILTRO);
+      const ventas = clavesReportes.reporteVentas(FILTRO);
+
+      expect(utilidad).not.toEqual(ventas);
+      expect(utilidad.slice(0, 2)).not.toEqual(ventas.slice(0, 2));
+      expect(clavesReportes.utilidad).not.toEqual(clavesReportes.ventas);
+      expect(ventas.slice(0, 2)).not.toEqual(clavesReportes.utilidad);
+    });
+
+    it('cambian con cada fecha y no las confunden entre sí', function () {
+      const clave = clavesReportes.reporteUtilidad(FILTRO);
+
+      expect(clave).not.toEqual(clavesReportes.reporteUtilidad({ ...FILTRO, desde: '2026-11-02' }));
+      expect(clave).not.toEqual(clavesReportes.reporteUtilidad({ ...FILTRO, hasta: '2026-11-29' }));
+      expect(
+        clavesReportes.reporteUtilidad({ desde: '2026-11-01', hasta: '2026-11-02' }),
+      ).not.toEqual(clavesReportes.reporteUtilidad({ desde: '2026-11-02', hasta: '2026-11-01' }));
+      expect(clavesReportes.reporteUtilidad({ ...FILTRO })).toEqual(clave);
     });
   });
 });

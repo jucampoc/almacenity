@@ -1,7 +1,8 @@
-import type { FiltroReporteVentas, ReporteVentas } from '@almacenity/tipos';
+import type { FiltroReporteVentas, ReporteUtilidad, ReporteVentas } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
 const RUTA_REPORTE_VENTAS = '/reportes/ventas';
+const RUTA_REPORTE_UTILIDAD = '/reportes/utilidad';
 
 export const clavesReportes = {
   todas: ['reportes'] as const,
@@ -9,9 +10,18 @@ export const clavesReportes = {
   reporteVentas: function (filtro: FiltroReporteVentas) {
     return ['reportes', 'ventas', filtro.desde, filtro.hasta] as const;
   },
+  utilidad: ['reportes', 'utilidad'] as const,
+  reporteUtilidad: function (filtro: FiltroReporteVentas) {
+    return ['reportes', 'utilidad', filtro.desde, filtro.hasta] as const;
+  },
 };
 
 export function obtenerReporteVentas(filtro: FiltroReporteVentas): Promise<ReporteVentas> {
   const parametros = new URLSearchParams({ desde: filtro.desde, hasta: filtro.hasta });
   return solicitar<ReporteVentas>(`${RUTA_REPORTE_VENTAS}?${parametros.toString()}`);
+}
+
+export function obtenerReporteUtilidad(filtro: FiltroReporteVentas): Promise<ReporteUtilidad> {
+  const parametros = new URLSearchParams({ desde: filtro.desde, hasta: filtro.hasta });
+  return solicitar<ReporteUtilidad>(`${RUTA_REPORTE_UTILIDAD}?${parametros.toString()}`);
 }
