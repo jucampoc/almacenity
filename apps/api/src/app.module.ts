@@ -5,6 +5,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AlmacenamientoModule } from './comun/almacenamiento/almacenamiento.module';
 import { ConfiguracionModule } from './comun/configuracion/configuracion.module';
+import { TiempoRealModule } from './comun/tiempo-real/tiempo-real.module';
 import { FiltroExcepciones } from './comun/filtros/filtro-excepciones';
 import { crearExcepcionValidacion } from './comun/validacion/excepcion-validacion';
 import { FinanzasModule } from './finanzas/finanzas.module';
@@ -23,6 +24,7 @@ import { VentasModule } from './ventas/ventas.module';
     InventarioModule,
     VentasModule,
     FinanzasModule,
+    TiempoRealModule,
   ],
   controllers: [AppController],
   providers: [

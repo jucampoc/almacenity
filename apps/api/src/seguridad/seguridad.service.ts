@@ -224,6 +224,16 @@ export class SeguridadService {
       : null;
   }
 
+  async validarSesion(token: string): Promise<UsuarioAutenticado | null> {
+    let carga: CargaToken;
+    try {
+      carga = await this.jwt.verifyAsync<CargaToken>(token);
+    } catch {
+      return null;
+    }
+    return this.obtenerUsuarioVigente(carga.sub);
+  }
+
   async obtenerPerfil(id: number): Promise<PerfilUsuario> {
     const vigente = await this.obtenerUsuarioVigente(id);
     if (!vigente) {

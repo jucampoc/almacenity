@@ -120,6 +120,7 @@ model Usuario {
   permisosAsignados           UsuarioPermiso[]          @relation("PermisosAsignados")
   historialPermisos           UsuarioPermisoHistorial[] @relation("HistorialPermisosDelUsuario")
   historialPermisosRealizados UsuarioPermisoHistorial[] @relation("HistorialPermisosRealizados")
+  suscripcionesPush           SuscripcionPush[]
 
   @@map("usuarios")
 }
@@ -139,6 +140,21 @@ model UsuarioPermiso {
   @@unique([usuarioId, permiso])
   @@index([asignadoPorId])
   @@map("usuario_permisos")
+}
+
+model SuscripcionPush {
+  id            Int      @id @default(autoincrement())
+  usuarioId     Int      @map("usuario_id")
+  endpoint      String   @unique
+  p256dh        String
+  auth          String
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("suscripciones_push")
 }
 
 model UsuarioPermisoHistorial {

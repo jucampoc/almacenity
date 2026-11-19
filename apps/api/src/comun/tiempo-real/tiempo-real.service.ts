@@ -1,0 +1,91 @@
+import { Injectable, type MessageEvent } from '@nestjs/common';
+import type { EventoTiempoReal, Permiso } from '@almacenity/tipos';
+import {
+  catchError,
+  concatMap,
+  defer,
+  filter,
+  interval,
+  map,
+  merge,
+  of,
+  share,
+  takeUntil,
+  type Observable,
+} from 'rxjs';
+import { SeguridadService } from '../../seguridad/seguridad.service';
+import { tienePermiso } from '../permisos/permisos';
+import type { UsuarioAutenticado } from '../tipos/solicitud-autenticada';
+import { EventosPedidos, type CambioPedidos } from './eventos-pedidos';
+
+export const INTERVALO_LATIDO_MS = 25_000;
+
+const PERMISO_VER_TODOS: Permiso = 'pedidos.ver_todos';
+const PERMISO_VER_PROPIOS: Permiso = 'pedidos.ver_propios';
+
+function evento(tipo: EventoTiempoReal): MessageEvent {
+  return { type: tipo, data: {} };
+}
+
+function puedeVerPedidos(permisos: readonly string[]): boolean {
+  return tienePermiso(permisos, PERMISO_VER_TODOS) || tienePermiso(permisos, PERMISO_VER_PROPIOS);
+}
+
+@Injectable()
+export class TiempoRealService {
+  constructor(
+    private readonly eventos: EventosPedidos,
+    private readonly seguridad: SeguridadService,
+  ) {}
+
+  conectar(
+    usuario: UsuarioAutenticado,
+    token: string,
+    intervaloMs: number = INTERVALO_LATIDO_MS,
+  ): Observable<MessageEvent> {
+    let permisos: readonly string[] = usuario.permisos;
+    const seguridad = this.seguridad;
+
+    function esRelevante(cambio: CambioPedidos): boolean {
+      return tienePermiso(permisos, PERMISO_VER_TODOS) || cambio.creadoPorId === usuario.sub;
+    }
+
+    async function sigueVigente(): Promise<boolean> {
+      const actual = await seguridad.validarSesion(token);
+      if (!actual || actual.sub !== usuario.sub || !puedeVerPedidos(actual.permisos)) {
+        return false;
+      }
+      permisos = actual.permisos;
+      return true;
+    }
+
+    const vigencia = interval(intervaloMs).pipe(
+      concatMap(function () {
+        return defer(sigueVigente).pipe(
+          catchError(function () {
+            return of(false);
+          }),
+        );
+      }),
+      share(),
+    );
+    const fin = vigencia.pipe(
+      filter(function (vigente) {
+        return !vigente;
+      }),
+    );
+    const latidos = vigencia.pipe(
+      filter(Boolean),
+      map(function () {
+        return evento('latido');
+      }),
+    );
+    const cambios = this.eventos.cambios().pipe(
+      filter(esRelevante),
+      map(function () {
+        return evento('pedidos');
+      }),
+    );
+    return merge(of(evento('conectado')), cambios, latidos).pipe(takeUntil(fin));
+  }
+}
