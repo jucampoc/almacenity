@@ -109,7 +109,10 @@ describe('GraficaColumnas', function () {
     renderizar();
 
     const tabla = screen.getByRole('table', { name: 'Facturación por día' });
-    expect(tabla).toHaveClass('sr-only');
+    expect(tabla).not.toHaveClass('sr-only');
+    expect(tabla.parentElement?.tagName).toBe('DIV');
+    expect(tabla.parentElement).toHaveClass('sr-only');
+    expect(tabla.closest('figure')).toHaveClass('relative');
     expect(
       within(tabla)
         .getAllByRole('row')

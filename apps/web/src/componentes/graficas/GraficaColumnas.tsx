@@ -44,7 +44,7 @@ export function GraficaColumnas({
   return (
     <figure
       aria-labelledby={idTitulo}
-      className={`flex min-w-0 flex-col rounded-lg border border-borde bg-superficie ${
+      className={`relative flex min-w-0 flex-col rounded-lg border border-borde bg-superficie ${
         compacta ? 'gap-2 p-3' : 'gap-3 p-4'
       }`}
     >
@@ -86,25 +86,27 @@ export function GraficaColumnas({
           {datos.length > 1 && <span>{datos[datos.length - 1].etiqueta}</span>}
         </div>
       </div>
-      <table className="sr-only">
-        <caption>{titulo}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Día</th>
-            <th scope="col">{encabezadoValor}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {datos.map(function (dato) {
-            return (
-              <tr key={dato.clave}>
-                <th scope="row">{dato.etiqueta}</th>
-                <td>{dato.texto}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="sr-only">
+        <table>
+          <caption>{titulo}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Día</th>
+              <th scope="col">{encabezadoValor}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {datos.map(function (dato) {
+              return (
+                <tr key={dato.clave}>
+                  <th scope="row">{dato.etiqueta}</th>
+                  <td>{dato.texto}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
