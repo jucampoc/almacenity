@@ -11,7 +11,7 @@ import { AvisoExito } from '../componentes/AvisoExito';
 import { MensajeError } from '../componentes/MensajeError';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL, CLASES_ETIQUETA } from '../componentes/formulario/estilos';
+import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
 import { useSesion } from '../sesion/useSesion';
 import { calcularCambios } from '../utilidades/cambios';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
@@ -19,7 +19,8 @@ import { useTituloDocumento } from '../utilidades/useTituloDocumento';
 const MENSAJE_CONTRASENAS_DISTINTAS = 'La confirmación no coincide con la contraseña nueva';
 
 const CLASES_TARJETA =
-  'flex flex-col gap-4 rounded-lg border border-borde bg-superficie p-4 md:p-6';
+  'flex h-full min-w-0 flex-col gap-4 rounded-lg border border-borde bg-superficie p-4 md:p-6';
+const CLASES_ACCIONES = 'mt-auto flex flex-col gap-3 sm:flex-row sm:items-center';
 
 function FormularioContacto({ perfil }: { perfil: PerfilPropio }) {
   const clienteConsultas = useQueryClient();
@@ -61,10 +62,6 @@ function FormularioContacto({ perfil }: { perfil: PerfilPropio }) {
       <h2 id="titulo-contacto" className="text-cuerpo-destacado font-semibold text-texto">
         Datos de contacto
       </h2>
-      <div className="flex flex-col gap-0.5">
-        <span className={CLASES_ETIQUETA}>Nombre</span>
-        <span className="text-texto">{perfil.nombre}</span>
-      </div>
       <fieldset disabled={mutacion.isPending} className="flex flex-col gap-4">
         <CampoTexto
           id="perfil-telefono"
@@ -97,7 +94,7 @@ function FormularioContacto({ perfil }: { perfil: PerfilPropio }) {
       </fieldset>
       <ErroresApi error={mutacion.error} />
       {mutacion.isSuccess && <AvisoExito mensaje="Datos guardados" />}
-      <div>
+      <div className={CLASES_ACCIONES}>
         <button
           type="submit"
           disabled={!hayCambios || mutacion.isPending}
@@ -204,7 +201,7 @@ function FormularioContrasena() {
       </fieldset>
       <ErroresApi error={error} />
       {exito && <AvisoExito mensaje="Contraseña actualizada" />}
-      <div>
+      <div className={CLASES_ACCIONES}>
         <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
           {enviando ? 'Cambiando…' : 'Cambiar contraseña'}
         </button>
@@ -215,6 +212,7 @@ function FormularioContrasena() {
 
 export function PaginaPerfil() {
   useTituloDocumento('Perfil');
+  const { usuario } = useSesion();
   const consulta = useQuery({
     queryKey: clavesSeguridad.perfilPropio,
     queryFn: obtenerPerfilPropio,
@@ -238,16 +236,19 @@ export function PaginaPerfil() {
     );
   } else {
     contenido = (
-      <>
+      <div className="grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-2 md:gap-6">
         <FormularioContacto perfil={consulta.data} />
         <FormularioContrasena />
-      </>
+      </div>
     );
   }
 
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Perfil</h1>
+    <div className="@container flex w-full flex-col gap-4 md:gap-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-titulo font-bold text-texto">Perfil</h1>
+        {usuario && <p className="text-cuerpo-destacado text-texto-suave">{usuario.nombre}</p>}
+      </header>
       {contenido}
     </div>
   );

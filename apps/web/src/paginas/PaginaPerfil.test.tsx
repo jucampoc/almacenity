@@ -82,7 +82,10 @@ describe('PaginaPerfil', function () {
       expect(screen.getByRole('status')).toHaveTextContent('Cargando tu perfil…');
       expect(await screen.findByLabelText('Teléfono')).toHaveValue('3001112233');
       expect(screen.getByLabelText('Correo (opcional)')).toHaveValue('cliente@ejemplo.com');
-      expect(within(formularioContacto()).getByText('Cliente Uno')).toBeInTheDocument();
+      const titulo = screen.getByRole('heading', { level: 1, name: 'Perfil' });
+      expect(
+        within(titulo.parentElement as HTMLElement).getByText('Cliente Uno'),
+      ).toBeInTheDocument();
       const texto = document.querySelector('main')?.textContent ?? '';
       expect(texto).not.toMatch(/permiso|mis_pedidos|Rol|usuarios/i);
       expect(document.title).toBe('Perfil · Almacenity');
@@ -336,6 +339,77 @@ describe('PaginaPerfil', function () {
       await waitFor(function () {
         expect(screen.getByRole('button', { name: 'Cambiar contraseña' })).toBeEnabled();
       });
+    });
+  });
+
+  describe('distribución responsive', function () {
+    function contenedor() {
+      return screen
+        .getByRole('heading', { level: 1, name: 'Perfil' })
+        .closest('.\\@container') as HTMLElement;
+    }
+
+    it('el título y el nombre forman el encabezado, también mientras carga', async function () {
+      obtener.mockReturnValue(new Promise(function () {}));
+      renderizarComo(CLIENTE, '/perfil');
+
+      const encabezado = screen.getByRole('heading', { level: 1, name: 'Perfil' })
+        .parentElement as HTMLElement;
+      expect(encabezado.tagName).toBe('HEADER');
+      expect(within(encabezado).getByText('Cliente Uno')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Cargando tu perfil…');
+      expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    });
+
+    it('usa todo el ancho del área principal, que limita el diseño del cliente', async function () {
+      await abrir();
+
+      expect(contenedor()).toHaveClass('w-full');
+      expect(contenedor().className).not.toMatch(/max-w-/);
+      expect(screen.getByRole('main')).toHaveClass('mx-auto', 'max-w-6xl');
+    });
+
+    it('los formularios van en una columna en celular y en dos según el ancho disponible', async function () {
+      await abrir();
+
+      const cuadricula = formularioContacto().parentElement as HTMLElement;
+      expect(cuadricula).toBe(formularioContrasena().parentElement);
+      expect(cuadricula).toHaveClass('grid', 'grid-cols-1', '@2xl:grid-cols-2', 'items-stretch');
+      expect(cuadricula.className).not.toMatch(/\b(sm|md|lg):grid-cols-/);
+      expect(contenedor()).toContainElement(cuadricula);
+    });
+
+    it('las tarjetas crecen con su contenido y alinean las acciones al pie, sin alturas fijas', async function () {
+      await abrir();
+
+      for (const [formulario, boton] of [
+        [formularioContacto(), 'Guardar cambios'],
+        [formularioContrasena(), 'Cambiar contraseña'],
+      ] as const) {
+        expect(formulario).toHaveClass('flex', 'flex-col', 'h-full', 'min-w-0');
+        expect(formulario.className).not.toMatch(/\bmin-h-|\bh-\d|\bh-\[|\bmax-h-/);
+        const acciones = within(formulario).getByRole('button', { name: boton })
+          .parentElement as HTMLElement;
+        expect(acciones).toHaveClass('mt-auto');
+      }
+    });
+
+    it('los avisos y errores quedan dentro de su tarjeta, sobre las acciones', async function () {
+      const usuario = userEvent.setup();
+      cambiar.mockRejectedValue(new ErrorApi(400, ['La contraseña actual no es correcta']));
+      await abrir();
+
+      await escribirContrasenas(usuario);
+      await usuario.click(screen.getByRole('button', { name: 'Cambiar contraseña' }));
+
+      const alerta = await within(formularioContrasena()).findByRole('alert');
+      const acciones = within(formularioContrasena()).getByRole('button', {
+        name: 'Cambiar contraseña',
+      }).parentElement as HTMLElement;
+      expect(
+        alerta.compareDocumentPosition(acciones) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(within(formularioContacto()).queryByRole('alert')).not.toBeInTheDocument();
     });
   });
 });
