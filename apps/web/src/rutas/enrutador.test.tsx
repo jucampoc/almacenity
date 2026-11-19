@@ -90,9 +90,9 @@ describe('Navegación por permisos', function () {
   });
 
   it('el inicio muestra accesos rápidos solo a las secciones del rol', async function () {
-    renderizar({ id: 5, nombre: 'Cliente', rol: 'cliente' }, '/');
+    renderizar({ id: 4, nombre: 'Distribuidor', rol: 'distribuidor' }, '/');
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Cliente' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hola, Distribuidor' })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Catálogo' })).toHaveLength(3);
     expect(screen.queryByRole('link', { name: 'Reportes' })).not.toBeInTheDocument();
   });

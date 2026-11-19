@@ -322,13 +322,14 @@ describe('encabezado del catálogo', function () {
     expect(within(carrito).getByText('99+')).toBeInTheDocument();
   });
 
-  it('con sesión de cliente muestra "Mis pedidos" junto a "Mi panel"', async function () {
+  it('con sesión de cliente muestra "Mis pedidos" en su navegación y no "Mi panel"', async function () {
     renderizarComo({ id: 9, nombre: 'Cliente Uno', rol: 'cliente' }, '/catalogo/carrito');
 
-    const enlace = await screen.findByRole('link', { name: 'Mis pedidos' });
+    const navegacion = await screen.findByRole('navigation', { name: 'Navegación del cliente' });
+    const enlace = within(navegacion).getByRole('link', { name: 'Mis pedidos' });
     expect(enlace).toHaveAttribute('href', '/mis-pedidos');
     expect(enlace.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByRole('link', { name: 'Mi panel' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Mi panel' })).not.toBeInTheDocument();
   });
 
   it.each([

@@ -1,5 +1,5 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
-import { DisenoAplicacion } from '../componentes/DisenoAplicacion';
+import { DisenoSegunRol } from '../componentes/DisenoSegunRol';
 import { DisenoCatalogo } from '../componentes/catalogo/DisenoCatalogo';
 import { PaginaCarrito } from '../paginas/catalogo/PaginaCarrito';
 import { PaginaCatalogo } from '../paginas/catalogo/PaginaCatalogo';
@@ -8,8 +8,9 @@ import { PaginaPedidoRecibido } from '../paginas/catalogo/PaginaPedidoRecibido';
 import { PaginaProductoCatalogo } from '../paginas/catalogo/PaginaProductoCatalogo';
 import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
 import { PaginaIniciarSesion } from '../paginas/PaginaIniciarSesion';
-import { PaginaInicio } from '../paginas/PaginaInicio';
+import { PaginaInicioSegunRol } from '../paginas/PaginaInicioSegunRol';
 import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
+import { PaginaPerfil } from '../paginas/PaginaPerfil';
 import { PaginaRegistro } from '../paginas/PaginaRegistro';
 import { PaginaSinPermiso } from '../paginas/PaginaSinPermiso';
 import { RutaProtegida } from './RutaProtegida';
@@ -55,10 +56,14 @@ export const rutas: RouteObject[] = [
     Component: RutaProtegida,
     children: [
       {
-        Component: DisenoAplicacion,
+        Component: DisenoSegunRol,
         children: [
-          { path: '/', Component: PaginaInicio },
+          { path: '/', Component: PaginaInicioSegunRol },
           { path: '/sin-permiso', Component: PaginaSinPermiso },
+          {
+            element: <RutaProtegida soloRol="cliente" />,
+            children: [{ path: '/perfil', Component: PaginaPerfil }],
+          },
           ...rutasDeSecciones,
         ],
       },

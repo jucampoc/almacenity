@@ -83,15 +83,29 @@ describe('PaginaCatalogo', function () {
       expect(enrutador.state.location.state).toEqual({ origen: '/catalogo' });
     });
 
-    it('con sesión muestra el nombre del usuario y "Mi panel"', async function () {
+    it('con sesión de personal muestra el nombre del usuario y "Mi panel"', async function () {
+      guardarToken('token-de-prueba');
+      obtenerPerfilSimulado.mockResolvedValue(
+        crearPerfil({ id: 2, nombre: 'Encargada Uno', rol: 'encargada' }),
+      );
+      renderizarConProveedor('/catalogo');
+
+      expect(await screen.findByText('Encargada Uno')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Mi panel' })).toHaveAttribute('href', '/');
+      expect(screen.queryByRole('link', { name: 'Iniciar sesión' })).not.toBeInTheDocument();
+    });
+
+    it('con sesión de cliente muestra su navegación sin "Mi panel"', async function () {
       guardarToken('token-de-prueba');
       obtenerPerfilSimulado.mockResolvedValue(
         crearPerfil({ id: 9, nombre: 'Cliente Uno', rol: 'cliente' }),
       );
       renderizarConProveedor('/catalogo');
 
-      expect(await screen.findByText('Cliente Uno')).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Mi panel' })).toHaveAttribute('href', '/');
+      expect(
+        await screen.findByRole('navigation', { name: 'Navegación del cliente' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Mi panel' })).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Iniciar sesión' })).not.toBeInTheDocument();
     });
 
@@ -247,10 +261,7 @@ describe('PaginaCatalogo', function () {
   });
 
   describe('menú', function () {
-    it.each([
-      [{ id: 4, nombre: 'Distribuidor', rol: 'distribuidor' as const }],
-      [{ id: 5, nombre: 'Cliente', rol: 'cliente' as const }],
-    ])(
+    it.each([[{ id: 4, nombre: 'Distribuidor', rol: 'distribuidor' as const }]])(
       'el menú de %o enlaza al catálogo público y abre sin RutaProtegida',
       async function (usuario) {
         const interaccion = userEvent.setup();

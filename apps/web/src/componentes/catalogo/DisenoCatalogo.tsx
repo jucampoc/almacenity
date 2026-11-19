@@ -1,4 +1,4 @@
-import { ClipboardList, ShoppingCart } from 'lucide-react';
+import { ShoppingCart } from 'lucide-react';
 import { Link, Outlet, useMatch } from 'react-router';
 import { useCarrito } from '../../carrito/useCarrito';
 import type { EstadoInicioSesion } from '../../rutas/navegacion';
@@ -6,6 +6,7 @@ import { useSesion } from '../../sesion/useSesion';
 import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_SECUNDARIO } from '../formulario/estilos';
 import { TAMANO_ICONO } from '../iconos';
 import { MarcaAplicacion } from '../navegacion/MarcaAplicacion';
+import { NavegacionCliente } from './NavegacionCliente';
 
 const ORIGEN_CATALOGO: EstadoInicioSesion = { origen: '/catalogo' };
 
@@ -17,16 +18,6 @@ function AccesoSesion() {
         <span className="hidden text-cuerpo-pequeno font-medium text-texto sm:inline">
           {usuario.nombre}
         </span>
-        {usuario.rol === 'cliente' && (
-          <Link
-            to="/mis-pedidos"
-            aria-label="Mis pedidos"
-            className={`${CLASES_BOTON_SECUNDARIO} px-3`}
-          >
-            <ClipboardList size={TAMANO_ICONO.control} aria-hidden="true" />
-            <span className="hidden sm:inline">Mis pedidos</span>
-          </Link>
-        )}
         <Link to="/" className={`${CLASES_BOTON_SECUNDARIO} px-3`}>
           Mi panel
         </Link>
@@ -75,14 +66,24 @@ const CLASES_ANCHO_COMPLETO = 'w-full';
 const CLASES_ANCHO_COMODO = 'mx-auto max-w-6xl';
 
 export function DisenoCatalogo() {
-  const esListado = useMatch({ path: '/catalogo', end: true }) !== null;
+  const { usuario } = useSesion();
+  const esCliente = usuario?.rol === 'cliente';
+  const enCatalogo = useMatch({ path: '/catalogo', end: true }) !== null;
+  const enInicio = useMatch({ path: '/', end: true }) !== null;
+  const esListado = enCatalogo || (esCliente && enInicio);
   return (
     <div className="min-h-dvh bg-fondo">
       <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-borde bg-superficie px-4 py-2">
         <MarcaAplicacion compacta className="shrink-0" />
         <div className="ml-auto flex items-center gap-2">
-          <BotonCarrito />
-          <AccesoSesion />
+          {esCliente ? (
+            <NavegacionCliente carrito={<BotonCarrito />} />
+          ) : (
+            <>
+              <BotonCarrito />
+              <AccesoSesion />
+            </>
+          )}
         </div>
       </header>
       <main className={`${esListado ? CLASES_ANCHO_COMPLETO : CLASES_ANCHO_COMODO} p-4 md:p-6`}>

@@ -75,7 +75,7 @@ describe('PaginaCatalogo: diseño', function () {
       ).not.toBeInTheDocument();
     });
 
-    it('con sesión de cliente conserva el carrito, "Mis pedidos" y "Mi panel"', async function () {
+    it('con sesión de cliente conserva el carrito y "Mis pedidos", sin "Mi panel"', async function () {
       cargarCarrito([crearLineaCarrito({ cantidad: 2 })]);
       renderizarComo(CLIENTE, '/catalogo');
       await screen.findByRole('heading', { level: 1, name: 'Catálogo' });
@@ -84,7 +84,9 @@ describe('PaginaCatalogo: diseño', function () {
         within(encabezado()).getByRole('link', { name: 'Carrito, 2 unidades' }),
       ).toBeInTheDocument();
       expect(within(encabezado()).getByRole('link', { name: 'Mis pedidos' })).toBeInTheDocument();
-      expect(within(encabezado()).getByRole('link', { name: 'Mi panel' })).toBeInTheDocument();
+      expect(
+        within(encabezado()).queryByRole('link', { name: 'Mi panel' }),
+      ).not.toBeInTheDocument();
       expect(
         within(encabezado()).queryByRole('link', { name: 'Iniciar sesión' }),
       ).not.toBeInTheDocument();

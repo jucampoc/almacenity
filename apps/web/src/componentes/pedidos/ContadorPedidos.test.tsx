@@ -129,7 +129,7 @@ describe('Contador de pedidos pendientes en el menú', function () {
     ])('el %s no consulta pendientes ni abre el canal', async function (_rol, usuario) {
       renderizarComo(usuario, '/');
 
-      await screen.findAllByRole('navigation', { name: 'Secciones' });
+      await screen.findByRole('heading', { level: 1 });
       expect(resumen).not.toHaveBeenCalled();
       expect(abrirCanal).not.toHaveBeenCalled();
     });
