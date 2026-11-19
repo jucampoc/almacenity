@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { ErrorApi } from '../api/cliente';
 import { iniciarSesion, obtenerPerfil } from '../api/seguridad';
+import { retirarPushDelDispositivo } from '../notificaciones/push';
 import { crearPerfil } from '../pruebas/sesion';
 import { guardarToken, leerToken } from './almacenamiento';
 import { ProveedorSesion } from './ProveedorSesion';
@@ -11,6 +12,10 @@ import { useSesion } from './useSesion';
 
 vi.mock('../api/seguridad', function () {
   return { iniciarSesion: vi.fn(), obtenerPerfil: vi.fn() };
+});
+
+vi.mock('../notificaciones/push', function () {
+  return { retirarPushDelDispositivo: vi.fn().mockResolvedValue(undefined) };
 });
 
 const iniciarSesionSimulado = vi.mocked(iniciarSesion);
@@ -206,6 +211,25 @@ describe('ProveedorSesion', function () {
     expect(await screen.findByText('Sin sesión')).toBeInTheDocument();
     expect(clienteConsultas.getQueryData(['usuarios', 'lista', {}])).toBeUndefined();
     expect(clienteConsultas.getQueryCache().getAll()).toHaveLength(0);
+    expect(leerToken()).toBeNull();
+  });
+
+  it('cerrar sesión retira la suscripción push del dispositivo con el token que tenía', async function () {
+    guardarToken('token-valido');
+    obtenerPerfilSimulado.mockResolvedValue(crearPerfil({ id: 1, nombre: 'Dueño', rol: 'dueno' }));
+    const retirar = vi.mocked(retirarPushDelDispositivo);
+    retirar.mockClear();
+    retirar.mockImplementation(function (token) {
+      expect(leerToken()).toBe(token);
+      return Promise.resolve();
+    });
+    renderizar();
+    await screen.findByText('Dueño (dueno)');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Salir' }));
+
+    expect(retirar).toHaveBeenCalledTimes(1);
+    expect(retirar).toHaveBeenCalledWith('token-valido');
     expect(leerToken()).toBeNull();
   });
 

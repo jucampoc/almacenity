@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { PerfilUsuario, RespuestaInicioSesion } from '@almacenity/tipos';
 import { alSesionExpirada } from '../api/cliente';
 import { iniciarSesion as solicitarInicioSesion, obtenerPerfil } from '../api/seguridad';
+import { retirarPushDelDispositivo } from '../notificaciones/push';
 import { borrarToken, guardarToken, leerToken } from './almacenamiento';
 import { ContextoSesion, type ValorSesion } from './contexto';
 
@@ -19,6 +20,7 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
 
   const cerrarSesion = useCallback(
     function () {
+      void retirarPushDelDispositivo(leerToken());
       borrarToken();
       asignarUsuario(null);
       clienteConsultas.clear();

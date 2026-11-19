@@ -12,6 +12,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      strategies: 'injectManifest',
+      srcDir: 'src/pwa',
+      filename: 'sw.ts',
       registerType: 'autoUpdate',
       injectRegister: false,
       includeManifestIcons: false,
@@ -38,18 +41,8 @@ export default defineConfig({
           },
         ],
       },
-      workbox: {
+      injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webp,woff2}'],
-        navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api/],
-        runtimeCaching: [
-          {
-            urlPattern: function ({ url }) {
-              return url.pathname.startsWith('/api');
-            },
-            handler: 'NetworkOnly',
-          },
-        ],
       },
       devOptions: {
         enabled: false,

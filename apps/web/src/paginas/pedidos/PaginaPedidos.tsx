@@ -6,7 +6,7 @@ import {
 } from '@almacenity/tipos';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Clock, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { clavesVentas, listarPedidosEmpleado } from '../../api/ventas';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
@@ -21,6 +21,7 @@ import {
 } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
+import { AjustesNotificaciones } from '../../notificaciones/AjustesNotificaciones';
 import { ESTADOS_PEDIDO_INTERNOS, esEstadoPedido } from '../../pedidos/estados';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { formatearFecha } from '../../utilidades/fechas';
@@ -223,6 +224,20 @@ function ListadoPedidos({ filtro, alVerTodos }: PropiedadesListado) {
     },
   });
 
+  const clienteConsultas = useQueryClient();
+  const actualizadoEn = consulta.isPlaceholderData ? 0 : consulta.dataUpdatedAt;
+  useEffect(
+    function () {
+      if (actualizadoEn > 0) {
+        void clienteConsultas.invalidateQueries({
+          queryKey: clavesVentas.resumenPedidos,
+          exact: true,
+        });
+      }
+    },
+    [actualizadoEn, clienteConsultas],
+  );
+
   function cambiarPagina(siguiente: number) {
     asignarPaginacion({ clave, pagina: siguiente });
   }
@@ -350,6 +365,7 @@ export function PaginaPedidos() {
           Nuevo pedido
         </Link>
       </div>
+      {verTodos && <AjustesNotificaciones />}
       <SelectorClientePedido
         clienteId={puedeVer ? filtro.clienteId : undefined}
         alCambiar={cambiarCliente}
