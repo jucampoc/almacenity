@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router';
 import type { FiltroProductos, ProductoResumen, UbicacionConConteo } from '@almacenity/tipos';
 import { clavesInventario, listarProductos, listarUbicaciones } from '../../api/inventario';
 import { AvisoExito } from '../../componentes/AvisoExito';
+import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
@@ -21,6 +22,7 @@ import { textoUbicacion } from './sugerencias';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 
 const FILTRO_SIN_UBICACION: FiltroProductos = { activo: true, sinUbicacion: true };
+const TARJETAS_POR_PAGINA = 9;
 
 const VISTAS = [
   { id: 'sin-ubicacion', etiqueta: 'Sin ubicación' },
@@ -60,14 +62,17 @@ interface PropiedadesTarjeta {
   producto: ProductoResumen;
   aviso: string | null;
   alTerminar: (aviso: Aviso) => void;
+  enCuadricula: boolean;
 }
 
-function TarjetaProducto({ producto, aviso, alTerminar }: PropiedadesTarjeta) {
+function TarjetaProducto({ producto, aviso, alTerminar, enCuadricula }: PropiedadesTarjeta) {
   const [abierto, asignarAbierto] = useState(false);
   return (
     <li
       aria-label={producto.nombre}
-      className="flex flex-col gap-3 rounded-lg bg-superficie p-3 border border-borde"
+      className={`flex flex-col gap-3 rounded-lg bg-superficie p-3 border border-borde${
+        enCuadricula ? ' h-full min-w-0' : ''
+      }`}
     >
       <div className="flex items-center gap-3">
         <MiniaturaProducto foto={producto.fotoPrincipal} nombre={producto.nombre} tamano="grande" />
@@ -86,28 +91,30 @@ function TarjetaProducto({ producto, aviso, alTerminar }: PropiedadesTarjeta) {
         </div>
       </div>
       {aviso && <AvisoExito mensaje={aviso} />}
-      {abierto ? (
-        <AsignarUbicacion
-          producto={producto}
-          alTerminar={function (mensaje) {
-            asignarAbierto(false);
-            alTerminar({ productoId: producto.id, mensaje });
-          }}
-          alCancelar={function () {
-            asignarAbierto(false);
-          }}
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={function () {
-            asignarAbierto(true);
-          }}
-          className={`${CLASES_BOTON_PRINCIPAL} w-full py-3 text-cuerpo-destacado`}
-        >
-          {producto.ubicacion ? 'Cambiar ubicación' : 'Asignar ubicación'}
-        </button>
-      )}
+      <div className={enCuadricula ? 'mt-auto' : 'contents'}>
+        {abierto ? (
+          <AsignarUbicacion
+            producto={producto}
+            alTerminar={function (mensaje) {
+              asignarAbierto(false);
+              alTerminar({ productoId: producto.id, mensaje });
+            }}
+            alCancelar={function () {
+              asignarAbierto(false);
+            }}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={function () {
+              asignarAbierto(true);
+            }}
+            className={`${CLASES_BOTON_PRINCIPAL} w-full py-3 text-cuerpo-destacado`}
+          >
+            {producto.ubicacion ? 'Cambiar ubicación' : 'Asignar ubicación'}
+          </button>
+        )}
+      </div>
     </li>
   );
 }
@@ -116,10 +123,12 @@ interface PropiedadesLista {
   consulta: UseQueryResult<ProductoResumen[]>;
   vacio: string;
   etiqueta: string;
+  paginada?: boolean;
 }
 
-function ListaProductos({ consulta, vacio, etiqueta }: PropiedadesLista) {
+function ListaProductos({ consulta, vacio, etiqueta, paginada = false }: PropiedadesLista) {
   const [aviso, asignarAviso] = useState<Aviso | null>(null);
+  const [paginaPedida, asignarPagina] = useState(1);
 
   if (consulta.isPending) {
     return <Cargando texto="Cargando productos…" />;
@@ -135,6 +144,11 @@ function ListaProductos({ consulta, vacio, etiqueta }: PropiedadesLista) {
     );
   }
   const productos = consulta.data;
+  const totalPaginas = paginada ? Math.ceil(productos.length / TARJETAS_POR_PAGINA) : 1;
+  const pagina = Math.max(1, Math.min(paginaPedida, totalPaginas));
+  const visibles = paginada
+    ? productos.slice((pagina - 1) * TARJETAS_POR_PAGINA, pagina * TARJETAS_POR_PAGINA)
+    : productos;
   const avisoSuelto =
     aviso &&
     !productos.some(function (producto) {
@@ -147,18 +161,34 @@ function ListaProductos({ consulta, vacio, etiqueta }: PropiedadesLista) {
       {productos.length === 0 ? (
         <EstadoVacio mensaje={vacio} />
       ) : (
-        <ul aria-label={etiqueta} className="flex flex-col gap-3">
-          {productos.map(function (producto) {
+        <ul
+          aria-label={etiqueta}
+          className={
+            paginada
+              ? 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3'
+              : 'flex flex-col gap-3'
+          }
+        >
+          {visibles.map(function (producto) {
             return (
               <TarjetaProducto
                 key={producto.id}
                 producto={producto}
                 aviso={aviso && aviso.productoId === producto.id ? aviso.mensaje : null}
                 alTerminar={asignarAviso}
+                enCuadricula={paginada}
               />
             );
           })}
         </ul>
+      )}
+      {totalPaginas > 1 && (
+        <ControlesPaginacion
+          etiqueta={`Páginas de ${etiqueta.toLowerCase()}`}
+          pagina={pagina}
+          total={totalPaginas}
+          alCambiar={asignarPagina}
+        />
       )}
     </div>
   );
@@ -170,6 +200,7 @@ function VistaSinUbicacion() {
       consulta={useProductos(FILTRO_SIN_UBICACION)}
       vacio="Todos los productos tienen ubicación"
       etiqueta="Productos sin ubicación"
+      paginada
     />
   );
 }
@@ -330,7 +361,7 @@ export function PaginaUbicaciones() {
   }
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className={`flex flex-col gap-4${activa.id === 'sin-ubicacion' ? '' : ' max-w-3xl'}`}>
       <h1 className="text-titulo font-bold text-texto">Ubicaciones</h1>
       <div role="tablist" aria-label="Vista" className="flex gap-1 border-b border-borde">
         {VISTAS.map(function (vista) {
