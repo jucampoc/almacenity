@@ -11,6 +11,7 @@ import {
   EXPLICACION_FACTURACION,
   EXPLICACION_MARGEN,
   EXPLICACION_UTILIDAD_BRUTA,
+  NOTA_FECHAS,
 } from './explicaciones';
 import { PanelConsulta } from './PanelConsulta';
 import { TarjetaMetrica } from './TarjetaMetrica';
@@ -100,6 +101,7 @@ export function SeccionResumen({ filtro, habilitado }: PropiedadesSeccionResumen
               </PanelConsulta>
             )}
           </div>
+          {veCostos && <p className="text-cuerpo-pequeno text-texto-suave">{NOTA_FECHAS}</p>}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <PanelConsulta
               titulo="Facturación por día"

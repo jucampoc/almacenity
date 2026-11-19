@@ -117,9 +117,9 @@ describe('PaginaReportes: explicaciones de las cifras', function () {
       );
 
       const nota = screen.getByRole('dialog', { name: '¿Qué significa facturación?' });
-      expect(nota).toHaveTextContent('Suma de las facturas no anuladas emitidas en el período');
-      expect(nota).toHaveTextContent('fecha de cada factura');
-      expect(nota).toHaveTextContent('no significa que todo ese dinero ya se haya cobrado');
+      expect(nota).toHaveAccessibleDescription(
+        'Esto suma las facturas hechas en estas fechas, sin contar las anuladas. No significa que ya te hayan pagado todo.',
+      );
     });
 
     it('explica la utilidad bruta, que no es la ganancia final y sus criterios de fecha', async function () {
@@ -131,12 +131,9 @@ describe('PaginaReportes: explicaciones de las cifras', function () {
       );
 
       const nota = screen.getByRole('dialog', { name: '¿Qué significa utilidad bruta?' });
-      expect(nota).toHaveTextContent('Ventas netas menos el costo de los productos vendidos');
-      expect(nota).toHaveTextContent('descuentan los créditos de devoluciones aprobadas');
-      expect(nota).toHaveTextContent('no es la ganancia final');
-      expect(nota).toHaveTextContent('fecha de entrega');
-      expect(nota).toHaveTextContent('fecha en que se aprobó la devolución');
-      expect(nota).toHaveTextContent('fecha de factura');
+      expect(nota).toHaveAccessibleDescription(
+        'Es lo que queda después de restar lo que costaron los productos y el dinero devuelto por devoluciones aprobadas. Todavía faltan otros gastos, como el arriendo y los sueldos.',
+      );
     });
 
     it('explica el margen sin cambiar la cifra que entrega la api', async function () {
@@ -145,8 +142,10 @@ describe('PaginaReportes: explicaciones de las cifras', function () {
 
       await usuario.click(await screen.findByRole('button', { name: 'Información sobre margen' }));
 
-      expect(screen.getByRole('dialog', { name: '¿Qué significa margen?' })).toHaveTextContent(
-        'Qué porcentaje de las ventas netas queda como utilidad bruta',
+      expect(
+        screen.getByRole('dialog', { name: '¿Qué significa margen?' }),
+      ).toHaveAccessibleDescription(
+        'De cada $100 que quedan después de las devoluciones, aquí ves cuánto queda al restar lo que costaron los productos. Por ejemplo, 25 % quiere decir que te quedan $25. Si no hubo ventas, no se puede calcular.',
       );
       const tarjeta = boton('margen').closest('dl') as HTMLElement;
       expect(
@@ -180,6 +179,31 @@ describe('PaginaReportes: explicaciones de las cifras', function () {
       expect(screen.getByRole('dialog')).toHaveAccessibleName('¿Qué significa margen?');
     });
 
+    it('las explicaciones evitan términos técnicos y no hablan de criterios de fecha', async function () {
+      const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      renderizarComo(DUENO, `/reportes${RANGO}`);
+      await screen.findByRole('button', { name: 'Información sobre margen' });
+
+      for (const tema of ['facturación', 'utilidad bruta', 'margen']) {
+        await usuario.click(boton(tema));
+        const texto = screen.getByRole('dialog').textContent ?? '';
+        expect(texto).not.toMatch(
+          /fecha de entrega|fecha de factura|resolución|ventas netas|créditos|anuladas emitidas/i,
+        );
+        await usuario.keyboard('{Escape}');
+      }
+    });
+
+    it('con costos.ver muestra aparte una nota breve sobre las fechas', async function () {
+      renderizarComo(DUENO, `/reportes${RANGO}`);
+
+      expect(
+        await screen.findByText(
+          'La facturación cuenta las facturas por su fecha. La utilidad cuenta los pedidos por el día en que se entregaron. Por eso las dos cifras pueden no coincidir.',
+        ),
+      ).toBeInTheDocument();
+    });
+
     it('sin costos.ver solo explica la facturación y no muestra utilidad ni margen', async function () {
       renderizarComo(DUENO_SIN_COSTOS, `/reportes${RANGO}`);
 
@@ -193,6 +217,7 @@ describe('PaginaReportes: explicaciones de las cifras', function () {
         screen.queryByRole('button', { name: 'Información sobre margen' }),
       ).not.toBeInTheDocument();
       expect(vi.mocked(obtenerReporteUtilidad)).not.toHaveBeenCalled();
+      expect(screen.queryByText(/La utilidad cuenta los pedidos/)).not.toBeInTheDocument();
     });
   });
 
@@ -206,7 +231,7 @@ describe('PaginaReportes: explicaciones de las cifras', function () {
         within(resumen).getByRole('button', { name: 'Información sobre facturación' }),
       );
       expect(screen.getByRole('dialog', { name: '¿Qué significa facturación?' })).toHaveTextContent(
-        'fecha de cada factura',
+        'No significa que ya te hayan pagado todo.',
       );
       expect(resumen).not.toContainElement(screen.getByRole('dialog'));
 

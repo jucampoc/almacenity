@@ -6,17 +6,20 @@ export interface Explicacion {
 export const EXPLICACION_FACTURACION: Explicacion = {
   tema: 'facturación',
   texto:
-    'Suma de las facturas no anuladas emitidas en el período elegido. Se cuenta por la fecha de cada factura, así que no significa que todo ese dinero ya se haya cobrado.',
+    'Esto suma las facturas hechas en estas fechas, sin contar las anuladas. No significa que ya te hayan pagado todo.',
 };
 
 export const EXPLICACION_UTILIDAD_BRUTA: Explicacion = {
   tema: 'utilidad bruta',
   texto:
-    'Ventas netas menos el costo de los productos vendidos. Las ventas netas ya descuentan los créditos de devoluciones aprobadas. No incluye otros gastos del negocio, así que no es la ganancia final. Se cuenta por la fecha de entrega de los pedidos, y los créditos por la fecha en que se aprobó la devolución; por eso no tiene que coincidir con la facturación del mismo período, que se cuenta por fecha de factura.',
+    'Es lo que queda después de restar lo que costaron los productos y el dinero devuelto por devoluciones aprobadas. Todavía faltan otros gastos, como el arriendo y los sueldos.',
 };
 
 export const EXPLICACION_MARGEN: Explicacion = {
   tema: 'margen',
   texto:
-    'Qué porcentaje de las ventas netas queda como utilidad bruta. Por ejemplo, un margen de 25 % significa que de cada $ 100 vendidos quedan $ 25 después de pagar el costo de los productos. Si no hay ventas netas positivas, no se puede calcular.',
+    'De cada $100 que quedan después de las devoluciones, aquí ves cuánto queda al restar lo que costaron los productos. Por ejemplo, 25 % quiere decir que te quedan $25. Si no hubo ventas, no se puede calcular.',
 };
+
+export const NOTA_FECHAS =
+  'La facturación cuenta las facturas por su fecha. La utilidad cuenta los pedidos por el día en que se entregaron. Por eso las dos cifras pueden no coincidir.';
