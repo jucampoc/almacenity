@@ -120,20 +120,20 @@ describe('PaginaAlertas: paginación y diseño', function () {
       expect(controles()).not.toBeInTheDocument();
     });
 
-    it('con 10 alertas las muestra todas sin controles', async function () {
-      listarAlertasSimulado.mockResolvedValue(crearAlertas(10));
+    it('con 9 alertas las muestra todas sin controles', async function () {
+      listarAlertasSimulado.mockResolvedValue(crearAlertas(9));
       await abrir();
 
-      expect(visibles()).toEqual(nombres(1, 10));
+      expect(visibles()).toEqual(nombres(1, 9));
       expect(controles()).not.toBeInTheDocument();
     });
 
-    it('con 11 alertas muestra 10, avanza a la restante, retrocede y deshabilita los extremos', async function () {
+    it('con 10 alertas muestra 9, avanza a la restante, retrocede y deshabilita los extremos', async function () {
       const usuario = userEvent.setup();
-      listarAlertasSimulado.mockResolvedValue(crearAlertas(11));
+      listarAlertasSimulado.mockResolvedValue(crearAlertas(10));
       await abrir();
 
-      expect(visibles()).toEqual(nombres(1, 10));
+      expect(visibles()).toEqual(nombres(1, 9));
       expect(controles()).toHaveTextContent('Página 1 de 2');
       expect(boton('Página anterior')).toBeDisabled();
       expect(boton('Página siguiente')).toBeEnabled();
@@ -144,17 +144,17 @@ describe('PaginaAlertas: paginación y diseño', function () {
 
       await usuario.click(boton('Página siguiente'));
 
-      expect(visibles()).toEqual(['Producto 11']);
+      expect(visibles()).toEqual(['Producto 10']);
       expect(controles()).toHaveTextContent('Página 2 de 2');
       expect(boton('Página siguiente')).toBeDisabled();
       expect(boton('Página anterior')).toBeEnabled();
 
       await usuario.click(boton('Página anterior'));
 
-      expect(visibles()).toEqual(nombres(1, 10));
+      expect(visibles()).toEqual(nombres(1, 9));
     });
 
-    it('con más alertas nunca muestra más de 10 y conserva el orden de la api', async function () {
+    it('con más alertas nunca muestra más de 9 y conserva el orden de la api', async function () {
       const usuario = userEvent.setup();
       const alertas = crearAlertas(26).reverse();
       listarAlertasSimulado.mockResolvedValue(alertas);
@@ -171,12 +171,27 @@ describe('PaginaAlertas: paginación y diseño', function () {
         }
       }
 
-      expect(tamanos).toEqual([10, 10, 6]);
+      expect(tamanos).toEqual([9, 9, 8]);
+      expect(Math.max(...tamanos)).toBeLessThanOrEqual(9);
       expect(vistas).toEqual(
         alertas.map(function (alerta) {
           return alerta.producto.nombre;
         }),
       );
+    });
+
+    it('con 18 alertas forma dos páginas completas de 9', async function () {
+      const usuario = userEvent.setup();
+      listarAlertasSimulado.mockResolvedValue(crearAlertas(18));
+      await abrir();
+
+      expect(controles()).toHaveTextContent('Página 1 de 2');
+      expect(visibles()).toEqual(nombres(1, 9));
+
+      await usuario.click(boton('Página siguiente'));
+
+      expect(visibles()).toEqual(nombres(10, 18));
+      expect(boton('Página siguiente')).toBeDisabled();
     });
 
     it('el resumen y Reponer todo siguen considerando todas las alertas, no solo la página', async function () {
@@ -241,7 +256,7 @@ describe('PaginaAlertas: paginación y diseño', function () {
       });
 
       expect(await screen.findByText('Página 2 de 2')).toBeInTheDocument();
-      expect(visibles()).toEqual(['Producto 11', 'Producto 12', 'Producto 13']);
+      expect(visibles()).toEqual(['Producto 10', 'Producto 11', 'Producto 12', 'Producto 13']);
       act(function () {
         focusManager.setFocused(undefined);
       });

@@ -28,7 +28,7 @@ import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 
 const RUTA_ENTRADA = '/movimientos?tipo=entrada';
 const MENSAJE_MINIMO_INVALIDO = 'Escribe un número entero mayor o igual a 0';
-const ALERTAS_POR_PAGINA = 10;
+const ALERTAS_POR_PAGINA = 9;
 
 function leerCategoria(valor: string | null): number | undefined {
   const numero = Number(valor);
