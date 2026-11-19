@@ -186,6 +186,17 @@ model Categoria {
   @@map("categorias")
 }
 
+model Cuarto {
+  id            Int      @id @default(autoincrement())
+  nombre        String   @unique
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  ubicaciones Ubicacion[]
+
+  @@map("cuartos")
+}
+
 model Ubicacion {
   id            Int      @id @default(autoincrement())
   cuarto        String
@@ -193,7 +204,8 @@ model Ubicacion {
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  productos Producto[]
+  registroCuarto Cuarto     @relation(fields: [cuarto], references: [nombre], onDelete: Restrict, onUpdate: Cascade)
+  productos      Producto[]
 
   @@unique([cuarto, caja])
   @@map("ubicaciones")

@@ -8,6 +8,7 @@ import {
   NOMBRE_VARIANTE_UNICA,
   type Categoria,
   type CategoriaConConteo,
+  type CuartoConCajas,
   type ErrorCategoriaConProductos,
   type ResultadoMoverProductos,
   type SolicitudMoverProductos,
@@ -23,6 +24,8 @@ import {
   type SolicitudAsignarUbicacion,
   type SolicitudCrearCategoria,
   type SolicitudCrearProducto,
+  type SolicitudGuardarCuarto,
+  type SolicitudGuardarUbicacion,
   type SolicitudProgramarPrecio,
   type UbicacionConConteo,
   type VarianteConCosto,
@@ -41,11 +44,20 @@ import {
 } from '../generated/prisma/client';
 import {
   InventarioRepository,
+  type CuartoConUbicaciones,
+  type DatosUbicacion,
   type PrecioConUsuario,
   type ProductoConRelaciones,
+  type UbicacionConProductos,
 } from './inventario.repository';
+import type { Transaccion } from './movimientos/movimientos.repository';
 import { aFoto } from './mapeo-fotos';
-import { normalizarUbicacion, ordenarUbicaciones } from './ubicaciones/ubicaciones';
+import {
+  normalizarTextoUbicacion,
+  normalizarUbicacion,
+  ordenarCuartos,
+  ordenarUbicaciones,
+} from './ubicaciones/ubicaciones';
 
 const MENSAJE_CATEGORIA_INEXISTENTE = 'La categoría no existe';
 const MENSAJE_CATEGORIA_REPETIDA = 'La categoría ya existe';
@@ -79,6 +91,29 @@ function mismoNombre(a: string, b: string): boolean {
 }
 const MENSAJE_VARIANTE_REPETIDA = 'Un código de variante ya está registrado';
 const MENSAJE_PRODUCTO_INEXISTENTE = 'El producto no existe';
+export const MENSAJE_CUARTO_INEXISTENTE = 'El cuarto no existe';
+export const MENSAJE_UBICACION_INEXISTENTE = 'La ubicación no existe';
+
+export function mensajeCuartoRepetido(nombre: string): string {
+  return `Ya existe el cuarto "${nombre}"`;
+}
+
+export function mensajeCajaRepetida(cuarto: string, caja: string): string {
+  return `Ya existe la caja "${caja}" en el cuarto "${cuarto}"`;
+}
+
+function aCuartoConCajas(cuarto: CuartoConUbicaciones): CuartoConCajas {
+  return { id: cuarto.id, nombre: cuarto.nombre, cajas: cuarto._count.ubicaciones };
+}
+
+function aUbicacionConConteo(ubicacion: UbicacionConProductos): UbicacionConConteo {
+  return {
+    id: ubicacion.id,
+    cuarto: ubicacion.cuarto,
+    caja: ubicacion.caja,
+    productos: ubicacion._count.productos,
+  };
+}
 const MENSAJE_SOLO_PROGRAMADOS = 'Solo se pueden cancelar precios programados';
 
 interface PrecioConFecha {
@@ -274,6 +309,18 @@ async function convertirConflicto<T>(
     }
     throw error;
   }
+}
+
+async function resolverDatosUbicacion(
+  repositorio: InventarioRepository,
+  tx: Transaccion,
+  solicitud: SolicitudGuardarUbicacion,
+): Promise<DatosUbicacion> {
+  const cuarto = await repositorio.buscarCuarto(tx, solicitud.cuartoId);
+  if (!cuarto) {
+    throw new NotFoundException(MENSAJE_CUARTO_INEXISTENTE);
+  }
+  return { cuarto: cuarto.nombre, caja: normalizarTextoUbicacion(solicitud.caja) };
 }
 
 @Injectable()
@@ -578,16 +625,98 @@ export class InventarioService {
 
   async listarUbicaciones(): Promise<UbicacionConConteo[]> {
     const ubicaciones = await this.repositorio.listarUbicaciones();
-    return ordenarUbicaciones(
-      ubicaciones.map(function (ubicacion) {
-        return {
-          id: ubicacion.id,
-          cuarto: ubicacion.cuarto,
-          caja: ubicacion.caja,
-          productos: ubicacion._count.productos,
-        };
-      }),
-    );
+    return ordenarUbicaciones(ubicaciones.map(aUbicacionConConteo));
+  }
+
+  async listarCuartos(): Promise<CuartoConCajas[]> {
+    return ordenarCuartos((await this.repositorio.listarCuartos()).map(aCuartoConCajas));
+  }
+
+  async crearCuarto(solicitud: SolicitudGuardarCuarto): Promise<CuartoConCajas> {
+    const nombre = normalizarTextoUbicacion(solicitud.nombre);
+    const repositorio = this.repositorio;
+    const id = await repositorio.enTransaccion(async function (tx) {
+      await repositorio.bloquearUbicaciones(tx);
+      const existente = await repositorio.buscarCuartoPorNombre(tx, nombre);
+      if (existente) {
+        throw new ConflictException(mensajeCuartoRepetido(existente.nombre));
+      }
+      return (await repositorio.crearCuarto(tx, nombre)).id;
+    });
+    return this.obtenerCuarto(id);
+  }
+
+  async renombrarCuarto(id: number, solicitud: SolicitudGuardarCuarto): Promise<CuartoConCajas> {
+    const nombre = normalizarTextoUbicacion(solicitud.nombre);
+    const repositorio = this.repositorio;
+    await repositorio.enTransaccion(async function (tx) {
+      await repositorio.bloquearUbicaciones(tx);
+      const cuarto = await repositorio.buscarCuarto(tx, id);
+      if (!cuarto) {
+        throw new NotFoundException(MENSAJE_CUARTO_INEXISTENTE);
+      }
+      const otro = await repositorio.buscarCuartoPorNombre(tx, nombre);
+      if (otro && otro.id !== id) {
+        throw new ConflictException(mensajeCuartoRepetido(otro.nombre));
+      }
+      if (cuarto.nombre !== nombre) {
+        await repositorio.renombrarCuarto(tx, id, nombre);
+      }
+    });
+    return this.obtenerCuarto(id);
+  }
+
+  async crearUbicacion(solicitud: SolicitudGuardarUbicacion): Promise<UbicacionConConteo> {
+    const repositorio = this.repositorio;
+    const id = await repositorio.enTransaccion(async function (tx) {
+      await repositorio.bloquearUbicaciones(tx);
+      const datos = await resolverDatosUbicacion(repositorio, tx, solicitud);
+      const existente = await repositorio.buscarUbicacion(tx, datos);
+      if (existente) {
+        throw new ConflictException(mensajeCajaRepetida(existente.cuarto, existente.caja));
+      }
+      return (await repositorio.crearUbicacion(tx, datos)).id;
+    });
+    return this.obtenerUbicacion(id);
+  }
+
+  async editarUbicacion(
+    id: number,
+    solicitud: SolicitudGuardarUbicacion,
+  ): Promise<UbicacionConConteo> {
+    const repositorio = this.repositorio;
+    await repositorio.enTransaccion(async function (tx) {
+      await repositorio.bloquearUbicaciones(tx);
+      const ubicacion = await repositorio.buscarUbicacionPorId(tx, id);
+      if (!ubicacion) {
+        throw new NotFoundException(MENSAJE_UBICACION_INEXISTENTE);
+      }
+      const datos = await resolverDatosUbicacion(repositorio, tx, solicitud);
+      const otra = await repositorio.buscarUbicacion(tx, datos);
+      if (otra && otra.id !== id) {
+        throw new ConflictException(mensajeCajaRepetida(otra.cuarto, otra.caja));
+      }
+      if (ubicacion.cuarto !== datos.cuarto || ubicacion.caja !== datos.caja) {
+        await repositorio.actualizarUbicacion(tx, id, datos);
+      }
+    });
+    return this.obtenerUbicacion(id);
+  }
+
+  private async obtenerCuarto(id: number): Promise<CuartoConCajas> {
+    const cuarto = await this.repositorio.buscarCuartoConUbicaciones(id);
+    if (!cuarto) {
+      throw new NotFoundException(MENSAJE_CUARTO_INEXISTENTE);
+    }
+    return aCuartoConCajas(cuarto);
+  }
+
+  private async obtenerUbicacion(id: number): Promise<UbicacionConConteo> {
+    const ubicacion = await this.repositorio.buscarUbicacionConProductos(id);
+    if (!ubicacion) {
+      throw new NotFoundException(MENSAJE_UBICACION_INEXISTENTE);
+    }
+    return aUbicacionConConteo(ubicacion);
   }
 
   async asignarUbicacion(
@@ -621,9 +750,13 @@ export class InventarioService {
   ): Promise<void> {
     const repositorio = this.repositorio;
     return repositorio.enTransaccion(async function (tx) {
+      await repositorio.bloquearUbicaciones(tx);
+      const cuarto =
+        (await repositorio.buscarCuartoPorNombre(tx, datos.cuarto)) ??
+        (await repositorio.crearCuarto(tx, datos.cuarto));
       const ubicacion =
-        (await repositorio.buscarUbicacion(tx, datos)) ??
-        (await repositorio.crearUbicacion(tx, datos));
+        (await repositorio.buscarUbicacion(tx, { cuarto: cuarto.nombre, caja: datos.caja })) ??
+        (await repositorio.crearUbicacion(tx, { cuarto: cuarto.nombre, caja: datos.caja }));
       if (producto.ubicacionId !== ubicacion.id) {
         await repositorio.asignarUbicacionProducto(tx, producto.id, ubicacion.id);
       }

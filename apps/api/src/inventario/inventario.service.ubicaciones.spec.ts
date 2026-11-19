@@ -1,8 +1,12 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '../generated/prisma/client';
 import { InventarioRepository, type ProductoConRelaciones } from './inventario.repository';
-import { InventarioService } from './inventario.service';
+import {
+  InventarioService,
+  MENSAJE_CUARTO_INEXISTENTE,
+  MENSAJE_UBICACION_INEXISTENTE,
+} from './inventario.service';
 
 const AHORA = new Date('2026-10-06T17:00:00.000Z');
 const TX = { soy: 'transaccion' };
@@ -37,6 +41,10 @@ function crearDetalle(ubicacion: ReturnType<typeof crearUbicacion> | null): Prod
   };
 }
 
+function crearCuarto(id: number, nombre: string, ubicaciones = 0) {
+  return { id, nombre, creadoEn: AHORA, actualizadoEn: AHORA, _count: { ubicaciones } };
+}
+
 function crearErrorUnicoUbicacion() {
   return new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
     code: 'P2002',
@@ -66,6 +74,16 @@ describe('InventarioService (ubicaciones)', function () {
     crearUbicacion: jest.fn(),
     asignarUbicacionProducto: jest.fn(),
     quitarUbicacionProducto: jest.fn(),
+    bloquearUbicaciones: jest.fn(),
+    listarCuartos: jest.fn(),
+    buscarCuarto: jest.fn(),
+    buscarCuartoPorNombre: jest.fn(),
+    buscarCuartoConUbicaciones: jest.fn(),
+    crearCuarto: jest.fn(),
+    renombrarCuarto: jest.fn(),
+    buscarUbicacionPorId: jest.fn(),
+    actualizarUbicacion: jest.fn(),
+    buscarUbicacionConProductos: jest.fn(),
   };
 
   beforeEach(async function () {
@@ -76,6 +94,11 @@ describe('InventarioService (ubicaciones)', function () {
       return operacion(TX);
     });
     repositorio.buscarProductoExistente.mockResolvedValue(crearProducto(null));
+    repositorio.buscarCuartoPorNombre.mockImplementation(function (_tx: unknown, nombre: string) {
+      return Promise.resolve(
+        crearCuarto(1, nombre.toLowerCase() === 'cuarto 1' ? 'Cuarto 1' : nombre),
+      );
+    });
     repositorio.buscarProductoPorId.mockResolvedValue(
       crearDetalle(crearUbicacion(2, 'Cuarto 1', 'Caja 2')),
     );
@@ -138,8 +161,11 @@ describe('InventarioService (ubicaciones)', function () {
         caja: 'CAJA 2',
       });
 
+      expect(repositorio.bloquearUbicaciones).toHaveBeenCalledWith(TX);
+      expect(repositorio.buscarCuartoPorNombre).toHaveBeenCalledWith(TX, 'cuarto 1');
+      expect(repositorio.crearCuarto).not.toHaveBeenCalled();
       expect(repositorio.buscarUbicacion).toHaveBeenCalledWith(TX, {
-        cuarto: 'cuarto 1',
+        cuarto: 'Cuarto 1',
         caja: 'CAJA 2',
       });
       expect(repositorio.crearUbicacion).not.toHaveBeenCalled();
@@ -148,11 +174,14 @@ describe('InventarioService (ubicaciones)', function () {
     });
 
     it('crea la ubicación si no existe y la asigna', async function () {
+      repositorio.buscarCuartoPorNombre.mockResolvedValue(null);
+      repositorio.crearCuarto.mockResolvedValue(crearCuarto(3, 'Cuarto 3'));
       repositorio.buscarUbicacion.mockResolvedValue(null);
       repositorio.crearUbicacion.mockResolvedValue(crearUbicacion(5, 'Cuarto 3', 'Caja 1'));
 
       await servicio.asignarUbicacion(6, { cuarto: 'Cuarto 3 ', caja: ' Caja  1' });
 
+      expect(repositorio.crearCuarto).toHaveBeenCalledWith(TX, 'Cuarto 3');
       expect(repositorio.crearUbicacion).toHaveBeenCalledWith(TX, {
         cuarto: 'Cuarto 3',
         caja: 'Caja 1',
@@ -233,6 +262,162 @@ describe('InventarioService (ubicaciones)', function () {
       await expect(servicio.quitarUbicacion(9)).rejects.toThrow(
         new NotFoundException('El producto no existe'),
       );
+    });
+  });
+
+  describe('cuartos', function () {
+    it('lista los cuartos con su cantidad de cajas en orden natural, incluidos los vacíos', async function () {
+      repositorio.listarCuartos.mockResolvedValue([
+        crearCuarto(2, 'Cuarto 10', 1),
+        crearCuarto(1, 'Cuarto 2', 0),
+      ]);
+
+      expect(await servicio.listarCuartos()).toEqual([
+        { id: 1, nombre: 'Cuarto 2', cajas: 0 },
+        { id: 2, nombre: 'Cuarto 10', cajas: 1 },
+      ]);
+    });
+
+    it('crea un cuarto normalizando el nombre, bajo bloqueo', async function () {
+      repositorio.buscarCuartoPorNombre.mockResolvedValue(null);
+      repositorio.crearCuarto.mockResolvedValue(crearCuarto(9, 'Bodega alta'));
+      repositorio.buscarCuartoConUbicaciones.mockResolvedValue(crearCuarto(9, 'Bodega alta'));
+
+      expect(await servicio.crearCuarto({ nombre: '  Bodega   alta ' })).toEqual({
+        id: 9,
+        nombre: 'Bodega alta',
+        cajas: 0,
+      });
+      expect(repositorio.bloquearUbicaciones).toHaveBeenCalledWith(TX);
+      expect(repositorio.crearCuarto).toHaveBeenCalledWith(TX, 'Bodega alta');
+    });
+
+    it('no crea un cuarto repetido sin distinguir mayúsculas', async function () {
+      await expect(servicio.crearCuarto({ nombre: 'CUARTO 1' })).rejects.toThrow(
+        new ConflictException('Ya existe el cuarto "Cuarto 1"'),
+      );
+      expect(repositorio.crearCuarto).not.toHaveBeenCalled();
+    });
+
+    it('renombra un cuarto y permite cambiar solo las mayúsculas', async function () {
+      repositorio.buscarCuarto.mockResolvedValue(crearCuarto(1, 'Cuarto 1'));
+      repositorio.buscarCuartoConUbicaciones.mockResolvedValue(crearCuarto(1, 'CUARTO 1', 3));
+
+      expect(await servicio.renombrarCuarto(1, { nombre: 'CUARTO 1' })).toEqual({
+        id: 1,
+        nombre: 'CUARTO 1',
+        cajas: 3,
+      });
+      expect(repositorio.renombrarCuarto).toHaveBeenCalledWith(TX, 1, 'CUARTO 1');
+    });
+
+    it('renombrar con el mismo nombre no escribe', async function () {
+      repositorio.buscarCuarto.mockResolvedValue(crearCuarto(1, 'Cuarto 1'));
+      repositorio.buscarCuartoConUbicaciones.mockResolvedValue(crearCuarto(1, 'Cuarto 1'));
+
+      await servicio.renombrarCuarto(1, { nombre: ' Cuarto 1 ' });
+
+      expect(repositorio.renombrarCuarto).not.toHaveBeenCalled();
+    });
+
+    it('renombrar a un nombre de otro cuarto responde 409 y un cuarto inexistente 404', async function () {
+      repositorio.buscarCuarto.mockResolvedValue(crearCuarto(5, 'Cuarto 5'));
+
+      await expect(servicio.renombrarCuarto(5, { nombre: 'cuarto 1' })).rejects.toThrow(
+        new ConflictException('Ya existe el cuarto "Cuarto 1"'),
+      );
+
+      repositorio.buscarCuarto.mockResolvedValue(null);
+      await expect(servicio.renombrarCuarto(99, { nombre: 'Otro' })).rejects.toThrow(
+        new NotFoundException(MENSAJE_CUARTO_INEXISTENTE),
+      );
+      expect(repositorio.renombrarCuarto).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('administración de ubicaciones', function () {
+    beforeEach(function () {
+      repositorio.buscarCuarto.mockResolvedValue(crearCuarto(1, 'Cuarto 1'));
+    });
+
+    it('crea una caja en un cuarto existente con el nombre del cuarto registrado', async function () {
+      repositorio.buscarUbicacion.mockResolvedValue(null);
+      repositorio.crearUbicacion.mockResolvedValue(crearUbicacion(8, 'Cuarto 1', 'Caja 9'));
+      repositorio.buscarUbicacionConProductos.mockResolvedValue(
+        crearUbicacion(8, 'Cuarto 1', 'Caja 9'),
+      );
+
+      expect(await servicio.crearUbicacion({ cuartoId: 1, caja: ' Caja  9 ' })).toEqual({
+        id: 8,
+        cuarto: 'Cuarto 1',
+        caja: 'Caja 9',
+        productos: 0,
+      });
+      expect(repositorio.bloquearUbicaciones).toHaveBeenCalledWith(TX);
+      expect(repositorio.crearUbicacion).toHaveBeenCalledWith(TX, {
+        cuarto: 'Cuarto 1',
+        caja: 'Caja 9',
+      });
+    });
+
+    it('no crea una caja repetida en el mismo cuarto y responde 404 si el cuarto no existe', async function () {
+      repositorio.buscarUbicacion.mockResolvedValue(crearUbicacion(2, 'Cuarto 1', 'Caja 2'));
+
+      await expect(servicio.crearUbicacion({ cuartoId: 1, caja: 'caja 2' })).rejects.toThrow(
+        new ConflictException('Ya existe la caja "Caja 2" en el cuarto "Cuarto 1"'),
+      );
+
+      repositorio.buscarCuarto.mockResolvedValue(null);
+      await expect(servicio.crearUbicacion({ cuartoId: 99, caja: 'Caja 1' })).rejects.toThrow(
+        new NotFoundException(MENSAJE_CUARTO_INEXISTENTE),
+      );
+      expect(repositorio.crearUbicacion).not.toHaveBeenCalled();
+    });
+
+    it('edita el nombre de la caja y la mueve de cuarto', async function () {
+      repositorio.buscarUbicacionPorId.mockResolvedValue(crearUbicacion(2, 'Cuarto 2', 'Caja 2'));
+      repositorio.buscarUbicacion.mockResolvedValue(null);
+      repositorio.buscarUbicacionConProductos.mockResolvedValue(
+        crearUbicacion(2, 'Cuarto 1', 'Caja 20', 4),
+      );
+
+      expect(await servicio.editarUbicacion(2, { cuartoId: 1, caja: 'Caja 20' })).toEqual({
+        id: 2,
+        cuarto: 'Cuarto 1',
+        caja: 'Caja 20',
+        productos: 4,
+      });
+      expect(repositorio.actualizarUbicacion).toHaveBeenCalledWith(TX, 2, {
+        cuarto: 'Cuarto 1',
+        caja: 'Caja 20',
+      });
+    });
+
+    it('editar sin cambios no escribe y la misma ubicación no cuenta como repetida', async function () {
+      repositorio.buscarUbicacionPorId.mockResolvedValue(crearUbicacion(2, 'Cuarto 1', 'Caja 2'));
+      repositorio.buscarUbicacion.mockResolvedValue(crearUbicacion(2, 'Cuarto 1', 'Caja 2'));
+      repositorio.buscarUbicacionConProductos.mockResolvedValue(
+        crearUbicacion(2, 'Cuarto 1', 'Caja 2'),
+      );
+
+      await servicio.editarUbicacion(2, { cuartoId: 1, caja: 'Caja 2' });
+
+      expect(repositorio.actualizarUbicacion).not.toHaveBeenCalled();
+    });
+
+    it('editar hacia una caja que ya existe responde 409 y una ubicación inexistente 404', async function () {
+      repositorio.buscarUbicacionPorId.mockResolvedValue(crearUbicacion(3, 'Cuarto 1', 'Caja 3'));
+      repositorio.buscarUbicacion.mockResolvedValue(crearUbicacion(2, 'Cuarto 1', 'Caja 2'));
+
+      await expect(servicio.editarUbicacion(3, { cuartoId: 1, caja: 'CAJA 2' })).rejects.toThrow(
+        new ConflictException('Ya existe la caja "Caja 2" en el cuarto "Cuarto 1"'),
+      );
+
+      repositorio.buscarUbicacionPorId.mockResolvedValue(null);
+      await expect(servicio.editarUbicacion(99, { cuartoId: 1, caja: 'Caja 1' })).rejects.toThrow(
+        new NotFoundException(MENSAJE_UBICACION_INEXISTENTE),
+      );
+      expect(repositorio.actualizarUbicacion).not.toHaveBeenCalled();
     });
   });
 });

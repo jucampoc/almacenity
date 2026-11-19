@@ -17,6 +17,8 @@ import type {
   SolicitudActualizarProducto,
   SolicitudActualizarVariante,
   SolicitudAsignarUbicacion,
+  SolicitudGuardarCuarto,
+  SolicitudGuardarUbicacion,
   SolicitudCrearCategoria,
   SolicitudCrearProducto,
   SolicitudMoverProductos,
@@ -26,6 +28,7 @@ import type {
   SolicitudRegistrarSalida,
   SolicitudRenombrarCategoria,
   UbicacionConConteo,
+  CuartoConCajas,
   VarianteConCosto,
 } from '@almacenity/tipos';
 import { ErrorApi, solicitar } from './cliente';
@@ -38,6 +41,7 @@ export const clavesInventario = {
   categorias: ['inventario', 'categorias'] as const,
   productos: ['inventario', 'productos'] as const,
   ubicaciones: ['inventario', 'ubicaciones'] as const,
+  cuartos: ['inventario', 'cuartos'] as const,
   alertasTodas: ['inventario', 'alertas'] as const,
   resumenAlertas: ['inventario', 'alertas', 'resumen'] as const,
   alertas: function (filtro: FiltroAlertas) {
@@ -240,6 +244,44 @@ export function cancelarPrecio(productoId: number, precioId: number): Promise<vo
 
 export function listarUbicaciones(): Promise<UbicacionConConteo[]> {
   return solicitar<UbicacionConConteo[]>(`${RUTA_INVENTARIO}/ubicaciones`);
+}
+
+export function listarCuartos(): Promise<CuartoConCajas[]> {
+  return solicitar<CuartoConCajas[]>(`${RUTA_INVENTARIO}/cuartos`);
+}
+
+export function crearCuarto(solicitud: SolicitudGuardarCuarto): Promise<CuartoConCajas> {
+  return solicitar<CuartoConCajas>(`${RUTA_INVENTARIO}/cuartos`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function renombrarCuarto(
+  id: number,
+  solicitud: SolicitudGuardarCuarto,
+): Promise<CuartoConCajas> {
+  return solicitar<CuartoConCajas>(`${RUTA_INVENTARIO}/cuartos/${id}`, {
+    metodo: 'PATCH',
+    cuerpo: solicitud,
+  });
+}
+
+export function crearUbicacion(solicitud: SolicitudGuardarUbicacion): Promise<UbicacionConConteo> {
+  return solicitar<UbicacionConConteo>(`${RUTA_INVENTARIO}/ubicaciones`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function editarUbicacion(
+  id: number,
+  solicitud: SolicitudGuardarUbicacion,
+): Promise<UbicacionConConteo> {
+  return solicitar<UbicacionConConteo>(`${RUTA_INVENTARIO}/ubicaciones/${id}`, {
+    metodo: 'PATCH',
+    cuerpo: solicitud,
+  });
 }
 
 export function asignarUbicacion(

@@ -5,6 +5,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { ProductoResumen } from '@almacenity/tipos';
 import { asignarUbicacion, listarProductos, listarUbicaciones } from '../../api/inventario';
 import { crearCategoriaDePrueba } from '../../pruebas/inventario';
+import { crearSesion } from '../../pruebas/sesion';
+import { ContextoSesion } from '../../sesion/contexto';
 import { PaginaUbicaciones } from './PaginaUbicaciones';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
@@ -46,6 +48,8 @@ function nombres(desde: number, hasta: number) {
     });
 }
 
+const SESION_ENCARGADA = crearSesion({ usuario: { id: 2, nombre: 'Encargada', rol: 'encargada' } });
+
 function renderizar(ruta = '/ubicaciones') {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const enrutador = createMemoryRouter([{ path: '/ubicaciones', Component: PaginaUbicaciones }], {
@@ -53,7 +57,9 @@ function renderizar(ruta = '/ubicaciones') {
   });
   render(
     <QueryClientProvider client={clienteConsultas}>
-      <RouterProvider router={enrutador} />
+      <ContextoSesion value={SESION_ENCARGADA}>
+        <RouterProvider router={enrutador} />
+      </ContextoSesion>
     </QueryClientProvider>,
   );
   return enrutador;

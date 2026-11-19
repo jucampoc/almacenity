@@ -27,6 +27,7 @@ import type {
   ProductoResumen,
   ResultadoMoverProductos,
   ResumenAlertas,
+  CuartoConCajas,
   UbicacionConConteo,
   VarianteConCosto,
   VarianteResumen,
@@ -40,6 +41,8 @@ import { ActualizarProductoDto } from './dto/actualizar-producto.dto';
 import { ActualizarVarianteDto } from './dto/actualizar-variante.dto';
 import { AsignarUbicacionDto } from './dto/asignar-ubicacion.dto';
 import { CrearCategoriaDto } from './dto/crear-categoria.dto';
+import { GuardarCuartoDto } from './dto/guardar-cuarto.dto';
+import { GuardarUbicacionDto } from './dto/guardar-ubicacion.dto';
 import { MoverProductosDto } from './dto/mover-productos.dto';
 import { RenombrarCategoriaDto } from './dto/renombrar-categoria.dto';
 import { CrearProductoDto } from './dto/crear-producto.dto';
@@ -163,10 +166,46 @@ export class InventarioController {
     return this.servicio.actualizarProducto(id, solicitud, usuario.permisos);
   }
 
-  @Permiso('ubicaciones.gestionar')
+  @Permiso('ubicaciones.gestionar', 'ubicaciones.administrar')
   @Get('ubicaciones')
   listarUbicaciones(): Promise<UbicacionConConteo[]> {
     return this.servicio.listarUbicaciones();
+  }
+
+  @Permiso('ubicaciones.administrar')
+  @Post('ubicaciones')
+  crearUbicacion(@Body() solicitud: GuardarUbicacionDto): Promise<UbicacionConConteo> {
+    return this.servicio.crearUbicacion(solicitud);
+  }
+
+  @Permiso('ubicaciones.administrar')
+  @Patch('ubicaciones/:id')
+  editarUbicacion(
+    @Param('id', VALIDAR_ID) id: number,
+    @Body() solicitud: GuardarUbicacionDto,
+  ): Promise<UbicacionConConteo> {
+    return this.servicio.editarUbicacion(id, solicitud);
+  }
+
+  @Permiso('ubicaciones.gestionar', 'ubicaciones.administrar')
+  @Get('cuartos')
+  listarCuartos(): Promise<CuartoConCajas[]> {
+    return this.servicio.listarCuartos();
+  }
+
+  @Permiso('ubicaciones.administrar')
+  @Post('cuartos')
+  crearCuarto(@Body() solicitud: GuardarCuartoDto): Promise<CuartoConCajas> {
+    return this.servicio.crearCuarto(solicitud);
+  }
+
+  @Permiso('ubicaciones.administrar')
+  @Patch('cuartos/:id')
+  renombrarCuarto(
+    @Param('id', VALIDAR_ID) id: number,
+    @Body() solicitud: GuardarCuartoDto,
+  ): Promise<CuartoConCajas> {
+    return this.servicio.renombrarCuarto(id, solicitud);
   }
 
   @Permiso('ubicaciones.gestionar')

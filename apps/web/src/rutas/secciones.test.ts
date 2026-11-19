@@ -57,6 +57,7 @@ describe('seccionesVisibles con los permisos por defecto', function () {
       [
         '/productos',
         '/alertas-stock',
+        '/ubicaciones',
         '/pedidos',
         '/facturas',
         '/entregas',
@@ -96,12 +97,18 @@ describe('seccionesVisibles con los permisos por defecto', function () {
     expect(rutas(perfil('cliente'))).not.toContain('/entregas');
   });
 
-  it('el dueño no ve Categorías, Ubicaciones ni Entradas y salidas', function () {
+  it('el dueño no ve Categorías ni Entradas y salidas, pero sí Ubicaciones para administrarlas', function () {
     const delDueno = rutas(perfil('dueno'));
 
     expect(delDueno).not.toContain('/categorias');
-    expect(delDueno).not.toContain('/ubicaciones');
     expect(delDueno).not.toContain('/movimientos');
+    expect(delDueno).toContain('/ubicaciones');
+  });
+
+  it('con solo ubicaciones.administrar o solo ubicaciones.gestionar se ve Ubicaciones', function () {
+    expect(rutas(perfil('distribuidor', ['ubicaciones.administrar']))).toContain('/ubicaciones');
+    expect(rutas(perfil('distribuidor', ['ubicaciones.gestionar']))).toContain('/ubicaciones');
+    expect(rutas(perfil('distribuidor'))).not.toContain('/ubicaciones');
   });
 
   it('el desarrollador ve todas las secciones salvo Mis pedidos', function () {

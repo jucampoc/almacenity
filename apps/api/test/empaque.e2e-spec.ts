@@ -177,6 +177,11 @@ describe('Pedidos por empacar (e2e)', function () {
 
   describe('contenido', function () {
     it('devuelve cliente, número, fecha, nota y líneas con nombres, códigos, cantidades y ubicación', async function () {
+      await prisma.cuarto.upsert({
+        where: { nombre: 'E2E Cuarto' },
+        update: {},
+        create: { nombre: 'E2E Cuarto' },
+      });
       const ubicacion = await prisma.ubicacion.create({
         data: { cuarto: 'E2E Cuarto', caja: `Caja ${randomUUID()}` },
       });

@@ -1,6 +1,12 @@
 import { ErrorApi } from './cliente';
 import {
   asignarUbicacion,
+  clavesInventario,
+  crearCuarto,
+  crearUbicacion,
+  editarUbicacion,
+  listarCuartos,
+  renombrarCuarto,
   eliminarCategoria,
   moverProductosCategoria,
   productosDeConflicto,
@@ -55,6 +61,28 @@ describe('api de inventario', function () {
     const [urlQuitar, opcionesQuitar] = fetchSimulado.mock.calls[1];
     expect(urlQuitar).toBe('/api/inventario/productos/6/ubicacion');
     expect(opcionesQuitar?.method).toBe('DELETE');
+  });
+
+  it('las operaciones de cuartos y ubicaciones usan sus rutas, métodos y cuerpos', async function () {
+    await listarCuartos();
+    await crearCuarto({ nombre: 'Bodega' });
+    await renombrarCuarto(4, { nombre: 'Bodega alta' });
+    await crearUbicacion({ cuartoId: 4, caja: 'Caja 1' });
+    await editarUbicacion(9, { cuartoId: 4, caja: 'Caja 2' });
+
+    expect(
+      fetchSimulado.mock.calls.map(function ([url, opciones]) {
+        return [url, opciones?.method, opciones?.body];
+      }),
+    ).toEqual([
+      ['/api/inventario/cuartos', 'GET', undefined],
+      ['/api/inventario/cuartos', 'POST', JSON.stringify({ nombre: 'Bodega' })],
+      ['/api/inventario/cuartos/4', 'PATCH', JSON.stringify({ nombre: 'Bodega alta' })],
+      ['/api/inventario/ubicaciones', 'POST', JSON.stringify({ cuartoId: 4, caja: 'Caja 1' })],
+      ['/api/inventario/ubicaciones/9', 'PATCH', JSON.stringify({ cuartoId: 4, caja: 'Caja 2' })],
+    ]);
+    expect(clavesInventario.cuartos).toEqual(['inventario', 'cuartos']);
+    expect(clavesInventario.cuartos).not.toEqual(clavesInventario.ubicaciones);
   });
 
   it('listarMovimientos envía los filtros y el cursor en la URL', async function () {

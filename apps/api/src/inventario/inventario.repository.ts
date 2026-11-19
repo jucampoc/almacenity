@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { FiltroProductos } from '@almacenity/tipos';
 import {
   Categoria,
+  Cuarto,
   Origen,
   Precio,
   Prisma,
@@ -60,6 +61,12 @@ export interface DatosUbicacion {
   cuarto: string;
   caja: string;
 }
+
+export interface CuartoConUbicaciones extends Cuarto {
+  _count: { ubicaciones: number };
+}
+
+const CLAVE_BLOQUEO_UBICACIONES = 7302;
 
 export interface DatosVarianteNueva {
   nombre: string;
@@ -341,6 +348,55 @@ export class InventarioRepository {
 
   crearUbicacion(tx: Transaccion, datos: DatosUbicacion): Promise<Ubicacion> {
     return tx.ubicacion.create({ data: datos });
+  }
+
+  async bloquearUbicaciones(tx: Transaccion): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CLAVE_BLOQUEO_UBICACIONES}::int, 0)`;
+  }
+
+  listarCuartos(): Promise<CuartoConUbicaciones[]> {
+    return this.prisma.cuarto.findMany({ include: { _count: { select: { ubicaciones: true } } } });
+  }
+
+  buscarCuartoConUbicaciones(id: number): Promise<CuartoConUbicaciones | null> {
+    return this.prisma.cuarto.findUnique({
+      where: { id },
+      include: { _count: { select: { ubicaciones: true } } },
+    });
+  }
+
+  buscarCuarto(tx: Transaccion, id: number): Promise<Cuarto | null> {
+    return tx.cuarto.findUnique({ where: { id } });
+  }
+
+  buscarCuartoPorNombre(tx: Transaccion, nombre: string): Promise<Cuarto | null> {
+    return tx.cuarto.findFirst({
+      where: { nombre: { equals: nombre, mode: 'insensitive' } },
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  crearCuarto(tx: Transaccion, nombre: string): Promise<Cuarto> {
+    return tx.cuarto.create({ data: { nombre } });
+  }
+
+  renombrarCuarto(tx: Transaccion, id: number, nombre: string): Promise<Cuarto> {
+    return tx.cuarto.update({ where: { id }, data: { nombre } });
+  }
+
+  buscarUbicacionPorId(tx: Transaccion, id: number): Promise<Ubicacion | null> {
+    return tx.ubicacion.findUnique({ where: { id } });
+  }
+
+  actualizarUbicacion(tx: Transaccion, id: number, datos: DatosUbicacion): Promise<Ubicacion> {
+    return tx.ubicacion.update({ where: { id }, data: datos });
+  }
+
+  buscarUbicacionConProductos(id: number): Promise<UbicacionConProductos | null> {
+    return this.prisma.ubicacion.findUnique({
+      where: { id },
+      include: { _count: { select: { productos: { where: { activo: true } } } } },
+    });
   }
 
   asignarUbicacionProducto(

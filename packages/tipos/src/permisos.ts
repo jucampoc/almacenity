@@ -25,6 +25,11 @@ export const CATALOGO_PERMISOS = [
   { codigo: 'categorias.gestionar', nombre: 'Gestionar categorías', grupo: 'Productos' },
   { codigo: 'ubicaciones.gestionar', nombre: 'Asignar ubicaciones', grupo: 'Inventario' },
   {
+    codigo: 'ubicaciones.administrar',
+    nombre: 'Crear y editar ubicaciones y cuartos',
+    grupo: 'Inventario',
+  },
+  {
     codigo: 'movimientos.registrar',
     nombre: 'Registrar entradas, salidas y ajustes',
     grupo: 'Inventario',
@@ -106,6 +111,7 @@ export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
     'productos.ver',
     'productos.gestionar',
     'costos.ver',
+    'ubicaciones.administrar',
     'movimientos.historial',
     'alertas.ver',
     'pedidos.ver_todos',
@@ -126,6 +132,7 @@ export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
     'costos.ver',
     'categorias.gestionar',
     'ubicaciones.gestionar',
+    'ubicaciones.administrar',
     'movimientos.registrar',
     'movimientos.historial',
     'alertas.ver',

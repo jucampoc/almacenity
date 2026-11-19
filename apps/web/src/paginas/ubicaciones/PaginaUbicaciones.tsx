@@ -16,7 +16,9 @@ import {
   CLASES_CONTROL,
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
+import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
+import { AdministrarUbicaciones } from './AdministrarUbicaciones';
 import { AsignarUbicacion } from './AsignarUbicacion';
 import { textoUbicacion } from './sugerencias';
 import { TAMANO_ICONO } from '../../componentes/iconos';
@@ -29,6 +31,7 @@ const VISTAS = [
   { id: 'por-caja', etiqueta: 'Por caja' },
   { id: 'buscar', etiqueta: 'Buscar' },
 ];
+const VISTA_ADMINISTRAR = { id: 'administrar', etiqueta: 'Administrar' };
 
 function leerCaja(valor: string | null): number | undefined {
   const numero = Number(valor);
@@ -67,6 +70,7 @@ interface PropiedadesTarjeta {
 
 function TarjetaProducto({ producto, aviso, alTerminar, enCuadricula }: PropiedadesTarjeta) {
   const [abierto, asignarAbierto] = useState(false);
+  const puedeAsignar = useTienePermiso('ubicaciones.gestionar');
   return (
     <li
       aria-label={producto.nombre}
@@ -92,7 +96,7 @@ function TarjetaProducto({ producto, aviso, alTerminar, enCuadricula }: Propieda
       </div>
       {aviso && <AvisoExito mensaje={aviso} />}
       <div className={enCuadricula ? 'mt-auto' : 'contents'}>
-        {abierto ? (
+        {!puedeAsignar ? null : abierto ? (
           <AsignarUbicacion
             producto={producto}
             alTerminar={function (mensaje) {
@@ -346,10 +350,12 @@ function VistaBuscar() {
 export function PaginaUbicaciones() {
   const [parametros, asignarParametros] = useSearchParams();
   const sinUbicacion = useProductos(FILTRO_SIN_UBICACION);
+  const puedeAdministrar = useTienePermiso('ubicaciones.administrar');
+  const vistas = puedeAdministrar ? [...VISTAS, VISTA_ADMINISTRAR] : VISTAS;
   const activa =
-    VISTAS.find(function (vista) {
+    vistas.find(function (vista) {
       return vista.id === parametros.get('vista');
-    }) ?? VISTAS[0];
+    }) ?? vistas[0];
 
   function elegir(id: string) {
     asignarParametros(
@@ -364,7 +370,7 @@ export function PaginaUbicaciones() {
     <div className={`flex flex-col gap-4${activa.id === 'sin-ubicacion' ? '' : ' max-w-3xl'}`}>
       <h1 className="text-titulo font-bold text-texto">Ubicaciones</h1>
       <div role="tablist" aria-label="Vista" className="flex gap-1 border-b border-borde">
-        {VISTAS.map(function (vista) {
+        {vistas.map(function (vista) {
           const seleccionada = vista.id === activa.id;
           const contador =
             vista.id === 'sin-ubicacion' && sinUbicacion.data
@@ -398,6 +404,7 @@ export function PaginaUbicaciones() {
         {activa.id === 'sin-ubicacion' && <VistaSinUbicacion />}
         {activa.id === 'por-caja' && <VistaPorCaja />}
         {activa.id === 'buscar' && <VistaBuscar />}
+        {activa.id === 'administrar' && <AdministrarUbicaciones />}
       </div>
     </div>
   );

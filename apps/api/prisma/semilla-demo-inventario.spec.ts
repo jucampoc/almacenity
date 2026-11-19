@@ -504,6 +504,7 @@ describe('sembrarInventarioDemo', function () {
         findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockImplementation(crearId),
       },
+      cuarto: { upsert: jest.fn().mockResolvedValue({}) },
       ubicacion: {
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockImplementation(crearId),
@@ -535,6 +536,14 @@ describe('sembrarInventarioDemo', function () {
 
     expect(tx.categoria.create).toHaveBeenCalledTimes(plan.categorias.length);
     expect(tx.ubicacion.create).toHaveBeenCalledTimes(plan.ubicaciones.length);
+    expect(tx.cuarto.upsert).toHaveBeenCalledTimes(plan.ubicaciones.length);
+    for (const ubicacion of plan.ubicaciones) {
+      expect(tx.cuarto.upsert).toHaveBeenCalledWith({
+        where: { nombre: ubicacion.cuarto },
+        update: {},
+        create: { nombre: ubicacion.cuarto },
+      });
+    }
     expect(tx.producto.create).toHaveBeenCalledTimes(plan.productos.length);
     expect(tx.precio.create).toHaveBeenCalledTimes(plan.productos.length);
     expect(tx.variante.create).toHaveBeenCalledTimes(variantes().length);

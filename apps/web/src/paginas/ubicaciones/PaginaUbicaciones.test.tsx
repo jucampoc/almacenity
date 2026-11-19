@@ -60,6 +60,8 @@ const TOALLA_UBICADA: ProductoResumen = {
 
 let sinUbicacion: ProductoResumen[];
 
+const SESION_ENCARGADA = crearSesion({ usuario: { id: 2, nombre: 'Encargada', rol: 'encargada' } });
+
 function renderizar(ruta = '/ubicaciones') {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidar = vi.spyOn(clienteConsultas, 'invalidateQueries');
@@ -68,7 +70,9 @@ function renderizar(ruta = '/ubicaciones') {
   });
   render(
     <QueryClientProvider client={clienteConsultas}>
-      <RouterProvider router={enrutador} />
+      <ContextoSesion value={SESION_ENCARGADA}>
+        <RouterProvider router={enrutador} />
+      </ContextoSesion>
     </QueryClientProvider>,
   );
   return { enrutador, invalidar };

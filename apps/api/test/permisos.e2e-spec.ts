@@ -223,7 +223,7 @@ describe('Permisos (e2e)', function () {
 
     it.each([
       { metodo: 'post', ruta: '/api/inventario/categorias' },
-      { metodo: 'get', ruta: '/api/inventario/ubicaciones' },
+      { metodo: 'put', ruta: '/api/inventario/productos/1/ubicacion' },
       { metodo: 'post', ruta: '/api/inventario/movimientos/entradas' },
       { metodo: 'post', ruta: '/api/inventario/movimientos/salidas' },
       { metodo: 'post', ruta: '/api/ventas/pedidos/por-cliente' },
@@ -237,7 +237,8 @@ describe('Permisos (e2e)', function () {
 
     it('el dueño de la semilla tiene el mismo acceso', async function () {
       await llamar('get', '/api/seguridad/usuarios', tokenDuenoSemilla).expect(200);
-      await llamar('get', '/api/inventario/ubicaciones', tokenDuenoSemilla).expect(403);
+      await llamar('get', '/api/inventario/ubicaciones', tokenDuenoSemilla).expect(200);
+      await llamar('get', '/api/ventas/clientes', tokenDuenoSemilla).expect(403);
     });
   });
 
@@ -304,13 +305,13 @@ describe('Permisos (e2e)', function () {
 
   describe('permisos por usuario', function () {
     it('un permiso concedido da acceso en la siguiente petición con el mismo token', async function () {
-      await llamar('get', '/api/inventario/ubicaciones', tokenDueno).expect(403);
+      await llamar('get', '/api/ventas/clientes', tokenDueno).expect(403);
 
-      await ajustar(idDueno, 'ubicaciones.gestionar', 'concedido');
+      await ajustar(idDueno, 'clientes.registrar', 'concedido');
 
-      await llamar('get', '/api/inventario/ubicaciones', tokenDueno).expect(200);
+      await llamar('get', '/api/ventas/clientes', tokenDueno).expect(200);
       const perfil = await llamar('get', '/api/seguridad/perfil', tokenDueno).expect(200);
-      expect((perfil.body as PerfilUsuario).permisos).toContain('ubicaciones.gestionar');
+      expect((perfil.body as PerfilUsuario).permisos).toContain('clientes.registrar');
     });
 
     it('un permiso quitado retira el acceso en la siguiente petición y vuelve al borrarlo', async function () {

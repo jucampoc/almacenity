@@ -97,7 +97,7 @@ describe('Navegación por permisos', function () {
     expect(screen.queryByRole('link', { name: 'Reportes' })).not.toBeInTheDocument();
   });
 
-  it.each(['/categorias', '/ubicaciones', '/movimientos', '/pedidos/nuevo'])(
+  it.each(['/categorias', '/movimientos', '/pedidos/nuevo'])(
     'el dueño que entra directo a %s termina en /sin-permiso',
     async function (ruta) {
       const enrutador = renderizar({ id: 1, nombre: 'Dueño', rol: 'dueno' }, ruta);
@@ -107,11 +107,11 @@ describe('Navegación por permisos', function () {
     },
   );
 
-  it('el inicio del dueño no muestra Categorías, Ubicaciones ni Entradas y salidas', async function () {
+  it('el inicio del dueño no muestra Categorías ni Entradas y salidas', async function () {
     renderizar({ id: 1, nombre: 'Dueño', rol: 'dueno' }, '/');
 
     expect(await screen.findByRole('heading', { name: 'Hola, Dueño' })).toBeInTheDocument();
-    for (const nombre of ['Categorías', 'Ubicaciones', 'Entradas y salidas', 'Mis pedidos']) {
+    for (const nombre of ['Categorías', 'Entradas y salidas', 'Mis pedidos']) {
       expect(screen.queryByRole('link', { name: nombre })).not.toBeInTheDocument();
     }
     expect(screen.getAllByRole('link', { name: 'Usuarios' }).length).toBeGreaterThan(0);

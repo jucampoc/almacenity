@@ -233,6 +233,11 @@ async function sembrarCatalogo(tx: Prisma.TransactionClient, encargadaId: number
 
   const idsUbicacion = new Map<string, number>();
   for (const datos of UBICACIONES) {
+    await tx.cuarto.upsert({
+      where: { nombre: datos.cuarto },
+      update: {},
+      create: { nombre: datos.cuarto },
+    });
     const ubicacion = await tx.ubicacion.upsert({
       where: { cuarto_caja: datos },
       update: {},

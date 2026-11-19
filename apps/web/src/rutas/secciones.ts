@@ -119,7 +119,7 @@ export const SECCIONES: Seccion[] = [
     ruta: '/ubicaciones',
     etiqueta: 'Ubicaciones',
     icono: MapPin,
-    permisos: ['ubicaciones.gestionar'],
+    permisos: ['ubicaciones.gestionar', 'ubicaciones.administrar'],
     paginas: [{ elemento: createElement(PaginaUbicaciones) }],
   },
   {

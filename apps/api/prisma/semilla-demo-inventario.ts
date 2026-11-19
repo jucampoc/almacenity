@@ -435,6 +435,13 @@ async function resolverUbicaciones(
   const ids = new Map<string, number>();
   for (const datos of ubicaciones) {
     const existente = await tx.ubicacion.findUnique({ where: { cuarto_caja: datos } });
+    if (!existente) {
+      await tx.cuarto.upsert({
+        where: { nombre: datos.cuarto },
+        update: {},
+        create: { nombre: datos.cuarto },
+      });
+    }
     ids.set(
       `${datos.cuarto}|${datos.caja}`,
       existente ? existente.id : (await tx.ubicacion.create({ data: datos })).id,

@@ -204,6 +204,21 @@ export interface UbicacionConConteo extends UbicacionResumen {
   productos: number;
 }
 
+export interface CuartoConCajas {
+  id: number;
+  nombre: string;
+  cajas: number;
+}
+
+export interface SolicitudGuardarCuarto {
+  nombre: string;
+}
+
+export interface SolicitudGuardarUbicacion {
+  cuartoId: number;
+  caja: string;
+}
+
 export interface SolicitudAsignarUbicacion {
   cuarto: string;
   caja: string;
