@@ -212,38 +212,73 @@ describe('PaginaUbicaciones: paginación de "Sin ubicación"', function () {
     ).toHaveClass('mt-auto');
   });
 
-  describe('las otras vistas no cambian', function () {
-    it('"Buscar" sigue en una columna, sin paginación y con el ancho anterior', async function () {
+  describe('distribución de las otras vistas', function () {
+    function pagina() {
+      return screen.getByRole('heading', { level: 1, name: 'Ubicaciones' })
+        .parentElement as HTMLElement;
+    }
+
+    it('"Buscar" limita el ancho del campo y muestra todos los resultados en cuadrícula, sin paginación', async function () {
       listarProductosSimulado.mockResolvedValue(crearProductos(12));
       renderizar('/ubicaciones?vista=buscar&busqueda=pro');
 
       const resultados = await screen.findByRole('list', { name: 'Resultados de la búsqueda' });
-      expect(resultados).toHaveClass('flex', 'flex-col');
-      expect(resultados).not.toHaveClass('grid');
+      expect(resultados).toHaveClass('grid', 'grid-cols-1', 'md:grid-cols-2', 'lg:grid-cols-3');
       expect(within(resultados).getAllByRole('listitem')).toHaveLength(12);
       expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
       const tarjeta = within(resultados).getAllByRole('listitem')[0];
-      expect(tarjeta).not.toHaveClass('h-full');
+      expect(tarjeta).toHaveClass('h-full', 'min-w-0');
       expect(
         within(tarjeta).getByRole('button', { name: 'Asignar ubicación' }).parentElement,
-      ).toHaveClass('contents');
-      const pagina = screen.getByRole('heading', { level: 1, name: 'Ubicaciones' })
-        .parentElement as HTMLElement;
-      expect(pagina).toHaveClass('max-w-3xl');
+      ).toHaveClass('mt-auto');
+      expect(screen.getByLabelText('Buscar producto').parentElement).toHaveClass(
+        'w-full',
+        'sm:max-w-xl',
+      );
+      expect(pagina().className).not.toMatch(/max-w-/);
     });
 
-    it('"Por caja" conserva su cuadrícula y el ancho anterior', async function () {
+    it('"Buscar" sin texto conserva su estado vacío', async function () {
+      renderizar('/ubicaciones?vista=buscar');
+
+      expect(
+        await screen.findByText('Escribe el nombre o el código de un producto.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('list', { name: 'Resultados de la búsqueda' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('"Por caja" reparte las cajas en más columnas según el ancho y usa todo el ancho de la página', async function () {
       vi.mocked(listarUbicaciones).mockResolvedValue([
         { id: 1, cuarto: 'Cuarto 1', caja: 'Caja 1', productos: 2 },
       ]);
-      listarProductosSimulado.mockResolvedValue(crearProductos(12));
       renderizar('/ubicaciones?vista=por-caja');
 
       const cuarto = await screen.findByRole('region', { name: 'Cuarto 1' });
-      expect(within(cuarto).getByRole('list')).toHaveClass('grid', 'grid-cols-2', 'sm:grid-cols-3');
-      const pagina = screen.getByRole('heading', { level: 1, name: 'Ubicaciones' })
-        .parentElement as HTMLElement;
-      expect(pagina).toHaveClass('max-w-3xl');
+      expect(within(cuarto).getByRole('list')).toHaveClass(
+        'grid',
+        'grid-cols-2',
+        'sm:grid-cols-3',
+        'md:grid-cols-4',
+        'lg:grid-cols-6',
+      );
+      expect(pagina().className).not.toMatch(/max-w-/);
+    });
+
+    it('"Por caja" muestra los productos de una caja abierta en cuadrícula bajo su título', async function () {
+      vi.mocked(listarUbicaciones).mockResolvedValue([
+        { id: 1, cuarto: 'Cuarto 1', caja: 'Caja 1', productos: 12 },
+      ]);
+      listarProductosSimulado.mockResolvedValue(crearProductos(12));
+      renderizar('/ubicaciones?vista=por-caja&caja=1');
+
+      const productos = await screen.findByRole('list', { name: 'Productos de la caja' });
+      expect(productos).toHaveClass('grid', 'grid-cols-1', 'md:grid-cols-2', 'lg:grid-cols-3');
+      expect(within(productos).getAllByRole('listitem')).toHaveLength(12);
+      expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+      const titulo = screen.getByRole('heading', { name: 'Cuarto 1 · Caja 1' });
+      expect(titulo.parentElement).toContainElement(productos);
     });
   });
 });

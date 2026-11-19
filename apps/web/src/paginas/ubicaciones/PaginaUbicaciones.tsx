@@ -65,18 +65,15 @@ interface PropiedadesTarjeta {
   producto: ProductoResumen;
   aviso: string | null;
   alTerminar: (aviso: Aviso) => void;
-  enCuadricula: boolean;
 }
 
-function TarjetaProducto({ producto, aviso, alTerminar, enCuadricula }: PropiedadesTarjeta) {
+function TarjetaProducto({ producto, aviso, alTerminar }: PropiedadesTarjeta) {
   const [abierto, asignarAbierto] = useState(false);
   const puedeAsignar = useTienePermiso('ubicaciones.gestionar');
   return (
     <li
       aria-label={producto.nombre}
-      className={`flex flex-col gap-3 rounded-lg bg-superficie p-3 border border-borde${
-        enCuadricula ? ' h-full min-w-0' : ''
-      }`}
+      className="flex h-full min-w-0 flex-col gap-3 rounded-lg bg-superficie p-3 border border-borde"
     >
       <div className="flex items-center gap-3">
         <MiniaturaProducto foto={producto.fotoPrincipal} nombre={producto.nombre} tamano="grande" />
@@ -95,7 +92,7 @@ function TarjetaProducto({ producto, aviso, alTerminar, enCuadricula }: Propieda
         </div>
       </div>
       {aviso && <AvisoExito mensaje={aviso} />}
-      <div className={enCuadricula ? 'mt-auto' : 'contents'}>
+      <div className="mt-auto">
         {!puedeAsignar ? null : abierto ? (
           <AsignarUbicacion
             producto={producto}
@@ -165,14 +162,7 @@ function ListaProductos({ consulta, vacio, etiqueta, paginada = false }: Propied
       {productos.length === 0 ? (
         <EstadoVacio mensaje={vacio} />
       ) : (
-        <ul
-          aria-label={etiqueta}
-          className={
-            paginada
-              ? 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3'
-              : 'flex flex-col gap-3'
-          }
-        >
+        <ul aria-label={etiqueta} className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {visibles.map(function (producto) {
             return (
               <TarjetaProducto
@@ -180,7 +170,6 @@ function ListaProductos({ consulta, vacio, etiqueta, paginada = false }: Propied
                 producto={producto}
                 aviso={aviso && aviso.productoId === producto.id ? aviso.mensaje : null}
                 alTerminar={asignarAviso}
-                enCuadricula={paginada}
               />
             );
           })}
@@ -284,7 +273,7 @@ function VistaPorCaja() {
         return (
           <section key={cuarto} aria-label={cuarto} className="flex flex-col gap-2">
             <h2 className="text-cuerpo-destacado font-semibold text-texto">{cuarto}</h2>
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               {cajas.map(function (ubicacion) {
                 return (
                   <li key={ubicacion.id}>
@@ -318,7 +307,7 @@ function VistaBuscar() {
   const consulta = useProductos({ activo: true, busqueda }, busqueda !== '');
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
+      <div className="flex w-full flex-col gap-1 sm:max-w-xl">
         <label htmlFor="busqueda-ubicaciones" className={CLASES_ETIQUETA}>
           Buscar producto
         </label>
@@ -367,7 +356,7 @@ export function PaginaUbicaciones() {
   }
 
   return (
-    <div className={`flex flex-col gap-4${activa.id === 'sin-ubicacion' ? '' : ' max-w-3xl'}`}>
+    <div className="flex flex-col gap-4">
       <h1 className="text-titulo font-bold text-texto">Ubicaciones</h1>
       <div role="tablist" aria-label="Vista" className="flex gap-1 border-b border-borde">
         {vistas.map(function (vista) {

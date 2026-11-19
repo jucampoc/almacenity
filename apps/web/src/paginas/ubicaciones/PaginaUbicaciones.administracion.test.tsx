@@ -345,4 +345,33 @@ describe('PaginaUbicaciones: administración de ubicaciones y cuartos', function
       expect(screen.getByRole('form', { name: 'Editar Caja 1' })).toBeInTheDocument();
     });
   });
+
+  describe('distribución', function () {
+    it('los cuartos se reparten en una cuadrícula según el ancho disponible, sin estirarse', async function () {
+      await abrirAdministracion();
+
+      const rejilla = seccionCuarto('Cuarto 1').parentElement as HTMLElement;
+      expect(rejilla).toHaveClass(
+        'grid',
+        'grid-cols-1',
+        'items-start',
+        '@3xl:grid-cols-2',
+        '@6xl:grid-cols-3',
+      );
+      expect(rejilla).toContainElement(seccionCuarto('Cuarto vacío'));
+      expect(rejilla.parentElement).toHaveClass('@container');
+      expect(seccionCuarto('Cuarto 1')).toHaveClass('min-w-0');
+      expect(seccionCuarto('Cuarto 1').className).not.toMatch(/\bh-\d|\bmin-h-\[|\bh-\[/);
+    });
+
+    it('el formulario de nuevo cuarto conserva un ancho cómodo y la página usa todo el ancho', async function () {
+      await abrirAdministracion();
+
+      const formulario = screen.getByRole('form', { name: 'Crear cuarto' });
+      expect(formulario.parentElement).toHaveClass('w-full', 'sm:max-w-xl');
+      const pagina = screen.getByRole('heading', { level: 1, name: 'Ubicaciones' })
+        .parentElement as HTMLElement;
+      expect(pagina.className).not.toMatch(/max-w-/);
+    });
+  });
 });

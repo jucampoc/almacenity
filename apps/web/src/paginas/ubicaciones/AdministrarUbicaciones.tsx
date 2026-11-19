@@ -118,7 +118,7 @@ function CuartoEditable({ cuarto, cuartos, cajas, alAviso }: PropiedadesCuarto) 
   return (
     <section
       aria-label={cuarto.nombre}
-      className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
+      className="flex min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
     >
       {renombrando ? (
         <FormularioNombre
@@ -220,7 +220,7 @@ export function AdministrarUbicaciones() {
     contenido = <EstadoVacio mensaje="Todavía no hay cuartos. Crea el primero arriba." />;
   } else {
     contenido = (
-      <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 items-start gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
         {cuartos.data.map(function (cuarto) {
           return (
             <CuartoEditable
@@ -239,8 +239,8 @@ export function AdministrarUbicaciones() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="rounded-lg border border-borde bg-superficie p-4">
+    <div className="@container flex flex-col gap-4">
+      <div className="w-full rounded-lg border border-borde bg-superficie p-4 sm:max-w-xl">
         <FormularioNombre
           id="nuevo-cuarto"
           nombreFormulario="Crear cuarto"
