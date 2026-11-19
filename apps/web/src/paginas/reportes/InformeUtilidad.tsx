@@ -4,7 +4,10 @@ import { clavesReportes, obtenerReporteUtilidad } from '../../api/reportes';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearPesos } from '../../utilidades/formato';
+import { ControlesPaginacion } from './ControlesPaginacion';
 import { describirLineasSinCosto, formatearDia, formatearMargen } from './formato';
+import { describirDiasVisibles, filasDePagina, totalPaginas } from './paginacion';
+import { usePaginaDelRango } from './usePaginaDelRango';
 
 interface PropiedadesInforme {
   filtro: FiltroReporteVentas;
@@ -22,7 +25,16 @@ function Cifra({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
-function ResumenUtilidad({ reporte }: { reporte: ReporteUtilidad }) {
+interface PropiedadesResumenUtilidad {
+  reporte: ReporteUtilidad;
+  pagina: number;
+  alCambiarPagina: (pagina: number) => void;
+}
+
+function ResumenUtilidad({ reporte, pagina, alCambiarPagina }: PropiedadesResumenUtilidad) {
+  const paginas = totalPaginas(reporte.dias.length);
+  const actual = Math.min(pagina, paginas);
+  const filas = filasDePagina(reporte.dias, actual);
   return (
     <>
       {reporte.lineasSinCosto > 0 && (
@@ -61,7 +73,7 @@ function ResumenUtilidad({ reporte }: { reporte: ReporteUtilidad }) {
             </tr>
           </thead>
           <tbody>
-            {reporte.dias.map(function (dia) {
+            {filas.map(function (dia) {
               return (
                 <tr key={dia.fecha} className="border-t border-borde">
                   <th scope="row" className="px-4 py-3 font-normal whitespace-nowrap text-texto">
@@ -89,11 +101,23 @@ function ResumenUtilidad({ reporte }: { reporte: ReporteUtilidad }) {
           </tbody>
         </table>
       </div>
+      <p className="text-cuerpo-pequeno text-texto-suave">
+        {`${describirDiasVisibles(actual, filas.length, reporte.dias.length)} con entregas o devoluciones`}
+      </p>
+      {paginas > 1 && (
+        <ControlesPaginacion
+          etiqueta="Páginas de utilidad por día"
+          pagina={actual}
+          total={paginas}
+          alCambiar={alCambiarPagina}
+        />
+      )}
     </>
   );
 }
 
 export function InformeUtilidad({ filtro, habilitado }: PropiedadesInforme) {
+  const [pagina, cambiarPagina] = usePaginaDelRango(filtro);
   const consulta = useQuery({
     queryKey: clavesReportes.reporteUtilidad(filtro),
     queryFn: function () {
@@ -123,7 +147,9 @@ export function InformeUtilidad({ filtro, habilitado }: PropiedadesInforme) {
   } else if (consulta.data.dias.length === 0) {
     contenido = <EstadoVacio mensaje="No hay entregas ni devoluciones en este período" />;
   } else {
-    contenido = <ResumenUtilidad reporte={consulta.data} />;
+    contenido = (
+      <ResumenUtilidad reporte={consulta.data} pagina={pagina} alCambiarPagina={cambiarPagina} />
+    );
   }
 
   return (

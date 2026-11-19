@@ -1,12 +1,12 @@
 import type { FiltroReporteVentas, ReporteVentas } from '@almacenity/tipos';
-import { useState } from 'react';
 import { GraficaColumnas } from '../../componentes/graficas/GraficaColumnas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useReporteVentas } from './consultas';
 import { ControlesPaginacion } from './ControlesPaginacion';
 import { EstadoConsulta } from './EstadoConsulta';
 import { describirCantidadFacturas, formatearDia } from './formato';
-import { FILAS_POR_PAGINA, filasDePagina, totalPaginas } from './paginacion';
+import { describirDiasVisibles, filasDePagina, totalPaginas } from './paginacion';
+import { usePaginaDelRango } from './usePaginaDelRango';
 
 interface PropiedadesInforme {
   filtro: FiltroReporteVentas;
@@ -50,7 +50,6 @@ function TablaSubtotales({ reporte, pagina, alCambiarPagina }: PropiedadesTabla)
   const paginas = totalPaginas(reporte.dias.length);
   const actual = Math.min(pagina, paginas);
   const filas = filasDePagina(reporte.dias, actual);
-  const primera = (actual - 1) * FILAS_POR_PAGINA + 1;
   return (
     <div className="flex flex-col gap-2 sm:max-w-xl">
       <div
@@ -94,9 +93,7 @@ function TablaSubtotales({ reporte, pagina, alCambiarPagina }: PropiedadesTabla)
         </table>
       </div>
       <p className="text-cuerpo-pequeno text-texto-suave">
-        {reporte.dias.length === 1
-          ? '1 día con facturas'
-          : `Días ${primera} a ${primera + filas.length - 1} de ${reporte.dias.length} con facturas`}
+        {`${describirDiasVisibles(actual, filas.length, reporte.dias.length)} con facturas`}
       </p>
       {paginas > 1 && (
         <ControlesPaginacion
@@ -112,13 +109,7 @@ function TablaSubtotales({ reporte, pagina, alCambiarPagina }: PropiedadesTabla)
 
 export function InformeFacturacion({ filtro, habilitado }: PropiedadesInforme) {
   const consulta = useReporteVentas(filtro, habilitado);
-  const rango = `${filtro.desde}|${filtro.hasta}`;
-  const [paginacion, asignarPaginacion] = useState({ rango, pagina: 1 });
-  const pagina = paginacion.rango === rango ? paginacion.pagina : 1;
-
-  function cambiarPagina(siguiente: number) {
-    asignarPaginacion({ rango, pagina: siguiente });
-  }
+  const [pagina, cambiarPagina] = usePaginaDelRango(filtro);
 
   return (
     <section aria-labelledby="titulo-facturacion" className="flex flex-col gap-3">
