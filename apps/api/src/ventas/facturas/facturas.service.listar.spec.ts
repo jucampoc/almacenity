@@ -13,6 +13,7 @@ import {
   MENSAJE_FACTURA_INEXISTENTE,
   POR_PAGINA_FACTURAS,
 } from './facturas.service';
+import { AvisosPedidosService } from '../avisos/avisos-pedidos.service';
 
 const FECHA = new Date('2026-10-14T15:00:00.000Z');
 const VENCIMIENTO = new Date('2026-11-14T04:59:59.999Z');
@@ -54,6 +55,10 @@ describe('FacturasService.listar', function () {
     const modulo = await Test.createTestingModule({
       providers: [
         FacturasService,
+        {
+          provide: AvisosPedidosService,
+          useValue: { pedidoCreado: jest.fn(), pedidoCambiado: jest.fn() },
+        },
         { provide: FacturasRepository, useValue: repositorio },
         { provide: VentasRepository, useValue: {} },
       ],

@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ProcesadorImagenes } from '../comun/imagenes/procesador-imagenes';
 import { LimitesModule } from '../comun/limites/limites.module';
+import { PushModule } from '../comun/push/push.module';
+import { EventosPedidosModule } from '../comun/tiempo-real/eventos-pedidos.module';
 import { InventarioModule } from '../inventario/inventario.module';
+import { AvisosPedidosService } from './avisos/avisos-pedidos.service';
 import { ClientesController } from './clientes/clientes.controller';
 import { ClientesRepository } from './clientes/clientes.repository';
 import { ClientesService } from './clientes/clientes.service';
@@ -25,7 +28,7 @@ import { VentasRepository } from './ventas.repository';
 import { VentasService } from './ventas.service';
 
 @Module({
-  imports: [InventarioModule, LimitesModule],
+  imports: [InventarioModule, LimitesModule, PushModule, EventosPedidosModule],
   controllers: [
     VentasController,
     ClientesController,
@@ -37,6 +40,7 @@ import { VentasService } from './ventas.service';
   ],
   providers: [
     VentasService,
+    AvisosPedidosService,
     VentasRepository,
     ClientesService,
     ClientesRepository,

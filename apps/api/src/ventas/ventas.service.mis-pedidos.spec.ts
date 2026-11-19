@@ -15,6 +15,7 @@ import {
   POR_PAGINA_MIS_PEDIDOS,
   VentasService,
 } from './ventas.service';
+import { AvisosPedidosService } from './avisos/avisos-pedidos.service';
 
 const FECHA = new Date('2026-10-13T15:00:00.000Z');
 const PATRON_PROHIBIDO = /costo|creadoPor|clienteId|claveIdempotencia/i;
@@ -123,6 +124,10 @@ describe('VentasService: mis pedidos', function () {
     const modulo = await Test.createTestingModule({
       providers: [
         VentasService,
+        {
+          provide: AvisosPedidosService,
+          useValue: { pedidoCreado: jest.fn(), pedidoCambiado: jest.fn() },
+        },
         { provide: VentasRepository, useValue: repositorio },
         { provide: ReservasService, useValue: {} },
       ],

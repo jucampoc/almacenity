@@ -10,6 +10,7 @@ import {
 } from './anulacion.service';
 import { FacturasRepository } from './facturas.repository';
 import { MENSAJE_FACTURA_INEXISTENTE } from './facturas.service';
+import { AvisosPedidosService } from '../avisos/avisos-pedidos.service';
 
 const TX = { soy: 'transaccion' };
 const FECHA = new Date('2026-11-01T15:00:00.000Z');
@@ -41,6 +42,7 @@ function detalle(estado: 'pendiente' | 'anulada') {
 }
 
 describe('AnulacionFacturasService', function () {
+  const avisos = { pedidoCreado: jest.fn(), pedidoCambiado: jest.fn() };
   let servicio: AnulacionFacturasService;
   const orden: string[] = [];
   const repositorio = {
@@ -64,6 +66,7 @@ describe('AnulacionFacturasService', function () {
   }
 
   function sinEscrituras() {
+    expect(avisos.pedidoCambiado).not.toHaveBeenCalled();
     expect(reservas.liberar).not.toHaveBeenCalled();
     expect(pedidos.cancelarPedido).not.toHaveBeenCalled();
     expect(repositorio.marcarAnulada).not.toHaveBeenCalled();
@@ -71,7 +74,7 @@ describe('AnulacionFacturasService', function () {
 
   beforeEach(async function () {
     orden.length = 0;
-    for (const grupo of [repositorio, pedidos, reservas]) {
+    for (const grupo of [repositorio, pedidos, reservas, avisos]) {
       Object.values(grupo).forEach(function (simulado) {
         simulado.mockReset();
       });
@@ -99,6 +102,7 @@ describe('AnulacionFacturasService', function () {
     const modulo = await Test.createTestingModule({
       providers: [
         AnulacionFacturasService,
+        { provide: AvisosPedidosService, useValue: avisos },
         { provide: FacturasRepository, useValue: repositorio },
         { provide: VentasRepository, useValue: pedidos },
         { provide: ReservasService, useValue: reservas },
@@ -123,6 +127,11 @@ describe('AnulacionFacturasService', function () {
     expect(repositorio.marcarAnulada).toHaveBeenCalledWith(TX, 5);
     expect(repositorio.buscarDetalle).toHaveBeenCalledWith(8, TX);
     expect(resultado).toMatchObject({ estado: 'anulada', pedido: { estado: 'cancelado' } });
+    expect(avisos.pedidoCambiado).toHaveBeenCalledTimes(1);
+    expect(avisos.pedidoCambiado).toHaveBeenCalledWith({ creadoPorId: 4 });
+    expect(pedidos.enTransaccion.mock.invocationCallOrder[0]).toBeLessThan(
+      avisos.pedidoCambiado.mock.invocationCallOrder[0],
+    );
   });
 
   it('una factura pagada también se anula sin tocar sus pagos', async function () {

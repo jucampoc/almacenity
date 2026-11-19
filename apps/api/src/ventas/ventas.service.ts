@@ -25,6 +25,7 @@ import type {
   PedidoConCliente,
   ResumenPedidoCliente,
   ResumenPedidoEmpleado,
+  ResumenPedidosPendientes,
   SolicitudCrearPedidoCliente,
   SolicitudCrearPedidoPorCliente,
   SolicitudCancelarPedido,
@@ -47,6 +48,7 @@ import {
   MENSAJE_CLIENTE_INEXISTENTE,
   ORDEN_NATURAL,
 } from './clientes/clientes.service';
+import { AvisosPedidosService } from './avisos/avisos-pedidos.service';
 import { aFacturaPedidoCliente } from './facturas/facturas.mapeo';
 import {
   VentasRepository,
@@ -377,6 +379,7 @@ export class VentasService {
   constructor(
     private readonly repositorio: VentasRepository,
     private readonly reservas: ReservasService,
+    private readonly avisos: AvisosPedidosService,
   ) {}
 
   async crearPedidoCliente(
@@ -421,8 +424,9 @@ export class VentasService {
   ): Promise<ResultadoCreacion> {
     validarSinRepetidas(solicitud);
     const crear = this.crearEnTransaccion.bind(this);
+    let resultado: ResultadoCreacion;
     try {
-      return await this.repositorio.enTransaccion(function (tx) {
+      resultado = await this.repositorio.enTransaccion(function (tx) {
         return crear(tx, solicitud, autor);
       });
     } catch (error) {
@@ -435,6 +439,10 @@ export class VentasService {
       }
       return resolverExistente(existente, autor.creadoPorId);
     }
+    if (resultado.creado) {
+      this.avisos.pedidoCreado(resultado.pedido);
+    }
+    return resultado;
   }
 
   private async crearEnTransaccion(
@@ -616,6 +624,7 @@ export class VentasService {
     }
     const reservas = this.reservas;
     const repositorio = this.repositorio;
+    let cancelado = false;
     const pedido = await repositorio.enTransaccion(async function (tx) {
       const bloqueado = verificarAcceso(
         await repositorio.bloquearPedido(tx, numero),
@@ -639,12 +648,16 @@ export class VentasService {
         throw new VersionCambiadaException(mapear(actual));
       }
       await reservas.liberar(tx, actual.detalles);
+      cancelado = true;
       return repositorio.cancelarPedido(tx, bloqueado.id, {
         motivo,
         canceladoPorId: actor.usuarioId,
         fecha: new Date(),
       });
     });
+    if (cancelado) {
+      this.avisos.pedidoCambiado(pedido);
+    }
     return mapear(pedido);
   }
 
@@ -737,6 +750,16 @@ export class VentasService {
       porPagina,
       totalPaginas: Math.ceil(total / porPagina),
     };
+  }
+
+  async resumenPedidosEmpleado(
+    usuarioId: number,
+    permisos: readonly string[],
+  ): Promise<ResumenPedidosPendientes> {
+    const pendientes = await this.repositorio.contarPendientes(
+      tienePermiso(permisos, PERMISO_VER_TODOS) ? null : usuarioId,
+    );
+    return { pendientes };
   }
 
   async listarPedidosEmpleado(

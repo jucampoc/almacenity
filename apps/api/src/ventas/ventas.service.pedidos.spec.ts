@@ -23,6 +23,7 @@ import {
   PrecioCambiadoException,
   VentasService,
 } from './ventas.service';
+import { AvisosPedidosService } from './avisos/avisos-pedidos.service';
 
 const TX = { soy: 'tx' } as unknown as Transaccion;
 const CLAVE = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
@@ -136,6 +137,7 @@ describe('VentasService.crearPedidoCliente', function () {
   const reservas = {
     reservar: jest.fn<Promise<VarianteBloqueada[]>, [Transaccion, unknown[]]>(),
   };
+  const avisos = { pedidoCreado: jest.fn(), pedidoCambiado: jest.fn() };
 
   function solicitud(
     cambios: Partial<SolicitudCrearPedidoCliente> = {},
@@ -155,6 +157,8 @@ describe('VentasService.crearPedidoCliente', function () {
       simulado.mockReset();
     });
     reservas.reservar.mockReset();
+    avisos.pedidoCreado.mockReset();
+    avisos.pedidoCambiado.mockReset();
     repositorio.enTransaccion.mockImplementation(function (operacion) {
       return operacion(TX);
     });
@@ -177,6 +181,7 @@ describe('VentasService.crearPedidoCliente', function () {
     const modulo = await Test.createTestingModule({
       providers: [
         VentasService,
+        { provide: AvisosPedidosService, useValue: avisos },
         { provide: VentasRepository, useValue: repositorio },
         { provide: ReservasService, useValue: reservas },
       ],
@@ -397,6 +402,84 @@ describe('VentasService.crearPedidoCliente', function () {
       await expect(servicio.crearPedidoCliente(solicitud(), 5)).rejects.toThrow(
         MENSAJE_CLAVE_AJENA,
       );
+    });
+  });
+
+  describe('avisos de pedido nuevo', function () {
+    it('avisa una sola vez, después de confirmar la transacción, con el número y el creador', async function () {
+      let confirmada = false;
+      repositorio.enTransaccion.mockImplementation(async function (operacion) {
+        const resultado = await operacion(TX);
+        expect(avisos.pedidoCreado).not.toHaveBeenCalled();
+        confirmada = true;
+        return resultado;
+      });
+      avisos.pedidoCreado.mockImplementation(function () {
+        expect(confirmada).toBe(true);
+      });
+
+      await servicio.crearPedidoCliente(solicitud(), 5);
+
+      expect(avisos.pedidoCreado).toHaveBeenCalledTimes(1);
+      expect(avisos.pedidoCreado).toHaveBeenCalledWith(
+        expect.objectContaining({ numero: 107, creadoPorId: 5 }),
+      );
+    });
+
+    it('si la transacción falla no avisa', async function () {
+      reservas.reservar.mockRejectedValue(new StockInsuficienteException([]));
+
+      await expect(servicio.crearPedidoCliente(solicitud(), 5)).rejects.toBeInstanceOf(
+        StockInsuficienteException,
+      );
+      expect(avisos.pedidoCreado).not.toHaveBeenCalled();
+    });
+
+    it('si la confirmación de la transacción falla no avisa', async function () {
+      repositorio.enTransaccion.mockImplementation(async function (operacion) {
+        await operacion(TX);
+        throw new Error('fallo al confirmar');
+      });
+
+      await expect(servicio.crearPedidoCliente(solicitud(), 5)).rejects.toThrow(
+        'fallo al confirmar',
+      );
+      expect(avisos.pedidoCreado).not.toHaveBeenCalled();
+    });
+
+    it('si el precio cambió no avisa', async function () {
+      repositorio.buscarPreciosVigentes.mockResolvedValue([precio(10, '1'), precio(20, '1')]);
+
+      await expect(servicio.crearPedidoCliente(solicitud(), 5)).rejects.toBeInstanceOf(
+        PrecioCambiadoException,
+      );
+      expect(avisos.pedidoCreado).not.toHaveBeenCalled();
+    });
+
+    it('un reintento idempotente no vuelve a avisar', async function () {
+      repositorio.buscarPedidoPorClave.mockResolvedValue(
+        pedidoGuardado({ clienteId: 3, total: new Prisma.Decimal('1'), nota: null, detalles: [] }),
+      );
+
+      await servicio.crearPedidoCliente(solicitud(), 5);
+
+      expect(avisos.pedidoCreado).not.toHaveBeenCalled();
+    });
+
+    it('en la carrera de la clave única no avisa', async function () {
+      repositorio.crearPedido.mockRejectedValue(errorUnicoClave());
+      repositorio.buscarPedidoPorClave.mockResolvedValueOnce(null).mockResolvedValueOnce(
+        pedidoGuardado({
+          clienteId: 3,
+          total: new Prisma.Decimal('1'),
+          nota: null,
+          detalles: [],
+        }),
+      );
+
+      await servicio.crearPedidoCliente(solicitud(), 5);
+
+      expect(avisos.pedidoCreado).not.toHaveBeenCalled();
     });
   });
 });

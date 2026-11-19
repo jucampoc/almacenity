@@ -20,6 +20,7 @@ import {
   PedidoFacturadoException,
   validarPlazo,
 } from './facturas.service';
+import { AvisosPedidosService } from '../avisos/avisos-pedidos.service';
 
 const TX = { soy: 'tx' } as unknown as Transaccion;
 const VERSION = new Date('2026-10-14T15:00:00.000Z');
@@ -125,6 +126,7 @@ describe('calcularVencimiento', function () {
 });
 
 describe('FacturasService.facturarPedido', function () {
+  const avisos = { pedidoCreado: jest.fn(), pedidoCambiado: jest.fn() };
   let servicio: FacturasService;
   const repositorio = {
     siguienteNumero: jest.fn<Promise<number>, [Transaccion]>(),
@@ -153,6 +155,7 @@ describe('FacturasService.facturarPedido', function () {
     Object.values(pedidos).forEach(function (simulado) {
       simulado.mockReset();
     });
+    avisos.pedidoCambiado.mockReset();
     pedidos.enTransaccion.mockImplementation(function (operacion) {
       return operacion(TX);
     });
@@ -166,6 +169,7 @@ describe('FacturasService.facturarPedido', function () {
     const modulo = await Test.createTestingModule({
       providers: [
         FacturasService,
+        { provide: AvisosPedidosService, useValue: avisos },
         { provide: FacturasRepository, useValue: repositorio },
         { provide: VentasRepository, useValue: pedidos },
       ],
@@ -264,5 +268,27 @@ describe('FacturasService.facturarPedido', function () {
     pedidos.bloquearPedido.mockResolvedValue(null);
 
     await expect(facturar()).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  describe('aviso del cambio de estado', function () {
+    it('al facturar avisa con el creador del pedido después de la transacción', async function () {
+      await facturar();
+
+      expect(avisos.pedidoCambiado).toHaveBeenCalledTimes(1);
+      expect(avisos.pedidoCambiado).toHaveBeenCalledWith({ creadoPorId: 4 });
+      expect(pedidos.enTransaccion.mock.invocationCallOrder[0]).toBeLessThan(
+        avisos.pedidoCambiado.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('un reintento o un error no avisan', async function () {
+      pedidos.bloquearPedido.mockResolvedValue(bloqueado({ estado: 'facturado' }));
+      repositorio.buscarPorPedido.mockResolvedValue(facturaGuardada({ numero: 5 }));
+      await facturar({ versionEsperada: '2020-01-01T00:00:00.000Z' });
+      pedidos.bloquearPedido.mockResolvedValue(null);
+      await expect(facturar()).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(avisos.pedidoCambiado).not.toHaveBeenCalled();
+    });
   });
 });

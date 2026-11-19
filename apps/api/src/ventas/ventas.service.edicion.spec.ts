@@ -36,6 +36,7 @@ import {
   verificarAcceso,
   type ActorPedido,
 } from './ventas.service';
+import { AvisosPedidosService } from './avisos/avisos-pedidos.service';
 
 const TX = { soy: 'tx' } as unknown as Transaccion;
 const VERSION = new Date('2026-10-14T15:00:00.123Z');
@@ -267,6 +268,7 @@ describe('verificarAcceso', function () {
 });
 
 describe('VentasService: edición y cancelación', function () {
+  const avisos = { pedidoCreado: jest.fn(), pedidoCambiado: jest.fn() };
   let servicio: VentasService;
   const repositorio = {
     enTransaccion: jest.fn<Promise<unknown>, [(tx: Transaccion) => Promise<unknown>]>(),
@@ -305,6 +307,7 @@ describe('VentasService: edición y cancelación', function () {
     Object.values(repositorio).forEach(function (simulado) {
       simulado.mockReset();
     });
+    avisos.pedidoCambiado.mockReset();
     Object.values(reservas).forEach(function (simulado) {
       simulado.mockReset();
     });
@@ -321,6 +324,7 @@ describe('VentasService: edición y cancelación', function () {
     const modulo = await Test.createTestingModule({
       providers: [
         VentasService,
+        { provide: AvisosPedidosService, useValue: avisos },
         { provide: VentasRepository, useValue: repositorio },
         { provide: ReservasService, useValue: reservas },
       ],
@@ -539,6 +543,30 @@ describe('VentasService: edición y cancelación', function () {
 
       await expect(cancelar(undefined)).rejects.toBeInstanceOf(VersionCambiadaException);
       expect(reservas.liberar).not.toHaveBeenCalled();
+      expect(avisos.pedidoCambiado).not.toHaveBeenCalled();
+    });
+
+    it('al cancelar avisa el cambio de estado después de la transacción, con el creador del pedido', async function () {
+      const cancelado = pedido({ estado: 'cancelado' });
+      repositorio.cancelarPedido.mockResolvedValue(cancelado);
+
+      await cancelar(undefined);
+
+      expect(avisos.pedidoCambiado).toHaveBeenCalledTimes(1);
+      expect(avisos.pedidoCambiado).toHaveBeenCalledWith(cancelado);
+      expect(repositorio.enTransaccion.mock.invocationCallOrder[0]).toBeLessThan(
+        avisos.pedidoCambiado.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('cancelar un pedido ya cancelado o facturado no avisa', async function () {
+      repositorio.bloquearPedido.mockResolvedValue(bloqueado({ estado: 'cancelado' }));
+      repositorio.buscarPedidoGestion.mockResolvedValue(pedido({ estado: 'cancelado' }));
+      await cancelar(undefined);
+      repositorio.bloquearPedido.mockResolvedValue(bloqueado({ estado: 'facturado' }));
+      await expect(cancelar(undefined)).rejects.toBeInstanceOf(ConflictException);
+
+      expect(avisos.pedidoCambiado).not.toHaveBeenCalled();
     });
   });
 });

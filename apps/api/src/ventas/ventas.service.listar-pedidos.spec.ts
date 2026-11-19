@@ -10,6 +10,7 @@ import {
   type UnidadesPedido,
 } from './ventas.repository';
 import { POR_PAGINA_PEDIDOS, VentasService } from './ventas.service';
+import { AvisosPedidosService } from './avisos/avisos-pedidos.service';
 
 const FECHA = new Date('2026-10-13T15:00:00.000Z');
 const PATRON_PROHIBIDO = /costo|telefono|direccion|creadoPor|clienteId|claveIdempotencia|nota/i;
@@ -56,15 +57,21 @@ describe('VentasService: listar pedidos del personal', function () {
       [ConsultaPedidosEmpleado]
     >(),
     sumarUnidades: jest.fn<Promise<UnidadesPedido[]>, [number[]]>(),
+    contarPendientes: jest.fn<Promise<number>, [number | null]>(),
   };
 
   beforeEach(async function () {
     repositorio.listarPedidosEmpleado.mockReset();
     repositorio.sumarUnidades.mockReset();
+    repositorio.contarPendientes.mockReset();
     repositorio.listarPedidosEmpleado.mockResolvedValue([[], 0]);
     const modulo = await Test.createTestingModule({
       providers: [
         VentasService,
+        {
+          provide: AvisosPedidosService,
+          useValue: { pedidoCreado: jest.fn(), pedidoCambiado: jest.fn() },
+        },
         { provide: VentasRepository, useValue: repositorio },
         { provide: ReservasService, useValue: {} },
       ],
@@ -227,5 +234,25 @@ describe('VentasService: listar pedidos del personal', function () {
       'total',
       'unidades',
     ]);
+  });
+
+  describe('resumen de pendientes', function () {
+    it('con pedidos.ver_todos cuenta todos los pendientes', async function () {
+      repositorio.contarPendientes.mockResolvedValue(12);
+
+      await expect(servicio.resumenPedidosEmpleado(2, PERMISOS_POR_ROL.encargada)).resolves.toEqual(
+        { pendientes: 12 },
+      );
+      expect(repositorio.contarPendientes).toHaveBeenCalledWith(null);
+    });
+
+    it('con solo pedidos.ver_propios cuenta únicamente los que creó', async function () {
+      repositorio.contarPendientes.mockResolvedValue(3);
+
+      await expect(
+        servicio.resumenPedidosEmpleado(7, PERMISOS_POR_ROL.distribuidor),
+      ).resolves.toEqual({ pendientes: 3 });
+      expect(repositorio.contarPendientes).toHaveBeenCalledWith(7);
+    });
   });
 });

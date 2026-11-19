@@ -9,6 +9,7 @@ import type {
   PaginaPedidosEmpleado,
   PedidoCliente,
   PedidoConCliente,
+  ResumenPedidosPendientes,
 } from '@almacenity/tipos';
 import { Permiso } from '../comun/decoradores/permiso.decorator';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
@@ -112,6 +113,14 @@ export class VentasController {
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<PaginaPedidosEmpleado> {
     return this.servicio.listarPedidosEmpleado(filtro, usuario.sub, usuario.permisos);
+  }
+
+  @Permiso('pedidos.ver_todos', 'pedidos.ver_propios')
+  @Get('pedidos/resumen')
+  obtenerResumenPedidos(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<ResumenPedidosPendientes> {
+    return this.servicio.resumenPedidosEmpleado(usuario.sub, usuario.permisos);
   }
 
   @Permiso('pedidos.ver_todos', 'pedidos.ver_propios')

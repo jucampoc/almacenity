@@ -19,6 +19,7 @@ import {
   VentasService,
   type AutorPedido,
 } from './ventas.service';
+import { AvisosPedidosService } from './avisos/avisos-pedidos.service';
 
 const TX = { soy: 'tx' } as unknown as Transaccion;
 const CLAVE = '0b8e6a52-6a0f-4c1e-9d2a-3f4b5c6d7e8f';
@@ -107,8 +108,10 @@ describe('VentasService.crearPedidoPorCliente', function () {
   const reservas = {
     reservar: jest.fn<Promise<VarianteBloqueada[]>, [Transaccion, unknown[]]>(),
   };
+  const avisos = { pedidoCreado: jest.fn(), pedidoCambiado: jest.fn() };
 
   beforeEach(async function () {
+    avisos.pedidoCreado.mockReset();
     Object.values(repositorio).forEach(function (simulado) {
       simulado.mockReset();
     });
@@ -127,6 +130,7 @@ describe('VentasService.crearPedidoPorCliente', function () {
     const modulo = await Test.createTestingModule({
       providers: [
         VentasService,
+        { provide: AvisosPedidosService, useValue: avisos },
         { provide: VentasRepository, useValue: repositorio },
         { provide: ReservasService, useValue: reservas },
       ],
@@ -151,6 +155,15 @@ describe('VentasService.crearPedidoPorCliente', function () {
       origen: 'persona',
     });
     expect(repositorio.crearPedido.mock.calls[0][1]).not.toHaveProperty('distribuidorId');
+  });
+
+  it('avisa el pedido nuevo creado por el empleado, con él como creador para excluirlo', async function () {
+    await servicio.crearPedidoPorCliente(SOLICITUD, DISTRIBUIDOR);
+
+    expect(avisos.pedidoCreado).toHaveBeenCalledTimes(1);
+    expect(avisos.pedidoCreado).toHaveBeenCalledWith(
+      expect.objectContaining({ creadoPorId: pedidoCreado().creadoPorId }),
+    );
   });
 
   it('el pedido del cliente usa la misma creación con el usuario como creador', async function () {

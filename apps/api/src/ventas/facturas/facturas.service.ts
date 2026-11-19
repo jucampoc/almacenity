@@ -27,6 +27,7 @@ import {
   mismaVersion,
   VersionCambiadaException,
 } from '../ventas.service';
+import { AvisosPedidosService } from '../avisos/avisos-pedidos.service';
 import { VentasRepository, type PedidoGestion } from '../ventas.repository';
 import { FacturasRepository, type FacturaConPedido } from './facturas.repository';
 import {
@@ -97,6 +98,7 @@ export class FacturasService {
   constructor(
     private readonly repositorio: FacturasRepository,
     private readonly pedidos: VentasRepository,
+    private readonly avisos: AvisosPedidosService,
   ) {}
 
   async obtenerDetalle(numero: number): Promise<DetalleFacturaInterna> {
@@ -151,11 +153,13 @@ export class FacturasService {
     const plazoDias = validarPlazo(solicitud);
     const repositorio = this.repositorio;
     const pedidos = this.pedidos;
-    return pedidos.enTransaccion(async function (tx) {
+    let creadoPorId = 0;
+    const resultado = await pedidos.enTransaccion(async function (tx) {
       const bloqueado = await pedidos.bloquearPedido(tx, numero);
       if (!bloqueado) {
         throw new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE);
       }
+      creadoPorId = bloqueado.creadoPorId;
       const existente = await repositorio.buscarPorPedido(tx, bloqueado.id);
       if (existente && existente.estado !== 'anulada') {
         const factura = aFacturaEmpleado(existente);
@@ -186,5 +190,9 @@ export class FacturasService {
       });
       return { factura: aFacturaEmpleado(creada), creada: true };
     });
+    if (resultado.creada) {
+      this.avisos.pedidoCambiado({ creadoPorId });
+    }
+    return resultado;
   }
 }

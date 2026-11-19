@@ -296,6 +296,12 @@ export class VentasRepository {
     });
   }
 
+  contarPendientes(creadoPorId: number | null): Promise<number> {
+    return this.prisma.pedido.count({
+      where: { estado: 'pendiente', ...(creadoPorId === null ? {} : { creadoPorId }) },
+    });
+  }
+
   async bloquearPedido(tx: Transaccion, numero: number): Promise<PedidoBloqueado | null> {
     const filas = await tx.$queryRaw<PedidoBloqueado[]>`
       SELECT id, estado, cliente_id AS "clienteId", creado_por AS "creadoPorId"
