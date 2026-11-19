@@ -153,6 +153,20 @@ El service worker nunca guarda en caché respuestas de /api.
 - Íconos: solo Lucide, con los tamaños de `TAMANO_ICONO` (16, 20, 24, 48), siempre junto a texto visible o con `aria-label`. Sin emojis. Cada concepto tiene un ícono fijo (tabla de Iconografía del design system); cada sección de `secciones.ts` define el suyo.
 - Logo: `public/logo-completo.webp` en inicio de sesión y registro; `public/icono.png` es la fuente del favicon y los íconos de la PWA (`npm run generar-iconos -w @almacenity/web`).
 
+### Diseño responsive y uso del espacio
+
+Regla permanente para toda vista nueva o rediseñada:
+
+- Diseña para el espacio realmente disponible, descontando el menú lateral, los encabezados y las barras de navegación; no calcules la distribución solo con el ancho total de la ventana.
+- En pantallas medianas y grandes evita una sola columna larga cuando el contenido pueda organizarse en cuadrículas, columnas o secciones lado a lado.
+- Reparte el espacio de forma útil y equilibrada: sin tarjetas estrechas agrupadas a la izquierda, sin huecos grandes sin motivo y sin bloques que dejen mucho espacio vacío debajo.
+- Adapta columnas y disposición al ancho disponible. En celular prioriza la lectura y las áreas táctiles; en pantallas mayores agrega columnas de forma progresiva. Los puntos de quiebre del tema son solo `sm` (30rem), `md` (48rem) y `lg` (64rem); usa consultas de contenedor (`@container`, `@3xl`, `@6xl`, etc.) cuando el ancho del componente dependa del espacio que le deja el menú u otro contenedor.
+- Mantén límites cómodos para textos y formularios cuando estirarlos perjudique la lectura: aprovechar el ancho no significa que cada campo o tarjeta sea innecesariamente ancho.
+- Evita alturas fijas que recorten contenido o produzcan huecos; deja que las tarjetas crezcan con su contenido y alinea sus acciones de forma consistente (por ejemplo, al pie con `mt-auto`).
+- En tablas conserva el diseño visual del sistema, limita las filas cuando corresponda, pagina las listas largas y contén el desplazamiento horizontal dentro de la tabla. Ningún elemento oculto o solo accesible (por ejemplo `sr-only`) debe alargar el documento.
+- Usa los tokens y componentes del design system existentes.
+- Comprueba cada vista en anchos representativos de celular, tableta y escritorio: que el contenido use el espacio disponible, que no aparezca desplazamiento sin contenido visible y que no haya desbordamientos. Si no se puede hacer una revisión visual, indícalo claramente y no afirmes que el diseño quedó comprobado.
+
 ## 6. Modelo de datos (18 tablas)
 
 Todas las tablas llevan `creado_en` y `actualizado_en`.
