@@ -3,7 +3,7 @@ import { EtiquetaConAyuda } from '../../componentes/EtiquetaConAyuda';
 import { GraficaColumnas } from '../../componentes/graficas/GraficaColumnas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useReporteVentas } from './consultas';
-import { ControlesPaginacion } from './ControlesPaginacion';
+import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { claveDeRango, columnasFacturacion } from './detalles';
 import { EstadoConsulta } from './EstadoConsulta';
 import { EXPLICACION_FACTURACION } from './explicaciones';

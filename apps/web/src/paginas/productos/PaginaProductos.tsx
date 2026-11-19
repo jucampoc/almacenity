@@ -1,8 +1,10 @@
 import { TriangleAlert } from 'lucide-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import type { FiltroProductos, ProductoResumen } from '@almacenity/tipos';
 import { clavesInventario, listarCategorias, listarProductos } from '../../api/inventario';
+import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
@@ -19,6 +21,8 @@ const ESTADOS = {
 };
 
 type Estado = keyof typeof ESTADOS;
+
+const PRODUCTOS_POR_PAGINA = 20;
 
 function leerEstado(valor: string | null): Estado {
   return valor === 'inactivos' || valor === 'todos' ? valor : 'activos';
@@ -74,6 +78,14 @@ export function PaginaProductos() {
     filtro.activo = ESTADOS[estado].activo;
   }
 
+  const claveFiltro = `${busqueda}|${categoriaId ?? ''}|${estado}`;
+  const [paginacion, asignarPaginacion] = useState({ clave: claveFiltro, pagina: 1 });
+  const paginaPedida = paginacion.clave === claveFiltro ? paginacion.pagina : 1;
+
+  function cambiarPagina(pagina: number) {
+    asignarPaginacion({ clave: claveFiltro, pagina });
+  }
+
   const categorias = useQuery({
     queryKey: clavesInventario.categorias,
     queryFn: listarCategorias,
@@ -106,10 +118,14 @@ export function PaginaProductos() {
   } else if (consulta.data.length === 0) {
     contenido = <EstadoVacio mensaje="No hay productos que coincidan" />;
   } else {
+    const totalPaginas = Math.ceil(consulta.data.length / PRODUCTOS_POR_PAGINA);
+    const pagina = Math.min(paginaPedida, totalPaginas);
+    const inicio = (pagina - 1) * PRODUCTOS_POR_PAGINA;
+    const visibles = consulta.data.slice(inicio, inicio + PRODUCTOS_POR_PAGINA);
     contenido = (
       <>
         <ul className="flex flex-col gap-3 md:hidden">
-          {consulta.data.map(function (producto) {
+          {visibles.map(function (producto) {
             return (
               <li key={producto.id}>
                 <Link
@@ -156,7 +172,7 @@ export function PaginaProductos() {
             </tr>
           </thead>
           <tbody className="divide-y divide-borde">
-            {consulta.data.map(function (producto) {
+            {visibles.map(function (producto) {
               return (
                 <tr key={producto.id} className="hover:bg-fondo">
                   <td className="px-4 py-3">
@@ -191,6 +207,14 @@ export function PaginaProductos() {
             })}
           </tbody>
         </table>
+        {totalPaginas > 1 && (
+          <ControlesPaginacion
+            etiqueta="Páginas de productos"
+            pagina={pagina}
+            total={totalPaginas}
+            alCambiar={cambiarPagina}
+          />
+        )}
       </>
     );
   }

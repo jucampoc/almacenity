@@ -6,7 +6,7 @@ import { MensajeError } from '../../componentes/MensajeError';
 import { formatearPesos } from '../../utilidades/formato';
 import { GraficaColumnas } from '../../componentes/graficas/GraficaColumnas';
 import { EtiquetaConAyuda } from '../../componentes/EtiquetaConAyuda';
-import { ControlesPaginacion } from './ControlesPaginacion';
+import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { claveDeRango, columnasUtilidad } from './detalles';
 import { EXPLICACION_MARGEN, EXPLICACION_UTILIDAD_BRUTA, type Explicacion } from './explicaciones';
 import { describirLineasSinCosto, formatearDia, formatearMargen } from './formato';

@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { TAMANO_ICONO } from '../../componentes/iconos';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
+import { TAMANO_ICONO } from './iconos';
+import { CLASES_BOTON_SECUNDARIO } from './formulario/estilos';
 
 interface PropiedadesControlesPaginacion {
   etiqueta: string;
