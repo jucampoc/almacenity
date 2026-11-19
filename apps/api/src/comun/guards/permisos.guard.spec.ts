@@ -1,7 +1,7 @@
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Permiso as CodigoPermiso } from '@almacenity/tipos';
-import { Permiso } from '../decoradores/permiso.decorator';
+import { Permiso, PermisosTodos } from '../decoradores/permiso.decorator';
 import { Publico } from '../decoradores/publico.decorator';
 import type { UsuarioAutenticado } from '../tipos/solicitud-autenticada';
 import { PermisosGuard } from './permisos.guard';
@@ -18,6 +18,17 @@ class ControladorPrueba {
   @Publico()
   @Permiso('categorias.gestionar')
   publico(this: void) {}
+
+  @PermisosTodos('reportes.ver', 'costos.ver')
+  conTodos(this: void) {}
+
+  @Permiso('reportes.ver', 'pedidos.ver_todos')
+  @PermisosTodos('costos.ver')
+  conAlgunoYTodos(this: void) {}
+
+  @Publico()
+  @PermisosTodos('reportes.ver', 'costos.ver')
+  publicoConTodos(this: void) {}
 }
 
 function crearContexto(manejador: () => void, permisos: CodigoPermiso[] | null): ExecutionContext {
@@ -86,6 +97,48 @@ describe('PermisosGuard', function () {
     expect(function () {
       guard.canActivate(crearContexto(ControladorPrueba.prototype.conPermiso, null));
     }).toThrow(ERROR);
+  });
+
+  it('con PermisosTodos exige cada uno de los permisos', function () {
+    expect(
+      guard.canActivate(
+        crearContexto(ControladorPrueba.prototype.conTodos, ['costos.ver', 'reportes.ver']),
+      ),
+    ).toBe(true);
+    for (const permisos of [['reportes.ver'], ['costos.ver'], []] as CodigoPermiso[][]) {
+      expect(function () {
+        guard.canActivate(crearContexto(ControladorPrueba.prototype.conTodos, permisos));
+      }).toThrow(ERROR);
+    }
+  });
+
+  it('combinado con Permiso exige uno de los alternativos y todos los obligatorios', function () {
+    expect(
+      guard.canActivate(
+        crearContexto(ControladorPrueba.prototype.conAlgunoYTodos, [
+          'pedidos.ver_todos',
+          'costos.ver',
+        ]),
+      ),
+    ).toBe(true);
+    for (const permisos of [
+      ['reportes.ver'],
+      ['costos.ver'],
+      ['reportes.ver', 'pedidos.ver_todos'],
+    ] as CodigoPermiso[][]) {
+      expect(function () {
+        guard.canActivate(crearContexto(ControladorPrueba.prototype.conAlgunoYTodos, permisos));
+      }).toThrow(ERROR);
+    }
+  });
+
+  it('con PermisosTodos responde 403 si no hay usuario y deja pasar si la ruta es pública', function () {
+    expect(function () {
+      guard.canActivate(crearContexto(ControladorPrueba.prototype.conTodos, null));
+    }).toThrow(ERROR);
+    expect(
+      guard.canActivate(crearContexto(ControladorPrueba.prototype.publicoConTodos, null)),
+    ).toBe(true);
   });
 
   it('deja pasar una ruta pública', function () {

@@ -191,3 +191,25 @@ export interface ReporteVentas {
   total: number;
   dias: VentasDelDia[];
 }
+
+export interface UtilidadDelDia {
+  fecha: string;
+  ventasBrutas: number;
+  creditosAprobados: number;
+  ventasNetas: number;
+  costoVendido: number;
+  utilidadBruta: number;
+}
+
+export interface ReporteUtilidad {
+  desde: string;
+  hasta: string;
+  ventasBrutas: number;
+  creditosAprobados: number;
+  ventasNetas: number;
+  costoVendido: number;
+  utilidadBruta: number;
+  margen: number | null;
+  lineasSinCosto: number;
+  dias: UtilidadDelDia[];
+}

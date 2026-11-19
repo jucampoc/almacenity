@@ -9,6 +9,18 @@ export interface FilaVentasDelDia {
   total: Prisma.Decimal;
 }
 
+export interface FilaVentasEntregadasDelDia {
+  fecha: string;
+  ventas: Prisma.Decimal;
+  costo: Prisma.Decimal;
+  lineasSinCosto: number;
+}
+
+export interface FilaCreditosDelDia {
+  fecha: string;
+  creditos: Prisma.Decimal;
+}
+
 @Injectable()
 export class ReportesRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -26,6 +38,51 @@ export class ReportesRepository {
       ORDER BY 1`;
     return filas.map(function (fila) {
       return { fecha: fila.fecha, cantidad: fila.cantidad, total: new Prisma.Decimal(fila.total) };
+    });
+  }
+
+  async ventasEntregadasPorDia(desde: Date, hasta: Date): Promise<FilaVentasEntregadasDelDia[]> {
+    const filas = await this.prisma.$queryRaw<FilaVentasEntregadasDelDia[]>`
+      SELECT to_char(p.fecha_entrega AT TIME ZONE ${ZONA_HORARIA}, 'YYYY-MM-DD') AS fecha,
+             sum(d.cantidad * d.precio_unitario) AS ventas,
+             sum(d.cantidad * d.costo_unitario) AS costo,
+             (count(*) FILTER (WHERE d.costo_unitario = 0))::int AS "lineasSinCosto"
+      FROM pedidos p
+      JOIN facturas f ON f.pedido_id = p.id
+      JOIN pedido_detalles d ON d.pedido_id = p.id
+      WHERE p.estado = 'entregado'
+        AND f.estado <> 'anulada'
+        AND p.fecha_entrega >= ${desde}
+        AND p.fecha_entrega < ${hasta}
+      GROUP BY 1
+      ORDER BY 1`;
+    return filas.map(function (fila) {
+      return {
+        fecha: fila.fecha,
+        ventas: new Prisma.Decimal(fila.ventas),
+        costo: new Prisma.Decimal(fila.costo),
+        lineasSinCosto: fila.lineasSinCosto,
+      };
+    });
+  }
+
+  async creditosAprobadosPorDia(desde: Date, hasta: Date): Promise<FilaCreditosDelDia[]> {
+    const filas = await this.prisma.$queryRaw<FilaCreditosDelDia[]>`
+      SELECT to_char(dv.fecha_resolucion AT TIME ZONE ${ZONA_HORARIA}, 'YYYY-MM-DD') AS fecha,
+             sum(dv.monto_credito) AS creditos
+      FROM devoluciones dv
+      JOIN pedido_detalles d ON d.id = dv.pedido_detalle_id
+      JOIN pedidos p ON p.id = d.pedido_id
+      JOIN facturas f ON f.pedido_id = p.id
+      WHERE dv.estado = 'aprobada'
+        AND p.estado = 'entregado'
+        AND f.estado <> 'anulada'
+        AND dv.fecha_resolucion >= ${desde}
+        AND dv.fecha_resolucion < ${hasta}
+      GROUP BY 1
+      ORDER BY 1`;
+    return filas.map(function (fila) {
+      return { fecha: fila.fecha, creditos: new Prisma.Decimal(fila.creditos) };
     });
   }
 }
