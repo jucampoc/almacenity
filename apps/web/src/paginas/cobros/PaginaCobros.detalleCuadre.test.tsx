@@ -190,10 +190,10 @@ describe('PaginaCobros: detalle de un cuadre', function () {
       expect(normalizar(pagos[0].textContent)).toBe(
         normalizar(
           `Factura #31 · Pedido #57${formatearPesos(600.25)}Tienda La Esquina` +
-            `Recibió Carlos Repartidor · ${formatearFechaHora('2026-11-17T10:00:00.000Z')}`,
+            `Recibido por Carlos Repartidor · ${formatearFechaHora('2026-11-17T10:00:00.000Z')}`,
         ),
       );
-      expect(normalizar(pagos[1].textContent)).toContain('Recibió Diana Mensajera');
+      expect(normalizar(pagos[1].textContent)).toContain('Recibido por Diana Mensajera');
       expect(normalizar(pagos[1].textContent)).toContain('Miscelánea Don Pepe');
       expect(panel().textContent).not.toMatch(/teléfono|dirección|costo|saldo/i);
     });

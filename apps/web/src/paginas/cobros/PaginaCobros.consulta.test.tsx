@@ -140,6 +140,26 @@ describe('PaginaCobros: facturas por cobrar en modo de consulta', function () {
       expect(facturasSimulado).toHaveBeenCalledWith({ pagina: 1 });
     });
 
+    it.each([
+      ['la encargada', ENCARGADA, true],
+      ['el dueño', DUENO, true],
+      ['quien solo tiene cobros.ver_todos', SOLO_VER_TODOS, false],
+    ])(
+      '%s ve dónde registrar un cobro recibido solo si puede hacerlo',
+      async function (_caso, usuario, puede) {
+        renderizarComo(usuario, '/cobros');
+        await screen.findByRole('listitem', { name: 'Factura #31' });
+
+        const indicacion =
+          'Para registrar un cobro recibido por ti, ábrelo desde el detalle de la factura en Facturas.';
+        if (puede) {
+          expect(seccion()).toHaveTextContent(indicacion);
+        } else {
+          expect(seccion()).not.toHaveTextContent(indicacion);
+        }
+      },
+    );
+
     it('una encargada sin cobros.ver_todos no ve la sección ni la consulta', async function () {
       renderizarComo(ENCARGADA_SIN_VER_TODOS, '/cobros');
 

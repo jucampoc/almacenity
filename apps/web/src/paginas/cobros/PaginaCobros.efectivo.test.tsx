@@ -240,7 +240,9 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
       await tarjeta('Carlos Repartidor');
       const bandeja = seccion('Efectivo pendiente de cuadre');
       expect(
-        within(within(bandeja).getByRole('list', { name: 'Efectivo pendiente por repartidor' }))
+        within(
+          within(bandeja).getByRole('list', { name: 'Efectivo pendiente por persona responsable' }),
+        )
           .getAllByRole('listitem', { name: /^Efectivo de/ })
           .map(function (item) {
             return item.getAttribute('aria-label');
@@ -273,7 +275,7 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
 
       expect(await screen.findByText('No hay efectivo pendiente de cuadre')).toBeInTheDocument();
       expect(
-        screen.queryByRole('list', { name: 'Efectivo pendiente por repartidor' }),
+        screen.queryByRole('list', { name: 'Efectivo pendiente por persona responsable' }),
       ).not.toBeInTheDocument();
     });
 

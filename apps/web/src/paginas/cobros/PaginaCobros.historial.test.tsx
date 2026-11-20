@@ -187,7 +187,7 @@ describe('PaginaCobros: historial de cuadres', function () {
       ).toBeInTheDocument();
       const texto = normalizar(cuadre.textContent);
       expect(texto).toContain(normalizar(formatearFechaHora('2026-11-18T18:05:00.000Z')));
-      expect(texto).toContain('RecibióLaura Encargada');
+      expect(texto).toContain('Registró el cuadreLaura Encargada');
       expect(texto).toContain(dato('Monto esperado', formatearPesos(15000.3)));
       expect(texto).toContain(dato('Monto entregado', formatearPesos(14999.8)));
       expect(texto).toContain(dato('Diferencia', `Faltante de ${formatearPesos(0.5)}`));

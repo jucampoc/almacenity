@@ -58,13 +58,12 @@ export const MENSAJE_SOLO_TRANSFERENCIAS =
   'Solo se confirman transferencias; el efectivo se confirma al registrar el cuadre';
 export const MENSAJE_FACTURA_ANULADA = 'La factura de esta transferencia está anulada';
 export const MENSAJE_FACTURA_PAGADA = 'La factura de esta transferencia ya está pagada';
-export const MENSAJE_SIN_EFECTIVO_PENDIENTE =
-  'Este repartidor no tiene efectivo pendiente de cuadre';
+export const MENSAJE_SIN_EFECTIVO_PENDIENTE = 'Esta persona no tiene efectivo pendiente de cuadre';
 export const MENSAJE_EFECTIVO_CAMBIO =
   'El efectivo pendiente cambió mientras se registraba el cuadre; vuelve a consultarlo';
 
 export const MENSAJE_SOLO_EFECTIVO_EN_REVISION =
-  'Este repartidor solo tiene efectivo de facturas anuladas, que requiere revisión manual';
+  'Esta persona solo tiene efectivo de facturas anuladas, que requiere revisión manual';
 
 export function mensajeFacturaAnuladaEnCuadre(numero: number): string {
   return `La factura #${numero} está anulada y tiene efectivo pendiente; revísala antes de cuadrar`;

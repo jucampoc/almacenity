@@ -415,11 +415,11 @@ describe('Listado de cuadres de efectivo (e2e)', function () {
 
   describe('validación', function () {
     it.each([
-      ['repartidorId=0', 'El repartidor debe ser un número entero positivo'],
-      ['repartidorId=-1', 'El repartidor debe ser un número entero positivo'],
-      ['repartidorId=1.5', 'El repartidor debe ser un número entero positivo'],
-      ['repartidorId=abc', 'El repartidor debe ser un número entero positivo'],
-      ['repartidorId=2147483648', 'El repartidor debe ser un número entero positivo'],
+      ['repartidorId=0', 'La persona responsable debe ser un número entero positivo'],
+      ['repartidorId=-1', 'La persona responsable debe ser un número entero positivo'],
+      ['repartidorId=1.5', 'La persona responsable debe ser un número entero positivo'],
+      ['repartidorId=abc', 'La persona responsable debe ser un número entero positivo'],
+      ['repartidorId=2147483648', 'La persona responsable debe ser un número entero positivo'],
       ['desde=10-11-2026', 'La fecha desde debe tener el formato AAAA-MM-DD'],
       ['desde=2026-02-30', 'La fecha desde no es una fecha válida'],
       ['hasta=2026/11/10', 'La fecha hasta debe tener el formato AAAA-MM-DD'],

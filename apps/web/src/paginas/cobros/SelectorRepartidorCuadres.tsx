@@ -30,7 +30,7 @@ export function SelectorRepartidorCuadres({
   return (
     <div className="flex flex-col gap-1 sm:max-w-md">
       <label htmlFor="cuadres-repartidor" className={CLASES_ETIQUETA}>
-        Repartidor
+        Persona responsable
       </label>
       <select
         id="cuadres-repartidor"
@@ -44,7 +44,7 @@ export function SelectorRepartidorCuadres({
         <option value="">Todos</option>
         {repartidorId !== undefined && !conocido && (
           <option value={repartidorId}>
-            {consulta.isPending ? 'Cargando repartidor…' : `Repartidor #${repartidorId}`}
+            {consulta.isPending ? 'Cargando persona…' : `Persona #${repartidorId}`}
           </option>
         )}
         {repartidores.map(function (repartidor) {
@@ -62,7 +62,8 @@ export function SelectorRepartidorCuadres({
           className="flex flex-wrap items-center gap-2 text-cuerpo-pequeno text-error-texto"
         >
           <span>
-            No se pudieron cargar los repartidores: {mensajesDeError(consulta.error).join(' ')}
+            No se pudieron cargar las personas responsables:{' '}
+            {mensajesDeError(consulta.error).join(' ')}
           </span>
           <button
             type="button"

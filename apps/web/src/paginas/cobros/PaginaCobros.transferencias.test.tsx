@@ -236,7 +236,7 @@ describe('PaginaCobros: transferencias pendientes', function () {
       expect(texto).toContain(normalizar(formatearPesos(30000.5)));
       expect(texto).toContain(`Fecha${normalizar(formatearFechaHora('2026-11-15T14:20:00.000Z'))}`);
       expect(texto).toContain('PedidoPedido #57');
-      expect(texto).toContain('RecibióCarlos Repartidor');
+      expect(texto).toContain('Recibido porCarlos Repartidor');
       expect(texto).not.toMatch(/teléfono|dirección|costo/i);
       expect(
         within(transferencia)

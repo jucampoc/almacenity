@@ -22,7 +22,7 @@ const CONTRASENA_PRUEBA = 'clave-cuadre-1';
 const PREFIJO_TELEFONO = '3990023';
 const RUTA = '/api/finanzas/cuadres';
 const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
-const MENSAJE_SIN_EFECTIVO = 'Este repartidor no tiene efectivo pendiente de cuadre';
+const MENSAJE_SIN_EFECTIVO = 'Esta persona no tiene efectivo pendiente de cuadre';
 
 interface DatosFactura {
   saldo?: string | number;
@@ -345,31 +345,31 @@ describe('Registro de cuadres de efectivo (e2e)', function () {
 
   describe('validación', function () {
     it.each([
-      ['sin repartidor', { montoEntregado: 1000 }, 'El repartidor es obligatorio'],
+      ['sin repartidor', { montoEntregado: 1000 }, 'La persona responsable es obligatoria'],
       [
         'repartidor 0',
         { repartidorId: 0, montoEntregado: 1000 },
-        'El repartidor debe ser un número entero positivo',
+        'La persona responsable debe ser un número entero positivo',
       ],
       [
         'repartidor negativo',
         { repartidorId: -3, montoEntregado: 1000 },
-        'El repartidor debe ser un número entero positivo',
+        'La persona responsable debe ser un número entero positivo',
       ],
       [
         'repartidor decimal',
         { repartidorId: 1.5, montoEntregado: 1000 },
-        'El repartidor debe ser un número entero positivo',
+        'La persona responsable debe ser un número entero positivo',
       ],
       [
         'repartidor en texto',
         { repartidorId: '5', montoEntregado: 1000 },
-        'El repartidor debe ser un número entero positivo',
+        'La persona responsable debe ser un número entero positivo',
       ],
       [
         'repartidor fuera de rango',
         { repartidorId: 2147483648, montoEntregado: 1000 },
-        'El repartidor debe ser un número entero positivo',
+        'La persona responsable debe ser un número entero positivo',
       ],
       ['sin monto', { repartidorId: 1 }, 'El monto entregado es obligatorio'],
       [
@@ -692,7 +692,7 @@ describe('Registro de cuadres de efectivo (e2e)', function () {
       }).expect(409);
 
       expect(mensaje(respuesta)).toBe(
-        'Este repartidor solo tiene efectivo de facturas anuladas, que requiere revisión manual',
+        'Esta persona solo tiene efectivo de facturas anuladas, que requiere revisión manual',
       );
       expect(await foto([anulada.id])).toEqual(antes);
       expect(await cuadresDe(repartidor.id)).toEqual([]);
@@ -721,7 +721,7 @@ describe('Registro de cuadres de efectivo (e2e)', function () {
       );
 
       expect(mensaje(segundo)).toBe(
-        'Este repartidor solo tiene efectivo de facturas anuladas, que requiere revisión manual',
+        'Esta persona solo tiene efectivo de facturas anuladas, que requiere revisión manual',
       );
       expect(await prisma.pago.findUniqueOrThrow({ where: { id: excepcion.id } })).toMatchObject({
         confirmado: false,

@@ -55,6 +55,7 @@ function TarjetaRepartidor({ grupo, alRegistrar, alFallar }: PropiedadesTarjetaR
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-cuerpo-pequeno text-texto-suave">Persona responsable</span>
           <h3 className="break-words text-cuerpo-destacado font-semibold text-texto">
             {grupo.repartidor.nombre}
           </h3>
@@ -136,7 +137,10 @@ export function BandejaEfectivo() {
     contenido = <EstadoVacio mensaje="No hay efectivo pendiente de cuadre" />;
   } else {
     contenido = (
-      <ul aria-label="Efectivo pendiente por repartidor" className="grid gap-3 @4xl:grid-cols-2">
+      <ul
+        aria-label="Efectivo pendiente por persona responsable"
+        className="grid gap-3 @4xl:grid-cols-2"
+      >
         {consulta.data.repartidores.map(function (grupo) {
           return (
             <TarjetaRepartidor

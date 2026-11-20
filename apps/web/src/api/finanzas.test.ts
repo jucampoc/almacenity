@@ -452,7 +452,7 @@ describe('api de finanzas', function () {
         .mockResolvedValueOnce(crearRespuesta(CUADRE, 201))
         .mockResolvedValueOnce(
           crearRespuesta(
-            { statusCode: 409, message: 'Este repartidor no tiene efectivo pendiente de cuadre' },
+            { statusCode: 409, message: 'Esta persona no tiene efectivo pendiente de cuadre' },
             409,
           ),
         );
@@ -467,12 +467,12 @@ describe('api de finanzas', function () {
       expect(JSON.parse(llamada(1).opciones.body as string)).toEqual(solicitud);
       expect(error).toMatchObject({
         estado: 409,
-        mensajes: ['Este repartidor no tiene efectivo pendiente de cuadre'],
+        mensajes: ['Esta persona no tiene efectivo pendiente de cuadre'],
       });
     });
 
     it.each([
-      [409, 'Este repartidor no tiene efectivo pendiente de cuadre'],
+      [409, 'Esta persona no tiene efectivo pendiente de cuadre'],
       [409, 'La factura #31 está anulada y tiene efectivo pendiente; revísala antes de cuadrar'],
       [400, 'El monto entregado debe ser un número con máximo 2 decimales'],
       [403, 'No tienes permiso para realizar esta acción'],

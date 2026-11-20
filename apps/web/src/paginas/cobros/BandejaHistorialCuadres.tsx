@@ -82,6 +82,7 @@ function TarjetaCuadre({ cuadre }: { cuadre: ResumenCuadre }) {
       className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
     >
       <div className="flex flex-col gap-1">
+        <span className="text-cuerpo-pequeno text-texto-suave">Persona responsable</span>
         <h3 className="break-words text-cuerpo-destacado font-semibold text-texto">
           {cuadre.repartidor.nombre}
         </h3>
@@ -90,7 +91,7 @@ function TarjetaCuadre({ cuadre }: { cuadre: ResumenCuadre }) {
         </span>
       </div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-cuerpo-pequeno">
-        <Dato etiqueta="Recibió" valor={cuadre.recibidoPor.nombre} />
+        <Dato etiqueta="Registró el cuadre" valor={cuadre.recibidoPor.nombre} />
         <Dato etiqueta="Monto esperado" valor={formatearPesos(cuadre.montoEsperado)} />
         <Dato etiqueta="Monto entregado" valor={formatearPesos(cuadre.montoEntregado)} />
         <Dato etiqueta="Diferencia" valor={capitalizar(describirDiferencia(cuadre.diferencia))} />

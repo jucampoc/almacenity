@@ -24,7 +24,7 @@ function PagoDelCuadre({ pago }: { pago: PagoDeCuadre }) {
       </div>
       <span className="break-words text-cuerpo-pequeno text-texto">{pago.cliente.nombre}</span>
       <span className="break-words text-cuerpo-pequeno text-texto-suave">
-        Recibió {pago.recibidoPor.nombre} · {formatearFechaHora(pago.fecha)}
+        Recibido por {pago.recibidoPor.nombre} · {formatearFechaHora(pago.fecha)}
       </span>
     </li>
   );

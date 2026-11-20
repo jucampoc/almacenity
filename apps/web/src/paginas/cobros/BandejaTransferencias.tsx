@@ -49,7 +49,7 @@ function TarjetaTransferencia({ transferencia, alConfirmar }: PropiedadesTarjeta
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-cuerpo-pequeno">
         <Dato etiqueta="Fecha" valor={formatearFechaHora(transferencia.fecha)} />
         <Dato etiqueta="Pedido" valor={`Pedido #${transferencia.pedido.numero}`} />
-        <Dato etiqueta="Recibió" valor={transferencia.recibidoPor.nombre} />
+        <Dato etiqueta="Recibido por" valor={transferencia.recibidoPor.nombre} />
       </dl>
       <div className="mt-auto">
         <ConfirmacionTransferencia transferencia={transferencia} alConfirmar={alConfirmar} />

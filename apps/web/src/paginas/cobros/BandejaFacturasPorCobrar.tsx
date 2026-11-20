@@ -7,6 +7,7 @@ import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
+import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { formatearPesos } from '../../utilidades/formato';
 import { RegistroCobro } from './RegistroCobro';
 import { mensajeCobroRegistrado } from './textos';
@@ -82,6 +83,7 @@ function TarjetaCobro({ factura, soloConsulta, alRegistrar }: PropiedadesTarjeta
 export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boolean }) {
   const clienteConsultas = useQueryClient();
   const [exito, asignarExito] = useState('');
+  const registraCualquiera = useTienePermiso('cobros.registrar_todos');
   const consulta = useInfiniteQuery({
     queryKey: clavesFinanzas.listaFacturasPorCobrar({}),
     queryFn: function ({ pageParam }) {
@@ -181,6 +183,8 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
         <p className="text-cuerpo-pequeno text-texto-suave">
           Facturas de pedidos entregados por todos los repartidores. Solo consulta: el cobro lo
           registra el repartidor.
+          {registraCualquiera &&
+            ' Para registrar un cobro recibido por ti, ábrelo desde el detalle de la factura en Facturas.'}
         </p>
       )}
       {exito && <AvisoExito mensaje={exito} />}

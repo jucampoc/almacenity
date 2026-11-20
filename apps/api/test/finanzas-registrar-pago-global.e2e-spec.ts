@@ -5,6 +5,7 @@ import { hash } from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type {
+  DetalleCuadre,
   EfectivoPendiente,
   EstadoFactura,
   EstadoPedido,
@@ -12,6 +13,7 @@ import type {
   PaginaCuadres,
   PaginaTransferenciasPendientes,
   Permiso,
+  RepartidorConCuadres,
   RespuestaInicioSesion,
   RespuestaRegistrarPago,
   Rol,
@@ -527,6 +529,109 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
       await como(encargada.token, 'post', `/api/finanzas/pagos/${pagoId}/confirmar`).expect(200);
 
       expect(await saldoDe(factura.id)).toBe('75000');
+    });
+  });
+
+  describe('cuadres por persona responsable', function () {
+    it('cada cuadre toma solo el efectivo de su responsable, incluido el propio, y lo registra a nombre de quien cuadra', async function () {
+      const facturas = {
+        repartidor: await crearFactura(),
+        encargada: await crearFactura(),
+        dueno: await crearFactura(),
+      };
+      await registrar(
+        facturas.repartidor.numero,
+        { monto: 1000, medio: 'efectivo' },
+        repartidor.token,
+      ).expect(201);
+      await registrar(
+        facturas.encargada.numero,
+        { monto: 2000, medio: 'efectivo' },
+        encargada.token,
+      ).expect(201);
+      await registrar(
+        facturas.dueno.numero,
+        { monto: 3000, medio: 'efectivo' },
+        dueno.token,
+      ).expect(201);
+
+      const deLaEncargada = await registrarCuadre(encargada.id, 2000, encargada.token);
+      const delDueno = await registrarCuadre(dueno.id, 3000, dueno.token);
+      const delRepartidor = await registrarCuadre(repartidor.id, 1000, encargada.token);
+
+      for (const [cuadre, esperado, responsable, registro] of [
+        [deLaEncargada, 2000, encargada, encargada],
+        [delDueno, 3000, dueno, dueno],
+        [delRepartidor, 1000, repartidor, encargada],
+      ] as const) {
+        expect(cuadre).toMatchObject({ montoEsperado: esperado, cantidadPagos: 1 });
+        const detalle = (
+          await como(dueno.token, 'get', `/api/finanzas/cuadres/${cuadre.id}`).expect(200)
+        ).body as DetalleCuadre;
+        expect(detalle.repartidor.id).toBe(responsable.id);
+        expect(detalle.recibidoPor.id).toBe(registro.id);
+        expect(
+          detalle.pagos.map(function (pago) {
+            return pago.recibidoPor.id;
+          }),
+        ).toEqual([responsable.id]);
+      }
+      expect(await saldoDe(facturas.repartidor.id)).toBe('99000');
+      expect(await saldoDe(facturas.encargada.id)).toBe('98000');
+      expect(await saldoDe(facturas.dueno.id)).toBe('97000');
+    });
+
+    it('cuadrar a una persona sin efectivo propio responde 409 aunque otras tengan efectivo pendiente', async function () {
+      const factura = await crearFactura();
+      await registrar(factura.numero, { monto: 2000, medio: 'efectivo' }, encargada.token).expect(
+        201,
+      );
+
+      const respuesta = await como(dueno.token, 'post', '/api/finanzas/cuadres')
+        .send({ repartidorId: repartidor.id, montoEntregado: 2000 })
+        .expect(409);
+
+      expect(mensaje(respuesta)).toBe('Esta persona no tiene efectivo pendiente de cuadre');
+      const [pago] = await pagosDe(factura.id);
+      expect(pago).toMatchObject({
+        recibidoPorId: encargada.id,
+        confirmado: false,
+        cuadreId: null,
+      });
+      expect(await saldoDe(factura.id)).toBe('100000');
+    });
+
+    it('el filtro del historial lista y separa a repartidores, encargada y dueño como responsables', async function () {
+      for (const cuenta of [repartidor, encargada, dueno]) {
+        const factura = await crearFactura();
+        await registrar(factura.numero, { monto: 500, medio: 'efectivo' }, cuenta.token).expect(
+          201,
+        );
+        await registrarCuadre(cuenta.id, 500, dueno.token);
+      }
+
+      const responsables = (
+        await como(encargada.token, 'get', '/api/finanzas/cuadres/repartidores').expect(200)
+      ).body as RepartidorConCuadres[];
+      const ids = responsables.map(function (persona) {
+        return persona.id;
+      });
+      expect(ids).toEqual(expect.arrayContaining([repartidor.id, encargada.id, dueno.id]));
+      for (const cuenta of [repartidor, encargada, dueno]) {
+        const pagina = (
+          await como(
+            encargada.token,
+            'get',
+            `/api/finanzas/cuadres?repartidorId=${cuenta.id}`,
+          ).expect(200)
+        ).body as PaginaCuadres;
+        expect(
+          pagina.cuadres.every(function (cuadre) {
+            return cuadre.repartidor.id === cuenta.id && cuadre.recibidoPor.id === dueno.id;
+          }),
+        ).toBe(true);
+        expect(pagina.cuadres.length).toBeGreaterThan(0);
+      }
     });
   });
 

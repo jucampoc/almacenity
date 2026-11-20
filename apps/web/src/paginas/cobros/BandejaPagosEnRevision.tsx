@@ -30,7 +30,7 @@ function TarjetaPagoEnRevision({ pago }: { pago: PagoEnRevision }) {
       </div>
       <span className="break-words text-cuerpo text-texto">{pago.cliente.nombre}</span>
       <span className="break-words text-cuerpo-pequeno text-texto-suave">
-        Recibió {pago.recibidoPor.nombre} · {formatearFechaHora(pago.fecha)}
+        Recibido por {pago.recibidoPor.nombre} · {formatearFechaHora(pago.fecha)}
       </span>
       <p className="flex items-center gap-2 rounded-md bg-advertencia-suave px-3 py-2 text-cuerpo-pequeno text-advertencia-texto">
         <TriangleAlert size={TAMANO_ICONO.etiqueta} className="shrink-0" aria-hidden="true" />

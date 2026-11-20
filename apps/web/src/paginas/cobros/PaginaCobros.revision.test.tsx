@@ -200,7 +200,7 @@ describe('PaginaCobros: pagos en revisión', function () {
       expect(normalizar(tarjeta.textContent)).toBe(
         normalizar(
           `Factura #31 · Pedido #57${formatearPesos(5000.5)}Tienda La Esquina` +
-            `Recibió Carlos Repartidor · ${formatearFechaHora('2026-11-16T15:00:00.000Z')}${MOTIVO}`,
+            `Recibido por Carlos Repartidor · ${formatearFechaHora('2026-11-16T15:00:00.000Z')}${MOTIVO}`,
         ),
       );
       expect(within(seccion).queryByRole('button')).not.toBeInTheDocument();

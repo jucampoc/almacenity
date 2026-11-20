@@ -71,7 +71,7 @@ function seccion() {
 }
 
 function selector() {
-  return within(seccion()).getByRole('combobox', { name: 'Repartidor' });
+  return within(seccion()).getByRole('combobox', { name: 'Persona responsable' });
 }
 
 function opciones() {
@@ -151,7 +151,7 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
       await abrir('/cobros/cuadres?repartidorId=99');
 
       expect(selector()).toHaveValue('99');
-      expect(opciones()).toContain('Repartidor #99');
+      expect(opciones()).toContain('Persona #99');
       expect(cuadresSimulado.mock.calls[0][0]).toStrictEqual({ repartidorId: 99, pagina: 1 });
     });
 
@@ -315,10 +315,10 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
 
       const alerta = await within(seccion()).findByRole('alert');
       expect(alerta).toHaveTextContent(
-        'No se pudieron cargar los repartidores: Error del servidor',
+        'No se pudieron cargar las personas responsables: Error del servidor',
       );
       expect(selector()).toHaveAccessibleDescription(
-        'No se pudieron cargar los repartidores: Error del servidor Reintentar',
+        'No se pudieron cargar las personas responsables: Error del servidor Reintentar',
       );
       expect(await screen.findByRole('listitem', { name: 'Cuadre #12' })).toBeInTheDocument();
       expect(cuadresSimulado.mock.calls[0][0]).toStrictEqual({ pagina: 1 });
@@ -339,7 +339,7 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
       const enrutador = renderizarComo(SOLO_CUADRES, '/cobros/cuadres?repartidorId=4');
       await within(seccion()).findByRole('alert');
       expect(selector()).toHaveValue('4');
-      expect(opciones()).toEqual(['Todos', 'Repartidor #4']);
+      expect(opciones()).toEqual(['Todos', 'Persona #4']);
 
       await usuario.selectOptions(selector(), 'Todos');
 

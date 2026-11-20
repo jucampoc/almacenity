@@ -9,8 +9,8 @@ export const MENSAJES_PAGO = {
 };
 
 export const MENSAJES_CUADRE = {
-  repartidorObligatorio: 'El repartidor es obligatorio',
-  repartidorValido: 'El repartidor debe ser un número entero positivo',
+  repartidorObligatorio: 'La persona responsable es obligatoria',
+  repartidorValido: 'La persona responsable debe ser un número entero positivo',
   montoObligatorio: 'El monto entregado es obligatorio',
   montoNumero: 'El monto entregado debe ser un número con máximo 2 decimales',
   montoNoNegativo: 'El monto entregado no puede ser negativo',
@@ -18,7 +18,7 @@ export const MENSAJES_CUADRE = {
 };
 
 export const MENSAJES_LISTAR_CUADRES = {
-  repartidorEntero: 'El repartidor debe ser un número entero positivo',
+  repartidorEntero: 'La persona responsable debe ser un número entero positivo',
   desdeFormato: 'La fecha desde debe tener el formato AAAA-MM-DD',
   desdeInvalida: 'La fecha desde no es una fecha válida',
   hastaFormato: 'La fecha hasta debe tener el formato AAAA-MM-DD',

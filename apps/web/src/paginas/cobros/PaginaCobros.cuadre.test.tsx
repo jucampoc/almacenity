@@ -395,7 +395,7 @@ describe('PaginaCobros: registro de cuadres', function () {
 
     it('si el 409 refleja que ya no hay efectivo, la tarjeta desaparece y el aviso de la sección queda', async function () {
       const usuario = await abrir();
-      const mensaje = 'Este repartidor no tiene efectivo pendiente de cuadre';
+      const mensaje = 'Esta persona no tiene efectivo pendiente de cuadre';
       registrarSimulado.mockRejectedValueOnce(new ErrorApi(409, [mensaje]));
       await continuar(usuario, '15.000,3');
       efectivoSimulado.mockResolvedValue({ repartidores: [] });
