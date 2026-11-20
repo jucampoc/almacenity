@@ -262,10 +262,12 @@ export function aTransferenciaPendiente(fila: FilaTransferenciaPendiente): Trans
   };
 }
 
-export function aFacturaPorCobrar(fila: FilaFacturaPorCobrar): FacturaPorCobrar {
-  const pendientes = fila.pagos.reduce(function (suma, pago) {
-    return suma.plus(pago.monto);
-  }, new Prisma.Decimal(0));
+type BaseFacturaPorCobrar = Omit<FilaFacturaPorCobrar, 'pagos'>;
+
+function armarFacturaPorCobrar(
+  fila: BaseFacturaPorCobrar,
+  pendientes: Prisma.Decimal,
+): FacturaPorCobrar {
   const disponible = Prisma.Decimal.max(fila.saldo.minus(pendientes), 0);
   return {
     numero: fila.numero,
@@ -278,6 +280,13 @@ export function aFacturaPorCobrar(fila: FilaFacturaPorCobrar): FacturaPorCobrar 
     pagosPendientes: pendientes.toNumber(),
     disponible: disponible.toNumber(),
   };
+}
+
+export function aFacturaPorCobrar(fila: FilaFacturaPorCobrar): FacturaPorCobrar {
+  const pendientes = fila.pagos.reduce(function (suma, pago) {
+    return suma.plus(pago.monto);
+  }, new Prisma.Decimal(0));
+  return armarFacturaPorCobrar(fila, pendientes);
 }
 
 interface PagoConEstado {
@@ -301,8 +310,8 @@ function sumarAbonado(pagos: PagoConEstado[]): number {
 
 export function aFacturaListada(fila: FilaFacturaListada): FacturaPorCobrarListada {
   return {
-    ...aFacturaPorCobrar({ ...fila, pagos: pagosPendientes(fila.pagos) }),
-    totalAbonado: sumarAbonado(fila.pagos),
+    ...armarFacturaPorCobrar(fila, fila.pendientes),
+    totalAbonado: fila.abonado.toNumber(),
   };
 }
 

@@ -529,7 +529,10 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     it('cada factura suma solo sus propios pagos, en la vista global, con búsqueda y en otras páginas', async function () {
       const primera = await crearFactura({
         repartidorId: repartidor.id,
-        pagos: [{ monto: '10.01', confirmado: true }],
+        pagos: [
+          { monto: '10.01', confirmado: true },
+          { monto: '0.07', confirmado: false },
+        ],
       });
       const segunda = await crearFactura({
         repartidorId: repartidor.id,
@@ -542,6 +545,18 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
 
       expect(await abonadoDe(primera.numero)).toBe(10.01);
       expect(await abonadoDe(segunda.numero)).toBe(50.06);
+      expect((await pagina()).facturas).toEqual([
+        expect.objectContaining({
+          numero: primera.numero,
+          pagosPendientes: 0.07,
+          totalAbonado: 10.01,
+        }),
+        expect.objectContaining({
+          numero: segunda.numero,
+          pagosPendientes: 0,
+          totalAbonado: 50.06,
+        }),
+      ]);
       expect(await abonadoDe(segunda.numero, tokenEncargada)).toBe(50.06);
       const paginaDos = await pagina(repartidor.token, '?porPagina=1&pagina=2');
       expect(paginaDos.facturas).toEqual([

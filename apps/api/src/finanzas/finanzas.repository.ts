@@ -31,13 +31,21 @@ export type FilaFacturaPorCobrar = Prisma.FacturaGetPayload<{
 }>;
 
 const SELECCION_FACTURA_LISTADA = {
-  ...SELECCION_FACTURA_POR_COBRAR,
-  pagos: { select: { monto: true, confirmado: true } },
+  id: true,
+  numero: true,
+  fecha: true,
+  fechaVencimiento: true,
+  total: true,
+  saldo: true,
+  pedido: SELECCION_FACTURA_POR_COBRAR.pedido,
 } satisfies Prisma.FacturaSelect;
 
 export type FilaFacturaListada = Prisma.FacturaGetPayload<{
   select: typeof SELECCION_FACTURA_LISTADA;
-}>;
+}> & {
+  pendientes: Prisma.Decimal;
+  abonado: Prisma.Decimal;
+};
 
 const SELECCION_COBRO_FACTURA = {
   numero: true,
@@ -288,16 +296,35 @@ export class FinanzasRepository {
         ...(consulta.clienteIds === null ? {} : { clienteId: { in: consulta.clienteIds } }),
       },
     };
-    const [filas, agregado, antiguedad] = await this.prisma.$transaction([
-      this.prisma.factura.findMany({
-        where,
-        select: SELECCION_FACTURA_LISTADA,
-        orderBy: [{ fechaVencimiento: { sort: 'asc', nulls: 'last' } }, { numero: 'asc' }],
-        skip: consulta.saltar,
-        take: consulta.tomar,
-      }),
-      this.prisma.factura.aggregate({ where, _count: { _all: true }, _sum: { saldo: true } }),
-      this.prisma.$queryRaw<{ promedio: Prisma.Decimal | null }[]>`
+    return this.prisma.$transaction(
+      async function (tx) {
+        const facturas = await tx.factura.findMany({
+          where,
+          select: SELECCION_FACTURA_LISTADA,
+          orderBy: [{ fechaVencimiento: { sort: 'asc', nulls: 'last' } }, { numero: 'asc' }],
+          skip: consulta.saltar,
+          take: consulta.tomar,
+        });
+        const sumas =
+          facturas.length === 0
+            ? []
+            : await tx.pago.groupBy({
+                by: ['facturaId', 'confirmado'],
+                where: {
+                  facturaId: {
+                    in: facturas.map(function (factura) {
+                      return factura.id;
+                    }),
+                  },
+                },
+                _sum: { monto: true },
+              });
+        const agregado = await tx.factura.aggregate({
+          where,
+          _count: { _all: true },
+          _sum: { saldo: true },
+        });
+        const antiguedad = await tx.$queryRaw<{ promedio: Prisma.Decimal | null }[]>`
         SELECT avg(${consulta.fechaCorte}::date - (f.fecha AT TIME ZONE ${ZONA_HORARIA})::date)
                  AS promedio
         FROM facturas f
@@ -308,15 +335,31 @@ export class FinanzasRepository {
           AND (${consulta.distribuidorId}::int IS NULL
                OR p.distribuidor_id = ${consulta.distribuidorId}::int)
           AND (${consulta.clienteIds}::int[] IS NULL
-               OR p.cliente_id = ANY(${consulta.clienteIds}::int[]))`,
-    ]);
-    const promedio = antiguedad[0]?.promedio ?? null;
-    return {
-      filas,
-      total: agregado._count._all,
-      saldo: agregado._sum.saldo ?? new Prisma.Decimal(0),
-      antiguedadPromedio: promedio === null ? null : new Prisma.Decimal(promedio),
-    };
+               OR p.cliente_id = ANY(${consulta.clienteIds}::int[]))`;
+        const promedio = antiguedad[0]?.promedio ?? null;
+        return {
+          filas: facturas.map(function (factura) {
+            let pendientes = new Prisma.Decimal(0);
+            let abonado = new Prisma.Decimal(0);
+            for (const suma of sumas) {
+              if (suma.facturaId === factura.id) {
+                const monto = suma._sum.monto ?? new Prisma.Decimal(0);
+                if (suma.confirmado) {
+                  abonado = abonado.plus(monto);
+                } else {
+                  pendientes = pendientes.plus(monto);
+                }
+              }
+            }
+            return { ...factura, pendientes, abonado };
+          }),
+          total: agregado._count._all,
+          saldo: agregado._sum.saldo ?? new Prisma.Decimal(0),
+          antiguedadPromedio: promedio === null ? null : new Prisma.Decimal(promedio),
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   async buscarClientesIds(busqueda: BusquedaClientes): Promise<number[]> {
