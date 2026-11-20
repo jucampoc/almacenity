@@ -191,4 +191,102 @@ describe('PaginaCobros: facturas completadas', function () {
     expect(campoBusqueda()).toHaveValue('');
     expect(await screen.findByText('Aún no hay facturas completadas')).toBeInTheDocument();
   });
+
+  describe('resumen', function () {
+    function metricas() {
+      return within(screen.getByLabelText('Resumen de facturas completadas'))
+        .getAllByRole('term')
+        .map(function (termino) {
+          return [termino.textContent, normalizar(termino.nextElementSibling?.textContent ?? null)];
+        });
+    }
+
+    function conResumen(
+      facturas: FacturaCompletada[],
+      total: number,
+      totalAbonado: number,
+      pagina = 1,
+      totalPaginas = 1,
+    ): PaginaFacturasCompletadas {
+      return {
+        ...paginaCompletadas(facturas, pagina, totalPaginas, total),
+        resumen: { totalAbonado },
+      };
+    }
+
+    it('usa total y resumen del servidor, no las facturas visibles, y conserva el más reciente al cargar más', async function () {
+      completadasSimulado
+        .mockResolvedValueOnce(
+          conResumen(
+            [completada(12, 'Panadería Sol'), completada(11, 'Tienda Norte')],
+            57,
+            987654.32,
+            1,
+            2,
+          ),
+        )
+        .mockResolvedValueOnce(conResumen([completada(10, 'Tienda Sur')], 58, 1000000.01, 2, 2));
+      const usuario = await abrir();
+
+      await usuario.click(pestana('Completadas'));
+
+      await screen.findByLabelText('Resumen de facturas completadas');
+      expect(metricas()).toEqual([
+        ['Facturas completadas', '57'],
+        ['Total abonado', '$ 987.654,32'],
+      ]);
+
+      await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+      await screen.findByRole('listitem', { name: 'Factura #10' });
+
+      expect(metricas()).toEqual([
+        ['Facturas completadas', '58'],
+        ['Total abonado', '$ 1.000.000,01'],
+      ]);
+    });
+
+    it('sigue la búsqueda y mientras llega no muestra cifras de la búsqueda anterior', async function () {
+      let resolver: (pagina: PaginaFacturasCompletadas) => void = function () {};
+      completadasSimulado.mockImplementation(function (filtro) {
+        if (filtro?.busqueda === 'sol') {
+          return new Promise(function (resolucion) {
+            resolver = resolucion;
+          });
+        }
+        return Promise.resolve(conResumen([completada(12, 'Panadería Sol')], 9, 450000));
+      });
+      const usuario = await abrir();
+      await usuario.click(pestana('Completadas'));
+      await screen.findByLabelText('Resumen de facturas completadas');
+      expect(metricas()[0]).toEqual(['Facturas completadas', '9']);
+
+      await usuario.click(campoBusqueda());
+      await usuario.paste('sol');
+
+      expect(await screen.findByText('Cargando facturas completadas…')).toBeInTheDocument();
+      expect(screen.queryByLabelText('Resumen de facturas completadas')).not.toBeInTheDocument();
+      resolver(conResumen([completada(12, 'Panadería Sol')], 1, 50000.5));
+
+      await waitFor(function () {
+        expect(metricas()).toEqual([
+          ['Facturas completadas', '1'],
+          ['Total abonado', '$ 50.000,5'],
+        ]);
+      });
+      expect(completadasSimulado).toHaveBeenLastCalledWith({ pagina: 1, busqueda: 'sol' });
+    });
+
+    it('con la lista vacía muestra 0 facturas y $ 0', async function () {
+      completadasSimulado.mockResolvedValue(conResumen([], 0, 0));
+      const usuario = await abrir();
+
+      await usuario.click(pestana('Completadas'));
+
+      expect(await screen.findByText('Aún no hay facturas completadas')).toBeInTheDocument();
+      expect(metricas()).toEqual([
+        ['Facturas completadas', '0'],
+        ['Total abonado', '$ 0'],
+      ]);
+    });
+  });
 });

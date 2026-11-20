@@ -6,6 +6,7 @@ import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import { ResumenFacturasCompletadas } from './ResumenFacturasPorCobrar';
 
 function describirTotal(total: number): string {
   return total === 1 ? '1 factura completada' : `${total} facturas completadas`;
@@ -87,22 +88,29 @@ export function ListaFacturasCompletadas({
       />
     );
   }
+  const resumen = <ResumenFacturasCompletadas pagina={paginas[paginas.length - 1]} />;
   if (facturas.length === 0) {
-    return busqueda ? (
-      <EstadoVacio
-        mensaje={`Ninguna factura completada coincide con “${busqueda}”`}
-        accion={
-          <button type="button" onClick={alLimpiarBusqueda} className={CLASES_BOTON_SECUNDARIO}>
-            Limpiar búsqueda
-          </button>
-        }
-      />
-    ) : (
-      <EstadoVacio mensaje="Aún no hay facturas completadas" />
+    return (
+      <div className="flex flex-col gap-3">
+        {resumen}
+        {busqueda ? (
+          <EstadoVacio
+            mensaje={`Ninguna factura completada coincide con “${busqueda}”`}
+            accion={
+              <button type="button" onClick={alLimpiarBusqueda} className={CLASES_BOTON_SECUNDARIO}>
+                Limpiar búsqueda
+              </button>
+            }
+          />
+        ) : (
+          <EstadoVacio mensaje="Aún no hay facturas completadas" />
+        )}
+      </div>
     );
   }
   return (
     <div className="flex flex-col gap-3">
+      {resumen}
       <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
       <ul
         aria-label="Facturas completadas"

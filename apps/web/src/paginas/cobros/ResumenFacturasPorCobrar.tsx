@@ -1,4 +1,4 @@
-import type { PaginaFacturasPorCobrar } from '@almacenity/tipos';
+import type { PaginaFacturasCompletadas, PaginaFacturasPorCobrar } from '@almacenity/tipos';
 import { formatearPesos } from '../../utilidades/formato';
 
 const FORMATO_DIAS = new Intl.NumberFormat('es-CO', {
@@ -45,6 +45,18 @@ export function ResumenFacturasPorCobrar({ pagina }: { pagina: PaginaFacturasPor
         valor={describirAntiguedad(pagina.resumen.antiguedadPromedioDias)}
         claseExtra="col-span-2 @3xl:col-span-1"
       />
+    </dl>
+  );
+}
+
+export function ResumenFacturasCompletadas({ pagina }: { pagina: PaginaFacturasCompletadas }) {
+  return (
+    <dl
+      aria-label="Resumen de facturas completadas"
+      className="grid grid-cols-2 gap-3 @3xl:grid-cols-3"
+    >
+      <Metrica etiqueta="Facturas completadas" valor={String(pagina.total)} />
+      <Metrica etiqueta="Total abonado" valor={formatearPesos(pagina.resumen.totalAbonado)} />
     </dl>
   );
 }
