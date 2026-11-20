@@ -1,5 +1,6 @@
 import type {
   CuadreRegistrado,
+  EstadoPagoRegistrado,
   MedioPago,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
@@ -14,6 +15,14 @@ export const ETIQUETAS_MEDIO: Record<MedioPago, string> = {
   efectivo: 'Efectivo',
   transferencia: 'Transferencia',
 };
+
+export const ETIQUETAS_ESTADO_PAGO: Record<EstadoPagoRegistrado, string> = {
+  pendiente: 'Pendiente',
+  confirmado: 'Confirmado',
+  cuadrado: 'Cuadrado',
+};
+
+export const MENSAJE_NOTA_LARGA = 'La nota no puede tener más de 500 caracteres';
 
 export const CONSECUENCIAS_MEDIO: Record<MedioPago, string> = {
   efectivo:

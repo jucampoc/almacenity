@@ -1,15 +1,21 @@
 import type { FacturaPorCobrar, RespuestaRegistrarPago } from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Wallet } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { clavesFinanzas, listarFacturasPorCobrar } from '../../api/finanzas';
+import { clavesVentas } from '../../api/ventas';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
+import {
+  CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_SECUNDARIO,
+} from '../../componentes/formulario/estilos';
+import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { formatearPesos } from '../../utilidades/formato';
-import { RegistroCobro } from './RegistroCobro';
+import { DialogoCobroFactura } from './DialogoCobroFactura';
 import { mensajeCobroRegistrado } from './textos';
 
 function describirTotal(total: number): string {
@@ -32,7 +38,14 @@ interface PropiedadesTarjetaCobro {
 }
 
 function TarjetaCobro({ factura, soloConsulta, alRegistrar }: PropiedadesTarjetaCobro) {
+  const [dialogoAbierto, asignarDialogoAbierto] = useState(false);
+  const disparador = useRef<HTMLButtonElement>(null);
   const sinDisponible = factura.disponible <= 0;
+
+  function cerrarDialogo() {
+    asignarDialogoAbierto(false);
+    disparador.current?.focus();
+  }
   return (
     <li
       aria-label={`Factura #${factura.numero}`}
@@ -72,7 +85,29 @@ function TarjetaCobro({ factura, soloConsulta, alRegistrar }: PropiedadesTarjeta
               Los pagos pendientes ya cubren el saldo; no se puede registrar otro cobro.
             </p>
           ) : (
-            <RegistroCobro factura={factura} alRegistrar={alRegistrar} />
+            <button
+              ref={disparador}
+              type="button"
+              aria-label={`Registrar cobro de la factura #${factura.numero}`}
+              aria-haspopup="dialog"
+              onClick={function () {
+                asignarDialogoAbierto(true);
+              }}
+              className={`${CLASES_BOTON_PRINCIPAL} w-full`}
+            >
+              <Wallet size={TAMANO_ICONO.control} aria-hidden="true" />
+              Registrar cobro
+            </button>
+          )}
+          {dialogoAbierto && (
+            <DialogoCobroFactura
+              numero={factura.numero}
+              alCerrar={cerrarDialogo}
+              alRegistrar={function (respuesta) {
+                asignarDialogoAbierto(false);
+                alRegistrar(respuesta);
+              }}
+            />
           )}
         </div>
       )}
@@ -96,8 +131,18 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
   });
 
   function alRegistrar(respuesta: RespuestaRegistrarPago) {
+    const numero = respuesta.factura.numero;
     asignarExito(mensajeCobroRegistrado(respuesta));
     void clienteConsultas.invalidateQueries({ queryKey: clavesFinanzas.facturasPorCobrar });
+    void clienteConsultas.invalidateQueries({ queryKey: clavesFinanzas.cobroFactura(numero) });
+    void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.factura(numero) });
+    void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.facturas });
+    void clienteConsultas.invalidateQueries({
+      queryKey:
+        respuesta.pago.medio === 'transferencia'
+          ? clavesFinanzas.transferenciasPendientes
+          : clavesFinanzas.efectivoPendiente,
+    });
   }
 
   const paginas = consulta.data?.pages ?? [];

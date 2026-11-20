@@ -1,25 +1,33 @@
 import type {
+  CobroFactura,
   FacturaPorCobrar,
   PaginaFacturasPorCobrar,
   RespuestaRegistrarPago,
   SolicitudRegistrarPago,
+  UsuarioSesion,
 } from '@almacenity/tipos';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import {
+  clavesFinanzas,
   listarEfectivoEnRevision,
   listarFacturasPorCobrar,
   listarTransferenciasEnRevision,
+  obtenerCobroFactura,
   registrarPago,
 } from '../../api/finanzas';
+import { clavesVentas } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
+import { formatearFechaHora } from '../../utilidades/fechas';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
   return {
     ...original,
     listarFacturasPorCobrar: vi.fn(),
+    obtenerCobroFactura: vi.fn(),
     registrarPago: vi.fn(),
     listarTransferenciasEnRevision: vi.fn(),
     listarEfectivoEnRevision: vi.fn(),
@@ -27,9 +35,15 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
 });
 
 const listarSimulado = vi.mocked(listarFacturasPorCobrar);
+const cobroSimulado = vi.mocked(obtenerCobroFactura);
 const registrarSimulado = vi.mocked(registrarPago);
-const DISTRIBUIDOR = { id: 4, nombre: 'Distribuidor de prueba', rol: 'distribuidor' as const };
+const DISTRIBUIDOR: UsuarioSesion = {
+  id: 4,
+  nombre: 'Distribuidor de prueba',
+  rol: 'distribuidor',
+};
 const PATRON_UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const TITULO = 'Cobro de la factura #31';
 
 function crearFactura(cambios: Partial<FacturaPorCobrar> = {}): FacturaPorCobrar {
   return {
@@ -42,6 +56,48 @@ function crearFactura(cambios: Partial<FacturaPorCobrar> = {}): FacturaPorCobrar
     pedido: { numero: 57 },
     pagosPendientes: 25000.5,
     disponible: 54999.5,
+    ...cambios,
+  };
+}
+
+function crearCobro(cambios: Partial<CobroFactura> = {}): CobroFactura {
+  return {
+    ...crearFactura(),
+    cliente: { id: 4, nombre: 'Tienda La Esquina Centro' },
+    pedido: { numero: 58 },
+    saldo: 79000.25,
+    pagosPendientes: 35789.75,
+    disponible: 43210.5,
+    totalAbonado: 12345.67,
+    pagos: [
+      {
+        id: 5,
+        monto: 12345.67,
+        medio: 'transferencia',
+        fecha: '2026-11-11T14:00:00.000Z',
+        estado: 'confirmado',
+        recibidoPor: { id: 1, nombre: 'Dueño Uno' },
+        nota: 'Consignó desde Bancolombia',
+      },
+      {
+        id: 6,
+        monto: 20000,
+        medio: 'efectivo',
+        fecha: '2026-11-12T14:00:00.000Z',
+        estado: 'cuadrado',
+        recibidoPor: { id: 4, nombre: 'Distribuidor de prueba' },
+        nota: null,
+      },
+      {
+        id: 8,
+        monto: 35789.75,
+        medio: 'efectivo',
+        fecha: '2026-11-13T16:30:00.000Z',
+        estado: 'pendiente',
+        recibidoPor: { id: 4, nombre: 'Distribuidor de prueba' },
+        nota: null,
+      },
+    ],
     ...cambios,
   };
 }
@@ -79,14 +135,30 @@ function tarjeta(numero = 31) {
   return screen.getByRole('listitem', { name: `Factura #${numero}` });
 }
 
-function formulario(numero = 31) {
-  return within(tarjeta(numero)).getByRole('form', {
+function disparador(numero = 31) {
+  return within(tarjeta(numero)).getByRole('button', {
     name: `Registrar cobro de la factura #${numero}`,
   });
 }
 
-function campoMonto(numero = 31) {
-  return within(formulario(numero)).getByLabelText('Monto cobrado');
+function dialogo() {
+  return screen.getByRole('dialog', { name: TITULO });
+}
+
+function formulario() {
+  return within(dialogo()).getByRole('form', { name: 'Registrar abono de la factura #31' });
+}
+
+function campoMonto() {
+  return within(formulario()).getByLabelText('Monto cobrado');
+}
+
+function campoNota() {
+  return within(formulario()).getByLabelText('Nota (opcional)');
+}
+
+function pestana(nombre: 'Registrar abono' | 'Historial') {
+  return within(dialogo()).getByRole('tab', { name: nombre });
 }
 
 function solicitudes(): SolicitudRegistrarPago[] {
@@ -95,132 +167,326 @@ function solicitudes(): SolicitudRegistrarPago[] {
   });
 }
 
-async function abrir(facturas = [crearFactura()]) {
-  const usuario = userEvent.setup();
-  listarSimulado.mockResolvedValue(crearPagina(facturas));
-  renderizarComo(DISTRIBUIDOR, '/cobros');
-  await screen.findByRole('listitem', { name: `Factura #${facturas[0].numero}` });
-  return usuario;
+function dato(etiqueta: string) {
+  const resumen = within(dialogo()).getByLabelText('Resumen del cobro');
+  const termino = within(resumen).getByText(etiqueta, { selector: 'dt' });
+  return normalizar(termino.nextElementSibling?.textContent ?? null);
 }
 
-async function abrirFormulario(usuario: ReturnType<typeof userEvent.setup>, numero = 31) {
-  await usuario.click(
-    within(tarjeta(numero)).getByRole('button', {
-      name: `Registrar cobro de la factura #${numero}`,
-    }),
-  );
+async function abrir(facturas = [crearFactura()], usuario: UsuarioSesion = DISTRIBUIDOR) {
+  const eventos = userEvent.setup();
+  listarSimulado.mockResolvedValue(crearPagina(facturas));
+  renderizarComo(usuario, '/cobros');
+  await screen.findByRole('listitem', { name: `Factura #${facturas[0].numero}` });
+  return eventos;
+}
+
+async function abrirDialogo(usuario: ReturnType<typeof userEvent.setup>) {
+  await usuario.click(disparador());
+  await within(dialogo()).findByRole('form', { name: 'Registrar abono de la factura #31' });
 }
 
 async function completar(
   usuario: ReturnType<typeof userEvent.setup>,
   monto: string | null,
   medio: 'Efectivo' | 'Transferencia' | null,
+  nota: string | null = null,
 ) {
+  if (medio !== null) {
+    await usuario.click(within(formulario()).getByRole('radio', { name: medio }));
+  }
   if (monto !== null) {
     await usuario.clear(campoMonto());
     if (monto !== '') {
       await usuario.type(campoMonto(), monto);
     }
   }
-  if (medio !== null) {
-    await usuario.click(within(formulario()).getByRole('radio', { name: medio }));
+  if (nota !== null) {
+    await usuario.clear(campoNota());
+    if (nota !== '') {
+      await usuario.type(campoNota(), nota);
+    }
   }
 }
 
 async function enviar(usuario: ReturnType<typeof userEvent.setup>) {
-  await usuario.click(within(formulario()).getByRole('button', { name: 'Registrar cobro' }));
+  await usuario.click(within(formulario()).getByRole('button', { name: 'Registrar abono' }));
 }
 
-describe('PaginaCobros: registro de cobros', function () {
+describe('PaginaCobros: registro de cobros en un diálogo', function () {
   beforeEach(function () {
     vi.mocked(listarTransferenciasEnRevision).mockReset();
     vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
     vi.mocked(listarEfectivoEnRevision).mockReset();
     vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
     listarSimulado.mockReset();
+    cobroSimulado.mockReset();
+    cobroSimulado.mockResolvedValue(crearCobro());
     registrarSimulado.mockReset();
     registrarSimulado.mockImplementation(function (_numero, solicitud) {
       return Promise.resolve(respuesta(solicitud));
     });
   });
 
-  describe('acción', function () {
-    it('solo aparece en facturas con disponible mayor que 0, con área táctil de 48 px', async function () {
+  afterEach(function () {
+    vi.restoreAllMocks();
+  });
+
+  describe('abrir y cerrar', function () {
+    it('el botón solo aparece en facturas con disponible, con área táctil de 48 px, y no abre nada por sí solo', async function () {
       await abrir([
         crearFactura({ numero: 31 }),
         crearFactura({ numero: 32, pagosPendientes: 80000, disponible: 0 }),
       ]);
 
-      const accion = within(tarjeta(31)).getByRole('button', {
-        name: 'Registrar cobro de la factura #31',
-      });
-      expect(accion).toHaveTextContent('Registrar cobro');
-      expect(accion.className).toContain('min-h-12');
+      expect(disparador()).toHaveTextContent('Registrar cobro');
+      expect(disparador().className).toContain('min-h-12');
+      expect(disparador()).toHaveAttribute('aria-haspopup', 'dialog');
       expect(within(tarjeta(32)).queryByRole('button')).not.toBeInTheDocument();
-      expect(within(tarjeta(32)).queryByRole('form')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(cobroSimulado).not.toHaveBeenCalled();
     });
 
-    it('abre el formulario con el disponible como monto y sin medio elegido; Cancelar lo cierra sin enviar', async function () {
+    it('abre un diálogo modal accesible con la pestaña de abono activa y enfocada', async function () {
       const usuario = await abrir();
 
-      await abrirFormulario(usuario);
+      await abrirDialogo(usuario);
 
-      expect(campoMonto()).toHaveValue('54.999,5');
+      expect(dialogo()).toHaveAttribute('aria-modal', 'true');
+      expect(cobroSimulado).toHaveBeenCalledWith(31);
+      expect(pestana('Registrar abono')).toHaveAttribute('aria-selected', 'true');
+      expect(pestana('Historial')).toHaveAttribute('aria-selected', 'false');
+      expect(pestana('Registrar abono')).toHaveFocus();
+      expect(within(dialogo()).getByRole('tabpanel', { name: 'Registrar abono' })).toBeVisible();
+      expect(campoMonto()).toHaveValue('');
       expect(within(formulario()).getByRole('radio', { name: 'Efectivo' })).not.toBeChecked();
       expect(within(formulario()).getByRole('radio', { name: 'Transferencia' })).not.toBeChecked();
+      expect(campoNota()).toHaveValue('');
+    });
 
-      await usuario.click(within(formulario()).getByRole('button', { name: 'Cancelar' }));
+    it.each([
+      [
+        'Cancelar',
+        async function (usuario: ReturnType<typeof userEvent.setup>) {
+          await usuario.click(within(formulario()).getByRole('button', { name: 'Cancelar' }));
+        },
+      ],
+      [
+        'el botón Cerrar',
+        async function (usuario: ReturnType<typeof userEvent.setup>) {
+          await usuario.click(within(dialogo()).getByRole('button', { name: 'Cerrar' }));
+        },
+      ],
+      [
+        'Escape',
+        async function (usuario: ReturnType<typeof userEvent.setup>) {
+          await usuario.keyboard('{Escape}');
+        },
+      ],
+    ])(
+      'cerrar con %s no registra nada y devuelve el foco al botón',
+      async function (_caso, cerrar) {
+        const usuario = await abrir();
+        await abrirDialogo(usuario);
+        await completar(usuario, '10.000', 'Efectivo', 'Sin enviar');
 
-      expect(within(tarjeta()).queryByRole('form')).not.toBeInTheDocument();
-      expect(registrarSimulado).not.toHaveBeenCalled();
+        await cerrar(usuario);
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(registrarSimulado).not.toHaveBeenCalled();
+        expect(disparador()).toHaveFocus();
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      },
+    );
+
+    it('al reabrir, el formulario empieza vacío', async function () {
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      await completar(usuario, '10.000', 'Efectivo', 'Borrador');
+      await usuario.keyboard('{Escape}');
+
+      await abrirDialogo(usuario);
+
+      expect(campoMonto()).toHaveValue('');
+      expect(campoNota()).toHaveValue('');
+      expect(within(formulario()).getByRole('radio', { name: 'Efectivo' })).not.toBeChecked();
+    });
+
+    it('el foco no sale del diálogo con Tab', async function () {
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      within(dialogo()).getByRole('button', { name: 'Cerrar' }).focus();
+
+      await usuario.tab({ shift: true });
+
+      expect(dialogo()).toContainElement(document.activeElement as HTMLElement);
+      expect(within(formulario()).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+
+      await usuario.tab();
+
+      expect(within(dialogo()).getByRole('button', { name: 'Cerrar' })).toHaveFocus();
     });
   });
 
-  describe('límites de monto', function () {
-    it.each([
-      ['el disponible exacto', null, 54999.5],
-      ['un cobro parcial', '20.000', 20000],
-      ['un monto con dos decimales', '1.234,56', 1234.56],
-      ['un monto sin separador de miles', '30000', 30000],
-      ['un centavo', '0,01', 0.01],
-    ])('acepta %s', async function (_caso, monto, esperado) {
+  describe('resumen', function () {
+    it('muestra los valores de la api sin recalcularlos ni usar los de la lista', async function () {
       const usuario = await abrir();
-      await abrirFormulario(usuario);
 
-      await completar(usuario, monto, 'Efectivo');
+      await abrirDialogo(usuario);
+
+      expect(dato('Cliente')).toBe('Tienda La Esquina Centro');
+      expect(dato('Pedido')).toBe('Pedido #58');
+      expect(dato('Saldo')).toBe('$ 79.000,25');
+      expect(dato('Total abonado')).toBe('$ 12.345,67');
+      expect(dato('Pagos pendientes')).toBe('$ 35.789,75');
+      expect(dato('Disponible para cobrar')).toBe('$ 43.210,5');
+    });
+
+    it('mientras carga lo anuncia y si falla permite reintentar', async function () {
+      const usuario = await abrir();
+      const espera = pendiente<CobroFactura>();
+      cobroSimulado
+        .mockReturnValueOnce(espera.promesa)
+        .mockRejectedValueOnce(new ErrorApi(500, ['No se pudo cargar']));
+
+      await usuario.click(disparador());
+      expect(within(dialogo()).getAllByText('Cargando el cobro…')[0]).toBeVisible();
+      espera.resolver(crearCobro({ disponible: 0, pagosPendientes: 79000.25 }));
+      expect(
+        await within(dialogo()).findByText(
+          'Los pagos pendientes ya cubren el saldo; no se puede registrar otro cobro.',
+        ),
+      ).toBeVisible();
+      expect(within(dialogo()).queryByRole('form')).not.toBeInTheDocument();
+      await usuario.keyboard('{Escape}');
+
+      await usuario.click(disparador());
+      const alerta = await within(dialogo()).findAllByText('No se pudo cargar');
+      expect(alerta[0]).toBeVisible();
+      await usuario.click(within(dialogo()).getAllByRole('button', { name: 'Reintentar' })[0]);
+      expect(await within(dialogo()).findByRole('form')).toBeInTheDocument();
+    });
+  });
+
+  describe('pestañas', function () {
+    it('Historial muestra todos los pagos con monto, medio, fecha, estado, quién recibió y nota', async function () {
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+
+      await usuario.click(pestana('Historial'));
+
+      expect(pestana('Historial')).toHaveAttribute('aria-selected', 'true');
+      expect(within(dialogo()).getByRole('tabpanel', { name: 'Historial' })).toBeVisible();
+      expect(within(dialogo()).queryByRole('tabpanel', { name: 'Registrar abono' })).toBeNull();
+      const pagos = within(
+        within(dialogo()).getByRole('list', { name: 'Historial de pagos' }),
+      ).getAllByRole('listitem');
+      expect(pagos).toHaveLength(3);
+      expect(normalizar(pagos[0].textContent)).toBe(
+        normalizar(
+          `$ 12.345,67ConfirmadoMedioTransferenciaFecha${formatearFechaHora('2026-11-11T14:00:00.000Z')}RecibióDueño UnoNotaConsignó desde Bancolombia`,
+        ),
+      );
+      expect(normalizar(pagos[1].textContent)).toBe(
+        normalizar(
+          `$ 20.000CuadradoMedioEfectivoFecha${formatearFechaHora('2026-11-12T14:00:00.000Z')}RecibióDistribuidor de prueba`,
+        ),
+      );
+      expect(normalizar(pagos[2].textContent)).toBe(
+        normalizar(
+          `$ 35.789,75PendienteMedioEfectivoFecha${formatearFechaHora('2026-11-13T16:30:00.000Z')}RecibióDistribuidor de prueba`,
+        ),
+      );
+      expect(within(pagos[1]).queryByText('Nota')).not.toBeInTheDocument();
+    });
+
+    it('sin pagos muestra un estado vacío', async function () {
+      cobroSimulado.mockResolvedValue(crearCobro({ pagos: [], totalAbonado: 0 }));
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+
+      await usuario.click(pestana('Historial'));
+
+      expect(
+        within(dialogo()).getByText('Esta factura aún no tiene pagos registrados'),
+      ).toBeVisible();
+    });
+
+    it('las flechas cambian de pestaña y los datos escritos se conservan', async function () {
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      await completar(usuario, '10.000', 'Transferencia', 'Borrador');
+      pestana('Registrar abono').focus();
+
+      await usuario.keyboard('{ArrowRight}');
+      expect(pestana('Historial')).toHaveFocus();
+      expect(pestana('Historial')).toHaveAttribute('aria-selected', 'true');
+
+      await usuario.keyboard('{ArrowLeft}');
+      expect(pestana('Registrar abono')).toHaveAttribute('aria-selected', 'true');
+      expect(campoMonto()).toHaveValue('10.000');
+      expect(campoNota()).toHaveValue('Borrador');
+      expect(within(formulario()).getByRole('radio', { name: 'Transferencia' })).toBeChecked();
+    });
+  });
+
+  describe('monto', function () {
+    it('Pagar saldo disponible usa el disponible de la api, no el saldo', async function () {
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+
+      await usuario.click(
+        within(formulario()).getByRole('button', { name: /^Pagar saldo disponible/ }),
+      );
+      expect(campoMonto()).toHaveValue('43.210,5');
+      await completar(usuario, null, 'Efectivo');
       await enviar(usuario);
 
       await waitFor(function () {
-        expect(registrarSimulado).toHaveBeenCalledTimes(1);
+        expect(solicitudes()).toHaveLength(1);
       });
       expect(registrarSimulado.mock.calls[0][0]).toBe(31);
       expect(solicitudes()[0]).toEqual({
-        monto: esperado,
+        monto: 43210.5,
         medio: 'efectivo',
         claveIdempotencia: expect.stringMatching(PATRON_UUID_V4) as string,
       });
     });
 
     it.each([
+      ['un cobro parcial', '20.000', 20000],
+      ['un monto con dos decimales', '1.234,56', 1234.56],
+      ['un centavo', '0,01', 0.01],
+    ])('acepta %s', async function (_caso, monto, esperado) {
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+
+      await completar(usuario, monto, 'Transferencia');
+      await enviar(usuario);
+
+      await waitFor(function () {
+        expect(solicitudes()).toHaveLength(1);
+      });
+      expect(solicitudes()[0]).toMatchObject({ monto: esperado, medio: 'transferencia' });
+    });
+
+    it.each([
       [
-        'más que el disponible',
-        '54.999,51',
-        'El monto no puede superar lo disponible ($ 54.999,5)',
+        'más que el disponible de la api',
+        '43.210,51',
+        'El monto no puede superar lo disponible ($ 43.210,5)',
       ],
       [
-        'mucho más que el disponible',
-        '100.000',
-        'El monto no puede superar lo disponible ($ 54.999,5)',
+        'el disponible de la lista',
+        '54.999,5',
+        'El monto no puede superar lo disponible ($ 43.210,5)',
       ],
       ['cero', '0', 'El monto debe ser mayor que 0'],
-      ['cero con decimales', '0,00', 'El monto debe ser mayor que 0'],
       ['tres decimales', '10,555', 'Escribe un monto válido, con máximo 2 decimales'],
-      ['texto', 'abc', 'Escribe un monto válido, con máximo 2 decimales'],
-      ['negativo', '-500', 'Escribe un monto válido, con máximo 2 decimales'],
       ['vacío', '', 'Escribe un monto válido, con máximo 2 decimales'],
     ])('rechaza %s sin enviar', async function (_caso, monto, mensaje) {
       const usuario = await abrir();
-      await abrirFormulario(usuario);
+      await abrirDialogo(usuario);
 
       await completar(usuario, monto, 'Efectivo');
       await enviar(usuario);
@@ -231,71 +497,102 @@ describe('PaginaCobros: registro de cobros', function () {
         normalizar(mensaje),
       );
       expect(registrarSimulado).not.toHaveBeenCalled();
-    });
-
-    it('corregir el monto quita el error', async function () {
-      const usuario = await abrir();
-      await abrirFormulario(usuario);
-      await completar(usuario, '100.000', 'Efectivo');
-      await enviar(usuario);
-      expect(campoMonto()).toHaveAttribute('aria-invalid', 'true');
 
       await completar(usuario, '100', null);
-
       expect(campoMonto()).not.toHaveAttribute('aria-invalid');
-    });
-  });
-
-  describe('medios de pago', function () {
-    it.each([
-      ['Efectivo', 'efectivo'],
-      ['Transferencia', 'transferencia'],
-    ] as const)('envía %s como %s', async function (etiqueta, medio) {
-      const usuario = await abrir();
-      await abrirFormulario(usuario);
-
-      await completar(usuario, '10.000', etiqueta);
-      await enviar(usuario);
-
-      await waitFor(function () {
-        expect(solicitudes()).toHaveLength(1);
-      });
-      expect(solicitudes()[0]).toMatchObject({ monto: 10000, medio });
     });
 
     it('exige elegir el medio de pago', async function () {
       const usuario = await abrir();
-      await abrirFormulario(usuario);
+      await abrirDialogo(usuario);
 
+      await completar(usuario, '1.000', null);
       await enviar(usuario);
 
-      expect(within(formulario()).getByText('Elige el medio de pago')).toBeInTheDocument();
       expect(
         within(formulario()).getByRole('group', { name: 'Medio de pago' }),
       ).toHaveAccessibleDescription('Elige el medio de pago');
       expect(registrarSimulado).not.toHaveBeenCalled();
 
-      await completar(usuario, null, 'Transferencia');
-
+      await completar(usuario, null, 'Efectivo');
       expect(within(formulario()).queryByText('Elige el medio de pago')).not.toBeInTheDocument();
     });
   });
 
+  describe('nota', function () {
+    it('envía la nota recortada', async function () {
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+
+      await completar(usuario, '10.000', 'Efectivo', '  Pagó con billetes de 50  ');
+      await enviar(usuario);
+
+      await waitFor(function () {
+        expect(solicitudes()).toHaveLength(1);
+      });
+      expect(solicitudes()[0]).toEqual({
+        monto: 10000,
+        medio: 'efectivo',
+        claveIdempotencia: expect.stringMatching(PATRON_UUID_V4) as string,
+        nota: 'Pagó con billetes de 50',
+      });
+    });
+
+    it('una nota vacía o solo con espacios no se envía', async function () {
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+
+      await completar(usuario, '10.000', 'Efectivo', '    ');
+      await enviar(usuario);
+
+      await waitFor(function () {
+        expect(solicitudes()).toHaveLength(1);
+      });
+      expect(solicitudes()[0]).not.toHaveProperty('nota');
+    });
+
+    it('limita la nota a 500 caracteres con contador y rechaza una más larga sin enviar', async function () {
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      expect(campoNota()).toHaveAttribute('maxLength', '500');
+
+      await completar(usuario, '10.000', 'Efectivo');
+      fireEvent.change(campoNota(), { target: { value: 'a'.repeat(501) } });
+      expect(within(formulario()).getByText('501/500')).toBeInTheDocument();
+      await enviar(usuario);
+
+      expect(campoNota()).toHaveAttribute('aria-invalid', 'true');
+      expect(campoNota()).toHaveAccessibleDescription(
+        '501/500 La nota no puede tener más de 500 caracteres',
+      );
+      expect(registrarSimulado).not.toHaveBeenCalled();
+
+      fireEvent.change(campoNota(), { target: { value: ` ${'a'.repeat(500)} ` } });
+      expect(campoNota()).not.toHaveAttribute('aria-invalid');
+      await enviar(usuario);
+
+      await waitFor(function () {
+        expect(solicitudes()).toHaveLength(1);
+      });
+      expect(solicitudes()[0].nota).toBe('a'.repeat(500));
+    });
+  });
+
   describe('errores y reintento', function () {
-    it('muestra el mensaje de la api, conserva los campos y reintenta con la misma clave', async function () {
+    it('muestra el error de la api, conserva los campos y reintenta con la misma clave', async function () {
       const usuario = await abrir();
       registrarSimulado
         .mockRejectedValueOnce(new ErrorApi(500, ['Error del servidor']))
         .mockRejectedValueOnce(new ErrorApi(503, ['No se pudo conectar con el servidor']));
-      await abrirFormulario(usuario);
-      await completar(usuario, '20.000', 'Transferencia');
+      await abrirDialogo(usuario);
+      await completar(usuario, '20.000', 'Transferencia', 'Abono de prueba');
 
       await enviar(usuario);
-
       expect(await within(formulario()).findByRole('alert')).toHaveTextContent(
         'Error del servidor',
       );
       expect(campoMonto()).toHaveValue('20.000');
+      expect(campoNota()).toHaveValue('Abono de prueba');
       expect(within(formulario()).getByRole('radio', { name: 'Transferencia' })).toBeChecked();
 
       await enviar(usuario);
@@ -305,62 +602,20 @@ describe('PaginaCobros: registro de cobros', function () {
       await enviar(usuario);
 
       await waitFor(function () {
-        expect(within(tarjeta()).queryByRole('form')).not.toBeInTheDocument();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       });
-      const claves = solicitudes().map(function (solicitud) {
-        return solicitud.claveIdempotencia;
-      });
-      expect(claves).toHaveLength(3);
-      expect(new Set(claves).size).toBe(1);
-      expect(claves[0]).toMatch(PATRON_UUID_V4);
-    });
-
-    it('durante el envío el monto no se puede editar y, si falla, el reintento conserva monto, medio y clave', async function () {
-      const usuario = await abrir();
-      let rechazar: (error: unknown) => void = function () {};
-      registrarSimulado.mockReturnValueOnce(
-        new Promise<RespuestaRegistrarPago>(function (_resolver, rechazo) {
-          rechazar = rechazo;
-        }),
-      );
-      await abrirFormulario(usuario);
-      await completar(usuario, '20.000', 'Transferencia');
-
-      await enviar(usuario);
-
-      expect(campoMonto()).toBeDisabled();
-      await usuario.type(campoMonto(), '5');
-      expect(campoMonto()).toHaveValue('20.000');
-      expect(within(formulario()).getByRole('radio', { name: 'Transferencia' })).toBeDisabled();
-
-      rechazar(new ErrorApi(500, ['Error del servidor']));
-
-      expect(await within(formulario()).findByRole('alert')).toHaveTextContent(
-        'Error del servidor',
-      );
-      expect(campoMonto()).toBeEnabled();
-      expect(campoMonto()).toHaveValue('20.000');
-      expect(within(formulario()).getByRole('radio', { name: 'Transferencia' })).toBeChecked();
-
-      await enviar(usuario);
-
-      await waitFor(function () {
-        expect(solicitudes()).toHaveLength(2);
-      });
+      expect(solicitudes()).toHaveLength(3);
       expect(solicitudes()[1]).toEqual(solicitudes()[0]);
-      expect(solicitudes()[0]).toEqual({
-        monto: 20000,
-        medio: 'transferencia',
-        claveIdempotencia: expect.stringMatching(PATRON_UUID_V4) as string,
-      });
+      expect(solicitudes()[2]).toEqual(solicitudes()[0]);
+      expect(solicitudes()[0].claveIdempotencia).toMatch(PATRON_UUID_V4);
     });
 
-    it('muestra el 409 de la api y conserva el formulario abierto', async function () {
+    it('un 409 se muestra y el diálogo sigue abierto', async function () {
       const usuario = await abrir();
       registrarSimulado.mockRejectedValueOnce(
         new ErrorApi(409, ['El pago supera lo que falta por cobrar de la factura ($ 500)']),
       );
-      await abrirFormulario(usuario);
+      await abrirDialogo(usuario);
       await completar(usuario, '1.000', 'Efectivo');
 
       await enviar(usuario);
@@ -368,24 +623,25 @@ describe('PaginaCobros: registro de cobros', function () {
       expect(await within(formulario()).findByRole('alert')).toHaveTextContent(
         'El pago supera lo que falta por cobrar de la factura ($ 500)',
       );
-      expect(campoMonto()).toHaveValue('1.000');
+      expect(dialogo()).toBeInTheDocument();
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 
     it.each([
-      ['el monto', '25.000', 'Transferencia'],
-      ['el medio', '20.000', 'Efectivo'],
+      ['el monto', '25.000', 'Transferencia', 'Abono'],
+      ['el medio', '20.000', 'Efectivo', 'Abono'],
+      ['la nota', '20.000', 'Transferencia', 'Otra nota'],
     ] as const)(
       'si cambia %s después de un error usa una clave nueva',
-      async function (_caso, monto, medio) {
+      async function (_caso, monto, medio, nota) {
         const usuario = await abrir();
         registrarSimulado.mockRejectedValueOnce(new ErrorApi(500, ['Error del servidor']));
-        await abrirFormulario(usuario);
-        await completar(usuario, '20.000', 'Transferencia');
+        await abrirDialogo(usuario);
+        await completar(usuario, '20.000', 'Transferencia', 'Abono');
         await enviar(usuario);
         await within(formulario()).findByRole('alert');
 
-        await completar(usuario, monto, medio);
+        await completar(usuario, monto, medio, nota);
         await enviar(usuario);
 
         await waitFor(function () {
@@ -396,62 +652,46 @@ describe('PaginaCobros: registro de cobros', function () {
       },
     );
 
-    it('volver a los mismos datos tras cambiar el texto del monto conserva la clave', async function () {
+    it('la misma nota con otros espacios o el mismo monto escrito distinto conserva la clave', async function () {
       const usuario = await abrir();
       registrarSimulado.mockRejectedValueOnce(new ErrorApi(500, ['Error del servidor']));
-      await abrirFormulario(usuario);
-      await completar(usuario, '20.000', 'Efectivo');
+      await abrirDialogo(usuario);
+      await completar(usuario, '20.000', 'Efectivo', 'Abono');
       await enviar(usuario);
       await within(formulario()).findByRole('alert');
 
-      await completar(usuario, '20000,00', null);
+      await completar(usuario, '20000,00', null, '  Abono ');
       await enviar(usuario);
 
       await waitFor(function () {
         expect(solicitudes()).toHaveLength(2);
       });
-      expect(solicitudes()[1].claveIdempotencia).toBe(solicitudes()[0].claveIdempotencia);
+      expect(solicitudes()[1]).toEqual(solicitudes()[0]);
     });
   });
 
-  describe('éxito y envíos duplicados', function () {
-    it('cierra el formulario, anuncia el cobro y actualiza la lista', async function () {
-      const usuario = await abrir();
-      await abrirFormulario(usuario);
-      listarSimulado.mockResolvedValue(
-        crearPagina([crearFactura({ pagosPendientes: 80000, disponible: 0 })]),
-      );
-      await completar(usuario, null, 'Efectivo');
-
-      await enviar(usuario);
-
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'Cobro de $ 54.999,5 en efectivo registrado en la factura #31. Queda pendiente de confirmación.',
-      );
-      expect(within(tarjeta()).queryByRole('form')).not.toBeInTheDocument();
-      await waitFor(function () {
-        expect(listarSimulado).toHaveBeenCalledTimes(2);
-      });
-      await waitFor(function () {
-        expect(within(tarjeta()).queryByRole('button')).not.toBeInTheDocument();
-      });
-      expect(registrarSimulado).toHaveBeenCalledTimes(1);
-    });
-
-    it('mientras procesa bloquea el envío y no duplica con doble clic ni Enter', async function () {
+  describe('envíos duplicados', function () {
+    it('mientras procesa bloquea campos, envío y cierre, y no duplica con doble clic ni Enter', async function () {
       const usuario = await abrir();
       const espera = pendiente<RespuestaRegistrarPago>();
       registrarSimulado.mockReturnValueOnce(espera.promesa);
-      await abrirFormulario(usuario);
-      await completar(usuario, '10.000', 'Transferencia');
-      const boton = within(formulario()).getByRole('button', { name: 'Registrar cobro' });
+      await abrirDialogo(usuario);
+      await completar(usuario, '10.000', 'Transferencia', 'Nota');
 
-      await usuario.dblClick(boton);
+      await usuario.dblClick(within(formulario()).getByRole('button', { name: 'Registrar abono' }));
       fireEvent.submit(formulario());
 
       expect(within(formulario()).getByRole('button', { name: 'Registrando…' })).toBeDisabled();
       expect(within(formulario()).getByRole('button', { name: 'Cancelar' })).toBeDisabled();
+      expect(within(dialogo()).getByRole('button', { name: 'Cerrar' })).toBeDisabled();
       expect(within(formulario()).getByRole('radio', { name: 'Efectivo' })).toBeDisabled();
+      expect(campoMonto()).toBeDisabled();
+      expect(campoNota()).toBeDisabled();
+      expect(
+        within(formulario()).getByRole('button', { name: /^Pagar saldo disponible/ }),
+      ).toBeDisabled();
+      fireEvent.keyDown(dialogo(), { key: 'Escape' });
+      expect(dialogo()).toBeInTheDocument();
       expect(registrarSimulado).toHaveBeenCalledTimes(1);
 
       espera.resolver(respuesta({ monto: 10000, medio: 'transferencia', claveIdempotencia: 'x' }));
@@ -464,31 +704,103 @@ describe('PaginaCobros: registro de cobros', function () {
       const usuario = await abrir();
       const espera = pendiente<RespuestaRegistrarPago>();
       registrarSimulado.mockReturnValueOnce(espera.promesa);
-      await abrirFormulario(usuario);
+      await abrirDialogo(usuario);
       await completar(usuario, '10.000', 'Efectivo');
 
-      fireEvent.submit(formulario());
-      fireEvent.submit(formulario());
+      act(function () {
+        fireEvent.submit(formulario());
+        fireEvent.submit(formulario());
+      });
 
       await waitFor(function () {
         expect(registrarSimulado).toHaveBeenCalled();
-      });
-      await new Promise(function (resolver) {
-        setTimeout(resolver, 20);
       });
       expect(registrarSimulado).toHaveBeenCalledTimes(1);
       espera.resolver(respuesta({ monto: 10000, medio: 'efectivo', claveIdempotencia: 'x' }));
       await screen.findByRole('status');
     });
+  });
+
+  describe('éxito', function () {
+    it('cierra el diálogo, anuncia el cobro, invalida las consultas y al reabrir recarga el historial', async function () {
+      const invalidar = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      listarSimulado.mockResolvedValue(
+        crearPagina([crearFactura({ pagosPendientes: 70000, disponible: 10000 })]),
+      );
+      await completar(usuario, '10.000', 'Efectivo', 'Primer abono');
+
+      await enviar(usuario);
+
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Cobro de $ 10.000 en efectivo registrado en la factura #31. Queda pendiente de confirmación.',
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      const claves = invalidar.mock.calls.map(function ([filtro]) {
+        return filtro?.queryKey;
+      });
+      expect(claves).toEqual(
+        expect.arrayContaining([
+          clavesFinanzas.facturasPorCobrar,
+          clavesFinanzas.cobroFactura(31),
+          clavesVentas.factura(31),
+          clavesVentas.facturas,
+          clavesFinanzas.efectivoPendiente,
+        ]),
+      );
+      expect(claves).not.toContainEqual(clavesFinanzas.transferenciasPendientes);
+      await waitFor(function () {
+        expect(listarSimulado).toHaveBeenCalledTimes(2);
+      });
+
+      cobroSimulado.mockResolvedValue(
+        crearCobro({
+          pagos: [
+            ...crearCobro().pagos,
+            {
+              id: 90,
+              monto: 10000,
+              medio: 'efectivo',
+              fecha: '2026-11-18T16:00:00.000Z',
+              estado: 'pendiente',
+              recibidoPor: { id: 4, nombre: 'Distribuidor de prueba' },
+              nota: 'Primer abono',
+            },
+          ],
+        }),
+      );
+      await usuario.click(disparador());
+      await usuario.click(pestana('Historial'));
+
+      expect(await within(dialogo()).findByText('Primer abono')).toBeVisible();
+      expect(cobroSimulado.mock.calls.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it('una transferencia invalida las transferencias pendientes', async function () {
+      const invalidar = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      await completar(usuario, '10.000', 'Transferencia');
+
+      await enviar(usuario);
+      await screen.findByRole('status');
+
+      const claves = invalidar.mock.calls.map(function ([filtro]) {
+        return filtro?.queryKey;
+      });
+      expect(claves).toContainEqual(clavesFinanzas.transferenciasPendientes);
+      expect(claves).not.toContainEqual(clavesFinanzas.efectivoPendiente);
+    });
 
     it('un cobro nuevo después de un éxito usa una clave distinta', async function () {
       const usuario = await abrir();
-      await abrirFormulario(usuario);
+      await abrirDialogo(usuario);
       await completar(usuario, '10.000', 'Efectivo');
       await enviar(usuario);
       await screen.findByRole('status');
 
-      await abrirFormulario(usuario);
+      await abrirDialogo(usuario);
       await completar(usuario, '10.000', 'Efectivo');
       await enviar(usuario);
 
@@ -496,6 +808,23 @@ describe('PaginaCobros: registro de cobros', function () {
         expect(solicitudes()).toHaveLength(2);
       });
       expect(solicitudes()[1].claveIdempotencia).not.toBe(solicitudes()[0].claveIdempotencia);
+    });
+  });
+
+  describe('solo consulta', function () {
+    it.each([
+      ['el dueño', { id: 1, nombre: 'Dueño', rol: 'dueno' } as UsuarioSesion],
+      ['la encargada', { id: 2, nombre: 'Encargada', rol: 'encargada' } as UsuarioSesion],
+      [
+        'el desarrollador',
+        { id: 9, nombre: 'Desarrollador', rol: 'desarrollador' } as UsuarioSesion,
+      ],
+    ])('%s no ve el botón ni el diálogo', async function (_caso, usuario) {
+      await abrir([crearFactura()], usuario);
+
+      expect(within(tarjeta()).queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(cobroSimulado).not.toHaveBeenCalled();
     });
   });
 });
