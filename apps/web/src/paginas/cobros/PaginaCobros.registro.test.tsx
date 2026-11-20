@@ -167,10 +167,14 @@ function solicitudes(): SolicitudRegistrarPago[] {
   });
 }
 
-function dato(etiqueta: string) {
-  const resumen = within(dialogo()).getByLabelText('Resumen del cobro');
+function dato(lista: 'Resumen del cobro' | 'Detalle del cobro', etiqueta: string) {
+  const resumen = within(dialogo()).getByLabelText(lista);
   const termino = within(resumen).getByText(etiqueta, { selector: 'dt' });
-  return normalizar(termino.nextElementSibling?.textContent ?? null);
+  return termino.nextElementSibling as HTMLElement;
+}
+
+function valor(lista: 'Resumen del cobro' | 'Detalle del cobro', etiqueta: string) {
+  return normalizar(dato(lista, etiqueta).textContent);
 }
 
 async function abrir(facturas = [crearFactura()], usuario: UsuarioSesion = DISTRIBUIDOR) {
@@ -315,12 +319,16 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
     it('el foco no sale del diálogo con Tab', async function () {
       const usuario = await abrir();
       await abrirDialogo(usuario);
-      within(dialogo()).getByRole('button', { name: 'Cerrar' }).focus();
+      expect(pestana('Registrar abono')).toHaveFocus();
 
       await usuario.tab({ shift: true });
 
       expect(dialogo()).toContainElement(document.activeElement as HTMLElement);
       expect(within(formulario()).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+
+      await usuario.tab();
+
+      expect(pestana('Registrar abono')).toHaveFocus();
 
       await usuario.tab();
 
@@ -334,12 +342,90 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
 
       await abrirDialogo(usuario);
 
-      expect(dato('Cliente')).toBe('Tienda La Esquina Centro');
-      expect(dato('Pedido')).toBe('Pedido #58');
-      expect(dato('Saldo')).toBe('$ 79.000,25');
-      expect(dato('Total abonado')).toBe('$ 12.345,67');
-      expect(dato('Pagos pendientes')).toBe('$ 35.789,75');
-      expect(dato('Disponible para cobrar')).toBe('$ 43.210,5');
+      expect(
+        within(dialogo()).getByRole('heading', { level: 2, name: 'Tienda La Esquina Centro' }),
+      ).toBeVisible();
+      expect(within(dialogo()).getByText('Pedido #58 · Factura #31')).toBeVisible();
+      expect(valor('Resumen del cobro', 'Saldo pendiente')).toBe('$ 79.000,25');
+      expect(valor('Resumen del cobro', 'Ya pagado')).toBe('$ 12.345,67');
+      expect(valor('Detalle del cobro', 'Pagos pendientes')).toBe('$ 35.789,75');
+      expect(valor('Detalle del cobro', 'Disponible para cobrar')).toBe('$ 43.210,5');
+    });
+
+    it('la barra superior reúne las pestañas y Cerrar, y debajo van cliente, pedido y resumen', async function () {
+      const usuario = await abrir();
+
+      await abrirDialogo(usuario);
+
+      const barra = within(dialogo()).getByRole('tablist', { name: 'Cobro' }).parentElement!;
+      expect(
+        within(barra)
+          .getAllByRole('tab')
+          .map(function (tab) {
+            return tab.textContent;
+          }),
+      ).toEqual(['Registrar abono', 'Historial']);
+      expect(within(barra).getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
+      expect(within(dialogo()).queryByRole('heading', { name: TITULO })).not.toBeInTheDocument();
+      const cliente = within(dialogo()).getByRole('heading', { name: 'Tienda La Esquina Centro' });
+      const resumen = within(dialogo()).getByLabelText('Resumen del cobro');
+      const detalle = within(dialogo()).getByLabelText('Detalle del cobro');
+      expect(
+        barra.compareDocumentPosition(cliente) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        cliente.compareDocumentPosition(resumen) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        resumen.compareDocumentPosition(detalle) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('Saldo pendiente y Ya pagado son el resumen principal y el resto queda en segundo nivel', async function () {
+      const usuario = await abrir();
+
+      await abrirDialogo(usuario);
+
+      const resumen = within(dialogo()).getByLabelText('Resumen del cobro');
+      expect(
+        within(resumen)
+          .getAllByRole('term')
+          .map(function (termino) {
+            return termino.textContent;
+          }),
+      ).toEqual(['Saldo pendiente', 'Ya pagado']);
+      for (const etiqueta of ['Saldo pendiente', 'Ya pagado']) {
+        expect(dato('Resumen del cobro', etiqueta).className).toContain('text-titulo');
+      }
+      const detalle = within(dialogo()).getByLabelText('Detalle del cobro');
+      expect(detalle.className).toContain('text-cuerpo-pequeno');
+      expect(detalle.className).not.toContain('text-titulo');
+      expect(within(dialogo()).getByRole('tabpanel', { name: 'Registrar abono' })).toContainElement(
+        detalle,
+      );
+      expect(
+        within(dialogo()).getByRole('tabpanel', { name: 'Registrar abono' }),
+      ).not.toContainElement(resumen);
+    });
+
+    it('el formulario sigue el orden medio, monto, pagar disponible, nota y confirmación', async function () {
+      const usuario = await abrir();
+
+      await abrirDialogo(usuario);
+
+      const orden = [
+        within(formulario()).getByRole('group', { name: 'Medio de pago' }),
+        campoMonto(),
+        within(formulario()).getByRole('button', { name: /^Pagar saldo disponible/ }),
+        campoNota(),
+        within(formulario()).getByRole('button', { name: 'Registrar abono' }),
+      ];
+      for (let indice = 1; indice < orden.length; indice += 1) {
+        expect(
+          orden[indice - 1].compareDocumentPosition(orden[indice]) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      }
     });
 
     it('mientras carga lo anuncia y si falla permite reintentar', async function () {
@@ -369,7 +455,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
   });
 
   describe('pestañas', function () {
-    it('Historial muestra todos los pagos con monto, medio, fecha, estado, quién recibió y nota', async function () {
+    it('Historial muestra todos los pagos con monto, medio, fecha, estado, recibido por y nota', async function () {
       const usuario = await abrir();
       await abrirDialogo(usuario);
 
@@ -384,20 +470,24 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
       expect(pagos).toHaveLength(3);
       expect(normalizar(pagos[0].textContent)).toBe(
         normalizar(
-          `$ 12.345,67ConfirmadoMedioTransferenciaFecha${formatearFechaHora('2026-11-11T14:00:00.000Z')}RecibióDueño UnoNotaConsignó desde Bancolombia`,
+          `$ 12.345,67ConfirmadoTransferencia · ${formatearFechaHora('2026-11-11T14:00:00.000Z')}Consignó desde BancolombiaRecibido por Dueño Uno`,
         ),
       );
       expect(normalizar(pagos[1].textContent)).toBe(
         normalizar(
-          `$ 20.000CuadradoMedioEfectivoFecha${formatearFechaHora('2026-11-12T14:00:00.000Z')}RecibióDistribuidor de prueba`,
+          `$ 20.000CuadradoEfectivo · ${formatearFechaHora('2026-11-12T14:00:00.000Z')}Recibido por Distribuidor de prueba`,
         ),
       );
       expect(normalizar(pagos[2].textContent)).toBe(
         normalizar(
-          `$ 35.789,75PendienteMedioEfectivoFecha${formatearFechaHora('2026-11-13T16:30:00.000Z')}RecibióDistribuidor de prueba`,
+          `$ 35.789,75PendienteEfectivo · ${formatearFechaHora('2026-11-13T16:30:00.000Z')}Recibido por Distribuidor de prueba`,
         ),
       );
-      expect(within(pagos[1]).queryByText('Nota')).not.toBeInTheDocument();
+      expect(within(pagos[0]).getByText('Recibido por', { exact: false })).toHaveTextContent(
+        'Recibido por Dueño Uno',
+      );
+      expect(within(dialogo()).queryByText(/Recibió/)).not.toBeInTheDocument();
+      expect(within(pagos[1]).queryByText('Consignó desde Bancolombia')).not.toBeInTheDocument();
     });
 
     it('sin pagos muestra un estado vacío', async function () {

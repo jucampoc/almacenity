@@ -6,8 +6,9 @@ import { clavesFinanzas, obtenerCobroFactura } from '../../api/finanzas';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { claveMutacionAbono } from './abono';
-import { FormularioAbono, ResumenCobro } from './FormularioAbono';
+import { FormularioAbono } from './FormularioAbono';
 import { HistorialPagos } from './HistorialPagos';
+import { DetalleCobro, EncabezadoCobro, ResumenPrincipal } from './ResumenCobro';
 
 type Pestana = 'abono' | 'historial';
 
@@ -43,7 +44,6 @@ export function DialogoCobroFactura({
       return obtenerCobroFactura(numero);
     },
   });
-  const idTitulo = `titulo-cobro-${numero}`;
 
   useEffect(function () {
     pestanas.current.abono?.focus();
@@ -95,6 +95,7 @@ export function DialogoCobroFactura({
     }
   }
 
+  let encabezado = null;
   let abono;
   let historial;
   if (consulta.isPending) {
@@ -132,9 +133,15 @@ export function DialogoCobroFactura({
     } else {
       accion = <FormularioAbono cobro={cobro} alRegistrar={alRegistrar} alCancelar={cerrar} />;
     }
+    encabezado = (
+      <div className="flex flex-col gap-3">
+        <EncabezadoCobro cobro={cobro} />
+        <ResumenPrincipal cobro={cobro} />
+      </div>
+    );
     abono = (
       <div className="flex flex-col gap-4">
-        <ResumenCobro cobro={cobro} />
+        <DetalleCobro cobro={cobro} />
         {accion}
       </div>
     );
@@ -155,15 +162,40 @@ export function DialogoCobroFactura({
         ref={contenedor}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={idTitulo}
+        aria-label={`Cobro de la factura #${numero}`}
         onKeyDown={alPresionar}
         className="@container relative flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-lg bg-superficie shadow-dialogo sm:rounded-lg"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-borde px-4 pt-4">
-          <div className="flex min-w-0 flex-col gap-1 pb-2">
-            <h2 id={idTitulo} className="text-subtitulo font-semibold text-texto">
-              Cobro de la factura #{numero}
-            </h2>
+        <div className="flex items-center justify-between gap-2 border-b border-borde pl-2">
+          <div role="tablist" aria-label="Cobro" className="flex min-w-0 gap-1">
+            {PESTANAS.map(function (opcion) {
+              const seleccionada = opcion.id === pestana;
+              return (
+                <button
+                  key={opcion.id}
+                  ref={function (elemento) {
+                    pestanas.current[opcion.id] = elemento;
+                  }}
+                  id={`pestana-${opcion.id}-${numero}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={seleccionada}
+                  aria-controls={`panel-${opcion.id}-${numero}`}
+                  tabIndex={seleccionada ? 0 : -1}
+                  onClick={function () {
+                    elegir(opcion.id);
+                  }}
+                  onKeyDown={alPresionarPestana}
+                  className={
+                    seleccionada
+                      ? '-mb-px min-h-12 border-b-2 border-primario px-3 text-cuerpo-pequeno font-semibold text-texto'
+                      : 'min-h-12 px-3 text-cuerpo-pequeno text-texto-suave hover:text-texto'
+                  }
+                >
+                  {opcion.etiqueta}
+                </button>
+              );
+            })}
           </div>
           <button
             type="button"
@@ -175,37 +207,8 @@ export function DialogoCobroFactura({
             <X size={TAMANO_ICONO.nav} aria-hidden="true" />
           </button>
         </div>
-        <div role="tablist" aria-label="Cobro" className="flex gap-1 border-b border-borde px-4">
-          {PESTANAS.map(function (opcion) {
-            const seleccionada = opcion.id === pestana;
-            return (
-              <button
-                key={opcion.id}
-                ref={function (elemento) {
-                  pestanas.current[opcion.id] = elemento;
-                }}
-                id={`pestana-${opcion.id}-${numero}`}
-                type="button"
-                role="tab"
-                aria-selected={seleccionada}
-                aria-controls={`panel-${opcion.id}-${numero}`}
-                tabIndex={seleccionada ? 0 : -1}
-                onClick={function () {
-                  elegir(opcion.id);
-                }}
-                onKeyDown={alPresionarPestana}
-                className={
-                  seleccionada
-                    ? '-mb-px min-h-12 border-b-2 border-primario px-3 text-cuerpo-pequeno font-semibold text-texto'
-                    : 'min-h-12 px-3 text-cuerpo-pequeno text-texto-suave hover:text-texto'
-                }
-              >
-                {opcion.etiqueta}
-              </button>
-            );
-          })}
-        </div>
-        <div className="overflow-y-auto p-4">
+        <div className="flex flex-col gap-4 overflow-y-auto p-4">
+          {encabezado}
           {PESTANAS.map(function (opcion) {
             return (
               <div

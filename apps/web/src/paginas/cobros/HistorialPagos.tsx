@@ -17,13 +17,13 @@ export function HistorialPagos({ pagos }: { pagos: PagoDeCobro[] }) {
     return <EstadoVacio mensaje="Esta factura aún no tiene pagos registrados" />;
   }
   return (
-    <ol aria-label="Historial de pagos" className="flex flex-col gap-2">
+    <ol aria-label="Historial de pagos" className="flex flex-col divide-y divide-borde">
       {pagos.map(function (pago) {
         return (
           <li
             key={pago.id}
             aria-label={`Pago de ${formatearPesos(pago.monto)}`}
-            className="flex flex-col gap-2 rounded-md border border-borde p-3"
+            className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-cuerpo-destacado font-semibold text-texto tabular-nums">
@@ -36,20 +36,17 @@ export function HistorialPagos({ pagos }: { pagos: PagoDeCobro[] }) {
                 {ETIQUETAS_ESTADO_PAGO[pago.estado]}
               </Etiqueta>
             </div>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-cuerpo-pequeno">
-              <dt className="text-texto-suave">Medio</dt>
-              <dd className="text-texto">{ETIQUETAS_MEDIO[pago.medio]}</dd>
-              <dt className="text-texto-suave">Fecha</dt>
-              <dd className="text-texto">{formatearFechaHora(pago.fecha)}</dd>
-              <dt className="text-texto-suave">Recibió</dt>
-              <dd className="break-words text-texto">{pago.recibidoPor.nombre}</dd>
-              {pago.nota && (
-                <>
-                  <dt className="text-texto-suave">Nota</dt>
-                  <dd className="break-words whitespace-pre-line text-texto">{pago.nota}</dd>
-                </>
-              )}
-            </dl>
+            <p className="text-cuerpo-pequeno text-texto-suave">
+              {ETIQUETAS_MEDIO[pago.medio]} · {formatearFechaHora(pago.fecha)}
+            </p>
+            {pago.nota && (
+              <p className="break-words whitespace-pre-line text-cuerpo-pequeno text-texto">
+                {pago.nota}
+              </p>
+            )}
+            <p className="break-words text-cuerpo-pequeno text-texto-suave">
+              Recibido por <span className="text-texto">{pago.recibidoPor.nombre}</span>
+            </p>
           </li>
         );
       })}

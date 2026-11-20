@@ -41,42 +41,6 @@ interface Intento {
   firma: string;
 }
 
-function Dato({
-  etiqueta,
-  valor,
-  destacado = false,
-}: {
-  etiqueta: string;
-  valor: string;
-  destacado?: boolean;
-}) {
-  return (
-    <div
-      className={`flex min-w-0 flex-col gap-1 rounded-md px-3 py-2 ${destacado ? 'bg-primario-suave' : 'bg-fondo'}`}
-    >
-      <dt className="text-cuerpo-pequeno text-texto-suave">{etiqueta}</dt>
-      <dd
-        className={`break-words text-texto tabular-nums ${destacado ? 'text-precio font-bold' : 'text-cuerpo-destacado font-semibold'}`}
-      >
-        {valor}
-      </dd>
-    </div>
-  );
-}
-
-export function ResumenCobro({ cobro }: { cobro: CobroFactura }) {
-  return (
-    <dl aria-label="Resumen del cobro" className="grid grid-cols-2 gap-2 @xl:grid-cols-3">
-      <Dato etiqueta="Cliente" valor={cobro.cliente.nombre} />
-      <Dato etiqueta="Pedido" valor={`Pedido #${cobro.pedido.numero}`} />
-      <Dato etiqueta="Saldo" valor={formatearPesos(cobro.saldo)} />
-      <Dato etiqueta="Total abonado" valor={formatearPesos(cobro.totalAbonado)} />
-      <Dato etiqueta="Pagos pendientes" valor={formatearPesos(cobro.pagosPendientes)} />
-      <Dato etiqueta="Disponible para cobrar" valor={formatearPesos(cobro.disponible)} destacado />
-    </dl>
-  );
-}
-
 interface PropiedadesFormularioAbono {
   cobro: CobroFactura;
   alRegistrar: (respuesta: RespuestaRegistrarPago) => void;
