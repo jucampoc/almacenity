@@ -49,6 +49,27 @@ export type FilaFacturaListada = Prisma.FacturaGetPayload<{
   abonado: Prisma.Decimal;
 };
 
+const SELECCION_FACTURA_COMPLETADA = {
+  id: true,
+  numero: true,
+  fecha: true,
+  total: true,
+  pedido: SELECCION_FACTURA_POR_COBRAR.pedido,
+} satisfies Prisma.FacturaSelect;
+
+export type FilaFacturaCompletada = Prisma.FacturaGetPayload<{
+  select: typeof SELECCION_FACTURA_COMPLETADA;
+}> & {
+  abonado: Prisma.Decimal;
+};
+
+export interface ConsultaFacturasCompletadas {
+  distribuidorId: number | null;
+  clienteIds: number[] | null;
+  saltar: number;
+  tomar: number;
+}
+
 const SELECCION_COBRO_FACTURA = {
   numero: true,
   fecha: true,
@@ -359,6 +380,56 @@ export class FinanzasRepository {
           saldo: agregado._sum.saldo ?? new Prisma.Decimal(0),
           antiguedadPromedio: promedio === null ? null : new Prisma.Decimal(promedio),
         };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
+  listarFacturasCompletadas(
+    consulta: ConsultaFacturasCompletadas,
+  ): Promise<[FilaFacturaCompletada[], number]> {
+    const where: Prisma.FacturaWhereInput = {
+      estado: EstadoFactura.pagada,
+      saldo: 0,
+      pedido: {
+        ...(consulta.distribuidorId === null
+          ? {}
+          : { estado: EstadoPedido.entregado, distribuidorId: consulta.distribuidorId }),
+        ...(consulta.clienteIds === null ? {} : { clienteId: { in: consulta.clienteIds } }),
+      },
+    };
+    return this.prisma.$transaction(
+      async function (tx) {
+        const facturas = await tx.factura.findMany({
+          where,
+          select: SELECCION_FACTURA_COMPLETADA,
+          orderBy: { numero: 'desc' },
+          skip: consulta.saltar,
+          take: consulta.tomar,
+        });
+        const sumas =
+          facturas.length === 0
+            ? []
+            : await tx.pago.groupBy({
+                by: ['facturaId'],
+                where: {
+                  confirmado: true,
+                  facturaId: {
+                    in: facturas.map(function (factura) {
+                      return factura.id;
+                    }),
+                  },
+                },
+                _sum: { monto: true },
+              });
+        const total = await tx.factura.count({ where });
+        const filas = facturas.map(function (factura) {
+          const suma = sumas.find(function (fila) {
+            return fila.facturaId === factura.id;
+          });
+          return { ...factura, abonado: suma?._sum.monto ?? new Prisma.Decimal(0) };
+        });
+        return [filas, total] as [FilaFacturaCompletada[], number];
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );

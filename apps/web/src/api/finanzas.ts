@@ -6,10 +6,12 @@ import type {
   EfectivoPendiente,
   FiltroCuadres,
   FiltroExcepcionesPago,
+  FiltroFacturasCompletadas,
   FiltroFacturasPorCobrar,
   FiltroTransferenciasPendientes,
   PaginaCuadres,
   PaginaExcepcionesPago,
+  PaginaFacturasCompletadas,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
   PagosEnRevision,
@@ -23,6 +25,7 @@ import type {
 import { solicitar } from './cliente';
 
 const RUTA_FACTURAS_POR_COBRAR = '/finanzas/cobros/facturas';
+const RUTA_FACTURAS_COMPLETADAS = '/finanzas/cobros/facturas-completadas';
 const RUTA_FACTURAS = '/finanzas/facturas';
 const RUTA_TRANSFERENCIAS_PENDIENTES = '/finanzas/cobros/transferencias-pendientes';
 const RUTA_PAGOS = '/finanzas/pagos';
@@ -40,6 +43,16 @@ export const clavesFinanzas = {
   facturasPorCobrar: ['finanzas', 'cobros', 'facturas'] as const,
   listaFacturasPorCobrar: function (filtro: FiltroFacturasPorCobrar) {
     return ['finanzas', 'cobros', 'facturas', 'lista', normalizarFiltroFacturas(filtro)] as const;
+  },
+  facturasCompletadas: ['finanzas', 'cobros', 'facturas-completadas'] as const,
+  listaFacturasCompletadas: function (filtro: FiltroFacturasCompletadas) {
+    return [
+      'finanzas',
+      'cobros',
+      'facturas-completadas',
+      'lista',
+      normalizarFiltroFacturas(filtro),
+    ] as const;
   },
   transferenciasPendientes: ['finanzas', 'cobros', 'transferencias-pendientes'] as const,
   listaTransferenciasPendientes: function (filtro: FiltroTransferenciasPendientes) {
@@ -69,9 +82,7 @@ export const clavesFinanzas = {
   },
 };
 
-export function listarFacturasPorCobrar(
-  filtro: FiltroFacturasPorCobrar = {},
-): Promise<PaginaFacturasPorCobrar> {
+function parametrosFacturas(filtro: FiltroFacturasPorCobrar): string {
   const parametros = new URLSearchParams();
   if (filtro.pagina !== undefined) {
     parametros.set('pagina', String(filtro.pagina));
@@ -84,8 +95,22 @@ export function listarFacturasPorCobrar(
     parametros.set('busqueda', busqueda);
   }
   const texto = parametros.toString();
+  return texto ? `?${texto}` : '';
+}
+
+export function listarFacturasPorCobrar(
+  filtro: FiltroFacturasPorCobrar = {},
+): Promise<PaginaFacturasPorCobrar> {
   return solicitar<PaginaFacturasPorCobrar>(
-    `${RUTA_FACTURAS_POR_COBRAR}${texto ? `?${texto}` : ''}`,
+    `${RUTA_FACTURAS_POR_COBRAR}${parametrosFacturas(filtro)}`,
+  );
+}
+
+export function listarFacturasCompletadas(
+  filtro: FiltroFacturasCompletadas = {},
+): Promise<PaginaFacturasCompletadas> {
+  return solicitar<PaginaFacturasCompletadas>(
+    `${RUTA_FACTURAS_COMPLETADAS}${parametrosFacturas(filtro)}`,
   );
 }
 

@@ -7,7 +7,7 @@ import request from 'supertest';
 import type {
   EstadoFactura,
   EstadoPedido,
-  FacturaPorCobrar,
+  PaginaFacturasCompletadas,
   PaginaFacturasPorCobrar,
   Permiso,
   RespuestaInicioSesion,
@@ -26,6 +26,7 @@ const CONTRASENA_PRUEBA = 'clave-cobros-1';
 const PREFIJO_TELEFONO = '3990018';
 const PREFIJO_CLIENTE = '3990052';
 const RUTA = '/api/finanzas/cobros/facturas';
+const RUTA_COMPLETADAS = '/api/finanzas/cobros/facturas-completadas';
 const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
 const MENSAJE_PAGINA = 'La página debe ser un número entero mayor o igual a 1';
 const MENSAJE_POR_PAGINA = 'El tamaño de página debe ser un número entero entre 1 y 50';
@@ -79,7 +80,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     return (await consultar(token, consulta).expect(200)).body as PaginaFacturasPorCobrar;
   }
 
-  function numeros(facturas: FacturaPorCobrar[]) {
+  function numeros(facturas: { numero: number }[]) {
     return facturas.map(function (factura) {
       return factura.numero;
     });
@@ -677,6 +678,160 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
           return valor === false;
         }),
       ).toBe(true);
+    });
+  });
+
+  describe('facturas completadas', function () {
+    function consultarCompletadas(token: string, consulta = '') {
+      return request(app.getHttpServer())
+        .get(`${RUTA_COMPLETADAS}${consulta}`)
+        .set('Authorization', `Bearer ${token}`);
+    }
+
+    async function completadas(token = repartidor.token, consulta = '') {
+      return (await consultarCompletadas(token, consulta).expect(200))
+        .body as PaginaFacturasCompletadas;
+    }
+
+    function crearPagada(datos: Partial<DatosFactura> = {}) {
+      return crearFactura({
+        repartidorId: repartidor.id,
+        total: 1000,
+        saldo: 0,
+        estadoFactura: 'pagada',
+        pagos: [
+          { monto: '999.90', confirmado: true },
+          { monto: '0.10', confirmado: true },
+        ],
+        ...datos,
+      });
+    }
+
+    function crearCliente(nombre: string, sufijo: string) {
+      return prisma.cliente.create({
+        data: {
+          nombre,
+          telefono: `${PREFIJO_CLIENTE}${sufijo}`,
+          direccion: `Dirección privada ${sufijo}`,
+        },
+      });
+    }
+
+    it('incluye solo las pagadas con saldo 0, no las abiertas con efectivo sin cuadrar ni las anuladas', async function () {
+      const pagada = await crearPagada();
+      await crearFactura({
+        repartidorId: repartidor.id,
+        total: 1000,
+        saldo: 1000,
+        pagos: [{ monto: 1000, confirmado: false }],
+      });
+      await crearFactura({
+        repartidorId: repartidor.id,
+        total: 1000,
+        saldo: 0,
+        estadoFactura: 'anulada',
+        pagos: [{ monto: 1000, confirmado: true }],
+      });
+
+      const resultado = await completadas();
+
+      expect(numeros(resultado.facturas)).toEqual([pagada.numero]);
+      expect(resultado.facturas[0].totalAbonado).toBe(1000);
+      expect(resultado.total).toBe(1);
+    });
+
+    it('devuelve solo número, fecha, total, abonado, cliente y pedido', async function () {
+      const cliente = await crearCliente('Cliente Completado Privado', '4321');
+      const fecha = new Date('2026-11-12T15:00:00.000Z');
+      const pagada = await crearPagada({ clienteId: cliente.id, fecha });
+
+      const respuesta = await consultarCompletadas(repartidor.token).expect(200);
+      const cuerpo = respuesta.body as PaginaFacturasCompletadas;
+
+      expect(Object.keys(cuerpo).sort()).toEqual([
+        'facturas',
+        'pagina',
+        'porPagina',
+        'total',
+        'totalPaginas',
+      ]);
+      expect(cuerpo.facturas).toEqual([
+        {
+          numero: pagada.numero,
+          fecha: fecha.toISOString(),
+          total: 1000,
+          totalAbonado: 1000,
+          cliente: { id: cliente.id, nombre: 'Cliente Completado Privado' },
+          pedido: { numero: pagada.pedidoNumero },
+        },
+      ]);
+      expect(respuesta.text).not.toContain(cliente.telefono);
+      expect(respuesta.text).not.toContain('Dirección privada');
+      expect(clavesConCosto(respuesta.body)).toEqual([]);
+      expect(
+        buscarClaves(
+          respuesta.body,
+          /telefono|direccion|distribuidor|repartidor|pagos$|estado|saldo|recibido|confirmado|cuadre/i,
+        ),
+      ).toEqual([]);
+    });
+
+    it('el repartidor solo ve las de pedidos que entregó y la vista global las de todos', async function () {
+      const otro = await crearUsuarioPrueba('200', 'distribuidor');
+      const propia = await crearPagada();
+      const ajena = await crearPagada({ repartidorId: otro.id });
+      const sinEntregar = await crearPagada({ estadoPedido: 'empacado' });
+      const sinRepartidor = await crearPagada({ repartidorId: null });
+      const creadas = new Set([
+        propia.numero,
+        ajena.numero,
+        sinEntregar.numero,
+        sinRepartidor.numero,
+      ]);
+
+      expect(numeros((await completadas()).facturas)).toEqual([propia.numero]);
+      const consulta = await crearUsuarioPrueba('300', 'empacador');
+      await ajustarPermiso(consulta.id, 'cobros.ver_todos', 'concedido');
+      for (const token of [tokenEncargada, consulta.token]) {
+        const globales = numeros((await completadas(token, '?porPagina=50')).facturas).filter(
+          function (numero) {
+            return creadas.has(numero);
+          },
+        );
+        expect(globales).toEqual(
+          [...creadas].sort(function (a, b) {
+            return b - a;
+          }),
+        );
+      }
+      await consultarCompletadas(tokenEmpacador).expect(403);
+      await consultarCompletadas(tokenCliente).expect(403);
+      await request(app.getHttpServer()).get(RUTA_COMPLETADAS).expect(401);
+    });
+
+    it('busca por nombre o teléfono del cliente y pagina en orden de número descendente', async function () {
+      const zuniga = await crearCliente('Ferretería Zuniga Completa', '1111');
+      const ortiz = await crearCliente('Tienda Ortiz Completa', '2222');
+      const primera = await crearPagada({ clienteId: zuniga.id });
+      const segunda = await crearPagada({ clienteId: zuniga.id });
+      const deOrtiz = await crearPagada({ clienteId: ortiz.id });
+
+      const porNombre = await completadas(repartidor.token, '?busqueda=%20zuniga%20');
+      expect(numeros(porNombre.facturas)).toEqual([segunda.numero, primera.numero]);
+      const porTelefono = await completadas(
+        repartidor.token,
+        `?busqueda=${encodeURIComponent('052 2222')}`,
+      );
+      expect(numeros(porTelefono.facturas)).toEqual([deOrtiz.numero]);
+      expect(await completadas(repartidor.token, '?busqueda=%20%20')).toEqual(await completadas());
+
+      const paginaUno = await completadas(repartidor.token, '?porPagina=2');
+      const paginaDos = await completadas(repartidor.token, '?porPagina=2&pagina=2');
+      expect(numeros(paginaUno.facturas)).toEqual([deOrtiz.numero, segunda.numero]);
+      expect(numeros(paginaDos.facturas)).toEqual([primera.numero]);
+      expect(paginaDos).toMatchObject({ total: 3, pagina: 2, porPagina: 2, totalPaginas: 2 });
+      await consultarCompletadas(repartidor.token, `?busqueda=${'a'.repeat(101)}`).expect(400);
+      await consultarCompletadas(repartidor.token, '?porPagina=51').expect(400);
     });
   });
 

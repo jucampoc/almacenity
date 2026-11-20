@@ -21,6 +21,7 @@ import {
   listarCuadres,
   listarEfectivoEnRevision,
   listarExcepcionesPago,
+  listarFacturasCompletadas,
   listarFacturasPorCobrar,
   listarRepartidoresConCuadres,
   listarTransferenciasEnRevision,
@@ -264,6 +265,79 @@ describe('api de finanzas', function () {
 
       expect(error).toBeInstanceOf(ErrorApi);
       expect(error).toMatchObject({ estado, mensajes: [mensaje] });
+    });
+  });
+
+  describe('listarFacturasCompletadas', function () {
+    const COMPLETADAS = {
+      facturas: [
+        {
+          numero: 12,
+          fecha: '2026-11-01T15:00:00.000Z',
+          total: 1000,
+          totalAbonado: 1000,
+          cliente: { id: 4, nombre: 'Tienda La Esquina' },
+          pedido: { numero: 30 },
+        },
+      ],
+      total: 1,
+      pagina: 1,
+      porPagina: 20,
+      totalPaginas: 1,
+    };
+
+    it('consulta su ruta con GET y devuelve la página intacta', async function () {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(COMPLETADAS));
+
+      const resultado = await listarFacturasCompletadas();
+
+      expect(llamada().url).toBe('/api/finanzas/cobros/facturas-completadas');
+      expect(llamada().opciones.method).toBe('GET');
+      expect(resultado).toEqual(COMPLETADAS);
+    });
+
+    it.each([
+      [
+        'paginación y búsqueda recortada',
+        { pagina: 2, porPagina: 10, busqueda: '  esquina ' },
+        '/api/finanzas/cobros/facturas-completadas?pagina=2&porPagina=10&busqueda=esquina',
+      ],
+      ['búsqueda vacía', { busqueda: '   ' }, '/api/finanzas/cobros/facturas-completadas'],
+    ])('envía solo los parámetros con valor: %s', async function (_caso, filtro, url) {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(COMPLETADAS));
+
+      await listarFacturasCompletadas(filtro);
+
+      expect(llamada().url).toBe(url);
+    });
+
+    it('propaga los errores de la api', async function () {
+      const cuerpo = { statusCode: 403, message: 'No tienes permiso para realizar esta acción' };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, 403));
+
+      await expect(listarFacturasCompletadas()).rejects.toMatchObject({
+        estado: 403,
+        mensajes: ['No tienes permiso para realizar esta acción'],
+      });
+    });
+
+    it('tiene claves propias que separan búsquedas y no comparten caché con las facturas por cobrar', function () {
+      expect(clavesFinanzas.listaFacturasCompletadas({ busqueda: ' esquina ' })).toEqual([
+        'finanzas',
+        'cobros',
+        'facturas-completadas',
+        'lista',
+        { busqueda: 'esquina' },
+      ]);
+      expect(clavesFinanzas.listaFacturasCompletadas({ busqueda: '  ' })).toEqual(
+        clavesFinanzas.listaFacturasCompletadas({}),
+      );
+      expect(clavesFinanzas.listaFacturasCompletadas({}).slice(0, 3)).toEqual(
+        clavesFinanzas.facturasCompletadas,
+      );
+      expect(clavesFinanzas.listaFacturasCompletadas({}).slice(0, 3)).not.toEqual(
+        clavesFinanzas.facturasPorCobrar,
+      );
     });
   });
 

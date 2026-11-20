@@ -11,6 +11,9 @@ import type {
   EfectivoPendienteRepartidor,
   FacturaPorCobrar,
   FacturaPorCobrarListada,
+  FacturaCompletada,
+  FiltroFacturasCompletadas,
+  PaginaFacturasCompletadas,
   FiltroFacturasPorCobrar,
   FiltroTransferenciasPendientes,
   PaginaFacturasPorCobrar,
@@ -39,6 +42,7 @@ import {
   type FilaCobroFactura,
   type FilaEfectivoPendiente,
   type FilaFacturaListada,
+  type FilaFacturaCompletada,
   type FilaFacturaPorCobrar,
   type FilaPagoEnRevision,
   type FilaDetalleCuadre,
@@ -321,6 +325,17 @@ export function aFacturaListada(
   };
 }
 
+export function aFacturaCompletada(fila: FilaFacturaCompletada): FacturaCompletada {
+  return {
+    numero: fila.numero,
+    fecha: fila.fecha.toISOString(),
+    total: fila.total.toNumber(),
+    totalAbonado: fila.abonado.toNumber(),
+    cliente: { id: fila.pedido.cliente.id, nombre: fila.pedido.cliente.nombre },
+    pedido: { numero: fila.pedido.numero },
+  };
+}
+
 export function aCobroFactura(fila: FilaCobroFactura): CobroFactura {
   return {
     ...aFacturaPorCobrar({ ...fila, pagos: pagosPendientes(fila.pagos) }),
@@ -352,14 +367,7 @@ export class FinanzasService {
     const porPagina = filtro.porPagina ?? POR_PAGINA_FACTURAS_POR_COBRAR;
     const registraTodas = tienePermiso(permisos, PERMISO_REGISTRAR_TODOS_COBROS);
     const registraPropias = tienePermiso(permisos, PERMISO_REGISTRAR_COBROS);
-    const busqueda = interpretarBusqueda(filtro.busqueda);
-    const clienteIds =
-      busqueda.texto === null
-        ? null
-        : await this.repositorio.buscarClientesIds({
-            texto: busqueda.texto,
-            digitos: busqueda.digitos,
-          });
+    const clienteIds = await this.clientesBuscados(filtro.busqueda);
     const resultado = await this.repositorio.listarFacturasPorCobrar({
       distribuidorId: tienePermiso(permisos, PERMISO_VER_TODOS_COBROS) ? null : usuarioId,
       saltar: (pagina - 1) * porPagina,
@@ -386,6 +394,39 @@ export class FinanzasService {
             : resultado.antiguedadPromedio.toDecimalPlaces(1).toNumber(),
       },
     };
+  }
+
+  async listarFacturasCompletadas(
+    usuarioId: number,
+    permisos: readonly string[],
+    filtro: FiltroFacturasCompletadas,
+  ): Promise<PaginaFacturasCompletadas> {
+    const pagina = filtro.pagina ?? 1;
+    const porPagina = filtro.porPagina ?? POR_PAGINA_FACTURAS_POR_COBRAR;
+    const [filas, total] = await this.repositorio.listarFacturasCompletadas({
+      distribuidorId: tienePermiso(permisos, PERMISO_VER_TODOS_COBROS) ? null : usuarioId,
+      clienteIds: await this.clientesBuscados(filtro.busqueda),
+      saltar: (pagina - 1) * porPagina,
+      tomar: porPagina,
+    });
+    return {
+      facturas: filas.map(aFacturaCompletada),
+      total,
+      pagina,
+      porPagina,
+      totalPaginas: Math.ceil(total / porPagina),
+    };
+  }
+
+  private async clientesBuscados(texto: string | undefined): Promise<number[] | null> {
+    const busqueda = interpretarBusqueda(texto);
+    if (busqueda.texto === null) {
+      return null;
+    }
+    return this.repositorio.buscarClientesIds({
+      texto: busqueda.texto,
+      digitos: busqueda.digitos,
+    });
   }
 
   async listarCuadres(filtro: FiltroCuadres): Promise<PaginaCuadres> {

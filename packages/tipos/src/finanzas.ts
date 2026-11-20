@@ -36,6 +36,25 @@ export interface FiltroFacturasPorCobrar {
   busqueda?: string;
 }
 
+export type FiltroFacturasCompletadas = FiltroFacturasPorCobrar;
+
+export interface FacturaCompletada {
+  numero: number;
+  fecha: string;
+  total: number;
+  totalAbonado: number;
+  cliente: { id: number; nombre: string };
+  pedido: { numero: number };
+}
+
+export interface PaginaFacturasCompletadas {
+  facturas: FacturaCompletada[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
+}
+
 export interface ResumenFacturasPorCobrar {
   totalPorCobrar: number;
   antiguedadPromedioDias: number | null;
