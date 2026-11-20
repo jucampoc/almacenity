@@ -2,6 +2,7 @@ import { ShoppingCart } from 'lucide-react';
 import { Link, Outlet, useMatch } from 'react-router';
 import { useCarrito } from '../../carrito/useCarrito';
 import type { EstadoInicioSesion } from '../../rutas/navegacion';
+import { AvisoNotificacionesPush } from '../../notificaciones/AvisoNotificacionesPush';
 import { useSesion } from '../../sesion/useSesion';
 import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_SECUNDARIO } from '../formulario/estilos';
 import { TAMANO_ICONO } from '../iconos';
@@ -87,6 +88,7 @@ export function DisenoCatalogo() {
         </div>
       </header>
       <main className={`${esListado ? CLASES_ANCHO_COMPLETO : CLASES_ANCHO_COMODO} p-4 md:p-6`}>
+        {usuario && <AvisoNotificacionesPush />}
         <Outlet />
       </main>
     </div>

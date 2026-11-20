@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import type { PerfilUsuario } from '@almacenity/tipos';
 import { ErrorApi } from '../api/cliente';
 import { iniciarSesion, obtenerPerfil } from '../api/seguridad';
-import { retirarPushDelDispositivo } from '../notificaciones/push';
+import { evaluarPush, retirarPushDelDispositivo } from '../notificaciones/push';
 import { crearPerfil } from '../pruebas/sesion';
 import { guardarToken, leerToken } from './almacenamiento';
 import { ProveedorSesion } from './ProveedorSesion';
@@ -15,8 +15,13 @@ vi.mock('../api/seguridad', function () {
   return { iniciarSesion: vi.fn(), obtenerPerfil: vi.fn() };
 });
 
-vi.mock('../notificaciones/push', function () {
-  return { retirarPushDelDispositivo: vi.fn().mockResolvedValue(undefined) };
+vi.mock('../notificaciones/push', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../notificaciones/push')>();
+  return {
+    ...original,
+    evaluarPush: vi.fn().mockResolvedValue('activo'),
+    retirarPushDelDispositivo: vi.fn().mockResolvedValue(undefined),
+  };
 });
 
 const iniciarSesionSimulado = vi.mocked(iniciarSesion);
@@ -96,6 +101,58 @@ describe('ProveedorSesion', function () {
     localStorage.clear();
     iniciarSesionSimulado.mockReset();
     obtenerPerfilSimulado.mockReset();
+    vi.mocked(evaluarPush).mockClear();
+  });
+
+  it('al restaurar la sesión evalúa push sin interacción', async function () {
+    guardarToken('token-valido');
+    obtenerPerfilSimulado.mockResolvedValue(
+      crearPerfil({ id: 2, nombre: 'Encargada', rol: 'encargada' }),
+    );
+
+    renderizar();
+
+    await screen.findByText('Encargada (encargada)');
+    await waitFor(function () {
+      expect(evaluarPush).toHaveBeenCalledTimes(1);
+    });
+    expect(vi.mocked(evaluarPush).mock.calls[0][0].interactivo).toBe(false);
+  });
+
+  it('al iniciar sesión o registrarse evalúa push en el gesto, después de validar el perfil', async function () {
+    iniciarSesionSimulado.mockResolvedValue({
+      tokenAcceso: 'token-nuevo',
+      usuario: { id: 5, nombre: 'Cliente', rol: 'cliente' },
+    });
+    obtenerPerfilSimulado.mockResolvedValue(
+      crearPerfil({ id: 5, nombre: 'Cliente', rol: 'cliente' }),
+    );
+    renderizar();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    await screen.findByText('Cliente (cliente)');
+    await waitFor(function () {
+      expect(evaluarPush).toHaveBeenCalledTimes(1);
+    });
+    expect(vi.mocked(evaluarPush).mock.calls[0][0].interactivo).toBe(true);
+    expect(obtenerPerfilSimulado.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(evaluarPush).mock.invocationCallOrder[0],
+    );
+  });
+
+  it('si el perfil falla al iniciar sesión no evalúa push', async function () {
+    iniciarSesionSimulado.mockResolvedValue({
+      tokenAcceso: 'token-nuevo',
+      usuario: { id: 5, nombre: 'Cliente', rol: 'cliente' },
+    });
+    obtenerPerfilSimulado.mockRejectedValue(new Error('caído'));
+    renderizar();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    expect(await screen.findByText('Error: caído')).toBeInTheDocument();
+    expect(evaluarPush).not.toHaveBeenCalled();
   });
 
   it('restaura la sesión desde un token válido', async function () {

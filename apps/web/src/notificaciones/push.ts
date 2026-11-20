@@ -1,7 +1,6 @@
 import type { SolicitudGuardarSuscripcionPush } from '@almacenity/tipos';
 import {
   eliminarSuscripcionConToken,
-  eliminarSuscripcionPush,
   guardarSuscripcionPush,
   obtenerConfiguracionPush,
 } from '../api/notificaciones';
@@ -12,20 +11,20 @@ export type EstadoPush =
   | 'sin-trabajador'
   | 'sin-configurar'
   | 'bloqueado'
-  | 'inactivo'
+  | 'requiere-gesto'
+  | 'error'
   | 'activo';
 
-export type ResultadoActivacion = 'activo' | 'bloqueado' | 'sin-permiso';
-
-export const MENSAJE_SIN_TRABAJADOR =
-  'Las notificaciones no están disponibles en esta sesión. Recarga la página e intenta de nuevo.';
-export const MENSAJE_SIN_CONFIGURAR = 'Las notificaciones no están configuradas en el servidor.';
-
-export class ErrorPush extends Error {
-  constructor(mensaje: string) {
-    super(mensaje);
-    this.name = 'ErrorPush';
+export class EvaluacionCancelada extends Error {
+  constructor() {
+    super('La evaluación de notificaciones ya no corresponde a la sesión actual');
+    this.name = 'EvaluacionCancelada';
   }
+}
+
+interface OpcionesEvaluacion {
+  interactivo: boolean;
+  vigente: () => boolean;
 }
 
 export function soportaPush(): boolean {
@@ -98,55 +97,40 @@ async function suscripcionActual(): Promise<PushSubscription | null> {
   return registro ? registro.pushManager.getSubscription() : null;
 }
 
-export async function consultarEstadoPush(): Promise<EstadoPush> {
-  if (!soportaPush()) {
-    return window.isSecureContext === false ? 'inseguro' : 'no-soportado';
+function comprobar(vigente: () => boolean) {
+  if (!vigente()) {
+    throw new EvaluacionCancelada();
   }
-  if (Notification.permission === 'denied') {
-    return 'bloqueado';
-  }
-  const registro = await registroListo();
-  if (!registro) {
-    return 'sin-trabajador';
-  }
-  const { clavePublica } = await obtenerConfiguracionPush();
-  if (!clavePublica) {
-    return 'sin-configurar';
-  }
-  const suscripcion = await registro.pushManager.getSubscription();
-  if (!suscripcion || Notification.permission !== 'granted') {
-    return 'inactivo';
-  }
-  if (!mismaClave(suscripcion, claveAplicacion(clavePublica))) {
-    await suscripcion.unsubscribe();
-    return 'inactivo';
-  }
-  await guardarSuscripcionPush(datosSuscripcion(suscripcion));
-  return 'activo';
 }
 
-export async function activarPush(): Promise<ResultadoActivacion> {
-  const permiso = await Notification.requestPermission();
-  if (permiso === 'denied') {
-    return 'bloqueado';
+function gestoVigente(): boolean {
+  return 'userActivation' in navigator ? navigator.userActivation.isActive : true;
+}
+
+async function solicitarPermiso(): Promise<NotificationPermission> {
+  try {
+    return await Notification.requestPermission();
+  } catch {
+    return 'default';
   }
-  if (permiso !== 'granted') {
-    return 'sin-permiso';
-  }
-  const registro = await registroListo();
-  if (!registro) {
-    throw new ErrorPush(MENSAJE_SIN_TRABAJADOR);
-  }
-  const { clavePublica } = await obtenerConfiguracionPush();
-  if (!clavePublica) {
-    throw new ErrorPush(MENSAJE_SIN_CONFIGURAR);
-  }
-  const clave = claveAplicacion(clavePublica);
+}
+
+function estadoSinSoporte(): EstadoPush {
+  return window.isSecureContext === false ? 'inseguro' : 'no-soportado';
+}
+
+async function suscribir(
+  registro: ServiceWorkerRegistration,
+  clave: Uint8Array<ArrayBuffer>,
+  vigente: () => boolean,
+): Promise<EstadoPush> {
   let suscripcion = await registro.pushManager.getSubscription();
+  comprobar(vigente);
   if (suscripcion && !mismaClave(suscripcion, clave)) {
     await suscripcion.unsubscribe();
     suscripcion = null;
   }
+  let nueva = false;
   if (!suscripcion) {
     try {
       suscripcion = await registro.pushManager.subscribe({
@@ -159,26 +143,71 @@ export async function activarPush(): Promise<ResultadoActivacion> {
       }
       throw error;
     }
+    nueva = true;
+    comprobar(vigente);
   }
   try {
     await guardarSuscripcionPush(datosSuscripcion(suscripcion));
   } catch (error) {
-    await suscripcion.unsubscribe();
+    if (nueva) {
+      await suscripcion.unsubscribe().catch(function () {
+        return false;
+      });
+    }
     throw error;
   }
   return 'activo';
 }
 
-export async function desactivarPush(): Promise<void> {
-  const suscripcion = await suscripcionActual();
-  if (!suscripcion) {
-    return;
+export async function evaluarPush({
+  interactivo,
+  vigente,
+}: OpcionesEvaluacion): Promise<EstadoPush> {
+  if (!soportaPush()) {
+    return estadoSinSoporte();
   }
-  try {
-    await eliminarSuscripcionPush({ endpoint: suscripcion.endpoint });
-  } finally {
-    await suscripcion.unsubscribe();
+  const [configuracion, registro] = await Promise.all([
+    obtenerConfiguracionPush(),
+    registroListo(),
+  ]);
+  comprobar(vigente);
+  if (!configuracion.clavePublica) {
+    return 'sin-configurar';
   }
+  if (!registro) {
+    return 'sin-trabajador';
+  }
+  let permiso = Notification.permission;
+  if (permiso === 'default') {
+    if (!interactivo || !gestoVigente()) {
+      return 'requiere-gesto';
+    }
+    permiso = await solicitarPermiso();
+    comprobar(vigente);
+  }
+  if (permiso === 'denied') {
+    return 'bloqueado';
+  }
+  if (permiso !== 'granted') {
+    return 'requiere-gesto';
+  }
+  return suscribir(registro, claveAplicacion(configuracion.clavePublica), vigente);
+}
+
+export async function activarPushDesdeGesto(vigente: () => boolean): Promise<EstadoPush> {
+  if (!soportaPush()) {
+    return estadoSinSoporte();
+  }
+  const permiso =
+    Notification.permission === 'default' ? await solicitarPermiso() : Notification.permission;
+  comprobar(vigente);
+  if (permiso === 'denied') {
+    return 'bloqueado';
+  }
+  if (permiso !== 'granted') {
+    return 'requiere-gesto';
+  }
+  return evaluarPush({ interactivo: false, vigente });
 }
 
 export async function retirarPushDelDispositivo(token: string | null): Promise<void> {

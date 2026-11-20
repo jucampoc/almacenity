@@ -1,5 +1,6 @@
 import { LogOut } from 'lucide-react';
 import { Outlet, useNavigate } from 'react-router';
+import { AvisoNotificacionesPush } from '../notificaciones/AvisoNotificacionesPush';
 import { useAbrirDesdeNotificacion } from '../notificaciones/useAbrirDesdeNotificacion';
 import { seccionesDeBarra, seccionesVisibles } from '../rutas/secciones';
 import { ETIQUETAS_ROL } from '../sesion/etiquetasRol';
@@ -44,6 +45,7 @@ export function DisenoAplicacion() {
           </button>
         </header>
         <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:pb-6 print:p-0">
+          <AvisoNotificacionesPush />
           <Outlet />
         </main>
       </div>

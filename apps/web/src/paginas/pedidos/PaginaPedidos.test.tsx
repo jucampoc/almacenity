@@ -153,6 +153,14 @@ describe('PaginaPedidos: listado', function () {
     expect(screen.queryByRole('button', { name: 'Página siguiente' })).not.toBeInTheDocument();
   });
 
+  it('no tiene un control propio para activar notificaciones', async function () {
+    renderizarComo(ENCARGADA, '/pedidos');
+
+    await screen.findByRole('list', { name: 'Pedidos' });
+    expect(screen.queryByRole('button', { name: /notificaciones/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /Avisos de pedidos/ })).not.toBeInTheDocument();
+  });
+
   it('al pulsar un pedido abre su ficha', async function () {
     const usuario = userEvent.setup();
     const enrutador = renderizarComo(ENCARGADA, '/pedidos');

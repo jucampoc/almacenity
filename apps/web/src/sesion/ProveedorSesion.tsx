@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { PerfilUsuario, RespuestaInicioSesion } from '@almacenity/tipos';
 import { alSesionExpirada } from '../api/cliente';
 import { iniciarSesion as solicitarInicioSesion, obtenerPerfil } from '../api/seguridad';
-import { retirarPushDelDispositivo } from '../notificaciones/push';
+import { ContextoPush } from '../notificaciones/contextoPush';
+import { useCoordinadorPush } from '../notificaciones/useCoordinadorPush';
 import { borrarToken, guardarToken, leerToken } from './almacenamiento';
 import { ContextoSesion, type ValorSesion } from './contexto';
 
@@ -13,6 +14,7 @@ interface PropiedadesProveedorSesion {
 
 export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
   const clienteConsultas = useQueryClient();
+  const { valor: valorPush, evaluar: evaluarPush, reiniciar: reiniciarPush } = useCoordinadorPush();
   const [usuario, asignarUsuario] = useState<PerfilUsuario | null>(null);
   const [cargando, asignarCargando] = useState(function () {
     return leerToken() !== null;
@@ -20,25 +22,28 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
 
   const cerrarSesion = useCallback(
     function () {
-      void retirarPushDelDispositivo(leerToken());
+      reiniciarPush(leerToken());
       borrarToken();
       asignarUsuario(null);
       clienteConsultas.clear();
     },
-    [clienteConsultas],
+    [clienteConsultas, reiniciarPush],
   );
 
   const establecerSesion = useCallback(
     async function (respuesta: RespuestaInicioSesion) {
       guardarToken(respuesta.tokenAcceso);
+      let perfil: PerfilUsuario;
       try {
-        asignarUsuario(await obtenerPerfil());
+        perfil = await obtenerPerfil();
       } catch (motivo) {
         cerrarSesion();
         throw motivo;
       }
+      asignarUsuario(perfil);
+      evaluarPush(perfil.id, true);
     },
-    [cerrarSesion],
+    [cerrarSesion, evaluarPush],
   );
 
   const iniciarSesion = useCallback(
@@ -68,32 +73,36 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     [cerrarSesion],
   );
 
-  useEffect(function () {
-    if (!leerToken()) {
-      return;
-    }
-    let vigente = true;
-    obtenerPerfil()
-      .then(function (perfil) {
-        if (vigente) {
-          asignarUsuario(perfil);
-        }
-      })
-      .catch(function () {
-        if (vigente) {
-          borrarToken();
-          asignarUsuario(null);
-        }
-      })
-      .finally(function () {
-        if (vigente) {
-          asignarCargando(false);
-        }
-      });
-    return function () {
-      vigente = false;
-    };
-  }, []);
+  useEffect(
+    function () {
+      if (!leerToken()) {
+        return;
+      }
+      let vigente = true;
+      obtenerPerfil()
+        .then(function (perfil) {
+          if (vigente) {
+            asignarUsuario(perfil);
+            evaluarPush(perfil.id, false);
+          }
+        })
+        .catch(function () {
+          if (vigente) {
+            borrarToken();
+            asignarUsuario(null);
+          }
+        })
+        .finally(function () {
+          if (vigente) {
+            asignarCargando(false);
+          }
+        });
+      return function () {
+        vigente = false;
+      };
+    },
+    [evaluarPush],
+  );
 
   const valor = useMemo<ValorSesion>(
     function () {
@@ -118,5 +127,9 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     ],
   );
 
-  return <ContextoSesion value={valor}>{children}</ContextoSesion>;
+  return (
+    <ContextoSesion value={valor}>
+      <ContextoPush value={valorPush}>{children}</ContextoPush>
+    </ContextoSesion>
+  );
 }

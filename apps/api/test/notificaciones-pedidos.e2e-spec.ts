@@ -186,25 +186,36 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
   });
 
   describe('configuración y suscripciones', function () {
-    it('entrega solo la clave pública a quien atiende pedidos', async function () {
+    it('entrega solo la clave pública', async function () {
       const respuesta = await como('encargada', 'get', '/api/push/configuracion').expect(200);
 
       expect(respuesta.body).toEqual({ clavePublica: CLAVE_PUBLICA });
       expect(respuesta.text).not.toMatch(/privad|private/i);
     });
 
-    it.each(['distribuidor', 'cliente'])(
-      'el %s no puede consultar la configuración ni suscribirse',
+    it.each(['desarrollador', 'dueno', 'encargada', 'empacador', 'distribuidor', 'cliente'])(
+      'el %s consulta la configuración y suscribe su dispositivo a su propia cuenta',
       async function (quien) {
-        await como(quien, 'get', '/api/push/configuracion').expect(403);
+        const configuracion = await como(quien, 'get', '/api/push/configuracion').expect(200);
         await como(quien, 'put', '/api/push/suscripcion')
           .send({ endpoint: endpoint(quien), p256dh: P256DH, auth: AUTH })
-          .expect(403);
-        expect(await prisma.suscripcionPush.count({ where: { endpoint: endpoint(quien) } })).toBe(
-          0,
-        );
+          .expect(204);
+
+        expect(configuracion.body).toEqual({ clavePublica: CLAVE_PUBLICA });
+        const guardada = await prisma.suscripcionPush.findUniqueOrThrow({
+          where: { endpoint: endpoint(quien) },
+        });
+        expect(guardada.usuarioId).toBe(ids[quien]);
       },
     );
+
+    it('registrar la suscripción no da acceso a funciones que el rol no tiene', async function () {
+      await como('cliente', 'put', '/api/push/suscripcion')
+        .send({ endpoint: endpoint('cliente'), p256dh: P256DH, auth: AUTH })
+        .expect(204);
+
+      await como('cliente', 'get', '/api/ventas/pedidos/resumen').expect(403);
+    });
 
     it('sin sesión responde 401', async function () {
       await request(app.getHttpServer()).get('/api/push/configuracion').expect(401);

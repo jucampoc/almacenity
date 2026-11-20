@@ -1,13 +1,17 @@
-import { MENSAJE_SIN_CONFIGURAR, MENSAJE_SIN_TRABAJADOR, type EstadoPush } from './push';
+import type { EstadoPush } from './push';
 
-export const TEXTOS_ESTADO_PUSH: Record<Exclude<EstadoPush, 'activo'>, string> = {
+export type EstadoPushVisible = Exclude<EstadoPush, 'activo'>;
+
+export const TEXTOS_ESTADO_PUSH: Record<EstadoPushVisible, string> = {
+  'requiere-gesto':
+    'Para recibir avisos en este dispositivo, el navegador necesita que confirmes el permiso.',
+  bloqueado:
+    'Las notificaciones están bloqueadas para este sitio. Para recibir avisos, permítelas en la configuración del navegador y recarga la página.',
   'no-soportado':
     'Este navegador no admite notificaciones. En iPhone, agrega Almacenity a la pantalla de inicio y ábrela desde allí.',
   inseguro: 'Las notificaciones solo funcionan con una conexión segura (HTTPS).',
-  'sin-trabajador': MENSAJE_SIN_TRABAJADOR,
-  'sin-configurar': MENSAJE_SIN_CONFIGURAR,
-  bloqueado:
-    'Las notificaciones están bloqueadas para este sitio. Permítelas en la configuración del navegador y vuelve a esta página.',
-  inactivo:
-    'Activa las notificaciones para recibir un aviso en este dispositivo cuando llegue un pedido.',
+  'sin-configurar': 'Las notificaciones no están configuradas en el servidor.',
+  'sin-trabajador':
+    'Las notificaciones no están disponibles en esta sesión. Recarga la página e intenta de nuevo.',
+  error: 'No se pudieron activar las notificaciones en este dispositivo.',
 };

@@ -21,7 +21,6 @@ import {
 } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
-import { AjustesNotificaciones } from '../../notificaciones/AjustesNotificaciones';
 import { ESTADOS_PEDIDO_INTERNOS, esEstadoPedido } from '../../pedidos/estados';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { formatearFecha } from '../../utilidades/fechas';
@@ -365,7 +364,6 @@ export function PaginaPedidos() {
           Nuevo pedido
         </Link>
       </div>
-      {verTodos && <AjustesNotificaciones />}
       <SelectorClientePedido
         clienteId={puedeVer ? filtro.clienteId : undefined}
         alCambiar={cambiarCliente}

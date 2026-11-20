@@ -9,7 +9,6 @@ import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { CLASES_BOTON_SECUNDARIO, CLASES_BOTON_TEXTO } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
-import { AjustesNotificaciones } from '../../notificaciones/AjustesNotificaciones';
 import { formatearFecha, formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { contarEmpacadas, describirAvance, retirarDeLaCola } from './colaEmpaque';
@@ -316,10 +315,6 @@ export function PaginaEmpaque() {
   return (
     <div className="@container/empaque flex w-full flex-col gap-4">
       <h1 className="text-titulo font-bold text-texto">Por empacar</h1>
-      <AjustesNotificaciones
-        titulo="Avisos de pedidos para empacar"
-        descripcion="Activa las notificaciones para recibir un aviso en este dispositivo cuando un pedido quede listo para empacar."
-      />
       {resultado && <AvisoExito mensaje={describirResultado(resultado)} />}
       {actualizacion === 'actualizando' && (
         <p role="status" className={CLASES_AVISO}>

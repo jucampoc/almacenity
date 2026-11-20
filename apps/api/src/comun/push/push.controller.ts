@@ -1,6 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Put } from '@nestjs/common';
-import { PERMISOS_SUSCRIPCION_PUSH, type ConfiguracionPush } from '@almacenity/tipos';
-import { Permiso } from '../decoradores/permiso.decorator';
+import type { ConfiguracionPush } from '@almacenity/tipos';
 import { UsuarioActual } from '../decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../tipos/solicitud-autenticada';
 import {
@@ -13,13 +12,11 @@ import { PushService } from './push.service';
 export class PushController {
   constructor(private readonly servicio: PushService) {}
 
-  @Permiso(...PERMISOS_SUSCRIPCION_PUSH)
   @Get('configuracion')
   obtenerConfiguracion(): ConfiguracionPush {
     return this.servicio.obtenerConfiguracion();
   }
 
-  @Permiso(...PERMISOS_SUSCRIPCION_PUSH)
   @Put('suscripcion')
   @HttpCode(204)
   guardarSuscripcion(
