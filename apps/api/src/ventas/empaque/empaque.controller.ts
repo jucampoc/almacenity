@@ -1,9 +1,11 @@
-import { Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import type { PaginaPedidosPorEmpacar, PedidoEmpacado } from '@almacenity/tipos';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import type { PaginaPedidosPorEmpacar, PedidoEmpacado, PedidoPorEmpacar } from '@almacenity/tipos';
 import { Permiso } from '../../comun/decoradores/permiso.decorator';
 import { UsuarioActual } from '../../comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
+import { VALIDAR_ID } from '../../comun/validacion/validar-id';
 import { VALIDAR_NUMERO_PEDIDO } from '../dto/validar-numero';
+import { MarcarLineaEmpaqueDto } from './dto/marcar-linea-empaque.dto';
 import { ListarPedidosPorEmpacarDto } from './dto/listar-pedidos-por-empacar.dto';
 import { EmpaqueService } from './empaque.service';
 
@@ -24,5 +26,15 @@ export class EmpaqueController {
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<PedidoEmpacado> {
     return this.servicio.empacarPedido(numero, usuario.sub);
+  }
+
+  @Put('pedidos/:numero/lineas/:varianteId')
+  marcarLinea(
+    @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
+    @Param('varianteId', VALIDAR_ID) varianteId: number,
+    @Body() solicitud: MarcarLineaEmpaqueDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<PedidoPorEmpacar> {
+    return this.servicio.marcarLinea(numero, varianteId, solicitud, usuario.sub);
   }
 }

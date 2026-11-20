@@ -1,11 +1,13 @@
 import type {
   LineaPedidoPorEmpacar,
+  LineaPendienteEmpaque,
   PaginaPedidosPorEmpacar,
   PedidoPorEmpacar,
 } from '@almacenity/tipos';
 import {
   isCancelledError,
   useInfiniteQuery,
+  useIsMutating,
   useMutation,
   useQueryClient,
   type InfiniteData,
@@ -13,8 +15,13 @@ import {
 } from '@tanstack/react-query';
 import { MapPin } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { ErrorApi } from '../../api/cliente';
-import { clavesVentas, empacarPedido, listarPedidosPorEmpacar } from '../../api/ventas';
+import { ErrorApi, lineasDeError } from '../../api/cliente';
+import {
+  clavesVentas,
+  empacarPedido,
+  listarPedidosPorEmpacar,
+  marcarLineaEmpaque,
+} from '../../api/ventas';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
@@ -59,30 +66,134 @@ function retirarDeLaCola(clienteConsultas: QueryClient, numero: number) {
   );
 }
 
-function LineaPedido({ linea }: { linea: LineaPedidoPorEmpacar }) {
-  const codigos = linea.codigoVariante ? `${linea.codigo} · ${linea.codigoVariante}` : linea.codigo;
+function clavesMarcado(numero: number) {
+  return ['empaque', 'linea', numero] as const;
+}
+
+function describirAvance(empacadas: number, total: number): string {
+  return total === 1
+    ? `${empacadas} de 1 producto empacado`
+    : `${empacadas} de ${total} productos empacados`;
+}
+
+function actualizarLineaEnCola(
+  clienteConsultas: QueryClient,
+  numero: number,
+  varianteId: number,
+  empacada: boolean,
+) {
+  clienteConsultas.setQueryData<InfiniteData<PaginaPedidosPorEmpacar>>(
+    clavesVentas.porEmpacar,
+    function (anterior) {
+      if (!anterior) {
+        return anterior;
+      }
+      return {
+        ...anterior,
+        pages: anterior.pages.map(function (pagina) {
+          return {
+            ...pagina,
+            pedidos: pagina.pedidos.map(function (pedido) {
+              if (pedido.numero !== numero) {
+                return pedido;
+              }
+              return {
+                ...pedido,
+                lineas: pedido.lineas.map(function (linea) {
+                  return linea.varianteId === varianteId ? { ...linea, empacada } : linea;
+                }),
+              };
+            }),
+          };
+        }),
+      };
+    },
+  );
+}
+
+function esLineaPendiente(valor: unknown): valor is LineaPendienteEmpaque {
   return (
-    <li className="flex gap-3 py-3">
-      <span className="min-w-12 shrink-0 text-cuerpo-destacado font-bold text-texto tabular-nums">
-        {linea.cantidad} ×
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-semibold break-words text-texto">{linea.nombre}</span>
-        {linea.variante && (
-          <span className="text-cuerpo-pequeno break-words text-texto">{linea.variante}</span>
-        )}
-        <span className="text-cuerpo-pequeno break-words text-texto-suave">{codigos}</span>
-        <span
-          className={`flex items-center gap-1 text-cuerpo-pequeno ${
-            linea.ubicacion ? 'text-texto' : 'text-advertencia-texto'
-          }`}
-        >
-          <MapPin size={TAMANO_ICONO.etiqueta} className="shrink-0" aria-hidden="true" />
-          {linea.ubicacion
-            ? `${linea.ubicacion.cuarto} · ${linea.ubicacion.caja}`
-            : 'Sin ubicación'}
+    typeof valor === 'object' &&
+    valor !== null &&
+    typeof (valor as LineaPendienteEmpaque).varianteId === 'number' &&
+    typeof (valor as LineaPendienteEmpaque).nombre === 'string'
+  );
+}
+
+interface PropiedadesLineaPedido {
+  numero: number;
+  linea: LineaPedidoPorEmpacar;
+  bloqueada: boolean;
+  alDetectarConflicto: () => Promise<void>;
+}
+
+function LineaPedido({ numero, linea, bloqueada, alDetectarConflicto }: PropiedadesLineaPedido) {
+  const clienteConsultas = useQueryClient();
+  const codigos = linea.codigoVariante ? `${linea.codigo} · ${linea.codigoVariante}` : linea.codigo;
+  const idCasilla = `empaque-${numero}-${linea.varianteId}`;
+
+  const mutacion = useMutation({
+    mutationKey: clavesMarcado(numero),
+    mutationFn: function (empacada: boolean) {
+      return marcarLineaEmpaque(numero, linea.varianteId, empacada);
+    },
+    onSuccess: async function (_pedido, empacada) {
+      await clienteConsultas.cancelQueries({ queryKey: clavesVentas.porEmpacar });
+      actualizarLineaEnCola(clienteConsultas, numero, linea.varianteId, empacada);
+    },
+    onError: async function (error) {
+      if (error instanceof ErrorApi && error.estado === ESTADO_CONFLICTO) {
+        await clienteConsultas.cancelQueries({ queryKey: clavesVentas.porEmpacar });
+        retirarDeLaCola(clienteConsultas, numero);
+        await alDetectarConflicto();
+      }
+    },
+  });
+
+  const marcada = mutacion.isPending ? mutacion.variables : linea.empacada;
+
+  return (
+    <li className="flex flex-col gap-2 py-3">
+      <div className="flex gap-3">
+        <span className="min-w-12 shrink-0 text-cuerpo-destacado font-bold text-texto tabular-nums">
+          {linea.cantidad} ×
         </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="font-semibold break-words text-texto">{linea.nombre}</span>
+          {linea.variante && (
+            <span className="text-cuerpo-pequeno break-words text-texto">{linea.variante}</span>
+          )}
+          <span className="text-cuerpo-pequeno break-words text-texto-suave">{codigos}</span>
+          <span
+            className={`flex items-center gap-1 text-cuerpo-pequeno ${
+              linea.ubicacion ? 'text-texto' : 'text-advertencia-texto'
+            }`}
+          >
+            <MapPin size={TAMANO_ICONO.etiqueta} className="shrink-0" aria-hidden="true" />
+            {linea.ubicacion
+              ? `${linea.ubicacion.cuarto} · ${linea.ubicacion.caja}`
+              : 'Sin ubicación'}
+          </span>
+        </div>
+        <label
+          htmlFor={idCasilla}
+          className="flex min-h-12 shrink-0 cursor-pointer items-center gap-2 self-start text-cuerpo text-texto"
+        >
+          <input
+            id={idCasilla}
+            type="checkbox"
+            aria-label={`Empacado: ${linea.nombre}${linea.variante ? ` (${linea.variante})` : ''}`}
+            checked={marcada}
+            disabled={bloqueada || mutacion.isPending}
+            onChange={function (evento) {
+              mutacion.mutate(evento.target.checked);
+            }}
+            className="h-5 w-5 rounded-sm border-borde-interactivo"
+          />
+          Empacado
+        </label>
       </div>
+      <ErroresApi error={mutacion.error} />
     </li>
   );
 }
@@ -115,12 +226,24 @@ function TarjetaPedido({
       void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.porEmpacar });
     },
     onError: async function (error) {
-      if (error instanceof ErrorApi && error.estado === ESTADO_CONFLICTO) {
-        await retirar();
-        await alDetectarConflicto();
+      if (!(error instanceof ErrorApi) || error.estado !== ESTADO_CONFLICTO) {
+        return;
       }
+      if (lineasDeError(error, ESTADO_CONFLICTO, esLineaPendiente).length > 0) {
+        await clienteConsultas.invalidateQueries({ queryKey: clavesVentas.porEmpacar });
+        return;
+      }
+      await retirar();
+      await alDetectarConflicto();
     },
   });
+
+  const lineasMarcando = useIsMutating({ mutationKey: clavesMarcado(pedido.numero) });
+  const empacadas = pedido.lineas.filter(function (linea) {
+    return linea.empacada;
+  }).length;
+  const completo = empacadas === pedido.lineas.length;
+  const idAvance = `avance-empaque-${pedido.numero}`;
 
   let textoBoton = 'Marcar como empacado';
   if (mutacion.isPending) {
@@ -150,13 +273,28 @@ function TarjetaPedido({
         className="divide-y divide-borde border-t border-borde"
       >
         {pedido.lineas.map(function (linea) {
-          return <LineaPedido key={linea.varianteId} linea={linea} />;
+          return (
+            <LineaPedido
+              key={linea.varianteId}
+              numero={pedido.numero}
+              linea={linea}
+              bloqueada={mutacion.isPending}
+              alDetectarConflicto={alDetectarConflicto}
+            />
+          );
         })}
       </ul>
+      <p
+        id={idAvance}
+        className={`text-cuerpo-pequeno ${completo ? 'text-exito-texto' : 'text-texto-suave'}`}
+      >
+        {describirAvance(empacadas, pedido.lineas.length)}
+      </p>
       <ErroresApi error={mutacion.error} />
       <button
         type="button"
-        disabled={mutacion.isPending}
+        aria-describedby={idAvance}
+        disabled={mutacion.isPending || !completo || lineasMarcando > 0}
         onClick={function () {
           mutacion.mutate();
         }}

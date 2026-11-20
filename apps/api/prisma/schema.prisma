@@ -121,6 +121,7 @@ model Usuario {
   historialPermisos           UsuarioPermisoHistorial[] @relation("HistorialPermisosDelUsuario")
   historialPermisosRealizados UsuarioPermisoHistorial[] @relation("HistorialPermisosRealizados")
   suscripcionesPush           SuscripcionPush[]
+  lineasEmpacadas             PedidoDetalle[]           @relation("LineaEmpacadaPor")
 
   @@map("usuarios")
 }
@@ -373,21 +374,26 @@ model Pedido {
 }
 
 model PedidoDetalle {
-  id             Int      @id @default(autoincrement())
-  pedidoId       Int      @map("pedido_id")
-  varianteId     Int      @map("variante_id")
+  id             Int       @id @default(autoincrement())
+  pedidoId       Int       @map("pedido_id")
+  varianteId     Int       @map("variante_id")
   cantidad       Int
-  precioUnitario Decimal  @map("precio_unitario") @db.Decimal(12, 2)
-  costoUnitario  Decimal  @map("costo_unitario") @db.Decimal(12, 2)
-  creadoEn       DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn  DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  precioUnitario Decimal   @map("precio_unitario") @db.Decimal(12, 2)
+  costoUnitario  Decimal   @map("costo_unitario") @db.Decimal(12, 2)
+  empacada       Boolean   @default(false)
+  empacadaPorId  Int?      @map("empacada_por")
+  fechaEmpacada  DateTime? @map("fecha_empacada") @db.Timestamptz(3)
+  creadoEn       DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   pedido       Pedido       @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
   variante     Variante     @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  empacadaPor  Usuario?     @relation("LineaEmpacadaPor", fields: [empacadaPorId], references: [id], onDelete: Restrict)
   devoluciones Devolucion[]
 
   @@unique([pedidoId, varianteId])
   @@index([varianteId])
+  @@index([empacadaPorId])
   @@map("pedido_detalles")
 }
 

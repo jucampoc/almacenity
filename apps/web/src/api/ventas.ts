@@ -29,6 +29,7 @@ import type {
   PedidoCliente,
   PedidoConCliente,
   PedidoEmpacado,
+  PedidoPorEmpacar,
   PedidoAsignacion,
   PedidoEntrega,
   PedidoParaDevolucion,
@@ -365,6 +366,17 @@ export function listarPedidosPorEmpacar(
 
 export function empacarPedido(numero: number): Promise<PedidoEmpacado> {
   return solicitar<PedidoEmpacado>(`${RUTA_EMPAQUE}/${numero}/empacar`, { metodo: 'POST' });
+}
+
+export function marcarLineaEmpaque(
+  numero: number,
+  varianteId: number,
+  empacada: boolean,
+): Promise<PedidoPorEmpacar> {
+  return solicitar<PedidoPorEmpacar>(`${RUTA_EMPAQUE}/${numero}/lineas/${varianteId}`, {
+    metodo: 'PUT',
+    cuerpo: { empacada },
+  });
 }
 
 export function obtenerTableroEntregas(): Promise<TableroEntregas> {

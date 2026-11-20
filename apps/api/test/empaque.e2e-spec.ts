@@ -60,7 +60,7 @@ describe('Pedidos por empacar (e2e)', function () {
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
   }
 
-  function como(token: string, metodo: 'get' | 'post', ruta: string) {
+  function como(token: string, metodo: 'get' | 'post' | 'put', ruta: string) {
     return request(app.getHttpServer())[metodo](ruta).set('Authorization', `Bearer ${token}`);
   }
 
@@ -86,6 +86,16 @@ describe('Pedidos por empacar (e2e)', function () {
   async function crearFacturado(lineas: LineaPrueba[] = [escoba], nota?: string) {
     const pedido = await crearPedido(lineas, nota);
     await facturar(pedido.numero);
+    return pedido;
+  }
+
+  async function crearListo(lineas: LineaPrueba[] = [escoba], nota?: string) {
+    const pedido = await crearFacturado(lineas, nota);
+    for (const linea of lineas) {
+      await como(tokenEmpacador, 'put', `${RUTA}/${pedido.numero}/lineas/${linea.varianteId}`)
+        .send({ empacada: true })
+        .expect(200);
+    }
     return pedido;
   }
 
@@ -224,6 +234,7 @@ describe('Pedidos por empacar (e2e)', function () {
             codigoVariante: null,
             cantidad: 1,
             ubicacion: { id: ubicacion.id, cuarto: ubicacion.cuarto, caja: ubicacion.caja },
+            empacada: false,
           },
           {
             varianteId: toalla.varianteId,
@@ -239,6 +250,7 @@ describe('Pedidos por empacar (e2e)', function () {
                   caja: ubicacionToalla.caja,
                 }
               : null,
+            empacada: false,
           },
         ],
       });
@@ -450,7 +462,7 @@ describe('Pedidos por empacar (e2e)', function () {
       const idEmpacador = (
         await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000002' } })
       ).id;
-      const pedido = await crearFacturado();
+      const pedido = await crearListo();
       const antes = Date.now();
 
       const respuesta = await empacar(pedido.numero).expect(200);
@@ -473,7 +485,7 @@ describe('Pedidos por empacar (e2e)', function () {
     });
 
     it('no cambia el stock ni la reserva', async function () {
-      const pedido = await crearFacturado();
+      const pedido = await crearListo();
       const antes = await prisma.variante.findUniqueOrThrow({
         where: { id: escoba.varianteId },
       });
@@ -489,7 +501,7 @@ describe('Pedidos por empacar (e2e)', function () {
 
     it('un reintento de otro empacador responde el estado actual sin reemplazar quién ni cuándo', async function () {
       const otro = await crearUsuarioPrueba('010', 'empacador');
-      const pedido = await crearFacturado();
+      const pedido = await crearListo();
       const primera = await empacar(pedido.numero).expect(200);
       const tras = await fila(pedido.id);
 
@@ -529,7 +541,7 @@ describe('Pedidos por empacar (e2e)', function () {
       const segundo = await crearUsuarioPrueba('011', 'empacador');
       const tercero = await crearUsuarioPrueba('012', 'empacador');
       for (let ronda = 0; ronda < 3; ronda++) {
-        const pedido = await crearFacturado();
+        const pedido = await crearListo();
 
         const respuestas = await Promise.all([
           empacar(pedido.numero),
@@ -548,7 +560,7 @@ describe('Pedidos por empacar (e2e)', function () {
     });
 
     it('espera el bloqueo y usa el estado confirmado: un pedido cancelado mientras esperaba se rechaza', async function () {
-      const pedido = await crearFacturado();
+      const pedido = await crearListo();
       let enCurso: Promise<request.Response> | null = null;
 
       await prisma.$transaction(
@@ -572,7 +584,7 @@ describe('Pedidos por empacar (e2e)', function () {
 
     it('si otro lo empacó mientras esperaba, conserva a ese empacador', async function () {
       const otro = await crearUsuarioPrueba('013', 'empacador');
-      const pedido = await crearFacturado();
+      const pedido = await crearListo();
       const fecha = new Date('2026-11-01T12:00:00.000Z');
       let enCurso: Promise<request.Response> | null = null;
 
@@ -621,7 +633,7 @@ describe('Pedidos por empacar (e2e)', function () {
         },
       ],
     ])('el %s recibe 403 y el pedido no cambia', async function (_rol, token) {
-      const pedido = await crearFacturado();
+      const pedido = await crearListo();
 
       const respuesta = await empacar(pedido.numero, token()).expect(403);
 
@@ -652,7 +664,7 @@ describe('Pedidos por empacar (e2e)', function () {
           },
         ],
       });
-      const pedido = await crearFacturado();
+      const pedido = await crearListo();
 
       await empacar(pedido.numero, empacador.token).expect(403);
       await empacar(pedido.numero, distribuidor.token).expect(200);

@@ -7,17 +7,23 @@ import type {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
-import { empacarPedido, listarPedidosPorEmpacar } from '../../api/ventas';
+import { empacarPedido, listarPedidosPorEmpacar, marcarLineaEmpaque } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
-  return { ...original, listarPedidosPorEmpacar: vi.fn(), empacarPedido: vi.fn() };
+  return {
+    ...original,
+    listarPedidosPorEmpacar: vi.fn(),
+    empacarPedido: vi.fn(),
+    marcarLineaEmpaque: vi.fn(),
+  };
 });
 
 const listarSimulado = vi.mocked(listarPedidosPorEmpacar);
 const empacarSimulado = vi.mocked(empacarPedido);
+const marcarSimulado = vi.mocked(marcarLineaEmpaque);
 const RESPUESTA_EMPACADO: PedidoEmpacado = {
   numero: 1,
   estado: 'empacado',
@@ -35,6 +41,7 @@ function crearLinea(cambios: Partial<LineaPedidoPorEmpacar> = {}): LineaPedidoPo
     codigoVariante: 'T-AZ',
     cantidad: 3,
     ubicacion: { id: 1, cuarto: 'Cuarto 2', caja: 'Caja 1' },
+    empacada: true,
     ...cambios,
   };
 }
@@ -70,6 +77,7 @@ describe('PaginaEmpaque', function () {
     listarSimulado.mockReset();
     empacarSimulado.mockReset();
     empacarSimulado.mockResolvedValue(RESPUESTA_EMPACADO);
+    marcarSimulado.mockReset();
   });
 
   it('muestra número, fecha, cliente, indicaciones y cada línea con su ubicación', async function () {
@@ -552,6 +560,199 @@ describe('PaginaEmpaque', function () {
       });
       expect(await within(pedido).findByRole('alert')).toHaveTextContent('No se pudo empacar');
       expect(await within(pedido).findByRole('button', { name: 'Reintentar' })).toBeEnabled();
+    });
+  });
+
+  describe('avance por producto', function () {
+    const TOALLA = crearLinea({ empacada: false });
+    const ESCOBA = crearLinea({
+      varianteId: 11,
+      nombre: 'Escoba plástica',
+      variante: null,
+      codigoVariante: null,
+      empacada: false,
+    });
+    const PENDIENTE = crearPedido({ numero: 7, lineas: [TOALLA, ESCOBA] });
+    const CASILLA_TOALLA = 'Empacado: Toalla de baño (Azul)';
+    const CASILLA_ESCOBA = 'Empacado: Escoba plástica';
+
+    function conLineas(lineas: LineaPedidoPorEmpacar[]): PedidoPorEmpacar {
+      return { ...PENDIENTE, lineas };
+    }
+
+    async function abrir(pedido: PedidoPorEmpacar = PENDIENTE) {
+      listarSimulado.mockResolvedValue(crearPagina([pedido]));
+      renderizarComo(EMPACADOR, '/empaque');
+      return tarjeta(pedido.numero);
+    }
+
+    it('muestra el estado guardado de cada línea y el avance', async function () {
+      const pedido = await abrir(conLineas([{ ...TOALLA, empacada: true }, ESCOBA]));
+
+      expect(within(pedido).getByRole('checkbox', { name: CASILLA_TOALLA })).toBeChecked();
+      expect(within(pedido).getByRole('checkbox', { name: CASILLA_ESCOBA })).not.toBeChecked();
+      expect(within(pedido).getByText('1 de 2 productos empacados')).toBeInTheDocument();
+      expect(within(pedido).getByRole('button', { name: 'Marcar como empacado' })).toBeDisabled();
+    });
+
+    it('marcar una línea la guarda en el servidor y no la pierde al recargar', async function () {
+      const usuario = userEvent.setup();
+      const guardado = conLineas([{ ...TOALLA, empacada: true }, ESCOBA]);
+      marcarSimulado.mockResolvedValue(guardado);
+      const pedido = await abrir();
+
+      await usuario.click(within(pedido).getByRole('checkbox', { name: CASILLA_TOALLA }));
+
+      expect(marcarSimulado).toHaveBeenCalledTimes(1);
+      expect(marcarSimulado).toHaveBeenCalledWith(7, 10, true);
+      expect(await within(pedido).findByText('1 de 2 productos empacados')).toBeInTheDocument();
+      expect(within(pedido).getByRole('checkbox', { name: CASILLA_TOALLA })).toBeChecked();
+      expect(empacarSimulado).not.toHaveBeenCalled();
+    });
+
+    it('desmarcar una línea la envía como no empacada', async function () {
+      const usuario = userEvent.setup();
+      marcarSimulado.mockResolvedValue(conLineas([TOALLA, ESCOBA]));
+      const pedido = await abrir(conLineas([{ ...TOALLA, empacada: true }, ESCOBA]));
+
+      await usuario.click(within(pedido).getByRole('checkbox', { name: CASILLA_TOALLA }));
+
+      expect(marcarSimulado).toHaveBeenCalledWith(7, 10, false);
+      expect(await within(pedido).findByText('0 de 2 productos empacados')).toBeInTheDocument();
+      expect(within(pedido).getByRole('checkbox', { name: CASILLA_TOALLA })).not.toBeChecked();
+    });
+
+    it('habilita completar solo cuando todas las líneas están marcadas', async function () {
+      const usuario = userEvent.setup();
+      marcarSimulado
+        .mockResolvedValueOnce(conLineas([{ ...TOALLA, empacada: true }, ESCOBA]))
+        .mockResolvedValueOnce(
+          conLineas([
+            { ...TOALLA, empacada: true },
+            { ...ESCOBA, empacada: true },
+          ]),
+        );
+      const pedido = await abrir();
+      const completar = within(pedido).getByRole('button', { name: 'Marcar como empacado' });
+
+      await usuario.click(within(pedido).getByRole('checkbox', { name: CASILLA_TOALLA }));
+      await within(pedido).findByText('1 de 2 productos empacados');
+      expect(completar).toBeDisabled();
+      await usuario.click(within(pedido).getByRole('checkbox', { name: CASILLA_ESCOBA }));
+
+      expect(await within(pedido).findByText('2 de 2 productos empacados')).toBeInTheDocument();
+      expect(completar).toBeEnabled();
+    });
+
+    it('bloquea la línea y el botón mientras se guarda, sin envíos duplicados', async function () {
+      const usuario = userEvent.setup();
+      let responder: (valor: PedidoPorEmpacar) => void = function () {};
+      marcarSimulado.mockReturnValue(
+        new Promise(function (resolver) {
+          responder = resolver;
+        }),
+      );
+      const pedido = await abrir(conLineas([TOALLA]));
+      const casilla = within(pedido).getByRole('checkbox', { name: CASILLA_TOALLA });
+
+      await usuario.click(casilla);
+
+      expect(casilla).toBeChecked();
+      expect(casilla).toBeDisabled();
+      await usuario.click(casilla);
+      expect(marcarSimulado).toHaveBeenCalledTimes(1);
+      expect(within(pedido).getByRole('button', { name: 'Marcar como empacado' })).toBeDisabled();
+
+      responder(conLineas([{ ...TOALLA, empacada: true }]));
+
+      await waitFor(function () {
+        expect(casilla).toBeEnabled();
+      });
+      expect(within(pedido).getByRole('button', { name: 'Marcar como empacado' })).toBeEnabled();
+    });
+
+    it('no permite completar mientras se desmarca una línea de un pedido completo', async function () {
+      const usuario = userEvent.setup();
+      marcarSimulado.mockReturnValue(
+        new Promise(function () {
+          return undefined;
+        }),
+      );
+      const pedido = await abrir(conLineas([{ ...TOALLA, empacada: true }]));
+      const completar = within(pedido).getByRole('button', { name: 'Marcar como empacado' });
+      expect(completar).toBeEnabled();
+
+      await usuario.click(within(pedido).getByRole('checkbox', { name: CASILLA_TOALLA }));
+
+      expect(within(pedido).getByRole('checkbox', { name: CASILLA_TOALLA })).not.toBeChecked();
+      expect(completar).toBeDisabled();
+      await usuario.click(completar);
+      expect(empacarSimulado).not.toHaveBeenCalled();
+    });
+
+    it('si falla guardar la línea conserva el estado anterior y muestra el error', async function () {
+      const usuario = userEvent.setup();
+      marcarSimulado.mockRejectedValue(new ErrorApi(500, ['No se pudo guardar']));
+      const pedido = await abrir();
+
+      await usuario.click(within(pedido).getByRole('checkbox', { name: CASILLA_TOALLA }));
+
+      expect(await within(pedido).findByRole('alert')).toHaveTextContent('No se pudo guardar');
+      expect(within(pedido).getByRole('checkbox', { name: CASILLA_TOALLA })).not.toBeChecked();
+      expect(within(pedido).getByText('0 de 2 productos empacados')).toBeInTheDocument();
+      expect(screen.getByRole('listitem', { name: 'Pedido #7' })).toBeInTheDocument();
+    });
+
+    it('si el pedido cambió de estado al marcar una línea lo retira y avisa', async function () {
+      const usuario = userEvent.setup();
+      marcarSimulado.mockRejectedValue(
+        new ErrorApi(409, [
+          'Solo se puede marcar el empaque de productos en pedidos listos para empacar',
+        ]),
+      );
+      const pedido = await abrir();
+      listarSimulado.mockResolvedValue(crearPagina([]));
+
+      await usuario.click(within(pedido).getByRole('checkbox', { name: CASILLA_TOALLA }));
+
+      expect(
+        await screen.findByText('El pedido cambió de estado y la lista se actualizó'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('listitem', { name: 'Pedido #7' })).not.toBeInTheDocument();
+    });
+
+    it('si el servidor rechaza completar por líneas sin marcar conserva el pedido y recarga su avance', async function () {
+      const usuario = userEvent.setup();
+      empacarSimulado.mockRejectedValue(
+        new ErrorApi(409, ['Faltan productos por empacar'], {
+          statusCode: 409,
+          message: 'Faltan productos por empacar',
+          error: 'Conflict',
+          lineas: [{ varianteId: 11, nombre: 'Escoba plástica' }],
+        }),
+      );
+      const pedido = await abrir(
+        conLineas([
+          { ...TOALLA, empacada: true },
+          { ...ESCOBA, empacada: true },
+        ]),
+      );
+      listarSimulado.mockResolvedValue(
+        crearPagina([conLineas([{ ...TOALLA, empacada: true }, ESCOBA])]),
+      );
+
+      await usuario.click(within(pedido).getByRole('button', { name: 'Marcar como empacado' }));
+
+      expect(await within(pedido).findByRole('alert')).toHaveTextContent(
+        'Faltan productos por empacar',
+      );
+      expect(await within(pedido).findByText('1 de 2 productos empacados')).toBeInTheDocument();
+      expect(within(pedido).getByRole('checkbox', { name: CASILLA_ESCOBA })).not.toBeChecked();
+      expect(screen.getByRole('listitem', { name: 'Pedido #7' })).toBeInTheDocument();
+      expect(
+        screen.queryByText('El pedido cambió de estado y la lista se actualizó'),
+      ).not.toBeInTheDocument();
+      expect(listarSimulado).toHaveBeenCalledTimes(2);
     });
   });
 

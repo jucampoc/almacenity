@@ -329,6 +329,23 @@ export interface LineaPedidoPorEmpacar {
   codigoVariante: string | null;
   cantidad: number;
   ubicacion: UbicacionResumen | null;
+  empacada: boolean;
+}
+
+export interface SolicitudMarcarLineaEmpaque {
+  empacada: boolean;
+}
+
+export interface LineaPendienteEmpaque {
+  varianteId: number;
+  nombre: string;
+}
+
+export interface ErrorLineasSinEmpacar {
+  statusCode: 409;
+  message: string;
+  error: 'Conflict';
+  lineas: LineaPendienteEmpaque[];
 }
 
 export interface LineaPedidoEntrega {

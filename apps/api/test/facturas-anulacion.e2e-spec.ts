@@ -91,6 +91,14 @@ describe('Anulación de facturas (e2e)', function () {
     return (await prisma.variante.findUniqueOrThrow({ where: { id } })).stockReservado;
   }
 
+  async function marcarLineasEmpacadas(pedidoId: number) {
+    const empacador = await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000002' } });
+    await prisma.pedidoDetalle.updateMany({
+      where: { pedidoId },
+      data: { empacada: true, empacadaPorId: empacador.id, fechaEmpacada: new Date() },
+    });
+  }
+
   async function crearFactura(): Promise<Creada> {
     const creado = await como(tokenEncargada, 'post', '/api/ventas/pedidos/por-cliente')
       .send({
@@ -309,6 +317,7 @@ describe('Anulación de facturas (e2e)', function () {
 
     it('rechaza con 409 un pedido empacado sin cambiar nada', async function () {
       const creada = await crearFactura();
+      await marcarLineasEmpacadas(creada.pedidoId);
       await como(
         tokenEmpacador,
         'post',
@@ -367,6 +376,7 @@ describe('Anulación de facturas (e2e)', function () {
     it('anular y empacar a la vez deja un estado coherente', async function () {
       for (let ronda = 0; ronda < 4; ronda++) {
         const creada = await crearFactura();
+        await marcarLineasEmpacadas(creada.pedidoId);
 
         const [anulacion, empaque] = await Promise.all([
           anular(creada.numero),

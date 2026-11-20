@@ -13,6 +13,7 @@ const SELECCION_POR_EMPACAR = {
     select: {
       varianteId: true,
       cantidad: true,
+      empacada: true,
       variante: {
         select: {
           nombre: true,
@@ -44,6 +45,11 @@ const SELECCION_EMPAQUE = {
 
 export type FilaEmpaque = Prisma.PedidoGetPayload<{ select: typeof SELECCION_EMPAQUE }>;
 
+export interface LineaPendiente {
+  varianteId: number;
+  variante: { nombre: string; producto: { nombre: string; manejaVariantes: boolean } };
+}
+
 export interface ConsultaPedidosPorEmpacar {
   saltar: number;
   tomar: number;
@@ -65,6 +71,36 @@ export class EmpaqueRepository {
       }),
       this.prisma.pedido.count({ where }),
     ]);
+  }
+
+  buscarPorEmpacar(tx: Transaccion, id: number): Promise<FilaPedidoPorEmpacar> {
+    return tx.pedido.findUniqueOrThrow({ where: { id }, select: SELECCION_POR_EMPACAR });
+  }
+
+  async marcarLinea(
+    tx: Transaccion,
+    pedidoId: number,
+    varianteId: number,
+    cambio: { empacada: boolean; empacadaPorId: number | null; fechaEmpacada: Date | null },
+  ): Promise<boolean> {
+    const resultado = await tx.pedidoDetalle.updateMany({
+      where: { pedidoId, varianteId },
+      data: cambio,
+    });
+    return resultado.count > 0;
+  }
+
+  listarLineasPendientes(tx: Transaccion, pedidoId: number): Promise<LineaPendiente[]> {
+    return tx.pedidoDetalle.findMany({
+      where: { pedidoId, empacada: false },
+      orderBy: { id: 'asc' },
+      select: {
+        varianteId: true,
+        variante: {
+          select: { nombre: true, producto: { select: { nombre: true, manejaVariantes: true } } },
+        },
+      },
+    });
   }
 
   buscarEmpaque(tx: Transaccion, id: number): Promise<FilaEmpaque> {

@@ -1,9 +1,12 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
+  ErrorLineasSinEmpacar,
   FiltroPedidosPorEmpacar,
+  LineaPendienteEmpaque,
   PaginaPedidosPorEmpacar,
   PedidoEmpacado,
   PedidoPorEmpacar,
+  SolicitudMarcarLineaEmpaque,
 } from '@almacenity/tipos';
 import { VentasRepository } from '../ventas.repository';
 import { MENSAJE_PEDIDO_INEXISTENTE } from '../ventas.service';
@@ -11,10 +14,37 @@ import {
   EmpaqueRepository,
   type FilaEmpaque,
   type FilaPedidoPorEmpacar,
+  type LineaPendiente,
 } from './empaque.repository';
 
 export const POR_PAGINA_EMPAQUE = 20;
 export const MENSAJE_PEDIDO_NO_EMPACABLE = 'Solo se pueden empacar pedidos facturados';
+export const MENSAJE_LINEA_AJENA = 'El producto no pertenece a este pedido';
+export const MENSAJE_LINEA_NO_EDITABLE =
+  'Solo se puede marcar el empaque de productos en pedidos listos para empacar';
+export const MENSAJE_LINEAS_SIN_EMPACAR = 'Faltan productos por empacar';
+
+function aLineaPendiente(linea: LineaPendiente): LineaPendienteEmpaque {
+  const producto = linea.variante.producto;
+  return {
+    varianteId: linea.varianteId,
+    nombre: producto.manejaVariantes
+      ? `${producto.nombre} (${linea.variante.nombre})`
+      : producto.nombre,
+  };
+}
+
+export class LineasSinEmpacarException extends ConflictException {
+  constructor(readonly lineas: LineaPendienteEmpaque[]) {
+    const cuerpo: ErrorLineasSinEmpacar = {
+      statusCode: 409,
+      message: MENSAJE_LINEAS_SIN_EMPACAR,
+      error: 'Conflict',
+      lineas,
+    };
+    super(cuerpo);
+  }
+}
 
 function aPedidoPorEmpacar(fila: FilaPedidoPorEmpacar): PedidoPorEmpacar {
   return {
@@ -32,6 +62,7 @@ function aPedidoPorEmpacar(fila: FilaPedidoPorEmpacar): PedidoPorEmpacar {
         codigoVariante: detalle.variante.codigo,
         cantidad: detalle.cantidad,
         ubicacion: producto.ubicacion,
+        empacada: detalle.empacada,
       };
     }),
   };
@@ -83,9 +114,44 @@ export class EmpaqueService {
       if (bloqueado.estado !== 'facturado') {
         throw new ConflictException(MENSAJE_PEDIDO_NO_EMPACABLE);
       }
+      const pendientes = await repositorio.listarLineasPendientes(tx, bloqueado.id);
+      if (pendientes.length > 0) {
+        throw new LineasSinEmpacarException(pendientes.map(aLineaPendiente));
+      }
       return aPedidoEmpacado(
         await repositorio.marcarEmpacado(tx, bloqueado.id, empacadorId, new Date()),
       );
+    });
+  }
+
+  marcarLinea(
+    numero: number,
+    varianteId: number,
+    solicitud: SolicitudMarcarLineaEmpaque,
+    empacadorId: number,
+  ): Promise<PedidoPorEmpacar> {
+    const repositorio = this.repositorio;
+    const pedidos = this.pedidos;
+    return pedidos.enTransaccion(async function (tx) {
+      const bloqueado = await pedidos.bloquearPedido(tx, numero);
+      if (!bloqueado) {
+        throw new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE);
+      }
+      if (bloqueado.estado !== 'facturado') {
+        throw new ConflictException(MENSAJE_LINEA_NO_EDITABLE);
+      }
+      const actualizada = await repositorio.marcarLinea(
+        tx,
+        bloqueado.id,
+        varianteId,
+        solicitud.empacada
+          ? { empacada: true, empacadaPorId: empacadorId, fechaEmpacada: new Date() }
+          : { empacada: false, empacadaPorId: null, fechaEmpacada: null },
+      );
+      if (!actualizada) {
+        throw new NotFoundException(MENSAJE_LINEA_AJENA);
+      }
+      return aPedidoPorEmpacar(await repositorio.buscarPorEmpacar(tx, bloqueado.id));
     });
   }
 }

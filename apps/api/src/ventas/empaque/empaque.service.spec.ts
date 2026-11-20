@@ -3,7 +3,15 @@ import { Test } from '@nestjs/testing';
 import { VentasRepository } from '../ventas.repository';
 import { MENSAJE_PEDIDO_INEXISTENTE } from '../ventas.service';
 import { EmpaqueRepository } from './empaque.repository';
-import { EmpaqueService, MENSAJE_PEDIDO_NO_EMPACABLE, POR_PAGINA_EMPAQUE } from './empaque.service';
+import {
+  EmpaqueService,
+  LineasSinEmpacarException,
+  MENSAJE_LINEA_AJENA,
+  MENSAJE_LINEA_NO_EDITABLE,
+  MENSAJE_LINEAS_SIN_EMPACAR,
+  MENSAJE_PEDIDO_NO_EMPACABLE,
+  POR_PAGINA_EMPAQUE,
+} from './empaque.service';
 
 const UBICACION = { id: 3, cuarto: 'Cuarto 1', caja: 'Caja 2' };
 
@@ -17,6 +25,7 @@ function crearFila() {
       {
         varianteId: 10,
         cantidad: 2,
+        empacada: true,
         variante: {
           nombre: 'Azul',
           codigo: 'T-AZ',
@@ -31,6 +40,7 @@ function crearFila() {
       {
         varianteId: 11,
         cantidad: 1,
+        empacada: false,
         variante: {
           nombre: 'Única',
           codigo: null,
@@ -55,6 +65,9 @@ describe('EmpaqueService', function () {
     listarPorEmpacar: jest.fn(),
     buscarEmpaque: jest.fn(),
     marcarEmpacado: jest.fn(),
+    listarLineasPendientes: jest.fn(),
+    marcarLinea: jest.fn(),
+    buscarPorEmpacar: jest.fn(),
   };
   const pedidos = { enTransaccion: jest.fn(), bloquearPedido: jest.fn() };
 
@@ -90,6 +103,10 @@ describe('EmpaqueService', function () {
       operacion: (tx: unknown) => Promise<unknown>,
     ) {
       return operacion(TX);
+    });
+    repositorio.listarLineasPendientes.mockImplementation(function () {
+      orden.push('pendientes');
+      return Promise.resolve([]);
     });
     const modulo = await Test.createTestingModule({
       providers: [
@@ -143,6 +160,7 @@ describe('EmpaqueService', function () {
             codigoVariante: 'T-AZ',
             cantidad: 2,
             ubicacion: UBICACION,
+            empacada: true,
           },
           {
             varianteId: 11,
@@ -152,6 +170,7 @@ describe('EmpaqueService', function () {
             codigoVariante: null,
             cantidad: 1,
             ubicacion: null,
+            empacada: false,
           },
         ],
       },
@@ -173,7 +192,8 @@ describe('EmpaqueService', function () {
         empacador: { id: 7, nombre: 'Empacador' },
       });
 
-      expect(orden).toEqual(['bloquear', 'marcar']);
+      expect(orden).toEqual(['bloquear', 'pendientes', 'marcar']);
+      expect(repositorio.listarLineasPendientes).toHaveBeenCalledWith(TX, 80);
       expect(pedidos.bloquearPedido).toHaveBeenCalledWith(TX, 15);
       expect(repositorio.marcarEmpacado).toHaveBeenCalledWith(TX, 80, 7, expect.any(Date));
     });
@@ -209,6 +229,114 @@ describe('EmpaqueService', function () {
         new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE),
       );
       sinCambios();
+    });
+  });
+
+  describe('empacarPedido con líneas pendientes', function () {
+    it('rechaza con 409 y lista los productos sin empacar, sin marcar el pedido', async function () {
+      bloqueado('facturado');
+      repositorio.listarLineasPendientes.mockResolvedValue([
+        {
+          varianteId: 10,
+          variante: { nombre: 'Azul', producto: { nombre: 'Toalla', manejaVariantes: true } },
+        },
+        {
+          varianteId: 11,
+          variante: { nombre: 'Única', producto: { nombre: 'Escoba', manejaVariantes: false } },
+        },
+      ]);
+
+      const error = await servicio.empacarPedido(15, 7).catch(function (motivo: unknown) {
+        return motivo;
+      });
+
+      expect(error).toBeInstanceOf(LineasSinEmpacarException);
+      expect((error as LineasSinEmpacarException).getResponse()).toEqual({
+        statusCode: 409,
+        message: MENSAJE_LINEAS_SIN_EMPACAR,
+        error: 'Conflict',
+        lineas: [
+          { varianteId: 10, nombre: 'Toalla (Azul)' },
+          { varianteId: 11, nombre: 'Escoba' },
+        ],
+      });
+      sinCambios();
+    });
+  });
+
+  describe('marcarLinea', function () {
+    beforeEach(function () {
+      repositorio.marcarLinea.mockImplementation(function () {
+        orden.push('linea');
+        return Promise.resolve(true);
+      });
+      repositorio.buscarPorEmpacar.mockResolvedValue(crearFila());
+    });
+
+    it('bloquea el pedido, marca la línea con quién y cuándo, y devuelve el avance', async function () {
+      bloqueado('facturado');
+
+      const pedido = await servicio.marcarLinea(15, 11, { empacada: true }, 7);
+
+      expect(orden).toEqual(['bloquear', 'linea']);
+      expect(pedidos.bloquearPedido).toHaveBeenCalledWith(TX, 15);
+      expect(repositorio.marcarLinea).toHaveBeenCalledWith(TX, 80, 11, {
+        empacada: true,
+        empacadaPorId: 7,
+        fechaEmpacada: expect.any(Date) as Date,
+      });
+      expect(repositorio.buscarPorEmpacar).toHaveBeenCalledWith(TX, 80);
+      expect(
+        pedido.lineas.map(function (linea) {
+          return [linea.varianteId, linea.empacada];
+        }),
+      ).toEqual([
+        [10, true],
+        [11, false],
+      ]);
+    });
+
+    it('desmarcar borra quién y cuándo', async function () {
+      bloqueado('facturado');
+
+      await servicio.marcarLinea(15, 10, { empacada: false }, 7);
+
+      expect(repositorio.marcarLinea).toHaveBeenCalledWith(TX, 80, 10, {
+        empacada: false,
+        empacadaPorId: null,
+        fechaEmpacada: null,
+      });
+    });
+
+    it('responde 404 si el producto no pertenece al pedido', async function () {
+      bloqueado('facturado');
+      repositorio.marcarLinea.mockResolvedValue(false);
+
+      await expect(servicio.marcarLinea(15, 999, { empacada: true }, 7)).rejects.toThrow(
+        new NotFoundException(MENSAJE_LINEA_AJENA),
+      );
+      expect(repositorio.buscarPorEmpacar).not.toHaveBeenCalled();
+    });
+
+    it.each(['pendiente', 'empacado', 'en_reparto', 'entregado', 'cancelado'])(
+      'en un pedido %s responde 409 sin tocar las líneas',
+      async function (estado) {
+        bloqueado(estado);
+
+        await expect(servicio.marcarLinea(15, 10, { empacada: true }, 7)).rejects.toThrow(
+          new ConflictException(MENSAJE_LINEA_NO_EDITABLE),
+        );
+        expect(repositorio.marcarLinea).not.toHaveBeenCalled();
+      },
+    );
+
+    it('responde 404 si el pedido no existe', async function () {
+      pedidos.bloquearPedido.mockResolvedValue(null);
+
+      await expect(servicio.marcarLinea(15, 10, { empacada: true }, 7)).rejects.toThrow(
+        new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE),
+      );
+      expect(repositorio.marcarLinea).not.toHaveBeenCalled();
     });
   });
 });
