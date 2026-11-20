@@ -1,7 +1,7 @@
 import type { FacturaPorCobrar, RespuestaRegistrarPago } from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Wallet } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { clavesFinanzas, listarFacturasPorCobrar } from '../../api/finanzas';
 import { clavesVentas } from '../../api/ventas';
 import { AvisoExito } from '../../componentes/AvisoExito';
@@ -9,15 +9,21 @@ import { EstadoVacio } from '../../componentes/EstadoVacio';
 import {
   CLASES_BOTON_PRINCIPAL,
   CLASES_BOTON_SECUNDARIO,
+  CLASES_CONTROL,
+  CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { formatearPesos } from '../../utilidades/formato';
+import { useValorDiferido } from '../../utilidades/useValorDiferido';
 import { DialogoCobroFactura } from './DialogoCobroFactura';
 import { ResumenFacturasPorCobrar } from './ResumenFacturasPorCobrar';
 import { mensajeCobroRegistrado } from './textos';
+
+const ESPERA_BUSQUEDA_MS = 300;
+const MAXIMO_BUSQUEDA = 100;
 
 function describirTotal(total: number): string {
   return total === 1 ? '1 factura por cobrar' : `${total} facturas por cobrar`;
@@ -120,16 +126,36 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
   const clienteConsultas = useQueryClient();
   const [exito, asignarExito] = useState('');
   const registraCualquiera = useTienePermiso('cobros.registrar_todos');
+  const [texto, asignarTexto] = useState('');
+  const busqueda = useValorDiferido(texto.trim(), ESPERA_BUSQUEDA_MS);
+  const busquedaAnterior = useRef(busqueda);
+  const clave = clavesFinanzas.listaFacturasPorCobrar({ busqueda });
   const consulta = useInfiniteQuery({
-    queryKey: clavesFinanzas.listaFacturasPorCobrar({}),
+    queryKey: clave,
     queryFn: function ({ pageParam }) {
-      return listarFacturasPorCobrar({ pagina: pageParam });
+      return listarFacturasPorCobrar(
+        busqueda ? { pagina: pageParam, busqueda } : { pagina: pageParam },
+      );
     },
     initialPageParam: 1,
     getNextPageParam: function (ultima) {
       return ultima.pagina < ultima.totalPaginas ? ultima.pagina + 1 : undefined;
     },
   });
+
+  useEffect(
+    function () {
+      const anterior = busquedaAnterior.current;
+      if (anterior !== busqueda) {
+        busquedaAnterior.current = busqueda;
+        clienteConsultas.removeQueries({
+          queryKey: clavesFinanzas.listaFacturasPorCobrar({ busqueda: anterior }),
+          exact: true,
+        });
+      }
+    },
+    [busqueda, clienteConsultas],
+  );
 
   function alRegistrar(respuesta: RespuestaRegistrarPago) {
     const numero = respuesta.factura.numero;
@@ -166,6 +192,23 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
         alReintentar={function () {
           void consulta.refetch();
         }}
+      />
+    );
+  } else if (facturas.length === 0 && busqueda) {
+    contenido = (
+      <EstadoVacio
+        mensaje={`Ninguna factura por cobrar coincide con “${busqueda}”`}
+        accion={
+          <button
+            type="button"
+            onClick={function () {
+              asignarTexto('');
+            }}
+            className={CLASES_BOTON_SECUNDARIO}
+          >
+            Limpiar búsqueda
+          </button>
+        }
       />
     );
   } else if (facturas.length === 0) {
@@ -223,9 +266,27 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
       aria-labelledby="titulo-facturas-por-cobrar"
       className="@container flex min-w-0 flex-col gap-4"
     >
-      <h2 id="titulo-facturas-por-cobrar" className="text-subtitulo font-semibold text-texto">
-        Facturas por cobrar
-      </h2>
+      <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-end @3xl:justify-between">
+        <h2 id="titulo-facturas-por-cobrar" className="text-subtitulo font-semibold text-texto">
+          Facturas por cobrar
+        </h2>
+        <div className="flex flex-col gap-1 @3xl:w-96">
+          <label htmlFor="busqueda-facturas-por-cobrar" className={CLASES_ETIQUETA}>
+            Buscar por cliente o teléfono
+          </label>
+          <input
+            id="busqueda-facturas-por-cobrar"
+            type="search"
+            autoComplete="off"
+            maxLength={MAXIMO_BUSQUEDA}
+            value={texto}
+            onChange={function (evento) {
+              asignarTexto(evento.target.value);
+            }}
+            className={`${CLASES_CONTROL} w-full`}
+          />
+        </div>
+      </div>
       {soloConsulta && (
         <p className="text-cuerpo-pequeno text-texto-suave">
           Facturas de pedidos entregados por todos los repartidores. Solo consulta: el cobro lo
