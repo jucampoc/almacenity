@@ -196,7 +196,10 @@ export function BandejaHistorialCuadres() {
     contenido = (
       <>
         <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
-        <ul aria-label="Historial de cuadres" className="flex flex-col gap-3">
+        <ul
+          aria-label="Historial de cuadres"
+          className="grid items-start gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3"
+        >
           {cuadres.map(function (cuadre) {
             return <TarjetaCuadre key={cuadre.id} cuadre={cuadre} />;
           })}
@@ -227,53 +230,67 @@ export function BandejaHistorialCuadres() {
   }
 
   return (
-    <section aria-labelledby="titulo-historial-cuadres" className="flex flex-col gap-4">
+    <section
+      aria-labelledby="titulo-historial-cuadres"
+      className="@container flex min-w-0 flex-col gap-4"
+    >
       <h2 id="titulo-historial-cuadres" className="text-subtitulo font-semibold text-texto">
         Historial de cuadres
       </h2>
-      <SelectorRepartidorCuadres repartidorId={filtro.repartidorId} alCambiar={cambiarRepartidor} />
-      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-        <div className="flex min-w-0 flex-col gap-1">
-          <label htmlFor="cuadres-desde" className={CLASES_ETIQUETA}>
-            Desde
-          </label>
-          <input
-            id="cuadres-desde"
-            type="date"
-            value={filtro.desde ?? ''}
-            aria-invalid={rangoInvalido ? true : undefined}
-            aria-describedby={rangoInvalido ? 'cuadres-rango-error' : undefined}
-            onChange={function (evento) {
-              cambiarFecha(PARAMETRO_DESDE, evento.target.value);
-            }}
-            className={CLASES_CONTROL}
+      <div
+        role="group"
+        aria-label="Filtros del historial"
+        className="flex flex-col gap-3 @3xl:flex-row @3xl:items-start"
+      >
+        <div className="min-w-0 @3xl:flex-1">
+          <SelectorRepartidorCuadres
+            repartidorId={filtro.repartidorId}
+            alCambiar={cambiarRepartidor}
           />
         </div>
-        <div className="flex min-w-0 flex-col gap-1">
-          <label htmlFor="cuadres-hasta" className={CLASES_ETIQUETA}>
-            Hasta
-          </label>
-          <input
-            id="cuadres-hasta"
-            type="date"
-            value={filtro.hasta ?? ''}
-            aria-invalid={rangoInvalido ? true : undefined}
-            aria-describedby={rangoInvalido ? 'cuadres-rango-error' : undefined}
-            onChange={function (evento) {
-              cambiarFecha(PARAMETRO_HASTA, evento.target.value);
-            }}
-            className={CLASES_CONTROL}
-          />
+        <div className="grid min-w-0 grid-cols-2 gap-3 sm:max-w-md @3xl:flex-1">
+          <div className="flex min-w-0 flex-col gap-1">
+            <label htmlFor="cuadres-desde" className={CLASES_ETIQUETA}>
+              Desde
+            </label>
+            <input
+              id="cuadres-desde"
+              type="date"
+              value={filtro.desde ?? ''}
+              aria-invalid={rangoInvalido ? true : undefined}
+              aria-describedby={rangoInvalido ? 'cuadres-rango-error' : undefined}
+              onChange={function (evento) {
+                cambiarFecha(PARAMETRO_DESDE, evento.target.value);
+              }}
+              className={CLASES_CONTROL}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1">
+            <label htmlFor="cuadres-hasta" className={CLASES_ETIQUETA}>
+              Hasta
+            </label>
+            <input
+              id="cuadres-hasta"
+              type="date"
+              value={filtro.hasta ?? ''}
+              aria-invalid={rangoInvalido ? true : undefined}
+              aria-describedby={rangoInvalido ? 'cuadres-rango-error' : undefined}
+              onChange={function (evento) {
+                cambiarFecha(PARAMETRO_HASTA, evento.target.value);
+              }}
+              className={CLASES_CONTROL}
+            />
+          </div>
+          {rangoInvalido && (
+            <p
+              id="cuadres-rango-error"
+              role="alert"
+              className="col-span-2 text-cuerpo-pequeno text-error-texto"
+            >
+              {MENSAJE_RANGO_INVALIDO}
+            </p>
+          )}
         </div>
-        {rangoInvalido && (
-          <p
-            id="cuadres-rango-error"
-            role="alert"
-            className="col-span-2 text-cuerpo-pequeno text-error-texto"
-          >
-            {MENSAJE_RANGO_INVALIDO}
-          </p>
-        )}
       </div>
       {contenido}
     </section>

@@ -1,6 +1,6 @@
 import type { PagoEnRevision, PerfilUsuario, UsuarioSesion } from '@almacenity/tipos';
 import { PERMISOS_POR_ROL } from '@almacenity/tipos';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import {
@@ -115,28 +115,31 @@ describe('PaginaCobros: pagos en revisión', function () {
   });
 
   describe('permisos y separación', function () {
-    it('la encargada ve ambas secciones de revisión separadas de las bandejas normales', async function () {
-      renderizarComo(ENCARGADA, '/cobros');
+    it('la encargada ve cada revisión en la vista de su bandeja, separada de los pagos normales', async function () {
+      const usuario = userEvent.setup();
+      renderizarComo(ENCARGADA, '/cobros/transferencias');
 
-      expect(
-        await screen.findByRole('region', { name: 'Efectivo en revisión' }),
-      ).toBeInTheDocument();
       expect(
         await screen.findByRole('region', { name: 'Transferencias en revisión' }),
       ).toBeInTheDocument();
-      expect(titulos()).toEqual([
-        'Facturas por cobrar',
-        'Transferencias pendientes',
-        'Transferencias en revisión',
-        'Efectivo pendiente de cuadre',
-        'Efectivo en revisión',
-        'Historial de cuadres',
-      ]);
+      expect(titulos()).toEqual(['Transferencias pendientes', 'Transferencias en revisión']);
       expect(
         within(region('Transferencias pendientes')).queryByRole('listitem', {
           name: /en revisión/,
         }),
       ).not.toBeInTheDocument();
+      expect(efectivoRevision).not.toHaveBeenCalled();
+
+      await usuario.click(
+        within(screen.getByRole('navigation', { name: 'Secciones de cobros' })).getByRole('link', {
+          name: 'Efectivo pendiente de cuadre',
+        }),
+      );
+
+      expect(
+        await screen.findByRole('region', { name: 'Efectivo en revisión' }),
+      ).toBeInTheDocument();
+      expect(titulos()).toEqual(['Efectivo pendiente de cuadre', 'Efectivo en revisión']);
       expect(
         within(region('Efectivo pendiente de cuadre')).queryByRole('listitem', {
           name: /en revisión/,
@@ -186,7 +189,8 @@ describe('PaginaCobros: pagos en revisión', function () {
 
   describe('contenido', function () {
     it('muestra factura, pedido, cliente, quién recibió, monto, fecha y el motivo, sin acciones', async function () {
-      renderizarComo(ENCARGADA, '/cobros');
+      const usuario = userEvent.setup();
+      renderizarComo(ENCARGADA, '/cobros/transferencias');
 
       const seccion = await screen.findByRole('region', { name: 'Transferencias en revisión' });
       expect(seccion).toHaveTextContent('No se pueden confirmar; revísalas manualmente.');
@@ -203,7 +207,12 @@ describe('PaginaCobros: pagos en revisión', function () {
       expect(within(seccion).queryByRole('textbox')).not.toBeInTheDocument();
       expect(seccion.textContent).not.toMatch(/teléfono|dirección|costo|saldo/i);
 
-      const efectivo = region('Efectivo en revisión');
+      await usuario.click(
+        within(screen.getByRole('navigation', { name: 'Secciones de cobros' })).getByRole('link', {
+          name: 'Efectivo pendiente de cuadre',
+        }),
+      );
+      const efectivo = await screen.findByRole('region', { name: 'Efectivo en revisión' });
       expect(efectivo).toHaveTextContent('No entra en los cuadres; revísalo manualmente.');
       expect(
         within(efectivo).getByRole('listitem', { name: 'Pago en revisión de la factura #40' }),
@@ -232,11 +241,13 @@ describe('PaginaCobros: pagos en revisión', function () {
     it('sin pagos en revisión las secciones no aparecen', async function () {
       transferenciasRevision.mockResolvedValue({ pagos: [] });
       efectivoRevision.mockResolvedValue({ pagos: [] });
-      renderizarComo(ENCARGADA, '/cobros');
+      renderizarComo(ENCARGADA, '/cobros/efectivo');
 
       expect(await screen.findByText('No hay efectivo pendiente de cuadre')).toBeInTheDocument();
-      expect(transferenciasRevision).toHaveBeenCalledTimes(1);
-      expect(efectivoRevision).toHaveBeenCalledTimes(1);
+      await waitFor(function () {
+        expect(efectivoRevision).toHaveBeenCalledTimes(1);
+      });
+      expect(transferenciasRevision).not.toHaveBeenCalled();
       expect(
         screen.queryByRole('region', { name: 'Transferencias en revisión' }),
       ).not.toBeInTheDocument();
@@ -259,7 +270,7 @@ describe('PaginaCobros: pagos en revisión', function () {
       transferenciasRevision
         .mockRejectedValueOnce(new ErrorApi(500, ['Falló la revisión']))
         .mockResolvedValueOnce({ pagos: [crearPago()] });
-      renderizarComo(ENCARGADA, '/cobros');
+      renderizarComo(ENCARGADA, '/cobros/transferencias');
 
       const seccion = await screen.findByRole('region', { name: 'Transferencias en revisión' });
       const alerta = await within(seccion).findByRole('alert');
@@ -274,12 +285,12 @@ describe('PaginaCobros: pagos en revisión', function () {
       ).toBeInTheDocument();
       expect(transferenciasRevision).toHaveBeenCalledTimes(2);
       expect(transferenciasPendientes).toHaveBeenCalledTimes(1);
-      expect(efectivoRevision).toHaveBeenCalledTimes(1);
+      expect(efectivoRevision).not.toHaveBeenCalled();
     });
 
     it('un error en la revisión no afecta a las bandejas normales', async function () {
       efectivoRevision.mockRejectedValue(new ErrorApi(500, ['Falló la revisión']));
-      renderizarComo(ENCARGADA, '/cobros');
+      renderizarComo(ENCARGADA, '/cobros/efectivo');
 
       expect(
         await within(
@@ -289,9 +300,7 @@ describe('PaginaCobros: pagos en revisión', function () {
       expect(
         within(region('Efectivo pendiente de cuadre')).queryByRole('alert'),
       ).not.toBeInTheDocument();
-      expect(
-        within(region('Transferencias pendientes')).queryByRole('alert'),
-      ).not.toBeInTheDocument();
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
     });
   });
 });

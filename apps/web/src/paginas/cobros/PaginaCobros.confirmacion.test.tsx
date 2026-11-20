@@ -96,7 +96,7 @@ function dialogo() {
 
 async function abrir() {
   const usuario = userEvent.setup();
-  renderizarComo(ENCARGADA, '/cobros');
+  renderizarComo(ENCARGADA, '/cobros/transferencias');
   await screen.findByRole('listitem', { name: 'Transferencia #90' });
   return usuario;
 }

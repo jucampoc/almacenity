@@ -77,7 +77,9 @@ function TarjetaRepartidor({ grupo, alRegistrar, alFallar }: PropiedadesTarjetaR
           return <PagoPendiente key={pago.id} pago={pago} />;
         })}
       </ul>
-      <RegistroCuadre grupo={grupo} alRegistrar={alRegistrar} alFallar={alFallar} />
+      <div className="mt-auto">
+        <RegistroCuadre grupo={grupo} alRegistrar={alRegistrar} alFallar={alFallar} />
+      </div>
     </li>
   );
 }
@@ -134,7 +136,7 @@ export function BandejaEfectivo() {
     contenido = <EstadoVacio mensaje="No hay efectivo pendiente de cuadre" />;
   } else {
     contenido = (
-      <ul aria-label="Efectivo pendiente por repartidor" className="flex flex-col gap-3">
+      <ul aria-label="Efectivo pendiente por repartidor" className="grid gap-3 @4xl:grid-cols-2">
         {consulta.data.repartidores.map(function (grupo) {
           return (
             <TarjetaRepartidor
@@ -150,7 +152,10 @@ export function BandejaEfectivo() {
   }
 
   return (
-    <section aria-labelledby="titulo-efectivo-pendiente" className="flex flex-col gap-4">
+    <section
+      aria-labelledby="titulo-efectivo-pendiente"
+      className="@container flex min-w-0 flex-col gap-4"
+    >
       <h2 id="titulo-efectivo-pendiente" className="text-subtitulo font-semibold text-texto">
         Efectivo pendiente de cuadre
       </h2>

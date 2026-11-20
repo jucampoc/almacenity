@@ -91,7 +91,7 @@ function panel() {
 
 async function abrir() {
   const usuario = userEvent.setup();
-  renderizarComo(SOLO_CUADRES, '/cobros');
+  renderizarComo(SOLO_CUADRES, '/cobros/cuadres');
   await screen.findByRole('listitem', { name: 'Cuadre #12' });
   return usuario;
 }
@@ -162,14 +162,14 @@ describe('PaginaCobros: detalle de un cuadre', function () {
       ).not.toBeInTheDocument();
     });
 
-    it('consultar el detalle no vuelve a consultar el historial ni el efectivo', async function () {
+    it('consultar el detalle no vuelve a consultar el historial ni otras secciones', async function () {
       const usuario = await abrir();
 
       await verDetalle(usuario);
       await within(panel()).findByRole('list');
 
       expect(cuadresSimulado).toHaveBeenCalledTimes(1);
-      expect(efectivoSimulado).toHaveBeenCalledTimes(1);
+      expect(efectivoSimulado).not.toHaveBeenCalled();
     });
   });
 
@@ -267,7 +267,7 @@ describe('PaginaCobros: detalle de un cuadre', function () {
       expect(detalleSimulado).toHaveBeenCalledTimes(1);
     });
 
-    it('un error en el detalle no afecta al historial ni al efectivo', async function () {
+    it('un error en el detalle no afecta al historial', async function () {
       detalleSimulado.mockRejectedValue(new ErrorApi(500, ['Falló el detalle']));
       const usuario = await abrir();
 
@@ -275,7 +275,9 @@ describe('PaginaCobros: detalle de un cuadre', function () {
       await within(panel()).findByRole('alert');
 
       expect(screen.getAllByRole('alert')).toHaveLength(1);
-      expect(screen.getByText('No hay efectivo pendiente de cuadre')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('region', { name: 'Efectivo pendiente de cuadre' }),
+      ).not.toBeInTheDocument();
       expect(tarjeta()).toBeInTheDocument();
     });
   });

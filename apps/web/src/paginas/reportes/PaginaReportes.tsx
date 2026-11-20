@@ -1,7 +1,11 @@
 import type { FiltroReporteVentas } from '@almacenity/tipos';
 import { useEffect } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
+import {
+  SubmenuSecciones,
+  type EntradaSubmenu,
+} from '../../componentes/navegacion/SubmenuSecciones';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { hoyEnZona } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
@@ -21,39 +25,11 @@ type ParametroFecha = typeof PARAMETRO_DESDE | typeof PARAMETRO_HASTA;
 
 export type SeccionReportes = 'resumen' | 'facturacion' | 'productos';
 
-const NAVEGACION: { seccion: SeccionReportes; ruta: string; etiqueta: string }[] = [
-  { seccion: 'resumen', ruta: '/reportes', etiqueta: 'Resumen' },
-  { seccion: 'facturacion', ruta: '/reportes/facturacion', etiqueta: 'Facturación' },
-  { seccion: 'productos', ruta: '/reportes/productos', etiqueta: 'Productos' },
+const NAVEGACION: EntradaSubmenu[] = [
+  { clave: 'resumen', ruta: '/reportes', etiqueta: 'Resumen' },
+  { clave: 'facturacion', ruta: '/reportes/facturacion', etiqueta: 'Facturación' },
+  { clave: 'productos', ruta: '/reportes/productos', etiqueta: 'Productos' },
 ];
-
-function NavegacionReportes({ actual }: { actual: SeccionReportes }) {
-  const { search } = useLocation();
-  return (
-    <nav aria-label="Secciones de reportes">
-      <ul className="flex gap-2 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-borde)]">
-        {NAVEGACION.map(function (entrada) {
-          const activa = entrada.seccion === actual;
-          return (
-            <li key={entrada.seccion} className="shrink-0">
-              <Link
-                to={{ pathname: entrada.ruta, search }}
-                aria-current={activa ? 'page' : undefined}
-                className={`flex min-h-12 items-center border-b-2 px-4 text-cuerpo whitespace-nowrap ${
-                  activa
-                    ? 'border-primario font-semibold text-primario'
-                    : 'border-transparent text-texto-suave hover:text-texto'
-                }`}
-              >
-                {entrada.etiqueta}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
-}
 
 function leerFecha(valor: string): string | undefined {
   if (!PATRON_FECHA.test(valor)) {
@@ -128,7 +104,12 @@ export function PaginaReportes({ seccion }: { seccion: SeccionReportes }) {
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3">
         <h1 className="text-titulo font-bold text-texto">Reportes</h1>
-        <NavegacionReportes actual={seccion} />
+        <SubmenuSecciones
+          etiqueta="Secciones de reportes"
+          entradas={NAVEGACION}
+          actual={seccion}
+          conservarBusqueda
+        />
       </div>
       <div className="grid grid-cols-2 gap-x-3 gap-y-1 sm:max-w-md">
         <div className="flex min-w-0 flex-col gap-1">

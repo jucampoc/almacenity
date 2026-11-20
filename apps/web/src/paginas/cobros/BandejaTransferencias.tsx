@@ -51,7 +51,9 @@ function TarjetaTransferencia({ transferencia, alConfirmar }: PropiedadesTarjeta
         <Dato etiqueta="Pedido" valor={`Pedido #${transferencia.pedido.numero}`} />
         <Dato etiqueta="Recibió" valor={transferencia.recibidoPor.nombre} />
       </dl>
-      <ConfirmacionTransferencia transferencia={transferencia} alConfirmar={alConfirmar} />
+      <div className="mt-auto">
+        <ConfirmacionTransferencia transferencia={transferencia} alConfirmar={alConfirmar} />
+      </div>
     </li>
   );
 }
@@ -105,7 +107,10 @@ export function BandejaTransferencias() {
     contenido = (
       <>
         <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
-        <ul aria-label="Transferencias pendientes" className="flex flex-col gap-3">
+        <ul
+          aria-label="Transferencias pendientes"
+          className="grid gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3"
+        >
           {transferencias.map(function (transferencia) {
             return (
               <TarjetaTransferencia
@@ -142,7 +147,10 @@ export function BandejaTransferencias() {
   }
 
   return (
-    <section aria-labelledby="titulo-transferencias-pendientes" className="flex flex-col gap-4">
+    <section
+      aria-labelledby="titulo-transferencias-pendientes"
+      className="@container flex min-w-0 flex-col gap-4"
+    >
       <h2 id="titulo-transferencias-pendientes" className="text-subtitulo font-semibold text-texto">
         Transferencias pendientes
       </h2>

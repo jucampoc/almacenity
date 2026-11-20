@@ -54,7 +54,7 @@ export function BandejaPagosEnRevision({
   }
 
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-4">
+    <section aria-labelledby={id} className="@container flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 id={id} className="text-subtitulo font-semibold text-texto">
           {titulo}
@@ -69,7 +69,7 @@ export function BandejaPagosEnRevision({
           }}
         />
       ) : (
-        <ul aria-label={titulo} className="flex flex-col gap-3">
+        <ul aria-label={titulo} className="grid gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
           {consulta.data.pagos.map(function (pago) {
             return <TarjetaPagoEnRevision key={pago.id} pago={pago} />;
           })}

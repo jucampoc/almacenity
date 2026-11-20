@@ -94,7 +94,7 @@ function ultimaConsulta() {
   return cuadresSimulado.mock.lastCall?.[0];
 }
 
-async function abrir(ruta = '/cobros') {
+async function abrir(ruta = '/cobros/cuadres') {
   const usuario = userEvent.setup();
   const enrutador = renderizarComo(SOLO_CUADRES, ruta);
   await screen.findByRole('option', { name: 'Carlos Repartidor' });
@@ -129,7 +129,7 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
     });
 
     it('lee ?repartidorId= y lo envía a la api', async function () {
-      await abrir('/cobros?repartidorId=4');
+      await abrir('/cobros/cuadres?repartidorId=4');
 
       expect(selector()).toHaveValue('4');
       await screen.findByRole('listitem', { name: 'Cuadre #12' });
@@ -139,7 +139,7 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
     it.each(['abc', '0', '-4', '1.5', '2147483648'])(
       'ignora un repartidorId inválido (%s)',
       async function (valor) {
-        await abrir(`/cobros?repartidorId=${valor}`);
+        await abrir(`/cobros/cuadres?repartidorId=${valor}`);
 
         expect(selector()).toHaveValue('');
         await screen.findByRole('listitem', { name: 'Cuadre #12' });
@@ -148,7 +148,7 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
     );
 
     it('un repartidor de la URL que no está en la lista se conserva como opción', async function () {
-      await abrir('/cobros?repartidorId=99');
+      await abrir('/cobros/cuadres?repartidorId=99');
 
       expect(selector()).toHaveValue('99');
       expect(opciones()).toContain('Repartidor #99');
@@ -172,13 +172,15 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
       await waitFor(function () {
         expect(ultimaConsulta()).toStrictEqual({ pagina: 1 });
       });
-      expect(efectivoSimulado).toHaveBeenCalledTimes(1);
+      expect(efectivoSimulado).not.toHaveBeenCalled();
     });
   });
 
   describe('combinación con fechas', function () {
     it('aplica el repartidor junto con las fechas actuales', async function () {
-      const { usuario, enrutador } = await abrir('/cobros?desde=2026-11-01&hasta=2026-11-30');
+      const { usuario, enrutador } = await abrir(
+        '/cobros/cuadres?desde=2026-11-01&hasta=2026-11-30',
+      );
       await screen.findByRole('listitem', { name: 'Cuadre #12' });
 
       await usuario.selectOptions(selector(), 'Carlos Repartidor');
@@ -197,7 +199,7 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
     });
 
     it('cambiar una fecha conserva el repartidor elegido', async function () {
-      await abrir('/cobros?repartidorId=6');
+      await abrir('/cobros/cuadres?repartidorId=6');
       await screen.findByRole('listitem', { name: 'Cuadre #12' });
 
       const desde = within(seccion()).getByLabelText('Desde');
@@ -214,7 +216,7 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
     });
 
     it('con un rango invertido tampoco consulta aunque haya repartidor', async function () {
-      await abrir('/cobros?repartidorId=4&desde=2026-11-30&hasta=2026-11-01');
+      await abrir('/cobros/cuadres?repartidorId=4&desde=2026-11-30&hasta=2026-11-01');
 
       expect(
         await within(seccion()).findByText(
@@ -226,7 +228,7 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
 
     it('el vacío con filtros lo indica', async function () {
       cuadresSimulado.mockResolvedValue(pagina([]));
-      await abrir('/cobros?repartidorId=4');
+      await abrir('/cobros/cuadres?repartidorId=4');
 
       expect(await screen.findByText('No hay cuadres con estos filtros')).toBeInTheDocument();
     });
@@ -237,7 +239,7 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
       cuadresSimulado
         .mockResolvedValueOnce(pagina([9], { total: 2, totalPaginas: 2 }))
         .mockResolvedValueOnce(pagina([8], { total: 2, pagina: 2, totalPaginas: 2 }));
-      const { usuario } = await abrir('/cobros?repartidorId=4&desde=2026-11-01');
+      const { usuario } = await abrir('/cobros/cuadres?repartidorId=4&desde=2026-11-01');
       await screen.findByRole('listitem', { name: 'Cuadre #9' });
 
       await usuario.click(within(seccion()).getByRole('button', { name: 'Cargar más' }));
@@ -287,7 +289,7 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
             : pagina([1], { total: 2, totalPaginas: 2 }),
         );
       });
-      const { usuario } = await abrir('/cobros?repartidorId=4');
+      const { usuario } = await abrir('/cobros/cuadres?repartidorId=4');
       await screen.findByRole('listitem', { name: 'Cuadre #1' });
       await usuario.click(within(seccion()).getByRole('button', { name: 'Cargar más' }));
       await screen.findByRole('listitem', { name: 'Cuadre #2' });
@@ -309,7 +311,7 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
       repartidoresSimulado
         .mockRejectedValueOnce(new ErrorApi(500, ['Error del servidor']))
         .mockResolvedValueOnce(REPARTIDORES);
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/cuadres');
 
       const alerta = await within(seccion()).findByRole('alert');
       expect(alerta).toHaveTextContent(
@@ -334,7 +336,7 @@ describe('PaginaCobros: filtro de repartidor del historial', function () {
     it('con el error y un repartidor en la URL se puede volver a Todos', async function () {
       const usuario = userEvent.setup();
       repartidoresSimulado.mockRejectedValue(new ErrorApi(500, ['Error del servidor']));
-      const enrutador = renderizarComo(SOLO_CUADRES, '/cobros?repartidorId=4');
+      const enrutador = renderizarComo(SOLO_CUADRES, '/cobros/cuadres?repartidorId=4');
       await within(seccion()).findByRole('alert');
       expect(selector()).toHaveValue('4');
       expect(opciones()).toEqual(['Todos', 'Repartidor #4']);

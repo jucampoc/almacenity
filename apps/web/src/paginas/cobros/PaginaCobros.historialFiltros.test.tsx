@@ -79,7 +79,7 @@ function idsVisibles() {
     });
 }
 
-function abrir(ruta = '/cobros', usuario: UsuarioSesion | PerfilUsuario = SOLO_CUADRES) {
+function abrir(ruta = '/cobros/cuadres', usuario: UsuarioSesion | PerfilUsuario = SOLO_CUADRES) {
   return renderizarComo(usuario, ruta);
 }
 
@@ -118,7 +118,7 @@ describe('PaginaCobros: filtros del historial de cuadres', function () {
     });
 
     it('lee desde y hasta de la URL y los envía a la api', async function () {
-      abrir('/cobros?desde=2026-11-01&hasta=2026-11-30');
+      abrir('/cobros/cuadres?desde=2026-11-01&hasta=2026-11-30');
 
       await screen.findByRole('listitem', { name: 'Cuadre #12' });
       expect(campo('Desde')).toHaveValue('2026-11-01');
@@ -135,7 +135,7 @@ describe('PaginaCobros: filtros del historial de cuadres', function () {
       ['un formato distinto', '?desde=01/11/2026&hasta=2026-13-01'],
       ['texto', '?hasta=abc'],
     ])('ignora %s en la URL y consulta sin esa fecha', async function (_caso, consulta) {
-      abrir(`/cobros${consulta}`);
+      abrir(`/cobros/cuadres${consulta}`);
 
       await screen.findByRole('listitem', { name: 'Cuadre #12' });
       expect(campo('Desde')).toHaveValue('');
@@ -155,7 +155,7 @@ describe('PaginaCobros: filtros del historial de cuadres', function () {
       expect(await screen.findByRole('listitem', { name: 'Cuadre #20' })).toBeInTheDocument();
       expect(enrutador.state.location.search).toBe('?desde=2026-11-01');
       expect(cuadresSimulado).toHaveBeenLastCalledWith({ desde: '2026-11-01', pagina: 1 });
-      expect(efectivoSimulado).toHaveBeenCalledTimes(1);
+      expect(efectivoSimulado).not.toHaveBeenCalled();
     });
 
     it('combina Desde y Hasta y muestra el vacío propio del rango', async function () {
@@ -176,7 +176,7 @@ describe('PaginaCobros: filtros del historial de cuadres', function () {
     });
 
     it('vaciar una fecha la quita de la URL y de la consulta', async function () {
-      const enrutador = abrir('/cobros?desde=2026-11-01&hasta=2026-11-30');
+      const enrutador = abrir('/cobros/cuadres?desde=2026-11-01&hasta=2026-11-30');
       await screen.findByRole('listitem', { name: 'Cuadre #12' });
 
       fireEvent.change(campo('Desde'), { target: { value: '' } });
@@ -192,8 +192,8 @@ describe('PaginaCobros: filtros del historial de cuadres', function () {
       });
     });
 
-    it('cambiar filtros no vuelve a consultar el efectivo ni las transferencias', async function () {
-      abrir('/cobros', ENCARGADA);
+    it('cambiar filtros no consulta el efectivo ni las transferencias', async function () {
+      abrir('/cobros/cuadres', ENCARGADA);
       await screen.findByRole('listitem', { name: 'Cuadre #12' });
 
       fireEvent.change(campo('Desde'), { target: { value: '2026-11-01' } });
@@ -202,14 +202,14 @@ describe('PaginaCobros: filtros del historial de cuadres', function () {
       await waitFor(function () {
         expect(cuadresSimulado).toHaveBeenCalledTimes(3);
       });
-      expect(efectivoSimulado).toHaveBeenCalledTimes(1);
-      expect(transferenciasSimulado).toHaveBeenCalledTimes(1);
+      expect(efectivoSimulado).not.toHaveBeenCalled();
+      expect(transferenciasSimulado).not.toHaveBeenCalled();
     });
   });
 
   describe('rango inválido', function () {
     it('un rango invertido en la URL muestra el error y no consulta', async function () {
-      abrir('/cobros?desde=2026-11-30&hasta=2026-11-01');
+      abrir('/cobros/cuadres?desde=2026-11-30&hasta=2026-11-01');
 
       expect(await within(seccion()).findByRole('alert')).toHaveTextContent(MENSAJE_RANGO);
       expect(campo('Desde')).toHaveAttribute('aria-invalid', 'true');
@@ -221,7 +221,7 @@ describe('PaginaCobros: filtros del historial de cuadres', function () {
     });
 
     it('invertir el rango desde los campos no consulta y corregirlo vuelve a consultar', async function () {
-      abrir('/cobros?hasta=2026-11-10');
+      abrir('/cobros/cuadres?hasta=2026-11-10');
       await screen.findByRole('listitem', { name: 'Cuadre #12' });
       expect(cuadresSimulado).toHaveBeenCalledTimes(1);
 
@@ -244,7 +244,7 @@ describe('PaginaCobros: filtros del historial de cuadres', function () {
     });
 
     it('un mismo día en ambos campos es válido', async function () {
-      abrir('/cobros?desde=2026-11-10&hasta=2026-11-10');
+      abrir('/cobros/cuadres?desde=2026-11-10&hasta=2026-11-10');
 
       await screen.findByRole('listitem', { name: 'Cuadre #12' });
       expect(within(seccion()).queryByRole('alert')).not.toBeInTheDocument();
@@ -257,7 +257,7 @@ describe('PaginaCobros: filtros del historial de cuadres', function () {
       cuadresSimulado
         .mockResolvedValueOnce(pagina([9], { total: 2, totalPaginas: 2 }))
         .mockResolvedValueOnce(pagina([8], { total: 2, pagina: 2, totalPaginas: 2 }));
-      abrir('/cobros?desde=2026-11-01&hasta=2026-11-30');
+      abrir('/cobros/cuadres?desde=2026-11-01&hasta=2026-11-30');
       await screen.findByRole('listitem', { name: 'Cuadre #9' });
 
       await usuario.click(within(seccion()).getByRole('button', { name: 'Cargar más' }));

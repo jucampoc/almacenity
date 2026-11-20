@@ -127,7 +127,7 @@ function solicitudes(): SolicitudRegistrarCuadre[] {
 
 async function abrir() {
   const usuario = userEvent.setup();
-  renderizarComo(SOLO_CUADRES, '/cobros');
+  renderizarComo(SOLO_CUADRES, '/cobros/efectivo');
   await screen.findByRole('listitem', { name: 'Efectivo de Carlos Repartidor' });
   await usuario.click(
     within(tarjeta()).getByRole('button', { name: 'Registrar cuadre de Carlos Repartidor' }),

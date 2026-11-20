@@ -6,7 +6,7 @@ import type {
   UsuarioSesion,
 } from '@almacenity/tipos';
 import { PERMISOS_POR_ROL } from '@almacenity/tipos';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import {
@@ -144,15 +144,12 @@ describe('PaginaCobros: transferencias pendientes', function () {
   });
 
   describe('permisos', function () {
-    it('con solo cobros.registrar muestra únicamente las facturas por cobrar', async function () {
-      renderizarComo(DISTRIBUIDOR, '/cobros');
+    it('con solo cobros.registrar, entrar directo termina en /sin-permiso sin consultar', async function () {
+      const enrutador = renderizarComo(DISTRIBUIDOR, '/cobros/transferencias');
 
-      expect(
-        await screen.findByRole('region', { name: 'Facturas por cobrar' }),
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole('region', { name: 'Transferencias pendientes' }),
-      ).not.toBeInTheDocument();
+      await waitFor(function () {
+        expect(enrutador.state.location.pathname).toBe('/sin-permiso');
+      });
       expect(transferenciasSimulado).not.toHaveBeenCalled();
     });
 
@@ -162,7 +159,7 @@ describe('PaginaCobros: transferencias pendientes', function () {
     ])(
       '%s sin cobros.ver_todos ve las transferencias y no las facturas',
       async function (_caso, usuario) {
-        renderizarComo(usuario, '/cobros');
+        renderizarComo(usuario, '/cobros/transferencias');
 
         expect(await tarjeta(90)).toBeInTheDocument();
         expect(screen.getByRole('heading', { level: 1, name: 'Cobros' })).toBeInTheDocument();
@@ -178,26 +175,31 @@ describe('PaginaCobros: transferencias pendientes', function () {
       ['el desarrollador', DESARROLLADOR],
       ['una encargada con cobros.registrar concedido', ENCARGADA_CON_COBROS],
     ])(
-      '%s con ambos permisos ve las dos secciones bajo un solo título',
+      '%s con ambos permisos ve solo las transferencias y cambia a facturas desde el submenú',
       async function (_caso, usuario) {
-        renderizarComo(usuario, '/cobros');
+        const actor = userEvent.setup();
+        renderizarComo(usuario, '/cobros/transferencias');
 
         await tarjeta(90);
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-        expect(screen.getByRole('heading', { level: 1, name: 'Cobros' })).toBeInTheDocument();
-        expect(seccion('Facturas por cobrar')).toBeInTheDocument();
-        expect(seccion('Transferencias pendientes')).toBeInTheDocument();
         expect(
-          screen.getAllByRole('heading', { level: 2 }).map(function (titulo) {
-            return titulo.textContent;
-          }),
-        ).toEqual([
-          'Facturas por cobrar',
-          'Transferencias pendientes',
-          'Efectivo pendiente de cuadre',
-          'Historial de cuadres',
-        ]);
-        expect(facturasSimulado).toHaveBeenCalledTimes(1);
+          screen.queryByRole('region', { name: 'Facturas por cobrar' }),
+        ).not.toBeInTheDocument();
+        expect(facturasSimulado).not.toHaveBeenCalled();
+
+        await actor.click(
+          within(screen.getByRole('navigation', { name: 'Secciones de cobros' })).getByRole(
+            'link',
+            { name: 'Facturas por cobrar' },
+          ),
+        );
+
+        expect(
+          await within(seccion('Facturas por cobrar')).findByText('No hay facturas por cobrar'),
+        ).toBeInTheDocument();
+        expect(
+          screen.queryByRole('region', { name: 'Transferencias pendientes' }),
+        ).not.toBeInTheDocument();
         expect(transferenciasSimulado).toHaveBeenCalledTimes(1);
       },
     );
@@ -211,7 +213,7 @@ describe('PaginaCobros: transferencias pendientes', function () {
     ])(
       '%s sin ninguno de los permisos ve Sin permiso y no consulta',
       async function (_caso, usuario) {
-        renderizarComo(usuario, '/cobros');
+        renderizarComo(usuario, '/cobros/transferencias');
 
         expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
         expect(facturasSimulado).not.toHaveBeenCalled();
@@ -222,7 +224,7 @@ describe('PaginaCobros: transferencias pendientes', function () {
 
   describe('contenido', function () {
     it('muestra fecha, factura, pedido, cliente, monto y quién recibió, con la acción de confirmar', async function () {
-      renderizarComo(ENCARGADA, '/cobros');
+      renderizarComo(ENCARGADA, '/cobros/transferencias');
 
       const transferencia = await tarjeta(90);
       expect(screen.getByText('1 transferencia pendiente')).toBeInTheDocument();
@@ -253,7 +255,7 @@ describe('PaginaCobros: transferencias pendientes', function () {
           crearTransferencia({ id: 3, factura: { numero: 12, saldo: 5000 } }),
         ]),
       );
-      renderizarComo(ENCARGADA, '/cobros');
+      renderizarComo(ENCARGADA, '/cobros/transferencias');
 
       await tarjeta(7);
       expect(screen.getByText('2 transferencias pendientes')).toBeInTheDocument();
@@ -270,14 +272,14 @@ describe('PaginaCobros: transferencias pendientes', function () {
   describe('estados', function () {
     it('muestra la carga mientras consulta', async function () {
       transferenciasSimulado.mockReturnValue(new Promise(function () {}));
-      renderizarComo(ENCARGADA, '/cobros');
+      renderizarComo(ENCARGADA, '/cobros/transferencias');
 
       expect(await screen.findByRole('status')).toHaveTextContent('Cargando transferencias…');
     });
 
     it('muestra el vacío sin Cargar más', async function () {
       transferenciasSimulado.mockResolvedValue(paginaTransferencias([]));
-      renderizarComo(ENCARGADA, '/cobros');
+      renderizarComo(ENCARGADA, '/cobros/transferencias');
 
       expect(
         await screen.findByText('No hay transferencias pendientes de confirmar'),
@@ -290,7 +292,7 @@ describe('PaginaCobros: transferencias pendientes', function () {
       transferenciasSimulado
         .mockRejectedValueOnce(new ErrorApi(500, ['Falló la consulta']))
         .mockResolvedValueOnce(paginaTransferencias([crearTransferencia()]));
-      renderizarComo(ENCARGADA, '/cobros');
+      renderizarComo(ENCARGADA, '/cobros/transferencias');
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Falló la consulta');
       await usuario.click(screen.getByRole('button', { name: 'Reintentar' }));
@@ -301,17 +303,24 @@ describe('PaginaCobros: transferencias pendientes', function () {
       expect(transferenciasSimulado).toHaveBeenLastCalledWith({ pagina: 1 });
     });
 
-    it('con ambos permisos, un error en transferencias no afecta a las facturas', async function () {
+    it('con ambos permisos, un error en transferencias no afecta la vista de facturas', async function () {
+      const usuario = userEvent.setup();
       transferenciasSimulado.mockRejectedValue(new ErrorApi(500, ['Falló la consulta']));
-      renderizarComo(DESARROLLADOR, '/cobros');
-
+      renderizarComo(DESARROLLADOR, '/cobros/transferencias');
       expect(
         await within(seccion('Transferencias pendientes')).findByRole('alert'),
       ).toHaveTextContent('Falló la consulta');
+
+      await usuario.click(
+        within(screen.getByRole('navigation', { name: 'Secciones de cobros' })).getByRole('link', {
+          name: 'Facturas por cobrar',
+        }),
+      );
+
       expect(
         await within(seccion('Facturas por cobrar')).findByText('No hay facturas por cobrar'),
       ).toBeInTheDocument();
-      expect(within(seccion('Facturas por cobrar')).queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
   });
 
@@ -329,7 +338,7 @@ describe('PaginaCobros: transferencias pendientes', function () {
     it('Cargar más agrega la página siguiente y desaparece al llegar al final', async function () {
       const usuario = userEvent.setup();
       transferenciasSimulado.mockResolvedValueOnce(PRIMERA).mockResolvedValueOnce(SEGUNDA);
-      renderizarComo(ENCARGADA, '/cobros');
+      renderizarComo(ENCARGADA, '/cobros/transferencias');
       await tarjeta(9);
       const boton = screen.getByRole('button', { name: 'Cargar más' });
       expect(boton.className).toContain('min-h-12');
@@ -348,7 +357,7 @@ describe('PaginaCobros: transferencias pendientes', function () {
         .mockResolvedValueOnce(PRIMERA)
         .mockRejectedValueOnce(new ErrorApi(500, ['Falló la página']))
         .mockResolvedValueOnce(SEGUNDA);
-      renderizarComo(ENCARGADA, '/cobros');
+      renderizarComo(ENCARGADA, '/cobros/transferencias');
       await tarjeta(9);
 
       await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));

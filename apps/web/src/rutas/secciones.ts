@@ -22,7 +22,8 @@ import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
 import { ContadorPedidos } from '../componentes/pedidos/ContadorPedidos';
 import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
 import { PaginaCategorias } from '../paginas/categorias/PaginaCategorias';
-import { PaginaCobros } from '../paginas/cobros/PaginaCobros';
+import { InicioCobros, PaginaCobros } from '../paginas/cobros/PaginaCobros';
+import { VISTAS_COBROS } from '../paginas/cobros/vistas';
 import { PaginaEmpaque } from '../paginas/empaque/PaginaEmpaque';
 import { PaginaFactura } from '../paginas/facturas/PaginaFactura';
 import { PaginaFacturas } from '../paginas/facturas/PaginaFacturas';
@@ -192,7 +193,16 @@ export const SECCIONES: Seccion[] = [
     etiqueta: 'Cobros',
     icono: Wallet,
     permisos: ['cobros.registrar', 'cobros.ver_todos', 'pagos.confirmar', 'cuadres.registrar'],
-    paginas: [{ elemento: createElement(PaginaCobros) }],
+    paginas: [
+      { elemento: createElement(InicioCobros) },
+      ...VISTAS_COBROS.map(function (definicion) {
+        return {
+          ruta: definicion.vista,
+          permisos: definicion.permisos,
+          elemento: createElement(PaginaCobros, { vista: definicion.vista }),
+        };
+      }),
+    ],
   },
   {
     ruta: '/mis-pedidos',

@@ -141,49 +141,44 @@ describe('PaginaCobros: historial de cuadres', function () {
   });
 
   describe('permisos', function () {
-    it('con solo cuadres.registrar ve el efectivo y el historial', async function () {
-      renderizarComo(SOLO_CUADRES, '/cobros');
-
-      expect(await tarjeta(12)).toBeInTheDocument();
-      expect(titulos()).toEqual(['Efectivo pendiente de cuadre', 'Historial de cuadres']);
-      expect(cuadresSimulado).toHaveBeenCalledWith({ pagina: 1 });
-      expect(facturasSimulado).not.toHaveBeenCalled();
-      expect(transferenciasSimulado).not.toHaveBeenCalled();
-    });
-
     it.each([
+      ['con solo cuadres.registrar', SOLO_CUADRES],
       ['la encargada', ENCARGADA],
       ['el dueño', DUENO],
-    ])('%s lo ve como última sección bajo el mismo título', async function (_caso, usuario) {
-      renderizarComo(usuario, '/cobros');
+    ])(
+      '%s ve solo el historial en su vista y no consulta las demás',
+      async function (_caso, usuario) {
+        renderizarComo(usuario, '/cobros/cuadres');
 
-      await tarjeta(12);
-      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-      expect(titulos()).toEqual([
-        'Facturas por cobrar',
-        'Transferencias pendientes',
-        'Efectivo pendiente de cuadre',
-        'Historial de cuadres',
-      ]);
-    });
+        expect(await tarjeta(12)).toBeInTheDocument();
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+        expect(titulos()).toEqual(['Historial de cuadres']);
+        expect(cuadresSimulado).toHaveBeenCalledWith({ pagina: 1 });
+        expect(facturasSimulado).not.toHaveBeenCalled();
+        expect(transferenciasSimulado).not.toHaveBeenCalled();
+        expect(efectivoSimulado).not.toHaveBeenCalled();
+      },
+    );
 
     it.each([
       ['el distribuidor', DISTRIBUIDOR],
       ['una encargada sin cuadres.registrar', ENCARGADA_SIN_CUADRES],
-    ])('%s no ve el historial ni lo consulta', async function (_caso, usuario) {
-      renderizarComo(usuario, '/cobros');
+    ])(
+      '%s que entra directo termina en /sin-permiso sin consultar',
+      async function (_caso, usuario) {
+        const enrutador = renderizarComo(usuario, '/cobros/cuadres');
 
-      expect(await screen.findByRole('heading', { level: 1, name: 'Cobros' })).toBeInTheDocument();
-      expect(
-        screen.queryByRole('region', { name: 'Historial de cuadres' }),
-      ).not.toBeInTheDocument();
-      expect(cuadresSimulado).not.toHaveBeenCalled();
-    });
+        await waitFor(function () {
+          expect(enrutador.state.location.pathname).toBe('/sin-permiso');
+        });
+        expect(cuadresSimulado).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('contenido', function () {
     it('muestra fecha y hora, repartidor, quién recibió, montos, diferencia y pagos', async function () {
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/cuadres');
 
       const cuadre = await tarjeta(12);
       expect(screen.getByText('1 cuadre')).toBeInTheDocument();
@@ -212,7 +207,7 @@ describe('PaginaCobros: historial de cuadres', function () {
       ['sin diferencia', 0, 'Sin diferencia'],
     ])('describe %s', async function (_caso, diferencia, esperado) {
       cuadresSimulado.mockResolvedValue(paginaCuadres([crearCuadre({ diferencia })]));
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/cuadres');
 
       expect(normalizar((await tarjeta(12)).textContent)).toContain(dato('Diferencia', esperado));
     });
@@ -221,7 +216,7 @@ describe('PaginaCobros: historial de cuadres', function () {
       cuadresSimulado.mockResolvedValue(
         paginaCuadres([crearCuadre({ id: 20 }), crearCuadre({ id: 7, cantidadPagos: 0 })]),
       );
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/cuadres');
 
       await tarjeta(20);
       expect(screen.getByText('2 cuadres')).toBeInTheDocument();
@@ -239,7 +234,7 @@ describe('PaginaCobros: historial de cuadres', function () {
   describe('estados', function () {
     it('muestra la carga mientras consulta', async function () {
       cuadresSimulado.mockReturnValue(new Promise(function () {}));
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/cuadres');
 
       expect(await within(seccion('Historial de cuadres')).findByRole('status')).toHaveTextContent(
         'Cargando historial de cuadres…',
@@ -248,7 +243,7 @@ describe('PaginaCobros: historial de cuadres', function () {
 
     it('muestra el vacío sin Cargar más', async function () {
       cuadresSimulado.mockResolvedValue(paginaCuadres([]));
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/cuadres');
 
       expect(await screen.findByText('Todavía no hay cuadres registrados')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
@@ -259,42 +254,38 @@ describe('PaginaCobros: historial de cuadres', function () {
       cuadresSimulado
         .mockRejectedValueOnce(new ErrorApi(500, ['Falló el historial']))
         .mockResolvedValueOnce(paginaCuadres([crearCuadre()]));
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/cuadres');
 
       const alerta = await within(seccion('Historial de cuadres')).findByRole('alert');
       expect(alerta).toHaveTextContent('Falló el historial');
-      expect(
-        await within(seccion('Efectivo pendiente de cuadre')).findByText(
-          'No hay efectivo pendiente de cuadre',
-        ),
-      ).toBeInTheDocument();
 
       await usuario.click(within(alerta).getByRole('button', { name: 'Reintentar' }));
 
       expect(await tarjeta(12)).toBeInTheDocument();
       expect(cuadresSimulado).toHaveBeenCalledTimes(2);
-      expect(efectivoSimulado).toHaveBeenCalledTimes(1);
+      expect(efectivoSimulado).not.toHaveBeenCalled();
     });
   });
 
   describe('independencia', function () {
-    it('un error en efectivo o transferencias no afecta al historial', async function () {
+    it('un error en efectivo no afecta la vista del historial', async function () {
+      const usuario = userEvent.setup();
       efectivoSimulado.mockRejectedValue(new ErrorApi(500, ['Falló el efectivo']));
-      transferenciasSimulado.mockRejectedValue(new ErrorApi(500, ['Fallaron las transferencias']));
-      renderizarComo(ENCARGADA, '/cobros');
+      renderizarComo(ENCARGADA, '/cobros/efectivo');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Falló el efectivo');
+
+      await usuario.click(
+        within(screen.getByRole('navigation', { name: 'Secciones de cobros' })).getByRole('link', {
+          name: 'Historial de cuadres',
+        }),
+      );
 
       expect(await tarjeta(12)).toBeInTheDocument();
-      expect(
-        await within(seccion('Efectivo pendiente de cuadre')).findByRole('alert'),
-      ).toHaveTextContent('Falló el efectivo');
-      expect(
-        await within(seccion('Transferencias pendientes')).findByRole('alert'),
-      ).toHaveTextContent('Fallaron las transferencias');
-      expect(within(seccion('Historial de cuadres')).queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(cuadresSimulado).toHaveBeenCalledTimes(1);
     });
 
-    it('registrar un cuadre actualiza también el historial', async function () {
+    it('registrar un cuadre en su vista actualiza el historial al abrirlo', async function () {
       const usuario = userEvent.setup();
       const invalidar = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
       efectivoSimulado.mockResolvedValue({
@@ -327,10 +318,14 @@ describe('PaginaCobros: historial de cuadres', function () {
         facturas: [{ numero: 31, saldo: 0, estado: 'pagada' }],
       };
       registrarSimulado.mockResolvedValue(registrado);
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/cuadres');
       await tarjeta(12);
       cuadresSimulado.mockResolvedValue(
         paginaCuadres([crearCuadre({ id: 30, diferencia: 0 }), crearCuadre()]),
+      );
+      const submenu = screen.getByRole('navigation', { name: 'Secciones de cobros' });
+      await usuario.click(
+        within(submenu).getByRole('link', { name: 'Efectivo pendiente de cuadre' }),
       );
 
       await usuario.click(
@@ -339,6 +334,10 @@ describe('PaginaCobros: historial de cuadres', function () {
       await usuario.type(screen.getByLabelText('Monto entregado'), '1000');
       await usuario.click(screen.getByRole('button', { name: 'Continuar' }));
       await usuario.click(screen.getByRole('button', { name: 'Sí, registrar cuadre' }));
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Cuadre de Carlos Repartidor registrado',
+      );
+      await usuario.click(within(submenu).getByRole('link', { name: 'Historial de cuadres' }));
 
       expect(await tarjeta(30)).toBeInTheDocument();
       expect(
@@ -363,7 +362,7 @@ describe('PaginaCobros: historial de cuadres', function () {
     it('Cargar más agrega la página siguiente y desaparece al llegar al final', async function () {
       const usuario = userEvent.setup();
       cuadresSimulado.mockResolvedValueOnce(PRIMERA).mockResolvedValueOnce(SEGUNDA);
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/cuadres');
       await tarjeta(9);
       const boton = screen.getByRole('button', { name: 'Cargar más' });
       expect(boton.className).toContain('min-h-12');
@@ -382,7 +381,7 @@ describe('PaginaCobros: historial de cuadres', function () {
         .mockResolvedValueOnce(PRIMERA)
         .mockRejectedValueOnce(new ErrorApi(500, ['Falló la página']))
         .mockResolvedValueOnce(SEGUNDA);
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/cuadres');
       await tarjeta(9);
 
       await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));

@@ -7,7 +7,7 @@ import type {
   UsuarioSesion,
 } from '@almacenity/tipos';
 import { PERMISOS_POR_ROL } from '@almacenity/tipos';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import {
@@ -165,76 +165,49 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
   });
 
   describe('permisos', function () {
-    it('con solo cuadres.registrar ve únicamente el efectivo pendiente', async function () {
-      renderizarComo(SOLO_CUADRES, '/cobros');
-
-      expect(await tarjeta('Carlos Repartidor')).toBeInTheDocument();
-      expect(screen.getByRole('heading', { level: 1, name: 'Cobros' })).toBeInTheDocument();
-      expect(
-        screen.getAllByRole('heading', { level: 2 }).map(function (titulo) {
-          return titulo.textContent;
-        }),
-      ).toEqual(['Efectivo pendiente de cuadre', 'Historial de cuadres']);
-      expect(facturasSimulado).not.toHaveBeenCalled();
-      expect(transferenciasSimulado).not.toHaveBeenCalled();
-      expect(efectivoSimulado).toHaveBeenCalledTimes(1);
-    });
-
     it.each([
+      ['con solo cuadres.registrar', SOLO_CUADRES],
       ['la encargada', ENCARGADA],
       ['el dueño', DUENO],
-    ])('%s ve transferencias y efectivo bajo un solo título', async function (_caso, usuario) {
-      renderizarComo(usuario, '/cobros');
+      ['el desarrollador', DESARROLLADOR],
+    ])(
+      '%s ve solo el efectivo en su vista y no consulta las demás',
+      async function (_caso, usuario) {
+        renderizarComo(usuario, '/cobros/efectivo');
 
-      await tarjeta('Carlos Repartidor');
-      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-      expect(
-        screen.getAllByRole('heading', { level: 2 }).map(function (titulo) {
-          return titulo.textContent;
-        }),
-      ).toEqual([
-        'Facturas por cobrar',
-        'Transferencias pendientes',
-        'Efectivo pendiente de cuadre',
-        'Historial de cuadres',
-      ]);
-      expect(facturasSimulado).toHaveBeenCalledTimes(1);
-    });
-
-    it('el desarrollador ve las tres secciones bajo un solo título', async function () {
-      renderizarComo(DESARROLLADOR, '/cobros');
-
-      await tarjeta('Carlos Repartidor');
-      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-      expect(
-        screen.getAllByRole('heading', { level: 2 }).map(function (titulo) {
-          return titulo.textContent;
-        }),
-      ).toEqual([
-        'Facturas por cobrar',
-        'Transferencias pendientes',
-        'Efectivo pendiente de cuadre',
-        'Historial de cuadres',
-      ]);
-    });
+        expect(await tarjeta('Carlos Repartidor')).toBeInTheDocument();
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+        expect(
+          screen.getAllByRole('heading', { level: 2 }).map(function (titulo) {
+            return titulo.textContent;
+          }),
+        ).toEqual(['Efectivo pendiente de cuadre']);
+        expect(efectivoSimulado).toHaveBeenCalledTimes(1);
+        expect(facturasSimulado).not.toHaveBeenCalled();
+        expect(transferenciasSimulado).not.toHaveBeenCalled();
+        expect(listarCuadres).not.toHaveBeenCalled();
+      },
+    );
 
     it.each([
       ['el distribuidor', DISTRIBUIDOR],
       ['una encargada sin cuadres.registrar', ENCARGADA_SIN_CUADRES],
-    ])('%s no ve el efectivo ni lo consulta', async function (_caso, usuario) {
-      renderizarComo(usuario, '/cobros');
+    ])(
+      '%s que entra directo termina en /sin-permiso sin consultar',
+      async function (_caso, usuario) {
+        const enrutador = renderizarComo(usuario, '/cobros/efectivo');
 
-      expect(await screen.findByRole('heading', { level: 1, name: 'Cobros' })).toBeInTheDocument();
-      expect(
-        screen.queryByRole('region', { name: 'Efectivo pendiente de cuadre' }),
-      ).not.toBeInTheDocument();
-      expect(efectivoSimulado).not.toHaveBeenCalled();
-    });
+        await waitFor(function () {
+          expect(enrutador.state.location.pathname).toBe('/sin-permiso');
+        });
+        expect(efectivoSimulado).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('contenido', function () {
     it('muestra por repartidor su nombre, monto esperado, cantidad y el detalle de cada pago', async function () {
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/efectivo');
 
       const carlos = await tarjeta('Carlos Repartidor');
       expect(
@@ -262,7 +235,7 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
     });
 
     it('respeta el orden de la api y no muestra teléfonos, direcciones ni costos; solo la acción de cuadre', async function () {
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/efectivo');
 
       await tarjeta('Carlos Repartidor');
       const bandeja = seccion('Efectivo pendiente de cuadre');
@@ -289,14 +262,14 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
   describe('estados', function () {
     it('muestra la carga mientras consulta', async function () {
       efectivoSimulado.mockReturnValue(new Promise(function () {}));
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/efectivo');
 
       expect(await screen.findByRole('status')).toHaveTextContent('Cargando efectivo pendiente…');
     });
 
     it('muestra el vacío', async function () {
       efectivoSimulado.mockResolvedValue({ repartidores: [] });
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/efectivo');
 
       expect(await screen.findByText('No hay efectivo pendiente de cuadre')).toBeInTheDocument();
       expect(
@@ -309,7 +282,7 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
       efectivoSimulado
         .mockRejectedValueOnce(new ErrorApi(500, ['Falló la consulta']))
         .mockResolvedValueOnce(EFECTIVO);
-      renderizarComo(SOLO_CUADRES, '/cobros');
+      renderizarComo(SOLO_CUADRES, '/cobros/efectivo');
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Falló la consulta');
       await usuario.click(screen.getByRole('button', { name: 'Reintentar' }));
@@ -320,53 +293,48 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
     });
   });
 
-  describe('bandejas independientes', function () {
-    it('un error en efectivo no afecta a facturas ni transferencias, y reintentar solo consulta efectivo', async function () {
+  describe('vistas independientes', function () {
+    it('un error en efectivo no impide abrir otra vista, y al volver solo se vuelve a consultar el efectivo', async function () {
       const usuario = userEvent.setup();
       efectivoSimulado
         .mockRejectedValueOnce(new ErrorApi(500, ['Falló el efectivo']))
-        .mockResolvedValueOnce(EFECTIVO);
-      renderizarComo(DESARROLLADOR, '/cobros');
+        .mockResolvedValue(EFECTIVO);
+      renderizarComo(DESARROLLADOR, '/cobros/efectivo');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Falló el efectivo');
+      const submenu = screen.getByRole('navigation', { name: 'Secciones de cobros' });
 
-      const alerta = await within(seccion('Efectivo pendiente de cuadre')).findByRole('alert');
-      expect(alerta).toHaveTextContent('Falló el efectivo');
-      expect(
-        await within(seccion('Transferencias pendientes')).findByRole('listitem', {
-          name: 'Transferencia #90',
-        }),
-      ).toBeInTheDocument();
-      expect(
-        await within(seccion('Facturas por cobrar')).findByText('No hay facturas por cobrar'),
-      ).toBeInTheDocument();
-      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      await usuario.click(within(submenu).getByRole('link', { name: 'Transferencias pendientes' }));
 
-      await usuario.click(within(alerta).getByRole('button', { name: 'Reintentar' }));
+      expect(
+        await screen.findByRole('listitem', { name: 'Transferencia #90' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(seccion('Transferencias pendientes')).toBeInTheDocument();
+
+      await usuario.click(
+        within(submenu).getByRole('link', { name: 'Efectivo pendiente de cuadre' }),
+      );
 
       expect(await tarjeta('Carlos Repartidor')).toBeInTheDocument();
       expect(efectivoSimulado).toHaveBeenCalledTimes(2);
       expect(transferenciasSimulado).toHaveBeenCalledTimes(1);
-      expect(facturasSimulado).toHaveBeenCalledTimes(1);
+      expect(facturasSimulado).not.toHaveBeenCalled();
     });
 
-    it.each([
-      ['transferencias', 'Transferencias pendientes'],
-      ['facturas', 'Facturas por cobrar'],
-    ] as const)('un error en %s no afecta al efectivo', async function (bandeja, titulo) {
-      const error = new ErrorApi(500, ['Falló otra bandeja']);
-      if (bandeja === 'transferencias') {
-        transferenciasSimulado.mockRejectedValue(error);
-      } else {
-        facturasSimulado.mockRejectedValue(error);
-      }
-      renderizarComo(DESARROLLADOR, '/cobros');
+    it('un error en transferencias no afecta la vista de efectivo', async function () {
+      const usuario = userEvent.setup();
+      transferenciasSimulado.mockRejectedValue(new ErrorApi(500, ['Falló otra bandeja']));
+      renderizarComo(DESARROLLADOR, '/cobros/transferencias');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Falló otra bandeja');
 
-      expect(await within(seccion(titulo)).findByRole('alert')).toHaveTextContent(
-        'Falló otra bandeja',
+      await usuario.click(
+        within(screen.getByRole('navigation', { name: 'Secciones de cobros' })).getByRole('link', {
+          name: 'Efectivo pendiente de cuadre',
+        }),
       );
+
       expect(await tarjeta('Carlos Repartidor')).toBeInTheDocument();
-      expect(
-        within(seccion('Efectivo pendiente de cuadre')).queryByRole('alert'),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(efectivoSimulado).toHaveBeenCalledTimes(1);
     });
   });
