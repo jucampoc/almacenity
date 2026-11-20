@@ -26,8 +26,26 @@ export function valorCampoFechaHora(fecha: Date): string {
   return `${partes.year}-${partes.month}-${partes.day}T${partes.hour}:${partes.minute}`;
 }
 
+function diasDelMes(anio: number, mes: number): number {
+  return new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+}
+
+function existeFechaHora(valor: string): boolean {
+  const [anio, mes, dia, hora, minuto] = valor.split(/[-T:]/).map(Number);
+  return (
+    mes >= 1 &&
+    mes <= 12 &&
+    dia >= 1 &&
+    dia <= diasDelMes(anio, mes) &&
+    hora >= 0 &&
+    hora <= 23 &&
+    minuto >= 0 &&
+    minuto <= 59
+  );
+}
+
 export function instanteDeCampo(valor: string, ahora: Date): string | null {
-  if (!PATRON_CAMPO.test(valor)) {
+  if (!PATRON_CAMPO.test(valor) || !existeFechaHora(valor)) {
     return null;
   }
   if (valor === valorCampoFechaHora(ahora)) {
