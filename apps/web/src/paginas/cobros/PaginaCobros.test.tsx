@@ -114,6 +114,33 @@ describe('PaginaCobros', function () {
       expect(texto).not.toContain('Los pagos pendientes ya cubren el saldo');
     });
 
+    it('muestra total, abonado y saldo de la api y la barra con el porcentaje pagado', async function () {
+      listarSimulado.mockResolvedValue(
+        crearPagina([crearFactura({ total: 100000, saldo: 90000, totalAbonado: 25000 })]),
+      );
+
+      abrir();
+
+      const factura = await tarjeta(31);
+      const montos = within(factura).getByLabelText('Montos de la factura #31');
+      expect(
+        within(montos)
+          .getAllByRole('term')
+          .map(function (termino) {
+            return normalizar(`${termino.textContent}${termino.nextElementSibling?.textContent}`);
+          }),
+      ).toEqual([
+        dato('Total', formatearPesos(100000)),
+        dato('Abonado', formatearPesos(25000)),
+        dato('Saldo', formatearPesos(90000)),
+      ]);
+      const barra = within(factura).getByRole('progressbar', { name: 'Pagado de la factura #31' });
+      expect(barra).toHaveAttribute('aria-valuenow', '25');
+      expect(barra).toHaveAttribute('aria-valuetext', '25 % pagado');
+      expect((barra.firstElementChild as HTMLElement).style.width).toBe('25%');
+      expect(factura).toHaveTextContent('25 %');
+    });
+
     it('una factura sin vencimiento indica que no aplica', async function () {
       listarSimulado.mockResolvedValue(crearPagina([crearFactura({ fechaVencimiento: null })]));
 

@@ -1,4 +1,4 @@
-import type { FacturaPorCobrar, RespuestaRegistrarPago } from '@almacenity/tipos';
+import type { FacturaPorCobrarListada, RespuestaRegistrarPago } from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Wallet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -18,6 +18,7 @@ import { formatearFecha } from '../../utilidades/fechas';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { formatearPesos } from '../../utilidades/formato';
 import { useValorDiferido } from '../../utilidades/useValorDiferido';
+import { anchoBarraPagada, formatearPorcentajePagado, porcentajePagado } from './avancePago';
 import { DialogoCobroFactura } from './DialogoCobroFactura';
 import { ResumenFacturasPorCobrar } from './ResumenFacturasPorCobrar';
 import { mensajeCobroRegistrado } from './textos';
@@ -38,8 +39,54 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
+function Monto({ etiqueta, valor, clase }: { etiqueta: string; valor: number; clase: string }) {
+  return (
+    <div className="flex min-w-0 items-baseline justify-between gap-3 px-3 py-2 @xs:flex-col @xs:items-center @xs:justify-start @xs:gap-1 @xs:text-center">
+      <dt className="text-etiqueta font-semibold text-texto-suave uppercase">{etiqueta}</dt>
+      <dd className={`min-w-0 break-words text-cuerpo-destacado font-bold tabular-nums ${clase}`}>
+        {formatearPesos(valor)}
+      </dd>
+    </div>
+  );
+}
+
+function AvancePago({
+  numero,
+  abonado,
+  total,
+}: {
+  numero: number;
+  abonado: number;
+  total: number;
+}) {
+  const porcentaje = porcentajePagado(abonado, total);
+  const ancho = anchoBarraPagada(porcentaje);
+  const texto = formatearPorcentajePagado(porcentaje);
+  return (
+    <div className="flex items-center gap-2">
+      <div
+        role="progressbar"
+        aria-label={`Pagado de la factura #${numero}`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={ancho}
+        aria-valuetext={`${texto} pagado`}
+        className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-borde"
+      >
+        <div className="h-full rounded-full bg-exito" style={{ width: `${ancho}%` }} />
+      </div>
+      <span
+        aria-hidden="true"
+        className="shrink-0 text-cuerpo-pequeno font-semibold text-texto-suave tabular-nums"
+      >
+        {texto}
+      </span>
+    </div>
+  );
+}
+
 interface PropiedadesTarjetaCobro {
-  factura: FacturaPorCobrar;
+  factura: FacturaPorCobrarListada;
   soloConsulta: boolean;
   alRegistrar: (respuesta: RespuestaRegistrarPago) => void;
 }
@@ -56,14 +103,25 @@ function TarjetaCobro({ factura, soloConsulta, alRegistrar }: PropiedadesTarjeta
   return (
     <li
       aria-label={`Factura #${factura.numero}`}
-      className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
+      className="@container flex min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
     >
       <div className="flex flex-col gap-1">
-        <h3 className="text-cuerpo-destacado font-semibold text-texto">
+        <h3 className="text-cuerpo-pequeno font-semibold text-texto-suave">
           Factura #{factura.numero}
         </h3>
-        <p className="break-words text-texto">{factura.cliente.nombre}</p>
+        <p className="break-words text-cuerpo-destacado font-semibold text-texto">
+          {factura.cliente.nombre}
+        </p>
       </div>
+      <dl
+        aria-label={`Montos de la factura #${factura.numero}`}
+        className="grid grid-cols-1 divide-y divide-borde rounded-md bg-fondo @xs:grid-cols-3 @xs:divide-x @xs:divide-y-0"
+      >
+        <Monto etiqueta="Total" valor={factura.total} clase="text-texto" />
+        <Monto etiqueta="Abonado" valor={factura.totalAbonado} clase="text-exito-texto" />
+        <Monto etiqueta="Saldo" valor={factura.saldo} clase="text-error-texto" />
+      </dl>
+      <AvancePago numero={factura.numero} abonado={factura.totalAbonado} total={factura.total} />
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-cuerpo-pequeno">
         <Dato etiqueta="Pedido" valor={`Pedido #${factura.pedido.numero}`} />
         <Dato etiqueta="Fecha" valor={formatearFecha(factura.fecha)} />
@@ -71,8 +129,6 @@ function TarjetaCobro({ factura, soloConsulta, alRegistrar }: PropiedadesTarjeta
           etiqueta="Vencimiento"
           valor={factura.fechaVencimiento ? formatearFecha(factura.fechaVencimiento) : 'No aplica'}
         />
-        <Dato etiqueta="Total" valor={formatearPesos(factura.total)} />
-        <Dato etiqueta="Saldo" valor={formatearPesos(factura.saldo)} />
         <Dato etiqueta="Pagos pendientes" valor={formatearPesos(factura.pagosPendientes)} />
       </dl>
       <div
@@ -223,7 +279,7 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
         <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
         <ul
           aria-label="Facturas por cobrar"
-          className="grid gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3"
+          className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3"
         >
           {facturas.map(function (factura) {
             return (
