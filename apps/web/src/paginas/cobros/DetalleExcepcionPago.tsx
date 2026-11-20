@@ -1,10 +1,13 @@
 import type { EventoExcepcionPago, ReembolsoPago } from '@almacenity/tipos';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { ErrorApi } from '../../api/cliente';
 import { clavesFinanzas, obtenerExcepcionPago } from '../../api/finanzas';
+import { AvisoExito } from '../../componentes/AvisoExito';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import { AccionNoRecibida } from './AccionNoRecibida';
 import { ETIQUETAS_MEDIO } from './textos';
 import { describirCustodia, ETIQUETAS_EVENTO_EXCEPCION } from './textosExcepciones';
 
@@ -80,6 +83,7 @@ interface PropiedadesDetalleExcepcionPago {
 }
 
 export function DetalleExcepcionPago({ id, idPanel }: PropiedadesDetalleExcepcionPago) {
+  const [exito, asignarExito] = useState('');
   const consulta = useQuery({
     queryKey: clavesFinanzas.excepcionPago(id),
     queryFn: function () {
@@ -124,6 +128,7 @@ export function DetalleExcepcionPago({ id, idPanel }: PropiedadesDetalleExcepcio
           </ol>
         )}
         {detalle.reembolso && <DatosReembolso reembolso={detalle.reembolso} />}
+        <AccionNoRecibida detalle={detalle} alCompletar={asignarExito} />
       </>
     );
   }
@@ -135,6 +140,7 @@ export function DetalleExcepcionPago({ id, idPanel }: PropiedadesDetalleExcepcio
       aria-label={`Detalle de la excepción #${id}`}
       className="flex flex-col gap-3 rounded-md bg-fondo p-3"
     >
+      {exito && <AvisoExito mensaje={exito} />}
       {contenido}
     </div>
   );
