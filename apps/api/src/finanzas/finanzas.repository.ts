@@ -30,6 +30,15 @@ export type FilaFacturaPorCobrar = Prisma.FacturaGetPayload<{
   select: typeof SELECCION_FACTURA_POR_COBRAR;
 }>;
 
+const SELECCION_FACTURA_LISTADA = {
+  ...SELECCION_FACTURA_POR_COBRAR,
+  pagos: { select: { monto: true, confirmado: true } },
+} satisfies Prisma.FacturaSelect;
+
+export type FilaFacturaListada = Prisma.FacturaGetPayload<{
+  select: typeof SELECCION_FACTURA_LISTADA;
+}>;
+
 const SELECCION_COBRO_FACTURA = {
   numero: true,
   fecha: true,
@@ -75,7 +84,7 @@ export interface BusquedaClientes {
 }
 
 export interface ResultadoFacturasPorCobrar {
-  filas: FilaFacturaPorCobrar[];
+  filas: FilaFacturaListada[];
   total: number;
   saldo: Prisma.Decimal;
   antiguedadPromedio: Prisma.Decimal | null;
@@ -282,7 +291,7 @@ export class FinanzasRepository {
     const [filas, agregado, antiguedad] = await this.prisma.$transaction([
       this.prisma.factura.findMany({
         where,
-        select: SELECCION_FACTURA_POR_COBRAR,
+        select: SELECCION_FACTURA_LISTADA,
         orderBy: [{ fechaVencimiento: { sort: 'asc', nulls: 'last' } }, { numero: 'asc' }],
         skip: consulta.saltar,
         take: consulta.tomar,

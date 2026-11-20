@@ -1,6 +1,6 @@
 import type {
   CobroFactura,
-  FacturaPorCobrar,
+  FacturaPorCobrarListada,
   PaginaFacturasPorCobrar,
   RespuestaRegistrarPago,
   SolicitudRegistrarPago,
@@ -45,7 +45,7 @@ const DISTRIBUIDOR: UsuarioSesion = {
 const PATRON_UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const TITULO = 'Cobro de la factura #31';
 
-function crearFactura(cambios: Partial<FacturaPorCobrar> = {}): FacturaPorCobrar {
+function crearFactura(cambios: Partial<FacturaPorCobrarListada> = {}): FacturaPorCobrarListada {
   return {
     numero: 31,
     fecha: '2026-11-10T15:30:00.000Z',
@@ -56,6 +56,7 @@ function crearFactura(cambios: Partial<FacturaPorCobrar> = {}): FacturaPorCobrar
     pedido: { numero: 57 },
     pagosPendientes: 25000.5,
     disponible: 54999.5,
+    totalAbonado: 20000,
     ...cambios,
   };
 }
@@ -102,7 +103,7 @@ function crearCobro(cambios: Partial<CobroFactura> = {}): CobroFactura {
   };
 }
 
-function resumenDe(facturas: FacturaPorCobrar[]) {
+function resumenDe(facturas: FacturaPorCobrarListada[]) {
   return {
     totalPorCobrar: facturas.reduce(function (suma, factura) {
       return suma + factura.saldo;
@@ -111,7 +112,7 @@ function resumenDe(facturas: FacturaPorCobrar[]) {
   };
 }
 
-function crearPagina(facturas: FacturaPorCobrar[]): PaginaFacturasPorCobrar {
+function crearPagina(facturas: FacturaPorCobrarListada[]): PaginaFacturasPorCobrar {
   return {
     facturas,
     total: facturas.length,

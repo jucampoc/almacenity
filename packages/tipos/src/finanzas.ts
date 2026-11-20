@@ -25,6 +25,10 @@ export interface CobroFactura extends FacturaPorCobrar {
   pagos: PagoDeCobro[];
 }
 
+export interface FacturaPorCobrarListada extends FacturaPorCobrar {
+  totalAbonado: number;
+}
+
 export interface FiltroFacturasPorCobrar {
   pagina?: number;
   porPagina?: number;
@@ -37,7 +41,7 @@ export interface ResumenFacturasPorCobrar {
 }
 
 export interface PaginaFacturasPorCobrar {
-  facturas: FacturaPorCobrar[];
+  facturas: FacturaPorCobrarListada[];
   total: number;
   pagina: number;
   porPagina: number;

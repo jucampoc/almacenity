@@ -1,5 +1,5 @@
 import type {
-  FacturaPorCobrar,
+  FacturaPorCobrarListada,
   PaginaFacturasPorCobrar,
   ResumenFacturasPorCobrar,
   UsuarioSesion,
@@ -33,7 +33,7 @@ const DISTRIBUIDOR: UsuarioSesion = {
 const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
 const ETIQUETA_RESUMEN = 'Resumen de facturas por cobrar';
 
-function crearFactura(cambios: Partial<FacturaPorCobrar> = {}): FacturaPorCobrar {
+function crearFactura(cambios: Partial<FacturaPorCobrarListada> = {}): FacturaPorCobrarListada {
   return {
     numero: 31,
     fecha: '2026-11-10T15:30:00.000Z',
@@ -44,12 +44,13 @@ function crearFactura(cambios: Partial<FacturaPorCobrar> = {}): FacturaPorCobrar
     pedido: { numero: 57 },
     pagosPendientes: 0,
     disponible: 80000,
+    totalAbonado: 20000,
     ...cambios,
   };
 }
 
 function crearPagina(
-  facturas: FacturaPorCobrar[],
+  facturas: FacturaPorCobrarListada[],
   resumen: ResumenFacturasPorCobrar,
   cambios: Partial<PaginaFacturasPorCobrar> = {},
 ): PaginaFacturasPorCobrar {

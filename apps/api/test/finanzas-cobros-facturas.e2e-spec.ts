@@ -58,6 +58,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
   let idCliente: number;
   let repartidor: { id: number; token: string };
   const pedidos = new Set<number>();
+  const cuadres = new Set<number>();
 
   async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
     const respuesta = await request(app.getHttpServer())
@@ -147,6 +148,8 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     const ids = [...pedidos];
     await limpiarExcepciones(prisma);
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: ids } } } });
+    await prisma.cuadreEfectivo.deleteMany({ where: { id: { in: [...cuadres] } } });
+    cuadres.clear();
     await prisma.factura.deleteMany({ where: { pedidoId: { in: ids } } });
     await prisma.pedido.deleteMany({ where: { id: { in: ids } } });
     pedidos.clear();
@@ -459,6 +462,123 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     });
   });
 
+  describe('total abonado', function () {
+    async function cuadrar(facturaId: number, monto: string | number) {
+      const cuadre = await prisma.cuadreEfectivo.create({
+        data: {
+          distribuidorId: repartidor.id,
+          recibidoPorId: idEncargada,
+          montoEsperado: monto,
+          montoEntregado: monto,
+          diferencia: 0,
+        },
+      });
+      cuadres.add(cuadre.id);
+      await prisma.pago.create({
+        data: {
+          facturaId,
+          monto,
+          medio: 'efectivo',
+          recibidoPorId: repartidor.id,
+          confirmado: true,
+          confirmadoPorId: idEncargada,
+          cuadreId: cuadre.id,
+        },
+      });
+    }
+
+    async function abonadoDe(numero: number, token = repartidor.token) {
+      const resultado = await pagina(token, '?porPagina=50');
+      const factura = resultado.facturas.find(function (item) {
+        return item.numero === numero;
+      });
+      return factura?.totalAbonado;
+    }
+
+    it('suma con decimales exactos los pagos confirmados y cuadrados y excluye los pendientes', async function () {
+      const factura = await crearFactura({
+        repartidorId: repartidor.id,
+        total: '1000.00',
+        saldo: '999.00',
+        pagos: [
+          { monto: '0.10', confirmado: true },
+          { monto: '0.20', confirmado: true },
+          { monto: '500.55', confirmado: false },
+        ],
+      });
+      await cuadrar(factura.id, '12345.67');
+
+      const [resultado] = (await pagina()).facturas;
+
+      expect(resultado.totalAbonado).toBe(12345.97);
+      expect(resultado.totalAbonado).not.toBe(resultado.total - resultado.saldo);
+      expect(resultado).toMatchObject({ pagosPendientes: 500.55, saldo: 999, total: 1000 });
+    });
+
+    it.each([
+      ['sin pagos', []],
+      ['solo con pagos pendientes', [{ monto: '300.33', confirmado: false }]],
+    ])('una factura %s tiene total abonado 0', async function (_caso, pagos) {
+      await crearFactura({ repartidorId: repartidor.id, total: 5000, saldo: 4000, pagos });
+
+      const [resultado] = (await pagina()).facturas;
+
+      expect(resultado.totalAbonado).toBe(0);
+    });
+
+    it('cada factura suma solo sus propios pagos, en la vista global, con búsqueda y en otras páginas', async function () {
+      const primera = await crearFactura({
+        repartidorId: repartidor.id,
+        pagos: [{ monto: '10.01', confirmado: true }],
+      });
+      const segunda = await crearFactura({
+        repartidorId: repartidor.id,
+        pagos: [
+          { monto: '20.02', confirmado: true },
+          { monto: '30.03', confirmado: true },
+        ],
+      });
+      await cuadrar(segunda.id, '0.01');
+
+      expect(await abonadoDe(primera.numero)).toBe(10.01);
+      expect(await abonadoDe(segunda.numero)).toBe(50.06);
+      expect(await abonadoDe(segunda.numero, tokenEncargada)).toBe(50.06);
+      const paginaDos = await pagina(repartidor.token, '?porPagina=1&pagina=2');
+      expect(paginaDos.facturas).toEqual([
+        expect.objectContaining({ numero: segunda.numero, totalAbonado: 50.06 }),
+      ]);
+      const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idCliente } });
+      const buscada = await consultar(
+        repartidor.token,
+        `?busqueda=${encodeURIComponent(cliente.nombre)}`,
+      ).expect(200);
+      expect((buscada.body as PaginaFacturasPorCobrar).facturas).toEqual([
+        expect.objectContaining({ numero: primera.numero, totalAbonado: 10.01 }),
+        expect.objectContaining({ numero: segunda.numero, totalAbonado: 50.06 }),
+      ]);
+      expect(buscada.text).not.toContain(cliente.telefono);
+      expect(buscarClaves(buscada.body, /telefono|direccion|pagos$|confirmado|cuadre/i)).toEqual(
+        [],
+      );
+    });
+
+    it('no cambia el resumen global, que sigue sumando el saldo guardado', async function () {
+      const factura = await crearFactura({
+        repartidorId: repartidor.id,
+        total: 1000,
+        saldo: 700,
+        pagos: [{ monto: 300, confirmado: true }],
+      });
+
+      const resultado = await pagina();
+
+      expect(resultado.facturas).toEqual([
+        expect.objectContaining({ numero: factura.numero, totalAbonado: 300 }),
+      ]);
+      expect(resultado.resumen.totalPorCobrar).toBe(700);
+    });
+  });
+
   describe('privacidad', function () {
     it('devuelve solo número, fechas, total, saldo, cliente, pedido, pendientes y disponible', async function () {
       const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idCliente } });
@@ -493,6 +613,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
           pedido: { numero: factura.pedidoNumero },
           pagosPendientes: 1000,
           disponible: 99000,
+          totalAbonado: 0,
         },
       ]);
       expect(respuesta.text).not.toContain(cliente.telefono);

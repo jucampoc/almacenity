@@ -1,5 +1,5 @@
 import type {
-  FacturaPorCobrar,
+  FacturaPorCobrarListada,
   PaginaFacturasPorCobrar,
   PerfilUsuario,
   UsuarioSesion,
@@ -57,7 +57,7 @@ const ENCARGADA_SIN_VER_TODOS: PerfilUsuario = {
   }),
 };
 
-function crearFactura(cambios: Partial<FacturaPorCobrar> = {}): FacturaPorCobrar {
+function crearFactura(cambios: Partial<FacturaPorCobrarListada> = {}): FacturaPorCobrarListada {
   return {
     numero: 31,
     fecha: '2026-11-10T15:30:00.000Z',
@@ -68,11 +68,12 @@ function crearFactura(cambios: Partial<FacturaPorCobrar> = {}): FacturaPorCobrar
     pedido: { numero: 57 },
     pagosPendientes: 25000.5,
     disponible: 54999.5,
+    totalAbonado: 20000,
     ...cambios,
   };
 }
 
-function resumenDe(facturas: FacturaPorCobrar[]) {
+function resumenDe(facturas: FacturaPorCobrarListada[]) {
   return {
     totalPorCobrar: facturas.reduce(function (suma, factura) {
       return suma + factura.saldo;
@@ -81,7 +82,7 @@ function resumenDe(facturas: FacturaPorCobrar[]) {
   };
 }
 
-function crearPagina(facturas: FacturaPorCobrar[]): PaginaFacturasPorCobrar {
+function crearPagina(facturas: FacturaPorCobrarListada[]): PaginaFacturasPorCobrar {
   return {
     facturas,
     total: facturas.length,

@@ -1,5 +1,5 @@
 import type {
-  FacturaPorCobrar,
+  FacturaPorCobrarListada,
   FiltroFacturasPorCobrar,
   PaginaFacturasPorCobrar,
   ResumenFacturasPorCobrar,
@@ -27,7 +27,7 @@ const listarSimulado = vi.mocked(listarFacturasPorCobrar);
 const DISTRIBUIDOR = { id: 4, nombre: 'Distribuidor de prueba', rol: 'distribuidor' as const };
 const ETIQUETA = 'Buscar por cliente o teléfono';
 
-function crearFactura(numero: number, cliente: string): FacturaPorCobrar {
+function crearFactura(numero: number, cliente: string): FacturaPorCobrarListada {
   return {
     numero,
     fecha: '2026-11-10T15:30:00.000Z',
@@ -38,11 +38,12 @@ function crearFactura(numero: number, cliente: string): FacturaPorCobrar {
     pedido: { numero: numero + 100 },
     pagosPendientes: 0,
     disponible: 80000,
+    totalAbonado: 20000,
   };
 }
 
 function crearPagina(
-  facturas: FacturaPorCobrar[],
+  facturas: FacturaPorCobrarListada[],
   total: number,
   pagina: number,
   totalPaginas: number,

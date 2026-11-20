@@ -10,6 +10,7 @@ import type {
   EfectivoPendiente,
   EfectivoPendienteRepartidor,
   FacturaPorCobrar,
+  FacturaPorCobrarListada,
   FiltroFacturasPorCobrar,
   FiltroTransferenciasPendientes,
   PaginaFacturasPorCobrar,
@@ -37,6 +38,7 @@ import {
   type FacturaBloqueada,
   type FilaCobroFactura,
   type FilaEfectivoPendiente,
+  type FilaFacturaListada,
   type FilaFacturaPorCobrar,
   type FilaPagoEnRevision,
   type FilaDetalleCuadre,
@@ -278,16 +280,36 @@ export function aFacturaPorCobrar(fila: FilaFacturaPorCobrar): FacturaPorCobrar 
   };
 }
 
-export function aCobroFactura(fila: FilaCobroFactura): CobroFactura {
-  const pendientes = fila.pagos.filter(function (pago) {
+interface PagoConEstado {
+  monto: Prisma.Decimal;
+  confirmado: boolean;
+}
+
+function pagosPendientes<T extends PagoConEstado>(pagos: T[]): T[] {
+  return pagos.filter(function (pago) {
     return !pago.confirmado;
   });
-  const abonado = fila.pagos.reduce(function (suma, pago) {
-    return pago.confirmado ? suma.plus(pago.monto) : suma;
-  }, new Prisma.Decimal(0));
+}
+
+function sumarAbonado(pagos: PagoConEstado[]): number {
+  return pagos
+    .reduce(function (suma, pago) {
+      return pago.confirmado ? suma.plus(pago.monto) : suma;
+    }, new Prisma.Decimal(0))
+    .toNumber();
+}
+
+export function aFacturaListada(fila: FilaFacturaListada): FacturaPorCobrarListada {
   return {
-    ...aFacturaPorCobrar({ ...fila, pagos: pendientes }),
-    totalAbonado: abonado.toNumber(),
+    ...aFacturaPorCobrar({ ...fila, pagos: pagosPendientes(fila.pagos) }),
+    totalAbonado: sumarAbonado(fila.pagos),
+  };
+}
+
+export function aCobroFactura(fila: FilaCobroFactura): CobroFactura {
+  return {
+    ...aFacturaPorCobrar({ ...fila, pagos: pagosPendientes(fila.pagos) }),
+    totalAbonado: sumarAbonado(fila.pagos),
     pagos: fila.pagos.map(function (pago) {
       return {
         id: pago.id,
@@ -329,7 +351,7 @@ export class FinanzasService {
       clienteIds,
     });
     return {
-      facturas: resultado.filas.map(aFacturaPorCobrar),
+      facturas: resultado.filas.map(aFacturaListada),
       total: resultado.total,
       pagina,
       porPagina,
