@@ -98,7 +98,7 @@ export function RegistroCuadre({ grupo, alRegistrar, alFallar }: PropiedadesRegi
       aria-label={`Cuadre de ${nombre}`}
       onSubmit={revisar}
       noValidate
-      className="flex flex-col gap-4 rounded-md border border-borde bg-fondo p-3"
+      className="@container/cuadre flex flex-col gap-4 rounded-md border border-borde bg-fondo p-3"
     >
       <p className="text-cuerpo text-texto">
         Se incluirán {pagos} por un monto esperado de{' '}
@@ -131,7 +131,7 @@ export function RegistroCuadre({ grupo, alRegistrar, alFallar }: PropiedadesRegi
             facturas. No se puede deshacer.
           </p>
           <ErroresApi error={mutacion.isError ? mutacion.error : null} />
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 @xs/cuadre:grid-cols-2">
             <button
               type="button"
               disabled={ocupado}
@@ -154,7 +154,7 @@ export function RegistroCuadre({ grupo, alRegistrar, alFallar }: PropiedadesRegi
           </div>
         </div>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2 @xs/cuadre:grid-cols-2">
           <button type="submit" className={CLASES_BOTON_PRINCIPAL}>
             Continuar
           </button>
