@@ -178,7 +178,7 @@ describe('PaginaCobros: excepciones de pagos', function () {
   });
 
   describe('contenido', function () {
-    it('muestra factura, pedido, cliente, monto, medio, estado, quién recibió, custodia y apertura', async function () {
+    it('muestra factura, pedido, cliente, monto, medio, estado, quién recibió, custodia y apertura, sin acciones', async function () {
       renderizarComo(ENCARGADA, '/cobros/excepciones');
 
       const tarjeta = await screen.findByRole('listitem', {
@@ -197,7 +197,13 @@ describe('PaginaCobros: excepciones de pagos', function () {
         `Abierta${normalizar(formatearFechaHora('2026-11-18T15:30:00.000Z'))}`,
       );
       expect(screen.getByText('1 excepción')).toBeInTheDocument();
-      expect(within(tarjeta).queryByRole('button')).not.toBeInTheDocument();
+      expect(
+        within(tarjeta)
+          .getAllByRole('button')
+          .map(function (boton) {
+            return boton.getAttribute('aria-label');
+          }),
+      ).toEqual(['Ver detalle de la excepción #7']);
       expect(within(tarjeta).queryByRole('link')).not.toBeInTheDocument();
     });
 

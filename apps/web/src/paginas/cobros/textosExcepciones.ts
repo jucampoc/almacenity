@@ -3,6 +3,7 @@ import type {
   EstadoExcepcionPago,
   ExcepcionPago,
   ResultadoExcepcionPago,
+  TipoEventoExcepcionPago,
 } from '@almacenity/tipos';
 
 export const POR_PAGINA_EXCEPCIONES = 10;
@@ -33,3 +34,12 @@ export function describirCustodia(excepcion: Pick<ExcepcionPago, 'custodia' | 'c
 export function describirTotalExcepciones(total: number): string {
   return total === 1 ? '1 excepción' : `${total} excepciones`;
 }
+
+export const ETIQUETAS_EVENTO_EXCEPCION: Record<TipoEventoExcepcionPago, string> = {
+  abierta: 'Abierta',
+  recepcion_verificada: 'Recepción verificada',
+  entregado_a_bodega: 'Entregado a la bodega',
+  no_recibida: 'Marcada como no recibida',
+  registrado_por_error: 'Registrado por error',
+  devuelta: 'Devuelta al cliente',
+};

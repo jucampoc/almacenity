@@ -1,14 +1,16 @@
 import type { ExcepcionPago } from '@almacenity/tipos';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { clavesFinanzas, listarExcepcionesPago } from '../../api/finanzas';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
+import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import { DetalleExcepcionPago } from './DetalleExcepcionPago';
 import { ETIQUETAS_MEDIO } from './textos';
 import {
   describirCustodia,
@@ -38,7 +40,9 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 }
 
 function TarjetaExcepcion({ excepcion }: { excepcion: ExcepcionPago }) {
+  const [detalleAbierto, asignarDetalleAbierto] = useState(false);
   const abierta = excepcion.estado === 'abierta';
+  const idPanel = `detalle-excepcion-${excepcion.id}`;
   return (
     <li
       aria-label={`Excepción del pago de la factura #${excepcion.factura.numero}`}
@@ -68,6 +72,19 @@ function TarjetaExcepcion({ excepcion }: { excepcion: ExcepcionPago }) {
         <Dato etiqueta="Custodia" valor={describirCustodia(excepcion)} />
         <Dato etiqueta="Abierta" valor={formatearFechaHora(excepcion.abiertaEn)} />
       </dl>
+      <button
+        type="button"
+        aria-expanded={detalleAbierto}
+        aria-controls={detalleAbierto ? idPanel : undefined}
+        aria-label={`${detalleAbierto ? 'Ocultar' : 'Ver'} detalle de la excepción #${excepcion.id}`}
+        onClick={function () {
+          asignarDetalleAbierto(!detalleAbierto);
+        }}
+        className={`${CLASES_BOTON_SECUNDARIO} mt-auto w-full`}
+      >
+        {detalleAbierto ? 'Ocultar detalle' : 'Ver detalle'}
+      </button>
+      {detalleAbierto && <DetalleExcepcionPago id={excepcion.id} idPanel={idPanel} />}
     </li>
   );
 }
@@ -160,7 +177,7 @@ export function BandejaExcepcionesPago() {
         <ul
           aria-label="Excepciones de pagos"
           aria-busy={consulta.isFetching}
-          className="grid gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3"
+          className="grid items-start gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3"
         >
           {excepciones.map(function (excepcion) {
             return <TarjetaExcepcion key={excepcion.id} excepcion={excepcion} />;
