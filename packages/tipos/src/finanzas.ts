@@ -47,12 +47,17 @@ export interface FacturaCompletada {
   pedido: { numero: number };
 }
 
+export interface ResumenFacturasCompletadas {
+  totalAbonado: number;
+}
+
 export interface PaginaFacturasCompletadas {
   facturas: FacturaCompletada[];
   total: number;
   pagina: number;
   porPagina: number;
   totalPaginas: number;
+  resumen: ResumenFacturasCompletadas;
 }
 
 export interface ResumenFacturasPorCobrar {

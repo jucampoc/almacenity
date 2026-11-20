@@ -63,6 +63,12 @@ export type FilaFacturaCompletada = Prisma.FacturaGetPayload<{
   abonado: Prisma.Decimal;
 };
 
+export interface ResultadoFacturasCompletadas {
+  filas: FilaFacturaCompletada[];
+  total: number;
+  abonado: Prisma.Decimal;
+}
+
 export interface ConsultaFacturasCompletadas {
   distribuidorId: number | null;
   clienteIds: number[] | null;
@@ -387,7 +393,7 @@ export class FinanzasRepository {
 
   listarFacturasCompletadas(
     consulta: ConsultaFacturasCompletadas,
-  ): Promise<[FilaFacturaCompletada[], number]> {
+  ): Promise<ResultadoFacturasCompletadas> {
     const where: Prisma.FacturaWhereInput = {
       estado: EstadoFactura.pagada,
       saldo: 0,
@@ -423,13 +429,21 @@ export class FinanzasRepository {
                 _sum: { monto: true },
               });
         const total = await tx.factura.count({ where });
+        const abonado = await tx.pago.aggregate({
+          where: { confirmado: true, factura: where },
+          _sum: { monto: true },
+        });
         const filas = facturas.map(function (factura) {
           const suma = sumas.find(function (fila) {
             return fila.facturaId === factura.id;
           });
           return { ...factura, abonado: suma?._sum.monto ?? new Prisma.Decimal(0) };
         });
-        return [filas, total] as [FilaFacturaCompletada[], number];
+        return {
+          filas,
+          total,
+          abonado: abonado._sum.monto ?? new Prisma.Decimal(0),
+        };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );

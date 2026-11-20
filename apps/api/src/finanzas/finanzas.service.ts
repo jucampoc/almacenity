@@ -403,18 +403,19 @@ export class FinanzasService {
   ): Promise<PaginaFacturasCompletadas> {
     const pagina = filtro.pagina ?? 1;
     const porPagina = filtro.porPagina ?? POR_PAGINA_FACTURAS_POR_COBRAR;
-    const [filas, total] = await this.repositorio.listarFacturasCompletadas({
+    const resultado = await this.repositorio.listarFacturasCompletadas({
       distribuidorId: tienePermiso(permisos, PERMISO_VER_TODOS_COBROS) ? null : usuarioId,
       clienteIds: await this.clientesBuscados(filtro.busqueda),
       saltar: (pagina - 1) * porPagina,
       tomar: porPagina,
     });
     return {
-      facturas: filas.map(aFacturaCompletada),
-      total,
+      facturas: resultado.filas.map(aFacturaCompletada),
+      total: resultado.total,
       pagina,
       porPagina,
-      totalPaginas: Math.ceil(total / porPagina),
+      totalPaginas: Math.ceil(resultado.total / porPagina),
+      resumen: { totalAbonado: resultado.abonado.toNumber() },
     };
   }
 

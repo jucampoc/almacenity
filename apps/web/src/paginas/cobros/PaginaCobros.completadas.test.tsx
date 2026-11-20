@@ -70,7 +70,10 @@ function paginaCompletadas(
   totalPaginas = 1,
   total = facturas.length,
 ): PaginaFacturasCompletadas {
-  return { facturas, total, pagina, porPagina: 20, totalPaginas };
+  const totalAbonado = facturas.reduce(function (suma, factura) {
+    return suma + factura.totalAbonado;
+  }, 0);
+  return { facturas, total, pagina, porPagina: 20, totalPaginas, resumen: { totalAbonado } };
 }
 
 function normalizar(texto: string | null): string {

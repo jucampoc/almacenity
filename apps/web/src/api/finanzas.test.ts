@@ -284,6 +284,7 @@ describe('api de finanzas', function () {
       pagina: 1,
       porPagina: 20,
       totalPaginas: 1,
+      resumen: { totalAbonado: 1000 },
     };
 
     it('consulta su ruta con GET y devuelve la página intacta', async function () {

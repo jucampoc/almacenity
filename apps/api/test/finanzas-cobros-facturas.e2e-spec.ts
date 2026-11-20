@@ -752,9 +752,11 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
         'facturas',
         'pagina',
         'porPagina',
+        'resumen',
         'total',
         'totalPaginas',
       ]);
+      expect(cuerpo.resumen).toEqual({ totalAbonado: 1000 });
       expect(cuerpo.facturas).toEqual([
         {
           numero: pagada.numero,
@@ -832,6 +834,94 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
       expect(paginaDos).toMatchObject({ total: 3, pagina: 2, porPagina: 2, totalPaginas: 2 });
       await consultarCompletadas(repartidor.token, `?busqueda=${'a'.repeat(101)}`).expect(400);
       await consultarCompletadas(repartidor.token, '?porPagina=51').expect(400);
+    });
+
+    it('el resumen suma con decimales exactos los pagos confirmados de todas las páginas', async function () {
+      const pagadas = [
+        await crearPagada({
+          total: '0.30',
+          pagos: [
+            { monto: '0.10', confirmado: true },
+            { monto: '0.20', confirmado: true },
+          ],
+        }),
+        await crearPagada({ total: '0.05', pagos: [{ monto: '0.05', confirmado: true }] }),
+        await crearPagada({
+          total: '12345.62',
+          pagos: [{ monto: '12345.62', confirmado: true }],
+        }),
+      ];
+      await crearFactura({
+        repartidorId: repartidor.id,
+        total: 1000,
+        saldo: 500,
+        pagos: [{ monto: 500, confirmado: true }],
+      });
+      await crearFactura({
+        repartidorId: repartidor.id,
+        total: 700,
+        saldo: 0,
+        estadoFactura: 'anulada',
+        pagos: [{ monto: 700, confirmado: true }],
+      });
+
+      for (const numero of [1, 2, 3, 4]) {
+        const resultado = await completadas(repartidor.token, `?porPagina=1&pagina=${numero}`);
+        expect(resultado.total).toBe(pagadas.length);
+        expect(resultado.resumen).toEqual({ totalAbonado: 12345.97 });
+        expect(resultado.facturas).toHaveLength(numero <= 3 ? 1 : 0);
+      }
+    });
+
+    it('el resumen respeta la búsqueda y el alcance por permisos, y vale 0 sin coincidencias', async function () {
+      const otro = await crearUsuarioPrueba('200', 'distribuidor');
+      const zuniga = await crearCliente('Ferretería Zuniga Resumen', '3333');
+      const ortiz = await crearCliente('Tienda Ortiz Resumen', '4444');
+      await crearPagada({
+        clienteId: zuniga.id,
+        total: '10.01',
+        pagos: [{ monto: '10.01', confirmado: true }],
+      });
+      await crearPagada({
+        clienteId: zuniga.id,
+        repartidorId: otro.id,
+        total: '20.02',
+        pagos: [{ monto: '20.02', confirmado: true }],
+      });
+      await crearPagada({
+        clienteId: ortiz.id,
+        total: '40.04',
+        pagos: [{ monto: '40.04', confirmado: true }],
+      });
+
+      const propia = await completadas(repartidor.token, '?busqueda=zuniga%20resumen');
+      expect(propia.total).toBe(1);
+      expect(propia.resumen).toEqual({ totalAbonado: 10.01 });
+      const global = await completadas(tokenEncargada, '?busqueda=zuniga%20resumen');
+      expect(global.total).toBe(2);
+      expect(global.resumen).toEqual({ totalAbonado: 30.03 });
+      const porTelefono = await completadas(
+        tokenEncargada,
+        `?busqueda=${encodeURIComponent('052 4444')}`,
+      );
+      expect(porTelefono.resumen).toEqual({ totalAbonado: 40.04 });
+      expect(await completadas(otro.token)).toMatchObject({
+        total: 1,
+        resumen: { totalAbonado: 20.02 },
+      });
+
+      expect(
+        await completadas(tokenEncargada, '?busqueda=sin%20coincidencias%20aqui'),
+      ).toMatchObject({ facturas: [], total: 0, resumen: { totalAbonado: 0 } });
+      const sinCompletadas = await crearUsuarioPrueba('400', 'distribuidor');
+      expect(await completadas(sinCompletadas.token)).toEqual({
+        facturas: [],
+        total: 0,
+        pagina: 1,
+        porPagina: 20,
+        totalPaginas: 0,
+        resumen: { totalAbonado: 0 },
+      });
     });
   });
 
