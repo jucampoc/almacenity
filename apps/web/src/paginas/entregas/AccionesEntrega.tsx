@@ -1,11 +1,10 @@
 import type { PedidoEntrega } from '@almacenity/tipos';
-import { useMutation } from '@tanstack/react-query';
 import { CircleCheck, Truck } from 'lucide-react';
-import { useRef, useState } from 'react';
 import { entregarPedido, iniciarEntrega } from '../../api/ventas';
 import { DeslizarParaConfirmar } from '../../componentes/DeslizarParaConfirmar';
 import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
+import { useEnvioDeslizable } from '../../utilidades/useEnvioDeslizable';
 
 export type AccionEntrega = 'iniciar' | 'entregar';
 
@@ -35,39 +34,21 @@ interface PropiedadesAcciones {
 }
 
 export function AccionesEntrega({ pedido, alCompletar, alFallar }: PropiedadesAcciones) {
-  const [intentos, asignarIntentos] = useState(0);
-  const enviando = useRef(false);
   const accion = accionDisponible(pedido);
-  const mutacion = useMutation({
-    mutationFn: function (elegida: AccionEntrega) {
+  const { mutacion, ejecutar, intentos } = useEnvioDeslizable({
+    enviar: function (elegida: AccionEntrega) {
       return LLAMADAS[elegida](pedido.numero);
     },
-    onSuccess: function (actualizado, elegida) {
+    alCompletar: function (actualizado, elegida) {
       alCompletar(elegida, actualizado);
     },
-    onError: function (error, elegida) {
-      if (elegida === 'entregar') {
-        asignarIntentos(function (anteriores) {
-          return anteriores + 1;
-        });
-      }
+    alFallar: function (error, elegida) {
       alFallar(elegida, pedido.numero, error);
-    },
-    onSettled: function () {
-      enviando.current = false;
     },
   });
 
   if (accion === null) {
     return null;
-  }
-
-  function ejecutar(elegida: AccionEntrega) {
-    if (enviando.current) {
-      return;
-    }
-    enviando.current = true;
-    mutacion.mutate(elegida);
   }
 
   const textos = TEXTOS[accion];
