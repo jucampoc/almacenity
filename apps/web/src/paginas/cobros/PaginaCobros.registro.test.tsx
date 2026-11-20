@@ -102,8 +102,24 @@ function crearCobro(cambios: Partial<CobroFactura> = {}): CobroFactura {
   };
 }
 
+function resumenDe(facturas: FacturaPorCobrar[]) {
+  return {
+    totalPorCobrar: facturas.reduce(function (suma, factura) {
+      return suma + factura.saldo;
+    }, 0),
+    antiguedadPromedioDias: facturas.length === 0 ? null : 3,
+  };
+}
+
 function crearPagina(facturas: FacturaPorCobrar[]): PaginaFacturasPorCobrar {
-  return { facturas, total: facturas.length, pagina: 1, porPagina: 20, totalPaginas: 1 };
+  return {
+    facturas,
+    total: facturas.length,
+    pagina: 1,
+    porPagina: 20,
+    totalPaginas: 1,
+    resumen: resumenDe(facturas),
+  };
 }
 
 function respuesta(solicitud: SolicitudRegistrarPago): RespuestaRegistrarPago {

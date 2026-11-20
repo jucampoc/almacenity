@@ -30,12 +30,18 @@ export interface FiltroFacturasPorCobrar {
   porPagina?: number;
 }
 
+export interface ResumenFacturasPorCobrar {
+  totalPorCobrar: number;
+  antiguedadPromedioDias: number | null;
+}
+
 export interface PaginaFacturasPorCobrar {
   facturas: FacturaPorCobrar[];
   total: number;
   pagina: number;
   porPagina: number;
   totalPaginas: number;
+  resumen: ResumenFacturasPorCobrar;
 }
 
 export const MEDIOS_PAGO = ['efectivo', 'transferencia'] as const;

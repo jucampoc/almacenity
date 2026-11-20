@@ -39,6 +39,15 @@ function crearFactura(cambios: Partial<FacturaPorCobrar> = {}): FacturaPorCobrar
   };
 }
 
+function resumenDe(facturas: FacturaPorCobrar[]) {
+  return {
+    totalPorCobrar: facturas.reduce(function (suma, factura) {
+      return suma + factura.saldo;
+    }, 0),
+    antiguedadPromedioDias: facturas.length === 0 ? null : 3,
+  };
+}
+
 function crearPagina(
   facturas: FacturaPorCobrar[],
   cambios: Partial<PaginaFacturasPorCobrar> = {},
@@ -49,6 +58,7 @@ function crearPagina(
     pagina: 1,
     porPagina: 20,
     totalPaginas: 1,
+    resumen: resumenDe(facturas),
     ...cambios,
   };
 }

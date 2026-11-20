@@ -109,7 +109,11 @@ describe('PaginaCobros: vistas y submenú', function () {
     ]) {
       simulado.mockReset();
     }
-    facturas.mockResolvedValue({ facturas: [], ...PAGINA_VACIA });
+    facturas.mockResolvedValue({
+      facturas: [],
+      ...PAGINA_VACIA,
+      resumen: { totalPorCobrar: 0, antiguedadPromedioDias: null },
+    });
     transferencias.mockResolvedValue({ transferencias: [], ...PAGINA_VACIA });
     transferenciasRevision.mockResolvedValue({ pagos: [] });
     efectivo.mockResolvedValue({ repartidores: [] });

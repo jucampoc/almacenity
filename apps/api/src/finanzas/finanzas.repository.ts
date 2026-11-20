@@ -7,6 +7,7 @@ import {
   type MedioPago,
   Prisma,
 } from '../generated/prisma/client';
+import { ZONA_HORARIA } from '../comun/fechas/zona-horaria';
 import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -64,6 +65,14 @@ export interface ConsultaFacturasPorCobrar {
   distribuidorId: number | null;
   saltar: number;
   tomar: number;
+  fechaCorte: string;
+}
+
+export interface ResultadoFacturasPorCobrar {
+  filas: FilaFacturaPorCobrar[];
+  total: number;
+  saldo: Prisma.Decimal;
+  antiguedadPromedio: Prisma.Decimal | null;
 }
 
 const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
@@ -252,9 +261,9 @@ export interface ConsultaPaginada {
 export class FinanzasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  listarFacturasPorCobrar(
+  async listarFacturasPorCobrar(
     consulta: ConsultaFacturasPorCobrar,
-  ): Promise<[FilaFacturaPorCobrar[], number]> {
+  ): Promise<ResultadoFacturasPorCobrar> {
     const where: Prisma.FacturaWhereInput = {
       estado: { not: EstadoFactura.anulada },
       saldo: { gt: 0 },
@@ -263,7 +272,7 @@ export class FinanzasRepository {
         ...(consulta.distribuidorId === null ? {} : { distribuidorId: consulta.distribuidorId }),
       },
     };
-    return this.prisma.$transaction([
+    const [filas, agregado, antiguedad] = await this.prisma.$transaction([
       this.prisma.factura.findMany({
         where,
         select: SELECCION_FACTURA_POR_COBRAR,
@@ -271,8 +280,25 @@ export class FinanzasRepository {
         skip: consulta.saltar,
         take: consulta.tomar,
       }),
-      this.prisma.factura.count({ where }),
+      this.prisma.factura.aggregate({ where, _count: { _all: true }, _sum: { saldo: true } }),
+      this.prisma.$queryRaw<{ promedio: Prisma.Decimal | null }[]>`
+        SELECT avg(${consulta.fechaCorte}::date - (f.fecha AT TIME ZONE ${ZONA_HORARIA})::date)
+                 AS promedio
+        FROM facturas f
+        JOIN pedidos p ON p.id = f.pedido_id
+        WHERE f.estado <> 'anulada'
+          AND f.saldo > 0
+          AND p.estado = 'entregado'
+          AND (${consulta.distribuidorId}::int IS NULL
+               OR p.distribuidor_id = ${consulta.distribuidorId}::int)`,
     ]);
+    const promedio = antiguedad[0]?.promedio ?? null;
+    return {
+      filas,
+      total: agregado._count._all,
+      saldo: agregado._sum.saldo ?? new Prisma.Decimal(0),
+      antiguedadPromedio: promedio === null ? null : new Prisma.Decimal(promedio),
+    };
   }
 
   listarTransferenciasPendientes(

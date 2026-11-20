@@ -108,6 +108,7 @@ describe('PaginaCobros: excepciones de pagos', function () {
       pagina: 1,
       porPagina: 20,
       totalPaginas: 0,
+      resumen: { totalPorCobrar: 0, antiguedadPromedioDias: null },
     });
   });
 

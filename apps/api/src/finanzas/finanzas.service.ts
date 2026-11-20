@@ -25,6 +25,7 @@ import type {
   SolicitudRegistrarPago,
   TransferenciaPendiente,
 } from '@almacenity/tipos';
+import { fechaEnZona } from '../comun/fechas/zona-horaria';
 import { tienePermiso } from '../comun/permisos/permisos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { rangoFechas } from '../inventario/movimientos/historial';
@@ -311,17 +312,25 @@ export class FinanzasService {
   ): Promise<PaginaFacturasPorCobrar> {
     const pagina = filtro.pagina ?? 1;
     const porPagina = filtro.porPagina ?? POR_PAGINA_FACTURAS_POR_COBRAR;
-    const [filas, total] = await this.repositorio.listarFacturasPorCobrar({
+    const resultado = await this.repositorio.listarFacturasPorCobrar({
       distribuidorId: tienePermiso(permisos, PERMISO_VER_TODOS_COBROS) ? null : usuarioId,
       saltar: (pagina - 1) * porPagina,
       tomar: porPagina,
+      fechaCorte: fechaEnZona(new Date()),
     });
     return {
-      facturas: filas.map(aFacturaPorCobrar),
-      total,
+      facturas: resultado.filas.map(aFacturaPorCobrar),
+      total: resultado.total,
       pagina,
       porPagina,
-      totalPaginas: Math.ceil(total / porPagina),
+      totalPaginas: Math.ceil(resultado.total / porPagina),
+      resumen: {
+        totalPorCobrar: resultado.saldo.toNumber(),
+        antiguedadPromedioDias:
+          resultado.antiguedadPromedio === null
+            ? null
+            : resultado.antiguedadPromedio.toDecimalPlaces(1).toNumber(),
+      },
     };
   }
 

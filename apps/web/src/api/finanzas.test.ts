@@ -51,6 +51,7 @@ const PAGINA: PaginaFacturasPorCobrar = {
   pagina: 1,
   porPagina: 20,
   totalPaginas: 1,
+  resumen: { totalPorCobrar: 80000, antiguedadPromedioDias: 8.5 },
 };
 
 const RESPUESTA_PAGO: RespuestaRegistrarPago = {

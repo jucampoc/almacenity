@@ -13,7 +13,9 @@ import type {
   Rol,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { Prisma } from './../src/generated/prisma/client';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
+import { fechaEnZona, inicioDelDia, sumarDias } from './../src/comun/fechas/zona-horaria';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { buscarClaves, clavesConCosto } from './detector-claves';
@@ -393,6 +395,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
         pagina: 1,
         porPagina: 20,
         totalPaginas: 0,
+        resumen: { totalPorCobrar: 0, antiguedadPromedioDias: null },
       });
     });
   });
@@ -472,6 +475,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
         'facturas',
         'pagina',
         'porPagina',
+        'resumen',
         'total',
         'totalPaginas',
       ]);
@@ -497,6 +501,160 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
           /telefono|direccion|precio|estado|id$|pagos$|recibido|confirmado/i,
         ),
       ).toEqual(['.facturas[0].cliente.id']);
+    });
+  });
+
+  describe('resumen', function () {
+    function haceDias(dias: number, hora = '12:00') {
+      const dia = sumarDias(fechaEnZona(new Date()), -dias);
+      const [horas, minutos] = hora.split(':').map(Number);
+      return new Date(inicioDelDia(dia).getTime() + (horas * 60 + minutos) * 60_000);
+    }
+
+    async function consultarConFecha(token: string, consulta = '') {
+      const antes = fechaEnZona(new Date());
+      const resultado = await pagina(token, consulta);
+      const despues = fechaEnZona(new Date());
+      return { resultado, cortes: [antes, despues] };
+    }
+
+    function promedioEsperado(fechas: Date[], corte: string) {
+      if (fechas.length === 0) {
+        return null;
+      }
+      const corteUtc = Date.parse(`${corte}T00:00:00.000Z`);
+      const suma = fechas.reduce(function (acumulado, fecha) {
+        return (
+          acumulado +
+          Math.round((corteUtc - Date.parse(`${fechaEnZona(fecha)}T00:00:00.000Z`)) / 86_400_000)
+        );
+      }, 0);
+      return Math.round((suma / fechas.length) * 10) / 10;
+    }
+
+    async function facturasGlobales() {
+      return prisma.factura.findMany({
+        where: {
+          estado: { not: 'anulada' },
+          saldo: { gt: 0 },
+          pedido: { estado: 'entregado' },
+        },
+        select: { fecha: true, saldo: true },
+      });
+    }
+
+    it('una lista vacía tiene total por cobrar 0 y antigüedad nula', async function () {
+      await crearFactura({ repartidorId: repartidor.id, saldo: 0, estadoFactura: 'pagada' });
+
+      const resultado = await pagina();
+
+      expect(resultado.total).toBe(0);
+      expect(resultado.resumen).toEqual({ totalPorCobrar: 0, antiguedadPromedioDias: null });
+    });
+
+    it('resume todas las páginas del repartidor con el saldo guardado y la antigüedad en días de Bogotá', async function () {
+      const otro = await crearUsuarioPrueba('200', 'distribuidor');
+      await crearFactura({
+        repartidorId: repartidor.id,
+        total: '100.10',
+        saldo: '0.10',
+        fecha: haceDias(10),
+        pagos: [{ monto: '0.05', confirmado: false }],
+      });
+      await crearFactura({ repartidorId: repartidor.id, saldo: '0.20', fecha: haceDias(3) });
+      await crearFactura({
+        repartidorId: repartidor.id,
+        total: '20000',
+        saldo: '12345.67',
+        fecha: haceDias(1, '23:30'),
+        pagos: [{ monto: '12345.67', confirmado: false }],
+      });
+      await crearFactura({ repartidorId: otro.id, saldo: 999, fecha: haceDias(40) });
+      await crearFactura({
+        repartidorId: repartidor.id,
+        estadoFactura: 'anulada',
+        fecha: haceDias(50),
+      });
+      await crearFactura({
+        repartidorId: repartidor.id,
+        estadoFactura: 'pagada',
+        saldo: 0,
+        fecha: haceDias(60),
+      });
+      await crearFactura({
+        repartidorId: repartidor.id,
+        estadoPedido: 'en_reparto',
+        fecha: haceDias(70),
+      });
+
+      const paginas = [];
+      for (const numero of [1, 2, 3, 4]) {
+        paginas.push(await consultarConFecha(repartidor.token, `?pagina=${numero}&porPagina=1`));
+      }
+
+      for (const { resultado, cortes } of paginas) {
+        expect(resultado.total).toBe(3);
+        expect(resultado.totalPaginas).toBe(3);
+        expect(resultado.resumen.totalPorCobrar).toBe(12345.97);
+        expect(
+          cortes.map(function (corte) {
+            return promedioEsperado([haceDias(10), haceDias(3), haceDias(1, '23:30')], corte);
+          }),
+        ).toContain(resultado.resumen.antiguedadPromedioDias);
+      }
+      expect(paginas[0].resultado.resumen.antiguedadPromedioDias).toBe(4.7);
+      expect(
+        paginas.map(function ({ resultado }) {
+          return resultado.facturas.length;
+        }),
+      ).toEqual([1, 1, 1, 0]);
+    });
+
+    it('la factura de anoche en Bogotá cuenta un día aunque en UTC sea hoy', async function () {
+      const fecha = haceDias(1, '23:30');
+      await crearFactura({ repartidorId: repartidor.id, fecha });
+
+      const { resultado, cortes } = await consultarConFecha(repartidor.token);
+
+      expect(fechaEnZona(fecha)).not.toBe(fecha.toISOString().slice(0, 10));
+      expect(
+        cortes.map(function (corte) {
+          return promedioEsperado([fecha], corte);
+        }),
+      ).toContain(resultado.resumen.antiguedadPromedioDias);
+      expect(resultado.resumen.antiguedadPromedioDias).toBe(1);
+    });
+
+    it('la vista global resume todas las facturas por cobrar de todos los repartidores', async function () {
+      const otro = await crearUsuarioPrueba('200', 'distribuidor');
+      await crearFactura({ repartidorId: repartidor.id, saldo: '0.10', fecha: haceDias(5) });
+      await crearFactura({ repartidorId: otro.id, saldo: '0.20', fecha: haceDias(2) });
+      await crearFactura({ repartidorId: null, saldo: '7.07', fecha: haceDias(9) });
+
+      for (const token of [tokenDueno, tokenEncargada]) {
+        const filas = await facturasGlobales();
+        const { resultado, cortes } = await consultarConFecha(token, '?porPagina=1');
+        const esperado = filas.reduce(function (suma, fila) {
+          return suma.plus(fila.saldo);
+        }, new Prisma.Decimal(0));
+
+        expect(resultado.total).toBe(filas.length);
+        expect(resultado.facturas).toHaveLength(1);
+        expect(resultado.resumen.totalPorCobrar).toBe(esperado.toNumber());
+        expect(
+          cortes.map(function (corte) {
+            return promedioEsperado(
+              filas.map(function (fila) {
+                return fila.fecha;
+              }),
+              corte,
+            );
+          }),
+        ).toContain(resultado.resumen.antiguedadPromedioDias);
+      }
+      const propio = await pagina(repartidor.token);
+      expect(propio.total).toBe(1);
+      expect(propio.resumen.totalPorCobrar).toBe(0.1);
     });
   });
 
