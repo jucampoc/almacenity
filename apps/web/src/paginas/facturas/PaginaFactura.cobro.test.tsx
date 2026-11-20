@@ -1,4 +1,5 @@
 import type {
+  CobroFactura,
   DetalleFacturaInterna,
   FacturaPorCobrar,
   PerfilUsuario,
@@ -79,6 +80,10 @@ function crearCobro(cambios: Partial<FacturaPorCobrar> = {}): FacturaPorCobrar {
   };
 }
 
+function crearCobroFactura(cambios: Partial<FacturaPorCobrar> = {}): CobroFactura {
+  return { ...crearCobro(cambios), totalAbonado: 23800, pagos: [] };
+}
+
 function respuesta(
   medio: 'efectivo' | 'transferencia',
   monto: number,
@@ -114,7 +119,7 @@ describe('PaginaFactura: registrar cobros', function () {
     obtenerSimulado.mockReset();
     obtenerSimulado.mockResolvedValue(crearDetalle());
     cobroSimulado.mockReset();
-    cobroSimulado.mockResolvedValue(crearCobro());
+    cobroSimulado.mockResolvedValue(crearCobroFactura());
     registrarSimulado.mockReset();
   });
 
@@ -175,7 +180,7 @@ describe('PaginaFactura: registrar cobros', function () {
 
     it('sin saldo o con los pendientes cubriéndolo explica por qué no se puede cobrar', async function () {
       cobroSimulado.mockResolvedValueOnce(
-        crearCobro({ saldo: 0, pagosPendientes: 0, disponible: 0 }),
+        crearCobroFactura({ saldo: 0, pagosPendientes: 0, disponible: 0 }),
       );
       renderizarComo(ENCARGADA, '/facturas/8');
 
@@ -223,7 +228,9 @@ describe('PaginaFactura: registrar cobros', function () {
       const invalidar = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
       const despues = respuesta('efectivo', 12000, { pagosPendientes: 22000, disponible: 18000 });
       registrarSimulado.mockResolvedValue(despues);
-      cobroSimulado.mockResolvedValueOnce(crearCobro()).mockResolvedValue(despues.factura);
+      cobroSimulado
+        .mockResolvedValueOnce(crearCobroFactura())
+        .mockResolvedValue(crearCobroFactura(despues.factura));
       renderizarComo(DUENO, '/facturas/8');
       const formulario = await abrirFormulario(usuario);
       expect(screen.getByLabelText('Monto cobrado')).toHaveValue('30.000');
@@ -255,7 +262,9 @@ describe('PaginaFactura: registrar cobros', function () {
       const invalidar = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
       const despues = respuesta('transferencia', 30000, { pagosPendientes: 40000, disponible: 0 });
       registrarSimulado.mockResolvedValue(despues);
-      cobroSimulado.mockResolvedValueOnce(crearCobro()).mockResolvedValue(despues.factura);
+      cobroSimulado
+        .mockResolvedValueOnce(crearCobroFactura())
+        .mockResolvedValue(crearCobroFactura(despues.factura));
       renderizarComo(ENCARGADA, '/facturas/8');
       const formulario = await abrirFormulario(usuario);
 
@@ -287,7 +296,7 @@ describe('PaginaFactura: registrar cobros', function () {
         respuesta('efectivo', 5000, { pagosPendientes: 15000, disponible: 25000 }),
       );
       cobroSimulado
-        .mockResolvedValueOnce(crearCobro())
+        .mockResolvedValueOnce(crearCobroFactura())
         .mockReturnValue(new Promise(function () {}));
       renderizarComo(ENCARGADA, '/facturas/8');
       const formulario = await abrirFormulario(usuario);

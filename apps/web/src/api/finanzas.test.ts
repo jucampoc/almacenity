@@ -1,4 +1,5 @@
 import type {
+  CobroFactura,
   CuadreRegistrado,
   DetalleCuadre,
   DetalleExcepcionPago,
@@ -24,6 +25,7 @@ import {
   listarRepartidoresConCuadres,
   listarTransferenciasEnRevision,
   listarTransferenciasPendientes,
+  obtenerCobroFactura,
   obtenerCuadre,
   obtenerEfectivoPendiente,
   obtenerExcepcionPago,
@@ -60,6 +62,37 @@ const RESPUESTA_PAGO: RespuestaRegistrarPago = {
     fecha: '2026-11-18T16:00:00.000Z',
   },
   factura: FACTURA,
+};
+
+const COBRO: CobroFactura = {
+  ...FACTURA,
+  totalAbonado: 19999.5,
+  pagos: [
+    {
+      id: 5,
+      monto: 12000.25,
+      medio: 'transferencia',
+      fecha: '2026-11-11T14:00:00.000Z',
+      estado: 'confirmado',
+      recibidoPor: { id: 1, nombre: 'Dueño' },
+    },
+    {
+      id: 6,
+      monto: 7999.25,
+      medio: 'efectivo',
+      fecha: '2026-11-12T14:00:00.000Z',
+      estado: 'cuadrado',
+      recibidoPor: { id: 7, nombre: 'Repartidor Uno' },
+    },
+    {
+      id: 8,
+      monto: 25000.5,
+      medio: 'efectivo',
+      fecha: '2026-11-12T14:00:00.000Z',
+      estado: 'pendiente',
+      recibidoPor: { id: 7, nombre: 'Repartidor Uno' },
+    },
+  ],
 };
 
 const CLAVE = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
@@ -191,6 +224,50 @@ describe('api de finanzas', function () {
 
       expect(error).toBeInstanceOf(ErrorApi);
       expect(error).toMatchObject({ estado, mensajes: [mensaje] });
+    });
+  });
+
+  describe('obtenerCobroFactura', function () {
+    it('consulta el cobro y devuelve intactos el total abonado y el historial', async function () {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(COBRO));
+
+      const resultado = await obtenerCobroFactura(31);
+
+      expect(llamada().url).toBe('/api/finanzas/facturas/31/cobro');
+      expect(llamada().opciones.method ?? 'GET').toBe('GET');
+      expect(llamada().opciones.body).toBeUndefined();
+      expect(resultado).toEqual(COBRO);
+      expect(resultado.totalAbonado).toBe(19999.5);
+      expect(resultado.pagos).toEqual(COBRO.pagos);
+    });
+
+    it.each([
+      [404, 'La factura no existe o está anulada'],
+      [404, 'La factura no existe o no está entre tus cobros'],
+      [403, 'No tienes permiso para realizar esta acción'],
+      [400, 'El número de factura debe ser un número entero'],
+    ])('propaga el error %s "%s" con sus datos', async function (estado, mensaje) {
+      const cuerpo = { statusCode: estado, message: estado === 400 ? [mensaje] : mensaje };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
+
+      const error = await obtenerCobroFactura(31).catch(function (fallo: unknown) {
+        return fallo;
+      });
+
+      expect(error).toBeInstanceOf(ErrorApi);
+      expect(error).toMatchObject({ estado, mensajes: [mensaje], datos: cuerpo });
+    });
+
+    it('sin conexión propaga el fallo de red, que se muestra con el mensaje de conexión', async function () {
+      const fallo = new TypeError('Failed to fetch');
+      fetchSimulado.mockRejectedValueOnce(fallo);
+
+      const error = await obtenerCobroFactura(31).catch(function (rechazo: unknown) {
+        return rechazo;
+      });
+
+      expect(error).toBe(fallo);
+      expect(mensajesDeError(error)).toEqual([MENSAJE_SIN_CONEXION]);
     });
   });
 

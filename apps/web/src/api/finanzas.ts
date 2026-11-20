@@ -1,9 +1,9 @@
 import type {
+  CobroFactura,
   CuadreRegistrado,
   DetalleCuadre,
   DetalleExcepcionPago,
   EfectivoPendiente,
-  FacturaPorCobrar,
   FiltroCuadres,
   FiltroExcepcionesPago,
   FiltroFacturasPorCobrar,
@@ -79,8 +79,8 @@ export function listarFacturasPorCobrar(
   );
 }
 
-export function obtenerCobroFactura(numeroFactura: number): Promise<FacturaPorCobrar> {
-  return solicitar<FacturaPorCobrar>(`${RUTA_FACTURAS}/${numeroFactura}/cobro`);
+export function obtenerCobroFactura(numeroFactura: number): Promise<CobroFactura> {
+  return solicitar<CobroFactura>(`${RUTA_FACTURAS}/${numeroFactura}/cobro`);
 }
 
 export function registrarPago(
