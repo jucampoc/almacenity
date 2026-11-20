@@ -471,6 +471,7 @@ model Pago {
   confirmadoPorId   Int?      @map("confirmado_por")
   cuadreId          Int?      @map("cuadre_id")
   claveIdempotencia String?   @unique @map("clave_idempotencia")
+  nota              String?
   origen            Origen    @default(persona)
   fecha             DateTime  @default(now()) @db.Timestamptz(3)
   creadoEn          DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)

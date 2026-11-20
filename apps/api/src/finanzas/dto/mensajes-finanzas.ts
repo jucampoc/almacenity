@@ -6,6 +6,8 @@ export const MENSAJES_PAGO = {
   medioValido: 'El medio de pago debe ser efectivo o transferencia',
   claveObligatoria: 'La clave de idempotencia es obligatoria',
   claveFormato: 'La clave de idempotencia debe ser un UUID v4',
+  notaTexto: 'La nota debe ser un texto',
+  notaLongitud: 'La nota no puede tener más de 500 caracteres',
 };
 
 export const MENSAJES_CUADRE = {

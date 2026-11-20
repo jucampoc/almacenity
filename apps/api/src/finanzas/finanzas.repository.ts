@@ -51,6 +51,7 @@ const SELECCION_COBRO_FACTURA = {
       confirmado: true,
       cuadreId: true,
       recibidoPor: { select: { id: true, nombre: true } },
+      nota: true,
     },
   },
 } satisfies Prisma.FacturaSelect;
@@ -78,6 +79,7 @@ export interface DatosPago {
   medio: MedioPago;
   recibidoPorId: number;
   claveIdempotencia: string;
+  nota: string | null;
 }
 
 const SELECCION_PAGO = {
@@ -94,6 +96,7 @@ const SELECCION_PAGO_EXISTENTE = {
   ...SELECCION_PAGO,
   facturaId: true,
   recibidoPorId: true,
+  nota: true,
   factura: { select: { numero: true } },
 } satisfies Prisma.PagoSelect;
 

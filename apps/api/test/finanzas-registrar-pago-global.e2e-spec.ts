@@ -482,6 +482,171 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
     });
   });
 
+  describe('nota del pago', function () {
+    async function historial(numero: number) {
+      const respuesta = await como(
+        dueno.token,
+        'get',
+        `/api/finanzas/facturas/${numero}/cobro`,
+      ).expect(200);
+      return (respuesta.body as CobroFactura).pagos;
+    }
+
+    it('sin nota guarda null y el historial la muestra como null', async function () {
+      const factura = await crearFactura();
+
+      await registrar(factura.numero, { monto: 1000, medio: 'efectivo' }, encargada.token).expect(
+        201,
+      );
+
+      const [pago] = await pagosDe(factura.id);
+      expect(pago.nota).toBeNull();
+      expect(await historial(factura.numero)).toEqual([
+        expect.objectContaining({ id: pago.id, nota: null }),
+      ]);
+    });
+
+    it('guarda la nota recortada en el pago y la muestra en el historial sin alterar el resto del pago', async function () {
+      const factura = await crearFactura({ total: 50000 });
+      const antes = new Date();
+
+      const respuesta = await registrar(
+        factura.numero,
+        { monto: 20000, medio: 'transferencia', nota: '  Consignó desde Bancolombia \n' },
+        encargada.token,
+      ).expect(201);
+
+      const [pago] = await pagosDe(factura.id);
+      expect(pago).toMatchObject({
+        nota: 'Consignó desde Bancolombia',
+        recibidoPorId: encargada.id,
+        confirmado: false,
+        confirmadoPorId: null,
+        cuadreId: null,
+      });
+      expect(pago.fecha.getTime()).toBeGreaterThanOrEqual(antes.getTime() - 1000);
+      expect(await saldoDe(factura.id)).toBe('50000');
+      expect((respuesta.body as RespuestaRegistrarPago).factura).toMatchObject({
+        saldo: 50000,
+        pagosPendientes: 20000,
+        disponible: 30000,
+      });
+      expect(await historial(factura.numero)).toEqual([
+        expect.objectContaining({
+          id: pago.id,
+          estado: 'pendiente',
+          nota: 'Consignó desde Bancolombia',
+        }),
+      ]);
+    });
+
+    it('una nota vacía o solo con espacios se guarda como null', async function () {
+      const factura = await crearFactura();
+
+      await registrar(
+        factura.numero,
+        { monto: 1000, medio: 'efectivo', nota: '' },
+        dueno.token,
+      ).expect(201);
+      await registrar(
+        factura.numero,
+        { monto: 1000, medio: 'efectivo', nota: '   \t ' },
+        dueno.token,
+      ).expect(201);
+      await registrar(
+        factura.numero,
+        { monto: 1000, medio: 'efectivo', nota: null },
+        dueno.token,
+      ).expect(201);
+
+      expect(
+        (await pagosDe(factura.id)).map(function (pago) {
+          return pago.nota;
+        }),
+      ).toEqual([null, null, null]);
+    });
+
+    it('acepta 500 caracteres después de recortar y rechaza 501 o un valor que no es texto sin crear el pago', async function () {
+      const factura = await crearFactura();
+
+      const exceso = await registrar(
+        factura.numero,
+        { monto: 1000, medio: 'efectivo', nota: 'a'.repeat(501) },
+        dueno.token,
+      ).expect(400);
+      expect(mensaje(exceso)).toEqual(['La nota no puede tener más de 500 caracteres']);
+      const noTexto = await registrar(
+        factura.numero,
+        { monto: 1000, medio: 'efectivo', nota: 123 },
+        dueno.token,
+      ).expect(400);
+      expect(mensaje(noTexto)).toEqual(['La nota debe ser un texto']);
+      expect(await pagosDe(factura.id)).toEqual([]);
+
+      await registrar(
+        factura.numero,
+        { monto: 1000, medio: 'efectivo', nota: `   ${'ñ'.repeat(500)}   ` },
+        dueno.token,
+      ).expect(201);
+      const [pago] = await pagosDe(factura.id);
+      expect(pago.nota).toBe('ñ'.repeat(500));
+    });
+
+    it.each([
+      ['la misma nota', 'Pagó en efectivo', 'Pagó en efectivo'],
+      ['la misma nota con otros espacios', 'Pagó en efectivo', '  Pagó en efectivo  '],
+      ['sin nota omitida y con solo espacios', undefined, '   '],
+    ])(
+      'un reintento con %s devuelve 200 con el mismo pago',
+      async function (_caso, primera, segunda) {
+        const factura = await crearFactura();
+        const base = { monto: 1000, medio: 'efectivo', claveIdempotencia: randomUUID() };
+
+        const primero = await registrar(
+          factura.numero,
+          { ...base, nota: primera },
+          encargada.token,
+        ).expect(201);
+        const segundo = await registrar(
+          factura.numero,
+          { ...base, nota: segunda },
+          encargada.token,
+        ).expect(200);
+
+        expect((segundo.body as RespuestaRegistrarPago).pago).toEqual(
+          (primero.body as RespuestaRegistrarPago).pago,
+        );
+        expect(await pagosDe(factura.id)).toHaveLength(1);
+      },
+    );
+
+    it.each([
+      ['otra nota', 'Pagó en efectivo', 'Pagó con transferencia'],
+      ['una nota sobre un pago sin nota', undefined, 'Pagó en efectivo'],
+      ['sin nota sobre un pago con nota', 'Pagó en efectivo', undefined],
+    ])(
+      'la misma clave con %s responde 409 sin crear otro pago ni cambiar la nota',
+      async function (_caso, primera, segunda) {
+        const factura = await crearFactura();
+        const base = { monto: 1000, medio: 'efectivo', claveIdempotencia: randomUUID() };
+        await registrar(factura.numero, { ...base, nota: primera }, encargada.token).expect(201);
+
+        const conflicto = await registrar(
+          factura.numero,
+          { ...base, nota: segunda },
+          encargada.token,
+        ).expect(409);
+
+        expect(mensaje(conflicto)).toBe(
+          'La clave de idempotencia ya se usó en otro pago con datos distintos',
+        );
+        const pagos = await pagosDe(factura.id);
+        expect(pagos).toHaveLength(1);
+        expect(pagos[0].nota).toBe(primera ?? null);
+      },
+    );
+  });
+
   describe('atribución y flujos posteriores', function () {
     it('el efectivo de la encargada queda pendiente a su nombre, separado del repartidor, y solo su cuadre lo concilia', async function () {
       const delRepartidor = await crearFactura();
@@ -697,9 +862,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
         disponible: 50000,
       });
       expect(clavesConCosto(respuesta.body)).toEqual([]);
-      expect(buscarClaves(respuesta.body, /telefono|direccion|origen|nota|clave|correo/i)).toEqual(
-        [],
-      );
+      expect(buscarClaves(respuesta.body, /telefono|direccion|origen|clave|correo/i)).toEqual([]);
     });
 
     it('devuelve el historial con contenido mínimo, estados y el total abonado de los confirmados', async function () {
@@ -775,6 +938,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
           fecha: '2026-11-01T15:00:00.000Z',
           estado: 'confirmado',
           recibidoPor: { id: dueno.id, nombre: nombres.get(dueno.id) },
+          nota: null,
         },
         {
           id: cuadrado.id,
@@ -783,6 +947,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
           fecha: '2026-11-02T15:00:00.000Z',
           estado: 'cuadrado',
           recibidoPor: { id: repartidor.id, nombre: nombres.get(repartidor.id) },
+          nota: null,
         },
         {
           id: pendiente.id,
@@ -791,6 +956,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
           fecha: '2026-11-03T15:00:00.000Z',
           estado: 'pendiente',
           recibidoPor: { id: encargada.id, nombre: nombres.get(encargada.id) },
+          nota: null,
         },
       ]);
       expect(Object.keys(cuerpo).sort()).toEqual(

@@ -75,6 +75,7 @@ const COBRO: CobroFactura = {
       fecha: '2026-11-11T14:00:00.000Z',
       estado: 'confirmado',
       recibidoPor: { id: 1, nombre: 'Dueño' },
+      nota: 'Consignó desde Bancolombia',
     },
     {
       id: 6,
@@ -83,6 +84,7 @@ const COBRO: CobroFactura = {
       fecha: '2026-11-12T14:00:00.000Z',
       estado: 'cuadrado',
       recibidoPor: { id: 7, nombre: 'Repartidor Uno' },
+      nota: null,
     },
     {
       id: 8,
@@ -91,6 +93,7 @@ const COBRO: CobroFactura = {
       fecha: '2026-11-12T14:00:00.000Z',
       estado: 'pendiente',
       recibidoPor: { id: 7, nombre: 'Repartidor Uno' },
+      nota: null,
     },
   ],
 };

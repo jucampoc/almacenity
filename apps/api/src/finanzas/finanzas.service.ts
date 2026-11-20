@@ -109,6 +109,10 @@ function aPagoRegistrado(pago: FilaPago): PagoRegistrado {
   };
 }
 
+export function normalizarNotaPago(nota: string | null | undefined): string | null {
+  return nota?.trim() || null;
+}
+
 function esMismoPago(
   existente: FilaPagoExistente,
   numero: number,
@@ -119,7 +123,8 @@ function esMismoPago(
     existente.recibidoPorId === usuarioId &&
     existente.factura.numero === numero &&
     existente.medio === solicitud.medio &&
-    existente.monto.equals(new Prisma.Decimal(solicitud.monto))
+    existente.monto.equals(new Prisma.Decimal(solicitud.monto)) &&
+    existente.nota === normalizarNotaPago(solicitud.nota)
   );
 }
 
@@ -289,6 +294,7 @@ export function aCobroFactura(fila: FilaCobroFactura): CobroFactura {
         fecha: pago.fecha.toISOString(),
         estado: estadoDelPago(pago),
         recibidoPor: { id: pago.recibidoPor.id, nombre: pago.recibidoPor.nombre },
+        nota: pago.nota,
       };
     }),
   };
@@ -431,6 +437,7 @@ export class FinanzasService {
           medio: solicitud.medio,
           recibidoPorId: usuarioId,
           claveIdempotencia: solicitud.claveIdempotencia,
+          nota: normalizarNotaPago(solicitud.nota),
         });
         return {
           respuesta: {
