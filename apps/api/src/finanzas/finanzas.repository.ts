@@ -29,6 +29,36 @@ export type FilaFacturaPorCobrar = Prisma.FacturaGetPayload<{
   select: typeof SELECCION_FACTURA_POR_COBRAR;
 }>;
 
+const SELECCION_COBRO_FACTURA = {
+  numero: true,
+  fecha: true,
+  fechaVencimiento: true,
+  total: true,
+  saldo: true,
+  pedido: {
+    select: {
+      numero: true,
+      cliente: { select: { id: true, nombre: true } },
+    },
+  },
+  pagos: {
+    orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      monto: true,
+      medio: true,
+      fecha: true,
+      confirmado: true,
+      cuadreId: true,
+      recibidoPor: { select: { id: true, nombre: true } },
+    },
+  },
+} satisfies Prisma.FacturaSelect;
+
+export type FilaCobroFactura = Prisma.FacturaGetPayload<{
+  select: typeof SELECCION_COBRO_FACTURA;
+}>;
+
 export interface ConsultaFacturasPorCobrar {
   distribuidorId: number | null;
   saltar: number;
@@ -372,10 +402,19 @@ export class FinanzasRepository {
     return fila ? { id: fila.id, saldo: new Prisma.Decimal(fila.saldo) } : null;
   }
 
-  buscarFacturaVigentePorNumero(numero: number): Promise<FilaFacturaPorCobrar | null> {
+  buscarCobroFactura(
+    numero: number,
+    distribuidorId: number | null,
+  ): Promise<FilaCobroFactura | null> {
     return this.prisma.factura.findFirst({
-      where: { numero, estado: { not: 'anulada' } },
-      select: SELECCION_FACTURA_POR_COBRAR,
+      where: {
+        numero,
+        estado: { not: EstadoFactura.anulada },
+        ...(distribuidorId === null
+          ? {}
+          : { pedido: { estado: EstadoPedido.entregado, distribuidorId } }),
+      },
+      select: SELECCION_COBRO_FACTURA,
     });
   }
 

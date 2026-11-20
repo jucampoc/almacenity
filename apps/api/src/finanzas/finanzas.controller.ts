@@ -1,10 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type {
+  CobroFactura,
   CuadreRegistrado,
   DetalleCuadre,
   EfectivoPendiente,
-  FacturaPorCobrar,
   PaginaCuadres,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
@@ -104,11 +104,16 @@ export class FinanzasController {
   }
 
   @Get('facturas/:numero/cobro')
-  @Permiso('cobros.registrar_todos')
-  obtenerFacturaPorCobrar(
+  @Permiso('cobros.registrar', 'cobros.registrar_todos')
+  obtenerCobroFactura(
     @Param('numero', VALIDAR_NUMERO_FACTURA) numero: string | number,
-  ): Promise<FacturaPorCobrar> {
-    return this.servicio.obtenerFacturaPorCobrar(Number(numero));
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<CobroFactura> {
+    return this.servicio.obtenerCobroFactura(
+      Number(numero),
+      usuario.sub,
+      usuario.permisos.includes('cobros.registrar_todos'),
+    );
   }
 
   @Post('facturas/:numero/pagos')

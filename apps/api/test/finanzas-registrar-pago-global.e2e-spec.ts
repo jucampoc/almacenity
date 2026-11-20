@@ -5,11 +5,11 @@ import { hash } from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type {
+  CobroFactura,
   DetalleCuadre,
   EfectivoPendiente,
   EstadoFactura,
   EstadoPedido,
-  FacturaPorCobrar,
   PaginaCuadres,
   PaginaTransferenciasPendientes,
   Permiso,
@@ -289,6 +289,13 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
 
       expect(mensaje(respuesta)).toBe(MENSAJE_SIN_PERMISO);
       expect(await pagosDe(factura.id)).toEqual([]);
+      const consulta = await como(
+        token(),
+        'get',
+        `/api/finanzas/facturas/${factura.numero}/cobro`,
+      ).expect(403);
+      expect(mensaje(consulta)).toBe(MENSAJE_SIN_PERMISO);
+      expect(buscarClaves(consulta.body, /numero|saldo|pagos/i)).toEqual([]);
     });
 
     it('ver facturas y todos los cobros no basta: sin cobros.registrar_todos responde 403', async function () {
@@ -342,9 +349,41 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
       await registrar(propia.numero, { monto: 1000, medio: 'efectivo' }, repartidor.token).expect(
         201,
       );
-      await como(repartidor.token, 'get', `/api/finanzas/facturas/${propia.numero}/cobro`).expect(
-        403,
-      );
+    });
+
+    it('el repartidor consulta el cobro solo de sus pedidos entregados', async function () {
+      const otro = await crearUsuarioPrueba('300', 'distribuidor');
+      const ajena = await crearFactura({ repartidorId: otro.id, total: 1234 });
+      const noEntregada = await crearFactura({ estadoPedido: 'en_reparto', total: 1234 });
+      const anulada = await crearFactura({ estadoFactura: 'anulada', total: 1234 });
+      const propia = await crearFactura({ total: 5000 });
+      await registrar(ajena.numero, { monto: 1000, medio: 'efectivo' }, dueno.token).expect(201);
+
+      for (const factura of [ajena, noEntregada, anulada]) {
+        const respuesta = await como(
+          repartidor.token,
+          'get',
+          `/api/finanzas/facturas/${factura.numero}/cobro`,
+        ).expect(404);
+        expect(respuesta.body).toEqual({
+          statusCode: 404,
+          error: 'Not Found',
+          message: MENSAJE_NO_COBRABLE,
+        });
+      }
+      const respuesta = await como(
+        repartidor.token,
+        'get',
+        `/api/finanzas/facturas/${propia.numero}/cobro`,
+      ).expect(200);
+      expect(respuesta.body).toMatchObject({ numero: propia.numero, total: 5000, pagos: [] });
+
+      const ajenaParaGlobal = await como(
+        encargada.token,
+        'get',
+        `/api/finanzas/facturas/${ajena.numero}/cobro`,
+      ).expect(200);
+      expect(ajenaParaGlobal.body).toMatchObject({ numero: ajena.numero, pagosPendientes: 1000 });
     });
   });
 
@@ -650,7 +689,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
         `/api/finanzas/facturas/${factura.numero}/cobro`,
       ).expect(200);
 
-      expect(respuesta.body as FacturaPorCobrar).toMatchObject({
+      expect(respuesta.body as CobroFactura).toMatchObject({
         numero: factura.numero,
         total: 80000,
         saldo: 80000,
@@ -658,7 +697,162 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
         disponible: 50000,
       });
       expect(clavesConCosto(respuesta.body)).toEqual([]);
-      expect(buscarClaves(respuesta.body, /telefono|direccion|recibido|origen/i)).toEqual([]);
+      expect(buscarClaves(respuesta.body, /telefono|direccion|origen|nota|clave|correo/i)).toEqual(
+        [],
+      );
+    });
+
+    it('devuelve el historial con contenido mínimo, estados y el total abonado de los confirmados', async function () {
+      const factura = await crearFactura({ total: '90000.75', saldo: '12345.67' });
+      const cuadre = await prisma.cuadreEfectivo.create({
+        data: {
+          distribuidorId: repartidor.id,
+          recibidoPorId: dueno.id,
+          montoEsperado: '20000.25',
+          montoEntregado: '20000.25',
+          diferencia: 0,
+        },
+      });
+      cuadres.add(cuadre.id);
+      const base = { facturaId: factura.id };
+      const pendiente = await prisma.pago.create({
+        data: {
+          ...base,
+          monto: '15000.10',
+          medio: 'transferencia',
+          recibidoPorId: encargada.id,
+          fecha: new Date('2026-11-03T15:00:00.000Z'),
+        },
+      });
+      const cuadrado = await prisma.pago.create({
+        data: {
+          ...base,
+          monto: '20000.25',
+          medio: 'efectivo',
+          recibidoPorId: repartidor.id,
+          confirmado: true,
+          confirmadoPorId: dueno.id,
+          cuadreId: cuadre.id,
+          fecha: new Date('2026-11-02T15:00:00.000Z'),
+        },
+      });
+      const confirmado = await prisma.pago.create({
+        data: {
+          ...base,
+          monto: '30000.40',
+          medio: 'transferencia',
+          recibidoPorId: dueno.id,
+          confirmado: true,
+          confirmadoPorId: encargada.id,
+          fecha: new Date('2026-11-01T15:00:00.000Z'),
+        },
+      });
+      const nombres = new Map(
+        (
+          await prisma.usuario.findMany({
+            where: { id: { in: [dueno.id, encargada.id, repartidor.id] } },
+          })
+        ).map(function (usuario) {
+          return [usuario.id, usuario.nombre];
+        }),
+      );
+
+      const respuesta = await como(
+        dueno.token,
+        'get',
+        `/api/finanzas/facturas/${factura.numero}/cobro`,
+      ).expect(200);
+      const cuerpo = respuesta.body as CobroFactura;
+
+      expect(cuerpo.totalAbonado).toBe(50000.65);
+      expect(cuerpo.totalAbonado).not.toBe(cuerpo.total - cuerpo.saldo);
+      expect(cuerpo).toMatchObject({ saldo: 12345.67, pagosPendientes: 15000.1, disponible: 0 });
+      expect(cuerpo.pagos).toEqual([
+        {
+          id: confirmado.id,
+          monto: 30000.4,
+          medio: 'transferencia',
+          fecha: '2026-11-01T15:00:00.000Z',
+          estado: 'confirmado',
+          recibidoPor: { id: dueno.id, nombre: nombres.get(dueno.id) },
+        },
+        {
+          id: cuadrado.id,
+          monto: 20000.25,
+          medio: 'efectivo',
+          fecha: '2026-11-02T15:00:00.000Z',
+          estado: 'cuadrado',
+          recibidoPor: { id: repartidor.id, nombre: nombres.get(repartidor.id) },
+        },
+        {
+          id: pendiente.id,
+          monto: 15000.1,
+          medio: 'transferencia',
+          fecha: '2026-11-03T15:00:00.000Z',
+          estado: 'pendiente',
+          recibidoPor: { id: encargada.id, nombre: nombres.get(encargada.id) },
+        },
+      ]);
+      expect(Object.keys(cuerpo).sort()).toEqual(
+        [
+          'cliente',
+          'disponible',
+          'fecha',
+          'fechaVencimiento',
+          'numero',
+          'pagos',
+          'pagosPendientes',
+          'pedido',
+          'saldo',
+          'total',
+          'totalAbonado',
+        ].sort(),
+      );
+    });
+
+    it('sin pagos el total abonado es 0 aunque el saldo sea menor que el total', async function () {
+      const factura = await crearFactura({ total: 70000, saldo: 40000 });
+
+      const respuesta = await como(
+        encargada.token,
+        'get',
+        `/api/finanzas/facturas/${factura.numero}/cobro`,
+      ).expect(200);
+
+      expect(respuesta.body).toMatchObject({ totalAbonado: 0, pagos: [], disponible: 40000 });
+    });
+
+    it('ordena los pagos de la misma fecha por id', async function () {
+      const factura = await crearFactura();
+      const fecha = new Date('2026-11-05T12:00:00.000Z');
+      const ids: number[] = [];
+      for (const monto of [300, 100, 200]) {
+        const pago = await prisma.pago.create({
+          data: { facturaId: factura.id, monto, medio: 'efectivo', recibidoPorId: dueno.id, fecha },
+        });
+        ids.push(pago.id);
+      }
+      const anterior = await prisma.pago.create({
+        data: {
+          facturaId: factura.id,
+          monto: 50,
+          medio: 'efectivo',
+          recibidoPorId: dueno.id,
+          fecha: new Date('2026-11-04T12:00:00.000Z'),
+        },
+      });
+
+      const respuesta = await como(
+        dueno.token,
+        'get',
+        `/api/finanzas/facturas/${factura.numero}/cobro`,
+      ).expect(200);
+
+      expect(
+        (respuesta.body as CobroFactura).pagos.map(function (pago) {
+          return pago.id;
+        }),
+      ).toEqual([anterior.id, ...ids]);
     });
 
     it('una factura pagada se consulta con disponible 0 y una anulada o inexistente responde 404', async function () {

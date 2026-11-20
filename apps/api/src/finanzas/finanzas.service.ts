@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { MOTIVO_PAGO_EN_REVISION } from '@almacenity/tipos';
 import type {
+  CobroFactura,
   CuadreRegistrado,
   DetalleCuadre,
   FiltroCuadres,
@@ -32,6 +33,7 @@ import type { Transaccion } from '../inventario/movimientos/movimientos.reposito
 import {
   FinanzasRepository,
   type FacturaBloqueada,
+  type FilaCobroFactura,
   type FilaEfectivoPendiente,
   type FilaFacturaPorCobrar,
   type FilaPagoEnRevision,
@@ -41,6 +43,7 @@ import {
   type FilaPagoExistente,
   type FilaTransferenciaPendiente,
 } from './finanzas.repository';
+import { estadoDelPago } from './excepciones/reglas-excepciones';
 
 const POR_PAGINA_FACTURAS_POR_COBRAR = 20;
 const POR_PAGINA_TRANSFERENCIAS = 20;
@@ -268,6 +271,29 @@ export function aFacturaPorCobrar(fila: FilaFacturaPorCobrar): FacturaPorCobrar 
   };
 }
 
+export function aCobroFactura(fila: FilaCobroFactura): CobroFactura {
+  const pendientes = fila.pagos.filter(function (pago) {
+    return !pago.confirmado;
+  });
+  const abonado = fila.pagos.reduce(function (suma, pago) {
+    return pago.confirmado ? suma.plus(pago.monto) : suma;
+  }, new Prisma.Decimal(0));
+  return {
+    ...aFacturaPorCobrar({ ...fila, pagos: pendientes }),
+    totalAbonado: abonado.toNumber(),
+    pagos: fila.pagos.map(function (pago) {
+      return {
+        id: pago.id,
+        monto: pago.monto.toNumber(),
+        medio: pago.medio,
+        fecha: pago.fecha.toISOString(),
+        estado: estadoDelPago(pago),
+        recibidoPor: { id: pago.recibidoPor.id, nombre: pago.recibidoPor.nombre },
+      };
+    }),
+  };
+}
+
 @Injectable()
 export class FinanzasService {
   constructor(private readonly repositorio: FinanzasRepository) {}
@@ -426,15 +452,21 @@ export class FinanzasService {
     }
   }
 
-  async obtenerFacturaPorCobrar(numero: number): Promise<FacturaPorCobrar> {
+  async obtenerCobroFactura(
+    numero: number,
+    usuarioId: number,
+    cualquierFactura: boolean,
+  ): Promise<CobroFactura> {
     const fila =
       numero >= 1 && numero <= MAXIMO_NUMERO
-        ? await this.repositorio.buscarFacturaVigentePorNumero(numero)
+        ? await this.repositorio.buscarCobroFactura(numero, cualquierFactura ? null : usuarioId)
         : null;
     if (!fila) {
-      throw new NotFoundException(MENSAJE_FACTURA_NO_VIGENTE);
+      throw new NotFoundException(
+        cualquierFactura ? MENSAJE_FACTURA_NO_VIGENTE : MENSAJE_FACTURA_NO_COBRABLE,
+      );
     }
-    return aFacturaPorCobrar(fila);
+    return aCobroFactura(fila);
   }
 
   confirmarTransferencia(

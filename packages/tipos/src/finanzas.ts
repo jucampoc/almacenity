@@ -10,6 +10,20 @@ export interface FacturaPorCobrar {
   disponible: number;
 }
 
+export interface PagoDeCobro {
+  id: number;
+  monto: number;
+  medio: MedioPago;
+  fecha: string;
+  estado: EstadoPagoRegistrado;
+  recibidoPor: { id: number; nombre: string };
+}
+
+export interface CobroFactura extends FacturaPorCobrar {
+  totalAbonado: number;
+  pagos: PagoDeCobro[];
+}
+
 export interface FiltroFacturasPorCobrar {
   pagina?: number;
   porPagina?: number;
