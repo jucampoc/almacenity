@@ -15,6 +15,22 @@ export const ETIQUETAS_MEDIO: Record<MedioPago, string> = {
   transferencia: 'Transferencia',
 };
 
+export const CONSECUENCIAS_MEDIO: Record<MedioPago, string> = {
+  efectivo:
+    'El efectivo queda a tu nombre como pendiente de cuadre. El saldo de la factura baja cuando se registre ese cuadre.',
+  transferencia:
+    'La transferencia queda pendiente de confirmación. El saldo de la factura baja cuando se confirme.',
+};
+
+export function mensajeCobroEnFactura(respuesta: RespuestaRegistrarPago): string {
+  const medio = ETIQUETAS_MEDIO[respuesta.pago.medio].toLowerCase();
+  const siguiente =
+    respuesta.pago.medio === 'efectivo'
+      ? 'Queda a tu nombre, pendiente de cuadre.'
+      : 'Queda pendiente de confirmación.';
+  return `Cobro de ${formatearPesos(respuesta.pago.monto)} en ${medio} registrado en la factura #${respuesta.factura.numero}. ${siguiente}`;
+}
+
 export function mensajeMontoExcedido(disponible: number): string {
   return `El monto no puede superar lo disponible (${formatearPesos(disponible)})`;
 }

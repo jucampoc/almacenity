@@ -360,6 +360,28 @@ export class FinanzasRepository {
     return fila ? { id: fila.id, saldo: new Prisma.Decimal(fila.saldo) } : null;
   }
 
+  async bloquearFacturaConSaldo(
+    tx: Transaccion,
+    numero: number,
+  ): Promise<FacturaCobrableBloqueada | null> {
+    const filas = await tx.$queryRaw<FacturaCobrableBloqueada[]>`
+      SELECT f.id, f.saldo
+      FROM facturas f
+      WHERE f.numero = ${numero}
+        AND f.estado <> 'anulada'
+        AND f.saldo > 0
+      FOR UPDATE OF f`;
+    const fila = filas[0];
+    return fila ? { id: fila.id, saldo: new Prisma.Decimal(fila.saldo) } : null;
+  }
+
+  buscarFacturaVigentePorNumero(numero: number): Promise<FilaFacturaPorCobrar | null> {
+    return this.prisma.factura.findFirst({
+      where: { numero, estado: { not: 'anulada' } },
+      select: SELECCION_FACTURA_POR_COBRAR,
+    });
+  }
+
   async bloquearClave(tx: Transaccion, clave: string): Promise<void> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${clave}, 1))`;
   }

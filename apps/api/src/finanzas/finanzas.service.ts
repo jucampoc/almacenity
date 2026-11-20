@@ -49,6 +49,9 @@ const ORDEN_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'bas
 const MAXIMO_NUMERO = 2147483647;
 const PERMISO_VER_TODOS_COBROS: Permiso = 'cobros.ver_todos';
 export const MENSAJE_FACTURA_NO_COBRABLE = 'La factura no existe o no está entre tus cobros';
+export const MENSAJE_FACTURA_SIN_SALDO =
+  'La factura no existe, está anulada o no tiene saldo por cobrar';
+export const MENSAJE_FACTURA_NO_VIGENTE = 'La factura no existe o está anulada';
 export const MENSAJE_PAGO_INEXISTENTE = 'El pago no existe';
 export const MENSAJE_CUADRE_INEXISTENTE = 'El cuadre no existe';
 export const MENSAJE_SOLO_TRANSFERENCIAS =
@@ -367,9 +370,13 @@ export class FinanzasService {
     numero: number,
     solicitud: SolicitudRegistrarPago,
     usuarioId: number,
+    cualquierFactura = false,
   ): Promise<ResultadoRegistrarPago> {
+    const mensajeNoCobrable = cualquierFactura
+      ? MENSAJE_FACTURA_SIN_SALDO
+      : MENSAJE_FACTURA_NO_COBRABLE;
     if (numero < 1 || numero > MAXIMO_NUMERO) {
-      throw new NotFoundException(MENSAJE_FACTURA_NO_COBRABLE);
+      throw new NotFoundException(mensajeNoCobrable);
     }
     const repositorio = this.repositorio;
     const monto = new Prisma.Decimal(solicitud.monto);
@@ -380,9 +387,11 @@ export class FinanzasService {
         if (existente) {
           return resolverReintento(existente, numero, solicitud, usuarioId, tx, repositorio);
         }
-        const factura = await repositorio.bloquearFacturaCobrable(tx, numero, usuarioId);
+        const factura = cualquierFactura
+          ? await repositorio.bloquearFacturaConSaldo(tx, numero)
+          : await repositorio.bloquearFacturaCobrable(tx, numero, usuarioId);
         if (!factura) {
-          throw new NotFoundException(MENSAJE_FACTURA_NO_COBRABLE);
+          throw new NotFoundException(mensajeNoCobrable);
         }
         const pendientes = await repositorio.sumarPagosPendientes(tx, factura.id);
         if (pendientes.plus(monto).greaterThan(factura.saldo)) {
@@ -415,6 +424,17 @@ export class FinanzasService {
       }
       return resolverReintento(existente, numero, solicitud, usuarioId, undefined, repositorio);
     }
+  }
+
+  async obtenerFacturaPorCobrar(numero: number): Promise<FacturaPorCobrar> {
+    const fila =
+      numero >= 1 && numero <= MAXIMO_NUMERO
+        ? await this.repositorio.buscarFacturaVigentePorNumero(numero)
+        : null;
+    if (!fila) {
+      throw new NotFoundException(MENSAJE_FACTURA_NO_VIGENTE);
+    }
+    return aFacturaPorCobrar(fila);
   }
 
   confirmarTransferencia(

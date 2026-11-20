@@ -2,6 +2,7 @@ import type {
   CuadreRegistrado,
   DetalleCuadre,
   EfectivoPendiente,
+  FacturaPorCobrar,
   FiltroCuadres,
   FiltroFacturasPorCobrar,
   FiltroTransferenciasPendientes,
@@ -44,6 +45,9 @@ export const clavesFinanzas = {
   repartidoresConCuadres: ['finanzas', 'cuadres', 'repartidores'] as const,
   transferenciasEnRevision: ['finanzas', 'cobros', 'transferencias-en-revision'] as const,
   efectivoEnRevision: ['finanzas', 'cuadres', 'efectivo-en-revision'] as const,
+  cobroFactura: function (numero: number) {
+    return ['finanzas', 'cobros', 'factura', numero] as const;
+  },
 };
 
 export function listarFacturasPorCobrar(
@@ -60,6 +64,10 @@ export function listarFacturasPorCobrar(
   return solicitar<PaginaFacturasPorCobrar>(
     `${RUTA_FACTURAS_POR_COBRAR}${texto ? `?${texto}` : ''}`,
   );
+}
+
+export function obtenerCobroFactura(numeroFactura: number): Promise<FacturaPorCobrar> {
+  return solicitar<FacturaPorCobrar>(`${RUTA_FACTURAS}/${numeroFactura}/cobro`);
 }
 
 export function registrarPago(

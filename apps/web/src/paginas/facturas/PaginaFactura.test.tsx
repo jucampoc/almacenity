@@ -11,6 +11,14 @@ import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 
+vi.mock('../../api/finanzas', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/finanzas')>();
+  return {
+    ...original,
+    obtenerCobroFactura: vi.fn().mockReturnValue(new Promise(function () {})),
+  };
+});
+
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
   return { ...original, listarFacturas: vi.fn(), obtenerFactura: vi.fn() };

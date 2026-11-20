@@ -47,8 +47,6 @@ interface DatosFactura {
 describe('Registro de pagos del repartidor (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaService;
-  let tokenDueno: string;
-  let tokenEncargada: string;
   let tokenEmpacador: string;
   let tokenCliente: string;
   let idEncargada: number;
@@ -187,8 +185,6 @@ describe('Registro de pagos del repartidor (e2e)', function () {
     await app.init();
     prisma = app.get(PrismaService);
     await limpiar();
-    tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
-    tokenEncargada = await entrar('3000000001');
     tokenEmpacador = await entrar('3000000002');
     tokenCliente = await entrar('3000000004');
     idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
@@ -468,18 +464,6 @@ describe('Registro de pagos del repartidor (e2e)', function () {
   describe('permisos', function () {
     it.each([
       [
-        'dueño',
-        function () {
-          return tokenDueno;
-        },
-      ],
-      [
-        'encargada',
-        function () {
-          return tokenEncargada;
-        },
-      ],
-      [
         'empacador',
         function () {
           return tokenEmpacador;
@@ -491,7 +475,7 @@ describe('Registro de pagos del repartidor (e2e)', function () {
           return tokenCliente;
         },
       ],
-    ])('el %s sin cobros.registrar recibe 403 sin crear pagos', async function (_rol, token) {
+    ])('el %s sin permisos de cobro recibe 403 sin crear pagos', async function (_rol, token) {
       const factura = await crearFactura({ repartidorId: repartidor.id });
 
       const respuesta = await registrar(
@@ -522,9 +506,10 @@ describe('Registro de pagos del repartidor (e2e)', function () {
       expect(await pagosDe(factura.id)).toEqual([]);
     });
 
-    it('con cobros.registrar concedido, otro usuario solo cobra lo que él entregó', async function () {
+    it('con cobros.registrar concedido y sin cobros.registrar_todos, otro usuario solo cobra lo que él entregó', async function () {
       const encargada = await crearUsuarioPrueba('300', 'encargada');
       await ajustarPermiso(encargada.id, 'cobros.registrar', 'concedido');
+      await ajustarPermiso(encargada.id, 'cobros.registrar_todos', 'quitado');
       const ajena = await crearFactura({ repartidorId: repartidor.id });
 
       await registrar(ajena.numero, { monto: 1000, medio: 'efectivo' }, encargada.token).expect(

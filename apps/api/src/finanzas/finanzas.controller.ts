@@ -4,6 +4,7 @@ import type {
   CuadreRegistrado,
   DetalleCuadre,
   EfectivoPendiente,
+  FacturaPorCobrar,
   PaginaCuadres,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
@@ -102,15 +103,28 @@ export class FinanzasController {
     return this.servicio.confirmarTransferencia(Number(id), usuario.sub);
   }
 
+  @Get('facturas/:numero/cobro')
+  @Permiso('cobros.registrar_todos')
+  obtenerFacturaPorCobrar(
+    @Param('numero', VALIDAR_NUMERO_FACTURA) numero: string | number,
+  ): Promise<FacturaPorCobrar> {
+    return this.servicio.obtenerFacturaPorCobrar(Number(numero));
+  }
+
   @Post('facturas/:numero/pagos')
-  @Permiso('cobros.registrar')
+  @Permiso('cobros.registrar', 'cobros.registrar_todos')
   async registrarPago(
     @Param('numero', VALIDAR_NUMERO_FACTURA) numero: string | number,
     @Body() solicitud: RegistrarPagoDto,
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<RespuestaRegistrarPago> {
-    const resultado = await this.servicio.registrarPago(Number(numero), solicitud, usuario.sub);
+    const resultado = await this.servicio.registrarPago(
+      Number(numero),
+      solicitud,
+      usuario.sub,
+      usuario.permisos.includes('cobros.registrar_todos'),
+    );
     if (!resultado.creado) {
       respuesta.status(ESTADO_EXISTENTE);
     }

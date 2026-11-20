@@ -21,6 +21,7 @@ import { TAMANO_ICONO } from '../../componentes/iconos';
 import { generarUuid } from '../../pedidos/claveIdempotencia';
 import { formatearMontoEditable, interpretarMonto } from '../../utilidades/montos';
 import {
+  CONSECUENCIAS_MEDIO,
   ETIQUETAS_MEDIO,
   MENSAJE_MEDIO_OBLIGATORIO,
   MENSAJE_MONTO_CERO,
@@ -36,9 +37,14 @@ interface Intento {
 interface PropiedadesRegistroCobro {
   factura: FacturaPorCobrar;
   alRegistrar: (respuesta: RespuestaRegistrarPago) => void;
+  mostrarConsecuencias?: boolean;
 }
 
-export function RegistroCobro({ factura, alRegistrar }: PropiedadesRegistroCobro) {
+export function RegistroCobro({
+  factura,
+  alRegistrar,
+  mostrarConsecuencias = false,
+}: PropiedadesRegistroCobro) {
   const [abierto, asignarAbierto] = useState(false);
   const [monto, asignarMonto] = useState('');
   const [medio, asignarMedio] = useState<MedioPago | null>(null);
@@ -176,6 +182,11 @@ export function RegistroCobro({ factura, alRegistrar }: PropiedadesRegistroCobro
         {errorMedio && (
           <p id={`${idMedio}-error`} className={CLASES_ERROR_CAMPO}>
             {errorMedio}
+          </p>
+        )}
+        {mostrarConsecuencias && medio !== null && (
+          <p aria-live="polite" className="text-cuerpo-pequeno text-texto-suave">
+            {CONSECUENCIAS_MEDIO[medio]}
           </p>
         )}
       </fieldset>

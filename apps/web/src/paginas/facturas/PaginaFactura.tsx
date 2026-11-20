@@ -17,8 +17,10 @@ import { ESTADOS_PEDIDO_INTERNOS } from '../../pedidos/estados';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { ESTADOS_FACTURA_ETIQUETA, FORMAS_PAGO_ETIQUETA } from './estados';
 import { RUTA_FACTURAS, rutaListado } from './navegacion';
+import { SeccionCobroFactura } from './SeccionCobroFactura';
 
 const ESTADO_NO_ENCONTRADO = 404;
 const PATRON_NUMERO = /^[1-9]\d*$/;
@@ -167,6 +169,7 @@ function LineaFactura({ linea }: { linea: LineaFacturaDetalle }) {
 
 function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
   const estado = ESTADOS_FACTURA_ETIQUETA[factura.estado];
+  const puedeCobrar = useTienePermiso('cobros.registrar_todos');
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 print:hidden">
@@ -224,6 +227,9 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
           </dd>
         </dl>
       </section>
+      {puedeCobrar && factura.estado !== 'anulada' && (
+        <SeccionCobroFactura numero={factura.numero} />
+      )}
       <p className="hidden text-cuerpo-pequeno text-texto print:block">
         Forma de pago: {FORMAS_PAGO_ETIQUETA[factura.formaPago]} · Plazo:{' '}
         {describirPlazo(factura.plazoDias)} · Vencimiento:{' '}
