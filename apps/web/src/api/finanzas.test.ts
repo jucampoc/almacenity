@@ -208,21 +208,57 @@ describe('api de finanzas', function () {
         { pagina: undefined, porPagina: undefined },
         '/api/finanzas/cobros/facturas',
       ],
+      [
+        'búsqueda por nombre',
+        { busqueda: 'Tienda La' },
+        '/api/finanzas/cobros/facturas?busqueda=Tienda+La',
+      ],
+      [
+        'búsqueda por teléfono con símbolos codificados',
+        { busqueda: '+57 (300) 000-0101' },
+        '/api/finanzas/cobros/facturas?busqueda=%2B57+%28300%29+000-0101',
+      ],
+      [
+        'búsqueda recortada junto a la paginación',
+        { pagina: 2, porPagina: 10, busqueda: '  esquina  ' },
+        '/api/finanzas/cobros/facturas?pagina=2&porPagina=10&busqueda=esquina',
+      ],
+      ['búsqueda vacía', { busqueda: '' }, '/api/finanzas/cobros/facturas'],
+      ['búsqueda solo con espacios', { busqueda: '   ' }, '/api/finanzas/cobros/facturas'],
+      ['búsqueda indefinida', { busqueda: undefined }, '/api/finanzas/cobros/facturas'],
     ])('envía solo los parámetros con valor: %s', async function (_caso, filtro, url) {
       await listarFacturasPorCobrar(filtro);
 
       expect(llamada().url).toBe(url);
     });
 
+    it('con búsqueda devuelve intacta la página filtrada y su resumen', async function () {
+      const filtrada = {
+        ...PAGINA,
+        total: 37,
+        totalPaginas: 2,
+        resumen: { totalPorCobrar: 1234.56, antiguedadPromedioDias: 4.7 },
+      };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(filtrada));
+
+      const resultado = await listarFacturasPorCobrar({ busqueda: 'esquina' });
+
+      expect(resultado).toEqual(filtrada);
+    });
+
     it.each([
       [403, 'No tienes permiso para realizar esta acción'],
       [400, 'El tamaño de página debe ser un número entero entre 1 y 50'],
-    ])('propaga el error %s de la api', async function (estado, mensaje) {
+      [400, 'La búsqueda no puede tener más de 100 caracteres'],
+      [400, 'La búsqueda debe ser un texto'],
+    ])('propaga el error %s de la api: %s', async function (estado, mensaje) {
       fetchSimulado.mockResolvedValueOnce(
         crearRespuesta({ statusCode: estado, message: [mensaje] }, estado),
       );
 
-      const error = await listarFacturasPorCobrar().catch(function (fallo: unknown) {
+      const error = await listarFacturasPorCobrar({ busqueda: 'x' }).catch(function (
+        fallo: unknown,
+      ) {
         return fallo;
       });
 
@@ -1139,6 +1175,34 @@ describe('api de finanzas', function () {
         'lista',
         { pagina: 2 },
       ]);
+    });
+
+    it('la búsqueda forma parte de la clave, recortada, y vacía equivale a no enviarla', function () {
+      const sinBusqueda = clavesFinanzas.listaFacturasPorCobrar({});
+
+      expect(clavesFinanzas.listaFacturasPorCobrar({ busqueda: 'esquina' })).toEqual([
+        'finanzas',
+        'cobros',
+        'facturas',
+        'lista',
+        { busqueda: 'esquina' },
+      ]);
+      expect(clavesFinanzas.listaFacturasPorCobrar({ busqueda: '  esquina ' })).toEqual(
+        clavesFinanzas.listaFacturasPorCobrar({ busqueda: 'esquina' }),
+      );
+      expect(clavesFinanzas.listaFacturasPorCobrar({ busqueda: 'esquina' })).not.toEqual(
+        clavesFinanzas.listaFacturasPorCobrar({ busqueda: 'norte' }),
+      );
+      expect(clavesFinanzas.listaFacturasPorCobrar({ busqueda: 'esquina' })).not.toEqual(
+        sinBusqueda,
+      );
+      for (const busqueda of ['', '   ', undefined]) {
+        expect(clavesFinanzas.listaFacturasPorCobrar({ busqueda })).toEqual(sinBusqueda);
+      }
+      expect(sinBusqueda).toEqual(['finanzas', 'cobros', 'facturas', 'lista', {}]);
+      expect(clavesFinanzas.listaFacturasPorCobrar({ busqueda: 'esquina' }).slice(0, 3)).toEqual(
+        clavesFinanzas.facturasPorCobrar,
+      );
     });
 
     it('la lista paginada cuelga del listado y cambia con el filtro', function () {

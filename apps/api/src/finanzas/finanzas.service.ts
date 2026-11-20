@@ -29,6 +29,7 @@ import { fechaEnZona } from '../comun/fechas/zona-horaria';
 import { tienePermiso } from '../comun/permisos/permisos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { rangoFechas } from '../inventario/movimientos/historial';
+import { interpretarBusqueda } from '../ventas/clientes/clientes.service';
 import { Prisma } from '../generated/prisma/client';
 import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
 import {
@@ -312,11 +313,20 @@ export class FinanzasService {
   ): Promise<PaginaFacturasPorCobrar> {
     const pagina = filtro.pagina ?? 1;
     const porPagina = filtro.porPagina ?? POR_PAGINA_FACTURAS_POR_COBRAR;
+    const busqueda = interpretarBusqueda(filtro.busqueda);
+    const clienteIds =
+      busqueda.texto === null
+        ? null
+        : await this.repositorio.buscarClientesIds({
+            texto: busqueda.texto,
+            digitos: busqueda.digitos,
+          });
     const resultado = await this.repositorio.listarFacturasPorCobrar({
       distribuidorId: tienePermiso(permisos, PERMISO_VER_TODOS_COBROS) ? null : usuarioId,
       saltar: (pagina - 1) * porPagina,
       tomar: porPagina,
       fechaCorte: fechaEnZona(new Date()),
+      clienteIds,
     });
     return {
       facturas: resultado.filas.map(aFacturaPorCobrar),

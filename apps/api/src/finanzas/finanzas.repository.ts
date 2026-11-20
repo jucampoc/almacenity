@@ -66,6 +66,12 @@ export interface ConsultaFacturasPorCobrar {
   saltar: number;
   tomar: number;
   fechaCorte: string;
+  clienteIds: number[] | null;
+}
+
+export interface BusquedaClientes {
+  texto: string;
+  digitos: string | null;
 }
 
 export interface ResultadoFacturasPorCobrar {
@@ -270,6 +276,7 @@ export class FinanzasRepository {
       pedido: {
         estado: EstadoPedido.entregado,
         ...(consulta.distribuidorId === null ? {} : { distribuidorId: consulta.distribuidorId }),
+        ...(consulta.clienteIds === null ? {} : { clienteId: { in: consulta.clienteIds } }),
       },
     };
     const [filas, agregado, antiguedad] = await this.prisma.$transaction([
@@ -290,7 +297,9 @@ export class FinanzasRepository {
           AND f.saldo > 0
           AND p.estado = 'entregado'
           AND (${consulta.distribuidorId}::int IS NULL
-               OR p.distribuidor_id = ${consulta.distribuidorId}::int)`,
+               OR p.distribuidor_id = ${consulta.distribuidorId}::int)
+          AND (${consulta.clienteIds}::int[] IS NULL
+               OR p.cliente_id = ANY(${consulta.clienteIds}::int[]))`,
     ]);
     const promedio = antiguedad[0]?.promedio ?? null;
     return {
@@ -299,6 +308,20 @@ export class FinanzasRepository {
       saldo: agregado._sum.saldo ?? new Prisma.Decimal(0),
       antiguedadPromedio: promedio === null ? null : new Prisma.Decimal(promedio),
     };
+  }
+
+  async buscarClientesIds(busqueda: BusquedaClientes): Promise<number[]> {
+    const filas = await this.prisma.$queryRaw<{ id: number }[]>`
+      SELECT c.id
+      FROM clientes c
+      WHERE strpos(lower(c.nombre), lower(${busqueda.texto}::text)) > 0
+         OR (
+           ${busqueda.digitos}::text IS NOT NULL
+           AND strpos(regexp_replace(c.telefono, '[^0-9]', '', 'g'), ${busqueda.digitos}::text) > 0
+         )`;
+    return filas.map(function (fila) {
+      return fila.id;
+    });
   }
 
   listarTransferenciasPendientes(

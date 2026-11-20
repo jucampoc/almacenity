@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import type { FiltroFacturasPorCobrar } from '@almacenity/tipos';
+import { MENSAJES_USUARIO } from '../../seguridad/dto/mensajes-usuario';
 import { MENSAJES_PAGINACION } from '../../ventas/dto/mensajes-ventas';
 
 function aNumero() {
@@ -20,4 +21,9 @@ export class ListarFacturasPorCobrarDto implements FiltroFacturasPorCobrar {
   @Type(aNumero)
   @IsOptional()
   porPagina?: number;
+
+  @MaxLength(100, { message: MENSAJES_USUARIO.busquedaLongitud })
+  @IsString({ message: MENSAJES_USUARIO.busquedaTexto })
+  @IsOptional()
+  busqueda?: string;
 }

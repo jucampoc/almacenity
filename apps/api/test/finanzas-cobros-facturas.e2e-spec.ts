@@ -23,6 +23,7 @@ import { buscarClaves, clavesConCosto } from './detector-claves';
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-cobros-1';
 const PREFIJO_TELEFONO = '3990018';
+const PREFIJO_CLIENTE = '3990052';
 const RUTA = '/api/finanzas/cobros/facturas';
 const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
 const MENSAJE_PAGINA = 'La página debe ser un número entero mayor o igual a 1';
@@ -35,6 +36,7 @@ interface PagoPrueba {
 
 interface DatosFactura {
   repartidorId: number | null;
+  clienteId?: number;
   estadoPedido?: EstadoPedido;
   estadoFactura?: EstadoFactura;
   total?: string | number;
@@ -104,7 +106,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     const total = datos.total ?? 100000;
     const pedido = await prisma.pedido.create({
       data: {
-        clienteId: idCliente,
+        clienteId: datos.clienteId ?? idCliente,
         creadoPorId: idEncargada,
         estado: datos.estadoPedido ?? 'entregado',
         distribuidorId: datos.repartidorId,
@@ -148,6 +150,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     await prisma.factura.deleteMany({ where: { pedidoId: { in: ids } } });
     await prisma.pedido.deleteMany({ where: { id: { in: ids } } });
     pedidos.clear();
+    await prisma.cliente.deleteMany({ where: { telefono: { startsWith: PREFIJO_CLIENTE } } });
     const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
     await prisma.usuarioPermiso.deleteMany({ where: { usuario } });
     await prisma.usuario.deleteMany({ where: usuario });
@@ -655,6 +658,178 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
       const propio = await pagina(repartidor.token);
       expect(propio.total).toBe(1);
       expect(propio.resumen.totalPorCobrar).toBe(0.1);
+    });
+  });
+
+  describe('búsqueda por cliente', function () {
+    function crearCliente(nombre: string, sufijo: string, activo = true) {
+      return prisma.cliente.create({
+        data: {
+          nombre,
+          telefono: `${PREFIJO_CLIENTE}${sufijo}`,
+          direccion: `Dirección privada ${sufijo}`,
+          activo,
+        },
+      });
+    }
+
+    function buscar(token: string, busqueda: string, extra = '') {
+      return pagina(token, `?busqueda=${encodeURIComponent(busqueda)}${extra}`);
+    }
+
+    async function preparar() {
+      const zuniga = await crearCliente('Ferretería Zuniga Norte', '1234');
+      const ortiz = await crearCliente('Tienda Ortiz', '5678');
+      const zunigaA = await crearFactura({
+        repartidorId: repartidor.id,
+        clienteId: zuniga.id,
+        saldo: '0.10',
+      });
+      const zunigaB = await crearFactura({
+        repartidorId: repartidor.id,
+        clienteId: zuniga.id,
+        saldo: '0.20',
+      });
+      const ortizA = await crearFactura({
+        repartidorId: repartidor.id,
+        clienteId: ortiz.id,
+        saldo: '500',
+        fecha: new Date(Date.now() - 10 * 86_400_000),
+      });
+      return { zuniga, ortiz, zunigaA, zunigaB, ortizA };
+    }
+
+    it('encuentra por parte del nombre sin distinguir mayúsculas y recorta espacios', async function () {
+      const { zunigaA, zunigaB } = await preparar();
+
+      for (const busqueda of ['zuNIGA', '  ga No  ', 'Ferretería Zuniga Norte']) {
+        const resultado = await buscar(repartidor.token, busqueda);
+
+        expect(numeros(resultado.facturas)).toEqual([zunigaA.numero, zunigaB.numero]);
+        expect(resultado.total).toBe(2);
+        expect(resultado.resumen.totalPorCobrar).toBe(0.3);
+        expect(resultado.resumen.antiguedadPromedioDias).toBe(0);
+      }
+    });
+
+    it('encuentra por parte del teléfono, con o sin separadores, sin devolver el teléfono', async function () {
+      const { zuniga, ortizA } = await preparar();
+
+      for (const busqueda of ['0525678', '052 5678', '(399) 0052-5678']) {
+        const respuesta = await consultar(
+          repartidor.token,
+          `?busqueda=${encodeURIComponent(busqueda)}`,
+        ).expect(200);
+        const resultado = respuesta.body as PaginaFacturasPorCobrar;
+
+        expect(numeros(resultado.facturas)).toEqual([ortizA.numero]);
+        expect(resultado.resumen.totalPorCobrar).toBe(500);
+        expect(resultado.resumen.antiguedadPromedioDias).toBe(10);
+        expect(respuesta.text).not.toContain(PREFIJO_CLIENTE);
+        expect(respuesta.text).not.toContain('Dirección privada');
+        expect(buscarClaves(respuesta.body, /telefono|direccion/i)).toEqual([]);
+      }
+      expect(zuniga.telefono).toContain(PREFIJO_CLIENTE);
+    });
+
+    it('un texto que no es teléfono no busca por los dígitos del teléfono', async function () {
+      await preparar();
+
+      const resultado = await buscar(repartidor.token, 'Calle 5678');
+
+      expect(resultado.facturas).toEqual([]);
+      expect(resultado.total).toBe(0);
+    });
+
+    it('una búsqueda vacía o solo con espacios equivale a no enviarla', async function () {
+      await preparar();
+      const sinBusqueda = await pagina(repartidor.token);
+
+      for (const consulta of ['?busqueda=', '?busqueda=%20%20%20']) {
+        expect(await pagina(repartidor.token, consulta)).toEqual(sinBusqueda);
+      }
+      expect(sinBusqueda.total).toBe(3);
+    });
+
+    it('pagina el resultado filtrado y el resumen cubre todas sus páginas', async function () {
+      const { zuniga, zunigaA, zunigaB } = await preparar();
+      const zunigaC = await crearFactura({
+        repartidorId: repartidor.id,
+        clienteId: zuniga.id,
+        saldo: '7.07',
+      });
+
+      const primera = await buscar(repartidor.token, 'zuniga', '&porPagina=2');
+      const segunda = await buscar(repartidor.token, 'zuniga', '&porPagina=2&pagina=2');
+
+      expect(numeros(primera.facturas)).toEqual([zunigaA.numero, zunigaB.numero]);
+      expect(numeros(segunda.facturas)).toEqual([zunigaC.numero]);
+      for (const resultado of [primera, segunda]) {
+        expect(resultado).toMatchObject({
+          total: 3,
+          porPagina: 2,
+          totalPaginas: 2,
+          resumen: { totalPorCobrar: 7.37, antiguedadPromedioDias: 0 },
+        });
+      }
+    });
+
+    it('sin coincidencias devuelve una página vacía con resumen en cero', async function () {
+      await preparar();
+
+      expect(await buscar(repartidor.token, 'no existe ningún cliente así')).toEqual({
+        facturas: [],
+        total: 0,
+        pagina: 1,
+        porPagina: 20,
+        totalPaginas: 0,
+        resumen: { totalPorCobrar: 0, antiguedadPromedioDias: null },
+      });
+    });
+
+    it('respeta el alcance: el repartidor solo ve las suyas y la vista global las de todos', async function () {
+      const { zuniga, zunigaA, zunigaB } = await preparar();
+      const otro = await crearUsuarioPrueba('200', 'distribuidor');
+      const ajena = await crearFactura({ repartidorId: otro.id, clienteId: zuniga.id, saldo: 9 });
+      const inactivo = await crearCliente('Zuniga Inactivo', '9999', false);
+      const deInactivo = await crearFactura({
+        repartidorId: otro.id,
+        clienteId: inactivo.id,
+        saldo: 1,
+      });
+      await crearFactura({
+        repartidorId: repartidor.id,
+        clienteId: zuniga.id,
+        estadoFactura: 'anulada',
+      });
+
+      const propio = await buscar(repartidor.token, 'zuniga');
+      const global = await buscar(tokenEncargada, 'zuniga');
+
+      expect(numeros(propio.facturas)).toEqual([zunigaA.numero, zunigaB.numero]);
+      expect(propio.resumen.totalPorCobrar).toBe(0.3);
+      expect(numeros(global.facturas).sort()).toEqual(
+        [zunigaA.numero, zunigaB.numero, ajena.numero, deInactivo.numero].sort(),
+      );
+      expect(global.total).toBe(4);
+      expect(global.resumen.totalPorCobrar).toBe(10.3);
+    });
+
+    it.each([
+      [
+        'más de 100 caracteres',
+        `?busqueda=${'a'.repeat(101)}`,
+        'La búsqueda no puede tener más de 100 caracteres',
+      ],
+      ['un arreglo', '?busqueda=a&busqueda=b', 'La búsqueda debe ser un texto'],
+    ])('rechaza una búsqueda con %s', async function (_caso, consulta, mensaje) {
+      const respuesta = await consultar(repartidor.token, consulta).expect(400);
+
+      expect((respuesta.body as { message: string[] }).message).toEqual([mensaje]);
+    });
+
+    it('acepta exactamente 100 caracteres', async function () {
+      await consultar(repartidor.token, `?busqueda=${'a'.repeat(100)}`).expect(200);
     });
   });
 

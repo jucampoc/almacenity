@@ -29,11 +29,17 @@ const RUTA_PAGOS = '/finanzas/pagos';
 const RUTA_CUADRES = '/finanzas/cuadres';
 const RUTA_EXCEPCIONES_PAGO = '/finanzas/excepciones-pago';
 
+function normalizarFiltroFacturas(filtro: FiltroFacturasPorCobrar): FiltroFacturasPorCobrar {
+  const { busqueda, ...resto } = filtro;
+  const texto = busqueda?.trim();
+  return texto ? { ...resto, busqueda: texto } : resto;
+}
+
 export const clavesFinanzas = {
   todas: ['finanzas'] as const,
   facturasPorCobrar: ['finanzas', 'cobros', 'facturas'] as const,
   listaFacturasPorCobrar: function (filtro: FiltroFacturasPorCobrar) {
-    return ['finanzas', 'cobros', 'facturas', 'lista', filtro] as const;
+    return ['finanzas', 'cobros', 'facturas', 'lista', normalizarFiltroFacturas(filtro)] as const;
   },
   transferenciasPendientes: ['finanzas', 'cobros', 'transferencias-pendientes'] as const,
   listaTransferenciasPendientes: function (filtro: FiltroTransferenciasPendientes) {
@@ -72,6 +78,10 @@ export function listarFacturasPorCobrar(
   }
   if (filtro.porPagina !== undefined) {
     parametros.set('porPagina', String(filtro.porPagina));
+  }
+  const busqueda = filtro.busqueda?.trim();
+  if (busqueda) {
+    parametros.set('busqueda', busqueda);
   }
   const texto = parametros.toString();
   return solicitar<PaginaFacturasPorCobrar>(

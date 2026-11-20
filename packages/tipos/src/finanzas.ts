@@ -28,6 +28,7 @@ export interface CobroFactura extends FacturaPorCobrar {
 export interface FiltroFacturasPorCobrar {
   pagina?: number;
   porPagina?: number;
+  busqueda?: string;
 }
 
 export interface ResumenFacturasPorCobrar {
