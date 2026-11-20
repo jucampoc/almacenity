@@ -40,6 +40,7 @@ const TODAS = [
   'Transferencias pendientes',
   'Efectivo pendiente de cuadre',
   'Historial de cuadres',
+  'Excepciones de pagos',
 ];
 const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
 const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };

@@ -13,6 +13,7 @@ import { useSesion } from '../../sesion/useSesion';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { BandejaEfectivo } from './BandejaEfectivo';
+import { BandejaExcepcionesPago } from './BandejaExcepcionesPago';
 import { BandejaFacturasPorCobrar } from './BandejaFacturasPorCobrar';
 import { BandejaHistorialCuadres } from './BandejaHistorialCuadres';
 import { BandejaPagosEnRevision } from './BandejaPagosEnRevision';
@@ -88,6 +89,7 @@ const CONTENIDO: Record<VistaCobros, () => React.JSX.Element> = {
   transferencias: VistaTransferencias,
   efectivo: VistaEfectivo,
   cuadres: BandejaHistorialCuadres,
+  excepciones: BandejaExcepcionesPago,
 };
 
 export function PaginaCobros({ vista }: { vista: VistaCobros }) {

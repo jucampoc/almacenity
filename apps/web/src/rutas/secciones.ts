@@ -192,7 +192,13 @@ export const SECCIONES: Seccion[] = [
     ruta: '/cobros',
     etiqueta: 'Cobros',
     icono: Wallet,
-    permisos: ['cobros.registrar', 'cobros.ver_todos', 'pagos.confirmar', 'cuadres.registrar'],
+    permisos: [
+      'cobros.registrar',
+      'cobros.ver_todos',
+      'pagos.confirmar',
+      'cuadres.registrar',
+      'pagos.resolver_anulados',
+    ],
     paginas: [
       { elemento: createElement(InicioCobros) },
       ...VISTAS_COBROS.map(function (definicion) {
