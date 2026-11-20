@@ -1,8 +1,10 @@
 import type {
   CuadreRegistrado,
   DetalleCuadre,
+  DetalleExcepcionPago,
   EfectivoPendiente,
   PaginaCuadres,
+  PaginaExcepcionesPago,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
   PagosEnRevision,
@@ -14,14 +16,17 @@ import { ErrorApi, MENSAJE_SIN_CONEXION, mensajesDeError } from './cliente';
 import {
   clavesFinanzas,
   confirmarTransferencia,
+  ejecutarAccionExcepcionPago,
   listarCuadres,
   listarEfectivoEnRevision,
+  listarExcepcionesPago,
   listarFacturasPorCobrar,
   listarRepartidoresConCuadres,
   listarTransferenciasEnRevision,
   listarTransferenciasPendientes,
   obtenerCuadre,
   obtenerEfectivoPendiente,
+  obtenerExcepcionPago,
   registrarCuadre,
   registrarPago,
 } from './finanzas';
@@ -58,6 +63,56 @@ const RESPUESTA_PAGO: RespuestaRegistrarPago = {
 };
 
 const CLAVE = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
+
+const DETALLE_EXCEPCION: DetalleExcepcionPago = {
+  id: 7,
+  version: 2,
+  estado: 'abierta',
+  custodia: 'banco',
+  resultado: null,
+  custodio: null,
+  abiertaEn: '2026-11-18T10:00:00.000Z',
+  abiertaPor: { id: 2, nombre: 'Laura' },
+  cargaInicial: false,
+  cerradaEn: null,
+  cerradaPor: null,
+  pago: {
+    id: 70,
+    monto: 12345.67,
+    medio: 'transferencia',
+    fecha: '2026-11-17T15:00:00.000Z',
+    recibidoPor: { id: 2, nombre: 'Laura' },
+    estado: 'pendiente',
+  },
+  factura: { numero: 31 },
+  pedido: { numero: 57 },
+  cliente: { nombre: 'Tienda La Esquina' },
+  accionesDisponibles: ['devolver_al_cliente'],
+  eventos: [
+    {
+      id: 1,
+      tipo: 'abierta',
+      registradoPor: { id: 2, nombre: 'Laura' },
+      entregadoPor: null,
+      recibidoPor: null,
+      custodiaResultante: 'sin_verificar',
+      custodioResultante: null,
+      nota: null,
+      referencia: null,
+      fechaHecho: '2026-11-18T10:00:00.000Z',
+      registradoEn: '2026-11-18T10:00:00.000Z',
+    },
+  ],
+  reembolso: null,
+};
+
+const PAGINA_EXCEPCIONES: PaginaExcepcionesPago = {
+  excepciones: [DETALLE_EXCEPCION],
+  total: 1,
+  pagina: 1,
+  porPagina: 20,
+  totalPaginas: 1,
+};
 
 function crearRespuesta(cuerpo: unknown, estado = 200): Response {
   return new Response(JSON.stringify(cuerpo), {
@@ -801,6 +856,197 @@ describe('api de finanzas', function () {
     });
   });
 
+  describe('excepciones de pagos anulados', function () {
+    describe('listarExcepcionesPago', function () {
+      it('consulta la ruta con GET y devuelve la página', async function () {
+        fetchSimulado.mockResolvedValueOnce(crearRespuesta(PAGINA_EXCEPCIONES));
+
+        const resultado = await listarExcepcionesPago();
+
+        expect(fetchSimulado).toHaveBeenCalledTimes(1);
+        expect(llamada().url).toBe('/api/finanzas/excepciones-pago');
+        expect(llamada().opciones.method).toBe('GET');
+        expect(llamada().opciones.body).toBeUndefined();
+        expect(resultado).toEqual(PAGINA_EXCEPCIONES);
+      });
+
+      it.each([
+        ['sin filtro', {}, '/api/finanzas/excepciones-pago'],
+        ['estado', { estado: 'abierta' as const }, '/api/finanzas/excepciones-pago?estado=abierta'],
+        ['medio', { medio: 'efectivo' as const }, '/api/finanzas/excepciones-pago?medio=efectivo'],
+        [
+          'custodia',
+          { custodia: 'sin_verificar' as const },
+          '/api/finanzas/excepciones-pago?custodia=sin_verificar',
+        ],
+        [
+          'todos, en orden',
+          {
+            estado: 'cerrada' as const,
+            medio: 'transferencia' as const,
+            custodia: 'banco' as const,
+            pagina: 2,
+            porPagina: 10,
+          },
+          '/api/finanzas/excepciones-pago?estado=cerrada&medio=transferencia&custodia=banco&pagina=2&porPagina=10',
+        ],
+        [
+          'ceros, que la api valida',
+          { pagina: 0, porPagina: 0 },
+          '/api/finanzas/excepciones-pago?pagina=0&porPagina=0',
+        ],
+        [
+          'valores indefinidos',
+          { estado: undefined, medio: undefined, custodia: undefined, pagina: undefined },
+          '/api/finanzas/excepciones-pago',
+        ],
+      ])('envía solo los parámetros con valor: %s', async function (_caso, filtro, url) {
+        fetchSimulado.mockResolvedValueOnce(crearRespuesta(PAGINA_EXCEPCIONES));
+
+        await listarExcepcionesPago(filtro);
+
+        expect(llamada().url).toBe(url);
+      });
+
+      it.each([
+        [403, 'No tienes permiso para realizar esta acción'],
+        [400, 'El estado debe ser abierta o cerrada'],
+      ])('propaga el error %s de la api', async function (estado, mensaje) {
+        const cuerpo = { statusCode: estado, message: [mensaje] };
+        fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
+
+        const error = await listarExcepcionesPago().catch(function (fallo: unknown) {
+          return fallo;
+        });
+
+        expect(error).toBeInstanceOf(ErrorApi);
+        expect(error).toMatchObject({ estado, mensajes: [mensaje], datos: cuerpo });
+      });
+    });
+
+    describe('obtenerExcepcionPago', function () {
+      it('consulta el detalle por id con GET', async function () {
+        fetchSimulado.mockResolvedValueOnce(crearRespuesta(DETALLE_EXCEPCION));
+
+        const resultado = await obtenerExcepcionPago(7);
+
+        expect(llamada().url).toBe('/api/finanzas/excepciones-pago/7');
+        expect(llamada().opciones.method).toBe('GET');
+        expect(llamada().opciones.body).toBeUndefined();
+        expect(resultado).toEqual(DETALLE_EXCEPCION);
+      });
+
+      it('propaga el 404 de una excepción inexistente', async function () {
+        fetchSimulado.mockResolvedValueOnce(
+          crearRespuesta({ statusCode: 404, message: 'La excepción de pago no existe' }, 404),
+        );
+
+        await expect(obtenerExcepcionPago(99)).rejects.toMatchObject({
+          estado: 404,
+          mensajes: ['La excepción de pago no existe'],
+        });
+      });
+    });
+
+    describe('ejecutarAccionExcepcionPago', function () {
+      const SOLICITUD = {
+        accion: 'devolver_al_cliente' as const,
+        nota: 'Devuelto por transferencia',
+        fechaHecho: '2026-11-19T15:00:00.000Z',
+        referencia: 'TRX-991',
+        medioSalida: 'transferencia' as const,
+        entregadoPorId: 1,
+        versionEsperada: 2,
+        claveIdempotencia: CLAVE,
+      };
+
+      it('envía un POST con el cuerpo exacto y devuelve el detalle', async function () {
+        fetchSimulado.mockResolvedValueOnce(crearRespuesta(DETALLE_EXCEPCION, 201));
+        const solicitud = { ...SOLICITUD };
+
+        const resultado = await ejecutarAccionExcepcionPago(7, solicitud);
+
+        expect(llamada().url).toBe('/api/finanzas/excepciones-pago/7/acciones');
+        expect(llamada().opciones.method).toBe('POST');
+        expect(llamada().opciones.body).toBe(JSON.stringify(SOLICITUD));
+        expect(new Headers(llamada().opciones.headers).get('Content-Type')).toBe(
+          'application/json',
+        );
+        expect(resultado).toEqual(DETALLE_EXCEPCION);
+        expect(solicitud).toEqual(SOLICITUD);
+      });
+
+      it('no agrega ni calcula campos: una acción mínima viaja tal cual', async function () {
+        fetchSimulado.mockResolvedValueOnce(crearRespuesta(DETALLE_EXCEPCION, 201));
+        const minima = {
+          accion: 'marcar_no_recibida' as const,
+          nota: 'No llegó al banco',
+          fechaHecho: '2026-11-19T15:00:00.000Z',
+          versionEsperada: 1,
+          claveIdempotencia: CLAVE,
+        };
+
+        await ejecutarAccionExcepcionPago(7, minima);
+
+        expect(JSON.parse(llamada().opciones.body as string)).toEqual(minima);
+      });
+
+      it('un reintento idéntico acepta el 200 y reenvía la misma clave', async function () {
+        fetchSimulado
+          .mockResolvedValueOnce(new Response(null, { status: 503 }))
+          .mockResolvedValueOnce(crearRespuesta(DETALLE_EXCEPCION, 200));
+
+        await expect(ejecutarAccionExcepcionPago(7, SOLICITUD)).rejects.toMatchObject({
+          estado: 503,
+          mensajes: [MENSAJE_SIN_CONEXION],
+        });
+        const resultado = await ejecutarAccionExcepcionPago(7, SOLICITUD);
+
+        expect(resultado).toEqual(DETALLE_EXCEPCION);
+        expect(llamada(1).opciones.body).toBe(llamada(0).opciones.body);
+      });
+
+      it('propaga el 409 de versión con la versión actual en sus datos', async function () {
+        const cuerpo = {
+          statusCode: 409,
+          message: 'La excepción cambió mientras la revisabas; vuelve a cargarla',
+          error: 'Conflict',
+          version: 3,
+        };
+        fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, 409));
+
+        const error = await ejecutarAccionExcepcionPago(7, SOLICITUD).catch(function (
+          fallo: unknown,
+        ) {
+          return fallo;
+        });
+
+        expect(error).toBeInstanceOf(ErrorApi);
+        expect(error).toMatchObject({
+          estado: 409,
+          mensajes: ['La excepción cambió mientras la revisabas; vuelve a cargarla'],
+          datos: cuerpo,
+        });
+      });
+
+      it.each([
+        [409, 'Esta acción no está disponible para la excepción en su estado actual'],
+        [409, 'La clave de idempotencia ya se usó en otra acción con datos distintos'],
+        [400, 'La fecha del hecho no puede ser futura'],
+        [403, 'No tienes permiso para realizar esta acción'],
+      ])('propaga el error %s "%s"', async function (estado, mensaje) {
+        const cuerpo = { statusCode: estado, message: estado === 400 ? [mensaje] : mensaje };
+        fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
+
+        await expect(ejecutarAccionExcepcionPago(7, SOLICITUD)).rejects.toMatchObject({
+          estado,
+          mensajes: [mensaje],
+          datos: cuerpo,
+        });
+      });
+    });
+  });
+
   describe('claves de consulta', function () {
     it('usan el prefijo propio de finanzas', function () {
       expect(clavesFinanzas.todas).toEqual(['finanzas']);
@@ -920,6 +1166,49 @@ describe('api de finanzas', function () {
 
       expect(transferencias.slice(0, 3)).not.toEqual(clavesFinanzas.facturasPorCobrar);
       expect(facturas.slice(0, 3)).not.toEqual(clavesFinanzas.transferenciasPendientes);
+    });
+
+    it('las excepciones de pagos tienen claves propias para lista, filtros y detalle', function () {
+      const filtro = { estado: 'abierta' as const, medio: 'efectivo' as const, pagina: 2 };
+
+      expect(clavesFinanzas.excepcionesPago).toEqual(['finanzas', 'excepciones-pago']);
+      expect(clavesFinanzas.listasExcepcionesPago).toEqual([
+        'finanzas',
+        'excepciones-pago',
+        'lista',
+      ]);
+      expect(clavesFinanzas.listaExcepcionesPago(filtro)).toEqual([
+        'finanzas',
+        'excepciones-pago',
+        'lista',
+        filtro,
+      ]);
+      expect(clavesFinanzas.excepcionPago(7)).toEqual([
+        'finanzas',
+        'excepciones-pago',
+        'detalle',
+        7,
+      ]);
+      expect(clavesFinanzas.listaExcepcionesPago({})).not.toEqual(
+        clavesFinanzas.listaExcepcionesPago(filtro),
+      );
+      for (const clave of [
+        clavesFinanzas.listasExcepcionesPago,
+        clavesFinanzas.listaExcepcionesPago(filtro),
+        clavesFinanzas.excepcionPago(7),
+      ]) {
+        expect(clave.slice(0, 2)).toEqual(clavesFinanzas.excepcionesPago);
+      }
+      expect(clavesFinanzas.excepcionPago(7).slice(0, 3)).not.toEqual(
+        clavesFinanzas.listasExcepcionesPago,
+      );
+      for (const otra of [
+        clavesFinanzas.transferenciasEnRevision,
+        clavesFinanzas.efectivoEnRevision,
+        clavesFinanzas.cuadres,
+      ]) {
+        expect(otra.slice(0, 2)).not.toEqual(clavesFinanzas.excepcionesPago);
+      }
     });
   });
 });
