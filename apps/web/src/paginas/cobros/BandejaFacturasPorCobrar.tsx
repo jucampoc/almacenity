@@ -1,7 +1,7 @@
 import type { FacturaPorCobrarListada, RespuestaRegistrarPago } from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Wallet } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { clavesFinanzas, listarFacturasPorCobrar } from '../../api/finanzas';
 import { clavesVentas } from '../../api/ventas';
 import { AvisoExito } from '../../componentes/AvisoExito';
@@ -20,11 +20,19 @@ import { formatearPesos } from '../../utilidades/formato';
 import { useValorDiferido } from '../../utilidades/useValorDiferido';
 import { anchoBarraPagada, formatearPorcentajePagado, porcentajePagado } from './avancePago';
 import { DialogoCobroFactura } from './DialogoCobroFactura';
+import { ListaFacturasCompletadas } from './ListaFacturasCompletadas';
 import { ResumenFacturasPorCobrar } from './ResumenFacturasPorCobrar';
 import { mensajeCobroRegistrado } from './textos';
 
 const ESPERA_BUSQUEDA_MS = 300;
 const MAXIMO_BUSQUEDA = 100;
+
+type PestanaFacturas = 'pendientes' | 'completadas';
+
+const PESTANAS_FACTURAS: { id: PestanaFacturas; etiqueta: string }[] = [
+  { id: 'pendientes', etiqueta: 'Pendientes' },
+  { id: 'completadas', etiqueta: 'Completadas' },
+];
 
 function describirTotal(total: number): string {
   return total === 1 ? '1 factura por cobrar' : `${total} facturas por cobrar`;
@@ -173,11 +181,17 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
   const registraPropias = useTienePermiso('cobros.registrar');
   const registraTodas = useTienePermiso('cobros.registrar_todos');
   const [texto, asignarTexto] = useState('');
+  const [pestana, asignarPestana] = useState<PestanaFacturas>('pendientes');
+  const pestanas = useRef<Record<PestanaFacturas, HTMLButtonElement | null>>({
+    pendientes: null,
+    completadas: null,
+  });
   const busqueda = useValorDiferido(texto.trim(), ESPERA_BUSQUEDA_MS);
   const busquedaAnterior = useRef(busqueda);
   const clave = clavesFinanzas.listaFacturasPorCobrar({ busqueda });
   const consulta = useInfiniteQuery({
     queryKey: clave,
+    enabled: pestana === 'pendientes',
     queryFn: function ({ pageParam }) {
       return listarFacturasPorCobrar(
         busqueda ? { pagina: pageParam, busqueda } : { pagina: pageParam },
@@ -198,10 +212,30 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
           queryKey: clavesFinanzas.listaFacturasPorCobrar({ busqueda: anterior }),
           exact: true,
         });
+        clienteConsultas.removeQueries({
+          queryKey: clavesFinanzas.listaFacturasCompletadas({ busqueda: anterior }),
+          exact: true,
+        });
       }
     },
     [busqueda, clienteConsultas],
   );
+
+  function elegirPestana(siguiente: PestanaFacturas) {
+    asignarPestana(siguiente);
+    pestanas.current[siguiente]?.focus();
+  }
+
+  function alPresionarPestana(evento: KeyboardEvent<HTMLButtonElement>) {
+    if (evento.key === 'ArrowRight' || evento.key === 'ArrowLeft') {
+      evento.preventDefault();
+      elegirPestana(pestana === 'pendientes' ? 'completadas' : 'pendientes');
+    }
+  }
+
+  function limpiarBusqueda() {
+    asignarTexto('');
+  }
 
   function alRegistrar(respuesta: RespuestaRegistrarPago) {
     const numero = respuesta.factura.numero;
@@ -245,13 +279,7 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
       <EstadoVacio
         mensaje={`Ninguna factura por cobrar coincide con “${busqueda}”`}
         accion={
-          <button
-            type="button"
-            onClick={function () {
-              asignarTexto('');
-            }}
-            className={CLASES_BOTON_SECUNDARIO}
-          >
+          <button type="button" onClick={limpiarBusqueda} className={CLASES_BOTON_SECUNDARIO}>
             Limpiar búsqueda
           </button>
         }
@@ -338,8 +366,57 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
         </p>
       )}
       {exito && <AvisoExito mensaje={exito} />}
-      {!consulta.isPending && ultimaPagina && <ResumenFacturasPorCobrar pagina={ultimaPagina} />}
-      {contenido}
+      <div
+        role="tablist"
+        aria-label="Estado de las facturas"
+        className="flex gap-1 border-b border-borde"
+      >
+        {PESTANAS_FACTURAS.map(function (opcion) {
+          const seleccionada = opcion.id === pestana;
+          return (
+            <button
+              key={opcion.id}
+              ref={function (elemento) {
+                pestanas.current[opcion.id] = elemento;
+              }}
+              id={`pestana-facturas-${opcion.id}`}
+              type="button"
+              role="tab"
+              aria-selected={seleccionada}
+              aria-controls={`panel-facturas-${opcion.id}`}
+              tabIndex={seleccionada ? 0 : -1}
+              onClick={function () {
+                elegirPestana(opcion.id);
+              }}
+              onKeyDown={alPresionarPestana}
+              className={
+                seleccionada
+                  ? '-mb-px min-h-12 border-b-2 border-primario px-3 text-cuerpo-pequeno font-semibold text-texto'
+                  : 'min-h-12 px-3 text-cuerpo-pequeno text-texto-suave hover:text-texto'
+              }
+            >
+              {opcion.etiqueta}
+            </button>
+          );
+        })}
+      </div>
+      <div
+        role="tabpanel"
+        id={`panel-facturas-${pestana}`}
+        aria-labelledby={`pestana-facturas-${pestana}`}
+        className="flex min-w-0 flex-col gap-4"
+      >
+        {pestana === 'pendientes' ? (
+          <>
+            {!consulta.isPending && ultimaPagina && (
+              <ResumenFacturasPorCobrar pagina={ultimaPagina} />
+            )}
+            {contenido}
+          </>
+        ) : (
+          <ListaFacturasCompletadas busqueda={busqueda} alLimpiarBusqueda={limpiarBusqueda} />
+        )}
+      </div>
     </section>
   );
 }
