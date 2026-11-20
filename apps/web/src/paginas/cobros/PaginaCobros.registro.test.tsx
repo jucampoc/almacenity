@@ -2,10 +2,12 @@ import type {
   CobroFactura,
   FacturaPorCobrarListada,
   PaginaFacturasPorCobrar,
+  PerfilUsuario,
   RespuestaRegistrarPago,
   SolicitudRegistrarPago,
   UsuarioSesion,
 } from '@almacenity/tipos';
+import { PERMISOS_POR_ROL } from '@almacenity/tipos';
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -154,7 +156,7 @@ function tarjeta(numero = 31) {
 
 function disparador(numero = 31) {
   return within(tarjeta(numero)).getByRole('button', {
-    name: `Registrar cobro de la factura #${numero}`,
+    name: `Registrar abono o pago de la factura #${numero}`,
   });
 }
 
@@ -260,7 +262,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
         crearFactura({ numero: 32, pagosPendientes: 80000, disponible: 0 }),
       ]);
 
-      expect(disparador()).toHaveTextContent('Registrar cobro');
+      expect(disparador()).toHaveTextContent('Registrar abono o pago');
       expect(disparador().className).toContain('min-h-12');
       expect(disparador()).toHaveAttribute('aria-haspopup', 'dialog');
       expect(within(tarjeta(32)).queryByRole('button')).not.toBeInTheDocument();
@@ -918,7 +920,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
     });
   });
 
-  describe('solo consulta', function () {
+  describe('permisos', function () {
     it.each([
       ['el dueño', { id: 1, nombre: 'Dueño', rol: 'dueno' } as UsuarioSesion],
       ['la encargada', { id: 2, nombre: 'Encargada', rol: 'encargada' } as UsuarioSesion],
@@ -926,8 +928,26 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
         'el desarrollador',
         { id: 9, nombre: 'Desarrollador', rol: 'desarrollador' } as UsuarioSesion,
       ],
-    ])('%s no ve el botón ni el diálogo', async function (_caso, usuario) {
-      await abrir([crearFactura()], usuario);
+    ])(
+      '%s con cobros.registrar_todos abre el diálogo de esa factura',
+      async function (_caso, usuario) {
+        const eventos = await abrir([crearFactura()], usuario);
+
+        await eventos.click(disparador());
+
+        expect(await within(dialogo()).findByRole('form')).toBeInTheDocument();
+        expect(cobroSimulado).toHaveBeenCalledWith(31);
+      },
+    );
+
+    it('sin cobros.registrar ni cobros.registrar_todos no ve el botón ni el diálogo', async function () {
+      const soloConsulta: PerfilUsuario = {
+        id: 3,
+        nombre: 'Consulta',
+        rol: 'empacador',
+        permisos: [...PERMISOS_POR_ROL.empacador, 'cobros.ver_todos'],
+      };
+      await abrir([crearFactura()], soloConsulta);
 
       expect(within(tarjeta()).queryByRole('button')).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

@@ -87,11 +87,11 @@ function AvancePago({
 
 interface PropiedadesTarjetaCobro {
   factura: FacturaPorCobrarListada;
-  soloConsulta: boolean;
+  puedeRegistrar: boolean;
   alRegistrar: (respuesta: RespuestaRegistrarPago) => void;
 }
 
-function TarjetaCobro({ factura, soloConsulta, alRegistrar }: PropiedadesTarjetaCobro) {
+function TarjetaCobro({ factura, puedeRegistrar, alRegistrar }: PropiedadesTarjetaCobro) {
   const [dialogoAbierto, asignarDialogoAbierto] = useState(false);
   const disparador = useRef<HTMLButtonElement>(null);
   const sinDisponible = factura.disponible <= 0;
@@ -131,17 +131,7 @@ function TarjetaCobro({ factura, soloConsulta, alRegistrar }: PropiedadesTarjeta
         />
         <Dato etiqueta="Pagos pendientes" valor={formatearPesos(factura.pagosPendientes)} />
       </dl>
-      <div
-        className={`flex items-center justify-between gap-3 rounded-md px-3 py-2 ${
-          sinDisponible ? 'bg-fondo' : 'bg-primario-suave'
-        }`}
-      >
-        <span className="text-cuerpo font-semibold text-texto">Disponible para cobrar</span>
-        <span className="text-precio font-bold text-texto tabular-nums">
-          {formatearPesos(factura.disponible)}
-        </span>
-      </div>
-      {soloConsulta ? null : (
+      {puedeRegistrar && (
         <div className="mt-auto">
           {sinDisponible ? (
             <p className="text-cuerpo-pequeno text-texto-suave">
@@ -151,7 +141,7 @@ function TarjetaCobro({ factura, soloConsulta, alRegistrar }: PropiedadesTarjeta
             <button
               ref={disparador}
               type="button"
-              aria-label={`Registrar cobro de la factura #${factura.numero}`}
+              aria-label={`Registrar abono o pago de la factura #${factura.numero}`}
               aria-haspopup="dialog"
               onClick={function () {
                 asignarDialogoAbierto(true);
@@ -159,7 +149,7 @@ function TarjetaCobro({ factura, soloConsulta, alRegistrar }: PropiedadesTarjeta
               className={`${CLASES_BOTON_PRINCIPAL} w-full`}
             >
               <Wallet size={TAMANO_ICONO.control} aria-hidden="true" />
-              Registrar cobro
+              Registrar abono o pago
             </button>
           )}
           {dialogoAbierto && (
@@ -181,7 +171,9 @@ function TarjetaCobro({ factura, soloConsulta, alRegistrar }: PropiedadesTarjeta
 export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boolean }) {
   const clienteConsultas = useQueryClient();
   const [exito, asignarExito] = useState('');
+  const registraPropios = useTienePermiso('cobros.registrar');
   const registraCualquiera = useTienePermiso('cobros.registrar_todos');
+  const puedeRegistrar = registraPropios || registraCualquiera;
   const [texto, asignarTexto] = useState('');
   const busqueda = useValorDiferido(texto.trim(), ESPERA_BUSQUEDA_MS);
   const busquedaAnterior = useRef(busqueda);
@@ -286,7 +278,7 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
               <TarjetaCobro
                 key={factura.numero}
                 factura={factura}
-                soloConsulta={soloConsulta}
+                puedeRegistrar={puedeRegistrar}
                 alRegistrar={alRegistrar}
               />
             );
@@ -345,10 +337,8 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
       </div>
       {soloConsulta && (
         <p className="text-cuerpo-pequeno text-texto-suave">
-          Facturas de pedidos entregados por todos los repartidores. Solo consulta: el cobro lo
-          registra el repartidor.
-          {registraCualquiera &&
-            ' Para registrar un cobro recibido por ti, ábrelo desde el detalle de la factura en Facturas.'}
+          Facturas de pedidos entregados por todos los repartidores.
+          {!puedeRegistrar && ' Solo consulta: el cobro lo registra el repartidor.'}
         </p>
       )}
       {exito && <AvisoExito mensaje={exito} />}

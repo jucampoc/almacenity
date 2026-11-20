@@ -109,8 +109,7 @@ describe('PaginaCobros', function () {
       expect(texto).toContain(dato('Total', formatearPesos(100000)));
       expect(texto).toContain(dato('Saldo', formatearPesos(80000)));
       expect(texto).toContain(dato('Pagos pendientes', formatearPesos(25000.5)));
-      expect(texto).toContain(dato('Disponible para cobrar', formatearPesos(54999.5)));
-      expect(texto).toContain(normalizar('$ 54.999,5'));
+      expect(texto).not.toContain('Disponible para cobrar');
       expect(texto).not.toContain('Los pagos pendientes ya cubren el saldo');
     });
 
@@ -157,9 +156,6 @@ describe('PaginaCobros', function () {
       abrir();
 
       const factura = await tarjeta(31);
-      expect(normalizar(factura.textContent)).toContain(
-        dato('Disponible para cobrar', formatearPesos(0)),
-      );
       expect(factura).toHaveTextContent(
         'Los pagos pendientes ya cubren el saldo; no se puede registrar otro cobro.',
       );

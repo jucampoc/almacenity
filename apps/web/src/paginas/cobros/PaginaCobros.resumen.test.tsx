@@ -250,9 +250,6 @@ describe('PaginaCobros: resumen de facturas por cobrar', function () {
       ['Total por cobrar', '$ 450.000'],
       ['Antigüedad promedio', '9,2 días'],
     ]);
-    expect(
-      within(screen.getByRole('listitem', { name: 'Factura #31' })).queryByRole('button'),
-    ).not.toBeInTheDocument();
   });
 
   it('las tarjetas usan dos columnas en celular y tres cuando hay espacio', async function () {
