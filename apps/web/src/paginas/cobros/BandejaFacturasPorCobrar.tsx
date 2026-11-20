@@ -16,6 +16,7 @@ import { formatearFecha } from '../../utilidades/fechas';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { formatearPesos } from '../../utilidades/formato';
 import { DialogoCobroFactura } from './DialogoCobroFactura';
+import { ResumenFacturasPorCobrar } from './ResumenFacturasPorCobrar';
 import { mensajeCobroRegistrado } from './textos';
 
 function describirTotal(total: number): string {
@@ -149,6 +150,7 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
   const facturas = paginas.flatMap(function (pagina) {
     return pagina.facturas;
   });
+  const ultimaPagina = paginas.length > 0 ? paginas[paginas.length - 1] : null;
 
   let contenido;
   if (consulta.isPending) {
@@ -233,6 +235,7 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
         </p>
       )}
       {exito && <AvisoExito mensaje={exito} />}
+      {!consulta.isPending && ultimaPagina && <ResumenFacturasPorCobrar pagina={ultimaPagina} />}
       {contenido}
     </section>
   );
