@@ -23,6 +23,7 @@ export const MENSAJE_LINEA_AJENA = 'El producto no pertenece a este pedido';
 export const MENSAJE_LINEA_NO_EDITABLE =
   'Solo se puede marcar el empaque de productos en pedidos listos para empacar';
 export const MENSAJE_LINEAS_SIN_EMPACAR = 'Faltan productos por empacar';
+export const MENSAJE_FUERA_DE_COLA = 'El pedido no está en la cola de empaque';
 
 function aLineaPendiente(linea: LineaPendiente): LineaPendienteEmpaque {
   const producto = linea.variante.producto;
@@ -83,6 +84,17 @@ export class EmpaqueService {
     private readonly repositorio: EmpaqueRepository,
     private readonly pedidos: VentasRepository,
   ) {}
+
+  async obtenerPorEmpacar(numero: number): Promise<PedidoPorEmpacar> {
+    const fila = await this.repositorio.buscarPorNumero(numero);
+    if (!fila) {
+      throw new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE);
+    }
+    if (fila.estado !== 'facturado') {
+      throw new NotFoundException(MENSAJE_FUERA_DE_COLA);
+    }
+    return aPedidoPorEmpacar(fila);
+  }
 
   async listarPorEmpacar(filtro: FiltroPedidosPorEmpacar): Promise<PaginaPedidosPorEmpacar> {
     const pagina = filtro.pagina ?? 1;

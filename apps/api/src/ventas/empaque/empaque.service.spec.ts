@@ -6,6 +6,7 @@ import { EmpaqueRepository } from './empaque.repository';
 import {
   EmpaqueService,
   LineasSinEmpacarException,
+  MENSAJE_FUERA_DE_COLA,
   MENSAJE_LINEA_AJENA,
   MENSAJE_LINEA_NO_EDITABLE,
   MENSAJE_LINEAS_SIN_EMPACAR,
@@ -68,6 +69,7 @@ describe('EmpaqueService', function () {
     listarLineasPendientes: jest.fn(),
     marcarLinea: jest.fn(),
     buscarPorEmpacar: jest.fn(),
+    buscarPorNumero: jest.fn(),
   };
   const pedidos = { enTransaccion: jest.fn(), bloquearPedido: jest.fn() };
 
@@ -116,6 +118,64 @@ describe('EmpaqueService', function () {
       ],
     }).compile();
     servicio = modulo.get(EmpaqueService);
+  });
+
+  describe('obtenerPorEmpacar', function () {
+    it('devuelve el pedido facturado con el mismo formato de la cola', async function () {
+      repositorio.buscarPorNumero.mockResolvedValue({ ...crearFila(), estado: 'facturado' });
+
+      const pedido = await servicio.obtenerPorEmpacar(15);
+
+      expect(repositorio.buscarPorNumero).toHaveBeenCalledWith(15);
+      expect(pedido).toEqual({
+        numero: 15,
+        fecha: '2026-11-01T15:00:00.000Z',
+        cliente: { id: 4, nombre: 'Tienda La Esquina' },
+        nota: 'Empacar aparte',
+        lineas: [
+          {
+            varianteId: 10,
+            codigo: 'P-007',
+            nombre: 'Toalla',
+            variante: 'Azul',
+            codigoVariante: 'T-AZ',
+            cantidad: 2,
+            ubicacion: UBICACION,
+            empacada: true,
+          },
+          {
+            varianteId: 11,
+            codigo: 'P-001',
+            nombre: 'Escoba',
+            variante: null,
+            codigoVariante: null,
+            cantidad: 1,
+            ubicacion: null,
+            empacada: false,
+          },
+        ],
+      });
+      expect(pedido).not.toHaveProperty('estado');
+    });
+
+    it('responde 404 si el pedido no existe', async function () {
+      repositorio.buscarPorNumero.mockResolvedValue(null);
+
+      await expect(servicio.obtenerPorEmpacar(99)).rejects.toEqual(
+        new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE),
+      );
+    });
+
+    it.each(['pendiente', 'empacado', 'en_reparto', 'entregado', 'cancelado'])(
+      'responde 404 si el pedido está %s',
+      async function (estado) {
+        repositorio.buscarPorNumero.mockResolvedValue({ ...crearFila(), estado });
+
+        await expect(servicio.obtenerPorEmpacar(15)).rejects.toEqual(
+          new NotFoundException(MENSAJE_FUERA_DE_COLA),
+        );
+      },
+    );
   });
 
   it('usa la página 1 y el tamaño por defecto', async function () {

@@ -19,6 +19,13 @@ export class EmpaqueController {
     return this.servicio.listarPorEmpacar(filtro);
   }
 
+  @Get('pedidos/:numero')
+  obtenerPorEmpacar(
+    @Param('numero', VALIDAR_NUMERO_PEDIDO) numero: number,
+  ): Promise<PedidoPorEmpacar> {
+    return this.servicio.obtenerPorEmpacar(numero);
+  }
+
   @Post('pedidos/:numero/empacar')
   @HttpCode(200)
   empacarPedido(

@@ -4,10 +4,15 @@ import type {
   PedidoEmpacado,
   PedidoPorEmpacar,
 } from '@almacenity/tipos';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
-import { empacarPedido, listarPedidosPorEmpacar, marcarLineaEmpaque } from '../../api/ventas';
+import {
+  empacarPedido,
+  listarPedidosPorEmpacar,
+  marcarLineaEmpaque,
+  obtenerPedidoPorEmpacar,
+} from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 
@@ -18,6 +23,7 @@ vi.mock('../../api/ventas', async function (importarOriginal) {
     listarPedidosPorEmpacar: vi.fn(),
     empacarPedido: vi.fn(),
     marcarLineaEmpaque: vi.fn(),
+    obtenerPedidoPorEmpacar: vi.fn(),
   };
 });
 
@@ -26,6 +32,10 @@ type Usuario = ReturnType<typeof userEvent.setup>;
 const listarSimulado = vi.mocked(listarPedidosPorEmpacar);
 const empacarSimulado = vi.mocked(empacarPedido);
 const marcarSimulado = vi.mocked(marcarLineaEmpaque);
+const obtenerSimulado = vi.mocked(obtenerPedidoPorEmpacar);
+const PAGINAS = 'Páginas de la cola de empaque';
+const NO_EN_COLA = new ErrorApi(404, ['El pedido no está en la cola de empaque']);
+let enServidor: PedidoPorEmpacar[] = [];
 const EMPACADOR = { id: 3, nombre: 'Empacador', rol: 'empacador' as const };
 const REVISION = 'Revisé que todos los productos estén completos y empacados';
 const AVISO = 'El pedido cambió de estado y la lista se actualizó';
@@ -112,16 +122,24 @@ function quizaElementoCola(numero: number) {
   return screen.queryByRole('button', { name: new RegExp(`^Pedido #${numero},`) });
 }
 
-function detalle(numero: number) {
-  return screen.getByRole('article', { name: `Pedido #${numero}` });
-}
-
 function deslizador(numero: number) {
   return screen.getByRole('slider', { name: `Marcar empacado pedido #${numero}` });
 }
 
+function servir(pedidos: PedidoPorEmpacar[], cambios: Partial<PaginaPedidosPorEmpacar> = {}) {
+  enServidor = pedidos;
+  listarSimulado.mockResolvedValue(crearPagina(pedidos, cambios));
+}
+
+function buscarEnServidor(numero: number): Promise<PedidoPorEmpacar> {
+  const pedido = enServidor.find(function (candidato) {
+    return candidato.numero === numero;
+  });
+  return pedido ? Promise.resolve(pedido) : Promise.reject(NO_EN_COLA);
+}
+
 async function abrirCola(pedidos: PedidoPorEmpacar[], ruta = '/empaque') {
-  listarSimulado.mockResolvedValue(crearPagina(pedidos));
+  servir(pedidos);
   const enrutador = renderizarComo(EMPACADOR, ruta);
   await screen.findByRole('list', { name: 'Pedidos por empacar' });
   return enrutador;
@@ -129,7 +147,7 @@ async function abrirCola(pedidos: PedidoPorEmpacar[], ruta = '/empaque') {
 
 async function abrirPedido(usuario: Usuario, numero: number) {
   await usuario.click(elementoCola(numero));
-  return detalle(numero);
+  return screen.findByRole('article', { name: `Pedido #${numero}` });
 }
 
 async function abrirListo(usuario: Usuario, pedidos: PedidoPorEmpacar[], numero: number) {
@@ -147,6 +165,9 @@ async function confirmarConTeclado(usuario: Usuario, numero: number) {
 describe('PaginaEmpaque', function () {
   beforeEach(function () {
     listarSimulado.mockReset();
+    enServidor = [];
+    obtenerSimulado.mockReset();
+    obtenerSimulado.mockImplementation(buscarEnServidor);
     empacarSimulado.mockReset();
     marcarSimulado.mockReset();
     empacarSimulado.mockImplementation(function (numero) {
@@ -164,7 +185,7 @@ describe('PaginaEmpaque', function () {
       expect(document.title).toBe('Por empacar · Almacenity');
       expect(screen.getByRole('heading', { level: 1, name: 'Por empacar' })).toBeInTheDocument();
       expect(screen.getByText('2 pedidos por empacar')).toBeInTheDocument();
-      expect(listarSimulado).toHaveBeenCalledWith({ pagina: 1 });
+      expect(listarSimulado).toHaveBeenCalledWith({ pagina: 1, porPagina: 20 });
       const primero = elementoCola(15);
       expect(primero).toHaveAccessibleName('Pedido #15, Tienda La Esquina, 1 de 2 líneas listas');
       expect(normalizar(primero.textContent)).toContain(
@@ -188,19 +209,19 @@ describe('PaginaEmpaque', function () {
     });
 
     it('muestra la lista vacía sin espacio para un pedido abierto', async function () {
-      listarSimulado.mockResolvedValue(crearPagina([]));
+      servir([]);
 
       renderizarComo(EMPACADOR, '/empaque');
 
       expect(await screen.findByText('No hay pedidos por empacar')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('navigation', { name: PAGINAS })).not.toBeInTheDocument();
       expect(screen.queryByRole('region', { name: 'Pedido abierto' })).not.toBeInTheDocument();
     });
 
     it('muestra el error y Reintentar vuelve a consultar', async function () {
       const usuario = userEvent.setup();
       listarSimulado.mockRejectedValueOnce(ERROR_LISTA);
-      listarSimulado.mockResolvedValue(crearPagina([crearPedido()]));
+      servir([crearPedido()]);
 
       renderizarComo(EMPACADOR, '/empaque');
 
@@ -212,60 +233,253 @@ describe('PaginaEmpaque', function () {
     });
 
     describe('paginación', function () {
-      const PRIMERA = crearPagina([crearPedido({ numero: 1 })], { total: 2, totalPaginas: 2 });
-      const SEGUNDA = crearPagina([crearPedido({ numero: 2 })], {
-        total: 2,
-        pagina: 2,
-        totalPaginas: 2,
+      function pedidosDesde(desde: number, cantidad: number): PedidoPorEmpacar[] {
+        return Array.from({ length: cantidad }, function (_valor, indice) {
+          return crearPedido({ numero: desde + indice });
+        });
+      }
+
+      const PRIMERA = pedidosDesde(1, 20);
+      const SEGUNDA = pedidosDesde(21, 20);
+      const TERCERA = pedidosDesde(41, 5);
+
+      function servirPaginas() {
+        enServidor = [...PRIMERA, ...SEGUNDA, ...TERCERA];
+        listarSimulado.mockImplementation(function ({ pagina = 1 }) {
+          const paginas = [PRIMERA, SEGUNDA, TERCERA];
+          return Promise.resolve(
+            crearPagina(paginas[pagina - 1] ?? [], { total: 45, pagina, totalPaginas: 3 }),
+          );
+        });
+      }
+
+      function paginacion() {
+        return screen.getByRole('navigation', { name: PAGINAS });
+      }
+
+      function numerosVisibles() {
+        return within(cola())
+          .getAllByRole('button')
+          .map(function (boton) {
+            return Number(/^Pedido #(\d+),/.exec(boton.getAttribute('aria-label') ?? '')?.[1]);
+          });
+      }
+
+      it('pide 20 pedidos por página y nunca muestra más de 20', async function () {
+        servir(pedidosDesde(1, 25), { total: 25, totalPaginas: 2 });
+
+        renderizarComo(EMPACADOR, '/empaque');
+
+        await screen.findByRole('list', { name: 'Pedidos por empacar' });
+        expect(listarSimulado).toHaveBeenCalledWith({ pagina: 1, porPagina: 20 });
+        expect(within(cola()).getAllByRole('listitem')).toHaveLength(20);
+        expect(screen.getByText('25 pedidos por empacar')).toBeInTheDocument();
       });
 
-      it('Cargar más agrega la página siguiente y desaparece al llegar al final', async function () {
+      it('avanza y retrocede en orden, con la página actual y el total, y deshabilita los extremos', async function () {
         const usuario = userEvent.setup();
-        listarSimulado.mockResolvedValueOnce(PRIMERA).mockResolvedValueOnce(SEGUNDA);
-        renderizarComo(EMPACADOR, '/empaque');
+        servirPaginas();
+        const enrutador = renderizarComo(EMPACADOR, '/empaque');
         await screen.findByRole('list', { name: 'Pedidos por empacar' });
-        expect(screen.getByText('2 pedidos por empacar')).toBeInTheDocument();
 
-        await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+        expect(paginacion()).toHaveTextContent('Página 1 de 3');
+        expect(
+          within(paginacion()).getByRole('button', { name: 'Página anterior' }),
+        ).toBeDisabled();
+        expect(numerosVisibles()).toEqual(
+          PRIMERA.map(function (p) {
+            return p.numero;
+          }),
+        );
+
+        await usuario.click(within(paginacion()).getByRole('button', { name: 'Página siguiente' }));
+        await waitFor(function () {
+          expect(numerosVisibles()[0]).toBe(21);
+        });
+        expect(enrutador.state.location.search).toBe('?pagina=2');
+        expect(paginacion()).toHaveTextContent('Página 2 de 3');
+
+        await usuario.click(within(paginacion()).getByRole('button', { name: 'Página siguiente' }));
+        await waitFor(function () {
+          expect(numerosVisibles()).toEqual([41, 42, 43, 44, 45]);
+        });
+        expect(
+          within(paginacion()).getByRole('button', { name: 'Página siguiente' }),
+        ).toBeDisabled();
+        expect(within(paginacion()).getByRole('button', { name: 'Página anterior' })).toBeEnabled();
+
+        await usuario.click(within(paginacion()).getByRole('button', { name: 'Página anterior' }));
+        await waitFor(function () {
+          expect(numerosVisibles()[0]).toBe(21);
+        });
+        expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 2, porPagina: 20 });
+      });
+
+      it('con una sola página oculta los controles', async function () {
+        servir([crearPedido()]);
+
+        renderizarComo(EMPACADOR, '/empaque');
+
+        await screen.findByRole('list', { name: 'Pedidos por empacar' });
+        expect(screen.queryByRole('navigation', { name: PAGINAS })).not.toBeInTheDocument();
+      });
+
+      it('una página fuera de rango en la dirección pasa a la última disponible', async function () {
+        servirPaginas();
+
+        const enrutador = renderizarComo(EMPACADOR, '/empaque?pagina=9');
 
         await waitFor(function () {
-          expect(quizaElementoCola(2)).toBeInTheDocument();
+          expect(enrutador.state.location.search).toBe('?pagina=3');
         });
-        expect(elementoCola(1)).toBeInTheDocument();
-        expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 2 });
-        expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
+        await waitFor(function () {
+          expect(numerosVisibles()).toEqual([41, 42, 43, 44, 45]);
+        });
       });
 
-      it('si falla la página siguiente conserva la lista y reintenta solo esa página', async function () {
+      it('al empacar el único pedido de la última página pasa a la anterior', async function () {
         const usuario = userEvent.setup();
-        listarSimulado
-          .mockResolvedValueOnce(PRIMERA)
-          .mockRejectedValueOnce(new ErrorApi(500, ['Falló la página']))
-          .mockResolvedValueOnce(SEGUNDA);
+        const ultimo = crearPedido({ numero: 21 });
+        enServidor = [...PRIMERA, ultimo];
+        listarSimulado.mockImplementation(function ({ pagina = 1 }) {
+          if (enServidor.includes(ultimo)) {
+            return Promise.resolve(
+              crearPagina(pagina === 2 ? [ultimo] : PRIMERA, {
+                total: 21,
+                pagina,
+                totalPaginas: 2,
+              }),
+            );
+          }
+          return Promise.resolve(
+            crearPagina(pagina === 1 ? PRIMERA : [], { total: 20, pagina, totalPaginas: 1 }),
+          );
+        });
+        empacarSimulado.mockImplementation(function (numero) {
+          enServidor = PRIMERA;
+          return Promise.resolve(respuestaEmpacado(numero));
+        });
+        const enrutador = renderizarComo(EMPACADOR, '/empaque?pagina=2');
+        await screen.findByRole('button', { name: /^Pedido #21,/ });
+        const abierto = await abrirPedido(usuario, 21);
+        await usuario.click(within(abierto).getByRole('checkbox', { name: REVISION }));
+
+        await confirmarConTeclado(usuario, 21);
+
+        await waitFor(function () {
+          expect(enrutador.state.location.search).toBe('');
+        });
+        await waitFor(function () {
+          expect(numerosVisibles()[0]).toBe(1);
+        });
+        expect(screen.getByText(/^Pedido #21 marcado como empacado/)).toBeInTheDocument();
+        expect(screen.queryByRole('navigation', { name: PAGINAS })).not.toBeInTheDocument();
+      });
+
+      it('mientras carga la página siguiente conserva la actual visible y ocupada', async function () {
+        const usuario = userEvent.setup();
+        servirPaginas();
         renderizarComo(EMPACADOR, '/empaque');
         await screen.findByRole('list', { name: 'Pedidos por empacar' });
+        listarSimulado.mockReturnValueOnce(new Promise(function () {}));
 
-        await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+        await usuario.click(within(paginacion()).getByRole('button', { name: 'Página siguiente' }));
+
+        expect(cola()).toHaveAttribute('aria-busy', 'true');
+        expect(numerosVisibles()[0]).toBe(1);
+        expect(screen.queryByText('Cargando pedidos por empacar…')).not.toBeInTheDocument();
+      });
+
+      it('al empacar el último pedido de la última página ajusta la página sin esperar la recarga', async function () {
+        const usuario = userEvent.setup();
+        const ultimo = crearPedido({ numero: 21 });
+        enServidor = [...PRIMERA, ultimo];
+        listarSimulado.mockImplementation(function ({ pagina = 1 }) {
+          return Promise.resolve(
+            crearPagina(pagina === 2 ? [ultimo] : PRIMERA, { total: 21, pagina, totalPaginas: 2 }),
+          );
+        });
+        const enrutador = renderizarComo(EMPACADOR, '/empaque?pagina=2&pedido=21');
+        const abierto = await screen.findByRole('article', { name: 'Pedido #21' });
+        await usuario.click(within(abierto).getByRole('checkbox', { name: REVISION }));
+        listarSimulado.mockReturnValue(new Promise(function () {}));
+
+        await confirmarConTeclado(usuario, 21);
+
+        await waitFor(function () {
+          expect(enrutador.state.location.search).toBe('');
+        });
+        expect(screen.queryByText('No hay pedidos por empacar')).not.toBeInTheDocument();
+      });
+
+      it('un pedido ya empacado no reaparece desde la caché al volver a abrirlo', async function () {
+        const usuario = userEvent.setup();
+        servir([crearPedido(), crearPedido({ numero: 16 })]);
+        empacarSimulado.mockImplementation(function (numero) {
+          enServidor = enServidor.filter(function (pedido) {
+            return pedido.numero !== numero;
+          });
+          return Promise.resolve(respuestaEmpacado(numero));
+        });
+        const enrutador = renderizarComo(EMPACADOR, '/empaque?pedido=15');
+        const abierto = await screen.findByRole('article', { name: 'Pedido #15' });
+        await usuario.click(within(abierto).getByRole('checkbox', { name: REVISION }));
+        await confirmarConTeclado(usuario, 15);
+        await screen.findByText(/^Pedido #15 marcado como empacado/);
+
+        await act(async function () {
+          await enrutador.navigate('/empaque?pedido=15');
+        });
+
+        expect(
+          await screen.findByText('El pedido #15 no está en la cola de empaque.'),
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('article', { name: 'Pedido #15' })).not.toBeInTheDocument();
+      });
+
+      it('si falla una página conserva la anterior visible y permite reintentar', async function () {
+        const usuario = userEvent.setup();
+        servirPaginas();
+        renderizarComo(EMPACADOR, '/empaque');
+        await screen.findByRole('list', { name: 'Pedidos por empacar' });
+        listarSimulado.mockRejectedValueOnce(new ErrorApi(500, ['Falló la página']));
+
+        await usuario.click(within(paginacion()).getByRole('button', { name: 'Página siguiente' }));
 
         expect(await screen.findByRole('alert')).toHaveTextContent('Falló la página');
-        expect(elementoCola(1)).toBeInTheDocument();
-
         await usuario.click(screen.getByRole('button', { name: 'Reintentar' }));
-
         await waitFor(function () {
-          expect(quizaElementoCola(2)).toBeInTheDocument();
+          expect(numerosVisibles()[0]).toBe(21);
         });
-        expect(listarSimulado).toHaveBeenCalledTimes(3);
-        expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 2 });
       });
 
-      it('al abrir por enlace un pedido de otra página la carga hasta encontrarlo', async function () {
-        listarSimulado.mockResolvedValueOnce(PRIMERA).mockResolvedValueOnce(SEGUNDA);
+      it('abre por enlace un pedido de otra página sin recorrer la cola', async function () {
+        servirPaginas();
 
-        renderizarComo(EMPACADOR, '/empaque?pedido=2');
+        renderizarComo(EMPACADOR, '/empaque?pedido=43');
 
-        expect(await screen.findByRole('article', { name: 'Pedido #2' })).toBeInTheDocument();
-        expect(listarSimulado).toHaveBeenLastCalledWith({ pagina: 2 });
+        const abierto = await screen.findByRole('article', { name: 'Pedido #43' });
+        expect(abierto).toBeInTheDocument();
+        expect(obtenerSimulado).toHaveBeenCalledWith(43);
+        expect(listarSimulado).toHaveBeenCalledTimes(1);
+        expect(listarSimulado).toHaveBeenCalledWith({ pagina: 1, porPagina: 20 });
+      });
+
+      it('cambiar de página no cierra ni cambia el pedido abierto', async function () {
+        const usuario = userEvent.setup();
+        servirPaginas();
+        const enrutador = renderizarComo(EMPACADOR, '/empaque?pedido=3');
+        await screen.findByRole('article', { name: 'Pedido #3' });
+
+        await usuario.click(within(paginacion()).getByRole('button', { name: 'Página siguiente' }));
+
+        await waitFor(function () {
+          expect(numerosVisibles()[0]).toBe(21);
+        });
+        expect(screen.getByRole('article', { name: 'Pedido #3' })).toBeInTheDocument();
+        expect(screen.getAllByRole('article')).toHaveLength(1);
+        expect(new URLSearchParams(enrutador.state.location.search).get('pedido')).toBe('3');
+        expect(obtenerSimulado).toHaveBeenCalledTimes(1);
       });
     });
   });
@@ -446,7 +660,7 @@ describe('PaginaEmpaque', function () {
       marcarSimulado.mockRejectedValue(CONFLICTO);
       await abrirCola([crearPedido({ lineas: [TOALLA] }), crearPedido({ numero: 16 })]);
       const abierto = await abrirPedido(usuario, 15);
-      listarSimulado.mockResolvedValue(crearPagina([crearPedido({ numero: 16 })]));
+      servir([crearPedido({ numero: 16 })]);
 
       await usuario.click(within(abierto).getByRole('checkbox', { name: CASILLA_TOALLA }));
 
@@ -548,7 +762,7 @@ describe('PaginaEmpaque', function () {
       await usuario.click(within(abierto).getByRole('checkbox', { name: CASILLA_ESCOBA }));
       await within(abierto).findByText('2 de 2 líneas listas');
       await usuario.click(within(abierto).getByRole('checkbox', { name: REVISION }));
-      listarSimulado.mockResolvedValue(crearPagina([crearPedido({ numero: 16 })]));
+      servir([crearPedido({ numero: 16 })]);
       await confirmarConTeclado(usuario, 15);
 
       expect(
@@ -623,7 +837,7 @@ describe('PaginaEmpaque', function () {
       expect(within(abierto).getByRole('checkbox', { name: REVISION })).toBeDisabled();
       expect(empacarSimulado).toHaveBeenCalledTimes(1);
 
-      listarSimulado.mockResolvedValue(crearPagina([]));
+      servir([]);
       responder(respuestaEmpacado(15));
 
       expect(await screen.findByText('No hay pedidos por empacar')).toBeInTheDocument();
@@ -651,7 +865,7 @@ describe('PaginaEmpaque', function () {
         expect(deslizador(15)).toHaveAttribute('aria-valuenow', '0');
         expect(listarSimulado).toHaveBeenCalledTimes(1);
 
-        listarSimulado.mockResolvedValue(crearPagina([]));
+        servir([]);
         await confirmarConTeclado(usuario, 15);
 
         expect(await screen.findByText('No hay pedidos por empacar')).toBeInTheDocument();
@@ -674,9 +888,7 @@ describe('PaginaEmpaque', function () {
         [crearPedido({ lineas: marcadas(TOALLA, ESCOBA) })],
         15,
       );
-      listarSimulado.mockResolvedValue(
-        crearPagina([crearPedido({ lineas: [{ ...TOALLA, empacada: true }, ESCOBA] })]),
-      );
+      servir([crearPedido({ lineas: [{ ...TOALLA, empacada: true }, ESCOBA] })]);
 
       await confirmarConTeclado(usuario, 15);
 
@@ -720,7 +932,7 @@ describe('PaginaEmpaque', function () {
         const usuario = userEvent.setup();
         empacarSimulado.mockRejectedValue(CONFLICTO);
         await abrirListo(usuario, [crearPedido({ numero: 1 }), DOS], 1);
-        listarSimulado.mockResolvedValue(crearPagina([DOS]));
+        servir([DOS]);
 
         await confirmarConTeclado(usuario, 1);
 
@@ -741,7 +953,7 @@ describe('PaginaEmpaque', function () {
         empacarSimulado.mockRejectedValue(CONFLICTO);
         await abrirListo(usuario, [crearPedido({ numero: 1 }), DOS], 1);
         listarSimulado.mockRejectedValueOnce(ERROR_LISTA);
-        listarSimulado.mockResolvedValue(crearPagina([DOS]));
+        servir([DOS]);
 
         await confirmarConTeclado(usuario, 1);
 
@@ -771,15 +983,63 @@ describe('PaginaEmpaque', function () {
         const usuario = userEvent.setup();
         empacarSimulado.mockRejectedValueOnce(CONFLICTO);
         await abrirListo(usuario, [crearPedido({ numero: 1 }), DOS], 1);
-        listarSimulado.mockResolvedValue(crearPagina([DOS]));
+        servir([DOS]);
         await confirmarConTeclado(usuario, 1);
         await screen.findByText(AVISO);
 
         await usuario.click(elementoCola(2));
 
         expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
-        expect(detalle(2)).toBeInTheDocument();
+        expect(await screen.findByRole('article', { name: 'Pedido #2' })).toBeInTheDocument();
       });
+    });
+  });
+
+  describe('estructura responsive', function () {
+    function distribucion() {
+      return screen.getByRole('region', { name: 'Cola de empaque' }).parentElement as HTMLElement;
+    }
+
+    it('sin pedido abierto la cola ocupa todo el ancho y reparte los pedidos en columnas según su contenedor', async function () {
+      await abrirCola([crearPedido(), crearPedido({ numero: 16 })]);
+
+      expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveClass(
+        '@container/empaque',
+        'w-full',
+      );
+      expect(distribucion().className).not.toMatch(/grid-cols/);
+      const seccion = screen.getByRole('region', { name: 'Cola de empaque' });
+      expect(seccion).toHaveClass('@container/cola', 'flex');
+      expect(seccion).not.toHaveClass('hidden');
+      expect(cola()).toHaveClass('grid', '@xl/cola:grid-cols-2', '@4xl/cola:grid-cols-3');
+      expect(elementoCola(15)).toHaveClass('min-h-12', 'w-full');
+      expect(screen.queryByRole('region', { name: 'Pedido abierto' })).not.toBeInTheDocument();
+    });
+
+    it('con un pedido abierto usa dos columnas en contenedores amplios y una vista a la vez en los estrechos', async function () {
+      const usuario = userEvent.setup();
+      await abrirCola([crearPedido({ lineas: [TOALLA, ESCOBA] })]);
+
+      const abierto = await abrirPedido(usuario, 15);
+
+      expect(distribucion()).toHaveClass(
+        '@4xl/empaque:grid-cols-[minmax(17rem,2fr)_minmax(0,3fr)]',
+      );
+      const seccion = screen.getByRole('region', { name: 'Cola de empaque' });
+      expect(seccion).toHaveClass('hidden', '@4xl/empaque:flex');
+      expect(cola().className).not.toMatch(/grid-cols/);
+      expect(within(abierto).getByRole('button', { name: 'Volver a la cola' })).toHaveClass(
+        '@4xl/empaque:hidden',
+      );
+      expect(abierto).toHaveClass('@container', 'min-w-0');
+      expect(within(abierto).getByRole('list', { name: 'Productos del pedido #15' })).toHaveClass(
+        'grid',
+        '@xl:grid-cols-2',
+        '@5xl:grid-cols-3',
+      );
+      expect(
+        within(abierto).getByRole('checkbox', { name: CASILLA_TOALLA }).closest('label'),
+      ).toHaveClass('min-h-12');
     });
   });
 
@@ -793,7 +1053,7 @@ describe('PaginaEmpaque', function () {
   });
 
   it('no tiene un control propio para activar notificaciones', async function () {
-    listarSimulado.mockResolvedValue(crearPagina([]));
+    servir([]);
     renderizarComo(EMPACADOR, '/empaque');
 
     await screen.findByText('No hay pedidos por empacar');

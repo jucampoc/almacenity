@@ -73,6 +73,15 @@ export class EmpaqueRepository {
     ]);
   }
 
+  buscarPorNumero(
+    numero: number,
+  ): Promise<(FilaPedidoPorEmpacar & { estado: EstadoPedido }) | null> {
+    return this.prisma.pedido.findUnique({
+      where: { numero },
+      select: { ...SELECCION_POR_EMPACAR, estado: true },
+    });
+  }
+
   buscarPorEmpacar(tx: Transaccion, id: number): Promise<FilaPedidoPorEmpacar> {
     return tx.pedido.findUniqueOrThrow({ where: { id }, select: SELECCION_POR_EMPACAR });
   }

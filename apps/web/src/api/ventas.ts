@@ -82,6 +82,13 @@ export const clavesVentas = {
     return ['ventas', 'pedidos', 'cliente', id] as const;
   },
   porEmpacar: ['ventas', 'empaque', 'pedidos'] as const,
+  colasEmpaque: ['ventas', 'empaque', 'pedidos', 'pagina'] as const,
+  colaEmpaque: function (pagina: number) {
+    return ['ventas', 'empaque', 'pedidos', 'pagina', pagina] as const;
+  },
+  pedidoPorEmpacar: function (numero: number) {
+    return ['ventas', 'empaque', 'pedidos', 'detalle', numero] as const;
+  },
   facturas: ['ventas', 'facturas'] as const,
   listaFacturas: function (filtro: FiltroFacturas) {
     return ['ventas', 'facturas', 'lista', filtro] as const;
@@ -362,6 +369,10 @@ export function listarPedidosPorEmpacar(
   }
   const texto = parametros.toString();
   return solicitar<PaginaPedidosPorEmpacar>(`${RUTA_EMPAQUE}${texto ? `?${texto}` : ''}`);
+}
+
+export function obtenerPedidoPorEmpacar(numero: number): Promise<PedidoPorEmpacar> {
+  return solicitar<PedidoPorEmpacar>(`${RUTA_EMPAQUE}/${numero}`);
 }
 
 export function empacarPedido(numero: number): Promise<PedidoEmpacado> {

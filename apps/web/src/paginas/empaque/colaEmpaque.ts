@@ -4,7 +4,7 @@ import type {
   PaginaPedidosPorEmpacar,
   PedidoPorEmpacar,
 } from '@almacenity/tipos';
-import type { InfiniteData, QueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import { ErrorApi, lineasDeError } from '../../api/cliente';
 import { clavesVentas } from '../../api/ventas';
 
@@ -62,28 +62,44 @@ export function nombreLinea(linea: LineaPedidoPorEmpacar): string {
   return linea.variante ? `${linea.nombre} (${linea.variante})` : linea.nombre;
 }
 
-function transformarCola(
-  clienteConsultas: QueryClient,
-  transformar: (pagina: PaginaPedidosPorEmpacar) => PaginaPedidosPorEmpacar,
-) {
-  clienteConsultas.setQueryData<InfiniteData<PaginaPedidosPorEmpacar>>(
-    clavesVentas.porEmpacar,
-    function (anterior) {
-      if (!anterior) {
-        return anterior;
-      }
-      return { ...anterior, pages: anterior.pages.map(transformar) };
-    },
-  );
+export const POR_PAGINA_EMPAQUE = 20;
+
+function cambiarLinea(
+  pedido: PedidoPorEmpacar,
+  varianteId: number,
+  empacada: boolean,
+): PedidoPorEmpacar {
+  return {
+    ...pedido,
+    lineas: pedido.lineas.map(function (linea) {
+      return linea.varianteId === varianteId ? { ...linea, empacada } : linea;
+    }),
+  };
 }
 
 export function retirarDeLaCola(clienteConsultas: QueryClient, numero: number) {
-  transformarCola(clienteConsultas, function (pagina) {
-    const pedidos = pagina.pedidos.filter(function (pedido) {
-      return pedido.numero !== numero;
-    });
-    return { ...pagina, total: pagina.total - 1, pedidos };
-  });
+  clienteConsultas.setQueriesData<PaginaPedidosPorEmpacar>(
+    { queryKey: clavesVentas.colasEmpaque },
+    function (pagina) {
+      if (!pagina) {
+        return pagina;
+      }
+      const pedidos = pagina.pedidos.filter(function (pedido) {
+        return pedido.numero !== numero;
+      });
+      if (pedidos.length === pagina.pedidos.length) {
+        return pagina;
+      }
+      const total = pagina.total - 1;
+      return {
+        ...pagina,
+        pedidos,
+        total,
+        totalPaginas: Math.ceil(total / pagina.porPagina),
+      };
+    },
+  );
+  clienteConsultas.removeQueries({ queryKey: clavesVentas.pedidoPorEmpacar(numero) });
 }
 
 export function actualizarLineaEnCola(
@@ -92,20 +108,24 @@ export function actualizarLineaEnCola(
   varianteId: number,
   empacada: boolean,
 ) {
-  transformarCola(clienteConsultas, function (pagina) {
-    return {
-      ...pagina,
-      pedidos: pagina.pedidos.map(function (pedido) {
-        if (pedido.numero !== numero) {
-          return pedido;
-        }
-        return {
-          ...pedido,
-          lineas: pedido.lineas.map(function (linea) {
-            return linea.varianteId === varianteId ? { ...linea, empacada } : linea;
-          }),
-        };
-      }),
-    };
-  });
+  clienteConsultas.setQueriesData<PaginaPedidosPorEmpacar>(
+    { queryKey: clavesVentas.colasEmpaque },
+    function (pagina) {
+      if (!pagina) {
+        return pagina;
+      }
+      return {
+        ...pagina,
+        pedidos: pagina.pedidos.map(function (pedido) {
+          return pedido.numero === numero ? cambiarLinea(pedido, varianteId, empacada) : pedido;
+        }),
+      };
+    },
+  );
+  clienteConsultas.setQueryData<PedidoPorEmpacar>(
+    clavesVentas.pedidoPorEmpacar(numero),
+    function (pedido) {
+      return pedido ? cambiarLinea(pedido, varianteId, empacada) : pedido;
+    },
+  );
 }

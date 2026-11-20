@@ -7,6 +7,7 @@ import request from 'supertest';
 import type {
   DetallePedidoEmpleado,
   PaginaPedidosPorEmpacar,
+  PedidoPorEmpacar,
   PedidoEmpacado,
   PedidoCliente,
   RespuestaInicioSesion,
@@ -350,6 +351,51 @@ describe('Pedidos por empacar (e2e)', function () {
         await como(tokenEmpacador, 'get', `${RUTA}${consulta}`).expect(400);
       },
     );
+  });
+
+  describe('un pedido', function () {
+    it('devuelve el pedido facturado igual que en la cola, con su avance por línea', async function () {
+      const pedido = await crearFacturado([escoba, toalla], 'Frágil');
+      await como(tokenEmpacador, 'put', `${RUTA}/${pedido.numero}/lineas/${toalla.varianteId}`)
+        .send({ empacada: true })
+        .expect(200);
+
+      const respuesta = await como(tokenEmpacador, 'get', `${RUTA}/${pedido.numero}`).expect(200);
+
+      const enCola = (await consultar('?porPagina=50')).pedidos.find(function (fila) {
+        return fila.numero === pedido.numero;
+      });
+      expect(respuesta.body).toEqual(enCola);
+      const lineas = (respuesta.body as PedidoPorEmpacar).lineas;
+      expect(
+        lineas.map(function (linea) {
+          return [linea.varianteId, linea.empacada];
+        }),
+      ).toEqual([
+        [escoba.varianteId, false],
+        [toalla.varianteId, true],
+      ]);
+      expect(buscarClaves(respuesta.body, PATRON_PRIVADO)).toEqual([]);
+    });
+
+    it('responde 404 si el pedido no está listo para empacar o no existe, y 400 si el número no es válido', async function () {
+      const pendiente = await crearPedido([escoba]);
+      const empacado = await crearListo();
+      await como(tokenEmpacador, 'post', `${RUTA}/${empacado.numero}/empacar`).expect(200);
+
+      await como(tokenEmpacador, 'get', `${RUTA}/${pendiente.numero}`).expect(404);
+      await como(tokenEmpacador, 'get', `${RUTA}/${empacado.numero}`).expect(404);
+      await como(tokenEmpacador, 'get', `${RUTA}/999999999`).expect(404);
+      await como(tokenEmpacador, 'get', `${RUTA}/abc`).expect(400);
+    });
+
+    it('exige empaque.gestionar', async function () {
+      const pedido = await crearFacturado();
+
+      await como(tokenEncargada, 'get', `${RUTA}/${pedido.numero}`).expect(403);
+      await como(tokenCliente, 'get', `${RUTA}/${pedido.numero}`).expect(403);
+      await request(app.getHttpServer()).get(`${RUTA}/${pedido.numero}`).expect(401);
+    });
   });
 
   describe('permisos', function () {
