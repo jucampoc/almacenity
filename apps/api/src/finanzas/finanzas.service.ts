@@ -219,6 +219,7 @@ export function aDetalleCuadre(fila: FilaDetalleCuadre): DetalleCuadre {
         pedido: { numero: pago.factura.pedido.numero },
         cliente: { id: pago.factura.pedido.cliente.id, nombre: pago.factura.pedido.cliente.nombre },
         recibidoPor: { id: pago.recibidoPor.id, nombre: pago.recibidoPor.nombre },
+        excepcion: pago.excepcion,
       };
     }),
   };

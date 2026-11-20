@@ -145,6 +145,7 @@ export interface PagoDeCuadre {
   pedido: { numero: number };
   cliente: { id: number; nombre: string };
   recibidoPor: { id: number; nombre: string };
+  excepcion: ResumenExcepcionPago | null;
 }
 
 export interface DetalleCuadre extends ResumenCuadre {
@@ -254,4 +255,147 @@ export interface ReporteProductos {
   limite: number;
   total: number;
   productos: ProductoEntregado[];
+}
+
+export const ESTADOS_EXCEPCION_PAGO = ['abierta', 'cerrada'] as const;
+
+export type EstadoExcepcionPago = (typeof ESTADOS_EXCEPCION_PAGO)[number];
+
+export const CUSTODIAS_EXCEPCION_PAGO = ['sin_verificar', 'banco', 'persona'] as const;
+
+export type CustodiaExcepcionPago = (typeof CUSTODIAS_EXCEPCION_PAGO)[number];
+
+export const RESULTADOS_EXCEPCION_PAGO = [
+  'no_recibida',
+  'registrado_por_error',
+  'devuelta',
+] as const;
+
+export type ResultadoExcepcionPago = (typeof RESULTADOS_EXCEPCION_PAGO)[number];
+
+export const TIPOS_EVENTO_EXCEPCION_PAGO = [
+  'abierta',
+  'recepcion_verificada',
+  'entregado_a_bodega',
+  'no_recibida',
+  'registrado_por_error',
+  'devuelta',
+] as const;
+
+export type TipoEventoExcepcionPago = (typeof TIPOS_EVENTO_EXCEPCION_PAGO)[number];
+
+export const ACCIONES_EXCEPCION_PAGO = [
+  'verificar_recepcion',
+  'marcar_no_recibida',
+  'registrado_por_error',
+  'entregar_a_bodega',
+  'devolver_al_cliente',
+] as const;
+
+export type AccionExcepcionPago = (typeof ACCIONES_EXCEPCION_PAGO)[number];
+
+export type EstadoPagoRegistrado = 'pendiente' | 'confirmado' | 'cuadrado';
+
+export interface PersonaExcepcion {
+  id: number;
+  nombre: string;
+}
+
+export interface ResumenExcepcionPago {
+  id: number;
+  estado: EstadoExcepcionPago;
+  custodia: CustodiaExcepcionPago;
+  resultado: ResultadoExcepcionPago | null;
+}
+
+export interface ExcepcionPago extends ResumenExcepcionPago {
+  version: number;
+  custodio: PersonaExcepcion | null;
+  abiertaEn: string;
+  abiertaPor: PersonaExcepcion | null;
+  cargaInicial: boolean;
+  cerradaEn: string | null;
+  cerradaPor: PersonaExcepcion | null;
+  pago: {
+    id: number;
+    monto: number;
+    medio: MedioPago;
+    fecha: string;
+    recibidoPor: PersonaExcepcion;
+    estado: EstadoPagoRegistrado;
+  };
+  factura: { numero: number };
+  pedido: { numero: number };
+  cliente: { nombre: string };
+  accionesDisponibles: AccionExcepcionPago[];
+}
+
+export interface EventoExcepcionPago {
+  id: number;
+  tipo: TipoEventoExcepcionPago;
+  registradoPor: PersonaExcepcion | null;
+  entregadoPor: PersonaExcepcion | null;
+  recibidoPor: PersonaExcepcion | null;
+  custodiaResultante: CustodiaExcepcionPago | null;
+  custodioResultante: PersonaExcepcion | null;
+  nota: string | null;
+  referencia: string | null;
+  fechaHecho: string;
+  registradoEn: string;
+}
+
+export interface ReembolsoPago {
+  id: number;
+  monto: number;
+  medioSalida: MedioPago;
+  entregadoPor: PersonaExcepcion;
+  registradoPor: PersonaExcepcion;
+  fechaDevolucion: string;
+  referencia: string | null;
+  registradoEn: string;
+}
+
+export interface DetalleExcepcionPago extends ExcepcionPago {
+  eventos: EventoExcepcionPago[];
+  reembolso: ReembolsoPago | null;
+}
+
+export interface FiltroExcepcionesPago {
+  estado?: EstadoExcepcionPago;
+  medio?: MedioPago;
+  custodia?: CustodiaExcepcionPago;
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface PaginaExcepcionesPago {
+  excepciones: ExcepcionPago[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
+}
+
+export interface SolicitudAccionExcepcionPago {
+  accion: AccionExcepcionPago;
+  nota: string;
+  fechaHecho: string;
+  referencia?: string | null;
+  custodia?: Exclude<CustodiaExcepcionPago, 'sin_verificar'>;
+  custodioId?: number;
+  entregadoPorId?: number;
+  recibidoPorId?: number;
+  medioSalida?: MedioPago;
+  versionEsperada: number;
+  claveIdempotencia: string;
+}
+
+export interface PagoDeFactura {
+  id: number;
+  monto: number;
+  medio: MedioPago;
+  fecha: string;
+  recibidoPor: PersonaExcepcion;
+  estado: EstadoPagoRegistrado;
+  excepcion: ResumenExcepcionPago | null;
 }

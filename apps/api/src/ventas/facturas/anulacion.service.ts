@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import type { DetalleFacturaInterna, SolicitudAnularFactura } from '@almacenity/tipos';
+import type { FacturaAnulada, SolicitudAnularFactura } from '@almacenity/tipos';
 import { ReservasService } from '../../inventario/reservas/reservas.service';
 import { AvisosPedidosService } from '../avisos/avisos-pedidos.service';
 import { VentasRepository, type PedidoGestion } from '../ventas.repository';
@@ -26,7 +26,7 @@ export class AnulacionFacturasService {
     numero: number,
     solicitud: SolicitudAnularFactura,
     usuarioId: number,
-  ): Promise<DetalleFacturaInterna> {
+  ): Promise<FacturaAnulada> {
     const repositorio = this.repositorio;
     const pedidos = this.pedidos;
     const reservas = this.reservas;
@@ -37,6 +37,7 @@ export class AnulacionFacturasService {
         throw new NotFoundException(MENSAJE_FACTURA_INEXISTENTE);
       }
       const bloqueado = await pedidos.bloquearPedido(tx, factura.pedido.numero);
+      await repositorio.bloquearFactura(tx, factura.id);
       const actual = await repositorio.buscarParaAnular(tx, numero);
       if (!bloqueado || !actual) {
         throw new NotFoundException(MENSAJE_FACTURA_INEXISTENTE);
@@ -59,11 +60,15 @@ export class AnulacionFacturasService {
           fecha: new Date(),
         });
         await repositorio.marcarAnulada(tx, actual.id);
+        await repositorio.abrirExcepciones(tx, actual.id, usuarioId, new Date());
         cancelado = bloqueado.creadoPorId;
       }
-      return aDetalleFacturaInterna(
-        (await repositorio.buscarDetalle(numero, tx)) as FacturaDetallada,
-      );
+      return {
+        ...aDetalleFacturaInterna(
+          (await repositorio.buscarDetalle(numero, tx)) as FacturaDetallada,
+        ),
+        excepcionesAbiertas: await repositorio.contarExcepcionesAbiertas(tx, actual.id),
+      };
     });
     if (cancelado !== null) {
       this.avisos.pedidoCambiado({ creadoPorId: cancelado });

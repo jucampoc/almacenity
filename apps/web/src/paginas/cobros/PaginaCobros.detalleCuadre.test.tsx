@@ -64,6 +64,7 @@ const DETALLE: DetalleCuadre = {
       pedido: { numero: 57 },
       cliente: { id: 9, nombre: 'Tienda La Esquina' },
       recibidoPor: { id: 4, nombre: 'Carlos Repartidor' },
+      excepcion: null,
     },
     {
       id: 71,
@@ -73,6 +74,7 @@ const DETALLE: DetalleCuadre = {
       pedido: { numero: 58 },
       cliente: { id: 10, nombre: 'Miscelánea Don Pepe' },
       recibidoPor: { id: 6, nombre: 'Diana Mensajera' },
+      excepcion: null,
     },
   ],
 };

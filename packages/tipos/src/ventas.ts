@@ -1,3 +1,4 @@
+import type { PagoDeFactura } from './finanzas.js';
 import type { UbicacionResumen } from './inventario.js';
 import type { ReferenciaUsuario } from './permisos.js';
 export const ESTADOS_PEDIDO = [
@@ -517,6 +518,11 @@ export interface DetalleFacturaInterna extends FacturaPedidoCliente {
   cliente: Pick<ClienteResumen, 'id' | 'nombre'>;
   pedido: { numero: number; estado: EstadoPedido };
   lineas: LineaFacturaDetalle[];
+  pagos: PagoDeFactura[];
+}
+
+export interface FacturaAnulada extends DetalleFacturaInterna {
+  excepcionesAbiertas: number;
 }
 
 export interface SolicitudAnularFactura {

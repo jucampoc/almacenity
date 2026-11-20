@@ -153,6 +153,7 @@ const SELECCION_DETALLE_CUADRE = {
           pedido: { select: { numero: true, cliente: { select: { id: true, nombre: true } } } },
         },
       },
+      excepcion: { select: { id: true, estado: true, custodia: true, resultado: true } },
     },
   },
 } satisfies Prisma.CuadreEfectivoSelect;
@@ -190,6 +191,7 @@ const FACTURA_VIGENTE = {
   estado: { not: EstadoFactura.anulada },
 } satisfies Prisma.FacturaWhereInput;
 const FACTURA_ANULADA = { estado: EstadoFactura.anulada } satisfies Prisma.FacturaWhereInput;
+const EXCEPCION_ABIERTA = { estado: 'abierta' } satisfies Prisma.ExcepcionPagoWhereInput;
 
 const SELECCION_PAGO_EN_REVISION = {
   id: true,
@@ -262,7 +264,7 @@ export class FinanzasRepository {
 
   listarTransferenciasEnRevision(): Promise<FilaPagoEnRevision[]> {
     return this.prisma.pago.findMany({
-      where: { medio: MedioPagoPrisma.transferencia, confirmado: false, factura: FACTURA_ANULADA },
+      where: { medio: MedioPagoPrisma.transferencia, excepcion: { is: EXCEPCION_ABIERTA } },
       select: SELECCION_PAGO_EN_REVISION,
       orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
     });
@@ -270,12 +272,7 @@ export class FinanzasRepository {
 
   listarEfectivoEnRevision(): Promise<FilaPagoEnRevision[]> {
     return this.prisma.pago.findMany({
-      where: {
-        medio: MedioPagoPrisma.efectivo,
-        confirmado: false,
-        cuadreId: null,
-        factura: FACTURA_ANULADA,
-      },
+      where: { medio: MedioPagoPrisma.efectivo, excepcion: { is: EXCEPCION_ABIERTA } },
       select: SELECCION_PAGO_EN_REVISION,
       orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
     });

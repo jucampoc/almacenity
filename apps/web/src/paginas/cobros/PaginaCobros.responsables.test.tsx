@@ -219,6 +219,7 @@ describe('PaginaCobros: personas responsables del efectivo', function () {
             pedido: { numero: 2000 },
             cliente: { id: 4, nombre: 'Tienda La Esquina' },
             recibidoPor: LAURA,
+            excepcion: null,
           },
         ],
       };

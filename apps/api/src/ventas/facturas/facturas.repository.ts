@@ -3,6 +3,11 @@ import type { EstadoFactura, FormaPago, Prisma } from '../../generated/prisma/cl
 import type { ClienteFiltroFacturas } from '@almacenity/tipos';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
+import {
+  custodiaInicial,
+  NOTA_APERTURA_INCOHERENTE,
+  type DatosPagoParaCustodia,
+} from '../../finanzas/excepciones/reglas-excepciones';
 import { SELECCION_CLIENTE } from '../clientes/clientes.repository';
 
 const CLAVE_BLOQUEO_NUMERO = 'facturas.numero';
@@ -28,6 +33,19 @@ const SELECCION_DETALLE = {
   total: true,
   saldo: true,
   estado: true,
+  pagos: {
+    orderBy: { id: 'asc' },
+    select: {
+      id: true,
+      monto: true,
+      medio: true,
+      fecha: true,
+      confirmado: true,
+      cuadreId: true,
+      recibidoPor: { select: { id: true, nombre: true } },
+      excepcion: { select: { id: true, estado: true, custodia: true, resultado: true } },
+    },
+  },
   pedido: {
     select: {
       numero: true,
@@ -101,6 +119,56 @@ export class FacturasRepository {
       where: { numero },
       select: { id: true, estado: true, pedido: { select: { id: true, numero: true } } },
     });
+  }
+
+  async bloquearFactura(tx: Transaccion, id: number): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM facturas WHERE id = ${id} FOR UPDATE`;
+  }
+
+  async abrirExcepciones(
+    tx: Transaccion,
+    facturaId: number,
+    usuarioId: number,
+    fecha: Date,
+  ): Promise<void> {
+    const pagos = await tx.$queryRaw<(DatosPagoParaCustodia & { id: number })[]>`
+      SELECT p.id, p.medio::text AS medio, p.confirmado, p.cuadre_id AS "cuadreId",
+        p.recibido_por AS "recibidoPorId", c.recibido_por AS "cuadreRecibidoPorId"
+      FROM pagos p
+      LEFT JOIN cuadres_efectivo c ON c.id = p.cuadre_id
+      WHERE p.factura_id = ${facturaId}
+        AND NOT EXISTS (SELECT 1 FROM excepciones_pago e WHERE e.pago_id = p.id)
+      ORDER BY p.id
+      FOR UPDATE OF p`;
+    for (const pago of pagos) {
+      const inicial = custodiaInicial(pago);
+      const excepcion = await tx.excepcionPago.create({
+        data: {
+          pagoId: pago.id,
+          facturaId,
+          custodia: inicial.custodia,
+          custodioId: inicial.custodioId,
+          abiertaEn: fecha,
+          abiertaPorId: usuarioId,
+        },
+        select: { id: true },
+      });
+      await tx.excepcionPagoEvento.create({
+        data: {
+          excepcionId: excepcion.id,
+          tipo: 'abierta',
+          registradoPorId: usuarioId,
+          custodiaResultante: inicial.custodia,
+          custodioResultanteId: inicial.custodioId,
+          nota: inicial.incoherente ? NOTA_APERTURA_INCOHERENTE : null,
+          fechaHecho: fecha,
+        },
+      });
+    }
+  }
+
+  contarExcepcionesAbiertas(tx: Transaccion, facturaId: number): Promise<number> {
+    return tx.excepcionPago.count({ where: { facturaId, estado: 'abierta' } });
   }
 
   async marcarAnulada(tx: Transaccion, id: number): Promise<void> {

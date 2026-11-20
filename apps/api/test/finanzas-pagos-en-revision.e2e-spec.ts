@@ -15,6 +15,7 @@ import type {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { cargarExcepcionesHistoricas, limpiarExcepciones } from './excepciones-prueba';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -61,6 +62,7 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
   }
 
   async function pagos(ruta: string, token = tokenEncargada) {
+    await cargarExcepcionesHistoricas(prisma);
     return ((await consultar(ruta, token).expect(200)).body as PagosEnRevision).pagos;
   }
 
@@ -136,6 +138,7 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
   async function limpiar() {
     const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
     const idsPedidos = [...pedidos];
+    await limpiarExcepciones(prisma);
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: idsPedidos } } } });
     await prisma.cuadreEfectivo.deleteMany({ where: { distribuidor: usuario } });
     await prisma.factura.deleteMany({ where: { pedidoId: { in: idsPedidos } } });
@@ -257,6 +260,7 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
       async function (ruta, medio) {
         const fecha = new Date('2026-11-16T15:00:00.000Z');
         const pago = await crearPago({ medio, monto: '12345.67', fecha });
+        await cargarExcepcionesHistoricas(prisma);
 
         const respuesta = await consultar(ruta).expect(200);
 
@@ -289,7 +293,7 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
   });
 
   describe('separación de bandejas', function () {
-    it('las transferencias anuladas pendientes van a revisión y salen de la bandeja normal', async function () {
+    it('las transferencias anuladas, pendientes o confirmadas, van a revisión y salen de la bandeja normal', async function () {
       const anulada = await crearPago({ medio: 'transferencia' });
       const vigente = await crearPago({ medio: 'transferencia', estadoFactura: 'pendiente' });
       const anuladaConfirmada = await crearPago({ medio: 'transferencia', confirmado: true });
@@ -304,14 +308,12 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
         return pago.id;
       });
 
-      expect(revision).toEqual([anulada.id]);
+      expect(revision).toEqual([anulada.id, anuladaConfirmada.id]);
       expect(normal).toEqual([vigente.id]);
-      for (const ajeno of [anuladaConfirmada.id, efectivoAnulado.id]) {
-        expect(revision).not.toContain(ajeno);
-      }
+      expect(revision).not.toContain(efectivoAnulado.id);
     });
 
-    it('el efectivo anulado sin cuadre va a revisión y sale del efectivo pendiente', async function () {
+    it('el efectivo anulado, con o sin cuadre, va a revisión y sale del efectivo pendiente', async function () {
       const cuadre = await prisma.cuadreEfectivo.create({
         data: {
           distribuidorId: repartidor.id,
@@ -338,11 +340,9 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
         });
       });
 
-      expect(revision).toEqual([anulado.id]);
+      expect(revision).toEqual([anulado.id, anuladoConfirmado.id, anuladoEnCuadre.id]);
       expect(normal).toEqual([vigente.id]);
-      for (const ajeno of [anuladoConfirmado.id, anuladoEnCuadre.id, transferenciaAnulada.id]) {
-        expect(revision).not.toContain(ajeno);
-      }
+      expect(revision).not.toContain(transferenciaAnulada.id);
     });
 
     it('confirmar directamente una transferencia anulada sigue respondiendo 409 sin cambios', async function () {

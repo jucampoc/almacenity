@@ -15,6 +15,7 @@ import type {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { limpiarExcepciones } from './excepciones-prueba';
 import { clavesConCosto } from './detector-claves';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -171,6 +172,7 @@ describe('Anulación de facturas (e2e)', function () {
   afterEach(async function () {
     const ids = [...idsPedidos];
     const facturas = await prisma.factura.findMany({ where: { pedidoId: { in: ids } } });
+    await limpiarExcepciones(prisma);
     await prisma.pago.deleteMany({
       where: {
         facturaId: {

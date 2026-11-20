@@ -15,6 +15,7 @@ import type {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { limpiarExcepciones } from './excepciones-prueba';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -135,6 +136,7 @@ describe('Transferencias pendientes de confirmar (e2e)', function () {
 
   async function limpiar() {
     const idsPedidos = [...pedidos];
+    await limpiarExcepciones(prisma);
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: idsPedidos } } } });
     await prisma.factura.deleteMany({ where: { pedidoId: { in: idsPedidos } } });
     await prisma.pedido.deleteMany({ where: { id: { in: idsPedidos } } });

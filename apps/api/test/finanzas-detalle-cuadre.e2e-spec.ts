@@ -7,6 +7,7 @@ import type { DetalleCuadre, Permiso, RespuestaInicioSesion, Rol } from '@almace
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { limpiarExcepciones } from './excepciones-prueba';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -126,6 +127,7 @@ describe('Detalle de un cuadre de efectivo (e2e)', function () {
   async function limpiar() {
     const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
     const ids = [...pedidos];
+    await limpiarExcepciones(prisma);
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: ids } } } });
     await prisma.cuadreEfectivo.deleteMany({ where: { distribuidor: usuario } });
     await prisma.factura.deleteMany({ where: { pedidoId: { in: ids } } });
@@ -273,6 +275,7 @@ describe('Detalle de un cuadre de efectivo (e2e)', function () {
             pedido: { numero: primero.pedidoNumero },
             cliente: { id: cliente.id, nombre: cliente.nombre },
             recibidoPor: { id: repartidor.id, nombre: repartidor.nombre },
+            excepcion: null,
           },
           {
             id: segundo.id,
@@ -282,6 +285,7 @@ describe('Detalle de un cuadre de efectivo (e2e)', function () {
             pedido: { numero: segundo.pedidoNumero },
             cliente: { id: cliente.id, nombre: cliente.nombre },
             recibidoPor: { id: repartidor.id, nombre: repartidor.nombre },
+            excepcion: null,
           },
         ],
       });

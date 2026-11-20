@@ -15,6 +15,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { FinanzasRepository } from './../src/finanzas/finanzas.repository';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { limpiarExcepciones } from './excepciones-prueba';
 import { clavesConCosto } from './detector-claves';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -160,6 +161,7 @@ describe('Confirmación de transferencias (e2e)', function () {
 
   async function limpiar() {
     const ids = [...pedidos];
+    await limpiarExcepciones(prisma);
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: ids } } } });
     await prisma.factura.deleteMany({ where: { pedidoId: { in: ids } } });
     await prisma.pedido.deleteMany({ where: { id: { in: ids } } });

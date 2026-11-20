@@ -33,3 +33,23 @@ export const MENSAJES_REPORTE_VENTAS = {
   hastaFormato: 'La fecha hasta debe tener el formato AAAA-MM-DD',
   hastaInvalida: 'La fecha hasta no es una fecha válida',
 };
+
+export const MENSAJES_EXCEPCION = {
+  estadoValido: 'El estado debe ser abierta o cerrada',
+  medioValido: 'El medio de pago debe ser efectivo o transferencia',
+  custodiaValida: 'La custodia debe ser sin_verificar, banco o persona',
+  accionObligatoria: 'La acción es obligatoria',
+  accionValida: 'La acción no es válida',
+  notaObligatoria: 'La nota es obligatoria',
+  notaTexto: 'La nota debe ser un texto de máximo 500 caracteres',
+  fechaObligatoria: 'La fecha del hecho es obligatoria',
+  fechaFormato: 'La fecha del hecho debe ser una fecha y hora válida en formato ISO 8601',
+  referenciaTexto: 'La referencia debe ser un texto de máximo 100 caracteres',
+  custodiaDestino: 'La custodia debe ser banco o persona',
+  personaValida: 'La persona debe ser un número entero positivo',
+  medioSalidaValido: 'El medio de la devolución debe ser efectivo o transferencia',
+  versionObligatoria: 'La versión esperada es obligatoria',
+  versionValida: 'La versión esperada debe ser un número entero positivo',
+  claveObligatoria: 'La clave de idempotencia es obligatoria',
+  claveFormato: 'La clave de idempotencia debe ser un UUID v4',
+};

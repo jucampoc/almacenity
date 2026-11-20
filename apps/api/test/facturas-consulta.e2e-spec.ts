@@ -770,6 +770,7 @@ describe('Consulta de facturas (e2e)', function () {
         estado: 'pendiente',
         cliente: { id: idClienteA, nombre: cliente.nombre },
         pedido: { numero: creada.numeroPedido, estado: 'facturado' },
+        pagos: [],
         lineas: [
           {
             varianteId,

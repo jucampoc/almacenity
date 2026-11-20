@@ -4,6 +4,7 @@ import type {
   ResumenFacturaListado,
 } from '@almacenity/tipos';
 import { diasEntre, fechaEnZona } from '../../comun/fechas/zona-horaria';
+import { estadoDelPago } from '../../finanzas/excepciones/reglas-excepciones';
 import type { EstadoFactura, FormaPago, Prisma } from '../../generated/prisma/client';
 import type { FacturaDetallada, FacturaListada } from './facturas.repository';
 
@@ -60,6 +61,17 @@ export function aDetalleFacturaInterna(factura: FacturaDetallada): DetalleFactur
         cantidad: detalle.cantidad,
         precioUnitario: detalle.precioUnitario.toNumber(),
         subtotal: detalle.precioUnitario.times(detalle.cantidad).toNumber(),
+      };
+    }),
+    pagos: factura.pagos.map(function (pago) {
+      return {
+        id: pago.id,
+        monto: pago.monto.toNumber(),
+        medio: pago.medio,
+        fecha: pago.fecha.toISOString(),
+        recibidoPor: { id: pago.recibidoPor.id, nombre: pago.recibidoPor.nombre },
+        estado: estadoDelPago(pago),
+        excepcion: pago.excepcion,
       };
     }),
   };

@@ -13,6 +13,7 @@ import type {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { limpiarExcepciones } from './excepciones-prueba';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -154,6 +155,7 @@ describe('Efectivo pendiente de cuadre (e2e)', function () {
 
   async function limpiar() {
     const ids = [...pedidos];
+    await limpiarExcepciones(prisma);
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: ids } } } });
     await prisma.cuadreEfectivo.deleteMany({ where: { id: { in: [...cuadres] } } });
     await prisma.factura.deleteMany({ where: { pedidoId: { in: ids } } });

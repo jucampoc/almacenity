@@ -32,6 +32,7 @@ function detalle(estado: 'pendiente' | 'anulada') {
     total: new Prisma.Decimal('9900'),
     saldo: new Prisma.Decimal('9900'),
     estado,
+    pagos: [],
     pedido: {
       numero: 3,
       estado: estado === 'anulada' ? 'cancelado' : 'facturado',
@@ -49,6 +50,9 @@ describe('AnulacionFacturasService', function () {
     buscarParaAnular: jest.fn(),
     marcarAnulada: jest.fn(),
     buscarDetalle: jest.fn(),
+    bloquearFactura: jest.fn(),
+    abrirExcepciones: jest.fn(),
+    contarExcepcionesAbiertas: jest.fn(),
   };
   const pedidos = {
     enTransaccion: jest.fn(),
@@ -70,6 +74,7 @@ describe('AnulacionFacturasService', function () {
     expect(reservas.liberar).not.toHaveBeenCalled();
     expect(pedidos.cancelarPedido).not.toHaveBeenCalled();
     expect(repositorio.marcarAnulada).not.toHaveBeenCalled();
+    expect(repositorio.abrirExcepciones).not.toHaveBeenCalled();
   }
 
   beforeEach(async function () {
@@ -99,6 +104,15 @@ describe('AnulacionFacturasService', function () {
       orden.push('anular');
       return Promise.resolve();
     });
+    repositorio.bloquearFactura.mockImplementation(function () {
+      orden.push('bloquear factura');
+      return Promise.resolve();
+    });
+    repositorio.abrirExcepciones.mockImplementation(function () {
+      orden.push('abrir excepciones');
+      return Promise.resolve();
+    });
+    repositorio.contarExcepcionesAbiertas.mockResolvedValue(0);
     const modulo = await Test.createTestingModule({
       providers: [
         AnulacionFacturasService,
@@ -116,7 +130,16 @@ describe('AnulacionFacturasService', function () {
 
     const resultado = await servicio.anularFactura(8, { motivo: 'Cliente desistió' }, 2);
 
-    expect(orden).toEqual(['bloquear', 'liberar', 'cancelar', 'anular']);
+    expect(orden).toEqual([
+      'bloquear',
+      'bloquear factura',
+      'liberar',
+      'cancelar',
+      'anular',
+      'abrir excepciones',
+    ]);
+    expect(repositorio.bloquearFactura).toHaveBeenCalledWith(TX, 5);
+    expect(repositorio.abrirExcepciones).toHaveBeenCalledWith(TX, 5, 2, expect.any(Date));
     expect(pedidos.bloquearPedido).toHaveBeenCalledWith(TX, 3);
     expect(reservas.liberar).toHaveBeenCalledWith(TX, DETALLES);
     expect(pedidos.cancelarPedido).toHaveBeenCalledWith(TX, 30, {
@@ -134,13 +157,17 @@ describe('AnulacionFacturasService', function () {
     );
   });
 
-  it('una factura pagada también se anula sin tocar sus pagos', async function () {
+  it('una factura pagada también se anula y abre excepciones para sus pagos', async function () {
     bloqueado('facturado');
     repositorio.buscarParaAnular.mockResolvedValue(facturaParaAnular('pagada'));
+    repositorio.contarExcepcionesAbiertas.mockResolvedValue(2);
 
-    await servicio.anularFactura(8, { motivo: 'Error al facturar' }, 2);
+    const resultado = await servicio.anularFactura(8, { motivo: 'Error al facturar' }, 2);
 
     expect(repositorio.marcarAnulada).toHaveBeenCalledWith(TX, 5);
+    expect(repositorio.abrirExcepciones).toHaveBeenCalledWith(TX, 5, 2, expect.any(Date));
+    expect(resultado.excepcionesAbiertas).toBe(2);
+    expect(repositorio.contarExcepcionesAbiertas).toHaveBeenCalledWith(TX, 5);
   });
 
   it('usa el estado leído después del bloqueo', async function () {

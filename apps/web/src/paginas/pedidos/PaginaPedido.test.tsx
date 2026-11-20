@@ -258,6 +258,7 @@ describe('PaginaPedido: emisión de factura', function () {
       cliente: { id: 2, nombre: 'Tienda La Esquina' },
       pedido: { numero: 12, estado: 'facturado' },
       lineas: [],
+      pagos: [],
     } as DetalleFacturaInterna);
   });
 

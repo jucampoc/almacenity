@@ -644,6 +644,7 @@ describe('api de finanzas', function () {
           pedido: { numero: 57 },
           cliente: { id: 9, nombre: 'Tienda La Esquina' },
           recibidoPor: { id: 4, nombre: 'Carlos Repartidor' },
+          excepcion: null,
         },
       ],
     };

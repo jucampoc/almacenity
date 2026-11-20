@@ -15,6 +15,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { FinanzasRepository } from './../src/finanzas/finanzas.repository';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { cargarExcepcionesHistoricas, limpiarExcepciones } from './excepciones-prueba';
 import { clavesConCosto } from './detector-claves';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -181,6 +182,7 @@ describe('Registro de cuadres de efectivo (e2e)', function () {
   async function limpiar() {
     const ids = [...pedidos];
     const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
+    await limpiarExcepciones(prisma);
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: ids } } } });
     await prisma.cuadreEfectivo.deleteMany({ where: { distribuidor: usuario } });
     await prisma.factura.deleteMany({ where: { pedidoId: { in: ids } } });
@@ -696,6 +698,7 @@ describe('Registro de cuadres de efectivo (e2e)', function () {
       );
       expect(await foto([anulada.id])).toEqual(antes);
       expect(await cuadresDe(repartidor.id)).toEqual([]);
+      await cargarExcepcionesHistoricas(prisma);
       const enRevision = await request(app.getHttpServer())
         .get('/api/finanzas/cuadres/efectivo-en-revision')
         .set('Authorization', `Bearer ${tokenEncargada}`)

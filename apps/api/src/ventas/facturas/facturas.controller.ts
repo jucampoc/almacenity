@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/com
 import type {
   ClienteFiltroFacturas,
   DetalleFacturaInterna,
+  FacturaAnulada,
   PaginaFacturas,
 } from '@almacenity/tipos';
 import { Permiso } from '../../comun/decoradores/permiso.decorator';
@@ -52,7 +53,7 @@ export class FacturasController {
     @Param('numero', VALIDAR_NUMERO_FACTURA) numero: string | number,
     @Body() solicitud: AnularFacturaDto,
     @UsuarioActual() usuario: UsuarioAutenticado,
-  ): Promise<DetalleFacturaInterna> {
+  ): Promise<FacturaAnulada> {
     return this.anulacion.anularFactura(Number(numero), solicitud, usuario.sub);
   }
 }

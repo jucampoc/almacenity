@@ -62,6 +62,7 @@ function crearDetalle(cambios: Partial<DetalleFacturaInterna> = {}): DetalleFact
         subtotal: 19800,
       },
     ],
+    pagos: [],
     ...cambios,
   };
 }
