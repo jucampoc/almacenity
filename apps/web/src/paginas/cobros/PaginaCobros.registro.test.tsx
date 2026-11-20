@@ -59,6 +59,7 @@ function crearFactura(cambios: Partial<FacturaPorCobrarListada> = {}): FacturaPo
     pagosPendientes: 25000.5,
     disponible: 54999.5,
     totalAbonado: 20000,
+    puedeRegistrarCobro: true,
     ...cambios,
   };
 }
@@ -947,7 +948,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
         rol: 'empacador',
         permisos: [...PERMISOS_POR_ROL.empacador, 'cobros.ver_todos'],
       };
-      await abrir([crearFactura()], soloConsulta);
+      await abrir([crearFactura({ puedeRegistrarCobro: false })], soloConsulta);
 
       expect(within(tarjeta()).queryByRole('button')).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

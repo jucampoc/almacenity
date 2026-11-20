@@ -37,7 +37,9 @@ const SELECCION_FACTURA_LISTADA = {
   fechaVencimiento: true,
   total: true,
   saldo: true,
-  pedido: SELECCION_FACTURA_POR_COBRAR.pedido,
+  pedido: {
+    select: { ...SELECCION_FACTURA_POR_COBRAR.pedido.select, distribuidorId: true },
+  },
 } satisfies Prisma.FacturaSelect;
 
 export type FilaFacturaListada = Prisma.FacturaGetPayload<{

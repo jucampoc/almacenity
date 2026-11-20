@@ -68,6 +68,7 @@ function crearFactura(cambios: Partial<FacturaPorCobrarListada> = {}): FacturaPo
     pagosPendientes: 25000.5,
     disponible: 54999.5,
     totalAbonado: 20000,
+    puedeRegistrarCobro: true,
     ...cambios,
   };
 }
@@ -188,7 +189,6 @@ describe('PaginaCobros: facturas por cobrar en modo de consulta', function () {
       ['la encargada', ENCARGADA],
       ['el dueño', DUENO],
       ['el desarrollador', DESARROLLADOR],
-      ['un repartidor con cobros.ver_todos concedido', DISTRIBUIDOR_CON_VER_TODOS],
     ])('%s puede registrar en las facturas con disponible', async function (_caso, usuario) {
       renderizarComo(usuario, '/cobros');
 
@@ -204,7 +204,51 @@ describe('PaginaCobros: facturas por cobrar en modo de consulta', function () {
       expect(seccion()).not.toHaveTextContent('Disponible para cobrar');
     });
 
+    it('un repartidor con vista global solo ve la acción en las facturas que el servidor marca como suyas', async function () {
+      facturasSimulado.mockResolvedValue(
+        crearPagina([
+          crearFactura({ numero: 31, puedeRegistrarCobro: true }),
+          crearFactura({ numero: 32, puedeRegistrarCobro: false }),
+          crearFactura({
+            numero: 41,
+            saldo: 50000,
+            pagosPendientes: 50000,
+            disponible: 0,
+            puedeRegistrarCobro: false,
+          }),
+        ]),
+      );
+      renderizarComo(DISTRIBUIDOR_CON_VER_TODOS, '/cobros');
+
+      const propia = await screen.findByRole('listitem', { name: 'Factura #31' });
+      const ajena = screen.getByRole('listitem', { name: 'Factura #32' });
+      const ajenaSinDisponible = screen.getByRole('listitem', { name: 'Factura #41' });
+      expect(
+        within(propia).getByRole('button', { name: 'Registrar abono o pago de la factura #31' }),
+      ).toBeInTheDocument();
+      esperarSinRegistro(ajena);
+      esperarSinRegistro(ajenaSinDisponible);
+      expect(ajena).toHaveTextContent('Tienda La Esquina');
+      expect(ajenaSinDisponible).not.toHaveTextContent('no se puede registrar otro cobro');
+      expect(seccion()).toHaveTextContent(
+        'Puedes registrar cobros de las facturas que entregaste; las demás son solo de consulta.',
+      );
+      expect(seccion()).not.toHaveTextContent(AVISO_SOLO_CONSULTA);
+    });
+
     it('quien solo tiene cobros.ver_todos ve los datos sin acciones de cobro', async function () {
+      facturasSimulado.mockResolvedValue(
+        crearPagina([
+          crearFactura({ puedeRegistrarCobro: false }),
+          crearFactura({
+            numero: 40,
+            saldo: 50000,
+            pagosPendientes: 50000,
+            disponible: 0,
+            puedeRegistrarCobro: false,
+          }),
+        ]),
+      );
       renderizarComo(SOLO_VER_TODOS, '/cobros');
 
       const conDisponible = await screen.findByRole('listitem', { name: 'Factura #31' });
@@ -215,6 +259,7 @@ describe('PaginaCobros: facturas por cobrar en modo de consulta', function () {
       esperarSinRegistro(sinDisponible);
       expect(sinDisponible).not.toHaveTextContent('no se puede registrar otro cobro');
       expect(seccion()).not.toHaveTextContent('Disponible para cobrar');
+      expect(seccion()).toHaveTextContent(AVISO_SOLO_CONSULTA);
     });
 
     it('sin facturas indica que no hay facturas por cobrar', async function () {

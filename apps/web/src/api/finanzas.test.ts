@@ -46,7 +46,7 @@ const FACTURA = {
 };
 
 const PAGINA: PaginaFacturasPorCobrar = {
-  facturas: [{ ...FACTURA, totalAbonado: 20000 }],
+  facturas: [{ ...FACTURA, totalAbonado: 20000, puedeRegistrarCobro: true }],
   total: 1,
   pagina: 1,
   porPagina: 20,

@@ -55,6 +55,8 @@ const POR_PAGINA_CUADRES = 20;
 const ORDEN_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 const MAXIMO_NUMERO = 2147483647;
 const PERMISO_VER_TODOS_COBROS: Permiso = 'cobros.ver_todos';
+const PERMISO_REGISTRAR_COBROS: Permiso = 'cobros.registrar';
+const PERMISO_REGISTRAR_TODOS_COBROS: Permiso = 'cobros.registrar_todos';
 export const MENSAJE_FACTURA_NO_COBRABLE = 'La factura no existe o no está entre tus cobros';
 export const MENSAJE_FACTURA_SIN_SALDO =
   'La factura no existe, está anulada o no tiene saldo por cobrar';
@@ -308,10 +310,14 @@ function sumarAbonado(pagos: PagoConEstado[]): number {
     .toNumber();
 }
 
-export function aFacturaListada(fila: FilaFacturaListada): FacturaPorCobrarListada {
+export function aFacturaListada(
+  fila: FilaFacturaListada,
+  puedeRegistrarCobro: boolean,
+): FacturaPorCobrarListada {
   return {
     ...armarFacturaPorCobrar(fila, fila.pendientes),
     totalAbonado: fila.abonado.toNumber(),
+    puedeRegistrarCobro,
   };
 }
 
@@ -344,6 +350,8 @@ export class FinanzasService {
   ): Promise<PaginaFacturasPorCobrar> {
     const pagina = filtro.pagina ?? 1;
     const porPagina = filtro.porPagina ?? POR_PAGINA_FACTURAS_POR_COBRAR;
+    const registraTodas = tienePermiso(permisos, PERMISO_REGISTRAR_TODOS_COBROS);
+    const registraPropias = tienePermiso(permisos, PERMISO_REGISTRAR_COBROS);
     const busqueda = interpretarBusqueda(filtro.busqueda);
     const clienteIds =
       busqueda.texto === null
@@ -360,7 +368,12 @@ export class FinanzasService {
       clienteIds,
     });
     return {
-      facturas: resultado.filas.map(aFacturaListada),
+      facturas: resultado.filas.map(function (fila) {
+        return aFacturaListada(
+          fila,
+          registraTodas || (registraPropias && fila.pedido.distribuidorId === usuarioId),
+        );
+      }),
       total: resultado.total,
       pagina,
       porPagina,

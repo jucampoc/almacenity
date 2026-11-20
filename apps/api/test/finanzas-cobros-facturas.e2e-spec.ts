@@ -2,6 +2,7 @@ import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type {
   EstadoFactura,
@@ -594,6 +595,91 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     });
   });
 
+  describe('puedeRegistrarCobro', function () {
+    function porNumero(resultado: PaginaFacturasPorCobrar) {
+      return Object.fromEntries(
+        resultado.facturas.map(function (factura) {
+          return [factura.numero, factura.puedeRegistrarCobro];
+        }),
+      );
+    }
+
+    async function preparar() {
+      const otro = await crearUsuarioPrueba('200', 'distribuidor');
+      const propia = await crearFactura({ repartidorId: repartidor.id });
+      const ajena = await crearFactura({ repartidorId: otro.id });
+      const sinRepartidor = await crearFactura({ repartidorId: null });
+      return { propia, ajena, sinRepartidor };
+    }
+
+    it('con permisos mixtos solo marca como cobrables las facturas que entregó la persona', async function () {
+      const { propia, ajena, sinRepartidor } = await preparar();
+      await ajustarPermiso(repartidor.id, 'cobros.ver_todos', 'concedido');
+
+      const respuesta = await consultar(repartidor.token, '?porPagina=50').expect(200);
+      const marcas = porNumero(respuesta.body as PaginaFacturasPorCobrar);
+
+      expect(marcas[propia.numero]).toBe(true);
+      expect(marcas[ajena.numero]).toBe(false);
+      expect(marcas[sinRepartidor.numero]).toBe(false);
+      expect(buscarClaves(respuesta.body, /distribuidor|repartidor|id$/i)).toEqual(
+        (respuesta.body as PaginaFacturasPorCobrar).facturas.map(function (_factura, indice) {
+          return `.facturas[${indice}].cliente.id`;
+        }),
+      );
+
+      const buscada = porNumero(
+        await pagina(
+          repartidor.token,
+          `?porPagina=50&busqueda=${encodeURIComponent('Tienda La Esquina')}`,
+        ),
+      );
+      expect(buscada[propia.numero]).toBe(true);
+      expect(buscada[ajena.numero]).toBe(false);
+
+      const registrar = function (numero: number) {
+        return request(app.getHttpServer())
+          .post(`/api/finanzas/facturas/${numero}/pagos`)
+          .set('Authorization', `Bearer ${repartidor.token}`)
+          .send({ monto: 1, medio: 'efectivo', claveIdempotencia: randomUUID() });
+      };
+      await registrar(ajena.numero).expect(404);
+      await registrar(propia.numero).expect(201);
+    });
+
+    it('el repartidor sin vista global puede registrar todas las suyas', async function () {
+      const { propia } = await preparar();
+
+      expect(porNumero(await pagina())).toEqual({ [propia.numero]: true });
+    });
+
+    it('con cobros.registrar_todos todas las facturas son cobrables', async function () {
+      const { propia, ajena, sinRepartidor } = await preparar();
+
+      const marcas = porNumero(await pagina(tokenEncargada, '?porPagina=50'));
+
+      for (const factura of [propia, ajena, sinRepartidor]) {
+        expect(marcas[factura.numero]).toBe(true);
+      }
+    });
+
+    it('sin permisos de registro ninguna factura es cobrable', async function () {
+      const { propia, ajena } = await preparar();
+      const consulta = await crearUsuarioPrueba('300', 'empacador');
+      await ajustarPermiso(consulta.id, 'cobros.ver_todos', 'concedido');
+
+      const marcas = porNumero(await pagina(consulta.token, '?porPagina=50'));
+
+      expect(marcas[propia.numero]).toBe(false);
+      expect(marcas[ajena.numero]).toBe(false);
+      expect(
+        Object.values(marcas).every(function (valor) {
+          return valor === false;
+        }),
+      ).toBe(true);
+    });
+  });
+
   describe('privacidad', function () {
     it('devuelve solo número, fechas, total, saldo, cliente, pedido, pendientes y disponible', async function () {
       const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idCliente } });
@@ -629,6 +715,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
           pagosPendientes: 1000,
           disponible: 99000,
           totalAbonado: 0,
+          puedeRegistrarCobro: true,
         },
       ]);
       expect(respuesta.text).not.toContain(cliente.telefono);

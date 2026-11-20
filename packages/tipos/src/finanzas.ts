@@ -27,6 +27,7 @@ export interface CobroFactura extends FacturaPorCobrar {
 
 export interface FacturaPorCobrarListada extends FacturaPorCobrar {
   totalAbonado: number;
+  puedeRegistrarCobro: boolean;
 }
 
 export interface FiltroFacturasPorCobrar {

@@ -87,11 +87,10 @@ function AvancePago({
 
 interface PropiedadesTarjetaCobro {
   factura: FacturaPorCobrarListada;
-  puedeRegistrar: boolean;
   alRegistrar: (respuesta: RespuestaRegistrarPago) => void;
 }
 
-function TarjetaCobro({ factura, puedeRegistrar, alRegistrar }: PropiedadesTarjetaCobro) {
+function TarjetaCobro({ factura, alRegistrar }: PropiedadesTarjetaCobro) {
   const [dialogoAbierto, asignarDialogoAbierto] = useState(false);
   const disparador = useRef<HTMLButtonElement>(null);
   const sinDisponible = factura.disponible <= 0;
@@ -131,7 +130,7 @@ function TarjetaCobro({ factura, puedeRegistrar, alRegistrar }: PropiedadesTarje
         />
         <Dato etiqueta="Pagos pendientes" valor={formatearPesos(factura.pagosPendientes)} />
       </dl>
-      {puedeRegistrar && (
+      {factura.puedeRegistrarCobro && (
         <div className="mt-auto">
           {sinDisponible ? (
             <p className="text-cuerpo-pequeno text-texto-suave">
@@ -171,9 +170,8 @@ function TarjetaCobro({ factura, puedeRegistrar, alRegistrar }: PropiedadesTarje
 export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boolean }) {
   const clienteConsultas = useQueryClient();
   const [exito, asignarExito] = useState('');
-  const registraPropios = useTienePermiso('cobros.registrar');
-  const registraCualquiera = useTienePermiso('cobros.registrar_todos');
-  const puedeRegistrar = registraPropios || registraCualquiera;
+  const registraPropias = useTienePermiso('cobros.registrar');
+  const registraTodas = useTienePermiso('cobros.registrar_todos');
   const [texto, asignarTexto] = useState('');
   const busqueda = useValorDiferido(texto.trim(), ESPERA_BUSQUEDA_MS);
   const busquedaAnterior = useRef(busqueda);
@@ -275,12 +273,7 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
         >
           {facturas.map(function (factura) {
             return (
-              <TarjetaCobro
-                key={factura.numero}
-                factura={factura}
-                puedeRegistrar={puedeRegistrar}
-                alRegistrar={alRegistrar}
-              />
+              <TarjetaCobro key={factura.numero} factura={factura} alRegistrar={alRegistrar} />
             );
           })}
         </ul>
@@ -338,7 +331,10 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
       {soloConsulta && (
         <p className="text-cuerpo-pequeno text-texto-suave">
           Facturas de pedidos entregados por todos los repartidores.
-          {!puedeRegistrar && ' Solo consulta: el cobro lo registra el repartidor.'}
+          {!registraTodas &&
+            (registraPropias
+              ? ' Puedes registrar cobros de las facturas que entregaste; las demás son solo de consulta.'
+              : ' Solo consulta: el cobro lo registra el repartidor.')}
         </p>
       )}
       {exito && <AvisoExito mensaje={exito} />}

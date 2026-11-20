@@ -45,6 +45,7 @@ function crearFactura(cambios: Partial<FacturaPorCobrarListada> = {}): FacturaPo
     pagosPendientes: 0,
     disponible: 80000,
     totalAbonado: 20000,
+    puedeRegistrarCobro: true,
     ...cambios,
   };
 }
