@@ -19,6 +19,7 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { fechaEnZona, sumarDias } from './../src/comun/fechas/zona-horaria';
 import { calcularVencimiento } from './../src/ventas/facturas/facturas.service';
+import { FacturasRepository } from './../src/ventas/facturas/facturas.repository';
 import { clavesConCosto } from './detector-claves';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -93,6 +94,19 @@ describe('Facturación (e2e)', function () {
     return resultado._max.numero ?? 0;
   }
 
+  async function cuotasGuardadas(facturaId: number) {
+    return (
+      await prisma.facturaCuota.findMany({ where: { facturaId }, orderBy: { numero: 'asc' } })
+    ).map(function (cuota) {
+      return {
+        numero: cuota.numero,
+        fecha: cuota.fecha.toISOString(),
+        vencimiento: cuota.vencimiento.toISOString(),
+        monto: cuota.monto.toNumber(),
+      };
+    });
+  }
+
   async function reservado(): Promise<number> {
     return (await prisma.variante.findUniqueOrThrow({ where: { id: idEscoba } })).stockReservado;
   }
@@ -123,6 +137,8 @@ describe('Facturación (e2e)', function () {
 
   afterEach(async function () {
     const ids = [...idsPedidos];
+    jest.restoreAllMocks();
+    await prisma.facturaCuota.deleteMany({ where: { factura: { pedidoId: { in: ids } } } });
     await prisma.factura.deleteMany({ where: { pedidoId: { in: ids } } });
     await prisma.pedidoDetalle.deleteMany({ where: { pedidoId: { in: ids } } });
     await prisma.pedido.deleteMany({ where: { id: { in: ids } } });
@@ -179,6 +195,9 @@ describe('Facturación (e2e)', function () {
     expect(actualizado.estado).toBe('facturado');
     expect(actualizado.version).toBe(facturaContado.pedido.version);
     expect(actualizado.factura).toMatchObject({ numero: base + 1, formaPago: 'contado' });
+    expect(await prisma.facturaCuota.count({ where: { factura: { pedidoId: contado.id } } })).toBe(
+      0,
+    );
     expect(await reservado()).toBe(reservadoAntes);
     expect(await prisma.movimientoInventario.count()).toBe(movimientosAntes);
   });
@@ -401,6 +420,95 @@ describe('Facturación (e2e)', function () {
         fechaVencimiento: new Date('2030-04-01T04:59:59.999Z'),
       });
       expect(guardada.saldo.toString()).toBe('9900');
+      expect(await cuotasGuardadas(guardada.id)).toEqual([
+        {
+          numero: 1,
+          fecha: '2030-01-31T05:00:00.000Z',
+          vencimiento: '2030-02-01T04:59:59.999Z',
+          monto: 3300,
+        },
+        {
+          numero: 2,
+          fecha: '2030-02-28T05:00:00.000Z',
+          vencimiento: '2030-03-01T04:59:59.999Z',
+          monto: 3300,
+        },
+        {
+          numero: 3,
+          fecha: '2030-03-31T05:00:00.000Z',
+          vencimiento: '2030-04-01T04:59:59.999Z',
+          monto: 3300,
+        },
+      ]);
+    });
+
+    it('guarda las cuotas con los mismos montos y vencimientos del calendario de la respuesta', async function () {
+      const pedido = await crearPedido(7);
+
+      const respuesta = await facturar(tokenEncargada, pedido, {
+        formaPago: 'financiado',
+        planCuotas: { periodicidad: 'quincenal', numeroCuotas: 4, fechaInicio: '2030-12-20' },
+      });
+
+      expect(respuesta.status).toBe(201);
+      const factura = respuesta.body as FacturaEmpleado;
+      const guardada = await prisma.factura.findUniqueOrThrow({
+        where: { numero: factura.numero },
+      });
+      const cuotas = await cuotasGuardadas(guardada.id);
+      expect(
+        cuotas.map(function (cuota) {
+          return { numero: cuota.numero, vencimiento: cuota.vencimiento, monto: cuota.monto };
+        }),
+      ).toEqual(
+        factura.planCuotas?.cuotas.map(function (cuota) {
+          return { numero: cuota.numero, vencimiento: cuota.vencimiento, monto: cuota.monto };
+        }),
+      );
+      expect(
+        cuotas.reduce(function (suma, cuota) {
+          return suma + cuota.monto * 100;
+        }, 0),
+      ).toBe(factura.total * 100);
+      expect(
+        cuotas.map(function (cuota) {
+          return cuota.fecha;
+        }),
+      ).toEqual([
+        '2030-12-20T05:00:00.000Z',
+        '2031-01-04T05:00:00.000Z',
+        '2031-01-19T05:00:00.000Z',
+        '2031-02-03T05:00:00.000Z',
+      ]);
+    });
+
+    it('si la transacción falla después de crear la factura no quedan cuotas ni factura, y el pedido se puede facturar de nuevo', async function () {
+      const pedido = await crearPedido(1);
+      const repositorio = app.get(FacturasRepository, { strict: false });
+      const original = repositorio.crear.bind(repositorio);
+      const espia = jest
+        .spyOn(repositorio, 'crear')
+        .mockImplementationOnce(async function (tx, datos) {
+          const creada = await original(tx, datos);
+          expect(await tx.facturaCuota.count({ where: { facturaId: creada.id } })).toBe(3);
+          throw new Error('fallo simulado después de crear la factura');
+        });
+      const datos = { formaPago: 'financiado', planCuotas: PLAN_MENSUAL };
+      const totalCuotas = await prisma.facturaCuota.count();
+
+      const fallida = await facturar(tokenEncargada, pedido, datos);
+
+      expect(fallida.status).toBe(500);
+      expect(espia).toHaveBeenCalledTimes(1);
+      expect(await prisma.factura.count({ where: { pedidoId: pedido.id } })).toBe(0);
+      expect(await prisma.facturaCuota.count()).toBe(totalCuotas);
+      expect((await detalle(pedido.numero)).estado).toBe('pendiente');
+
+      const correcta = await facturar(tokenEncargada, pedido, datos);
+
+      expect(correcta.status).toBe(201);
+      const guardada = await prisma.factura.findUniqueOrThrow({ where: { pedidoId: pedido.id } });
+      expect(await cuotasGuardadas(guardada.id)).toHaveLength(3);
     });
 
     it('el detalle devuelve el plan con el calendario y el listado no lo incluye', async function () {
@@ -452,6 +560,10 @@ describe('Facturación (e2e)', function () {
       expect(respuesta.status).toBe(201);
       expect((respuesta.body as FacturaEmpleado).planCuotas?.cuotas).toHaveLength(120);
       expect((respuesta.body as FacturaEmpleado).fechaVencimiento).toBe('2040-01-01T04:59:59.999Z');
+      const guardada = await prisma.factura.findUniqueOrThrow({ where: { pedidoId: pedido.id } });
+      const cuotas = await cuotasGuardadas(guardada.id);
+      expect(cuotas).toHaveLength(120);
+      expect(cuotas[119].vencimiento).toBe('2040-01-01T04:59:59.999Z');
     });
 
     it('facturar otra vez con el mismo plan responde 200; con otro plan o sin plan, 409', async function () {
@@ -475,6 +587,9 @@ describe('Facturación (e2e)', function () {
       expect(otroPlan.status).toBe(409);
       expect(sinPlan.status).toBe(409);
       expect(await prisma.factura.count({ where: { pedidoId: pedido.id } })).toBe(1);
+      expect(await prisma.facturaCuota.count({ where: { factura: { pedidoId: pedido.id } } })).toBe(
+        3,
+      );
     });
 
     it('sin plan, el flujo de plazo en días sigue igual y la respuesta trae plan nulo', async function () {
@@ -496,6 +611,7 @@ describe('Facturación (e2e)', function () {
         numeroCuotas: null,
         fechaInicioCuotas: null,
       });
+      expect(await cuotasGuardadas(guardada.id)).toEqual([]);
       expect(
         (
           (await llamar('get', tokenEncargada, `/facturas/${factura.numero}`))

@@ -96,6 +96,14 @@ export interface DatosFacturaNueva {
   numeroCuotas: number | null;
   fechaInicioCuotas: Date | null;
   total: Prisma.Decimal;
+  cuotas: CuotaNueva[];
+}
+
+export interface CuotaNueva {
+  numero: number;
+  fecha: Date;
+  vencimiento: Date;
+  monto: Prisma.Decimal;
 }
 
 const INCLUSION_LISTADO = {
@@ -228,8 +236,13 @@ export class FacturasRepository {
 
   async crear(tx: Transaccion, datos: DatosFacturaNueva): Promise<FacturaConPedido> {
     await tx.pedido.update({ where: { id: datos.pedidoId }, data: { estado: 'facturado' } });
+    const { cuotas, ...factura } = datos;
     return tx.factura.create({
-      data: { ...datos, saldo: datos.total },
+      data: {
+        ...factura,
+        saldo: datos.total,
+        ...(cuotas.length > 0 ? { cuotas: { create: cuotas } } : {}),
+      },
       include: INCLUSION_FACTURA,
     });
   }

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { Test } from '@nestjs/testing';
 import type { SolicitudFacturarPedido } from '@almacenity/tipos';
 import { Prisma } from '../../generated/prisma/client';
+import { inicioDelDia } from '../../comun/fechas/zona-horaria';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { VentasRepository, type PedidoBloqueado, type PedidoGestion } from '../ventas.repository';
 import { VersionCambiadaException } from '../ventas.service';
@@ -265,6 +266,15 @@ describe('FacturasService.facturarPedido', function () {
     expect(repositorio.crear.mock.calls[0][1].fechaVencimiento).toBeNull();
   });
 
+  it.each([
+    ['de contado', { formaPago: 'contado' as const, plazoDias: undefined }],
+    ['financiada con plazo en días', {}],
+  ])('una factura %s sin plan no envía cuotas', async function (_caso, cambios) {
+    await facturar(cambios);
+
+    expect(repositorio.crear.mock.calls[0][1].cuotas).toEqual([]);
+  });
+
   it('valida el plazo antes de abrir la transacción', async function () {
     await expect(facturar({ plazoDias: undefined })).rejects.toBeInstanceOf(BadRequestException);
     expect(pedidos.enTransaccion).not.toHaveBeenCalled();
@@ -360,6 +370,27 @@ describe('FacturasService.facturarPedido', function () {
       expect(datos.fecha).toEqual(EMISION);
       expect(datos.fechaInicioCuotas?.toISOString()).toBe('2026-11-20T05:00:00.000Z');
       expect(datos.fechaVencimiento?.toISOString()).toBe('2026-12-21T04:59:59.999Z');
+      expect(
+        datos.cuotas.map(function (cuota) {
+          return [
+            cuota.numero,
+            cuota.fecha.toISOString(),
+            cuota.vencimiento.toISOString(),
+            cuota.monto.toString(),
+          ];
+        }),
+      ).toEqual(
+        resultado.factura.planCuotas?.cuotas.map(function (cuota) {
+          return [
+            cuota.numero,
+            inicioDelDia(cuota.fecha).toISOString(),
+            cuota.vencimiento,
+            String(cuota.monto),
+          ];
+        }),
+      );
+      expect(datos.cuotas[0].fecha.toISOString()).toBe('2026-11-20T05:00:00.000Z');
+      expect(datos.cuotas[datos.cuotas.length - 1].vencimiento).toEqual(datos.fechaVencimiento);
     });
 
     it('acepta una fecha posterior', async function () {

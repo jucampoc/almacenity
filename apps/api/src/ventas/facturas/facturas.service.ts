@@ -254,6 +254,14 @@ export class FacturasService {
         numeroCuotas: plan === null ? null : plan.numeroCuotas,
         fechaInicioCuotas: plan === null ? null : inicioDelDia(plan.fechaInicio),
         total: actual.total,
+        cuotas: (cuotas ?? []).map(function (cuota) {
+          return {
+            numero: cuota.numero,
+            fecha: inicioDelDia(cuota.fecha),
+            vencimiento: cuota.vencimiento,
+            monto: cuota.monto,
+          };
+        }),
       });
       return { factura: aFacturaEmpleado(creada), creada: true };
     });

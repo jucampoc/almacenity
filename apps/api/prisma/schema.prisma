@@ -355,8 +355,8 @@ model Precio {
   producto Producto @relation(fields: [productoId], references: [id], onDelete: Restrict)
   usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
 
-  @@index([usuarioId])
   @@unique([productoId, vigenteDesde])
+  @@index([usuarioId])
   @@map("precios")
 }
 
@@ -466,9 +466,26 @@ model Factura {
   pedido      Pedido          @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
   pagos       Pago[]
   excepciones ExcepcionPago[]
+  cuotas      FacturaCuota[]
 
   @@index([estado])
   @@map("facturas")
+}
+
+model FacturaCuota {
+  id            Int      @id @default(autoincrement())
+  facturaId     Int      @map("factura_id")
+  numero        Int
+  fecha         DateTime @db.Timestamptz(3)
+  vencimiento   DateTime @db.Timestamptz(3)
+  monto         Decimal  @db.Decimal(12, 2)
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  factura Factura @relation(fields: [facturaId], references: [id], onDelete: Restrict)
+
+  @@unique([facturaId, numero])
+  @@map("factura_cuotas")
 }
 
 model Pago {
@@ -482,6 +499,7 @@ model Pago {
   cuadreId          Int?      @map("cuadre_id")
   claveIdempotencia String?   @unique @map("clave_idempotencia")
   nota              String?
+  motivo            String?
   origen            Origen    @default(persona)
   fecha             DateTime  @default(now()) @db.Timestamptz(3)
   creadoEn          DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
