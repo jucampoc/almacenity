@@ -159,7 +159,7 @@ export class FacturasService {
     if (!factura) {
       throw new NotFoundException(MENSAJE_FACTURA_INEXISTENTE);
     }
-    return aDetalleFacturaInterna(factura);
+    return aDetalleFacturaInterna(factura, new Date());
   }
 
   async obtenerCliente(id: number): Promise<ClienteFiltroFacturas> {

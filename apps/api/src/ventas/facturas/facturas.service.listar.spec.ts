@@ -194,6 +194,7 @@ describe('FacturasService.listar', function () {
         periodicidadCuotas: null,
         numeroCuotas: null,
         fechaInicioCuotas: null,
+        cuotas: [],
         pagos: [
           {
             id: 70,
@@ -228,6 +229,7 @@ describe('FacturasService.listar', function () {
               varianteId: 10,
               cantidad: 2,
               precioUnitario: new Prisma.Decimal('22000'),
+              devoluciones: [],
               variante: {
                 nombre: 'Azul',
                 codigo: 'T-AZ',
@@ -238,6 +240,7 @@ describe('FacturasService.listar', function () {
               varianteId: 11,
               cantidad: 2,
               precioUnitario: new Prisma.Decimal('9900.5'),
+              devoluciones: [],
               variante: {
                 nombre: 'Única',
                 codigo: null,

@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  EstadoFactura,
-  FormaPago,
-  PeriodicidadCuotas,
+import {
+  EstadoDevolucion,
   Prisma,
+  type EstadoFactura,
+  type FormaPago,
+  type PeriodicidadCuotas,
 } from '../../generated/prisma/client';
 import type { ClienteFiltroFacturas } from '@almacenity/tipos';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -41,6 +42,10 @@ const SELECCION_DETALLE = {
   total: true,
   saldo: true,
   estado: true,
+  cuotas: {
+    orderBy: { numero: 'asc' },
+    select: { numero: true, fecha: true, vencimiento: true, monto: true },
+  },
   pagos: {
     orderBy: { id: 'asc' },
     select: {
@@ -65,6 +70,10 @@ const SELECCION_DETALLE = {
           varianteId: true,
           cantidad: true,
           precioUnitario: true,
+          devoluciones: {
+            where: { estado: EstadoDevolucion.aprobada },
+            select: { montoCredito: true },
+          },
           variante: {
             select: {
               nombre: true,
@@ -129,8 +138,16 @@ export interface ConsultaFacturas {
 export class FacturasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  buscarDetalle(numero: number, tx: Transaccion = this.prisma): Promise<FacturaDetallada | null> {
-    return tx.factura.findUnique({ where: { numero }, select: SELECCION_DETALLE });
+  buscarDetalle(numero: number, tx?: Transaccion): Promise<FacturaDetallada | null> {
+    if (tx) {
+      return tx.factura.findUnique({ where: { numero }, select: SELECCION_DETALLE });
+    }
+    return this.prisma.$transaction(
+      function (consistente) {
+        return consistente.factura.findUnique({ where: { numero }, select: SELECCION_DETALLE });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   buscarParaAnular(tx: Transaccion, numero: number): Promise<FacturaParaAnular | null> {

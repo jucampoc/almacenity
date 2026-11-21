@@ -525,7 +525,12 @@ describe('Facturación (e2e)', function () {
 
       expect(detalleFactura.status).toBe(200);
       const plan = (detalleFactura.body as DetalleFacturaInterna).planCuotas;
-      expect(plan).toEqual(creada.planCuotas);
+      expect(plan).toMatchObject({
+        ...creada.planCuotas,
+        cuotas: creada.planCuotas?.cuotas.map(function (cuota) {
+          return { ...cuota, saldo: cuota.monto, porCobrar: cuota.monto, estado: 'pendiente' };
+        }),
+      });
       expect(
         plan?.cuotas.map(function (cuota) {
           return [cuota.fecha, cuota.monto];

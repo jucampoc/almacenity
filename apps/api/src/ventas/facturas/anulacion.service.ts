@@ -66,6 +66,7 @@ export class AnulacionFacturasService {
       return {
         ...aDetalleFacturaInterna(
           (await repositorio.buscarDetalle(numero, tx)) as FacturaDetallada,
+          new Date(),
         ),
         excepcionesAbiertas: await repositorio.contarExcepcionesAbiertas(tx, actual.id),
       };

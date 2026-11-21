@@ -102,6 +102,23 @@ export interface PlanCuotasConCalendario extends PlanCuotasFactura {
   cuotas: CuotaFactura[];
 }
 
+export type EstadoCuotaFactura =
+  'pagada' | 'cubierta' | 'en_verificacion' | 'vencida' | 'parcial' | 'pendiente';
+
+export interface CuotaFacturaConEstado extends CuotaFactura {
+  pagado: number;
+  credito: number;
+  enVerificacion: number;
+  saldo: number;
+  porCobrar: number;
+  vencida: boolean;
+  estado: EstadoCuotaFactura;
+}
+
+export interface PlanCuotasConEstado extends PlanCuotasFactura {
+  cuotas: CuotaFacturaConEstado[];
+}
+
 export const ESTADOS_FACTURA = ['pendiente', 'pagada', 'anulada'] as const;
 
 export type EstadoFactura = (typeof ESTADOS_FACTURA)[number];
@@ -542,7 +559,7 @@ export interface LineaFacturaDetalle {
 export interface DetalleFacturaInterna extends FacturaPedidoCliente {
   cliente: Pick<ClienteResumen, 'id' | 'nombre'>;
   pedido: { numero: number; estado: EstadoPedido };
-  planCuotas: PlanCuotasConCalendario | null;
+  planCuotas: PlanCuotasConEstado | null;
   lineas: LineaFacturaDetalle[];
   pagos: PagoDeFactura[];
 }

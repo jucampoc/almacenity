@@ -2,6 +2,7 @@ import type {
   DetalleFacturaInterna,
   FacturaPedidoCliente,
   PlanCuotasConCalendario,
+  PlanCuotasConEstado,
   ResumenFacturaListado,
 } from '@almacenity/tipos';
 import { diasEntre, fechaEnZona } from '../../comun/fechas/zona-horaria';
@@ -12,7 +13,7 @@ import type {
   PeriodicidadCuotas,
   Prisma,
 } from '../../generated/prisma/client';
-import { calcularCuotas, fechaInicioDeCuotas } from './cuotas';
+import { calcularCuotas, calcularEstadoDeCuotas, fechaInicioDeCuotas } from './cuotas';
 import type { FacturaDetallada, FacturaListada } from './facturas.repository';
 
 export interface DatosFactura {
@@ -85,12 +86,73 @@ export function aResumenFacturaListado(factura: FacturaListada): ResumenFacturaL
   };
 }
 
-export function aDetalleFacturaInterna(factura: FacturaDetallada): DetalleFacturaInterna {
+export function aPlanCuotasConEstado(
+  factura: FacturaDetallada,
+  instante: Date,
+): PlanCuotasConEstado | null {
+  if (
+    factura.periodicidadCuotas === null ||
+    factura.numeroCuotas === null ||
+    factura.fechaInicioCuotas === null
+  ) {
+    return null;
+  }
+  const estado = calcularEstadoDeCuotas(
+    factura.cuotas,
+    {
+      pagosConfirmados: factura.pagos
+        .filter(function (pago) {
+          return pago.confirmado;
+        })
+        .map(function (pago) {
+          return pago.monto;
+        }),
+      creditosAprobados: factura.pedido.detalles.flatMap(function (detalle) {
+        return detalle.devoluciones.map(function (devolucion) {
+          return devolucion.montoCredito;
+        });
+      }),
+      transferenciasPendientes: factura.pagos
+        .filter(function (pago) {
+          return !pago.confirmado && pago.medio === 'transferencia';
+        })
+        .map(function (pago) {
+          return pago.monto;
+        }),
+    },
+    instante,
+  );
+  return {
+    periodicidad: factura.periodicidadCuotas,
+    numeroCuotas: factura.numeroCuotas,
+    fechaInicio: fechaInicioDeCuotas(factura.fechaInicioCuotas),
+    cuotas: estado.cuotas.map(function (cuota) {
+      return {
+        numero: cuota.numero,
+        fecha: fechaEnZona(cuota.fecha),
+        vencimiento: cuota.vencimiento.toISOString(),
+        monto: cuota.monto.toNumber(),
+        pagado: cuota.pagado.toNumber(),
+        credito: cuota.credito.toNumber(),
+        enVerificacion: cuota.enVerificacion.toNumber(),
+        saldo: cuota.saldo.toNumber(),
+        porCobrar: cuota.porCobrar.toNumber(),
+        vencida: cuota.vencida,
+        estado: cuota.estado,
+      };
+    }),
+  };
+}
+
+export function aDetalleFacturaInterna(
+  factura: FacturaDetallada,
+  instante: Date,
+): DetalleFacturaInterna {
   return {
     ...aFacturaPedidoCliente(factura),
     cliente: { id: factura.pedido.cliente.id, nombre: factura.pedido.cliente.nombre },
     pedido: { numero: factura.pedido.numero, estado: factura.pedido.estado },
-    planCuotas: aPlanCuotas(factura),
+    planCuotas: aPlanCuotasConEstado(factura, instante),
     lineas: factura.pedido.detalles.map(function (detalle) {
       const producto = detalle.variante.producto;
       return {
