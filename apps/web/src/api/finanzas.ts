@@ -8,11 +8,13 @@ import type {
   FiltroExcepcionesPago,
   FiltroFacturasCompletadas,
   FiltroFacturasPorCobrar,
+  FiltroHistorialCobros,
   FiltroTransferenciasPendientes,
   PaginaCuadres,
   PaginaExcepcionesPago,
   PaginaFacturasCompletadas,
   PaginaFacturasPorCobrar,
+  PaginaHistorialCobros,
   PaginaTransferenciasPendientes,
   PagosEnRevision,
   RepartidorConCuadres,
@@ -26,6 +28,7 @@ import { solicitar } from './cliente';
 
 const RUTA_FACTURAS_POR_COBRAR = '/finanzas/cobros/facturas';
 const RUTA_FACTURAS_COMPLETADAS = '/finanzas/cobros/facturas-completadas';
+const RUTA_HISTORIAL_COBROS = '/finanzas/cobros/historial';
 const RUTA_FACTURAS = '/finanzas/facturas';
 const RUTA_TRANSFERENCIAS_PENDIENTES = '/finanzas/cobros/transferencias-pendientes';
 const RUTA_PAGOS = '/finanzas/pagos';
@@ -53,6 +56,10 @@ export const clavesFinanzas = {
       'lista',
       normalizarFiltroFacturas(filtro),
     ] as const;
+  },
+  historialCobros: ['finanzas', 'cobros', 'historial'] as const,
+  listaHistorialCobros: function (filtro: FiltroHistorialCobros) {
+    return ['finanzas', 'cobros', 'historial', 'lista', normalizarFiltroFacturas(filtro)] as const;
   },
   transferenciasPendientes: ['finanzas', 'cobros', 'transferencias-pendientes'] as const,
   listaTransferenciasPendientes: function (filtro: FiltroTransferenciasPendientes) {
@@ -112,6 +119,12 @@ export function listarFacturasCompletadas(
   return solicitar<PaginaFacturasCompletadas>(
     `${RUTA_FACTURAS_COMPLETADAS}${parametrosFacturas(filtro)}`,
   );
+}
+
+export function listarHistorialCobros(
+  filtro: FiltroHistorialCobros = {},
+): Promise<PaginaHistorialCobros> {
+  return solicitar<PaginaHistorialCobros>(`${RUTA_HISTORIAL_COBROS}${parametrosFacturas(filtro)}`);
 }
 
 export function obtenerCobroFactura(numeroFactura: number): Promise<CobroFactura> {

@@ -23,6 +23,7 @@ import {
   listarExcepcionesPago,
   listarFacturasCompletadas,
   listarFacturasPorCobrar,
+  listarHistorialCobros,
   listarRepartidoresConCuadres,
   listarTransferenciasEnRevision,
   listarTransferenciasPendientes,
@@ -338,6 +339,105 @@ describe('api de finanzas', function () {
       );
       expect(clavesFinanzas.listaFacturasCompletadas({}).slice(0, 3)).not.toEqual(
         clavesFinanzas.facturasPorCobrar,
+      );
+    });
+  });
+
+  describe('listarHistorialCobros', function () {
+    const HISTORIAL = {
+      pagos: [
+        {
+          id: 90,
+          monto: 10000.5,
+          medio: 'transferencia' as const,
+          fecha: '2026-11-18T16:00:00.000Z',
+          nota: 'Consignó desde Bancolombia',
+          estado: 'pendiente' as const,
+          factura: { numero: 31 },
+          pedido: { numero: 57 },
+          cliente: { id: 4, nombre: 'Tienda La Esquina' },
+          recibidoPor: { id: 7, nombre: 'Repartidor Uno' },
+        },
+      ],
+      total: 1,
+      pagina: 1,
+      porPagina: 20,
+      totalPaginas: 1,
+    };
+
+    it('consulta su ruta con GET y devuelve la página intacta', async function () {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(HISTORIAL));
+
+      const resultado = await listarHistorialCobros();
+
+      expect(llamada().url).toBe('/api/finanzas/cobros/historial');
+      expect(llamada().opciones.method).toBe('GET');
+      expect(llamada().opciones.body).toBeUndefined();
+      expect(resultado).toEqual(HISTORIAL);
+    });
+
+    it.each([
+      ['sin filtro', {}, '/api/finanzas/cobros/historial'],
+      [
+        'paginación y búsqueda recortada',
+        { pagina: 2, porPagina: 10, busqueda: '  esquina ' },
+        '/api/finanzas/cobros/historial?pagina=2&porPagina=10&busqueda=esquina',
+      ],
+      [
+        'búsqueda por teléfono con símbolos codificados',
+        { busqueda: '+57 (300) 000-0101' },
+        '/api/finanzas/cobros/historial?busqueda=%2B57+%28300%29+000-0101',
+      ],
+      [
+        'valores indefinidos y búsqueda vacía',
+        { pagina: undefined, porPagina: undefined, busqueda: '   ' },
+        '/api/finanzas/cobros/historial',
+      ],
+    ])('envía solo los parámetros con valor: %s', async function (_caso, filtro, url) {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(HISTORIAL));
+
+      await listarHistorialCobros(filtro);
+
+      expect(llamada().url).toBe(url);
+    });
+
+    it.each([
+      [403, 'No tienes permiso para realizar esta acción'],
+      [400, 'La búsqueda no puede tener más de 100 caracteres'],
+    ])('propaga el error %s de la api: %s', async function (estado, mensaje) {
+      const cuerpo = { statusCode: estado, message: [mensaje] };
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
+
+      const error = await listarHistorialCobros({ busqueda: 'x' }).catch(function (fallo: unknown) {
+        return fallo;
+      });
+
+      expect(error).toBeInstanceOf(ErrorApi);
+      expect(error).toMatchObject({ estado, mensajes: [mensaje], datos: cuerpo });
+    });
+
+    it('tiene claves propias que normalizan la búsqueda y no se comparten con facturas', function () {
+      expect(clavesFinanzas.listaHistorialCobros({ pagina: 2, busqueda: ' esquina ' })).toEqual([
+        'finanzas',
+        'cobros',
+        'historial',
+        'lista',
+        { pagina: 2, busqueda: 'esquina' },
+      ]);
+      expect(clavesFinanzas.listaHistorialCobros({ busqueda: '  ' })).toEqual(
+        clavesFinanzas.listaHistorialCobros({}),
+      );
+      expect(clavesFinanzas.listaHistorialCobros({}).slice(0, 3)).toEqual(
+        clavesFinanzas.historialCobros,
+      );
+      for (const otra of [clavesFinanzas.facturasPorCobrar, clavesFinanzas.facturasCompletadas]) {
+        expect(clavesFinanzas.listaHistorialCobros({}).slice(0, otra.length)).not.toEqual(otra);
+      }
+      expect(clavesFinanzas.listaHistorialCobros({})).not.toEqual(
+        clavesFinanzas.listaFacturasPorCobrar({}),
+      );
+      expect(clavesFinanzas.listaHistorialCobros({})).not.toEqual(
+        clavesFinanzas.listaFacturasCompletadas({}),
       );
     });
   });
