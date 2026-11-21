@@ -70,6 +70,13 @@ enum FormaPago {
   @@map("forma_pago")
 }
 
+enum PeriodicidadCuotas {
+  quincenal
+  mensual
+
+  @@map("periodicidad_cuotas")
+}
+
 enum EstadoFactura {
   pendiente
   pagada
@@ -441,17 +448,20 @@ model PedidoDetalle {
 }
 
 model Factura {
-  id               Int           @id @default(autoincrement())
-  numero           Int           @unique
-  pedidoId         Int           @unique @map("pedido_id")
-  fecha            DateTime      @default(now()) @db.Timestamptz(3)
-  formaPago        FormaPago     @map("forma_pago")
-  fechaVencimiento DateTime?     @map("fecha_vencimiento") @db.Timestamptz(3)
-  total            Decimal       @db.Decimal(12, 2)
-  saldo            Decimal       @db.Decimal(12, 2)
-  estado           EstadoFactura @default(pendiente)
-  creadoEn         DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn    DateTime      @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  id                 Int                 @id @default(autoincrement())
+  numero             Int                 @unique
+  pedidoId           Int                 @unique @map("pedido_id")
+  fecha              DateTime            @default(now()) @db.Timestamptz(3)
+  formaPago          FormaPago           @map("forma_pago")
+  fechaVencimiento   DateTime?           @map("fecha_vencimiento") @db.Timestamptz(3)
+  periodicidadCuotas PeriodicidadCuotas? @map("periodicidad_cuotas")
+  numeroCuotas       Int?                @map("numero_cuotas")
+  fechaInicioCuotas  DateTime?           @map("fecha_inicio_cuotas") @db.Timestamptz(3)
+  total              Decimal             @db.Decimal(12, 2)
+  saldo              Decimal             @db.Decimal(12, 2)
+  estado             EstadoFactura       @default(pendiente)
+  creadoEn           DateTime            @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn      DateTime            @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   pedido      Pedido          @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
   pagos       Pago[]

@@ -79,6 +79,16 @@ export const FORMAS_PAGO = ['contado', 'financiado'] as const;
 
 export type FormaPago = (typeof FORMAS_PAGO)[number];
 
+export const PERIODICIDADES_CUOTAS = ['quincenal', 'mensual'] as const;
+
+export type PeriodicidadCuotas = (typeof PERIODICIDADES_CUOTAS)[number];
+
+export interface PlanCuotasFactura {
+  periodicidad: PeriodicidadCuotas;
+  numeroCuotas: number;
+  fechaInicio: string;
+}
+
 export const ESTADOS_FACTURA = ['pendiente', 'pagada', 'anulada'] as const;
 
 export type EstadoFactura = (typeof ESTADOS_FACTURA)[number];

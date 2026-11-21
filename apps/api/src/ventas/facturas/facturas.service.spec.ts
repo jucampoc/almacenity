@@ -76,6 +76,9 @@ function facturaGuardada(datos: Partial<DatosFacturaNueva> = {}): FacturaConPedi
       datos.fechaVencimiento === undefined
         ? new Date('2026-11-14T04:59:59.999Z')
         : datos.fechaVencimiento,
+    periodicidadCuotas: null,
+    numeroCuotas: null,
+    fechaInicioCuotas: null,
     total: new Prisma.Decimal('61800'),
     saldo: new Prisma.Decimal('61800'),
     estado: 'pendiente',
