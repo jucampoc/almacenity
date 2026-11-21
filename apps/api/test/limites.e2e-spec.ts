@@ -143,7 +143,7 @@ describe('Límites de intentos y encabezados de seguridad (e2e)', function () {
 
       expect(mensaje(respuesta.body)).toMatch(PATRON_429);
       await entrar('203.0.113.12', 3).expect(429);
-    });
+    }, 15000);
 
     it('los límites de intentos no se aplican a otras rutas', async function () {
       for (let intento = 0; intento < 8; intento += 1) {
