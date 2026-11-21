@@ -129,13 +129,23 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
     await como(encargada, 'post', `/api/finanzas/pagos/${pagoId}/confirmar`).expect(200);
   }
 
-  async function cuadrar(responsable: Cuenta, monto: number, receptor: Cuenta = dueno) {
-    const respuesta = await como(receptor, 'post', '/api/finanzas/cuadres')
-      .send({ repartidorId: responsable.id, montoEntregado: monto })
-      .expect(201);
-    const id = (respuesta.body as { id: number }).id;
-    cuadres.add(id);
-    return id;
+  async function cuadreHistorico(pagoId: number, responsable: Cuenta, receptor: Cuenta) {
+    const pago = await prisma.pago.findUniqueOrThrow({ where: { id: pagoId } });
+    const cuadre = await prisma.cuadreEfectivo.create({
+      data: {
+        distribuidorId: responsable.id,
+        recibidoPorId: receptor.id,
+        montoEsperado: pago.monto,
+        montoEntregado: pago.monto,
+        diferencia: 0,
+      },
+    });
+    cuadres.add(cuadre.id);
+    await prisma.pago.update({
+      where: { id: pagoId },
+      data: { confirmado: true, confirmadoPorId: receptor.id, cuadreId: cuadre.id },
+    });
+    return cuadre.id;
   }
 
   function anular(factura: Creada, cuenta: Cuenta = encargada) {
@@ -268,7 +278,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       const confirmada = await cobrar(factura, 'transferencia', 20000, dueno);
       await confirmar(confirmada);
       const cuadrado = await cobrar(factura, 'efectivo', 5000, dueno);
-      await cuadrar(dueno, 5000, encargada);
+      await cuadreHistorico(cuadrado, dueno, encargada);
       const efectivo = await cobrar(factura, 'efectivo', 3000);
       const antes = await foto(factura.id);
 
@@ -329,7 +339,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
     it('el detalle de la factura y el del cuadre muestran el pago con su excepción', async function () {
       const factura = await crearFactura();
       const pago = await cobrar(factura, 'efectivo', 4000, dueno);
-      const cuadre = await cuadrar(dueno, 4000, encargada);
+      const cuadre = await cuadreHistorico(pago, dueno, encargada);
       await anular(factura).expect(200);
       const excepcion = await excepcionDe(pago);
 
@@ -590,7 +600,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
         ],
         [
           { entregadoPorId: encargada.id, recibidoPorId: empacador.id },
-          'Quien recibe el dinero debe tener permiso para resolver pagos anulados o registrar cuadres',
+          'Quien recibe el dinero debe tener permiso para resolver pagos anulados',
         ],
       ] as const) {
         const respuesta = await accion(excepcion.id, {
@@ -600,6 +610,15 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
         expect((respuesta.body as { message: string }).message).toBe(mensaje);
       }
       await ajustarPermiso(empacador.id, 'cuadres.registrar', 'concedido');
+      const conCuadres = await accion(excepcion.id, {
+        accion: 'entregar_a_bodega',
+        entregadoPorId: encargada.id,
+        recibidoPorId: empacador.id,
+      }).expect(409);
+      expect((conCuadres.body as { message: string }).message).toBe(
+        'Quien recibe el dinero debe tener permiso para resolver pagos anulados',
+      );
+      await ajustarPermiso(empacador.id, 'pagos.resolver_anulados', 'concedido');
       await accion(excepcion.id, {
         accion: 'entregar_a_bodega',
         entregadoPorId: encargada.id,
@@ -1102,31 +1121,6 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       expect((await excepcionDe(pago)).custodia).toBe(
         confirmacion.status === 200 ? 'banco' : 'sin_verificar',
       );
-    });
-
-    it('cuadrar y anular a la vez deja la custodia en quien corresponde', async function () {
-      const factura = await crearFactura();
-      const pago = await cobrar(factura, 'efectivo', 3000);
-
-      const [cuadre, anulacion] = await Promise.all([
-        como(dueno, 'post', '/api/finanzas/cuadres').send({
-          repartidorId: encargada.id,
-          montoEntregado: 3000,
-        }),
-        anular(factura),
-      ]);
-
-      expect(anulacion.status).toBe(200);
-      expect([201, 409]).toContain(cuadre.status);
-      if (cuadre.status === 201) {
-        cuadres.add((cuadre.body as { id: number }).id);
-      }
-      const actual = await prisma.pago.findUniqueOrThrow({ where: { id: pago } });
-      expect(actual.cuadreId !== null).toBe(cuadre.status === 201);
-      expect(await excepcionDe(pago)).toMatchObject({
-        custodia: 'persona',
-        custodioId: cuadre.status === 201 ? dueno.id : encargada.id,
-      });
     });
   });
 });

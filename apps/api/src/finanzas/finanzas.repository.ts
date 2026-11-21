@@ -168,6 +168,7 @@ const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
 
 export interface FacturaCobrableBloqueada {
   id: number;
+  estado: EstadoFactura;
   saldo: Prisma.Decimal;
 }
 
@@ -252,8 +253,6 @@ export type FilaEfectivoPendiente = Prisma.PagoGetPayload<{
   select: typeof SELECCION_EFECTIVO_PENDIENTE;
 }>;
 
-const CLAVE_BLOQUEO_CUADRE = 7301;
-
 const SELECCION_RESUMEN_CUADRE = {
   id: true,
   fecha: true,
@@ -300,28 +299,9 @@ export interface ConsultaCuadres {
   tomar: number;
 }
 
-export interface PagoPorCuadrar {
-  id: number;
-  facturaId: number;
-  recibidoPorId: number;
-  medio: MedioPago;
-  monto: Prisma.Decimal;
-  confirmado: boolean;
-  cuadreId: number | null;
-}
-
-export interface DatosCuadre {
-  distribuidorId: number;
-  recibidoPorId: number;
-  montoEsperado: Prisma.Decimal;
-  montoEntregado: Prisma.Decimal;
-  diferencia: Prisma.Decimal;
-}
-
 const FACTURA_VIGENTE = {
   estado: { not: EstadoFactura.anulada },
 } satisfies Prisma.FacturaWhereInput;
-const FACTURA_ANULADA = { estado: EstadoFactura.anulada } satisfies Prisma.FacturaWhereInput;
 const EXCEPCION_ABIERTA = { estado: 'abierta' } satisfies Prisma.ExcepcionPagoWhereInput;
 
 const SELECCION_PAGO_EN_REVISION = {
@@ -565,18 +545,6 @@ export class FinanzasRepository {
     });
   }
 
-  contarEfectivoEnRevisionDe(tx: Transaccion, repartidorId: number): Promise<number> {
-    return tx.pago.count({
-      where: {
-        recibidoPorId: repartidorId,
-        medio: MedioPagoPrisma.efectivo,
-        confirmado: false,
-        cuadreId: null,
-        factura: FACTURA_ANULADA,
-      },
-    });
-  }
-
   listarEfectivoPendiente(): Promise<FilaEfectivoPendiente[]> {
     return this.prisma.pago.findMany({
       where: {
@@ -631,7 +599,7 @@ export class FinanzasRepository {
     distribuidorId: number,
   ): Promise<FacturaCobrableBloqueada | null> {
     const filas = await tx.$queryRaw<FacturaCobrableBloqueada[]>`
-      SELECT f.id, f.saldo
+      SELECT f.id, f.estado::text AS estado, f.saldo
       FROM facturas f
       JOIN pedidos p ON p.id = f.pedido_id
       WHERE f.numero = ${numero}
@@ -641,7 +609,7 @@ export class FinanzasRepository {
         AND p.distribuidor_id = ${distribuidorId}
       FOR UPDATE OF f`;
     const fila = filas[0];
-    return fila ? { id: fila.id, saldo: new Prisma.Decimal(fila.saldo) } : null;
+    return fila ? { ...fila, saldo: new Prisma.Decimal(fila.saldo) } : null;
   }
 
   async bloquearFacturaConSaldo(
@@ -649,14 +617,14 @@ export class FinanzasRepository {
     numero: number,
   ): Promise<FacturaCobrableBloqueada | null> {
     const filas = await tx.$queryRaw<FacturaCobrableBloqueada[]>`
-      SELECT f.id, f.saldo
+      SELECT f.id, f.estado::text AS estado, f.saldo
       FROM facturas f
       WHERE f.numero = ${numero}
         AND f.estado <> 'anulada'
         AND f.saldo > 0
       FOR UPDATE OF f`;
     const fila = filas[0];
-    return fila ? { id: fila.id, saldo: new Prisma.Decimal(fila.saldo) } : null;
+    return fila ? { ...fila, saldo: new Prisma.Decimal(fila.saldo) } : null;
   }
 
   buscarCobroFactura(
@@ -697,9 +665,14 @@ export class FinanzasRepository {
     return resultado._sum.monto ?? new Prisma.Decimal(0);
   }
 
-  crearPago(tx: Transaccion, datos: DatosPago): Promise<FilaPago> {
+  crearPago(tx: Transaccion, datos: DatosPago, confirmadoPorId: number | null): Promise<FilaPago> {
     return tx.pago.create({
-      data: { ...datos, confirmado: false, origen: Origen.persona },
+      data: {
+        ...datos,
+        confirmado: confirmadoPorId !== null,
+        confirmadoPorId,
+        origen: Origen.persona,
+      },
       select: SELECCION_PAGO,
     });
   }
@@ -745,71 +718,5 @@ export class FinanzasRepository {
     estado: EstadoFactura,
   ): Promise<void> {
     await tx.factura.update({ where: { id: facturaId }, data: { saldo, estado } });
-  }
-
-  async bloquearCuadreDeRepartidor(tx: Transaccion, repartidorId: number): Promise<void> {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CLAVE_BLOQUEO_CUADRE}::int, ${repartidorId}::int)`;
-  }
-
-  buscarRepartidor(tx: Transaccion, id: number): Promise<{ id: number; nombre: string } | null> {
-    return tx.usuario.findUnique({ where: { id }, select: { id: true, nombre: true } });
-  }
-
-  listarPagosPorCuadrar(
-    tx: Transaccion,
-    repartidorId: number,
-  ): Promise<{ id: number; facturaId: number }[]> {
-    return tx.pago.findMany({
-      where: {
-        recibidoPorId: repartidorId,
-        medio: MedioPagoPrisma.efectivo,
-        confirmado: false,
-        cuadreId: null,
-        factura: FACTURA_VIGENTE,
-      },
-      select: { id: true, facturaId: true },
-      orderBy: { id: 'asc' },
-    });
-  }
-
-  async bloquearFacturas(tx: Transaccion, ids: number[]): Promise<FacturaBloqueada[]> {
-    const filas = await tx.$queryRaw<FacturaBloqueada[]>`
-      SELECT id, numero, estado::text AS estado, saldo
-      FROM facturas
-      WHERE id = ANY(${ids})
-      ORDER BY id
-      FOR UPDATE`;
-    return filas.map(function (fila) {
-      return { ...fila, saldo: new Prisma.Decimal(fila.saldo) };
-    });
-  }
-
-  async bloquearPagosPorCuadrar(tx: Transaccion, ids: number[]): Promise<PagoPorCuadrar[]> {
-    const filas = await tx.$queryRaw<PagoPorCuadrar[]>`
-      SELECT id, factura_id AS "facturaId", recibido_por AS "recibidoPorId",
-        medio::text AS medio, monto, confirmado, cuadre_id AS "cuadreId"
-      FROM pagos
-      WHERE id = ANY(${ids})
-      ORDER BY id
-      FOR UPDATE`;
-    return filas.map(function (fila) {
-      return { ...fila, monto: new Prisma.Decimal(fila.monto) };
-    });
-  }
-
-  crearCuadre(tx: Transaccion, datos: DatosCuadre): Promise<{ id: number; fecha: Date }> {
-    return tx.cuadreEfectivo.create({ data: datos, select: { id: true, fecha: true } });
-  }
-
-  async confirmarPagosEnCuadre(
-    tx: Transaccion,
-    ids: number[],
-    confirmadoPorId: number,
-    cuadreId: number,
-  ): Promise<void> {
-    await tx.pago.updateMany({
-      where: { id: { in: ids } },
-      data: { confirmado: true, confirmadoPorId, cuadreId },
-    });
   }
 }

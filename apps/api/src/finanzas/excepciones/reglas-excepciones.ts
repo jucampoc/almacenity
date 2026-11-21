@@ -30,7 +30,7 @@ export function custodiaInicial(pago: DatosPagoParaCustodia): CustodiaInicial {
       ? { custodia: 'banco', custodioId: null, incoherente: false }
       : { custodia: 'sin_verificar', custodioId: null, incoherente: false };
   }
-  if (pago.medio === 'efectivo' && pago.cuadreId === null && !pago.confirmado) {
+  if (pago.medio === 'efectivo' && pago.cuadreId === null) {
     return { custodia: 'persona', custodioId: pago.recibidoPorId, incoherente: false };
   }
   if (
@@ -70,7 +70,6 @@ export interface DatosParaAcciones {
 function admiteRegistroPorError(datos: DatosParaAcciones): boolean {
   return (
     datos.pago.medio === 'efectivo' &&
-    !datos.pago.confirmado &&
     datos.pago.cuadreId === null &&
     datos.custodioId === datos.pago.recibidoPorId &&
     datos.cantidadEventos === 1

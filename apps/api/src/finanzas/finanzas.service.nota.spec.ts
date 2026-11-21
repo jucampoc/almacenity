@@ -41,15 +41,16 @@ function crearRepositorio(notaExistente: string | null | undefined) {
     buscarPagoPorClave: jest.fn().mockResolvedValue(existente),
     bloquearFacturaConSaldo: jest
       .fn()
-      .mockResolvedValue({ id: 3, numero: 31, saldo: new Prisma.Decimal(100000) }),
+      .mockResolvedValue({ id: 3, estado: 'pendiente', saldo: new Prisma.Decimal(100000) }),
     sumarPagosPendientes: jest.fn().mockResolvedValue(new Prisma.Decimal(0)),
     crearPago: jest.fn().mockResolvedValue({
       id: 91,
       monto: new Prisma.Decimal(1000),
       medio: 'efectivo',
-      confirmado: false,
+      confirmado: true,
       fecha: new Date('2026-11-18T16:00:00.000Z'),
     }),
+    actualizarSaldo: jest.fn().mockResolvedValue(undefined),
     buscarFacturaPorCobrar: jest.fn().mockResolvedValue(FACTURA_POR_COBRAR),
   };
   return {
@@ -98,6 +99,7 @@ describe('FinanzasService.registrarPago: nota', function () {
           claveIdempotencia: CLAVE,
           nota: esperada,
         },
+        USUARIO,
       );
     },
   );

@@ -405,7 +405,7 @@ describe('ExcepcionesService.ejecutarAccion', function () {
       );
     });
 
-    it('rechaza a un receptor inactivo o sin permiso, y acepta uno con cuadres.registrar concedido', async function () {
+    it('rechaza a un receptor inactivo, sin permiso o con solo cuadres.registrar, y acepta uno con pagos.resolver_anulados concedido', async function () {
       repositorio.buscarUsuario.mockResolvedValueOnce(usuario(2, 'encargada', [], false));
       await expect(servicio.ejecutarAccion(7, entrega(), 2)).rejects.toEqual(
         new ConflictException(MENSAJE_PERSONA_INVALIDA),
@@ -416,6 +416,12 @@ describe('ExcepcionesService.ejecutarAccion', function () {
       );
       repositorio.buscarUsuario.mockResolvedValueOnce(
         usuario(2, 'empacador', [{ permiso: 'cuadres.registrar', tipo: 'concedido' }]),
+      );
+      await expect(servicio.ejecutarAccion(7, entrega(), 2)).rejects.toEqual(
+        new ConflictException(MENSAJE_RECEPTOR_NO_ELEGIBLE),
+      );
+      repositorio.buscarUsuario.mockResolvedValueOnce(
+        usuario(2, 'empacador', [{ permiso: 'pagos.resolver_anulados', tipo: 'concedido' }]),
       );
       await expect(servicio.ejecutarAccion(7, entrega(), 2)).resolves.toMatchObject({
         creado: true,

@@ -6,14 +6,11 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type {
   CobroFactura,
-  DetalleCuadre,
   EfectivoPendiente,
   EstadoFactura,
   EstadoPedido,
-  PaginaCuadres,
   PaginaTransferenciasPendientes,
   Permiso,
-  RepartidorConCuadres,
   RespuestaInicioSesion,
   RespuestaRegistrarPago,
   Rol,
@@ -141,15 +138,6 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
     return factura.saldo.toString();
   }
 
-  async function registrarCuadre(repartidorId: number, montoEntregado: number, token: string) {
-    const respuesta = await como(token, 'post', '/api/finanzas/cuadres')
-      .send({ repartidorId, montoEntregado })
-      .expect(201);
-    const id = (respuesta.body as { id: number }).id;
-    cuadres.add(id);
-    return respuesta.body as { id: number; montoEsperado: number; cantidadPagos: number };
-  }
-
   async function limpiar() {
     const ids = [...pedidos];
     await limpiarExcepciones(prisma);
@@ -217,7 +205,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
         },
       ],
     ])(
-      '%s registra el cobro de una factura de otro repartidor, a su propio nombre y pendiente',
+      '%s registra el efectivo de una factura de otro repartidor, a su propio nombre y confirmado',
       async function (_caso, cuenta) {
         const factura = await crearFactura();
 
@@ -231,18 +219,18 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
         expect(pago).toMatchObject({
           recibidoPorId: cuenta().id,
           medio: 'efectivo',
-          confirmado: false,
-          confirmadoPorId: null,
+          confirmado: true,
+          confirmadoPorId: cuenta().id,
           cuadreId: null,
         });
         expect((respuesta.body as RespuestaRegistrarPago).factura).toMatchObject({
           numero: factura.numero,
-          saldo: 100000,
-          pagosPendientes: 30000,
+          saldo: 70000,
+          pagosPendientes: 0,
           disponible: 70000,
         });
         expect(clavesConCosto(respuesta.body)).toEqual([]);
-        expect(await saldoDe(factura.id)).toBe('100000');
+        expect(await saldoDe(factura.id)).toBe('70000');
       },
     );
 
@@ -357,7 +345,9 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
       const noEntregada = await crearFactura({ estadoPedido: 'en_reparto', total: 1234 });
       const anulada = await crearFactura({ estadoFactura: 'anulada', total: 1234 });
       const propia = await crearFactura({ total: 5000 });
-      await registrar(ajena.numero, { monto: 1000, medio: 'efectivo' }, dueno.token).expect(201);
+      await registrar(ajena.numero, { monto: 1000, medio: 'transferencia' }, dueno.token).expect(
+        201,
+      );
 
       for (const factura of [ajena, noEntregada, anulada]) {
         const respuesta = await como(
@@ -408,7 +398,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
       await registrar(factura.numero, { monto: 0.01, medio: 'efectivo' }, dueno.token).expect(409);
 
       expect(await pagosDe(factura.id)).toHaveLength(2);
-      expect(await saldoDe(factura.id)).toBe('50000.5');
+      expect(await saldoDe(factura.id)).toBe('30000.5');
     });
 
     it.each([
@@ -648,57 +638,44 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
   });
 
   describe('atribución y flujos posteriores', function () {
-    it('el efectivo de la encargada queda pendiente a su nombre, separado del repartidor, y solo su cuadre lo concilia', async function () {
-      const delRepartidor = await crearFactura();
-      const deLaEncargada = await crearFactura();
-      await registrar(
-        delRepartidor.numero,
-        { monto: 4000, medio: 'efectivo' },
-        repartidor.token,
-      ).expect(201);
-      await registrar(
-        deLaEncargada.numero,
-        { monto: 7000, medio: 'efectivo' },
-        encargada.token,
-      ).expect(201);
+    it('el efectivo de cada responsable queda confirmado a su nombre, descuenta su factura y no queda pendiente de cuadre', async function () {
+      const facturas = {
+        repartidor: await crearFactura(),
+        encargada: await crearFactura(),
+        dueno: await crearFactura(),
+      };
+      for (const [factura, cuenta, monto] of [
+        [facturas.repartidor, repartidor, 1000],
+        [facturas.encargada, encargada, 2000],
+        [facturas.dueno, dueno, 3000],
+      ] as const) {
+        await registrar(factura.numero, { monto, medio: 'efectivo' }, cuenta.token).expect(201);
+        const [pago] = await pagosDe(factura.id);
+        expect(pago).toMatchObject({
+          recibidoPorId: cuenta.id,
+          confirmado: true,
+          confirmadoPorId: cuenta.id,
+          cuadreId: null,
+        });
+      }
 
+      expect(await saldoDe(facturas.repartidor.id)).toBe('99000');
+      expect(await saldoDe(facturas.encargada.id)).toBe('98000');
+      expect(await saldoDe(facturas.dueno.id)).toBe('97000');
       const pendiente = (
         await como(dueno.token, 'get', '/api/finanzas/cuadres/efectivo-pendiente').expect(200)
       ).body as EfectivoPendiente;
-      const grupoDe = function (id: number) {
-        return pendiente.repartidores.find(function (grupo) {
-          return grupo.repartidor.id === id;
-        });
-      };
-      expect(grupoDe(repartidor.id)).toMatchObject({ montoEsperado: 4000, cantidadPagos: 1 });
-      expect(grupoDe(encargada.id)).toMatchObject({ montoEsperado: 7000, cantidadPagos: 1 });
-
-      const cuadreRepartidor = await registrarCuadre(repartidor.id, 4000, dueno.token);
-      expect(cuadreRepartidor).toMatchObject({ montoEsperado: 4000, cantidadPagos: 1 });
-      expect(await saldoDe(delRepartidor.id)).toBe('96000');
-      expect(await saldoDe(deLaEncargada.id)).toBe('100000');
-
-      const cuadreEncargada = await registrarCuadre(encargada.id, 7000, dueno.token);
-      expect(cuadreEncargada).toMatchObject({ montoEsperado: 7000, cantidadPagos: 1 });
-      expect(await saldoDe(deLaEncargada.id)).toBe('93000');
-      const [pago] = await pagosDe(deLaEncargada.id);
-      expect(pago).toMatchObject({
-        recibidoPorId: encargada.id,
-        confirmado: true,
-        confirmadoPorId: dueno.id,
-        cuadreId: cuadreEncargada.id,
+      const responsables = pendiente.repartidores.map(function (grupo) {
+        return grupo.repartidor.id;
       });
-
-      const historial = (
-        await como(dueno.token, 'get', `/api/finanzas/cuadres?repartidorId=${encargada.id}`).expect(
-          200,
-        )
-      ).body as PaginaCuadres;
-      expect(
-        historial.cuadres.map(function (cuadre) {
-          return [cuadre.id, cuadre.repartidor.id, cuadre.recibidoPor.id];
-        }),
-      ).toContainEqual([cuadreEncargada.id, encargada.id, dueno.id]);
+      expect(responsables).not.toContain(repartidor.id);
+      expect(responsables).not.toContain(encargada.id);
+      expect(responsables).not.toContain(dueno.id);
+      const cuadresAntes = await prisma.cuadreEfectivo.count();
+      await como(dueno.token, 'post', '/api/finanzas/cuadres')
+        .send({ repartidorId: repartidor.id, montoEntregado: 1000 })
+        .expect(410);
+      expect(await prisma.cuadreEfectivo.count()).toBe(cuadresAntes);
     });
 
     it('la transferencia del dueño queda pendiente de confirmación a su nombre y el saldo baja al confirmarla', async function () {
@@ -735,109 +712,6 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
       await como(encargada.token, 'post', `/api/finanzas/pagos/${pagoId}/confirmar`).expect(200);
 
       expect(await saldoDe(factura.id)).toBe('75000');
-    });
-  });
-
-  describe('cuadres por persona responsable', function () {
-    it('cada cuadre toma solo el efectivo de su responsable, incluido el propio, y lo registra a nombre de quien cuadra', async function () {
-      const facturas = {
-        repartidor: await crearFactura(),
-        encargada: await crearFactura(),
-        dueno: await crearFactura(),
-      };
-      await registrar(
-        facturas.repartidor.numero,
-        { monto: 1000, medio: 'efectivo' },
-        repartidor.token,
-      ).expect(201);
-      await registrar(
-        facturas.encargada.numero,
-        { monto: 2000, medio: 'efectivo' },
-        encargada.token,
-      ).expect(201);
-      await registrar(
-        facturas.dueno.numero,
-        { monto: 3000, medio: 'efectivo' },
-        dueno.token,
-      ).expect(201);
-
-      const deLaEncargada = await registrarCuadre(encargada.id, 2000, encargada.token);
-      const delDueno = await registrarCuadre(dueno.id, 3000, dueno.token);
-      const delRepartidor = await registrarCuadre(repartidor.id, 1000, encargada.token);
-
-      for (const [cuadre, esperado, responsable, registro] of [
-        [deLaEncargada, 2000, encargada, encargada],
-        [delDueno, 3000, dueno, dueno],
-        [delRepartidor, 1000, repartidor, encargada],
-      ] as const) {
-        expect(cuadre).toMatchObject({ montoEsperado: esperado, cantidadPagos: 1 });
-        const detalle = (
-          await como(dueno.token, 'get', `/api/finanzas/cuadres/${cuadre.id}`).expect(200)
-        ).body as DetalleCuadre;
-        expect(detalle.repartidor.id).toBe(responsable.id);
-        expect(detalle.recibidoPor.id).toBe(registro.id);
-        expect(
-          detalle.pagos.map(function (pago) {
-            return pago.recibidoPor.id;
-          }),
-        ).toEqual([responsable.id]);
-      }
-      expect(await saldoDe(facturas.repartidor.id)).toBe('99000');
-      expect(await saldoDe(facturas.encargada.id)).toBe('98000');
-      expect(await saldoDe(facturas.dueno.id)).toBe('97000');
-    });
-
-    it('cuadrar a una persona sin efectivo propio responde 409 aunque otras tengan efectivo pendiente', async function () {
-      const factura = await crearFactura();
-      await registrar(factura.numero, { monto: 2000, medio: 'efectivo' }, encargada.token).expect(
-        201,
-      );
-
-      const respuesta = await como(dueno.token, 'post', '/api/finanzas/cuadres')
-        .send({ repartidorId: repartidor.id, montoEntregado: 2000 })
-        .expect(409);
-
-      expect(mensaje(respuesta)).toBe('Esta persona no tiene efectivo pendiente de cuadre');
-      const [pago] = await pagosDe(factura.id);
-      expect(pago).toMatchObject({
-        recibidoPorId: encargada.id,
-        confirmado: false,
-        cuadreId: null,
-      });
-      expect(await saldoDe(factura.id)).toBe('100000');
-    });
-
-    it('el filtro del historial lista y separa a repartidores, encargada y dueño como responsables', async function () {
-      for (const cuenta of [repartidor, encargada, dueno]) {
-        const factura = await crearFactura();
-        await registrar(factura.numero, { monto: 500, medio: 'efectivo' }, cuenta.token).expect(
-          201,
-        );
-        await registrarCuadre(cuenta.id, 500, dueno.token);
-      }
-
-      const responsables = (
-        await como(encargada.token, 'get', '/api/finanzas/cuadres/repartidores').expect(200)
-      ).body as RepartidorConCuadres[];
-      const ids = responsables.map(function (persona) {
-        return persona.id;
-      });
-      expect(ids).toEqual(expect.arrayContaining([repartidor.id, encargada.id, dueno.id]));
-      for (const cuenta of [repartidor, encargada, dueno]) {
-        const pagina = (
-          await como(
-            encargada.token,
-            'get',
-            `/api/finanzas/cuadres?repartidorId=${cuenta.id}`,
-          ).expect(200)
-        ).body as PaginaCuadres;
-        expect(
-          pagina.cuadres.every(function (cuadre) {
-            return cuadre.repartidor.id === cuenta.id && cuadre.recibidoPor.id === dueno.id;
-          }),
-        ).toBe(true);
-        expect(pagina.cuadres.length).toBeGreaterThan(0);
-      }
     });
   });
 

@@ -24,7 +24,7 @@ const PREFIJO_TELEFONO = '3990021';
 const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
 const MENSAJE_INEXISTENTE = 'El pago no existe';
 const MENSAJE_SOLO_TRANSFERENCIAS =
-  'Solo se confirman transferencias; el efectivo se confirma al registrar el cuadre';
+  'Solo se confirman transferencias; el efectivo queda confirmado al registrarlo';
 const MENSAJE_ANULADA = 'La factura de esta transferencia está anulada';
 const MENSAJE_PAGADA = 'La factura de esta transferencia ya está pagada';
 

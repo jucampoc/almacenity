@@ -46,11 +46,11 @@ export const MENSAJE_ENTREGA_NO_CUSTODIO = 'Quien entrega el dinero debe ser qui
 export const MENSAJE_RECEPTOR_IGUAL =
   'Quien recibe el dinero debe ser distinto de quien lo entrega';
 export const MENSAJE_RECEPTOR_NO_ELEGIBLE =
-  'Quien recibe el dinero debe tener permiso para resolver pagos anulados o registrar cuadres';
+  'Quien recibe el dinero debe tener permiso para resolver pagos anulados';
 export const MENSAJE_DEVOLUCION_OBLIGATORIA =
   'Indica el medio de la devolución y quién entregó el dinero';
 
-const PERMISOS_RECEPTOR = ['pagos.resolver_anulados', 'cuadres.registrar'];
+const PERMISOS_RECEPTOR = ['pagos.resolver_anulados'];
 
 interface EventoEsperado {
   excepcionId: number;

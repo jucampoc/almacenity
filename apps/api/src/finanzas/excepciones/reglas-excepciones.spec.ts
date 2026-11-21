@@ -24,6 +24,11 @@ describe('custodiaInicial', function () {
       { medio: 'efectivo', confirmado: false, cuadreId: null },
       { custodia: 'persona', custodioId: 4, incoherente: false },
     ],
+    [
+      'efectivo confirmado al registrarlo, sin cuadre',
+      { medio: 'efectivo', confirmado: true, cuadreId: null },
+      { custodia: 'persona', custodioId: 4, incoherente: false },
+    ],
   ] as const)('%s', function (_caso, pago, esperado) {
     expect(custodiaInicial({ ...base, ...pago })).toEqual(esperado);
   });
@@ -41,7 +46,6 @@ describe('custodiaInicial', function () {
   });
 
   it.each([
-    ['efectivo confirmado sin cuadre', { medio: 'efectivo', confirmado: true, cuadreId: null }],
     ['efectivo con cuadre sin confirmar', { medio: 'efectivo', confirmado: false, cuadreId: 9 }],
     ['transferencia con cuadre', { medio: 'transferencia', confirmado: true, cuadreId: 9 }],
   ] as const)('%s es incoherente y queda sin verificar', function (_caso, pago) {
@@ -127,13 +131,19 @@ describe('accionesDisponibles', function () {
     ).toEqual(['devolver_al_cliente']);
   });
 
-  it('el efectivo recién recibido admite entregar, devolver o registrado por error', function () {
-    expect(accionesDisponibles(datos())).toEqual([
-      'registrado_por_error',
-      'entregar_a_bodega',
-      'devolver_al_cliente',
-    ]);
-  });
+  it.each([
+    ['sin confirmar', false],
+    ['confirmado al registrarlo', true],
+  ])(
+    'el efectivo recién recibido %s admite entregar, devolver o registrado por error',
+    function (_caso, confirmado) {
+      expect(
+        accionesDisponibles(
+          datos({ pago: { medio: 'efectivo', confirmado, cuadreId: null, recibidoPorId: 4 } }),
+        ),
+      ).toEqual(['registrado_por_error', 'entregar_a_bodega', 'devolver_al_cliente']);
+    },
+  );
 
   it.each([
     ['después de otro evento', { cantidadEventos: 2 }],

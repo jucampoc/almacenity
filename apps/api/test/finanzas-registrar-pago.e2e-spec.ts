@@ -123,7 +123,7 @@ describe('Registro de pagos del repartidor (e2e)', function () {
         data: {
           facturaId: factura.id,
           monto: pago.monto,
-          medio: 'efectivo',
+          medio: pago.confirmado ? 'efectivo' : 'transferencia',
           recibidoPorId: datos.repartidorId ?? idEncargada,
           confirmado: pago.confirmado,
           confirmadoPorId: pago.confirmado ? idEncargada : null,
@@ -142,6 +142,11 @@ describe('Registro de pagos del repartidor (e2e)', function () {
 
   function pagosDe(facturaId: number) {
     return prisma.pago.findMany({ where: { facturaId }, orderBy: { id: 'asc' } });
+  }
+
+  async function cobradoYPendiente(facturaId: number, saldoInicial: number) {
+    const saldo = (await leerFactura(facturaId)).saldo.toNumber();
+    return saldoInicial - saldo + Number(await sumaPendiente(facturaId));
   }
 
   async function sumaPendiente(facturaId: number) {
@@ -208,52 +213,108 @@ describe('Registro de pagos del repartidor (e2e)', function () {
   });
 
   describe('medios de pago', function () {
-    it.each(['efectivo', 'transferencia'] as const)(
-      'registra un pago en %s como pendiente, recibido por el repartidor',
-      async function (medio) {
-        const factura = await crearFactura({ repartidorId: repartidor.id });
+    it('registra una transferencia como pendiente, recibida por el repartidor', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
 
-        const respuesta = await registrar(factura.numero, { monto: 25000, medio }).expect(201);
+      const respuesta = await registrar(factura.numero, {
+        monto: 25000,
+        medio: 'transferencia',
+      }).expect(201);
 
-        const cuerpo = respuesta.body as RespuestaRegistrarPago;
-        const [pago] = await pagosDe(factura.id);
-        expect(cuerpo.pago).toEqual({
-          id: pago.id,
-          monto: 25000,
-          medio,
-          confirmado: false,
-          fecha: pago.fecha.toISOString(),
-        });
-        expect(pago).toMatchObject({
-          medio,
-          recibidoPorId: repartidor.id,
-          confirmado: false,
-          confirmadoPorId: null,
-          cuadreId: null,
-          origen: 'persona',
-        });
-        expect(pago.monto.toString()).toBe('25000');
-        expect(pago.claveIdempotencia).toMatch(/^[0-9a-f-]{36}$/);
-        expect(cuerpo.factura).toMatchObject({
-          numero: factura.numero,
-          saldo: 100000,
-          pagosPendientes: 25000,
-          disponible: 75000,
-        });
-      },
-    );
+      const cuerpo = respuesta.body as RespuestaRegistrarPago;
+      const [pago] = await pagosDe(factura.id);
+      expect(cuerpo.pago).toEqual({
+        id: pago.id,
+        monto: 25000,
+        medio: 'transferencia',
+        confirmado: false,
+        fecha: pago.fecha.toISOString(),
+      });
+      expect(pago).toMatchObject({
+        medio: 'transferencia',
+        recibidoPorId: repartidor.id,
+        confirmado: false,
+        confirmadoPorId: null,
+        cuadreId: null,
+        origen: 'persona',
+      });
+      expect(pago.monto.toString()).toBe('25000');
+      expect(pago.claveIdempotencia).toMatch(/^[0-9a-f-]{36}$/);
+      expect(cuerpo.factura).toMatchObject({
+        numero: factura.numero,
+        saldo: 100000,
+        pagosPendientes: 25000,
+        disponible: 75000,
+      });
+    });
+
+    it('registra el efectivo confirmado por el repartidor que lo recibe, sin cuadre, y descuenta el saldo', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+
+      const respuesta = await registrar(factura.numero, { monto: 25000, medio: 'efectivo' }).expect(
+        201,
+      );
+
+      const cuerpo = respuesta.body as RespuestaRegistrarPago;
+      const [pago] = await pagosDe(factura.id);
+      expect(cuerpo.pago).toEqual({
+        id: pago.id,
+        monto: 25000,
+        medio: 'efectivo',
+        confirmado: true,
+        fecha: pago.fecha.toISOString(),
+      });
+      expect(pago).toMatchObject({
+        medio: 'efectivo',
+        recibidoPorId: repartidor.id,
+        confirmado: true,
+        confirmadoPorId: repartidor.id,
+        cuadreId: null,
+        origen: 'persona',
+      });
+      expect(cuerpo.factura).toMatchObject({
+        numero: factura.numero,
+        saldo: 75000,
+        pagosPendientes: 0,
+        disponible: 75000,
+      });
+      expect(await leerFactura(factura.id)).toMatchObject({ estado: 'pendiente' });
+      expect((await leerFactura(factura.id)).saldo.toString()).toBe('75000');
+    });
   });
 
-  describe('saldo inalterado', function () {
-    it('registrar pagos no cambia el saldo, el estado ni la fecha de actualización de la factura', async function () {
+  describe('saldo', function () {
+    it('la transferencia no cambia el saldo, el estado ni la fecha de actualización; el efectivo descuenta su monto una vez', async function () {
       const factura = await crearFactura({ repartidorId: repartidor.id, saldo: 80000 });
       const antes = await leerFactura(factura.id);
 
-      await registrar(factura.numero, { monto: 30000, medio: 'efectivo' }).expect(201);
       await registrar(factura.numero, { monto: 50000, medio: 'transferencia' }).expect(201);
-
       expect(await leerFactura(factura.id)).toEqual(antes);
-      expect(await sumaPendiente(factura.id)).toBe('80000');
+
+      await registrar(factura.numero, { monto: 29999.5, medio: 'efectivo' }).expect(201);
+
+      const despues = await leerFactura(factura.id);
+      expect(despues.saldo.toString()).toBe('50000.5');
+      expect(despues.estado).toBe('pendiente');
+      expect(await sumaPendiente(factura.id)).toBe('50000');
+    });
+
+    it('el efectivo que cubre todo el saldo deja la factura pagada con saldo 0', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id, saldo: '45000.25' });
+
+      const respuesta = await registrar(factura.numero, {
+        monto: 45000.25,
+        medio: 'efectivo',
+      }).expect(201);
+
+      expect((respuesta.body as RespuestaRegistrarPago).factura).toMatchObject({
+        saldo: 0,
+        disponible: 0,
+      });
+      const despues = await leerFactura(factura.id);
+      expect(despues.saldo.toString()).toBe('0');
+      expect(despues.estado).toBe('pagada');
+      await registrar(factura.numero, { monto: 1, medio: 'efectivo' }).expect(404);
     });
   });
 
@@ -280,8 +341,8 @@ describe('Registro de pagos del repartidor (e2e)', function () {
         201,
       );
       expect((exacto.body as RespuestaRegistrarPago).factura).toMatchObject({
-        saldo: 1000.1,
-        pagosPendientes: 1000.1,
+        saldo: 500.05,
+        pagosPendientes: 500.05,
         disponible: 0,
       });
 
@@ -289,7 +350,8 @@ describe('Registro de pagos del repartidor (e2e)', function () {
         409,
       );
       expect(mensaje(otro)).toBe('El pago supera lo que falta por cobrar de la factura ($\u00a00)');
-      expect(await sumaPendiente(factura.id)).toBe('1000.1');
+      expect(await sumaPendiente(factura.id)).toBe('500.05');
+      expect((await leerFactura(factura.id)).saldo.toString()).toBe('500.05');
       expect(await pagosDe(factura.id)).toHaveLength(3);
     });
 
@@ -328,7 +390,8 @@ describe('Registro de pagos del repartidor (e2e)', function () {
           return pago.monto.toString();
         }),
       ).toEqual(['1234.56', '0.1', '0.2']);
-      expect(await sumaPendiente(factura.id)).toBe('1234.86');
+      expect(await sumaPendiente(factura.id)).toBe('0');
+      expect((await leerFactura(factura.id)).saldo.toString()).toBe('98765.14');
     });
   });
 
@@ -538,19 +601,26 @@ describe('Registro de pagos del repartidor (e2e)', function () {
       expect(await leerFactura(factura.id)).toEqual(antes);
     });
 
-    it('el reintento no cuenta contra el límite aunque el pago original agote el saldo', async function () {
-      const factura = await crearFactura({ repartidorId: repartidor.id, saldo: 30000 });
-      const cuerpo = { monto: 30000, medio: 'efectivo', claveIdempotencia: randomUUID() };
-      await registrar(factura.numero, cuerpo).expect(201);
+    it.each([
+      ['una transferencia', 'transferencia', { saldo: 30000, pagosPendientes: 30000 }, '30000'],
+      ['el efectivo', 'efectivo', { saldo: 0, pagosPendientes: 0 }, '0'],
+    ])(
+      'el reintento de %s no cuenta contra el límite aunque el pago original agote el saldo',
+      async function (_caso, medio, esperado, saldo) {
+        const factura = await crearFactura({ repartidorId: repartidor.id, saldo: 30000 });
+        const cuerpo = { monto: 30000, medio, claveIdempotencia: randomUUID() };
+        await registrar(factura.numero, cuerpo).expect(201);
 
-      const reintento = await registrar(factura.numero, cuerpo).expect(200);
+        const reintento = await registrar(factura.numero, cuerpo).expect(200);
 
-      expect((reintento.body as RespuestaRegistrarPago).factura).toMatchObject({
-        pagosPendientes: 30000,
-        disponible: 0,
-      });
-      expect(await pagosDe(factura.id)).toHaveLength(1);
-    });
+        expect((reintento.body as RespuestaRegistrarPago).factura).toMatchObject({
+          ...esperado,
+          disponible: 0,
+        });
+        expect(await pagosDe(factura.id)).toHaveLength(1);
+        expect((await leerFactura(factura.id)).saldo.toString()).toBe(saldo);
+      },
+    );
 
     it('el reintento refleja el estado actual de la factura', async function () {
       const factura = await crearFactura({ repartidorId: repartidor.id });
@@ -562,7 +632,8 @@ describe('Registro de pagos del repartidor (e2e)', function () {
 
       expect((reintento.body as RespuestaRegistrarPago).pago.monto).toBe(10000);
       expect((reintento.body as RespuestaRegistrarPago).factura).toMatchObject({
-        pagosPendientes: 15000,
+        saldo: 90000,
+        pagosPendientes: 5000,
         disponible: 85000,
       });
     });
@@ -632,7 +703,8 @@ describe('Registro de pagos del repartidor (e2e)', function () {
       ).toEqual([200, 201]);
       expect(respuestas[0].body).toEqual(respuestas[1].body);
       expect(await pagosDe(factura.id)).toHaveLength(1);
-      expect(await sumaPendiente(factura.id)).toBe('40000');
+      expect(await sumaPendiente(factura.id)).toBe('0');
+      expect((await leerFactura(factura.id)).saldo.toString()).toBe('60000');
     });
 
     it('dos solicitudes simultáneas con la misma clave que agotan el saldo responden 201 y 200, no 409', async function () {
@@ -653,6 +725,8 @@ describe('Registro de pagos del repartidor (e2e)', function () {
           .sort(),
       ).toEqual([200, 201]);
       expect(await pagosDe(factura.id)).toHaveLength(1);
+      expect(await leerFactura(factura.id)).toMatchObject({ estado: 'pagada' });
+      expect((await leerFactura(factura.id)).saldo.toString()).toBe('0');
     });
 
     it('cinco solicitudes simultáneas con la misma clave crean un solo pago', async function () {
@@ -697,10 +771,9 @@ describe('Registro de pagos del repartidor (e2e)', function () {
         })
         .sort();
       expect(estados).toEqual([201, 201, 201, 409, 409]);
-      expect(await sumaPendiente(factura.id)).toBe('90000');
+      expect(await cobradoYPendiente(factura.id, 100000)).toBe(90000);
       expect(await pagosDe(factura.id)).toHaveLength(3);
       expect(espia).toHaveBeenCalledTimes(5);
-      expect((await leerFactura(factura.id)).saldo.toString()).toBe('100000');
     });
 
     it('dos cobros simultáneos que juntos superan el saldo dejan pasar solo uno', async function () {
@@ -719,7 +792,7 @@ describe('Registro de pagos del repartidor (e2e)', function () {
           })
           .sort(),
       ).toEqual([201, 409]);
-      expect(await sumaPendiente(factura.id)).toBe('60000');
+      expect(await cobradoYPendiente(factura.id, 100000)).toBe(60000);
     });
   });
 });
