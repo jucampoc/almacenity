@@ -118,3 +118,123 @@ export function calcularCuotas(plan: PlanCuotas, total: Prisma.Decimal): CuotaCa
     return { numero: indice + 1, fecha, vencimiento: finDelDia(fecha), monto: montos[indice] };
   });
 }
+
+export type EstadoCuota = 'pagada' | 'vencida' | 'en_verificacion' | 'parcial' | 'pendiente';
+
+export interface CuotaPersistida {
+  numero: number;
+  fecha: Date;
+  vencimiento: Date;
+  monto: Prisma.Decimal;
+}
+
+export interface MovimientosDeCuotas {
+  pagosConfirmados: Prisma.Decimal[];
+  creditosAprobados: Prisma.Decimal[];
+  transferenciasPendientes: Prisma.Decimal[];
+}
+
+export interface EstadoDeCuota {
+  numero: number;
+  fecha: Date;
+  vencimiento: Date;
+  monto: Prisma.Decimal;
+  pagado: Prisma.Decimal;
+  credito: Prisma.Decimal;
+  enVerificacion: Prisma.Decimal;
+  saldo: Prisma.Decimal;
+  porCobrar: Prisma.Decimal;
+  vencida: boolean;
+  estado: EstadoCuota;
+}
+
+export interface CuotaDeReferencia {
+  numero: number;
+  porCobrar: Prisma.Decimal;
+  saldo: Prisma.Decimal;
+}
+
+export interface EstadoDeCuotas {
+  cuotas: EstadoDeCuota[];
+  referencia: CuotaDeReferencia | null;
+  sobrante: {
+    pagado: Prisma.Decimal;
+    credito: Prisma.Decimal;
+    enVerificacion: Prisma.Decimal;
+  };
+}
+
+function sumar(montos: Prisma.Decimal[]): Prisma.Decimal {
+  return montos.reduce(function (suma, monto) {
+    return suma.plus(monto);
+  }, new Prisma.Decimal(0));
+}
+
+function estadoDe(
+  pagadoOAcreditado: Prisma.Decimal,
+  enVerificacion: Prisma.Decimal,
+  saldo: Prisma.Decimal,
+  porCobrar: Prisma.Decimal,
+  vencida: boolean,
+): EstadoCuota {
+  if (saldo.isZero()) {
+    return 'pagada';
+  }
+  if (vencida) {
+    return 'vencida';
+  }
+  if (porCobrar.isZero()) {
+    return 'en_verificacion';
+  }
+  if (pagadoOAcreditado.plus(enVerificacion).greaterThan(0)) {
+    return 'parcial';
+  }
+  return 'pendiente';
+}
+
+export function calcularEstadoDeCuotas(
+  cuotas: CuotaPersistida[],
+  movimientos: MovimientosDeCuotas,
+  instante: Date,
+): EstadoDeCuotas {
+  let pagos = sumar(movimientos.pagosConfirmados);
+  let creditos = sumar(movimientos.creditosAprobados);
+  let reservas = sumar(movimientos.transferenciasPendientes);
+  const ordenadas = [...cuotas].sort(function (a, b) {
+    return a.numero - b.numero;
+  });
+  const estados = ordenadas.map(function (cuota) {
+    const pagado = Prisma.Decimal.min(pagos, cuota.monto);
+    pagos = pagos.minus(pagado);
+    const credito = Prisma.Decimal.min(creditos, cuota.monto.minus(pagado));
+    creditos = creditos.minus(credito);
+    const saldo = cuota.monto.minus(pagado).minus(credito);
+    const enVerificacion = Prisma.Decimal.min(reservas, saldo);
+    reservas = reservas.minus(enVerificacion);
+    const porCobrar = saldo.minus(enVerificacion);
+    const vencida = instante.getTime() > cuota.vencimiento.getTime();
+    return {
+      numero: cuota.numero,
+      fecha: cuota.fecha,
+      vencimiento: cuota.vencimiento,
+      monto: cuota.monto,
+      pagado,
+      credito,
+      enVerificacion,
+      saldo,
+      porCobrar,
+      vencida,
+      estado: estadoDe(pagado.plus(credito), enVerificacion, saldo, porCobrar, vencida),
+    };
+  });
+  const primera = estados.find(function (cuota) {
+    return cuota.porCobrar.greaterThan(0);
+  });
+  return {
+    cuotas: estados,
+    referencia: primera
+      ? { numero: primera.numero, porCobrar: primera.porCobrar, saldo: primera.saldo }
+      : null,
+    sobrante: { pagado: pagos, credito: creditos, enVerificacion: reservas },
+  };
+}
