@@ -60,6 +60,29 @@ export interface PaginaFacturasCompletadas {
   resumen: ResumenFacturasCompletadas;
 }
 
+export type FiltroHistorialCobros = FiltroFacturasPorCobrar;
+
+export interface PagoHistorialCobro {
+  id: number;
+  monto: number;
+  medio: MedioPago;
+  fecha: string;
+  nota: string | null;
+  estado: EstadoPagoRegistrado;
+  factura: { numero: number };
+  pedido: { numero: number };
+  cliente: { id: number; nombre: string };
+  recibidoPor: { id: number; nombre: string };
+}
+
+export interface PaginaHistorialCobros {
+  pagos: PagoHistorialCobro[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  totalPaginas: number;
+}
+
 export interface ResumenFacturasPorCobrar {
   totalPorCobrar: number;
   antiguedadPromedioDias: number | null;

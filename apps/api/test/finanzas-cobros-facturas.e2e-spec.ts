@@ -8,6 +8,7 @@ import type {
   EstadoFactura,
   EstadoPedido,
   PaginaFacturasCompletadas,
+  PaginaHistorialCobros,
   PaginaFacturasPorCobrar,
   Permiso,
   RespuestaInicioSesion,
@@ -27,6 +28,7 @@ const PREFIJO_TELEFONO = '3990018';
 const PREFIJO_CLIENTE = '3990052';
 const RUTA = '/api/finanzas/cobros/facturas';
 const RUTA_COMPLETADAS = '/api/finanzas/cobros/facturas-completadas';
+const RUTA_HISTORIAL = '/api/finanzas/cobros/historial';
 const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
 const MENSAJE_PAGINA = 'La página debe ser un número entero mayor o igual a 1';
 const MENSAJE_POR_PAGINA = 'El tamaño de página debe ser un número entero entre 1 y 50';
@@ -922,6 +924,227 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
         totalPaginas: 0,
         resumen: { totalAbonado: 0 },
       });
+    });
+  });
+
+  describe('historial de cobros', function () {
+    interface DatosPagoHistorial {
+      monto?: string | number;
+      medio?: 'efectivo' | 'transferencia';
+      estado?: 'pendiente' | 'confirmado' | 'cuadrado';
+      fecha?: Date;
+      nota?: string | null;
+      recibidoPorId?: number;
+    }
+
+    function consultarHistorial(token: string, consulta = '') {
+      return request(app.getHttpServer())
+        .get(`${RUTA_HISTORIAL}${consulta}`)
+        .set('Authorization', `Bearer ${token}`);
+    }
+
+    async function historial(token = repartidor.token, consulta = '') {
+      return (await consultarHistorial(token, consulta).expect(200)).body as PaginaHistorialCobros;
+    }
+
+    function ascendente(a: number, b: number) {
+      return a - b;
+    }
+
+    function ids(resultado: PaginaHistorialCobros) {
+      return resultado.pagos.map(function (pago) {
+        return pago.id;
+      });
+    }
+
+    async function crearPago(facturaId: number, datos: DatosPagoHistorial = {}) {
+      const estado = datos.estado ?? 'pendiente';
+      let cuadreId: number | null = null;
+      if (estado === 'cuadrado') {
+        const cuadre = await prisma.cuadreEfectivo.create({
+          data: {
+            distribuidorId: repartidor.id,
+            recibidoPorId: idEncargada,
+            montoEsperado: datos.monto ?? 100,
+            montoEntregado: datos.monto ?? 100,
+            diferencia: 0,
+          },
+        });
+        cuadres.add(cuadre.id);
+        cuadreId = cuadre.id;
+      }
+      return prisma.pago.create({
+        data: {
+          facturaId,
+          monto: datos.monto ?? 100,
+          medio: datos.medio ?? 'efectivo',
+          recibidoPorId: datos.recibidoPorId ?? repartidor.id,
+          confirmado: estado !== 'pendiente',
+          confirmadoPorId: estado === 'pendiente' ? null : idEncargada,
+          cuadreId,
+          fecha: datos.fecha,
+          nota: datos.nota ?? null,
+        },
+      });
+    }
+
+    function crearCliente(nombre: string, sufijo: string) {
+      return prisma.cliente.create({
+        data: {
+          nombre,
+          telefono: `${PREFIJO_CLIENTE}${sufijo}`,
+          direccion: `Dirección privada ${sufijo}`,
+        },
+      });
+    }
+
+    it('el repartidor ve solo los pagos de sus pedidos entregados y la vista global los de todos, sin facturas anuladas', async function () {
+      const otro = await crearUsuarioPrueba('200', 'distribuidor');
+      const propia = await crearFactura({ repartidorId: repartidor.id });
+      const ajena = await crearFactura({ repartidorId: otro.id });
+      const sinEntregar = await crearFactura({
+        repartidorId: repartidor.id,
+        estadoPedido: 'empacado',
+      });
+      const anulada = await crearFactura({ repartidorId: repartidor.id, estadoFactura: 'anulada' });
+      const pagoPropio = await crearPago(propia.id);
+      const pagoAjeno = await crearPago(ajena.id, { recibidoPorId: otro.id });
+      const pagoSinEntregar = await crearPago(sinEntregar.id, { recibidoPorId: idEncargada });
+      const pagoAnulado = await crearPago(anulada.id);
+
+      expect(ids(await historial())).toEqual([pagoPropio.id]);
+      const consulta = await crearUsuarioPrueba('300', 'empacador');
+      await ajustarPermiso(consulta.id, 'cobros.ver_todos', 'concedido');
+      for (const token of [tokenEncargada, consulta.token]) {
+        const globales = ids(await historial(token, '?porPagina=50')).filter(function (id) {
+          return [pagoPropio.id, pagoAjeno.id, pagoSinEntregar.id, pagoAnulado.id].includes(id);
+        });
+        expect(globales.sort(ascendente)).toEqual(
+          [pagoPropio.id, pagoAjeno.id, pagoSinEntregar.id].sort(ascendente),
+        );
+      }
+      await consultarHistorial(tokenEmpacador).expect(403);
+      await consultarHistorial(tokenCliente).expect(403);
+      await request(app.getHttpServer()).get(RUTA_HISTORIAL).expect(401);
+    });
+
+    it('devuelve solo los datos del pago, factura, pedido, cliente y quién lo recibió, con su estado real', async function () {
+      const cliente = await crearCliente('Cliente Historial Privado', '5555');
+      const factura = await crearFactura({ repartidorId: repartidor.id, clienteId: cliente.id });
+      const pendiente = await crearPago(factura.id, {
+        monto: '10.01',
+        medio: 'transferencia',
+        fecha: new Date('2026-11-03T15:00:00.000Z'),
+        nota: 'Consignó desde Bancolombia',
+      });
+      const confirmado = await crearPago(factura.id, {
+        monto: '20.02',
+        estado: 'confirmado',
+        medio: 'transferencia',
+        fecha: new Date('2026-11-02T15:00:00.000Z'),
+      });
+      const cuadrado = await crearPago(factura.id, {
+        monto: '30.03',
+        estado: 'cuadrado',
+        fecha: new Date('2026-11-01T15:00:00.000Z'),
+      });
+      const nombre = (await prisma.usuario.findUniqueOrThrow({ where: { id: repartidor.id } }))
+        .nombre;
+
+      const respuesta = await consultarHistorial(repartidor.token).expect(200);
+      const cuerpo = respuesta.body as PaginaHistorialCobros;
+
+      expect(Object.keys(cuerpo).sort()).toEqual([
+        'pagina',
+        'pagos',
+        'porPagina',
+        'total',
+        'totalPaginas',
+      ]);
+      const comun = {
+        factura: { numero: factura.numero },
+        pedido: { numero: factura.pedidoNumero },
+        cliente: { id: cliente.id, nombre: 'Cliente Historial Privado' },
+        recibidoPor: { id: repartidor.id, nombre },
+      };
+      expect(cuerpo.pagos).toEqual([
+        {
+          id: pendiente.id,
+          monto: 10.01,
+          medio: 'transferencia',
+          fecha: '2026-11-03T15:00:00.000Z',
+          nota: 'Consignó desde Bancolombia',
+          estado: 'pendiente',
+          ...comun,
+        },
+        {
+          id: confirmado.id,
+          monto: 20.02,
+          medio: 'transferencia',
+          fecha: '2026-11-02T15:00:00.000Z',
+          nota: null,
+          estado: 'confirmado',
+          ...comun,
+        },
+        {
+          id: cuadrado.id,
+          monto: 30.03,
+          medio: 'efectivo',
+          fecha: '2026-11-01T15:00:00.000Z',
+          nota: null,
+          estado: 'cuadrado',
+          ...comun,
+        },
+      ]);
+      expect(respuesta.text).not.toContain(cliente.telefono);
+      expect(respuesta.text).not.toContain('Dirección privada');
+      expect(clavesConCosto(respuesta.body)).toEqual([]);
+      expect(
+        buscarClaves(
+          respuesta.body,
+          /telefono|direccion|correo|distribuidor|repartidor|saldo|confirmado|cuadre|clave|origen/i,
+        ),
+      ).toEqual([]);
+    });
+
+    it('ordena del más reciente al más antiguo, desempata por id y pagina con búsqueda por nombre o teléfono', async function () {
+      const zuniga = await crearCliente('Ferretería Zuniga Historial', '6666');
+      const ortiz = await crearCliente('Tienda Ortiz Historial', '7777');
+      const deZuniga = await crearFactura({ repartidorId: repartidor.id, clienteId: zuniga.id });
+      const deOrtiz = await crearFactura({ repartidorId: repartidor.id, clienteId: ortiz.id });
+      const mismaFecha = new Date('2026-11-05T12:00:00.000Z');
+      const antiguo = await crearPago(deZuniga.id, { fecha: new Date('2026-11-01T12:00:00.000Z') });
+      const empateA = await crearPago(deZuniga.id, { fecha: mismaFecha });
+      const empateB = await crearPago(deZuniga.id, { fecha: mismaFecha });
+      const deOrtizPago = await crearPago(deOrtiz.id, {
+        fecha: new Date('2026-11-03T12:00:00.000Z'),
+      });
+
+      expect(ids(await historial())).toEqual([empateB.id, empateA.id, deOrtizPago.id, antiguo.id]);
+      expect(ids(await historial(repartidor.token, '?busqueda=%20zuniga%20historial%20'))).toEqual([
+        empateB.id,
+        empateA.id,
+        antiguo.id,
+      ]);
+      expect(
+        ids(await historial(repartidor.token, `?busqueda=${encodeURIComponent('052 7777')}`)),
+      ).toEqual([deOrtizPago.id]);
+      expect(await historial(repartidor.token, '?busqueda=%20%20')).toEqual(await historial());
+      expect(await historial(repartidor.token, '?busqueda=nadie%20coincide')).toMatchObject({
+        pagos: [],
+        total: 0,
+        totalPaginas: 0,
+      });
+
+      const primera = await historial(repartidor.token, '?busqueda=zuniga&porPagina=2');
+      const segunda = await historial(repartidor.token, '?busqueda=zuniga&porPagina=2&pagina=2');
+      expect(ids(primera)).toEqual([empateB.id, empateA.id]);
+      expect(ids(segunda)).toEqual([antiguo.id]);
+      expect(segunda).toMatchObject({ total: 3, pagina: 2, porPagina: 2, totalPaginas: 2 });
+      await consultarHistorial(repartidor.token, `?busqueda=${'a'.repeat(101)}`).expect(400);
+      await consultarHistorial(repartidor.token, '?porPagina=51').expect(400);
+      await consultarHistorial(repartidor.token, '?pagina=0').expect(400);
+      await consultarHistorial(repartidor.token, '?repartidorId=1').expect(400);
     });
   });
 

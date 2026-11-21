@@ -69,6 +69,34 @@ export interface ResultadoFacturasCompletadas {
   abonado: Prisma.Decimal;
 }
 
+const SELECCION_PAGO_HISTORIAL = {
+  id: true,
+  monto: true,
+  medio: true,
+  fecha: true,
+  nota: true,
+  confirmado: true,
+  cuadreId: true,
+  recibidoPor: { select: { id: true, nombre: true } },
+  factura: {
+    select: {
+      numero: true,
+      pedido: SELECCION_FACTURA_POR_COBRAR.pedido,
+    },
+  },
+} satisfies Prisma.PagoSelect;
+
+export type FilaPagoHistorial = Prisma.PagoGetPayload<{
+  select: typeof SELECCION_PAGO_HISTORIAL;
+}>;
+
+export interface ConsultaHistorialCobros {
+  distribuidorId: number | null;
+  clienteIds: number[] | null;
+  saltar: number;
+  tomar: number;
+}
+
 export interface ConsultaFacturasCompletadas {
   distribuidorId: number | null;
   clienteIds: number[] | null;
@@ -445,6 +473,33 @@ export class FinanzasRepository {
           abonado: abonado._sum.monto ?? new Prisma.Decimal(0),
         };
       },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
+  listarHistorialCobros(consulta: ConsultaHistorialCobros): Promise<[FilaPagoHistorial[], number]> {
+    const where: Prisma.PagoWhereInput = {
+      factura: {
+        estado: { not: EstadoFactura.anulada },
+        pedido: {
+          ...(consulta.distribuidorId === null
+            ? {}
+            : { estado: EstadoPedido.entregado, distribuidorId: consulta.distribuidorId }),
+          ...(consulta.clienteIds === null ? {} : { clienteId: { in: consulta.clienteIds } }),
+        },
+      },
+    };
+    return this.prisma.$transaction(
+      [
+        this.prisma.pago.findMany({
+          where,
+          select: SELECCION_PAGO_HISTORIAL,
+          orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
+          skip: consulta.saltar,
+          take: consulta.tomar,
+        }),
+        this.prisma.pago.count({ where }),
+      ],
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
   }

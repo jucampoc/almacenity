@@ -7,6 +7,7 @@ import type {
   EfectivoPendiente,
   PaginaCuadres,
   PaginaFacturasCompletadas,
+  PaginaHistorialCobros,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
   PagosEnRevision,
@@ -48,6 +49,15 @@ export class FinanzasController {
     @Query() filtro: ListarFacturasPorCobrarDto,
   ): Promise<PaginaFacturasCompletadas> {
     return this.servicio.listarFacturasCompletadas(usuario.sub, usuario.permisos, filtro);
+  }
+
+  @Get('cobros/historial')
+  @Permiso('cobros.registrar', 'cobros.ver_todos')
+  listarHistorialCobros(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Query() filtro: ListarFacturasPorCobrarDto,
+  ): Promise<PaginaHistorialCobros> {
+    return this.servicio.listarHistorialCobros(usuario.sub, usuario.permisos, filtro);
   }
 
   @Get('cuadres')

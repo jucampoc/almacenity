@@ -12,6 +12,9 @@ import type {
   FacturaPorCobrar,
   FacturaPorCobrarListada,
   FacturaCompletada,
+  FiltroHistorialCobros,
+  PaginaHistorialCobros,
+  PagoHistorialCobro,
   FiltroFacturasCompletadas,
   PaginaFacturasCompletadas,
   FiltroFacturasPorCobrar,
@@ -43,6 +46,7 @@ import {
   type FilaEfectivoPendiente,
   type FilaFacturaListada,
   type FilaFacturaCompletada,
+  type FilaPagoHistorial,
   type FilaFacturaPorCobrar,
   type FilaPagoEnRevision,
   type FilaDetalleCuadre,
@@ -54,6 +58,7 @@ import {
 import { estadoDelPago } from './excepciones/reglas-excepciones';
 
 const POR_PAGINA_FACTURAS_POR_COBRAR = 20;
+const POR_PAGINA_HISTORIAL_COBROS = 20;
 const POR_PAGINA_TRANSFERENCIAS = 20;
 const POR_PAGINA_CUADRES = 20;
 const ORDEN_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
@@ -336,6 +341,21 @@ export function aFacturaCompletada(fila: FilaFacturaCompletada): FacturaCompleta
   };
 }
 
+export function aPagoHistorialCobro(fila: FilaPagoHistorial): PagoHistorialCobro {
+  return {
+    id: fila.id,
+    monto: fila.monto.toNumber(),
+    medio: fila.medio,
+    fecha: fila.fecha.toISOString(),
+    nota: fila.nota,
+    estado: estadoDelPago(fila),
+    factura: { numero: fila.factura.numero },
+    pedido: { numero: fila.factura.pedido.numero },
+    cliente: { id: fila.factura.pedido.cliente.id, nombre: fila.factura.pedido.cliente.nombre },
+    recibidoPor: { id: fila.recibidoPor.id, nombre: fila.recibidoPor.nombre },
+  };
+}
+
 export function aCobroFactura(fila: FilaCobroFactura): CobroFactura {
   return {
     ...aFacturaPorCobrar({ ...fila, pagos: pagosPendientes(fila.pagos) }),
@@ -416,6 +436,28 @@ export class FinanzasService {
       porPagina,
       totalPaginas: Math.ceil(resultado.total / porPagina),
       resumen: { totalAbonado: resultado.abonado.toNumber() },
+    };
+  }
+
+  async listarHistorialCobros(
+    usuarioId: number,
+    permisos: readonly string[],
+    filtro: FiltroHistorialCobros,
+  ): Promise<PaginaHistorialCobros> {
+    const pagina = filtro.pagina ?? 1;
+    const porPagina = filtro.porPagina ?? POR_PAGINA_HISTORIAL_COBROS;
+    const [filas, total] = await this.repositorio.listarHistorialCobros({
+      distribuidorId: tienePermiso(permisos, PERMISO_VER_TODOS_COBROS) ? null : usuarioId,
+      clienteIds: await this.clientesBuscados(filtro.busqueda),
+      saltar: (pagina - 1) * porPagina,
+      tomar: porPagina,
+    });
+    return {
+      pagos: filas.map(aPagoHistorialCobro),
+      total,
+      pagina,
+      porPagina,
+      totalPaginas: Math.ceil(total / porPagina),
     };
   }
 
