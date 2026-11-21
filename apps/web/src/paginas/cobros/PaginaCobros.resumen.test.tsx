@@ -83,6 +83,11 @@ function metricas() {
     });
 }
 
+function celdaBusqueda() {
+  return screen.getByLabelText('Buscar por cliente o teléfono').parentElement
+    ?.parentElement as HTMLElement;
+}
+
 async function abrir(usuario: UsuarioSesion = DISTRIBUIDOR) {
   renderizarComo(usuario, '/cobros');
   return screen.findByLabelText(ETIQUETA_RESUMEN);
@@ -203,10 +208,14 @@ describe('PaginaCobros: resumen de facturas por cobrar', function () {
     expect(await screen.findByText('Cargando cobros…')).toBeInTheDocument();
     expect(screen.queryByLabelText(ETIQUETA_RESUMEN)).not.toBeInTheDocument();
     expect(screen.queryByText('Facturas pendientes')).not.toBeInTheDocument();
+    expect(celdaBusqueda().className).toContain('@3xl:col-span-3');
+    expect(celdaBusqueda().className).not.toContain('col-start-3');
 
     resolver(crearPagina([crearFactura()], { totalPorCobrar: 80000, antiguedadPromedioDias: 1 }));
 
     expect(await screen.findByLabelText(ETIQUETA_RESUMEN)).toBeInTheDocument();
+    expect(celdaBusqueda().className).toContain('@3xl:col-start-3');
+    expect(celdaBusqueda().className).not.toContain('col-span-3');
   });
 
   it('si la carga inicial falla no muestra métricas', async function () {
@@ -215,6 +224,7 @@ describe('PaginaCobros: resumen de facturas por cobrar', function () {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Falló la consulta');
     expect(screen.queryByLabelText(ETIQUETA_RESUMEN)).not.toBeInTheDocument();
+    expect(celdaBusqueda().className).toContain('@3xl:col-span-3');
   });
 
   it('la vista de solo consulta también muestra el resumen global', async function () {

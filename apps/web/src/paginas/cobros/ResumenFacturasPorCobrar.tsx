@@ -15,7 +15,9 @@ export function AreaResumen({ metricas, buscador }: { metricas: ReactNode; busca
   return (
     <div className="grid gap-3 @3xl:grid-cols-3">
       {metricas && <div className="min-w-0 @3xl:col-span-2">{metricas}</div>}
-      <div className="min-w-0 @3xl:col-start-3">{buscador}</div>
+      <div className={`min-w-0 ${metricas ? '@3xl:col-start-3' : '@3xl:col-span-3'}`}>
+        {buscador}
+      </div>
     </div>
   );
 }
