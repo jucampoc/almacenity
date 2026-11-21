@@ -309,37 +309,169 @@ describe('PaginaPedido: emisión de factura', function () {
       expect(within(formulario()).queryByLabelText('Plazo en días')).not.toBeInTheDocument();
     });
 
-    it('Financiado pide el plazo y volver a Contado lo oculta', async function () {
-      const interaccion = await abrirFormulario();
+    describe('financiado con plan de cuotas', function () {
+      beforeEach(function () {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-11-21T03:00:00.000Z'));
+      });
 
-      await interaccion.click(within(formulario()).getByRole('radio', { name: 'Financiado' }));
-      expect(within(formulario()).getByLabelText('Plazo en días')).toBeInTheDocument();
+      afterEach(function () {
+        vi.useRealTimers();
+      });
 
-      await interaccion.click(within(formulario()).getByRole('radio', { name: 'Contado' }));
-      expect(within(formulario()).queryByLabelText('Plazo en días')).not.toBeInTheDocument();
-    });
+      function campo(etiqueta: string) {
+        return within(formulario()).getByLabelText(etiqueta);
+      }
 
-    it.each(['', '0', '366', '1.5', 'treinta'])(
-      'con el plazo inválido "%s" avisa junto al campo y no envía',
-      async function (plazo) {
-        const interaccion = await abrirFormulario();
+      async function completarPlan(
+        interaccion: ReturnType<typeof userEvent.setup>,
+        datos: { periodicidad?: 'Quincenal' | 'Mensual'; cuotas?: string; fecha?: string },
+      ) {
         await interaccion.click(within(formulario()).getByRole('radio', { name: 'Financiado' }));
-        if (plazo) {
-          await interaccion.type(within(formulario()).getByLabelText('Plazo en días'), plazo);
+        if (datos.periodicidad) {
+          await interaccion.click(
+            within(formulario()).getByRole('radio', { name: datos.periodicidad }),
+          );
         }
+        if (datos.cuotas) {
+          await interaccion.type(campo('Número de cuotas'), datos.cuotas);
+        }
+        if (datos.fecha !== undefined) {
+          await interaccion.clear(campo('Vencimiento de la primera cuota'));
+          if (datos.fecha) {
+            await interaccion.type(campo('Vencimiento de la primera cuota'), datos.fecha);
+          }
+        }
+      }
 
+      async function emitir(interaccion: ReturnType<typeof userEvent.setup>) {
         await interaccion.click(
           within(formulario()).getByRole('button', { name: 'Emitir factura' }),
         );
+      }
 
-        const campo = within(formulario()).getByLabelText('Plazo en días');
-        expect(campo).toHaveAttribute('aria-invalid', 'true');
-        expect(campo).toHaveAccessibleDescription(
-          expect.stringContaining('Escribe un plazo entero de días entre 1 y 365') as string,
+      it('pide periodicidad, cuotas y la primera fecha con hoy en Bogotá, sin plazo en días; Contado lo oculta', async function () {
+        const interaccion = await abrirFormulario();
+
+        await interaccion.click(within(formulario()).getByRole('radio', { name: 'Financiado' }));
+
+        expect(
+          within(formulario()).getByRole('group', { name: 'Periodicidad' }),
+        ).toBeInTheDocument();
+        expect(within(formulario()).getByRole('radio', { name: 'Quincenal' })).not.toBeChecked();
+        expect(within(formulario()).getByRole('radio', { name: 'Mensual' })).not.toBeChecked();
+        expect(campo('Número de cuotas')).toHaveValue('');
+        expect(campo('Vencimiento de la primera cuota')).toHaveValue('2026-11-20');
+        expect(campo('Vencimiento de la primera cuota')).toHaveAttribute('min', '2026-11-20');
+        expect(within(formulario()).queryByLabelText('Plazo en días')).not.toBeInTheDocument();
+
+        await interaccion.click(within(formulario()).getByRole('radio', { name: 'Contado' }));
+
+        expect(within(formulario()).queryByLabelText('Número de cuotas')).not.toBeInTheDocument();
+        expect(
+          within(formulario()).queryByRole('group', { name: 'Periodicidad' }),
+        ).not.toBeInTheDocument();
+      });
+
+      it('envía el plan con los tres valores, sin plazo en días', async function () {
+        facturarSimulado.mockResolvedValue(FACTURA);
+        const interaccion = await abrirFormulario();
+        await completarPlan(interaccion, {
+          periodicidad: 'Quincenal',
+          cuotas: ' 6 ',
+          fecha: '2026-12-01',
+        });
+
+        await emitir(interaccion);
+
+        await screen.findByRole('heading', { level: 1, name: 'Factura #8' });
+        expect(facturarSimulado).toHaveBeenCalledWith(12, {
+          formaPago: 'financiado',
+          planCuotas: { periodicidad: 'quincenal', numeroCuotas: 6, fechaInicio: '2026-12-01' },
+          versionEsperada: VERSION,
+        });
+      });
+
+      it('acepta hoy en Bogotá como primera fecha y hasta 120 cuotas', async function () {
+        facturarSimulado.mockResolvedValue(FACTURA);
+        const interaccion = await abrirFormulario();
+        await completarPlan(interaccion, { periodicidad: 'Mensual', cuotas: '120' });
+
+        await emitir(interaccion);
+
+        await screen.findByRole('heading', { level: 1, name: 'Factura #8' });
+        expect(facturarSimulado).toHaveBeenCalledWith(12, {
+          formaPago: 'financiado',
+          planCuotas: { periodicidad: 'mensual', numeroCuotas: 120, fechaInicio: '2026-11-20' },
+          versionEsperada: VERSION,
+        });
+      });
+
+      it.each(['', '0', '121', '1.5', 'diez'])(
+        'con el número de cuotas inválido "%s" avisa junto al campo y no envía',
+        async function (cuotas) {
+          const interaccion = await abrirFormulario();
+          await completarPlan(interaccion, { periodicidad: 'Mensual', cuotas });
+
+          await emitir(interaccion);
+
+          expect(campo('Número de cuotas')).toHaveAttribute('aria-invalid', 'true');
+          expect(campo('Número de cuotas')).toHaveAccessibleDescription(
+            expect.stringContaining('Escribe un número entero de cuotas entre 1 y 120') as string,
+          );
+          expect(facturarSimulado).not.toHaveBeenCalled();
+        },
+      );
+
+      it('exige elegir la periodicidad', async function () {
+        const interaccion = await abrirFormulario();
+        await completarPlan(interaccion, { cuotas: '3' });
+
+        await emitir(interaccion);
+
+        expect(
+          within(formulario()).getByRole('group', { name: 'Periodicidad' }),
+        ).toHaveAccessibleDescription('Elige si las cuotas son quincenales o mensuales');
+        expect(facturarSimulado).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['anterior a hoy en Bogotá', '2026-11-19', 'La primera cuota no puede vencer antes de hoy'],
+        ['vacía', '', 'Elige la fecha de la primera cuota'],
+      ])('rechaza una primera fecha %s', async function (_caso, fecha, mensaje) {
+        const interaccion = await abrirFormulario();
+        await completarPlan(interaccion, { periodicidad: 'Mensual', cuotas: '3', fecha });
+
+        await emitir(interaccion);
+
+        expect(campo('Vencimiento de la primera cuota')).toHaveAttribute('aria-invalid', 'true');
+        expect(campo('Vencimiento de la primera cuota')).toHaveAccessibleDescription(
+          expect.stringContaining(mensaje) as string,
         );
         expect(facturarSimulado).not.toHaveBeenCalled();
-      },
-    );
+      });
+
+      it('muestra el error de la api y permite reintentar con el mismo plan', async function () {
+        facturarSimulado
+          .mockRejectedValueOnce(
+            new ErrorApi(400, [
+              'La fecha de inicio de las cuotas no puede ser anterior al día de emisión de la factura',
+            ]),
+          )
+          .mockResolvedValueOnce(FACTURA);
+        const interaccion = await abrirFormulario();
+        await completarPlan(interaccion, { periodicidad: 'Mensual', cuotas: '3' });
+
+        await emitir(interaccion);
+
+        expect(await within(formulario()).findByRole('alert')).toHaveTextContent(
+          'La fecha de inicio de las cuotas no puede ser anterior al día de emisión de la factura',
+        );
+        await emitir(interaccion);
+        await screen.findByRole('heading', { level: 1, name: 'Factura #8' });
+        expect(facturarSimulado.mock.calls[1]).toEqual(facturarSimulado.mock.calls[0]);
+      });
+    });
 
     it('Cancelar cierra el formulario sin emitir', async function () {
       const interaccion = await abrirFormulario();
@@ -366,22 +498,6 @@ describe('PaginaPedido: emisión de factura', function () {
         versionEsperada: VERSION,
       });
       expect(obtenerFacturaSimulado).toHaveBeenCalledWith(8);
-    });
-
-    it('financiada envía el plazo en días', async function () {
-      facturarSimulado.mockResolvedValue(FACTURA);
-      const interaccion = await abrirFormulario();
-      await interaccion.click(within(formulario()).getByRole('radio', { name: 'Financiado' }));
-      await interaccion.type(within(formulario()).getByLabelText('Plazo en días'), ' 30 ');
-
-      await interaccion.click(within(formulario()).getByRole('button', { name: 'Emitir factura' }));
-
-      await screen.findByRole('heading', { level: 1, name: 'Factura #8' });
-      expect(facturarSimulado).toHaveBeenCalledWith(12, {
-        formaPago: 'financiado',
-        plazoDias: 30,
-        versionEsperada: VERSION,
-      });
     });
 
     it('mientras emite no se puede enviar dos veces', async function () {
