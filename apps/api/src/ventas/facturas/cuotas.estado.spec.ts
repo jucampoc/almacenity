@@ -130,10 +130,42 @@ describe('calcularEstadoDeCuotas', function () {
     );
 
     expect(resumen(resultado)).toEqual([
-      fila(1, '100', '60', '40', '0', '0', '0', 'pagada'),
+      fila(1, '100', '60', '40', '0', '0', '0', 'cubierta'),
       fila(2, '100', '0', '40', '0', '60', '60', 'parcial'),
       fila(3, '100', '0', '0', '0', '100', '100', 'pendiente'),
     ]);
+  });
+
+  it.each([
+    ['totalmente por crédito', [], [100], fila(1, '100', '0', '100', '0', '0', '0', 'cubierta')],
+    [
+      'en parte por pago y en parte por crédito hasta cero',
+      [70],
+      [30],
+      fila(1, '100', '70', '30', '0', '0', '0', 'cubierta'),
+    ],
+    ['solo en parte por crédito', [], [40], fila(1, '100', '0', '40', '0', '60', '60', 'parcial')],
+  ] as const)(
+    'una cuota cubierta %s no se llama pagada y conserva separados el pago y el crédito',
+    function (_caso, pagos, creditos, esperada) {
+      const resultado = calcularEstadoDeCuotas(
+        TRES_CUOTAS,
+        movimientos({ pagosConfirmados: [...pagos], creditosAprobados: [...creditos] }),
+        ANTES,
+      );
+
+      expect(resumen(resultado)[0]).toEqual(esperada);
+    },
+  );
+
+  it('una cuota que llega a cero solo con pagos confirmados queda pagada', function () {
+    const resultado = calcularEstadoDeCuotas(
+      TRES_CUOTAS,
+      movimientos({ pagosConfirmados: [60, 40] }),
+      ANTES,
+    );
+
+    expect(resumen(resultado)[0]).toEqual(fila(1, '100', '100', '0', '0', '0', '0', 'pagada'));
   });
 
   it('las transferencias pendientes se reservan después de pagos y créditos, sin reducir el saldo real', function () {
@@ -174,7 +206,7 @@ describe('calcularEstadoDeCuotas', function () {
     expect(cubierta.referencia).toEqual({ numero: 2, porCobrar: d(100), saldo: d(100) });
   });
 
-  it('con todo pagado no hay referencia y el excedente de cada movimiento queda como sobrante', function () {
+  it('con todo pagado o cubierto no hay referencia y el excedente de cada movimiento queda como sobrante', function () {
     const resultado = calcularEstadoDeCuotas(
       TRES_CUOTAS,
       movimientos({
@@ -186,11 +218,11 @@ describe('calcularEstadoDeCuotas', function () {
     );
 
     expect(
-      resultado.cuotas.every(function (estado) {
-        return estado.estado === 'pagada';
+      resultado.cuotas.map(function (estado) {
+        return estado.estado;
       }),
-    ).toBe(true);
-    expect(resumen(resultado)[2]).toEqual(fila(3, '100', '80', '20', '0', '0', '0', 'pagada'));
+    ).toEqual(['pagada', 'pagada', 'cubierta']);
+    expect(resumen(resultado)[2]).toEqual(fila(3, '100', '80', '20', '0', '0', '0', 'cubierta'));
     expect(resultado.referencia).toBeNull();
     expect(resultado.sobrante).toEqual({
       pagado: d(0),
@@ -216,7 +248,7 @@ describe('calcularEstadoDeCuotas', function () {
       ['un milisegundo antes del último instante', new Date(VENCE.getTime() - 1), false],
       ['en el último instante del día en Bogotá', VENCE, false],
       ['un milisegundo después', new Date(VENCE.getTime() + 1), true],
-    ])('%s la cuota vencida es %s', function (_caso, instante, vencida) {
+    ])('%s, con importe por cobrar, la cuota vencida es %s', function (_caso, instante, vencida) {
       const resultado = calcularEstadoDeCuotas(TRES_CUOTAS, movimientos({}), instante);
 
       expect(resultado.cuotas[0].vencida).toBe(vencida);
@@ -224,31 +256,65 @@ describe('calcularEstadoDeCuotas', function () {
       expect(resultado.cuotas[1].vencida).toBe(false);
     });
 
-    it('una cuota vencida con abono, crédito o reserva sigue vencida mientras tenga saldo real', function () {
-      const despues = new Date('2030-02-01T05:00:00.000Z');
+    const DESPUES = new Date('2030-02-01T05:00:00.000Z');
+
+    it('una cuota con abono, crédito y una reserva parcial sigue vencida por el resto sin reservar', function () {
       const resultado = calcularEstadoDeCuotas(
         TRES_CUOTAS,
         movimientos({
           pagosConfirmados: [50],
           creditosAprobados: [10],
-          transferenciasPendientes: [40],
+          transferenciasPendientes: [25],
         }),
-        despues,
+        DESPUES,
       );
 
-      expect(resumen(resultado)[0]).toEqual(fila(1, '100', '50', '10', '40', '40', '0', 'vencida'));
-      expect(resultado.referencia?.numero).toBe(2);
+      expect(resumen(resultado)[0]).toEqual(
+        fila(1, '100', '50', '10', '25', '40', '15', 'vencida'),
+      );
+      expect(resultado.cuotas[0].vencida).toBe(true);
+      expect(resultado.referencia).toEqual({ numero: 1, porCobrar: d(15), saldo: d(40) });
     });
 
-    it('una cuota pagada no figura vencida en su estado aunque haya pasado su fecha', function () {
+    it.each([
+      ['antes del vencimiento', ANTES],
+      ['después del vencimiento', DESPUES],
+    ])(
+      'una transferencia que reserva todo lo que falta deja la cuota en verificación %s, sin marcarla vencida',
+      function (_caso, instante) {
+        const resultado = calcularEstadoDeCuotas(
+          TRES_CUOTAS,
+          movimientos({ pagosConfirmados: [30], transferenciasPendientes: [70] }),
+          instante,
+        );
+
+        expect(resumen(resultado)[0]).toEqual(
+          fila(1, '100', '30', '0', '70', '70', '0', 'en_verificacion'),
+        );
+        expect(resultado.cuotas[0].vencida).toBe(false);
+        expect(resultado.referencia?.numero).toBe(2);
+      },
+    );
+
+    it('una cuota pagada después de su vencimiento queda pagada y sin marca de vencida', function () {
       const resultado = calcularEstadoDeCuotas(
         TRES_CUOTAS,
         movimientos({ pagosConfirmados: [100] }),
         new Date('2031-01-01T00:00:00.000Z'),
       );
 
-      expect(resultado.cuotas[0]).toMatchObject({ estado: 'pagada', vencida: true });
-      expect(resultado.cuotas[1].estado).toBe('vencida');
+      expect(resultado.cuotas[0]).toMatchObject({ estado: 'pagada', vencida: false });
+      expect(resultado.cuotas[1]).toMatchObject({ estado: 'vencida', vencida: true });
+    });
+
+    it('una cuota cubierta por crédito después de su vencimiento no figura vencida', function () {
+      const resultado = calcularEstadoDeCuotas(
+        TRES_CUOTAS,
+        movimientos({ creditosAprobados: [100] }),
+        DESPUES,
+      );
+
+      expect(resultado.cuotas[0]).toMatchObject({ estado: 'cubierta', vencida: false });
     });
   });
 

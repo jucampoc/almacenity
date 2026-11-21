@@ -119,7 +119,8 @@ export function calcularCuotas(plan: PlanCuotas, total: Prisma.Decimal): CuotaCa
   });
 }
 
-export type EstadoCuota = 'pagada' | 'vencida' | 'en_verificacion' | 'parcial' | 'pendiente';
+export type EstadoCuota =
+  'pagada' | 'cubierta' | 'en_verificacion' | 'vencida' | 'parcial' | 'pendiente';
 
 export interface CuotaPersistida {
   numero: number;
@@ -171,22 +172,23 @@ function sumar(montos: Prisma.Decimal[]): Prisma.Decimal {
 }
 
 function estadoDe(
-  pagadoOAcreditado: Prisma.Decimal,
+  pagado: Prisma.Decimal,
+  credito: Prisma.Decimal,
   enVerificacion: Prisma.Decimal,
   saldo: Prisma.Decimal,
   porCobrar: Prisma.Decimal,
   vencida: boolean,
 ): EstadoCuota {
   if (saldo.isZero()) {
-    return 'pagada';
-  }
-  if (vencida) {
-    return 'vencida';
+    return credito.isZero() ? 'pagada' : 'cubierta';
   }
   if (porCobrar.isZero()) {
     return 'en_verificacion';
   }
-  if (pagadoOAcreditado.plus(enVerificacion).greaterThan(0)) {
+  if (vencida) {
+    return 'vencida';
+  }
+  if (pagado.plus(credito).plus(enVerificacion).greaterThan(0)) {
     return 'parcial';
   }
   return 'pendiente';
@@ -212,7 +214,7 @@ export function calcularEstadoDeCuotas(
     const enVerificacion = Prisma.Decimal.min(reservas, saldo);
     reservas = reservas.minus(enVerificacion);
     const porCobrar = saldo.minus(enVerificacion);
-    const vencida = instante.getTime() > cuota.vencimiento.getTime();
+    const vencida = porCobrar.greaterThan(0) && instante.getTime() > cuota.vencimiento.getTime();
     return {
       numero: cuota.numero,
       fecha: cuota.fecha,
@@ -224,7 +226,7 @@ export function calcularEstadoDeCuotas(
       saldo,
       porCobrar,
       vencida,
-      estado: estadoDe(pagado.plus(credito), enVerificacion, saldo, porCobrar, vencida),
+      estado: estadoDe(pagado, credito, enVerificacion, saldo, porCobrar, vencida),
     };
   });
   const primera = estados.find(function (cuota) {
