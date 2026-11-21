@@ -840,7 +840,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
       await enviar(usuario);
 
       expect(await screen.findByRole('status')).toHaveTextContent(
-        'Cobro de $ 10.000 en efectivo registrado en la factura #31. Queda pendiente de confirmación.',
+        'Cobro de $ 10.000 en efectivo registrado en la factura #31. Quedó confirmado a tu nombre y el saldo de la factura ya bajó.',
       );
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       const claves = invalidar.mock.calls.map(function ([filtro]) {

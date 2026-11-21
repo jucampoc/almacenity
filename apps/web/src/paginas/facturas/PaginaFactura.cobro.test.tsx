@@ -220,7 +220,7 @@ describe('PaginaFactura: registrar cobros', function () {
 
       await usuario.click(within(formulario).getByRole('radio', { name: 'Efectivo' }));
       expect(formulario).toHaveTextContent(
-        'El efectivo queda a tu nombre como pendiente de cuadre.',
+        'El efectivo queda registrado a tu nombre y confirmado. El saldo de la factura baja al registrarlo.',
       );
     });
 
@@ -241,7 +241,7 @@ describe('PaginaFactura: registrar cobros', function () {
       await usuario.click(within(formulario).getByRole('button', { name: 'Registrar cobro' }));
 
       expect(await within(seccion()).findByRole('status')).toHaveTextContent(
-        /Cobro de .*12\.000 en efectivo registrado en la factura #8\. Queda a tu nombre, pendiente de cuadre\./,
+        /Cobro de .*12\.000 en efectivo registrado en la factura #8\. Quedó confirmado a tu nombre y el saldo de la factura ya bajó\./,
       );
       expect(registrarSimulado).toHaveBeenCalledTimes(1);
       const [numero, solicitud] = registrarSimulado.mock.calls[0];

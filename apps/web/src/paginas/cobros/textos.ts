@@ -25,18 +25,20 @@ export const MENSAJE_NOTA_LARGA = 'La nota no puede tener más de 500 caracteres
 
 export const CONSECUENCIAS_MEDIO: Record<MedioPago, string> = {
   efectivo:
-    'El efectivo queda a tu nombre como pendiente de cuadre. El saldo de la factura baja cuando se registre ese cuadre.',
+    'El efectivo queda registrado a tu nombre y confirmado. El saldo de la factura baja al registrarlo.',
   transferencia:
     'La transferencia queda pendiente de confirmación. El saldo de la factura baja cuando se confirme.',
 };
 
+function estadoDelCobro(respuesta: RespuestaRegistrarPago): string {
+  return respuesta.pago.medio === 'efectivo'
+    ? 'Quedó confirmado a tu nombre y el saldo de la factura ya bajó.'
+    : 'Queda pendiente de confirmación.';
+}
+
 export function mensajeCobroEnFactura(respuesta: RespuestaRegistrarPago): string {
   const medio = ETIQUETAS_MEDIO[respuesta.pago.medio].toLowerCase();
-  const siguiente =
-    respuesta.pago.medio === 'efectivo'
-      ? 'Queda a tu nombre, pendiente de cuadre.'
-      : 'Queda pendiente de confirmación.';
-  return `Cobro de ${formatearPesos(respuesta.pago.monto)} en ${medio} registrado en la factura #${respuesta.factura.numero}. ${siguiente}`;
+  return `Cobro de ${formatearPesos(respuesta.pago.monto)} en ${medio} registrado en la factura #${respuesta.factura.numero}. ${estadoDelCobro(respuesta)}`;
 }
 
 export function mensajeMontoExcedido(disponible: number): string {
@@ -45,7 +47,7 @@ export function mensajeMontoExcedido(disponible: number): string {
 
 export function mensajeCobroRegistrado(respuesta: RespuestaRegistrarPago): string {
   const medio = ETIQUETAS_MEDIO[respuesta.pago.medio].toLowerCase();
-  return `Cobro de ${formatearPesos(respuesta.pago.monto)} en ${medio} registrado en la factura #${respuesta.factura.numero}. Queda pendiente de confirmación.`;
+  return `Cobro de ${formatearPesos(respuesta.pago.monto)} en ${medio} registrado en la factura #${respuesta.factura.numero}. ${estadoDelCobro(respuesta)}`;
 }
 
 export function mensajeTransferenciaConfirmada(respuesta: RespuestaConfirmarTransferencia): string {
