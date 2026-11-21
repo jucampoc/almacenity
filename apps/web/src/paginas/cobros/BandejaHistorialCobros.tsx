@@ -1,7 +1,8 @@
-import type { PagoHistorialCobro } from '@almacenity/tipos';
+import type { PagoHistorialCobro, RespuestaConfirmarTransferencia } from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { clavesFinanzas, listarHistorialCobros } from '../../api/finanzas';
+import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import {
   CLASES_BOTON_SECUNDARIO,
@@ -11,9 +12,12 @@ import {
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { useValorDiferido } from '../../utilidades/useValorDiferido';
+import { ConfirmacionTransferencia } from './ConfirmacionTransferencia';
+import { invalidarTrasConfirmarTransferencia } from './confirmacionTransferencia';
 import { EtiquetaEstadoPago } from './HistorialPagos';
-import { ETIQUETAS_MEDIO } from './textos';
+import { ETIQUETAS_MEDIO, mensajeTransferenciaConfirmada } from './textos';
 
 const POR_PAGINA = 20;
 const ESPERA_BUSQUEDA_MS = 300;
@@ -23,7 +27,15 @@ function describirTotal(total: number): string {
   return total === 1 ? '1 cobro registrado' : `${total} cobros registrados`;
 }
 
-function TarjetaPago({ pago }: { pago: PagoHistorialCobro }) {
+interface PropiedadesTarjetaPago {
+  pago: PagoHistorialCobro;
+  puedeConfirmar: boolean;
+  alConfirmar: (respuesta: RespuestaConfirmarTransferencia) => void;
+}
+
+function TarjetaPago({ pago, puedeConfirmar, alConfirmar }: PropiedadesTarjetaPago) {
+  const confirmable =
+    puedeConfirmar && pago.estado === 'pendiente' && pago.medio === 'transferencia';
   return (
     <li
       aria-label={`Cobro de ${formatearPesos(pago.monto)} en la factura #${pago.factura.numero}`}
@@ -50,6 +62,7 @@ function TarjetaPago({ pago }: { pago: PagoHistorialCobro }) {
       <p className="mt-auto break-words text-cuerpo-pequeno text-texto-suave">
         Recibido por <span className="text-texto">{pago.recibidoPor.nombre}</span>
       </p>
+      {confirmable && <ConfirmacionTransferencia transferencia={pago} alConfirmar={alConfirmar} />}
     </li>
   );
 }
@@ -57,6 +70,8 @@ function TarjetaPago({ pago }: { pago: PagoHistorialCobro }) {
 export function BandejaHistorialCobros() {
   const clienteConsultas = useQueryClient();
   const [texto, asignarTexto] = useState('');
+  const [exito, asignarExito] = useState('');
+  const puedeConfirmar = useTienePermiso('pagos.confirmar');
   const busqueda = useValorDiferido(texto.trim(), ESPERA_BUSQUEDA_MS);
   const busquedaAnterior = useRef(busqueda);
   const consulta = useInfiniteQuery({
@@ -87,6 +102,11 @@ export function BandejaHistorialCobros() {
     },
     [busqueda, clienteConsultas],
   );
+
+  function alConfirmar(respuesta: RespuestaConfirmarTransferencia) {
+    asignarExito(mensajeTransferenciaConfirmada(respuesta));
+    invalidarTrasConfirmarTransferencia(clienteConsultas);
+  }
 
   const paginas = consulta.data?.pages ?? [];
   const pagos = paginas.flatMap(function (pagina) {
@@ -137,7 +157,14 @@ export function BandejaHistorialCobros() {
           className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3"
         >
           {pagos.map(function (pago) {
-            return <TarjetaPago key={pago.id} pago={pago} />;
+            return (
+              <TarjetaPago
+                key={pago.id}
+                pago={pago}
+                puedeConfirmar={puedeConfirmar}
+                alConfirmar={alConfirmar}
+              />
+            );
           })}
         </ul>
         {consulta.isFetchNextPageError ? (
@@ -196,6 +223,7 @@ export function BandejaHistorialCobros() {
           />
         </div>
       </div>
+      {exito && <AvisoExito mensaje={exito} />}
       {contenido}
     </section>
   );

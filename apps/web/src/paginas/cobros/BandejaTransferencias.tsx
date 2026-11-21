@@ -9,6 +9,7 @@ import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { ConfirmacionTransferencia } from './ConfirmacionTransferencia';
+import { invalidarTrasConfirmarTransferencia } from './confirmacionTransferencia';
 import { mensajeTransferenciaConfirmada } from './textos';
 
 function describirTotal(total: number): string {
@@ -74,10 +75,7 @@ export function BandejaTransferencias() {
 
   function alConfirmar(respuesta: RespuestaConfirmarTransferencia) {
     asignarExito(mensajeTransferenciaConfirmada(respuesta));
-    void clienteConsultas.invalidateQueries({
-      queryKey: clavesFinanzas.transferenciasPendientes,
-    });
-    void clienteConsultas.invalidateQueries({ queryKey: clavesFinanzas.facturasPorCobrar });
+    invalidarTrasConfirmarTransferencia(clienteConsultas);
   }
 
   const paginas = consulta.data?.pages ?? [];

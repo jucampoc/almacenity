@@ -1,4 +1,4 @@
-import type { RespuestaConfirmarTransferencia, TransferenciaPendiente } from '@almacenity/tipos';
+import type { RespuestaConfirmarTransferencia } from '@almacenity/tipos';
 import { useMutation } from '@tanstack/react-query';
 import { CircleCheck } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -11,8 +11,15 @@ import {
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearPesos } from '../../utilidades/formato';
 
+interface TransferenciaPorConfirmar {
+  id: number;
+  monto: number;
+  factura: { numero: number };
+  cliente: { nombre: string };
+}
+
 interface PropiedadesConfirmacionTransferencia {
-  transferencia: TransferenciaPendiente;
+  transferencia: TransferenciaPorConfirmar;
   alConfirmar: (respuesta: RespuestaConfirmarTransferencia) => void;
 }
 

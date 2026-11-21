@@ -6,10 +6,13 @@ import type {
   UsuarioSesion,
 } from '@almacenity/tipos';
 import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import {
+  clavesFinanzas,
+  confirmarTransferencia,
   listarCuadres,
   listarHistorialCobros,
   listarRepartidoresConCuadres,
@@ -24,6 +27,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
   return {
     ...original,
     listarHistorialCobros: vi.fn(),
+    confirmarTransferencia: vi.fn(),
     listarCuadres: vi.fn(),
     listarRepartidoresConCuadres: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
@@ -32,6 +36,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
 });
 
 const historialSimulado = vi.mocked(listarHistorialCobros);
+const confirmarSimulado = vi.mocked(confirmarTransferencia);
 const RUTA = '/cobros/historial';
 const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
 const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
@@ -292,6 +297,114 @@ describe('PaginaCobros: historial de cobros', function () {
 
       expect(campoBusqueda()).toHaveValue('');
       expect(await screen.findByText('Aún no hay cobros registrados')).toBeInTheDocument();
+    });
+  });
+
+  describe('confirmar transferencias', function () {
+    const PAGOS = [
+      crearPago(4, { medio: 'transferencia', estado: 'pendiente' }),
+      crearPago(3, { medio: 'efectivo', estado: 'pendiente' }),
+      crearPago(2, { medio: 'transferencia', estado: 'confirmado' }),
+      crearPago(1, { medio: 'efectivo', estado: 'cuadrado' }),
+    ];
+
+    function accionesPorTarjeta() {
+      return tarjetas().map(function (tarjeta) {
+        return within(tarjeta)
+          .queryAllByRole('button')
+          .map(function (boton) {
+            return boton.textContent;
+          });
+      });
+    }
+
+    beforeEach(function () {
+      confirmarSimulado.mockReset();
+      historialSimulado.mockResolvedValue(crearPagina(PAGOS));
+    });
+
+    afterEach(function () {
+      vi.restoreAllMocks();
+    });
+
+    it('solo ofrece confirmar transferencias pendientes y solo con pagos.confirmar', async function () {
+      renderizarComo(ENCARGADA, RUTA);
+      await screen.findByRole('list', { name: 'Historial de cobros' });
+
+      expect(accionesPorTarjeta()).toEqual([['Confirmar transferencia'], [], [], []]);
+      expect(tarjetas()[0]).toHaveTextContent('Pendiente');
+    });
+
+    it('sin pagos.confirmar no muestra la acción aunque haya transferencias pendientes', async function () {
+      renderizarComo(DISTRIBUIDOR, RUTA);
+      await screen.findByRole('list', { name: 'Historial de cobros' });
+
+      expect(accionesPorTarjeta()).toEqual([[], [], [], []]);
+      expect(confirmarSimulado).not.toHaveBeenCalled();
+    });
+
+    it('confirma con la acción existente, muestra su carga y error, y actualiza el historial y las consultas relacionadas', async function () {
+      const usuario = userEvent.setup();
+      const invalidar = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+      let rechazar: (error: unknown) => void = function () {};
+      confirmarSimulado
+        .mockReturnValueOnce(
+          new Promise(function (_resolver, rechazo) {
+            rechazar = rechazo;
+          }),
+        )
+        .mockResolvedValueOnce({
+          pago: { id: 4, monto: 12345.67, confirmado: true },
+          factura: { numero: 31, saldo: 0, estado: 'pagada' },
+        });
+      renderizarComo(ENCARGADA, RUTA);
+      await screen.findByRole('list', { name: 'Historial de cobros' });
+      const tarjeta = tarjetas()[0];
+
+      await usuario.click(
+        within(tarjeta).getByRole('button', { name: 'Confirmar transferencia de la factura #31' }),
+      );
+      const dialogo = within(tarjeta).getByRole('alertdialog');
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Sí, confirmar' }));
+
+      expect(within(dialogo).getByRole('button', { name: 'Confirmando…' })).toBeDisabled();
+      rechazar(new ErrorApi(409, ['La factura de esta transferencia está anulada']));
+      expect(await within(dialogo).findByRole('alert')).toHaveTextContent(
+        'La factura de esta transferencia está anulada',
+      );
+      historialSimulado.mockResolvedValue(
+        crearPagina([
+          crearPago(4, { medio: 'transferencia', estado: 'confirmado' }),
+          ...PAGOS.slice(1),
+        ]),
+      );
+      const llamadasAntes = historialSimulado.mock.calls.length;
+
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Sí, confirmar' }));
+
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Transferencia de $ 12.345,67 confirmada en la factura #31. La factura quedó pagada.',
+      );
+      expect(confirmarSimulado).toHaveBeenCalledTimes(2);
+      expect(confirmarSimulado).toHaveBeenLastCalledWith(4);
+      const claves = invalidar.mock.calls.map(function ([filtro]) {
+        return filtro?.queryKey;
+      });
+      expect(claves).toEqual(
+        expect.arrayContaining([
+          clavesFinanzas.historialCobros,
+          clavesFinanzas.transferenciasPendientes,
+          clavesFinanzas.facturasPorCobrar,
+          clavesFinanzas.facturasCompletadas,
+        ]),
+      );
+      await waitFor(function () {
+        expect(historialSimulado.mock.calls.length).toBeGreaterThan(llamadasAntes);
+      });
+      await waitFor(function () {
+        expect(accionesPorTarjeta()).toEqual([[], [], [], []]);
+      });
+      expect(tarjetas()[0]).toHaveTextContent('Confirmado');
     });
   });
 });
