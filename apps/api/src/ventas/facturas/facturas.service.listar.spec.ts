@@ -191,6 +191,9 @@ describe('FacturasService.listar', function () {
         fecha: FECHA,
         formaPago: 'financiado',
         fechaVencimiento: VENCIMIENTO,
+        periodicidadCuotas: null,
+        numeroCuotas: null,
+        fechaInicioCuotas: null,
         pagos: [
           {
             id: 70,
@@ -260,6 +263,7 @@ describe('FacturasService.listar', function () {
         estado: 'pendiente',
         cliente: { id: 2, nombre: 'Tienda La Esquina' },
         pedido: { numero: 3, estado: 'facturado' },
+        planCuotas: null,
         pagos: [
           {
             id: 70,

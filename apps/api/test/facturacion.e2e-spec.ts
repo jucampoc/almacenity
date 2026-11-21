@@ -7,8 +7,10 @@ import type {
   DetallePedidoCliente,
   DetallePedidoEmpleado,
   ErrorPedidoFacturado,
+  DetalleFacturaInterna,
   ErrorVersionPedido,
   FacturaEmpleado,
+  PaginaFacturas,
   PedidoCliente,
   RespuestaInicioSesion,
 } from '@almacenity/tipos';
@@ -363,6 +365,246 @@ describe('Facturación (e2e)', function () {
     });
 
     expect(respuesta.status).toBe(404);
+  });
+
+  describe('plan de cuotas', function () {
+    const PLAN_MENSUAL = { periodicidad: 'mensual', numeroCuotas: 3, fechaInicio: '2026-01-31' };
+
+    it('una factura financiada con plan guarda el plan, calcula el calendario y vence con la última cuota', async function () {
+      const pedido = await crearPedido(1);
+
+      const respuesta = await facturar(tokenEncargada, pedido, {
+        formaPago: 'financiado',
+        planCuotas: PLAN_MENSUAL,
+      });
+
+      expect(respuesta.status).toBe(201);
+      const factura = respuesta.body as FacturaEmpleado;
+      expect(factura.planCuotas).toEqual({
+        ...PLAN_MENSUAL,
+        cuotas: [
+          { numero: 1, fecha: '2026-01-31', vencimiento: '2026-02-01T04:59:59.999Z', monto: 3300 },
+          { numero: 2, fecha: '2026-02-28', vencimiento: '2026-03-01T04:59:59.999Z', monto: 3300 },
+          { numero: 3, fecha: '2026-03-31', vencimiento: '2026-04-01T04:59:59.999Z', monto: 3300 },
+        ],
+      });
+      expect(factura.fechaVencimiento).toBe('2026-04-01T04:59:59.999Z');
+      expect(factura).toMatchObject({ formaPago: 'financiado', total: 9900, saldo: 9900 });
+      const guardada = await prisma.factura.findUniqueOrThrow({
+        where: { numero: factura.numero },
+      });
+      expect(guardada).toMatchObject({
+        periodicidadCuotas: 'mensual',
+        numeroCuotas: 3,
+        fechaInicioCuotas: new Date('2026-01-31T05:00:00.000Z'),
+        fechaVencimiento: new Date('2026-04-01T04:59:59.999Z'),
+      });
+      expect(guardada.saldo.toString()).toBe('9900');
+    });
+
+    it('el detalle devuelve el plan con el calendario y el listado no lo incluye', async function () {
+      const pedido = await crearPedido(1);
+      const creada = (
+        await facturar(tokenEncargada, pedido, {
+          formaPago: 'financiado',
+          planCuotas: { periodicidad: 'quincenal', numeroCuotas: 7, fechaInicio: '2026-12-20' },
+        })
+      ).body as FacturaEmpleado;
+
+      const detalleFactura = await llamar('get', tokenEncargada, `/facturas/${creada.numero}`);
+      const listado = await llamar('get', tokenEncargada, '/facturas?porPagina=50');
+
+      expect(detalleFactura.status).toBe(200);
+      const plan = (detalleFactura.body as DetalleFacturaInterna).planCuotas;
+      expect(plan).toEqual(creada.planCuotas);
+      expect(
+        plan?.cuotas.map(function (cuota) {
+          return [cuota.fecha, cuota.monto];
+        }),
+      ).toEqual([
+        ['2026-12-20', 1414.28],
+        ['2027-01-04', 1414.28],
+        ['2027-01-19', 1414.28],
+        ['2027-02-03', 1414.28],
+        ['2027-02-18', 1414.28],
+        ['2027-03-05', 1414.28],
+        ['2027-03-20', 1414.32],
+      ]);
+      expect((detalleFactura.body as DetalleFacturaInterna).fechaVencimiento).toBe(
+        '2027-03-21T04:59:59.999Z',
+      );
+      const enListado = (listado.body as PaginaFacturas).facturas.find(function (factura) {
+        return factura.numero === creada.numero;
+      });
+      expect(enListado).toBeDefined();
+      expect(enListado).not.toHaveProperty('planCuotas');
+    });
+
+    it('acepta hasta 120 cuotas', async function () {
+      const pedido = await crearPedido(1);
+
+      const respuesta = await facturar(tokenEncargada, pedido, {
+        formaPago: 'financiado',
+        planCuotas: { periodicidad: 'mensual', numeroCuotas: 120, fechaInicio: '2026-01-31' },
+      });
+
+      expect(respuesta.status).toBe(201);
+      expect((respuesta.body as FacturaEmpleado).planCuotas?.cuotas).toHaveLength(120);
+      expect((respuesta.body as FacturaEmpleado).fechaVencimiento).toBe('2036-01-01T04:59:59.999Z');
+    });
+
+    it('facturar otra vez con el mismo plan responde 200; con otro plan o sin plan, 409', async function () {
+      const pedido = await crearPedido(1);
+      const datos = { formaPago: 'financiado', planCuotas: PLAN_MENSUAL };
+
+      const primera = await facturar(tokenEncargada, pedido, datos);
+      const repetida = await facturar(tokenEncargada, pedido, datos);
+      const otroPlan = await facturar(tokenEncargada, pedido, {
+        formaPago: 'financiado',
+        planCuotas: { ...PLAN_MENSUAL, numeroCuotas: 4 },
+      });
+      const sinPlan = await facturar(tokenEncargada, pedido, {
+        formaPago: 'financiado',
+        plazoDias: 30,
+      });
+
+      expect(primera.status).toBe(201);
+      expect(repetida.status).toBe(200);
+      expect(repetida.body).toEqual(primera.body);
+      expect(otroPlan.status).toBe(409);
+      expect(sinPlan.status).toBe(409);
+      expect(await prisma.factura.count({ where: { pedidoId: pedido.id } })).toBe(1);
+    });
+
+    it('sin plan, el flujo de plazo en días sigue igual y la respuesta trae plan nulo', async function () {
+      const pedido = await crearPedido(1);
+
+      const respuesta = await facturar(tokenEncargada, pedido, {
+        formaPago: 'financiado',
+        plazoDias: 30,
+      });
+
+      expect(respuesta.status).toBe(201);
+      const factura = respuesta.body as FacturaEmpleado;
+      expect(factura).toMatchObject({ plazoDias: 30, planCuotas: null });
+      const guardada = await prisma.factura.findUniqueOrThrow({
+        where: { numero: factura.numero },
+      });
+      expect(guardada).toMatchObject({
+        periodicidadCuotas: null,
+        numeroCuotas: null,
+        fechaInicioCuotas: null,
+      });
+      expect(
+        (
+          (await llamar('get', tokenEncargada, `/facturas/${factura.numero}`))
+            .body as DetalleFacturaInterna
+        ).planCuotas,
+      ).toBeNull();
+    });
+
+    it.each([
+      [
+        'un plan en contado',
+        { formaPago: 'contado', planCuotas: PLAN_MENSUAL },
+        'Solo una factura financiada puede tener plan de cuotas',
+      ],
+      [
+        'un plan junto con plazo en días',
+        { formaPago: 'financiado', plazoDias: 30, planCuotas: PLAN_MENSUAL },
+        'Una factura con plan de cuotas no lleva plazo en días: el vencimiento es el de la última cuota',
+      ],
+    ])('rechaza %s con un mensaje claro', async function (_caso, cuerpo, mensaje) {
+      const pedido = await crearPedido(1);
+
+      const respuesta = await facturar(tokenEncargada, pedido, cuerpo);
+
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body).toMatchObject({ message: mensaje });
+      expect(await prisma.factura.count({ where: { pedidoId: pedido.id } })).toBe(0);
+      expect((await detalle(pedido.numero)).estado).toBe('pendiente');
+    });
+
+    it.each([
+      [
+        'sin periodicidad',
+        { numeroCuotas: 3, fechaInicio: '2026-01-31' },
+        'La periodicidad de las cuotas es obligatoria',
+      ],
+      [
+        'sin número de cuotas',
+        { periodicidad: 'mensual', fechaInicio: '2026-01-31' },
+        'El número de cuotas es obligatorio',
+      ],
+      [
+        'sin fecha de inicio',
+        { periodicidad: 'mensual', numeroCuotas: 3 },
+        'La fecha de inicio de las cuotas es obligatoria',
+      ],
+      [
+        'periodicidad semanal',
+        { ...PLAN_MENSUAL, periodicidad: 'semanal' },
+        'La periodicidad de las cuotas debe ser quincenal o mensual',
+      ],
+      [
+        '0 cuotas',
+        { ...PLAN_MENSUAL, numeroCuotas: 0 },
+        'El número de cuotas debe ser un entero entre 1 y 120',
+      ],
+      [
+        '121 cuotas',
+        { ...PLAN_MENSUAL, numeroCuotas: 121 },
+        'El número de cuotas debe ser un entero entre 1 y 120',
+      ],
+      [
+        'cuotas con decimales',
+        { ...PLAN_MENSUAL, numeroCuotas: 1.5 },
+        'El número de cuotas debe ser un entero entre 1 y 120',
+      ],
+      [
+        '30 de febrero',
+        { ...PLAN_MENSUAL, fechaInicio: '2026-02-30' },
+        'La fecha de inicio de las cuotas no es una fecha válida',
+      ],
+      [
+        '29 de febrero no bisiesto',
+        { ...PLAN_MENSUAL, fechaInicio: '2027-02-29' },
+        'La fecha de inicio de las cuotas no es una fecha válida',
+      ],
+      [
+        'fecha sin ceros',
+        { ...PLAN_MENSUAL, fechaInicio: '2026-1-5' },
+        'La fecha de inicio de las cuotas debe tener el formato AAAA-MM-DD',
+      ],
+      [
+        'fecha con hora',
+        { ...PLAN_MENSUAL, fechaInicio: '2026-01-31T10:00:00Z' },
+        'La fecha de inicio de las cuotas debe tener el formato AAAA-MM-DD',
+      ],
+    ])('rechaza un plan %s sin crear la factura', async function (_caso, planCuotas, mensaje) {
+      const pedido = await crearPedido(1);
+
+      const respuesta = await facturar(tokenEncargada, pedido, {
+        formaPago: 'financiado',
+        planCuotas,
+      });
+
+      expect(respuesta.status).toBe(400);
+      expect((respuesta.body as { message: string[] }).message).toContain(mensaje);
+      expect(await prisma.factura.count({ where: { pedidoId: pedido.id } })).toBe(0);
+    });
+
+    it('rechaza un plan que no es un objeto', async function () {
+      const pedido = await crearPedido(1);
+
+      const respuesta = await facturar(tokenEncargada, pedido, {
+        formaPago: 'financiado',
+        planCuotas: 'mensual',
+      });
+
+      expect(respuesta.status).toBe(400);
+      expect(await prisma.factura.count({ where: { pedidoId: pedido.id } })).toBe(0);
+    });
   });
 
   it('ninguna respuesta incluye claves de costo', function () {

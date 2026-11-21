@@ -1,11 +1,18 @@
 import type {
   DetalleFacturaInterna,
   FacturaPedidoCliente,
+  PlanCuotasConCalendario,
   ResumenFacturaListado,
 } from '@almacenity/tipos';
 import { diasEntre, fechaEnZona } from '../../comun/fechas/zona-horaria';
 import { estadoDelPago } from '../../finanzas/excepciones/reglas-excepciones';
-import type { EstadoFactura, FormaPago, Prisma } from '../../generated/prisma/client';
+import type {
+  EstadoFactura,
+  FormaPago,
+  PeriodicidadCuotas,
+  Prisma,
+} from '../../generated/prisma/client';
+import { calcularCuotas, fechaInicioDeCuotas } from './cuotas';
 import type { FacturaDetallada, FacturaListada } from './facturas.repository';
 
 export interface DatosFactura {
@@ -37,6 +44,39 @@ export function aFacturaPedidoCliente(factura: DatosFactura): FacturaPedidoClien
   };
 }
 
+export interface DatosPlanCuotas {
+  periodicidadCuotas: PeriodicidadCuotas | null;
+  numeroCuotas: number | null;
+  fechaInicioCuotas: Date | null;
+  total: Prisma.Decimal;
+}
+
+export function aPlanCuotas(factura: DatosPlanCuotas): PlanCuotasConCalendario | null {
+  if (
+    factura.periodicidadCuotas === null ||
+    factura.numeroCuotas === null ||
+    factura.fechaInicioCuotas === null
+  ) {
+    return null;
+  }
+  const plan = {
+    periodicidad: factura.periodicidadCuotas,
+    numeroCuotas: factura.numeroCuotas,
+    fechaInicio: fechaInicioDeCuotas(factura.fechaInicioCuotas),
+  };
+  return {
+    ...plan,
+    cuotas: calcularCuotas(plan, factura.total).map(function (cuota) {
+      return {
+        numero: cuota.numero,
+        fecha: cuota.fecha,
+        vencimiento: cuota.vencimiento.toISOString(),
+        monto: cuota.monto.toNumber(),
+      };
+    }),
+  };
+}
+
 export function aResumenFacturaListado(factura: FacturaListada): ResumenFacturaListado {
   return {
     ...aFacturaPedidoCliente(factura),
@@ -50,6 +90,7 @@ export function aDetalleFacturaInterna(factura: FacturaDetallada): DetalleFactur
     ...aFacturaPedidoCliente(factura),
     cliente: { id: factura.pedido.cliente.id, nombre: factura.pedido.cliente.nombre },
     pedido: { numero: factura.pedido.numero, estado: factura.pedido.estado },
+    planCuotas: aPlanCuotas(factura),
     lineas: factura.pedido.detalles.map(function (detalle) {
       const producto = detalle.variante.producto;
       return {

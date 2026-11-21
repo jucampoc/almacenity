@@ -14,7 +14,8 @@ import type {
   PaginaFacturas,
   SolicitudFacturarPedido,
 } from '@almacenity/tipos';
-import { fechaEnZona, finDelDia, sumarDias } from '../../comun/fechas/zona-horaria';
+import { fechaEnZona, finDelDia, inicioDelDia, sumarDias } from '../../comun/fechas/zona-horaria';
+import { calcularCuotas, type PlanCuotas } from './cuotas';
 import { rangoFechas } from '../../inventario/movimientos/historial';
 import {
   aClienteResumen,
@@ -33,6 +34,7 @@ import { FacturasRepository, type FacturaConPedido } from './facturas.repository
 import {
   aDetalleFacturaInterna,
   aFacturaPedidoCliente,
+  aPlanCuotas,
   aResumenFacturaListado,
 } from './facturas.mapeo';
 
@@ -46,6 +48,10 @@ export const MENSAJE_PEDIDO_NO_FACTURABLE = 'Solo se pueden facturar pedidos pen
 export const MENSAJE_PLAZO_OBLIGATORIO =
   'El plazo en días es obligatorio cuando la factura es financiada';
 export const MENSAJE_PLAZO_PROHIBIDO = 'Una factura de contado no lleva plazo';
+export const MENSAJE_PLAN_SOLO_FINANCIADO =
+  'Solo una factura financiada puede tener plan de cuotas';
+export const MENSAJE_PLAN_CON_PLAZO =
+  'Una factura con plan de cuotas no lleva plazo en días: el vencimiento es el de la última cuota';
 
 export interface ResultadoFacturacion {
   factura: FacturaEmpleado;
@@ -64,8 +70,52 @@ export class PedidoFacturadoException extends ConflictException {
   }
 }
 
+function tienePlan(solicitud: SolicitudFacturarPedido): boolean {
+  return solicitud.planCuotas !== undefined && solicitud.planCuotas !== null;
+}
+
+export function validarPlanCuotas(solicitud: SolicitudFacturarPedido): PlanCuotas | null {
+  if (!solicitud.planCuotas) {
+    return null;
+  }
+  if (solicitud.formaPago !== 'financiado') {
+    throw new BadRequestException(MENSAJE_PLAN_SOLO_FINANCIADO);
+  }
+  if (solicitud.plazoDias !== undefined && solicitud.plazoDias !== null) {
+    throw new BadRequestException(MENSAJE_PLAN_CON_PLAZO);
+  }
+  return {
+    periodicidad: solicitud.planCuotas.periodicidad,
+    numeroCuotas: solicitud.planCuotas.numeroCuotas,
+    fechaInicio: solicitud.planCuotas.fechaInicio,
+  };
+}
+
+function mismasCondiciones(
+  factura: FacturaEmpleado,
+  solicitud: SolicitudFacturarPedido,
+  plan: PlanCuotas | null,
+  plazoDias: number | null,
+): boolean {
+  if (factura.formaPago !== solicitud.formaPago) {
+    return false;
+  }
+  if (plan === null) {
+    return factura.planCuotas === null && factura.plazoDias === plazoDias;
+  }
+  return (
+    factura.planCuotas !== null &&
+    factura.planCuotas.periodicidad === plan.periodicidad &&
+    factura.planCuotas.numeroCuotas === plan.numeroCuotas &&
+    factura.planCuotas.fechaInicio === plan.fechaInicio
+  );
+}
+
 export function validarPlazo(solicitud: SolicitudFacturarPedido): number | null {
   if (solicitud.formaPago === 'financiado') {
+    if (tienePlan(solicitud)) {
+      return null;
+    }
     if (solicitud.plazoDias === undefined || solicitud.plazoDias === null) {
       throw new BadRequestException(MENSAJE_PLAZO_OBLIGATORIO);
     }
@@ -90,6 +140,7 @@ export function aFacturaEmpleado(factura: FacturaConPedido): FacturaEmpleado {
       estado: factura.pedido.estado,
     },
     cliente: aClienteResumen(factura.pedido.cliente),
+    planCuotas: aPlanCuotas(factura),
   };
 }
 
@@ -150,6 +201,7 @@ export class FacturasService {
     numero: number,
     solicitud: SolicitudFacturarPedido,
   ): Promise<ResultadoFacturacion> {
+    const plan = validarPlanCuotas(solicitud);
     const plazoDias = validarPlazo(solicitud);
     const repositorio = this.repositorio;
     const pedidos = this.pedidos;
@@ -163,7 +215,7 @@ export class FacturasService {
       const existente = await repositorio.buscarPorPedido(tx, bloqueado.id);
       if (existente && existente.estado !== 'anulada') {
         const factura = aFacturaEmpleado(existente);
-        if (factura.formaPago === solicitud.formaPago && factura.plazoDias === plazoDias) {
+        if (mismasCondiciones(factura, solicitud, plan, plazoDias)) {
           return { factura, creada: false };
         }
         throw new PedidoFacturadoException(factura);
@@ -179,13 +231,23 @@ export class FacturasService {
         throw new VersionCambiadaException(aDetallePedidoEmpleado(actual));
       }
       const instante = new Date();
+      const cuotas = plan === null ? null : calcularCuotas(plan, actual.total);
+      let fechaVencimiento: Date | null = null;
+      if (cuotas !== null) {
+        fechaVencimiento = cuotas[cuotas.length - 1].vencimiento;
+      } else if (plazoDias !== null) {
+        fechaVencimiento = calcularVencimiento(instante, plazoDias);
+      }
       const numeroFactura = await repositorio.siguienteNumero(tx);
       const creada = await repositorio.crear(tx, {
         numero: numeroFactura,
         pedidoId: bloqueado.id,
         fecha: instante,
         formaPago: solicitud.formaPago,
-        fechaVencimiento: plazoDias === null ? null : calcularVencimiento(instante, plazoDias),
+        fechaVencimiento,
+        periodicidadCuotas: plan === null ? null : plan.periodicidad,
+        numeroCuotas: plan === null ? null : plan.numeroCuotas,
+        fechaInicioCuotas: plan === null ? null : inicioDelDia(plan.fechaInicio),
         total: actual.total,
       });
       return { factura: aFacturaEmpleado(creada), creada: true };

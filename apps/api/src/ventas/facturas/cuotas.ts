@@ -1,4 +1,8 @@
-import { PERIODICIDADES_CUOTAS, type PeriodicidadCuotas } from '@almacenity/tipos';
+import {
+  NUMERO_MAXIMO_CUOTAS,
+  PERIODICIDADES_CUOTAS,
+  type PeriodicidadCuotas,
+} from '@almacenity/tipos';
 import { fechaEnZona, finDelDia, sumarDias } from '../../comun/fechas/zona-horaria';
 import { Prisma } from '../../generated/prisma/client';
 
@@ -7,7 +11,7 @@ const PATRON_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export const MENSAJES_CUOTAS = {
   periodicidad: 'La periodicidad de las cuotas debe ser quincenal o mensual',
-  numeroCuotas: 'El número de cuotas debe ser un entero mayor o igual a 1',
+  numeroCuotas: `El número de cuotas debe ser un entero entre 1 y ${NUMERO_MAXIMO_CUOTAS}`,
   fechaInicio: 'La fecha de inicio de las cuotas debe ser una fecha válida con formato AAAA-MM-DD',
   instante: 'La fecha de inicio de las cuotas debe ser un instante válido',
   total: 'El total debe ser un valor no negativo con máximo 2 decimales',
@@ -53,7 +57,7 @@ function formatearFecha(anio: number, mes: number, dia: number): string {
 }
 
 function validarNumeroCuotas(numeroCuotas: number): void {
-  if (!Number.isInteger(numeroCuotas) || numeroCuotas < 1) {
+  if (!Number.isInteger(numeroCuotas) || numeroCuotas < 1 || numeroCuotas > NUMERO_MAXIMO_CUOTAS) {
     throw new Error(MENSAJES_CUOTAS.numeroCuotas);
   }
 }

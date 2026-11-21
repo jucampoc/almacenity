@@ -158,7 +158,7 @@ describe('montos de las cuotas', function () {
 });
 
 describe('validación de entradas', function () {
-  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+  it.each([0, -1, 1.5, 121, Number.NaN, Number.POSITIVE_INFINITY])(
     'rechaza %p cuotas',
     function (numeroCuotas) {
       expect(function () {
@@ -184,6 +184,13 @@ describe('validación de entradas', function () {
     expect(function () {
       fechasDeCuotas(plan({ fechaInicio }));
     }).toThrow(MENSAJES_CUOTAS.fechaInicio);
+  });
+
+  it('acepta hasta 120 cuotas', function () {
+    expect(fechasDeCuotas(plan({ numeroCuotas: 120, fechaInicio: '2026-01-31' })).at(-1)).toBe(
+      '2035-12-31',
+    );
+    expect(suma(montosDeCuotas(new Prisma.Decimal('1000'), 120))).toBe('1000.00');
   });
 
   it('rechaza una periodicidad desconocida', function () {

@@ -59,6 +59,7 @@ function crearDetalle(cambios: Partial<DetalleFacturaInterna> = {}): DetalleFact
     estado: 'pendiente',
     cliente: { id: 4, nombre: 'Tienda La Esquina' },
     pedido: { numero: 15, estado: 'empacado' },
+    planCuotas: null,
     lineas: [],
     pagos: [],
     ...cambios,

@@ -15,9 +15,12 @@ import {
   calcularVencimiento,
   FacturasService,
   MENSAJE_PEDIDO_CANCELADO_NO_FACTURABLE,
+  MENSAJE_PLAN_CON_PLAZO,
+  MENSAJE_PLAN_SOLO_FINANCIADO,
   MENSAJE_PLAZO_OBLIGATORIO,
   MENSAJE_PLAZO_PROHIBIDO,
   PedidoFacturadoException,
+  validarPlanCuotas,
   validarPlazo,
 } from './facturas.service';
 import { AvisosPedidosService } from '../avisos/avisos-pedidos.service';
@@ -103,6 +106,49 @@ describe('validarPlazo', function () {
     expect(function () {
       validarPlazo({ formaPago: 'contado', plazoDias: 15, versionEsperada: 'v' });
     }).toThrow(new BadRequestException(MENSAJE_PLAZO_PROHIBIDO));
+  });
+});
+
+describe('validarPlanCuotas', function () {
+  const PLAN = { periodicidad: 'mensual' as const, numeroCuotas: 3, fechaInicio: '2026-01-31' };
+
+  it('sin plan conserva el flujo de plazo en días', function () {
+    expect(
+      validarPlanCuotas({ formaPago: 'financiado', plazoDias: 30, versionEsperada: 'v' }),
+    ).toBeNull();
+    expect(
+      validarPlanCuotas({
+        formaPago: 'financiado',
+        plazoDias: 30,
+        planCuotas: null,
+        versionEsperada: 'v',
+      }),
+    ).toBeNull();
+  });
+
+  it('una factura financiada con plan no exige plazo en días', function () {
+    const solicitud: SolicitudFacturarPedido = {
+      formaPago: 'financiado',
+      planCuotas: PLAN,
+      versionEsperada: 'v',
+    };
+
+    expect(validarPlanCuotas(solicitud)).toEqual(PLAN);
+    expect(validarPlazo(solicitud)).toBeNull();
+  });
+
+  it('rechaza un plan en contado o junto con plazo en días', function () {
+    expect(function () {
+      validarPlanCuotas({ formaPago: 'contado', planCuotas: PLAN, versionEsperada: 'v' });
+    }).toThrow(new BadRequestException(MENSAJE_PLAN_SOLO_FINANCIADO));
+    expect(function () {
+      validarPlanCuotas({
+        formaPago: 'financiado',
+        plazoDias: 30,
+        planCuotas: PLAN,
+        versionEsperada: 'v',
+      });
+    }).toThrow(new BadRequestException(MENSAJE_PLAN_CON_PLAZO));
   });
 });
 

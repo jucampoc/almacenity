@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { EstadoFactura, FormaPago, Prisma } from '../../generated/prisma/client';
+import type {
+  EstadoFactura,
+  FormaPago,
+  PeriodicidadCuotas,
+  Prisma,
+} from '../../generated/prisma/client';
 import type { ClienteFiltroFacturas } from '@almacenity/tipos';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
@@ -30,6 +35,9 @@ const SELECCION_DETALLE = {
   fecha: true,
   formaPago: true,
   fechaVencimiento: true,
+  periodicidadCuotas: true,
+  numeroCuotas: true,
+  fechaInicioCuotas: true,
   total: true,
   saldo: true,
   estado: true,
@@ -84,6 +92,9 @@ export interface DatosFacturaNueva {
   fecha: Date;
   formaPago: FormaPago;
   fechaVencimiento: Date | null;
+  periodicidadCuotas: PeriodicidadCuotas | null;
+  numeroCuotas: number | null;
+  fechaInicioCuotas: Date | null;
   total: Prisma.Decimal;
 }
 

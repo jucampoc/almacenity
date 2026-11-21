@@ -83,10 +83,23 @@ export const PERIODICIDADES_CUOTAS = ['quincenal', 'mensual'] as const;
 
 export type PeriodicidadCuotas = (typeof PERIODICIDADES_CUOTAS)[number];
 
+export const NUMERO_MAXIMO_CUOTAS = 120;
+
 export interface PlanCuotasFactura {
   periodicidad: PeriodicidadCuotas;
   numeroCuotas: number;
   fechaInicio: string;
+}
+
+export interface CuotaFactura {
+  numero: number;
+  fecha: string;
+  vencimiento: string;
+  monto: number;
+}
+
+export interface PlanCuotasConCalendario extends PlanCuotasFactura {
+  cuotas: CuotaFactura[];
 }
 
 export const ESTADOS_FACTURA = ['pendiente', 'pagada', 'anulada'] as const;
@@ -317,12 +330,14 @@ export const PLAZO_MAXIMO_DIAS = 365;
 export interface SolicitudFacturarPedido {
   formaPago: FormaPago;
   plazoDias?: number;
+  planCuotas?: PlanCuotasFactura | null;
   versionEsperada: string;
 }
 
 export interface FacturaEmpleado extends FacturaPedidoCliente {
   pedido: { numero: number; version: string; estado: EstadoPedido };
   cliente: ClienteResumen;
+  planCuotas: PlanCuotasConCalendario | null;
 }
 
 export interface ErrorPedidoFacturado {
@@ -527,6 +542,7 @@ export interface LineaFacturaDetalle {
 export interface DetalleFacturaInterna extends FacturaPedidoCliente {
   cliente: Pick<ClienteResumen, 'id' | 'nombre'>;
   pedido: { numero: number; estado: EstadoPedido };
+  planCuotas: PlanCuotasConCalendario | null;
   lineas: LineaFacturaDetalle[];
   pagos: PagoDeFactura[];
 }
