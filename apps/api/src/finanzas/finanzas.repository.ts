@@ -80,6 +80,7 @@ const SELECCION_PAGO_HISTORIAL = {
   medio: true,
   fecha: true,
   nota: true,
+  motivo: true,
   confirmado: true,
   cuadreId: true,
   recibidoPor: { select: { id: true, nombre: true } },
@@ -145,6 +146,7 @@ const SELECCION_COBRO_FACTURA = {
       cuadreId: true,
       recibidoPor: { select: { id: true, nombre: true } },
       nota: true,
+      motivo: true,
     },
   },
 } satisfies Prisma.FacturaSelect;
@@ -197,6 +199,7 @@ const SELECCION_PAGO = {
   medio: true,
   confirmado: true,
   fecha: true,
+  motivo: true,
 } satisfies Prisma.PagoSelect;
 
 export type FilaPago = Prisma.PagoGetPayload<{ select: typeof SELECCION_PAGO }>;
@@ -206,7 +209,6 @@ const SELECCION_PAGO_EXISTENTE = {
   facturaId: true,
   recibidoPorId: true,
   nota: true,
-  motivo: true,
   factura: { select: { numero: true } },
 } satisfies Prisma.PagoSelect;
 

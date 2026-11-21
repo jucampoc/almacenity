@@ -91,7 +91,14 @@ function respuesta(
   factura: Partial<FacturaPorCobrar> = {},
 ): RespuestaRegistrarPago {
   return {
-    pago: { id: 70, monto, medio, confirmado: false, fecha: '2026-11-19T15:00:00.000Z' },
+    pago: {
+      id: 70,
+      monto,
+      medio,
+      confirmado: false,
+      fecha: '2026-11-19T15:00:00.000Z',
+      motivo: null,
+    },
     factura: crearCobro(factura),
   };
 }

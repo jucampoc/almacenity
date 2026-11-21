@@ -229,6 +229,7 @@ describe('Registro de pagos del repartidor (e2e)', function () {
         medio: 'transferencia',
         confirmado: false,
         fecha: pago.fecha.toISOString(),
+        motivo: null,
       });
       expect(pago).toMatchObject({
         medio: 'transferencia',
@@ -263,6 +264,7 @@ describe('Registro de pagos del repartidor (e2e)', function () {
         medio: 'efectivo',
         confirmado: true,
         fecha: pago.fecha.toISOString(),
+        motivo: null,
       });
       expect(pago).toMatchObject({
         medio: 'efectivo',
@@ -516,6 +518,7 @@ describe('Registro de pagos del repartidor (e2e)', function () {
         'id',
         'medio',
         'monto',
+        'motivo',
       ]);
       expect(respuesta.text).not.toContain(cliente.telefono);
       expect(respuesta.text).not.toContain(cliente.direccion);

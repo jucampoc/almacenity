@@ -52,6 +52,7 @@ const RESPUESTA_PAGO: RespuestaRegistrarPago = {
     medio: 'efectivo',
     confirmado: false,
     fecha: '2026-11-18T16:00:00.000Z',
+    motivo: null,
   },
   factura: FACTURA,
 };
@@ -69,6 +70,7 @@ const COBRO: CobroFactura = {
       estado: 'confirmado',
       recibidoPor: { id: 1, nombre: 'Dueño' },
       nota: 'Consignó desde Bancolombia',
+      motivo: null,
     },
     {
       id: 6,
@@ -78,6 +80,7 @@ const COBRO: CobroFactura = {
       estado: 'cuadrado',
       recibidoPor: { id: 7, nombre: 'Repartidor Uno' },
       nota: null,
+      motivo: null,
     },
     {
       id: 8,
@@ -87,6 +90,7 @@ const COBRO: CobroFactura = {
       estado: 'pendiente',
       recibidoPor: { id: 7, nombre: 'Repartidor Uno' },
       nota: null,
+      motivo: null,
     },
   ],
 };

@@ -813,6 +813,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
           estado: 'confirmado',
           recibidoPor: { id: dueno.id, nombre: nombres.get(dueno.id) },
           nota: null,
+          motivo: null,
         },
         {
           id: cuadrado.id,
@@ -822,6 +823,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
           estado: 'cuadrado',
           recibidoPor: { id: repartidor.id, nombre: nombres.get(repartidor.id) },
           nota: null,
+          motivo: null,
         },
         {
           id: pendiente.id,
@@ -831,6 +833,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
           estado: 'pendiente',
           recibidoPor: { id: encargada.id, nombre: nombres.get(encargada.id) },
           nota: null,
+          motivo: null,
         },
       ]);
       expect(Object.keys(cuerpo).sort()).toEqual(

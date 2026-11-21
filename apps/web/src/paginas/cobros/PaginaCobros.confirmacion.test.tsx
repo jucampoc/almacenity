@@ -41,6 +41,7 @@ function crearTransferencia(cambios: Partial<PagoHistorialCobro> = {}): PagoHist
     medio: 'transferencia',
     fecha: '2026-11-15T14:20:00.000Z',
     nota: null,
+    motivo: null,
     estado: 'pendiente',
     recibidoPor: { id: 4, nombre: 'Carlos Repartidor' },
     factura: { numero: 31 },

@@ -48,6 +48,7 @@ function crearPago(id: number, cambios: Partial<PagoHistorialCobro> = {}): PagoH
     medio: 'transferencia',
     fecha: '2026-11-18T16:30:00.000Z',
     nota: null,
+    motivo: null,
     estado: 'pendiente',
     factura: { numero: 31 },
     pedido: { numero: 57 },

@@ -20,6 +20,7 @@ export interface PagoDeCobro {
   estado: EstadoPagoRegistrado;
   recibidoPor: { id: number; nombre: string };
   nota: string | null;
+  motivo: string | null;
 }
 
 export interface CobroFactura extends FacturaPorCobrar {
@@ -74,6 +75,7 @@ export interface PagoHistorialCobro {
   medio: MedioPago;
   fecha: string;
   nota: string | null;
+  motivo: string | null;
   estado: EstadoPagoRegistrado;
   factura: { numero: number };
   pedido: { numero: number };
@@ -121,6 +123,7 @@ export interface PagoRegistrado {
   medio: MedioPago;
   confirmado: boolean;
   fecha: string;
+  motivo: string | null;
 }
 
 export interface RespuestaRegistrarPago {

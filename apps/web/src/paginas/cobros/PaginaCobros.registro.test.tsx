@@ -81,6 +81,7 @@ function crearCobro(cambios: Partial<CobroFactura> = {}): CobroFactura {
         estado: 'confirmado',
         recibidoPor: { id: 1, nombre: 'Dueño Uno' },
         nota: 'Consignó desde Bancolombia',
+        motivo: null,
       },
       {
         id: 6,
@@ -90,6 +91,7 @@ function crearCobro(cambios: Partial<CobroFactura> = {}): CobroFactura {
         estado: 'cuadrado',
         recibidoPor: { id: 4, nombre: 'Distribuidor de prueba' },
         nota: null,
+        motivo: null,
       },
       {
         id: 8,
@@ -99,6 +101,7 @@ function crearCobro(cambios: Partial<CobroFactura> = {}): CobroFactura {
         estado: 'pendiente',
         recibidoPor: { id: 4, nombre: 'Distribuidor de prueba' },
         nota: null,
+        motivo: null,
       },
     ],
     ...cambios,
@@ -133,6 +136,7 @@ function respuesta(solicitud: SolicitudRegistrarPago): RespuestaRegistrarPago {
       medio: solicitud.medio,
       confirmado: false,
       fecha: '2026-11-18T16:00:00.000Z',
+      motivo: null,
     },
     factura: crearFactura({ numero: 31 }),
   };
@@ -872,6 +876,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
               estado: 'pendiente',
               recibidoPor: { id: 4, nombre: 'Distribuidor de prueba' },
               nota: 'Primer abono',
+              motivo: null,
             },
           ],
         }),

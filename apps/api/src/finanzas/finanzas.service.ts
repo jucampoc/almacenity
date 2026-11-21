@@ -121,6 +121,7 @@ function aPagoRegistrado(pago: FilaPago): PagoRegistrado {
     medio: pago.medio,
     confirmado: pago.confirmado,
     fecha: pago.fecha.toISOString(),
+    motivo: pago.motivo,
   };
 }
 
@@ -349,6 +350,7 @@ export function aPagoHistorialCobro(fila: FilaPagoHistorial): PagoHistorialCobro
     medio: fila.medio,
     fecha: fila.fecha.toISOString(),
     nota: fila.nota,
+    motivo: fila.motivo,
     estado: estadoDelPago(fila),
     factura: { numero: fila.factura.numero },
     pedido: { numero: fila.factura.pedido.numero },
@@ -371,6 +373,7 @@ export function aCobroFactura(fila: FilaCobroFactura, instante: Date): CobroFact
         estado: estadoDelPago(pago),
         recibidoPor: { id: pago.recibidoPor.id, nombre: pago.recibidoPor.nombre },
         nota: pago.nota,
+        motivo: pago.motivo,
       };
     }),
     planCuotas: cuotas === null ? null : { ...cuotas.plan, referencia: cuotas.referencia },

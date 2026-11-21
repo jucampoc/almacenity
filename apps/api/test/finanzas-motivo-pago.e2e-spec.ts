@@ -3,13 +3,19 @@ import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { RespuestaInicioSesion, RespuestaRegistrarPago } from '@almacenity/tipos';
+import type {
+  CobroFactura,
+  PaginaHistorialCobros,
+  RespuestaInicioSesion,
+  RespuestaRegistrarPago,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { limpiarExcepciones } from './excepciones-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
+const NOMBRE_CLIENTE_MOTIVO = 'Cliente Motivo Visible e2e';
 const MENSAJE_CLAVE_REUTILIZADA =
   'La clave de idempotencia ya se usó en otro pago con datos distintos';
 
@@ -28,7 +34,7 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
   let idVariante: number;
   const pedidos = new Set<number>();
 
-  async function crearFactura(montos: number[] | null) {
+  async function crearFactura(montos: number[] | null, clienteId = idCliente) {
     const total = montos
       ? montos.reduce(function (suma, monto) {
           return suma + monto;
@@ -36,7 +42,7 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
       : 20000;
     const pedido = await prisma.pedido.create({
       data: {
-        clienteId: idCliente,
+        clienteId,
         creadoPorId: idEncargada,
         estado: 'entregado',
         distribuidorId: idEncargada,
@@ -100,6 +106,7 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
     await prisma.pedidoDetalle.deleteMany({ where: { pedidoId: { in: ids } } });
     await prisma.pedido.deleteMany({ where: { id: { in: ids } } });
     pedidos.clear();
+    await prisma.cliente.deleteMany({ where: { nombre: NOMBRE_CLIENTE_MOTIVO } });
   }
 
   beforeAll(async function () {
@@ -263,5 +270,96 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
     }
 
     expect(await pagosDe(factura.id)).toEqual([]);
+  });
+
+  it('el motivo guardado llega separado de la nota en el registro, el cobro y el historial general; un pago antiguo responde motivo null', async function () {
+    const cliente = await prisma.cliente.create({
+      data: { nombre: NOMBRE_CLIENTE_MOTIVO, telefono: '3990099001', direccion: 'Calle privada 1' },
+    });
+    const factura = await crearFactura([10000, 10000], cliente.id);
+    const antiguo = await prisma.pago.create({
+      data: {
+        facturaId: factura.id,
+        monto: 1000,
+        medio: 'transferencia',
+        recibidoPorId: idEncargada,
+        nota: 'Pago anterior',
+        fecha: new Date('2026-11-01T15:00:00.000Z'),
+      },
+    });
+
+    const registro = await registrar(factura.numero, {
+      monto: 3000,
+      motivo: '  Abono acordado  ',
+      nota: 'Consignó desde Bancolombia',
+    }).expect(201);
+
+    const pagoRegistrado = (registro.body as RespuestaRegistrarPago).pago;
+    expect(pagoRegistrado).toMatchObject({ motivo: 'Abono acordado' });
+    expect(Object.keys(pagoRegistrado).sort()).toEqual([
+      'confirmado',
+      'fecha',
+      'id',
+      'medio',
+      'monto',
+      'motivo',
+    ]);
+
+    const cobro = (
+      await request(app.getHttpServer())
+        .get(`/api/finanzas/facturas/${factura.numero}/cobro`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200)
+    ).body as CobroFactura;
+    expect(
+      cobro.pagos.map(function (pago) {
+        return [pago.id, pago.nota, pago.motivo];
+      }),
+    ).toEqual([
+      [antiguo.id, 'Pago anterior', null],
+      [pagoRegistrado.id, 'Consignó desde Bancolombia', 'Abono acordado'],
+    ]);
+    expect(Object.keys(cobro.pagos[1]).sort()).toEqual([
+      'estado',
+      'fecha',
+      'id',
+      'medio',
+      'monto',
+      'motivo',
+      'nota',
+      'recibidoPor',
+    ]);
+
+    const historial = (
+      await request(app.getHttpServer())
+        .get(`/api/finanzas/cobros/historial?busqueda=${encodeURIComponent(NOMBRE_CLIENTE_MOTIVO)}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200)
+    ).body as PaginaHistorialCobros;
+    expect(
+      historial.pagos.map(function (pago) {
+        return [pago.id, pago.nota, pago.motivo];
+      }),
+    ).toEqual([
+      [pagoRegistrado.id, 'Consignó desde Bancolombia', 'Abono acordado'],
+      [antiguo.id, 'Pago anterior', null],
+    ]);
+    expect(Object.keys(historial.pagos[0]).sort()).toEqual([
+      'cliente',
+      'estado',
+      'factura',
+      'fecha',
+      'id',
+      'medio',
+      'monto',
+      'motivo',
+      'nota',
+      'pedido',
+      'recibidoPor',
+    ]);
+    const texto = JSON.stringify([registro.body, cobro, historial]);
+    expect(texto).not.toContain('3990099001');
+    expect(texto).not.toContain('Calle privada 1');
+    expect(texto).not.toMatch(/clave|origen|confirmadoPor|cuadreId|recibidoPorId/i);
   });
 });
