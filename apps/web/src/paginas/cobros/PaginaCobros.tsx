@@ -18,7 +18,13 @@ import { BandejaFacturasPorCobrar } from './BandejaFacturasPorCobrar';
 import { BandejaHistorialCuadres } from './BandejaHistorialCuadres';
 import { BandejaPagosEnRevision } from './BandejaPagosEnRevision';
 import { BandejaTransferencias } from './BandejaTransferencias';
-import { rutaVistaCobros, VISTAS_COBROS, type VistaCobros } from './vistas';
+import {
+  PARAMETROS_HISTORIAL_CUADRES,
+  RUTA_COBROS,
+  rutaVistaCobros,
+  VISTAS_COBROS,
+  type VistaCobros,
+} from './vistas';
 
 function useVistasDisponibles(): EntradaSubmenu[] {
   const { usuario } = useSesion();
@@ -36,17 +42,29 @@ function useVistasDisponibles(): EntradaSubmenu[] {
   });
 }
 
-export function InicioCobros() {
-  const disponibles = useVistasDisponibles();
-  const { search } = useLocation();
-  if (disponibles.length === 0) {
-    return <Navigate to="/sin-permiso" replace />;
-  }
+function tieneFiltrosHistorial(search: string): boolean {
+  const parametros = new URLSearchParams(search);
+  return PARAMETROS_HISTORIAL_CUADRES.some(function (nombre) {
+    return parametros.has(nombre);
+  });
+}
+
+function destinoInicio(disponibles: EntradaSubmenu[], search: string): string | null {
   const historial = disponibles.find(function (entrada) {
     return entrada.clave === 'cuadres';
   });
-  const destino = search && historial ? historial : disponibles[0];
-  return <Navigate to={{ pathname: destino.ruta, search }} replace />;
+  if (historial && tieneFiltrosHistorial(search)) {
+    return historial.ruta;
+  }
+  const veFacturas = disponibles.some(function (entrada) {
+    return entrada.clave === 'facturas';
+  });
+  return veFacturas ? null : disponibles[0].ruta;
+}
+
+export function RedireccionFacturasCobros() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: RUTA_COBROS, search, hash }} replace />;
 }
 
 function VistaFacturas() {
@@ -92,9 +110,19 @@ const CONTENIDO: Record<VistaCobros, () => React.JSX.Element> = {
   excepciones: BandejaExcepcionesPago,
 };
 
-export function PaginaCobros({ vista }: { vista: VistaCobros }) {
+export function PaginaCobros({ vista, inicio = false }: { vista: VistaCobros; inicio?: boolean }) {
   useTituloDocumento('Cobros');
   const disponibles = useVistasDisponibles();
+  const { search } = useLocation();
+  if (inicio) {
+    if (disponibles.length === 0) {
+      return <Navigate to="/sin-permiso" replace />;
+    }
+    const destino = destinoInicio(disponibles, search);
+    if (destino) {
+      return <Navigate to={{ pathname: destino, search }} replace />;
+    }
+  }
   const Contenido = CONTENIDO[vista];
   return (
     <div className="@container/cobros flex w-full min-w-0 flex-col gap-5">

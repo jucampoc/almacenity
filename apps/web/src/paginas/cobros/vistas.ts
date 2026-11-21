@@ -26,6 +26,8 @@ export const VISTAS_COBROS: DefinicionVistaCobros[] = [
   },
 ];
 
+export const PARAMETROS_HISTORIAL_CUADRES = ['desde', 'hasta', 'repartidorId'];
+
 export function rutaVistaCobros(vista: VistaCobros): string {
-  return `${RUTA_COBROS}/${vista}`;
+  return vista === 'facturas' ? RUTA_COBROS : `${RUTA_COBROS}/${vista}`;
 }

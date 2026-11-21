@@ -1,10 +1,11 @@
 import type { PerfilUsuario, UsuarioSesion } from '@almacenity/tipos';
 import { PERMISOS_POR_ROL } from '@almacenity/tipos';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   listarCuadres,
   listarEfectivoEnRevision,
+  listarExcepcionesPago,
   listarFacturasPorCobrar,
   listarRepartidoresConCuadres,
   listarTransferenciasEnRevision,
@@ -18,6 +19,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
   return {
     ...original,
     listarFacturasPorCobrar: vi.fn(),
+    listarExcepcionesPago: vi.fn(),
     listarTransferenciasPendientes: vi.fn(),
     listarTransferenciasEnRevision: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
@@ -34,6 +36,7 @@ const efectivo = vi.mocked(obtenerEfectivoPendiente);
 const efectivoRevision = vi.mocked(listarEfectivoEnRevision);
 const cuadres = vi.mocked(listarCuadres);
 const repartidores = vi.mocked(listarRepartidoresConCuadres);
+const excepciones = vi.mocked(listarExcepcionesPago);
 
 const TODAS = [
   'Facturas por cobrar',
@@ -58,6 +61,13 @@ const SOLO_CUADRES: PerfilUsuario = {
   nombre: 'Empacador',
   rol: 'empacador',
   permisos: [...PERMISOS_POR_ROL.empacador, 'cuadres.registrar'],
+};
+
+const SOLO_EXCEPCIONES: PerfilUsuario = {
+  id: 7,
+  nombre: 'Empacador',
+  rol: 'empacador',
+  permisos: [...PERMISOS_POR_ROL.empacador, 'pagos.resolver_anulados'],
 };
 
 const PAGINA_VACIA = { total: 0, pagina: 1, porPagina: 20, totalPaginas: 0 };
@@ -106,9 +116,11 @@ describe('PaginaCobros: vistas y submenú', function () {
       efectivoRevision,
       cuadres,
       repartidores,
+      excepciones,
     ]) {
       simulado.mockReset();
     }
+    excepciones.mockResolvedValue({ excepciones: [], ...PAGINA_VACIA });
     facturas.mockResolvedValue({
       facturas: [],
       ...PAGINA_VACIA,
@@ -141,7 +153,7 @@ describe('PaginaCobros: vistas y submenú', function () {
     });
 
     it.each([
-      ['el distribuidor', DISTRIBUIDOR, '/cobros/facturas', 'facturas'],
+      ['el distribuidor', DISTRIBUIDOR, '/cobros', 'facturas'],
       ['con solo pagos.confirmar', SOLO_CONFIRMA, '/cobros/transferencias', 'transferencias'],
     ] as const)(
       '%s, con una sola vista, entra a ella sin submenú y solo la consulta',
@@ -180,7 +192,24 @@ describe('PaginaCobros: vistas y submenú', function () {
     });
 
     it.each([
-      ['/cobros/facturas', SOLO_CUADRES],
+      ['con solo cuadres.registrar', SOLO_CUADRES, '/cobros/efectivo'],
+      ['con solo pagos.resolver_anulados', SOLO_EXCEPCIONES, '/cobros/excepciones'],
+    ] as const)(
+      '%s, la página principal lleva a su bandeja sin consultar facturas',
+      async function (_caso, usuario, ruta) {
+        for (const entrada of ['/cobros', '/cobros/facturas']) {
+          const enrutador = renderizarComo(usuario, entrada);
+
+          await waitFor(function () {
+            expect(enrutador.state.location.pathname).toBe(ruta);
+          });
+          expect(facturas).not.toHaveBeenCalled();
+          cleanup();
+        }
+      },
+    );
+
+    it.each([
       ['/cobros/transferencias', DISTRIBUIDOR],
       ['/cobros/efectivo', SOLO_CONFIRMA],
       ['/cobros/cuadres', DISTRIBUIDOR],
@@ -202,15 +231,33 @@ describe('PaginaCobros: vistas y submenú', function () {
   });
 
   describe('entrada y URL', function () {
-    it('la entrada abre la primera vista disponible reemplazando la dirección', async function () {
+    it('/cobros es la página principal de facturas, sin redirigir', async function () {
       const enrutador = renderizarComo(ENCARGADA, '/cobros');
 
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'Facturas por cobrar' }),
+      ).toBeVisible();
+      expect(enrutador.state.location.pathname).toBe('/cobros');
+      expect(enrutador.state.historyAction).toBe('POP');
+      expect(enlace('Facturas por cobrar')).toHaveAttribute('aria-current', 'page');
+      expect(enlace('Facturas por cobrar')).toHaveAttribute('href', '/cobros');
       await waitFor(function () {
-        expect(enrutador.state.location.pathname).toBe('/cobros/facturas');
+        expect(facturas).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('/cobros/facturas lleva a /cobros reemplazando la dirección y conserva sus parámetros', async function () {
+      const enrutador = renderizarComo(ENCARGADA, '/cobros/facturas?origen=aviso#lista');
+
+      await waitFor(function () {
+        expect(enrutador.state.location.pathname).toBe('/cobros');
       });
       expect(enrutador.state.historyAction).toBe('REPLACE');
-      expect(enlace('Facturas por cobrar')).toHaveAttribute('aria-current', 'page');
-      expect(screen.getByRole('heading', { level: 2, name: 'Facturas por cobrar' })).toBeVisible();
+      expect(enrutador.state.location.search).toBe('?origen=aviso');
+      expect(enrutador.state.location.hash).toBe('#lista');
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'Facturas por cobrar' }),
+      ).toBeVisible();
     });
 
     it('un enlace antiguo con filtros del historial abre el historial con esos filtros', async function () {
@@ -283,7 +330,7 @@ describe('PaginaCobros: vistas y submenú', function () {
         await enrutador.navigate(-1);
       });
 
-      expect(enrutador.state.location.pathname).toBe('/cobros/facturas');
+      expect(enrutador.state.location.pathname).toBe('/cobros');
       expect(await screen.findByText('No hay facturas por cobrar')).toBeInTheDocument();
       expect(enlace('Facturas por cobrar')).toHaveAttribute('aria-current', 'page');
     });
@@ -292,7 +339,7 @@ describe('PaginaCobros: vistas y submenú', function () {
       renderizarComo(ENCARGADA, '/cobros/cuadres?desde=2026-11-01');
       await screen.findByText('No hay cuadres con estos filtros');
 
-      expect(enlace('Facturas por cobrar')).toHaveAttribute('href', '/cobros/facturas');
+      expect(enlace('Facturas por cobrar')).toHaveAttribute('href', '/cobros');
       expect(enlace('Historial de cuadres')).toHaveAttribute('href', '/cobros/cuadres');
     });
   });

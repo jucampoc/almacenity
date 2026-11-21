@@ -22,7 +22,7 @@ import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
 import { ContadorPedidos } from '../componentes/pedidos/ContadorPedidos';
 import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
 import { PaginaCategorias } from '../paginas/categorias/PaginaCategorias';
-import { InicioCobros, PaginaCobros } from '../paginas/cobros/PaginaCobros';
+import { PaginaCobros, RedireccionFacturasCobros } from '../paginas/cobros/PaginaCobros';
 import { VISTAS_COBROS } from '../paginas/cobros/vistas';
 import { PaginaEmpaque } from '../paginas/empaque/PaginaEmpaque';
 import { PaginaFactura } from '../paginas/facturas/PaginaFactura';
@@ -69,6 +69,14 @@ export interface Seccion extends RequisitoAcceso {
   Contador?: ComponentType;
   publica?: boolean;
 }
+
+const PERMISOS_SECCION_COBROS: Permiso[] = [
+  'cobros.registrar',
+  'cobros.ver_todos',
+  'pagos.confirmar',
+  'cuadres.registrar',
+  'pagos.resolver_anulados',
+];
 
 export const SECCIONES: Seccion[] = [
   {
@@ -192,16 +200,16 @@ export const SECCIONES: Seccion[] = [
     ruta: '/cobros',
     etiqueta: 'Cobros',
     icono: Wallet,
-    permisos: [
-      'cobros.registrar',
-      'cobros.ver_todos',
-      'pagos.confirmar',
-      'cuadres.registrar',
-      'pagos.resolver_anulados',
-    ],
+    permisos: PERMISOS_SECCION_COBROS,
     paginas: [
-      { elemento: createElement(InicioCobros) },
-      ...VISTAS_COBROS.map(function (definicion) {
+      {
+        permisos: PERMISOS_SECCION_COBROS,
+        elemento: createElement(PaginaCobros, { vista: 'facturas', inicio: true }),
+      },
+      { ruta: 'facturas', elemento: createElement(RedireccionFacturasCobros) },
+      ...VISTAS_COBROS.filter(function (definicion) {
+        return definicion.vista !== 'facturas';
+      }).map(function (definicion) {
         return {
           ruta: definicion.vista,
           permisos: definicion.permisos,
