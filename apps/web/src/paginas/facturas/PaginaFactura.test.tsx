@@ -161,6 +161,174 @@ describe('PaginaFactura', function () {
       expect(texto).toContain('VencimientoNo aplica');
     });
 
+    describe('plan de cuotas', function () {
+      const PLAN = {
+        periodicidad: 'mensual' as const,
+        numeroCuotas: 3,
+        fechaInicio: '2026-11-30',
+        cuotas: [
+          {
+            numero: 1,
+            fecha: '2026-11-30',
+            vencimiento: '2026-12-01T04:59:59.999Z',
+            monto: 21266.66,
+          },
+          {
+            numero: 2,
+            fecha: '2026-12-30',
+            vencimiento: '2026-12-31T04:59:59.999Z',
+            monto: 21266.66,
+          },
+          {
+            numero: 3,
+            fecha: '2027-01-30',
+            vencimiento: '2027-01-31T04:59:59.999Z',
+            monto: 99999.99,
+          },
+        ],
+      };
+
+      function conPlan(cambios: Partial<DetalleFacturaInterna> = {}) {
+        return crearDetalle({
+          plazoDias: 91,
+          fechaVencimiento: '2027-01-31T04:59:59.999Z',
+          planCuotas: PLAN,
+          ...cambios,
+        });
+      }
+
+      function filas() {
+        return within(screen.getByRole('table', { name: 'Cuotas de la factura' }))
+          .getAllByRole('row')
+          .slice(1);
+      }
+
+      beforeEach(function () {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-12-10T15:00:00.000Z'));
+      });
+
+      afterEach(function () {
+        vi.useRealTimers();
+      });
+
+      it('sustituye el plazo por la periodicidad y el número de cuotas', async function () {
+        obtenerSimulado.mockResolvedValue(conPlan());
+
+        renderizarComo(ENCARGADA, '/facturas/8');
+
+        const datos = normalizar(
+          (await screen.findByRole('region', { name: 'Datos de la factura' })).textContent,
+        );
+        expect(datos).toContain('Plan de cuotasMensual · 3 cuotas');
+        expect(datos).not.toContain('Plazo');
+        expect(datos).toContain(
+          `Vencimiento${normalizar(formatearFecha('2027-01-31T04:59:59.999Z'))}`,
+        );
+        expect(normalizar(document.body.textContent)).toContain(
+          'Plan de cuotas: Mensual · 3 cuotas',
+        );
+      });
+
+      it('muestra el calendario del servidor en su orden, con número, vencimiento y monto', async function () {
+        obtenerSimulado.mockResolvedValue(conPlan());
+
+        renderizarComo(ENCARGADA, '/facturas/8');
+
+        await screen.findByRole('region', { name: 'Calendario de cuotas' });
+        expect(
+          filas().map(function (fila) {
+            return within(fila)
+              .getAllByRole('cell')
+              .map(function (celda) {
+                return normalizar(celda.textContent);
+              });
+          }),
+        ).toEqual(
+          PLAN.cuotas.map(function (cuota) {
+            return [
+              String(cuota.numero),
+              normalizar(formatearFecha(cuota.vencimiento)),
+              normalizar(formatearPesos(cuota.monto)),
+            ];
+          }),
+        );
+      });
+
+      it('destaca la primera cuota que aún no vence, con su fecha y monto', async function () {
+        obtenerSimulado.mockResolvedValue(conPlan());
+
+        renderizarComo(ENCARGADA, '/facturas/8');
+
+        const proxima = await screen.findByLabelText('Próxima cuota');
+        const texto = normalizar(proxima.textContent);
+        expect(texto).toContain('Próxima cuota · 2 de 3');
+        expect(texto).toContain(normalizar(formatearPesos(21266.66)));
+        expect(texto).toContain(
+          `Vence el ${normalizar(formatearFecha('2026-12-31T04:59:59.999Z'))}`,
+        );
+        expect(
+          filas().map(function (fila) {
+            return fila.getAttribute('aria-current');
+          }),
+        ).toEqual([null, 'true', null]);
+      });
+
+      it('si todas las cuotas vencieron lo indica sin destacar ninguna', async function () {
+        vi.setSystemTime(new Date('2027-02-01T15:00:00.000Z'));
+        obtenerSimulado.mockResolvedValue(conPlan());
+
+        renderizarComo(ENCARGADA, '/facturas/8');
+
+        expect(await screen.findByText('Todas las cuotas ya vencieron.')).toBeInTheDocument();
+        expect(screen.queryByLabelText('Próxima cuota')).not.toBeInTheDocument();
+        expect(
+          filas().every(function (fila) {
+            return !fila.hasAttribute('aria-current');
+          }),
+        ).toBe(true);
+      });
+
+      it('una factura pagada o anulada muestra el calendario sin próxima cuota', async function () {
+        obtenerSimulado.mockResolvedValue(conPlan({ estado: 'pagada', saldo: 0 }));
+
+        renderizarComo(ENCARGADA, '/facturas/8');
+
+        await screen.findByRole('region', { name: 'Calendario de cuotas' });
+        expect(filas()).toHaveLength(3);
+        expect(
+          filas().every(function (fila) {
+            return !fila.hasAttribute('aria-current');
+          }),
+        ).toBe(true);
+        expect(screen.queryByLabelText('Próxima cuota')).not.toBeInTheDocument();
+        expect(screen.queryByText('Todas las cuotas ya vencieron.')).not.toBeInTheDocument();
+      });
+
+      it('una sola cuota se describe en singular', async function () {
+        obtenerSimulado.mockResolvedValue(
+          conPlan({ planCuotas: { ...PLAN, numeroCuotas: 1, cuotas: [PLAN.cuotas[1]] } }),
+        );
+
+        renderizarComo(ENCARGADA, '/facturas/8');
+
+        const datos = await screen.findByRole('region', { name: 'Datos de la factura' });
+        expect(normalizar(datos.textContent)).toContain('Plan de cuotasMensual · 1 cuota');
+      });
+
+      it('sin plan no muestra calendario y conserva el plazo', async function () {
+        obtenerSimulado.mockResolvedValue(crearDetalle());
+
+        renderizarComo(ENCARGADA, '/facturas/8');
+
+        const datos = await screen.findByRole('region', { name: 'Datos de la factura' });
+        expect(normalizar(datos.textContent)).toContain('Plazo30 días');
+        expect(
+          screen.queryByRole('region', { name: 'Calendario de cuotas' }),
+        ).not.toBeInTheDocument();
+      });
+    });
+
     it('no muestra teléfono, dirección, costos ni datos fiscales', async function () {
       obtenerSimulado.mockResolvedValue(crearDetalle());
 

@@ -1,7 +1,13 @@
-import type { DetalleFacturaInterna, LineaFacturaDetalle } from '@almacenity/tipos';
+import type {
+  CuotaFactura,
+  DetalleFacturaInterna,
+  LineaFacturaDetalle,
+  PeriodicidadCuotas,
+  PlanCuotasConCalendario,
+} from '@almacenity/tipos';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, FileX, Printer } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
 import { clavesVentas, obtenerFactura } from '../../api/ventas';
@@ -45,6 +51,108 @@ function describirPlazo(plazoDias: number | null): string {
   return plazoDias === 1 ? '1 día' : `${plazoDias} días`;
 }
 
+const ETIQUETAS_PERIODICIDAD: Record<PeriodicidadCuotas, string> = {
+  quincenal: 'Quincenal',
+  mensual: 'Mensual',
+};
+
+function describirPlan(plan: PlanCuotasConCalendario): string {
+  const cuotas = plan.numeroCuotas === 1 ? '1 cuota' : `${plan.numeroCuotas} cuotas`;
+  return `${ETIQUETAS_PERIODICIDAD[plan.periodicidad]} · ${cuotas}`;
+}
+
+function describirCondicion(factura: DetalleFacturaInterna): { etiqueta: string; valor: string } {
+  return factura.planCuotas
+    ? { etiqueta: 'Plan de cuotas', valor: describirPlan(factura.planCuotas) }
+    : { etiqueta: 'Plazo', valor: describirPlazo(factura.plazoDias) };
+}
+
+function proximaCuota(cuotas: CuotaFactura[], ahora: number): CuotaFactura | null {
+  return (
+    cuotas.find(function (cuota) {
+      return Date.parse(cuota.vencimiento) >= ahora;
+    }) ?? null
+  );
+}
+
+function instanteActual(): number {
+  return Date.now();
+}
+
+function CalendarioCuotas({ factura }: { factura: DetalleFacturaInterna }) {
+  const [ahora] = useState(instanteActual);
+  const plan = factura.planCuotas;
+  if (!plan) {
+    return null;
+  }
+  const proxima = factura.estado === 'pendiente' ? proximaCuota(plan.cuotas, ahora) : null;
+  return (
+    <section aria-labelledby="titulo-calendario-cuotas" className={`${CLASES_SECCION} @container`}>
+      <h2 id="titulo-calendario-cuotas" className="text-cuerpo-destacado font-semibold text-texto">
+        Calendario de cuotas
+      </h2>
+      <div className="grid gap-4 @3xl:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] @3xl:items-start">
+        {factura.estado === 'pendiente' &&
+          (proxima ? (
+            <div
+              aria-label="Próxima cuota"
+              className="flex flex-col gap-1 rounded-md bg-primario-suave p-4 print:hidden"
+            >
+              <p className="text-cuerpo-pequeno font-semibold text-texto">
+                Próxima cuota · {proxima.numero} de {plan.numeroCuotas}
+              </p>
+              <p className="text-precio font-bold text-texto tabular-nums">
+                {formatearPesos(proxima.monto)}
+              </p>
+              <p className="text-cuerpo text-texto">
+                Vence el {formatearFecha(proxima.vencimiento)}
+              </p>
+            </div>
+          ) : (
+            <p className="rounded-md bg-fondo p-4 text-cuerpo text-texto print:hidden">
+              Todas las cuotas ya vencieron.
+            </p>
+          ))}
+        <div className="max-h-96 overflow-y-auto rounded-md border border-borde print:max-h-none print:overflow-visible print:border-0">
+          <table aria-label="Cuotas de la factura" className="w-full text-cuerpo-pequeno">
+            <thead className="sticky top-0 bg-superficie">
+              <tr className="border-b border-borde text-left text-texto-suave">
+                <th scope="col" className="px-3 py-2 font-semibold">
+                  Cuota
+                </th>
+                <th scope="col" className="px-3 py-2 font-semibold">
+                  Vencimiento
+                </th>
+                <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  Monto
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {plan.cuotas.map(function (cuota) {
+                const esProxima = proxima !== null && cuota.numero === proxima.numero;
+                return (
+                  <tr
+                    key={cuota.numero}
+                    aria-current={esProxima ? 'true' : undefined}
+                    className={`border-b border-borde last:border-0 ${esProxima ? 'bg-primario-suave font-semibold' : ''}`}
+                  >
+                    <td className="px-3 py-2 text-texto tabular-nums">{cuota.numero}</td>
+                    <td className="px-3 py-2 text-texto">{formatearFecha(cuota.vencimiento)}</td>
+                    <td className="px-3 py-2 text-right text-texto tabular-nums">
+                      {formatearPesos(cuota.monto)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return (
     <>
@@ -81,7 +189,9 @@ function EncabezadoImpresion({ factura }: { factura: DetalleFacturaInterna }) {
         </div>
         <div className="flex flex-wrap gap-x-6">
           <span>Forma de pago: {FORMAS_PAGO_ETIQUETA[factura.formaPago]}</span>
-          <span>Plazo: {describirPlazo(factura.plazoDias)}</span>
+          <span>
+            {describirCondicion(factura).etiqueta}: {describirCondicion(factura).valor}
+          </span>
           <span>
             Vencimiento:{' '}
             {factura.fechaVencimiento ? formatearFecha(factura.fechaVencimiento) : 'No aplica'}
@@ -199,12 +309,15 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
           </Dato>
           <Dato etiqueta="Fecha">{formatearFecha(factura.fecha)}</Dato>
           <Dato etiqueta="Forma de pago">{FORMAS_PAGO_ETIQUETA[factura.formaPago]}</Dato>
-          <Dato etiqueta="Plazo">{describirPlazo(factura.plazoDias)}</Dato>
+          <Dato etiqueta={describirCondicion(factura).etiqueta}>
+            {describirCondicion(factura).valor}
+          </Dato>
           <Dato etiqueta="Vencimiento">
             {factura.fechaVencimiento ? formatearFecha(factura.fechaVencimiento) : 'No aplica'}
           </Dato>
         </dl>
       </section>
+      <CalendarioCuotas factura={factura} />
       <section aria-labelledby="titulo-lineas" className={CLASES_SECCION}>
         <h2
           id="titulo-lineas"
@@ -231,8 +344,8 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
         <SeccionCobroFactura numero={factura.numero} />
       )}
       <p className="hidden text-cuerpo-pequeno text-texto print:block">
-        Forma de pago: {FORMAS_PAGO_ETIQUETA[factura.formaPago]} · Plazo:{' '}
-        {describirPlazo(factura.plazoDias)} · Vencimiento:{' '}
+        Forma de pago: {FORMAS_PAGO_ETIQUETA[factura.formaPago]} ·{' '}
+        {describirCondicion(factura).etiqueta}: {describirCondicion(factura).valor} · Vencimiento:{' '}
         {factura.fechaVencimiento ? formatearFecha(factura.fechaVencimiento) : 'No aplica'}
       </p>
     </>
