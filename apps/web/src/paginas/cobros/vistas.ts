@@ -1,6 +1,7 @@
 import type { Permiso } from '@almacenity/tipos';
 
-export type VistaCobros = 'facturas' | 'transferencias' | 'efectivo' | 'cuadres' | 'excepciones';
+export type VistaCobros =
+  'facturas' | 'historial' | 'transferencias' | 'efectivo' | 'cuadres' | 'excepciones';
 
 export interface DefinicionVistaCobros {
   vista: VistaCobros;
@@ -14,6 +15,11 @@ export const VISTAS_COBROS: DefinicionVistaCobros[] = [
   {
     vista: 'facturas',
     etiqueta: 'Facturas por cobrar',
+    permisos: ['cobros.registrar', 'cobros.ver_todos'],
+  },
+  {
+    vista: 'historial',
+    etiqueta: 'Historial de cobros',
     permisos: ['cobros.registrar', 'cobros.ver_todos'],
   },
   { vista: 'transferencias', etiqueta: 'Transferencias pendientes', permisos: ['pagos.confirmar'] },

@@ -1,0 +1,297 @@
+import type {
+  FiltroHistorialCobros,
+  PagoHistorialCobro,
+  PaginaHistorialCobros,
+  PerfilUsuario,
+  UsuarioSesion,
+} from '@almacenity/tipos';
+import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ErrorApi } from '../../api/cliente';
+import {
+  listarCuadres,
+  listarHistorialCobros,
+  listarRepartidoresConCuadres,
+  obtenerEfectivoPendiente,
+  listarEfectivoEnRevision,
+} from '../../api/finanzas';
+import { renderizarComo } from '../../pruebas/catalogo';
+import { formatearFechaHora } from '../../utilidades/fechas';
+
+vi.mock('../../api/finanzas', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/finanzas')>();
+  return {
+    ...original,
+    listarHistorialCobros: vi.fn(),
+    listarCuadres: vi.fn(),
+    listarRepartidoresConCuadres: vi.fn(),
+    obtenerEfectivoPendiente: vi.fn(),
+    listarEfectivoEnRevision: vi.fn(),
+  };
+});
+
+const historialSimulado = vi.mocked(listarHistorialCobros);
+const RUTA = '/cobros/historial';
+const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
+const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
+const SOLO_CUADRES: PerfilUsuario = {
+  id: 6,
+  nombre: 'Empacador',
+  rol: 'empacador',
+  permisos: [...PERMISOS_POR_ROL.empacador, 'cuadres.registrar'],
+};
+
+function crearPago(id: number, cambios: Partial<PagoHistorialCobro> = {}): PagoHistorialCobro {
+  return {
+    id,
+    monto: 12345.67,
+    medio: 'transferencia',
+    fecha: '2026-11-18T16:30:00.000Z',
+    nota: null,
+    estado: 'pendiente',
+    factura: { numero: 31 },
+    pedido: { numero: 57 },
+    cliente: { id: 4, nombre: 'Tienda La Esquina' },
+    recibidoPor: { id: 7, nombre: 'Repartidor Uno' },
+    ...cambios,
+  };
+}
+
+function crearPagina(
+  pagos: PagoHistorialCobro[],
+  pagina = 1,
+  totalPaginas = 1,
+  total = pagos.length,
+): PaginaHistorialCobros {
+  return { pagos, total, pagina, porPagina: 20, totalPaginas };
+}
+
+function normalizar(texto: string | null): string {
+  return (texto ?? '').replace(/\s+/g, ' ').trim();
+}
+
+function campoBusqueda() {
+  return screen.getByLabelText('Buscar por cliente o teléfono');
+}
+
+function tarjetas() {
+  return within(screen.getByRole('list', { name: 'Historial de cobros' })).getAllByRole('listitem');
+}
+
+function filtros(): FiltroHistorialCobros[] {
+  return historialSimulado.mock.calls.map(function ([filtro]) {
+    return filtro ?? {};
+  });
+}
+
+describe('PaginaCobros: historial de cobros', function () {
+  beforeEach(function () {
+    historialSimulado.mockReset();
+    historialSimulado.mockResolvedValue(crearPagina([crearPago(1)]));
+    vi.mocked(listarCuadres).mockReset();
+    vi.mocked(listarCuadres).mockResolvedValue({
+      cuadres: [],
+      total: 0,
+      pagina: 1,
+      porPagina: 20,
+      totalPaginas: 0,
+    });
+    vi.mocked(listarRepartidoresConCuadres).mockReset();
+    vi.mocked(listarRepartidoresConCuadres).mockResolvedValue([]);
+    vi.mocked(obtenerEfectivoPendiente).mockReset();
+    vi.mocked(obtenerEfectivoPendiente).mockResolvedValue({ repartidores: [] });
+    vi.mocked(listarEfectivoEnRevision).mockReset();
+    vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
+  });
+
+  describe('acceso', function () {
+    it('aparece en el submenú, distinto del historial de cuadres, y abre su página', async function () {
+      const usuario = userEvent.setup();
+      const enrutador = renderizarComo(ENCARGADA, '/cobros/cuadres');
+      const submenu = await screen.findByRole('navigation', { name: 'Secciones de cobros' });
+      expect(within(submenu).getByRole('link', { name: 'Historial de cuadres' })).toBeVisible();
+
+      await usuario.click(within(submenu).getByRole('link', { name: 'Historial de cobros' }));
+
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'Historial de cobros' }),
+      ).toBeVisible();
+      expect(enrutador.state.location.pathname).toBe(RUTA);
+      expect(within(submenu).getByRole('link', { name: 'Historial de cobros' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    });
+
+    it('sin cobros.registrar ni cobros.ver_todos no la ofrece ni consulta el historial', async function () {
+      const enrutador = renderizarComo(SOLO_CUADRES, RUTA);
+
+      await waitFor(function () {
+        expect(enrutador.state.location.pathname).toBe('/sin-permiso');
+      });
+      expect(historialSimulado).not.toHaveBeenCalled();
+
+      renderizarComo(SOLO_CUADRES, '/cobros/cuadres');
+      const submenu = await screen.findByRole('navigation', { name: 'Secciones de cobros' });
+      expect(
+        within(submenu).queryByRole('link', { name: 'Historial de cobros' }),
+      ).not.toBeInTheDocument();
+      expect(historialSimulado).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('contenido', function () {
+    it('muestra cada pago con los datos y el estado que devuelve el servidor', async function () {
+      historialSimulado.mockResolvedValue(
+        crearPagina([
+          crearPago(3, { nota: 'Consignó desde Bancolombia' }),
+          crearPago(2, {
+            monto: 20000,
+            medio: 'efectivo',
+            estado: 'cuadrado',
+            fecha: '2026-11-17T14:00:00.000Z',
+            factura: { numero: 30 },
+            pedido: { numero: 56 },
+            cliente: { id: 5, nombre: 'Panadería Sol' },
+            recibidoPor: { id: 8, nombre: 'Repartidor Dos' },
+          }),
+          crearPago(1, { monto: 500.5, estado: 'confirmado' }),
+        ]),
+      );
+      renderizarComo(DISTRIBUIDOR, RUTA);
+
+      await screen.findByRole('list', { name: 'Historial de cobros' });
+
+      const [pendiente, cuadrado, confirmado] = tarjetas();
+      expect(normalizar(pendiente.textContent)).toBe(
+        normalizar(
+          `$ 12.345,67PendienteTransferencia · ${formatearFechaHora('2026-11-18T16:30:00.000Z')}Tienda La EsquinaFactura #31 · Pedido #57Consignó desde BancolombiaRecibido por Repartidor Uno`,
+        ),
+      );
+      expect(normalizar(cuadrado.textContent)).toBe(
+        normalizar(
+          `$ 20.000CuadradoEfectivo · ${formatearFechaHora('2026-11-17T14:00:00.000Z')}Panadería SolFactura #30 · Pedido #56Recibido por Repartidor Dos`,
+        ),
+      );
+      expect(confirmado).toHaveTextContent('Confirmado');
+      expect(pendiente).not.toHaveTextContent('Confirmado');
+      expect(screen.getByText('3 cobros registrados')).toBeInTheDocument();
+      expect(
+        within(screen.getByRole('list', { name: 'Historial de cobros' })).queryAllByRole('button'),
+      ).toEqual([]);
+    });
+  });
+
+  describe('búsqueda y paginación', function () {
+    it('pide 20 por página, filtra en el servidor, vuelve a la primera página y conserva la búsqueda al cargar más', async function () {
+      const usuario = userEvent.setup();
+      historialSimulado.mockImplementation(function (filtro) {
+        if (filtro?.busqueda === 'sol') {
+          return Promise.resolve(
+            crearPagina(
+              [
+                crearPago(filtro.pagina === 2 ? 20 : 21, {
+                  cliente: { id: 5, nombre: 'Panadería Sol' },
+                }),
+              ],
+              filtro.pagina ?? 1,
+              2,
+              2,
+            ),
+          );
+        }
+        return Promise.resolve(
+          crearPagina([crearPago(filtro?.pagina === 2 ? 2 : 1)], filtro?.pagina ?? 1, 2, 2),
+        );
+      });
+      renderizarComo(DISTRIBUIDOR, RUTA);
+      await screen.findByRole('list', { name: 'Historial de cobros' });
+      expect(filtros()).toEqual([{ pagina: 1, porPagina: 20 }]);
+      await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+      await waitFor(function () {
+        expect(tarjetas()).toHaveLength(2);
+      });
+
+      await usuario.click(campoBusqueda());
+      await usuario.paste('  sol  ');
+
+      await waitFor(function () {
+        expect(filtros().at(-1)).toEqual({ pagina: 1, porPagina: 20, busqueda: 'sol' });
+      });
+      await waitFor(function () {
+        expect(tarjetas()).toHaveLength(1);
+      });
+      expect(tarjetas()[0]).toHaveTextContent('Panadería Sol');
+
+      await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+
+      await waitFor(function () {
+        expect(tarjetas()).toHaveLength(2);
+      });
+      expect(filtros().at(-1)).toEqual({ pagina: 2, porPagina: 20, busqueda: 'sol' });
+      expect(campoBusqueda()).toHaveValue('  sol  ');
+      expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
+
+      await usuario.clear(campoBusqueda());
+
+      await waitFor(function () {
+        expect(filtros().at(-1)).toEqual({ pagina: 1, porPagina: 20 });
+      });
+      await waitFor(function () {
+        expect(tarjetas()).toHaveLength(1);
+      });
+    });
+
+    it('el campo de búsqueda limita a 100 caracteres y el botón de más páginas tiene 48 px', async function () {
+      historialSimulado.mockResolvedValue(crearPagina([crearPago(1)], 1, 2, 2));
+      renderizarComo(DISTRIBUIDOR, RUTA);
+      await screen.findByRole('list', { name: 'Historial de cobros' });
+
+      expect(campoBusqueda()).toHaveAttribute('maxLength', '100');
+      expect(campoBusqueda().className).toContain('min-h-12');
+      expect(screen.getByRole('button', { name: 'Cargar más' }).className).toContain('min-h-12');
+    });
+  });
+
+  describe('estados', function () {
+    it('anuncia la carga y, si falla, permite reintentar', async function () {
+      const usuario = userEvent.setup();
+      let rechazar: (error: unknown) => void = function () {};
+      historialSimulado
+        .mockReturnValueOnce(
+          new Promise(function (_resolver, rechazo) {
+            rechazar = rechazo;
+          }),
+        )
+        .mockResolvedValueOnce(crearPagina([crearPago(1)]));
+      renderizarComo(DISTRIBUIDOR, RUTA);
+
+      expect(await screen.findByText('Cargando historial de cobros…')).toBeInTheDocument();
+      rechazar(new ErrorApi(500, ['Falló el historial']));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Falló el historial');
+      await usuario.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+      expect(await screen.findByRole('list', { name: 'Historial de cobros' })).toBeInTheDocument();
+      expect(historialSimulado).toHaveBeenCalledTimes(2);
+    });
+
+    it('distingue la lista vacía de una búsqueda sin resultados y permite limpiarla', async function () {
+      const usuario = userEvent.setup();
+      historialSimulado.mockResolvedValue(crearPagina([], 1, 0));
+      renderizarComo(DISTRIBUIDOR, RUTA);
+
+      expect(await screen.findByText('Aún no hay cobros registrados')).toBeInTheDocument();
+
+      await usuario.click(campoBusqueda());
+      await usuario.paste('nadie');
+
+      expect(await screen.findByText('Ningún cobro coincide con “nadie”')).toBeInTheDocument();
+      await usuario.click(screen.getByRole('button', { name: 'Limpiar búsqueda' }));
+
+      expect(campoBusqueda()).toHaveValue('');
+      expect(await screen.findByText('Aún no hay cobros registrados')).toBeInTheDocument();
+    });
+  });
+});

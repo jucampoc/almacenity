@@ -15,6 +15,7 @@ import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { BandejaEfectivo } from './BandejaEfectivo';
 import { BandejaExcepcionesPago } from './BandejaExcepcionesPago';
 import { BandejaFacturasPorCobrar } from './BandejaFacturasPorCobrar';
+import { BandejaHistorialCobros } from './BandejaHistorialCobros';
 import { BandejaHistorialCuadres } from './BandejaHistorialCuadres';
 import { BandejaPagosEnRevision } from './BandejaPagosEnRevision';
 import { BandejaTransferencias } from './BandejaTransferencias';
@@ -104,6 +105,7 @@ function VistaEfectivo() {
 
 const CONTENIDO: Record<VistaCobros, () => React.JSX.Element> = {
   facturas: VistaFacturas,
+  historial: BandejaHistorialCobros,
   transferencias: VistaTransferencias,
   efectivo: VistaEfectivo,
   cuadres: BandejaHistorialCuadres,

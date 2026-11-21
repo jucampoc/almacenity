@@ -12,6 +12,17 @@ const VARIANTES_ESTADO: Record<EstadoPagoRegistrado, VarianteEtiqueta> = {
   cuadrado: 'exito',
 };
 
+export function EtiquetaEstadoPago({ estado }: { estado: EstadoPagoRegistrado }) {
+  return (
+    <Etiqueta
+      variante={VARIANTES_ESTADO[estado]}
+      icono={estado === 'pendiente' ? Clock : CircleCheck}
+    >
+      {ETIQUETAS_ESTADO_PAGO[estado]}
+    </Etiqueta>
+  );
+}
+
 export function HistorialPagos({ pagos }: { pagos: PagoDeCobro[] }) {
   if (pagos.length === 0) {
     return <EstadoVacio mensaje="Esta factura aún no tiene pagos registrados" />;
@@ -29,12 +40,7 @@ export function HistorialPagos({ pagos }: { pagos: PagoDeCobro[] }) {
               <span className="text-cuerpo-destacado font-semibold text-texto tabular-nums">
                 {formatearPesos(pago.monto)}
               </span>
-              <Etiqueta
-                variante={VARIANTES_ESTADO[pago.estado]}
-                icono={pago.estado === 'pendiente' ? Clock : CircleCheck}
-              >
-                {ETIQUETAS_ESTADO_PAGO[pago.estado]}
-              </Etiqueta>
+              <EtiquetaEstadoPago estado={pago.estado} />
             </div>
             <p className="text-cuerpo-pequeno text-texto-suave">
               {ETIQUETAS_MEDIO[pago.medio]} · {formatearFechaHora(pago.fecha)}

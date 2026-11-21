@@ -40,6 +40,7 @@ const excepciones = vi.mocked(listarExcepcionesPago);
 
 const TODAS = [
   'Facturas por cobrar',
+  'Historial de cobros',
   'Transferencias pendientes',
   'Efectivo pendiente de cuadre',
   'Historial de cuadres',
@@ -139,6 +140,7 @@ describe('PaginaCobros: vistas y submenú', function () {
       ['la encargada', ENCARGADA, TODAS],
       ['el dueño', DUENO, TODAS],
       ['el desarrollador', DESARROLLADOR, TODAS],
+      ['el distribuidor', DISTRIBUIDOR, ['Facturas por cobrar', 'Historial de cobros']],
       [
         'con solo cuadres.registrar',
         SOLO_CUADRES,
@@ -153,7 +155,6 @@ describe('PaginaCobros: vistas y submenú', function () {
     });
 
     it.each([
-      ['el distribuidor', DISTRIBUIDOR, '/cobros', 'facturas'],
       ['con solo pagos.confirmar', SOLO_CONFIRMA, '/cobros/transferencias', 'transferencias'],
     ] as const)(
       '%s, con una sola vista, entra a ella sin submenú y solo la consulta',
