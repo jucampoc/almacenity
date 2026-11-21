@@ -305,20 +305,28 @@ describe('PaginaCobros: marcar una excepción como no recibida', function () {
     });
 
     it('con la fecha por defecto envía el instante actual, nunca anterior a la apertura', async function () {
-      const usuario = await abrirDetalle();
-      const antes = Date.now();
-      await llegarAConfirmacion(usuario);
+      const ahora = new Date(Math.floor(Date.now() / 60_000) * 60_000 + 20_000);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(ahora);
+      try {
+        const usuario = await abrirDetalle();
+        const antes = Date.now();
+        await llegarAConfirmacion(usuario);
 
-      await usuario.click(
-        within(formulario()).getByRole('button', { name: 'Sí, marcar como no recibida' }),
-      );
+        await usuario.click(
+          within(formulario()).getByRole('button', { name: 'Sí, marcar como no recibida' }),
+        );
 
-      await waitFor(function () {
-        expect(accionSimulada).toHaveBeenCalledTimes(1);
-      });
-      const instante = Date.parse(enviada().fechaHecho);
-      expect(instante).toBeGreaterThanOrEqual(antes);
-      expect(instante).toBeLessThanOrEqual(Date.now());
+        await waitFor(function () {
+          expect(accionSimulada).toHaveBeenCalledTimes(1);
+        });
+        const instante = Date.parse(enviada().fechaHecho);
+        expect(instante).toBe(ahora.getTime());
+        expect(instante).toBeGreaterThanOrEqual(antes);
+        expect(instante).toBeLessThanOrEqual(Date.now());
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('un doble clic no envía dos veces', async function () {
