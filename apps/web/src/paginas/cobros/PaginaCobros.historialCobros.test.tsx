@@ -407,4 +407,159 @@ describe('PaginaCobros: historial de cobros', function () {
       expect(tarjetas()[0]).toHaveTextContent('Confirmado');
     });
   });
+
+  describe('filtro de transferencias pendientes', function () {
+    function opcion(nombre: 'Todos los cobros' | 'Transferencias pendientes') {
+      return within(screen.getByRole('group', { name: 'Mostrar' })).getByRole('radio', {
+        name: nombre,
+      });
+    }
+
+    function responderSegunFiltro() {
+      historialSimulado.mockImplementation(function (filtro) {
+        const pendientes = filtro?.medio === 'transferencia' && filtro.estado === 'pendiente';
+        const base = pendientes ? 100 : 1;
+        const pagina = filtro?.pagina ?? 1;
+        return Promise.resolve(
+          crearPagina(
+            [
+              crearPago(base + pagina, {
+                medio: 'transferencia',
+                estado: pendientes ? 'pendiente' : 'confirmado',
+              }),
+            ],
+            pagina,
+            2,
+            2,
+          ),
+        );
+      });
+    }
+
+    it('empieza en Todos los cobros y Transferencias pendientes consulta medio y estado en el servidor', async function () {
+      const usuario = userEvent.setup();
+      responderSegunFiltro();
+      renderizarComo(DISTRIBUIDOR, RUTA);
+      await screen.findByRole('list', { name: 'Historial de cobros' });
+      expect(opcion('Todos los cobros')).toBeChecked();
+      expect(opcion('Todos los cobros').closest('label')?.className).toContain('min-h-12');
+      expect(filtros()).toEqual([{ pagina: 1, porPagina: 20 }]);
+
+      await usuario.click(opcion('Transferencias pendientes'));
+
+      await waitFor(function () {
+        expect(filtros().at(-1)).toEqual({
+          pagina: 1,
+          porPagina: 20,
+          medio: 'transferencia',
+          estado: 'pendiente',
+        });
+      });
+      expect(opcion('Transferencias pendientes')).toBeChecked();
+      expect(await screen.findByText('2 transferencias pendientes')).toBeInTheDocument();
+      expect(tarjetas()).toHaveLength(1);
+      expect(tarjetas()[0]).toHaveTextContent('Pendiente');
+    });
+
+    it('al cambiar el filtro vuelve a la primera página, conserva la búsqueda y la mantiene al cargar más', async function () {
+      const usuario = userEvent.setup();
+      responderSegunFiltro();
+      renderizarComo(DISTRIBUIDOR, RUTA);
+      await screen.findByRole('list', { name: 'Historial de cobros' });
+      await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+      await waitFor(function () {
+        expect(tarjetas()).toHaveLength(2);
+      });
+      await usuario.click(campoBusqueda());
+      await usuario.paste(' sol ');
+      await waitFor(function () {
+        expect(filtros().at(-1)).toEqual({ pagina: 1, porPagina: 20, busqueda: 'sol' });
+      });
+
+      await usuario.click(opcion('Transferencias pendientes'));
+
+      await waitFor(function () {
+        expect(filtros().at(-1)).toEqual({
+          pagina: 1,
+          porPagina: 20,
+          busqueda: 'sol',
+          medio: 'transferencia',
+          estado: 'pendiente',
+        });
+      });
+      await waitFor(function () {
+        expect(tarjetas()).toHaveLength(1);
+      });
+      expect(campoBusqueda()).toHaveValue(' sol ');
+
+      await usuario.click(screen.getByRole('button', { name: 'Cargar más' }));
+
+      await waitFor(function () {
+        expect(tarjetas()).toHaveLength(2);
+      });
+      expect(filtros().at(-1)).toEqual({
+        pagina: 2,
+        porPagina: 20,
+        busqueda: 'sol',
+        medio: 'transferencia',
+        estado: 'pendiente',
+      });
+
+      await usuario.click(opcion('Todos los cobros'));
+
+      await waitFor(function () {
+        expect(filtros().at(-1)).toEqual({ pagina: 1, porPagina: 20, busqueda: 'sol' });
+      });
+      await waitFor(function () {
+        expect(tarjetas()).toHaveLength(1);
+      });
+    });
+
+    it('los estados vacíos corresponden al filtro elegido', async function () {
+      const usuario = userEvent.setup();
+      historialSimulado.mockResolvedValue(crearPagina([], 1, 0));
+      renderizarComo(DISTRIBUIDOR, RUTA);
+      await screen.findByText('Aún no hay cobros registrados');
+
+      await usuario.click(opcion('Transferencias pendientes'));
+
+      expect(await screen.findByText('No hay transferencias pendientes')).toBeInTheDocument();
+      await usuario.click(campoBusqueda());
+      await usuario.paste('nadie');
+      expect(
+        await screen.findByText('Ninguna transferencia pendiente coincide con “nadie”'),
+      ).toBeInTheDocument();
+    });
+
+    it.each([
+      ['con pagos.confirmar', ENCARGADA, [['Confirmar transferencia']]],
+      ['sin pagos.confirmar', DISTRIBUIDOR, [[]]],
+    ] as const)(
+      '%s, la acción de confirmar sigue sus reglas en el filtro',
+      async function (_caso, usuario, esperadas) {
+        const eventos = userEvent.setup();
+        historialSimulado.mockResolvedValue(
+          crearPagina([crearPago(9, { medio: 'transferencia', estado: 'pendiente' })]),
+        );
+        renderizarComo(usuario, RUTA);
+        await screen.findByRole('list', { name: 'Historial de cobros' });
+
+        await eventos.click(opcion('Transferencias pendientes'));
+        await waitFor(function () {
+          expect(filtros().at(-1)).toMatchObject({ medio: 'transferencia', estado: 'pendiente' });
+        });
+        await screen.findByRole('list', { name: 'Historial de cobros' });
+
+        expect(
+          tarjetas().map(function (tarjeta) {
+            return within(tarjeta)
+              .queryAllByRole('button')
+              .map(function (boton) {
+                return boton.textContent;
+              });
+          }),
+        ).toEqual(esperadas);
+      },
+    );
+  });
 });

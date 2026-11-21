@@ -1,6 +1,10 @@
-import type { PagoHistorialCobro, RespuestaConfirmarTransferencia } from '@almacenity/tipos';
+import type {
+  FiltroHistorialCobros,
+  PagoHistorialCobro,
+  RespuestaConfirmarTransferencia,
+} from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { clavesFinanzas, listarHistorialCobros } from '../../api/finanzas';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
@@ -23,8 +27,44 @@ const POR_PAGINA = 20;
 const ESPERA_BUSQUEDA_MS = 300;
 const MAXIMO_BUSQUEDA = 100;
 
-function describirTotal(total: number): string {
-  return total === 1 ? '1 cobro registrado' : `${total} cobros registrados`;
+type VistaHistorial = 'todos' | 'transferencias';
+
+interface DefinicionVistaHistorial {
+  id: VistaHistorial;
+  etiqueta: string;
+  filtro: Pick<FiltroHistorialCobros, 'medio' | 'estado'>;
+  cargando: string;
+  vacio: string;
+  sinCoincidencias: string;
+  singular: string;
+  plural: string;
+}
+
+const VISTAS_HISTORIAL: Record<VistaHistorial, DefinicionVistaHistorial> = {
+  todos: {
+    id: 'todos',
+    etiqueta: 'Todos los cobros',
+    filtro: {},
+    cargando: 'Cargando historial de cobros…',
+    vacio: 'Aún no hay cobros registrados',
+    sinCoincidencias: 'Ningún cobro coincide con',
+    singular: 'cobro registrado',
+    plural: 'cobros registrados',
+  },
+  transferencias: {
+    id: 'transferencias',
+    etiqueta: 'Transferencias pendientes',
+    filtro: { medio: 'transferencia', estado: 'pendiente' },
+    cargando: 'Cargando transferencias pendientes…',
+    vacio: 'No hay transferencias pendientes',
+    sinCoincidencias: 'Ninguna transferencia pendiente coincide con',
+    singular: 'transferencia pendiente',
+    plural: 'transferencias pendientes',
+  },
+};
+
+function describirTotal(total: number, vista: DefinicionVistaHistorial): string {
+  return `${total} ${total === 1 ? vista.singular : vista.plural}`;
 }
 
 interface PropiedadesTarjetaPago {
@@ -72,16 +112,17 @@ export function BandejaHistorialCobros() {
   const [texto, asignarTexto] = useState('');
   const [exito, asignarExito] = useState('');
   const puedeConfirmar = useTienePermiso('pagos.confirmar');
+  const [vistaElegida, asignarVistaElegida] = useState<VistaHistorial>('todos');
+  const vista = VISTAS_HISTORIAL[vistaElegida];
   const busqueda = useValorDiferido(texto.trim(), ESPERA_BUSQUEDA_MS);
-  const busquedaAnterior = useRef(busqueda);
+  const filtroConsulta: FiltroHistorialCobros = busqueda
+    ? { busqueda, ...vista.filtro }
+    : { ...vista.filtro };
+  const claveConsulta = clavesFinanzas.listaHistorialCobros(filtroConsulta);
   const consulta = useInfiniteQuery({
-    queryKey: clavesFinanzas.listaHistorialCobros({ busqueda }),
+    queryKey: claveConsulta,
     queryFn: function ({ pageParam }) {
-      return listarHistorialCobros(
-        busqueda
-          ? { pagina: pageParam, porPagina: POR_PAGINA, busqueda }
-          : { pagina: pageParam, porPagina: POR_PAGINA },
-      );
+      return listarHistorialCobros({ pagina: pageParam, porPagina: POR_PAGINA, ...filtroConsulta });
     },
     initialPageParam: 1,
     getNextPageParam: function (ultima) {
@@ -89,18 +130,17 @@ export function BandejaHistorialCobros() {
     },
   });
 
+  const firmaConsulta = JSON.stringify(claveConsulta);
   useEffect(
     function () {
-      const anterior = busquedaAnterior.current;
-      if (anterior !== busqueda) {
-        busquedaAnterior.current = busqueda;
-        clienteConsultas.removeQueries({
-          queryKey: clavesFinanzas.listaHistorialCobros({ busqueda: anterior }),
-          exact: true,
-        });
-      }
+      clienteConsultas.removeQueries({
+        queryKey: clavesFinanzas.historialCobros,
+        predicate: function (registro) {
+          return JSON.stringify(registro.queryKey) !== firmaConsulta;
+        },
+      });
     },
-    [busqueda, clienteConsultas],
+    [firmaConsulta, clienteConsultas],
   );
 
   function alConfirmar(respuesta: RespuestaConfirmarTransferencia) {
@@ -117,7 +157,7 @@ export function BandejaHistorialCobros() {
   if (consulta.isPending) {
     contenido = (
       <p role="status" className="py-8 text-center text-cuerpo text-texto-suave">
-        Cargando historial de cobros…
+        {vista.cargando}
       </p>
     );
   } else if (consulta.isError && pagos.length === 0) {
@@ -132,7 +172,7 @@ export function BandejaHistorialCobros() {
   } else if (pagos.length === 0 && busqueda) {
     contenido = (
       <EstadoVacio
-        mensaje={`Ningún cobro coincide con “${busqueda}”`}
+        mensaje={`${vista.sinCoincidencias} “${busqueda}”`}
         accion={
           <button
             type="button"
@@ -147,11 +187,13 @@ export function BandejaHistorialCobros() {
       />
     );
   } else if (pagos.length === 0) {
-    contenido = <EstadoVacio mensaje="Aún no hay cobros registrados" />;
+    contenido = <EstadoVacio mensaje={vista.vacio} />;
   } else {
     contenido = (
       <>
-        <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          {describirTotal(paginas[0].total, vista)}
+        </p>
         <ul
           aria-label="Historial de cobros"
           className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3"
@@ -223,6 +265,31 @@ export function BandejaHistorialCobros() {
           />
         </div>
       </div>
+      <fieldset className="flex min-w-0 flex-col gap-1">
+        <legend className={CLASES_ETIQUETA}>Mostrar</legend>
+        <div className="grid grid-cols-2 gap-2 @3xl:inline-grid @3xl:w-auto @3xl:grid-cols-[auto_auto]">
+          {Object.values(VISTAS_HISTORIAL).map(function (opcion) {
+            return (
+              <label
+                key={opcion.id}
+                className="flex min-h-12 items-center gap-3 rounded-md border border-borde px-3 text-cuerpo text-texto has-checked:border-primario has-checked:bg-primario-suave"
+              >
+                <input
+                  type="radio"
+                  name="vista-historial-cobros"
+                  value={opcion.id}
+                  checked={vistaElegida === opcion.id}
+                  onChange={function () {
+                    asignarVistaElegida(opcion.id);
+                  }}
+                  className="h-5 w-5 shrink-0"
+                />
+                {opcion.etiqueta}
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
       {exito && <AvisoExito mensaje={exito} />}
       {contenido}
     </section>
