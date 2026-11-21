@@ -152,6 +152,8 @@ describe('PaginaCobros: facturas completadas', function () {
 
     await screen.findByRole('listitem', { name: 'Factura #12' });
     expect(campoBusqueda()).toHaveValue('  sol  ');
+    expect(screen.getAllByLabelText('Buscar por cliente o teléfono')).toHaveLength(1);
+    expect(screen.getByRole('tabpanel', { name: 'Completadas' })).toContainElement(campoBusqueda());
     expect(completadasSimulado).toHaveBeenCalledWith({ pagina: 1, busqueda: 'sol' });
     expect(screen.getByText('2 facturas completadas')).toBeInTheDocument();
 
@@ -265,6 +267,7 @@ describe('PaginaCobros: facturas completadas', function () {
 
       expect(await screen.findByText('Cargando facturas completadas…')).toBeInTheDocument();
       expect(screen.queryByLabelText('Resumen de facturas completadas')).not.toBeInTheDocument();
+      expect(campoBusqueda()).toHaveValue('sol');
       resolver(conResumen([completada(12, 'Panadería Sol')], 1, 50000.5));
 
       await waitFor(function () {

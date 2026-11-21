@@ -21,7 +21,7 @@ import { useValorDiferido } from '../../utilidades/useValorDiferido';
 import { anchoBarraPagada, formatearPorcentajePagado, porcentajePagado } from './avancePago';
 import { DialogoCobroFactura } from './DialogoCobroFactura';
 import { ListaFacturasCompletadas } from './ListaFacturasCompletadas';
-import { ResumenFacturasPorCobrar } from './ResumenFacturasPorCobrar';
+import { AreaResumen, ResumenFacturasPorCobrar } from './ResumenFacturasPorCobrar';
 import { mensajeCobroRegistrado } from './textos';
 
 const ESPERA_BUSQUEDA_MS = 300;
@@ -237,6 +237,25 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
     asignarTexto('');
   }
 
+  const buscador = (
+    <div className="flex h-full min-w-0 flex-col justify-center gap-1 rounded-lg border border-borde bg-superficie p-4">
+      <label htmlFor="busqueda-facturas-por-cobrar" className={CLASES_ETIQUETA}>
+        Buscar por cliente o teléfono
+      </label>
+      <input
+        id="busqueda-facturas-por-cobrar"
+        type="search"
+        autoComplete="off"
+        maxLength={MAXIMO_BUSQUEDA}
+        value={texto}
+        onChange={function (evento) {
+          asignarTexto(evento.target.value);
+        }}
+        className={`${CLASES_CONTROL} w-full`}
+      />
+    </div>
+  );
+
   function alRegistrar(respuesta: RespuestaRegistrarPago) {
     const numero = respuesta.factura.numero;
     asignarExito(mensajeCobroRegistrado(respuesta));
@@ -335,27 +354,9 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
       aria-labelledby="titulo-facturas-por-cobrar"
       className="@container flex min-w-0 flex-col gap-4"
     >
-      <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-end @3xl:justify-between">
-        <h2 id="titulo-facturas-por-cobrar" className="text-subtitulo font-semibold text-texto">
-          Facturas por cobrar
-        </h2>
-        <div className="flex flex-col gap-1 @3xl:w-96">
-          <label htmlFor="busqueda-facturas-por-cobrar" className={CLASES_ETIQUETA}>
-            Buscar por cliente o teléfono
-          </label>
-          <input
-            id="busqueda-facturas-por-cobrar"
-            type="search"
-            autoComplete="off"
-            maxLength={MAXIMO_BUSQUEDA}
-            value={texto}
-            onChange={function (evento) {
-              asignarTexto(evento.target.value);
-            }}
-            className={`${CLASES_CONTROL} w-full`}
-          />
-        </div>
-      </div>
+      <h2 id="titulo-facturas-por-cobrar" className="text-subtitulo font-semibold text-texto">
+        Facturas por cobrar
+      </h2>
       {soloConsulta && (
         <p className="text-cuerpo-pequeno text-texto-suave">
           Facturas de pedidos entregados por todos los repartidores.
@@ -408,13 +409,22 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
       >
         {pestana === 'pendientes' ? (
           <>
-            {!consulta.isPending && ultimaPagina && (
-              <ResumenFacturasPorCobrar pagina={ultimaPagina} />
-            )}
+            <AreaResumen
+              metricas={
+                !consulta.isPending && ultimaPagina ? (
+                  <ResumenFacturasPorCobrar pagina={ultimaPagina} />
+                ) : null
+              }
+              buscador={buscador}
+            />
             {contenido}
           </>
         ) : (
-          <ListaFacturasCompletadas busqueda={busqueda} alLimpiarBusqueda={limpiarBusqueda} />
+          <ListaFacturasCompletadas
+            busqueda={busqueda}
+            alLimpiarBusqueda={limpiarBusqueda}
+            buscador={buscador}
+          />
         )}
       </div>
     </section>

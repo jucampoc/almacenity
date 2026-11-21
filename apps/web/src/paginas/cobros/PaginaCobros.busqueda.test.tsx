@@ -155,14 +155,14 @@ describe('PaginaCobros: búsqueda de facturas por cobrar', function () {
 
   it('busca por cliente en el servidor con una sola petición y muestra el resumen filtrado', async function () {
     const usuario = await abrir();
-    expect(metricas()).toEqual(['3', '$ 240.000', '6 días']);
+    expect(metricas()).toEqual(['3', '$ 240.000']);
 
     await escribir(usuario, 'esquina');
 
     await esperarTotal('2');
     expect(facturasVisibles()).toEqual(['Factura #1']);
     expect(llamadas()).toEqual([{ pagina: 1 }, { pagina: 1, busqueda: 'esquina' }]);
-    expect(metricas()).toEqual(['2', '$ 160.000,5', '2,5 días']);
+    expect(metricas()).toEqual(['2', '$ 160.000,5']);
   });
 
   it('espera a que se deje de escribir: varias pulsaciones seguidas hacen una sola petición', async function () {
@@ -188,7 +188,7 @@ describe('PaginaCobros: búsqueda de facturas por cobrar', function () {
 
     await esperarFacturas(['Factura #2']);
     expect(llamadas()).toEqual([{ pagina: 1 }, { pagina: 1, busqueda: '300 000' }]);
-    expect(metricas()).toEqual(['1', '$ 80.000', '1 día']);
+    expect(metricas()).toEqual(['1', '$ 80.000']);
   });
 
   it('escribir solo espacios no filtra ni hace otra petición', async function () {
@@ -211,7 +211,7 @@ describe('PaginaCobros: búsqueda de facturas por cobrar', function () {
     await usuario.clear(campo());
 
     await waitFor(function () {
-      expect(metricas()).toEqual(['3', '$ 240.000', '6 días']);
+      expect(metricas()).toEqual(['3', '$ 240.000']);
     });
     expect(facturasVisibles()).toEqual(['Factura #1']);
     expect(llamadas().at(-1)).toEqual({ pagina: 1 });
@@ -244,7 +244,7 @@ describe('PaginaCobros: búsqueda de facturas por cobrar', function () {
     await esperarFacturas(['Factura #1', 'Factura #3']);
     expect(llamadas().at(-1)).toEqual({ pagina: 2, busqueda: 'esquina' });
     expect(campo()).toHaveValue('esquina');
-    expect(metricas()).toEqual(['2', '$ 160.000,5', '2,5 días']);
+    expect(metricas()).toEqual(['2', '$ 160.000,5']);
     expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
   });
 
@@ -257,7 +257,7 @@ describe('PaginaCobros: búsqueda de facturas por cobrar', function () {
       await screen.findByText('Ninguna factura por cobrar coincide con “nadie”'),
     ).toBeInTheDocument();
     expect(facturasVisibles()).toEqual([]);
-    expect(metricas()).toEqual(['0', '$ 0', 'Sin datos suficientes']);
+    expect(metricas()).toEqual(['0', '$ 0']);
     expect(screen.queryByText('No tienes facturas por cobrar')).not.toBeInTheDocument();
 
     await usuario.click(screen.getByRole('button', { name: 'Limpiar búsqueda' }));

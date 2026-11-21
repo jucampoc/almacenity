@@ -1,12 +1,13 @@
 import type { FacturaCompletada } from '@almacenity/tipos';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { clavesFinanzas, listarFacturasCompletadas } from '../../api/finanzas';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
-import { ResumenFacturasCompletadas } from './ResumenFacturasPorCobrar';
+import { AreaResumen, ResumenFacturasCompletadas } from './ResumenFacturasPorCobrar';
 
 function describirTotal(total: number): string {
   return total === 1 ? '1 factura completada' : `${total} facturas completadas`;
@@ -47,11 +48,13 @@ function TarjetaCompletada({ factura }: { factura: FacturaCompletada }) {
 interface PropiedadesListaFacturasCompletadas {
   busqueda: string;
   alLimpiarBusqueda: () => void;
+  buscador: ReactNode;
 }
 
 export function ListaFacturasCompletadas({
   busqueda,
   alLimpiarBusqueda,
+  buscador,
 }: PropiedadesListaFacturasCompletadas) {
   const consulta = useInfiniteQuery({
     queryKey: clavesFinanzas.listaFacturasCompletadas({ busqueda }),
@@ -71,15 +74,15 @@ export function ListaFacturasCompletadas({
     return pagina.facturas;
   });
 
+  let contenido;
   if (consulta.isPending) {
-    return (
+    contenido = (
       <p role="status" className="py-8 text-center text-cuerpo text-texto-suave">
         Cargando facturas completadas…
       </p>
     );
-  }
-  if (consulta.isError && facturas.length === 0) {
-    return (
+  } else if (consulta.isError && facturas.length === 0) {
+    contenido = (
       <MensajeError
         error={consulta.error}
         alReintentar={function () {
@@ -87,60 +90,68 @@ export function ListaFacturasCompletadas({
         }}
       />
     );
-  }
-  const resumen = <ResumenFacturasCompletadas pagina={paginas[paginas.length - 1]} />;
-  if (facturas.length === 0) {
-    return (
-      <div className="flex flex-col gap-3">
-        {resumen}
-        {busqueda ? (
-          <EstadoVacio
-            mensaje={`Ninguna factura completada coincide con “${busqueda}”`}
-            accion={
-              <button type="button" onClick={alLimpiarBusqueda} className={CLASES_BOTON_SECUNDARIO}>
-                Limpiar búsqueda
-              </button>
-            }
-          />
-        ) : (
-          <EstadoVacio mensaje="Aún no hay facturas completadas" />
-        )}
-      </div>
+  } else if (facturas.length === 0 && busqueda) {
+    contenido = (
+      <EstadoVacio
+        mensaje={`Ninguna factura completada coincide con “${busqueda}”`}
+        accion={
+          <button type="button" onClick={alLimpiarBusqueda} className={CLASES_BOTON_SECUNDARIO}>
+            Limpiar búsqueda
+          </button>
+        }
+      />
     );
-  }
-  return (
-    <div className="flex flex-col gap-3">
-      {resumen}
-      <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
-      <ul
-        aria-label="Facturas completadas"
-        className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3"
-      >
-        {facturas.map(function (factura) {
-          return <TarjetaCompletada key={factura.numero} factura={factura} />;
-        })}
-      </ul>
-      {consulta.isFetchNextPageError ? (
-        <MensajeError
-          error={consulta.error}
-          alReintentar={function () {
-            void consulta.fetchNextPage();
-          }}
-        />
-      ) : (
-        consulta.hasNextPage && (
-          <button
-            type="button"
-            disabled={consulta.isFetchingNextPage}
-            onClick={function () {
+  } else if (facturas.length === 0) {
+    contenido = <EstadoVacio mensaje="Aún no hay facturas completadas" />;
+  } else {
+    contenido = (
+      <>
+        <p className="text-cuerpo-pequeno text-texto-suave">{describirTotal(paginas[0].total)}</p>
+        <ul
+          aria-label="Facturas completadas"
+          className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3"
+        >
+          {facturas.map(function (factura) {
+            return <TarjetaCompletada key={factura.numero} factura={factura} />;
+          })}
+        </ul>
+        {consulta.isFetchNextPageError ? (
+          <MensajeError
+            error={consulta.error}
+            alReintentar={function () {
               void consulta.fetchNextPage();
             }}
-            className={`${CLASES_BOTON_SECUNDARIO} w-full sm:w-auto sm:self-center`}
-          >
-            {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
-          </button>
-        )
-      )}
+          />
+        ) : (
+          consulta.hasNextPage && (
+            <button
+              type="button"
+              disabled={consulta.isFetchingNextPage}
+              onClick={function () {
+                void consulta.fetchNextPage();
+              }}
+              className={`${CLASES_BOTON_SECUNDARIO} w-full sm:w-auto sm:self-center`}
+            >
+              {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
+            </button>
+          )
+        )}
+      </>
+    );
+  }
+
+  const ultimaPagina = paginas.length > 0 ? paginas[paginas.length - 1] : null;
+  return (
+    <div className="flex flex-col gap-3">
+      <AreaResumen
+        metricas={
+          !consulta.isPending && ultimaPagina ? (
+            <ResumenFacturasCompletadas pagina={ultimaPagina} />
+          ) : null
+        }
+        buscador={buscador}
+      />
+      {contenido}
     </div>
   );
 }

@@ -97,7 +97,7 @@ describe('PaginaCobros: resumen de facturas por cobrar', function () {
     listarSimulado.mockReset();
   });
 
-  it('muestra las tres métricas del servidor encima de la lista', async function () {
+  it('muestra las métricas del servidor encima de la lista', async function () {
     listarSimulado.mockResolvedValue(
       crearPagina(
         [crearFactura()],
@@ -111,7 +111,6 @@ describe('PaginaCobros: resumen de facturas por cobrar', function () {
     expect(metricas()).toEqual([
       ['Facturas pendientes', '1'],
       ['Total por cobrar', '$ 1.234.567,89'],
-      ['Antigüedad promedio', '4,7 días'],
     ]);
     expect(
       lista.compareDocumentPosition(screen.getByRole('list', { name: 'Facturas por cobrar' })) &
@@ -119,33 +118,19 @@ describe('PaginaCobros: resumen de facturas por cobrar', function () {
     ).toBeTruthy();
   });
 
-  it.each([
-    [0, '0 días'],
-    [1, '1 día'],
-    [12, '12 días'],
-    [2.5, '2,5 días'],
-  ])('expresa %s días como "%s"', async function (dias, texto) {
+  it('no muestra la antigüedad promedio aunque la api la envíe', async function () {
     listarSimulado.mockResolvedValue(
-      crearPagina([crearFactura()], { totalPorCobrar: 80000, antiguedadPromedioDias: dias }),
+      crearPagina([crearFactura()], { totalPorCobrar: 80000, antiguedadPromedioDias: 4.7 }),
     );
 
     await abrir();
 
-    expect(metricas()[2]).toEqual(['Antigüedad promedio', texto]);
+    expect(metricas()).toHaveLength(2);
+    expect(screen.queryByText('Antigüedad promedio')).not.toBeInTheDocument();
+    expect(screen.queryByText(/4,7 días/)).not.toBeInTheDocument();
   });
 
-  it('con antigüedad nula indica que no hay datos suficientes y no muestra días', async function () {
-    listarSimulado.mockResolvedValue(
-      crearPagina([crearFactura()], { totalPorCobrar: 80000, antiguedadPromedioDias: null }),
-    );
-
-    await abrir();
-
-    expect(metricas()[2]).toEqual(['Antigüedad promedio', 'Sin datos suficientes']);
-    expect(resumen()).not.toHaveTextContent(/día/);
-  });
-
-  it('con la lista vacía muestra 0 facturas, $ 0 y sin datos de antigüedad, junto al estado vacío', async function () {
+  it('con la lista vacía muestra 0 facturas y $ 0, junto al estado vacío', async function () {
     listarSimulado.mockResolvedValue(
       crearPagina([], { totalPorCobrar: 0, antiguedadPromedioDias: null }, { totalPaginas: 0 }),
     );
@@ -155,7 +140,6 @@ describe('PaginaCobros: resumen de facturas por cobrar', function () {
     expect(metricas()).toEqual([
       ['Facturas pendientes', '0'],
       ['Total por cobrar', '$ 0'],
-      ['Antigüedad promedio', 'Sin datos suficientes'],
     ]);
     expect(screen.getByText('No tienes facturas por cobrar')).toBeInTheDocument();
   });
@@ -175,7 +159,6 @@ describe('PaginaCobros: resumen de facturas por cobrar', function () {
     expect(metricas()).toEqual([
       ['Facturas pendientes', '57'],
       ['Total por cobrar', '$ 987.654,32'],
-      ['Antigüedad promedio', '15,3 días'],
     ]);
   });
 
@@ -205,7 +188,6 @@ describe('PaginaCobros: resumen de facturas por cobrar', function () {
     expect(metricas()).toEqual([
       ['Facturas pendientes', '2'],
       ['Total por cobrar', '$ 170.000,5'],
-      ['Antigüedad promedio', '2,5 días'],
     ]);
   });
 
@@ -249,11 +231,10 @@ describe('PaginaCobros: resumen de facturas por cobrar', function () {
     expect(metricas()).toEqual([
       ['Facturas pendientes', '12'],
       ['Total por cobrar', '$ 450.000'],
-      ['Antigüedad promedio', '9,2 días'],
     ]);
   });
 
-  it('las tarjetas usan dos columnas en celular y tres cuando hay espacio', async function () {
+  it('la búsqueda ocupa el lugar de la tercera tarjeta, junto a las dos métricas', async function () {
     listarSimulado.mockResolvedValue(
       crearPagina([crearFactura()], { totalPorCobrar: 80000, antiguedadPromedioDias: 1 }),
     );
@@ -261,10 +242,14 @@ describe('PaginaCobros: resumen de facturas por cobrar', function () {
     const lista = await abrir();
 
     expect(lista.className).toContain('grid-cols-2');
-    expect(lista.className).toContain('@3xl:grid-cols-3');
-    const tarjetas = Array.from(lista.children) as HTMLElement[];
-    expect(tarjetas).toHaveLength(3);
-    expect(tarjetas[2].className).toContain('col-span-2');
-    expect(tarjetas[2].className).toContain('@3xl:col-span-1');
+    expect(lista.children).toHaveLength(2);
+    const area = lista.parentElement?.parentElement as HTMLElement;
+    expect(area.className).toContain('@3xl:grid-cols-3');
+    expect(lista.parentElement?.className).toContain('@3xl:col-span-2');
+    const campo = screen.getByLabelText('Buscar por cliente o teléfono');
+    const celdaBusqueda = area.lastElementChild as HTMLElement;
+    expect(celdaBusqueda).toContainElement(campo);
+    expect(celdaBusqueda.className).toContain('@3xl:col-start-3');
+    expect(screen.getAllByLabelText('Buscar por cliente o teléfono')).toHaveLength(1);
   });
 });
