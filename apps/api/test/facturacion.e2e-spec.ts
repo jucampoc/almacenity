@@ -17,6 +17,7 @@ import type {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { fechaEnZona, sumarDias } from './../src/comun/fechas/zona-horaria';
 import { calcularVencimiento } from './../src/ventas/facturas/facturas.service';
 import { clavesConCosto } from './detector-claves';
 
@@ -368,7 +369,7 @@ describe('Facturación (e2e)', function () {
   });
 
   describe('plan de cuotas', function () {
-    const PLAN_MENSUAL = { periodicidad: 'mensual', numeroCuotas: 3, fechaInicio: '2026-01-31' };
+    const PLAN_MENSUAL = { periodicidad: 'mensual', numeroCuotas: 3, fechaInicio: '2030-01-31' };
 
     it('una factura financiada con plan guarda el plan, calcula el calendario y vence con la última cuota', async function () {
       const pedido = await crearPedido(1);
@@ -383,12 +384,12 @@ describe('Facturación (e2e)', function () {
       expect(factura.planCuotas).toEqual({
         ...PLAN_MENSUAL,
         cuotas: [
-          { numero: 1, fecha: '2026-01-31', vencimiento: '2026-02-01T04:59:59.999Z', monto: 3300 },
-          { numero: 2, fecha: '2026-02-28', vencimiento: '2026-03-01T04:59:59.999Z', monto: 3300 },
-          { numero: 3, fecha: '2026-03-31', vencimiento: '2026-04-01T04:59:59.999Z', monto: 3300 },
+          { numero: 1, fecha: '2030-01-31', vencimiento: '2030-02-01T04:59:59.999Z', monto: 3300 },
+          { numero: 2, fecha: '2030-02-28', vencimiento: '2030-03-01T04:59:59.999Z', monto: 3300 },
+          { numero: 3, fecha: '2030-03-31', vencimiento: '2030-04-01T04:59:59.999Z', monto: 3300 },
         ],
       });
-      expect(factura.fechaVencimiento).toBe('2026-04-01T04:59:59.999Z');
+      expect(factura.fechaVencimiento).toBe('2030-04-01T04:59:59.999Z');
       expect(factura).toMatchObject({ formaPago: 'financiado', total: 9900, saldo: 9900 });
       const guardada = await prisma.factura.findUniqueOrThrow({
         where: { numero: factura.numero },
@@ -396,8 +397,8 @@ describe('Facturación (e2e)', function () {
       expect(guardada).toMatchObject({
         periodicidadCuotas: 'mensual',
         numeroCuotas: 3,
-        fechaInicioCuotas: new Date('2026-01-31T05:00:00.000Z'),
-        fechaVencimiento: new Date('2026-04-01T04:59:59.999Z'),
+        fechaInicioCuotas: new Date('2030-01-31T05:00:00.000Z'),
+        fechaVencimiento: new Date('2030-04-01T04:59:59.999Z'),
       });
       expect(guardada.saldo.toString()).toBe('9900');
     });
@@ -407,7 +408,7 @@ describe('Facturación (e2e)', function () {
       const creada = (
         await facturar(tokenEncargada, pedido, {
           formaPago: 'financiado',
-          planCuotas: { periodicidad: 'quincenal', numeroCuotas: 7, fechaInicio: '2026-12-20' },
+          planCuotas: { periodicidad: 'quincenal', numeroCuotas: 7, fechaInicio: '2030-12-20' },
         })
       ).body as FacturaEmpleado;
 
@@ -422,16 +423,16 @@ describe('Facturación (e2e)', function () {
           return [cuota.fecha, cuota.monto];
         }),
       ).toEqual([
-        ['2026-12-20', 1414.28],
-        ['2027-01-04', 1414.28],
-        ['2027-01-19', 1414.28],
-        ['2027-02-03', 1414.28],
-        ['2027-02-18', 1414.28],
-        ['2027-03-05', 1414.28],
-        ['2027-03-20', 1414.32],
+        ['2030-12-20', 1414.28],
+        ['2031-01-04', 1414.28],
+        ['2031-01-19', 1414.28],
+        ['2031-02-03', 1414.28],
+        ['2031-02-18', 1414.28],
+        ['2031-03-05', 1414.28],
+        ['2031-03-20', 1414.32],
       ]);
       expect((detalleFactura.body as DetalleFacturaInterna).fechaVencimiento).toBe(
-        '2027-03-21T04:59:59.999Z',
+        '2031-03-21T04:59:59.999Z',
       );
       const enListado = (listado.body as PaginaFacturas).facturas.find(function (factura) {
         return factura.numero === creada.numero;
@@ -445,12 +446,12 @@ describe('Facturación (e2e)', function () {
 
       const respuesta = await facturar(tokenEncargada, pedido, {
         formaPago: 'financiado',
-        planCuotas: { periodicidad: 'mensual', numeroCuotas: 120, fechaInicio: '2026-01-31' },
+        planCuotas: { periodicidad: 'mensual', numeroCuotas: 120, fechaInicio: '2030-01-31' },
       });
 
       expect(respuesta.status).toBe(201);
       expect((respuesta.body as FacturaEmpleado).planCuotas?.cuotas).toHaveLength(120);
-      expect((respuesta.body as FacturaEmpleado).fechaVencimiento).toBe('2036-01-01T04:59:59.999Z');
+      expect((respuesta.body as FacturaEmpleado).fechaVencimiento).toBe('2040-01-01T04:59:59.999Z');
     });
 
     it('facturar otra vez con el mismo plan responde 200; con otro plan o sin plan, 409', async function () {
@@ -592,6 +593,24 @@ describe('Facturación (e2e)', function () {
       expect(respuesta.status).toBe(400);
       expect((respuesta.body as { message: string[] }).message).toContain(mensaje);
       expect(await prisma.factura.count({ where: { pedidoId: pedido.id } })).toBe(0);
+    });
+
+    it('rechaza una fecha de inicio anterior al día de emisión sin crear la factura', async function () {
+      const pedido = await crearPedido(1);
+      const ayer = sumarDias(fechaEnZona(new Date()), -1);
+
+      const respuesta = await facturar(tokenEncargada, pedido, {
+        formaPago: 'financiado',
+        planCuotas: { ...PLAN_MENSUAL, fechaInicio: ayer },
+      });
+
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body).toMatchObject({
+        message:
+          'La fecha de inicio de las cuotas no puede ser anterior al día de emisión de la factura',
+      });
+      expect(await prisma.factura.count({ where: { pedidoId: pedido.id } })).toBe(0);
+      expect((await detalle(pedido.numero)).estado).toBe('pendiente');
     });
 
     it('rechaza un plan que no es un objeto', async function () {

@@ -16,6 +16,7 @@ import {
   FacturasService,
   MENSAJE_PEDIDO_CANCELADO_NO_FACTURABLE,
   MENSAJE_PLAN_CON_PLAZO,
+  MENSAJE_PLAN_INICIO_ANTERIOR,
   MENSAJE_PLAN_SOLO_FINANCIADO,
   MENSAJE_PLAZO_OBLIGATORIO,
   MENSAJE_PLAZO_PROHIBIDO,
@@ -79,9 +80,9 @@ function facturaGuardada(datos: Partial<DatosFacturaNueva> = {}): FacturaConPedi
       datos.fechaVencimiento === undefined
         ? new Date('2026-11-14T04:59:59.999Z')
         : datos.fechaVencimiento,
-    periodicidadCuotas: null,
-    numeroCuotas: null,
-    fechaInicioCuotas: null,
+    periodicidadCuotas: datos.periodicidadCuotas ?? null,
+    numeroCuotas: datos.numeroCuotas ?? null,
+    fechaInicioCuotas: datos.fechaInicioCuotas ?? null,
     total: new Prisma.Decimal('61800'),
     saldo: new Prisma.Decimal('61800'),
     estado: 'pendiente',
@@ -322,6 +323,83 @@ describe('FacturasService.facturarPedido', function () {
     pedidos.bloquearPedido.mockResolvedValue(null);
 
     await expect(facturar()).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  describe('fecha de inicio del plan de cuotas', function () {
+    const EMISION = new Date('2026-11-21T03:00:00.000Z');
+
+    function facturarConPlan(fechaInicio: string) {
+      return facturar({
+        plazoDias: undefined,
+        planCuotas: { periodicidad: 'mensual', numeroCuotas: 2, fechaInicio },
+      });
+    }
+
+    beforeEach(function () {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval'] });
+      jest.setSystemTime(EMISION);
+    });
+
+    afterEach(function () {
+      jest.useRealTimers();
+    });
+
+    it('rechaza una fecha anterior al día de emisión en Bogotá sin crear la factura', async function () {
+      await expect(facturarConPlan('2026-11-19')).rejects.toThrow(
+        new BadRequestException(MENSAJE_PLAN_INICIO_ANTERIOR),
+      );
+      expect(repositorio.siguienteNumero).not.toHaveBeenCalled();
+      expect(repositorio.crear).not.toHaveBeenCalled();
+    });
+
+    it('acepta el mismo día de emisión en Bogotá aunque en UTC ya sea el día siguiente', async function () {
+      const resultado = await facturarConPlan('2026-11-20');
+
+      expect(resultado.creada).toBe(true);
+      const datos = repositorio.crear.mock.calls[0][1];
+      expect(datos.fecha).toEqual(EMISION);
+      expect(datos.fechaInicioCuotas?.toISOString()).toBe('2026-11-20T05:00:00.000Z');
+      expect(datos.fechaVencimiento?.toISOString()).toBe('2026-12-21T04:59:59.999Z');
+    });
+
+    it('acepta una fecha posterior', async function () {
+      await expect(facturarConPlan('2027-01-15')).resolves.toMatchObject({ creada: true });
+    });
+
+    it('la fecha de emisión la fija el servidor, no la versión del pedido', async function () {
+      jest.setSystemTime(new Date('2026-11-22T15:00:00.000Z'));
+
+      await expect(facturarConPlan('2026-11-21')).rejects.toThrow(
+        new BadRequestException(MENSAJE_PLAN_INICIO_ANTERIOR),
+      );
+    });
+
+    it('el contado y el plazo en días no dependen de esta regla', async function () {
+      await expect(facturar({ formaPago: 'contado', plazoDias: undefined })).resolves.toMatchObject(
+        {
+          creada: true,
+        },
+      );
+      await expect(facturar()).resolves.toMatchObject({ creada: true });
+    });
+
+    it('un reintento con el mismo plan devuelve la factura existente aunque su inicio ya haya pasado', async function () {
+      repositorio.buscarPorPedido.mockResolvedValue(
+        facturaGuardada({
+          fecha: new Date('2026-11-10T15:00:00.000Z'),
+          fechaVencimiento: new Date('2027-01-11T04:59:59.999Z'),
+          periodicidadCuotas: 'mensual',
+          numeroCuotas: 2,
+          fechaInicioCuotas: new Date('2026-11-10T05:00:00.000Z'),
+        }),
+      );
+
+      const resultado = await facturarConPlan('2026-11-10');
+
+      expect(resultado.creada).toBe(false);
+      expect(resultado.factura.planCuotas).toMatchObject({ fechaInicio: '2026-11-10' });
+      expect(repositorio.crear).not.toHaveBeenCalled();
+    });
   });
 
   describe('aviso de pedido listo para empacar', function () {

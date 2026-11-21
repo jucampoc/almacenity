@@ -50,6 +50,8 @@ export const MENSAJE_PLAZO_OBLIGATORIO =
 export const MENSAJE_PLAZO_PROHIBIDO = 'Una factura de contado no lleva plazo';
 export const MENSAJE_PLAN_SOLO_FINANCIADO =
   'Solo una factura financiada puede tener plan de cuotas';
+export const MENSAJE_PLAN_INICIO_ANTERIOR =
+  'La fecha de inicio de las cuotas no puede ser anterior al día de emisión de la factura';
 export const MENSAJE_PLAN_CON_PLAZO =
   'Una factura con plan de cuotas no lleva plazo en días: el vencimiento es el de la última cuota';
 
@@ -231,6 +233,9 @@ export class FacturasService {
         throw new VersionCambiadaException(aDetallePedidoEmpleado(actual));
       }
       const instante = new Date();
+      if (plan !== null && plan.fechaInicio < fechaEnZona(instante)) {
+        throw new BadRequestException(MENSAJE_PLAN_INICIO_ANTERIOR);
+      }
       const cuotas = plan === null ? null : calcularCuotas(plan, actual.total);
       let fechaVencimiento: Date | null = null;
       if (cuotas !== null) {
