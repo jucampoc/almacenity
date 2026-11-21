@@ -7,5 +7,6 @@
     "^.+\\.(t|j)s$": "ts-jest"
   },
   "maxWorkers": 1,
+  "workerIdleMemoryLimit": "1GB",
   "setupFiles": ["<rootDir>/entorno-e2e.ts"]
 }
