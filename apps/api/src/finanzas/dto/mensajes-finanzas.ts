@@ -8,6 +8,8 @@ export const MENSAJES_PAGO = {
   claveFormato: 'La clave de idempotencia debe ser un UUID v4',
   notaTexto: 'La nota debe ser un texto',
   notaLongitud: 'La nota no puede tener más de 500 caracteres',
+  motivoTexto: 'El motivo debe ser un texto',
+  motivoLongitud: 'El motivo no puede tener más de 500 caracteres',
 };
 
 export const MENSAJES_LISTAR_CUADRES = {

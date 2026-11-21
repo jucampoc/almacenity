@@ -31,6 +31,7 @@ function crearRepositorio(notaExistente: string | null | undefined) {
           facturaId: 3,
           recibidoPorId: USUARIO,
           nota: notaExistente,
+          motivo: null,
           factura: { numero: 31 },
         };
   const repositorio = {
@@ -42,6 +43,14 @@ function crearRepositorio(notaExistente: string | null | undefined) {
     bloquearFacturaConSaldo: jest
       .fn()
       .mockResolvedValue({ id: 3, estado: 'pendiente', saldo: new Prisma.Decimal(100000) }),
+    buscarEstadoCuotas: jest.fn().mockResolvedValue({
+      periodicidadCuotas: null,
+      numeroCuotas: null,
+      fechaInicioCuotas: null,
+      cuotas: [],
+      pagos: [],
+      pedido: { detalles: [] },
+    }),
     sumarPagosPendientes: jest.fn().mockResolvedValue(new Prisma.Decimal(0)),
     crearPago: jest.fn().mockResolvedValue({
       id: 91,
@@ -98,6 +107,7 @@ describe('FinanzasService.registrarPago: nota', function () {
           recibidoPorId: USUARIO,
           claveIdempotencia: CLAVE,
           nota: esperada,
+          motivo: null,
         },
         USUARIO,
       );

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   GoneException,
@@ -42,7 +43,12 @@ import { tienePermiso } from '../comun/permisos/permisos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { rangoFechas } from '../inventario/movimientos/historial';
 import { interpretarBusqueda } from '../ventas/clientes/clientes.service';
-import { aEstadoDePlanCuotas } from '../ventas/facturas/facturas.mapeo';
+import { calcularEstadoDeCuotas } from '../ventas/facturas/cuotas';
+import {
+  aEstadoDePlanCuotas,
+  movimientosDeCuotas,
+  tienePlanCuotas,
+} from '../ventas/facturas/facturas.mapeo';
 import { Prisma } from '../generated/prisma/client';
 import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
 import {
@@ -96,6 +102,10 @@ export function mensajePagoExcedido(disponible: Prisma.Decimal): string {
   return `El pago supera lo que falta por cobrar de la factura (${PESOS.format(disponible.toNumber())})`;
 }
 
+export function mensajeMotivoObligatorio(numero: number, porCobrar: Prisma.Decimal): string {
+  return `El pago es menor que lo que falta por cobrar de la cuota ${numero} (${PESOS.format(porCobrar.toNumber())}); indica el motivo`;
+}
+
 export const MENSAJE_CLAVE_PAGO_REUTILIZADA =
   'La clave de idempotencia ya se usó en otro pago con datos distintos';
 
@@ -129,7 +139,8 @@ function esMismoPago(
     existente.factura.numero === numero &&
     existente.medio === solicitud.medio &&
     existente.monto.equals(new Prisma.Decimal(solicitud.monto)) &&
-    existente.nota === normalizarNotaPago(solicitud.nota)
+    existente.nota === normalizarNotaPago(solicitud.nota) &&
+    existente.motivo === normalizarNotaPago(solicitud.motivo)
   );
 }
 
@@ -581,6 +592,20 @@ export class FinanzasService {
             mensajePagoExcedido(Prisma.Decimal.max(factura.saldo.minus(pendientes), 0)),
           );
         }
+        const motivo = normalizarNotaPago(solicitud.motivo);
+        const cuotas = await repositorio.buscarEstadoCuotas(tx, factura.id);
+        if (tienePlanCuotas(cuotas)) {
+          const referencia = calcularEstadoDeCuotas(
+            cuotas.cuotas,
+            movimientosDeCuotas(cuotas),
+            new Date(),
+          ).referencia;
+          if (referencia && monto.lessThan(referencia.porCobrar) && motivo === null) {
+            throw new BadRequestException(
+              mensajeMotivoObligatorio(referencia.numero, referencia.porCobrar),
+            );
+          }
+        }
         const esEfectivo = solicitud.medio === 'efectivo';
         const pago = await repositorio.crearPago(
           tx,
@@ -591,6 +616,7 @@ export class FinanzasService {
             recibidoPorId: usuarioId,
             claveIdempotencia: solicitud.claveIdempotencia,
             nota: normalizarNotaPago(solicitud.nota),
+            motivo,
           },
           esEfectivo ? usuarioId : null,
         );

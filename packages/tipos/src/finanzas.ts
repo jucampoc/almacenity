@@ -112,6 +112,7 @@ export interface SolicitudRegistrarPago {
   medio: MedioPago;
   claveIdempotencia: string;
   nota?: string | null;
+  motivo?: string | null;
 }
 
 export interface PagoRegistrado {

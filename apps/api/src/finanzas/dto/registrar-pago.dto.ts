@@ -35,4 +35,10 @@ export class RegistrarPagoDto implements SolicitudRegistrarPago {
   @IsOptional()
   @Transform(recortar)
   nota?: string | null;
+
+  @MaxLength(500, { message: MENSAJES_PAGO.motivoLongitud })
+  @IsString({ message: MENSAJES_PAGO.motivoTexto })
+  @IsOptional()
+  @Transform(recortar)
+  motivo?: string | null;
 }

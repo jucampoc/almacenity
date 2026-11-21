@@ -188,6 +188,7 @@ export interface DatosPago {
   recibidoPorId: number;
   claveIdempotencia: string;
   nota: string | null;
+  motivo: string | null;
 }
 
 const SELECCION_PAGO = {
@@ -205,8 +206,22 @@ const SELECCION_PAGO_EXISTENTE = {
   facturaId: true,
   recibidoPorId: true,
   nota: true,
+  motivo: true,
   factura: { select: { numero: true } },
 } satisfies Prisma.PagoSelect;
+
+const SELECCION_ESTADO_CUOTAS = {
+  periodicidadCuotas: true,
+  numeroCuotas: true,
+  fechaInicioCuotas: true,
+  cuotas: SELECCION_CUOTAS_PERSISTIDAS,
+  pagos: { select: { monto: true, medio: true, confirmado: true } },
+  pedido: { select: { detalles: { select: { devoluciones: SELECCION_CREDITOS_APROBADOS } } } },
+} satisfies Prisma.FacturaSelect;
+
+export type FilaEstadoCuotas = Prisma.FacturaGetPayload<{
+  select: typeof SELECCION_ESTADO_CUOTAS;
+}>;
 
 export type FilaPagoExistente = Prisma.PagoGetPayload<{
   select: typeof SELECCION_PAGO_EXISTENTE;
@@ -688,6 +703,13 @@ export class FinanzasRepository {
         origen: Origen.persona,
       },
       select: SELECCION_PAGO,
+    });
+  }
+
+  buscarEstadoCuotas(tx: Transaccion, facturaId: number): Promise<FilaEstadoCuotas> {
+    return tx.factura.findUniqueOrThrow({
+      where: { id: facturaId },
+      select: SELECCION_ESTADO_CUOTAS,
     });
   }
 

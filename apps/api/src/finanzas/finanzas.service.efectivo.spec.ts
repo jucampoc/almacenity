@@ -21,6 +21,14 @@ function crearRepositorio(saldo: number, pendientes = 0, existente: object | nul
     bloquearFacturaCobrable: jest
       .fn()
       .mockResolvedValue({ id: 3, estado: 'pendiente', saldo: new Prisma.Decimal(saldo) }),
+    buscarEstadoCuotas: jest.fn().mockResolvedValue({
+      periodicidadCuotas: null,
+      numeroCuotas: null,
+      fechaInicioCuotas: null,
+      cuotas: [],
+      pagos: [],
+      pedido: { detalles: [] },
+    }),
     sumarPagosPendientes: jest.fn().mockResolvedValue(new Prisma.Decimal(pendientes)),
     crearPago: jest.fn(function (_tx: object, datos: { monto: Prisma.Decimal; medio: MedioPago }) {
       return Promise.resolve({
@@ -138,6 +146,7 @@ describe('FinanzasService.registrarPago: efectivo sin cuadre', function () {
       facturaId: 3,
       recibidoPorId: USUARIO,
       nota: null,
+      motivo: null,
       factura: { numero: 31 },
     });
 

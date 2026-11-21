@@ -20,6 +20,7 @@ import {
   calcularEstadoDeCuotas,
   fechaInicioDeCuotas,
   type CuotaPersistida,
+  type MovimientosDeCuotas,
 } from './cuotas';
 import type { FacturaDetallada, FacturaListada } from './facturas.repository';
 
@@ -107,6 +108,38 @@ export interface PlanCuotasConReferencia {
   referencia: CuotaReferenciaCobro | null;
 }
 
+export function movimientosDeCuotas(factura: DatosEstadoCuotas): MovimientosDeCuotas {
+  return {
+    pagosConfirmados: factura.pagos
+      .filter(function (pago) {
+        return pago.confirmado;
+      })
+      .map(function (pago) {
+        return pago.monto;
+      }),
+    creditosAprobados: factura.pedido.detalles.flatMap(function (detalle) {
+      return detalle.devoluciones.map(function (devolucion) {
+        return devolucion.montoCredito;
+      });
+    }),
+    transferenciasPendientes: factura.pagos
+      .filter(function (pago) {
+        return !pago.confirmado && pago.medio === 'transferencia';
+      })
+      .map(function (pago) {
+        return pago.monto;
+      }),
+  };
+}
+
+export function tienePlanCuotas(factura: DatosEstadoCuotas): boolean {
+  return (
+    factura.periodicidadCuotas !== null &&
+    factura.numeroCuotas !== null &&
+    factura.fechaInicioCuotas !== null
+  );
+}
+
 export function aEstadoDePlanCuotas(
   factura: DatosEstadoCuotas,
   instante: Date,
@@ -118,31 +151,7 @@ export function aEstadoDePlanCuotas(
   ) {
     return null;
   }
-  const estado = calcularEstadoDeCuotas(
-    factura.cuotas,
-    {
-      pagosConfirmados: factura.pagos
-        .filter(function (pago) {
-          return pago.confirmado;
-        })
-        .map(function (pago) {
-          return pago.monto;
-        }),
-      creditosAprobados: factura.pedido.detalles.flatMap(function (detalle) {
-        return detalle.devoluciones.map(function (devolucion) {
-          return devolucion.montoCredito;
-        });
-      }),
-      transferenciasPendientes: factura.pagos
-        .filter(function (pago) {
-          return !pago.confirmado && pago.medio === 'transferencia';
-        })
-        .map(function (pago) {
-          return pago.monto;
-        }),
-    },
-    instante,
-  );
+  const estado = calcularEstadoDeCuotas(factura.cuotas, movimientosDeCuotas(factura), instante);
   const plan: PlanCuotasConEstado = {
     periodicidad: factura.periodicidadCuotas,
     numeroCuotas: factura.numeroCuotas,
