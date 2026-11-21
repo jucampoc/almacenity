@@ -7,13 +7,9 @@ import type {
 import { PERMISOS_POR_ROL } from '@almacenity/tipos';
 import { screen, within } from '@testing-library/react';
 import {
-  listarCuadres,
-  listarEfectivoEnRevision,
   listarFacturasPorCobrar,
-  listarRepartidoresConCuadres,
   listarTransferenciasEnRevision,
   listarTransferenciasPendientes,
-  obtenerEfectivoPendiente,
 } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 
@@ -21,10 +17,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
   return {
     ...original,
-    listarCuadres: vi.fn(),
-    listarEfectivoEnRevision: vi.fn(),
     listarFacturasPorCobrar: vi.fn(),
-    listarRepartidoresConCuadres: vi.fn(),
     listarTransferenciasEnRevision: vi.fn(),
     listarTransferenciasPendientes: vi.fn(),
     listarHistorialCobros: vi.fn().mockResolvedValue({
@@ -34,7 +27,6 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
       porPagina: 20,
       totalPaginas: 0,
     }),
-    obtenerEfectivoPendiente: vi.fn(),
   };
 });
 
@@ -130,20 +122,6 @@ describe('PaginaCobros: facturas por cobrar en modo de consulta', function () {
     });
     vi.mocked(listarTransferenciasEnRevision).mockReset();
     vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
-    vi.mocked(listarEfectivoEnRevision).mockReset();
-    vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
-    vi.mocked(obtenerEfectivoPendiente).mockReset();
-    vi.mocked(obtenerEfectivoPendiente).mockResolvedValue({ repartidores: [] });
-    vi.mocked(listarCuadres).mockReset();
-    vi.mocked(listarCuadres).mockResolvedValue({
-      cuadres: [],
-      total: 0,
-      pagina: 1,
-      porPagina: 20,
-      totalPaginas: 0,
-    });
-    vi.mocked(listarRepartidoresConCuadres).mockReset();
-    vi.mocked(listarRepartidoresConCuadres).mockResolvedValue([]);
   });
 
   describe('visibilidad', function () {

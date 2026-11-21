@@ -7,7 +7,6 @@ import type {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
-  listarEfectivoEnRevision,
   listarFacturasCompletadas,
   listarFacturasPorCobrar,
   listarTransferenciasEnRevision,
@@ -22,7 +21,6 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarFacturasPorCobrar: vi.fn(),
     listarFacturasCompletadas: vi.fn(),
     listarTransferenciasEnRevision: vi.fn(),
-    listarEfectivoEnRevision: vi.fn(),
   };
 });
 
@@ -99,8 +97,6 @@ describe('PaginaCobros: facturas completadas', function () {
   beforeEach(function () {
     vi.mocked(listarTransferenciasEnRevision).mockReset();
     vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
-    vi.mocked(listarEfectivoEnRevision).mockReset();
-    vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
     pendientesSimulado.mockReset();
     pendientesSimulado.mockResolvedValue(PAGINA_PENDIENTE);
     completadasSimulado.mockReset();

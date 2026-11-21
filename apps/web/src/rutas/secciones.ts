@@ -26,8 +26,9 @@ import {
   PaginaCobros,
   RedireccionFacturasCobros,
   RedireccionTransferenciasCobros,
+  RedireccionVistaRetiradaCobros,
 } from '../paginas/cobros/PaginaCobros';
-import { VISTAS_COBROS } from '../paginas/cobros/vistas';
+import { VISTAS_COBROS, VISTAS_RETIRADAS_COBROS } from '../paginas/cobros/vistas';
 import { PaginaEmpaque } from '../paginas/empaque/PaginaEmpaque';
 import { PaginaFactura } from '../paginas/facturas/PaginaFactura';
 import { PaginaFacturas } from '../paginas/facturas/PaginaFacturas';
@@ -78,7 +79,6 @@ const PERMISOS_SECCION_COBROS: Permiso[] = [
   'cobros.registrar',
   'cobros.ver_todos',
   'pagos.confirmar',
-  'cuadres.registrar',
   'pagos.resolver_anulados',
 ];
 
@@ -212,6 +212,9 @@ export const SECCIONES: Seccion[] = [
       },
       { ruta: 'facturas', elemento: createElement(RedireccionFacturasCobros) },
       { ruta: 'transferencias', elemento: createElement(RedireccionTransferenciasCobros) },
+      ...VISTAS_RETIRADAS_COBROS.map(function (ruta) {
+        return { ruta, elemento: createElement(RedireccionVistaRetiradaCobros) };
+      }),
       ...VISTAS_COBROS.filter(function (definicion) {
         return definicion.vista !== 'facturas';
       }).map(function (definicion) {

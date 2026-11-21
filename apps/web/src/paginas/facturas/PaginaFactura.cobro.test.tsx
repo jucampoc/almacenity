@@ -252,7 +252,7 @@ describe('PaginaFactura: registrar cobros', function () {
       const claves = invalidar.mock.calls.map(function ([filtro]) {
         return filtro?.queryKey;
       });
-      expect(claves).toContainEqual(clavesFinanzas.efectivoPendiente);
+      expect(claves).not.toContainEqual(['finanzas', 'cuadres', 'efectivo-pendiente']);
       expect(claves).toContainEqual(clavesFinanzas.facturasPorCobrar);
       expect(claves).toContainEqual(['ventas', 'facturas']);
       expect(claves).not.toContainEqual(clavesFinanzas.transferenciasPendientes);

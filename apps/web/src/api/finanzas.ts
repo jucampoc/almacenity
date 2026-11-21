@@ -1,27 +1,20 @@
 import type {
   CobroFactura,
-  CuadreRegistrado,
-  DetalleCuadre,
   DetalleExcepcionPago,
-  EfectivoPendiente,
-  FiltroCuadres,
   FiltroExcepcionesPago,
   FiltroFacturasCompletadas,
   FiltroFacturasPorCobrar,
   FiltroHistorialCobros,
   FiltroTransferenciasPendientes,
-  PaginaCuadres,
   PaginaExcepcionesPago,
   PaginaFacturasCompletadas,
   PaginaFacturasPorCobrar,
   PaginaHistorialCobros,
   PaginaTransferenciasPendientes,
   PagosEnRevision,
-  RepartidorConCuadres,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
   SolicitudAccionExcepcionPago,
-  SolicitudRegistrarCuadre,
   SolicitudRegistrarPago,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
@@ -32,7 +25,6 @@ const RUTA_HISTORIAL_COBROS = '/finanzas/cobros/historial';
 const RUTA_FACTURAS = '/finanzas/facturas';
 const RUTA_TRANSFERENCIAS_PENDIENTES = '/finanzas/cobros/transferencias-pendientes';
 const RUTA_PAGOS = '/finanzas/pagos';
-const RUTA_CUADRES = '/finanzas/cuadres';
 const RUTA_EXCEPCIONES_PAGO = '/finanzas/excepciones-pago';
 
 function normalizarFiltroFacturas<T extends FiltroFacturasPorCobrar>(
@@ -67,17 +59,7 @@ export const clavesFinanzas = {
   listaTransferenciasPendientes: function (filtro: FiltroTransferenciasPendientes) {
     return ['finanzas', 'cobros', 'transferencias-pendientes', 'lista', filtro] as const;
   },
-  efectivoPendiente: ['finanzas', 'cuadres', 'efectivo-pendiente'] as const,
-  cuadres: ['finanzas', 'cuadres', 'historial'] as const,
-  listaCuadres: function (filtro: FiltroCuadres) {
-    return ['finanzas', 'cuadres', 'historial', 'lista', filtro] as const;
-  },
-  cuadre: function (id: number) {
-    return ['finanzas', 'cuadres', 'detalle', id] as const;
-  },
-  repartidoresConCuadres: ['finanzas', 'cuadres', 'repartidores'] as const,
   transferenciasEnRevision: ['finanzas', 'cobros', 'transferencias-en-revision'] as const,
-  efectivoEnRevision: ['finanzas', 'cuadres', 'efectivo-en-revision'] as const,
   cobroFactura: function (numero: number) {
     return ['finanzas', 'cobros', 'factura', numero] as const;
   },
@@ -184,49 +166,8 @@ export function confirmarTransferencia(id: number): Promise<RespuestaConfirmarTr
   });
 }
 
-export function obtenerEfectivoPendiente(): Promise<EfectivoPendiente> {
-  return solicitar<EfectivoPendiente>(`${RUTA_CUADRES}/efectivo-pendiente`);
-}
-
-export function registrarCuadre(solicitud: SolicitudRegistrarCuadre): Promise<CuadreRegistrado> {
-  return solicitar<CuadreRegistrado>(RUTA_CUADRES, { metodo: 'POST', cuerpo: solicitud });
-}
-
-export function listarCuadres(filtro: FiltroCuadres = {}): Promise<PaginaCuadres> {
-  const parametros = new URLSearchParams();
-  if (filtro.repartidorId !== undefined) {
-    parametros.set('repartidorId', String(filtro.repartidorId));
-  }
-  if (filtro.desde !== undefined) {
-    parametros.set('desde', filtro.desde);
-  }
-  if (filtro.hasta !== undefined) {
-    parametros.set('hasta', filtro.hasta);
-  }
-  if (filtro.pagina !== undefined) {
-    parametros.set('pagina', String(filtro.pagina));
-  }
-  if (filtro.porPagina !== undefined) {
-    parametros.set('porPagina', String(filtro.porPagina));
-  }
-  const texto = parametros.toString();
-  return solicitar<PaginaCuadres>(`${RUTA_CUADRES}${texto ? `?${texto}` : ''}`);
-}
-
-export function obtenerCuadre(id: number): Promise<DetalleCuadre> {
-  return solicitar<DetalleCuadre>(`${RUTA_CUADRES}/${id}`);
-}
-
-export function listarRepartidoresConCuadres(): Promise<RepartidorConCuadres[]> {
-  return solicitar<RepartidorConCuadres[]>(`${RUTA_CUADRES}/repartidores`);
-}
-
 export function listarTransferenciasEnRevision(): Promise<PagosEnRevision> {
   return solicitar<PagosEnRevision>('/finanzas/cobros/transferencias-en-revision');
-}
-
-export function listarEfectivoEnRevision(): Promise<PagosEnRevision> {
-  return solicitar<PagosEnRevision>(`${RUTA_CUADRES}/efectivo-en-revision`);
 }
 
 export function listarExcepcionesPago(

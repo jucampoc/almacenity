@@ -8,13 +8,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import {
-  listarCuadres,
-  listarEfectivoEnRevision,
   listarExcepcionesPago,
   listarFacturasPorCobrar,
   listarTransferenciasEnRevision,
   listarTransferenciasPendientes,
-  obtenerEfectivoPendiente,
   obtenerExcepcionPago,
 } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
@@ -30,9 +27,6 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarFacturasPorCobrar: vi.fn(),
     listarTransferenciasPendientes: vi.fn(),
     listarTransferenciasEnRevision: vi.fn(),
-    obtenerEfectivoPendiente: vi.fn(),
-    listarEfectivoEnRevision: vi.fn(),
-    listarCuadres: vi.fn(),
   };
 });
 
@@ -42,9 +36,6 @@ const OTRAS_BANDEJAS = [
   vi.mocked(listarFacturasPorCobrar),
   vi.mocked(listarTransferenciasPendientes),
   vi.mocked(listarTransferenciasEnRevision),
-  vi.mocked(obtenerEfectivoPendiente),
-  vi.mocked(listarEfectivoEnRevision),
-  vi.mocked(listarCuadres),
 ];
 
 const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Laura', rol: 'encargada' };

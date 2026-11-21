@@ -11,12 +11,8 @@ import { ErrorApi } from '../../api/cliente';
 import {
   clavesFinanzas,
   confirmarTransferencia,
-  listarCuadres,
-  listarEfectivoEnRevision,
   listarFacturasPorCobrar,
   listarHistorialCobros,
-  listarRepartidoresConCuadres,
-  obtenerEfectivoPendiente,
 } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
@@ -28,10 +24,6 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarFacturasPorCobrar: vi.fn(),
     listarHistorialCobros: vi.fn(),
     confirmarTransferencia: vi.fn(),
-    obtenerEfectivoPendiente: vi.fn(),
-    listarCuadres: vi.fn(),
-    listarRepartidoresConCuadres: vi.fn(),
-    listarEfectivoEnRevision: vi.fn(),
   };
 });
 
@@ -112,18 +104,6 @@ async function abrirDialogo(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('PaginaCobros: confirmación de transferencias', function () {
   beforeEach(function () {
-    vi.mocked(listarEfectivoEnRevision).mockReset();
-    vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
-    vi.mocked(listarRepartidoresConCuadres).mockReset();
-    vi.mocked(listarRepartidoresConCuadres).mockResolvedValue([]);
-    vi.mocked(listarCuadres).mockReset();
-    vi.mocked(listarCuadres).mockResolvedValue({
-      cuadres: [],
-      total: 0,
-      pagina: 1,
-      porPagina: 20,
-      totalPaginas: 0,
-    });
     transferenciasSimulado.mockReset();
     facturasSimulado.mockReset();
     confirmarSimulado.mockReset();
@@ -137,8 +117,6 @@ describe('PaginaCobros: confirmación de transferencias', function () {
       totalPaginas: 0,
       resumen: { totalPorCobrar: 0, antiguedadPromedioDias: null },
     });
-    vi.mocked(obtenerEfectivoPendiente).mockReset();
-    vi.mocked(obtenerEfectivoPendiente).mockResolvedValue({ repartidores: [] });
   });
 
   afterEach(function () {

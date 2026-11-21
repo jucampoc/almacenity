@@ -14,7 +14,6 @@ import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import {
   clavesFinanzas,
-  listarEfectivoEnRevision,
   listarFacturasPorCobrar,
   listarTransferenciasEnRevision,
   obtenerCobroFactura,
@@ -32,7 +31,6 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     obtenerCobroFactura: vi.fn(),
     registrarPago: vi.fn(),
     listarTransferenciasEnRevision: vi.fn(),
-    listarEfectivoEnRevision: vi.fn(),
   };
 });
 
@@ -241,8 +239,6 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
   beforeEach(function () {
     vi.mocked(listarTransferenciasEnRevision).mockReset();
     vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
-    vi.mocked(listarEfectivoEnRevision).mockReset();
-    vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
     listarSimulado.mockReset();
     cobroSimulado.mockReset();
     cobroSimulado.mockResolvedValue(crearCobro());
@@ -856,7 +852,6 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
           clavesFinanzas.cobroFactura(31),
           clavesVentas.factura(31),
           clavesVentas.facturas,
-          clavesFinanzas.efectivoPendiente,
         ]),
       );
       expect(claves).not.toContainEqual(clavesFinanzas.transferenciasPendientes);
@@ -900,7 +895,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
         return filtro?.queryKey;
       });
       expect(claves).toContainEqual(clavesFinanzas.transferenciasPendientes);
-      expect(claves).not.toContainEqual(clavesFinanzas.efectivoPendiente);
+      expect(claves).toContainEqual(clavesFinanzas.facturasPorCobrar);
     });
 
     it('un cobro nuevo después de un éxito usa una clave distinta', async function () {

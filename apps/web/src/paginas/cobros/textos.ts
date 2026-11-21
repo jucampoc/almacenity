@@ -1,5 +1,4 @@
 import type {
-  CuadreRegistrado,
   EstadoPagoRegistrado,
   MedioPago,
   RespuestaConfirmarTransferencia,
@@ -54,23 +53,4 @@ export function mensajeTransferenciaConfirmada(respuesta: RespuestaConfirmarTran
   return respuesta.factura.estado === 'pagada'
     ? `${base} La factura quedó pagada.`
     : `${base} Saldo actual: ${formatearPesos(respuesta.factura.saldo)}.`;
-}
-
-export function describirDiferencia(diferencia: number): string {
-  if (diferencia < 0) {
-    return `faltante de ${formatearPesos(-diferencia)}`;
-  }
-  if (diferencia > 0) {
-    return `sobrante de ${formatearPesos(diferencia)}`;
-  }
-  return 'sin diferencia';
-}
-
-export function mensajeCuadreRegistrado(cuadre: CuadreRegistrado): string {
-  const pagos = cuadre.cantidadPagos === 1 ? '1 pago' : `${cuadre.cantidadPagos} pagos`;
-  return `Cuadre de ${cuadre.repartidor.nombre} registrado: ${pagos}, esperado ${formatearPesos(cuadre.montoEsperado)}, entregado ${formatearPesos(cuadre.montoEntregado)}, ${describirDiferencia(cuadre.diferencia)}.`;
-}
-
-export function mensajeCuadreFallido(nombre: string, mensajes: string[]): string {
-  return `No se pudo registrar el cuadre de ${nombre}: ${mensajes.join(' ')}`;
 }

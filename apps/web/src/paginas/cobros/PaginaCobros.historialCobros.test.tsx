@@ -10,15 +10,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
-import {
-  clavesFinanzas,
-  confirmarTransferencia,
-  listarCuadres,
-  listarHistorialCobros,
-  listarRepartidoresConCuadres,
-  obtenerEfectivoPendiente,
-  listarEfectivoEnRevision,
-} from '../../api/finanzas';
+import { clavesFinanzas, confirmarTransferencia, listarHistorialCobros } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFechaHora } from '../../utilidades/fechas';
 
@@ -28,10 +20,6 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     ...original,
     listarHistorialCobros: vi.fn(),
     confirmarTransferencia: vi.fn(),
-    listarCuadres: vi.fn(),
-    listarRepartidoresConCuadres: vi.fn(),
-    obtenerEfectivoPendiente: vi.fn(),
-    listarEfectivoEnRevision: vi.fn(),
   };
 });
 
@@ -100,28 +88,16 @@ describe('PaginaCobros: historial de cobros', function () {
   beforeEach(function () {
     historialSimulado.mockReset();
     historialSimulado.mockResolvedValue(crearPagina([crearPago(1)]));
-    vi.mocked(listarCuadres).mockReset();
-    vi.mocked(listarCuadres).mockResolvedValue({
-      cuadres: [],
-      total: 0,
-      pagina: 1,
-      porPagina: 20,
-      totalPaginas: 0,
-    });
-    vi.mocked(listarRepartidoresConCuadres).mockReset();
-    vi.mocked(listarRepartidoresConCuadres).mockResolvedValue([]);
-    vi.mocked(obtenerEfectivoPendiente).mockReset();
-    vi.mocked(obtenerEfectivoPendiente).mockResolvedValue({ repartidores: [] });
-    vi.mocked(listarEfectivoEnRevision).mockReset();
-    vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
   });
 
   describe('acceso', function () {
-    it('aparece en el submenú, distinto del historial de cuadres, y abre su página', async function () {
+    it('aparece en el submenú, sin historial de cuadres, y abre su página', async function () {
       const usuario = userEvent.setup();
-      const enrutador = renderizarComo(ENCARGADA, '/cobros/cuadres');
+      const enrutador = renderizarComo(ENCARGADA, '/cobros');
       const submenu = await screen.findByRole('navigation', { name: 'Secciones de cobros' });
-      expect(within(submenu).getByRole('link', { name: 'Historial de cuadres' })).toBeVisible();
+      expect(
+        within(submenu).queryByRole('link', { name: 'Historial de cuadres' }),
+      ).not.toBeInTheDocument();
 
       await usuario.click(within(submenu).getByRole('link', { name: 'Historial de cobros' }));
 
@@ -141,13 +117,6 @@ describe('PaginaCobros: historial de cobros', function () {
       await waitFor(function () {
         expect(enrutador.state.location.pathname).toBe('/sin-permiso');
       });
-      expect(historialSimulado).not.toHaveBeenCalled();
-
-      renderizarComo(SOLO_CUADRES, '/cobros/cuadres');
-      const submenu = await screen.findByRole('navigation', { name: 'Secciones de cobros' });
-      expect(
-        within(submenu).queryByRole('link', { name: 'Historial de cobros' }),
-      ).not.toBeInTheDocument();
       expect(historialSimulado).not.toHaveBeenCalled();
     });
   });

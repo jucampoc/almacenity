@@ -1,5 +1,4 @@
 import { Navigate, useLocation } from 'react-router';
-import { clavesFinanzas, listarEfectivoEnRevision } from '../../api/finanzas';
 import {
   SubmenuSecciones,
   type EntradaSubmenu,
@@ -8,16 +7,12 @@ import { cumpleRequisito } from '../../sesion/permisos';
 import { useSesion } from '../../sesion/useSesion';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
-import { BandejaEfectivo } from './BandejaEfectivo';
 import { BandejaExcepcionesPago } from './BandejaExcepcionesPago';
 import { BandejaFacturasPorCobrar } from './BandejaFacturasPorCobrar';
 import { BandejaHistorialCobros } from './BandejaHistorialCobros';
-import { BandejaHistorialCuadres } from './BandejaHistorialCuadres';
-import { BandejaPagosEnRevision } from './BandejaPagosEnRevision';
 import {
   MOSTRAR_TRANSFERENCIAS_PENDIENTES,
   PARAMETRO_MOSTRAR_HISTORIAL,
-  PARAMETROS_HISTORIAL_CUADRES,
   RUTA_COBROS,
   rutaVistaCobros,
   VISTAS_COBROS,
@@ -40,20 +35,7 @@ function useVistasDisponibles(): EntradaSubmenu[] {
   });
 }
 
-function tieneFiltrosHistorial(search: string): boolean {
-  const parametros = new URLSearchParams(search);
-  return PARAMETROS_HISTORIAL_CUADRES.some(function (nombre) {
-    return parametros.has(nombre);
-  });
-}
-
-function destinoInicio(disponibles: EntradaSubmenu[], search: string): string | null {
-  const historial = disponibles.find(function (entrada) {
-    return entrada.clave === 'cuadres';
-  });
-  if (historial && tieneFiltrosHistorial(search)) {
-    return historial.ruta;
-  }
+function destinoInicio(disponibles: EntradaSubmenu[]): string | null {
   const veFacturas = disponibles.some(function (entrada) {
     return entrada.clave === 'facturas';
   });
@@ -72,6 +54,10 @@ export function RedireccionTransferenciasCobros() {
   );
 }
 
+export function RedireccionVistaRetiradaCobros() {
+  return <Navigate to={RUTA_COBROS} replace />;
+}
+
 export function RedireccionFacturasCobros() {
   const { search, hash } = useLocation();
   return <Navigate to={{ pathname: RUTA_COBROS, search, hash }} replace />;
@@ -82,26 +68,9 @@ function VistaFacturas() {
   return <BandejaFacturasPorCobrar soloConsulta={veTodosLosCobros} />;
 }
 
-function VistaEfectivo() {
-  return (
-    <>
-      <BandejaEfectivo />
-      <BandejaPagosEnRevision
-        id="titulo-efectivo-en-revision"
-        titulo="Efectivo en revisión"
-        descripcion="Efectivo de facturas anuladas. No entra en los cuadres; revísalo manualmente."
-        claveConsulta={clavesFinanzas.efectivoEnRevision}
-        consultar={listarEfectivoEnRevision}
-      />
-    </>
-  );
-}
-
 const CONTENIDO: Record<VistaCobros, () => React.JSX.Element> = {
   facturas: VistaFacturas,
   historial: BandejaHistorialCobros,
-  efectivo: VistaEfectivo,
-  cuadres: BandejaHistorialCuadres,
   excepciones: BandejaExcepcionesPago,
 };
 
@@ -113,7 +82,7 @@ export function PaginaCobros({ vista, inicio = false }: { vista: VistaCobros; in
     if (disponibles.length === 0) {
       return <Navigate to="/sin-permiso" replace />;
     }
-    const destino = destinoInicio(disponibles, search);
+    const destino = destinoInicio(disponibles);
     if (destino) {
       return <Navigate to={{ pathname: destino, search }} replace />;
     }

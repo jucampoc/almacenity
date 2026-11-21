@@ -263,12 +263,11 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
     void clienteConsultas.invalidateQueries({ queryKey: clavesFinanzas.cobroFactura(numero) });
     void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.factura(numero) });
     void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.facturas });
-    void clienteConsultas.invalidateQueries({
-      queryKey:
-        respuesta.pago.medio === 'transferencia'
-          ? clavesFinanzas.transferenciasPendientes
-          : clavesFinanzas.efectivoPendiente,
-    });
+    if (respuesta.pago.medio === 'transferencia') {
+      void clienteConsultas.invalidateQueries({
+        queryKey: clavesFinanzas.transferenciasPendientes,
+      });
+    }
   }
 
   const paginas = consulta.data?.pages ?? [];
