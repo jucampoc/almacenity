@@ -5,6 +5,7 @@ import type {
 } from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { clavesFinanzas, listarHistorialCobros } from '../../api/finanzas';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
@@ -21,6 +22,7 @@ import { useValorDiferido } from '../../utilidades/useValorDiferido';
 import { ConfirmacionTransferencia } from './ConfirmacionTransferencia';
 import { invalidarTrasConfirmarTransferencia } from './confirmacionTransferencia';
 import { EtiquetaEstadoPago } from './HistorialPagos';
+import { MOSTRAR_TRANSFERENCIAS_PENDIENTES, PARAMETRO_MOSTRAR_HISTORIAL } from './vistas';
 import { ETIQUETAS_MEDIO, mensajeTransferenciaConfirmada } from './textos';
 
 const POR_PAGINA = 20;
@@ -112,8 +114,31 @@ export function BandejaHistorialCobros() {
   const [texto, asignarTexto] = useState('');
   const [exito, asignarExito] = useState('');
   const puedeConfirmar = useTienePermiso('pagos.confirmar');
-  const [vistaElegida, asignarVistaElegida] = useState<VistaHistorial>('todos');
+  const consultaPropios = useTienePermiso('cobros.registrar');
+  const consultaTodos = useTienePermiso('cobros.ver_todos');
+  const soloTransferencias = !consultaPropios && !consultaTodos;
+  const [parametros, asignarParametros] = useSearchParams();
+  const vistaElegida: VistaHistorial =
+    soloTransferencias ||
+    parametros.get(PARAMETRO_MOSTRAR_HISTORIAL) === MOSTRAR_TRANSFERENCIAS_PENDIENTES
+      ? 'transferencias'
+      : 'todos';
   const vista = VISTAS_HISTORIAL[vistaElegida];
+
+  function asignarVistaElegida(siguiente: VistaHistorial) {
+    asignarParametros(
+      function (anteriores) {
+        const nuevos = new URLSearchParams(anteriores);
+        if (siguiente === 'transferencias') {
+          nuevos.set(PARAMETRO_MOSTRAR_HISTORIAL, MOSTRAR_TRANSFERENCIAS_PENDIENTES);
+        } else {
+          nuevos.delete(PARAMETRO_MOSTRAR_HISTORIAL);
+        }
+        return nuevos;
+      },
+      { replace: true },
+    );
+  }
   const busqueda = useValorDiferido(texto.trim(), ESPERA_BUSQUEDA_MS);
   const filtroConsulta: FiltroHistorialCobros = busqueda
     ? { busqueda, ...vista.filtro }
@@ -265,31 +290,37 @@ export function BandejaHistorialCobros() {
           />
         </div>
       </div>
-      <fieldset className="flex min-w-0 flex-col gap-1">
-        <legend className={CLASES_ETIQUETA}>Mostrar</legend>
-        <div className="grid grid-cols-2 gap-2 @3xl:inline-grid @3xl:w-auto @3xl:grid-cols-[auto_auto]">
-          {Object.values(VISTAS_HISTORIAL).map(function (opcion) {
-            return (
-              <label
-                key={opcion.id}
-                className="flex min-h-12 items-center gap-3 rounded-md border border-borde px-3 text-cuerpo text-texto has-checked:border-primario has-checked:bg-primario-suave"
-              >
-                <input
-                  type="radio"
-                  name="vista-historial-cobros"
-                  value={opcion.id}
-                  checked={vistaElegida === opcion.id}
-                  onChange={function () {
-                    asignarVistaElegida(opcion.id);
-                  }}
-                  className="h-5 w-5 shrink-0"
-                />
-                {opcion.etiqueta}
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
+      {soloTransferencias ? (
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          Puedes consultar y confirmar las transferencias pendientes.
+        </p>
+      ) : (
+        <fieldset className="flex min-w-0 flex-col gap-1">
+          <legend className={CLASES_ETIQUETA}>Mostrar</legend>
+          <div className="grid grid-cols-2 gap-2 @3xl:inline-grid @3xl:w-auto @3xl:grid-cols-[auto_auto]">
+            {Object.values(VISTAS_HISTORIAL).map(function (opcion) {
+              return (
+                <label
+                  key={opcion.id}
+                  className="flex min-h-12 items-center gap-3 rounded-md border border-borde px-3 text-cuerpo text-texto has-checked:border-primario has-checked:bg-primario-suave"
+                >
+                  <input
+                    type="radio"
+                    name="vista-historial-cobros"
+                    value={opcion.id}
+                    checked={vistaElegida === opcion.id}
+                    onChange={function () {
+                      asignarVistaElegida(opcion.id);
+                    }}
+                    className="h-5 w-5 shrink-0"
+                  />
+                  {opcion.etiqueta}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
       {exito && <AvisoExito mensaje={exito} />}
       {contenido}
     </section>

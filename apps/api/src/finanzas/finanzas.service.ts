@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { MOTIVO_PAGO_EN_REVISION } from '@almacenity/tipos';
 import type {
   CobroFactura,
@@ -33,6 +38,7 @@ import type {
   TransferenciaPendiente,
 } from '@almacenity/tipos';
 import { fechaEnZona } from '../comun/fechas/zona-horaria';
+import { MENSAJE_SIN_PERMISO } from '../comun/mensajes';
 import { tienePermiso } from '../comun/permisos/permisos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { rangoFechas } from '../inventario/movimientos/historial';
@@ -66,6 +72,7 @@ const MAXIMO_NUMERO = 2147483647;
 const PERMISO_VER_TODOS_COBROS: Permiso = 'cobros.ver_todos';
 const PERMISO_REGISTRAR_COBROS: Permiso = 'cobros.registrar';
 const PERMISO_REGISTRAR_TODOS_COBROS: Permiso = 'cobros.registrar_todos';
+const PERMISO_CONFIRMAR_PAGOS: Permiso = 'pagos.confirmar';
 export const MENSAJE_FACTURA_NO_COBRABLE = 'La factura no existe o no está entre tus cobros';
 export const MENSAJE_FACTURA_SIN_SALDO =
   'La factura no existe, está anulada o no tiene saldo por cobrar';
@@ -446,8 +453,17 @@ export class FinanzasService {
   ): Promise<PaginaHistorialCobros> {
     const pagina = filtro.pagina ?? 1;
     const porPagina = filtro.porPagina ?? POR_PAGINA_HISTORIAL_COBROS;
+    const veTodos = tienePermiso(permisos, PERMISO_VER_TODOS_COBROS);
+    const consultaCobros = veTodos || tienePermiso(permisos, PERMISO_REGISTRAR_COBROS);
+    const transferenciasPendientes =
+      filtro.medio === 'transferencia' && filtro.estado === 'pendiente';
+    const confirmaTransferencias =
+      transferenciasPendientes && tienePermiso(permisos, PERMISO_CONFIRMAR_PAGOS);
+    if (!consultaCobros && !confirmaTransferencias) {
+      throw new ForbiddenException(MENSAJE_SIN_PERMISO);
+    }
     const [filas, total] = await this.repositorio.listarHistorialCobros({
-      distribuidorId: tienePermiso(permisos, PERMISO_VER_TODOS_COBROS) ? null : usuarioId,
+      distribuidorId: veTodos || confirmaTransferencias ? null : usuarioId,
       clienteIds: await this.clientesBuscados(filtro.busqueda),
       medio: filtro.medio ?? null,
       estado: filtro.estado ?? null,

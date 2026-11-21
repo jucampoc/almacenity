@@ -53,7 +53,7 @@ export class FinanzasController {
   }
 
   @Get('cobros/historial')
-  @Permiso('cobros.registrar', 'cobros.ver_todos')
+  @Permiso('cobros.registrar', 'cobros.ver_todos', 'pagos.confirmar')
   listarHistorialCobros(
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Query() filtro: ListarHistorialCobrosDto,

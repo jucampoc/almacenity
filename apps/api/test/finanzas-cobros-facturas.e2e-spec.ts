@@ -1274,6 +1274,62 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
 
       expect((respuesta.body as { message: string[] }).message).toEqual([mensaje]);
     });
+
+    it('con solo pagos.confirmar consulta únicamente las transferencias pendientes de todos', async function () {
+      const otro = await crearUsuarioPrueba('200', 'distribuidor');
+      const confirma = await crearUsuarioPrueba('500', 'empacador');
+      await ajustarPermiso(confirma.id, 'pagos.confirmar', 'concedido');
+      const propia = await crearFactura({ repartidorId: repartidor.id });
+      const ajena = await crearFactura({ repartidorId: otro.id });
+      const anulada = await crearFactura({ repartidorId: otro.id, estadoFactura: 'anulada' });
+      const pendienteA = await crearPago(propia.id, {
+        medio: 'transferencia',
+        fecha: new Date('2026-11-04T12:00:00.000Z'),
+      });
+      const pendienteB = await crearPago(ajena.id, {
+        medio: 'transferencia',
+        recibidoPorId: otro.id,
+        fecha: new Date('2026-11-03T12:00:00.000Z'),
+      });
+      const creados = new Set([pendienteA.id, pendienteB.id]);
+      await crearPago(propia.id, { medio: 'transferencia', estado: 'confirmado' });
+      await crearPago(ajena.id, { recibidoPorId: otro.id });
+      const deAnulada = await crearPago(anulada.id, { medio: 'transferencia' });
+      creados.add(deAnulada.id);
+
+      for (const consulta of [
+        '',
+        '?medio=transferencia',
+        '?estado=pendiente',
+        '?medio=efectivo&estado=pendiente',
+        '?medio=transferencia&estado=confirmado',
+      ]) {
+        const respuesta = await consultarHistorial(confirma.token, consulta).expect(403);
+        expect((respuesta.body as { message: string }).message).toBe(
+          'No tienes permiso para realizar esta acción',
+        );
+      }
+      const filtro = '?medio=transferencia&estado=pendiente&porPagina=50';
+      const resultado = await historial(confirma.token, filtro);
+      expect(
+        ids(resultado).filter(function (id) {
+          return creados.has(id);
+        }),
+      ).toEqual([pendienteA.id, pendienteB.id]);
+      expect(
+        resultado.pagos.every(function (pago) {
+          return pago.medio === 'transferencia' && pago.estado === 'pendiente';
+        }),
+      ).toBe(true);
+
+      await ajustarPermiso(repartidor.id, 'pagos.confirmar', 'concedido');
+      expect(
+        ids(await historial(repartidor.token, filtro)).filter(function (id) {
+          return creados.has(id);
+        }),
+      ).toEqual([pendienteA.id, pendienteB.id]);
+      expect(ids(await historial(repartidor.token, '?estado=pendiente'))).toEqual([pendienteA.id]);
+    });
   });
 
   describe('privacidad', function () {

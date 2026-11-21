@@ -132,7 +132,7 @@ function normalizar(texto: string | null): string {
 }
 
 function seccion(
-  nombre: 'Facturas por cobrar' | 'Transferencias pendientes' | 'Efectivo pendiente de cuadre',
+  nombre: 'Facturas por cobrar' | 'Historial de cuadres' | 'Efectivo pendiente de cuadre',
 ) {
   return screen.getByRole('region', { name: nombre });
 }
@@ -306,13 +306,11 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
       expect(await screen.findByRole('alert')).toHaveTextContent('Falló el efectivo');
       const submenu = screen.getByRole('navigation', { name: 'Secciones de cobros' });
 
-      await usuario.click(within(submenu).getByRole('link', { name: 'Transferencias pendientes' }));
+      await usuario.click(within(submenu).getByRole('link', { name: 'Historial de cuadres' }));
 
-      expect(
-        await screen.findByRole('listitem', { name: 'Transferencia #90' }),
-      ).toBeInTheDocument();
+      expect(await screen.findByText('Todavía no hay cuadres registrados')).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      expect(seccion('Transferencias pendientes')).toBeInTheDocument();
+      expect(seccion('Historial de cuadres')).toBeInTheDocument();
 
       await usuario.click(
         within(submenu).getByRole('link', { name: 'Efectivo pendiente de cuadre' }),
@@ -320,14 +318,14 @@ describe('PaginaCobros: efectivo pendiente de cuadre', function () {
 
       expect(await tarjeta('Carlos Repartidor')).toBeInTheDocument();
       expect(efectivoSimulado).toHaveBeenCalledTimes(2);
-      expect(transferenciasSimulado).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(listarCuadres)).toHaveBeenCalledTimes(1);
       expect(facturasSimulado).not.toHaveBeenCalled();
     });
 
-    it('un error en transferencias no afecta la vista de efectivo', async function () {
+    it('un error en otra vista no afecta la vista de efectivo', async function () {
       const usuario = userEvent.setup();
-      transferenciasSimulado.mockRejectedValue(new ErrorApi(500, ['Falló otra bandeja']));
-      renderizarComo(DESARROLLADOR, '/cobros/transferencias');
+      vi.mocked(listarCuadres).mockRejectedValue(new ErrorApi(500, ['Falló otra bandeja']));
+      renderizarComo(DESARROLLADOR, '/cobros/cuadres');
       expect(await screen.findByRole('alert')).toHaveTextContent('Falló otra bandeja');
 
       await usuario.click(

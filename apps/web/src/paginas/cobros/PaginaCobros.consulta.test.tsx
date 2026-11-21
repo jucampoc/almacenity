@@ -27,6 +27,13 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarRepartidoresConCuadres: vi.fn(),
     listarTransferenciasEnRevision: vi.fn(),
     listarTransferenciasPendientes: vi.fn(),
+    listarHistorialCobros: vi.fn().mockResolvedValue({
+      pagos: [],
+      total: 0,
+      pagina: 1,
+      porPagina: 20,
+      totalPaginas: 0,
+    }),
     obtenerEfectivoPendiente: vi.fn(),
   };
 });
@@ -177,7 +184,7 @@ describe('PaginaCobros: facturas por cobrar en modo de consulta', function () {
       renderizarComo(ENCARGADA_SIN_VER_TODOS, '/cobros');
 
       expect(
-        await screen.findByRole('region', { name: 'Transferencias pendientes' }),
+        await screen.findByRole('heading', { level: 2, name: 'Historial de cobros' }),
       ).toBeInTheDocument();
       expect(screen.queryByRole('region', { name: 'Facturas por cobrar' })).not.toBeInTheDocument();
       expect(facturasSimulado).not.toHaveBeenCalled();

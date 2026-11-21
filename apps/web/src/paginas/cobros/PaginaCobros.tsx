@@ -1,9 +1,5 @@
 import { Navigate, useLocation } from 'react-router';
-import {
-  clavesFinanzas,
-  listarEfectivoEnRevision,
-  listarTransferenciasEnRevision,
-} from '../../api/finanzas';
+import { clavesFinanzas, listarEfectivoEnRevision } from '../../api/finanzas';
 import {
   SubmenuSecciones,
   type EntradaSubmenu,
@@ -18,8 +14,9 @@ import { BandejaFacturasPorCobrar } from './BandejaFacturasPorCobrar';
 import { BandejaHistorialCobros } from './BandejaHistorialCobros';
 import { BandejaHistorialCuadres } from './BandejaHistorialCuadres';
 import { BandejaPagosEnRevision } from './BandejaPagosEnRevision';
-import { BandejaTransferencias } from './BandejaTransferencias';
 import {
+  MOSTRAR_TRANSFERENCIAS_PENDIENTES,
+  PARAMETRO_MOSTRAR_HISTORIAL,
   PARAMETROS_HISTORIAL_CUADRES,
   RUTA_COBROS,
   rutaVistaCobros,
@@ -63,6 +60,18 @@ function destinoInicio(disponibles: EntradaSubmenu[], search: string): string | 
   return veFacturas ? null : disponibles[0].ruta;
 }
 
+export function RedireccionTransferenciasCobros() {
+  const parametros = new URLSearchParams({
+    [PARAMETRO_MOSTRAR_HISTORIAL]: MOSTRAR_TRANSFERENCIAS_PENDIENTES,
+  });
+  return (
+    <Navigate
+      to={{ pathname: rutaVistaCobros('historial'), search: `?${parametros.toString()}` }}
+      replace
+    />
+  );
+}
+
 export function RedireccionFacturasCobros() {
   const { search, hash } = useLocation();
   return <Navigate to={{ pathname: RUTA_COBROS, search, hash }} replace />;
@@ -71,21 +80,6 @@ export function RedireccionFacturasCobros() {
 function VistaFacturas() {
   const veTodosLosCobros = useTienePermiso('cobros.ver_todos');
   return <BandejaFacturasPorCobrar soloConsulta={veTodosLosCobros} />;
-}
-
-function VistaTransferencias() {
-  return (
-    <>
-      <BandejaTransferencias />
-      <BandejaPagosEnRevision
-        id="titulo-transferencias-en-revision"
-        titulo="Transferencias en revisión"
-        descripcion="Transferencias pendientes de facturas anuladas. No se pueden confirmar; revísalas manualmente."
-        claveConsulta={clavesFinanzas.transferenciasEnRevision}
-        consultar={listarTransferenciasEnRevision}
-      />
-    </>
-  );
 }
 
 function VistaEfectivo() {
@@ -106,7 +100,6 @@ function VistaEfectivo() {
 const CONTENIDO: Record<VistaCobros, () => React.JSX.Element> = {
   facturas: VistaFacturas,
   historial: BandejaHistorialCobros,
-  transferencias: VistaTransferencias,
   efectivo: VistaEfectivo,
   cuadres: BandejaHistorialCuadres,
   excepciones: BandejaExcepcionesPago,

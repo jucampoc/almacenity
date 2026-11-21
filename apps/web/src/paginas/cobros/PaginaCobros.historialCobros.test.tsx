@@ -40,6 +40,12 @@ const confirmarSimulado = vi.mocked(confirmarTransferencia);
 const RUTA = '/cobros/historial';
 const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
 const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
+const SOLO_CONFIRMA: PerfilUsuario = {
+  id: 5,
+  nombre: 'Empacador',
+  rol: 'empacador',
+  permisos: [...PERMISOS_POR_ROL.empacador, 'pagos.confirmar'],
+};
 const SOLO_CUADRES: PerfilUsuario = {
   id: 6,
   nombre: 'Empacador',
@@ -405,6 +411,45 @@ describe('PaginaCobros: historial de cobros', function () {
         expect(accionesPorTarjeta()).toEqual([[], [], [], []]);
       });
       expect(tarjetas()[0]).toHaveTextContent('Confirmado');
+    });
+  });
+
+  describe('acceso limitado a transferencias pendientes', function () {
+    it('con solo pagos.confirmar consulta solo transferencias pendientes y puede confirmarlas', async function () {
+      const usuario = userEvent.setup();
+      historialSimulado.mockResolvedValue(
+        crearPagina([crearPago(9, { medio: 'transferencia', estado: 'pendiente' })]),
+      );
+      confirmarSimulado.mockReset();
+      confirmarSimulado.mockResolvedValue({
+        pago: { id: 9, monto: 12345.67, confirmado: true },
+        factura: { numero: 31, saldo: 1000, estado: 'pendiente' },
+      });
+      const enrutador = renderizarComo(SOLO_CONFIRMA, '/cobros');
+
+      await screen.findByRole('list', { name: 'Historial de cobros' });
+      expect(enrutador.state.location.pathname).toBe(RUTA);
+      expect(filtros()).toEqual([
+        { pagina: 1, porPagina: 20, medio: 'transferencia', estado: 'pendiente' },
+      ]);
+      expect(screen.queryByRole('group', { name: 'Mostrar' })).not.toBeInTheDocument();
+
+      await usuario.click(
+        within(tarjetas()[0]).getByRole('button', {
+          name: 'Confirmar transferencia de la factura #31',
+        }),
+      );
+      await usuario.click(within(tarjetas()[0]).getByRole('button', { name: 'Sí, confirmar' }));
+
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Transferencia de $ 12.345,67 confirmada en la factura #31.',
+      );
+      expect(confirmarSimulado).toHaveBeenCalledWith(9);
+      expect(
+        filtros().every(function (filtro) {
+          return filtro.medio === 'transferencia' && filtro.estado === 'pendiente';
+        }),
+      ).toBe(true);
     });
   });
 

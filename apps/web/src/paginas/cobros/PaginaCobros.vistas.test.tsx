@@ -8,8 +8,8 @@ import {
   listarExcepcionesPago,
   listarFacturasPorCobrar,
   listarRepartidoresConCuadres,
+  listarHistorialCobros,
   listarTransferenciasEnRevision,
-  listarTransferenciasPendientes,
   obtenerEfectivoPendiente,
 } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
@@ -20,7 +20,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     ...original,
     listarFacturasPorCobrar: vi.fn(),
     listarExcepcionesPago: vi.fn(),
-    listarTransferenciasPendientes: vi.fn(),
+    listarHistorialCobros: vi.fn(),
     listarTransferenciasEnRevision: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
     listarEfectivoEnRevision: vi.fn(),
@@ -30,7 +30,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
 });
 
 const facturas = vi.mocked(listarFacturasPorCobrar);
-const transferencias = vi.mocked(listarTransferenciasPendientes);
+const historial = vi.mocked(listarHistorialCobros);
 const transferenciasRevision = vi.mocked(listarTransferenciasEnRevision);
 const efectivo = vi.mocked(obtenerEfectivoPendiente);
 const efectivoRevision = vi.mocked(listarEfectivoEnRevision);
@@ -41,7 +41,6 @@ const excepciones = vi.mocked(listarExcepcionesPago);
 const TODAS = [
   'Facturas por cobrar',
   'Historial de cobros',
-  'Transferencias pendientes',
   'Efectivo pendiente de cuadre',
   'Historial de cuadres',
   'Excepciones de pagos',
@@ -99,7 +98,7 @@ function enlace(nombre: string) {
 function llamadas() {
   return {
     facturas: facturas.mock.calls.length,
-    transferencias: transferencias.mock.calls.length,
+    historial: historial.mock.calls.length,
     transferenciasRevision: transferenciasRevision.mock.calls.length,
     efectivo: efectivo.mock.calls.length,
     efectivoRevision: efectivoRevision.mock.calls.length,
@@ -111,7 +110,7 @@ describe('PaginaCobros: vistas y submenú', function () {
   beforeEach(function () {
     for (const simulado of [
       facturas,
-      transferencias,
+      historial,
       transferenciasRevision,
       efectivo,
       efectivoRevision,
@@ -127,7 +126,7 @@ describe('PaginaCobros: vistas y submenú', function () {
       ...PAGINA_VACIA,
       resumen: { totalPorCobrar: 0, antiguedadPromedioDias: null },
     });
-    transferencias.mockResolvedValue({ transferencias: [], ...PAGINA_VACIA });
+    historial.mockResolvedValue({ pagos: [], ...PAGINA_VACIA });
     transferenciasRevision.mockResolvedValue({ pagos: [] });
     efectivo.mockResolvedValue({ repartidores: [] });
     efectivoRevision.mockResolvedValue({ pagos: [] });
@@ -155,7 +154,7 @@ describe('PaginaCobros: vistas y submenú', function () {
     });
 
     it.each([
-      ['con solo pagos.confirmar', SOLO_CONFIRMA, '/cobros/transferencias', 'transferencias'],
+      ['con solo pagos.confirmar', SOLO_CONFIRMA, '/cobros/historial', 'historial'],
     ] as const)(
       '%s, con una sola vista, entra a ella sin submenú y solo la consulta',
       async function (_caso, usuario, ruta, consultada) {
@@ -169,7 +168,7 @@ describe('PaginaCobros: vistas y submenú', function () {
         });
         expect(submenu()).not.toBeInTheDocument();
         const otras = Object.entries(llamadas()).filter(function ([clave]) {
-          return clave !== consultada && clave !== 'transferenciasRevision';
+          return clave !== consultada;
         });
         expect(
           otras.every(function ([, total]) {
@@ -210,8 +209,27 @@ describe('PaginaCobros: vistas y submenú', function () {
       },
     );
 
+    it('con solo pagos.confirmar el historial abre en transferencias pendientes, sin opción de ver todos', async function () {
+      renderizarComo(SOLO_CONFIRMA, '/cobros/historial');
+
+      expect(
+        await screen.findByText('Puedes consultar y confirmar las transferencias pendientes.'),
+      ).toBeInTheDocument();
+      await waitFor(function () {
+        expect(historial).toHaveBeenCalledTimes(1);
+      });
+      expect(historial).toHaveBeenCalledWith({
+        pagina: 1,
+        porPagina: 20,
+        medio: 'transferencia',
+        estado: 'pendiente',
+      });
+      expect(screen.queryByRole('radio', { name: 'Todos los cobros' })).not.toBeInTheDocument();
+      expect(await screen.findByText('No hay transferencias pendientes')).toBeInTheDocument();
+    });
+
     it.each([
-      ['/cobros/transferencias', DISTRIBUIDOR],
+      ['/cobros/historial', SOLO_CUADRES],
       ['/cobros/efectivo', SOLO_CONFIRMA],
       ['/cobros/cuadres', DISTRIBUIDOR],
     ])(
@@ -232,6 +250,29 @@ describe('PaginaCobros: vistas y submenú', function () {
   });
 
   describe('entrada y URL', function () {
+    it('la dirección antigua de transferencias lleva al historial con transferencias pendientes', async function () {
+      const enrutador = renderizarComo(ENCARGADA, '/cobros/transferencias');
+
+      await waitFor(function () {
+        expect(enrutador.state.location.pathname).toBe('/cobros/historial');
+      });
+      expect(enrutador.state.location.search).toBe('?mostrar=transferencias');
+      expect(enrutador.state.historyAction).toBe('REPLACE');
+      expect(await screen.findByRole('radio', { name: 'Transferencias pendientes' })).toBeChecked();
+      await waitFor(function () {
+        expect(historial).toHaveBeenCalledWith({
+          pagina: 1,
+          porPagina: 20,
+          medio: 'transferencia',
+          estado: 'pendiente',
+        });
+      });
+      expect(enlace('Historial de cobros')).toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByRole('region', { name: 'Transferencias pendientes' })).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Transferencias en revisión' })).toBeNull();
+      expect(llamadas()).toMatchObject({ transferenciasRevision: 0 });
+    });
+
     it('/cobros es la página principal de facturas, sin redirigir', async function () {
       const enrutador = renderizarComo(ENCARGADA, '/cobros');
 
@@ -292,27 +333,25 @@ describe('PaginaCobros: vistas y submenú', function () {
       await screen.findByText('No hay facturas por cobrar');
       expect(llamadas()).toEqual({
         facturas: 1,
-        transferencias: 0,
+        historial: 0,
         transferenciasRevision: 0,
         efectivo: 0,
         efectivoRevision: 0,
         cuadres: 0,
       });
 
-      await usuario.click(enlace('Transferencias pendientes'));
+      await usuario.click(enlace('Historial de cobros'));
 
-      expect(
-        await screen.findByText('No hay transferencias pendientes de confirmar'),
-      ).toBeInTheDocument();
-      expect(enrutador.state.location.pathname).toBe('/cobros/transferencias');
-      expect(enlace('Transferencias pendientes')).toHaveAttribute('aria-current', 'page');
+      expect(await screen.findByText('Aún no hay cobros registrados')).toBeInTheDocument();
+      expect(enrutador.state.location.pathname).toBe('/cobros/historial');
+      expect(enlace('Historial de cobros')).toHaveAttribute('aria-current', 'page');
       expect(enlace('Facturas por cobrar')).not.toHaveAttribute('aria-current');
       expect(
         screen.getAllByRole('heading', { level: 2 }).map(function (titulo) {
           return titulo.textContent;
         }),
-      ).toEqual(['Transferencias pendientes']);
-      expect(llamadas()).toMatchObject({ transferencias: 1, efectivo: 0, cuadres: 0 });
+      ).toEqual(['Historial de cobros']);
+      expect(llamadas()).toMatchObject({ historial: 1, efectivo: 0, cuadres: 0 });
 
       await usuario.click(enlace('Historial de cuadres'));
 
@@ -364,7 +403,7 @@ describe('PaginaCobros: vistas y submenú', function () {
 
     it.each([
       ['/cobros/facturas', 'Facturas por cobrar'],
-      ['/cobros/transferencias', 'Transferencias pendientes'],
+      ['/cobros/historial', 'Historial de cobros'],
       ['/cobros/efectivo', 'Efectivo pendiente de cuadre'],
       ['/cobros/cuadres', 'Historial de cuadres'],
     ])('la sección de %s es un contenedor propio para sus columnas', async function (ruta, nombre) {

@@ -22,7 +22,11 @@ import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
 import { ContadorPedidos } from '../componentes/pedidos/ContadorPedidos';
 import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
 import { PaginaCategorias } from '../paginas/categorias/PaginaCategorias';
-import { PaginaCobros, RedireccionFacturasCobros } from '../paginas/cobros/PaginaCobros';
+import {
+  PaginaCobros,
+  RedireccionFacturasCobros,
+  RedireccionTransferenciasCobros,
+} from '../paginas/cobros/PaginaCobros';
 import { VISTAS_COBROS } from '../paginas/cobros/vistas';
 import { PaginaEmpaque } from '../paginas/empaque/PaginaEmpaque';
 import { PaginaFactura } from '../paginas/facturas/PaginaFactura';
@@ -207,6 +211,7 @@ export const SECCIONES: Seccion[] = [
         elemento: createElement(PaginaCobros, { vista: 'facturas', inicio: true }),
       },
       { ruta: 'facturas', elemento: createElement(RedireccionFacturasCobros) },
+      { ruta: 'transferencias', elemento: createElement(RedireccionTransferenciasCobros) },
       ...VISTAS_COBROS.filter(function (definicion) {
         return definicion.vista !== 'facturas';
       }).map(function (definicion) {

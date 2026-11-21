@@ -1,7 +1,7 @@
 import type {
-  PaginaTransferenciasPendientes,
+  PagoHistorialCobro,
+  PaginaHistorialCobros,
   RespuestaConfirmarTransferencia,
-  TransferenciaPendiente,
   UsuarioSesion,
 } from '@almacenity/tipos';
 import { QueryClient } from '@tanstack/react-query';
@@ -14,9 +14,8 @@ import {
   listarCuadres,
   listarEfectivoEnRevision,
   listarFacturasPorCobrar,
+  listarHistorialCobros,
   listarRepartidoresConCuadres,
-  listarTransferenciasEnRevision,
-  listarTransferenciasPendientes,
   obtenerEfectivoPendiente,
 } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
@@ -27,40 +26,42 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
   return {
     ...original,
     listarFacturasPorCobrar: vi.fn(),
-    listarTransferenciasPendientes: vi.fn(),
+    listarHistorialCobros: vi.fn(),
     confirmarTransferencia: vi.fn(),
     obtenerEfectivoPendiente: vi.fn(),
     listarCuadres: vi.fn(),
     listarRepartidoresConCuadres: vi.fn(),
-    listarTransferenciasEnRevision: vi.fn(),
     listarEfectivoEnRevision: vi.fn(),
   };
 });
 
-const transferenciasSimulado = vi.mocked(listarTransferenciasPendientes);
+const transferenciasSimulado = vi.mocked(listarHistorialCobros);
 const facturasSimulado = vi.mocked(listarFacturasPorCobrar);
 const confirmarSimulado = vi.mocked(confirmarTransferencia);
 const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
 const MENSAJE_SALDO =
   'El saldo actual de la factura ($ 20.000) no alcanza para cubrir la transferencia de $ 30.000,5';
 
-function crearTransferencia(cambios: Partial<TransferenciaPendiente> = {}): TransferenciaPendiente {
+function crearTransferencia(cambios: Partial<PagoHistorialCobro> = {}): PagoHistorialCobro {
   return {
     id: 90,
     monto: 30000.5,
+    medio: 'transferencia',
     fecha: '2026-11-15T14:20:00.000Z',
+    nota: null,
+    estado: 'pendiente',
     recibidoPor: { id: 4, nombre: 'Carlos Repartidor' },
-    factura: { numero: 31, saldo: 70000 },
+    factura: { numero: 31 },
     pedido: { numero: 57 },
-    cliente: { nombre: 'Tienda La Esquina' },
+    cliente: { id: 4, nombre: 'Tienda La Esquina' },
     ...cambios,
   };
 }
 
-function pagina(transferencias: TransferenciaPendiente[]): PaginaTransferenciasPendientes {
+function pagina(pagos: PagoHistorialCobro[]): PaginaHistorialCobros {
   return {
-    transferencias,
-    total: transferencias.length,
+    pagos,
+    total: pagos.length,
     pagina: 1,
     porPagina: 20,
     totalPaginas: 1,
@@ -86,8 +87,10 @@ function pendiente<T>() {
   return { promesa, resolver, rechazar };
 }
 
-function tarjeta(id = 90) {
-  return screen.getByRole('listitem', { name: `Transferencia #${id}` });
+const NOMBRE_TARJETA = `Cobro de ${formatearPesos(30000.5)} en la factura #31`;
+
+function tarjeta() {
+  return screen.getByRole('listitem', { name: NOMBRE_TARJETA });
 }
 
 function dialogo() {
@@ -96,8 +99,8 @@ function dialogo() {
 
 async function abrir() {
   const usuario = userEvent.setup();
-  renderizarComo(ENCARGADA, '/cobros/transferencias');
-  await screen.findByRole('listitem', { name: 'Transferencia #90' });
+  renderizarComo(ENCARGADA, '/cobros/historial?mostrar=transferencias');
+  await screen.findByRole('listitem', { name: NOMBRE_TARJETA });
   return usuario;
 }
 
@@ -109,8 +112,6 @@ async function abrirDialogo(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('PaginaCobros: confirmación de transferencias', function () {
   beforeEach(function () {
-    vi.mocked(listarTransferenciasEnRevision).mockReset();
-    vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
     vi.mocked(listarEfectivoEnRevision).mockReset();
     vi.mocked(listarEfectivoEnRevision).mockResolvedValue({ pagos: [] });
     vi.mocked(listarRepartidoresConCuadres).mockReset();
@@ -183,7 +184,7 @@ describe('PaginaCobros: confirmación de transferencias', function () {
   });
 
   describe('éxito', function () {
-    it('confirma con el id, cierra el diálogo, anuncia el saldo y actualiza ambas bandejas', async function () {
+    it('confirma con el id, cierra el diálogo, anuncia el saldo y actualiza el historial y las facturas', async function () {
       const usuario = await abrir();
       const invalidar = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
       await abrirDialogo(usuario);
@@ -204,14 +205,19 @@ describe('PaginaCobros: confirmación de transferencias', function () {
         expect.arrayContaining([
           clavesFinanzas.transferenciasPendientes,
           clavesFinanzas.facturasPorCobrar,
+          clavesFinanzas.historialCobros,
         ]),
       );
       await waitFor(function () {
         expect(transferenciasSimulado).toHaveBeenCalledTimes(2);
       });
-      expect(
-        await screen.findByText('No hay transferencias pendientes de confirmar'),
-      ).toBeInTheDocument();
+      expect(await screen.findByText('No hay transferencias pendientes')).toBeInTheDocument();
+      expect(transferenciasSimulado).toHaveBeenLastCalledWith({
+        pagina: 1,
+        porPagina: 20,
+        medio: 'transferencia',
+        estado: 'pendiente',
+      });
     });
 
     it('si la factura queda pagada lo anuncia', async function () {
