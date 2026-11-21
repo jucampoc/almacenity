@@ -449,6 +449,8 @@ export class FinanzasService {
     const [filas, total] = await this.repositorio.listarHistorialCobros({
       distribuidorId: tienePermiso(permisos, PERMISO_VER_TODOS_COBROS) ? null : usuarioId,
       clienteIds: await this.clientesBuscados(filtro.busqueda),
+      medio: filtro.medio ?? null,
+      estado: filtro.estado ?? null,
       saltar: (pagina - 1) * porPagina,
       tomar: porPagina,
     });

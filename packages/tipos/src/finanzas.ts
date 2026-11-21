@@ -60,7 +60,10 @@ export interface PaginaFacturasCompletadas {
   resumen: ResumenFacturasCompletadas;
 }
 
-export type FiltroHistorialCobros = FiltroFacturasPorCobrar;
+export interface FiltroHistorialCobros extends FiltroFacturasPorCobrar {
+  medio?: MedioPago;
+  estado?: EstadoPagoRegistrado;
+}
 
 export interface PagoHistorialCobro {
   id: number;
@@ -369,7 +372,9 @@ export const ACCIONES_EXCEPCION_PAGO = [
 
 export type AccionExcepcionPago = (typeof ACCIONES_EXCEPCION_PAGO)[number];
 
-export type EstadoPagoRegistrado = 'pendiente' | 'confirmado' | 'cuadrado';
+export const ESTADOS_PAGO_REGISTRADO = ['pendiente', 'confirmado', 'cuadrado'] as const;
+
+export type EstadoPagoRegistrado = (typeof ESTADOS_PAGO_REGISTRADO)[number];
 
 export interface PersonaExcepcion {
   id: number;

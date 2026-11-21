@@ -22,6 +22,7 @@ import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { VALIDAR_NUMERO_FACTURA } from '../ventas/dto/validar-numero';
 import { ListarCuadresDto } from './dto/listar-cuadres.dto';
 import { ListarFacturasPorCobrarDto } from './dto/listar-facturas-por-cobrar.dto';
+import { ListarHistorialCobrosDto } from './dto/listar-historial-cobros.dto';
 import { ListarTransferenciasPendientesDto } from './dto/listar-transferencias-pendientes.dto';
 import { RegistrarCuadreDto } from './dto/registrar-cuadre.dto';
 import { RegistrarPagoDto } from './dto/registrar-pago.dto';
@@ -55,7 +56,7 @@ export class FinanzasController {
   @Permiso('cobros.registrar', 'cobros.ver_todos')
   listarHistorialCobros(
     @UsuarioActual() usuario: UsuarioAutenticado,
-    @Query() filtro: ListarFacturasPorCobrarDto,
+    @Query() filtro: ListarHistorialCobrosDto,
   ): Promise<PaginaHistorialCobros> {
     return this.servicio.listarHistorialCobros(usuario.sub, usuario.permisos, filtro);
   }

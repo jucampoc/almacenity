@@ -35,7 +35,9 @@ const RUTA_PAGOS = '/finanzas/pagos';
 const RUTA_CUADRES = '/finanzas/cuadres';
 const RUTA_EXCEPCIONES_PAGO = '/finanzas/excepciones-pago';
 
-function normalizarFiltroFacturas(filtro: FiltroFacturasPorCobrar): FiltroFacturasPorCobrar {
+function normalizarFiltroFacturas<T extends FiltroFacturasPorCobrar>(
+  filtro: T,
+): Omit<T, 'busqueda'> & Pick<FiltroFacturasPorCobrar, 'busqueda'> {
   const { busqueda, ...resto } = filtro;
   const texto = busqueda?.trim();
   return texto ? { ...resto, busqueda: texto } : resto;
@@ -89,7 +91,7 @@ export const clavesFinanzas = {
   },
 };
 
-function parametrosFacturas(filtro: FiltroFacturasPorCobrar): string {
+function crearParametrosFacturas(filtro: FiltroFacturasPorCobrar): URLSearchParams {
   const parametros = new URLSearchParams();
   if (filtro.pagina !== undefined) {
     parametros.set('pagina', String(filtro.pagina));
@@ -101,8 +103,27 @@ function parametrosFacturas(filtro: FiltroFacturasPorCobrar): string {
   if (busqueda) {
     parametros.set('busqueda', busqueda);
   }
+  return parametros;
+}
+
+function aConsulta(parametros: URLSearchParams): string {
   const texto = parametros.toString();
   return texto ? `?${texto}` : '';
+}
+
+function parametrosFacturas(filtro: FiltroFacturasPorCobrar): string {
+  return aConsulta(crearParametrosFacturas(filtro));
+}
+
+function parametrosHistorial(filtro: FiltroHistorialCobros): string {
+  const parametros = crearParametrosFacturas(filtro);
+  if (filtro.medio !== undefined) {
+    parametros.set('medio', filtro.medio);
+  }
+  if (filtro.estado !== undefined) {
+    parametros.set('estado', filtro.estado);
+  }
+  return aConsulta(parametros);
 }
 
 export function listarFacturasPorCobrar(
@@ -124,7 +145,7 @@ export function listarFacturasCompletadas(
 export function listarHistorialCobros(
   filtro: FiltroHistorialCobros = {},
 ): Promise<PaginaHistorialCobros> {
-  return solicitar<PaginaHistorialCobros>(`${RUTA_HISTORIAL_COBROS}${parametrosFacturas(filtro)}`);
+  return solicitar<PaginaHistorialCobros>(`${RUTA_HISTORIAL_COBROS}${parametrosHistorial(filtro)}`);
 }
 
 export function obtenerCobroFactura(numeroFactura: number): Promise<CobroFactura> {

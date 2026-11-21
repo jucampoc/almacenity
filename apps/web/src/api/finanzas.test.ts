@@ -390,8 +390,24 @@ describe('api de finanzas', function () {
       ],
       [
         'valores indefinidos y búsqueda vacía',
-        { pagina: undefined, porPagina: undefined, busqueda: '   ' },
+        {
+          pagina: undefined,
+          porPagina: undefined,
+          busqueda: '   ',
+          medio: undefined,
+          estado: undefined,
+        },
         '/api/finanzas/cobros/historial',
+      ],
+      [
+        'transferencias pendientes',
+        { medio: 'transferencia' as const, estado: 'pendiente' as const },
+        '/api/finanzas/cobros/historial?medio=transferencia&estado=pendiente',
+      ],
+      [
+        'estado cuadrado con búsqueda y paginación',
+        { pagina: 2, porPagina: 50, busqueda: ' sol ', estado: 'cuadrado' as const },
+        '/api/finanzas/cobros/historial?pagina=2&porPagina=50&busqueda=sol&estado=cuadrado',
       ],
     ])('envía solo los parámetros con valor: %s', async function (_caso, filtro, url) {
       fetchSimulado.mockResolvedValueOnce(crearRespuesta(HISTORIAL));
@@ -404,6 +420,7 @@ describe('api de finanzas', function () {
     it.each([
       [403, 'No tienes permiso para realizar esta acción'],
       [400, 'La búsqueda no puede tener más de 100 caracteres'],
+      [400, 'El estado del pago debe ser pendiente, confirmado o cuadrado'],
     ])('propaga el error %s de la api: %s', async function (estado, mensaje) {
       const cuerpo = { statusCode: estado, message: [mensaje] };
       fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
@@ -439,6 +456,45 @@ describe('api de finanzas', function () {
       expect(clavesFinanzas.listaHistorialCobros({})).not.toEqual(
         clavesFinanzas.listaFacturasCompletadas({}),
       );
+    });
+
+    it('incluye medio y estado en la clave sin mezclar listas distintas', function () {
+      const pendientes = clavesFinanzas.listaHistorialCobros({
+        medio: 'transferencia',
+        estado: 'pendiente',
+      });
+
+      expect(pendientes).toEqual([
+        'finanzas',
+        'cobros',
+        'historial',
+        'lista',
+        { medio: 'transferencia', estado: 'pendiente' },
+      ]);
+      for (const otro of [
+        {},
+        { medio: 'transferencia' as const },
+        { estado: 'pendiente' as const },
+        { medio: 'efectivo' as const, estado: 'pendiente' as const },
+        { medio: 'transferencia' as const, estado: 'cuadrado' as const },
+      ]) {
+        expect(clavesFinanzas.listaHistorialCobros(otro)).not.toEqual(pendientes);
+      }
+      expect(
+        clavesFinanzas.listaHistorialCobros({
+          medio: 'transferencia',
+          estado: 'pendiente',
+          busqueda: '  sol ',
+        }),
+      ).toEqual(
+        clavesFinanzas.listaHistorialCobros({
+          medio: 'transferencia',
+          estado: 'pendiente',
+          busqueda: 'sol',
+        }),
+      );
+      expect(pendientes.slice(0, 3)).toEqual(clavesFinanzas.historialCobros);
+      expect(pendientes).not.toEqual(clavesFinanzas.listaTransferenciasPendientes({}));
     });
   });
 

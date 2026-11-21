@@ -1146,6 +1146,134 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
       await consultarHistorial(repartidor.token, '?pagina=0').expect(400);
       await consultarHistorial(repartidor.token, '?repartidorId=1').expect(400);
     });
+
+    it('filtra por medio y estado antes de contar y paginar, con los estados de la api', async function () {
+      const factura = await crearFactura({ repartidorId: repartidor.id });
+      const transferenciaPendiente = await crearPago(factura.id, {
+        medio: 'transferencia',
+        fecha: new Date('2026-11-06T12:00:00.000Z'),
+      });
+      const transferenciaPendienteB = await crearPago(factura.id, {
+        medio: 'transferencia',
+        fecha: new Date('2026-11-05T12:00:00.000Z'),
+      });
+      const transferenciaPendienteC = await crearPago(factura.id, {
+        medio: 'transferencia',
+        fecha: new Date('2026-11-04T12:00:00.000Z'),
+      });
+      const transferenciaConfirmada = await crearPago(factura.id, {
+        medio: 'transferencia',
+        estado: 'confirmado',
+        fecha: new Date('2026-11-03T12:00:00.000Z'),
+      });
+      const efectivoPendiente = await crearPago(factura.id, {
+        fecha: new Date('2026-11-02T12:00:00.000Z'),
+      });
+      const efectivoCuadrado = await crearPago(factura.id, {
+        estado: 'cuadrado',
+        fecha: new Date('2026-11-01T12:00:00.000Z'),
+      });
+
+      expect(ids(await historial())).toEqual([
+        transferenciaPendiente.id,
+        transferenciaPendienteB.id,
+        transferenciaPendienteC.id,
+        transferenciaConfirmada.id,
+        efectivoPendiente.id,
+        efectivoCuadrado.id,
+      ]);
+      const pendientes = await historial(repartidor.token, '?medio=transferencia&estado=pendiente');
+      expect(ids(pendientes)).toEqual([
+        transferenciaPendiente.id,
+        transferenciaPendienteB.id,
+        transferenciaPendienteC.id,
+      ]);
+      expect(
+        pendientes.pagos.every(function (pago) {
+          return pago.medio === 'transferencia' && pago.estado === 'pendiente';
+        }),
+      ).toBe(true);
+      expect(ids(await historial(repartidor.token, '?estado=pendiente'))).toEqual([
+        transferenciaPendiente.id,
+        transferenciaPendienteB.id,
+        transferenciaPendienteC.id,
+        efectivoPendiente.id,
+      ]);
+      expect(ids(await historial(repartidor.token, '?estado=confirmado'))).toEqual([
+        transferenciaConfirmada.id,
+      ]);
+      const cuadrados = await historial(repartidor.token, '?estado=cuadrado');
+      expect(ids(cuadrados)).toEqual([efectivoCuadrado.id]);
+      expect(cuadrados.pagos[0].estado).toBe('cuadrado');
+      expect(ids(await historial(repartidor.token, '?medio=efectivo'))).toEqual([
+        efectivoPendiente.id,
+        efectivoCuadrado.id,
+      ]);
+
+      const primera = await historial(
+        repartidor.token,
+        '?medio=transferencia&estado=pendiente&porPagina=2',
+      );
+      const segunda = await historial(
+        repartidor.token,
+        '?medio=transferencia&estado=pendiente&porPagina=2&pagina=2',
+      );
+      expect(ids(primera)).toEqual([transferenciaPendiente.id, transferenciaPendienteB.id]);
+      expect(ids(segunda)).toEqual([transferenciaPendienteC.id]);
+      expect(segunda).toMatchObject({ total: 3, pagina: 2, porPagina: 2, totalPaginas: 2 });
+    });
+
+    it('los filtros conservan el alcance, los permisos y la búsqueda', async function () {
+      const otro = await crearUsuarioPrueba('200', 'distribuidor');
+      const cliente = await crearCliente('Cliente Filtro Historial', '8888');
+      const propia = await crearFactura({ repartidorId: repartidor.id, clienteId: cliente.id });
+      const ajena = await crearFactura({ repartidorId: otro.id, clienteId: cliente.id });
+      const anulada = await crearFactura({
+        repartidorId: repartidor.id,
+        clienteId: cliente.id,
+        estadoFactura: 'anulada',
+      });
+      const propio = await crearPago(propia.id, { medio: 'transferencia' });
+      const ajeno = await crearPago(ajena.id, { medio: 'transferencia', recibidoPorId: otro.id });
+      await crearPago(anulada.id, { medio: 'transferencia' });
+      await crearPago(propia.id, { medio: 'transferencia', estado: 'confirmado' });
+      const filtro = '?medio=transferencia&estado=pendiente&busqueda=filtro%20historial';
+
+      expect(ids(await historial(repartidor.token, filtro))).toEqual([propio.id]);
+      expect(ids(await historial(tokenEncargada, filtro)).sort(ascendente)).toEqual(
+        [propio.id, ajeno.id].sort(ascendente),
+      );
+      expect((await historial(tokenEncargada, filtro)).total).toBe(2);
+      await consultarHistorial(tokenEmpacador, filtro).expect(403);
+      await consultarHistorial(tokenCliente, filtro).expect(403);
+    });
+
+    it.each([
+      [
+        'un medio no permitido',
+        '?medio=cheque',
+        'El medio de pago debe ser efectivo o transferencia',
+      ],
+      [
+        'un estado no permitido',
+        '?estado=anulado',
+        'El estado del pago debe ser pendiente, confirmado o cuadrado',
+      ],
+      [
+        'un estado con mayúsculas',
+        '?estado=Pendiente',
+        'El estado del pago debe ser pendiente, confirmado o cuadrado',
+      ],
+      [
+        'un medio repetido',
+        '?medio=efectivo&medio=transferencia',
+        'El medio de pago debe ser efectivo o transferencia',
+      ],
+    ])('rechaza %s', async function (_caso, consulta, mensaje) {
+      const respuesta = await consultarHistorial(repartidor.token, consulta).expect(400);
+
+      expect((respuesta.body as { message: string[] }).message).toEqual([mensaje]);
+    });
   });
 
   describe('privacidad', function () {

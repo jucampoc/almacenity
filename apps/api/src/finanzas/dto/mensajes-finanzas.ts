@@ -55,3 +55,8 @@ export const MENSAJES_EXCEPCION = {
   claveObligatoria: 'La clave de idempotencia es obligatoria',
   claveFormato: 'La clave de idempotencia debe ser un UUID v4',
 };
+
+export const MENSAJES_HISTORIAL_COBROS = {
+  medioValido: 'El medio de pago debe ser efectivo o transferencia',
+  estadoValido: 'El estado del pago debe ser pendiente, confirmado o cuadrado',
+};

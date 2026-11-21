@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { EstadoPagoRegistrado } from '@almacenity/tipos';
 import {
   EstadoFactura,
   EstadoPedido,
@@ -86,6 +87,12 @@ const SELECCION_PAGO_HISTORIAL = {
   },
 } satisfies Prisma.PagoSelect;
 
+const CONDICION_ESTADO_PAGO: Record<EstadoPagoRegistrado, Prisma.PagoWhereInput> = {
+  pendiente: { confirmado: false, cuadreId: null },
+  confirmado: { confirmado: true, cuadreId: null },
+  cuadrado: { cuadreId: { not: null } },
+};
+
 export type FilaPagoHistorial = Prisma.PagoGetPayload<{
   select: typeof SELECCION_PAGO_HISTORIAL;
 }>;
@@ -93,6 +100,8 @@ export type FilaPagoHistorial = Prisma.PagoGetPayload<{
 export interface ConsultaHistorialCobros {
   distribuidorId: number | null;
   clienteIds: number[] | null;
+  medio: MedioPago | null;
+  estado: EstadoPagoRegistrado | null;
   saltar: number;
   tomar: number;
 }
@@ -479,6 +488,8 @@ export class FinanzasRepository {
 
   listarHistorialCobros(consulta: ConsultaHistorialCobros): Promise<[FilaPagoHistorial[], number]> {
     const where: Prisma.PagoWhereInput = {
+      ...(consulta.medio === null ? {} : { medio: consulta.medio }),
+      ...(consulta.estado === null ? {} : CONDICION_ESTADO_PAGO[consulta.estado]),
       factura: {
         estado: { not: EstadoFactura.anulada },
         pedido: {
