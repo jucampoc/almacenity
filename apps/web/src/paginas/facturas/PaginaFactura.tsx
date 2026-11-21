@@ -1,13 +1,13 @@
 import type {
-  CuotaFactura,
+  CuotaFacturaConEstado,
   DetalleFacturaInterna,
   LineaFacturaDetalle,
   PeriodicidadCuotas,
-  PlanCuotasConCalendario,
+  PlanCuotasConEstado,
 } from '@almacenity/tipos';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, FileX, Printer } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
 import { clavesVentas, obtenerFactura } from '../../api/ventas';
@@ -24,7 +24,7 @@ import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
-import { ESTADOS_FACTURA_ETIQUETA, FORMAS_PAGO_ETIQUETA } from './estados';
+import { ESTADOS_CUOTA_ETIQUETA, ESTADOS_FACTURA_ETIQUETA, FORMAS_PAGO_ETIQUETA } from './estados';
 import { RUTA_FACTURAS, rutaListado } from './navegacion';
 import { SeccionCobroFactura } from './SeccionCobroFactura';
 
@@ -56,7 +56,7 @@ const ETIQUETAS_PERIODICIDAD: Record<PeriodicidadCuotas, string> = {
   mensual: 'Mensual',
 };
 
-function describirPlan(plan: PlanCuotasConCalendario): string {
+function describirPlan(plan: PlanCuotasConEstado): string {
   const cuotas = plan.numeroCuotas === 1 ? '1 cuota' : `${plan.numeroCuotas} cuotas`;
   return `${ETIQUETAS_PERIODICIDAD[plan.periodicidad]} · ${cuotas}`;
 }
@@ -67,54 +67,90 @@ function describirCondicion(factura: DetalleFacturaInterna): { etiqueta: string;
     : { etiqueta: 'Plazo', valor: describirPlazo(factura.plazoDias) };
 }
 
-function proximaCuota(cuotas: CuotaFactura[], ahora: number): CuotaFactura | null {
+function proximaCuota(cuotas: CuotaFacturaConEstado[]): CuotaFacturaConEstado | null {
   return (
     cuotas.find(function (cuota) {
-      return Date.parse(cuota.vencimiento) >= ahora;
+      return cuota.porCobrar > 0;
     }) ?? null
   );
 }
 
-function instanteActual(): number {
-  return Date.now();
+function ProximaCuota({
+  proxima,
+  numeroCuotas,
+}: {
+  proxima: CuotaFacturaConEstado | null;
+  numeroCuotas: number;
+}) {
+  if (!proxima) {
+    return (
+      <p className="rounded-md bg-fondo p-4 text-cuerpo text-texto print:hidden">
+        No hay cuotas pendientes por cobrar.
+      </p>
+    );
+  }
+  return (
+    <section
+      aria-label="Próxima cuota"
+      className="flex flex-col gap-3 rounded-md bg-primario-suave p-4 @xl:flex-row @xl:items-center @xl:justify-between print:hidden"
+    >
+      <p className="text-cuerpo-destacado font-semibold text-texto">Próxima cuota</p>
+      <dl className="grid grid-cols-1 gap-3 @md:grid-cols-3 @xl:gap-8">
+        <div className="flex flex-col gap-1">
+          <dt className="text-cuerpo-pequeno text-texto-suave">Cuota</dt>
+          <dd className="text-cuerpo font-semibold text-texto tabular-nums">
+            {proxima.numero} de {numeroCuotas}
+          </dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-cuerpo-pequeno text-texto-suave">Vence el</dt>
+          <dd className="text-cuerpo font-semibold text-texto">
+            {formatearFecha(proxima.vencimiento)}
+          </dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-cuerpo-pequeno text-texto-suave">Por cobrar</dt>
+          <dd className="text-precio font-bold text-texto tabular-nums">
+            {formatearPesos(proxima.porCobrar)}
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
 }
 
+const COLUMNAS_IMPORTES: { clave: ImporteCuota; titulo: string }[] = [
+  { clave: 'monto', titulo: 'Monto' },
+  { clave: 'pagado', titulo: 'Pagado' },
+  { clave: 'credito', titulo: 'Crédito' },
+  { clave: 'enVerificacion', titulo: 'En verificación' },
+  { clave: 'saldo', titulo: 'Saldo' },
+  { clave: 'porCobrar', titulo: 'Por cobrar' },
+];
+
+type ImporteCuota = 'monto' | 'pagado' | 'credito' | 'enVerificacion' | 'saldo' | 'porCobrar';
+
 function CalendarioCuotas({ factura }: { factura: DetalleFacturaInterna }) {
-  const [ahora] = useState(instanteActual);
   const plan = factura.planCuotas;
   if (!plan) {
     return null;
   }
-  const proxima = factura.estado === 'pendiente' ? proximaCuota(plan.cuotas, ahora) : null;
+  const proxima = proximaCuota(plan.cuotas);
+  const destacada = factura.estado === 'pendiente' ? proxima : null;
   return (
     <section aria-labelledby="titulo-calendario-cuotas" className={`${CLASES_SECCION} @container`}>
       <h2 id="titulo-calendario-cuotas" className="text-cuerpo-destacado font-semibold text-texto">
         Calendario de cuotas
       </h2>
-      <div className="grid gap-4 @3xl:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] @3xl:items-start">
-        {factura.estado === 'pendiente' &&
-          (proxima ? (
-            <div
-              aria-label="Próxima cuota"
-              className="flex flex-col gap-1 rounded-md bg-primario-suave p-4 print:hidden"
-            >
-              <p className="text-cuerpo-pequeno font-semibold text-texto">
-                Próxima cuota · {proxima.numero} de {plan.numeroCuotas}
-              </p>
-              <p className="text-precio font-bold text-texto tabular-nums">
-                {formatearPesos(proxima.monto)}
-              </p>
-              <p className="text-cuerpo text-texto">
-                Vence el {formatearFecha(proxima.vencimiento)}
-              </p>
-            </div>
-          ) : (
-            <p className="rounded-md bg-fondo p-4 text-cuerpo text-texto print:hidden">
-              Todas las cuotas ya vencieron.
-            </p>
-          ))}
-        <div className="max-h-96 overflow-y-auto rounded-md border border-borde print:max-h-none print:overflow-visible print:border-0">
-          <table aria-label="Cuotas de la factura" className="w-full text-cuerpo-pequeno">
+      <div className="flex min-w-0 flex-col gap-4">
+        {factura.estado === 'pendiente' && (
+          <ProximaCuota proxima={proxima} numeroCuotas={plan.numeroCuotas} />
+        )}
+        <div className="max-h-96 overflow-auto rounded-md border border-borde print:max-h-none print:overflow-visible print:border-0">
+          <table
+            aria-label="Cuotas de la factura"
+            className="w-full min-w-[52rem] text-cuerpo-pequeno print:min-w-0"
+          >
             <thead className="sticky top-0 bg-superficie">
               <tr className="border-b border-borde text-left text-texto-suave">
                 <th scope="col" className="px-3 py-2 font-semibold">
@@ -123,24 +159,53 @@ function CalendarioCuotas({ factura }: { factura: DetalleFacturaInterna }) {
                 <th scope="col" className="px-3 py-2 font-semibold">
                   Vencimiento
                 </th>
-                <th scope="col" className="px-3 py-2 text-right font-semibold">
-                  Monto
+                {COLUMNAS_IMPORTES.map(function (columna) {
+                  return (
+                    <th
+                      key={columna.clave}
+                      scope="col"
+                      className="px-3 py-2 text-right font-semibold"
+                    >
+                      {columna.titulo}
+                    </th>
+                  );
+                })}
+                <th scope="col" className="px-3 py-2 font-semibold">
+                  Estado
                 </th>
               </tr>
             </thead>
             <tbody>
               {plan.cuotas.map(function (cuota) {
-                const esProxima = proxima !== null && cuota.numero === proxima.numero;
+                const esProxima = destacada !== null && cuota.numero === destacada.numero;
+                const estado = ESTADOS_CUOTA_ETIQUETA[cuota.estado];
                 return (
                   <tr
                     key={cuota.numero}
                     aria-current={esProxima ? 'true' : undefined}
                     className={`border-b border-borde last:border-0 ${esProxima ? 'bg-primario-suave font-semibold' : ''}`}
                   >
-                    <td className="px-3 py-2 text-texto tabular-nums">{cuota.numero}</td>
-                    <td className="px-3 py-2 text-texto">{formatearFecha(cuota.vencimiento)}</td>
-                    <td className="px-3 py-2 text-right text-texto tabular-nums">
-                      {formatearPesos(cuota.monto)}
+                    <th
+                      scope="row"
+                      className="px-3 py-2 text-left font-normal text-texto tabular-nums"
+                    >
+                      {cuota.numero}
+                    </th>
+                    <td className="px-3 py-2 whitespace-nowrap text-texto">
+                      {formatearFecha(cuota.vencimiento)}
+                    </td>
+                    {COLUMNAS_IMPORTES.map(function (columna) {
+                      return (
+                        <td
+                          key={columna.clave}
+                          className="px-3 py-2 text-right whitespace-nowrap text-texto tabular-nums"
+                        >
+                          {formatearPesos(cuota[columna.clave])}
+                        </td>
+                      );
+                    })}
+                    <td className="px-3 py-2">
+                      <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
                     </td>
                   </tr>
                 );

@@ -251,58 +251,147 @@ describe('PaginaFactura', function () {
         );
       });
 
-      it('muestra el calendario del servidor en su orden, con número, vencimiento y monto', async function () {
-        obtenerSimulado.mockResolvedValue(conPlan());
+      const CON_ESTADOS = {
+        ...PLAN,
+        numeroCuotas: 4,
+        cuotas: [
+          {
+            ...PLAN.cuotas[0],
+            pagado: 15000,
+            credito: 6266.66,
+            saldo: 0,
+            porCobrar: 0,
+            estado: 'cubierta' as const,
+          },
+          {
+            ...PLAN.cuotas[1],
+            enVerificacion: 21266.66,
+            porCobrar: 0,
+            estado: 'en_verificacion' as const,
+          },
+          {
+            ...PLAN.cuotas[2],
+            pagado: 1000.5,
+            enVerificacion: 2000,
+            saldo: 98999.49,
+            porCobrar: 96999.49,
+            estado: 'parcial' as const,
+          },
+          {
+            numero: 4,
+            fecha: '2027-02-28',
+            vencimiento: '2027-03-01T04:59:59.999Z',
+            monto: 500,
+            pagado: 0,
+            credito: 0,
+            enVerificacion: 0,
+            saldo: 500,
+            porCobrar: 500,
+            vencida: true,
+            estado: 'vencida' as const,
+          },
+        ],
+      };
+
+      function contenidoFilas() {
+        return filas().map(function (fila) {
+          return [
+            ...within(fila).getAllByRole('rowheader'),
+            ...within(fila).getAllByRole('cell'),
+          ].map(function (celda) {
+            return normalizar(celda.textContent);
+          });
+        });
+      }
+
+      it('muestra en cada cuota el vencimiento, los importes y el estado que envía el servidor', async function () {
+        obtenerSimulado.mockResolvedValue(conPlan({ planCuotas: CON_ESTADOS }));
 
         renderizarComo(ENCARGADA, '/facturas/8');
 
         await screen.findByRole('region', { name: 'Calendario de cuotas' });
         expect(
-          filas().map(function (fila) {
-            return within(fila)
-              .getAllByRole('cell')
-              .map(function (celda) {
-                return normalizar(celda.textContent);
-              });
-          }),
-        ).toEqual(
-          PLAN.cuotas.map(function (cuota) {
+          within(screen.getByRole('table', { name: 'Cuotas de la factura' }))
+            .getAllByRole('columnheader')
+            .map(function (celda) {
+              return celda.textContent;
+            }),
+        ).toEqual([
+          'Cuota',
+          'Vencimiento',
+          'Monto',
+          'Pagado',
+          'Crédito',
+          'En verificación',
+          'Saldo',
+          'Por cobrar',
+          'Estado',
+        ]);
+        expect(contenidoFilas()).toEqual(
+          CON_ESTADOS.cuotas.map(function (cuota, indice) {
             return [
               String(cuota.numero),
               normalizar(formatearFecha(cuota.vencimiento)),
-              normalizar(formatearPesos(cuota.monto)),
+              ...[
+                cuota.monto,
+                cuota.pagado,
+                cuota.credito,
+                cuota.enVerificacion,
+                cuota.saldo,
+                cuota.porCobrar,
+              ].map(function (valor) {
+                return normalizar(formatearPesos(valor));
+              }),
+              ['Cubierta con crédito', 'En verificación', 'Abono parcial', 'Vencida'][indice],
             ];
           }),
         );
       });
 
-      it('destaca la primera cuota que aún no vence, con su fecha y monto', async function () {
-        obtenerSimulado.mockResolvedValue(conPlan());
+      it('destaca la primera cuota con importe por cobrar, sin elegirla por fecha', async function () {
+        obtenerSimulado.mockResolvedValue(conPlan({ planCuotas: CON_ESTADOS }));
 
         renderizarComo(ENCARGADA, '/facturas/8');
 
-        const proxima = await screen.findByLabelText('Próxima cuota');
+        const proxima = await screen.findByRole('region', { name: 'Próxima cuota' });
         const texto = normalizar(proxima.textContent);
-        expect(texto).toContain('Próxima cuota · 2 de 3');
-        expect(texto).toContain(normalizar(formatearPesos(21266.66)));
+        expect(texto).toContain('Cuota3 de 4');
         expect(texto).toContain(
-          `Vence el ${normalizar(formatearFecha('2026-12-31T04:59:59.999Z'))}`,
+          `Vence el${normalizar(formatearFecha('2027-01-31T04:59:59.999Z'))}`,
         );
+        expect(texto).toContain(`Por cobrar${normalizar(formatearPesos(96999.49))}`);
         expect(
           filas().map(function (fila) {
             return fila.getAttribute('aria-current');
           }),
-        ).toEqual([null, 'true', null]);
+        ).toEqual([null, null, 'true', null]);
       });
 
-      it('si todas las cuotas vencieron lo indica sin destacar ninguna', async function () {
-        vi.setSystemTime(new Date('2027-02-01T15:00:00.000Z'));
-        obtenerSimulado.mockResolvedValue(conPlan());
+      it('sin cuotas por cobrar lo indica y no destaca cuotas pagadas, cubiertas ni reservadas', async function () {
+        obtenerSimulado.mockResolvedValue(
+          conPlan({
+            planCuotas: {
+              ...CON_ESTADOS,
+              numeroCuotas: 3,
+              cuotas: [
+                CON_ESTADOS.cuotas[0],
+                CON_ESTADOS.cuotas[1],
+                {
+                  ...PLAN.cuotas[2],
+                  pagado: 99999.99,
+                  saldo: 0,
+                  porCobrar: 0,
+                  estado: 'pagada' as const,
+                },
+              ],
+            },
+          }),
+        );
 
         renderizarComo(ENCARGADA, '/facturas/8');
 
-        expect(await screen.findByText('Todas las cuotas ya vencieron.')).toBeInTheDocument();
-        expect(screen.queryByLabelText('Próxima cuota')).not.toBeInTheDocument();
+        expect(await screen.findByText('No hay cuotas pendientes por cobrar.')).toBeInTheDocument();
+        expect(screen.queryByRole('region', { name: 'Próxima cuota' })).not.toBeInTheDocument();
         expect(
           filas().every(function (fila) {
             return !fila.hasAttribute('aria-current');
@@ -322,8 +411,8 @@ describe('PaginaFactura', function () {
             return !fila.hasAttribute('aria-current');
           }),
         ).toBe(true);
-        expect(screen.queryByLabelText('Próxima cuota')).not.toBeInTheDocument();
-        expect(screen.queryByText('Todas las cuotas ya vencieron.')).not.toBeInTheDocument();
+        expect(screen.queryByRole('region', { name: 'Próxima cuota' })).not.toBeInTheDocument();
+        expect(screen.queryByText('No hay cuotas pendientes por cobrar.')).not.toBeInTheDocument();
       });
 
       it('una sola cuota se describe en singular', async function () {
