@@ -119,6 +119,15 @@ export interface PlanCuotasConEstado extends PlanCuotasFactura {
   cuotas: CuotaFacturaConEstado[];
 }
 
+export interface CuotaReferenciaCobro extends CuotaFactura {
+  saldo: number;
+  porCobrar: number;
+}
+
+export interface PlanCuotasCobro extends PlanCuotasConEstado {
+  referencia: CuotaReferenciaCobro | null;
+}
+
 export const ESTADOS_FACTURA = ['pendiente', 'pagada', 'anulada'] as const;
 
 export type EstadoFactura = (typeof ESTADOS_FACTURA)[number];

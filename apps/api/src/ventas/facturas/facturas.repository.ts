@@ -31,6 +31,16 @@ const INCLUSION_FACTURA = {
 
 export type FacturaConPedido = Prisma.FacturaGetPayload<{ include: typeof INCLUSION_FACTURA }>;
 
+export const SELECCION_CUOTAS_PERSISTIDAS = {
+  orderBy: { numero: 'asc' },
+  select: { numero: true, fecha: true, vencimiento: true, monto: true },
+} satisfies Prisma.Factura$cuotasArgs;
+
+export const SELECCION_CREDITOS_APROBADOS = {
+  where: { estado: EstadoDevolucion.aprobada },
+  select: { montoCredito: true },
+} satisfies Prisma.PedidoDetalle$devolucionesArgs;
+
 const SELECCION_DETALLE = {
   numero: true,
   fecha: true,
@@ -42,10 +52,7 @@ const SELECCION_DETALLE = {
   total: true,
   saldo: true,
   estado: true,
-  cuotas: {
-    orderBy: { numero: 'asc' },
-    select: { numero: true, fecha: true, vencimiento: true, monto: true },
-  },
+  cuotas: SELECCION_CUOTAS_PERSISTIDAS,
   pagos: {
     orderBy: { id: 'asc' },
     select: {
@@ -70,10 +77,7 @@ const SELECCION_DETALLE = {
           varianteId: true,
           cantidad: true,
           precioUnitario: true,
-          devoluciones: {
-            where: { estado: EstadoDevolucion.aprobada },
-            select: { montoCredito: true },
-          },
+          devoluciones: SELECCION_CREDITOS_APROBADOS,
           variante: {
             select: {
               nombre: true,

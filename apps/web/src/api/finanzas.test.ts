@@ -58,6 +58,7 @@ const RESPUESTA_PAGO: RespuestaRegistrarPago = {
 
 const COBRO: CobroFactura = {
   ...FACTURA,
+  planCuotas: null,
   totalAbonado: 19999.5,
   pagos: [
     {

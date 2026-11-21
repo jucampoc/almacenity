@@ -2,6 +2,8 @@ import type {
   DetalleFacturaInterna,
   FacturaPedidoCliente,
   PlanCuotasConCalendario,
+  CuotaReferenciaCobro,
+  MedioPago,
   PlanCuotasConEstado,
   ResumenFacturaListado,
 } from '@almacenity/tipos';
@@ -13,7 +15,12 @@ import type {
   PeriodicidadCuotas,
   Prisma,
 } from '../../generated/prisma/client';
-import { calcularCuotas, calcularEstadoDeCuotas, fechaInicioDeCuotas } from './cuotas';
+import {
+  calcularCuotas,
+  calcularEstadoDeCuotas,
+  fechaInicioDeCuotas,
+  type CuotaPersistida,
+} from './cuotas';
 import type { FacturaDetallada, FacturaListada } from './facturas.repository';
 
 export interface DatosFactura {
@@ -86,10 +93,24 @@ export function aResumenFacturaListado(factura: FacturaListada): ResumenFacturaL
   };
 }
 
-export function aPlanCuotasConEstado(
-  factura: FacturaDetallada,
+export interface DatosEstadoCuotas {
+  periodicidadCuotas: PeriodicidadCuotas | null;
+  numeroCuotas: number | null;
+  fechaInicioCuotas: Date | null;
+  cuotas: CuotaPersistida[];
+  pagos: { monto: Prisma.Decimal; medio: MedioPago; confirmado: boolean }[];
+  pedido: { detalles: { devoluciones: { montoCredito: Prisma.Decimal }[] }[] };
+}
+
+export interface PlanCuotasConReferencia {
+  plan: PlanCuotasConEstado;
+  referencia: CuotaReferenciaCobro | null;
+}
+
+export function aEstadoDePlanCuotas(
+  factura: DatosEstadoCuotas,
   instante: Date,
-): PlanCuotasConEstado | null {
+): PlanCuotasConReferencia | null {
   if (
     factura.periodicidadCuotas === null ||
     factura.numeroCuotas === null ||
@@ -122,7 +143,7 @@ export function aPlanCuotasConEstado(
     },
     instante,
   );
-  return {
+  const plan: PlanCuotasConEstado = {
     periodicidad: factura.periodicidadCuotas,
     numeroCuotas: factura.numeroCuotas,
     fechaInicio: fechaInicioDeCuotas(factura.fechaInicioCuotas),
@@ -142,6 +163,30 @@ export function aPlanCuotasConEstado(
       };
     }),
   };
+  const referencia = plan.cuotas.find(function (cuota) {
+    return cuota.numero === estado.referencia?.numero;
+  });
+  return {
+    plan,
+    referencia:
+      estado.referencia && referencia
+        ? {
+            numero: referencia.numero,
+            fecha: referencia.fecha,
+            vencimiento: referencia.vencimiento,
+            monto: referencia.monto,
+            saldo: estado.referencia.saldo.toNumber(),
+            porCobrar: estado.referencia.porCobrar.toNumber(),
+          }
+        : null,
+  };
+}
+
+export function aPlanCuotasConEstado(
+  factura: DatosEstadoCuotas,
+  instante: Date,
+): PlanCuotasConEstado | null {
+  return aEstadoDePlanCuotas(factura, instante)?.plan ?? null;
 }
 
 export function aDetalleFacturaInterna(

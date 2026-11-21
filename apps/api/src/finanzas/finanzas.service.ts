@@ -42,6 +42,7 @@ import { tienePermiso } from '../comun/permisos/permisos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { rangoFechas } from '../inventario/movimientos/historial';
 import { interpretarBusqueda } from '../ventas/clientes/clientes.service';
+import { aEstadoDePlanCuotas } from '../ventas/facturas/facturas.mapeo';
 import { Prisma } from '../generated/prisma/client';
 import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
 import {
@@ -345,7 +346,8 @@ export function aPagoHistorialCobro(fila: FilaPagoHistorial): PagoHistorialCobro
   };
 }
 
-export function aCobroFactura(fila: FilaCobroFactura): CobroFactura {
+export function aCobroFactura(fila: FilaCobroFactura, instante: Date): CobroFactura {
+  const cuotas = aEstadoDePlanCuotas(fila, instante);
   return {
     ...aFacturaPorCobrar({ ...fila, pagos: pagosPendientes(fila.pagos) }),
     totalAbonado: sumarAbonado(fila.pagos),
@@ -360,6 +362,7 @@ export function aCobroFactura(fila: FilaCobroFactura): CobroFactura {
         nota: pago.nota,
       };
     }),
+    planCuotas: cuotas === null ? null : { ...cuotas.plan, referencia: cuotas.referencia },
   };
 }
 
@@ -634,7 +637,7 @@ export class FinanzasService {
         cualquierFactura ? MENSAJE_FACTURA_NO_VIGENTE : MENSAJE_FACTURA_NO_COBRABLE,
       );
     }
-    return aCobroFactura(fila);
+    return aCobroFactura(fila, new Date());
   }
 
   confirmarTransferencia(

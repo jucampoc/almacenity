@@ -82,7 +82,7 @@ function crearCobro(cambios: Partial<FacturaPorCobrar> = {}): FacturaPorCobrar {
 }
 
 function crearCobroFactura(cambios: Partial<FacturaPorCobrar> = {}): CobroFactura {
-  return { ...crearCobro(cambios), totalAbonado: 23800, pagos: [] };
+  return { ...crearCobro(cambios), totalAbonado: 23800, pagos: [], planCuotas: null };
 }
 
 function respuesta(

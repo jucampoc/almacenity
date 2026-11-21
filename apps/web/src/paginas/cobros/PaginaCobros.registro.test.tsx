@@ -71,6 +71,7 @@ function crearCobro(cambios: Partial<CobroFactura> = {}): CobroFactura {
     pagosPendientes: 35789.75,
     disponible: 43210.5,
     totalAbonado: 12345.67,
+    planCuotas: null,
     pagos: [
       {
         id: 5,

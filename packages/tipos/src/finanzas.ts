@@ -1,3 +1,5 @@
+import type { PlanCuotasCobro } from './ventas.js';
+
 export interface FacturaPorCobrar {
   numero: number;
   fecha: string;
@@ -23,6 +25,7 @@ export interface PagoDeCobro {
 export interface CobroFactura extends FacturaPorCobrar {
   totalAbonado: number;
   pagos: PagoDeCobro[];
+  planCuotas: PlanCuotasCobro | null;
 }
 
 export interface FacturaPorCobrarListada extends FacturaPorCobrar {

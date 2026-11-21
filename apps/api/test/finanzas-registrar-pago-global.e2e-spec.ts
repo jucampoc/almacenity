@@ -843,6 +843,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
           'pagos',
           'pagosPendientes',
           'pedido',
+          'planCuotas',
           'saldo',
           'total',
           'totalAbonado',

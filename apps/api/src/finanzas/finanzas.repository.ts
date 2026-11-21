@@ -11,6 +11,10 @@ import {
 import { ZONA_HORARIA } from '../comun/fechas/zona-horaria';
 import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  SELECCION_CREDITOS_APROBADOS,
+  SELECCION_CUOTAS_PERSISTIDAS,
+} from '../ventas/facturas/facturas.repository';
 
 const SELECCION_FACTURA_POR_COBRAR = {
   numero: true,
@@ -119,10 +123,15 @@ const SELECCION_COBRO_FACTURA = {
   fechaVencimiento: true,
   total: true,
   saldo: true,
+  periodicidadCuotas: true,
+  numeroCuotas: true,
+  fechaInicioCuotas: true,
+  cuotas: SELECCION_CUOTAS_PERSISTIDAS,
   pedido: {
     select: {
       numero: true,
       cliente: { select: { id: true, nombre: true } },
+      detalles: { select: { devoluciones: SELECCION_CREDITOS_APROBADOS } },
     },
   },
   pagos: {
@@ -631,16 +640,21 @@ export class FinanzasRepository {
     numero: number,
     distribuidorId: number | null,
   ): Promise<FilaCobroFactura | null> {
-    return this.prisma.factura.findFirst({
-      where: {
-        numero,
-        estado: { not: EstadoFactura.anulada },
-        ...(distribuidorId === null
-          ? {}
-          : { pedido: { estado: EstadoPedido.entregado, distribuidorId } }),
+    return this.prisma.$transaction(
+      function (tx) {
+        return tx.factura.findFirst({
+          where: {
+            numero,
+            estado: { not: EstadoFactura.anulada },
+            ...(distribuidorId === null
+              ? {}
+              : { pedido: { estado: EstadoPedido.entregado, distribuidorId } }),
+          },
+          select: SELECCION_COBRO_FACTURA,
+        });
       },
-      select: SELECCION_COBRO_FACTURA,
-    });
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   async bloquearClave(tx: Transaccion, clave: string): Promise<void> {
