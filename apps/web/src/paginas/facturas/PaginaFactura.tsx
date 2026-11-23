@@ -26,6 +26,7 @@ import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { ESTADOS_CUOTA_ETIQUETA, ESTADOS_FACTURA_ETIQUETA, FORMAS_PAGO_ETIQUETA } from './estados';
 import { RUTA_FACTURAS, rutaListado } from './navegacion';
+import { ExcepcionesFactura } from './ExcepcionesFactura';
 import { SeccionCobroFactura } from './SeccionCobroFactura';
 
 const ESTADO_NO_ENCONTRADO = 404;
@@ -408,6 +409,7 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
       {puedeCobrar && factura.estado !== 'anulada' && (
         <SeccionCobroFactura numero={factura.numero} />
       )}
+      <ExcepcionesFactura factura={factura} />
       <p className="hidden text-cuerpo-pequeno text-texto print:block">
         Forma de pago: {FORMAS_PAGO_ETIQUETA[factura.formaPago]} ·{' '}
         {describirCondicion(factura).etiqueta}: {describirCondicion(factura).valor} · Vencimiento:{' '}

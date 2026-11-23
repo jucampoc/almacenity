@@ -10,12 +10,14 @@ import { ErrorApi, MENSAJE_SIN_CONEXION, mensajesDeError } from './cliente';
 import {
   clavesFinanzas,
   confirmarTransferencia,
+  ejecutarAccionExcepcionPago,
   listarFacturasCompletadas,
   listarFacturasPorCobrar,
   listarHistorialCobros,
   listarTransferenciasEnRevision,
   listarTransferenciasPendientes,
   obtenerCobroFactura,
+  obtenerExcepcionPago,
   registrarPago,
 } from './finanzas';
 
@@ -629,6 +631,49 @@ describe('api de finanzas', function () {
 
       expect(error).toBe(fallo);
       expect(mensajesDeError(error)).toEqual([MENSAJE_SIN_CONEXION]);
+    });
+  });
+
+  describe('excepciones de pago', function () {
+    const DETALLE = { id: 5, version: 2, accionesDisponibles: [] };
+
+    it('obtenerExcepcionPago consulta el detalle por id con GET', async function () {
+      fetchSimulado.mockResolvedValueOnce(crearRespuesta(DETALLE));
+
+      const resultado = await obtenerExcepcionPago(5);
+
+      expect(llamada().url).toBe('/api/finanzas/excepciones-pago/5');
+      expect(llamada().opciones.method).toBe('GET');
+      expect(resultado).toEqual(DETALLE);
+      expect(clavesFinanzas.excepcionPago(5)).toEqual([
+        'finanzas',
+        'excepciones-pago',
+        'detalle',
+        5,
+      ]);
+    });
+
+    it('ejecutarAccionExcepcionPago envía la solicitud tal cual con POST y propaga los errores', async function () {
+      const solicitud = {
+        accion: 'marcar_no_recibida' as const,
+        nota: 'No llegó',
+        fechaHecho: '2026-11-20T15:00:00.000Z',
+        versionEsperada: 2,
+        claveIdempotencia: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b',
+      };
+      fetchSimulado
+        .mockResolvedValueOnce(crearRespuesta(DETALLE, 201))
+        .mockResolvedValueOnce(
+          crearRespuesta({ statusCode: 409, message: 'La excepción cambió', version: 3 }, 409),
+        );
+
+      await expect(ejecutarAccionExcepcionPago(5, solicitud)).resolves.toEqual(DETALLE);
+      expect(llamada().url).toBe('/api/finanzas/excepciones-pago/5/acciones');
+      expect(llamada().opciones.method).toBe('POST');
+      expect(JSON.parse(llamada().opciones.body as string)).toEqual(solicitud);
+      await expect(ejecutarAccionExcepcionPago(5, solicitud)).rejects.toMatchObject({
+        estado: 409,
+      });
     });
   });
 

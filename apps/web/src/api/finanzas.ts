@@ -1,5 +1,6 @@
 import type {
   CobroFactura,
+  DetalleExcepcionPago,
   FiltroFacturasCompletadas,
   FiltroFacturasPorCobrar,
   FiltroHistorialCobros,
@@ -11,6 +12,7 @@ import type {
   PagosEnRevision,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
+  SolicitudAccionExcepcionPago,
   SolicitudRegistrarPago,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
@@ -21,6 +23,7 @@ const RUTA_HISTORIAL_COBROS = '/finanzas/cobros/historial';
 const RUTA_FACTURAS = '/finanzas/facturas';
 const RUTA_TRANSFERENCIAS_PENDIENTES = '/finanzas/cobros/transferencias-pendientes';
 const RUTA_PAGOS = '/finanzas/pagos';
+const RUTA_EXCEPCIONES_PAGO = '/finanzas/excepciones-pago';
 
 function normalizarFiltroFacturas<T extends FiltroFacturasPorCobrar>(
   filtro: T,
@@ -57,6 +60,9 @@ export const clavesFinanzas = {
   transferenciasEnRevision: ['finanzas', 'cobros', 'transferencias-en-revision'] as const,
   cobroFactura: function (numero: number) {
     return ['finanzas', 'cobros', 'factura', numero] as const;
+  },
+  excepcionPago: function (id: number) {
+    return ['finanzas', 'excepciones-pago', 'detalle', id] as const;
   },
 };
 
@@ -155,4 +161,18 @@ export function confirmarTransferencia(id: number): Promise<RespuestaConfirmarTr
 
 export function listarTransferenciasEnRevision(): Promise<PagosEnRevision> {
   return solicitar<PagosEnRevision>('/finanzas/cobros/transferencias-en-revision');
+}
+
+export function obtenerExcepcionPago(id: number): Promise<DetalleExcepcionPago> {
+  return solicitar<DetalleExcepcionPago>(`${RUTA_EXCEPCIONES_PAGO}/${id}`);
+}
+
+export function ejecutarAccionExcepcionPago(
+  id: number,
+  solicitud: SolicitudAccionExcepcionPago,
+): Promise<DetalleExcepcionPago> {
+  return solicitar<DetalleExcepcionPago>(`${RUTA_EXCEPCIONES_PAGO}/${id}/acciones`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
 }
