@@ -1099,6 +1099,61 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
       expect(solicitudes()[2].claveIdempotencia).not.toBe(solicitudes()[0].claveIdempotencia);
     });
 
+    const MENSAJE_SERVIDOR_MOTIVO =
+      'El pago es menor que lo que falta por cobrar de la cuota 2 ($ 20.000); indica el motivo';
+
+    it('si el servidor exige motivo, recarga la referencia, conserva el formulario y reenvía con otra clave', async function () {
+      cobroSimulado.mockResolvedValueOnce(crearCobro()).mockResolvedValue(conReferencia());
+      registrarSimulado.mockRejectedValueOnce(new ErrorApi(400, [MENSAJE_SERVIDOR_MOTIVO]));
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      await completar(usuario, '15.000', 'Transferencia', 'Consignó desde Bancolombia');
+      expect(campoMotivo()).not.toBeInTheDocument();
+
+      await enviar(usuario);
+
+      expect(await within(formulario()).findByRole('alert')).toHaveTextContent(
+        MENSAJE_SERVIDOR_MOTIVO,
+      );
+      expect(await within(formulario()).findByLabelText('Motivo del pago')).toBeRequired();
+      expect(cobroSimulado).toHaveBeenCalledTimes(2);
+      expect(campoMonto()).toHaveValue('15.000');
+      expect(campoNota()).toHaveValue('Consignó desde Bancolombia');
+      expect(within(formulario()).getByRole('radio', { name: 'Transferencia' })).toBeChecked();
+      await escribirMotivo(usuario, 'Abono acordado');
+      await enviar(usuario);
+
+      await waitFor(function () {
+        expect(registrarSimulado).toHaveBeenCalledTimes(2);
+      });
+      expect(solicitudes()[0]).not.toHaveProperty('motivo');
+      expect(solicitudes()[1]).toMatchObject({
+        monto: 15000,
+        medio: 'transferencia',
+        nota: 'Consignó desde Bancolombia',
+        motivo: 'Abono acordado',
+      });
+      expect(solicitudes()[1].claveIdempotencia).not.toBe(solicitudes()[0].claveIdempotencia);
+    });
+
+    it('otro error 400 se muestra sin recargar la referencia ni pedir motivo', async function () {
+      registrarSimulado.mockRejectedValueOnce(
+        new ErrorApi(400, ['El monto debe ser un número con máximo 2 decimales']),
+      );
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      await completar(usuario, '15.000', 'Efectivo');
+
+      await enviar(usuario);
+
+      expect(await within(formulario()).findByRole('alert')).toHaveTextContent(
+        'El monto debe ser un número con máximo 2 decimales',
+      );
+      expect(cobroSimulado).toHaveBeenCalledTimes(1);
+      expect(campoMotivo()).not.toBeInTheDocument();
+      expect(campoMonto()).toHaveValue('15.000');
+    });
+
     it('el historial muestra el motivo separado de la nota y nada para un pago sin motivo', async function () {
       const base = crearCobro();
       cobroSimulado.mockResolvedValue(

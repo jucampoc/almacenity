@@ -499,6 +499,64 @@ describe('PaginaFactura: registrar cobros', function () {
       expect(registrarSimulado).not.toHaveBeenCalled();
     });
 
+    const MENSAJE_SERVIDOR_MOTIVO =
+      'El pago es menor que lo que falta por cobrar de la cuota 1 ($ 20.000); indica el motivo';
+
+    it('si el servidor exige motivo, recarga la referencia, conserva el formulario y reenvía con otra clave', async function () {
+      cobroSimulado.mockResolvedValueOnce(crearCobroFactura()).mockResolvedValue(conReferencia());
+      registrarSimulado
+        .mockRejectedValueOnce(new ErrorApi(400, [MENSAJE_SERVIDOR_MOTIVO]))
+        .mockResolvedValue(respuesta('efectivo', 12000));
+      const usuario = userEvent.setup();
+      renderizarComo(ENCARGADA, '/facturas/8');
+      const formulario = await abrirFormulario(usuario);
+      await escribirMonto(usuario, '12000');
+      await usuario.click(within(formulario).getByRole('radio', { name: 'Efectivo' }));
+      expect(campoMotivo()).not.toBeInTheDocument();
+
+      await enviar(usuario, formulario);
+
+      expect(await within(formulario).findByRole('alert')).toHaveTextContent(
+        MENSAJE_SERVIDOR_MOTIVO,
+      );
+      expect(await within(formulario).findByLabelText('Motivo del pago')).toBeRequired();
+      expect(cobroSimulado).toHaveBeenCalledTimes(2);
+      expect(screen.getByLabelText('Monto cobrado')).toHaveValue('12000');
+      expect(within(formulario).getByRole('radio', { name: 'Efectivo' })).toBeChecked();
+      await usuario.type(campoMotivo() as HTMLElement, 'Abono acordado');
+      await enviar(usuario, formulario);
+
+      await waitFor(function () {
+        expect(registrarSimulado).toHaveBeenCalledTimes(2);
+      });
+      const [primera, segunda] = registrarSimulado.mock.calls.map(function (llamada) {
+        return llamada[1];
+      });
+      expect(primera).not.toHaveProperty('motivo');
+      expect(segunda).toMatchObject({ monto: 12000, medio: 'efectivo', motivo: 'Abono acordado' });
+      expect(segunda.claveIdempotencia).not.toBe(primera.claveIdempotencia);
+    });
+
+    it('otro error 400 se muestra sin recargar la referencia ni pedir motivo', async function () {
+      registrarSimulado.mockRejectedValueOnce(
+        new ErrorApi(400, ['El monto debe ser un número con máximo 2 decimales']),
+      );
+      const usuario = userEvent.setup();
+      renderizarComo(ENCARGADA, '/facturas/8');
+      const formulario = await abrirFormulario(usuario);
+      await escribirMonto(usuario, '12000');
+      await usuario.click(within(formulario).getByRole('radio', { name: 'Efectivo' }));
+
+      await enviar(usuario, formulario);
+
+      expect(await within(formulario).findByRole('alert')).toHaveTextContent(
+        'El monto debe ser un número con máximo 2 decimales',
+      );
+      expect(cobroSimulado).toHaveBeenCalledTimes(1);
+      expect(campoMotivo()).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Monto cobrado')).toHaveValue('12000');
+    });
+
     it('un reintento con el mismo motivo conserva la clave y cambiar el motivo la renueva', async function () {
       cobroSimulado.mockResolvedValue(conReferencia());
       registrarSimulado

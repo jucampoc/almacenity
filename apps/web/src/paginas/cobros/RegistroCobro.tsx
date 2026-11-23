@@ -6,10 +6,10 @@ import {
   type RespuestaRegistrarPago,
   type SolicitudRegistrarPago,
 } from '@almacenity/tipos';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Wallet } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
-import { registrarPago } from '../../api/finanzas';
+import { clavesFinanzas, registrarPago } from '../../api/finanzas';
 import { aCentavos } from '../../carrito/lineas';
 import { CampoMonto } from '../../componentes/formulario/CampoMonto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
@@ -23,7 +23,7 @@ import { TAMANO_ICONO } from '../../componentes/iconos';
 import { generarUuid } from '../../pedidos/claveIdempotencia';
 import { formatearMontoEditable, interpretarMonto } from '../../utilidades/montos';
 import { CampoMotivo } from './CampoMotivo';
-import { exigeMotivo, MAXIMO_MOTIVO } from './motivo';
+import { esErrorMotivoObligatorio, exigeMotivo, MAXIMO_MOTIVO } from './motivo';
 import {
   CONSECUENCIAS_MEDIO,
   ETIQUETAS_MEDIO,
@@ -60,6 +60,7 @@ export function RegistroCobro({
   const [errorMedio, asignarErrorMedio] = useState<string | undefined>(undefined);
   const [motivo, asignarMotivo] = useState('');
   const [errorMotivo, asignarErrorMotivo] = useState<string | undefined>(undefined);
+  const clienteConsultas = useQueryClient();
   const intento = useRef<Intento | null>(null);
   const enviando = useRef(false);
   const idMedio = `medio-cobro-${factura.numero}`;
@@ -73,6 +74,13 @@ export function RegistroCobro({
       intento.current = null;
       asignarAbierto(false);
       alRegistrar(respuesta);
+    },
+    onError: function (error) {
+      if (esErrorMotivoObligatorio(error)) {
+        void clienteConsultas.invalidateQueries({
+          queryKey: clavesFinanzas.cobroFactura(factura.numero),
+        });
+      }
     },
     onSettled: function () {
       enviando.current = false;
