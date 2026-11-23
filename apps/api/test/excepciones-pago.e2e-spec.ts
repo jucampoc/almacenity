@@ -10,7 +10,6 @@ import type {
   DetalleFacturaInterna,
   FacturaAnulada,
   PaginaExcepcionesPago,
-  PagosEnRevision,
   Permiso,
   RespuestaInicioSesion,
   RespuestaRegistrarPago,
@@ -869,35 +868,30 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       await accion(excepcion.id, { accion: 'marcar_no_recibida' }, empacador).expect(201);
     });
 
-    it('la bandeja antigua de efectivo sigue en solo lectura con cuadres.registrar e incluye confirmados', async function () {
+    it('sin bandejas antiguas, el efectivo anulado se consulta y se cierra por el detalle de su excepción', async function () {
       const factura = await crearFactura();
       const efectivo = await cobrar(factura, 'efectivo', 1000);
       await anularConPagos(factura);
-      await ajustarPermiso(encargada.id, 'pagos.resolver_anulados', 'quitado');
+      const excepcion = await excepcionDe(efectivo);
 
-      const efectivos = (
-        await como(encargada, 'get', '/api/finanzas/cuadres/efectivo-en-revision').expect(200)
-      ).body as PagosEnRevision;
+      const retirada = await como(
+        encargada,
+        'get',
+        '/api/finanzas/cuadres/efectivo-en-revision',
+      ).expect(400);
+      expect(retirada.body).not.toHaveProperty('pagos');
+      expect((await detalle(excepcion.id).expect(200)).body).toMatchObject({
+        estado: 'abierta',
+        pago: { id: efectivo, medio: 'efectivo' },
+      });
 
-      expect(
-        efectivos.pagos.map(function (pago) {
-          return pago.id;
-        }),
-      ).toContain(efectivo);
+      await accion(excepcion.id, { accion: 'registrado_por_error' }, dueno).expect(201);
 
-      await accion(
-        (await excepcionDe(efectivo)).id,
-        { accion: 'registrado_por_error' },
-        dueno,
-      ).expect(201);
-      const despues = (
-        await como(encargada, 'get', '/api/finanzas/cuadres/efectivo-en-revision').expect(200)
-      ).body as PagosEnRevision;
-      expect(
-        despues.pagos.map(function (pago) {
-          return pago.id;
-        }),
-      ).not.toContain(efectivo);
+      expect((await detalle(excepcion.id).expect(200)).body).toMatchObject({
+        estado: 'cerrada',
+        resultado: 'registrado_por_error',
+        accionesDisponibles: [],
+      });
     });
   });
 

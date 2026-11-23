@@ -328,25 +328,6 @@ export interface ConsultaCuadres {
 const FACTURA_VIGENTE = {
   estado: { not: EstadoFactura.anulada },
 } satisfies Prisma.FacturaWhereInput;
-const EXCEPCION_ABIERTA = { estado: 'abierta' } satisfies Prisma.ExcepcionPagoWhereInput;
-
-const SELECCION_PAGO_EN_REVISION = {
-  id: true,
-  monto: true,
-  fecha: true,
-  recibidoPor: { select: { id: true, nombre: true } },
-  factura: {
-    select: {
-      numero: true,
-      pedido: { select: { numero: true, cliente: { select: { nombre: true } } } },
-    },
-  },
-} satisfies Prisma.PagoSelect;
-
-export type FilaPagoEnRevision = Prisma.PagoGetPayload<{
-  select: typeof SELECCION_PAGO_EN_REVISION;
-}>;
-
 export interface ConsultaPaginada {
   saltar: number;
   tomar: number;
@@ -553,14 +534,6 @@ export class FinanzasRepository {
       }),
       this.prisma.pago.count({ where }),
     ]);
-  }
-
-  listarEfectivoEnRevision(): Promise<FilaPagoEnRevision[]> {
-    return this.prisma.pago.findMany({
-      where: { medio: MedioPagoPrisma.efectivo, excepcion: { is: EXCEPCION_ABIERTA } },
-      select: SELECCION_PAGO_EN_REVISION,
-      orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
-    });
   }
 
   listarEfectivoPendiente(): Promise<FilaEfectivoPendiente[]> {

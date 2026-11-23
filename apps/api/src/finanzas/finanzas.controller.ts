@@ -9,7 +9,6 @@ import type {
   PaginaHistorialCobros,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
-  PagosEnRevision,
   RepartidorConCuadres,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
@@ -74,12 +73,6 @@ export class FinanzasController {
   @Permiso('cuadres.registrar')
   listarEfectivoPendiente(): Promise<EfectivoPendiente> {
     return this.servicio.listarEfectivoPendiente();
-  }
-
-  @Get('cuadres/efectivo-en-revision')
-  @Permiso('cuadres.registrar')
-  listarEfectivoEnRevision(): Promise<PagosEnRevision> {
-    return this.servicio.listarEfectivoEnRevision();
   }
 
   @Get('cuadres/repartidores')

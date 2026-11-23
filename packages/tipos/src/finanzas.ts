@@ -242,23 +242,6 @@ export interface RepartidorConCuadres {
   nombre: string;
 }
 
-export const MOTIVO_PAGO_EN_REVISION = 'Factura anulada; requiere revisión manual';
-
-export interface PagoEnRevision {
-  id: number;
-  monto: number;
-  fecha: string;
-  factura: { numero: number };
-  pedido: { numero: number };
-  cliente: { nombre: string };
-  recibidoPor: { id: number; nombre: string };
-  motivo: string;
-}
-
-export interface PagosEnRevision {
-  pagos: PagoEnRevision[];
-}
-
 export interface FiltroReporteVentas {
   desde: string;
   hasta: string;

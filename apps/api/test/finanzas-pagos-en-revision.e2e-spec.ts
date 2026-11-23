@@ -3,28 +3,19 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type {
-  EstadoFactura,
-  MedioPago,
-  PagoEnRevision,
-  PagosEnRevision,
-  Permiso,
-  RespuestaInicioSesion,
-  Rol,
-} from '@almacenity/tipos';
+import type { EstadoFactura, MedioPago, RespuestaInicioSesion, Rol } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { cargarExcepcionesHistoricas, limpiarExcepciones } from './excepciones-prueba';
-import { buscarClaves, clavesConCosto } from './detector-claves';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-revision-1';
 const PREFIJO_TELEFONO = '3990027';
-const RUTA_TRANSFERENCIAS = '/api/finanzas/cobros/transferencias-en-revision';
-const RUTA_EFECTIVO = '/api/finanzas/cuadres/efectivo-en-revision';
-const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
-const MOTIVO = 'Factura anulada; requiere revisión manual';
+const RUTAS_RETIRADAS = [
+  ['/api/finanzas/cobros/transferencias-en-revision', 404],
+  ['/api/finanzas/cuadres/efectivo-en-revision', 400],
+] as const;
 
 interface DatosPago {
   medio?: MedioPago;
@@ -36,14 +27,11 @@ interface DatosPago {
   recibidoPorId?: number;
 }
 
-describe('Pagos de facturas anuladas en revisión (e2e)', function () {
+describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let tokenDueno: string;
   let tokenEncargada: string;
-  let tokenEmpacador: string;
-  let tokenDistribuidor: string;
-  let tokenCliente: string;
   let idEncargada: number;
   let repartidor: { id: number; nombre: string; telefono: string };
   let cliente: { id: number; nombre: string; telefono: string; direccion: string };
@@ -61,17 +49,6 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
     return request(app.getHttpServer()).get(ruta).set('Authorization', `Bearer ${token}`);
   }
 
-  async function pagos(ruta: string, token = tokenEncargada) {
-    await cargarExcepcionesHistoricas(prisma);
-    return ((await consultar(ruta, token).expect(200)).body as PagosEnRevision).pagos;
-  }
-
-  function ids(lista: PagoEnRevision[]) {
-    return lista.map(function (pago) {
-      return pago.id;
-    });
-  }
-
   async function crearUsuario(sufijo: string, rol: Rol) {
     const telefono = `${PREFIJO_TELEFONO}${sufijo}`;
     const usuario = await prisma.usuario.create({
@@ -83,12 +60,6 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
       },
     });
     return { id: usuario.id, nombre: usuario.nombre, telefono };
-  }
-
-  function ajustarPermiso(usuarioId: number, permiso: Permiso, tipo: 'concedido' | 'quitado') {
-    return prisma.usuarioPermiso.create({
-      data: { usuarioId, permiso, tipo, asignadoPorId: idEncargada },
-    });
   }
 
   async function crearPago(datos: DatosPago = {}) {
@@ -160,9 +131,6 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
     await limpiar();
     tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
     tokenEncargada = await entrar('3000000001');
-    tokenEmpacador = await entrar('3000000002');
-    tokenDistribuidor = await entrar('3000000003');
-    tokenCliente = await entrar('3000000004');
     idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
       .id;
   });
@@ -192,98 +160,20 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
     await app.close();
   });
 
-  describe('permisos', function () {
-    it.each([RUTA_EFECTIVO])('%s: dueño, encargada y desarrollador acceden', async function (ruta) {
-      const desarrollador = await crearUsuario('001', 'desarrollador');
-      const token = await entrar(desarrollador.telefono, CONTRASENA_PRUEBA);
-
-      await consultar(ruta, tokenDueno).expect(200);
-      await consultar(ruta, tokenEncargada).expect(200);
-      await consultar(ruta, token).expect(200);
-    });
-
-    it.each([
-      [RUTA_EFECTIVO, 'distribuidor'],
-      [RUTA_EFECTIVO, 'empacador'],
-      [RUTA_EFECTIVO, 'cliente'],
-    ] as const)('%s: el %s recibe 403 sin datos', async function (ruta, rol) {
-      const tokens = {
-        distribuidor: tokenDistribuidor,
-        empacador: tokenEmpacador,
-        cliente: tokenCliente,
-      };
+  it.each(RUTAS_RETIRADAS)(
+    'la bandeja retirada %s ya no existe: responde %i sin datos',
+    async function (ruta, estado) {
+      await crearPago({ medio: 'transferencia', monto: '76543.21' });
       await crearPago({ medio: 'efectivo', monto: '76543.21' });
-
-      const respuesta = await consultar(ruta, tokens[rol]).expect(403);
-
-      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
-      expect(respuesta.text).not.toContain('76543');
-    });
-
-    it.each([RUTA_EFECTIVO])('%s: sin sesión responde 401', async function (ruta) {
-      await request(app.getHttpServer()).get(ruta).expect(401);
-    });
-
-    it('la bandeja retirada de transferencias en revisión ya no existe', async function () {
-      await crearPago({ medio: 'transferencia' });
       await cargarExcepcionesHistoricas(prisma);
 
       for (const token of [tokenDueno, tokenEncargada]) {
-        const respuesta = await consultar(RUTA_TRANSFERENCIAS, token).expect(404);
-        expect(respuesta.text).not.toMatch(/pagos|monto/);
+        const respuesta = await consultar(ruta, token).expect(estado);
+        expect(respuesta.text).not.toContain('76543');
+        expect(respuesta.body).not.toHaveProperty('pagos');
       }
-    });
-
-    it('cada consulta exige su propio permiso', async function () {
-      const soloConfirma = await crearUsuario('002', 'empacador');
-      const soloCuadra = await crearUsuario('003', 'empacador');
-      await ajustarPermiso(soloConfirma.id, 'pagos.confirmar', 'concedido');
-      await ajustarPermiso(soloCuadra.id, 'cuadres.registrar', 'concedido');
-      const tokenConfirma = await entrar(soloConfirma.telefono, CONTRASENA_PRUEBA);
-      const tokenCuadra = await entrar(soloCuadra.telefono, CONTRASENA_PRUEBA);
-
-      await consultar(RUTA_EFECTIVO, tokenConfirma).expect(403);
-      await consultar(RUTA_EFECTIVO, tokenCuadra).expect(200);
-    });
-  });
-
-  describe('contenido y privacidad', function () {
-    it.each([[RUTA_EFECTIVO, 'efectivo']] as const)(
-      '%s devuelve solo los datos para identificar el pago y el motivo',
-      async function (ruta, medio) {
-        const fecha = new Date('2026-11-16T15:00:00.000Z');
-        const pago = await crearPago({ medio, monto: '12345.67', fecha });
-        await cargarExcepcionesHistoricas(prisma);
-
-        const respuesta = await consultar(ruta).expect(200);
-
-        expect(respuesta.body).toEqual({
-          pagos: [
-            {
-              id: pago.id,
-              monto: 12345.67,
-              fecha: fecha.toISOString(),
-              factura: { numero: pago.facturaNumero },
-              pedido: { numero: pago.pedidoNumero },
-              cliente: { nombre: cliente.nombre },
-              recibidoPor: { id: repartidor.id, nombre: repartidor.nombre },
-              motivo: MOTIVO,
-            },
-          ],
-        });
-        expect(respuesta.text).not.toContain(cliente.telefono);
-        expect(respuesta.text).not.toContain(cliente.direccion);
-        expect(respuesta.text).not.toContain(repartidor.telefono);
-        expect(clavesConCosto(respuesta.body)).toEqual([]);
-        expect(
-          buscarClaves(
-            respuesta.body,
-            /telefono|direccion|correo|saldo|total|medio|confirmad|cuadre|origen|clave|estado/i,
-          ),
-        ).toEqual([]);
-      },
-    );
-  });
+    },
+  );
 
   describe('separación de bandejas', function () {
     it('las transferencias anuladas, pendientes o confirmadas, salen de la bandeja normal de transferencias pendientes', async function () {
@@ -302,7 +192,7 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
       expect(normal).toEqual([vigente.id]);
     });
 
-    it('el efectivo anulado, con o sin cuadre, va a revisión y sale del efectivo pendiente', async function () {
+    it('el efectivo anulado, con o sin cuadre, no aparece en el efectivo pendiente', async function () {
       const cuadre = await prisma.cuadreEfectivo.create({
         data: {
           distribuidorId: repartidor.id,
@@ -312,13 +202,11 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
           diferencia: 0,
         },
       });
-      const anulado = await crearPago({ medio: 'efectivo' });
+      await crearPago({ medio: 'efectivo' });
       const vigente = await crearPago({ medio: 'efectivo', estadoFactura: 'pendiente' });
-      const anuladoConfirmado = await crearPago({ medio: 'efectivo', confirmado: true });
-      const anuladoEnCuadre = await crearPago({ medio: 'efectivo', cuadreId: cuadre.id });
-      const transferenciaAnulada = await crearPago({ medio: 'transferencia' });
+      await crearPago({ medio: 'efectivo', confirmado: true });
+      await crearPago({ medio: 'efectivo', cuadreId: cuadre.id });
 
-      const revision = ids(await pagos(RUTA_EFECTIVO));
       const normal = (
         (await consultar('/api/finanzas/cuadres/efectivo-pendiente').expect(200)).body as {
           repartidores: { repartidor: { id: number }; pagos: { id: number }[] }[];
@@ -329,9 +217,7 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
         });
       });
 
-      expect(revision).toEqual([anulado.id, anuladoConfirmado.id, anuladoEnCuadre.id]);
       expect(normal).toEqual([vigente.id]);
-      expect(revision).not.toContain(transferenciaAnulada.id);
     });
 
     it('confirmar directamente una transferencia anulada sigue respondiendo 409 sin cambios', async function () {
@@ -355,52 +241,6 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
           prisma.factura.findUniqueOrThrow({ where: { id: anulada.facturaId } }),
         ]),
       ).toEqual(antes);
-    });
-  });
-
-  describe('orden y solo lectura', function () {
-    it('ordena por fecha ascendente con id como desempate', async function () {
-      const efectivo = { medio: 'efectivo' as const };
-      const tarde = await crearPago({ ...efectivo, fecha: new Date('2026-11-15T10:00:00.000Z') });
-      const empateA = await crearPago({ ...efectivo, fecha: new Date('2026-11-12T10:00:00.000Z') });
-      const empateB = await crearPago({ ...efectivo, fecha: new Date('2026-11-12T10:00:00.000Z') });
-      const temprano = await crearPago({
-        ...efectivo,
-        fecha: new Date('2026-11-10T10:00:00.000Z'),
-      });
-
-      expect(ids(await pagos(RUTA_EFECTIVO))).toEqual([
-        temprano.id,
-        empateA.id,
-        empateB.id,
-        tarde.id,
-      ]);
-    });
-
-    it('sin excepciones devuelve listas vacías', async function () {
-      await crearPago({ estadoFactura: 'pendiente' });
-      await crearPago({ medio: 'efectivo', estadoFactura: 'pendiente' });
-
-      expect(await pagos(RUTA_EFECTIVO)).toEqual([]);
-    });
-
-    it('consultar no modifica pagos ni facturas anuladas', async function () {
-      const transferencia = await crearPago();
-      const efectivo = await crearPago({ medio: 'efectivo' });
-      const facturas = [transferencia.facturaId, efectivo.facturaId];
-      function leer() {
-        return Promise.all([
-          prisma.pago.findMany({ where: { facturaId: { in: facturas } }, orderBy: { id: 'asc' } }),
-          prisma.factura.findMany({ where: { id: { in: facturas } }, orderBy: { id: 'asc' } }),
-          prisma.cuadreEfectivo.count(),
-        ]);
-      }
-      const antes = await leer();
-
-      await pagos(RUTA_EFECTIVO);
-      await pagos(RUTA_EFECTIVO, tokenDueno);
-
-      expect(await leer()).toEqual(antes);
     });
   });
 });

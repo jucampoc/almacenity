@@ -6,7 +6,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { MOTIVO_PAGO_EN_REVISION } from '@almacenity/tipos';
 import type {
   CobroFactura,
   DetalleCuadre,
@@ -27,8 +26,6 @@ import type {
   FiltroTransferenciasPendientes,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
-  PagoEnRevision,
-  PagosEnRevision,
   PagoRegistrado,
   Permiso,
   RepartidorConCuadres,
@@ -59,7 +56,6 @@ import {
   type FilaFacturaCompletada,
   type FilaPagoHistorial,
   type FilaFacturaPorCobrar,
-  type FilaPagoEnRevision,
   type FilaDetalleCuadre,
   type FilaResumenCuadre,
   type FilaPago,
@@ -247,19 +243,6 @@ export function aDetalleCuadre(fila: FilaDetalleCuadre): DetalleCuadre {
         excepcion: pago.excepcion,
       };
     }),
-  };
-}
-
-export function aPagoEnRevision(fila: FilaPagoEnRevision): PagoEnRevision {
-  return {
-    id: fila.id,
-    monto: fila.monto.toNumber(),
-    fecha: fila.fecha.toISOString(),
-    factura: { numero: fila.factura.numero },
-    pedido: { numero: fila.factura.pedido.numero },
-    cliente: { nombre: fila.factura.pedido.cliente.nombre },
-    recibidoPor: { id: fila.recibidoPor.id, nombre: fila.recibidoPor.nombre },
-    motivo: MOTIVO_PAGO_EN_REVISION,
   };
 }
 
@@ -528,10 +511,6 @@ export class FinanzasService {
       throw new NotFoundException(MENSAJE_CUADRE_INEXISTENTE);
     }
     return aDetalleCuadre(fila);
-  }
-
-  async listarEfectivoEnRevision(): Promise<PagosEnRevision> {
-    return { pagos: (await this.repositorio.listarEfectivoEnRevision()).map(aPagoEnRevision) };
   }
 
   async listarEfectivoPendiente(): Promise<EfectivoPendiente> {
