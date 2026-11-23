@@ -12,14 +12,6 @@ export const MENSAJES_PAGO = {
   motivoLongitud: 'El motivo no puede tener más de 500 caracteres',
 };
 
-export const MENSAJES_LISTAR_CUADRES = {
-  repartidorEntero: 'La persona responsable debe ser un número entero positivo',
-  desdeFormato: 'La fecha desde debe tener el formato AAAA-MM-DD',
-  desdeInvalida: 'La fecha desde no es una fecha válida',
-  hastaFormato: 'La fecha hasta debe tener el formato AAAA-MM-DD',
-  hastaInvalida: 'La fecha hasta no es una fecha válida',
-};
-
 export const MENSAJES_REPORTE_VENTAS = {
   desdeObligatoria: 'La fecha desde es obligatoria',
   desdeFormato: 'La fecha desde debe tener el formato AAAA-MM-DD',

@@ -170,22 +170,6 @@ export interface ResumenCuadre {
   cantidadPagos: number;
 }
 
-export interface FiltroCuadres {
-  repartidorId?: number;
-  desde?: string;
-  hasta?: string;
-  pagina?: number;
-  porPagina?: number;
-}
-
-export interface PaginaCuadres {
-  cuadres: ResumenCuadre[];
-  total: number;
-  pagina: number;
-  porPagina: number;
-  totalPaginas: number;
-}
-
 export interface PagoDeCuadre {
   id: number;
   monto: number;

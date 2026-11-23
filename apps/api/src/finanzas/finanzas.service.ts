@@ -8,8 +8,6 @@ import {
 import type {
   CobroFactura,
   DetalleCuadre,
-  FiltroCuadres,
-  PaginaCuadres,
   ResumenCuadre,
   FacturaPorCobrar,
   FacturaPorCobrarListada,
@@ -34,7 +32,6 @@ import { fechaEnZona } from '../comun/fechas/zona-horaria';
 import { MENSAJE_SIN_PERMISO } from '../comun/mensajes';
 import { tienePermiso } from '../comun/permisos/permisos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
-import { rangoFechas } from '../inventario/movimientos/historial';
 import { interpretarBusqueda } from '../ventas/clientes/clientes.service';
 import { calcularEstadoDeCuotas } from '../ventas/facturas/cuotas';
 import {
@@ -62,7 +59,6 @@ import { estadoDelPago } from './excepciones/reglas-excepciones';
 const POR_PAGINA_FACTURAS_POR_COBRAR = 20;
 const POR_PAGINA_HISTORIAL_COBROS = 20;
 const POR_PAGINA_TRANSFERENCIAS = 20;
-const POR_PAGINA_CUADRES = 20;
 const MAXIMO_NUMERO = 2147483647;
 const PERMISO_VER_TODOS_COBROS: Permiso = 'cobros.ver_todos';
 const PERMISO_REGISTRAR_COBROS: Permiso = 'cobros.registrar';
@@ -424,25 +420,6 @@ export class FinanzasService {
       texto: busqueda.texto,
       digitos: busqueda.digitos,
     });
-  }
-
-  async listarCuadres(filtro: FiltroCuadres): Promise<PaginaCuadres> {
-    const fecha = rangoFechas(filtro.desde, filtro.hasta);
-    const pagina = filtro.pagina ?? 1;
-    const porPagina = filtro.porPagina ?? POR_PAGINA_CUADRES;
-    const [filas, total] = await this.repositorio.listarCuadres({
-      repartidorId: filtro.repartidorId,
-      fecha,
-      saltar: (pagina - 1) * porPagina,
-      tomar: porPagina,
-    });
-    return {
-      cuadres: filas.map(aResumenCuadre),
-      total,
-      pagina,
-      porPagina,
-      totalPaginas: Math.ceil(total / porPagina),
-    };
   }
 
   async obtenerCuadre(id: number): Promise<DetalleCuadre> {

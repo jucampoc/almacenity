@@ -301,13 +301,6 @@ export type FilaDetalleCuadre = Prisma.CuadreEfectivoGetPayload<{
   select: typeof SELECCION_DETALLE_CUADRE;
 }>;
 
-export interface ConsultaCuadres {
-  repartidorId?: number;
-  fecha: { gte?: Date; lt?: Date };
-  saltar: number;
-  tomar: number;
-}
-
 const FACTURA_VIGENTE = {
   estado: { not: EstadoFactura.anulada },
 } satisfies Prisma.FacturaWhereInput;
@@ -516,23 +509,6 @@ export class FinanzasRepository {
         take: consulta.tomar,
       }),
       this.prisma.pago.count({ where }),
-    ]);
-  }
-
-  listarCuadres(consulta: ConsultaCuadres): Promise<[FilaResumenCuadre[], number]> {
-    const where: Prisma.CuadreEfectivoWhereInput = {
-      distribuidorId: consulta.repartidorId,
-      fecha: consulta.fecha,
-    };
-    return this.prisma.$transaction([
-      this.prisma.cuadreEfectivo.findMany({
-        where,
-        select: SELECCION_RESUMEN_CUADRE,
-        orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
-        skip: consulta.saltar,
-        take: consulta.tomar,
-      }),
-      this.prisma.cuadreEfectivo.count({ where }),
     ]);
   }
 

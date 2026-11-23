@@ -3,7 +3,6 @@ import type { Response } from 'express';
 import type {
   CobroFactura,
   DetalleCuadre,
-  PaginaCuadres,
   PaginaFacturasCompletadas,
   PaginaHistorialCobros,
   PaginaFacturasPorCobrar,
@@ -16,7 +15,6 @@ import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { VALIDAR_NUMERO_FACTURA } from '../ventas/dto/validar-numero';
-import { ListarCuadresDto } from './dto/listar-cuadres.dto';
 import { ListarFacturasPorCobrarDto } from './dto/listar-facturas-por-cobrar.dto';
 import { ListarHistorialCobrosDto } from './dto/listar-historial-cobros.dto';
 import { ListarTransferenciasPendientesDto } from './dto/listar-transferencias-pendientes.dto';
@@ -54,12 +52,6 @@ export class FinanzasController {
     @Query() filtro: ListarHistorialCobrosDto,
   ): Promise<PaginaHistorialCobros> {
     return this.servicio.listarHistorialCobros(usuario.sub, usuario.permisos, filtro);
-  }
-
-  @Get('cuadres')
-  @Permiso('cuadres.registrar')
-  listarCuadres(@Query() filtro: ListarCuadresDto): Promise<PaginaCuadres> {
-    return this.servicio.listarCuadres(filtro);
   }
 
   @Get('cuadres/:id')

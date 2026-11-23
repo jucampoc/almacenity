@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { PaginaCuadres, RespuestaInicioSesion, Rol } from '@almacenity/tipos';
+import type { DetalleCuadre, RespuestaInicioSesion, Rol } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
@@ -243,7 +243,7 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
     expect(await foto(facturas)).toEqual(antes);
   });
 
-  it('el historial de cuadres se conserva y se sigue consultando', async function () {
+  it('el cuadre histórico se conserva y se sigue consultando por su detalle', async function () {
     const factura = await crearFactura();
     const cuadre = await prisma.cuadreEfectivo.create({
       data: {
@@ -267,22 +267,23 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
     });
     await registrar({ repartidorId: repartidor.id, montoEntregado: 0 }, tokenDueno).expect(404);
 
-    const pagina = (
+    await request(app.getHttpServer())
+      .get(`${RUTA}?repartidorId=${repartidor.id}`)
+      .set('Authorization', `Bearer ${tokenDueno}`)
+      .expect(404);
+    const detalle = (
       await request(app.getHttpServer())
-        .get(`${RUTA}?repartidorId=${repartidor.id}`)
+        .get(`${RUTA}/${cuadre.id}`)
         .set('Authorization', `Bearer ${tokenDueno}`)
         .expect(200)
-    ).body as PaginaCuadres;
+    ).body as DetalleCuadre;
 
+    expect(detalle).toMatchObject({ id: cuadre.id, repartidor: { id: repartidor.id } });
     expect(
-      pagina.cuadres.map(function (fila) {
+      detalle.pagos.map(function (fila) {
         return fila.id;
       }),
-    ).toEqual([cuadre.id]);
-    await request(app.getHttpServer())
-      .get(`${RUTA}/${cuadre.id}`)
-      .set('Authorization', `Bearer ${tokenDueno}`)
-      .expect(200);
+    ).toEqual([pago.id]);
     expect(await prisma.pago.findUniqueOrThrow({ where: { id: pago.id } })).toEqual(pago);
     expect(await prisma.cuadreEfectivo.findUniqueOrThrow({ where: { id: cuadre.id } })).toEqual(
       cuadre,
