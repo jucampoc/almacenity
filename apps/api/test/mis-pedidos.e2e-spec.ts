@@ -212,6 +212,7 @@ describe('Mis pedidos (e2e)', function () {
       expect(respuesta.body as DetallePedidoCliente).toEqual({
         ...pedidosCliente[0],
         factura: null,
+        planCuotas: null,
         fechaEntrega: null,
         version: expect.any(String) as string,
         cancelacion: null,

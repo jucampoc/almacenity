@@ -219,6 +219,7 @@ export interface CancelacionPedidoCliente {
 
 export interface DetallePedidoCliente extends PedidoCliente {
   factura: FacturaPedidoCliente | null;
+  planCuotas: PlanCuotasConEstado | null;
   fechaEntrega: string | null;
   version: string;
   cancelacion: CancelacionPedidoCliente | null;

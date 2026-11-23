@@ -5,6 +5,10 @@ import type { RangoFechas } from '../inventario/movimientos/historial';
 import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import { SELECCION_CLIENTE } from './clientes/clientes.repository';
+import {
+  SELECCION_CREDITOS_APROBADOS,
+  SELECCION_CUOTAS_PERSISTIDAS,
+} from './facturas/facturas.repository';
 
 const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
 
@@ -51,6 +55,23 @@ const INCLUSION_DETALLE = {
 } satisfies Prisma.PedidoInclude;
 
 export type PedidoConFactura = Prisma.PedidoGetPayload<{ include: typeof INCLUSION_DETALLE }>;
+
+const INCLUSION_MI_PEDIDO = {
+  ...INCLUSION_DETALLE,
+  factura: {
+    select: {
+      ...INCLUSION_DETALLE.factura.select,
+      periodicidadCuotas: true,
+      numeroCuotas: true,
+      fechaInicioCuotas: true,
+      cuotas: SELECCION_CUOTAS_PERSISTIDAS,
+      pagos: { select: { monto: true, medio: true, confirmado: true } },
+      pedido: { select: { detalles: { select: { devoluciones: SELECCION_CREDITOS_APROBADOS } } } },
+    },
+  },
+} satisfies Prisma.PedidoInclude;
+
+export type MiPedidoConCuotas = Prisma.PedidoGetPayload<{ include: typeof INCLUSION_MI_PEDIDO }>;
 
 const INCLUSION_GESTION = {
   ...INCLUSION_DETALLE,
@@ -301,11 +322,16 @@ export class VentasRepository {
     });
   }
 
-  buscarPedidoCliente(numero: number, clienteId: number): Promise<PedidoConFactura | null> {
-    return this.prisma.pedido.findFirst({
-      where: { numero, clienteId },
-      include: INCLUSION_DETALLE,
-    });
+  buscarPedidoCliente(numero: number, clienteId: number): Promise<MiPedidoConCuotas | null> {
+    return this.prisma.$transaction(
+      function (tx) {
+        return tx.pedido.findFirst({
+          where: { numero, clienteId },
+          include: INCLUSION_MI_PEDIDO,
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   contarPendientes(creadoPorId: number | null): Promise<number> {

@@ -49,7 +49,7 @@ import {
   ORDEN_NATURAL,
 } from './clientes/clientes.service';
 import { AvisosPedidosService } from './avisos/avisos-pedidos.service';
-import { aFacturaPedidoCliente } from './facturas/facturas.mapeo';
+import { aFacturaPedidoCliente, aPlanCuotasConEstado } from './facturas/facturas.mapeo';
 import {
   VentasRepository,
   type ClienteDeUsuario,
@@ -244,6 +244,7 @@ export function aDetallePedidoCliente(pedido: PedidoConFactura): DetallePedidoCl
   return {
     ...aPedidoCliente(pedido),
     factura: vigente,
+    planCuotas: null,
     fechaEntrega: pedido.fechaEntrega ? pedido.fechaEntrega.toISOString() : null,
     version: pedido.actualizadoEn.toISOString(),
     cancelacion:
@@ -857,6 +858,11 @@ export class VentasService {
     if (!pedido) {
       throw new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE);
     }
-    return aDetallePedidoCliente(pedido);
+    const detalle = aDetallePedidoCliente(pedido);
+    return {
+      ...detalle,
+      planCuotas:
+        detalle.factura && pedido.factura ? aPlanCuotasConEstado(pedido.factura, new Date()) : null,
+    };
   }
 }

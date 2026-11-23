@@ -85,6 +85,12 @@ const FACTURA = {
   total: new Prisma.Decimal('51700'),
   saldo: new Prisma.Decimal('20000.5'),
   estado: 'pendiente' as const,
+  periodicidadCuotas: null,
+  numeroCuotas: null,
+  fechaInicioCuotas: null,
+  cuotas: [],
+  pagos: [],
+  pedido: { detalles: [] },
 };
 
 function clavesProhibidas(valor: unknown): string[] {
@@ -252,6 +258,7 @@ describe('VentasService: mis pedidos', function () {
           },
         ],
         factura: null,
+        planCuotas: null,
         fechaEntrega: null,
         version: FECHA.toISOString(),
         cancelacion: null,
