@@ -8,7 +8,7 @@ import type {
 } from '@almacenity/tipos';
 import { PERMISOS_POR_ROL } from '@almacenity/tipos';
 import { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import { clavesFinanzas, obtenerCobroFactura, registrarPago } from '../../api/finanzas';
@@ -382,6 +382,154 @@ describe('PaginaFactura: registrar cobros', function () {
         'El pago supera lo que falta por cobrar de la factura',
       );
       expect(within(seccion()).queryByRole('status')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('motivo del pago', function () {
+    const REFERENCIA = {
+      numero: 1,
+      fecha: '2026-11-15',
+      vencimiento: '2026-11-16T04:59:59.999Z',
+      monto: 20000,
+      saldo: 20000,
+      porCobrar: 20000,
+    };
+
+    function conReferencia(): CobroFactura {
+      return {
+        ...crearCobroFactura(),
+        planCuotas: {
+          periodicidad: 'quincenal',
+          numeroCuotas: 2,
+          fechaInicio: '2026-11-15',
+          cuotas: [],
+          referencia: REFERENCIA,
+        },
+      };
+    }
+
+    function campoMotivo() {
+      return screen.queryByLabelText('Motivo del pago');
+    }
+
+    async function prepararMenor(usuario: ReturnType<typeof userEvent.setup>) {
+      const formulario = await abrirFormulario(usuario);
+      await escribirMonto(usuario, '12000');
+      await usuario.click(within(formulario).getByRole('radio', { name: 'Efectivo' }));
+      return formulario;
+    }
+
+    function enviar(usuario: ReturnType<typeof userEvent.setup>, formulario: HTMLElement) {
+      return usuario.click(within(formulario).getByRole('button', { name: 'Registrar cobro' }));
+    }
+
+    it('un monto menor que lo que falta de la cuota exige motivo y no envía sin él', async function () {
+      cobroSimulado.mockResolvedValue(conReferencia());
+      const usuario = userEvent.setup();
+      renderizarComo(ENCARGADA, '/facturas/8');
+      const formulario = await prepararMenor(usuario);
+
+      expect(campoMotivo()).toBeRequired();
+      await enviar(usuario, formulario);
+
+      expect(
+        await within(formulario).findByText(
+          'Indica el motivo: el monto es menor que lo que falta por cobrar de la cuota',
+        ),
+      ).toBeInTheDocument();
+      expect(campoMotivo()).toHaveAttribute('aria-invalid', 'true');
+      expect(registrarSimulado).not.toHaveBeenCalled();
+    });
+
+    it('envía el motivo recortado', async function () {
+      cobroSimulado.mockResolvedValue(conReferencia());
+      registrarSimulado.mockResolvedValue(respuesta('efectivo', 12000));
+      const usuario = userEvent.setup();
+      renderizarComo(ENCARGADA, '/facturas/8');
+      const formulario = await prepararMenor(usuario);
+      await usuario.type(campoMotivo() as HTMLElement, '  Abono acordado ');
+
+      await enviar(usuario, formulario);
+
+      await waitFor(function () {
+        expect(registrarSimulado).toHaveBeenCalledTimes(1);
+      });
+      expect(registrarSimulado.mock.calls[0][1]).toMatchObject({
+        monto: 12000,
+        medio: 'efectivo',
+        motivo: 'Abono acordado',
+      });
+      expect(registrarSimulado.mock.calls[0][1]).not.toHaveProperty('nota');
+    });
+
+    it.each([
+      ['el monto cubre lo que falta de la cuota', conReferencia, '20000'],
+      ['la factura no tiene plan', crearCobroFactura, '12000'],
+    ])('si %s el motivo no aparece ni se envía', async function (_caso, cobro, monto) {
+      cobroSimulado.mockResolvedValue(cobro());
+      registrarSimulado.mockResolvedValue(respuesta('efectivo', Number(monto)));
+      const usuario = userEvent.setup();
+      renderizarComo(ENCARGADA, '/facturas/8');
+      const formulario = await abrirFormulario(usuario);
+      await escribirMonto(usuario, monto);
+      await usuario.click(within(formulario).getByRole('radio', { name: 'Efectivo' }));
+
+      expect(campoMotivo()).not.toBeInTheDocument();
+      await enviar(usuario, formulario);
+
+      await waitFor(function () {
+        expect(registrarSimulado).toHaveBeenCalledTimes(1);
+      });
+      expect(registrarSimulado.mock.calls[0][1]).not.toHaveProperty('motivo');
+    });
+
+    it('limita el motivo a 500 caracteres y rechaza uno más largo sin enviar', async function () {
+      cobroSimulado.mockResolvedValue(conReferencia());
+      const usuario = userEvent.setup();
+      renderizarComo(ENCARGADA, '/facturas/8');
+      const formulario = await prepararMenor(usuario);
+
+      expect(campoMotivo()).toHaveAttribute('maxlength', '500');
+      fireEvent.change(campoMotivo() as HTMLElement, { target: { value: 'b'.repeat(501) } });
+      await enviar(usuario, formulario);
+
+      expect(
+        await within(formulario).findByText('El motivo no puede tener más de 500 caracteres'),
+      ).toBeInTheDocument();
+      expect(registrarSimulado).not.toHaveBeenCalled();
+    });
+
+    it('un reintento con el mismo motivo conserva la clave y cambiar el motivo la renueva', async function () {
+      cobroSimulado.mockResolvedValue(conReferencia());
+      registrarSimulado
+        .mockRejectedValueOnce(new ErrorApi(500, ['Error del servidor']))
+        .mockRejectedValueOnce(new ErrorApi(500, ['Error del servidor']))
+        .mockResolvedValue(respuesta('efectivo', 12000));
+      const usuario = userEvent.setup();
+      renderizarComo(ENCARGADA, '/facturas/8');
+      const formulario = await prepararMenor(usuario);
+      await usuario.type(campoMotivo() as HTMLElement, 'Abono acordado');
+
+      await enviar(usuario, formulario);
+      await within(formulario).findByRole('alert');
+      expect(campoMotivo()).toHaveValue('Abono acordado');
+      await enviar(usuario, formulario);
+      await waitFor(function () {
+        expect(registrarSimulado).toHaveBeenCalledTimes(2);
+      });
+      await usuario.clear(campoMotivo() as HTMLElement);
+      await usuario.type(campoMotivo() as HTMLElement, 'Otro motivo');
+      await enviar(usuario, formulario);
+
+      await waitFor(function () {
+        expect(registrarSimulado).toHaveBeenCalledTimes(3);
+      });
+      const [primera, segunda, tercera] = registrarSimulado.mock.calls.map(function (llamada) {
+        return llamada[1];
+      });
+      expect(segunda).toEqual(primera);
+      expect(tercera.motivo).toBe('Otro motivo');
+      expect(tercera.claveIdempotencia).not.toBe(primera.claveIdempotencia);
     });
   });
 });

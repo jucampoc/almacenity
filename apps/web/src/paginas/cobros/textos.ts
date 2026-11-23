@@ -1,4 +1,5 @@
 import type {
+  CuotaReferenciaCobro,
   EstadoPagoRegistrado,
   MedioPago,
   RespuestaConfirmarTransferencia,
@@ -22,6 +23,13 @@ export const ETIQUETAS_ESTADO_PAGO: Record<EstadoPagoRegistrado, string> = {
 };
 
 export const MENSAJE_NOTA_LARGA = 'La nota no puede tener más de 500 caracteres';
+export const MENSAJE_MOTIVO_OBLIGATORIO =
+  'Indica el motivo: el monto es menor que lo que falta por cobrar de la cuota';
+export const MENSAJE_MOTIVO_LARGO = 'El motivo no puede tener más de 500 caracteres';
+
+export function describirReferenciaMotivo(referencia: CuotaReferenciaCobro): string {
+  return `Falta por cobrar ${formatearPesos(referencia.porCobrar)} de la cuota ${referencia.numero}. Explica por qué se paga menos.`;
+}
 
 export const CONSECUENCIAS_MEDIO: Record<MedioPago, string> = {
   efectivo:

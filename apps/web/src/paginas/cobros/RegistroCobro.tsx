@@ -1,8 +1,10 @@
 import {
   MEDIOS_PAGO,
+  type CuotaReferenciaCobro,
   type FacturaPorCobrar,
   type MedioPago,
   type RespuestaRegistrarPago,
+  type SolicitudRegistrarPago,
 } from '@almacenity/tipos';
 import { useMutation } from '@tanstack/react-query';
 import { Wallet } from 'lucide-react';
@@ -20,12 +22,16 @@ import {
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { generarUuid } from '../../pedidos/claveIdempotencia';
 import { formatearMontoEditable, interpretarMonto } from '../../utilidades/montos';
+import { CampoMotivo } from './CampoMotivo';
+import { exigeMotivo, MAXIMO_MOTIVO } from './motivo';
 import {
   CONSECUENCIAS_MEDIO,
   ETIQUETAS_MEDIO,
   MENSAJE_MEDIO_OBLIGATORIO,
   MENSAJE_MONTO_CERO,
   MENSAJE_MONTO_INVALIDO,
+  MENSAJE_MOTIVO_LARGO,
+  MENSAJE_MOTIVO_OBLIGATORIO,
   mensajeMontoExcedido,
 } from './textos';
 
@@ -36,12 +42,14 @@ interface Intento {
 
 interface PropiedadesRegistroCobro {
   factura: FacturaPorCobrar;
+  referencia?: CuotaReferenciaCobro | null;
   alRegistrar: (respuesta: RespuestaRegistrarPago) => void;
   mostrarConsecuencias?: boolean;
 }
 
 export function RegistroCobro({
   factura,
+  referencia = null,
   alRegistrar,
   mostrarConsecuencias = false,
 }: PropiedadesRegistroCobro) {
@@ -50,12 +58,15 @@ export function RegistroCobro({
   const [medio, asignarMedio] = useState<MedioPago | null>(null);
   const [errorMonto, asignarErrorMonto] = useState<string | undefined>(undefined);
   const [errorMedio, asignarErrorMedio] = useState<string | undefined>(undefined);
+  const [motivo, asignarMotivo] = useState('');
+  const [errorMotivo, asignarErrorMotivo] = useState<string | undefined>(undefined);
   const intento = useRef<Intento | null>(null);
   const enviando = useRef(false);
   const idMedio = `medio-cobro-${factura.numero}`;
+  const conMotivo = exigeMotivo(monto, referencia);
 
   const mutacion = useMutation({
-    mutationFn: function (solicitud: Parameters<typeof registrarPago>[1]) {
+    mutationFn: function (solicitud: SolicitudRegistrarPago) {
       return registrarPago(factura.numero, solicitud);
     },
     onSuccess: function (respuesta) {
@@ -71,8 +82,10 @@ export function RegistroCobro({
   function abrir() {
     asignarMonto(formatearMontoEditable(factura.disponible));
     asignarMedio(null);
+    asignarMotivo('');
     asignarErrorMonto(undefined);
     asignarErrorMedio(undefined);
+    asignarErrorMotivo(undefined);
     intento.current = null;
     mutacion.reset();
     asignarAbierto(true);
@@ -107,16 +120,32 @@ export function RegistroCobro({
       return;
     }
     const valor = validarMonto();
+    const motivoLimpio = conMotivo ? motivo.trim() : '';
+    let mensajeMotivo: string | undefined;
+    if (conMotivo && motivoLimpio === '') {
+      mensajeMotivo = MENSAJE_MOTIVO_OBLIGATORIO;
+    } else if (motivoLimpio.length > MAXIMO_MOTIVO) {
+      mensajeMotivo = MENSAJE_MOTIVO_LARGO;
+    }
     asignarErrorMedio(medio === null ? MENSAJE_MEDIO_OBLIGATORIO : undefined);
-    if (valor === null || medio === null) {
+    asignarErrorMotivo(mensajeMotivo);
+    if (valor === null || medio === null || mensajeMotivo) {
       return;
     }
-    const firma = `${aCentavos(valor)}|${medio}`;
+    const firma = `${aCentavos(valor)}|${medio}|${motivoLimpio}`;
     if (!intento.current || intento.current.firma !== firma) {
       intento.current = { clave: generarUuid(), firma };
     }
     enviando.current = true;
-    mutacion.mutate({ monto: valor, medio, claveIdempotencia: intento.current.clave });
+    const solicitud: SolicitudRegistrarPago = {
+      monto: valor,
+      medio,
+      claveIdempotencia: intento.current.clave,
+    };
+    if (motivoLimpio) {
+      solicitud.motivo = motivoLimpio;
+    }
+    mutacion.mutate(solicitud);
   }
 
   if (!abierto) {
@@ -190,6 +219,19 @@ export function RegistroCobro({
           </p>
         )}
       </fieldset>
+      {conMotivo && referencia && (
+        <CampoMotivo
+          id={`motivo-cobro-${factura.numero}`}
+          referencia={referencia}
+          valor={motivo}
+          error={errorMotivo}
+          deshabilitado={ocupado}
+          alCambiar={function (valor) {
+            asignarMotivo(valor);
+            asignarErrorMotivo(undefined);
+          }}
+        />
+      )}
       <ErroresApi error={mutacion.isError ? mutacion.error : null} />
       <div className="grid gap-2 sm:grid-cols-2">
         <button type="submit" disabled={ocupado} className={CLASES_BOTON_PRINCIPAL}>

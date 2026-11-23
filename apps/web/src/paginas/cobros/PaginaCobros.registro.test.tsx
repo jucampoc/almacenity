@@ -956,4 +956,169 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
       expect(cobroSimulado).not.toHaveBeenCalled();
     });
   });
+
+  describe('motivo del pago', function () {
+    const REFERENCIA = {
+      numero: 2,
+      fecha: '2026-12-15',
+      vencimiento: '2026-12-16T04:59:59.999Z',
+      monto: 25000,
+      saldo: 25000,
+      porCobrar: 20000,
+    };
+
+    function conReferencia(cambios: Partial<CobroFactura> = {}) {
+      return crearCobro({
+        planCuotas: {
+          periodicidad: 'mensual',
+          numeroCuotas: 3,
+          fechaInicio: '2026-11-15',
+          cuotas: [],
+          referencia: REFERENCIA,
+        },
+        ...cambios,
+      });
+    }
+
+    function campoMotivo() {
+      return within(formulario()).queryByLabelText('Motivo del pago');
+    }
+
+    async function escribirMotivo(usuario: ReturnType<typeof userEvent.setup>, texto: string) {
+      const campo = campoMotivo() as HTMLElement;
+      await usuario.clear(campo);
+      await usuario.type(campo, texto);
+    }
+
+    it('un monto menor que lo que falta de la cuota exige motivo y no envía sin él', async function () {
+      cobroSimulado.mockResolvedValue(conReferencia());
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      await completar(usuario, '15.000', 'Efectivo');
+
+      const campo = campoMotivo();
+      expect(campo).toBeRequired();
+      expect(campo).toHaveAttribute('aria-required', 'true');
+      expect(normalizar(within(formulario()).getByText(/Falta por cobrar/).textContent)).toBe(
+        'Falta por cobrar $ 20.000 de la cuota 2. Explica por qué se paga menos.',
+      );
+      await enviar(usuario);
+
+      expect(
+        await within(formulario()).findByText(
+          'Indica el motivo: el monto es menor que lo que falta por cobrar de la cuota',
+        ),
+      ).toBeInTheDocument();
+      expect(campo).toHaveAttribute('aria-invalid', 'true');
+      expect(registrarSimulado).not.toHaveBeenCalled();
+      expect(campoMonto()).toHaveValue('15.000');
+    });
+
+    it('envía el motivo recortado separado de la nota', async function () {
+      cobroSimulado.mockResolvedValue(conReferencia());
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      await completar(usuario, '15.000', 'Transferencia', 'Consignó desde Bancolombia');
+      await escribirMotivo(usuario, '  Abono acordado  ');
+
+      await enviar(usuario);
+
+      await waitFor(function () {
+        expect(registrarSimulado).toHaveBeenCalledTimes(1);
+      });
+      expect(solicitudes()[0]).toEqual({
+        monto: 15000,
+        medio: 'transferencia',
+        claveIdempotencia: expect.stringMatching(PATRON_UUID_V4) as unknown as string,
+        nota: 'Consignó desde Bancolombia',
+        motivo: 'Abono acordado',
+      });
+    });
+
+    it.each([
+      ['un monto igual a lo que falta de la cuota', conReferencia, '20.000'],
+      ['un monto mayor', conReferencia, '20.000,01'],
+      ['una factura sin plan', crearCobro, '1.000'],
+    ])('con %s no muestra el motivo ni lo envía', async function (_caso, cobro, monto) {
+      cobroSimulado.mockResolvedValue(cobro());
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      await completar(usuario, monto, 'Efectivo');
+
+      expect(campoMotivo()).not.toBeInTheDocument();
+      await enviar(usuario);
+
+      await waitFor(function () {
+        expect(registrarSimulado).toHaveBeenCalledTimes(1);
+      });
+      expect(solicitudes()[0]).not.toHaveProperty('motivo');
+    });
+
+    it('limita el motivo a 500 caracteres y rechaza uno más largo sin enviar', async function () {
+      cobroSimulado.mockResolvedValue(conReferencia());
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      await completar(usuario, '15.000', 'Efectivo');
+
+      expect(campoMotivo()).toHaveAttribute('maxlength', '500');
+      fireEvent.change(campoMotivo() as HTMLElement, { target: { value: 'a'.repeat(501) } });
+      await enviar(usuario);
+
+      expect(
+        await within(formulario()).findByText('El motivo no puede tener más de 500 caracteres'),
+      ).toBeInTheDocument();
+      expect(registrarSimulado).not.toHaveBeenCalled();
+    });
+
+    it('un reintento con el mismo motivo conserva la clave y cambiar el motivo la renueva', async function () {
+      cobroSimulado.mockResolvedValue(conReferencia());
+      registrarSimulado
+        .mockRejectedValueOnce(new ErrorApi(500, ['Error del servidor']))
+        .mockRejectedValueOnce(new ErrorApi(500, ['Error del servidor']));
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      await completar(usuario, '15.000', 'Efectivo');
+      await escribirMotivo(usuario, 'Abono acordado');
+
+      await enviar(usuario);
+      await within(formulario()).findByRole('alert');
+      expect(campoMotivo()).toHaveValue('Abono acordado');
+      await escribirMotivo(usuario, ' Abono acordado ');
+      await enviar(usuario);
+      await waitFor(function () {
+        expect(registrarSimulado).toHaveBeenCalledTimes(2);
+      });
+      await escribirMotivo(usuario, 'Otro motivo');
+      await enviar(usuario);
+
+      await waitFor(function () {
+        expect(registrarSimulado).toHaveBeenCalledTimes(3);
+      });
+      expect(solicitudes()[1]).toEqual(solicitudes()[0]);
+      expect(solicitudes()[2].motivo).toBe('Otro motivo');
+      expect(solicitudes()[2].claveIdempotencia).not.toBe(solicitudes()[0].claveIdempotencia);
+    });
+
+    it('el historial muestra el motivo separado de la nota y nada para un pago sin motivo', async function () {
+      const base = crearCobro();
+      cobroSimulado.mockResolvedValue(
+        crearCobro({
+          pagos: [{ ...base.pagos[0], motivo: 'Abono acordado' }, base.pagos[1]],
+        }),
+      );
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+
+      await usuario.click(pestana('Historial'));
+
+      const pagos = within(
+        within(dialogo()).getByRole('list', { name: 'Historial de pagos' }),
+      ).getAllByRole('listitem');
+      expect(within(pagos[0]).getByText('Consignó desde Bancolombia')).toBeInTheDocument();
+      expect(
+        normalizar(within(pagos[0]).getByText('Motivo:').parentElement?.textContent ?? ''),
+      ).toBe('Motivo: Abono acordado');
+      expect(within(pagos[1]).queryByText('Motivo:')).not.toBeInTheDocument();
+    });
+  });
 });

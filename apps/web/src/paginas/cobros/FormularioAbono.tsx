@@ -27,11 +27,15 @@ import { MAXIMO_NOTA } from '../../pedidos/conflictos';
 import { formatearPesos } from '../../utilidades/formato';
 import { formatearMontoEditable, interpretarMonto } from '../../utilidades/montos';
 import { claveMutacionAbono } from './abono';
+import { CampoMotivo } from './CampoMotivo';
+import { exigeMotivo, MAXIMO_MOTIVO } from './motivo';
 import {
   ETIQUETAS_MEDIO,
   MENSAJE_MEDIO_OBLIGATORIO,
   MENSAJE_MONTO_CERO,
   MENSAJE_MONTO_INVALIDO,
+  MENSAJE_MOTIVO_LARGO,
+  MENSAJE_MOTIVO_OBLIGATORIO,
   MENSAJE_NOTA_LARGA,
   mensajeMontoExcedido,
 } from './textos';
@@ -51,12 +55,16 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
   const [monto, asignarMonto] = useState('');
   const [medio, asignarMedio] = useState<MedioPago | null>(null);
   const [nota, asignarNota] = useState('');
+  const [motivo, asignarMotivo] = useState('');
+  const [errorMotivo, asignarErrorMotivo] = useState<string | undefined>(undefined);
   const [errorMonto, asignarErrorMonto] = useState<string | undefined>(undefined);
   const [errorMedio, asignarErrorMedio] = useState<string | undefined>(undefined);
   const [errorNota, asignarErrorNota] = useState<string | undefined>(undefined);
   const intento = useRef<Intento | null>(null);
   const enviando = useRef(false);
   const prefijo = `abono-${cobro.numero}`;
+  const referencia = cobro.planCuotas?.referencia ?? null;
+  const conMotivo = exigeMotivo(monto, referencia);
 
   const mutacion = useMutation({
     mutationKey: claveMutacionAbono(cobro.numero),
@@ -98,12 +106,20 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
     const valor = validarMonto();
     const notaLimpia = nota.trim();
     const notaValida = notaLimpia.length <= MAXIMO_NOTA;
+    const motivoLimpio = conMotivo ? motivo.trim() : '';
+    let mensajeMotivo: string | undefined;
+    if (conMotivo && motivoLimpio === '') {
+      mensajeMotivo = MENSAJE_MOTIVO_OBLIGATORIO;
+    } else if (motivoLimpio.length > MAXIMO_MOTIVO) {
+      mensajeMotivo = MENSAJE_MOTIVO_LARGO;
+    }
     asignarErrorMedio(medio === null ? MENSAJE_MEDIO_OBLIGATORIO : undefined);
     asignarErrorNota(notaValida ? undefined : MENSAJE_NOTA_LARGA);
-    if (valor === null || medio === null || !notaValida) {
+    asignarErrorMotivo(mensajeMotivo);
+    if (valor === null || medio === null || !notaValida || mensajeMotivo) {
       return;
     }
-    const firma = `${aCentavos(valor)}|${medio}|${notaLimpia}`;
+    const firma = `${aCentavos(valor)}|${medio}|${notaLimpia}|${motivoLimpio}`;
     if (!intento.current || intento.current.firma !== firma) {
       intento.current = { clave: generarUuid(), firma };
     }
@@ -115,6 +131,9 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
     };
     if (notaLimpia) {
       solicitud.nota = notaLimpia;
+    }
+    if (motivoLimpio) {
+      solicitud.motivo = motivoLimpio;
     }
     mutacion.mutate(solicitud);
   }
@@ -188,6 +207,19 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
           Pagar saldo disponible ({formatearPesos(cobro.disponible)})
         </button>
       </div>
+      {conMotivo && referencia && (
+        <CampoMotivo
+          id={`${prefijo}-motivo`}
+          referencia={referencia}
+          valor={motivo}
+          error={errorMotivo}
+          deshabilitado={ocupado}
+          alCambiar={function (valor) {
+            asignarMotivo(valor);
+            asignarErrorMotivo(undefined);
+          }}
+        />
+      )}
       <div className="flex flex-col gap-1">
         <label htmlFor={`${prefijo}-nota`} className={CLASES_ETIQUETA}>
           Nota (opcional)

@@ -67,7 +67,14 @@ export function SeccionCobroFactura({ numero }: { numero: number }) {
         </p>
       );
     } else {
-      accion = <RegistroCobro factura={cobro} alRegistrar={alRegistrar} mostrarConsecuencias />;
+      accion = (
+        <RegistroCobro
+          factura={cobro}
+          referencia={cobro.planCuotas?.referencia ?? null}
+          alRegistrar={alRegistrar}
+          mostrarConsecuencias
+        />
+      );
     }
     contenido = (
       <>
@@ -84,8 +91,8 @@ export function SeccionCobroFactura({ numero }: { numero: number }) {
           </dd>
         </dl>
         <p className="text-cuerpo-pequeno text-texto-suave">
-          Los pagos pendientes son transferencias por confirmar y efectivo por cuadrar; no se
-          descuentan del saldo hasta entonces.
+          Los pagos pendientes son transferencias por confirmar; no se descuentan del saldo hasta
+          confirmarlas. El efectivo queda confirmado al registrarlo y baja el saldo de inmediato.
         </p>
         {accion}
       </>

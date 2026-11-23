@@ -50,6 +50,11 @@ export function HistorialPagos({ pagos }: { pagos: PagoDeCobro[] }) {
                 {pago.nota}
               </p>
             )}
+            {pago.motivo && (
+              <p className="break-words whitespace-pre-line text-cuerpo-pequeno text-texto">
+                <span className="font-semibold">Motivo:</span> {pago.motivo}
+              </p>
+            )}
             <p className="break-words text-cuerpo-pequeno text-texto-suave">
               Recibido por <span className="text-texto">{pago.recibidoPor.nombre}</span>
             </p>

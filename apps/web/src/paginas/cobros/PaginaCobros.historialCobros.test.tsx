@@ -162,6 +162,26 @@ describe('PaginaCobros: historial de cobros', function () {
         within(screen.getByRole('list', { name: 'Historial de cobros' })).queryAllByRole('button'),
       ).toEqual([]);
     });
+
+    it('muestra el motivo separado de la nota y nada para un pago sin motivo', async function () {
+      historialSimulado.mockResolvedValue(
+        crearPagina([
+          crearPago(3, { nota: 'Consignó desde Bancolombia', motivo: 'Abono acordado' }),
+          crearPago(2, { nota: 'Pago anterior' }),
+        ]),
+      );
+      renderizarComo(DISTRIBUIDOR, RUTA);
+
+      await screen.findByRole('list', { name: 'Historial de cobros' });
+
+      const [conMotivo, sinMotivo] = tarjetas();
+      expect(within(conMotivo).getByText('Consignó desde Bancolombia')).toBeInTheDocument();
+      expect(
+        normalizar(within(conMotivo).getByText('Motivo:').parentElement?.textContent ?? null),
+      ).toBe('Motivo: Abono acordado');
+      expect(within(sinMotivo).getByText('Pago anterior')).toBeInTheDocument();
+      expect(within(sinMotivo).queryByText('Motivo:')).not.toBeInTheDocument();
+    });
   });
 
   describe('búsqueda y paginación', function () {
