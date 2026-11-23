@@ -3,7 +3,6 @@ import { PERMISOS_POR_ROL } from '@almacenity/tipos';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
-  listarExcepcionesPago,
   listarFacturasPorCobrar,
   listarHistorialCobros,
   listarTransferenciasEnRevision,
@@ -15,7 +14,6 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
   return {
     ...original,
     listarFacturasPorCobrar: vi.fn(),
-    listarExcepcionesPago: vi.fn(),
     listarHistorialCobros: vi.fn(),
     listarTransferenciasEnRevision: vi.fn(),
   };
@@ -24,9 +22,8 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
 const facturas = vi.mocked(listarFacturasPorCobrar);
 const historial = vi.mocked(listarHistorialCobros);
 const transferenciasRevision = vi.mocked(listarTransferenciasEnRevision);
-const excepciones = vi.mocked(listarExcepcionesPago);
 
-const TODAS = ['Facturas por cobrar', 'Historial de cobros', 'Excepciones de pagos'];
+const TODAS = ['Facturas por cobrar', 'Historial de cobros'];
 const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
 const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
 const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño', rol: 'dueno' };
@@ -82,14 +79,21 @@ function llamadas() {
     facturas: facturas.mock.calls.length,
     historial: historial.mock.calls.length,
     transferenciasRevision: transferenciasRevision.mock.calls.length,
-    excepciones: excepciones.mock.calls.length,
   };
 }
 
-function consultasDeCuadres() {
+function consultasA(ruta: string) {
   return vi.mocked(globalThis.fetch).mock.calls.filter(function ([recurso]) {
-    return String(recurso instanceof Request ? recurso.url : recurso).includes('/finanzas/cuadres');
+    return String(recurso instanceof Request ? recurso.url : recurso).includes(ruta);
   });
+}
+
+function consultasDeCuadres() {
+  return consultasA('/finanzas/cuadres');
+}
+
+function consultasDeExcepciones() {
+  return consultasA('/finanzas/excepciones-pago');
 }
 
 describe('PaginaCobros: vistas y submenú', function () {
@@ -97,10 +101,9 @@ describe('PaginaCobros: vistas y submenú', function () {
     vi.spyOn(globalThis, 'fetch').mockImplementation(function () {
       return new Promise(function () {});
     });
-    for (const simulado of [facturas, historial, transferenciasRevision, excepciones]) {
+    for (const simulado of [facturas, historial, transferenciasRevision]) {
       simulado.mockReset();
     }
-    excepciones.mockResolvedValue({ excepciones: [], ...PAGINA_VACIA });
     facturas.mockResolvedValue({
       facturas: [],
       ...PAGINA_VACIA,
@@ -156,10 +159,16 @@ describe('PaginaCobros: vistas y submenú', function () {
     it.each([
       ['sin ningún permiso de cobros', EMPACADOR],
       ['con solo cuadres.registrar', SOLO_CUADRES],
+      ['con solo pagos.resolver_anulados', SOLO_EXCEPCIONES],
     ] as const)(
       '%s, la entrada termina en /sin-permiso sin consultar ni mostrar enlaces',
       async function (_caso, usuario) {
-        for (const entrada of ['/cobros', '/cobros/efectivo', '/cobros/cuadres']) {
+        for (const entrada of [
+          '/cobros',
+          '/cobros/efectivo',
+          '/cobros/cuadres',
+          '/cobros/excepciones',
+        ]) {
           const enrutador = renderizarComo(usuario, entrada);
 
           await waitFor(function () {
@@ -173,23 +182,7 @@ describe('PaginaCobros: vistas y submenú', function () {
             }),
           ).toBe(true);
           expect(consultasDeCuadres()).toEqual([]);
-          cleanup();
-        }
-      },
-    );
-
-    it.each([
-      ['con solo pagos.resolver_anulados', SOLO_EXCEPCIONES, '/cobros/excepciones'],
-    ] as const)(
-      '%s, la página principal lleva a su bandeja sin consultar facturas',
-      async function (_caso, usuario, ruta) {
-        for (const entrada of ['/cobros', '/cobros/facturas']) {
-          const enrutador = renderizarComo(usuario, entrada);
-
-          await waitFor(function () {
-            expect(enrutador.state.location.pathname).toBe(ruta);
-          });
-          expect(facturas).not.toHaveBeenCalled();
+          expect(consultasDeExcepciones()).toEqual([]);
           cleanup();
         }
       },
@@ -214,10 +207,7 @@ describe('PaginaCobros: vistas y submenú', function () {
       expect(await screen.findByText('No hay transferencias pendientes')).toBeInTheDocument();
     });
 
-    it.each([
-      ['/cobros/historial', SOLO_CUADRES],
-      ['/cobros/excepciones', DISTRIBUIDOR],
-    ])(
+    it.each([['/cobros/historial', SOLO_CUADRES]])(
       'entrar directo a %s sin su permiso termina en /sin-permiso',
       async function (ruta, usuario) {
         const enrutador = renderizarComo(usuario, ruta);
@@ -291,13 +281,13 @@ describe('PaginaCobros: vistas y submenú', function () {
       ['la encargada', ENCARGADA, '/cobros', 'Facturas por cobrar'],
       ['el distribuidor', DISTRIBUIDOR, '/cobros', 'Facturas por cobrar'],
       ['con solo pagos.confirmar', SOLO_CONFIRMA, '/cobros/historial', 'Historial de cobros'],
-      ['con solo pagos.resolver_anulados', SOLO_EXCEPCIONES, '/cobros/excepciones', null],
     ] as const)(
-      'las direcciones antiguas de efectivo y cuadres llevan a %s a su vista de cobros sin consultar cuadres ni conservar sus filtros',
+      'las direcciones antiguas de efectivo, cuadres y excepciones llevan a %s a su vista de cobros sin consultarlas ni conservar sus filtros',
       async function (_caso, usuario, destino, titulo) {
         for (const entrada of [
           '/cobros/efectivo',
           '/cobros/cuadres?desde=2026-11-01&hasta=2026-11-30&repartidorId=4#lista',
+          '/cobros/excepciones?estado=abierta#lista',
         ]) {
           const enrutador = renderizarComo(usuario, entrada);
 
@@ -307,10 +297,10 @@ describe('PaginaCobros: vistas y submenú', function () {
           expect(enrutador.state.historyAction).toBe('REPLACE');
           expect(enrutador.state.location.search).toBe('');
           expect(enrutador.state.location.hash).toBe('');
-          if (titulo) {
-            expect(await screen.findByRole('heading', { level: 2, name: titulo })).toBeVisible();
-          }
+          expect(await screen.findByRole('heading', { level: 2, name: titulo })).toBeVisible();
+          expect(screen.queryByRole('heading', { name: 'Excepciones de pagos' })).toBeNull();
           expect(consultasDeCuadres()).toEqual([]);
+          expect(consultasDeExcepciones()).toEqual([]);
           cleanup();
         }
       },
@@ -352,7 +342,6 @@ describe('PaginaCobros: vistas y submenú', function () {
         facturas: 1,
         historial: 0,
         transferenciasRevision: 0,
-        excepciones: 0,
       });
 
       await usuario.click(enlace('Historial de cobros'));
@@ -366,15 +355,8 @@ describe('PaginaCobros: vistas y submenú', function () {
           return titulo.textContent;
         }),
       ).toEqual(['Historial de cobros']);
-      expect(llamadas()).toMatchObject({ historial: 1, excepciones: 0 });
-
-      await usuario.click(enlace('Excepciones de pagos'));
-
-      await waitFor(function () {
-        expect(llamadas()).toMatchObject({ excepciones: 1 });
-      });
-      expect(enrutador.state.location.pathname).toBe('/cobros/excepciones');
-      expect(consultasDeCuadres()).toEqual([]);
+      expect(llamadas()).toMatchObject({ historial: 1, facturas: 1 });
+      expect(consultasDeExcepciones()).toEqual([]);
     });
 
     it('Atrás vuelve a la vista anterior', async function () {
@@ -399,7 +381,9 @@ describe('PaginaCobros: vistas y submenú', function () {
 
       expect(enlace('Facturas por cobrar')).toHaveAttribute('href', '/cobros');
       expect(enlace('Historial de cobros')).toHaveAttribute('href', '/cobros/historial');
-      expect(enlace('Excepciones de pagos')).toHaveAttribute('href', '/cobros/excepciones');
+      expect(
+        within(submenu() as HTMLElement).queryByRole('link', { name: 'Excepciones de pagos' }),
+      ).toBeNull();
     });
   });
 

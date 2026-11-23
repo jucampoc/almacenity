@@ -7,7 +7,6 @@ import { cumpleRequisito } from '../../sesion/permisos';
 import { useSesion } from '../../sesion/useSesion';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
-import { BandejaExcepcionesPago } from './BandejaExcepcionesPago';
 import { BandejaFacturasPorCobrar } from './BandejaFacturasPorCobrar';
 import { BandejaHistorialCobros } from './BandejaHistorialCobros';
 import {
@@ -71,7 +70,6 @@ function VistaFacturas() {
 const CONTENIDO: Record<VistaCobros, () => React.JSX.Element> = {
   facturas: VistaFacturas,
   historial: BandejaHistorialCobros,
-  excepciones: BandejaExcepcionesPago,
 };
 
 export function PaginaCobros({ vista, inicio = false }: { vista: VistaCobros; inicio?: boolean }) {

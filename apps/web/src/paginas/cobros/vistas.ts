@@ -1,6 +1,6 @@
 import type { Permiso } from '@almacenity/tipos';
 
-export type VistaCobros = 'facturas' | 'historial' | 'excepciones';
+export type VistaCobros = 'facturas' | 'historial';
 
 export interface DefinicionVistaCobros {
   vista: VistaCobros;
@@ -21,14 +21,9 @@ export const VISTAS_COBROS: DefinicionVistaCobros[] = [
     etiqueta: 'Historial de cobros',
     permisos: ['cobros.registrar', 'cobros.ver_todos', 'pagos.confirmar'],
   },
-  {
-    vista: 'excepciones',
-    etiqueta: 'Excepciones de pagos',
-    permisos: ['pagos.resolver_anulados'],
-  },
 ];
 
-export const VISTAS_RETIRADAS_COBROS = ['efectivo', 'cuadres'];
+export const VISTAS_RETIRADAS_COBROS = ['efectivo', 'cuadres', 'excepciones'];
 
 export const PARAMETRO_MOSTRAR_HISTORIAL = 'mostrar';
 export const MOSTRAR_TRANSFERENCIAS_PENDIENTES = 'transferencias';

@@ -75,14 +75,14 @@ describe('seccionesVisibles con los permisos por defecto', function () {
     ['solo cobros.registrar', ['cobros.registrar']],
     ['solo cobros.ver_todos', ['cobros.ver_todos']],
     ['solo pagos.confirmar', ['pagos.confirmar']],
-    ['solo pagos.resolver_anulados', ['pagos.resolver_anulados']],
   ] as [string, Permiso[]][])('con %s se ve Cobros', function (_caso, permisos) {
     expect(rutas(perfil('empacador', permisos))).toContain('/cobros');
   });
 
-  it('sin permisos de cobros ni transferencias no se ve Cobros, aunque tenga cuadres.registrar', function () {
+  it('sin permisos de cobros ni transferencias no se ve Cobros, aunque tenga cuadres.registrar o pagos.resolver_anulados', function () {
     expect(rutas(perfil('empacador'))).not.toContain('/cobros');
     expect(rutas(perfil('empacador', ['cuadres.registrar']))).not.toContain('/cobros');
+    expect(rutas(perfil('empacador', ['pagos.resolver_anulados']))).not.toContain('/cobros');
     expect(rutas(perfil('cliente'))).not.toContain('/cobros');
   });
 

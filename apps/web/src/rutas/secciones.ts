@@ -79,7 +79,6 @@ const PERMISOS_SECCION_COBROS: Permiso[] = [
   'cobros.registrar',
   'cobros.ver_todos',
   'pagos.confirmar',
-  'pagos.resolver_anulados',
 ];
 
 export const SECCIONES: Seccion[] = [

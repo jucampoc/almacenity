@@ -1,12 +1,9 @@
 import type {
   CobroFactura,
-  DetalleExcepcionPago,
-  FiltroExcepcionesPago,
   FiltroFacturasCompletadas,
   FiltroFacturasPorCobrar,
   FiltroHistorialCobros,
   FiltroTransferenciasPendientes,
-  PaginaExcepcionesPago,
   PaginaFacturasCompletadas,
   PaginaFacturasPorCobrar,
   PaginaHistorialCobros,
@@ -14,7 +11,6 @@ import type {
   PagosEnRevision,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
-  SolicitudAccionExcepcionPago,
   SolicitudRegistrarPago,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
@@ -25,7 +21,6 @@ const RUTA_HISTORIAL_COBROS = '/finanzas/cobros/historial';
 const RUTA_FACTURAS = '/finanzas/facturas';
 const RUTA_TRANSFERENCIAS_PENDIENTES = '/finanzas/cobros/transferencias-pendientes';
 const RUTA_PAGOS = '/finanzas/pagos';
-const RUTA_EXCEPCIONES_PAGO = '/finanzas/excepciones-pago';
 
 function normalizarFiltroFacturas<T extends FiltroFacturasPorCobrar>(
   filtro: T,
@@ -62,14 +57,6 @@ export const clavesFinanzas = {
   transferenciasEnRevision: ['finanzas', 'cobros', 'transferencias-en-revision'] as const,
   cobroFactura: function (numero: number) {
     return ['finanzas', 'cobros', 'factura', numero] as const;
-  },
-  excepcionesPago: ['finanzas', 'excepciones-pago'] as const,
-  listasExcepcionesPago: ['finanzas', 'excepciones-pago', 'lista'] as const,
-  listaExcepcionesPago: function (filtro: FiltroExcepcionesPago) {
-    return ['finanzas', 'excepciones-pago', 'lista', filtro] as const;
-  },
-  excepcionPago: function (id: number) {
-    return ['finanzas', 'excepciones-pago', 'detalle', id] as const;
   },
 };
 
@@ -168,41 +155,4 @@ export function confirmarTransferencia(id: number): Promise<RespuestaConfirmarTr
 
 export function listarTransferenciasEnRevision(): Promise<PagosEnRevision> {
   return solicitar<PagosEnRevision>('/finanzas/cobros/transferencias-en-revision');
-}
-
-export function listarExcepcionesPago(
-  filtro: FiltroExcepcionesPago = {},
-): Promise<PaginaExcepcionesPago> {
-  const parametros = new URLSearchParams();
-  if (filtro.estado !== undefined) {
-    parametros.set('estado', filtro.estado);
-  }
-  if (filtro.medio !== undefined) {
-    parametros.set('medio', filtro.medio);
-  }
-  if (filtro.custodia !== undefined) {
-    parametros.set('custodia', filtro.custodia);
-  }
-  if (filtro.pagina !== undefined) {
-    parametros.set('pagina', String(filtro.pagina));
-  }
-  if (filtro.porPagina !== undefined) {
-    parametros.set('porPagina', String(filtro.porPagina));
-  }
-  const texto = parametros.toString();
-  return solicitar<PaginaExcepcionesPago>(`${RUTA_EXCEPCIONES_PAGO}${texto ? `?${texto}` : ''}`);
-}
-
-export function obtenerExcepcionPago(id: number): Promise<DetalleExcepcionPago> {
-  return solicitar<DetalleExcepcionPago>(`${RUTA_EXCEPCIONES_PAGO}/${id}`);
-}
-
-export function ejecutarAccionExcepcionPago(
-  id: number,
-  solicitud: SolicitudAccionExcepcionPago,
-): Promise<DetalleExcepcionPago> {
-  return solicitar<DetalleExcepcionPago>(`${RUTA_EXCEPCIONES_PAGO}/${id}/acciones`, {
-    metodo: 'POST',
-    cuerpo: solicitud,
-  });
 }
