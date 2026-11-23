@@ -6,10 +6,10 @@ import {
   type RespuestaRegistrarPago,
   type SolicitudRegistrarPago,
 } from '@almacenity/tipos';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Wallet } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
-import { clavesFinanzas, registrarPago } from '../../api/finanzas';
+import { registrarPago } from '../../api/finanzas';
 import { aCentavos } from '../../carrito/lineas';
 import { CampoMonto } from '../../componentes/formulario/CampoMonto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
@@ -22,6 +22,8 @@ import {
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { generarUuid } from '../../pedidos/claveIdempotencia';
 import { formatearMontoEditable, interpretarMonto } from '../../utilidades/montos';
+import { useActualizacionCobro } from './actualizacionCobro';
+import { AvisoActualizacionCobro } from './AvisoActualizacionCobro';
 import { CampoMotivo } from './CampoMotivo';
 import { esErrorMotivoObligatorio, exigeMotivo, MAXIMO_MOTIVO } from './motivo';
 import {
@@ -60,9 +62,7 @@ export function RegistroCobro({
   const [errorMedio, asignarErrorMedio] = useState<string | undefined>(undefined);
   const [motivo, asignarMotivo] = useState('');
   const [errorMotivo, asignarErrorMotivo] = useState<string | undefined>(undefined);
-  const clienteConsultas = useQueryClient();
-  const actualizandoCobro = useRef(false);
-  const [estaActualizandoCobro, asignarActualizandoCobro] = useState(false);
+  const actualizacion = useActualizacionCobro(factura.numero);
   const intento = useRef<Intento | null>(null);
   const enviando = useRef(false);
   const idMedio = `medio-cobro-${factura.numero}`;
@@ -79,14 +79,7 @@ export function RegistroCobro({
     },
     onError: function (error) {
       if (esErrorMotivoObligatorio(error)) {
-        actualizandoCobro.current = true;
-        asignarActualizandoCobro(true);
-        void clienteConsultas
-          .invalidateQueries({ queryKey: clavesFinanzas.cobroFactura(factura.numero) })
-          .finally(function () {
-            actualizandoCobro.current = false;
-            asignarActualizandoCobro(false);
-          });
+        actualizacion.actualizar();
       }
     },
     onSettled: function () {
@@ -131,7 +124,7 @@ export function RegistroCobro({
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (enviando.current || actualizandoCobro.current) {
+    if (enviando.current || actualizacion.bloqueada.current) {
       return;
     }
     const valor = validarMonto();
@@ -248,15 +241,18 @@ export function RegistroCobro({
         />
       )}
       <ErroresApi error={mutacion.isError ? mutacion.error : null} />
+      {actualizacion.estado === 'fallida' && (
+        <AvisoActualizacionCobro alReintentar={actualizacion.actualizar} />
+      )}
       <div className="grid gap-2 sm:grid-cols-2">
         <button
           type="submit"
-          disabled={ocupado || estaActualizandoCobro}
+          disabled={ocupado || actualizacion.estado !== 'lista'}
           className={CLASES_BOTON_PRINCIPAL}
         >
           {ocupado
             ? 'Registrando…'
-            : estaActualizandoCobro
+            : actualizacion.estado === 'actualizando'
               ? 'Actualizando cobro…'
               : 'Registrar cobro'}
         </button>

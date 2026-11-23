@@ -5,10 +5,10 @@ import {
   type RespuestaRegistrarPago,
   type SolicitudRegistrarPago,
 } from '@almacenity/tipos';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { CircleAlert } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
-import { clavesFinanzas, registrarPago } from '../../api/finanzas';
+import { registrarPago } from '../../api/finanzas';
 import { aCentavos } from '../../carrito/lineas';
 import { CampoMonto } from '../../componentes/formulario/CampoMonto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
@@ -27,6 +27,8 @@ import { MAXIMO_NOTA } from '../../pedidos/conflictos';
 import { formatearPesos } from '../../utilidades/formato';
 import { formatearMontoEditable, interpretarMonto } from '../../utilidades/montos';
 import { claveMutacionAbono } from './abono';
+import { useActualizacionCobro } from './actualizacionCobro';
+import { AvisoActualizacionCobro } from './AvisoActualizacionCobro';
 import { CampoMotivo } from './CampoMotivo';
 import { esErrorMotivoObligatorio, exigeMotivo, MAXIMO_MOTIVO } from './motivo';
 import {
@@ -60,9 +62,7 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
   const [errorMonto, asignarErrorMonto] = useState<string | undefined>(undefined);
   const [errorMedio, asignarErrorMedio] = useState<string | undefined>(undefined);
   const [errorNota, asignarErrorNota] = useState<string | undefined>(undefined);
-  const clienteConsultas = useQueryClient();
-  const actualizandoCobro = useRef(false);
-  const [estaActualizandoCobro, asignarActualizandoCobro] = useState(false);
+  const actualizacion = useActualizacionCobro(cobro.numero);
   const intento = useRef<Intento | null>(null);
   const enviando = useRef(false);
   const prefijo = `abono-${cobro.numero}`;
@@ -80,14 +80,7 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
     },
     onError: function (error) {
       if (esErrorMotivoObligatorio(error)) {
-        actualizandoCobro.current = true;
-        asignarActualizandoCobro(true);
-        void clienteConsultas
-          .invalidateQueries({ queryKey: clavesFinanzas.cobroFactura(cobro.numero) })
-          .finally(function () {
-            actualizandoCobro.current = false;
-            asignarActualizandoCobro(false);
-          });
+        actualizacion.actualizar();
       }
     },
     onSettled: function () {
@@ -115,7 +108,7 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (enviando.current || actualizandoCobro.current) {
+    if (enviando.current || actualizacion.bloqueada.current) {
       return;
     }
     const valor = validarMonto();
@@ -264,15 +257,18 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
         )}
       </div>
       <ErroresApi error={mutacion.isError ? mutacion.error : null} />
+      {actualizacion.estado === 'fallida' && (
+        <AvisoActualizacionCobro alReintentar={actualizacion.actualizar} />
+      )}
       <div className="grid gap-2 sm:grid-cols-2">
         <button
           type="submit"
-          disabled={ocupado || estaActualizandoCobro}
+          disabled={ocupado || actualizacion.estado !== 'lista'}
           className={CLASES_BOTON_PRINCIPAL}
         >
           {ocupado
             ? 'Registrando…'
-            : estaActualizandoCobro
+            : actualizacion.estado === 'actualizando'
               ? 'Actualizando cobro…'
               : 'Registrar abono'}
         </button>

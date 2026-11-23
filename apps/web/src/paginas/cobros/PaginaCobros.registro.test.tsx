@@ -1153,6 +1153,49 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
       expect(solicitudes()[1].claveIdempotencia).not.toBe(solicitudes()[0].claveIdempotencia);
     });
 
+    it('si falla la actualización del cobro conserva el formulario, bloquea el envío y permite reintentar', async function () {
+      cobroSimulado
+        .mockResolvedValueOnce(crearCobro())
+        .mockRejectedValueOnce(new ErrorApi(503, ['No se pudo conectar con el servidor']))
+        .mockResolvedValue(conReferencia());
+      registrarSimulado.mockRejectedValueOnce(new ErrorApi(400, [MENSAJE_SERVIDOR_MOTIVO]));
+      const usuario = await abrir();
+      await abrirDialogo(usuario);
+      await completar(usuario, '15.000', 'Transferencia', 'Consignó desde Bancolombia');
+
+      await enviar(usuario);
+
+      const aviso = await within(formulario()).findByText(
+        'No se pudo actualizar el cobro de la factura. Actualízalo para ver lo que falta de la cuota y continuar con el pago.',
+      );
+      expect(within(formulario()).getByText(MENSAJE_SERVIDOR_MOTIVO)).toBeInTheDocument();
+      expect(within(formulario()).getByRole('button', { name: 'Registrar abono' })).toBeDisabled();
+      fireEvent.submit(formulario());
+      expect(registrarSimulado).toHaveBeenCalledTimes(1);
+      expect(campoMotivo()).not.toBeInTheDocument();
+      expect(campoMonto()).toHaveValue('15.000');
+      expect(campoNota()).toHaveValue('Consignó desde Bancolombia');
+      expect(within(formulario()).getByRole('radio', { name: 'Transferencia' })).toBeChecked();
+
+      await usuario.click(within(formulario()).getByRole('button', { name: 'Actualizar cobro' }));
+
+      expect(await within(formulario()).findByLabelText('Motivo del pago')).toBeRequired();
+      expect(aviso).not.toBeInTheDocument();
+      expect(cobroSimulado).toHaveBeenCalledTimes(3);
+      expect(within(formulario()).getByRole('button', { name: 'Registrar abono' })).toBeEnabled();
+      await escribirMotivo(usuario, 'Abono acordado');
+      await enviar(usuario);
+
+      await waitFor(function () {
+        expect(registrarSimulado).toHaveBeenCalledTimes(2);
+      });
+      expect(solicitudes()[1]).toMatchObject({
+        monto: 15000,
+        nota: 'Consignó desde Bancolombia',
+        motivo: 'Abono acordado',
+      });
+    });
+
     it('otro error 400 se muestra sin recargar la referencia ni pedir motivo', async function () {
       registrarSimulado.mockRejectedValueOnce(
         new ErrorApi(400, ['El monto debe ser un número con máximo 2 decimales']),
