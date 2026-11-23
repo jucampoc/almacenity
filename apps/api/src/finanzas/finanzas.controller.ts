@@ -102,12 +102,6 @@ export class FinanzasController {
     return this.servicio.listarTransferenciasPendientes(filtro);
   }
 
-  @Get('cobros/transferencias-en-revision')
-  @Permiso('pagos.confirmar')
-  listarTransferenciasEnRevision(): Promise<PagosEnRevision> {
-    return this.servicio.listarTransferenciasEnRevision();
-  }
-
   @Post('pagos/:id/confirmar')
   @HttpCode(200)
   @Permiso('pagos.confirmar')

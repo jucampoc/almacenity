@@ -193,22 +193,16 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
   });
 
   describe('permisos', function () {
-    it.each([RUTA_TRANSFERENCIAS, RUTA_EFECTIVO])(
-      '%s: dueño, encargada y desarrollador acceden',
-      async function (ruta) {
-        const desarrollador = await crearUsuario('001', 'desarrollador');
-        const token = await entrar(desarrollador.telefono, CONTRASENA_PRUEBA);
+    it.each([RUTA_EFECTIVO])('%s: dueño, encargada y desarrollador acceden', async function (ruta) {
+      const desarrollador = await crearUsuario('001', 'desarrollador');
+      const token = await entrar(desarrollador.telefono, CONTRASENA_PRUEBA);
 
-        await consultar(ruta, tokenDueno).expect(200);
-        await consultar(ruta, tokenEncargada).expect(200);
-        await consultar(ruta, token).expect(200);
-      },
-    );
+      await consultar(ruta, tokenDueno).expect(200);
+      await consultar(ruta, tokenEncargada).expect(200);
+      await consultar(ruta, token).expect(200);
+    });
 
     it.each([
-      [RUTA_TRANSFERENCIAS, 'distribuidor'],
-      [RUTA_TRANSFERENCIAS, 'empacador'],
-      [RUTA_TRANSFERENCIAS, 'cliente'],
       [RUTA_EFECTIVO, 'distribuidor'],
       [RUTA_EFECTIVO, 'empacador'],
       [RUTA_EFECTIVO, 'cliente'],
@@ -218,10 +212,7 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
         empacador: tokenEmpacador,
         cliente: tokenCliente,
       };
-      await crearPago({
-        medio: ruta === RUTA_EFECTIVO ? 'efectivo' : 'transferencia',
-        monto: '76543.21',
-      });
+      await crearPago({ medio: 'efectivo', monto: '76543.21' });
 
       const respuesta = await consultar(ruta, tokens[rol]).expect(403);
 
@@ -229,12 +220,19 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
       expect(respuesta.text).not.toContain('76543');
     });
 
-    it.each([RUTA_TRANSFERENCIAS, RUTA_EFECTIVO])(
-      '%s: sin sesión responde 401',
-      async function (ruta) {
-        await request(app.getHttpServer()).get(ruta).expect(401);
-      },
-    );
+    it.each([RUTA_EFECTIVO])('%s: sin sesión responde 401', async function (ruta) {
+      await request(app.getHttpServer()).get(ruta).expect(401);
+    });
+
+    it('la bandeja retirada de transferencias en revisión ya no existe', async function () {
+      await crearPago({ medio: 'transferencia' });
+      await cargarExcepcionesHistoricas(prisma);
+
+      for (const token of [tokenDueno, tokenEncargada]) {
+        const respuesta = await consultar(RUTA_TRANSFERENCIAS, token).expect(404);
+        expect(respuesta.text).not.toMatch(/pagos|monto/);
+      }
+    });
 
     it('cada consulta exige su propio permiso', async function () {
       const soloConfirma = await crearUsuario('002', 'empacador');
@@ -244,18 +242,13 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
       const tokenConfirma = await entrar(soloConfirma.telefono, CONTRASENA_PRUEBA);
       const tokenCuadra = await entrar(soloCuadra.telefono, CONTRASENA_PRUEBA);
 
-      await consultar(RUTA_TRANSFERENCIAS, tokenConfirma).expect(200);
       await consultar(RUTA_EFECTIVO, tokenConfirma).expect(403);
       await consultar(RUTA_EFECTIVO, tokenCuadra).expect(200);
-      await consultar(RUTA_TRANSFERENCIAS, tokenCuadra).expect(403);
     });
   });
 
   describe('contenido y privacidad', function () {
-    it.each([
-      [RUTA_TRANSFERENCIAS, 'transferencia'],
-      [RUTA_EFECTIVO, 'efectivo'],
-    ] as const)(
+    it.each([[RUTA_EFECTIVO, 'efectivo']] as const)(
       '%s devuelve solo los datos para identificar el pago y el motivo',
       async function (ruta, medio) {
         const fecha = new Date('2026-11-16T15:00:00.000Z');
@@ -293,13 +286,11 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
   });
 
   describe('separación de bandejas', function () {
-    it('las transferencias anuladas, pendientes o confirmadas, van a revisión y salen de la bandeja normal', async function () {
-      const anulada = await crearPago({ medio: 'transferencia' });
+    it('las transferencias anuladas, pendientes o confirmadas, salen de la bandeja normal de transferencias pendientes', async function () {
+      await crearPago({ medio: 'transferencia' });
       const vigente = await crearPago({ medio: 'transferencia', estadoFactura: 'pendiente' });
-      const anuladaConfirmada = await crearPago({ medio: 'transferencia', confirmado: true });
-      const efectivoAnulado = await crearPago({ medio: 'efectivo' });
+      await crearPago({ medio: 'transferencia', confirmado: true });
 
-      const revision = ids(await pagos(RUTA_TRANSFERENCIAS));
       const normal = (
         (await consultar('/api/finanzas/cobros/transferencias-pendientes').expect(200)).body as {
           transferencias: { id: number }[];
@@ -308,9 +299,7 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
         return pago.id;
       });
 
-      expect(revision).toEqual([anulada.id, anuladaConfirmada.id]);
       expect(normal).toEqual([vigente.id]);
-      expect(revision).not.toContain(efectivoAnulado.id);
     });
 
     it('el efectivo anulado, con o sin cuadre, va a revisión y sale del efectivo pendiente', async function () {
@@ -366,18 +355,21 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
           prisma.factura.findUniqueOrThrow({ where: { id: anulada.facturaId } }),
         ]),
       ).toEqual(antes);
-      expect(ids(await pagos(RUTA_TRANSFERENCIAS))).toEqual([anulada.id]);
     });
   });
 
   describe('orden y solo lectura', function () {
     it('ordena por fecha ascendente con id como desempate', async function () {
-      const tarde = await crearPago({ fecha: new Date('2026-11-15T10:00:00.000Z') });
-      const empateA = await crearPago({ fecha: new Date('2026-11-12T10:00:00.000Z') });
-      const empateB = await crearPago({ fecha: new Date('2026-11-12T10:00:00.000Z') });
-      const temprano = await crearPago({ fecha: new Date('2026-11-10T10:00:00.000Z') });
+      const efectivo = { medio: 'efectivo' as const };
+      const tarde = await crearPago({ ...efectivo, fecha: new Date('2026-11-15T10:00:00.000Z') });
+      const empateA = await crearPago({ ...efectivo, fecha: new Date('2026-11-12T10:00:00.000Z') });
+      const empateB = await crearPago({ ...efectivo, fecha: new Date('2026-11-12T10:00:00.000Z') });
+      const temprano = await crearPago({
+        ...efectivo,
+        fecha: new Date('2026-11-10T10:00:00.000Z'),
+      });
 
-      expect(ids(await pagos(RUTA_TRANSFERENCIAS))).toEqual([
+      expect(ids(await pagos(RUTA_EFECTIVO))).toEqual([
         temprano.id,
         empateA.id,
         empateB.id,
@@ -389,7 +381,6 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
       await crearPago({ estadoFactura: 'pendiente' });
       await crearPago({ medio: 'efectivo', estadoFactura: 'pendiente' });
 
-      expect(await pagos(RUTA_TRANSFERENCIAS)).toEqual([]);
       expect(await pagos(RUTA_EFECTIVO)).toEqual([]);
     });
 
@@ -406,7 +397,7 @@ describe('Pagos de facturas anuladas en revisión (e2e)', function () {
       }
       const antes = await leer();
 
-      await pagos(RUTA_TRANSFERENCIAS);
+      await pagos(RUTA_EFECTIVO);
       await pagos(RUTA_EFECTIVO, tokenDueno);
 
       expect(await leer()).toEqual(antes);

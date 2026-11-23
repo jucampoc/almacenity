@@ -869,26 +869,16 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       await accion(excepcion.id, { accion: 'marcar_no_recibida' }, empacador).expect(201);
     });
 
-    it('las bandejas antiguas siguen en solo lectura con pagos.confirmar y cuadres.registrar, e incluyen confirmados', async function () {
+    it('la bandeja antigua de efectivo sigue en solo lectura con cuadres.registrar e incluye confirmados', async function () {
       const factura = await crearFactura();
-      const confirmada = await cobrar(factura, 'transferencia', 4000);
-      await confirmar(confirmada);
       const efectivo = await cobrar(factura, 'efectivo', 1000);
       await anularConPagos(factura);
       await ajustarPermiso(encargada.id, 'pagos.resolver_anulados', 'quitado');
 
-      const transferencias = (
-        await como(encargada, 'get', '/api/finanzas/cobros/transferencias-en-revision').expect(200)
-      ).body as PagosEnRevision;
       const efectivos = (
         await como(encargada, 'get', '/api/finanzas/cuadres/efectivo-en-revision').expect(200)
       ).body as PagosEnRevision;
 
-      expect(
-        transferencias.pagos.map(function (pago) {
-          return pago.id;
-        }),
-      ).toContain(confirmada);
       expect(
         efectivos.pagos.map(function (pago) {
           return pago.id;

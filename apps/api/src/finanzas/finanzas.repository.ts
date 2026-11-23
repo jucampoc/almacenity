@@ -555,14 +555,6 @@ export class FinanzasRepository {
     ]);
   }
 
-  listarTransferenciasEnRevision(): Promise<FilaPagoEnRevision[]> {
-    return this.prisma.pago.findMany({
-      where: { medio: MedioPagoPrisma.transferencia, excepcion: { is: EXCEPCION_ABIERTA } },
-      select: SELECCION_PAGO_EN_REVISION,
-      orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
-    });
-  }
-
   listarEfectivoEnRevision(): Promise<FilaPagoEnRevision[]> {
     return this.prisma.pago.findMany({
       where: { medio: MedioPagoPrisma.efectivo, excepcion: { is: EXCEPCION_ABIERTA } },

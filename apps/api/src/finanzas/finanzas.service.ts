@@ -530,12 +530,6 @@ export class FinanzasService {
     return aDetalleCuadre(fila);
   }
 
-  async listarTransferenciasEnRevision(): Promise<PagosEnRevision> {
-    return {
-      pagos: (await this.repositorio.listarTransferenciasEnRevision()).map(aPagoEnRevision),
-    };
-  }
-
   async listarEfectivoEnRevision(): Promise<PagosEnRevision> {
     return { pagos: (await this.repositorio.listarEfectivoEnRevision()).map(aPagoEnRevision) };
   }
