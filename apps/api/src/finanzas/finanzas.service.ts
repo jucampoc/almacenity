@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  GoneException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -84,9 +83,6 @@ export const MENSAJE_SOLO_TRANSFERENCIAS =
   'Solo se confirman transferencias; el efectivo queda confirmado al registrarlo';
 export const MENSAJE_FACTURA_ANULADA = 'La factura de esta transferencia está anulada';
 export const MENSAJE_FACTURA_PAGADA = 'La factura de esta transferencia ya está pagada';
-export const MENSAJE_CUADRES_RETIRADOS =
-  'Ya no se registran cuadres de efectivo: el efectivo queda confirmado al registrar el pago';
-
 const PESOS = new Intl.NumberFormat('es-CO', {
   style: 'currency',
   currency: 'COP',
@@ -684,9 +680,5 @@ export class FinanzasService {
       await repositorio.actualizarSaldo(tx, factura.id, saldo, estado);
       return respuestaConfirmacion(pago.id, pago.monto, factura.numero, saldo, estado);
     });
-  }
-
-  rechazarCuadre(): Promise<never> {
-    return Promise.reject(new GoneException(MENSAJE_CUADRES_RETIRADOS));
   }
 }

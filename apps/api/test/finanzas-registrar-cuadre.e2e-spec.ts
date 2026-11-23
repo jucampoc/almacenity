@@ -13,10 +13,8 @@ const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-cuadre-1';
 const PREFIJO_TELEFONO = '3990023';
 const RUTA = '/api/finanzas/cuadres';
-const MENSAJE_CUADRES_RETIRADOS =
-  'Ya no se registran cuadres de efectivo: el efectivo queda confirmado al registrar el pago';
 
-describe('Registro de cuadres de efectivo retirado (e2e)', function () {
+describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let tokenDueno: string;
@@ -193,20 +191,17 @@ describe('Registro de cuadres de efectivo retirado (e2e)', function () {
         return tokenCliente;
       },
     ],
-  ])('%s recibe 410 y no se crea cuadre ni cambian pagos o saldos', async function (_caso, token) {
+  ])('%s recibe 404 y no se crea cuadre ni cambian pagos o saldos', async function (_caso, token) {
     const facturas = await prepararEfectivo();
     const antes = await foto(facturas);
 
     const respuesta = await registrar(
       { repartidorId: repartidor.id, montoEntregado: 20000 },
       token(),
-    ).expect(410);
+    ).expect(404);
 
-    expect(respuesta.body).toEqual({
-      statusCode: 410,
-      error: 'Gone',
-      message: MENSAJE_CUADRES_RETIRADOS,
-    });
+    expect(respuesta.body).toMatchObject({ statusCode: 404 });
+    expect(respuesta.body).not.toHaveProperty('id');
     expect(await foto(facturas)).toEqual(antes);
   });
 
@@ -218,7 +213,7 @@ describe('Registro de cuadres de efectivo retirado (e2e)', function () {
     await registrar(
       { repartidorId: repartidor.id, montoEntregado: 20000 },
       desarrollador.token,
-    ).expect(410);
+    ).expect(404);
 
     expect(await foto(facturas)).toEqual(antes);
   });
@@ -227,20 +222,25 @@ describe('Registro de cuadres de efectivo retirado (e2e)', function () {
     ['vacío', {}],
     ['con datos inválidos', { repartidorId: 'abc', montoEntregado: -1 }],
     ['con campos calculados', { repartidorId: 1, montoEntregado: 1, montoEsperado: 1 }],
-  ])('un cuerpo %s también recibe 410 sin escribir nada', async function (_caso, cuerpo) {
+  ])('un cuerpo %s también recibe 404 sin escribir nada', async function (_caso, cuerpo) {
     const facturas = await prepararEfectivo();
     const antes = await foto(facturas);
 
-    await registrar(cuerpo, tokenDueno).expect(410);
+    await registrar(cuerpo, tokenDueno).expect(404);
 
     expect(await foto(facturas)).toEqual(antes);
   });
 
-  it('sin sesión responde 401', async function () {
+  it('sin sesión tampoco existe la ruta y no se escribe nada', async function () {
+    const facturas = await prepararEfectivo();
+    const antes = await foto(facturas);
+
     await request(app.getHttpServer())
       .post(RUTA)
       .send({ repartidorId: repartidor.id, montoEntregado: 1 })
-      .expect(401);
+      .expect(404);
+
+    expect(await foto(facturas)).toEqual(antes);
   });
 
   it('el historial de cuadres se conserva y se sigue consultando', async function () {
@@ -265,7 +265,7 @@ describe('Registro de cuadres de efectivo retirado (e2e)', function () {
         cuadreId: cuadre.id,
       },
     });
-    await registrar({ repartidorId: repartidor.id, montoEntregado: 0 }, tokenDueno).expect(410);
+    await registrar({ repartidorId: repartidor.id, montoEntregado: 0 }, tokenDueno).expect(404);
 
     const pagina = (
       await request(app.getHttpServer())

@@ -1,8 +1,8 @@
-import { ConflictException, GoneException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import type { MedioPago } from '@almacenity/tipos';
 import { Prisma } from '../generated/prisma/client';
 import type { FinanzasRepository } from './finanzas.repository';
-import { FinanzasService, MENSAJE_CUADRES_RETIRADOS } from './finanzas.service';
+import { FinanzasService } from './finanzas.service';
 
 const CLAVE = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
 const USUARIO = 7;
@@ -155,15 +155,5 @@ describe('FinanzasService.registrarPago: efectivo sin cuadre', function () {
     expect(resultado.creado).toBe(false);
     expect(repositorio.crearPago).not.toHaveBeenCalled();
     expect(repositorio.actualizarSaldo).not.toHaveBeenCalled();
-  });
-});
-
-describe('FinanzasService.rechazarCuadre', function () {
-  it('responde que ya no se registran cuadres', async function () {
-    const { servicio } = crearRepositorio(100000);
-
-    await expect(servicio.rechazarCuadre()).rejects.toEqual(
-      new GoneException(MENSAJE_CUADRES_RETIRADOS),
-    );
   });
 });

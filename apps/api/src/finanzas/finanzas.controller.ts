@@ -64,11 +64,6 @@ export class FinanzasController {
     return this.servicio.listarCuadres(filtro);
   }
 
-  @Post('cuadres')
-  registrarCuadre(): Promise<never> {
-    return this.servicio.rechazarCuadre();
-  }
-
   @Get('cuadres/efectivo-pendiente')
   @Permiso('cuadres.registrar')
   listarEfectivoPendiente(): Promise<EfectivoPendiente> {

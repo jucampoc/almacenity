@@ -674,7 +674,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
       const cuadresAntes = await prisma.cuadreEfectivo.count();
       await como(dueno.token, 'post', '/api/finanzas/cuadres')
         .send({ repartidorId: repartidor.id, montoEntregado: 1000 })
-        .expect(410);
+        .expect(404);
       expect(await prisma.cuadreEfectivo.count()).toBe(cuadresAntes);
     });
 
