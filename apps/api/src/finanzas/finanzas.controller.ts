@@ -8,7 +8,6 @@ import type {
   PaginaHistorialCobros,
   PaginaFacturasPorCobrar,
   PaginaTransferenciasPendientes,
-  RepartidorConCuadres,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
 } from '@almacenity/tipos';
@@ -61,12 +60,6 @@ export class FinanzasController {
   @Permiso('cuadres.registrar')
   listarCuadres(@Query() filtro: ListarCuadresDto): Promise<PaginaCuadres> {
     return this.servicio.listarCuadres(filtro);
-  }
-
-  @Get('cuadres/repartidores')
-  @Permiso('cuadres.registrar')
-  listarRepartidoresConCuadres(): Promise<RepartidorConCuadres[]> {
-    return this.servicio.listarRepartidoresConCuadres();
   }
 
   @Get('cuadres/:id')

@@ -25,7 +25,6 @@ import type {
   PaginaTransferenciasPendientes,
   PagoRegistrado,
   Permiso,
-  RepartidorConCuadres,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
   SolicitudRegistrarPago,
@@ -64,7 +63,6 @@ const POR_PAGINA_FACTURAS_POR_COBRAR = 20;
 const POR_PAGINA_HISTORIAL_COBROS = 20;
 const POR_PAGINA_TRANSFERENCIAS = 20;
 const POR_PAGINA_CUADRES = 20;
-const ORDEN_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 const MAXIMO_NUMERO = 2147483647;
 const PERMISO_VER_TODOS_COBROS: Permiso = 'cobros.ver_todos';
 const PERMISO_REGISTRAR_COBROS: Permiso = 'cobros.registrar';
@@ -445,17 +443,6 @@ export class FinanzasService {
       porPagina,
       totalPaginas: Math.ceil(total / porPagina),
     };
-  }
-
-  async listarRepartidoresConCuadres(): Promise<RepartidorConCuadres[]> {
-    const filas = await this.repositorio.listarRepartidoresConCuadres();
-    return filas
-      .map(function (fila) {
-        return { id: fila.id, nombre: fila.nombre };
-      })
-      .sort(function (a, b) {
-        return ORDEN_NATURAL.compare(a.nombre, b.nombre) || a.id - b.id;
-      });
   }
 
   async obtenerCuadre(id: number): Promise<DetalleCuadre> {

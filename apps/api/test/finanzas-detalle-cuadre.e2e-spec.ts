@@ -383,14 +383,18 @@ describe('Detalle de un cuadre de efectivo (e2e)', function () {
       },
     );
 
-    it('la ruta retirada de efectivo pendiente se trata como un id inválido y no devuelve datos', async function () {
-      const respuesta = await request(app.getHttpServer())
-        .get(`${RUTA}/efectivo-pendiente`)
-        .set('Authorization', `Bearer ${tokenEncargada}`)
-        .expect(400);
+    it.each(['efectivo-pendiente', 'repartidores'])(
+      'la ruta retirada %s se trata como un id inválido y no devuelve datos',
+      async function (ruta) {
+        const respuesta = await request(app.getHttpServer())
+          .get(`${RUTA}/${ruta}`)
+          .set('Authorization', `Bearer ${tokenEncargada}`)
+          .expect(400);
 
-      expect(respuesta.body).not.toHaveProperty('repartidores');
-    });
+        expect(Array.isArray(respuesta.body)).toBe(false);
+        expect(respuesta.body).not.toHaveProperty('repartidores');
+      },
+    );
   });
 
   describe('solo lectura', function () {

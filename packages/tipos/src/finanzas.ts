@@ -201,11 +201,6 @@ export interface DetalleCuadre extends ResumenCuadre {
   pagos: PagoDeCuadre[];
 }
 
-export interface RepartidorConCuadres {
-  id: number;
-  nombre: string;
-}
-
 export interface FiltroReporteVentas {
   desde: string;
   hasta: string;
