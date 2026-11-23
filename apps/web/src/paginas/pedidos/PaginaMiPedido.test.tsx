@@ -1,6 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { EstadoPedido, VarianteCarrito } from '@almacenity/tipos';
+import type {
+  CuotaFacturaConEstado,
+  EstadoPedido,
+  PlanCuotasConEstado,
+  VarianteCarrito,
+} from '@almacenity/tipos';
 import { listarVariantesCarrito } from '../../api/catalogo';
 import { ErrorApi } from '../../api/cliente';
 import { listarMisPedidos, obtenerMiPedido } from '../../api/ventas';
@@ -169,6 +174,125 @@ describe('PaginaMiPedido', function () {
     const factura = await screen.findByRole('region', { name: 'Factura' });
     expect(factura).toHaveTextContent('Contado');
     expect(within(factura).queryByText('Vence')).not.toBeInTheDocument();
+  });
+
+  describe('plan de cuotas', function () {
+    const FECHAS = ['2026-10-01', '2026-11-01', '2026-12-01'];
+    const VENCIMIENTOS = [
+      '2026-10-02T04:59:59.999Z',
+      '2026-11-02T04:59:59.999Z',
+      '2026-12-02T04:59:59.999Z',
+    ];
+
+    function cuota(numero: number, cambios: Partial<CuotaFacturaConEstado> = {}) {
+      return {
+        numero,
+        fecha: FECHAS[numero - 1],
+        vencimiento: VENCIMIENTOS[numero - 1],
+        monto: 10000,
+        pagado: 0,
+        credito: 0,
+        enVerificacion: 0,
+        saldo: 10000,
+        porCobrar: 10000,
+        vencida: false,
+        estado: 'pendiente' as const,
+        ...cambios,
+      };
+    }
+
+    const PLAN: PlanCuotasConEstado = {
+      periodicidad: 'mensual',
+      numeroCuotas: 3,
+      fechaInicio: '2026-10-01',
+      cuotas: [
+        cuota(1, { pagado: 7000, credito: 3000, saldo: 0, porCobrar: 0, estado: 'cubierta' }),
+        cuota(2, { enVerificacion: 10000, porCobrar: 0, estado: 'en_verificacion' }),
+        cuota(3, { pagado: 2500.5, saldo: 7499.5, porCobrar: 7499.5, estado: 'parcial' }),
+      ],
+    };
+
+    function tarjetas() {
+      return within(screen.getByRole('list', { name: 'Calendario de cuotas' })).getAllByRole(
+        'listitem',
+      );
+    }
+
+    it('muestra las cuotas con los importes y estados que envía el servidor', async function () {
+      obtenerSimulado.mockResolvedValue(
+        crearDetalle({ estado: 'entregado', factura: FACTURA, planCuotas: PLAN }),
+      );
+      renderizarComo(CLIENTE, '/mis-pedidos/7');
+
+      await screen.findByRole('region', { name: 'Cuotas' });
+
+      const [cubierta, verificacion, parcial] = tarjetas();
+      expect(normalizar(cubierta.textContent)).toBe(
+        normalizar(
+          `Cuota 1Cubierta con créditoVence el ${formatearFecha(PLAN.cuotas[0].vencimiento)}Monto${formatearPesos(10000)}Pagado${formatearPesos(7000)}Crédito${formatearPesos(3000)}Por pagar${formatearPesos(0)}`,
+        ),
+      );
+      expect(verificacion).toHaveTextContent('En verificación');
+      expect(normalizar(verificacion.textContent)).toContain(
+        normalizar(`En verificación${formatearPesos(10000)}`),
+      );
+      expect(normalizar(parcial.textContent)).toContain(
+        normalizar(`Pagado${formatearPesos(2500.5)}`),
+      );
+      expect(within(parcial).getByText('Abono parcial')).toBeInTheDocument();
+      expect(within(parcial).queryByText('Crédito')).not.toBeInTheDocument();
+    });
+
+    it('destaca como próxima la primera cuota con importe por pagar, aunque haya otras antes', async function () {
+      obtenerSimulado.mockResolvedValue(
+        crearDetalle({ estado: 'entregado', factura: FACTURA, planCuotas: PLAN }),
+      );
+      renderizarComo(CLIENTE, '/mis-pedidos/7');
+
+      const proxima = await screen.findByRole('region', { name: 'Próxima cuota' });
+
+      const texto = normalizar(proxima.textContent);
+      expect(texto).toContain('Cuota3 de 3');
+      expect(texto).toContain(`Vence el${normalizar(formatearFecha(PLAN.cuotas[2].vencimiento))}`);
+      expect(texto).toContain(`Por pagar${normalizar(formatearPesos(7499.5))}`);
+      expect(
+        tarjetas().map(function (tarjeta) {
+          return tarjeta.getAttribute('aria-current');
+        }),
+      ).toEqual([null, null, 'true']);
+    });
+
+    it('sin cuotas por pagar lo indica y no destaca ninguna cuota', async function () {
+      obtenerSimulado.mockResolvedValue(
+        crearDetalle({
+          estado: 'entregado',
+          factura: FACTURA,
+          planCuotas: { ...PLAN, cuotas: PLAN.cuotas.slice(0, 2), numeroCuotas: 2 },
+        }),
+      );
+      renderizarComo(CLIENTE, '/mis-pedidos/7');
+
+      expect(await screen.findByText('No tienes cuotas pendientes por pagar.')).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Próxima cuota' })).not.toBeInTheDocument();
+      expect(
+        tarjetas().every(function (tarjeta) {
+          return !tarjeta.hasAttribute('aria-current');
+        }),
+      ).toBe(true);
+    });
+
+    it.each([
+      ['un pedido facturado sin plan', { factura: FACTURA, planCuotas: null }],
+      ['un pedido sin factura vigente', { factura: null, planCuotas: PLAN }],
+    ])('%s no muestra cuotas y conserva la factura', async function (_caso, cambios) {
+      obtenerSimulado.mockResolvedValue(crearDetalle({ estado: 'entregado', ...cambios }));
+      renderizarComo(CLIENTE, '/mis-pedidos/7');
+
+      await screen.findByRole('region', { name: 'Factura' });
+
+      expect(screen.queryByRole('region', { name: 'Cuotas' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: 'Calendario de cuotas' })).not.toBeInTheDocument();
+    });
   });
 
   it('un 404 muestra "No encontramos este pedido" con enlace a mis pedidos', async function () {

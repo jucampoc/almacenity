@@ -1,14 +1,17 @@
 import type {
+  CuotaFacturaConEstado,
   DetallePedidoCliente,
   EstadoPedido,
   FacturaPedidoCliente,
   FormaPago,
+  PlanCuotasConEstado,
 } from '@almacenity/tipos';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Calendar, CircleX, PackageX, Pencil, ShoppingCart } from 'lucide-react';
 import { Link, useLocation, useParams } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
 import { cancelarMiPedido, clavesVentas, editarMiPedido, obtenerMiPedido } from '../../api/ventas';
+import { Etiqueta } from '../../componentes/Etiqueta';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
 import {
   CLASES_BOTON_PRINCIPAL,
@@ -32,6 +35,7 @@ import { ConfirmarCancelacion } from '../../componentes/pedidos/ConfirmarCancela
 import { FormularioEdicionPedido } from '../../componentes/pedidos/FormularioEdicionPedido';
 import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { ESTADOS_CUOTA_ETIQUETA } from '../facturas/estados';
 import { RUTA_MIS_PEDIDOS, leerBusquedaMisPedidos } from './navegacion';
 
 const ESTADO_NO_ENCONTRADO = 404;
@@ -120,6 +124,109 @@ function SeccionFactura({ factura }: { factura: FacturaPedidoCliente | null }) {
           La factura aparecerá cuando la bodega confirme tu pedido.
         </p>
       )}
+    </section>
+  );
+}
+
+function proximaCuota(cuotas: CuotaFacturaConEstado[]): CuotaFacturaConEstado | null {
+  return (
+    cuotas.find(function (cuota) {
+      return cuota.porCobrar > 0;
+    }) ?? null
+  );
+}
+
+function DatoCuota({ etiqueta, valor }: { etiqueta: string; valor: number }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="text-texto-suave">{etiqueta}</dt>
+      <dd className="text-texto tabular-nums">{formatearPesos(valor)}</dd>
+    </div>
+  );
+}
+
+function CuotasDelPedido({ plan }: { plan: PlanCuotasConEstado }) {
+  const proxima = proximaCuota(plan.cuotas);
+  return (
+    <section
+      aria-labelledby="titulo-cuotas-pedido"
+      className="@container flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
+    >
+      <h2 id="titulo-cuotas-pedido" className="text-subtitulo font-semibold text-texto">
+        Cuotas
+      </h2>
+      {proxima ? (
+        <section
+          aria-label="Próxima cuota"
+          className="flex flex-col gap-3 rounded-md bg-primario-suave p-4 @xl:flex-row @xl:items-center @xl:justify-between"
+        >
+          <p className="text-cuerpo-destacado font-semibold text-texto">Próxima cuota</p>
+          <dl className="grid grid-cols-1 gap-3 @md:grid-cols-3 @xl:gap-8">
+            <div className="flex flex-col gap-1">
+              <dt className="text-cuerpo-pequeno text-texto-suave">Cuota</dt>
+              <dd className="text-cuerpo font-semibold text-texto tabular-nums">
+                {proxima.numero} de {plan.numeroCuotas}
+              </dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-cuerpo-pequeno text-texto-suave">Vence el</dt>
+              <dd className="text-cuerpo font-semibold text-texto">
+                {formatearFecha(proxima.vencimiento)}
+              </dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-cuerpo-pequeno text-texto-suave">Por pagar</dt>
+              <dd className="text-precio font-bold text-texto tabular-nums">
+                {formatearPesos(proxima.porCobrar)}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      ) : (
+        <p className="rounded-md bg-fondo p-4 text-cuerpo text-texto">
+          No tienes cuotas pendientes por pagar.
+        </p>
+      )}
+      <ol
+        aria-label="Calendario de cuotas"
+        className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @4xl:grid-cols-3"
+      >
+        {plan.cuotas.map(function (cuota) {
+          const esProxima = proxima !== null && cuota.numero === proxima.numero;
+          const estado = ESTADOS_CUOTA_ETIQUETA[cuota.estado];
+          return (
+            <li
+              key={cuota.numero}
+              aria-label={`Cuota ${cuota.numero}`}
+              aria-current={esProxima ? 'true' : undefined}
+              className={`flex flex-col gap-2 rounded-md border p-3 ${esProxima ? 'border-primario bg-primario-suave' : 'border-borde'}`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-cuerpo font-semibold text-texto">Cuota {cuota.numero}</span>
+                <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
+              </div>
+              <p className="flex items-center gap-1 text-cuerpo-pequeno text-texto-suave">
+                <Calendar size={TAMANO_ICONO.etiqueta} aria-hidden="true" />
+                Vence el {formatearFecha(cuota.vencimiento)}
+              </p>
+              <dl className="flex flex-col gap-1 text-cuerpo-pequeno">
+                <DatoCuota etiqueta="Monto" valor={cuota.monto} />
+                <DatoCuota etiqueta="Pagado" valor={cuota.pagado} />
+                {cuota.credito > 0 && <DatoCuota etiqueta="Crédito" valor={cuota.credito} />}
+                {cuota.enVerificacion > 0 && (
+                  <DatoCuota etiqueta="En verificación" valor={cuota.enVerificacion} />
+                )}
+                <div className="flex items-baseline justify-between gap-3 border-t border-borde pt-1">
+                  <dt className="font-semibold text-texto">Por pagar</dt>
+                  <dd className="font-semibold text-texto tabular-nums">
+                    {formatearPesos(cuota.porCobrar)}
+                  </dd>
+                </div>
+              </dl>
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }
@@ -231,6 +338,7 @@ function DetalleDelPedido({ pedido }: { pedido: DetallePedidoCliente }) {
         <>
           <LineasDelPedido pedido={pedido} />
           <SeccionFactura factura={pedido.factura} />
+          {pedido.factura && pedido.planCuotas && <CuotasDelPedido plan={pedido.planCuotas} />}
           {pendiente ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               <button type="button" onClick={gestion.editar} className={CLASES_BOTON_SECUNDARIO}>
