@@ -3,7 +3,6 @@ import type { Response } from 'express';
 import type {
   CobroFactura,
   DetalleCuadre,
-  EfectivoPendiente,
   PaginaCuadres,
   PaginaFacturasCompletadas,
   PaginaHistorialCobros,
@@ -62,12 +61,6 @@ export class FinanzasController {
   @Permiso('cuadres.registrar')
   listarCuadres(@Query() filtro: ListarCuadresDto): Promise<PaginaCuadres> {
     return this.servicio.listarCuadres(filtro);
-  }
-
-  @Get('cuadres/efectivo-pendiente')
-  @Permiso('cuadres.registrar')
-  listarEfectivoPendiente(): Promise<EfectivoPendiente> {
-    return this.servicio.listarEfectivoPendiente();
   }
 
   @Get('cuadres/repartidores')

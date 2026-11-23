@@ -383,13 +383,13 @@ describe('Detalle de un cuadre de efectivo (e2e)', function () {
       },
     );
 
-    it('la ruta de efectivo pendiente no se confunde con un id', async function () {
+    it('la ruta retirada de efectivo pendiente se trata como un id inválido y no devuelve datos', async function () {
       const respuesta = await request(app.getHttpServer())
         .get(`${RUTA}/efectivo-pendiente`)
         .set('Authorization', `Bearer ${tokenEncargada}`)
-        .expect(200);
+        .expect(400);
 
-      expect(respuesta.body).toHaveProperty('repartidores');
+      expect(respuesta.body).not.toHaveProperty('repartidores');
     });
   });
 

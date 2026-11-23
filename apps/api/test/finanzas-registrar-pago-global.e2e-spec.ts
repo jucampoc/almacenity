@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type {
   CobroFactura,
-  EfectivoPendiente,
   EstadoFactura,
   EstadoPedido,
   PaginaTransferenciasPendientes,
@@ -638,7 +637,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
   });
 
   describe('atribución y flujos posteriores', function () {
-    it('el efectivo de cada responsable queda confirmado a su nombre, descuenta su factura y no queda pendiente de cuadre', async function () {
+    it('el efectivo de cada responsable queda confirmado a su nombre y descuenta su factura sin cuadre', async function () {
       const facturas = {
         repartidor: await crearFactura(),
         encargada: await crearFactura(),
@@ -662,15 +661,6 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
       expect(await saldoDe(facturas.repartidor.id)).toBe('99000');
       expect(await saldoDe(facturas.encargada.id)).toBe('98000');
       expect(await saldoDe(facturas.dueno.id)).toBe('97000');
-      const pendiente = (
-        await como(dueno.token, 'get', '/api/finanzas/cuadres/efectivo-pendiente').expect(200)
-      ).body as EfectivoPendiente;
-      const responsables = pendiente.repartidores.map(function (grupo) {
-        return grupo.repartidor.id;
-      });
-      expect(responsables).not.toContain(repartidor.id);
-      expect(responsables).not.toContain(encargada.id);
-      expect(responsables).not.toContain(dueno.id);
       const cuadresAntes = await prisma.cuadreEfectivo.count();
       await como(dueno.token, 'post', '/api/finanzas/cuadres')
         .send({ repartidorId: repartidor.id, montoEntregado: 1000 })
@@ -699,14 +689,6 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
           return transferencia.id === pagoId;
         }),
       ).toMatchObject({ recibidoPor: { id: dueno.id }, monto: 25000 });
-      const efectivo = (
-        await como(dueno.token, 'get', '/api/finanzas/cuadres/efectivo-pendiente').expect(200)
-      ).body as EfectivoPendiente;
-      expect(
-        efectivo.repartidores.some(function (grupo) {
-          return grupo.repartidor.id === dueno.id;
-        }),
-      ).toBe(false);
       expect(await saldoDe(factura.id)).toBe('100000');
 
       await como(encargada.token, 'post', `/api/finanzas/pagos/${pagoId}/confirmar`).expect(200);

@@ -11,8 +11,6 @@ import type {
   FiltroCuadres,
   PaginaCuadres,
   ResumenCuadre,
-  EfectivoPendiente,
-  EfectivoPendienteRepartidor,
   FacturaPorCobrar,
   FacturaPorCobrarListada,
   FacturaCompletada,
@@ -50,7 +48,6 @@ import type { Transaccion } from '../inventario/movimientos/movimientos.reposito
 import {
   FinanzasRepository,
   type FilaCobroFactura,
-  type FilaEfectivoPendiente,
   type FilaFacturaListada,
   type FilaFacturaCompletada,
   type FilaPagoHistorial,
@@ -171,43 +168,6 @@ function respuestaConfirmacion(
   return {
     pago: { id, monto: monto.toNumber(), confirmado: true },
     factura: { numero, saldo: saldo.toNumber(), estado },
-  };
-}
-
-export function agruparEfectivoPendiente(filas: FilaEfectivoPendiente[]): EfectivoPendiente {
-  const grupos = new Map<number, { datos: EfectivoPendienteRepartidor; suma: Prisma.Decimal }>();
-  for (const fila of filas) {
-    let grupo = grupos.get(fila.recibidoPor.id);
-    if (!grupo) {
-      grupo = {
-        datos: {
-          repartidor: { id: fila.recibidoPor.id, nombre: fila.recibidoPor.nombre },
-          montoEsperado: 0,
-          cantidadPagos: 0,
-          pagos: [],
-        },
-        suma: new Prisma.Decimal(0),
-      };
-      grupos.set(fila.recibidoPor.id, grupo);
-    }
-    grupo.suma = grupo.suma.plus(fila.monto);
-    grupo.datos.pagos.push({
-      id: fila.id,
-      monto: fila.monto.toNumber(),
-      fecha: fila.fecha.toISOString(),
-      factura: { numero: fila.factura.numero },
-      pedido: { numero: fila.factura.pedido.numero },
-      cliente: { nombre: fila.factura.pedido.cliente.nombre },
-    });
-  }
-  return {
-    repartidores: [...grupos.values()].map(function (grupo) {
-      return {
-        ...grupo.datos,
-        montoEsperado: grupo.suma.toNumber(),
-        cantidadPagos: grupo.datos.pagos.length,
-      };
-    }),
   };
 }
 
@@ -507,10 +467,6 @@ export class FinanzasService {
       throw new NotFoundException(MENSAJE_CUADRE_INEXISTENTE);
     }
     return aDetalleCuadre(fila);
-  }
-
-  async listarEfectivoPendiente(): Promise<EfectivoPendiente> {
-    return agruparEfectivoPendiente(await this.repositorio.listarEfectivoPendiente());
   }
 
   async listarTransferenciasPendientes(

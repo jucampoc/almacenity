@@ -15,6 +15,7 @@ const PREFIJO_TELEFONO = '3990027';
 const RUTAS_RETIRADAS = [
   ['/api/finanzas/cobros/transferencias-en-revision', 404],
   ['/api/finanzas/cuadres/efectivo-en-revision', 400],
+  ['/api/finanzas/cuadres/efectivo-pendiente', 400],
 ] as const;
 
 interface DatosPago {
@@ -187,34 +188,6 @@ describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', func
         }
       ).transferencias.map(function (pago) {
         return pago.id;
-      });
-
-      expect(normal).toEqual([vigente.id]);
-    });
-
-    it('el efectivo anulado, con o sin cuadre, no aparece en el efectivo pendiente', async function () {
-      const cuadre = await prisma.cuadreEfectivo.create({
-        data: {
-          distribuidorId: repartidor.id,
-          recibidoPorId: idEncargada,
-          montoEsperado: 0,
-          montoEntregado: 0,
-          diferencia: 0,
-        },
-      });
-      await crearPago({ medio: 'efectivo' });
-      const vigente = await crearPago({ medio: 'efectivo', estadoFactura: 'pendiente' });
-      await crearPago({ medio: 'efectivo', confirmado: true });
-      await crearPago({ medio: 'efectivo', cuadreId: cuadre.id });
-
-      const normal = (
-        (await consultar('/api/finanzas/cuadres/efectivo-pendiente').expect(200)).body as {
-          repartidores: { repartidor: { id: number }; pagos: { id: number }[] }[];
-        }
-      ).repartidores.flatMap(function (grupo) {
-        return grupo.pagos.map(function (pago) {
-          return pago.id;
-        });
       });
 
       expect(normal).toEqual([vigente.id]);
