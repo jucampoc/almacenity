@@ -8,7 +8,7 @@ import type {
 } from '@almacenity/tipos';
 import { PERMISOS_POR_ROL } from '@almacenity/tipos';
 import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import { clavesFinanzas, obtenerCobroFactura, registrarPago } from '../../api/finanzas';
@@ -503,7 +503,14 @@ describe('PaginaFactura: registrar cobros', function () {
       'El pago es menor que lo que falta por cobrar de la cuota 1 ($ 20.000); indica el motivo';
 
     it('si el servidor exige motivo, recarga la referencia, conserva el formulario y reenvía con otra clave', async function () {
-      cobroSimulado.mockResolvedValueOnce(crearCobroFactura()).mockResolvedValue(conReferencia());
+      let resolverRecarga: (cobro: CobroFactura) => void = function () {};
+      const recarga = new Promise<CobroFactura>(function (resolucion) {
+        resolverRecarga = resolucion;
+      });
+      cobroSimulado
+        .mockResolvedValueOnce(crearCobroFactura())
+        .mockReturnValueOnce(recarga)
+        .mockResolvedValue(conReferencia());
       registrarSimulado
         .mockRejectedValueOnce(new ErrorApi(400, [MENSAJE_SERVIDOR_MOTIVO]))
         .mockResolvedValue(respuesta('efectivo', 12000));
@@ -519,7 +526,20 @@ describe('PaginaFactura: registrar cobros', function () {
       expect(await within(formulario).findByRole('alert')).toHaveTextContent(
         MENSAJE_SERVIDOR_MOTIVO,
       );
+      expect(
+        await within(formulario).findByRole('button', { name: 'Actualizando cobro…' }),
+      ).toBeDisabled();
+      fireEvent.submit(formulario);
+      expect(registrarSimulado).toHaveBeenCalledTimes(1);
+      expect(campoMotivo()).not.toBeInTheDocument();
+
+      await act(async function () {
+        resolverRecarga(conReferencia());
+        await recarga;
+      });
+
       expect(await within(formulario).findByLabelText('Motivo del pago')).toBeRequired();
+      expect(within(formulario).getByRole('button', { name: 'Registrar cobro' })).toBeEnabled();
       expect(cobroSimulado).toHaveBeenCalledTimes(2);
       expect(screen.getByLabelText('Monto cobrado')).toHaveValue('12000');
       expect(within(formulario).getByRole('radio', { name: 'Efectivo' })).toBeChecked();

@@ -61,6 +61,8 @@ export function RegistroCobro({
   const [motivo, asignarMotivo] = useState('');
   const [errorMotivo, asignarErrorMotivo] = useState<string | undefined>(undefined);
   const clienteConsultas = useQueryClient();
+  const actualizandoCobro = useRef(false);
+  const [estaActualizandoCobro, asignarActualizandoCobro] = useState(false);
   const intento = useRef<Intento | null>(null);
   const enviando = useRef(false);
   const idMedio = `medio-cobro-${factura.numero}`;
@@ -77,9 +79,14 @@ export function RegistroCobro({
     },
     onError: function (error) {
       if (esErrorMotivoObligatorio(error)) {
-        void clienteConsultas.invalidateQueries({
-          queryKey: clavesFinanzas.cobroFactura(factura.numero),
-        });
+        actualizandoCobro.current = true;
+        asignarActualizandoCobro(true);
+        void clienteConsultas
+          .invalidateQueries({ queryKey: clavesFinanzas.cobroFactura(factura.numero) })
+          .finally(function () {
+            actualizandoCobro.current = false;
+            asignarActualizandoCobro(false);
+          });
       }
     },
     onSettled: function () {
@@ -124,7 +131,7 @@ export function RegistroCobro({
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (enviando.current) {
+    if (enviando.current || actualizandoCobro.current) {
       return;
     }
     const valor = validarMonto();
@@ -242,8 +249,16 @@ export function RegistroCobro({
       )}
       <ErroresApi error={mutacion.isError ? mutacion.error : null} />
       <div className="grid gap-2 sm:grid-cols-2">
-        <button type="submit" disabled={ocupado} className={CLASES_BOTON_PRINCIPAL}>
-          {ocupado ? 'Registrando…' : 'Registrar cobro'}
+        <button
+          type="submit"
+          disabled={ocupado || estaActualizandoCobro}
+          className={CLASES_BOTON_PRINCIPAL}
+        >
+          {ocupado
+            ? 'Registrando…'
+            : estaActualizandoCobro
+              ? 'Actualizando cobro…'
+              : 'Registrar cobro'}
         </button>
         <button
           type="button"

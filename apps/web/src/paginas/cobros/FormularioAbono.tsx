@@ -61,6 +61,8 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
   const [errorMedio, asignarErrorMedio] = useState<string | undefined>(undefined);
   const [errorNota, asignarErrorNota] = useState<string | undefined>(undefined);
   const clienteConsultas = useQueryClient();
+  const actualizandoCobro = useRef(false);
+  const [estaActualizandoCobro, asignarActualizandoCobro] = useState(false);
   const intento = useRef<Intento | null>(null);
   const enviando = useRef(false);
   const prefijo = `abono-${cobro.numero}`;
@@ -78,9 +80,14 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
     },
     onError: function (error) {
       if (esErrorMotivoObligatorio(error)) {
-        void clienteConsultas.invalidateQueries({
-          queryKey: clavesFinanzas.cobroFactura(cobro.numero),
-        });
+        actualizandoCobro.current = true;
+        asignarActualizandoCobro(true);
+        void clienteConsultas
+          .invalidateQueries({ queryKey: clavesFinanzas.cobroFactura(cobro.numero) })
+          .finally(function () {
+            actualizandoCobro.current = false;
+            asignarActualizandoCobro(false);
+          });
       }
     },
     onSettled: function () {
@@ -108,7 +115,7 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (enviando.current) {
+    if (enviando.current || actualizandoCobro.current) {
       return;
     }
     const valor = validarMonto();
@@ -258,8 +265,16 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
       </div>
       <ErroresApi error={mutacion.isError ? mutacion.error : null} />
       <div className="grid gap-2 sm:grid-cols-2">
-        <button type="submit" disabled={ocupado} className={CLASES_BOTON_PRINCIPAL}>
-          {ocupado ? 'Registrando…' : 'Registrar abono'}
+        <button
+          type="submit"
+          disabled={ocupado || estaActualizandoCobro}
+          className={CLASES_BOTON_PRINCIPAL}
+        >
+          {ocupado
+            ? 'Registrando…'
+            : estaActualizandoCobro
+              ? 'Actualizando cobro…'
+              : 'Registrar abono'}
         </button>
         <button
           type="button"

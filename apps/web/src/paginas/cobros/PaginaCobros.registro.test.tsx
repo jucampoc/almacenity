@@ -1103,7 +1103,11 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
       'El pago es menor que lo que falta por cobrar de la cuota 2 ($ 20.000); indica el motivo';
 
     it('si el servidor exige motivo, recarga la referencia, conserva el formulario y reenvía con otra clave', async function () {
-      cobroSimulado.mockResolvedValueOnce(crearCobro()).mockResolvedValue(conReferencia());
+      const recarga = pendiente<CobroFactura>();
+      cobroSimulado
+        .mockResolvedValueOnce(crearCobro())
+        .mockReturnValueOnce(recarga.promesa)
+        .mockResolvedValue(conReferencia());
       registrarSimulado.mockRejectedValueOnce(new ErrorApi(400, [MENSAJE_SERVIDOR_MOTIVO]));
       const usuario = await abrir();
       await abrirDialogo(usuario);
@@ -1115,7 +1119,20 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
       expect(await within(formulario()).findByRole('alert')).toHaveTextContent(
         MENSAJE_SERVIDOR_MOTIVO,
       );
+      expect(
+        await within(formulario()).findByRole('button', { name: 'Actualizando cobro…' }),
+      ).toBeDisabled();
+      fireEvent.submit(formulario());
+      expect(registrarSimulado).toHaveBeenCalledTimes(1);
+      expect(campoMotivo()).not.toBeInTheDocument();
+
+      await act(async function () {
+        recarga.resolver(conReferencia());
+        await recarga.promesa;
+      });
+
       expect(await within(formulario()).findByLabelText('Motivo del pago')).toBeRequired();
+      expect(within(formulario()).getByRole('button', { name: 'Registrar abono' })).toBeEnabled();
       expect(cobroSimulado).toHaveBeenCalledTimes(2);
       expect(campoMonto()).toHaveValue('15.000');
       expect(campoNota()).toHaveValue('Consignó desde Bancolombia');
