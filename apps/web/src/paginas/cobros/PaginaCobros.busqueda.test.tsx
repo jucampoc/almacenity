@@ -6,7 +6,7 @@ import type {
 } from '@almacenity/tipos';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { listarFacturasPorCobrar, listarTransferenciasEnRevision } from '../../api/finanzas';
+import { listarFacturasPorCobrar } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
@@ -14,7 +14,6 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
   return {
     ...original,
     listarFacturasPorCobrar: vi.fn(),
-    listarTransferenciasEnRevision: vi.fn(),
   };
 });
 
@@ -131,8 +130,6 @@ async function esperarFacturas(esperadas: string[]) {
 
 describe('PaginaCobros: búsqueda de facturas por cobrar', function () {
   beforeEach(function () {
-    vi.mocked(listarTransferenciasEnRevision).mockReset();
-    vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
     listarSimulado.mockReset();
     listarSimulado.mockImplementation(responder);
   });

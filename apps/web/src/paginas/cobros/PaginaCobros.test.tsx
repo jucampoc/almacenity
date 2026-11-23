@@ -2,7 +2,7 @@ import type { FacturaPorCobrarListada, PaginaFacturasPorCobrar } from '@almaceni
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
-import { listarFacturasPorCobrar, listarTransferenciasEnRevision } from '../../api/finanzas';
+import { listarFacturasPorCobrar } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
@@ -12,7 +12,6 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
   return {
     ...original,
     listarFacturasPorCobrar: vi.fn(),
-    listarTransferenciasEnRevision: vi.fn(),
   };
 });
 
@@ -78,8 +77,6 @@ function abrir() {
 
 describe('PaginaCobros', function () {
   beforeEach(function () {
-    vi.mocked(listarTransferenciasEnRevision).mockReset();
-    vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
     listarSimulado.mockReset();
   });
 

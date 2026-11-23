@@ -6,11 +6,7 @@ import type {
 } from '@almacenity/tipos';
 import { PERMISOS_POR_ROL } from '@almacenity/tipos';
 import { screen, within } from '@testing-library/react';
-import {
-  listarFacturasPorCobrar,
-  listarTransferenciasEnRevision,
-  listarTransferenciasPendientes,
-} from '../../api/finanzas';
+import { listarFacturasPorCobrar, listarTransferenciasPendientes } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
@@ -18,7 +14,6 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
   return {
     ...original,
     listarFacturasPorCobrar: vi.fn(),
-    listarTransferenciasEnRevision: vi.fn(),
     listarTransferenciasPendientes: vi.fn(),
     listarHistorialCobros: vi.fn().mockResolvedValue({
       pagos: [],
@@ -120,8 +115,6 @@ describe('PaginaCobros: facturas por cobrar en modo de consulta', function () {
       porPagina: 20,
       totalPaginas: 0,
     });
-    vi.mocked(listarTransferenciasEnRevision).mockReset();
-    vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
   });
 
   describe('visibilidad', function () {

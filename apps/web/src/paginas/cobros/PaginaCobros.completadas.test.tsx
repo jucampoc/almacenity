@@ -6,11 +6,7 @@ import type {
 } from '@almacenity/tipos';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {
-  listarFacturasCompletadas,
-  listarFacturasPorCobrar,
-  listarTransferenciasEnRevision,
-} from '../../api/finanzas';
+import { listarFacturasCompletadas, listarFacturasPorCobrar } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 
@@ -20,7 +16,6 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     ...original,
     listarFacturasPorCobrar: vi.fn(),
     listarFacturasCompletadas: vi.fn(),
-    listarTransferenciasEnRevision: vi.fn(),
   };
 });
 
@@ -95,8 +90,6 @@ async function abrir() {
 
 describe('PaginaCobros: facturas completadas', function () {
   beforeEach(function () {
-    vi.mocked(listarTransferenciasEnRevision).mockReset();
-    vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
     pendientesSimulado.mockReset();
     pendientesSimulado.mockResolvedValue(PAGINA_PENDIENTE);
     completadasSimulado.mockReset();

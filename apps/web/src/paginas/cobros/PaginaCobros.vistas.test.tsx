@@ -2,11 +2,7 @@ import type { PerfilUsuario, UsuarioSesion } from '@almacenity/tipos';
 import { PERMISOS_POR_ROL } from '@almacenity/tipos';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {
-  listarFacturasPorCobrar,
-  listarHistorialCobros,
-  listarTransferenciasEnRevision,
-} from '../../api/finanzas';
+import { listarFacturasPorCobrar, listarHistorialCobros } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
@@ -15,13 +11,11 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     ...original,
     listarFacturasPorCobrar: vi.fn(),
     listarHistorialCobros: vi.fn(),
-    listarTransferenciasEnRevision: vi.fn(),
   };
 });
 
 const facturas = vi.mocked(listarFacturasPorCobrar);
 const historial = vi.mocked(listarHistorialCobros);
-const transferenciasRevision = vi.mocked(listarTransferenciasEnRevision);
 
 const TODAS = ['Facturas por cobrar', 'Historial de cobros'];
 const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
@@ -78,7 +72,6 @@ function llamadas() {
   return {
     facturas: facturas.mock.calls.length,
     historial: historial.mock.calls.length,
-    transferenciasRevision: transferenciasRevision.mock.calls.length,
   };
 }
 
@@ -101,7 +94,7 @@ describe('PaginaCobros: vistas y submenú', function () {
     vi.spyOn(globalThis, 'fetch').mockImplementation(function () {
       return new Promise(function () {});
     });
-    for (const simulado of [facturas, historial, transferenciasRevision]) {
+    for (const simulado of [facturas, historial]) {
       simulado.mockReset();
     }
     facturas.mockResolvedValue({
@@ -110,7 +103,6 @@ describe('PaginaCobros: vistas y submenú', function () {
       resumen: { totalPorCobrar: 0, antiguedadPromedioDias: null },
     });
     historial.mockResolvedValue({ pagos: [], ...PAGINA_VACIA });
-    transferenciasRevision.mockResolvedValue({ pagos: [] });
   });
 
   afterEach(function () {
@@ -245,7 +237,7 @@ describe('PaginaCobros: vistas y submenú', function () {
       expect(enlace('Historial de cobros')).toHaveAttribute('aria-current', 'page');
       expect(screen.queryByRole('region', { name: 'Transferencias pendientes' })).toBeNull();
       expect(screen.queryByRole('region', { name: 'Transferencias en revisión' })).toBeNull();
-      expect(llamadas()).toMatchObject({ transferenciasRevision: 0 });
+      expect(consultasA('/finanzas/cobros/transferencias-en-revision')).toEqual([]);
     });
 
     it('/cobros es la página principal de facturas, sin redirigir', async function () {
@@ -341,7 +333,6 @@ describe('PaginaCobros: vistas y submenú', function () {
       expect(llamadas()).toEqual({
         facturas: 1,
         historial: 0,
-        transferenciasRevision: 0,
       });
 
       await usuario.click(enlace('Historial de cobros'));

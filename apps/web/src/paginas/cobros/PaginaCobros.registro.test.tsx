@@ -15,7 +15,6 @@ import { ErrorApi } from '../../api/cliente';
 import {
   clavesFinanzas,
   listarFacturasPorCobrar,
-  listarTransferenciasEnRevision,
   obtenerCobroFactura,
   registrarPago,
 } from '../../api/finanzas';
@@ -30,7 +29,6 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
     listarFacturasPorCobrar: vi.fn(),
     obtenerCobroFactura: vi.fn(),
     registrarPago: vi.fn(),
-    listarTransferenciasEnRevision: vi.fn(),
   };
 });
 
@@ -242,8 +240,6 @@ async function enviar(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('PaginaCobros: registro de cobros en un diálogo', function () {
   beforeEach(function () {
-    vi.mocked(listarTransferenciasEnRevision).mockReset();
-    vi.mocked(listarTransferenciasEnRevision).mockResolvedValue({ pagos: [] });
     listarSimulado.mockReset();
     cobroSimulado.mockReset();
     cobroSimulado.mockResolvedValue(crearCobro());

@@ -9,7 +9,6 @@ import type {
   PaginaFacturasPorCobrar,
   PaginaHistorialCobros,
   PaginaTransferenciasPendientes,
-  PagosEnRevision,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
   SolicitudAccionExcepcionPago,
@@ -57,7 +56,6 @@ export const clavesFinanzas = {
   listaTransferenciasPendientes: function (filtro: FiltroTransferenciasPendientes) {
     return ['finanzas', 'cobros', 'transferencias-pendientes', 'lista', filtro] as const;
   },
-  transferenciasEnRevision: ['finanzas', 'cobros', 'transferencias-en-revision'] as const,
   cobroFactura: function (numero: number) {
     return ['finanzas', 'cobros', 'factura', numero] as const;
   },
@@ -157,10 +155,6 @@ export function confirmarTransferencia(id: number): Promise<RespuestaConfirmarTr
   return solicitar<RespuestaConfirmarTransferencia>(`${RUTA_PAGOS}/${id}/confirmar`, {
     metodo: 'POST',
   });
-}
-
-export function listarTransferenciasEnRevision(): Promise<PagosEnRevision> {
-  return solicitar<PagosEnRevision>('/finanzas/cobros/transferencias-en-revision');
 }
 
 export function obtenerExcepcionPago(id: number): Promise<DetalleExcepcionPago> {
