@@ -11,6 +11,11 @@ export const MENSAJE_FACTURA_PEDIDO_AVANZADO =
   'No se puede anular la factura: el pedido ya fue empacado o despachado';
 export const MENSAJE_FACTURA_NO_ANULABLE = 'Solo se puede anular la factura de un pedido facturado';
 
+export function mensajeFacturaConPagos(numero: number, pagos: number): string {
+  const registrados = pagos === 1 ? '1 pago registrado' : `${pagos} pagos registrados`;
+  return `No se puede anular la factura #${numero} porque tiene ${registrados}. La anulación de facturas con pagos aún no está disponible.`;
+}
+
 const ESTADOS_AVANZADOS = ['empacado', 'en_reparto', 'entregado'];
 
 @Injectable()
@@ -48,6 +53,10 @@ export class AnulacionFacturasService {
         }
         if (bloqueado.estado !== 'facturado') {
           throw new ConflictException(MENSAJE_FACTURA_NO_ANULABLE);
+        }
+        const pagos = await repositorio.contarPagos(tx, actual.id);
+        if (pagos > 0) {
+          throw new ConflictException(mensajeFacturaConPagos(numero, pagos));
         }
         const pedido = (await pedidos.buscarPedidoGestion(
           { id: bloqueado.id },

@@ -207,6 +207,10 @@ export class FacturasRepository {
     }
   }
 
+  contarPagos(tx: Transaccion, facturaId: number): Promise<number> {
+    return tx.pago.count({ where: { facturaId } });
+  }
+
   contarExcepcionesAbiertas(tx: Transaccion, facturaId: number): Promise<number> {
     return tx.excepcionPago.count({ where: { facturaId, estado: 'abierta' } });
   }

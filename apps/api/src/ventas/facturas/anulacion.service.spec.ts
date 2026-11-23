@@ -7,6 +7,7 @@ import {
   AnulacionFacturasService,
   MENSAJE_FACTURA_NO_ANULABLE,
   MENSAJE_FACTURA_PEDIDO_AVANZADO,
+  mensajeFacturaConPagos,
 } from './anulacion.service';
 import { FacturasRepository } from './facturas.repository';
 import { MENSAJE_FACTURA_INEXISTENTE } from './facturas.service';
@@ -56,6 +57,7 @@ describe('AnulacionFacturasService', function () {
     bloquearFactura: jest.fn(),
     abrirExcepciones: jest.fn(),
     contarExcepcionesAbiertas: jest.fn(),
+    contarPagos: jest.fn(),
   };
   const pedidos = {
     enTransaccion: jest.fn(),
@@ -116,6 +118,10 @@ describe('AnulacionFacturasService', function () {
       return Promise.resolve();
     });
     repositorio.contarExcepcionesAbiertas.mockResolvedValue(0);
+    repositorio.contarPagos.mockImplementation(function () {
+      orden.push('contar pagos');
+      return Promise.resolve(0);
+    });
     const modulo = await Test.createTestingModule({
       providers: [
         AnulacionFacturasService,
@@ -136,12 +142,14 @@ describe('AnulacionFacturasService', function () {
     expect(orden).toEqual([
       'bloquear',
       'bloquear factura',
+      'contar pagos',
       'liberar',
       'cancelar',
       'anular',
       'abrir excepciones',
     ]);
     expect(repositorio.bloquearFactura).toHaveBeenCalledWith(TX, 5);
+    expect(repositorio.contarPagos).toHaveBeenCalledWith(TX, 5);
     expect(repositorio.abrirExcepciones).toHaveBeenCalledWith(TX, 5, 2, expect.any(Date));
     expect(pedidos.bloquearPedido).toHaveBeenCalledWith(TX, 3);
     expect(reservas.liberar).toHaveBeenCalledWith(TX, DETALLES);
@@ -160,18 +168,27 @@ describe('AnulacionFacturasService', function () {
     );
   });
 
-  it('una factura pagada también se anula y abre excepciones para sus pagos', async function () {
-    bloqueado('facturado');
-    repositorio.buscarParaAnular.mockResolvedValue(facturaParaAnular('pagada'));
-    repositorio.contarExcepcionesAbiertas.mockResolvedValue(2);
+  it.each([
+    ['pendiente', 1, 'No se puede anular la factura #8 porque tiene 1 pago registrado.'],
+    ['pagada', 3, 'No se puede anular la factura #8 porque tiene 3 pagos registrados.'],
+  ] as const)(
+    'una factura %s con %i pagos responde 409 sin escribir ni abrir excepciones',
+    async function (estado, pagos, inicio) {
+      bloqueado('facturado');
+      repositorio.buscarParaAnular.mockResolvedValue(facturaParaAnular(estado));
+      repositorio.contarPagos.mockResolvedValue(pagos);
 
-    const resultado = await servicio.anularFactura(8, { motivo: 'Error al facturar' }, 2);
-
-    expect(repositorio.marcarAnulada).toHaveBeenCalledWith(TX, 5);
-    expect(repositorio.abrirExcepciones).toHaveBeenCalledWith(TX, 5, 2, expect.any(Date));
-    expect(resultado.excepcionesAbiertas).toBe(2);
-    expect(repositorio.contarExcepcionesAbiertas).toHaveBeenCalledWith(TX, 5);
-  });
+      await expect(servicio.anularFactura(8, { motivo: 'Error al facturar' }, 2)).rejects.toThrow(
+        new ConflictException(mensajeFacturaConPagos(8, pagos)),
+      );
+      expect(mensajeFacturaConPagos(8, pagos)).toBe(
+        `${inicio} La anulación de facturas con pagos aún no está disponible.`,
+      );
+      expect(repositorio.contarPagos).toHaveBeenCalledWith(TX, 5);
+      expect(pedidos.buscarPedidoGestion).not.toHaveBeenCalled();
+      sinEscrituras();
+    },
+  );
 
   it('usa el estado leído después del bloqueo', async function () {
     bloqueado('facturado');
@@ -191,6 +208,7 @@ describe('AnulacionFacturasService', function () {
     await expect(servicio.anularFactura(8, { motivo: 'Otro motivo' }, 9)).resolves.toMatchObject({
       estado: 'anulada',
     });
+    expect(repositorio.contarPagos).not.toHaveBeenCalled();
     sinEscrituras();
   });
 

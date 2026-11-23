@@ -260,8 +260,67 @@ describe('Anulación de facturas (e2e)', function () {
       expect(escobaBd.stockActual).toBe(escoba.stockActual);
     });
 
-    it('conserva los pagos registrados', async function () {
+    async function estadoCompleto(creada: Creada) {
+      const factura = await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } });
+      return {
+        factura,
+        pedido: await prisma.pedido.findUniqueOrThrow({ where: { id: creada.pedidoId } }),
+        reservas: [await reservado(escoba.id), await reservado(toalla.id)],
+        pagos: await prisma.pago.findMany({
+          where: { facturaId: factura.id },
+          orderBy: { id: 'asc' },
+        }),
+        excepciones: await prisma.excepcionPago.count({ where: { facturaId: factura.id } }),
+      };
+    }
+
+    it.each([
+      ['un pago en efectivo confirmado', [{ medio: 'efectivo' as const, confirmado: true }]],
+      ['una transferencia pendiente', [{ medio: 'transferencia' as const, confirmado: false }]],
+      [
+        'dos pagos',
+        [
+          { medio: 'efectivo' as const, confirmado: true },
+          { medio: 'transferencia' as const, confirmado: false },
+        ],
+      ],
+    ])(
+      'con %s responde 409 y no cambia factura, pedido, reservas ni pagos, ni abre excepciones',
+      async function (_caso, pagos) {
+        const creada = await crearFactura();
+        const factura = await prisma.factura.findUniqueOrThrow({
+          where: { numero: creada.numero },
+        });
+        for (const pago of pagos) {
+          await prisma.pago.create({
+            data: {
+              facturaId: factura.id,
+              monto: 1000,
+              medio: pago.medio,
+              recibidoPorId: idEncargada,
+              confirmado: pago.confirmado,
+              confirmadoPorId: pago.confirmado ? idEncargada : null,
+            },
+          });
+        }
+        const antes = await estadoCompleto(creada);
+
+        const respuesta = await anular(creada.numero).expect(409);
+
+        const registrados =
+          pagos.length === 1 ? '1 pago registrado' : `${pagos.length} pagos registrados`;
+        expect((respuesta.body as { message: string }).message).toBe(
+          `No se puede anular la factura #${creada.numero} porque tiene ${registrados}. La anulación de facturas con pagos aún no está disponible.`,
+        );
+        expect(await estadoCompleto(creada)).toEqual(antes);
+        expect(antes.excepciones).toBe(0);
+        expect(antes.reservas).toEqual([escoba.stockReservado + 2, toalla.stockReservado + 1]);
+      },
+    );
+
+    it('un reintento sobre una factura ya anulada con pagos responde 200 como hasta ahora', async function () {
       const creada = await crearFactura();
+      await anular(creada.numero).expect(200);
       const factura = await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } });
       await prisma.pago.create({
         data: {
@@ -269,14 +328,18 @@ describe('Anulación de facturas (e2e)', function () {
           monto: 1000,
           medio: 'transferencia',
           recibidoPorId: idEncargada,
-          confirmado: true,
-          confirmadoPorId: idEncargada,
         },
       });
+      const antes = await estadoCompleto(creada);
 
-      await anular(creada.numero).expect(200);
+      const reintento = await anular(creada.numero, { motivo: 'Otro motivo' }).expect(200);
 
-      expect(await prisma.pago.count({ where: { facturaId: factura.id } })).toBe(1);
+      expect(reintento.body).toMatchObject({
+        numero: creada.numero,
+        estado: 'anulada',
+        excepcionesAbiertas: 0,
+      });
+      expect(await estadoCompleto(creada)).toEqual(antes);
     });
 
     it('la factura anulada sale del listado principal y aparece en el de anuladas', async function () {

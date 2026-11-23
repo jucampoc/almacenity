@@ -19,6 +19,7 @@ import type {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { FacturasRepository } from './../src/ventas/facturas/facturas.repository';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 import { cargarExcepcionesHistoricas, limpiarExcepciones } from './excepciones-prueba';
 
@@ -154,6 +155,25 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
     });
   }
 
+  async function anularConPagos(factura: Creada, cuenta: Cuenta = encargada) {
+    const repositorio = app.get(FacturasRepository, { strict: false });
+    const fecha = new Date();
+    await prisma.$transaction(async function (tx) {
+      await tx.pedido.update({
+        where: { id: factura.pedidoId },
+        data: {
+          estado: 'cancelado',
+          motivoCancelacion: 'Cliente desistió',
+          canceladoPorId: cuenta.id,
+          fechaCancelacion: fecha,
+        },
+      });
+      await tx.factura.update({ where: { id: factura.id }, data: { estado: 'anulada' } });
+      await repositorio.abrirExcepciones(tx, factura.id, cuenta.id, fecha);
+    });
+    return prisma.excepcionPago.count({ where: { facturaId: factura.id, estado: 'abierta' } });
+  }
+
   function excepcionDe(pagoId: number) {
     return prisma.excepcionPago.findUniqueOrThrow({ where: { pagoId } });
   }
@@ -272,7 +292,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
   });
 
   describe('apertura al anular', function () {
-    it('abre una excepción por pago, con la custodia de cada caso, sin tocar pagos, saldo ni cuadres', async function () {
+    it('abre una excepción por pago de una factura anulada antes de la regla actual, con la custodia de cada caso, sin tocar pagos, saldo ni cuadres', async function () {
       const factura = await crearFactura();
       const pendiente = await cobrar(factura, 'transferencia', 10000);
       const confirmada = await cobrar(factura, 'transferencia', 20000, dueno);
@@ -282,11 +302,14 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       const efectivo = await cobrar(factura, 'efectivo', 3000);
       const antes = await foto(factura.id);
 
-      const respuesta = await anular(factura, dueno).expect(200);
+      const abiertas = await anularConPagos(factura, dueno);
 
-      const cuerpo = respuesta.body as FacturaAnulada;
-      expect(cuerpo.estado).toBe('anulada');
-      expect(cuerpo.excepcionesAbiertas).toBe(4);
+      expect(abiertas).toBe(4);
+      const reintento = await anular(factura, dueno).expect(200);
+      expect(reintento.body as FacturaAnulada).toMatchObject({
+        estado: 'anulada',
+        excepcionesAbiertas: 4,
+      });
       const despues = await foto(factura.id);
       expect(despues.pagos).toEqual(antes.pagos);
       expect(despues.factura.saldo).toEqual(antes.factura.saldo);
@@ -327,7 +350,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       await cobrar(conPago, 'efectivo', 1000);
       const sinPagos = await crearFactura();
 
-      await anular(conPago).expect(200);
+      await anularConPagos(conPago);
       const reintento = await anular(conPago).expect(200);
       const vacia = await anular(sinPagos).expect(200);
 
@@ -340,7 +363,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       const factura = await crearFactura();
       const pago = await cobrar(factura, 'efectivo', 4000, dueno);
       const cuadre = await cuadreHistorico(pago, dueno, encargada);
-      await anular(factura).expect(200);
+      await anularConPagos(factura);
       const excepcion = await excepcionDe(pago);
 
       const delaFactura = (
@@ -370,7 +393,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       const factura = await crearFactura();
       const transferencia = await cobrar(factura, 'transferencia', 7000);
       const efectivo = await cobrar(factura, 'efectivo', 3000);
-      await anular(factura).expect(200);
+      await anularConPagos(factura);
       const deTransferencia = await excepcionDe(transferencia);
 
       const todas = (await como(encargada, 'get', `${RUTA}?porPagina=1`).expect(200))
@@ -423,7 +446,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
     ) {
       const factura = await crearFactura();
       const pago = await cobrar(factura, medio, monto, cuenta);
-      await anular(factura).expect(200);
+      await anularConPagos(factura);
       return { factura, pago, excepcion: await excepcionDe(pago) };
     }
 
@@ -515,7 +538,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       const factura = await crearFactura();
       const pago = await cobrar(factura, 'transferencia', 8000);
       await confirmar(pago);
-      await anular(factura).expect(200);
+      await anularConPagos(factura);
       const excepcion = await excepcionDe(pago);
       const antes = await foto(factura.id);
 
@@ -696,7 +719,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
     async function abierta() {
       const factura = await crearFactura();
       const pago = await cobrar(factura, 'transferencia', 5000);
-      await anular(factura).expect(200);
+      await anularConPagos(factura);
       return excepcionDe(pago);
     }
 
@@ -808,7 +831,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
     async function abierta() {
       const factura = await crearFactura();
       const pago = await cobrar(factura, 'transferencia', 5000);
-      await anular(factura).expect(200);
+      await anularConPagos(factura);
       return excepcionDe(pago);
     }
 
@@ -851,7 +874,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       const confirmada = await cobrar(factura, 'transferencia', 4000);
       await confirmar(confirmada);
       const efectivo = await cobrar(factura, 'efectivo', 1000);
-      await anular(factura).expect(200);
+      await anularConPagos(factura);
       await ajustarPermiso(encargada.id, 'pagos.resolver_anulados', 'quitado');
 
       const transferencias = (
@@ -893,7 +916,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       const factura = await crearFactura();
       const pago = await cobrar(factura, 'transferencia', 2000);
       await confirmar(pago);
-      await anular(factura).expect(200);
+      await anularConPagos(factura);
       const excepcion = await excepcionDe(pago);
       await accion(excepcion.id, {
         accion: 'devolver_al_cliente',
@@ -1083,7 +1106,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
   });
 
   describe('carreras con la anulación', function () {
-    it('cobrar y anular a la vez deja cada pago de la factura con su excepción', async function () {
+    it('cobrar y anular a la vez: o se anula sin pagos ni excepciones, o se cobra y la anulación responde 409', async function () {
       const factura = await crearFactura();
 
       const [cobro, anulacion] = await Promise.all([
@@ -1095,17 +1118,22 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
         anular(factura),
       ]);
 
-      expect(anulacion.status).toBe(200);
-      expect([201, 404]).toContain(cobro.status);
       const pagos = await prisma.pago.findMany({ where: { facturaId: factura.id } });
-      expect(pagos).toHaveLength(cobro.status === 201 ? 1 : 0);
-      for (const pago of pagos) {
-        await expect(excepcionDe(pago.id)).resolves.toMatchObject({ custodia: 'persona' });
+      const estado = (await prisma.factura.findUniqueOrThrow({ where: { id: factura.id } })).estado;
+      if (anulacion.status === 200) {
+        expect(cobro.status).toBe(404);
+        expect(pagos).toHaveLength(0);
+        expect(estado).toBe('anulada');
+      } else {
+        expect(anulacion.status).toBe(409);
+        expect(cobro.status).toBe(201);
+        expect(pagos).toHaveLength(1);
+        expect(estado).not.toBe('anulada');
       }
-      expect((anulacion.body as FacturaAnulada).excepcionesAbiertas).toBe(pagos.length);
+      expect(await prisma.excepcionPago.count({ where: { facturaId: factura.id } })).toBe(0);
     });
 
-    it('confirmar una transferencia y anular a la vez deja la custodia coherente con el resultado', async function () {
+    it('con una transferencia pendiente, anular responde 409 aunque se confirme a la vez', async function () {
       const factura = await crearFactura();
       const pago = await cobrar(factura, 'transferencia', 2000);
 
@@ -1114,13 +1142,13 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
         anular(factura, dueno),
       ]);
 
-      expect(anulacion.status).toBe(200);
-      expect([200, 409]).toContain(confirmacion.status);
-      const actual = await prisma.pago.findUniqueOrThrow({ where: { id: pago } });
-      expect(actual.confirmado).toBe(confirmacion.status === 200);
-      expect((await excepcionDe(pago)).custodia).toBe(
-        confirmacion.status === 200 ? 'banco' : 'sin_verificar',
-      );
+      expect(anulacion.status).toBe(409);
+      expect(confirmacion.status).toBe(200);
+      expect((await prisma.pago.findUniqueOrThrow({ where: { id: pago } })).confirmado).toBe(true);
+      expect(
+        (await prisma.factura.findUniqueOrThrow({ where: { id: factura.id } })).estado,
+      ).not.toBe('anulada');
+      expect(await prisma.excepcionPago.count({ where: { facturaId: factura.id } })).toBe(0);
     });
   });
 });
