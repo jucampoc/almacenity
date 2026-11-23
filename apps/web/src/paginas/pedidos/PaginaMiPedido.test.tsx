@@ -262,24 +262,45 @@ describe('PaginaMiPedido', function () {
       ).toEqual([null, null, 'true']);
     });
 
-    it('sin cuotas por pagar lo indica y no destaca ninguna cuota', async function () {
-      obtenerSimulado.mockResolvedValue(
-        crearDetalle({
-          estado: 'entregado',
-          factura: FACTURA,
-          planCuotas: { ...PLAN, cuotas: PLAN.cuotas.slice(0, 2), numeroCuotas: 2 },
-        }),
-      );
-      renderizarComo(CLIENTE, '/mis-pedidos/7');
+    it.each([
+      [
+        'con una cuota en verificación avisa que el saldo se actualizará al confirmar las transferencias',
+        PLAN.cuotas.slice(0, 2),
+        'Tienes transferencias en verificación. El saldo se actualizará cuando se confirmen.',
+      ],
+      [
+        'sin cuotas en verificación indica que no queda importe por pagar',
+        [PLAN.cuotas[0], cuota(2, { pagado: 10000, saldo: 0, porCobrar: 0, estado: 'pagada' })],
+        'No tienes cuotas pendientes por pagar.',
+      ],
+    ])(
+      'sin importe por pagar, %s y no destaca ninguna cuota',
+      async function (_caso, cuotas, aviso) {
+        obtenerSimulado.mockResolvedValue(
+          crearDetalle({
+            estado: 'entregado',
+            factura: FACTURA,
+            planCuotas: { ...PLAN, cuotas, numeroCuotas: 2 },
+          }),
+        );
+        renderizarComo(CLIENTE, '/mis-pedidos/7');
 
-      expect(await screen.findByText('No tienes cuotas pendientes por pagar.')).toBeInTheDocument();
-      expect(screen.queryByRole('region', { name: 'Próxima cuota' })).not.toBeInTheDocument();
-      expect(
-        tarjetas().every(function (tarjeta) {
-          return !tarjeta.hasAttribute('aria-current');
-        }),
-      ).toBe(true);
-    });
+        const seccion = await screen.findByRole('region', { name: 'Cuotas' });
+
+        expect(within(seccion).getByText(aviso)).toBeInTheDocument();
+        expect(normalizar(seccion.textContent)).not.toContain(
+          aviso === 'No tienes cuotas pendientes por pagar.'
+            ? 'transferencias en verificación'
+            : 'No tienes cuotas pendientes',
+        );
+        expect(screen.queryByRole('region', { name: 'Próxima cuota' })).not.toBeInTheDocument();
+        expect(
+          tarjetas().every(function (tarjeta) {
+            return !tarjeta.hasAttribute('aria-current');
+          }),
+        ).toBe(true);
+      },
+    );
 
     it.each([
       ['un pedido facturado sin plan', { factura: FACTURA, planCuotas: null }],

@@ -136,6 +136,15 @@ function proximaCuota(cuotas: CuotaFacturaConEstado[]): CuotaFacturaConEstado | 
   );
 }
 
+function avisoSinPorPagar(cuotas: CuotaFacturaConEstado[]): string {
+  const enVerificacion = cuotas.some(function (cuota) {
+    return cuota.estado === 'en_verificacion';
+  });
+  return enVerificacion
+    ? 'Tienes transferencias en verificación. El saldo se actualizará cuando se confirmen.'
+    : 'No tienes cuotas pendientes por pagar.';
+}
+
 function DatoCuota({ etiqueta, valor }: { etiqueta: string; valor: number }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
@@ -184,7 +193,7 @@ function CuotasDelPedido({ plan }: { plan: PlanCuotasConEstado }) {
         </section>
       ) : (
         <p className="rounded-md bg-fondo p-4 text-cuerpo text-texto">
-          No tienes cuotas pendientes por pagar.
+          {avisoSinPorPagar(plan.cuotas)}
         </p>
       )}
       <ol
