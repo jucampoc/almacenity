@@ -8,12 +8,27 @@ import { PrismaService } from './../src/prisma/prisma.service';
 
 const PERMITIR_VARIAS_EMPRESAS =
   "DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET almacenity.permitir_varias_empresas = %L', current_database(), 'on'); END $$";
+const CONSULTAR_PERMISO = `SELECT EXISTS (
+  SELECT 1 FROM pg_db_role_setting s JOIN pg_database d ON d."oid" = s."setdatabase"
+  WHERE d."datname" = current_database() AND s."setrole" = 0
+    AND 'almacenity.permitir_varias_empresas=on' = ANY (s."setconfig")
+) AS "habilitado"`;
 
 class Revertir extends Error {}
 
 describe('Migración de empresas (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaService;
+
+  async function permisoHabilitado(cliente: Transaccion | PrismaService): Promise<boolean> {
+    const [fila] = await cliente.$queryRawUnsafe<{ habilitado: boolean }[]>(CONSULTAR_PERMISO);
+    return fila.habilitado;
+  }
+
+  async function habilitarVariasEmpresas(tx: Transaccion) {
+    await tx.$executeRawUnsafe(PERMITIR_VARIAS_EMPRESAS);
+    expect(await permisoHabilitado(tx)).toBe(true);
+  }
 
   async function enTransaccionRevertida(operacion: (tx: Transaccion) => Promise<void>) {
     const error = await errorDe(
@@ -59,6 +74,11 @@ describe('Migración de empresas (e2e)', function () {
     app = modulo.createNestApplication<NestExpressApplication>();
     await app.init();
     prisma = app.get(PrismaService);
+    expect(await permisoHabilitado(prisma)).toBe(false);
+  });
+
+  afterEach(async function () {
+    expect(await permisoHabilitado(prisma)).toBe(false);
   });
 
   afterAll(async function () {
@@ -98,7 +118,7 @@ describe('Migración de empresas (e2e)', function () {
 
   it('con el permiso de la base admite varias empresas, pero el identificador sigue siendo único', async function () {
     await enTransaccionRevertida(async function (tx) {
-      await tx.$executeRawUnsafe(PERMITIR_VARIAS_EMPRESAS);
+      await habilitarVariasEmpresas(tx);
 
       await tx.empresa.create({ data: { nombre: 'Empresa A', identificador: 'empresa-a' } });
       await tx.empresa.create({ data: { nombre: 'Empresa B', identificador: 'empresa-b' } });
@@ -114,7 +134,7 @@ describe('Migración de empresas (e2e)', function () {
 
   it('rechaza identificadores que no sirven como subdominio y nombres vacíos o con espacios sobrantes', async function () {
     await enTransaccionRevertida(async function (tx) {
-      await tx.$executeRawUnsafe(PERMITIR_VARIAS_EMPRESAS);
+      await habilitarVariasEmpresas(tx);
 
       for (const identificador of [
         'Mayusculas',
