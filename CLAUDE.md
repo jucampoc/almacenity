@@ -378,6 +378,7 @@ Pendientes, en este orden: completar el acceso de solo lectura y las acciones po
 - JavaScript en archivos separados, nunca en línea.
 - Comunicación en español.
 - Respuestas directas y procedimentales, sin explicaciones innecesarias.
+- Claude puede preparar cambios y ejecutar pruebas, pero nunca ejecuta commits: entrega al usuario los comandos `git add` y `git commit` sugeridos para que él los ejecute. Un hook local (`.claude/hooks/bloquear-commits.cjs`) deniega cualquier `git commit`.
 - Excepción: los cuerpos y parámetros de las peticiones se validan en formato (tipos, obligatorios, longitudes) con DTO y ValidationPipe. Las reglas de negocio siguen en los servicios.
 - Excepción: los hooks de React conservan el prefijo técnico `use` exigido por React (`useSesion`); el resto del nombre va en español.
 
