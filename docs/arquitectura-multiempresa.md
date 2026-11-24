@@ -67,6 +67,23 @@ Son 4 tablas. Reciben `empresa_id` en la fase 2b, que depende de **D1a** (secci�
 - `usuario_permisos` y `usuario_permisos_historial`: pertenecen a ese usuario; llevan `empresa_id` para la política. Sus columnas de autor (`asignado_por` en `usuario_permisos`, `realizado_por` en el historial) podrían referirse algún día a un operador de plataforma, según D6; por eso sus llaves foráneas compuestas `(empresa_id, …)` quedan pendientes de D6 (fase 16), aunque la columna `empresa_id` se agregue en 2b.
 - `suscripciones_push`: un dispositivo registrado por un usuario de la empresa. Lleva `empresa_id`, para que una persona con cuenta en dos empresas reciba los avisos de cada una por separado.
 
+**Agregar `empresa_id` en 2b no completa el aislamiento de estas tablas.** Tras la fase 2b, `usuario_permisos`, `usuario_permisos_historial` y `suscripciones_push` tienen una llave simple de `empresa_id` hacia `empresas` y otra, también simple, de `usuario_id` hacia `usuarios(id)`. Nada impide que una fila diga pertenecer a la empresa B mientras su `usuario_id` apunta a un usuario de la empresa A. Las llaves foráneas no pasan por RLS (sección 7.5), así que tampoco las políticas lo evitan.
+
+Para impedirlo, la fase 6c relaciona cada fila con un usuario de su misma empresa:
+
+| Tabla | Llave compuesta | Acciones |
+|---|---|---|
+| `usuarios` | Clave única nueva `(empresa_id, id)`, destino de las llaves siguientes | — |
+| `usuario_permisos` | `(empresa_id, usuario_id) → usuarios(empresa_id, id)`, en reemplazo de la llave simple de `usuario_id` | `ON DELETE RESTRICT`, `ON UPDATE RESTRICT` |
+| `usuario_permisos_historial` | `(empresa_id, usuario_id) → usuarios(empresa_id, id)`, en reemplazo de la llave simple de `usuario_id` | `ON DELETE RESTRICT`, `ON UPDATE RESTRICT` |
+| `suscripciones_push` | `(empresa_id, usuario_id) → usuarios(empresa_id, id)`, en reemplazo de la llave simple de `usuario_id` | `ON DELETE CASCADE` (como hoy), `ON UPDATE RESTRICT` |
+
+- En cada una de las tres tablas, un índice `(empresa_id, usuario_id)` respalda la llave compuesta. El índice simple de `empresa_id` de la fase 2b queda cubierto por ese prefijo y puede retirarse en la misma fase.
+- Como `id` ya es único, la clave `(empresa_id, id)` de `usuarios` no cambia qué filas son válidas: solo permite que otras tablas exijan la pareja completa.
+- `usuarios.empresa_id` no cambia después de creado el usuario, por D1a: una persona en otra empresa es otro usuario. Las llaves con `ON UPDATE RESTRICT` lo impiden mientras existan filas dependientes, y la fase 6c agrega una protección explícita para los usuarios sin ellas.
+- Las llaves de autor (`asignado_por`, `realizado_por`) **no** entran en la fase 6c: siguen simples hacia `usuarios(id)` y dependen de D6 (fase 16), porque podrían referirse a un operador de plataforma.
+- Con una sola empresa en las bases reales, todas las filas existentes cumplen las llaves nuevas, porque `empresa_id` y el usuario son siempre de la empresa 1.
+
 ### 4.3 Datos globales de plataforma
 
 Sin `empresa_id`. El rol de aplicación solo lee lo indispensable (por ejemplo, su propia empresa).
@@ -301,6 +318,8 @@ Como el esquema y el código son los mismos (sección 3), esa modalidad podría 
 | `Factura.numero` | Único por `(empresa_id, numero)`; bloqueo por empresa |
 | Claves de idempotencia | Siguen siendo UUID únicos globales; la comparación con el reintento incluye la empresa |
 | `suscripciones_push.endpoint` | Global (un dispositivo); la fila guarda la empresa del miembro |
+| `usuarios (id)` como destino de llaves | Clave única adicional `(empresa_id, id)` (fase 6c) |
+| `usuario_permisos.usuario_id`, `usuario_permisos_historial.usuario_id`, `suscripciones_push.usuario_id` | Llaves compuestas `(empresa_id, usuario_id) → usuarios(empresa_id, id)` en reemplazo de las simples (fase 6c, sección 4.2) |
 | Llaves de autor `usuario_permisos.asignado_por` y `usuario_permisos_historial.realizado_por` | Simples hacia `usuarios.id` hasta D6; compuestas `(empresa_id, …)` solo si D6 descarta que las escriba un operador de plataforma (fase 16) |
 
 Las rutas que buscan por número (`/pedidos/:numero`, `/facturas/:numero`, `/mis-pedidos/:numero`, facturar, cobro, empaque, entregas y devoluciones) buscan por empresa y número; con RLS el filtro de empresa es implícito, pero los índices únicos compuestos lo vuelven eficiente.
@@ -352,6 +371,7 @@ La suite de aislamiento no se escribe al final: aparece en cuanto existe `empres
   - fase 6: códigos de productos y variantes, nombres de categorías y cuartos, y cajas;
   - fase 7: números de pedido y factura, que empiezan en 1 en cada empresa;
   - fase 6b (opción 1 de D1): teléfono y correo repetidos en dos empresas; con la opción 2 (fase 22), la prueba es la contraria: el mismo teléfono enlaza la misma identidad.
+- **Pruebas de referencias cruzadas en las tablas de relación** (fase 6c): un permiso, una entrada de historial o una suscripción push con `empresa_id` de B y `usuario_id` de un usuario de A se rechazan, y cambiar `usuarios.empresa_id` también. En la semilla de la fase 3, las filas de relación de los usuarios de B llevan `empresa_id` de B de forma explícita; el valor por defecto las dejaría en la empresa 1.
 - **Suite de aislamiento** (`apps/api/test/aislamiento-*.e2e-spec.ts`): con un token de A, cada ruta del módulo recibe identificadores, números, códigos y búsquedas que pertenecen a B. Espera 404 o listas sin datos de B, y verifica en la base que B no cambió.
 - **Inventario de rutas**: una prueba recorre las rutas registradas en Nest y falla si una ruta nueva no tiene caso de aislamiento o una exclusión justificada (`salud`, plataforma).
 - **Modo estricto** (sección 7.4) activo en pruebas desde la fase 5.
@@ -372,17 +392,18 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 5 | Envoltorio de Prisma con `set_config` local, modo estricto en pruebas y medición de costo; verificación de raw y lotes | 4 | `feat(api): set company context on every database call` |
 | 6 | Únicos y llaves foráneas compuestas por empresa en las tablas de negocio, incluida `ubicaciones_cuarto_fkey`; pruebas de colisiones de códigos y nombres. Excluye teléfono, correo y las llaves de autor de permisos | 2a, 3 | `refactor(db): scope unique keys and foreign keys by company` |
 | 6b | (Opción 1 de D1) Teléfono y correo únicos por empresa; pruebas de colisiones de credenciales. Con la opción 2, la reemplaza la fase 22 | 2b, 3, D1 | `refactor(auth): scope user credentials by company` |
+| 6c | Clave única `(empresa_id, id)` en `usuarios`; llaves compuestas `(empresa_id, usuario_id)` en `usuario_permisos`, `usuario_permisos_historial` y `suscripciones_push`, con sus índices; protección de `usuarios.empresa_id` contra cambios; pruebas de referencias cruzadas. Excluye las llaves de autor (fase 16) | 2b, 3 | `refactor(db): bind user relation rows to their company` |
 | 7 | Numeración de pedidos y facturas por empresa; pruebas de números repetidos entre empresas | 6 | `refactor(sales): number orders and invoices per company` |
 | 8 | Bloqueos asesores con la empresa en la clave | 5 | `refactor(api): scope advisory locks by company` |
 | 9a | Inventario: consultas y raw con empresa; casos de aislamiento | 5, 6 | `refactor(inventory): scope data access by company` |
 | 9b | Ventas, empaque, entregas y devoluciones | 5, 7 | `refactor(sales): scope data access by company` |
 | 9c | Finanzas, cobros y excepciones | 5, 7 | `refactor(finance): scope data access by company` |
 | 9d | Reportes | 9c | `refactor(reports): scope reports by company` |
-| 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa; alta de usuarios y contraseñas según D1 | 2b, 5, 8, D1 | `refactor(auth): scope users and permissions by company` |
-| 9f | Push, tiempo real y límites de peticiones | 4 | `refactor(api): scope notifications and events by company` |
+| 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa; alta de usuarios y contraseñas según D1; los permisos y su historial se escriben con la empresa del usuario | 2b, 5, 6c, 8, D1 | `refactor(auth): scope users and permissions by company` |
+| 9f | Push, tiempo real y límites de peticiones; las suscripciones se guardan con la empresa del usuario | 4, 6c | `refactor(api): scope notifications and events by company` |
 | 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma | 5 | `chore(db): separate migration and application roles` |
 | 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9 | 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
-| 11c | RLS con `FORCE` en las 4 tablas de relación | 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
+| 11c | RLS con `FORCE` en las 4 tablas de relación | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con guard | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web): catálogo, configuración, registro e inicio de sesión | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa | 9, 11, 13 | `refactor(db): require explicit company id` |
