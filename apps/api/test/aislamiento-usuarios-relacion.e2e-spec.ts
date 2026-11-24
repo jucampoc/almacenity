@@ -99,7 +99,7 @@ async function restaurarEstadoAnterior(cliente: PoolClient): Promise<void> {
     await cliente.query(`ALTER TABLE "${tabla}" DROP CONSTRAINT "${tabla}_usuario_id_fkey"`);
     await cliente.query(`DROP INDEX "${tabla}_empresa_id_usuario_id_idx"`);
   }
-  await cliente.query('DROP INDEX "usuarios_empresa_id_id_key"');
+  await cliente.query('DROP INDEX "usuarios_empresa_id_id_key" CASCADE');
   for (const llave of LLAVES_ANTERIORES) {
     await cliente.query(llave);
   }

@@ -205,3 +205,19 @@ export async function crearCadena(
     devolucion,
   };
 }
+
+export async function probarInsercion(
+  cliente: PoolClient,
+  tabla: string,
+  datos: Record<string, unknown>,
+): Promise<DatabaseError | null> {
+  await cliente.query('SAVEPOINT prueba');
+  try {
+    await insertar(cliente, tabla, datos);
+    return null;
+  } catch (error) {
+    return error as DatabaseError;
+  } finally {
+    await cliente.query('ROLLBACK TO SAVEPOINT prueba');
+  }
+}

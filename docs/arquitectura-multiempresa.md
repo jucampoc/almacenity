@@ -171,6 +171,29 @@ Diseño de las llaves locales (25):
 
 Las llaves de autor de permisos (2) siguen simples hacia `usuarios(id)` hasta D6: compuestas si D6 descarta que las escriba un operador, o con una columna separada hacia `operadores_plataforma` si lo admite (fase 16).
 
+**Implementación de la fase 6d** (migración `20261203120000_empresa_usuario_negocio`, solo DDL, posterior a `20261202120000_empresa_usuario_relacion`):
+
+- **Llaves.** Las 22 llaves de negocio de la tabla anterior pasan a `(empresa_id, columna) → usuarios(empresa_id, id)`. Conservan su nombre (`<tabla>_<columna>_fkey`) y usan `ON DELETE RESTRICT ON UPDATE RESTRICT`; antes eran `ON UPDATE CASCADE`.
+- **Columnas opcionales.** Las 15 columnas opcionales siguen aceptando `NULL` (`MATCH SIMPLE`). Los CHECK existentes siguen decidiendo cuándo pueden estar vacías: `abierta_por` en la carga inicial, `registrado_por` en el evento `abierta` y `empacada_por` en una línea sin empacar.
+- **Índices.**
+  - Cada llave tiene un índice `<tabla>_empresa_id_<columna>_idx`.
+  - En `clientes` el índice es único, `clientes_empresa_id_usuario_id_key`, porque Prisma lo exige en el lado hijo de la relación uno a uno. Equivale al único `clientes.usuario_id`, que se conserva.
+  - Los índices simples existentes se conservan.
+- **Fuera de alcance.** Las llaves de autor `asignado_por` y `realizado_por` siguen simples (D6, fase 16). Tras esta fase, las únicas llaves hacia `usuarios(id)` sin empresa son esas dos.
+- **Escrituras de la aplicación.** Las filas de negocio que crea la API aún toman `empresa_id = 1` por defecto (fases 9a a 9c). Con una sola empresa no cambia nada. Hasta esas fases, una fila escrita por la API que referencie a un usuario de otra empresa se rechaza por la llave.
+- **Datos existentes.**
+  - La migración valida las 22 llaves sobre las filas existentes, también en las tablas inmutables, sin dispararles triggers.
+  - La base `_e2e`, creada solo con migraciones, coincide con `schema.prisma`.
+  - La base de desarrollo aún no tiene `empresa_id`. Al aplicarlo vale 1 en todas las filas y usuarios, así que cada llave compuesta equivale a la simple que ya cumple.
+- **Pruebas** (`apps/api/test/aislamiento-usuarios-negocio.e2e-spec.ts`, solo en la base `_e2e`, con la semilla de dos empresas):
+  - Las 22 llaves son compuestas, con su índice; las de autor siguen simples.
+  - Para cada una de las 22 columnas, una fila de B con un usuario de A se rechaza por esa llave, la misma fila con un usuario de B se acepta y, si la columna es opcional, también con `NULL`.
+  - La migración no escribe filas, conserva las huellas de los datos al repetirse sobre filas existentes de las 11 tablas y falla sin cambiar nada si una fila de B apunta a un usuario de A.
+- **Pruebas anteriores ajustadas.**
+  - La de la fase 6 comprueba que su migración no toca llaves hacia `usuarios`.
+  - La de la fase 6c reconstruye su estado anterior con `DROP INDEX usuarios_empresa_id_id_key CASCADE`, porque ahora las 22 llaves dependen de esa clave.
+- **Resultados:** e2e en modo estricto, 73 suites y 1762 pruebas en verde; unitarias de la api, 77 suites y 1109 pruebas en verde; Prisma validate, build, lint, formato y tipos sin errores.
+
 ## 5. Identidad: cuentas por empresa o identidad global
 
 ### 5.1 Opción 1: cuentas independientes por empresa
@@ -413,7 +436,7 @@ Como el esquema y el código son los mismos (sección 3), esa modalidad podría 
 | `suscripciones_push.endpoint` | Global (un dispositivo); la fila guarda la empresa del miembro |
 | `usuarios (id)` como destino de llaves | Clave única adicional `(empresa_id, id)` (fase 6c, implementada) |
 | `usuario_permisos.usuario_id`, `usuario_permisos_historial.usuario_id`, `suscripciones_push.usuario_id` | Llaves compuestas `(empresa_id, usuario_id) → usuarios(empresa_id, id)` en reemplazo de las simples (fase 6c, sección 4.2) |
-| Las 22 llaves de tablas de negocio hacia `usuarios` (sección 4.4), incluida `clientes.usuario_id` | Llaves compuestas `(empresa_id, columna) → usuarios(empresa_id, id)` en reemplazo de las simples (fase 6d) |
+| Las 22 llaves de tablas de negocio hacia `usuarios` (sección 4.4), incluida `clientes.usuario_id` | Llaves compuestas `(empresa_id, columna) → usuarios(empresa_id, id)` en reemplazo de las simples (fase 6d, implementada) |
 | Llaves de autor `usuario_permisos.asignado_por` y `usuario_permisos_historial.realizado_por` | Simples hacia `usuarios.id` hasta D6; compuestas `(empresa_id, …)` solo si D6 descarta que las escriba un operador de plataforma (fase 16) |
 
 Las rutas que buscan por número (`/pedidos/:numero`, `/facturas/:numero`, `/mis-pedidos/:numero`, facturar, cobro, empaque, entregas y devoluciones) buscan por empresa y número; con RLS el filtro de empresa es implícito, pero los índices únicos compuestos lo vuelven eficiente.
@@ -517,7 +540,7 @@ La suite de aislamiento no se escribe al final: aparece en cuanto existe `empres
   - fase 6 (implementada, sección 8): códigos de productos y variantes, nombres de categorías y cuartos, y cajas;
   - fase 7: números de pedido y factura, que empiezan en 1 en cada empresa;
   - fase 6b (opción 1 de D1): teléfono y correo repetidos en dos empresas; con la opción 2 (fase 22), la prueba es la contraria: el mismo teléfono enlaza la misma identidad.
-- **Pruebas de referencias cruzadas hacia usuarios en tablas de negocio** (fase 6d): para cada una de las 22 columnas de la sección 4.4, una fila de B que apunte a un usuario de A se rechaza; las columnas opcionales aceptan el valor nulo. En la semilla de la fase 3, las filas de negocio de B solo referencian usuarios de B.
+- **Pruebas de referencias cruzadas hacia usuarios en tablas de negocio** (fase 6d, implementada en `aislamiento-usuarios-negocio.e2e-spec.ts`, sección 4.4): para cada una de las 22 columnas de la sección 4.4, una fila de B que apunte a un usuario de A se rechaza; las columnas opcionales aceptan el valor nulo. En la semilla de la fase 3, las filas de negocio de B solo referencian usuarios de B.
 - **Pruebas de referencias cruzadas en las tablas de relación** (fase 6c, implementada en `aislamiento-usuarios-relacion.e2e-spec.ts`, sección 4.2): un permiso, una entrada de historial o una suscripción push con `empresa_id` de B y `usuario_id` de un usuario de A se rechazan, y cambiar `usuarios.empresa_id` también. En la semilla de la fase 3, las filas de relación de los usuarios de B llevan `empresa_id` de B de forma explícita; el valor por defecto las dejaría en la empresa 1.
 - **Suite de aislamiento** (`apps/api/test/aislamiento-*.e2e-spec.ts`): con un token de A, cada ruta del módulo recibe identificadores, números, códigos y búsquedas que pertenecen a B. Espera 404 o listas sin datos de B, y verifica en la base que B no cambió.
 - **Inventario de rutas**: una prueba recorre las rutas registradas en Nest y falla si una ruta nueva no tiene caso de aislamiento o una exclusión justificada (`salud`, plataforma).
