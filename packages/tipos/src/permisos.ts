@@ -90,7 +90,6 @@ export const CATALOGO_PERMISOS = [
     grupo: 'Finanzas',
   },
   { codigo: 'pagos.confirmar', nombre: 'Confirmar transferencias', grupo: 'Finanzas' },
-  { codigo: 'cuadres.registrar', nombre: 'Registrar cuadres de efectivo', grupo: 'Finanzas' },
   {
     codigo: 'pagos.resolver_anulados',
     nombre: 'Resolver pagos de facturas anuladas',
@@ -133,7 +132,6 @@ export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
     'cobros.ver_todos',
     'cobros.registrar_todos',
     'pagos.confirmar',
-    'cuadres.registrar',
     'pagos.resolver_anulados',
     'reportes.ver',
     'auditoria.ver',
@@ -159,7 +157,6 @@ export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
     'cobros.ver_todos',
     'cobros.registrar_todos',
     'pagos.confirmar',
-    'cuadres.registrar',
     'pagos.resolver_anulados',
     'devoluciones.gestionar',
   ],

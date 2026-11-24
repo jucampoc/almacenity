@@ -9,7 +9,6 @@ import type {
   DetalleFacturaInterna,
   FacturaAnulada,
   PaginaExcepcionesPago,
-  Permiso,
   RespuestaInicioSesion,
   RespuestaRegistrarPago,
   Rol,
@@ -82,7 +81,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
     return { id: usuario.id, token: await entrar(telefono, CONTRASENA_PRUEBA) };
   }
 
-  function ajustarPermiso(usuarioId: number, permiso: Permiso, tipo: 'concedido' | 'quitado') {
+  function ajustarPermiso(usuarioId: number, permiso: string, tipo: 'concedido' | 'quitado') {
     return prisma.usuarioPermiso.create({
       data: { usuarioId, permiso, tipo, asignadoPorId: dueno.id },
     });
@@ -632,12 +631,12 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
         expect((respuesta.body as { message: string }).message).toBe(mensaje);
       }
       await ajustarPermiso(empacador.id, 'cuadres.registrar', 'concedido');
-      const conCuadres = await accion(excepcion.id, {
+      const conPermisoRetirado = await accion(excepcion.id, {
         accion: 'entregar_a_bodega',
         entregadoPorId: encargada.id,
         recibidoPorId: empacador.id,
       }).expect(409);
-      expect((conCuadres.body as { message: string }).message).toBe(
+      expect((conPermisoRetirado.body as { message: string }).message).toBe(
         'Quien recibe el dinero debe tener permiso para resolver pagos anulados',
       );
       await ajustarPermiso(empacador.id, 'pagos.resolver_anulados', 'concedido');

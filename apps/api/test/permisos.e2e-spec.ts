@@ -334,6 +334,46 @@ describe('Permisos (e2e)', function () {
       expect((perfil.body as PerfilUsuario).permisos).not.toContain('mis_pedidos.ver');
     });
 
+    it('una concesión antigua de cuadres.registrar queda guardada para auditoría pero no tiene efecto', async function () {
+      await ajustar(idEmpacadorPrueba, 'cuadres.registrar', 'concedido');
+
+      const perfil = await llamar('get', '/api/seguridad/perfil', tokenEmpacadorPrueba).expect(200);
+      expect((perfil.body as PerfilUsuario).permisos).toEqual([...PERMISOS_POR_ROL.empacador]);
+      const permisos = (
+        await llamar(
+          'get',
+          `/api/seguridad/usuarios/${idEmpacadorPrueba}/permisos`,
+          tokenDesarrollador,
+        ).expect(200)
+      ).body as PermisosUsuario;
+      expect(permisos.efectivos).toEqual([...PERMISOS_POR_ROL.empacador]);
+      expect(permisos.ajustes).toEqual([
+        expect.objectContaining({ permiso: 'cuadres.registrar', tipo: 'concedido' }),
+      ]);
+      const catalogo = (
+        await llamar('get', '/api/seguridad/permisos/catalogo', tokenDesarrollador).expect(200)
+      ).body as CatalogoPermisos;
+      expect(
+        catalogo.some(function (permiso) {
+          return (permiso.codigo as string) === 'cuadres.registrar';
+        }),
+      ).toBe(false);
+      for (const estado of ['concedido', 'quitado', 'por_defecto']) {
+        const respuesta = await llamar(
+          'put',
+          `/api/seguridad/usuarios/${idEmpacadorPrueba}/permisos/cuadres.registrar`,
+          tokenDesarrollador,
+          { estado },
+        ).expect(400);
+        expect((respuesta.body as { message: string }).message).toBe('El permiso no existe');
+      }
+      expect(
+        await prisma.usuarioPermiso.count({
+          where: { usuarioId: idEmpacadorPrueba, permiso: 'cuadres.registrar' },
+        }),
+      ).toBe(1);
+    });
+
     it('administrar permisos no se puede conceder a otro rol', async function () {
       await ajustar(idDueno, 'permisos.administrar', 'concedido');
 

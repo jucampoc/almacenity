@@ -34,11 +34,11 @@ const SOLO_CONFIRMA: PerfilUsuario = {
   rol: 'empacador',
   permisos: [...PERMISOS_POR_ROL.empacador, 'pagos.confirmar'],
 };
-const SOLO_CUADRES: PerfilUsuario = {
+const SOLO_EXCEPCIONES: PerfilUsuario = {
   id: 6,
   nombre: 'Empacador',
   rol: 'empacador',
-  permisos: [...PERMISOS_POR_ROL.empacador, 'cuadres.registrar'],
+  permisos: [...PERMISOS_POR_ROL.empacador, 'pagos.resolver_anulados'],
 };
 
 function crearPago(id: number, cambios: Partial<PagoHistorialCobro> = {}): PagoHistorialCobro {
@@ -113,7 +113,7 @@ describe('PaginaCobros: historial de cobros', function () {
     });
 
     it('sin cobros.registrar ni cobros.ver_todos no la ofrece ni consulta el historial', async function () {
-      const enrutador = renderizarComo(SOLO_CUADRES, RUTA);
+      const enrutador = renderizarComo(SOLO_EXCEPCIONES, RUTA);
 
       await waitFor(function () {
         expect(enrutador.state.location.pathname).toBe('/sin-permiso');

@@ -56,17 +56,16 @@ describe('permiso entregas.asignar', function () {
   );
 });
 
-describe('permisos de finanzas pagos.confirmar y cuadres.registrar', function () {
-  const NUEVOS = ['pagos.confirmar', 'cuadres.registrar'] as const;
+describe('permiso de finanzas pagos.confirmar', function () {
+  const NUEVOS = ['pagos.confirmar'] as const;
 
-  it('están en el catálogo con su nombre y grupo, sin ser exclusivos', function () {
+  it('está en el catálogo con su nombre y grupo, sin ser exclusivo', function () {
     expect(
       CATALOGO_PERMISOS.filter(function (definicion) {
         return (NUEVOS as readonly string[]).includes(definicion.codigo);
       }),
     ).toEqual([
       { codigo: 'pagos.confirmar', nombre: 'Confirmar transferencias', grupo: 'Finanzas' },
-      { codigo: 'cuadres.registrar', nombre: 'Registrar cuadres de efectivo', grupo: 'Finanzas' },
     ]);
     for (const permiso of NUEVOS) {
       expect(PERMISOS).toContain(permiso);
@@ -104,7 +103,6 @@ describe('permisos de finanzas pagos.confirmar y cuadres.registrar', function ()
     expect(PERMISOS_POR_ROL.desarrollador).toEqual(expect.arrayContaining([...NUEVOS]));
     const efectivos = calcularPermisosEfectivos('desarrollador', [
       { permiso: 'pagos.confirmar', tipo: 'quitado' },
-      { permiso: 'cuadres.registrar', tipo: 'quitado' },
     ]);
     expect(efectivos).toEqual(expect.arrayContaining([...NUEVOS]));
     expect(efectivos).toEqual([...PERMISOS]);
@@ -116,13 +114,48 @@ describe('permisos de finanzas pagos.confirmar y cuadres.registrar', function ()
     ).not.toContain('pagos.confirmar');
     expect(
       calcularPermisosEfectivos('distribuidor', [
-        { permiso: 'cuadres.registrar', tipo: 'concedido' },
+        { permiso: 'pagos.confirmar', tipo: 'concedido' },
       ]),
-    ).toContain('cuadres.registrar');
+    ).toContain('pagos.confirmar');
     for (const rol of ['dueno', 'encargada', 'empacador', 'distribuidor'] as const) {
       for (const permiso of NUEVOS) {
         expect(permisoConcedibleA(permiso, rol)).toBe(true);
       }
+    }
+  });
+});
+
+describe('permiso retirado cuadres.registrar', function () {
+  const RETIRADO = 'cuadres.registrar';
+
+  it('no está en el catálogo ni en los permisos de ningún rol', function () {
+    expect(
+      CATALOGO_PERMISOS.some(function (definicion) {
+        return (definicion.codigo as string) === RETIRADO;
+      }),
+    ).toBe(false);
+    expect(PERMISOS as readonly string[]).not.toContain(RETIRADO);
+    for (const rol of ROLES) {
+      expect(PERMISOS_POR_ROL[rol] as readonly string[]).not.toContain(RETIRADO);
+      expect(permisoConcedibleA(RETIRADO, rol)).toBe(false);
+    }
+  });
+
+  it.each(['dueno', 'encargada', 'empacador', 'distribuidor', 'cliente', 'desarrollador'] as const)(
+    'una concesión antigua guardada para %s no tiene efecto',
+    function (rol) {
+      const efectivos = calcularPermisosEfectivos(rol, [{ permiso: RETIRADO, tipo: 'concedido' }]);
+
+      expect(efectivos as readonly string[]).not.toContain(RETIRADO);
+      expect(efectivos).toEqual(calcularPermisosEfectivos(rol, []));
+    },
+  );
+
+  it('dueño y encargada conservan pagos.confirmar y pagos.resolver_anulados', function () {
+    for (const rol of ['dueno', 'encargada'] as const) {
+      expect(calcularPermisosEfectivos(rol, [])).toEqual(
+        expect.arrayContaining(['pagos.confirmar', 'pagos.resolver_anulados']),
+      );
     }
   });
 });

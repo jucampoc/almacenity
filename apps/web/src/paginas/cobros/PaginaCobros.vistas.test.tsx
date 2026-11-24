@@ -29,13 +29,6 @@ const SOLO_CONFIRMA: PerfilUsuario = {
   rol: 'empacador',
   permisos: [...PERMISOS_POR_ROL.empacador, 'pagos.confirmar'],
 };
-const SOLO_CUADRES: PerfilUsuario = {
-  id: 6,
-  nombre: 'Empacador',
-  rol: 'empacador',
-  permisos: [...PERMISOS_POR_ROL.empacador, 'cuadres.registrar'],
-};
-
 const SOLO_EXCEPCIONES: PerfilUsuario = {
   id: 7,
   nombre: 'Empacador',
@@ -150,7 +143,6 @@ describe('PaginaCobros: vistas y submenú', function () {
 
     it.each([
       ['sin ningún permiso de cobros', EMPACADOR],
-      ['con solo cuadres.registrar', SOLO_CUADRES],
       ['con solo pagos.resolver_anulados', SOLO_EXCEPCIONES],
     ] as const)(
       '%s, la entrada termina en /sin-permiso sin consultar ni mostrar enlaces',
@@ -199,7 +191,7 @@ describe('PaginaCobros: vistas y submenú', function () {
       expect(await screen.findByText('No hay transferencias pendientes')).toBeInTheDocument();
     });
 
-    it.each([['/cobros/historial', SOLO_CUADRES]])(
+    it.each([['/cobros/historial', SOLO_EXCEPCIONES]])(
       'entrar directo a %s sin su permiso termina en /sin-permiso',
       async function (ruta, usuario) {
         const enrutador = renderizarComo(usuario, ruta);

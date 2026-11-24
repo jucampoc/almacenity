@@ -405,7 +405,7 @@ describe('ExcepcionesService.ejecutarAccion', function () {
       );
     });
 
-    it('rechaza a un receptor inactivo, sin permiso o con solo cuadres.registrar, y acepta uno con pagos.resolver_anulados concedido', async function () {
+    it('rechaza a un receptor inactivo, sin permiso o con solo la concesión retirada cuadres.registrar, y acepta uno con pagos.resolver_anulados concedido', async function () {
       repositorio.buscarUsuario.mockResolvedValueOnce(usuario(2, 'encargada', [], false));
       await expect(servicio.ejecutarAccion(7, entrega(), 2)).rejects.toEqual(
         new ConflictException(MENSAJE_PERSONA_INVALIDA),

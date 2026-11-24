@@ -79,9 +79,8 @@ describe('seccionesVisibles con los permisos por defecto', function () {
     expect(rutas(perfil('empacador', permisos))).toContain('/cobros');
   });
 
-  it('sin permisos de cobros ni transferencias no se ve Cobros, aunque tenga cuadres.registrar o pagos.resolver_anulados', function () {
+  it('sin permisos de cobros ni transferencias no se ve Cobros, aunque tenga pagos.resolver_anulados', function () {
     expect(rutas(perfil('empacador'))).not.toContain('/cobros');
-    expect(rutas(perfil('empacador', ['cuadres.registrar']))).not.toContain('/cobros');
     expect(rutas(perfil('empacador', ['pagos.resolver_anulados']))).not.toContain('/cobros');
     expect(rutas(perfil('cliente'))).not.toContain('/cobros');
   });
