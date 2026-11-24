@@ -498,7 +498,7 @@ Decisiones:
 - **Claves de idempotencia.** Siguen con bloqueo global, porque su unicidad es global y dos empresas que usaran la misma clave chocarían en el mismo índice. El aislamiento del reintento no depende del bloqueo: la comparación con la fila existente incluye a quien hace la acción (`creado_por`, `recibido_por` o `registrado_por`), que es siempre un usuario de una sola empresa (D1a). Una misma clave usada desde otra empresa responde 409, sin datos de la fila existente.
 - **Último dueño activo.** Se coordina por empresa: bajas simultáneas de los dueños de una empresa se serializan, y una empresa no espera a otra. Cuenta solo los dueños activos de la empresa del usuario afectado. Esta fase adelanta así ese punto de la 9e. El resto de la gestión de usuarios, como las búsquedas por `id`, sigue global hasta la 9e.
 - **Orden de bloqueos al cambiar rol o estado.** Primero el de dueños de la empresa, después la fila del usuario y, si el usuario es desarrollador, el global de desarrolladores. Nadie toma el bloqueo de una empresa mientras tiene el global, así que no hay ciclos de espera.
-- **Pagos de otras empresas.** Mientras la escritura de pagos no lleve la empresa (fase 9c), un pago registrado por la API para una factura de otra empresa falla por la llave compuesta de la fase 6. La prueba de idempotencia registra el pago en la empresa 1 y usa la misma clave desde B.
+- **Pagos de otras empresas.** Mientras la escritura de pagos no lleve la empresa (fase 9c), un pago registrado por la API para una factura de otra empresa falla por la llave compuesta de la fase 6. La prueba de idempotencia registra el pago en la empresa 1 y usa la misma clave desde B. (Resuelto en la fase 9c: el pago guarda la empresa del contexto.)
 - **Pruebas** (`apps/api/test/bloqueos-empresa.e2e-spec.ts`, solo en la base `_e2e`, con la semilla de dos empresas):
   - Dos bajas simultáneas de los dos dueños de B: una responde 200, la otra 400 con «Debe quedar al menos un dueño activo», y queda un dueño activo.
   - El único dueño de B no se puede desactivar, aunque A tenga dueños activos.
@@ -669,6 +669,29 @@ Implementación de la fase 9b (ventas, empaque, entregas y devoluciones):
   - La búsqueda del usuario que registra un pedido o una acción no se toca: viene del token validado, cuyo usuario es de la empresa del contexto (fase 4).
 - **Ajuste de compatibilidad.** `excepciones-pago.e2e-spec.ts` llama a `FacturasRepository.abrirExcepciones` fuera de una petición. Ahora lo hace dentro del contexto de la empresa 1 (`ejecutarConContexto` y `fijarSesionEnContexto`).
 - **Resultados:** e2e en modo estricto, 78 suites y 1847 pruebas en verde; unitarias de la api, 77 suites y 1109 pruebas en verde; build, lint, formato y tipos sin errores.
+
+Implementación de la fase 9c (finanzas, cobros y excepciones):
+
+- **Repositorios con empresa.** `finanzas.repository` y `excepciones.repository` toman la empresa del contexto validado con `empresaExigida()`. Nunca la toman de la solicitud.
+  - Lecturas por id y por número, listados, conteos, agregaciones (`groupBy`, `aggregate`) y actualizaciones filtran por `empresa_id`: facturas por cobrar y completadas, historial de cobros, búsqueda de clientes, pagos pendientes, estado de cuotas, factura de un pago, confirmación, saldo, detalle de excepción, usuario elegible y actualización de la excepción.
+  - Los bloqueos `FOR UPDATE` también: factura por id, pago por id, excepción y factura cobrable por número.
+  - La consulta raw de antigüedad promedio y la búsqueda de clientes por nombre o teléfono filtran en el `WHERE` y en las uniones.
+  - Pagos, eventos y reembolsos guardan la empresa explícitamente. Así se corrige el caso de la fase 8: un pago registrado por un distribuidor de otra empresa en su propia factura ya no falla con 500, sino que queda en su empresa.
+- **Claves de idempotencia.** `buscarPagoPorClave` y `buscarEventoPorClave`, con sus bloqueos, siguen globales como decidió la fase 8. El aislamiento lo da la comparación con `recibido_por` y `registrado_por`.
+- **Respuestas con datos de otra empresa.**
+  - Una factura de otra empresa responde 404 al consultar su cobro y al registrar un pago, igual que una inexistente. También un pago de otra empresa al confirmarlo y una excepción de otra empresa al consultarla o aplicarle una acción.
+  - Un usuario de otra empresa como receptor de una entrega a bodega responde igual que un usuario inexistente.
+- **Pruebas.**
+  - `apps/api/test/aislamiento-finanzas.e2e-spec.ts` tiene un caso para cada una de las 8 rutas de finanzas y excepciones, que el inventario de rutas ya no marca como pendientes de 9c.
+  - Con la encargada y el distribuidor de A usa facturas, pagos, transferencias y excepciones de B, con números que no existen en A, y un receptor de B en el cuerpo de una acción.
+  - Comprueba que no aparecen datos de B y que sus filas de finanzas no cambian (huella de 8 tablas tras cada caso).
+  - Una prueba aparte confirma que el distribuidor de B registra el pago de su factura con respuesta 201 y `empresa_id` de B.
+  - Sin los cambios de los repositorios, 7 de sus 10 pruebas fallan.
+  - `limpiarEmpresaB` borra también las excepciones de B con `borrarExcepcionesDeFacturas`. Esa función desactiva los triggers de inmutabilidad solo dentro de su transacción de prueba, para borrar únicamente las filas de esas facturas en vez de vaciar las tablas.
+- **Límites de la fase 9c.**
+  - Los reportes agregados (cartera, ventas, productos, utilidad) siguen pendientes de la fase 9d.
+  - Los permisos y la búsqueda de usuarios para elegir custodios en la interfaz siguen en la fase 9e.
+- **Resultados:** e2e en modo estricto, 79 suites y 1857 pruebas en verde; unitarias de la api, 77 suites y 1109 pruebas en verde; build, lint, formato y tipos sin errores.
 - **Pruebas a nivel de base** tras activar RLS: con `almacenity_app` y contexto de A, un `SELECT` directo sobre cada tabla de empresa no devuelve filas de B; sin contexto, devuelve cero filas.
 
 ## 13. Fases
@@ -692,7 +715,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 8 | Bloqueos asesores con la empresa en la clave (inventario en la sección 8). Adelanta de 9e el conteo del último dueño activo por empresa | 5 | `refactor(api): scope advisory locks by company` |
 | 9a | Inventario: consultas y raw con empresa; casos de aislamiento (implementada, sección 12) | 5, 6, 6d | `refactor(inventory): scope data access by company` |
 | 9b | Ventas, empaque, entregas y devoluciones (implementada, sección 12) | 5, 6d, 7 | `refactor(sales): scope data access by company` |
-| 9c | Finanzas, cobros y excepciones | 5, 6d, 7 | `refactor(finance): scope data access by company` |
+| 9c | Finanzas, cobros y excepciones (implementada, sección 12) | 5, 6d, 7 | `refactor(finance): scope data access by company` |
 | 9d | Reportes | 9c | `refactor(reports): scope reports by company` |
 | 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa; alta de usuarios y contraseñas según D1; los permisos y su historial se escriben con la empresa del usuario | 2b, 5, 6c, 8, D1 | `refactor(auth): scope users and permissions by company` |
 | 9f | Push, tiempo real y límites de peticiones; las suscripciones se guardan con la empresa del usuario | 4, 6c | `refactor(api): scope notifications and events by company` |

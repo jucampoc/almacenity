@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { hash } from 'bcryptjs';
 import type { Rol } from '@almacenity/tipos';
-import type { PrismaService } from './../../src/prisma/prisma.service';
+import type { PrismaService, Transaccion } from './../../src/prisma/prisma.service';
 import { siguienteNumero } from './../../src/ventas/numeracion';
 
 export const EMPRESA_B = { nombre: 'Empresa de aislamiento B', identificador: 'aislamiento-b' };
@@ -60,6 +60,33 @@ function telefonoB(indice: number): string {
   return `${PREFIJO_TELEFONO_B}${String(indice).padStart(3, '0')}`;
 }
 
+const TRIGGERS_INMUTABLES = [
+  ['excepciones_pago_eventos', 'excepciones_pago_eventos_inmutables'],
+  ['reembolsos_pago', 'reembolsos_pago_inmutables'],
+];
+
+export async function borrarExcepcionesDeFacturas(
+  tx: Transaccion,
+  facturaIds: number[],
+): Promise<void> {
+  if (facturaIds.length === 0) {
+    return;
+  }
+  for (const [tabla, trigger] of TRIGGERS_INMUTABLES) {
+    await tx.$executeRawUnsafe(`ALTER TABLE "${tabla}" DISABLE TRIGGER "${trigger}"`);
+  }
+  await tx.$executeRaw`
+    DELETE FROM reembolsos_pago
+    WHERE excepcion_id IN (SELECT id FROM excepciones_pago WHERE factura_id = ANY(${facturaIds}))`;
+  await tx.$executeRaw`
+    DELETE FROM excepciones_pago_eventos
+    WHERE excepcion_id IN (SELECT id FROM excepciones_pago WHERE factura_id = ANY(${facturaIds}))`;
+  await tx.$executeRaw`DELETE FROM excepciones_pago WHERE factura_id = ANY(${facturaIds})`;
+  for (const [tabla, trigger] of TRIGGERS_INMUTABLES) {
+    await tx.$executeRawUnsafe(`ALTER TABLE "${tabla}" ENABLE TRIGGER "${trigger}"`);
+  }
+}
+
 export async function limpiarEmpresaB(prisma: PrismaService): Promise<void> {
   const empresa = await prisma.empresa.findUnique({
     where: { identificador: EMPRESA_B.identificador },
@@ -72,6 +99,13 @@ export async function limpiarEmpresaB(prisma: PrismaService): Promise<void> {
   }
   const empresaId = empresa.id;
   await prisma.$transaction(async function (tx) {
+    const facturas = await tx.factura.findMany({ where: { empresaId }, select: { id: true } });
+    await borrarExcepcionesDeFacturas(
+      tx,
+      facturas.map(function (factura) {
+        return factura.id;
+      }),
+    );
     await tx.devolucionFoto.deleteMany({ where: { empresaId } });
     await tx.devolucion.deleteMany({ where: { empresaId } });
     await tx.pago.deleteMany({ where: { empresaId } });

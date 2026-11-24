@@ -251,7 +251,9 @@ export class FinanzasRepository {
   async listarFacturasPorCobrar(
     consulta: ConsultaFacturasPorCobrar,
   ): Promise<ResultadoFacturasPorCobrar> {
+    const empresaId = empresaExigida();
     const where: Prisma.FacturaWhereInput = {
+      empresaId,
       estado: { not: EstadoFactura.anulada },
       saldo: { gt: 0 },
       pedido: {
@@ -275,6 +277,7 @@ export class FinanzasRepository {
             : await tx.pago.groupBy({
                 by: ['facturaId', 'confirmado'],
                 where: {
+                  empresaId,
                   facturaId: {
                     in: facturas.map(function (factura) {
                       return factura.id;
@@ -292,8 +295,9 @@ export class FinanzasRepository {
         SELECT avg(${consulta.fechaCorte}::date - (f.fecha AT TIME ZONE ${ZONA_HORARIA})::date)
                  AS promedio
         FROM facturas f
-        JOIN pedidos p ON p.id = f.pedido_id
-        WHERE f.estado <> 'anulada'
+        JOIN pedidos p ON p.empresa_id = f.empresa_id AND p.id = f.pedido_id
+        WHERE f.empresa_id = ${empresaId}
+          AND f.estado <> 'anulada'
           AND f.saldo > 0
           AND p.estado = 'entregado'
           AND (${consulta.distribuidorId}::int IS NULL
@@ -329,7 +333,9 @@ export class FinanzasRepository {
   listarFacturasCompletadas(
     consulta: ConsultaFacturasCompletadas,
   ): Promise<ResultadoFacturasCompletadas> {
+    const empresaId = empresaExigida();
     const where: Prisma.FacturaWhereInput = {
+      empresaId,
       estado: EstadoFactura.pagada,
       saldo: 0,
       pedido: {
@@ -354,6 +360,7 @@ export class FinanzasRepository {
             : await tx.pago.groupBy({
                 by: ['facturaId'],
                 where: {
+                  empresaId,
                   confirmado: true,
                   facturaId: {
                     in: facturas.map(function (factura) {
@@ -365,7 +372,7 @@ export class FinanzasRepository {
               });
         const total = await tx.factura.count({ where });
         const abonado = await tx.pago.aggregate({
-          where: { confirmado: true, factura: where },
+          where: { empresaId, confirmado: true, factura: where },
           _sum: { monto: true },
         });
         const filas = facturas.map(function (factura) {
@@ -386,6 +393,7 @@ export class FinanzasRepository {
 
   listarHistorialCobros(consulta: ConsultaHistorialCobros): Promise<[FilaPagoHistorial[], number]> {
     const where: Prisma.PagoWhereInput = {
+      empresaId: empresaExigida(),
       ...(consulta.medio === null ? {} : { medio: consulta.medio }),
       ...(consulta.estado === null ? {} : CONDICION_ESTADO_PAGO[consulta.estado]),
       factura: {
@@ -416,15 +424,19 @@ export class FinanzasRepository {
   }
 
   async buscarClientesIds(busqueda: BusquedaClientes): Promise<number[]> {
+    const empresaId = empresaExigida();
     const filas = await this.prisma.enEmpresa(function (tx) {
       return tx.$queryRaw<{ id: number }[]>`
       SELECT c.id
       FROM clientes c
-      WHERE strpos(lower(c.nombre), lower(${busqueda.texto}::text)) > 0
-         OR (
-           ${busqueda.digitos}::text IS NOT NULL
-           AND strpos(regexp_replace(c.telefono, '[^0-9]', '', 'g'), ${busqueda.digitos}::text) > 0
-         )`;
+      WHERE c.empresa_id = ${empresaId}
+        AND (
+          strpos(lower(c.nombre), lower(${busqueda.texto}::text)) > 0
+          OR (
+            ${busqueda.digitos}::text IS NOT NULL
+            AND strpos(regexp_replace(c.telefono, '[^0-9]', '', 'g'), ${busqueda.digitos}::text) > 0
+          )
+        )`;
     });
     return filas.map(function (fila) {
       return fila.id;
@@ -443,7 +455,7 @@ export class FinanzasRepository {
     const filas = await tx.$queryRaw<FacturaCobrableBloqueada[]>`
       SELECT f.id, f.estado::text AS estado, f.saldo
       FROM facturas f
-      JOIN pedidos p ON p.id = f.pedido_id
+      JOIN pedidos p ON p.empresa_id = f.empresa_id AND p.id = f.pedido_id
       WHERE f.empresa_id = ${empresaExigida()}
         AND f.numero = ${numero}
         AND f.estado <> 'anulada'
@@ -511,7 +523,7 @@ export class FinanzasRepository {
 
   async sumarPagosPendientes(tx: Transaccion, facturaId: number): Promise<Prisma.Decimal> {
     const resultado = await tx.pago.aggregate({
-      where: { facturaId, confirmado: false },
+      where: { empresaId: empresaExigida(), facturaId, confirmado: false },
       _sum: { monto: true },
     });
     return resultado._sum.monto ?? new Prisma.Decimal(0);
@@ -521,6 +533,7 @@ export class FinanzasRepository {
     return tx.pago.create({
       data: {
         ...datos,
+        empresaId: empresaExigida(),
         confirmado: confirmadoPorId !== null,
         confirmadoPorId,
         origen: Origen.persona,
@@ -531,7 +544,7 @@ export class FinanzasRepository {
 
   buscarEstadoCuotas(tx: Transaccion, facturaId: number): Promise<FilaEstadoCuotas> {
     return tx.factura.findUniqueOrThrow({
-      where: { id: facturaId },
+      where: { id: facturaId, empresaId: empresaExigida() },
       select: SELECCION_ESTADO_CUOTAS,
     });
   }
@@ -539,7 +552,7 @@ export class FinanzasRepository {
   buscarFacturaPorCobrar(id: number, tx?: Transaccion): Promise<FilaFacturaPorCobrar> {
     return this.prisma.conTransaccion(tx, async function (cliente) {
       return cliente.factura.findUniqueOrThrow({
-        where: { id },
+        where: { id, empresaId: empresaExigida() },
         select: SELECCION_FACTURA_POR_COBRAR,
       });
     });
@@ -547,7 +560,8 @@ export class FinanzasRepository {
 
   async buscarFacturaDePago(tx: Transaccion, pagoId: number): Promise<number | null> {
     const filas = await tx.$queryRaw<{ facturaId: number }[]>`
-      SELECT factura_id AS "facturaId" FROM pagos WHERE id = ${pagoId}`;
+      SELECT factura_id AS "facturaId" FROM pagos
+      WHERE empresa_id = ${empresaExigida()} AND id = ${pagoId}`;
     return filas[0]?.facturaId ?? null;
   }
 
@@ -555,7 +569,7 @@ export class FinanzasRepository {
     const filas = await tx.$queryRaw<FacturaBloqueada[]>`
       SELECT id, numero, estado::text AS estado, saldo
       FROM facturas
-      WHERE id = ${facturaId}
+      WHERE empresa_id = ${empresaExigida()} AND id = ${facturaId}
       FOR UPDATE`;
     const fila = filas[0];
     return { ...fila, saldo: new Prisma.Decimal(fila.saldo) };
@@ -565,14 +579,17 @@ export class FinanzasRepository {
     const filas = await tx.$queryRaw<PagoBloqueado[]>`
       SELECT id, factura_id AS "facturaId", medio::text AS medio, monto, confirmado
       FROM pagos
-      WHERE id = ${pagoId}
+      WHERE empresa_id = ${empresaExigida()} AND id = ${pagoId}
       FOR UPDATE`;
     const fila = filas[0];
     return { ...fila, monto: new Prisma.Decimal(fila.monto) };
   }
 
   async confirmarPago(tx: Transaccion, pagoId: number, confirmadoPorId: number): Promise<void> {
-    await tx.pago.update({ where: { id: pagoId }, data: { confirmado: true, confirmadoPorId } });
+    await tx.pago.update({
+      where: { id: pagoId, empresaId: empresaExigida() },
+      data: { confirmado: true, confirmadoPorId },
+    });
   }
 
   async actualizarSaldo(
@@ -581,6 +598,9 @@ export class FinanzasRepository {
     saldo: Prisma.Decimal,
     estado: EstadoFactura,
   ): Promise<void> {
-    await tx.factura.update({ where: { id: facturaId }, data: { saldo, estado } });
+    await tx.factura.update({
+      where: { id: facturaId, empresaId: empresaExigida() },
+      data: { saldo, estado },
+    });
   }
 }

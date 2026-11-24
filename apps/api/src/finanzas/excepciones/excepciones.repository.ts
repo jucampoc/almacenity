@@ -9,6 +9,7 @@ import type {
 } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
+import { empresaExigida } from '../../comun/contexto/contexto-peticion';
 
 const PERSONA = { select: { id: true, nombre: true } } as const;
 
@@ -151,7 +152,7 @@ export class ExcepcionesRepository {
   buscarDetalle(id: number, tx?: Transaccion): Promise<FilaDetalleExcepcion | null> {
     return this.prisma.conTransaccion(tx, async function (cliente) {
       return cliente.excepcionPago.findUnique({
-        where: { id },
+        where: { id, empresaId: empresaExigida() },
         select: SELECCION_DETALLE_EXCEPCION,
       });
     });
@@ -176,13 +177,15 @@ export class ExcepcionesRepository {
 
   async bloquearExcepcion(tx: Transaccion, id: number): Promise<boolean> {
     const filas = await tx.$queryRaw<{ id: number }[]>`
-      SELECT id FROM excepciones_pago WHERE id = ${id} FOR UPDATE`;
+      SELECT id FROM excepciones_pago
+      WHERE empresa_id = ${empresaExigida()} AND id = ${id}
+      FOR UPDATE`;
     return filas.length > 0;
   }
 
   buscarUsuario(tx: Transaccion, id: number): Promise<UsuarioElegible | null> {
     return tx.usuario.findUnique({
-      where: { id },
+      where: { id, empresaId: empresaExigida() },
       select: {
         id: true,
         rol: true,
@@ -193,16 +196,19 @@ export class ExcepcionesRepository {
   }
 
   crearEvento(tx: Transaccion, datos: DatosEvento): Promise<{ id: number }> {
-    return tx.excepcionPagoEvento.create({ data: datos, select: { id: true } });
+    return tx.excepcionPagoEvento.create({
+      data: { ...datos, empresaId: empresaExigida() },
+      select: { id: true },
+    });
   }
 
   async crearReembolso(tx: Transaccion, datos: DatosReembolso): Promise<void> {
-    await tx.reembolsoPago.create({ data: datos });
+    await tx.reembolsoPago.create({ data: { ...datos, empresaId: empresaExigida() } });
   }
 
   async actualizarExcepcion(tx: Transaccion, id: number, cambio: CambioExcepcion): Promise<void> {
     await tx.excepcionPago.update({
-      where: { id },
+      where: { id, empresaId: empresaExigida() },
       data: {
         custodia: cambio.custodia,
         custodioId: cambio.custodioId,
