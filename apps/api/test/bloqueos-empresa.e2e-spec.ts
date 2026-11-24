@@ -9,6 +9,7 @@ import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { MENSAJE_CLAVE_PAGO_REUTILIZADA } from './../src/finanzas/finanzas.service';
+import { MENSAJE_CLAVE_AJENA } from './../src/ventas/ventas.service';
 import { numeroFacturaNueva, numeroPedidoNuevo } from './numeracion-prueba';
 import {
   CONTRASENA_EMPRESA_B,
@@ -242,6 +243,56 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
       });
 
       expect((await pendiente)?.status).toBe(200);
+    });
+  });
+
+  describe('claves de idempotencia de pedidos', function () {
+    it('la clave de un pedido de A reutilizada por B responde 409 sin datos de A ni pedido nuevo en B', async function () {
+      const clave = randomUUID();
+      const encargadaA = await prisma.usuario.findUniqueOrThrow({
+        where: { telefono: '3000000001' },
+      });
+      const clienteA = await prisma.cliente.findFirstOrThrow({
+        where: { empresaId: EMPRESA_INICIAL_ID, activo: true },
+        orderBy: { id: 'asc' },
+      });
+      const pedidoA = await prisma.pedido.create({
+        data: {
+          numero: await numeroPedidoNuevo(prisma),
+          clienteId: clienteA.id,
+          creadoPorId: encargadaA.id,
+          total: 0,
+          claveIdempotencia: clave,
+        },
+      });
+      try {
+        const tokenEncargadaB = await entrar(
+          semilla.usuarios.encargada.telefono,
+          CONTRASENA_EMPRESA_B,
+        );
+        const pedidosB = await prisma.pedido.count({ where: { empresaId: semilla.empresaId } });
+
+        const respuesta = await request(app.getHttpServer())
+          .post('/api/ventas/pedidos/por-cliente')
+          .set('Authorization', `Bearer ${tokenEncargadaB}`)
+          .send({
+            clienteId: semilla.clienteId,
+            lineas: [{ varianteId: semilla.varianteId, cantidad: 1, precioEsperado: 10000 }],
+            claveIdempotencia: clave,
+          });
+
+        expect(respuesta.status).toBe(409);
+        expect(respuesta.body).toEqual({
+          statusCode: 409,
+          message: MENSAJE_CLAVE_AJENA,
+          error: 'Conflict',
+        });
+        expect(await prisma.pedido.count({ where: { empresaId: semilla.empresaId } })).toBe(
+          pedidosB,
+        );
+      } finally {
+        await prisma.pedido.delete({ where: { id: pedidoA.id } });
+      }
     });
   });
 

@@ -375,6 +375,27 @@ describe('ExcepcionesService.ejecutarAccion', function () {
     expect(repositorio.buscarDetalle).toHaveBeenLastCalledWith(7, undefined);
   });
 
+  it('si la clave choca con un evento que la empresa no ve, responde 409 sin datos del evento ajeno', async function () {
+    const choque = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+      code: 'P2002',
+      clientVersion: '7.10.0',
+      meta: {
+        driverAdapterError: {
+          cause: {
+            table: 'excepciones_pago_eventos',
+            constraint: { index: 'excepciones_pago_eventos_clave_idempotencia_key' },
+          },
+        },
+      },
+    });
+    repositorio.crearEvento.mockRejectedValue(choque);
+    repositorio.buscarEventoPorClave.mockResolvedValue(null);
+
+    await expect(servicio.ejecutarAccion(7, solicitud(), 2)).rejects.toThrow(
+      new ConflictException(MENSAJE_CLAVE_EXCEPCION_REUTILIZADA),
+    );
+  });
+
   describe('entregar a la bodega', function () {
     function entrega(cambios: Partial<SolicitudAccionExcepcionPago> = {}) {
       return solicitud({

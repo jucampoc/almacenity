@@ -51,7 +51,7 @@ describe('SeguridadService.registrarCliente', function () {
   const repositorio = {
     buscarUsuarioPorTelefonoSinEmpresa: jest.fn(),
     buscarUsuarioPorCorreoSinEmpresa: jest.fn(),
-    enTransaccionSinEmpresa: jest.fn(),
+    enTransaccionDeRegistroPublico: jest.fn(),
     crearUsuarioEnTransaccion: jest.fn(),
     bloquearClienteSinUsuario: jest.fn(),
     enlazarCliente: jest.fn(),
@@ -73,8 +73,7 @@ describe('SeguridadService.registrarCliente', function () {
     jwt.signAsync.mockResolvedValue('token.firmado');
     repositorio.buscarUsuarioPorTelefonoSinEmpresa.mockResolvedValue(null);
     repositorio.buscarUsuarioPorCorreoSinEmpresa.mockResolvedValue(null);
-    repositorio.enTransaccionSinEmpresa.mockImplementation(function (
-      _motivo: string,
+    repositorio.enTransaccionDeRegistroPublico.mockImplementation(function (
       operacion: (tx: unknown) => Promise<unknown>,
     ) {
       return operacion(TRANSACCION);
@@ -164,7 +163,7 @@ describe('SeguridadService.registrarCliente', function () {
     await expect(servicio.registrarCliente(solicitud)).rejects.toThrow(
       new ConflictException('Este teléfono ya tiene una cuenta. Inicia sesión.'),
     );
-    expect(repositorio.enTransaccionSinEmpresa).not.toHaveBeenCalled();
+    expect(repositorio.enTransaccionDeRegistroPublico).not.toHaveBeenCalled();
   });
 
   it('responde 409 si el correo ya está registrado', async function () {
@@ -173,7 +172,7 @@ describe('SeguridadService.registrarCliente', function () {
     await expect(
       servicio.registrarCliente({ ...solicitud, correo: 'ana@correo.com' }),
     ).rejects.toThrow(new ConflictException('El correo ya está registrado'));
-    expect(repositorio.enTransaccionSinEmpresa).not.toHaveBeenCalled();
+    expect(repositorio.enTransaccionDeRegistroPublico).not.toHaveBeenCalled();
   });
 
   it.each([

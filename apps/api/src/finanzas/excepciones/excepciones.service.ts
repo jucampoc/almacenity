@@ -337,7 +337,7 @@ export class ExcepcionesService {
       }
       const existente = await repositorio.buscarEventoPorClave(solicitud.claveIdempotencia);
       if (!existente) {
-        throw error;
+        throw new ConflictException(MENSAJE_CLAVE_EXCEPCION_REUTILIZADA);
       }
       return resolverReintento(existente, esperado);
     }

@@ -30,13 +30,10 @@ const TABLAS_INVENTARIO = [
   'movimientos_inventario',
 ] as const;
 const TABLAS_SIN_RLS_AUN = [
-  'clientes',
-  'pedidos',
-  'pedido_detalles',
-  'facturas',
-  'pagos',
   'usuarios',
   'usuario_permisos',
+  'usuario_permisos_historial',
+  'suscripciones_push',
 ];
 const EXPRESION =
   "(empresa_id = (NULLIF(current_setting('app.empresa_id'::text, true), ''::text))::integer)";
@@ -188,7 +185,7 @@ describe('Row Level Security en las tablas de inventario (e2e)', function () {
     await app.close();
   });
 
-  it('las 8 tablas de inventario tienen RLS activo y forzado, con una política USING y WITH CHECK por empresa', async function () {
+  it('las 8 tablas de inventario tienen RLS activo y forzado, con una política USING y WITH CHECK por empresa, y las de usuarios siguen sin RLS', async function () {
     const prisma = clientePropietario();
     const estado = await prisma.$queryRawUnsafe<
       { tabla: string; activo: boolean; forzado: boolean }[]
@@ -209,7 +206,9 @@ describe('Row Level Security en las tablas de inventario (e2e)', function () {
     >(
       `SELECT tablename AS "tabla", policyname AS "nombre", cmd AS "comando", roles::text[] AS "roles",
               qual AS "usando", with_check AS "chequeo"
-       FROM pg_policies WHERE schemaname = 'public' ORDER BY tablename COLLATE "C"`,
+       FROM pg_policies WHERE schemaname = 'public' AND tablename = ANY ($1::text[])
+       ORDER BY tablename COLLATE "C"`,
+      [...TABLAS_INVENTARIO],
     );
 
     const protegidas = new Set<string>(TABLAS_INVENTARIO);

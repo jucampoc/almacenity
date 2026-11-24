@@ -336,6 +336,43 @@ CREATE POLICY pedidos_empresa ON pedidos
   - RLS sigue sin proteger frente a SQL arbitrario con las credenciales de la API (7.0).
 - **Resultados:** Prisma validate, build, lint, formato y tipos sin errores; unitarias de la api, 78 suites y 1116 pruebas en verde; e2e en modo estricto con el rol de la api y RLS activo, 83 suites y 1926 pruebas en verde.
 
+**Implementación de la fase 11b** (migración `20261206120000_rls_ventas_finanzas`, posterior a `20261205120000_rls_inventario`):
+
+- **Tablas protegidas.** Las 12 tablas de ventas y finanzas tienen `ENABLE` y `FORCE ROW LEVEL SECURITY` y la política `<tabla>_empresa`, igual a la de 11a: todos los comandos y roles, con `USING` y `WITH CHECK` sobre `empresa_id = NULLIF(current_setting('app.empresa_id', true), '')::int`.
+  - Las tablas son `clientes`, `pedidos`, `pedido_detalles`, `facturas`, `factura_cuotas`, `pagos`, `cuadres_efectivo`, `excepciones_pago`, `excepciones_pago_eventos`, `reembolsos_pago`, `devoluciones` y `devolucion_fotos`.
+  - Con las 8 de 11a quedan protegidas las 20 tablas de negocio de 4.1.
+  - Las 4 tablas de relación con usuarios (`usuarios`, `usuario_permisos`, `usuario_permisos_historial` y `suscripciones_push`) siguen sin RLS hasta la fase 11c.
+- **Rol de la api y rol de migraciones.** El rol de la api queda sujeto a las políticas. El rol de migraciones conserva `BYPASSRLS`.
+- **Registro público.**
+  - Antes escribía y enlazaba el cliente sin contexto (`enTransaccionFueraDeEmpresa`) y con RLS en `clientes` habría fallado. Por decisión del dueño usa el mismo mecanismo temporal del catálogo: `SeguridadRepository.enTransaccionDeRegistroPublico` llama a `PrismaService.enEmpresaPublica` con el motivo existente `ruta-publica-hasta-fase-13` y la empresa inicial.
+  - No se agregaron motivos, y el cliente no elige la empresa.
+  - Las búsquedas previas de teléfono y correo leen solo `usuarios`, que no tiene RLS.
+- **Claves de idempotencia con RLS.**
+  - Las búsquedas de pedido, pago y evento por clave siguen sin filtrar por empresa en el código (fase 8). Con RLS, una clave usada por otra empresa ya no es visible, pero el índice único global sigue rechazando el duplicado.
+  - Antes eso terminaba en 500. Ahora `VentasService`, `FinanzasService` y `ExcepcionesService` responden 409 con su mensaje de clave reutilizada cuando el duplicado no es visible para la empresa del contexto, sin revelar el registro ajeno.
+  - Lo cubren `bloqueos-empresa.e2e-spec.ts` (pago y pedido de A con la clave reutilizada desde B) y una prueba unitaria de excepciones.
+- **Triggers.** Corren con el rol y el contexto de la sentencia que los dispara.
+  - `facturas_anulacion_definitiva` no consulta otras tablas y sigue rechazando que se reactive una factura anulada. Una factura de otra empresa no es visible, así que su `UPDATE` afecta cero filas.
+  - `excepciones_pago_validar_factura` busca la factura con la política activa: solo ve las de la empresa del contexto. Una excepción sobre una factura invisible, de otra empresa o sin contexto, se rechaza con `excepciones_pago_factura_no_anulada` antes de llegar a `WITH CHECK`, así que el control queda más estricto, no más débil.
+  - `historial_pagos_inmutable` (eventos y reembolsos) solo se dispara sobre filas visibles. Los eventos y reembolsos propios siguen sin poder modificarse ni borrarse; los de otra empresa no se ven y su `UPDATE` o `DELETE` afecta cero filas.
+  - Las comprobaciones de llaves foráneas no pasan por RLS (7.5), así que las llaves compuestas de las fases 6 y 6d siguen validando contra la tabla completa.
+- **Pruebas.**
+  - `apps/api/test/rls-ventas-finanzas.e2e-spec.ts` (52 pruebas, rol de la api, semilla de dos empresas, cadenas completas de A y de B creadas con la conexión propietaria) comprueba el estado de RLS y las políticas exactas, y que las 4 tablas de usuarios siguen sin RLS.
+  - Para cada una de las 12 tablas comprueba:
+    - con contexto A ve sus filas y ninguna de B;
+    - no actualiza ni borra filas de B;
+    - modifica las propias, salvo eventos y reembolsos, que el trigger mantiene inmutables;
+    - insertar con `empresa_id` de B se rechaza con `42501` (en `excepciones_pago`, con una factura anulada visible para que el trigger no responda antes);
+    - mover una fila propia a B se rechaza, por `WITH CHECK` o por el trigger de inmutabilidad;
+    - sin contexto ve cero filas y no puede insertar (en `excepciones_pago` responde antes el trigger de validación de factura).
+  - También comprueba el trigger de anulación definitiva, y el `COMMIT` y `ROLLBACK` con reutilización de la conexión.
+  - `rls-inventario.e2e-spec.ts` se ajustó: ahora exige que solo las tablas de usuarios sigan sin RLS.
+  - `limpiarEmpresaB` borra también los cuadres de B.
+- **Límites.**
+  - Las tablas de relación con usuarios se protegen en la fase 11c.
+  - El catálogo y el registro públicos usan la empresa inicial hasta la fase 13.
+- **Resultados:** Prisma validate, build, lint, formato y tipos sin errores; unitarias de la api, 78 suites y 1117 pruebas en verde; e2e en modo estricto con el rol de la api y RLS en las 20 tablas de negocio, 84 suites y 1979 pruebas en verde.
+
 ### 7.2 Roles de base
 
 | Rol | Uso | Propiedades |
@@ -854,7 +891,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa; alta de usuarios y contraseñas según D1; los permisos y su historial se escriben con la empresa del usuario | 2b, 5, 6c, 8, D1 | `refactor(auth): scope users and permissions by company` |
 | 9f | Push, tiempo real y límites de peticiones; las suscripciones se guardan con la empresa del usuario (implementada, sección 12) | 4, 6c | `refactor(api): scope notifications and events by company` |
 | 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma (implementada, sección 7.2) | 5 | `chore(db): separate migration and application roles` |
-| 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9. 11a (inventario) implementada, sección 7.1 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
+| 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9. 11a (inventario) y 11b (ventas y finanzas) implementadas, sección 7.1 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
 | 11c | RLS con `FORCE` en las 4 tablas de relación | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con guard | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web): catálogo, configuración, registro e inicio de sesión | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |

@@ -215,7 +215,7 @@ export class SeguridadService {
     };
     const repositorio = this.repositorio;
     const usuario = await convertirConflicto(
-      repositorio.enTransaccionSinEmpresa(MOTIVO_REGISTRO_PUBLICO, async function (tx) {
+      repositorio.enTransaccionDeRegistroPublico(async function (tx) {
         const creado = await repositorio.crearUsuarioEnTransaccion(tx, datos);
         const existente = await repositorio.bloquearClienteSinUsuario(
           tx,

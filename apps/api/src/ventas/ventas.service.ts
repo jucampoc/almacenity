@@ -436,7 +436,7 @@ export class VentasService {
       }
       const existente = await this.repositorio.buscarPedidoPorClave(solicitud.claveIdempotencia);
       if (!existente) {
-        throw error;
+        throw new ConflictException(MENSAJE_CLAVE_AJENA);
       }
       return resolverExistente(existente, autor.creadoPorId);
     }

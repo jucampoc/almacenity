@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { AjustePermisoUsuario, FiltroUsuarios } from '@almacenity/tipos';
 import { Prisma, Rol, Usuario } from '../generated/prisma/client';
-import { PrismaService, type MotivoSinEmpresa } from '../prisma/prisma.service';
+import { EMPRESA_INICIAL_ID } from '../comun/contexto/contexto-peticion';
+import {
+  MOTIVO_RUTA_PUBLICA,
+  PrismaService,
+  type MotivoSinEmpresa,
+} from '../prisma/prisma.service';
 
 export interface DatosNuevoUsuario {
   nombre: string;
@@ -199,11 +204,8 @@ export class SeguridadRepository {
     return this.prisma.enEmpresa(operacion);
   }
 
-  enTransaccionSinEmpresa<T>(
-    motivo: MotivoSinEmpresa,
-    operacion: (tx: Transaccion) => Promise<T>,
-  ): Promise<T> {
-    return this.prisma.enTransaccionFueraDeEmpresa(motivo, operacion);
+  enTransaccionDeRegistroPublico<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
+    return this.prisma.enEmpresaPublica(MOTIVO_RUTA_PUBLICA, EMPRESA_INICIAL_ID, operacion);
   }
 
   crearUsuarioEnTransaccion(tx: Transaccion, datos: DatosNuevoUsuario): Promise<Usuario> {

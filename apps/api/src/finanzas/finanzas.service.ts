@@ -453,7 +453,7 @@ export class FinanzasService {
       }
       const existente = await repositorio.buscarPagoPorClave(solicitud.claveIdempotencia);
       if (!existente) {
-        throw error;
+        throw new ConflictException(MENSAJE_CLAVE_PAGO_REUTILIZADA);
       }
       return resolverReintento(existente, numero, solicitud, usuarioId, undefined, repositorio);
     }
