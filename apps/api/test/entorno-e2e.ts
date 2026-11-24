@@ -39,6 +39,7 @@ if (existsSync(archivoEntorno)) {
 }
 
 process.env.ALMACENAMIENTO_DIRECTORIO ??= mkdtempSync(join(tmpdir(), 'almacenity-e2e-'));
+process.env.CONTEXTO_EMPRESA_ESTRICTO ??= 'true';
 
 for (const [variable, valor] of Object.entries(LIMITES_DE_PRUEBA)) {
   process.env[variable] ??= valor;

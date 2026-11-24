@@ -69,14 +69,14 @@ describe('SeguridadModule', function () {
 describe('SeguridadService.iniciarSesion', function () {
   let servicio: SeguridadService;
   const repositorioSimulado = {
-    buscarUsuarioPorTelefono: jest.fn(),
+    buscarUsuarioPorTelefonoSinEmpresa: jest.fn(),
     buscarUsuarioPorId: jest.fn(),
     buscarUsuarioVigente: jest.fn(),
   };
   const jwtSimulado = { signAsync: jest.fn() };
 
   beforeEach(async function () {
-    repositorioSimulado.buscarUsuarioPorTelefono.mockReset();
+    repositorioSimulado.buscarUsuarioPorTelefonoSinEmpresa.mockReset();
     repositorioSimulado.buscarUsuarioPorId.mockReset();
     repositorioSimulado.buscarUsuarioVigente.mockReset();
     jwtSimulado.signAsync.mockReset();
@@ -93,7 +93,7 @@ describe('SeguridadService.iniciarSesion', function () {
   });
 
   it('devuelve token y usuario sin contrasenaHash cuando las credenciales son correctas', async function () {
-    repositorioSimulado.buscarUsuarioPorTelefono.mockResolvedValue(crearUsuario(true));
+    repositorioSimulado.buscarUsuarioPorTelefonoSinEmpresa.mockResolvedValue(crearUsuario(true));
 
     const respuesta = await servicio.iniciarSesion({
       telefono: '3000000001',
@@ -112,7 +112,7 @@ describe('SeguridadService.iniciarSesion', function () {
   });
 
   it('rechaza un usuario inexistente', async function () {
-    repositorioSimulado.buscarUsuarioPorTelefono.mockResolvedValue(null);
+    repositorioSimulado.buscarUsuarioPorTelefonoSinEmpresa.mockResolvedValue(null);
 
     await expect(
       servicio.iniciarSesion({ telefono: '3999999999', contrasena: CONTRASENA }),
@@ -121,7 +121,7 @@ describe('SeguridadService.iniciarSesion', function () {
   });
 
   it('rechaza un usuario inactivo', async function () {
-    repositorioSimulado.buscarUsuarioPorTelefono.mockResolvedValue(crearUsuario(false));
+    repositorioSimulado.buscarUsuarioPorTelefonoSinEmpresa.mockResolvedValue(crearUsuario(false));
 
     await expect(
       servicio.iniciarSesion({ telefono: '3000000001', contrasena: CONTRASENA }),
@@ -130,7 +130,7 @@ describe('SeguridadService.iniciarSesion', function () {
   });
 
   it('rechaza una contraseña incorrecta', async function () {
-    repositorioSimulado.buscarUsuarioPorTelefono.mockResolvedValue(crearUsuario(true));
+    repositorioSimulado.buscarUsuarioPorTelefonoSinEmpresa.mockResolvedValue(crearUsuario(true));
 
     await expect(
       servicio.iniciarSesion({ telefono: '3000000001', contrasena: 'otra-clave' }),

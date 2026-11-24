@@ -13,7 +13,9 @@ export class AppService {
 
   async consultarSalud(): Promise<RespuestaSalud> {
     try {
-      await this.prisma.$queryRaw`SELECT 1`;
+      await this.prisma.fueraDeEmpresa('salud', function (cliente) {
+        return cliente.$queryRaw`SELECT 1`;
+      });
     } catch {
       throw new ServiceUnavailableException({ estado: 'error', baseDatos: 'desconectada' });
     }

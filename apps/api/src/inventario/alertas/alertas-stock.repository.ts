@@ -59,7 +59,8 @@ export class AlertasStockRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   listarAlertas(filtro: FiltroAlertas): Promise<FilaAlerta[]> {
-    return this.prisma.$queryRaw<FilaAlerta[]>`
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.$queryRaw<FilaAlerta[]>`
       SELECT
         v.id AS "varianteId",
         v.nombre AS "varianteNombre",
@@ -91,10 +92,12 @@ export class AlertasStockRepository {
       ) f ON true
       WHERE ${condicionesAlertas(filtro)}
     `;
+    });
   }
 
   async contarAlertas(): Promise<FilaResumenAlertas> {
-    const [fila] = await this.prisma.$queryRaw<FilaResumenAlertas[]>`
+    const [fila] = await this.prisma.enEmpresa(function (tx) {
+      return tx.$queryRaw<FilaResumenAlertas[]>`
       SELECT
         COUNT(*)::int AS total,
         (COUNT(*) FILTER (WHERE v.stock_actual - v.stock_reservado <= 0))::int AS agotadas
@@ -102,6 +105,7 @@ export class AlertasStockRepository {
       JOIN productos p ON p.id = v.producto_id
       WHERE ${condicionesAlertas({})}
     `;
+    });
     return fila;
   }
 }

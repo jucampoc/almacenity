@@ -148,25 +148,29 @@ export interface CambioExcepcion {
 export class ExcepcionesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  buscarDetalle(id: number, tx: Transaccion = this.prisma): Promise<FilaDetalleExcepcion | null> {
-    return tx.excepcionPago.findUnique({ where: { id }, select: SELECCION_DETALLE_EXCEPCION });
+  buscarDetalle(id: number, tx?: Transaccion): Promise<FilaDetalleExcepcion | null> {
+    return this.prisma.conTransaccion(tx, async function (cliente) {
+      return cliente.excepcionPago.findUnique({
+        where: { id },
+        select: SELECCION_DETALLE_EXCEPCION,
+      });
+    });
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(operacion);
+    return this.prisma.enEmpresa(operacion);
   }
 
   async bloquearClave(tx: Transaccion, clave: string): Promise<void> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${clave}, 3))`;
   }
 
-  buscarEventoPorClave(
-    clave: string,
-    tx: Transaccion = this.prisma,
-  ): Promise<EventoExistente | null> {
-    return tx.excepcionPagoEvento.findUnique({
-      where: { claveIdempotencia: clave },
-      select: SELECCION_EVENTO_EXISTENTE,
+  buscarEventoPorClave(clave: string, tx?: Transaccion): Promise<EventoExistente | null> {
+    return this.prisma.conTransaccion(tx, async function (cliente) {
+      return cliente.excepcionPagoEvento.findUnique({
+        where: { claveIdempotencia: clave },
+        select: SELECCION_EVENTO_EXISTENTE,
+      });
     });
   }
 

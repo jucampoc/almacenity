@@ -89,7 +89,7 @@ export class MovimientosRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(operacion, OPCIONES_TRANSACCION);
+    return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION);
   }
 
   bloquearVariantes(tx: Transaccion, ids: number[]): Promise<VarianteBloqueada[]> {
@@ -113,9 +113,11 @@ export class MovimientosRepository {
   }
 
   buscarProductoHistorial(id: number): Promise<ProductoHistorial | null> {
-    return this.prisma.producto.findUnique({
-      where: { id },
-      select: { id: true, manejaVariantes: true, variantes: { select: { id: true } } },
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.producto.findUnique({
+        where: { id },
+        select: { id: true, manejaVariantes: true, variantes: { select: { id: true } } },
+      });
     });
   }
 
@@ -135,11 +137,13 @@ export class MovimientosRepository {
         ],
       });
     }
-    return this.prisma.movimientoInventario.findMany({
-      where: { AND: condiciones },
-      include: INCLUSION_HISTORIAL,
-      orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
-      take: consulta.cantidad,
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.movimientoInventario.findMany({
+        where: { AND: condiciones },
+        include: INCLUSION_HISTORIAL,
+        orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
+        take: consulta.cantidad,
+      });
     });
   }
 }

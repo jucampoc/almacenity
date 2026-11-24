@@ -31,11 +31,12 @@ export class ClientesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(operacion, OPCIONES_TRANSACCION);
+    return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION);
   }
 
   listarActivos(consulta: ConsultaClientes): Promise<ClienteSeleccionado[]> {
-    return this.prisma.$queryRaw<ClienteSeleccionado[]>`
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.$queryRaw<ClienteSeleccionado[]>`
       SELECT c.id, c.nombre, c.telefono, c.direccion, c.usuario_id AS "usuarioId"
       FROM clientes c
       WHERE c.activo
@@ -47,13 +48,13 @@ export class ClientesRepository {
             AND strpos(regexp_replace(c.telefono, '[^0-9]', '', 'g'), ${consulta.digitos}::text) > 0
           )
         )`;
+    });
   }
 
-  buscarActivoPorId(
-    id: number,
-    tx: Transaccion = this.prisma,
-  ): Promise<ClienteSeleccionado | null> {
-    return tx.cliente.findFirst({ where: { id, activo: true }, select: SELECCION_CLIENTE });
+  buscarActivoPorId(id: number, tx?: Transaccion): Promise<ClienteSeleccionado | null> {
+    return this.prisma.conTransaccion(tx, async function (cliente) {
+      return cliente.cliente.findFirst({ where: { id, activo: true }, select: SELECCION_CLIENTE });
+    });
   }
 
   async bloquearTelefono(tx: Transaccion, digitos: string): Promise<void> {

@@ -259,7 +259,7 @@ export class FinanzasRepository {
         ...(consulta.clienteIds === null ? {} : { clienteId: { in: consulta.clienteIds } }),
       },
     };
-    return this.prisma.$transaction(
+    return this.prisma.enEmpresa(
       async function (tx) {
         const facturas = await tx.factura.findMany({
           where,
@@ -338,7 +338,7 @@ export class FinanzasRepository {
         ...(consulta.clienteIds === null ? {} : { clienteId: { in: consulta.clienteIds } }),
       },
     };
-    return this.prisma.$transaction(
+    return this.prisma.enEmpresa(
       async function (tx) {
         const facturas = await tx.factura.findMany({
           where,
@@ -397,23 +397,26 @@ export class FinanzasRepository {
         },
       },
     };
-    return this.prisma.$transaction(
-      [
-        this.prisma.pago.findMany({
-          where,
-          select: SELECCION_PAGO_HISTORIAL,
-          orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
-          skip: consulta.saltar,
-          take: consulta.tomar,
-        }),
-        this.prisma.pago.count({ where }),
-      ],
+    return this.prisma.enEmpresaPorLotes(
+      function (cliente) {
+        return [
+          cliente.pago.findMany({
+            where,
+            select: SELECCION_PAGO_HISTORIAL,
+            orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
+            skip: consulta.saltar,
+            take: consulta.tomar,
+          }),
+          cliente.pago.count({ where }),
+        ];
+      },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
   }
 
   async buscarClientesIds(busqueda: BusquedaClientes): Promise<number[]> {
-    const filas = await this.prisma.$queryRaw<{ id: number }[]>`
+    const filas = await this.prisma.enEmpresa(function (tx) {
+      return tx.$queryRaw<{ id: number }[]>`
       SELECT c.id
       FROM clientes c
       WHERE strpos(lower(c.nombre), lower(${busqueda.texto}::text)) > 0
@@ -421,13 +424,14 @@ export class FinanzasRepository {
            ${busqueda.digitos}::text IS NOT NULL
            AND strpos(regexp_replace(c.telefono, '[^0-9]', '', 'g'), ${busqueda.digitos}::text) > 0
          )`;
+    });
     return filas.map(function (fila) {
       return fila.id;
     });
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(operacion, OPCIONES_TRANSACCION);
+    return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION);
   }
 
   async bloquearFacturaCobrable(
@@ -468,7 +472,7 @@ export class FinanzasRepository {
     numero: number,
     distribuidorId: number | null,
   ): Promise<FilaCobroFactura | null> {
-    return this.prisma.$transaction(
+    return this.prisma.enEmpresa(
       function (tx) {
         return tx.factura.findFirst({
           where: {
@@ -491,11 +495,13 @@ export class FinanzasRepository {
 
   buscarPagoPorClave(
     claveIdempotencia: string,
-    tx: Transaccion = this.prisma,
+    tx?: Transaccion,
   ): Promise<FilaPagoExistente | null> {
-    return tx.pago.findUnique({
-      where: { claveIdempotencia },
-      select: SELECCION_PAGO_EXISTENTE,
+    return this.prisma.conTransaccion(tx, async function (cliente) {
+      return cliente.pago.findUnique({
+        where: { claveIdempotencia },
+        select: SELECCION_PAGO_EXISTENTE,
+      });
     });
   }
 
@@ -526,8 +532,13 @@ export class FinanzasRepository {
     });
   }
 
-  buscarFacturaPorCobrar(id: number, tx: Transaccion = this.prisma): Promise<FilaFacturaPorCobrar> {
-    return tx.factura.findUniqueOrThrow({ where: { id }, select: SELECCION_FACTURA_POR_COBRAR });
+  buscarFacturaPorCobrar(id: number, tx?: Transaccion): Promise<FilaFacturaPorCobrar> {
+    return this.prisma.conTransaccion(tx, async function (cliente) {
+      return cliente.factura.findUniqueOrThrow({
+        where: { id },
+        select: SELECCION_FACTURA_POR_COBRAR,
+      });
+    });
   }
 
   async buscarFacturaDePago(tx: Transaccion, pagoId: number): Promise<number | null> {

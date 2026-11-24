@@ -146,7 +146,7 @@ export class FacturasRepository {
     if (tx) {
       return tx.factura.findUnique({ where: { numero }, select: SELECCION_DETALLE });
     }
-    return this.prisma.$transaction(
+    return this.prisma.enEmpresa(
       function (consistente) {
         return consistente.factura.findUnique({ where: { numero }, select: SELECCION_DETALLE });
       },
@@ -220,14 +220,18 @@ export class FacturasRepository {
   }
 
   buscarClientePorId(id: number): Promise<ClienteFiltroFacturas | null> {
-    return this.prisma.cliente.findUnique({ where: { id }, select: { id: true, nombre: true } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.cliente.findUnique({ where: { id }, select: { id: true, nombre: true } });
+    });
   }
 
   buscarClientesPorNombre(texto: string | null): Promise<ClienteFiltroFacturas[]> {
-    return this.prisma.$queryRaw<ClienteFiltroFacturas[]>`
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.$queryRaw<ClienteFiltroFacturas[]>`
       SELECT c.id, c.nombre
       FROM clientes c
       WHERE ${texto}::text IS NULL OR strpos(lower(c.nombre), lower(${texto}::text)) > 0`;
+    });
   }
 
   listar(consulta: ConsultaFacturas): Promise<[FacturaListada[], number]> {
@@ -236,16 +240,18 @@ export class FacturasRepository {
       fecha: consulta.fecha,
       pedido: consulta.clienteId === undefined ? undefined : { clienteId: consulta.clienteId },
     };
-    return this.prisma.$transaction([
-      this.prisma.factura.findMany({
-        where,
-        include: INCLUSION_LISTADO,
-        orderBy: { numero: 'desc' },
-        skip: consulta.saltar,
-        take: consulta.tomar,
-      }),
-      this.prisma.factura.count({ where }),
-    ]);
+    return this.prisma.enEmpresaPorLotes(function (cliente) {
+      return [
+        cliente.factura.findMany({
+          where,
+          include: INCLUSION_LISTADO,
+          orderBy: { numero: 'desc' },
+          skip: consulta.saltar,
+          take: consulta.tomar,
+        }),
+        cliente.factura.count({ where }),
+      ];
+    });
   }
 
   async siguienteNumero(tx: Transaccion): Promise<number> {

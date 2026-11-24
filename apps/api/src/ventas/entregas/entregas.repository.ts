@@ -57,10 +57,12 @@ export class EntregasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   listarDisponibles(): Promise<FilaEntrega[]> {
-    return this.prisma.pedido.findMany({
-      where: { estado: EstadoPedido.empacado, distribuidorId: null },
-      select: SELECCION_ENTREGA,
-      orderBy: ORDEN_ENTREGAS,
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.pedido.findMany({
+        where: { estado: EstadoPedido.empacado, distribuidorId: null },
+        select: SELECCION_ENTREGA,
+        orderBy: ORDEN_ENTREGAS,
+      });
     });
   }
 
@@ -125,37 +127,43 @@ export class EntregasRepository {
   }
 
   listarAsignadas(distribuidorId: number): Promise<FilaEntrega[]> {
-    return this.prisma.pedido.findMany({
-      where: {
-        distribuidorId,
-        estado: { in: [EstadoPedido.empacado, EstadoPedido.en_reparto] },
-      },
-      select: SELECCION_ENTREGA,
-      orderBy: ORDEN_ENTREGAS,
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.pedido.findMany({
+        where: {
+          distribuidorId,
+          estado: { in: [EstadoPedido.empacado, EstadoPedido.en_reparto] },
+        },
+        select: SELECCION_ENTREGA,
+        orderBy: ORDEN_ENTREGAS,
+      });
     });
   }
 
   listarAsignadosDespacho(): Promise<FilaDespacho[]> {
-    return this.prisma.pedido.findMany({
-      where: {
-        distribuidorId: { not: null },
-        estado: { in: [EstadoPedido.empacado, EstadoPedido.en_reparto] },
-      },
-      select: SELECCION_DESPACHO,
-      orderBy: ORDEN_ENTREGAS,
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.pedido.findMany({
+        where: {
+          distribuidorId: { not: null },
+          estado: { in: [EstadoPedido.empacado, EstadoPedido.en_reparto] },
+        },
+        select: SELECCION_DESPACHO,
+        orderBy: ORDEN_ENTREGAS,
+      });
     });
   }
 
   listarCandidatosRepartidor(): Promise<CandidatoRepartidor[]> {
-    return this.prisma.usuario.findMany({
-      where: { activo: true },
-      select: {
-        id: true,
-        nombre: true,
-        rol: true,
-        permisos: { select: { permiso: true, tipo: true } },
-      },
-      orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.usuario.findMany({
+        where: { activo: true },
+        select: {
+          id: true,
+          nombre: true,
+          rol: true,
+          permisos: { select: { permiso: true, tipo: true } },
+        },
+        orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+      });
     });
   }
 }

@@ -61,24 +61,28 @@ export class EmpaqueRepository {
 
   listarPorEmpacar(consulta: ConsultaPedidosPorEmpacar): Promise<[FilaPedidoPorEmpacar[], number]> {
     const where: Prisma.PedidoWhereInput = { estado: EstadoPedido.facturado };
-    return this.prisma.$transaction([
-      this.prisma.pedido.findMany({
-        where,
-        select: SELECCION_POR_EMPACAR,
-        orderBy: [{ creadoEn: 'asc' }, { numero: 'asc' }],
-        skip: consulta.saltar,
-        take: consulta.tomar,
-      }),
-      this.prisma.pedido.count({ where }),
-    ]);
+    return this.prisma.enEmpresaPorLotes(function (cliente) {
+      return [
+        cliente.pedido.findMany({
+          where,
+          select: SELECCION_POR_EMPACAR,
+          orderBy: [{ creadoEn: 'asc' }, { numero: 'asc' }],
+          skip: consulta.saltar,
+          take: consulta.tomar,
+        }),
+        cliente.pedido.count({ where }),
+      ];
+    });
   }
 
   buscarPorNumero(
     numero: number,
   ): Promise<(FilaPedidoPorEmpacar & { estado: EstadoPedido }) | null> {
-    return this.prisma.pedido.findUnique({
-      where: { numero },
-      select: { ...SELECCION_POR_EMPACAR, estado: true },
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.pedido.findUnique({
+        where: { numero },
+        select: { ...SELECCION_POR_EMPACAR, estado: true },
+      });
     });
   }
 

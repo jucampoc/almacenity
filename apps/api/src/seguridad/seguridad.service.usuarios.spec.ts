@@ -243,7 +243,10 @@ describe('SeguridadService (usuarios)', function () {
         DUENO_ACTUAL,
       );
 
-      expect(repositorio.buscarUsuarioPorCorreo).toHaveBeenCalledWith('prueba@correo.com');
+      expect(repositorio.buscarUsuarioPorCorreo).toHaveBeenCalledWith(
+        'prueba@correo.com',
+        undefined,
+      );
       expect(repositorio.crearUsuario).toHaveBeenCalledWith(
         expect.objectContaining({ correo: 'prueba@correo.com' }),
       );
@@ -313,7 +316,7 @@ describe('SeguridadService (usuarios)', function () {
 
       await servicio.actualizarUsuario(3, { correo: ' Otro@Correo.Co' }, DUENO_ACTUAL);
 
-      expect(repositorio.buscarUsuarioPorCorreo).toHaveBeenCalledWith('otro@correo.co');
+      expect(repositorio.buscarUsuarioPorCorreo).toHaveBeenCalledWith('otro@correo.co', TX);
       expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
         3,
         expect.objectContaining({ correo: 'otro@correo.co' }),

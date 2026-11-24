@@ -5,7 +5,16 @@ import { PrismaService } from './prisma/prisma.service';
 
 describe('AppService', function () {
   let servicio: AppService;
-  const prismaSimulado = { $queryRaw: jest.fn() };
+  const consultaSimulada = jest.fn();
+  const prismaSimulado = {
+    $queryRaw: consultaSimulada,
+    fueraDeEmpresa: jest.fn(function (
+      _motivo: string,
+      operacion: (cliente: { $queryRaw: jest.Mock }) => unknown,
+    ): unknown {
+      return operacion({ $queryRaw: consultaSimulada });
+    }),
+  };
 
   beforeEach(async function () {
     prismaSimulado.$queryRaw.mockReset();

@@ -131,28 +131,33 @@ export class DevolucionesRepository {
 
   listar(consulta: ConsultaDevoluciones): Promise<[FilaDevolucion[], number]> {
     const where: Prisma.DevolucionWhereInput = { estado: consulta.estado };
-    return this.prisma.$transaction([
-      this.prisma.devolucion.findMany({
-        where,
-        select: SELECCION_DEVOLUCION,
-        orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
-        skip: consulta.saltar,
-        take: consulta.tomar,
-      }),
-      this.prisma.devolucion.count({ where }),
-    ]);
+    return this.prisma.enEmpresaPorLotes(function (cliente) {
+      return [
+        cliente.devolucion.findMany({
+          where,
+          select: SELECCION_DEVOLUCION,
+          orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
+          skip: consulta.saltar,
+          take: consulta.tomar,
+        }),
+        cliente.devolucion.count({ where }),
+      ];
+    });
   }
 
-  buscar(id: number, tx: Transaccion = this.prisma): Promise<FilaDetalleDevolucion | null> {
-    return tx.devolucion.findUnique({ where: { id }, select: SELECCION_DETALLE });
+  buscar(id: number, tx?: Transaccion): Promise<FilaDetalleDevolucion | null> {
+    return this.prisma.conTransaccion(tx, async function (cliente) {
+      return cliente.devolucion.findUnique({ where: { id }, select: SELECCION_DETALLE });
+    });
   }
 
   async buscarPedidosEntregados(
     consulta: ConsultaPedidosEntregados,
   ): Promise<[FilaOpcionPedido[], number]> {
     const texto = consulta.texto;
-    const [filas, conteo] = await this.prisma.$transaction([
-      this.prisma.$queryRaw<FilaOpcionPedido[]>`
+    const [filas, conteo] = await this.prisma.enEmpresaPorLotes(function (cliente) {
+      return [
+        cliente.$queryRaw<FilaOpcionPedido[]>`
         SELECT
           p.numero,
           p.fecha_entrega AS "fechaEntrega",
@@ -164,20 +169,23 @@ export class DevolucionesRepository {
           AND (${texto}::text IS NULL OR strpos(lower(c.nombre), lower(${texto}::text)) > 0)
         ORDER BY p.fecha_entrega DESC NULLS LAST, p.numero DESC
         LIMIT ${consulta.tomar} OFFSET ${consulta.saltar}`,
-      this.prisma.$queryRaw<{ total: number }[]>`
+        cliente.$queryRaw<{ total: number }[]>`
         SELECT count(*)::int AS total
         FROM pedidos p
         JOIN clientes c ON c.id = p.cliente_id
         WHERE p.estado = 'entregado'
           AND (${texto}::text IS NULL OR strpos(lower(c.nombre), lower(${texto}::text)) > 0)`,
-    ]);
+      ];
+    });
     return [filas, conteo[0].total];
   }
 
   buscarPedidoParaDevolucion(numero: number): Promise<FilaPedidoDevolucion | null> {
-    return this.prisma.pedido.findUnique({
-      where: { numero },
-      select: SELECCION_PEDIDO_DEVOLUCION,
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.pedido.findUnique({
+        where: { numero },
+        select: SELECCION_PEDIDO_DEVOLUCION,
+      });
     });
   }
 
@@ -185,13 +193,15 @@ export class DevolucionesRepository {
     if (pedidoDetalleIds.length === 0) {
       return new Map();
     }
-    const grupos = await this.prisma.devolucion.groupBy({
-      by: ['pedidoDetalleId'],
-      where: {
-        pedidoDetalleId: { in: pedidoDetalleIds },
-        estado: { in: ['pendiente', 'aprobada'] },
-      },
-      _sum: { cantidad: true },
+    const grupos = await this.prisma.enEmpresa(function (tx) {
+      return tx.devolucion.groupBy({
+        by: ['pedidoDetalleId'],
+        where: {
+          pedidoDetalleId: { in: pedidoDetalleIds },
+          estado: { in: ['pendiente', 'aprobada'] },
+        },
+        _sum: { cantidad: true },
+      });
     });
     return new Map(
       grupos.map(function (grupo) {
@@ -230,13 +240,15 @@ export class DevolucionesRepository {
   async buscarParaFotos(
     id: number,
   ): Promise<{ estado: EstadoDevolucion; fotos: number; numeroPedido: number } | null> {
-    const fila = await this.prisma.devolucion.findUnique({
-      where: { id },
-      select: {
-        estado: true,
-        _count: { select: { fotos: true } },
-        pedidoDetalle: { select: { pedido: { select: { numero: true } } } },
-      },
+    const fila = await this.prisma.enEmpresa(function (tx) {
+      return tx.devolucion.findUnique({
+        where: { id },
+        select: {
+          estado: true,
+          _count: { select: { fotos: true } },
+          pedidoDetalle: { select: { pedido: { select: { numero: true } } } },
+        },
+      });
     });
     return fila
       ? {

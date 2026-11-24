@@ -190,14 +190,16 @@ export class VentasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(operacion, OPCIONES_TRANSACCION);
+    return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION);
   }
 
-  buscarClienteDeUsuario(
-    usuarioId: number,
-    tx: Transaccion = this.prisma,
-  ): Promise<ClienteDeUsuario | null> {
-    return tx.cliente.findUnique({ where: { usuarioId }, select: { id: true, activo: true } });
+  buscarClienteDeUsuario(usuarioId: number, tx?: Transaccion): Promise<ClienteDeUsuario | null> {
+    return this.prisma.conTransaccion(tx, async function (cliente) {
+      return cliente.cliente.findUnique({
+        where: { usuarioId },
+        select: { id: true, activo: true },
+      });
+    });
   }
 
   async bloquearClave(tx: Transaccion, clave: string): Promise<void> {
@@ -208,11 +210,13 @@ export class VentasRepository {
     return tx.cliente.findUnique({ where: { id }, select: { id: true, activo: true } });
   }
 
-  buscarPedidoPorClave(
-    claveIdempotencia: string,
-    tx: Transaccion = this.prisma,
-  ): Promise<PedidoCreado | null> {
-    return tx.pedido.findUnique({ where: { claveIdempotencia }, include: INCLUSION_CREACION });
+  buscarPedidoPorClave(claveIdempotencia: string, tx?: Transaccion): Promise<PedidoCreado | null> {
+    return this.prisma.conTransaccion(tx, async function (cliente) {
+      return cliente.pedido.findUnique({
+        where: { claveIdempotencia },
+        include: INCLUSION_CREACION,
+      });
+    });
   }
 
   buscarPreciosVigentes(
@@ -253,16 +257,18 @@ export class VentasRepository {
       clienteId: consulta.clienteId,
       estado: consulta.estado,
     };
-    return this.prisma.$transaction([
-      this.prisma.pedido.findMany({
-        where,
-        select: SELECCION_RESUMEN,
-        orderBy: [{ creadoEn: 'desc' }, { numero: 'desc' }],
-        skip: consulta.saltar,
-        take: consulta.tomar,
-      }),
-      this.prisma.pedido.count({ where }),
-    ]);
+    return this.prisma.enEmpresaPorLotes(function (cliente) {
+      return [
+        cliente.pedido.findMany({
+          where,
+          select: SELECCION_RESUMEN,
+          orderBy: [{ creadoEn: 'desc' }, { numero: 'desc' }],
+          skip: consulta.saltar,
+          take: consulta.tomar,
+        }),
+        cliente.pedido.count({ where }),
+      ];
+    });
   }
 
   listarPedidosEmpleado(
@@ -274,23 +280,26 @@ export class VentasRepository {
       creadoPorId: consulta.creadoPorId,
       creadoEn: consulta.fecha,
     };
-    return this.prisma.$transaction([
-      this.prisma.pedido.findMany({
-        where,
-        select: SELECCION_RESUMEN_EMPLEADO,
-        orderBy: [{ creadoEn: 'desc' }, { numero: 'desc' }],
-        skip: consulta.saltar,
-        take: consulta.tomar,
-      }),
-      this.prisma.pedido.count({ where }),
-    ]);
+    return this.prisma.enEmpresaPorLotes(function (cliente) {
+      return [
+        cliente.pedido.findMany({
+          where,
+          select: SELECCION_RESUMEN_EMPLEADO,
+          orderBy: [{ creadoEn: 'desc' }, { numero: 'desc' }],
+          skip: consulta.saltar,
+          take: consulta.tomar,
+        }),
+        cliente.pedido.count({ where }),
+      ];
+    });
   }
 
   buscarClientesConPedidos(
     texto: string | null,
     creadoPorId: number | null,
   ): Promise<ClienteFiltroPedidos[]> {
-    return this.prisma.$queryRaw<ClienteFiltroPedidos[]>`
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.$queryRaw<ClienteFiltroPedidos[]>`
       SELECT c.id, c.nombre
       FROM clientes c
       WHERE (${texto}::text IS NULL OR strpos(lower(c.nombre), lower(${texto}::text)) > 0)
@@ -299,23 +308,28 @@ export class VentasRepository {
           WHERE p.cliente_id = c.id
             AND (${creadoPorId}::int IS NULL OR p.creado_por = ${creadoPorId}::int)
         )`;
+    });
   }
 
   buscarClienteConPedidos(
     id: number,
     creadoPorId: number | null,
   ): Promise<ClienteFiltroPedidos | null> {
-    return this.prisma.cliente.findFirst({
-      where: { id, pedidos: { some: creadoPorId === null ? {} : { creadoPorId } } },
-      select: { id: true, nombre: true },
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.cliente.findFirst({
+        where: { id, pedidos: { some: creadoPorId === null ? {} : { creadoPorId } } },
+        select: { id: true, nombre: true },
+      });
     });
   }
 
   async sumarUnidades(pedidoIds: number[]): Promise<UnidadesPedido[]> {
-    const grupos = await this.prisma.pedidoDetalle.groupBy({
-      by: ['pedidoId'],
-      where: { pedidoId: { in: pedidoIds } },
-      _sum: { cantidad: true },
+    const grupos = await this.prisma.enEmpresa(function (tx) {
+      return tx.pedidoDetalle.groupBy({
+        by: ['pedidoId'],
+        where: { pedidoId: { in: pedidoIds } },
+        _sum: { cantidad: true },
+      });
     });
     return grupos.map(function (grupo) {
       return { pedidoId: grupo.pedidoId, unidades: grupo._sum.cantidad ?? 0 };
@@ -323,7 +337,7 @@ export class VentasRepository {
   }
 
   buscarPedidoCliente(numero: number, clienteId: number): Promise<MiPedidoConCuotas | null> {
-    return this.prisma.$transaction(
+    return this.prisma.enEmpresa(
       function (tx) {
         return tx.pedido.findFirst({
           where: { numero, clienteId },
@@ -335,8 +349,10 @@ export class VentasRepository {
   }
 
   contarPendientes(creadoPorId: number | null): Promise<number> {
-    return this.prisma.pedido.count({
-      where: { estado: 'pendiente', ...(creadoPorId === null ? {} : { creadoPorId }) },
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.pedido.count({
+        where: { estado: 'pendiente', ...(creadoPorId === null ? {} : { creadoPorId }) },
+      });
     });
   }
 
@@ -351,9 +367,11 @@ export class VentasRepository {
 
   buscarPedidoGestion(
     filtro: { id: number } | { numero: number },
-    tx: Transaccion = this.prisma,
+    tx?: Transaccion,
   ): Promise<PedidoGestion | null> {
-    return tx.pedido.findUnique({ where: filtro, include: INCLUSION_GESTION });
+    return this.prisma.conTransaccion(tx, async function (cliente) {
+      return cliente.pedido.findUnique({ where: filtro, include: INCLUSION_GESTION });
+    });
   }
 
   async aplicarEdicion(

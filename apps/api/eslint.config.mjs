@@ -25,5 +25,26 @@ export default defineConfig([
       '@typescript-eslint/no-unsafe-argument': 'warn',
     },
   },
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/prisma/**', 'src/**/*.spec.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "MemberExpression[object.type='MemberExpression'][object.object.type='ThisExpression'][object.property.name='prisma'][property.name!=/^(enEmpresa|enEmpresaPorLotes|conTransaccion|fueraDeEmpresa|enTransaccionFueraDeEmpresa)$/]",
+          message:
+            'Consulta directa sin contexto de empresa: usa this.prisma.enEmpresa, enEmpresaPorLotes, conTransaccion o fueraDeEmpresa.',
+        },
+        {
+          selector:
+            "MemberExpression[object.type='ThisExpression'][property.name='prisma']:not(MemberExpression > MemberExpression.object)",
+          message:
+            'No pases el cliente global de Prisma como valor: recibe el tx de enEmpresa o usa conTransaccion.',
+        },
+      ],
+    },
+  },
   eslintConfigPrettier,
 ]);

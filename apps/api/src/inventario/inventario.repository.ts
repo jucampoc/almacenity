@@ -114,7 +114,8 @@ export class InventarioRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   listarCategorias(): Promise<CategoriaContada[]> {
-    return this.prisma.$queryRaw<CategoriaContada[]>`
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.$queryRaw<CategoriaContada[]>`
       SELECT
         c.id,
         c.nombre,
@@ -123,10 +124,13 @@ export class InventarioRepository {
       FROM categorias c
       LEFT JOIN productos p ON p.categoria_id = c.id
       GROUP BY c.id, c.nombre`;
+    });
   }
 
   renombrarCategoria(id: number, nombre: string): Promise<Categoria> {
-    return this.prisma.categoria.update({ where: { id }, data: { nombre } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.categoria.update({ where: { id }, data: { nombre } });
+    });
   }
 
   async bloquearCategorias(tx: Transaccion, ids: number[]): Promise<number[]> {
@@ -145,8 +149,10 @@ export class InventarioRepository {
     return resultado.count;
   }
 
-  contarProductosDeCategoria(id: number, tx: Transaccion = this.prisma): Promise<number> {
-    return tx.producto.count({ where: { categoriaId: id } });
+  contarProductosDeCategoria(id: number, tx?: Transaccion): Promise<number> {
+    return this.prisma.conTransaccion(tx, async function (cliente) {
+      return cliente.producto.count({ where: { categoriaId: id } });
+    });
   }
 
   async eliminarCategoria(tx: Transaccion, id: number): Promise<void> {
@@ -154,116 +160,140 @@ export class InventarioRepository {
   }
 
   buscarCategoriaPorId(id: number): Promise<Categoria | null> {
-    return this.prisma.categoria.findUnique({ where: { id } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.categoria.findUnique({ where: { id } });
+    });
   }
 
   buscarCategoriaPorNombre(nombre: string): Promise<Categoria | null> {
-    return this.prisma.categoria.findFirst({
-      where: { nombre: { equals: nombre, mode: 'insensitive' } },
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.categoria.findFirst({
+        where: { nombre: { equals: nombre, mode: 'insensitive' } },
+      });
     });
   }
 
   crearCategoria(nombre: string): Promise<Categoria> {
-    return this.prisma.categoria.create({ data: { nombre } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.categoria.create({ data: { nombre } });
+    });
   }
 
   listarProductos(filtro: FiltroProductos, ahora: Date): Promise<ProductoConRelaciones[]> {
     const busqueda = filtro.busqueda;
-    return this.prisma.producto.findMany({
-      where: {
-        categoriaId: filtro.categoriaId,
-        activo: filtro.activo,
-        ubicacionId: filtro.sinUbicacion ? null : filtro.ubicacionId,
-        OR: busqueda
-          ? [
-              { nombre: { contains: busqueda, mode: 'insensitive' } },
-              { codigo: { contains: busqueda, mode: 'insensitive' } },
-              { variantes: { some: { codigo: { contains: busqueda, mode: 'insensitive' } } } },
-            ]
-          : undefined,
-      },
-      include: inclusionProducto(ahora),
-      orderBy: { nombre: 'asc' },
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.producto.findMany({
+        where: {
+          categoriaId: filtro.categoriaId,
+          activo: filtro.activo,
+          ubicacionId: filtro.sinUbicacion ? null : filtro.ubicacionId,
+          OR: busqueda
+            ? [
+                { nombre: { contains: busqueda, mode: 'insensitive' } },
+                { codigo: { contains: busqueda, mode: 'insensitive' } },
+                { variantes: { some: { codigo: { contains: busqueda, mode: 'insensitive' } } } },
+              ]
+            : undefined,
+        },
+        include: inclusionProducto(ahora),
+        orderBy: { nombre: 'asc' },
+      });
     });
   }
 
   buscarProductoPorId(
     id: number,
     ahora: Date,
-    tx: Transaccion = this.prisma,
+    tx?: Transaccion,
   ): Promise<ProductoConRelaciones | null> {
-    return tx.producto.findUnique({ where: { id }, include: inclusionProducto(ahora) });
+    return this.prisma.conTransaccion(tx, async function (cliente) {
+      return cliente.producto.findUnique({ where: { id }, include: inclusionProducto(ahora) });
+    });
   }
 
   buscarProductoPorCodigo(codigo: string): Promise<Producto | null> {
-    return this.prisma.producto.findUnique({ where: { codigo } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.producto.findUnique({ where: { codigo } });
+    });
   }
 
   buscarVariantesPorCodigos(codigos: string[]): Promise<Variante[]> {
-    return this.prisma.variante.findMany({ where: { codigo: { in: codigos } } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.variante.findMany({ where: { codigo: { in: codigos } } });
+    });
   }
 
   crearProducto(
     datos: DatosProductoNuevo,
     ahora: Date,
-    tx: Transaccion = this.prisma,
+    tx?: Transaccion,
   ): Promise<ProductoConRelaciones> {
-    return tx.producto.create({
-      data: {
-        codigo: datos.codigo,
-        nombre: datos.nombre,
-        descripcion: datos.descripcion,
-        categoriaId: datos.categoriaId,
-        manejaVariantes: datos.manejaVariantes,
-        descuentoPorcentaje: datos.descuentoPorcentaje,
-        variantes: {
-          create: datos.variantes.map(function (variante) {
-            return {
-              nombre: variante.nombre,
-              codigo: variante.codigo,
-              stockMinimo: variante.stockMinimo,
-              costoPromedio: variante.costo,
-            };
-          }),
-        },
-        precios: {
-          create: {
-            precio: datos.precio,
-            vigenteDesde: ahora,
-            usuarioId: datos.usuarioId,
-            origen: Origen.persona,
+    return this.prisma.conTransaccion(tx, async function (cliente) {
+      return cliente.producto.create({
+        data: {
+          codigo: datos.codigo,
+          nombre: datos.nombre,
+          descripcion: datos.descripcion,
+          categoriaId: datos.categoriaId,
+          manejaVariantes: datos.manejaVariantes,
+          descuentoPorcentaje: datos.descuentoPorcentaje,
+          variantes: {
+            create: datos.variantes.map(function (variante) {
+              return {
+                nombre: variante.nombre,
+                codigo: variante.codigo,
+                stockMinimo: variante.stockMinimo,
+                costoPromedio: variante.costo,
+              };
+            }),
+          },
+          precios: {
+            create: {
+              precio: datos.precio,
+              vigenteDesde: ahora,
+              usuarioId: datos.usuarioId,
+              origen: Origen.persona,
+            },
           },
         },
-      },
-      include: inclusionProducto(ahora),
+        include: inclusionProducto(ahora),
+      });
     });
   }
 
   actualizarProducto(id: number, cambios: CambiosProducto): Promise<Producto> {
-    return this.prisma.producto.update({ where: { id }, data: cambios });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.producto.update({ where: { id }, data: cambios });
+    });
   }
 
   buscarProductoParaFotos(id: number): Promise<ProductoParaFotos | null> {
-    return this.prisma.producto.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        variantes: { select: { id: true } },
-        _count: { select: { fotos: true } },
-      },
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.producto.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          variantes: { select: { id: true } },
+          _count: { select: { fotos: true } },
+        },
+      });
     });
   }
 
   buscarFoto(id: number): Promise<ProductoFoto | null> {
-    return this.prisma.productoFoto.findUnique({ where: { id } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.productoFoto.findUnique({ where: { id } });
+    });
   }
 
   crearFoto(datos: DatosFotoNueva): Promise<ProductoFoto> {
-    return this.prisma.productoFoto.create({ data: datos });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.productoFoto.create({ data: datos });
+    });
   }
 
   marcarFotoPrincipal(productoId: number, fotoId: number): Promise<ProductoFoto> {
-    return this.prisma.$transaction(async function (tx) {
+    return this.prisma.enEmpresa(async function (tx) {
       await tx.productoFoto.updateMany({
         where: { productoId, principal: true, id: { not: fotoId } },
         data: { principal: false },
@@ -273,7 +303,7 @@ export class InventarioRepository {
   }
 
   eliminarFoto(foto: ProductoFoto): Promise<void> {
-    return this.prisma.$transaction(async function (tx) {
+    return this.prisma.enEmpresa(async function (tx) {
       await tx.productoFoto.delete({ where: { id: foto.id } });
       if (!foto.principal) {
         return;
@@ -289,62 +319,82 @@ export class InventarioRepository {
   }
 
   buscarProductoExistente(id: number): Promise<Producto | null> {
-    return this.prisma.producto.findUnique({ where: { id } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.producto.findUnique({ where: { id } });
+    });
   }
 
   listarPrecios(productoId: number): Promise<PrecioConUsuario[]> {
-    return this.prisma.precio.findMany({
-      where: { productoId },
-      include: inclusionPrecio,
-      orderBy: [{ vigenteDesde: 'desc' }, { id: 'desc' }],
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.precio.findMany({
+        where: { productoId },
+        include: inclusionPrecio,
+        orderBy: [{ vigenteDesde: 'desc' }, { id: 'desc' }],
+      });
     });
   }
 
   buscarPrecioProgramado(productoId: number, ahora: Date): Promise<Precio | null> {
-    return this.prisma.precio.findFirst({
-      where: { productoId, vigenteDesde: { gt: ahora } },
-      orderBy: [{ vigenteDesde: 'asc' }, { id: 'asc' }],
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.precio.findFirst({
+        where: { productoId, vigenteDesde: { gt: ahora } },
+        orderBy: [{ vigenteDesde: 'asc' }, { id: 'asc' }],
+      });
     });
   }
 
   buscarPrecioPorInicio(productoId: number, vigenteDesde: Date): Promise<Precio | null> {
-    return this.prisma.precio.findFirst({ where: { productoId, vigenteDesde } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.precio.findFirst({ where: { productoId, vigenteDesde } });
+    });
   }
 
   buscarPrecio(id: number): Promise<Precio | null> {
-    return this.prisma.precio.findUnique({ where: { id } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.precio.findUnique({ where: { id } });
+    });
   }
 
   crearPrecio(datos: DatosPrecioNuevo): Promise<PrecioConUsuario> {
-    return this.prisma.precio.create({
-      data: datos,
-      include: inclusionPrecio,
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.precio.create({
+        data: datos,
+        include: inclusionPrecio,
+      });
     });
   }
 
   async eliminarPrecioProgramado(id: number, ahora: Date): Promise<boolean> {
-    const resultado = await this.prisma.precio.deleteMany({
-      where: { id, vigenteDesde: { gt: ahora } },
+    const resultado = await this.prisma.enEmpresa(function (tx) {
+      return tx.precio.deleteMany({
+        where: { id, vigenteDesde: { gt: ahora } },
+      });
     });
     return resultado.count > 0;
   }
 
   buscarVariante(id: number): Promise<Variante | null> {
-    return this.prisma.variante.findUnique({ where: { id } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.variante.findUnique({ where: { id } });
+    });
   }
 
   actualizarStockMinimo(id: number, stockMinimo: number): Promise<Variante> {
-    return this.prisma.variante.update({ where: { id }, data: { stockMinimo } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.variante.update({ where: { id }, data: { stockMinimo } });
+    });
   }
 
   listarUbicaciones(): Promise<UbicacionConProductos[]> {
-    return this.prisma.ubicacion.findMany({
-      include: { _count: { select: { productos: { where: { activo: true } } } } },
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.ubicacion.findMany({
+        include: { _count: { select: { productos: { where: { activo: true } } } } },
+      });
     });
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(operacion);
+    return this.prisma.enEmpresa(operacion);
   }
 
   buscarUbicacion(tx: Transaccion, datos: DatosUbicacion): Promise<Ubicacion | null> {
@@ -366,13 +416,17 @@ export class InventarioRepository {
   }
 
   listarCuartos(): Promise<CuartoConUbicaciones[]> {
-    return this.prisma.cuarto.findMany({ include: { _count: { select: { ubicaciones: true } } } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.cuarto.findMany({ include: { _count: { select: { ubicaciones: true } } } });
+    });
   }
 
   buscarCuartoConUbicaciones(id: number): Promise<CuartoConUbicaciones | null> {
-    return this.prisma.cuarto.findUnique({
-      where: { id },
-      include: { _count: { select: { ubicaciones: true } } },
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.cuarto.findUnique({
+        where: { id },
+        include: { _count: { select: { ubicaciones: true } } },
+      });
     });
   }
 
@@ -404,9 +458,11 @@ export class InventarioRepository {
   }
 
   buscarUbicacionConProductos(id: number): Promise<UbicacionConProductos | null> {
-    return this.prisma.ubicacion.findUnique({
-      where: { id },
-      include: { _count: { select: { productos: { where: { activo: true } } } } },
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.ubicacion.findUnique({
+        where: { id },
+        include: { _count: { select: { productos: { where: { activo: true } } } } },
+      });
     });
   }
 
@@ -419,9 +475,11 @@ export class InventarioRepository {
   }
 
   quitarUbicacionProducto(productoId: number): Promise<Producto> {
-    return this.prisma.producto.update({
-      where: { id: productoId },
-      data: { ubicacionId: null },
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.producto.update({
+        where: { id: productoId },
+        data: { ubicacionId: null },
+      });
     });
   }
 }

@@ -49,9 +49,9 @@ const permisosSimulado = {};
 describe('SeguridadService.registrarCliente', function () {
   let servicio: SeguridadService;
   const repositorio = {
-    buscarUsuarioPorTelefono: jest.fn(),
-    buscarUsuarioPorCorreo: jest.fn(),
-    enTransaccion: jest.fn(),
+    buscarUsuarioPorTelefonoSinEmpresa: jest.fn(),
+    buscarUsuarioPorCorreoSinEmpresa: jest.fn(),
+    enTransaccionSinEmpresa: jest.fn(),
     crearUsuarioEnTransaccion: jest.fn(),
     bloquearClienteSinUsuario: jest.fn(),
     enlazarCliente: jest.fn(),
@@ -71,9 +71,10 @@ describe('SeguridadService.registrarCliente', function () {
     });
     jwt.signAsync.mockReset();
     jwt.signAsync.mockResolvedValue('token.firmado');
-    repositorio.buscarUsuarioPorTelefono.mockResolvedValue(null);
-    repositorio.buscarUsuarioPorCorreo.mockResolvedValue(null);
-    repositorio.enTransaccion.mockImplementation(function (
+    repositorio.buscarUsuarioPorTelefonoSinEmpresa.mockResolvedValue(null);
+    repositorio.buscarUsuarioPorCorreoSinEmpresa.mockResolvedValue(null);
+    repositorio.enTransaccionSinEmpresa.mockImplementation(function (
+      _motivo: string,
       operacion: (tx: unknown) => Promise<unknown>,
     ) {
       return operacion(TRANSACCION);
@@ -156,21 +157,23 @@ describe('SeguridadService.registrarCliente', function () {
   });
 
   it('responde 409 con el mensaje exacto si el teléfono ya tiene usuario', async function () {
-    repositorio.buscarUsuarioPorTelefono.mockResolvedValue(crearUsuario({ rol: 'encargada' }));
+    repositorio.buscarUsuarioPorTelefonoSinEmpresa.mockResolvedValue(
+      crearUsuario({ rol: 'encargada' }),
+    );
 
     await expect(servicio.registrarCliente(solicitud)).rejects.toThrow(
       new ConflictException('Este teléfono ya tiene una cuenta. Inicia sesión.'),
     );
-    expect(repositorio.enTransaccion).not.toHaveBeenCalled();
+    expect(repositorio.enTransaccionSinEmpresa).not.toHaveBeenCalled();
   });
 
   it('responde 409 si el correo ya está registrado', async function () {
-    repositorio.buscarUsuarioPorCorreo.mockResolvedValue(crearUsuario({ id: 3 }));
+    repositorio.buscarUsuarioPorCorreoSinEmpresa.mockResolvedValue(crearUsuario({ id: 3 }));
 
     await expect(
       servicio.registrarCliente({ ...solicitud, correo: 'ana@correo.com' }),
     ).rejects.toThrow(new ConflictException('El correo ya está registrado'));
-    expect(repositorio.enTransaccion).not.toHaveBeenCalled();
+    expect(repositorio.enTransaccionSinEmpresa).not.toHaveBeenCalled();
   });
 
   it.each([

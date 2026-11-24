@@ -43,7 +43,8 @@ export class ReportesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async ventasPorDia(desde: Date, hasta: Date): Promise<FilaVentasDelDia[]> {
-    const filas = await this.prisma.$queryRaw<FilaVentasDelDia[]>`
+    const filas = await this.prisma.enEmpresa(function (tx) {
+      return tx.$queryRaw<FilaVentasDelDia[]>`
       SELECT to_char(fecha AT TIME ZONE ${ZONA_HORARIA}, 'YYYY-MM-DD') AS fecha,
              count(*)::int AS cantidad,
              sum(total) AS total
@@ -53,13 +54,15 @@ export class ReportesRepository {
         AND fecha < ${hasta}
       GROUP BY 1
       ORDER BY 1`;
+    });
     return filas.map(function (fila) {
       return { fecha: fila.fecha, cantidad: fila.cantidad, total: new Prisma.Decimal(fila.total) };
     });
   }
 
   async ventasEntregadasPorDia(desde: Date, hasta: Date): Promise<FilaVentasEntregadasDelDia[]> {
-    const filas = await this.prisma.$queryRaw<FilaVentasEntregadasDelDia[]>`
+    const filas = await this.prisma.enEmpresa(function (tx) {
+      return tx.$queryRaw<FilaVentasEntregadasDelDia[]>`
       SELECT to_char(p.fecha_entrega AT TIME ZONE ${ZONA_HORARIA}, 'YYYY-MM-DD') AS fecha,
              sum(d.cantidad * d.precio_unitario) AS ventas,
              sum(d.cantidad * d.costo_unitario) AS costo,
@@ -73,6 +76,7 @@ export class ReportesRepository {
         AND p.fecha_entrega < ${hasta}
       GROUP BY 1
       ORDER BY 1`;
+    });
     return filas.map(function (fila) {
       return {
         fecha: fila.fecha,
@@ -84,7 +88,8 @@ export class ReportesRepository {
   }
 
   async creditosAprobadosPorDia(desde: Date, hasta: Date): Promise<FilaCreditosDelDia[]> {
-    const filas = await this.prisma.$queryRaw<FilaCreditosDelDia[]>`
+    const filas = await this.prisma.enEmpresa(function (tx) {
+      return tx.$queryRaw<FilaCreditosDelDia[]>`
       SELECT to_char(dv.fecha_resolucion AT TIME ZONE ${ZONA_HORARIA}, 'YYYY-MM-DD') AS fecha,
              sum(dv.monto_credito) AS creditos
       FROM devoluciones dv
@@ -98,13 +103,15 @@ export class ReportesRepository {
         AND dv.fecha_resolucion < ${hasta}
       GROUP BY 1
       ORDER BY 1`;
+    });
     return filas.map(function (fila) {
       return { fecha: fila.fecha, creditos: new Prisma.Decimal(fila.creditos) };
     });
   }
 
   async carteraPorTramo(fechaCorte: string): Promise<FilaTramoCartera[]> {
-    const filas = await this.prisma.$queryRaw<FilaTramoCartera[]>`
+    const filas = await this.prisma.enEmpresa(function (tx) {
+      return tx.$queryRaw<FilaTramoCartera[]>`
       SELECT CASE
                WHEN dias IS NULL THEN 'sin_vencimiento'
                WHEN dias <= 0 THEN 'por_vencer'
@@ -123,6 +130,7 @@ export class ReportesRepository {
           AND saldo > 0
       ) AS facturas_con_saldo
       GROUP BY 1`;
+    });
     return filas.map(function (fila) {
       return { tramo: fila.tramo, cantidad: fila.cantidad, saldo: new Prisma.Decimal(fila.saldo) };
     });
@@ -133,7 +141,8 @@ export class ReportesRepository {
     hasta: Date,
     limite: number,
   ): Promise<FilaProductoEntregado[]> {
-    const filas = await this.prisma.$queryRaw<FilaProductoEntregado[]>`
+    const filas = await this.prisma.enEmpresa(function (tx) {
+      return tx.$queryRaw<FilaProductoEntregado[]>`
       SELECT pr.codigo AS "productoCodigo",
              pr.nombre AS "productoNombre",
              pr.maneja_variantes AS "manejaVariantes",
@@ -154,6 +163,7 @@ export class ReportesRepository {
       GROUP BY v.id, pr.id
       ORDER BY unidades DESC, pr.codigo ASC, v.nombre ASC, v.id ASC
       LIMIT ${limite}`;
+    });
     return filas.map(function (fila) {
       return { ...fila, ventas: new Prisma.Decimal(fila.ventas) };
     });

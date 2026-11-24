@@ -39,6 +39,8 @@ export const MENSAJE_SOLO_DESARROLLADOR =
   'Solo un desarrollador puede crear o modificar usuarios desarrolladores';
 export const MENSAJE_ULTIMO_DESARROLLADOR = 'Debe quedar al menos un desarrollador activo';
 
+const MOTIVO_REGISTRO_PUBLICO = 'ruta-publica-hasta-fase-13';
+
 type CargaRecibida = Omit<CargaToken, 'empresaId'> & { empresaId?: unknown };
 
 export function empresaDeLaCarga(carga: CargaRecibida): number | null {
@@ -169,7 +171,10 @@ export class SeguridadService {
   ) {}
 
   async iniciarSesion(solicitud: SolicitudInicioSesion): Promise<RespuestaInicioSesion> {
-    const usuario = await this.repositorio.buscarUsuarioPorTelefono(solicitud.telefono);
+    const usuario = await this.repositorio.buscarUsuarioPorTelefonoSinEmpresa(
+      'inicio-de-sesion',
+      solicitud.telefono,
+    );
     const contrasenaValida = await compare(
       solicitud.contrasena,
       usuario ? usuario.contrasenaHash : HASH_SIMULADO,
@@ -182,11 +187,19 @@ export class SeguridadService {
 
   async registrarCliente(solicitud: SolicitudRegistroCliente): Promise<RespuestaInicioSesion> {
     const correo = solicitud.correo ? normalizarCorreo(solicitud.correo) : null;
-    if (await this.repositorio.buscarUsuarioPorTelefono(solicitud.telefono)) {
+    if (
+      await this.repositorio.buscarUsuarioPorTelefonoSinEmpresa(
+        MOTIVO_REGISTRO_PUBLICO,
+        solicitud.telefono,
+      )
+    ) {
       throw new ConflictException(MENSAJE_TELEFONO_CON_CUENTA);
     }
-    if (correo) {
-      await this.verificarCorreoDisponible(correo, null);
+    if (
+      correo &&
+      (await this.repositorio.buscarUsuarioPorCorreoSinEmpresa(MOTIVO_REGISTRO_PUBLICO, correo))
+    ) {
+      throw new ConflictException(MENSAJE_CORREO_REPETIDO);
     }
     const datos = {
       nombre: solicitud.nombre,
@@ -197,7 +210,7 @@ export class SeguridadService {
     };
     const repositorio = this.repositorio;
     const usuario = await convertirConflicto(
-      repositorio.enTransaccion(async function (tx) {
+      repositorio.enTransaccionSinEmpresa(MOTIVO_REGISTRO_PUBLICO, async function (tx) {
         const creado = await repositorio.crearUsuarioEnTransaccion(tx, datos);
         const existente = await repositorio.bloquearClienteSinUsuario(
           tx,
@@ -388,7 +401,7 @@ export class SeguridadService {
         validarActualizacion(usuario, solicitud, actual);
         await verificarUltimosActivos(repositorio, tx, usuario, solicitud);
         if (correo) {
-          await verificarCorreo(correo, id);
+          await verificarCorreo(correo, id, tx);
         }
         const resultado = await repositorio.actualizarUsuario(id, cambios, tx);
         if (solicitud.rol !== undefined && solicitud.rol !== usuario.rol) {
@@ -425,8 +438,12 @@ export class SeguridadService {
     }
   }
 
-  private async verificarCorreoDisponible(correo: string, idPropio: number | null): Promise<void> {
-    const existente = await this.repositorio.buscarUsuarioPorCorreo(correo);
+  private async verificarCorreoDisponible(
+    correo: string,
+    idPropio: number | null,
+    tx?: Transaccion,
+  ): Promise<void> {
+    const existente = await this.repositorio.buscarUsuarioPorCorreo(correo, tx);
     if (existente && existente.id !== idPropio) {
       throw new ConflictException(MENSAJE_CORREO_REPETIDO);
     }

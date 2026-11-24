@@ -76,18 +76,19 @@ export interface DatosEntradaHistorial {
 export class PermisosRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  buscarUsuarioConAjustes(
-    id: number,
-    tx: Transaccion = this.prisma,
-  ): Promise<UsuarioConAjustes | null> {
-    return tx.usuario.findUnique({
-      where: { id },
-      select: SELECCION_PERMISOS_USUARIO,
+  buscarUsuarioConAjustes(id: number, tx?: Transaccion): Promise<UsuarioConAjustes | null> {
+    return this.prisma.conTransaccion(tx, async function (cliente) {
+      return cliente.usuario.findUnique({
+        where: { id },
+        select: SELECCION_PERMISOS_USUARIO,
+      });
     });
   }
 
   async existeUsuario(id: number): Promise<boolean> {
-    const usuario = await this.prisma.usuario.findUnique({ where: { id }, select: { id: true } });
+    const usuario = await this.prisma.enEmpresa(function (tx) {
+      return tx.usuario.findUnique({ where: { id }, select: { id: true } });
+    });
     return usuario !== null;
   }
 
@@ -95,20 +96,22 @@ export class PermisosRepository {
     consulta: ConsultaHistorialPermisos,
   ): Promise<[EntradaHistorialConUsuarios[], number]> {
     const where: Prisma.UsuarioPermisoHistorialWhereInput = { usuarioId: consulta.usuarioId };
-    return this.prisma.$transaction([
-      this.prisma.usuarioPermisoHistorial.findMany({
-        where,
-        select: SELECCION_HISTORIAL,
-        orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
-        skip: consulta.saltar,
-        take: consulta.tomar,
-      }),
-      this.prisma.usuarioPermisoHistorial.count({ where }),
-    ]);
+    return this.prisma.enEmpresaPorLotes(function (cliente) {
+      return [
+        cliente.usuarioPermisoHistorial.findMany({
+          where,
+          select: SELECCION_HISTORIAL,
+          orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
+          skip: consulta.saltar,
+          take: consulta.tomar,
+        }),
+        cliente.usuarioPermisoHistorial.count({ where }),
+      ];
+    });
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(operacion, OPCIONES_TRANSACCION);
+    return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION);
   }
 
   async bloquearUsuario(tx: Transaccion, id: number): Promise<UsuarioBloqueado | null> {

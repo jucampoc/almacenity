@@ -97,7 +97,7 @@ apps/api/src/
 └── generated/    cliente de Prisma generado (ignorado por git)
 ```
 
-Controlador → servicio → repositorio. Solo el repositorio usa PrismaService; el servicio contiene la lógica de negocio; el controlador solo delega.
+Controlador → servicio → repositorio. Solo el repositorio usa PrismaService; el servicio contiene la lógica de negocio; el controlador solo delega. Los repositorios consultan solo con `this.prisma.enEmpresa`, `enEmpresaPorLotes`, `conTransaccion` o `fueraDeEmpresa` (fase 5 multiempresa); una regla de ESLint prohíbe el acceso directo, y dentro de una transacción se pasa siempre el `tx` recibido.
 
 Excepción: AppService (endpoint de salud) usa PrismaService directamente porque es infraestructura, no negocio.
 

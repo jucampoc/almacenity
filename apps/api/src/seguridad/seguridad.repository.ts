@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AjustePermisoUsuario, FiltroUsuarios } from '@almacenity/tipos';
 import { Prisma, Rol, Usuario } from '../generated/prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService, type MotivoSinEmpresa } from '../prisma/prisma.service';
 
 export interface DatosNuevoUsuario {
   nombre: string;
@@ -50,19 +50,30 @@ export interface CambiosUsuario {
 export class SeguridadRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  buscarUsuarioPorTelefono(
+  buscarUsuarioPorTelefono(telefono: string, tx?: Transaccion): Promise<Usuario | null> {
+    return this.prisma.conTransaccion(tx, function (cliente) {
+      return cliente.usuario.findUnique({ where: { telefono } });
+    });
+  }
+
+  buscarUsuarioPorTelefonoSinEmpresa(
+    motivo: MotivoSinEmpresa,
     telefono: string,
-    tx: Transaccion = this.prisma,
   ): Promise<Usuario | null> {
-    return tx.usuario.findUnique({ where: { telefono } });
+    return this.prisma.fueraDeEmpresa(motivo, function (cliente) {
+      return cliente.usuario.findUnique({ where: { telefono } });
+    });
   }
 
   buscarUsuarioPorId(id: number): Promise<Usuario | null> {
-    return this.prisma.usuario.findUnique({ where: { id } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.usuario.findUnique({ where: { id } });
+    });
   }
 
   async buscarUsuarioVigente(id: number): Promise<UsuarioVigente | null> {
-    const filas = await this.prisma.$queryRaw<UsuarioVigente[]>`
+    const filas = await this.prisma.fueraDeEmpresa('validacion-de-sesion', function (cliente) {
+      return cliente.$queryRaw<UsuarioVigente[]>`
       SELECT
         u.id,
         u.nombre,
@@ -77,11 +88,23 @@ export class SeguridadRepository {
       LEFT JOIN usuario_permisos p ON p.usuario_id = u.id
       WHERE u.id = ${id} AND u.activo
       GROUP BY u.id`;
+    });
     return filas[0] ?? null;
   }
 
-  buscarUsuarioPorCorreo(correo: string, tx: Transaccion = this.prisma): Promise<Usuario | null> {
-    return tx.usuario.findUnique({ where: { correo } });
+  buscarUsuarioPorCorreo(correo: string, tx?: Transaccion): Promise<Usuario | null> {
+    return this.prisma.conTransaccion(tx, function (cliente) {
+      return cliente.usuario.findUnique({ where: { correo } });
+    });
+  }
+
+  buscarUsuarioPorCorreoSinEmpresa(
+    motivo: MotivoSinEmpresa,
+    correo: string,
+  ): Promise<Usuario | null> {
+    return this.prisma.fueraDeEmpresa(motivo, function (cliente) {
+      return cliente.usuario.findUnique({ where: { correo } });
+    });
   }
 
   async bloquearUsuarioActivo(tx: Transaccion, id: number): Promise<Usuario | null> {
@@ -99,22 +122,26 @@ export class SeguridadRepository {
   }
 
   listarUsuarios(filtro: FiltroUsuarios): Promise<Usuario[]> {
-    return this.prisma.usuario.findMany({
-      where: {
-        rol: filtro.rol,
-        OR: filtro.busqueda
-          ? [
-              { nombre: { contains: filtro.busqueda, mode: 'insensitive' } },
-              { telefono: { contains: filtro.busqueda } },
-            ]
-          : undefined,
-      },
-      orderBy: { nombre: 'asc' },
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.usuario.findMany({
+        where: {
+          rol: filtro.rol,
+          OR: filtro.busqueda
+            ? [
+                { nombre: { contains: filtro.busqueda, mode: 'insensitive' } },
+                { telefono: { contains: filtro.busqueda } },
+              ]
+            : undefined,
+        },
+        orderBy: { nombre: 'asc' },
+      });
     });
   }
 
   crearUsuario(datos: DatosNuevoUsuario): Promise<Usuario> {
-    return this.prisma.usuario.create({ data: datos });
+    return this.prisma.enEmpresa(function (tx) {
+      return crearUsuarioEn(tx, datos);
+    });
   }
 
   crearUsuarioCliente(datos: DatosNuevoUsuario, direccion: string): Promise<Usuario> {
@@ -130,24 +157,28 @@ export class SeguridadRepository {
     });
   }
 
-  actualizarUsuario(
-    id: number,
-    cambios: CambiosUsuario,
-    tx: Transaccion = this.prisma,
-  ): Promise<Usuario> {
-    return tx.usuario.update({ where: { id }, data: cambios });
+  actualizarUsuario(id: number, cambios: CambiosUsuario, tx?: Transaccion): Promise<Usuario> {
+    return this.prisma.conTransaccion(tx, function (cliente) {
+      return cliente.usuario.update({ where: { id }, data: cambios });
+    });
   }
 
   actualizarContrasena(id: number, contrasenaHash: string): Promise<Usuario> {
-    return this.prisma.usuario.update({ where: { id }, data: { contrasenaHash } });
+    return this.prisma.enEmpresa(function (tx) {
+      return tx.usuario.update({ where: { id }, data: { contrasenaHash } });
+    });
   }
 
-  contarDuenosActivos(tx: Transaccion = this.prisma): Promise<number> {
-    return tx.usuario.count({ where: { rol: Rol.dueno, activo: true } });
+  contarDuenosActivos(tx?: Transaccion): Promise<number> {
+    return this.prisma.conTransaccion(tx, function (cliente) {
+      return cliente.usuario.count({ where: { rol: Rol.dueno, activo: true } });
+    });
   }
 
-  contarDesarrolladoresActivos(tx: Transaccion = this.prisma): Promise<number> {
-    return tx.usuario.count({ where: { rol: Rol.desarrollador, activo: true } });
+  contarDesarrolladoresActivos(tx?: Transaccion): Promise<number> {
+    return this.prisma.conTransaccion(tx, function (cliente) {
+      return cliente.usuario.count({ where: { rol: Rol.desarrollador, activo: true } });
+    });
   }
 
   async bloquearRolesActivos(tx: Transaccion): Promise<void> {
@@ -155,7 +186,14 @@ export class SeguridadRepository {
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(operacion);
+    return this.prisma.enEmpresa(operacion);
+  }
+
+  enTransaccionSinEmpresa<T>(
+    motivo: MotivoSinEmpresa,
+    operacion: (tx: Transaccion) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.enTransaccionFueraDeEmpresa(motivo, operacion);
   }
 
   crearUsuarioEnTransaccion(tx: Transaccion, datos: DatosNuevoUsuario): Promise<Usuario> {
