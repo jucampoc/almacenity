@@ -12,7 +12,8 @@ import type {
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-ubicaciones-1';
@@ -23,7 +24,7 @@ const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
 
 describe('Administración de ubicaciones y cuartos (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let tokenDueno: string;
   let tokenEncargada: string;
   let tokenEmpacador: string;
@@ -107,7 +108,7 @@ describe('Administración de ubicaciones y cuartos (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     const producto = await prisma.producto.findFirstOrThrow({ orderBy: { id: 'asc' } });
     productoId = producto.id;
     ubicacionOriginal = producto.ubicacionId;

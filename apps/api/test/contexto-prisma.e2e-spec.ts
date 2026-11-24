@@ -13,6 +13,7 @@ import {
   type MotivoSinEmpresa,
   PrismaService,
 } from './../src/prisma/prisma.service';
+import { clientePropietario } from './propietario';
 
 const PREFIJO = 'Contexto prisma e2e';
 const SET_CONFIG = /^SELECT set_config\(\$1, \$2, true\)$/;
@@ -71,7 +72,7 @@ describe('Contexto de empresa en Prisma con enEmpresa (e2e)', function () {
   }
 
   async function nombresGuardados(): Promise<string[]> {
-    const filas = await servicio.categoria.findMany({
+    const filas = await clientePropietario().categoria.findMany({
       where: { nombre: { startsWith: PREFIJO } },
       orderBy: { nombre: 'asc' },
     });
@@ -105,11 +106,11 @@ describe('Contexto de empresa en Prisma con enEmpresa (e2e)', function () {
         return original(...argumentos);
       };
     });
-    await servicio.categoria.deleteMany({ where: { nombre: { startsWith: PREFIJO } } });
+    await clientePropietario().categoria.deleteMany({ where: { nombre: { startsWith: PREFIJO } } });
   });
 
   afterAll(async function () {
-    await servicio.categoria.deleteMany({ where: { nombre: { startsWith: PREFIJO } } });
+    await clientePropietario().categoria.deleteMany({ where: { nombre: { startsWith: PREFIJO } } });
     await servicio.onModuleDestroy();
   });
 

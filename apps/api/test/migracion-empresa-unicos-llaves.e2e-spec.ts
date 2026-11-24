@@ -7,7 +7,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import type { PoolClient } from 'pg';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import {
   limpiarEmpresaB,
   sembrarEmpresaB,
@@ -20,6 +19,8 @@ import {
   insertar,
   intentar,
 } from './aislamiento/sql-revertido';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const TABLAS_NEGOCIO = [
   'clientes',
@@ -252,7 +253,7 @@ async function completarTablas(cliente: PoolClient, cadena: Cadena): Promise<voi
 
 describe('Migración de unicidades y llaves foráneas por empresa (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let semilla: SemillaEmpresaB;
   let usuarioA: number;
 
@@ -262,7 +263,7 @@ describe('Migración de unicidades y llaves foráneas por empresa (e2e)', functi
     }).compile();
     app = modulo.createNestApplication<NestExpressApplication>();
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     semilla = await sembrarEmpresaB(prisma);
     usuarioA = (
       await prisma.usuario.findFirstOrThrow({

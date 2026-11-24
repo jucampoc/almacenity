@@ -11,7 +11,6 @@ import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { MENSAJE_SUSCRIPCION_AJENA } from './../src/comun/push/mensajes-push';
 import { ProveedorPush, type DestinoPush } from './../src/comun/push/proveedor-push';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { INVENTARIO_RUTAS } from './aislamiento/inventario-rutas';
 import {
   CONTRASENA_EMPRESA_B,
@@ -19,6 +18,8 @@ import {
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const ARCHIVO_CASOS = 'aislamiento-notificaciones.e2e-spec.ts';
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -62,7 +63,7 @@ function endpoint(nombre: string): string {
 
 describe('Aislamiento de push, tiempo real y límites entre empresas (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let semilla: SemillaEmpresaB;
   let puerto: number;
   const tokens = {} as Record<Quien, string>;
@@ -223,7 +224,7 @@ describe('Aislamiento de push, tiempo real y límites entre empresas (e2e)', fun
     configurarAplicacion(app);
     await app.listen(0, '127.0.0.1');
     puerto = (app.getHttpServer().address() as AddressInfo).port;
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiarA();
     semilla = await sembrarEmpresaB(prisma);
     await prisma.variante.update({ where: { id: semilla.varianteId }, data: { stockActual: 100 } });

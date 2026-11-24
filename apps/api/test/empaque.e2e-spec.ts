@@ -15,9 +15,11 @@ import type {
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { buscarClaves } from './detector-claves';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
+import { PrismaService } from './../src/prisma/prisma.service';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-empaque-1';
@@ -40,7 +42,7 @@ interface LineaPrueba {
 
 describe('Pedidos por empacar (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let tokenDueno: string;
   let tokenEncargada: string;
   let tokenEmpacador: string;
@@ -144,7 +146,7 @@ describe('Pedidos por empacar (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiarUsuarios();
     tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
     tokenEncargada = await entrar('3000000001');
@@ -491,7 +493,7 @@ describe('Pedidos por empacar (e2e)', function () {
 
     async function esperarBloqueo() {
       for (let intento = 0; intento < 100; intento++) {
-        const filas = await prisma.$queryRaw<{ esperando: bigint }[]>`
+        const filas = await app.get(PrismaService).$queryRaw<{ esperando: bigint }[]>`
           SELECT count(*) AS esperando
           FROM pg_stat_activity
           WHERE datname = current_database() AND wait_event_type = 'Lock'`;

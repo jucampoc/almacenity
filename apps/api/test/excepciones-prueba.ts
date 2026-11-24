@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
 
 const MIGRACION = join(
@@ -27,7 +27,7 @@ export function sqlCargaHistorica(): string {
     .replace(/;$/, '');
 }
 
-export async function cargarExcepcionesHistoricas(prisma: PrismaService): Promise<number> {
+export async function cargarExcepcionesHistoricas(prisma: PrismaClient): Promise<number> {
   return prisma.$executeRawUnsafe(sqlCargaHistorica());
 }
 

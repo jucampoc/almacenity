@@ -6,7 +6,8 @@ import request from 'supertest';
 import type { PerfilPropio, RespuestaInicioSesion, Rol } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const PREFIJO = '3990021';
 const CONTRASENA = 'clave-perfil-1';
@@ -16,7 +17,7 @@ const PATRON_SECRETO = /contrasena|hash/i;
 
 describe('Perfil propio (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
 
   async function entrar(telefono: string, contrasena = CONTRASENA) {
     return request(app.getHttpServer())
@@ -70,7 +71,7 @@ describe('Perfil propio (e2e)', function () {
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
   });
 
   beforeEach(async function () {

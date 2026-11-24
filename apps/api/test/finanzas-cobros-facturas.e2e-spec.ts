@@ -18,10 +18,11 @@ import { AppModule } from './../src/app.module';
 import { Prisma } from './../src/generated/prisma/client';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { fechaEnZona, inicioDelDia, sumarDias } from './../src/comun/fechas/zona-horaria';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 import { numeroPedidoNuevo } from './numeracion-prueba';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-cobros-1';
@@ -53,7 +54,7 @@ interface DatosFactura {
 
 describe('Facturas por cobrar del repartidor (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let tokenDueno: string;
   let tokenEncargada: string;
   let tokenEmpacador: string;
@@ -172,7 +173,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiar();
     tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
     tokenEncargada = await entrar('3000000001');

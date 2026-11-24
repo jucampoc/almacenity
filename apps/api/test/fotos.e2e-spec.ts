@@ -16,7 +16,8 @@ import type {
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const PREFIJO_CODIGO = 'E2EF-';
 const RUTA_ARCHIVOS = '/api/archivos/';
@@ -24,7 +25,7 @@ const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
 describe('Fotos de productos (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let directorio: string;
   let tokenEncargada: string;
   let tokenEmpacador: string;
@@ -82,7 +83,7 @@ describe('Fotos de productos (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiarRegistros();
 
     tokenEncargada = await entrar('3000000001');

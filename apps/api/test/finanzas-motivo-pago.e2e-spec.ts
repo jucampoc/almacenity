@@ -11,9 +11,10 @@ import type {
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { numeroPedidoNuevo } from './numeracion-prueba';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const NOMBRE_CLIENTE_MOTIVO = 'Cliente Motivo Visible e2e';
@@ -28,7 +29,7 @@ function mensajeMotivo(numero: number, pesos: string): RegExp {
 
 describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let token: string;
   let idEncargada: number;
   let idCliente: number;
@@ -118,7 +119,7 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     token = (
       (
         await request(app.getHttpServer())

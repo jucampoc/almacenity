@@ -6,7 +6,8 @@ import type { MovimientoRegistrado, RespuestaInicioSesion } from '@almacenity/ti
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { Prisma } from './../src/generated/prisma/client';
-import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA_SALIDAS = '/api/inventario/movimientos/salidas';
@@ -21,7 +22,7 @@ interface EstadoVariante {
 
 describe('Salidas y ajustes (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let tokenEncargada: string;
   let tokenEmpacador: string;
   const variantes: Record<string, number> = {};
@@ -70,7 +71,7 @@ describe('Salidas y ajustes (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     tokenEncargada = await entrar('3000000001');
     tokenEmpacador = await entrar('3000000002');
 

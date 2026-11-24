@@ -10,7 +10,8 @@ import {
   type AlmacenamientoArchivos,
 } from './../src/comun/almacenamiento/almacenamiento-archivos';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const TELEFONOS_SEMILLA = ['3000000000', '3000000001', '3000000002', '3000000003', '3000000004'];
@@ -28,7 +29,7 @@ const PATRON_429 = /^Demasiados intentos\. Intenta de nuevo en \d+ segundos?\.$/
 describe('Límites de intentos y encabezados de seguridad (e2e)', function () {
   let app: NestExpressApplication;
   let almacenamiento: AlmacenamientoArchivos;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   const CLAVE_FOTO = 'pruebas/limites-e2e.webp';
   const anteriores: Record<string, string | undefined> = {};
 
@@ -65,7 +66,7 @@ describe('Límites de intentos y encabezados de seguridad (e2e)', function () {
     configurarAplicacion(app);
     await app.init();
     almacenamiento = app.get<AlmacenamientoArchivos>(ALMACENAMIENTO_ARCHIVOS);
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     const contrasenaHash = await hash(CONTRASENA_SEMILLA, 10);
     await prisma.usuario.createMany({
       data: TELEFONOS_EXTRA.map(function (telefono) {

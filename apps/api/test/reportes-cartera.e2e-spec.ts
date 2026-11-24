@@ -20,9 +20,10 @@ import {
   sumarDias,
 } from './../src/comun/fechas/zona-horaria';
 import { Prisma } from './../src/generated/prisma/client';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 import { numeroPedidoNuevo } from './numeracion-prueba';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-cartera-1';
@@ -49,7 +50,7 @@ type Delta = Partial<Record<TramoCartera, { cantidad: number; saldo: string }>>;
 
 describe('Reporte de cartera por vencimiento (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let tokenDueno: string;
   let tokenEncargada: string;
   let tokenEmpacador: string;
@@ -167,7 +168,7 @@ describe('Reporte de cartera por vencimiento (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiar();
     tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
     tokenEncargada = await entrar('3000000001');

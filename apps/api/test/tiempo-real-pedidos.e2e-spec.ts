@@ -11,7 +11,8 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { ProveedorPush } from './../src/comun/push/proveedor-push';
 import { EventosPedidos } from './../src/comun/tiempo-real/eventos-pedidos';
-import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA_EVENTOS = '/api/tiempo-real/eventos';
@@ -49,7 +50,7 @@ function contar(conexion: Conexion, tipo: string): number {
 
 describe('Canal en tiempo real de pedidos (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let puerto: number;
   const tokens: Record<string, string> = {};
   let idCliente: number;
@@ -185,7 +186,7 @@ describe('Canal en tiempo real de pedidos (e2e)', function () {
     configurarAplicacion(app);
     await app.listen(0, '127.0.0.1');
     puerto = (app.getHttpServer().address() as AddressInfo).port;
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     const telefonos: Record<string, string> = {
       dueno: process.env.SEMILLA_DUENO_TELEFONO as string,
       encargada: '3000000001',

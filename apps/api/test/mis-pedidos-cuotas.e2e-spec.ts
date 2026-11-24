@@ -5,8 +5,9 @@ import request from 'supertest';
 import type { DetallePedidoCliente, RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { numeroPedidoNuevo } from './numeracion-prueba';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA = '/api/ventas/mis-pedidos';
@@ -22,7 +23,7 @@ interface CuotaGuardada {
 
 describe('Plan de cuotas en el detalle de Mi pedido (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let token: string;
   let idCliente: number;
   let idEncargada: number;
@@ -111,7 +112,7 @@ describe('Plan de cuotas en el detalle de Mi pedido (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     token = (
       (
         await request(app.getHttpServer())

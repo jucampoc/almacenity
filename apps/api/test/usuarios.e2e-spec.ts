@@ -7,7 +7,8 @@ import type { RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { Permiso } from './../src/comun/decoradores/permiso.decorator';
-import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const PREFIJO_TELEFONO = '3990001';
 const TELEFONO_EMPACADOR = `${PREFIJO_TELEFONO}001`;
@@ -35,7 +36,7 @@ class ControladorPruebaVigencia {
 
 describe('Usuarios (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let tokenDueno: string;
   let tokenEncargada: string;
   let idDueno: number;
@@ -70,7 +71,7 @@ describe('Usuarios (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiar();
 
     const sesionDueno = await iniciarSesion(TELEFONO_DUENO, CONTRASENA_SEMILLA).expect(200);

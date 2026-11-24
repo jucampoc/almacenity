@@ -33,7 +33,7 @@ export default defineConfig([
         'error',
         {
           selector:
-            "MemberExpression[object.type='MemberExpression'][object.object.type='ThisExpression'][object.property.name='prisma'][property.name!=/^(enEmpresa|enEmpresaPorLotes|conTransaccion|fueraDeEmpresa|enTransaccionFueraDeEmpresa)$/]",
+            "MemberExpression[object.type='MemberExpression'][object.object.type='ThisExpression'][object.property.name='prisma'][property.name!=/^(enEmpresa|enEmpresaPorLotes|conTransaccion|fueraDeEmpresa|enTransaccionFueraDeEmpresa|enEmpresaPublica)$/]",
           message:
             'Consulta directa sin contexto de empresa: usa this.prisma.enEmpresa, enEmpresaPorLotes, conTransaccion o fueraDeEmpresa.',
         },

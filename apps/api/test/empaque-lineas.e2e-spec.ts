@@ -15,7 +15,8 @@ import type {
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-lineas-1';
@@ -30,7 +31,7 @@ interface LineaPrueba {
 
 describe('Empaque por línea (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   const tokens: Record<string, string> = {};
   let idEmpacador: number;
   let escoba: LineaPrueba;
@@ -138,7 +139,7 @@ describe('Empaque por línea (e2e)', function () {
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiarUsuarios();
     tokens.dueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
     tokens.encargada = await entrar('3000000001');

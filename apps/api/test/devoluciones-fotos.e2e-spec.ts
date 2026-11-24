@@ -21,9 +21,10 @@ import {
   ALMACENAMIENTO_ARCHIVOS,
   type AlmacenamientoArchivos,
 } from './../src/comun/almacenamiento/almacenamiento-archivos';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { DevolucionesRepository } from './../src/ventas/devoluciones/devoluciones.repository';
 import { numeroPedidoNuevo } from './numeracion-prueba';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-fotos-dev-1';
@@ -37,7 +38,7 @@ const MENSAJE_INEXISTENTE = 'La devolución no existe';
 
 describe('Fotos de devoluciones (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let directorio: string;
   let tokenDueno: string;
   let tokenEncargada: string;
@@ -170,7 +171,7 @@ describe('Fotos de devoluciones (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiarUsuarios();
     tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
     tokenEncargada = await entrar('3000000001');

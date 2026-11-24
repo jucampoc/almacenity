@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { hash } from 'bcryptjs';
 import type { Rol } from '@almacenity/tipos';
-import type { PrismaService, Transaccion } from './../../src/prisma/prisma.service';
+import type { PrismaClient } from './../../src/generated/prisma/client';
+import type { Transaccion } from './../../src/prisma/prisma.service';
 import { siguienteNumero } from './../../src/ventas/numeracion';
 import { clientePropietario } from './../propietario';
 
@@ -37,7 +38,7 @@ export interface SemillaEmpresaB {
   pagoId: number;
 }
 
-export async function verificarBaseDePrueba(prisma: PrismaService): Promise<void> {
+export async function verificarBaseDePrueba(prisma: PrismaClient): Promise<void> {
   const [fila] = await prisma.$queryRaw<{ base: string; permitida: boolean }[]>`
     SELECT current_database() AS "base",
            EXISTS (
@@ -88,7 +89,7 @@ export async function borrarExcepcionesDeFacturas(
   }
 }
 
-export async function limpiarEmpresaB(prisma: PrismaService): Promise<void> {
+export async function limpiarEmpresaB(prisma: PrismaClient): Promise<void> {
   const empresa = await prisma.empresa.findUnique({
     where: { identificador: EMPRESA_B.identificador },
   });
@@ -131,7 +132,7 @@ export async function limpiarEmpresaB(prisma: PrismaService): Promise<void> {
   });
 }
 
-export async function sembrarEmpresaB(prisma: PrismaService): Promise<SemillaEmpresaB> {
+export async function sembrarEmpresaB(prisma: PrismaClient): Promise<SemillaEmpresaB> {
   await verificarBaseDePrueba(prisma);
   await limpiarEmpresaB(prisma);
   const contrasenaHash = await hash(CONTRASENA_EMPRESA_B, 4);

@@ -7,7 +7,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import type { PoolClient } from 'pg';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import {
   limpiarEmpresaB,
   sembrarEmpresaB,
@@ -21,6 +20,8 @@ import {
   intentar,
   probarInsercion,
 } from './aislamiento/sql-revertido';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CODIGO_LLAVE_FORANEA = '23503';
 const LLAVES_DE_AUTOR = [
@@ -376,7 +377,7 @@ function sqlMigracion(): string {
 
 describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let semilla: SemillaEmpresaB;
   let usuarioA: number;
 
@@ -386,7 +387,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
     }).compile();
     app = modulo.createNestApplication<NestExpressApplication>();
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     semilla = await sembrarEmpresaB(prisma);
     usuarioA = (
       await prisma.usuario.findFirstOrThrow({

@@ -12,7 +12,6 @@ import type {
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import {
   CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
@@ -25,6 +24,8 @@ import {
   insertar,
   probarInsercion,
 } from './aislamiento/sql-revertido';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario, poolPropietario } from './propietario';
 
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PREFIJO = 'NUMEMP-';
@@ -59,7 +60,7 @@ async function conLimite<T>(promesa: Promise<T>, milisegundos: number): Promise<
 
 describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let semilla: SemillaEmpresaB;
   let sesionesA: Sesiones;
   let sesionesB: Sesiones;
@@ -207,7 +208,7 @@ describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiarA();
     historicos = {
       pedidos: await numerosPropios('pedidos'),
@@ -462,7 +463,7 @@ describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
     it('el bloqueo de numeración de una empresa no detiene a la otra ni altera sus números', async function () {
       const mayorA = await mayor('pedidos', EMPRESA_INICIAL_ID);
       const mayorB = await mayor('pedidos', semilla.empresaId);
-      const bloqueo = await prisma.pool.connect();
+      const bloqueo = await poolPropietario().connect();
       let pendienteA: Promise<Response> | undefined;
       let terminoA = false;
       try {

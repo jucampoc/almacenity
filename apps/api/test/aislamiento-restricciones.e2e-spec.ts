@@ -5,7 +5,6 @@ import type { PoolClient } from 'pg';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { restriccionUnica } from './../src/comun/prisma/restriccion-unica';
-import { PrismaService } from './../src/prisma/prisma.service';
 import {
   limpiarEmpresaB,
   sembrarEmpresaB,
@@ -20,6 +19,8 @@ import {
   siguienteNumeroEn,
   siguienteNumeroFactura,
 } from './aislamiento/sql-revertido';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CODIGO_LLAVE_FORANEA = '23503';
 const PRODUCTO_CON_CODIGO_A = 'COLISION-A';
@@ -378,7 +379,7 @@ async function errorDe(operacion: Promise<unknown>): Promise<unknown> {
 
 describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let semilla: SemillaEmpresaB;
   let valoresA: ValoresA;
   let usuarioA: number;
@@ -486,7 +487,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
     }).compile();
     app = modulo.createNestApplication<NestExpressApplication>();
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     semilla = await sembrarEmpresaB(prisma);
     valoresA = await leerValoresA();
     usuarioA = (

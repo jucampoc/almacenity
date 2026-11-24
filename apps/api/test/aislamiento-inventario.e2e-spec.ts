@@ -6,13 +6,14 @@ import type { RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { INVENTARIO_RUTAS } from './aislamiento/inventario-rutas';
 import {
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const ARCHIVO_CASOS = 'aislamiento-inventario.e2e-spec.ts';
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -39,7 +40,7 @@ interface DatosB {
 
 describe('Aislamiento del inventario entre empresas (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let semilla: SemillaEmpresaB;
   let datosB: DatosB;
   let token: string;
@@ -384,7 +385,7 @@ describe('Aislamiento del inventario entre empresas (e2e)', function () {
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiarA();
     semilla = await sembrarEmpresaB(prisma);
     const foto = await prisma.productoFoto.create({

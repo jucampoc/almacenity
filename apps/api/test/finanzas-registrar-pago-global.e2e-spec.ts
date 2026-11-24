@@ -16,10 +16,11 @@ import type {
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 import { numeroPedidoNuevo } from './numeracion-prueba';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-cobro-global-1';
@@ -44,7 +45,7 @@ interface Cuenta {
 
 describe('Registro de cobros desde facturas por dueño, encargada y desarrollador (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let dueno: Cuenta;
   let encargada: Cuenta;
   let empacador: Cuenta;
@@ -163,7 +164,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     dueno = await cuentaSemilla(process.env.SEMILLA_DUENO_TELEFONO as string);
     encargada = await cuentaSemilla('3000000001');
     empacador = await cuentaSemilla('3000000002');

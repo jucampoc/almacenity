@@ -25,6 +25,10 @@ export const MOTIVOS_SIN_EMPRESA = [
 
 export type MotivoSinEmpresa = (typeof MOTIVOS_SIN_EMPRESA)[number];
 
+export const MOTIVO_RUTA_PUBLICA = 'ruta-publica-hasta-fase-13';
+
+export type MotivoRutaPublica = typeof MOTIVO_RUTA_PUBLICA;
+
 export const PARAMETRO_EMPRESA = 'app.empresa_id';
 export const MENSAJE_SIN_CONTEXTO =
   'Consulta de empresa sin contexto: usa enEmpresa dentro de una petición autenticada o fueraDeEmpresa con un motivo permitido.';
@@ -111,6 +115,23 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     exigirMotivo(motivo);
     this.exigirFueraDeTransaccion();
     return operacion(this);
+  }
+
+  async enEmpresaPublica<T>(
+    motivo: MotivoRutaPublica,
+    empresaId: number,
+    operacion: (tx: Transaccion) => Promise<T>,
+  ): Promise<T> {
+    if (motivo !== MOTIVO_RUTA_PUBLICA) {
+      throw new Error(`Motivo de ruta pública no permitido: ${String(motivo)}`);
+    }
+    this.exigirFueraDeTransaccion();
+    return this.$transaction(async function (tx) {
+      await tx.$executeRaw`SELECT set_config(${PARAMETRO_EMPRESA}, ${String(empresaId)}, true)`;
+      return transaccionActiva.run(true, function () {
+        return operacion(tx);
+      });
+    });
   }
 
   async enTransaccionFueraDeEmpresa<T>(

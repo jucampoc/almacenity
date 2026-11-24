@@ -14,8 +14,9 @@ import type {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { Prisma } from './../src/generated/prisma/client';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { clavesConCosto } from './detector-claves';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA_PEDIDOS = '/api/ventas/pedidos';
@@ -31,7 +32,7 @@ interface EstadoVariante {
 
 describe('Pedidos del cliente (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let tokenCliente: string;
   let tokenSegundoCliente: string;
   let tokenEncargada: string;
@@ -115,7 +116,7 @@ describe('Pedidos del cliente (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     tokenCliente = await entrar('3000000004');
     tokenEncargada = await entrar('3000000001');
     tokenEmpacador = await entrar('3000000002');

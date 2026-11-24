@@ -16,12 +16,13 @@ import type {
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { fechaEnZona, sumarDias } from './../src/comun/fechas/zona-horaria';
 import { calcularVencimiento } from './../src/ventas/facturas/facturas.service';
 import { FacturasRepository } from './../src/ventas/facturas/facturas.repository';
 import { clavesConCosto } from './detector-claves';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
@@ -33,7 +34,7 @@ interface EstadoVariante {
 
 describe('Facturación (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let tokenEncargada: string;
   let tokenDistribuidor: string;
   let tokenEmpacador: string;
@@ -119,7 +120,7 @@ describe('Facturación (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     tokenEncargada = await entrar('3000000001');
     tokenEmpacador = await entrar('3000000002');
     tokenDistribuidor = await entrar('3000000003');

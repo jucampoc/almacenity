@@ -12,8 +12,9 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { fechaEnZona, inicioDelDia } from './../src/comun/fechas/zona-horaria';
 import { Prisma } from './../src/generated/prisma/client';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
@@ -31,7 +32,7 @@ function diaAnterior(fecha: string): string {
 
 describe('Historial de movimientos (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let tokenDueno: string;
   let tokenEncargada: string;
   let tokenEmpacador: string;
@@ -96,7 +97,7 @@ describe('Historial de movimientos (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     tokenDueno = (await entrar('3000000000')).tokenAcceso;
     const encargada = await entrar('3000000001');
     tokenEncargada = encargada.tokenAcceso;

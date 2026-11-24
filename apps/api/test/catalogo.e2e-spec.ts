@@ -13,8 +13,9 @@ import {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { puedeVerCostos } from './../src/comun/permisos/permisos';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { buscarClaves } from './detector-claves';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PATRON_PRIVADO =
@@ -33,7 +34,7 @@ const NOMBRES_SEMILLA = [
 
 describe('Catálogo público (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let tokenEncargada: string;
   const ids: Record<string, number> = {};
   const variantes: Record<string, number> = {};
@@ -69,7 +70,7 @@ describe('Catálogo público (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     const sesion = await request(app.getHttpServer())
       .post('/api/seguridad/iniciar-sesion')
       .send({ telefono: '3000000001', contrasena: CONTRASENA_SEMILLA })

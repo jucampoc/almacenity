@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Categoria } from '../../generated/prisma/client';
 import { Prisma } from '../../generated/prisma/client';
-import { PrismaService } from '../../prisma/prisma.service';
+import { EMPRESA_INICIAL_ID } from '../../comun/contexto/contexto-peticion';
+import { MOTIVO_RUTA_PUBLICA, PrismaService } from '../../prisma/prisma.service';
 
 export interface FiltroCandidatos {
   busqueda?: string;
@@ -104,68 +105,88 @@ export class CatalogoRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   listarCategoriasVisibles(ahora: Date): Promise<Categoria[]> {
-    return this.prisma.fueraDeEmpresa('ruta-publica-hasta-fase-13', function (tx) {
-      return tx.categoria.findMany({
-        where: { productos: { some: condicionVisible(ahora) } },
-      });
-    });
+    return this.prisma.enEmpresaPublica(
+      MOTIVO_RUTA_PUBLICA,
+      EMPRESA_INICIAL_ID,
+      async function (tx) {
+        return tx.categoria.findMany({
+          where: { productos: { some: condicionVisible(ahora) } },
+        });
+      },
+    );
   }
 
   listarCandidatos(filtro: FiltroCandidatos, ahora: Date): Promise<CandidatoCatalogo[]> {
     const busqueda = filtro.busqueda?.trim();
-    return this.prisma.fueraDeEmpresa('ruta-publica-hasta-fase-13', function (tx) {
-      return tx.producto.findMany({
-        where: {
-          ...condicionVisible(ahora),
-          categoriaId: filtro.categoriaId,
-          OR: busqueda
-            ? [
-                { nombre: { contains: busqueda, mode: 'insensitive' } },
-                { codigo: { contains: busqueda, mode: 'insensitive' } },
-                {
-                  variantes: {
-                    some: { activo: true, codigo: { contains: busqueda, mode: 'insensitive' } },
+    return this.prisma.enEmpresaPublica(
+      MOTIVO_RUTA_PUBLICA,
+      EMPRESA_INICIAL_ID,
+      async function (tx) {
+        return tx.producto.findMany({
+          where: {
+            ...condicionVisible(ahora),
+            categoriaId: filtro.categoriaId,
+            OR: busqueda
+              ? [
+                  { nombre: { contains: busqueda, mode: 'insensitive' } },
+                  { codigo: { contains: busqueda, mode: 'insensitive' } },
+                  {
+                    variantes: {
+                      some: { activo: true, codigo: { contains: busqueda, mode: 'insensitive' } },
+                    },
                   },
-                },
-              ]
-            : undefined,
-        },
-        select: {
-          id: true,
-          nombre: true,
-          variantes: {
-            where: { activo: true },
-            select: { stockActual: true, stockReservado: true },
+                ]
+              : undefined,
           },
-        },
-      });
-    });
+          select: {
+            id: true,
+            nombre: true,
+            variantes: {
+              where: { activo: true },
+              select: { stockActual: true, stockReservado: true },
+            },
+          },
+        });
+      },
+    );
   }
 
   buscarPagina(ids: number[], ahora: Date): Promise<ProductoPaginaCatalogo[]> {
-    return this.prisma.fueraDeEmpresa('ruta-publica-hasta-fase-13', function (tx) {
-      return tx.producto.findMany({
-        where: { id: { in: ids } },
-        include: inclusionPagina(ahora),
-      });
-    });
+    return this.prisma.enEmpresaPublica(
+      MOTIVO_RUTA_PUBLICA,
+      EMPRESA_INICIAL_ID,
+      async function (tx) {
+        return tx.producto.findMany({
+          where: { id: { in: ids } },
+          include: inclusionPagina(ahora),
+        });
+      },
+    );
   }
 
   buscarDetalle(id: number, ahora: Date): Promise<ProductoDetalleCatalogo | null> {
-    return this.prisma.fueraDeEmpresa('ruta-publica-hasta-fase-13', function (tx) {
-      return tx.producto.findFirst({
-        where: { id, ...condicionVisible(ahora) },
-        include: inclusionDetalle(ahora),
-      });
-    });
+    return this.prisma.enEmpresaPublica(
+      MOTIVO_RUTA_PUBLICA,
+      EMPRESA_INICIAL_ID,
+      async function (tx) {
+        return tx.producto.findFirst({
+          where: { id, ...condicionVisible(ahora) },
+          include: inclusionDetalle(ahora),
+        });
+      },
+    );
   }
 
   buscarVariantesVisibles(ids: number[], ahora: Date): Promise<VarianteVisible[]> {
-    return this.prisma.fueraDeEmpresa('ruta-publica-hasta-fase-13', function (tx) {
-      return tx.variante.findMany({
-        where: { id: { in: ids }, activo: true, producto: condicionVisible(ahora) },
-        select: seleccionVarianteCarrito(ahora),
-      });
-    });
+    return this.prisma.enEmpresaPublica(
+      MOTIVO_RUTA_PUBLICA,
+      EMPRESA_INICIAL_ID,
+      async function (tx) {
+        return tx.variante.findMany({
+          where: { id: { in: ids }, activo: true, producto: condicionVisible(ahora) },
+          select: seleccionVarianteCarrito(ahora),
+        });
+      },
+    );
   }
 }

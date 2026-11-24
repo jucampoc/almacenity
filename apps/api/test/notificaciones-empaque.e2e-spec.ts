@@ -12,7 +12,8 @@ import {
   ProveedorPush,
   type DestinoPush,
 } from './../src/comun/push/proveedor-push';
-import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PREFIJO_ENDPOINT = 'https://fcm.googleapis.com/fcm/send/empaque-e2e-';
@@ -44,7 +45,7 @@ async function esperarHasta(condicion: () => boolean, maximoMs = 3000): Promise<
 
 describe('Notificaciones push de pedidos listos para empacar (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   const proveedor = {
     clavePublica: jest.fn<string | null, []>(),
     enviar: jest.fn<Promise<void>, [DestinoPush, string]>(),
@@ -136,7 +137,7 @@ describe('Notificaciones push de pedidos listos para empacar (e2e)', function ()
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiarUsuarios();
     const telefonos: Record<string, string> = {
       dueno: process.env.SEMILLA_DUENO_TELEFONO as string,

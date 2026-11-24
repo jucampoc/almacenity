@@ -304,6 +304,38 @@ CREATE POLICY pedidos_empresa ON pedidos
 - `FORCE` aplica la política también al dueño de la tabla. No afecta a superusuarios ni a roles con `BYPASSRLS`.
 - `WITH CHECK` impide que una sentencia de la aplicación inserte o mueva filas a una empresa distinta de la del contexto.
 
+**Implementación de la fase 11a** (migración `20261205120000_rls_inventario`, posterior a `20261204120000_numeros_por_empresa`):
+
+- **Tablas protegidas.** Las 8 tablas de inventario tienen `ENABLE ROW LEVEL SECURITY` y `FORCE ROW LEVEL SECURITY`: `categorias`, `cuartos`, `ubicaciones`, `productos`, `variantes`, `producto_fotos`, `precios` y `movimientos_inventario`.
+  - Cada una tiene la política `<tabla>_empresa` para todos los comandos y todos los roles, con `USING` y `WITH CHECK` iguales: `empresa_id = NULLIF(current_setting('app.empresa_id', true), '')::int`.
+  - Las demás tablas siguen sin RLS hasta las fases 11b y 11c.
+- **Quién queda sujeto.**
+  - El rol de la api (`almacenity_app`) queda sujeto a las políticas: no es dueño y no tiene `BYPASSRLS` (fase 10).
+  - El rol de migraciones también es dueño de las tablas, pero su `BYPASSRLS` le permite ejecutar migraciones de datos.
+- **Rutas de la API.**
+  - Las rutas privadas ya fijan el contexto con `enEmpresa` (fase 5), así que no cambian.
+  - **Catálogo público hasta la fase 13.** Con RLS forzado, `fueraDeEmpresa` ya no vería productos. Por eso el catálogo usa el nuevo `PrismaService.enEmpresaPublica`, que solo acepta el motivo `ruta-publica-hasta-fase-13` y una empresa explícita, y abre una transacción con `set_config`. El repositorio del catálogo le pasa la empresa inicial (1). Con una sola empresa real el catálogo muestra lo mismo que antes; con varias empresas solo muestra la 1, hasta que la fase 13 resuelva la empresa por la URL. ESLint permite el nuevo método.
+- **Semilla.** Su transacción empieza con `set_config('app.empresa_id', '1', true)`, y el resumen final se cuenta dentro de ella.
+- **Pruebas.**
+  - Las preparaciones de prueba que leen o escriben datos directamente usan la conexión propietaria (`clientePropietario`, con `BYPASSRLS`). Las peticiones a la API siguen con el rol de la api y RLS activo.
+  - Las esperas de bloqueo que consultan `pg_stat_activity` usan el cliente de la api, porque PostgreSQL solo muestra el evento de espera de sesiones del mismo rol.
+  - `apps/api/test/rls-inventario.e2e-spec.ts` (37 pruebas, con la semilla de dos empresas y el rol de la api):
+    - El estado de RLS y las políticas exactas; las tablas de ventas, finanzas y usuarios siguen sin RLS.
+    - Para cada una de las 8 tablas:
+      - con contexto A solo ve las filas de A;
+      - modifica sus filas, pero no actualiza ni borra filas de B;
+      - insertar con `empresa_id` de B o mover una fila de A a B se rechaza con `42501` por `WITH CHECK`;
+      - sin contexto ve cero filas y no puede insertar.
+    - Tras `COMMIT` y tras `ROLLBACK`, la misma conexión reutilizada (mismo proceso de PostgreSQL) ya no tiene contexto y ve cero productos.
+    - En modo estricto, `enEmpresa` sin contexto lanza `MENSAJE_SIN_CONTEXTO`. Con el contexto de B, `enEmpresa` solo ve el producto de B.
+    - El catálogo público responde con productos de la empresa inicial y sin productos de B.
+  - Las suites de inventario existentes, incluida `aislamiento-inventario` (que comprueba que ninguna fila de B cambia), pasan con RLS activo.
+- **Límites.**
+  - Las tablas de ventas y finanzas (11b) y las de relación con usuarios (11c) siguen sin RLS.
+  - El catálogo y el registro públicos dependen de la fase 13.
+  - RLS sigue sin proteger frente a SQL arbitrario con las credenciales de la API (7.0).
+- **Resultados:** Prisma validate, build, lint, formato y tipos sin errores; unitarias de la api, 78 suites y 1116 pruebas en verde; e2e en modo estricto con el rol de la api y RLS activo, 83 suites y 1926 pruebas en verde.
+
 ### 7.2 Roles de base
 
 | Rol | Uso | Propiedades |
@@ -822,7 +854,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa; alta de usuarios y contraseñas según D1; los permisos y su historial se escriben con la empresa del usuario | 2b, 5, 6c, 8, D1 | `refactor(auth): scope users and permissions by company` |
 | 9f | Push, tiempo real y límites de peticiones; las suscripciones se guardan con la empresa del usuario (implementada, sección 12) | 4, 6c | `refactor(api): scope notifications and events by company` |
 | 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma (implementada, sección 7.2) | 5 | `chore(db): separate migration and application roles` |
-| 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
+| 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9. 11a (inventario) implementada, sección 7.1 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
 | 11c | RLS con `FORCE` en las 4 tablas de relación | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con guard | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web): catálogo, configuración, registro e inicio de sesión | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |

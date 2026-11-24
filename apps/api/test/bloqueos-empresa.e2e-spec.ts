@@ -9,7 +9,6 @@ import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { MENSAJE_CLAVE_PAGO_REUTILIZADA } from './../src/finanzas/finanzas.service';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { numeroFacturaNueva, numeroPedidoNuevo } from './numeracion-prueba';
 import {
   CONTRASENA_EMPRESA_B,
@@ -17,6 +16,8 @@ import {
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario, poolPropietario } from './propietario';
 
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const TELEFONO_DUENO_A = process.env.SEMILLA_DUENO_TELEFONO as string;
@@ -47,7 +48,7 @@ async function conLimite<T>(promesa: Promise<T>, milisegundos: number): Promise<
 
 describe('Bloqueos asesores por empresa (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let semilla: SemillaEmpresaB;
   let tokenDuenoA: string;
   let tokenDesarrolladorB: string;
@@ -88,7 +89,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
     semillaHash: number,
     operacion: () => Promise<void>,
   ): Promise<void> {
-    const cliente = await prisma.pool.connect();
+    const cliente = await poolPropietario().connect();
     try {
       await cliente.query('BEGIN');
       await cliente.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, $2::bigint))', [
@@ -128,7 +129,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await borrarUsuarioPruebaA();
     semilla = await sembrarEmpresaB(prisma);
     tokenDuenoA = await entrar(TELEFONO_DUENO_A, CONTRASENA_A);

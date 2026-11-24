@@ -12,7 +12,8 @@ import {
   ProveedorPush,
   type DestinoPush,
 } from './../src/comun/push/proveedor-push';
-import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CLAVE_PUBLICA = 'clave-publica-e2e';
@@ -53,7 +54,7 @@ function esperar(ms: number): Promise<void> {
 
 describe('Notificaciones push de pedidos nuevos (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   const proveedor = {
     clavePublica: jest.fn<string | null, []>(),
     enviar: jest.fn<Promise<void>, [DestinoPush, string]>(),
@@ -114,7 +115,7 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await prisma.usuario.deleteMany({ where: { telefono: TELEFONO_DESARROLLADOR } });
     const desarrollador = await prisma.usuario.create({
       data: {

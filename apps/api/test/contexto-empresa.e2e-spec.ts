@@ -11,13 +11,14 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { Publico } from './../src/comun/decoradores/publico.decorator';
 import { UsuarioActual } from './../src/comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from './../src/comun/tipos/solicitud-autenticada';
-import { PrismaService } from './../src/prisma/prisma.service';
 import {
   CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const RUTA = '/api/prueba-contexto';
 const TELEFONO_DUENO_A = process.env.SEMILLA_DUENO_TELEFONO as string;
@@ -65,7 +66,7 @@ class ControladorContextoPrueba {
 
 describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let jwt: JwtService;
   let semilla: SemillaEmpresaB;
   let idDuenoA: number;
@@ -95,7 +96,7 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     jwt = app.get(JwtService);
     idDuenoA = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: TELEFONO_DUENO_A } }))
       .id;

@@ -6,8 +6,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 import type { PoolClient } from 'pg';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { crearCadena, enTransaccionSqlRevertida } from './aislamiento/sql-revertido';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const ESTADO_ANTERIOR = [
   'DROP INDEX "pedidos_empresa_id_numero_key"',
@@ -47,7 +48,7 @@ async function huellas(cliente: PoolClient): Promise<Record<string, string>> {
 
 describe('Migración de números de pedido y factura por empresa (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let usuarioA: number;
 
   beforeAll(async function () {
@@ -56,7 +57,7 @@ describe('Migración de números de pedido y factura por empresa (e2e)', functio
     }).compile();
     app = modulo.createNestApplication<NestExpressApplication>();
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     usuarioA = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } })).id;
   });
 

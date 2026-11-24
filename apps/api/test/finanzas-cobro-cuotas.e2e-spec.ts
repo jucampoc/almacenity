@@ -5,8 +5,9 @@ import request from 'supertest';
 import type { CobroFactura, MedioPago, RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { numeroPedidoNuevo } from './numeracion-prueba';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const VENCIDA = { fecha: '2026-01-05T05:00:00.000Z', vencimiento: '2026-01-06T04:59:59.999Z' };
@@ -22,7 +23,7 @@ interface CuotaGuardada {
 
 describe('Cobro de una factura con estado de cuotas (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let token: string;
   let idEncargada: number;
   let idDistribuidor: number;
@@ -152,7 +153,7 @@ describe('Cobro de una factura con estado de cuotas (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     token = (
       (
         await request(app.getHttpServer())

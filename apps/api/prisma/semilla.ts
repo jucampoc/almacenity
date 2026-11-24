@@ -313,7 +313,7 @@ async function sembrarCatalogo(tx: Prisma.TransactionClient, encargadaId: number
   }
 }
 
-async function imprimirResumen(prisma: PrismaClient) {
+async function imprimirResumen(prisma: Prisma.TransactionClient) {
   const conteos = {
     usuarios: await prisma.usuario.count(),
     clientes: await prisma.cliente.count(),
@@ -355,6 +355,7 @@ async function sembrar() {
   try {
     await prisma.$transaction(
       async function (tx) {
+        await tx.$executeRaw`SELECT set_config('app.empresa_id', ${String(EMPRESA_INICIAL_ID)}, true)`;
         const idsPorRol = await sembrarUsuarios(tx, usuarios, hashes);
         await sembrarClientes(tx, idsPorRol.get(Rol.cliente) as number);
         await sembrarCatalogo(tx, idsPorRol.get(Rol.encargada) as number);
@@ -370,10 +371,10 @@ async function sembrar() {
           await sembrarDevolucionesDemo(tx, usuariosDemo);
           await sembrarCobrosDemo(tx, usuariosDemo);
         }
+        await imprimirResumen(tx);
       },
       { timeout: conDemo ? 120000 : 30000 },
     );
-    await imprimirResumen(prisma);
   } finally {
     await prisma.$disconnect();
   }

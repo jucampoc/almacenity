@@ -17,10 +17,11 @@ import {
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { clavesConCosto } from './detector-claves';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { clientePropietario } from './propietario';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { PrismaService } from './../src/prisma/prisma.service';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-permisos-1';
@@ -48,7 +49,7 @@ interface EstadoVariante {
 
 describe('Permisos (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let tokenDuenoSemilla: string;
   let tokenEncargada: string;
   let tokenEmpacador: string;
@@ -141,7 +142,7 @@ describe('Permisos (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiarUsuariosPrueba();
 
     idDesarrollador = await crearUsuarioPrueba(
@@ -1540,7 +1541,7 @@ describe('Permisos (e2e)', function () {
 
     async function esperarBloqueo() {
       for (let intento = 0; intento < 100; intento++) {
-        const filas = await prisma.$queryRaw<{ esperando: bigint }[]>`
+        const filas = await app.get(PrismaService).$queryRaw<{ esperando: bigint }[]>`
           SELECT count(*) AS esperando
           FROM pg_stat_activity
           WHERE datname = current_database() AND wait_event_type = 'Lock'`;

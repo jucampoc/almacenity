@@ -5,7 +5,6 @@ import request from 'supertest';
 import type { RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import {
   CONTRASENA_EMPRESA_B,
   EMPRESA_B,
@@ -13,6 +12,8 @@ import {
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const TABLAS_CON_EMPRESA = [
   'usuarios',
@@ -109,7 +110,7 @@ interface Huella {
 
 describe('Semilla de dos empresas para la suite de aislamiento (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let semilla: SemillaEmpresaB;
   let huellaInicialDeA: Record<string, Huella>;
 
@@ -141,7 +142,7 @@ describe('Semilla de dos empresas para la suite de aislamiento (e2e)', function 
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     huellaInicialDeA = await huellasDeA();
     semilla = await sembrarEmpresaB(prisma);
   });

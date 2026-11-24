@@ -10,7 +10,8 @@ import type {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { MovimientosService } from './../src/inventario/movimientos/movimientos.service';
-import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PREFIJO = 'E2E-SI-';
@@ -18,7 +19,7 @@ const RUTA = '/api/inventario/productos';
 
 describe('Stock inicial al crear productos (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let tokenEncargada: string;
   let tokenDueno: string;
   let idEncargada: number;
@@ -68,7 +69,7 @@ describe('Stock inicial al crear productos (e2e)', function () {
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiar();
     tokenEncargada = await entrar('3000000001');
     tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);

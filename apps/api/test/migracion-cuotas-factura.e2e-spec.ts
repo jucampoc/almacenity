@@ -8,9 +8,10 @@ import { AppModule } from './../src/app.module';
 import { inicioDelDia } from './../src/comun/fechas/zona-horaria';
 import { Prisma } from './../src/generated/prisma/client';
 import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { calcularCuotas } from './../src/ventas/facturas/cuotas';
 import { numeroPedidoNuevo } from './numeracion-prueba';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const INICIO = '-- inicio carga de cuotas';
 const FIN = '-- fin carga de cuotas';
@@ -41,7 +42,7 @@ interface DatosPlan {
 
 describe('Migración de cuotas de facturas existentes (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let idEncargada: number;
   let idDistribuidor: number;
   let idCliente: number;
@@ -126,7 +127,7 @@ describe('Migración de cuotas de facturas existentes (e2e)', function () {
     }).compile();
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
       .id;
     idDistribuidor = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000003' } }))

@@ -7,7 +7,6 @@ import type { EstadoPedido, RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { PrismaService } from './../src/prisma/prisma.service';
 import { INVENTARIO_RUTAS } from './aislamiento/inventario-rutas';
 import {
   borrarExcepcionesDeFacturas,
@@ -18,6 +17,7 @@ import {
 } from './aislamiento/semilla-empresa-b';
 import { numeroFacturaNueva, numeroPedidoNuevo } from './numeracion-prueba';
 import { clientePropietario } from './propietario';
+import type { PrismaClient } from './../src/generated/prisma/client';
 
 const ARCHIVO_CASOS = 'aislamiento-finanzas.e2e-spec.ts';
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -46,7 +46,7 @@ const TELEFONOS_A: Record<Rol, string> = {
 
 describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let semilla: SemillaEmpresaB;
   const tokens = {} as Record<Rol, string>;
   let facturaCobrableB: number;
@@ -272,7 +272,7 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     await limpiarA();
     semilla = await sembrarEmpresaB(prisma);
 
