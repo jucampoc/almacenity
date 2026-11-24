@@ -5,6 +5,8 @@ import { AppModule } from './../src/app.module';
 import { restriccionUnica } from './../src/comun/prisma/restriccion-unica';
 import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
 import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const PERMITIR_VARIAS_EMPRESAS =
   "DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET almacenity.permitir_varias_empresas = %L', current_database(), 'on'); END $$";
@@ -20,7 +22,7 @@ class Revertir extends Error {}
 
 describe('Migración de empresas (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
 
   async function permisoHabilitado(cliente: Transaccion | PrismaService): Promise<boolean> {
     const [fila] = await cliente.$queryRawUnsafe<{ habilitado: boolean }[]>(CONSULTAR_PERMISO);
@@ -81,7 +83,7 @@ describe('Migración de empresas (e2e)', function () {
     }).compile();
     app = modulo.createNestApplication<NestExpressApplication>();
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     expect(await permisoHabilitado(prisma)).toBe(true);
   });
 

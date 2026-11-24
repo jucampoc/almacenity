@@ -8,6 +8,6 @@ export default defineConfig({
     seed: 'ts-node prisma/semilla.ts',
   },
   datasource: {
-    url: process.env.DATABASE_URL,
+    url: process.env.DATABASE_URL_MIGRACIONES ?? process.env.DATABASE_URL,
   },
 });

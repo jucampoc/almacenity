@@ -8,5 +8,6 @@
   },
   "maxWorkers": 1,
   "workerIdleMemoryLimit": "1GB",
-  "setupFiles": ["<rootDir>/entorno-e2e.ts"]
+  "setupFiles": ["<rootDir>/entorno-e2e.ts"],
+  "setupFilesAfterEnv": ["<rootDir>/cierre-e2e.ts"]
 }

@@ -34,7 +34,7 @@ jobs:
           --health-retries 10
 
     env:
-      DATABASE_URL: postgresql://almacenity:almacenity@localhost:5432/almacenity?schema=public
+      DATABASE_URL_ADMIN: postgresql://almacenity:almacenity@localhost:5432/almacenity?schema=public
       JWT_SECRETO: secreto-solo-para-ci-no-usar-en-produccion
       JWT_EXPIRACION: 12h
       SEMILLA_DUENO_NOMBRE: Dueño de CI
@@ -54,6 +54,17 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      - name: Generar credenciales de los roles de base de datos
+        run: |
+          clave_migraciones="$(openssl rand -hex 24)"
+          clave_app="$(openssl rand -hex 24)"
+          echo "::add-mask::${clave_migraciones}"
+          echo "::add-mask::${clave_app}"
+          {
+            echo "DATABASE_URL_MIGRACIONES=postgresql://almacenity_migraciones:${clave_migraciones}@localhost:5432/almacenity?schema=public"
+            echo "DATABASE_URL=postgresql://almacenity_app:${clave_app}@localhost:5432/almacenity?schema=public"
+          } >> "$GITHUB_ENV"
+
       - name: Revisar formato
         run: npm run format:check
 
@@ -66,10 +77,16 @@ jobs:
       - name: Ejecutar pruebas unitarias
         run: npm test
 
-      - name: Aplicar migraciones
+      - name: Crear los roles de migraciones y de la api
+        run: npm run db:roles
+
+      - name: Aplicar migraciones con el rol de migraciones
         run: npm run db:deploy
 
-      - name: Cargar datos semilla
+      - name: Aplicar los privilegios del rol de la api a las tablas nuevas
+        run: npm run db:roles
+
+      - name: Cargar datos semilla con el rol de la api
         run: npm run db:seed
 
       - name: Ejecutar pruebas e2e de la api

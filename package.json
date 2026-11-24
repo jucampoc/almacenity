@@ -28,6 +28,7 @@
     "db:reset": "npm run prisma:reset -w @almacenity/api && npm run db:seed",
     "preview:web": "npm run preview -w @almacenity/web",
     "db:deploy": "npm run prisma:deploy -w @almacenity/api",
+    "db:roles": "node scripts/crear-roles.mjs",
     "test:e2e": "node scripts/pruebas-e2e.mjs"
   },
   "engines": {

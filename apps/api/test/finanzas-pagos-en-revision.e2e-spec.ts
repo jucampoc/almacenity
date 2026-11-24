@@ -119,7 +119,7 @@ describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', func
   async function limpiar() {
     const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
     const idsPedidos = [...pedidos];
-    await limpiarExcepciones(prisma);
+    await limpiarExcepciones();
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: idsPedidos } } } });
     await prisma.cuadreEfectivo.deleteMany({ where: { distribuidor: usuario } });
     await prisma.factura.deleteMany({ where: { pedidoId: { in: idsPedidos } } });

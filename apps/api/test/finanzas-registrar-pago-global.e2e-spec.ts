@@ -141,7 +141,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
 
   async function limpiar() {
     const ids = [...pedidos];
-    await limpiarExcepciones(prisma);
+    await limpiarExcepciones();
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: ids } } } });
     await prisma.cuadreEfectivo.deleteMany({ where: { id: { in: [...cuadres] } } });
     await prisma.factura.deleteMany({ where: { pedidoId: { in: ids } } });

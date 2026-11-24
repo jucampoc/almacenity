@@ -20,6 +20,7 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { clavesConCosto } from './detector-claves';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
+import { clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-permisos-1';
@@ -1482,23 +1483,25 @@ describe('Permisos (e2e)', function () {
     it('si la limpieza falla, el cambio de rol también se revierte', async function () {
       await prepararAjustesDeEncargada();
       const antes = await ajustesActuales();
-      await prisma.$executeRawUnsafe(`
+      await clientePropietario().$executeRawUnsafe(`
         CREATE OR REPLACE FUNCTION e2e_fallar_historial() RETURNS trigger AS $$
         BEGIN
           RAISE EXCEPTION 'fallo forzado por la prueba';
         END;
         $$ LANGUAGE plpgsql`);
-      await prisma.$executeRawUnsafe(`
+      await clientePropietario().$executeRawUnsafe(`
         CREATE TRIGGER e2e_fallar_historial BEFORE INSERT ON usuario_permisos_historial
         FOR EACH ROW WHEN (NEW.usuario_id = ${idRotativo}) EXECUTE FUNCTION e2e_fallar_historial()`);
       try {
         const respuesta = await cambiarRol('empacador');
         expect(respuesta.status).toBe(500);
       } finally {
-        await prisma.$executeRawUnsafe(
+        await clientePropietario().$executeRawUnsafe(
           'DROP TRIGGER IF EXISTS e2e_fallar_historial ON usuario_permisos_historial',
         );
-        await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS e2e_fallar_historial()');
+        await clientePropietario().$executeRawUnsafe(
+          'DROP FUNCTION IF EXISTS e2e_fallar_historial()',
+        );
       }
 
       const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: idRotativo } });

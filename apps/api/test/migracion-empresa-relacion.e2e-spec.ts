@@ -6,7 +6,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppModule } from './../src/app.module';
 import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
-import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 
 const TABLAS_RELACION = [
   'usuarios',
@@ -72,7 +73,7 @@ class Revertir extends Error {}
 
 describe('Migración de empresa_id en tablas de relación (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
 
   async function errorDe(operacion: Promise<unknown>): Promise<unknown> {
     try {
@@ -158,7 +159,7 @@ describe('Migración de empresa_id en tablas de relación (e2e)', function () {
     }).compile();
     app = modulo.createNestApplication<NestExpressApplication>();
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
   });
 
   afterAll(async function () {

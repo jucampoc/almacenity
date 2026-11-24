@@ -173,7 +173,7 @@ describe('Anulación de facturas (e2e)', function () {
   afterEach(async function () {
     const ids = [...idsPedidos];
     const facturas = await prisma.factura.findMany({ where: { pedidoId: { in: ids } } });
-    await limpiarExcepciones(prisma);
+    await limpiarExcepciones();
     await prisma.pago.deleteMany({
       where: {
         facturaId: {

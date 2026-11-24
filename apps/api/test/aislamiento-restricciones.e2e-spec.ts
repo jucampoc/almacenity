@@ -628,7 +628,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
     )(
       '$llave rechaza una fila de B que apunta a un padre de A y acepta el padre de B',
       async function ({ caso, indice }) {
-        await enTransaccionSqlRevertida(prisma, async function (cliente) {
+        await enTransaccionSqlRevertida(async function (cliente) {
           const cadenaA = await crearCadena(cliente, EMPRESA_INICIAL_ID, usuarioA, `A${indice}`);
           const cadenaB = await crearCadena(
             cliente,
@@ -654,7 +654,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
     );
 
     it('ubicaciones_cuarto_fkey conserva ON UPDATE CASCADE dentro de la empresa y ON DELETE RESTRICT', async function () {
-      await enTransaccionSqlRevertida(prisma, async function (cliente) {
+      await enTransaccionSqlRevertida(async function (cliente) {
         const cadenaB = await crearCadena(
           cliente,
           semilla.empresaId,

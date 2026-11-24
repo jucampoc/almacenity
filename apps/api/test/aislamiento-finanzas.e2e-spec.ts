@@ -17,6 +17,7 @@ import {
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import { numeroFacturaNueva, numeroPedidoNuevo } from './numeracion-prueba';
+import { clientePropietario } from './propietario';
 
 const ARCHIVO_CASOS = 'aislamiento-finanzas.e2e-spec.ts';
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -250,7 +251,7 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
       return pedido.id;
     });
     const factura = { pedidoId: { in: ids } };
-    await prisma.$transaction(async function (tx) {
+    await clientePropietario().$transaction(async function (tx) {
       const facturas = await tx.factura.findMany({ where: factura, select: { id: true } });
       await borrarExcepcionesDeFacturas(
         tx,

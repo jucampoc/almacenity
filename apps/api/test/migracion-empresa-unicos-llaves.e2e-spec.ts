@@ -313,7 +313,7 @@ describe('Migración de unicidades y llaves foráneas por empresa (e2e)', functi
 
   it('las 24 llaves entre tablas de negocio son compuestas con empresa_id, validadas y con las acciones esperadas', async function () {
     let llaves: Llave[] = [];
-    await enTransaccionSqlRevertida(prisma, async function (cliente) {
+    await enTransaccionSqlRevertida(async function (cliente) {
       llaves = await llavesEntreTablasDeNegocio(cliente);
     });
 
@@ -345,7 +345,7 @@ describe('Migración de unicidades y llaves foráneas por empresa (e2e)', functi
   });
 
   it('al aplicarse sobre filas existentes de la empresa 1 las valida sin cambiar sus datos, también en tablas inmutables', async function () {
-    await enTransaccionSqlRevertida(prisma, async function (cliente) {
+    await enTransaccionSqlRevertida(async function (cliente) {
       const cadena = await crearCadena(cliente, EMPRESA_INICIAL_ID, usuarioA, 'Migración');
       await completarTablas(cliente, cadena);
       await restaurarEstadoAnterior(cliente);
@@ -368,7 +368,7 @@ describe('Migración de unicidades y llaves foráneas por empresa (e2e)', functi
   });
 
   it('falla sin cambiar nada si una fila apunta a un registro padre de otra empresa', async function () {
-    await enTransaccionSqlRevertida(prisma, async function (cliente) {
+    await enTransaccionSqlRevertida(async function (cliente) {
       const cadenaA = await crearCadena(cliente, EMPRESA_INICIAL_ID, usuarioA, 'Origen');
       await restaurarEstadoAnterior(cliente);
       await insertar(cliente, 'productos', {

@@ -3,6 +3,7 @@ import { hash } from 'bcryptjs';
 import type { Rol } from '@almacenity/tipos';
 import type { PrismaService, Transaccion } from './../../src/prisma/prisma.service';
 import { siguienteNumero } from './../../src/ventas/numeracion';
+import { clientePropietario } from './../propietario';
 
 export const EMPRESA_B = { nombre: 'Empresa de aislamiento B', identificador: 'aislamiento-b' };
 export const CONTRASENA_EMPRESA_B = 'clave-aislamiento-b';
@@ -98,7 +99,7 @@ export async function limpiarEmpresaB(prisma: PrismaService): Promise<void> {
     throw new Error('La limpieza de la empresa B nunca borra la empresa inicial.');
   }
   const empresaId = empresa.id;
-  await prisma.$transaction(async function (tx) {
+  await clientePropietario().$transaction(async function (tx) {
     const facturas = await tx.factura.findMany({ where: { empresaId }, select: { id: true } });
     await borrarExcepcionesDeFacturas(
       tx,
@@ -134,7 +135,7 @@ export async function sembrarEmpresaB(prisma: PrismaService): Promise<SemillaEmp
   await verificarBaseDePrueba(prisma);
   await limpiarEmpresaB(prisma);
   const contrasenaHash = await hash(CONTRASENA_EMPRESA_B, 4);
-  return prisma.$transaction(
+  return clientePropietario().$transaction(
     async function (tx) {
       const empresa = await tx.empresa.create({ data: EMPRESA_B });
       const empresaId = empresa.id;

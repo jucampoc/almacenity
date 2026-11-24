@@ -1,9 +1,17 @@
 import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import {
+  ajustarPrivilegiosApp,
+  crearRoles,
+  credencialesDe,
+  prepararBase,
+  urlConCredenciales,
+} from './roles-base.mjs';
 
 const RAIZ = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const ARCHIVO_ENTORNO = join(RAIZ, 'apps', 'api', '.env');
@@ -11,6 +19,8 @@ const URL_E2E_POR_DEFECTO =
   'postgresql://almacenity:almacenity@localhost:5432/almacenity_e2e?schema=public';
 const SUFIJO_E2E = '_e2e';
 const SERVIDORES_LOCALES = ['localhost', '127.0.0.1', '::1', '[::1]'];
+const ROL_MIGRACIONES_E2E = 'almacenity_migraciones_e2e';
+const ROL_APP_E2E = 'almacenity_app_e2e';
 
 function detener(mensaje) {
   console.error(`\n${mensaje}\n`);
@@ -33,20 +43,43 @@ function ejecutar(argumentos, entorno) {
   return resultado.status ?? 1;
 }
 
-async function recrearBase(url, base) {
-  const mantenimiento = new URL(url);
-  mantenimiento.pathname = '/postgres';
-  mantenimiento.search = '';
-  const cliente = new pg.Client({ connectionString: mantenimiento.toString() });
+function claveAleatoria() {
+  return randomBytes(24).toString('hex');
+}
+
+async function conCliente(url, operacion) {
+  const cliente = new pg.Client({ connectionString: url });
   await cliente.connect();
   try {
-    const nombre = cliente.escapeIdentifier(base);
-    await cliente.query(`DROP DATABASE IF EXISTS ${nombre} WITH (FORCE)`);
-    await cliente.query(`CREATE DATABASE ${nombre}`);
-    await cliente.query(`ALTER DATABASE ${nombre} SET almacenity.permitir_varias_empresas = 'on'`);
+    return await operacion(cliente);
   } finally {
     await cliente.end();
   }
+}
+
+async function recrearBase(url, base, roles) {
+  const mantenimiento = new URL(url);
+  mantenimiento.pathname = '/postgres';
+  mantenimiento.search = '';
+  await conCliente(mantenimiento.toString(), async function (cliente) {
+    const [fila] = (
+      await cliente.query('SELECT rolsuper FROM pg_roles WHERE rolname = current_user')
+    ).rows;
+    if (!fila?.rolsuper) {
+      throw new Error('DATABASE_URL_E2E debe usar un superusuario para crear la base y sus roles');
+    }
+    const nombre = cliente.escapeIdentifier(base);
+    await cliente.query(`DROP DATABASE IF EXISTS ${nombre} WITH (FORCE)`);
+    await crearRoles(cliente, roles);
+    await cliente.query(`CREATE DATABASE ${nombre}`);
+    await cliente.query(`ALTER DATABASE ${nombre} SET almacenity.permitir_varias_empresas = 'on'`);
+    await cliente.query(
+      `GRANT SET ON PARAMETER almacenity.permitir_varias_empresas TO ${cliente.escapeIdentifier(roles.migraciones.usuario)}`,
+    );
+  });
+  await conCliente(url, function (cliente) {
+    return prepararBase(cliente, { base, ...roles });
+  });
 }
 
 if (existsSync(ARCHIVO_ENTORNO)) {
@@ -71,9 +104,21 @@ if (urlDesarrollo) {
   }
 }
 
-console.log(`Preparando la base de pruebas ${e2e.base} en ${e2e.servidor}…`);
+const roles = {
+  migraciones: { usuario: ROL_MIGRACIONES_E2E, clave: claveAleatoria() },
+  app: { usuario: ROL_APP_E2E, clave: claveAleatoria() },
+};
+const urlMigraciones = urlConCredenciales(urlE2e, roles.migraciones);
+const urlApp = urlConCredenciales(urlE2e, roles.app);
+if (credencialesDe(urlE2e).usuario === ROL_APP_E2E) {
+  detener('DATABASE_URL_E2E debe ser un usuario administrador, no el rol de la api.');
+}
+
+console.log(
+  `Preparando la base de pruebas ${e2e.base} en ${e2e.servidor} con los roles ${ROL_MIGRACIONES_E2E} y ${ROL_APP_E2E}…`,
+);
 try {
-  await recrearBase(urlE2e, e2e.base);
+  await recrearBase(urlE2e, e2e.base, roles);
 } catch (error) {
   detener(`No se pudo recrear la base ${e2e.base}: ${error.message}`);
 }
@@ -81,12 +126,25 @@ try {
 const directorioArchivos = mkdtempSync(join(tmpdir(), 'almacenity-e2e-'));
 const entorno = {
   ...process.env,
-  DATABASE_URL: urlE2e,
+  DATABASE_URL: urlApp,
+  DATABASE_URL_MIGRACIONES: urlMigraciones,
   ALMACENAMIENTO_DIRECTORIO: directorioArchivos,
   SEMILLA_DEMO: 'false',
 };
+delete entorno.DATABASE_URL_ADMIN;
+delete entorno.DATABASE_URL_E2E;
 
 let estado = ejecutar(['run', 'prisma:deploy', '-w', '@almacenity/api'], entorno);
+if (estado === 0) {
+  try {
+    await conCliente(urlE2e, function (cliente) {
+      return ajustarPrivilegiosApp(cliente, roles);
+    });
+  } catch (error) {
+    console.error(`\nNo se pudieron ajustar los privilegios de ${ROL_APP_E2E}: ${error.message}\n`);
+    estado = 1;
+  }
+}
 if (estado === 0) {
   estado = ejecutar(['run', 'prisma:seed', '-w', '@almacenity/api'], entorno);
 }

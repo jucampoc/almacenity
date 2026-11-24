@@ -116,7 +116,7 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
   async function limpiar() {
     const ids = [...pedidos];
     const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
-    await limpiarExcepciones(prisma);
+    await limpiarExcepciones();
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: ids } } } });
     await prisma.cuadreEfectivo.deleteMany({ where: { distribuidor: usuario } });
     await prisma.factura.deleteMany({ where: { pedidoId: { in: ids } } });

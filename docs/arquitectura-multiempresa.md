@@ -316,6 +316,59 @@ Hoy `DATABASE_URL` usa el superusuario de la imagen: con él ninguna política t
 
 Separar roles limita lo que puede hacer el código de la API (no puede alterar el esquema, desactivar RLS ni saltarse las políticas sin cambiar el parámetro), pero no impide el cambio de `app.empresa_id` descrito en 7.0.
 
+**Implementación de la fase 10** (sin migración; RLS sigue inactivo hasta la fase 11):
+
+- **Roles.** `scripts/roles-base.mjs` concentra la creación y los privilegios. Lo usan `npm run db:roles` (`scripts/crear-roles.mjs`) y el script e2e.
+  - `almacenity_migraciones`: `LOGIN NOSUPERUSER NOCREATEROLE NOREPLICATION BYPASSRLS CREATEDB`.
+    - Es dueño de la base, del esquema `public` y de todas sus tablas, secuencias, tipos y funciones.
+    - `CREATEDB` solo sirve a la base sombra de `prisma migrate dev` en desarrollo; puede retirarse en producción.
+    - `BYPASSRLS` queda para las migraciones de datos con RLS forzado (fase 11).
+  - `almacenity_app`: `LOGIN NOSUPERUSER NOCREATEROLE NOREPLICATION NOBYPASSRLS NOCREATEDB NOINHERIT`.
+    - No es dueño de nada ni miembro del rol de migraciones.
+    - En la base tiene `CONNECT`; en el esquema, `USAGE` sin `CREATE`.
+    - Tiene `SELECT, INSERT, UPDATE, DELETE` sobre las 24 tablas de negocio y de relación, sin `TRUNCATE`, `REFERENCES` ni `TRIGGER`.
+    - En `empresas` solo tiene `SELECT`; en `_prisma_migrations`, ningún privilegio. En las secuencias tiene `USAGE, SELECT`, sin `UPDATE`.
+  - `PUBLIC` pierde `CONNECT` sobre la base y `CREATE` sobre `public`.
+  - `ALTER DEFAULT PRIVILEGES FOR ROLE almacenity_migraciones` da los mismos privilegios a las tablas y secuencias que creen migraciones futuras.
+  - `npm run db:roles` se repite después de cada `db:deploy` para quitar al rol de la api los privilegios sobre `_prisma_migrations` y `empresas`. Es idempotente: crea o actualiza los roles y cambia los propietarios de los objetos existentes.
+- **Credenciales.** Ninguna contraseña está en archivos versionados ni se imprime.
+  - `DATABASE_URL` es la URL del rol de la api, que usa la API en ejecución y la semilla.
+  - `DATABASE_URL_MIGRACIONES` es la del rol de migraciones. `prisma.config.ts` la usa en `migrate deploy`, `migrate dev`, `migrate reset` y `studio`; si falta, usa `DATABASE_URL`, como antes.
+  - `DATABASE_URL_ADMIN` es la de un superusuario, solo para `db:roles`.
+  - `.env.example` trae marcadores de esas variables.
+- **Docker Compose** no cambia. `POSTGRES_USER` sigue siendo el superusuario administrador de la imagen. Los roles se crean con `npm run db:roles`, porque sus contraseñas no deben vivir en el `docker-compose.yml` versionado y los scripts de inicio de la imagen no se ejecutan sobre un volumen ya creado.
+- **CI** (`.github/workflows/ci.yml`).
+  - Genera contraseñas aleatorias en cada ejecución, las enmascara y las pasa por `GITHUB_ENV`.
+  - Ejecuta `db:roles`, migra con el rol de migraciones, repite `db:roles`, siembra con el rol de la api y corre las e2e.
+  - `DATABASE_URL_ADMIN` y `DATABASE_URL_E2E` son el superusuario efímero del servicio de PostgreSQL del job.
+- **E2E** (`scripts/pruebas-e2e.mjs`).
+  - `DATABASE_URL_E2E` debe ser un superusuario; el script lo comprueba.
+  - En cada corrida recrea la base `_e2e` y crea o actualiza `almacenity_migraciones_e2e` y `almacenity_app_e2e` con contraseñas aleatorias que no se imprimen. Llevan otro nombre porque los roles son del clúster: los de desarrollo no deben cambiar de contraseña en cada corrida.
+  - Migra con el rol de migraciones, ajusta los privilegios y siembra y prueba con el rol de la api. El entorno de las pruebas no recibe la URL del superusuario.
+  - Solo al rol de migraciones e2e se le concede `SET ON PARAMETER almacenity.permitir_varias_empresas`, porque la prueba de la fase 1 cambia ese parámetro. En desarrollo y producción solo el administrador puede cambiarlo.
+- **Pruebas.**
+  - `apps/api/test/privilegios-base.e2e-spec.ts`, conectada como el rol de la api, comprueba:
+    - que no es superusuario ni tiene `BYPASSRLS`, `CREATEROLE`, `CREATEDB` ni replicación;
+    - que no es dueño de objetos, esquemas ni de la base, ni miembro del rol de migraciones;
+    - sus privilegios exactos por tabla, esquema y secuencia;
+    - que no puede crear o borrar tablas, agregar columnas, quitar restricciones, crear índices o funciones, desactivar triggers, activar RLS, vaciar tablas, cambiar propietarios, permitir varias empresas, crear empresas, leer el historial de migraciones ni adoptar el rol de migraciones;
+    - que sí puede insertar con secuencia, actualizar, leer con `FOR UPDATE`, borrar y tomar bloqueos asesores.
+  - Con el rol de migraciones comprueba que es dueño de todas las tablas y secuencias y que puede ejecutar DDL.
+  - Las preparaciones de prueba que necesitan DDL, `TRUNCATE` o escribir en `empresas` usan una conexión propietaria (`test/propietario.ts`): repetición de migraciones, triggers de prueba, semilla y limpieza de la empresa B, y transacciones SQL revertidas. Las peticiones a la API siguen con el rol de la api.
+  - Simulación del paso de desarrollo en una base `_e2e` desechable: migrar y sembrar como superusuario, ejecutar `db:roles`, volver a migrar con el rol de migraciones, repetir `db:roles` y correr la prueba de privilegios. Todo pasó; la base y los roles de la simulación se eliminaron después.
+- **Para la base de desarrollo** (no se aplicó):
+  1. Respaldar la base.
+  2. Agregar a `apps/api/.env` las tres URL, con contraseñas propias.
+  3. Ejecutar `npm run db:roles`, `npm run db:deploy` y otra vez `npm run db:roles`.
+  4. Reiniciar la API.
+
+  Mientras no se haga, `DATABASE_URL` puede seguir apuntando al superusuario y todo funciona como antes.
+- **Límites.**
+  - `CREATEDB` del rol de migraciones solo hace falta en desarrollo.
+  - El rol `almacenity_plataforma` llegará con la fase 15.
+  - Mientras RLS no esté activo (fase 11), el rol de la api sigue viendo todas las filas: el aislamiento depende de las consultas de las fases 9.
+- **Resultados:** Prisma validate, build, lint, formato y tipos sin errores; unitarias de la api, 78 suites y 1116 pruebas en verde; e2e en modo estricto con el rol de la api, 82 suites y 1889 pruebas en verde; simulación del paso de desarrollo completa.
+
 ### 7.3 Cómo se fija y se limpia el contexto
 
 - La empresa del contexto la determina siempre el servidor:
@@ -768,7 +821,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 9d | Reportes (implementada, sección 12) | 9c | `refactor(reports): scope reports by company` |
 | 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa; alta de usuarios y contraseñas según D1; los permisos y su historial se escriben con la empresa del usuario | 2b, 5, 6c, 8, D1 | `refactor(auth): scope users and permissions by company` |
 | 9f | Push, tiempo real y límites de peticiones; las suscripciones se guardan con la empresa del usuario (implementada, sección 12) | 4, 6c | `refactor(api): scope notifications and events by company` |
-| 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma | 5 | `chore(db): separate migration and application roles` |
+| 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma (implementada, sección 7.2) | 5 | `chore(db): separate migration and application roles` |
 | 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
 | 11c | RLS con `FORCE` en las 4 tablas de relación | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con guard | 9a, 9b | `feat(storage): isolate files per company` |

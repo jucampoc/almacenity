@@ -6,7 +6,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import type { EstadoFactura, MedioPago } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
-import { PrismaService } from './../src/prisma/prisma.service';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import { clientePropietario } from './propietario';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const SQL_MIGRACION = readFileSync(
@@ -39,7 +40,7 @@ interface DatosPago {
 
 describe('Migración del efectivo sin cuadre (e2e)', function () {
   let app: NestExpressApplication;
-  let prisma: PrismaService;
+  let prisma: PrismaClient;
   let idDueno: number;
   let idEncargada: number;
   let idDistribuidor: number;
@@ -191,7 +192,7 @@ describe('Migración del efectivo sin cuadre (e2e)', function () {
     }).compile();
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     await app.init();
-    prisma = app.get(PrismaService);
+    prisma = clientePropietario();
     idDueno = (
       await prisma.usuario.findUniqueOrThrow({
         where: { telefono: process.env.SEMILLA_DUENO_TELEFONO as string },

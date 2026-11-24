@@ -262,7 +262,7 @@ describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
 
   describe('restricciones en la base', function () {
     it('el mismo número de pedido y de factura puede existir en dos empresas, pero no repetirse dentro de una', async function () {
-      await enTransaccionSqlRevertida(prisma, async function (cliente) {
+      await enTransaccionSqlRevertida(async function (cliente) {
         const usuarioA = (
           await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } })
         ).id;

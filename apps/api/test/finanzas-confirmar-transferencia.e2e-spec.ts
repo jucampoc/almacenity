@@ -163,7 +163,7 @@ describe('Confirmación de transferencias (e2e)', function () {
 
   async function limpiar() {
     const ids = [...pedidos];
-    await limpiarExcepciones(prisma);
+    await limpiarExcepciones();
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: ids } } } });
     await prisma.factura.deleteMany({ where: { pedidoId: { in: ids } } });
     await prisma.pedido.deleteMany({ where: { id: { in: ids } } });

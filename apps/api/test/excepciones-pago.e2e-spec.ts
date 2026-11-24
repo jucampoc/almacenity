@@ -254,7 +254,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
   }
 
   async function limpiar() {
-    await limpiarExcepciones(prisma);
+    await limpiarExcepciones();
     const ids = [...pedidos];
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: ids } } } });
     await prisma.cuadreEfectivo.deleteMany({ where: { id: { in: [...cuadres] } } });

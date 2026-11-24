@@ -145,7 +145,7 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
   });
 
   it('las tres llaves son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor siguen simples', async function () {
-    await enTransaccionSqlRevertida(prisma, async function (cliente) {
+    await enTransaccionSqlRevertida(async function (cliente) {
       const { rows: llaves } = await cliente.query<{ nombre: string; definicion: string }>(
         `SELECT "conname" AS "nombre", pg_get_constraintdef("oid") AS "definicion" FROM pg_constraint
          WHERE "conname" = ANY ($1::text[])`,
@@ -188,7 +188,7 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
   it.each(TABLAS_RELACION)(
     '%s acepta un usuario de la misma empresa y rechaza un usuario de otra',
     async function (tabla) {
-      await enTransaccionSqlRevertida(prisma, async function (cliente) {
+      await enTransaccionSqlRevertida(async function (cliente) {
         const fila = FILAS[tabla];
         const empresaB = semilla.empresaId;
         const usuarioB = semilla.usuarios.encargada.id;
@@ -222,7 +222,7 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
   );
 
   it('cambiar usuarios.empresa_id se rechaza, con o sin filas dependientes, y el resto del usuario sí se puede actualizar', async function () {
-    await enTransaccionSqlRevertida(prisma, async function (cliente) {
+    await enTransaccionSqlRevertida(async function (cliente) {
       const sinDependientes = await insertar(cliente, 'usuarios', {
         empresa_id: semilla.empresaId,
         nombre: 'Usuario B sin filas',
@@ -273,7 +273,7 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
   });
 
   it('borrar un usuario borra sus suscripciones push y sigue impedido por sus permisos', async function () {
-    await enTransaccionSqlRevertida(prisma, async function (cliente) {
+    await enTransaccionSqlRevertida(async function (cliente) {
       const crear = async function (telefono: string) {
         return insertar(cliente, 'usuarios', {
           empresa_id: semilla.empresaId,
@@ -320,7 +320,7 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
     });
 
     it('al aplicarse sobre filas existentes las valida sin cambiar sus datos', async function () {
-      await enTransaccionSqlRevertida(prisma, async function (cliente) {
+      await enTransaccionSqlRevertida(async function (cliente) {
         for (const tabla of TABLAS_RELACION) {
           await insertar(cliente, tabla, FILAS[tabla](EMPRESA_INICIAL_ID, usuarioA, usuarioA));
         }
@@ -340,7 +340,7 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
     });
 
     it('falla sin cambiar nada si una fila de B apunta a un usuario de A', async function () {
-      await enTransaccionSqlRevertida(prisma, async function (cliente) {
+      await enTransaccionSqlRevertida(async function (cliente) {
         await restaurarEstadoAnterior(cliente);
         await insertar(
           cliente,

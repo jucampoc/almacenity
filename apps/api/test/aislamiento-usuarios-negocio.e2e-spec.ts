@@ -402,7 +402,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
   });
 
   it('las 22 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
-    await enTransaccionSqlRevertida(prisma, async function (cliente) {
+    await enTransaccionSqlRevertida(async function (cliente) {
       const { rows: llaves } = await cliente.query<{ nombre: string; definicion: string }>(
         `SELECT c."conname"::text AS "nombre", pg_get_constraintdef(c."oid") AS "definicion"
          FROM pg_constraint c WHERE c."contype" = 'f' AND c."confrelid" = 'usuarios'::regclass
@@ -452,7 +452,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
   )(
     '$llave rechaza un usuario de A en una fila de B y acepta uno de B',
     async function ({ caso, indice }) {
-      await enTransaccionSqlRevertida(prisma, async function (cliente) {
+      await enTransaccionSqlRevertida(async function (cliente) {
         const usuarioB = semilla.usuarios.encargada.id;
         const cadenaB = await crearCadena(cliente, semilla.empresaId, usuarioB, `U${indice}`);
 
@@ -489,7 +489,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
   });
 
   it('al aplicarse sobre filas existentes las valida sin cambiar sus datos, también en tablas inmutables', async function () {
-    await enTransaccionSqlRevertida(prisma, async function (cliente) {
+    await enTransaccionSqlRevertida(async function (cliente) {
       const cadena = await crearCadena(cliente, EMPRESA_INICIAL_ID, usuarioA, 'Migración 6d');
       const completadas = new Set<string>();
       for (const caso of CASOS) {
@@ -515,7 +515,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
   });
 
   it('falla sin cambiar nada si una fila de B apunta a un usuario de A', async function () {
-    await enTransaccionSqlRevertida(prisma, async function (cliente) {
+    await enTransaccionSqlRevertida(async function (cliente) {
       const cadenaB = await crearCadena(
         cliente,
         semilla.empresaId,

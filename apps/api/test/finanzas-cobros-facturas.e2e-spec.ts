@@ -152,7 +152,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
 
   async function limpiar() {
     const ids = [...pedidos];
-    await limpiarExcepciones(prisma);
+    await limpiarExcepciones();
     await prisma.pago.deleteMany({ where: { factura: { pedidoId: { in: ids } } } });
     await prisma.cuadreEfectivo.deleteMany({ where: { id: { in: [...cuadres] } } });
     cuadres.clear();

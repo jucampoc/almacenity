@@ -78,7 +78,7 @@ describe('Migración de números de pedido y factura por empresa (e2e)', functio
   });
 
   it('al aplicarse sobre pedidos y facturas existentes conserva sus números y demás datos', async function () {
-    await enTransaccionSqlRevertida(prisma, async function (cliente) {
+    await enTransaccionSqlRevertida(async function (cliente) {
       await crearCadena(cliente, EMPRESA_INICIAL_ID, usuarioA, 'Numeración histórica');
       for (const sentencia of ESTADO_ANTERIOR) {
         await cliente.query(sentencia);

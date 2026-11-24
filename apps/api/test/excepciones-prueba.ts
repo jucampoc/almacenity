@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PrismaService } from './../src/prisma/prisma.service';
+import { clientePropietario } from './propietario';
 
 const MIGRACION = join(
   __dirname,
@@ -30,8 +31,8 @@ export async function cargarExcepcionesHistoricas(prisma: PrismaService): Promis
   return prisma.$executeRawUnsafe(sqlCargaHistorica());
 }
 
-export async function limpiarExcepciones(prisma: PrismaService): Promise<void> {
-  await prisma.$executeRawUnsafe(
+export async function limpiarExcepciones(): Promise<void> {
+  await clientePropietario().$executeRawUnsafe(
     'TRUNCATE TABLE "reembolsos_pago", "excepciones_pago_eventos", "excepciones_pago"',
   );
 }

@@ -1,0 +1,132 @@
+export const PRIVILEGIOS_TABLAS_APP = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
+export const TABLAS_SOLO_LECTURA_APP = ['empresas'];
+export const TABLAS_SIN_ACCESO_APP = ['_prisma_migrations'];
+
+function nombreSeguro(nombre) {
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(nombre)) {
+    throw new Error(`Nombre de rol o base no válido: "${nombre}"`);
+  }
+  return nombre;
+}
+
+async function asegurarRol(cliente, rol, atributos) {
+  const usuario = nombreSeguro(rol.usuario);
+  const existe = await cliente.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [usuario]);
+  const verbo = existe.rowCount === 0 ? 'CREATE' : 'ALTER';
+  const clave = cliente.escapeLiteral(rol.clave);
+  await cliente.query(`${verbo} ROLE ${usuario} WITH LOGIN ${atributos} PASSWORD ${clave}`);
+}
+
+export async function crearRoles(clienteAdmin, { migraciones, app }) {
+  await asegurarRol(
+    clienteAdmin,
+    migraciones,
+    'NOSUPERUSER NOCREATEROLE BYPASSRLS NOREPLICATION CREATEDB INHERIT',
+  );
+  await asegurarRol(
+    clienteAdmin,
+    app,
+    'NOSUPERUSER NOCREATEROLE NOBYPASSRLS NOREPLICATION NOCREATEDB NOINHERIT',
+  );
+}
+
+export async function prepararBase(clienteBase, { base, migraciones, app }) {
+  const nombreBase = nombreSeguro(base);
+  const migracionesRol = nombreSeguro(migraciones.usuario);
+  const appRol = nombreSeguro(app.usuario);
+  await clienteBase.query(`ALTER DATABASE ${nombreBase} OWNER TO ${migracionesRol}`);
+  await clienteBase.query(`REVOKE ALL ON DATABASE ${nombreBase} FROM PUBLIC`);
+  await clienteBase.query(`GRANT CONNECT ON DATABASE ${nombreBase} TO ${appRol}`);
+  await clienteBase.query(`ALTER SCHEMA public OWNER TO ${migracionesRol}`);
+  await clienteBase.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
+  await clienteBase.query(`GRANT USAGE ON SCHEMA public TO ${appRol}`);
+  await clienteBase.query(`
+    DO $$
+    DECLARE
+      objeto record;
+    BEGIN
+      FOR objeto IN
+        SELECT c.relname AS nombre, c.relkind AS tipo
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+      LOOP
+        EXECUTE format('ALTER TABLE public.%I OWNER TO ${migracionesRol}', objeto.nombre);
+      END LOOP;
+      FOR objeto IN
+        SELECT c.relname AS nombre
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        LEFT JOIN pg_depend d ON d.objid = c.oid AND d.deptype IN ('a', 'i')
+        WHERE n.nspname = 'public' AND c.relkind = 'S' AND d.objid IS NULL
+      LOOP
+        EXECUTE format('ALTER SEQUENCE public.%I OWNER TO ${migracionesRol}', objeto.nombre);
+      END LOOP;
+      FOR objeto IN
+        SELECT t.typname AS nombre
+        FROM pg_type t
+        JOIN pg_namespace n ON n.oid = t.typnamespace
+        WHERE n.nspname = 'public' AND t.typtype IN ('e', 'd', 'c')
+          AND NOT EXISTS (SELECT 1 FROM pg_class c WHERE c.reltype = t.oid)
+      LOOP
+        EXECUTE format('ALTER TYPE public.%I OWNER TO ${migracionesRol}', objeto.nombre);
+      END LOOP;
+      FOR objeto IN
+        SELECT p.oid::regprocedure::text AS nombre
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+      LOOP
+        EXECUTE format('ALTER ROUTINE %s OWNER TO ${migracionesRol}', objeto.nombre);
+      END LOOP;
+    END
+    $$`);
+  await clienteBase.query(
+    `ALTER DEFAULT PRIVILEGES FOR ROLE ${migracionesRol} IN SCHEMA public
+     GRANT ${PRIVILEGIOS_TABLAS_APP.join(', ')} ON TABLES TO ${appRol}`,
+  );
+  await clienteBase.query(
+    `ALTER DEFAULT PRIVILEGES FOR ROLE ${migracionesRol} IN SCHEMA public
+     GRANT USAGE, SELECT ON SEQUENCES TO ${appRol}`,
+  );
+  await ajustarPrivilegiosApp(clienteBase, { app });
+}
+
+export async function ajustarPrivilegiosApp(clienteBase, { app }) {
+  const appRol = nombreSeguro(app.usuario);
+  await clienteBase.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${appRol}`);
+  await clienteBase.query(
+    `GRANT ${PRIVILEGIOS_TABLAS_APP.join(', ')} ON ALL TABLES IN SCHEMA public TO ${appRol}`,
+  );
+  await clienteBase.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${appRol}`);
+  await clienteBase.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${appRol}`);
+  const existentes = await clienteBase.query(
+    `SELECT tablename AS nombre FROM pg_tables
+     WHERE schemaname = 'public' AND tablename = ANY ($1::text[])`,
+    [[...TABLAS_SOLO_LECTURA_APP, ...TABLAS_SIN_ACCESO_APP]],
+  );
+  for (const { nombre } of existentes.rows) {
+    const tabla = clienteBase.escapeIdentifier(nombre);
+    await clienteBase.query(`REVOKE ALL ON public.${tabla} FROM ${appRol}`);
+    if (TABLAS_SOLO_LECTURA_APP.includes(nombre)) {
+      await clienteBase.query(`GRANT SELECT ON public.${tabla} TO ${appRol}`);
+    }
+  }
+}
+
+export function credencialesDe(url) {
+  const direccion = new URL(url);
+  return {
+    usuario: decodeURIComponent(direccion.username),
+    clave: decodeURIComponent(direccion.password),
+    base: decodeURIComponent(direccion.pathname.slice(1)),
+    servidor: `${direccion.hostname}:${direccion.port || '5432'}`,
+  };
+}
+
+export function urlConCredenciales(url, { usuario, clave }) {
+  const direccion = new URL(url);
+  direccion.username = encodeURIComponent(usuario);
+  direccion.password = encodeURIComponent(clave);
+  return direccion.toString();
+}

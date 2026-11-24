@@ -1,16 +1,15 @@
 import type { DatabaseError, PoolClient } from 'pg';
 import { EMPRESA_INICIAL_ID } from './../../src/comun/contexto/contexto-peticion';
-import type { PrismaService } from './../../src/prisma/prisma.service';
+import { poolPropietario } from './../propietario';
 
 export type Fila = Record<string, unknown> & { id: number };
 
 class Revertir extends Error {}
 
 export async function enTransaccionSqlRevertida(
-  prisma: PrismaService,
   operacion: (cliente: PoolClient) => Promise<void>,
 ): Promise<void> {
-  const cliente = await prisma.pool.connect();
+  const cliente = await poolPropietario().connect();
   try {
     await cliente.query('BEGIN');
     await operacion(cliente);

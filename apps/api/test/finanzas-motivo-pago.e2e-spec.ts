@@ -100,7 +100,7 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
   async function limpiar() {
     const ids = [...pedidos];
     const factura = { pedidoId: { in: ids } };
-    await limpiarExcepciones(prisma);
+    await limpiarExcepciones();
     await prisma.devolucion.deleteMany({ where: { pedidoDetalle: { pedidoId: { in: ids } } } });
     await prisma.pago.deleteMany({ where: { factura } });
     await prisma.facturaCuota.deleteMany({ where: { factura } });
