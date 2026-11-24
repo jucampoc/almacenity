@@ -12,6 +12,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { fechaEnZona, inicioDelDia } from './../src/comun/fechas/zona-horaria';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
@@ -106,8 +107,16 @@ describe('Precios (e2e)', function () {
     tokenEncargada = encargada.tokenAcceso;
     idEncargada = encargada.usuario.id;
     tokenEmpacador = (await entrar('3000000002')).tokenAcceso;
-    idCortina = (await prisma.producto.findUniqueOrThrow({ where: { codigo: 'P-006' } })).id;
-    idCanasta = (await prisma.producto.findUniqueOrThrow({ where: { codigo: 'P-005' } })).id;
+    idCortina = (
+      await prisma.producto.findUniqueOrThrow({
+        where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: 'P-006' } },
+      })
+    ).id;
+    idCanasta = (
+      await prisma.producto.findUniqueOrThrow({
+        where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: 'P-005' } },
+      })
+    ).id;
   });
 
   afterAll(async function () {

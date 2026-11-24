@@ -8,6 +8,7 @@ import {
   type Prisma,
 } from '../src/generated/prisma/client';
 import { generarDemo, type UsuariosDemo } from './semilla-demo';
+import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
 
 const CLAVE_BLOQUEO_NUMERO_FACTURA = 'facturas.numero';
 const PREFIJO_PEDIDO = 'semilla-cobros-';
@@ -350,11 +351,15 @@ async function resolverReferencias(tx: Prisma.TransactionClient, plan: PlanCobro
     }
     clientes.push(cliente.id);
   }
-  const categoria = await tx.categoria.findUnique({ where: { nombre: CATEGORIA } });
+  const categoria = await tx.categoria.findUnique({
+    where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: CATEGORIA } },
+  });
   if (!categoria) {
     throw new Error(`Falta la categoría ${CATEGORIA}; no se crearon los cobros de demostración.`);
   }
-  const ubicacion = await tx.ubicacion.findUnique({ where: { cuarto_caja: UBICACION } });
+  const ubicacion = await tx.ubicacion.findUnique({
+    where: { empresaId_cuarto_caja: { empresaId: EMPRESA_INICIAL_ID, ...UBICACION } },
+  });
   if (!ubicacion) {
     throw new Error(
       `Falta la ubicación ${UBICACION.cuarto} / ${UBICACION.caja}; no se crearon los cobros de demostración.`,
@@ -365,7 +370,9 @@ async function resolverReferencias(tx: Prisma.TransactionClient, plan: PlanCobro
 
 async function estadoActual(tx: Prisma.TransactionClient, plan: PlanCobrosDemo) {
   const claves = clavesPagos(plan);
-  const producto = await tx.producto.findUnique({ where: { codigo: PRODUCTO_COBROS.codigo } });
+  const producto = await tx.producto.findUnique({
+    where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: PRODUCTO_COBROS.codigo } },
+  });
   if (producto && producto.nombre !== PRODUCTO_COBROS.nombre) {
     throw new Error(
       `El código ${PRODUCTO_COBROS.codigo} ya pertenece a otro producto; no se crearon los cobros de demostración.`,

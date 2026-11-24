@@ -17,6 +17,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { buscarClaves } from './detector-claves';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-empaque-1';
@@ -154,7 +155,9 @@ describe('Pedidos por empacar (e2e)', function () {
       .id;
     escoba = await lineaDe('P-001', 1);
     toalla = await lineaDe('P-007', 2);
-    const productoEscoba = await prisma.producto.findUniqueOrThrow({ where: { codigo: 'P-001' } });
+    const productoEscoba = await prisma.producto.findUniqueOrThrow({
+      where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: 'P-001' } },
+    });
     idProductoEscoba = productoEscoba.id;
     ubicacionEscoba = productoEscoba.ubicacionId;
     respaldos = await prisma.variante.findMany({
@@ -189,7 +192,7 @@ describe('Pedidos por empacar (e2e)', function () {
   describe('contenido', function () {
     it('devuelve cliente, número, fecha, nota y líneas con nombres, códigos, cantidades y ubicación', async function () {
       await prisma.cuarto.upsert({
-        where: { nombre: 'E2E Cuarto' },
+        where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: 'E2E Cuarto' } },
         update: {},
         create: { nombre: 'E2E Cuarto' },
       });

@@ -30,15 +30,7 @@ const TABLAS_NEGOCIO = [
   'devoluciones',
   'devolucion_fotos',
 ];
-const UNICOS_GLOBALES = [
-  'productos_codigo_key',
-  'variantes_codigo_key',
-  'categorias_nombre_minusculas_key',
-  'cuartos_nombre_key',
-  'ubicaciones_cuarto_caja_key',
-  'pedidos_numero_key',
-  'facturas_numero_key',
-];
+const UNICOS_GLOBALES = ['pedidos_numero_key', 'facturas_numero_key'];
 const TRIGGERS = [
   'facturas_anulacion_definitiva',
   'excepciones_pago_validar_factura',
@@ -347,7 +339,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     );
   });
 
-  it('conserva la unicidad global y los triggers existentes', async function () {
+  it('conserva globales los números de pedido y factura hasta la fase 7, y los triggers existentes', async function () {
     const unicos = await prisma.$queryRawUnsafe<{ indice: string; definicion: string }[]>(
       `SELECT "indexname" AS "indice", "indexdef" AS "definicion" FROM pg_indexes
        WHERE "schemaname" = 'public' AND "indexname" = ANY ($1::text[]) ORDER BY 1`,
@@ -375,7 +367,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     await enTransaccionRevertida(async function (tx) {
       await sembrarTablasSinDatos(tx);
       for (const tabla of TABLAS_NEGOCIO) {
-        await tx.$executeRawUnsafe(`ALTER TABLE "${tabla}" DROP COLUMN "empresa_id"`);
+        await tx.$executeRawUnsafe(`ALTER TABLE "${tabla}" DROP COLUMN "empresa_id" CASCADE`);
       }
       const antes = await huellas(tx);
       for (const tabla of TABLAS_NEGOCIO) {

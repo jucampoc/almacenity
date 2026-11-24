@@ -19,6 +19,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { clavesConCosto } from './detector-claves';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-permisos-1';
@@ -160,7 +161,11 @@ describe('Permisos (e2e)', function () {
     tokenDueno = (await entrar(TELEFONO_DUENO, CONTRASENA_PRUEBA)).tokenAcceso;
     tokenEmpacadorPrueba = (await entrar(TELEFONO_EMPACADOR, CONTRASENA_PRUEBA)).tokenAcceso;
 
-    idToalla = (await prisma.producto.findUniqueOrThrow({ where: { codigo: 'P-007' } })).id;
+    idToalla = (
+      await prisma.producto.findUniqueOrThrow({
+        where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: 'P-007' } },
+      })
+    ).id;
     const escoba = await prisma.variante.findFirstOrThrow({
       where: { producto: { codigo: 'P-001' } },
       orderBy: { id: 'asc' },

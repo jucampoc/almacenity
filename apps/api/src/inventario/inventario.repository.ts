@@ -213,7 +213,7 @@ export class InventarioRepository {
 
   buscarProductoPorCodigo(codigo: string): Promise<Producto | null> {
     return this.prisma.enEmpresa(function (tx) {
-      return tx.producto.findUnique({ where: { codigo } });
+      return tx.producto.findFirst({ where: { codigo } });
     });
   }
 

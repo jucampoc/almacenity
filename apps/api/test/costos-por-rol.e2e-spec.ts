@@ -7,6 +7,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { clavesConCosto } from './detector-claves';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
@@ -47,9 +48,19 @@ describe('Costos según el rol (e2e)', function () {
     tokenDueno = await entrar('3000000000');
     tokenEncargada = await entrar('3000000001');
     tokenEmpacador = await entrar('3000000002');
-    idToalla = (await prisma.producto.findUniqueOrThrow({ where: { codigo: 'P-007' } })).id;
-    idEscoba = (await prisma.producto.findUniqueOrThrow({ where: { codigo: 'P-001' } })).id;
-    const cortina = await prisma.producto.findUniqueOrThrow({ where: { codigo: 'P-006' } });
+    idToalla = (
+      await prisma.producto.findUniqueOrThrow({
+        where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: 'P-007' } },
+      })
+    ).id;
+    idEscoba = (
+      await prisma.producto.findUniqueOrThrow({
+        where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: 'P-001' } },
+      })
+    ).id;
+    const cortina = await prisma.producto.findUniqueOrThrow({
+      where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: 'P-006' } },
+    });
     idCortina = cortina.id;
     ubicacionCortina = cortina.ubicacionId;
   });

@@ -8,6 +8,7 @@ import {
   type MedioPago,
   type Prisma,
 } from '../src/generated/prisma/client';
+import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
 
 const CLAVE_BLOQUEO_NUMERO_FACTURA = 'facturas.numero';
 const PREFIJO_CLAVE = 'semilla-demo-';
@@ -338,9 +339,13 @@ async function crearProductoDemo(
   fecha: Date,
   usuarioId: number,
 ): Promise<number> {
-  const categoria = await tx.categoria.findUniqueOrThrow({ where: { nombre: datos.categoria } });
+  const categoria = await tx.categoria.findUniqueOrThrow({
+    where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: datos.categoria } },
+  });
   const ubicacion = datos.ubicacion
-    ? await tx.ubicacion.findUniqueOrThrow({ where: { cuarto_caja: datos.ubicacion } })
+    ? await tx.ubicacion.findUniqueOrThrow({
+        where: { empresaId_cuarto_caja: { empresaId: EMPRESA_INICIAL_ID, ...datos.ubicacion } },
+      })
     : null;
   const producto = await tx.producto.create({
     data: {
@@ -387,7 +392,9 @@ async function sembrarProductosDemo(
 ): Promise<Map<string, number>> {
   const ids = new Map<string, number>();
   for (const datos of plan.productos) {
-    const existente = await tx.producto.findUnique({ where: { codigo: datos.codigo } });
+    const existente = await tx.producto.findUnique({
+      where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: datos.codigo } },
+    });
     if (existente && existente.nombre !== datos.nombre) {
       throw new Error(
         `El código ${datos.codigo} ya pertenece a otro producto; no se crearon los datos de demostración.`,

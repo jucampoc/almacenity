@@ -1,5 +1,6 @@
 import { generarDemo, sembrarDemo, type PedidoDemo } from './semilla-demo';
 import type { Prisma } from '../src/generated/prisma/client';
+import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
 
 const AHORA = new Date('2026-11-09T15:00:00.000Z');
 const USUARIOS = { encargadaId: 1, empacadorId: 2, distribuidorId: 3, duenoId: 4 };
@@ -270,8 +271,11 @@ describe('sembrarDemo', function () {
         return [producto.codigo, indice] as const;
       }),
     );
-    tx.producto.findUnique.mockImplementation(function (consulta: { where: { codigo: string } }) {
-      const indice = porCodigo.get(consulta.where.codigo) as number;
+    tx.producto.findUnique.mockImplementation(function (consulta: {
+      where: { empresaId_codigo: { empresaId: number; codigo: string } };
+    }) {
+      expect(consulta.where.empresaId_codigo.empresaId).toBe(EMPRESA_INICIAL_ID);
+      const indice = porCodigo.get(consulta.where.empresaId_codigo.codigo) as number;
       return Promise.resolve({ id: indice, nombre: plan.productos[indice].nombre });
     });
     tx.variante.findMany.mockImplementation(function (consulta: { where: { productoId: number } }) {

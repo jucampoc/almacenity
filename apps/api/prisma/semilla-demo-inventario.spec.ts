@@ -8,6 +8,7 @@ import {
   type ProductoInventarioDemo,
   type VarianteInventarioDemo,
 } from './semilla-demo-inventario';
+import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
 
 const plan = generarInventarioDemo();
 
@@ -560,7 +561,9 @@ describe('sembrarInventarioDemo', function () {
     expect(tx.cuarto.upsert).toHaveBeenCalledTimes(plan.ubicaciones.length);
     for (const ubicacion of plan.ubicaciones) {
       expect(tx.cuarto.upsert).toHaveBeenCalledWith({
-        where: { nombre: ubicacion.cuarto },
+        where: {
+          empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: ubicacion.cuarto },
+        },
         update: {},
         create: { nombre: ubicacion.cuarto },
       });

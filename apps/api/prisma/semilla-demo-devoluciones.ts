@@ -1,6 +1,7 @@
 import { NOMBRE_VARIANTE_UNICA } from '@almacenity/tipos';
 import { TipoMovimiento, type EstadoDevolucion, type Prisma } from '../src/generated/prisma/client';
 import { generarDemo, type UsuariosDemo } from './semilla-demo';
+import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
 
 const CLAVE_BLOQUEO_NUMERO_FACTURA = 'facturas.numero';
 const PREFIJO_CLAVE = 'semilla-devoluciones-';
@@ -331,8 +332,12 @@ async function crearProductos(
   plan: PlanDevolucionesDemo,
   usuarioId: number,
 ): Promise<Map<string, number>> {
-  const categoria = await tx.categoria.findUniqueOrThrow({ where: { nombre: CATEGORIA } });
-  const ubicacion = await tx.ubicacion.findUniqueOrThrow({ where: { cuarto_caja: UBICACION } });
+  const categoria = await tx.categoria.findUniqueOrThrow({
+    where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: CATEGORIA } },
+  });
+  const ubicacion = await tx.ubicacion.findUniqueOrThrow({
+    where: { empresaId_cuarto_caja: { empresaId: EMPRESA_INICIAL_ID, ...UBICACION } },
+  });
   const variantes = new Map<string, number>();
   for (const datos of plan.productos) {
     const producto = await tx.producto.create({

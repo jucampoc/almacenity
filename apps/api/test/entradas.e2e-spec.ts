@@ -7,6 +7,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { Prisma } from './../src/generated/prisma/client';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA = '/api/inventario/movimientos/entradas';
@@ -76,8 +77,11 @@ describe('Entradas de mercancía (e2e)', function () {
       variantes[codigo] = variante.id;
       respaldo.set(variante.id, await estado(variante.id));
     }
-    idProductoInactivo = (await prisma.producto.findUniqueOrThrow({ where: { codigo: 'P-005' } }))
-      .id;
+    idProductoInactivo = (
+      await prisma.producto.findUniqueOrThrow({
+        where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: 'P-005' } },
+      })
+    ).id;
   });
 
   afterAll(async function () {

@@ -1,6 +1,7 @@
 import { NOMBRE_VARIANTE_UNICA } from '@almacenity/tipos';
 import { calcularCostoPromedio } from '../src/inventario/movimientos/costo-promedio';
 import { Prisma, TipoMovimiento } from '../src/generated/prisma/client';
+import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
 
 const FECHA_PRECIO = new Date('2026-01-01T05:00:00.000Z');
 const FECHA_ENTRADA = new Date('2026-01-15T14:00:00.000Z');
@@ -445,10 +446,12 @@ async function resolverUbicaciones(
 ): Promise<Map<string, number>> {
   const ids = new Map<string, number>();
   for (const datos of ubicaciones) {
-    const existente = await tx.ubicacion.findUnique({ where: { cuarto_caja: datos } });
+    const existente = await tx.ubicacion.findUnique({
+      where: { empresaId_cuarto_caja: { empresaId: EMPRESA_INICIAL_ID, ...datos } },
+    });
     if (!existente) {
       await tx.cuarto.upsert({
-        where: { nombre: datos.cuarto },
+        where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: datos.cuarto } },
         update: {},
         create: { nombre: datos.cuarto },
       });

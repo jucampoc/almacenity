@@ -392,6 +392,58 @@ Como el esquema y el código son los mismos (sección 3), esa modalidad podría 
 
 Las rutas que buscan por número (`/pedidos/:numero`, `/facturas/:numero`, `/mis-pedidos/:numero`, facturar, cobro, empaque, entregas y devoluciones) buscan por empresa y número; con RLS el filtro de empresa es implícito, pero los índices únicos compuestos lo vuelven eficiente.
 
+**Implementación de la fase 6** (migración `20261201120000_empresa_unicos_llaves`, solo DDL):
+
+- **Únicos por empresa.** Cada índice conserva su nombre, para que `restriccionUnica` y los mensajes 409 de los servicios lo sigan reconociendo:
+  - `productos_codigo_key` y `variantes_codigo_key`: `(empresa_id, codigo)`.
+  - `categorias_nombre_key`: `(empresa_id, nombre)`.
+  - `categorias_nombre_minusculas_key`: `(empresa_id, lower(nombre))`. Sigue siendo SQL manual, que Prisma no representa.
+  - `cuartos_nombre_key`: `(empresa_id, nombre)`.
+  - `ubicaciones_cuarto_caja_key`: `(empresa_id, cuarto, caja)`.
+
+  No cambian: teléfono y correo, números de pedido y factura (fase 7), claves de idempotencia y `variantes (producto_id, nombre)`, que ya es por producto.
+- **Destinos de las llaves.**
+  - `(empresa_id, id)` es única en los 12 padres referidos por `id`: clientes, categorías, ubicaciones, productos, variantes, pedidos, detalles, facturas, pagos, cuadres, excepciones y devoluciones.
+  - Tres únicos pasan a incluir la empresa, con el mismo papel que antes: `pagos (empresa_id, id, factura_id)`, `excepciones_pago (empresa_id, id, pago_id)` y `excepciones_pago_eventos (empresa_id, id, excepcion_id)`.
+  - En el lado hijo de las relaciones uno a uno, Prisma exige un único con las mismas columnas de la llave:
+    - nuevos: `facturas (empresa_id, pedido_id)` y `reembolsos_pago (empresa_id, pago_id)`;
+    - con empresa en lugar de los anteriores: `excepciones_pago (empresa_id, pago_id, factura_id)`, `reembolsos_pago (empresa_id, excepcion_id, pago_id)` y `reembolsos_pago (empresa_id, evento_id, excepcion_id)`.
+
+    Los únicos simples `facturas.pedido_id`, `excepciones_pago.pago_id` y `reembolsos_pago.pago_id`, `excepcion_id` y `evento_id` se conservan porque el código busca por ellos.
+- **24 llaves compuestas** `(empresa_id, columnas…) → padre (empresa_id, …)`, con el mismo nombre que antes:
+  - Todas son `ON DELETE RESTRICT`.
+  - `ubicaciones_cuarto_fkey`, ahora `(empresa_id, cuarto) → cuartos (empresa_id, nombre)`, conserva `ON UPDATE CASCADE`, así que renombrar un cuarto renombra sus cajas.
+  - Las otras 23 pasan de `ON UPDATE CASCADE` a `ON UPDATE RESTRICT`. Los `id` nunca se actualizan, y en cascada un cambio de `empresa_id` en un padre arrastraría a sus hijas a otra empresa.
+  - Por la cascada que conserva `ubicaciones_cuarto_fkey`, un cambio de `empresa_id` en un cuarto sí arrastraría sus cajas. Las cajas con productos lo impiden, por la llave restrictiva de `productos`. Ningún código cambia `empresa_id`.
+  - Las cuatro llaves opcionales (`productos.ubicacion_id`, `producto_fotos.variante_id`, `movimientos_inventario.pedido_id` y `pagos.cuadre_id`) son `MATCH SIMPLE`: con la columna en nulo no se comprueban. Prisma 7.10 las acepta con `empresaId` obligatorio y la columna opcional.
+  - Las llaves hacia `usuarios` y `empresas` no cambian (fases 6c, 6d y 16).
+- **Código.**
+  - `buscarProductoPorCodigo` pasa de `findUnique` a `findFirst` por código, igual de global que antes, hasta que la fase 9a agregue la empresa.
+  - Las semillas y las pruebas que buscaban por `codigo`, `nombre` o `cuarto_caja` usan la clave compuesta con `EMPRESA_INICIAL_ID`.
+  - Hasta la fase 9a, las comprobaciones previas de los servicios siguen buscando en todas las empresas: código de producto, categorías, y cuartos y cajas sin distinguir mayúsculas bajo el bloqueo `7302`. Con una sola empresa no cambia nada. En pruebas, la API todavía no deja usar en una empresa un código o nombre que solo exista en otra, aunque la base ya lo admite.
+- **Datos existentes.**
+  - La migración no escribe filas. Cada `ADD CONSTRAINT` valida todas las filas existentes: no hay `NOT VALID`.
+  - La base `_e2e`, creada solo con migraciones, coincide con `schema.prisma`: `prisma migrate diff` da una migración vacía.
+  - Verificación de solo lectura sobre la base de desarrollo `almacenity`, en una transacción `READ ONLY`:
+    - Su última migración aplicada es `20261127120000_cuotas_factura`, así que aún no tiene `empresa_id`. Al aplicar la fase 2a, la columna vale 1 en todas las filas.
+    - Con esa empresa constante, ninguna fila incumple las 24 llaves y no hay duplicados en las 6 unicidades.
+- **Pruebas** (solo en la base `_e2e`):
+  - `test/aislamiento-restricciones.e2e-spec.ts`, con la semilla de dos empresas:
+    - B repite el código de producto y el de variante, el nombre de categoría y el de cuarto, y la caja de A.
+    - Dentro de B y dentro de A esos valores siguen sin repetirse; el nombre de categoría tampoco se repite cambiando mayúsculas. El error conserva la restricción que traduce el servicio (`productos.codigo`, `variantes.codigo`, `categorias.nombre_minusculas`, `cuartos.nombre`, `ubicaciones.cuarto_caja`).
+    - Cada una de las 24 llaves rechaza una fila de B que apunta a un padre de A y acepta la misma fila con el padre de B. En `excepciones_pago_factura_id_fkey`, `reembolsos_pago_pago_id_fkey` y `reembolsos_pago_excepcion_id_pago_id_fkey`, la llave compuesta vecina puede ser la primera en rechazar.
+    - `ubicaciones_cuarto_fkey` renombra en cascada solo las cajas de la misma empresa y sigue impidiendo borrar un cuarto con cajas.
+  - `test/migracion-empresa-unicos-llaves.e2e-spec.ts`:
+    - La migración es solo DDL.
+    - Definiciones de los índices.
+    - Llaves compuestas, validadas y con sus acciones.
+    - Llaves hacia `usuarios` sin cambios.
+    - Repetición sobre filas existentes de la empresa 1 en las 20 tablas, incluidas las inmutables: restaura el estado anterior en una transacción revertida, aplica la migración y compara huellas.
+    - La migración falla, sin cambiar nada, si una fila apunta a un padre de otra empresa.
+  - La prueba de la fase 2a reconstruye su estado anterior con `DROP COLUMN … CASCADE`, porque las llaves compuestas dependen de `empresa_id`. Ahora solo exige globales los números de pedido y factura.
+  - La semilla de B sigue usando valores distintos de los de A. Las filas repetidas las crea la suite de colisiones mientras corre, y `limpiarEmpresaB` las borra.
+- **Resultados:** e2e en modo estricto, 71 suites y 1727 pruebas en verde; unitarias de la api, 77 suites y 1109 pruebas en verde; build, lint, formato y tipos (incluidas pruebas y semillas) sin errores.
+
 ## 9. Archivos
 
 - Claves nuevas: `empresas/{empresaId}/productos/{id}/…` y `empresas/{empresaId}/devoluciones/{id}/…`.
@@ -436,7 +488,7 @@ La suite de aislamiento no se escribe al final: aparece en cuanto existe `empres
 
   Los números de pedido y factura no se repiten mientras sean globales (hasta la fase 7) y las claves de idempotencia son UUID distintos.
 - **Pruebas de colisiones entre empresas**: se agregan en la fase que vuelve cada restricción por empresa, y solo entonces B repite a propósito valores de A:
-  - fase 6: códigos de productos y variantes, nombres de categorías y cuartos, y cajas;
+  - fase 6 (implementada, sección 8): códigos de productos y variantes, nombres de categorías y cuartos, y cajas;
   - fase 7: números de pedido y factura, que empiezan en 1 en cada empresa;
   - fase 6b (opción 1 de D1): teléfono y correo repetidos en dos empresas; con la opción 2 (fase 22), la prueba es la contraria: el mismo teléfono enlaza la misma identidad.
 - **Pruebas de referencias cruzadas hacia usuarios en tablas de negocio** (fase 6d): para cada una de las 22 columnas de la sección 4.4, una fila de B que apunte a un usuario de A se rechaza; las columnas opcionales aceptan el valor nulo. En la semilla de la fase 3, las filas de negocio de B solo referencian usuarios de B.

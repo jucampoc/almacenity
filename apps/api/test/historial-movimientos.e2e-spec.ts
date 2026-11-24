@@ -13,6 +13,7 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { fechaEnZona, inicioDelDia } from './../src/comun/fechas/zona-horaria';
 import { Prisma } from './../src/generated/prisma/client';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
@@ -103,13 +104,13 @@ describe('Historial de movimientos (e2e)', function () {
     tokenEmpacador = (await entrar('3000000002')).tokenAcceso;
 
     const escoba = await prisma.producto.findUniqueOrThrow({
-      where: { codigo: 'P-001' },
+      where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: 'P-001' } },
       include: { variantes: true },
     });
     idEscoba = escoba.id;
     idVarianteEscoba = escoba.variantes[0].id;
     const toalla = await prisma.producto.findUniqueOrThrow({
-      where: { codigo: 'P-007' },
+      where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: 'P-007' } },
       include: { variantes: true },
     });
     idToalla = toalla.id;

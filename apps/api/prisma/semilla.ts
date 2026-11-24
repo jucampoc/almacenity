@@ -8,6 +8,7 @@ import { sembrarDemo } from './semilla-demo';
 import { sembrarCobrosDemo } from './semilla-demo-cobros';
 import { sembrarDevolucionesDemo } from './semilla-demo-devoluciones';
 import { sembrarInventarioDemo } from './semilla-demo-inventario';
+import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
 
 const COSTO_HASH = 10;
 
@@ -224,7 +225,7 @@ async function sembrarCatalogo(tx: Prisma.TransactionClient, encargadaId: number
   const idsCategoria = new Map<string, number>();
   for (const nombre of CATEGORIAS) {
     const categoria = await tx.categoria.upsert({
-      where: { nombre },
+      where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: nombre } },
       update: {},
       create: { nombre },
     });
@@ -234,12 +235,12 @@ async function sembrarCatalogo(tx: Prisma.TransactionClient, encargadaId: number
   const idsUbicacion = new Map<string, number>();
   for (const datos of UBICACIONES) {
     await tx.cuarto.upsert({
-      where: { nombre: datos.cuarto },
+      where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: datos.cuarto } },
       update: {},
       create: { nombre: datos.cuarto },
     });
     const ubicacion = await tx.ubicacion.upsert({
-      where: { cuarto_caja: datos },
+      where: { empresaId_cuarto_caja: { empresaId: EMPRESA_INICIAL_ID, ...datos } },
       update: {},
       create: datos,
     });
@@ -253,7 +254,7 @@ async function sembrarCatalogo(tx: Prisma.TransactionClient, encargadaId: number
       ? idsUbicacion.get(`${datos.ubicacion.cuarto}|${datos.ubicacion.caja}`)
       : null;
     const producto = await tx.producto.upsert({
-      where: { codigo: datos.codigo },
+      where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: datos.codigo } },
       update: {},
       create: {
         codigo: datos.codigo,

@@ -1,0 +1,693 @@
+import 'dotenv/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test, TestingModule } from '@nestjs/testing';
+import type { PoolClient } from 'pg';
+import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
+import { restriccionUnica } from './../src/comun/prisma/restriccion-unica';
+import { PrismaService } from './../src/prisma/prisma.service';
+import {
+  limpiarEmpresaB,
+  sembrarEmpresaB,
+  type SemillaEmpresaB,
+} from './aislamiento/semilla-empresa-b';
+import {
+  type Cadena,
+  crearCadena,
+  enTransaccionSqlRevertida,
+  insertar,
+  intentar,
+  siguienteNumeroFactura,
+} from './aislamiento/sql-revertido';
+
+const CODIGO_LLAVE_FORANEA = '23503';
+const PRODUCTO_CON_CODIGO_A = 'COLISION-A';
+
+interface ValoresA {
+  categoria: string;
+  cuarto: string;
+  caja: string;
+  productoCodigo: string;
+  varianteCodigo: string;
+}
+
+interface CasoLlave {
+  llave: string;
+  admitidas?: string[];
+  tabla: string;
+  fila: (
+    cliente: PoolClient,
+    destino: Cadena,
+    propia: Cadena,
+    caso: number,
+  ) => Record<string, unknown> | Promise<Record<string, unknown>>;
+}
+
+const CASOS_LLAVE: CasoLlave[] = [
+  {
+    llave: 'ubicaciones_cuarto_fkey',
+    tabla: 'ubicaciones',
+    fila: function (_cliente, destino, propia, caso) {
+      return { empresa_id: propia.empresaId, cuarto: destino.cuarto.nombre, caja: `Caja ${caso}` };
+    },
+  },
+  {
+    llave: 'productos_categoria_id_fkey',
+    tabla: 'productos',
+    fila: function (_cliente, destino, propia, caso) {
+      return {
+        empresa_id: propia.empresaId,
+        codigo: `LLAVE-${caso}`,
+        nombre: 'Producto',
+        categoria_id: destino.categoria.id,
+      };
+    },
+  },
+  {
+    llave: 'productos_ubicacion_id_fkey',
+    tabla: 'productos',
+    fila: function (_cliente, destino, propia, caso) {
+      return {
+        empresa_id: propia.empresaId,
+        codigo: `LLAVE-${caso}`,
+        nombre: 'Producto',
+        categoria_id: propia.categoria.id,
+        ubicacion_id: destino.ubicacion.id,
+      };
+    },
+  },
+  {
+    llave: 'variantes_producto_id_fkey',
+    tabla: 'variantes',
+    fila: function (_cliente, destino, propia) {
+      return { empresa_id: propia.empresaId, producto_id: destino.producto.id, nombre: 'Otra' };
+    },
+  },
+  {
+    llave: 'producto_fotos_producto_id_fkey',
+    tabla: 'producto_fotos',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        producto_id: destino.producto.id,
+        url: '/api/archivos/productos/llave.webp',
+        url_miniatura: '/api/archivos/productos/llave-miniatura.webp',
+      };
+    },
+  },
+  {
+    llave: 'producto_fotos_variante_id_fkey',
+    tabla: 'producto_fotos',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        producto_id: propia.producto.id,
+        variante_id: destino.variante.id,
+        url: '/api/archivos/productos/llave.webp',
+        url_miniatura: '/api/archivos/productos/llave-miniatura.webp',
+      };
+    },
+  },
+  {
+    llave: 'precios_producto_id_fkey',
+    tabla: 'precios',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        producto_id: destino.producto.id,
+        precio: 1000,
+        vigente_desde: new Date(),
+        usuario_id: propia.pedido.creado_por,
+      };
+    },
+  },
+  {
+    llave: 'movimientos_inventario_variante_id_fkey',
+    tabla: 'movimientos_inventario',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        variante_id: destino.variante.id,
+        usuario_id: propia.pedido.creado_por,
+        tipo: 'entrada',
+        cantidad: 1,
+        stock_resultante: 1,
+      };
+    },
+  },
+  {
+    llave: 'movimientos_inventario_pedido_id_fkey',
+    tabla: 'movimientos_inventario',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        variante_id: propia.variante.id,
+        pedido_id: destino.pedido.id,
+        usuario_id: propia.pedido.creado_por,
+        tipo: 'salida',
+        cantidad: -1,
+        stock_resultante: 0,
+      };
+    },
+  },
+  {
+    llave: 'pedidos_cliente_id_fkey',
+    tabla: 'pedidos',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        cliente_id: destino.cliente.id,
+        creado_por: propia.pedido.creado_por,
+      };
+    },
+  },
+  {
+    llave: 'pedido_detalles_pedido_id_fkey',
+    tabla: 'pedido_detalles',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        pedido_id: destino.pedidoLibre.id,
+        variante_id: propia.variante.id,
+        cantidad: 1,
+        precio_unitario: 1000,
+        costo_unitario: 500,
+      };
+    },
+  },
+  {
+    llave: 'pedido_detalles_variante_id_fkey',
+    tabla: 'pedido_detalles',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        pedido_id: propia.pedidoLibre.id,
+        variante_id: destino.variante.id,
+        cantidad: 1,
+        precio_unitario: 1000,
+        costo_unitario: 500,
+      };
+    },
+  },
+  {
+    llave: 'facturas_pedido_id_fkey',
+    tabla: 'facturas',
+    fila: async function (cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        numero: await siguienteNumeroFactura(cliente),
+        pedido_id: destino.pedidoLibre.id,
+        forma_pago: 'contado',
+        total: 1000,
+        saldo: 1000,
+      };
+    },
+  },
+  {
+    llave: 'factura_cuotas_factura_id_fkey',
+    tabla: 'factura_cuotas',
+    fila: function (_cliente, destino, propia) {
+      const fecha = new Date();
+      return {
+        empresa_id: propia.empresaId,
+        factura_id: destino.factura.id,
+        numero: 1,
+        fecha,
+        vencimiento: new Date(fecha.getTime() + 86400000),
+        monto: 1000,
+      };
+    },
+  },
+  {
+    llave: 'pagos_factura_id_fkey',
+    tabla: 'pagos',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        factura_id: destino.factura.id,
+        monto: 1000,
+        medio: 'efectivo',
+        recibido_por: propia.pedido.creado_por,
+      };
+    },
+  },
+  {
+    llave: 'pagos_cuadre_id_fkey',
+    tabla: 'pagos',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        factura_id: propia.factura.id,
+        cuadre_id: destino.cuadre.id,
+        monto: 1000,
+        medio: 'efectivo',
+        recibido_por: propia.pedido.creado_por,
+      };
+    },
+  },
+  {
+    llave: 'excepciones_pago_pago_id_factura_id_fkey',
+    tabla: 'excepciones_pago',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        pago_id: destino.pagoLibre.id,
+        factura_id: propia.factura.id,
+        custodia: 'banco',
+        abierta_en: new Date(),
+        abierta_por: propia.pedido.creado_por,
+      };
+    },
+  },
+  {
+    llave: 'excepciones_pago_factura_id_fkey',
+    admitidas: ['excepciones_pago_factura_id_fkey', 'excepciones_pago_pago_id_factura_id_fkey'],
+    tabla: 'excepciones_pago',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        pago_id: propia.pagoLibre.id,
+        factura_id: destino.factura.id,
+        custodia: 'banco',
+        abierta_en: new Date(),
+        abierta_por: propia.pedido.creado_por,
+      };
+    },
+  },
+  {
+    llave: 'excepciones_pago_eventos_excepcion_id_fkey',
+    tabla: 'excepciones_pago_eventos',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        excepcion_id: destino.excepcion.id,
+        tipo: 'abierta',
+        fecha_hecho: new Date(),
+      };
+    },
+  },
+  {
+    llave: 'reembolsos_pago_pago_id_fkey',
+    admitidas: ['reembolsos_pago_pago_id_fkey', 'reembolsos_pago_excepcion_id_pago_id_fkey'],
+    tabla: 'reembolsos_pago',
+    fila: function (_cliente, destino, propia) {
+      return datosReembolso(propia, destino.pago.id, propia.excepcion.id, propia.evento.id);
+    },
+  },
+  {
+    llave: 'reembolsos_pago_excepcion_id_pago_id_fkey',
+    admitidas: [
+      'reembolsos_pago_excepcion_id_pago_id_fkey',
+      'reembolsos_pago_evento_id_excepcion_id_fkey',
+    ],
+    tabla: 'reembolsos_pago',
+    fila: function (_cliente, destino, propia) {
+      return datosReembolso(propia, propia.pago.id, destino.excepcion.id, propia.evento.id);
+    },
+  },
+  {
+    llave: 'reembolsos_pago_evento_id_excepcion_id_fkey',
+    tabla: 'reembolsos_pago',
+    fila: function (_cliente, destino, propia) {
+      return datosReembolso(propia, propia.pago.id, propia.excepcion.id, destino.evento.id);
+    },
+  },
+  {
+    llave: 'devoluciones_pedido_detalle_id_fkey',
+    tabla: 'devoluciones',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        pedido_detalle_id: destino.detalle.id,
+        cantidad: 1,
+        motivo: 'Llegó dañado',
+      };
+    },
+  },
+  {
+    llave: 'devolucion_fotos_devolucion_id_fkey',
+    tabla: 'devolucion_fotos',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        devolucion_id: destino.devolucion.id,
+        url: '/api/archivos/devoluciones/llave.webp',
+      };
+    },
+  },
+];
+
+function datosReembolso(
+  propia: Cadena,
+  pagoId: number,
+  excepcionId: number,
+  eventoId: number,
+): Record<string, unknown> {
+  return {
+    empresa_id: propia.empresaId,
+    pago_id: pagoId,
+    excepcion_id: excepcionId,
+    evento_id: eventoId,
+    monto: 5000,
+    medio_salida: 'efectivo',
+    entregado_por: propia.pedido.creado_por,
+    registrado_por: propia.pedido.creado_por,
+    fecha_devolucion: new Date(),
+  };
+}
+
+function invertirMayusculas(texto: string): string {
+  return Array.from(texto)
+    .map(function (letra) {
+      const mayuscula = letra.toLocaleUpperCase('es');
+      return letra === mayuscula ? letra.toLocaleLowerCase('es') : mayuscula;
+    })
+    .join('');
+}
+
+async function errorDe(operacion: Promise<unknown>): Promise<unknown> {
+  try {
+    await operacion;
+  } catch (error) {
+    return error;
+  }
+  throw new Error('La operación debía fallar');
+}
+
+describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
+  let app: NestExpressApplication;
+  let prisma: PrismaService;
+  let semilla: SemillaEmpresaB;
+  let valoresA: ValoresA;
+  let usuarioA: number;
+
+  async function leerValoresA(): Promise<ValoresA> {
+    const empresaId = EMPRESA_INICIAL_ID;
+    const categoria = await prisma.categoria.findFirstOrThrow({
+      where: { empresaId },
+      orderBy: { id: 'asc' },
+    });
+    const ubicacion = await prisma.ubicacion.findFirstOrThrow({
+      where: { empresaId },
+      orderBy: { id: 'asc' },
+    });
+    const producto = await prisma.producto.findFirstOrThrow({
+      where: { empresaId },
+      orderBy: { id: 'asc' },
+    });
+    const conCodigo = await prisma.producto.create({
+      data: {
+        empresaId,
+        codigo: PRODUCTO_CON_CODIGO_A,
+        nombre: 'Producto con código de variante en A',
+        categoriaId: categoria.id,
+        variantes: { create: { nombre: 'Única', codigo: `${PRODUCTO_CON_CODIGO_A}-U` } },
+      },
+      include: { variantes: true },
+    });
+    const variante = conCodigo.variantes[0];
+    return {
+      categoria: categoria.nombre,
+      cuarto: ubicacion.cuarto,
+      caja: ubicacion.caja,
+      productoCodigo: producto.codigo,
+      varianteCodigo: variante.codigo as string,
+    };
+  }
+
+  async function contarPorEmpresa(
+    tabla: string,
+    condicion: string,
+    valores: unknown[],
+  ): Promise<Record<number, number>> {
+    const filas = await prisma.$queryRawUnsafe<{ empresaId: number; n: number }[]>(
+      `SELECT "empresa_id" AS "empresaId", count(*)::int AS "n" FROM "${tabla}" WHERE ${condicion} GROUP BY 1`,
+      ...valores,
+    );
+    const resultado: Record<number, number> = {};
+    for (const fila of filas) {
+      resultado[fila.empresaId] = fila.n;
+    }
+    return resultado;
+  }
+
+  async function repetirEn(empresaId: number, categoriaId: number, productoId: number) {
+    return {
+      categoria: await errorDe(
+        prisma.categoria.create({
+          data: { empresaId, nombre: invertirMayusculas(valoresA.categoria) },
+        }),
+      ),
+      cuarto: await errorDe(prisma.cuarto.create({ data: { empresaId, nombre: valoresA.cuarto } })),
+      ubicacion: await errorDe(
+        prisma.ubicacion.create({
+          data: { empresaId, cuarto: valoresA.cuarto, caja: valoresA.caja },
+        }),
+      ),
+      producto: await errorDe(
+        prisma.producto.create({
+          data: {
+            empresaId,
+            codigo: valoresA.productoCodigo,
+            nombre: 'Producto repetido',
+            categoriaId,
+          },
+        }),
+      ),
+      variante: await errorDe(
+        prisma.variante.create({
+          data: { empresaId, productoId, nombre: 'Repetida', codigo: valoresA.varianteCodigo },
+        }),
+      ),
+    };
+  }
+
+  function restricciones(errores: Record<string, unknown>) {
+    const resultado: Record<string, unknown> = {};
+    for (const [clave, error] of Object.entries(errores)) {
+      resultado[clave] = restriccionUnica(error);
+    }
+    return resultado;
+  }
+
+  const ESPERADAS = {
+    categoria: { tabla: 'categorias', campos: ['nombre_minusculas'] },
+    cuarto: { tabla: 'cuartos', campos: ['nombre'] },
+    ubicacion: { tabla: 'ubicaciones', campos: ['cuarto_caja'] },
+    producto: { tabla: 'productos', campos: ['codigo'] },
+    variante: { tabla: 'variantes', campos: ['codigo'] },
+  };
+
+  beforeAll(async function () {
+    const modulo: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = modulo.createNestApplication<NestExpressApplication>();
+    await app.init();
+    prisma = app.get(PrismaService);
+    semilla = await sembrarEmpresaB(prisma);
+    valoresA = await leerValoresA();
+    usuarioA = (
+      await prisma.usuario.findFirstOrThrow({
+        where: { empresaId: EMPRESA_INICIAL_ID, rol: 'encargada' },
+        orderBy: { id: 'asc' },
+      })
+    ).id;
+  });
+
+  afterAll(async function () {
+    await prisma.variante.deleteMany({
+      where: { empresaId: EMPRESA_INICIAL_ID, producto: { codigo: PRODUCTO_CON_CODIGO_A } },
+    });
+    await prisma.producto.deleteMany({
+      where: { empresaId: EMPRESA_INICIAL_ID, codigo: PRODUCTO_CON_CODIGO_A },
+    });
+    await limpiarEmpresaB(prisma);
+    await app.close();
+  });
+
+  describe('colisiones de códigos y nombres entre empresas', function () {
+    let repetidos: { categoriaId: number; productoId: number };
+
+    it('la empresa B puede repetir los códigos de producto y variante, los nombres de categoría y cuarto, y las cajas de A', async function () {
+      const empresaId = semilla.empresaId;
+      const categoria = await prisma.categoria.create({
+        data: { empresaId, nombre: valoresA.categoria },
+      });
+      const cuarto = await prisma.cuarto.create({ data: { empresaId, nombre: valoresA.cuarto } });
+      const ubicacion = await prisma.ubicacion.create({
+        data: { empresaId, cuarto: cuarto.nombre, caja: valoresA.caja },
+      });
+      const producto = await prisma.producto.create({
+        data: {
+          empresaId,
+          codigo: valoresA.productoCodigo,
+          nombre: 'Producto repetido de B',
+          categoriaId: categoria.id,
+          ubicacionId: ubicacion.id,
+        },
+      });
+      await prisma.variante.create({
+        data: {
+          empresaId,
+          productoId: producto.id,
+          nombre: 'Única',
+          codigo: valoresA.varianteCodigo,
+        },
+      });
+      repetidos = { categoriaId: categoria.id, productoId: producto.id };
+
+      const ambas = { [EMPRESA_INICIAL_ID]: 1, [empresaId]: 1 };
+      expect(
+        await contarPorEmpresa('categorias', 'lower("nombre") = lower($1)', [valoresA.categoria]),
+      ).toEqual(ambas);
+      expect(await contarPorEmpresa('cuartos', '"nombre" = $1', [valoresA.cuarto])).toEqual(ambas);
+      expect(
+        await contarPorEmpresa('ubicaciones', '"cuarto" = $1 AND "caja" = $2', [
+          valoresA.cuarto,
+          valoresA.caja,
+        ]),
+      ).toEqual(ambas);
+      expect(
+        await contarPorEmpresa('productos', '"codigo" = $1', [valoresA.productoCodigo]),
+      ).toEqual(ambas);
+      expect(
+        await contarPorEmpresa('variantes', '"codigo" = $1', [valoresA.varianteCodigo]),
+      ).toEqual(ambas);
+    });
+
+    it('dentro de la empresa B los mismos valores no se repiten, y el error conserva la restricción que traduce el servicio', async function () {
+      const errores = await repetirEn(
+        semilla.empresaId,
+        repetidos.categoriaId,
+        repetidos.productoId,
+      );
+
+      expect(restricciones(errores)).toEqual(ESPERADAS);
+    });
+
+    it('dentro de la empresa A los mismos valores siguen sin repetirse', async function () {
+      const producto = await prisma.producto.findFirstOrThrow({
+        where: { empresaId: EMPRESA_INICIAL_ID, codigo: valoresA.productoCodigo },
+      });
+      const errores = await repetirEn(EMPRESA_INICIAL_ID, producto.categoriaId, producto.id);
+
+      expect(restricciones(errores)).toEqual(ESPERADAS);
+    });
+
+    it('el nombre de categoría sigue siendo único sin distinguir mayúsculas solo dentro de cada empresa', async function () {
+      const nombre = 'Colisión De Mayúsculas';
+      await prisma.categoria.create({ data: { empresaId: EMPRESA_INICIAL_ID, nombre } });
+      try {
+        await prisma.categoria.create({
+          data: { empresaId: semilla.empresaId, nombre: nombre.toLocaleUpperCase('es') },
+        });
+        const error = await errorDe(
+          prisma.categoria.create({
+            data: { empresaId: EMPRESA_INICIAL_ID, nombre: nombre.toLocaleLowerCase('es') },
+          }),
+        );
+
+        expect(restriccionUnica(error)).toEqual(ESPERADAS.categoria);
+      } finally {
+        await prisma.categoria.deleteMany({
+          where: { empresaId: EMPRESA_INICIAL_ID, nombre },
+        });
+      }
+    });
+  });
+
+  describe('llaves foráneas hacia registros padre de la misma empresa', function () {
+    it('cubre las 24 llaves entre tablas de negocio', async function () {
+      const llaves = await prisma.$queryRawUnsafe<{ nombre: string }[]>(
+        `SELECT c."conname" AS "nombre" FROM pg_constraint c
+         WHERE c."contype" = 'f' AND c."connamespace" = 'public'::regnamespace
+           AND c."confrelid" NOT IN ('empresas'::regclass, 'usuarios'::regclass)
+           AND c."conrelid" NOT IN ('usuarios'::regclass, 'usuario_permisos'::regclass,
+             'usuario_permisos_historial'::regclass, 'suscripciones_push'::regclass)
+         ORDER BY c."conname"::text COLLATE "C"`,
+      );
+
+      expect(
+        llaves.map(function (fila) {
+          return fila.nombre;
+        }),
+      ).toEqual(
+        CASOS_LLAVE.map(function (caso) {
+          return caso.llave;
+        }).sort(),
+      );
+    });
+
+    it.each(
+      CASOS_LLAVE.map(function (caso, indice) {
+        return { llave: caso.llave, caso, indice };
+      }),
+    )(
+      '$llave rechaza una fila de B que apunta a un padre de A y acepta el padre de B',
+      async function ({ caso, indice }) {
+        await enTransaccionSqlRevertida(prisma, async function (cliente) {
+          const cadenaA = await crearCadena(cliente, EMPRESA_INICIAL_ID, usuarioA, `A${indice}`);
+          const cadenaB = await crearCadena(
+            cliente,
+            semilla.empresaId,
+            semilla.usuarios.dueno.id,
+            `B${indice}`,
+          );
+
+          const cruzada = await caso.fila(cliente, cadenaA, cadenaB, 1000 + indice);
+          const error = await intentar(cliente, function () {
+            return insertar(cliente, caso.tabla, cruzada);
+          });
+          const propia = await caso.fila(cliente, cadenaB, cadenaB, 2000 + indice);
+          const control = await intentar(cliente, function () {
+            return insertar(cliente, caso.tabla, propia);
+          });
+
+          expect(error?.code).toBe(CODIGO_LLAVE_FORANEA);
+          expect(caso.admitidas ?? [caso.llave]).toContain(error?.constraint);
+          expect(control).toBeNull();
+        });
+      },
+    );
+
+    it('ubicaciones_cuarto_fkey conserva ON UPDATE CASCADE dentro de la empresa y ON DELETE RESTRICT', async function () {
+      await enTransaccionSqlRevertida(prisma, async function (cliente) {
+        const cadenaB = await crearCadena(
+          cliente,
+          semilla.empresaId,
+          semilla.usuarios.dueno.id,
+          'Cascada',
+        );
+        const cuartoA = await insertar(cliente, 'cuartos', {
+          empresa_id: EMPRESA_INICIAL_ID,
+          nombre: cadenaB.cuarto.nombre,
+        });
+        const cajaA = await insertar(cliente, 'ubicaciones', {
+          empresa_id: EMPRESA_INICIAL_ID,
+          cuarto: cuartoA.nombre,
+          caja: cadenaB.ubicacion.caja,
+        });
+
+        await cliente.query('UPDATE "cuartos" SET "nombre" = $1 WHERE "id" = $2', [
+          'Cuarto renombrado en B',
+          cadenaB.cuarto.id,
+        ]);
+        const borrado = await intentar(cliente, function () {
+          return cliente.query('DELETE FROM "cuartos" WHERE "id" = $1', [cadenaB.cuarto.id]);
+        });
+        const { rows } = await cliente.query<{ id: number; cuarto: string }>(
+          'SELECT "id", "cuarto" FROM "ubicaciones" WHERE "id" = ANY ($1::int[]) ORDER BY "id"',
+          [[cadenaB.ubicacion.id, cajaA.id]],
+        );
+
+        expect(rows).toEqual([
+          { id: cadenaB.ubicacion.id, cuarto: 'Cuarto renombrado en B' },
+          { id: cajaA.id, cuarto: cuartoA.nombre },
+        ]);
+        expect(borrado?.code).toBe(CODIGO_LLAVE_FORANEA);
+        expect(borrado?.constraint).toBe('ubicaciones_cuarto_fkey');
+      });
+    });
+  });
+});
