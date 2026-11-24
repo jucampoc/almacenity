@@ -5,7 +5,6 @@ import type {
   PaginaFacturasCompletadas,
   PaginaHistorialCobros,
   PaginaFacturasPorCobrar,
-  PaginaTransferenciasPendientes,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
 } from '@almacenity/tipos';
@@ -16,7 +15,6 @@ import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { VALIDAR_NUMERO_FACTURA } from '../ventas/dto/validar-numero';
 import { ListarFacturasPorCobrarDto } from './dto/listar-facturas-por-cobrar.dto';
 import { ListarHistorialCobrosDto } from './dto/listar-historial-cobros.dto';
-import { ListarTransferenciasPendientesDto } from './dto/listar-transferencias-pendientes.dto';
 import { RegistrarPagoDto } from './dto/registrar-pago.dto';
 import { FinanzasService } from './finanzas.service';
 
@@ -51,14 +49,6 @@ export class FinanzasController {
     @Query() filtro: ListarHistorialCobrosDto,
   ): Promise<PaginaHistorialCobros> {
     return this.servicio.listarHistorialCobros(usuario.sub, usuario.permisos, filtro);
-  }
-
-  @Get('cobros/transferencias-pendientes')
-  @Permiso('pagos.confirmar')
-  listarTransferenciasPendientes(
-    @Query() filtro: ListarTransferenciasPendientesDto,
-  ): Promise<PaginaTransferenciasPendientes> {
-    return this.servicio.listarTransferenciasPendientes(filtro);
   }
 
   @Post('pagos/:id/confirmar')

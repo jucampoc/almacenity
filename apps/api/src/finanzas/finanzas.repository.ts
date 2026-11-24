@@ -3,7 +3,6 @@ import type { EstadoPagoRegistrado } from '@almacenity/tipos';
 import {
   EstadoFactura,
   EstadoPedido,
-  MedioPago as MedioPagoPrisma,
   Origen,
   type MedioPago,
   Prisma,
@@ -229,24 +228,6 @@ export type FilaPagoExistente = Prisma.PagoGetPayload<{
   select: typeof SELECCION_PAGO_EXISTENTE;
 }>;
 
-const SELECCION_TRANSFERENCIA_PENDIENTE = {
-  id: true,
-  monto: true,
-  fecha: true,
-  recibidoPor: { select: { id: true, nombre: true } },
-  factura: {
-    select: {
-      numero: true,
-      saldo: true,
-      pedido: { select: { numero: true, cliente: { select: { nombre: true } } } },
-    },
-  },
-} satisfies Prisma.PagoSelect;
-
-export type FilaTransferenciaPendiente = Prisma.PagoGetPayload<{
-  select: typeof SELECCION_TRANSFERENCIA_PENDIENTE;
-}>;
-
 export interface FacturaBloqueada {
   id: number;
   numero: number;
@@ -260,14 +241,6 @@ export interface PagoBloqueado {
   medio: MedioPago;
   monto: Prisma.Decimal;
   confirmado: boolean;
-}
-
-const FACTURA_VIGENTE = {
-  estado: { not: EstadoFactura.anulada },
-} satisfies Prisma.FacturaWhereInput;
-export interface ConsultaPaginada {
-  saltar: number;
-  tomar: number;
 }
 
 @Injectable()
@@ -451,26 +424,6 @@ export class FinanzasRepository {
     return filas.map(function (fila) {
       return fila.id;
     });
-  }
-
-  listarTransferenciasPendientes(
-    consulta: ConsultaPaginada,
-  ): Promise<[FilaTransferenciaPendiente[], number]> {
-    const where: Prisma.PagoWhereInput = {
-      medio: MedioPagoPrisma.transferencia,
-      confirmado: false,
-      factura: FACTURA_VIGENTE,
-    };
-    return this.prisma.$transaction([
-      this.prisma.pago.findMany({
-        where,
-        select: SELECCION_TRANSFERENCIA_PENDIENTE,
-        orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
-        skip: consulta.saltar,
-        take: consulta.tomar,
-      }),
-      this.prisma.pago.count({ where }),
-    ]);
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {

@@ -4,11 +4,9 @@ import type {
   FiltroFacturasCompletadas,
   FiltroFacturasPorCobrar,
   FiltroHistorialCobros,
-  FiltroTransferenciasPendientes,
   PaginaFacturasCompletadas,
   PaginaFacturasPorCobrar,
   PaginaHistorialCobros,
-  PaginaTransferenciasPendientes,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
   SolicitudAccionExcepcionPago,
@@ -20,7 +18,6 @@ const RUTA_FACTURAS_POR_COBRAR = '/finanzas/cobros/facturas';
 const RUTA_FACTURAS_COMPLETADAS = '/finanzas/cobros/facturas-completadas';
 const RUTA_HISTORIAL_COBROS = '/finanzas/cobros/historial';
 const RUTA_FACTURAS = '/finanzas/facturas';
-const RUTA_TRANSFERENCIAS_PENDIENTES = '/finanzas/cobros/transferencias-pendientes';
 const RUTA_PAGOS = '/finanzas/pagos';
 const RUTA_EXCEPCIONES_PAGO = '/finanzas/excepciones-pago';
 
@@ -51,10 +48,6 @@ export const clavesFinanzas = {
   historialCobros: ['finanzas', 'cobros', 'historial'] as const,
   listaHistorialCobros: function (filtro: FiltroHistorialCobros) {
     return ['finanzas', 'cobros', 'historial', 'lista', normalizarFiltroFacturas(filtro)] as const;
-  },
-  transferenciasPendientes: ['finanzas', 'cobros', 'transferencias-pendientes'] as const,
-  listaTransferenciasPendientes: function (filtro: FiltroTransferenciasPendientes) {
-    return ['finanzas', 'cobros', 'transferencias-pendientes', 'lista', filtro] as const;
   },
   cobroFactura: function (numero: number) {
     return ['finanzas', 'cobros', 'factura', numero] as const;
@@ -133,22 +126,6 @@ export function registrarPago(
     metodo: 'POST',
     cuerpo: solicitud,
   });
-}
-
-export function listarTransferenciasPendientes(
-  filtro: FiltroTransferenciasPendientes = {},
-): Promise<PaginaTransferenciasPendientes> {
-  const parametros = new URLSearchParams();
-  if (filtro.pagina !== undefined) {
-    parametros.set('pagina', String(filtro.pagina));
-  }
-  if (filtro.porPagina !== undefined) {
-    parametros.set('porPagina', String(filtro.porPagina));
-  }
-  const texto = parametros.toString();
-  return solicitar<PaginaTransferenciasPendientes>(
-    `${RUTA_TRANSFERENCIAS_PENDIENTES}${texto ? `?${texto}` : ''}`,
-  );
 }
 
 export function confirmarTransferencia(id: number): Promise<RespuestaConfirmarTransferencia> {

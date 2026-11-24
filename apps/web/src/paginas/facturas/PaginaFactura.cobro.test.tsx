@@ -262,10 +262,9 @@ describe('PaginaFactura: registrar cobros', function () {
       expect(claves).not.toContainEqual(['finanzas', 'cuadres', 'efectivo-pendiente']);
       expect(claves).toContainEqual(clavesFinanzas.facturasPorCobrar);
       expect(claves).toContainEqual(['ventas', 'facturas']);
-      expect(claves).not.toContainEqual(clavesFinanzas.transferenciasPendientes);
     });
 
-    it('registra el saldo disponible exacto por transferencia y actualiza las transferencias pendientes', async function () {
+    it('registra el saldo disponible exacto por transferencia y actualiza el cobro y las facturas por cobrar', async function () {
       const usuario = userEvent.setup();
       const invalidar = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
       const despues = respuesta('transferencia', 30000, { pagosPendientes: 40000, disponible: 0 });
@@ -295,7 +294,9 @@ describe('PaginaFactura: registrar cobros', function () {
         invalidar.mock.calls.map(function ([filtro]) {
           return filtro?.queryKey;
         }),
-      ).toContainEqual(clavesFinanzas.transferenciasPendientes);
+      ).toEqual(
+        expect.arrayContaining([clavesFinanzas.cobroFactura(8), clavesFinanzas.facturasPorCobrar]),
+      );
     });
 
     it('muestra el disponible de la respuesta sin esperar la recarga del cobro', async function () {

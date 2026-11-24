@@ -181,11 +181,7 @@ describe('PaginaCobros: confirmación de transferencias', function () {
           return filtro?.queryKey;
         }),
       ).toEqual(
-        expect.arrayContaining([
-          clavesFinanzas.transferenciasPendientes,
-          clavesFinanzas.facturasPorCobrar,
-          clavesFinanzas.historialCobros,
-        ]),
+        expect.arrayContaining([clavesFinanzas.facturasPorCobrar, clavesFinanzas.historialCobros]),
       );
       await waitFor(function () {
         expect(transferenciasSimulado).toHaveBeenCalledTimes(2);

@@ -389,7 +389,6 @@ describe('PaginaCobros: historial de cobros', function () {
       expect(claves).toEqual(
         expect.arrayContaining([
           clavesFinanzas.historialCobros,
-          clavesFinanzas.transferenciasPendientes,
           clavesFinanzas.facturasPorCobrar,
           clavesFinanzas.facturasCompletadas,
         ]),

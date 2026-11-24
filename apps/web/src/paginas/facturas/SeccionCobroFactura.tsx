@@ -28,11 +28,6 @@ export function SeccionCobroFactura({ numero }: { numero: number }) {
     void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.factura(numero) });
     void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.facturas });
     void clienteConsultas.invalidateQueries({ queryKey: clavesFinanzas.facturasPorCobrar });
-    if (respuesta.pago.medio === 'transferencia') {
-      void clienteConsultas.invalidateQueries({
-        queryKey: clavesFinanzas.transferenciasPendientes,
-      });
-    }
   }
 
   let contenido;

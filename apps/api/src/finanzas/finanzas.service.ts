@@ -16,15 +16,12 @@ import type {
   FiltroFacturasCompletadas,
   PaginaFacturasCompletadas,
   FiltroFacturasPorCobrar,
-  FiltroTransferenciasPendientes,
   PaginaFacturasPorCobrar,
-  PaginaTransferenciasPendientes,
   PagoRegistrado,
   Permiso,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
   SolicitudRegistrarPago,
-  TransferenciaPendiente,
 } from '@almacenity/tipos';
 import { fechaEnZona } from '../comun/fechas/zona-horaria';
 import { MENSAJE_SIN_PERMISO } from '../comun/mensajes';
@@ -48,13 +45,11 @@ import {
   type FilaFacturaPorCobrar,
   type FilaPago,
   type FilaPagoExistente,
-  type FilaTransferenciaPendiente,
 } from './finanzas.repository';
 import { estadoDelPago } from './excepciones/reglas-excepciones';
 
 const POR_PAGINA_FACTURAS_POR_COBRAR = 20;
 const POR_PAGINA_HISTORIAL_COBROS = 20;
-const POR_PAGINA_TRANSFERENCIAS = 20;
 const MAXIMO_NUMERO = 2147483647;
 const PERMISO_VER_TODOS_COBROS: Permiso = 'cobros.ver_todos';
 const PERMISO_REGISTRAR_COBROS: Permiso = 'cobros.registrar';
@@ -157,18 +152,6 @@ function respuestaConfirmacion(
   return {
     pago: { id, monto: monto.toNumber(), confirmado: true },
     factura: { numero, saldo: saldo.toNumber(), estado },
-  };
-}
-
-export function aTransferenciaPendiente(fila: FilaTransferenciaPendiente): TransferenciaPendiente {
-  return {
-    id: fila.id,
-    monto: fila.monto.toNumber(),
-    fecha: fila.fecha.toISOString(),
-    recibidoPor: { id: fila.recibidoPor.id, nombre: fila.recibidoPor.nombre },
-    factura: { numero: fila.factura.numero, saldo: fila.factura.saldo.toNumber() },
-    pedido: { numero: fila.factura.pedido.numero },
-    cliente: { nombre: fila.factura.pedido.cliente.nombre },
   };
 }
 
@@ -384,24 +367,6 @@ export class FinanzasService {
       texto: busqueda.texto,
       digitos: busqueda.digitos,
     });
-  }
-
-  async listarTransferenciasPendientes(
-    filtro: FiltroTransferenciasPendientes,
-  ): Promise<PaginaTransferenciasPendientes> {
-    const pagina = filtro.pagina ?? 1;
-    const porPagina = filtro.porPagina ?? POR_PAGINA_TRANSFERENCIAS;
-    const [filas, total] = await this.repositorio.listarTransferenciasPendientes({
-      saltar: (pagina - 1) * porPagina,
-      tomar: porPagina,
-    });
-    return {
-      transferencias: filas.map(aTransferenciaPendiente),
-      total,
-      pagina,
-      porPagina,
-      totalPaginas: Math.ceil(total / porPagina),
-    };
   }
 
   async registrarPago(

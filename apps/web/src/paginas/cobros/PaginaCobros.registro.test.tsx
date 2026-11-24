@@ -855,7 +855,6 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
           clavesVentas.facturas,
         ]),
       );
-      expect(claves).not.toContainEqual(clavesFinanzas.transferenciasPendientes);
       await waitFor(function () {
         expect(listarSimulado).toHaveBeenCalledTimes(2);
       });
@@ -884,7 +883,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
       expect(cobroSimulado.mock.calls.length).toBeGreaterThanOrEqual(2);
     });
 
-    it('una transferencia invalida las transferencias pendientes', async function () {
+    it('una transferencia invalida las facturas por cobrar y el cobro de la factura', async function () {
       const invalidar = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
       const usuario = await abrir();
       await abrirDialogo(usuario);
@@ -896,8 +895,8 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
       const claves = invalidar.mock.calls.map(function ([filtro]) {
         return filtro?.queryKey;
       });
-      expect(claves).toContainEqual(clavesFinanzas.transferenciasPendientes);
       expect(claves).toContainEqual(clavesFinanzas.facturasPorCobrar);
+      expect(claves).toContainEqual(clavesFinanzas.cobroFactura(31));
     });
 
     it('un cobro nuevo después de un éxito usa una clave distinta', async function () {

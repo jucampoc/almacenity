@@ -3,7 +3,13 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { EstadoFactura, MedioPago, RespuestaInicioSesion, Rol } from '@almacenity/tipos';
+import type {
+  EstadoFactura,
+  MedioPago,
+  PaginaHistorialCobros,
+  RespuestaInicioSesion,
+  Rol,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
@@ -14,6 +20,7 @@ const CONTRASENA_PRUEBA = 'clave-revision-1';
 const PREFIJO_TELEFONO = '3990027';
 const RUTAS_RETIRADAS = [
   ['/api/finanzas/cobros/transferencias-en-revision', 404],
+  ['/api/finanzas/cobros/transferencias-pendientes', 404],
   ['/api/finanzas/cuadres/efectivo-en-revision', 404],
   ['/api/finanzas/cuadres/efectivo-pendiente', 404],
 ] as const;
@@ -177,16 +184,18 @@ describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', func
   );
 
   describe('separación de bandejas', function () {
-    it('las transferencias anuladas, pendientes o confirmadas, salen de la bandeja normal de transferencias pendientes', async function () {
+    it('las transferencias anuladas, pendientes o confirmadas, salen del historial filtrado por transferencias pendientes', async function () {
       await crearPago({ medio: 'transferencia' });
       const vigente = await crearPago({ medio: 'transferencia', estadoFactura: 'pendiente' });
       await crearPago({ medio: 'transferencia', confirmado: true });
 
       const normal = (
-        (await consultar('/api/finanzas/cobros/transferencias-pendientes').expect(200)).body as {
-          transferencias: { id: number }[];
-        }
-      ).transferencias.map(function (pago) {
+        (
+          await consultar(
+            '/api/finanzas/cobros/historial?medio=transferencia&estado=pendiente&porPagina=50',
+          ).expect(200)
+        ).body as PaginaHistorialCobros
+      ).pagos.map(function (pago) {
         return pago.id;
       });
 

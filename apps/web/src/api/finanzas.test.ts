@@ -1,7 +1,6 @@
 import type {
   CobroFactura,
   PaginaFacturasPorCobrar,
-  PaginaTransferenciasPendientes,
   RespuestaConfirmarTransferencia,
   RespuestaRegistrarPago,
 } from '@almacenity/tipos';
@@ -13,7 +12,6 @@ import {
   listarFacturasCompletadas,
   listarFacturasPorCobrar,
   listarHistorialCobros,
-  listarTransferenciasPendientes,
   obtenerCobroFactura,
   obtenerExcepcionPago,
   registrarPago,
@@ -433,7 +431,6 @@ describe('api de finanzas', function () {
         }),
       );
       expect(pendientes.slice(0, 3)).toEqual(clavesFinanzas.historialCobros);
-      expect(pendientes).not.toEqual(clavesFinanzas.listaTransferenciasPendientes({}));
     });
   });
 
@@ -551,79 +548,6 @@ describe('api de finanzas', function () {
         medio: 'efectivo',
         claveIdempotencia: CLAVE,
       }).catch(function (rechazo: unknown) {
-        return rechazo;
-      });
-
-      expect(error).toBe(fallo);
-      expect(mensajesDeError(error)).toEqual([MENSAJE_SIN_CONEXION]);
-    });
-  });
-
-  describe('listarTransferenciasPendientes', function () {
-    const TRANSFERENCIAS: PaginaTransferenciasPendientes = {
-      transferencias: [
-        {
-          id: 90,
-          monto: 30000.5,
-          fecha: '2026-11-15T14:20:00.000Z',
-          recibidoPor: { id: 3, nombre: 'Distribuidor de prueba' },
-          factura: { numero: 31, saldo: 70000 },
-          pedido: { numero: 57 },
-          cliente: { nombre: 'Tienda La Esquina' },
-        },
-      ],
-      total: 1,
-      pagina: 1,
-      porPagina: 20,
-      totalPaginas: 1,
-    };
-
-    it('consulta la ruta con GET sin cuerpo y devuelve la página', async function () {
-      fetchSimulado.mockResolvedValueOnce(crearRespuesta(TRANSFERENCIAS));
-
-      const resultado = await listarTransferenciasPendientes();
-
-      expect(fetchSimulado).toHaveBeenCalledTimes(1);
-      expect(llamada().url).toBe('/api/finanzas/cobros/transferencias-pendientes');
-      expect(llamada().opciones.method).toBe('GET');
-      expect(llamada().opciones.body).toBeUndefined();
-      expect(resultado).toEqual(TRANSFERENCIAS);
-    });
-
-    it.each([
-      ['sin filtro', {}, ''],
-      ['solo pagina', { pagina: 2 }, '?pagina=2'],
-      ['solo porPagina', { porPagina: 50 }, '?porPagina=50'],
-      ['ambos', { pagina: 3, porPagina: 10 }, '?pagina=3&porPagina=10'],
-      ['ceros, que la api valida', { pagina: 0, porPagina: 0 }, '?pagina=0&porPagina=0'],
-      ['valores indefinidos', { pagina: undefined, porPagina: undefined }, ''],
-    ])('envía solo los parámetros definidos: %s', async function (_caso, filtro, consulta) {
-      await listarTransferenciasPendientes(filtro);
-
-      expect(llamada().url).toBe(`/api/finanzas/cobros/transferencias-pendientes${consulta}`);
-    });
-
-    it.each([
-      [403, 'No tienes permiso para realizar esta acción'],
-      [400, 'El tamaño de página debe ser un número entero entre 1 y 50'],
-      [500, 'Error del servidor'],
-    ])('propaga el error %s de la api con sus datos', async function (estado, mensaje) {
-      const cuerpo = { statusCode: estado, message: [mensaje] };
-      fetchSimulado.mockResolvedValueOnce(crearRespuesta(cuerpo, estado));
-
-      const error = await listarTransferenciasPendientes().catch(function (fallo: unknown) {
-        return fallo;
-      });
-
-      expect(error).toBeInstanceOf(ErrorApi);
-      expect(error).toMatchObject({ estado, mensajes: [mensaje], datos: cuerpo });
-    });
-
-    it('sin conexión propaga el fallo de red', async function () {
-      const fallo = new TypeError('Failed to fetch');
-      fetchSimulado.mockRejectedValueOnce(fallo);
-
-      const error = await listarTransferenciasPendientes().catch(function (rechazo: unknown) {
         return rechazo;
       });
 
@@ -788,36 +712,6 @@ describe('api de finanzas', function () {
         clavesFinanzas.listaFacturasPorCobrar({ pagina: 2, porPagina: 20 }),
       );
       expect(clavesFinanzas.todas).not.toEqual(['ventas']);
-    });
-
-    it('las transferencias pendientes tienen claves propias bajo finanzas', function () {
-      const lista = clavesFinanzas.listaTransferenciasPendientes({ pagina: 2, porPagina: 10 });
-
-      expect(clavesFinanzas.transferenciasPendientes).toEqual([
-        'finanzas',
-        'cobros',
-        'transferencias-pendientes',
-      ]);
-      expect(lista).toEqual([
-        'finanzas',
-        'cobros',
-        'transferencias-pendientes',
-        'lista',
-        { pagina: 2, porPagina: 10 },
-      ]);
-      expect(lista.slice(0, 3)).toEqual(clavesFinanzas.transferenciasPendientes);
-      expect(lista.slice(0, 1)).toEqual(clavesFinanzas.todas);
-      expect(lista).not.toEqual(
-        clavesFinanzas.listaTransferenciasPendientes({ pagina: 3, porPagina: 10 }),
-      );
-    });
-
-    it('no comparten prefijo con las facturas por cobrar', function () {
-      const transferencias = clavesFinanzas.listaTransferenciasPendientes({});
-      const facturas = clavesFinanzas.listaFacturasPorCobrar({});
-
-      expect(transferencias.slice(0, 3)).not.toEqual(clavesFinanzas.facturasPorCobrar);
-      expect(facturas.slice(0, 3)).not.toEqual(clavesFinanzas.transferenciasPendientes);
     });
   });
 });

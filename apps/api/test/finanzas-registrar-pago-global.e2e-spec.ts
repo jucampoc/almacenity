@@ -8,7 +8,7 @@ import type {
   CobroFactura,
   EstadoFactura,
   EstadoPedido,
-  PaginaTransferenciasPendientes,
+  PaginaHistorialCobros,
   Permiso,
   RespuestaInicioSesion,
   RespuestaRegistrarPago,
@@ -681,14 +681,14 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
         await como(
           encargada.token,
           'get',
-          '/api/finanzas/cobros/transferencias-pendientes?porPagina=50',
+          '/api/finanzas/cobros/historial?medio=transferencia&estado=pendiente&porPagina=50',
         ).expect(200)
-      ).body as PaginaTransferenciasPendientes;
+      ).body as PaginaHistorialCobros;
       expect(
-        lista.transferencias.find(function (transferencia) {
-          return transferencia.id === pagoId;
+        lista.pagos.find(function (pago) {
+          return pago.id === pagoId;
         }),
-      ).toMatchObject({ recibidoPor: { id: dueno.id }, monto: 25000 });
+      ).toMatchObject({ recibidoPor: { id: dueno.id }, monto: 25000, estado: 'pendiente' });
       expect(await saldoDe(factura.id)).toBe('100000');
 
       await como(encargada.token, 'post', `/api/finanzas/pagos/${pagoId}/confirmar`).expect(200);
