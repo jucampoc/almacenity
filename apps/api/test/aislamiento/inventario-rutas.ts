@@ -38,10 +38,10 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Devuelve la clave pública VAPID, que es global de la plataforma; no lee datos de empresa.',
   },
-  'GET /api/reportes/cartera': { pendiente: '9d' },
-  'GET /api/reportes/productos': { pendiente: '9d' },
-  'GET /api/reportes/utilidad': { pendiente: '9d' },
-  'GET /api/reportes/ventas': { pendiente: '9d' },
+  'GET /api/reportes/cartera': { caso: 'aislamiento-reportes.e2e-spec.ts' },
+  'GET /api/reportes/productos': { caso: 'aislamiento-reportes.e2e-spec.ts' },
+  'GET /api/reportes/utilidad': { caso: 'aislamiento-reportes.e2e-spec.ts' },
+  'GET /api/reportes/ventas': { caso: 'aislamiento-reportes.e2e-spec.ts' },
   'GET /api/salud': {
     exclusion:
       'Salud de la plataforma: comprueba la conexión a la base sin leer ni devolver datos de ninguna empresa.',

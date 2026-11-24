@@ -692,6 +692,24 @@ Implementación de la fase 9c (finanzas, cobros y excepciones):
   - Los reportes agregados (cartera, ventas, productos, utilidad) siguen pendientes de la fase 9d.
   - Los permisos y la búsqueda de usuarios para elegir custodios en la interfaz siguen en la fase 9e.
 - **Resultados:** e2e en modo estricto, 79 suites y 1857 pruebas en verde; unitarias de la api, 77 suites y 1109 pruebas en verde; build, lint, formato y tipos sin errores.
+
+Implementación de la fase 9d (reportes agregados):
+
+- **Consultas raw con empresa.** Las cinco consultas de `reportes.repository` filtran por la empresa del contexto validado (`empresaExigida()`). Nunca la toman de la solicitud.
+  - Ventas por día: `facturas.empresa_id`.
+  - Ventas entregadas y costo por día: `pedidos.empresa_id`, con uniones a facturas y detalles de la misma empresa.
+  - Créditos aprobados por día: `devoluciones.empresa_id`, con uniones a detalles, pedidos y facturas de la misma empresa.
+  - Cartera por tramo: `facturas.empresa_id`.
+  - Productos entregados: `pedidos.empresa_id`, con uniones a facturas, detalles, variantes y productos de la misma empresa.
+
+  Los filtros, cálculos, el orden, el límite y la forma de respuesta no cambian.
+- **Pruebas.**
+  - `apps/api/test/aislamiento-reportes.e2e-spec.ts` tiene un caso para cada una de las 4 rutas de reportes, que el inventario de rutas ya no marca como pendientes de 9d.
+  - Con el dueño de A toma una línea base de cada reporte en el rango de hoy. Después agrega a B un pedido entregado y facturado del mismo día, con montos identificables, cartera vencida y un crédito aprobado, y vuelve a consultar.
+  - Cada reporte debe ser idéntico a su línea base y no contener marcas, montos ni códigos de B. Los datos de A y de B no deben cambiar (huella de 8 tablas por empresa).
+  - Sin los cambios del repositorio, los 4 casos fallan.
+- **Límites de la fase 9d.** Solo cambian estos reportes. Seguridad, usuarios y permisos (9e), y notificaciones y tiempo real (9f) siguen pendientes.
+- **Resultados:** e2e en modo estricto, 80 suites y 1863 pruebas en verde; unitarias de la api, 77 suites y 1109 pruebas en verde; build, lint, formato y tipos sin errores.
 - **Pruebas a nivel de base** tras activar RLS: con `almacenity_app` y contexto de A, un `SELECT` directo sobre cada tabla de empresa no devuelve filas de B; sin contexto, devuelve cero filas.
 
 ## 13. Fases
@@ -716,7 +734,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 9a | Inventario: consultas y raw con empresa; casos de aislamiento (implementada, sección 12) | 5, 6, 6d | `refactor(inventory): scope data access by company` |
 | 9b | Ventas, empaque, entregas y devoluciones (implementada, sección 12) | 5, 6d, 7 | `refactor(sales): scope data access by company` |
 | 9c | Finanzas, cobros y excepciones (implementada, sección 12) | 5, 6d, 7 | `refactor(finance): scope data access by company` |
-| 9d | Reportes | 9c | `refactor(reports): scope reports by company` |
+| 9d | Reportes (implementada, sección 12) | 9c | `refactor(reports): scope reports by company` |
 | 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa; alta de usuarios y contraseñas según D1; los permisos y su historial se escriben con la empresa del usuario | 2b, 5, 6c, 8, D1 | `refactor(auth): scope users and permissions by company` |
 | 9f | Push, tiempo real y límites de peticiones; las suscripciones se guardan con la empresa del usuario | 4, 6c | `refactor(api): scope notifications and events by company` |
 | 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma | 5 | `chore(db): separate migration and application roles` |
