@@ -21,7 +21,7 @@ Lo que el código hace hoy y condiciona el diseño:
 | Únicos globales | `usuarios.telefono`, `usuarios.correo`, `productos.codigo`, `variantes.codigo`, `lower(categorias.nombre)`, `cuartos.nombre`, `ubicaciones (cuarto, caja)` y la llave foránea por nombre `ubicaciones_cuarto_fkey` | `schema.prisma`, migraciones |
 | Triggers | `facturas_anulacion_definitiva`, `excepciones_pago_validar_factura` y `historial_pagos_inmutable` (eventos y reembolsos no admiten `UPDATE` ni `DELETE`) | `prisma/migrations` |
 | Token | `{ sub, nombre, rol }`, sin empresa; el guard relee usuario y permisos en cada petición | `seguridad.service.ts:210`, `comun/guards/autenticacion.guard.ts` |
-| Rutas públicas | `catalogo/*`, `configuracion/publica` (`WHATSAPP_BODEGA`), `seguridad/iniciar-sesion`, `seguridad/registro`, `salud`, `/api/archivos` (estático sin guard) | controladores correspondientes, `almacenamiento.module.ts` |
+| Rutas públicas | `catalogo/*`, `configuracion/publica` (`WHATSAPP_BODEGA`), `seguridad/iniciar-sesion`, `seguridad/registro`, `salud`, `/api/archivos` (estático sin guard; desde la fase 12, `ServidorArchivos`, sección 9.1) | controladores correspondientes, `almacenamiento.module.ts` |
 | Archivos | Claves `productos/{id}/…` y `devoluciones/{id}/…`; URLs guardadas en `producto_fotos.url` y `devolucion_fotos.url` | `fotos-producto.service.ts:52`, `fotos-devolucion.service.ts:107` |
 | Tiempo real y push | Un `Subject` en memoria para todos; destinatarios de push elegidos solo por permiso | `comun/tiempo-real/eventos-pedidos.ts`, `comun/push/push.repository.ts` |
 | Rol de base | El usuario creado por la imagen de PostgreSQL (`POSTGRES_USER`) es superusuario: hoy ninguna política RLS lo afectaría | `docker-compose.yml`, `.github/workflows/ci.yml` |
@@ -690,6 +690,81 @@ Decisiones:
 - Los archivos existentes se copian al prefijo de la primera empresa y se actualizan sus URLs en `producto_fotos.url` y `devolucion_fotos.url` (ninguna de las dos tablas tiene trigger de inmutabilidad). Las rutas antiguas se sirven durante una ventana de transición y después se retiran.
 - El adaptador futuro de R2 usa las mismas claves.
 
+### 9.1 Implementación (fase 12)
+
+- **Claves.** `comun/almacenamiento/claves-archivos.ts` es la única fuente de claves y no depende del proveedor:
+  - `claveDeEmpresa(empresaId, tipo, id, archivo)` arma la clave.
+  - `analizarClave` acepta solo `empresas/{id}/{productos|devoluciones}/{id}/{uuid}[-miniatura].webp` y las claves antiguas `{productos|devoluciones}/{id}/{uuid}[-miniatura].webp`.
+  - Los ids van de 1 a 2147483647, sin ceros a la izquierda. El uuid está en minúsculas y las devoluciones no tienen miniatura.
+  - Cualquier otro texto se rechaza: `..`, `%2e`, `%2F`, barras invertidas, rutas absolutas, otras extensiones o segmentos de más.
+  - El adaptador local valida la clave al guardar (además, `wx` impide sobrescribir) y al borrar (una clave inválida no borra nada). `claveDesdeUrl` devuelve `null` si la URL no es suya o no es válida. El adaptador R2 futuro usará las mismas claves como llaves de objeto.
+- **Subida y borrado.**
+  - Los servicios de fotos toman la empresa de `empresaExigida()`, nunca del cliente.
+  - Al borrar, solo se elimina el archivo si su clave es de la misma empresa y del mismo producto o devolución.
+  - Una clave antigua solo se acepta en la empresa inicial.
+  - El registro siempre se borra.
+- **Servicio de archivos.** `ServidorArchivos` reemplaza el `express.static` que servía todo `/api/archivos`. Atiende solo GET y HEAD, compara la ruta sin decodificar con `analizarClave` y envía con `sendFile` (`root` fijo, `dotfiles: 'deny'`). Una ruta inválida, de otra empresa o sin archivo responde 404.
+
+  | Ruta | Acceso | Caché |
+  |---|---|---|
+  | `/api/archivos/empresas/{e}/productos/{id}/{archivo}` | Pública, solo si `e` es la empresa del catálogo (`empresaDelCatalogo()`, hoy `EMPRESA_INICIAL_ID`; la fase 13 la resuelve por empresa pública) | `public, max-age=31536000, immutable` |
+  | `/api/archivos/privados/empresas/{e}/devoluciones/{id}/{archivo}?expira=…&firma=…` | URL firmada; sin firma válida responde 403 | `private, max-age=<segundos restantes>` |
+  | `/api/archivos/empresas/{e}/devoluciones/…` | Nunca (404) | — |
+  | `/api/archivos/productos/…` y `/api/archivos/devoluciones/…` | Rutas antiguas, públicas como antes, solo durante la transición | como antes |
+
+- **URL firmada.**
+  - `FotosPrivadas.urlFotoDevolucion` firma la foto solo si su clave pertenece a la empresa de la petición y a la misma devolución. La devolución ya se leyó con RLS y `empresaExigida()`.
+  - La firma es HMAC-SHA256 sobre `clave\nexpira`, con una llave derivada de `JWT_SECRETO` (HMAC con el contexto `almacenity:archivos-privados:v1`), así que no hay variable nueva.
+  - El vencimiento se redondea a tramos de 15 minutos más una hora de vigencia. La URL es estable dentro del tramo, el navegador la puede guardar en caché y dura entre 60 y 75 minutos.
+  - El servidor no consulta la base: la firma liga la clave completa (empresa, devolución y archivo). Por eso no se agregó otro motivo a `enEmpresaPublica`.
+  - Cambiar `JWT_SECRETO` invalida a la vez los tokens y las URL firmadas.
+  - Las URL antiguas y las de demostración (`/demo/…`) se devuelven sin firmar.
+  - La web no cambia: `<img src>` y el enlace de la galería usan la URL firmada. Si la pantalla queda abierta más de la vigencia, al abrir el enlace hay que recargar el detalle.
+
+### 9.2 Copia de los archivos existentes
+
+`npm run archivos:copiar` (en `apps/api/prisma/copiar-archivos-empresa.ts`, con la lógica en `copia-archivos-empresa.ts`):
+
+- **Conexión.** Usa `DATABASE_URL_MIGRACIONES`, porque el rol propietario salta RLS. Trabaja solo con la empresa inicial y el directorio `ALMACENAMIENTO_DIRECTORIO`, o `apps/api/almacenamiento` si no se define. Imprime un resumen en JSON, nunca la URL de la base, y termina con código 1 si hay problemas.
+- **Modos.**
+  - `-- --verificar`: no escribe nada. Cuenta las filas pendientes y las ya migradas, y reporta orígenes faltantes, destinos distintos, archivos migrados ausentes y URLs no reconocidas.
+  - Sin argumentos: copia y actualiza las URLs.
+  - `-- --revertir`: vuelve a las URLs antiguas.
+- **Por cada fila** de `producto_fotos` (`url` y `url_miniatura`) y `devolucion_fotos` (`url`):
+  1. Las URLs que no empiezan por `/api/archivos/`, como las de demostración, se cuentan como externas y no se tocan. Una URL que no pasa `analizarClave`, que apunta a otro producto o devolución, o que es de otra empresa se reporta y se omite.
+  2. Cada archivo se copia con `COPYFILE_EXCL` a un temporal, se compara su SHA-256 con el origen y se publica con `link`, que falla si el destino ya existe. Si el destino existe con el mismo hash, se reutiliza: la copia anterior quedó interrumpida. Si existe con otro contenido, se reporta y no se sobrescribe. Si falta el origen, se reporta.
+  3. Solo cuando todos los archivos de la fila están verificados, `UPDATE … WHERE id = $1 AND url = <anterior>`. Si la fila cambió mientras tanto, se reporta para reintentar.
+- **Seguridad y reintento.** El origen nunca se borra. Reintentar es seguro: lo ya copiado se reconoce por hash, y las filas migradas solo se verifican.
+
+### 9.3 Procedimiento de transición, verificación y reversión
+
+1. Respaldar la base (`pg_dump`) y el directorio de almacenamiento (`tar` o copia con `cp -a`).
+2. Desplegar el código de la fase 12. Desde ese momento las fotos nuevas usan las claves de empresa, y las URLs antiguas guardadas se siguen sirviendo.
+3. `npm run archivos:copiar -- --verificar`. Revisar `problemas` y resolver cada origen faltante o destino distinto antes de seguir.
+4. `npm run archivos:copiar`. Repetirlo hasta que no queden problemas. Las filas con problemas conservan su URL antigua y siguen funcionando.
+5. Verificar:
+   - `npm run archivos:copiar -- --verificar` debe dar `pendientes: 0` y `problemas: []`.
+   - `SELECT count(*) FROM producto_fotos WHERE url LIKE '/api/archivos/productos/%' OR url_miniatura LIKE '/api/archivos/productos/%'` debe dar 0, y lo mismo en `devolucion_fotos` con `'/api/archivos/devoluciones/%'`.
+   - Abrir una ficha de producto, el catálogo y el detalle de una devolución con fotos.
+6. Ventana de transición: las rutas antiguas siguen activas hasta que se cumplan dos condiciones:
+   - la verificación del paso 5 está limpia en cada base persistente;
+   - pasaron al menos 30 días, el plazo de las URLs antiguas que hayan quedado en navegadores, cachés o mensajes.
+
+   Durante la ventana, las fotos antiguas de devoluciones siguen siendo públicas por su URL antigua, igual que antes de la fase. Esto se acepta porque esas URLs ya no se entregan y contienen un uuid.
+7. Retiro, en un commit aparte: quitar la rama de claves antiguas de `ServidorArchivos.esPublica` y las aceptaciones de claves antiguas al borrar, actualizar las pruebas de transición de `archivos-empresa.e2e-spec.ts` para esperar 404, y después borrar `productos/` y `devoluciones/` del directorio (con respaldo).
+
+**Reversión.**
+
+- Para volver a las URLs antiguas sin cambiar de código: `npm run archivos:copiar -- --revertir`. Restaura las URLs de las filas cuya copia antigua existe con el mismo contenido. Si una foto se subió después del cambio, primero la copia a la ruta antigua, sin sobrescribir. No borra los archivos nuevos.
+- Para volver al código anterior a la fase 12: ejecutar primero `--revertir`, porque el código anterior solo sirve las rutas antiguas, y después desplegar la versión anterior.
+- Si se restauró un respaldo de la base anterior a la copia, sus URLs antiguas siguen funcionando, porque la copia nunca borra el origen.
+
+**Limitaciones.**
+
+- Si se borra una foto después de la copia, el archivo antiguo queda huérfano hasta el retiro del paso 7.
+- Si una fila desaparece entre la copia y su `UPDATE`, su archivo nuevo queda huérfano.
+- `/api/archivos` sigue fuera de los guards y del límite de peticiones. La ruta privada se protege con la firma, no con el token.
+
 ## 10. Soporte y plataforma
 
 - Hoy el rol `desarrollador` tiene todos los permisos dentro del negocio. En la plataforma, administrar empresas y suscripciones es un rol de operador, fuera de las empresas y sin acceso a sus datos por defecto.
@@ -893,7 +968,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma (implementada, sección 7.2) | 5 | `chore(db): separate migration and application roles` |
 | 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9. 11a (inventario) y 11b (ventas y finanzas) implementadas, sección 7.1 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
 | 11c | RLS con `FORCE` en las 4 tablas de relación | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
-| 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con guard | 9a, 9b | `feat(storage): isolate files per company` |
+| 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web): catálogo, configuración, registro e inicio de sesión | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa | 9, 11, 13 | `refactor(db): require explicit company id` |
 | 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado; retirar la restricción de una sola empresa | 14, D5 | `feat(platform): manage companies and their status` |

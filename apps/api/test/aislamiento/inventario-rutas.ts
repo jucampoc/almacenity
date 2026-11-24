@@ -133,5 +133,12 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
 };
 
 export const RUTAS_FUERA_DE_CONTROLADORES: Record<string, EstadoRuta> = {
-  'GET /api/archivos/*': { pendiente: '12' },
+  'GET /api/archivos/empresas/:empresaId/productos/:productoId/:archivo': {
+    caso: 'archivos-empresa.e2e-spec.ts',
+  },
+  'GET /api/archivos/privados/empresas/:empresaId/devoluciones/:devolucionId/:archivo': {
+    caso: 'archivos-empresa.e2e-spec.ts',
+  },
+  'GET /api/archivos/productos/:productoId/:archivo': { caso: 'archivos-empresa.e2e-spec.ts' },
+  'GET /api/archivos/devoluciones/:devolucionId/:archivo': { caso: 'archivos-empresa.e2e-spec.ts' },
 };

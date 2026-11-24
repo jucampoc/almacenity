@@ -114,7 +114,9 @@ describe('Fotos de productos (e2e)', function () {
     primera = respuesta.body as FotoProducto;
 
     expect(primera).toMatchObject({ principal: true, varianteId: null });
-    expect(primera.url).toMatch(/^\/api\/archivos\/productos\/\d+\/[0-9a-f-]{36}\.webp$/);
+    expect(primera.url).toMatch(
+      /^\/api\/archivos\/empresas\/1\/productos\/\d+\/[0-9a-f-]{36}\.webp$/,
+    );
     expect(primera.urlMiniatura).toBe(primera.url.replace('.webp', '-miniatura.webp'));
     expect(existsSync(rutaArchivo(primera.url))).toBe(true);
     expect(existsSync(rutaArchivo(primera.urlMiniatura))).toBe(true);

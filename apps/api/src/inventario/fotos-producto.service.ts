@@ -5,6 +5,8 @@ import {
   ALMACENAMIENTO_ARCHIVOS,
   type AlmacenamientoArchivos,
 } from '../comun/almacenamiento/almacenamiento-archivos';
+import { analizarClave, claveDeEmpresa, esClaveDe } from '../comun/almacenamiento/claves-archivos';
+import { EMPRESA_INICIAL_ID, empresaExigida } from '../comun/contexto/contexto-peticion';
 import { ProcesadorImagenes } from '../comun/imagenes/procesador-imagenes';
 import type { ProductoFoto } from '../generated/prisma/client';
 import { InventarioRepository } from './inventario.repository';
@@ -12,6 +14,22 @@ import { aFoto } from './mapeo-fotos';
 
 export const MAXIMO_FOTOS_POR_PRODUCTO = 10;
 const TIPO_WEBP = 'image/webp';
+
+function esArchivoDelProducto(clave: string | null, productoId: number): clave is string {
+  if (clave === null) {
+    return false;
+  }
+  const analizada = analizarClave(clave);
+  const empresaId = empresaExigida();
+  if (analizada?.empresaId === null) {
+    return (
+      empresaId === EMPRESA_INICIAL_ID &&
+      analizada.tipo === 'productos' &&
+      analizada.propietarioId === productoId
+    );
+  }
+  return esClaveDe(analizada, empresaId, 'productos', productoId);
+}
 
 @Injectable()
 export class FotosProductoService {
@@ -49,8 +67,14 @@ export class FotosProductoService {
 
     const procesada = await this.procesador.procesar(contenido);
     const identificador = randomUUID();
-    const claveImagen = `productos/${productoId}/${identificador}.webp`;
-    const claveMiniatura = `productos/${productoId}/${identificador}-miniatura.webp`;
+    const empresaId = empresaExigida();
+    const claveImagen = claveDeEmpresa(empresaId, 'productos', productoId, `${identificador}.webp`);
+    const claveMiniatura = claveDeEmpresa(
+      empresaId,
+      'productos',
+      productoId,
+      `${identificador}-miniatura.webp`,
+    );
     try {
       const url = await this.almacenamiento.guardar(claveImagen, procesada.imagen, TIPO_WEBP);
       const urlMiniatura = await this.almacenamiento.guardar(
@@ -80,10 +104,15 @@ export class FotosProductoService {
   async eliminarFoto(productoId: number, fotoId: number): Promise<void> {
     const foto = await this.obtenerFotoDelProducto(productoId, fotoId);
     await this.repositorio.eliminarFoto(foto);
-    await this.eliminarArchivos([
+    const claves = [
       this.almacenamiento.claveDesdeUrl(foto.url),
       this.almacenamiento.claveDesdeUrl(foto.urlMiniatura),
-    ]);
+    ];
+    await this.eliminarArchivos(
+      claves.filter(function (clave): clave is string {
+        return esArchivoDelProducto(clave, productoId);
+      }),
+    );
   }
 
   private async obtenerFotoDelProducto(productoId: number, fotoId: number): Promise<ProductoFoto> {

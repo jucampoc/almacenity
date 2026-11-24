@@ -2,6 +2,7 @@ import { ConfigModule } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ALMACENAMIENTO_ARCHIVOS } from '../comun/almacenamiento/almacenamiento-archivos';
 import { AlmacenamientoModule } from '../comun/almacenamiento/almacenamiento.module';
+import { FIRMA_ARCHIVOS } from '../comun/almacenamiento/firma-archivos';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { VentasController } from './ventas.controller';
@@ -23,6 +24,8 @@ describe('VentasModule', function () {
       .overrideProvider(PrismaService)
       .useValue({})
       .overrideProvider(ALMACENAMIENTO_ARCHIVOS)
+      .useValue({})
+      .overrideProvider(FIRMA_ARCHIVOS)
       .useValue({})
       .compile();
   });

@@ -24,7 +24,8 @@
     "postinstall": "prisma generate",
     "prisma:seed": "prisma db seed",
     "prisma:reset": "prisma migrate reset --force",
-    "prisma:deploy": "prisma migrate deploy"
+    "prisma:deploy": "prisma migrate deploy",
+    "archivos:copiar": "ts-node prisma/copiar-archivos-empresa.ts"
   },
   "dependencies": {
     "@almacenity/tipos": "*",

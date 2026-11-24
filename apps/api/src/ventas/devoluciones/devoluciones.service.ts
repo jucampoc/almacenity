@@ -15,6 +15,7 @@ import type {
   SolicitudRegistrarDevolucion,
   SolicitudResolverDevolucion,
 } from '@almacenity/tipos';
+import { FotosPrivadas } from '../../comun/almacenamiento/fotos-privadas';
 import { Origen, Prisma } from '../../generated/prisma/client';
 import { MovimientosService } from '../../inventario/movimientos/movimientos.service';
 import { VentasRepository } from '../ventas.repository';
@@ -98,11 +99,14 @@ export function aResumenDevolucion(fila: FilaDevolucion): ResumenDevolucion {
   return { ...aDatosDevolucion(fila), fotos: fila._count.fotos };
 }
 
-export function aDetalleDevolucion(fila: FilaDetalleDevolucion): DetalleDevolucion {
+export function aDetalleDevolucion(
+  fila: FilaDetalleDevolucion,
+  fotosPrivadas: FotosPrivadas,
+): DetalleDevolucion {
   return {
     ...aDatosDevolucion(fila),
     fotos: fila.fotos.map(function (foto) {
-      return { id: foto.id, url: foto.url };
+      return { id: foto.id, url: fotosPrivadas.urlFotoDevolucion(foto.url, fila.id) };
     }),
   };
 }
@@ -138,6 +142,7 @@ export class DevolucionesService {
     private readonly repositorio: DevolucionesRepository,
     private readonly pedidos: VentasRepository,
     private readonly movimientos: MovimientosService,
+    private readonly fotosPrivadas: FotosPrivadas,
   ) {}
 
   async buscarPedidosEntregados(
@@ -190,6 +195,7 @@ export class DevolucionesService {
     }
     const repositorio = this.repositorio;
     const pedidos = this.pedidos;
+    const fotosPrivadas = this.fotosPrivadas;
     return pedidos.enTransaccion(async function (tx) {
       const pedido = await pedidos.bloquearPedido(tx, numero);
       if (!pedido) {
@@ -216,7 +222,10 @@ export class DevolucionesService {
         cantidad: solicitud.cantidad,
         motivo: solicitud.motivo,
       });
-      return aDetalleDevolucion((await repositorio.buscar(id, tx)) as FilaDetalleDevolucion);
+      return aDetalleDevolucion(
+        (await repositorio.buscar(id, tx)) as FilaDetalleDevolucion,
+        fotosPrivadas,
+      );
     });
   }
 
@@ -231,6 +240,7 @@ export class DevolucionesService {
     const repositorio = this.repositorio;
     const pedidos = this.pedidos;
     const movimientos = this.movimientos;
+    const fotosPrivadas = this.fotosPrivadas;
     return pedidos.enTransaccion(async function (tx) {
       const numeroPedido = await repositorio.buscarNumeroPedido(tx, id);
       if (numeroPedido === null) {
@@ -294,7 +304,10 @@ export class DevolucionesService {
           fechaResolucion: new Date(),
         });
       }
-      return aDetalleDevolucion((await repositorio.buscar(id, tx)) as FilaDetalleDevolucion);
+      return aDetalleDevolucion(
+        (await repositorio.buscar(id, tx)) as FilaDetalleDevolucion,
+        fotosPrivadas,
+      );
     });
   }
 
@@ -303,7 +316,7 @@ export class DevolucionesService {
     if (!fila) {
       throw new NotFoundException(MENSAJE_DEVOLUCION_INEXISTENTE);
     }
-    return aDetalleDevolucion(fila);
+    return aDetalleDevolucion(fila, this.fotosPrivadas);
   }
 
   async listar(filtro: FiltroDevoluciones): Promise<PaginaDevoluciones> {

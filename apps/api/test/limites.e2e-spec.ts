@@ -30,7 +30,7 @@ describe('Límites de intentos y encabezados de seguridad (e2e)', function () {
   let app: NestExpressApplication;
   let almacenamiento: AlmacenamientoArchivos;
   let prisma: PrismaClient;
-  const CLAVE_FOTO = 'pruebas/limites-e2e.webp';
+  const CLAVE_FOTO = 'empresas/1/productos/2147483647/00000000-0000-4000-8000-000000000e2e.webp';
   const anteriores: Record<string, string | undefined> = {};
 
   function intentar(ip: string, telefono: string) {

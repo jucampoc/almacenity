@@ -11,7 +11,13 @@ import {
   ALMACENAMIENTO_ARCHIVOS,
   type AlmacenamientoArchivos,
 } from '../../comun/almacenamiento/almacenamiento-archivos';
-import { RUTA_PUBLICA_ARCHIVOS } from '../../comun/almacenamiento/almacenamiento-local';
+import {
+  analizarClave,
+  claveDeEmpresa,
+  esClaveDe,
+} from '../../comun/almacenamiento/claves-archivos';
+import { FotosPrivadas } from '../../comun/almacenamiento/fotos-privadas';
+import { EMPRESA_INICIAL_ID, empresaExigida } from '../../comun/contexto/contexto-peticion';
 import { ProcesadorImagenes } from '../../comun/imagenes/procesador-imagenes';
 import { MAXIMO_FOTOS_POR_PRODUCTO } from '../../inventario/fotos-producto.service';
 import { VentasRepository } from '../ventas.repository';
@@ -34,8 +40,20 @@ export function mensajeEliminarFotoResuelta(estado: EstadoDevolucion): string {
   return `Solo se pueden eliminar fotos de devoluciones pendientes; esta ya fue ${estado}`;
 }
 
-function esArchivoPropio(url: string, devolucionId: number): boolean {
-  return url.startsWith(`${RUTA_PUBLICA_ARCHIVOS}/devoluciones/${devolucionId}/`);
+function esArchivoPropio(clave: string | null, devolucionId: number): clave is string {
+  if (clave === null) {
+    return false;
+  }
+  const analizada = analizarClave(clave);
+  const empresaId = empresaExigida();
+  if (analizada?.empresaId === null) {
+    return (
+      empresaId === EMPRESA_INICIAL_ID &&
+      analizada.tipo === 'devoluciones' &&
+      analizada.propietarioId === devolucionId
+    );
+  }
+  return esClaveDe(analizada, empresaId, 'devoluciones', devolucionId);
 }
 
 function validarEstado(estado: EstadoDevolucion, fotos: number): void {
@@ -53,6 +71,7 @@ export class FotosDevolucionService {
     private readonly repositorio: DevolucionesRepository,
     private readonly pedidos: VentasRepository,
     private readonly procesador: ProcesadorImagenes,
+    private readonly fotosPrivadas: FotosPrivadas,
     @Inject(ALMACENAMIENTO_ARCHIVOS) private readonly almacenamiento: AlmacenamientoArchivos,
   ) {}
 
@@ -66,6 +85,7 @@ export class FotosDevolucionService {
     }
     const repositorio = this.repositorio;
     const pedidos = this.pedidos;
+    const fotosPrivadas = this.fotosPrivadas;
     const resultado = await pedidos.enTransaccion(async function (tx) {
       await pedidos.bloquearPedido(tx, previa.numeroPedido);
       const devolucion = await repositorio.bloquear(tx, id);
@@ -82,13 +102,15 @@ export class FotosDevolucionService {
       await repositorio.eliminarFoto(tx, foto.id);
       return {
         url: foto.url,
-        detalle: aDetalleDevolucion((await repositorio.buscar(id, tx)) as FilaDetalleDevolucion),
+        detalle: aDetalleDevolucion(
+          (await repositorio.buscar(id, tx)) as FilaDetalleDevolucion,
+          fotosPrivadas,
+        ),
       };
     });
-    if (esArchivoPropio(resultado.url, id)) {
-      await Promise.allSettled([
-        this.almacenamiento.eliminar(this.almacenamiento.claveDesdeUrl(resultado.url)),
-      ]);
+    const clave = this.almacenamiento.claveDesdeUrl(resultado.url);
+    if (esArchivoPropio(clave, id)) {
+      await Promise.allSettled([this.almacenamiento.eliminar(clave)]);
     }
     return resultado.detalle;
   }
@@ -104,9 +126,10 @@ export class FotosDevolucionService {
     validarEstado(previa.estado, previa.fotos);
 
     const procesada = await this.procesador.procesar(contenido);
-    const clave = `devoluciones/${id}/${randomUUID()}.webp`;
+    const clave = claveDeEmpresa(empresaExigida(), 'devoluciones', id, `${randomUUID()}.webp`);
     const repositorio = this.repositorio;
     const pedidos = this.pedidos;
+    const fotosPrivadas = this.fotosPrivadas;
     try {
       const url = await this.almacenamiento.guardar(clave, procesada.imagen, TIPO_WEBP);
       return await pedidos.enTransaccion(async function (tx) {
@@ -117,7 +140,10 @@ export class FotosDevolucionService {
         }
         validarEstado(devolucion.estado, await repositorio.contarFotos(tx, id));
         await repositorio.crearFoto(tx, id, url);
-        return aDetalleDevolucion((await repositorio.buscar(id, tx)) as FilaDetalleDevolucion);
+        return aDetalleDevolucion(
+          (await repositorio.buscar(id, tx)) as FilaDetalleDevolucion,
+          fotosPrivadas,
+        );
       });
     } catch (error) {
       await Promise.allSettled([this.almacenamiento.eliminar(clave)]);

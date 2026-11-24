@@ -85,12 +85,19 @@ describe('Fotos de devoluciones (e2e)', function () {
   }
 
   function archivosDe(id: number): string[] {
-    const carpeta = join(directorio, 'devoluciones', String(id));
+    const carpeta = join(directorio, 'empresas', '1', 'devoluciones', String(id));
     return existsSync(carpeta) ? readdirSync(carpeta) : [];
   }
 
   function rutaArchivo(url: string): string {
     return join(directorio, url.slice(RUTA_ARCHIVOS.length));
+  }
+
+  function urlFirmadaDe(url: string): unknown {
+    const clave = url.slice(RUTA_ARCHIVOS.length).replace(/\./g, '\\.');
+    return expect.stringMatching(
+      new RegExp(`^/api/archivos/privados/${clave}\\?expira=\\d+&firma=[A-Za-z0-9_-]{43}$`),
+    );
   }
 
   function fotosDe(id: number) {
@@ -219,14 +226,16 @@ describe('Fotos de devoluciones (e2e)', function () {
       expect(detalle).toMatchObject({
         id,
         estado: 'pendiente',
-        fotos: [{ id: fila.id, url: fila.url }],
+        fotos: [{ id: fila.id, url: urlFirmadaDe(fila.url) }],
       });
       expect(fila.url).toMatch(
-        new RegExp(`^/api/archivos/devoluciones/${id}/[0-9a-f-]{36}\\.webp$`),
+        new RegExp(`^/api/archivos/empresas/1/devoluciones/${id}/[0-9a-f-]{36}\\.webp$`),
       );
       expect(existsSync(rutaArchivo(fila.url))).toBe(true);
       expect(archivosDe(id)).toHaveLength(1);
-      const archivo = await request(app.getHttpServer()).get(fila.url).expect(200);
+      await request(app.getHttpServer()).get(fila.url).expect(404);
+      const archivo = await request(app.getHttpServer()).get(detalle.fotos[0].url).expect(200);
+      expect(archivo.headers['cache-control']).toMatch(/^private, max-age=\d+$/);
       expect(archivo.headers['content-type']).toBe('image/webp');
       expect(await sharp(archivo.body as Buffer).metadata()).toMatchObject({
         format: 'webp',
@@ -249,7 +258,7 @@ describe('Fotos de devoluciones (e2e)', function () {
       const filas = await fotosDe(id);
       expect((respuesta.body as DetalleDevolucion).fotos).toEqual(
         filas.map(function (fila) {
-          return { id: fila.id, url: fila.url };
+          return { id: fila.id, url: urlFirmadaDe(fila.url) };
         }),
       );
       expect(filas).toHaveLength(2);
@@ -464,7 +473,7 @@ describe('Fotos de devoluciones (e2e)', function () {
       const respuesta = await eliminar(id, primera.id).expect(200);
 
       expect((respuesta.body as DetalleDevolucion).fotos).toEqual([
-        { id: segunda.id, url: segunda.url },
+        { id: segunda.id, url: urlFirmadaDe(segunda.url) },
       ]);
       expect(await fotosDe(id)).toEqual([segunda]);
       expect(existsSync(rutaArchivo(primera.url))).toBe(false);
