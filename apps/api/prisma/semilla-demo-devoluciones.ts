@@ -2,8 +2,8 @@ import { NOMBRE_VARIANTE_UNICA } from '@almacenity/tipos';
 import { TipoMovimiento, type EstadoDevolucion, type Prisma } from '../src/generated/prisma/client';
 import { generarDemo, type UsuariosDemo } from './semilla-demo';
 import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
+import { siguienteNumeroSemilla } from './numeracion-semilla';
 
-const CLAVE_BLOQUEO_NUMERO_FACTURA = 'facturas.numero';
 const PREFIJO_CLAVE = 'semilla-devoluciones-';
 const TOTAL_PEDIDOS = 15;
 const STOCK_INICIAL = 500;
@@ -302,10 +302,8 @@ export function generarDevolucionesDemo(): PlanDevolucionesDemo {
   return { productos, clientes, pedidos, movimientos, fechaPrecio: FECHA_PRECIO };
 }
 
-async function siguienteNumeroFactura(tx: Prisma.TransactionClient): Promise<number> {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${CLAVE_BLOQUEO_NUMERO_FACTURA}, 0))`;
-  const resultado = await tx.factura.aggregate({ _max: { numero: true } });
-  return (resultado._max.numero ?? 0) + 1;
+function siguienteNumeroFactura(tx: Prisma.TransactionClient): Promise<number> {
+  return siguienteNumeroSemilla(tx, 'facturas');
 }
 
 async function resolverClientes(
@@ -378,6 +376,7 @@ async function crearProductos(
 async function crearPedido(
   tx: Prisma.TransactionClient,
   pedido: PedidoDevolucionDemo,
+  numero: number,
   clienteId: number,
   numeroFactura: number,
   variantes: Map<string, number>,
@@ -385,6 +384,7 @@ async function crearPedido(
 ): Promise<number> {
   const creado = await tx.pedido.create({
     data: {
+      numero,
       clienteId,
       creadoPorId: usuarios.encargadaId,
       empacadorId: usuarios.empacadorId,
@@ -513,12 +513,22 @@ export async function sembrarDevolucionesDemo(
   const clientes = await resolverClientes(tx, plan.clientes);
   const variantes = await crearProductos(tx, plan, usuarios.encargadaId);
   let numeroFactura = await siguienteNumeroFactura(tx);
+  let numeroPedido = await siguienteNumeroSemilla(tx, 'pedidos');
   const pedidos: number[] = [];
   for (const pedido of plan.pedidos) {
     pedidos.push(
-      await crearPedido(tx, pedido, clientes[pedido.cliente], numeroFactura, variantes, usuarios),
+      await crearPedido(
+        tx,
+        pedido,
+        numeroPedido,
+        clientes[pedido.cliente],
+        numeroFactura,
+        variantes,
+        usuarios,
+      ),
     );
     numeroFactura += 1;
+    numeroPedido += 1;
   }
   for (const movimiento of plan.movimientos) {
     await tx.movimientoInventario.create({

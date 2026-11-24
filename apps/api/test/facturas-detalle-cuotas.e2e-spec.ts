@@ -13,6 +13,7 @@ import type {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
@@ -59,7 +60,7 @@ describe('Detalle de factura con estado de cuotas (e2e)', function () {
     return {
       ...factura,
       registro: await prisma.factura.findUniqueOrThrow({
-        where: { numero: factura.numero },
+        where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: factura.numero } },
         include: { pedido: { include: { detalles: true } } },
       }),
     };

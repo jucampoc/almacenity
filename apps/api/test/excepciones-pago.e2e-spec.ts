@@ -18,6 +18,7 @@ import { PrismaService } from './../src/prisma/prisma.service';
 import { FacturasRepository } from './../src/ventas/facturas/facturas.repository';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 import { cargarExcepcionesHistoricas, limpiarExcepciones } from './excepciones-prueba';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-excepciones-1';
@@ -94,7 +95,13 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
 
   async function crearFactura(total: number | string = 100000): Promise<Creada> {
     const pedido = await prisma.pedido.create({
-      data: { clienteId: idCliente, creadoPorId: encargada.id, estado: 'facturado', total },
+      data: {
+        numero: await numeroPedidoNuevo(prisma),
+        clienteId: idCliente,
+        creadoPorId: encargada.id,
+        estado: 'facturado',
+        total,
+      },
     });
     pedidos.add(pedido.id);
     const maximo = await prisma.factura.aggregate({ _max: { numero: true } });

@@ -4,6 +4,8 @@ import { EstadoPedido, Origen, Prisma } from '../generated/prisma/client';
 import type { RangoFechas } from '../inventario/movimientos/historial';
 import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../prisma/prisma.service';
+import { empresaExigida } from '../comun/contexto/contexto-peticion';
+import { siguienteNumero } from './numeracion';
 import { SELECCION_CLIENTE } from './clientes/clientes.repository';
 import {
   SELECCION_CREDITOS_APROBADOS,
@@ -92,6 +94,7 @@ export type PedidoGestion = Prisma.PedidoGetPayload<{ include: typeof INCLUSION_
 
 export interface PedidoBloqueado {
   id: number;
+  empresaId: number;
   estado: EstadoPedido;
   clienteId: number;
   creadoPorId: number;
@@ -154,6 +157,7 @@ export interface UnidadesPedido {
 
 export interface ClienteDeUsuario {
   id: number;
+  empresaId: number;
   activo: boolean;
 }
 
@@ -176,6 +180,8 @@ export interface DetalleNuevo {
 }
 
 export interface DatosPedidoNuevo {
+  empresaId: number;
+  numero: number;
   clienteId: number;
   creadoPorId: number;
   total: Prisma.Decimal;
@@ -197,7 +203,7 @@ export class VentasRepository {
     return this.prisma.conTransaccion(tx, async function (cliente) {
       return cliente.cliente.findUnique({
         where: { usuarioId },
-        select: { id: true, activo: true },
+        select: { id: true, empresaId: true, activo: true },
       });
     });
   }
@@ -207,7 +213,10 @@ export class VentasRepository {
   }
 
   buscarClientePorId(id: number, tx: Transaccion): Promise<ClienteDeUsuario | null> {
-    return tx.cliente.findUnique({ where: { id }, select: { id: true, activo: true } });
+    return tx.cliente.findUnique({
+      where: { id },
+      select: { id: true, empresaId: true, activo: true },
+    });
   }
 
   buscarPedidoPorClave(claveIdempotencia: string, tx?: Transaccion): Promise<PedidoCreado | null> {
@@ -237,9 +246,15 @@ export class VentasRepository {
     });
   }
 
+  siguienteNumeroPedido(tx: Transaccion, empresaId: number): Promise<number> {
+    return siguienteNumero(tx, 'pedidos', empresaId);
+  }
+
   crearPedido(tx: Transaccion, datos: DatosPedidoNuevo): Promise<PedidoCreado> {
     return tx.pedido.create({
       data: {
+        empresaId: datos.empresaId,
+        numero: datos.numero,
         clienteId: datos.clienteId,
         creadoPorId: datos.creadoPorId,
         total: datos.total,
@@ -358,9 +373,9 @@ export class VentasRepository {
 
   async bloquearPedido(tx: Transaccion, numero: number): Promise<PedidoBloqueado | null> {
     const filas = await tx.$queryRaw<PedidoBloqueado[]>`
-      SELECT id, estado, cliente_id AS "clienteId", creado_por AS "creadoPorId"
+      SELECT id, empresa_id AS "empresaId", estado, cliente_id AS "clienteId", creado_por AS "creadoPorId"
       FROM pedidos
-      WHERE numero = ${numero}
+      WHERE empresa_id = ${empresaExigida()} AND numero = ${numero}
       FOR UPDATE`;
     return filas[0] ?? null;
   }
@@ -370,7 +385,13 @@ export class VentasRepository {
     tx?: Transaccion,
   ): Promise<PedidoGestion | null> {
     return this.prisma.conTransaccion(tx, async function (cliente) {
-      return cliente.pedido.findUnique({ where: filtro, include: INCLUSION_GESTION });
+      return cliente.pedido.findUnique({
+        where:
+          'numero' in filtro
+            ? { empresaId_numero: { empresaId: empresaExigida(), numero: filtro.numero } }
+            : filtro,
+        include: INCLUSION_GESTION,
+      });
     });
   }
 

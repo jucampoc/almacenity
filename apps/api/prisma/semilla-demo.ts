@@ -9,8 +9,8 @@ import {
   type Prisma,
 } from '../src/generated/prisma/client';
 import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
+import { siguienteNumeroSemilla } from './numeracion-semilla';
 
-const CLAVE_BLOQUEO_NUMERO_FACTURA = 'facturas.numero';
 const PREFIJO_CLAVE = 'semilla-demo-';
 const TOTAL_PEDIDOS = 60;
 const PRIMER_PENDIENTE = 56;
@@ -411,15 +411,14 @@ async function sembrarProductosDemo(
   return ids;
 }
 
-async function siguienteNumeroFactura(tx: Prisma.TransactionClient): Promise<number> {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${CLAVE_BLOQUEO_NUMERO_FACTURA}, 0))`;
-  const resultado = await tx.factura.aggregate({ _max: { numero: true } });
-  return (resultado._max.numero ?? 0) + 1;
+function siguienteNumeroFactura(tx: Prisma.TransactionClient): Promise<number> {
+  return siguienteNumeroSemilla(tx, 'facturas');
 }
 
 async function crearPedidoDemo(
   tx: Prisma.TransactionClient,
   pedido: PedidoDemo,
+  numero: number,
   clienteId: number,
   variantes: Map<string, number>,
   usuarios: UsuariosDemo,
@@ -438,6 +437,7 @@ async function crearPedidoDemo(
   });
   const creado = await tx.pedido.create({
     data: {
+      numero,
       clienteId,
       creadoPorId: usuarios.encargadaId,
       estado: pedido.estado,
@@ -507,14 +507,18 @@ export async function sembrarDemo(
   const idsClientes = await sembrarClientesDemo(tx, plan.clientes);
   const variantes = await sembrarProductosDemo(tx, plan, usuarios.encargadaId);
   let numeroFactura: number | null = null;
+  let numeroPedido: number | null = null;
   for (const pedido of plan.pedidos) {
     const existente = await tx.pedido.findUnique({ where: { claveIdempotencia: pedido.clave } });
     if (existente) {
       continue;
     }
+    numeroPedido =
+      numeroPedido === null ? await siguienteNumeroSemilla(tx, 'pedidos') : numeroPedido + 1;
     const pedidoId = await crearPedidoDemo(
       tx,
       pedido,
+      numeroPedido,
       idsClientes[pedido.cliente],
       variantes,
       usuarios,

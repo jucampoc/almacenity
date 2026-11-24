@@ -100,7 +100,14 @@ function pedido(cambios: Partial<PedidoGestion> = {}): PedidoGestion {
 }
 
 function bloqueado(cambios: Partial<PedidoBloqueado> = {}): PedidoBloqueado {
-  return { id: 30, estado: 'pendiente', clienteId: 1, creadoPorId: DISTRIBUIDOR, ...cambios };
+  return {
+    id: 30,
+    empresaId: 1,
+    estado: 'pendiente',
+    clienteId: 1,
+    creadoPorId: DISTRIBUIDOR,
+    ...cambios,
+  };
 }
 
 function variante(id: number, productoId: number, costo: string): VarianteBloqueada {

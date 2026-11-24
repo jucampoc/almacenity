@@ -67,8 +67,6 @@ const UNICOS_GLOBALES: { tabla: string; valor: string }[] = [
   { tabla: 'cuartos', valor: '{t}."nombre"' },
   { tabla: 'ubicaciones', valor: '({t}."cuarto", {t}."caja")' },
   { tabla: 'suscripciones_push', valor: '{t}."endpoint"' },
-  { tabla: 'pedidos', valor: '{t}."numero"' },
-  { tabla: 'facturas', valor: '{t}."numero"' },
 ];
 
 function expresion(valor: string, alias: string): string {

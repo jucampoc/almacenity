@@ -8,6 +8,8 @@ import {
 } from '../../generated/prisma/client';
 import type { ClienteFiltroFacturas } from '@almacenity/tipos';
 import { PrismaService } from '../../prisma/prisma.service';
+import { empresaExigida } from '../../comun/contexto/contexto-peticion';
+import { siguienteNumero } from '../numeracion';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import {
   custodiaInicial,
@@ -15,8 +17,6 @@ import {
   type DatosPagoParaCustodia,
 } from '../../finanzas/excepciones/reglas-excepciones';
 import { SELECCION_CLIENTE } from '../clientes/clientes.repository';
-
-const CLAVE_BLOQUEO_NUMERO = 'facturas.numero';
 
 const INCLUSION_FACTURA = {
   pedido: {
@@ -100,6 +100,7 @@ export interface FacturaParaAnular {
 }
 
 export interface DatosFacturaNueva {
+  empresaId: number;
   numero: number;
   pedidoId: number;
   fecha: Date;
@@ -143,12 +144,13 @@ export class FacturasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   buscarDetalle(numero: number, tx?: Transaccion): Promise<FacturaDetallada | null> {
+    const where = { empresaId_numero: { empresaId: empresaExigida(), numero } };
     if (tx) {
-      return tx.factura.findUnique({ where: { numero }, select: SELECCION_DETALLE });
+      return tx.factura.findUnique({ where, select: SELECCION_DETALLE });
     }
     return this.prisma.enEmpresa(
       function (consistente) {
-        return consistente.factura.findUnique({ where: { numero }, select: SELECCION_DETALLE });
+        return consistente.factura.findUnique({ where, select: SELECCION_DETALLE });
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
@@ -156,7 +158,7 @@ export class FacturasRepository {
 
   buscarParaAnular(tx: Transaccion, numero: number): Promise<FacturaParaAnular | null> {
     return tx.factura.findUnique({
-      where: { numero },
+      where: { empresaId_numero: { empresaId: empresaExigida(), numero } },
       select: { id: true, estado: true, pedido: { select: { id: true, numero: true } } },
     });
   }
@@ -254,11 +256,8 @@ export class FacturasRepository {
     });
   }
 
-  async siguienteNumero(tx: Transaccion): Promise<number> {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${CLAVE_BLOQUEO_NUMERO}, 0))`;
-    const filas = await tx.$queryRaw<{ siguiente: number }[]>`
-      SELECT (COALESCE(MAX(numero), 0) + 1)::int AS siguiente FROM facturas`;
-    return filas[0].siguiente;
+  siguienteNumero(tx: Transaccion, empresaId: number): Promise<number> {
+    return siguienteNumero(tx, 'facturas', empresaId);
   }
 
   buscarPorPedido(tx: Transaccion, pedidoId: number): Promise<FacturaConPedido | null> {

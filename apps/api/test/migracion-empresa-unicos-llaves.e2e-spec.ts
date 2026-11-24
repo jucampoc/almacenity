@@ -56,8 +56,6 @@ const UNICOS_POR_EMPRESA: Record<string, string> = {
 const UNICOS_GLOBALES: Record<string, string> = {
   usuarios_telefono_key: 'usuarios USING btree (telefono)',
   usuarios_correo_key: 'usuarios USING btree (correo)',
-  pedidos_numero_key: 'pedidos USING btree (numero)',
-  facturas_numero_key: 'facturas USING btree (numero)',
 };
 
 const INDICES_ANTERIORES = [
@@ -293,7 +291,7 @@ describe('Migración de unicidades y llaves foráneas por empresa (e2e)', functi
     expect(llavesNuevas()).toHaveLength(24);
   });
 
-  it('los códigos, nombres y cajas son únicos por empresa; teléfono, correo y números siguen globales', async function () {
+  it('los códigos, nombres y cajas son únicos por empresa; teléfono y correo siguen globales', async function () {
     const nombres = [...Object.keys(UNICOS_POR_EMPRESA), ...Object.keys(UNICOS_GLOBALES)];
     const indices = await prisma.$queryRawUnsafe<{ indice: string; definicion: string }[]>(
       `SELECT "indexname" AS "indice", "indexdef" AS "definicion" FROM pg_indexes

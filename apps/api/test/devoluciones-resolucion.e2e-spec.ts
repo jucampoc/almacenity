@@ -7,6 +7,7 @@ import type { DetalleDevolucion, Permiso, RespuestaInicioSesion, Rol } from '@al
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-resolucion-1';
@@ -68,6 +69,7 @@ describe('Resolución de devoluciones (e2e)', function () {
     const factura = opciones.factura ?? 'vigente';
     const pedido = await prisma.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,
         estado: factura === 'anulada' ? 'cancelado' : 'entregado',

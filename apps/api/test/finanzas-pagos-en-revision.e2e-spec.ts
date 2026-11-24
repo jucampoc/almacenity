@@ -14,6 +14,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { cargarExcepcionesHistoricas, limpiarExcepciones } from './excepciones-prueba';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-revision-1';
@@ -73,6 +74,7 @@ describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', func
   async function crearPago(datos: DatosPago = {}) {
     const pedido = await prisma.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(prisma),
         clienteId: cliente.id,
         creadoPorId: idEncargada,
         estado: 'entregado',

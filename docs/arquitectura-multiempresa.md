@@ -441,6 +441,42 @@ Como el esquema y el código son los mismos (sección 3), esa modalidad podría 
 
 Las rutas que buscan por número (`/pedidos/:numero`, `/facturas/:numero`, `/mis-pedidos/:numero`, facturar, cobro, empaque, entregas y devoluciones) buscan por empresa y número; con RLS el filtro de empresa es implícito, pero los índices únicos compuestos lo vuelven eficiente.
 
+**Implementación de la fase 7** (migración `20261204120000_numeros_por_empresa`, solo DDL, posterior a `20261203120000_empresa_usuario_negocio`):
+
+- **Unicidad.**
+  - `pedidos_empresa_id_numero_key` y `facturas_empresa_id_numero_key` reemplazan a los únicos globales `pedidos_numero_key` y `facturas_numero_key`.
+  - `pedidos.numero` deja de tener `DEFAULT nextval(...)` y se elimina la secuencia `pedidos_numero_seq`.
+  - Los números existentes no cambian: la migración no escribe filas, y la empresa 1 sigue desde su máximo actual.
+- **Asignación** (`apps/api/src/ventas/numeracion.ts`): mayor + 1 de la empresa, bajo `pg_advisory_xact_lock(hashtextextended('<tabla>.numero', empresa_id))`.
+  - El bloqueo de cada documento es por empresa: dos empresas no se esperan entre sí, y dentro de una empresa las creaciones simultáneas se serializan.
+  - El pedido toma la empresa de su cliente y la guarda de forma explícita. Su número se pide justo antes de insertarlo, después de las reservas, para mantener corto el bloqueo.
+  - La factura toma la empresa del pedido bloqueado y también la guarda de forma explícita.
+  - Las llaves de las fases 6 y 6d ya exigían que esas empresas coincidieran.
+  - Las semillas de demostración y las de pruebas numeran igual, con la empresa 1 o con la de B.
+- **Lo que se adelanta de las fases 9b y 9c.** Solo las búsquedas y bloqueos privados por número, que sin la empresa serían ambiguos. Filtran por la empresa validada de la petición con `empresaExigida()` (`comun/contexto`), que falla si no hay contexto en vez de buscar en todas las empresas:
+  - `bloquearPedido`, que usan facturar, anular, editar, cancelar, empacar, las entregas y las devoluciones;
+  - `buscarPedidoGestion` por número;
+  - `empaque.buscarPorNumero` y `devoluciones.buscarPedidoParaDevolucion`;
+  - `facturas.buscarDetalle` y `buscarParaAnular`;
+  - en finanzas, `bloquearFacturaCobrable`, `bloquearFacturaConSaldo` y `buscarCobroFactura`.
+
+  Todas responden a rutas autenticadas: las rutas públicas (salud, configuración, catálogo, inicio de sesión y registro) no buscan por número. `buscarPedidoCliente(numero, clienteId)` no cambia, porque el cliente pertenece a una sola empresa y no puede ser ambigua.
+- **Lo que sigue en las fases 9b y 9c.** Listados, reportes, búsquedas por `id` o por otros identificadores, el resto de escrituras (que siguen tomando `empresa_id = 1` por defecto) y los casos de aislamiento por ruta. Por ejemplo, la búsqueda del cliente por `clienteId` sigue sin empresa: un empleado que envía el cliente de otra empresa no crea el pedido, porque la llave compuesta de `creado_por` (fase 6d) lo rechaza, pero recibe un error de la base en vez de un 404 hasta la fase 9b.
+- **Pruebas** (solo en la base `_e2e`):
+  - `numeracion-empresa.e2e-spec.ts`, con la semilla de dos empresas y la API real:
+    - El mismo número de pedido y de factura existe en A y en B, y cada empresa ve el suyo al consultarlo.
+    - Un número repetido dentro de una empresa se rechaza en la base.
+    - El siguiente número sale del máximo de la empresa, aunque la otra tenga números mayores.
+    - Seis pedidos y seis facturas simultáneos de A reciben números distintos y consecutivos.
+    - Con el bloqueo de numeración de A tomado, B crea su pedido sin esperar y A espera; al liberarlo, A recibe su siguiente número.
+    - Los pedidos y facturas previos de A conservan sus números.
+  - `migracion-numeros-por-empresa.e2e-spec.ts`: la migración solo cambia índices, el valor por defecto y la secuencia. Al repetirse sobre filas existentes, en una transacción revertida, conserva números y datos.
+  - Pruebas anteriores ajustadas:
+    - las que crean pedidos directamente piden el número con `numeroPedidoNuevo` (`test/numeracion-prueba.ts`);
+    - las que buscan por número usan `empresaId_numero` con la empresa 1;
+    - las de las fases 2a, 3 y 6 ya no exigen números globales.
+- **Resultados:** e2e en modo estricto, 75 suites y 1771 pruebas en verde; unitarias de la api, 77 suites y 1109 pruebas en verde; Prisma validate, build, lint, formato y tipos sin errores; la base `_e2e` coincide con `schema.prisma`.
+
 **Implementación de la fase 6** (migración `20261201120000_empresa_unicos_llaves`, solo DDL):
 
 - **Únicos por empresa.** Cada índice conserva su nombre, para que `restriccionUnica` y los mensajes 409 de los servicios lo sigan reconociendo:
@@ -535,10 +571,10 @@ La suite de aislamiento no se escribe al final: aparece en cuanto existe `empres
   - `lower(categorias.nombre)`, `cuartos.nombre` y `ubicaciones (cuarto, caja)`;
   - `suscripciones_push.endpoint`, que sigue global siempre.
 
-  Los números de pedido y factura no se repiten mientras sean globales (hasta la fase 7) y las claves de idempotencia son UUID distintos.
+  Desde la fase 7, el pedido y la factura de B empiezan en 1, como en cualquier empresa nueva; las claves de idempotencia siguen siendo UUID distintos.
 - **Pruebas de colisiones entre empresas**: se agregan en la fase que vuelve cada restricción por empresa, y solo entonces B repite a propósito valores de A:
   - fase 6 (implementada, sección 8): códigos de productos y variantes, nombres de categorías y cuartos, y cajas;
-  - fase 7: números de pedido y factura, que empiezan en 1 en cada empresa;
+  - fase 7 (implementada, sección 8): números de pedido y factura, que empiezan en 1 en cada empresa;
   - fase 6b (opción 1 de D1): teléfono y correo repetidos en dos empresas; con la opción 2 (fase 22), la prueba es la contraria: el mismo teléfono enlaza la misma identidad.
 - **Pruebas de referencias cruzadas hacia usuarios en tablas de negocio** (fase 6d, implementada en `aislamiento-usuarios-negocio.e2e-spec.ts`, sección 4.4): para cada una de las 22 columnas de la sección 4.4, una fila de B que apunte a un usuario de A se rechaza; las columnas opcionales aceptan el valor nulo. En la semilla de la fase 3, las filas de negocio de B solo referencian usuarios de B.
 - **Pruebas de referencias cruzadas en las tablas de relación** (fase 6c, implementada en `aislamiento-usuarios-relacion.e2e-spec.ts`, sección 4.2): un permiso, una entrada de historial o una suscripción push con `empresa_id` de B y `usuario_id` de un usuario de A se rechazan, y cambiar `usuarios.empresa_id` también. En la semilla de la fase 3, las filas de relación de los usuarios de B llevan `empresa_id` de B de forma explícita; el valor por defecto las dejaría en la empresa 1.
@@ -570,7 +606,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 6b | (Opción 1 de D1) Teléfono y correo únicos por empresa; pruebas de colisiones de credenciales. Con la opción 2, la reemplaza la fase 22 | 2b, 3, D1 | `refactor(auth): scope user credentials by company` |
 | 6c | Clave única `(empresa_id, id)` en `usuarios`; llaves compuestas `(empresa_id, usuario_id)` en `usuario_permisos`, `usuario_permisos_historial` y `suscripciones_push`, con sus índices; protección de `usuarios.empresa_id` contra cambios; pruebas de referencias cruzadas. Excluye las llaves de autor (fase 16) | 2b, 3 | `refactor(db): bind user relation rows to their company` |
 | 6d | Llaves compuestas `(empresa_id, columna) → usuarios(empresa_id, id)` en las 22 columnas de negocio de la sección 4.4, con sus índices; pruebas de referencias cruzadas | 2a, 3, 6c | `refactor(db): bind business user references to their company` |
-| 7 | Numeración de pedidos y facturas por empresa; pruebas de números repetidos entre empresas | 6 | `refactor(sales): number orders and invoices per company` |
+| 7 | Numeración de pedidos y facturas por empresa; pruebas de números repetidos entre empresas. Adelanta de 9b y 9c solo las búsquedas y bloqueos privados por número (sección 8) | 6 | `refactor(sales): number orders and invoices per company` |
 | 8 | Bloqueos asesores con la empresa en la clave | 5 | `refactor(api): scope advisory locks by company` |
 | 9a | Inventario: consultas y raw con empresa; casos de aislamiento | 5, 6, 6d | `refactor(inventory): scope data access by company` |
 | 9b | Ventas, empaque, entregas y devoluciones | 5, 6d, 7 | `refactor(sales): scope data access by company` |

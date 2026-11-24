@@ -482,7 +482,7 @@ model MovimientoInventario {
 model Pedido {
   id                Int          @id @default(autoincrement())
   empresaId         Int          @default(1) @map("empresa_id")
-  numero            Int          @unique @default(autoincrement())
+  numero            Int
   clienteId         Int          @map("cliente_id")
   distribuidorId    Int?         @map("distribuidor_id")
   empacadorId       Int?         @map("empacador_id")
@@ -511,6 +511,7 @@ model Pedido {
   empresa      Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([empresaId, id])
+  @@unique([empresaId, numero])
   @@index([clienteId])
   @@index([distribuidorId])
   @@index([empacadorId])
@@ -557,7 +558,7 @@ model PedidoDetalle {
 model Factura {
   id                 Int                 @id @default(autoincrement())
   empresaId          Int                 @default(1) @map("empresa_id")
-  numero             Int                 @unique
+  numero             Int
   pedidoId           Int                 @unique @map("pedido_id")
   fecha              DateTime            @default(now()) @db.Timestamptz(3)
   formaPago          FormaPago           @map("forma_pago")
@@ -579,6 +580,7 @@ model Factura {
 
   @@unique([empresaId, id])
   @@unique([empresaId, pedidoId])
+  @@unique([empresaId, numero])
   @@index([estado])
   @@index([empresaId])
   @@map("facturas")

@@ -13,6 +13,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { limpiarExcepciones } from './excepciones-prueba';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const NOMBRE_CLIENTE_MOTIVO = 'Cliente Motivo Visible e2e';
@@ -42,6 +43,7 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
       : 20000;
     const pedido = await prisma.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(prisma),
         clienteId,
         creadoPorId: idEncargada,
         estado: 'entregado',

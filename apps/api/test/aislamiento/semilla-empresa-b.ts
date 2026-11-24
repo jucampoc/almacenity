@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { hash } from 'bcryptjs';
 import type { Rol } from '@almacenity/tipos';
 import type { PrismaService } from './../../src/prisma/prisma.service';
+import { siguienteNumero } from './../../src/ventas/numeracion';
 
 export const EMPRESA_B = { nombre: 'Empresa de aislamiento B', identificador: 'aislamiento-b' };
 export const CONTRASENA_EMPRESA_B = 'clave-aislamiento-b';
@@ -208,6 +209,7 @@ export async function sembrarEmpresaB(prisma: PrismaService): Promise<SemillaEmp
       const pedido = await tx.pedido.create({
         data: {
           empresaId,
+          numero: await siguienteNumero(tx, 'pedidos', empresaId),
           clienteId: cliente.id,
           creadoPorId: usuarios.encargada.id,
           distribuidorId: usuarios.distribuidor.id,
@@ -228,11 +230,10 @@ export async function sembrarEmpresaB(prisma: PrismaService): Promise<SemillaEmp
           costoUnitario: '4000',
         },
       });
-      const maximo = await tx.factura.aggregate({ _max: { numero: true } });
       const factura = await tx.factura.create({
         data: {
           empresaId,
-          numero: (maximo._max.numero ?? 0) + 1,
+          numero: await siguienteNumero(tx, 'facturas', empresaId),
           pedidoId: pedido.id,
           formaPago: 'contado',
           total: '10000',

@@ -10,6 +10,7 @@ import { Prisma } from './../src/generated/prisma/client';
 import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { calcularCuotas } from './../src/ventas/facturas/cuotas';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const INICIO = '-- inicio carga de cuotas';
 const FIN = '-- fin carga de cuotas';
@@ -65,6 +66,7 @@ describe('Migración de cuotas de facturas existentes (e2e)', function () {
   ) {
     const pedido = await tx.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(tx),
         clienteId: idCliente,
         creadoPorId: idEncargada,
         estado: 'entregado',

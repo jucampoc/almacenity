@@ -23,6 +23,7 @@ import {
 } from './../src/comun/almacenamiento/almacenamiento-archivos';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { DevolucionesRepository } from './../src/ventas/devoluciones/devoluciones.repository';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-fotos-dev-1';
@@ -98,6 +99,7 @@ describe('Fotos de devoluciones (e2e)', function () {
   async function crearDevolucion(estado: EstadoDevolucion = 'pendiente', fotosPrevias = 0) {
     const pedido = await prisma.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,
         estado: 'entregado',

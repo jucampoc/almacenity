@@ -22,6 +22,7 @@ import {
 import { Prisma } from './../src/generated/prisma/client';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { buscarClaves, clavesConCosto } from './detector-claves';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-cartera-1';
@@ -105,6 +106,7 @@ describe('Reporte de cartera por vencimiento (e2e)', function () {
     const estado = datos.estado ?? 'pendiente';
     const pedido = await prisma.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,
         estado: estado === 'anulada' ? 'cancelado' : 'entregado',

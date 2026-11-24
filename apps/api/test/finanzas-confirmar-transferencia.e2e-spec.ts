@@ -17,6 +17,7 @@ import { FinanzasRepository } from './../src/finanzas/finanzas.repository';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { clavesConCosto } from './detector-claves';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-confirmar-1';
@@ -93,6 +94,7 @@ describe('Confirmación de transferencias (e2e)', function () {
   async function crearFactura(datos: DatosFactura = {}) {
     const pedido = await prisma.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,
         estado: 'entregado',

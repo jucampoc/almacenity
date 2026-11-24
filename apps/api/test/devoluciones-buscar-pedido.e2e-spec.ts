@@ -16,6 +16,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { buscarClaves, clavesConCosto } from './detector-claves';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-buscar-pedido-1';
@@ -71,6 +72,7 @@ describe('Buscar pedido para devolución (e2e)', function () {
   async function crearEscenario(estado: EstadoPedido = 'entregado'): Promise<Escenario> {
     const pedido = await prisma.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,
         estado,
@@ -477,6 +479,7 @@ describe('Buscar pedido para devolución (e2e)', function () {
     ) {
       const pedido = await prisma.pedido.create({
         data: {
+          numero: await numeroPedidoNuevo(prisma),
           clienteId,
           creadoPorId: idEncargada,
           estado,

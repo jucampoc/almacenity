@@ -29,3 +29,14 @@ export function fijarSesionEnContexto(usuarioId: number, empresaId: number): voi
 export function empresaDelContexto(): number | undefined {
   return almacen.getStore()?.empresaId;
 }
+
+export const MENSAJE_EMPRESA_EXIGIDA =
+  'La búsqueda por número necesita la empresa de una petición autenticada.';
+
+export function empresaExigida(): number {
+  const empresaId = empresaDelContexto();
+  if (empresaId === undefined) {
+    throw new Error(MENSAJE_EMPRESA_EXIGIDA);
+  }
+  return empresaId;
+}

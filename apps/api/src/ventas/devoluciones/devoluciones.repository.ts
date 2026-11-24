@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { EstadoDevolucion, EstadoFactura, Prisma } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
+import { empresaExigida } from '../../comun/contexto/contexto-peticion';
 
 const SELECCION_BASE = {
   id: true,
@@ -183,7 +184,7 @@ export class DevolucionesRepository {
   buscarPedidoParaDevolucion(numero: number): Promise<FilaPedidoDevolucion | null> {
     return this.prisma.enEmpresa(function (tx) {
       return tx.pedido.findUnique({
-        where: { numero },
+        where: { empresaId_numero: { empresaId: empresaExigida(), numero } },
         select: SELECCION_PEDIDO_DEVOLUCION,
       });
     });

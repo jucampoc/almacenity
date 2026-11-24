@@ -222,7 +222,9 @@ describe('Pedidos por empacar (e2e)', function () {
       const clienteBd = await prisma.cliente.findFirstOrThrow({
         where: { usuario: { telefono: '3000000004' } },
       });
-      const creado = await prisma.pedido.findUniqueOrThrow({ where: { numero: pedido.numero } });
+      const creado = await prisma.pedido.findUniqueOrThrow({
+        where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: pedido.numero } },
+      });
       const ubicacionToalla = toallaBd.producto.ubicacion;
       expect(encontrado).toEqual({
         numero: pedido.numero,

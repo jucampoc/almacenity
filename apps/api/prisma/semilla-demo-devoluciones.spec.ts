@@ -333,6 +333,7 @@ describe('sembrarDevolucionesDemo', function () {
       },
       pedido: {
         count: jest.fn().mockResolvedValue(opciones.pedidos ?? 0),
+        aggregate: jest.fn().mockResolvedValue({ _max: { numero: 59 } }),
         create: jest.fn().mockImplementation(function (consulta: {
           data: { detalles: { create: { varianteId: number }[] } };
         }) {
@@ -409,7 +410,7 @@ describe('sembrarDevolucionesDemo', function () {
     }
   });
 
-  it('numera las facturas de forma consecutiva desde la mayor existente', async function () {
+  it('numera pedidos y facturas de forma consecutiva desde los mayores de la empresa', async function () {
     const tx = crearTx();
 
     await ejecutar(tx);
@@ -423,7 +424,23 @@ describe('sembrarDevolucionesDemo', function () {
         return 42 + indice;
       }),
     );
-    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(2);
+    const numerosPedido = tx.pedido.create.mock.calls.map(function (llamada) {
+      return (llamada as [{ data: { numero: number } }])[0].data.numero;
+    });
+    expect(numerosPedido).toEqual(
+      numerosPedido.map(function (_numero, indice) {
+        return 60 + indice;
+      }),
+    );
+    expect(tx.pedido.aggregate).toHaveBeenCalledWith({
+      where: { empresaId: 1 },
+      _max: { numero: true },
+    });
+    expect(tx.factura.aggregate).toHaveBeenCalledWith({
+      where: { empresaId: 1 },
+      _max: { numero: true },
+    });
   });
 
   it('guarda cada devolución en la línea de su variante, con su crédito, fotos y resolución', async function () {

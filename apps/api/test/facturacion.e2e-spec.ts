@@ -21,6 +21,7 @@ import { fechaEnZona, sumarDias } from './../src/comun/fechas/zona-horaria';
 import { calcularVencimiento } from './../src/ventas/facturas/facturas.service';
 import { FacturasRepository } from './../src/ventas/facturas/facturas.repository';
 import { clavesConCosto } from './detector-claves';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
@@ -411,7 +412,7 @@ describe('Facturación (e2e)', function () {
       expect(factura.fechaVencimiento).toBe('2030-04-01T04:59:59.999Z');
       expect(factura).toMatchObject({ formaPago: 'financiado', total: 9900, saldo: 9900 });
       const guardada = await prisma.factura.findUniqueOrThrow({
-        where: { numero: factura.numero },
+        where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: factura.numero } },
       });
       expect(guardada).toMatchObject({
         periodicidadCuotas: 'mensual',
@@ -453,7 +454,7 @@ describe('Facturación (e2e)', function () {
       expect(respuesta.status).toBe(201);
       const factura = respuesta.body as FacturaEmpleado;
       const guardada = await prisma.factura.findUniqueOrThrow({
-        where: { numero: factura.numero },
+        where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: factura.numero } },
       });
       const cuotas = await cuotasGuardadas(guardada.id);
       expect(
@@ -609,7 +610,7 @@ describe('Facturación (e2e)', function () {
       const factura = respuesta.body as FacturaEmpleado;
       expect(factura).toMatchObject({ plazoDias: 30, planCuotas: null });
       const guardada = await prisma.factura.findUniqueOrThrow({
-        where: { numero: factura.numero },
+        where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: factura.numero } },
       });
       expect(guardada).toMatchObject({
         periodicidadCuotas: null,

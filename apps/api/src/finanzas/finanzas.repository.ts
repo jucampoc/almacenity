@@ -8,6 +8,7 @@ import {
   Prisma,
 } from '../generated/prisma/client';
 import { ZONA_HORARIA } from '../comun/fechas/zona-horaria';
+import { empresaExigida } from '../comun/contexto/contexto-peticion';
 import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -443,7 +444,8 @@ export class FinanzasRepository {
       SELECT f.id, f.estado::text AS estado, f.saldo
       FROM facturas f
       JOIN pedidos p ON p.id = f.pedido_id
-      WHERE f.numero = ${numero}
+      WHERE f.empresa_id = ${empresaExigida()}
+        AND f.numero = ${numero}
         AND f.estado <> 'anulada'
         AND f.saldo > 0
         AND p.estado = 'entregado'
@@ -460,7 +462,8 @@ export class FinanzasRepository {
     const filas = await tx.$queryRaw<FacturaCobrableBloqueada[]>`
       SELECT f.id, f.estado::text AS estado, f.saldo
       FROM facturas f
-      WHERE f.numero = ${numero}
+      WHERE f.empresa_id = ${empresaExigida()}
+        AND f.numero = ${numero}
         AND f.estado <> 'anulada'
         AND f.saldo > 0
       FOR UPDATE OF f`;
@@ -476,6 +479,7 @@ export class FinanzasRepository {
       function (tx) {
         return tx.factura.findFirst({
           where: {
+            empresaId: empresaExigida(),
             numero,
             estado: { not: EstadoFactura.anulada },
             ...(distribuidorId === null

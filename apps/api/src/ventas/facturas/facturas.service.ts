@@ -243,8 +243,9 @@ export class FacturasService {
       } else if (plazoDias !== null) {
         fechaVencimiento = calcularVencimiento(instante, plazoDias);
       }
-      const numeroFactura = await repositorio.siguienteNumero(tx);
+      const numeroFactura = await repositorio.siguienteNumero(tx, bloqueado.empresaId);
       const creada = await repositorio.crear(tx, {
+        empresaId: bloqueado.empresaId,
         numero: numeroFactura,
         pedidoId: bloqueado.id,
         fecha: instante,

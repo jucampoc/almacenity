@@ -19,6 +19,7 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { buscarClaves, clavesConCosto } from './detector-claves';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-cobro-global-1';
@@ -106,6 +107,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
     const estadoPedido = datos.estadoPedido ?? 'entregado';
     const pedido = await prisma.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: encargada.id,
         estado: estadoPedido,

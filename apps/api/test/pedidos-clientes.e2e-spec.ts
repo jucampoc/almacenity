@@ -7,6 +7,7 @@ import type { ClienteFiltroPedidos, Permiso, RespuestaInicioSesion, Rol } from '
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-clientes-pedidos-1';
@@ -65,8 +66,10 @@ describe('Clientes para el filtro de pedidos (e2e)', function () {
     });
   }
 
-  function crearPedido(clienteId: number, creadoPorId: number) {
-    return prisma.pedido.create({ data: { clienteId, creadoPorId, total: 9900 } });
+  async function crearPedido(clienteId: number, creadoPorId: number) {
+    return prisma.pedido.create({
+      data: { numero: await numeroPedidoNuevo(prisma), clienteId, creadoPorId, total: 9900 },
+    });
   }
 
   async function crearClienteConPedido(nombre: string, creadoPorId = idEncargada, activo = true) {
@@ -231,7 +234,13 @@ describe('Clientes para el filtro de pedidos (e2e)', function () {
     it('incluye clientes cuyos pedidos están cancelados', async function () {
       const cliente = await crearCliente(`${PREFIJO_NOMBRE} Cancelado`);
       await prisma.pedido.create({
-        data: { clienteId: cliente.id, creadoPorId: idEncargada, total: 9900, estado: 'cancelado' },
+        data: {
+          numero: await numeroPedidoNuevo(prisma),
+          clienteId: cliente.id,
+          creadoPorId: idEncargada,
+          total: 9900,
+          estado: 'cancelado',
+        },
       });
 
       await expect(buscar(PREFIJO_NOMBRE).then(nombres)).resolves.toEqual([
@@ -506,6 +515,7 @@ describe('Clientes para el filtro de pedidos (e2e)', function () {
         const cliente = await crearCliente(`${PREFIJO_NOMBRE} Cancelado`);
         await prisma.pedido.create({
           data: {
+            numero: await numeroPedidoNuevo(prisma),
             clienteId: cliente.id,
             creadoPorId: idDistribuidor,
             total: 9900,

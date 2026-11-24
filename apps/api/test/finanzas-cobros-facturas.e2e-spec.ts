@@ -21,6 +21,7 @@ import { fechaEnZona, inicioDelDia, sumarDias } from './../src/comun/fechas/zona
 import { PrismaService } from './../src/prisma/prisma.service';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { buscarClaves, clavesConCosto } from './detector-claves';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-cobros-1';
@@ -111,6 +112,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     const total = datos.total ?? 100000;
     const pedido = await prisma.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(prisma),
         clienteId: datos.clienteId ?? idCliente,
         creadoPorId: idEncargada,
         estado: datos.estadoPedido ?? 'entregado',

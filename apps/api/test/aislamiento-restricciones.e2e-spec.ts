@@ -17,6 +17,7 @@ import {
   enTransaccionSqlRevertida,
   insertar,
   intentar,
+  siguienteNumeroEn,
   siguienteNumeroFactura,
 } from './aislamiento/sql-revertido';
 
@@ -153,9 +154,10 @@ const CASOS_LLAVE: CasoLlave[] = [
   {
     llave: 'pedidos_cliente_id_fkey',
     tabla: 'pedidos',
-    fila: function (_cliente, destino, propia) {
+    fila: async function (cliente, destino, propia) {
       return {
         empresa_id: propia.empresaId,
+        numero: await siguienteNumeroEn(cliente, 'pedidos', propia.empresaId),
         cliente_id: destino.cliente.id,
         creado_por: propia.pedido.creado_por,
       };
@@ -195,7 +197,7 @@ const CASOS_LLAVE: CasoLlave[] = [
     fila: async function (cliente, destino, propia) {
       return {
         empresa_id: propia.empresaId,
-        numero: await siguienteNumeroFactura(cliente),
+        numero: await siguienteNumeroFactura(cliente, propia.empresaId),
         pedido_id: destino.pedidoLibre.id,
         forma_pago: 'contado',
         total: 1000,

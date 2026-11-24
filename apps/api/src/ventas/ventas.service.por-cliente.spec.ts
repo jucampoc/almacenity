@@ -98,7 +98,7 @@ describe('VentasService.crearPedidoPorCliente', function () {
   const repositorio = {
     enTransaccion: jest.fn<Promise<unknown>, [(tx: Transaccion) => Promise<unknown>]>(),
     buscarClientePorId: jest.fn<
-      Promise<{ id: number; activo: boolean } | null>,
+      Promise<{ id: number; empresaId: number; activo: boolean } | null>,
       [number, Transaccion]
     >(),
     buscarClienteDeUsuario: jest.fn(),
@@ -106,6 +106,7 @@ describe('VentasService.crearPedidoPorCliente', function () {
     buscarPedidoPorClave: jest.fn<Promise<PedidoCreado | null>, [string, Transaccion?]>(),
     buscarPreciosVigentes: jest.fn<Promise<PrecioProducto[]>, [Transaccion, number[], Date]>(),
     buscarDescuentos: jest.fn<Promise<DescuentoProducto[]>, [Transaccion, number[]]>(),
+    siguienteNumeroPedido: jest.fn<Promise<number>, [Transaccion, number]>(),
     crearPedido: jest.fn<Promise<PedidoCreado>, [Transaccion, DatosPedidoNuevo]>(),
   };
   const reservas = {
@@ -123,8 +124,9 @@ describe('VentasService.crearPedidoPorCliente', function () {
     repositorio.enTransaccion.mockImplementation(function (operacion) {
       return operacion(TX);
     });
-    repositorio.buscarClientePorId.mockResolvedValue({ id: 2, activo: true });
+    repositorio.buscarClientePorId.mockResolvedValue({ id: 2, empresaId: 1, activo: true });
     repositorio.bloquearClave.mockResolvedValue(undefined);
+    repositorio.siguienteNumeroPedido.mockResolvedValue(41);
     repositorio.buscarPedidoPorClave.mockResolvedValue(null);
     repositorio.buscarPreciosVigentes.mockResolvedValue([
       { productoId: 10, precio: new Prisma.Decimal('9900'), vigenteDesde: new Date(0) },
@@ -172,7 +174,7 @@ describe('VentasService.crearPedidoPorCliente', function () {
 
   it('el pedido del cliente usa la misma creación con el usuario como creador', async function () {
     const crear = jest.spyOn(servicio, 'crearPedido');
-    repositorio.buscarClienteDeUsuario.mockResolvedValue({ id: 1, activo: true });
+    repositorio.buscarClienteDeUsuario.mockResolvedValue({ id: 1, empresaId: 1, activo: true });
 
     await servicio.crearPedidoCliente(SOLICITUD, 5);
 
@@ -206,7 +208,7 @@ describe('VentasService.crearPedidoPorCliente', function () {
 
   it.each([
     ['inexistente', null],
-    ['inactivo', { id: 2, activo: false }],
+    ['inactivo', { id: 2, empresaId: 1, activo: false }],
   ])('un cliente %s responde 400 sin reservar', async function (_caso, cliente) {
     repositorio.buscarClientePorId.mockResolvedValue(cliente);
 

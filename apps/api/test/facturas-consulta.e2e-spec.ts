@@ -17,6 +17,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { buscarClaves, clavesConCosto } from './detector-claves';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-facturas-1';
@@ -78,7 +79,10 @@ describe('Consulta de facturas (e2e)', function () {
   }
 
   function actualizar(numero: number, data: { estado?: 'pagada' | 'anulada'; fecha?: Date }) {
-    return prisma.factura.update({ where: { numero }, data });
+    return prisma.factura.update({
+      where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero } },
+      data,
+    });
   }
 
   async function consultar(consulta = '', token = tokenEncargada) {
@@ -167,7 +171,9 @@ describe('Consulta de facturas (e2e)', function () {
       const factura = pagina.facturas.find(function (actual) {
         return actual.numero === creada.numero;
       });
-      const fila = await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } });
+      const fila = await prisma.factura.findUniqueOrThrow({
+        where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: creada.numero } },
+      });
       const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idClienteA } });
       expect(factura).toEqual({
         numero: creada.numero,
@@ -203,13 +209,17 @@ describe('Consulta de facturas (e2e)', function () {
 
     it('consultar no modifica la factura', async function () {
       const creada = await crearFactura(idClienteA);
-      const antes = await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } });
+      const antes = await prisma.factura.findUniqueOrThrow({
+        where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: creada.numero } },
+      });
 
       await consultar();
 
-      expect(await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } })).toEqual(
-        antes,
-      );
+      expect(
+        await prisma.factura.findUniqueOrThrow({
+          where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: creada.numero } },
+        }),
+      ).toEqual(antes);
     });
   });
 
@@ -756,7 +766,9 @@ describe('Consulta de facturas (e2e)', function () {
 
       const respuesta = await como(tokenEncargada, 'get', ruta(creada.numero)).expect(200);
 
-      const fila = await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } });
+      const fila = await prisma.factura.findUniqueOrThrow({
+        where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: creada.numero } },
+      });
       const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idClienteA } });
       const total = precio * 2 + toalla.precio;
       expect(respuesta.body).toEqual({

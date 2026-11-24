@@ -18,6 +18,7 @@ import { FinanzasRepository } from './../src/finanzas/finanzas.repository';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { buscarClaves, clavesConCosto } from './detector-claves';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-pagos-1';
@@ -98,6 +99,7 @@ describe('Registro de pagos del repartidor (e2e)', function () {
     const estadoPedido = datos.estadoPedido ?? 'entregado';
     const pedido = await prisma.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,
         estado: estadoPedido,

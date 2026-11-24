@@ -42,9 +42,10 @@ interface CasoUsuario {
   fila: (cadena: Cadena, usuario: number, valor: Valor, caso: number) => Record<string, unknown>;
 }
 
-function pedido(cadena: Cadena, usuario: number, columnas: Record<string, Valor>) {
+function pedido(cadena: Cadena, usuario: number, columnas: Record<string, Valor>, caso: number) {
   return {
     empresa_id: cadena.empresaId,
+    numero: 900000 + caso,
     cliente_id: cadena.cliente.id,
     creado_por: usuario,
     ...columnas,
@@ -163,32 +164,32 @@ const CASOS: CasoUsuario[] = [
     tabla: 'pedidos',
     columna: 'distribuidor_id',
     opcional: true,
-    fila: function (cadena, usuario, valor) {
-      return pedido(cadena, usuario, { distribuidor_id: valor });
+    fila: function (cadena, usuario, valor, caso) {
+      return pedido(cadena, usuario, { distribuidor_id: valor }, caso);
     },
   },
   {
     tabla: 'pedidos',
     columna: 'empacador_id',
     opcional: true,
-    fila: function (cadena, usuario, valor) {
-      return pedido(cadena, usuario, { empacador_id: valor });
+    fila: function (cadena, usuario, valor, caso) {
+      return pedido(cadena, usuario, { empacador_id: valor }, caso);
     },
   },
   {
     tabla: 'pedidos',
     columna: 'creado_por',
     opcional: false,
-    fila: function (cadena, usuario, valor) {
-      return pedido(cadena, usuario, { creado_por: valor });
+    fila: function (cadena, usuario, valor, caso) {
+      return pedido(cadena, usuario, { creado_por: valor }, caso);
     },
   },
   {
     tabla: 'pedidos',
     columna: 'cancelado_por',
     opcional: true,
-    fila: function (cadena, usuario, valor) {
-      return pedido(cadena, usuario, { cancelado_por: valor });
+    fila: function (cadena, usuario, valor, caso) {
+      return pedido(cadena, usuario, { cancelado_por: valor }, caso);
     },
   },
   {

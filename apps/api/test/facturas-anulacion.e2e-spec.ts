@@ -17,6 +17,7 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { clavesConCosto } from './detector-claves';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-anulacion-1';
@@ -213,7 +214,11 @@ describe('Anulación de facturas (e2e)', function () {
       await anular(creada.numero, cuerpo).expect(400);
 
       expect(
-        (await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } })).estado,
+        (
+          await prisma.factura.findUniqueOrThrow({
+            where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: creada.numero } },
+          })
+        ).estado,
       ).toBe('pendiente');
     });
 
@@ -261,7 +266,9 @@ describe('Anulación de facturas (e2e)', function () {
     });
 
     async function estadoCompleto(creada: Creada) {
-      const factura = await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } });
+      const factura = await prisma.factura.findUniqueOrThrow({
+        where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: creada.numero } },
+      });
       return {
         factura,
         pedido: await prisma.pedido.findUniqueOrThrow({ where: { id: creada.pedidoId } }),
@@ -289,7 +296,7 @@ describe('Anulación de facturas (e2e)', function () {
       async function (_caso, pagos) {
         const creada = await crearFactura();
         const factura = await prisma.factura.findUniqueOrThrow({
-          where: { numero: creada.numero },
+          where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: creada.numero } },
         });
         for (const pago of pagos) {
           await prisma.pago.create({
@@ -321,7 +328,9 @@ describe('Anulación de facturas (e2e)', function () {
     it('un reintento sobre una factura ya anulada con pagos responde 200 como hasta ahora', async function () {
       const creada = await crearFactura();
       await anular(creada.numero).expect(200);
-      const factura = await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } });
+      const factura = await prisma.factura.findUniqueOrThrow({
+        where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: creada.numero } },
+      });
       await prisma.pago.create({
         data: {
           facturaId: factura.id,
@@ -393,7 +402,11 @@ describe('Anulación de facturas (e2e)', function () {
 
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_AVANZADO);
       expect(
-        (await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } })).estado,
+        (
+          await prisma.factura.findUniqueOrThrow({
+            where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: creada.numero } },
+          })
+        ).estado,
       ).toBe('pendiente');
       expect(
         (await prisma.pedido.findUniqueOrThrow({ where: { id: creada.pedidoId } })).estado,
@@ -411,7 +424,11 @@ describe('Anulación de facturas (e2e)', function () {
 
         expect((respuesta.body as { message: string }).message).toBe(MENSAJE_AVANZADO);
         expect(
-          (await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } })).estado,
+          (
+            await prisma.factura.findUniqueOrThrow({
+              where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: creada.numero } },
+            })
+          ).estado,
         ).toBe('pendiente');
       },
     );
@@ -453,7 +470,7 @@ describe('Anulación de facturas (e2e)', function () {
         ]);
 
         const factura = await prisma.factura.findUniqueOrThrow({
-          where: { numero: creada.numero },
+          where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: creada.numero } },
         });
         const pedido = await prisma.pedido.findUniqueOrThrow({ where: { id: creada.pedidoId } });
         if (anulacion.status === 200) {
@@ -517,7 +534,11 @@ describe('Anulación de facturas (e2e)', function () {
 
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
       expect(
-        (await prisma.factura.findUniqueOrThrow({ where: { numero: creada.numero } })).estado,
+        (
+          await prisma.factura.findUniqueOrThrow({
+            where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: creada.numero } },
+          })
+        ).estado,
       ).toBe('pendiente');
     });
 

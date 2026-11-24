@@ -9,8 +9,8 @@ import {
 } from '../src/generated/prisma/client';
 import { generarDemo, type UsuariosDemo } from './semilla-demo';
 import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
+import { siguienteNumeroSemilla } from './numeracion-semilla';
 
-const CLAVE_BLOQUEO_NUMERO_FACTURA = 'facturas.numero';
 const PREFIJO_PEDIDO = 'semilla-cobros-';
 const PREFIJO_PAGO = 'semilla-cobros-pago-';
 const STOCK_INICIAL = 300;
@@ -332,10 +332,8 @@ function clavesPagos(plan: PlanCobrosDemo): string[] {
   });
 }
 
-async function siguienteNumeroFactura(tx: Prisma.TransactionClient): Promise<number> {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${CLAVE_BLOQUEO_NUMERO_FACTURA}, 0))`;
-  const resultado = await tx.factura.aggregate({ _max: { numero: true } });
-  return (resultado._max.numero ?? 0) + 1;
+function siguienteNumeroFactura(tx: Prisma.TransactionClient): Promise<number> {
+  return siguienteNumeroSemilla(tx, 'facturas');
 }
 
 async function resolverReferencias(tx: Prisma.TransactionClient, plan: PlanCobrosDemo) {
@@ -459,10 +457,12 @@ export async function sembrarCobrosDemo(
   }
 
   let numeroFactura = await siguienteNumeroFactura(tx);
+  let numeroPedido = await siguienteNumeroSemilla(tx, 'pedidos');
   const pedidos: number[] = [];
   for (const pedido of plan.pedidos) {
     const creado = await tx.pedido.create({
       data: {
+        numero: numeroPedido,
         clienteId: referencias.clientes[pedido.cliente],
         creadoPorId: usuarios.encargadaId,
         empacadorId: pedido.fechaEmpaque ? usuarios.empacadorId : null,
@@ -489,6 +489,7 @@ export async function sembrarCobrosDemo(
       },
     });
     pedidos.push(creado.id);
+    numeroPedido += 1;
     const factura = await tx.factura.create({
       data: {
         numero: numeroFactura,

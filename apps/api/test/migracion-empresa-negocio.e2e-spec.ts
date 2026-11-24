@@ -7,6 +7,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AppModule } from './../src/app.module';
 import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const TABLAS_NEGOCIO = [
   'clientes',
@@ -30,7 +31,6 @@ const TABLAS_NEGOCIO = [
   'devoluciones',
   'devolucion_fotos',
 ];
-const UNICOS_GLOBALES = ['pedidos_numero_key', 'facturas_numero_key'];
 const TRIGGERS = [
   'facturas_anulacion_definitiva',
   'excepciones_pago_validar_factura',
@@ -160,6 +160,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
     const pedido = await tx.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(tx),
         clienteId: cliente.id,
         creadoPorId: encargada.id,
         distribuidorId: repartidor.id,
@@ -339,23 +340,13 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     );
   });
 
-  it('conserva globales los números de pedido y factura hasta la fase 7, y los triggers existentes', async function () {
-    const unicos = await prisma.$queryRawUnsafe<{ indice: string; definicion: string }[]>(
-      `SELECT "indexname" AS "indice", "indexdef" AS "definicion" FROM pg_indexes
-       WHERE "schemaname" = 'public' AND "indexname" = ANY ($1::text[]) ORDER BY 1`,
-      UNICOS_GLOBALES,
-    );
+  it('conserva los triggers existentes', async function () {
     const triggers = await prisma.$queryRawUnsafe<{ nombre: string; habilitado: string }[]>(
       `SELECT "tgname" AS "nombre", "tgenabled"::text AS "habilitado" FROM pg_trigger
        WHERE NOT "tgisinternal" AND "tgname" = ANY ($1::text[]) ORDER BY 1`,
       TRIGGERS,
     );
 
-    expect(unicos).toHaveLength(UNICOS_GLOBALES.length);
-    for (const unico of unicos) {
-      expect(unico.definicion).toMatch(/^CREATE UNIQUE INDEX/);
-      expect(unico.definicion).not.toContain('empresa_id');
-    }
     expect(triggers).toEqual(
       [...TRIGGERS].sort().map(function (nombre) {
         return { nombre, habilitado: 'O' };

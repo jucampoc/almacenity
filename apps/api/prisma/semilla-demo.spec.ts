@@ -251,6 +251,7 @@ describe('sembrarDemo', function () {
       },
       pedido: {
         findUnique: jest.fn().mockResolvedValue(pedidosExistentes ? { id: 1 } : null),
+        aggregate: jest.fn().mockResolvedValue({ _max: { numero: 19 } }),
         create: jest.fn().mockImplementation(crearId),
       },
       factura: {
@@ -287,14 +288,30 @@ describe('sembrarDemo', function () {
     });
   }
 
-  it('crea pedidos y facturas con números consecutivos desde el mayor existente', async function () {
+  it('crea pedidos y facturas con números consecutivos desde el mayor existente de la empresa', async function () {
     const tx = crearTx(false, 7);
     variantesPorCodigo(tx);
 
     await ejecutar(tx);
 
     expect(tx.pedido.create).toHaveBeenCalledTimes(plan.pedidos.length);
-    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(2);
+    const numerosPedido = tx.pedido.create.mock.calls.map(function (llamada) {
+      return (llamada as [{ data: { numero: number } }])[0].data.numero;
+    });
+    expect(numerosPedido).toEqual(
+      numerosPedido.map(function (_numero, indice) {
+        return 20 + indice;
+      }),
+    );
+    expect(tx.pedido.aggregate).toHaveBeenCalledWith({
+      where: { empresaId: 1 },
+      _max: { numero: true },
+    });
+    expect(tx.factura.aggregate).toHaveBeenCalledWith({
+      where: { empresaId: 1 },
+      _max: { numero: true },
+    });
     const numeros = tx.factura.create.mock.calls.map(function (llamada) {
       return (llamada as [{ data: { numero: number } }])[0].data.numero;
     });

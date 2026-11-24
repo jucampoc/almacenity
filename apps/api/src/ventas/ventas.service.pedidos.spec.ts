@@ -128,13 +128,14 @@ describe('VentasService.crearPedidoCliente', function () {
   const repositorio = {
     enTransaccion: jest.fn<Promise<unknown>, [(tx: Transaccion) => Promise<unknown>]>(),
     buscarClienteDeUsuario: jest.fn<
-      Promise<{ id: number; activo: boolean } | null>,
+      Promise<{ id: number; empresaId: number; activo: boolean } | null>,
       [number, Transaccion?]
     >(),
     bloquearClave: jest.fn<Promise<void>, [Transaccion, string]>(),
     buscarPedidoPorClave: jest.fn<Promise<PedidoCreado | null>, [string, Transaccion?]>(),
     buscarPreciosVigentes: jest.fn<Promise<PrecioProducto[]>, [Transaccion, number[], Date]>(),
     buscarDescuentos: jest.fn<Promise<DescuentoProducto[]>, [Transaccion, number[]]>(),
+    siguienteNumeroPedido: jest.fn<Promise<number>, [Transaccion, number]>(),
     crearPedido: jest.fn<Promise<PedidoCreado>, [Transaccion, DatosPedidoNuevo]>(),
   };
   const reservas = {
@@ -166,8 +167,9 @@ describe('VentasService.crearPedidoCliente', function () {
     repositorio.enTransaccion.mockImplementation(function (operacion) {
       return operacion(TX);
     });
-    repositorio.buscarClienteDeUsuario.mockResolvedValue({ id: 3, activo: true });
+    repositorio.buscarClienteDeUsuario.mockResolvedValue({ id: 3, empresaId: 1, activo: true });
     repositorio.bloquearClave.mockResolvedValue(undefined);
+    repositorio.siguienteNumeroPedido.mockResolvedValue(41);
     repositorio.buscarPedidoPorClave.mockResolvedValue(null);
     reservas.reservar.mockResolvedValue([
       crearVariante(1, { costoPromedio: new Prisma.Decimal('6500.55') }),
@@ -199,7 +201,10 @@ describe('VentasService.crearPedidoCliente', function () {
     expect(reservas.reservar).toHaveBeenCalledWith(TX, solicitud().lineas);
     const datos = repositorio.crearPedido.mock.calls[0][1];
     expect(datos.total.toString()).toBe('29700.7');
+    expect(repositorio.siguienteNumeroPedido).toHaveBeenCalledWith(TX, 1);
     expect(datos).toMatchObject({
+      empresaId: 1,
+      numero: 41,
       clienteId: 3,
       creadoPorId: 5,
       nota: 'Llamar antes',
@@ -399,7 +404,7 @@ describe('VentasService.crearPedidoCliente', function () {
     });
 
     it('con el cliente inactivo responde 403', async function () {
-      repositorio.buscarClienteDeUsuario.mockResolvedValue({ id: 3, activo: false });
+      repositorio.buscarClienteDeUsuario.mockResolvedValue({ id: 3, empresaId: 1, activo: false });
 
       await expect(servicio.crearPedidoCliente(solicitud(), 5)).rejects.toBeInstanceOf(
         ForbiddenException,

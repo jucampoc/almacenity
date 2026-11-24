@@ -38,7 +38,7 @@ const CLIENTE = {
 };
 
 function bloqueado(cambios: Partial<PedidoBloqueado> = {}): PedidoBloqueado {
-  return { id: 30, estado: 'pendiente', clienteId: 2, creadoPorId: 4, ...cambios };
+  return { id: 30, empresaId: 1, estado: 'pendiente', clienteId: 2, creadoPorId: 4, ...cambios };
 }
 
 function pedidoGestion(): PedidoGestion {

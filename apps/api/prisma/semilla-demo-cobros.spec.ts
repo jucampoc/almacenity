@@ -356,6 +356,7 @@ describe('sembrarCobrosDemo', function () {
       },
       pedido: {
         count: jest.fn().mockResolvedValue(opciones.pedidos ?? 0),
+        aggregate: jest.fn().mockResolvedValue({ _max: { numero: 299 } }),
         create: jest.fn().mockImplementation(crearId),
       },
       factura: {
@@ -422,7 +423,7 @@ describe('sembrarCobrosDemo', function () {
     ).toMatchObject({ stockActual: plan.stockFinal, stockReservado: 0 });
   });
 
-  it('numera las facturas consecutivamente desde la mayor existente y guarda saldos y estados del plan', async function () {
+  it('numera pedidos y facturas consecutivamente desde los mayores de la empresa y guarda saldos y estados del plan', async function () {
     const tx = crearTx();
 
     await ejecutar(tx);
@@ -438,7 +439,23 @@ describe('sembrarCobrosDemo', function () {
         estado: plan.pedidos[indice].estadoFactura,
       });
     });
-    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(2);
+    const numerosPedido = tx.pedido.create.mock.calls.map(function (llamada) {
+      return (llamada as [{ data: { numero: number } }])[0].data.numero;
+    });
+    expect(numerosPedido).toEqual(
+      numerosPedido.map(function (_numero, indice) {
+        return 300 + indice;
+      }),
+    );
+    expect(tx.pedido.aggregate).toHaveBeenCalledWith({
+      where: { empresaId: 1 },
+      _max: { numero: true },
+    });
+    expect(tx.factura.aggregate).toHaveBeenCalledWith({
+      where: { empresaId: 1 },
+      _max: { numero: true },
+    });
   });
 
   it('los pedidos vigentes quedan entregados por el repartidor y los anulados cancelados sin repartidor', async function () {

@@ -6,6 +6,7 @@ import type { CobroFactura, MedioPago, RespuestaInicioSesion } from '@almacenity
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const VENCIDA = { fecha: '2026-01-05T05:00:00.000Z', vencimiento: '2026-01-06T04:59:59.999Z' };
@@ -37,6 +38,7 @@ describe('Cobro de una factura con estado de cuotas (e2e)', function () {
       : 30000;
     const pedido = await prisma.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,
         estado: 'entregado',

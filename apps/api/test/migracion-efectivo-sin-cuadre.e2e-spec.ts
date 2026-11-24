@@ -7,6 +7,7 @@ import type { EstadoFactura, MedioPago } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const SQL_MIGRACION = readFileSync(
   join(
@@ -71,6 +72,7 @@ describe('Migración del efectivo sin cuadre (e2e)', function () {
     const total = datos.total ?? 100000;
     const pedido = await tx.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(tx),
         clienteId: idCliente,
         creadoPorId: idEncargada,
         estado: 'entregado',

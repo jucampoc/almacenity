@@ -15,6 +15,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { buscarClaves, clavesConCosto } from './detector-claves';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-pedidos-1';
@@ -80,7 +81,10 @@ describe('Listado de pedidos del personal (e2e)', function () {
   }
 
   function actualizar(numero: number, data: { estado?: EstadoPedido; creadoEn?: Date }) {
-    return prisma.pedido.update({ where: { numero }, data });
+    return prisma.pedido.update({
+      where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero } },
+      data,
+    });
   }
 
   async function consultar(consulta = '', token = tokenEncargada) {
@@ -182,7 +186,9 @@ describe('Listado de pedidos del personal (e2e)', function () {
       const pedido = pagina.pedidos.find(function (actual) {
         return actual.numero === numero;
       });
-      const fila = await prisma.pedido.findUniqueOrThrow({ where: { numero } });
+      const fila = await prisma.pedido.findUniqueOrThrow({
+        where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: numero } },
+      });
       const cliente = await prisma.cliente.findUniqueOrThrow({ where: { id: idClienteA } });
       expect(pedido).toEqual({
         numero,
@@ -228,11 +234,17 @@ describe('Listado de pedidos del personal (e2e)', function () {
 
     it('consultar no modifica los pedidos', async function () {
       const numero = await crearPedido(idClienteA);
-      const antes = await prisma.pedido.findUniqueOrThrow({ where: { numero } });
+      const antes = await prisma.pedido.findUniqueOrThrow({
+        where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: numero } },
+      });
 
       await consultar('?porPagina=50');
 
-      await expect(prisma.pedido.findUniqueOrThrow({ where: { numero } })).resolves.toEqual(antes);
+      await expect(
+        prisma.pedido.findUniqueOrThrow({
+          where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: numero } },
+        }),
+      ).resolves.toEqual(antes);
     });
   });
 

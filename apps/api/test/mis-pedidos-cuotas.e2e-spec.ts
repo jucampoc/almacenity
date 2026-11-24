@@ -6,6 +6,7 @@ import type { DetallePedidoCliente, RespuestaInicioSesion } from '@almacenity/ti
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA = '/api/ventas/mis-pedidos';
@@ -36,6 +37,7 @@ describe('Plan de cuotas en el detalle de Mi pedido (e2e)', function () {
       : 15000;
     const pedido = await prisma.pedido.create({
       data: {
+        numero: await numeroPedidoNuevo(prisma),
         clienteId,
         creadoPorId: idEncargada,
         estado: 'entregado',

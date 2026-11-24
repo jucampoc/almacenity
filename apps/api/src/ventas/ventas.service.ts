@@ -466,7 +466,10 @@ export class VentasService {
     const totalCentavos = cotizacion.totalCentavos;
     const detalles = cotizacion.detalles;
 
+    const numero = await this.repositorio.siguienteNumeroPedido(tx, cliente.empresaId);
     const pedido = await this.repositorio.crearPedido(tx, {
+      empresaId: cliente.empresaId,
+      numero,
       clienteId: cliente.id,
       creadoPorId: autor.creadoPorId,
       total: new Prisma.Decimal(totalCentavos).div(100),

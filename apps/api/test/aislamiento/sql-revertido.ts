@@ -1,4 +1,5 @@
 import type { DatabaseError, PoolClient } from 'pg';
+import { EMPRESA_INICIAL_ID } from './../../src/comun/contexto/contexto-peticion';
 import type { PrismaService } from './../../src/prisma/prisma.service';
 
 export type Fila = Record<string, unknown> & { id: number };
@@ -59,11 +60,23 @@ export async function insertar(
   return rows[0];
 }
 
-export async function siguienteNumeroFactura(cliente: PoolClient): Promise<number> {
+export async function siguienteNumeroEn(
+  cliente: PoolClient,
+  tabla: 'pedidos' | 'facturas',
+  empresaId: number,
+): Promise<number> {
   const { rows } = await cliente.query<{ numero: number }>(
-    'SELECT coalesce(max("numero"), 0)::int + 1 AS "numero" FROM "facturas"',
+    `SELECT coalesce(max("numero"), 0)::int + 1 AS "numero" FROM "${tabla}" WHERE "empresa_id" = $1`,
+    [empresaId],
   );
   return rows[0].numero;
+}
+
+export function siguienteNumeroFactura(
+  cliente: PoolClient,
+  empresaId: number = EMPRESA_INICIAL_ID,
+): Promise<number> {
+  return siguienteNumeroEn(cliente, 'facturas', empresaId);
 }
 
 export interface Cadena {
@@ -129,8 +142,14 @@ export async function crearCadena(
     cliente_id: clienteNegocio.id,
     creado_por: usuarioId,
   };
-  const pedido = await insertar(cliente, 'pedidos', datosPedido);
-  const pedidoLibre = await insertar(cliente, 'pedidos', datosPedido);
+  const pedido = await insertar(cliente, 'pedidos', {
+    ...datosPedido,
+    numero: await siguienteNumeroEn(cliente, 'pedidos', empresaId),
+  });
+  const pedidoLibre = await insertar(cliente, 'pedidos', {
+    ...datosPedido,
+    numero: await siguienteNumeroEn(cliente, 'pedidos', empresaId),
+  });
   const detalle = await insertar(cliente, 'pedido_detalles', {
     empresa_id: empresaId,
     pedido_id: pedido.id,
@@ -141,7 +160,7 @@ export async function crearCadena(
   });
   const factura = await insertar(cliente, 'facturas', {
     empresa_id: empresaId,
-    numero: await siguienteNumeroFactura(cliente),
+    numero: await siguienteNumeroFactura(cliente, empresaId),
     pedido_id: pedido.id,
     forma_pago: 'contado',
     total: 10000,
