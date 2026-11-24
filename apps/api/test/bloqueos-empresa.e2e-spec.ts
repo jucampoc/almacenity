@@ -1,0 +1,324 @@
+import 'dotenv/config';
+import { randomUUID } from 'node:crypto';
+import { hash } from 'bcryptjs';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test, TestingModule } from '@nestjs/testing';
+import request, { type Response } from 'supertest';
+import type { RespuestaInicioSesion, Rol } from '@almacenity/tipos';
+import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
+import { MENSAJE_CLAVE_PAGO_REUTILIZADA } from './../src/finanzas/finanzas.service';
+import { PrismaService } from './../src/prisma/prisma.service';
+import { numeroFacturaNueva, numeroPedidoNuevo } from './numeracion-prueba';
+import {
+  CONTRASENA_EMPRESA_B,
+  limpiarEmpresaB,
+  sembrarEmpresaB,
+  type SemillaEmpresaB,
+} from './aislamiento/semilla-empresa-b';
+
+const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
+const TELEFONO_DUENO_A = process.env.SEMILLA_DUENO_TELEFONO as string;
+const TELEFONO_PRUEBA_A = '3990097001';
+const MENSAJE_ULTIMO_DUENO = 'Debe quedar al menos un dueño activo';
+const ESPERA_MS = 500;
+const LIMITE_MS = 5000;
+
+function esperar(milisegundos: number): Promise<void> {
+  return new Promise(function (resolver) {
+    setTimeout(resolver, milisegundos);
+  });
+}
+
+async function conLimite<T>(promesa: Promise<T>, milisegundos: number): Promise<T | null> {
+  let temporizador: NodeJS.Timeout | undefined;
+  const limite = new Promise<null>(function (resolver) {
+    temporizador = setTimeout(function () {
+      resolver(null);
+    }, milisegundos);
+  });
+  try {
+    return await Promise.race([promesa, limite]);
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
+describe('Bloqueos asesores por empresa (e2e)', function () {
+  let app: NestExpressApplication;
+  let prisma: PrismaService;
+  let semilla: SemillaEmpresaB;
+  let tokenDuenoA: string;
+  let tokenDesarrolladorB: string;
+  let secuencia = 200;
+
+  async function entrar(telefono: string, contrasena: string): Promise<string> {
+    const respuesta = await request(app.getHttpServer())
+      .post('/api/seguridad/iniciar-sesion')
+      .send({ telefono, contrasena })
+      .expect(200);
+    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+  }
+
+  function actualizarUsuario(token: string, id: number, cambios: object) {
+    return request(app.getHttpServer())
+      .patch(`/api/seguridad/usuarios/${id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(cambios);
+  }
+
+  async function crearUsuarioB(rol: Rol): Promise<{ id: number; telefono: string }> {
+    secuencia += 1;
+    const telefono = `3990098${secuencia}`;
+    const usuario = await prisma.usuario.create({
+      data: {
+        empresaId: semilla.empresaId,
+        nombre: `Usuario B ${rol} ${secuencia}`,
+        telefono,
+        contrasenaHash: await hash(CONTRASENA_EMPRESA_B, 4),
+        rol,
+      },
+    });
+    return { id: usuario.id, telefono };
+  }
+
+  async function conBloqueoTomado(
+    clave: string,
+    semillaHash: number,
+    operacion: () => Promise<void>,
+  ): Promise<void> {
+    const cliente = await prisma.pool.connect();
+    try {
+      await cliente.query('BEGIN');
+      await cliente.query('SELECT pg_advisory_xact_lock(hashtextextended($1::text, $2::bigint))', [
+        clave,
+        semillaHash,
+      ]);
+      await operacion();
+    } finally {
+      await cliente.query('ROLLBACK');
+      cliente.release();
+    }
+  }
+
+  async function quedaEsperando(
+    peticion: Promise<Response>,
+  ): Promise<{ pendiente: Promise<Response> }> {
+    let termino = false;
+    const pendiente = peticion.then(function (respuesta) {
+      termino = true;
+      return respuesta;
+    });
+    await esperar(ESPERA_MS);
+    expect(termino).toBe(false);
+    return { pendiente };
+  }
+
+  async function borrarUsuarioPruebaA() {
+    await prisma.usuario.deleteMany({
+      where: { empresaId: EMPRESA_INICIAL_ID, telefono: TELEFONO_PRUEBA_A },
+    });
+  }
+
+  beforeAll(async function () {
+    const modulo: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = modulo.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
+    await app.init();
+    prisma = app.get(PrismaService);
+    await borrarUsuarioPruebaA();
+    semilla = await sembrarEmpresaB(prisma);
+    tokenDuenoA = await entrar(TELEFONO_DUENO_A, CONTRASENA_A);
+    const desarrolladorB = await crearUsuarioB('desarrollador');
+    tokenDesarrolladorB = await entrar(desarrolladorB.telefono, CONTRASENA_EMPRESA_B);
+  });
+
+  afterAll(async function () {
+    await borrarUsuarioPruebaA();
+    await limpiarEmpresaB(prisma);
+    await app.close();
+  });
+
+  describe('último dueño activo', function () {
+    it('dentro de una empresa, dos bajas simultáneas de sus dos dueños se coordinan y queda uno activo', async function () {
+      const otroDueno = await crearUsuarioB('dueno');
+      const duenos = [semilla.usuarios.dueno.id, otroDueno.id];
+
+      const respuestas = await Promise.all(
+        duenos.map(function (id) {
+          return actualizarUsuario(tokenDesarrolladorB, id, { activo: false });
+        }),
+      );
+
+      const estados = respuestas
+        .map(function (respuesta) {
+          return respuesta.status;
+        })
+        .sort();
+      expect(estados).toEqual([200, 400]);
+      const rechazada = respuestas.find(function (respuesta) {
+        return respuesta.status === 400;
+      }) as Response;
+      expect((rechazada.body as { message: string }).message).toBe(MENSAJE_ULTIMO_DUENO);
+      expect(
+        await prisma.usuario.count({
+          where: { empresaId: semilla.empresaId, rol: 'dueno', activo: true },
+        }),
+      ).toBe(1);
+      await prisma.usuario.update({
+        where: { id: semilla.usuarios.dueno.id },
+        data: { activo: true },
+      });
+      await prisma.usuario.update({ where: { id: otroDueno.id }, data: { activo: false } });
+    });
+
+    it('los dueños activos de otra empresa no cuentan para la regla', async function () {
+      expect(
+        await prisma.usuario.count({
+          where: { empresaId: EMPRESA_INICIAL_ID, rol: 'dueno', activo: true },
+        }),
+      ).toBeGreaterThan(0);
+      expect(
+        await prisma.usuario.count({
+          where: { empresaId: semilla.empresaId, rol: 'dueno', activo: true },
+        }),
+      ).toBe(1);
+
+      const respuesta = await actualizarUsuario(tokenDesarrolladorB, semilla.usuarios.dueno.id, {
+        activo: false,
+      });
+
+      expect(respuesta.status).toBe(400);
+      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_ULTIMO_DUENO);
+    });
+
+    it('el bloqueo de dueños de una empresa no detiene los cambios de rol de otra, y sí los de la misma', async function () {
+      const usuarioA = await prisma.usuario.create({
+        data: {
+          nombre: 'Usuario A de bloqueos',
+          telefono: TELEFONO_PRUEBA_A,
+          contrasenaHash: await hash(CONTRASENA_A, 4),
+          rol: 'empacador',
+        },
+      });
+      const usuarioB = await crearUsuarioB('empacador');
+      let pendienteA: Promise<Response> | undefined;
+
+      await conBloqueoTomado('usuarios.duenos_activos', EMPRESA_INICIAL_ID, async function () {
+        const respuestaB = await conLimite(
+          actualizarUsuario(tokenDesarrolladorB, usuarioB.id, { rol: 'distribuidor' }),
+          LIMITE_MS,
+        );
+        expect(respuestaB?.status).toBe(200);
+        pendienteA = (
+          await quedaEsperando(actualizarUsuario(tokenDuenoA, usuarioA.id, { rol: 'distribuidor' }))
+        ).pendiente;
+      });
+
+      const respuestaA = await pendienteA;
+      expect(respuestaA?.status).toBe(200);
+      expect(
+        await prisma.usuario.findMany({
+          where: { id: { in: [usuarioA.id, usuarioB.id] } },
+          select: { rol: true },
+        }),
+      ).toEqual([{ rol: 'distribuidor' }, { rol: 'distribuidor' }]);
+    });
+
+    it('el último desarrollador activo sigue coordinado de forma global entre empresas', async function () {
+      const otroDesarrollador = await crearUsuarioB('desarrollador');
+      let pendiente: Promise<Response> | undefined;
+
+      await conBloqueoTomado('usuarios.roles_activos', 0, async function () {
+        pendiente = (
+          await quedaEsperando(
+            actualizarUsuario(tokenDesarrolladorB, otroDesarrollador.id, { rol: 'encargada' }),
+          )
+        ).pendiente;
+      });
+
+      expect((await pendiente)?.status).toBe(200);
+    });
+  });
+
+  describe('claves de idempotencia de pagos', function () {
+    let pedidoA: number | undefined;
+
+    afterAll(async function () {
+      if (pedidoA !== undefined) {
+        await prisma.pago.deleteMany({ where: { factura: { pedidoId: pedidoA } } });
+        await prisma.factura.deleteMany({ where: { pedidoId: pedidoA } });
+        await prisma.pedido.deleteMany({ where: { id: pedidoA } });
+      }
+    });
+
+    it('siguen siendo globales: los reintentos simultáneos se serializan y la misma clave desde B se rechaza sin datos de A', async function () {
+      const distribuidorA = await prisma.usuario.findUniqueOrThrow({
+        where: { telefono: '3000000003' },
+      });
+      const clienteA = await prisma.cliente.findFirstOrThrow({
+        where: { empresaId: EMPRESA_INICIAL_ID, activo: true },
+        orderBy: { id: 'asc' },
+      });
+      const pedido = await prisma.pedido.create({
+        data: {
+          numero: await numeroPedidoNuevo(prisma),
+          clienteId: clienteA.id,
+          creadoPorId: distribuidorA.id,
+          distribuidorId: distribuidorA.id,
+          estado: 'entregado',
+          total: 50000,
+          fechaEntrega: new Date(),
+        },
+      });
+      pedidoA = pedido.id;
+      const factura = await prisma.factura.create({
+        data: {
+          numero: await numeroFacturaNueva(prisma),
+          pedidoId: pedido.id,
+          formaPago: 'contado',
+          total: 50000,
+          saldo: 50000,
+        },
+      });
+      const tokenDistribuidorA = await entrar('3000000003', CONTRASENA_A);
+      const tokenDistribuidorB = await entrar(
+        semilla.usuarios.distribuidor.telefono,
+        CONTRASENA_EMPRESA_B,
+      );
+      const cuerpo = { monto: 1000, medio: 'efectivo', claveIdempotencia: randomUUID() };
+      const registrar = function (token: string, numero: number) {
+        return request(app.getHttpServer())
+          .post(`/api/finanzas/facturas/${numero}/pagos`)
+          .set('Authorization', `Bearer ${token}`)
+          .send(cuerpo);
+      };
+
+      const [primera, simultanea] = await Promise.all([
+        registrar(tokenDistribuidorA, factura.numero),
+        registrar(tokenDistribuidorA, factura.numero),
+      ]);
+      const desdeB = await registrar(tokenDistribuidorB, semilla.facturaNumero);
+
+      expect([primera.status, simultanea.status].sort()).toEqual([200, 201]);
+      expect((primera.body as { pago: { id: number } }).pago.id).toBe(
+        (simultanea.body as { pago: { id: number } }).pago.id,
+      );
+      expect(desdeB.status).toBe(409);
+      expect(desdeB.body).toEqual({
+        statusCode: 409,
+        message: MENSAJE_CLAVE_PAGO_REUTILIZADA,
+        error: 'Conflict',
+      });
+      expect(
+        await prisma.pago.findMany({
+          where: { claveIdempotencia: cuerpo.claveIdempotencia },
+          select: { facturaId: true, empresaId: true },
+        }),
+      ).toEqual([{ facturaId: factura.id, empresaId: EMPRESA_INICIAL_ID }]);
+    });
+  });
+});

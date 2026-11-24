@@ -13,7 +13,8 @@ export interface DatosNuevoUsuario {
 
 export type Transaccion = Prisma.TransactionClient;
 
-const CLAVE_BLOQUEO_ROLES_ACTIVOS = 'usuarios.roles_activos';
+const CLAVE_BLOQUEO_DUENOS_ACTIVOS = 'usuarios.duenos_activos';
+const CLAVE_BLOQUEO_DESARROLLADORES_ACTIVOS = 'usuarios.roles_activos';
 
 export interface UsuarioVigente {
   id: number;
@@ -169,9 +170,9 @@ export class SeguridadRepository {
     });
   }
 
-  contarDuenosActivos(tx?: Transaccion): Promise<number> {
+  contarDuenosActivos(empresaId: number, tx?: Transaccion): Promise<number> {
     return this.prisma.conTransaccion(tx, function (cliente) {
-      return cliente.usuario.count({ where: { rol: Rol.dueno, activo: true } });
+      return cliente.usuario.count({ where: { empresaId, rol: Rol.dueno, activo: true } });
     });
   }
 
@@ -181,8 +182,17 @@ export class SeguridadRepository {
     });
   }
 
-  async bloquearRolesActivos(tx: Transaccion): Promise<void> {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${CLAVE_BLOQUEO_ROLES_ACTIVOS}, 0))`;
+  async buscarEmpresaDeUsuario(tx: Transaccion, id: number): Promise<number | null> {
+    const usuario = await tx.usuario.findUnique({ where: { id }, select: { empresaId: true } });
+    return usuario?.empresaId ?? null;
+  }
+
+  async bloquearDuenosActivos(tx: Transaccion, empresaId: number): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${CLAVE_BLOQUEO_DUENOS_ACTIVOS}::text, ${empresaId}::bigint))`;
+  }
+
+  async bloquearDesarrolladoresActivos(tx: Transaccion): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${CLAVE_BLOQUEO_DESARROLLADORES_ACTIVOS}, 0))`;
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {

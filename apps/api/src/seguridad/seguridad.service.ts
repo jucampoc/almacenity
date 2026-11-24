@@ -100,6 +100,7 @@ async function verificarUltimosActivos(
   tx: Transaccion,
   usuario: EstadoUsuarioBloqueado,
   solicitud: SolicitudActualizarUsuario,
+  empresaId: number | null,
 ): Promise<void> {
   if (!usuario.activo) {
     return;
@@ -109,7 +110,11 @@ async function verificarUltimosActivos(
   if (!sale) {
     return;
   }
-  if (usuario.rol === Rol.dueno && (await repositorio.contarDuenosActivos(tx)) <= 1) {
+  if (
+    usuario.rol === Rol.dueno &&
+    empresaId !== null &&
+    (await repositorio.contarDuenosActivos(empresaId, tx)) <= 1
+  ) {
     throw new BadRequestException('Debe quedar al menos un dueño activo');
   }
   if (
@@ -391,15 +396,21 @@ export class SeguridadService {
     const verificarCorreo = this.verificarCorreoDisponible.bind(this);
     const actualizado = await convertirConflicto(
       repositorio.enTransaccion(async function (tx) {
-        if (afectaRolesActivos) {
-          await repositorio.bloquearRolesActivos(tx);
+        const empresaId = afectaRolesActivos
+          ? await repositorio.buscarEmpresaDeUsuario(tx, id)
+          : null;
+        if (empresaId !== null) {
+          await repositorio.bloquearDuenosActivos(tx, empresaId);
         }
         const usuario = await permisos.bloquearUsuario(tx, id);
         if (!usuario) {
           throw new NotFoundException(MENSAJE_USUARIO_INEXISTENTE);
         }
+        if (afectaRolesActivos && usuario.rol === Rol.desarrollador) {
+          await repositorio.bloquearDesarrolladoresActivos(tx);
+        }
         validarActualizacion(usuario, solicitud, actual);
-        await verificarUltimosActivos(repositorio, tx, usuario, solicitud);
+        await verificarUltimosActivos(repositorio, tx, usuario, solicitud, empresaId);
         if (correo) {
           await verificarCorreo(correo, id, tx);
         }

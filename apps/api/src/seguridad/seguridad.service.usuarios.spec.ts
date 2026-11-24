@@ -59,6 +59,8 @@ function crearUsuario(id: number, rol: Rol, cambios: Partial<Usuario> = {}): Usu
   };
 }
 
+const EMPRESA_DEL_USUARIO = 4;
+
 describe('SeguridadService (usuarios)', function () {
   let servicio: SeguridadService;
   const repositorio = {
@@ -73,7 +75,9 @@ describe('SeguridadService (usuarios)', function () {
     contarDuenosActivos: jest.fn(),
     contarDesarrolladoresActivos: jest.fn(),
     enTransaccion: jest.fn(),
-    bloquearRolesActivos: jest.fn(),
+    buscarEmpresaDeUsuario: jest.fn(),
+    bloquearDuenosActivos: jest.fn(),
+    bloquearDesarrolladoresActivos: jest.fn(),
   };
   const TX = { soy: 'transaccion' };
   const orden: string[] = [];
@@ -95,7 +99,12 @@ describe('SeguridadService (usuarios)', function () {
     ) {
       return operacion(TX);
     });
-    repositorio.bloquearRolesActivos.mockImplementation(function () {
+    repositorio.buscarEmpresaDeUsuario.mockResolvedValue(EMPRESA_DEL_USUARIO);
+    repositorio.bloquearDesarrolladoresActivos.mockImplementation(function () {
+      orden.push('desarrolladores');
+      return Promise.resolve();
+    });
+    repositorio.bloquearDuenosActivos.mockImplementation(function () {
       orden.push('roles');
       return Promise.resolve();
     });
@@ -686,7 +695,9 @@ describe('SeguridadService (usuarios)', function () {
         servicio.actualizarUsuario(3, { activo: false }, DESARROLLADOR_ACTUAL),
       ).rejects.toThrow(new BadRequestException('Debe quedar al menos un dueño activo'));
       expect(orden).toEqual(['roles', 'bloquear', 'contar']);
-      expect(repositorio.contarDuenosActivos).toHaveBeenCalledWith(TX);
+      expect(repositorio.bloquearDuenosActivos).toHaveBeenCalledWith(TX, EMPRESA_DEL_USUARIO);
+      expect(repositorio.contarDuenosActivos).toHaveBeenCalledWith(EMPRESA_DEL_USUARIO, TX);
+      expect(repositorio.bloquearDesarrolladoresActivos).not.toHaveBeenCalled();
       expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
     });
 
@@ -698,6 +709,7 @@ describe('SeguridadService (usuarios)', function () {
         servicio.actualizarUsuario(3, { rol: 'dueno' }, DESARROLLADOR_ACTUAL),
       ).rejects.toThrow(new BadRequestException(MENSAJE_ULTIMO_DESARROLLADOR));
       expect(repositorio.contarDesarrolladoresActivos).toHaveBeenCalledWith(TX);
+      expect(orden).toEqual(['roles', 'bloquear', 'desarrolladores']);
     });
 
     it('un dueño que ya está inactivo no cuenta como último activo', async function () {

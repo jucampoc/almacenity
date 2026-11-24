@@ -368,7 +368,7 @@ Separar roles limita lo que puede hacer el código de la API (no puede alterar e
 |---|---|
 | SQL arbitrario con credenciales de la aplicación | Fuera de la garantía (7.0 y 7.8); se reduce con los controles de 7.7 |
 | Llaves foráneas | Las comprobaciones de llave foránea no pasan por RLS; se usan llaves compuestas `(empresa_id, id)` hacia el padre |
-| Bloqueos asesores | Clave con la empresa: `hashtextextended('facturas.numero:' || empresa, 0)` y equivalentes; `'usuarios.roles_activos'` pasa a ser por empresa (último dueño activo de esa empresa) |
+| Bloqueos asesores | Clave con la empresa en las reglas por empresa: `hashtextextended('<tabla>.numero', empresa_id)` (fase 7) y `hashtextextended('usuarios.duenos_activos', empresa_id)` (fase 8). Las reglas aún globales conservan una clave global hasta su fase (inventario en la sección 8) |
 | Triggers y funciones | Corren con el rol y el contexto de la sentencia que los dispara; `excepciones_pago_validar_factura` debe comparar también la empresa. Toda función `SECURITY DEFINER` futura fija `search_path` y valida la empresa por sí misma |
 | Archivos | Prefijo por empresa y acceso con guard (sección 9) |
 | `Subject` de tiempo real | Filtro por empresa en memoria |
@@ -476,6 +476,37 @@ Las rutas que buscan por número (`/pedidos/:numero`, `/facturas/:numero`, `/mis
     - las que buscan por número usan `empresaId_numero` con la empresa 1;
     - las de las fases 2a, 3 y 6 ya no exigen números globales.
 - **Resultados:** e2e en modo estricto, 75 suites y 1771 pruebas en verde; unitarias de la api, 77 suites y 1109 pruebas en verde; Prisma validate, build, lint, formato y tipos sin errores; la base `_e2e` coincide con `schema.prisma`.
+
+**Implementación de la fase 8** (bloqueos asesores; sin migración):
+
+Inventario de cada `pg_advisory_xact_lock` del código, con la regla que protege y su ámbito:
+
+| Bloqueo y clave | Dónde | Regla que protege | Ámbito antes | Ámbito tras la fase 8 |
+|---|---|---|---|---|
+| `hashtextextended('pedidos.numero', empresa_id)` | `ventas/numeracion.ts` (crear pedido); `prisma/numeracion-semilla.ts` | Número de pedido = mayor + 1 sin repetir | Por empresa desde la fase 7 | Sin cambio. Empresa del cliente del pedido |
+| `hashtextextended('facturas.numero', empresa_id)` | `ventas/numeracion.ts` (facturar); semillas | Número de factura = mayor + 1 sin repetir | Por empresa desde la fase 7 | Sin cambio. Empresa del pedido bloqueado |
+| `hashtextextended('usuarios.duenos_activos', empresa_id)` | `seguridad.repository.bloquearDuenosActivos` | Debe quedar al menos un dueño activo | Global (`usuarios.roles_activos`) | **Por empresa**. Empresa del usuario afectado, leída de su registro y no de la solicitud (`usuarios.empresa_id` no cambia, fase 6c). El conteo de dueños activos también pasa a ser de esa empresa |
+| `hashtextextended('usuarios.roles_activos', 0)` | `seguridad.repository.bloquearDesarrolladoresActivos` | Debe quedar al menos un desarrollador activo | Global | **Global**. Ahora solo se toma cuando el usuario afectado es desarrollador. El rol es de plataforma hasta D6 y la fase 16 |
+| `hashtextextended(clave_idempotencia, 0)` | `ventas.repository.bloquearClave` (crear pedido) | Un reintento con la misma clave devuelve el mismo pedido | Global | **Global**. `pedidos.clave_idempotencia` es único global (sección 8) |
+| `hashtextextended(clave_idempotencia, 1)` | `finanzas.repository.bloquearClave` (registrar pago) | Un reintento con la misma clave devuelve el mismo pago | Global | **Global**. `pagos.clave_idempotencia` es único global |
+| `hashtextextended(clave_idempotencia, 3)` | `excepciones.repository.bloquearClave` (acción de excepción) | Un reintento con la misma clave devuelve el mismo evento | Global | **Global**. `excepciones_pago_eventos.clave_idempotencia` es único global |
+| `hashtextextended('cliente-telefono:' \|\| dígitos, 0)` | `clientes.repository.bloquearTelefono` (crear cliente) | No hay dos clientes activos con el mismo teléfono, y el teléfono no es de un empleado | Global | **Global**. La búsqueda de clientes por teléfono es global hasta la fase 9b, y el teléfono de los usuarios es único global hasta D1 (fase 6b o 22) |
+| `pg_advisory_xact_lock(7302, 0)` | `inventario.repository.bloquearUbicaciones` (crear, renombrar y asignar cuartos y cajas) | Cuartos y cajas sin repetirse sin distinguir mayúsculas | Global | **Global**. La base ya exige unicidad por empresa (fase 6), pero las búsquedas sin distinguir mayúsculas del servicio siguen siendo globales hasta la fase 9a, que cambiará la clave junto con ellas |
+
+Decisiones:
+
+- **Claves de idempotencia.** Siguen con bloqueo global, porque su unicidad es global y dos empresas que usaran la misma clave chocarían en el mismo índice. El aislamiento del reintento no depende del bloqueo: la comparación con la fila existente incluye a quien hace la acción (`creado_por`, `recibido_por` o `registrado_por`), que es siempre un usuario de una sola empresa (D1a). Una misma clave usada desde otra empresa responde 409, sin datos de la fila existente.
+- **Último dueño activo.** Se coordina por empresa: bajas simultáneas de los dueños de una empresa se serializan, y una empresa no espera a otra. Cuenta solo los dueños activos de la empresa del usuario afectado. Esta fase adelanta así ese punto de la 9e. El resto de la gestión de usuarios, como las búsquedas por `id`, sigue global hasta la 9e.
+- **Orden de bloqueos al cambiar rol o estado.** Primero el de dueños de la empresa, después la fila del usuario y, si el usuario es desarrollador, el global de desarrolladores. Nadie toma el bloqueo de una empresa mientras tiene el global, así que no hay ciclos de espera.
+- **Pagos de otras empresas.** Mientras la escritura de pagos no lleve la empresa (fase 9c), un pago registrado por la API para una factura de otra empresa falla por la llave compuesta de la fase 6. La prueba de idempotencia registra el pago en la empresa 1 y usa la misma clave desde B.
+- **Pruebas** (`apps/api/test/bloqueos-empresa.e2e-spec.ts`, solo en la base `_e2e`, con la semilla de dos empresas):
+  - Dos bajas simultáneas de los dos dueños de B: una responde 200, la otra 400 con «Debe quedar al menos un dueño activo», y queda un dueño activo.
+  - El único dueño de B no se puede desactivar, aunque A tenga dueños activos.
+  - Con el bloqueo de dueños de A tomado, un cambio de rol en B termina y uno en A espera hasta liberarlo.
+  - Con el bloqueo global de desarrolladores tomado, cambiar el rol de un desarrollador de B espera.
+  - Dos registros simultáneos de un pago con la misma clave devuelven el mismo pago (201 y 200), y la misma clave usada por un distribuidor de B responde 409 sin datos de A.
+  - Las pruebas existentes del último desarrollador y del último dueño dentro de la empresa 1 se conservan.
+- **Resultados:** e2e en modo estricto, 76 suites y 1776 pruebas en verde; unitarias de la api, 77 suites y 1109 pruebas en verde; build, lint, formato y tipos sin errores.
 
 **Implementación de la fase 6** (migración `20261201120000_empresa_unicos_llaves`, solo DDL):
 
@@ -607,7 +638,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 6c | Clave única `(empresa_id, id)` en `usuarios`; llaves compuestas `(empresa_id, usuario_id)` en `usuario_permisos`, `usuario_permisos_historial` y `suscripciones_push`, con sus índices; protección de `usuarios.empresa_id` contra cambios; pruebas de referencias cruzadas. Excluye las llaves de autor (fase 16) | 2b, 3 | `refactor(db): bind user relation rows to their company` |
 | 6d | Llaves compuestas `(empresa_id, columna) → usuarios(empresa_id, id)` en las 22 columnas de negocio de la sección 4.4, con sus índices; pruebas de referencias cruzadas | 2a, 3, 6c | `refactor(db): bind business user references to their company` |
 | 7 | Numeración de pedidos y facturas por empresa; pruebas de números repetidos entre empresas. Adelanta de 9b y 9c solo las búsquedas y bloqueos privados por número (sección 8) | 6 | `refactor(sales): number orders and invoices per company` |
-| 8 | Bloqueos asesores con la empresa en la clave | 5 | `refactor(api): scope advisory locks by company` |
+| 8 | Bloqueos asesores con la empresa en la clave (inventario en la sección 8). Adelanta de 9e el conteo del último dueño activo por empresa | 5 | `refactor(api): scope advisory locks by company` |
 | 9a | Inventario: consultas y raw con empresa; casos de aislamiento | 5, 6, 6d | `refactor(inventory): scope data access by company` |
 | 9b | Ventas, empaque, entregas y devoluciones | 5, 6d, 7 | `refactor(sales): scope data access by company` |
 | 9c | Finanzas, cobros y excepciones | 5, 6d, 7 | `refactor(finance): scope data access by company` |
