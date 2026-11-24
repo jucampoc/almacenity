@@ -2,7 +2,6 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestj
 import type { Response } from 'express';
 import type {
   CobroFactura,
-  DetalleCuadre,
   PaginaFacturasCompletadas,
   PaginaHistorialCobros,
   PaginaFacturasPorCobrar,
@@ -52,12 +51,6 @@ export class FinanzasController {
     @Query() filtro: ListarHistorialCobrosDto,
   ): Promise<PaginaHistorialCobros> {
     return this.servicio.listarHistorialCobros(usuario.sub, usuario.permisos, filtro);
-  }
-
-  @Get('cuadres/:id')
-  @Permiso('cuadres.registrar')
-  obtenerCuadre(@Param('id', VALIDAR_ID) id: string | number): Promise<DetalleCuadre> {
-    return this.servicio.obtenerCuadre(Number(id));
   }
 
   @Get('cobros/transferencias-pendientes')

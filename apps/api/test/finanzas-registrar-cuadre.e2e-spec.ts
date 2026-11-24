@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { DetalleCuadre, RespuestaInicioSesion, Rol } from '@almacenity/tipos';
+import type { RespuestaInicioSesion, Rol } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
@@ -243,7 +243,7 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
     expect(await foto(facturas)).toEqual(antes);
   });
 
-  it('el cuadre histórico se conserva y se sigue consultando por su detalle', async function () {
+  it('el cuadre histórico y sus pagos se conservan aunque su detalle ya no se consulte', async function () {
     const factura = await crearFactura();
     const cuadre = await prisma.cuadreEfectivo.create({
       data: {
@@ -271,16 +271,14 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
       .get(`${RUTA}?repartidorId=${repartidor.id}`)
       .set('Authorization', `Bearer ${tokenDueno}`)
       .expect(404);
-    const detalle = (
-      await request(app.getHttpServer())
-        .get(`${RUTA}/${cuadre.id}`)
-        .set('Authorization', `Bearer ${tokenDueno}`)
-        .expect(200)
-    ).body as DetalleCuadre;
+    const detalle = await request(app.getHttpServer())
+      .get(`${RUTA}/${cuadre.id}`)
+      .set('Authorization', `Bearer ${tokenDueno}`)
+      .expect(404);
 
-    expect(detalle).toMatchObject({ id: cuadre.id, repartidor: { id: repartidor.id } });
+    expect(detalle.body).not.toHaveProperty('pagos');
     expect(
-      detalle.pagos.map(function (fila) {
+      (await prisma.pago.findMany({ where: { cuadreId: cuadre.id } })).map(function (fila) {
         return fila.id;
       }),
     ).toEqual([pago.id]);

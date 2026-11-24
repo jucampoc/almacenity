@@ -7,8 +7,6 @@ import {
 } from '@nestjs/common';
 import type {
   CobroFactura,
-  DetalleCuadre,
-  ResumenCuadre,
   FacturaPorCobrar,
   FacturaPorCobrarListada,
   FacturaCompletada,
@@ -48,8 +46,6 @@ import {
   type FilaFacturaCompletada,
   type FilaPagoHistorial,
   type FilaFacturaPorCobrar,
-  type FilaDetalleCuadre,
-  type FilaResumenCuadre,
   type FilaPago,
   type FilaPagoExistente,
   type FilaTransferenciaPendiente,
@@ -69,7 +65,6 @@ export const MENSAJE_FACTURA_SIN_SALDO =
   'La factura no existe, está anulada o no tiene saldo por cobrar';
 export const MENSAJE_FACTURA_NO_VIGENTE = 'La factura no existe o está anulada';
 export const MENSAJE_PAGO_INEXISTENTE = 'El pago no existe';
-export const MENSAJE_CUADRE_INEXISTENTE = 'El cuadre no existe';
 export const MENSAJE_SOLO_TRANSFERENCIAS =
   'Solo se confirman transferencias; el efectivo queda confirmado al registrarlo';
 export const MENSAJE_FACTURA_ANULADA = 'La factura de esta transferencia está anulada';
@@ -162,37 +157,6 @@ function respuestaConfirmacion(
   return {
     pago: { id, monto: monto.toNumber(), confirmado: true },
     factura: { numero, saldo: saldo.toNumber(), estado },
-  };
-}
-
-export function aResumenCuadre(fila: FilaResumenCuadre): ResumenCuadre {
-  return {
-    id: fila.id,
-    fecha: fila.fecha.toISOString(),
-    repartidor: { id: fila.distribuidor.id, nombre: fila.distribuidor.nombre },
-    recibidoPor: { id: fila.recibidoPor.id, nombre: fila.recibidoPor.nombre },
-    montoEsperado: fila.montoEsperado.toNumber(),
-    montoEntregado: fila.montoEntregado.toNumber(),
-    diferencia: fila.diferencia.toNumber(),
-    cantidadPagos: fila._count.pagos,
-  };
-}
-
-export function aDetalleCuadre(fila: FilaDetalleCuadre): DetalleCuadre {
-  return {
-    ...aResumenCuadre(fila),
-    pagos: fila.pagos.map(function (pago) {
-      return {
-        id: pago.id,
-        monto: pago.monto.toNumber(),
-        fecha: pago.fecha.toISOString(),
-        factura: { numero: pago.factura.numero },
-        pedido: { numero: pago.factura.pedido.numero },
-        cliente: { id: pago.factura.pedido.cliente.id, nombre: pago.factura.pedido.cliente.nombre },
-        recibidoPor: { id: pago.recibidoPor.id, nombre: pago.recibidoPor.nombre },
-        excepcion: pago.excepcion,
-      };
-    }),
   };
 }
 
@@ -420,17 +384,6 @@ export class FinanzasService {
       texto: busqueda.texto,
       digitos: busqueda.digitos,
     });
-  }
-
-  async obtenerCuadre(id: number): Promise<DetalleCuadre> {
-    if (id < 1 || id > MAXIMO_NUMERO) {
-      throw new NotFoundException(MENSAJE_CUADRE_INEXISTENTE);
-    }
-    const fila = await this.repositorio.buscarCuadre(id);
-    if (!fila) {
-      throw new NotFoundException(MENSAJE_CUADRE_INEXISTENTE);
-    }
-    return aDetalleCuadre(fila);
   }
 
   async listarTransferenciasPendientes(

@@ -262,45 +262,6 @@ export interface PagoBloqueado {
   confirmado: boolean;
 }
 
-const SELECCION_RESUMEN_CUADRE = {
-  id: true,
-  fecha: true,
-  montoEsperado: true,
-  montoEntregado: true,
-  diferencia: true,
-  distribuidor: { select: { id: true, nombre: true } },
-  recibidoPor: { select: { id: true, nombre: true } },
-  _count: { select: { pagos: true } },
-} satisfies Prisma.CuadreEfectivoSelect;
-
-export type FilaResumenCuadre = Prisma.CuadreEfectivoGetPayload<{
-  select: typeof SELECCION_RESUMEN_CUADRE;
-}>;
-
-const SELECCION_DETALLE_CUADRE = {
-  ...SELECCION_RESUMEN_CUADRE,
-  pagos: {
-    orderBy: [{ fecha: 'asc' }, { id: 'asc' }],
-    select: {
-      id: true,
-      monto: true,
-      fecha: true,
-      recibidoPor: { select: { id: true, nombre: true } },
-      factura: {
-        select: {
-          numero: true,
-          pedido: { select: { numero: true, cliente: { select: { id: true, nombre: true } } } },
-        },
-      },
-      excepcion: { select: { id: true, estado: true, custodia: true, resultado: true } },
-    },
-  },
-} satisfies Prisma.CuadreEfectivoSelect;
-
-export type FilaDetalleCuadre = Prisma.CuadreEfectivoGetPayload<{
-  select: typeof SELECCION_DETALLE_CUADRE;
-}>;
-
 const FACTURA_VIGENTE = {
   estado: { not: EstadoFactura.anulada },
 } satisfies Prisma.FacturaWhereInput;
@@ -510,13 +471,6 @@ export class FinanzasRepository {
       }),
       this.prisma.pago.count({ where }),
     ]);
-  }
-
-  buscarCuadre(id: number): Promise<FilaDetalleCuadre | null> {
-    return this.prisma.cuadreEfectivo.findUnique({
-      where: { id },
-      select: SELECCION_DETALLE_CUADRE,
-    });
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {

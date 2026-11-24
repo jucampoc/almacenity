@@ -5,7 +5,6 @@ import { hash } from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type {
-  DetalleCuadre,
   DetalleExcepcionPago,
   DetalleFacturaInterna,
   FacturaAnulada,
@@ -358,7 +357,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       expect(await prisma.excepcionPago.count({ where: { facturaId: conPago.id } })).toBe(1);
     });
 
-    it('el detalle de la factura y el del cuadre muestran el pago con su excepción', async function () {
+    it('el detalle de la factura muestra el pago cuadrado con su excepción y el cuadre se conserva', async function () {
       const factura = await crearFactura();
       const pago = await cobrar(factura, 'efectivo', 4000, dueno);
       const cuadre = await cuadreHistorico(pago, dueno, encargada);
@@ -368,8 +367,6 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       const delaFactura = (
         await como(dueno, 'get', `/api/ventas/facturas/${factura.numero}`).expect(200)
       ).body as DetalleFacturaInterna;
-      const delCuadre = (await como(dueno, 'get', `/api/finanzas/cuadres/${cuadre}`).expect(200))
-        .body as DetalleCuadre;
 
       const resumen = { id: excepcion.id, estado: 'abierta', custodia: 'persona', resultado: null };
       expect(delaFactura.pagos).toEqual([
@@ -383,7 +380,10 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
           excepcion: resumen,
         },
       ]);
-      expect(delCuadre.pagos[0].excepcion).toEqual(resumen);
+      expect(await prisma.pago.findUniqueOrThrow({ where: { id: pago } })).toMatchObject({
+        cuadreId: cuadre,
+      });
+      await como(dueno, 'get', `/api/finanzas/cuadres/${cuadre}`).expect(404);
     });
   });
 
@@ -878,7 +878,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
         encargada,
         'get',
         '/api/finanzas/cuadres/efectivo-en-revision',
-      ).expect(400);
+      ).expect(404);
       expect(retirada.body).not.toHaveProperty('pagos');
       expect((await detalle(excepcion.id).expect(200)).body).toMatchObject({
         estado: 'abierta',

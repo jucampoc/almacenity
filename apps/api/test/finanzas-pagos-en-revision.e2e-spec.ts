@@ -14,8 +14,8 @@ const CONTRASENA_PRUEBA = 'clave-revision-1';
 const PREFIJO_TELEFONO = '3990027';
 const RUTAS_RETIRADAS = [
   ['/api/finanzas/cobros/transferencias-en-revision', 404],
-  ['/api/finanzas/cuadres/efectivo-en-revision', 400],
-  ['/api/finanzas/cuadres/efectivo-pendiente', 400],
+  ['/api/finanzas/cuadres/efectivo-en-revision', 404],
+  ['/api/finanzas/cuadres/efectivo-pendiente', 404],
 ] as const;
 
 interface DatosPago {

@@ -159,32 +159,6 @@ export interface RespuestaConfirmarTransferencia {
   factura: { numero: number; saldo: number; estado: 'pendiente' | 'pagada' | 'anulada' };
 }
 
-export interface ResumenCuadre {
-  id: number;
-  fecha: string;
-  repartidor: { id: number; nombre: string };
-  recibidoPor: { id: number; nombre: string };
-  montoEsperado: number;
-  montoEntregado: number;
-  diferencia: number;
-  cantidadPagos: number;
-}
-
-export interface PagoDeCuadre {
-  id: number;
-  monto: number;
-  fecha: string;
-  factura: { numero: number };
-  pedido: { numero: number };
-  cliente: { id: number; nombre: string };
-  recibidoPor: { id: number; nombre: string };
-  excepcion: ResumenExcepcionPago | null;
-}
-
-export interface DetalleCuadre extends ResumenCuadre {
-  pagos: PagoDeCuadre[];
-}
-
 export interface FiltroReporteVentas {
   desde: string;
   hasta: string;
