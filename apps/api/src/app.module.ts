@@ -5,6 +5,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AlmacenamientoModule } from './comun/almacenamiento/almacenamiento.module';
 import { ConfiguracionModule } from './comun/configuracion/configuracion.module';
+import { ContextoModule } from './comun/contexto/contexto.module';
 import { TiempoRealModule } from './comun/tiempo-real/tiempo-real.module';
 import { FiltroExcepciones } from './comun/filtros/filtro-excepciones';
 import { crearExcepcionValidacion } from './comun/validacion/excepcion-validacion';
@@ -17,6 +18,7 @@ import { VentasModule } from './ventas/ventas.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ContextoModule,
     PrismaModule,
     AlmacenamientoModule,
     ConfiguracionModule,

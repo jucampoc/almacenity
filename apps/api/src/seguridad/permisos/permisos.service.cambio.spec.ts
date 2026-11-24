@@ -15,6 +15,7 @@ import {
 const TX = { soy: 'transaccion' };
 const ACTOR: UsuarioAutenticado = {
   sub: 1,
+  empresaId: 1,
   nombre: 'Desarrollador',
   rol: 'desarrollador',
   permisos: [],

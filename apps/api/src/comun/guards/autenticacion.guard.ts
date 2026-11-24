@@ -1,8 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { JwtService } from '@nestjs/jwt';
-import type { CargaToken } from '@almacenity/tipos';
 import { SeguridadService } from '../../seguridad/seguridad.service';
+import { fijarSesionEnContexto } from '../contexto/contexto-peticion';
 import { CLAVE_PUBLICO } from '../decoradores/publico.decorator';
 import { MENSAJE_SESION_INVALIDA } from '../mensajes';
 import type { SolicitudAutenticada } from '../tipos/solicitud-autenticada';
@@ -11,7 +10,6 @@ import type { SolicitudAutenticada } from '../tipos/solicitud-autenticada';
 export class AutenticacionGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
-    private readonly jwt: JwtService,
     private readonly seguridad: SeguridadService,
   ) {}
 
@@ -28,16 +26,11 @@ export class AutenticacionGuard implements CanActivate {
     if (tipo !== 'Bearer' || !token) {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
-    let carga: CargaToken;
-    try {
-      carga = await this.jwt.verifyAsync<CargaToken>(token);
-    } catch {
-      throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
-    }
-    const vigente = await this.seguridad.obtenerUsuarioVigente(carga.sub);
+    const vigente = await this.seguridad.validarSesion(token);
     if (!vigente) {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
+    fijarSesionEnContexto(vigente.sub, vigente.empresaId);
     solicitud.usuario = vigente;
     return true;
   }

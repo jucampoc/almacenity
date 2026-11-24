@@ -1,10 +1,9 @@
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { JwtService } from '@nestjs/jwt';
-import type { CargaToken } from '@almacenity/tipos';
 import { SeguridadService } from '../../seguridad/seguridad.service';
+import { contextoDePeticion, ejecutarConContexto } from '../contexto/contexto-peticion';
 import { Publico } from '../decoradores/publico.decorator';
-import type { SolicitudAutenticada } from '../tipos/solicitud-autenticada';
+import type { SolicitudAutenticada, UsuarioAutenticado } from '../tipos/solicitud-autenticada';
 import { AutenticacionGuard } from './autenticacion.guard';
 
 class ControladorPrueba {
@@ -36,32 +35,38 @@ function crearContexto(
 }
 
 describe('AutenticacionGuard', function () {
-  const carga: CargaToken = { sub: 1, nombre: 'Dueño', rol: 'dueno' };
-  const jwtSimulado = { verifyAsync: jest.fn() };
-  const seguridadSimulada = { obtenerUsuarioVigente: jest.fn() };
+  const vigente: UsuarioAutenticado = {
+    sub: 7,
+    nombre: 'Encargada',
+    rol: 'encargada',
+    empresaId: 3,
+    permisos: [],
+  };
+  const seguridadSimulada = { validarSesion: jest.fn() };
   let guard: AutenticacionGuard;
 
   beforeEach(function () {
-    jwtSimulado.verifyAsync.mockReset();
-    seguridadSimulada.obtenerUsuarioVigente.mockReset();
-    seguridadSimulada.obtenerUsuarioVigente.mockResolvedValue(carga);
+    seguridadSimulada.validarSesion.mockReset();
+    seguridadSimulada.validarSesion.mockResolvedValue(vigente);
     guard = new AutenticacionGuard(
       new Reflector(),
-      jwtSimulado as unknown as JwtService,
       seguridadSimulada as unknown as SeguridadService,
     );
   });
 
-  function crearContextoConToken(solicitud: Partial<SolicitudAutenticada>) {
-    solicitud.headers = { authorization: 'Bearer token.valido.x' };
+  function conToken(solicitud: Partial<SolicitudAutenticada> = {}) {
+    solicitud.headers = { authorization: 'Bearer token.valido.x', ...solicitud.headers };
     return crearContexto(ControladorPrueba.prototype.protegida, solicitud);
   }
 
-  it('deja pasar una ruta pública sin token', async function () {
-    const contexto = crearContexto(ControladorPrueba.prototype.publica, { headers: {} });
-
-    await expect(guard.canActivate(contexto)).resolves.toBe(true);
-    expect(jwtSimulado.verifyAsync).not.toHaveBeenCalled();
+  it('deja pasar una ruta pública sin token y sin tocar el contexto', async function () {
+    await ejecutarConContexto(async function () {
+      await expect(
+        guard.canActivate(crearContexto(ControladorPrueba.prototype.publica, { headers: {} })),
+      ).resolves.toBe(true);
+      expect(contextoDePeticion()).toEqual({});
+    });
+    expect(seguridadSimulada.validarSesion).not.toHaveBeenCalled();
   });
 
   it('responde 401 cuando falta el encabezado Authorization', async function () {
@@ -70,51 +75,48 @@ describe('AutenticacionGuard', function () {
     await expect(guard.canActivate(contexto)).rejects.toThrow(
       new UnauthorizedException('La sesión no es válida o expiró'),
     );
+    expect(seguridadSimulada.validarSesion).not.toHaveBeenCalled();
   });
 
-  it('responde 401 cuando el token es inválido', async function () {
-    jwtSimulado.verifyAsync.mockRejectedValue(new Error('firma inválida'));
-    const contexto = crearContexto(ControladorPrueba.prototype.protegida, {
-      headers: { authorization: 'Bearer token.invalido.x' },
+  it('responde 401 cuando la sesión no es válida', async function () {
+    seguridadSimulada.validarSesion.mockResolvedValue(null);
+
+    await ejecutarConContexto(async function () {
+      await expect(guard.canActivate(conToken())).rejects.toThrow(
+        new UnauthorizedException('La sesión no es válida o expiró'),
+      );
+      expect(contextoDePeticion()).toEqual({});
     });
-
-    await expect(guard.canActivate(contexto)).rejects.toThrow(
-      new UnauthorizedException('La sesión no es válida o expiró'),
-    );
+    expect(seguridadSimulada.validarSesion).toHaveBeenCalledWith('token.valido.x');
   });
 
-  it('deja pasar un token válido y guarda la carga en request.usuario', async function () {
-    jwtSimulado.verifyAsync.mockResolvedValue(carga);
-    const solicitud: Partial<SolicitudAutenticada> = {
-      headers: { authorization: 'Bearer token.valido.x' },
-    };
-    const contexto = crearContexto(ControladorPrueba.prototype.protegida, solicitud);
-
-    await expect(guard.canActivate(contexto)).resolves.toBe(true);
-    expect(jwtSimulado.verifyAsync).toHaveBeenCalledWith('token.valido.x');
-    expect(solicitud.usuario).toEqual(carga);
-  });
-
-  it('responde 401 si el usuario del token está inactivo o ya no existe', async function () {
-    jwtSimulado.verifyAsync.mockResolvedValue(carga);
-    seguridadSimulada.obtenerUsuarioVigente.mockResolvedValue(null);
-
-    await expect(guard.canActivate(crearContextoConToken({}))).rejects.toThrow(
-      new UnauthorizedException('La sesión no es válida o expiró'),
-    );
-    expect(seguridadSimulada.obtenerUsuarioVigente).toHaveBeenCalledWith(1);
-  });
-
-  it('guarda en request.usuario el rol y el nombre actuales de la base', async function () {
-    jwtSimulado.verifyAsync.mockResolvedValue({ sub: 2, nombre: 'Antes', rol: 'encargada' });
-    seguridadSimulada.obtenerUsuarioVigente.mockResolvedValue({
-      sub: 2,
-      nombre: 'Después',
-      rol: 'empacador',
-    });
+  it('guarda el usuario vigente en la solicitud y su empresa en el contexto de la petición', async function () {
     const solicitud: Partial<SolicitudAutenticada> = {};
 
-    await expect(guard.canActivate(crearContextoConToken(solicitud))).resolves.toBe(true);
-    expect(solicitud.usuario).toEqual({ sub: 2, nombre: 'Después', rol: 'empacador' });
+    await ejecutarConContexto(async function () {
+      await expect(guard.canActivate(conToken(solicitud))).resolves.toBe(true);
+      expect(contextoDePeticion()).toEqual({ usuarioId: 7, empresaId: 3 });
+    });
+    expect(solicitud.usuario).toEqual(vigente);
+  });
+
+  it('ignora la empresa que envía el cliente en encabezados, consulta o cuerpo', async function () {
+    const solicitud = {
+      headers: { 'x-empresa-id': '99', empresaid: '99' },
+      query: { empresaId: '99' },
+      body: { empresaId: 99 },
+    } as unknown as Partial<SolicitudAutenticada>;
+
+    await ejecutarConContexto(async function () {
+      await expect(guard.canActivate(conToken(solicitud))).resolves.toBe(true);
+      expect(contextoDePeticion()).toEqual({ usuarioId: 7, empresaId: 3 });
+    });
+    expect(seguridadSimulada.validarSesion).toHaveBeenCalledWith('token.valido.x');
+  });
+
+  it('falla si la petición no tiene contexto, en vez de seguir sin empresa', async function () {
+    await expect(guard.canActivate(conToken())).rejects.toThrow(
+      'La petición no tiene contexto; falta el middleware de contexto.',
+    );
   });
 });

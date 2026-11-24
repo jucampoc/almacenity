@@ -122,6 +122,7 @@ describe('SeguridadService.registrarCliente', function () {
       sub: 50,
       nombre: 'Cliente nuevo',
       rol: 'cliente',
+      empresaId: 1,
     });
     expect(respuesta).toEqual({
       tokenAcceso: 'token.firmado',

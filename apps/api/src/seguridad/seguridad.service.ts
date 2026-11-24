@@ -25,6 +25,7 @@ import {
 } from '@almacenity/tipos';
 import { MENSAJE_TELEFONO_CON_CUENTA } from '@almacenity/tipos';
 import { Rol, type Usuario } from '../generated/prisma/client';
+import { EMPRESA_INICIAL_ID } from '../comun/contexto/contexto-peticion';
 import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
@@ -37,6 +38,19 @@ const COSTO_HASH = 10;
 export const MENSAJE_SOLO_DESARROLLADOR =
   'Solo un desarrollador puede crear o modificar usuarios desarrolladores';
 export const MENSAJE_ULTIMO_DESARROLLADOR = 'Debe quedar al menos un desarrollador activo';
+
+type CargaRecibida = Omit<CargaToken, 'empresaId'> & { empresaId?: unknown };
+
+export function empresaDeLaCarga(carga: CargaRecibida): number | null {
+  if (carga.empresaId === undefined) {
+    return EMPRESA_INICIAL_ID;
+  }
+  return typeof carga.empresaId === 'number' &&
+    Number.isInteger(carga.empresaId) &&
+    carga.empresaId > 0
+    ? carga.empresaId
+    : null;
+}
 
 function exigirDesarrolladorSiAplica(actor: CargaToken, ...roles: Rol[]): void {
   if (actor.rol !== Rol.desarrollador && roles.includes(Rol.desarrollador)) {
@@ -207,7 +221,12 @@ export class SeguridadService {
   }
 
   private async emitirSesion(usuario: Usuario): Promise<RespuestaInicioSesion> {
-    const carga: CargaToken = { sub: usuario.id, nombre: usuario.nombre, rol: usuario.rol };
+    const carga: CargaToken = {
+      sub: usuario.id,
+      nombre: usuario.nombre,
+      rol: usuario.rol,
+      empresaId: usuario.empresaId,
+    };
     const tokenAcceso = await this.jwt.signAsync(carga);
     return {
       tokenAcceso,
@@ -222,19 +241,28 @@ export class SeguridadService {
           sub: usuario.id,
           nombre: usuario.nombre,
           rol: usuario.rol,
+          empresaId: usuario.empresaId,
           permisos: calcularPermisosEfectivos(usuario.rol, usuario.ajustes),
         }
       : null;
   }
 
   async validarSesion(token: string): Promise<UsuarioAutenticado | null> {
-    let carga: CargaToken;
+    let carga: CargaRecibida;
     try {
-      carga = await this.jwt.verifyAsync<CargaToken>(token);
+      carga = await this.jwt.verifyAsync<CargaRecibida>(token);
     } catch {
       return null;
     }
-    return this.obtenerUsuarioVigente(carga.sub);
+    const empresaId = empresaDeLaCarga(carga);
+    if (empresaId === null || !Number.isInteger(carga.sub)) {
+      return null;
+    }
+    const vigente = await this.obtenerUsuarioVigente(carga.sub);
+    if (!vigente || vigente.empresaId !== empresaId) {
+      return null;
+    }
+    return vigente;
   }
 
   async obtenerPerfil(id: number): Promise<PerfilPropio> {

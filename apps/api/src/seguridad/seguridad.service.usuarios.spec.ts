@@ -17,8 +17,13 @@ import {
   SeguridadService,
 } from './seguridad.service';
 
-const DUENO_ACTUAL: CargaToken = { sub: 1, nombre: 'Dueño', rol: 'dueno' };
-const DESARROLLADOR_ACTUAL: CargaToken = { sub: 5, nombre: 'Desarrollador', rol: 'desarrollador' };
+const DUENO_ACTUAL: CargaToken = { sub: 1, nombre: 'Dueño', rol: 'dueno', empresaId: 1 };
+const DESARROLLADOR_ACTUAL: CargaToken = {
+  sub: 5,
+  nombre: 'Desarrollador',
+  rol: 'desarrollador',
+  empresaId: 1,
+};
 
 function crearErrorUnico(indice: string) {
   return new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {

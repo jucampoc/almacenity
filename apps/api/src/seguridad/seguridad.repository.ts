@@ -19,6 +19,7 @@ export interface UsuarioVigente {
   id: number;
   nombre: string;
   rol: Rol;
+  empresaId: number;
   ajustes: AjustePermisoUsuario[];
 }
 
@@ -66,6 +67,7 @@ export class SeguridadRepository {
         u.id,
         u.nombre,
         u.rol,
+        u.empresa_id AS "empresaId",
         COALESCE(
           json_agg(json_build_object('permiso', p.permiso, 'tipo', p.tipo))
             FILTER (WHERE p.id IS NOT NULL),

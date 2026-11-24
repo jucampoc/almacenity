@@ -45,6 +45,7 @@ export interface CargaToken {
   sub: number;
   nombre: string;
   rol: Rol;
+  empresaId: number;
 }
 
 export interface RespuestaInicioSesion {
