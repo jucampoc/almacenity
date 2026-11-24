@@ -167,7 +167,7 @@ Regla permanente para toda vista nueva o rediseñada:
 - Usa los tokens y componentes del design system existentes.
 - Comprueba cada vista en anchos representativos de celular, tableta y escritorio: que el contenido use el espacio disponible, que no aparezca desplazamiento sin contenido visible y que no haya desbordamientos. Si no se puede hacer una revisión visual, indícalo claramente y no afirmes que el diseño quedó comprobado.
 
-## 6. Modelo de datos (18 tablas)
+## 6. Modelo de datos (25 tablas)
 
 Todas las tablas llevan `creado_en` y `actualizado_en`.
 
@@ -200,6 +200,9 @@ Todas las tablas llevan `creado_en` y `actualizado_en`.
 - `cuadres_efectivo`: id, distribuidor_id (FK usuarios), recibido_por (FK usuarios), fecha, monto_esperado, monto_entregado, diferencia
 - `devoluciones`: id, pedido_detalle_id (FK), cantidad, motivo, estado [pendiente | aprobada | rechazada], monto_credito, resuelto_por (FK usuarios, opcional), fecha_resolucion, origen
 - `devolucion_fotos`: id, devolucion_id (FK), url
+- `excepciones_pago`: id, pago_id (único), factura_id, estado [abierta | cerrada], custodia [sin_verificar | banco | persona], custodio_id (FK usuarios, solo con custodia `persona`), resultado [no_recibida | registrado_por_error | devuelta], version, abierta_en, abierta_por (FK usuarios, vacío solo en la carga inicial), carga_inicial, cerrada_en, cerrada_por. Llave compuesta (pago_id, factura_id) → pagos(id, factura_id)
+- `excepciones_pago_eventos`: id, excepcion_id, tipo [abierta | recepcion_verificada | entregado_a_bodega | no_recibida | registrado_por_error | devuelta], registrado_por, entregado_por, recibido_por, custodia_resultante, custodio_resultante_id, nota, referencia, fecha_hecho, clave_idempotencia (única), origen. Inmutable
+- `reembolsos_pago`: id, pago_id (único), excepcion_id (único), evento_id (único), monto, medio_salida, entregado_por, registrado_por, fecha_devolucion, referencia, origen. Inmutable
 
 ### Reglas del modelo
 
@@ -214,9 +217,15 @@ Todas las tablas llevan `creado_en` y `actualizado_en`.
 9. Una devolución aprobada genera un movimiento de tipo `merma` y descuenta `monto_credito` del saldo. El producto no vuelve al stock vendible.
 10. El stock nunca puede quedar negativo.
 11. Las restricciones CHECK de integridad viven en la migración inicial (`apps/api/prisma/migrations`); toda migración futura que toque esas columnas debe conservarlas.
-12. `origen` [persona | bot] (principio 6) existe en `precios`, `movimientos_inventario`, `pedidos`, `pagos` y `devoluciones`, con `persona` por defecto.
+12. `origen` [persona | bot] (principio 6) existe en `precios`, `movimientos_inventario`, `pedidos`, `pagos`, `devoluciones`, `excepciones_pago_eventos` y `reembolsos_pago`, con `persona` por defecto.
 13. Todas las fechas son `timestamptz`. Las fechas "AAAA-MM-DD" que escribe el usuario se interpretan en America/Bogota.
 14. Cada ubicación pertenece a un cuarto registrado: la llave foránea `ubicaciones_cuarto_fkey` (`ON UPDATE CASCADE`, `ON DELETE RESTRICT`) hace que renombrar un cuarto renombre sus cajas y que no se pueda borrar un cuarto con cajas. Un cuarto puede existir sin cajas. La migración `20261119120000_cuartos` crea la tabla y la llena con los nombres distintos que ya existían en `ubicaciones.cuarto`. Las semillas (`semilla.ts` y `semilla-demo-inventario.ts`) registran el cuarto con `upsert` antes de crear sus ubicaciones.
+15. Excepciones de pagos de facturas anuladas (migración `20261123120000_excepciones_pago`):
+    - Una factura anulada nunca se vuelve a activar (trigger `facturas_anulacion_definitiva`).
+    - Anular una factura con pagos responde 409: esa anulación aún no está disponible, así que anular ya no abre excepciones nuevas. Las excepciones existentes vienen de la carga inicial, con esta custodia: transferencia pendiente → `sin_verificar`; transferencia confirmada → `banco`; efectivo sin cuadre → quien recibió el pago; efectivo cuadrado → quien recibió el cuadre; datos incoherentes → `sin_verificar` con nota.
+    - Una excepción, sus eventos y su reembolso nunca modifican el pago, el saldo de la factura ni el cuadre. El reembolso es siempre por el monto total del pago y puede salir por un medio distinto.
+    - El trigger `excepciones_pago_validar_factura` rechaza excepciones sobre facturas vigentes y cambios de pago o factura; `historial_pagos_inmutable` impide modificar o borrar eventos y reembolsos. Que el monto del reembolso iguale el del pago lo asegura el servicio bajo bloqueo (el pago de una factura anulada ya no cambia), sin trigger.
+    - La migración carga las excepciones de pagos de facturas que ya estaban anuladas, con `carga_inicial`; la custodia solo se deduce cuando los datos lo permiten.
 
 
 ## 7. Plan de iteraciones
@@ -283,6 +292,12 @@ Orden de desarrollo: HU-09, HU-10, HU-11, HU-12, HU-13, HU-19, HU-14, HU-15, HU-
 3. El dueño o la encargada registran el cuadre de efectivo de un distribuidor. La diferencia queda registrada en el cuadre y no crea otra deuda.
 4. Al registrar un pago, la suma de los pagos pendientes de la factura más el nuevo pago no puede superar su saldo actual.
 5. Se conservan las reglas 7 y 8 del modelo: solo los pagos confirmados (y los créditos por devoluciones aprobadas) descuentan el saldo, y el efectivo queda pendiente hasta incluirse en un cuadre.
+6. Excepciones aprobadas para pagos de facturas anuladas (permiso `pagos.resolver_anulados`, por defecto dueño y encargada):
+   - Una transferencia pendiente de una factura anulada se puede marcar "no recibida" (excepción a la regla 2). También se puede verificar como recibida en el banco y luego devolver; `pago.confirmado` no cambia.
+   - El efectivo de una factura anulada se resuelve con "entregado a la bodega" (cambia la custodia a otro usuario activo con `pagos.resolver_anulados`; no cierra), "devuelto al cliente" (reembolso) o "registrado por error; dinero no recibido" (solo mientras sigue con quien lo recibió y sin cuadre).
+   - Toda acción exige nota; la referencia es opcional; la fecha del hecho no puede ser futura (tolerancia de un minuto) ni anterior a la anulación.
+   - Se permiten resoluciones propias, guardando por separado quién recibió el pago, quién entrega o recibe el dinero y quién registra el evento.
+   - No se aplica un pago a otra factura.
 
 ## 8. Estado actual
 
@@ -330,6 +345,8 @@ Terminadas:
 
 - Ubicaciones y cuartos (api): `GET /api/inventario/cuartos` (cuartos con su número de cajas, incluidos los vacíos) y `GET /api/inventario/ubicaciones`, con `ubicaciones.gestionar` o `ubicaciones.administrar`; `POST /api/inventario/cuartos` y `PATCH /api/inventario/cuartos/:id` (`{ nombre }`), y `POST /api/inventario/ubicaciones` y `PATCH /api/inventario/ubicaciones/:id` (`{ cuartoId, caja }`, editar cambia el nombre de la caja o la mueve de cuarto), con `ubicaciones.administrar`. Los nombres se normalizan (espacios recortados y colapsados) y miden de 1 a 40 caracteres; un nombre que choca con otro sin distinguir mayúsculas responde 409 (cambiar solo las mayúsculas del mismo cuarto o caja se permite); un cuarto o ubicación inexistente responde 404. No hay eliminación de cuartos ni de cajas. La asignación (`PUT /api/inventario/productos/:id/ubicacion`, `ubicaciones.gestionar`) sigue creando la ubicación y su cuarto si no existen, y reutiliza el cuarto registrado sin distinguir mayúsculas. Crear y renombrar cuartos, crear y editar cajas y asignar comparten el bloqueo `pg_advisory_xact_lock(7302, 0)` dentro de su transacción.
 - Ubicaciones y cuartos (web): pestaña "Administrar" en `/ubicaciones`, visible solo con `ubicaciones.administrar`, para crear y renombrar cuartos y crear y editar cajas. La sección `/ubicaciones` se muestra con cualquiera de los dos permisos; sin `ubicaciones.gestionar` (dueño) no aparece el botón de asignar ubicación. La migración `20261119120000_cuartos` debe aplicarse en cada base con `npm run db:deploy`.
+
+- Excepciones de pagos anulados (api y web): migración `20261123120000_excepciones_pago`, permiso `pagos.resolver_anulados`, `GET /api/finanzas/excepciones-pago/:id` (eventos y reembolso) y `POST /api/finanzas/excepciones-pago/:id/acciones` con `versionEsperada` (409 con la versión actual) y `claveIdempotencia` (única en el evento; reintento idéntico 200, otro cuerpo 409; un rechazo no la consume). La anulación responde `excepcionesAbiertas`; el detalle de factura incluye `pagos` con su excepción. El listado global de excepciones, las bandejas `transferencias-en-revision` y `efectivo-en-revision` y el detalle de cuadres fueron retirados. Orden de bloqueos: claves de aplicación (idempotencia) → pedido → facturas → variantes → pagos → excepciones; la anulación bloquea el pedido y la factura antes de liberar la reserva. En la web, las excepciones se consultan y se resuelven desde el detalle de la factura (`/facturas/:numero`).
 
 Pendientes, en este orden: completar el acceso de solo lectura y las acciones por permiso en la web, pantalla de administración de permisos, protección de la base contra borrados masivos, HU-16 (web), HU-17, HU-18, HU-21 (clientes), HU-22 (mi perfil) y HU-23 (cambio de teléfono).
 

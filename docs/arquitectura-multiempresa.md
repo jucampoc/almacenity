@@ -57,6 +57,8 @@ Llevan `empresa_id NOT NULL`, RLS con `FORCE` y llaves foráneas compuestas haci
 
 Son 20 tablas: `clientes`, `categorias`, `cuartos`, `ubicaciones`, `productos`, `variantes`, `producto_fotos`, `precios`, `movimientos_inventario`, `pedidos`, `pedido_detalles`, `facturas`, `factura_cuotas`, `pagos`, `cuadres_efectivo`, `excepciones_pago`, `excepciones_pago_eventos`, `reembolsos_pago`, `devoluciones`, `devolucion_fotos`.
 
+Sus llaves hacia `usuarios` (autores, responsables, repartidores y la cuenta del cliente) están en la sección 4.4.
+
 Las tablas hijas (`pedido_detalles`, `factura_cuotas`, eventos, fotos) también llevan `empresa_id` en vez de derivarlo del padre con un `EXISTS` en la política. Motivo: políticas simples e indexables, y la llave compuesta hacia el padre garantiza que la copia no diverja. Alternativa descartada: políticas con subconsulta al padre, más lentas y difíciles de auditar.
 
 ### 4.2 Datos de relación entre personas y empresas
@@ -82,6 +84,7 @@ Para impedirlo, la fase 6c relaciona cada fila con un usuario de su misma empres
 - Como `id` ya es único, la clave `(empresa_id, id)` de `usuarios` no cambia qué filas son válidas: solo permite que otras tablas exijan la pareja completa.
 - `usuarios.empresa_id` no cambia después de creado el usuario, por D1a: una persona en otra empresa es otro usuario. Las llaves con `ON UPDATE RESTRICT` lo impiden mientras existan filas dependientes, y la fase 6c agrega una protección explícita para los usuarios sin ellas.
 - Las llaves de autor (`asignado_por`, `realizado_por`) **no** entran en la fase 6c: siguen simples hacia `usuarios(id)` y dependen de D6 (fase 16), porque podrían referirse a un operador de plataforma.
+- Las llaves de las tablas de negocio hacia `usuarios` se tratan en la sección 4.4 y en la fase 6d.
 - Con una sola empresa en las bases reales, todas las filas existentes cumplen las llaves nuevas, porque `empresa_id` y el usuario son siempre de la empresa 1.
 
 ### 4.3 Datos globales de plataforma
@@ -95,6 +98,52 @@ Sin `empresa_id`. El rol de aplicación solo lee lo indispensable (por ejemplo, 
 - `identidades`, solo si se elige la opción de identidad global (sección 5).
 - El catálogo de permisos sigue siendo código (`packages/tipos/src/permisos.ts`), no una tabla.
 - `_prisma_migrations`.
+
+### 4.4 Referencias a usuarios desde tablas de empresa
+
+Inventario de todas las llaves foráneas hacia `usuarios` en `apps/api/prisma/schema.prisma`. Todas salen de tablas que ya tienen `empresa_id` (fases 2a y 2b); son 27.
+
+**Criterio.** Los operadores de plataforma viven en `operadores_plataforma` (sección 4.3), no en `usuarios`. Las acciones de negocio (vender, empacar, entregar, cobrar, confirmar, custodiar, devolver) las registra siempre un usuario de la empresa. Si D6 permitiera que el soporte actuara dentro de una empresa, lo haría con un usuario de esa empresa o quedaría registrado en una columna propia hacia `operadores_plataforma`, nunca con un usuario de otra empresa. Por eso, toda llave hacia `usuarios` es local, salvo los autores de cambios de permisos: la administración de permisos puede pasar a la plataforma al separar el rol `desarrollador` (fase 16), y en ese caso su autor sería un operador.
+
+| Tabla | Columna | Obligatoria | Representa | Ámbito | Fase |
+|---|---|---|---|---|---|
+| `usuario_permisos` | `usuario_id` | sí | Usuario que recibe el ajuste | Local | 6c |
+| `usuario_permisos` | `asignado_por` | sí | Quien cambió el permiso | Puede ser operador de plataforma | 16, según D6 |
+| `usuario_permisos_historial` | `usuario_id` | sí | Usuario afectado | Local | 6c |
+| `usuario_permisos_historial` | `realizado_por` | sí | Quien hizo el cambio | Puede ser operador de plataforma | 16, según D6 |
+| `suscripciones_push` | `usuario_id` | sí | Dueño del dispositivo | Local | 6c |
+| `clientes` | `usuario_id` | no | Cuenta del cliente. Con D1a, un cliente que compra en dos empresas tiene un usuario en cada una (D3 no cambia esto) | Local | 6d |
+| `precios` | `usuario_id` | sí | Quien programó el precio | Local | 6d |
+| `movimientos_inventario` | `usuario_id` | sí | Quien registró el movimiento | Local | 6d |
+| `pedidos` | `distribuidor_id` | no | Repartidor asignado | Local | 6d |
+| `pedidos` | `empacador_id` | no | Empacador | Local | 6d |
+| `pedidos` | `creado_por` | sí | Quien creó el pedido (cliente, repartidor o encargada) | Local | 6d |
+| `pedidos` | `cancelado_por` | no | Quien canceló | Local | 6d |
+| `pedido_detalles` | `empacada_por` | no | Quien empacó la línea | Local | 6d |
+| `pagos` | `recibido_por` | sí | Quien recibió el pago | Local | 6d |
+| `pagos` | `confirmado_por` | no | Quien confirmó la transferencia, o quien recibió el efectivo | Local | 6d |
+| `cuadres_efectivo` | `distribuidor_id` | sí | Repartidor del cuadre histórico | Local | 6d |
+| `cuadres_efectivo` | `recibido_por` | sí | Quien recibió el cuadre | Local | 6d |
+| `excepciones_pago` | `custodio_id` | no | Quien tiene el dinero | Local | 6d |
+| `excepciones_pago` | `abierta_por` | no (vacío en la carga inicial) | Quien abrió la excepción | Local | 6d |
+| `excepciones_pago` | `cerrada_por` | no | Quien la cerró | Local | 6d |
+| `excepciones_pago_eventos` | `registrado_por` | no (vacío en el evento `abierta`) | Quien registró el evento | Local | 6d |
+| `excepciones_pago_eventos` | `entregado_por` | no | Quien entregó el dinero | Local | 6d |
+| `excepciones_pago_eventos` | `recibido_por` | no | Quien lo recibió | Local | 6d |
+| `excepciones_pago_eventos` | `custodio_resultante_id` | no | Custodio después del evento | Local | 6d |
+| `reembolsos_pago` | `entregado_por` | sí | Quien entregó el reembolso | Local | 6d |
+| `reembolsos_pago` | `registrado_por` | sí | Quien lo registró | Local | 6d |
+| `devoluciones` | `resuelto_por` | no | Quien aprobó o rechazó | Local | 6d |
+
+Diseño de las llaves locales (25):
+
+- Cada una pasa de `(columna) → usuarios(id)` a `(empresa_id, columna) → usuarios(empresa_id, id)`, en reemplazo de la llave simple. El destino es la clave única `(empresa_id, id)` de `usuarios`, creada en la fase 6c.
+- Conservan su acción al borrar (`RESTRICT`, salvo `suscripciones_push`, que mantiene `CASCADE`) y usan `ON UPDATE RESTRICT`.
+- En las columnas opcionales, la llave compuesta usa la coincidencia simple de PostgreSQL (`MATCH SIMPLE`): si la columna de usuario es nula, la llave no se evalúa. Por eso `abierta_por` vacío en la carga inicial y `registrado_por` vacío en el evento `abierta` siguen siendo válidos, y los CHECK actuales siguen decidiendo cuándo pueden estar vacíos.
+- Cada llave lleva un índice `(empresa_id, columna)`. Los índices simples que ya existen sobre esas columnas se conservan hasta que las fases 9 decidan qué consultas los usan.
+- Agregarlas no cambia datos: en las bases reales, toda fila y todo usuario son de la empresa 1. `ADD CONSTRAINT` valida las filas existentes, también en `excepciones_pago_eventos` y `reembolsos_pago`, sin disparar los triggers de inmutabilidad, porque no es un `UPDATE`.
+
+Las llaves de autor de permisos (2) siguen simples hacia `usuarios(id)` hasta D6: compuestas si D6 descarta que las escriba un operador, o con una columna separada hacia `operadores_plataforma` si lo admite (fase 16).
 
 ## 5. Identidad: cuentas por empresa o identidad global
 
@@ -320,6 +369,7 @@ Como el esquema y el código son los mismos (sección 3), esa modalidad podría 
 | `suscripciones_push.endpoint` | Global (un dispositivo); la fila guarda la empresa del miembro |
 | `usuarios (id)` como destino de llaves | Clave única adicional `(empresa_id, id)` (fase 6c) |
 | `usuario_permisos.usuario_id`, `usuario_permisos_historial.usuario_id`, `suscripciones_push.usuario_id` | Llaves compuestas `(empresa_id, usuario_id) → usuarios(empresa_id, id)` en reemplazo de las simples (fase 6c, sección 4.2) |
+| Las 22 llaves de tablas de negocio hacia `usuarios` (sección 4.4), incluida `clientes.usuario_id` | Llaves compuestas `(empresa_id, columna) → usuarios(empresa_id, id)` en reemplazo de las simples (fase 6d) |
 | Llaves de autor `usuario_permisos.asignado_por` y `usuario_permisos_historial.realizado_por` | Simples hacia `usuarios.id` hasta D6; compuestas `(empresa_id, …)` solo si D6 descarta que las escriba un operador de plataforma (fase 16) |
 
 Las rutas que buscan por número (`/pedidos/:numero`, `/facturas/:numero`, `/mis-pedidos/:numero`, facturar, cobro, empaque, entregas y devoluciones) buscan por empresa y número; con RLS el filtro de empresa es implícito, pero los índices únicos compuestos lo vuelven eficiente.
@@ -371,6 +421,7 @@ La suite de aislamiento no se escribe al final: aparece en cuanto existe `empres
   - fase 6: códigos de productos y variantes, nombres de categorías y cuartos, y cajas;
   - fase 7: números de pedido y factura, que empiezan en 1 en cada empresa;
   - fase 6b (opción 1 de D1): teléfono y correo repetidos en dos empresas; con la opción 2 (fase 22), la prueba es la contraria: el mismo teléfono enlaza la misma identidad.
+- **Pruebas de referencias cruzadas hacia usuarios en tablas de negocio** (fase 6d): para cada una de las 22 columnas de la sección 4.4, una fila de B que apunte a un usuario de A se rechaza; las columnas opcionales aceptan el valor nulo. En la semilla de la fase 3, las filas de negocio de B solo referencian usuarios de B.
 - **Pruebas de referencias cruzadas en las tablas de relación** (fase 6c): un permiso, una entrada de historial o una suscripción push con `empresa_id` de B y `usuario_id` de un usuario de A se rechazan, y cambiar `usuarios.empresa_id` también. En la semilla de la fase 3, las filas de relación de los usuarios de B llevan `empresa_id` de B de forma explícita; el valor por defecto las dejaría en la empresa 1.
 - **Suite de aislamiento** (`apps/api/test/aislamiento-*.e2e-spec.ts`): con un token de A, cada ruta del módulo recibe identificadores, números, códigos y búsquedas que pertenecen a B. Espera 404 o listas sin datos de B, y verifica en la base que B no cambió.
 - **Inventario de rutas**: una prueba recorre las rutas registradas en Nest y falla si una ruta nueva no tiene caso de aislamiento o una exclusión justificada (`salud`, plataforma).
@@ -390,25 +441,26 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 3 | Semilla e2e de dos empresas con valores distintos en todo campo de unicidad global (sección 12), y esqueleto de la suite de aislamiento con el inventario de rutas | 2a, 2b | `test(api): seed two companies for isolation tests` |
 | 4 | Contexto de empresa por petición y `empresaId` en el token, con `sub` igual a `usuarios.id`; el inicio de sesión sigue buscando por teléfono global; los tokens sin empresa se aceptan solo como de la bodega actual hasta su vencimiento | 2b | `feat(auth): carry company context in requests` |
 | 5 | Envoltorio de Prisma con `set_config` local, modo estricto en pruebas y medición de costo; verificación de raw y lotes | 4 | `feat(api): set company context on every database call` |
-| 6 | Únicos y llaves foráneas compuestas por empresa en las tablas de negocio, incluida `ubicaciones_cuarto_fkey`; pruebas de colisiones de códigos y nombres. Excluye teléfono, correo y las llaves de autor de permisos | 2a, 3 | `refactor(db): scope unique keys and foreign keys by company` |
+| 6 | Únicos y llaves foráneas compuestas por empresa en las tablas de negocio, incluida `ubicaciones_cuarto_fkey`; pruebas de colisiones de códigos y nombres. Excluye teléfono, correo y todas las llaves hacia `usuarios` (fases 6c, 6d y 16) | 2a, 3 | `refactor(db): scope unique keys and foreign keys by company` |
 | 6b | (Opción 1 de D1) Teléfono y correo únicos por empresa; pruebas de colisiones de credenciales. Con la opción 2, la reemplaza la fase 22 | 2b, 3, D1 | `refactor(auth): scope user credentials by company` |
 | 6c | Clave única `(empresa_id, id)` en `usuarios`; llaves compuestas `(empresa_id, usuario_id)` en `usuario_permisos`, `usuario_permisos_historial` y `suscripciones_push`, con sus índices; protección de `usuarios.empresa_id` contra cambios; pruebas de referencias cruzadas. Excluye las llaves de autor (fase 16) | 2b, 3 | `refactor(db): bind user relation rows to their company` |
+| 6d | Llaves compuestas `(empresa_id, columna) → usuarios(empresa_id, id)` en las 22 columnas de negocio de la sección 4.4, con sus índices; pruebas de referencias cruzadas | 2a, 3, 6c | `refactor(db): bind business user references to their company` |
 | 7 | Numeración de pedidos y facturas por empresa; pruebas de números repetidos entre empresas | 6 | `refactor(sales): number orders and invoices per company` |
 | 8 | Bloqueos asesores con la empresa en la clave | 5 | `refactor(api): scope advisory locks by company` |
-| 9a | Inventario: consultas y raw con empresa; casos de aislamiento | 5, 6 | `refactor(inventory): scope data access by company` |
-| 9b | Ventas, empaque, entregas y devoluciones | 5, 7 | `refactor(sales): scope data access by company` |
-| 9c | Finanzas, cobros y excepciones | 5, 7 | `refactor(finance): scope data access by company` |
+| 9a | Inventario: consultas y raw con empresa; casos de aislamiento | 5, 6, 6d | `refactor(inventory): scope data access by company` |
+| 9b | Ventas, empaque, entregas y devoluciones | 5, 6d, 7 | `refactor(sales): scope data access by company` |
+| 9c | Finanzas, cobros y excepciones | 5, 6d, 7 | `refactor(finance): scope data access by company` |
 | 9d | Reportes | 9c | `refactor(reports): scope reports by company` |
 | 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa; alta de usuarios y contraseñas según D1; los permisos y su historial se escriben con la empresa del usuario | 2b, 5, 6c, 8, D1 | `refactor(auth): scope users and permissions by company` |
 | 9f | Push, tiempo real y límites de peticiones; las suscripciones se guardan con la empresa del usuario | 4, 6c | `refactor(api): scope notifications and events by company` |
 | 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma | 5 | `chore(db): separate migration and application roles` |
-| 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9 | 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
+| 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
 | 11c | RLS con `FORCE` en las 4 tablas de relación | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con guard | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web): catálogo, configuración, registro e inicio de sesión | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa | 9, 11, 13 | `refactor(db): require explicit company id` |
 | 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado; retirar la restricción de una sola empresa | 14, D5 | `feat(platform): manage companies and their status` |
-| 16 | Acceso de soporte auditado y separación del rol `desarrollador`; llaves compuestas de `asignado_por` y `realizado_por` si D6 descarta autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
+| 16 | Acceso de soporte auditado y separación del rol `desarrollador`; llaves de `asignado_por` y `realizado_por`: compuestas si D6 descarta autores de plataforma, o con columna hacia `operadores_plataforma` si los admite | 15, D6 | `feat(platform): add audited support access` |
 | 17 | Semillas de demo por empresa | 15 | `chore(db): seed demo data per company` |
 | 18 | Planes y suscripciones (modelo y estados) | 15, D4 | `feat(billing): add plans and subscriptions` |
 | 19 | Pasarela, webhooks idempotentes y fallos de pago | 18, D4 | `feat(billing): integrate recurring payments` |
@@ -428,7 +480,7 @@ D1a está confirmada por el dueño. Ninguna otra decisión de esta tabla está a
 | D3 | ¿Puede un cliente final (tienda) comprar a varias empresas con la misma cuenta? | D1 y registro público |
 | D4 | Planes: precio, moneda, límites (usuarios, productos, fotos, pedidos), periodo de prueba y pasarela | Fases 18 y 19 |
 | D5 | Qué hace una empresa suspendida (solo lectura o bloqueo total), si su catálogo sigue público y cuántos días de gracia hay | Guard de estado, fases 15 y 20 |
-| D6 | ¿El soporte puede ver datos de una empresa o cambiar permisos? ¿Con autorización del dueño, por cuánto tiempo y cómo queda registrado? | Fase 16, rol de plataforma, llaves compuestas de `asignado_por` y `realizado_por` |
+| D6 | ¿El soporte puede ver datos de una empresa o cambiar permisos? ¿Con autorización del dueño, por cuánto tiempo y cómo queda registrado? | Fase 16, rol de plataforma, llaves de `asignado_por` y `realizado_por` (sección 4.4) |
 | D7 | Retención y formato de exportación de los datos de una empresa que cancela | Fase 21 |
 | D8 | Nombre e identificador público de la bodega actual; si será cliente de pago, empresa interna o demo | Fase 1 |
 | D9 | Responsabilidad sobre datos personales entre la plataforma y cada empresa (Ley 1581) y términos de servicio | Registro, soporte, cancelación |
