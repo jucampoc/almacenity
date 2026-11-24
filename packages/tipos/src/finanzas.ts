@@ -347,22 +347,6 @@ export interface DetalleExcepcionPago extends ExcepcionPago {
   reembolso: ReembolsoPago | null;
 }
 
-export interface FiltroExcepcionesPago {
-  estado?: EstadoExcepcionPago;
-  medio?: MedioPago;
-  custodia?: CustodiaExcepcionPago;
-  pagina?: number;
-  porPagina?: number;
-}
-
-export interface PaginaExcepcionesPago {
-  excepciones: ExcepcionPago[];
-  total: number;
-  pagina: number;
-  porPagina: number;
-  totalPaginas: number;
-}
-
 export interface SolicitudAccionExcepcionPago {
   accion: AccionExcepcionPago;
   nota: string;

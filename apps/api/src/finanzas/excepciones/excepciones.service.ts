@@ -8,9 +8,7 @@ import {
   calcularPermisosEfectivos,
   type DetalleExcepcionPago,
   type ExcepcionPago,
-  type FiltroExcepcionesPago,
   type MedioPago,
-  type PaginaExcepcionesPago,
   type PersonaExcepcion,
   type SolicitudAccionExcepcionPago,
 } from '@almacenity/tipos';
@@ -26,7 +24,6 @@ import {
 } from './excepciones.repository';
 import { accionesDisponibles, estadoDelPago } from './reglas-excepciones';
 
-export const POR_PAGINA_EXCEPCIONES = 20;
 export const TOLERANCIA_FECHA_FUTURA_MS = 60_000;
 export const MENSAJE_EXCEPCION_INEXISTENTE = 'La excepción de pago no existe';
 export const MENSAJE_VERSION_EXCEPCION =
@@ -252,27 +249,6 @@ export function validarFechaHecho(fecha: Date, abiertaEn: Date, ahora: Date): vo
 @Injectable()
 export class ExcepcionesService {
   constructor(private readonly repositorio: ExcepcionesRepository) {}
-
-  async listar(filtro: FiltroExcepcionesPago): Promise<PaginaExcepcionesPago> {
-    const pagina = filtro.pagina ?? 1;
-    const porPagina = filtro.porPagina ?? POR_PAGINA_EXCEPCIONES;
-    const [filas, total] = await this.repositorio.listar({
-      where: {
-        estado: filtro.estado,
-        custodia: filtro.custodia,
-        ...(filtro.medio ? { pago: { medio: filtro.medio } } : {}),
-      },
-      saltar: (pagina - 1) * porPagina,
-      tomar: porPagina,
-    });
-    return {
-      excepciones: filas.map(aExcepcionPago),
-      total,
-      pagina,
-      porPagina,
-      totalPaginas: Math.ceil(total / porPagina),
-    };
-  }
 
   async obtener(id: number): Promise<DetalleExcepcionPago> {
     const fila = await this.repositorio.buscarDetalle(id);

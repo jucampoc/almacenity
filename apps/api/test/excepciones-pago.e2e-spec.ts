@@ -8,7 +8,6 @@ import type {
   DetalleExcepcionPago,
   DetalleFacturaInterna,
   FacturaAnulada,
-  PaginaExcepcionesPago,
   RespuestaInicioSesion,
   RespuestaRegistrarPago,
   Rol,
@@ -386,31 +385,29 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
     });
   });
 
-  describe('listado y detalle', function () {
-    it('lista con filtros y paginación, y el detalle trae eventos, personas y acciones calculadas', async function () {
+  describe('detalle', function () {
+    it('el listado global ya no existe: responde 404 sin datos, con o sin filtros', async function () {
+      const factura = await crearFactura();
+      await cobrar(factura, 'transferencia', 7000);
+      await anularConPagos(factura);
+
+      for (const consulta of ['', '?porPagina=1', '?medio=efectivo', '?estado=cerrada']) {
+        const respuesta = await como(encargada, 'get', `${RUTA}${consulta}`).expect(404);
+        expect(respuesta.body).not.toHaveProperty('excepciones');
+      }
+      await request(app.getHttpServer()).get(RUTA).expect(404);
+    });
+
+    it('el detalle trae eventos, personas y acciones calculadas', async function () {
       const factura = await crearFactura();
       const transferencia = await cobrar(factura, 'transferencia', 7000);
-      const efectivo = await cobrar(factura, 'efectivo', 3000);
+      await cobrar(factura, 'efectivo', 3000);
       await anularConPagos(factura);
       const deTransferencia = await excepcionDe(transferencia);
 
-      const todas = (await como(encargada, 'get', `${RUTA}?porPagina=1`).expect(200))
-        .body as PaginaExcepcionesPago;
-      const soloEfectivo = (await como(encargada, 'get', `${RUTA}?medio=efectivo`).expect(200))
-        .body as PaginaExcepcionesPago;
-      const cerradas = (await como(encargada, 'get', `${RUTA}?estado=cerrada`).expect(200))
-        .body as PaginaExcepcionesPago;
       const unaDetalle = (await detalle(deTransferencia.id).expect(200))
         .body as DetalleExcepcionPago;
 
-      expect(todas).toMatchObject({ total: 2, pagina: 1, porPagina: 1, totalPaginas: 2 });
-      expect(todas.excepciones).toHaveLength(1);
-      expect(
-        soloEfectivo.excepciones.map(function (excepcion) {
-          return excepcion.pago.id;
-        }),
-      ).toEqual([efectivo]);
-      expect(cerradas.total).toBe(0);
       expect(unaDetalle).toMatchObject({
         id: deTransferencia.id,
         version: 1,
@@ -428,11 +425,9 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       expect(buscarClaves(unaDetalle, /telefono|direccion|correo|clave/i)).toEqual([]);
     });
 
-    it('responde 404 a una excepción inexistente y 400 a un id o filtro inválido', async function () {
+    it('responde 404 a una excepción inexistente y 400 a un id inválido', async function () {
       await detalle(2147483647).expect(404);
       await como(encargada, 'get', `${RUTA}/abc`).expect(400);
-      await como(encargada, 'get', `${RUTA}?estado=perdida`).expect(400);
-      await como(encargada, 'get', `${RUTA}?porPagina=51`).expect(400);
     });
   });
 
@@ -837,7 +832,6 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       const excepcion = await abierta();
 
       for (const cuenta of [dueno, encargada, desarrollador]) {
-        await como(cuenta, 'get', RUTA).expect(200);
         await detalle(excepcion.id, cuenta).expect(200);
       }
       await accion(excepcion.id, { accion: 'marcar_no_recibida' }, desarrollador).expect(201);
@@ -847,12 +841,11 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       const excepcion = await abierta();
 
       for (const cuenta of [empacador, distribuidor, cliente]) {
-        const listado = await como(cuenta, 'get', RUTA).expect(403);
-        expect((listado.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
-        await detalle(excepcion.id, cuenta).expect(403);
+        const consulta = await detalle(excepcion.id, cuenta).expect(403);
+        expect((consulta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
         await accion(excepcion.id, { accion: 'marcar_no_recibida' }, cuenta).expect(403);
       }
-      await request(app.getHttpServer()).get(RUTA).expect(401);
+      await request(app.getHttpServer()).get(`${RUTA}/${excepcion.id}`).expect(401);
       expect(await prisma.excepcionPagoEvento.count({ where: { excepcionId: excepcion.id } })).toBe(
         1,
       );
@@ -863,7 +856,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       await ajustarPermiso(encargada.id, 'pagos.resolver_anulados', 'quitado');
       await ajustarPermiso(empacador.id, 'pagos.resolver_anulados', 'concedido');
 
-      await como(encargada, 'get', RUTA).expect(403);
+      await detalle(excepcion.id, encargada).expect(403);
       await accion(excepcion.id, { accion: 'marcar_no_recibida' }, empacador).expect(201);
     });
 

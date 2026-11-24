@@ -1,12 +1,11 @@
-import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import type { DetalleExcepcionPago, PaginaExcepcionesPago } from '@almacenity/tipos';
+import type { DetalleExcepcionPago } from '@almacenity/tipos';
 import { Permiso } from '../../comun/decoradores/permiso.decorator';
 import { UsuarioActual } from '../../comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { VALIDAR_ID } from '../../comun/validacion/validar-id';
 import { AccionExcepcionPagoDto } from './dto/accion-excepcion-pago.dto';
-import { ListarExcepcionesPagoDto } from './dto/listar-excepciones-pago.dto';
 import { ExcepcionesService } from './excepciones.service';
 
 const ESTADO_EXISTENTE = 200;
@@ -15,11 +14,6 @@ const ESTADO_EXISTENTE = 200;
 @Controller('finanzas/excepciones-pago')
 export class ExcepcionesController {
   constructor(private readonly servicio: ExcepcionesService) {}
-
-  @Get()
-  listar(@Query() filtro: ListarExcepcionesPagoDto): Promise<PaginaExcepcionesPago> {
-    return this.servicio.listar(filtro);
-  }
 
   @Get(':id')
   obtener(@Param('id', VALIDAR_ID) id: number): Promise<DetalleExcepcionPago> {

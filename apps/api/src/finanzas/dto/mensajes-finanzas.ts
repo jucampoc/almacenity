@@ -22,9 +22,6 @@ export const MENSAJES_REPORTE_VENTAS = {
 };
 
 export const MENSAJES_EXCEPCION = {
-  estadoValido: 'El estado debe ser abierta o cerrada',
-  medioValido: 'El medio de pago debe ser efectivo o transferencia',
-  custodiaValida: 'La custodia debe ser sin_verificar, banco o persona',
   accionObligatoria: 'La acción es obligatoria',
   accionValida: 'La acción no es válida',
   notaObligatoria: 'La nota es obligatoria',

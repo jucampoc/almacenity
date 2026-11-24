@@ -105,12 +105,6 @@ export type EventoExistente = Prisma.ExcepcionPagoEventoGetPayload<{
   select: typeof SELECCION_EVENTO_EXISTENTE;
 }>;
 
-export interface ConsultaExcepciones {
-  where: Prisma.ExcepcionPagoWhereInput;
-  saltar: number;
-  tomar: number;
-}
-
 export interface UsuarioElegible {
   id: number;
   rol: Rol;
@@ -153,19 +147,6 @@ export interface CambioExcepcion {
 @Injectable()
 export class ExcepcionesRepository {
   constructor(private readonly prisma: PrismaService) {}
-
-  listar(consulta: ConsultaExcepciones): Promise<[FilaExcepcion[], number]> {
-    return this.prisma.$transaction([
-      this.prisma.excepcionPago.findMany({
-        where: consulta.where,
-        select: SELECCION_EXCEPCION,
-        orderBy: { id: 'asc' },
-        skip: consulta.saltar,
-        take: consulta.tomar,
-      }),
-      this.prisma.excepcionPago.count({ where: consulta.where }),
-    ]);
-  }
 
   buscarDetalle(id: number, tx: Transaccion = this.prisma): Promise<FilaDetalleExcepcion | null> {
     return tx.excepcionPago.findUnique({ where: { id }, select: SELECCION_DETALLE_EXCEPCION });
