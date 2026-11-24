@@ -257,7 +257,7 @@ describe('Migración de empresa_id en tablas de relación (e2e)', function () {
     await enTransaccionRevertida(async function (tx) {
       await sembrarTablasSinDatos(tx);
       for (const tabla of TABLAS_RELACION) {
-        await tx.$executeRawUnsafe(`ALTER TABLE "${tabla}" DROP COLUMN "empresa_id"`);
+        await tx.$executeRawUnsafe(`ALTER TABLE "${tabla}" DROP COLUMN "empresa_id" CASCADE`);
       }
       const antes = await huellas(tx);
       for (const tabla of TABLAS_RELACION) {

@@ -211,6 +211,7 @@ model Usuario {
   reembolsosRegistrados       ReembolsoPago[]           @relation("ReembolsoRegistradoPor")
   empresa                     Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@unique([empresaId, id])
   @@index([empresaId])
   @@map("usuarios")
 }
@@ -225,13 +226,14 @@ model UsuarioPermiso {
   creadoEn      DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime           @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  usuario     Usuario @relation("PermisosDelUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+  usuario     Usuario @relation("PermisosDelUsuario", fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "usuario_permisos_usuario_id_fkey")
   asignadoPor Usuario @relation("PermisosAsignados", fields: [asignadoPorId], references: [id], onDelete: Restrict)
   empresa     Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([usuarioId, permiso])
   @@index([asignadoPorId])
   @@index([empresaId])
+  @@index([empresaId, usuarioId])
   @@map("usuario_permisos")
 }
 
@@ -245,11 +247,12 @@ model SuscripcionPush {
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "suscripciones_push_usuario_id_fkey")
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([usuarioId])
   @@index([empresaId])
+  @@index([empresaId, usuarioId])
   @@map("suscripciones_push")
 }
 
@@ -264,13 +267,14 @@ model UsuarioPermisoHistorial {
   creadoEn       DateTime             @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn  DateTime             @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  usuario      Usuario @relation("HistorialPermisosDelUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+  usuario      Usuario @relation("HistorialPermisosDelUsuario", fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "usuario_permisos_historial_usuario_id_fkey")
   realizadoPor Usuario @relation("HistorialPermisosRealizados", fields: [realizadoPorId], references: [id], onDelete: Restrict)
   empresa      Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([usuarioId, fecha])
   @@index([realizadoPorId])
   @@index([empresaId])
+  @@index([empresaId, usuarioId])
   @@map("usuario_permisos_historial")
 }
 

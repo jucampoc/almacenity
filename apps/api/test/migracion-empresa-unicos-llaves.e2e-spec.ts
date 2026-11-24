@@ -340,11 +340,13 @@ describe('Migración de unicidades y llaves foráneas por empresa (e2e)', functi
     });
   });
 
-  it('no cambia las llaves hacia usuarios, que siguen simples hasta las fases 6c, 6d y 16', async function () {
+  it('no cambia las llaves de las tablas de negocio hacia usuarios, que siguen simples hasta la fase 6d', async function () {
     const [fila] = await prisma.$queryRawUnsafe<{ compuestas: number; simples: number }[]>(
       `SELECT count(*) FILTER (WHERE array_length("conkey", 1) > 1)::int AS "compuestas",
               count(*) FILTER (WHERE array_length("conkey", 1) = 1)::int AS "simples"
-       FROM pg_constraint WHERE "contype" = 'f' AND "confrelid" = 'usuarios'::regclass`,
+       FROM pg_constraint WHERE "contype" = 'f' AND "confrelid" = 'usuarios'::regclass
+         AND "conrelid"::regclass::text = ANY ($1::text[])`,
+      TABLAS_NEGOCIO,
     );
 
     expect(fila.compuestas).toBe(0);
