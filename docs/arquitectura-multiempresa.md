@@ -293,7 +293,15 @@ Separar roles limita lo que puede hacer el código de la API (no puede alterar e
 
 **Modo estricto en pruebas.** En pruebas unitarias y e2e, el envoltorio lanza un error si una operación sobre una tabla de empresa llega sin contexto. Así se detecta un olvido antes de activar RLS, en vez de ver resultados vacíos.
 
-**A verificar antes de comprometerse** (fase 5): que las extensiones de Prisma 7.10 con `@prisma/adapter-pg` intercepten también `$queryRaw`, `$executeRaw` y las transacciones por lotes, y que `set_config` quede en la misma conexión que la consulta. Si alguna no lo cumple, la alternativa es exponer en los repositorios solo un método `enEmpresa(fn)` que abra la transacción, y prohibir el uso directo de `this.prisma`.
+**Verificación de la fase 5** (Prisma 7.10 con `@prisma/adapter-pg`, sondeo sobre la base e2e con un pool de `pg` que registra cada sentencia y el proceso de PostgreSQL que la ejecuta):
+
+- La extensión `query.$allOperations` intercepta operaciones de modelos, `$queryRaw`, `$executeRaw` y `$queryRawUnsafe`, también dentro de transacciones interactivas y por lotes.
+- `$transaction([set_config, consulta])` y una transacción interactiva que empieza con `set_config` corren en una sola conexión, con `set_config` como primera sentencia después de `BEGIN` (y después de `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ` cuando se pide). El valor desaparece al terminar la transacción.
+- **Con la API pública, el gancho no sabe si la operación ya está dentro de una transacción.** El patrón habitual (envolver cada operación en su propio `[set_config, consulta]`) parte un lote de la aplicación en varias transacciones en conexiones distintas: se pierde la atomicidad del lote.
+- Prisma entrega al gancho un parámetro interno, `__internalParams.transaction`, que vale `null` fuera de transacción, `{ kind: "itx", … }` en una interactiva y `{ kind: "batch", index, … }` en un lote. Un prototipo que solo envuelve cuando vale `null`, e inicia con `set_config` las transacciones interactivas y por lotes de la aplicación, cumple los cuatro caminos en la misma conexión. Ese parámetro no está documentado y puede cambiar entre versiones de Prisma.
+- Costo medido en local (300 repeticiones, media por operación): `findFirst` 0,35 → 1,18 ms; `SELECT 1` con `$queryRaw` 0,14 → 0,47 ms; `findMany` de 20 variantes con producto 1,00 → 2,12 ms.
+
+**Decisión pendiente D11**: cómo fijar el contexto. Opciones: (a) extensión con el parámetro interno, protegida por una prueba de contrato y una versión fija de Prisma; (b) extensión con una marca propia en el contexto asíncrono para las transacciones de la aplicación, sin API interna, pero sin envolver bien una operación de `this.prisma` llamada dentro de una transacción; (c) sin extensión: los repositorios solo usan un método `enEmpresa(fn)` que abre la transacción, y se prohíbe el uso directo de `this.prisma`.
 
 ### 7.5 Lo que RLS no cubre
 
@@ -491,3 +499,4 @@ D1a está confirmada por el dueño. Ninguna otra decisión de esta tabla está a
 | D8 | Nombre e identificador público de la bodega actual; si será cliente de pago, empresa interna o demo | Fase 1 |
 | D9 | Responsabilidad sobre datos personales entre la plataforma y cada empresa (Ley 1581) y términos de servicio | Registro, soporte, cancelación |
 | D10 | ¿Se ofrece restaurar una sola empresa? ¿En qué plazo? | Procedimiento de respaldos |
+| D11 | ¿Cómo se fija el contexto de empresa en Prisma: extensión con el parámetro interno `__internalParams.transaction`, extensión con marca propia en el contexto asíncrono, o método `enEmpresa(fn)` sin extensión? (sección 7.4) | Fase 5 y, por ella, las fases 8 a 11 |
