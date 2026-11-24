@@ -156,6 +156,16 @@ Prefijo propio (por ejemplo `/api/plataforma`), autenticación de operador de pl
 
 ## 7. Contexto de empresa con RLS
 
+### 7.0 Alcance de la garantía
+
+RLS con un parámetro de sesión (`app.empresa_id`) es una **defensa en profundidad contra errores de la aplicación**, no una frontera de seguridad independiente de ella.
+
+- `app.empresa_id` es un parámetro personalizado de PostgreSQL. Cualquier sesión puede cambiarlo con `set_config` o `SET`, incluida la del rol de aplicación, y no hay privilegio que lo impida.
+- Por eso, quien ejecute SQL arbitrario con las credenciales de la aplicación puede fijar cualquier empresa y leer o modificar sus datos. Esto incluye una inyección SQL, código malicioso en una dependencia, ejecución remota en el proceso de la API, o alguien con acceso a `DATABASE_URL`.
+- Lo que sí aporta: si una consulta legítima de la aplicación olvida filtrar por empresa, si un identificador enviado por el cliente pertenece a otra empresa, o si una conexión del pool quedara sin contexto, PostgreSQL devuelve cero filas o rechaza la escritura en vez de exponer datos.
+
+El diseño no protege frente a una aplicación comprometida. Las secciones 7.7 y 7.8 detallan los controles que reducen ese riesgo y lo que queda fuera de la garantía.
+
 ### 7.1 Políticas
 
 En cada tabla de empresa:
@@ -168,25 +178,32 @@ CREATE POLICY pedidos_empresa ON pedidos
   WITH CHECK (empresa_id = NULLIF(current_setting('app.empresa_id', true), '')::int);
 ```
 
-- `current_setting(..., true)` devuelve vacío o nulo si no hay contexto. Con `NULLIF` la comparación da nulo y la consulta ve cero filas e inserta nada: falla cerrada.
-- `FORCE` aplica la política también al dueño de la tabla.
-- `WITH CHECK` impide insertar o mover filas a otra empresa.
+- `current_setting(..., true)` devuelve vacío o nulo si no hay contexto. Con `NULLIF` la comparación da nulo, y la consulta ve cero filas y no inserta nada: falla cerrada ante un contexto ausente, no ante un contexto falso.
+- `FORCE` aplica la política también al dueño de la tabla. No afecta a superusuarios ni a roles con `BYPASSRLS`.
+- `WITH CHECK` impide que una sentencia de la aplicación inserte o mueva filas a una empresa distinta de la del contexto.
 
 ### 7.2 Roles de base
 
 | Rol | Uso | Propiedades |
 |---|---|---|
-| `almacenity_migraciones` | `prisma migrate deploy` y migraciones de datos | Dueño de las tablas; `BYPASSRLS` para poder migrar datos de todas las empresas |
-| `almacenity_app` | La API | Sin `BYPASSRLS`, no superusuario, no dueño; solo `SELECT/INSERT/UPDATE/DELETE` y uso de secuencias |
-| `almacenity_plataforma` | Módulo de plataforma y tareas de suscripción | Acceso a tablas de plataforma; acceso a datos de empresa solo si se decide (D6), y siempre auditado |
+| `almacenity_migraciones` | `prisma migrate deploy` y migraciones de datos | Dueño de las tablas; `BYPASSRLS`. Sus credenciales solo existen en el proceso de despliegue, nunca en el entorno de la API en ejecución |
+| `almacenity_app` | La API | Sin `BYPASSRLS`, no superusuario, no dueño, sin `CREATE` en el esquema ni DDL; solo `SELECT/INSERT/UPDATE/DELETE` sobre las tablas que usa y `USAGE` sobre sus secuencias; sin acceso a tablas de plataforma salvo las filas y columnas que necesita (por ejemplo, su empresa) |
+| `almacenity_plataforma` | Módulo de plataforma y tareas de suscripción | Acceso a tablas de plataforma; acceso a datos de empresa solo si se decide (D6), y siempre auditado. Credenciales separadas de las de la API de empresas |
 
-Hoy `DATABASE_URL` usa el superusuario de la imagen: con él ninguna política tendría efecto. El cambio de rol afecta `docker-compose.yml`, el CI, `scripts/pruebas-e2e.mjs` y `prisma.config.ts` (las migraciones necesitan su propia URL).
+Hoy `DATABASE_URL` usa el superusuario de la imagen: con él ninguna política tendría efecto. El cambio de rol afecta `docker-compose.yml`, el CI, `scripts/pruebas-e2e.mjs` y `prisma.config.ts`, porque las migraciones necesitan su propia URL.
+
+Separar roles limita lo que puede hacer el código de la API (no puede alterar el esquema, desactivar RLS ni saltarse las políticas sin cambiar el parámetro), pero no impide el cambio de `app.empresa_id` descrito en 7.0.
 
 ### 7.3 Cómo se fija y se limpia el contexto
 
-- Al inicio de cada petición autenticada o pública ya resuelta, la empresa se guarda en un contexto asíncrono (`AsyncLocalStorage`) junto al usuario.
-- Toda consulta a tablas de empresa corre dentro de una transacción cuya primera sentencia es `SELECT set_config('app.empresa_id', $1, true)`.
-- El tercer argumento `true` hace el valor local a la transacción: PostgreSQL lo descarta en `COMMIT` o `ROLLBACK`, y la conexión vuelve al pool sin contexto.
+- La empresa del contexto la determina siempre el servidor:
+  - en rutas privadas, a partir del token firmado por la API y revalidada en cada petición contra el usuario o la membresía en la base (usuario activo, pertenece a esa empresa, empresa con acceso permitido);
+  - en rutas públicas, a partir del host o la ruta, buscados en `empresas`.
+
+  Nunca se toma de cabeceras, cuerpo ni parámetros enviados por el cliente.
+- La empresa resuelta se guarda en un contexto asíncrono (`AsyncLocalStorage`) junto al usuario.
+- Toda consulta a tablas de empresa corre dentro de una transacción cuya primera sentencia es `SELECT set_config('app.empresa_id', $1, true)`, con el valor como parámetro y no concatenado.
+- El tercer argumento `true` hace el valor local a la transacción: PostgreSQL lo descarta en `COMMIT` o `ROLLBACK` y la conexión vuelve al pool sin contexto.
 - Nunca se usa `SET` de sesión. Una conexión reutilizada sin `set_config` ve cero filas, por la política de 7.1.
 
 ### 7.4 Prisma y las transacciones existentes
@@ -199,7 +216,7 @@ Hoy `DATABASE_URL` usa el superusuario de la imagen: con él ninguna política t
 
 **Transacciones anidadas.** Prisma no anida transacciones interactivas. El patrón actual pasa `tx` hacia abajo (`ReservasService`, `MovimientosService.aplicarMovimientos`, repositorios con `tx: Transaccion = this.prisma`), y el contexto ya está fijado en ese `tx`. El riesgo son los 18 métodos con valor por defecto `this.prisma`: si alguno se llama dentro de una transacción sin recibir `tx`, corre en otra conexión. Con el envoltorio sigue aislado por empresa, pero queda fuera de la transacción y de sus bloqueos. Hay que revisarlos uno por uno en la fase de cada módulo.
 
-**Consultas raw.** RLS se aplica en el servidor, así que cubre `$queryRaw`, `$executeRaw` y `SELECT … FOR UPDATE` sin cambios en el SQL. Una fila de otra empresa simplemente no aparece y no se bloquea. Aun así, cada consulta agrega `empresa_id` explícito en sus filtros y uniones para usar los índices `(empresa_id, …)`.
+**Consultas raw.** RLS se aplica en el servidor, así que cubre `$queryRaw`, `$executeRaw` y `SELECT … FOR UPDATE` legítimos sin cambios en el SQL. Una fila de otra empresa no aparece y no se bloquea. Esto vale mientras la consulta no cambie `app.empresa_id` ni sea construida con texto del cliente (7.7). Cada consulta agrega además `empresa_id` explícito en filtros y uniones para usar los índices `(empresa_id, …)`.
 
 **Modo estricto en pruebas.** En pruebas unitarias y e2e, el envoltorio lanza un error si una operación sobre una tabla de empresa llega sin contexto. Así se detecta un olvido antes de activar RLS, en vez de ver resultados vacíos.
 
@@ -209,16 +226,60 @@ Hoy `DATABASE_URL` usa el superusuario de la imagen: con él ninguna política t
 
 | Elemento | Medida |
 |---|---|
-| Llaves foráneas | Compuestas `(empresa_id, id)` hacia el padre |
+| SQL arbitrario con credenciales de la aplicación | Fuera de la garantía (7.0 y 7.8); se reduce con los controles de 7.7 |
+| Llaves foráneas | Las comprobaciones de llave foránea no pasan por RLS; se usan llaves compuestas `(empresa_id, id)` hacia el padre |
 | Bloqueos asesores | Clave con la empresa: `hashtextextended('facturas.numero:' || empresa, 0)` y equivalentes; `'usuarios.roles_activos'` pasa a ser por empresa (último dueño activo de esa empresa) |
-| Triggers | Corren con el rol y el contexto de la sentencia que los dispara; `excepciones_pago_validar_factura` debe comparar también la empresa |
+| Triggers y funciones | Corren con el rol y el contexto de la sentencia que los dispara; `excepciones_pago_validar_factura` debe comparar también la empresa. Toda función `SECURITY DEFINER` futura fija `search_path` y valida la empresa por sí misma |
 | Archivos | Prefijo por empresa y acceso con guard (sección 9) |
 | `Subject` de tiempo real | Filtro por empresa en memoria |
 | Límites de peticiones | `trackerPorIpYTelefono` incluye la empresa |
+| Respaldos y réplicas | Contienen todas las empresas; su acceso se controla fuera de la base |
 
 ### 7.6 Costo
 
 Cada consulta suelta pasa de un viaje a la base a una transacción corta (`BEGIN`, `set_config`, consulta, `COMMIT`). Con el volumen esperado (decenas de pedidos al día por empresa) es aceptable, pero se mide en la fase 5 antes de seguir.
+
+### 7.7 Amenazas y controles
+
+| Amenaza | Control |
+|---|---|
+| Consulta legítima que olvida filtrar por empresa | RLS con `FORCE` (7.1), modo estricto en pruebas (7.4) y suite de aislamiento (sección 12) |
+| Cliente que envía el identificador, número o código de otra empresa | Contexto derivado del servidor (7.3); RLS oculta la fila; llaves foráneas compuestas impiden enlazarla |
+| Cliente que intenta elegir la empresa (cabecera, cuerpo, parámetro) | La empresa nunca se lee de la petición: sale del token revalidado o de la empresa resuelta por la URL, y ambos deben coincidir (sección 6.2) |
+| Token válido de un usuario desactivado o que ya no pertenece a la empresa | Revalidación de usuario, membresía y estado de la empresa en cada petición, como hoy hace el guard con usuario y permisos |
+| Contexto que sobrevive en una conexión reutilizada del pool | Solo `set_config(..., true)` local a la transacción; prohibido `SET` de sesión; pruebas con pool de una conexión (abajo) |
+| Inyección SQL | Solo `$queryRaw` y `$executeRaw` con plantillas parametrizadas; prohibidos `$queryRawUnsafe` y `$executeRawUnsafe`; `set_config` siempre con el valor como parámetro. Una comprobación en CI (regla de lint o búsqueda) falla si aparecen las variantes `Unsafe`, o `set_config`/`SET app.` fuera del envoltorio |
+| SQL raw nuevo o modificado sin revisión | Inventario de las consultas raw actuales (unas 43). Cada una se revisa en la fase de su módulo con una lista: parametrizada, `empresa_id` explícito, ejecutada con el `tx` correcto y sin tocar `app.empresa_id`. Toda consulta raw nueva pasa la misma revisión en el PR |
+| Privilegios excesivos del rol de aplicación | Mínimo privilegio (7.2): sin DDL, sin ser dueño, sin `BYPASSRLS`, solo las tablas y secuencias necesarias |
+| Uso de credenciales de migración por la API | Rol de migraciones separado; sus credenciales solo en el despliegue y nunca en el entorno de ejecución de la API |
+| Acceso de soporte o plataforma a datos de una empresa | Rol y credenciales separados; acceso temporal y registrado según D6 (sección 10) |
+| Falta de trazabilidad ante un incidente | Auditoría: cada petición registra empresa, usuario y ruta; los rechazos de `WITH CHECK` y los 404 por recursos de otra empresa se registran como eventos de seguridad; los accesos de plataforma y soporte quedan en `accesos_soporte`; los registros no incluyen secretos ni datos personales innecesarios |
+
+Pruebas de aislamiento específicas de RLS (además de las de la sección 12):
+
+- **Conexiones reutilizadas:** con un pool de una sola conexión, una petición de la empresa A seguida de una de B (y al revés) ve solo los datos de cada una. Lo mismo después de una transacción que termina en error o `ROLLBACK`, para comprobar que el contexto no sobrevive.
+- **Conexión sin contexto:** con `almacenity_app` y sin `set_config`, cada tabla de empresa devuelve cero filas y rechaza inserciones.
+- **Concurrencia:** peticiones simultáneas de A y B con un pool pequeño no mezclan resultados.
+- **Escrituras cruzadas:** con contexto de A, insertar o actualizar con `empresa_id` de B falla por `WITH CHECK`, y referenciar un `id` de B falla por la llave compuesta.
+- **Rol efectivo:** la API en pruebas se conecta como `almacenity_app` y una prueba verifica que ese rol no es superusuario, no tiene `BYPASSRLS` y no es dueño de las tablas.
+
+### 7.8 Fuera de la garantía y alternativa más fuerte
+
+Este diseño **no garantiza** aislamiento frente a:
+
+- inyección SQL o ejecución de código en el proceso de la API;
+- dependencias comprometidas que corren dentro de la API;
+- robo de las credenciales de la aplicación (`DATABASE_URL`), de las de migración o de plataforma;
+- personas con acceso administrativo al servidor, a la base, a sus respaldos o a sus réplicas.
+
+En todos esos casos, quien controle la sesión del rol de aplicación puede fijar cualquier `app.empresa_id`. La protección frente a ellos depende de los controles de 7.7 (reducir la probabilidad), de la gestión de secretos y de la operación de la infraestructura. RLS no la aporta.
+
+Si un cliente exige que un fallo o compromiso de la aplicación no pueda exponer sus datos a otras empresas, la alternativa es **una base de datos y credenciales propias por empresa, servidas por una instancia de la aplicación dedicada a esa empresa**. Solo así el proceso que atiende a una empresa no tiene credenciales para leer a otra.
+
+- Una base separada por empresa compartiendo un mismo proceso de API no basta: ese proceso guardaría las credenciales de todas las bases.
+- Asignar un rol de base por empresa con `SET ROLE` desde un proceso compartido tampoco basta: el proceso necesitaría permiso para asumir todos esos roles.
+
+Como el esquema y el código son los mismos (sección 3), esa modalidad podría ofrecerse más adelante a clientes concretos, con el costo operativo descrito en la alternativa B.
 
 ## 8. Claves únicas, numeración y llaves foráneas
 
