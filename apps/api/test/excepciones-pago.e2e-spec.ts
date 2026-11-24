@@ -15,6 +15,11 @@ import type {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { PrismaService } from './../src/prisma/prisma.service';
+import {
+  EMPRESA_INICIAL_ID,
+  ejecutarConContexto,
+  fijarSesionEnContexto,
+} from './../src/comun/contexto/contexto-peticion';
 import { FacturasRepository } from './../src/ventas/facturas/facturas.repository';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 import { cargarExcepcionesHistoricas, limpiarExcepciones } from './excepciones-prueba';
@@ -161,18 +166,21 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
   async function anularConPagos(factura: Creada, cuenta: Cuenta = encargada) {
     const repositorio = app.get(FacturasRepository, { strict: false });
     const fecha = new Date();
-    await prisma.$transaction(async function (tx) {
-      await tx.pedido.update({
-        where: { id: factura.pedidoId },
-        data: {
-          estado: 'cancelado',
-          motivoCancelacion: 'Cliente desistió',
-          canceladoPorId: cuenta.id,
-          fechaCancelacion: fecha,
-        },
+    await ejecutarConContexto(function () {
+      fijarSesionEnContexto(cuenta.id, EMPRESA_INICIAL_ID);
+      return prisma.$transaction(async function (tx) {
+        await tx.pedido.update({
+          where: { id: factura.pedidoId },
+          data: {
+            estado: 'cancelado',
+            motivoCancelacion: 'Cliente desistió',
+            canceladoPorId: cuenta.id,
+            fechaCancelacion: fecha,
+          },
+        });
+        await tx.factura.update({ where: { id: factura.id }, data: { estado: 'anulada' } });
+        await repositorio.abrirExcepciones(tx, factura.id, cuenta.id, fecha);
       });
-      await tx.factura.update({ where: { id: factura.id }, data: { estado: 'anulada' } });
-      await repositorio.abrirExcepciones(tx, factura.id, cuenta.id, fecha);
     });
     return prisma.excepcionPago.count({ where: { facturaId: factura.id, estado: 'abierta' } });
   }

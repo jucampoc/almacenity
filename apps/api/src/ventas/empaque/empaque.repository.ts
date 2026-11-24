@@ -61,7 +61,10 @@ export class EmpaqueRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   listarPorEmpacar(consulta: ConsultaPedidosPorEmpacar): Promise<[FilaPedidoPorEmpacar[], number]> {
-    const where: Prisma.PedidoWhereInput = { estado: EstadoPedido.facturado };
+    const where: Prisma.PedidoWhereInput = {
+      empresaId: empresaExigida(),
+      estado: EstadoPedido.facturado,
+    };
     return this.prisma.enEmpresaPorLotes(function (cliente) {
       return [
         cliente.pedido.findMany({
@@ -88,7 +91,10 @@ export class EmpaqueRepository {
   }
 
   buscarPorEmpacar(tx: Transaccion, id: number): Promise<FilaPedidoPorEmpacar> {
-    return tx.pedido.findUniqueOrThrow({ where: { id }, select: SELECCION_POR_EMPACAR });
+    return tx.pedido.findUniqueOrThrow({
+      where: { id, empresaId: empresaExigida() },
+      select: SELECCION_POR_EMPACAR,
+    });
   }
 
   async marcarLinea(
@@ -98,7 +104,7 @@ export class EmpaqueRepository {
     cambio: { empacada: boolean; empacadaPorId: number | null; fechaEmpacada: Date | null },
   ): Promise<boolean> {
     const resultado = await tx.pedidoDetalle.updateMany({
-      where: { pedidoId, varianteId },
+      where: { empresaId: empresaExigida(), pedidoId, varianteId },
       data: cambio,
     });
     return resultado.count > 0;
@@ -106,7 +112,7 @@ export class EmpaqueRepository {
 
   listarLineasPendientes(tx: Transaccion, pedidoId: number): Promise<LineaPendiente[]> {
     return tx.pedidoDetalle.findMany({
-      where: { pedidoId, empacada: false },
+      where: { empresaId: empresaExigida(), pedidoId, empacada: false },
       orderBy: { id: 'asc' },
       select: {
         varianteId: true,
@@ -118,7 +124,10 @@ export class EmpaqueRepository {
   }
 
   buscarEmpaque(tx: Transaccion, id: number): Promise<FilaEmpaque> {
-    return tx.pedido.findUniqueOrThrow({ where: { id }, select: SELECCION_EMPAQUE });
+    return tx.pedido.findUniqueOrThrow({
+      where: { id, empresaId: empresaExigida() },
+      select: SELECCION_EMPAQUE,
+    });
   }
 
   marcarEmpacado(
@@ -128,7 +137,7 @@ export class EmpaqueRepository {
     fecha: Date,
   ): Promise<FilaEmpaque> {
     return tx.pedido.update({
-      where: { id },
+      where: { id, empresaId: empresaExigida() },
       data: { estado: EstadoPedido.empacado, empacadorId, fechaEmpaque: fecha },
       select: SELECCION_EMPAQUE,
     });

@@ -131,7 +131,10 @@ export class DevolucionesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   listar(consulta: ConsultaDevoluciones): Promise<[FilaDevolucion[], number]> {
-    const where: Prisma.DevolucionWhereInput = { estado: consulta.estado };
+    const where: Prisma.DevolucionWhereInput = {
+      empresaId: empresaExigida(),
+      estado: consulta.estado,
+    };
     return this.prisma.enEmpresaPorLotes(function (cliente) {
       return [
         cliente.devolucion.findMany({
@@ -148,7 +151,10 @@ export class DevolucionesRepository {
 
   buscar(id: number, tx?: Transaccion): Promise<FilaDetalleDevolucion | null> {
     return this.prisma.conTransaccion(tx, async function (cliente) {
-      return cliente.devolucion.findUnique({ where: { id }, select: SELECCION_DETALLE });
+      return cliente.devolucion.findUnique({
+        where: { id, empresaId: empresaExigida() },
+        select: SELECCION_DETALLE,
+      });
     });
   }
 
@@ -156,6 +162,7 @@ export class DevolucionesRepository {
     consulta: ConsultaPedidosEntregados,
   ): Promise<[FilaOpcionPedido[], number]> {
     const texto = consulta.texto;
+    const empresaId = empresaExigida();
     const [filas, conteo] = await this.prisma.enEmpresaPorLotes(function (cliente) {
       return [
         cliente.$queryRaw<FilaOpcionPedido[]>`
@@ -165,16 +172,18 @@ export class DevolucionesRepository {
           c.id AS "clienteId",
           c.nombre AS "clienteNombre"
         FROM pedidos p
-        JOIN clientes c ON c.id = p.cliente_id
-        WHERE p.estado = 'entregado'
+        JOIN clientes c ON c.empresa_id = p.empresa_id AND c.id = p.cliente_id
+        WHERE p.empresa_id = ${empresaId}
+          AND p.estado = 'entregado'
           AND (${texto}::text IS NULL OR strpos(lower(c.nombre), lower(${texto}::text)) > 0)
         ORDER BY p.fecha_entrega DESC NULLS LAST, p.numero DESC
         LIMIT ${consulta.tomar} OFFSET ${consulta.saltar}`,
         cliente.$queryRaw<{ total: number }[]>`
         SELECT count(*)::int AS total
         FROM pedidos p
-        JOIN clientes c ON c.id = p.cliente_id
-        WHERE p.estado = 'entregado'
+        JOIN clientes c ON c.empresa_id = p.empresa_id AND c.id = p.cliente_id
+        WHERE p.empresa_id = ${empresaId}
+          AND p.estado = 'entregado'
           AND (${texto}::text IS NULL OR strpos(lower(c.nombre), lower(${texto}::text)) > 0)`,
       ];
     });
@@ -198,6 +207,7 @@ export class DevolucionesRepository {
       return tx.devolucion.groupBy({
         by: ['pedidoDetalleId'],
         where: {
+          empresaId: empresaExigida(),
           pedidoDetalleId: { in: pedidoDetalleIds },
           estado: { in: ['pendiente', 'aprobada'] },
         },
@@ -217,14 +227,18 @@ export class DevolucionesRepository {
     pedidoDetalleId: number,
   ): Promise<{ id: number; cantidad: number } | null> {
     return tx.pedidoDetalle.findFirst({
-      where: { id: pedidoDetalleId, pedidoId },
+      where: { id: pedidoDetalleId, pedidoId, empresaId: empresaExigida() },
       select: { id: true, cantidad: true },
     });
   }
 
   async sumarComprometido(tx: Transaccion, pedidoDetalleId: number): Promise<number> {
     const resultado = await tx.devolucion.aggregate({
-      where: { pedidoDetalleId, estado: { in: ['pendiente', 'aprobada'] } },
+      where: {
+        empresaId: empresaExigida(),
+        pedidoDetalleId,
+        estado: { in: ['pendiente', 'aprobada'] },
+      },
       _sum: { cantidad: true },
     });
     return resultado._sum.cantidad ?? 0;
@@ -234,7 +248,10 @@ export class DevolucionesRepository {
     tx: Transaccion,
     datos: { pedidoDetalleId: number; cantidad: number; motivo: string },
   ): Promise<number> {
-    const creada = await tx.devolucion.create({ data: datos, select: { id: true } });
+    const creada = await tx.devolucion.create({
+      data: { ...datos, empresaId: empresaExigida() },
+      select: { id: true },
+    });
     return creada.id;
   }
 
@@ -243,7 +260,7 @@ export class DevolucionesRepository {
   ): Promise<{ estado: EstadoDevolucion; fotos: number; numeroPedido: number } | null> {
     const fila = await this.prisma.enEmpresa(function (tx) {
       return tx.devolucion.findUnique({
-        where: { id },
+        where: { id, empresaId: empresaExigida() },
         select: {
           estado: true,
           _count: { select: { fotos: true } },
@@ -261,7 +278,7 @@ export class DevolucionesRepository {
   }
 
   contarFotos(tx: Transaccion, devolucionId: number): Promise<number> {
-    return tx.devolucionFoto.count({ where: { devolucionId } });
+    return tx.devolucionFoto.count({ where: { empresaId: empresaExigida(), devolucionId } });
   }
 
   buscarFoto(
@@ -270,22 +287,22 @@ export class DevolucionesRepository {
     fotoId: number,
   ): Promise<{ id: number; url: string } | null> {
     return tx.devolucionFoto.findFirst({
-      where: { id: fotoId, devolucionId },
+      where: { id: fotoId, devolucionId, empresaId: empresaExigida() },
       select: { id: true, url: true },
     });
   }
 
   async eliminarFoto(tx: Transaccion, fotoId: number): Promise<void> {
-    await tx.devolucionFoto.delete({ where: { id: fotoId } });
+    await tx.devolucionFoto.delete({ where: { id: fotoId, empresaId: empresaExigida() } });
   }
 
   async crearFoto(tx: Transaccion, devolucionId: number, url: string): Promise<void> {
-    await tx.devolucionFoto.create({ data: { devolucionId, url } });
+    await tx.devolucionFoto.create({ data: { empresaId: empresaExigida(), devolucionId, url } });
   }
 
   async buscarNumeroPedido(tx: Transaccion, id: number): Promise<number | null> {
     const fila = await tx.devolucion.findUnique({
-      where: { id },
+      where: { id, empresaId: empresaExigida() },
       select: { pedidoDetalle: { select: { pedido: { select: { numero: true } } } } },
     });
     return fila ? fila.pedidoDetalle.pedido.numero : null;
@@ -301,8 +318,8 @@ export class DevolucionesRepository {
         pd.variante_id AS "varianteId",
         pd.pedido_id AS "pedidoId"
       FROM devoluciones d
-      JOIN pedido_detalles pd ON pd.id = d.pedido_detalle_id
-      WHERE d.id = ${id}
+      JOIN pedido_detalles pd ON pd.empresa_id = d.empresa_id AND pd.id = d.pedido_detalle_id
+      WHERE d.empresa_id = ${empresaExigida()} AND d.id = ${id}
       FOR UPDATE OF d`;
     return filas[0] ?? null;
   }
@@ -311,7 +328,7 @@ export class DevolucionesRepository {
     const filas = await tx.$queryRaw<FacturaBloqueada[]>`
       SELECT id, estado, saldo
       FROM facturas
-      WHERE pedido_id = ${pedidoId}
+      WHERE empresa_id = ${empresaExigida()} AND pedido_id = ${pedidoId}
       FOR UPDATE`;
     return filas[0] ?? null;
   }
@@ -322,10 +339,13 @@ export class DevolucionesRepository {
     saldo: Prisma.Decimal,
     estado: EstadoFactura,
   ): Promise<void> {
-    await tx.factura.update({ where: { id: facturaId }, data: { saldo, estado } });
+    await tx.factura.update({
+      where: { id: facturaId, empresaId: empresaExigida() },
+      data: { saldo, estado },
+    });
   }
 
   async resolver(tx: Transaccion, id: number, datos: DatosResolucion): Promise<void> {
-    await tx.devolucion.update({ where: { id }, data: datos });
+    await tx.devolucion.update({ where: { id, empresaId: empresaExigida() }, data: datos });
   }
 }

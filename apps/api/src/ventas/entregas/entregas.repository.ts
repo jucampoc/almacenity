@@ -7,6 +7,7 @@ import {
 } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
+import { empresaExigida } from '../../comun/contexto/contexto-peticion';
 
 const SELECCION_ENTREGA = {
   numero: true,
@@ -59,7 +60,7 @@ export class EntregasRepository {
   listarDisponibles(): Promise<FilaEntrega[]> {
     return this.prisma.enEmpresa(function (tx) {
       return tx.pedido.findMany({
-        where: { estado: EstadoPedido.empacado, distribuidorId: null },
+        where: { empresaId: empresaExigida(), estado: EstadoPedido.empacado, distribuidorId: null },
         select: SELECCION_ENTREGA,
         orderBy: ORDEN_ENTREGAS,
       });
@@ -71,7 +72,7 @@ export class EntregasRepository {
     id: number,
   ): Promise<{ estado: EstadoPedido; distribuidorId: number | null }> {
     return tx.pedido.findUniqueOrThrow({
-      where: { id },
+      where: { id, empresaId: empresaExigida() },
       select: { estado: true, distribuidorId: true },
     });
   }
@@ -81,7 +82,7 @@ export class EntregasRepository {
     id: number,
   ): Promise<(CandidatoRepartidor & { activo: boolean }) | null> {
     return tx.usuario.findUnique({
-      where: { id },
+      where: { id, empresaId: empresaExigida() },
       select: {
         id: true,
         nombre: true,
@@ -93,15 +94,24 @@ export class EntregasRepository {
   }
 
   buscarDespacho(tx: Transaccion, id: number): Promise<FilaDespacho> {
-    return tx.pedido.findUniqueOrThrow({ where: { id }, select: SELECCION_DESPACHO });
+    return tx.pedido.findUniqueOrThrow({
+      where: { id, empresaId: empresaExigida() },
+      select: SELECCION_DESPACHO,
+    });
   }
 
   async asignar(tx: Transaccion, id: number, distribuidorId: number | null): Promise<void> {
-    await tx.pedido.update({ where: { id }, data: { distribuidorId } });
+    await tx.pedido.update({
+      where: { id, empresaId: empresaExigida() },
+      data: { distribuidorId },
+    });
   }
 
   async iniciarReparto(tx: Transaccion, id: number): Promise<void> {
-    await tx.pedido.update({ where: { id }, data: { estado: EstadoPedido.en_reparto } });
+    await tx.pedido.update({
+      where: { id, empresaId: empresaExigida() },
+      data: { estado: EstadoPedido.en_reparto },
+    });
   }
 
   buscarLineasEntrega(
@@ -109,7 +119,7 @@ export class EntregasRepository {
     pedidoId: number,
   ): Promise<{ varianteId: number; cantidad: number; costoUnitario: Prisma.Decimal }[]> {
     return tx.pedidoDetalle.findMany({
-      where: { pedidoId },
+      where: { empresaId: empresaExigida(), pedidoId },
       select: { varianteId: true, cantidad: true, costoUnitario: true },
       orderBy: { id: 'asc' },
     });
@@ -117,19 +127,23 @@ export class EntregasRepository {
 
   async marcarEntregado(tx: Transaccion, id: number, fecha: Date): Promise<void> {
     await tx.pedido.update({
-      where: { id },
+      where: { id, empresaId: empresaExigida() },
       data: { estado: EstadoPedido.entregado, fechaEntrega: fecha },
     });
   }
 
   buscarEntrega(tx: Transaccion, id: number): Promise<FilaEntrega> {
-    return tx.pedido.findUniqueOrThrow({ where: { id }, select: SELECCION_ENTREGA });
+    return tx.pedido.findUniqueOrThrow({
+      where: { id, empresaId: empresaExigida() },
+      select: SELECCION_ENTREGA,
+    });
   }
 
   listarAsignadas(distribuidorId: number): Promise<FilaEntrega[]> {
     return this.prisma.enEmpresa(function (tx) {
       return tx.pedido.findMany({
         where: {
+          empresaId: empresaExigida(),
           distribuidorId,
           estado: { in: [EstadoPedido.empacado, EstadoPedido.en_reparto] },
         },
@@ -143,6 +157,7 @@ export class EntregasRepository {
     return this.prisma.enEmpresa(function (tx) {
       return tx.pedido.findMany({
         where: {
+          empresaId: empresaExigida(),
           distribuidorId: { not: null },
           estado: { in: [EstadoPedido.empacado, EstadoPedido.en_reparto] },
         },
@@ -155,7 +170,7 @@ export class EntregasRepository {
   listarCandidatosRepartidor(): Promise<CandidatoRepartidor[]> {
     return this.prisma.enEmpresa(function (tx) {
       return tx.usuario.findMany({
-        where: { activo: true },
+        where: { empresaId: empresaExigida(), activo: true },
         select: {
           id: true,
           nombre: true,

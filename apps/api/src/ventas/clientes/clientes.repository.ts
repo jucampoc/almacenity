@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, type Rol } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
+import { empresaExigida } from '../../comun/contexto/contexto-peticion';
 
 const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
 
@@ -35,11 +36,13 @@ export class ClientesRepository {
   }
 
   listarActivos(consulta: ConsultaClientes): Promise<ClienteSeleccionado[]> {
+    const empresaId = empresaExigida();
     return this.prisma.enEmpresa(function (tx) {
       return tx.$queryRaw<ClienteSeleccionado[]>`
       SELECT c.id, c.nombre, c.telefono, c.direccion, c.usuario_id AS "usuarioId"
       FROM clientes c
-      WHERE c.activo
+      WHERE c.empresa_id = ${empresaId}
+        AND c.activo
         AND (
           ${consulta.texto}::text IS NULL
           OR strpos(lower(c.nombre), lower(${consulta.texto}::text)) > 0
@@ -53,12 +56,15 @@ export class ClientesRepository {
 
   buscarActivoPorId(id: number, tx?: Transaccion): Promise<ClienteSeleccionado | null> {
     return this.prisma.conTransaccion(tx, async function (cliente) {
-      return cliente.cliente.findFirst({ where: { id, activo: true }, select: SELECCION_CLIENTE });
+      return cliente.cliente.findFirst({
+        where: { id, empresaId: empresaExigida(), activo: true },
+        select: SELECCION_CLIENTE,
+      });
     });
   }
 
   async bloquearTelefono(tx: Transaccion, digitos: string): Promise<void> {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cliente-telefono:${digitos}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cliente-telefono:${digitos}`}::text, ${empresaExigida()}::bigint))`;
   }
 
   async buscarActivoPorTelefono(
@@ -68,7 +74,9 @@ export class ClientesRepository {
     const filas = await tx.$queryRaw<ClienteSeleccionado[]>`
       SELECT c.id, c.nombre, c.telefono, c.direccion, c.usuario_id AS "usuarioId"
       FROM clientes c
-      WHERE c.activo AND regexp_replace(c.telefono, '[^0-9]', '', 'g') = ${digitos}
+      WHERE c.empresa_id = ${empresaExigida()}
+        AND c.activo
+        AND regexp_replace(c.telefono, '[^0-9]', '', 'g') = ${digitos}
       ORDER BY c.id
       LIMIT 1`;
     return filas[0] ?? null;
@@ -84,6 +92,9 @@ export class ClientesRepository {
   }
 
   crear(tx: Transaccion, datos: DatosClienteNuevo): Promise<ClienteSeleccionado> {
-    return tx.cliente.create({ data: datos, select: SELECCION_CLIENTE });
+    return tx.cliente.create({
+      data: { ...datos, empresaId: empresaExigida() },
+      select: SELECCION_CLIENTE,
+    });
   }
 }

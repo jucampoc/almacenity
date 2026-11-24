@@ -461,7 +461,7 @@ Las rutas que buscan por número (`/pedidos/:numero`, `/facturas/:numero`, `/mis
   - en finanzas, `bloquearFacturaCobrable`, `bloquearFacturaConSaldo` y `buscarCobroFactura`.
 
   Todas responden a rutas autenticadas: las rutas públicas (salud, configuración, catálogo, inicio de sesión y registro) no buscan por número. `buscarPedidoCliente(numero, clienteId)` no cambia, porque el cliente pertenece a una sola empresa y no puede ser ambigua.
-- **Lo que sigue en las fases 9b y 9c.** Listados, reportes, búsquedas por `id` o por otros identificadores, el resto de escrituras (que siguen tomando `empresa_id = 1` por defecto) y los casos de aislamiento por ruta. Por ejemplo, la búsqueda del cliente por `clienteId` sigue sin empresa: un empleado que envía el cliente de otra empresa no crea el pedido, porque la llave compuesta de `creado_por` (fase 6d) lo rechaza, pero recibe un error de la base en vez de un 404 hasta la fase 9b.
+- **Lo que sigue en las fases 9b y 9c.** Listados, reportes, búsquedas por `id` o por otros identificadores, el resto de escrituras (que siguen tomando `empresa_id = 1` por defecto) y los casos de aislamiento por ruta. Por ejemplo, la búsqueda del cliente por `clienteId` sigue sin empresa: un empleado que envía el cliente de otra empresa no crea el pedido, porque la llave compuesta de `creado_por` (fase 6d) lo rechaza, pero recibe un error de la base en vez de un 404 hasta la fase 9b. (La parte de ventas, empaque, entregas y devoluciones se hizo en la fase 9b, sección 12.)
 - **Pruebas** (solo en la base `_e2e`):
   - `numeracion-empresa.e2e-spec.ts`, con la semilla de dos empresas y la API real:
     - El mismo número de pedido y de factura existe en A y en B, y cada empresa ve el suyo al consultarlo.
@@ -490,7 +490,7 @@ Inventario de cada `pg_advisory_xact_lock` del código, con la regla que protege
 | `hashtextextended(clave_idempotencia, 0)` | `ventas.repository.bloquearClave` (crear pedido) | Un reintento con la misma clave devuelve el mismo pedido | Global | **Global**. `pedidos.clave_idempotencia` es único global (sección 8) |
 | `hashtextextended(clave_idempotencia, 1)` | `finanzas.repository.bloquearClave` (registrar pago) | Un reintento con la misma clave devuelve el mismo pago | Global | **Global**. `pagos.clave_idempotencia` es único global |
 | `hashtextextended(clave_idempotencia, 3)` | `excepciones.repository.bloquearClave` (acción de excepción) | Un reintento con la misma clave devuelve el mismo evento | Global | **Global**. `excepciones_pago_eventos.clave_idempotencia` es único global |
-| `hashtextextended('cliente-telefono:' \|\| dígitos, 0)` | `clientes.repository.bloquearTelefono` (crear cliente) | No hay dos clientes activos con el mismo teléfono, y el teléfono no es de un empleado | Global | **Global**. La búsqueda de clientes por teléfono es global hasta la fase 9b, y el teléfono de los usuarios es único global hasta D1 (fase 6b o 22) |
+| `hashtextextended('cliente-telefono:' \|\| dígitos, empresa_id)` | `clientes.repository.bloquearTelefono` (crear cliente) | No hay dos clientes activos con el mismo teléfono, y el teléfono no es de un empleado | Global | **Global** en la fase 8; **por empresa desde la fase 9b**, junto con la búsqueda de clientes por teléfono. La comprobación de que el teléfono no sea de un empleado sigue global, porque el teléfono de los usuarios es único global hasta D1 (fase 6b o 22) |
 | `pg_advisory_xact_lock(7302, empresa_id)` | `inventario.repository.bloquearUbicaciones` (crear, renombrar y asignar cuartos y cajas) | Cuartos y cajas sin repetirse sin distinguir mayúsculas | Global | **Global** en la fase 8; **por empresa desde la fase 9a**, junto con las búsquedas sin distinguir mayúsculas, que ahora filtran por la empresa del contexto |
 
 Decisiones:
@@ -643,6 +643,32 @@ Implementación de la fase 9a (inventario):
   - Ventas, finanzas, reportes, seguridad y permisos siguen pendientes de sus fases 9.
   - Las semillas siguen escribiendo directamente con `EMPRESA_INICIAL_ID`.
 - **Resultados:** e2e en modo estricto, 77 suites y 1807 pruebas en verde; unitarias de la api, 77 suites y 1109 pruebas en verde; build, lint, formato y tipos sin errores.
+
+Implementación de la fase 9b (ventas, empaque, entregas y devoluciones):
+
+- **Repositorios con empresa.** `ventas`, `clientes`, `empaque`, `entregas`, `devoluciones` y `facturas` (lo que usa ventas) toman la empresa del contexto validado con `empresaExigida()`. Nunca la toman de la solicitud.
+  - Cada lectura, conteo, agrupación, actualización y borrado filtra por `empresa_id`, también las búsquedas por `id` (pedido, cliente, devolución, foto, factura, usuario repartidor).
+  - Cada escritura lo guarda explícitamente: clientes, devoluciones, fotos de devolución y las excepciones que abre la anulación. Pedidos y facturas ya lo hacían desde la fase 7.
+  - Las consultas raw lo filtran en el `WHERE` y en las uniones: clientes con pedidos, clientes de facturas, listado y búsqueda de clientes por teléfono, pedidos entregados para devolución, y los bloqueos `FOR UPDATE` de devolución, factura por pedido, factura por id y pagos de la anulación.
+  - La numeración y las búsquedas privadas por número quedan como en la fase 7. Los métodos que reciben `tx` lo siguen usando.
+- **Bloqueo de clientes por teléfono.** `hashtextextended('cliente-telefono:' || dígitos, empresa_id)`, coordinado con la búsqueda de clientes activos por teléfono, que ahora es de la empresa. La comprobación de que el teléfono no sea de un empleado sigue global hasta D1.
+- **Referencias en el cuerpo.**
+  - Un `clienteId` de otra empresa al crear un pedido responde lo mismo que un cliente inexistente (400 «cliente no disponible»), sin error de base.
+  - Una variante de otra empresa responde lo mismo que una variante inexistente (409 de stock, fase 9a).
+  - Un repartidor de otra empresa en la asignación responde lo mismo que un usuario inexistente.
+- **Claves de idempotencia.** `buscarPedidoPorClave` sigue global, como decidió la fase 8. El aislamiento lo da la comparación con `creado_por`.
+- **Pruebas.**
+  - `apps/api/test/aislamiento-ventas.e2e-spec.ts` tiene un caso para cada una de las 39 rutas de ventas, empaque, entregas y devoluciones, que el inventario de rutas ya no marca como pendientes de 9b.
+  - Con la encargada, el empacador, el distribuidor y el cliente de A intenta leer, editar, cancelar, facturar, anular, empacar, asignar, iniciar, entregar y devolver pedidos de B en cada estado. Usa números de B que no existen en A, ids de B (cliente, devolución, foto) y referencias de B en el cuerpo (cliente, variante, repartidor).
+  - Comprueba que no aparecen datos de B y que las filas de ventas de B no cambian (huella de 10 tablas tras cada caso).
+  - Sin los cambios de los repositorios, 20 de sus 40 pruebas fallan. Las otras 20 ya estaban protegidas por las búsquedas por número de la fase 7.
+  - `limpiarEmpresaB` también borra las devoluciones y sus fotos.
+- **Límites de la fase 9b.**
+  - Los avisos en tiempo real y las notificaciones push (fase 9f) y las URL de fotos de devolución (fase 12) siguen sin empresa.
+  - Finanzas, cobros, excepciones (9c) y reportes (9d) siguen pendientes.
+  - La búsqueda del usuario que registra un pedido o una acción no se toca: viene del token validado, cuyo usuario es de la empresa del contexto (fase 4).
+- **Ajuste de compatibilidad.** `excepciones-pago.e2e-spec.ts` llama a `FacturasRepository.abrirExcepciones` fuera de una petición. Ahora lo hace dentro del contexto de la empresa 1 (`ejecutarConContexto` y `fijarSesionEnContexto`).
+- **Resultados:** e2e en modo estricto, 78 suites y 1847 pruebas en verde; unitarias de la api, 77 suites y 1109 pruebas en verde; build, lint, formato y tipos sin errores.
 - **Pruebas a nivel de base** tras activar RLS: con `almacenity_app` y contexto de A, un `SELECT` directo sobre cada tabla de empresa no devuelve filas de B; sin contexto, devuelve cero filas.
 
 ## 13. Fases
@@ -665,7 +691,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 7 | Numeración de pedidos y facturas por empresa; pruebas de números repetidos entre empresas. Adelanta de 9b y 9c solo las búsquedas y bloqueos privados por número (sección 8) | 6 | `refactor(sales): number orders and invoices per company` |
 | 8 | Bloqueos asesores con la empresa en la clave (inventario en la sección 8). Adelanta de 9e el conteo del último dueño activo por empresa | 5 | `refactor(api): scope advisory locks by company` |
 | 9a | Inventario: consultas y raw con empresa; casos de aislamiento (implementada, sección 12) | 5, 6, 6d | `refactor(inventory): scope data access by company` |
-| 9b | Ventas, empaque, entregas y devoluciones | 5, 6d, 7 | `refactor(sales): scope data access by company` |
+| 9b | Ventas, empaque, entregas y devoluciones (implementada, sección 12) | 5, 6d, 7 | `refactor(sales): scope data access by company` |
 | 9c | Finanzas, cobros y excepciones | 5, 6d, 7 | `refactor(finance): scope data access by company` |
 | 9d | Reportes | 9c | `refactor(reports): scope reports by company` |
 | 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa; alta de usuarios y contraseñas según D1; los permisos y su historial se escriben con la empresa del usuario | 2b, 5, 6c, 8, D1 | `refactor(auth): scope users and permissions by company` |

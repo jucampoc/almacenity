@@ -202,7 +202,7 @@ export class VentasRepository {
   buscarClienteDeUsuario(usuarioId: number, tx?: Transaccion): Promise<ClienteDeUsuario | null> {
     return this.prisma.conTransaccion(tx, async function (cliente) {
       return cliente.cliente.findUnique({
-        where: { usuarioId },
+        where: { usuarioId, empresaId: empresaExigida() },
         select: { id: true, empresaId: true, activo: true },
       });
     });
@@ -214,7 +214,7 @@ export class VentasRepository {
 
   buscarClientePorId(id: number, tx: Transaccion): Promise<ClienteDeUsuario | null> {
     return tx.cliente.findUnique({
-      where: { id },
+      where: { id, empresaId: empresaExigida() },
       select: { id: true, empresaId: true, activo: true },
     });
   }
@@ -234,14 +234,18 @@ export class VentasRepository {
     ahora: Date,
   ): Promise<PrecioProducto[]> {
     return tx.precio.findMany({
-      where: { productoId: { in: productoIds }, vigenteDesde: { lte: ahora } },
+      where: {
+        empresaId: empresaExigida(),
+        productoId: { in: productoIds },
+        vigenteDesde: { lte: ahora },
+      },
       select: { productoId: true, precio: true, vigenteDesde: true },
     });
   }
 
   buscarDescuentos(tx: Transaccion, productoIds: number[]): Promise<DescuentoProducto[]> {
     return tx.producto.findMany({
-      where: { id: { in: productoIds } },
+      where: { empresaId: empresaExigida(), id: { in: productoIds } },
       select: { id: true, descuentoPorcentaje: true },
     });
   }
@@ -269,6 +273,7 @@ export class VentasRepository {
 
   listarPedidosCliente(consulta: ConsultaMisPedidos): Promise<[PedidoResumido[], number]> {
     const where: Prisma.PedidoWhereInput = {
+      empresaId: empresaExigida(),
       clienteId: consulta.clienteId,
       estado: consulta.estado,
     };
@@ -290,6 +295,7 @@ export class VentasRepository {
     consulta: ConsultaPedidosEmpleado,
   ): Promise<[PedidoResumidoEmpleado[], number]> {
     const where: Prisma.PedidoWhereInput = {
+      empresaId: empresaExigida(),
       estado: consulta.estado,
       clienteId: consulta.clienteId,
       creadoPorId: consulta.creadoPorId,
@@ -313,14 +319,16 @@ export class VentasRepository {
     texto: string | null,
     creadoPorId: number | null,
   ): Promise<ClienteFiltroPedidos[]> {
+    const empresaId = empresaExigida();
     return this.prisma.enEmpresa(function (tx) {
       return tx.$queryRaw<ClienteFiltroPedidos[]>`
       SELECT c.id, c.nombre
       FROM clientes c
-      WHERE (${texto}::text IS NULL OR strpos(lower(c.nombre), lower(${texto}::text)) > 0)
+      WHERE c.empresa_id = ${empresaId}
+        AND (${texto}::text IS NULL OR strpos(lower(c.nombre), lower(${texto}::text)) > 0)
         AND EXISTS (
           SELECT 1 FROM pedidos p
-          WHERE p.cliente_id = c.id
+          WHERE p.empresa_id = c.empresa_id AND p.cliente_id = c.id
             AND (${creadoPorId}::int IS NULL OR p.creado_por = ${creadoPorId}::int)
         )`;
     });
@@ -332,7 +340,11 @@ export class VentasRepository {
   ): Promise<ClienteFiltroPedidos | null> {
     return this.prisma.enEmpresa(function (tx) {
       return tx.cliente.findFirst({
-        where: { id, pedidos: { some: creadoPorId === null ? {} : { creadoPorId } } },
+        where: {
+          id,
+          empresaId: empresaExigida(),
+          pedidos: { some: creadoPorId === null ? {} : { creadoPorId } },
+        },
         select: { id: true, nombre: true },
       });
     });
@@ -342,7 +354,7 @@ export class VentasRepository {
     const grupos = await this.prisma.enEmpresa(function (tx) {
       return tx.pedidoDetalle.groupBy({
         by: ['pedidoId'],
-        where: { pedidoId: { in: pedidoIds } },
+        where: { empresaId: empresaExigida(), pedidoId: { in: pedidoIds } },
         _sum: { cantidad: true },
       });
     });
@@ -355,7 +367,7 @@ export class VentasRepository {
     return this.prisma.enEmpresa(
       function (tx) {
         return tx.pedido.findFirst({
-          where: { numero, clienteId },
+          where: { empresaId: empresaExigida(), numero, clienteId },
           include: INCLUSION_MI_PEDIDO,
         });
       },
@@ -366,7 +378,11 @@ export class VentasRepository {
   contarPendientes(creadoPorId: number | null): Promise<number> {
     return this.prisma.enEmpresa(function (tx) {
       return tx.pedido.count({
-        where: { estado: 'pendiente', ...(creadoPorId === null ? {} : { creadoPorId }) },
+        where: {
+          empresaId: empresaExigida(),
+          estado: 'pendiente',
+          ...(creadoPorId === null ? {} : { creadoPorId }),
+        },
       });
     });
   }
@@ -389,7 +405,7 @@ export class VentasRepository {
         where:
           'numero' in filtro
             ? { empresaId_numero: { empresaId: empresaExigida(), numero: filtro.numero } }
-            : filtro,
+            : { id: filtro.id, empresaId: empresaExigida() },
         include: INCLUSION_GESTION,
       });
     });
@@ -400,19 +416,20 @@ export class VentasRepository {
     pedidoId: number,
     cambios: CambiosEdicion,
   ): Promise<PedidoGestion> {
+    const empresaId = empresaExigida();
     if (cambios.borrar.length > 0) {
       await tx.pedidoDetalle.deleteMany({
-        where: { pedidoId, varianteId: { in: cambios.borrar } },
+        where: { empresaId, pedidoId, varianteId: { in: cambios.borrar } },
       });
     }
     for (const linea of cambios.actualizar) {
       await tx.pedidoDetalle.update({
-        where: { pedidoId_varianteId: { pedidoId, varianteId: linea.varianteId } },
+        where: { pedidoId_varianteId: { pedidoId, varianteId: linea.varianteId }, empresaId },
         data: { cantidad: linea.cantidad },
       });
     }
     return tx.pedido.update({
-      where: { id: pedidoId },
+      where: { id: pedidoId, empresaId },
       data: {
         total: cambios.total,
         nota: cambios.nota,
@@ -428,7 +445,7 @@ export class VentasRepository {
     datos: DatosCancelacion,
   ): Promise<PedidoGestion> {
     return tx.pedido.update({
-      where: { id: pedidoId },
+      where: { id: pedidoId, empresaId: empresaExigida() },
       data: {
         estado: 'cancelado',
         motivoCancelacion: datos.motivo,
