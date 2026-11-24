@@ -43,6 +43,7 @@ async function recrearBase(url, base) {
     const nombre = cliente.escapeIdentifier(base);
     await cliente.query(`DROP DATABASE IF EXISTS ${nombre} WITH (FORCE)`);
     await cliente.query(`CREATE DATABASE ${nombre}`);
+    await cliente.query(`ALTER DATABASE ${nombre} SET almacenity.permitir_varias_empresas = 'on'`);
   } finally {
     await cliente.end();
   }

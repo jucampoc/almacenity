@@ -131,7 +131,7 @@ apps/web/src/
 
 Scripts raíz: `dev:api`, `dev:web`, `build`, `lint`, `test`, `format`, `format:check`, `db:up`, `db:down`, `db:logs`, `db:seed`, `db:reset`, `dev:tipos`, `preview:web`, `db:deploy`, `db:generate`, `db:migrate`, `db:studio`, `test:e2e`.
 
-Las e2e de la api corren con `npm run test:e2e` (raíz) sobre la base `almacenity_e2e` (variable `DATABASE_URL_E2E`), que se elimina y se recrea con migraciones y semilla en cada corrida (`scripts/pruebas-e2e.mjs`). Nunca usan la base de desarrollo `almacenity`, que puede tener datos manuales del usuario. En CI siguen usando la base nueva del job.
+Las e2e de la api corren con `npm run test:e2e` (raíz) sobre la base `almacenity_e2e` (variable `DATABASE_URL_E2E`), que se elimina y se recrea con migraciones y semilla en cada corrida (`scripts/pruebas-e2e.mjs`). Nunca usan la base de desarrollo `almacenity`, que puede tener datos manuales del usuario. En CI corren con el mismo script sobre `almacenity_e2e`; la base `almacenity` del job solo comprueba migraciones y semilla. El script activa en la base e2e el permiso `almacenity.permitir_varias_empresas` (fase 1 multiempresa), que ninguna base real tiene.
 
 El service worker nunca guarda en caché respuestas de /api.
 

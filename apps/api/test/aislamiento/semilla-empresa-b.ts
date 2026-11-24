@@ -1,0 +1,273 @@
+import { randomUUID } from 'node:crypto';
+import { hash } from 'bcryptjs';
+import type { Rol } from '@almacenity/tipos';
+import type { PrismaService } from './../../src/prisma/prisma.service';
+
+export const EMPRESA_B = { nombre: 'Empresa de aislamiento B', identificador: 'aislamiento-b' };
+export const CONTRASENA_EMPRESA_B = 'clave-aislamiento-b';
+export const PREFIJO_TELEFONO_B = '3990098';
+
+const ROLES_B = ['dueno', 'encargada', 'empacador', 'distribuidor', 'cliente'] as const;
+const SUFIJO_E2E = '_e2e';
+
+export type RolEmpresaB = (typeof ROLES_B)[number];
+
+export interface UsuarioEmpresaB {
+  id: number;
+  telefono: string;
+  rol: Rol;
+}
+
+export interface SemillaEmpresaB {
+  empresaId: number;
+  usuarios: Record<RolEmpresaB, UsuarioEmpresaB>;
+  clienteId: number;
+  categoriaId: number;
+  cuartoId: number;
+  ubicacionId: number;
+  productoId: number;
+  productoCodigo: string;
+  varianteId: number;
+  pedidoId: number;
+  pedidoNumero: number;
+  facturaId: number;
+  facturaNumero: number;
+  pagoId: number;
+}
+
+export async function verificarBaseDePrueba(prisma: PrismaService): Promise<void> {
+  const [fila] = await prisma.$queryRaw<{ base: string; permitida: boolean }[]>`
+    SELECT current_database() AS "base",
+           EXISTS (
+             SELECT 1 FROM pg_db_role_setting s JOIN pg_database d ON d."oid" = s."setdatabase"
+             WHERE d."datname" = current_database() AND s."setrole" = 0
+               AND 'almacenity.permitir_varias_empresas=on' = ANY (s."setconfig")
+           ) AS "permitida"`;
+  if (!fila.base.endsWith(SUFIJO_E2E)) {
+    throw new Error(
+      `La semilla de la empresa B solo se crea en una base de pruebas terminada en "${SUFIJO_E2E}".`,
+    );
+  }
+  if (!fila.permitida) {
+    throw new Error(
+      'La base de pruebas no tiene el permiso de varias empresas. Ejecuta las e2e con "npm run test:e2e" desde la raíz.',
+    );
+  }
+}
+
+function telefonoB(indice: number): string {
+  return `${PREFIJO_TELEFONO_B}${String(indice).padStart(3, '0')}`;
+}
+
+export async function limpiarEmpresaB(prisma: PrismaService): Promise<void> {
+  const empresa = await prisma.empresa.findUnique({
+    where: { identificador: EMPRESA_B.identificador },
+  });
+  if (!empresa) {
+    return;
+  }
+  if (empresa.id === 1) {
+    throw new Error('La limpieza de la empresa B nunca borra la empresa inicial.');
+  }
+  const empresaId = empresa.id;
+  await prisma.$transaction(async function (tx) {
+    await tx.pago.deleteMany({ where: { empresaId } });
+    await tx.facturaCuota.deleteMany({ where: { empresaId } });
+    await tx.factura.deleteMany({ where: { empresaId } });
+    await tx.movimientoInventario.deleteMany({ where: { empresaId } });
+    await tx.pedidoDetalle.deleteMany({ where: { empresaId } });
+    await tx.pedido.deleteMany({ where: { empresaId } });
+    await tx.precio.deleteMany({ where: { empresaId } });
+    await tx.productoFoto.deleteMany({ where: { empresaId } });
+    await tx.variante.deleteMany({ where: { empresaId } });
+    await tx.producto.deleteMany({ where: { empresaId } });
+    await tx.ubicacion.deleteMany({ where: { empresaId } });
+    await tx.cuarto.deleteMany({ where: { empresaId } });
+    await tx.categoria.deleteMany({ where: { empresaId } });
+    await tx.cliente.deleteMany({ where: { empresaId } });
+    await tx.suscripcionPush.deleteMany({ where: { empresaId } });
+    await tx.usuarioPermisoHistorial.deleteMany({ where: { empresaId } });
+    await tx.usuarioPermiso.deleteMany({ where: { empresaId } });
+    await tx.usuario.deleteMany({ where: { empresaId } });
+    await tx.empresa.delete({ where: { id: empresaId } });
+  });
+}
+
+export async function sembrarEmpresaB(prisma: PrismaService): Promise<SemillaEmpresaB> {
+  await verificarBaseDePrueba(prisma);
+  await limpiarEmpresaB(prisma);
+  const contrasenaHash = await hash(CONTRASENA_EMPRESA_B, 4);
+  return prisma.$transaction(
+    async function (tx) {
+      const empresa = await tx.empresa.create({ data: EMPRESA_B });
+      const empresaId = empresa.id;
+      const usuarios = {} as Record<RolEmpresaB, UsuarioEmpresaB>;
+      for (const [indice, rol] of ROLES_B.entries()) {
+        const telefono = telefonoB(indice + 1);
+        const usuario = await tx.usuario.create({
+          data: {
+            empresaId,
+            nombre: `Usuario B ${rol}`,
+            telefono,
+            correo: `${rol}@aislamiento-b.prueba`,
+            contrasenaHash,
+            rol,
+          },
+        });
+        usuarios[rol] = { id: usuario.id, telefono, rol };
+      }
+
+      await tx.usuarioPermiso.create({
+        data: {
+          empresaId,
+          usuarioId: usuarios.empacador.id,
+          permiso: 'costos.ver',
+          tipo: 'concedido',
+          asignadoPorId: usuarios.dueno.id,
+        },
+      });
+      await tx.usuarioPermisoHistorial.create({
+        data: {
+          empresaId,
+          usuarioId: usuarios.empacador.id,
+          permiso: 'costos.ver',
+          accion: 'conceder',
+          realizadoPorId: usuarios.dueno.id,
+        },
+      });
+      await tx.suscripcionPush.create({
+        data: {
+          empresaId,
+          usuarioId: usuarios.encargada.id,
+          endpoint: `https://push.aislamiento-b.prueba/${randomUUID()}`,
+          p256dh: 'clave-publica-empresa-b',
+          auth: 'secreto-empresa-b',
+        },
+      });
+
+      const cliente = await tx.cliente.create({
+        data: {
+          empresaId,
+          usuarioId: usuarios.cliente.id,
+          nombre: 'Tienda de aislamiento B',
+          telefono: telefonoB(101),
+          direccion: 'Calle B # 1-01',
+        },
+      });
+      const categoria = await tx.categoria.create({
+        data: { empresaId, nombre: 'Categoría de aislamiento B' },
+      });
+      const cuarto = await tx.cuarto.create({
+        data: { empresaId, nombre: 'Cuarto de aislamiento B' },
+      });
+      const ubicacion = await tx.ubicacion.create({
+        data: { empresaId, cuarto: cuarto.nombre, caja: 'Caja B1' },
+      });
+      const producto = await tx.producto.create({
+        data: {
+          empresaId,
+          codigo: 'AISB-001',
+          nombre: 'Producto de aislamiento B',
+          categoriaId: categoria.id,
+          ubicacionId: ubicacion.id,
+        },
+      });
+      const variante = await tx.variante.create({
+        data: {
+          empresaId,
+          productoId: producto.id,
+          nombre: 'Única',
+          codigo: 'AISB-001-U',
+          stockActual: 10,
+          stockMinimo: 2,
+          costoPromedio: '4000',
+        },
+      });
+      await tx.movimientoInventario.create({
+        data: {
+          empresaId,
+          varianteId: variante.id,
+          usuarioId: usuarios.encargada.id,
+          tipo: 'entrada',
+          cantidad: 10,
+          costoUnitario: '4000',
+          stockResultante: 10,
+          motivo: 'Entrada de aislamiento B',
+        },
+      });
+      await tx.precio.create({
+        data: {
+          empresaId,
+          productoId: producto.id,
+          precio: '10000',
+          vigenteDesde: new Date(Date.now() - 86400000),
+          usuarioId: usuarios.encargada.id,
+        },
+      });
+
+      const pedido = await tx.pedido.create({
+        data: {
+          empresaId,
+          clienteId: cliente.id,
+          creadoPorId: usuarios.encargada.id,
+          distribuidorId: usuarios.distribuidor.id,
+          empacadorId: usuarios.empacador.id,
+          estado: 'entregado',
+          total: '10000',
+          fechaEmpaque: new Date(),
+          fechaEntrega: new Date(),
+        },
+      });
+      await tx.pedidoDetalle.create({
+        data: {
+          empresaId,
+          pedidoId: pedido.id,
+          varianteId: variante.id,
+          cantidad: 1,
+          precioUnitario: '10000',
+          costoUnitario: '4000',
+        },
+      });
+      const maximo = await tx.factura.aggregate({ _max: { numero: true } });
+      const factura = await tx.factura.create({
+        data: {
+          empresaId,
+          numero: (maximo._max.numero ?? 0) + 1,
+          pedidoId: pedido.id,
+          formaPago: 'contado',
+          total: '10000',
+          saldo: '6000',
+        },
+      });
+      const pago = await tx.pago.create({
+        data: {
+          empresaId,
+          facturaId: factura.id,
+          monto: '4000',
+          medio: 'efectivo',
+          recibidoPorId: usuarios.distribuidor.id,
+          confirmado: true,
+          confirmadoPorId: usuarios.distribuidor.id,
+        },
+      });
+
+      return {
+        empresaId,
+        usuarios,
+        clienteId: cliente.id,
+        categoriaId: categoria.id,
+        cuartoId: cuarto.id,
+        ubicacionId: ubicacion.id,
+        productoId: producto.id,
+        productoCodigo: producto.codigo,
+        varianteId: variante.id,
+        pedidoId: pedido.id,
+        pedidoNumero: pedido.numero,
+        facturaId: factura.id,
+        facturaNumero: factura.numero,
+        pagoId: pago.id,
+      };
+    },
+    { maxWait: 10000, timeout: 30000 },
+  );
+}

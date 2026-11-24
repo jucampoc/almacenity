@@ -425,6 +425,12 @@ La suite de aislamiento no se escribe al final: aparece en cuanto existe `empres
 - **Pruebas de referencias cruzadas en las tablas de relación** (fase 6c): un permiso, una entrada de historial o una suscripción push con `empresa_id` de B y `usuario_id` de un usuario de A se rechazan, y cambiar `usuarios.empresa_id` también. En la semilla de la fase 3, las filas de relación de los usuarios de B llevan `empresa_id` de B de forma explícita; el valor por defecto las dejaría en la empresa 1.
 - **Suite de aislamiento** (`apps/api/test/aislamiento-*.e2e-spec.ts`): con un token de A, cada ruta del módulo recibe identificadores, números, códigos y búsquedas que pertenecen a B. Espera 404 o listas sin datos de B, y verifica en la base que B no cambió.
 - **Inventario de rutas**: una prueba recorre las rutas registradas en Nest y falla si una ruta nueva no tiene caso de aislamiento o una exclusión justificada (`salud`, plataforma).
+
+Implementación de la fase 3:
+
+- El script e2e (`scripts/pruebas-e2e.mjs`) activa el permiso de varias empresas en la base `_e2e` que recrea; el CI corre las e2e con ese mismo script.
+- La empresa B la crea `sembrarEmpresaB` (`apps/api/test/aislamiento/semilla-empresa-b.ts`) al iniciar cada suite de aislamiento, y `limpiarEmpresaB` la elimina al terminar. No queda sembrada de forma permanente porque, hasta las fases 9, las rutas no filtran por empresa y sus datos aparecerían en las aserciones de las demás suites. La semilla se niega a correr si la base no termina en `_e2e` o no tiene el permiso.
+- `apps/api/test/aislamiento/inventario-rutas.ts` clasifica cada ruta como caso de aislamiento (archivo de pruebas existente), pendiente de una fase (9a–9f, 12 o 13) o exclusión con motivo; `aislamiento-rutas.e2e-spec.ts` lo compara con las rutas registradas en Nest.
 - **Modo estricto** (sección 7.4) activo en pruebas desde la fase 5.
 - **Pruebas a nivel de base** tras activar RLS: con `almacenity_app` y contexto de A, un `SELECT` directo sobre cada tabla de empresa no devuelve filas de B; sin contexto, devuelve cero filas.
 

@@ -8,6 +8,8 @@ import { PrismaService } from './../src/prisma/prisma.service';
 
 const PERMITIR_VARIAS_EMPRESAS =
   "DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET almacenity.permitir_varias_empresas = %L', current_database(), 'on'); END $$";
+const RETIRAR_PERMISO =
+  "DO $$ BEGIN EXECUTE format('ALTER DATABASE %I RESET almacenity.permitir_varias_empresas', current_database()); END $$";
 const CONSULTAR_PERMISO = `SELECT EXISTS (
   SELECT 1 FROM pg_db_role_setting s JOIN pg_database d ON d."oid" = s."setdatabase"
   WHERE d."datname" = current_database() AND s."setrole" = 0
@@ -23,6 +25,12 @@ describe('Migración de empresas (e2e)', function () {
   async function permisoHabilitado(cliente: Transaccion | PrismaService): Promise<boolean> {
     const [fila] = await cliente.$queryRawUnsafe<{ habilitado: boolean }[]>(CONSULTAR_PERMISO);
     return fila.habilitado;
+  }
+
+  async function simularBaseReal(tx: Transaccion) {
+    await tx.$executeRawUnsafe(RETIRAR_PERMISO);
+    expect(await permisoHabilitado(tx)).toBe(false);
+    await tx.$executeRawUnsafe('UPDATE "empresas" SET "nombre" = "nombre" WHERE "id" = 1');
   }
 
   async function habilitarVariasEmpresas(tx: Transaccion) {
@@ -74,11 +82,11 @@ describe('Migración de empresas (e2e)', function () {
     app = modulo.createNestApplication<NestExpressApplication>();
     await app.init();
     prisma = app.get(PrismaService);
-    expect(await permisoHabilitado(prisma)).toBe(false);
+    expect(await permisoHabilitado(prisma)).toBe(true);
   });
 
   afterEach(async function () {
-    expect(await permisoHabilitado(prisma)).toBe(false);
+    expect(await permisoHabilitado(prisma)).toBe(true);
   });
 
   afterAll(async function () {
@@ -95,6 +103,7 @@ describe('Migración de empresas (e2e)', function () {
 
   it('sin el permiso de la base rechaza una segunda empresa, también tras quitar la ranura a mano', async function () {
     await enTransaccionRevertida(async function (tx) {
+      await simularBaseReal(tx);
       expect(
         await camposEnConflicto(
           tx,

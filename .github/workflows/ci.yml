@@ -73,4 +73,6 @@ jobs:
         run: npm run db:seed
 
       - name: Ejecutar pruebas e2e de la api
-        run: npm run test:e2e -w @almacenity/api
+        run: npm run test:e2e
+        env:
+          DATABASE_URL_E2E: postgresql://almacenity:almacenity@localhost:5432/almacenity_e2e?schema=public
