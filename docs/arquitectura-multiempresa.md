@@ -53,19 +53,19 @@ Riesgos de A y mitigación:
 
 ### 4.1 Datos de empresa
 
-Llevan `empresa_id NOT NULL`, RLS con `FORCE` y llaves foráneas compuestas hacia su padre de la misma empresa.
+Llevan `empresa_id NOT NULL`, RLS con `FORCE` y llaves foráneas compuestas hacia su padre de la misma empresa. Reciben `empresa_id` en la fase 2a, que no depende de ninguna decisión pendiente.
 
-`clientes`, `categorias`, `cuartos`, `ubicaciones`, `productos`, `variantes`, `producto_fotos`, `precios`, `movimientos_inventario`, `pedidos`, `pedido_detalles`, `facturas`, `factura_cuotas`, `pagos`, `cuadres_efectivo`, `excepciones_pago`, `excepciones_pago_eventos`, `reembolsos_pago`, `devoluciones`, `devolucion_fotos`.
+Son 20 tablas: `clientes`, `categorias`, `cuartos`, `ubicaciones`, `productos`, `variantes`, `producto_fotos`, `precios`, `movimientos_inventario`, `pedidos`, `pedido_detalles`, `facturas`, `factura_cuotas`, `pagos`, `cuadres_efectivo`, `excepciones_pago`, `excepciones_pago_eventos`, `reembolsos_pago`, `devoluciones`, `devolucion_fotos`.
 
 Las tablas hijas (`pedido_detalles`, `factura_cuotas`, eventos, fotos) también llevan `empresa_id` en vez de derivarlo del padre con un `EXISTS` en la política. Motivo: políticas simples e indexables, y la llave compuesta hacia el padre garantiza que la copia no diverja. Alternativa descartada: políticas con subconsulta al padre, más lentas y difíciles de auditar.
 
 ### 4.2 Datos de relación entre personas y empresas
 
-Dependen de la decisión de identidad (sección 5):
+Son 4 tablas. Reciben `empresa_id` en la fase 2b, que depende de la decisión pendiente **D1a** (sección 5.3): `usuarios` representa siempre a una persona dentro de una empresa, también si más adelante existe una identidad global separada. Si D1a se confirma, estas tablas llevan `empresa_id` con cualquiera de las dos respuestas de D1; D1 solo decide dónde viven las credenciales.
 
-- `usuarios`: en la opción recomendada es el **miembro de una empresa** (nombre visible, rol, activo) y lleva `empresa_id`. Todas las referencias históricas (`creado_por`, `recibido_por`, `confirmado_por`, `resuelto_por`, `asignado_por` y demás) siguen apuntando a `usuarios.id`, que identifica a una persona dentro de una empresa.
-- `usuario_permisos` y `usuario_permisos_historial`: pertenecen al miembro; llevan `empresa_id` para la política.
-- `suscripciones_push`: un dispositivo registrado por un miembro. Lleva `empresa_id`, para que una persona con cuenta en dos empresas reciba los avisos de cada una por separado.
+- `usuarios`: la persona dentro de una empresa (nombre visible, rol, activo). Todas las referencias históricas (`creado_por`, `recibido_por`, `confirmado_por`, `resuelto_por`, `asignado_por` y demás) siguen apuntando a `usuarios.id`.
+- `usuario_permisos` y `usuario_permisos_historial`: pertenecen a ese usuario; llevan `empresa_id` para la política. Sus columnas de autor (`asignado_por` en `usuario_permisos`, `realizado_por` en el historial) podrían referirse algún día a un operador de plataforma, según D6; por eso sus llaves foráneas compuestas `(empresa_id, …)` quedan pendientes de D6 (fase 16), aunque la columna `empresa_id` se agregue en 2b.
+- `suscripciones_push`: un dispositivo registrado por un usuario de la empresa. Lleva `empresa_id`, para que una persona con cuenta en dos empresas reciba los avisos de cada una por separado.
 
 ### 4.3 Datos globales de plataforma
 
@@ -99,13 +99,15 @@ Sin `empresa_id`. El rol de aplicación solo lee lo indispensable (por ejemplo, 
 
 `identidades` (teléfono, correo, contraseña) es global; `usuarios` pasa a ser la membresía `(identidad_id, empresa_id, rol, activo)`.
 
+Se descarta la variante en la que `usuarios` sería la identidad global y la membresía una tabla nueva: las referencias históricas a `usuarios.id` pasarían a señalar a una persona global en vez de a quien actuó dentro de una empresa. Esa exclusión es la regla D1a.
+
 | Aspecto | Impacto |
 |---|---|
 | Teléfono | Único global en `identidades` |
 | Correo | Único global |
-| Inicio de sesión | Primero sin empresa (búsqueda en `identidades`, fuera de RLS de empresa); después se elige la membresía |
-| Token | `{ sub: identidadId, usuarioId, empresaId }`; cambiar de empresa emite un token nuevo |
-| Selección de empresa | Pantalla de elección cuando hay más de una membresía |
+| Inicio de sesión | Primero sin empresa (búsqueda en `identidades`, fuera de RLS de empresa); después la membresía de la empresa resuelta por la URL |
+| Token | `{ sub: usuarioId, identidadId, empresaId }`, con `sub` igual al `usuarios.id` de la membresía, como en la opción 1; cambiar de empresa emite un token nuevo |
+| Selección de empresa | Si la empresa sale del subdominio (D2), no hace falta dentro de la empresa; solo en una entrada común, como el dominio raíz |
 | Contraseñas | Una sola; la recuperación es global |
 | RLS | `identidades` y la lista de membresías de una identidad se leen antes de tener empresa: requieren una política por identidad o una función `SECURITY DEFINER` acotada |
 
@@ -119,7 +121,12 @@ Empezar con la **opción 1**, estructurada para poder evolucionar a la 2:
 
 Costo de la opción 1: un repartidor o cliente que trabaje con dos bodegas tendrá dos cuentas y dos contraseñas.
 
-**Decisión pendiente D1**: si una misma persona debe poder entrar a varias empresas con una sola cuenta.
+Ninguna de las dos decisiones siguientes queda aprobada en este documento:
+
+- **D1a (pendiente)**: `usuarios` representa siempre a una persona dentro de una empresa. Bloquea la fase 2b.
+- **D1 (pendiente)**: si una misma persona debe poder entrar a varias empresas con una sola cuenta. Bloquea la unicidad de teléfono y correo (fase 6b o 22), la gestión de cuentas (fase 9e) y la fase 22.
+
+Mientras D1 siga pendiente, el teléfono y el correo de `usuarios` conservan su unicidad global, y el inicio de sesión sigue buscando por teléfono sin ambigüedad.
 
 ## 6. Resolución de la empresa
 
@@ -289,11 +296,12 @@ Como el esquema y el código son los mismos (sección 3), esa modalidad podría 
 | `lower(categorias.nombre)` | Único por `(empresa_id, lower(nombre))` |
 | `cuartos.nombre` y `ubicaciones_cuarto_fkey` por nombre | Únicos por `(empresa_id, nombre)`; llave `(empresa_id, cuarto) → cuartos(empresa_id, nombre)`, conservando `ON UPDATE CASCADE` y `ON DELETE RESTRICT` |
 | `ubicaciones (cuarto, caja)` | `(empresa_id, cuarto, caja)` |
-| `usuarios.telefono`, `usuarios.correo` | Según D1 (sección 5) |
+| `usuarios.telefono`, `usuarios.correo` | Siguen globales hasta D1; después, por empresa (opción 1, fase 6b) o en `identidades` (opción 2, fase 22) |
 | `Pedido.numero` autoincremental global | Único por `(empresa_id, numero)`, asignado como mayor + 1 bajo bloqueo por empresa, igual que las facturas hoy |
 | `Factura.numero` | Único por `(empresa_id, numero)`; bloqueo por empresa |
 | Claves de idempotencia | Siguen siendo UUID únicos globales; la comparación con el reintento incluye la empresa |
 | `suscripciones_push.endpoint` | Global (un dispositivo); la fila guarda la empresa del miembro |
+| Llaves de autor `usuario_permisos.asignado_por` y `usuario_permisos_historial.realizado_por` | Simples hacia `usuarios.id` hasta D6; compuestas `(empresa_id, …)` solo si D6 descarta que las escriba un operador de plataforma (fase 16) |
 
 Las rutas que buscan por número (`/pedidos/:numero`, `/facturas/:numero`, `/mis-pedidos/:numero`, facturar, cobro, empaque, entregas y devoluciones) buscan por empresa y número; con RLS el filtro de empresa es implícito, pero los índices únicos compuestos lo vuelven eficiente.
 
@@ -333,7 +341,17 @@ Mientras exista una sola empresa, ninguna consulta puede devolver datos de otra.
 
 La suite de aislamiento no se escribe al final: aparece en cuanto existe `empresa_id` y crece con cada módulo.
 
-- **Semilla de dos empresas** (solo en `almacenity_e2e`): empresa A con los datos actuales de prueba y empresa B con datos propios cuyos códigos, teléfonos y nombres coinciden a propósito con los de A, para detectar colisiones de únicos.
+- **Semilla de dos empresas** (fase 3, solo en bases de prueba con el permiso de varias empresas de la fase 1): empresa A con los datos actuales de prueba y empresa B con datos propios. Mientras una restricción siga siendo global, B usa valores distintos de A en ese campo. Hasta la fase 6 eso incluye:
+  - `usuarios.telefono` y `usuarios.correo` (globales hasta la fase 6b o la 22, según D1);
+  - `productos.codigo` y `variantes.codigo`;
+  - `lower(categorias.nombre)`, `cuartos.nombre` y `ubicaciones (cuarto, caja)`;
+  - `suscripciones_push.endpoint`, que sigue global siempre.
+
+  Los números de pedido y factura no se repiten mientras sean globales (hasta la fase 7) y las claves de idempotencia son UUID distintos.
+- **Pruebas de colisiones entre empresas**: se agregan en la fase que vuelve cada restricción por empresa, y solo entonces B repite a propósito valores de A:
+  - fase 6: códigos de productos y variantes, nombres de categorías y cuartos, y cajas;
+  - fase 7: números de pedido y factura, que empiezan en 1 en cada empresa;
+  - fase 6b (opción 1 de D1): teléfono y correo repetidos en dos empresas; con la opción 2 (fase 22), la prueba es la contraria: el mismo teléfono enlaza la misma identidad.
 - **Suite de aislamiento** (`apps/api/test/aislamiento-*.e2e-spec.ts`): con un token de A, cada ruta del módulo recibe identificadores, números, códigos y búsquedas que pertenecen a B. Espera 404 o listas sin datos de B, y verifica en la base que B no cambió.
 - **Inventario de rutas**: una prueba recorre las rutas registradas en Nest y falla si una ruta nueva no tiene caso de aislamiento o una exclusión justificada (`salud`, plataforma).
 - **Modo estricto** (sección 7.4) activo en pruebas desde la fase 5.
@@ -347,43 +365,49 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 |---|---|---|---|
 | 0 | Este documento | — | `docs: add multi-tenant architecture design` |
 | 1 | Tabla `empresas` con la fila de la bodega y restricción de una sola empresa fuera de pruebas | D2, D8 | `feat(db): add companies table with current warehouse` |
-| 2 | `empresa_id NOT NULL DEFAULT` en las tablas de empresa y de relación, con índices `(empresa_id, …)` | 1 | `feat(db): add company id to tenant tables` |
-| 3 | Semilla e2e de dos empresas y esqueleto de la suite de aislamiento, con el inventario de rutas | 2 | `test(api): seed two companies for isolation tests` |
-| 4 | Contexto de empresa por petición y `empresaId` en el token; los tokens sin empresa se aceptan solo como de la bodega actual hasta su vencimiento | 2, D1 | `feat(auth): carry company context in requests` |
+| 2a | `empresa_id NOT NULL DEFAULT` en las 20 tablas de negocio (sección 4.1), con índices `(empresa_id, …)` | 1 | `feat(db): add company id to business tables` |
+| 2b | `empresa_id NOT NULL DEFAULT` en `usuarios`, `usuario_permisos`, `usuario_permisos_historial` y `suscripciones_push`, con índices; sin cambiar la unicidad de teléfono y correo | 1, D1a | `feat(db): add company id to user relation tables` |
+| 3 | Semilla e2e de dos empresas con valores distintos en todo campo de unicidad global (sección 12), y esqueleto de la suite de aislamiento con el inventario de rutas | 2a, 2b | `test(api): seed two companies for isolation tests` |
+| 4 | Contexto de empresa por petición y `empresaId` en el token, con `sub` igual a `usuarios.id`; el inicio de sesión sigue buscando por teléfono global; los tokens sin empresa se aceptan solo como de la bodega actual hasta su vencimiento | 2b | `feat(auth): carry company context in requests` |
 | 5 | Envoltorio de Prisma con `set_config` local, modo estricto en pruebas y medición de costo; verificación de raw y lotes | 4 | `feat(api): set company context on every database call` |
-| 6 | Únicos y llaves foráneas compuestas por empresa, incluida `ubicaciones_cuarto_fkey` | 2 | `refactor(db): scope unique keys and foreign keys by company` |
-| 7 | Numeración de pedidos y facturas por empresa | 6 | `refactor(sales): number orders and invoices per company` |
+| 6 | Únicos y llaves foráneas compuestas por empresa en las tablas de negocio, incluida `ubicaciones_cuarto_fkey`; pruebas de colisiones de códigos y nombres. Excluye teléfono, correo y las llaves de autor de permisos | 2a, 3 | `refactor(db): scope unique keys and foreign keys by company` |
+| 6b | (Opción 1 de D1) Teléfono y correo únicos por empresa; pruebas de colisiones de credenciales. Con la opción 2, la reemplaza la fase 22 | 2b, 3, D1 | `refactor(auth): scope user credentials by company` |
+| 7 | Numeración de pedidos y facturas por empresa; pruebas de números repetidos entre empresas | 6 | `refactor(sales): number orders and invoices per company` |
 | 8 | Bloqueos asesores con la empresa en la clave | 5 | `refactor(api): scope advisory locks by company` |
 | 9a | Inventario: consultas y raw con empresa; casos de aislamiento | 5, 6 | `refactor(inventory): scope data access by company` |
 | 9b | Ventas, empaque, entregas y devoluciones | 5, 7 | `refactor(sales): scope data access by company` |
 | 9c | Finanzas, cobros y excepciones | 5, 7 | `refactor(finance): scope data access by company` |
 | 9d | Reportes | 9c | `refactor(reports): scope reports by company` |
-| 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa | 5, 8 | `refactor(auth): scope users and permissions by company` |
+| 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa; alta de usuarios y contraseñas según D1 | 2b, 5, 8, D1 | `refactor(auth): scope users and permissions by company` |
 | 9f | Push, tiempo real y límites de peticiones | 4 | `refactor(api): scope notifications and events by company` |
 | 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma | 5 | `chore(db): separate migration and application roles` |
-| 11a–11c | RLS con `FORCE` por grupo de tablas (inventario, ventas, finanzas y relación), cada grupo después de su fase 9 | 9, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
+| 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9 | 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
+| 11c | RLS con `FORCE` en las 4 tablas de relación | 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con guard | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web): catálogo, configuración, registro e inicio de sesión | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa | 9, 11, 13 | `refactor(db): require explicit company id` |
 | 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado; retirar la restricción de una sola empresa | 14, D5 | `feat(platform): manage companies and their status` |
-| 16 | Acceso de soporte auditado y separación del rol `desarrollador` | 15, D6 | `feat(platform): add audited support access` |
+| 16 | Acceso de soporte auditado y separación del rol `desarrollador`; llaves compuestas de `asignado_por` y `realizado_por` si D6 descarta autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
 | 17 | Semillas de demo por empresa | 15 | `chore(db): seed demo data per company` |
 | 18 | Planes y suscripciones (modelo y estados) | 15, D4 | `feat(billing): add plans and subscriptions` |
 | 19 | Pasarela, webhooks idempotentes y fallos de pago | 18, D4 | `feat(billing): integrate recurring payments` |
 | 20 | Tareas programadas: vencimientos, gracia y suspensión | 19, D5 | `feat(billing): schedule subscription lifecycle` |
 | 21 | Exportación y cierre de datos al cancelar | 15, D7 | `feat(platform): export and close company data` |
-| 22 | (Si D1 lo pide) identidades globales con membresías | 15 | `feat(auth): add global identities with company memberships` |
+| 22 | (Si D1 elige la opción 2) identidades globales con membresías; reemplaza a 6b. Crea una identidad por cada usuario actual y la enlaza | 2b, 9e, 13, D1 | `feat(auth): add global identities with company memberships` |
 
 ## 14. Decisiones pendientes
 
+Ninguna de estas decisiones está aprobada, incluidas D1 y D1a.
+
 | ID | Decisión | Afecta |
 |---|---|---|
-| D1 | ¿Una persona entra a varias empresas con una sola cuenta (identidad global) o con cuentas separadas? | Únicos de teléfono y correo, inicio de sesión, token, fases 4, 9e y 22 |
+| D1a | ¿`usuarios` representa siempre a una persona dentro de una empresa, también si después existe una identidad global separada? | Fase 2b y, por ella, las fases 3 y 4 |
+| D1 | ¿Una persona entra a varias empresas con una sola cuenta (identidad global) o con cuentas separadas? | Unicidad de teléfono y correo, gestión de cuentas e inicio de sesión: fases 6b, 9e y 22 |
 | D2 | ¿Empresa por subdominio o por ruta? ¿Se admiten dominios propios? | Rutas públicas, PWA, certificados, fases 1 y 13 |
 | D3 | ¿Puede un cliente final (tienda) comprar a varias empresas con la misma cuenta? | D1 y registro público |
 | D4 | Planes: precio, moneda, límites (usuarios, productos, fotos, pedidos), periodo de prueba y pasarela | Fases 18 y 19 |
 | D5 | Qué hace una empresa suspendida (solo lectura o bloqueo total), si su catálogo sigue público y cuántos días de gracia hay | Guard de estado, fases 15 y 20 |
-| D6 | ¿El soporte puede ver datos de una empresa? ¿Con autorización del dueño, por cuánto tiempo y cómo queda registrado? | Fase 16, rol de plataforma |
+| D6 | ¿El soporte puede ver datos de una empresa o cambiar permisos? ¿Con autorización del dueño, por cuánto tiempo y cómo queda registrado? | Fase 16, rol de plataforma, llaves compuestas de `asignado_por` y `realizado_por` |
 | D7 | Retención y formato de exportación de los datos de una empresa que cancela | Fase 21 |
 | D8 | Nombre e identificador público de la bodega actual; si será cliente de pago, empresa interna o demo | Fase 1 |
 | D9 | Responsabilidad sobre datos personales entre la plataforma y cada empresa (Ley 1581) y términos de servicio | Registro, soporte, cancelación |
