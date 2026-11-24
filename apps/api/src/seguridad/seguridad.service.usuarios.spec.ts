@@ -41,6 +41,7 @@ function crearErrorUnico(indice: string) {
 function crearUsuario(id: number, rol: Rol, cambios: Partial<Usuario> = {}): Usuario {
   return {
     id,
+    empresaId: 1,
     nombre: `Usuario ${id}`,
     telefono: `30000000${id}`,
     correo: null,

@@ -61,7 +61,7 @@ Las tablas hijas (`pedido_detalles`, `factura_cuotas`, eventos, fotos) también 
 
 ### 4.2 Datos de relación entre personas y empresas
 
-Son 4 tablas. Reciben `empresa_id` en la fase 2b, que depende de la decisión pendiente **D1a** (sección 5.3): `usuarios` representa siempre a una persona dentro de una empresa, también si más adelante existe una identidad global separada. Si D1a se confirma, estas tablas llevan `empresa_id` con cualquiera de las dos respuestas de D1; D1 solo decide dónde viven las credenciales.
+Son 4 tablas. Reciben `empresa_id` en la fase 2b, que depende de **D1a** (sección 5.3), confirmada por el dueño: `usuarios` representa siempre a una persona dentro de una empresa, también si más adelante existe una identidad global separada. Con D1a confirmada, estas tablas llevan `empresa_id` con cualquiera de las dos respuestas de D1, que sigue pendiente; D1 solo decide dónde viven las credenciales.
 
 - `usuarios`: la persona dentro de una empresa (nombre visible, rol, activo). Todas las referencias históricas (`creado_por`, `recibido_por`, `confirmado_por`, `resuelto_por`, `asignado_por` y demás) siguen apuntando a `usuarios.id`.
 - `usuario_permisos` y `usuario_permisos_historial`: pertenecen a ese usuario; llevan `empresa_id` para la política. Sus columnas de autor (`asignado_por` en `usuario_permisos`, `realizado_por` en el historial) podrían referirse algún día a un operador de plataforma, según D6; por eso sus llaves foráneas compuestas `(empresa_id, …)` quedan pendientes de D6 (fase 16), aunque la columna `empresa_id` se agregue en 2b.
@@ -121,9 +121,9 @@ Empezar con la **opción 1**, estructurada para poder evolucionar a la 2:
 
 Costo de la opción 1: un repartidor o cliente que trabaje con dos bodegas tendrá dos cuentas y dos contraseñas.
 
-Ninguna de las dos decisiones siguientes queda aprobada en este documento:
+Estado de las dos decisiones de identidad:
 
-- **D1a (pendiente)**: `usuarios` representa siempre a una persona dentro de una empresa. Bloquea la fase 2b.
+- **D1a (confirmada por el dueño)**: `usuarios` representa siempre a una persona dentro de una empresa. Desbloquea la fase 2b.
 - **D1 (pendiente)**: si una misma persona debe poder entrar a varias empresas con una sola cuenta. Bloquea la unicidad de teléfono y correo (fase 6b o 22), la gestión de cuentas (fase 9e) y la fase 22.
 
 Mientras D1 siga pendiente, el teléfono y el correo de `usuarios` conservan su unicidad global, y el inicio de sesión sigue buscando por teléfono sin ambigüedad.
@@ -397,11 +397,11 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 
 ## 14. Decisiones pendientes
 
-Ninguna de estas decisiones está aprobada, incluidas D1 y D1a.
+D1a está confirmada por el dueño. Ninguna otra decisión de esta tabla está aprobada; D1 sigue pendiente.
 
 | ID | Decisión | Afecta |
 |---|---|---|
-| D1a | ¿`usuarios` representa siempre a una persona dentro de una empresa, también si después existe una identidad global separada? | Fase 2b y, por ella, las fases 3 y 4 |
+| D1a | ¿`usuarios` representa siempre a una persona dentro de una empresa, también si después existe una identidad global separada? **Confirmada por el dueño: sí.** | Fase 2b y, por ella, las fases 3 y 4 |
 | D1 | ¿Una persona entra a varias empresas con una sola cuenta (identidad global) o con cuentas separadas? | Unicidad de teléfono y correo, gestión de cuentas e inicio de sesión: fases 6b, 9e y 22 |
 | D2 | ¿Empresa por subdominio o por ruta? ¿Se admiten dominios propios? | Rutas públicas, PWA, certificados, fases 1 y 13 |
 | D3 | ¿Puede un cliente final (tienda) comprar a varias empresas con la misma cuenta? | D1 y registro público |

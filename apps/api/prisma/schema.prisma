@@ -162,12 +162,17 @@ model Empresa {
   reembolsosPago         ReembolsoPago[]
   devoluciones           Devolucion[]
   devolucionFotos        DevolucionFoto[]
+  usuarios               Usuario[]
+  usuarioPermisos        UsuarioPermiso[]
+  historialPermisos      UsuarioPermisoHistorial[]
+  suscripcionesPush      SuscripcionPush[]
 
   @@map("empresas")
 }
 
 model Usuario {
   id             Int      @id @default(autoincrement())
+  empresaId      Int      @default(1) @map("empresa_id")
   nombre         String
   telefono       String   @unique
   correo         String?  @unique
@@ -204,12 +209,15 @@ model Usuario {
   eventosCustodia             ExcepcionPagoEvento[]     @relation("EventoCustodioResultante")
   reembolsosEntregados        ReembolsoPago[]           @relation("ReembolsoEntregadoPor")
   reembolsosRegistrados       ReembolsoPago[]           @relation("ReembolsoRegistradoPor")
+  empresa                     Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@index([empresaId])
   @@map("usuarios")
 }
 
 model UsuarioPermiso {
   id            Int                @id @default(autoincrement())
+  empresaId     Int                @default(1) @map("empresa_id")
   usuarioId     Int                @map("usuario_id")
   permiso       String
   tipo          TipoPermisoUsuario
@@ -219,14 +227,17 @@ model UsuarioPermiso {
 
   usuario     Usuario @relation("PermisosDelUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
   asignadoPor Usuario @relation("PermisosAsignados", fields: [asignadoPorId], references: [id], onDelete: Restrict)
+  empresa     Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([usuarioId, permiso])
   @@index([asignadoPorId])
+  @@index([empresaId])
   @@map("usuario_permisos")
 }
 
 model SuscripcionPush {
   id            Int      @id @default(autoincrement())
+  empresaId     Int      @default(1) @map("empresa_id")
   usuarioId     Int      @map("usuario_id")
   endpoint      String   @unique
   p256dh        String
@@ -235,13 +246,16 @@ model SuscripcionPush {
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([usuarioId])
+  @@index([empresaId])
   @@map("suscripciones_push")
 }
 
 model UsuarioPermisoHistorial {
   id             Int                  @id @default(autoincrement())
+  empresaId      Int                  @default(1) @map("empresa_id")
   usuarioId      Int                  @map("usuario_id")
   permiso        String
   accion         AccionPermisoUsuario
@@ -252,9 +266,11 @@ model UsuarioPermisoHistorial {
 
   usuario      Usuario @relation("HistorialPermisosDelUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
   realizadoPor Usuario @relation("HistorialPermisosRealizados", fields: [realizadoPorId], references: [id], onDelete: Restrict)
+  empresa      Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([usuarioId, fecha])
   @@index([realizadoPorId])
+  @@index([empresaId])
   @@map("usuario_permisos_historial")
 }
 

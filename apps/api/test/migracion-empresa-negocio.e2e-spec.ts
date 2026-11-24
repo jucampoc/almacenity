@@ -30,12 +30,6 @@ const TABLAS_NEGOCIO = [
   'devoluciones',
   'devolucion_fotos',
 ];
-const TABLAS_DE_RELACION = [
-  'usuarios',
-  'usuario_permisos',
-  'usuario_permisos_historial',
-  'suscripciones_push',
-];
 const UNICOS_GLOBALES = [
   'productos_codigo_key',
   'variantes_codigo_key',
@@ -303,14 +297,14 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     }
   });
 
-  it('las 20 tablas de negocio tienen empresa_id obligatorio con valor 1 por defecto, índice y llave hacia empresas; las de relación no', async function () {
+  it('las 20 tablas de negocio tienen empresa_id obligatorio con valor 1 por defecto, índice y llave hacia empresas', async function () {
     const columnas = await prisma.$queryRawUnsafe<
       { tabla: string; nula: string; omision: string | null; tipo: string }[]
     >(
       `SELECT "table_name" AS "tabla", "is_nullable" AS "nula", "column_default" AS "omision", "data_type" AS "tipo"
        FROM information_schema.columns
-       WHERE "table_schema" = 'public' AND "column_name" = 'empresa_id'
-       ORDER BY "table_name"`,
+       WHERE "table_schema" = 'public' AND "column_name" = 'empresa_id' AND "table_name" = ANY ($1::text[])`,
+      TABLAS_NEGOCIO,
     );
     const llaves = await prisma.$queryRawUnsafe<
       { tabla: string; borrado: string; actualizacion: string }[]
@@ -319,11 +313,14 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
        FROM pg_constraint c
        JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
        WHERE c.contype = 'f' AND c.confrelid = 'empresas'::regclass AND a.attname = 'empresa_id'
-         AND array_length(c.conkey, 1) = 1
-       ORDER BY 1`,
+         AND array_length(c.conkey, 1) = 1 AND c.conrelid::regclass::text = ANY ($1::text[])`,
+      TABLAS_NEGOCIO,
     );
     const indices = await prisma.$queryRawUnsafe<{ indice: string }[]>(
-      `SELECT "indexname" AS "indice" FROM pg_indexes WHERE "schemaname" = 'public' AND "indexname" LIKE '%\\_empresa\\_id\\_idx' ORDER BY 1`,
+      `SELECT "indexname" AS "indice" FROM pg_indexes WHERE "schemaname" = 'public' AND "indexname" = ANY ($1::text[])`,
+      TABLAS_NEGOCIO.map(function (tabla) {
+        return `${tabla}_empresa_id_idx`;
+      }),
     );
 
     const ordenadas = [...TABLAS_NEGOCIO].sort();
@@ -348,13 +345,6 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
         return `${tabla}_empresa_id_idx`;
       }),
     );
-    for (const tabla of TABLAS_DE_RELACION) {
-      expect(
-        columnas.some(function (columna) {
-          return columna.tabla === tabla;
-        }),
-      ).toBe(false);
-    }
   });
 
   it('conserva la unicidad global y los triggers existentes', async function () {
