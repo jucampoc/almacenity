@@ -13,6 +13,7 @@ import { PushRepository } from './push.repository';
 const ESTADOS_EXPIRADA = [404, 410];
 
 export interface DestinatariosPush {
+  empresaId: number;
   permiso: Permiso;
   excluirUsuarioId: number | null;
 }
@@ -91,7 +92,7 @@ export class PushService {
       }
     }
     if (expiradas.length > 0) {
-      await this.repositorio.eliminarPorEndpoints(expiradas);
+      await this.repositorio.eliminarPorEndpoints(expiradas, destinatarios.empresaId);
     }
     return {
       enviadas: destinos.length - expiradas.length - fallidas,
@@ -101,7 +102,7 @@ export class PushService {
   }
 
   private async destinos(destinatarios: DestinatariosPush): Promise<DestinoPush[]> {
-    const candidatos = await this.repositorio.listarCandidatos();
+    const candidatos = await this.repositorio.listarCandidatos(destinatarios.empresaId);
     return candidatos
       .filter(function (candidato) {
         return (

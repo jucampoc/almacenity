@@ -5,6 +5,8 @@ import { ErrorProveedorPush, type DestinoPush } from './proveedor-push';
 import type { CandidatoPush, PushRepository } from './push.repository';
 import { PushService } from './push.service';
 
+const EMPRESA = 7;
+
 const NOTIFICACION: NotificacionPush = {
   titulo: 'Pedido nuevo',
   cuerpo: 'Llegó el pedido #7',
@@ -59,7 +61,10 @@ describe('PushService', function () {
   }
 
   function notificar(excluirUsuarioId: number | null = null) {
-    return servicio.notificar({ permiso: 'pedidos.ver_todos', excluirUsuarioId }, NOTIFICACION);
+    return servicio.notificar(
+      { empresaId: EMPRESA, permiso: 'pedidos.ver_todos', excluirUsuarioId },
+      NOTIFICACION,
+    );
   }
 
   describe('destinatarios', function () {
@@ -171,10 +176,11 @@ describe('PushService', function () {
       const resultado = await notificar();
 
       expect(repositorio.eliminarPorEndpoints).toHaveBeenCalledTimes(1);
-      expect(repositorio.eliminarPorEndpoints).toHaveBeenCalledWith([
-        destino('expirada-410').endpoint,
-        destino('expirada-404').endpoint,
-      ]);
+      expect(repositorio.eliminarPorEndpoints).toHaveBeenCalledWith(
+        [destino('expirada-410').endpoint, destino('expirada-404').endpoint],
+        EMPRESA,
+      );
+      expect(repositorio.listarCandidatos).toHaveBeenCalledWith(EMPRESA);
       expect(resultado).toEqual({ enviadas: 1, expiradas: 2, fallidas: 2 });
     });
 

@@ -710,6 +710,37 @@ Implementación de la fase 9d (reportes agregados):
   - Sin los cambios del repositorio, los 4 casos fallan.
 - **Límites de la fase 9d.** Solo cambian estos reportes. Seguridad, usuarios y permisos (9e), y notificaciones y tiempo real (9f) siguen pendientes.
 - **Resultados:** e2e en modo estricto, 80 suites y 1863 pruebas en verde; unitarias de la api, 77 suites y 1109 pruebas en verde; build, lint, formato y tipos sin errores.
+
+Implementación de la fase 9f (push, tiempo real y límites):
+
+- **Productores y consumidores.**
+  - El único productor de eventos y avisos push es `AvisosPedidosService` (`ventas/avisos`). Lo llaman la creación, edición y cancelación de pedidos, la facturación y la anulación.
+  - Los consumidores son el canal SSE `GET /api/tiempo-real/eventos` (`TiempoRealService`) y el envío push (`PushService`).
+  - La empresa sale del contexto validado (`empresaExigida()`) al publicar, y del usuario autenticado al conectar. Nunca de encabezados, consulta o cuerpo enviados por el cliente.
+- **Eventos de tiempo real.**
+  - `CambioPedidos` lleva `empresaId`. Cada conexión solo recibe cambios de la empresa de su sesión, además de su filtro por permiso o creador.
+  - La revalidación periódica cierra el canal si la sesión ya no es de esa empresa.
+  - Un `X-Empresa-Id` o un `empresaId` en la consulta no cambian lo que recibe la conexión.
+- **Suscripciones push.**
+  - `DestinatariosPush` lleva la empresa. Los candidatos, sus suscripciones y la limpieza de suscripciones expiradas se buscan en esa empresa.
+  - Registrar una suscripción la guarda con la empresa del usuario, según las llaves de la fase 6c.
+  - El endpoint sigue siendo único global. Si ya pertenece a otra empresa, el registro responde 409 (`MENSAJE_SUSCRIPCION_AJENA`) y no modifica ni revela la fila ajena: el `upsert` exige la misma empresa y la transacción comprueba a quién quedó el endpoint.
+  - Borrar una suscripción solo afecta filas de la empresa y el usuario de la sesión.
+- **Límites de peticiones.**
+  - Los contadores por usuario de pedidos (cliente y empleado) usan la clave `empresa:<id>|usuario:<id>`, con la empresa de la sesión validada.
+  - Se conservan globales, por IP o por IP y teléfono, los límites que protegen recursos compartidos o rutas públicas: el general, los intentos de inicio de sesión, los fallos por IP, las altas por IP y el público del catálogo. El teléfono es global hasta D1, y las rutas públicas no tienen empresa hasta la fase 13.
+- **Pruebas.**
+  - `apps/api/test/aislamiento-notificaciones.e2e-spec.ts` cubre las 3 rutas de push y tiempo real, que el inventario de rutas ya no marca como pendientes de 9f. Usa sesiones de A y B y un proveedor push simulado.
+  - Suscripciones: se guardan con la empresa del usuario aunque el cliente declare otra (encabezado, consulta o `empresaId` en el cuerpo, que responde 400). A no puede tomar ni borrar la suscripción de B, ni B la de A.
+  - Notificaciones: un pedido de B solo notifica el dispositivo de B, y uno de A solo el de A.
+  - Tiempo real: con conexiones simultáneas de A, de B y de A declarando la empresa B, cada una recibe solo los cambios de su empresa.
+  - Límites: con un límite de 2 pedidos por hora, el tercer pedido del cliente de B responde 429 aunque declare la empresa A, y el cliente de A no queda bloqueado.
+  - Sin los cambios fallan 5 de sus 7 pruebas. La de límites también pasa sin ellos, porque los ids de usuario ya son únicos entre empresas; la clave con empresa lo vuelve explícito.
+  - `src/comun/limites/pedidos-por-cliente.spec.ts` comprueba la clave con empresa, que ignora una empresa declarada por el cliente y que los contadores no se comparten. Las specs de avisos, push y tiempo real cubren la empresa en eventos y destinatarios, y que sin contexto no se publica.
+- **Límites de la fase 9f.**
+  - Los contadores siguen en memoria por proceso (sección «Limitaciones conocidas» de `CLAUDE.md`).
+  - Seguridad, usuarios y permisos siguen pendientes de la fase 9e, que depende de D1.
+- **Resultados:** e2e en modo estricto, 81 suites y 1870 pruebas en verde; unitarias de la api, 78 suites y 1116 pruebas en verde; build, lint, formato y tipos sin errores.
 - **Pruebas a nivel de base** tras activar RLS: con `almacenity_app` y contexto de A, un `SELECT` directo sobre cada tabla de empresa no devuelve filas de B; sin contexto, devuelve cero filas.
 
 ## 13. Fases
@@ -736,7 +767,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 9c | Finanzas, cobros y excepciones (implementada, sección 12) | 5, 6d, 7 | `refactor(finance): scope data access by company` |
 | 9d | Reportes (implementada, sección 12) | 9c | `refactor(reports): scope reports by company` |
 | 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa; alta de usuarios y contraseñas según D1; los permisos y su historial se escriben con la empresa del usuario | 2b, 5, 6c, 8, D1 | `refactor(auth): scope users and permissions by company` |
-| 9f | Push, tiempo real y límites de peticiones; las suscripciones se guardan con la empresa del usuario | 4, 6c | `refactor(api): scope notifications and events by company` |
+| 9f | Push, tiempo real y límites de peticiones; las suscripciones se guardan con la empresa del usuario (implementada, sección 12) | 4, 6c | `refactor(api): scope notifications and events by company` |
 | 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma | 5 | `chore(db): separate migration and application roles` |
 | 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
 | 11c | RLS con `FORCE` en las 4 tablas de relación | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |

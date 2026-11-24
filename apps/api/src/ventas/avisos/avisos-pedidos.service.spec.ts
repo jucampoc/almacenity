@@ -1,4 +1,9 @@
 import { Logger } from '@nestjs/common';
+import {
+  ejecutarConContexto,
+  fijarSesionEnContexto,
+  MENSAJE_EMPRESA_EXIGIDA,
+} from '../../comun/contexto/contexto-peticion';
 import type { PushService } from '../../comun/push/push.service';
 import { EventosPedidos, type CambioPedidos } from '../../comun/tiempo-real/eventos-pedidos';
 import {
@@ -6,6 +11,15 @@ import {
   notificacionListoParaEmpacar,
   notificacionPedidoNuevo,
 } from './avisos-pedidos.service';
+
+const EMPRESA = 3;
+
+function enEmpresa<T>(operacion: () => T): T {
+  return ejecutarConContexto(function () {
+    fijarSesionEnContexto(1, EMPRESA);
+    return operacion();
+  });
+}
 
 describe('AvisosPedidosService', function () {
   const push = { notificar: jest.fn() };
@@ -41,11 +55,13 @@ describe('AvisosPedidosService', function () {
   it('al crear un pedido publica el cambio y notifica a pedidos.ver_todos sin incluir al creador', function () {
     push.notificar.mockResolvedValue({ enviadas: 1, expiradas: 0, fallidas: 0 });
 
-    avisos.pedidoCreado({ numero: 57, creadoPorId: 4 });
+    enEmpresa(function () {
+      return avisos.pedidoCreado({ numero: 57, creadoPorId: 4 });
+    });
 
-    expect(recibidos).toEqual([{ creadoPorId: 4 }]);
+    expect(recibidos).toEqual([{ empresaId: EMPRESA, creadoPorId: 4 }]);
     expect(push.notificar).toHaveBeenCalledWith(
-      { permiso: 'pedidos.ver_todos', excluirUsuarioId: 4 },
+      { empresaId: EMPRESA, permiso: 'pedidos.ver_todos', excluirUsuarioId: 4 },
       notificacionPedidoNuevo(57),
     );
   });
@@ -53,7 +69,11 @@ describe('AvisosPedidosService', function () {
   it('no espera al proveedor push', function () {
     push.notificar.mockReturnValue(new Promise(function () {}));
 
-    expect(avisos.pedidoCreado({ numero: 1, creadoPorId: 4 })).toBeUndefined();
+    expect(
+      enEmpresa(function () {
+        return avisos.pedidoCreado({ numero: 1, creadoPorId: 4 });
+      }),
+    ).toBeUndefined();
     expect(recibidos).toHaveLength(1);
   });
 
@@ -61,7 +81,9 @@ describe('AvisosPedidosService', function () {
     push.notificar.mockRejectedValue(new Error('base caída'));
 
     expect(function () {
-      avisos.pedidoCreado({ numero: 2, creadoPorId: 4 });
+      enEmpresa(function () {
+        return avisos.pedidoCreado({ numero: 2, creadoPorId: 4 });
+      });
     }).not.toThrow();
     await new Promise(setImmediate);
 
@@ -71,10 +93,20 @@ describe('AvisosPedidosService', function () {
     );
   });
 
-  it('un cambio de estado solo publica el evento, sin push', function () {
-    avisos.pedidoCambiado({ creadoPorId: 8 });
+  it('sin empresa en el contexto no publica ni notifica', function () {
+    expect(function () {
+      avisos.pedidoCreado({ numero: 1, creadoPorId: 4 });
+    }).toThrow(MENSAJE_EMPRESA_EXIGIDA);
+    expect(recibidos).toEqual([]);
+    expect(push.notificar).not.toHaveBeenCalled();
+  });
 
-    expect(recibidos).toEqual([{ creadoPorId: 8 }]);
+  it('un cambio de estado solo publica el evento, sin push', function () {
+    enEmpresa(function () {
+      return avisos.pedidoCambiado({ creadoPorId: 8 });
+    });
+
+    expect(recibidos).toEqual([{ empresaId: EMPRESA, creadoPorId: 8 }]);
     expect(push.notificar).not.toHaveBeenCalled();
   });
 
@@ -93,12 +125,14 @@ describe('AvisosPedidosService', function () {
     it('publica el cambio y notifica a empaque.gestionar sin excluir a nadie', function () {
       push.notificar.mockResolvedValue({ enviadas: 1, expiradas: 0, fallidas: 0 });
 
-      avisos.pedidoListoParaEmpacar({ numero: 57, creadoPorId: 4 });
+      enEmpresa(function () {
+        return avisos.pedidoListoParaEmpacar({ numero: 57, creadoPorId: 4 });
+      });
 
-      expect(recibidos).toEqual([{ creadoPorId: 4 }]);
+      expect(recibidos).toEqual([{ empresaId: EMPRESA, creadoPorId: 4 }]);
       expect(push.notificar).toHaveBeenCalledTimes(1);
       expect(push.notificar).toHaveBeenCalledWith(
-        { permiso: 'empaque.gestionar', excluirUsuarioId: null },
+        { empresaId: EMPRESA, permiso: 'empaque.gestionar', excluirUsuarioId: null },
         notificacionListoParaEmpacar(57),
       );
     });
@@ -107,7 +141,9 @@ describe('AvisosPedidosService', function () {
       push.notificar.mockRejectedValue(new Error('sin red'));
 
       expect(function () {
-        avisos.pedidoListoParaEmpacar({ numero: 8, creadoPorId: 4 });
+        enEmpresa(function () {
+          return avisos.pedidoListoParaEmpacar({ numero: 8, creadoPorId: 4 });
+        });
       }).not.toThrow();
       await new Promise(setImmediate);
 

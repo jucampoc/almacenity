@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Observable, Subject } from 'rxjs';
 
 export interface CambioPedidos {
+  empresaId: number;
   creadoPorId: number;
 }
 

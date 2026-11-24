@@ -5,6 +5,7 @@ import {
   type NotificacionPush,
   type Permiso,
 } from '@almacenity/tipos';
+import { empresaExigida } from '../../comun/contexto/contexto-peticion';
 import { PushService } from '../../comun/push/push.service';
 import { EventosPedidos } from '../../comun/tiempo-real/eventos-pedidos';
 
@@ -67,7 +68,8 @@ export class AvisosPedidosService {
     numero: number,
   ): void {
     const registro = this.registro;
-    this.push.notificar({ permiso, excluirUsuarioId }, notificacion).catch(function (
+    const empresaId = empresaExigida();
+    this.push.notificar({ empresaId, permiso, excluirUsuarioId }, notificacion).catch(function (
       error: unknown,
     ) {
       registro.error(
@@ -78,6 +80,6 @@ export class AvisosPedidosService {
   }
 
   pedidoCambiado(pedido: Pick<PedidoAvisado, 'creadoPorId'>): void {
-    this.eventos.publicar({ creadoPorId: pedido.creadoPorId });
+    this.eventos.publicar({ empresaId: empresaExigida(), creadoPorId: pedido.creadoPorId });
   }
 }

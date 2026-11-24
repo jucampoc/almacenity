@@ -1,6 +1,9 @@
 export const MENSAJE_PUSH_NO_CONFIGURADO =
   'Las notificaciones no están configuradas en el servidor';
 
+export const MENSAJE_SUSCRIPCION_AJENA =
+  'Este dispositivo ya recibe notificaciones de otra cuenta. Desactívalas allí antes de activarlas aquí.';
+
 export const MENSAJES_SUSCRIPCION_PUSH = {
   endpointObligatorio: 'El endpoint de la suscripción es obligatorio',
   endpointTexto: 'El endpoint de la suscripción debe ser un texto',

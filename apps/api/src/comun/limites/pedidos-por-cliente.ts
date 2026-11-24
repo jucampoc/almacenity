@@ -19,7 +19,7 @@ export const LIMITE_PEDIDOS_EMPLEADO_POR_DEFECTO = 120;
 
 export function claveUsuario(contexto: ExecutionContext): string {
   const usuario = contexto.switchToHttp().getRequest<SolicitudAutenticada>().usuario;
-  return usuario ? `usuario:${usuario.sub}` : '';
+  return usuario ? `empresa:${usuario.empresaId}|usuario:${usuario.sub}` : '';
 }
 
 @Injectable()

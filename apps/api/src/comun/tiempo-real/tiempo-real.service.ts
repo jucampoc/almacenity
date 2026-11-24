@@ -47,12 +47,20 @@ export class TiempoRealService {
     const seguridad = this.seguridad;
 
     function esRelevante(cambio: CambioPedidos): boolean {
+      if (cambio.empresaId !== usuario.empresaId) {
+        return false;
+      }
       return tienePermiso(permisos, PERMISO_VER_TODOS) || cambio.creadoPorId === usuario.sub;
     }
 
     async function sigueVigente(): Promise<boolean> {
       const actual = await seguridad.validarSesion(token);
-      if (!actual || actual.sub !== usuario.sub || !puedeVerPedidos(actual.permisos)) {
+      if (
+        !actual ||
+        actual.sub !== usuario.sub ||
+        actual.empresaId !== usuario.empresaId ||
+        !puedeVerPedidos(actual.permisos)
+      ) {
         return false;
       }
       permisos = actual.permisos;

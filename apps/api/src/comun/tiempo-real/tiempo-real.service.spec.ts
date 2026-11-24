@@ -57,8 +57,8 @@ describe('TiempoRealService', function () {
   it('con pedidos.ver_todos recibe todos los cambios de pedidos', function () {
     const { tipos } = escuchar(ENCARGADA);
 
-    eventos.publicar({ creadoPorId: 3 });
-    eventos.publicar({ creadoPorId: 9 });
+    eventos.publicar({ empresaId: 1, creadoPorId: 3 });
+    eventos.publicar({ empresaId: 1, creadoPorId: 9 });
 
     expect(tipos).toEqual(['conectado', 'pedidos', 'pedidos']);
   });
@@ -66,10 +66,21 @@ describe('TiempoRealService', function () {
   it('con pedidos.ver_propios solo recibe los cambios de los pedidos que creó', function () {
     const { tipos } = escuchar(DISTRIBUIDOR);
 
-    eventos.publicar({ creadoPorId: 9 });
-    eventos.publicar({ creadoPorId: 3 });
+    eventos.publicar({ empresaId: 1, creadoPorId: 9 });
+    eventos.publicar({ empresaId: 1, creadoPorId: 3 });
 
     expect(tipos).toEqual(['conectado', 'pedidos']);
+  });
+
+  it('no entrega cambios de otra empresa, aunque el creador o los permisos coincidan', function () {
+    const deLaEncargada = escuchar(ENCARGADA);
+    const delDistribuidor = escuchar(DISTRIBUIDOR);
+
+    eventos.publicar({ empresaId: 2, creadoPorId: 3 });
+    eventos.publicar({ empresaId: 2, creadoPorId: 9 });
+
+    expect(deLaEncargada.tipos).toEqual(['conectado']);
+    expect(delDistribuidor.tipos).toEqual(['conectado']);
   });
 
   it('el evento no lleva datos del pedido', function () {
@@ -78,7 +89,7 @@ describe('TiempoRealService', function () {
       mensajes.push(mensaje);
     });
 
-    eventos.publicar({ creadoPorId: 3 });
+    eventos.publicar({ empresaId: 1, creadoPorId: 3 });
 
     expect(mensajes[1]).toEqual({ type: 'pedidos', data: {} });
   });
@@ -100,12 +111,13 @@ describe('TiempoRealService', function () {
     ['la sesión expiró o el usuario se desactivó', null],
     ['el token es de otro usuario', usuario(99, ['pedidos.ver_todos'])],
     ['perdió el acceso a los pedidos', usuario(2, ['productos.ver'])],
+    ['el usuario ya no es de la misma empresa', { ...ENCARGADA, empresaId: 2 }],
   ])('cierra el canal si %s', async function (_caso, actual) {
     seguridad.validarSesion.mockResolvedValue(actual);
     const { tipos, estado } = escuchar(ENCARGADA);
 
     await latir();
-    eventos.publicar({ creadoPorId: 3 });
+    eventos.publicar({ empresaId: 1, creadoPorId: 3 });
 
     expect(estado.completo).toBe(true);
     expect(tipos).toEqual(['conectado']);
@@ -124,10 +136,10 @@ describe('TiempoRealService', function () {
     seguridad.validarSesion.mockResolvedValue(usuario(2, ['pedidos.ver_propios']));
     const { tipos } = escuchar(ENCARGADA);
 
-    eventos.publicar({ creadoPorId: 9 });
+    eventos.publicar({ empresaId: 1, creadoPorId: 9 });
     await latir();
-    eventos.publicar({ creadoPorId: 9 });
-    eventos.publicar({ creadoPorId: 2 });
+    eventos.publicar({ empresaId: 1, creadoPorId: 9 });
+    eventos.publicar({ empresaId: 1, creadoPorId: 2 });
 
     expect(tipos).toEqual(['conectado', 'pedidos', 'latido', 'pedidos']);
   });
@@ -137,7 +149,7 @@ describe('TiempoRealService', function () {
     const { tipos } = escuchar(ENCARGADA);
 
     suscripcion?.unsubscribe();
-    eventos.publicar({ creadoPorId: 3 });
+    eventos.publicar({ empresaId: 1, creadoPorId: 3 });
     await latir();
 
     expect(tipos).toEqual(['conectado']);
@@ -152,7 +164,7 @@ describe('TiempoRealService', function () {
       segunda.push(mensaje.type as string);
     });
 
-    eventos.publicar({ creadoPorId: 9 });
+    eventos.publicar({ empresaId: 1, creadoPorId: 9 });
 
     expect(primera.tipos).toEqual(['conectado', 'pedidos']);
     expect(segunda).toEqual(['conectado']);
