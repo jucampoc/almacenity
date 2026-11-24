@@ -491,7 +491,7 @@ Inventario de cada `pg_advisory_xact_lock` del código, con la regla que protege
 | `hashtextextended(clave_idempotencia, 1)` | `finanzas.repository.bloquearClave` (registrar pago) | Un reintento con la misma clave devuelve el mismo pago | Global | **Global**. `pagos.clave_idempotencia` es único global |
 | `hashtextextended(clave_idempotencia, 3)` | `excepciones.repository.bloquearClave` (acción de excepción) | Un reintento con la misma clave devuelve el mismo evento | Global | **Global**. `excepciones_pago_eventos.clave_idempotencia` es único global |
 | `hashtextextended('cliente-telefono:' \|\| dígitos, 0)` | `clientes.repository.bloquearTelefono` (crear cliente) | No hay dos clientes activos con el mismo teléfono, y el teléfono no es de un empleado | Global | **Global**. La búsqueda de clientes por teléfono es global hasta la fase 9b, y el teléfono de los usuarios es único global hasta D1 (fase 6b o 22) |
-| `pg_advisory_xact_lock(7302, 0)` | `inventario.repository.bloquearUbicaciones` (crear, renombrar y asignar cuartos y cajas) | Cuartos y cajas sin repetirse sin distinguir mayúsculas | Global | **Global**. La base ya exige unicidad por empresa (fase 6), pero las búsquedas sin distinguir mayúsculas del servicio siguen siendo globales hasta la fase 9a, que cambiará la clave junto con ellas |
+| `pg_advisory_xact_lock(7302, empresa_id)` | `inventario.repository.bloquearUbicaciones` (crear, renombrar y asignar cuartos y cajas) | Cuartos y cajas sin repetirse sin distinguir mayúsculas | Global | **Global** en la fase 8; **por empresa desde la fase 9a**, junto con las búsquedas sin distinguir mayúsculas, que ahora filtran por la empresa del contexto |
 
 Decisiones:
 
@@ -534,9 +534,9 @@ Decisiones:
   - Las cuatro llaves opcionales (`productos.ubicacion_id`, `producto_fotos.variante_id`, `movimientos_inventario.pedido_id` y `pagos.cuadre_id`) son `MATCH SIMPLE`: con la columna en nulo no se comprueban. Prisma 7.10 las acepta con `empresaId` obligatorio y la columna opcional.
   - Las llaves hacia `usuarios` y `empresas` no cambian (fases 6c, 6d y 16).
 - **Código.**
-  - `buscarProductoPorCodigo` pasa de `findUnique` a `findFirst` por código, igual de global que antes, hasta que la fase 9a agregue la empresa.
+  - `buscarProductoPorCodigo` pasa de `findUnique` a `findFirst` por código, igual de global que antes, hasta que la fase 9a agregue la empresa. (Hecho en la fase 9a: ahora filtra por la empresa del contexto.)
   - Las semillas y las pruebas que buscaban por `codigo`, `nombre` o `cuarto_caja` usan la clave compuesta con `EMPRESA_INICIAL_ID`.
-  - Hasta la fase 9a, las comprobaciones previas de los servicios siguen buscando en todas las empresas: código de producto, categorías, y cuartos y cajas sin distinguir mayúsculas bajo el bloqueo `7302`. Con una sola empresa no cambia nada. En pruebas, la API todavía no deja usar en una empresa un código o nombre que solo exista en otra, aunque la base ya lo admite.
+  - Hasta la fase 9a, las comprobaciones previas de los servicios siguen buscando en todas las empresas: código de producto, categorías, y cuartos y cajas sin distinguir mayúsculas bajo el bloqueo `7302`. Con una sola empresa no cambia nada. En pruebas, la API todavía no deja usar en una empresa un código o nombre que solo exista en otra, aunque la base ya lo admite. (Resuelto en la fase 9a.)
 - **Datos existentes.**
   - La migración no escribe filas. Cada `ADD CONSTRAINT` valida todas las filas existentes: no hay `NOT VALID`.
   - La base `_e2e`, creada solo con migraciones, coincide con `schema.prisma`: `prisma migrate diff` da una migración vacía.
@@ -618,6 +618,31 @@ Implementación de la fase 3:
 - La empresa B la crea `sembrarEmpresaB` (`apps/api/test/aislamiento/semilla-empresa-b.ts`) al iniciar cada suite de aislamiento, y `limpiarEmpresaB` la elimina al terminar. No queda sembrada de forma permanente porque, hasta las fases 9, las rutas no filtran por empresa y sus datos aparecerían en las aserciones de las demás suites. La semilla se niega a correr si la base no termina en `_e2e` o no tiene el permiso.
 - `apps/api/test/aislamiento/inventario-rutas.ts` clasifica cada ruta como caso de aislamiento (archivo de pruebas existente), pendiente de una fase (9a–9f, 12 o 13) o exclusión con motivo; `aislamiento-rutas.e2e-spec.ts` lo compara con las rutas registradas en Nest.
 - **Modo estricto** (sección 7.4) activo en pruebas desde la fase 5.
+
+Implementación de la fase 9a (inventario):
+
+- **Repositorios con empresa.** `inventario.repository`, `movimientos.repository`, `alertas-stock.repository` y `reservas.repository` toman la empresa del contexto validado de la petición con `empresaExigida()`. Nunca la toman de la solicitud, y la función falla si no hay contexto.
+  - Cada lectura, actualización y borrado filtra por `empresa_id`, también las búsquedas por `id` (`where: { id, empresaId }`).
+  - Cada escritura lo guarda explícitamente: categorías, cuartos, ubicaciones, productos (con sus variantes y su primer precio anidados), precios, fotos y movimientos.
+  - Las consultas raw lo filtran en el `WHERE` y en las uniones: conteo de categorías, bloqueo de categorías (`FOR UPDATE`), alertas y resumen de alertas, y bloqueo de variantes (`FOR UPDATE`).
+  - Los métodos que reciben `tx` lo siguen usando dentro de la misma transacción.
+- **Bloqueo de ubicaciones.** Pasa de `pg_advisory_xact_lock(7302, 0)` a `pg_advisory_xact_lock(7302, empresa_id)`, coordinado con las búsquedas de cuartos y cajas sin distinguir mayúsculas, que ahora son de la misma empresa. Dos empresas pueden crear a la vez el cuarto «Bodega» sin esperarse.
+- **Ids de otra empresa.**
+  - En la ruta responden 404, igual que un id inexistente.
+  - En el cuerpo (categoría de un producto o categoría destino) responden lo mismo que un id inexistente.
+  - Los códigos, nombres y cajas de otra empresa ya no chocan con las comprobaciones previas: A puede crear el código o el nombre que solo tiene B.
+- **Efecto en ventas, sin cambiar su código.** `ReservasService` y `MovimientosService` bloquean variantes con la empresa del contexto. Un pedido, edición, cancelación o devolución que intente reservar o mover variantes de otra empresa no las encuentra.
+- **Pruebas.**
+  - `apps/api/test/aislamiento-inventario.e2e-spec.ts` tiene un caso para cada una de las 30 rutas de inventario, que el inventario de rutas ya no marca como pendientes de 9a. Con la encargada de A usa ids, códigos, nombres, cajas y búsquedas de B: rutas por id, ids en el cuerpo, listados, búsquedas por código y por categoría, alertas, resumen de alertas, movimientos, precios, fotos y ubicaciones.
+  - Después de cada caso comprueba que las filas de inventario de B no cambiaron (huella de las 8 tablas).
+  - Una prueba compara sus casos con las rutas que el inventario asigna al archivo.
+  - Sin los cambios de los repositorios, 30 de sus 31 pruebas fallan.
+- **Límites de la fase 9a.**
+  - El catálogo público (`/api/catalogo/*`) sigue mostrando productos de todas las empresas hasta la fase 13.
+  - Las URL y los archivos de fotos no llevan empresa hasta la fase 12.
+  - Ventas, finanzas, reportes, seguridad y permisos siguen pendientes de sus fases 9.
+  - Las semillas siguen escribiendo directamente con `EMPRESA_INICIAL_ID`.
+- **Resultados:** e2e en modo estricto, 77 suites y 1807 pruebas en verde; unitarias de la api, 77 suites y 1109 pruebas en verde; build, lint, formato y tipos sin errores.
 - **Pruebas a nivel de base** tras activar RLS: con `almacenity_app` y contexto de A, un `SELECT` directo sobre cada tabla de empresa no devuelve filas de B; sin contexto, devuelve cero filas.
 
 ## 13. Fases
@@ -639,7 +664,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 6d | Llaves compuestas `(empresa_id, columna) → usuarios(empresa_id, id)` en las 22 columnas de negocio de la sección 4.4, con sus índices; pruebas de referencias cruzadas | 2a, 3, 6c | `refactor(db): bind business user references to their company` |
 | 7 | Numeración de pedidos y facturas por empresa; pruebas de números repetidos entre empresas. Adelanta de 9b y 9c solo las búsquedas y bloqueos privados por número (sección 8) | 6 | `refactor(sales): number orders and invoices per company` |
 | 8 | Bloqueos asesores con la empresa en la clave (inventario en la sección 8). Adelanta de 9e el conteo del último dueño activo por empresa | 5 | `refactor(api): scope advisory locks by company` |
-| 9a | Inventario: consultas y raw con empresa; casos de aislamiento | 5, 6, 6d | `refactor(inventory): scope data access by company` |
+| 9a | Inventario: consultas y raw con empresa; casos de aislamiento (implementada, sección 12) | 5, 6, 6d | `refactor(inventory): scope data access by company` |
 | 9b | Ventas, empaque, entregas y devoluciones | 5, 6d, 7 | `refactor(sales): scope data access by company` |
 | 9c | Finanzas, cobros y excepciones | 5, 6d, 7 | `refactor(finance): scope data access by company` |
 | 9d | Reportes | 9c | `refactor(reports): scope reports by company` |

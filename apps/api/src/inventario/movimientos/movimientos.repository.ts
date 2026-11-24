@@ -5,6 +5,7 @@ import {
   Prisma,
   TipoMovimiento,
 } from '../../generated/prisma/client';
+import { empresaExigida } from '../../comun/contexto/contexto-peticion';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export type Transaccion = Prisma.TransactionClient;
@@ -79,7 +80,7 @@ export function bloquearVariantesPorId(
       p.maneja_variantes AS "manejaVariantes"
     FROM variantes v
     JOIN productos p ON p.id = v.producto_id
-    WHERE v.id = ANY(${ids})
+    WHERE v.empresa_id = ${empresaExigida()} AND v.id = ANY(${ids})
     ORDER BY v.id
     FOR UPDATE OF v`;
 }
@@ -103,19 +104,19 @@ export class MovimientosRepository {
     costoPromedio: Prisma.Decimal,
   ): Promise<void> {
     await tx.variante.update({
-      where: { id: varianteId },
+      where: { id: varianteId, empresaId: empresaExigida() },
       data: { stockActual, costoPromedio },
     });
   }
 
   crearMovimiento(tx: Transaccion, datos: DatosMovimiento): Promise<MovimientoInventario> {
-    return tx.movimientoInventario.create({ data: datos });
+    return tx.movimientoInventario.create({ data: { ...datos, empresaId: empresaExigida() } });
   }
 
   buscarProductoHistorial(id: number): Promise<ProductoHistorial | null> {
     return this.prisma.enEmpresa(function (tx) {
       return tx.producto.findUnique({
-        where: { id },
+        where: { id, empresaId: empresaExigida() },
         select: { id: true, manejaVariantes: true, variantes: { select: { id: true } } },
       });
     });
@@ -123,6 +124,7 @@ export class MovimientosRepository {
 
   listarHistorial(consulta: ConsultaHistorial): Promise<MovimientoConRelaciones[]> {
     const condiciones: Prisma.MovimientoInventarioWhereInput[] = [
+      { empresaId: empresaExigida() },
       { varianteId: { in: consulta.varianteIds } },
       { fecha: consulta.fecha },
     ];

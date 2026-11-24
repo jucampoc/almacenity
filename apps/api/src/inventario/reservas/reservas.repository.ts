@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { empresaExigida } from '../../comun/contexto/contexto-peticion';
 import {
   bloquearVariantesPorId,
   type Transaccion,
@@ -16,6 +17,9 @@ export class ReservasRepository {
     varianteId: number,
     stockReservado: number,
   ): Promise<void> {
-    await tx.variante.update({ where: { id: varianteId }, data: { stockReservado } });
+    await tx.variante.update({
+      where: { id: varianteId, empresaId: empresaExigida() },
+      data: { stockReservado },
+    });
   }
 }

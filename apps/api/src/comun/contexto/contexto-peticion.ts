@@ -31,7 +31,7 @@ export function empresaDelContexto(): number | undefined {
 }
 
 export const MENSAJE_EMPRESA_EXIGIDA =
-  'La búsqueda por número necesita la empresa de una petición autenticada.';
+  'La consulta necesita la empresa de una petición autenticada.';
 
 export function empresaExigida(): number {
   const empresaId = empresaDelContexto();

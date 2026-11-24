@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { FiltroAlertas } from '@almacenity/tipos';
 import { Prisma } from '../../generated/prisma/client';
+import { empresaExigida } from '../../comun/contexto/contexto-peticion';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export interface FilaAlerta {
@@ -59,6 +60,7 @@ export class AlertasStockRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   listarAlertas(filtro: FiltroAlertas): Promise<FilaAlerta[]> {
+    const empresaId = empresaExigida();
     return this.prisma.enEmpresa(function (tx) {
       return tx.$queryRaw<FilaAlerta[]>`
       SELECT
@@ -90,12 +92,13 @@ export class AlertasStockRepository {
         ORDER BY pf.id
         LIMIT 1
       ) f ON true
-      WHERE ${condicionesAlertas(filtro)}
+      WHERE v.empresa_id = ${empresaId} AND ${condicionesAlertas(filtro)}
     `;
     });
   }
 
   async contarAlertas(): Promise<FilaResumenAlertas> {
+    const empresaId = empresaExigida();
     const [fila] = await this.prisma.enEmpresa(function (tx) {
       return tx.$queryRaw<FilaResumenAlertas[]>`
       SELECT
@@ -103,7 +106,7 @@ export class AlertasStockRepository {
         (COUNT(*) FILTER (WHERE v.stock_actual - v.stock_reservado <= 0))::int AS agotadas
       FROM variantes v
       JOIN productos p ON p.id = v.producto_id
-      WHERE ${condicionesAlertas({})}
+      WHERE v.empresa_id = ${empresaId} AND ${condicionesAlertas({})}
     `;
     });
     return fila;
