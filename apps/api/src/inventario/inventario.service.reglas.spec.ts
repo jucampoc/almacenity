@@ -10,11 +10,12 @@ import { MovimientosService } from './movimientos/movimientos.service';
 const TX_REGLAS = { soy: 'tx' } as unknown as Transaccion;
 
 const AHORA = new Date('2026-10-06T12:00:00.000Z');
-const CATEGORIA = { id: 1, nombre: 'Hogar', creadoEn: AHORA, actualizadoEn: AHORA };
+const CATEGORIA = { id: 1, empresaId: 1, nombre: 'Hogar', creadoEn: AHORA, actualizadoEn: AHORA };
 
 function crearVariante(id: number, cambios: Record<string, unknown> = {}) {
   return {
     id,
+    empresaId: 1,
     productoId: 1,
     nombre: 'Única',
     codigo: null,
@@ -32,6 +33,7 @@ function crearVariante(id: number, cambios: Record<string, unknown> = {}) {
 function crearProducto(cambios: Partial<ProductoConRelaciones> = {}): ProductoConRelaciones {
   return {
     id: 1,
+    empresaId: 1,
     codigo: 'P-100',
     nombre: 'Producto',
     descripcion: null,
@@ -49,6 +51,7 @@ function crearProducto(cambios: Partial<ProductoConRelaciones> = {}): ProductoCo
     precios: [
       {
         id: 1,
+        empresaId: 1,
         productoId: 1,
         precio: new Prisma.Decimal('9900.00'),
         vigenteDesde: AHORA,

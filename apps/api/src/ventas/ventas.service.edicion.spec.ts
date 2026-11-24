@@ -66,6 +66,7 @@ function detalle(varianteId: number, cantidad: number, precio: string, costo = '
 function pedido(cambios: Partial<PedidoGestion> = {}): PedidoGestion {
   return {
     id: 30,
+    empresaId: 1,
     numero: 3,
     clienteId: 1,
     distribuidorId: null,

@@ -142,6 +142,27 @@ model Empresa {
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
+  clientes               Cliente[]
+  categorias             Categoria[]
+  cuartos                Cuarto[]
+  ubicaciones            Ubicacion[]
+  productos              Producto[]
+  variantes              Variante[]
+  productoFotos          ProductoFoto[]
+  precios                Precio[]
+  movimientosInventario  MovimientoInventario[]
+  pedidos                Pedido[]
+  pedidoDetalles         PedidoDetalle[]
+  facturas               Factura[]
+  facturaCuotas          FacturaCuota[]
+  pagos                  Pago[]
+  cuadresEfectivo        CuadreEfectivo[]
+  excepcionesPago        ExcepcionPago[]
+  excepcionesPagoEventos ExcepcionPagoEvento[]
+  reembolsosPago         ReembolsoPago[]
+  devoluciones           Devolucion[]
+  devolucionFotos        DevolucionFoto[]
+
   @@map("empresas")
 }
 
@@ -239,6 +260,7 @@ model UsuarioPermisoHistorial {
 
 model Cliente {
   id            Int      @id @default(autoincrement())
+  empresaId     Int      @default(1) @map("empresa_id")
   usuarioId     Int?     @unique @map("usuario_id")
   nombre        String
   telefono      String
@@ -250,33 +272,45 @@ model Cliente {
   usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
   pedidos Pedido[]
 
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([empresaId])
   @@map("clientes")
 }
 
 model Categoria {
   id            Int      @id @default(autoincrement())
+  empresaId     Int      @default(1) @map("empresa_id")
   nombre        String   @unique
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   productos Producto[]
 
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([empresaId])
   @@map("categorias")
 }
 
 model Cuarto {
   id            Int      @id @default(autoincrement())
+  empresaId     Int      @default(1) @map("empresa_id")
   nombre        String   @unique
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   ubicaciones Ubicacion[]
 
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([empresaId])
   @@map("cuartos")
 }
 
 model Ubicacion {
   id            Int      @id @default(autoincrement())
+  empresaId     Int      @default(1) @map("empresa_id")
   cuarto        String
   caja          String
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
@@ -284,13 +318,16 @@ model Ubicacion {
 
   registroCuarto Cuarto     @relation(fields: [cuarto], references: [nombre], onDelete: Restrict, onUpdate: Cascade)
   productos      Producto[]
+  empresa        Empresa    @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([cuarto, caja])
+  @@index([empresaId])
   @@map("ubicaciones")
 }
 
 model Producto {
   id                  Int      @id @default(autoincrement())
+  empresaId           Int      @default(1) @map("empresa_id")
   codigo              String   @unique
   nombre              String
   descripcion         String?
@@ -307,14 +344,17 @@ model Producto {
   variantes Variante[]
   fotos     ProductoFoto[]
   precios   Precio[]
+  empresa   Empresa        @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([categoriaId])
   @@index([ubicacionId])
+  @@index([empresaId])
   @@map("productos")
 }
 
 model Variante {
   id             Int      @id @default(autoincrement())
+  empresaId      Int      @default(1) @map("empresa_id")
   productoId     Int      @map("producto_id")
   nombre         String
   codigo         String?  @unique
@@ -330,13 +370,16 @@ model Variante {
   fotos       ProductoFoto[]
   movimientos MovimientoInventario[]
   detalles    PedidoDetalle[]
+  empresa     Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([productoId, nombre])
+  @@index([empresaId])
   @@map("variantes")
 }
 
 model ProductoFoto {
   id            Int      @id @default(autoincrement())
+  empresaId     Int      @default(1) @map("empresa_id")
   productoId    Int      @map("producto_id")
   varianteId    Int?     @map("variante_id")
   url           String
@@ -347,14 +390,17 @@ model ProductoFoto {
 
   producto Producto  @relation(fields: [productoId], references: [id], onDelete: Restrict)
   variante Variante? @relation(fields: [varianteId], references: [id], onDelete: Restrict)
+  empresa  Empresa   @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([productoId])
   @@index([varianteId])
+  @@index([empresaId])
   @@map("producto_fotos")
 }
 
 model Precio {
   id            Int      @id @default(autoincrement())
+  empresaId     Int      @default(1) @map("empresa_id")
   productoId    Int      @map("producto_id")
   precio        Decimal  @db.Decimal(12, 2)
   vigenteDesde  DateTime @map("vigente_desde") @db.Timestamptz(3)
@@ -365,14 +411,17 @@ model Precio {
 
   producto Producto @relation(fields: [productoId], references: [id], onDelete: Restrict)
   usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  empresa  Empresa  @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([productoId, vigenteDesde])
   @@index([usuarioId])
+  @@index([empresaId])
   @@map("precios")
 }
 
 model MovimientoInventario {
   id              Int            @id @default(autoincrement())
+  empresaId       Int            @default(1) @map("empresa_id")
   varianteId      Int            @map("variante_id")
   usuarioId       Int            @map("usuario_id")
   tipo            TipoMovimiento
@@ -389,15 +438,18 @@ model MovimientoInventario {
   variante Variante @relation(fields: [varianteId], references: [id], onDelete: Restrict)
   usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
   pedido   Pedido?  @relation(fields: [pedidoId], references: [id], onDelete: Restrict)
+  empresa  Empresa  @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([usuarioId])
   @@index([pedidoId])
   @@index([varianteId, fecha])
+  @@index([empresaId])
   @@map("movimientos_inventario")
 }
 
 model Pedido {
   id                Int          @id @default(autoincrement())
+  empresaId         Int          @default(1) @map("empresa_id")
   numero            Int          @unique @default(autoincrement())
   clienteId         Int          @map("cliente_id")
   distribuidorId    Int?         @map("distribuidor_id")
@@ -424,6 +476,7 @@ model Pedido {
   detalles     PedidoDetalle[]
   factura      Factura?
   movimientos  MovimientoInventario[]
+  empresa      Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([clienteId])
   @@index([distribuidorId])
@@ -431,11 +484,13 @@ model Pedido {
   @@index([creadoPorId])
   @@index([canceladoPorId])
   @@index([estado])
+  @@index([empresaId])
   @@map("pedidos")
 }
 
 model PedidoDetalle {
   id             Int       @id @default(autoincrement())
+  empresaId      Int       @default(1) @map("empresa_id")
   pedidoId       Int       @map("pedido_id")
   varianteId     Int       @map("variante_id")
   cantidad       Int
@@ -451,15 +506,18 @@ model PedidoDetalle {
   variante     Variante     @relation(fields: [varianteId], references: [id], onDelete: Restrict)
   empacadaPor  Usuario?     @relation("LineaEmpacadaPor", fields: [empacadaPorId], references: [id], onDelete: Restrict)
   devoluciones Devolucion[]
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([pedidoId, varianteId])
   @@index([varianteId])
   @@index([empacadaPorId])
+  @@index([empresaId])
   @@map("pedido_detalles")
 }
 
 model Factura {
   id                 Int                 @id @default(autoincrement())
+  empresaId          Int                 @default(1) @map("empresa_id")
   numero             Int                 @unique
   pedidoId           Int                 @unique @map("pedido_id")
   fecha              DateTime            @default(now()) @db.Timestamptz(3)
@@ -478,13 +536,16 @@ model Factura {
   pagos       Pago[]
   excepciones ExcepcionPago[]
   cuotas      FacturaCuota[]
+  empresa     Empresa         @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([estado])
+  @@index([empresaId])
   @@map("facturas")
 }
 
 model FacturaCuota {
   id            Int      @id @default(autoincrement())
+  empresaId     Int      @default(1) @map("empresa_id")
   facturaId     Int      @map("factura_id")
   numero        Int
   fecha         DateTime @db.Timestamptz(3)
@@ -494,13 +555,16 @@ model FacturaCuota {
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   factura Factura @relation(fields: [facturaId], references: [id], onDelete: Restrict)
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([facturaId, numero])
+  @@index([empresaId])
   @@map("factura_cuotas")
 }
 
 model Pago {
   id                Int       @id @default(autoincrement())
+  empresaId         Int       @default(1) @map("empresa_id")
   facturaId         Int       @map("factura_id")
   monto             Decimal   @db.Decimal(12, 2)
   medio             MedioPago
@@ -522,17 +586,20 @@ model Pago {
   cuadre        CuadreEfectivo? @relation(fields: [cuadreId], references: [id], onDelete: Restrict)
   excepcion     ExcepcionPago?
   reembolso     ReembolsoPago?
+  empresa       Empresa         @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([id, facturaId])
   @@index([facturaId])
   @@index([recibidoPorId])
   @@index([confirmadoPorId])
   @@index([cuadreId])
+  @@index([empresaId])
   @@map("pagos")
 }
 
 model CuadreEfectivo {
   id             Int      @id @default(autoincrement())
+  empresaId      Int      @default(1) @map("empresa_id")
   distribuidorId Int      @map("distribuidor_id")
   recibidoPorId  Int      @map("recibido_por")
   fecha          DateTime @default(now()) @db.Timestamptz(3)
@@ -545,14 +612,17 @@ model CuadreEfectivo {
   distribuidor Usuario @relation("CuadreDistribuidor", fields: [distribuidorId], references: [id], onDelete: Restrict)
   recibidoPor  Usuario @relation("CuadreRecibidoPor", fields: [recibidoPorId], references: [id], onDelete: Restrict)
   pagos        Pago[]
+  empresa      Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([distribuidorId, fecha])
   @@index([recibidoPorId])
+  @@index([empresaId])
   @@map("cuadres_efectivo")
 }
 
 model ExcepcionPago {
   id            Int                     @id @default(autoincrement())
+  empresaId     Int                     @default(1) @map("empresa_id")
   pagoId        Int                     @unique @map("pago_id")
   facturaId     Int                     @map("factura_id")
   estado        EstadoExcepcionPago     @default(abierta)
@@ -575,6 +645,7 @@ model ExcepcionPago {
   cerradaPor Usuario?              @relation("ExcepcionCerradaPor", fields: [cerradaPorId], references: [id], onDelete: Restrict)
   eventos    ExcepcionPagoEvento[]
   reembolso  ReembolsoPago?
+  empresa    Empresa               @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([pagoId, facturaId])
   @@unique([id, pagoId])
@@ -583,11 +654,13 @@ model ExcepcionPago {
   @@index([custodioId])
   @@index([abiertaPorId])
   @@index([cerradaPorId])
+  @@index([empresaId])
   @@map("excepciones_pago")
 }
 
 model ExcepcionPagoEvento {
   id                   Int                     @id @default(autoincrement())
+  empresaId            Int                     @default(1) @map("empresa_id")
   excepcionId          Int                     @map("excepcion_id")
   tipo                 TipoEventoExcepcionPago
   registradoPorId      Int?                    @map("registrado_por")
@@ -609,6 +682,7 @@ model ExcepcionPagoEvento {
   recibidoPor        Usuario?       @relation("EventoRecibidoPor", fields: [recibidoPorId], references: [id], onDelete: Restrict)
   custodioResultante Usuario?       @relation("EventoCustodioResultante", fields: [custodioResultanteId], references: [id], onDelete: Restrict)
   reembolso          ReembolsoPago?
+  empresa            Empresa        @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([id, excepcionId])
   @@index([excepcionId, id])
@@ -616,11 +690,13 @@ model ExcepcionPagoEvento {
   @@index([entregadoPorId])
   @@index([recibidoPorId])
   @@index([custodioResultanteId])
+  @@index([empresaId])
   @@map("excepciones_pago_eventos")
 }
 
 model ReembolsoPago {
   id              Int       @id @default(autoincrement())
+  empresaId       Int       @default(1) @map("empresa_id")
   pagoId          Int       @unique @map("pago_id")
   excepcionId     Int       @unique @map("excepcion_id")
   eventoId        Int       @unique @map("evento_id")
@@ -639,16 +715,19 @@ model ReembolsoPago {
   evento        ExcepcionPagoEvento @relation(fields: [eventoId, excepcionId], references: [id, excepcionId], onDelete: Restrict)
   entregadoPor  Usuario             @relation("ReembolsoEntregadoPor", fields: [entregadoPorId], references: [id], onDelete: Restrict)
   registradoPor Usuario             @relation("ReembolsoRegistradoPor", fields: [registradoPorId], references: [id], onDelete: Restrict)
+  empresa       Empresa             @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([excepcionId, pagoId])
   @@unique([eventoId, excepcionId])
   @@index([entregadoPorId])
   @@index([registradoPorId])
+  @@index([empresaId])
   @@map("reembolsos_pago")
 }
 
 model Devolucion {
   id              Int              @id @default(autoincrement())
+  empresaId       Int              @default(1) @map("empresa_id")
   pedidoDetalleId Int              @map("pedido_detalle_id")
   cantidad        Int
   motivo          String
@@ -663,22 +742,27 @@ model Devolucion {
   pedidoDetalle PedidoDetalle    @relation(fields: [pedidoDetalleId], references: [id], onDelete: Restrict)
   resueltoPor   Usuario?         @relation(fields: [resueltoPorId], references: [id], onDelete: Restrict)
   fotos         DevolucionFoto[]
+  empresa       Empresa          @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([pedidoDetalleId])
   @@index([resueltoPorId])
   @@index([estado])
+  @@index([empresaId])
   @@map("devoluciones")
 }
 
 model DevolucionFoto {
   id            Int      @id @default(autoincrement())
+  empresaId     Int      @default(1) @map("empresa_id")
   devolucionId  Int      @map("devolucion_id")
   url           String
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   devolucion Devolucion @relation(fields: [devolucionId], references: [id], onDelete: Restrict)
+  empresa    Empresa    @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([devolucionId])
+  @@index([empresaId])
   @@map("devolucion_fotos")
 }

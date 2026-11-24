@@ -13,12 +13,21 @@ const AHORA = new Date('2026-10-06T17:00:00.000Z');
 const TX = { soy: 'transaccion' };
 
 function crearUbicacion(id: number, cuarto: string, caja: string, productos = 0) {
-  return { id, cuarto, caja, creadoEn: AHORA, actualizadoEn: AHORA, _count: { productos } };
+  return {
+    id,
+    empresaId: 1,
+    cuarto,
+    caja,
+    creadoEn: AHORA,
+    actualizadoEn: AHORA,
+    _count: { productos },
+  };
 }
 
 function crearProducto(ubicacionId: number | null) {
   return {
     id: 6,
+    empresaId: 1,
     codigo: 'P-006',
     nombre: 'Cortina de baño',
     descripcion: null,
@@ -35,7 +44,7 @@ function crearProducto(ubicacionId: number | null) {
 function crearDetalle(ubicacion: ReturnType<typeof crearUbicacion> | null): ProductoConRelaciones {
   return {
     ...crearProducto(ubicacion ? ubicacion.id : null),
-    categoria: { id: 1, nombre: 'Hogar', creadoEn: AHORA, actualizadoEn: AHORA },
+    categoria: { id: 1, empresaId: 1, nombre: 'Hogar', creadoEn: AHORA, actualizadoEn: AHORA },
     ubicacion,
     variantes: [],
     fotos: [],

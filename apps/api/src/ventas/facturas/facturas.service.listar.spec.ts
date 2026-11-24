@@ -21,6 +21,7 @@ const VENCIMIENTO = new Date('2026-11-14T04:59:59.999Z');
 function crearFila(): FacturaListada {
   return {
     id: 1,
+    empresaId: 1,
     numero: 8,
     pedidoId: 30,
     fecha: FECHA,

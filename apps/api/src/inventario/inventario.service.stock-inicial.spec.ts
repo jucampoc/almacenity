@@ -12,11 +12,12 @@ import type { LineaMovimiento, MovimientosService } from './movimientos/movimien
 
 const TX = { soy: 'tx' } as unknown as Transaccion;
 const AHORA = new Date('2026-11-20T15:00:00.000Z');
-const CATEGORIA = { id: 1, nombre: 'Hogar', creadoEn: AHORA, actualizadoEn: AHORA };
+const CATEGORIA = { id: 1, empresaId: 1, nombre: 'Hogar', creadoEn: AHORA, actualizadoEn: AHORA };
 
 function variante(id: number, nombre: string, stockActual = 0) {
   return {
     id,
+    empresaId: 1,
     productoId: 1,
     nombre,
     codigo: null,
@@ -33,6 +34,7 @@ function variante(id: number, nombre: string, stockActual = 0) {
 function producto(variantes: ReturnType<typeof variante>[]): ProductoConRelaciones {
   return {
     id: 1,
+    empresaId: 1,
     codigo: 'P-100',
     nombre: 'Producto',
     descripcion: null,

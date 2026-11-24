@@ -10,6 +10,7 @@ const AHORA = new Date('2026-10-08T12:00:00.000Z');
 function crearVariante(id: number, nombre: string) {
   return {
     id,
+    empresaId: 1,
     productoId: 7,
     nombre,
     codigo: null,
@@ -25,6 +26,7 @@ function crearVariante(id: number, nombre: string) {
 
 const TOALLA: ProductoConRelaciones = {
   id: 7,
+  empresaId: 1,
   codigo: 'P-007',
   nombre: 'Toalla de baño',
   descripcion: null,
@@ -35,7 +37,7 @@ const TOALLA: ProductoConRelaciones = {
   descuentoPorcentaje: null,
   creadoEn: AHORA,
   actualizadoEn: AHORA,
-  categoria: { id: 3, nombre: 'Hogar', creadoEn: AHORA, actualizadoEn: AHORA },
+  categoria: { id: 3, empresaId: 1, nombre: 'Hogar', creadoEn: AHORA, actualizadoEn: AHORA },
   ubicacion: null,
   variantes: [crearVariante(7, 'Blanca'), crearVariante(8, 'Azul')],
   fotos: [],

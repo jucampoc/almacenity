@@ -11,6 +11,7 @@ const CONTENIDO = Buffer.from('imagen');
 function crearFoto(id: number, cambios: Partial<ProductoFoto> = {}): ProductoFoto {
   return {
     id,
+    empresaId: 1,
     productoId: 1,
     varianteId: null,
     url: `/api/archivos/productos/1/foto-${id}.webp`,

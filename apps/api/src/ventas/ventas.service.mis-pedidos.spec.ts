@@ -34,6 +34,7 @@ function resumido(id: number, detalles: number): PedidoResumido {
 function pedidoConFactura(cambios: Partial<PedidoConFactura> = {}): PedidoConFactura {
   return {
     id: 7,
+    empresaId: 1,
     numero: 107,
     clienteId: 3,
     distribuidorId: null,

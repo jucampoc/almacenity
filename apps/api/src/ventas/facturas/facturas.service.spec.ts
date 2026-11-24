@@ -44,6 +44,7 @@ function bloqueado(cambios: Partial<PedidoBloqueado> = {}): PedidoBloqueado {
 function pedidoGestion(): PedidoGestion {
   return {
     id: 30,
+    empresaId: 1,
     numero: 3,
     clienteId: 2,
     distribuidorId: null,
@@ -73,6 +74,7 @@ function facturaGuardada(datos: Partial<DatosFacturaNueva> = {}): FacturaConPedi
   const fecha = datos.fecha ?? new Date('2026-10-14T15:00:00.000Z');
   return {
     id: 1,
+    empresaId: 1,
     numero: datos.numero ?? 7,
     pedidoId: 30,
     fecha,

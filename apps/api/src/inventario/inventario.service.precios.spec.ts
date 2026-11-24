@@ -12,6 +12,7 @@ const USUARIO = { id: 2, nombre: 'Encargada' };
 function crearPrecio(id: number, precio: string, vigenteDesde: string, productoId = 1) {
   return {
     id,
+    empresaId: 1,
     productoId,
     precio: new Prisma.Decimal(precio),
     vigenteDesde: new Date(vigenteDesde),
@@ -26,6 +27,7 @@ function crearPrecio(id: number, precio: string, vigenteDesde: string, productoI
 function crearProducto(cambios: Partial<ProductoConRelaciones> = {}): ProductoConRelaciones {
   return {
     id: 1,
+    empresaId: 1,
     codigo: 'P-001',
     nombre: 'Escoba plástica',
     descripcion: null,
@@ -36,7 +38,7 @@ function crearProducto(cambios: Partial<ProductoConRelaciones> = {}): ProductoCo
     descuentoPorcentaje: null,
     creadoEn: AHORA,
     actualizadoEn: AHORA,
-    categoria: { id: 1, nombre: 'Aseo', creadoEn: AHORA, actualizadoEn: AHORA },
+    categoria: { id: 1, empresaId: 1, nombre: 'Aseo', creadoEn: AHORA, actualizadoEn: AHORA },
     ubicacion: null,
     variantes: [],
     fotos: [],

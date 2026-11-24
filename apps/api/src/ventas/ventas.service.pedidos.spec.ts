@@ -59,6 +59,7 @@ function pedidoGuardado(
 ): PedidoCreado {
   return {
     id,
+    empresaId: 1,
     numero: 100 + id,
     clienteId: datos.clienteId,
     distribuidorId: null,

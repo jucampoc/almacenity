@@ -37,6 +37,7 @@ const SOLICITUD: SolicitudCrearPedidoPorCliente = {
 function pedidoCreado(cambios: Partial<PedidoCreado> = {}): PedidoCreado {
   return {
     id: 11,
+    empresaId: 1,
     numero: 11,
     clienteId: 2,
     distribuidorId: null,
