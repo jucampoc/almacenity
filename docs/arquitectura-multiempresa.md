@@ -275,7 +275,11 @@ Cambio de producto: los roles de negocio dejan de ser fijos y pasan a pertenecer
   - `mis_pedidos.*`, a los clientes;
   - los permisos de plataforma, al desarrollador.
 
-Sin decidir: si el rol Dueño se puede renombrar (D12 no lo dice). Mientras no se decida, el diseño lo mantiene con su nombre fijo.
+Precisiones confirmadas por el dueño, dentro de D12 y D13:
+
+- El rol Dueño se puede renombrar. Su clase interna sigue siendo `dueno`, no se puede eliminar y siempre conserva `usuarios.gestionar` y `roles.administrar`.
+- El rol Cliente conserva exactamente los permisos `mis_pedidos.crear`, `mis_pedidos.ver` y `mis_pedidos.gestionar`. Se puede renombrar, pero no cambiar su clase ni sus permisos.
+- Cuando se agrega un permiso nuevo de negocio al catálogo, la migración que lo introduce lo agrega al rol Dueño de cada empresa. Después el dueño lo puede quitar.
 
 **Modelo actual** (punto de partida):
 
@@ -326,12 +330,13 @@ Un código nuevo solo se crea en el catálogo del código, con su ámbito. La in
 Reglas por clase de rol:
 
 - **Dueño:**
+  - se puede renombrar, y su clase sigue siendo `dueno`;
   - se pueden editar sus permisos de negocio;
   - `usuarios.gestionar` y `roles.administrar` no se pueden quitar: el servicio rechaza una lista sin ellos con 400 y el cálculo de permisos los agrega igual;
   - no se puede eliminar.
 - **Cliente:**
   - solo se puede cambiar el nombre;
-  - sus permisos son los de ámbito `cliente` y no se editan;
+  - sus permisos son exactamente `mis_pedidos.*` y no se editan;
   - no se puede eliminar.
 - **Empleado:** se crea, se edita y se elimina libremente, con permisos de ámbito `negocio`.
 
@@ -340,7 +345,7 @@ Reglas por clase de rol:
 - `GET /api/seguridad/roles`: los roles de la empresa con sus permisos y el número de usuarios activos e inactivos.
 - `GET /api/seguridad/permisos/catalogo`: el catálogo con los ámbitos que el dueño puede asignar.
 - `POST /api/seguridad/roles` (`{ nombre, clase: 'empleado', permisos }`).
-- `PATCH /api/seguridad/roles/:id` (`{ nombre?, permisos?, versionEsperada }`). En el rol Cliente solo se acepta `nombre`, y en el rol Dueño solo `permisos`, mientras no se decida si se puede renombrar.
+- `PATCH /api/seguridad/roles/:id` (`{ nombre?, permisos?, versionEsperada }`). En el rol Cliente solo se acepta `nombre`. En el rol Dueño se aceptan `nombre` y `permisos`, siempre que conserve `usuarios.gestionar` y `roles.administrar`. `clase` nunca se acepta.
 - `DELETE /api/seguridad/roles/:id`. Solo para roles de clase `empleado` sin usuarios asignados.
 - La empresa siempre sale de la sesión. Un rol de otra empresa responde 404, igual que uno inexistente.
 - Los permisos se validan en el servicio: cada código tiene que existir en el catálogo y su ámbito tiene que corresponder a la clase del rol. Si no, responde 400 con los códigos rechazados. `permisos.administrar` y cualquier permiso de ámbito `plataforma` siempre se rechazan.
@@ -383,7 +388,12 @@ Reglas por clase de rol:
    - después se quita en una migración aparte;
    - el token deja de llevar `rol`, o lo lleva solo como texto informativo, y el guard nunca lo usa.
 8. Una empresa nueva (fase 15) recibe los mismos roles por defecto desde una plantilla versionada en el código.
-9. Un permiso nuevo del catálogo no se agrega solo a los roles existentes. Como los permisos del Dueño son editables (D12), no le llega por defecto. Propuesta sin decidir: la migración que agregue un permiso de negocio lo agrega también al rol Dueño de cada empresa, y el dueño lo puede quitar después.
+9. **Permisos nuevos del catálogo** (confirmado):
+   - la migración que agrega un permiso de ámbito `negocio` lo inserta en `rol_permisos` del rol Dueño de cada empresa, con origen de migración en `roles_historial`;
+   - los demás roles no lo reciben;
+   - después, el dueño lo puede quitar como cualquier otro permiso de negocio;
+   - un permiso nuevo de ámbito `dueno`, `cliente` o `plataforma` no se inserta en ningún rol: se calcula por clase o queda fuera de las empresas;
+   - una prueba de cada migración de catálogo comprueba que cada Dueño quedó con el permiso nuevo y ningún otro rol.
 
 **Controles de seguridad.**
 
@@ -408,7 +418,8 @@ Reglas por clase de rol:
   - se aceptan `reportes.ver`, `auditoria.ver` y `costos.ver` en un rol de empleado (D15);
   - una fila escrita a mano con un permiso reservado no da ese permiso.
 - **Roles protegidos:**
-  - quitar `usuarios.gestionar` o `roles.administrar` del Dueño responde 400;
+  - renombrar el Dueño funciona y su clase sigue siendo `dueno`; enviar `clase` responde 400;
+  - quitar `usuarios.gestionar` o `roles.administrar` del Dueño responde 400, y quitarle un permiso de negocio funciona;
   - editar los permisos o la clase del Cliente responde 400, y cambiar su nombre funciona;
   - borrar el Dueño o el Cliente responde 409, también con un `DELETE` directo como `almacenity_app`;
   - el registro público asigna el rol Cliente aunque haya otros roles con nombre parecido.
@@ -1229,8 +1240,8 @@ D1a está confirmada por el dueño, y D1, D11 y D12 a D15 (roles por empresa, se
 | D8 | Nombre e identificador público de la bodega actual; si será cliente de pago, empresa interna o demo | Fase 1 |
 | D9 | Responsabilidad sobre datos personales entre la plataforma y cada empresa (Ley 1581) y términos de servicio | Registro, soporte, cancelación |
 | D10 | ¿Se ofrece restaurar una sola empresa? ¿En qué plazo? | Procedimiento de respaldos |
-| D12 | Rol «Dueño». **Aprobada:** no se puede eliminar; sus permisos de negocio se pueden editar, pero conserva siempre `usuarios.gestionar` y `roles.administrar`. Sin decidir: si se puede renombrar | Fases 24 y 25 |
-| D13 | Rol «Cliente». **Aprobada:** uno solo y protegido por empresa; se puede cambiar su nombre, pero no su clase ni sus límites de permisos; el registro público lo asigna de forma inequívoca | Fases 13, 24 y 25 |
+| D12 | Rol «Dueño». **Aprobada:** no se puede eliminar; se puede renombrar y su clase sigue siendo `dueno`; sus permisos de negocio se pueden editar, pero conserva siempre `usuarios.gestionar` y `roles.administrar`; un permiso nuevo de negocio del catálogo se le agrega en la migración que lo introduce y después lo puede quitar | Fases 23, 24 y 25, y toda migración futura del catálogo |
+| D13 | Rol «Cliente». **Aprobada:** uno solo y protegido por empresa; se puede cambiar su nombre, pero no su clase ni sus permisos, que son exactamente `mis_pedidos.*`; el registro público lo asigna de forma inequívoca | Fases 13, 24 y 25 |
 | D14 | Ajustes por usuario (`usuario_permisos`). **Aprobada:** se retiran; la migración preserva los permisos efectivos actuales con roles derivados cuando una combinación de rol y ajustes lo requiere (sección 5.5, pasos 4 y 5) | Fases 24, 25 y 27 |
 | D15 | Permisos reservados. **Aprobada:** los dueños pueden asignar `reportes.ver`, `auditoria.ver` y `costos.ver` a roles de empleados; administrar usuarios y roles queda reservado a dueños, `mis_pedidos.*` a clientes y los permisos de plataforma al desarrollador | Fases 23 y 25 |
 | D11 | ¿Cómo se fija el contexto de empresa en Prisma? **Aprobada: método explícito `enEmpresa(fn)` sin extensión de Prisma ni parámetros internos** (sección 7.4) | Fase 5 y, por ella, las fases 8 a 11 |
