@@ -100,7 +100,7 @@ Para impedirlo, la fase 6c relaciona cada fila con un usuario de su misma empres
   - Las llaves de autor `asignado_por` y `realizado_por` siguen simples hacia `usuarios(id)`, con `ON UPDATE CASCADE` (D6, fase 16).
   - La unicidad de teléfono y correo no cambia (D1).
   - Las 22 llaves de negocio hacia `usuarios` siguen simples (fase 6d).
-- **Escrituras de la aplicación.** `permisos.repository` y `push.repository` todavía no pasan `empresaId` y toman el 1 por defecto. Hasta las fases 9e y 9f, un permiso, una entrada de historial o una suscripción de un usuario de otra empresa escrita por la API se rechaza por la llave, en vez de quedar guardada con una empresa equivocada.
+- **Escrituras de la aplicación.** En la fase 6c, `permisos.repository` y `push.repository` todavía no pasaban `empresaId` y tomaban el 1 por defecto; lo pasan desde las fases 9e y 9f. Hasta entonces, un permiso, una entrada de historial o una suscripción de un usuario de otra empresa escrita por la API se rechaza por la llave, en vez de quedar guardada con una empresa equivocada.
 - **Datos existentes.**
   - La migración valida las tres llaves sobre las filas existentes.
   - La base `_e2e`, creada solo con migraciones, coincide con `schema.prisma`.
@@ -831,7 +831,7 @@ Implementación de la fase 3:
 
 - El script e2e (`scripts/pruebas-e2e.mjs`) activa el permiso de varias empresas en la base `_e2e` que recrea; el CI corre las e2e con ese mismo script.
 - La empresa B la crea `sembrarEmpresaB` (`apps/api/test/aislamiento/semilla-empresa-b.ts`) al iniciar cada suite de aislamiento, y `limpiarEmpresaB` la elimina al terminar. No queda sembrada de forma permanente porque, hasta las fases 9, las rutas no filtran por empresa y sus datos aparecerían en las aserciones de las demás suites. La semilla se niega a correr si la base no termina en `_e2e` o no tiene el permiso.
-- `apps/api/test/aislamiento/inventario-rutas.ts` clasifica cada ruta como caso de aislamiento (archivo de pruebas existente), pendiente de una fase (9a–9f, 12 o 13) o exclusión con motivo; `aislamiento-rutas.e2e-spec.ts` lo compara con las rutas registradas en Nest.
+- `apps/api/test/aislamiento/inventario-rutas.ts` clasifica cada ruta como caso de aislamiento (archivo de pruebas existente), pendiente de una fase (9a–9f, 12 o 13; hoy solo quedan pendientes las rutas de la fase 13) o exclusión con motivo; `aislamiento-rutas.e2e-spec.ts` lo compara con las rutas registradas en Nest.
 - **Modo estricto** (sección 7.4) activo en pruebas desde la fase 5.
 
 Implementación de la fase 9a (inventario):
@@ -954,8 +954,32 @@ Implementación de la fase 9f (push, tiempo real y límites):
   - `src/comun/limites/pedidos-por-cliente.spec.ts` comprueba la clave con empresa, que ignora una empresa declarada por el cliente y que los contadores no se comparten. Las specs de avisos, push y tiempo real cubren la empresa en eventos y destinatarios, y que sin contexto no se publica.
 - **Límites de la fase 9f.**
   - Los contadores siguen en memoria por proceso (sección «Limitaciones conocidas» de `CLAUDE.md`).
-  - Seguridad, usuarios y permisos siguen pendientes de la fase 9e. D1 ya está aprobada (opción 1, sección 5.3).
+  - Seguridad, usuarios y permisos quedaron para la fase 9e (implementada a continuación).
 - **Resultados:** e2e en modo estricto, 81 suites y 1870 pruebas en verde; unitarias de la api, 78 suites y 1116 pruebas en verde; build, lint, formato y tipos sin errores.
+Implementación de la fase 9e (seguridad, usuarios y permisos):
+
+- **Empresa de la petición.** `seguridad.repository` y `permisos.repository` toman la empresa de `empresaExigida()`, nunca del cliente. Un `empresaId` en el cuerpo responde 400 por la lista blanca de los DTO.
+- **Usuarios.**
+  - El listado, la búsqueda por nombre o teléfono, el filtro por rol y la consulta por id solo ven usuarios de la empresa. Lo mismo vale para el bloqueo `FOR UPDATE` del perfil, los cambios, el restablecimiento de contraseña y la búsqueda de la empresa de un usuario antes de bloquear a los dueños.
+  - Un id de otra empresa responde 404 «El usuario no existe», igual que uno inexistente, sin datos ni efectos sobre esa empresa. Como `buscarEmpresaDeUsuario` ya no encuentra a un usuario ajeno, tampoco se toma el bloqueo de dueños de otra empresa.
+  - Crear un usuario (y el cliente de un usuario cliente) guarda la empresa de la sesión de forma explícita. Cambiar el teléfono del perfil actualiza solo los clientes de la empresa.
+- **Teléfono y correo.** Siguen con unicidad global (D1, opción 1: la fase 6b va con la 13 o después, sección 5.4). Las comprobaciones previas buscan en la empresa. Un teléfono o correo de otra empresa llega a la restricción única y se traduce en el mismo 409 («El teléfono ya está registrado» o «El correo ya está registrado»), sin datos del otro usuario. Ese 409 revela que el valor existe en alguna empresa; es inherente a la unicidad global y desaparece con la fase 6b.
+- **Permisos e historial.** La consulta de permisos efectivos, el historial y su conteo, el bloqueo del usuario y las lecturas y borrados de ajustes filtran por la empresa. Los ajustes (`upsert`) y las entradas de historial (individuales y en lote, también la limpieza al cambiar de rol) se escriben con la empresa de la sesión. Como el usuario se bloqueó antes en esa misma empresa, esa es también la empresa del usuario, como exigen las llaves de la fase 6c. La validación de sesión une `usuario_permisos` solo con la empresa del usuario.
+- **Sin cambios.**
+  - Inicio de sesión y registro (fase 13).
+  - El conteo del último dueño activo por empresa y su bloqueo (fase 8).
+  - El conteo y el bloqueo del último desarrollador, que siguen globales.
+- **Pruebas.**
+  - `apps/api/test/aislamiento-seguridad.e2e-spec.ts` cubre las 12 rutas de seguridad, usuarios, permisos y perfil que el inventario marcaba como pendientes de 9e. Usa sesiones de A (dueño y desarrollador) y de B (encargada).
+  - Usuarios: el listado de A, también buscando nombres y teléfonos de B, no incluye a B, y el de B solo incluye a B. Consultar, cambiar, desactivar al dueño de B o cambiar la contraseña de un usuario de B responde 404 y deja B sin cambios (huella de `usuarios`, `usuario_permisos`, `usuario_permisos_historial` y `clientes`). Un usuario nuevo queda en la empresa de la sesión, una empresa en el cuerpo responde 400, y el teléfono o el correo de B responden 409 sin datos de B.
+  - Permisos: consultar, cambiar o restablecer los permisos de un usuario de B responde 404 sin crear ni borrar ajustes ni historial. Los ajustes y el historial de A, incluida la limpieza por cambio de rol, quedan con la empresa de A.
+  - Perfil: cada sesión ve su perfil, el teléfono o el correo de B responden 409, y cambiar la contraseña solo afecta al usuario de la sesión.
+  - Sin los cambios fallan 10 de sus 19 pruebas.
+- **Límites de la fase 9e.**
+  - `usuarios` y sus tablas de relación aún no tienen RLS (fase 11c). El aislamiento depende de los filtros del repositorio y de las llaves compuestas.
+  - El conteo global de desarrolladores lee todas las empresas, así que la fase 11c tiene que resolverlo con una función acotada o con el rol de plataforma (fase 16).
+- **Resultados:** e2e en modo estricto, 86 suites y 2026 pruebas en verde; unitarias de la api, 79 suites y 1179 pruebas en verde; build, lint, formato y tipos sin errores.
+
 - **Pruebas a nivel de base** tras activar RLS: con `almacenity_app` y contexto de A, un `SELECT` directo sobre cada tabla de empresa no devuelve filas de B; sin contexto, devuelve cero filas.
 
 ## 13. Fases
@@ -981,7 +1005,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 9b | Ventas, empaque, entregas y devoluciones (implementada, sección 12) | 5, 6d, 7 | `refactor(sales): scope data access by company` |
 | 9c | Finanzas, cobros y excepciones (implementada, sección 12) | 5, 6d, 7 | `refactor(finance): scope data access by company` |
 | 9d | Reportes (implementada, sección 12) | 9c | `refactor(reports): scope reports by company` |
-| 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa; alta de usuarios y contraseñas por empresa (D1, opción 1); los permisos y su historial se escriben con la empresa del usuario | 2b, 5, 6c, 8, D1 | `refactor(auth): scope users and permissions by company` |
+| 9e | Seguridad, usuarios y permisos, incluido el último dueño activo por empresa; alta de usuarios y contraseñas por empresa (D1, opción 1); los permisos y su historial se escriben con la empresa del usuario (implementada, sección 12) | 2b, 5, 6c, 8, D1 | `refactor(auth): scope users and permissions by company` |
 | 9f | Push, tiempo real y límites de peticiones; las suscripciones se guardan con la empresa del usuario (implementada, sección 12) | 4, 6c | `refactor(api): scope notifications and events by company` |
 | 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma (implementada, sección 7.2) | 5 | `chore(db): separate migration and application roles` |
 | 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9. 11a (inventario) y 11b (ventas y finanzas) implementadas, sección 7.1 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |

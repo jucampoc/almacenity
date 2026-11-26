@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AjustePermisoUsuario, FiltroUsuarios } from '@almacenity/tipos';
 import { Prisma, Rol, Usuario } from '../generated/prisma/client';
-import { EMPRESA_INICIAL_ID } from '../comun/contexto/contexto-peticion';
+import { EMPRESA_INICIAL_ID, empresaExigida } from '../comun/contexto/contexto-peticion';
 import {
   MOTIVO_RUTA_PUBLICA,
   PrismaService,
@@ -44,6 +44,10 @@ async function crearClienteEn(tx: Transaccion, datos: DatosNuevoCliente): Promis
   await tx.cliente.create({ data: datos });
 }
 
+function crearUsuarioDeEmpresa(tx: Transaccion, datos: DatosNuevoUsuario): Promise<Usuario> {
+  return tx.usuario.create({ data: { ...datos, empresaId: empresaExigida() } });
+}
+
 export interface CambiosUsuario {
   nombre?: string;
   telefono?: string;
@@ -58,7 +62,7 @@ export class SeguridadRepository {
 
   buscarUsuarioPorTelefono(telefono: string, tx?: Transaccion): Promise<Usuario | null> {
     return this.prisma.conTransaccion(tx, function (cliente) {
-      return cliente.usuario.findUnique({ where: { telefono } });
+      return cliente.usuario.findUnique({ where: { telefono, empresaId: empresaExigida() } });
     });
   }
 
@@ -73,7 +77,7 @@ export class SeguridadRepository {
 
   buscarUsuarioPorId(id: number): Promise<Usuario | null> {
     return this.prisma.enEmpresa(function (tx) {
-      return tx.usuario.findUnique({ where: { id } });
+      return tx.usuario.findUnique({ where: { id, empresaId: empresaExigida() } });
     });
   }
 
@@ -91,7 +95,7 @@ export class SeguridadRepository {
           '[]'::json
         ) AS ajustes
       FROM usuarios u
-      LEFT JOIN usuario_permisos p ON p.usuario_id = u.id
+      LEFT JOIN usuario_permisos p ON p.usuario_id = u.id AND p.empresa_id = u.empresa_id
       WHERE u.id = ${id} AND u.activo
       GROUP BY u.id`;
     });
@@ -100,7 +104,7 @@ export class SeguridadRepository {
 
   buscarUsuarioPorCorreo(correo: string, tx?: Transaccion): Promise<Usuario | null> {
     return this.prisma.conTransaccion(tx, function (cliente) {
-      return cliente.usuario.findUnique({ where: { correo } });
+      return cliente.usuario.findUnique({ where: { correo, empresaId: empresaExigida() } });
     });
   }
 
@@ -114,9 +118,12 @@ export class SeguridadRepository {
   }
 
   async bloquearUsuarioActivo(tx: Transaccion, id: number): Promise<Usuario | null> {
+    const empresaId = empresaExigida();
     const filas = await tx.$queryRaw<{ id: number }[]>`
-      SELECT id FROM usuarios WHERE id = ${id} AND activo FOR UPDATE`;
-    return filas.length > 0 ? tx.usuario.findUnique({ where: { id } }) : null;
+      SELECT id FROM usuarios
+      WHERE id = ${id} AND empresa_id = ${empresaId} AND activo
+      FOR UPDATE`;
+    return filas.length > 0 ? tx.usuario.findUnique({ where: { id, empresaId } }) : null;
   }
 
   async actualizarTelefonoCliente(
@@ -124,13 +131,17 @@ export class SeguridadRepository {
     usuarioId: number,
     telefono: string,
   ): Promise<void> {
-    await tx.cliente.updateMany({ where: { usuarioId }, data: { telefono } });
+    await tx.cliente.updateMany({
+      where: { usuarioId, empresaId: empresaExigida() },
+      data: { telefono },
+    });
   }
 
   listarUsuarios(filtro: FiltroUsuarios): Promise<Usuario[]> {
     return this.prisma.enEmpresa(function (tx) {
       return tx.usuario.findMany({
         where: {
+          empresaId: empresaExigida(),
           rol: filtro.rol,
           OR: filtro.busqueda
             ? [
@@ -146,18 +157,21 @@ export class SeguridadRepository {
 
   crearUsuario(datos: DatosNuevoUsuario): Promise<Usuario> {
     return this.prisma.enEmpresa(function (tx) {
-      return crearUsuarioEn(tx, datos);
+      return crearUsuarioDeEmpresa(tx, datos);
     });
   }
 
   crearUsuarioCliente(datos: DatosNuevoUsuario, direccion: string): Promise<Usuario> {
     return this.enTransaccion(async function (tx) {
-      const usuario = await crearUsuarioEn(tx, datos);
-      await crearClienteEn(tx, {
-        usuarioId: usuario.id,
-        nombre: datos.nombre,
-        telefono: datos.telefono,
-        direccion,
+      const usuario = await crearUsuarioDeEmpresa(tx, datos);
+      await tx.cliente.create({
+        data: {
+          empresaId: usuario.empresaId,
+          usuarioId: usuario.id,
+          nombre: datos.nombre,
+          telefono: datos.telefono,
+          direccion,
+        },
       });
       return usuario;
     });
@@ -165,13 +179,16 @@ export class SeguridadRepository {
 
   actualizarUsuario(id: number, cambios: CambiosUsuario, tx?: Transaccion): Promise<Usuario> {
     return this.prisma.conTransaccion(tx, function (cliente) {
-      return cliente.usuario.update({ where: { id }, data: cambios });
+      return cliente.usuario.update({ where: { id, empresaId: empresaExigida() }, data: cambios });
     });
   }
 
   actualizarContrasena(id: number, contrasenaHash: string): Promise<Usuario> {
     return this.prisma.enEmpresa(function (tx) {
-      return tx.usuario.update({ where: { id }, data: { contrasenaHash } });
+      return tx.usuario.update({
+        where: { id, empresaId: empresaExigida() },
+        data: { contrasenaHash },
+      });
     });
   }
 
@@ -188,7 +205,10 @@ export class SeguridadRepository {
   }
 
   async buscarEmpresaDeUsuario(tx: Transaccion, id: number): Promise<number | null> {
-    const usuario = await tx.usuario.findUnique({ where: { id }, select: { empresaId: true } });
+    const usuario = await tx.usuario.findUnique({
+      where: { id, empresaId: empresaExigida() },
+      select: { empresaId: true },
+    });
     return usuario?.empresaId ?? null;
   }
 

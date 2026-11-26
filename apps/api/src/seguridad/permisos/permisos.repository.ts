@@ -6,6 +6,7 @@ import type {
   TipoPermisoUsuario,
 } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
+import { empresaExigida } from '../../comun/contexto/contexto-peticion';
 import { PrismaService } from '../../prisma/prisma.service';
 
 const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
@@ -79,7 +80,7 @@ export class PermisosRepository {
   buscarUsuarioConAjustes(id: number, tx?: Transaccion): Promise<UsuarioConAjustes | null> {
     return this.prisma.conTransaccion(tx, async function (cliente) {
       return cliente.usuario.findUnique({
-        where: { id },
+        where: { id, empresaId: empresaExigida() },
         select: SELECCION_PERMISOS_USUARIO,
       });
     });
@@ -87,7 +88,10 @@ export class PermisosRepository {
 
   async existeUsuario(id: number): Promise<boolean> {
     const usuario = await this.prisma.enEmpresa(function (tx) {
-      return tx.usuario.findUnique({ where: { id }, select: { id: true } });
+      return tx.usuario.findUnique({
+        where: { id, empresaId: empresaExigida() },
+        select: { id: true },
+      });
     });
     return usuario !== null;
   }
@@ -95,7 +99,10 @@ export class PermisosRepository {
   listarHistorial(
     consulta: ConsultaHistorialPermisos,
   ): Promise<[EntradaHistorialConUsuarios[], number]> {
-    const where: Prisma.UsuarioPermisoHistorialWhereInput = { usuarioId: consulta.usuarioId };
+    const where: Prisma.UsuarioPermisoHistorialWhereInput = {
+      empresaId: empresaExigida(),
+      usuarioId: consulta.usuarioId,
+    };
     return this.prisma.enEmpresaPorLotes(function (cliente) {
       return [
         cliente.usuarioPermisoHistorial.findMany({
@@ -118,7 +125,7 @@ export class PermisosRepository {
     const filas = await tx.$queryRaw<UsuarioBloqueado[]>`
       SELECT id, rol::text AS rol, activo
       FROM usuarios
-      WHERE id = ${id}
+      WHERE id = ${id} AND empresa_id = ${empresaExigida()}
       FOR UPDATE`;
     return filas[0] ?? null;
   }
@@ -129,31 +136,37 @@ export class PermisosRepository {
     permiso: string,
   ): Promise<TipoPermisoUsuario | null> {
     const ajuste = await tx.usuarioPermiso.findUnique({
-      where: { usuarioId_permiso: { usuarioId, permiso } },
+      where: { usuarioId_permiso: { usuarioId, permiso }, empresaId: empresaExigida() },
       select: { tipo: true },
     });
     return ajuste?.tipo ?? null;
   }
 
   async guardarAjuste(tx: Transaccion, datos: DatosAjustePermiso): Promise<void> {
+    const empresaId = empresaExigida();
     await tx.usuarioPermiso.upsert({
-      where: { usuarioId_permiso: { usuarioId: datos.usuarioId, permiso: datos.permiso } },
+      where: {
+        usuarioId_permiso: { usuarioId: datos.usuarioId, permiso: datos.permiso },
+        empresaId,
+      },
       update: { tipo: datos.tipo, asignadoPorId: datos.asignadoPorId },
-      create: datos,
+      create: { ...datos, empresaId },
     });
   }
 
   async eliminarAjuste(tx: Transaccion, usuarioId: number, permiso: string): Promise<void> {
-    await tx.usuarioPermiso.deleteMany({ where: { usuarioId, permiso } });
+    await tx.usuarioPermiso.deleteMany({
+      where: { empresaId: empresaExigida(), usuarioId, permiso },
+    });
   }
 
   async registrarHistorial(tx: Transaccion, datos: DatosEntradaHistorial): Promise<void> {
-    await tx.usuarioPermisoHistorial.create({ data: datos });
+    await tx.usuarioPermisoHistorial.create({ data: { ...datos, empresaId: empresaExigida() } });
   }
 
   async listarCodigosAjustes(tx: Transaccion, usuarioId: number): Promise<string[]> {
     const ajustes = await tx.usuarioPermiso.findMany({
-      where: { usuarioId },
+      where: { empresaId: empresaExigida(), usuarioId },
       select: { permiso: true },
       orderBy: { permiso: 'asc' },
     });
@@ -163,25 +176,32 @@ export class PermisosRepository {
   }
 
   async eliminarAjustes(tx: Transaccion, usuarioId: number): Promise<void> {
-    await tx.usuarioPermiso.deleteMany({ where: { usuarioId } });
+    await tx.usuarioPermiso.deleteMany({ where: { empresaId: empresaExigida(), usuarioId } });
   }
 
   async registrarHistorialVarios(
     tx: Transaccion,
     entradas: DatosEntradaHistorial[],
   ): Promise<void> {
-    await tx.usuarioPermisoHistorial.createMany({ data: entradas });
+    const empresaId = empresaExigida();
+    await tx.usuarioPermisoHistorial.createMany({
+      data: entradas.map(function (entrada) {
+        return { ...entrada, empresaId };
+      }),
+    });
   }
 
   listarAjustes(tx: Transaccion, usuarioId: number): Promise<DatosAjusteLeido[]> {
     return tx.usuarioPermiso.findMany({
-      where: { usuarioId },
+      where: { empresaId: empresaExigida(), usuarioId },
       select: { permiso: true, tipo: true },
       orderBy: { permiso: 'asc' },
     });
   }
 
   async eliminarAjustesDe(tx: Transaccion, usuarioId: number, permisos: string[]): Promise<void> {
-    await tx.usuarioPermiso.deleteMany({ where: { usuarioId, permiso: { in: permisos } } });
+    await tx.usuarioPermiso.deleteMany({
+      where: { empresaId: empresaExigida(), usuarioId, permiso: { in: permisos } },
+    });
   }
 }
