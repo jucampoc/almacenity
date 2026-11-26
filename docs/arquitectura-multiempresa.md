@@ -122,7 +122,7 @@ Sin `empresa_id`. El rol de aplicación solo lee lo indispensable (por ejemplo, 
 - `planes`, `suscripciones`, `eventos_facturacion` (webhooks de la pasarela).
 - `operadores_plataforma` y `accesos_soporte` (sección 10).
 - `identidades`, solo si se elige la opción de identidad global (sección 5).
-- El catálogo de permisos sigue siendo código (`packages/tipos/src/permisos.ts`), no una tabla.
+- El catálogo de permisos sigue siendo código (`packages/tipos/src/permisos.ts`), no una tabla. Con los roles por empresa (sección 5.5, propuesta), cada permiso declara además su ámbito, y los roles de cada empresa solo guardan códigos de ese catálogo.
 - `_prisma_migrations`.
 
 ### 4.4 Referencias a usuarios desde tablas de empresa
@@ -260,6 +260,121 @@ Alternativas descartadas para adelantar 6b:
 - **Rechazar el inicio de sesión cuando el teléfono aparezca en más de una empresa.** Funcionaría en la base actual, que tiene una sola empresa por la restricción de la fase 1. A cambio, deja un comportamiento intermedio que la fase 13 tiene que retirar, y no aporta nada mientras solo exista una empresa real.
 
 Adelantar 6b no da ningún beneficio real: la restricción de una sola empresa (fases 1 y 15) impide que existan dos cuentas reales con el mismo teléfono. Lo que sí queda desbloqueado por D1 es la fase 9e, que puede hacerse ya con la unicidad global todavía vigente. 6b se hace junto con la fase 13 o justo después (sección 13).
+
+### 5.5 Roles por empresa (diseño propuesto, sin implementar)
+
+Cambio de producto: los roles de negocio dejan de ser fijos y pasan a pertenecer a cada empresa. Es compatible con D1 (opción 1): cada cuenta pertenece a una empresa y su rol también. Esta sección es una propuesta; las decisiones abiertas son D12 a D15 (sección 14).
+
+**Modelo actual** (punto de partida):
+
+- `usuarios.rol` es el enum `rol` [desarrollador | dueno | encargada | empacador | distribuidor | cliente], igual en todas las empresas.
+- Los permisos por defecto de cada rol están en código (`PERMISOS_POR_ROL`).
+- `usuario_permisos` guarda ajustes por usuario (concedido o quitado), que hoy solo administra quien tiene `permisos.administrar` (el desarrollador).
+- Algunos permisos son exclusivos de un rol (`exclusivoDe`): `permisos.administrar` del desarrollador y `mis_pedidos.*` del cliente.
+- El desarrollador tiene todos los permisos, y solo un desarrollador crea, cambia o asigna desarrolladores.
+- `PermisosGuard` compara el permiso de la ruta con los permisos efectivos. Esos permisos se calculan en cada petición desde la base: `buscarUsuarioVigente` lee el rol y los ajustes, y `calcularPermisosEfectivos` los combina. El token lleva `sub`, `empresaId`, `nombre` y `rol`, pero no los permisos, y la sesión se valida contra la base.
+- Además de los permisos, el código usa el rol en reglas propias:
+  - el cliente tiene un registro en `clientes`, su propio diseño en la web y la sección `soloRol: 'cliente'`, y no puede cambiar a empleado ni al revés;
+  - el último dueño activo por empresa;
+  - el último desarrollador activo, global;
+  - los candidatos a repartidor y a destinatario push excluyen o incluyen roles.
+
+**Modelo propuesto.**
+
+- **Clase y rol.** Se separan dos conceptos:
+  - `usuarios.clase` [desarrollador | dueno | empleado | cliente] reemplaza al enum actual en las reglas del código (último dueño, cliente con su registro en `clientes`, desarrollador). Solo la plataforma o una migración la cambian hacia o desde `desarrollador`.
+  - `usuarios.rol_id` apunta al rol de la empresa, que decide los permisos. Es nulo solo en la clase `desarrollador`.
+- **`roles`** (tabla de empresa, con RLS y `FORCE` desde su creación):
+  - Columnas: `id`, `empresa_id`, `nombre`, `clase` [dueno | empleado | cliente], `protegido`, `creado_en`, `actualizado_en`.
+  - Únicos `(empresa_id, id)`, `(empresa_id, id, clase)` y `(empresa_id, lower(nombre))`.
+  - Un índice único parcial deja un solo rol de clase `dueno` y uno de clase `cliente` por empresa, según D12 y D13.
+  - No existe una clase `desarrollador` en `roles`: ese rol no se puede crear, editar ni asignar desde una empresa.
+- **`rol_permisos`** (tabla de empresa, con RLS y `FORCE`): `empresa_id`, `rol_id`, `permiso`, `asignado_por`, `creado_en`. Única por `(rol_id, permiso)`; llave `(empresa_id, rol_id) → roles(empresa_id, id)` con `ON DELETE CASCADE`.
+- **Llave del usuario hacia su rol.** `(empresa_id, rol_id, clase) → roles(empresa_id, id, clase)`, con `ON DELETE RESTRICT` y `MATCH SIMPLE`, así que no se comprueba con `rol_id` nulo. Un `CHECK` exige `rol_id` nulo si y solo si `clase = 'desarrollador'`. La llave garantiza a la vez que el rol es de la misma empresa y de la misma clase que el usuario.
+- **Historial de roles.** `roles_historial` (inmutable, como el de permisos) registra la creación, el cambio de nombre, cada permiso agregado o quitado, la eliminación y quién lo hizo.
+- **Permisos efectivos.** En la clase `desarrollador` son todos, como hoy. En las demás son los permisos de `rol_permisos` del rol del usuario, filtrados por el catálogo y por el ámbito de la clase, con los ajustes por usuario si D14 los conserva. Se siguen calculando en cada petición desde la base; nunca se guardan en el token.
+
+**Ámbito de los permisos del catálogo.** Cada entrada de `CATALOGO_PERMISOS` declara un ámbito que reemplaza a `exclusivoDe`:
+
+| Ámbito | Permisos | Quién lo puede tener |
+|---|---|---|
+| `plataforma` | `permisos.administrar` y los futuros de plataforma | Solo la clase `desarrollador`. Ningún rol de empresa lo puede guardar |
+| `dueno` | `usuarios.gestionar` y un permiso nuevo `roles.administrar` | Solo el rol de clase `dueno` |
+| `cliente` | `mis_pedidos.crear`, `mis_pedidos.ver` y `mis_pedidos.gestionar` | Solo el rol de clase `cliente` |
+| `negocio` | Todos los demás | Roles de clase `dueno` o `empleado` |
+
+Un código nuevo solo se crea en el catálogo del código, con su ámbito. La interfaz muestra y guarda únicamente códigos que ya existen.
+
+**Administración de roles** (solo el dueño, con `roles.administrar`):
+
+- `GET /api/seguridad/roles`: los roles de la empresa con sus permisos y el número de usuarios activos e inactivos.
+- `GET /api/seguridad/permisos/catalogo`: el catálogo con los ámbitos que el dueño puede asignar.
+- `POST /api/seguridad/roles` (`{ nombre, clase: 'empleado', permisos }`).
+- `PATCH /api/seguridad/roles/:id` (`{ nombre?, permisos?, versionEsperada }`).
+- `DELETE /api/seguridad/roles/:id`.
+- La empresa siempre sale de la sesión. Un rol de otra empresa responde 404, igual que uno inexistente.
+- Los permisos se validan en el servicio: cada código tiene que existir en el catálogo y su ámbito tiene que corresponder a la clase del rol. Si no, responde 400 con los códigos rechazados. `permisos.administrar` y cualquier permiso de ámbito `plataforma` siempre se rechazan.
+- Editar los permisos de un rol reemplaza su lista completa bajo `SELECT … FOR UPDATE` del rol, con versión como en la fase 15 de pedidos (409 si cambió).
+
+**Usuarios** (solo el dueño, con `usuarios.gestionar`, que deja de poder concederse a otros roles):
+
+- Crear (`POST /api/seguridad/usuarios`) recibe `rolId` en lugar de `rol`. El servicio busca el rol en la empresa de la sesión. Si no existe o es de otra empresa, responde 400 «El rol no existe». La clase del usuario se toma del rol. Un rol de clase `cliente` exige dirección y crea su registro en `clientes`, como hoy.
+- Editar (`PATCH /api/seguridad/usuarios/:id`) acepta `rolId`. Se conservan las reglas actuales:
+  - un cliente no pasa a empleado ni al revés: el `rolId` nuevo tiene que ser de la misma clase;
+  - nadie se quita a sí mismo la clase `dueno` ni se desactiva;
+  - debe quedar al menos un dueño activo en la empresa, con el bloqueo de la fase 8.
+- La respuesta y el perfil devuelven `rol: { id, nombre, clase }`.
+- Un usuario de clase `desarrollador` no aparece en los listados de la empresa, no se puede editar ni desactivar desde ella, y su teléfono no se puede reutilizar. Su alta queda para la plataforma (fases 15 y 16).
+- Hasta entonces se crea con un script de plataforma (como `db:roles`), no por la API de la empresa.
+
+**Valores por defecto y migración.**
+
+1. La migración crea en cada empresa los roles actuales con los permisos de `PERMISOS_POR_ROL`, copiados como datos en el momento de la migración:
+   - «Dueño» (clase `dueno`, protegido);
+   - «Encargada», «Empacador» y «Distribuidor» (clase `empleado`);
+   - «Cliente» (clase `cliente`, protegido).
+2. Asigna `clase` y `rol_id` a cada usuario según su rol actual. La clase `desarrollador` queda con `rol_id` nulo.
+3. `usuarios` no tiene triggers de inmutabilidad, así que el relleno con `UPDATE` está permitido. Se aplica con respaldo y con comparación de conteos por rol antes y después (sección 11).
+4. Los ajustes de `usuario_permisos` se migran según D14.
+5. Orden de expansión y contracción:
+   - la columna `rol` se conserva mientras el código lee `clase` y `rol_id`;
+   - después se quita en una migración aparte;
+   - el token deja de llevar `rol`, o lo lleva solo como texto informativo, y el guard nunca lo usa.
+6. Una empresa nueva (fase 15) recibe los mismos roles por defecto desde una plantilla versionada en el código.
+7. Un permiso nuevo del catálogo no se agrega solo a los roles existentes, salvo al rol de clase `dueno` si D12 lo define con todos los permisos de negocio.
+
+**Controles de seguridad.**
+
+| Riesgo | Control |
+|---|---|
+| Un usuario usa un rol de otra empresa | La llave `(empresa_id, rol_id, clase) → roles(empresa_id, id, clase)` lo rechaza en la base. RLS con `FORCE` en `roles` y `rol_permisos` oculta los roles ajenos. El servicio busca el rol con `empresaExigida()` y responde 400 o 404 sin revelar el rol ajeno. La consulta de permisos efectivos une `roles` y `rol_permisos` por `empresa_id` además del id |
+| Un dueño concede permisos reservados para la plataforma | El servicio rechaza códigos fuera del catálogo o de un ámbito que no corresponde a la clase. `calcularPermisosEfectivos` vuelve a filtrar al leer, así que una fila escrita a mano tampoco da el permiso. La clase `desarrollador` no existe en `roles`, y un trigger impide que el rol de aplicación ponga o quite esa clase en `usuarios` (solo el rol de migraciones o el de plataforma pueden). Opcionalmente, un `CHECK` sobre `rol_permisos.permiso` con los códigos de plataforma prohibidos |
+| Borrar un rol deja usuarios sin autorización | `ON DELETE RESTRICT` desde `usuarios`, también con usuarios inactivos: el servicio responde 409 con el número de usuarios y pide reasignarlos primero. Los roles protegidos («Dueño» y «Cliente», según D12 y D13) no se pueden borrar. `rol_id` es obligatorio fuera de la clase `desarrollador`. Borrar y asignar a la vez se serializa por el bloqueo de la llave foránea y por el `FOR UPDATE` del rol |
+| Un cambio de rol o de permisos tarda en aplicarse | Los permisos no van en el token: el guard los calcula en cada petición desde la base, como hoy. El canal de tiempo real revalida la sesión en cada latido y se cierra si cambió. Los destinatarios push se calculan al enviar. La web recarga el perfil al recibir un 403 o al volver al primer plano. Un menú desactualizado no da acceso, porque la API decide |
+| Un dueño se queda sin poder administrar | La clase `dueno` conserva siempre `usuarios.gestionar` y `roles.administrar` (no se pueden quitar de su rol), y la regla del último dueño activo sigue por empresa |
+
+**Pruebas necesarias.**
+
+- **Aislamiento (A y B):**
+  - listar, ver, editar y borrar roles de B con el dueño de A responde 404;
+  - crear o editar un usuario de A con un `rolId` de B responde 400 sin datos de B;
+  - un `INSERT` directo como `almacenity_app` con el rol de otra empresa lo rechaza la llave;
+  - la huella de B no cambia.
+- **Ámbitos:** un rol con `permisos.administrar`, `usuarios.gestionar` en un rol de empleado, `mis_pedidos.*` en un empleado, un código inexistente o un código con otras mayúsculas responden 400. Una fila escrita a mano con un permiso de plataforma no da ese permiso.
+- **Eliminación:**
+  - borrar un rol con usuarios activos o inactivos responde 409;
+  - borrar a la vez que se asigna termina en un solo resultado coherente;
+  - los roles protegidos no se pueden borrar.
+- **Desarrollador:** no aparece ni se puede editar desde la empresa, no se puede asignar su clase, y el trigger rechaza cambiarla con el rol de aplicación.
+- **Aplicación inmediata:**
+  - tras quitar un permiso del rol, la siguiente petición con el mismo token responde 403;
+  - tras cambiar el rol de un usuario, aplican los permisos nuevos;
+  - el canal de tiempo real se cierra al revalidar.
+- **Migración:** cada usuario conserva exactamente sus permisos efectivos anteriores, incluidos los ajustes según D14, en una base con datos de cada rol. La migración es repetible en `_e2e` y la reversión está documentada.
+- **Solo el dueño:** encargada, empacador, distribuidor y cliente reciben 403 en las rutas de roles y de usuarios, aunque la base tenga una fila manipulada.
+- **Inventario de rutas:** las rutas nuevas entran en una suite `aislamiento-roles.e2e-spec.ts`.
+
+**Fases afectadas** (sección 13): 23 a 27 son nuevas. 9e queda como está: aisló los usuarios y permisos actuales, y la fase 25 cambia sus reglas. La 11c se simplifica, porque la empresa ya no toca desarrolladores. Las 15 y 16 reciben el alta de desarrolladores y operadores. D6 sigue pendiente: si el soporte puede editar roles de una empresa entra en D6, y esta propuesta no le da ese acceso.
 
 ## 6. Resolución de la empresa
 
@@ -786,6 +901,7 @@ Decisiones:
 ## 10. Soporte y plataforma
 
 - Hoy el rol `desarrollador` tiene todos los permisos dentro del negocio. En la plataforma, administrar empresas y suscripciones es un rol de operador, fuera de las empresas y sin acceso a sus datos por defecto.
+- Con los roles por empresa (sección 5.5, propuesta), el desarrollador deja de administrarse desde las empresas: es una clase de usuario controlada por la plataforma, sin rol de empresa, y los permisos de ámbito `plataforma` no se pueden asignar a ningún rol. Las vistas de plataforma para administrar empresas y desarrolladores quedan para las fases 15 y 16.
 - El acceso de soporte a una empresa, si se aprueba (D6), es temporal, queda registrado en `accesos_soporte` (quién, empresa, motivo, inicio, fin) y fija el contexto de esa empresa como cualquier petición.
 - Las tareas de suscripción (vencimientos, avisos, suspensión) corren con el rol de plataforma y un bloqueo asesor propio, para que se ejecuten una sola vez aunque haya varias instancias.
 
@@ -975,6 +1091,7 @@ Implementación de la fase 9e (seguridad, usuarios y permisos):
   - Permisos: consultar, cambiar o restablecer los permisos de un usuario de B responde 404 sin crear ni borrar ajustes ni historial. Los ajustes y el historial de A, incluida la limpieza por cambio de rol, quedan con la empresa de A.
   - Perfil: cada sesión ve su perfil, el teléfono o el correo de B responden 409, y cambiar la contraseña solo afecta al usuario de la sesión.
   - Sin los cambios fallan 10 de sus 19 pruebas.
+- **Cambio posterior propuesto.** La fase 25 (roles por empresa, sección 5.5) reemplaza la asignación por enum y los ajustes que administra el desarrollador. Lo aislado en 9e (filtros por empresa en usuarios, permisos e historial) se conserva.
 - **Límites de la fase 9e.**
   - `usuarios` y sus tablas de relación aún no tienen RLS (fase 11c). El aislamiento depende de los filtros del repositorio y de las llaves compuestas.
   - El conteo global de desarrolladores lee todas las empresas, así que la fase 11c tiene que resolverlo con una función acotada o con el rol de plataforma (fase 16).
@@ -1009,22 +1126,27 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 9f | Push, tiempo real y límites de peticiones; las suscripciones se guardan con la empresa del usuario (implementada, sección 12) | 4, 6c | `refactor(api): scope notifications and events by company` |
 | 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma (implementada, sección 7.2) | 5 | `chore(db): separate migration and application roles` |
 | 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9. 11a (inventario) y 11b (ventas y finanzas) implementadas, sección 7.1 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
-| 11c | RLS con `FORCE` en las 4 tablas de relación | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
+| 11c | RLS con `FORCE` en las 4 tablas de relación. Si la fase 25 va antes, el conteo global de desarrolladores sale de la API de la empresa y deja de bloquear esta fase | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web): catálogo, configuración, registro e inicio de sesión | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa | 9, 11, 13 | `refactor(db): require explicit company id` |
 | 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado; retirar la restricción de una sola empresa | 14, D5 | `feat(platform): manage companies and their status` |
-| 16 | Acceso de soporte auditado y separación del rol `desarrollador`; llaves de `asignado_por` y `realizado_por`: compuestas si D6 descarta autores de plataforma, o con columna hacia `operadores_plataforma` si los admite | 15, D6 | `feat(platform): add audited support access` |
+| 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5); llaves de `asignado_por` y `realizado_por`: compuestas si D6 descarta autores de plataforma, o con columna hacia `operadores_plataforma` si los admite | 15, D6 | `feat(platform): add audited support access` |
 | 17 | Semillas de demo por empresa | 15 | `chore(db): seed demo data per company` |
 | 18 | Planes y suscripciones (modelo y estados) | 15, D4 | `feat(billing): add plans and subscriptions` |
 | 19 | Pasarela, webhooks idempotentes y fallos de pago | 18, D4 | `feat(billing): integrate recurring payments` |
 | 20 | Tareas programadas: vencimientos, gracia y suspensión | 19, D5 | `feat(billing): schedule subscription lifecycle` |
 | 21 | Exportación y cierre de datos al cancelar | 15, D7 | `feat(platform): export and close company data` |
+| 23 | (Propuesta, sección 5.5) Ámbito de cada permiso del catálogo (`plataforma`, `dueno`, `cliente`, `negocio`) en lugar de `exclusivoDe`, y permiso nuevo `roles.administrar`; sin cambio de comportamiento | 9e | `refactor(auth): classify permissions by scope` |
+| 24 | (Propuesta) Tablas `roles`, `rol_permisos` y `roles_historial` con RLS y `FORCE`; `usuarios.clase` y `usuarios.rol_id` con su llave compuesta, su `CHECK` y el trigger de la clase `desarrollador`; roles por defecto en cada empresa y relleno de los usuarios | 6c, 10, 23, D12, D13, D14 | `feat(db): add company roles` |
+| 25 | (Propuesta) API: permisos efectivos desde el rol de la empresa, administración de roles por el dueño, `rolId` al crear y editar usuarios, `usuarios.gestionar` reservado al dueño, desarrollador fuera de la API de la empresa; suite `aislamiento-roles` | 24, D15 | `feat(auth): manage roles per company` |
+| 26 | (Propuesta) Web: administración de roles y selector de rol en usuarios; secciones por permiso y por clase en vez de `soloRol` | 25 | `feat(web): manage company roles` |
+| 27 | (Propuesta) Contracción: retirar `usuarios.rol`, los ajustes por usuario si D14 los retira, y `rol` del token | 26 | `refactor(db): drop fixed user roles` |
 | 22 | (Evolución futura, no planificada: D1 eligió la opción 1) identidades globales con membresías. Crea una identidad por cada usuario actual y la enlaza | 2b, 9e, 13, D1 | `feat(auth): add global identities with company memberships` |
 
 ## 14. Decisiones pendientes
 
-D1a está confirmada por el dueño, y D1 y D11 están aprobadas. Las demás decisiones de esta tabla siguen pendientes.
+D1a está confirmada por el dueño, y D1 y D11 están aprobadas. Las demás decisiones de esta tabla siguen pendientes, incluidas D12 a D15 de los roles por empresa (sección 5.5).
 
 | ID | Decisión | Afecta |
 |---|---|---|
@@ -1034,9 +1156,13 @@ D1a está confirmada por el dueño, y D1 y D11 están aprobadas. Las demás deci
 | D3 | ¿Puede un cliente final (tienda) comprar a varias empresas con la misma cuenta? Con D1 (opción 1), hoy no: tiene una cuenta por empresa | Registro público; una cuenta compartida exigiría la evolución de la fase 22 |
 | D4 | Planes: precio, moneda, límites (usuarios, productos, fotos, pedidos), periodo de prueba y pasarela | Fases 18 y 19 |
 | D5 | Qué hace una empresa suspendida (solo lectura o bloqueo total), si su catálogo sigue público y cuántos días de gracia hay | Guard de estado, fases 15 y 20 |
-| D6 | ¿El soporte puede ver datos de una empresa o cambiar permisos? ¿Con autorización del dueño, por cuánto tiempo y cómo queda registrado? | Fase 16, rol de plataforma, llaves de `asignado_por` y `realizado_por` (sección 4.4) |
+| D6 | ¿El soporte puede ver datos de una empresa o cambiar permisos? ¿Con autorización del dueño, por cuánto tiempo y cómo queda registrado? Con los roles por empresa, incluye si el soporte puede editar los roles de una empresa; la sección 5.5 no le da ese acceso | Fase 16, rol de plataforma, llaves de `asignado_por` y `realizado_por` (sección 4.4) y de `rol_permisos.asignado_por` |
 | D7 | Retención y formato de exportación de los datos de una empresa que cancela | Fase 21 |
 | D8 | Nombre e identificador público de la bodega actual; si será cliente de pago, empresa interna o demo | Fase 1 |
 | D9 | Responsabilidad sobre datos personales entre la plataforma y cada empresa (Ley 1581) y términos de servicio | Registro, soporte, cancelación |
 | D10 | ¿Se ofrece restaurar una sola empresa? ¿En qué plazo? | Procedimiento de respaldos |
+| D12 | Rol «Dueño»: ¿es único y protegido (no se borra ni se renombra) y tiene siempre todos los permisos de negocio, o el dueño puede quitarle permisos de negocio conservando `usuarios.gestionar` y `roles.administrar`? Propuesta: único, protegido y con todos los permisos de negocio calculados, para que los permisos nuevos del catálogo le lleguen solos | Fases 24 y 25 |
+| D13 | Rol «Cliente»: ¿uno solo y protegido por empresa, con los permisos `mis_pedidos.*` fijos, o el dueño puede crear varios roles de cliente? El registro público necesita saber qué rol asignar. Propuesta: uno solo y protegido; solo se puede cambiar el nombre | Fases 13, 24 y 25 |
+| D14 | Ajustes por usuario (`usuario_permisos`): ¿se retiran y la migración crea un rol derivado para cada combinación distinta de rol y ajustes, o se conservan y los administra el dueño? Propuesta: retirarlos, para que los permisos de un usuario sean siempre los de su rol | Fases 24, 25 y 27 |
+| D15 | ¿Puede un dueño crear roles de empleado con permisos de dirección (`reportes.ver`, `auditoria.ver`, `costos.ver`)? Propuesta: sí, porque son permisos de negocio. Solo `usuarios.gestionar` y `roles.administrar` quedan reservados al dueño | Fase 25 |
 | D11 | ¿Cómo se fija el contexto de empresa en Prisma? **Aprobada: método explícito `enEmpresa(fn)` sin extensión de Prisma ni parámetros internos** (sección 7.4) | Fase 5 y, por ella, las fases 8 a 11 |
