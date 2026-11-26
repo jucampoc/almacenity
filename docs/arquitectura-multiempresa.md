@@ -381,7 +381,7 @@ Reglas por clase de rol:
    - un cliente con ajustes, porque solo hay un rol Cliente y sus permisos son fijos. Hoy un permiso no exclusivo, como `productos.ver`, se puede conceder a un cliente;
    - un empleado con `usuarios.gestionar` concedido, que pasa a ser exclusivo de los dueños (D15).
 
-   Cada caso se resuelve antes de migrar, con el dueño: retirar el ajuste o cambiar el rol del usuario. La migración no elige por él. Con el código actual, la consulta se puede ejecutar contra una copia de la base para conocer los casos antes de la fase 24.
+   Cada caso se resuelve antes de migrar, con el dueño: retirar el ajuste o cambiar el rol del usuario. La migración no elige por él. Con el código actual, la consulta se puede ejecutar contra una copia de la base para conocer los casos antes de la fase 24 (implementada en la fase 23, sección 5.6).
 6. La comparación posterior exige que cada usuario no desarrollador tenga exactamente los mismos permisos efectivos que antes de migrar.
 7. Orden de expansión y contracción:
    - la columna `rol` se conserva mientras el código lee `clase` y `rol_id`;
@@ -454,6 +454,56 @@ Reglas por clase de rol:
 - 9e mantiene que un desarrollador de la empresa crea y asigna desarrolladores desde la API de usuarios, y que su conteo y su bloqueo son globales. Con este diseño, la API de la empresa no toca desarrolladores.
 - 9e permite asignar cualquier rol del enum, incluido `dueno`, con `usuarios.gestionar`, que hoy un desarrollador puede conceder a cualquier rol. D15 lo reserva a los dueños, y la verificación previa de la migración detecta a quien lo tenga concedido.
 - Las pruebas de 9e entran como desarrollador para administrar permisos. Las de la fase 25 entran como dueño.
+
+### 5.6 Verificación previa de la migración de roles (fase 23, implementada)
+
+`npm run roles:verificar` (`apps/api/prisma/verificar-roles.ts`, con la lógica en `verificacion-roles.ts`) revisa una base con el modelo actual y dice si la fase 24 puede migrarla conservando los permisos efectivos de cada usuario.
+
+- **Solo lectura.**
+  - La conexión sale únicamente de `DATABASE_URL_VERIFICACION`, que se define a mano para apuntar a la copia. Nunca usa `DATABASE_URL` ni `DATABASE_URL_MIGRACIONES`: sin esa variable termina con código 1.
+  - La sesión abre con `default_transaction_read_only=on`, y la lectura corre en una transacción `REPEATABLE READ READ ONLY` que siempre termina en `ROLLBACK`.
+  - Solo ejecuta `SELECT`. Postgres rechaza cualquier escritura o DDL en esa conexión (`25006`).
+  - Lee `empresas`, `usuarios` y `usuario_permisos` de todas las empresas, así que necesita un rol que salte RLS en la copia, como el de migraciones.
+- **Qué informa.** Un JSON con:
+  - `baseDeDatos` (el nombre, para confirmar que es la copia);
+  - `estado` («sin bloqueos» o «requiere resolución»);
+  - `revisado` (conteos);
+  - `bloqueos`, `rolesDerivados` y `avisos`.
+
+  Cada caso trae solo `empresaId`, `usuarioId`, el rol actual, si está activo, sus ajustes, la diferencia frente al rol por defecto (códigos agregados y quitados) y la resolución esperada. Nunca imprime URLs, nombres, teléfonos, correos ni contraseñas. Un error de conexión muestra solo su código. El dueño encuentra al usuario por su id en la administración de usuarios.
+- **Bloqueos** (código de salida 2). Los permisos efectivos se calculan con `calcularPermisosEfectivos`, igual que la API, incluidos los usuarios inactivos:
+  - `dueno_con_ajustes`: un dueño cuyos ajustes cambian sus permisos efectivos (D12: un solo rol Dueño), también si perdió `usuarios.gestionar`;
+  - `cliente_con_ajustes`: un cliente con cualquier ajuste, aunque no cambie nada (D13: permisos exactos `mis_pedidos.*`);
+  - `empleado_con_permiso_de_dueno`: una encargada, un empacador o un distribuidor con `usuarios.gestionar` (o, cuando exista, `roles.administrar`) en sus permisos efectivos (D15);
+  - `rol_desconocido`: un usuario con ajustes y un rol que la migración no sabe tratar.
+- **Sin bloqueo.**
+  - `rolesDerivados`: los empleados cuyos ajustes cambian sus permisos, agrupados por empresa, rol base y conjunto efectivo, con los ids que compartirán cada rol derivado.
+  - `avisos`:
+    - `ajustes_sin_efecto_desarrollador`, que la fase 24 descarta porque el desarrollador tiene todos los permisos;
+    - `permiso_desconocido`, para códigos fuera del catálogo que hoy no tienen efecto.
+  - Los ajustes de empleados y dueños sin efecto no aparecen.
+- **Códigos de salida:** 0 sin bloqueos, 2 requiere resolución, 1 error (sin variable o sin conexión).
+- **Pruebas.**
+  - `prisma/verificacion-roles.spec.ts` (14 pruebas) cubre la clasificación: el caso limpio, los ajustes sin efecto, cada clase de bloqueo (incluidos el cliente inactivo y cada rol de empleado), la agrupación de roles derivados, los avisos y que el resultado no tenga campos personales.
+  - `test/verificacion-roles.e2e-spec.ts` (8 pruebas, solo contra una base `_e2e`) usa usuarios de A y B y comprueba:
+    - el caso limpio y el código 0;
+    - cada bloqueo con su empresa;
+    - el rol derivado compartido y los avisos;
+    - que la huella de `usuarios` y `usuario_permisos` no cambia, y que la conexión rechaza `UPDATE` y `CREATE TABLE`;
+    - que el comando termina con código 2 sin imprimir la URL, la contraseña, nombres, teléfonos ni correos;
+    - el código 1 sin variable o con una conexión fallida.
+- **Pendiente de la fase 23.** El ámbito de cada permiso en el catálogo y el permiso `roles.administrar` todavía no se implementan.
+
+**Cómo ejecutarla sobre una copia.**
+
+1. Hacer la copia con el rol propietario, sin tocar la base original:
+   - `createdb -T almacenity almacenity_verificacion_roles`, que exige que nadie esté conectado a `almacenity` mientras se copia;
+   - o `pg_dump` de la base y restauración en una base nueva.
+2. Desde la raíz, definir solo para ese comando la conexión a la copia y ejecutar:
+   `DATABASE_URL_VERIFICACION='postgresql://<rol>:<clave>@127.0.0.1:5432/almacenity_verificacion_roles' npm run roles:verificar`.
+   Conviene no dejar la variable en `.env`.
+3. Confirmar que `baseDeDatos` es la copia y revisar `estado`. Si dice «requiere resolución», resolver cada bloqueo en la base real con el dueño, rehacer la copia y repetir hasta obtener código 0.
+4. Borrar la copia (`dropdb almacenity_verificacion_roles`), porque contiene datos personales.
 
 ## 6. Resolución de la empresa
 
@@ -1216,7 +1266,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 19 | Pasarela, webhooks idempotentes y fallos de pago | 18, D4 | `feat(billing): integrate recurring payments` |
 | 20 | Tareas programadas: vencimientos, gracia y suspensión | 19, D5 | `feat(billing): schedule subscription lifecycle` |
 | 21 | Exportación y cierre de datos al cancelar | 15, D7 | `feat(platform): export and close company data` |
-| 23 | (Sección 5.5) Ámbito de cada permiso del catálogo (`plataforma`, `dueno`, `cliente`, `negocio`) en lugar de `exclusivoDe`, y permiso nuevo `roles.administrar`; consulta de verificación previa de la migración (sección 5.5, paso 5), ejecutable sobre una copia de la base; sin cambio de comportamiento | 9e, D12–D15 | `refactor(auth): classify permissions by scope` |
+| 23 | (Sección 5.5) Ámbito de cada permiso del catálogo (`plataforma`, `dueno`, `cliente`, `negocio`) en lugar de `exclusivoDe`, y permiso nuevo `roles.administrar` (pendientes); verificación previa de la migración, de solo lectura y ejecutable sobre una copia de la base (implementada, sección 5.6); sin cambio de comportamiento | 9e, D12–D15 | `refactor(auth): classify permissions by scope` |
 | 24 | Tablas `roles`, `rol_permisos` y `roles_historial` con RLS y `FORCE`; `usuarios.clase` y `usuarios.rol_id` con su llave compuesta, su `CHECK` y los triggers de la clase `desarrollador` y de los roles protegidos; roles por defecto en cada empresa, roles derivados de los ajustes (D14) y relleno de los usuarios, detenido si la verificación previa encuentra casos | 6c, 10, 23 | `feat(db): add company roles` |
 | 25 | API: permisos efectivos desde el rol de la empresa, administración de roles por el dueño con las reglas de Dueño y Cliente (D12, D13), `rolId` al crear y editar usuarios, `usuarios.gestionar` y `roles.administrar` reservados al dueño (D15), retiro de las rutas de ajustes por usuario (D14), desarrollador fuera de la API de la empresa; suite `aislamiento-roles` y actualización de `aislamiento-seguridad` | 24 | `feat(auth): manage roles per company` |
 | 26 | Web: administración de roles y selector de rol en usuarios; retiro de la pantalla de ajustes por usuario; secciones por permiso y por clase en vez de `soloRol` | 25 | `feat(web): manage company roles` |

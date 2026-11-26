@@ -25,7 +25,8 @@
     "prisma:seed": "prisma db seed",
     "prisma:reset": "prisma migrate reset --force",
     "prisma:deploy": "prisma migrate deploy",
-    "archivos:copiar": "ts-node prisma/copiar-archivos-empresa.ts"
+    "archivos:copiar": "ts-node prisma/copiar-archivos-empresa.ts",
+    "roles:verificar": "ts-node prisma/verificar-roles.ts"
   },
   "dependencies": {
     "@almacenity/tipos": "*",
