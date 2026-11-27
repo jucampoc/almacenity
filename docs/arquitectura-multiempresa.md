@@ -44,7 +44,7 @@ Riesgos de A y mitigación:
 - RLS no se aplica a superusuarios ni a roles con `BYPASSRLS`: la aplicación debe usar un rol propio (sección 7).
 - Las llaves foráneas no pasan por RLS: un `cliente_id` de otra empresa sería aceptado. Se exigen llaves foráneas compuestas `(empresa_id, id)` (sección 8).
 - Los bloqueos asesores no pasan por RLS: sus claves deben incluir la empresa.
-- Restaurar una empresa sola requiere un procedimiento de exportación por empresa.
+- Restaurar una empresa sola requiere un procedimiento de exportación por empresa. Con D10 (aprobada, sección 10), recuperar una empresa puede exigir restaurar una copia completa en un entorno aislado y extraer de ella solo sus datos.
 - Fijar el contexto en cada consulta agrega viajes a la base; hay que medirlo (sección 7.6).
 
 ## 4. Clasificación de entidades
@@ -117,8 +117,8 @@ Para impedirlo, la fase 6c relaciona cada fila con un usuario de su misma empres
 
 Sin `empresa_id`. El rol de aplicación solo lee lo indispensable (por ejemplo, su propia empresa).
 
-- `empresas`: nombre, identificador público (subdominio o ruta), estado, datos públicos como el número de WhatsApp, que hoy es la variable `WHATSAPP_BODEGA`.
-- `dominios` (si se admiten dominios propios).
+- `empresas`: nombre visible, identificador interno estable (D8), subdominio público (D2), estado, datos públicos como el número de WhatsApp, que hoy es la variable `WHATSAPP_BODEGA`.
+- `dominios`: pospuesta. D2 deja los dominios propios para más adelante.
 - `planes`, `suscripciones`, `eventos_facturacion` (webhooks de la pasarela).
 - `operadores_plataforma` y `accesos_soporte` (sección 10).
 - `identidades`, solo si se elige la opción de identidad global (sección 5).
@@ -138,7 +138,7 @@ Inventario de todas las llaves foráneas hacia `usuarios` en `apps/api/prisma/sc
 | `usuario_permisos_historial` | `usuario_id` | sí | Usuario afectado | Local | 6c |
 | `usuario_permisos_historial` | `realizado_por` | sí | Quien hizo el cambio | Puede ser operador de plataforma | 16, según D6 |
 | `suscripciones_push` | `usuario_id` | sí | Dueño del dispositivo | Local | 6c |
-| `clientes` | `usuario_id` | no | Cuenta del cliente. Con D1a, un cliente que compra en dos empresas tiene un usuario en cada una (D3 no cambia esto) | Local | 6d |
+| `clientes` | `usuario_id` | no | Cuenta del cliente. Con D1a, un cliente que compra en dos empresas tiene un usuario en cada una (D3, aprobada, lo mantiene) | Local | 6d |
 | `precios` | `usuario_id` | sí | Quien programó el precio | Local | 6d |
 | `movimientos_inventario` | `usuario_id` | sí | Quien registró el movimiento | Local | 6d |
 | `pedidos` | `distribuidor_id` | no | Repartidor asignado | Local | 6d |
@@ -169,7 +169,7 @@ Diseño de las llaves locales (25):
 - Cada llave lleva un índice `(empresa_id, columna)`. Los índices simples que ya existen sobre esas columnas se conservan hasta que las fases 9 decidan qué consultas los usan.
 - Agregarlas no cambia datos: en las bases reales, toda fila y todo usuario son de la empresa 1. `ADD CONSTRAINT` valida las filas existentes, también en `excepciones_pago_eventos` y `reembolsos_pago`, sin disparar los triggers de inmutabilidad, porque no es un `UPDATE`.
 
-Las llaves de autor de permisos (2) siguen simples hacia `usuarios(id)` hasta D6: compuestas si D6 descarta que las escriba un operador, o con una columna separada hacia `operadores_plataforma` si lo admite (fase 16).
+Las llaves de autor de permisos (2) siguen simples hacia `usuarios(id)` hasta la fase 16. D6 (aprobada) admite que el soporte escriba con aprobación explícita del dueño, así que la fase 16 sigue la variante de una columna separada hacia `operadores_plataforma` para los autores de plataforma, en vez de volverlas compuestas.
 
 **Implementación de la fase 6d** (migración `20261203120000_empresa_usuario_negocio`, solo DDL, posterior a `20261202120000_empresa_usuario_relacion`):
 
@@ -204,7 +204,7 @@ Las llaves de autor de permisos (2) siguen simples hacia `usuarios(id)` hasta D6
 |---|---|
 | Teléfono | Único por `(empresa_id, telefono)`; la misma persona puede tener cuentas en dos empresas |
 | Correo | Único por `(empresa_id, correo)` |
-| Inicio de sesión | Requiere conocer la empresa antes de buscar el teléfono: sale del subdominio o de la ruta |
+| Inicio de sesión | Requiere conocer la empresa antes de buscar el teléfono: sale del subdominio (D2) |
 | Token | `{ sub: usuarioId, empresaId, rol }` |
 | Selección de empresa | No existe dentro de la app: cada empresa es su propia URL y su propia sesión |
 | Contraseñas | Una por empresa; la recuperación también es por empresa |
@@ -222,7 +222,7 @@ Se descarta la variante en la que `usuarios` sería la identidad global y la mem
 | Correo | Único global |
 | Inicio de sesión | Primero sin empresa (búsqueda en `identidades`, fuera de RLS de empresa); después la membresía de la empresa resuelta por la URL |
 | Token | `{ sub: usuarioId, identidadId, empresaId }`, con `sub` igual al `usuarios.id` de la membresía, como en la opción 1; cambiar de empresa emite un token nuevo |
-| Selección de empresa | Si la empresa sale del subdominio (D2), no hace falta dentro de la empresa; solo en una entrada común, como el dominio raíz |
+| Selección de empresa | Como la empresa sale del subdominio (D2), no hace falta dentro de la empresa; solo en una entrada común, como el dominio raíz |
 | Contraseñas | Una sola; la recuperación es global |
 | RLS | `identidades` y la lista de membresías de una identidad se leen antes de tener empresa: requieren una política por identidad o una función `SECURITY DEFINER` acotada |
 
@@ -446,7 +446,7 @@ Reglas por clase de rol:
 - **9e** queda como está: aisló los usuarios y permisos actuales, y sus reglas cambian en las fases 25 y 27. Los conflictos con lo implementado están en «Relación con la fase 9e».
 - **11c** se simplifica cuando la empresa ya no toca desarrolladores, y deja de proteger los ajustes por usuario, que se retiran.
 - **15 y 16** reciben el alta de desarrolladores y operadores.
-- **D6** sigue pendiente. D12 a D15 no la resuelven: si el soporte puede editar los roles o los usuarios de una empresa sigue siendo parte de D6, y este diseño no le da ese acceso.
+- **D6** está aprobada (sección 10). Separa los privilegios del desarrollador dentro de su propia empresa del acceso a otras empresas, que solo tiene el soporte de plataforma, de forma temporal y aprobada por el dueño. Este diseño no da al soporte acceso a los roles ni a los usuarios de una empresa fuera de ese acceso.
 
 **Relación con la fase 9e (implementada).** No hay conflicto de código: 9e solo filtra por empresa lo que hoy existe. Sí hay reglas de 9e que este diseño reemplaza:
 
@@ -573,7 +573,7 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
     - Llave `usuarios_rol_id_fkey`: `(empresa_id, rol_id, clase) → roles(empresa_id, id, clase)`, `ON DELETE RESTRICT ON UPDATE RESTRICT`.
     - `CHECK usuarios_rol_segun_clase_check`: `rol_id` es nulo si y solo si la clase es `desarrollador`.
   - Las tres tablas tienen RLS con `ENABLE`, `FORCE` y la política `<tabla>_empresa`, igual que las de negocio.
-  - Las llaves de autor (`rol_permisos.asignado_por` y `roles_historial.realizado_por`) quedan simples hacia `usuarios(id)` hasta D6 (fase 16), como las de los permisos individuales.
+  - Las llaves de autor (`rol_permisos.asignado_por` y `roles_historial.realizado_por`) quedan simples hacia `usuarios(id)` hasta la fase 16 (D6), como las de los permisos individuales.
 - **Funciones y triggers.**
   - `es_rol_de_plataforma()`: verdadero para el rol de migraciones (BYPASSRLS) o un superusuario, falso para el rol de la API.
   - `roles_permisos_predeterminados()` y `roles_crear_predeterminados(empresa)`: la plantilla de los cinco roles con los permisos de `PERMISOS_POR_ROL` copiados como datos, y su historial con `por_plataforma`.
@@ -660,7 +660,7 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
   - Los permisos no van en el token, así que un cambio de rol o de permisos aplica en la siguiente petición autenticada.
   - Push, la custodia de excepciones y los candidatos a repartidor también calculan los permisos desde el rol.
   - El perfil y las respuestas de usuarios agregan `clase` y `rolAsignado: { id, nombre, clase }`.
-- **Rutas de roles** (`@Permiso('roles.administrar')`; crear, editar y eliminar exigen además la clase `dueno`, con 403 «Solo el dueño de la empresa puede administrar roles y usuarios»):
+- **Rutas de roles** (`@Permiso('roles.administrar')`; crear, editar y eliminar exigen además la clase `dueno` o, desde el cambio posterior a la fase 27, `desarrollador`, con 403 «Solo el dueño o un desarrollador de la empresa pueden administrar roles y usuarios»; la regla vive en `apps/api/src/seguridad/administracion.ts`):
   - `GET /api/seguridad/roles` y `GET /api/seguridad/roles/:id`: los permisos de cada rol, los usuarios activos e inactivos y la versión (`actualizado_en`).
   - `POST /api/seguridad/roles` (`{ nombre, permisos }`): siempre clase `empleado`.
   - `PATCH /api/seguridad/roles/:id` (`{ nombre?, permisos?, versionEsperada }`): 409 con la versión actual si cambió; una edición idéntica responde 200 sin historial.
@@ -675,7 +675,8 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
   - Un rol de otra empresa responde 404.
 - **Usuarios.**
   - `POST` y `PATCH /api/seguridad/usuarios` aceptan `rolId`, o el `rol` antiguo, que asigna el rol predeterminado de ese origen mientras la web no cambie (fase 26). No aceptan los dos a la vez.
-  - Solo la clase `dueno` crea usuarios y asigna roles.
+  - Solo las clases `dueno` y `desarrollador` crean usuarios y asignan roles, siempre en la empresa del token y con su id como autor en `roles_historial` y `rol_permisos`.
+  - Ningún actor cambia el `rolId` de un usuario de clase `desarrollador`, tampoco el propio: 403 «El rol de un desarrollador no se asigna ni se cambia desde una empresa», antes de buscar el rol y sin llegar al trigger. La clase `desarrollador` sigue sin poder crearse ni asignarse desde una empresa.
   - Un rol de otra empresa, o uno borrado mientras se asigna, responde 400 «El rol no existe».
   - La clase se toma del rol y se conservan las reglas:
     - un cliente no pasa a empleado ni al revés;
@@ -763,7 +764,11 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
   - Borra la columna `usuarios.rol` y el enum `rol`. Recrea `usuarios_proteger_desarrollador` sobre `clase` y `rol_id`, porque antes también vigilaba `rol`.
   - `roles.rol_origen` pasa a texto con los mismos valores. Un `CHECK` admite solo `dueno`, `encargada`, `empacador`, `distribuidor` y `cliente`, y lo exige en los roles predeterminados. `roles_permisos_predeterminados()` y `roles_crear_predeterminados()` se recrean sin el enum, con la misma plantilla (`PERMISOS_ROL_PREDETERMINADO`).
   - `usuario_permisos_historial` queda de solo lectura: el trigger `usuario_permisos_historial_solo_lectura` rechaza `UPDATE` y `DELETE` siempre, `INSERT` fuera de la plataforma y `TRUNCATE` (`42501 usuario_permisos_historial_inmutable`). La migración no toca sus filas.
-- **Reversión documentada.** `apps/api/prisma/reversiones/20261209120000_roles_contraccion.sql` restaura el esquema de la fase 25: la columna `rol` (deducida del origen del rol de empresa y, en un rol sin origen, de la clase, con empacador para los empleados), la tabla vacía `usuario_permisos`, el enum en `rol_origen` y las funciones anteriores. Los ajustes borrados no vuelven; su historial sigue intacto. Se ejecuta con el rol de migraciones y la API detenida, y después se borra la fila de la migración en `_prisma_migrations`. Las pruebas de migraciones anteriores la usan para reconstruir el estado previo, así que queda probada en cada corrida.
+- **SQL de reconstrucción del esquema anterior.** `apps/api/prisma/reversiones/20261209120000_roles_contraccion.sql` recrea el esquema de la fase 25: la columna `rol` (deducida del origen del rol de empresa y, en un rol sin origen, de la clase, con empacador para los empleados), la tabla vacía `usuario_permisos`, el enum en `rol_origen` y las funciones anteriores.
+  - Los ajustes borrados no vuelven; su historial sigue intacto.
+  - Las pruebas de las migraciones anteriores lo usan, dentro de una transacción revertida, para reconstruir el estado previo, así que queda probado en cada corrida.
+  - No es una reversión de Prisma: no cambia `_prisma_migrations`, y la migración seguiría registrada como aplicada. Tampoco trae `BEGIN` ni `COMMIT`.
+  - Por eso no se usa para deshacer la migración en una base persistente: allí se restaura el respaldo o se publica una migración compensatoria, que podría partir de este archivo (ver el procedimiento de despliegue).
 - **Tipos compartidos.**
   - Se retiran `Rol`, `ROLES`, `PERMISOS_POR_ROL`, `calcularPermisosEfectivos`, `permisoConcedibleA`, `exclusivoDe`, los tipos de ajustes (`TipoPermisoUsuario`, `AjustePermisoUsuario`, `AjustePermisoDetalle`, `EstadoPermisoUsuario`, `SolicitudCambiarPermiso`) y `rolesPorDefecto`.
   - La plantilla de los roles predeterminados queda como `ROLES_PREDETERMINADOS` y `PERMISOS_ROL_PREDETERMINADO`, sin desarrollador.
@@ -786,7 +791,86 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
   - `test/propietario.ts` ya no intercepta `rol` ni `usuario_permisos`. `asignacionDeRol(rol, empresa)` da la clase y el rol predeterminado, y `ajustarPermisosDePrueba` da al usuario un rol propio «Prueba usuario N» con el cambio pedido, igual que hacía el adaptador.
   - Las pruebas de las migraciones de las fases 2b, 6c, 24 y 25 aplican primero la reversión de la fase 27. `verificacion-roles` corre sobre un esquema temporal con el modelo anterior y prueba el bloqueo nuevo.
   - Web: el filtro por `rolId` y por roles nuevos, el nombre del rol en el encabezado, la página de inicio y la lista, y la prioridad de la barra para un rol personalizado.
-- **Despliegue en una base persistente.** Respaldar; verificar una copia con `npm run roles:verificar`, que ahora también informa `ajuste_sin_historial`; resolver con el dueño cada bloqueo; y ejecutar `npm run db:deploy`. Si la migración se detiene, no deja cambios: resolver los casos, ejecutar `npx prisma migrate resolve --rolled-back 20261209120000_roles_contraccion` desde `apps/api` y volver a desplegar.
+- **Despliegue en una base persistente: ventana de mantenimiento coordinada.** No hay un orden que funcione con la API encendida:
+  - la API anterior (`8483b7a`) escribe `usuarios.rol` al crear usuarios y al registrar clientes, y su cliente de Prisma pide esa columna en cada lectura completa de un usuario, incluido el inicio de sesión; con el esquema nuevo falla;
+  - la API nueva (`b3231b6`) no escribe `rol`, que en el esquema anterior es obligatorio y no tiene valor por defecto; con el esquema anterior no puede crear usuarios ni registrar clientes.
+
+  Por eso la API se detiene antes de la migración y solo vuelve a iniciarse cuando el código y el esquema coinciden.
+
+  1. **Antes de la ventana.**
+     - Verificar una copia reciente de la base con `npm run roles:verificar` y resolver con el dueño cada bloqueo, también `ajuste_sin_historial`, hasta obtener código 0.
+     - Preparar el código nuevo (`b3231b6`) de la API y la web, ya compilado, sin instalarlo todavía.
+     - Tener a mano el código anterior (`8483b7a`) para poder volver a él.
+  2. **Detener la API.** Detener todas las instancias de la API anterior; mientras tanto, la web no puede iniciar sesión ni hacer pedidos. Comprobar que ninguna instancia siga conectada a la base.
+  3. **Respaldar la base** con la API ya detenida, para que el respaldo sea consistente. Es la única forma de volver atrás una vez aplicada la migración (caso B), así que hay que comprobar que se puede restaurar, no solo leer.
+     - Comando: `pg_dump --format=custom --file=fase27-antes.dump "$DATABASE_URL_MIGRACIONES"`.
+       - Se ejecuta con el rol de migraciones porque tiene `BYPASSRLS`. Con el rol de la API, `pg_dump` falla: no tiene acceso a `_prisma_migrations` ni puede leer sin RLS.
+       - Si la URL trae parámetros que solo entiende Prisma, como `?schema=public`, se quitan para `pg_dump` y `pg_restore`.
+       - El respaldo no incluye los roles, que son del servidor. Al restaurar en el mismo servidor ya existen; en otro servidor se crean antes con `npm run db:roles`.
+     - Comprobar el respaldo restaurándolo en una base de prueba del mismo servidor, con `pg_restore --dbname=<base de prueba>` como administrador, y borrarla después.
+  4. **Instalar el código nuevo sin iniciar la API.** `npm run db:deploy` toma las migraciones del código instalado, así que el código nuevo debe estar en su lugar antes de migrar. Instalar también la web nueva, que ya envía `rolId` y lee `clase` y `rolAsignado`.
+  5. **Aplicar la migración** con `npm run db:deploy`, que usa `DATABASE_URL_MIGRACIONES`.
+  6. **Ajustar los privilegios** con `npm run db:roles`, solo si el `npm run db:deploy` del paso 5 terminó correctamente. Si falló, no se ejecuta: se sigue el caso A.
+     - Usa `DATABASE_URL_ADMIN`, `DATABASE_URL_MIGRACIONES` y `DATABASE_URL`, que deben apuntar a la misma base (sección 7.2).
+     - Es idempotente: vuelve a dejar al rol de la API sin privilegios sobre `_prisma_migrations` y solo con `SELECT` sobre `empresas`, y reasigna los propietarios de los objetos.
+     - Si falla, la API sigue detenida. La migración ya está aplicada y el esquema es el correcto, así que no se revierte por eso. Se corrige la causa (variables, credenciales o conexión) y se repite el comando hasta que termine bien.
+     - Si no se puede corregir dentro de la ventana, seguir el caso B para volver a la versión anterior.
+  7. **Comprobar el estado** con `npx prisma migrate status` desde `apps/api`: debe indicar que no hay migraciones pendientes ni fallidas.
+  8. **Iniciar la API nueva**, solo después de que los pasos 5 a 7 hayan terminado bien. Comprobar el inicio de sesión de un dueño y de un empleado, el perfil y el listado de usuarios con el filtro por rol. Después, cerrar la ventana. Los clientes de la PWA que tengan abierta la versión anterior la reemplazan al recargar.
+
+  **Comportamiento comprobado de Prisma.** Se probó con Prisma 7.10 y PostgreSQL 17, en una base desechable, con una migración que creaba una tabla, una columna, un tipo y una fila antes de un error intencional. El 27 de noviembre de 2026 se observó lo siguiente:
+  - `prisma migrate deploy` ejecuta el archivo en una sola transacción. Ante el error no queda ningún cambio de ese archivo, y Prisma registra la migración como fallida: `finished_at` nulo y el error en `logs`.
+  - Con una migración fallida, `migrate deploy` se detiene con `P3009` y `migrate status` la informa como fallida.
+  - `migrate resolve --rolled-back` marca la fila fallida como revertida. El siguiente `migrate deploy` vuelve a ejecutar el archivo completo y agrega otra fila.
+  - Sobre una migración ya aplicada, `migrate resolve --rolled-back` responde «marked as rolled back», pero la fila aplicada no cambia y `migrate status` sigue diciendo que el esquema está al día. No deshace nada.
+  - Si se instala el código anterior, que no tiene el directorio de la migración, `migrate status` y `migrate deploy` no avisan de esa migración aplicada.
+  - Restaurar un respaldo tomado antes de migrar devuelve también `_prisma_migrations` a su estado anterior. La migración vuelve a figurar como pendiente y los datos borrados reaparecen.
+
+  **Respaldo y privilegios comprobados.** El 27 de noviembre de 2026, en un PostgreSQL 17 desechable, se tomó como origen una base con el esquema de `8483b7a`, `npm run db:roles`, `db:deploy` y `npm run db:roles`. Se respaldó con el comando del paso 3 y se compararon los privilegios efectivos del rol de la API, los propietarios, RLS y las políticas, las secuencias y los privilegios por omisión:
+  - **`pg_restore --create`, reemplazando la base:** sin diferencias.
+  - **Base nueva sin `npm run db:roles`:** el esquema, las tablas, las secuencias, las políticas y los privilegios por omisión quedan iguales. La base queda con el administrador como propietario, y `PUBLIC` con `CONNECT` y `TEMP`. La API anterior funciona, pero sin el aislamiento de la sección 7.2.
+  - **Base nueva tras `npm run db:roles`:** sin diferencias.
+  - **En los tres casos:**
+    - el rol de la API tiene `SELECT`, `INSERT`, `UPDATE` y `DELETE` sobre las tablas de negocio y de relación, solo `SELECT` sobre `empresas` y nada sobre `_prisma_migrations`;
+    - el rol de migraciones es propietario del esquema y de sus objetos, y `npx prisma migrate status` de `8483b7a` informa el esquema al día;
+    - los roles, con sus atributos (`BYPASSRLS` del rol de migraciones y superusuario del administrador), son del servidor y no cambian al restaurar.
+
+  **Caso A: la migración falla en el paso 5.** Queda registrada como fallida y no cambió el esquema.
+  - La API sigue detenida y no se ejecuta `npm run db:roles`.
+  - Confirmar en la base que el esquema no cambió: `usuarios.rol` y la tabla `usuario_permisos` existen, y el historial de permisos no tiene el trigger `usuario_permisos_historial_solo_lectura`.
+  - Confirmar con `npx prisma migrate status`, desde `apps/api`, que la migración figura como fallida.
+  - Registrarla como revertida con `npx prisma migrate resolve --rolled-back 20261209120000_roles_contraccion`, desde `apps/api`. Este paso solo es correcto porque la base quedó sin cambios.
+  - Elegir una de dos salidas:
+    - **Reintentar en la misma ventana:** si el error es `migracion_ajustes_sin_historial`, el detalle lista empresa, usuario y permiso. El dueño decide cómo resolver cada caso; luego se repiten los pasos 5 a 8. `npm run db:roles` (paso 6) solo se ejecuta si ese nuevo `db:deploy` termina bien.
+    - **Cerrar la ventana sin cambios:** volver a instalar el código anterior (`8483b7a`) de la API y la web e iniciar la API, que funciona con el esquema intacto. Para el siguiente intento se abre otra ventana y se repiten los pasos 1 a 8. El paso 4, que vuelve a instalar el código nuevo (`b3231b6`), va antes de `migrate deploy`, porque el código anterior no tiene el directorio de la migración y con él `migrate deploy` no la aplicaría. Ese `migrate deploy` ejecuta la migración desde el principio.
+  - Si la base no estuviera como se espera, no marcar la migración como revertida. En su lugar, restaurar el respaldo del paso 3 y seguir el mismo orden del caso B: comprobar con el código nuevo todavía instalado, y solo después instalar el código anterior.
+
+  **Caso B: la migración queda aplicada en el paso 5, pero la API nueva no arranca en el paso 8, o `npm run db:roles` no se puede corregir en el paso 6.** La migración está registrada como aplicada y ya borró `usuarios.rol` y los ajustes individuales.
+  - Mantener la API detenida y revisar primero la causa: configuración, variables de entorno, compilación o conexión. Corregirla y volver a iniciar la API nueva es la salida preferida, porque el esquema ya es el correcto.
+  - `migrate resolve --rolled-back` no sirve para volver atrás: no cambia el registro de una migración aplicada.
+  - Tampoco se debe ejecutar a mano el SQL de reconstrucción ni borrar la fila de `_prisma_migrations`.
+    - Editar a mano el registro de Prisma no es un flujo soportado, y no se verificó que sea seguro.
+    - Si se ejecuta la reconstrucción y la fila queda, Prisma sigue considerando la migración aplicada. Un despliegue posterior del código nuevo la saltaría y dejaría el esquema anterior debajo del código nuevo.
+  - Para volver a la versión anterior en la misma ventana, **restaurar el respaldo del paso 3**, en este orden:
+    1. Con la API detenida, restaurar el respaldo con el administrador (`DATABASE_URL_ADMIN`). `pg_restore` necesita un superusuario para asignar los propietarios. Hay dos formas, ambas comprobadas:
+       - **Reemplazar la base (recomendada).**
+         - Borrar la base actual con `DROP DATABASE <base>`, que exige que no quede ninguna conexión.
+         - Restaurar con `pg_restore --create --dbname=postgres fase27-antes.dump`, conectado como administrador a la base `postgres`.
+         - `--create` recrea la base con su nombre, su propietario, sus privilegios de base y sus ajustes. No hace falta `npm run db:roles`.
+       - **Restaurar en una base nueva.**
+         - Crearla con `CREATE DATABASE <nueva>` y restaurar con `pg_restore --dbname=<nueva> fase27-antes.dump`.
+         - Este camino no restaura lo que pertenece a la base misma: queda con el administrador como propietario, y `PUBLIC` recupera `CONNECT` y `TEMP`.
+         - Por eso hay que ejecutar `npm run db:roles` con las tres URL apuntando a la base nueva, y apuntar la API a esa base.
+    2. Con el código nuevo (`b3231b6`) todavía instalado, comprobar con `npx prisma migrate status`, desde `apps/api`, que `20261209120000_roles_contraccion` figura como pendiente y ninguna como fallida. Solo ese código tiene el directorio de la migración. Con el código anterior, `migrate status` diría que el esquema está al día, aplicada o no la migración, y la comprobación no serviría.
+    3. Instalar el código anterior (`8483b7a`) de la API y la web.
+    4. Iniciar la API anterior sin ejecutar `migrate deploy`, porque en este camino no se aplica ninguna migración. `npm run db:roles` solo se ejecuta si se restauró en una base nueva (paso 1).
+    El respaldo restaura a la vez el esquema, los datos y `_prisma_migrations`. Como la API estuvo detenida desde el paso 2, no se pierde nada escrito después del respaldo. Para volver a intentar la migración más adelante, se repiten los pasos 1 a 8: el código nuevo se instala otra vez en el paso 4 y `npm run db:roles` se ejecuta en el paso 6, después de un `db:deploy` correcto.
+  - Si no se puede restaurar el respaldo y la API nueva tampoco puede arrancar, la salida soportada es una **migración compensatoria** en una versión nueva del código. Esa migración vuelve a crear lo necesario, puede partir del SQL de reconstrucción, y se despliega con un código que funcione con ese esquema. No es el código `8483b7a` tal cual: en él no existe la migración de la fase 27 ni la compensatoria.
+  - **Lo que no se recupera sin el respaldo:**
+    - Los ajustes individuales borrados por la migración. Ni el SQL de reconstrucción ni una migración compensatoria pueden devolverlos: solo el respaldo del paso 3 conserva esas filas. Desde la fase 25 esos ajustes no daban permisos, así que la autorización no depende de ellos.
+    - El rol anterior de los usuarios de roles creados por el dueño, que no tienen origen. Una reconstrucción los deja como `empacador`.
+    - El historial de permisos se conserva en todos los casos.
+
 - **Límites.**
   - El rol de la API conserva los privilegios de tabla sobre `usuario_permisos_historial`. La solo lectura la aplica el trigger, en todas las bases, sin cambiar `scripts/roles-base.mjs`.
   - La revisión visual de las pantallas de las fases 26 y 27 sigue pendiente.
@@ -795,12 +879,13 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
 
 ### 6.1 Rutas públicas
 
-La empresa se resuelve antes de cualquier consulta, a partir de la URL:
+La empresa se resuelve antes de cualquier consulta, a partir del subdominio de la URL: `<empresa>.<dominio de Almacenity>`.
 
-- por subdominio (`<empresa>.<dominio>`), o
-- por un segmento de ruta (`/e/<empresa>/…`).
+**D2 (aprobada).** Cada empresa tiene un subdominio bajo un dominio de Almacenity. Los dominios propios quedan pospuestos. El subdominio separa además `localStorage`, el registro del service worker y la instalación de la PWA por empresa.
 
-**Decisión pendiente D2**: subdominio o ruta. El subdominio separa además `localStorage`, el registro del service worker y la instalación de la PWA por empresa; la ruta requiere un solo certificado y un solo origen.
+- El subdominio se busca en la tabla `empresas`. Uno desconocido responde 404.
+- En las rutas privadas, la empresa del subdominio tiene que coincidir con la del token (sección 6.2).
+- Ni el `Host`, ni un encabezado enviado por el cliente, ni un `empresaId` en el cuerpo o en la consulta sirven como autorización: solo identifican la empresa que se va a comprobar.
 
 Rutas afectadas:
 
@@ -810,12 +895,12 @@ Rutas afectadas:
 - `POST /api/seguridad/iniciar-sesion` (opción 1)
 - fotos públicas de productos
 
-Una empresa inexistente responde 404. El comportamiento de una empresa suspendida depende de la decisión D5. `GET /api/salud` sigue siendo global.
+Una empresa inexistente responde 404. Una empresa suspendida (D5, sección 10) mantiene visible su catálogo público, pero con la compra desactivada: el registro y la creación de pedidos responden con el estado de la empresa. `GET /api/salud` sigue siendo global.
 
 ### 6.2 Rutas privadas
 
 - El token lleva `empresaId`.
-- El guard de autenticación valida en cada petición que el usuario existe, está activo, pertenece a esa empresa y que la empresa admite acceso según su estado.
+- El guard de autenticación valida en cada petición que el usuario existe, está activo, pertenece a esa empresa y que la empresa admite acceso según su estado. Con D5, una empresa suspendida solo admite lecturas: el dueño entra en modo de solo lectura, actualiza la facturación y exporta sus datos; el resto de las escrituras se rechaza.
 - Si la empresa también se resuelve por la URL, el guard exige que coincida con la del token. Así, un token de una empresa no sirve en el subdominio de otra.
 - Tiempo real (`/api/tiempo-real/eventos`) y push toman la empresa del token.
 - Las fotos de devoluciones dejan el middleware estático y pasan por una ruta con guard o por URLs firmadas.
@@ -927,7 +1012,7 @@ CREATE POLICY pedidos_empresa ON pedidos
 |---|---|---|
 | `almacenity_migraciones` | `prisma migrate deploy` y migraciones de datos | Dueño de las tablas; `BYPASSRLS`. Sus credenciales solo existen en el proceso de despliegue, nunca en el entorno de la API en ejecución |
 | `almacenity_app` | La API | Sin `BYPASSRLS`, no superusuario, no dueño, sin `CREATE` en el esquema ni DDL; solo `SELECT/INSERT/UPDATE/DELETE` sobre las tablas que usa y `USAGE` sobre sus secuencias; sin acceso a tablas de plataforma salvo las filas y columnas que necesita (por ejemplo, su empresa) |
-| `almacenity_plataforma` | Módulo de plataforma y tareas de suscripción | Acceso a tablas de plataforma; acceso a datos de empresa solo si se decide (D6), y siempre auditado. Credenciales separadas de las de la API de empresas |
+| `almacenity_plataforma` | Módulo de plataforma y tareas de suscripción | Acceso a tablas de plataforma; acceso a datos de una empresa solo durante un acceso de soporte vigente (D6), y siempre auditado. Credenciales separadas de las de la API de empresas |
 
 Hoy `DATABASE_URL` usa el superusuario de la imagen: con él ninguna política tendría efecto. El cambio de rol afecta `docker-compose.yml`, el CI, `scripts/pruebas-e2e.mjs` y `prisma.config.ts`, porque las migraciones necesitan su propia URL.
 
@@ -1107,7 +1192,7 @@ Como el esquema y el código son los mismos (sección 3), esa modalidad podría 
 | `usuarios (id)` como destino de llaves | Clave única adicional `(empresa_id, id)` (fase 6c, implementada) |
 | `usuario_permisos.usuario_id`, `usuario_permisos_historial.usuario_id`, `suscripciones_push.usuario_id` | Llaves compuestas `(empresa_id, usuario_id) → usuarios(empresa_id, id)` en reemplazo de las simples (fase 6c, sección 4.2) |
 | Las 22 llaves de tablas de negocio hacia `usuarios` (sección 4.4), incluida `clientes.usuario_id` | Llaves compuestas `(empresa_id, columna) → usuarios(empresa_id, id)` en reemplazo de las simples (fase 6d, implementada) |
-| Llaves de autor `usuario_permisos.asignado_por` y `usuario_permisos_historial.realizado_por` | Simples hacia `usuarios.id` hasta D6; compuestas `(empresa_id, …)` solo si D6 descarta que las escriba un operador de plataforma (fase 16) |
+| Llaves de autor `usuario_permisos.asignado_por` y `usuario_permisos_historial.realizado_por` | Simples hacia `usuarios.id` hasta la fase 16. D6 admite autores de plataforma, así que esa fase agrega una columna separada hacia `operadores_plataforma` en vez de volverlas compuestas |
 
 Las rutas que buscan por número (`/pedidos/:numero`, `/facturas/:numero`, `/mis-pedidos/:numero`, facturar, cobro, empaque, entregas y devoluciones) buscan por empresa y número; con RLS el filtro de empresa es implícito, pero los índices únicos compuestos lo vuelven eficiente.
 
@@ -1317,12 +1402,40 @@ Decisiones:
 
 - Hoy el rol `desarrollador` tiene todos los permisos dentro del negocio. En la plataforma, administrar empresas y suscripciones es un rol de operador, fuera de las empresas y sin acceso a sus datos por defecto.
 - Con los roles por empresa (sección 5.5, diseñados y sin implementar), el desarrollador deja de administrarse desde las empresas: es una clase de usuario controlada por la plataforma, sin rol de empresa, y los permisos de ámbito `plataforma` no se pueden asignar a ningún rol. Las vistas de plataforma para administrar empresas y desarrolladores quedan para las fases 15 y 16.
-- El acceso de soporte a una empresa, si se aprueba (D6), es temporal, queda registrado en `accesos_soporte` (quién, empresa, motivo, inicio, fin) y fija el contexto de esa empresa como cualquier petición.
+- **Soporte (D6, aprobada).** Los privilegios del desarrollador dentro de su propia empresa se separan del acceso a otras empresas.
+  - El acceso a otra empresa es solo del soporte de plataforma: temporal, vinculado a un caso, de solo lectura por defecto y aprobado por el dueño de la empresa.
+  - Las escrituras requieren una aprobación explícita aparte.
+  - `accesos_soporte` registra quién accedió, a qué empresa, por qué (el caso), cuándo empezó y terminó, y qué acciones realizó. El acceso fija el contexto de esa empresa como cualquier petición.
+  - Se prevé un acceso de emergencia, también auditado y con notificación posterior al dueño.
+  - La duración de las sesiones de soporte no está fijada: se define antes de implementar la fase 16.
+- **Planes (D4, aprobada).** La oferta inicial tiene dos planes simples en pesos colombianos (COP), con cobro mensual y límites fáciles de entender: usuarios, productos activos y almacenamiento de fotos.
+  - No hay cobro por pedido en la oferta inicial.
+  - Los precios y los límites numéricos no están fijados: se validan con pilotos y entrevistas.
+  - Los primeros cobros se gestionan a mano. La pasarela se automatiza después de validar la recurrencia (fases 18 y 19).
+- **Suspensión (D5, aprobada).** Una empresa con un pago vencido tiene un período de gracia de 7 días antes de suspenderse.
+  - Durante la suspensión se bloquean las escrituras y los pedidos nuevos.
+  - El dueño puede entrar en modo de solo lectura, actualizar la facturación y exportar los datos.
+  - El catálogo público sigue visible, con la compra desactivada.
+  - La suspensión por impago es un estado distinto de la cancelación (D7): no borra ni cierra datos.
+- **Exportación y cancelación (D7, aprobada).** La exportación incluye tablas y reportes en CSV, la estructura completa en JSON y las fotos en un archivo ZIP, con un manifiesto y la fecha de generación.
+  - Al cancelar hay un período de descarga y una política publicada de eliminación y de vencimiento de respaldos.
+  - Los datos sujetos a conservación legal no se borran de forma automática.
+  - El plazo exacto de descarga y de retención no está fijado: se define con revisión legal y operativa antes de la fase 21.
+- **Protección de datos (D9, aprobada como punto de partida).** Los roles se documentan según la finalidad de cada tratamiento.
+  - La empresa cliente decide los fines del tratamiento de los datos de sus clientes y empleados, y Almacenity los procesa para prestar el servicio, bajo sus instrucciones.
+  - Almacenity es responsable de los datos que trata para sus propias cuentas, facturación, soporte y seguridad.
+  - Esta clasificación no es un dictamen legal. Los términos, la política de privacidad y el acuerdo de tratamiento de datos deben revisarse con asesoría jurídica colombiana antes de vender el servicio.
+- **Recuperación (D10, aprobada).** La recuperación se diseña por empresa, pero no se anuncia un plazo garantizado hasta probar el procedimiento.
+  - En la base compartida, recuperar una empresa puede requerir restaurar una copia en un entorno aislado y extraer selectivamente sus datos.
+  - La primera versión puede usar un procedimiento operativo probado. Los objetivos de recuperación se publican después de medirlos.
 - Las tareas de suscripción (vencimientos, avisos, suspensión) corren con el rol de plataforma y un bloqueo asesor propio, para que se ejecuten una sola vez aunque haya varias instancias.
 
 ## 11. Migración de la bodega actual
 
-- Se crea `empresas` con una fila para la bodega actual. Su nombre e identificador público dependen de D2 y D8.
+- Se crea `empresas` con una fila para la bodega actual.
+- **D8 (aprobada).** La bodega actual es una empresa interna protegida, no facturable y fuera de los límites comerciales.
+  - Su identificador interno es estable y está separado del nombre visible. Su subdominio sigue D2.
+  - La demostración es una empresa separada, con datos sintéticos que se pueden restablecer. Nunca usa los datos de la bodega (fase 17).
 - `empresa_id` se agrega con `NOT NULL DEFAULT <id de la bodega>`. En PostgreSQL agregar una columna con valor constante por defecto no reescribe filas ni dispara triggers de `UPDATE`, así que no choca con `historial_pagos_inmutable` ni con `facturas_anulacion_definitiva`. Está prohibido rellenar con `UPDATE` las tablas inmutables.
 - Los `id`, números de pedido y de factura, fechas, autores y `origen` existentes no cambian. Los números de la bodega continúan desde su máximo actual; una empresa nueva empieza en 1.
 - El valor por defecto se retira solo cuando todo el código pase la empresa de forma explícita.
@@ -1521,7 +1634,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | Fase | Alcance | Depende de | Commit sugerido |
 |---|---|---|---|
 | 0 | Este documento | — | `docs: add multi-tenant architecture design` |
-| 1 | Tabla `empresas` con la fila de la bodega y restricción de una sola empresa fuera de pruebas | D2, D8 | `feat(db): add companies table with current warehouse` |
+| 1 | Tabla `empresas` con la fila de la bodega y restricción de una sola empresa fuera de pruebas. Con D8, la bodega es una empresa interna con identificador estable; marcarla como no facturable y fuera de los límites comerciales corresponde a las fases 15 y 18 | D2, D8 | `feat(db): add companies table with current warehouse` |
 | 2a | `empresa_id NOT NULL DEFAULT` en las 20 tablas de negocio (sección 4.1), con índices `(empresa_id, …)` | 1 | `feat(db): add company id to business tables` |
 | 2b | `empresa_id NOT NULL DEFAULT` en `usuarios`, `usuario_permisos`, `usuario_permisos_historial` y `suscripciones_push`, con índices; sin cambiar la unicidad de teléfono y correo | 1, D1a | `feat(db): add company id to user relation tables` |
 | 3 | Semilla e2e de dos empresas con valores distintos en todo campo de unicidad global (sección 12), y esqueleto de la suite de aislamiento con el inventario de rutas | 2a, 2b | `test(api): seed two companies for isolation tests` |
@@ -1543,15 +1656,15 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9. 11a (inventario) y 11b (ventas y finanzas) implementadas, sección 7.1 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
 | 11c | RLS con `FORCE` en las 4 tablas de relación. Si va antes de la fase 25, el conteo global de desarrolladores necesita una función acotada. Si va después, ese conteo ya salió de la API de la empresa. Desde la fase 27 son 3 tablas: `usuario_permisos` se retiró y el historial es de solo lectura | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
-| 13 | Rutas públicas por empresa (API y web): catálogo, configuración, registro e inicio de sesión | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
+| 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa | 9, 11, 13 | `refactor(db): require explicit company id` |
-| 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado; retirar la restricción de una sola empresa | 14, D5 | `feat(platform): manage companies and their status` |
-| 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; la clase `desarrollador` pasa a `operadores_plataforma` o queda controlada solo por la plataforma, según D6); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`; llaves de `asignado_por` y `realizado_por`: compuestas si D6 descarta autores de plataforma, o con columna hacia `operadores_plataforma` si los admite | 15, D6 | `feat(platform): add audited support access` |
-| 17 | Semillas de demo por empresa | 15 | `chore(db): seed demo data per company` |
-| 18 | Planes y suscripciones (modelo y estados) | 15, D4 | `feat(billing): add plans and subscriptions` |
-| 19 | Pasarela, webhooks idempotentes y fallos de pago | 18, D4 | `feat(billing): integrate recurring payments` |
-| 20 | Tareas programadas: vencimientos, gracia y suspensión | 19, D5 | `feat(billing): schedule subscription lifecycle` |
-| 21 | Exportación y cierre de datos al cancelar | 15, D7 | `feat(platform): export and close company data` |
+| 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa | 14, D5, D8 | `feat(platform): manage companies and their status` |
+| 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
+| 17 | Semillas de demo por empresa: una empresa de demostración separada, con datos sintéticos restablecibles (D8) | 15, D8 | `chore(db): seed demo data per company` |
+| 18 | Planes y suscripciones (modelo y estados): dos planes mensuales en COP con límites de usuarios, productos activos y almacenamiento de fotos, sin cobro por pedido; cobros iniciales registrados a mano; la bodega interna queda fuera (D4, D8) | 15, D4, D8 | `feat(billing): add plans and subscriptions` |
+| 19 | Pasarela, webhooks idempotentes y fallos de pago; se implementa después de validar la recurrencia con los cobros manuales (D4) | 18, D4 | `feat(billing): integrate recurring payments` |
+| 20 | Tareas programadas: vencimientos, gracia de 7 días y suspensión por impago, distinta de la cancelación (D5) | 19, D5 | `feat(billing): schedule subscription lifecycle` |
+| 21 | Exportación y cierre de datos al cancelar: CSV, JSON completo y ZIP de fotos con manifiesto; período de descarga y política de eliminación sin borrar datos con conservación legal; fijar los plazos con revisión legal y operativa antes de implementarla (D7, D9) | 15, D7, D9 | `feat(platform): export and close company data` |
 | 23 | (Sección 5.5) Ámbito de cada permiso del catálogo (`plataforma`, `dueno`, `cliente`, `negocio`), junto a `exclusivoDe` hasta la fase 25, y permiso nuevo `roles.administrar` (sección 5.7); verificación previa de la migración, de solo lectura y ejecutable sobre una copia de la base (sección 5.6); sin cambio de comportamiento. Implementada | 9e, D12–D15 | `refactor(auth): classify permissions by scope` |
 | 24 | Tablas `roles`, `rol_permisos` y `roles_historial` con RLS y `FORCE`; `usuarios.clase` y `usuarios.rol_id` con su llave compuesta, su `CHECK` y los triggers de la clase `desarrollador` y de los roles protegidos; roles por defecto en cada empresa, roles derivados de los ajustes (D14) y relleno de los usuarios, detenido si la verificación previa encuentra casos. Implementada (sección 5.8); adelanta el 403 al asignar o retirar la clase `desarrollador` desde la API | 6c, 10, 23 | `feat(db): add company roles` |
 | 25 | API: permisos efectivos desde el rol de la empresa, administración de roles por el dueño con las reglas de Dueño y Cliente (D12, D13) y validación por ámbito con `permisoAsignableAClase` en lugar de `exclusivoDe` (sección 5.7), `rolId` al crear y editar usuarios, `usuarios.gestionar` y `roles.administrar` reservados al dueño (D15), retiro de las rutas de ajustes por usuario (D14), desarrollador fuera de la API de la empresa; suite `aislamiento-roles` y actualización de `aislamiento-seguridad`; antes de cambiar la fuente de los permisos, volver a derivar los roles de los ajustes hechos después de la fase 24, con la misma verificación; retirar el trigger de transición `usuarios_clase_desde_rol`. Implementada (sección 5.9) | 24 | `feat(auth): manage roles per company` |
@@ -1559,23 +1672,29 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 27 | Contracción: retirar `usuarios.rol`, la tabla `usuario_permisos` (D14; `usuario_permisos_historial` se conserva como registro de solo lectura), el campo `exclusivoDe` del catálogo y `rol` del token. Implementada (sección 5.11) | 26 | `refactor(db): drop fixed user roles` |
 | 22 | (Evolución futura, no planificada: D1 eligió la opción 1) identidades globales con membresías. Crea una identidad por cada usuario actual y la enlaza | 2b, 9e, 13, D1 | `feat(auth): add global identities with company memberships` |
 
-## 14. Decisiones pendientes
+## 14. Decisiones
 
-D1a está confirmada por el dueño, y D1, D11 y D12 a D15 (roles por empresa, sección 5.5) están aprobadas. Las demás decisiones de esta tabla siguen pendientes.
+D1a está confirmada por el dueño, y D1 a D15 están aprobadas. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
+
+- la duración de las sesiones de soporte (D6, antes de la fase 16);
+- los precios, los límites numéricos y el periodo de prueba de los planes (D4, con pilotos);
+- los plazos de descarga y retención (D7, con revisión legal y operativa antes de la fase 21);
+- la revisión jurídica de los términos, la política de privacidad y el acuerdo de tratamiento (D9, antes de vender);
+- los objetivos de recuperación (D10, después de medirlos).
 
 | ID | Decisión | Afecta |
 |---|---|---|
 | D1a | ¿`usuarios` representa siempre a una persona dentro de una empresa, también si después existe una identidad global separada? **Confirmada por el dueño: sí.** | Fase 2b y, por ella, las fases 3 y 4 |
 | D1 | ¿Una persona entra a varias empresas con una sola cuenta (identidad global) o con cuentas separadas? **Aprobada: opción 1, cuentas separadas por empresa**, con credenciales distintas en cada una; la identidad global queda como posible evolución futura (sección 5.3) | Unicidad de teléfono y correo, gestión de cuentas e inicio de sesión: fases 6b y 9e; la fase 22 queda sin planificar |
-| D2 | ¿Empresa por subdominio o por ruta? ¿Se admiten dominios propios? | Rutas públicas, PWA, certificados, fases 1 y 13 |
-| D3 | ¿Puede un cliente final (tienda) comprar a varias empresas con la misma cuenta? Con D1 (opción 1), hoy no: tiene una cuenta por empresa | Registro público; una cuenta compartida exigiría la evolución de la fase 22 |
-| D4 | Planes: precio, moneda, límites (usuarios, productos, fotos, pedidos), periodo de prueba y pasarela | Fases 18 y 19 |
-| D5 | Qué hace una empresa suspendida (solo lectura o bloqueo total), si su catálogo sigue público y cuántos días de gracia hay | Guard de estado, fases 15 y 20 |
-| D6 | ¿El soporte puede ver datos de una empresa o cambiar permisos? ¿Con autorización del dueño, por cuánto tiempo y cómo queda registrado? Con los roles por empresa, incluye si el soporte puede editar los roles de una empresa; la sección 5.5 no le da ese acceso | Fase 16, rol de plataforma, llaves de `asignado_por` y `realizado_por` (sección 4.4) y de `rol_permisos.asignado_por` |
-| D7 | Retención y formato de exportación de los datos de una empresa que cancela | Fase 21 |
-| D8 | Nombre e identificador público de la bodega actual; si será cliente de pago, empresa interna o demo | Fase 1 |
-| D9 | Responsabilidad sobre datos personales entre la plataforma y cada empresa (Ley 1581) y términos de servicio | Registro, soporte, cancelación |
-| D10 | ¿Se ofrece restaurar una sola empresa? ¿En qué plazo? | Procedimiento de respaldos |
+| D2 | ¿Empresa por subdominio o por ruta? ¿Se admiten dominios propios? **Aprobada: un subdominio por empresa bajo un dominio de Almacenity; los dominios propios se posponen.** El subdominio se resuelve contra `empresas` y tiene que coincidir con la empresa del token; el `Host`, un encabezado del cliente o un `empresaId` del cuerpo nunca autorizan (sección 6.1) | Rutas públicas, PWA, certificados, fases 1 y 13 |
+| D3 | ¿Puede un cliente final (tienda) comprar a varias empresas con la misma cuenta? **Aprobada: cuentas separadas por empresa, en coherencia con D1.** No se unifican cuentas, perfiles ni historiales; una identidad global queda como evolución futura explícita (fase 22) | Registro público; una cuenta compartida exigiría la evolución de la fase 22 |
+| D4 | Planes: precio, moneda, límites, periodo de prueba y pasarela. **Aprobada: dos planes simples en COP con cobro mensual y límites por usuarios, productos activos y almacenamiento de fotos, sin cobro por pedido.** Precios validados con pilotos y entrevistas; primeros cobros manuales y pasarela automatizada después de validar la recurrencia. Los precios, los límites numéricos y el periodo de prueba no están fijados (sección 10) | Fases 18 y 19 |
+| D5 | Qué hace una empresa suspendida (solo lectura o bloqueo total), si su catálogo sigue público y cuántos días de gracia hay. **Aprobada: 7 días de gracia por falta de pago; durante la suspensión se bloquean las escrituras y los pedidos nuevos, el dueño entra en solo lectura, actualiza la facturación y exporta sus datos, y el catálogo público sigue visible sin compra.** La suspensión por impago es distinta de la cancelación (secciones 6.1, 6.2 y 10) | Guard de estado, fases 15 y 20 |
+| D6 | ¿El soporte puede ver datos de una empresa o cambiar permisos? ¿Con autorización del dueño, por cuánto tiempo y cómo queda registrado? **Aprobada: los privilegios del desarrollador dentro de su empresa se separan del acceso a otras empresas.** El soporte tiene acceso temporal, vinculado a un caso, de solo lectura por defecto y aprobado por el dueño; las escrituras requieren aprobación explícita; se registra quién accedió, a qué empresa, por qué, cuándo y qué hizo; hay acceso de emergencia auditado con notificación posterior. La duración de las sesiones se define antes de la fase 16 (sección 10) | Fase 16, rol de plataforma, llaves de `asignado_por` y `realizado_por` (sección 4.4) y de `rol_permisos.asignado_por` |
+| D7 | Retención y formato de exportación de los datos de una empresa que cancela. **Aprobada: tablas y reportes en CSV, estructura completa en JSON y fotos en ZIP, con manifiesto y fecha de generación; período de descarga y política publicada de eliminación y de vencimiento de respaldos; sin borrar automáticamente datos sujetos a conservación legal.** Los plazos se definen con revisión legal y operativa antes de la fase 21 (sección 10) | Fase 21 |
+| D8 | Nombre e identificador público de la bodega actual; si será cliente de pago, empresa interna o demo. **Aprobada: la bodega actual es una empresa interna protegida, no facturable y fuera de los límites comerciales, con un identificador interno estable separado del nombre visible; la demostración es una empresa separada con datos sintéticos restablecibles** (sección 11) | Fases 1, 15, 17 y 18 |
+| D9 | Responsabilidad sobre datos personales entre la plataforma y cada empresa (Ley 1581) y términos de servicio. **Aprobada como punto de partida:** la empresa cliente decide los fines del tratamiento de los datos de sus clientes y empleados, y Almacenity los procesa bajo sus instrucciones para prestar el servicio; Almacenity es responsable de los datos de sus propias cuentas, facturación, soporte y seguridad. No es un dictamen legal: los términos, la política de privacidad y el acuerdo de tratamiento se revisan con asesoría jurídica colombiana antes de vender (sección 10) | Registro, soporte, cancelación, fase 21 |
+| D10 | ¿Se ofrece restaurar una sola empresa? ¿En qué plazo? **Aprobada: la recuperación se diseña por empresa, sin anunciar un plazo garantizado hasta probar el procedimiento.** En la base compartida puede requerir restaurar una copia en un entorno aislado y extraer selectivamente la empresa; la primera versión usa un procedimiento operativo probado y los objetivos se publican después de medirlos (secciones 3 y 10) | Procedimiento de respaldos |
 | D12 | Rol «Dueño». **Aprobada:** no se puede eliminar; se puede renombrar y su clase sigue siendo `dueno`; sus permisos de negocio se pueden editar, pero conserva siempre `usuarios.gestionar` y `roles.administrar`; un permiso nuevo de negocio del catálogo se le agrega en la migración que lo introduce y después lo puede quitar | Fases 23, 24 y 25, y toda migración futura del catálogo |
 | D13 | Rol «Cliente». **Aprobada:** uno solo y protegido por empresa; se puede cambiar su nombre, pero no su clase ni sus permisos, que son exactamente `mis_pedidos.*`; el registro público lo asigna de forma inequívoca | Fases 13, 24 y 25 |
 | D14 | Ajustes por usuario (`usuario_permisos`). **Aprobada:** se retiran; la migración preserva los permisos efectivos actuales con roles derivados cuando una combinación de rol y ajustes lo requiere (sección 5.5, pasos 4 y 5) | Fases 24, 25 y 27 |
