@@ -30,7 +30,8 @@ import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
 import { violaLlaveForanea } from '../comun/prisma/llave-foranea';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
-import { MENSAJE_ROL_INEXISTENTE, MENSAJE_SOLO_DUENO } from './roles/roles.service';
+import { MENSAJE_ROL_INEXISTENTE } from './roles/roles.service';
+import { exigirAdministracionDeEmpresa, MENSAJE_ROL_DE_DESARROLLADOR } from './administracion';
 import { MENSAJES_USUARIO } from './dto/mensajes-usuario';
 import {
   SeguridadRepository,
@@ -67,12 +68,6 @@ export const MENSAJE_ROL_OBLIGATORIO = 'Indica el rol del usuario con rolId';
 interface RolResuelto {
   clase: ClaseUsuario;
   rolId: number;
-}
-
-function exigirDueno(actor: UsuarioAutenticado): void {
-  if (actor.clase !== ClaseUsuario.dueno) {
-    throw new ForbiddenException(MENSAJE_SOLO_DUENO);
-  }
 }
 
 async function resolverRol(
@@ -411,7 +406,7 @@ export class SeguridadService {
     solicitud: SolicitudCrearUsuario,
     actor: UsuarioAutenticado,
   ): Promise<UsuarioResumen> {
-    exigirDueno(actor);
+    exigirAdministracionDeEmpresa(actor);
     const correo = solicitud.correo ? normalizarCorreo(solicitud.correo) : null;
     await this.verificarTelefonoDisponible(solicitud.telefono);
     if (correo) {
@@ -455,7 +450,7 @@ export class SeguridadService {
       typeof solicitud.correo === 'string' ? normalizarCorreo(solicitud.correo) : solicitud.correo;
     const asignaRol = solicitud.rolId !== undefined;
     if (asignaRol) {
-      exigirDueno(actual);
+      exigirAdministracionDeEmpresa(actual);
     }
     const afectaRolesActivos = asignaRol || solicitud.activo !== undefined;
     const repositorio = this.repositorio;
@@ -472,6 +467,9 @@ export class SeguridadService {
           const usuario = await repositorio.bloquearUsuarioParaCambio(tx, id);
           if (!usuario) {
             throw new NotFoundException(MENSAJE_USUARIO_INEXISTENTE);
+          }
+          if (asignaRol && usuario.clase === ClaseUsuario.desarrollador) {
+            throw new ForbiddenException(MENSAJE_ROL_DE_DESARROLLADOR);
           }
           if (afectaRolesActivos && usuario.clase === ClaseUsuario.desarrollador) {
             await repositorio.bloquearDesarrolladoresActivos(tx);

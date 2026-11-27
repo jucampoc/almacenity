@@ -37,8 +37,6 @@ const TELEFONO_DUENO = `${PREFIJO_TELEFONO}002`;
 const TELEFONO_EMPACADOR = `${PREFIJO_TELEFONO}003`;
 const TELEFONO_ENCARGADA = `${PREFIJO_TELEFONO}004`;
 const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
-const MENSAJE_SOLO_DESARROLLADOR =
-  'Solo un desarrollador puede crear o modificar usuarios desarrolladores';
 
 type Metodo = 'get' | 'post' | 'put' | 'patch';
 
@@ -359,17 +357,19 @@ describe('Permisos (e2e)', function () {
       ).toEqual({ clase: antes.clase, rolId: antes.rolId });
     });
 
-    it('el desarrollador no crea desarrolladores desde la empresa, pero sí edita a otro desarrollador', async function () {
+    it('el desarrollador crea usuarios de la empresa, nunca desarrolladores, y edita a otro desarrollador', async function () {
       const creado = await llamar('post', '/api/seguridad/usuarios', tokenDesarrollador, {
-        nombre: 'Segundo desarrollador',
-        telefono: `${PREFIJO_TELEFONO}011`,
+        nombre: 'Creado por el desarrollador',
+        telefono: `${PREFIJO_TELEFONO}012`,
         contrasena: CONTRASENA_PRUEBA,
         rolId: (await asignacionDeRol('empacador')).rolId,
-      }).expect(403);
-      expect((creado.body as { message: string }).message).toBe(
-        'Solo el dueño de la empresa puede administrar roles y usuarios',
-      );
-      expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}011` } })).toBe(0);
+      }).expect(201);
+      expect(creado.body).toMatchObject({ clase: 'empleado' });
+      expect(
+        await prisma.usuario.count({
+          where: { telefono: `${PREFIJO_TELEFONO}012`, clase: 'desarrollador' },
+        }),
+      ).toBe(0);
       const id = await crearUsuarioPrueba(
         `${PREFIJO_TELEFONO}011`,
         'desarrollador',
@@ -824,7 +824,9 @@ describe('Permisos (e2e)', function () {
       const respuesta = await (enCurso as unknown as Promise<request.Response>);
 
       expect(respuesta.status).toBe(403);
-      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SOLO_DESARROLLADOR);
+      expect((respuesta.body as { message: string }).message).toBe(
+        'El rol de un desarrollador no se asigna ni se cambia desde una empresa',
+      );
       const objetivo = await prisma.usuario.findUniqueOrThrow({ where: { id: idObjetivo } });
       expect(objetivo).toMatchObject({ clase: 'desarrollador', rolId: null });
       expect(await prisma.usuarioPermisoHistorial.count({ where: { usuarioId: idObjetivo } })).toBe(

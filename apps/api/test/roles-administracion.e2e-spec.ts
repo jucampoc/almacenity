@@ -13,7 +13,8 @@ import { asignacionDeRol, clientePropietario } from './propietario';
 const PREFIJO_TELEFONO = '3990056';
 const PREFIJO_ROL = 'Admin roles e2e';
 const CONTRASENA_PRUEBA = 'clave-roles-e2e';
-const MENSAJE_SOLO_DUENO = 'Solo el dueño de la empresa puede administrar roles y usuarios';
+const MENSAJE_ROL_DE_DESARROLLADOR =
+  'El rol de un desarrollador no se asigna ni se cambia desde una empresa';
 
 type Metodo = 'get' | 'post' | 'patch' | 'delete';
 
@@ -23,6 +24,7 @@ describe('Administración de roles por empresa (e2e)', function () {
   let tokenDueno: string;
   let tokenEncargada: string;
   let tokenDesarrollador: string;
+  let idDesarrollador: number;
   let roles: RolEmpresa[];
   let secuencia = 0;
 
@@ -103,14 +105,27 @@ describe('Administración de roles por empresa (e2e)', function () {
     tokenEncargada = await entrar('3000000001', process.env.SEMILLA_DUENO_CONTRASENA as string);
     tokenDesarrollador = await entrar(`${PREFIJO_TELEFONO}900`, CONTRASENA_PRUEBA);
     expect(desarrollador.rolId).toBeNull();
+    idDesarrollador = desarrollador.id;
     await refrescar();
   });
 
   afterAll(async function () {
-    await prisma.usuario.deleteMany({ where: { telefono: { startsWith: PREFIJO_TELEFONO } } });
+    const deLaPrueba = { telefono: { startsWith: PREFIJO_TELEFONO } };
+    await prisma.usuario.deleteMany({ where: { ...deLaPrueba, NOT: { id: idDesarrollador } } });
     await prisma.rolEmpresa.deleteMany({
       where: { empresaId: EMPRESA_INICIAL_ID, nombre: { startsWith: PREFIJO_ROL } },
     });
+    await prisma.$transaction(async function (tx) {
+      await tx.$executeRawUnsafe(
+        'ALTER TABLE "roles_historial" DISABLE TRIGGER "roles_historial_inmutable"',
+      );
+      await tx.rolHistorial.deleteMany({ where: { realizadoPor: deLaPrueba } });
+      await tx.$executeRawUnsafe(
+        'ALTER TABLE "roles_historial" ENABLE TRIGGER "roles_historial_inmutable"',
+      );
+    });
+    await prisma.rolPermiso.deleteMany({ where: { asignadoPor: deLaPrueba } });
+    await prisma.usuario.deleteMany({ where: deLaPrueba });
     const dueno = roles.find(function (rol) {
       return rol.clase === 'dueno';
     }) as RolEmpresa;
@@ -316,37 +331,177 @@ describe('Administración de roles por empresa (e2e)', function () {
     });
   });
 
-  describe('solo el dueño administra roles y usuarios', function () {
-    it('el desarrollador ve los roles pero no los crea, edita ni elimina', async function () {
-      const rol = await crearRol('desarrollador', []);
+  describe('el dueño y el desarrollador administran roles y usuarios', function () {
+    it('el desarrollador crea, edita y elimina un rol, y el historial queda con su id como autor', async function () {
+      const creado = await como(tokenDesarrollador, 'post', '/seguridad/roles')
+        .send({ nombre: `${PREFIJO_ROL} del desarrollador`, permisos: ['productos.ver'] })
+        .expect(201);
+      const rol = creado.body as RolEmpresa;
+      const editado = await como(tokenDesarrollador, 'patch', `/seguridad/roles/${rol.id}`)
+        .send({
+          nombre: `${PREFIJO_ROL} del dev editado`,
+          permisos: ['alertas.ver'],
+          versionEsperada: rol.version,
+        })
+        .expect(200);
+      expect(editado.body).toMatchObject({ permisos: ['alertas.ver'] });
+      await como(tokenDesarrollador, 'delete', `/seguridad/roles/${rol.id}`).expect(204);
+
+      const historial = await prisma.rolHistorial.findMany({
+        where: { rolId: rol.id },
+        orderBy: { id: 'asc' },
+        select: { accion: true, permiso: true, realizadoPorId: true, porPlataforma: true },
+      });
+      expect(
+        historial.map(function (entrada) {
+          return entrada.accion;
+        }),
+      ).toEqual([
+        'creado',
+        'permiso_agregado',
+        'renombrado',
+        'permiso_quitado',
+        'permiso_agregado',
+        'eliminado',
+      ]);
+      for (const entrada of historial) {
+        expect(entrada).toMatchObject({ realizadoPorId: idDesarrollador, porPlataforma: false });
+      }
+    });
+
+    it('el desarrollador crea un usuario y le asigna roles de dueño y de empleado', async function () {
+      const rol = await crearRol('asignable por dev', ['productos.ver']);
+      const dueno = rolPorNombre('Dueño');
+      const creado = await como(tokenDesarrollador, 'post', '/seguridad/usuarios')
+        .send({
+          nombre: 'Creado por desarrollador',
+          telefono: `${PREFIJO_TELEFONO}800`,
+          contrasena: CONTRASENA_PRUEBA,
+          rolId: rol.id,
+        })
+        .expect(201);
+      const usuario = creado.body as UsuarioResumen;
+      expect(usuario).toMatchObject({ clase: 'empleado', rolAsignado: { id: rol.id } });
+
+      const ascendido = await como(tokenDesarrollador, 'patch', `/seguridad/usuarios/${usuario.id}`)
+        .send({ rolId: dueno.id })
+        .expect(200);
+      expect(ascendido.body).toMatchObject({ clase: 'dueno', rolAsignado: { id: dueno.id } });
+      await como(tokenDesarrollador, 'patch', `/seguridad/usuarios/${usuario.id}`)
+        .send({ rolId: rol.id })
+        .expect(200);
+    });
+
+    it('la encargada no crea, edita ni elimina roles ni crea usuarios', async function () {
+      const rol = await crearRol('para la encargada', []);
 
       for (const peticion of [
         function () {
-          return como(tokenDesarrollador, 'post', '/seguridad/roles').send({
-            nombre: `${PREFIJO_ROL} del desarrollador`,
+          return como(tokenEncargada, 'post', '/seguridad/roles').send({
+            nombre: `${PREFIJO_ROL} de la encargada`,
             permisos: [],
           });
         },
         function () {
-          return como(tokenDesarrollador, 'patch', `/seguridad/roles/${rol.id}`).send({
+          return como(tokenEncargada, 'patch', `/seguridad/roles/${rol.id}`).send({
             nombre: `${PREFIJO_ROL} cambiado`,
             versionEsperada: rol.version,
           });
         },
         function () {
-          return como(tokenDesarrollador, 'delete', `/seguridad/roles/${rol.id}`);
+          return como(tokenEncargada, 'delete', `/seguridad/roles/${rol.id}`);
         },
         function () {
-          return como(tokenDesarrollador, 'post', '/seguridad/usuarios').send({
-            nombre: 'Creado por desarrollador',
-            telefono: `${PREFIJO_TELEFONO}800`,
+          return como(tokenEncargada, 'post', '/seguridad/usuarios').send({
+            nombre: 'Creado por encargada',
+            telefono: `${PREFIJO_TELEFONO}802`,
             contrasena: CONTRASENA_PRUEBA,
             rolId: rol.id,
           });
         },
       ]) {
         const respuesta = await peticion().expect(403);
-        expect(mensaje(respuesta)).toBe(MENSAJE_SOLO_DUENO);
+        expect(mensaje(respuesta)).toBe('No tienes permiso para realizar esta acción');
+      }
+      expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}802` } })).toBe(0);
+    });
+
+    it('nadie cambia el rolId de un desarrollador: ni el dueño, ni otro desarrollador, ni él mismo', async function () {
+      const otro = await prisma.usuario.create({
+        data: {
+          nombre: 'Otro desarrollador roles e2e',
+          telefono: `${PREFIJO_TELEFONO}901`,
+          ...(await asignacionDeRol('desarrollador')),
+          contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
+        },
+      });
+      const destinos = [rolPorNombre('Encargada').id, rolPorNombre('Dueño').id, 999999];
+
+      for (const [token, id] of [
+        [tokenDueno, otro.id],
+        [tokenDesarrollador, otro.id],
+        [tokenDesarrollador, idDesarrollador],
+      ] as const) {
+        for (const rolId of destinos) {
+          const respuesta = await como(token, 'patch', `/seguridad/usuarios/${id}`)
+            .send({ rolId })
+            .expect(403);
+          expect(mensaje(respuesta)).toBe(MENSAJE_ROL_DE_DESARROLLADOR);
+        }
+      }
+      for (const id of [otro.id, idDesarrollador]) {
+        expect(
+          await prisma.usuario.findUniqueOrThrow({
+            where: { id },
+            select: { clase: true, rolId: true },
+          }),
+        ).toEqual({ clase: 'desarrollador', rolId: null });
+      }
+    });
+
+    it('el desarrollador no administra roles ni usuarios de otra empresa', async function () {
+      const ajena = await prisma.empresa.create({
+        data: { nombre: 'Empresa roles e2e ajena', identificador: 'roles-e2e-ajena' },
+      });
+      try {
+        const rolAjeno = await prisma.rolEmpresa.findFirstOrThrow({
+          where: { empresaId: ajena.id, clase: 'empleado' },
+        });
+        await como(tokenDesarrollador, 'get', `/seguridad/roles/${rolAjeno.id}`).expect(404);
+        await como(tokenDesarrollador, 'patch', `/seguridad/roles/${rolAjeno.id}`)
+          .send({ nombre: 'Cambiado', versionEsperada: rolAjeno.actualizadoEn.toISOString() })
+          .expect(404);
+        await como(tokenDesarrollador, 'delete', `/seguridad/roles/${rolAjeno.id}`).expect(404);
+        const conRolAjeno = await como(tokenDesarrollador, 'post', '/seguridad/usuarios')
+          .send({
+            nombre: 'Con rol ajeno',
+            telefono: `${PREFIJO_TELEFONO}803`,
+            contrasena: CONTRASENA_PRUEBA,
+            rolId: rolAjeno.id,
+          })
+          .expect(400);
+        expect(mensaje(conRolAjeno)).toBe('El rol no existe');
+        const rolPropio = await crearRol('para el ajeno', []);
+        expect(rolPropio.id).not.toBe(rolAjeno.id);
+        expect(
+          await prisma.rolEmpresa.findUniqueOrThrow({
+            where: { id: rolAjeno.id },
+            select: { nombre: true },
+          }),
+        ).toEqual({ nombre: rolAjeno.nombre });
+      } finally {
+        await prisma.$transaction(async function (tx) {
+          await tx.$executeRawUnsafe(
+            'ALTER TABLE "roles_historial" DISABLE TRIGGER "roles_historial_inmutable"',
+          );
+          await tx.rolHistorial.deleteMany({ where: { empresaId: ajena.id } });
+          await tx.$executeRawUnsafe(
+            'ALTER TABLE "roles_historial" ENABLE TRIGGER "roles_historial_inmutable"',
+          );
+          await tx.rolPermiso.deleteMany({ where: { empresaId: ajena.id } });
+          await tx.rolEmpresa.deleteMany({ where: { empresaId: ajena.id } });
+          await tx.empresa.delete({ where: { id: ajena.id } });
+        });
       }
     });
 

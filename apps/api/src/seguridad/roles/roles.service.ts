@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -17,6 +16,7 @@ import {
   type SolicitudCrearRol,
 } from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
+import { exigirAdministracionDeEmpresa } from '../administracion';
 import type { Transaccion } from '../../prisma/prisma.service';
 import {
   RolesRepository,
@@ -25,7 +25,6 @@ import {
   type FilaRol,
 } from './roles.repository';
 
-export const MENSAJE_SOLO_DUENO = 'Solo el dueño de la empresa puede administrar roles y usuarios';
 export const MENSAJE_ROL_INEXISTENTE = 'El rol no existe';
 export const MENSAJE_ROL_REPETIDO = 'Ya existe un rol con ese nombre';
 export const MENSAJE_NOMBRE_ROL = 'El nombre del rol debe tener entre 1 y 40 caracteres';
@@ -83,12 +82,6 @@ function validarPermisos(clase: ClaseRolEmpresa, permisos: string[]): Permiso[] 
   });
 }
 
-function exigirDueno(actor: UsuarioAutenticado): void {
-  if (actor.clase !== 'dueno') {
-    throw new ForbiddenException(MENSAJE_SOLO_DUENO);
-  }
-}
-
 export function aRolEmpresa(fila: FilaRol, conteo: ConteoUsuariosRol | undefined): RolEmpresa {
   const asignados = fila.permisos.map(function (permiso) {
     return permiso.permiso;
@@ -132,7 +125,7 @@ export class RolesService {
   }
 
   crear(solicitud: SolicitudCrearRol, actor: UsuarioAutenticado): Promise<RolEmpresa> {
-    exigirDueno(actor);
+    exigirAdministracionDeEmpresa(actor);
     const nombre = normalizarNombre(solicitud.nombre);
     const permisos = validarPermisos('empleado', solicitud.permisos);
     const repositorio = this.repositorio;
@@ -164,7 +157,7 @@ export class RolesService {
     solicitud: SolicitudActualizarRol,
     actor: UsuarioAutenticado,
   ): Promise<RolEmpresa> {
-    exigirDueno(actor);
+    exigirAdministracionDeEmpresa(actor);
     const nombreNuevo =
       solicitud.nombre === undefined ? undefined : normalizarNombre(solicitud.nombre);
     const repositorio = this.repositorio;
@@ -251,7 +244,7 @@ export class RolesService {
   }
 
   eliminar(id: number, actor: UsuarioAutenticado): Promise<void> {
-    exigirDueno(actor);
+    exigirAdministracionDeEmpresa(actor);
     const repositorio = this.repositorio;
     return repositorio.enTransaccion(async function (tx) {
       const rol = await repositorio.bloquear(tx, id);
