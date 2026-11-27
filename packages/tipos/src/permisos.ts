@@ -1,103 +1,192 @@
 import type { Rol } from './seguridad.js';
 
+export const AMBITOS_PERMISO = ['plataforma', 'dueno', 'cliente', 'negocio'] as const;
+
+export type AmbitoPermiso = (typeof AMBITOS_PERMISO)[number];
+
+export const CLASES_ROL_EMPRESA = ['dueno', 'empleado', 'cliente'] as const;
+
+export type ClaseRolEmpresa = (typeof CLASES_ROL_EMPRESA)[number];
+
 export interface DefinicionPermiso {
   codigo: string;
   nombre: string;
   grupo: string;
+  ambito: AmbitoPermiso;
   exclusivoDe?: Rol;
 }
 
 export const CATALOGO_PERMISOS = [
-  { codigo: 'usuarios.gestionar', nombre: 'Gestionar usuarios', grupo: 'Usuarios' },
+  {
+    codigo: 'usuarios.gestionar',
+    nombre: 'Gestionar usuarios',
+    grupo: 'Usuarios',
+    ambito: 'dueno',
+  },
+  {
+    codigo: 'roles.administrar',
+    nombre: 'Administrar roles',
+    grupo: 'Usuarios',
+    ambito: 'dueno',
+    exclusivoDe: 'dueno',
+  },
   {
     codigo: 'permisos.administrar',
     nombre: 'Administrar permisos',
     grupo: 'Usuarios',
+    ambito: 'plataforma',
     exclusivoDe: 'desarrollador',
   },
-  { codigo: 'productos.ver', nombre: 'Ver productos y categorías', grupo: 'Productos' },
+  {
+    codigo: 'productos.ver',
+    nombre: 'Ver productos y categorías',
+    grupo: 'Productos',
+    ambito: 'negocio',
+  },
   {
     codigo: 'productos.gestionar',
     nombre: 'Crear y editar productos, fotos y precios',
     grupo: 'Productos',
+    ambito: 'negocio',
   },
-  { codigo: 'costos.ver', nombre: 'Ver costos', grupo: 'Productos' },
-  { codigo: 'categorias.gestionar', nombre: 'Gestionar categorías', grupo: 'Productos' },
-  { codigo: 'ubicaciones.gestionar', nombre: 'Asignar ubicaciones', grupo: 'Inventario' },
+  { codigo: 'costos.ver', nombre: 'Ver costos', grupo: 'Productos', ambito: 'negocio' },
+  {
+    codigo: 'categorias.gestionar',
+    nombre: 'Gestionar categorías',
+    grupo: 'Productos',
+    ambito: 'negocio',
+  },
+  {
+    codigo: 'ubicaciones.gestionar',
+    nombre: 'Asignar ubicaciones',
+    grupo: 'Inventario',
+    ambito: 'negocio',
+  },
   {
     codigo: 'ubicaciones.administrar',
     nombre: 'Crear y editar ubicaciones y cuartos',
     grupo: 'Inventario',
+    ambito: 'negocio',
   },
   {
     codigo: 'movimientos.registrar',
     nombre: 'Registrar entradas, salidas y ajustes',
     grupo: 'Inventario',
+    ambito: 'negocio',
   },
   {
     codigo: 'movimientos.historial',
     nombre: 'Ver el historial de movimientos',
     grupo: 'Inventario',
+    ambito: 'negocio',
   },
-  { codigo: 'alertas.ver', nombre: 'Ver alertas de stock', grupo: 'Inventario' },
+  { codigo: 'alertas.ver', nombre: 'Ver alertas de stock', grupo: 'Inventario', ambito: 'negocio' },
   {
     codigo: 'mis_pedidos.crear',
     nombre: 'Hacer pedidos propios',
     grupo: 'Mis pedidos',
+    ambito: 'cliente',
     exclusivoDe: 'cliente',
   },
   {
     codigo: 'mis_pedidos.ver',
     nombre: 'Ver mis pedidos',
     grupo: 'Mis pedidos',
+    ambito: 'cliente',
     exclusivoDe: 'cliente',
   },
   {
     codigo: 'mis_pedidos.gestionar',
     nombre: 'Editar y cancelar mis pedidos',
     grupo: 'Mis pedidos',
+    ambito: 'cliente',
     exclusivoDe: 'cliente',
   },
-  { codigo: 'clientes.registrar', nombre: 'Buscar y registrar clientes', grupo: 'Pedidos' },
+  {
+    codigo: 'clientes.registrar',
+    nombre: 'Buscar y registrar clientes',
+    grupo: 'Pedidos',
+    ambito: 'negocio',
+  },
   {
     codigo: 'pedidos.crear_por_cliente',
     nombre: 'Crear pedidos a nombre de un cliente',
     grupo: 'Pedidos',
+    ambito: 'negocio',
   },
-  { codigo: 'pedidos.ver_propios', nombre: 'Ver los pedidos que creó', grupo: 'Pedidos' },
-  { codigo: 'pedidos.ver_todos', nombre: 'Ver todos los pedidos', grupo: 'Pedidos' },
+  {
+    codigo: 'pedidos.ver_propios',
+    nombre: 'Ver los pedidos que creó',
+    grupo: 'Pedidos',
+    ambito: 'negocio',
+  },
+  {
+    codigo: 'pedidos.ver_todos',
+    nombre: 'Ver todos los pedidos',
+    grupo: 'Pedidos',
+    ambito: 'negocio',
+  },
   {
     codigo: 'pedidos.gestionar_propios',
     nombre: 'Editar y cancelar los pedidos que creó',
     grupo: 'Pedidos',
+    ambito: 'negocio',
   },
   {
     codigo: 'pedidos.gestionar_todos',
     nombre: 'Editar y cancelar cualquier pedido',
     grupo: 'Pedidos',
+    ambito: 'negocio',
   },
-  { codigo: 'facturas.emitir', nombre: 'Emitir facturas', grupo: 'Facturas' },
-  { codigo: 'facturas.ver', nombre: 'Ver facturas', grupo: 'Facturas' },
-  { codigo: 'facturas.anular', nombre: 'Anular facturas', grupo: 'Facturas' },
-  { codigo: 'empaque.gestionar', nombre: 'Empacar pedidos', grupo: 'Operación' },
-  { codigo: 'entregas.gestionar', nombre: 'Registrar entregas', grupo: 'Operación' },
-  { codigo: 'entregas.asignar', nombre: 'Asignar pedidos a repartidores', grupo: 'Operación' },
-  { codigo: 'cobros.registrar', nombre: 'Registrar cobros', grupo: 'Operación' },
-  { codigo: 'cobros.ver_todos', nombre: 'Ver todas las facturas por cobrar', grupo: 'Finanzas' },
+  { codigo: 'facturas.emitir', nombre: 'Emitir facturas', grupo: 'Facturas', ambito: 'negocio' },
+  { codigo: 'facturas.ver', nombre: 'Ver facturas', grupo: 'Facturas', ambito: 'negocio' },
+  { codigo: 'facturas.anular', nombre: 'Anular facturas', grupo: 'Facturas', ambito: 'negocio' },
+  { codigo: 'empaque.gestionar', nombre: 'Empacar pedidos', grupo: 'Operación', ambito: 'negocio' },
+  {
+    codigo: 'entregas.gestionar',
+    nombre: 'Registrar entregas',
+    grupo: 'Operación',
+    ambito: 'negocio',
+  },
+  {
+    codigo: 'entregas.asignar',
+    nombre: 'Asignar pedidos a repartidores',
+    grupo: 'Operación',
+    ambito: 'negocio',
+  },
+  { codigo: 'cobros.registrar', nombre: 'Registrar cobros', grupo: 'Operación', ambito: 'negocio' },
+  {
+    codigo: 'cobros.ver_todos',
+    nombre: 'Ver todas las facturas por cobrar',
+    grupo: 'Finanzas',
+    ambito: 'negocio',
+  },
   {
     codigo: 'cobros.registrar_todos',
     nombre: 'Registrar cobros de cualquier factura',
     grupo: 'Finanzas',
+    ambito: 'negocio',
   },
-  { codigo: 'pagos.confirmar', nombre: 'Confirmar transferencias', grupo: 'Finanzas' },
+  {
+    codigo: 'pagos.confirmar',
+    nombre: 'Confirmar transferencias',
+    grupo: 'Finanzas',
+    ambito: 'negocio',
+  },
   {
     codigo: 'pagos.resolver_anulados',
     nombre: 'Resolver pagos de facturas anuladas',
     grupo: 'Finanzas',
+    ambito: 'negocio',
   },
-  { codigo: 'devoluciones.gestionar', nombre: 'Aprobar devoluciones', grupo: 'Operación' },
-  { codigo: 'reportes.ver', nombre: 'Ver reportes', grupo: 'Dirección' },
-  { codigo: 'auditoria.ver', nombre: 'Ver auditoría', grupo: 'Dirección' },
+  {
+    codigo: 'devoluciones.gestionar',
+    nombre: 'Aprobar devoluciones',
+    grupo: 'Operación',
+    ambito: 'negocio',
+  },
+  { codigo: 'reportes.ver', nombre: 'Ver reportes', grupo: 'Dirección', ambito: 'negocio' },
+  { codigo: 'auditoria.ver', nombre: 'Ver auditoría', grupo: 'Dirección', ambito: 'negocio' },
 ] as const satisfies readonly DefinicionPermiso[];
 
 export type Permiso = (typeof CATALOGO_PERMISOS)[number]['codigo'];
@@ -117,6 +206,7 @@ export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
   desarrollador: PERMISOS,
   dueno: [
     'usuarios.gestionar',
+    'roles.administrar',
     'productos.ver',
     'productos.gestionar',
     'costos.ver',
@@ -182,6 +272,31 @@ export function esPermiso(codigo: string): codigo is Permiso {
   return POR_CODIGO.has(codigo);
 }
 
+export function ambitoDe(codigo: string): AmbitoPermiso | null {
+  return POR_CODIGO.get(codigo)?.ambito ?? null;
+}
+
+export function permisosDelAmbito(ambito: AmbitoPermiso): Permiso[] {
+  return PERMISOS.filter(function (permiso) {
+    return ambitoDe(permiso) === ambito;
+  });
+}
+
+export const PERMISOS_OBLIGATORIOS_DUENO: readonly Permiso[] = permisosDelAmbito('dueno');
+
+export const PERMISOS_ROL_CLIENTE: readonly Permiso[] = permisosDelAmbito('cliente');
+
+const AMBITOS_POR_CLASE: Record<ClaseRolEmpresa, readonly AmbitoPermiso[]> = {
+  dueno: ['dueno', 'negocio'],
+  empleado: ['negocio'],
+  cliente: ['cliente'],
+};
+
+export function permisoAsignableAClase(codigo: string, clase: ClaseRolEmpresa): boolean {
+  const ambito = ambitoDe(codigo);
+  return ambito !== null && AMBITOS_POR_CLASE[clase].includes(ambito);
+}
+
 export function permisoConcedibleA(codigo: string, rol: Rol): boolean {
   const definicion = POR_CODIGO.get(codigo);
   if (!definicion) {
@@ -217,6 +332,7 @@ export interface PermisoCatalogo {
   codigo: Permiso;
   nombre: string;
   grupo: string;
+  ambito: AmbitoPermiso;
   exclusivoDe: Rol | null;
   rolesPorDefecto: Rol[];
 }

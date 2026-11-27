@@ -15,6 +15,7 @@ export function construirCatalogoPermisos(): CatalogoPermisos {
       codigo: definicion.codigo,
       nombre: definicion.nombre,
       grupo: definicion.grupo,
+      ambito: definicion.ambito,
       exclusivoDe: 'exclusivoDe' in definicion ? definicion.exclusivoDe : null,
       rolesPorDefecto: ROLES.filter(function (rol) {
         return PERMISOS_POR_ROL[rol].includes(definicion.codigo);

@@ -91,6 +91,7 @@ describe('PermisosService', function () {
         codigo: 'facturas.anular',
         nombre: 'Anular facturas',
         grupo: 'Facturas',
+        ambito: 'negocio',
         exclusivoDe: null,
         rolesPorDefecto: ['desarrollador', 'dueno', 'encargada'],
       });
@@ -108,6 +109,7 @@ describe('PermisosService', function () {
         });
 
       expect(exclusivos).toEqual([
+        ['roles.administrar', 'dueno'],
         ['permisos.administrar', 'desarrollador'],
         ['mis_pedidos.crear', 'cliente'],
         ['mis_pedidos.ver', 'cliente'],

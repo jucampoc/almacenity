@@ -1,4 +1,5 @@
 import {
+  ambitoDe,
   calcularPermisosEfectivos,
   esPermiso,
   type AjustePermisoUsuario,
@@ -14,7 +15,6 @@ export const SALIDA_ERROR = 1;
 export const SALIDA_REQUIERE_RESOLUCION = 2;
 export const OPCIONES_SOLO_LECTURA = '-c default_transaction_read_only=on';
 
-const PERMISOS_RESERVADOS_DUENO: readonly string[] = ['usuarios.gestionar', 'roles.administrar'];
 const ROLES_EMPLEADO: readonly Rol[] = ['encargada', 'empacador', 'distribuidor'];
 
 export type TipoBloqueo =
@@ -196,7 +196,7 @@ export function clasificar(
       continue;
     }
     const reservados = efectivos.filter(function (permiso) {
-      return PERMISOS_RESERVADOS_DUENO.includes(permiso);
+      return ambitoDe(permiso) === 'dueno';
     });
     if (reservados.length > 0) {
       bloqueos.push({

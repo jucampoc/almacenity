@@ -534,6 +534,7 @@ describe('Permisos (e2e)', function () {
         codigo: 'costos.ver',
         nombre: 'Ver costos',
         grupo: 'Productos',
+        ambito: 'negocio',
         exclusivoDe: null,
         rolesPorDefecto: ['desarrollador', 'dueno', 'encargada'],
       });
@@ -555,6 +556,7 @@ describe('Permisos (e2e)', function () {
         codigo: 'facturas.anular',
         nombre: 'Anular facturas',
         grupo: 'Facturas',
+        ambito: 'negocio',
         exclusivoDe: null,
         rolesPorDefecto: ['desarrollador', 'dueno', 'encargada'],
       });

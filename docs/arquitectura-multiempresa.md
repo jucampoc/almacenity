@@ -316,7 +316,7 @@ Precisiones confirmadas por el dueño, dentro de D12 y D13:
   - Ya no hay ajustes por usuario (D14).
   - Se siguen calculando en cada petición desde la base; nunca se guardan en el token.
 
-**Ámbito de los permisos del catálogo.** Cada entrada de `CATALOGO_PERMISOS` declara un ámbito que reemplaza a `exclusivoDe`:
+**Ámbito de los permisos del catálogo** (implementado en la fase 23). Cada entrada de `CATALOGO_PERMISOS` declara su `ambito`. Mientras sigan los ajustes individuales, `exclusivoDe` se conserva junto al ámbito, así que la fase 23 no cambia el comportamiento. El ámbito reemplaza a `exclusivoDe` cuando la fase 25 retira esos ajustes, y la fase 27 borra el campo.
 
 | Ámbito | Permisos | Quién lo puede tener |
 |---|---|---|
@@ -474,7 +474,7 @@ Reglas por clase de rol:
 - **Bloqueos** (código de salida 2). Los permisos efectivos se calculan con `calcularPermisosEfectivos`, igual que la API, incluidos los usuarios inactivos:
   - `dueno_con_ajustes`: un dueño cuyos ajustes cambian sus permisos efectivos (D12: un solo rol Dueño), también si perdió `usuarios.gestionar`;
   - `cliente_con_ajustes`: un cliente con cualquier ajuste, aunque no cambie nada (D13: permisos exactos `mis_pedidos.*`);
-  - `empleado_con_permiso_de_dueno`: una encargada, un empacador o un distribuidor con `usuarios.gestionar` (o, cuando exista, `roles.administrar`) en sus permisos efectivos (D15);
+  - `empleado_con_permiso_de_dueno`: una encargada, un empacador o un distribuidor con un permiso de ámbito `dueno` (`usuarios.gestionar` o `roles.administrar`) en sus permisos efectivos (D15);
   - `rol_desconocido`: un usuario con ajustes y un rol que la migración no sabe tratar.
 - **Sin bloqueo.**
   - `rolesDerivados`: los empleados cuyos ajustes cambian sus permisos, agrupados por empresa, rol base y conjunto efectivo, con los ids que compartirán cada rol derivado.
@@ -492,7 +492,56 @@ Reglas por clase de rol:
     - que la huella de `usuarios` y `usuario_permisos` no cambia, y que la conexión rechaza `UPDATE` y `CREATE TABLE`;
     - que el comando termina con código 2 sin imprimir la URL, la contraseña, nombres, teléfonos ni correos;
     - el código 1 sin variable o con una conexión fallida.
-- **Pendiente de la fase 23.** El ámbito de cada permiso en el catálogo y el permiso `roles.administrar` todavía no se implementan.
+### 5.7 Ámbitos del catálogo y `roles.administrar` (fase 23, implementada)
+
+Con esto la fase 23 queda completa. Todo vive en `packages/tipos/src/permisos.ts`, sin tablas ni rutas nuevas.
+
+- **Ámbitos.** `AMBITOS_PERMISO` y el campo `ambito` en las 35 entradas del catálogo:
+
+  | Ámbito | Permisos |
+  |---|---|
+  | `plataforma` | `permisos.administrar` |
+  | `dueno` | `usuarios.gestionar` y `roles.administrar` |
+  | `cliente` | `mis_pedidos.crear`, `mis_pedidos.ver` y `mis_pedidos.gestionar` |
+  | `negocio` | Los otros 29, incluidos `reportes.ver`, `auditoria.ver` y `costos.ver` (D15) |
+
+- **Clasificación.**
+  - `ambitoDe(codigo)` devuelve el ámbito, o `null` si el código no existe; distingue mayúsculas.
+  - `permisosDelAmbito(ambito)` devuelve los permisos de un ámbito.
+  - `PERMISOS_OBLIGATORIOS_DUENO` es `usuarios.gestionar` y `roles.administrar` (D12).
+  - `PERMISOS_ROL_CLIENTE` es exactamente `mis_pedidos.*` (D13).
+  - `permisoAsignableAClase(codigo, clase)` usa las clases de rol de empresa (`CLASES_ROL_EMPRESA`: `dueno`, `empleado`, `cliente`):
+
+    | Clase | Ámbitos que puede tener |
+    |---|---|
+    | `dueno` | `dueno` y `negocio` |
+    | `empleado` | `negocio` |
+    | `cliente` | `cliente` |
+
+    Los permisos de plataforma no se pueden asignar a ninguna clase.
+  - La fase 25 usará estas funciones; hoy solo las usan las pruebas y la verificación previa.
+- **`roles.administrar`** («Administrar roles», grupo Usuarios, ámbito `dueno`).
+  - Viene en los permisos por defecto del dueño, y el desarrollador lo tiene porque tiene todos.
+  - Lleva `exclusivoDe: 'dueno'`, así que no se puede conceder con un ajuste individual a ningún otro rol.
+  - Todavía no lo exige ninguna ruta; las rutas de roles llegan en la fase 25.
+- **Sin cambio de comportamiento.**
+  - Los ajustes individuales funcionan igual. En particular, `usuarios.gestionar` todavía se puede conceder a un empleado; D15 lo reserva desde la fase 25, y la verificación previa lo detecta antes de la fase 24.
+  - El catálogo de la API (`GET /api/seguridad/permisos/catalogo`) agrega el campo `ambito` y la entrada `roles.administrar`.
+  - El perfil del dueño y el del desarrollador incluyen `roles.administrar` entre sus permisos efectivos.
+- **Verificación previa.** Detecta los permisos de dueño en empleados por su ámbito, ya no con una lista escrita a mano.
+- **Pruebas.**
+  - `apps/api/src/comun/permisos/ambitos-permisos.spec.ts` comprueba:
+    - que cada entrada tiene un ámbito válido;
+    - el reparto exacto por ámbito, sin repetidos ni faltantes;
+    - `reportes.ver`, `auditoria.ver` y `costos.ver` asignables a empleados;
+    - los códigos desconocidos o con otras mayúsculas;
+    - la matriz de ámbito por clase;
+    - los obligatorios del Dueño y los permisos exactos del Cliente;
+    - `roles.administrar` en el catálogo, en el dueño y en el desarrollador, y no concedible a otros roles;
+    - que los valores por defecto respetan los ámbitos y que `exclusivoDe` coincide con el ámbito;
+    - que los ajustes actuales no cambian.
+  - Se actualizaron las pruebas que comparan entradas exactas del catálogo (`permisos.spec.ts`, `permisos.service.spec.ts`, `permisos.e2e-spec.ts`).
+
 
 **Cómo ejecutarla sobre una copia.**
 
@@ -1266,11 +1315,11 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 19 | Pasarela, webhooks idempotentes y fallos de pago | 18, D4 | `feat(billing): integrate recurring payments` |
 | 20 | Tareas programadas: vencimientos, gracia y suspensión | 19, D5 | `feat(billing): schedule subscription lifecycle` |
 | 21 | Exportación y cierre de datos al cancelar | 15, D7 | `feat(platform): export and close company data` |
-| 23 | (Sección 5.5) Ámbito de cada permiso del catálogo (`plataforma`, `dueno`, `cliente`, `negocio`) en lugar de `exclusivoDe`, y permiso nuevo `roles.administrar` (pendientes); verificación previa de la migración, de solo lectura y ejecutable sobre una copia de la base (implementada, sección 5.6); sin cambio de comportamiento | 9e, D12–D15 | `refactor(auth): classify permissions by scope` |
+| 23 | (Sección 5.5) Ámbito de cada permiso del catálogo (`plataforma`, `dueno`, `cliente`, `negocio`), junto a `exclusivoDe` hasta la fase 25, y permiso nuevo `roles.administrar` (sección 5.7); verificación previa de la migración, de solo lectura y ejecutable sobre una copia de la base (sección 5.6); sin cambio de comportamiento. Implementada | 9e, D12–D15 | `refactor(auth): classify permissions by scope` |
 | 24 | Tablas `roles`, `rol_permisos` y `roles_historial` con RLS y `FORCE`; `usuarios.clase` y `usuarios.rol_id` con su llave compuesta, su `CHECK` y los triggers de la clase `desarrollador` y de los roles protegidos; roles por defecto en cada empresa, roles derivados de los ajustes (D14) y relleno de los usuarios, detenido si la verificación previa encuentra casos | 6c, 10, 23 | `feat(db): add company roles` |
-| 25 | API: permisos efectivos desde el rol de la empresa, administración de roles por el dueño con las reglas de Dueño y Cliente (D12, D13), `rolId` al crear y editar usuarios, `usuarios.gestionar` y `roles.administrar` reservados al dueño (D15), retiro de las rutas de ajustes por usuario (D14), desarrollador fuera de la API de la empresa; suite `aislamiento-roles` y actualización de `aislamiento-seguridad` | 24 | `feat(auth): manage roles per company` |
+| 25 | API: permisos efectivos desde el rol de la empresa, administración de roles por el dueño con las reglas de Dueño y Cliente (D12, D13) y validación por ámbito con `permisoAsignableAClase` en lugar de `exclusivoDe` (sección 5.7), `rolId` al crear y editar usuarios, `usuarios.gestionar` y `roles.administrar` reservados al dueño (D15), retiro de las rutas de ajustes por usuario (D14), desarrollador fuera de la API de la empresa; suite `aislamiento-roles` y actualización de `aislamiento-seguridad` | 24 | `feat(auth): manage roles per company` |
 | 26 | Web: administración de roles y selector de rol en usuarios; retiro de la pantalla de ajustes por usuario; secciones por permiso y por clase en vez de `soloRol` | 25 | `feat(web): manage company roles` |
-| 27 | Contracción: retirar `usuarios.rol`, la tabla `usuario_permisos` (D14; `usuario_permisos_historial` se conserva como registro de solo lectura) y `rol` del token | 26 | `refactor(db): drop fixed user roles` |
+| 27 | Contracción: retirar `usuarios.rol`, la tabla `usuario_permisos` (D14; `usuario_permisos_historial` se conserva como registro de solo lectura), el campo `exclusivoDe` del catálogo y `rol` del token | 26 | `refactor(db): drop fixed user roles` |
 | 22 | (Evolución futura, no planificada: D1 eligió la opción 1) identidades globales con membresías. Crea una identidad por cada usuario actual y la enlaza | 2b, 9e, 13, D1 | `feat(auth): add global identities with company memberships` |
 
 ## 14. Decisiones pendientes

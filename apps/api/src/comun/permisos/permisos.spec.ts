@@ -23,6 +23,7 @@ describe('permiso entregas.asignar', function () {
       codigo: 'entregas.asignar',
       nombre: 'Asignar pedidos a repartidores',
       grupo: 'Operación',
+      ambito: 'negocio',
     });
     expect(PERMISOS).toContain('entregas.asignar');
   });
@@ -65,7 +66,12 @@ describe('permiso de finanzas pagos.confirmar', function () {
         return (NUEVOS as readonly string[]).includes(definicion.codigo);
       }),
     ).toEqual([
-      { codigo: 'pagos.confirmar', nombre: 'Confirmar transferencias', grupo: 'Finanzas' },
+      {
+        codigo: 'pagos.confirmar',
+        nombre: 'Confirmar transferencias',
+        grupo: 'Finanzas',
+        ambito: 'negocio',
+      },
     ]);
     for (const permiso of NUEVOS) {
       expect(PERMISOS).toContain(permiso);
@@ -170,6 +176,7 @@ describe('permiso de consulta global cobros.ver_todos', function () {
       codigo: 'cobros.ver_todos',
       nombre: 'Ver todas las facturas por cobrar',
       grupo: 'Finanzas',
+      ambito: 'negocio',
     });
     expect(PERMISOS).toContain('cobros.ver_todos');
   });
