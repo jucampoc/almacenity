@@ -1,5 +1,5 @@
 import { ConflictException, Logger } from '@nestjs/common';
-import type { NotificacionPush } from '@almacenity/tipos';
+import { PERMISOS_POR_ROL, type NotificacionPush } from '@almacenity/tipos';
 import { MENSAJE_PUSH_NO_CONFIGURADO } from './mensajes-push';
 import { ErrorProveedorPush, type DestinoPush } from './proveedor-push';
 import type { CandidatoPush, PushRepository } from './push.repository';
@@ -18,13 +18,35 @@ function destino(nombre: string): DestinoPush {
   return { endpoint: `https://fcm.googleapis.com/fcm/send/${nombre}`, p256dh: 'p', auth: 'a' };
 }
 
+const CLASES: Record<CandidatoPush['rol'], CandidatoPush['clase']> = {
+  desarrollador: 'desarrollador',
+  dueno: 'dueno',
+  encargada: 'empleado',
+  empacador: 'empleado',
+  distribuidor: 'empleado',
+  cliente: 'cliente',
+};
+
 function candidato(
   id: number,
   rol: CandidatoPush['rol'],
   dispositivos: string[],
-  permisos: CandidatoPush['permisos'] = [],
+  permisos: readonly string[] = PERMISOS_POR_ROL[rol],
 ): CandidatoPush {
-  return { id, rol, permisos, suscripcionesPush: dispositivos.map(destino) };
+  return {
+    id,
+    rol,
+    clase: CLASES[rol],
+    rolAsignado:
+      rol === 'desarrollador'
+        ? null
+        : {
+            permisos: permisos.map(function (permiso) {
+              return { permiso };
+            }),
+          },
+    suscripcionesPush: dispositivos.map(destino),
+  };
 }
 
 describe('PushService', function () {
@@ -89,19 +111,21 @@ describe('PushService', function () {
       expect(resultado).toEqual({ enviadas: 4, expiradas: 0, fallidas: 0 });
     });
 
-    it('respeta los permisos concedidos y quitados a cada usuario', async function () {
+    it('respeta los permisos del rol de cada usuario', async function () {
       repositorio.listarCandidatos.mockResolvedValue([
         candidato(
           2,
           'encargada',
           ['sin-permiso'],
-          [{ permiso: 'pedidos.ver_todos', tipo: 'quitado' }],
+          PERMISOS_POR_ROL.encargada.filter(function (permiso) {
+            return permiso !== 'pedidos.ver_todos';
+          }),
         ),
         candidato(
           5,
           'distribuidor',
           ['con-permiso'],
-          [{ permiso: 'pedidos.ver_todos', tipo: 'concedido' }],
+          [...PERMISOS_POR_ROL.distribuidor, 'pedidos.ver_todos'],
         ),
         candidato(7, 'cliente', ['cliente-sin-ajustes']),
       ]);

@@ -19,13 +19,14 @@ const PREFIJO_TELEFONO = '3990053';
 
 const ESTADO_ANTERIOR = [
   'DROP TRIGGER "empresas_crear_roles" ON "empresas"',
-  'DROP TRIGGER "usuarios_clase_desde_rol" ON "usuarios"',
+  'DROP TRIGGER IF EXISTS "usuarios_clase_desde_rol" ON "usuarios"',
   'DROP TRIGGER "usuarios_proteger_desarrollador" ON "usuarios"',
   'ALTER TABLE "usuarios" DROP CONSTRAINT "usuarios_rol_segun_clase_check"',
   'ALTER TABLE "usuarios" DROP CONSTRAINT "usuarios_rol_id_fkey"',
   'ALTER TABLE "usuarios" DROP COLUMN "rol_id", DROP COLUMN "clase"',
   'DROP TABLE "roles_historial", "rol_permisos", "roles"',
-  'DROP FUNCTION "empresas_crear_roles"(), "usuarios_clase_desde_rol"(), "usuarios_proteger_desarrollador"(), "roles_proteger"(), "rol_permisos_validar"(), "roles_crear_predeterminados"(integer), "roles_permisos_predeterminados"(), "es_rol_de_plataforma"()',
+  'DROP FUNCTION "empresas_crear_roles"(), "usuarios_proteger_desarrollador"(), "roles_proteger"(), "rol_permisos_validar"(), "roles_crear_predeterminados"(integer), "roles_permisos_predeterminados"(), "es_rol_de_plataforma"()',
+  'DROP FUNCTION IF EXISTS "usuarios_clase_desde_rol"()',
   'DROP TYPE "accion_rol", "clase_usuario"',
 ];
 

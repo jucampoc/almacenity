@@ -1,4 +1,4 @@
-import type { Rol } from './seguridad.js';
+import type { ClaseUsuario, Rol, RolAsignado } from './seguridad.js';
 
 export const AMBITOS_PERMISO = ['plataforma', 'dueno', 'cliente', 'negocio'] as const;
 
@@ -297,6 +297,47 @@ export function permisoAsignableAClase(codigo: string, clase: ClaseRolEmpresa): 
   return ambito !== null && AMBITOS_POR_CLASE[clase].includes(ambito);
 }
 
+export function calcularPermisosDeRol(
+  clase: ClaseUsuario,
+  permisosDelRol: readonly string[],
+): Permiso[] {
+  if (clase === 'desarrollador') {
+    return [...PERMISOS];
+  }
+  const asignados = new Set<string>(permisosDelRol);
+  if (clase === 'dueno') {
+    for (const permiso of PERMISOS_OBLIGATORIOS_DUENO) {
+      asignados.add(permiso);
+    }
+  }
+  return PERMISOS.filter(function (permiso) {
+    return asignados.has(permiso) && permisoAsignableAClase(permiso, clase);
+  });
+}
+
+export interface RolEmpresa {
+  id: number;
+  nombre: string;
+  clase: ClaseRolEmpresa;
+  protegido: boolean;
+  predeterminado: boolean;
+  permisos: Permiso[];
+  usuariosActivos: number;
+  usuariosInactivos: number;
+  version: string;
+}
+
+export interface SolicitudCrearRol {
+  nombre: string;
+  permisos: string[];
+}
+
+export interface SolicitudActualizarRol {
+  nombre?: string;
+  permisos?: string[];
+  versionEsperada: string;
+}
+
 export function permisoConcedibleA(codigo: string, rol: Rol): boolean {
   const definicion = POR_CODIGO.get(codigo);
   if (!definicion) {
@@ -354,6 +395,7 @@ export interface AjustePermisoDetalle {
 export interface PermisosUsuario {
   usuarioId: number;
   rol: Rol;
+  rolAsignado: RolAsignado | null;
   efectivos: Permiso[];
   porDefecto: Permiso[];
   ajustes: AjustePermisoDetalle[];

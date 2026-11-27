@@ -40,6 +40,8 @@ describe('AutenticacionGuard', function () {
     nombre: 'Encargada',
     rol: 'encargada',
     empresaId: 3,
+    clase: 'empleado',
+    rolAsignado: null,
     permisos: [],
   };
   const seguridadSimulada = { validarSesion: jest.fn() };

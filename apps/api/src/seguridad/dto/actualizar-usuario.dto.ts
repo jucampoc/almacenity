@@ -2,8 +2,10 @@ import {
   IsBoolean,
   IsEmail,
   IsIn,
+  IsInt,
   IsNotEmpty,
   IsOptional,
+  IsPositive,
   IsString,
   MaxLength,
 } from 'class-validator';
@@ -26,6 +28,11 @@ export class ActualizarUsuarioDto implements SolicitudActualizarUsuario {
   @IsIn(ROLES, { message: MENSAJES_USUARIO.rolValido })
   @IsOptional()
   rol?: Rol;
+
+  @IsPositive({ message: MENSAJES_USUARIO.rolIdEntero })
+  @IsInt({ message: MENSAJES_USUARIO.rolIdEntero })
+  @IsOptional()
+  rolId?: number;
 
   @IsBoolean({ message: MENSAJES_USUARIO.activoBooleano })
   @IsOptional()

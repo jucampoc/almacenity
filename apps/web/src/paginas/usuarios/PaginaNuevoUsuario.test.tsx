@@ -84,6 +84,8 @@ describe('PaginaNuevoUsuario', function () {
       telefono: '3990003001',
       correo: null,
       rol: 'encargada',
+      clase: 'empleado',
+      rolAsignado: { id: 2, nombre: 'Encargada', clase: 'empleado' },
       activo: true,
       creadoEn: '2026-10-06T12:00:00.000Z',
     });

@@ -8,6 +8,7 @@ import { sembrarDemo } from './semilla-demo';
 import { sembrarCobrosDemo } from './semilla-demo-cobros';
 import { sembrarDevolucionesDemo } from './semilla-demo-devoluciones';
 import { sembrarInventarioDemo } from './semilla-demo-inventario';
+import { asignacionPredeterminada } from './roles-predeterminados';
 import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
 
 const COSTO_HASH = 10;
@@ -192,6 +193,7 @@ async function sembrarUsuarios(
         nombre: datos.nombre,
         telefono: datos.telefono,
         rol: datos.rol,
+        ...(await asignacionPredeterminada(tx, EMPRESA_INICIAL_ID, datos.rol)),
         contrasenaHash: hashes[indice],
       },
     });

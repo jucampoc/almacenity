@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
-  calcularPermisosEfectivos,
   type PedidoAsignacion,
   type PedidoDespacho,
   type PedidoEntrega,
@@ -23,6 +22,7 @@ import {
   type FilaDespacho,
   type FilaEntrega,
 } from './entregas.repository';
+import { permisosDelUsuario } from '../../comun/permisos/permisos';
 
 export const MENSAJE_ASIGNACION_EN_REPARTO =
   'No se puede cambiar el repartidor de un pedido que ya está en reparto';
@@ -86,12 +86,10 @@ function aPedidoAsignacion(fila: FilaDespacho): PedidoAsignacion {
 }
 
 function esRepartidorElegible(candidato: CandidatoRepartidor): boolean {
-  if (candidato.rol === 'desarrollador') {
+  if (candidato.clase === 'desarrollador') {
     return false;
   }
-  return calcularPermisosEfectivos(candidato.rol, candidato.permisos).includes(
-    'entregas.gestionar',
-  );
+  return permisosDelUsuario(candidato).includes('entregas.gestionar');
 }
 
 @Injectable()

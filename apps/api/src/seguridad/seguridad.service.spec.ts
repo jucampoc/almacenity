@@ -8,7 +8,6 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { SeguridadController } from './seguridad.controller';
 import { SeguridadModule } from './seguridad.module';
-import { PermisosService } from './permisos/permisos.service';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
 
@@ -28,8 +27,6 @@ function crearUsuario(activo: boolean) {
     actualizadoEn: new Date(),
   };
 }
-
-const permisosSimulado = {};
 
 describe('SeguridadModule', function () {
   let modulo: TestingModule;
@@ -86,7 +83,6 @@ describe('SeguridadService.iniciarSesion', function () {
         SeguridadService,
         { provide: SeguridadRepository, useValue: repositorioSimulado },
         { provide: JwtService, useValue: jwtSimulado },
-        { provide: PermisosService, useValue: permisosSimulado },
       ],
     }).compile();
     servicio = modulo.get<SeguridadService>(SeguridadService);
@@ -139,58 +135,94 @@ describe('SeguridadService.iniciarSesion', function () {
   });
 
   describe('obtenerUsuarioVigente', function () {
-    it('devuelve la carga leída de la base con los permisos del rol', async function () {
-      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue({
-        id: 7,
-        nombre: 'Encargada',
-        rol: 'empacador',
-        ajustes: [],
-      });
-
-      await expect(servicio.obtenerUsuarioVigente(7)).resolves.toEqual({
-        sub: 7,
-        nombre: 'Encargada',
-        rol: 'empacador',
-        permisos: [...PERMISOS_POR_ROL.empacador],
-      });
-      expect(repositorioSimulado.buscarUsuarioVigente).toHaveBeenCalledWith(7);
-    });
-
-    it('aplica los permisos concedidos y quitados al usuario', async function () {
-      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue({
+    function vigente(cambios: Record<string, unknown> = {}) {
+      return {
         id: 7,
         nombre: 'Empacador',
         rol: 'empacador',
-        ajustes: [
-          { permiso: 'costos.ver', tipo: 'concedido' },
-          { permiso: 'ubicaciones.gestionar', tipo: 'quitado' },
-        ],
+        clase: 'empleado',
+        empresaId: 1,
+        rolId: 3,
+        rolNombre: 'Empacador',
+        permisos: [...PERMISOS_POR_ROL.empacador],
+        ...cambios,
+      };
+    }
+
+    it('devuelve la carga leída de la base con los permisos guardados en el rol', async function () {
+      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(vigente());
+
+      await expect(servicio.obtenerUsuarioVigente(7, 1)).resolves.toEqual({
+        sub: 7,
+        nombre: 'Empacador',
+        rol: 'empacador',
+        empresaId: 1,
+        clase: 'empleado',
+        rolAsignado: { id: 3, nombre: 'Empacador', clase: 'empleado' },
+        permisos: [...PERMISOS_POR_ROL.empacador],
       });
-
-      const vigente = await servicio.obtenerUsuarioVigente(7);
-
-      expect(vigente?.permisos).toContain('costos.ver');
-      expect(vigente?.permisos).not.toContain('ubicaciones.gestionar');
-      expect(vigente?.permisos).toContain('empaque.gestionar');
+      expect(repositorioSimulado.buscarUsuarioVigente).toHaveBeenCalledWith(7, 1);
     });
 
-    it('el desarrollador tiene todos los permisos aunque tenga quitados', async function () {
-      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue({
-        id: 1,
-        nombre: 'Desarrollador',
-        rol: 'desarrollador',
-        ajustes: [{ permiso: 'usuarios.gestionar', tipo: 'quitado' }],
-      });
+    it('usa los permisos del rol, no los del rol antiguo', async function () {
+      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(
+        vigente({ permisos: ['costos.ver', 'empaque.gestionar'] }),
+      );
 
-      const vigente = await servicio.obtenerUsuarioVigente(1);
+      const sesion = await servicio.obtenerUsuarioVigente(7, 1);
 
-      expect(vigente?.permisos).toEqual([...PERMISOS]);
+      expect(sesion?.permisos).toEqual(['costos.ver', 'empaque.gestionar']);
     });
 
-    it('devuelve null si el usuario no existe o está inactivo', async function () {
+    it('descarta permisos reservados o desconocidos guardados en un rol de empleado', async function () {
+      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(
+        vigente({
+          permisos: [
+            'permisos.administrar',
+            'usuarios.gestionar',
+            'mis_pedidos.ver',
+            'otro',
+            'reportes.ver',
+          ],
+        }),
+      );
+
+      const sesion = await servicio.obtenerUsuarioVigente(7, 1);
+
+      expect(sesion?.permisos).toEqual(['reportes.ver']);
+    });
+
+    it('el dueño conserva siempre usuarios.gestionar y roles.administrar', async function () {
+      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(
+        vigente({ rol: 'dueno', clase: 'dueno', permisos: ['reportes.ver'] }),
+      );
+
+      const sesion = await servicio.obtenerUsuarioVigente(7, 1);
+
+      expect(sesion?.permisos).toEqual(['usuarios.gestionar', 'roles.administrar', 'reportes.ver']);
+    });
+
+    it('el desarrollador tiene todos los permisos sin rol de empresa', async function () {
+      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(
+        vigente({
+          rol: 'desarrollador',
+          clase: 'desarrollador',
+          rolId: null,
+          rolNombre: null,
+          permisos: [],
+        }),
+      );
+
+      const sesion = await servicio.obtenerUsuarioVigente(1, 1);
+
+      expect(sesion?.permisos).toEqual([...PERMISOS]);
+      expect(sesion?.rolAsignado).toBeNull();
+    });
+
+    it('devuelve null si el usuario no existe, está inactivo o es de otra empresa', async function () {
       repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(null);
 
-      await expect(servicio.obtenerUsuarioVigente(7)).resolves.toBeNull();
+      await expect(servicio.obtenerUsuarioVigente(7, 2)).resolves.toBeNull();
     });
   });
 
@@ -200,14 +232,18 @@ describe('SeguridadService.iniciarSesion', function () {
         id: 7,
         nombre: 'Encargada',
         rol: 'encargada',
-        ajustes: [],
+        clase: 'empleado',
+        empresaId: 1,
+        rolId: 2,
+        rolNombre: 'Encargada',
+        permisos: [...PERMISOS_POR_ROL.encargada],
       });
       repositorioSimulado.buscarUsuarioPorId.mockResolvedValue({
         ...crearUsuario(true),
         correo: 'encargada@ejemplo.com',
       });
 
-      const perfil = await servicio.obtenerPerfil(7);
+      const perfil = await servicio.obtenerPerfil(7, 1);
 
       expect(perfil).toEqual({
         id: 7,
@@ -216,6 +252,8 @@ describe('SeguridadService.iniciarSesion', function () {
         permisos: [...PERMISOS_POR_ROL.encargada],
         telefono: '3000000001',
         correo: 'encargada@ejemplo.com',
+        clase: 'empleado',
+        rolAsignado: { id: 2, nombre: 'Encargada', clase: 'empleado' },
       });
       expect(JSON.stringify(perfil)).not.toMatch(/contrasena|hash/i);
     });
@@ -223,7 +261,7 @@ describe('SeguridadService.iniciarSesion', function () {
     it('responde 401 si el usuario no existe o está inactivo', async function () {
       repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(null);
 
-      await expect(servicio.obtenerPerfil(99)).rejects.toThrow(
+      await expect(servicio.obtenerPerfil(99, 1)).rejects.toThrow(
         new UnauthorizedException('La sesión no es válida o expiró'),
       );
     });

@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CATALOGO_PERMISOS, PERMISOS, PERMISOS_POR_ROL, ROLES, type Rol } from '@almacenity/tipos';
-import type { UsuarioConAjustes } from './permisos.repository';
+import type { UsuarioConRolYPermisos } from './permisos.repository';
 import { PermisosRepository } from './permisos.repository';
 import {
   MENSAJE_USUARIO_INEXISTENTE,
@@ -9,26 +9,44 @@ import {
   POR_PAGINA_HISTORIAL_PERMISOS,
 } from './permisos.service';
 
-const FECHA = new Date('2026-10-14T15:30:00.000Z');
 const DESARROLLADOR = { id: 1, nombre: 'Desarrollador' };
+
+const CLASE: Record<Rol, UsuarioConRolYPermisos['clase']> = {
+  desarrollador: 'desarrollador',
+  dueno: 'dueno',
+  encargada: 'empleado',
+  empacador: 'empleado',
+  distribuidor: 'empleado',
+  cliente: 'cliente',
+};
 
 function crearUsuario(
   rol: Rol,
-  permisos: { permiso: string; tipo: 'concedido' | 'quitado' }[] = [],
-): UsuarioConAjustes {
+  permisos: readonly string[] = PERMISOS_POR_ROL[rol],
+): UsuarioConRolYPermisos {
+  const clase = CLASE[rol];
   return {
     id: 7,
     rol,
-    permisos: permisos.map(function (ajuste) {
-      return { ...ajuste, actualizadoEn: FECHA, asignadoPor: DESARROLLADOR };
-    }),
+    clase,
+    rolAsignado:
+      clase === 'desarrollador'
+        ? null
+        : {
+            id: 3,
+            nombre: `Rol ${rol}`,
+            clase,
+            permisos: permisos.map(function (permiso) {
+              return { permiso };
+            }),
+          },
   };
 }
 
 describe('PermisosService', function () {
   let servicio: PermisosService;
   const repositorio = {
-    buscarUsuarioConAjustes: jest.fn(),
+    buscarUsuarioConRol: jest.fn(),
     existeUsuario: jest.fn(),
     listarHistorial: jest.fn(),
   };
@@ -119,76 +137,53 @@ describe('PermisosService', function () {
   });
 
   describe('obtenerPermisosUsuario', function () {
-    it('sin ajustes, los efectivos son los del rol', async function () {
-      repositorio.buscarUsuarioConAjustes.mockResolvedValue(crearUsuario('encargada'));
+    it('los efectivos son los guardados en el rol del usuario', async function () {
+      repositorio.buscarUsuarioConRol.mockResolvedValue(crearUsuario('encargada'));
 
       await expect(servicio.obtenerPermisosUsuario(7)).resolves.toEqual({
         usuarioId: 7,
         rol: 'encargada',
+        rolAsignado: { id: 3, nombre: 'Rol encargada', clase: 'empleado' },
         efectivos: [...PERMISOS_POR_ROL.encargada],
         porDefecto: [...PERMISOS_POR_ROL.encargada],
         ajustes: [],
       });
-      expect(repositorio.buscarUsuarioConAjustes).toHaveBeenCalledWith(7);
+      expect(repositorio.buscarUsuarioConRol).toHaveBeenCalledWith(7);
     });
 
-    it('aplica concedidos y quitados y devuelve cada ajuste con quién lo asignó y su fecha', async function () {
-      repositorio.buscarUsuarioConAjustes.mockResolvedValue(
-        crearUsuario('empacador', [
-          { permiso: 'costos.ver', tipo: 'concedido' },
-          { permiso: 'ubicaciones.gestionar', tipo: 'quitado' },
-        ]),
+    it('un rol editado cambia los efectivos y los ajustes individuales ya no se muestran', async function () {
+      repositorio.buscarUsuarioConRol.mockResolvedValue(
+        crearUsuario('empacador', ['productos.ver', 'costos.ver', 'empaque.gestionar']),
       );
 
       const permisos = await servicio.obtenerPermisosUsuario(7);
 
-      expect(permisos.porDefecto).toEqual([...PERMISOS_POR_ROL.empacador]);
       expect(permisos.efectivos).toEqual(['productos.ver', 'costos.ver', 'empaque.gestionar']);
-      expect(permisos.ajustes).toEqual([
-        {
-          permiso: 'costos.ver',
-          tipo: 'concedido',
-          asignadoPor: DESARROLLADOR,
-          fecha: '2026-10-14T15:30:00.000Z',
-        },
-        {
-          permiso: 'ubicaciones.gestionar',
-          tipo: 'quitado',
-          asignadoPor: DESARROLLADOR,
-          fecha: '2026-10-14T15:30:00.000Z',
-        },
-      ]);
+      expect(permisos.ajustes).toEqual([]);
     });
 
-    it('el desarrollador muestra todos los efectivos aunque tenga quitados, y conserva sus ajustes tal cual', async function () {
-      repositorio.buscarUsuarioConAjustes.mockResolvedValue(
-        crearUsuario('desarrollador', [{ permiso: 'usuarios.gestionar', tipo: 'quitado' }]),
-      );
+    it('el desarrollador muestra todos los efectivos', async function () {
+      repositorio.buscarUsuarioConRol.mockResolvedValue(crearUsuario('desarrollador'));
 
       const permisos = await servicio.obtenerPermisosUsuario(7);
 
       expect(permisos.efectivos).toEqual([...PERMISOS]);
-      expect(permisos.porDefecto).toEqual([...PERMISOS]);
-      expect(permisos.ajustes).toHaveLength(1);
+      expect(permisos.rolAsignado).toBeNull();
     });
 
-    it('un exclusivo concedido a otro rol se muestra como ajuste pero no en los efectivos', async function () {
-      repositorio.buscarUsuarioConAjustes.mockResolvedValue(
-        crearUsuario('dueno', [{ permiso: 'permisos.administrar', tipo: 'concedido' }]),
+    it('un permiso de plataforma guardado en un rol de empresa no aparece en los efectivos', async function () {
+      repositorio.buscarUsuarioConRol.mockResolvedValue(
+        crearUsuario('dueno', [...PERMISOS_POR_ROL.dueno, 'permisos.administrar']),
       );
 
       const permisos = await servicio.obtenerPermisosUsuario(7);
 
       expect(permisos.efectivos).not.toContain('permisos.administrar');
       expect(permisos.efectivos).toEqual([...PERMISOS_POR_ROL.dueno]);
-      expect(permisos.ajustes[0]).toMatchObject({
-        permiso: 'permisos.administrar',
-        tipo: 'concedido',
-      });
     });
 
     it('responde 404 si el usuario no existe', async function () {
-      repositorio.buscarUsuarioConAjustes.mockResolvedValue(null);
+      repositorio.buscarUsuarioConRol.mockResolvedValue(null);
 
       await expect(servicio.obtenerPermisosUsuario(999)).rejects.toThrow(
         new NotFoundException(MENSAJE_USUARIO_INEXISTENTE),

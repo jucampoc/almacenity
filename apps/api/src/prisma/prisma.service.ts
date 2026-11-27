@@ -134,6 +134,19 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     });
   }
 
+  async enEmpresaDeSesion<T>(
+    empresaId: number,
+    operacion: (tx: Transaccion) => Promise<T>,
+  ): Promise<T> {
+    this.exigirFueraDeTransaccion();
+    return this.$transaction(async function (tx) {
+      await tx.$executeRaw`SELECT set_config(${PARAMETRO_EMPRESA}, ${String(empresaId)}, true)`;
+      return transaccionActiva.run(true, function () {
+        return operacion(tx);
+      });
+    });
+  }
+
   async enTransaccionFueraDeEmpresa<T>(
     motivo: MotivoSinEmpresa,
     operacion: (tx: Transaccion) => Promise<T>,

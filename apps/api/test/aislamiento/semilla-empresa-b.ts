@@ -4,6 +4,7 @@ import type { Rol } from '@almacenity/tipos';
 import type { PrismaClient } from './../../src/generated/prisma/client';
 import type { Transaccion } from './../../src/prisma/prisma.service';
 import { siguienteNumero } from './../../src/ventas/numeracion';
+import { asignacionPredeterminada } from './../../prisma/roles-predeterminados';
 import { clientePropietario } from './../propietario';
 
 export const EMPRESA_B = { nombre: 'Empresa de aislamiento B', identificador: 'aislamiento-b' };
@@ -128,7 +129,6 @@ export async function limpiarEmpresaB(prisma: PrismaClient): Promise<void> {
     await tx.suscripcionPush.deleteMany({ where: { empresaId } });
     await tx.usuarioPermisoHistorial.deleteMany({ where: { empresaId } });
     await tx.usuarioPermiso.deleteMany({ where: { empresaId } });
-    await tx.usuario.deleteMany({ where: { empresaId } });
     await tx.$executeRawUnsafe(
       'ALTER TABLE "roles_historial" DISABLE TRIGGER "roles_historial_inmutable"',
     );
@@ -137,6 +137,7 @@ export async function limpiarEmpresaB(prisma: PrismaClient): Promise<void> {
       'ALTER TABLE "roles_historial" ENABLE TRIGGER "roles_historial_inmutable"',
     );
     await tx.rolPermiso.deleteMany({ where: { empresaId } });
+    await tx.usuario.deleteMany({ where: { empresaId } });
     await tx.rolEmpresa.deleteMany({ where: { empresaId } });
     await tx.empresa.delete({ where: { id: empresaId } });
   });
@@ -161,6 +162,7 @@ export async function sembrarEmpresaB(prisma: PrismaClient): Promise<SemillaEmpr
             correo: `${rol}@aislamiento-b.prueba`,
             contrasenaHash,
             rol,
+            ...(await asignacionPredeterminada(tx, empresaId, rol)),
           },
         });
         usuarios[rol] = { id: usuario.id, telefono, rol };

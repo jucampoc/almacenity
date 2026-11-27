@@ -4,7 +4,6 @@ import { Test } from '@nestjs/testing';
 import { compareSync } from 'bcryptjs';
 import type { SolicitudRegistroCliente } from '@almacenity/tipos';
 import { Prisma, type Usuario } from '../generated/prisma/client';
-import { PermisosService } from './permisos/permisos.service';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
 
@@ -46,14 +45,13 @@ function crearUsuario(cambios: Partial<Usuario>): Usuario {
   };
 }
 
-const permisosSimulado = {};
-
 describe('SeguridadService.registrarCliente', function () {
   let servicio: SeguridadService;
   const repositorio = {
     buscarUsuarioPorTelefonoSinEmpresa: jest.fn(),
     buscarUsuarioPorCorreoSinEmpresa: jest.fn(),
     enTransaccionDeRegistroPublico: jest.fn(),
+    buscarRolCliente: jest.fn(),
     crearUsuarioEnTransaccion: jest.fn(),
     bloquearClienteSinUsuario: jest.fn(),
     enlazarCliente: jest.fn(),
@@ -87,12 +85,17 @@ describe('SeguridadService.registrarCliente', function () {
       return Promise.resolve(crearUsuario(datos));
     });
     repositorio.bloquearClienteSinUsuario.mockResolvedValue(null);
+    repositorio.buscarRolCliente.mockResolvedValue({
+      id: 5,
+      nombre: 'Cliente',
+      clase: 'cliente',
+      rolOrigen: 'cliente',
+    });
     const modulo = await Test.createTestingModule({
       providers: [
         SeguridadService,
         { provide: SeguridadRepository, useValue: repositorio },
         { provide: JwtService, useValue: jwt },
-        { provide: PermisosService, useValue: permisosSimulado },
       ],
     }).compile();
     servicio = modulo.get(SeguridadService);
@@ -111,7 +114,10 @@ describe('SeguridadService.registrarCliente', function () {
       correo: 'ana@correo.com',
       contrasenaHash: expect.any(String) as string,
       rol: 'cliente',
+      clase: 'cliente',
+      rolId: 5,
     });
+    expect(repositorio.buscarRolCliente).toHaveBeenCalledWith(TRANSACCION, 1);
     expect(compareSync('secreta-123', datos.contrasenaHash)).toBe(true);
     expect(repositorio.crearCliente).toHaveBeenCalledWith(TRANSACCION, {
       usuarioId: 50,

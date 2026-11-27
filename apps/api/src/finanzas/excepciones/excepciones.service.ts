@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
-  calcularPermisosEfectivos,
   type DetalleExcepcionPago,
   type ExcepcionPago,
   type MedioPago,
@@ -23,6 +22,7 @@ import {
   type FilaExcepcion,
 } from './excepciones.repository';
 import { accionesDisponibles, estadoDelPago } from './reglas-excepciones';
+import { permisosDelUsuario } from '../../comun/permisos/permisos';
 
 export const TOLERANCIA_FECHA_FUTURA_MS = 60_000;
 export const MENSAJE_EXCEPCION_INEXISTENTE = 'La excepción de pago no existe';
@@ -397,7 +397,7 @@ export class ExcepcionesService {
           throw new ConflictException(MENSAJE_RECEPTOR_IGUAL);
         }
         const receptor = await this.personaActiva(tx, esperado.recibidoPorId as number);
-        const efectivos = calcularPermisosEfectivos(receptor.rol, receptor.permisos);
+        const efectivos = permisosDelUsuario(receptor);
         if (
           !PERMISOS_RECEPTOR.some(function (permiso) {
             return (efectivos as string[]).includes(permiso);

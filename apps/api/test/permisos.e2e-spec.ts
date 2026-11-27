@@ -310,85 +310,6 @@ describe('Permisos (e2e)', function () {
     });
   });
 
-  describe('permisos por usuario', function () {
-    it('un permiso concedido da acceso en la siguiente petición con el mismo token', async function () {
-      await llamar('get', '/api/ventas/clientes', tokenDueno).expect(403);
-
-      await ajustar(idDueno, 'clientes.registrar', 'concedido');
-
-      await llamar('get', '/api/ventas/clientes', tokenDueno).expect(200);
-      const perfil = await llamar('get', '/api/seguridad/perfil', tokenDueno).expect(200);
-      expect((perfil.body as PerfilUsuario).permisos).toContain('clientes.registrar');
-    });
-
-    it('un permiso quitado retira el acceso en la siguiente petición y vuelve al borrarlo', async function () {
-      await llamar('get', '/api/seguridad/usuarios', tokenDueno).expect(200);
-
-      await ajustar(idDueno, 'usuarios.gestionar', 'quitado');
-      await llamar('get', '/api/seguridad/usuarios', tokenDueno).expect(403);
-
-      await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idDueno } });
-      await llamar('get', '/api/seguridad/usuarios', tokenDueno).expect(200);
-    });
-
-    it('los permisos exclusivos del cliente no se pueden conceder a un empleado', async function () {
-      await ajustar(idDueno, 'mis_pedidos.ver', 'concedido');
-      await ajustar(idDueno, 'mis_pedidos.crear', 'concedido');
-
-      await llamar('get', '/api/ventas/mis-pedidos', tokenDueno).expect(403);
-      await llamar('post', '/api/ventas/pedidos', tokenDueno, {}).expect(403);
-      const perfil = await llamar('get', '/api/seguridad/perfil', tokenDueno).expect(200);
-      expect((perfil.body as PerfilUsuario).permisos).not.toContain('mis_pedidos.ver');
-    });
-
-    it('una concesión antigua de cuadres.registrar queda guardada para auditoría pero no tiene efecto', async function () {
-      await ajustar(idEmpacadorPrueba, 'cuadres.registrar', 'concedido');
-
-      const perfil = await llamar('get', '/api/seguridad/perfil', tokenEmpacadorPrueba).expect(200);
-      expect((perfil.body as PerfilUsuario).permisos).toEqual([...PERMISOS_POR_ROL.empacador]);
-      const permisos = (
-        await llamar(
-          'get',
-          `/api/seguridad/usuarios/${idEmpacadorPrueba}/permisos`,
-          tokenDesarrollador,
-        ).expect(200)
-      ).body as PermisosUsuario;
-      expect(permisos.efectivos).toEqual([...PERMISOS_POR_ROL.empacador]);
-      expect(permisos.ajustes).toEqual([
-        expect.objectContaining({ permiso: 'cuadres.registrar', tipo: 'concedido' }),
-      ]);
-      const catalogo = (
-        await llamar('get', '/api/seguridad/permisos/catalogo', tokenDesarrollador).expect(200)
-      ).body as CatalogoPermisos;
-      expect(
-        catalogo.some(function (permiso) {
-          return (permiso.codigo as string) === 'cuadres.registrar';
-        }),
-      ).toBe(false);
-      for (const estado of ['concedido', 'quitado', 'por_defecto']) {
-        const respuesta = await llamar(
-          'put',
-          `/api/seguridad/usuarios/${idEmpacadorPrueba}/permisos/cuadres.registrar`,
-          tokenDesarrollador,
-          { estado },
-        ).expect(400);
-        expect((respuesta.body as { message: string }).message).toBe('El permiso no existe');
-      }
-      expect(
-        await prisma.usuarioPermiso.count({
-          where: { usuarioId: idEmpacadorPrueba, permiso: 'cuadres.registrar' },
-        }),
-      ).toBe(1);
-    });
-
-    it('administrar permisos no se puede conceder a otro rol', async function () {
-      await ajustar(idDueno, 'permisos.administrar', 'concedido');
-
-      const perfil = await llamar('get', '/api/seguridad/perfil', tokenDueno).expect(200);
-      expect((perfil.body as PerfilUsuario).permisos).not.toContain('permisos.administrar');
-    });
-  });
-
   describe('usuarios desarrolladores', function () {
     it('el dueño no puede crear un desarrollador', async function () {
       const respuesta = await llamar('post', '/api/seguridad/usuarios', tokenDueno, {
@@ -398,7 +319,9 @@ describe('Permisos (e2e)', function () {
         rol: 'desarrollador',
       }).expect(403);
 
-      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SOLO_DESARROLLADOR);
+      expect((respuesta.body as { message: string }).message).toBe(
+        'El rol desarrollador se asigna y se retira desde la plataforma, no desde una empresa',
+      );
       expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}010` } })).toBe(0);
     });
 
@@ -437,7 +360,7 @@ describe('Permisos (e2e)', function () {
         rol: 'desarrollador',
       }).expect(403);
       expect((creado.body as { message: string }).message).toBe(
-        'El rol desarrollador se asigna y se retira desde la plataforma, no desde una empresa',
+        'Solo el dueño de la empresa puede administrar roles y usuarios',
       );
       expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}011` } })).toBe(0);
       const id = await crearUsuarioPrueba(
@@ -583,38 +506,21 @@ describe('Permisos (e2e)', function () {
       }
     });
 
-    it('el desarrollador ve los permisos de un usuario con sus ajustes y quién los asignó', async function () {
-      await ajustar(idEmpacadorPrueba, 'costos.ver', 'concedido');
-      await ajustar(idEmpacadorPrueba, 'ubicaciones.gestionar', 'quitado');
-
+    it('los permisos de un usuario salen de su rol y ya no muestran ajustes individuales', async function () {
       const respuesta = await llamar(
         'get',
         rutaPermisos(idEmpacadorPrueba),
         tokenDesarrollador,
       ).expect(200);
-      const permisos = respuesta.body as PermisosUsuario;
 
-      expect(permisos).toMatchObject({
+      expect(respuesta.body as PermisosUsuario).toMatchObject({
         usuarioId: idEmpacadorPrueba,
         rol: 'empacador',
-        efectivos: ['productos.ver', 'costos.ver', 'empaque.gestionar'],
+        rolAsignado: { nombre: 'Empacador', clase: 'empleado' },
+        efectivos: [...PERMISOS_POR_ROL.empacador],
         porDefecto: [...PERMISOS_POR_ROL.empacador],
+        ajustes: [],
       });
-      expect(permisos.ajustes).toEqual([
-        {
-          permiso: 'costos.ver',
-          tipo: 'concedido',
-          asignadoPor: { id: idDesarrollador, nombre: 'Desarrollador e2e' },
-          fecha: expect.any(String) as string,
-        },
-        {
-          permiso: 'ubicaciones.gestionar',
-          tipo: 'quitado',
-          asignadoPor: { id: idDesarrollador, nombre: 'Desarrollador e2e' },
-          fecha: expect.any(String) as string,
-        },
-      ]);
-      expect(Number.isNaN(Date.parse(permisos.ajustes[0].fecha))).toBe(false);
     });
 
     it('un desarrollador muestra todos los permisos efectivos', async function () {
@@ -632,19 +538,17 @@ describe('Permisos (e2e)', function () {
       });
     });
 
-    it.each([
-      ['el dueño', 'dueno'],
-      ['el dueño de la semilla', 'duenoSemilla'],
-      ['la encargada', 'encargada'],
-    ])('%s recibe 403 en ambas rutas', async function (_nombre, clave) {
-      const tokens: Record<string, string> = {
-        dueno: tokenDueno,
-        duenoSemilla: tokenDuenoSemilla,
-        encargada: tokenEncargada,
-      };
+    it('el dueño, con roles.administrar, consulta ambas rutas', async function () {
+      for (const token of [tokenDueno, tokenDuenoSemilla]) {
+        for (const ruta of [RUTA_CATALOGO, rutaPermisos(idEmpacadorPrueba)]) {
+          await llamar('get', ruta, token).expect(200);
+        }
+      }
+    });
 
+    it('la encargada recibe 403 en ambas rutas', async function () {
       for (const ruta of [RUTA_CATALOGO, rutaPermisos(idEmpacadorPrueba)]) {
-        const respuesta = await llamar('get', ruta, tokens[clave]).expect(403);
+        const respuesta = await llamar('get', ruta, tokenEncargada).expect(403);
         expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
       }
     });
@@ -838,20 +742,13 @@ describe('Permisos (e2e)', function () {
       expect(pagina).toMatchObject({ porPagina: 50, totalPaginas: 1 });
     });
 
-    it.each([
-      ['el dueño', 'dueno'],
-      ['el dueño de la semilla', 'duenoSemilla'],
-      ['la encargada', 'encargada'],
-    ])('%s recibe 403', async function (_nombre, clave) {
-      const tokens: Record<string, string> = {
-        dueno: tokenDueno,
-        duenoSemilla: tokenDuenoSemilla,
-        encargada: tokenEncargada,
-      };
-
-      const respuesta = await llamar('get', rutaHistorial(idEmpacadorPrueba), tokens[clave]).expect(
-        403,
-      );
+    it('el dueño consulta el historial y la encargada recibe 403', async function () {
+      await llamar('get', rutaHistorial(idEmpacadorPrueba), tokenDueno).expect(200);
+      const respuesta = await llamar(
+        'get',
+        rutaHistorial(idEmpacadorPrueba),
+        tokenEncargada,
+      ).expect(403);
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
     });
 
@@ -864,681 +761,6 @@ describe('Permisos (e2e)', function () {
       expect((respuesta.body as { message: string }).message).toBe('El usuario no existe');
 
       await llamar('get', rutaHistorial('abc'), tokenDesarrollador).expect(400);
-    });
-  });
-
-  describe('cambio de permisos', function () {
-    let tokenEncargadaPrueba: string;
-    let idDesarrolladorDestino: number;
-
-    function rutaCambio(id: number | string, codigo: string) {
-      return `/api/seguridad/usuarios/${id}/permisos/${codigo}`;
-    }
-
-    function cambiar(
-      id: number | string,
-      codigo: string,
-      cuerpo: object,
-      token = tokenDesarrollador,
-    ) {
-      return llamar('put', rutaCambio(id, codigo), token, cuerpo);
-    }
-
-    async function historialDe(id: number) {
-      const respuesta = await llamar(
-        'get',
-        `/api/seguridad/usuarios/${id}/permisos/historial?porPagina=50`,
-        tokenDesarrollador,
-      ).expect(200);
-      return respuesta.body as PaginaHistorialPermisos;
-    }
-
-    async function mensajeDe(respuesta: Promise<request.Response>) {
-      return ((await respuesta).body as { message: string }).message;
-    }
-
-    beforeAll(async function () {
-      tokenEncargadaPrueba = (await entrar(TELEFONO_ENCARGADA, CONTRASENA_PRUEBA)).tokenAcceso;
-      idDesarrolladorDestino = await crearUsuarioPrueba(
-        `${PREFIJO_TELEFONO}030`,
-        'desarrollador',
-        'Desarrollador destino e2e',
-      );
-    });
-
-    afterEach(async function () {
-      const ids = [idEncargadaPrueba, idEmpacadorPrueba, idDueno];
-      await prisma.usuarioPermisoHistorial.deleteMany({ where: { usuarioId: { in: ids } } });
-      await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: ids } } });
-    });
-
-    it('conceder usuarios.gestionar a una encargada le da acceso con su mismo token y queda en el historial', async function () {
-      await llamar('get', '/api/seguridad/usuarios', tokenEncargadaPrueba).expect(403);
-
-      const respuesta = await cambiar(idEncargadaPrueba, 'usuarios.gestionar', {
-        estado: 'concedido',
-      }).expect(200);
-
-      expect((respuesta.body as PermisosUsuario).efectivos).toContain('usuarios.gestionar');
-      await llamar('get', '/api/seguridad/usuarios', tokenEncargadaPrueba).expect(200);
-      const ajuste = await prisma.usuarioPermiso.findUniqueOrThrow({
-        where: {
-          usuarioId_permiso: { usuarioId: idEncargadaPrueba, permiso: 'usuarios.gestionar' },
-        },
-      });
-      expect(ajuste).toMatchObject({ tipo: 'concedido', asignadoPorId: idDesarrollador });
-      const { entradas } = await historialDe(idEncargadaPrueba);
-      expect(entradas).toHaveLength(1);
-      expect(entradas[0]).toMatchObject({
-        usuario: { id: idEncargadaPrueba, nombre: 'Encargada e2e' },
-        permiso: 'usuarios.gestionar',
-        accion: 'conceder',
-        realizadoPor: { id: idDesarrollador, nombre: 'Desarrollador e2e' },
-      });
-    });
-
-    it('quitarlo deja ese mismo token con 403, elimina el ajuste y registra quitar', async function () {
-      await cambiar(idEncargadaPrueba, 'usuarios.gestionar', { estado: 'concedido' }).expect(200);
-      await llamar('get', '/api/seguridad/usuarios', tokenEncargadaPrueba).expect(200);
-
-      const respuesta = await cambiar(idEncargadaPrueba, 'usuarios.gestionar', {
-        estado: 'quitado',
-      }).expect(200);
-
-      expect((respuesta.body as PermisosUsuario).ajustes).toEqual([]);
-      await llamar('get', '/api/seguridad/usuarios', tokenEncargadaPrueba).expect(403);
-      expect(await prisma.usuarioPermiso.count({ where: { usuarioId: idEncargadaPrueba } })).toBe(
-        0,
-      );
-      const { entradas } = await historialDe(idEncargadaPrueba);
-      expect(
-        entradas.map(function (entrada) {
-          return entrada.accion;
-        }),
-      ).toEqual(['quitar', 'conceder']);
-    });
-
-    it('quitar un permiso del rol y restablecerlo por defecto', async function () {
-      await cambiar(idEncargadaPrueba, 'categorias.gestionar', { estado: 'quitado' }).expect(200);
-      await llamar('post', '/api/inventario/categorias', tokenEncargadaPrueba, {}).expect(403);
-
-      const respuesta = await cambiar(idEncargadaPrueba, 'categorias.gestionar', {
-        estado: 'por_defecto',
-      }).expect(200);
-
-      expect((respuesta.body as PermisosUsuario).efectivos).toContain('categorias.gestionar');
-      await llamar('post', '/api/inventario/categorias', tokenEncargadaPrueba, {}).expect(400);
-      const { entradas } = await historialDe(idEncargadaPrueba);
-      expect(
-        entradas.map(function (entrada) {
-          return entrada.accion;
-        }),
-      ).toEqual(['restablecer', 'quitar']);
-    });
-
-    it('un reintento con el mismo estado responde 200 sin escribir historial', async function () {
-      await cambiar(idEmpacadorPrueba, 'costos.ver', { estado: 'concedido' }).expect(200);
-      const ajuste = await prisma.usuarioPermiso.findFirstOrThrow({
-        where: { usuarioId: idEmpacadorPrueba },
-      });
-
-      const reintento = await cambiar(idEmpacadorPrueba, 'costos.ver', {
-        estado: 'concedido',
-      }).expect(200);
-
-      expect((reintento.body as PermisosUsuario).efectivos).toContain('costos.ver');
-      expect((await historialDe(idEmpacadorPrueba)).total).toBe(1);
-      const despues = await prisma.usuarioPermiso.findFirstOrThrow({
-        where: { usuarioId: idEmpacadorPrueba },
-      });
-      expect(despues.actualizadoEn).toEqual(ajuste.actualizadoEn);
-    });
-
-    it.each([
-      ['concedido', 'productos.ver'],
-      ['quitado', 'costos.ver'],
-      ['por_defecto', 'costos.ver'],
-    ])(
-      'el estado %s sobre %s que ya coincide con el rol no escribe nada',
-      async function (estado, codigo) {
-        await cambiar(idEmpacadorPrueba, codigo, { estado }).expect(200);
-
-        expect((await historialDe(idEmpacadorPrueba)).total).toBe(0);
-        expect(await prisma.usuarioPermiso.count({ where: { usuarioId: idEmpacadorPrueba } })).toBe(
-          0,
-        );
-      },
-    );
-
-    it('los cambios simultáneos del mismo usuario dejan ajuste e historial coherentes', async function () {
-      const estados = Array.from({ length: 12 }, function (_valor, indice) {
-        return indice % 2 === 0 ? 'concedido' : 'quitado';
-      });
-
-      const respuestas = await Promise.all(
-        estados.map(function (estado) {
-          return cambiar(idEmpacadorPrueba, 'costos.ver', { estado });
-        }),
-      );
-
-      for (const respuesta of respuestas) {
-        expect(respuesta.status).toBe(200);
-      }
-      const { entradas } = await historialDe(idEmpacadorPrueba);
-      for (let indice = 1; indice < entradas.length; indice++) {
-        expect(entradas[indice].accion).not.toBe(entradas[indice - 1].accion);
-      }
-      const ajustes = await prisma.usuarioPermiso.findMany({
-        where: { usuarioId: idEmpacadorPrueba },
-      });
-      if (entradas[0].accion === 'conceder') {
-        expect(ajustes).toEqual([
-          expect.objectContaining({ permiso: 'costos.ver', tipo: 'concedido' }),
-        ]);
-      } else {
-        expect(ajustes).toEqual([]);
-      }
-    });
-
-    it.each([
-      ['un código desconocido', 'inventado.todo', 'El permiso no existe'],
-      [
-        'un permiso exclusivo del cliente',
-        'mis_pedidos.ver',
-        'El permiso mis_pedidos.ver es exclusivo del rol cliente y no se puede cambiar a un usuario con rol encargada',
-      ],
-      [
-        'administrar permisos',
-        'permisos.administrar',
-        'El permiso permisos.administrar es exclusivo del rol desarrollador y no se puede cambiar a un usuario con rol encargada',
-      ],
-    ])('rechaza %s con 400', async function (_caso, codigo, mensaje) {
-      expect(
-        await mensajeDe(cambiar(idEncargadaPrueba, codigo, { estado: 'concedido' }).expect(400)),
-      ).toBe(mensaje);
-      expect(await prisma.usuarioPermiso.count({ where: { usuarioId: idEncargadaPrueba } })).toBe(
-        0,
-      );
-    });
-
-    it('rechaza cambiar los permisos de un desarrollador y los propios', async function () {
-      expect(
-        await mensajeDe(
-          cambiar(idDesarrolladorDestino, 'costos.ver', { estado: 'quitado' }).expect(400),
-        ),
-      ).toBe('Los permisos de un desarrollador no se pueden cambiar: siempre tiene todos');
-      expect(
-        await mensajeDe(cambiar(idDesarrollador, 'costos.ver', { estado: 'quitado' }).expect(400)),
-      ).toBe('No puedes cambiar tus propios permisos');
-      expect(
-        await prisma.usuarioPermiso.count({
-          where: { usuarioId: { in: [idDesarrollador, idDesarrolladorDestino] } },
-        }),
-      ).toBe(0);
-    });
-
-    it.each([[{}], [{ estado: 'conceder' }], [{ estado: null }]])(
-      'rechaza el cuerpo %p con 400',
-      async function (cuerpo) {
-        await cambiar(idEncargadaPrueba, 'costos.ver', cuerpo).expect(400);
-      },
-    );
-
-    it('un usuario inexistente responde 404 y un id inválido 400', async function () {
-      expect(
-        await mensajeDe(cambiar(999999, 'costos.ver', { estado: 'concedido' }).expect(404)),
-      ).toBe('El usuario no existe');
-      await cambiar('abc', 'costos.ver', { estado: 'concedido' }).expect(400);
-    });
-
-    it.each([
-      ['el dueño', 'dueno'],
-      ['el dueño de la semilla', 'duenoSemilla'],
-      ['la encargada', 'encargada'],
-      ['el empacador', 'empacador'],
-      ['el distribuidor', 'distribuidor'],
-      ['el cliente', 'cliente'],
-    ])('%s recibe 403', async function (_nombre, clave) {
-      const tokens: Record<string, string> = {
-        dueno: tokenDueno,
-        duenoSemilla: tokenDuenoSemilla,
-        encargada: tokenEncargada,
-        empacador: tokenEmpacador,
-        distribuidor: tokenDistribuidor,
-        cliente: tokenCliente,
-      };
-
-      expect(
-        await mensajeDe(
-          cambiar(idEmpacadorPrueba, 'costos.ver', { estado: 'concedido' }, tokens[clave]).expect(
-            403,
-          ),
-        ),
-      ).toBe(MENSAJE_SIN_PERMISO);
-      expect(await prisma.usuarioPermiso.count({ where: { usuarioId: idEmpacadorPrueba } })).toBe(
-        0,
-      );
-    });
-
-    it('sin token responde 401', async function () {
-      await request(app.getHttpServer())
-        .put(rutaCambio(idEmpacadorPrueba, 'costos.ver'))
-        .send({ estado: 'concedido' })
-        .expect(401);
-    });
-  });
-
-  describe('restablecimiento de permisos', function () {
-    let tokenEncargadaPrueba: string;
-    let idDesarrolladorDestino: number;
-
-    function rutaRestablecer(id: number | string) {
-      return `/api/seguridad/usuarios/${id}/permisos/restablecer`;
-    }
-
-    function restablecer(id: number | string, token = tokenDesarrollador) {
-      return llamar('post', rutaRestablecer(id), token);
-    }
-
-    function cambiar(id: number, codigo: string, estado: string) {
-      return llamar('put', `/api/seguridad/usuarios/${id}/permisos/${codigo}`, tokenDesarrollador, {
-        estado,
-      }).expect(200);
-    }
-
-    async function historialDe(id: number, consulta = '?porPagina=50') {
-      const respuesta = await llamar(
-        'get',
-        `/api/seguridad/usuarios/${id}/permisos/historial${consulta}`,
-        tokenDesarrollador,
-      ).expect(200);
-      return respuesta.body as PaginaHistorialPermisos;
-    }
-
-    async function prepararAjustes() {
-      await cambiar(idEncargadaPrueba, 'usuarios.gestionar', 'concedido');
-      await cambiar(idEncargadaPrueba, 'categorias.gestionar', 'quitado');
-      await cambiar(idEncargadaPrueba, 'reportes.ver', 'concedido');
-    }
-
-    beforeAll(async function () {
-      tokenEncargadaPrueba = (await entrar(TELEFONO_ENCARGADA, CONTRASENA_PRUEBA)).tokenAcceso;
-      idDesarrolladorDestino = await crearUsuarioPrueba(
-        `${PREFIJO_TELEFONO}040`,
-        'desarrollador',
-        'Desarrollador a restablecer e2e',
-      );
-    });
-
-    afterEach(async function () {
-      const ids = [idEncargadaPrueba, idEmpacadorPrueba, idDesarrolladorDestino];
-      await prisma.usuarioPermisoHistorial.deleteMany({ where: { usuarioId: { in: ids } } });
-      await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: { in: ids } } });
-    });
-
-    it('elimina varios ajustes, devuelve los permisos del rol y el mismo token recupera el acceso por defecto', async function () {
-      await prepararAjustes();
-      await llamar('get', '/api/seguridad/usuarios', tokenEncargadaPrueba).expect(200);
-      await llamar('post', '/api/inventario/categorias', tokenEncargadaPrueba, {}).expect(403);
-
-      const respuesta = await restablecer(idEncargadaPrueba).expect(200);
-
-      expect(respuesta.body).toEqual({
-        usuarioId: idEncargadaPrueba,
-        rol: 'encargada',
-        efectivos: [...PERMISOS_POR_ROL.encargada],
-        porDefecto: [...PERMISOS_POR_ROL.encargada],
-        ajustes: [],
-      });
-      expect(await prisma.usuarioPermiso.count({ where: { usuarioId: idEncargadaPrueba } })).toBe(
-        0,
-      );
-      await llamar('get', '/api/seguridad/usuarios', tokenEncargadaPrueba).expect(403);
-      await llamar('post', '/api/inventario/categorias', tokenEncargadaPrueba, {}).expect(400);
-    });
-
-    it('registra un restablecer por cada ajuste eliminado con el desarrollador como autor', async function () {
-      await prepararAjustes();
-
-      await restablecer(idEncargadaPrueba).expect(200);
-
-      const historial = await historialDe(idEncargadaPrueba);
-      expect(historial.total).toBe(6);
-      const restablecidas = historial.entradas.slice(0, 3);
-      for (const entrada of restablecidas) {
-        expect(entrada).toMatchObject({
-          usuario: { id: idEncargadaPrueba, nombre: 'Encargada e2e' },
-          accion: 'restablecer',
-          realizadoPor: { id: idDesarrollador, nombre: 'Desarrollador e2e' },
-        });
-      }
-      expect(
-        restablecidas
-          .map(function (entrada) {
-            return entrada.permiso;
-          })
-          .sort(),
-      ).toEqual(['categorias.gestionar', 'reportes.ver', 'usuarios.gestionar']);
-      expect(
-        historial.entradas.slice(3).map(function (entrada) {
-          return entrada.accion;
-        }),
-      ).toEqual(['conceder', 'quitar', 'conceder']);
-    });
-
-    it('elimina también ajustes guardados sin normalizar', async function () {
-      await ajustar(idEmpacadorPrueba, 'productos.ver', 'concedido');
-      await ajustar(idEmpacadorPrueba, 'costos.ver', 'quitado');
-
-      await restablecer(idEmpacadorPrueba).expect(200);
-
-      expect(await prisma.usuarioPermiso.count({ where: { usuarioId: idEmpacadorPrueba } })).toBe(
-        0,
-      );
-      expect((await historialDe(idEmpacadorPrueba)).total).toBe(2);
-    });
-
-    it('un reintento sin ajustes responde 200 sin escribir historial', async function () {
-      await prepararAjustes();
-      await restablecer(idEncargadaPrueba).expect(200);
-      const antes = await historialDe(idEncargadaPrueba);
-
-      const reintento = await restablecer(idEncargadaPrueba).expect(200);
-
-      expect((reintento.body as PermisosUsuario).ajustes).toEqual([]);
-      expect(await historialDe(idEncargadaPrueba)).toEqual(antes);
-    });
-
-    it('un usuario sin ajustes nunca cambiados responde sus permisos sin historial', async function () {
-      const respuesta = await restablecer(idEmpacadorPrueba).expect(200);
-
-      expect((respuesta.body as PermisosUsuario).efectivos).toEqual([
-        ...PERMISOS_POR_ROL.empacador,
-      ]);
-      expect((await historialDe(idEmpacadorPrueba)).total).toBe(0);
-    });
-
-    it('el historial paginado conserva el orden y no repite ni salta entradas', async function () {
-      await prepararAjustes();
-      await restablecer(idEncargadaPrueba).expect(200);
-
-      const completo = await historialDe(idEncargadaPrueba);
-      const ids: number[] = [];
-      for (const numero of [1, 2, 3]) {
-        const pagina = await historialDe(idEncargadaPrueba, `?pagina=${numero}&porPagina=2`);
-        expect(pagina).toMatchObject({ total: 6, pagina: numero, porPagina: 2, totalPaginas: 3 });
-        ids.push(
-          ...pagina.entradas.map(function (entrada) {
-            return entrada.id;
-          }),
-        );
-      }
-
-      expect(ids).toEqual(
-        completo.entradas.map(function (entrada) {
-          return entrada.id;
-        }),
-      );
-      const primeraPagina = await historialDe(idEncargadaPrueba, '?porPagina=3');
-      expect(
-        primeraPagina.entradas.every(function (entrada) {
-          return entrada.accion === 'restablecer';
-        }),
-      ).toBe(true);
-    });
-
-    it('rechaza a un usuario desarrollador y los propios permisos con 400', async function () {
-      await ajustar(idDesarrolladorDestino, 'costos.ver', 'quitado');
-
-      const destino = await restablecer(idDesarrolladorDestino).expect(400);
-      expect((destino.body as { message: string }).message).toBe(
-        'Los permisos de un desarrollador no se pueden cambiar: siempre tiene todos',
-      );
-      const propio = await restablecer(idDesarrollador).expect(400);
-      expect((propio.body as { message: string }).message).toBe(
-        'No puedes restablecer tus propios permisos',
-      );
-      expect(
-        await prisma.usuarioPermiso.count({ where: { usuarioId: idDesarrolladorDestino } }),
-      ).toBe(1);
-      expect((await historialDe(idDesarrolladorDestino)).total).toBe(0);
-    });
-
-    it('un usuario inexistente responde 404 y un id inválido 400', async function () {
-      const respuesta = await restablecer(999999).expect(404);
-      expect((respuesta.body as { message: string }).message).toBe('El usuario no existe');
-
-      await restablecer('abc').expect(400);
-    });
-
-    it.each([
-      ['el dueño', 'dueno'],
-      ['el dueño de la semilla', 'duenoSemilla'],
-      ['la encargada', 'encargada'],
-      ['el empacador', 'empacador'],
-      ['el distribuidor', 'distribuidor'],
-      ['el cliente', 'cliente'],
-    ])('%s recibe 403 sin borrar ajustes', async function (_nombre, clave) {
-      const tokens: Record<string, string> = {
-        dueno: tokenDueno,
-        duenoSemilla: tokenDuenoSemilla,
-        encargada: tokenEncargada,
-        empacador: tokenEmpacador,
-        distribuidor: tokenDistribuidor,
-        cliente: tokenCliente,
-      };
-      await ajustar(idEmpacadorPrueba, 'costos.ver', 'concedido');
-
-      const respuesta = await restablecer(idEmpacadorPrueba, tokens[clave]).expect(403);
-
-      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
-      expect(await prisma.usuarioPermiso.count({ where: { usuarioId: idEmpacadorPrueba } })).toBe(
-        1,
-      );
-    });
-
-    it('sin token responde 401', async function () {
-      await request(app.getHttpServer()).post(rutaRestablecer(idEmpacadorPrueba)).expect(401);
-    });
-  });
-
-  describe('limpieza de ajustes al cambiar el rol', function () {
-    let idRotativo: number;
-
-    function cambiarRol(rol: Rol, token = tokenDesarrollador) {
-      return llamar('patch', `/api/seguridad/usuarios/${idRotativo}`, token, { rol });
-    }
-
-    function cambiarPermiso(codigo: string, estado: string) {
-      return llamar(
-        'put',
-        `/api/seguridad/usuarios/${idRotativo}/permisos/${codigo}`,
-        tokenDesarrollador,
-        {
-          estado,
-        },
-      );
-    }
-
-    async function ajustesActuales() {
-      const ajustes = await prisma.usuarioPermiso.findMany({
-        where: { usuarioId: idRotativo },
-        orderBy: { permiso: 'asc' },
-      });
-      return ajustes.map(function (ajuste) {
-        return [ajuste.permiso, ajuste.tipo];
-      });
-    }
-
-    async function historial() {
-      return prisma.usuarioPermisoHistorial.findMany({
-        where: { usuarioId: idRotativo },
-        orderBy: { id: 'asc' },
-      });
-    }
-
-    async function prepararAjustesDeEncargada() {
-      await cambiarPermiso('usuarios.gestionar', 'concedido').expect(200);
-      await cambiarPermiso('reportes.ver', 'concedido').expect(200);
-      await cambiarPermiso('empaque.gestionar', 'concedido').expect(200);
-      await cambiarPermiso('categorias.gestionar', 'quitado').expect(200);
-      await cambiarPermiso('costos.ver', 'quitado').expect(200);
-      await ajustar(idRotativo, 'mis_pedidos.ver', 'concedido');
-      await prisma.usuarioPermisoHistorial.deleteMany({ where: { usuarioId: idRotativo } });
-    }
-
-    beforeAll(async function () {
-      idRotativo = await crearUsuarioPrueba(`${PREFIJO_TELEFONO}050`, 'encargada', 'Rotativo e2e');
-    });
-
-    beforeEach(async function () {
-      await prisma.usuario.update({ where: { id: idRotativo }, data: { rol: 'encargada' } });
-    });
-
-    afterEach(async function () {
-      await prisma.usuarioPermisoHistorial.deleteMany({ where: { usuarioId: idRotativo } });
-      await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idRotativo } });
-    });
-
-    it('al pasar a empacador elimina los ajustes inválidos o innecesarios y conserva los demás', async function () {
-      await prepararAjustesDeEncargada();
-
-      await cambiarRol('empacador').expect(200);
-
-      expect(await ajustesActuales()).toEqual([
-        ['reportes.ver', 'concedido'],
-        ['usuarios.gestionar', 'concedido'],
-      ]);
-      const permisos = await llamar(
-        'get',
-        `/api/seguridad/usuarios/${idRotativo}/permisos`,
-        tokenDesarrollador,
-      ).expect(200);
-      expect((permisos.body as PermisosUsuario).efectivos).toEqual([
-        'usuarios.gestionar',
-        'productos.ver',
-        'ubicaciones.gestionar',
-        'empaque.gestionar',
-        'reportes.ver',
-      ]);
-    });
-
-    it('registra un restablecer por cada ajuste eliminado con el desarrollador como autor', async function () {
-      await prepararAjustesDeEncargada();
-
-      await cambiarRol('empacador').expect(200);
-
-      const entradas = await historial();
-      expect(
-        entradas
-          .map(function (entrada) {
-            return entrada.permiso;
-          })
-          .sort(),
-      ).toEqual(['categorias.gestionar', 'costos.ver', 'empaque.gestionar', 'mis_pedidos.ver']);
-      for (const entrada of entradas) {
-        expect(entrada).toMatchObject({ accion: 'restablecer', realizadoPorId: idDesarrollador });
-      }
-      const pagina = await llamar(
-        'get',
-        `/api/seguridad/usuarios/${idRotativo}/permisos/historial`,
-        tokenDesarrollador,
-      ).expect(200);
-      expect((pagina.body as PaginaHistorialPermisos).total).toBe(4);
-    });
-
-    it('si el dueño cambia el rol, el autor del historial es el dueño', async function () {
-      await cambiarPermiso('costos.ver', 'quitado').expect(200);
-      await prisma.usuarioPermisoHistorial.deleteMany({ where: { usuarioId: idRotativo } });
-
-      await cambiarRol('distribuidor', tokenDueno).expect(200);
-
-      expect(await ajustesActuales()).toEqual([]);
-      expect(await historial()).toEqual([
-        expect.objectContaining({
-          permiso: 'costos.ver',
-          accion: 'restablecer',
-          realizadoPorId: idDueno,
-        }),
-      ]);
-    });
-
-    it('pasar a desarrollador se rechaza y conserva los ajustes', async function () {
-      await prepararAjustesDeEncargada();
-      const antes = await ajustesActuales();
-      const historialAntes = await historial();
-
-      await cambiarRol('desarrollador').expect(403);
-
-      expect(await ajustesActuales()).toEqual(antes);
-      expect(await historial()).toEqual(historialAntes);
-      expect((await prisma.usuario.findUniqueOrThrow({ where: { id: idRotativo } })).rol).toBe(
-        'encargada',
-      );
-    });
-
-    it.each([
-      ['con el mismo rol', { rol: 'encargada' }],
-      ['sin rol', { nombre: 'Rotativo renombrado e2e' }],
-    ])('una edición %s no limpia ni agrega historial', async function (_caso, cuerpo) {
-      await prepararAjustesDeEncargada();
-      const antes = await ajustesActuales();
-
-      await llamar(
-        'patch',
-        `/api/seguridad/usuarios/${idRotativo}`,
-        tokenDesarrollador,
-        cuerpo,
-      ).expect(200);
-
-      expect(await ajustesActuales()).toEqual(antes);
-      expect(await historial()).toEqual([]);
-    });
-
-    it('si la limpieza falla, el cambio de rol también se revierte', async function () {
-      await prepararAjustesDeEncargada();
-      const antes = await ajustesActuales();
-      await clientePropietario().$executeRawUnsafe(`
-        CREATE OR REPLACE FUNCTION e2e_fallar_historial() RETURNS trigger AS $$
-        BEGIN
-          RAISE EXCEPTION 'fallo forzado por la prueba';
-        END;
-        $$ LANGUAGE plpgsql`);
-      await clientePropietario().$executeRawUnsafe(`
-        CREATE TRIGGER e2e_fallar_historial BEFORE INSERT ON usuario_permisos_historial
-        FOR EACH ROW WHEN (NEW.usuario_id = ${idRotativo}) EXECUTE FUNCTION e2e_fallar_historial()`);
-      try {
-        const respuesta = await cambiarRol('empacador');
-        expect(respuesta.status).toBe(500);
-      } finally {
-        await clientePropietario().$executeRawUnsafe(
-          'DROP TRIGGER IF EXISTS e2e_fallar_historial ON usuario_permisos_historial',
-        );
-        await clientePropietario().$executeRawUnsafe(
-          'DROP FUNCTION IF EXISTS e2e_fallar_historial()',
-        );
-      }
-
-      const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: idRotativo } });
-      expect(usuario.rol).toBe('encargada');
-      expect(await ajustesActuales()).toEqual(antes);
-      expect(await historial()).toEqual([]);
-    });
-
-    it('un cambio de rol simultáneo con un cambio de permiso deja ajustes válidos para el rol final', async function () {
-      for (let intento = 0; intento < 5; intento++) {
-        await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idRotativo } });
-        await prisma.usuario.update({ where: { id: idRotativo }, data: { rol: 'encargada' } });
-
-        const [rol, permiso] = await Promise.all([
-          cambiarRol('empacador'),
-          cambiarPermiso('empaque.gestionar', 'concedido'),
-        ]);
-
-        expect(rol.status).toBe(200);
-        expect(permiso.status).toBe(200);
-        expect(await ajustesActuales()).toEqual([]);
-      }
     });
   });
 
@@ -1605,6 +827,7 @@ describe('Permisos (e2e)', function () {
     it('dos cambios simultáneos no pueden dejar cero dueños activos ni cambios parciales', async function () {
       const idA = await crearUsuarioPrueba(`${PREFIJO_TELEFONO}070`, 'dueno', 'Dueño A e2e');
       const idB = await crearUsuarioPrueba(`${PREFIJO_TELEFONO}071`, 'dueno', 'Dueño B e2e');
+      const tokenA = (await entrar(`${PREFIJO_TELEFONO}070`, CONTRASENA_PRUEBA)).tokenAcceso;
       const otros = await prisma.usuario.findMany({
         where: { rol: 'dueno', activo: true, id: { notIn: [idA, idB] } },
         select: { id: true },
@@ -1615,54 +838,32 @@ describe('Permisos (e2e)', function () {
       await prisma.usuario.updateMany({ where: { id: { in: idsOtros } }, data: { activo: false } });
       try {
         for (let ronda = 0; ronda < 4; ronda++) {
-          await prisma.usuarioPermisoHistorial.deleteMany({ where: { usuarioId: idB } });
-          await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idB } });
           await prisma.usuario.updateMany({
             where: { id: { in: [idA, idB] } },
             data: { rol: 'dueno', activo: true },
           });
-          await ajustar(idB, 'usuarios.gestionar', 'quitado');
 
           const respuestas = await Promise.all([
-            patch(idA, { activo: false }),
-            patch(idB, { rol: 'encargada' }),
+            enviar(patch(idA, { activo: false })),
+            enviar(patch(idB, { rol: 'encargada' }, tokenA)),
           ]);
 
-          expect(
-            respuestas
-              .map(function (respuesta) {
-                return respuesta.status;
-              })
-              .sort(),
-          ).toEqual([200, 400]);
-          const rechazada = respuestas.find(function (respuesta) {
-            return respuesta.status === 400;
-          });
-          expect((rechazada?.body as { message: string }).message).toBe(
-            'Debe quedar al menos un dueño activo',
-          );
+          const estados = respuestas
+            .map(function (respuesta) {
+              return respuesta.status;
+            })
+            .sort();
+          expect(estados[0]).toBe(200);
+          expect([400, 401]).toContain(estados[1]);
           expect(await activosDe('dueno', [idA, idB])).toBe(1);
+          const a = await prisma.usuario.findUniqueOrThrow({ where: { id: idA } });
           const b = await prisma.usuario.findUniqueOrThrow({ where: { id: idB } });
-          const ajustesB = await prisma.usuarioPermiso.count({ where: { usuarioId: idB } });
-          const historialB = await prisma.usuarioPermisoHistorial.findMany({
-            where: { usuarioId: idB },
-          });
           if (b.rol === 'encargada') {
-            expect(ajustesB).toBe(0);
-            expect(historialB).toEqual([
-              expect.objectContaining({
-                permiso: 'usuarios.gestionar',
-                accion: 'restablecer',
-                realizadoPorId: idDesarrollador,
-              }),
-            ]);
-            expect((await prisma.usuario.findUniqueOrThrow({ where: { id: idA } })).activo).toBe(
-              true,
-            );
+            expect(b.clase).toBe('empleado');
+            expect(a).toMatchObject({ clase: 'dueno', activo: true });
           } else {
-            expect(b.activo).toBe(true);
-            expect(ajustesB).toBe(1);
-            expect(historialB).toEqual([]);
+            expect(b).toMatchObject({ clase: 'dueno', activo: true });
+            expect(a.activo).toBe(false);
           }
         }
       } finally {

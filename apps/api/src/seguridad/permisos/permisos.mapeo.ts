@@ -1,5 +1,5 @@
 import {
-  calcularPermisosEfectivos,
+  calcularPermisosDeRol,
   CATALOGO_PERMISOS,
   PERMISOS_POR_ROL,
   ROLES,
@@ -7,7 +7,7 @@ import {
   type EntradaHistorialPermisos,
   type PermisosUsuario,
 } from '@almacenity/tipos';
-import type { EntradaHistorialConUsuarios, UsuarioConAjustes } from './permisos.repository';
+import type { EntradaHistorialConUsuarios, UsuarioConRolYPermisos } from './permisos.repository';
 
 export function construirCatalogoPermisos(): CatalogoPermisos {
   return CATALOGO_PERMISOS.map(function (definicion) {
@@ -24,20 +24,26 @@ export function construirCatalogoPermisos(): CatalogoPermisos {
   });
 }
 
-export function aPermisosUsuario(usuario: UsuarioConAjustes): PermisosUsuario {
+export function aPermisosUsuario(usuario: UsuarioConRolYPermisos): PermisosUsuario {
+  const delRol = usuario.rolAsignado
+    ? usuario.rolAsignado.permisos.map(function (fila) {
+        return fila.permiso;
+      })
+    : [];
+  const efectivos = calcularPermisosDeRol(usuario.clase, delRol);
   return {
     usuarioId: usuario.id,
     rol: usuario.rol,
-    efectivos: calcularPermisosEfectivos(usuario.rol, usuario.permisos),
-    porDefecto: [...PERMISOS_POR_ROL[usuario.rol]],
-    ajustes: usuario.permisos.map(function (ajuste) {
-      return {
-        permiso: ajuste.permiso,
-        tipo: ajuste.tipo,
-        asignadoPor: { id: ajuste.asignadoPor.id, nombre: ajuste.asignadoPor.nombre },
-        fecha: ajuste.actualizadoEn.toISOString(),
-      };
-    }),
+    rolAsignado: usuario.rolAsignado
+      ? {
+          id: usuario.rolAsignado.id,
+          nombre: usuario.rolAsignado.nombre,
+          clase: usuario.rolAsignado.clase,
+        }
+      : null,
+    efectivos,
+    porDefecto: efectivos,
+    ajustes: [],
   };
 }
 

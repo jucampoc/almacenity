@@ -1,6 +1,11 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { SolicitudAccionExcepcionPago } from '@almacenity/tipos';
+import {
+  calcularPermisosEfectivos,
+  type AjustePermisoUsuario,
+  type Rol,
+  type SolicitudAccionExcepcionPago,
+} from '@almacenity/tipos';
 import { Prisma } from '../../generated/prisma/client';
 import { ExcepcionesRepository } from './excepciones.repository';
 import {
@@ -197,8 +202,23 @@ describe('ExcepcionesService.ejecutarAccion', function () {
     actualizarExcepcion: jest.fn(),
   };
 
-  function usuario(id: number, rol = 'encargada', permisos: object[] = [], activo = true) {
-    return { id, rol, activo, permisos };
+  function usuario(
+    id: number,
+    rol: Rol = 'encargada',
+    ajustes: AjustePermisoUsuario[] = [],
+    activo = true,
+  ) {
+    return {
+      id,
+      rol,
+      activo,
+      clase: rol === 'dueno' || rol === 'cliente' || rol === 'desarrollador' ? rol : 'empleado',
+      rolAsignado: {
+        permisos: calcularPermisosEfectivos(rol, ajustes).map(function (permiso) {
+          return { permiso };
+        }),
+      },
+    };
   }
 
   beforeEach(async function () {

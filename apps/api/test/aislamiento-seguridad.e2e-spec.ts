@@ -20,7 +20,14 @@ import { clientePropietario } from './propietario';
 const ARCHIVO_CASOS = 'aislamiento-seguridad.e2e-spec.ts';
 const PREFIJO_TELEFONO = '3990051';
 const CONTRASENA_PRUEBA = 'clave-seguridad-e2e';
-const TABLAS = ['usuarios', 'usuario_permisos', 'usuario_permisos_historial', 'clientes'];
+const TABLAS = [
+  'usuarios',
+  'usuario_permisos',
+  'usuario_permisos_historial',
+  'clientes',
+  'roles',
+  'rol_permisos',
+];
 const MARCAS_B = ['Usuario B', 'aislamiento-b.prueba', '3990098'];
 const MENSAJE_INEXISTENTE = 'El usuario no existe';
 const MENSAJE_TELEFONO_REPETIDO = 'El teléfono ya está registrado';
@@ -178,17 +185,9 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
     });
 
     it('el listado de B solo incluye usuarios de B', async function () {
-      const permisos = await prisma.usuarioPermiso.create({
-        data: {
-          empresaId: semilla.empresaId,
-          usuarioId: idEncargadaB,
-          permiso: 'usuarios.gestionar',
-          tipo: 'concedido',
-          asignadoPorId: idDuenoB,
-        },
-      });
-      try {
-        const respuesta = await como(tokenEncargadaB, 'get', '/usuarios', '/usuarios').expect(200);
+      const tokenDuenoB = await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B);
+      {
+        const respuesta = await como(tokenDuenoB, 'get', '/usuarios', '/usuarios').expect(200);
         const filas = await prisma.usuario.findMany({
           where: {
             id: {
@@ -205,8 +204,6 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
             return fila.empresaId === semilla.empresaId;
           }),
         ).toBe(true);
-      } finally {
-        await prisma.usuarioPermiso.delete({ where: { id: permisos.id } });
       }
     });
 
@@ -338,60 +335,8 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
       );
     });
 
-    it('PUT /usuarios/:id/permisos/:codigo de B responde 404 sin crear ajustes ni historial', async function () {
-      await noEncontrado(
-        como(
-          tokenDesarrollador,
-          'put',
-          `/usuarios/${idEncargadaB}/permisos/${PERMISO_PRUEBA}`,
-          '/usuarios/:id/permisos/:codigo',
-        ).send({ estado: 'quitado' }),
-      );
-    });
-
-    it('POST /usuarios/:id/permisos/restablecer de B responde 404 sin borrar sus ajustes', async function () {
-      await noEncontrado(
-        como(
-          tokenDesarrollador,
-          'post',
-          `/usuarios/${idEncargadaB}/permisos/restablecer`,
-          '/usuarios/:id/permisos/restablecer',
-        ),
-      );
-      expect(await prisma.usuarioPermiso.count({ where: { usuarioId: idEncargadaB } })).toBe(1);
-    });
-
-    it('los ajustes y el historial de A se guardan con la empresa del usuario', async function () {
+    it('los permisos de un usuario de A salen de su rol, sin datos de B', async function () {
       const antes = await huellaB();
-
-      await como(
-        tokenDesarrollador,
-        'put',
-        `/usuarios/${idPruebaA}/permisos/${PERMISO_PRUEBA}`,
-        '/usuarios/:id/permisos/:codigo',
-      )
-        .send({ estado: 'concedido' })
-        .expect(200);
-      await como(
-        tokenDesarrollador,
-        'post',
-        `/usuarios/${idPruebaA}/permisos/restablecer`,
-        '/usuarios/:id/permisos/restablecer',
-      ).expect(200);
-
-      const historial = await prisma.usuarioPermisoHistorial.findMany({
-        where: { usuarioId: idPruebaA },
-        select: { empresaId: true, accion: true, realizadoPorId: true },
-        orderBy: { id: 'asc' },
-      });
-      expect(historial.length).toBeGreaterThanOrEqual(2);
-      for (const entrada of historial) {
-        expect(entrada).toMatchObject({
-          empresaId: EMPRESA_INICIAL_ID,
-          realizadoPorId: idDesarrollador,
-        });
-      }
-      expect(await huellaB()).toEqual(antes);
 
       const consulta = await como(
         tokenDesarrollador,
@@ -399,36 +344,38 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
         `/usuarios/${idPruebaA}/permisos/historial`,
         '/usuarios/:id/permisos/historial',
       ).expect(200);
-      sinDatosDeB(consulta.text);
       const permisos = await como(
         tokenDesarrollador,
         'get',
         `/usuarios/${idPruebaA}/permisos`,
         '/usuarios/:id/permisos',
       ).expect(200);
+
+      sinDatosDeB(consulta.text);
       sinDatosDeB(permisos.text);
+      expect(permisos.body).toMatchObject({
+        usuarioId: idPruebaA,
+        rolAsignado: { nombre: 'Empacador', clase: 'empleado' },
+        ajustes: [],
+      });
+      expect(await huellaB()).toEqual(antes);
     });
 
-    it('cambiar el rol de un usuario de A limpia solo sus ajustes', async function () {
-      await prisma.usuarioPermiso.create({
-        data: {
-          usuarioId: idPruebaA,
-          permiso: 'productos.gestionar',
-          tipo: 'concedido',
-          asignadoPorId: idDesarrollador,
-        },
-      });
+    it('cambiar el rol de un usuario de A no toca B', async function () {
       const antes = await huellaB();
 
       await como(tokenDueno, 'patch', `/usuarios/${idPruebaA}`, '/usuarios/:id')
         .send({ rol: 'encargada' })
         .expect(200);
 
-      const ultima = await prisma.usuarioPermisoHistorial.findFirstOrThrow({
-        where: { usuarioId: idPruebaA },
-        orderBy: { id: 'desc' },
+      const usuario = await prisma.usuario.findUniqueOrThrow({
+        where: { id: idPruebaA },
+        include: { rolAsignado: true },
       });
-      expect(ultima.empresaId).toBe(EMPRESA_INICIAL_ID);
+      expect(usuario.rolAsignado).toMatchObject({
+        empresaId: EMPRESA_INICIAL_ID,
+        nombre: 'Encargada',
+      });
       expect(await huellaB()).toEqual(antes);
     });
   });

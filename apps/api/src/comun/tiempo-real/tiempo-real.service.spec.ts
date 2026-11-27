@@ -7,7 +7,15 @@ import { EventosPedidos } from './eventos-pedidos';
 import { INTERVALO_LATIDO_MS, TiempoRealService } from './tiempo-real.service';
 
 function usuario(sub: number, permisos: Permiso[]): UsuarioAutenticado {
-  return { sub, nombre: `Usuario ${sub}`, rol: 'encargada', empresaId: 1, permisos };
+  return {
+    sub,
+    nombre: `Usuario ${sub}`,
+    rol: 'encargada',
+    empresaId: 1,
+    clase: 'empleado',
+    rolAsignado: null,
+    permisos,
+  };
 }
 
 const ENCARGADA = usuario(2, ['pedidos.ver_todos']);

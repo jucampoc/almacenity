@@ -2,7 +2,6 @@ import { BadRequestException, ConflictException, UnauthorizedException } from '@
 import { compare, hashSync } from 'bcryptjs';
 import { Prisma } from '../generated/prisma/client';
 import type { JwtService } from '@nestjs/jwt';
-import type { PermisosService } from './permisos/permisos.service';
 import type { SeguridadRepository, Transaccion } from './seguridad.repository';
 import {
   MENSAJE_CONTRASENA_ACTUAL_INCORRECTA,
@@ -73,19 +72,22 @@ describe('SeguridadService: perfil propio', function () {
       id: 9,
       nombre: 'Cliente Uno',
       rol: 'cliente',
-      ajustes: [],
+      clase: 'cliente',
+      empresaId: 1,
+      rolId: 5,
+      rolNombre: 'Cliente',
+      permisos: ['mis_pedidos.crear', 'mis_pedidos.ver', 'mis_pedidos.gestionar'],
     });
     repositorio.buscarUsuarioPorId.mockResolvedValue(usuario());
     servicio = new SeguridadService(
       repositorio as unknown as SeguridadRepository,
       {} as JwtService,
-      {} as PermisosService,
     );
   });
 
   describe('actualizarPerfil', function () {
     it('cambia el teléfono del usuario y de su cliente en la misma transacción, sobre el usuario bloqueado', async function () {
-      await servicio.actualizarPerfil(9, { telefono: '3009998877' });
+      await servicio.actualizarPerfil(9, 1, { telefono: '3009998877' });
 
       expect(repositorio.bloquearUsuarioActivo).toHaveBeenCalledWith(TX, 9);
       expect(repositorio.buscarUsuarioPorTelefono).toHaveBeenCalledWith('3009998877', TX);
@@ -99,14 +101,14 @@ describe('SeguridadService: perfil propio', function () {
     });
 
     it('si el teléfono no cambia no toca el registro de cliente', async function () {
-      await servicio.actualizarPerfil(9, { telefono: '3001112233', correo: 'otro@ejemplo.com' });
+      await servicio.actualizarPerfil(9, 1, { telefono: '3001112233', correo: 'otro@ejemplo.com' });
 
       expect(repositorio.buscarUsuarioPorTelefono).not.toHaveBeenCalled();
       expect(repositorio.actualizarTelefonoCliente).not.toHaveBeenCalled();
     });
 
     it('normaliza el correo y permite limpiarlo con null', async function () {
-      await servicio.actualizarPerfil(9, { correo: '  Nuevo@Ejemplo.COM ' });
+      await servicio.actualizarPerfil(9, 1, { correo: '  Nuevo@Ejemplo.COM ' });
       expect(repositorio.buscarUsuarioPorCorreo).toHaveBeenCalledWith('nuevo@ejemplo.com', TX);
       expect(repositorio.actualizarUsuario).toHaveBeenLastCalledWith(
         9,
@@ -114,7 +116,7 @@ describe('SeguridadService: perfil propio', function () {
         TX,
       );
 
-      await servicio.actualizarPerfil(9, { correo: null });
+      await servicio.actualizarPerfil(9, 1, { correo: null });
       expect(repositorio.actualizarUsuario).toHaveBeenLastCalledWith(
         9,
         { telefono: undefined, correo: null },
@@ -125,7 +127,7 @@ describe('SeguridadService: perfil propio', function () {
     it('rechaza con 409 un teléfono de otra cuenta y no escribe nada', async function () {
       repositorio.buscarUsuarioPorTelefono.mockResolvedValue(usuario({ id: 2 }));
 
-      await expect(servicio.actualizarPerfil(9, { telefono: '3000000001' })).rejects.toThrow(
+      await expect(servicio.actualizarPerfil(9, 1, { telefono: '3000000001' })).rejects.toThrow(
         new ConflictException(MENSAJE_TELEFONO_REPETIDO),
       );
       expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
@@ -135,9 +137,9 @@ describe('SeguridadService: perfil propio', function () {
     it('rechaza con 409 un correo de otra cuenta', async function () {
       repositorio.buscarUsuarioPorCorreo.mockResolvedValue(usuario({ id: 2 }));
 
-      await expect(servicio.actualizarPerfil(9, { correo: 'ajeno@ejemplo.com' })).rejects.toThrow(
-        new ConflictException(MENSAJE_CORREO_REPETIDO),
-      );
+      await expect(
+        servicio.actualizarPerfil(9, 1, { correo: 'ajeno@ejemplo.com' }),
+      ).rejects.toThrow(new ConflictException(MENSAJE_CORREO_REPETIDO));
       expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
     });
 
@@ -145,7 +147,7 @@ describe('SeguridadService: perfil propio', function () {
       repositorio.buscarUsuarioPorCorreo.mockResolvedValue(usuario());
 
       await expect(
-        servicio.actualizarPerfil(9, { correo: 'cliente@ejemplo.com' }),
+        servicio.actualizarPerfil(9, 1, { correo: 'cliente@ejemplo.com' }),
       ).resolves.toMatchObject({ id: 9 });
     });
 
@@ -162,7 +164,7 @@ describe('SeguridadService: perfil propio', function () {
         }),
       );
 
-      await expect(servicio.actualizarPerfil(9, { telefono: '3009998877' })).rejects.toThrow(
+      await expect(servicio.actualizarPerfil(9, 1, { telefono: '3009998877' })).rejects.toThrow(
         new ConflictException(MENSAJE_TELEFONO_REPETIDO),
       );
     });
@@ -170,7 +172,7 @@ describe('SeguridadService: perfil propio', function () {
     it('si falla la actualización del cliente, el error se propaga y la transacción no se confirma', async function () {
       repositorio.actualizarTelefonoCliente.mockRejectedValue(new Error('falló el cliente'));
 
-      await expect(servicio.actualizarPerfil(9, { telefono: '3009998877' })).rejects.toThrow(
+      await expect(servicio.actualizarPerfil(9, 1, { telefono: '3009998877' })).rejects.toThrow(
         'falló el cliente',
       );
       expect(orden).not.toContain('confirmar');
@@ -179,7 +181,7 @@ describe('SeguridadService: perfil propio', function () {
     it('un usuario inactivo o inexistente recibe 401', async function () {
       repositorio.bloquearUsuarioActivo.mockResolvedValue(null);
 
-      await expect(servicio.actualizarPerfil(9, { telefono: '3009998877' })).rejects.toThrow(
+      await expect(servicio.actualizarPerfil(9, 1, { telefono: '3009998877' })).rejects.toThrow(
         UnauthorizedException,
       );
     });
@@ -187,7 +189,7 @@ describe('SeguridadService: perfil propio', function () {
     it('devuelve el perfil con teléfono y correo, sin datos secretos', async function () {
       repositorio.buscarUsuarioPorId.mockResolvedValue(usuario({ telefono: '3009998877' }));
 
-      const perfil = await servicio.actualizarPerfil(9, { telefono: '3009998877' });
+      const perfil = await servicio.actualizarPerfil(9, 1, { telefono: '3009998877' });
 
       expect(perfil).toMatchObject({
         id: 9,

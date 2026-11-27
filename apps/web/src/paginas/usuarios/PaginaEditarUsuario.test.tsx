@@ -30,6 +30,8 @@ function crearUsuario(cambios: Partial<UsuarioResumen> = {}): UsuarioResumen {
     telefono: '3000000001',
     correo: 'encargada@correo.co',
     rol: 'encargada',
+    clase: 'empleado',
+    rolAsignado: { id: 2, nombre: 'Encargada', clase: 'empleado' },
     activo: true,
     creadoEn: '2026-10-01T12:00:00.000Z',
     ...cambios,

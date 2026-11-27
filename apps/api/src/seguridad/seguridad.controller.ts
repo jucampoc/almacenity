@@ -39,7 +39,7 @@ export class SeguridadController {
 
   @Get('perfil')
   obtenerPerfil(@UsuarioActual() usuario: UsuarioAutenticado): Promise<PerfilPropio> {
-    return this.servicio.obtenerPerfil(usuario.sub);
+    return this.servicio.obtenerPerfil(usuario.sub, usuario.empresaId);
   }
 
   @Patch('perfil')
@@ -47,7 +47,7 @@ export class SeguridadController {
     @Body() solicitud: ActualizarPerfilDto,
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<PerfilPropio> {
-    return this.servicio.actualizarPerfil(usuario.sub, solicitud);
+    return this.servicio.actualizarPerfil(usuario.sub, usuario.empresaId, solicitud);
   }
 
   @Put('perfil/contrasena')

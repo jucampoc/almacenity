@@ -28,6 +28,8 @@ const PERFIL: PerfilPropio = {
   ...crearPerfil(CLIENTE),
   telefono: '3001112233',
   correo: 'cliente@ejemplo.com',
+  clase: 'cliente',
+  rolAsignado: { id: 5, nombre: 'Cliente', clase: 'cliente' },
 };
 const CONTRASENA_ACTUAL = 'clave-actual-1';
 const CONTRASENA_NUEVA = 'clave-nueva-22';

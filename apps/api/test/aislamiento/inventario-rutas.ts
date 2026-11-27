@@ -5,6 +5,11 @@ export type FaseAislamiento = (typeof FASES_AISLAMIENTO)[number];
 export type EstadoRuta = { pendiente: FaseAislamiento } | { caso: string } | { exclusion: string };
 
 export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
+  'GET /api/seguridad/roles': { caso: 'aislamiento-roles.e2e-spec.ts' },
+  'GET /api/seguridad/roles/:id': { caso: 'aislamiento-roles.e2e-spec.ts' },
+  'POST /api/seguridad/roles': { caso: 'aislamiento-roles.e2e-spec.ts' },
+  'PATCH /api/seguridad/roles/:id': { caso: 'aislamiento-roles.e2e-spec.ts' },
+  'DELETE /api/seguridad/roles/:id': { caso: 'aislamiento-roles.e2e-spec.ts' },
   'DELETE /api/inventario/categorias/:id': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'DELETE /api/inventario/productos/:id/fotos/:fotoId': {
     caso: 'aislamiento-inventario.e2e-spec.ts',
@@ -108,9 +113,6 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'POST /api/seguridad/iniciar-sesion': { pendiente: '13' },
   'POST /api/seguridad/registro': { pendiente: '13' },
   'POST /api/seguridad/usuarios': { caso: 'aislamiento-seguridad.e2e-spec.ts' },
-  'POST /api/seguridad/usuarios/:id/permisos/restablecer': {
-    caso: 'aislamiento-seguridad.e2e-spec.ts',
-  },
   'POST /api/ventas/clientes': { caso: 'aislamiento-ventas.e2e-spec.ts' },
   'POST /api/ventas/devoluciones/:id/fotos': { caso: 'aislamiento-ventas.e2e-spec.ts' },
   'POST /api/ventas/devoluciones/:id/resolver': { caso: 'aislamiento-ventas.e2e-spec.ts' },
@@ -128,7 +130,6 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'PUT /api/push/suscripcion': { caso: 'aislamiento-notificaciones.e2e-spec.ts' },
   'PUT /api/seguridad/perfil/contrasena': { caso: 'aislamiento-seguridad.e2e-spec.ts' },
   'PUT /api/seguridad/usuarios/:id/contrasena': { caso: 'aislamiento-seguridad.e2e-spec.ts' },
-  'PUT /api/seguridad/usuarios/:id/permisos/:codigo': { caso: 'aislamiento-seguridad.e2e-spec.ts' },
   'PUT /api/ventas/empaque/pedidos/:numero/lineas/:varianteId': {
     caso: 'aislamiento-ventas.e2e-spec.ts',
   },

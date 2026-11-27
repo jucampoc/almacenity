@@ -118,6 +118,14 @@ async function huellas(cliente: PoolClient): Promise<Record<string, string>> {
   return resultado;
 }
 
+async function empacadorDe(cliente: PoolClient, empresaId: number): Promise<number> {
+  const { rows } = await cliente.query<{ id: number }>(
+    `SELECT "id" FROM "roles" WHERE "empresa_id" = $1 AND "predeterminado" AND "rol_origen" = 'empacador'`,
+    [empresaId],
+  );
+  return rows[0].id;
+}
+
 describe('Filas de permisos, historial y suscripciones push con usuario de la misma empresa (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaClient;
@@ -230,6 +238,8 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
         telefono: '3990098900',
         contrasena_hash: 'x',
         rol: 'empacador',
+        clase: 'empleado',
+        rol_id: await empacadorDe(cliente, semilla.empresaId),
       });
 
       const errores = [];
@@ -282,6 +292,8 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
           telefono,
           contrasena_hash: 'x',
           rol: 'empacador',
+          clase: 'empleado',
+          rol_id: await empacadorDe(cliente, semilla.empresaId),
         });
       };
       const conPush = await crear('3990098901');

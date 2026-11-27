@@ -1,13 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import {
-  EstadoPedido,
-  type Prisma,
-  type Rol,
-  type TipoPermisoUsuario,
-} from '../../generated/prisma/client';
+import { EstadoPedido, type Prisma, type Rol } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
+import {
+  SELECCION_PERMISOS_DEL_ROL,
+  type UsuarioConPermisosDelRol,
+} from '../../comun/permisos/permisos';
 
 const SELECCION_ENTREGA = {
   numero: true,
@@ -41,11 +40,10 @@ const SELECCION_DESPACHO = {
 
 export type FilaDespacho = Prisma.PedidoGetPayload<{ select: typeof SELECCION_DESPACHO }>;
 
-export interface CandidatoRepartidor {
+export interface CandidatoRepartidor extends UsuarioConPermisosDelRol {
   id: number;
   nombre: string;
   rol: Rol;
-  permisos: { permiso: string; tipo: TipoPermisoUsuario }[];
 }
 
 const ORDEN_ENTREGAS: Prisma.PedidoOrderByWithRelationInput[] = [
@@ -88,7 +86,7 @@ export class EntregasRepository {
         nombre: true,
         rol: true,
         activo: true,
-        permisos: { select: { permiso: true, tipo: true } },
+        ...SELECCION_PERMISOS_DEL_ROL,
       },
     });
   }
@@ -175,7 +173,7 @@ export class EntregasRepository {
           id: true,
           nombre: true,
           rol: true,
-          permisos: { select: { permiso: true, tipo: true } },
+          ...SELECCION_PERMISOS_DEL_ROL,
         },
         orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
       });

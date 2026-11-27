@@ -1,6 +1,5 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import {
-  calcularPermisosEfectivos,
   type ConfiguracionPush,
   type NotificacionPush,
   type Permiso,
@@ -9,6 +8,7 @@ import {
 import { MENSAJE_PUSH_NO_CONFIGURADO } from './mensajes-push';
 import { ErrorProveedorPush, ProveedorPush, type DestinoPush } from './proveedor-push';
 import { PushRepository } from './push.repository';
+import { permisosDelUsuario } from '../permisos/permisos';
 
 const ESTADOS_EXPIRADA = [404, 410];
 
@@ -107,9 +107,7 @@ export class PushService {
       .filter(function (candidato) {
         return (
           candidato.id !== destinatarios.excluirUsuarioId &&
-          calcularPermisosEfectivos(candidato.rol, candidato.permisos).includes(
-            destinatarios.permiso,
-          )
+          permisosDelUsuario(candidato).includes(destinatarios.permiso)
         );
       })
       .flatMap(function (candidato) {

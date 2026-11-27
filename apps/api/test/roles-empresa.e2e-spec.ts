@@ -65,12 +65,16 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
     extra: Record<string, unknown> = {},
   ) {
     secuencia++;
+    const asignado =
+      rol === 'desarrollador' ? null : await rolPredeterminado(cliente, empresaId, rol);
     return insertar(cliente, 'usuarios', {
       empresa_id: empresaId,
       nombre: `Roles empresa ${secuencia}`,
       telefono: `${PREFIJO_TELEFONO}${String(secuencia).padStart(3, '0')}`,
       contrasena_hash: 'hash',
       rol,
+      clase: asignado ? asignado.clase : 'desarrollador',
+      rol_id: asignado ? asignado.id : null,
       ...extra,
     });
   }
@@ -266,19 +270,19 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
         await comoApp(EMPRESA_INICIAL_ID, async function (cliente) {
           const crear = await fallo(
             cliente,
-            `INSERT INTO "usuarios" ("nombre", "telefono", "contrasena_hash", "rol", "actualizado_en")
-             VALUES ('Desarrollador desde la api', $1, 'hash', 'desarrollador', now())`,
+            `INSERT INTO "usuarios" ("nombre", "telefono", "contrasena_hash", "rol", "clase", "actualizado_en")
+             VALUES ('Desarrollador desde la api', $1, 'hash', 'desarrollador', 'desarrollador', now())`,
             [`${PREFIJO_TELEFONO}900`],
           );
           const ascender = await fallo(
             cliente,
-            `UPDATE "usuarios" SET "rol" = 'desarrollador' WHERE "id" = $1`,
+            `UPDATE "usuarios" SET "rol" = 'desarrollador', "clase" = 'desarrollador', "rol_id" = NULL WHERE "id" = $1`,
             [encargada.id],
           );
           const degradar = await fallo(
             cliente,
-            `UPDATE "usuarios" SET "rol" = 'encargada' WHERE "id" = $1`,
-            [desarrollador.id],
+            `UPDATE "usuarios" SET "clase" = 'empleado', "rol_id" = $2 WHERE "id" = $1`,
+            [desarrollador.id, encargada.rol_id],
           );
           const clase = await fallo(
             cliente,
@@ -495,59 +499,34 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
     });
   });
 
-  describe('transición hasta la fase 25', function () {
-    it('la api sigue escribiendo el rol y la base asigna la clase y el rol predeterminado', async function () {
+  describe('después del corte de la fase 25', function () {
+    it('la base ya no deriva la clase ni el rol desde el rol antiguo', async function () {
       const propietario = await obtenerPropietario();
       const encargada = await rolPredeterminado(propietario, EMPRESA_INICIAL_ID, 'encargada');
-      const distribuidor = await rolPredeterminado(propietario, EMPRESA_INICIAL_ID, 'distribuidor');
-      const cliente = await rolPredeterminado(propietario, EMPRESA_INICIAL_ID, 'cliente');
       await comoApp(EMPRESA_INICIAL_ID, async function (conexion) {
-        const { rows } = await conexion.query<{ id: number; clase: string; rol_id: number }>(
+        const sinRol = await fallo(
+          conexion,
           `INSERT INTO "usuarios" ("nombre", "telefono", "contrasena_hash", "rol", "actualizado_en")
-           VALUES ('Transición', $1, 'hash', 'encargada', now())
-           RETURNING "id", "clase"::text AS "clase", "rol_id"`,
+           VALUES ('Sin rol', $1, 'hash', 'encargada', now())`,
           [`${PREFIJO_TELEFONO}901`],
         );
-        expect(rows[0]).toMatchObject({ clase: 'empleado', rol_id: encargada.id });
+        expect(sinRol?.constraint).toBe('usuarios_rol_segun_clase_check');
 
-        const { rows: cambiado } = await conexion.query<{ clase: string; rol_id: number }>(
-          `UPDATE "usuarios" SET "rol" = 'distribuidor' WHERE "id" = $1
-           RETURNING "clase"::text AS "clase", "rol_id"`,
+        const { rows } = await conexion.query<{ id: number; rol_id: number }>(
+          `INSERT INTO "usuarios" ("nombre", "telefono", "contrasena_hash", "rol", "clase", "rol_id", "actualizado_en")
+           VALUES ('Con rol', $1, 'hash', 'encargada', 'empleado', $2, now())
+           RETURNING "id", "rol_id"`,
+          [`${PREFIJO_TELEFONO}902`, encargada.id],
+        );
+        const { rows: cambiado } = await conexion.query<{ rol_id: number }>(
+          `UPDATE "usuarios" SET "rol" = 'distribuidor' WHERE "id" = $1 RETURNING "rol_id"`,
           [rows[0].id],
         );
-        expect(cambiado[0]).toEqual({ clase: 'empleado', rol_id: distribuidor.id });
-
-        const { rows: renombrado } = await conexion.query<{ rol_id: number }>(
-          `UPDATE "usuarios" SET "nombre" = 'Transición renombrada' WHERE "id" = $1 RETURNING "rol_id"`,
-          [rows[0].id],
+        expect(cambiado[0].rol_id).toBe(encargada.id);
+        const { rows: disparadores } = await conexion.query(
+          `SELECT 1 FROM pg_trigger WHERE tgname = 'usuarios_clase_desde_rol'`,
         );
-        expect(renombrado[0].rol_id).toBe(distribuidor.id);
-
-        const { rows: deCliente } = await conexion.query<{ clase: string; rol_id: number }>(
-          `INSERT INTO "usuarios" ("nombre", "telefono", "contrasena_hash", "rol", "actualizado_en")
-           VALUES ('Transición cliente', $1, 'hash', 'cliente', now())
-           RETURNING "clase"::text AS "clase", "rol_id"`,
-          [`${PREFIJO_TELEFONO}902`],
-        );
-        expect(deCliente[0]).toEqual({ clase: 'cliente', rol_id: cliente.id });
-      });
-    });
-
-    it('cambiar el nombre u otros datos no saca al usuario de su rol derivado', async function () {
-      await enTransaccionSqlRevertida(async function (cliente) {
-        const derivado = await crearRolEmpleado(cliente, EMPRESA_INICIAL_ID, 'Empacador (prueba)');
-        const usuario = await crearUsuario(cliente, 'empacador');
-        await cliente.query('UPDATE "usuarios" SET "rol_id" = $1 WHERE "id" = $2', [
-          derivado.id,
-          usuario.id,
-        ]);
-
-        const { rows } = await cliente.query<{ rol_id: number }>(
-          `UPDATE "usuarios" SET "nombre" = 'Otro nombre', "activo" = false WHERE "id" = $1 RETURNING "rol_id"`,
-          [usuario.id],
-        );
-
-        expect(rows[0].rol_id).toBe(derivado.id);
+        expect(disparadores).toEqual([]);
       });
     });
   });

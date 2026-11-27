@@ -10,6 +10,10 @@ import type {
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
+import {
+  SELECCION_PERMISOS_DEL_ROL,
+  type UsuarioConPermisosDelRol,
+} from '../../comun/permisos/permisos';
 
 const PERSONA = { select: { id: true, nombre: true } } as const;
 
@@ -106,11 +110,10 @@ export type EventoExistente = Prisma.ExcepcionPagoEventoGetPayload<{
   select: typeof SELECCION_EVENTO_EXISTENTE;
 }>;
 
-export interface UsuarioElegible {
+export interface UsuarioElegible extends UsuarioConPermisosDelRol {
   id: number;
   rol: Rol;
   activo: boolean;
-  permisos: { permiso: string; tipo: 'concedido' | 'quitado' }[];
 }
 
 export interface DatosEvento {
@@ -190,7 +193,7 @@ export class ExcepcionesRepository {
         id: true,
         rol: true,
         activo: true,
-        permisos: { select: { permiso: true, tipo: true } },
+        ...SELECCION_PERMISOS_DEL_ROL,
       },
     });
   }

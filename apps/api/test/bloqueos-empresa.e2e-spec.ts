@@ -211,7 +211,11 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
 
       await conBloqueoTomado('usuarios.duenos_activos', EMPRESA_INICIAL_ID, async function () {
         const respuestaB = await conLimite(
-          actualizarUsuario(tokenDesarrolladorB, usuarioB.id, { rol: 'distribuidor' }),
+          actualizarUsuario(
+            await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B),
+            usuarioB.id,
+            { rol: 'distribuidor' },
+          ),
           LIMITE_MS,
         );
         expect(respuestaB?.status).toBe(200);

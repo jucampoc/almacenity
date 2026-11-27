@@ -1,23 +1,27 @@
 import { JwtService } from '@nestjs/jwt';
 import { EMPRESA_INICIAL_ID } from '../comun/contexto/contexto-peticion';
-import type { PermisosService } from './permisos/permisos.service';
 import type { SeguridadRepository } from './seguridad.repository';
 import { empresaDeLaCarga, SeguridadService } from './seguridad.service';
 
 const SECRETO = 'secreto-de-prueba-de-sesion';
 
 function usuarioVigente(id: number, empresaId: number) {
-  return { id, nombre: `Usuario ${id}`, rol: 'encargada' as const, empresaId, ajustes: [] };
+  return {
+    id,
+    nombre: `Usuario ${id}`,
+    rol: 'encargada' as const,
+    clase: 'empleado' as const,
+    empresaId,
+    rolId: 2,
+    rolNombre: 'Encargada',
+    permisos: [],
+  };
 }
 
 describe('SeguridadService: sesión con empresa', function () {
   const jwt = new JwtService({ secret: SECRETO, signOptions: { expiresIn: '1h' } });
   const repositorio = { buscarUsuarioVigente: jest.fn() };
-  const servicio = new SeguridadService(
-    repositorio as unknown as SeguridadRepository,
-    jwt,
-    {} as PermisosService,
-  );
+  const servicio = new SeguridadService(repositorio as unknown as SeguridadRepository, jwt);
 
   beforeEach(function () {
     repositorio.buscarUsuarioVigente.mockReset();
@@ -35,7 +39,7 @@ describe('SeguridadService: sesión con empresa', function () {
     );
 
     expect(sesion).toMatchObject({ sub: 7, empresaId: 3 });
-    expect(repositorio.buscarUsuarioVigente).toHaveBeenCalledWith(7);
+    expect(repositorio.buscarUsuarioVigente).toHaveBeenCalledWith(7, 3);
   });
 
   it('acepta un token antiguo sin empresa como de la empresa inicial', async function () {

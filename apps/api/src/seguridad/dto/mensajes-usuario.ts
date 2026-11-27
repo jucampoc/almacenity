@@ -21,6 +21,7 @@ export const MENSAJES_USUARIO = {
   contrasenaNuevaLongitud: 'La contraseña nueva debe tener entre 8 y 72 caracteres',
   rolObligatorio: 'El rol es obligatorio',
   rolValido: `El rol debe ser uno de: ${ROLES.join(', ')}`,
+  rolIdEntero: 'rolId debe ser un número entero positivo',
   direccionObligatoria: 'La dirección es obligatoria para un cliente',
   direccionTexto: 'La dirección debe ser un texto',
   direccionLongitud: 'La dirección no puede tener más de 200 caracteres',

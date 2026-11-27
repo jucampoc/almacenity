@@ -10,6 +10,7 @@ import {
   type UsuarioSesion,
 } from '@almacenity/tipos';
 import { Permiso } from './../src/comun/decoradores/permiso.decorator';
+import { CLASE_POR_ROL } from './../prisma/roles-predeterminados';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 
@@ -83,6 +84,14 @@ function manipularFirma(token: string): string {
   return partes.join('.');
 }
 
+const NOMBRE_ROL: Record<string, string> = {
+  dueno: 'Dueño',
+  encargada: 'Encargada',
+  empacador: 'Empacador',
+  distribuidor: 'Distribuidor',
+  cliente: 'Cliente',
+};
+
 describe('Acceso por rol (e2e)', function () {
   let app: NestExpressApplication;
   const tokens = {} as Record<RolSemilla, string>;
@@ -147,6 +156,12 @@ describe('Acceso por rol (e2e)', function () {
         permisos: [...PERMISOS_POR_ROL[rol]],
         telefono: TELEFONOS[rol],
         correo: null,
+        clase: CLASE_POR_ROL[rol],
+        rolAsignado: {
+          id: expect.any(Number) as number,
+          nombre: NOMBRE_ROL[rol],
+          clase: CLASE_POR_ROL[rol],
+        },
       });
       expect((respuesta.body as PerfilUsuario).rol).toBe(rol);
       expect(respuesta.text).not.toContain('contrasena');

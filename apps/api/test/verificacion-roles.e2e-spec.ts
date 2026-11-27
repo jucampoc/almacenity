@@ -15,7 +15,7 @@ import {
   type ResultadoVerificacion,
 } from './../prisma/verificacion-roles';
 import { limpiarEmpresaB, sembrarEmpresaB } from './aislamiento/semilla-empresa-b';
-import { clientePropietario } from './propietario';
+import { clientePropietario, poolPropietario } from './propietario';
 
 const PREFIJO_TELEFONO = '3990052';
 const NOMBRE_PRUEBA = 'Verificación roles e2e';
@@ -74,9 +74,11 @@ describe('Verificación previa de la migración de roles (e2e)', function () {
       },
     });
     for (const [permiso, tipo] of ajustes) {
-      await prisma.usuarioPermiso.create({
-        data: { empresaId, usuarioId: usuario.id, permiso, tipo, asignadoPorId: usuario.id },
-      });
+      await poolPropietario().query(
+        `INSERT INTO "usuario_permisos" ("empresa_id", "usuario_id", "permiso", "tipo", "asignado_por", "actualizado_en")
+         VALUES ($1, $2, $3, $4, $2, now())`,
+        [empresaId, usuario.id, permiso, tipo],
+      );
     }
     casos[nombreCaso] = { id: usuario.id, telefono };
   }

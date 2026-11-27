@@ -635,6 +635,93 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
    - que hay cinco roles predeterminados por empresa;
    - que los roles derivados son los que anunció la verificación.
 
+### 5.9 API de roles y corte de la autorización (fase 25, implementada)
+
+- **Migración `20261208120000_roles_corte`.**
+  - Primero repite, sin cambiar nada, la verificación de bloqueos con el rol antiguo y los ajustes vigentes. Se detiene con `23514 migracion_roles_requiere_resolucion` ante:
+    - un cliente con ajustes;
+    - un dueño o un cliente cuyos permisos efectivos ya no coinciden con su rol protegido (`rol_protegido_distinto`);
+    - un empleado con un permiso de ámbito `dueno`.
+  - Después vuelve a calcular los permisos efectivos de cada usuario y los compara con los de su rol actual. Así cubre los ajustes hechos entre las fases 24 y 25, y también los usuarios que salieron de un rol derivado.
+  - Cada empleado que no coincide pasa al rol de su empresa con su mismo rol base y exactamente el mismo conjunto de permisos (primero el predeterminado y después el de menor id). Si no hay ninguno, se crea un rol derivado «<Rol> (personalizado N)», con N siguiente al mayor de la empresa, y su historial queda con `por_plataforma`.
+  - Al final retira el trigger `usuarios_clase_desde_rol` y su función.
+  - El archivo se ejecuta como un solo lote, que Postgres aplica en una sola transacción implícita. Además, la verificación va antes de cualquier cambio.
+- **Autorización.**
+  - El guard y la sesión leen los permisos de `rol_permisos` del rol del usuario, dentro de la empresa del token:
+    - `PrismaService.enEmpresaDeSesion(empresaId, op)` abre una transacción con `app.empresa_id` fijado, porque `roles` y `rol_permisos` tienen RLS;
+    - la consulta filtra el usuario y el rol por esa misma empresa.
+  - `calcularPermisosDeRol(clase, permisos)`:
+    - en la clase `desarrollador` devuelve todos los permisos;
+    - en las demás, solo los asignables a su clase;
+    - al Dueño le agrega siempre `usuarios.gestionar` y `roles.administrar`;
+    - descarta los códigos desconocidos o reservados aunque estén guardados.
+  - Los permisos no van en el token, así que un cambio de rol o de permisos aplica en la siguiente petición autenticada.
+  - Push, la custodia de excepciones y los candidatos a repartidor también calculan los permisos desde el rol.
+  - El perfil y las respuestas de usuarios agregan `clase` y `rolAsignado: { id, nombre, clase }`.
+- **Rutas de roles** (`@Permiso('roles.administrar')`; crear, editar y eliminar exigen además la clase `dueno`, con 403 «Solo el dueño de la empresa puede administrar roles y usuarios»):
+  - `GET /api/seguridad/roles` y `GET /api/seguridad/roles/:id`: los permisos de cada rol, los usuarios activos e inactivos y la versión (`actualizado_en`).
+  - `POST /api/seguridad/roles` (`{ nombre, permisos }`): siempre clase `empleado`.
+  - `PATCH /api/seguridad/roles/:id` (`{ nombre?, permisos?, versionEsperada }`): 409 con la versión actual si cambió; una edición idéntica responde 200 sin historial.
+  - `DELETE /api/seguridad/roles/:id`: 204. Responde 409 si el rol es protegido o tiene usuarios asignados, activos o inactivos.
+  - Validaciones de nombres y permisos:
+    - los nombres se normalizan, miden de 1 a 40 caracteres y son únicos sin distinguir mayúsculas (409), bajo un bloqueo asesor por empresa;
+    - los permisos se validan con el catálogo y `permisoAsignableAClase` (400 con los códigos rechazados);
+    - el Dueño conserva `usuarios.gestionar` y `roles.administrar`;
+    - el Cliente no acepta `permisos`;
+    - `clase` nunca se acepta.
+  - Cada cambio queda en `roles_historial` con su autor.
+  - Un rol de otra empresa responde 404.
+- **Usuarios.**
+  - `POST` y `PATCH /api/seguridad/usuarios` aceptan `rolId`, o el `rol` antiguo, que asigna el rol predeterminado de ese origen mientras la web no cambie (fase 26). No aceptan los dos a la vez.
+  - Solo la clase `dueno` crea usuarios y asigna roles.
+  - Un rol de otra empresa, o uno borrado mientras se asigna, responde 400 «El rol no existe».
+  - La clase se toma del rol y se conservan las reglas:
+    - un cliente no pasa a empleado ni al revés;
+    - nadie se quita la clase `dueno`;
+    - debe quedar al menos un dueño activo.
+  - La columna `rol` se sigue escribiendo como dato heredado hasta la fase 27: el origen del rol, o el anterior del usuario si es un rol nuevo sin origen. No interviene en la autorización.
+  - El registro público asigna el rol Cliente de la empresa.
+- **Desarrollador.** La API de la empresa no lo crea, no le asigna ni le quita esa clase (403) y no lo deja crear usuarios. Conserva todos los permisos, la lectura de roles, permisos e historial, y la edición de otros datos de usuarios.
+- **Rutas retiradas.**
+  - Se retiran `PUT /api/seguridad/usuarios/:id/permisos/:codigo` y `POST /api/seguridad/usuarios/:id/permisos/restablecer`.
+  - `GET …/permisos` devuelve los permisos del rol, con `ajustes: []`.
+  - `GET …/permisos/historial` sigue como registro de solo lectura.
+  - Las tres rutas que quedan aceptan `permisos.administrar` o `roles.administrar`.
+  - Las tablas `usuario_permisos` y `usuario_permisos_historial` se conservan hasta la fase 27.
+- **Pruebas.**
+  - `aislamiento-roles` (10) cubre las cinco rutas de roles con A y B:
+    - listar, ver, editar y borrar roles de B responde 404;
+    - crear con `empresaId` en el cuerpo responde 400;
+    - asignar el rol de B a un usuario de A, al crearlo o al editarlo, responde 400;
+    - la huella de B no cambia.
+  - `roles-administracion` (23) comprueba:
+    - los predeterminados;
+    - los ámbitos, con `reportes.ver`, `auditoria.ver` y `costos.ver` aceptados en empleados;
+    - los nombres repetidos y la versión;
+    - las reglas del Dueño y del Cliente, y la eliminación impedida con usuarios activos o inactivos;
+    - que solo el dueño administra;
+    - que el desarrollador no se crea ni se asigna;
+    - la aplicación inmediata al editar el rol o cambiar el rol de un usuario con el mismo token;
+    - que un permiso reservado escrito a mano no se acepta.
+  - `migracion-roles-corte` (5) cubre:
+    - la nueva derivación con reutilización de roles existentes;
+    - el regreso al predeterminado y el cambio de rol entre fases;
+    - la conservación exacta de permisos efectivos;
+    - el retiro del trigger;
+    - los tres bloqueos sin cambios.
+  - Se actualizaron:
+    - `aislamiento-seguridad`, `permisos`, `acceso-por-rol`, `registro`, `bloqueos-empresa`, `aislamiento-usuarios-relacion`, `roles-empresa` y `migracion-roles-por-empresa`, sin las rutas retiradas;
+    - las specs unitarias de seguridad, permisos, push, excepciones, guards y tiempo real.
+  - Las pruebas que siembran usuarios con Prisma usan un adaptador del cliente propietario (`test/propietario.ts`):
+    - asigna la clase y el rol predeterminado a partir del rol, como hacía el trigger retirado;
+    - convierte los ajustes de los fixtures en un rol de prueba «Prueba usuario N» con esos permisos efectivos;
+    - en un dueño de prueba, ese rol es de empleado y conserva solo los permisos de negocio;
+    - en un cliente, falla, porque el rol Cliente tiene permisos fijos.
+- **Límites.**
+  - La pantalla web de ajustes individuales llama a rutas retiradas y queda sin función hasta la fase 26. La creación y edición de usuarios en la web sigue funcionando con el `rol` antiguo.
+  - Cada petición autenticada abre una transacción corta para leer los permisos con RLS.
+  - Antes de desplegar en una base persistente: respaldar, verificar una copia con `npm run roles:verificar` (sección 5.6), resolver los bloqueos y ejecutar `npm run db:deploy`. Si la migración se detiene, no deja cambios: resolver los casos, ejecutar `npx prisma migrate resolve --rolled-back 20261208120000_roles_corte` desde `apps/api` y volver a desplegar.
+
 ## 6. Resolución de la empresa
 
 ### 6.1 Rutas públicas
@@ -1398,7 +1485,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 21 | Exportación y cierre de datos al cancelar | 15, D7 | `feat(platform): export and close company data` |
 | 23 | (Sección 5.5) Ámbito de cada permiso del catálogo (`plataforma`, `dueno`, `cliente`, `negocio`), junto a `exclusivoDe` hasta la fase 25, y permiso nuevo `roles.administrar` (sección 5.7); verificación previa de la migración, de solo lectura y ejecutable sobre una copia de la base (sección 5.6); sin cambio de comportamiento. Implementada | 9e, D12–D15 | `refactor(auth): classify permissions by scope` |
 | 24 | Tablas `roles`, `rol_permisos` y `roles_historial` con RLS y `FORCE`; `usuarios.clase` y `usuarios.rol_id` con su llave compuesta, su `CHECK` y los triggers de la clase `desarrollador` y de los roles protegidos; roles por defecto en cada empresa, roles derivados de los ajustes (D14) y relleno de los usuarios, detenido si la verificación previa encuentra casos. Implementada (sección 5.8); adelanta el 403 al asignar o retirar la clase `desarrollador` desde la API | 6c, 10, 23 | `feat(db): add company roles` |
-| 25 | API: permisos efectivos desde el rol de la empresa, administración de roles por el dueño con las reglas de Dueño y Cliente (D12, D13) y validación por ámbito con `permisoAsignableAClase` en lugar de `exclusivoDe` (sección 5.7), `rolId` al crear y editar usuarios, `usuarios.gestionar` y `roles.administrar` reservados al dueño (D15), retiro de las rutas de ajustes por usuario (D14), desarrollador fuera de la API de la empresa; suite `aislamiento-roles` y actualización de `aislamiento-seguridad`; antes de cambiar la fuente de los permisos, volver a derivar los roles de los ajustes hechos después de la fase 24, con la misma verificación; retirar el trigger de transición `usuarios_clase_desde_rol` | 24 | `feat(auth): manage roles per company` |
+| 25 | API: permisos efectivos desde el rol de la empresa, administración de roles por el dueño con las reglas de Dueño y Cliente (D12, D13) y validación por ámbito con `permisoAsignableAClase` en lugar de `exclusivoDe` (sección 5.7), `rolId` al crear y editar usuarios, `usuarios.gestionar` y `roles.administrar` reservados al dueño (D15), retiro de las rutas de ajustes por usuario (D14), desarrollador fuera de la API de la empresa; suite `aislamiento-roles` y actualización de `aislamiento-seguridad`; antes de cambiar la fuente de los permisos, volver a derivar los roles de los ajustes hechos después de la fase 24, con la misma verificación; retirar el trigger de transición `usuarios_clase_desde_rol`. Implementada (sección 5.9) | 24 | `feat(auth): manage roles per company` |
 | 26 | Web: administración de roles y selector de rol en usuarios; retiro de la pantalla de ajustes por usuario; secciones por permiso y por clase en vez de `soloRol` | 25 | `feat(web): manage company roles` |
 | 27 | Contracción: retirar `usuarios.rol`, la tabla `usuario_permisos` (D14; `usuario_permisos_historial` se conserva como registro de solo lectura), el campo `exclusivoDe` del catálogo y `rol` del token | 26 | `refactor(db): drop fixed user roles` |
 | 22 | (Evolución futura, no planificada: D1 eligió la opción 1) identidades globales con membresías. Crea una identidad por cada usuario actual y la enlaza | 2b, 9e, 13, D1 | `feat(auth): add global identities with company memberships` |

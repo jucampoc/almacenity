@@ -9,6 +9,9 @@ import { PermisosGuard } from '../comun/guards/permisos.guard';
 import { PermisosController } from './permisos/permisos.controller';
 import { PermisosRepository } from './permisos/permisos.repository';
 import { PermisosService } from './permisos/permisos.service';
+import { RolesController } from './roles/roles.controller';
+import { RolesRepository } from './roles/roles.repository';
+import { RolesService } from './roles/roles.service';
 import { SeguridadController } from './seguridad.controller';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
@@ -28,12 +31,14 @@ import { SeguridadService } from './seguridad.service';
       },
     }),
   ],
-  controllers: [SeguridadController, PermisosController],
+  controllers: [SeguridadController, PermisosController, RolesController],
   providers: [
     SeguridadService,
     SeguridadRepository,
     PermisosService,
     PermisosRepository,
+    RolesService,
+    RolesRepository,
     { provide: APP_GUARD, useClass: GuardLimites },
     { provide: APP_GUARD, useClass: AutenticacionGuard },
     { provide: APP_GUARD, useClass: PermisosGuard },

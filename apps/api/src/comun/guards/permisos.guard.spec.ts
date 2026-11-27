@@ -33,7 +33,15 @@ class ControladorPrueba {
 
 function crearContexto(manejador: () => void, permisos: CodigoPermiso[] | null): ExecutionContext {
   const usuario: UsuarioAutenticado | undefined = permisos
-    ? { sub: 1, nombre: 'Usuario', rol: 'dueno', empresaId: 1, permisos }
+    ? {
+        sub: 1,
+        nombre: 'Usuario',
+        rol: 'dueno',
+        empresaId: 1,
+        clase: 'dueno',
+        rolAsignado: null,
+        permisos,
+      }
     : undefined;
   return {
     getHandler: function () {
