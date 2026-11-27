@@ -349,7 +349,9 @@ async function sembrar() {
   }
 
   const prisma = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: leerVariable('DATABASE_URL') }),
+    adapter: new PrismaPg({
+      connectionString: process.env.DATABASE_URL_MIGRACIONES || leerVariable('DATABASE_URL'),
+    }),
   });
 
   try {

@@ -429,14 +429,22 @@ describe('Permisos (e2e)', function () {
       ).toBe('encargada');
     });
 
-    it('el desarrollador sí puede crear y editar desarrolladores', async function () {
+    it('el desarrollador no crea desarrolladores desde la empresa, pero sí edita a otro desarrollador', async function () {
       const creado = await llamar('post', '/api/seguridad/usuarios', tokenDesarrollador, {
         nombre: 'Segundo desarrollador',
         telefono: `${PREFIJO_TELEFONO}011`,
         contrasena: CONTRASENA_PRUEBA,
         rol: 'desarrollador',
-      }).expect(201);
-      const id = (creado.body as { id: number }).id;
+      }).expect(403);
+      expect((creado.body as { message: string }).message).toBe(
+        'El rol desarrollador se asigna y se retira desde la plataforma, no desde una empresa',
+      );
+      expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}011` } })).toBe(0);
+      const id = await crearUsuarioPrueba(
+        `${PREFIJO_TELEFONO}011`,
+        'desarrollador',
+        'Segundo desarrollador',
+      );
 
       await llamar('patch', `/api/seguridad/usuarios/${id}`, tokenDesarrollador, {
         nombre: 'Segundo desarrollador editado',
@@ -1455,14 +1463,18 @@ describe('Permisos (e2e)', function () {
       ]);
     });
 
-    it('al pasar a desarrollador no queda ningún ajuste', async function () {
+    it('pasar a desarrollador se rechaza y conserva los ajustes', async function () {
       await prepararAjustesDeEncargada();
+      const antes = await ajustesActuales();
+      const historialAntes = await historial();
 
-      await cambiarRol('desarrollador').expect(200);
+      await cambiarRol('desarrollador').expect(403);
 
-      expect(await ajustesActuales()).toEqual([]);
-      expect(await historial()).toHaveLength(6);
-      await prisma.usuario.update({ where: { id: idRotativo }, data: { rol: 'encargada' } });
+      expect(await ajustesActuales()).toEqual(antes);
+      expect(await historial()).toEqual(historialAntes);
+      expect((await prisma.usuario.findUniqueOrThrow({ where: { id: idRotativo } })).rol).toBe(
+        'encargada',
+      );
     });
 
     it.each([
@@ -1665,7 +1677,7 @@ describe('Permisos (e2e)', function () {
       }
     });
 
-    it('dos desarrolladores que se quitan mutuamente no dejan cero desarrolladores activos', async function () {
+    it('dos desarrolladores que se desactivan mutuamente no dejan cero desarrolladores activos', async function () {
       const idSegundo = await crearUsuarioPrueba(
         `${PREFIJO_TELEFONO}080`,
         'desarrollador',
@@ -1693,7 +1705,7 @@ describe('Permisos (e2e)', function () {
 
           const respuestas = await Promise.all([
             patch(idSegundo, { activo: false }, tokenDesarrollador),
-            patch(idDesarrollador, { rol: 'dueno' }, tokenSegundo),
+            patch(idDesarrollador, { activo: false }, tokenSegundo),
           ]);
 
           const estados = respuestas.map(function (respuesta) {
@@ -1718,7 +1730,7 @@ describe('Permisos (e2e)', function () {
             expect(segundo.activo).toBe(false);
             expect(primero).toMatchObject({ rol: 'desarrollador', activo: true });
           } else {
-            expect(primero.rol).toBe('dueno');
+            expect(primero).toMatchObject({ rol: 'desarrollador', activo: false });
             expect(segundo).toMatchObject({ rol: 'desarrollador', activo: true });
           }
         }

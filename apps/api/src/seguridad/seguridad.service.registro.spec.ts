@@ -37,6 +37,8 @@ function crearUsuario(cambios: Partial<Usuario>): Usuario {
     correo: null,
     contrasenaHash: 'hash',
     rol: 'cliente',
+    clase: 'cliente',
+    rolId: 5,
     activo: true,
     creadoEn: new Date('2026-10-12T12:00:00.000Z'),
     actualizadoEn: new Date('2026-10-12T12:00:00.000Z'),

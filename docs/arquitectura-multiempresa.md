@@ -554,6 +554,87 @@ Con esto la fase 23 queda completa. Todo vive en `packages/tipos/src/permisos.ts
 3. Confirmar que `baseDeDatos` es la copia y revisar `estado`. Si dice «requiere resolución», resolver cada bloqueo en la base real con el dueño, rehacer la copia y repetir hasta obtener código 0.
 4. Borrar la copia (`dropdb almacenity_verificacion_roles`), porque contiene datos personales.
 
+### 5.8 Esquema y migración de roles (fase 24, implementada)
+
+Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo en lo que se indica: la autorización sigue saliendo de `usuarios.rol` y de los ajustes individuales hasta la fase 25.
+
+- **Esquema.**
+  - Enums nuevos: `clase_usuario` [desarrollador | dueno | empleado | cliente] y `accion_rol` [creado | renombrado | permiso_agregado | permiso_quitado | eliminado].
+  - `roles`: `empresa_id`, `nombre`, `clase`, `protegido`, `predeterminado`, `rol_origen`. Restricciones:
+    - únicos `(empresa_id, id)`, `(empresa_id, id, clase)` y `(empresa_id, lower(nombre))`;
+    - un solo rol de clase `dueno` y uno de clase `cliente` por empresa;
+    - un solo rol predeterminado por `rol_origen`;
+    - `CHECK` de que la clase no es `desarrollador`, de que `protegido` equivale a ser Dueño o Cliente, del origen y del nombre no vacío.
+  - `rol_permisos`: `empresa_id`, `rol_id`, `permiso`, `asignado_por`. Único `(rol_id, permiso)`; llave `(empresa_id, rol_id) → roles(empresa_id, id)` con `ON DELETE CASCADE`.
+  - `roles_historial`: `rol_id` sin llave, para sobrevivir al rol, y `nombre_rol`, `accion`, `permiso`, `realizado_por`, `por_plataforma` y `fecha`. Un `CHECK` exige un autor o `por_plataforma`.
+  - `usuarios.clase` (con `DEFAULT 'empleado'`, solo para que Prisma no la exija al crear) y `usuarios.rol_id`.
+    - Llave `usuarios_rol_id_fkey`: `(empresa_id, rol_id, clase) → roles(empresa_id, id, clase)`, `ON DELETE RESTRICT ON UPDATE RESTRICT`.
+    - `CHECK usuarios_rol_segun_clase_check`: `rol_id` es nulo si y solo si la clase es `desarrollador`.
+  - Las tres tablas tienen RLS con `ENABLE`, `FORCE` y la política `<tabla>_empresa`, igual que las de negocio.
+  - Las llaves de autor (`rol_permisos.asignado_por` y `roles_historial.realizado_por`) quedan simples hacia `usuarios(id)` hasta D6 (fase 16), como las de los permisos individuales.
+- **Funciones y triggers.**
+  - `es_rol_de_plataforma()`: verdadero para el rol de migraciones (BYPASSRLS) o un superusuario, falso para el rol de la API.
+  - `roles_permisos_predeterminados()` y `roles_crear_predeterminados(empresa)`: la plantilla de los cinco roles con los permisos de `PERMISOS_POR_ROL` copiados como datos, y su historial con `por_plataforma`.
+  - `empresas_crear_roles` (`AFTER INSERT ON empresas`): una empresa nueva nace con sus roles predeterminados.
+  - `usuarios_clase_desde_rol` (transición hasta la fase 25): al insertar un usuario o cambiar su `rol`, deriva la clase y le asigna el rol predeterminado de su empresa. Si solo cambian otros datos, conserva su rol, también un rol derivado.
+  - `usuarios_proteger_desarrollador`: el rol de la API no puede crear un usuario de clase `desarrollador` ni poner o quitar esa clase (`42501 usuarios_clase_desarrollador`). Sí puede editar otros datos de un desarrollador, como el nombre o si está activo.
+  - `roles_proteger`: fuera de la plataforma, un rol solo cambia de nombre, y Dueño y Cliente no se borran (`roles_protegido`).
+  - `rol_permisos_validar`: aplica los ámbitos de D12, D13 y D15 también en la base (`rol_permisos_ambito`):
+    - nunca `permisos.administrar`;
+    - `usuarios.gestionar` y `roles.administrar` solo en el Dueño;
+    - `mis_pedidos.*` solo en el Cliente, y el Cliente solo con esos.
+    Además, fuera de la plataforma (`rol_permisos_protegido`, `rol_permisos_inmutable`):
+    - el Cliente no gana ni pierde permisos;
+    - el Dueño no pierde `usuarios.gestionar` ni `roles.administrar`;
+    - las filas no se actualizan, se reemplazan.
+  - `roles_historial_inmutable` reutiliza `historial_pagos_inmutable()`: nadie modifica ni borra el historial.
+- **Datos.**
+  - Cada empresa existente recibe «Dueño», «Encargada», «Empacador», «Distribuidor» y «Cliente».
+  - Cada usuario recibe su clase y el rol predeterminado de su rol actual; los desarrolladores quedan con `rol_id` nulo.
+  - Los empleados cuyos ajustes cambian sus permisos efectivos, incluidos los inactivos, se agrupan por empresa, rol base y conjunto efectivo en roles derivados «<Rol> (personalizado N)», numerados por empresa y rol.
+  - `usuario_permisos` y `usuario_permisos_historial` no cambian (D14: se retiran en la fase 27).
+- **Verificación dentro de la migración.**
+  - Antes de cualquier cambio persistente, la migración crea tablas temporales con el catálogo y los permisos por defecto, calcula los permisos efectivos con la misma regla que `calcularPermisosEfectivos` y busca los bloqueos de la fase 23: un dueño con ajustes efectivos, un cliente con cualquier ajuste o un empleado con un permiso de ámbito `dueno`.
+  - Si hay alguno, se detiene con `23514 migracion_roles_requiere_resolucion`, el número de casos por tipo y hasta 50 pares «empresa N usuario M (tipo)», sin datos personales, y no crea ni modifica nada.
+- **Cambio adelantado en la API.**
+  - Como el trigger impide al rol de la API tocar la clase `desarrollador`, `SeguridadService` responde 403 «El rol desarrollador se asigna y se retira desde la plataforma, no desde una empresa» al crear un desarrollador o al cambiar el rol de un usuario hacia o desde desarrollador. Antes, eso lo podía hacer un desarrollador.
+  - Editar otros datos de un desarrollador sigue igual, y también la regla del último desarrollador activo al desactivarlo.
+  - La semilla se conecta con `DATABASE_URL_MIGRACIONES` cuando existe, porque crea el desarrollador de la semilla.
+- **Pruebas.**
+  - `test/migracion-roles-por-empresa.e2e-spec.ts` (8). Reconstruye el estado anterior dentro de una transacción revertida y comprueba:
+    - que la verificación es lo primero que ejecuta el SQL;
+    - que el catálogo copiado coincide con el del código;
+    - los roles predeterminados con sus permisos en dos empresas;
+    - que cada usuario conserva exactamente sus permisos efectivos, que los roles derivados se agrupan y numeran por empresa, y que los ajustes y su historial no cambian;
+    - que cada tipo de bloqueo detiene la migración sin crear tablas ni cambiar usuarios, igual que la verificación de la fase 23.
+  - `test/roles-empresa.e2e-spec.ts` (14) comprueba, sobre la base migrada:
+    - las llaves hacia roles de otra empresa o de otra clase;
+    - el `CHECK` del desarrollador, los nombres repetidos y el único Dueño y Cliente;
+    - la protección de la clase `desarrollador` frente al rol de la API;
+    - el renombre y el borrado de roles protegidos y de empleado, con usuarios inactivos;
+    - los ámbitos de `rol_permisos`, incluidos `reportes.ver`, `auditoria.ver` y `costos.ver` en empleados;
+    - el historial inmutable;
+    - RLS en las tres tablas, con y sin contexto;
+    - la empresa nueva y el trigger de transición.
+  - Se actualizaron:
+    - las pruebas del desarrollador en `permisos.e2e-spec.ts`, `bloqueos-empresa.e2e-spec.ts` y `seguridad.service.usuarios.spec.ts`;
+    - los inventarios de llaves de `aislamiento-restricciones` y `aislamiento-usuarios-negocio`;
+    - la limpieza de la empresa B.
+- **Límites.**
+  - Entre las fases 24 y 25, la autorización sigue en `usuarios.rol` y en los ajustes. Un ajuste hecho en ese intervalo no actualiza los roles, así que la fase 25 debe volver a derivar los roles antes de cambiar la fuente de los permisos, con la misma verificación previa.
+  - Las reglas de ámbito de la base copian los códigos reservados del catálogo actual. Un permiso reservado nuevo exige una migración que actualice `rol_permisos_validar`.
+
+**Despliegue en una base persistente.**
+
+1. Respaldar la base.
+2. Verificar una copia de la base real con `npm run roles:verificar` (sección 5.6) y resolver con el dueño cada bloqueo hasta obtener código 0.
+3. Ejecutar `npm run db:deploy`.
+4. Si la migración se detiene por bloqueos, no quedó ningún cambio de esta migración. Prisma la marca como fallida, así que hay que resolver los casos, ejecutar `npx prisma migrate resolve --rolled-back 20261207120000_roles_por_empresa` desde `apps/api` y volver a desplegar.
+5. Comprobar:
+   - que cada usuario no desarrollador tiene `rol_id`;
+   - que hay cinco roles predeterminados por empresa;
+   - que los roles derivados son los que anunció la verificación.
+
 ## 6. Resolución de la empresa
 
 ### 6.1 Rutas públicas
@@ -1316,8 +1397,8 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 20 | Tareas programadas: vencimientos, gracia y suspensión | 19, D5 | `feat(billing): schedule subscription lifecycle` |
 | 21 | Exportación y cierre de datos al cancelar | 15, D7 | `feat(platform): export and close company data` |
 | 23 | (Sección 5.5) Ámbito de cada permiso del catálogo (`plataforma`, `dueno`, `cliente`, `negocio`), junto a `exclusivoDe` hasta la fase 25, y permiso nuevo `roles.administrar` (sección 5.7); verificación previa de la migración, de solo lectura y ejecutable sobre una copia de la base (sección 5.6); sin cambio de comportamiento. Implementada | 9e, D12–D15 | `refactor(auth): classify permissions by scope` |
-| 24 | Tablas `roles`, `rol_permisos` y `roles_historial` con RLS y `FORCE`; `usuarios.clase` y `usuarios.rol_id` con su llave compuesta, su `CHECK` y los triggers de la clase `desarrollador` y de los roles protegidos; roles por defecto en cada empresa, roles derivados de los ajustes (D14) y relleno de los usuarios, detenido si la verificación previa encuentra casos | 6c, 10, 23 | `feat(db): add company roles` |
-| 25 | API: permisos efectivos desde el rol de la empresa, administración de roles por el dueño con las reglas de Dueño y Cliente (D12, D13) y validación por ámbito con `permisoAsignableAClase` en lugar de `exclusivoDe` (sección 5.7), `rolId` al crear y editar usuarios, `usuarios.gestionar` y `roles.administrar` reservados al dueño (D15), retiro de las rutas de ajustes por usuario (D14), desarrollador fuera de la API de la empresa; suite `aislamiento-roles` y actualización de `aislamiento-seguridad` | 24 | `feat(auth): manage roles per company` |
+| 24 | Tablas `roles`, `rol_permisos` y `roles_historial` con RLS y `FORCE`; `usuarios.clase` y `usuarios.rol_id` con su llave compuesta, su `CHECK` y los triggers de la clase `desarrollador` y de los roles protegidos; roles por defecto en cada empresa, roles derivados de los ajustes (D14) y relleno de los usuarios, detenido si la verificación previa encuentra casos. Implementada (sección 5.8); adelanta el 403 al asignar o retirar la clase `desarrollador` desde la API | 6c, 10, 23 | `feat(db): add company roles` |
+| 25 | API: permisos efectivos desde el rol de la empresa, administración de roles por el dueño con las reglas de Dueño y Cliente (D12, D13) y validación por ámbito con `permisoAsignableAClase` en lugar de `exclusivoDe` (sección 5.7), `rolId` al crear y editar usuarios, `usuarios.gestionar` y `roles.administrar` reservados al dueño (D15), retiro de las rutas de ajustes por usuario (D14), desarrollador fuera de la API de la empresa; suite `aislamiento-roles` y actualización de `aislamiento-seguridad`; antes de cambiar la fuente de los permisos, volver a derivar los roles de los ajustes hechos después de la fase 24, con la misma verificación; retirar el trigger de transición `usuarios_clase_desde_rol` | 24 | `feat(auth): manage roles per company` |
 | 26 | Web: administración de roles y selector de rol en usuarios; retiro de la pantalla de ajustes por usuario; secciones por permiso y por clase en vez de `soloRol` | 25 | `feat(web): manage company roles` |
 | 27 | Contracción: retirar `usuarios.rol`, la tabla `usuario_permisos` (D14; `usuario_permisos_historial` se conserva como registro de solo lectura), el campo `exclusivoDe` del catálogo y `rol` del token | 26 | `refactor(db): drop fixed user roles` |
 | 22 | (Evolución futura, no planificada: D1 eligió la opción 1) identidades globales con membresías. Crea una identidad por cada usuario actual y la enlaza | 2b, 9e, 13, D1 | `feat(auth): add global identities with company memberships` |

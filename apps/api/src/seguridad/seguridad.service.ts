@@ -38,6 +38,8 @@ const COSTO_HASH = 10;
 export const MENSAJE_SOLO_DESARROLLADOR =
   'Solo un desarrollador puede crear o modificar usuarios desarrolladores';
 export const MENSAJE_ULTIMO_DESARROLLADOR = 'Debe quedar al menos un desarrollador activo';
+export const MENSAJE_DESARROLLADOR_PLATAFORMA =
+  'El rol desarrollador se asigna y se retira desde la plataforma, no desde una empresa';
 
 const MOTIVO_REGISTRO_PUBLICO = 'ruta-publica-hasta-fase-13';
 
@@ -52,6 +54,13 @@ export function empresaDeLaCarga(carga: CargaRecibida): number | null {
     carga.empresaId > 0
     ? carga.empresaId
     : null;
+}
+
+function rechazarClaseDesarrollador(rolActual: Rol | null, rolNuevo: Rol | undefined): void {
+  const cambia = rolNuevo !== undefined && rolNuevo !== rolActual;
+  if (cambia && (rolActual === Rol.desarrollador || rolNuevo === Rol.desarrollador)) {
+    throw new ForbiddenException(MENSAJE_DESARROLLADOR_PLATAFORMA);
+  }
 }
 
 function exigirDesarrolladorSiAplica(actor: CargaToken, ...roles: Rol[]): void {
@@ -73,6 +82,7 @@ function validarActualizacion(
   actor: CargaToken,
 ): void {
   exigirDesarrolladorSiAplica(actor, usuario.rol, ...(solicitud.rol ? [solicitud.rol] : []));
+  rechazarClaseDesarrollador(usuario.rol, solicitud.rol);
   const cambiaRol = solicitud.rol !== undefined && solicitud.rol !== usuario.rol;
   if (usuario.id === actor.sub && solicitud.activo === false) {
     throw new BadRequestException('No puedes desactivar tu propio usuario');
@@ -357,6 +367,7 @@ export class SeguridadService {
 
   async crearUsuario(solicitud: SolicitudCrearUsuario, actor: CargaToken): Promise<UsuarioResumen> {
     exigirDesarrolladorSiAplica(actor, solicitud.rol);
+    rechazarClaseDesarrollador(null, solicitud.rol);
     const correo = solicitud.correo ? normalizarCorreo(solicitud.correo) : null;
     await this.verificarTelefonoDisponible(solicitud.telefono);
     if (correo) {

@@ -20,6 +20,25 @@ enum Rol {
   @@map("rol")
 }
 
+enum ClaseUsuario {
+  desarrollador
+  dueno
+  empleado
+  cliente
+
+  @@map("clase_usuario")
+}
+
+enum AccionRol {
+  creado
+  renombrado
+  permiso_agregado
+  permiso_quitado
+  eliminado
+
+  @@map("accion_rol")
+}
+
 enum TipoPermisoUsuario {
   concedido
   quitado
@@ -166,22 +185,30 @@ model Empresa {
   usuarioPermisos        UsuarioPermiso[]
   historialPermisos      UsuarioPermisoHistorial[]
   suscripcionesPush      SuscripcionPush[]
+  roles                  RolEmpresa[]
+  rolPermisos            RolPermiso[]
+  rolesHistorial         RolHistorial[]
 
   @@map("empresas")
 }
 
 model Usuario {
-  id             Int      @id @default(autoincrement())
-  empresaId      Int      @default(1) @map("empresa_id")
+  id             Int          @id @default(autoincrement())
+  empresaId      Int          @default(1) @map("empresa_id")
   nombre         String
-  telefono       String   @unique
-  correo         String?  @unique
-  contrasenaHash String   @map("contrasena_hash")
+  telefono       String       @unique
+  correo         String?      @unique
+  contrasenaHash String       @map("contrasena_hash")
   rol            Rol
-  activo         Boolean  @default(true)
-  creadoEn       DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn  DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  clase          ClaseUsuario @default(empleado)
+  rolId          Int?         @map("rol_id")
+  activo         Boolean      @default(true)
+  creadoEn       DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
+  rolAsignado                 RolEmpresa?               @relation("RolDelUsuario", fields: [empresaId, rolId, clase], references: [empresaId, id, clase], onDelete: Restrict, onUpdate: Restrict, map: "usuarios_rol_id_fkey")
+  rolPermisosAsignados        RolPermiso[]              @relation("RolPermisosAsignados")
+  rolesHistorialRealizados    RolHistorial[]            @relation("RolesHistorialRealizados")
   cliente                     Cliente?
   precios                     Precio[]
   movimientos                 MovimientoInventario[]
@@ -213,7 +240,69 @@ model Usuario {
 
   @@unique([empresaId, id])
   @@index([empresaId])
+  @@index([empresaId, rolId, clase])
   @@map("usuarios")
+}
+
+model RolEmpresa {
+  id             Int          @id @default(autoincrement())
+  empresaId      Int          @map("empresa_id")
+  nombre         String
+  clase          ClaseUsuario
+  protegido      Boolean      @default(false)
+  predeterminado Boolean      @default(false)
+  rolOrigen      Rol?         @map("rol_origen")
+  creadoEn       DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa  Empresa      @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuarios Usuario[]    @relation("RolDelUsuario")
+  permisos RolPermiso[]
+
+  @@unique([empresaId, id])
+  @@unique([empresaId, id, clase])
+  @@index([empresaId])
+  @@map("roles")
+}
+
+model RolPermiso {
+  id            Int      @id @default(autoincrement())
+  empresaId     Int      @map("empresa_id")
+  rolId         Int      @map("rol_id")
+  permiso       String
+  asignadoPorId Int?     @map("asignado_por")
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  rol         RolEmpresa @relation(fields: [empresaId, rolId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "rol_permisos_rol_id_fkey")
+  asignadoPor Usuario?   @relation("RolPermisosAsignados", fields: [asignadoPorId], references: [id], onDelete: Restrict)
+  empresa     Empresa    @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([rolId, permiso])
+  @@index([empresaId, rolId])
+  @@index([asignadoPorId])
+  @@map("rol_permisos")
+}
+
+model RolHistorial {
+  id             Int       @id @default(autoincrement())
+  empresaId      Int       @map("empresa_id")
+  rolId          Int       @map("rol_id")
+  nombreRol      String    @map("nombre_rol")
+  accion         AccionRol
+  permiso        String?
+  realizadoPorId Int?      @map("realizado_por")
+  porPlataforma  Boolean   @default(false) @map("por_plataforma")
+  fecha          DateTime  @default(now()) @db.Timestamptz(3)
+  creadoEn       DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa      Empresa  @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  realizadoPor Usuario? @relation("RolesHistorialRealizados", fields: [realizadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([empresaId, rolId, fecha])
+  @@index([realizadoPorId])
+  @@map("roles_historial")
 }
 
 model UsuarioPermiso {

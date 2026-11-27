@@ -12,6 +12,7 @@ import { Prisma, type Usuario } from '../generated/prisma/client';
 import { PermisosService } from './permisos/permisos.service';
 import { SeguridadRepository } from './seguridad.repository';
 import {
+  MENSAJE_DESARROLLADOR_PLATAFORMA,
   MENSAJE_SOLO_DESARROLLADOR,
   MENSAJE_ULTIMO_DESARROLLADOR,
   SeguridadService,
@@ -52,6 +53,13 @@ function crearUsuario(id: number, rol: Rol, cambios: Partial<Usuario> = {}): Usu
     correo: null,
     contrasenaHash: 'hash-guardado',
     rol,
+    clase:
+      rol === 'desarrollador'
+        ? 'desarrollador'
+        : rol === 'dueno' || rol === 'cliente'
+          ? rol
+          : 'empleado',
+    rolId: rol === 'desarrollador' ? null : 1,
     activo: true,
     creadoEn: new Date('2026-10-01T12:00:00.000Z'),
     actualizadoEn: new Date('2026-10-01T12:00:00.000Z'),
@@ -467,10 +475,11 @@ describe('SeguridadService (usuarios)', function () {
       expect(repositorio.crearUsuario).not.toHaveBeenCalled();
     });
 
-    it('el desarrollador sí puede crear un desarrollador', async function () {
-      const creado = await servicio.crearUsuario(NUEVO_DESARROLLADOR, DESARROLLADOR_ACTUAL);
-
-      expect(creado.rol).toBe('desarrollador');
+    it('nadie crea un desarrollador desde la empresa, tampoco otro desarrollador', async function () {
+      await expect(
+        servicio.crearUsuario(NUEVO_DESARROLLADOR, DESARROLLADOR_ACTUAL),
+      ).rejects.toThrow(new ForbiddenException(MENSAJE_DESARROLLADOR_PLATAFORMA));
+      expect(repositorio.crearUsuario).not.toHaveBeenCalled();
     });
 
     it('el dueño no puede editar, desactivar ni restablecer la contraseña de un desarrollador', async function () {
@@ -498,15 +507,17 @@ describe('SeguridadService (usuarios)', function () {
       ).rejects.toThrow(ERROR_SOLO_DESARROLLADOR);
     });
 
-    it('el desarrollador puede asignar el rol desarrollador y editar a otro desarrollador', async function () {
+    it('el desarrollador no asigna el rol desarrollador, pero sí edita a otro desarrollador', async function () {
       repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
-      await servicio.actualizarUsuario(3, { rol: 'desarrollador' }, DESARROLLADOR_ACTUAL);
+      await expect(
+        servicio.actualizarUsuario(3, { rol: 'desarrollador' }, DESARROLLADOR_ACTUAL),
+      ).rejects.toThrow(new ForbiddenException(MENSAJE_DESARROLLADOR_PLATAFORMA));
 
       repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(6, 'desarrollador'));
       repositorio.contarDesarrolladoresActivos.mockResolvedValue(2);
       await servicio.actualizarUsuario(6, { activo: false }, DESARROLLADOR_ACTUAL);
 
-      expect(repositorio.actualizarUsuario).toHaveBeenCalledTimes(2);
+      expect(repositorio.actualizarUsuario).toHaveBeenCalledTimes(1);
     });
 
     it('impide desactivar o cambiar el rol del último desarrollador activo', async function () {
@@ -518,17 +529,17 @@ describe('SeguridadService (usuarios)', function () {
       ).rejects.toThrow(new BadRequestException(MENSAJE_ULTIMO_DESARROLLADOR));
       await expect(
         servicio.actualizarUsuario(6, { rol: 'encargada' }, DESARROLLADOR_ACTUAL),
-      ).rejects.toThrow(new BadRequestException(MENSAJE_ULTIMO_DESARROLLADOR));
+      ).rejects.toThrow(new ForbiddenException(MENSAJE_DESARROLLADOR_PLATAFORMA));
       expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
     });
 
-    it('impide que el desarrollador se quite su propio rol', async function () {
+    it('impide que el desarrollador se quite su propio rol: la clase la retira la plataforma', async function () {
       repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(5, 'desarrollador'));
       repositorio.contarDesarrolladoresActivos.mockResolvedValue(3);
 
       await expect(
         servicio.actualizarUsuario(5, { rol: 'dueno' }, DESARROLLADOR_ACTUAL),
-      ).rejects.toThrow(new BadRequestException('No puedes quitarte el rol de desarrollador'));
+      ).rejects.toThrow(new ForbiddenException(MENSAJE_DESARROLLADOR_PLATAFORMA));
     });
 
     it('el último dueño activo sigue protegido también frente al desarrollador', async function () {
@@ -591,17 +602,15 @@ describe('SeguridadService (usuarios)', function () {
       );
     });
 
-    it('al cambiar a desarrollador limpia con el rol nuevo', async function () {
+    it('cambiar a desarrollador se rechaza sin actualizar ni limpiar', async function () {
       prepararCambio('encargada');
 
-      await servicio.actualizarUsuario(3, { rol: 'desarrollador' }, DESARROLLADOR_ACTUAL);
+      await expect(
+        servicio.actualizarUsuario(3, { rol: 'desarrollador' }, DESARROLLADOR_ACTUAL),
+      ).rejects.toThrow(new ForbiddenException(MENSAJE_DESARROLLADOR_PLATAFORMA));
 
-      expect(permisosSimulado.limpiarAjustesPorCambioDeRol).toHaveBeenCalledWith(
-        TX,
-        3,
-        'desarrollador',
-        DESARROLLADOR_ACTUAL.sub,
-      );
+      expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
+      expect(permisosSimulado.limpiarAjustesPorCambioDeRol).not.toHaveBeenCalled();
     });
 
     it('una edición sin rol ni estado bloquea solo la fila y no limpia', async function () {
@@ -706,7 +715,7 @@ describe('SeguridadService (usuarios)', function () {
       repositorio.contarDesarrolladoresActivos.mockResolvedValue(1);
 
       await expect(
-        servicio.actualizarUsuario(3, { rol: 'dueno' }, DESARROLLADOR_ACTUAL),
+        servicio.actualizarUsuario(3, { activo: false }, DESARROLLADOR_ACTUAL),
       ).rejects.toThrow(new BadRequestException(MENSAJE_ULTIMO_DESARROLLADOR));
       expect(repositorio.contarDesarrolladoresActivos).toHaveBeenCalledWith(TX);
       expect(orden).toEqual(['roles', 'bloquear', 'desarrolladores']);

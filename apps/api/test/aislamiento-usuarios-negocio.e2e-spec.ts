@@ -27,6 +27,8 @@ const CODIGO_LLAVE_FORANEA = '23503';
 const LLAVES_DE_AUTOR = [
   'usuario_permisos_asignado_por_fkey',
   'usuario_permisos_historial_realizado_por_fkey',
+  'rol_permisos_asignado_por_fkey',
+  'roles_historial_realizado_por_fkey',
 ];
 const LLAVES_DE_RELACION = [
   'usuario_permisos_usuario_id_fkey',

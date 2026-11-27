@@ -237,7 +237,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
       await conBloqueoTomado('usuarios.roles_activos', 0, async function () {
         pendiente = (
           await quedaEsperando(
-            actualizarUsuario(tokenDesarrolladorB, otroDesarrollador.id, { rol: 'encargada' }),
+            actualizarUsuario(tokenDesarrolladorB, otroDesarrollador.id, { activo: false }),
           )
         ).pendiente;
       });
