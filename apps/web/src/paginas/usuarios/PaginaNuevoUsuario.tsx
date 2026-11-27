@@ -1,29 +1,28 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { Rol, SolicitudCrearUsuario } from '@almacenity/tipos';
+import type { RolEmpresa, SolicitudCrearUsuario } from '@almacenity/tipos';
+import { clavesRoles } from '../../api/roles';
 import { clavesUsuarios, crearUsuario } from '../../api/usuarios';
-import { CampoSelector } from '../../componentes/formulario/CampoSelector';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
   CLASES_BOTON_PRINCIPAL,
   CLASES_BOTON_SECUNDARIO,
 } from '../../componentes/formulario/estilos';
-import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
-import { rolesAsignables } from '../../sesion/rolesAsignables';
-import { useSesion } from '../../sesion/useSesion';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
+import { SelectorRol } from './SelectorRol';
+
+const CLASES_ASIGNABLES = ['dueno', 'empleado', 'cliente'] as const;
 
 export function PaginaNuevoUsuario() {
   const clienteConsultas = useQueryClient();
   const navegar = useNavigate();
-  const sesion = useSesion();
   const [nombre, asignarNombre] = useState('');
   const [telefono, asignarTelefono] = useState('');
   const [correo, asignarCorreo] = useState('');
   const [contrasena, asignarContrasena] = useState('');
-  const [rol, asignarRol] = useState<Rol | ''>('');
+  const [rol, asignarRol] = useState<RolEmpresa | null>(null);
   const [direccion, asignarDireccion] = useState('');
 
   const mutacion = useMutation({
@@ -32,6 +31,7 @@ export function PaginaNuevoUsuario() {
     },
     onSuccess: async function () {
       await clienteConsultas.invalidateQueries({ queryKey: clavesUsuarios.todas });
+      await clienteConsultas.invalidateQueries({ queryKey: clavesRoles.lista });
       const estado: EstadoConAviso = { aviso: 'Usuario creado' };
       navegar('/usuarios', { state: estado });
     },
@@ -44,9 +44,9 @@ export function PaginaNuevoUsuario() {
       nombre,
       telefono,
       contrasena,
-      rol: rol as Rol,
+      rolId: rol?.id,
       correo: correoLimpio || undefined,
-      direccion: rol === 'cliente' ? direccion : undefined,
+      direccion: rol?.clase === 'cliente' ? direccion : undefined,
     });
   }
 
@@ -106,25 +106,13 @@ export function PaginaNuevoUsuario() {
             asignarContrasena(evento.target.value);
           }}
         />
-        <CampoSelector
-          id="rol"
-          etiqueta="Rol"
-          required
-          value={rol}
-          onChange={function (evento) {
-            asignarRol(evento.target.value as Rol | '');
-          }}
-        >
-          <option value="">Selecciona un rol</option>
-          {rolesAsignables(sesion.usuario?.rol).map(function (opcion) {
-            return (
-              <option key={opcion} value={opcion}>
-                {ETIQUETAS_ROL[opcion]}
-              </option>
-            );
-          })}
-        </CampoSelector>
-        {rol === 'cliente' && (
+        <SelectorRol
+          valor={rol?.id ?? null}
+          clases={CLASES_ASIGNABLES}
+          ayuda="Define qué puede hacer. Administra los roles en Usuarios › Roles."
+          alCambiar={asignarRol}
+        />
+        {rol?.clase === 'cliente' && (
           <CampoTexto
             id="direccion"
             etiqueta="Dirección"

@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
-import type { Rol, SolicitudActualizarUsuario, UsuarioResumen } from '@almacenity/tipos';
+import type { SolicitudActualizarUsuario, UsuarioResumen } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
+import { clavesRoles } from '../../api/roles';
 import {
   actualizarUsuario,
   clavesUsuarios,
@@ -11,16 +12,22 @@ import {
 } from '../../api/usuarios';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { MensajeError } from '../../componentes/MensajeError';
-import { CampoSelector } from '../../componentes/formulario/CampoSelector';
 import { ConfirmacionDesactivacion } from '../../componentes/formulario/ConfirmacionDesactivacion';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
-import { rolesAsignables } from '../../sesion/rolesAsignables';
+import { esDueno } from '../../sesion/permisos';
 import { useSesion } from '../../sesion/useSesion';
 import { calcularCambios } from '../../utilidades/cambios';
 import { useDesactivacionConfirmada } from '../../utilidades/useDesactivacionConfirmada';
+import { SelectorRol } from './SelectorRol';
+
+const CLASES_DE_EMPLEADO = ['dueno', 'empleado'] as const;
+
+function nombreDelRol(usuario: UsuarioResumen): string {
+  return usuario.rolAsignado?.nombre ?? ETIQUETAS_ROL[usuario.rol];
+}
 
 interface PropiedadesFormulario {
   usuario: UsuarioResumen;
@@ -30,19 +37,26 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
   const clienteConsultas = useQueryClient();
   const sesion = useSesion();
   const esPropio = sesion.usuario?.id === usuario.id;
-  const esCliente = usuario.rol === 'cliente';
+  const esCliente = usuario.clase === 'cliente';
+  const esDesarrollador = usuario.clase === 'desarrollador';
+  const puedeAsignarRol = esDueno(sesion.usuario) && !esCliente && !esDesarrollador;
   const [base, asignarBase] = useState(usuario);
   const [nombre, asignarNombre] = useState(usuario.nombre);
   const [correo, asignarCorreo] = useState(usuario.correo ?? '');
-  const [rol, asignarRol] = useState<Rol>(usuario.rol);
+  const [rolId, asignarRolId] = useState<number | null>(usuario.rolAsignado?.id ?? null);
   const desactivacion = useDesactivacionConfirmada(usuario.activo);
 
   const cambios: SolicitudActualizarUsuario = calcularCambios(
-    { nombre: base.nombre, correo: base.correo, rol: base.rol, activo: base.activo },
+    {
+      nombre: base.nombre,
+      correo: base.correo,
+      rolId: base.rolAsignado?.id ?? undefined,
+      activo: base.activo,
+    },
     {
       nombre,
       correo: correo.trim() === '' ? null : correo.trim(),
-      rol,
+      rolId: rolId ?? undefined,
       activo: desactivacion.activo,
     },
   );
@@ -52,14 +66,20 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
     mutationFn: function (solicitud: SolicitudActualizarUsuario) {
       return actualizarUsuario(usuario.id, solicitud);
     },
+    onError: async function (error) {
+      if (error instanceof ErrorApi && error.estado === 400) {
+        await clienteConsultas.invalidateQueries({ queryKey: clavesRoles.lista });
+      }
+    },
     onSuccess: async function (actualizado) {
       asignarBase(actualizado);
       asignarNombre(actualizado.nombre);
       asignarCorreo(actualizado.correo ?? '');
-      asignarRol(actualizado.rol);
+      asignarRolId(actualizado.rolAsignado?.id ?? null);
       desactivacion.reiniciar(actualizado.activo);
       clienteConsultas.setQueryData(clavesUsuarios.detalle(usuario.id), actualizado);
       await clienteConsultas.invalidateQueries({ queryKey: clavesUsuarios.todas });
+      await clienteConsultas.invalidateQueries({ queryKey: clavesRoles.lista });
       if (esPropio) {
         await sesion.refrescarSesion();
       }
@@ -109,37 +129,27 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
           asignarCorreo(evento.target.value);
         }}
       />
-      {esCliente ? (
+      {puedeAsignarRol ? (
+        <SelectorRol
+          valor={rolId}
+          clases={CLASES_DE_EMPLEADO}
+          deshabilitado={esPropio}
+          alCambiar={function (rol) {
+            asignarRolId(rol ? rol.id : null);
+          }}
+        />
+      ) : (
         <div className="flex flex-col gap-1">
           <span className={CLASES_ETIQUETA}>Rol</span>
-          <span className="text-texto">{ETIQUETAS_ROL.cliente}</span>
+          <span className="text-texto">{nombreDelRol(base)}</span>
           <span className="text-cuerpo-pequeno text-texto-suave">
-            Un cliente no puede cambiar a un rol de empleado. Si lo necesitas, crea un usuario
-            nuevo.
+            {esCliente
+              ? 'Un cliente no puede cambiar a un rol de empleado. Si lo necesitas, crea un usuario nuevo.'
+              : esDesarrollador
+                ? 'El rol desarrollador se asigna y se retira desde la plataforma.'
+                : 'Solo el dueño de la empresa puede cambiar el rol.'}
           </span>
         </div>
-      ) : (
-        <CampoSelector
-          id="rol"
-          etiqueta="Rol"
-          disabled={esPropio}
-          value={rol}
-          onChange={function (evento) {
-            asignarRol(evento.target.value as Rol);
-          }}
-        >
-          {rolesAsignables(sesion.usuario?.rol, usuario.rol)
-            .filter(function (opcion) {
-              return opcion !== 'cliente';
-            })
-            .map(function (opcion) {
-              return (
-                <option key={opcion} value={opcion}>
-                  {ETIQUETAS_ROL[opcion]}
-                </option>
-              );
-            })}
-        </CampoSelector>
       )}
       <label className="flex items-center gap-2 text-texto">
         <input

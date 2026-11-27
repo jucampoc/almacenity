@@ -5,7 +5,11 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { UsuarioResumen } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { listarUsuarios } from '../../api/usuarios';
+import { crearSesion } from '../../pruebas/sesion';
+import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
 import { PaginaUsuarios } from './PaginaUsuarios';
+
+const SESION_DUENO = crearSesion({ usuario: { id: 1, nombre: 'Dueño', rol: 'dueno' } });
 
 vi.mock('../../api/usuarios', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/usuarios')>();
@@ -39,7 +43,10 @@ const USUARIOS: UsuarioResumen[] = [
   },
 ];
 
-function renderizar(ruta: string | { pathname: string; state: unknown } = '/usuarios') {
+function renderizar(
+  ruta: string | { pathname: string; state: unknown } = '/usuarios',
+  sesion: ValorSesion = SESION_DUENO,
+) {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const enrutador = createMemoryRouter(
     [
@@ -50,12 +57,20 @@ function renderizar(ruta: string | { pathname: string; state: unknown } = '/usua
           return <p>Formulario nuevo</p>;
         },
       },
+      {
+        path: '/usuarios/roles',
+        Component: function () {
+          return <p>Lista de roles</p>;
+        },
+      },
     ],
     { initialEntries: [ruta] },
   );
   render(
     <QueryClientProvider client={clienteConsultas}>
-      <RouterProvider router={enrutador} />
+      <ContextoSesion value={sesion}>
+        <RouterProvider router={enrutador} />
+      </ContextoSesion>
     </QueryClientProvider>,
   );
   return enrutador;
@@ -159,6 +174,35 @@ describe('PaginaUsuarios', function () {
     await userEvent.click(screen.getByRole('link', { name: 'Nuevo usuario' }));
 
     expect(await screen.findByText('Formulario nuevo')).toBeInTheDocument();
+  });
+
+  it('el dueño llega a los roles desde la lista', async function () {
+    renderizar();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Administrar roles' }));
+
+    expect(await screen.findByText('Lista de roles')).toBeInTheDocument();
+  });
+
+  it('quien no es dueño no ve crear usuario ni administrar roles', async function () {
+    renderizar(
+      '/usuarios',
+      crearSesion({ usuario: { id: 9, nombre: 'Desarrollador', rol: 'desarrollador' } }),
+    );
+
+    await screen.findByRole('table');
+    expect(screen.queryByRole('link', { name: 'Nuevo usuario' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Administrar roles' })).not.toBeInTheDocument();
+  });
+
+  it('muestra el nombre del rol asignado, también de un rol creado por el dueño', async function () {
+    listarUsuariosSimulado.mockResolvedValue([
+      { ...USUARIOS[0], rolAsignado: { id: 6, nombre: 'Bodega nocturna', clase: 'empleado' } },
+    ]);
+    renderizar();
+
+    const tabla = await screen.findByRole('table');
+    expect(within(tabla).getByText('Bodega nocturna')).toBeInTheDocument();
   });
 
   it('muestra el aviso recibido una sola vez y lo quita del historial', async function () {

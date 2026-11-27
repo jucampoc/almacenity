@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
-import type { Permiso, Rol } from '@almacenity/tipos';
+import type { ClaseUsuario, Permiso, Rol } from '@almacenity/tipos';
 import { crearSesion } from '../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
 import type { EstadoInicioSesion } from './navegacion';
@@ -12,7 +12,12 @@ function PaginaInicioSesionPrueba() {
   return <p>Inicio de sesión desde {estado?.origen}</p>;
 }
 
-function renderizar(sesion: ValorSesion, permisos?: Permiso[], soloRol?: Rol) {
+function renderizar(
+  sesion: ValorSesion,
+  permisos?: Permiso[],
+  soloRol?: Rol,
+  soloClase?: ClaseUsuario,
+) {
   const enrutador = createMemoryRouter(
     [
       { path: '/iniciar-sesion', Component: PaginaInicioSesionPrueba },
@@ -23,7 +28,7 @@ function renderizar(sesion: ValorSesion, permisos?: Permiso[], soloRol?: Rol) {
         },
       },
       {
-        element: <RutaProtegida permisos={permisos} soloRol={soloRol} />,
+        element: <RutaProtegida permisos={permisos} soloRol={soloRol} soloClase={soloClase} />,
         children: [
           {
             path: '/inventario',
@@ -44,6 +49,25 @@ function renderizar(sesion: ValorSesion, permisos?: Permiso[], soloRol?: Rol) {
 }
 
 describe('RutaProtegida', function () {
+  it('una ruta solo para la clase dueño deja entrar al dueño y manda a /sin-permiso a los demás', async function () {
+    const { unmount } = renderizar(
+      crearSesion({ usuario: { id: 1, nombre: 'Dueño', rol: 'dueno' } }),
+      ['roles.administrar'],
+      undefined,
+      'dueno',
+    );
+    expect(await screen.findByText('Contenido protegido')).toBeInTheDocument();
+    unmount();
+
+    renderizar(
+      crearSesion({ usuario: { id: 5, nombre: 'Desarrollador', rol: 'desarrollador' } }),
+      ['roles.administrar'],
+      undefined,
+      'dueno',
+    );
+    expect(await screen.findByText('Página sin permiso')).toBeInTheDocument();
+  });
+
   it('redirige a /iniciar-sesion sin sesión y guarda la ruta de origen', async function () {
     renderizar(crearSesion());
 

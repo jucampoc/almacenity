@@ -59,6 +59,7 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
       nombre: perfil.nombre,
       rol: perfil.rol,
       permisos: perfil.permisos,
+      clase: perfil.clase,
     });
   }, []);
 

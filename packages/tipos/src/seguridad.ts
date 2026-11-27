@@ -34,6 +34,7 @@ export interface UsuarioSesion {
 
 export interface PerfilUsuario extends UsuarioSesion {
   permisos: string[];
+  clase?: ClaseUsuario;
 }
 
 export interface PerfilPropio extends PerfilUsuario {

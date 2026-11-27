@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { UsuarioResumen } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
+import { listarRoles } from '../../api/roles';
 import { actualizarUsuario, obtenerUsuario, restablecerContrasena } from '../../api/usuarios';
+import { ROLES_PRUEBA } from '../../pruebas/roles';
 import { crearSesion } from '../../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
 import { PaginaEditarUsuario } from './PaginaEditarUsuario';
@@ -19,6 +21,12 @@ vi.mock('../../api/usuarios', async function (importarOriginal) {
   };
 });
 
+vi.mock('../../api/roles', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/roles')>();
+  return { ...original, listarRoles: vi.fn() };
+});
+
+const listarRolesSimulado = vi.mocked(listarRoles);
 const obtenerUsuarioSimulado = vi.mocked(obtenerUsuario);
 const actualizarUsuarioSimulado = vi.mocked(actualizarUsuario);
 const restablecerContrasenaSimulado = vi.mocked(restablecerContrasena);
@@ -72,11 +80,18 @@ describe('PaginaEditarUsuario', function () {
     obtenerUsuarioSimulado.mockReset();
     actualizarUsuarioSimulado.mockReset();
     restablecerContrasenaSimulado.mockReset();
+    listarRolesSimulado.mockReset();
+    listarRolesSimulado.mockResolvedValue(ROLES_PRUEBA);
     obtenerUsuarioSimulado.mockResolvedValue(crearUsuario());
     actualizarUsuarioSimulado.mockImplementation(function (_id, cambios) {
+      const { rolId, ...resto } = cambios;
+      const rol = ROLES_PRUEBA.find(function (opcion) {
+        return opcion.id === rolId;
+      });
       return Promise.resolve(
         crearUsuario({
-          ...cambios,
+          ...resto,
+          ...(rol ? { rolAsignado: { id: rol.id, nombre: rol.nombre, clase: rol.clase } } : {}),
           correo: cambios.correo === undefined ? 'encargada@correo.co' : cambios.correo,
         }),
       );
@@ -90,13 +105,20 @@ describe('PaginaEditarUsuario', function () {
     expect(obtenerUsuarioSimulado).toHaveBeenCalledWith(5);
     expect(screen.getByText('3000000001')).toBeInTheDocument();
     expect(screen.getByLabelText('Correo (opcional)')).toHaveValue('encargada@correo.co');
-    expect(screen.getByLabelText('Rol')).toHaveValue('encargada');
+    expect(await screen.findByRole('option', { name: 'Bodega nocturna' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Rol')).toHaveValue('2');
     expect(screen.getByLabelText('Usuario activo')).toBeChecked();
     expect(botonGuardar()).toBeDisabled();
   });
 
   it('muestra el rol fijo para un cliente', async function () {
-    obtenerUsuarioSimulado.mockResolvedValue(crearUsuario({ rol: 'cliente' }));
+    obtenerUsuarioSimulado.mockResolvedValue(
+      crearUsuario({
+        rol: 'cliente',
+        clase: 'cliente',
+        rolAsignado: { id: 5, nombre: 'Cliente', clase: 'cliente' },
+      }),
+    );
     renderizar(5);
 
     await screen.findByLabelText('Nombre');
@@ -108,40 +130,68 @@ describe('PaginaEditarUsuario', function () {
     ).toBeInTheDocument();
   });
 
-  it('no ofrece Cliente a un empleado', async function () {
+  it('al dueño le ofrece los roles de dueño y de empleado, sin Cliente', async function () {
     renderizar(5);
 
-    const selector = await screen.findByLabelText('Rol');
-    const opciones = within(selector)
+    await screen.findByRole('option', { name: 'Bodega nocturna' });
+    const opciones = within(screen.getByLabelText('Rol'))
       .getAllByRole('option')
       .map(function (opcion) {
         return opcion.textContent;
       });
 
-    expect(opciones).toEqual(['Dueño', 'Encargada', 'Empacador', 'Distribuidor']);
+    expect(opciones).toEqual([
+      'Selecciona un rol',
+      'Dueño',
+      'Encargada',
+      'Empacador',
+      'Distribuidor',
+      'Bodega nocturna',
+    ]);
   });
 
-  it('muestra Desarrollador en un usuario que ya lo es', async function () {
+  it('el rol de un desarrollador es de solo lectura', async function () {
     obtenerUsuarioSimulado.mockResolvedValue(
-      crearUsuario({ id: 7, nombre: 'Desarrollador', rol: 'desarrollador' }),
+      crearUsuario({
+        id: 7,
+        nombre: 'Desarrollador',
+        rol: 'desarrollador',
+        clase: 'desarrollador',
+        rolAsignado: null,
+      }),
     );
     renderizar(7);
-    expect(await screen.findByLabelText('Rol')).toHaveValue('desarrollador');
+
+    await screen.findByLabelText('Nombre');
+    expect(screen.queryByLabelText('Rol')).not.toBeInTheDocument();
+    expect(
+      screen.getByText('El rol desarrollador se asigna y se retira desde la plataforma.'),
+    ).toBeInTheDocument();
   });
 
-  it('el desarrollador puede elegir Desarrollador para un empleado', async function () {
+  it('quien no es dueño ve el rol sin poder cambiarlo', async function () {
     renderizar(
       5,
       crearSesion({ usuario: { id: 2, nombre: 'Desarrollador', rol: 'desarrollador' } }),
     );
-    const selector = await screen.findByLabelText('Rol');
 
-    expect(within(selector).getByRole('option', { name: 'Desarrollador' })).toBeInTheDocument();
+    await screen.findByLabelText('Nombre');
+    expect(screen.queryByLabelText('Rol')).not.toBeInTheDocument();
+    expect(screen.getByText('Encargada')).toBeInTheDocument();
+    expect(
+      screen.getByText('Solo el dueño de la empresa puede cambiar el rol.'),
+    ).toBeInTheDocument();
   });
 
   it('el propio dueño no puede cambiar su rol ni desactivarse', async function () {
     obtenerUsuarioSimulado.mockResolvedValue(
-      crearUsuario({ id: 1, nombre: 'Dueño', rol: 'dueno' }),
+      crearUsuario({
+        id: 1,
+        nombre: 'Dueño',
+        rol: 'dueno',
+        clase: 'dueno',
+        rolAsignado: { id: 1, nombre: 'Dueño', clase: 'dueno' },
+      }),
     );
     renderizar(1);
 
@@ -181,15 +231,35 @@ describe('PaginaEditarUsuario', function () {
 
     await usuario.clear(nombre);
     await usuario.type(nombre, 'Encargada principal');
-    await usuario.selectOptions(screen.getByLabelText('Rol'), 'empacador');
+    await screen.findByRole('option', { name: 'Bodega nocturna' });
+    await usuario.selectOptions(screen.getByLabelText('Rol'), 'Bodega nocturna');
     await usuario.click(botonGuardar());
 
     expect(actualizarUsuarioSimulado).toHaveBeenCalledWith(5, {
       nombre: 'Encargada principal',
-      rol: 'empacador',
+      rolId: 6,
     });
     expect(await screen.findByText('Cambios guardados')).toBeInTheDocument();
     expect(botonGuardar()).toBeDisabled();
+    expect(screen.getByLabelText('Rol')).toHaveValue('6');
+  });
+
+  it('un rol que ya no existe responde 400 y conserva lo editado', async function () {
+    actualizarUsuarioSimulado.mockRejectedValue(new ErrorApi(400, ['El rol no existe']));
+    const usuario = userEvent.setup();
+    renderizar(5);
+    const nombre = await screen.findByLabelText('Nombre');
+    await screen.findByRole('option', { name: 'Bodega nocturna' });
+
+    await usuario.clear(nombre);
+    await usuario.type(nombre, 'Encargada nocturna');
+    await usuario.selectOptions(screen.getByLabelText('Rol'), 'Bodega nocturna');
+    await usuario.click(botonGuardar());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El rol no existe');
+    expect(nombre).toHaveValue('Encargada nocturna');
+    expect(screen.getByLabelText('Rol')).toHaveValue('6');
+    expect(listarRolesSimulado.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
   it('vaciar el correo envía null', async function () {
@@ -205,7 +275,13 @@ describe('PaginaEditarUsuario', function () {
   it('al editar su propio nombre, el dueño refresca la sesión', async function () {
     const refrescarSesion = vi.fn().mockResolvedValue(undefined);
     obtenerUsuarioSimulado.mockResolvedValue(
-      crearUsuario({ id: 1, nombre: 'Dueño', rol: 'dueno' }),
+      crearUsuario({
+        id: 1,
+        nombre: 'Dueño',
+        rol: 'dueno',
+        clase: 'dueno',
+        rolAsignado: { id: 1, nombre: 'Dueño', clase: 'dueno' },
+      }),
     );
     const usuario = userEvent.setup();
     renderizar(1, crearSesion({ usuario: DUENO, refrescarSesion }));

@@ -6,8 +6,15 @@ import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstado } from '../../componentes/EtiquetaEstado';
 import { MensajeError } from '../../componentes/MensajeError';
-import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
+import {
+  CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_SECUNDARIO,
+  CLASES_CONTROL,
+  CLASES_ETIQUETA,
+} from '../../componentes/formulario/estilos';
 import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
+import { esDueno } from '../../sesion/permisos';
+import { useSesion } from '../../sesion/useSesion';
 import { formatearFecha } from '../../utilidades/fechas';
 import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
@@ -23,6 +30,7 @@ export function PaginaUsuarios() {
     useFiltrosUrl();
   const rol = leerRol(parametros.get('rol'));
   const aviso = useAvisoNavegacion();
+  const dueno = esDueno(useSesion().usuario);
 
   const filtro: FiltroUsuarios = {};
   if (busqueda) {
@@ -75,7 +83,7 @@ export function PaginaUsuarios() {
                   </span>
                   <span className="text-cuerpo-pequeno text-texto-suave">{usuario.telefono}</span>
                   <span className="text-cuerpo-pequeno text-texto-suave">
-                    {ETIQUETAS_ROL[usuario.rol]}
+                    {usuario.rolAsignado?.nombre ?? ETIQUETAS_ROL[usuario.rol]}
                   </span>
                 </Link>
               </li>
@@ -107,7 +115,9 @@ export function PaginaUsuarios() {
                   </td>
                   <td className="px-4 py-3 text-texto-suave">{usuario.telefono}</td>
                   <td className="px-4 py-3 text-texto-suave">{usuario.correo ?? '—'}</td>
-                  <td className="px-4 py-3 text-texto-suave">{ETIQUETAS_ROL[usuario.rol]}</td>
+                  <td className="px-4 py-3 text-texto-suave">
+                    {usuario.rolAsignado?.nombre ?? ETIQUETAS_ROL[usuario.rol]}
+                  </td>
                   <td className="px-4 py-3">
                     <EtiquetaEstado activo={usuario.activo} />
                   </td>
@@ -123,14 +133,18 @@ export function PaginaUsuarios() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-titulo font-bold text-texto">Usuarios</h1>
-        <Link
-          to="/usuarios/nuevo"
-          className="rounded-md bg-primario px-4 py-2 text-cuerpo-pequeno font-semibold text-on-primario"
-        >
-          Nuevo usuario
-        </Link>
+        {dueno && (
+          <div className="flex flex-wrap gap-3">
+            <Link to="/usuarios/roles" className={CLASES_BOTON_SECUNDARIO}>
+              Administrar roles
+            </Link>
+            <Link to="/usuarios/nuevo" className={CLASES_BOTON_PRINCIPAL}>
+              Nuevo usuario
+            </Link>
+          </div>
+        )}
       </div>
       {aviso && <AvisoExito mensaje={aviso} />}
       <div className="flex flex-col gap-3 sm:flex-row">

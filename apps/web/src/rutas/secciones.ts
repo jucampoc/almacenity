@@ -17,7 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { createElement, type ComponentType, type ReactElement } from 'react';
-import type { PerfilUsuario, Permiso, Rol } from '@almacenity/tipos';
+import type { ClaseUsuario, PerfilUsuario, Permiso, Rol } from '@almacenity/tipos';
 import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
 import { ContadorPedidos } from '../componentes/pedidos/ContadorPedidos';
 import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
@@ -49,12 +49,15 @@ import { PaginaUbicaciones } from '../paginas/ubicaciones/PaginaUbicaciones';
 import { PaginaEditarUsuario } from '../paginas/usuarios/PaginaEditarUsuario';
 import { PaginaNuevoUsuario } from '../paginas/usuarios/PaginaNuevoUsuario';
 import { PaginaUsuarios } from '../paginas/usuarios/PaginaUsuarios';
+import { PaginaRol } from '../paginas/roles/PaginaRol';
+import { PaginaRoles } from '../paginas/roles/PaginaRoles';
 import { cumpleRequisito, type RequisitoAcceso } from '../sesion/permisos';
 
 export interface PaginaSeccion {
   ruta?: string;
   elemento: ReactElement;
   permisos?: Permiso[];
+  soloClase?: ClaseUsuario;
 }
 
 export interface EntradaSeccion {
@@ -256,7 +259,25 @@ export const SECCIONES: Seccion[] = [
     permisos: ['usuarios.gestionar'],
     paginas: [
       { elemento: createElement(PaginaUsuarios) },
-      { ruta: 'nuevo', elemento: createElement(PaginaNuevoUsuario) },
+      { ruta: 'nuevo', elemento: createElement(PaginaNuevoUsuario), soloClase: 'dueno' },
+      {
+        ruta: 'roles',
+        elemento: createElement(PaginaRoles),
+        permisos: ['roles.administrar'],
+        soloClase: 'dueno',
+      },
+      {
+        ruta: 'roles/nuevo',
+        elemento: createElement(PaginaRol),
+        permisos: ['roles.administrar'],
+        soloClase: 'dueno',
+      },
+      {
+        ruta: 'roles/:id',
+        elemento: createElement(PaginaRol),
+        permisos: ['roles.administrar'],
+        soloClase: 'dueno',
+      },
       { ruta: ':id', elemento: createElement(PaginaEditarUsuario) },
     ],
   },

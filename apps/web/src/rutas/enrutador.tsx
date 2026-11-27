@@ -24,8 +24,11 @@ function rutasDePaginas(seccion: Seccion): RouteObject[] {
     const ruta: RouteObject = pagina.ruta
       ? { path: pagina.ruta, element: pagina.elemento }
       : { index: true, element: pagina.elemento };
-    return pagina.permisos
-      ? { element: <RutaProtegida permisos={pagina.permisos} />, children: [ruta] }
+    return pagina.permisos || pagina.soloClase
+      ? {
+          element: <RutaProtegida permisos={pagina.permisos} soloClase={pagina.soloClase} />,
+          children: [ruta],
+        }
       : ruta;
   });
 }

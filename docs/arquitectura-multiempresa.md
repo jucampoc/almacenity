@@ -722,6 +722,37 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
   - Cada petición autenticada abre una transacción corta para leer los permisos con RLS.
   - Antes de desplegar en una base persistente: respaldar, verificar una copia con `npm run roles:verificar` (sección 5.6), resolver los bloqueos y ejecutar `npm run db:deploy`. Si la migración se detiene, no deja cambios: resolver los casos, ejecutar `npx prisma migrate resolve --rolled-back 20261208120000_roles_corte` desde `apps/api` y volver a desplegar.
 
+### 5.10 Interfaz web de roles (fase 26, implementada)
+
+- **Rutas.** `/usuarios/roles`, `/usuarios/roles/nuevo` y `/usuarios/roles/:id` cuelgan de la sección Usuarios. El design system no define un ícono propio para roles, así que reutilizan el de Usuarios.
+  - Exigen `roles.administrar` y la clase `dueno`. `RequisitoAcceso.soloClase` aplica esa restricción, con la `clase` que el perfil ya devolvía.
+  - `/usuarios/nuevo` también exige la clase `dueno`.
+  - En la lista de usuarios, «Nuevo usuario» y «Administrar roles» solo aparecen para el dueño.
+- **Roles.**
+  - La lista muestra la clase, los permisos, los usuarios activos e inactivos y si el rol está protegido.
+  - El formulario agrupa los permisos por el grupo del catálogo y solo ofrece los asignables a la clase del rol (`permisoAsignableAClase`), con estas reglas:
+    - Empleado: solo permisos de negocio, incluidos `reportes.ver`, `auditoria.ver` y `costos.ver`, con un aviso de los reservados.
+    - Dueño: `usuarios.gestionar` y `roles.administrar` aparecen marcados y bloqueados, y siempre se envían.
+    - Cliente: los tres `mis_pedidos.*` aparecen bloqueados y solo se envía el nombre.
+  - Los permisos se envían en el orden del catálogo.
+  - Eliminar pide confirmación y no se ofrece para Dueño, Cliente ni roles con usuarios asignados, aunque estén inactivos.
+- **Usuarios.** Crear y editar asignan `rolId` con los roles reales de la empresa, agrupados por clase.
+  - Al crear, la dirección se pide cuando el rol es de clase `cliente`.
+  - Al editar solo se ofrecen roles de dueño y de empleado.
+  - El rol de un cliente o de un desarrollador, y el que ve quien no es dueño, aparece de solo lectura.
+  - La lista muestra el nombre del rol asignado.
+- **Errores.** Ninguno descarta lo que se estaba editando.
+  - Un 409 de versión permite guardar sobre la versión nueva o descartar y recargar.
+  - Un 409 de nombre repetido o un 400 muestran el mensaje.
+  - Un 404 al cargar o al guardar explica que el rol no existe en la empresa.
+  - Un 400 «El rol no existe» al asignar vuelve a consultar los roles.
+- **Ajustes individuales.** La web nunca tuvo pantalla ni llamadas a sus rutas, así que no hubo nada que retirar. La consulta de permisos y su historial siguen disponibles en la API.
+- **Pruebas.**
+  - Nuevas: `api/roles.test.ts`, `paginas/roles/PaginaRoles.test.tsx` y `PaginaRol.test.tsx`.
+  - Actualizadas: las pruebas de las tres páginas de usuarios y `RutaProtegida.test.tsx`.
+  - La sesión conserva la `clase` al actualizar el usuario en memoria.
+- **Sin revisión visual.** No se revisaron las pantallas en celular, tableta ni escritorio.
+
 ## 6. Resolución de la empresa
 
 ### 6.1 Rutas públicas
@@ -1486,7 +1517,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 23 | (Sección 5.5) Ámbito de cada permiso del catálogo (`plataforma`, `dueno`, `cliente`, `negocio`), junto a `exclusivoDe` hasta la fase 25, y permiso nuevo `roles.administrar` (sección 5.7); verificación previa de la migración, de solo lectura y ejecutable sobre una copia de la base (sección 5.6); sin cambio de comportamiento. Implementada | 9e, D12–D15 | `refactor(auth): classify permissions by scope` |
 | 24 | Tablas `roles`, `rol_permisos` y `roles_historial` con RLS y `FORCE`; `usuarios.clase` y `usuarios.rol_id` con su llave compuesta, su `CHECK` y los triggers de la clase `desarrollador` y de los roles protegidos; roles por defecto en cada empresa, roles derivados de los ajustes (D14) y relleno de los usuarios, detenido si la verificación previa encuentra casos. Implementada (sección 5.8); adelanta el 403 al asignar o retirar la clase `desarrollador` desde la API | 6c, 10, 23 | `feat(db): add company roles` |
 | 25 | API: permisos efectivos desde el rol de la empresa, administración de roles por el dueño con las reglas de Dueño y Cliente (D12, D13) y validación por ámbito con `permisoAsignableAClase` en lugar de `exclusivoDe` (sección 5.7), `rolId` al crear y editar usuarios, `usuarios.gestionar` y `roles.administrar` reservados al dueño (D15), retiro de las rutas de ajustes por usuario (D14), desarrollador fuera de la API de la empresa; suite `aislamiento-roles` y actualización de `aislamiento-seguridad`; antes de cambiar la fuente de los permisos, volver a derivar los roles de los ajustes hechos después de la fase 24, con la misma verificación; retirar el trigger de transición `usuarios_clase_desde_rol`. Implementada (sección 5.9) | 24 | `feat(auth): manage roles per company` |
-| 26 | Web: administración de roles y selector de rol en usuarios; retiro de la pantalla de ajustes por usuario; secciones por permiso y por clase en vez de `soloRol` | 25 | `feat(web): manage company roles` |
+| 26 | Web: administración de roles y selector de rol en usuarios; retiro de la pantalla de ajustes por usuario; secciones por permiso y por clase en vez de `soloRol`. Implementada (sección 5.10) | 25 | `feat(web): manage company roles` |
 | 27 | Contracción: retirar `usuarios.rol`, la tabla `usuario_permisos` (D14; `usuario_permisos_historial` se conserva como registro de solo lectura), el campo `exclusivoDe` del catálogo y `rol` del token | 26 | `refactor(db): drop fixed user roles` |
 | 22 | (Evolución futura, no planificada: D1 eligió la opción 1) identidades globales con membresías. Crea una identidad por cada usuario actual y la enlaza | 2b, 9e, 13, D1 | `feat(auth): add global identities with company memberships` |
 
