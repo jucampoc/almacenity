@@ -26,9 +26,14 @@ describe('SeguridadController (e2e)', function () {
       .send({ telefono, contrasena })
       .expect(200);
 
-    const cuerpo = respuesta.body as { tokenAcceso: string; usuario: { rol: string } };
+    const cuerpo = respuesta.body as { tokenAcceso: string; usuario: { clase: string } };
     expect(cuerpo.tokenAcceso.split('.')).toHaveLength(3);
-    expect(cuerpo.usuario.rol).toBe('dueno');
+    expect(cuerpo.usuario.clase).toBe('dueno');
+    expect(cuerpo.usuario).not.toHaveProperty('rol');
+    const carga = JSON.parse(
+      Buffer.from(cuerpo.tokenAcceso.split('.')[1], 'base64url').toString(),
+    ) as Record<string, unknown>;
+    expect(carga).not.toHaveProperty('rol');
     expect(respuesta.text).not.toContain('contrasena');
   });
 

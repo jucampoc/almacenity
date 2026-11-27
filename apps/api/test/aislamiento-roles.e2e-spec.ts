@@ -14,7 +14,7 @@ import {
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
-import { clientePropietario } from './propietario';
+import { asignacionDeRol, clientePropietario } from './propietario';
 
 const ARCHIVO_CASOS = 'aislamiento-roles.e2e-spec.ts';
 const PREFIJO_TELEFONO = '3990055';
@@ -98,7 +98,7 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
           nombre: 'Aislamiento roles A',
           telefono: `${PREFIJO_TELEFONO}001`,
           contrasenaHash: 'hash',
-          rol: 'empacador',
+          ...(await asignacionDeRol('empacador')),
         },
       })
     ).id;

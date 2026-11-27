@@ -4,13 +4,12 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import {
-  PERMISOS_POR_ROL,
+  PERMISOS_ROL_PREDETERMINADO,
   type PerfilUsuario,
-  type Rol,
   type UsuarioSesion,
 } from '@almacenity/tipos';
 import { Permiso } from './../src/comun/decoradores/permiso.decorator';
-import { CLASE_POR_ROL } from './../prisma/roles-predeterminados';
+import { CLASE_POR_ROL, type RolDeSemilla } from './../prisma/roles-predeterminados';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 
@@ -40,7 +39,7 @@ interface CasoAcceso {
   esperado: number;
 }
 
-type RolSemilla = Exclude<Rol, 'desarrollador'>;
+type RolSemilla = Exclude<RolDeSemilla, 'desarrollador'>;
 
 const ROLES: RolSemilla[] = ['dueno', 'encargada', 'empacador', 'distribuidor', 'cliente'];
 
@@ -153,7 +152,7 @@ describe('Acceso por rol (e2e)', function () {
 
       expect(respuesta.body).toEqual({
         ...usuarios[rol],
-        permisos: [...PERMISOS_POR_ROL[rol]],
+        permisos: [...PERMISOS_ROL_PREDETERMINADO[rol]],
         telefono: TELEFONOS[rol],
         correo: null,
         clase: CLASE_POR_ROL[rol],
@@ -163,7 +162,8 @@ describe('Acceso por rol (e2e)', function () {
           clase: CLASE_POR_ROL[rol],
         },
       });
-      expect((respuesta.body as PerfilUsuario).rol).toBe(rol);
+      expect((respuesta.body as PerfilUsuario).rolAsignado?.nombre).toBe(NOMBRE_ROL[rol]);
+      expect(respuesta.body).not.toHaveProperty('rol');
       expect(respuesta.text).not.toContain('contrasena');
     },
   );

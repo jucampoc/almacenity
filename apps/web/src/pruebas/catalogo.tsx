@@ -4,8 +4,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import type {
   PaginaCatalogo,
   ProductoCatalogo,
+  PerfilUsuario,
   ProductoCatalogoDetalle,
-  UsuarioSesion,
 } from '@almacenity/tipos';
 import { CLAVE_CARRITO, serializarCarrito } from '../carrito/almacenamiento';
 import type { LineaCarrito } from '../carrito/lineas';
@@ -13,7 +13,7 @@ import { ProveedorCarrito } from '../carrito/ProveedorCarrito';
 import { rutas } from '../rutas/enrutador';
 import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
 import { ProveedorSesion } from '../sesion/ProveedorSesion';
-import { crearSesion } from './sesion';
+import { crearSesion, type UsuarioDePrueba } from './sesion';
 
 export function crearProductoCatalogo(cambios: Partial<ProductoCatalogo> = {}): ProductoCatalogo {
   return {
@@ -114,7 +114,7 @@ export function renderizarConProveedor(ruta: string) {
 }
 
 export function renderizarComo(
-  usuario: UsuarioSesion | null,
+  usuario: UsuarioDePrueba | PerfilUsuario | null,
   ruta: string,
   sesion: Partial<Omit<ValorSesion, 'usuario'>> = {},
 ) {

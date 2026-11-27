@@ -1,7 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { UsuarioSesion } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import {
   clavesInventario,
@@ -14,6 +13,7 @@ import {
 } from '../../api/inventario';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { crearCategoriaDePrueba } from '../../pruebas/inventario';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -35,7 +35,7 @@ const moverSimulado = vi.mocked(moverProductosCategoria);
 const eliminarSimulado = vi.mocked(eliminarCategoria);
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
 const ASEO = crearCategoriaDePrueba(1, 'Aseo', 2);
 const COCINA = crearCategoriaDePrueba(2, 'Cocina', 3, 2);
 const HOGAR = crearCategoriaDePrueba(3, 'Hogar', 0);
@@ -63,7 +63,7 @@ function diferido<T>() {
   return { promesa, resolver };
 }
 
-async function abrir(usuario: UsuarioSesion = ENCARGADA) {
+async function abrir(usuario: UsuarioDePrueba = ENCARGADA) {
   const enrutador = renderizarComo(usuario, '/categorias');
   await screen.findByRole('list', { name: 'Categorías' });
   return enrutador;
@@ -318,7 +318,7 @@ describe('PaginaCategorias', function () {
         {
           id: 1,
           nombre: 'Dueño',
-          rol: 'dueno' as const,
+          rolPredeterminado: 'dueno' as const,
           permisos: ['usuarios.gestionar' as const, 'categorias.gestionar' as const],
         },
       ],
@@ -329,10 +329,13 @@ describe('PaginaCategorias', function () {
     });
 
     it.each([
-      ['dueño', { id: 1, nombre: 'Dueño', rol: 'dueno' as const }],
-      ['empacador', { id: 3, nombre: 'Empacador', rol: 'empacador' as const }],
-      ['distribuidor', { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' as const }],
-      ['cliente', { id: 5, nombre: 'Cliente', rol: 'cliente' as const }],
+      ['dueño', { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' as const }],
+      ['empacador', { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' as const }],
+      [
+        'distribuidor',
+        { id: 4, nombre: 'Distribuidor', rolPredeterminado: 'distribuidor' as const },
+      ],
+      ['cliente', { id: 5, nombre: 'Cliente', rolPredeterminado: 'cliente' as const }],
     ])('el %s no puede entrar', async function (_rol, usuario) {
       const enrutador = renderizarComo(usuario, '/categorias');
 

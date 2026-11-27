@@ -9,17 +9,6 @@ datasource db {
   provider = "postgresql"
 }
 
-enum Rol {
-  desarrollador
-  dueno
-  encargada
-  empacador
-  distribuidor
-  cliente
-
-  @@map("rol")
-}
-
 enum ClaseUsuario {
   desarrollador
   dueno
@@ -37,13 +26,6 @@ enum AccionRol {
   eliminado
 
   @@map("accion_rol")
-}
-
-enum TipoPermisoUsuario {
-  concedido
-  quitado
-
-  @@map("tipo_permiso_usuario")
 }
 
 enum AccionPermisoUsuario {
@@ -182,7 +164,6 @@ model Empresa {
   devoluciones           Devolucion[]
   devolucionFotos        DevolucionFoto[]
   usuarios               Usuario[]
-  usuarioPermisos        UsuarioPermiso[]
   historialPermisos      UsuarioPermisoHistorial[]
   suscripcionesPush      SuscripcionPush[]
   roles                  RolEmpresa[]
@@ -199,7 +180,6 @@ model Usuario {
   telefono       String       @unique
   correo         String?      @unique
   contrasenaHash String       @map("contrasena_hash")
-  rol            Rol
   clase          ClaseUsuario @default(empleado)
   rolId          Int?         @map("rol_id")
   activo         Boolean      @default(true)
@@ -221,8 +201,6 @@ model Usuario {
   cuadresComoDistribuidor     CuadreEfectivo[]          @relation("CuadreDistribuidor")
   cuadresRecibidos            CuadreEfectivo[]          @relation("CuadreRecibidoPor")
   devolucionesResueltas       Devolucion[]
-  permisos                    UsuarioPermiso[]          @relation("PermisosDelUsuario")
-  permisosAsignados           UsuarioPermiso[]          @relation("PermisosAsignados")
   historialPermisos           UsuarioPermisoHistorial[] @relation("HistorialPermisosDelUsuario")
   historialPermisosRealizados UsuarioPermisoHistorial[] @relation("HistorialPermisosRealizados")
   suscripcionesPush           SuscripcionPush[]
@@ -251,7 +229,7 @@ model RolEmpresa {
   clase          ClaseUsuario
   protegido      Boolean      @default(false)
   predeterminado Boolean      @default(false)
-  rolOrigen      Rol?         @map("rol_origen")
+  rolOrigen      String?      @map("rol_origen")
   creadoEn       DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn  DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
@@ -303,27 +281,6 @@ model RolHistorial {
   @@index([empresaId, rolId, fecha])
   @@index([realizadoPorId])
   @@map("roles_historial")
-}
-
-model UsuarioPermiso {
-  id            Int                @id @default(autoincrement())
-  empresaId     Int                @default(1) @map("empresa_id")
-  usuarioId     Int                @map("usuario_id")
-  permiso       String
-  tipo          TipoPermisoUsuario
-  asignadoPorId Int                @map("asignado_por")
-  creadoEn      DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn DateTime           @updatedAt @map("actualizado_en") @db.Timestamptz(3)
-
-  usuario     Usuario @relation("PermisosDelUsuario", fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "usuario_permisos_usuario_id_fkey")
-  asignadoPor Usuario @relation("PermisosAsignados", fields: [asignadoPorId], references: [id], onDelete: Restrict)
-  empresa     Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-
-  @@unique([usuarioId, permiso])
-  @@index([asignadoPorId])
-  @@index([empresaId])
-  @@index([empresaId, usuarioId])
-  @@map("usuario_permisos")
 }
 
 model SuscripcionPush {

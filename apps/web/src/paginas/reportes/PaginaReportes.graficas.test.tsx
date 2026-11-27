@@ -1,9 +1,4 @@
-import type {
-  ReporteProductos,
-  ReporteUtilidad,
-  ReporteVentas,
-  UsuarioSesion,
-} from '@almacenity/tipos';
+import type { ReporteProductos, ReporteUtilidad, ReporteVentas } from '@almacenity/tipos';
 import { focusManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -14,6 +9,7 @@ import {
 } from '../../api/reportes';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/reportes', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/reportes')>();
@@ -30,7 +26,7 @@ const utilidadSimulado = vi.mocked(obtenerReporteUtilidad);
 const productosSimulado = vi.mocked(obtenerReporteProductos);
 const AHORA = new Date('2026-11-18T15:00:00.000Z');
 const RANGO = '?desde=2026-11-01&hasta=2026-11-18';
-const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño', rol: 'dueno' };
+const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' };
 const DIA_BOGOTA = new Intl.DateTimeFormat('es-CO', {
   dateStyle: 'medium',
   timeZone: 'America/Bogota',

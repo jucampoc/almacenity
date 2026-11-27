@@ -35,7 +35,6 @@ function crearUsuario(cambios: Partial<Usuario>): Usuario {
     telefono: '3101234567',
     correo: null,
     contrasenaHash: 'hash',
-    rol: 'cliente',
     clase: 'cliente',
     rolId: 5,
     activo: true,
@@ -113,7 +112,6 @@ describe('SeguridadService.registrarCliente', function () {
       telefono: '3101234567',
       correo: 'ana@correo.com',
       contrasenaHash: expect.any(String) as string,
-      rol: 'cliente',
       clase: 'cliente',
       rolId: 5,
     });
@@ -129,12 +127,11 @@ describe('SeguridadService.registrarCliente', function () {
     expect(jwt.signAsync).toHaveBeenCalledWith({
       sub: 50,
       nombre: 'Cliente nuevo',
-      rol: 'cliente',
       empresaId: 1,
     });
     expect(respuesta).toEqual({
       tokenAcceso: 'token.firmado',
-      usuario: { id: 50, nombre: 'Cliente nuevo', rol: 'cliente' },
+      usuario: { id: 50, nombre: 'Cliente nuevo', clase: 'cliente' },
     });
   });
 
@@ -165,7 +162,7 @@ describe('SeguridadService.registrarCliente', function () {
 
   it('responde 409 con el mensaje exacto si el teléfono ya tiene usuario', async function () {
     repositorio.buscarUsuarioPorTelefonoSinEmpresa.mockResolvedValue(
-      crearUsuario({ rol: 'encargada' }),
+      crearUsuario({ clase: 'empleado', rolId: 2 }),
     );
 
     await expect(servicio.registrarCliente(solicitud)).rejects.toThrow(
@@ -202,8 +199,8 @@ describe('SeguridadService.registrarCliente', function () {
 
     expect(repositorio.crearUsuarioEnTransaccion).toHaveBeenCalledWith(
       TRANSACCION,
-      expect.objectContaining({ rol: 'cliente' }),
+      expect.objectContaining({ clase: 'cliente', rolId: 5 }),
     );
-    expect(respuesta.usuario.rol).toBe('cliente');
+    expect(respuesta.usuario.clase).toBe('cliente');
   });
 });

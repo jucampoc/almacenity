@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { hash } from 'bcryptjs';
-import type { Rol } from '@almacenity/tipos';
 import type { PrismaClient } from './../../src/generated/prisma/client';
 import type { Transaccion } from './../../src/prisma/prisma.service';
 import { siguienteNumero } from './../../src/ventas/numeracion';
-import { asignacionPredeterminada } from './../../prisma/roles-predeterminados';
+import { asignacionPredeterminada, type RolDeSemilla } from './../../prisma/roles-predeterminados';
 import { clientePropietario } from './../propietario';
 
 export const EMPRESA_B = { nombre: 'Empresa de aislamiento B', identificador: 'aislamiento-b' };
@@ -19,7 +18,7 @@ export type RolEmpresaB = (typeof ROLES_B)[number];
 export interface UsuarioEmpresaB {
   id: number;
   telefono: string;
-  rol: Rol;
+  rol: RolDeSemilla;
 }
 
 export interface SemillaEmpresaB {
@@ -127,8 +126,13 @@ export async function limpiarEmpresaB(prisma: PrismaClient): Promise<void> {
     await tx.categoria.deleteMany({ where: { empresaId } });
     await tx.cliente.deleteMany({ where: { empresaId } });
     await tx.suscripcionPush.deleteMany({ where: { empresaId } });
+    await tx.$executeRawUnsafe(
+      'ALTER TABLE "usuario_permisos_historial" DISABLE TRIGGER "usuario_permisos_historial_solo_lectura"',
+    );
     await tx.usuarioPermisoHistorial.deleteMany({ where: { empresaId } });
-    await tx.usuarioPermiso.deleteMany({ where: { empresaId } });
+    await tx.$executeRawUnsafe(
+      'ALTER TABLE "usuario_permisos_historial" ENABLE TRIGGER "usuario_permisos_historial_solo_lectura"',
+    );
     await tx.$executeRawUnsafe(
       'ALTER TABLE "roles_historial" DISABLE TRIGGER "roles_historial_inmutable"',
     );
@@ -161,22 +165,12 @@ export async function sembrarEmpresaB(prisma: PrismaClient): Promise<SemillaEmpr
             telefono,
             correo: `${rol}@aislamiento-b.prueba`,
             contrasenaHash,
-            rol,
             ...(await asignacionPredeterminada(tx, empresaId, rol)),
           },
         });
         usuarios[rol] = { id: usuario.id, telefono, rol };
       }
 
-      await tx.usuarioPermiso.create({
-        data: {
-          empresaId,
-          usuarioId: usuarios.empacador.id,
-          permiso: 'costos.ver',
-          tipo: 'concedido',
-          asignadoPorId: usuarios.dueno.id,
-        },
-      });
       await tx.usuarioPermisoHistorial.create({
         data: {
           empresaId,

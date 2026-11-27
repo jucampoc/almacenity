@@ -24,8 +24,8 @@ function construirConsulta(filtro: FiltroUsuarios): string {
   if (filtro.busqueda) {
     parametros.set('busqueda', filtro.busqueda);
   }
-  if (filtro.rol) {
-    parametros.set('rol', filtro.rol);
+  if (filtro.rolId) {
+    parametros.set('rolId', String(filtro.rolId));
   }
   const texto = parametros.toString();
   return texto ? `?${texto}` : '';

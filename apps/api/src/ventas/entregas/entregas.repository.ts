@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { EstadoPedido, type Prisma, type Rol } from '../../generated/prisma/client';
+import { EstadoPedido, type Prisma } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
@@ -43,7 +43,6 @@ export type FilaDespacho = Prisma.PedidoGetPayload<{ select: typeof SELECCION_DE
 export interface CandidatoRepartidor extends UsuarioConPermisosDelRol {
   id: number;
   nombre: string;
-  rol: Rol;
 }
 
 const ORDEN_ENTREGAS: Prisma.PedidoOrderByWithRelationInput[] = [
@@ -84,7 +83,6 @@ export class EntregasRepository {
       select: {
         id: true,
         nombre: true,
-        rol: true,
         activo: true,
         ...SELECCION_PERMISOS_DEL_ROL,
       },
@@ -172,7 +170,6 @@ export class EntregasRepository {
         select: {
           id: true,
           nombre: true,
-          rol: true,
           ...SELECCION_PERMISOS_DEL_ROL,
         },
         orderBy: [{ nombre: 'asc' }, { id: 'asc' }],

@@ -26,7 +26,7 @@ vi.mock('../../api/ventas', async function (importarOriginal) {
 
 const obtenerSimulado = vi.mocked(obtenerFactura);
 const listarSimulado = vi.mocked(listarFacturas);
-const ENCARGADA = { id: 2, nombre: 'Encargada', rol: 'encargada' as const };
+const ENCARGADA = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' as const };
 
 function crearDetalle(cambios: Partial<DetalleFacturaInterna> = {}): DetalleFacturaInterna {
   return {
@@ -620,7 +620,7 @@ describe('PaginaFactura', function () {
 
     it('sin facturas.ver el detalle termina en /sin-permiso sin consultar', async function () {
       const enrutador = renderizarComo(
-        { id: 3, nombre: 'Empacador', rol: 'empacador' as const },
+        { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' as const },
         '/facturas/8',
       );
 

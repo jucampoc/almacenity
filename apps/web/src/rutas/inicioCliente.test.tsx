@@ -1,6 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { Rol, UsuarioSesion } from '@almacenity/tipos';
 import {
   listarCatalogo,
   listarCategoriasCatalogo,
@@ -20,7 +19,12 @@ import {
   TOALLA_CATALOGO,
 } from '../pruebas/catalogo';
 import { crearPaginaPedidos } from '../pruebas/pedidos';
-import { crearPerfil } from '../pruebas/sesion';
+import {
+  crearPerfil,
+  type UsuarioDePrueba,
+  type RolDePrueba,
+  usuarioSesion,
+} from '../pruebas/sesion';
 
 vi.mock('../api/catalogo', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/catalogo')>();
@@ -48,7 +52,7 @@ vi.mock('../api/ventas', async function (importarOriginal) {
   return { ...original, listarMisPedidos: vi.fn() };
 });
 
-const CLIENTE: UsuarioSesion = { id: 9, nombre: 'Cliente Uno', rol: 'cliente' };
+const CLIENTE: UsuarioDePrueba = { id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' };
 
 function navegacionCliente() {
   return screen.getByRole('navigation', { name: 'Navegación del cliente' });
@@ -93,7 +97,10 @@ describe('inicio y navegación del cliente', function () {
     });
 
     it('al iniciar sesión como cliente sin origen llega al catálogo en /', async function () {
-      vi.mocked(iniciarSesion).mockResolvedValue({ tokenAcceso: 't', usuario: CLIENTE });
+      vi.mocked(iniciarSesion).mockResolvedValue({
+        tokenAcceso: 't',
+        usuario: usuarioSesion(CLIENTE),
+      });
       vi.mocked(obtenerPerfil).mockResolvedValue(crearPerfil(CLIENTE));
       const usuario = userEvent.setup();
       const enrutador = renderizarConProveedor('/iniciar-sesion');
@@ -349,10 +356,24 @@ describe('inicio y navegación del cliente', function () {
   });
 
   describe('demás roles', function () {
-    it.each(['dueno', 'encargada', 'desarrollador', 'empacador', 'distribuidor'] as Rol[])(
+    it('la página de inicio muestra el rol asignado, también uno personalizado', async function () {
+      renderizarComo(
+        {
+          id: 2,
+          nombre: 'Persona',
+          rolPredeterminado: 'empacador',
+          rolAsignado: { id: 6, nombre: 'Bodega nocturna', clase: 'empleado' },
+        },
+        '/',
+      );
+
+      expect(await screen.findByText('Rol: Bodega nocturna')).toBeInTheDocument();
+    });
+
+    it.each(['dueno', 'encargada', 'desarrollador', 'empacador', 'distribuidor'] as RolDePrueba[])(
       'el %s conserva su dashboard y su navegación en /',
       async function (rol) {
-        const enrutador = renderizarComo({ id: 2, nombre: 'Persona', rol }, '/');
+        const enrutador = renderizarComo({ id: 2, nombre: 'Persona', rolPredeterminado: rol }, '/');
 
         expect(await screen.findByRole('heading', { name: 'Hola, Persona' })).toBeInTheDocument();
         expect(enrutador.state.location.pathname).toBe('/');
@@ -369,14 +390,17 @@ describe('inicio y navegación del cliente', function () {
     );
 
     it('el personal no puede abrir el perfil de cliente', async function () {
-      const enrutador = renderizarComo({ id: 2, nombre: 'Persona', rol: 'encargada' }, '/perfil');
+      const enrutador = renderizarComo(
+        { id: 2, nombre: 'Persona', rolPredeterminado: 'encargada' },
+        '/perfil',
+      );
 
       expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
       expect(enrutador.state.location.pathname).toBe('/sin-permiso');
     });
 
     it('en /catalogo el personal conserva "Mi panel" y no ve la navegación del cliente', async function () {
-      renderizarComo({ id: 2, nombre: 'Persona', rol: 'encargada' }, '/catalogo');
+      renderizarComo({ id: 2, nombre: 'Persona', rolPredeterminado: 'encargada' }, '/catalogo');
       await screen.findByRole('heading', { level: 1, name: 'Catálogo' });
 
       expect(screen.getByRole('link', { name: 'Mi panel' })).toHaveAttribute('href', '/');

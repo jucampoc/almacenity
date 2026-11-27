@@ -7,7 +7,6 @@ import type {
   PedidoEntrega,
   RepartidorDespacho,
   TableroDespacho,
-  UsuarioSesion,
 } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import {
@@ -17,6 +16,7 @@ import {
   obtenerTableroEntregas,
 } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -32,7 +32,11 @@ const despachoSimulado = vi.mocked(obtenerDespachoEntregas);
 const tableroSimulado = vi.mocked(obtenerTableroEntregas);
 const asignarSimulado = vi.mocked(asignarEntrega);
 
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada de prueba', rol: 'encargada' };
+const ENCARGADA: UsuarioDePrueba = {
+  id: 2,
+  nombre: 'Encargada de prueba',
+  rolPredeterminado: 'encargada',
+};
 const ANA: RepartidorDespacho = { id: 4, nombre: 'Ana Repartidora' };
 const BETO: RepartidorDespacho = { id: 9, nombre: 'Beto Mensajero' };
 

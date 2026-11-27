@@ -1,8 +1,9 @@
 import 'dotenv/config';
 import pg, { type DatabaseError, type PoolClient } from 'pg';
-import { PERMISOS_POR_ROL, type Rol } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { enTransaccionSqlRevertida, insertar, intentar } from './aislamiento/sql-revertido';
+import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const PREFIJO_TELEFONO = '3990054';
 
@@ -35,7 +36,7 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
   async function rolPredeterminado(
     cliente: PoolClient,
     empresaId: number,
-    rol: Rol,
+    rol: RolDeSemilla,
   ): Promise<RolFila> {
     const { rows } = await cliente.query<RolFila>(
       `SELECT "id", "nombre", "clase"::text AS "clase" FROM "roles"
@@ -60,7 +61,7 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
 
   async function crearUsuario(
     cliente: PoolClient,
-    rol: Rol,
+    rol: RolDeSemilla,
     empresaId = EMPRESA_INICIAL_ID,
     extra: Record<string, unknown> = {},
   ) {
@@ -72,7 +73,6 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
       nombre: `Roles empresa ${secuencia}`,
       telefono: `${PREFIJO_TELEFONO}${String(secuencia).padStart(3, '0')}`,
       contrasena_hash: 'hash',
-      rol,
       clase: asignado ? asignado.clase : 'desarrollador',
       rol_id: asignado ? asignado.id : null,
       ...extra,
@@ -148,7 +148,7 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
             rows.map(function (permiso) {
               return permiso.permiso;
             }),
-          ).toEqual([...PERMISOS_POR_ROL[rol]].sort());
+          ).toEqual([...PERMISOS_ROL_PREDETERMINADO[rol]].sort());
         }
       });
     });
@@ -270,13 +270,13 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
         await comoApp(EMPRESA_INICIAL_ID, async function (cliente) {
           const crear = await fallo(
             cliente,
-            `INSERT INTO "usuarios" ("nombre", "telefono", "contrasena_hash", "rol", "clase", "actualizado_en")
-             VALUES ('Desarrollador desde la api', $1, 'hash', 'desarrollador', 'desarrollador', now())`,
+            `INSERT INTO "usuarios" ("nombre", "telefono", "contrasena_hash", "clase", "actualizado_en")
+             VALUES ('Desarrollador desde la api', $1, 'hash', 'desarrollador', now())`,
             [`${PREFIJO_TELEFONO}900`],
           );
           const ascender = await fallo(
             cliente,
-            `UPDATE "usuarios" SET "rol" = 'desarrollador', "clase" = 'desarrollador', "rol_id" = NULL WHERE "id" = $1`,
+            `UPDATE "usuarios" SET "clase" = 'desarrollador', "rol_id" = NULL WHERE "id" = $1`,
             [encargada.id],
           );
           const degradar = await fallo(
@@ -350,8 +350,8 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
 
     it('un rol de empleado se borra sin usuarios y no se borra con usuarios, aunque estén inactivos', async function () {
       await enTransaccionSqlRevertida(async function (cliente) {
-        const libre = await crearRolEmpleado(cliente, EMPRESA_INICIAL_ID, 'Rol libre');
-        const ocupado = await crearRolEmpleado(cliente, EMPRESA_INICIAL_ID, 'Rol ocupado');
+        const libre = await crearRolEmpleado(cliente, EMPRESA_INICIAL_ID, 'RolDeSemilla libre');
+        const ocupado = await crearRolEmpleado(cliente, EMPRESA_INICIAL_ID, 'RolDeSemilla ocupado');
         const usuario = await crearUsuario(cliente, 'encargada');
         await cliente.query(
           'UPDATE "usuarios" SET "rol_id" = $1, "activo" = false WHERE "id" = $2',
@@ -475,7 +475,7 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
           const insertarAjeno = await fallo(
             cliente,
             `INSERT INTO "roles" ("empresa_id", "nombre", "clase", "actualizado_en")
-             VALUES ($1, 'Rol ajeno', 'empleado', now())`,
+             VALUES ($1, 'RolDeSemilla ajeno', 'empleado', now())`,
             [empresaB],
           );
           const cambiarAjeno = await cliente.query(
@@ -499,30 +499,20 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
     });
   });
 
-  describe('después del corte de la fase 25', function () {
-    it('la base ya no deriva la clase ni el rol desde el rol antiguo', async function () {
-      const propietario = await obtenerPropietario();
-      const encargada = await rolPredeterminado(propietario, EMPRESA_INICIAL_ID, 'encargada');
+  describe('después de la contracción de la fase 27', function () {
+    it('un usuario sin rol de empresa no se puede crear y la base ya no tiene la columna rol', async function () {
       await comoApp(EMPRESA_INICIAL_ID, async function (conexion) {
         const sinRol = await fallo(
           conexion,
-          `INSERT INTO "usuarios" ("nombre", "telefono", "contrasena_hash", "rol", "actualizado_en")
-           VALUES ('Sin rol', $1, 'hash', 'encargada', now())`,
+          `INSERT INTO "usuarios" ("nombre", "telefono", "contrasena_hash", "actualizado_en")
+           VALUES ('Sin rol', $1, 'hash', now())`,
           [`${PREFIJO_TELEFONO}901`],
         );
         expect(sinRol?.constraint).toBe('usuarios_rol_segun_clase_check');
-
-        const { rows } = await conexion.query<{ id: number; rol_id: number }>(
-          `INSERT INTO "usuarios" ("nombre", "telefono", "contrasena_hash", "rol", "clase", "rol_id", "actualizado_en")
-           VALUES ('Con rol', $1, 'hash', 'encargada', 'empleado', $2, now())
-           RETURNING "id", "rol_id"`,
-          [`${PREFIJO_TELEFONO}902`, encargada.id],
+        const { rows: columnas } = await conexion.query(
+          `SELECT 1 FROM information_schema.columns WHERE table_name = 'usuarios' AND column_name = 'rol'`,
         );
-        const { rows: cambiado } = await conexion.query<{ rol_id: number }>(
-          `UPDATE "usuarios" SET "rol" = 'distribuidor' WHERE "id" = $1 RETURNING "rol_id"`,
-          [rows[0].id],
-        );
-        expect(cambiado[0].rol_id).toBe(encargada.id);
+        expect(columnas).toEqual([]);
         const { rows: disparadores } = await conexion.query(
           `SELECT 1 FROM pg_trigger WHERE tgname = 'usuarios_clase_desde_rol'`,
         );

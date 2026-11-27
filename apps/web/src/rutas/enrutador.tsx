@@ -37,7 +37,7 @@ const rutasDeSecciones: RouteObject[] = SECCIONES.filter(function (seccion) {
   return !seccion.publica;
 }).map(function (seccion) {
   return {
-    element: <RutaProtegida permisos={seccion.permisos} soloRol={seccion.soloRol} />,
+    element: <RutaProtegida permisos={seccion.permisos} soloClase={seccion.soloClase} />,
     children: [{ path: seccion.ruta, children: rutasDePaginas(seccion) }],
   };
 });
@@ -64,7 +64,7 @@ export const rutas: RouteObject[] = [
           { path: '/', Component: PaginaInicioSegunRol },
           { path: '/sin-permiso', Component: PaginaSinPermiso },
           {
-            element: <RutaProtegida soloRol="cliente" />,
+            element: <RutaProtegida soloClase="cliente" />,
             children: [{ path: '/perfil', Component: PaginaPerfil }],
           },
           ...rutasDeSecciones,

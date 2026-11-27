@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import { PERMISOS_POR_ROL, type SolicitudCrearProducto } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO, type SolicitudCrearProducto } from '@almacenity/tipos';
 import { Prisma } from '../generated/prisma/client';
 import type { InventarioRepository, ProductoConRelaciones } from './inventario.repository';
 import {
@@ -119,7 +119,11 @@ describe('InventarioService: stock inicial al crear productos', function () {
   });
 
   it('sin variantes registra una entrada con el costo y el usuario, dentro de la transacción', async function () {
-    const resultado = await servicio.crearProducto(SIMPLE, 2, PERMISOS_POR_ROL.encargada);
+    const resultado = await servicio.crearProducto(
+      SIMPLE,
+      2,
+      PERMISOS_ROL_PREDETERMINADO.encargada,
+    );
 
     expect(repositorio.crearProducto).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -151,7 +155,7 @@ describe('InventarioService: stock inicial al crear productos', function () {
       producto([variante(21, 'Rojo'), variante(22, 'Azul'), variante(23, 'Verde')]),
     );
 
-    await servicio.crearProducto(CON_VARIANTES, 2, PERMISOS_POR_ROL.encargada);
+    await servicio.crearProducto(CON_VARIANTES, 2, PERMISOS_ROL_PREDETERMINADO.encargada);
 
     expect(movimientos.aplicarMovimientos).toHaveBeenCalledTimes(1);
     expect(movimientos.aplicarMovimientos.mock.calls[0][1]).toEqual([
@@ -167,7 +171,7 @@ describe('InventarioService: stock inicial al crear productos', function () {
     await servicio.crearProducto(
       { ...SIMPLE, variantes: [{ costo: 1500, stockMinimo: 2, stockInicial }] },
       2,
-      PERMISOS_POR_ROL.dueno,
+      PERMISOS_ROL_PREDETERMINADO.dueno,
     );
 
     expect(movimientos.aplicarMovimientos).not.toHaveBeenCalled();
@@ -176,9 +180,9 @@ describe('InventarioService: stock inicial al crear productos', function () {
   });
 
   it('sin permiso para registrar entradas no crea nada si se pide stock inicial', async function () {
-    await expect(servicio.crearProducto(SIMPLE, 1, PERMISOS_POR_ROL.dueno)).rejects.toThrow(
-      new ForbiddenException(MENSAJE_SIN_PERMISO_STOCK_INICIAL),
-    );
+    await expect(
+      servicio.crearProducto(SIMPLE, 1, PERMISOS_ROL_PREDETERMINADO.dueno),
+    ).rejects.toThrow(new ForbiddenException(MENSAJE_SIN_PERMISO_STOCK_INICIAL));
     expect(repositorio.enTransaccion).not.toHaveBeenCalled();
     expect(repositorio.crearProducto).not.toHaveBeenCalled();
   });
@@ -186,9 +190,9 @@ describe('InventarioService: stock inicial al crear productos', function () {
   it('si una entrada falla, el error sale de la transacción sin confirmarla', async function () {
     movimientos.aplicarMovimientos.mockRejectedValue(new Error('falló la entrada'));
 
-    await expect(servicio.crearProducto(SIMPLE, 2, PERMISOS_POR_ROL.encargada)).rejects.toThrow(
-      'falló la entrada',
-    );
+    await expect(
+      servicio.crearProducto(SIMPLE, 2, PERMISOS_ROL_PREDETERMINADO.encargada),
+    ).rejects.toThrow('falló la entrada');
     expect(orden).toEqual(['inicio', 'producto']);
   });
 });

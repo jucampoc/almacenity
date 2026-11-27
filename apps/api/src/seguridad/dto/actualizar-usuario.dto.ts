@@ -1,7 +1,6 @@
 import {
   IsBoolean,
   IsEmail,
-  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -9,7 +8,7 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
-import { ROLES, type Rol, type SolicitudActualizarUsuario } from '@almacenity/tipos';
+import type { SolicitudActualizarUsuario } from '@almacenity/tipos';
 import { MENSAJES_USUARIO } from './mensajes-usuario';
 
 export class ActualizarUsuarioDto implements SolicitudActualizarUsuario {
@@ -24,10 +23,6 @@ export class ActualizarUsuarioDto implements SolicitudActualizarUsuario {
   @IsString({ message: MENSAJES_USUARIO.correoTexto })
   @IsOptional()
   correo?: string | null;
-
-  @IsIn(ROLES, { message: MENSAJES_USUARIO.rolValido })
-  @IsOptional()
-  rol?: Rol;
 
   @IsPositive({ message: MENSAJES_USUARIO.rolIdEntero })
   @IsInt({ message: MENSAJES_USUARIO.rolIdEntero })

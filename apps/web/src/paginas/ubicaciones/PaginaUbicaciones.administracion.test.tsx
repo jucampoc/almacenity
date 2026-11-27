@@ -2,12 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type {
-  CuartoConCajas,
-  ProductoResumen,
-  UbicacionConConteo,
-  UsuarioSesion,
-} from '@almacenity/tipos';
+import type { CuartoConCajas, ProductoResumen, UbicacionConConteo } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import {
   crearCuarto,
@@ -19,7 +14,7 @@ import {
   renombrarCuarto,
 } from '../../api/inventario';
 import { crearCategoriaDePrueba } from '../../pruebas/inventario';
-import { crearSesion } from '../../pruebas/sesion';
+import { crearSesion, type UsuarioDePrueba } from '../../pruebas/sesion';
 import { ContextoSesion } from '../../sesion/contexto';
 import { PaginaUbicaciones } from './PaginaUbicaciones';
 
@@ -37,10 +32,14 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
   };
 });
 
-const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño', rol: 'dueno' };
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
-const EMPACADOR: UsuarioSesion = { id: 3, nombre: 'Empacador', rol: 'empacador' };
-const DESARROLLADOR: UsuarioSesion = { id: 9, nombre: 'Desarrollador', rol: 'desarrollador' };
+const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' };
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
+const EMPACADOR: UsuarioDePrueba = { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' };
+const DESARROLLADOR: UsuarioDePrueba = {
+  id: 9,
+  nombre: 'Desarrollador',
+  rolPredeterminado: 'desarrollador',
+};
 
 const CUARTOS: CuartoConCajas[] = [
   { id: 1, nombre: 'Cuarto 1', cajas: 2 },
@@ -66,7 +65,7 @@ const PRODUCTO_SIN_UBICACION: ProductoResumen = {
   fotoPrincipal: null,
 };
 
-function renderizar(usuario: UsuarioSesion, ruta = '/ubicaciones?vista=administrar') {
+function renderizar(usuario: UsuarioDePrueba, ruta = '/ubicaciones?vista=administrar') {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const enrutador = createMemoryRouter([{ path: '/ubicaciones', Component: PaginaUbicaciones }], {
     initialEntries: [ruta],
@@ -93,7 +92,7 @@ function seccionCuarto(nombre: string) {
   return screen.getByRole('region', { name: nombre });
 }
 
-async function abrirAdministracion(usuario: UsuarioSesion = ENCARGADA) {
+async function abrirAdministracion(usuario: UsuarioDePrueba = ENCARGADA) {
   renderizar(usuario);
   await screen.findByRole('region', { name: 'Cuarto 1' });
 }

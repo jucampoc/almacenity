@@ -5,7 +5,6 @@ import { PrismaService } from '../../prisma/prisma.service';
 
 const SELECCION_PERMISOS_USUARIO = {
   id: true,
-  rol: true,
   clase: true,
   rolAsignado: {
     select: { id: true, nombre: true, clase: true, permisos: { select: { permiso: true } } },

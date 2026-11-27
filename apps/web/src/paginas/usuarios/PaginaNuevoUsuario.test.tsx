@@ -29,7 +29,7 @@ function ListaPrueba() {
   return <p>Lista con aviso: {estado?.aviso ?? 'ninguno'}</p>;
 }
 
-const DUENO = { id: 1, nombre: 'Dueño', rol: 'dueno' as const };
+const DUENO = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' as const };
 
 function renderizar(sesion: ValorSesion = crearSesion({ usuario: DUENO })) {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -104,7 +104,6 @@ describe('PaginaNuevoUsuario', function () {
       nombre: 'Nueva encargada',
       telefono: '3990003001',
       correo: null,
-      rol: 'encargada',
       clase: 'empleado',
       rolAsignado: { id: 2, nombre: 'Encargada', clase: 'empleado' },
       activo: true,

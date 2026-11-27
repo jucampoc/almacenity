@@ -4,7 +4,6 @@ import type {
   MedioPago,
   Prisma,
   ResultadoExcepcionPago,
-  Rol,
   TipoEventoExcepcionPago,
 } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
@@ -112,7 +111,6 @@ export type EventoExistente = Prisma.ExcepcionPagoEventoGetPayload<{
 
 export interface UsuarioElegible extends UsuarioConPermisosDelRol {
   id: number;
-  rol: Rol;
   activo: boolean;
 }
 
@@ -191,7 +189,6 @@ export class ExcepcionesRepository {
       where: { id, empresaId: empresaExigida() },
       select: {
         id: true,
-        rol: true,
         activo: true,
         ...SELECCION_PERMISOS_DEL_ROL,
       },

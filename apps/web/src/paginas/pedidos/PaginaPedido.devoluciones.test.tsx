@@ -5,15 +5,15 @@ import type {
   DetallePedidoEmpleado,
   EstadoPedido,
   PerfilUsuario,
-  UsuarioSesion,
 } from '@almacenity/tipos';
-import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { listarCatalogo, listarVariantesCarrito } from '../../api/catalogo';
 import { ErrorApi } from '../../api/cliente';
 import { obtenerResumenAlertas } from '../../api/inventario';
 import { obtenerPedido, registrarDevolucion } from '../../api/ventas';
 import { crearPagina, renderizarComo } from '../../pruebas/catalogo';
 import { crearDetalle } from '../../pruebas/pedidos';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -36,16 +36,20 @@ vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 vi.mocked(listarCatalogo).mockResolvedValue(crearPagina([]));
 vi.mocked(listarVariantesCarrito).mockResolvedValue([]);
 
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada de prueba', rol: 'encargada' };
-const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño de prueba', rol: 'dueno' };
-const DISTRIBUIDOR: UsuarioSesion = {
+const ENCARGADA: UsuarioDePrueba = {
+  id: 2,
+  nombre: 'Encargada de prueba',
+  rolPredeterminado: 'encargada',
+};
+const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño de prueba', rolPredeterminado: 'dueno' };
+const DISTRIBUIDOR: UsuarioDePrueba = {
   id: 4,
   nombre: 'Distribuidor de prueba',
-  rol: 'distribuidor',
+  rolPredeterminado: 'distribuidor',
 };
-const DISTRIBUIDOR_CON_PERMISO: PerfilUsuario = {
+const DISTRIBUIDOR_CON_PERMISO: UsuarioDePrueba = {
   ...DISTRIBUIDOR,
-  permisos: [...PERMISOS_POR_ROL.distribuidor, 'devoluciones.gestionar'],
+  permisos: [...PERMISOS_ROL_PREDETERMINADO.distribuidor, 'devoluciones.gestionar'],
 };
 const ESCOBA = 'Escoba plástica';
 const TOALLA = 'Toalla de baño (Azul)';
@@ -102,7 +106,7 @@ function crearDevolucion(cambios: Partial<DetalleDevolucion> = {}): DetalleDevol
   };
 }
 
-async function abrir(usuario: UsuarioSesion | PerfilUsuario = ENCARGADA) {
+async function abrir(usuario: UsuarioDePrueba | PerfilUsuario = ENCARGADA) {
   const enrutador = renderizarComo(usuario, '/pedidos/12');
   await screen.findByRole('heading', { name: 'Pedido #12' });
   return enrutador;

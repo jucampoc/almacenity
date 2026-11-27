@@ -2,12 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type {
-  FiltroProductos,
-  ProductoResumen,
-  UbicacionConConteo,
-  UsuarioSesion,
-} from '@almacenity/tipos';
+import type { FiltroProductos, ProductoResumen, UbicacionConConteo } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import {
   asignarUbicacion,
@@ -17,7 +12,7 @@ import {
 } from '../../api/inventario';
 import { rutas } from '../../rutas/enrutador';
 import { aResumen, CANASTA, ESCOBA, TOALLA } from '../../pruebas/inventario';
-import { crearSesion } from '../../pruebas/sesion';
+import { crearSesion, type UsuarioDePrueba } from '../../pruebas/sesion';
 import { ContextoSesion } from '../../sesion/contexto';
 import { PaginaUbicaciones } from './PaginaUbicaciones';
 
@@ -60,7 +55,9 @@ const TOALLA_UBICADA: ProductoResumen = {
 
 let sinUbicacion: ProductoResumen[];
 
-const SESION_ENCARGADA = crearSesion({ usuario: { id: 2, nombre: 'Encargada', rol: 'encargada' } });
+const SESION_ENCARGADA = crearSesion({
+  usuario: { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' },
+});
 
 function renderizar(ruta = '/ubicaciones') {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -360,7 +357,7 @@ describe('PaginaUbicaciones', function () {
 });
 
 describe('Acceso a Ubicaciones por rol', function () {
-  function entrarComo(usuario: UsuarioSesion) {
+  function entrarComo(usuario: UsuarioDePrueba) {
     const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const enrutador = createMemoryRouter(rutas, { initialEntries: ['/ubicaciones'] });
     render(
@@ -379,9 +376,9 @@ describe('Acceso a Ubicaciones por rol', function () {
   });
 
   it.each([
-    [{ id: 3, nombre: 'Empacador', rol: 'empacador' }],
-    [{ id: 2, nombre: 'Encargada', rol: 'encargada' }],
-  ] as [UsuarioSesion][])('%o entra a la sección', async function (usuario: UsuarioSesion) {
+    [{ id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' }],
+    [{ id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' }],
+  ] as [UsuarioDePrueba][])('%o entra a la sección', async function (usuario: UsuarioDePrueba) {
     const enrutador = entrarComo(usuario);
 
     expect(await screen.findByRole('heading', { name: 'Ubicaciones' })).toBeInTheDocument();
@@ -389,7 +386,11 @@ describe('Acceso a Ubicaciones por rol', function () {
   });
 
   it('el distribuidor termina en /sin-permiso', async function () {
-    const enrutador = entrarComo({ id: 4, nombre: 'Distribuidor', rol: 'distribuidor' });
+    const enrutador = entrarComo({
+      id: 4,
+      nombre: 'Distribuidor',
+      rolPredeterminado: 'distribuidor',
+    });
 
     expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
     expect(enrutador.state.location.pathname).toBe('/sin-permiso');

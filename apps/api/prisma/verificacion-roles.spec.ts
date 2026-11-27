@@ -1,4 +1,4 @@
-import type { AjustePermisoUsuario } from '@almacenity/tipos';
+import type { AjusteAnterior } from './modelo-anterior-roles';
 import {
   clasificar,
   codigoDeSalida,
@@ -15,18 +15,18 @@ const REVISADO = { empresas: 2, usuarios: 10 };
 function usuario(
   usuarioId: number,
   rol: string,
-  ajustes: AjustePermisoUsuario[],
+  ajustes: AjusteAnterior[],
   empresaId = 1,
   activo = true,
 ): UsuarioConAjustes {
   return { empresaId, usuarioId, rol, activo, ajustes };
 }
 
-function concedido(permiso: string): AjustePermisoUsuario {
+function concedido(permiso: string): AjusteAnterior {
   return { permiso, tipo: 'concedido' };
 }
 
-function quitado(permiso: string): AjustePermisoUsuario {
+function quitado(permiso: string): AjusteAnterior {
   return { permiso, tipo: 'quitado' };
 }
 
@@ -57,6 +57,33 @@ describe('clasificar (verificación previa de roles)', function () {
     expect(resultado.estado).toBe(ESTADO_SIN_BLOQUEOS);
     expect(resultado.bloqueos).toEqual([]);
     expect(resultado.revisado).toMatchObject({ usuariosConAjustes: 3, ajustes: 4 });
+  });
+
+  it('bloquea los ajustes sin su acción en el historial, que la fase 27 borraría sin registro', function () {
+    const resultado = clasificar(
+      [
+        {
+          ...usuario(4, 'empacador', [concedido('reportes.ver'), concedido('costos.ver')]),
+          sinHistorial: ['reportes.ver'],
+        },
+      ],
+      REVISADO,
+    );
+
+    expect(resultado.estado).toBe(ESTADO_REQUIERE_RESOLUCION);
+    expect(resultado.bloqueos).toEqual([
+      {
+        tipo: 'ajuste_sin_historial',
+        empresaId: 1,
+        usuarioId: 4,
+        rol: 'empacador',
+        activo: true,
+        ajustes: [concedido('reportes.ver')],
+        diferencia: { agregados: [], quitados: [] },
+        resolucion: RESOLUCION_POR_BLOQUEO.ajuste_sin_historial,
+      },
+    ]);
+    expect(resultado.rolesDerivados).toHaveLength(1);
   });
 
   it('bloquea a un dueño cuyos ajustes cambian sus permisos efectivos', function () {

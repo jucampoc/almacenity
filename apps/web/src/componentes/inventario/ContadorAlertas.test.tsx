@@ -1,10 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type { UsuarioSesion } from '@almacenity/tipos';
 import { listarAlertas, listarCategorias, obtenerResumenAlertas } from '../../api/inventario';
 import { rutas } from '../../rutas/enrutador';
-import { crearSesion } from '../../pruebas/sesion';
+import { crearSesion, type UsuarioDePrueba } from '../../pruebas/sesion';
 import { ContextoSesion } from '../../sesion/contexto';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
@@ -18,9 +17,9 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
 });
 
 const obtenerResumenSimulado = vi.mocked(obtenerResumenAlertas);
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
 
-function renderizar(usuario: UsuarioSesion, ruta = '/') {
+function renderizar(usuario: UsuarioDePrueba, ruta = '/') {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const enrutador = createMemoryRouter(rutas, { initialEntries: [ruta] });
   render(
@@ -86,7 +85,7 @@ describe('Contador de alertas en el menú', function () {
   });
 
   it('no se consulta para un rol que no ve la sección', async function () {
-    renderizar({ id: 3, nombre: 'Empacador', rol: 'empacador' });
+    renderizar({ id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' });
 
     await screen.findByRole('heading', { name: 'Hola, Empacador' });
     expect(screen.queryByRole('link', { name: /^Alertas de stock/ })).not.toBeInTheDocument();

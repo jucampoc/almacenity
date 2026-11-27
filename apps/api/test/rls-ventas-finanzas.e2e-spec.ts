@@ -32,12 +32,7 @@ const TABLAS = [
   'devolucion_fotos',
 ] as const;
 const INMUTABLES = new Set<string>(['excepciones_pago_eventos', 'reembolsos_pago']);
-const TABLAS_SIN_RLS = [
-  'usuarios',
-  'usuario_permisos',
-  'usuario_permisos_historial',
-  'suscripciones_push',
-];
+const TABLAS_SIN_RLS = ['usuarios', 'usuario_permisos_historial', 'suscripciones_push'];
 const EXPRESION =
   "(empresa_id = (NULLIF(current_setting('app.empresa_id'::text, true), ''::text))::integer)";
 

@@ -39,14 +39,17 @@ export function PaginaNuevoUsuario() {
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (!rol) {
+      return;
+    }
     const correoLimpio = correo.trim();
     mutacion.mutate({
       nombre,
       telefono,
       contrasena,
-      rolId: rol?.id,
+      rolId: rol.id,
       correo: correoLimpio || undefined,
-      direccion: rol?.clase === 'cliente' ? direccion : undefined,
+      direccion: rol.clase === 'cliente' ? direccion : undefined,
     });
   }
 

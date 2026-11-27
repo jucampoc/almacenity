@@ -6,22 +6,28 @@ import { hash } from 'bcryptjs';
 import request from 'supertest';
 import {
   PERMISOS,
-  PERMISOS_POR_ROL,
+  PERMISOS_ROL_PREDETERMINADO,
   type CatalogoPermisos,
   type PaginaHistorialPermisos,
   type PedidoCliente,
   type PermisosUsuario,
   type PerfilUsuario,
   type RespuestaInicioSesion,
-  type Rol,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { clavesConCosto } from './detector-claves';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
-import { clientePropietario } from './propietario';
+import {
+  ajustarPermisosDePrueba,
+  asignacionDeRol,
+  borrarHistorialPermisosDePrueba,
+  clientePropietario,
+  quitarAjustesDePrueba,
+} from './propietario';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { PrismaService } from './../src/prisma/prisma.service';
+import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-permisos-1';
@@ -82,12 +88,12 @@ describe('Permisos (e2e)', function () {
     return cuerpo ? peticion.send(cuerpo) : peticion;
   }
 
-  async function crearUsuarioPrueba(telefono: string, rol: Rol, nombre: string) {
+  async function crearUsuarioPrueba(telefono: string, rol: RolDeSemilla, nombre: string) {
     const usuario = await prisma.usuario.create({
       data: {
         nombre,
         telefono,
-        rol,
+        ...(await asignacionDeRol(rol)),
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
@@ -95,11 +101,7 @@ describe('Permisos (e2e)', function () {
   }
 
   function ajustar(usuarioId: number, permiso: string, tipo: 'concedido' | 'quitado') {
-    return prisma.usuarioPermiso.upsert({
-      where: { usuarioId_permiso: { usuarioId, permiso } },
-      update: { tipo, asignadoPorId: idDesarrollador },
-      create: { usuarioId, permiso, tipo, asignadoPorId: idDesarrollador },
-    });
+    return ajustarPermisosDePrueba({ data: { usuarioId, permiso, tipo } });
   }
 
   async function crearPedidoCliente(): Promise<PedidoCliente> {
@@ -125,10 +127,10 @@ describe('Permisos (e2e)', function () {
     const ids = usuarios.map(function (usuario) {
       return usuario.id;
     });
-    await prisma.usuarioPermisoHistorial.deleteMany({
-      where: { OR: [{ usuarioId: { in: ids } }, { realizadoPorId: { in: ids } }] },
+    await borrarHistorialPermisosDePrueba({
+      OR: [{ usuarioId: { in: ids } }, { realizadoPorId: { in: ids } }],
     });
-    await prisma.usuarioPermiso.deleteMany({
+    await quitarAjustesDePrueba({
       where: { OR: [{ usuarioId: { in: ids } }, { asignadoPorId: { in: ids } }] },
     });
     await prisma.cliente.deleteMany({ where: { usuarioId: { in: ids } } });
@@ -190,7 +192,7 @@ describe('Permisos (e2e)', function () {
       where: { id: respaldo.id },
       data: { stockActual: respaldo.stockActual, stockReservado: respaldo.stockReservado },
     });
-    await prisma.usuarioPermiso.deleteMany({
+    await quitarAjustesDePrueba({
       where: { usuarioId: { in: [idDueno, idEmpacadorPrueba] } },
     });
   });
@@ -300,27 +302,28 @@ describe('Permisos (e2e)', function () {
       }).expect(200);
     });
 
-    it('un permiso quitado no le afecta', async function () {
-      await ajustar(idDesarrollador, 'usuarios.gestionar', 'quitado');
-      try {
-        await llamar('get', '/api/seguridad/usuarios', tokenDesarrollador).expect(200);
-      } finally {
-        await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idDesarrollador } });
-      }
+    it('no tiene rol de empresa y aun así conserva todos los permisos', async function () {
+      expect(
+        await prisma.usuario.findUniqueOrThrow({
+          where: { id: idDesarrollador },
+          select: { clase: true, rolId: true },
+        }),
+      ).toEqual({ clase: 'desarrollador', rolId: null });
+      await llamar('get', '/api/seguridad/usuarios', tokenDesarrollador).expect(200);
     });
   });
 
   describe('usuarios desarrolladores', function () {
-    it('el dueño no puede crear un desarrollador', async function () {
+    it('el dueño no puede crear un desarrollador: el rol antiguo ya no se acepta', async function () {
       const respuesta = await llamar('post', '/api/seguridad/usuarios', tokenDueno, {
         nombre: 'Intruso',
         telefono: `${PREFIJO_TELEFONO}010`,
         contrasena: CONTRASENA_PRUEBA,
         rol: 'desarrollador',
-      }).expect(403);
+      }).expect(400);
 
-      expect((respuesta.body as { message: string }).message).toBe(
-        'El rol desarrollador se asigna y se retira desde la plataforma, no desde una empresa',
+      expect((respuesta.body as { message: string[] }).message).toContain(
+        'La propiedad rol no está permitida',
       );
       expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}010` } })).toBe(0);
     });
@@ -343,13 +346,17 @@ describe('Permisos (e2e)', function () {
     });
 
     it('el dueño no puede convertir a un empleado en desarrollador', async function () {
+      const antes = await prisma.usuario.findUniqueOrThrow({ where: { id: idEncargadaPrueba } });
       await llamar('patch', `/api/seguridad/usuarios/${idEncargadaPrueba}`, tokenDueno, {
         rol: 'desarrollador',
-      }).expect(403);
+      }).expect(400);
 
       expect(
-        (await prisma.usuario.findUniqueOrThrow({ where: { id: idEncargadaPrueba } })).rol,
-      ).toBe('encargada');
+        await prisma.usuario.findUniqueOrThrow({
+          where: { id: idEncargadaPrueba },
+          select: { clase: true, rolId: true },
+        }),
+      ).toEqual({ clase: antes.clase, rolId: antes.rolId });
     });
 
     it('el desarrollador no crea desarrolladores desde la empresa, pero sí edita a otro desarrollador', async function () {
@@ -357,7 +364,7 @@ describe('Permisos (e2e)', function () {
         nombre: 'Segundo desarrollador',
         telefono: `${PREFIJO_TELEFONO}011`,
         contrasena: CONTRASENA_PRUEBA,
-        rol: 'desarrollador',
+        rolId: (await asignacionDeRol('empacador')).rolId,
       }).expect(403);
       expect((creado.body as { message: string }).message).toBe(
         'Solo el dueño de la empresa puede administrar roles y usuarios',
@@ -425,7 +432,7 @@ describe('Permisos (e2e)', function () {
       await ajustar(idEmpacadorPrueba, 'costos.ver', 'concedido');
       expect(clavesConCosto(await detalleToalla(tokenEmpacadorPrueba))).not.toEqual([]);
 
-      await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idEmpacadorPrueba } });
+      await quitarAjustesDePrueba({ where: { usuarioId: idEmpacadorPrueba } });
       expect(clavesConCosto(await detalleToalla(tokenEmpacadorPrueba))).toEqual([]);
     });
 
@@ -436,7 +443,7 @@ describe('Permisos (e2e)', function () {
       try {
         expect(clavesConCosto(await detalleToalla(tokenEncargadaPrueba))).toEqual([]);
       } finally {
-        await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idEncargadaPrueba } });
+        await quitarAjustesDePrueba({ where: { usuarioId: idEncargadaPrueba } });
       }
     });
   });
@@ -448,7 +455,7 @@ describe('Permisos (e2e)', function () {
       return `/api/seguridad/usuarios/${id}/permisos`;
     }
 
-    it('el desarrollador recibe el catálogo completo con roles por defecto y exclusivos', async function () {
+    it('el desarrollador recibe el catálogo completo con sus ámbitos, sin exclusividades ni roles fijos', async function () {
       const respuesta = await llamar('get', RUTA_CATALOGO, tokenDesarrollador).expect(200);
       const catalogo = respuesta.body as CatalogoPermisos;
 
@@ -466,17 +473,15 @@ describe('Permisos (e2e)', function () {
         nombre: 'Ver costos',
         grupo: 'Productos',
         ambito: 'negocio',
-        exclusivoDe: null,
-        rolesPorDefecto: ['desarrollador', 'dueno', 'encargada'],
       });
       expect(
         catalogo.find(function (permiso) {
           return permiso.codigo === 'permisos.administrar';
-        })?.exclusivoDe,
-      ).toBe('desarrollador');
+        })?.ambito,
+      ).toBe('plataforma');
     });
 
-    it('el catálogo incluye facturas.anular para el desarrollador, el dueño y la encargada', async function () {
+    it('el catálogo incluye facturas.anular con ámbito de negocio', async function () {
       const respuesta = await llamar('get', RUTA_CATALOGO, tokenDesarrollador).expect(200);
 
       expect(
@@ -488,8 +493,6 @@ describe('Permisos (e2e)', function () {
         nombre: 'Anular facturas',
         grupo: 'Facturas',
         ambito: 'negocio',
-        exclusivoDe: null,
-        rolesPorDefecto: ['desarrollador', 'dueno', 'encargada'],
       });
     });
 
@@ -515,12 +518,16 @@ describe('Permisos (e2e)', function () {
 
       expect(respuesta.body as PermisosUsuario).toMatchObject({
         usuarioId: idEmpacadorPrueba,
-        rol: 'empacador',
+        clase: 'empleado',
         rolAsignado: { nombre: 'Empacador', clase: 'empleado' },
-        efectivos: [...PERMISOS_POR_ROL.empacador],
-        porDefecto: [...PERMISOS_POR_ROL.empacador],
-        ajustes: [],
+        efectivos: [...PERMISOS_ROL_PREDETERMINADO.empacador],
       });
+      expect(Object.keys(respuesta.body as object).sort()).toEqual([
+        'clase',
+        'efectivos',
+        'rolAsignado',
+        'usuarioId',
+      ]);
     });
 
     it('un desarrollador muestra todos los permisos efectivos', async function () {
@@ -532,9 +539,9 @@ describe('Permisos (e2e)', function () {
 
       expect(respuesta.body).toMatchObject({
         usuarioId: idDesarrollador,
-        rol: 'desarrollador',
+        clase: 'desarrollador',
+        rolAsignado: null,
         efectivos: [...PERMISOS],
-        ajustes: [],
       });
     });
 
@@ -611,9 +618,7 @@ describe('Permisos (e2e)', function () {
     });
 
     afterAll(async function () {
-      await prisma.usuarioPermisoHistorial.deleteMany({
-        where: { usuarioId: { in: [idEmpacadorPrueba, idDueno] } },
-      });
+      await borrarHistorialPermisosDePrueba({ usuarioId: { in: [idEmpacadorPrueba, idDueno] } });
     });
 
     it('por defecto devuelve la página 1 con 20 entradas del usuario y el total', async function () {
@@ -791,8 +796,8 @@ describe('Permisos (e2e)', function () {
       throw new Error('La petición nunca quedó esperando el bloqueo');
     }
 
-    async function activosDe(rol: Rol, ids: number[]) {
-      return prisma.usuario.count({ where: { rol, activo: true, id: { in: ids } } });
+    async function activosDe(clase: 'dueno' | 'desarrollador', ids: number[]) {
+      return prisma.usuario.count({ where: { clase, activo: true, id: { in: ids } } });
     }
 
     it('revalida con el rol bloqueado: un dueño no puede cambiar a quien pasó a desarrollador mientras esperaba', async function () {
@@ -801,13 +806,17 @@ describe('Permisos (e2e)', function () {
         'encargada',
         'Objetivo carrera e2e',
       );
+      const idEmpacadorRol = (await asignacionDeRol('empacador')).rolId as number;
       let enCurso: Promise<request.Response> | null = null;
 
       await prisma.$transaction(
         async function (tx) {
           await tx.$queryRaw`SELECT id FROM usuarios WHERE id = ${idObjetivo} FOR UPDATE`;
-          await tx.usuario.update({ where: { id: idObjetivo }, data: { rol: 'desarrollador' } });
-          enCurso = enviar(patch(idObjetivo, { rol: 'empacador' }, tokenDueno));
+          await tx.usuario.update({
+            where: { id: idObjetivo },
+            data: { clase: 'desarrollador', rolId: null },
+          });
+          enCurso = enviar(patch(idObjetivo, { rolId: idEmpacadorRol }, tokenDueno));
           await esperarBloqueo();
         },
         { timeout: 15000 },
@@ -817,7 +826,7 @@ describe('Permisos (e2e)', function () {
       expect(respuesta.status).toBe(403);
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SOLO_DESARROLLADOR);
       const objetivo = await prisma.usuario.findUniqueOrThrow({ where: { id: idObjetivo } });
-      expect(objetivo.rol).toBe('desarrollador');
+      expect(objetivo).toMatchObject({ clase: 'desarrollador', rolId: null });
       expect(await prisma.usuarioPermisoHistorial.count({ where: { usuarioId: idObjetivo } })).toBe(
         0,
       );
@@ -829,23 +838,25 @@ describe('Permisos (e2e)', function () {
       const idB = await crearUsuarioPrueba(`${PREFIJO_TELEFONO}071`, 'dueno', 'Dueño B e2e');
       const tokenA = (await entrar(`${PREFIJO_TELEFONO}070`, CONTRASENA_PRUEBA)).tokenAcceso;
       const otros = await prisma.usuario.findMany({
-        where: { rol: 'dueno', activo: true, id: { notIn: [idA, idB] } },
+        where: { clase: 'dueno', activo: true, id: { notIn: [idA, idB] } },
         select: { id: true },
       });
       const idsOtros = otros.map(function (usuario) {
         return usuario.id;
       });
+      const rolDueno = await asignacionDeRol('dueno');
+      const idEncargadaRol = (await asignacionDeRol('encargada')).rolId as number;
       await prisma.usuario.updateMany({ where: { id: { in: idsOtros } }, data: { activo: false } });
       try {
         for (let ronda = 0; ronda < 4; ronda++) {
           await prisma.usuario.updateMany({
             where: { id: { in: [idA, idB] } },
-            data: { rol: 'dueno', activo: true },
+            data: { ...rolDueno, activo: true },
           });
 
           const respuestas = await Promise.all([
             enviar(patch(idA, { activo: false })),
-            enviar(patch(idB, { rol: 'encargada' }, tokenA)),
+            enviar(patch(idB, { rolId: idEncargadaRol }, tokenA)),
           ]);
 
           const estados = respuestas
@@ -858,7 +869,7 @@ describe('Permisos (e2e)', function () {
           expect(await activosDe('dueno', [idA, idB])).toBe(1);
           const a = await prisma.usuario.findUniqueOrThrow({ where: { id: idA } });
           const b = await prisma.usuario.findUniqueOrThrow({ where: { id: idB } });
-          if (b.rol === 'encargada') {
+          if (b.rolId === idEncargadaRol) {
             expect(b.clase).toBe('empleado');
             expect(a).toMatchObject({ clase: 'dueno', activo: true });
           } else {
@@ -887,7 +898,7 @@ describe('Permisos (e2e)', function () {
       const tokenSegundo = (await entrar(`${PREFIJO_TELEFONO}080`, CONTRASENA_PRUEBA)).tokenAcceso;
       const otros = await prisma.usuario.findMany({
         where: {
-          rol: 'desarrollador',
+          clase: 'desarrollador',
           activo: true,
           id: { notIn: [idDesarrollador, idSegundo] },
         },
@@ -901,7 +912,7 @@ describe('Permisos (e2e)', function () {
         for (let ronda = 0; ronda < 4; ronda++) {
           await prisma.usuario.updateMany({
             where: { id: { in: [idDesarrollador, idSegundo] } },
-            data: { rol: 'desarrollador', activo: true },
+            data: { activo: true },
           });
 
           const respuestas = await Promise.all([
@@ -929,23 +940,23 @@ describe('Permisos (e2e)', function () {
           const segundo = await prisma.usuario.findUniqueOrThrow({ where: { id: idSegundo } });
           if (estados[0] === 200) {
             expect(segundo.activo).toBe(false);
-            expect(primero).toMatchObject({ rol: 'desarrollador', activo: true });
+            expect(primero).toMatchObject({ clase: 'desarrollador', activo: true });
           } else {
-            expect(primero).toMatchObject({ rol: 'desarrollador', activo: false });
-            expect(segundo).toMatchObject({ rol: 'desarrollador', activo: true });
+            expect(primero).toMatchObject({ clase: 'desarrollador', activo: false });
+            expect(segundo).toMatchObject({ clase: 'desarrollador', activo: true });
           }
         }
       } finally {
         await prisma.usuario.update({
           where: { id: idDesarrollador },
-          data: { rol: 'desarrollador', activo: true },
+          data: { activo: true },
         });
         await prisma.usuario.update({ where: { id: idSegundo }, data: { activo: false } });
         await prisma.usuario.updateMany({
           where: { id: { in: idsOtros } },
           data: { activo: true },
         });
-        await prisma.usuarioPermisoHistorial.deleteMany({ where: { usuarioId: idDesarrollador } });
+        await borrarHistorialPermisosDePrueba({ usuarioId: idDesarrollador });
       }
     });
   });

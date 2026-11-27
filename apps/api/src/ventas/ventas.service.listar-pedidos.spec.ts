@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { Prisma } from '../generated/prisma/client';
 import { ReservasService } from '../inventario/reservas/reservas.service';
 import {
@@ -170,7 +170,7 @@ describe('VentasService: listar pedidos del personal', function () {
     ['dueno', undefined],
     ['distribuidor', 9],
   ] as const)('el rol %s por defecto filtra por creador %s', async function (rol, creador) {
-    await servicio.listarPedidosEmpleado({}, 9, PERMISOS_POR_ROL[rol]);
+    await servicio.listarPedidosEmpleado({}, 9, PERMISOS_ROL_PREDETERMINADO[rol]);
 
     expect(repositorio.listarPedidosEmpleado).toHaveBeenCalledWith(
       expect.objectContaining({ creadoPorId: creador }),
@@ -240,9 +240,9 @@ describe('VentasService: listar pedidos del personal', function () {
     it('con pedidos.ver_todos cuenta todos los pendientes', async function () {
       repositorio.contarPendientes.mockResolvedValue(12);
 
-      await expect(servicio.resumenPedidosEmpleado(2, PERMISOS_POR_ROL.encargada)).resolves.toEqual(
-        { pendientes: 12 },
-      );
+      await expect(
+        servicio.resumenPedidosEmpleado(2, PERMISOS_ROL_PREDETERMINADO.encargada),
+      ).resolves.toEqual({ pendientes: 12 });
       expect(repositorio.contarPendientes).toHaveBeenCalledWith(null);
     });
 
@@ -250,7 +250,7 @@ describe('VentasService: listar pedidos del personal', function () {
       repositorio.contarPendientes.mockResolvedValue(3);
 
       await expect(
-        servicio.resumenPedidosEmpleado(7, PERMISOS_POR_ROL.distribuidor),
+        servicio.resumenPedidosEmpleado(7, PERMISOS_ROL_PREDETERMINADO.distribuidor),
       ).resolves.toEqual({ pendientes: 3 });
       expect(repositorio.contarPendientes).toHaveBeenCalledWith(7);
     });

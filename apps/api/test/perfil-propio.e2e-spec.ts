@@ -3,11 +3,12 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { compare, hash } from 'bcryptjs';
 import request from 'supertest';
-import type { PerfilPropio, RespuestaInicioSesion, Rol } from '@almacenity/tipos';
+import type { PerfilPropio, RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { asignacionDeRol, clientePropietario } from './propietario';
+import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const PREFIJO = '3990021';
 const CONTRASENA = 'clave-perfil-1';
@@ -35,13 +36,13 @@ describe('Perfil propio (e2e)', function () {
     return request(app.getHttpServer())[metodo](ruta).set('Authorization', `Bearer ${tokenAcceso}`);
   }
 
-  async function crearUsuario(sufijo: string, rol: Rol, correo: string | null = null) {
+  async function crearUsuario(sufijo: string, rol: RolDeSemilla, correo: string | null = null) {
     const usuario = await prisma.usuario.create({
       data: {
         nombre: `Perfil e2e ${sufijo}`,
         telefono: `${PREFIJO}${sufijo}`,
         correo,
-        rol,
+        ...(await asignacionDeRol(rol)),
         contrasenaHash: await hash(CONTRASENA, 4),
       },
     });
@@ -101,7 +102,8 @@ describe('Perfil propio (e2e)', function () {
 
       expect(respuesta.body).toMatchObject({
         nombre: 'Perfil e2e 01',
-        rol: 'cliente',
+        clase: 'cliente',
+        rolAsignado: { nombre: 'Cliente', clase: 'cliente' },
         telefono: `${PREFIJO}01`,
         correo: 'cliente@perfil-e2e.com',
       });
@@ -138,7 +140,7 @@ describe('Perfil propio (e2e)', function () {
         .expect(200);
 
       expect(respuesta.body).toMatchObject({
-        rol: 'empacador',
+        rolAsignado: { nombre: 'Empacador', clase: 'empleado' },
         telefono: `${PREFIJO}93`,
         correo: 'empacador@perfil-e2e.com',
       });

@@ -3,7 +3,7 @@ import { Outlet, useNavigate } from 'react-router';
 import { AvisoNotificacionesPush } from '../notificaciones/AvisoNotificacionesPush';
 import { useAbrirDesdeNotificacion } from '../notificaciones/useAbrirDesdeNotificacion';
 import { seccionesDeBarra, seccionesVisibles } from '../rutas/secciones';
-import { ETIQUETAS_ROL } from '../sesion/etiquetasRol';
+import { nombreDelRol } from '../sesion/etiquetasRol';
 import { useSesion } from '../sesion/useSesion';
 import { useTiempoRealPedidos } from '../tiempoReal/useTiempoRealPedidos';
 import { CLASES_BOTON_TEXTO } from './formulario/estilos';
@@ -20,7 +20,7 @@ export function DisenoAplicacion() {
   const secciones = usuario ? seccionesVisibles(usuario) : [];
   const barra = usuario ? seccionesDeBarra(usuario) : { enBarra: [], enMas: [] };
   const nombre = usuario?.nombre ?? '';
-  const rol = usuario ? ETIQUETAS_ROL[usuario.rol] : '';
+  const rol = usuario ? nombreDelRol(usuario) : '';
 
   function salir() {
     cerrarSesion();

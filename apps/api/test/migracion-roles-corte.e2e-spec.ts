@@ -2,13 +2,13 @@ import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PoolClient } from 'pg';
+import { calcularPermisosDeRol, type ClaseUsuario } from '@almacenity/tipos';
 import {
-  calcularPermisosDeRol,
-  calcularPermisosEfectivos,
-  type AjustePermisoUsuario,
-  type ClaseUsuario,
-  type Rol,
-} from '@almacenity/tipos';
+  permisosEfectivosAnteriores,
+  type AjusteAnterior,
+  type RolAnterior,
+} from './../prisma/modelo-anterior-roles';
+import { revertirContraccionRoles } from './aislamiento/estado-anterior-roles';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { enTransaccionSqlRevertida, insertar, intentar } from './aislamiento/sql-revertido';
 
@@ -35,7 +35,7 @@ describe('Migración del corte a los roles por empresa (e2e)', function () {
 
   async function crearUsuario(
     cliente: PoolClient,
-    rol: Rol,
+    rol: RolAnterior,
     ajustes: [string, 'concedido' | 'quitado'][] = [],
   ): Promise<number> {
     secuencia++;
@@ -60,7 +60,7 @@ describe('Migración del corte a los roles por empresa (e2e)', function () {
 
   async function rolPredeterminado(
     cliente: PoolClient,
-    rol: Rol,
+    rol: RolAnterior,
   ): Promise<{ id: number; nombre: string }> {
     const { rows } = await cliente.query<{ id: number; nombre: string }>(
       `SELECT "id", "nombre" FROM "roles" WHERE "empresa_id" = $1 AND "predeterminado" AND "rol_origen" = $2`,
@@ -71,7 +71,7 @@ describe('Migración del corte a los roles por empresa (e2e)', function () {
 
   async function crearDerivado(
     cliente: PoolClient,
-    rol: Rol,
+    rol: RolAnterior,
     nombre: string,
     permisos: string[],
   ): Promise<number> {
@@ -94,8 +94,8 @@ describe('Migración del corte a los roles por empresa (e2e)', function () {
   async function estadoAnterior(cliente: PoolClient) {
     const { rows } = await cliente.query<{
       id: number;
-      rol: Rol;
-      ajustes: AjustePermisoUsuario[];
+      rol: RolAnterior;
+      ajustes: AjusteAnterior[];
     }>(
       `SELECT u."id", u."rol"::text AS "rol",
          coalesce(json_agg(json_build_object('permiso', p."permiso", 'tipo', p."tipo"))
@@ -147,12 +147,13 @@ describe('Migración del corte a los roles por empresa (e2e)', function () {
 
   it('vuelve a derivar los roles conservando los permisos efectivos y retira el trigger', async function () {
     await enTransaccionSqlRevertida(async function (cliente) {
+      await revertirContraccionRoles(cliente);
       await cliente.query(triggerDeTransicion());
       const encargadaDerivada = await crearDerivado(
         cliente,
         'encargada',
         'Encargada (personalizado 1)',
-        calcularPermisosEfectivos('encargada', [
+        permisosEfectivosAnteriores('encargada', [
           { permiso: 'reportes.ver', tipo: 'concedido' },
           { permiso: 'auditoria.ver', tipo: 'concedido' },
           { permiso: 'alertas.ver', tipo: 'quitado' },
@@ -203,7 +204,7 @@ describe('Migración del corte a los roles por empresa (e2e)', function () {
         const fila = despues.get(usuario.id) as { clase: ClaseUsuario; permisos: string[] };
         expect([usuario.id, ordenados(calcularPermisosDeRol(fila.clase, fila.permisos))]).toEqual([
           usuario.id,
-          ordenados(calcularPermisosEfectivos(usuario.rol, usuario.ajustes)),
+          ordenados(permisosEfectivosAnteriores(usuario.rol, usuario.ajustes)),
         ]);
       }
       expect(despues.get(empacador1)?.nombre).toMatch(/^Empacador \(personalizado \d+\)$/);
@@ -235,6 +236,7 @@ describe('Migración del corte a los roles por empresa (e2e)', function () {
     ['empleado_con_permiso_de_dueno', 'empacador', [['usuarios.gestionar', 'concedido']]],
   ] as const)('con un bloqueo %s se detiene sin cambiar nada', async function (tipo, rol, ajustes) {
     await enTransaccionSqlRevertida(async function (cliente) {
+      await revertirContraccionRoles(cliente);
       await cliente.query(triggerDeTransicion());
       const bloqueado = await crearUsuario(
         cliente,

@@ -1,7 +1,6 @@
 import {
   CATALOGO_PERMISOS,
-  PERMISOS_POR_ROL,
-  ROLES,
+  PERMISOS_ROL_PREDETERMINADO,
   type CatalogoPermisos,
   type Permiso,
   type RolEmpresa,
@@ -13,10 +12,6 @@ export const CATALOGO_PRUEBA: CatalogoPermisos = CATALOGO_PERMISOS.map(function 
     nombre: definicion.nombre,
     grupo: definicion.grupo,
     ambito: definicion.ambito,
-    exclusivoDe: 'exclusivoDe' in definicion ? definicion.exclusivoDe : null,
-    rolesPorDefecto: ROLES.filter(function (rol) {
-      return PERMISOS_POR_ROL[rol].includes(definicion.codigo);
-    }),
   };
 });
 
@@ -53,10 +48,10 @@ function predeterminado(
 }
 
 export const ROLES_PRUEBA: RolEmpresa[] = [
-  predeterminado(1, 'Dueño', 'dueno', PERMISOS_POR_ROL.dueno),
-  predeterminado(2, 'Encargada', 'empleado', PERMISOS_POR_ROL.encargada),
-  predeterminado(3, 'Empacador', 'empleado', PERMISOS_POR_ROL.empacador),
-  predeterminado(4, 'Distribuidor', 'empleado', PERMISOS_POR_ROL.distribuidor),
-  predeterminado(5, 'Cliente', 'cliente', PERMISOS_POR_ROL.cliente),
+  predeterminado(1, 'Dueño', 'dueno', PERMISOS_ROL_PREDETERMINADO.dueno),
+  predeterminado(2, 'Encargada', 'empleado', PERMISOS_ROL_PREDETERMINADO.encargada),
+  predeterminado(3, 'Empacador', 'empleado', PERMISOS_ROL_PREDETERMINADO.empacador),
+  predeterminado(4, 'Distribuidor', 'empleado', PERMISOS_ROL_PREDETERMINADO.distribuidor),
+  predeterminado(5, 'Cliente', 'cliente', PERMISOS_ROL_PREDETERMINADO.cliente),
   crearRolPrueba(),
 ];

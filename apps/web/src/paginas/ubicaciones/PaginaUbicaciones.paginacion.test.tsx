@@ -50,7 +50,9 @@ function nombres(desde: number, hasta: number) {
     });
 }
 
-const SESION_ENCARGADA = crearSesion({ usuario: { id: 2, nombre: 'Encargada', rol: 'encargada' } });
+const SESION_ENCARGADA = crearSesion({
+  usuario: { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' },
+});
 
 function renderizar(ruta = '/ubicaciones') {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });

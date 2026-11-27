@@ -1,5 +1,6 @@
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
-import { ROLES, type FiltroUsuarios, type Rol } from '@almacenity/tipos';
+import { Type } from 'class-transformer';
+import { IsInt, IsOptional, IsPositive, IsString, MaxLength } from 'class-validator';
+import type { FiltroUsuarios } from '@almacenity/tipos';
 import { MENSAJES_USUARIO } from './mensajes-usuario';
 
 export class ListarUsuariosDto implements FiltroUsuarios {
@@ -8,7 +9,11 @@ export class ListarUsuariosDto implements FiltroUsuarios {
   @IsOptional()
   busqueda?: string;
 
-  @IsIn(ROLES, { message: MENSAJES_USUARIO.rolValido })
+  @IsPositive({ message: MENSAJES_USUARIO.rolIdEntero })
+  @IsInt({ message: MENSAJES_USUARIO.rolIdEntero })
+  @Type(function () {
+    return Number;
+  })
   @IsOptional()
-  rol?: Rol;
+  rolId?: number;
 }

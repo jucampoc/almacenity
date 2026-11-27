@@ -7,7 +7,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { compareSync } from 'bcryptjs';
-import type { ClaseUsuario, Rol } from '@almacenity/tipos';
+import type { ClaseUsuario, RolPredeterminado } from '@almacenity/tipos';
 import { Prisma } from '../generated/prisma/client';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { MENSAJE_ROL_INEXISTENTE, MENSAJE_SOLO_DUENO } from './roles/roles.service';
@@ -17,13 +17,13 @@ import {
   type UsuarioConRol,
 } from './seguridad.repository';
 import {
-  MENSAJE_DESARROLLADOR_PLATAFORMA,
-  MENSAJE_ROL_DOBLE,
   MENSAJE_ROL_OBLIGATORIO,
   MENSAJE_SOLO_DESARROLLADOR,
   MENSAJE_ULTIMO_DESARROLLADOR,
   SeguridadService,
 } from './seguridad.service';
+
+type Rol = RolPredeterminado | 'desarrollador';
 
 const CLASE: Record<Rol, ClaseUsuario> = {
   desarrollador: 'desarrollador',
@@ -38,7 +38,6 @@ function actor(sub: number, rol: Rol): UsuarioAutenticado {
   return {
     sub,
     nombre: `Actor ${sub}`,
-    rol,
     empresaId: 1,
     clase: CLASE[rol],
     rolAsignado: null,
@@ -51,17 +50,16 @@ const DESARROLLADOR_ACTUAL = actor(5, 'desarrollador');
 const ENCARGADA_ACTUAL = actor(2, 'encargada');
 
 const ROLES_PREDETERMINADOS: Record<string, RolParaAsignar> = {
-  dueno: { id: 11, nombre: 'Dueño', clase: 'dueno', rolOrigen: 'dueno' },
-  encargada: { id: 12, nombre: 'Encargada', clase: 'empleado', rolOrigen: 'encargada' },
-  empacador: { id: 13, nombre: 'Empacador', clase: 'empleado', rolOrigen: 'empacador' },
-  distribuidor: { id: 14, nombre: 'Distribuidor', clase: 'empleado', rolOrigen: 'distribuidor' },
-  cliente: { id: 15, nombre: 'Cliente', clase: 'cliente', rolOrigen: 'cliente' },
+  dueno: { id: 11, nombre: 'Dueño', clase: 'dueno' },
+  encargada: { id: 12, nombre: 'Encargada', clase: 'empleado' },
+  empacador: { id: 13, nombre: 'Empacador', clase: 'empleado' },
+  distribuidor: { id: 14, nombre: 'Distribuidor', clase: 'empleado' },
+  cliente: { id: 15, nombre: 'Cliente', clase: 'cliente' },
 };
 const ROL_PERSONALIZADO: RolParaAsignar = {
   id: 20,
   nombre: 'Bodega nocturna',
   clase: 'empleado',
-  rolOrigen: null,
 };
 
 function crearErrorUnico(indice: string) {
@@ -92,7 +90,6 @@ function crearUsuario(id: number, rol: Rol, cambios: Partial<UsuarioConRol> = {}
     telefono: `30000000${id}`,
     correo: null,
     contrasenaHash: 'hash-guardado',
-    rol,
     activo: true,
     creadoEn: new Date('2026-10-01T12:00:00.000Z'),
     actualizadoEn: new Date('2026-10-01T12:00:00.000Z'),
@@ -123,7 +120,6 @@ describe('SeguridadService (usuarios)', function () {
     bloquearDuenosActivos: jest.fn(),
     bloquearDesarrolladoresActivos: jest.fn(),
     bloquearUsuarioParaCambio: jest.fn(),
-    buscarRolPredeterminado: jest.fn(),
     buscarRolParaAsignar: jest.fn(),
   };
   const TX = { soy: 'transaccion' };
@@ -134,7 +130,6 @@ describe('SeguridadService (usuarios)', function () {
       orden.push('bloquear');
       return Promise.resolve({
         id,
-        rol,
         clase: CLASE[rol],
         rolId: rol === 'desarrollador' ? null : 12,
         activo,
@@ -170,15 +165,11 @@ describe('SeguridadService (usuarios)', function () {
       return usuario
         ? {
             id: usuario.id,
-            rol: usuario.rol,
             clase: usuario.clase,
             rolId: usuario.rolId,
             activo: usuario.activo,
           }
         : null;
-    });
-    repositorio.buscarRolPredeterminado.mockImplementation(function (_tx: unknown, rol: Rol) {
-      return Promise.resolve(ROLES_PREDETERMINADOS[rol] ?? null);
     });
     repositorio.buscarRolParaAsignar.mockImplementation(function (_tx: unknown, id: number) {
       return Promise.resolve(
@@ -193,13 +184,13 @@ describe('SeguridadService (usuarios)', function () {
       _tx: unknown,
       datos: Partial<UsuarioConRol>,
     ) {
-      return Promise.resolve(crearUsuario(10, datos.rol as Rol, datos));
+      return Promise.resolve(crearUsuario(10, 'encargada', datos));
     });
     repositorio.actualizarUsuario.mockImplementation(function (
       id: number,
       cambios: Partial<UsuarioConRol>,
     ) {
-      return Promise.resolve(crearUsuario(id, cambios.rol ?? 'encargada', cambios));
+      return Promise.resolve(crearUsuario(id, 'encargada', cambios));
     });
     const modulo = await Test.createTestingModule({
       providers: [
@@ -215,16 +206,15 @@ describe('SeguridadService (usuarios)', function () {
     it('devuelve resúmenes con su clase y su rol, sin contrasenaHash', async function () {
       repositorio.listarUsuarios.mockResolvedValue([crearUsuario(2, 'encargada')]);
 
-      const usuarios = await servicio.listarUsuarios({ rol: 'encargada' });
+      const usuarios = await servicio.listarUsuarios({ rolId: 12 });
 
-      expect(repositorio.listarUsuarios).toHaveBeenCalledWith({ rol: 'encargada' });
+      expect(repositorio.listarUsuarios).toHaveBeenCalledWith({ rolId: 12 });
       expect(usuarios).toEqual([
         {
           id: 2,
           nombre: 'Usuario 2',
           telefono: '300000002',
           correo: null,
-          rol: 'encargada',
           clase: 'empleado',
           rolAsignado: { id: 12, nombre: 'Rol 12', clase: 'empleado' },
           activo: true,
@@ -241,7 +231,8 @@ describe('SeguridadService (usuarios)', function () {
 
       const usuario = await servicio.obtenerUsuario(4);
 
-      expect(usuario).toMatchObject({ id: 4, rol: 'cliente', clase: 'cliente' });
+      expect(usuario).toMatchObject({ id: 4, clase: 'cliente' });
+      expect(usuario).not.toHaveProperty('rol');
       expect(JSON.stringify(usuario)).not.toContain('contrasena');
     });
 
@@ -259,13 +250,13 @@ describe('SeguridadService (usuarios)', function () {
       nombre: 'Nuevo',
       telefono: '3990000001',
       contrasena: 'clave-segura',
-      rol: 'empacador' as const,
+      rolId: 13,
     };
     const sinRol = {
       nombre: 'Nuevo',
       telefono: '3990000001',
       contrasena: 'clave-segura',
-    };
+    } as typeof solicitud;
 
     it('rechaza un teléfono ya registrado', async function () {
       repositorio.buscarUsuarioPorTelefono.mockResolvedValue(crearUsuario(5, 'cliente'));
@@ -293,18 +284,19 @@ describe('SeguridadService (usuarios)', function () {
       ];
       expect(datos.contrasenaHash).toMatch(/^\$2[aby]\$10\$/);
       expect(compareSync('clave-segura', datos.contrasenaHash)).toBe(true);
-      expect(usuario).toMatchObject({ telefono: '3990000001', rol: 'empacador', correo: null });
+      expect(usuario).toMatchObject({ telefono: '3990000001', correo: null });
       expect(JSON.stringify(usuario)).not.toContain('contrasena');
     });
 
-    it('con el rol antiguo asigna el rol predeterminado de la empresa', async function () {
+    it('con el rolId de un rol predeterminado guarda solo su clase y su rolId', async function () {
       await servicio.crearUsuario(solicitud, DUENO_ACTUAL);
 
-      expect(repositorio.buscarRolPredeterminado).toHaveBeenCalledWith(TX, 'empacador');
       expect(repositorio.crearUsuario).toHaveBeenCalledWith(
         TX,
-        expect.objectContaining({ rol: 'empacador', clase: 'empleado', rolId: 13 }),
+        expect.objectContaining({ clase: 'empleado', rolId: 13 }),
       );
+      const [, datos] = repositorio.crearUsuario.mock.calls[0] as [unknown, object];
+      expect(datos).not.toHaveProperty('rol');
     });
 
     it('con rolId asigna ese rol de la empresa y su clase', async function () {
@@ -313,7 +305,7 @@ describe('SeguridadService (usuarios)', function () {
       expect(repositorio.buscarRolParaAsignar).toHaveBeenCalledWith(TX, 20);
       expect(repositorio.crearUsuario).toHaveBeenCalledWith(
         TX,
-        expect.objectContaining({ rol: 'empacador', clase: 'empleado', rolId: 20 }),
+        expect.objectContaining({ clase: 'empleado', rolId: 20 }),
       );
       expect(usuario.rolAsignado).toEqual({ id: 20, nombre: 'Rol 20', clase: 'empleado' });
     });
@@ -325,10 +317,7 @@ describe('SeguridadService (usuarios)', function () {
       expect(repositorio.crearUsuario).not.toHaveBeenCalled();
     });
 
-    it('rechaza rol y rolId juntos, o ninguno', async function () {
-      await expect(
-        servicio.crearUsuario({ ...solicitud, rolId: 13 }, DUENO_ACTUAL),
-      ).rejects.toThrow(new BadRequestException(MENSAJE_ROL_DOBLE));
+    it('sin rolId responde 400', async function () {
       await expect(servicio.crearUsuario(sinRol, DUENO_ACTUAL)).rejects.toThrow(
         new BadRequestException(MENSAJE_ROL_OBLIGATORIO),
       );
@@ -345,13 +334,13 @@ describe('SeguridadService (usuarios)', function () {
 
     it('crea el cliente con su dirección en la misma transacción', async function () {
       await servicio.crearUsuario(
-        { ...solicitud, rol: 'cliente', direccion: 'Calle 5 # 3-2' },
+        { ...solicitud, rolId: 15, direccion: 'Calle 5 # 3-2' },
         DUENO_ACTUAL,
       );
 
       expect(repositorio.crearUsuario).toHaveBeenCalledWith(
         TX,
-        expect.objectContaining({ rol: 'cliente', clase: 'cliente', rolId: 15 }),
+        expect.objectContaining({ clase: 'cliente', rolId: 15 }),
       );
       expect(repositorio.crearClienteDeUsuario).toHaveBeenCalledWith(
         TX,
@@ -385,7 +374,7 @@ describe('SeguridadService (usuarios)', function () {
       nombre: 'Nuevo',
       telefono: '3990000001',
       contrasena: 'clave-segura',
-      rol: 'empacador' as const,
+      rolId: 13,
     };
 
     it('normaliza el correo antes de verificarlo y guardarlo', async function () {
@@ -428,9 +417,7 @@ describe('SeguridadService (usuarios)', function () {
     it('rechaza cambiar un cliente a un rol de empleado', async function () {
       repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(5, 'cliente'));
 
-      await expect(
-        servicio.actualizarUsuario(5, { rol: 'encargada' }, DUENO_ACTUAL),
-      ).rejects.toThrow(
+      await expect(servicio.actualizarUsuario(5, { rolId: 12 }, DUENO_ACTUAL)).rejects.toThrow(
         new BadRequestException(
           'Un cliente no puede cambiar a un rol de empleado. Crea un usuario nuevo.',
         ),
@@ -441,7 +428,7 @@ describe('SeguridadService (usuarios)', function () {
     it('rechaza convertir a un empleado en cliente, también con rolId', async function () {
       repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
 
-      for (const cambio of [{ rol: 'cliente' as const }, { rolId: 15 }]) {
+      for (const cambio of [{ rolId: 15 }]) {
         await expect(servicio.actualizarUsuario(3, cambio, DUENO_ACTUAL)).rejects.toThrow(
           new BadRequestException(
             'Un empleado no puede convertirse en cliente. Crea un usuario nuevo.',
@@ -455,11 +442,12 @@ describe('SeguridadService (usuarios)', function () {
       async function (rol) {
         repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(5, rol));
 
-        await servicio.actualizarUsuario(5, { rol, nombre: 'Nuevo nombre' }, DUENO_ACTUAL);
+        const rolId = rol === 'cliente' ? 15 : 12;
+        await servicio.actualizarUsuario(5, { rolId, nombre: 'Nuevo nombre' }, DUENO_ACTUAL);
 
         expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
           5,
-          expect.objectContaining({ rol, nombre: 'Nuevo nombre' }),
+          expect.objectContaining({ rolId, nombre: 'Nuevo nombre' }),
           TX,
         );
       },
@@ -472,7 +460,7 @@ describe('SeguridadService (usuarios)', function () {
 
       expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
         3,
-        expect.objectContaining({ rol: 'encargada', clase: 'empleado', rolId: 20 }),
+        expect.objectContaining({ clase: 'empleado', rolId: 20 }),
         TX,
       );
       expect(usuario.rolAsignado?.id).toBe(20);
@@ -543,9 +531,9 @@ describe('SeguridadService (usuarios)', function () {
       repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(1, 'dueno'));
       repositorio.contarDuenosActivos.mockResolvedValue(3);
 
-      await expect(
-        servicio.actualizarUsuario(1, { rol: 'encargada' }, DUENO_ACTUAL),
-      ).rejects.toThrow(new BadRequestException('No puedes quitarte el rol de dueño'));
+      await expect(servicio.actualizarUsuario(1, { rolId: 12 }, DUENO_ACTUAL)).rejects.toThrow(
+        new BadRequestException('No puedes quitarte el rol de dueño'),
+      );
     });
 
     it('impide desactivar al último dueño activo', async function () {
@@ -562,7 +550,7 @@ describe('SeguridadService (usuarios)', function () {
       repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(2, 'dueno'));
       repositorio.contarDuenosActivos.mockResolvedValue(1);
 
-      for (const cambio of [{ rol: 'encargada' as const }, { rolId: 20 }]) {
+      for (const cambio of [{ rolId: 12 }, { rolId: 20 }]) {
         await expect(servicio.actualizarUsuario(2, cambio, DUENO_ACTUAL)).rejects.toThrow(
           new BadRequestException('Debe quedar al menos un dueño activo'),
         );
@@ -628,25 +616,17 @@ describe('SeguridadService (usuarios)', function () {
 
   describe('usuarios desarrolladores', function () {
     const ERROR_SOLO_DESARROLLADOR = new ForbiddenException(MENSAJE_SOLO_DESARROLLADOR);
-    const ERROR_PLATAFORMA = new ForbiddenException(MENSAJE_DESARROLLADOR_PLATAFORMA);
-    const NUEVO_DESARROLLADOR = {
+    const NUEVO_USUARIO = {
       nombre: 'Nuevo',
       telefono: '3000000099',
       contrasena: 'clave-segura-1',
-      rol: 'desarrollador' as const,
+      rolId: 12,
     };
 
-    it('el dueño no crea desarrolladores: la clase la asigna la plataforma', async function () {
-      await expect(servicio.crearUsuario(NUEVO_DESARROLLADOR, DUENO_ACTUAL)).rejects.toThrow(
-        ERROR_PLATAFORMA,
+    it('el desarrollador no crea usuarios desde la empresa', async function () {
+      await expect(servicio.crearUsuario(NUEVO_USUARIO, DESARROLLADOR_ACTUAL)).rejects.toThrow(
+        new ForbiddenException(MENSAJE_SOLO_DUENO),
       );
-      expect(repositorio.crearUsuario).not.toHaveBeenCalled();
-    });
-
-    it('el desarrollador tampoco crea usuarios desde la empresa', async function () {
-      await expect(
-        servicio.crearUsuario(NUEVO_DESARROLLADOR, DESARROLLADOR_ACTUAL),
-      ).rejects.toThrow(new ForbiddenException(MENSAJE_SOLO_DUENO));
     });
 
     it('el dueño no puede editar, desactivar ni restablecer la contraseña de un desarrollador', async function () {
@@ -666,12 +646,13 @@ describe('SeguridadService (usuarios)', function () {
       expect(repositorio.actualizarContrasena).not.toHaveBeenCalled();
     });
 
-    it('el dueño no puede asignar el rol desarrollador', async function () {
-      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
+    it('el dueño no puede asignar un rol a un desarrollador', async function () {
+      repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(6, 'desarrollador'));
 
-      await expect(
-        servicio.actualizarUsuario(3, { rol: 'desarrollador' }, DUENO_ACTUAL),
-      ).rejects.toThrow(ERROR_PLATAFORMA);
+      await expect(servicio.actualizarUsuario(6, { rolId: 12 }, DUENO_ACTUAL)).rejects.toThrow(
+        ERROR_SOLO_DESARROLLADOR,
+      );
+      expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
     });
 
     it('el desarrollador edita y desactiva a otro desarrollador', async function () {
@@ -708,9 +689,9 @@ describe('SeguridadService (usuarios)', function () {
       repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
       bloqueado('desarrollador');
 
-      await expect(
-        servicio.actualizarUsuario(3, { rol: 'empacador' }, DUENO_ACTUAL),
-      ).rejects.toThrow(new ForbiddenException(MENSAJE_SOLO_DESARROLLADOR));
+      await expect(servicio.actualizarUsuario(3, { rolId: 13 }, DUENO_ACTUAL)).rejects.toThrow(
+        new ForbiddenException(MENSAJE_SOLO_DESARROLLADOR),
+      );
       expect(repositorio.buscarUsuarioPorId).not.toHaveBeenCalled();
       expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
     });
@@ -718,9 +699,7 @@ describe('SeguridadService (usuarios)', function () {
     it('revalida la restricción de clientes con la clase bloqueada', async function () {
       bloqueado('cliente');
 
-      await expect(
-        servicio.actualizarUsuario(3, { rol: 'encargada' }, DUENO_ACTUAL),
-      ).rejects.toThrow(
+      await expect(servicio.actualizarUsuario(3, { rolId: 12 }, DUENO_ACTUAL)).rejects.toThrow(
         new BadRequestException(
           'Un cliente no puede cambiar a un rol de empleado. Crea un usuario nuevo.',
         ),
@@ -731,9 +710,9 @@ describe('SeguridadService (usuarios)', function () {
     it('revalida la autoedición con la clase bloqueada', async function () {
       bloqueado('dueno', true, 1);
 
-      await expect(
-        servicio.actualizarUsuario(1, { rol: 'encargada' }, DUENO_ACTUAL),
-      ).rejects.toThrow(new BadRequestException('No puedes quitarte el rol de dueño'));
+      await expect(servicio.actualizarUsuario(1, { rolId: 12 }, DUENO_ACTUAL)).rejects.toThrow(
+        new BadRequestException('No puedes quitarte el rol de dueño'),
+      );
     });
 
     it('toma el bloqueo de dueños activos antes de la fila y cuenta dentro de la transacción', async function () {
@@ -767,7 +746,7 @@ describe('SeguridadService (usuarios)', function () {
     it('un dueño que ya está inactivo no cuenta como último activo', async function () {
       bloqueado('dueno', false);
 
-      await servicio.actualizarUsuario(3, { rol: 'encargada' }, DUENO_ACTUAL);
+      await servicio.actualizarUsuario(3, { rolId: 12 }, DUENO_ACTUAL);
 
       expect(repositorio.contarDuenosActivos).not.toHaveBeenCalled();
       expect(repositorio.actualizarUsuario).toHaveBeenCalledTimes(1);
@@ -776,9 +755,9 @@ describe('SeguridadService (usuarios)', function () {
     it('responde 404 si la fila bloqueada no existe', async function () {
       repositorio.bloquearUsuarioParaCambio.mockResolvedValue(null);
 
-      await expect(
-        servicio.actualizarUsuario(3, { rol: 'encargada' }, DUENO_ACTUAL),
-      ).rejects.toThrow(new NotFoundException('El usuario no existe'));
+      await expect(servicio.actualizarUsuario(3, { rolId: 12 }, DUENO_ACTUAL)).rejects.toThrow(
+        new NotFoundException('El usuario no existe'),
+      );
     });
   });
 });

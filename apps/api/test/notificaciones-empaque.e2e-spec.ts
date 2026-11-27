@@ -13,7 +13,12 @@ import {
   type DestinoPush,
 } from './../src/comun/push/proveedor-push';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import {
+  ajustarPermisosDePrueba,
+  asignacionDeRol,
+  clientePropietario,
+  quitarAjustesDePrueba,
+} from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PREFIJO_ENDPOINT = 'https://fcm.googleapis.com/fcm/send/empaque-e2e-';
@@ -116,7 +121,7 @@ describe('Notificaciones push de pedidos listos para empacar (e2e)', function ()
       data: {
         nombre: `Empaque e2e ${sufijo}`,
         telefono: `${PREFIJO_TELEFONO}${sufijo}`,
-        rol,
+        ...(await asignacionDeRol(rol)),
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
@@ -125,7 +130,7 @@ describe('Notificaciones push de pedidos listos para empacar (e2e)', function ()
 
   async function limpiarUsuarios() {
     const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
-    await prisma.usuarioPermiso.deleteMany({ where: { usuario } });
+    await quitarAjustesDePrueba({ where: { usuario } });
     await prisma.usuario.deleteMany({ where: usuario });
   }
 
@@ -155,7 +160,7 @@ describe('Notificaciones push de pedidos listos para empacar (e2e)', function ()
     ids.distribuidorConPermiso = await crearUsuario('03', 'distribuidor');
     ids.empacadorInactivo = await crearUsuario('04', 'empacador');
     await prisma.usuario.update({ where: { id: ids.empacadorInactivo }, data: { activo: false } });
-    await prisma.usuarioPermiso.createMany({
+    await ajustarPermisosDePrueba({
       data: [
         {
           usuarioId: ids.empacadorSinPermiso,

@@ -4,7 +4,7 @@ import { hash } from 'bcryptjs';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request, { type Response } from 'supertest';
-import type { RespuestaInicioSesion, Rol } from '@almacenity/tipos';
+import type { RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -18,7 +18,8 @@ import {
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario, poolPropietario } from './propietario';
+import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
+import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const TELEFONO_DUENO_A = process.env.SEMILLA_DUENO_TELEFONO as string;
@@ -70,7 +71,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
       .send(cambios);
   }
 
-  async function crearUsuarioB(rol: Rol): Promise<{ id: number; telefono: string }> {
+  async function crearUsuarioB(rol: RolDeSemilla): Promise<{ id: number; telefono: string }> {
     secuencia += 1;
     const telefono = `3990098${secuencia}`;
     const usuario = await prisma.usuario.create({
@@ -79,7 +80,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
         nombre: `Usuario B ${rol} ${secuencia}`,
         telefono,
         contrasenaHash: await hash(CONTRASENA_EMPRESA_B, 4),
-        rol,
+        ...(await asignacionDeRol(rol, semilla.empresaId)),
       },
     });
     return { id: usuario.id, telefono };
@@ -167,7 +168,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
       expect((rechazada.body as { message: string }).message).toBe(MENSAJE_ULTIMO_DUENO);
       expect(
         await prisma.usuario.count({
-          where: { empresaId: semilla.empresaId, rol: 'dueno', activo: true },
+          where: { empresaId: semilla.empresaId, clase: 'dueno', activo: true },
         }),
       ).toBe(1);
       await prisma.usuario.update({
@@ -180,12 +181,12 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
     it('los dueños activos de otra empresa no cuentan para la regla', async function () {
       expect(
         await prisma.usuario.count({
-          where: { empresaId: EMPRESA_INICIAL_ID, rol: 'dueno', activo: true },
+          where: { empresaId: EMPRESA_INICIAL_ID, clase: 'dueno', activo: true },
         }),
       ).toBeGreaterThan(0);
       expect(
         await prisma.usuario.count({
-          where: { empresaId: semilla.empresaId, rol: 'dueno', activo: true },
+          where: { empresaId: semilla.empresaId, clase: 'dueno', activo: true },
         }),
       ).toBe(1);
 
@@ -203,10 +204,13 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
           nombre: 'Usuario A de bloqueos',
           telefono: TELEFONO_PRUEBA_A,
           contrasenaHash: await hash(CONTRASENA_A, 4),
-          rol: 'empacador',
+          ...(await asignacionDeRol('empacador')),
         },
       });
       const usuarioB = await crearUsuarioB('empacador');
+      const distribuidorA = (await asignacionDeRol('distribuidor')).rolId as number;
+      const distribuidorB = (await asignacionDeRol('distribuidor', semilla.empresaId))
+        .rolId as number;
       let pendienteA: Promise<Response> | undefined;
 
       await conBloqueoTomado('usuarios.duenos_activos', EMPRESA_INICIAL_ID, async function () {
@@ -214,13 +218,15 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
           actualizarUsuario(
             await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B),
             usuarioB.id,
-            { rol: 'distribuidor' },
+            { rolId: distribuidorB },
           ),
           LIMITE_MS,
         );
         expect(respuestaB?.status).toBe(200);
         pendienteA = (
-          await quedaEsperando(actualizarUsuario(tokenDuenoA, usuarioA.id, { rol: 'distribuidor' }))
+          await quedaEsperando(
+            actualizarUsuario(tokenDuenoA, usuarioA.id, { rolId: distribuidorA }),
+          )
         ).pendiente;
       });
 
@@ -229,9 +235,10 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
       expect(
         await prisma.usuario.findMany({
           where: { id: { in: [usuarioA.id, usuarioB.id] } },
-          select: { rol: true },
+          select: { rolId: true },
+          orderBy: { id: 'asc' },
         }),
-      ).toEqual([{ rol: 'distribuidor' }, { rol: 'distribuidor' }]);
+      ).toEqual([{ rolId: distribuidorA }, { rolId: distribuidorB }]);
     });
 
     it('el último desarrollador activo sigue coordinado de forma global entre empresas', async function () {

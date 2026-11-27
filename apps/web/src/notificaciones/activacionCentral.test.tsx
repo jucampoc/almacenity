@@ -1,4 +1,3 @@
-import type { Rol } from '@almacenity/tipos';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,7 +10,7 @@ import {
 } from '../api/notificaciones';
 import { iniciarSesion, obtenerPerfil } from '../api/seguridad';
 import { CLAVE_PUSH, crearSuscripcion, desinstalarPush, instalarPush } from '../pruebas/push';
-import { crearPerfil } from '../pruebas/sesion';
+import { crearPerfil, type RolDePrueba } from '../pruebas/sesion';
 import { guardarToken, leerToken } from '../sesion/almacenamiento';
 import { ProveedorSesion } from '../sesion/ProveedorSesion';
 import { useSesion } from '../sesion/useSesion';
@@ -31,7 +30,7 @@ vi.mock('../api/notificaciones', function () {
   };
 });
 
-const ROLES: Rol[] = [
+const ROLES: RolDePrueba[] = [
   'desarrollador',
   'dueno',
   'encargada',
@@ -81,11 +80,11 @@ function renderizar() {
   );
 }
 
-function prepararCuenta(id: number, rol: Rol, token = `token-${id}`) {
-  const perfil = crearPerfil({ id, nombre: `Persona ${id}`, rol });
+function prepararCuenta(id: number, rol: RolDePrueba, token = `token-${id}`) {
+  const perfil = crearPerfil({ id, nombre: `Persona ${id}`, rolPredeterminado: rol });
   iniciarSimulado.mockResolvedValueOnce({
     tokenAcceso: token,
-    usuario: { id, nombre: perfil.nombre, rol },
+    usuario: { id, nombre: perfil.nombre, clase: perfil.clase },
   });
   perfilSimulado.mockResolvedValueOnce(perfil);
   return perfil;
@@ -224,7 +223,7 @@ describe('activación central de notificaciones push', function () {
       unmount();
       guardarToken('token-7');
       perfilSimulado.mockResolvedValue(
-        crearPerfil({ id: 7, nombre: 'Persona 7', rol: 'encargada' }),
+        crearPerfil({ id: 7, nombre: 'Persona 7', rolPredeterminado: 'encargada' }),
       );
       renderizar();
       await screen.findByText('Sesión de Persona 7');
@@ -304,7 +303,7 @@ describe('activación central de notificaciones push', function () {
       const navegador = instalarPush({ permiso: 'granted', suscripcion: crearSuscripcion() });
       guardarToken('token-guardado');
       perfilSimulado.mockResolvedValue(
-        crearPerfil({ id: 9, nombre: 'Persona 9', rol: 'empacador' }),
+        crearPerfil({ id: 9, nombre: 'Persona 9', rolPredeterminado: 'empacador' }),
       );
       renderizar();
 
@@ -320,7 +319,9 @@ describe('activación central de notificaciones push', function () {
     it('con permiso en default no abre el diálogo y ofrece la alternativa global', async function () {
       const navegador = instalarPush({ permiso: 'default', gesto: true });
       guardarToken('token-guardado');
-      perfilSimulado.mockResolvedValue(crearPerfil({ id: 9, nombre: 'Persona 9', rol: 'cliente' }));
+      perfilSimulado.mockResolvedValue(
+        crearPerfil({ id: 9, nombre: 'Persona 9', rolPredeterminado: 'cliente' }),
+      );
       renderizar();
 
       expect(

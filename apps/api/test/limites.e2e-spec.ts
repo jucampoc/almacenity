@@ -11,7 +11,7 @@ import {
 } from './../src/comun/almacenamiento/almacenamiento-archivos';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { asignacionDeRol, clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const TELEFONOS_SEMILLA = ['3000000000', '3000000001', '3000000002', '3000000003', '3000000004'];
@@ -68,9 +68,10 @@ describe('Límites de intentos y encabezados de seguridad (e2e)', function () {
     almacenamiento = app.get<AlmacenamientoArchivos>(ALMACENAMIENTO_ARCHIVOS);
     prisma = clientePropietario();
     const contrasenaHash = await hash(CONTRASENA_SEMILLA, 10);
+    const empacador = await asignacionDeRol('empacador');
     await prisma.usuario.createMany({
       data: TELEFONOS_EXTRA.map(function (telefono) {
-        return { nombre: `Prueba límites ${telefono}`, telefono, rol: 'empacador', contrasenaHash };
+        return { nombre: `Prueba límites ${telefono}`, telefono, ...empacador, contrasenaHash };
       }),
     });
   });

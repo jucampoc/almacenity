@@ -9,7 +9,6 @@ import { poolPropietario } from './propietario';
 const PRIVILEGIO_INSUFICIENTE = '42501';
 const TABLAS_APP = [
   'usuarios',
-  'usuario_permisos',
   'usuario_permisos_historial',
   'suscripciones_push',
   'clientes',

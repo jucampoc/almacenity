@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type { DetalleDevolucion, UsuarioSesion } from '@almacenity/tipos';
+import type { DetalleDevolucion } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { obtenerResumenAlertas } from '../../api/inventario';
 import {
@@ -12,7 +12,7 @@ import {
   resolverDevolucion,
 } from '../../api/ventas';
 import { ProveedorCarrito } from '../../carrito/ProveedorCarrito';
-import { crearSesion } from '../../pruebas/sesion';
+import { crearSesion, type UsuarioDePrueba } from '../../pruebas/sesion';
 import { rutas } from '../../rutas/enrutador';
 import { ContextoSesion } from '../../sesion/contexto';
 import { formatearPesos } from '../../utilidades/formato';
@@ -37,7 +37,11 @@ const resolverSimulado = vi.mocked(resolverDevolucion);
 const listarSimulado = vi.mocked(listarDevoluciones);
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada de prueba', rol: 'encargada' };
+const ENCARGADA: UsuarioDePrueba = {
+  id: 2,
+  nombre: 'Encargada de prueba',
+  rolPredeterminado: 'encargada',
+};
 
 const PENDIENTE: DetalleDevolucion = {
   id: 31,

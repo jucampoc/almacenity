@@ -1,12 +1,10 @@
-import {
-  ambitoDe,
-  calcularPermisosEfectivos,
-  esPermiso,
-  type AjustePermisoUsuario,
-  type Permiso,
-  type Rol,
-} from '@almacenity/tipos';
+import { ambitoDe, esPermiso, type Permiso } from '@almacenity/tipos';
 import type pg from 'pg';
+import {
+  permisosEfectivosAnteriores,
+  type AjusteAnterior,
+  type RolAnterior,
+} from './modelo-anterior-roles';
 
 export const ESTADO_SIN_BLOQUEOS = 'sin bloqueos';
 export const ESTADO_REQUIERE_RESOLUCION = 'requiere resolución';
@@ -15,10 +13,14 @@ export const SALIDA_ERROR = 1;
 export const SALIDA_REQUIERE_RESOLUCION = 2;
 export const OPCIONES_SOLO_LECTURA = '-c default_transaction_read_only=on';
 
-const ROLES_EMPLEADO: readonly Rol[] = ['encargada', 'empacador', 'distribuidor'];
+const ROLES_EMPLEADO: readonly RolAnterior[] = ['encargada', 'empacador', 'distribuidor'];
 
 export type TipoBloqueo =
-  'dueno_con_ajustes' | 'cliente_con_ajustes' | 'empleado_con_permiso_de_dueno' | 'rol_desconocido';
+  | 'dueno_con_ajustes'
+  | 'cliente_con_ajustes'
+  | 'empleado_con_permiso_de_dueno'
+  | 'rol_desconocido'
+  | 'ajuste_sin_historial';
 
 export type TipoAviso = 'ajustes_sin_efecto_desarrollador' | 'permiso_desconocido';
 
@@ -30,6 +32,8 @@ export const RESOLUCION_POR_BLOQUEO: Record<TipoBloqueo, string> = {
   empleado_con_permiso_de_dueno:
     'Administrar usuarios y roles queda reservado a los dueños (D15): retira el permiso o cambia el usuario al rol de dueño.',
   rol_desconocido: 'El usuario tiene un rol que la migración no conoce: corrige el rol.',
+  ajuste_sin_historial:
+    'La fase 27 borra los ajustes individuales y estos no tienen su acción en el historial de permisos: decide con el dueño si se registran en el historial o se retiran antes de desplegar.',
 };
 
 export interface UsuarioConAjustes {
@@ -37,7 +41,8 @@ export interface UsuarioConAjustes {
   usuarioId: number;
   rol: string;
   activo: boolean;
-  ajustes: AjustePermisoUsuario[];
+  ajustes: AjusteAnterior[];
+  sinHistorial?: string[];
 }
 
 export interface DiferenciaPermisos {
@@ -51,7 +56,7 @@ export interface Bloqueo {
   usuarioId: number;
   rol: string;
   activo: boolean;
-  ajustes: AjustePermisoUsuario[];
+  ajustes: AjusteAnterior[];
   diferencia: DiferenciaPermisos;
   resolucion: string;
 }
@@ -65,7 +70,7 @@ export interface Aviso {
 
 export interface RolDerivadoPrevisto {
   empresaId: number;
-  rolBase: Rol;
+  rolBase: RolAnterior;
   usuarioIds: number[];
   diferencia: DiferenciaPermisos;
 }
@@ -85,7 +90,7 @@ export interface ResultadoVerificacion {
   avisos: Aviso[];
 }
 
-function esRolConocido(rol: string): rol is Rol {
+function esRolConocido(rol: string): rol is RolAnterior {
   return rol === 'desarrollador' || rol === 'dueno' || rol === 'cliente' || esEmpleado(rol);
 }
 
@@ -108,7 +113,7 @@ function cambia(diferencia: DiferenciaPermisos): boolean {
   return diferencia.agregados.length > 0 || diferencia.quitados.length > 0;
 }
 
-function ordenarAjustes(ajustes: AjustePermisoUsuario[]): AjustePermisoUsuario[] {
+function ordenarAjustes(ajustes: AjusteAnterior[]): AjusteAnterior[] {
   return [...ajustes].sort(function (a, b) {
     return a.permiso < b.permiso ? -1 : a.permiso > b.permiso ? 1 : 0;
   });
@@ -145,6 +150,18 @@ export function clasificar(
       .map(function (ajuste) {
         return ajuste.permiso;
       });
+    const sinHistorial = [...(usuario.sinHistorial ?? [])].sort();
+    if (sinHistorial.length > 0) {
+      bloqueos.push({
+        ...base,
+        tipo: 'ajuste_sin_historial',
+        ajustes: ajustes.filter(function (ajuste) {
+          return sinHistorial.includes(ajuste.permiso);
+        }),
+        diferencia: { agregados: [], quitados: [] },
+        resolucion: RESOLUCION_POR_BLOQUEO.ajuste_sin_historial,
+      });
+    }
     if (desconocidos.length > 0) {
       avisos.push({
         tipo: 'permiso_desconocido',
@@ -173,8 +190,8 @@ export function clasificar(
       });
       continue;
     }
-    const efectivos = calcularPermisosEfectivos(usuario.rol, ajustes);
-    const diferencia = diferenciaEntre(efectivos, calcularPermisosEfectivos(usuario.rol, []));
+    const efectivos = permisosEfectivosAnteriores(usuario.rol, ajustes);
+    const diferencia = diferenciaEntre(efectivos, permisosEfectivosAnteriores(usuario.rol, []));
     if (usuario.rol === 'cliente') {
       bloqueos.push({
         ...base,
@@ -246,6 +263,7 @@ interface FilaAjuste {
   activo: boolean;
   permiso: string;
   tipo: 'concedido' | 'quitado';
+  sin_historial: boolean;
 }
 
 interface FilaConteo {
@@ -268,7 +286,12 @@ export async function verificarMigracionRoles(
       'SELECT (SELECT count(*)::int FROM empresas) AS empresas, (SELECT count(*)::int FROM usuarios) AS usuarios',
     );
     const filas = await cliente.query<FilaAjuste>(
-      `SELECT u.empresa_id, u.id AS usuario_id, u.rol::text AS rol, u.activo, p.permiso, p.tipo::text AS tipo
+      `SELECT u.empresa_id, u.id AS usuario_id, u.rol::text AS rol, u.activo, p.permiso, p.tipo::text AS tipo,
+         NOT EXISTS (
+           SELECT 1 FROM usuario_permisos_historial h
+           WHERE h.empresa_id = p.empresa_id AND h.usuario_id = p.usuario_id AND h.permiso = p.permiso
+             AND h.accion::text = CASE p.tipo::text WHEN 'concedido' THEN 'conceder' ELSE 'quitar' END
+         ) AS sin_historial
        FROM usuarios u
        JOIN usuario_permisos p ON p.usuario_id = u.id
        ORDER BY u.empresa_id, u.id, p.permiso`,
@@ -287,6 +310,9 @@ export async function verificarMigracionRoles(
         usuarios.set(fila.usuario_id, usuario);
       }
       usuario.ajustes.push({ permiso: fila.permiso, tipo: fila.tipo });
+      if (fila.sin_historial) {
+        usuario.sinHistorial = [...(usuario.sinHistorial ?? []), fila.permiso];
+      }
     }
     return {
       baseDeDatos: base.rows[0].nombre,

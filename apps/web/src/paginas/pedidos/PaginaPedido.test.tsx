@@ -5,7 +5,6 @@ import type {
   DetallePedidoEmpleado,
   FacturaEmpleado,
   PerfilUsuario,
-  UsuarioSesion,
 } from '@almacenity/tipos';
 import { listarCatalogo, listarVariantesCarrito } from '../../api/catalogo';
 import { ErrorApi } from '../../api/cliente';
@@ -18,7 +17,7 @@ import {
   obtenerFactura,
   obtenerPedido,
 } from '../../api/ventas';
-import { crearPerfil } from '../../pruebas/sesion';
+import { crearPerfil, type UsuarioDePrueba } from '../../pruebas/sesion';
 import { crearPagina, renderizarComo } from '../../pruebas/catalogo';
 import { crearDetalle } from '../../pruebas/pedidos';
 import { formatearFechaHora } from '../../utilidades/fechas';
@@ -61,12 +60,16 @@ vi.mocked(listarPedidosEmpleado).mockResolvedValue({
   totalPaginas: 0,
 });
 
-const DISTRIBUIDOR: UsuarioSesion = {
+const DISTRIBUIDOR: UsuarioDePrueba = {
   id: 4,
   nombre: 'Distribuidor de prueba',
-  rol: 'distribuidor',
+  rolPredeterminado: 'distribuidor',
 };
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada de prueba', rol: 'encargada' };
+const ENCARGADA: UsuarioDePrueba = {
+  id: 2,
+  nombre: 'Encargada de prueba',
+  rolPredeterminado: 'encargada',
+};
 const VERSION = '2026-10-13T15:00:00.000Z';
 
 function crearPedidoEmpleado(cambios: Partial<DetallePedidoEmpleado> = {}): DetallePedidoEmpleado {
@@ -97,7 +100,7 @@ function crearPedidoEmpleado(cambios: Partial<DetallePedidoEmpleado> = {}): Deta
   };
 }
 
-async function abrir(usuario: UsuarioSesion | PerfilUsuario = DISTRIBUIDOR) {
+async function abrir(usuario: UsuarioDePrueba | PerfilUsuario = DISTRIBUIDOR) {
   renderizarComo(usuario, '/pedidos/12');
   return screen.findByRole('heading', { name: 'Pedido #12' });
 }
@@ -227,14 +230,14 @@ describe('PaginaPedido', function () {
 });
 
 describe('PaginaPedido: emisión de factura', function () {
-  const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño de prueba', rol: 'dueno' };
+  const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño de prueba', rolPredeterminado: 'dueno' };
   const FACTURA = { numero: 8 } as FacturaEmpleado;
 
   function formulario() {
     return screen.getByRole('form', { name: 'Emitir factura' });
   }
 
-  async function abrirFormulario(usuario: UsuarioSesion | PerfilUsuario = ENCARGADA) {
+  async function abrirFormulario(usuario: UsuarioDePrueba | PerfilUsuario = ENCARGADA) {
     const interaccion = userEvent.setup();
     await abrir(usuario);
     await interaccion.click(screen.getByRole('button', { name: 'Facturar pedido' }));

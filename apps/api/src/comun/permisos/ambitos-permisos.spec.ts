@@ -1,15 +1,14 @@
 import {
   ambitoDe,
   AMBITOS_PERMISO,
-  calcularPermisosEfectivos,
+  calcularPermisosDeRol,
   CATALOGO_PERMISOS,
   CLASES_ROL_EMPRESA,
   PERMISOS,
   PERMISOS_OBLIGATORIOS_DUENO,
-  PERMISOS_POR_ROL,
   PERMISOS_ROL_CLIENTE,
+  PERMISOS_ROL_PREDETERMINADO,
   permisoAsignableAClase,
-  permisoConcedibleA,
   permisosDelAmbito,
   type ClaseRolEmpresa,
 } from '@almacenity/tipos';
@@ -102,7 +101,7 @@ describe('asignación de permisos por clase de rol', function () {
   it('el Dueño debe conservar usuarios.gestionar y roles.administrar (D12)', function () {
     expect(PERMISOS_OBLIGATORIOS_DUENO).toEqual(['usuarios.gestionar', 'roles.administrar']);
     for (const permiso of PERMISOS_OBLIGATORIOS_DUENO) {
-      expect(PERMISOS_POR_ROL.dueno).toContain(permiso);
+      expect(PERMISOS_ROL_PREDETERMINADO.dueno).toContain(permiso);
       expect(permisoAsignableAClase(permiso, 'empleado')).toBe(false);
     }
   });
@@ -113,7 +112,9 @@ describe('asignación de permisos por clase de rol', function () {
       'mis_pedidos.ver',
       'mis_pedidos.gestionar',
     ]);
-    expect([...PERMISOS_POR_ROL.cliente].sort()).toEqual([...PERMISOS_ROL_CLIENTE].sort());
+    expect([...PERMISOS_ROL_PREDETERMINADO.cliente].sort()).toEqual(
+      [...PERMISOS_ROL_CLIENTE].sort(),
+    );
   });
 });
 
@@ -128,50 +129,40 @@ describe('permiso roles.administrar', function () {
       nombre: 'Administrar roles',
       grupo: 'Usuarios',
       ambito: 'dueno',
-      exclusivoDe: 'dueno',
     });
   });
 
-  it('lo tienen el dueño y el desarrollador; nadie más, ni con ajustes individuales', function () {
-    expect(calcularPermisosEfectivos('dueno', [])).toContain('roles.administrar');
-    expect(calcularPermisosEfectivos('desarrollador', [])).toContain('roles.administrar');
-    for (const rol of [...EMPLEADOS, 'cliente'] as const) {
-      expect(PERMISOS_POR_ROL[rol]).not.toContain('roles.administrar');
-      expect(permisoConcedibleA('roles.administrar', rol)).toBe(false);
-      expect(
-        calcularPermisosEfectivos(rol, [{ permiso: 'roles.administrar', tipo: 'concedido' }]),
-      ).not.toContain('roles.administrar');
+  it('lo tienen el dueño y el desarrollador; ningún empleado ni cliente, aunque su rol lo guarde', function () {
+    expect(calcularPermisosDeRol('dueno', [])).toContain('roles.administrar');
+    expect(calcularPermisosDeRol('desarrollador', [])).toContain('roles.administrar');
+    for (const rol of EMPLEADOS) {
+      expect(PERMISOS_ROL_PREDETERMINADO[rol]).not.toContain('roles.administrar');
     }
+    expect(calcularPermisosDeRol('empleado', ['roles.administrar'])).toEqual([]);
+    expect(calcularPermisosDeRol('cliente', ['roles.administrar'])).toEqual([]);
   });
 });
 
 describe('los valores por defecto respetan los ámbitos', function () {
   it.each(EMPLEADOS)('%s solo tiene permisos de negocio por defecto', function (rol) {
-    for (const permiso of PERMISOS_POR_ROL[rol]) {
+    for (const permiso of PERMISOS_ROL_PREDETERMINADO[rol]) {
       expect(permisoAsignableAClase(permiso, 'empleado')).toBe(true);
     }
   });
 
   it('el dueño solo tiene permisos de dueño o de negocio por defecto', function () {
-    for (const permiso of PERMISOS_POR_ROL.dueno) {
+    for (const permiso of PERMISOS_ROL_PREDETERMINADO.dueno) {
       expect(permisoAsignableAClase(permiso, 'dueno')).toBe(true);
     }
   });
 
-  it('los exclusivos actuales coinciden con su ámbito', function () {
+  it('el catálogo ya no declara exclusividades por rol: solo ámbitos', function () {
     for (const definicion of CATALOGO_PERMISOS) {
-      if (!('exclusivoDe' in definicion)) {
-        continue;
-      }
-      const esperado =
-        definicion.exclusivoDe === 'desarrollador' ? 'plataforma' : definicion.exclusivoDe;
-      expect([definicion.codigo, definicion.ambito]).toEqual([definicion.codigo, esperado]);
+      expect(Object.keys(definicion).sort()).toEqual(['ambito', 'codigo', 'grupo', 'nombre']);
     }
   });
 
-  it('hasta la fase 25 los ajustes individuales siguen igual: usuarios.gestionar se puede conceder a un empleado', function () {
-    for (const rol of EMPLEADOS) {
-      expect(permisoConcedibleA('usuarios.gestionar', rol)).toBe(true);
-    }
+  it('usuarios.gestionar no llega a un empleado aunque su rol lo guarde', function () {
+    expect(calcularPermisosDeRol('empleado', ['usuarios.gestionar'])).toEqual([]);
   });
 });

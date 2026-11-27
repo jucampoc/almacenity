@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
-import type { ClaseUsuario, Permiso, Rol } from '@almacenity/tipos';
+import type { ClaseUsuario, Permiso } from '@almacenity/tipos';
 import { crearSesion } from '../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
 import type { EstadoInicioSesion } from './navegacion';
@@ -12,12 +12,7 @@ function PaginaInicioSesionPrueba() {
   return <p>Inicio de sesión desde {estado?.origen}</p>;
 }
 
-function renderizar(
-  sesion: ValorSesion,
-  permisos?: Permiso[],
-  soloRol?: Rol,
-  soloClase?: ClaseUsuario,
-) {
+function renderizar(sesion: ValorSesion, permisos?: Permiso[], soloClase?: ClaseUsuario) {
   const enrutador = createMemoryRouter(
     [
       { path: '/iniciar-sesion', Component: PaginaInicioSesionPrueba },
@@ -28,7 +23,7 @@ function renderizar(
         },
       },
       {
-        element: <RutaProtegida permisos={permisos} soloRol={soloRol} soloClase={soloClase} />,
+        element: <RutaProtegida permisos={permisos} soloClase={soloClase} />,
         children: [
           {
             path: '/inventario',
@@ -51,18 +46,18 @@ function renderizar(
 describe('RutaProtegida', function () {
   it('una ruta solo para la clase dueño deja entrar al dueño y manda a /sin-permiso a los demás', async function () {
     const { unmount } = renderizar(
-      crearSesion({ usuario: { id: 1, nombre: 'Dueño', rol: 'dueno' } }),
+      crearSesion({ usuario: { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' } }),
       ['roles.administrar'],
-      undefined,
       'dueno',
     );
     expect(await screen.findByText('Contenido protegido')).toBeInTheDocument();
     unmount();
 
     renderizar(
-      crearSesion({ usuario: { id: 5, nombre: 'Desarrollador', rol: 'desarrollador' } }),
+      crearSesion({
+        usuario: { id: 5, nombre: 'Desarrollador', rolPredeterminado: 'desarrollador' },
+      }),
       ['roles.administrar'],
-      undefined,
       'dueno',
     );
     expect(await screen.findByText('Página sin permiso')).toBeInTheDocument();
@@ -77,7 +72,9 @@ describe('RutaProtegida', function () {
   });
 
   it('muestra el contenido con sesión', async function () {
-    renderizar(crearSesion({ usuario: { id: 2, nombre: 'Encargada', rol: 'encargada' } }));
+    renderizar(
+      crearSesion({ usuario: { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' } }),
+    );
 
     expect(await screen.findByText('Contenido protegido')).toBeInTheDocument();
   });
@@ -90,24 +87,29 @@ describe('RutaProtegida', function () {
   });
 
   it('redirige a /sin-permiso sin ninguno de los permisos de la ruta', async function () {
-    renderizar(crearSesion({ usuario: { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' } }), [
-      'categorias.gestionar',
-    ]);
+    renderizar(
+      crearSesion({
+        usuario: { id: 4, nombre: 'Distribuidor', rolPredeterminado: 'distribuidor' },
+      }),
+      ['categorias.gestionar'],
+    );
 
     expect(await screen.findByText('Página sin permiso')).toBeInTheDocument();
   });
 
   it('deja pasar con uno de los permisos de la ruta', async function () {
-    renderizar(crearSesion({ usuario: { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' } }), [
-      'pedidos.ver_todos',
-      'pedidos.ver_propios',
-    ]);
+    renderizar(
+      crearSesion({
+        usuario: { id: 4, nombre: 'Distribuidor', rolPredeterminado: 'distribuidor' },
+      }),
+      ['pedidos.ver_todos', 'pedidos.ver_propios'],
+    );
 
     expect(await screen.findByText('Contenido protegido')).toBeInTheDocument();
   });
 
   it('el dueño ya no pasa por su rol: sin el permiso va a /sin-permiso', async function () {
-    renderizar(crearSesion({ usuario: { id: 1, nombre: 'Dueño', rol: 'dueno' } }), [
+    renderizar(crearSesion({ usuario: { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' } }), [
       'categorias.gestionar',
     ]);
 
@@ -120,7 +122,7 @@ describe('RutaProtegida', function () {
         usuario: {
           id: 1,
           nombre: 'Dueño',
-          rol: 'dueno',
+          rolPredeterminado: 'dueno',
           permisos: ['usuarios.gestionar', 'categorias.gestionar'],
         },
       }),
@@ -130,13 +132,13 @@ describe('RutaProtegida', function () {
     expect(await screen.findByText('Contenido protegido')).toBeInTheDocument();
   });
 
-  it('una ruta de un solo rol rechaza a otro rol aunque tenga el permiso', async function () {
+  it('una ruta de una sola clase rechaza a otra clase aunque tenga el permiso', async function () {
     renderizar(
       crearSesion({
         usuario: {
           id: 9,
           nombre: 'Desarrollador',
-          rol: 'desarrollador',
+          rolPredeterminado: 'desarrollador',
           permisos: ['mis_pedidos.ver'],
         },
       }),
@@ -147,9 +149,9 @@ describe('RutaProtegida', function () {
     expect(await screen.findByText('Página sin permiso')).toBeInTheDocument();
   });
 
-  it('una ruta de un solo rol deja pasar a ese rol con el permiso', async function () {
+  it('una ruta de una sola clase deja pasar a esa clase con el permiso', async function () {
     renderizar(
-      crearSesion({ usuario: { id: 5, nombre: 'Cliente', rol: 'cliente' } }),
+      crearSesion({ usuario: { id: 5, nombre: 'Cliente', rolPredeterminado: 'cliente' } }),
       ['mis_pedidos.ver'],
       'cliente',
     );

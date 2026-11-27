@@ -1,12 +1,10 @@
 import type {
-  PerfilUsuario,
   ProductoEntregado,
   ReporteProductos,
   ReporteUtilidad,
   ReporteVentas,
-  UsuarioSesion,
 } from '@almacenity/tipos';
-import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
@@ -17,6 +15,7 @@ import {
 } from '../../api/reportes';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/reportes', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/reportes')>();
@@ -34,10 +33,10 @@ const productosSimulado = vi.mocked(obtenerReporteProductos);
 const AHORA = new Date('2026-11-18T15:00:00.000Z');
 const RANGO = { desde: '2026-11-01', hasta: '2026-11-18' };
 
-const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño', rol: 'dueno' };
-const DUENO_SIN_COSTOS: PerfilUsuario = {
+const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' };
+const DUENO_SIN_COSTOS: UsuarioDePrueba = {
   ...DUENO,
-  permisos: PERMISOS_POR_ROL.dueno.filter(function (permiso) {
+  permisos: PERMISOS_ROL_PREDETERMINADO.dueno.filter(function (permiso) {
     return permiso !== 'costos.ver';
   }),
 };
@@ -220,9 +219,9 @@ describe('PaginaReportes: secciones y resumen visual', function () {
     });
 
     it('un usuario sin reportes.ver no entra a ninguna sección ni consulta', async function () {
-      const sinReportes: PerfilUsuario = {
+      const sinReportes: UsuarioDePrueba = {
         ...DUENO,
-        permisos: PERMISOS_POR_ROL.dueno.filter(function (permiso) {
+        permisos: PERMISOS_ROL_PREDETERMINADO.dueno.filter(function (permiso) {
           return permiso !== 'reportes.ver';
         }),
       };

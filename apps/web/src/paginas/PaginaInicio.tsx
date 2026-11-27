@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { TAMANO_ICONO } from '../componentes/iconos';
 import { seccionesVisibles } from '../rutas/secciones';
-import { ETIQUETAS_ROL } from '../sesion/etiquetasRol';
+import { nombreDelRol } from '../sesion/etiquetasRol';
 import { useSesion } from '../sesion/useSesion';
 
 export function PaginaInicio() {
@@ -12,7 +12,7 @@ export function PaginaInicio() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-titulo text-texto">Hola, {usuario?.nombre}</h1>
-        <p className="text-texto-suave">Rol: {usuario ? ETIQUETAS_ROL[usuario.rol] : ''}</p>
+        <p className="text-texto-suave">Rol: {usuario ? nombreDelRol(usuario) : ''}</p>
       </div>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {secciones.map(function (seccion) {

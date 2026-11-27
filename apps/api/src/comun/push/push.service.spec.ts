@@ -1,5 +1,9 @@
 import { ConflictException, Logger } from '@nestjs/common';
-import { PERMISOS_POR_ROL, type NotificacionPush } from '@almacenity/tipos';
+import {
+  PERMISOS_ROL_PREDETERMINADO,
+  type NotificacionPush,
+  type RolPredeterminado,
+} from '@almacenity/tipos';
 import { MENSAJE_PUSH_NO_CONFIGURADO } from './mensajes-push';
 import { ErrorProveedorPush, type DestinoPush } from './proveedor-push';
 import type { CandidatoPush, PushRepository } from './push.repository';
@@ -18,7 +22,9 @@ function destino(nombre: string): DestinoPush {
   return { endpoint: `https://fcm.googleapis.com/fcm/send/${nombre}`, p256dh: 'p', auth: 'a' };
 }
 
-const CLASES: Record<CandidatoPush['rol'], CandidatoPush['clase']> = {
+type RolPrueba = RolPredeterminado | 'desarrollador';
+
+const CLASES: Record<RolPrueba, CandidatoPush['clase']> = {
   desarrollador: 'desarrollador',
   dueno: 'dueno',
   encargada: 'empleado',
@@ -29,13 +35,12 @@ const CLASES: Record<CandidatoPush['rol'], CandidatoPush['clase']> = {
 
 function candidato(
   id: number,
-  rol: CandidatoPush['rol'],
+  rol: RolPrueba,
   dispositivos: string[],
-  permisos: readonly string[] = PERMISOS_POR_ROL[rol],
+  permisos: readonly string[] = rol === 'desarrollador' ? [] : PERMISOS_ROL_PREDETERMINADO[rol],
 ): CandidatoPush {
   return {
     id,
-    rol,
     clase: CLASES[rol],
     rolAsignado:
       rol === 'desarrollador'
@@ -117,7 +122,7 @@ describe('PushService', function () {
           2,
           'encargada',
           ['sin-permiso'],
-          PERMISOS_POR_ROL.encargada.filter(function (permiso) {
+          PERMISOS_ROL_PREDETERMINADO.encargada.filter(function (permiso) {
             return permiso !== 'pedidos.ver_todos';
           }),
         ),
@@ -125,7 +130,7 @@ describe('PushService', function () {
           5,
           'distribuidor',
           ['con-permiso'],
-          [...PERMISOS_POR_ROL.distribuidor, 'pedidos.ver_todos'],
+          [...PERMISOS_ROL_PREDETERMINADO.distribuidor, 'pedidos.ver_todos'],
         ),
         candidato(7, 'cliente', ['cliente-sin-ajustes']),
       ]);

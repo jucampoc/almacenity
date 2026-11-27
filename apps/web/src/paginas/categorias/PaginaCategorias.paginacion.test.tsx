@@ -1,10 +1,10 @@
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { UsuarioSesion } from '@almacenity/tipos';
 import { listarCategorias, obtenerResumenAlertas } from '../../api/inventario';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { crearCategoriaDePrueba } from '../../pruebas/inventario';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -13,7 +13,7 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
 
 const listarSimulado = vi.mocked(listarCategorias);
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
 
 function crearCategorias(cantidad: number) {
   return Array.from({ length: cantidad }, function (_valor, indice) {

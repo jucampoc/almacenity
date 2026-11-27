@@ -1,15 +1,15 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
-  PERMISOS_POR_ROL,
+  PERMISOS_ROL_PREDETERMINADO,
   type PedidoEntrega,
   type PerfilUsuario,
   type TableroEntregas,
-  type UsuarioSesion,
 } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { obtenerDespachoEntregas, obtenerTableroEntregas } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -19,29 +19,37 @@ vi.mock('../../api/ventas', async function (importarOriginal) {
 const obtenerSimulado = vi.mocked(obtenerTableroEntregas);
 const despachoSimulado = vi.mocked(obtenerDespachoEntregas);
 
-const DISTRIBUIDOR: UsuarioSesion = {
+const DISTRIBUIDOR: UsuarioDePrueba = {
   id: 4,
   nombre: 'Distribuidor de prueba',
-  rol: 'distribuidor',
+  rolPredeterminado: 'distribuidor',
 };
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada de prueba', rol: 'encargada' };
-const DISTRIBUIDOR_SIN_PERMISO: PerfilUsuario = {
+const ENCARGADA: UsuarioDePrueba = {
+  id: 2,
+  nombre: 'Encargada de prueba',
+  rolPredeterminado: 'encargada',
+};
+const DISTRIBUIDOR_SIN_PERMISO: UsuarioDePrueba = {
   ...DISTRIBUIDOR,
-  permisos: PERMISOS_POR_ROL.distribuidor.filter(function (permiso) {
+  permisos: PERMISOS_ROL_PREDETERMINADO.distribuidor.filter(function (permiso) {
     return permiso !== 'entregas.gestionar';
   }),
 };
-const EMPACADOR: UsuarioSesion = { id: 3, nombre: 'Empacador de prueba', rol: 'empacador' };
-const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño de prueba', rol: 'dueno' };
-const ENCARGADA_SIN_ASIGNAR: PerfilUsuario = {
+const EMPACADOR: UsuarioDePrueba = {
+  id: 3,
+  nombre: 'Empacador de prueba',
+  rolPredeterminado: 'empacador',
+};
+const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño de prueba', rolPredeterminado: 'dueno' };
+const ENCARGADA_SIN_ASIGNAR: UsuarioDePrueba = {
   ...ENCARGADA,
-  permisos: PERMISOS_POR_ROL.encargada.filter(function (permiso) {
+  permisos: PERMISOS_ROL_PREDETERMINADO.encargada.filter(function (permiso) {
     return permiso !== 'entregas.asignar';
   }),
 };
-const ENCARGADA_CON_PERMISO: PerfilUsuario = {
+const ENCARGADA_CON_PERMISO: UsuarioDePrueba = {
   ...ENCARGADA,
-  permisos: [...PERMISOS_POR_ROL.encargada, 'entregas.gestionar'],
+  permisos: [...PERMISOS_ROL_PREDETERMINADO.encargada, 'entregas.gestionar'],
 };
 
 function crearPedido(cambios: Partial<PedidoEntrega> = {}): PedidoEntrega {
@@ -114,7 +122,7 @@ function tarjeta(numero: number) {
   return screen.getByRole('listitem', { name: `Pedido #${numero}` });
 }
 
-async function abrir(usuario: UsuarioSesion | PerfilUsuario = DISTRIBUIDOR) {
+async function abrir(usuario: UsuarioDePrueba | PerfilUsuario = DISTRIBUIDOR) {
   renderizarComo(usuario, '/entregas');
   return screen.findByRole('heading', { level: 1, name: 'Entregas' });
 }

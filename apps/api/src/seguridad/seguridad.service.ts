@@ -24,7 +24,7 @@ import {
   type UsuarioResumen,
 } from '@almacenity/tipos';
 import { MENSAJE_TELEFONO_CON_CUENTA } from '@almacenity/tipos';
-import { ClaseUsuario, Rol, type Usuario } from '../generated/prisma/client';
+import { ClaseUsuario, type Usuario } from '../generated/prisma/client';
 import { EMPRESA_INICIAL_ID } from '../comun/contexto/contexto-peticion';
 import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
 import { violaLlaveForanea } from '../comun/prisma/llave-foranea';
@@ -34,7 +34,6 @@ import { MENSAJE_ROL_INEXISTENTE, MENSAJE_SOLO_DUENO } from './roles/roles.servi
 import { MENSAJES_USUARIO } from './dto/mensajes-usuario';
 import {
   SeguridadRepository,
-  type RolParaAsignar,
   type Transaccion,
   type UsuarioConRol,
   type UsuarioParaCambio,
@@ -46,8 +45,6 @@ const COSTO_HASH = 10;
 export const MENSAJE_SOLO_DESARROLLADOR =
   'Solo un desarrollador puede crear o modificar usuarios desarrolladores';
 export const MENSAJE_ULTIMO_DESARROLLADOR = 'Debe quedar al menos un desarrollador activo';
-export const MENSAJE_DESARROLLADOR_PLATAFORMA =
-  'El rol desarrollador se asigna y se retira desde la plataforma, no desde una empresa';
 
 const MOTIVO_REGISTRO_PUBLICO = 'ruta-publica-hasta-fase-13';
 const MENSAJE_SIN_ROL_CLIENTE = 'La empresa no tiene el rol Cliente';
@@ -65,12 +62,9 @@ export function empresaDeLaCarga(carga: CargaRecibida): number | null {
     : null;
 }
 
-export const MENSAJE_ROL_DOBLE = 'Indica el rol con rolId o con rol, no con ambos';
 export const MENSAJE_ROL_OBLIGATORIO = 'Indica el rol del usuario con rolId';
-const ROLES_EMPLEADO: readonly Rol[] = [Rol.encargada, Rol.empacador, Rol.distribuidor];
 
 interface RolResuelto {
-  rol: Rol;
   clase: ClaseUsuario;
   rolId: number;
 }
@@ -81,46 +75,23 @@ function exigirDueno(actor: UsuarioAutenticado): void {
   }
 }
 
-function rolHeredado(destino: RolParaAsignar, anterior: Rol | null): Rol {
-  if (destino.rolOrigen) {
-    return destino.rolOrigen;
-  }
-  if (destino.clase === ClaseUsuario.dueno) {
-    return Rol.dueno;
-  }
-  if (destino.clase === ClaseUsuario.cliente) {
-    return Rol.cliente;
-  }
-  return anterior !== null && ROLES_EMPLEADO.includes(anterior) ? anterior : Rol.empacador;
-}
-
 async function resolverRol(
   repositorio: SeguridadRepository,
   tx: Transaccion,
-  solicitud: { rol?: Rol; rolId?: number },
-  anterior: Rol | null,
+  rolId: number | undefined,
 ): Promise<RolResuelto | null> {
-  if (solicitud.rol !== undefined && solicitud.rolId !== undefined) {
-    throw new BadRequestException(MENSAJE_ROL_DOBLE);
-  }
-  if (solicitud.rol === undefined && solicitud.rolId === undefined) {
+  if (rolId === undefined) {
     return null;
   }
-  if (solicitud.rol === Rol.desarrollador) {
-    throw new ForbiddenException(MENSAJE_DESARROLLADOR_PLATAFORMA);
-  }
-  const destino =
-    solicitud.rolId !== undefined
-      ? await repositorio.buscarRolParaAsignar(tx, solicitud.rolId)
-      : await repositorio.buscarRolPredeterminado(tx, solicitud.rol as Rol);
+  const destino = await repositorio.buscarRolParaAsignar(tx, rolId);
   if (!destino) {
     throw new BadRequestException(MENSAJE_ROL_INEXISTENTE);
   }
-  return { rol: rolHeredado(destino, anterior), clase: destino.clase, rolId: destino.id };
+  return { clase: destino.clase, rolId: destino.id };
 }
 
-function exigirDesarrolladorSiAplica(actor: CargaToken, ...roles: Rol[]): void {
-  if (actor.rol !== Rol.desarrollador && roles.includes(Rol.desarrollador)) {
+function exigirDesarrolladorSiAplica(actor: UsuarioAutenticado, clase: ClaseUsuario): void {
+  if (actor.clase !== ClaseUsuario.desarrollador && clase === ClaseUsuario.desarrollador) {
     throw new ForbiddenException(MENSAJE_SOLO_DESARROLLADOR);
   }
 }
@@ -130,12 +101,9 @@ function validarActualizacion(
   usuario: UsuarioParaCambio,
   destino: RolResuelto | null,
   solicitud: SolicitudActualizarUsuario,
-  actor: CargaToken,
+  actor: UsuarioAutenticado,
 ): void {
-  exigirDesarrolladorSiAplica(actor, usuario.rol);
-  if (destino !== null && usuario.clase === ClaseUsuario.desarrollador) {
-    throw new ForbiddenException(MENSAJE_DESARROLLADOR_PLATAFORMA);
-  }
+  exigirDesarrolladorSiAplica(actor, usuario.clase);
   const cambiaClase = destino !== null && destino.clase !== usuario.clase;
   if (usuario.id === actor.sub && solicitud.activo === false) {
     throw new BadRequestException('No puedes desactivar tu propio usuario');
@@ -232,7 +200,6 @@ function aResumen(usuario: UsuarioConRol): UsuarioResumen {
     nombre: usuario.nombre,
     telefono: usuario.telefono,
     correo: usuario.correo,
-    rol: usuario.rol,
     clase: usuario.clase,
     rolAsignado: usuario.rolAsignado,
     activo: usuario.activo,
@@ -291,7 +258,6 @@ export class SeguridadService {
           telefono: solicitud.telefono,
           correo,
           contrasenaHash,
-          rol: Rol.cliente,
           clase: ClaseUsuario.cliente,
           rolId: rolCliente.id,
         });
@@ -320,13 +286,12 @@ export class SeguridadService {
     const carga: CargaToken = {
       sub: usuario.id,
       nombre: usuario.nombre,
-      rol: usuario.rol,
       empresaId: usuario.empresaId,
     };
     const tokenAcceso = await this.jwt.signAsync(carga);
     return {
       tokenAcceso,
-      usuario: { id: usuario.id, nombre: usuario.nombre, rol: usuario.rol },
+      usuario: { id: usuario.id, nombre: usuario.nombre, clase: usuario.clase },
     };
   }
 
@@ -336,7 +301,6 @@ export class SeguridadService {
       ? {
           sub: usuario.id,
           nombre: usuario.nombre,
-          rol: usuario.rol,
           empresaId: usuario.empresaId,
           clase: usuario.clase,
           rolAsignado:
@@ -375,7 +339,6 @@ export class SeguridadService {
     return {
       id: vigente.sub,
       nombre: vigente.nombre,
-      rol: vigente.rol,
       permisos: vigente.permisos,
       telefono: usuario.telefono,
       correo: usuario.correo,
@@ -459,7 +422,7 @@ export class SeguridadService {
     const usuario = await convertirConflicto(
       convertirRolEliminado(
         repositorio.enTransaccion(async function (tx) {
-          const destino = await resolverRol(repositorio, tx, solicitud, null);
+          const destino = await resolverRol(repositorio, tx, solicitud.rolId);
           if (!destino) {
             throw new BadRequestException(MENSAJE_ROL_OBLIGATORIO);
           }
@@ -490,7 +453,7 @@ export class SeguridadService {
   ): Promise<UsuarioResumen> {
     const correo =
       typeof solicitud.correo === 'string' ? normalizarCorreo(solicitud.correo) : solicitud.correo;
-    const asignaRol = solicitud.rol !== undefined || solicitud.rolId !== undefined;
+    const asignaRol = solicitud.rolId !== undefined;
     if (asignaRol) {
       exigirDueno(actual);
     }
@@ -513,10 +476,8 @@ export class SeguridadService {
           if (afectaRolesActivos && usuario.clase === ClaseUsuario.desarrollador) {
             await repositorio.bloquearDesarrolladoresActivos(tx);
           }
-          exigirDesarrolladorSiAplica(actual, usuario.rol);
-          const destino = asignaRol
-            ? await resolverRol(repositorio, tx, solicitud, usuario.rol)
-            : null;
+          exigirDesarrolladorSiAplica(actual, usuario.clase);
+          const destino = await resolverRol(repositorio, tx, solicitud.rolId);
           validarActualizacion(usuario, destino, solicitud, actual);
           await verificarUltimosActivos(repositorio, tx, usuario, destino, solicitud, empresaId);
           if (correo) {
@@ -544,7 +505,7 @@ export class SeguridadService {
     actor: UsuarioAutenticado,
   ): Promise<void> {
     const usuario = await this.obtenerUsuarioExistente(id);
-    exigirDesarrolladorSiAplica(actor, usuario.rol);
+    exigirDesarrolladorSiAplica(actor, usuario.clase);
     await this.repositorio.actualizarContrasena(id, await hash(solicitud.contrasena, COSTO_HASH));
   }
 

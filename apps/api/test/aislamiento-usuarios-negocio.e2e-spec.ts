@@ -25,13 +25,11 @@ import { clientePropietario } from './propietario';
 
 const CODIGO_LLAVE_FORANEA = '23503';
 const LLAVES_DE_AUTOR = [
-  'usuario_permisos_asignado_por_fkey',
   'usuario_permisos_historial_realizado_por_fkey',
   'rol_permisos_asignado_por_fkey',
   'roles_historial_realizado_por_fkey',
 ];
 const LLAVES_DE_RELACION = [
-  'usuario_permisos_usuario_id_fkey',
   'usuario_permisos_historial_usuario_id_fkey',
   'suscripciones_push_usuario_id_fkey',
 ];
@@ -393,7 +391,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
     semilla = await sembrarEmpresaB(prisma);
     usuarioA = (
       await prisma.usuario.findFirstOrThrow({
-        where: { empresaId: EMPRESA_INICIAL_ID, rol: 'encargada' },
+        where: { empresaId: EMPRESA_INICIAL_ID, rolAsignado: { rolOrigen: 'encargada' } },
         orderBy: { id: 'asc' },
       })
     ).id;

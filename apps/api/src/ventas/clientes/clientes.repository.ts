@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, type Rol } from '../../generated/prisma/client';
+import { Prisma, type ClaseUsuario } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
@@ -82,13 +82,13 @@ export class ClientesRepository {
     return filas[0] ?? null;
   }
 
-  async buscarRolPorTelefono(tx: Transaccion, digitos: string): Promise<Rol | null> {
-    const filas = await tx.$queryRaw<{ rol: Rol }[]>`
-      SELECT u.rol
+  async buscarClasePorTelefono(tx: Transaccion, digitos: string): Promise<ClaseUsuario | null> {
+    const filas = await tx.$queryRaw<{ clase: ClaseUsuario }[]>`
+      SELECT u.clase::text AS clase
       FROM usuarios u
       WHERE regexp_replace(u.telefono, '[^0-9]', '', 'g') = ${digitos}
       LIMIT 1`;
-    return filas[0]?.rol ?? null;
+    return filas[0]?.clase ?? null;
   }
 
   crear(tx: Transaccion, datos: DatosClienteNuevo): Promise<ClienteSeleccionado> {

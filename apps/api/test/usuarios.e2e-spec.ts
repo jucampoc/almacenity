@@ -8,7 +8,8 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { Permiso } from './../src/comun/decoradores/permiso.decorator';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import type { RolDeSemilla } from './../prisma/roles-predeterminados';
+import { asignacionDeRol, clientePropietario } from './propietario';
 
 const PREFIJO_TELEFONO = '3990001';
 const TELEFONO_EMPACADOR = `${PREFIJO_TELEFONO}001`;
@@ -41,6 +42,7 @@ describe('Usuarios (e2e)', function () {
   let tokenEncargada: string;
   let idDueno: number;
   let idEmpacador: number;
+  const idsRol = {} as Record<Exclude<RolDeSemilla, 'desarrollador'>, number>;
 
   async function limpiar() {
     await prisma.cliente.deleteMany({
@@ -73,6 +75,9 @@ describe('Usuarios (e2e)', function () {
     await app.init();
     prisma = clientePropietario();
     await limpiar();
+    for (const rol of ['dueno', 'encargada', 'empacador', 'distribuidor', 'cliente'] as const) {
+      idsRol[rol] = (await asignacionDeRol(rol)).rolId as number;
+    }
 
     const sesionDueno = await iniciarSesion(TELEFONO_DUENO, CONTRASENA_SEMILLA).expect(200);
     tokenDueno = (sesionDueno.body as RespuestaInicioSesion).tokenAcceso;
@@ -116,28 +121,91 @@ describe('Usuarios (e2e)', function () {
         nombre: 'Encargada de prueba',
       });
       expect(porTelefono.body as UsuarioResumen[]).toEqual([
-        expect.objectContaining({ telefono: '3000000002', rol: 'empacador' }),
+        expect.objectContaining({
+          telefono: '3000000002',
+          clase: 'empleado',
+          rolAsignado: { id: idsRol.empacador, nombre: 'Empacador', clase: 'empleado' },
+        }),
       ]);
     });
 
     it('obtiene un usuario por id y responde 404 si no existe', async function () {
       const respuesta = await comoDueno('get', `/api/seguridad/usuarios/${idDueno}`).expect(200);
 
-      expect(respuesta.body).toMatchObject({ id: idDueno, rol: 'dueno', telefono: TELEFONO_DUENO });
+      expect(respuesta.body).toMatchObject({
+        id: idDueno,
+        clase: 'dueno',
+        rolAsignado: { id: idsRol.dueno, nombre: 'Dueño' },
+        telefono: TELEFONO_DUENO,
+      });
+      expect(respuesta.body).not.toHaveProperty('rol');
       expect(respuesta.text).not.toContain('contrasena');
       await comoDueno('get', '/api/seguridad/usuarios/999999').expect(404);
     });
 
-    it('filtra por rol', async function () {
-      const respuesta = await comoDueno('get', '/api/seguridad/usuarios?rol=cliente').expect(200);
+    it('filtra por el rol asignado', async function () {
+      const respuesta = await comoDueno(
+        'get',
+        `/api/seguridad/usuarios?rolId=${idsRol.cliente}`,
+      ).expect(200);
       const usuarios = respuesta.body as UsuarioResumen[];
 
       expect(usuarios.length).toBeGreaterThan(0);
       expect(
         usuarios.every(function (usuario) {
-          return usuario.rol === 'cliente';
+          return usuario.rolAsignado?.id === idsRol.cliente;
         }),
       ).toBe(true);
+    });
+
+    it('el filtro sigue al rol asignado actual, también con un rol nuevo, y no al rol antiguo', async function () {
+      const creado = await comoDueno('post', '/api/seguridad/roles')
+        .send({ nombre: 'Filtro usuarios e2e', permisos: ['productos.ver'] })
+        .expect(201);
+      const rolNuevo = (creado.body as { id: number }).id;
+      const usuario = await comoDueno('post', '/api/seguridad/usuarios')
+        .send({
+          nombre: 'Filtro rol nuevo e2e',
+          telefono: `${PREFIJO_TELEFONO}050`,
+          contrasena: CONTRASENA_INICIAL,
+          rolId: idsRol.encargada,
+        })
+        .expect(201);
+      const id = (usuario.body as UsuarioResumen).id;
+      try {
+        await comoDueno('patch', `/api/seguridad/usuarios/${id}`)
+          .send({ rolId: rolNuevo })
+          .expect(200);
+
+        const delNuevo = await comoDueno('get', `/api/seguridad/usuarios?rolId=${rolNuevo}`).expect(
+          200,
+        );
+        const deEncargada = await comoDueno(
+          'get',
+          `/api/seguridad/usuarios?rolId=${idsRol.encargada}`,
+        ).expect(200);
+        expect(delNuevo.body).toEqual([
+          expect.objectContaining({
+            id,
+            rolAsignado: { id: rolNuevo, nombre: 'Filtro usuarios e2e', clase: 'empleado' },
+          }),
+        ]);
+        expect(
+          (deEncargada.body as UsuarioResumen[]).some(function (otro) {
+            return otro.id === id;
+          }),
+        ).toBe(false);
+      } finally {
+        await prisma.usuario.delete({ where: { id } });
+        await prisma.rolEmpresa.delete({ where: { id: rolNuevo } });
+      }
+    });
+
+    it('rechaza el filtro por el rol antiguo y un rolId inválido', async function () {
+      const antiguo = await comoDueno('get', '/api/seguridad/usuarios?rol=cliente').expect(400);
+      expect(mensajes(antiguo.body)).toEqual(['La propiedad rol no está permitida']);
+      const invalido = await comoDueno('get', '/api/seguridad/usuarios?rolId=abc').expect(400);
+      expect(mensajes(invalido.body)).toContain('rolId debe ser un número entero positivo');
     });
   });
 
@@ -148,7 +216,7 @@ describe('Usuarios (e2e)', function () {
           nombre: 'Empacador e2e',
           telefono: TELEFONO_EMPACADOR,
           contrasena: CONTRASENA_INICIAL,
-          rol: 'empacador',
+          rolId: idsRol.empacador,
         })
         .expect(201);
       const usuario = respuesta.body as UsuarioResumen;
@@ -158,7 +226,8 @@ describe('Usuarios (e2e)', function () {
         nombre: 'Empacador e2e',
         telefono: TELEFONO_EMPACADOR,
         correo: null,
-        rol: 'empacador',
+        clase: 'empleado',
+        rolAsignado: { id: idsRol.empacador, nombre: 'Empacador', clase: 'empleado' },
         activo: true,
       });
       expect(respuesta.text).not.toContain('contrasena');
@@ -172,7 +241,7 @@ describe('Usuarios (e2e)', function () {
           telefono: TELEFONO_CLIENTE,
           correo: 'cliente.e2e@almacenity.co',
           contrasena: CONTRASENA_INICIAL,
-          rol: 'cliente',
+          rolId: idsRol.cliente,
           direccion: 'Calle 99 # 1-01',
         })
         .expect(201);
@@ -221,7 +290,7 @@ describe('Usuarios (e2e)', function () {
           nombre: 'Repetido',
           telefono: '3000000001',
           contrasena: CONTRASENA_INICIAL,
-          rol: 'empacador',
+          rolId: idsRol.empacador,
         })
         .expect(409);
 
@@ -250,7 +319,6 @@ describe('Usuarios (e2e)', function () {
       nombre: 'Validación e2e',
       telefono: `${PREFIJO_TELEFONO}099`,
       contrasena: CONTRASENA_INICIAL,
-      rol: 'empacador',
     };
 
     it.each([
@@ -266,7 +334,7 @@ describe('Usuarios (e2e)', function () {
       ],
       [
         'cliente sin dirección',
-        { ...base, rol: 'cliente' },
+        { ...base, rolPredeterminado: 'cliente' },
         'La dirección es obligatoria para un cliente',
       ],
       [
@@ -275,9 +343,12 @@ describe('Usuarios (e2e)', function () {
         'La contraseña debe tener entre 8 y 72 caracteres',
       ],
     ])('responde 400 con %s', async function (_caso: string, cuerpo: object, mensaje: string) {
-      const respuesta = await comoDueno('post', '/api/seguridad/usuarios').send(cuerpo).expect(400);
+      const { rolPredeterminado, ...datos } = cuerpo as { rolPredeterminado?: 'cliente' };
+      const respuesta = await comoDueno('post', '/api/seguridad/usuarios')
+        .send({ ...datos, rolId: idsRol[rolPredeterminado ?? 'empacador'] })
+        .expect(400);
 
-      expect(mensajes(respuesta.body)).toEqual([mensaje]);
+      expect([mensajes(respuesta.body)].flat()).toEqual([mensaje]);
     });
 
     it('responde 400 con un id que no es número', async function () {
@@ -292,7 +363,12 @@ describe('Usuarios (e2e)', function () {
   describe('vigencia de la sesión', function () {
     async function crearYEntrar(telefono: string, rol: 'empacador' | 'encargada') {
       const creado = await comoDueno('post', '/api/seguridad/usuarios')
-        .send({ nombre: `Vigencia ${rol}`, telefono, contrasena: CONTRASENA_INICIAL, rol })
+        .send({
+          nombre: `Vigencia ${rol}`,
+          telefono,
+          contrasena: CONTRASENA_INICIAL,
+          rolId: idsRol[rol],
+        })
         .expect(201);
       const sesion = await iniciarSesion(telefono, CONTRASENA_INICIAL).expect(200);
       return {
@@ -320,13 +396,16 @@ describe('Usuarios (e2e)', function () {
       await conToken('/api/prueba-vigencia/encargada', token).expect(200);
 
       await comoDueno('patch', `/api/seguridad/usuarios/${id}`)
-        .send({ rol: 'empacador' })
+        .send({ rolId: idsRol.empacador })
         .expect(200);
 
       const respuesta = await conToken('/api/prueba-vigencia/encargada', token).expect(403);
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
       const perfil = await conToken('/api/seguridad/perfil', token).expect(200);
-      expect(perfil.body).toMatchObject({ id, rol: 'empacador' });
+      expect(perfil.body).toMatchObject({
+        id,
+        rolAsignado: { id: idsRol.empacador, nombre: 'Empacador', clase: 'empleado' },
+      });
     });
 
     it('responde 401 en español sin token', async function () {
@@ -344,7 +423,7 @@ describe('Usuarios (e2e)', function () {
         nombre: 'Caso límite',
         telefono,
         contrasena: CONTRASENA_INICIAL,
-        rol: 'empacador',
+        rolId: idsRol.empacador,
         ...cambios,
       };
     }
@@ -369,7 +448,10 @@ describe('Usuarios (e2e)', function () {
     it('rechaza cambiar un cliente a encargada', async function () {
       const cliente = await comoDueno('post', '/api/seguridad/usuarios')
         .send(
-          cuerpoEmpacador(`${PREFIJO_TELEFONO}007`, { rol: 'cliente', direccion: 'Calle 1 # 2-3' }),
+          cuerpoEmpacador(`${PREFIJO_TELEFONO}007`, {
+            rolId: idsRol.cliente,
+            direccion: 'Calle 1 # 2-3',
+          }),
         )
         .expect(201);
 
@@ -377,7 +459,7 @@ describe('Usuarios (e2e)', function () {
         'patch',
         `/api/seguridad/usuarios/${(cliente.body as UsuarioResumen).id}`,
       )
-        .send({ rol: 'encargada' })
+        .send({ rolId: idsRol.encargada })
         .expect(400);
 
       expect((respuesta.body as { message: string }).message).toBe(

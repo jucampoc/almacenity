@@ -1,16 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type {
-  PaginaDevoluciones as Pagina,
-  ResumenDevolucion,
-  UsuarioSesion,
-} from '@almacenity/tipos';
+import type { PaginaDevoluciones as Pagina, ResumenDevolucion } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { obtenerResumenAlertas } from '../../api/inventario';
 import { listarDevoluciones } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha, formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -25,7 +22,11 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
 const listarSimulado = vi.mocked(listarDevoluciones);
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada de prueba', rol: 'encargada' };
+const ENCARGADA: UsuarioDePrueba = {
+  id: 2,
+  nombre: 'Encargada de prueba',
+  rolPredeterminado: 'encargada',
+};
 
 function crearDevolucion(cambios: Partial<ResumenDevolucion> = {}): ResumenDevolucion {
   return {

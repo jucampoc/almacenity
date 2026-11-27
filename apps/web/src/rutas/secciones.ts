@@ -17,7 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { createElement, type ComponentType, type ReactElement } from 'react';
-import type { ClaseUsuario, PerfilUsuario, Permiso, Rol } from '@almacenity/tipos';
+import type { ClaseUsuario, PerfilUsuario, Permiso } from '@almacenity/tipos';
 import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
 import { ContadorPedidos } from '../componentes/pedidos/ContadorPedidos';
 import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
@@ -72,7 +72,7 @@ export interface Seccion extends RequisitoAcceso {
   etiquetaCorta?: string;
   icono: LucideIcon;
   permisos: Permiso[];
-  enBarra?: Rol[];
+  enBarra?: ClaseUsuario[];
   paginas?: PaginaSeccion[];
   Contador?: ComponentType;
   publica?: boolean;
@@ -89,7 +89,7 @@ export const SECCIONES: Seccion[] = [
     ruta: '/productos',
     etiqueta: 'Productos',
     icono: Tag,
-    enBarra: ['encargada'],
+    enBarra: ['empleado'],
     permisos: ['productos.ver', 'productos.gestionar'],
     entradas: [
       { ruta: '/productos', permisos: ['productos.ver'] },
@@ -117,7 +117,7 @@ export const SECCIONES: Seccion[] = [
     etiqueta: 'Entradas y salidas',
     etiquetaCorta: 'Entradas',
     icono: ArrowLeftRight,
-    enBarra: ['encargada'],
+    enBarra: ['empleado'],
     permisos: ['movimientos.registrar'],
     paginas: [{ elemento: createElement(PaginaMovimientos) }],
   },
@@ -126,7 +126,7 @@ export const SECCIONES: Seccion[] = [
     etiqueta: 'Alertas de stock',
     etiquetaCorta: 'Alertas',
     icono: TriangleAlert,
-    enBarra: ['encargada'],
+    enBarra: ['empleado'],
     permisos: ['alertas.ver'],
     paginas: [{ elemento: createElement(PaginaAlertas) }],
     Contador: ContadorAlertas,
@@ -149,7 +149,7 @@ export const SECCIONES: Seccion[] = [
       'pedidos.gestionar_todos',
       'pedidos.gestionar_propios',
     ],
-    enBarra: ['encargada'],
+    enBarra: ['empleado'],
     paginas: [
       { elemento: createElement(PaginaPedidos) },
       {
@@ -232,7 +232,7 @@ export const SECCIONES: Seccion[] = [
     ruta: '/mis-pedidos',
     etiqueta: 'Mis pedidos',
     icono: ClipboardList,
-    soloRol: 'cliente',
+    soloClase: 'cliente',
     permisos: ['mis_pedidos.ver', 'mis_pedidos.gestionar'],
     paginas: [
       { elemento: createElement(PaginaMisPedidos) },
@@ -318,7 +318,7 @@ export function seccionesDeBarra(usuario: PerfilUsuario): SeccionesBarra {
     return { enBarra: secciones, enMas: [] };
   }
   const preferidas = secciones.filter(function (seccion) {
-    return seccion.enBarra?.includes(usuario.rol);
+    return seccion.enBarra?.includes(usuario.clase);
   });
   const enBarra = (preferidas.length > 0 ? preferidas : secciones).slice(0, MAXIMO_EN_BARRA - 1);
   return {

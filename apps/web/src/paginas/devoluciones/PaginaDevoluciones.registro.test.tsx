@@ -7,7 +7,6 @@ import type {
   OpcionPedidoDevolucion,
   PaginaPedidosParaDevolucion,
   PedidoParaDevolucion,
-  UsuarioSesion,
 } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { obtenerResumenAlertas } from '../../api/inventario';
@@ -19,7 +18,7 @@ import {
   registrarDevolucion,
 } from '../../api/ventas';
 import { ProveedorCarrito } from '../../carrito/ProveedorCarrito';
-import { crearSesion } from '../../pruebas/sesion';
+import { crearSesion, type UsuarioDePrueba } from '../../pruebas/sesion';
 import { rutas } from '../../rutas/enrutador';
 import { ContextoSesion } from '../../sesion/contexto';
 
@@ -45,7 +44,11 @@ const buscarClientesSimulado = vi.mocked(buscarPedidosParaDevolucion);
 const registrarSimulado = vi.mocked(registrarDevolucion);
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada de prueba', rol: 'encargada' };
+const ENCARGADA: UsuarioDePrueba = {
+  id: 2,
+  nombre: 'Encargada de prueba',
+  rolPredeterminado: 'encargada',
+};
 const ESCOBA = 'Escoba plástica';
 const TOALLA = 'Toalla de baño (Azul)';
 

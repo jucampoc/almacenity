@@ -50,8 +50,12 @@ const CORTINA: ProductoResumen = {
   fotoPrincipal: null,
 };
 
-const SESION_ENCARGADA = crearSesion({ usuario: { id: 2, nombre: 'Encargada', rol: 'encargada' } });
-const SESION_EMPACADOR = crearSesion({ usuario: { id: 3, nombre: 'Empacador', rol: 'empacador' } });
+const SESION_ENCARGADA = crearSesion({
+  usuario: { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' },
+});
+const SESION_EMPACADOR = crearSesion({
+  usuario: { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' },
+});
 
 function renderizar(ruta = '/productos', sesion: ValorSesion = SESION_ENCARGADA) {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });

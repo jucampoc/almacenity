@@ -27,7 +27,7 @@ const registrarSimulado = vi.mocked(registrarCliente);
 const ESCOBA = crearLineaCarrito({ cantidad: 3 });
 const RESPUESTA = {
   tokenAcceso: 'token.nuevo',
-  usuario: { id: 40, nombre: 'Ana Pérez', rol: 'cliente' as const },
+  usuario: { id: 40, nombre: 'Ana Pérez', clase: 'cliente' as const },
 };
 
 function paginaSimple(texto: string) {
@@ -205,7 +205,7 @@ describe('PaginaRegistro', function () {
 
   it('con una sesión iniciada redirige al inicio', async function () {
     const enrutador = renderizar(
-      crearSesion({ usuario: { id: 9, nombre: 'Cliente Uno', rol: 'cliente' } }),
+      crearSesion({ usuario: { id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' } }),
     );
 
     expect(await screen.findByText('Inicio')).toBeInTheDocument();
@@ -231,7 +231,9 @@ describe('PaginaRegistro', function () {
     ];
     vi.mocked(listarVariantesCarrito).mockResolvedValue(variantes);
     registrarSimulado.mockResolvedValue(RESPUESTA);
-    vi.mocked(obtenerPerfil).mockResolvedValue(crearPerfil(RESPUESTA.usuario));
+    vi.mocked(obtenerPerfil).mockResolvedValue(
+      crearPerfil({ id: 40, nombre: 'Ana Pérez', rolPredeterminado: 'cliente' }),
+    );
     const carritoAntes = localStorage.getItem(CLAVE_CARRITO);
     const enrutador = renderizarConProveedor('/catalogo/carrito');
     await screen.findByRole('listitem', { name: 'Escoba plástica' });

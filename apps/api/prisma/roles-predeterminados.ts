@@ -1,6 +1,9 @@
-import type { ClaseUsuario, Prisma, Rol } from '../src/generated/prisma/client';
+import type { RolPredeterminado } from '@almacenity/tipos';
+import type { ClaseUsuario, Prisma } from '../src/generated/prisma/client';
 
-export const CLASE_POR_ROL: Record<Rol, ClaseUsuario> = {
+export type RolDeSemilla = RolPredeterminado | 'desarrollador';
+
+export const CLASE_POR_ROL: Record<RolDeSemilla, ClaseUsuario> = {
   desarrollador: 'desarrollador',
   dueno: 'dueno',
   encargada: 'empleado',
@@ -17,7 +20,7 @@ export interface AsignacionRol {
 export async function asignacionPredeterminada(
   tx: Prisma.TransactionClient,
   empresaId: number,
-  rol: Rol,
+  rol: RolDeSemilla,
 ): Promise<AsignacionRol> {
   if (rol === 'desarrollador') {
     return { clase: 'desarrollador', rolId: null };

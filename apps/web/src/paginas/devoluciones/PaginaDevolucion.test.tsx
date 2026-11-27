@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { DetalleDevolucion, ResumenDevolucion, UsuarioSesion } from '@almacenity/tipos';
+import type { DetalleDevolucion, ResumenDevolucion } from '@almacenity/tipos';
 import { obtenerResumenAlertas } from '../../api/inventario';
 import { listarDevoluciones, obtenerDevolucion } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -19,7 +20,11 @@ const listarSimulado = vi.mocked(listarDevoluciones);
 const obtenerSimulado = vi.mocked(obtenerDevolucion);
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada de prueba', rol: 'encargada' };
+const ENCARGADA: UsuarioDePrueba = {
+  id: 2,
+  nombre: 'Encargada de prueba',
+  rolPredeterminado: 'encargada',
+};
 
 const RESUMEN: ResumenDevolucion = {
   id: 31,

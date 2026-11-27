@@ -1,11 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type {
-  PaginaPedidosEmpleado,
-  PerfilUsuario,
-  ResumenPedidoEmpleado,
-  UsuarioSesion,
-} from '@almacenity/tipos';
+import type { PaginaPedidosEmpleado, ResumenPedidoEmpleado } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { obtenerResumenAlertas } from '../../api/inventario';
 import {
@@ -17,6 +12,7 @@ import {
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -40,13 +36,17 @@ const obtenerClienteSimulado = vi.mocked(obtenerClientePedido);
 const MENSAJE_RANGO = 'La fecha desde no puede ser posterior a la fecha hasta';
 vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
 
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada de prueba', rol: 'encargada' };
-const DISTRIBUIDOR: UsuarioSesion = {
+const ENCARGADA: UsuarioDePrueba = {
+  id: 2,
+  nombre: 'Encargada de prueba',
+  rolPredeterminado: 'encargada',
+};
+const DISTRIBUIDOR: UsuarioDePrueba = {
   id: 4,
   nombre: 'Distribuidor de prueba',
-  rol: 'distribuidor',
+  rolPredeterminado: 'distribuidor',
 };
-const SIN_CONSULTA: PerfilUsuario = {
+const SIN_CONSULTA: UsuarioDePrueba = {
   ...DISTRIBUIDOR,
   permisos: ['pedidos.crear_por_cliente', 'pedidos.gestionar_propios'],
 };

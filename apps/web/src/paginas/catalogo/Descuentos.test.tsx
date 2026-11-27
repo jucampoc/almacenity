@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PedidoCliente, UsuarioSesion, VarianteCarrito } from '@almacenity/tipos';
+import type { PedidoCliente, VarianteCarrito } from '@almacenity/tipos';
 import {
   listarCatalogo,
   listarCategoriasCatalogo,
@@ -19,6 +19,7 @@ import {
   renderizarComo,
   TOALLA_CATALOGO,
 } from '../../pruebas/catalogo';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/catalogo', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/catalogo')>();
@@ -36,7 +37,7 @@ vi.mock('../../api/ventas', async function (importarOriginal) {
   return { ...original, crearPedidoCliente: vi.fn() };
 });
 
-const CLIENTE: UsuarioSesion = { id: 9, nombre: 'Cliente Uno', rol: 'cliente' };
+const CLIENTE: UsuarioDePrueba = { id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' };
 const ESCOBA_REBAJADA = {
   ...ESCOBA_CATALOGO,
   precio: 8415,

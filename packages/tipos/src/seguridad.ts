@@ -1,15 +1,4 @@
-export const ROLES = [
-  'desarrollador',
-  'dueno',
-  'encargada',
-  'empacador',
-  'distribuidor',
-  'cliente',
-] as const;
-
 export const MENSAJE_TELEFONO_CON_CUENTA = 'Este teléfono ya tiene una cuenta. Inicia sesión.';
-
-export type Rol = (typeof ROLES)[number];
 
 export const CLASES_USUARIO = ['desarrollador', 'dueno', 'empleado', 'cliente'] as const;
 
@@ -29,19 +18,17 @@ export interface SolicitudInicioSesion {
 export interface UsuarioSesion {
   id: number;
   nombre: string;
-  rol: Rol;
+  clase: ClaseUsuario;
 }
 
 export interface PerfilUsuario extends UsuarioSesion {
   permisos: string[];
-  clase?: ClaseUsuario;
+  rolAsignado: RolAsignado | null;
 }
 
 export interface PerfilPropio extends PerfilUsuario {
   telefono: string;
   correo: string | null;
-  clase: ClaseUsuario;
-  rolAsignado: RolAsignado | null;
 }
 
 export interface SolicitudActualizarPerfil {
@@ -57,7 +44,6 @@ export interface SolicitudCambiarContrasena {
 export interface CargaToken {
   sub: number;
   nombre: string;
-  rol: Rol;
   empresaId: number;
 }
 
@@ -71,7 +57,6 @@ export interface UsuarioResumen {
   nombre: string;
   telefono: string;
   correo: string | null;
-  rol: Rol;
   clase: ClaseUsuario;
   rolAsignado: RolAsignado | null;
   activo: boolean;
@@ -80,7 +65,7 @@ export interface UsuarioResumen {
 
 export interface FiltroUsuarios {
   busqueda?: string;
-  rol?: Rol;
+  rolId?: number;
 }
 
 export interface SolicitudCrearUsuario {
@@ -88,15 +73,13 @@ export interface SolicitudCrearUsuario {
   telefono: string;
   correo?: string;
   contrasena: string;
-  rol?: Rol;
-  rolId?: number;
+  rolId: number;
   direccion?: string;
 }
 
 export interface SolicitudActualizarUsuario {
   nombre?: string;
   correo?: string | null;
-  rol?: Rol;
   rolId?: number;
   activo?: boolean;
 }

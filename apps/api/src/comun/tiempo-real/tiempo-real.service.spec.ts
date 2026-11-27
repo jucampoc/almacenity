@@ -10,7 +10,6 @@ function usuario(sub: number, permisos: Permiso[]): UsuarioAutenticado {
   return {
     sub,
     nombre: `Usuario ${sub}`,
-    rol: 'encargada',
     empresaId: 1,
     clase: 'empleado',
     rolAsignado: null,

@@ -4,5 +4,5 @@ import { DisenoAplicacion } from './DisenoAplicacion';
 
 export function DisenoSegunRol() {
   const { usuario } = useSesion();
-  return usuario?.rol === 'cliente' ? <DisenoCatalogo /> : <DisenoAplicacion />;
+  return usuario?.clase === 'cliente' ? <DisenoCatalogo /> : <DisenoAplicacion />;
 }

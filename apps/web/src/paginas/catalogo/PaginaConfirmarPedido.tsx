@@ -262,7 +262,7 @@ export function PaginaConfirmarPedido() {
   if (!usuario) {
     return <Navigate to="/iniciar-sesion" replace state={ORIGEN_CONFIRMAR} />;
   }
-  if (usuario.rol !== 'cliente') {
+  if (usuario.clase !== 'cliente') {
     return <Navigate to={RUTA_CARRITO} replace />;
   }
   return <FormularioConfirmacion />;

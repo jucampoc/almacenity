@@ -12,26 +12,32 @@ import {
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
+import { revertirContraccionRoles } from './aislamiento/estado-anterior-roles';
 import { enTransaccionSqlRevertida, insertar, intentar } from './aislamiento/sql-revertido';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
 
 const CODIGO_LLAVE_FORANEA = '23503';
 const CODIGO_CHEQUEO = '23514';
-const TABLAS_RELACION = ['usuario_permisos', 'usuario_permisos_historial', 'suscripciones_push'];
+const TABLAS_RELACION = ['usuario_permisos_historial', 'suscripciones_push'];
+const TABLAS_RELACION_FASE_6C = ['usuario_permisos', ...TABLAS_RELACION];
+
+const LLAVE_AJUSTES_FASE_6C =
+  'FOREIGN KEY (empresa_id, usuario_id) REFERENCES usuarios(empresa_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT';
 
 const LLAVES: Record<string, string> = {
-  usuario_permisos_usuario_id_fkey:
-    'FOREIGN KEY (empresa_id, usuario_id) REFERENCES usuarios(empresa_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT',
   usuario_permisos_historial_usuario_id_fkey:
     'FOREIGN KEY (empresa_id, usuario_id) REFERENCES usuarios(empresa_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT',
   suscripciones_push_usuario_id_fkey:
     'FOREIGN KEY (empresa_id, usuario_id) REFERENCES usuarios(empresa_id, id) ON UPDATE RESTRICT ON DELETE CASCADE',
 };
 
+const LLAVES_FASE_6C: Record<string, string> = {
+  usuario_permisos_usuario_id_fkey: LLAVE_AJUSTES_FASE_6C,
+  ...LLAVES,
+};
+
 const LLAVES_DE_AUTOR: Record<string, string> = {
-  usuario_permisos_asignado_por_fkey:
-    'FOREIGN KEY (asignado_por) REFERENCES usuarios(id) ON UPDATE CASCADE ON DELETE RESTRICT',
   usuario_permisos_historial_realizado_por_fkey:
     'FOREIGN KEY (realizado_por) REFERENCES usuarios(id) ON UPDATE CASCADE ON DELETE RESTRICT',
 };
@@ -96,7 +102,7 @@ function sqlMigracion(): string {
 async function restaurarEstadoAnterior(cliente: PoolClient): Promise<void> {
   await cliente.query('DROP TRIGGER "usuarios_empresa_inmutable" ON "usuarios"');
   await cliente.query('DROP FUNCTION "usuarios_empresa_inmutable"()');
-  for (const tabla of TABLAS_RELACION) {
+  for (const tabla of TABLAS_RELACION_FASE_6C) {
     await cliente.query(`ALTER TABLE "${tabla}" DROP CONSTRAINT "${tabla}_usuario_id_fkey"`);
     await cliente.query(`DROP INDEX "${tabla}_empresa_id_usuario_id_idx"`);
   }
@@ -108,7 +114,7 @@ async function restaurarEstadoAnterior(cliente: PoolClient): Promise<void> {
 
 async function huellas(cliente: PoolClient): Promise<Record<string, string>> {
   const resultado: Record<string, string> = {};
-  for (const tabla of ['usuarios', ...TABLAS_RELACION]) {
+  for (const tabla of ['usuarios', ...TABLAS_RELACION_FASE_6C]) {
     const { rows } = await cliente.query<{ huella: string }>(
       `SELECT count(*)::int || ':' || md5(coalesce(string_agg(to_jsonb(t)::text, '|' ORDER BY t."id"), '')) AS "huella"
        FROM "${tabla}" t`,
@@ -126,7 +132,7 @@ async function empacadorDe(cliente: PoolClient, empresaId: number): Promise<numb
   return rows[0].id;
 }
 
-describe('Filas de permisos, historial y suscripciones push con usuario de la misma empresa (e2e)', function () {
+describe('Filas del historial de permisos y suscripciones push con usuario de la misma empresa (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let semilla: SemillaEmpresaB;
@@ -142,7 +148,7 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
     semilla = await sembrarEmpresaB(prisma);
     usuarioA = (
       await prisma.usuario.findFirstOrThrow({
-        where: { empresaId: EMPRESA_INICIAL_ID, rol: 'encargada' },
+        where: { empresaId: EMPRESA_INICIAL_ID, rolAsignado: { rolOrigen: 'encargada' } },
         orderBy: { id: 'asc' },
       })
     ).id;
@@ -153,7 +159,7 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
     await app.close();
   });
 
-  it('las tres llaves son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor siguen simples', async function () {
+  it('las dos llaves son compuestas hacia usuarios(empresa_id, id), con índice, y la de autor sigue simple', async function () {
     await enTransaccionSqlRevertida(async function (cliente) {
       const { rows: llaves } = await cliente.query<{ nombre: string; definicion: string }>(
         `SELECT "conname" AS "nombre", pg_get_constraintdef("oid") AS "definicion" FROM pg_constraint
@@ -237,7 +243,6 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
         nombre: 'Usuario B sin filas',
         telefono: '3990098900',
         contrasena_hash: 'x',
-        rol: 'empacador',
         clase: 'empleado',
         rol_id: await empacadorDe(cliente, semilla.empresaId),
       });
@@ -283,7 +288,7 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
     });
   });
 
-  it('borrar un usuario borra sus suscripciones push y sigue impedido por sus permisos', async function () {
+  it('borrar un usuario borra sus suscripciones push y sigue impedido por su historial de permisos', async function () {
     await enTransaccionSqlRevertida(async function (cliente) {
       const crear = async function (telefono: string) {
         return insertar(cliente, 'usuarios', {
@@ -291,13 +296,12 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
           nombre: `Usuario B ${telefono}`,
           telefono,
           contrasena_hash: 'x',
-          rol: 'empacador',
           clase: 'empleado',
           rol_id: await empacadorDe(cliente, semilla.empresaId),
         });
       };
       const conPush = await crear('3990098901');
-      const conPermiso = await crear('3990098902');
+      const conHistorial = await crear('3990098902');
       const push = await insertar(
         cliente,
         'suscripciones_push',
@@ -305,13 +309,17 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
       );
       await insertar(
         cliente,
-        'usuario_permisos',
-        FILAS.usuario_permisos(semilla.empresaId, conPermiso.id, semilla.usuarios.dueno.id),
+        'usuario_permisos_historial',
+        FILAS.usuario_permisos_historial(
+          semilla.empresaId,
+          conHistorial.id,
+          semilla.usuarios.dueno.id,
+        ),
       );
 
       await cliente.query('DELETE FROM "usuarios" WHERE "id" = $1', [conPush.id]);
       const borrado = await intentar(cliente, function () {
-        return cliente.query('DELETE FROM "usuarios" WHERE "id" = $1', [conPermiso.id]);
+        return cliente.query('DELETE FROM "usuarios" WHERE "id" = $1', [conHistorial.id]);
       });
 
       const { rows } = await cliente.query('SELECT 1 FROM "suscripciones_push" WHERE "id" = $1', [
@@ -319,7 +327,7 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
       ]);
       expect(rows).toEqual([]);
       expect(borrado?.code).toBe(CODIGO_LLAVE_FORANEA);
-      expect(borrado?.constraint).toBe('usuario_permisos_usuario_id_fkey');
+      expect(borrado?.constraint).toBe('usuario_permisos_historial_usuario_id_fkey');
     });
   });
 
@@ -334,7 +342,8 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
 
     it('al aplicarse sobre filas existentes las valida sin cambiar sus datos', async function () {
       await enTransaccionSqlRevertida(async function (cliente) {
-        for (const tabla of TABLAS_RELACION) {
+        await revertirContraccionRoles(cliente);
+        for (const tabla of TABLAS_RELACION_FASE_6C) {
           await insertar(cliente, tabla, FILAS[tabla](EMPRESA_INICIAL_ID, usuarioA, usuarioA));
         }
         await restaurarEstadoAnterior(cliente);
@@ -346,7 +355,7 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
         const { rows } = await cliente.query<{ validadas: number }>(
           `SELECT count(*)::int AS "validadas" FROM pg_constraint
            WHERE "conname" = ANY ($1::text[]) AND "convalidated"`,
-          [Object.keys(LLAVES)],
+          [Object.keys(LLAVES_FASE_6C)],
         );
         expect(rows[0].validadas).toBe(3);
       });
@@ -354,6 +363,7 @@ describe('Filas de permisos, historial y suscripciones push con usuario de la mi
 
     it('falla sin cambiar nada si una fila de B apunta a un usuario de A', async function () {
       await enTransaccionSqlRevertida(async function (cliente) {
+        await revertirContraccionRoles(cliente);
         await restaurarEstadoAnterior(cliente);
         await insertar(
           cliente,

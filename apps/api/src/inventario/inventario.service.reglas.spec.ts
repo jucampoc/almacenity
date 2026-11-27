@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { PERMISOS_POR_ROL, type SolicitudCrearProducto } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO, type SolicitudCrearProducto } from '@almacenity/tipos';
 import { Prisma } from '../generated/prisma/client';
 import { InventarioRepository, type ProductoConRelaciones } from './inventario.repository';
 import { calcularPrecioVigente, InventarioService } from './inventario.service';
@@ -201,7 +201,7 @@ describe('InventarioService (reglas)', function () {
         }),
       );
 
-      const producto = await servicio.obtenerProducto(1, PERMISOS_POR_ROL.encargada);
+      const producto = await servicio.obtenerProducto(1, PERMISOS_ROL_PREDETERMINADO.encargada);
 
       expect(producto.bajoMinimo).toBe(false);
       expect(producto.variantes[0]).toMatchObject({ stockDisponible: 4, costoPromedio: 1500.5 });
@@ -210,9 +210,9 @@ describe('InventarioService (reglas)', function () {
     it('obtenerProducto responde 404 si no existe', async function () {
       repositorio.buscarProductoPorId.mockResolvedValue(null);
 
-      await expect(servicio.obtenerProducto(9, PERMISOS_POR_ROL.encargada)).rejects.toThrow(
-        new NotFoundException('El producto no existe'),
-      );
+      await expect(
+        servicio.obtenerProducto(9, PERMISOS_ROL_PREDETERMINADO.encargada),
+      ).rejects.toThrow(new NotFoundException('El producto no existe'));
     });
   });
 
@@ -265,7 +265,7 @@ describe('InventarioService (reglas)', function () {
       'rechaza %s',
       async function (_caso: string, solicitud: SolicitudCrearProducto, mensaje: string) {
         await expect(
-          servicio.crearProducto(solicitud, 2, PERMISOS_POR_ROL.encargada),
+          servicio.crearProducto(solicitud, 2, PERMISOS_ROL_PREDETERMINADO.encargada),
         ).rejects.toThrow(new BadRequestException(mensaje));
         expect(repositorio.crearProducto).not.toHaveBeenCalled();
       },
@@ -277,12 +277,12 @@ describe('InventarioService (reglas)', function () {
       repositorio.buscarCategoriaPorId.mockResolvedValue(null);
 
       await expect(
-        servicio.crearProducto(SOLICITUD_SIMPLE, 2, PERMISOS_POR_ROL.encargada),
+        servicio.crearProducto(SOLICITUD_SIMPLE, 2, PERMISOS_ROL_PREDETERMINADO.encargada),
       ).rejects.toThrow(new BadRequestException('La categoría no existe'));
     });
 
     it('crea la variante "Única" con el código en mayúsculas y el usuario de la sesión', async function () {
-      await servicio.crearProducto(SOLICITUD_SIMPLE, 2, PERMISOS_POR_ROL.encargada);
+      await servicio.crearProducto(SOLICITUD_SIMPLE, 2, PERMISOS_ROL_PREDETERMINADO.encargada);
 
       expect(repositorio.crearProducto).toHaveBeenCalledWith(
         {
@@ -302,7 +302,7 @@ describe('InventarioService (reglas)', function () {
     });
 
     it('normaliza los códigos de variante y los verifica', async function () {
-      await servicio.crearProducto(SOLICITUD_VARIANTES, 2, PERMISOS_POR_ROL.encargada);
+      await servicio.crearProducto(SOLICITUD_VARIANTES, 2, PERMISOS_ROL_PREDETERMINADO.encargada);
 
       expect(repositorio.buscarVariantesPorCodigos).toHaveBeenCalledWith(['P-100-R']);
       const [datos] = repositorio.crearProducto.mock.calls[0] as [{ variantes: unknown[] }];
@@ -322,7 +322,7 @@ describe('InventarioService (reglas)', function () {
       };
 
       await expect(
-        servicio.crearProducto(solicitud, 2, PERMISOS_POR_ROL.encargada),
+        servicio.crearProducto(solicitud, 2, PERMISOS_ROL_PREDETERMINADO.encargada),
       ).rejects.toThrow(
         new BadRequestException('El código de variante P-100-X está repetido en el formulario'),
       );
@@ -333,7 +333,7 @@ describe('InventarioService (reglas)', function () {
       repositorio.buscarProductoPorCodigo.mockResolvedValue({ id: 5, codigo: 'P-100' });
 
       await expect(
-        servicio.crearProducto(SOLICITUD_SIMPLE, 2, PERMISOS_POR_ROL.encargada),
+        servicio.crearProducto(SOLICITUD_SIMPLE, 2, PERMISOS_ROL_PREDETERMINADO.encargada),
       ).rejects.toThrow(new ConflictException('El código de producto P-100 ya está registrado'));
     });
 
@@ -341,7 +341,7 @@ describe('InventarioService (reglas)', function () {
       repositorio.buscarVariantesPorCodigos.mockResolvedValue([{ id: 9, codigo: 'P-100-R' }]);
 
       await expect(
-        servicio.crearProducto(SOLICITUD_VARIANTES, 2, PERMISOS_POR_ROL.encargada),
+        servicio.crearProducto(SOLICITUD_VARIANTES, 2, PERMISOS_ROL_PREDETERMINADO.encargada),
       ).rejects.toThrow(new ConflictException('El código de variante P-100-R ya está registrado'));
     });
 
@@ -354,7 +354,7 @@ describe('InventarioService (reglas)', function () {
         repositorio.crearProducto.mockRejectedValue(crearErrorUnico(tabla, indice));
 
         await expect(
-          servicio.crearProducto(SOLICITUD_SIMPLE, 2, PERMISOS_POR_ROL.encargada),
+          servicio.crearProducto(SOLICITUD_SIMPLE, 2, PERMISOS_ROL_PREDETERMINADO.encargada),
         ).rejects.toThrow(new ConflictException(mensaje));
       },
     );
@@ -364,7 +364,7 @@ describe('InventarioService (reglas)', function () {
       repositorio.crearProducto.mockRejectedValue(otro);
 
       await expect(
-        servicio.crearProducto(SOLICITUD_SIMPLE, 2, PERMISOS_POR_ROL.encargada),
+        servicio.crearProducto(SOLICITUD_SIMPLE, 2, PERMISOS_ROL_PREDETERMINADO.encargada),
       ).rejects.toBe(otro);
     });
   });
@@ -374,7 +374,7 @@ describe('InventarioService (reglas)', function () {
       repositorio.buscarProductoPorId.mockResolvedValue(null);
 
       await expect(
-        servicio.actualizarProducto(9, { nombre: 'X' }, PERMISOS_POR_ROL.encargada),
+        servicio.actualizarProducto(9, { nombre: 'X' }, PERMISOS_ROL_PREDETERMINADO.encargada),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
@@ -383,7 +383,7 @@ describe('InventarioService (reglas)', function () {
       repositorio.buscarCategoriaPorId.mockResolvedValue(null);
 
       await expect(
-        servicio.actualizarProducto(1, { categoriaId: 99 }, PERMISOS_POR_ROL.encargada),
+        servicio.actualizarProducto(1, { categoriaId: 99 }, PERMISOS_ROL_PREDETERMINADO.encargada),
       ).rejects.toThrow(new BadRequestException('La categoría no existe'));
       expect(repositorio.actualizarProducto).not.toHaveBeenCalled();
     });

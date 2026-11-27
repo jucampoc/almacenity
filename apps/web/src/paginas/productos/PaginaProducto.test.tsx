@@ -70,8 +70,12 @@ function normalizar(texto: string | null): string {
   return (texto ?? '').replace(/\s/g, ' ');
 }
 
-const SESION_ENCARGADA = crearSesion({ usuario: { id: 2, nombre: 'Encargada', rol: 'encargada' } });
-const SESION_EMPACADOR = crearSesion({ usuario: { id: 3, nombre: 'Empacador', rol: 'empacador' } });
+const SESION_ENCARGADA = crearSesion({
+  usuario: { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' },
+});
+const SESION_EMPACADOR = crearSesion({
+  usuario: { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' },
+});
 
 function renderizar(id = 2, sesion: ValorSesion = SESION_ENCARGADA) {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });

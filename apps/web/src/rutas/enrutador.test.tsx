@@ -2,14 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { PERMISOS, type PerfilUsuario, type Permiso, type UsuarioSesion } from '@almacenity/tipos';
+import { PERMISOS, type PerfilUsuario, type Permiso } from '@almacenity/tipos';
 import { listarCategoriasCatalogo } from '../api/catalogo';
 import {
   obtenerReporteProductos,
   obtenerReporteUtilidad,
   obtenerReporteVentas,
 } from '../api/reportes';
-import { crearSesion } from '../pruebas/sesion';
+import { crearSesion, type UsuarioDePrueba } from '../pruebas/sesion';
 import { ContextoSesion } from '../sesion/contexto';
 import {
   listarCategorias,
@@ -61,7 +61,7 @@ vi.mocked(obtenerReporteVentas).mockResolvedValue({
   dias: [],
 });
 
-function renderizar(usuario: UsuarioSesion | PerfilUsuario, ruta: string) {
+function renderizar(usuario: UsuarioDePrueba | PerfilUsuario, ruta: string) {
   const enrutador = createMemoryRouter(rutas, { initialEntries: [ruta] });
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -76,21 +76,27 @@ function renderizar(usuario: UsuarioSesion | PerfilUsuario, ruta: string) {
 
 describe('Navegación por permisos', function () {
   it('un empacador que entra a /reportes termina en /sin-permiso', async function () {
-    const enrutador = renderizar({ id: 3, nombre: 'Empacador', rol: 'empacador' }, '/reportes');
+    const enrutador = renderizar(
+      { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' },
+      '/reportes',
+    );
 
     expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
     expect(enrutador.state.location.pathname).toBe('/sin-permiso');
   });
 
   it('el dueño entra a /reportes', async function () {
-    const enrutador = renderizar({ id: 1, nombre: 'Dueño', rol: 'dueno' }, '/reportes');
+    const enrutador = renderizar(
+      { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' },
+      '/reportes',
+    );
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Reportes' })).toBeInTheDocument();
     expect(enrutador.state.location.pathname).toBe('/reportes');
   });
 
   it('el inicio muestra accesos rápidos solo a las secciones del rol', async function () {
-    renderizar({ id: 4, nombre: 'Distribuidor', rol: 'distribuidor' }, '/');
+    renderizar({ id: 4, nombre: 'Distribuidor', rolPredeterminado: 'distribuidor' }, '/');
 
     expect(await screen.findByRole('heading', { name: 'Hola, Distribuidor' })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Catálogo' })).toHaveLength(3);
@@ -100,7 +106,7 @@ describe('Navegación por permisos', function () {
   it.each(['/categorias', '/movimientos', '/pedidos/nuevo'])(
     'el dueño que entra directo a %s termina en /sin-permiso',
     async function (ruta) {
-      const enrutador = renderizar({ id: 1, nombre: 'Dueño', rol: 'dueno' }, ruta);
+      const enrutador = renderizar({ id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' }, ruta);
 
       expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
       expect(enrutador.state.location.pathname).toBe('/sin-permiso');
@@ -108,7 +114,7 @@ describe('Navegación por permisos', function () {
   );
 
   it('el inicio del dueño no muestra Categorías ni Entradas y salidas', async function () {
-    renderizar({ id: 1, nombre: 'Dueño', rol: 'dueno' }, '/');
+    renderizar({ id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' }, '/');
 
     expect(await screen.findByRole('heading', { name: 'Hola, Dueño' })).toBeInTheDocument();
     for (const nombre of ['Categorías', 'Entradas y salidas', 'Mis pedidos']) {
@@ -122,7 +128,7 @@ describe('Navegación por permisos', function () {
       {
         id: 1,
         nombre: 'Dueño',
-        rol: 'dueno',
+        rolPredeterminado: 'dueno',
         permisos: ['usuarios.gestionar', 'productos.ver', 'categorias.gestionar'],
       },
       '/categorias',
@@ -138,7 +144,7 @@ describe('Navegación por permisos', function () {
       {
         id: 3,
         nombre: 'Empacador',
-        rol: 'empacador',
+        rolPredeterminado: 'empacador',
         permisos: [
           'productos.ver',
           'ubicaciones.gestionar',
@@ -154,10 +160,18 @@ describe('Navegación por permisos', function () {
   });
 
   it.each([
-    ['el desarrollador', { id: 7, nombre: 'Desarrollador', rol: 'desarrollador' as const }],
+    [
+      'el desarrollador',
+      { id: 7, nombre: 'Desarrollador', rolPredeterminado: 'desarrollador' as const },
+    ],
     [
       'una encargada con todos los permisos',
-      { id: 2, nombre: 'Encargada', rol: 'encargada' as const, permisos: [...PERMISOS] },
+      {
+        id: 2,
+        nombre: 'Encargada',
+        rolPredeterminado: 'encargada' as const,
+        permisos: [...PERMISOS],
+      },
     ],
   ])('%s no accede a Mis pedidos', async function (_caso, usuario) {
     const enrutador = renderizar(usuario, '/mis-pedidos');
@@ -168,7 +182,10 @@ describe('Navegación por permisos', function () {
   });
 
   it('el dueño entra a la ficha de un producto y ve su historial de movimientos', async function () {
-    const enrutador = renderizar({ id: 1, nombre: 'Dueño', rol: 'dueno' }, '/productos/1');
+    const enrutador = renderizar(
+      { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' },
+      '/productos/1',
+    );
 
     expect(await screen.findByRole('heading', { name: 'Escoba plástica' })).toBeInTheDocument();
     expect(
@@ -178,7 +195,10 @@ describe('Navegación por permisos', function () {
   });
 
   it('el empacador abre la lista y la ficha de productos en solo lectura', async function () {
-    const enrutador = renderizar({ id: 3, nombre: 'Empacador', rol: 'empacador' }, '/productos/1');
+    const enrutador = renderizar(
+      { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' },
+      '/productos/1',
+    );
 
     expect(await screen.findByRole('heading', { name: 'Escoba plástica' })).toBeInTheDocument();
     expect(enrutador.state.location.pathname).toBe('/productos/1');
@@ -188,7 +208,7 @@ describe('Navegación por permisos', function () {
 
   it('el empacador que entra a /productos/nuevo termina en /sin-permiso', async function () {
     const enrutador = renderizar(
-      { id: 3, nombre: 'Empacador', rol: 'empacador' },
+      { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' },
       '/productos/nuevo',
     );
 
@@ -197,8 +217,8 @@ describe('Navegación por permisos', function () {
   });
 
   describe('Productos por permiso', function () {
-    function conPermisos(permisos: Permiso[]): PerfilUsuario {
-      return { id: 8, nombre: 'Usuario', rol: 'empacador', permisos };
+    function conPermisos(permisos: Permiso[]): UsuarioDePrueba {
+      return { id: 8, nombre: 'Usuario', rolPredeterminado: 'empacador', permisos };
     }
 
     async function terminaEn(ruta: string, permisos: Permiso[]) {

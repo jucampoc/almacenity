@@ -2,11 +2,9 @@ import type {
   CobroFactura,
   DetalleFacturaInterna,
   FacturaPorCobrar,
-  PerfilUsuario,
   RespuestaRegistrarPago,
-  UsuarioSesion,
 } from '@almacenity/tipos';
-import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -15,6 +13,7 @@ import { clavesFinanzas, obtenerCobroFactura, registrarPago } from '../../api/fi
 import { obtenerFactura } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -30,18 +29,22 @@ const obtenerSimulado = vi.mocked(obtenerFactura);
 const cobroSimulado = vi.mocked(obtenerCobroFactura);
 const registrarSimulado = vi.mocked(registrarPago);
 
-const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño', rol: 'dueno' };
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
-const DESARROLLADOR: UsuarioSesion = { id: 9, nombre: 'Desarrollador', rol: 'desarrollador' };
-const SOLO_CONSULTA: PerfilUsuario = {
+const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' };
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
+const DESARROLLADOR: UsuarioDePrueba = {
+  id: 9,
+  nombre: 'Desarrollador',
+  rolPredeterminado: 'desarrollador',
+};
+const SOLO_CONSULTA: UsuarioDePrueba = {
   id: 3,
   nombre: 'Empacador',
-  rol: 'empacador',
-  permisos: [...PERMISOS_POR_ROL.empacador, 'facturas.ver', 'cobros.ver_todos'],
+  rolPredeterminado: 'empacador',
+  permisos: [...PERMISOS_ROL_PREDETERMINADO.empacador, 'facturas.ver', 'cobros.ver_todos'],
 };
-const ENCARGADA_SIN_COBRO: PerfilUsuario = {
+const ENCARGADA_SIN_COBRO: UsuarioDePrueba = {
   ...ENCARGADA,
-  permisos: PERMISOS_POR_ROL.encargada.filter(function (permiso) {
+  permisos: PERMISOS_ROL_PREDETERMINADO.encargada.filter(function (permiso) {
     return permiso !== 'cobros.registrar_todos';
   }),
 };
@@ -167,7 +170,7 @@ describe('PaginaFactura: registrar cobros', function () {
 
     it('el distribuidor no entra al detalle de facturas', async function () {
       const enrutador = renderizarComo(
-        { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' },
+        { id: 4, nombre: 'Distribuidor', rolPredeterminado: 'distribuidor' },
         '/facturas/8',
       );
 

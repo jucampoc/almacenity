@@ -1,4 +1,4 @@
-import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '../generated/prisma/client';
@@ -48,7 +48,7 @@ describe('InventarioService (variantes)', function () {
     const variante = await servicio.actualizarVariante(
       8,
       { stockMinimo: 2 },
-      PERMISOS_POR_ROL.encargada,
+      PERMISOS_ROL_PREDETERMINADO.encargada,
     );
 
     expect(repositorio.actualizarStockMinimo).toHaveBeenCalledWith(8, 2);
@@ -59,7 +59,7 @@ describe('InventarioService (variantes)', function () {
     repositorio.buscarVariante.mockResolvedValue(null);
 
     await expect(
-      servicio.actualizarVariante(999, { stockMinimo: 2 }, PERMISOS_POR_ROL.encargada),
+      servicio.actualizarVariante(999, { stockMinimo: 2 }, PERMISOS_ROL_PREDETERMINADO.encargada),
     ).rejects.toThrow(new NotFoundException('La variante no existe'));
     expect(repositorio.actualizarStockMinimo).not.toHaveBeenCalled();
   });

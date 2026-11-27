@@ -9,7 +9,6 @@ function usuarioVigente(id: number, empresaId: number) {
   return {
     id,
     nombre: `Usuario ${id}`,
-    rol: 'encargada' as const,
     clase: 'empleado' as const,
     empresaId,
     rolId: 2,
@@ -35,7 +34,7 @@ describe('SeguridadService: sesión con empresa', function () {
     repositorio.buscarUsuarioVigente.mockResolvedValue(usuarioVigente(7, 3));
 
     const sesion = await servicio.validarSesion(
-      await firmar({ sub: 7, nombre: 'Usuario 7', rol: 'encargada', empresaId: 3 }),
+      await firmar({ sub: 7, nombre: 'Usuario 7', empresaId: 3 }),
     );
 
     expect(sesion).toMatchObject({ sub: 7, empresaId: 3 });
@@ -49,7 +48,8 @@ describe('SeguridadService: sesión con empresa', function () {
       await firmar({ sub: 7, nombre: 'Usuario 7', rol: 'encargada' }),
     );
 
-    expect(sesion).toMatchObject({ sub: 7, empresaId: EMPRESA_INICIAL_ID });
+    expect(sesion).toMatchObject({ sub: 7, empresaId: EMPRESA_INICIAL_ID, clase: 'empleado' });
+    expect(sesion).not.toHaveProperty('rol');
   });
 
   it('rechaza un token antiguo sin empresa de un usuario de otra empresa', async function () {
@@ -111,8 +111,8 @@ describe('SeguridadService: sesión con empresa', function () {
   });
 
   it('empresaDeLaCarga solo deduce la empresa inicial cuando falta el campo', function () {
-    expect(empresaDeLaCarga({ sub: 1, nombre: 'x', rol: 'dueno' })).toBe(EMPRESA_INICIAL_ID);
-    expect(empresaDeLaCarga({ sub: 1, nombre: 'x', rol: 'dueno', empresaId: 4 })).toBe(4);
-    expect(empresaDeLaCarga({ sub: 1, nombre: 'x', rol: 'dueno', empresaId: '4' })).toBeNull();
+    expect(empresaDeLaCarga({ sub: 1, nombre: 'x' })).toBe(EMPRESA_INICIAL_ID);
+    expect(empresaDeLaCarga({ sub: 1, nombre: 'x', empresaId: 4 })).toBe(4);
+    expect(empresaDeLaCarga({ sub: 1, nombre: 'x', empresaId: '4' })).toBeNull();
   });
 });

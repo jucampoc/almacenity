@@ -1,9 +1,10 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PedidoEntrega, TableroEntregas, UsuarioSesion } from '@almacenity/tipos';
+import type { PedidoEntrega, TableroEntregas } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { entregarPedido, iniciarEntrega, obtenerTableroEntregas } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -19,10 +20,10 @@ const tableroSimulado = vi.mocked(obtenerTableroEntregas);
 const iniciarSimulado = vi.mocked(iniciarEntrega);
 const entregarSimulado = vi.mocked(entregarPedido);
 
-const DISTRIBUIDOR: UsuarioSesion = {
+const DISTRIBUIDOR: UsuarioDePrueba = {
   id: 4,
   nombre: 'Distribuidor de prueba',
-  rol: 'distribuidor',
+  rolPredeterminado: 'distribuidor',
 };
 
 function crearPedido(numero: number, estado: PedidoEntrega['estado']): PedidoEntrega {

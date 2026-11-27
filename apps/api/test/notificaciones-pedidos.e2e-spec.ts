@@ -13,7 +13,12 @@ import {
   type DestinoPush,
 } from './../src/comun/push/proveedor-push';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import {
+  ajustarPermisosDePrueba,
+  asignacionDeRol,
+  clientePropietario,
+  quitarAjustesDePrueba,
+} from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CLAVE_PUBLICA = 'clave-publica-e2e';
@@ -121,7 +126,7 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
       data: {
         nombre: 'Desarrollador push e2e',
         telefono: TELEFONO_DESARROLLADOR,
-        rol: 'desarrollador',
+        ...(await asignacionDeRol('desarrollador')),
         contrasenaHash: await hash(CONTRASENA_DESARROLLADOR, 4),
       },
     });
@@ -168,7 +173,7 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
     await prisma.suscripcionPush.deleteMany({
       where: { endpoint: { startsWith: PREFIJO_ENDPOINT } },
     });
-    await prisma.usuarioPermiso.deleteMany({
+    await quitarAjustesDePrueba({
       where: { usuarioId: ids.distribuidor, permiso: 'pedidos.ver_todos' },
     });
     const pedidos = [...idsPedidos];
@@ -181,7 +186,7 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
   });
 
   afterAll(async function () {
-    await prisma.usuarioPermiso.deleteMany({ where: { asignadoPorId: ids.desarrollador } });
+    await quitarAjustesDePrueba({ where: { asignadoPorId: ids.desarrollador } });
     await prisma.usuario.deleteMany({ where: { telefono: TELEFONO_DESARROLLADOR } });
     await app.close();
   });
@@ -344,7 +349,7 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
     });
 
     it('un distribuidor con pedidos.ver_todos concedido también recibe el aviso', async function () {
-      await prisma.usuarioPermiso.create({
+      await ajustarPermisosDePrueba({
         data: {
           usuarioId: ids.distribuidor,
           permiso: 'pedidos.ver_todos',

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { FiltroUsuarios } from '@almacenity/tipos';
-import { ClaseUsuario, Prisma, Rol, Usuario } from '../generated/prisma/client';
+import { ClaseUsuario, Prisma, Usuario } from '../generated/prisma/client';
 import { EMPRESA_INICIAL_ID, empresaExigida } from '../comun/contexto/contexto-peticion';
 import {
   MOTIVO_RUTA_PUBLICA,
@@ -13,7 +13,6 @@ export interface DatosNuevoUsuario {
   telefono: string;
   correo: string | null;
   contrasenaHash: string;
-  rol: Rol;
   clase: ClaseUsuario;
   rolId: number | null;
 }
@@ -28,12 +27,10 @@ export interface RolParaAsignar {
   id: number;
   nombre: string;
   clase: ClaseUsuario;
-  rolOrigen: Rol | null;
 }
 
 export interface UsuarioParaCambio {
   id: number;
-  rol: Rol;
   clase: ClaseUsuario;
   rolId: number | null;
   activo: boolean;
@@ -47,7 +44,6 @@ const CLAVE_BLOQUEO_DESARROLLADORES_ACTIVOS = 'usuarios.roles_activos';
 export interface UsuarioVigente {
   id: number;
   nombre: string;
-  rol: Rol;
   clase: ClaseUsuario;
   empresaId: number;
   rolId: number | null;
@@ -74,7 +70,6 @@ export interface CambiosUsuario {
   nombre?: string;
   telefono?: string;
   correo?: string | null;
-  rol?: Rol;
   clase?: ClaseUsuario;
   rolId?: number;
   activo?: boolean;
@@ -114,7 +109,6 @@ export class SeguridadRepository {
       SELECT
         u.id,
         u.nombre,
-        u.rol,
         u.clase::text AS clase,
         u.empresa_id AS "empresaId",
         r.id AS "rolId",
@@ -131,25 +125,16 @@ export class SeguridadRepository {
 
   async buscarRolParaAsignar(tx: Transaccion, rolId: number): Promise<RolParaAsignar | null> {
     const filas = await tx.$queryRaw<RolParaAsignar[]>`
-      SELECT id, nombre, clase::text AS clase, rol_origen::text AS "rolOrigen"
+      SELECT id, nombre, clase::text AS clase
       FROM roles
       WHERE id = ${rolId} AND empresa_id = ${empresaExigida()}
       FOR SHARE`;
     return filas[0] ?? null;
   }
 
-  async buscarRolPredeterminado(tx: Transaccion, rol: Rol): Promise<RolParaAsignar | null> {
-    const filas = await tx.$queryRaw<RolParaAsignar[]>`
-      SELECT id, nombre, clase::text AS clase, rol_origen::text AS "rolOrigen"
-      FROM roles
-      WHERE empresa_id = ${empresaExigida()} AND predeterminado AND rol_origen = ${rol}::rol
-      FOR SHARE`;
-    return filas[0] ?? null;
-  }
-
   async buscarRolCliente(tx: Transaccion, empresaId: number): Promise<RolParaAsignar | null> {
     const filas = await tx.$queryRaw<RolParaAsignar[]>`
-      SELECT id, nombre, clase::text AS clase, rol_origen::text AS "rolOrigen"
+      SELECT id, nombre, clase::text AS clase
       FROM roles
       WHERE empresa_id = ${empresaId} AND clase = 'cliente'
       FOR SHARE`;
@@ -158,7 +143,7 @@ export class SeguridadRepository {
 
   async bloquearUsuarioParaCambio(tx: Transaccion, id: number): Promise<UsuarioParaCambio | null> {
     const filas = await tx.$queryRaw<UsuarioParaCambio[]>`
-      SELECT id, rol, clase::text AS clase, rol_id AS "rolId", activo
+      SELECT id, clase::text AS clase, rol_id AS "rolId", activo
       FROM usuarios
       WHERE id = ${id} AND empresa_id = ${empresaExigida()}
       FOR UPDATE`;
@@ -206,7 +191,7 @@ export class SeguridadRepository {
         include: { rolAsignado: SELECCION_ROL_ASIGNADO },
         where: {
           empresaId: empresaExigida(),
-          rol: filtro.rol,
+          rolId: filtro.rolId,
           OR: filtro.busqueda
             ? [
                 { nombre: { contains: filtro.busqueda, mode: 'insensitive' } },

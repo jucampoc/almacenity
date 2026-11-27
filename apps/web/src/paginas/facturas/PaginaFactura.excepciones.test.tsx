@@ -2,10 +2,9 @@ import type {
   DetalleExcepcionPago,
   DetalleFacturaInterna,
   PagoDeFactura,
-  PerfilUsuario,
   SolicitudAccionExcepcionPago,
 } from '@almacenity/tipos';
-import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
@@ -13,6 +12,7 @@ import { ejecutarAccionExcepcionPago, obtenerExcepcionPago } from '../../api/fin
 import { obtenerFactura } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { valorCampoFechaHora } from './fechaHecho';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -32,10 +32,10 @@ vi.mock('../../api/ventas', async function (importarOriginal) {
 const facturaSimulada = vi.mocked(obtenerFactura);
 const excepcionSimulada = vi.mocked(obtenerExcepcionPago);
 const accionSimulada = vi.mocked(ejecutarAccionExcepcionPago);
-const ENCARGADA = { id: 2, nombre: 'Encargada', rol: 'encargada' as const };
-const ENCARGADA_SIN_PERMISO: PerfilUsuario = {
+const ENCARGADA = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' as const };
+const ENCARGADA_SIN_PERMISO: UsuarioDePrueba = {
   ...ENCARGADA,
-  permisos: PERMISOS_POR_ROL.encargada.filter(function (permiso) {
+  permisos: PERMISOS_ROL_PREDETERMINADO.encargada.filter(function (permiso) {
     return permiso !== 'pagos.resolver_anulados';
   }),
 };

@@ -29,12 +29,7 @@ const TABLAS_INVENTARIO = [
   'precios',
   'movimientos_inventario',
 ] as const;
-const TABLAS_SIN_RLS_AUN = [
-  'usuarios',
-  'usuario_permisos',
-  'usuario_permisos_historial',
-  'suscripciones_push',
-];
+const TABLAS_SIN_RLS_AUN = ['usuarios', 'usuario_permisos_historial', 'suscripciones_push'];
 const EXPRESION =
   "(empresa_id = (NULLIF(current_setting('app.empresa_id'::text, true), ''::text))::integer)";
 const URL_FOTO = '/api/archivos/productos/rls.webp';

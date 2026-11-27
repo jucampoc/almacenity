@@ -1,9 +1,9 @@
-import type { PerfilUsuario, UsuarioSesion } from '@almacenity/tipos';
-import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { listarFacturasPorCobrar, listarHistorialCobros } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -18,22 +18,30 @@ const facturas = vi.mocked(listarFacturasPorCobrar);
 const historial = vi.mocked(listarHistorialCobros);
 
 const TODAS = ['Facturas por cobrar', 'Historial de cobros'];
-const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
-const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño', rol: 'dueno' };
-const DESARROLLADOR: UsuarioSesion = { id: 9, nombre: 'Desarrollador', rol: 'desarrollador' };
-const EMPACADOR: UsuarioSesion = { id: 3, nombre: 'Empacador', rol: 'empacador' };
-const SOLO_CONFIRMA: PerfilUsuario = {
+const DISTRIBUIDOR: UsuarioDePrueba = {
+  id: 4,
+  nombre: 'Distribuidor',
+  rolPredeterminado: 'distribuidor',
+};
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
+const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' };
+const DESARROLLADOR: UsuarioDePrueba = {
+  id: 9,
+  nombre: 'Desarrollador',
+  rolPredeterminado: 'desarrollador',
+};
+const EMPACADOR: UsuarioDePrueba = { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' };
+const SOLO_CONFIRMA: UsuarioDePrueba = {
   id: 5,
   nombre: 'Empacador',
-  rol: 'empacador',
-  permisos: [...PERMISOS_POR_ROL.empacador, 'pagos.confirmar'],
+  rolPredeterminado: 'empacador',
+  permisos: [...PERMISOS_ROL_PREDETERMINADO.empacador, 'pagos.confirmar'],
 };
-const SOLO_EXCEPCIONES: PerfilUsuario = {
+const SOLO_EXCEPCIONES: UsuarioDePrueba = {
   id: 7,
   nombre: 'Empacador',
-  rol: 'empacador',
-  permisos: [...PERMISOS_POR_ROL.empacador, 'pagos.resolver_anulados'],
+  rolPredeterminado: 'empacador',
+  permisos: [...PERMISOS_ROL_PREDETERMINADO.empacador, 'pagos.resolver_anulados'],
 };
 
 const PAGINA_VACIA = { total: 0, pagina: 1, porPagina: 20, totalPaginas: 0 };

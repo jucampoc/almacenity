@@ -68,7 +68,7 @@ const CLASES_ANCHO_COMODO = 'mx-auto max-w-6xl';
 
 export function DisenoCatalogo() {
   const { usuario } = useSesion();
-  const esCliente = usuario?.rol === 'cliente';
+  const esCliente = usuario?.clase === 'cliente';
   const enCatalogo = useMatch({ path: '/catalogo', end: true }) !== null;
   const enInicio = useMatch({ path: '/', end: true }) !== null;
   const esListado = enCatalogo || (esCliente && enInicio);

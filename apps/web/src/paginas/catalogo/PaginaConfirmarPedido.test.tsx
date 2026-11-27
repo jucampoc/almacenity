@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
-import type { PedidoCliente, UsuarioSesion, VarianteCarrito } from '@almacenity/tipos';
+import type { PedidoCliente, VarianteCarrito } from '@almacenity/tipos';
 import { listarVariantesCarrito } from '../../api/catalogo';
 import { ErrorApi } from '../../api/cliente';
 import { clavesVentas, crearPedidoCliente } from '../../api/ventas';
@@ -10,6 +10,7 @@ import type { LineaCarrito } from '../../carrito/lineas';
 import { CLAVE_IDEMPOTENCIA } from '../../pedidos/claveIdempotencia';
 import { cargarCarrito, crearLineaCarrito, renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/catalogo', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/catalogo')>();
@@ -24,7 +25,7 @@ vi.mock('../../api/ventas', async function (importarOriginal) {
 const listarSimulado = vi.mocked(listarVariantesCarrito);
 const crearSimulado = vi.mocked(crearPedidoCliente);
 const RUTA = '/catalogo/carrito/confirmar';
-const CLIENTE: UsuarioSesion = { id: 9, nombre: 'Cliente Uno', rol: 'cliente' };
+const CLIENTE: UsuarioDePrueba = { id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' };
 const ESCOBA = crearLineaCarrito({ cantidad: 3 });
 const TOALLA_AZUL = crearLineaCarrito({
   varianteId: 8,
@@ -136,7 +137,7 @@ describe('PaginaConfirmarPedido', function () {
     'con sesión de %s vuelve al carrito',
     async function (rol) {
       cargarCarrito([ESCOBA]);
-      const enrutador = renderizarComo({ id: 2, nombre: 'Personal', rol }, RUTA);
+      const enrutador = renderizarComo({ id: 2, nombre: 'Personal', rolPredeterminado: rol }, RUTA);
 
       await waitFor(function () {
         expect(enrutador.state.location.pathname).toBe('/catalogo/carrito');

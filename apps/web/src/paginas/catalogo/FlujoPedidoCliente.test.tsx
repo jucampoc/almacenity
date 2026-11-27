@@ -7,7 +7,7 @@ import { crearPedidoCliente, listarMisPedidos } from '../../api/ventas';
 import { CLAVE_CARRITO } from '../../carrito/almacenamiento';
 import { cargarCarrito, crearLineaCarrito, renderizarConProveedor } from '../../pruebas/catalogo';
 import { crearPaginaPedidos, crearResumen } from '../../pruebas/pedidos';
-import { crearPerfil } from '../../pruebas/sesion';
+import { crearPerfil, usuarioSesion } from '../../pruebas/sesion';
 import { guardarToken, leerToken } from '../../sesion/almacenamiento';
 
 vi.mock('../../api/catalogo', async function (importarOriginal) {
@@ -39,7 +39,7 @@ const VARIANTE: VarianteCarrito = {
   disponible: ESCOBA.disponible,
   fotoMiniatura: ESCOBA.fotoMiniatura,
 };
-const CLIENTE = { id: 9, nombre: 'Cliente Uno', rol: 'cliente' as const };
+const CLIENTE = { id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' as const };
 const PEDIDO: PedidoCliente = {
   id: 4,
   numero: 15,
@@ -78,7 +78,10 @@ describe('pedido de cliente desde el carrito', function () {
 
   it('el visitante inicia sesión, vuelve al carrito, genera el pedido y lo ve en la confirmación y en "Mis pedidos"', async function () {
     cargarCarrito([ESCOBA]);
-    vi.mocked(iniciarSesion).mockResolvedValue({ tokenAcceso: 'token.cliente', usuario: CLIENTE });
+    vi.mocked(iniciarSesion).mockResolvedValue({
+      tokenAcceso: 'token.cliente',
+      usuario: usuarioSesion(CLIENTE),
+    });
     vi.mocked(obtenerPerfil).mockResolvedValue(crearPerfil(CLIENTE));
     vi.mocked(crearPedidoCliente).mockResolvedValue(PEDIDO);
     vi.mocked(listarMisPedidos).mockResolvedValue(
@@ -118,7 +121,7 @@ describe('pedido de cliente desde el carrito', function () {
     cargarCarrito([ESCOBA]);
     guardarToken('token.personal');
     vi.mocked(obtenerPerfil).mockResolvedValue(
-      crearPerfil({ id: 2, nombre: 'Encargada', rol: 'encargada' }),
+      crearPerfil({ id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' }),
     );
     const carritoAntes = localStorage.getItem(CLAVE_CARRITO);
     const usuario = userEvent.setup();

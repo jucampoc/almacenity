@@ -4,14 +4,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { hash } from 'bcryptjs';
 import {
-  PERMISOS_POR_ROL,
+  PERMISOS_ROL_PREDETERMINADO,
   type PerfilUsuario,
   type RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { asignacionDeRol, clientePropietario } from './propietario';
 
 const CONTRASENA = 'clave-segura-1';
 const PREFIJO_TELEFONOS = '305999';
@@ -110,7 +110,7 @@ describe('Registro de clientes (e2e)', function () {
     expect(sesion.usuario).toEqual({
       id: expect.any(Number) as number,
       nombre: 'Cliente registro 3059990001',
-      rol: 'cliente',
+      clase: 'cliente',
     });
     const perfil = await request(app.getHttpServer())
       .get('/api/seguridad/perfil')
@@ -118,15 +118,14 @@ describe('Registro de clientes (e2e)', function () {
       .expect(200);
     expect(perfil.body as PerfilUsuario).toEqual({
       ...sesion.usuario,
-      permisos: [...PERMISOS_POR_ROL.cliente],
+      permisos: [...PERMISOS_ROL_PREDETERMINADO.cliente],
       telefono: '3059990001',
       correo: 'nueva@correo.com',
-      clase: 'cliente',
       rolAsignado: { id: expect.any(Number) as number, nombre: 'Cliente', clase: 'cliente' },
     });
     const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: sesion.usuario.id } });
     expect(usuario.correo).toBe('nueva@correo.com');
-    expect(usuario.rol).toBe('cliente');
+    expect(usuario.clase).toBe('cliente');
     const cliente = await prisma.cliente.findUniqueOrThrow({
       where: { usuarioId: sesion.usuario.id },
     });
@@ -160,7 +159,12 @@ describe('Registro de clientes (e2e)', function () {
   it('enlaza el cliente activo sin usuario más antiguo comparando solo dígitos', async function () {
     const contrasenaHash = await hash(CONTRASENA, 10);
     const ajeno = await prisma.usuario.create({
-      data: { nombre: 'Dueño del cliente', telefono: '3059990900', rol: 'cliente', contrasenaHash },
+      data: {
+        nombre: 'Dueño del cliente',
+        telefono: '3059990900',
+        ...(await asignacionDeRol('cliente')),
+        contrasenaHash,
+      },
     });
     const datos = [
       { nombre: 'Inactivo', telefono: '305 999 0010', activo: false, creadoEn: '2026-01-01' },

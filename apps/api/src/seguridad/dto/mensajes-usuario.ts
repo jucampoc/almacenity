@@ -1,5 +1,3 @@
-import { ROLES } from '@almacenity/tipos';
-
 export const MENSAJES_USUARIO = {
   nombreObligatorio: 'El nombre es obligatorio',
   nombreTexto: 'El nombre debe ser un texto',
@@ -19,8 +17,7 @@ export const MENSAJES_USUARIO = {
   contrasenaNuevaObligatoria: 'La contraseña nueva es obligatoria',
   contrasenaNuevaTexto: 'La contraseña nueva debe ser un texto',
   contrasenaNuevaLongitud: 'La contraseña nueva debe tener entre 8 y 72 caracteres',
-  rolObligatorio: 'El rol es obligatorio',
-  rolValido: `El rol debe ser uno de: ${ROLES.join(', ')}`,
+  rolObligatorio: 'Indica el rol del usuario con rolId',
   rolIdEntero: 'rolId debe ser un número entero positivo',
   direccionObligatoria: 'La dirección es obligatoria para un cliente',
   direccionTexto: 'La dirección debe ser un texto',
@@ -33,9 +30,4 @@ export const MENSAJES_USUARIO = {
 export const MENSAJES_HISTORIAL_PERMISOS = {
   paginaMinima: 'La página debe ser un número entero mayor o igual a 1',
   porPaginaRango: 'El tamaño de página debe ser un número entero entre 1 y 50',
-};
-
-export const MENSAJES_CAMBIO_PERMISO = {
-  estadoObligatorio: 'El estado es obligatorio',
-  estadoInvalido: 'El estado debe ser concedido, quitado o por_defecto',
 };

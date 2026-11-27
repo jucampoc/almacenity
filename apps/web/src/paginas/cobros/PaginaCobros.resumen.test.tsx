@@ -2,13 +2,13 @@ import type {
   FacturaPorCobrarListada,
   PaginaFacturasPorCobrar,
   ResumenFacturasPorCobrar,
-  UsuarioSesion,
 } from '@almacenity/tipos';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ErrorApi } from '../../api/cliente';
 import { listarFacturasPorCobrar } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -19,12 +19,12 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
 });
 
 const listarSimulado = vi.mocked(listarFacturasPorCobrar);
-const DISTRIBUIDOR: UsuarioSesion = {
+const DISTRIBUIDOR: UsuarioDePrueba = {
   id: 4,
   nombre: 'Distribuidor de prueba',
-  rol: 'distribuidor',
+  rolPredeterminado: 'distribuidor',
 };
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
 const ETIQUETA_RESUMEN = 'Resumen de facturas por cobrar';
 
 function crearFactura(cambios: Partial<FacturaPorCobrarListada> = {}): FacturaPorCobrarListada {
@@ -82,7 +82,7 @@ function celdaBusqueda() {
     ?.parentElement as HTMLElement;
 }
 
-async function abrir(usuario: UsuarioSesion = DISTRIBUIDOR) {
+async function abrir(usuario: UsuarioDePrueba = DISTRIBUIDOR) {
   renderizarComo(usuario, '/cobros');
   return screen.findByLabelText(ETIQUETA_RESUMEN);
 }

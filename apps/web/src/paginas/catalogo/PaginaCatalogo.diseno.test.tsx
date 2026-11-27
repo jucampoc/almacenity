@@ -1,6 +1,5 @@
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { UsuarioSesion } from '@almacenity/tipos';
 import { listarCatalogo, listarCategoriasCatalogo } from '../../api/catalogo';
 import { RUTA_LOGO_MARCA } from '../../componentes/navegacion/MarcaAplicacion';
 import {
@@ -11,6 +10,7 @@ import {
   renderizarComo,
   TOALLA_CATALOGO,
 } from '../../pruebas/catalogo';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/catalogo', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/catalogo')>();
@@ -23,8 +23,8 @@ vi.mock('../../api/catalogo', async function (importarOriginal) {
   };
 });
 
-const CLIENTE: UsuarioSesion = { id: 9, nombre: 'Cliente Uno', rol: 'cliente' };
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Marta', rol: 'encargada' };
+const CLIENTE: UsuarioDePrueba = { id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' };
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Marta', rolPredeterminado: 'encargada' };
 const CUADRICULA = [
   'grid',
   'grid-cols-2',

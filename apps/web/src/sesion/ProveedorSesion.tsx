@@ -57,9 +57,9 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     asignarUsuario({
       id: perfil.id,
       nombre: perfil.nombre,
-      rol: perfil.rol,
-      permisos: perfil.permisos,
       clase: perfil.clase,
+      rolAsignado: perfil.rolAsignado,
+      permisos: perfil.permisos,
     });
   }, []);
 

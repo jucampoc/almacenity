@@ -10,6 +10,7 @@ import { crearPerfil } from '../pruebas/sesion';
 import { guardarToken, leerToken } from './almacenamiento';
 import { ProveedorSesion } from './ProveedorSesion';
 import { useSesion } from './useSesion';
+import { nombreDelRol } from './etiquetasRol';
 
 vi.mock('../api/seguridad', function () {
   return { iniciarSesion: vi.fn(), obtenerPerfil: vi.fn() };
@@ -34,7 +35,7 @@ function ConsumidorSesion() {
   if (sesion.cargando) {
     texto = 'Cargando';
   } else if (sesion.usuario) {
-    texto = `${sesion.usuario.nombre} (${sesion.usuario.rol})`;
+    texto = `${sesion.usuario.nombre} (${nombreDelRol(sesion.usuario)})`;
   }
   return (
     <div>
@@ -57,7 +58,7 @@ function ConsumidorSesion() {
           sesion
             .establecerSesion({
               tokenAcceso: 'token-registro',
-              usuario: { id: 40, nombre: 'Ana', rol: 'cliente' },
+              usuario: { id: 40, nombre: 'Ana', clase: 'cliente' },
             })
             .catch(function (motivo: Error) {
               asignarError(motivo.message);
@@ -107,12 +108,12 @@ describe('ProveedorSesion', function () {
   it('al restaurar la sesión evalúa push sin interacción', async function () {
     guardarToken('token-valido');
     obtenerPerfilSimulado.mockResolvedValue(
-      crearPerfil({ id: 2, nombre: 'Encargada', rol: 'encargada' }),
+      crearPerfil({ id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' }),
     );
 
     renderizar();
 
-    await screen.findByText('Encargada (encargada)');
+    await screen.findByText('Encargada (Encargada)');
     await waitFor(function () {
       expect(evaluarPush).toHaveBeenCalledTimes(1);
     });
@@ -122,16 +123,16 @@ describe('ProveedorSesion', function () {
   it('al iniciar sesión o registrarse evalúa push en el gesto, después de validar el perfil', async function () {
     iniciarSesionSimulado.mockResolvedValue({
       tokenAcceso: 'token-nuevo',
-      usuario: { id: 5, nombre: 'Cliente', rol: 'cliente' },
+      usuario: { id: 5, nombre: 'Cliente', clase: 'cliente' },
     });
     obtenerPerfilSimulado.mockResolvedValue(
-      crearPerfil({ id: 5, nombre: 'Cliente', rol: 'cliente' }),
+      crearPerfil({ id: 5, nombre: 'Cliente', rolPredeterminado: 'cliente' }),
     );
     renderizar();
 
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
-    await screen.findByText('Cliente (cliente)');
+    await screen.findByText('Cliente (Cliente)');
     await waitFor(function () {
       expect(evaluarPush).toHaveBeenCalledTimes(1);
     });
@@ -144,7 +145,7 @@ describe('ProveedorSesion', function () {
   it('si el perfil falla al iniciar sesión no evalúa push', async function () {
     iniciarSesionSimulado.mockResolvedValue({
       tokenAcceso: 'token-nuevo',
-      usuario: { id: 5, nombre: 'Cliente', rol: 'cliente' },
+      usuario: { id: 5, nombre: 'Cliente', clase: 'cliente' },
     });
     obtenerPerfilSimulado.mockRejectedValue(new Error('caído'));
     renderizar();
@@ -158,13 +159,13 @@ describe('ProveedorSesion', function () {
   it('restaura la sesión desde un token válido', async function () {
     guardarToken('token-valido');
     obtenerPerfilSimulado.mockResolvedValue(
-      crearPerfil({ id: 2, nombre: 'Encargada', rol: 'encargada' }),
+      crearPerfil({ id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' }),
     );
 
     renderizar();
 
     expect(screen.getByText('Cargando')).toBeInTheDocument();
-    expect(await screen.findByText('Encargada (encargada)')).toBeInTheDocument();
+    expect(await screen.findByText('Encargada (Encargada)')).toBeInTheDocument();
     expect(leerToken()).toBe('token-valido');
   });
 
@@ -188,22 +189,24 @@ describe('ProveedorSesion', function () {
   it('iniciarSesion guarda el token y carga el perfil con sus permisos antes de resolver', async function () {
     iniciarSesionSimulado.mockResolvedValue({
       tokenAcceso: 'token-nuevo',
-      usuario: { id: 1, nombre: 'Dueño', rol: 'dueno' },
+      usuario: { id: 1, nombre: 'Dueño', clase: 'dueno' },
     });
     obtenerPerfilSimulado.mockImplementation(function () {
       expect(leerToken()).toBe('token-nuevo');
-      return Promise.resolve({
-        id: 1,
-        nombre: 'Dueño',
-        rol: 'dueno',
-        permisos: ['usuarios.gestionar', 'ubicaciones.gestionar'],
-      });
+      return Promise.resolve(
+        crearPerfil({
+          id: 1,
+          nombre: 'Dueño',
+          rolPredeterminado: 'dueno',
+          permisos: ['usuarios.gestionar', 'ubicaciones.gestionar'],
+        }),
+      );
     });
     renderizar();
 
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
-    expect(await screen.findByText('Dueño (dueno)')).toBeInTheDocument();
+    expect(await screen.findByText('Dueño (Dueño)')).toBeInTheDocument();
     expect(
       screen.getByText('Permisos: usuarios.gestionar, ubicaciones.gestionar'),
     ).toBeInTheDocument();
@@ -216,17 +219,19 @@ describe('ProveedorSesion', function () {
   });
 
   it('establecerSesion guarda el token y usa el perfil, no el usuario de la respuesta', async function () {
-    obtenerPerfilSimulado.mockResolvedValue({
-      id: 40,
-      nombre: 'Ana Pérez',
-      rol: 'cliente',
-      permisos: ['mis_pedidos.ver'],
-    });
+    obtenerPerfilSimulado.mockResolvedValue(
+      crearPerfil({
+        id: 40,
+        nombre: 'Ana Pérez',
+        rolPredeterminado: 'cliente',
+        permisos: ['mis_pedidos.ver'],
+      }),
+    );
     renderizar();
 
     await userEvent.click(screen.getByRole('button', { name: 'Establecer' }));
 
-    expect(await screen.findByText('Ana Pérez (cliente)')).toBeInTheDocument();
+    expect(await screen.findByText('Ana Pérez (Cliente)')).toBeInTheDocument();
     expect(screen.getByText('Permisos: mis_pedidos.ver')).toBeInTheDocument();
     expect(leerToken()).toBe('token-registro');
     expect(iniciarSesionSimulado).not.toHaveBeenCalled();
@@ -240,7 +245,7 @@ describe('ProveedorSesion', function () {
     async function (_caso, boton) {
       iniciarSesionSimulado.mockResolvedValue({
         tokenAcceso: 'token-nuevo',
-        usuario: { id: 1, nombre: 'Dueño', rol: 'dueno' },
+        usuario: { id: 1, nombre: 'Dueño', clase: 'dueno' },
       });
       obtenerPerfilSimulado.mockRejectedValue(new ErrorApi(500, ['Falló el perfil']));
       const clienteConsultas = new QueryClient();
@@ -258,11 +263,13 @@ describe('ProveedorSesion', function () {
 
   it('cerrar sesión limpia la caché de consultas', async function () {
     guardarToken('token-valido');
-    obtenerPerfilSimulado.mockResolvedValue(crearPerfil({ id: 1, nombre: 'Dueño', rol: 'dueno' }));
+    obtenerPerfilSimulado.mockResolvedValue(
+      crearPerfil({ id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' }),
+    );
     const clienteConsultas = new QueryClient();
     clienteConsultas.setQueryData(['usuarios', 'lista', {}], [{ id: 2 }]);
     renderizar(clienteConsultas);
-    await screen.findByText('Dueño (dueno)');
+    await screen.findByText('Dueño (Dueño)');
 
     await userEvent.click(screen.getByRole('button', { name: 'Salir' }));
 
@@ -274,7 +281,9 @@ describe('ProveedorSesion', function () {
 
   it('cerrar sesión retira la suscripción push del dispositivo con el token que tenía', async function () {
     guardarToken('token-valido');
-    obtenerPerfilSimulado.mockResolvedValue(crearPerfil({ id: 1, nombre: 'Dueño', rol: 'dueno' }));
+    obtenerPerfilSimulado.mockResolvedValue(
+      crearPerfil({ id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' }),
+    );
     const retirar = vi.mocked(retirarPushDelDispositivo);
     retirar.mockClear();
     retirar.mockImplementation(function (token) {
@@ -282,7 +291,7 @@ describe('ProveedorSesion', function () {
       return Promise.resolve();
     });
     renderizar();
-    await screen.findByText('Dueño (dueno)');
+    await screen.findByText('Dueño (Dueño)');
 
     await userEvent.click(screen.getByRole('button', { name: 'Salir' }));
 
@@ -294,20 +303,22 @@ describe('ProveedorSesion', function () {
   it('refrescarSesion actualiza el usuario de la sesión', async function () {
     guardarToken('token-valido');
     obtenerPerfilSimulado.mockResolvedValueOnce(
-      crearPerfil({ id: 1, nombre: 'Dueño', rol: 'dueno' }),
+      crearPerfil({ id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' }),
     );
     renderizar();
-    await screen.findByText('Dueño (dueno)');
-    obtenerPerfilSimulado.mockResolvedValueOnce({
-      id: 1,
-      nombre: 'Dueño principal',
-      rol: 'dueno',
-      permisos: ['usuarios.gestionar', 'costos.ver'],
-    });
+    await screen.findByText('Dueño (Dueño)');
+    obtenerPerfilSimulado.mockResolvedValueOnce(
+      crearPerfil({
+        id: 1,
+        nombre: 'Dueño principal',
+        rolPredeterminado: 'dueno',
+        permisos: ['usuarios.gestionar', 'costos.ver'],
+      }),
+    );
 
     await userEvent.click(screen.getByRole('button', { name: 'Refrescar' }));
 
-    expect(await screen.findByText('Dueño principal (dueno)')).toBeInTheDocument();
+    expect(await screen.findByText('Dueño principal (Dueño)')).toBeInTheDocument();
     expect(screen.getByText('Permisos: usuarios.gestionar, costos.ver')).toBeInTheDocument();
     expect(obtenerPerfilSimulado).toHaveBeenCalledTimes(2);
   });
@@ -315,7 +326,7 @@ describe('ProveedorSesion', function () {
   it('actualizarUsuario reemplaza el usuario en memoria sin guardar datos de contacto', async function () {
     guardarToken('token-valido');
     obtenerPerfilSimulado.mockResolvedValue(
-      crearPerfil({ id: 9, nombre: 'Cliente Uno', rol: 'cliente' }),
+      crearPerfil({ id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' }),
     );
     const clienteConsultas = new QueryClient();
     const { result } = renderHook(useSesion, {
@@ -333,14 +344,14 @@ describe('ProveedorSesion', function () {
 
     act(function () {
       result.current.actualizarUsuario({
-        ...crearPerfil({ id: 9, nombre: 'Cliente Renombrado', rol: 'cliente' }),
+        ...crearPerfil({ id: 9, nombre: 'Cliente Renombrado', rolPredeterminado: 'cliente' }),
         telefono: '3009998877',
         correo: 'nuevo@ejemplo.com',
       } as PerfilUsuario);
     });
 
     expect(result.current.usuario).toEqual(
-      crearPerfil({ id: 9, nombre: 'Cliente Renombrado', rol: 'cliente' }),
+      crearPerfil({ id: 9, nombre: 'Cliente Renombrado', rolPredeterminado: 'cliente' }),
     );
     expect(JSON.stringify({ ...localStorage })).not.toContain('3009998877');
   });

@@ -3,13 +3,14 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { RespuestaInicioSesion, Rol } from '@almacenity/tipos';
+import type { RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { asignacionDeRol, clientePropietario, quitarAjustesDePrueba } from './propietario';
+import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-cuadre-1';
@@ -45,13 +46,13 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
       .send(cuerpo);
   }
 
-  async function crearUsuarioPrueba(sufijo: string, rol: Rol) {
+  async function crearUsuarioPrueba(sufijo: string, rol: RolDeSemilla) {
     const telefono = `${PREFIJO_TELEFONO}${sufijo}`;
     const usuario = await prisma.usuario.create({
       data: {
         nombre: `Cuadre e2e ${sufijo}`,
         telefono,
-        rol,
+        ...(await asignacionDeRol(rol)),
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
@@ -123,7 +124,7 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
     await prisma.factura.deleteMany({ where: { pedidoId: { in: ids } } });
     await prisma.pedido.deleteMany({ where: { id: { in: ids } } });
     pedidos.clear();
-    await prisma.usuarioPermiso.deleteMany({ where: { usuario } });
+    await quitarAjustesDePrueba({ where: { usuario } });
     await prisma.usuario.deleteMany({ where: usuario });
   }
 

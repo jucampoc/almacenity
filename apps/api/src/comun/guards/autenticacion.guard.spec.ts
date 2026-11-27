@@ -38,7 +38,6 @@ describe('AutenticacionGuard', function () {
   const vigente: UsuarioAutenticado = {
     sub: 7,
     nombre: 'Encargada',
-    rol: 'encargada',
     empresaId: 3,
     clase: 'empleado',
     rolAsignado: null,

@@ -15,7 +15,9 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
 });
 
 const listarProductosSimulado = vi.mocked(listarProductos);
-const SESION = crearSesion({ usuario: { id: 2, nombre: 'Encargada', rol: 'encargada' } });
+const SESION = crearSesion({
+  usuario: { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' },
+});
 
 function crearProductos(cantidad: number): ProductoResumen[] {
   return Array.from({ length: cantidad }, function (_valor, indice) {

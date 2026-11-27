@@ -1,6 +1,11 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { CATALOGO_PERMISOS, PERMISOS, PERMISOS_POR_ROL, ROLES, type Rol } from '@almacenity/tipos';
+import {
+  CATALOGO_PERMISOS,
+  PERMISOS,
+  PERMISOS_ROL_PREDETERMINADO,
+  type RolPredeterminado,
+} from '@almacenity/tipos';
 import type { UsuarioConRolYPermisos } from './permisos.repository';
 import { PermisosRepository } from './permisos.repository';
 import {
@@ -11,7 +16,9 @@ import {
 
 const DESARROLLADOR = { id: 1, nombre: 'Desarrollador' };
 
-const CLASE: Record<Rol, UsuarioConRolYPermisos['clase']> = {
+type RolPrueba = RolPredeterminado | 'desarrollador';
+
+const CLASE: Record<RolPrueba, UsuarioConRolYPermisos['clase']> = {
   desarrollador: 'desarrollador',
   dueno: 'dueno',
   encargada: 'empleado',
@@ -21,13 +28,12 @@ const CLASE: Record<Rol, UsuarioConRolYPermisos['clase']> = {
 };
 
 function crearUsuario(
-  rol: Rol,
-  permisos: readonly string[] = PERMISOS_POR_ROL[rol],
+  rol: RolPrueba,
+  permisos: readonly string[] = rol === 'desarrollador' ? [] : PERMISOS_ROL_PREDETERMINADO[rol],
 ): UsuarioConRolYPermisos {
   const clase = CLASE[rol];
   return {
     id: 7,
-    rol,
     clase,
     rolAsignado:
       clase === 'desarrollador'
@@ -77,25 +83,13 @@ describe('PermisosService', function () {
       });
     });
 
-    it('deriva los roles por defecto de PERMISOS_POR_ROL', function () {
-      const catalogo = servicio.obtenerCatalogo();
-
-      for (const permiso of catalogo) {
-        expect(permiso.rolesPorDefecto).toEqual(
-          ROLES.filter(function (rol) {
-            return PERMISOS_POR_ROL[rol].includes(permiso.codigo);
-          }),
-        );
-        expect(permiso.rolesPorDefecto).toContain('desarrollador');
+    it('cada permiso lleva solo su código, nombre, grupo y ámbito: sin exclusividades ni roles fijos', function () {
+      for (const permiso of servicio.obtenerCatalogo()) {
+        expect(Object.keys(permiso).sort()).toEqual(['ambito', 'codigo', 'grupo', 'nombre']);
       }
-      expect(
-        catalogo.find(function (permiso) {
-          return permiso.codigo === 'costos.ver';
-        })?.rolesPorDefecto,
-      ).toEqual(['desarrollador', 'dueno', 'encargada']);
     });
 
-    it('incluye facturas.anular en el grupo Facturas con sus roles por defecto', function () {
+    it('incluye facturas.anular en el grupo Facturas', function () {
       const catalogo = servicio.obtenerCatalogo();
       const codigos = catalogo.map(function (permiso) {
         return permiso.codigo;
@@ -110,25 +104,24 @@ describe('PermisosService', function () {
         nombre: 'Anular facturas',
         grupo: 'Facturas',
         ambito: 'negocio',
-        exclusivoDe: null,
-        rolesPorDefecto: ['desarrollador', 'dueno', 'encargada'],
       });
       expect(codigos.indexOf('facturas.anular')).toBe(codigos.indexOf('facturas.ver') + 1);
     });
 
-    it('marca los exclusivos según la definición y deja null en los demás', function () {
-      const exclusivos = servicio
+    it('los permisos reservados se distinguen por su ámbito', function () {
+      const reservados = servicio
         .obtenerCatalogo()
         .filter(function (permiso) {
-          return permiso.exclusivoDe !== null;
+          return permiso.ambito !== 'negocio';
         })
         .map(function (permiso) {
-          return [permiso.codigo, permiso.exclusivoDe];
+          return [permiso.codigo, permiso.ambito];
         });
 
-      expect(exclusivos).toEqual([
+      expect(reservados).toEqual([
+        ['usuarios.gestionar', 'dueno'],
         ['roles.administrar', 'dueno'],
-        ['permisos.administrar', 'desarrollador'],
+        ['permisos.administrar', 'plataforma'],
         ['mis_pedidos.crear', 'cliente'],
         ['mis_pedidos.ver', 'cliente'],
         ['mis_pedidos.gestionar', 'cliente'],
@@ -142,16 +135,14 @@ describe('PermisosService', function () {
 
       await expect(servicio.obtenerPermisosUsuario(7)).resolves.toEqual({
         usuarioId: 7,
-        rol: 'encargada',
+        clase: 'empleado',
         rolAsignado: { id: 3, nombre: 'Rol encargada', clase: 'empleado' },
-        efectivos: [...PERMISOS_POR_ROL.encargada],
-        porDefecto: [...PERMISOS_POR_ROL.encargada],
-        ajustes: [],
+        efectivos: [...PERMISOS_ROL_PREDETERMINADO.encargada],
       });
       expect(repositorio.buscarUsuarioConRol).toHaveBeenCalledWith(7);
     });
 
-    it('un rol editado cambia los efectivos y los ajustes individuales ya no se muestran', async function () {
+    it('un rol editado cambia los efectivos y la respuesta no trae ajustes individuales', async function () {
       repositorio.buscarUsuarioConRol.mockResolvedValue(
         crearUsuario('empacador', ['productos.ver', 'costos.ver', 'empaque.gestionar']),
       );
@@ -159,7 +150,12 @@ describe('PermisosService', function () {
       const permisos = await servicio.obtenerPermisosUsuario(7);
 
       expect(permisos.efectivos).toEqual(['productos.ver', 'costos.ver', 'empaque.gestionar']);
-      expect(permisos.ajustes).toEqual([]);
+      expect(Object.keys(permisos).sort()).toEqual([
+        'clase',
+        'efectivos',
+        'rolAsignado',
+        'usuarioId',
+      ]);
     });
 
     it('el desarrollador muestra todos los efectivos', async function () {
@@ -173,13 +169,13 @@ describe('PermisosService', function () {
 
     it('un permiso de plataforma guardado en un rol de empresa no aparece en los efectivos', async function () {
       repositorio.buscarUsuarioConRol.mockResolvedValue(
-        crearUsuario('dueno', [...PERMISOS_POR_ROL.dueno, 'permisos.administrar']),
+        crearUsuario('dueno', [...PERMISOS_ROL_PREDETERMINADO.dueno, 'permisos.administrar']),
       );
 
       const permisos = await servicio.obtenerPermisosUsuario(7);
 
       expect(permisos.efectivos).not.toContain('permisos.administrar');
-      expect(permisos.efectivos).toEqual([...PERMISOS_POR_ROL.dueno]);
+      expect(permisos.efectivos).toEqual([...PERMISOS_ROL_PREDETERMINADO.dueno]);
     });
 
     it('responde 404 si el usuario no existe', async function () {

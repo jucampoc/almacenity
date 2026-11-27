@@ -2,7 +2,6 @@ import type {
   PagoHistorialCobro,
   PaginaHistorialCobros,
   RespuestaConfirmarTransferencia,
-  UsuarioSesion,
 } from '@almacenity/tipos';
 import { QueryClient } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -16,6 +15,7 @@ import {
 } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -30,7 +30,7 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
 const transferenciasSimulado = vi.mocked(listarHistorialCobros);
 const facturasSimulado = vi.mocked(listarFacturasPorCobrar);
 const confirmarSimulado = vi.mocked(confirmarTransferencia);
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
 const MENSAJE_SALDO =
   'El saldo actual de la factura ($ 20.000) no alcanza para cubrir la transferencia de $ 30.000,5';
 

@@ -1,11 +1,4 @@
-import type { ClaseUsuario } from '@almacenity/tipos';
-
-export const ETIQUETAS_CLASE: Record<ClaseUsuario, string> = {
-  desarrollador: 'Desarrollador',
-  dueno: 'Dueño',
-  empleado: 'Empleado',
-  cliente: 'Cliente',
-};
+export { ETIQUETAS_CLASE } from '../../sesion/etiquetasRol';
 
 export const AYUDA_OBLIGATORIOS_DUENO =
   'El rol Dueño siempre conserva Gestionar usuarios y Administrar roles: no se pueden quitar.';

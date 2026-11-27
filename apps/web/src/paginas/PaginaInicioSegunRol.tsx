@@ -4,5 +4,5 @@ import { PaginaInicio } from './PaginaInicio';
 
 export function PaginaInicioSegunRol() {
   const { usuario } = useSesion();
-  return usuario?.rol === 'cliente' ? <PaginaCatalogo /> : <PaginaInicio />;
+  return usuario?.clase === 'cliente' ? <PaginaCatalogo /> : <PaginaInicio />;
 }

@@ -1,8 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { StrictMode, type ReactNode } from 'react';
-import type { UsuarioSesion } from '@almacenity/tipos';
-import { crearSesion } from '../pruebas/sesion';
+import { crearSesion, type UsuarioDePrueba } from '../pruebas/sesion';
 import { borrarToken, guardarToken } from '../sesion/almacenamiento';
 import { ContextoSesion } from '../sesion/contexto';
 import { abrirCanalEventos, type OpcionesCanal } from './canalEventos';
@@ -13,9 +12,9 @@ vi.mock('./canalEventos', function () {
 });
 
 const abrir = vi.mocked(abrirCanalEventos);
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
-const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño', rol: 'dueno' };
-const EMPACADOR: UsuarioSesion = { id: 4, nombre: 'Empacador', rol: 'empacador' };
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
+const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' };
+const EMPACADOR: UsuarioDePrueba = { id: 4, nombre: 'Empacador', rolPredeterminado: 'empacador' };
 
 describe('useTiempoRealPedidos', function () {
   let cierres: ReturnType<typeof vi.fn>[];
@@ -42,9 +41,9 @@ describe('useTiempoRealPedidos', function () {
 
   const actual = { usuario: ENCARGADA };
 
-  function montar(usuario: UsuarioSesion, estricto = false) {
+  function montar(usuario: UsuarioDePrueba, estricto = false) {
     return renderHook(
-      function (propiedades: { usuario: UsuarioSesion }) {
+      function (propiedades: { usuario: UsuarioDePrueba }) {
         void propiedades;
         useTiempoRealPedidos();
       },

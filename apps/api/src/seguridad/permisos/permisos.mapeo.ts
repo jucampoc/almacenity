@@ -1,8 +1,6 @@
 import {
   calcularPermisosDeRol,
   CATALOGO_PERMISOS,
-  PERMISOS_POR_ROL,
-  ROLES,
   type CatalogoPermisos,
   type EntradaHistorialPermisos,
   type PermisosUsuario,
@@ -16,10 +14,6 @@ export function construirCatalogoPermisos(): CatalogoPermisos {
       nombre: definicion.nombre,
       grupo: definicion.grupo,
       ambito: definicion.ambito,
-      exclusivoDe: 'exclusivoDe' in definicion ? definicion.exclusivoDe : null,
-      rolesPorDefecto: ROLES.filter(function (rol) {
-        return PERMISOS_POR_ROL[rol].includes(definicion.codigo);
-      }),
     };
   });
 }
@@ -33,7 +27,7 @@ export function aPermisosUsuario(usuario: UsuarioConRolYPermisos): PermisosUsuar
   const efectivos = calcularPermisosDeRol(usuario.clase, delRol);
   return {
     usuarioId: usuario.id,
-    rol: usuario.rol,
+    clase: usuario.clase,
     rolAsignado: usuario.rolAsignado
       ? {
           id: usuario.rolAsignado.id,
@@ -42,8 +36,6 @@ export function aPermisosUsuario(usuario: UsuarioConRolYPermisos): PermisosUsuar
         }
       : null,
     efectivos,
-    porDefecto: efectivos,
-    ajustes: [],
   };
 }
 

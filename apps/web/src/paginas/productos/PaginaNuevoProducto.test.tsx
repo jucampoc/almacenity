@@ -42,10 +42,14 @@ function FichaPrueba() {
   return <p>Ficha con aviso: {estado?.aviso ?? 'ninguno'}</p>;
 }
 
-const SESION_ENCARGADA = crearSesion({ usuario: { id: 2, nombre: 'Encargada', rol: 'encargada' } });
+const SESION_ENCARGADA = crearSesion({
+  usuario: { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' },
+});
 
 function sesionCon(permisos: Permiso[]) {
-  return crearSesion({ usuario: { id: 8, nombre: 'Usuario', rol: 'empacador', permisos } });
+  return crearSesion({
+    usuario: { id: 8, nombre: 'Usuario', rolPredeterminado: 'empacador', permisos },
+  });
 }
 
 function renderizar(sesion: ValorSesion = SESION_ENCARGADA) {

@@ -1,5 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import type { Rol, SolicitudGuardarSuscripcionPush } from '@almacenity/tipos';
+import type { SolicitudGuardarSuscripcionPush } from '@almacenity/tipos';
 import { empresaExigida } from '../contexto/contexto-peticion';
 import { restriccionUnica, violaRestriccionUnica } from '../prisma/restriccion-unica';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -9,7 +9,6 @@ import { SELECCION_PERMISOS_DEL_ROL, type UsuarioConPermisosDelRol } from '../pe
 
 export interface CandidatoPush extends UsuarioConPermisosDelRol {
   id: number;
-  rol: Rol;
   suscripcionesPush: DestinoPush[];
 }
 
@@ -70,7 +69,6 @@ export class PushRepository {
         where: { empresaId, activo: true, suscripcionesPush: { some: { empresaId } } },
         select: {
           id: true,
-          rol: true,
           ...SELECCION_PERMISOS_DEL_ROL,
           suscripcionesPush: {
             where: { empresaId },

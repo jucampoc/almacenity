@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import type { ClienteResumen, PedidoConCliente, UsuarioSesion } from '@almacenity/tipos';
+import type { ClienteResumen, PedidoConCliente } from '@almacenity/tipos';
 import { listarCatalogo, obtenerProductoCatalogo } from '../../api/catalogo';
 import { ErrorApi } from '../../api/cliente';
 import { obtenerResumenAlertas } from '../../api/inventario';
@@ -21,6 +21,7 @@ import {
   renderizarComo,
 } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -58,7 +59,11 @@ vi.mocked(listarPedidosEmpleado).mockResolvedValue({
 });
 
 const RUTA = '/pedidos/nuevo';
-const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor Uno', rol: 'distribuidor' };
+const DISTRIBUIDOR: UsuarioDePrueba = {
+  id: 4,
+  nombre: 'Distribuidor Uno',
+  rolPredeterminado: 'distribuidor',
+};
 const CLAVE_BORRADOR = 'almacenity.borrador.pedido.4';
 const ESQUINA: ClienteResumen = {
   id: 2,
@@ -549,7 +554,10 @@ describe('PaginaNuevoPedido', function () {
 
     it('es por usuario: otro empleado no ve el borrador ajeno', async function () {
       guardarBorradorDe(CLAVE_BORRADOR);
-      renderizarComo({ id: 7, nombre: 'Distribuidor Dos', rol: 'distribuidor' }, RUTA);
+      renderizarComo(
+        { id: 7, nombre: 'Distribuidor Dos', rolPredeterminado: 'distribuidor' },
+        RUTA,
+      );
 
       expect(await screen.findByLabelText('Buscar cliente')).toBeInTheDocument();
       expect(screen.queryByRole('list', { name: 'Productos del pedido' })).not.toBeInTheDocument();
@@ -584,7 +592,7 @@ describe('PaginaNuevoPedido', function () {
   describe('acceso', function () {
     it.each([
       ['distribuidor', DISTRIBUIDOR],
-      ['encargada', { id: 2, nombre: 'Encargada Uno', rol: 'encargada' as const }],
+      ['encargada', { id: 2, nombre: 'Encargada Uno', rolPredeterminado: 'encargada' as const }],
     ])('%s ve la sección Pedidos y llega al nuevo pedido', async function (_rol, sesion) {
       const usuario = userEvent.setup();
       const enrutador = renderizarComo(sesion, '/pedidos');
@@ -600,9 +608,9 @@ describe('PaginaNuevoPedido', function () {
     });
 
     it.each([
-      ['cliente', { id: 9, nombre: 'Cliente Uno', rol: 'cliente' as const }],
-      ['empacador', { id: 3, nombre: 'Empacador Uno', rol: 'empacador' as const }],
-      ['dueño', { id: 1, nombre: 'Dueño', rol: 'dueno' as const }],
+      ['cliente', { id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' as const }],
+      ['empacador', { id: 3, nombre: 'Empacador Uno', rolPredeterminado: 'empacador' as const }],
+      ['dueño', { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' as const }],
     ])('%s no puede entrar', async function (_rol, sesion) {
       const enrutador = renderizarComo(sesion, RUTA);
 

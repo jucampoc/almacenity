@@ -5,7 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { PERMISOS_POR_ROL, type SolicitudEditarPedido } from '@almacenity/tipos';
+import {
+  PERMISOS,
+  PERMISOS_ROL_PREDETERMINADO,
+  type SolicitudEditarPedido,
+} from '@almacenity/tipos';
 import { Prisma } from '../generated/prisma/client';
 import type {
   Transaccion,
@@ -211,7 +215,7 @@ describe('verificarAcceso', function () {
   const DISTRIBUIDOR_ACTOR: ActorPedido = {
     tipo: 'empleado',
     usuarioId: DISTRIBUIDOR,
-    permisos: PERMISOS_POR_ROL.distribuidor,
+    permisos: PERMISOS_ROL_PREDETERMINADO.distribuidor,
   };
 
   it.each([
@@ -238,7 +242,11 @@ describe('verificarAcceso', function () {
       expect(
         verificarAcceso(
           ajeno,
-          { tipo: 'empleado', usuarioId: 2, permisos: PERMISOS_POR_ROL[rol] },
+          {
+            tipo: 'empleado',
+            usuarioId: 2,
+            permisos: rol === 'desarrollador' ? PERMISOS : PERMISOS_ROL_PREDETERMINADO[rol],
+          },
           'pedidos.gestionar_todos',
         ),
       ).toBe(ajeno);
@@ -473,7 +481,11 @@ describe('VentasService: edición y cancelación', function () {
       await expect(
         editar(
           {},
-          { tipo: 'empleado', usuarioId: DISTRIBUIDOR, permisos: PERMISOS_POR_ROL.distribuidor },
+          {
+            tipo: 'empleado',
+            usuarioId: DISTRIBUIDOR,
+            permisos: PERMISOS_ROL_PREDETERMINADO.distribuidor,
+          },
         ),
       ).rejects.toThrow(new ForbiddenException(MENSAJE_PEDIDO_AJENO));
     });
@@ -498,7 +510,7 @@ describe('VentasService: edición y cancelación', function () {
           cancelar(motivo, {
             tipo: 'empleado',
             usuarioId: 2,
-            permisos: PERMISOS_POR_ROL.encargada,
+            permisos: PERMISOS_ROL_PREDETERMINADO.encargada,
           }),
         ).rejects.toThrow(new BadRequestException(MENSAJE_MOTIVO_OBLIGATORIO));
         expect(repositorio.enTransaccion).not.toHaveBeenCalled();
@@ -519,7 +531,7 @@ describe('VentasService: edición y cancelación', function () {
       await cancelar('  Cliente desistió ', {
         tipo: 'empleado',
         usuarioId: 2,
-        permisos: PERMISOS_POR_ROL.encargada,
+        permisos: PERMISOS_ROL_PREDETERMINADO.encargada,
       });
 
       expect(repositorio.cancelarPedido.mock.calls[0][2]).toMatchObject({

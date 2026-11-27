@@ -2,15 +2,18 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type { UsuarioSesion } from '@almacenity/tipos';
 import { renderizarComo } from '../pruebas/catalogo';
-import { crearSesion } from '../pruebas/sesion';
+import { crearSesion, type UsuarioDePrueba } from '../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
 import { DisenoAplicacion } from './DisenoAplicacion';
 import { RUTA_LOGO_MARCA } from './navegacion/MarcaAplicacion';
 
-const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Marta', rol: 'encargada' };
+const DISTRIBUIDOR: UsuarioDePrueba = {
+  id: 4,
+  nombre: 'Distribuidor',
+  rolPredeterminado: 'distribuidor',
+};
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Marta', rolPredeterminado: 'encargada' };
 
 function renderizar(sesion: ValorSesion, ruta = '/pedidos') {
   vi.stubGlobal(
@@ -80,6 +83,43 @@ describe('DisenoAplicacion', function () {
     expect(within(barra).queryByRole('button', { name: 'Más' })).not.toBeInTheDocument();
     expect(screen.getAllByText('Distribuidor').length).toBeGreaterThan(0);
     expect(screen.getByText('Contenido')).toBeInTheDocument();
+  });
+
+  it('el encabezado muestra el nombre del rol asignado, también de un rol personalizado', function () {
+    renderizar(
+      crearSesion({
+        usuario: {
+          ...ENCARGADA,
+          rolAsignado: { id: 6, nombre: 'Bodega nocturna', clase: 'empleado' },
+        },
+      }),
+    );
+
+    expect(screen.getAllByText('Bodega nocturna').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Encargada')).not.toBeInTheDocument();
+  });
+
+  it('sin rol de empresa, el desarrollador aparece con el nombre de su clase', function () {
+    renderizar(
+      crearSesion({ usuario: { id: 9, nombre: 'Dev', rolPredeterminado: 'desarrollador' } }),
+    );
+
+    expect(screen.getAllByText('Desarrollador').length).toBeGreaterThan(0);
+  });
+
+  it('un rol de empleado personalizado con muchas secciones prioriza en la barra las de uso diario', function () {
+    renderizar(
+      crearSesion({
+        usuario: {
+          ...ENCARGADA,
+          rolAsignado: { id: 6, nombre: 'Bodega nocturna', clase: 'empleado' },
+        },
+      }),
+      '/facturas',
+    );
+
+    const barra = screen.getAllByRole('navigation', { name: 'Secciones' })[1];
+    expect(nombresDeEnlaces(barra)).toEqual(['Productos', 'Entradas', 'Alertas', 'Pedidos']);
   });
 
   it('con más de cinco secciones la barra muestra las de uso diario y el resto en Más', async function () {

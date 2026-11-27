@@ -3,7 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hashSync } from 'bcryptjs';
-import { PERMISOS, PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { PERMISOS, PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { SeguridadController } from './seguridad.controller';
@@ -21,7 +21,7 @@ function crearUsuario(activo: boolean) {
     telefono: '3000000001',
     correo: null,
     contrasenaHash: HASH,
-    rol: 'encargada' as const,
+    clase: 'empleado' as const,
     activo,
     creadoEn: new Date(),
     actualizadoEn: new Date(),
@@ -98,12 +98,11 @@ describe('SeguridadService.iniciarSesion', function () {
 
     expect(respuesta).toEqual({
       tokenAcceso: 'cabecera.carga.firma',
-      usuario: { id: 7, nombre: 'Encargada', rol: 'encargada' },
+      usuario: { id: 7, nombre: 'Encargada', clase: 'empleado' },
     });
     expect(jwtSimulado.signAsync).toHaveBeenCalledWith({
       sub: 7,
       nombre: 'Encargada',
-      rol: 'encargada',
     });
   });
 
@@ -139,12 +138,11 @@ describe('SeguridadService.iniciarSesion', function () {
       return {
         id: 7,
         nombre: 'Empacador',
-        rol: 'empacador',
         clase: 'empleado',
         empresaId: 1,
         rolId: 3,
         rolNombre: 'Empacador',
-        permisos: [...PERMISOS_POR_ROL.empacador],
+        permisos: [...PERMISOS_ROL_PREDETERMINADO.empacador],
         ...cambios,
       };
     }
@@ -155,16 +153,15 @@ describe('SeguridadService.iniciarSesion', function () {
       await expect(servicio.obtenerUsuarioVigente(7, 1)).resolves.toEqual({
         sub: 7,
         nombre: 'Empacador',
-        rol: 'empacador',
         empresaId: 1,
         clase: 'empleado',
         rolAsignado: { id: 3, nombre: 'Empacador', clase: 'empleado' },
-        permisos: [...PERMISOS_POR_ROL.empacador],
+        permisos: [...PERMISOS_ROL_PREDETERMINADO.empacador],
       });
       expect(repositorioSimulado.buscarUsuarioVigente).toHaveBeenCalledWith(7, 1);
     });
 
-    it('usa los permisos del rol, no los del rol antiguo', async function () {
+    it('usa los permisos guardados en el rol asignado', async function () {
       repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(
         vigente({ permisos: ['costos.ver', 'empaque.gestionar'] }),
       );
@@ -194,7 +191,7 @@ describe('SeguridadService.iniciarSesion', function () {
 
     it('el dueño conserva siempre usuarios.gestionar y roles.administrar', async function () {
       repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(
-        vigente({ rol: 'dueno', clase: 'dueno', permisos: ['reportes.ver'] }),
+        vigente({ clase: 'dueno', permisos: ['reportes.ver'] }),
       );
 
       const sesion = await servicio.obtenerUsuarioVigente(7, 1);
@@ -205,7 +202,6 @@ describe('SeguridadService.iniciarSesion', function () {
     it('el desarrollador tiene todos los permisos sin rol de empresa', async function () {
       repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(
         vigente({
-          rol: 'desarrollador',
           clase: 'desarrollador',
           rolId: null,
           rolNombre: null,
@@ -231,12 +227,11 @@ describe('SeguridadService.iniciarSesion', function () {
       repositorioSimulado.buscarUsuarioVigente.mockResolvedValue({
         id: 7,
         nombre: 'Encargada',
-        rol: 'encargada',
         clase: 'empleado',
         empresaId: 1,
         rolId: 2,
         rolNombre: 'Encargada',
-        permisos: [...PERMISOS_POR_ROL.encargada],
+        permisos: [...PERMISOS_ROL_PREDETERMINADO.encargada],
       });
       repositorioSimulado.buscarUsuarioPorId.mockResolvedValue({
         ...crearUsuario(true),
@@ -248,8 +243,7 @@ describe('SeguridadService.iniciarSesion', function () {
       expect(perfil).toEqual({
         id: 7,
         nombre: 'Encargada',
-        rol: 'encargada',
-        permisos: [...PERMISOS_POR_ROL.encargada],
+        permisos: [...PERMISOS_ROL_PREDETERMINADO.encargada],
         telefono: '3000000001',
         correo: 'encargada@ejemplo.com',
         clase: 'empleado',

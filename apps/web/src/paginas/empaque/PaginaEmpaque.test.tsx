@@ -36,7 +36,7 @@ const obtenerSimulado = vi.mocked(obtenerPedidoPorEmpacar);
 const PAGINAS = 'Páginas de la cola de empaque';
 const NO_EN_COLA = new ErrorApi(404, ['El pedido no está en la cola de empaque']);
 let enServidor: PedidoPorEmpacar[] = [];
-const EMPACADOR = { id: 3, nombre: 'Empacador', rol: 'empacador' as const };
+const EMPACADOR = { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' as const };
 const REVISION = 'Revisé que todos los productos estén completos y empacados';
 const AVISO = 'El pedido cambió de estado y la lista se actualizó';
 const AVISO_FALLO = 'El pedido cambió de estado, pero no se pudo actualizar la lista.';
@@ -1044,7 +1044,10 @@ describe('PaginaEmpaque', function () {
   });
 
   it('sin empaque.gestionar la ruta termina en /sin-permiso', async function () {
-    const enrutador = renderizarComo({ id: 2, nombre: 'Encargada', rol: 'encargada' }, '/empaque');
+    const enrutador = renderizarComo(
+      { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' },
+      '/empaque',
+    );
 
     await waitFor(function () {
       expect(enrutador.state.location.pathname).toBe('/sin-permiso');

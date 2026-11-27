@@ -2,10 +2,14 @@ import type {
   DetallePedidoCliente,
   PaginaMisPedidos,
   ResumenPedidoCliente,
-  UsuarioSesion,
 } from '@almacenity/tipos';
+import type { UsuarioDePrueba } from './sesion';
 
-export const CLIENTE: UsuarioSesion = { id: 9, nombre: 'Cliente Uno', rol: 'cliente' };
+export const CLIENTE: UsuarioDePrueba = {
+  id: 9,
+  nombre: 'Cliente Uno',
+  rolPredeterminado: 'cliente',
+};
 
 export function crearResumen(cambios: Partial<ResumenPedidoCliente> = {}): ResumenPedidoCliente {
   return {

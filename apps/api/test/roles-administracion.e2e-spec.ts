@@ -8,14 +8,12 @@ import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { asignacionDeRol, clientePropietario } from './propietario';
 
 const PREFIJO_TELEFONO = '3990056';
 const PREFIJO_ROL = 'Admin roles e2e';
 const CONTRASENA_PRUEBA = 'clave-roles-e2e';
 const MENSAJE_SOLO_DUENO = 'Solo el dueño de la empresa puede administrar roles y usuarios';
-const MENSAJE_PLATAFORMA =
-  'El rol desarrollador se asigna y se retira desde la plataforma, no desde una empresa';
 
 type Metodo = 'get' | 'post' | 'patch' | 'delete';
 
@@ -94,7 +92,7 @@ describe('Administración de roles por empresa (e2e)', function () {
       data: {
         nombre: 'Desarrollador roles e2e',
         telefono: `${PREFIJO_TELEFONO}900`,
-        rol: 'desarrollador',
+        ...(await asignacionDeRol('desarrollador')),
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
@@ -360,9 +358,11 @@ describe('Administración de roles por empresa (e2e)', function () {
           contrasena: CONTRASENA_PRUEBA,
           rol: 'desarrollador',
         })
-        .expect(403);
+        .expect(400);
 
-      expect(mensaje(creado)).toBe(MENSAJE_PLATAFORMA);
+      expect((creado.body as { message: string[] }).message).toContain(
+        'La propiedad rol no está permitida',
+      );
       expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}801` } })).toBe(0);
     });
   });

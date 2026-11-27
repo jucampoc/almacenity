@@ -1,13 +1,9 @@
-import type {
-  FacturaPorCobrarListada,
-  PaginaFacturasPorCobrar,
-  PerfilUsuario,
-  UsuarioSesion,
-} from '@almacenity/tipos';
-import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import type { FacturaPorCobrarListada, PaginaFacturasPorCobrar } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { screen, within } from '@testing-library/react';
 import { listarFacturasPorCobrar } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -28,23 +24,31 @@ const facturasSimulado = vi.mocked(listarFacturasPorCobrar);
 const DESCRIPCION = 'Facturas de pedidos entregados por todos los repartidores.';
 const AVISO_SOLO_CONSULTA = 'Solo consulta: el cobro lo registra el repartidor.';
 
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
-const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño', rol: 'dueno' };
-const DESARROLLADOR: UsuarioSesion = { id: 9, nombre: 'Desarrollador', rol: 'desarrollador' };
-const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
-const SOLO_VER_TODOS: PerfilUsuario = {
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
+const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' };
+const DESARROLLADOR: UsuarioDePrueba = {
+  id: 9,
+  nombre: 'Desarrollador',
+  rolPredeterminado: 'desarrollador',
+};
+const DISTRIBUIDOR: UsuarioDePrueba = {
+  id: 4,
+  nombre: 'Distribuidor',
+  rolPredeterminado: 'distribuidor',
+};
+const SOLO_VER_TODOS: UsuarioDePrueba = {
   id: 3,
   nombre: 'Empacador',
-  rol: 'empacador',
-  permisos: [...PERMISOS_POR_ROL.empacador, 'cobros.ver_todos'],
+  rolPredeterminado: 'empacador',
+  permisos: [...PERMISOS_ROL_PREDETERMINADO.empacador, 'cobros.ver_todos'],
 };
-const DISTRIBUIDOR_CON_VER_TODOS: PerfilUsuario = {
+const DISTRIBUIDOR_CON_VER_TODOS: UsuarioDePrueba = {
   ...DISTRIBUIDOR,
-  permisos: [...PERMISOS_POR_ROL.distribuidor, 'cobros.ver_todos'],
+  permisos: [...PERMISOS_ROL_PREDETERMINADO.distribuidor, 'cobros.ver_todos'],
 };
-const ENCARGADA_SIN_VER_TODOS: PerfilUsuario = {
+const ENCARGADA_SIN_VER_TODOS: UsuarioDePrueba = {
   ...ENCARGADA,
-  permisos: PERMISOS_POR_ROL.encargada.filter(function (permiso) {
+  permisos: PERMISOS_ROL_PREDETERMINADO.encargada.filter(function (permiso) {
     return permiso !== 'cobros.ver_todos';
   }),
 };

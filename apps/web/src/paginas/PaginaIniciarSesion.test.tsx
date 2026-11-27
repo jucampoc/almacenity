@@ -104,7 +104,7 @@ describe('PaginaIniciarSesion', function () {
   });
 
   it('redirige a "/" si ya hay sesión', async function () {
-    renderizar(crearSesion({ usuario: { id: 1, nombre: 'Dueño', rol: 'dueno' } }));
+    renderizar(crearSesion({ usuario: { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' } }));
 
     expect(await screen.findByText('Inicio')).toBeInTheDocument();
   });

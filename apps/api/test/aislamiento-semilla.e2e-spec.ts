@@ -14,10 +14,10 @@ import {
 } from './aislamiento/semilla-empresa-b';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
+import { CLASE_POR_ROL } from './../prisma/roles-predeterminados';
 
 const TABLAS_CON_EMPRESA = [
   'usuarios',
-  'usuario_permisos',
   'usuario_permisos_historial',
   'suscripciones_push',
   'clientes',
@@ -43,7 +43,6 @@ const TABLAS_CON_EMPRESA = [
 ];
 const TABLAS_SEMBRADAS_EN_B = [
   'usuarios',
-  'usuario_permisos',
   'usuario_permisos_historial',
   'suscripciones_push',
   'clientes',
@@ -74,8 +73,6 @@ function expresion(valor: string, alias: string): string {
   return valor.replaceAll('{t}', alias);
 }
 const REFERENCIAS_A_USUARIOS: [string, string][] = [
-  ['usuario_permisos', 'usuario_id'],
-  ['usuario_permisos', 'asignado_por'],
   ['usuario_permisos_historial', 'usuario_id'],
   ['usuario_permisos_historial', 'realizado_por'],
   ['suscripciones_push', 'usuario_id'],
@@ -218,7 +215,7 @@ describe('Semilla de dos empresas para la suite de aislamiento (e2e)', function 
         .expect(200);
       expect((respuesta.body as RespuestaInicioSesion).usuario).toMatchObject({
         id: usuario.id,
-        rol: usuario.rol,
+        clase: CLASE_POR_ROL[usuario.rol],
       });
     }
   });

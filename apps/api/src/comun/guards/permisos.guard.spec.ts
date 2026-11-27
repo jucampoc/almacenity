@@ -36,7 +36,6 @@ function crearContexto(manejador: () => void, permisos: CodigoPermiso[] | null):
     ? {
         sub: 1,
         nombre: 'Usuario',
-        rol: 'dueno',
         empresaId: 1,
         clase: 'dueno',
         rolAsignado: null,

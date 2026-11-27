@@ -11,12 +11,17 @@ import type {
   PedidoCliente,
   PedidoPorEmpacar,
   RespuestaInicioSesion,
-  Rol,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import {
+  ajustarPermisosDePrueba,
+  asignacionDeRol,
+  clientePropietario,
+  quitarAjustesDePrueba,
+} from './propietario';
+import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-lineas-1';
@@ -113,13 +118,13 @@ describe('Empaque por línea (e2e)', function () {
     });
   }
 
-  async function crearUsuario(sufijo: string, rol: Rol) {
+  async function crearUsuario(sufijo: string, rol: RolDeSemilla) {
     const telefono = `${PREFIJO_TELEFONO}${sufijo}`;
     const usuario = await prisma.usuario.create({
       data: {
         nombre: `Líneas e2e ${sufijo}`,
         telefono,
-        rol,
+        ...(await asignacionDeRol(rol)),
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
@@ -128,7 +133,7 @@ describe('Empaque por línea (e2e)', function () {
 
   async function limpiarUsuarios() {
     const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
-    await prisma.usuarioPermiso.deleteMany({ where: { usuario } });
+    await quitarAjustesDePrueba({ where: { usuario } });
     await prisma.usuario.deleteMany({ where: usuario });
   }
 
@@ -360,7 +365,7 @@ describe('Empaque por línea (e2e)', function () {
     it('un permiso concedido permite marcar y uno quitado lo impide', async function () {
       const concedido = await crearUsuario('02', 'distribuidor');
       const quitado = await crearUsuario('03', 'empacador');
-      await prisma.usuarioPermiso.createMany({
+      await ajustarPermisosDePrueba({
         data: [
           {
             usuarioId: concedido.id,

@@ -2,12 +2,10 @@ import type {
   CobroFactura,
   FacturaPorCobrarListada,
   PaginaFacturasPorCobrar,
-  PerfilUsuario,
   RespuestaRegistrarPago,
   SolicitudRegistrarPago,
-  UsuarioSesion,
 } from '@almacenity/tipos';
-import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -21,6 +19,7 @@ import {
 import { clavesVentas } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFechaHora } from '../../utilidades/fechas';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -35,10 +34,10 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
 const listarSimulado = vi.mocked(listarFacturasPorCobrar);
 const cobroSimulado = vi.mocked(obtenerCobroFactura);
 const registrarSimulado = vi.mocked(registrarPago);
-const DISTRIBUIDOR: UsuarioSesion = {
+const DISTRIBUIDOR: UsuarioDePrueba = {
   id: 4,
   nombre: 'Distribuidor de prueba',
-  rol: 'distribuidor',
+  rolPredeterminado: 'distribuidor',
 };
 const PATRON_UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const TITULO = 'Cobro de la factura #31';
@@ -198,7 +197,7 @@ function valor(lista: 'Resumen del cobro' | 'Detalle del cobro', etiqueta: strin
   return normalizar(dato(lista, etiqueta).textContent);
 }
 
-async function abrir(facturas = [crearFactura()], usuario: UsuarioSesion = DISTRIBUIDOR) {
+async function abrir(facturas = [crearFactura()], usuario: UsuarioDePrueba = DISTRIBUIDOR) {
   const eventos = userEvent.setup();
   listarSimulado.mockResolvedValue(crearPagina(facturas));
   renderizarComo(usuario, '/cobros');
@@ -919,11 +918,14 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
 
   describe('permisos', function () {
     it.each([
-      ['el dueño', { id: 1, nombre: 'Dueño', rol: 'dueno' } as UsuarioSesion],
-      ['la encargada', { id: 2, nombre: 'Encargada', rol: 'encargada' } as UsuarioSesion],
+      ['el dueño', { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' } as UsuarioDePrueba],
+      [
+        'la encargada',
+        { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' } as UsuarioDePrueba,
+      ],
       [
         'el desarrollador',
-        { id: 9, nombre: 'Desarrollador', rol: 'desarrollador' } as UsuarioSesion,
+        { id: 9, nombre: 'Desarrollador', rolPredeterminado: 'desarrollador' } as UsuarioDePrueba,
       ],
     ])(
       '%s con cobros.registrar_todos abre el diálogo de esa factura',
@@ -938,11 +940,11 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
     );
 
     it('sin cobros.registrar ni cobros.registrar_todos no ve el botón ni el diálogo', async function () {
-      const soloConsulta: PerfilUsuario = {
+      const soloConsulta: UsuarioDePrueba = {
         id: 3,
         nombre: 'Consulta',
-        rol: 'empacador',
-        permisos: [...PERMISOS_POR_ROL.empacador, 'cobros.ver_todos'],
+        rolPredeterminado: 'empacador',
+        permisos: [...PERMISOS_ROL_PREDETERMINADO.empacador, 'cobros.ver_todos'],
       };
       await abrir([crearFactura({ puedeRegistrarCobro: false })], soloConsulta);
 

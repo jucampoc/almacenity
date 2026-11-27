@@ -20,7 +20,7 @@ vi.mock('../../api/ventas', async function (importarOriginal) {
 const listarSimulado = vi.mocked(listarFacturas);
 const buscarSimulado = vi.mocked(buscarClientesFacturas);
 const obtenerClienteSimulado = vi.mocked(obtenerClienteFactura);
-const ENCARGADA = { id: 2, nombre: 'Encargada', rol: 'encargada' as const };
+const ENCARGADA = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' as const };
 
 function crearFactura(cambios: Partial<ResumenFacturaListado> = {}): ResumenFacturaListado {
   return {
@@ -900,14 +900,17 @@ describe('PaginaFacturas', function () {
   describe('ruta', function () {
     it.each([
       ['la encargada', ENCARGADA],
-      ['el dueño', { id: 1, nombre: 'Dueño', rol: 'dueno' as const }],
-      ['el desarrollador', { id: 7, nombre: 'Desarrollador', rol: 'desarrollador' as const }],
+      ['el dueño', { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' as const }],
+      [
+        'el desarrollador',
+        { id: 7, nombre: 'Desarrollador', rolPredeterminado: 'desarrollador' as const },
+      ],
       [
         'un empacador con facturas.ver concedido',
         {
           id: 3,
           nombre: 'Empacador',
-          rol: 'empacador' as const,
+          rolPredeterminado: 'empacador' as const,
           permisos: ['facturas.ver' as const],
         },
       ],
@@ -921,15 +924,18 @@ describe('PaginaFacturas', function () {
     });
 
     it.each([
-      ['el empacador', { id: 3, nombre: 'Empacador', rol: 'empacador' as const }],
-      ['el distribuidor', { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' as const }],
-      ['el cliente', { id: 5, nombre: 'Cliente', rol: 'cliente' as const }],
+      ['el empacador', { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' as const }],
+      [
+        'el distribuidor',
+        { id: 4, nombre: 'Distribuidor', rolPredeterminado: 'distribuidor' as const },
+      ],
+      ['el cliente', { id: 5, nombre: 'Cliente', rolPredeterminado: 'cliente' as const }],
       [
         'quien solo tiene facturas.emitir',
         {
           id: 6,
           nombre: 'Usuario',
-          rol: 'empacador' as const,
+          rolPredeterminado: 'empacador' as const,
           permisos: ['facturas.emitir' as const],
         },
       ],

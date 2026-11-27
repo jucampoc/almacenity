@@ -267,7 +267,7 @@ describe('Migración de unicidades y llaves foráneas por empresa (e2e)', functi
     semilla = await sembrarEmpresaB(prisma);
     usuarioA = (
       await prisma.usuario.findFirstOrThrow({
-        where: { empresaId: EMPRESA_INICIAL_ID, rol: 'encargada' },
+        where: { empresaId: EMPRESA_INICIAL_ID, rolAsignado: { rolOrigen: 'encargada' } },
         orderBy: { id: 'asc' },
       })
     ).id;

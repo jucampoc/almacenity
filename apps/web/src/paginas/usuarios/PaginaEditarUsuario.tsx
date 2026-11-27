@@ -16,7 +16,7 @@ import { ConfirmacionDesactivacion } from '../../componentes/formulario/Confirma
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
-import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
+import { nombreDelRol } from '../../sesion/etiquetasRol';
 import { esDueno } from '../../sesion/permisos';
 import { useSesion } from '../../sesion/useSesion';
 import { calcularCambios } from '../../utilidades/cambios';
@@ -24,10 +24,6 @@ import { useDesactivacionConfirmada } from '../../utilidades/useDesactivacionCon
 import { SelectorRol } from './SelectorRol';
 
 const CLASES_DE_EMPLEADO = ['dueno', 'empleado'] as const;
-
-function nombreDelRol(usuario: UsuarioResumen): string {
-  return usuario.rolAsignado?.nombre ?? ETIQUETAS_ROL[usuario.rol];
-}
 
 interface PropiedadesFormulario {
   usuario: UsuarioResumen;

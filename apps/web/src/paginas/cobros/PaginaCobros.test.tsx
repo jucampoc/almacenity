@@ -16,7 +16,11 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
 });
 
 const listarSimulado = vi.mocked(listarFacturasPorCobrar);
-const DISTRIBUIDOR = { id: 4, nombre: 'Distribuidor de prueba', rol: 'distribuidor' as const };
+const DISTRIBUIDOR = {
+  id: 4,
+  nombre: 'Distribuidor de prueba',
+  rolPredeterminado: 'distribuidor' as const,
+};
 
 function crearFactura(cambios: Partial<FacturaPorCobrarListada> = {}): FacturaPorCobrarListada {
   return {

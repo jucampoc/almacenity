@@ -21,7 +21,11 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
 
 const pendientesSimulado = vi.mocked(listarFacturasPorCobrar);
 const completadasSimulado = vi.mocked(listarFacturasCompletadas);
-const DISTRIBUIDOR = { id: 4, nombre: 'Distribuidor de prueba', rol: 'distribuidor' as const };
+const DISTRIBUIDOR = {
+  id: 4,
+  nombre: 'Distribuidor de prueba',
+  rolPredeterminado: 'distribuidor' as const,
+};
 
 const PENDIENTE: FacturaPorCobrarListada = {
   numero: 31,

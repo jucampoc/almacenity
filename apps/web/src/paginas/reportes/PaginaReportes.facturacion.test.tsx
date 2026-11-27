@@ -1,5 +1,5 @@
-import type { PerfilUsuario, ReporteVentas, VentasDelDia } from '@almacenity/tipos';
-import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import type { ReporteVentas, VentasDelDia } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { focusManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,6 +11,7 @@ import {
 } from '../../api/reportes';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/reportes', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/reportes')>();
@@ -29,11 +30,11 @@ const DIA_BOGOTA = new Intl.DateTimeFormat('es-CO', {
   dateStyle: 'medium',
   timeZone: 'America/Bogota',
 });
-const DUENO_SIN_COSTOS: PerfilUsuario = {
+const DUENO_SIN_COSTOS: UsuarioDePrueba = {
   id: 1,
   nombre: 'Dueño',
-  rol: 'dueno',
-  permisos: PERMISOS_POR_ROL.dueno.filter(function (permiso) {
+  rolPredeterminado: 'dueno',
+  permisos: PERMISOS_ROL_PREDETERMINADO.dueno.filter(function (permiso) {
     return permiso !== 'costos.ver';
   }),
 };

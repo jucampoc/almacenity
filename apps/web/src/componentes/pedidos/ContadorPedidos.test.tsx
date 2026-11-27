@@ -1,11 +1,11 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import type { UsuarioSesion } from '@almacenity/tipos';
 import { obtenerResumenAlertas } from '../../api/inventario';
 import { listarPedidosEmpleado, obtenerPedido, obtenerResumenPedidos } from '../../api/ventas';
 import { MENSAJE_ABRIR_RUTA } from '../../pwa/notificacionesSw';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { borrarToken, guardarToken } from '../../sesion/almacenamiento';
 import { abrirCanalEventos, type OpcionesCanal } from '../../tiempoReal/canalEventos';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -29,11 +29,15 @@ vi.mock('../../tiempoReal/canalEventos', async function (importarOriginal) {
 
 const resumen = vi.mocked(obtenerResumenPedidos);
 const abrirCanal = vi.mocked(abrirCanalEventos);
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
-const DUENO: UsuarioSesion = { id: 1, nombre: 'Dueño', rol: 'dueno' };
-const DISTRIBUIDOR: UsuarioSesion = { id: 3, nombre: 'Distribuidor', rol: 'distribuidor' };
-const EMPACADOR: UsuarioSesion = { id: 4, nombre: 'Empacador', rol: 'empacador' };
-const CLIENTE: UsuarioSesion = { id: 5, nombre: 'Cliente', rol: 'cliente' };
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
+const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' };
+const DISTRIBUIDOR: UsuarioDePrueba = {
+  id: 3,
+  nombre: 'Distribuidor',
+  rolPredeterminado: 'distribuidor',
+};
+const EMPACADOR: UsuarioDePrueba = { id: 4, nombre: 'Empacador', rolPredeterminado: 'empacador' };
+const CLIENTE: UsuarioDePrueba = { id: 5, nombre: 'Cliente', rolPredeterminado: 'cliente' };
 
 let canales: { opciones: OpcionesCanal; cerrar: ReturnType<typeof vi.fn> }[];
 
@@ -139,9 +143,9 @@ describe('Contador de pedidos pendientes en el menú', function () {
         {
           id: 6,
           nombre: 'Vendedor',
-          rol: 'distribuidor',
+          rolPredeterminado: 'distribuidor',
           permisos: ['clientes.registrar', 'pedidos.crear_por_cliente'],
-        } as UsuarioSesion,
+        } as UsuarioDePrueba,
         '/',
       );
 

@@ -125,7 +125,7 @@ function AccionesFinales() {
   if (!usuario) {
     return <AccionesVisitante />;
   }
-  if (usuario.rol === 'cliente') {
+  if (usuario.clase === 'cliente') {
     return (
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <BotonGenerarPedido />

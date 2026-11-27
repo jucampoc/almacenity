@@ -86,7 +86,7 @@ describe('PaginaCatalogo', function () {
     it('con sesión de personal muestra el nombre del usuario y "Mi panel"', async function () {
       guardarToken('token-de-prueba');
       obtenerPerfilSimulado.mockResolvedValue(
-        crearPerfil({ id: 2, nombre: 'Encargada Uno', rol: 'encargada' }),
+        crearPerfil({ id: 2, nombre: 'Encargada Uno', rolPredeterminado: 'encargada' }),
       );
       renderizarConProveedor('/catalogo');
 
@@ -98,7 +98,7 @@ describe('PaginaCatalogo', function () {
     it('con sesión de cliente muestra su navegación sin "Mi panel"', async function () {
       guardarToken('token-de-prueba');
       obtenerPerfilSimulado.mockResolvedValue(
-        crearPerfil({ id: 9, nombre: 'Cliente Uno', rol: 'cliente' }),
+        crearPerfil({ id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' }),
       );
       renderizarConProveedor('/catalogo');
 
@@ -261,7 +261,7 @@ describe('PaginaCatalogo', function () {
   });
 
   describe('menú', function () {
-    it.each([[{ id: 4, nombre: 'Distribuidor', rol: 'distribuidor' as const }]])(
+    it.each([[{ id: 4, nombre: 'Distribuidor', rolPredeterminado: 'distribuidor' as const }]])(
       'el menú de %o enlaza al catálogo público y abre sin RutaProtegida',
       async function (usuario) {
         const interaccion = userEvent.setup();

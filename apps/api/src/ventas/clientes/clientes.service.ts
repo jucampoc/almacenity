@@ -89,8 +89,8 @@ export class ClientesService {
       if (existente) {
         throw new ClienteRepetidoException(aClienteResumen(existente));
       }
-      const rol = await repositorio.buscarRolPorTelefono(tx, telefono);
-      if (rol !== null && rol !== 'cliente') {
+      const clase = await repositorio.buscarClasePorTelefono(tx, telefono);
+      if (clase !== null && clase !== 'cliente') {
         throw new ConflictException(MENSAJE_TELEFONO_NO_DISPONIBLE);
       }
       const creado = await repositorio.crear(tx, {

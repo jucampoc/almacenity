@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import {
-  PERMISOS_POR_ROL,
+  PERMISOS_ROL_PREDETERMINADO,
   type Categoria,
   type PaginaCatalogo,
   type ProductoCatalogoDetalle,
@@ -325,7 +325,7 @@ describe('Catálogo público (e2e)', function () {
   });
 
   it('ninguna respuesta tiene datos privados, con o sin sesión de encargada', async function () {
-    expect(puedeVerCostos(PERMISOS_POR_ROL.encargada)).toBe(true);
+    expect(puedeVerCostos(PERMISOS_ROL_PREDETERMINADO.encargada)).toBe(true);
     const rutas: [string, Record<string, string>][] = [
       ['/categorias', {}],
       ['/productos', {}],

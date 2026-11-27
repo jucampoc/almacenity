@@ -8,14 +8,14 @@ import type {
   MedioPago,
   PaginaHistorialCobros,
   RespuestaInicioSesion,
-  Rol,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { cargarExcepcionesHistoricas, limpiarExcepciones } from './excepciones-prueba';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { asignacionDeRol, clientePropietario, quitarAjustesDePrueba } from './propietario';
+import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-revision-1';
@@ -59,13 +59,13 @@ describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', func
     return request(app.getHttpServer()).get(ruta).set('Authorization', `Bearer ${token}`);
   }
 
-  async function crearUsuario(sufijo: string, rol: Rol) {
+  async function crearUsuario(sufijo: string, rol: RolDeSemilla) {
     const telefono = `${PREFIJO_TELEFONO}${sufijo}`;
     const usuario = await prisma.usuario.create({
       data: {
         nombre: `Revisión e2e ${sufijo}`,
         telefono,
-        rol,
+        ...(await asignacionDeRol(rol)),
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
@@ -127,7 +127,7 @@ describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', func
     await prisma.pedido.deleteMany({ where: { id: { in: idsPedidos } } });
     pedidos.clear();
     await prisma.cliente.deleteMany({ where: { telefono: { startsWith: PREFIJO_TELEFONO } } });
-    await prisma.usuarioPermiso.deleteMany({ where: { usuario } });
+    await quitarAjustesDePrueba({ where: { usuario } });
     await prisma.usuario.deleteMany({ where: usuario });
   }
 

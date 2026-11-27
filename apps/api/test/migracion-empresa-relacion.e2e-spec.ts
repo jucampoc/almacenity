@@ -5,11 +5,14 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppModule } from './../src/app.module';
-import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
 import type { PrismaClient } from './../src/generated/prisma/client';
+import type { PoolClient } from 'pg';
+import { revertirContraccionRoles } from './aislamiento/estado-anterior-roles';
+import { enTransaccionSqlRevertida, insertar } from './aislamiento/sql-revertido';
 import { clientePropietario } from './propietario';
 
-const TABLAS_RELACION = [
+const TABLAS_RELACION = ['usuarios', 'usuario_permisos_historial', 'suscripciones_push'];
+const TABLAS_FASE_2B = [
   'usuarios',
   'usuario_permisos',
   'usuario_permisos_historial',
@@ -19,12 +22,8 @@ const UNICOS_GLOBALES = [
   'usuarios_telefono_key',
   'usuarios_correo_key',
   'suscripciones_push_endpoint_key',
-  'usuario_permisos_usuario_id_permiso_key',
 ];
-const LLAVES_DE_AUTOR = [
-  { tabla: 'usuario_permisos', columna: 'asignado_por' },
-  { tabla: 'usuario_permisos_historial', columna: 'realizado_por' },
-];
+const LLAVES_DE_AUTOR = [{ tabla: 'usuario_permisos_historial', columna: 'realizado_por' }];
 
 function sqlMigracion(): string {
   return readFileSync(
@@ -69,87 +68,62 @@ interface Huella {
   huella: string;
 }
 
-class Revertir extends Error {}
-
 describe('Migración de empresa_id en tablas de relación (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaClient;
 
-  async function errorDe(operacion: Promise<unknown>): Promise<unknown> {
-    try {
-      await operacion;
-    } catch (error) {
-      return error;
-    }
-    throw new Error('La operación debía fallar');
-  }
-
-  async function enTransaccionRevertida(operacion: (tx: Transaccion) => Promise<void>) {
-    const error = await errorDe(
-      prisma.$transaction(
-        async function (tx) {
-          await operacion(tx);
-          throw new Revertir();
-        },
-        { maxWait: 10000, timeout: 60000 },
-      ),
-    );
-    if (!(error instanceof Revertir)) {
-      throw error;
-    }
-  }
-
-  async function huellas(tx: Transaccion): Promise<Record<string, Huella>> {
+  async function huellas(cliente: PoolClient): Promise<Record<string, Huella>> {
     const resultado: Record<string, Huella> = {};
-    for (const tabla of TABLAS_RELACION) {
-      const [fila] = await tx.$queryRawUnsafe<Huella[]>(
+    for (const tabla of TABLAS_FASE_2B) {
+      const { rows } = await cliente.query<Huella>(
         `SELECT count(*)::int AS "filas",
                 md5(coalesce(string_agg((to_jsonb(t) - 'empresa_id')::text, '|' ORDER BY t."id"), '')) AS "huella"
          FROM "${tabla}" t`,
       );
-      resultado[tabla] = fila;
+      resultado[tabla] = rows[0];
     }
     return resultado;
   }
 
-  async function filasFueraDeLaEmpresaInicial(tx: Transaccion): Promise<number[]> {
+  async function filasFueraDeLaEmpresaInicial(cliente: PoolClient): Promise<number[]> {
     const resultado: number[] = [];
-    for (const tabla of TABLAS_RELACION) {
-      const [fila] = await tx.$queryRawUnsafe<{ n: number }[]>(
+    for (const tabla of TABLAS_FASE_2B) {
+      const { rows } = await cliente.query<{ n: number }>(
         `SELECT count(*)::int AS "n" FROM "${tabla}" WHERE "empresa_id" IS DISTINCT FROM 1`,
       );
-      resultado.push(fila.n);
+      resultado.push(rows[0].n);
     }
     return resultado;
   }
 
-  async function sembrarTablasSinDatos(tx: Transaccion) {
-    const encargada = await tx.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } });
-    const empacador = await tx.usuario.findUniqueOrThrow({ where: { telefono: '3000000002' } });
+  async function idDe(cliente: PoolClient, telefono: string): Promise<number> {
+    const { rows } = await cliente.query<{ id: number }>(
+      'SELECT "id" FROM "usuarios" WHERE "telefono" = $1',
+      [telefono],
+    );
+    return rows[0].id;
+  }
 
-    await tx.usuarioPermiso.create({
-      data: {
-        usuarioId: empacador.id,
-        permiso: 'costos.ver',
-        tipo: 'concedido',
-        asignadoPorId: encargada.id,
-      },
+  async function sembrarTablasSinDatos(cliente: PoolClient) {
+    const encargada = await idDe(cliente, '3000000001');
+    const empacador = await idDe(cliente, '3000000002');
+    await insertar(cliente, 'usuario_permisos', {
+      usuario_id: empacador,
+      permiso: 'costos.ver',
+      tipo: 'concedido',
+      asignado_por: encargada,
     });
-    await tx.usuarioPermisoHistorial.create({
-      data: {
-        usuarioId: empacador.id,
-        permiso: 'costos.ver',
-        accion: 'conceder',
-        realizadoPorId: encargada.id,
-      },
+    await insertar(cliente, 'usuario_permisos_historial', {
+      usuario_id: empacador,
+      permiso: 'costos.ver',
+      accion: 'conceder',
+      realizado_por: encargada,
     });
-    await tx.suscripcionPush.create({
-      data: {
-        usuarioId: empacador.id,
-        endpoint: `https://push.ejemplo.test/${randomUUID()}`,
-        p256dh: 'clave-publica-de-prueba',
-        auth: 'secreto-de-prueba',
-      },
+    await insertar(cliente, 'suscripciones_push', {
+      usuario_id: empacador,
+      endpoint: `https://push.ejemplo.test/${randomUUID()}`,
+      p256dh: 'clave-publica-de-prueba',
+      auth: 'secreto-de-prueba',
     });
   }
 
@@ -171,8 +145,8 @@ describe('Migración de empresa_id en tablas de relación (e2e)', function () {
     const instrucciones = sentencias(sql);
 
     expect(sql).not.toMatch(/\b(UPDATE|DELETE|DROP|TRUNCATE|INSERT)\b/i);
-    expect(instrucciones).toHaveLength(TABLAS_RELACION.length * 3);
-    for (const tabla of TABLAS_RELACION) {
+    expect(instrucciones).toHaveLength(TABLAS_FASE_2B.length * 3);
+    for (const tabla of TABLAS_FASE_2B) {
       expect(instrucciones).toEqual(
         expect.arrayContaining([
           `ALTER TABLE "${tabla}" ADD COLUMN     "empresa_id" INTEGER NOT NULL DEFAULT 1`,
@@ -183,7 +157,7 @@ describe('Migración de empresa_id en tablas de relación (e2e)', function () {
     }
   });
 
-  it('las 4 tablas de relación tienen empresa_id obligatorio con valor 1 por defecto, índice y llave hacia empresas', async function () {
+  it('las 3 tablas de relación tienen empresa_id obligatorio con valor 1 por defecto, índice y llave hacia empresas', async function () {
     const columnas = await prisma.$queryRawUnsafe<
       { tabla: string; nula: string; omision: string | null; tipo: string }[]
     >(
@@ -255,23 +229,22 @@ describe('Migración de empresa_id en tablas de relación (e2e)', function () {
   });
 
   it('al aplicarse sobre filas existentes las asocia a la empresa inicial sin cambiar sus datos', async function () {
-    await enTransaccionRevertida(async function (tx) {
-      await sembrarTablasSinDatos(tx);
-      for (const tabla of TABLAS_RELACION) {
-        await tx.$executeRawUnsafe(`ALTER TABLE "${tabla}" DROP COLUMN "empresa_id" CASCADE`);
+    await enTransaccionSqlRevertida(async function (cliente) {
+      await revertirContraccionRoles(cliente);
+      await sembrarTablasSinDatos(cliente);
+      for (const tabla of TABLAS_FASE_2B) {
+        await cliente.query(`ALTER TABLE "${tabla}" DROP COLUMN "empresa_id" CASCADE`);
       }
-      const antes = await huellas(tx);
-      for (const tabla of TABLAS_RELACION) {
+      const antes = await huellas(cliente);
+      for (const tabla of TABLAS_FASE_2B) {
         expect(antes[tabla].filas).toBeGreaterThan(0);
       }
 
-      for (const sentencia of sentencias(sqlMigracion())) {
-        await tx.$executeRawUnsafe(sentencia);
-      }
+      await cliente.query(sqlMigracion());
 
-      expect(await huellas(tx)).toEqual(antes);
-      expect(await filasFueraDeLaEmpresaInicial(tx)).toEqual(
-        TABLAS_RELACION.map(function () {
+      expect(await huellas(cliente)).toEqual(antes);
+      expect(await filasFueraDeLaEmpresaInicial(cliente)).toEqual(
+        TABLAS_FASE_2B.map(function () {
           return 0;
         }),
       );

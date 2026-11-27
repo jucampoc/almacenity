@@ -10,7 +10,6 @@ import type {
   FacturaAnulada,
   RespuestaInicioSesion,
   RespuestaRegistrarPago,
-  Rol,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -24,7 +23,13 @@ import { buscarClaves, clavesConCosto } from './detector-claves';
 import { cargarExcepcionesHistoricas, limpiarExcepciones } from './excepciones-prueba';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import {
+  ajustarPermisosDePrueba,
+  asignacionDeRol,
+  clientePropietario,
+  quitarAjustesDePrueba,
+} from './propietario';
+import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-excepciones-1';
@@ -74,13 +79,13 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
     return { id: usuario.id, token: await entrar(telefono) };
   }
 
-  async function crearUsuario(sufijo: string, rol: Rol): Promise<Cuenta> {
+  async function crearUsuario(sufijo: string, rol: RolDeSemilla): Promise<Cuenta> {
     const telefono = `${PREFIJO_TELEFONO}${sufijo}`;
     const usuario = await prisma.usuario.create({
       data: {
         nombre: `Excepciones e2e ${sufijo}`,
         telefono,
-        rol,
+        ...(await asignacionDeRol(rol)),
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
@@ -88,7 +93,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
   }
 
   function ajustarPermiso(usuarioId: number, permiso: string, tipo: 'concedido' | 'quitado') {
-    return prisma.usuarioPermiso.create({
+    return ajustarPermisosDePrueba({
       data: { usuarioId, permiso, tipo, asignadoPorId: dueno.id },
     });
   }
@@ -264,8 +269,8 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
     pedidos.clear();
     cuadres.clear();
     const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
-    await prisma.usuarioPermiso.deleteMany({ where: { usuario } });
-    await prisma.usuarioPermiso.deleteMany({
+    await quitarAjustesDePrueba({ where: { usuario } });
+    await quitarAjustesDePrueba({
       where: {
         usuarioId: { in: [encargada?.id ?? 0, empacador?.id ?? 0] },
         permiso: { in: ['pagos.resolver_anulados', 'cuadres.registrar'] },

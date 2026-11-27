@@ -492,7 +492,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
     valoresA = await leerValoresA();
     usuarioA = (
       await prisma.usuario.findFirstOrThrow({
-        where: { empresaId: EMPRESA_INICIAL_ID, rol: 'encargada' },
+        where: { empresaId: EMPRESA_INICIAL_ID, rolAsignado: { rolOrigen: 'encargada' } },
         orderBy: { id: 'asc' },
       })
     ).id;
@@ -606,7 +606,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
         `SELECT c."conname" AS "nombre" FROM pg_constraint c
          WHERE c."contype" = 'f' AND c."connamespace" = 'public'::regnamespace
            AND c."confrelid" NOT IN ('empresas'::regclass, 'usuarios'::regclass)
-           AND c."conrelid" NOT IN ('usuarios'::regclass, 'usuario_permisos'::regclass,
+           AND c."conrelid" NOT IN ('usuarios'::regclass,
              'usuario_permisos_historial'::regclass, 'suscripciones_push'::regclass,
              'roles'::regclass, 'rol_permisos'::regclass, 'roles_historial'::regclass)
          ORDER BY c."conname"::text COLLATE "C"`,

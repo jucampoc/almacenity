@@ -2,10 +2,8 @@ import type {
   FiltroHistorialCobros,
   PagoHistorialCobro,
   PaginaHistorialCobros,
-  PerfilUsuario,
-  UsuarioSesion,
 } from '@almacenity/tipos';
-import { PERMISOS_POR_ROL } from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -13,6 +11,7 @@ import { ErrorApi } from '../../api/cliente';
 import { clavesFinanzas, confirmarTransferencia, listarHistorialCobros } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFechaHora } from '../../utilidades/fechas';
+import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -26,19 +25,23 @@ vi.mock('../../api/finanzas', async function (importarOriginal) {
 const historialSimulado = vi.mocked(listarHistorialCobros);
 const confirmarSimulado = vi.mocked(confirmarTransferencia);
 const RUTA = '/cobros/historial';
-const DISTRIBUIDOR: UsuarioSesion = { id: 4, nombre: 'Distribuidor', rol: 'distribuidor' };
-const ENCARGADA: UsuarioSesion = { id: 2, nombre: 'Encargada', rol: 'encargada' };
-const SOLO_CONFIRMA: PerfilUsuario = {
+const DISTRIBUIDOR: UsuarioDePrueba = {
+  id: 4,
+  nombre: 'Distribuidor',
+  rolPredeterminado: 'distribuidor',
+};
+const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
+const SOLO_CONFIRMA: UsuarioDePrueba = {
   id: 5,
   nombre: 'Empacador',
-  rol: 'empacador',
-  permisos: [...PERMISOS_POR_ROL.empacador, 'pagos.confirmar'],
+  rolPredeterminado: 'empacador',
+  permisos: [...PERMISOS_ROL_PREDETERMINADO.empacador, 'pagos.confirmar'],
 };
-const SOLO_EXCEPCIONES: PerfilUsuario = {
+const SOLO_EXCEPCIONES: UsuarioDePrueba = {
   id: 6,
   nombre: 'Empacador',
-  rol: 'empacador',
-  permisos: [...PERMISOS_POR_ROL.empacador, 'pagos.resolver_anulados'],
+  rolPredeterminado: 'empacador',
+  permisos: [...PERMISOS_ROL_PREDETERMINADO.empacador, 'pagos.resolver_anulados'],
 };
 
 function crearPago(id: number, cambios: Partial<PagoHistorialCobro> = {}): PagoHistorialCobro {

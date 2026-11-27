@@ -196,7 +196,7 @@ describe('PaginaCarrito', function () {
     cargarCarrito([ESCOBA]);
     const usuario = userEvent.setup();
     const enrutador = renderizarComo(
-      { id: 9, nombre: 'Cliente Uno', rol: 'cliente' },
+      { id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' },
       '/catalogo/carrito',
     );
     await screen.findByRole('listitem', { name: 'Escoba plástica' });
@@ -219,7 +219,10 @@ describe('PaginaCarrito', function () {
   it('con sesión de cliente "Generar pedido" queda deshabilitado si ninguna línea está disponible', async function () {
     cargarCarrito([ESCOBA, TOALLA_AZUL]);
     listarSimulado.mockResolvedValue([]);
-    renderizarComo({ id: 9, nombre: 'Cliente Uno', rol: 'cliente' }, '/catalogo/carrito');
+    renderizarComo(
+      { id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' },
+      '/catalogo/carrito',
+    );
 
     await waitFor(function () {
       expect(screen.getAllByText('Ya no está disponible')).toHaveLength(2);
@@ -232,7 +235,7 @@ describe('PaginaCarrito', function () {
       'el %s no puede generar el pedido y recibe una explicación, sin WhatsApp',
       async function (rol) {
         cargarCarrito([ESCOBA]);
-        renderizarComo({ id: 2, nombre: 'Personal', rol }, '/catalogo/carrito');
+        renderizarComo({ id: 2, nombre: 'Personal', rolPredeterminado: rol }, '/catalogo/carrito');
         await screen.findByRole('listitem', { name: 'Escoba plástica' });
         const zonaResumen = screen.getByRole('region', { name: 'Resumen del carrito' });
 
@@ -254,7 +257,7 @@ describe('PaginaCarrito', function () {
       const carritoAntes = localStorage.getItem(CLAVE_CARRITO);
       const usuario = userEvent.setup();
       const cerrarSesion = vi.fn();
-      renderizarComo({ id: 1, nombre: 'Dueño', rol: 'dueno' }, '/catalogo/carrito', {
+      renderizarComo({ id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' }, '/catalogo/carrito', {
         cerrarSesion,
       });
       await screen.findByRole('listitem', { name: 'Escoba plástica' });
@@ -267,7 +270,10 @@ describe('PaginaCarrito', function () {
 
     it('quien registra pedidos a nombre de clientes ve el acceso a "Nuevo pedido"', async function () {
       cargarCarrito([ESCOBA]);
-      renderizarComo({ id: 2, nombre: 'Encargada', rol: 'encargada' }, '/catalogo/carrito');
+      renderizarComo(
+        { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' },
+        '/catalogo/carrito',
+      );
       await screen.findByRole('listitem', { name: 'Escoba plástica' });
 
       expect(screen.getByRole('link', { name: 'Nuevo pedido' })).toHaveAttribute(
@@ -278,7 +284,7 @@ describe('PaginaCarrito', function () {
 
     it('el dueño no ve el acceso a "Nuevo pedido"', async function () {
       cargarCarrito([ESCOBA]);
-      renderizarComo({ id: 1, nombre: 'Dueño', rol: 'dueno' }, '/catalogo/carrito');
+      renderizarComo({ id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' }, '/catalogo/carrito');
       await screen.findByRole('listitem', { name: 'Escoba plástica' });
 
       expect(screen.queryByRole('link', { name: 'Nuevo pedido' })).not.toBeInTheDocument();
@@ -287,7 +293,7 @@ describe('PaginaCarrito', function () {
     it('si abre la confirmación directamente vuelve al carrito', async function () {
       cargarCarrito([ESCOBA]);
       const enrutador = renderizarComo(
-        { id: 1, nombre: 'Dueño', rol: 'dueno' },
+        { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' },
         '/catalogo/carrito/confirmar',
       );
 
@@ -323,7 +329,10 @@ describe('encabezado del catálogo', function () {
   });
 
   it('con sesión de cliente muestra "Mis pedidos" en su navegación y no "Mi panel"', async function () {
-    renderizarComo({ id: 9, nombre: 'Cliente Uno', rol: 'cliente' }, '/catalogo/carrito');
+    renderizarComo(
+      { id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' },
+      '/catalogo/carrito',
+    );
 
     const navegacion = await screen.findByRole('navigation', { name: 'Navegación del cliente' });
     const enlace = within(navegacion).getByRole('link', { name: 'Mis pedidos' });
@@ -334,8 +343,14 @@ describe('encabezado del catálogo', function () {
 
   it.each([
     ['sin sesión', null],
-    ['con sesión de encargada', { id: 2, nombre: 'Encargada', rol: 'encargada' as const }],
-    ['con sesión de distribuidor', { id: 3, nombre: 'Distribuidor', rol: 'distribuidor' as const }],
+    [
+      'con sesión de encargada',
+      { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' as const },
+    ],
+    [
+      'con sesión de distribuidor',
+      { id: 3, nombre: 'Distribuidor', rolPredeterminado: 'distribuidor' as const },
+    ],
   ])('%s no muestra "Mis pedidos"', async function (_caso, usuario) {
     renderizarComo(usuario, '/catalogo/carrito');
 

@@ -11,14 +11,19 @@ import type {
   FacturaEmpleado,
   PaginaFacturas,
   RespuestaInicioSesion,
-  Rol,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import {
+  ajustarPermisosDePrueba,
+  asignacionDeRol,
+  clientePropietario,
+  quitarAjustesDePrueba,
+} from './propietario';
+import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-facturas-1';
@@ -99,13 +104,13 @@ describe('Consulta de facturas (e2e)', function () {
     });
   }
 
-  async function crearUsuarioPrueba(sufijo: string, rol: Rol) {
+  async function crearUsuarioPrueba(sufijo: string, rol: RolDeSemilla) {
     const telefono = `${PREFIJO_TELEFONO}${sufijo}`;
     const usuario = await prisma.usuario.create({
       data: {
         nombre: `Facturas e2e ${sufijo}`,
         telefono,
-        rol,
+        ...(await asignacionDeRol(rol)),
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
@@ -114,7 +119,7 @@ describe('Consulta de facturas (e2e)', function () {
 
   async function limpiarUsuarios() {
     const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
-    await prisma.usuarioPermiso.deleteMany({ where: { usuario } });
+    await quitarAjustesDePrueba({ where: { usuario } });
     await prisma.usuario.deleteMany({ where: usuario });
   }
 
@@ -542,7 +547,7 @@ describe('Consulta de facturas (e2e)', function () {
       await como(empacador.token, 'get', RUTA_CLIENTES).expect(403);
       await como(encargada.token, 'get', RUTA_CLIENTES).expect(200);
 
-      await prisma.usuarioPermiso.createMany({
+      await ajustarPermisosDePrueba({
         data: [
           {
             usuarioId: empacador.id,
@@ -676,7 +681,7 @@ describe('Consulta de facturas (e2e)', function () {
       await como(empacador.token, 'get', ruta(cliente.id)).expect(403);
       await como(encargada.token, 'get', ruta(cliente.id)).expect(200);
 
-      await prisma.usuarioPermiso.createMany({
+      await ajustarPermisosDePrueba({
         data: [
           {
             usuarioId: empacador.id,
@@ -922,7 +927,7 @@ describe('Consulta de facturas (e2e)', function () {
       await como(empacador.token, 'get', ruta(creada.numero)).expect(403);
       await como(encargada.token, 'get', ruta(creada.numero)).expect(200);
 
-      await prisma.usuarioPermiso.createMany({
+      await ajustarPermisosDePrueba({
         data: [
           {
             usuarioId: empacador.id,
@@ -988,7 +993,7 @@ describe('Consulta de facturas (e2e)', function () {
       await como(empacador.token, 'get', RUTA).expect(403);
       await como(encargada.token, 'get', RUTA).expect(200);
 
-      await prisma.usuarioPermiso.createMany({
+      await ajustarPermisosDePrueba({
         data: [
           {
             usuarioId: empacador.id,

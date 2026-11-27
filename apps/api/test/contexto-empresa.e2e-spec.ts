@@ -64,6 +64,8 @@ class ControladorContextoPrueba {
   }
 }
 
+const ROL_TOKEN_ANTIGUO = 'encargada';
+
 describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaClient;
@@ -85,7 +87,7 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
 
   async function tokenAntiguo(usuarioId: number): Promise<string> {
     const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: usuarioId } });
-    return jwt.signAsync({ sub: usuario.id, nombre: usuario.nombre, rol: usuario.rol });
+    return jwt.signAsync({ sub: usuario.id, nombre: usuario.nombre, rol: ROL_TOKEN_ANTIGUO });
   }
 
   beforeAll(async function () {
@@ -161,13 +163,11 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
     const conEmpresaAjena = await jwt.signAsync({
       sub: usuarioB.id,
       nombre: usuarioB.nombre,
-      rol: usuarioB.rol,
       empresaId: EMPRESA_INICIAL_ID,
     });
     const conEmpresaInexistente = await jwt.signAsync({
       sub: idDuenoA,
       nombre: 'Dueño',
-      rol: 'dueno',
       empresaId: 2147483647,
     });
 
@@ -178,7 +178,7 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
   it('un token antiguo vencido se rechaza', async function () {
     const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: idDuenoA } });
     const vencido = await jwt.signAsync(
-      { sub: usuario.id, nombre: usuario.nombre, rol: usuario.rol },
+      { sub: usuario.id, nombre: usuario.nombre, rol: ROL_TOKEN_ANTIGUO },
       { expiresIn: -60 },
     );
 

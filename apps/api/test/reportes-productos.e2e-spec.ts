@@ -9,14 +9,19 @@ import type {
   Permiso,
   ReporteProductos,
   RespuestaInicioSesion,
-  Rol,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import {
+  ajustarPermisosDePrueba,
+  asignacionDeRol,
+  clientePropietario,
+  quitarAjustesDePrueba,
+} from './propietario';
+import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-productos-1';
@@ -80,13 +85,13 @@ describe('Reporte de productos más entregados (e2e)', function () {
     });
   }
 
-  async function crearUsuarioPrueba(sufijo: string, rol: Rol) {
+  async function crearUsuarioPrueba(sufijo: string, rol: RolDeSemilla) {
     const telefono = `${PREFIJO_TELEFONO}${sufijo}`;
     const usuario = await prisma.usuario.create({
       data: {
         nombre: `Productos e2e ${sufijo}`,
         telefono,
-        rol,
+        ...(await asignacionDeRol(rol)),
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
@@ -94,7 +99,7 @@ describe('Reporte de productos más entregados (e2e)', function () {
   }
 
   function ajustarPermiso(usuarioId: number, permiso: Permiso, tipo: 'concedido' | 'quitado') {
-    return prisma.usuarioPermiso.create({
+    return ajustarPermisosDePrueba({
       data: { usuarioId, permiso, tipo, asignadoPorId: idEncargada },
     });
   }
@@ -174,7 +179,7 @@ describe('Reporte de productos más entregados (e2e)', function () {
     await prisma.variante.deleteMany({ where: { producto } });
     await prisma.producto.deleteMany({ where: producto });
     const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
-    await prisma.usuarioPermiso.deleteMany({ where: { usuario } });
+    await quitarAjustesDePrueba({ where: { usuario } });
     await prisma.usuario.deleteMany({ where: usuario });
   }
 

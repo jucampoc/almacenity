@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { ROLES, type FiltroUsuarios, type Rol } from '@almacenity/tipos';
+import type { FiltroUsuarios } from '@almacenity/tipos';
+import { clavesRoles, listarRoles } from '../../api/roles';
 import { clavesUsuarios, listarUsuarios } from '../../api/usuarios';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
@@ -12,23 +13,24 @@ import {
   CLASES_CONTROL,
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
-import { ETIQUETAS_ROL } from '../../sesion/etiquetasRol';
+import { ETIQUETAS_CLASE, nombreDelRol } from '../../sesion/etiquetasRol';
 import { esDueno } from '../../sesion/permisos';
 import { useSesion } from '../../sesion/useSesion';
 import { formatearFecha } from '../../utilidades/fechas';
 import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 
-function leerRol(valor: string | null): Rol | undefined {
-  return ROLES.find(function (rol) {
-    return rol === valor;
-  });
+const CLASES_FILTRO = ['dueno', 'empleado', 'cliente'] as const;
+
+function leerRolId(valor: string | null): number | undefined {
+  const id = Number(valor);
+  return valor !== null && Number.isInteger(id) && id > 0 ? id : undefined;
 }
 
 export function PaginaUsuarios() {
   const { parametros, busqueda, textoBusqueda, asignarTextoBusqueda, actualizarParametro } =
     useFiltrosUrl();
-  const rol = leerRol(parametros.get('rol'));
+  const rolId = leerRolId(parametros.get('rolId'));
   const aviso = useAvisoNavegacion();
   const dueno = esDueno(useSesion().usuario);
 
@@ -36,8 +38,8 @@ export function PaginaUsuarios() {
   if (busqueda) {
     filtro.busqueda = busqueda;
   }
-  if (rol) {
-    filtro.rol = rol;
+  if (rolId) {
+    filtro.rolId = rolId;
   }
 
   const consulta = useQuery({
@@ -47,6 +49,8 @@ export function PaginaUsuarios() {
     },
     placeholderData: keepPreviousData,
   });
+  const consultaRoles = useQuery({ queryKey: clavesRoles.lista, queryFn: listarRoles });
+  const roles = consultaRoles.data ?? [];
 
   let contenido;
   if (consulta.isPending) {
@@ -83,7 +87,7 @@ export function PaginaUsuarios() {
                   </span>
                   <span className="text-cuerpo-pequeno text-texto-suave">{usuario.telefono}</span>
                   <span className="text-cuerpo-pequeno text-texto-suave">
-                    {usuario.rolAsignado?.nombre ?? ETIQUETAS_ROL[usuario.rol]}
+                    {nombreDelRol(usuario)}
                   </span>
                 </Link>
               </li>
@@ -115,9 +119,7 @@ export function PaginaUsuarios() {
                   </td>
                   <td className="px-4 py-3 text-texto-suave">{usuario.telefono}</td>
                   <td className="px-4 py-3 text-texto-suave">{usuario.correo ?? '—'}</td>
-                  <td className="px-4 py-3 text-texto-suave">
-                    {usuario.rolAsignado?.nombre ?? ETIQUETAS_ROL[usuario.rol]}
-                  </td>
+                  <td className="px-4 py-3 text-texto-suave">{nombreDelRol(usuario)}</td>
                   <td className="px-4 py-3">
                     <EtiquetaEstado activo={usuario.activo} />
                   </td>
@@ -169,18 +171,35 @@ export function PaginaUsuarios() {
           </label>
           <select
             id="rol-usuarios"
-            value={rol ?? ''}
+            value={rolId ?? ''}
+            disabled={consultaRoles.isPending && rolId === undefined}
             onChange={function (evento) {
-              actualizarParametro('rol', evento.target.value);
+              actualizarParametro('rolId', evento.target.value);
             }}
             className={CLASES_CONTROL}
           >
             <option value="">Todos</option>
-            {ROLES.map(function (opcion) {
+            {rolId !== undefined &&
+              !roles.some(function (opcion) {
+                return opcion.id === rolId;
+              }) && <option value={rolId}>Rol seleccionado</option>}
+            {CLASES_FILTRO.map(function (clase) {
+              const opciones = roles.filter(function (opcion) {
+                return opcion.clase === clase;
+              });
+              if (opciones.length === 0) {
+                return null;
+              }
               return (
-                <option key={opcion} value={opcion}>
-                  {ETIQUETAS_ROL[opcion]}
-                </option>
+                <optgroup key={clase} label={ETIQUETAS_CLASE[clase]}>
+                  {opciones.map(function (opcion) {
+                    return (
+                      <option key={opcion.id} value={opcion.id}>
+                        {opcion.nombre}
+                      </option>
+                    );
+                  })}
+                </optgroup>
               );
             })}
           </select>

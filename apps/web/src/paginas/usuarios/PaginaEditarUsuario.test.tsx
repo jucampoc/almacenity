@@ -37,7 +37,6 @@ function crearUsuario(cambios: Partial<UsuarioResumen> = {}): UsuarioResumen {
     nombre: 'Encargada de prueba',
     telefono: '3000000001',
     correo: 'encargada@correo.co',
-    rol: 'encargada',
     clase: 'empleado',
     rolAsignado: { id: 2, nombre: 'Encargada', clase: 'empleado' },
     activo: true,
@@ -69,7 +68,7 @@ function renderizar(id: number, sesion: ValorSesion = crearSesion({ usuario: DUE
   );
 }
 
-const DUENO = { id: 1, nombre: 'Dueño', rol: 'dueno' as const };
+const DUENO = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' as const };
 
 function botonGuardar() {
   return screen.getByRole('button', { name: 'Guardar cambios' });
@@ -114,7 +113,6 @@ describe('PaginaEditarUsuario', function () {
   it('muestra el rol fijo para un cliente', async function () {
     obtenerUsuarioSimulado.mockResolvedValue(
       crearUsuario({
-        rol: 'cliente',
         clase: 'cliente',
         rolAsignado: { id: 5, nombre: 'Cliente', clase: 'cliente' },
       }),
@@ -155,7 +153,6 @@ describe('PaginaEditarUsuario', function () {
       crearUsuario({
         id: 7,
         nombre: 'Desarrollador',
-        rol: 'desarrollador',
         clase: 'desarrollador',
         rolAsignado: null,
       }),
@@ -172,7 +169,9 @@ describe('PaginaEditarUsuario', function () {
   it('quien no es dueño ve el rol sin poder cambiarlo', async function () {
     renderizar(
       5,
-      crearSesion({ usuario: { id: 2, nombre: 'Desarrollador', rol: 'desarrollador' } }),
+      crearSesion({
+        usuario: { id: 2, nombre: 'Desarrollador', rolPredeterminado: 'desarrollador' },
+      }),
     );
 
     await screen.findByLabelText('Nombre');
@@ -188,7 +187,6 @@ describe('PaginaEditarUsuario', function () {
       crearUsuario({
         id: 1,
         nombre: 'Dueño',
-        rol: 'dueno',
         clase: 'dueno',
         rolAsignado: { id: 1, nombre: 'Dueño', clase: 'dueno' },
       }),
@@ -278,7 +276,6 @@ describe('PaginaEditarUsuario', function () {
       crearUsuario({
         id: 1,
         nombre: 'Dueño',
-        rol: 'dueno',
         clase: 'dueno',
         rolAsignado: { id: 1, nombre: 'Dueño', clase: 'dueno' },
       }),

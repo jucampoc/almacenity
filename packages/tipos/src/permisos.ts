@@ -1,4 +1,4 @@
-import type { ClaseUsuario, Rol, RolAsignado } from './seguridad.js';
+import type { ClaseUsuario, RolAsignado } from './seguridad.js';
 
 export const AMBITOS_PERMISO = ['plataforma', 'dueno', 'cliente', 'negocio'] as const;
 
@@ -13,7 +13,6 @@ export interface DefinicionPermiso {
   nombre: string;
   grupo: string;
   ambito: AmbitoPermiso;
-  exclusivoDe?: Rol;
 }
 
 export const CATALOGO_PERMISOS = [
@@ -28,14 +27,12 @@ export const CATALOGO_PERMISOS = [
     nombre: 'Administrar roles',
     grupo: 'Usuarios',
     ambito: 'dueno',
-    exclusivoDe: 'dueno',
   },
   {
     codigo: 'permisos.administrar',
     nombre: 'Administrar permisos',
     grupo: 'Usuarios',
     ambito: 'plataforma',
-    exclusivoDe: 'desarrollador',
   },
   {
     codigo: 'productos.ver',
@@ -86,21 +83,18 @@ export const CATALOGO_PERMISOS = [
     nombre: 'Hacer pedidos propios',
     grupo: 'Mis pedidos',
     ambito: 'cliente',
-    exclusivoDe: 'cliente',
   },
   {
     codigo: 'mis_pedidos.ver',
     nombre: 'Ver mis pedidos',
     grupo: 'Mis pedidos',
     ambito: 'cliente',
-    exclusivoDe: 'cliente',
   },
   {
     codigo: 'mis_pedidos.gestionar',
     nombre: 'Editar y cancelar mis pedidos',
     grupo: 'Mis pedidos',
     ambito: 'cliente',
-    exclusivoDe: 'cliente',
   },
   {
     codigo: 'clientes.registrar',
@@ -195,15 +189,17 @@ export const PERMISOS: readonly Permiso[] = CATALOGO_PERMISOS.map(function (defi
   return definicion.codigo;
 });
 
-export type TipoPermisoUsuario = 'concedido' | 'quitado';
+export const ROLES_PREDETERMINADOS = [
+  'dueno',
+  'encargada',
+  'empacador',
+  'distribuidor',
+  'cliente',
+] as const;
 
-export interface AjustePermisoUsuario {
-  permiso: string;
-  tipo: TipoPermisoUsuario;
-}
+export type RolPredeterminado = (typeof ROLES_PREDETERMINADOS)[number];
 
-export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
-  desarrollador: PERMISOS,
+export const PERMISOS_ROL_PREDETERMINADO: Record<RolPredeterminado, readonly Permiso[]> = {
   dueno: [
     'usuarios.gestionar',
     'roles.administrar',
@@ -338,67 +334,20 @@ export interface SolicitudActualizarRol {
   versionEsperada: string;
 }
 
-export function permisoConcedibleA(codigo: string, rol: Rol): boolean {
-  const definicion = POR_CODIGO.get(codigo);
-  if (!definicion) {
-    return false;
-  }
-  return definicion.exclusivoDe === undefined || definicion.exclusivoDe === rol;
-}
-
-export function calcularPermisosEfectivos(
-  rol: Rol,
-  ajustes: readonly AjustePermisoUsuario[],
-): Permiso[] {
-  if (rol === 'desarrollador') {
-    return [...PERMISOS];
-  }
-  const efectivos = new Set<Permiso>(PERMISOS_POR_ROL[rol]);
-  for (const ajuste of ajustes) {
-    if (!esPermiso(ajuste.permiso)) {
-      continue;
-    }
-    if (ajuste.tipo === 'quitado') {
-      efectivos.delete(ajuste.permiso);
-    } else if (permisoConcedibleA(ajuste.permiso, rol)) {
-      efectivos.add(ajuste.permiso);
-    }
-  }
-  return PERMISOS.filter(function (permiso) {
-    return efectivos.has(permiso);
-  });
-}
-
 export interface PermisoCatalogo {
   codigo: Permiso;
   nombre: string;
   grupo: string;
   ambito: AmbitoPermiso;
-  exclusivoDe: Rol | null;
-  rolesPorDefecto: Rol[];
 }
 
 export type CatalogoPermisos = PermisoCatalogo[];
 
-export interface AsignadorPermiso {
-  id: number;
-  nombre: string;
-}
-
-export interface AjustePermisoDetalle {
-  permiso: string;
-  tipo: TipoPermisoUsuario;
-  asignadoPor: AsignadorPermiso;
-  fecha: string;
-}
-
 export interface PermisosUsuario {
   usuarioId: number;
-  rol: Rol;
+  clase: ClaseUsuario;
   rolAsignado: RolAsignado | null;
   efectivos: Permiso[];
-  porDefecto: Permiso[];
-  ajustes: AjustePermisoDetalle[];
 }
 
 export const ACCIONES_PERMISO_USUARIO = ['conceder', 'quitar', 'restablecer'] as const;
@@ -430,12 +379,4 @@ export interface PaginaHistorialPermisos {
   pagina: number;
   porPagina: number;
   totalPaginas: number;
-}
-
-export const ESTADOS_PERMISO_USUARIO = ['concedido', 'quitado', 'por_defecto'] as const;
-
-export type EstadoPermisoUsuario = (typeof ESTADOS_PERMISO_USUARIO)[number];
-
-export interface SolicitudCambiarPermiso {
-  estado: EstadoPermisoUsuario;
 }

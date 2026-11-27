@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PerfilPropio, Rol, UsuarioSesion } from '@almacenity/tipos';
+import type { PerfilPropio } from '@almacenity/tipos';
 import { ErrorApi } from '../api/cliente';
 import {
   actualizarPerfilPropio,
@@ -8,7 +8,7 @@ import {
   obtenerPerfilPropio,
 } from '../api/seguridad';
 import { renderizarComo } from '../pruebas/catalogo';
-import { crearPerfil } from '../pruebas/sesion';
+import { crearPerfil, type UsuarioDePrueba, type RolDePrueba } from '../pruebas/sesion';
 
 vi.mock('../api/seguridad', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/seguridad')>();
@@ -23,7 +23,7 @@ vi.mock('../api/seguridad', async function (importarOriginal) {
 const obtener = vi.mocked(obtenerPerfilPropio);
 const actualizar = vi.mocked(actualizarPerfilPropio);
 const cambiar = vi.mocked(cambiarContrasenaPropia);
-const CLIENTE: UsuarioSesion = { id: 9, nombre: 'Cliente Uno', rol: 'cliente' };
+const CLIENTE: UsuarioDePrueba = { id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' };
 const PERFIL: PerfilPropio = {
   ...crearPerfil(CLIENTE),
   telefono: '3001112233',
@@ -89,14 +89,17 @@ describe('PaginaPerfil', function () {
         within(titulo.parentElement as HTMLElement).getByText('Cliente Uno'),
       ).toBeInTheDocument();
       const texto = document.querySelector('main')?.textContent ?? '';
-      expect(texto).not.toMatch(/permiso|mis_pedidos|Rol|usuarios/i);
+      expect(texto).not.toMatch(/permiso|mis_pedidos|RolDePrueba|usuarios/i);
       expect(document.title).toBe('Perfil · Almacenity');
     });
 
-    it.each(['dueno', 'encargada', 'desarrollador', 'empacador', 'distribuidor'] as Rol[])(
+    it.each(['dueno', 'encargada', 'desarrollador', 'empacador', 'distribuidor'] as RolDePrueba[])(
       'el %s no puede abrir /perfil',
       async function (rol) {
-        const enrutador = renderizarComo({ id: 2, nombre: 'Persona', rol }, '/perfil');
+        const enrutador = renderizarComo(
+          { id: 2, nombre: 'Persona', rolPredeterminado: rol },
+          '/perfil',
+        );
 
         expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
         expect(enrutador.state.location.pathname).toBe('/sin-permiso');

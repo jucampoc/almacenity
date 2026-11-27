@@ -1,9 +1,8 @@
 import 'dotenv/config';
-import { hash } from 'bcryptjs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import pg from 'pg';
-import type { PrismaClient, Rol, TipoPermisoUsuario } from './../src/generated/prisma/client';
+import type { RolAnterior as Rol, TipoAjusteAnterior } from './../prisma/modelo-anterior-roles';
 import {
   ESTADO_REQUIERE_RESOLUCION,
   ESTADO_SIN_BLOQUEOS,
@@ -14,13 +13,30 @@ import {
   verificarMigracionRoles,
   type ResultadoVerificacion,
 } from './../prisma/verificacion-roles';
-import { limpiarEmpresaB, sembrarEmpresaB } from './aislamiento/semilla-empresa-b';
-import { clientePropietario, poolPropietario } from './propietario';
+import { poolPropietario } from './propietario';
 
 const PREFIJO_TELEFONO = '3990052';
 const NOMBRE_PRUEBA = 'Verificación roles e2e';
 const CORREO_PRUEBA = 'verificacion-roles@e2e.prueba';
 const RAIZ_API = join(__dirname, '..');
+const ESQUEMA = 'verificacion_roles_anterior';
+const EMPRESA_B = 2;
+
+const MODELO_ANTERIOR = [
+  `DROP SCHEMA IF EXISTS "${ESQUEMA}" CASCADE`,
+  `CREATE SCHEMA "${ESQUEMA}"`,
+  `CREATE TABLE "${ESQUEMA}"."empresas" ("id" INTEGER PRIMARY KEY)`,
+  `CREATE TABLE "${ESQUEMA}"."usuarios" (
+     "id" SERIAL PRIMARY KEY, "empresa_id" INTEGER NOT NULL, "nombre" TEXT NOT NULL,
+     "telefono" TEXT NOT NULL, "correo" TEXT, "rol" TEXT NOT NULL, "activo" BOOLEAN NOT NULL)`,
+  `CREATE TABLE "${ESQUEMA}"."usuario_permisos" (
+     "id" SERIAL PRIMARY KEY, "empresa_id" INTEGER NOT NULL, "usuario_id" INTEGER NOT NULL,
+     "permiso" TEXT NOT NULL, "tipo" TEXT NOT NULL)`,
+  `CREATE TABLE "${ESQUEMA}"."usuario_permisos_historial" (
+     "id" SERIAL PRIMARY KEY, "empresa_id" INTEGER NOT NULL, "usuario_id" INTEGER NOT NULL,
+     "permiso" TEXT NOT NULL, "accion" TEXT NOT NULL)`,
+  `INSERT INTO "${ESQUEMA}"."empresas" ("id") VALUES (1), (${EMPRESA_B})`,
+];
 
 interface Caso {
   id: number;
@@ -35,6 +51,16 @@ function urlPrueba(): string {
   return url;
 }
 
+function opcionesDelModeloAnterior(): string {
+  return `${OPCIONES_SOLO_LECTURA} -c search_path=${ESQUEMA}`;
+}
+
+function urlModeloAnterior(): string {
+  const url = new URL(urlPrueba());
+  url.searchParams.set('options', opcionesDelModeloAnterior());
+  return url.toString();
+}
+
 function ejecutarCli(entorno: Record<string, string | undefined>) {
   return spawnSync(
     process.execPath,
@@ -47,56 +73,60 @@ function ejecutarCli(entorno: Record<string, string | undefined>) {
 }
 
 describe('Verificación previa de la migración de roles (e2e)', function () {
-  let prisma: PrismaClient;
   let lector: pg.Client;
-  let empresaB: number;
+  const empresaB = EMPRESA_B;
   const casos: Record<string, Caso> = {};
   let secuencia = 0;
 
   async function crearUsuario(
     nombreCaso: string,
     rol: Rol,
-    ajustes: [string, TipoPermisoUsuario][],
+    ajustes: [string, TipoAjusteAnterior][],
     empresaId = 1,
     activo = true,
+    conHistorial = true,
   ): Promise<void> {
     secuencia++;
     const telefono = `${PREFIJO_TELEFONO}${String(secuencia).padStart(3, '0')}`;
-    const usuario = await prisma.usuario.create({
-      data: {
+    const { rows } = await poolPropietario().query<{ id: number }>(
+      `INSERT INTO "${ESQUEMA}"."usuarios" ("empresa_id", "nombre", "telefono", "correo", "rol", "activo")
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING "id"`,
+      [
         empresaId,
-        nombre: `${NOMBRE_PRUEBA} ${nombreCaso}`,
+        `${NOMBRE_PRUEBA} ${nombreCaso}`,
         telefono,
-        correo: secuencia === 1 ? CORREO_PRUEBA : null,
+        secuencia === 1 ? CORREO_PRUEBA : null,
         rol,
         activo,
-        contrasenaHash: await hash('clave-verificacion', 4),
-      },
-    });
+      ],
+    );
+    const id = rows[0].id;
     for (const [permiso, tipo] of ajustes) {
       await poolPropietario().query(
-        `INSERT INTO "usuario_permisos" ("empresa_id", "usuario_id", "permiso", "tipo", "asignado_por", "actualizado_en")
-         VALUES ($1, $2, $3, $4, $2, now())`,
-        [empresaId, usuario.id, permiso, tipo],
+        `INSERT INTO "${ESQUEMA}"."usuario_permisos" ("empresa_id", "usuario_id", "permiso", "tipo")
+         VALUES ($1, $2, $3, $4)`,
+        [empresaId, id, permiso, tipo],
       );
+      if (conHistorial) {
+        await poolPropietario().query(
+          `INSERT INTO "${ESQUEMA}"."usuario_permisos_historial" ("empresa_id", "usuario_id", "permiso", "accion")
+           VALUES ($1, $2, $3, $4)`,
+          [empresaId, id, permiso, tipo === 'concedido' ? 'conceder' : 'quitar'],
+        );
+      }
     }
-    casos[nombreCaso] = { id: usuario.id, telefono };
-  }
-
-  async function limpiar(): Promise<void> {
-    const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
-    await prisma.usuarioPermiso.deleteMany({ where: { usuario } });
-    await prisma.usuario.deleteMany({ where: usuario });
+    casos[nombreCaso] = { id, telefono };
   }
 
   async function huella(): Promise<string> {
-    const [fila] = await prisma.$queryRawUnsafe<{ huella: string }[]>(
+    const { rows } = await poolPropietario().query<{ huella: string }>(
       `SELECT md5(
-         (SELECT coalesce(string_agg(to_jsonb(u)::text, '|' ORDER BY u.id), '') FROM usuarios u) ||
-         (SELECT coalesce(string_agg(to_jsonb(p)::text, '|' ORDER BY p.id), '') FROM usuario_permisos p)
+         (SELECT coalesce(string_agg(to_jsonb(u)::text, '|' ORDER BY u.id), '') FROM "${ESQUEMA}"."usuarios" u) ||
+         (SELECT coalesce(string_agg(to_jsonb(p)::text, '|' ORDER BY p.id), '') FROM "${ESQUEMA}"."usuario_permisos" p) ||
+         (SELECT coalesce(string_agg(to_jsonb(h)::text, '|' ORDER BY h.id), '') FROM "${ESQUEMA}"."usuario_permisos_historial" h)
        ) AS huella`,
     );
-    return fila.huella;
+    return rows[0].huella;
   }
 
   function delCaso(resultado: ResultadoVerificacion, nombreCaso: string) {
@@ -115,18 +145,19 @@ describe('Verificación previa de la migración de roles (e2e)', function () {
   }
 
   beforeAll(async function () {
-    prisma = clientePropietario();
-    await limpiar();
-    await limpiarEmpresaB(prisma);
-    empresaB = (await sembrarEmpresaB(prisma)).empresaId;
-    lector = new pg.Client({ connectionString: urlPrueba(), options: OPCIONES_SOLO_LECTURA });
+    for (const sentencia of MODELO_ANTERIOR) {
+      await poolPropietario().query(sentencia);
+    }
+    lector = new pg.Client({
+      connectionString: urlPrueba(),
+      options: opcionesDelModeloAnterior(),
+    });
     await lector.connect();
   });
 
   afterAll(async function () {
     await lector.end();
-    await limpiar();
-    await limpiarEmpresaB(prisma);
+    await poolPropietario().query(`DROP SCHEMA IF EXISTS "${ESQUEMA}" CASCADE`);
   });
 
   describe('sin ajustes', function () {
@@ -150,7 +181,10 @@ describe('Verificación previa de la migración de roles (e2e)', function () {
       const { resultado } = await verificarMigracionRoles(lector);
       expect(resultado.bloqueos).toEqual([]);
 
-      const ejecucion = ejecutarCli({ ...process.env, DATABASE_URL_VERIFICACION: urlPrueba() });
+      const ejecucion = ejecutarCli({
+        ...process.env,
+        DATABASE_URL_VERIFICACION: urlModeloAnterior(),
+      });
 
       expect(ejecucion.status).toBe(SALIDA_SIN_BLOQUEOS);
       expect((JSON.parse(ejecucion.stdout) as ResultadoVerificacion).estado).toBe(
@@ -243,7 +277,7 @@ describe('Verificación previa de la migración de roles (e2e)', function () {
     });
 
     it('el comando termina con código 2 y no imprime URLs ni datos personales', function () {
-      const url = urlPrueba();
+      const url = urlModeloAnterior();
       const ejecucion = ejecutarCli({ ...process.env, DATABASE_URL_VERIFICACION: url });
 
       expect(ejecucion.status).toBe(SALIDA_REQUIERE_RESOLUCION);
@@ -259,6 +293,32 @@ describe('Verificación previa de la migración de roles (e2e)', function () {
       expect(salida).not.toContain(CORREO_PRUEBA);
       expect(salida).not.toContain(PREFIJO_TELEFONO);
       expect(salida).not.toContain('Usuario B');
+    });
+  });
+
+  describe('ajustes sin historial (fase 27)', function () {
+    beforeAll(async function () {
+      await crearUsuario(
+        'empacador sin historial',
+        'empacador',
+        [['reportes.ver', 'concedido']],
+        1,
+        true,
+        false,
+      );
+    });
+
+    it('un ajuste sin su acción en el historial bloquea, porque la fase 27 borra la tabla de ajustes', async function () {
+      const { resultado } = await verificarMigracionRoles(lector);
+
+      expect(delCaso(resultado, 'empacador sin historial').bloqueos).toEqual([
+        expect.objectContaining({
+          tipo: 'ajuste_sin_historial',
+          empresaId: 1,
+          ajustes: [{ permiso: 'reportes.ver', tipo: 'concedido' }],
+        }),
+      ]);
+      expect(delCaso(resultado, 'empacador derivado 1').bloqueos).toEqual([]);
     });
   });
 

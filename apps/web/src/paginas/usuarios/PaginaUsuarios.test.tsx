@@ -4,12 +4,21 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { UsuarioResumen } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
+import { listarRoles } from '../../api/roles';
 import { listarUsuarios } from '../../api/usuarios';
+import { ROLES_PRUEBA } from '../../pruebas/roles';
 import { crearSesion } from '../../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
 import { PaginaUsuarios } from './PaginaUsuarios';
 
-const SESION_DUENO = crearSesion({ usuario: { id: 1, nombre: 'Dueño', rol: 'dueno' } });
+const SESION_DUENO = crearSesion({
+  usuario: { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' },
+});
+
+vi.mock('../../api/roles', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/roles')>();
+  return { ...original, listarRoles: vi.fn() };
+});
 
 vi.mock('../../api/usuarios', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/usuarios')>();
@@ -17,6 +26,7 @@ vi.mock('../../api/usuarios', async function (importarOriginal) {
 });
 
 const listarUsuariosSimulado = vi.mocked(listarUsuarios);
+const listarRolesSimulado = vi.mocked(listarRoles);
 
 const USUARIOS: UsuarioResumen[] = [
   {
@@ -24,7 +34,6 @@ const USUARIOS: UsuarioResumen[] = [
     nombre: 'Encargada de prueba',
     telefono: '3000000001',
     correo: 'encargada@almacenity.co',
-    rol: 'encargada',
     clase: 'empleado',
     rolAsignado: { id: 2, nombre: 'Encargada', clase: 'empleado' },
     activo: true,
@@ -35,7 +44,6 @@ const USUARIOS: UsuarioResumen[] = [
     nombre: 'Empacador de prueba',
     telefono: '3000000002',
     correo: null,
-    rol: 'empacador',
     clase: 'empleado',
     rolAsignado: { id: 3, nombre: 'Empacador', clase: 'empleado' },
     activo: false,
@@ -80,6 +88,8 @@ describe('PaginaUsuarios', function () {
   beforeEach(function () {
     listarUsuariosSimulado.mockReset();
     listarUsuariosSimulado.mockResolvedValue(USUARIOS);
+    listarRolesSimulado.mockReset();
+    listarRolesSimulado.mockResolvedValue(ROLES_PRUEBA);
   });
 
   afterEach(function () {
@@ -126,26 +136,70 @@ describe('PaginaUsuarios', function () {
     expect(enrutador.state.location.search).toBe('?busqueda=Ana');
   });
 
-  it('cambiar el rol actualiza la URL y la consulta', async function () {
-    const enrutador = renderizar();
+  it('el filtro ofrece los roles de la empresa agrupados por clase, también los nuevos', async function () {
+    renderizar();
     await screen.findByRole('table');
 
-    await userEvent.selectOptions(screen.getByLabelText('Rol'), 'cliente');
+    const selector = screen.getByLabelText('Rol');
+    await within(selector).findByRole('option', { name: 'Bodega nocturna' });
+    const grupos = within(selector).getAllByRole('group');
+    expect(
+      grupos.map(function (grupo) {
+        return grupo.getAttribute('label');
+      }),
+    ).toEqual(['Dueño', 'Empleado', 'Cliente']);
+    expect(
+      within(grupos[1])
+        .getAllByRole('option')
+        .map(function (opcion) {
+          return opcion.textContent;
+        }),
+    ).toEqual(['Encargada', 'Empacador', 'Distribuidor', 'Bodega nocturna']);
+  });
+
+  it('elegir un rol filtra por su rolId y lo guarda en la URL', async function () {
+    const enrutador = renderizar();
+    await screen.findByRole('table');
+    await within(screen.getByLabelText('Rol')).findByRole('option', { name: 'Bodega nocturna' });
+
+    await userEvent.selectOptions(screen.getByLabelText('Rol'), 'Bodega nocturna');
 
     await waitFor(function () {
-      expect(listarUsuariosSimulado).toHaveBeenLastCalledWith({ rol: 'cliente' });
+      expect(listarUsuariosSimulado).toHaveBeenLastCalledWith({ rolId: 6 });
     });
-    expect(enrutador.state.location.search).toBe('?rol=cliente');
+    expect(enrutador.state.location.search).toBe('?rolId=6');
   });
 
   it('lee el filtro inicial desde la URL', async function () {
-    renderizar('/usuarios?busqueda=300&rol=empacador');
+    renderizar('/usuarios?busqueda=300&rolId=3');
+
+    await screen.findByRole('table');
+    await within(screen.getByLabelText('Rol')).findByRole('option', { name: 'Empacador' });
+
+    expect(listarUsuariosSimulado).toHaveBeenCalledWith({ busqueda: '300', rolId: 3 });
+    expect(screen.getByLabelText('Buscar')).toHaveValue('300');
+    expect(screen.getByLabelText('Rol')).toHaveValue('3');
+  });
+
+  it('ignora el rol antiguo en la URL y un rolId inválido', async function () {
+    renderizar('/usuarios?rol=empacador&rolId=abc');
 
     await screen.findByRole('table');
 
-    expect(listarUsuariosSimulado).toHaveBeenCalledWith({ busqueda: '300', rol: 'empacador' });
-    expect(screen.getByLabelText('Buscar')).toHaveValue('300');
-    expect(screen.getByLabelText('Rol')).toHaveValue('empacador');
+    expect(listarUsuariosSimulado).toHaveBeenCalledWith({});
+  });
+
+  it('muestra el nombre del rol asignado, también de un rol nuevo', async function () {
+    listarUsuariosSimulado.mockResolvedValue([
+      {
+        ...USUARIOS[1],
+        rolAsignado: { id: 6, nombre: 'Bodega nocturna', clase: 'empleado' },
+      },
+    ]);
+    renderizar();
+
+    const tabla = await screen.findByRole('table');
+    expect(within(tabla).getByText('Bodega nocturna')).toBeInTheDocument();
   });
 
   it('muestra el error de la api y Reintentar vuelve a consultar', async function () {
@@ -187,7 +241,9 @@ describe('PaginaUsuarios', function () {
   it('quien no es dueño no ve crear usuario ni administrar roles', async function () {
     renderizar(
       '/usuarios',
-      crearSesion({ usuario: { id: 9, nombre: 'Desarrollador', rol: 'desarrollador' } }),
+      crearSesion({
+        usuario: { id: 9, nombre: 'Desarrollador', rolPredeterminado: 'desarrollador' },
+      }),
     );
 
     await screen.findByRole('table');

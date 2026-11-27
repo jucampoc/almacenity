@@ -9,7 +9,6 @@ import type {
   Permiso,
   RespuestaConfirmarTransferencia,
   RespuestaInicioSesion,
-  Rol,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -18,7 +17,13 @@ import { limpiarExcepciones } from './excepciones-prueba';
 import { clavesConCosto } from './detector-claves';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import {
+  ajustarPermisosDePrueba,
+  asignacionDeRol,
+  clientePropietario,
+  quitarAjustesDePrueba,
+} from './propietario';
+import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-confirmar-1';
@@ -73,13 +78,13 @@ describe('Confirmación de transferencias (e2e)', function () {
     return (respuesta.body as { message: string | string[] }).message;
   }
 
-  async function crearUsuarioPrueba(sufijo: string, rol: Rol) {
+  async function crearUsuarioPrueba(sufijo: string, rol: RolDeSemilla) {
     const telefono = `${PREFIJO_TELEFONO}${sufijo}`;
     const usuario = await prisma.usuario.create({
       data: {
         nombre: `Confirmar e2e ${sufijo}`,
         telefono,
-        rol,
+        ...(await asignacionDeRol(rol)),
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
@@ -87,7 +92,7 @@ describe('Confirmación de transferencias (e2e)', function () {
   }
 
   function ajustarPermiso(usuarioId: number, permiso: Permiso, tipo: 'concedido' | 'quitado') {
-    return prisma.usuarioPermiso.create({
+    return ajustarPermisosDePrueba({
       data: { usuarioId, permiso, tipo, asignadoPorId: idEncargada },
     });
   }
@@ -170,7 +175,7 @@ describe('Confirmación de transferencias (e2e)', function () {
     await prisma.pedido.deleteMany({ where: { id: { in: ids } } });
     pedidos.clear();
     const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
-    await prisma.usuarioPermiso.deleteMany({ where: { usuario } });
+    await quitarAjustesDePrueba({ where: { usuario } });
     await prisma.usuario.deleteMany({ where: usuario });
   }
 

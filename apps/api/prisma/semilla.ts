@@ -3,12 +3,12 @@ import { hash } from 'bcryptjs';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { NOMBRE_VARIANTE_UNICA } from '@almacenity/tipos';
 import { inicioDeHoy } from '../src/comun/fechas/zona-horaria';
-import { Prisma, PrismaClient, Rol, TipoMovimiento } from '../src/generated/prisma/client';
+import { Prisma, PrismaClient, TipoMovimiento } from '../src/generated/prisma/client';
 import { sembrarDemo } from './semilla-demo';
 import { sembrarCobrosDemo } from './semilla-demo-cobros';
 import { sembrarDevolucionesDemo } from './semilla-demo-devoluciones';
 import { sembrarInventarioDemo } from './semilla-demo-inventario';
-import { asignacionPredeterminada } from './roles-predeterminados';
+import { asignacionPredeterminada, type RolDeSemilla } from './roles-predeterminados';
 import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
 
 const COSTO_HASH = 10;
@@ -16,7 +16,7 @@ const COSTO_HASH = 10;
 interface DatosUsuario {
   nombre: string;
   telefono: string;
-  rol: Rol;
+  rol: RolDeSemilla;
 }
 
 interface DatosVariante {
@@ -37,10 +37,10 @@ interface DatosProducto {
 }
 
 const USUARIOS_PRUEBA: DatosUsuario[] = [
-  { nombre: 'Encargada de prueba', telefono: '3000000001', rol: Rol.encargada },
-  { nombre: 'Empacador de prueba', telefono: '3000000002', rol: Rol.empacador },
-  { nombre: 'Distribuidor de prueba', telefono: '3000000003', rol: Rol.distribuidor },
-  { nombre: 'Cliente de prueba', telefono: '3000000004', rol: Rol.cliente },
+  { nombre: 'Encargada de prueba', telefono: '3000000001', rol: 'encargada' },
+  { nombre: 'Empacador de prueba', telefono: '3000000002', rol: 'empacador' },
+  { nombre: 'Distribuidor de prueba', telefono: '3000000003', rol: 'distribuidor' },
+  { nombre: 'Cliente de prueba', telefono: '3000000004', rol: 'cliente' },
 ];
 
 const CLIENTES_SIN_USUARIO = [
@@ -174,7 +174,7 @@ function leerDesarrollador(): DatosDesarrollador | null {
     nombre: process.env.SEMILLA_DESARROLLADOR_NOMBRE as string,
     telefono: process.env.SEMILLA_DESARROLLADOR_TELEFONO as string,
     contrasena: process.env.SEMILLA_DESARROLLADOR_CONTRASENA as string,
-    rol: Rol.desarrollador,
+    rol: 'desarrollador',
   };
 }
 
@@ -182,8 +182,8 @@ async function sembrarUsuarios(
   tx: Prisma.TransactionClient,
   usuarios: DatosUsuario[],
   hashes: string[],
-): Promise<Map<Rol, number>> {
-  const idsPorRol = new Map<Rol, number>();
+): Promise<Map<RolDeSemilla, number>> {
+  const idsPorRol = new Map<RolDeSemilla, number>();
   for (let indice = 0; indice < usuarios.length; indice++) {
     const datos = usuarios[indice];
     const usuario = await tx.usuario.upsert({
@@ -192,7 +192,6 @@ async function sembrarUsuarios(
       create: {
         nombre: datos.nombre,
         telefono: datos.telefono,
-        rol: datos.rol,
         ...(await asignacionPredeterminada(tx, EMPRESA_INICIAL_ID, datos.rol)),
         contrasenaHash: hashes[indice],
       },
@@ -334,7 +333,7 @@ async function sembrar() {
   const dueno: DatosUsuario = {
     nombre: leerVariable('SEMILLA_DUENO_NOMBRE'),
     telefono: leerVariable('SEMILLA_DUENO_TELEFONO'),
-    rol: Rol.dueno,
+    rol: 'dueno',
   };
   const contrasena = leerVariable('SEMILLA_DUENO_CONTRASENA');
   const desarrollador = leerDesarrollador();
@@ -361,15 +360,15 @@ async function sembrar() {
       async function (tx) {
         await tx.$executeRaw`SELECT set_config('app.empresa_id', ${String(EMPRESA_INICIAL_ID)}, true)`;
         const idsPorRol = await sembrarUsuarios(tx, usuarios, hashes);
-        await sembrarClientes(tx, idsPorRol.get(Rol.cliente) as number);
-        await sembrarCatalogo(tx, idsPorRol.get(Rol.encargada) as number);
+        await sembrarClientes(tx, idsPorRol.get('cliente') as number);
+        await sembrarCatalogo(tx, idsPorRol.get('encargada') as number);
         if (conDemo) {
-          await sembrarInventarioDemo(tx, idsPorRol.get(Rol.encargada) as number);
+          await sembrarInventarioDemo(tx, idsPorRol.get('encargada') as number);
           const usuariosDemo = {
-            encargadaId: idsPorRol.get(Rol.encargada) as number,
-            empacadorId: idsPorRol.get(Rol.empacador) as number,
-            distribuidorId: idsPorRol.get(Rol.distribuidor) as number,
-            duenoId: idsPorRol.get(Rol.dueno) as number,
+            encargadaId: idsPorRol.get('encargada') as number,
+            empacadorId: idsPorRol.get('empacador') as number,
+            distribuidorId: idsPorRol.get('distribuidor') as number,
+            duenoId: idsPorRol.get('dueno') as number,
           };
           await sembrarDemo(tx, usuariosDemo, new Date());
           await sembrarDevolucionesDemo(tx, usuariosDemo);

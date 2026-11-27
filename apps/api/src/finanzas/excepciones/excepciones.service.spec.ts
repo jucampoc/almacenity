@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
-  calcularPermisosEfectivos,
-  type AjustePermisoUsuario,
-  type Rol,
+  PERMISOS,
+  PERMISOS_ROL_PREDETERMINADO,
+  type RolPredeterminado,
   type SolicitudAccionExcepcionPago,
 } from '@almacenity/tipos';
 import { Prisma } from '../../generated/prisma/client';
@@ -204,17 +204,18 @@ describe('ExcepcionesService.ejecutarAccion', function () {
 
   function usuario(
     id: number,
-    rol: Rol = 'encargada',
-    ajustes: AjustePermisoUsuario[] = [],
+    rol: RolPredeterminado | 'desarrollador' = 'encargada',
+    agregados: string[] = [],
     activo = true,
   ) {
+    const delRol: readonly string[] =
+      rol === 'desarrollador' ? PERMISOS : PERMISOS_ROL_PREDETERMINADO[rol];
     return {
       id,
-      rol,
       activo,
       clase: rol === 'dueno' || rol === 'cliente' || rol === 'desarrollador' ? rol : 'empleado',
       rolAsignado: {
-        permisos: calcularPermisosEfectivos(rol, ajustes).map(function (permiso) {
+        permisos: [...delRol, ...agregados].map(function (permiso: string) {
           return { permiso };
         }),
       },
@@ -456,13 +457,13 @@ describe('ExcepcionesService.ejecutarAccion', function () {
         new ConflictException(MENSAJE_RECEPTOR_NO_ELEGIBLE),
       );
       repositorio.buscarUsuario.mockResolvedValueOnce(
-        usuario(2, 'empacador', [{ permiso: 'cuadres.registrar', tipo: 'concedido' }]),
+        usuario(2, 'empacador', ['cuadres.registrar']),
       );
       await expect(servicio.ejecutarAccion(7, entrega(), 2)).rejects.toEqual(
         new ConflictException(MENSAJE_RECEPTOR_NO_ELEGIBLE),
       );
       repositorio.buscarUsuario.mockResolvedValueOnce(
-        usuario(2, 'empacador', [{ permiso: 'pagos.resolver_anulados', tipo: 'concedido' }]),
+        usuario(2, 'empacador', ['pagos.resolver_anulados']),
       );
       await expect(servicio.ejecutarAccion(7, entrega(), 2)).resolves.toMatchObject({
         creado: true,

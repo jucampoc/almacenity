@@ -1,7 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { ErrorClienteRepetido } from '@almacenity/tipos';
-import type { Rol } from '../../generated/prisma/client';
+import type { ClaseUsuario } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import {
   ClientesRepository,
@@ -53,7 +53,7 @@ describe('ClientesService', function () {
     buscarActivoPorId: jest.fn<Promise<ClienteSeleccionado | null>, [number]>(),
     bloquearTelefono: jest.fn<Promise<void>, [Transaccion, string]>(),
     buscarActivoPorTelefono: jest.fn<Promise<ClienteSeleccionado | null>, [Transaccion, string]>(),
-    buscarRolPorTelefono: jest.fn<Promise<Rol | null>, [Transaccion, string]>(),
+    buscarClasePorTelefono: jest.fn<Promise<ClaseUsuario | null>, [Transaccion, string]>(),
     crear: jest.fn<Promise<ClienteSeleccionado>, [Transaccion, DatosClienteNuevo]>(),
   };
 
@@ -66,7 +66,7 @@ describe('ClientesService', function () {
     });
     repositorio.bloquearTelefono.mockResolvedValue(undefined);
     repositorio.buscarActivoPorTelefono.mockResolvedValue(null);
-    repositorio.buscarRolPorTelefono.mockResolvedValue(null);
+    repositorio.buscarClasePorTelefono.mockResolvedValue(null);
     repositorio.crear.mockImplementation(function (_tx, datos) {
       return Promise.resolve({ id: 40, usuarioId: null, ...datos });
     });
@@ -177,10 +177,10 @@ describe('ClientesService', function () {
       expect(repositorio.crear).not.toHaveBeenCalled();
     });
 
-    it.each(['dueno', 'encargada', 'empacador', 'distribuidor'] as const)(
-      'si el teléfono es de un %s responde 409 sin revelar sus datos',
+    it.each(['dueno', 'empleado', 'desarrollador'] as const)(
+      'si el teléfono es de un usuario de clase %s responde 409 sin revelar sus datos',
       async function (rol) {
-        repositorio.buscarRolPorTelefono.mockResolvedValue(rol);
+        repositorio.buscarClasePorTelefono.mockResolvedValue(rol);
 
         const error = await servicio
           .crear({ nombre: 'Otra', telefono: '3000000003', direccion: 'Calle' })
@@ -197,7 +197,7 @@ describe('ClientesService', function () {
     );
 
     it('si el teléfono es de un usuario cliente sin registro activo, crea el cliente', async function () {
-      repositorio.buscarRolPorTelefono.mockResolvedValue('cliente');
+      repositorio.buscarClasePorTelefono.mockResolvedValue('cliente');
 
       await servicio.crear({ nombre: 'Otra', telefono: '3000000099', direccion: 'Calle' });
 

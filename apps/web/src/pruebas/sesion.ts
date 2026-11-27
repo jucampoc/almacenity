@@ -1,28 +1,58 @@
 import {
-  PERMISOS_POR_ROL,
+  PERMISOS,
+  PERMISOS_ROL_PREDETERMINADO,
   type ClaseUsuario,
   type PerfilUsuario,
-  type Rol,
+  type RolAsignado,
+  type RolPredeterminado,
   type UsuarioSesion,
 } from '@almacenity/tipos';
 import type { ValorSesion } from '../sesion/contexto';
 
-type ValoresSesion = Omit<Partial<ValorSesion>, 'usuario'> & {
-  usuario?: UsuarioSesion | PerfilUsuario | null;
-};
+export type RolDePrueba = RolPredeterminado | 'desarrollador';
 
-function claseDelRol(rol: Rol): ClaseUsuario {
-  if (rol === 'desarrollador' || rol === 'dueno' || rol === 'cliente') {
-    return rol;
-  }
-  return 'empleado';
+export interface UsuarioDePrueba {
+  id: number;
+  nombre: string;
+  rolPredeterminado: RolDePrueba;
+  permisos?: string[];
+  rolAsignado?: RolAsignado | null;
 }
 
-export function crearPerfil(usuario: UsuarioSesion | PerfilUsuario): PerfilUsuario {
+type ValoresSesion = Omit<Partial<ValorSesion>, 'usuario'> & {
+  usuario?: UsuarioDePrueba | PerfilUsuario | null;
+};
+
+const ROL_ASIGNADO: Record<RolPredeterminado, RolAsignado> = {
+  dueno: { id: 1, nombre: 'Dueño', clase: 'dueno' },
+  encargada: { id: 2, nombre: 'Encargada', clase: 'empleado' },
+  empacador: { id: 3, nombre: 'Empacador', clase: 'empleado' },
+  distribuidor: { id: 4, nombre: 'Distribuidor', clase: 'empleado' },
+  cliente: { id: 5, nombre: 'Cliente', clase: 'cliente' },
+};
+
+export function claseDePrueba(rol: RolDePrueba): ClaseUsuario {
+  return rol === 'desarrollador' ? 'desarrollador' : ROL_ASIGNADO[rol].clase;
+}
+
+export function rolAsignadoDePrueba(rol: RolDePrueba): RolAsignado | null {
+  return rol === 'desarrollador' ? null : ROL_ASIGNADO[rol];
+}
+
+export function permisosDePrueba(rol: RolDePrueba): string[] {
+  return rol === 'desarrollador' ? [...PERMISOS] : [...PERMISOS_ROL_PREDETERMINADO[rol]];
+}
+
+export function crearPerfil(usuario: UsuarioDePrueba | PerfilUsuario): PerfilUsuario {
+  if (!('rolPredeterminado' in usuario)) {
+    return usuario;
+  }
+  const { rolPredeterminado, permisos, rolAsignado, ...datos } = usuario;
   return {
-    ...usuario,
-    clase: 'clase' in usuario && usuario.clase ? usuario.clase : claseDelRol(usuario.rol),
-    permisos: 'permisos' in usuario ? usuario.permisos : [...PERMISOS_POR_ROL[usuario.rol]],
+    ...datos,
+    clase: claseDePrueba(rolPredeterminado),
+    rolAsignado: rolAsignado !== undefined ? rolAsignado : rolAsignadoDePrueba(rolPredeterminado),
+    permisos: permisos ?? permisosDePrueba(rolPredeterminado),
   };
 }
 
@@ -37,5 +67,13 @@ export function crearSesion(valores: ValoresSesion = {}): ValorSesion {
     actualizarUsuario: vi.fn(),
     ...resto,
     usuario: usuario ? crearPerfil(usuario) : null,
+  };
+}
+
+export function usuarioSesion(usuario: UsuarioDePrueba): UsuarioSesion {
+  return {
+    id: usuario.id,
+    nombre: usuario.nombre,
+    clase: claseDePrueba(usuario.rolPredeterminado),
   };
 }

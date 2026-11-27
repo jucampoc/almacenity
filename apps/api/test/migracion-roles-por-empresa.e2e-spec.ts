@@ -2,14 +2,14 @@ import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PoolClient } from 'pg';
+import { CATALOGO_PERMISOS, PERMISOS, PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import {
-  calcularPermisosEfectivos,
-  CATALOGO_PERMISOS,
-  PERMISOS,
-  PERMISOS_POR_ROL,
-  type AjustePermisoUsuario,
-  type Rol,
-} from '@almacenity/tipos';
+  EXCLUSIVOS_ANTERIORES,
+  permisosEfectivosAnteriores,
+  type AjusteAnterior,
+  type RolAnterior,
+} from './../prisma/modelo-anterior-roles';
+import { revertirContraccionRoles } from './aislamiento/estado-anterior-roles';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { clasificar, type UsuarioConAjustes } from './../prisma/verificacion-roles';
 import { enTransaccionSqlRevertida, insertar, intentar } from './aislamiento/sql-revertido';
@@ -52,13 +52,14 @@ function ordenados(lista: readonly string[]): string[] {
 interface UsuarioPrueba {
   id: number;
   empresaId: number;
-  rol: Rol;
+  rol: RolAnterior;
 }
 
 describe('Migración de roles por empresa (e2e)', function () {
   let secuencia = 0;
 
   async function reconstruirEstadoAnterior(cliente: PoolClient): Promise<void> {
+    await revertirContraccionRoles(cliente);
     for (const sentencia of ESTADO_ANTERIOR) {
       await cliente.query(sentencia);
     }
@@ -75,7 +76,7 @@ describe('Migración de roles por empresa (e2e)', function () {
 
   async function crearUsuario(
     cliente: PoolClient,
-    rol: Rol,
+    rol: RolAnterior,
     ajustes: [string, 'concedido' | 'quitado'][],
     empresaId = EMPRESA_INICIAL_ID,
     activo = true,
@@ -107,7 +108,7 @@ describe('Migración de roles por empresa (e2e)', function () {
       empresa_id: number;
       rol: string;
       activo: boolean;
-      ajustes: AjustePermisoUsuario[];
+      ajustes: AjusteAnterior[];
     }>(
       `SELECT u."id", u."empresa_id", u."rol"::text AS "rol", u."activo",
          coalesce(json_agg(json_build_object('permiso', p."permiso", 'tipo', p."tipo"))
@@ -198,7 +199,7 @@ describe('Migración de roles por empresa (e2e)', function () {
       CATALOGO_PERMISOS.map(function (definicion) {
         return [
           definicion.codigo,
-          'exclusivoDe' in definicion ? definicion.exclusivoDe : null,
+          EXCLUSIVOS_ANTERIORES[definicion.codigo] ?? null,
           definicion.ambito,
         ];
       }),
@@ -241,7 +242,9 @@ describe('Migración de roles por empresa (e2e)', function () {
         ).toEqual(ROLES_PREDETERMINADOS);
         for (const fila of rows) {
           expect(ordenados(fila.permisos)).toEqual(
-            ordenados(PERMISOS_POR_ROL[fila.rol_origen as Rol]),
+            ordenados(
+              PERMISOS_ROL_PREDETERMINADO[fila.rol_origen as Exclude<RolAnterior, 'desarrollador'>],
+            ),
           );
         }
       }
@@ -298,7 +301,7 @@ describe('Migración de roles por empresa (e2e)', function () {
       for (const usuario of antes) {
         expect([usuario.usuarioId, despues.get(usuario.usuarioId)]).toEqual([
           usuario.usuarioId,
-          ordenados(calcularPermisosEfectivos(usuario.rol as Rol, usuario.ajustes)),
+          ordenados(permisosEfectivosAnteriores(usuario.rol as RolAnterior, usuario.ajustes)),
         ]);
       }
       expect(await huella(cliente, USUARIOS_SIN_ROLES)).toBe(huellaUsuarios);

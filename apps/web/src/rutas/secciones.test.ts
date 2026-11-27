@@ -1,15 +1,9 @@
-import {
-  CATALOGO_PERMISOS,
-  PERMISOS,
-  type PerfilUsuario,
-  type Permiso,
-  type Rol,
-} from '@almacenity/tipos';
-import { crearPerfil } from '../pruebas/sesion';
+import { CATALOGO_PERMISOS, PERMISOS, type PerfilUsuario, type Permiso } from '@almacenity/tipos';
+import { crearPerfil, type RolDePrueba } from '../pruebas/sesion';
 import { SECCIONES, seccionesDeBarra, seccionesVisibles } from './secciones';
 
-function perfil(rol: Rol, permisos?: Permiso[]): PerfilUsuario {
-  const base = crearPerfil({ id: 1, nombre: 'Usuario', rol });
+function perfil(rol: RolDePrueba, permisos?: Permiso[]): PerfilUsuario {
+  const base = crearPerfil({ id: 1, nombre: 'Usuario', rolPredeterminado: rol });
   return permisos ? { ...base, permisos } : base;
 }
 
@@ -67,7 +61,7 @@ describe('seccionesVisibles con los permisos por defecto', function () {
         '/auditoria',
       ],
     ],
-  ] as [Rol, string[]][])('%s recibe exactamente sus secciones', function (rol, esperadas) {
+  ] as [RolDePrueba, string[]][])('%s recibe exactamente sus secciones', function (rol, esperadas) {
     expect(rutas(perfil(rol))).toEqual(esperadas);
   });
 
@@ -176,7 +170,7 @@ describe('seccionesVisibles con permisos ajustados', function () {
       'encargada',
       'empacador',
       'distribuidor',
-    ] as Rol[]) {
+    ] as RolDePrueba[]) {
       expect(rutas(perfil(rol, [...PERMISOS]))).not.toContain('/mis-pedidos');
     }
     expect(rutas(perfil('cliente'))).toContain('/mis-pedidos');
@@ -241,7 +235,7 @@ describe('seccionesDeBarra', function () {
   });
 
   it('el dueño y el desarrollador tienen en la barra Reportes, Usuarios y Auditoría', function () {
-    for (const rol of ['dueno', 'desarrollador'] as Rol[]) {
+    for (const rol of ['dueno', 'desarrollador'] as RolDePrueba[]) {
       expect(rutasDeBarra(perfil(rol)).enBarra).toEqual(['/reportes', '/usuarios', '/auditoria']);
     }
   });

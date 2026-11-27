@@ -316,7 +316,7 @@ Precisiones confirmadas por el dueño, dentro de D12 y D13:
   - Ya no hay ajustes por usuario (D14).
   - Se siguen calculando en cada petición desde la base; nunca se guardan en el token.
 
-**Ámbito de los permisos del catálogo** (implementado en la fase 23). Cada entrada de `CATALOGO_PERMISOS` declara su `ambito`. Mientras sigan los ajustes individuales, `exclusivoDe` se conserva junto al ámbito, así que la fase 23 no cambia el comportamiento. El ámbito reemplaza a `exclusivoDe` cuando la fase 25 retira esos ajustes, y la fase 27 borra el campo.
+**Ámbito de los permisos del catálogo** (implementado en la fase 23). Cada entrada de `CATALOGO_PERMISOS` declara su `ambito`. Mientras sigan los ajustes individuales, `exclusivoDe` se conserva junto al ámbito, así que la fase 23 no cambia el comportamiento. El ámbito reemplaza a `exclusivoDe` cuando la fase 25 retira esos ajustes, y la fase 27 borra el campo (hecho, sección 5.11).
 
 | Ámbito | Permisos | Quién lo puede tener |
 |---|---|---|
@@ -463,7 +463,8 @@ Reglas por clase de rol:
   - La conexión sale únicamente de `DATABASE_URL_VERIFICACION`, que se define a mano para apuntar a la copia. Nunca usa `DATABASE_URL` ni `DATABASE_URL_MIGRACIONES`: sin esa variable termina con código 1.
   - La sesión abre con `default_transaction_read_only=on`, y la lectura corre en una transacción `REPEATABLE READ READ ONLY` que siempre termina en `ROLLBACK`.
   - Solo ejecuta `SELECT`. Postgres rechaza cualquier escritura o DDL en esa conexión (`25006`).
-  - Lee `empresas`, `usuarios` y `usuario_permisos` de todas las empresas, así que necesita un rol que salte RLS en la copia, como el de migraciones.
+  - Lee `empresas`, `usuarios`, `usuario_permisos` y `usuario_permisos_historial` de todas las empresas, así que necesita un rol que salte RLS en la copia, como el de migraciones.
+  - Desde la fase 27 la lógica del modelo anterior (el rol fijo, los ajustes y su cálculo) vive solo en `apps/api/prisma/modelo-anterior-roles.ts`, porque se retiró de los tipos compartidos. El comando sigue sirviendo para verificar una copia de una base que todavía no aplicó la fase 24.
 - **Qué informa.** Un JSON con:
   - `baseDeDatos` (el nombre, para confirmar que es la copia);
   - `estado` («sin bloqueos» o «requiere resolución»);
@@ -475,7 +476,8 @@ Reglas por clase de rol:
   - `dueno_con_ajustes`: un dueño cuyos ajustes cambian sus permisos efectivos (D12: un solo rol Dueño), también si perdió `usuarios.gestionar`;
   - `cliente_con_ajustes`: un cliente con cualquier ajuste, aunque no cambie nada (D13: permisos exactos `mis_pedidos.*`);
   - `empleado_con_permiso_de_dueno`: una encargada, un empacador o un distribuidor con un permiso de ámbito `dueno` (`usuarios.gestionar` o `roles.administrar`) en sus permisos efectivos (D15);
-  - `rol_desconocido`: un usuario con ajustes y un rol que la migración no sabe tratar.
+  - `rol_desconocido`: un usuario con ajustes y un rol que la migración no sabe tratar;
+  - `ajuste_sin_historial` (agregado en la fase 27): un ajuste sin su acción en `usuario_permisos_historial`, que la migración de la fase 27 borraría sin registro (sección 5.11).
 - **Sin bloqueo.**
   - `rolesDerivados`: los empleados cuyos ajustes cambian sus permisos, agrupados por empresa, rol base y conjunto efectivo, con los ids que compartirán cada rol derivado.
   - `avisos`:
@@ -752,6 +754,42 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
   - Actualizadas: las pruebas de las tres páginas de usuarios y `RutaProtegida.test.tsx`.
   - La sesión conserva la `clase` al actualizar el usuario en memoria.
 - **Sin revisión visual.** No se revisaron las pantallas en celular, tableta ni escritorio.
+
+### 5.11 Contracción: rol fijo y ajustes individuales retirados (fase 27, implementada)
+
+- **Migración `20261209120000_roles_contraccion`.**
+  - **Verificación previa.** Antes de cualquier cambio comprueba que cada fila de `usuario_permisos` tenga su acción (`conceder` o `quitar`) en `usuario_permisos_historial`. Si alguna no la tiene, se detiene con `23514 migracion_ajustes_sin_historial`, el número de casos y hasta 50 «empresa N usuario M permiso P», sin datos personales, y no cambia nada. Decidir si esos ajustes se registran en el historial o se aceptan sin registro es del dueño: la migración no elige.
+  - Borra la tabla `usuario_permisos` y el tipo `tipo_permiso_usuario` (D14). Desde la fase 25 esas filas no daban ningún permiso.
+  - Borra la columna `usuarios.rol` y el enum `rol`. Recrea `usuarios_proteger_desarrollador` sobre `clase` y `rol_id`, porque antes también vigilaba `rol`.
+  - `roles.rol_origen` pasa a texto con los mismos valores. Un `CHECK` admite solo `dueno`, `encargada`, `empacador`, `distribuidor` y `cliente`, y lo exige en los roles predeterminados. `roles_permisos_predeterminados()` y `roles_crear_predeterminados()` se recrean sin el enum, con la misma plantilla (`PERMISOS_ROL_PREDETERMINADO`).
+  - `usuario_permisos_historial` queda de solo lectura: el trigger `usuario_permisos_historial_solo_lectura` rechaza `UPDATE` y `DELETE` siempre, `INSERT` fuera de la plataforma y `TRUNCATE` (`42501 usuario_permisos_historial_inmutable`). La migración no toca sus filas.
+- **Reversión documentada.** `apps/api/prisma/reversiones/20261209120000_roles_contraccion.sql` restaura el esquema de la fase 25: la columna `rol` (deducida del origen del rol de empresa y, en un rol sin origen, de la clase, con empacador para los empleados), la tabla vacía `usuario_permisos`, el enum en `rol_origen` y las funciones anteriores. Los ajustes borrados no vuelven; su historial sigue intacto. Se ejecuta con el rol de migraciones y la API detenida, y después se borra la fila de la migración en `_prisma_migrations`. Las pruebas de migraciones anteriores la usan para reconstruir el estado previo, así que queda probada en cada corrida.
+- **Tipos compartidos.**
+  - Se retiran `Rol`, `ROLES`, `PERMISOS_POR_ROL`, `calcularPermisosEfectivos`, `permisoConcedibleA`, `exclusivoDe`, los tipos de ajustes (`TipoPermisoUsuario`, `AjustePermisoUsuario`, `AjustePermisoDetalle`, `EstadoPermisoUsuario`, `SolicitudCambiarPermiso`) y `rolesPorDefecto`.
+  - La plantilla de los roles predeterminados queda como `ROLES_PREDETERMINADOS` y `PERMISOS_ROL_PREDETERMINADO`, sin desarrollador.
+  - `UsuarioSesion` es `{ id, nombre, clase }`; `PerfilUsuario` agrega `permisos` y `rolAsignado`; `CargaToken` ya no lleva `rol`.
+- **API.**
+  - El token se firma sin `rol`. Un token anterior que todavía lo traiga se acepta, pero ese dato se ignora.
+  - El inicio de sesión y el registro devuelven `usuario: { id, nombre, clase }`. Las respuestas de usuarios y el perfil ya no traen `rol`.
+  - `POST /usuarios` exige `rolId`, y `PATCH /usuarios/:id` solo acepta `rolId`. El `rol` antiguo responde 400 «La propiedad rol no está permitida».
+  - `GET /usuarios` filtra por `rolId`, el rol asignado actual. `?rol=` responde 400.
+  - `GET /usuarios/:id/permisos` devuelve `{ usuarioId, clase, rolAsignado, efectivos }`, sin `ajustes` ni `porDefecto`. El catálogo devuelve `{ codigo, nombre, grupo, ambito }`.
+  - `GET /usuarios/:id/permisos/historial` sigue igual, como registro de solo lectura.
+  - Las reglas que miraban el rol fijo miran la clase: quién puede editar a un desarrollador y si un teléfono es de un cliente al registrar clientes. Se retiró el 403 «El rol desarrollador se asigna y se retira desde la plataforma»: ya no hay forma de pedir esa clase desde la empresa, y la base la sigue protegiendo.
+- **Web.**
+  - El encabezado, el menú lateral y la página de inicio muestran el nombre del rol asignado (`nombreDelRol`), o el de la clase si no hay rol de empresa, como en el desarrollador.
+  - El filtro de usuarios lista los roles de la empresa agrupados por clase, incluidos los nuevos, y consulta por `rolId` (`?rolId=` en la URL).
+  - Las secciones y rutas usan `soloClase`; `soloRol` se retiró. `enBarra` prioriza por clase (`empleado`, `dueno`, `desarrollador`), así que un rol de empleado personalizado con muchas secciones recibe las de uso diario en la barra.
+- **Pruebas.**
+  - `migracion-roles-contraccion` (7): el orden de la verificación; el esquema sin `rol`, sin `usuario_permisos` ni sus tipos; la plantilla y una empresa nueva; el historial de solo lectura con el rol de migraciones y con el de la API; la migración sobre el estado de la fase 25, que conserva el historial y los permisos efectivos de cada usuario; la detención sin cambios; y la reversión.
+  - `roles-empresa`, `usuarios`, `permisos`, `aislamiento-seguridad`, `bloqueos-empresa`, `registro`, `seguridad`, `perfil-propio`, `contexto-empresa` y las suites que crean usuarios de prueba se actualizaron a `rolId` y a la clase. `usuarios` comprueba el filtro con un rol nuevo, que sigue al rol asignado y no al anterior, y el 400 del filtro antiguo.
+  - `test/propietario.ts` ya no intercepta `rol` ni `usuario_permisos`. `asignacionDeRol(rol, empresa)` da la clase y el rol predeterminado, y `ajustarPermisosDePrueba` da al usuario un rol propio «Prueba usuario N» con el cambio pedido, igual que hacía el adaptador.
+  - Las pruebas de las migraciones de las fases 2b, 6c, 24 y 25 aplican primero la reversión de la fase 27. `verificacion-roles` corre sobre un esquema temporal con el modelo anterior y prueba el bloqueo nuevo.
+  - Web: el filtro por `rolId` y por roles nuevos, el nombre del rol en el encabezado, la página de inicio y la lista, y la prioridad de la barra para un rol personalizado.
+- **Despliegue en una base persistente.** Respaldar; verificar una copia con `npm run roles:verificar`, que ahora también informa `ajuste_sin_historial`; resolver con el dueño cada bloqueo; y ejecutar `npm run db:deploy`. Si la migración se detiene, no deja cambios: resolver los casos, ejecutar `npx prisma migrate resolve --rolled-back 20261209120000_roles_contraccion` desde `apps/api` y volver a desplegar.
+- **Límites.**
+  - El rol de la API conserva los privilegios de tabla sobre `usuario_permisos_historial`. La solo lectura la aplica el trigger, en todas las bases, sin cambiar `scripts/roles-base.mjs`.
+  - La revisión visual de las pantallas de las fases 26 y 27 sigue pendiente.
 
 ## 6. Resolución de la empresa
 
@@ -1503,7 +1541,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 9f | Push, tiempo real y límites de peticiones; las suscripciones se guardan con la empresa del usuario (implementada, sección 12) | 4, 6c | `refactor(api): scope notifications and events by company` |
 | 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma (implementada, sección 7.2) | 5 | `chore(db): separate migration and application roles` |
 | 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9. 11a (inventario) y 11b (ventas y finanzas) implementadas, sección 7.1 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
-| 11c | RLS con `FORCE` en las 4 tablas de relación. Si va antes de la fase 25, el conteo global de desarrolladores necesita una función acotada. Si va después, ese conteo ya salió de la API de la empresa, y `usuario_permisos` solo se lee para el historial hasta retirarse en la fase 27 | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
+| 11c | RLS con `FORCE` en las 4 tablas de relación. Si va antes de la fase 25, el conteo global de desarrolladores necesita una función acotada. Si va después, ese conteo ya salió de la API de la empresa. Desde la fase 27 son 3 tablas: `usuario_permisos` se retiró y el historial es de solo lectura | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web): catálogo, configuración, registro e inicio de sesión | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa | 9, 11, 13 | `refactor(db): require explicit company id` |
@@ -1518,7 +1556,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 24 | Tablas `roles`, `rol_permisos` y `roles_historial` con RLS y `FORCE`; `usuarios.clase` y `usuarios.rol_id` con su llave compuesta, su `CHECK` y los triggers de la clase `desarrollador` y de los roles protegidos; roles por defecto en cada empresa, roles derivados de los ajustes (D14) y relleno de los usuarios, detenido si la verificación previa encuentra casos. Implementada (sección 5.8); adelanta el 403 al asignar o retirar la clase `desarrollador` desde la API | 6c, 10, 23 | `feat(db): add company roles` |
 | 25 | API: permisos efectivos desde el rol de la empresa, administración de roles por el dueño con las reglas de Dueño y Cliente (D12, D13) y validación por ámbito con `permisoAsignableAClase` en lugar de `exclusivoDe` (sección 5.7), `rolId` al crear y editar usuarios, `usuarios.gestionar` y `roles.administrar` reservados al dueño (D15), retiro de las rutas de ajustes por usuario (D14), desarrollador fuera de la API de la empresa; suite `aislamiento-roles` y actualización de `aislamiento-seguridad`; antes de cambiar la fuente de los permisos, volver a derivar los roles de los ajustes hechos después de la fase 24, con la misma verificación; retirar el trigger de transición `usuarios_clase_desde_rol`. Implementada (sección 5.9) | 24 | `feat(auth): manage roles per company` |
 | 26 | Web: administración de roles y selector de rol en usuarios; retiro de la pantalla de ajustes por usuario; secciones por permiso y por clase en vez de `soloRol`. Implementada (sección 5.10) | 25 | `feat(web): manage company roles` |
-| 27 | Contracción: retirar `usuarios.rol`, la tabla `usuario_permisos` (D14; `usuario_permisos_historial` se conserva como registro de solo lectura), el campo `exclusivoDe` del catálogo y `rol` del token | 26 | `refactor(db): drop fixed user roles` |
+| 27 | Contracción: retirar `usuarios.rol`, la tabla `usuario_permisos` (D14; `usuario_permisos_historial` se conserva como registro de solo lectura), el campo `exclusivoDe` del catálogo y `rol` del token. Implementada (sección 5.11) | 26 | `refactor(db): drop fixed user roles` |
 | 22 | (Evolución futura, no planificada: D1 eligió la opción 1) identidades globales con membresías. Crea una identidad por cada usuario actual y la enlaza | 2b, 9e, 13, D1 | `feat(auth): add global identities with company memberships` |
 
 ## 14. Decisiones pendientes

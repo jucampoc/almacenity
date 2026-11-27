@@ -13,7 +13,12 @@ import type {
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import {
+  ajustarPermisosDePrueba,
+  asignacionDeRol,
+  clientePropietario,
+  quitarAjustesDePrueba,
+} from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA = '/api/inventario/categorias';
@@ -378,8 +383,8 @@ describe('Categorías (e2e)', function () {
     let tokenUsuario: string;
 
     async function ajustar(ajustes: [string, 'concedido' | 'quitado'][]) {
-      await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idUsuario } });
-      await prisma.usuarioPermiso.createMany({
+      await quitarAjustesDePrueba({ where: { usuarioId: idUsuario } });
+      await ajustarPermisosDePrueba({
         data: ajustes.map(function ([permiso, tipo]) {
           return { usuarioId: idUsuario, permiso, tipo, asignadoPorId: idAsignador };
         }),
@@ -402,7 +407,7 @@ describe('Categorías (e2e)', function () {
           data: {
             nombre: 'Usuario categorías e2e',
             telefono: TELEFONO_PRUEBA,
-            rol: 'empacador',
+            ...(await asignacionDeRol('empacador')),
             contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
           },
         })
@@ -415,7 +420,7 @@ describe('Categorías (e2e)', function () {
     });
 
     afterAll(async function () {
-      await prisma.usuarioPermiso.deleteMany({ where: { usuarioId: idUsuario } });
+      await quitarAjustesDePrueba({ where: { usuarioId: idUsuario } });
       await prisma.usuario.deleteMany({ where: { id: idUsuario } });
     });
 
