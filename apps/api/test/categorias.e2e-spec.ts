@@ -18,6 +18,7 @@ import {
   asignacionDeRol,
   clientePropietario,
   quitarAjustesDePrueba,
+  usuarioDeEmpresaInicial,
 } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -400,8 +401,9 @@ describe('Categorías (e2e)', function () {
 
     beforeAll(async function () {
       await prisma.usuario.deleteMany({ where: { telefono: TELEFONO_PRUEBA } });
-      idAsignador = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-        .id;
+      idAsignador = (
+        await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+      ).id;
       idUsuario = (
         await prisma.usuario.create({
           data: {

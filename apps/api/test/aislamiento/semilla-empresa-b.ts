@@ -4,11 +4,13 @@ import type { PrismaClient } from './../../src/generated/prisma/client';
 import type { Transaccion } from './../../src/prisma/prisma.service';
 import { siguienteNumero } from './../../src/ventas/numeracion';
 import { asignacionPredeterminada, type RolDeSemilla } from './../../prisma/roles-predeterminados';
+import { hostDeEmpresa } from './../dominio-e2e';
 import { clientePropietario } from './../propietario';
 
 export const EMPRESA_B = { nombre: 'Empresa de aislamiento B', identificador: 'aislamiento-b' };
 export const CONTRASENA_EMPRESA_B = 'clave-aislamiento-b';
 export const PREFIJO_TELEFONO_B = '3990098';
+export const HOST_EMPRESA_B = hostDeEmpresa(EMPRESA_B.identificador);
 
 const ROLES_B = ['dueno', 'encargada', 'empacador', 'distribuidor', 'cliente'] as const;
 const SUFIJO_E2E = '_e2e';

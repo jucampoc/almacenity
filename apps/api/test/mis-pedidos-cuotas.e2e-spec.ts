@@ -7,7 +7,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA = '/api/ventas/mis-pedidos';
@@ -124,8 +124,9 @@ describe('Plan de cuotas en el detalle de Mi pedido (e2e)', function () {
     idCliente = (
       await prisma.cliente.findFirstOrThrow({ where: { usuario: { telefono: '3000000004' } } })
     ).id;
-    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-      .id;
+    idEncargada = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
     idVariante = (await prisma.variante.findFirstOrThrow({ orderBy: { id: 'asc' } })).id;
   });
 

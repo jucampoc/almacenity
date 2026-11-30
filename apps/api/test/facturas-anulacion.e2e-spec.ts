@@ -22,6 +22,7 @@ import {
   asignacionDeRol,
   clientePropietario,
   quitarAjustesDePrueba,
+  usuarioDeEmpresaInicial,
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
@@ -100,7 +101,9 @@ describe('Anulación de facturas (e2e)', function () {
   }
 
   async function marcarLineasEmpacadas(pedidoId: number) {
-    const empacador = await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000002' } });
+    const empacador = await prisma.usuario.findUniqueOrThrow({
+      where: usuarioDeEmpresaInicial('3000000002'),
+    });
     await prisma.pedidoDetalle.updateMany({
       where: { pedidoId },
       data: { empacada: true, empacadaPorId: empacador.id, fechaEmpacada: new Date() },
@@ -169,8 +172,9 @@ describe('Anulación de facturas (e2e)', function () {
     tokenEmpacador = await entrar('3000000002');
     tokenDistribuidor = await entrar('3000000003');
     tokenCliente = await entrar('3000000004');
-    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-      .id;
+    idEncargada = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
     idCliente = (await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000101' } })).id;
     escoba = await leerVariante('P-001');
     toalla = await leerVariante('P-007');

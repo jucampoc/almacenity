@@ -6,6 +6,7 @@ import type { RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import {
+  HOST_EMPRESA_B,
   CONTRASENA_EMPRESA_B,
   EMPRESA_B,
   limpiarEmpresaB,
@@ -211,6 +212,7 @@ describe('Semilla de dos empresas para la suite de aislamiento (e2e)', function 
     for (const usuario of Object.values(semilla.usuarios)) {
       const respuesta = await request(app.getHttpServer())
         .post('/api/seguridad/iniciar-sesion')
+        .set('Host', HOST_EMPRESA_B)
         .send({ telefono: usuario.telefono, contrasena: CONTRASENA_EMPRESA_B })
         .expect(200);
       expect((respuesta.body as RespuestaInicioSesion).usuario).toMatchObject({

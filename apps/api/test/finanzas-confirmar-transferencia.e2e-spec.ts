@@ -22,6 +22,7 @@ import {
   asignacionDeRol,
   clientePropietario,
   quitarAjustesDePrueba,
+  usuarioDeEmpresaInicial,
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
@@ -209,13 +210,15 @@ describe('Confirmación de transferencias (e2e)', function () {
     tokenCliente = await entrar('3000000004');
     idDueno = (
       await prisma.usuario.findUniqueOrThrow({
-        where: { telefono: process.env.SEMILLA_DUENO_TELEFONO as string },
+        where: usuarioDeEmpresaInicial(process.env.SEMILLA_DUENO_TELEFONO as string),
       })
     ).id;
-    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-      .id;
-    idDistribuidor = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000003' } }))
-      .id;
+    idEncargada = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
+    idDistribuidor = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000003') })
+    ).id;
     idCliente = (await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000101' } })).id;
   });
 

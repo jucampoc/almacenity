@@ -243,11 +243,13 @@ Estado de las dos decisiones de identidad:
 - **D1a (confirmada por el dueño)**: `usuarios` representa siempre a una persona dentro de una empresa. Desbloquea la fase 2b.
 - **D1 (aprobada por el dueño): opción 1.** Define la unicidad de teléfono y correo por empresa (fase 6b) y la gestión de cuentas (fase 9e). La fase 22 deja de estar planificada.
 
-Hasta la fase 6b, el teléfono y el correo de `usuarios` conservan su unicidad global, y el inicio de sesión sigue buscando por teléfono sin ambigüedad.
+Desde la fase 6b (implementada junto con la segunda parte de la fase 13, sección 6.1), el teléfono y el correo de `usuarios` son únicos por empresa, y el inicio de sesión busca el teléfono solo en la empresa resuelta por el subdominio.
 
 ### 5.4 Orden de la fase 6b respecto de la fase 13
 
-La fase 6b no se implementa antes que la fase 13. Hoy el código depende de que el teléfono y el correo sean únicos globales:
+**Resuelto:** la fase 6b se implementó junto con la segunda parte de la fase 13 (sección 6.1). Lo que sigue describe por qué no podía adelantarse.
+
+La fase 6b no se implementa antes que la fase 13. Antes de ellas, el código dependía de que el teléfono y el correo fueran únicos globales:
 
 - **Inicio de sesión.** `iniciarSesion` busca con `buscarUsuarioPorTelefonoSinEmpresa('inicio-de-sesion', telefono)`, un `findUnique({ where: { telefono } })` fuera del contexto de empresa. La empresa sale después de la fila encontrada. Con `(empresa_id, telefono)` único, esa consulta ya no compila, y un `findFirst` elegiría una cuenta arbitraria cuando el teléfono existe en dos empresas. Con la opción 1, la empresa tiene que conocerse antes de buscar (sección 5.1), y eso es justamente lo que agrega la fase 13 al resolverla desde la URL.
 - **Registro público.** `registrarCliente` rechaza un teléfono o un correo que ya tenga cuenta en cualquier empresa, con `buscarUsuarioPorTelefonoSinEmpresa` y `buscarUsuarioPorCorreoSinEmpresa`. Con la unicidad por empresa, esa comprobación tiene que hacerse en la empresa resuelta por la URL (fase 13). Hoy el registro usa `EMPRESA_INICIAL_ID` por el mecanismo temporal de la fase 11b.
@@ -900,8 +902,38 @@ La empresa se resuelve antes de cualquier consulta, a partir del subdominio de l
   - Esa variable es explícita y la API no arranca si está definida con `NODE_ENV=production`.
   - Nunca aplica a las rutas privadas.
 - **Rutas privadas.** Si el host es un subdominio, `AutenticacionGuard` exige que su empresa sea la del token, y si no, responde 401. Un host fuera del dominio no se compara.
+**Segunda parte de la fase 13 y fase 6b (implementadas).** Cubren el registro y el inicio de sesión.
+- **Esquema.** La migración `20261211120000_credenciales_por_empresa` reemplaza los índices únicos `usuarios_telefono_key` y `usuarios_correo_key` por `(empresa_id, telefono)` y `(empresa_id, correo)`.
+  - Conservan sus nombres, así que los P2002 se siguen traduciendo a los mismos 409.
+  - Crea primero los índices nuevos con un nombre temporal, borra los anteriores y los renombra, todo en la transacción de la migración.
+  - La unicidad global anterior implica la nueva, así que ningún dato existente puede violarla.
+  - En Prisma son `@@unique([empresaId, telefono])` y `@@unique([empresaId, correo])`. Las búsquedas usan las llaves `empresaId_telefono` y `empresaId_correo`.
+- **Resolución.** `POST /api/seguridad/iniciar-sesion` y `POST /api/seguridad/registro` usan `EmpresaPublicaGuard` y `@EmpresaDelHost()`, el mismo mecanismo de la primera parte.
+  - Una empresa inexistente o inactiva responde 404 «La empresa no existe» antes de buscar la cuenta.
+  - Ni el cuerpo, ni la consulta, ni un encabezado eligen la empresa. Un `empresaId` en el cuerpo responde 400 por la lista blanca del DTO.
+  - Fuera de `DOMINIO_PUBLICO` se usa `EMPRESA_PUBLICA_LOCAL`, con las mismas restricciones de la primera parte.
+- **Inicio de sesión.**
+  - Busca el teléfono solo en la empresa resuelta, con `enEmpresaPublica`, y firma el token con esa empresa.
+  - Una cuenta de otra empresa responde 401 «Credenciales inválidas», igual que una inexistente, con la misma comparación contra `HASH_SIMULADO`.
+  - Se retiró el motivo `inicio-de-sesion` de `MOTIVOS_SIN_EMPRESA`.
+- **Registro.**
+  - Las comprobaciones previas de teléfono y correo, la transacción, el rol Cliente, el usuario, el cliente nuevo y el enlace con un cliente sin cuenta usan la empresa resuelta. El usuario y el cliente se crean con `empresa_id` explícito.
+  - `bloquearClienteSinUsuario` filtra `clientes.empresa_id`, además de RLS, así que el enlace por teléfono nunca toma un cliente de otra empresa.
+  - Las credenciales siguen siendo teléfono y contraseña, con la normalización existente (correo en minúsculas, teléfono solo con dígitos en el registro).
+- **Clientes.** La comprobación de que el teléfono de un cliente nuevo no sea de un empleado (`clientes.repository.buscarClasePorTelefono`) ahora busca solo en la empresa de la sesión.
+- **Pruebas.**
+  - `apps/api/test/credenciales-empresa.e2e-spec.ts` cubre:
+    - el mismo teléfono y correo en A y B como cuentas distintas, con el inicio de sesión de cada subdominio;
+    - duplicados dentro de una empresa, en la API y en la base;
+    - que el registro en A no toque B, y al revés, incluido el enlace con un cliente sin cuenta;
+    - un `empresaId` en el cuerpo o la consulta, y encabezados como `X-Forwarded-Host`, `X-Empresa` y `X-Empresa-Id`;
+    - empresas inexistentes o inactivas;
+    - el comportamiento sin subdominio.
+  - `aislamiento-seguridad` ahora espera que A pueda usar el teléfono o el correo de B, sin cambiar B, y que el duplicado dentro de A siga respondiendo 409.
+  - Las e2e fijan `DOMINIO_PUBLICO` en `almacenity.prueba` (`test/dominio-e2e.ts`), y los usuarios de B inician sesión con su subdominio (`HOST_EMPRESA_B`).
+  - El inventario de rutas clasifica el registro y el inicio de sesión en `credenciales-empresa.e2e-spec.ts`.
+- **Límites.** El límite de intentos de inicio de sesión sigue con la clave global `IP|teléfono`. Un mismo teléfono en dos empresas comparte ese contador desde una IP: es más estricto, no más débil.
 - **Pendiente de la fase 13:**
-  - el registro y el inicio de sesión siguen usando la empresa 1 y el teléfono global, y la fase 6b sigue pendiente;
   - las fotos públicas;
   - la web en cada subdominio;
   - la configuración del proxy de producción;
@@ -999,6 +1031,7 @@ CREATE POLICY pedidos_empresa ON pedidos
 - **Registro público.**
   - Antes escribía y enlazaba el cliente sin contexto (`enTransaccionFueraDeEmpresa`) y con RLS en `clientes` habría fallado. Por decisión del dueño usa el mismo mecanismo temporal del catálogo: `SeguridadRepository.enTransaccionDeRegistroPublico` llama a `PrismaService.enEmpresaPublica` con el motivo existente `ruta-publica-hasta-fase-13` y la empresa inicial.
   - No se agregaron motivos, y el cliente no elige la empresa.
+  - Desde la segunda parte de la fase 13, la empresa ya no es la inicial: es la resuelta por el subdominio (sección 6.1).
   - Las búsquedas previas de teléfono y correo leen solo `usuarios`, que no tiene RLS.
 - **Claves de idempotencia con RLS.**
   - Las búsquedas de pedido, pago y evento por clave siguen sin filtrar por empresa en el código (fase 8). Con RLS, una clave usada por otra empresa ya no es visible, pero el índice único global sigue rechazando el duplicado.
@@ -1130,7 +1163,7 @@ Separar roles limita lo que puede hacer el código de la API (no puede alterar e
 - `enEmpresa(fn, opciones)`: transacción interactiva cuya primera sentencia, después de `BEGIN` y de `SET TRANSACTION ISOLATION LEVEL` si se pide, es `SELECT set_config('app.empresa_id', $2, true)` con la empresa del contexto de la petición (fase 4). Conserva `isolationLevel`, `maxWait` y `timeout`.
 - `enEmpresaPorLotes(construir, opciones)`: antepone `set_config` al lote y quita su resultado; sigue siendo una sola transacción atómica en una conexión, con `isolationLevel` si se pide.
 - `conTransaccion(tx, fn)`: reutiliza el `tx` recibido o abre `enEmpresa`. Los métodos de repositorio que antes tenían `tx: Transaccion = this.prisma` lo usan.
-- `fueraDeEmpresa(motivo, fn)` y `enTransaccionFueraDeEmpresa(motivo, fn, opciones)`: consultas sin empresa, solo con un motivo de la lista cerrada `MOTIVOS_SIN_EMPRESA`: `validacion-de-sesion` (guard y tiempo real), `inicio-de-sesion`, `salud` y `ruta-publica-hasta-fase-13` (catálogo público y registro, hasta que la fase 13 resuelva la empresa por la URL).
+- `fueraDeEmpresa(motivo, fn)` y `enTransaccionFueraDeEmpresa(motivo, fn, opciones)`: consultas sin empresa, solo con un motivo de la lista cerrada `MOTIVOS_SIN_EMPRESA`: `validacion-de-sesion` (guard y tiempo real), `salud`, `resolucion-de-empresa` y `ruta-publica-hasta-fase-13`. Este último lo usa `enEmpresaPublica` en el catálogo, la configuración, el registro y el inicio de sesión, siempre con la empresa resuelta por el subdominio. `inicio-de-sesion` se retiró con la fase 6b.
 - **Prohibición estática:** una regla `no-restricted-syntax` de ESLint en `apps/api/src` (salvo `src/prisma` y las pruebas) rechaza cualquier `this.prisma.<x>` distinto de esos métodos y cualquier uso de `this.prisma` como valor.
 - **Modo estricto** (`CONTEXTO_EMPRESA_ESTRICTO=true`, activado por `test/entorno-e2e.ts`): `enEmpresa` o un lote sin empresa en el contexto lanza `MENSAJE_SIN_CONTEXTO`; abrir `enEmpresa`, un lote o una consulta sin empresa mientras ya hay una transacción en curso lanza `MENSAJE_TRANSACCION_ANIDADA`, en vez de usar otra conexión. Fuera del modo estricto ambos casos solo registran una advertencia y conservan el comportamiento anterior. La suite completa en modo estricto encontró un caso real, la verificación de correo dentro de `actualizarUsuario`, que ahora recibe el `tx`.
 - **Pruebas** (`apps/api/test/contexto-prisma.e2e-spec.ts`, solo sobre la base `_e2e`, con un pool de `pg` que registra cada sentencia y su proceso de PostgreSQL): lectura, escritura y raw parametrizado; rollback de transacción interactiva y de lote; `RepeatableRead` y `timeout`; `set_config` primero y una sola conexión y un solo `BEGIN` por transacción; el valor no sobrevive en la conexión reutilizada; reutilización del `tx`; modo estricto.
@@ -1204,7 +1237,7 @@ Como el esquema y el código son los mismos (sección 3), esa modalidad podría 
 | `lower(categorias.nombre)` | Único por `(empresa_id, lower(nombre))` |
 | `cuartos.nombre` y `ubicaciones_cuarto_fkey` por nombre | Únicos por `(empresa_id, nombre)`; llave `(empresa_id, cuarto) → cuartos(empresa_id, nombre)`, conservando `ON UPDATE CASCADE` y `ON DELETE RESTRICT` |
 | `ubicaciones (cuarto, caja)` | `(empresa_id, cuarto, caja)` |
-| `usuarios.telefono`, `usuarios.correo` | Siguen globales hasta la fase 6b; después, por empresa (D1, opción 1). 6b va con la fase 13 o después (sección 5.4) |
+| `usuarios.telefono`, `usuarios.correo` | Por empresa desde la fase 6b (D1, opción 1), implementada con la segunda parte de la fase 13 (sección 6.1). Los índices conservan sus nombres |
 | `Pedido.numero` autoincremental global | Único por `(empresa_id, numero)`, asignado como mayor + 1 bajo bloqueo por empresa, igual que las facturas hoy |
 | `Factura.numero` | Único por `(empresa_id, numero)`; bloqueo por empresa |
 | Claves de idempotencia | Siguen siendo UUID únicos globales; la comparación con el reintento incluye la empresa |
@@ -1265,7 +1298,7 @@ Inventario de cada `pg_advisory_xact_lock` del código, con la regla que protege
 | `hashtextextended(clave_idempotencia, 0)` | `ventas.repository.bloquearClave` (crear pedido) | Un reintento con la misma clave devuelve el mismo pedido | Global | **Global**. `pedidos.clave_idempotencia` es único global (sección 8) |
 | `hashtextextended(clave_idempotencia, 1)` | `finanzas.repository.bloquearClave` (registrar pago) | Un reintento con la misma clave devuelve el mismo pago | Global | **Global**. `pagos.clave_idempotencia` es único global |
 | `hashtextextended(clave_idempotencia, 3)` | `excepciones.repository.bloquearClave` (acción de excepción) | Un reintento con la misma clave devuelve el mismo evento | Global | **Global**. `excepciones_pago_eventos.clave_idempotencia` es único global |
-| `hashtextextended('cliente-telefono:' \|\| dígitos, empresa_id)` | `clientes.repository.bloquearTelefono` (crear cliente) | No hay dos clientes activos con el mismo teléfono, y el teléfono no es de un empleado | Global | **Global** en la fase 8; **por empresa desde la fase 9b**, junto con la búsqueda de clientes por teléfono. La comprobación de que el teléfono no sea de un empleado sigue global, porque el teléfono de los usuarios es único global hasta la fase 6b (D1, opción 1) |
+| `hashtextextended('cliente-telefono:' \|\| dígitos, empresa_id)` | `clientes.repository.bloquearTelefono` (crear cliente) | No hay dos clientes activos con el mismo teléfono, y el teléfono no es de un empleado | Global | **Global** en la fase 8; **por empresa desde la fase 9b**, junto con la búsqueda de clientes por teléfono. La comprobación de que el teléfono no sea de un empleado también es por empresa desde la fase 6b (D1, opción 1) |
 | `pg_advisory_xact_lock(7302, empresa_id)` | `inventario.repository.bloquearUbicaciones` (crear, renombrar y asignar cuartos y cajas) | Cuartos y cajas sin repetirse sin distinguir mayúsculas | Global | **Global** en la fase 8; **por empresa desde la fase 9a**, junto con las búsquedas sin distinguir mayúsculas, que ahora filtran por la empresa del contexto |
 
 Decisiones:
@@ -1485,7 +1518,7 @@ La suite de aislamiento no se escribe al final: aparece en cuanto existe `empres
 - **Pruebas de colisiones entre empresas**: se agregan en la fase que vuelve cada restricción por empresa, y solo entonces B repite a propósito valores de A:
   - fase 6 (implementada, sección 8): códigos de productos y variantes, nombres de categorías y cuartos, y cajas;
   - fase 7 (implementada, sección 8): números de pedido y factura, que empiezan en 1 en cada empresa;
-  - fase 6b (D1, opción 1): teléfono y correo repetidos en dos empresas, cada uno con su propia cuenta y contraseña, y el inicio de sesión resuelto por la empresa de la URL.
+  - fase 6b (D1, opción 1, implementada en `credenciales-empresa.e2e-spec.ts`, sección 6.1): teléfono y correo repetidos en dos empresas, cada uno con su propia cuenta y contraseña, y el inicio de sesión resuelto por la empresa de la URL.
 - **Pruebas de referencias cruzadas hacia usuarios en tablas de negocio** (fase 6d, implementada en `aislamiento-usuarios-negocio.e2e-spec.ts`, sección 4.4): para cada una de las 22 columnas de la sección 4.4, una fila de B que apunte a un usuario de A se rechaza; las columnas opcionales aceptan el valor nulo. En la semilla de la fase 3, las filas de negocio de B solo referencian usuarios de B.
 - **Pruebas de referencias cruzadas en las tablas de relación** (fase 6c, implementada en `aislamiento-usuarios-relacion.e2e-spec.ts`, sección 4.2): un permiso, una entrada de historial o una suscripción push con `empresa_id` de B y `usuario_id` de un usuario de A se rechazan, y cambiar `usuarios.empresa_id` también. En la semilla de la fase 3, las filas de relación de los usuarios de B llevan `empresa_id` de B de forma explícita; el valor por defecto las dejaría en la empresa 1.
 - **Suite de aislamiento** (`apps/api/test/aislamiento-*.e2e-spec.ts`): con un token de A, cada ruta del módulo recibe identificadores, números, códigos y búsquedas que pertenecen a B. Espera 404 o listas sin datos de B, y verifica en la base que B no cambió.
@@ -1530,7 +1563,7 @@ Implementación de la fase 9b (ventas, empaque, entregas y devoluciones):
   - Cada escritura lo guarda explícitamente: clientes, devoluciones, fotos de devolución y las excepciones que abre la anulación. Pedidos y facturas ya lo hacían desde la fase 7.
   - Las consultas raw lo filtran en el `WHERE` y en las uniones: clientes con pedidos, clientes de facturas, listado y búsqueda de clientes por teléfono, pedidos entregados para devolución, y los bloqueos `FOR UPDATE` de devolución, factura por pedido, factura por id y pagos de la anulación.
   - La numeración y las búsquedas privadas por número quedan como en la fase 7. Los métodos que reciben `tx` lo siguen usando.
-- **Bloqueo de clientes por teléfono.** `hashtextextended('cliente-telefono:' || dígitos, empresa_id)`, coordinado con la búsqueda de clientes activos por teléfono, que ahora es de la empresa. La comprobación de que el teléfono no sea de un empleado sigue global hasta la fase 6b.
+- **Bloqueo de clientes por teléfono.** `hashtextextended('cliente-telefono:' || dígitos, empresa_id)`, coordinado con la búsqueda de clientes activos por teléfono, que ahora es de la empresa. La comprobación de que el teléfono no sea de un empleado fue global hasta la fase 6b; ahora es de la empresa.
 - **Referencias en el cuerpo.**
   - Un `clienteId` de otra empresa al crear un pedido responde lo mismo que un cliente inexistente (400 «cliente no disponible»), sin error de base.
   - Una variante de otra empresa responde lo mismo que una variante inexistente (409 de stock, fase 9a).
@@ -1607,7 +1640,7 @@ Implementación de la fase 9f (push, tiempo real y límites):
   - Borrar una suscripción solo afecta filas de la empresa y el usuario de la sesión.
 - **Límites de peticiones.**
   - Los contadores por usuario de pedidos (cliente y empleado) usan la clave `empresa:<id>|usuario:<id>`, con la empresa de la sesión validada.
-  - Se conservan globales, por IP o por IP y teléfono, los límites que protegen recursos compartidos o rutas públicas: el general, los intentos de inicio de sesión, los fallos por IP, las altas por IP y el público del catálogo. El teléfono es global hasta la fase 6b, y las rutas públicas no tienen empresa hasta la fase 13.
+  - Se conservan globales, por IP o por IP y teléfono, los límites que protegen recursos compartidos o rutas públicas: el general, los intentos de inicio de sesión, los fallos por IP, las altas por IP y el público del catálogo. Desde la fase 6b el teléfono es por empresa, pero el contador de intentos de inicio de sesión sigue con la clave `IP|teléfono`, compartida entre empresas (sección 6.1).
 - **Pruebas.**
   - `apps/api/test/aislamiento-notificaciones.e2e-spec.ts` cubre las 3 rutas de push y tiempo real, que el inventario de rutas ya no marca como pendientes de 9f. Usa sesiones de A y B y un proveedor push simulado.
   - Suscripciones: se guardan con la empresa del usuario aunque el cliente declare otra (encabezado, consulta o `empresaId` en el cuerpo, que responde 400). A no puede tomar ni borrar la suscripción de B, ni B la de A.
@@ -1627,7 +1660,7 @@ Implementación de la fase 9e (seguridad, usuarios y permisos):
   - El listado, la búsqueda por nombre o teléfono, el filtro por rol y la consulta por id solo ven usuarios de la empresa. Lo mismo vale para el bloqueo `FOR UPDATE` del perfil, los cambios, el restablecimiento de contraseña y la búsqueda de la empresa de un usuario antes de bloquear a los dueños.
   - Un id de otra empresa responde 404 «El usuario no existe», igual que uno inexistente, sin datos ni efectos sobre esa empresa. Como `buscarEmpresaDeUsuario` ya no encuentra a un usuario ajeno, tampoco se toma el bloqueo de dueños de otra empresa.
   - Crear un usuario (y el cliente de un usuario cliente) guarda la empresa de la sesión de forma explícita. Cambiar el teléfono del perfil actualiza solo los clientes de la empresa.
-- **Teléfono y correo.** Siguen con unicidad global (D1, opción 1: la fase 6b va con la 13 o después, sección 5.4). Las comprobaciones previas buscan en la empresa. Un teléfono o correo de otra empresa llega a la restricción única y se traduce en el mismo 409 («El teléfono ya está registrado» o «El correo ya está registrado»), sin datos del otro usuario. Ese 409 revela que el valor existe en alguna empresa; es inherente a la unicidad global y desaparece con la fase 6b.
+- **Teléfono y correo.** Siguen con unicidad global (D1, opción 1: la fase 6b va con la 13 o después, sección 5.4). Las comprobaciones previas buscan en la empresa. Un teléfono o correo de otra empresa llega a la restricción única y se traduce en el mismo 409 («El teléfono ya está registrado» o «El correo ya está registrado»), sin datos del otro usuario. Ese 409 revela que el valor existe en alguna empresa; es inherente a la unicidad global. **Desde la fase 6b** ya no hay 409 entre empresas: A puede usar el teléfono o el correo de B, y solo el duplicado dentro de la misma empresa responde 409.
 - **Permisos e historial.** La consulta de permisos efectivos, el historial y su conteo, el bloqueo del usuario y las lecturas y borrados de ajustes filtran por la empresa. Los ajustes (`upsert`) y las entradas de historial (individuales y en lote, también la limpieza al cambiar de rol) se escriben con la empresa de la sesión. Como el usuario se bloqueó antes en esa misma empresa, esa es también la empresa del usuario, como exigen las llaves de la fase 6c. La validación de sesión une `usuario_permisos` solo con la empresa del usuario.
 - **Sin cambios.**
   - Inicio de sesión y registro (fase 13).
@@ -1661,7 +1694,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 4 | Contexto de empresa por petición y `empresaId` en el token, con `sub` igual a `usuarios.id`; el inicio de sesión sigue buscando por teléfono global; los tokens sin empresa se aceptan solo como de la bodega actual hasta su vencimiento | 2b | `feat(auth): carry company context in requests` |
 | 5 | Métodos explícitos `enEmpresa`, `enEmpresaPorLotes`, `conTransaccion` y `fueraDeEmpresa` con `set_config` local, regla de ESLint contra consultas directas, modo estricto en pruebas y medición de costo (sección 7.4, D11) | 4, D11 | `feat(api): set company context on every database call` |
 | 6 | Únicos y llaves foráneas compuestas por empresa en las tablas de negocio, incluida `ubicaciones_cuarto_fkey`; pruebas de colisiones de códigos y nombres. Excluye teléfono, correo y todas las llaves hacia `usuarios` (fases 6c, 6d y 16) | 2a, 3 | `refactor(db): scope unique keys and foreign keys by company` |
-| 6b | (D1, opción 1, aprobada) Teléfono y correo únicos por empresa; inicio de sesión y registro buscan en la empresa resuelta por la URL; pruebas de colisiones de credenciales. Va con la fase 13 o después (sección 5.4) | 2b, 3, 13, D1 | `refactor(auth): scope user credentials by company` |
+| 6b | (D1, opción 1, aprobada) Teléfono y correo únicos por empresa; inicio de sesión y registro buscan en la empresa resuelta por la URL; pruebas de colisiones de credenciales. Implementada con la segunda parte de la fase 13 (sección 6.1) | 2b, 3, 13, D1 | `refactor(auth): scope user credentials by company` |
 | 6c | Clave única `(empresa_id, id)` en `usuarios`; llaves compuestas `(empresa_id, usuario_id)` en `usuario_permisos`, `usuario_permisos_historial` y `suscripciones_push`, con sus índices; protección de `usuarios.empresa_id` contra cambios; pruebas de referencias cruzadas. Excluye las llaves de autor (fase 16) | 2b, 3 | `refactor(db): bind user relation rows to their company` |
 | 6d | Llaves compuestas `(empresa_id, columna) → usuarios(empresa_id, id)` en las 22 columnas de negocio de la sección 4.4, con sus índices; pruebas de referencias cruzadas | 2a, 3, 6c | `refactor(db): bind business user references to their company` |
 | 7 | Numeración de pedidos y facturas por empresa; pruebas de números repetidos entre empresas. Adelanta de 9b y 9c solo las búsquedas y bloqueos privados por número (sección 8) | 6 | `refactor(sales): number orders and invoices per company` |
@@ -1676,7 +1709,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9. 11a (inventario) y 11b (ventas y finanzas) implementadas, sección 7.1 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
 | 11c | RLS con `FORCE` en las 4 tablas de relación. Si va antes de la fase 25, el conteo global de desarrolladores necesita una función acotada. Si va después, ese conteo ya salió de la API de la empresa. Desde la fase 27 son 3 tablas: `usuario_permisos` se retiró y el historial es de solo lectura | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
-| 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Primera parte implementada: configuración y catálogo de la API (sección 6.1) | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
+| 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Implementadas en la API la configuración y el catálogo (primera parte) y el registro y el inicio de sesión con la fase 6b (segunda parte), sección 6.1 | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa | 9, 11, 13 | `refactor(db): require explicit company id` |
 | 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa | 14, D5, D8 | `feat(platform): manage companies and their status` |
 | 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |

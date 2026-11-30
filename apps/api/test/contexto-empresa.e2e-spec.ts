@@ -12,13 +12,14 @@ import { Publico } from './../src/comun/decoradores/publico.decorator';
 import { UsuarioActual } from './../src/comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from './../src/comun/tipos/solicitud-autenticada';
 import {
+  HOST_EMPRESA_B,
   CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const RUTA = '/api/prueba-contexto';
 const TELEFONO_DUENO_A = process.env.SEMILLA_DUENO_TELEFONO as string;
@@ -73,9 +74,9 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
   let semilla: SemillaEmpresaB;
   let idDuenoA: number;
 
-  async function entrar(telefono: string, contrasena: string): Promise<string> {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
+  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+    const peticion = request(app.getHttpServer()).post('/api/seguridad/iniciar-sesion');
+    const respuesta = await (host ? peticion.set('Host', host) : peticion)
       .send({ telefono, contrasena })
       .expect(200);
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
@@ -100,8 +101,9 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
     await app.init();
     prisma = clientePropietario();
     jwt = app.get(JwtService);
-    idDuenoA = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: TELEFONO_DUENO_A } }))
-      .id;
+    idDuenoA = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial(TELEFONO_DUENO_A) })
+    ).id;
     semilla = await sembrarEmpresaB(prisma);
   });
 
@@ -112,7 +114,11 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
 
   it('el inicio de sesión sigue buscando por teléfono y emite un token con sub y empresaId', async function () {
     const tokenA = await entrar(TELEFONO_DUENO_A, CONTRASENA_DUENO_A);
-    const tokenB = await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B);
+    const tokenB = await entrar(
+      semilla.usuarios.dueno.telefono,
+      CONTRASENA_EMPRESA_B,
+      HOST_EMPRESA_B,
+    );
 
     expect(jwt.decode<CargaToken>(tokenA)).toMatchObject({
       sub: idDuenoA,
@@ -126,7 +132,11 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
 
   it('una petición privada con token nuevo lleva el usuario y su empresa en el contexto', async function () {
     const tokenA = await entrar(TELEFONO_DUENO_A, CONTRASENA_DUENO_A);
-    const tokenB = await entrar(semilla.usuarios.encargada.telefono, CONTRASENA_EMPRESA_B);
+    const tokenB = await entrar(
+      semilla.usuarios.encargada.telefono,
+      CONTRASENA_EMPRESA_B,
+      HOST_EMPRESA_B,
+    );
 
     expect((await consultar(tokenA).expect(200)).body).toEqual({
       contexto: { usuarioId: idDuenoA, empresaId: EMPRESA_INICIAL_ID },
@@ -211,7 +221,11 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
 
   it('las peticiones simultáneas de dos empresas no mezclan su contexto', async function () {
     const tokenA = await entrar(TELEFONO_DUENO_A, CONTRASENA_DUENO_A);
-    const tokenB = await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B);
+    const tokenB = await entrar(
+      semilla.usuarios.dueno.telefono,
+      CONTRASENA_EMPRESA_B,
+      HOST_EMPRESA_B,
+    );
 
     const respuestas = await Promise.all(
       [tokenA, tokenB, tokenA, tokenB, tokenA, tokenB].map(function (token) {

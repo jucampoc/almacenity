@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
+import { DOMINIO_E2E } from './dominio-e2e';
 
 const LIMITES_DE_PRUEBA: Record<string, string> = {
   LIMITE_PETICIONES_POR_MINUTO: '100000',
@@ -41,6 +42,7 @@ if (existsSync(archivoEntorno)) {
 process.env.ALMACENAMIENTO_DIRECTORIO ??= mkdtempSync(join(tmpdir(), 'almacenity-e2e-'));
 process.env.CONTEXTO_EMPRESA_ESTRICTO ??= 'true';
 process.env.EMPRESA_PUBLICA_LOCAL ??= 'principal';
+process.env.DOMINIO_PUBLICO = DOMINIO_E2E;
 
 for (const [variable, valor] of Object.entries(LIMITES_DE_PRUEBA)) {
   process.env[variable] ??= valor;

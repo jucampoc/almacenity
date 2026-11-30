@@ -22,6 +22,7 @@ import {
   asignacionDeRol,
   clientePropietario,
   quitarAjustesDePrueba,
+  usuarioDeEmpresaInicial,
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
@@ -166,10 +167,12 @@ describe('Despacho de entregas (e2e)', function () {
     tokenEmpacador = await entrar('3000000002');
     tokenDistribuidor = await entrar('3000000003');
     tokenCliente = await entrar('3000000004');
-    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-      .id;
-    idDistribuidor = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000003' } }))
-      .id;
+    idEncargada = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
+    idDistribuidor = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000003') })
+    ).id;
     idCliente = (await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000101' } })).id;
     varianteSimple = (
       await prisma.variante.findFirstOrThrow({
@@ -670,13 +673,13 @@ describe('Despacho de entregas (e2e)', function () {
         } else if (tipo === 'dueno') {
           repartidorId = (
             await prisma.usuario.findUniqueOrThrow({
-              where: { telefono: process.env.SEMILLA_DUENO_TELEFONO as string },
+              where: usuarioDeEmpresaInicial(process.env.SEMILLA_DUENO_TELEFONO as string),
             })
           ).id;
         } else {
           repartidorId = (
             await prisma.usuario.findUniqueOrThrow({
-              where: { telefono: tipo === 'cliente' ? '3000000004' : '3000000002' },
+              where: usuarioDeEmpresaInicial(tipo === 'cliente' ? '3000000004' : '3000000002'),
             })
           ).id;
         }

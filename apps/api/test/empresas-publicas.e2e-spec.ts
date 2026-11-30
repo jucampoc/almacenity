@@ -14,11 +14,12 @@ import {
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
+import { DOMINIO_E2E, hostDeEmpresa } from './dominio-e2e';
 import { clientePropietario } from './propietario';
 
-const DOMINIO = 'almacenity.prueba';
-const HOST_A = `principal.${DOMINIO}`;
-const HOST_B = `${EMPRESA_B.identificador}.${DOMINIO}`;
+const DOMINIO = DOMINIO_E2E;
+const HOST_A = hostDeEmpresa('principal');
+const HOST_B = hostDeEmpresa(EMPRESA_B.identificador);
 const WHATSAPP_A = '573001110001';
 const WHATSAPP_B = '573002220002';
 const MENSAJE_EMPRESA_INEXISTENTE = 'La empresa no existe';
@@ -31,10 +32,7 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
   let tokenA: string;
   let tokenB: string;
   let whatsappOriginalA: string | null;
-  const entornoOriginal = {
-    DOMINIO_PUBLICO: process.env.DOMINIO_PUBLICO,
-    CONFIAR_PROXY: process.env.CONFIAR_PROXY,
-  };
+  const confiarProxyOriginal = process.env.CONFIAR_PROXY;
 
   function publica(ruta: string, host?: string) {
     const peticion = request(app.getHttpServer()).get(`/api${ruta}`);
@@ -48,9 +46,10 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
     return host ? peticion.set('Host', host) : peticion;
   }
 
-  async function entrar(telefono: string, contrasena: string): Promise<string> {
+  async function entrar(telefono: string, contrasena: string, host: string): Promise<string> {
     const respuesta = await request(app.getHttpServer())
       .post('/api/seguridad/iniciar-sesion')
+      .set('Host', host)
       .send({ telefono, contrasena })
       .expect(200);
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
@@ -63,7 +62,6 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
   }
 
   beforeAll(async function () {
-    process.env.DOMINIO_PUBLICO = DOMINIO;
     process.env.CONFIAR_PROXY = '0';
     const modulo: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -87,8 +85,9 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
     tokenA = await entrar(
       process.env.SEMILLA_DUENO_TELEFONO as string,
       process.env.SEMILLA_DUENO_CONTRASENA as string,
+      HOST_A,
     );
-    tokenB = await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B);
+    tokenB = await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B, HOST_B);
   });
 
   afterAll(async function () {
@@ -98,8 +97,7 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
     });
     await limpiarEmpresaB(prisma);
     await app.close();
-    process.env.DOMINIO_PUBLICO = entornoOriginal.DOMINIO_PUBLICO;
-    process.env.CONFIAR_PROXY = entornoOriginal.CONFIAR_PROXY;
+    process.env.CONFIAR_PROXY = confiarProxyOriginal;
   });
 
   describe('dos subdominios', function () {

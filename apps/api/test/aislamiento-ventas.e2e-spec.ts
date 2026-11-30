@@ -15,7 +15,7 @@ import {
 } from './aislamiento/semilla-empresa-b';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const ARCHIVO_CASOS = 'aislamiento-ventas.e2e-spec.ts';
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -508,7 +508,7 @@ describe('Aislamiento de ventas, empaque, entregas y devoluciones entre empresas
     ).id;
 
     const encargadaA = await prisma.usuario.findUniqueOrThrow({
-      where: { telefono: TELEFONOS_A.encargada },
+      where: usuarioDeEmpresaInicial(TELEFONOS_A.encargada),
     });
     const variante = await prisma.variante.findFirstOrThrow({
       where: { empresaId: EMPRESA_INICIAL_ID, activo: true, producto: { activo: true } },

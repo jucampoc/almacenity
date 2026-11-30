@@ -17,7 +17,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { clavesConCosto } from './detector-claves';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const TELEFONO_OTRO_CLIENTE = '3059880030';
@@ -175,10 +175,11 @@ describe('Editar y cancelar pedidos (e2e)', function () {
     tokenEmpacador = await entrar('3000000002');
     tokenDistribuidor = await entrar('3000000003');
     idUsuarioCliente = (
-      await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000004' } })
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000004') })
     ).id;
-    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-      .id;
+    idEncargada = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
     idEsquina = (await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000101' } })).id;
     const registro = await request(app.getHttpServer())
       .post('/api/seguridad/registro')

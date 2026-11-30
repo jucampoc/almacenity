@@ -9,6 +9,7 @@ import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { INVENTARIO_RUTAS } from './aislamiento/inventario-rutas';
 import {
+  HOST_EMPRESA_B,
   borrarExcepcionesDeFacturas,
   CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
@@ -16,7 +17,7 @@ import {
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import { numeroFacturaNueva, numeroPedidoNuevo } from './numeracion-prueba';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 import type { PrismaClient } from './../src/generated/prisma/client';
 
 const ARCHIVO_CASOS = 'aislamiento-finanzas.e2e-spec.ts';
@@ -345,7 +346,9 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
     excepcionB = excepcion.id;
 
     encargadaA = (
-      await prisma.usuario.findUniqueOrThrow({ where: { telefono: TELEFONOS_A.encargada } })
+      await prisma.usuario.findUniqueOrThrow({
+        where: usuarioDeEmpresaInicial(TELEFONOS_A.encargada),
+      })
     ).id;
     excepcionA = await crearExcepcionA();
 
@@ -392,6 +395,7 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
     it('un distribuidor de B registra el pago de su factura en su empresa, sin error interno', async function () {
       const respuesta = await request(app.getHttpServer())
         .post('/api/seguridad/iniciar-sesion')
+        .set('Host', HOST_EMPRESA_B)
         .send({
           telefono: semilla.usuarios.distribuidor.telefono,
           contrasena: CONTRASENA_EMPRESA_B,

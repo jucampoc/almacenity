@@ -54,9 +54,9 @@ const UNICOS_POR_EMPRESA: Record<string, string> = {
   variantes_codigo_key: 'variantes USING btree (empresa_id, codigo)',
 };
 
-const UNICOS_GLOBALES: Record<string, string> = {
-  usuarios_telefono_key: 'usuarios USING btree (telefono)',
-  usuarios_correo_key: 'usuarios USING btree (correo)',
+const UNICOS_DE_CREDENCIALES: Record<string, string> = {
+  usuarios_telefono_key: 'usuarios USING btree (empresa_id, telefono)',
+  usuarios_correo_key: 'usuarios USING btree (empresa_id, correo)',
 };
 
 const INDICES_ANTERIORES = [
@@ -292,8 +292,8 @@ describe('Migración de unicidades y llaves foráneas por empresa (e2e)', functi
     expect(llavesNuevas()).toHaveLength(24);
   });
 
-  it('los códigos, nombres y cajas son únicos por empresa; teléfono y correo siguen globales', async function () {
-    const nombres = [...Object.keys(UNICOS_POR_EMPRESA), ...Object.keys(UNICOS_GLOBALES)];
+  it('los códigos, nombres y cajas son únicos por empresa; teléfono y correo también desde la fase 6b', async function () {
+    const nombres = [...Object.keys(UNICOS_POR_EMPRESA), ...Object.keys(UNICOS_DE_CREDENCIALES)];
     const indices = await prisma.$queryRawUnsafe<{ indice: string; definicion: string }[]>(
       `SELECT "indexname" AS "indice", "indexdef" AS "definicion" FROM pg_indexes
        WHERE "schemaname" = 'public' AND "indexname" = ANY ($1::text[])`,
@@ -306,7 +306,7 @@ describe('Migración de unicidades y llaves foráneas por empresa (e2e)', functi
 
     for (const [indice, definicion] of Object.entries({
       ...UNICOS_POR_EMPRESA,
-      ...UNICOS_GLOBALES,
+      ...UNICOS_DE_CREDENCIALES,
     })) {
       expect(definiciones[indice]).toBe(`CREATE UNIQUE INDEX ${indice} ON public.${definicion}`);
     }

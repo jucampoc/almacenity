@@ -1,4 +1,18 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { EmpresaDelHost } from '../comun/empresa-publica/empresa-publica.decorator';
+import { EmpresaPublicaGuard } from '../comun/empresa-publica/empresa-publica.guard';
+import type { EmpresaPublica } from '../comun/empresa-publica/empresa-publica.repository';
 import { Publico } from '../comun/decoradores/publico.decorator';
 import { LimitarAltas, LimitarIntentos, LimitePublico } from '../comun/limites/limites';
 import type { PerfilPropio, RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
@@ -22,19 +36,27 @@ export class SeguridadController {
 
   @Publico()
   @LimitarIntentos()
+  @UseGuards(EmpresaPublicaGuard)
   @Post('iniciar-sesion')
   @HttpCode(200)
-  iniciarSesion(@Body() solicitud: IniciarSesionDto): Promise<RespuestaInicioSesion> {
-    return this.servicio.iniciarSesion(solicitud);
+  iniciarSesion(
+    @Body() solicitud: IniciarSesionDto,
+    @EmpresaDelHost() empresa: EmpresaPublica,
+  ): Promise<RespuestaInicioSesion> {
+    return this.servicio.iniciarSesion(solicitud, empresa.id);
   }
 
   @Publico()
   @LimitePublico()
   @LimitarIntentos()
   @LimitarAltas()
+  @UseGuards(EmpresaPublicaGuard)
   @Post('registro')
-  registrarCliente(@Body() solicitud: RegistroClienteDto): Promise<RespuestaInicioSesion> {
-    return this.servicio.registrarCliente(solicitud);
+  registrarCliente(
+    @Body() solicitud: RegistroClienteDto,
+    @EmpresaDelHost() empresa: EmpresaPublica,
+  ): Promise<RespuestaInicioSesion> {
+    return this.servicio.registrarCliente(solicitud, empresa.id);
   }
 
   @Get('perfil')

@@ -7,7 +7,7 @@ import type { EstadoFactura, MedioPago } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const SQL_MIGRACION = readFileSync(
@@ -195,13 +195,15 @@ describe('Migración del efectivo sin cuadre (e2e)', function () {
     prisma = clientePropietario();
     idDueno = (
       await prisma.usuario.findUniqueOrThrow({
-        where: { telefono: process.env.SEMILLA_DUENO_TELEFONO as string },
+        where: usuarioDeEmpresaInicial(process.env.SEMILLA_DUENO_TELEFONO as string),
       })
     ).id;
-    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-      .id;
-    idDistribuidor = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000003' } }))
-      .id;
+    idEncargada = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
+    idDistribuidor = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000003') })
+    ).id;
     idCliente = (await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000101' } })).id;
     idVariante = (await prisma.variante.findFirstOrThrow({ orderBy: { id: 'asc' } })).id;
   });

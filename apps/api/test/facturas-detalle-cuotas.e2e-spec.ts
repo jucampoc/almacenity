@@ -14,7 +14,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
@@ -100,8 +100,9 @@ describe('Detalle de factura con estado de cuotas (e2e)', function () {
     prisma = clientePropietario();
     tokenEncargada = await entrar('3000000001');
     tokenCliente = await entrar('3000000004');
-    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-      .id;
+    idEncargada = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
     const escoba = await prisma.variante.findFirstOrThrow({
       where: { producto: { codigo: 'P-001' } },
       orderBy: { id: 'asc' },

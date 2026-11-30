@@ -12,7 +12,7 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { ProveedorPush } from './../src/comun/push/proveedor-push';
 import { EventosPedidos } from './../src/comun/tiempo-real/eventos-pedidos';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA_EVENTOS = '/api/tiempo-real/eventos';
@@ -198,7 +198,7 @@ describe('Canal en tiempo real de pedidos (e2e)', function () {
       tokens[quien] = await entrar(telefono);
     }
     const usuarioCliente = await prisma.usuario.findUniqueOrThrow({
-      where: { telefono: telefonos.cliente },
+      where: usuarioDeEmpresaInicial(telefonos.cliente),
     });
     idCliente = (await prisma.cliente.findFirstOrThrow({ where: { usuarioId: usuarioCliente.id } }))
       .id;

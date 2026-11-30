@@ -187,7 +187,7 @@ async function sembrarUsuarios(
   for (let indice = 0; indice < usuarios.length; indice++) {
     const datos = usuarios[indice];
     const usuario = await tx.usuario.upsert({
-      where: { telefono: datos.telefono },
+      where: { empresaId_telefono: { empresaId: EMPRESA_INICIAL_ID, telefono: datos.telefono } },
       update: {},
       create: {
         nombre: datos.nombre,

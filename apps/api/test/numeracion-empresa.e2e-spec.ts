@@ -13,6 +13,7 @@ import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import {
+  HOST_EMPRESA_B,
   CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
@@ -25,7 +26,7 @@ import {
   probarInsercion,
 } from './aislamiento/sql-revertido';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario, poolPropietario } from './propietario';
+import { clientePropietario, poolPropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PREFIJO = 'NUMEMP-';
@@ -72,9 +73,9 @@ describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
     facturas: { id: number; numero: number }[];
   };
 
-  async function entrar(telefono: string, contrasena: string): Promise<string> {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
+  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+    const peticion = request(app.getHttpServer()).post('/api/seguridad/iniciar-sesion');
+    const respuesta = await (host ? peticion.set('Host', host) : peticion)
       .send({ telefono, contrasena })
       .expect(200);
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
@@ -216,9 +217,11 @@ describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
     };
     semilla = await sembrarEmpresaB(prisma);
 
-    encargadaA = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } })).id;
+    encargadaA = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
     const usuarioClienteA = await prisma.usuario.findUniqueOrThrow({
-      where: { telefono: '3000000004' },
+      where: usuarioDeEmpresaInicial('3000000004'),
     });
     clienteA = (await prisma.cliente.findFirstOrThrow({ where: { usuarioId: usuarioClienteA.id } }))
       .id;
@@ -250,8 +253,16 @@ describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
       cliente: await entrar('3000000004', CONTRASENA_A),
     };
     sesionesB = {
-      encargada: await entrar(semilla.usuarios.encargada.telefono, CONTRASENA_EMPRESA_B),
-      cliente: await entrar(semilla.usuarios.cliente.telefono, CONTRASENA_EMPRESA_B),
+      encargada: await entrar(
+        semilla.usuarios.encargada.telefono,
+        CONTRASENA_EMPRESA_B,
+        HOST_EMPRESA_B,
+      ),
+      cliente: await entrar(
+        semilla.usuarios.cliente.telefono,
+        CONTRASENA_EMPRESA_B,
+        HOST_EMPRESA_B,
+      ),
     };
   });
 
@@ -265,7 +276,7 @@ describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
     it('el mismo número de pedido y de factura puede existir en dos empresas, pero no repetirse dentro de una', async function () {
       await enTransaccionSqlRevertida(async function (cliente) {
         const usuarioA = (
-          await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } })
+          await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
         ).id;
         const cadenaA = await crearCadena(cliente, EMPRESA_INICIAL_ID, usuarioA, 'NumA');
         const cadenaB = await crearCadena(

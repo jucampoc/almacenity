@@ -189,6 +189,10 @@ export async function quitarAjustesDePrueba(args: { where: FiltroAjustesPrueba }
   }
 }
 
+export function usuarioDeEmpresaInicial(telefono: string): Prisma.UsuarioWhereUniqueInput {
+  return { empresaId_telefono: { empresaId: EMPRESA_INICIAL_ID, telefono } };
+}
+
 export function clientePropietario(): PrismaClient {
   return crearCliente();
 }

@@ -7,7 +7,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AppModule } from './../src/app.module';
 import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 
 const TABLAS_NEGOCIO = [
@@ -137,8 +137,12 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
   }
 
   async function sembrarTablasSinDatos(tx: Transaccion) {
-    const encargada = await tx.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } });
-    const repartidor = await tx.usuario.findUniqueOrThrow({ where: { telefono: '3000000003' } });
+    const encargada = await tx.usuario.findUniqueOrThrow({
+      where: usuarioDeEmpresaInicial('3000000001'),
+    });
+    const repartidor = await tx.usuario.findUniqueOrThrow({
+      where: usuarioDeEmpresaInicial('3000000003'),
+    });
     const cliente = await tx.cliente.findFirstOrThrow({ orderBy: { id: 'asc' } });
     const variante = await tx.variante.findFirstOrThrow({ orderBy: { id: 'asc' } });
     const ahora = new Date();

@@ -12,13 +12,19 @@ import { MENSAJE_CLAVE_PAGO_REUTILIZADA } from './../src/finanzas/finanzas.servi
 import { MENSAJE_CLAVE_AJENA } from './../src/ventas/ventas.service';
 import { numeroFacturaNueva, numeroPedidoNuevo } from './numeracion-prueba';
 import {
+  HOST_EMPRESA_B,
   CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
+import {
+  asignacionDeRol,
+  clientePropietario,
+  poolPropietario,
+  usuarioDeEmpresaInicial,
+} from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -56,9 +62,9 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
   let tokenDesarrolladorB: string;
   let secuencia = 200;
 
-  async function entrar(telefono: string, contrasena: string): Promise<string> {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
+  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+    const peticion = request(app.getHttpServer()).post('/api/seguridad/iniciar-sesion');
+    const respuesta = await (host ? peticion.set('Host', host) : peticion)
       .send({ telefono, contrasena })
       .expect(200);
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
@@ -136,7 +142,11 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
     semilla = await sembrarEmpresaB(prisma);
     tokenDuenoA = await entrar(TELEFONO_DUENO_A, CONTRASENA_A);
     const desarrolladorB = await crearUsuarioB('desarrollador');
-    tokenDesarrolladorB = await entrar(desarrolladorB.telefono, CONTRASENA_EMPRESA_B);
+    tokenDesarrolladorB = await entrar(
+      desarrolladorB.telefono,
+      CONTRASENA_EMPRESA_B,
+      HOST_EMPRESA_B,
+    );
   });
 
   afterAll(async function () {
@@ -216,7 +226,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
       await conBloqueoTomado('usuarios.duenos_activos', EMPRESA_INICIAL_ID, async function () {
         const respuestaB = await conLimite(
           actualizarUsuario(
-            await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B),
+            await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B, HOST_EMPRESA_B),
             usuarioB.id,
             { rolId: distribuidorB },
           ),
@@ -261,7 +271,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
     it('la clave de un pedido de A reutilizada por B responde 409 sin datos de A ni pedido nuevo en B', async function () {
       const clave = randomUUID();
       const encargadaA = await prisma.usuario.findUniqueOrThrow({
-        where: { telefono: '3000000001' },
+        where: usuarioDeEmpresaInicial('3000000001'),
       });
       const clienteA = await prisma.cliente.findFirstOrThrow({
         where: { empresaId: EMPRESA_INICIAL_ID, activo: true },
@@ -280,6 +290,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
         const tokenEncargadaB = await entrar(
           semilla.usuarios.encargada.telefono,
           CONTRASENA_EMPRESA_B,
+          HOST_EMPRESA_B,
         );
         const pedidosB = await prisma.pedido.count({ where: { empresaId: semilla.empresaId } });
 
@@ -320,7 +331,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
 
     it('siguen siendo globales: los reintentos simultáneos se serializan y la misma clave desde B se rechaza sin datos de A', async function () {
       const distribuidorA = await prisma.usuario.findUniqueOrThrow({
-        where: { telefono: '3000000003' },
+        where: usuarioDeEmpresaInicial('3000000003'),
       });
       const clienteA = await prisma.cliente.findFirstOrThrow({
         where: { empresaId: EMPRESA_INICIAL_ID, activo: true },
@@ -351,6 +362,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
       const tokenDistribuidorB = await entrar(
         semilla.usuarios.distribuidor.telefono,
         CONTRASENA_EMPRESA_B,
+        HOST_EMPRESA_B,
       );
       const cuerpo = { monto: 1000, medio: 'efectivo', claveIdempotencia: randomUUID() };
       const registrar = function (token: string, numero: number) {

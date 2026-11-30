@@ -14,7 +14,7 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const NOMBRE_CLIENTE_MOTIVO = 'Cliente Motivo Visible e2e';
@@ -128,8 +128,9 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
           .expect(200)
       ).body as RespuestaInicioSesion
     ).tokenAcceso;
-    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-      .id;
+    idEncargada = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
     idCliente = (await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000101' } })).id;
     idVariante = (await prisma.variante.findFirstOrThrow({ orderBy: { id: 'asc' } })).id;
   });

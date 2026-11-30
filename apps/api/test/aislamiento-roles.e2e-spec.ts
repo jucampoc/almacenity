@@ -9,6 +9,7 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { INVENTARIO_RUTAS } from './aislamiento/inventario-rutas';
 import {
+  HOST_EMPRESA_B,
   CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
@@ -63,9 +64,9 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
     return respuesta;
   }
 
-  async function entrar(telefono: string, contrasena: string): Promise<string> {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
+  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+    const peticion = request(app.getHttpServer()).post('/api/seguridad/iniciar-sesion');
+    const respuesta = await (host ? peticion.set('Host', host) : peticion)
       .send({ telefono, contrasena })
       .expect(200);
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
@@ -85,7 +86,11 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
       process.env.SEMILLA_DUENO_TELEFONO as string,
       process.env.SEMILLA_DUENO_CONTRASENA as string,
     );
-    tokenDuenoB = await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B);
+    tokenDuenoB = await entrar(
+      semilla.usuarios.dueno.telefono,
+      CONTRASENA_EMPRESA_B,
+      HOST_EMPRESA_B,
+    );
     const creado = await request(app.getHttpServer())
       .post('/api/seguridad/roles')
       .set('Authorization', `Bearer ${tokenDuenoB}`)

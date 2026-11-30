@@ -14,7 +14,11 @@ import {
   revertirContraccionRoles,
 } from './aislamiento/estado-anterior-roles';
 import { enTransaccionSqlRevertida, insertar, intentar } from './aislamiento/sql-revertido';
-import { borrarHistorialPermisosDePrueba, clientePropietario } from './propietario';
+import {
+  borrarHistorialPermisosDePrueba,
+  clientePropietario,
+  usuarioDeEmpresaInicial,
+} from './propietario';
 
 const PREFIJO_TELEFONO = '3990058';
 const HISTORIAL = 'usuario_permisos_historial';
@@ -87,7 +91,9 @@ describe('Migración de contracción de los roles por empresa (e2e)', function (
 
   beforeAll(async function () {
     const prisma = clientePropietario();
-    idAutor = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } })).id;
+    idAutor = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
     await prisma.usuarioPermisoHistorial.create({
       data: {
         usuarioId: idAutor,

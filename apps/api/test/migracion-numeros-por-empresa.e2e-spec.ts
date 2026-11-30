@@ -8,7 +8,7 @@ import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { crearCadena, enTransaccionSqlRevertida } from './aislamiento/sql-revertido';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const ESTADO_ANTERIOR = [
   'DROP INDEX "pedidos_empresa_id_numero_key"',
@@ -58,7 +58,9 @@ describe('Migración de números de pedido y factura por empresa (e2e)', functio
     app = modulo.createNestApplication<NestExpressApplication>();
     await app.init();
     prisma = clientePropietario();
-    usuarioA = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } })).id;
+    usuarioA = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
   });
 
   afterAll(async function () {

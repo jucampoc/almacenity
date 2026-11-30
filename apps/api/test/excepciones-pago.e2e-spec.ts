@@ -28,6 +28,7 @@ import {
   asignacionDeRol,
   clientePropietario,
   quitarAjustesDePrueba,
+  usuarioDeEmpresaInicial,
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
@@ -75,7 +76,9 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
   }
 
   async function cuentaSemilla(telefono: string): Promise<Cuenta> {
-    const usuario = await prisma.usuario.findUniqueOrThrow({ where: { telefono } });
+    const usuario = await prisma.usuario.findUniqueOrThrow({
+      where: usuarioDeEmpresaInicial(telefono),
+    });
     return { id: usuario.id, token: await entrar(telefono) };
   }
 

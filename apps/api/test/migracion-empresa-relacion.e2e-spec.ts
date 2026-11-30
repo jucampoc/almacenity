@@ -18,11 +18,7 @@ const TABLAS_FASE_2B = [
   'usuario_permisos_historial',
   'suscripciones_push',
 ];
-const UNICOS_GLOBALES = [
-  'usuarios_telefono_key',
-  'usuarios_correo_key',
-  'suscripciones_push_endpoint_key',
-];
+const UNICOS_GLOBALES = ['suscripciones_push_endpoint_key'];
 const LLAVES_DE_AUTOR = [{ tabla: 'usuario_permisos_historial', columna: 'realizado_por' }];
 
 function sqlMigracion(): string {
@@ -198,7 +194,7 @@ describe('Migración de empresa_id en tablas de relación (e2e)', function () {
     expect(indices).toHaveLength(TABLAS_RELACION.length);
   });
 
-  it('conserva globales el teléfono, el correo y el endpoint, y simples las llaves de autor de permisos', async function () {
+  it('conserva global el endpoint (teléfono y correo pasan a ser por empresa en la fase 6b), y simples las llaves de autor de permisos', async function () {
     const unicos = await prisma.$queryRawUnsafe<{ indice: string; definicion: string }[]>(
       `SELECT "indexname" AS "indice", "indexdef" AS "definicion" FROM pg_indexes
        WHERE "schemaname" = 'public' AND "indexname" = ANY ($1::text[])`,

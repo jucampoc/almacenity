@@ -66,14 +66,14 @@ describe('SeguridadModule', function () {
 describe('SeguridadService.iniciarSesion', function () {
   let servicio: SeguridadService;
   const repositorioSimulado = {
-    buscarUsuarioPorTelefonoSinEmpresa: jest.fn(),
+    buscarUsuarioPorTelefonoEnEmpresaPublica: jest.fn(),
     buscarUsuarioPorId: jest.fn(),
     buscarUsuarioVigente: jest.fn(),
   };
   const jwtSimulado = { signAsync: jest.fn() };
 
   beforeEach(async function () {
-    repositorioSimulado.buscarUsuarioPorTelefonoSinEmpresa.mockReset();
+    repositorioSimulado.buscarUsuarioPorTelefonoEnEmpresaPublica.mockReset();
     repositorioSimulado.buscarUsuarioPorId.mockReset();
     repositorioSimulado.buscarUsuarioVigente.mockReset();
     jwtSimulado.signAsync.mockReset();
@@ -89,12 +89,14 @@ describe('SeguridadService.iniciarSesion', function () {
   });
 
   it('devuelve token y usuario sin contrasenaHash cuando las credenciales son correctas', async function () {
-    repositorioSimulado.buscarUsuarioPorTelefonoSinEmpresa.mockResolvedValue(crearUsuario(true));
+    repositorioSimulado.buscarUsuarioPorTelefonoEnEmpresaPublica.mockResolvedValue(
+      crearUsuario(true),
+    );
 
-    const respuesta = await servicio.iniciarSesion({
-      telefono: '3000000001',
-      contrasena: CONTRASENA,
-    });
+    const respuesta = await servicio.iniciarSesion(
+      { telefono: '3000000001', contrasena: CONTRASENA },
+      1,
+    );
 
     expect(respuesta).toEqual({
       tokenAcceso: 'cabecera.carga.firma',
@@ -107,28 +109,32 @@ describe('SeguridadService.iniciarSesion', function () {
   });
 
   it('rechaza un usuario inexistente', async function () {
-    repositorioSimulado.buscarUsuarioPorTelefonoSinEmpresa.mockResolvedValue(null);
+    repositorioSimulado.buscarUsuarioPorTelefonoEnEmpresaPublica.mockResolvedValue(null);
 
     await expect(
-      servicio.iniciarSesion({ telefono: '3999999999', contrasena: CONTRASENA }),
+      servicio.iniciarSesion({ telefono: '3999999999', contrasena: CONTRASENA }, 1),
     ).rejects.toThrow(new UnauthorizedException('Credenciales inválidas'));
     expect(jwtSimulado.signAsync).not.toHaveBeenCalled();
   });
 
   it('rechaza un usuario inactivo', async function () {
-    repositorioSimulado.buscarUsuarioPorTelefonoSinEmpresa.mockResolvedValue(crearUsuario(false));
+    repositorioSimulado.buscarUsuarioPorTelefonoEnEmpresaPublica.mockResolvedValue(
+      crearUsuario(false),
+    );
 
     await expect(
-      servicio.iniciarSesion({ telefono: '3000000001', contrasena: CONTRASENA }),
+      servicio.iniciarSesion({ telefono: '3000000001', contrasena: CONTRASENA }, 1),
     ).rejects.toThrow(new UnauthorizedException('Credenciales inválidas'));
     expect(jwtSimulado.signAsync).not.toHaveBeenCalled();
   });
 
   it('rechaza una contraseña incorrecta', async function () {
-    repositorioSimulado.buscarUsuarioPorTelefonoSinEmpresa.mockResolvedValue(crearUsuario(true));
+    repositorioSimulado.buscarUsuarioPorTelefonoEnEmpresaPublica.mockResolvedValue(
+      crearUsuario(true),
+    );
 
     await expect(
-      servicio.iniciarSesion({ telefono: '3000000001', contrasena: 'otra-clave' }),
+      servicio.iniciarSesion({ telefono: '3000000001', contrasena: 'otra-clave' }, 1),
     ).rejects.toThrow(new UnauthorizedException('Credenciales inválidas'));
     expect(jwtSimulado.signAsync).not.toHaveBeenCalled();
   });

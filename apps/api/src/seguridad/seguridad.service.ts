@@ -47,7 +47,6 @@ export const MENSAJE_SOLO_DESARROLLADOR =
   'Solo un desarrollador puede crear o modificar usuarios desarrolladores';
 export const MENSAJE_ULTIMO_DESARROLLADOR = 'Debe quedar al menos un desarrollador activo';
 
-const MOTIVO_REGISTRO_PUBLICO = 'ruta-publica-hasta-fase-13';
 const MENSAJE_SIN_ROL_CLIENTE = 'La empresa no tiene el rol Cliente';
 
 type CargaRecibida = Omit<CargaToken, 'empresaId'> & { empresaId?: unknown };
@@ -209,9 +208,12 @@ export class SeguridadService {
     private readonly jwt: JwtService,
   ) {}
 
-  async iniciarSesion(solicitud: SolicitudInicioSesion): Promise<RespuestaInicioSesion> {
-    const usuario = await this.repositorio.buscarUsuarioPorTelefonoSinEmpresa(
-      'inicio-de-sesion',
+  async iniciarSesion(
+    solicitud: SolicitudInicioSesion,
+    empresaId: number,
+  ): Promise<RespuestaInicioSesion> {
+    const usuario = await this.repositorio.buscarUsuarioPorTelefonoEnEmpresaPublica(
+      empresaId,
       solicitud.telefono,
     );
     const contrasenaValida = await compare(
@@ -224,31 +226,31 @@ export class SeguridadService {
     return this.emitirSesion(usuario);
   }
 
-  async registrarCliente(solicitud: SolicitudRegistroCliente): Promise<RespuestaInicioSesion> {
+  async registrarCliente(
+    solicitud: SolicitudRegistroCliente,
+    empresaId: number,
+  ): Promise<RespuestaInicioSesion> {
     const correo = solicitud.correo ? normalizarCorreo(solicitud.correo) : null;
     if (
-      await this.repositorio.buscarUsuarioPorTelefonoSinEmpresa(
-        MOTIVO_REGISTRO_PUBLICO,
-        solicitud.telefono,
-      )
+      await this.repositorio.buscarUsuarioPorTelefonoEnEmpresaPublica(empresaId, solicitud.telefono)
     ) {
       throw new ConflictException(MENSAJE_TELEFONO_CON_CUENTA);
     }
     if (
       correo &&
-      (await this.repositorio.buscarUsuarioPorCorreoSinEmpresa(MOTIVO_REGISTRO_PUBLICO, correo))
+      (await this.repositorio.buscarUsuarioPorCorreoEnEmpresaPublica(empresaId, correo))
     ) {
       throw new ConflictException(MENSAJE_CORREO_REPETIDO);
     }
     const contrasenaHash = await hash(solicitud.contrasena, COSTO_HASH);
     const repositorio = this.repositorio;
     const usuario = await convertirConflicto(
-      repositorio.enTransaccionDeRegistroPublico(async function (tx) {
-        const rolCliente = await repositorio.buscarRolCliente(tx, EMPRESA_INICIAL_ID);
+      repositorio.enTransaccionDeRegistroPublico(empresaId, async function (tx) {
+        const rolCliente = await repositorio.buscarRolCliente(tx, empresaId);
         if (!rolCliente) {
           throw new Error(MENSAJE_SIN_ROL_CLIENTE);
         }
-        const creado = await repositorio.crearUsuarioEnTransaccion(tx, {
+        const creado = await repositorio.crearUsuarioEnTransaccion(tx, empresaId, {
           nombre: solicitud.nombre,
           telefono: solicitud.telefono,
           correo,
@@ -258,12 +260,13 @@ export class SeguridadService {
         });
         const existente = await repositorio.bloquearClienteSinUsuario(
           tx,
+          empresaId,
           digitosDe(solicitud.telefono),
         );
         if (existente) {
-          await repositorio.enlazarCliente(tx, existente.id, creado.id);
+          await repositorio.enlazarCliente(tx, empresaId, existente.id, creado.id);
         } else {
-          await repositorio.crearCliente(tx, {
+          await repositorio.crearCliente(tx, empresaId, {
             usuarioId: creado.id,
             nombre: solicitud.nombre,
             telefono: solicitud.telefono,

@@ -14,7 +14,12 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { cargarExcepcionesHistoricas, limpiarExcepciones } from './excepciones-prueba';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { asignacionDeRol, clientePropietario, quitarAjustesDePrueba } from './propietario';
+import {
+  asignacionDeRol,
+  clientePropietario,
+  quitarAjustesDePrueba,
+  usuarioDeEmpresaInicial,
+} from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -142,8 +147,9 @@ describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', func
     await limpiar();
     tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
     tokenEncargada = await entrar('3000000001');
-    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-      .id;
+    idEncargada = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
   });
 
   beforeEach(async function () {

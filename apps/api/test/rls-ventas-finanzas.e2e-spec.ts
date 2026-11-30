@@ -13,7 +13,7 @@ import {
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import { type Cadena, crearCadena, insertar } from './aislamiento/sql-revertido';
-import { clientePropietario, poolPropietario } from './propietario';
+import { clientePropietario, poolPropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const VIOLA_POLITICA = '42501';
 const VIOLA_CHEQUEO = '23514';
@@ -250,7 +250,7 @@ describe('Row Level Security en las tablas de ventas y finanzas (e2e)', function
     const prisma = clientePropietario();
     semilla = await sembrarEmpresaB(prisma);
     const encargadaA = await prisma.usuario.findUniqueOrThrow({
-      where: { telefono: '3000000001' },
+      where: usuarioDeEmpresaInicial('3000000001'),
     });
     a = await crearFixture(EMPRESA_INICIAL_ID, encargadaA.id, `RLS-A-${randomUUID().slice(0, 8)}`);
     b = await crearFixture(semilla.empresaId, semilla.usuarios.encargada.id, 'RLS-B');

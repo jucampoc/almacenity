@@ -20,6 +20,7 @@ import {
   asignacionDeRol,
   clientePropietario,
   quitarAjustesDePrueba,
+  usuarioDeEmpresaInicial,
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
@@ -151,8 +152,9 @@ describe('Empaque por línea (e2e)', function () {
     tokens.empacador = await entrar('3000000002');
     tokens.distribuidor = await entrar('3000000003');
     tokens.cliente = await entrar('3000000004');
-    idEmpacador = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000002' } }))
-      .id;
+    idEmpacador = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000002') })
+    ).id;
     escoba = await lineaDe('P-001', 1);
     toalla = await lineaDe('P-007', 2);
     respaldos = await prisma.variante.findMany({

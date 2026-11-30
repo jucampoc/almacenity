@@ -22,6 +22,7 @@ import {
   asignacionDeRol,
   clientePropietario,
   quitarAjustesDePrueba,
+  usuarioDeEmpresaInicial,
 } from './propietario';
 import { PrismaService } from './../src/prisma/prisma.service';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
@@ -158,8 +159,9 @@ describe('Pedidos por empacar (e2e)', function () {
     tokenEmpacador = await entrar('3000000002');
     tokenDistribuidor = await entrar('3000000003');
     tokenCliente = await entrar('3000000004');
-    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-      .id;
+    idEncargada = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
     escoba = await lineaDe('P-001', 1);
     toalla = await lineaDe('P-007', 2);
     const productoEscoba = await prisma.producto.findUniqueOrThrow({
@@ -518,7 +520,7 @@ describe('Pedidos por empacar (e2e)', function () {
 
     it('pasa de facturado a empacado con empacador y fecha, y sale de la lista', async function () {
       const idEmpacador = (
-        await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000002' } })
+        await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000002') })
       ).id;
       const pedido = await crearListo();
       const antes = Date.now();

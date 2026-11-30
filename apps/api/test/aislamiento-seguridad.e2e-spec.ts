@@ -10,7 +10,9 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { INVENTARIO_RUTAS } from './aislamiento/inventario-rutas';
 import {
+  HOST_EMPRESA_B,
   CONTRASENA_EMPRESA_B,
+  PREFIJO_TELEFONO_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
@@ -84,9 +86,9 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
     expect(await huellaB()).toEqual(antes);
   }
 
-  async function entrar(telefono: string, contrasena: string): Promise<string> {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
+  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+    const peticion = request(app.getHttpServer()).post('/api/seguridad/iniciar-sesion');
+    const respuesta = await (host ? peticion.set('Host', host) : peticion)
       .send({ telefono, contrasena })
       .expect(200);
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
@@ -105,7 +107,12 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
   }
 
   async function limpiarUsuariosA(): Promise<void> {
-    const usuario = { telefono: { startsWith: PREFIJO_TELEFONO } };
+    const usuario = {
+      OR: [
+        { telefono: { startsWith: PREFIJO_TELEFONO } },
+        { empresaId: EMPRESA_INICIAL_ID, telefono: { startsWith: PREFIJO_TELEFONO_B } },
+      ],
+    };
     await borrarHistorialPermisosDePrueba({ OR: [{ usuario }, { realizadoPor: usuario }] });
     await quitarAjustesDePrueba({ where: { usuario } });
     await prisma.cliente.deleteMany({ where: { usuario } });
@@ -150,7 +157,11 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
       process.env.SEMILLA_DUENO_CONTRASENA as string,
     );
     tokenDesarrollador = await entrar(`${PREFIJO_TELEFONO}001`, CONTRASENA_PRUEBA);
-    tokenEncargadaB = await entrar(semilla.usuarios.encargada.telefono, CONTRASENA_EMPRESA_B);
+    tokenEncargadaB = await entrar(
+      semilla.usuarios.encargada.telefono,
+      CONTRASENA_EMPRESA_B,
+      HOST_EMPRESA_B,
+    );
   });
 
   afterAll(async function () {
@@ -184,7 +195,11 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
     });
 
     it('el listado de B solo incluye usuarios de B', async function () {
-      const tokenDuenoB = await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B);
+      const tokenDuenoB = await entrar(
+        semilla.usuarios.dueno.telefono,
+        CONTRASENA_EMPRESA_B,
+        HOST_EMPRESA_B,
+      );
       {
         const respuesta = await como(tokenDuenoB, 'get', '/usuarios', '/usuarios').expect(200);
         const filas = await prisma.usuario.findMany({
@@ -235,7 +250,7 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
           '/usuarios/:id/contrasena',
         ).send({ contrasena: 'nueva-clave-desde-a' }),
       );
-      await entrar(semilla.usuarios.encargada.telefono, CONTRASENA_EMPRESA_B);
+      await entrar(semilla.usuarios.encargada.telefono, CONTRASENA_EMPRESA_B, HOST_EMPRESA_B);
     });
 
     it('POST /usuarios crea el usuario en la empresa de la sesión', async function () {
@@ -271,15 +286,25 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
       expect(await huellaB()).toEqual(antes);
     });
 
-    it('POST /usuarios con el teléfono o el correo de B responde 409 sin datos de B', async function () {
+    it('POST /usuarios con el teléfono y el correo de B crea el usuario en A sin cambiar B', async function () {
       const antes = await huellaB();
+      const rolId = (await asignacionDeRol('empacador')).rolId;
 
+      const creado = await como(tokenDueno, 'post', '/usuarios', '/usuarios')
+        .send({
+          nombre: 'Seguridad e2e con credenciales de B',
+          telefono: semilla.usuarios.encargada.telefono,
+          correo: 'encargada@aislamiento-b.prueba',
+          contrasena: CONTRASENA_PRUEBA,
+          rolId,
+        })
+        .expect(201);
       const telefono = await como(tokenDueno, 'post', '/usuarios', '/usuarios')
         .send({
           nombre: 'Seguridad e2e repetido',
           telefono: semilla.usuarios.encargada.telefono,
           contrasena: CONTRASENA_PRUEBA,
-          rolId: (await asignacionDeRol('empacador')).rolId,
+          rolId,
         })
         .expect(409);
       const correo = await como(tokenDueno, 'post', '/usuarios', '/usuarios')
@@ -288,26 +313,42 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
           telefono: `${PREFIJO_TELEFONO}005`,
           correo: 'encargada@aislamiento-b.prueba',
           contrasena: CONTRASENA_PRUEBA,
-          rolId: (await asignacionDeRol('empacador')).rolId,
+          rolId,
         })
         .expect(409);
 
+      const fila = await prisma.usuario.findUniqueOrThrow({
+        where: { id: (creado.body as UsuarioResumen).id },
+      });
+      expect(fila).toMatchObject({
+        empresaId: EMPRESA_INICIAL_ID,
+        telefono: semilla.usuarios.encargada.telefono,
+        correo: 'encargada@aislamiento-b.prueba',
+      });
       expect((telefono.body as { message: string }).message).toBe(MENSAJE_TELEFONO_REPETIDO);
       expect((correo.body as { message: string }).message).toBe(MENSAJE_CORREO_REPETIDO);
-      expect(telefono.text).not.toContain('Usuario B');
-      expect(correo.text).not.toContain('Usuario B');
+      expect(creado.text).not.toContain('Usuario B');
       expect(await huellaB()).toEqual(antes);
+      await prisma.usuario.delete({ where: { id: fila.id } });
     });
 
-    it('PATCH /usuarios/:id de A con el correo de B responde 409 y no cambia B', async function () {
+    it('PATCH /usuarios/:id de A acepta el correo de B y no cambia B', async function () {
       const antes = await huellaB();
 
-      const respuesta = await como(tokenDueno, 'patch', `/usuarios/${idPruebaA}`, '/usuarios/:id')
-        .send({ correo: 'dueno@aislamiento-b.prueba' })
-        .expect(409);
+      try {
+        await como(tokenDueno, 'patch', `/usuarios/${idPruebaA}`, '/usuarios/:id')
+          .send({ correo: 'dueno@aislamiento-b.prueba' })
+          .expect(200);
 
-      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_CORREO_REPETIDO);
-      expect(await huellaB()).toEqual(antes);
+        const fila = await prisma.usuario.findUniqueOrThrow({ where: { id: idPruebaA } });
+        expect(fila).toMatchObject({
+          empresaId: EMPRESA_INICIAL_ID,
+          correo: 'dueno@aislamiento-b.prueba',
+        });
+        expect(await huellaB()).toEqual(antes);
+      } finally {
+        await prisma.usuario.update({ where: { id: idPruebaA }, data: { correo: null } });
+      }
     });
   });
 
@@ -392,19 +433,28 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
       sinDatosDeB(deA.text);
     });
 
-    it('PATCH /perfil con el teléfono o el correo de B responde 409 sin cambiar B', async function () {
+    it('PATCH /perfil acepta el teléfono y el correo de B sin cambiar B', async function () {
       const antes = await huellaB();
+      const original = await prisma.usuario.findUniqueOrThrow({ where: { id: idDesarrollador } });
 
-      const telefono = await como(tokenDesarrollador, 'patch', '/perfil', '/perfil')
-        .send({ telefono: semilla.usuarios.dueno.telefono })
-        .expect(409);
-      const correo = await como(tokenDesarrollador, 'patch', '/perfil', '/perfil')
-        .send({ correo: 'dueno@aislamiento-b.prueba' })
-        .expect(409);
+      try {
+        await como(tokenDesarrollador, 'patch', '/perfil', '/perfil')
+          .send({ telefono: semilla.usuarios.dueno.telefono, correo: 'dueno@aislamiento-b.prueba' })
+          .expect(200);
 
-      expect((telefono.body as { message: string }).message).toBe(MENSAJE_TELEFONO_REPETIDO);
-      expect((correo.body as { message: string }).message).toBe(MENSAJE_CORREO_REPETIDO);
-      expect(await huellaB()).toEqual(antes);
+        const fila = await prisma.usuario.findUniqueOrThrow({ where: { id: idDesarrollador } });
+        expect(fila).toMatchObject({
+          empresaId: EMPRESA_INICIAL_ID,
+          telefono: semilla.usuarios.dueno.telefono,
+          correo: 'dueno@aislamiento-b.prueba',
+        });
+        expect(await huellaB()).toEqual(antes);
+      } finally {
+        await prisma.usuario.update({
+          where: { id: idDesarrollador },
+          data: { telefono: original.telefono, correo: original.correo },
+        });
+      }
     });
 
     it('PUT /perfil/contrasena cambia solo la contraseña del usuario de la sesión', async function () {
@@ -416,7 +466,7 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
 
       const despues = await huellaB();
       expect(despues.usuarios).not.toBe(antes.usuarios);
-      await entrar(semilla.usuarios.encargada.telefono, 'clave-b-renovada');
+      await entrar(semilla.usuarios.encargada.telefono, 'clave-b-renovada', HOST_EMPRESA_B);
       await entrar(`${PREFIJO_TELEFONO}001`, CONTRASENA_PRUEBA);
     });
   });

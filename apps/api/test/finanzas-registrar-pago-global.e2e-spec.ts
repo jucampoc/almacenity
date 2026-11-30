@@ -24,6 +24,7 @@ import {
   asignacionDeRol,
   clientePropietario,
   quitarAjustesDePrueba,
+  usuarioDeEmpresaInicial,
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
@@ -70,7 +71,9 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
   }
 
   async function cuentaSemilla(telefono: string): Promise<Cuenta> {
-    const usuario = await prisma.usuario.findUniqueOrThrow({ where: { telefono } });
+    const usuario = await prisma.usuario.findUniqueOrThrow({
+      where: usuarioDeEmpresaInicial(telefono),
+    });
     return { id: usuario.id, token: await entrar(telefono) };
   }
 

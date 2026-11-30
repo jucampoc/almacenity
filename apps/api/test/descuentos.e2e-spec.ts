@@ -15,7 +15,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { clavesConCosto } from './detector-claves';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PREFIJO = 'E2E-DESC-';
@@ -120,7 +120,7 @@ describe('Descuentos porcentuales (e2e)', function () {
     tokenCliente = await entrar('3000000004');
     categoriaId = (await prisma.categoria.findFirstOrThrow({ orderBy: { id: 'asc' } })).id;
     const usuarioCliente = await prisma.usuario.findUniqueOrThrow({
-      where: { telefono: '3000000004' },
+      where: usuarioDeEmpresaInicial('3000000004'),
     });
     clienteId = (await prisma.cliente.findFirstOrThrow({ where: { usuarioId: usuarioCliente.id } }))
       .id;
@@ -268,7 +268,9 @@ describe('Descuentos porcentuales (e2e)', function () {
 
     it('aplica el descuento al precio programado cuando entra en vigor', async function () {
       const producto = await crearProducto({ descuentoPorcentaje: 10 });
-      const usuario = await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } });
+      const usuario = await prisma.usuario.findUniqueOrThrow({
+        where: usuarioDeEmpresaInicial('3000000001'),
+      });
       const programado = await prisma.precio.create({
         data: {
           productoId: producto.id,

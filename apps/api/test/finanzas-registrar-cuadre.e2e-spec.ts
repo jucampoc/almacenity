@@ -9,7 +9,12 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { asignacionDeRol, clientePropietario, quitarAjustesDePrueba } from './propietario';
+import {
+  asignacionDeRol,
+  clientePropietario,
+  quitarAjustesDePrueba,
+  usuarioDeEmpresaInicial,
+} from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -144,11 +149,12 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
     tokenCliente = await entrar('3000000004');
     idDueno = (
       await prisma.usuario.findUniqueOrThrow({
-        where: { telefono: process.env.SEMILLA_DUENO_TELEFONO as string },
+        where: usuarioDeEmpresaInicial(process.env.SEMILLA_DUENO_TELEFONO as string),
       })
     ).id;
-    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-      .id;
+    idEncargada = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
     idCliente = (await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000101' } })).id;
   });
 

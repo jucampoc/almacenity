@@ -15,13 +15,14 @@ import { MENSAJE_ENLACE_ARCHIVO_INVALIDO } from './../src/comun/almacenamiento/s
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { copiarArchivosEmpresa, type ResultadoCopia } from './../prisma/copia-archivos-empresa';
 import {
+  HOST_EMPRESA_B,
   CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import { numeroPedidoNuevo } from './numeracion-prueba';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const RUTA_ARCHIVOS = '/api/archivos/';
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -59,9 +60,9 @@ describe('Archivos por empresa (e2e)', function () {
     return request(app.getHttpServer());
   }
 
-  async function entrar(telefono: string, contrasena: string): Promise<string> {
-    const respuesta = await servidor()
-      .post('/api/seguridad/iniciar-sesion')
+  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+    const peticion = servidor().post('/api/seguridad/iniciar-sesion');
+    const respuesta = await (host ? peticion.set('Host', host) : peticion)
       .send({ telefono, contrasena })
       .expect(200);
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
@@ -99,7 +100,9 @@ describe('Archivos por empresa (e2e)', function () {
   }
 
   async function crearDevolucionA(): Promise<number> {
-    const encargada = await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } });
+    const encargada = await prisma.usuario.findUniqueOrThrow({
+      where: usuarioDeEmpresaInicial('3000000001'),
+    });
     const cliente = await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000101' } });
     const pedido = await prisma.pedido.create({
       data: {
@@ -152,7 +155,11 @@ describe('Archivos por empresa (e2e)', function () {
     await limpiarEmpresaB(prisma);
     semilla = await sembrarEmpresaB(prisma);
     tokenA = await entrar('3000000001', CONTRASENA_SEMILLA);
-    tokenB = await entrar(semilla.usuarios.encargada.telefono, CONTRASENA_EMPRESA_B);
+    tokenB = await entrar(
+      semilla.usuarios.encargada.telefono,
+      CONTRASENA_EMPRESA_B,
+      HOST_EMPRESA_B,
+    );
     const variante = await prisma.variante.findFirstOrThrow({
       where: { producto: { codigo: 'P-001' } },
       orderBy: { id: 'asc' },

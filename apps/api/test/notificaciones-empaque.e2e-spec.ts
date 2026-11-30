@@ -18,6 +18,7 @@ import {
   asignacionDeRol,
   clientePropietario,
   quitarAjustesDePrueba,
+  usuarioDeEmpresaInicial,
 } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -153,7 +154,9 @@ describe('Notificaciones push de pedidos listos para empacar (e2e)', function ()
     };
     for (const [quien, telefono] of Object.entries(telefonos)) {
       tokens[quien] = await entrar(telefono);
-      ids[quien] = (await prisma.usuario.findUniqueOrThrow({ where: { telefono } })).id;
+      ids[quien] = (
+        await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial(telefono) })
+      ).id;
     }
     ids.desarrollador = await crearUsuario('01', 'desarrollador');
     ids.empacadorSinPermiso = await crearUsuario('02', 'empacador');
@@ -177,7 +180,7 @@ describe('Notificaciones push de pedidos listos para empacar (e2e)', function ()
       ],
     });
     const usuarioCliente = await prisma.usuario.findUniqueOrThrow({
-      where: { telefono: telefonos.cliente },
+      where: usuarioDeEmpresaInicial(telefonos.cliente),
     });
     idCliente = (await prisma.cliente.findFirstOrThrow({ where: { usuarioId: usuarioCliente.id } }))
       .id;

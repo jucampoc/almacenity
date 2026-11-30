@@ -13,13 +13,14 @@ import { MENSAJE_SUSCRIPCION_AJENA } from './../src/comun/push/mensajes-push';
 import { ProveedorPush, type DestinoPush } from './../src/comun/push/proveedor-push';
 import { INVENTARIO_RUTAS } from './aislamiento/inventario-rutas';
 import {
+  HOST_EMPRESA_B,
   CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const ARCHIVO_CASOS = 'aislamiento-notificaciones.e2e-spec.ts';
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -183,9 +184,9 @@ describe('Aislamiento de push, tiempo real y límites entre empresas (e2e)', fun
     }).length;
   }
 
-  async function entrar(telefono: string, contrasena: string): Promise<string> {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
+  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+    const peticion = request(app.getHttpServer()).post('/api/seguridad/iniciar-sesion');
+    const respuesta = await (host ? peticion.set('Host', host) : peticion)
       .send({ telefono, contrasena })
       .expect(200);
     return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
@@ -230,10 +231,10 @@ describe('Aislamiento de push, tiempo real y límites entre empresas (e2e)', fun
     await prisma.variante.update({ where: { id: semilla.varianteId }, data: { stockActual: 100 } });
 
     const encargadaA = await prisma.usuario.findUniqueOrThrow({
-      where: { telefono: '3000000001' },
+      where: usuarioDeEmpresaInicial('3000000001'),
     });
     const usuarioClienteA = await prisma.usuario.findUniqueOrThrow({
-      where: { telefono: '3000000004' },
+      where: usuarioDeEmpresaInicial('3000000004'),
     });
     clienteA = (await prisma.cliente.findFirstOrThrow({ where: { usuarioId: usuarioClienteA.id } }))
       .id;
@@ -262,9 +263,21 @@ describe('Aislamiento de push, tiempo real y límites entre empresas (e2e)', fun
     tokens.duenoA = await entrar(TELEFONO_DUENO_A, CONTRASENA_A);
     tokens.encargadaA = await entrar('3000000001', CONTRASENA_A);
     tokens.clienteA = await entrar('3000000004', CONTRASENA_A);
-    tokens.duenoB = await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B);
-    tokens.encargadaB = await entrar(semilla.usuarios.encargada.telefono, CONTRASENA_EMPRESA_B);
-    tokens.clienteB = await entrar(semilla.usuarios.cliente.telefono, CONTRASENA_EMPRESA_B);
+    tokens.duenoB = await entrar(
+      semilla.usuarios.dueno.telefono,
+      CONTRASENA_EMPRESA_B,
+      HOST_EMPRESA_B,
+    );
+    tokens.encargadaB = await entrar(
+      semilla.usuarios.encargada.telefono,
+      CONTRASENA_EMPRESA_B,
+      HOST_EMPRESA_B,
+    );
+    tokens.clienteB = await entrar(
+      semilla.usuarios.cliente.telefono,
+      CONTRASENA_EMPRESA_B,
+      HOST_EMPRESA_B,
+    );
   });
 
   beforeEach(function () {

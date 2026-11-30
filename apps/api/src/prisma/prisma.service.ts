@@ -18,7 +18,6 @@ export type OpcionesLote = Pick<OpcionesTransaccion, 'isolationLevel'>;
 
 export const MOTIVOS_SIN_EMPRESA = [
   'validacion-de-sesion',
-  'inicio-de-sesion',
   'salud',
   'ruta-publica-hasta-fase-13',
   'resolucion-de-empresa',

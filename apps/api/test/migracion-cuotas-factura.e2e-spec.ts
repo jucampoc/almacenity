@@ -11,7 +11,7 @@ import type { Transaccion } from './../src/inventario/movimientos/movimientos.re
 import { calcularCuotas } from './../src/ventas/facturas/cuotas';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const INICIO = '-- inicio carga de cuotas';
 const FIN = '-- fin carga de cuotas';
@@ -128,10 +128,12 @@ describe('Migración de cuotas de facturas existentes (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     await app.init();
     prisma = clientePropietario();
-    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-      .id;
-    idDistribuidor = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000003' } }))
-      .id;
+    idEncargada = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
+    idDistribuidor = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000003') })
+    ).id;
     idCliente = (await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000101' } })).id;
   });
 

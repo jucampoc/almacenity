@@ -11,7 +11,7 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { MovimientosService } from './../src/inventario/movimientos/movimientos.service';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PREFIJO = 'E2E-SI-';
@@ -73,8 +73,9 @@ describe('Stock inicial al crear productos (e2e)', function () {
     await limpiar();
     tokenEncargada = await entrar('3000000001');
     tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
-    idEncargada = (await prisma.usuario.findUniqueOrThrow({ where: { telefono: '3000000001' } }))
-      .id;
+    idEncargada = (
+      await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
+    ).id;
     categoriaId = (await prisma.categoria.findFirstOrThrow({ orderBy: { id: 'asc' } })).id;
   });
 

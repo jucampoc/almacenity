@@ -179,8 +179,8 @@ model Usuario {
   id             Int          @id @default(autoincrement())
   empresaId      Int          @default(1) @map("empresa_id")
   nombre         String
-  telefono       String       @unique
-  correo         String?      @unique
+  telefono       String
+  correo         String?
   contrasenaHash String       @map("contrasena_hash")
   clase          ClaseUsuario @default(empleado)
   rolId          Int?         @map("rol_id")
@@ -219,6 +219,8 @@ model Usuario {
   empresa                     Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([empresaId, id])
+  @@unique([empresaId, telefono], map: "usuarios_telefono_key")
+  @@unique([empresaId, correo], map: "usuarios_correo_key")
   @@index([empresaId])
   @@index([empresaId, rolId, clase])
   @@map("usuarios")
