@@ -434,7 +434,9 @@ async function resolverCategorias(
     });
     ids.set(
       nombre,
-      existente ? existente.id : (await tx.categoria.create({ data: { nombre } })).id,
+      existente
+        ? existente.id
+        : (await tx.categoria.create({ data: { empresaId: EMPRESA_INICIAL_ID, nombre } })).id,
     );
   }
   return ids;
@@ -453,12 +455,14 @@ async function resolverUbicaciones(
       await tx.cuarto.upsert({
         where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: datos.cuarto } },
         update: {},
-        create: { nombre: datos.cuarto },
+        create: { empresaId: EMPRESA_INICIAL_ID, nombre: datos.cuarto },
       });
     }
     ids.set(
       `${datos.cuarto}|${datos.caja}`,
-      existente ? existente.id : (await tx.ubicacion.create({ data: datos })).id,
+      existente
+        ? existente.id
+        : (await tx.ubicacion.create({ data: { ...datos, empresaId: EMPRESA_INICIAL_ID } })).id,
     );
   }
   return ids;

@@ -352,7 +352,7 @@ model Cliente {
 
 model Categoria {
   id            Int      @id @default(autoincrement())
-  empresaId     Int      @default(1) @map("empresa_id")
+  empresaId     Int      @map("empresa_id")
   nombre        String
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
@@ -369,7 +369,7 @@ model Categoria {
 
 model Cuarto {
   id            Int      @id @default(autoincrement())
-  empresaId     Int      @default(1) @map("empresa_id")
+  empresaId     Int      @map("empresa_id")
   nombre        String
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
@@ -385,7 +385,7 @@ model Cuarto {
 
 model Ubicacion {
   id            Int      @id @default(autoincrement())
-  empresaId     Int      @default(1) @map("empresa_id")
+  empresaId     Int      @map("empresa_id")
   cuarto        String
   caja          String
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)

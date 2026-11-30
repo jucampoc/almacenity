@@ -230,7 +230,7 @@ async function sembrarCatalogo(tx: Prisma.TransactionClient, encargadaId: number
     const categoria = await tx.categoria.upsert({
       where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: nombre } },
       update: {},
-      create: { nombre },
+      create: { empresaId: EMPRESA_INICIAL_ID, nombre },
     });
     idsCategoria.set(nombre, categoria.id);
   }
@@ -240,12 +240,12 @@ async function sembrarCatalogo(tx: Prisma.TransactionClient, encargadaId: number
     await tx.cuarto.upsert({
       where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: datos.cuarto } },
       update: {},
-      create: { nombre: datos.cuarto },
+      create: { empresaId: EMPRESA_INICIAL_ID, nombre: datos.cuarto },
     });
     const ubicacion = await tx.ubicacion.upsert({
       where: { empresaId_cuarto_caja: { empresaId: EMPRESA_INICIAL_ID, ...datos } },
       update: {},
-      create: datos,
+      create: { ...datos, empresaId: EMPRESA_INICIAL_ID },
     });
     idsUbicacion.set(`${datos.cuarto}|${datos.caja}`, ubicacion.id);
   }

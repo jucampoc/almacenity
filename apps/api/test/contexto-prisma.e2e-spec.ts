@@ -150,7 +150,9 @@ describe('Contexto de empresa en Prisma con enEmpresa (e2e)', function () {
     const { resultado, log } = await registrar(function () {
       return conEmpresa(EMPRESA_INICIAL_ID, function () {
         return servicio.enEmpresa(async function (tx) {
-          const creada = await tx.categoria.create({ data: { nombre } });
+          const creada = await tx.categoria.create({
+            data: { empresaId: EMPRESA_INICIAL_ID, nombre },
+          });
           const cambiadas = await tx.$executeRaw`
             UPDATE "categorias" SET "nombre" = ${`${nombre} editada`} WHERE "id" = ${creada.id}`;
           const leidas = await tx.$queryRaw<{ nombre: string }[]>`
@@ -172,7 +174,7 @@ describe('Contexto de empresa en Prisma con enEmpresa (e2e)', function () {
       return conEmpresa(EMPRESA_INICIAL_ID, function () {
         return servicio
           .enEmpresa(async function (tx) {
-            await tx.categoria.create({ data: { nombre } });
+            await tx.categoria.create({ data: { empresaId: EMPRESA_INICIAL_ID, nombre } });
             throw new Error('falla simulada');
           })
           .catch(function (error: Error) {
@@ -228,7 +230,7 @@ describe('Contexto de empresa en Prisma con enEmpresa (e2e)', function () {
       return conEmpresa(EMPRESA_INICIAL_ID, function () {
         return servicio.enEmpresaPorLotes(function (cliente) {
           return [
-            cliente.categoria.create({ data: { nombre } }),
+            cliente.categoria.create({ data: { empresaId: EMPRESA_INICIAL_ID, nombre } }),
             cliente.$queryRaw<{ valor: string }[]>`
               SELECT current_setting('app.empresa_id', true) AS valor`,
             cliente.categoria.count({ where: { nombre } }),
@@ -270,8 +272,10 @@ describe('Contexto de empresa en Prisma con enEmpresa (e2e)', function () {
         return servicio
           .enEmpresaPorLotes(function (cliente) {
             return [
-              cliente.categoria.create({ data: { nombre } }),
-              cliente.categoria.create({ data: { nombre: nombre.toUpperCase() } }),
+              cliente.categoria.create({ data: { empresaId: EMPRESA_INICIAL_ID, nombre } }),
+              cliente.categoria.create({
+                data: { empresaId: EMPRESA_INICIAL_ID, nombre: nombre.toUpperCase() },
+              }),
             ];
           })
           .catch(function (error: Error) {

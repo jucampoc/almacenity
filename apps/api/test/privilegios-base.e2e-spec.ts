@@ -264,7 +264,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       try {
         await cliente.query("SELECT set_config('app.empresa_id', '1', true)");
         const creada = await cliente.query<{ id: number }>(
-          `INSERT INTO categorias (nombre, actualizado_en) VALUES ('Categoría de privilegios', now())
+          `INSERT INTO categorias (empresa_id, nombre, actualizado_en)
+           VALUES (1, 'Categoría de privilegios', now())
            RETURNING id`,
         );
         const id = creada.rows[0].id;

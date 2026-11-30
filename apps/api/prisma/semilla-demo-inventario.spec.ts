@@ -565,7 +565,15 @@ describe('sembrarInventarioDemo', function () {
           empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: ubicacion.cuarto },
         },
         update: {},
-        create: { nombre: ubicacion.cuarto },
+        create: { empresaId: EMPRESA_INICIAL_ID, nombre: ubicacion.cuarto },
+      });
+      expect(tx.ubicacion.create).toHaveBeenCalledWith({
+        data: { cuarto: ubicacion.cuarto, caja: ubicacion.caja, empresaId: EMPRESA_INICIAL_ID },
+      });
+    }
+    for (const nombre of plan.categorias) {
+      expect(tx.categoria.create).toHaveBeenCalledWith({
+        data: { empresaId: EMPRESA_INICIAL_ID, nombre },
       });
     }
     expect(tx.producto.create).toHaveBeenCalledTimes(plan.productos.length);

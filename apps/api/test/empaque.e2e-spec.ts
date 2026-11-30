@@ -203,10 +203,10 @@ describe('Pedidos por empacar (e2e)', function () {
       await prisma.cuarto.upsert({
         where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: 'E2E Cuarto' } },
         update: {},
-        create: { nombre: 'E2E Cuarto' },
+        create: { empresaId: EMPRESA_INICIAL_ID, nombre: 'E2E Cuarto' },
       });
       const ubicacion = await prisma.ubicacion.create({
-        data: { cuarto: 'E2E Cuarto', caja: `Caja ${randomUUID()}` },
+        data: { empresaId: EMPRESA_INICIAL_ID, cuarto: 'E2E Cuarto', caja: `Caja ${randomUUID()}` },
       });
       await prisma.producto.update({
         where: { id: idProductoEscoba },

@@ -9,6 +9,7 @@ import type { Transaccion } from './../src/inventario/movimientos/movimientos.re
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 import { numeroPedidoNuevo } from './numeracion-prueba';
+import { enTransaccionSqlRevertida, intentar } from './aislamiento/sql-revertido';
 
 const TABLAS_NEGOCIO = [
   'clientes',
@@ -32,6 +33,9 @@ const TABLAS_NEGOCIO = [
   'devoluciones',
   'devolucion_fotos',
 ];
+const TABLAS_SIN_OMISION = ['categorias', 'cuartos', 'ubicaciones'];
+const MIGRACION_SIN_OMISION = '20261213120000_categorias_ubicaciones_sin_omision';
+const VIOLACION_NOT_NULL = '23502';
 const TRIGGERS = [
   'facturas_anulacion_definitiva',
   'excepciones_pago_validar_factura',
@@ -39,16 +43,9 @@ const TRIGGERS = [
   'reembolsos_pago_inmutables',
 ];
 
-function sqlMigracion(): string {
+function sqlMigracion(nombre = '20261129120000_empresa_negocio'): string {
   return readFileSync(
-    join(
-      __dirname,
-      '..',
-      'prisma',
-      'migrations',
-      '20261129120000_empresa_negocio',
-      'migration.sql',
-    ),
+    join(__dirname, '..', 'prisma', 'migrations', nombre, 'migration.sql'),
     'utf8',
   );
 }
@@ -295,7 +292,49 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     }
   });
 
-  it('las 20 tablas de negocio tienen empresa_id obligatorio con valor 1 por defecto, índice y llave hacia empresas', async function () {
+  it('la fase 14 solo retira el valor por defecto de empresa_id en categorías, cuartos y ubicaciones', function () {
+    expect(sentencias(sqlMigracion(MIGRACION_SIN_OMISION))).toEqual(
+      TABLAS_SIN_OMISION.map(function (tabla) {
+        return `ALTER TABLE "${tabla}" ALTER COLUMN "empresa_id" DROP DEFAULT`;
+      }),
+    );
+  });
+
+  it('sin valor por defecto, insertar en categorías, cuartos o ubicaciones sin empresa_id falla por NOT NULL', async function () {
+    await enTransaccionSqlRevertida(async function (cliente) {
+      const sufijo = randomUUID();
+      const sinEmpresa = {
+        categorias: `INSERT INTO "categorias" ("nombre", "actualizado_en") VALUES ('Sin empresa ${sufijo}', now())`,
+        cuartos: `INSERT INTO "cuartos" ("nombre", "actualizado_en") VALUES ('Sin empresa ${sufijo}', now())`,
+        ubicaciones: `INSERT INTO "ubicaciones" ("cuarto", "caja", "actualizado_en") VALUES ('Con empresa ${sufijo}', 'Caja', now())`,
+      };
+      await cliente.query(
+        `INSERT INTO "cuartos" ("empresa_id", "nombre", "actualizado_en") VALUES (1, 'Con empresa ${sufijo}', now())`,
+      );
+
+      for (const tabla of TABLAS_SIN_OMISION) {
+        const sql = sinEmpresa[tabla as keyof typeof sinEmpresa];
+        const error = await intentar(cliente, function () {
+          return cliente.query(sql);
+        });
+        expect({ tabla, codigo: error?.code, columna: error?.column }).toEqual({
+          tabla,
+          codigo: VIOLACION_NOT_NULL,
+          columna: 'empresa_id',
+        });
+        const conEmpresa = sql
+          .replace(`"${tabla}" (`, `"${tabla}" ("empresa_id", `)
+          .replace('VALUES (', 'VALUES (1, ');
+        expect(
+          await intentar(cliente, function () {
+            return cliente.query(conEmpresa);
+          }),
+        ).toBeNull();
+      }
+    });
+  });
+
+  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo las del lote 2a quedan sin valor por defecto', async function () {
     const columnas = await prisma.$queryRawUnsafe<
       { tabla: string; nula: string; omision: string | null; tipo: string }[]
     >(
@@ -324,7 +363,12 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     const ordenadas = [...TABLAS_NEGOCIO].sort();
     expect([...columnas].sort(compararTabla)).toEqual(
       ordenadas.map(function (tabla) {
-        return { tabla, nula: 'NO', omision: '1', tipo: 'integer' };
+        return {
+          tabla,
+          nula: 'NO',
+          omision: TABLAS_SIN_OMISION.includes(tabla) ? null : '1',
+          tipo: 'integer',
+        };
       }),
     );
     expect([...llaves].sort(compararTabla)).toEqual(
