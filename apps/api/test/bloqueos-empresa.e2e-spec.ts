@@ -82,7 +82,6 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
     const telefono = `3990098${secuencia}`;
     const usuario = await prisma.usuario.create({
       data: {
-        empresaId: semilla.empresaId,
         nombre: `Usuario B ${rol} ${secuencia}`,
         telefono,
         contrasenaHash: await hash(CONTRASENA_EMPRESA_B, 4),

@@ -270,9 +270,9 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
         await comoApp(EMPRESA_INICIAL_ID, async function (cliente) {
           const crear = await fallo(
             cliente,
-            `INSERT INTO "usuarios" ("nombre", "telefono", "contrasena_hash", "clase", "actualizado_en")
-             VALUES ('Desarrollador desde la api', $1, 'hash', 'desarrollador', now())`,
-            [`${PREFIJO_TELEFONO}900`],
+            `INSERT INTO "usuarios" ("empresa_id", "nombre", "telefono", "contrasena_hash", "clase", "actualizado_en")
+             VALUES ($1, 'Desarrollador desde la api', $2, 'hash', 'desarrollador', now())`,
+            [EMPRESA_INICIAL_ID, `${PREFIJO_TELEFONO}900`],
           );
           const ascender = await fallo(
             cliente,
@@ -504,9 +504,9 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
       await comoApp(EMPRESA_INICIAL_ID, async function (conexion) {
         const sinRol = await fallo(
           conexion,
-          `INSERT INTO "usuarios" ("nombre", "telefono", "contrasena_hash", "actualizado_en")
-           VALUES ('Sin rol', $1, 'hash', now())`,
-          [`${PREFIJO_TELEFONO}901`],
+          `INSERT INTO "usuarios" ("empresa_id", "nombre", "telefono", "contrasena_hash", "actualizado_en")
+           VALUES ($1, 'Sin rol', $2, 'hash', now())`,
+          [EMPRESA_INICIAL_ID, `${PREFIJO_TELEFONO}901`],
         );
         expect(sinRol?.constraint).toBe('usuarios_rol_segun_clase_check');
         const { rows: columnas } = await conexion.query(

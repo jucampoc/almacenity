@@ -21,16 +21,11 @@ const TABLAS_FASE_2B = [
 const UNICOS_GLOBALES = ['suscripciones_push_endpoint_key'];
 const LLAVES_DE_AUTOR = [{ tabla: 'usuario_permisos_historial', columna: 'realizado_por' }];
 
-function sqlMigracion(): string {
+const MIGRACION_SIN_OMISION = '20261212120000_empresa_relacion_sin_omision';
+
+function sqlMigracion(nombre = '20261130120000_empresa_relacion'): string {
   return readFileSync(
-    join(
-      __dirname,
-      '..',
-      'prisma',
-      'migrations',
-      '20261130120000_empresa_relacion',
-      'migration.sql',
-    ),
+    join(__dirname, '..', 'prisma', 'migrations', nombre, 'migration.sql'),
     'utf8',
   );
 }
@@ -110,12 +105,14 @@ describe('Migración de empresa_id en tablas de relación (e2e)', function () {
       asignado_por: encargada,
     });
     await insertar(cliente, 'usuario_permisos_historial', {
+      empresa_id: 1,
       usuario_id: empacador,
       permiso: 'costos.ver',
       accion: 'conceder',
       realizado_por: encargada,
     });
     await insertar(cliente, 'suscripciones_push', {
+      empresa_id: 1,
       usuario_id: empacador,
       endpoint: `https://push.ejemplo.test/${randomUUID()}`,
       p256dh: 'clave-publica-de-prueba',
@@ -153,7 +150,15 @@ describe('Migración de empresa_id en tablas de relación (e2e)', function () {
     }
   });
 
-  it('las 3 tablas de relación tienen empresa_id obligatorio con valor 1 por defecto, índice y llave hacia empresas', async function () {
+  it('la fase 14 solo retira el valor por defecto de empresa_id en las 3 tablas de relación', function () {
+    expect(sentencias(sqlMigracion(MIGRACION_SIN_OMISION))).toEqual(
+      ['usuarios', 'suscripciones_push', 'usuario_permisos_historial'].map(function (tabla) {
+        return `ALTER TABLE "${tabla}" ALTER COLUMN "empresa_id" DROP DEFAULT`;
+      }),
+    );
+  });
+
+  it('las 3 tablas de relación tienen empresa_id obligatorio sin valor por defecto, con índice y llave hacia empresas', async function () {
     const columnas = await prisma.$queryRawUnsafe<
       { tabla: string; nula: string; omision: string | null; tipo: string }[]
     >(
@@ -183,7 +188,7 @@ describe('Migración de empresa_id en tablas de relación (e2e)', function () {
     const ordenadas = [...TABLAS_RELACION].sort();
     expect([...columnas].sort(compararTabla)).toEqual(
       ordenadas.map(function (tabla) {
-        return { tabla, nula: 'NO', omision: '1', tipo: 'integer' };
+        return { tabla, nula: 'NO', omision: null, tipo: 'integer' };
       }),
     );
     expect([...llaves].sort(compararTabla)).toEqual(

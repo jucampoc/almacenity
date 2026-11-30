@@ -598,6 +598,7 @@ describe('Permisos (e2e)', function () {
       await prisma.usuarioPermisoHistorial.createMany({
         data: Array.from({ length: TOTAL }, function (_valor, indice) {
           return {
+            empresaId: EMPRESA_INICIAL_ID,
             usuarioId: idEmpacadorPrueba,
             permiso: indice % 2 === 0 ? 'costos.ver' : 'ubicaciones.gestionar',
             accion: acciones[indice % 3],
@@ -608,6 +609,7 @@ describe('Permisos (e2e)', function () {
       });
       await prisma.usuarioPermisoHistorial.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           usuarioId: idDueno,
           permiso: 'ubicaciones.gestionar',
           accion: 'conceder',

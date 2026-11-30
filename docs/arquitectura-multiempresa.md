@@ -995,7 +995,7 @@ Una empresa inexistente responde 404. Una empresa suspendida (D5, sección 10) m
   - `seguridad.service.sesion.spec.ts`: tokens válidos de la empresa inicial y de otra empresa; tokens antiguos sin empresa, también de la empresa inicial; `empresaId` y `sub` inválidos; carga que no es objeto.
   - `autenticacion.guard.spec.ts`: con la validación real, esos tokens dan el 401 genérico sin contexto, sin usuario en la solicitud y sin consultar al usuario ni al host.
   - `contexto-empresa.e2e-spec.ts`: los tokens antiguos de A y de B y los tokens con claims inválidos responden el 401 genérico en la ruta de prueba de contexto, en el perfil y en el inventario. Los tokens válidos de A y de B funcionan, y en el subdominio de la otra empresa responden 401.
-- **Pendiente de la fase 14:** retirar el `DEFAULT 1` de `empresa_id` en la base. Requiere una migración y revisar que todo el código y las semillas pasen la empresa de forma explícita (sección 11). En esta parte no se cambió el esquema.
+- **Pendiente de la fase 14:** retirar el `DEFAULT 1` de `empresa_id` en la base, por lotes (sección 11). El lote 1 (tablas de relación con usuarios) está implementado; los lotes 2 a 5 siguen pendientes. En esta primera parte no se cambió el esquema.
 
 ### 6.3 Rutas de plataforma
 
@@ -1531,7 +1531,29 @@ Decisiones:
   - La demostración es una empresa separada, con datos sintéticos que se pueden restablecer. Nunca usa los datos de la bodega (fase 17).
 - `empresa_id` se agrega con `NOT NULL DEFAULT <id de la bodega>`. En PostgreSQL agregar una columna con valor constante por defecto no reescribe filas ni dispara triggers de `UPDATE`, así que no choca con `historial_pagos_inmutable` ni con `facturas_anulacion_definitiva`. Está prohibido rellenar con `UPDATE` las tablas inmutables.
 - Los `id`, números de pedido y de factura, fechas, autores y `origen` existentes no cambian. Los números de la bodega continúan desde su máximo actual; una empresa nueva empieza en 1.
-- El valor por defecto se retira solo cuando todo el código pase la empresa de forma explícita. Sigue pendiente (fase 14): la primera parte de esa fase solo retiró la aceptación de tokens sin empresa.
+- El valor por defecto se retira solo cuando todo el código pase la empresa de forma explícita. La segunda parte de la fase 14 lo retira por lotes de tablas. Cada lote hace explícitas las escrituras de sus semillas y pruebas, agrega una migración `ALTER COLUMN "empresa_id" DROP DEFAULT` solo para sus tablas y quita `@default(1)` de sus modelos, así `tsc` detecta cualquier `create` o `upsert` sin `empresaId`. Las escrituras de producción ya pasaban la empresa en las 24 tablas.
+
+  | Lote | Tablas | Estado |
+  |---|---|---|
+  | 1 | `usuarios`, `suscripciones_push`, `usuario_permisos_historial` | Implementado |
+  | 2 | `categorias`, `cuartos`, `ubicaciones`, `productos`, `variantes`, `producto_fotos`, `precios`, `movimientos_inventario` | Pendiente |
+  | 3 | `clientes`, `pedidos`, `pedido_detalles`, `facturas`, `factura_cuotas` | Pendiente |
+  | 4 | `pagos`, `cuadres_efectivo`, `excepciones_pago`, `excepciones_pago_eventos`, `reembolsos_pago` | Pendiente |
+  | 5 | `devoluciones`, `devolucion_fotos` | Pendiente |
+
+  **Lote 1 (implementado).** Son las únicas tablas con `empresa_id` sin RLS (hasta la fase 11c), así que el valor predeterminado podía dejar una fila en la empresa 1 sin ningún error.
+  - **Migración.** `20261212120000_empresa_relacion_sin_omision` ejecuta `ALTER COLUMN "empresa_id" DROP DEFAULT` en las 3 tablas. Solo cambia el catálogo: no reescribe filas y toma un bloqueo breve. Se revierte con `SET DEFAULT 1` en las mismas columnas. En `schema.prisma` se quitó `@default(1)` de `Usuario`, `SuscripcionPush` y `UsuarioPermisoHistorial`.
+  - **Producción.** Sin cambios: el registro, la creación de usuarios y las suscripciones push ya pasaban la empresa; nada escribe en `usuario_permisos_historial`.
+  - **Semilla.** `prisma/semilla.ts` pasa `EMPRESA_INICIAL_ID` en el usuario y, aunque `clientes` es del lote 3, también en el cliente del usuario de prueba y en los clientes sin usuario.
+  - **Pruebas.**
+    - `asignacionDeRol` (`test/propietario.ts`) devuelve también `empresaId`, y cubre los 37 `create` y `createMany` de usuarios que mezclan su resultado. `asignacionPredeterminada` no cambia, porque también se usa en un `update`.
+    - Los fixtures de suscripciones push (`notificaciones-empaque`, `notificaciones-pedidos`) y de historial de permisos (`permisos`, `migracion-roles-contraccion`) pasan `empresaId`.
+    - Los `INSERT` SQL de `roles-empresa` pasan `empresa_id` y siguen llegando a `usuarios_clase_desarrollador` y a `usuarios_rol_segun_clase_check`.
+    - `migracion-empresa-relacion`:
+      - comprueba que la migración nueva solo contiene esas 3 sentencias y que las 3 columnas quedan sin valor por defecto;
+      - en la repetición de la fase 2b, el historial y la suscripción se siembran con `empresa_id` explícito;
+      - `usuario_permisos` no cambia: la reconstrucción de la fase 27 (`prisma/reversiones/20261209120000_roles_contraccion.sql`) la vuelve a crear con su definición anterior, que conserva `DEFAULT 1`, y esa tabla no existe en el esquema actual.
+  - **Reversión de la fase 27.** Ese script restaura `usuario_permisos` con `DEFAULT 1` y no toca los valores predeterminados del lote 1. Volver a una versión anterior de la API no exige restaurar los valores, porque ya pasaba la empresa; solo la semilla y las pruebas anteriores los necesitan (`SET DEFAULT 1`).
 - Cada migración que cambie datos se aplica con respaldo previo, `prisma migrate status`, comparación de conteos y totales (pedidos, facturas, saldos, pagos) antes y después, y procedimiento de restauración probado.
 
 ### Regla de transición
@@ -1750,7 +1772,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 11c | RLS con `FORCE` en las 4 tablas de relación. Si va antes de la fase 25, el conteo global de desarrolladores necesita una función acotada. Si va después, ese conteo ya salió de la API de la empresa. Desde la fase 27 son 3 tablas: `usuario_permisos` se retiró y el historial es de solo lectura | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Implementadas en la API la configuración y el catálogo (primera parte) y el registro y el inicio de sesión con la fase 6b (segunda parte), sección 6.1 | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
-| 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa. Primera parte implementada: las rutas privadas rechazan los tokens sin `empresaId` válido (sección 6.2). Pendiente: retirar el `DEFAULT` en la base | 9, 11, 13 | `refactor(db): require explicit company id` |
+| 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa. Primera parte implementada: las rutas privadas rechazan los tokens sin `empresaId` válido (sección 6.2). Segunda parte por lotes (sección 11): lote 1 (tablas de relación con usuarios) implementado; lotes 2 a 5 (inventario, ventas, finanzas y devoluciones) pendientes | 9, 11, 13 | `refactor(db): require explicit company id` |
 | 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa | 14, D5, D8 | `feat(platform): manage companies and their status` |
 | 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
 | 17 | Semillas de demo por empresa: una empresa de demostración separada, con datos sintéticos restablecibles (D8) | 15, D8 | `chore(db): seed demo data per company` |

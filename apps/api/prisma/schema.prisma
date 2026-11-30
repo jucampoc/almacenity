@@ -177,7 +177,7 @@ model Empresa {
 
 model Usuario {
   id             Int          @id @default(autoincrement())
-  empresaId      Int          @default(1) @map("empresa_id")
+  empresaId      Int          @map("empresa_id")
   nombre         String
   telefono       String
   correo         String?
@@ -289,7 +289,7 @@ model RolHistorial {
 
 model SuscripcionPush {
   id            Int      @id @default(autoincrement())
-  empresaId     Int      @default(1) @map("empresa_id")
+  empresaId     Int      @map("empresa_id")
   usuarioId     Int      @map("usuario_id")
   endpoint      String   @unique
   p256dh        String
@@ -308,7 +308,7 @@ model SuscripcionPush {
 
 model UsuarioPermisoHistorial {
   id             Int                  @id @default(autoincrement())
-  empresaId      Int                  @default(1) @map("empresa_id")
+  empresaId      Int                  @map("empresa_id")
   usuarioId      Int                  @map("usuario_id")
   permiso        String
   accion         AccionPermisoUsuario

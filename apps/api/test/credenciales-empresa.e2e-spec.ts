@@ -236,7 +236,6 @@ describe('Registro e inicio de sesión resueltos por la empresa del subdominio (
       };
       const datos = function (empresaId: number, sufijo: string) {
         return {
-          empresaId,
           nombre: `Directo ${sufijo}`,
           telefono: telefono('005'),
           correo: 'directo@credenciales.prueba',

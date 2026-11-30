@@ -65,11 +65,16 @@ function crearCliente(): PrismaClient {
   return base;
 }
 
-export function asignacionDeRol(
+export type AsignacionDeRolPrueba = AsignacionRol & { empresaId: number };
+
+export async function asignacionDeRol(
   rol: RolDeSemilla,
   empresaId: number = EMPRESA_INICIAL_ID,
-): Promise<AsignacionRol> {
-  return asignacionPredeterminada(clientePropietario(), empresaId, rol);
+): Promise<AsignacionDeRolPrueba> {
+  return {
+    empresaId,
+    ...(await asignacionPredeterminada(clientePropietario(), empresaId, rol)),
+  };
 }
 
 async function permisosActuales(prisma: PrismaClient, usuarioId: number) {

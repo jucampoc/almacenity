@@ -6,6 +6,7 @@ import { hash } from 'bcryptjs';
 import request from 'supertest';
 import type { NotificacionPush, RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import {
   ErrorProveedorPush,
@@ -93,7 +94,13 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
 
   function suscribirEnBase(quien: string, nombre = quien) {
     return prisma.suscripcionPush.create({
-      data: { usuarioId: ids[quien], endpoint: endpoint(nombre), p256dh: P256DH, auth: AUTH },
+      data: {
+        empresaId: EMPRESA_INICIAL_ID,
+        usuarioId: ids[quien],
+        endpoint: endpoint(nombre),
+        p256dh: P256DH,
+        auth: AUTH,
+      },
     });
   }
 

@@ -96,6 +96,7 @@ describe('Migración de contracción de los roles por empresa (e2e)', function (
     ).id;
     await prisma.usuarioPermisoHistorial.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         usuarioId: idAutor,
         permiso: 'alertas.ver',
         accion: 'conceder',

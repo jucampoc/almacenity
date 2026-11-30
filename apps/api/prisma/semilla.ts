@@ -190,6 +190,7 @@ async function sembrarUsuarios(
       where: { empresaId_telefono: { empresaId: EMPRESA_INICIAL_ID, telefono: datos.telefono } },
       update: {},
       create: {
+        empresaId: EMPRESA_INICIAL_ID,
         nombre: datos.nombre,
         telefono: datos.telefono,
         ...(await asignacionPredeterminada(tx, EMPRESA_INICIAL_ID, datos.rol)),
@@ -206,6 +207,7 @@ async function sembrarClientes(tx: Prisma.TransactionClient, usuarioClienteId: n
     where: { usuarioId: usuarioClienteId },
     update: {},
     create: {
+      empresaId: EMPRESA_INICIAL_ID,
       usuarioId: usuarioClienteId,
       nombre: 'Cliente de prueba',
       telefono: '3000000004',
@@ -217,7 +219,7 @@ async function sembrarClientes(tx: Prisma.TransactionClient, usuarioClienteId: n
       where: { telefono: datos.telefono, usuarioId: null },
     });
     if (!existente) {
-      await tx.cliente.create({ data: datos });
+      await tx.cliente.create({ data: { ...datos, empresaId: EMPRESA_INICIAL_ID } });
     }
   }
 }
