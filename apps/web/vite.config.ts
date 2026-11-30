@@ -3,10 +3,9 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 import { OPCIONES_PWA } from './src/pwa/opcionesPwa.ts';
+import { crearProxyApi } from './src/servidor/proxyApi.ts';
 
-const PROXY_API = {
-  '/api': 'http://localhost:3000',
-};
+const PROXY_API = crearProxyApi();
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), VitePWA(OPCIONES_PWA)],
