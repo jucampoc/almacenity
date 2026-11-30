@@ -887,6 +887,26 @@ La empresa se resuelve antes de cualquier consulta, a partir del subdominio de l
 - En las rutas privadas, la empresa del subdominio tiene que coincidir con la del token (sección 6.2).
 - Ni el `Host`, ni un encabezado enviado por el cliente, ni un `empresaId` en el cuerpo o en la consulta sirven como autorización: solo identifican la empresa que se va a comprobar.
 
+**Primera parte de la fase 13 (implementada).** Cubre la configuración y el catálogo públicos.
+- **Esquema.** La migración `20261210120000_empresas_publicas` agrega a `empresas` las columnas `activa` (por defecto `true`) y `whatsapp`. El subdominio es `empresas.identificador`, que ya era único y solo admite etiquetas DNS válidas.
+- **Resolución.** `EmpresaPublicaService` (`apps/api/src/comun/empresa-publica`) toma `req.hostname` de Express.
+  - Ese valor sale del encabezado `Host`, o de `X-Forwarded-Host` solo cuando `CONFIAR_PROXY` confía en el proxy.
+  - Si el host es `<identificador>.<DOMINIO_PUBLICO>`, busca la empresa por ese identificador. La raíz del dominio o un nombre con más de una etiqueta antes del dominio no son de ninguna empresa.
+  - La consulta usa `fueraDeEmpresa('resolucion-de-empresa')`.
+- **Rutas públicas.** `EmpresaPublicaGuard` pone la empresa en la solicitud y los servicios la pasan a `enEmpresaPublica`.
+  - Una empresa inexistente o inactiva responde 404 «La empresa no existe».
+  - La configuración devuelve el `whatsapp` de la empresa. En la empresa 1, mientras esté vacío, sigue usando `WHATSAPP_BODEGA`.
+- **Desarrollo local.** Para un host fuera de `DOMINIO_PUBLICO` (localhost, IP de la red local o túnel), las rutas públicas usan la empresa de `EMPRESA_PUBLICA_LOCAL`.
+  - Esa variable es explícita y la API no arranca si está definida con `NODE_ENV=production`.
+  - Nunca aplica a las rutas privadas.
+- **Rutas privadas.** Si el host es un subdominio, `AutenticacionGuard` exige que su empresa sea la del token, y si no, responde 401. Un host fuera del dominio no se compara.
+- **Pendiente de la fase 13:**
+  - el registro y el inicio de sesión siguen usando la empresa 1 y el teléfono global, y la fase 6b sigue pendiente;
+  - las fotos públicas;
+  - la web en cada subdominio;
+  - la configuración del proxy de producción;
+  - exigir un subdominio en las rutas privadas cuando exista más de una empresa real.
+
 Rutas afectadas:
 
 - `GET /api/catalogo/{categorias,productos,variantes,productos/:id}`
@@ -1656,7 +1676,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9. 11a (inventario) y 11b (ventas y finanzas) implementadas, sección 7.1 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
 | 11c | RLS con `FORCE` en las 4 tablas de relación. Si va antes de la fase 25, el conteo global de desarrolladores necesita una función acotada. Si va después, ese conteo ya salió de la API de la empresa. Desde la fase 27 son 3 tablas: `usuario_permisos` se retiró y el historial es de solo lectura | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
-| 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
+| 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Primera parte implementada: configuración y catálogo de la API (sección 6.1) | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa | 9, 11, 13 | `refactor(db): require explicit company id` |
 | 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa | 14, D5, D8 | `feat(platform): manage companies and their status` |
 | 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |

@@ -8,6 +8,8 @@ import {
   disponibleTotal,
 } from './catalogo.service';
 
+const EMPRESA = 7;
+
 const AHORA = new Date('2026-10-08T15:00:00.000Z');
 
 function variante(id: number, stockActual: number, stockReservado = 0, nombre = 'Única') {
@@ -98,7 +100,7 @@ describe('CatalogoService', function () {
     Object.values(repositorio).forEach(function (simulado) {
       simulado.mockReset();
     });
-    repositorio.buscarPagina.mockImplementation(function (ids: number[]) {
+    repositorio.buscarPagina.mockImplementation(function (_empresaId: number, ids: number[]) {
       return Promise.resolve(
         ids.map(function (id) {
           return productoPagina(id, `Producto ${id}`);
@@ -120,8 +122,8 @@ describe('CatalogoService', function () {
       candidato(5, 'Toalla', [{ stockActual: 2, stockReservado: 0 }]),
     ]);
 
-    const primera = await servicio.listarProductos({ porPagina: 2 });
-    const tercera = await servicio.listarProductos({ porPagina: 2, pagina: 3 });
+    const primera = await servicio.listarProductos(EMPRESA, { porPagina: 2 });
+    const tercera = await servicio.listarProductos(EMPRESA, { porPagina: 2, pagina: 3 });
 
     expect(primera).toMatchObject({ total: 5, pagina: 1, porPagina: 2, totalPaginas: 3 });
     expect(
@@ -129,7 +131,7 @@ describe('CatalogoService', function () {
         return producto.id;
       }),
     ).toEqual([2, 4]);
-    expect(repositorio.buscarPagina).toHaveBeenCalledWith([2, 4], AHORA);
+    expect(repositorio.buscarPagina).toHaveBeenCalledWith(EMPRESA, [2, 4], AHORA);
     expect(
       tercera.productos.map(function (producto) {
         return producto.id;
@@ -144,7 +146,7 @@ describe('CatalogoService', function () {
       candidato(3, 'Escoba', [{ stockActual: 1, stockReservado: 0 }]),
     ]);
 
-    const resultado = await servicio.listarProductos({ soloDisponibles: true });
+    const resultado = await servicio.listarProductos(EMPRESA, { soloDisponibles: true });
 
     expect(resultado.total).toBe(1);
     expect(resultado.totalPaginas).toBe(1);
@@ -158,9 +160,10 @@ describe('CatalogoService', function () {
   it('usa 24 por página por defecto, pasa los filtros y no consulta la página si está vacía', async function () {
     repositorio.listarCandidatos.mockResolvedValue([]);
 
-    const resultado = await servicio.listarProductos({ busqueda: 'toa', categoriaId: 3 });
+    const resultado = await servicio.listarProductos(EMPRESA, { busqueda: 'toa', categoriaId: 3 });
 
     expect(repositorio.listarCandidatos).toHaveBeenCalledWith(
+      EMPRESA,
       { busqueda: 'toa', categoriaId: 3 },
       AHORA,
     );
@@ -186,7 +189,7 @@ describe('CatalogoService', function () {
       repositorio.listarCandidatos.mockResolvedValue([candidato(5, 'Balde', [])]);
       repositorio.buscarPagina.mockResolvedValue([conDescuento('12.5')]);
 
-      const [balde] = (await servicio.listarProductos({})).productos;
+      const [balde] = (await servicio.listarProductos(EMPRESA, {})).productos;
 
       expect(balde).toMatchObject({
         precio: 8662.5,
@@ -199,7 +202,7 @@ describe('CatalogoService', function () {
       repositorio.listarCandidatos.mockResolvedValue([candidato(5, 'Balde', [])]);
       repositorio.buscarPagina.mockResolvedValue([conDescuento('0')]);
 
-      const [balde] = (await servicio.listarProductos({})).productos;
+      const [balde] = (await servicio.listarProductos(EMPRESA, {})).productos;
 
       expect(balde).toMatchObject({ precio: 9900, precioNormal: 9900, descuentoPorcentaje: null });
     });
@@ -207,7 +210,7 @@ describe('CatalogoService', function () {
     it('el detalle usa el mismo precio final', async function () {
       repositorio.buscarDetalle.mockResolvedValue({ ...conDescuento('15'), descripcion: null });
 
-      await expect(servicio.obtenerProducto(5)).resolves.toMatchObject({
+      await expect(servicio.obtenerProducto(EMPRESA, 5)).resolves.toMatchObject({
         precio: 8415,
         precioNormal: 9900,
         descuentoPorcentaje: 15,
@@ -223,7 +226,7 @@ describe('CatalogoService', function () {
       productoPagina(7, 'Toalla', [variante(7, 5, 5), variante(8, 0, 0)]),
     ]);
 
-    const [toalla] = (await servicio.listarProductos({})).productos;
+    const [toalla] = (await servicio.listarProductos(EMPRESA, {})).productos;
 
     expect(toalla).toEqual({
       id: 7,
@@ -247,7 +250,7 @@ describe('CatalogoService', function () {
       fotos: [{ url: '/a.webp', urlMiniatura: '/a-m.webp', varianteId: null, principal: true }],
     });
 
-    const detalle = await servicio.obtenerProducto(1);
+    const detalle = await servicio.obtenerProducto(EMPRESA, 1);
 
     expect(detalle).toEqual({
       id: 1,
@@ -273,7 +276,7 @@ describe('CatalogoService', function () {
       manejaVariantes: true,
     });
 
-    const detalle = await servicio.obtenerProducto(7);
+    const detalle = await servicio.obtenerProducto(EMPRESA, 7);
 
     expect(detalle.variantes).toEqual([
       { id: 7, nombre: 'Blanca', codigo: null, disponible: 25 },
@@ -290,10 +293,10 @@ describe('CatalogoService', function () {
   it('el detalle responde 404 si el producto no es visible', async function () {
     repositorio.buscarDetalle.mockResolvedValue(null);
 
-    await expect(servicio.obtenerProducto(99)).rejects.toThrow(
+    await expect(servicio.obtenerProducto(EMPRESA, 99)).rejects.toThrow(
       new NotFoundException('El producto no existe'),
     );
-    expect(repositorio.buscarDetalle).toHaveBeenCalledWith(99, AHORA);
+    expect(repositorio.buscarDetalle).toHaveBeenCalledWith(EMPRESA, 99, AHORA);
   });
 
   it('las categorías salen en orden natural sin campos internos', async function () {
@@ -302,7 +305,7 @@ describe('CatalogoService', function () {
       { id: 1, nombre: 'cocina 2', creadoEn: AHORA, actualizadoEn: AHORA },
     ]);
 
-    expect(await servicio.listarCategorias()).toEqual([
+    expect(await servicio.listarCategorias(EMPRESA)).toEqual([
       { id: 1, nombre: 'cocina 2' },
       { id: 2, nombre: 'Cocina 10' },
     ]);
@@ -346,7 +349,7 @@ describe('CatalogoService', function () {
         conDescuento(8, 'Azul'),
       ]);
 
-      const variantes = await servicio.listarVariantes([7, 8]);
+      const variantes = await servicio.listarVariantes(EMPRESA, [7, 8]);
 
       for (const fila of variantes) {
         expect(fila).toMatchObject({
@@ -363,9 +366,9 @@ describe('CatalogoService', function () {
         varianteVisible(8, 'Azul', true, 12),
       ]);
 
-      const variantes = await servicio.listarVariantes([8, 99, 1, 8]);
+      const variantes = await servicio.listarVariantes(EMPRESA, [8, 99, 1, 8]);
 
-      expect(repositorio.buscarVariantesVisibles).toHaveBeenCalledWith([8, 99, 1], AHORA);
+      expect(repositorio.buscarVariantesVisibles).toHaveBeenCalledWith(EMPRESA, [8, 99, 1], AHORA);
       expect(variantes).toEqual([
         {
           varianteId: 8,

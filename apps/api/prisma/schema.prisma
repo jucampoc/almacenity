@@ -139,6 +139,8 @@ model Empresa {
   id            Int      @id @default(autoincrement())
   nombre        String
   identificador String   @unique
+  activa        Boolean  @default(true)
+  whatsapp      String?
   ranuraUnica   Boolean? @unique @map("ranura_unica") @ignore
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)

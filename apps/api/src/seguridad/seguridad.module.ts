@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
+import { EmpresaPublicaModule } from '../comun/empresa-publica/empresa-publica.module';
 import { AutenticacionGuard } from '../comun/guards/autenticacion.guard';
 import { GuardLimites } from '../comun/limites/guard-limites';
 import { LimitesModule } from '../comun/limites/limites.module';
@@ -19,6 +20,7 @@ import { SeguridadService } from './seguridad.service';
 @Module({
   imports: [
     LimitesModule,
+    EmpresaPublicaModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: function (configuracion: ConfigService) {

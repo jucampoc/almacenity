@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { EmpresaPublicaModule } from '../comun/empresa-publica/empresa-publica.module';
 import { ProcesadorImagenes } from '../comun/imagenes/procesador-imagenes';
 import { AlertasStockRepository } from './alertas/alertas-stock.repository';
 import { AlertasStockService } from './alertas/alertas-stock.service';
@@ -15,6 +16,7 @@ import { InventarioRepository } from './inventario.repository';
 import { InventarioService } from './inventario.service';
 
 @Module({
+  imports: [EmpresaPublicaModule],
   controllers: [InventarioController, CatalogoController],
   providers: [
     InventarioService,

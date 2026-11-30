@@ -107,8 +107,8 @@ function aVarianteCarrito(variante: VarianteVisible, ahora: Date): VarianteCarri
 export class CatalogoService {
   constructor(private readonly repositorio: CatalogoRepository) {}
 
-  async listarCategorias(): Promise<Categoria[]> {
-    const categorias = await this.repositorio.listarCategoriasVisibles(new Date());
+  async listarCategorias(empresaId: number): Promise<Categoria[]> {
+    const categorias = await this.repositorio.listarCategoriasVisibles(empresaId, new Date());
     return categorias
       .map(function (categoria) {
         return { id: categoria.id, nombre: categoria.nombre };
@@ -118,11 +118,12 @@ export class CatalogoService {
       });
   }
 
-  async listarProductos(filtro: FiltroCatalogo): Promise<PaginaCatalogo> {
+  async listarProductos(empresaId: number, filtro: FiltroCatalogo): Promise<PaginaCatalogo> {
     const ahora = new Date();
     const pagina = filtro.pagina ?? 1;
     const porPagina = filtro.porPagina ?? POR_PAGINA_CATALOGO;
     const candidatos = await this.repositorio.listarCandidatos(
+      empresaId,
       { busqueda: filtro.busqueda, categoriaId: filtro.categoriaId },
       ahora,
     );
@@ -141,7 +142,8 @@ export class CatalogoService {
     const ids = ordenados.slice((pagina - 1) * porPagina, pagina * porPagina).map(function (item) {
       return item.id;
     });
-    const productos = ids.length > 0 ? await this.repositorio.buscarPagina(ids, ahora) : [];
+    const productos =
+      ids.length > 0 ? await this.repositorio.buscarPagina(empresaId, ids, ahora) : [];
     const porId = new Map(
       productos.map(function (producto) {
         return [producto.id, aProductoCatalogo(producto, ahora)] as const;
@@ -162,9 +164,9 @@ export class CatalogoService {
     };
   }
 
-  async obtenerProducto(id: number): Promise<ProductoCatalogoDetalle> {
+  async obtenerProducto(empresaId: number, id: number): Promise<ProductoCatalogoDetalle> {
     const ahora = new Date();
-    const producto = await this.repositorio.buscarDetalle(id, ahora);
+    const producto = await this.repositorio.buscarDetalle(empresaId, id, ahora);
     if (!producto) {
       throw new NotFoundException('El producto no existe');
     }
@@ -189,10 +191,10 @@ export class CatalogoService {
     };
   }
 
-  async listarVariantes(ids: number[]): Promise<VarianteCarrito[]> {
+  async listarVariantes(empresaId: number, ids: number[]): Promise<VarianteCarrito[]> {
     const ahora = new Date();
     const unicos = [...new Set(ids)];
-    const variantes = await this.repositorio.buscarVariantesVisibles(unicos, ahora);
+    const variantes = await this.repositorio.buscarVariantesVisibles(empresaId, unicos, ahora);
     const porId = new Map(
       variantes.map(function (variante) {
         return [variante.id, aVarianteCarrito(variante, ahora)] as const;

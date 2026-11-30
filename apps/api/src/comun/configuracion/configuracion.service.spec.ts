@@ -21,17 +21,32 @@ describe('normalizarWhatsapp', function () {
 });
 
 describe('ConfiguracionService', function () {
-  it('devuelve el número de la bodega normalizado', function () {
-    const servicio = new ConfiguracionService(
-      new ConfigService({ WHATSAPP_BODEGA: '+57 313 278 8496' }),
-    );
+  const servicio = new ConfiguracionService(
+    new ConfigService({ WHATSAPP_BODEGA: '+57 313 278 8496' }),
+  );
 
-    expect(servicio.obtenerPublica()).toEqual({ whatsappBodega: '573132788496' });
+  it('usa el número guardado en la empresa, normalizado', function () {
+    expect(servicio.obtenerPublica({ id: 2, whatsapp: '+57 300 111 2233' })).toEqual({
+      whatsappBodega: '573001112233',
+    });
+    expect(servicio.obtenerPublica({ id: 1, whatsapp: '+57 300 111 2233' })).toEqual({
+      whatsappBodega: '573001112233',
+    });
   });
 
-  it('devuelve null si la variable está vacía', function () {
+  it('sin número propio, la empresa inicial usa WHATSAPP_BODEGA y las demás no tienen número', function () {
+    expect(servicio.obtenerPublica({ id: 1, whatsapp: null })).toEqual({
+      whatsappBodega: '573132788496',
+    });
+    expect(servicio.obtenerPublica({ id: 2, whatsapp: null })).toEqual({ whatsappBodega: null });
+  });
+
+  it('devuelve null si la empresa inicial no tiene número y la variable está vacía', function () {
     expect(
-      new ConfiguracionService(new ConfigService({ WHATSAPP_BODEGA: '' })).obtenerPublica(),
+      new ConfiguracionService(new ConfigService({ WHATSAPP_BODEGA: '' })).obtenerPublica({
+        id: 1,
+        whatsapp: null,
+      }),
     ).toEqual({ whatsappBodega: null });
   });
 });

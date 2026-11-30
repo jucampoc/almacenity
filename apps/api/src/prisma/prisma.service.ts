@@ -21,6 +21,7 @@ export const MOTIVOS_SIN_EMPRESA = [
   'inicio-de-sesion',
   'salud',
   'ruta-publica-hasta-fase-13',
+  'resolucion-de-empresa',
 ] as const;
 
 export type MotivoSinEmpresa = (typeof MOTIVOS_SIN_EMPRESA)[number];

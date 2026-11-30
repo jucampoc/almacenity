@@ -1,0 +1,254 @@
+import 'dotenv/config';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test, TestingModule } from '@nestjs/testing';
+import request from 'supertest';
+import type { PaginaCatalogo, RespuestaInicioSesion } from '@almacenity/tipos';
+import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
+import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
+import type { PrismaClient } from './../src/generated/prisma/client';
+import {
+  CONTRASENA_EMPRESA_B,
+  EMPRESA_B,
+  limpiarEmpresaB,
+  sembrarEmpresaB,
+  type SemillaEmpresaB,
+} from './aislamiento/semilla-empresa-b';
+import { clientePropietario } from './propietario';
+
+const DOMINIO = 'almacenity.prueba';
+const HOST_A = `principal.${DOMINIO}`;
+const HOST_B = `${EMPRESA_B.identificador}.${DOMINIO}`;
+const WHATSAPP_A = '573001110001';
+const WHATSAPP_B = '573002220002';
+const MENSAJE_EMPRESA_INEXISTENTE = 'La empresa no existe';
+const MENSAJE_SESION_INVALIDA = 'La sesión no es válida o expiró';
+
+describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function () {
+  let app: NestExpressApplication;
+  let prisma: PrismaClient;
+  let semilla: SemillaEmpresaB;
+  let tokenA: string;
+  let tokenB: string;
+  let whatsappOriginalA: string | null;
+  const entornoOriginal = {
+    DOMINIO_PUBLICO: process.env.DOMINIO_PUBLICO,
+    CONFIAR_PROXY: process.env.CONFIAR_PROXY,
+  };
+
+  function publica(ruta: string, host?: string) {
+    const peticion = request(app.getHttpServer()).get(`/api${ruta}`);
+    return host ? peticion.set('Host', host) : peticion;
+  }
+
+  function privada(ruta: string, token: string, host?: string) {
+    const peticion = request(app.getHttpServer())
+      .get(`/api${ruta}`)
+      .set('Authorization', `Bearer ${token}`);
+    return host ? peticion.set('Host', host) : peticion;
+  }
+
+  async function entrar(telefono: string, contrasena: string): Promise<string> {
+    const respuesta = await request(app.getHttpServer())
+      .post('/api/seguridad/iniciar-sesion')
+      .send({ telefono, contrasena })
+      .expect(200);
+    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+  }
+
+  function codigos(pagina: PaginaCatalogo): string[] {
+    return pagina.productos.map(function (producto) {
+      return producto.codigo;
+    });
+  }
+
+  beforeAll(async function () {
+    process.env.DOMINIO_PUBLICO = DOMINIO;
+    process.env.CONFIAR_PROXY = '0';
+    const modulo: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = modulo.createNestApplication<NestExpressApplication>();
+    configurarAplicacion(app);
+    await app.init();
+    prisma = clientePropietario();
+    semilla = await sembrarEmpresaB(prisma);
+    whatsappOriginalA = (
+      await prisma.empresa.findUniqueOrThrow({ where: { id: EMPRESA_INICIAL_ID } })
+    ).whatsapp;
+    await prisma.empresa.update({
+      where: { id: EMPRESA_INICIAL_ID },
+      data: { whatsapp: WHATSAPP_A },
+    });
+    await prisma.empresa.update({
+      where: { id: semilla.empresaId },
+      data: { whatsapp: WHATSAPP_B },
+    });
+    tokenA = await entrar(
+      process.env.SEMILLA_DUENO_TELEFONO as string,
+      process.env.SEMILLA_DUENO_CONTRASENA as string,
+    );
+    tokenB = await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B);
+  });
+
+  afterAll(async function () {
+    await prisma.empresa.update({
+      where: { id: EMPRESA_INICIAL_ID },
+      data: { whatsapp: whatsappOriginalA },
+    });
+    await limpiarEmpresaB(prisma);
+    await app.close();
+    process.env.DOMINIO_PUBLICO = entornoOriginal.DOMINIO_PUBLICO;
+    process.env.CONFIAR_PROXY = entornoOriginal.CONFIAR_PROXY;
+  });
+
+  describe('dos subdominios', function () {
+    it('reciben cada uno la configuración pública de su empresa', async function () {
+      const a = await publica('/configuracion/publica', HOST_A).expect(200);
+      const b = await publica('/configuracion/publica', HOST_B).expect(200);
+
+      expect(a.body).toEqual({ whatsappBodega: WHATSAPP_A });
+      expect(b.body).toEqual({ whatsappBodega: WHATSAPP_B });
+    });
+
+    it('reciben cada uno el catálogo de su empresa, sin productos ni categorías de la otra', async function () {
+      const a = (await publica('/catalogo/productos', HOST_A).expect(200)).body as PaginaCatalogo;
+      const b = (await publica('/catalogo/productos', HOST_B).expect(200)).body as PaginaCatalogo;
+      const categoriasB = (await publica('/catalogo/categorias', HOST_B).expect(200)).body as {
+        id: number;
+      }[];
+      const categoriasA = (await publica('/catalogo/categorias', HOST_A).expect(200)).body as {
+        id: number;
+      }[];
+
+      expect(codigos(b)).toEqual([semilla.productoCodigo]);
+      expect(codigos(a)).not.toContain(semilla.productoCodigo);
+      expect(codigos(a).length).toBeGreaterThan(0);
+      expect(
+        categoriasB.map(function (categoria) {
+          return categoria.id;
+        }),
+      ).toEqual([semilla.categoriaId]);
+      expect(
+        categoriasA.some(function (categoria) {
+          return categoria.id === semilla.categoriaId;
+        }),
+      ).toBe(false);
+    });
+
+    it('el detalle y las variantes de B solo se ven desde el subdominio de B', async function () {
+      await publica(`/catalogo/productos/${semilla.productoId}`, HOST_B).expect(200);
+      await publica(`/catalogo/productos/${semilla.productoId}`, HOST_A).expect(404);
+      const desdeA = await publica(`/catalogo/variantes?ids=${semilla.varianteId}`, HOST_A).expect(
+        200,
+      );
+      const desdeB = await publica(`/catalogo/variantes?ids=${semilla.varianteId}`, HOST_B).expect(
+        200,
+      );
+
+      expect(desdeA.body).toEqual([]);
+      expect(desdeB.body).toEqual([expect.objectContaining({ codigo: semilla.productoCodigo })]);
+    });
+
+    it('sin subdominio, el desarrollo local usa la empresa configurada en EMPRESA_PUBLICA_LOCAL', async function () {
+      const local = await publica('/configuracion/publica').expect(200);
+
+      expect(local.body).toEqual({ whatsappBodega: WHATSAPP_A });
+    });
+  });
+
+  describe('subdominio que no corresponde a una empresa activa', function () {
+    it.each([[`desconocida.${DOMINIO}`], [DOMINIO], [`otra.${HOST_A}`]])(
+      '%s responde 404 en configuración y catálogo',
+      async function (host) {
+        for (const ruta of [
+          '/configuracion/publica',
+          '/catalogo/productos',
+          '/catalogo/categorias',
+        ]) {
+          const respuesta = await publica(ruta, host).expect(404);
+          expect((respuesta.body as { message: string }).message).toBe(MENSAJE_EMPRESA_INEXISTENTE);
+        }
+      },
+    );
+
+    it('una empresa inactiva responde 404 aunque su subdominio exista', async function () {
+      await prisma.empresa.update({ where: { id: semilla.empresaId }, data: { activa: false } });
+      try {
+        await publica('/configuracion/publica', HOST_B).expect(404);
+        await publica('/catalogo/productos', HOST_B).expect(404);
+      } finally {
+        await prisma.empresa.update({ where: { id: semilla.empresaId }, data: { activa: true } });
+      }
+    });
+  });
+
+  describe('el cliente no elige la empresa', function () {
+    it('un empresaId en la consulta se rechaza en el catálogo y se ignora en la configuración', async function () {
+      const catalogo = await publica(
+        `/catalogo/productos?empresaId=${semilla.empresaId}`,
+        HOST_A,
+      ).expect(400);
+      expect((catalogo.body as { message: string[] }).message).toContain(
+        'La propiedad empresaId no está permitida',
+      );
+      const configuracion = await publica(
+        `/configuracion/publica?empresaId=${semilla.empresaId}`,
+        HOST_A,
+      ).expect(200);
+      expect(configuracion.body).toEqual({ whatsappBodega: WHATSAPP_A });
+    });
+
+    it('un empresaId en el cuerpo no cambia la empresa', async function () {
+      const respuesta = await publica('/configuracion/publica', HOST_A)
+        .send({ empresaId: semilla.empresaId })
+        .expect(200);
+
+      expect(respuesta.body).toEqual({ whatsappBodega: WHATSAPP_A });
+    });
+
+    it('encabezados del cliente, incluido X-Forwarded-Host sin proxy de confianza, no cambian la empresa', async function () {
+      const respuesta = await publica('/catalogo/productos', HOST_A)
+        .set('X-Forwarded-Host', HOST_B)
+        .set('X-Empresa', EMPRESA_B.identificador)
+        .set('X-Empresa-Id', String(semilla.empresaId))
+        .expect(200);
+      const configuracion = await publica('/configuracion/publica', HOST_A)
+        .set('X-Forwarded-Host', HOST_B)
+        .expect(200);
+
+      expect(codigos(respuesta.body as PaginaCatalogo)).not.toContain(semilla.productoCodigo);
+      expect(configuracion.body).toEqual({ whatsappBodega: WHATSAPP_A });
+    });
+  });
+
+  describe('rutas privadas', function () {
+    it('un token de una empresa en el subdominio de otra responde 401', async function () {
+      for (const [token, host] of [
+        [tokenA, HOST_B],
+        [tokenB, HOST_A],
+        [tokenA, `desconocida.${DOMINIO}`],
+      ] as const) {
+        const respuesta = await privada('/seguridad/perfil', token, host).expect(401);
+        expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SESION_INVALIDA);
+      }
+    });
+
+    it('en el subdominio de su empresa la respuesta es la misma que sin subdominio', async function () {
+      const conHostA = await privada('/inventario/productos', tokenA, HOST_A).expect(200);
+      const sinHostA = await privada('/inventario/productos', tokenA).expect(200);
+      const perfilB = await privada('/seguridad/perfil', tokenB, HOST_B).expect(200);
+      const perfilBSinHost = await privada('/seguridad/perfil', tokenB).expect(200);
+
+      expect(conHostA.body).toEqual(sinHostA.body);
+      expect(perfilB.body).toEqual(perfilBSinHost.body);
+    });
+
+    it('el subdominio nunca autoriza: sin token sigue respondiendo 401', async function () {
+      await request(app.getHttpServer())
+        .get('/api/seguridad/perfil')
+        .set('Host', HOST_A)
+        .expect(401);
+    });
+  });
+});
