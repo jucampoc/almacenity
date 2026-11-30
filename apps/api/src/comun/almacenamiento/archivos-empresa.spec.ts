@@ -182,10 +182,13 @@ describe('FirmaArchivos', function () {
   });
 });
 
+const EMPRESAS_POR_HOST: Record<string, number> = { 'a.prueba': 1, 'b.prueba': 2, '127.0.0.1': 1 };
+
 describe('ServidorArchivos', function () {
   let directorio: string;
   let aplicacion: express.Express;
   const firma = firmaEn(Date.now());
+  const hostsConsultados: string[] = [];
 
   async function escribir(clave: string, contenido = clave): Promise<void> {
     await mkdir(dirname(join(directorio, clave)), { recursive: true });
@@ -194,8 +197,12 @@ describe('ServidorArchivos', function () {
 
   beforeAll(async function () {
     directorio = await mkdtemp(join(tmpdir(), 'almacenity-servidor-'));
-    const servidor = new ServidorArchivos(directorio, firma, function () {
-      return 1;
+    const servidor = new ServidorArchivos(directorio, firma, function (host) {
+      hostsConsultados.push(host);
+      if (host === 'falla.prueba') {
+        return Promise.reject(new Error('Base no disponible'));
+      }
+      return Promise.resolve(EMPRESAS_POR_HOST[host] ?? null);
     });
     aplicacion = express();
     aplicacion.use('/api/archivos', function (peticion, respuesta, siguiente) {
@@ -229,6 +236,64 @@ describe('ServidorArchivos', function () {
 
   it('no sirve fotos de producto de otra empresa aunque el archivo exista', async function () {
     await request(aplicacion).get(`/api/archivos/empresas/2/productos/5/${UUID}.webp`).expect(404);
+  });
+
+  it('cada subdominio sirve solo las fotos con el prefijo de su empresa', async function () {
+    const deA = `/api/archivos/empresas/1/productos/5/${UUID}.webp`;
+    const deB = `/api/archivos/empresas/2/productos/5/${UUID}.webp`;
+
+    const enA = await request(aplicacion).get(deA).set('Host', 'a.prueba').expect(200);
+    const enB = await request(aplicacion).get(deB).set('Host', 'b.prueba').expect(200);
+    await request(aplicacion).get(deB).set('Host', 'a.prueba').expect(404);
+    await request(aplicacion).get(deA).set('Host', 'b.prueba').expect(404);
+
+    expect(Buffer.from(enA.body as Buffer).toString()).toBe(deA.slice('/api/archivos/'.length));
+    expect(Buffer.from(enB.body as Buffer).toString()).toBe(deB.slice('/api/archivos/'.length));
+  });
+
+  it('un subdominio desconocido responde 404, exista o no el archivo', async function () {
+    const existente = await request(aplicacion)
+      .get(`/api/archivos/empresas/1/productos/5/${UUID}.webp`)
+      .set('Host', 'desconocida.prueba')
+      .expect(404);
+    const inexistente = await request(aplicacion)
+      .get(`/api/archivos/empresas/1/productos/5/${OTRO_UUID}.webp`)
+      .set('Host', 'desconocida.prueba')
+      .expect(404);
+
+    expect(existente.body).toEqual(inexistente.body);
+  });
+
+  it('la empresa de la ruta no elige la empresa: encabezados y consulta no la cambian', async function () {
+    await request(aplicacion)
+      .get(`/api/archivos/empresas/2/productos/5/${UUID}.webp`)
+      .query({ empresaId: 2 })
+      .set('Host', 'a.prueba')
+      .set('X-Forwarded-Host', 'b.prueba')
+      .set('X-Empresa-Id', '2')
+      .expect(404);
+  });
+
+  it('un error al resolver la empresa no se convierte en archivo servido ni en 404', async function () {
+    await request(aplicacion)
+      .get(`/api/archivos/empresas/1/productos/5/${UUID}.webp`)
+      .set('Host', 'falla.prueba')
+      .expect(500);
+  });
+
+  it('no consulta la empresa del host para rutas inválidas, antiguas o privadas', async function () {
+    hostsConsultados.length = 0;
+
+    await request(aplicacion).get('/api/archivos/empresas/1/productos/5/').set('Host', 'a.prueba');
+    await request(aplicacion)
+      .get(`/api/archivos/empresas/1/devoluciones/9/${UUID}.webp`)
+      .set('Host', 'a.prueba');
+    await request(aplicacion).get(`/api/archivos/productos/5/${UUID}.webp`).set('Host', 'a.prueba');
+    await request(aplicacion)
+      .get(firma.urlFirmada(`empresas/1/devoluciones/9/${UUID}.webp`))
+      .set('Host', 'b.prueba');
+
+    expect(hostsConsultados).toEqual([]);
   });
 
   it('no sirve fotos de devoluciones por la ruta pública', async function () {
@@ -283,9 +348,18 @@ describe('ServidorArchivos', function () {
       .expect(404);
   });
 
-  it('mantiene las rutas antiguas durante la transición', async function () {
-    await request(aplicacion).get(`/api/archivos/productos/5/${UUID}.webp`).expect(200);
-    await request(aplicacion).get(`/api/archivos/devoluciones/9/${UUID}.webp`).expect(200);
+  it('mantiene las rutas antiguas durante la transición, en cualquier host', async function () {
+    for (const host of ['a.prueba', 'b.prueba', 'desconocida.prueba']) {
+      await request(aplicacion)
+        .get(`/api/archivos/productos/5/${UUID}.webp`)
+        .set('Host', host)
+        .expect(200)
+        .expect('Cache-Control', 'public, max-age=31536000, immutable');
+      await request(aplicacion)
+        .get(`/api/archivos/devoluciones/9/${UUID}.webp`)
+        .set('Host', host)
+        .expect(200);
+    }
   });
 
   it.each([

@@ -1,3 +1,5 @@
+import { EMPRESA_INICIAL_ID } from '../contexto/contexto-peticion';
+
 export const MAXIMO_ID_ARCHIVO = 2147483647;
 
 export type TipoArchivo = 'productos' | 'devoluciones';
@@ -80,4 +82,19 @@ export function esClaveDe(
     analizada.tipo === tipo &&
     analizada.propietarioId === propietarioId
   );
+}
+
+export function esFotoDeProducto(
+  analizada: ClaveArchivo | null,
+  empresaId: number,
+  productoId: number,
+): boolean {
+  if (analizada?.empresaId === null) {
+    return (
+      empresaId === EMPRESA_INICIAL_ID &&
+      analizada.tipo === 'productos' &&
+      analizada.propietarioId === productoId
+    );
+  }
+  return esClaveDe(analizada, empresaId, 'productos', productoId);
 }

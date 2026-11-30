@@ -7,11 +7,13 @@ export const MENSAJE_ENLACE_ARCHIVO_INVALIDO =
 const PREFIJO_PRIVADOS = 'privados/';
 const CACHE_PUBLICO = 'public, max-age=31536000, immutable';
 
+export type ResolverEmpresaDelHost = (host: string) => Promise<number | null>;
+
 export class ServidorArchivos {
   constructor(
     private readonly directorio: string,
     private readonly firma: FirmaArchivos,
-    private readonly empresaDelCatalogo: () => number,
+    private readonly empresaDelHost: ResolverEmpresaDelHost,
   ) {}
 
   manejar(peticion: Request, respuesta: Response, siguiente: NextFunction): void {
@@ -25,18 +27,35 @@ export class ServidorArchivos {
       return;
     }
     const analizada = analizarClave(ruta);
-    if (!analizada || !this.esPublica(analizada)) {
+    if (!analizada) {
       siguiente();
       return;
     }
-    this.enviar(analizada.clave, CACHE_PUBLICO, respuesta, siguiente);
+    if (analizada.empresaId === null) {
+      this.enviar(analizada.clave, CACHE_PUBLICO, respuesta, siguiente);
+      return;
+    }
+    if (analizada.tipo !== 'productos') {
+      siguiente();
+      return;
+    }
+    this.servirDeEmpresa(analizada, peticion, respuesta, siguiente);
   }
 
-  private esPublica(analizada: ClaveArchivo): boolean {
-    if (analizada.empresaId === null) {
-      return true;
-    }
-    return analizada.tipo === 'productos' && analizada.empresaId === this.empresaDelCatalogo();
+  private servirDeEmpresa(
+    analizada: ClaveArchivo,
+    peticion: Request,
+    respuesta: Response,
+    siguiente: NextFunction,
+  ): void {
+    const enviar = this.enviar.bind(this);
+    this.empresaDelHost(peticion.hostname).then(function (empresaId) {
+      if (empresaId === null || empresaId !== analizada.empresaId) {
+        siguiente();
+        return;
+      }
+      enviar(analizada.clave, CACHE_PUBLICO, respuesta, siguiente);
+    }, siguiente);
   }
 
   private servirPrivado(

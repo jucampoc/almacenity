@@ -9,6 +9,7 @@ import type {
   VarianteCatalogo,
 } from '@almacenity/tipos';
 import { calcularPrecioFinal, descuentoEfectivo } from '@almacenity/tipos';
+import { FotosPublicas } from '../../comun/almacenamiento/fotos-publicas';
 import { aPorcentaje, calcularPrecioVigente } from '../inventario.service';
 import {
   CatalogoRepository,
@@ -34,6 +35,11 @@ export function disponibleTotal(variantes: StockVariante[]): number {
   return variantes.reduce(function (total, variante) {
     return total + disponibleDe(variante);
   }, 0);
+}
+
+interface FotoConUrls {
+  url?: string;
+  urlMiniatura: string;
 }
 
 interface Ordenable {
@@ -105,7 +111,25 @@ function aVarianteCarrito(variante: VarianteVisible, ahora: Date): VarianteCarri
 
 @Injectable()
 export class CatalogoService {
-  constructor(private readonly repositorio: CatalogoRepository) {}
+  constructor(
+    private readonly repositorio: CatalogoRepository,
+    private readonly fotosPublicas: FotosPublicas,
+  ) {}
+
+  private fotosDeLaEmpresa<T extends FotoConUrls>(
+    fotos: T[],
+    empresaId: number,
+    productoId: number,
+  ): T[] {
+    const fotosPublicas = this.fotosPublicas;
+    return fotos.filter(function (foto) {
+      return [foto.url, foto.urlMiniatura].every(function (url) {
+        return (
+          url === undefined || fotosPublicas.urlFotoProducto(url, empresaId, productoId) !== null
+        );
+      });
+    });
+  }
 
   async listarCategorias(empresaId: number): Promise<Categoria[]> {
     const categorias = await this.repositorio.listarCategoriasVisibles(empresaId, new Date());
@@ -144,9 +168,11 @@ export class CatalogoService {
     });
     const productos =
       ids.length > 0 ? await this.repositorio.buscarPagina(empresaId, ids, ahora) : [];
+    const fotosDeLaEmpresa = this.fotosDeLaEmpresa.bind(this);
     const porId = new Map(
       productos.map(function (producto) {
-        return [producto.id, aProductoCatalogo(producto, ahora)] as const;
+        const fotos = fotosDeLaEmpresa(producto.fotos, empresaId, producto.id);
+        return [producto.id, aProductoCatalogo({ ...producto, fotos }, ahora)] as const;
       }),
     );
     return {
@@ -170,14 +196,15 @@ export class CatalogoService {
     if (!producto) {
       throw new NotFoundException('El producto no existe');
     }
-    const principal = producto.fotos.find(function (foto) {
+    const fotos = this.fotosDeLaEmpresa(producto.fotos, empresaId, producto.id);
+    const principal = fotos.find(function (foto) {
       return foto.principal;
     });
     const resumen = aProductoCatalogo({ ...producto, fotos: principal ? [principal] : [] }, ahora);
     return {
       ...resumen,
       descripcion: producto.descripcion,
-      fotos: producto.fotos.map(function (foto) {
+      fotos: fotos.map(function (foto) {
         return { url: foto.url, urlMiniatura: foto.urlMiniatura, varianteId: foto.varianteId };
       }),
       variantes: producto.variantes.map(function (variante): VarianteCatalogo {
@@ -195,9 +222,15 @@ export class CatalogoService {
     const ahora = new Date();
     const unicos = [...new Set(ids)];
     const variantes = await this.repositorio.buscarVariantesVisibles(empresaId, unicos, ahora);
+    const fotosDeLaEmpresa = this.fotosDeLaEmpresa.bind(this);
     const porId = new Map(
       variantes.map(function (variante) {
-        return [variante.id, aVarianteCarrito(variante, ahora)] as const;
+        const producto = variante.producto;
+        const fotos = fotosDeLaEmpresa(producto.fotos, empresaId, producto.id);
+        return [
+          variante.id,
+          aVarianteCarrito({ ...variante, producto: { ...producto, fotos } }, ahora),
+        ] as const;
       }),
     );
     return unicos

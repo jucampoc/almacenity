@@ -8,7 +8,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
 import request from 'supertest';
-import type { DetalleDevolucion, FotoProducto, RespuestaInicioSesion } from '@almacenity/tipos';
+import type {
+  DetalleDevolucion,
+  FotoProducto,
+  ProductoCatalogoDetalle,
+  RespuestaInicioSesion,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { MENSAJE_ENLACE_ARCHIVO_INVALIDO } from './../src/comun/almacenamiento/servidor-archivos';
@@ -21,10 +26,13 @@ import {
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
+import { DOMINIO_E2E, hostDeEmpresa } from './dominio-e2e';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const RUTA_ARCHIVOS = '/api/archivos/';
+const HOST_A = hostDeEmpresa('principal');
+const HOSTS_DESCONOCIDOS = [`desconocida.${DOMINIO_E2E}`, DOMINIO_E2E, `otra.${HOST_A}`];
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
 function huella(contenido: Buffer | string): string {
@@ -222,6 +230,97 @@ describe('Archivos por empresa (e2e)', function () {
       await servidor().get(fotoB.urlMiniatura).expect(404);
     });
 
+    it('cada subdominio sirve las fotos de su empresa', async function () {
+      for (const url of [fotoA.url, fotoA.urlMiniatura]) {
+        await servidor()
+          .get(url)
+          .set('Host', HOST_A)
+          .expect(200)
+          .expect('Content-Type', 'image/webp')
+          .expect('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+      for (const url of [fotoB.url, fotoB.urlMiniatura]) {
+        await servidor().get(url).set('Host', HOST_EMPRESA_B).expect(200);
+      }
+    });
+
+    it('A no sirve las fotos de B ni B las de A, aunque el archivo exista', async function () {
+      for (const url of [fotoB.url, fotoB.urlMiniatura]) {
+        await servidor().get(url).set('Host', HOST_A).expect(404);
+      }
+      for (const url of [fotoA.url, fotoA.urlMiniatura]) {
+        await servidor().get(url).set('Host', HOST_EMPRESA_B).expect(404);
+        await servidor()
+          .get(url)
+          .set('Host', HOST_EMPRESA_B)
+          .set('Authorization', `Bearer ${tokenA}`)
+          .expect(404);
+      }
+    });
+
+    it('la ruta de otra empresa responde igual que un archivo inexistente', async function () {
+      const ajena = await servidor().get(fotoB.url).set('Host', HOST_A).expect(404);
+      const inexistente = await servidor()
+        .get(fotoA.url.replace(/[0-9a-f-]{36}\.webp$/, `${randomUUID()}.webp`))
+        .set('Host', HOST_A)
+        .expect(404);
+
+      expect(ajena.body).toEqual(inexistente.body);
+    });
+
+    it.each(HOSTS_DESCONOCIDOS)('%s responde 404 a las fotos de A y de B', async function (host) {
+      for (const url of [fotoA.url, fotoB.url]) {
+        await servidor().get(url).set('Host', host).expect(404);
+      }
+    });
+
+    it('una empresa inactiva deja de servir sus fotos', async function () {
+      await prisma.empresa.update({ where: { id: semilla.empresaId }, data: { activa: false } });
+      try {
+        await servidor().get(fotoB.url).set('Host', HOST_EMPRESA_B).expect(404);
+      } finally {
+        await prisma.empresa.update({ where: { id: semilla.empresaId }, data: { activa: true } });
+      }
+    });
+
+    it('encabezados y consulta del cliente no cambian la empresa', async function () {
+      await servidor()
+        .get(`${fotoB.url}?empresaId=${semilla.empresaId}`)
+        .set('Host', HOST_A)
+        .set('X-Forwarded-Host', HOST_EMPRESA_B)
+        .set('X-Empresa-Id', String(semilla.empresaId))
+        .expect(404);
+    });
+
+    it('el catálogo de cada subdominio entrega URLs que ese subdominio sirve', async function () {
+      const detalleB = (
+        await servidor()
+          .get(`/api/catalogo/productos/${semilla.productoId}`)
+          .set('Host', HOST_EMPRESA_B)
+          .expect(200)
+      ).body as ProductoCatalogoDetalle;
+      const detalleA = (
+        await servidor().get(`/api/catalogo/productos/${productoA}`).set('Host', HOST_A).expect(200)
+      ).body as ProductoCatalogoDetalle;
+
+      const urlsB = detalleB.fotos.flatMap(function (foto) {
+        return [foto.url, foto.urlMiniatura];
+      });
+      const urlsA = detalleA.fotos.flatMap(function (foto) {
+        return [foto.url, foto.urlMiniatura];
+      });
+      expect(urlsB).toEqual(expect.arrayContaining([fotoB.url, fotoB.urlMiniatura]));
+      expect(urlsA).toEqual(expect.arrayContaining([fotoA.url, fotoA.urlMiniatura]));
+      for (const url of urlsB) {
+        expect(url.startsWith(`/api/archivos/empresas/${semilla.empresaId}/`)).toBe(true);
+        await servidor().get(url).set('Host', HOST_EMPRESA_B).expect(200);
+      }
+      for (const url of urlsA) {
+        expect(url).not.toContain(`/empresas/${semilla.empresaId}/`);
+      }
+      await servidor().get(fotoA.url).set('Host', HOST_A).expect(200);
+    });
+
     it('no encuentra una foto de B bajo el prefijo de A', async function () {
       const bajoA = fotoB.url.replace(`/empresas/${semilla.empresaId}/`, '/empresas/1/');
 
@@ -351,6 +450,16 @@ describe('Archivos por empresa (e2e)', function () {
 
       expect(producto.status).toBe(200);
       expect(devolucion.status).toBe(200);
+      for (const host of [HOST_A, HOST_EMPRESA_B, ...HOSTS_DESCONOCIDOS]) {
+        await servidor()
+          .get(`/api/archivos/productos/${productoA}/${archivo}`)
+          .set('Host', host)
+          .expect(200);
+        await servidor()
+          .get(`/api/archivos/devoluciones/${devolucionA}/${archivo}`)
+          .set('Host', host)
+          .expect(200);
+      }
     });
 
     it.each([
@@ -359,8 +468,13 @@ describe('Archivos por empresa (e2e)', function () {
       '/api/archivos/empresas/1/productos/1/%2e%2e%2f%2e%2e%2fdevoluciones%2f1%2fx.webp',
       '/api/archivos/privados/empresas/1/devoluciones/1/x.webp?expira=1&firma=x',
       '/api/archivos/empresas/1/productos/1/',
+      '/api/archivos/empresas/2/productos/1/..%2F..%2F..%2F1%2Fproductos%2F1%2Fx.webp',
+      '/api/archivos/empresas/01/productos/1/00000000-0000-0000-0000-000000000000.webp',
+      '/api/archivos/empresas/1/productos/1/00000000-0000-0000-0000-000000000000.webp/',
     ])('responde 404 a la ruta inválida %s', async function (direccion) {
       await servidor().get(direccion).expect(404);
+      await servidor().get(direccion).set('Host', HOST_A).expect(404);
+      await servidor().get(direccion).set('Host', HOST_EMPRESA_B).expect(404);
     });
   });
 

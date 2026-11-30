@@ -933,8 +933,32 @@ La empresa se resuelve antes de cualquier consulta, a partir del subdominio de l
   - Las e2e fijan `DOMINIO_PUBLICO` en `almacenity.prueba` (`test/dominio-e2e.ts`), y los usuarios de B inician sesión con su subdominio (`HOST_EMPRESA_B`).
   - El inventario de rutas clasifica el registro y el inicio de sesión en `credenciales-empresa.e2e-spec.ts`.
 - **Límites.** El límite de intentos de inicio de sesión sigue con la clave global `IP|teléfono`. Un mismo teléfono en dos empresas comparte ese contador desde una IP: es más estricto, no más débil.
+**Tercera parte de la fase 13 (implementada).** Cubre las fotos públicas de productos.
+- **Servicio de archivos.** `ServidorArchivos` recibe un resolvedor de la empresa del host, que `AlmacenamientoModule` construye con `EmpresaPublicaService.exigirPublica`, el mismo mecanismo de las demás rutas públicas.
+  - `/api/archivos/empresas/{e}/productos/…` se sirve solo si `e` es la empresa resuelta desde el subdominio (o la de `EMPRESA_PUBLICA_LOCAL` fuera del dominio).
+  - El `e` de la ruta no autoriza ni elige empresa: solo se compara con la del host.
+  - Un subdominio desconocido o inactivo, o una ruta con el prefijo de otra empresa, responden el mismo 404 que un archivo inexistente, sin revelar si existe.
+  - Un error al resolver la empresa (por ejemplo, la base caída) pasa al manejador de errores y no se convierte en 404 ni en un archivo servido.
+  - La validación con `analizarClave` se hace antes que la resolución. Las rutas inválidas, las privadas firmadas y las antiguas no consultan la base. La pertenencia se comprueba comparando el prefijo con la empresa del host, sin otra consulta.
+  - Se retiró `empresaDelCatalogo()`.
+- **Catálogo.** `FotosPublicas.urlFotoProducto` (`comun/almacenamiento/fotos-publicas.ts`) acepta una URL de `/api/archivos/…` solo si su clave es de la empresa del catálogo y del mismo producto. Reutiliza `esFotoDeProducto` de `claves-archivos.ts`, la misma regla del borrado: una clave antigua solo vale en la empresa inicial.
+  - Las URL externas o de demostración se devuelven sin cambios.
+  - El listado, el detalle y el carrito omiten cualquier foto cuya URL o miniatura no cumpla esa regla, así que nunca entregan una URL que el subdominio respondería con 404.
+  - Las URL siguen siendo relativas (`/api/archivos/empresas/{e}/productos/…`), así que el navegador las pide al mismo subdominio que sirvió el catálogo.
+- **Rutas antiguas.** `/api/archivos/productos/…` y `/api/archivos/devoluciones/…` siguen públicas en cualquier host durante la ventana de transición (sección 9.3), como en la fase 12. No consultan la empresa del host.
+- **Pruebas.**
+  - `archivos-empresa.e2e-spec.ts` cubre:
+    - A y B sirven sus fotos y miniaturas por sus subdominios;
+    - A no sirve las de B ni B las de A, aunque el archivo exista y aunque se envíe un token;
+    - la ruta ajena responde igual que un archivo inexistente;
+    - los subdominios desconocidos, la raíz del dominio y la empresa inactiva responden 404;
+    - encabezados y consulta no cambian la empresa;
+    - el catálogo de cada subdominio entrega URLs que ese subdominio sirve;
+    - las rutas antiguas responden 200 en cualquier host;
+    - las rutas manipuladas responden 404 en cada host.
+  - `archivos-empresa.spec.ts` cubre el servidor con hosts simulados, que las rutas inválidas, antiguas y privadas no resuelven la empresa, y el error de resolución.
+  - `catalogo.service.spec.ts` cubre el filtro de URLs: otra empresa, otro producto, claves manipuladas, claves antiguas fuera de la empresa inicial y URLs externas.
 - **Pendiente de la fase 13:**
-  - las fotos públicas;
   - la web en cada subdominio;
   - la configuración del proxy de producción;
   - exigir un subdominio en las rutas privadas cuando exista más de una empresa real.
@@ -1371,7 +1395,7 @@ Decisiones:
 ## 9. Archivos
 
 - Claves nuevas: `empresas/{empresaId}/productos/{id}/…` y `empresas/{empresaId}/devoluciones/{id}/…`.
-- Fotos de productos: públicas, servidas bajo la empresa del catálogo.
+- Fotos de productos: públicas, servidas solo en el subdominio de su empresa (fase 13, sección 6.1).
 - Fotos de devoluciones: privadas, por ruta con guard o URL firmada.
 - Los archivos existentes se copian al prefijo de la primera empresa y se actualizan sus URLs en `producto_fotos.url` y `devolucion_fotos.url` (ninguna de las dos tablas tiene trigger de inmutabilidad). Las rutas antiguas se sirven durante una ventana de transición y después se retiran.
 - El adaptador futuro de R2 usa las mismas claves.
@@ -1393,7 +1417,7 @@ Decisiones:
 
   | Ruta | Acceso | Caché |
   |---|---|---|
-  | `/api/archivos/empresas/{e}/productos/{id}/{archivo}` | Pública, solo si `e` es la empresa del catálogo (`empresaDelCatalogo()`, hoy `EMPRESA_INICIAL_ID`; la fase 13 la resuelve por empresa pública) | `public, max-age=31536000, immutable` |
+  | `/api/archivos/empresas/{e}/productos/{id}/{archivo}` | Pública, solo si `e` es la empresa resuelta desde el subdominio con `EmpresaPublicaService` (fase 13, sección 6.1) | `public, max-age=31536000, immutable` |
   | `/api/archivos/privados/empresas/{e}/devoluciones/{id}/{archivo}?expira=…&firma=…` | URL firmada; sin firma válida responde 403 | `private, max-age=<segundos restantes>` |
   | `/api/archivos/empresas/{e}/devoluciones/…` | Nunca (404) | — |
   | `/api/archivos/productos/…` y `/api/archivos/devoluciones/…` | Rutas antiguas, públicas como antes, solo durante la transición | como antes |
@@ -1437,7 +1461,7 @@ Decisiones:
    - pasaron al menos 30 días, el plazo de las URLs antiguas que hayan quedado en navegadores, cachés o mensajes.
 
    Durante la ventana, las fotos antiguas de devoluciones siguen siendo públicas por su URL antigua, igual que antes de la fase. Esto se acepta porque esas URLs ya no se entregan y contienen un uuid.
-7. Retiro, en un commit aparte: quitar la rama de claves antiguas de `ServidorArchivos.esPublica` y las aceptaciones de claves antiguas al borrar, actualizar las pruebas de transición de `archivos-empresa.e2e-spec.ts` para esperar 404, y después borrar `productos/` y `devoluciones/` del directorio (con respaldo).
+7. Retiro, en un commit aparte: quitar la rama de claves antiguas de `ServidorArchivos.manejar` y las aceptaciones de claves antiguas al borrar y en el catálogo (rama antigua de `esFotoDeProducto`), actualizar las pruebas de transición de `archivos-empresa.e2e-spec.ts` para esperar 404, y después borrar `productos/` y `devoluciones/` del directorio (con respaldo).
 
 **Reversión.**
 

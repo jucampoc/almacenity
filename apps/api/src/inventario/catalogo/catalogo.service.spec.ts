@@ -1,4 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
+import { AlmacenamientoLocal } from '../../comun/almacenamiento/almacenamiento-local';
+import { FotosPublicas } from '../../comun/almacenamiento/fotos-publicas';
 import { Prisma } from '../../generated/prisma/client';
 import type { CatalogoRepository } from './catalogo.repository';
 import {
@@ -9,6 +11,12 @@ import {
 } from './catalogo.service';
 
 const EMPRESA = 7;
+const UUID = '0b8f4f1c-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
+
+function archivo(empresaId: number | null, productoId: number, sufijo = ''): string {
+  const prefijo = empresaId === null ? '' : `empresas/${empresaId}/`;
+  return `/api/archivos/${prefijo}productos/${productoId}/${UUID}${sufijo}.webp`;
+}
 
 const AHORA = new Date('2026-10-08T15:00:00.000Z');
 
@@ -93,7 +101,10 @@ describe('CatalogoService', function () {
     buscarDetalle: jest.fn(),
     buscarVariantesVisibles: jest.fn(),
   };
-  const servicio = new CatalogoService(repositorio as unknown as CatalogoRepository);
+  const servicio = new CatalogoService(
+    repositorio as unknown as CatalogoRepository,
+    new FotosPublicas(new AlmacenamientoLocal('/directorio-no-usado')),
+  );
 
   beforeEach(function () {
     jest.useFakeTimers({ now: AHORA });
@@ -268,6 +279,110 @@ describe('CatalogoService', function () {
       fotos: [{ url: '/a.webp', urlMiniatura: '/a-m.webp', varianteId: null }],
       variantes: [{ id: 1, nombre: null, codigo: null, disponible: 38 }],
     });
+  });
+
+  it('el detalle solo entrega fotos de la empresa y del producto, y URLs externas', async function () {
+    const propia = { url: archivo(EMPRESA, 1), urlMiniatura: archivo(EMPRESA, 1, '-miniatura') };
+    repositorio.buscarDetalle.mockResolvedValue({
+      ...productoPagina(1, 'Escoba', [variante(1, 40, 2)]),
+      descripcion: null,
+      fotos: [
+        {
+          url: archivo(8, 1),
+          urlMiniatura: archivo(8, 1, '-miniatura'),
+          varianteId: null,
+          principal: true,
+        },
+        { ...propia, varianteId: null, principal: false },
+        {
+          url: archivo(EMPRESA, 2),
+          urlMiniatura: archivo(EMPRESA, 2),
+          varianteId: null,
+          principal: false,
+        },
+        {
+          url: archivo(null, 1),
+          urlMiniatura: archivo(null, 1),
+          varianteId: null,
+          principal: false,
+        },
+        { url: propia.url, urlMiniatura: archivo(8, 1), varianteId: null, principal: false },
+        {
+          url: '/api/archivos/empresas/7/productos/1/..%2F..%2F8%2Fx.webp',
+          urlMiniatura: propia.urlMiniatura,
+          varianteId: null,
+          principal: false,
+        },
+        {
+          url: '/demo/escoba.webp',
+          urlMiniatura: '/demo/escoba-m.webp',
+          varianteId: null,
+          principal: false,
+        },
+      ],
+    });
+
+    const detalle = await servicio.obtenerProducto(EMPRESA, 1);
+
+    expect(detalle.fotos).toEqual([
+      { ...propia, varianteId: null },
+      { url: '/demo/escoba.webp', urlMiniatura: '/demo/escoba-m.webp', varianteId: null },
+    ]);
+    expect(detalle.fotoPrincipal).toBeNull();
+  });
+
+  it('la empresa inicial conserva sus URLs antiguas durante la transición', async function () {
+    repositorio.buscarDetalle.mockResolvedValue({
+      ...productoPagina(1, 'Escoba', [variante(1, 40, 2)]),
+      descripcion: null,
+      fotos: [
+        {
+          url: archivo(null, 1),
+          urlMiniatura: archivo(null, 1, '-miniatura'),
+          varianteId: null,
+          principal: true,
+        },
+      ],
+    });
+
+    const detalle = await servicio.obtenerProducto(1, 1);
+
+    expect(detalle.fotoPrincipal).toEqual({
+      url: archivo(null, 1),
+      urlMiniatura: archivo(null, 1, '-miniatura'),
+    });
+  });
+
+  it('el listado y el carrito descartan la foto principal de otra empresa', async function () {
+    repositorio.listarCandidatos.mockResolvedValue([
+      { id: 3, nombre: 'Balde', variantes: [variante(3, 5)] },
+    ]);
+    repositorio.buscarPagina.mockResolvedValue([
+      {
+        ...productoPagina(3, 'Balde'),
+        fotos: [{ url: archivo(8, 3), urlMiniatura: archivo(8, 3, '-miniatura') }],
+      },
+    ]);
+    repositorio.buscarVariantesVisibles.mockResolvedValue([
+      {
+        ...variante(3, 5),
+        producto: {
+          id: 3,
+          codigo: 'P-003',
+          nombre: 'Balde',
+          manejaVariantes: false,
+          descuentoPorcentaje: null,
+          fotos: [{ urlMiniatura: archivo(8, 3, '-miniatura') }],
+          precios: productoPagina(3, 'x').precios,
+        },
+      },
+    ]);
+
+    const pagina = await servicio.listarProductos(EMPRESA, {});
+    const [carrito] = await servicio.listarVariantes(EMPRESA, [3]);
+
+    expect(pagina.productos[0].fotoPrincipal).toBeNull();
+    expect(carrito.fotoMiniatura).toBeNull();
   });
 
   it('el detalle de un producto con variantes conserva sus nombres', async function () {

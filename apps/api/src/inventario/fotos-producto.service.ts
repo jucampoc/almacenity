@@ -5,8 +5,12 @@ import {
   ALMACENAMIENTO_ARCHIVOS,
   type AlmacenamientoArchivos,
 } from '../comun/almacenamiento/almacenamiento-archivos';
-import { analizarClave, claveDeEmpresa, esClaveDe } from '../comun/almacenamiento/claves-archivos';
-import { EMPRESA_INICIAL_ID, empresaExigida } from '../comun/contexto/contexto-peticion';
+import {
+  analizarClave,
+  claveDeEmpresa,
+  esFotoDeProducto,
+} from '../comun/almacenamiento/claves-archivos';
+import { empresaExigida } from '../comun/contexto/contexto-peticion';
 import { ProcesadorImagenes } from '../comun/imagenes/procesador-imagenes';
 import type { ProductoFoto } from '../generated/prisma/client';
 import { InventarioRepository } from './inventario.repository';
@@ -19,16 +23,7 @@ function esArchivoDelProducto(clave: string | null, productoId: number): clave i
   if (clave === null) {
     return false;
   }
-  const analizada = analizarClave(clave);
-  const empresaId = empresaExigida();
-  if (analizada?.empresaId === null) {
-    return (
-      empresaId === EMPRESA_INICIAL_ID &&
-      analizada.tipo === 'productos' &&
-      analizada.propietarioId === productoId
-    );
-  }
-  return esClaveDe(analizada, empresaId, 'productos', productoId);
+  return esFotoDeProducto(analizarClave(clave), empresaExigida(), productoId);
 }
 
 @Injectable()
