@@ -1,5 +1,7 @@
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
+import type { SeguridadRepository } from '../../seguridad/seguridad.repository';
 import { SeguridadService } from '../../seguridad/seguridad.service';
 import { contextoDePeticion, ejecutarConContexto } from '../contexto/contexto-peticion';
 import { EmpresaPublicaService, SIN_SUBDOMINIO } from '../empresa-publica/empresa-publica.service';
@@ -153,5 +155,71 @@ describe('AutenticacionGuard', function () {
     await expect(guard.canActivate(conToken())).rejects.toThrow(
       'La petición no tiene contexto; falta el middleware de contexto.',
     );
+  });
+});
+
+describe('AutenticacionGuard con la validación real del token', function () {
+  const jwt = new JwtService({ secret: 'secreto-del-guard', signOptions: { expiresIn: '1h' } });
+  const repositorio = { buscarUsuarioVigente: jest.fn() };
+  const empresas = { empresaDelHostPrivado: jest.fn() };
+  const guard = new AutenticacionGuard(
+    new Reflector(),
+    new SeguridadService(repositorio as unknown as SeguridadRepository, jwt),
+    empresas as unknown as EmpresaPublicaService,
+  );
+
+  beforeEach(function () {
+    repositorio.buscarUsuarioVigente.mockReset();
+    repositorio.buscarUsuarioVigente.mockResolvedValue({
+      id: 7,
+      nombre: 'Encargada',
+      clase: 'empleado',
+      empresaId: 1,
+      rolId: 2,
+      rolNombre: 'Encargada',
+      permisos: [],
+    });
+    empresas.empresaDelHostPrivado.mockReset();
+    empresas.empresaDelHostPrivado.mockResolvedValue(SIN_SUBDOMINIO);
+  });
+
+  function conCarga(token: string, solicitud: Partial<SolicitudAutenticada> = {}) {
+    solicitud.headers = { authorization: `Bearer ${token}` };
+    return crearContexto(ControladorPrueba.prototype.protegida, solicitud);
+  }
+
+  it.each([
+    ['token antiguo sin empresa', { sub: 7, nombre: 'Encargada', rol: 'encargada' }],
+    ['empresaId en texto', { sub: 7, nombre: 'Encargada', empresaId: '1' }],
+    ['empresaId nulo', { sub: 7, nombre: 'Encargada', empresaId: null }],
+    ['sub en texto', { sub: '7', nombre: 'Encargada', empresaId: 1 }],
+    ['sin sub', { nombre: 'Encargada', empresaId: 1 }],
+  ])(
+    '%s: 401 genérico, sin contexto, sin consultar al usuario ni al host',
+    async function (_caso, carga) {
+      const solicitud: Partial<SolicitudAutenticada> = {};
+      const token = await jwt.signAsync(carga);
+
+      await ejecutarConContexto(async function () {
+        await expect(guard.canActivate(conCarga(token, solicitud))).rejects.toThrow(
+          new UnauthorizedException('La sesión no es válida o expiró'),
+        );
+        expect(contextoDePeticion()).toEqual({});
+      });
+      expect(solicitud.usuario).toBeUndefined();
+      expect(repositorio.buscarUsuarioVigente).not.toHaveBeenCalled();
+      expect(empresas.empresaDelHostPrivado).not.toHaveBeenCalled();
+    },
+  );
+
+  it('un token válido fija el usuario y la empresa del token', async function () {
+    const solicitud: Partial<SolicitudAutenticada> = {};
+    const token = await jwt.signAsync({ sub: 7, nombre: 'Encargada', empresaId: 1 });
+
+    await ejecutarConContexto(async function () {
+      await expect(guard.canActivate(conCarga(token, solicitud))).resolves.toBe(true);
+      expect(contextoDePeticion()).toEqual({ usuarioId: 7, empresaId: 1 });
+    });
+    expect(repositorio.buscarUsuarioVigente).toHaveBeenCalledWith(7, 1);
   });
 });

@@ -25,7 +25,6 @@ import {
 } from '@almacenity/tipos';
 import { MENSAJE_TELEFONO_CON_CUENTA } from '@almacenity/tipos';
 import { ClaseUsuario, type Usuario } from '../generated/prisma/client';
-import { EMPRESA_INICIAL_ID } from '../comun/contexto/contexto-peticion';
 import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
 import { violaLlaveForanea } from '../comun/prisma/llave-foranea';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
@@ -49,17 +48,25 @@ export const MENSAJE_ULTIMO_DESARROLLADOR = 'Debe quedar al menos un desarrollad
 
 const MENSAJE_SIN_ROL_CLIENTE = 'La empresa no tiene el rol Cliente';
 
-type CargaRecibida = Omit<CargaToken, 'empresaId'> & { empresaId?: unknown };
+const MAXIMO_ID_TOKEN = 2147483647;
 
-export function empresaDeLaCarga(carga: CargaRecibida): number | null {
-  if (carga.empresaId === undefined) {
-    return EMPRESA_INICIAL_ID;
+export interface SesionDelToken {
+  sub: number;
+  empresaId: number;
+}
+
+function esIdValido(valor: unknown): valor is number {
+  return (
+    typeof valor === 'number' && Number.isInteger(valor) && valor > 0 && valor <= MAXIMO_ID_TOKEN
+  );
+}
+
+export function sesionDeLaCarga(carga: unknown): SesionDelToken | null {
+  if (typeof carga !== 'object' || carga === null) {
+    return null;
   }
-  return typeof carga.empresaId === 'number' &&
-    Number.isInteger(carga.empresaId) &&
-    carga.empresaId > 0
-    ? carga.empresaId
-    : null;
+  const { sub, empresaId } = carga as Record<string, unknown>;
+  return esIdValido(sub) && esIdValido(empresaId) ? { sub, empresaId } : null;
 }
 
 export const MENSAJE_ROL_OBLIGATORIO = 'Indica el rol del usuario con rolId';
@@ -311,18 +318,18 @@ export class SeguridadService {
   }
 
   async validarSesion(token: string): Promise<UsuarioAutenticado | null> {
-    let carga: CargaRecibida;
+    let carga: unknown;
     try {
-      carga = await this.jwt.verifyAsync<CargaRecibida>(token);
+      carga = await this.jwt.verifyAsync<object>(token);
     } catch {
       return null;
     }
-    const empresaId = empresaDeLaCarga(carga);
-    if (empresaId === null || !Number.isInteger(carga.sub)) {
+    const sesion = sesionDeLaCarga(carga);
+    if (sesion === null) {
       return null;
     }
-    const vigente = await this.obtenerUsuarioVigente(carga.sub, empresaId);
-    if (!vigente || vigente.empresaId !== empresaId) {
+    const vigente = await this.obtenerUsuarioVigente(sesion.sub, sesion.empresaId);
+    if (!vigente || vigente.empresaId !== sesion.empresaId) {
       return null;
     }
     return vigente;

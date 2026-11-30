@@ -19,6 +19,8 @@ import {
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import type { PrismaClient } from './../src/generated/prisma/client';
+import { MENSAJE_SESION_INVALIDA } from './../src/comun/mensajes';
+import { hostDeEmpresa } from './dominio-e2e';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const RUTA = '/api/prueba-contexto';
@@ -148,22 +150,72 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
     });
   });
 
-  it('un token antiguo sin empresa se acepta como de la empresa inicial', async function () {
-    const antiguo = await tokenAntiguo(idDuenoA);
+  async function esperarSesionInvalida(token: string): Promise<void> {
+    for (const ruta of [RUTA, '/api/seguridad/perfil', '/api/inventario/productos']) {
+      const respuesta = await consultar(token, ruta).expect(401);
+      expect(respuesta.body).toEqual({
+        statusCode: 401,
+        message: MENSAJE_SESION_INVALIDA,
+        error: 'Unauthorized',
+      });
+    }
+  }
 
-    expect(jwt.decode<Record<string, unknown>>(antiguo)).not.toHaveProperty('empresaId');
-    expect((await consultar(antiguo).expect(200)).body).toEqual({
-      contexto: { usuarioId: idDuenoA, empresaId: EMPRESA_INICIAL_ID },
-      usuario: { sub: idDuenoA, empresaId: EMPRESA_INICIAL_ID },
+  it('un token antiguo sin empresa se rechaza con el 401 genérico, también de la empresa inicial', async function () {
+    const antiguoA = await tokenAntiguo(idDuenoA);
+    const antiguoB = await tokenAntiguo(semilla.usuarios.encargada.id);
+
+    expect(jwt.decode<Record<string, unknown>>(antiguoA)).not.toHaveProperty('empresaId');
+    await esperarSesionInvalida(antiguoA);
+    await esperarSesionInvalida(antiguoB);
+    const sinToken = await request(app.getHttpServer()).get(RUTA).expect(401);
+    expect(sinToken.body).toEqual({
+      statusCode: 401,
+      message: MENSAJE_SESION_INVALIDA,
+      error: 'Unauthorized',
     });
-    await consultar(antiguo, '/api/seguridad/perfil').expect(200);
   });
 
-  it('un token antiguo sin empresa de un usuario de otra empresa se rechaza', async function () {
-    const antiguo = await tokenAntiguo(semilla.usuarios.encargada.id);
+  it('un token sin rol antiguo y sin empresa también se rechaza', async function () {
+    await esperarSesionInvalida(await jwt.signAsync({ sub: idDuenoA, nombre: 'Dueño' }));
+  });
 
-    await consultar(antiguo).expect(401);
-    await consultar(antiguo, '/api/seguridad/perfil').expect(401);
+  it.each([
+    ['empresaId en texto', { empresaId: '1' }],
+    ['empresaId nulo', { empresaId: null }],
+    ['empresaId cero', { empresaId: 0 }],
+    ['empresaId negativo', { empresaId: -1 }],
+    ['empresaId decimal', { empresaId: 1.5 }],
+    ['empresaId fuera de rango', { empresaId: 2147483648 }],
+    ['empresaId como objeto', { empresaId: { id: 1 } }],
+    ['sub en texto', { sub: 'dueno', empresaId: 1 }],
+    ['sub ausente', { sub: undefined, empresaId: 1 }],
+    ['sub fuera de rango', { sub: 2147483648, empresaId: 1 }],
+  ])(
+    'un token con claims inválidos (%s) responde el 401 genérico',
+    async function (_caso, cambios) {
+      const carga: Record<string, unknown> = { sub: idDuenoA, nombre: 'Dueño', ...cambios };
+      if (carga.sub === undefined) {
+        delete carga.sub;
+      }
+
+      await esperarSesionInvalida(await jwt.signAsync(carga));
+    },
+  );
+
+  it('los tokens válidos de cada empresa siguen funcionando y el subdominio debe coincidir', async function () {
+    const tokenA = await entrar(TELEFONO_DUENO_A, CONTRASENA_DUENO_A);
+    const tokenB = await entrar(
+      semilla.usuarios.encargada.telefono,
+      CONTRASENA_EMPRESA_B,
+      HOST_EMPRESA_B,
+    );
+
+    await consultar(tokenA).set('Host', hostDeEmpresa('principal')).expect(200);
+    await consultar(tokenB).set('Host', HOST_EMPRESA_B).expect(200);
+    await consultar(tokenB, '/api/seguridad/perfil').expect(200);
+    await consultar(tokenB).set('Host', hostDeEmpresa('principal')).expect(401);
+    await consultar(tokenA).set('Host', HOST_EMPRESA_B).expect(401);
   });
 
   it('un token cuya empresa no coincide con la del usuario se rechaza', async function () {
@@ -185,10 +237,10 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
     await consultar(conEmpresaInexistente).expect(401);
   });
 
-  it('un token antiguo vencido se rechaza', async function () {
+  it('un token vencido se rechaza aunque tenga empresa', async function () {
     const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: idDuenoA } });
     const vencido = await jwt.signAsync(
-      { sub: usuario.id, nombre: usuario.nombre, rol: ROL_TOKEN_ANTIGUO },
+      { sub: usuario.id, nombre: usuario.nombre, empresaId: EMPRESA_INICIAL_ID },
       { expiresIn: -60 },
     );
 

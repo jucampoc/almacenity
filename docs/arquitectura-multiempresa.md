@@ -981,6 +981,22 @@ Una empresa inexistente responde 404. Una empresa suspendida (D5, sección 10) m
 - Tiempo real (`/api/tiempo-real/eventos`) y push toman la empresa del token.
 - Las fotos de devoluciones dejan el middleware estático y pasan por una ruta con guard o por URLs firmadas.
 
+**Primera parte de la fase 14 (implementada).** Las rutas privadas ya no aceptan tokens sin empresa.
+- `SeguridadService.validarSesion` acepta solo una carga JSON que sea un objeto con `sub` y `empresaId` enteros, positivos y de hasta 2147483647 (`sesionDeLaCarga`).
+  - Un token antiguo sin `empresaId` ya no se interpreta como de la empresa inicial.
+  - Un `empresaId` o un `sub` en texto, nulo, cero, negativo, decimal, fuera de rango o con otro tipo se rechaza. También se rechaza una carga que no sea un objeto.
+  - Esos tokens responden el mismo 401 «La sesión no es válida o expiró» que un token vencido o con otra firma.
+  - Se rechazan antes de consultar al usuario y antes de resolver el host. El guard no fija contexto de empresa ni pone el usuario en la solicitud, así que no hay consultas de negocio. El tiempo real usa la misma validación.
+- Los tokens válidos de cualquier empresa siguen funcionando con las comprobaciones existentes:
+  - el usuario existe, está activo y es de la empresa del token;
+  - si el host es un subdominio, su empresa coincide con la del token.
+- El inicio de sesión y el registro no cambian: ya emitían tokens con `sub` y `empresaId`. Un token antiguo deja de servir y el usuario tiene que volver a iniciar sesión, que es lo que la web hace ante un 401.
+- **Pruebas.**
+  - `seguridad.service.sesion.spec.ts`: tokens válidos de la empresa inicial y de otra empresa; tokens antiguos sin empresa, también de la empresa inicial; `empresaId` y `sub` inválidos; carga que no es objeto.
+  - `autenticacion.guard.spec.ts`: con la validación real, esos tokens dan el 401 genérico sin contexto, sin usuario en la solicitud y sin consultar al usuario ni al host.
+  - `contexto-empresa.e2e-spec.ts`: los tokens antiguos de A y de B y los tokens con claims inválidos responden el 401 genérico en la ruta de prueba de contexto, en el perfil y en el inventario. Los tokens válidos de A y de B funcionan, y en el subdominio de la otra empresa responden 401.
+- **Pendiente de la fase 14:** retirar el `DEFAULT 1` de `empresa_id` en la base. Requiere una migración y revisar que todo el código y las semillas pasen la empresa de forma explícita (sección 11). En esta parte no se cambió el esquema.
+
 ### 6.3 Rutas de plataforma
 
 Prefijo propio (por ejemplo `/api/plataforma`), autenticación de operador de plataforma separada de la de las empresas y conexión con un rol de base distinto (sección 7.2).
@@ -1515,7 +1531,7 @@ Decisiones:
   - La demostración es una empresa separada, con datos sintéticos que se pueden restablecer. Nunca usa los datos de la bodega (fase 17).
 - `empresa_id` se agrega con `NOT NULL DEFAULT <id de la bodega>`. En PostgreSQL agregar una columna con valor constante por defecto no reescribe filas ni dispara triggers de `UPDATE`, así que no choca con `historial_pagos_inmutable` ni con `facturas_anulacion_definitiva`. Está prohibido rellenar con `UPDATE` las tablas inmutables.
 - Los `id`, números de pedido y de factura, fechas, autores y `origen` existentes no cambian. Los números de la bodega continúan desde su máximo actual; una empresa nueva empieza en 1.
-- El valor por defecto se retira solo cuando todo el código pase la empresa de forma explícita.
+- El valor por defecto se retira solo cuando todo el código pase la empresa de forma explícita. Sigue pendiente (fase 14): la primera parte de esa fase solo retiró la aceptación de tokens sin empresa.
 - Cada migración que cambie datos se aplica con respaldo previo, `prisma migrate status`, comparación de conteos y totales (pedidos, facturas, saldos, pagos) antes y después, y procedimiento de restauración probado.
 
 ### Regla de transición
@@ -1715,7 +1731,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 2a | `empresa_id NOT NULL DEFAULT` en las 20 tablas de negocio (sección 4.1), con índices `(empresa_id, …)` | 1 | `feat(db): add company id to business tables` |
 | 2b | `empresa_id NOT NULL DEFAULT` en `usuarios`, `usuario_permisos`, `usuario_permisos_historial` y `suscripciones_push`, con índices; sin cambiar la unicidad de teléfono y correo | 1, D1a | `feat(db): add company id to user relation tables` |
 | 3 | Semilla e2e de dos empresas con valores distintos en todo campo de unicidad global (sección 12), y esqueleto de la suite de aislamiento con el inventario de rutas | 2a, 2b | `test(api): seed two companies for isolation tests` |
-| 4 | Contexto de empresa por petición y `empresaId` en el token, con `sub` igual a `usuarios.id`; el inicio de sesión sigue buscando por teléfono global; los tokens sin empresa se aceptan solo como de la bodega actual hasta su vencimiento | 2b | `feat(auth): carry company context in requests` |
+| 4 | Contexto de empresa por petición y `empresaId` en el token, con `sub` igual a `usuarios.id`; el inicio de sesión sigue buscando por teléfono global; los tokens sin empresa se aceptaban solo como de la bodega actual hasta su vencimiento (retirado en la fase 14, sección 6.2) | 2b | `feat(auth): carry company context in requests` |
 | 5 | Métodos explícitos `enEmpresa`, `enEmpresaPorLotes`, `conTransaccion` y `fueraDeEmpresa` con `set_config` local, regla de ESLint contra consultas directas, modo estricto en pruebas y medición de costo (sección 7.4, D11) | 4, D11 | `feat(api): set company context on every database call` |
 | 6 | Únicos y llaves foráneas compuestas por empresa en las tablas de negocio, incluida `ubicaciones_cuarto_fkey`; pruebas de colisiones de códigos y nombres. Excluye teléfono, correo y todas las llaves hacia `usuarios` (fases 6c, 6d y 16) | 2a, 3 | `refactor(db): scope unique keys and foreign keys by company` |
 | 6b | (D1, opción 1, aprobada) Teléfono y correo únicos por empresa; inicio de sesión y registro buscan en la empresa resuelta por la URL; pruebas de colisiones de credenciales. Implementada con la segunda parte de la fase 13 (sección 6.1) | 2b, 3, 13, D1 | `refactor(auth): scope user credentials by company` |
@@ -1734,7 +1750,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 11c | RLS con `FORCE` en las 4 tablas de relación. Si va antes de la fase 25, el conteo global de desarrolladores necesita una función acotada. Si va después, ese conteo ya salió de la API de la empresa. Desde la fase 27 son 3 tablas: `usuario_permisos` se retiró y el historial es de solo lectura | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Implementadas en la API la configuración y el catálogo (primera parte) y el registro y el inicio de sesión con la fase 6b (segunda parte), sección 6.1 | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
-| 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa | 9, 11, 13 | `refactor(db): require explicit company id` |
+| 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa. Primera parte implementada: las rutas privadas rechazan los tokens sin `empresaId` válido (sección 6.2). Pendiente: retirar el `DEFAULT` en la base | 9, 11, 13 | `refactor(db): require explicit company id` |
 | 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa | 14, D5, D8 | `feat(platform): manage companies and their status` |
 | 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
 | 17 | Semillas de demo por empresa: una empresa de demostración separada, con datos sintéticos restablecibles (D8) | 15, D8 | `chore(db): seed demo data per company` |
