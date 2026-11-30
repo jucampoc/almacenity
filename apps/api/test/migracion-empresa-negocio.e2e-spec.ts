@@ -5,11 +5,17 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 import { numeroPedidoNuevo } from './numeracion-prueba';
-import { enTransaccionSqlRevertida, intentar } from './aislamiento/sql-revertido';
+import {
+  enTransaccionSqlRevertida,
+  insertar,
+  intentar,
+  type Fila,
+} from './aislamiento/sql-revertido';
 
 const TABLAS_NEGOCIO = [
   'clientes',
@@ -33,8 +39,15 @@ const TABLAS_NEGOCIO = [
   'devoluciones',
   'devolucion_fotos',
 ];
-const TABLAS_SIN_OMISION = ['categorias', 'cuartos', 'ubicaciones'];
-const MIGRACION_SIN_OMISION = '20261213120000_categorias_ubicaciones_sin_omision';
+const SIN_OMISION_POR_MIGRACION: Record<string, string[]> = {
+  '20261213120000_categorias_ubicaciones_sin_omision': ['categorias', 'cuartos', 'ubicaciones'],
+  '20261214120000_productos_variantes_fotos_sin_omision': [
+    'productos',
+    'variantes',
+    'producto_fotos',
+  ],
+};
+const TABLAS_SIN_OMISION = Object.values(SIN_OMISION_POR_MIGRACION).flat();
 const VIOLACION_NOT_NULL = '23502';
 const TRIGGERS = [
   'facturas_anulacion_definitiva',
@@ -146,6 +159,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
 
     await tx.productoFoto.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         productoId: variante.productoId,
         url: '/api/archivos/productos/prueba.webp',
         urlMiniatura: '/api/archivos/productos/prueba-miniatura.webp',
@@ -292,49 +306,94 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     }
   });
 
-  it('la fase 14 solo retira el valor por defecto de empresa_id en categorías, cuartos y ubicaciones', function () {
-    expect(sentencias(sqlMigracion(MIGRACION_SIN_OMISION))).toEqual(
-      TABLAS_SIN_OMISION.map(function (tabla) {
-        return `ALTER TABLE "${tabla}" ALTER COLUMN "empresa_id" DROP DEFAULT`;
-      }),
-    );
-  });
+  it.each(Object.entries(SIN_OMISION_POR_MIGRACION))(
+    'la migración %s de la fase 14 solo retira el valor por defecto de empresa_id en sus tablas',
+    function (migracion, tablas) {
+      expect(sentencias(sqlMigracion(migracion))).toEqual(
+        tablas.map(function (tabla) {
+          return `ALTER TABLE "${tabla}" ALTER COLUMN "empresa_id" DROP DEFAULT`;
+        }),
+      );
+    },
+  );
 
-  it('sin valor por defecto, insertar en categorías, cuartos o ubicaciones sin empresa_id falla por NOT NULL', async function () {
+  it('sin valor por defecto, insertar sin empresa_id falla por NOT NULL y con empresa_id funciona', async function () {
     await enTransaccionSqlRevertida(async function (cliente) {
       const sufijo = randomUUID();
-      const sinEmpresa = {
-        categorias: `INSERT INTO "categorias" ("nombre", "actualizado_en") VALUES ('Sin empresa ${sufijo}', now())`,
-        cuartos: `INSERT INTO "cuartos" ("nombre", "actualizado_en") VALUES ('Sin empresa ${sufijo}', now())`,
-        ubicaciones: `INSERT INTO "ubicaciones" ("cuarto", "caja", "actualizado_en") VALUES ('Con empresa ${sufijo}', 'Caja', now())`,
-      };
-      await cliente.query(
-        `INSERT INTO "cuartos" ("empresa_id", "nombre", "actualizado_en") VALUES (1, 'Con empresa ${sufijo}', now())`,
-      );
+      const creadas: Record<string, Fila> = {};
+      const casos: { tabla: string; datos: () => Record<string, unknown> }[] = [
+        {
+          tabla: 'cuartos',
+          datos: function () {
+            return { nombre: `Cuarto sin omisión ${sufijo}` };
+          },
+        },
+        {
+          tabla: 'categorias',
+          datos: function () {
+            return { nombre: `Categoría sin omisión ${sufijo}` };
+          },
+        },
+        {
+          tabla: 'ubicaciones',
+          datos: function () {
+            return { cuarto: creadas.cuartos.nombre, caja: 'Caja sin omisión' };
+          },
+        },
+        {
+          tabla: 'productos',
+          datos: function () {
+            return {
+              codigo: `SIN-OMISION-${sufijo}`,
+              nombre: 'Producto sin omisión',
+              categoria_id: creadas.categorias.id,
+            };
+          },
+        },
+        {
+          tabla: 'variantes',
+          datos: function () {
+            return { producto_id: creadas.productos.id, nombre: 'Única' };
+          },
+        },
+        {
+          tabla: 'producto_fotos',
+          datos: function () {
+            return {
+              producto_id: creadas.productos.id,
+              url: `/api/archivos/sin-omision-${sufijo}.webp`,
+              url_miniatura: `/api/archivos/sin-omision-${sufijo}-miniatura.webp`,
+            };
+          },
+        },
+      ];
+      expect(
+        casos
+          .map(function (caso) {
+            return caso.tabla;
+          })
+          .sort(),
+      ).toEqual([...TABLAS_SIN_OMISION].sort());
 
-      for (const tabla of TABLAS_SIN_OMISION) {
-        const sql = sinEmpresa[tabla as keyof typeof sinEmpresa];
+      for (const caso of casos) {
         const error = await intentar(cliente, function () {
-          return cliente.query(sql);
+          return insertar(cliente, caso.tabla, caso.datos());
         });
-        expect({ tabla, codigo: error?.code, columna: error?.column }).toEqual({
-          tabla,
+        expect({ tabla: caso.tabla, codigo: error?.code, columna: error?.column }).toEqual({
+          tabla: caso.tabla,
           codigo: VIOLACION_NOT_NULL,
           columna: 'empresa_id',
         });
-        const conEmpresa = sql
-          .replace(`"${tabla}" (`, `"${tabla}" ("empresa_id", `)
-          .replace('VALUES (', 'VALUES (1, ');
-        expect(
-          await intentar(cliente, function () {
-            return cliente.query(conEmpresa);
-          }),
-        ).toBeNull();
+        creadas[caso.tabla] = await insertar(cliente, caso.tabla, {
+          empresa_id: EMPRESA_INICIAL_ID,
+          ...caso.datos(),
+        });
+        expect(creadas[caso.tabla].empresa_id).toBe(EMPRESA_INICIAL_ID);
       }
     });
   });
 
-  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo las del lote 2a quedan sin valor por defecto', async function () {
+  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo las de los lotes 2a y 2b quedan sin valor por defecto', async function () {
     const columnas = await prisma.$queryRawUnsafe<
       { tabla: string; nula: string; omision: string | null; tipo: string }[]
     >(

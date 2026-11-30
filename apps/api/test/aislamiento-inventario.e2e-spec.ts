@@ -424,6 +424,7 @@ describe('Aislamiento del inventario entre empresas (e2e)', function () {
     productoA = (
       await prisma.producto.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           codigo: `${PREFIJO_A}base`,
           nombre: 'Producto A de aislamiento',
           categoriaId: categoriaA,

@@ -349,6 +349,7 @@ async function crearProductoDemo(
     : null;
   const producto = await tx.producto.create({
     data: {
+      empresaId: EMPRESA_INICIAL_ID,
       codigo: datos.codigo,
       nombre: datos.nombre,
       categoriaId: categoria.id,
@@ -362,6 +363,7 @@ async function crearProductoDemo(
   for (const variante of datos.variantes) {
     const creada = await tx.variante.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         productoId: producto.id,
         nombre: variante.nombre,
         stockActual: STOCK_INICIAL,

@@ -476,6 +476,7 @@ async function crearVarianteDemo(
 ): Promise<void> {
   const variante = await tx.variante.create({
     data: {
+      empresaId: EMPRESA_INICIAL_ID,
       productoId,
       nombre: datos.nombre,
       codigo: datos.codigo,
@@ -534,6 +535,7 @@ export async function sembrarInventarioDemo(
   for (const datos of pendientes) {
     const producto = await tx.producto.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         codigo: datos.codigo,
         nombre: datos.nombre,
         categoriaId: categorias.get(datos.categoria) as number,

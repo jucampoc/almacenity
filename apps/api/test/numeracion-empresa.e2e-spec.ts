@@ -231,6 +231,7 @@ describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
     });
     const producto = await prisma.producto.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         codigo: `${PREFIJO}1`,
         nombre: 'Producto de numeración por empresa',
         categoriaId: categoria.id,

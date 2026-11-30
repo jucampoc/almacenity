@@ -579,6 +579,11 @@ describe('sembrarInventarioDemo', function () {
     expect(tx.producto.create).toHaveBeenCalledTimes(plan.productos.length);
     expect(tx.precio.create).toHaveBeenCalledTimes(plan.productos.length);
     expect(tx.variante.create).toHaveBeenCalledTimes(variantes().length);
+    for (const llamadas of [tx.producto.create.mock.calls, tx.variante.create.mock.calls]) {
+      for (const [argumentos] of llamadas as [{ data: { empresaId: number } }][]) {
+        expect(argumentos.data.empresaId).toBe(EMPRESA_INICIAL_ID);
+      }
+    }
     expect(tx.movimientoInventario.create).toHaveBeenCalledTimes(
       variantes().reduce(function (suma, variante) {
         return suma + variante.movimientos.length;

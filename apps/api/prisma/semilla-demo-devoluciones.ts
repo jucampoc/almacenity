@@ -340,6 +340,7 @@ async function crearProductos(
   for (const datos of plan.productos) {
     const producto = await tx.producto.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         codigo: datos.codigo,
         nombre: datos.nombre,
         categoriaId: categoria.id,
@@ -358,6 +359,7 @@ async function crearProductos(
     for (const variante of datos.variantes) {
       const creada = await tx.variante.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           productoId: producto.id,
           nombre: variante.nombre,
           codigo: variante.codigo,

@@ -11,6 +11,7 @@ import type {
   RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 import { numeroPedidoNuevo } from './numeracion-prueba';
@@ -108,6 +109,7 @@ describe('Reporte de productos más entregados (e2e)', function () {
   async function crearProducto(sufijo: string, nombre: string, variantes: string[] | null) {
     const producto = await prisma.producto.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         codigo: `${PREFIJO_CODIGO}${sufijo}`,
         nombre,
         categoriaId: idCategoria,

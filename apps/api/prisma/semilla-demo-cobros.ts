@@ -415,6 +415,7 @@ export async function sembrarCobrosDemo(
 
   const producto = await tx.producto.create({
     data: {
+      empresaId: EMPRESA_INICIAL_ID,
       codigo: PRODUCTO_COBROS.codigo,
       nombre: PRODUCTO_COBROS.nombre,
       categoriaId: referencias.categoriaId,
@@ -432,6 +433,7 @@ export async function sembrarCobrosDemo(
   });
   const variante = await tx.variante.create({
     data: {
+      empresaId: EMPRESA_INICIAL_ID,
       productoId: producto.id,
       nombre: PRODUCTO_COBROS.variante,
       stockActual: plan.stockFinal,

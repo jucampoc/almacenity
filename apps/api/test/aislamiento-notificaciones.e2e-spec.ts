@@ -244,6 +244,7 @@ describe('Aislamiento de push, tiempo real y límites entre empresas (e2e)', fun
     });
     const producto = await prisma.producto.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         codigo: `${PREFIJO_A}1`,
         nombre: 'Producto de notificaciones por empresa',
         categoriaId: categoria.id,

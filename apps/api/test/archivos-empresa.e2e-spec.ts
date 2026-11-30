@@ -15,6 +15,7 @@ import type {
   RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { MENSAJE_ENLACE_ARCHIVO_INVALIDO } from './../src/comun/almacenamiento/servidor-archivos';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -516,7 +517,13 @@ describe('Archivos por empresa (e2e)', function () {
         );
       }
       const fila = await prisma.productoFoto.create({
-        data: { productoId: productoA, url, urlMiniatura, principal: false },
+        data: {
+          empresaId: EMPRESA_INICIAL_ID,
+          productoId: productoA,
+          url,
+          urlMiniatura,
+          principal: false,
+        },
       });
       fotosProductoA.push(fila.id);
       return { id: fila.id, archivo };
@@ -557,6 +564,7 @@ describe('Archivos por empresa (e2e)', function () {
       await escribir(antigua('productos', semilla.productoId, `${archivoManipulado}.webp`), 'x');
       const filaManipulada = await prisma.productoFoto.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           productoId: productoA,
           url: `${RUTA_ARCHIVOS}productos/${semilla.productoId}/${archivoManipulado}.webp`,
           urlMiniatura: `${RUTA_ARCHIVOS}productos/${productoA}/../../${archivoManipulado}.webp`,

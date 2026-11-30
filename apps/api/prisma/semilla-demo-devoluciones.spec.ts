@@ -1,3 +1,4 @@
+import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Prisma } from '../src/generated/prisma/client';
@@ -390,6 +391,11 @@ describe('sembrarDevolucionesDemo', function () {
 
     expect(tx.producto.create).toHaveBeenCalledTimes(plan.productos.length);
     expect(tx.variante.create).toHaveBeenCalledTimes(3);
+    for (const llamadas of [tx.producto.create.mock.calls, tx.variante.create.mock.calls]) {
+      for (const [argumentos] of llamadas as [{ data: { empresaId: number } }][]) {
+        expect(argumentos.data.empresaId).toBe(EMPRESA_INICIAL_ID);
+      }
+    }
     expect(tx.pedido.create).toHaveBeenCalledTimes(plan.pedidos.length);
     expect(tx.factura.create).toHaveBeenCalledTimes(plan.pedidos.length);
     expect(tx.pago.create).toHaveBeenCalledTimes(

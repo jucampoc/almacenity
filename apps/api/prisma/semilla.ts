@@ -260,6 +260,7 @@ async function sembrarCatalogo(tx: Prisma.TransactionClient, encargadaId: number
       where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: datos.codigo } },
       update: {},
       create: {
+        empresaId: EMPRESA_INICIAL_ID,
         codigo: datos.codigo,
         nombre: datos.nombre,
         categoriaId: idsCategoria.get(datos.categoria) as number,
@@ -285,6 +286,7 @@ async function sembrarCatalogo(tx: Prisma.TransactionClient, encargadaId: number
         where: { productoId_nombre: { productoId: producto.id, nombre: datosVariante.nombre } },
         update: {},
         create: {
+          empresaId: EMPRESA_INICIAL_ID,
           productoId: producto.id,
           nombre: datosVariante.nombre,
           stockMinimo: datosVariante.stockMinimo,
