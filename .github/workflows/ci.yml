@@ -58,11 +58,14 @@ jobs:
         run: |
           clave_migraciones="$(openssl rand -hex 24)"
           clave_app="$(openssl rand -hex 24)"
+          clave_plataforma="$(openssl rand -hex 24)"
           echo "::add-mask::${clave_migraciones}"
           echo "::add-mask::${clave_app}"
+          echo "::add-mask::${clave_plataforma}"
           {
             echo "DATABASE_URL_MIGRACIONES=postgresql://almacenity_migraciones:${clave_migraciones}@localhost:5432/almacenity?schema=public"
             echo "DATABASE_URL=postgresql://almacenity_app:${clave_app}@localhost:5432/almacenity?schema=public"
+            echo "DATABASE_URL_PLATAFORMA=postgresql://almacenity_plataforma:${clave_plataforma}@localhost:5432/almacenity?schema=public"
           } >> "$GITHUB_ENV"
 
       - name: Revisar formato
@@ -77,13 +80,13 @@ jobs:
       - name: Ejecutar pruebas unitarias
         run: npm test
 
-      - name: Crear los roles de migraciones y de la api
+      - name: Crear los roles de migraciones, de la api y de plataforma
         run: npm run db:roles
 
       - name: Aplicar migraciones con el rol de migraciones
         run: npm run db:deploy
 
-      - name: Aplicar los privilegios del rol de la api a las tablas nuevas
+      - name: Aplicar los privilegios de los roles de la api y de plataforma a las tablas nuevas
         run: npm run db:roles
 
       - name: Cargar datos semilla con el rol de la api

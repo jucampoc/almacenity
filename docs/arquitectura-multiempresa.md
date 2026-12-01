@@ -1602,7 +1602,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 
 | Subfase | Alcance | Depende de |
 |---|---|---|
-| 15a | Rol de base `almacenity_plataforma` con mínimo privilegio | 14, D16 |
+| 15a | Rol de base `almacenity_plataforma` con mínimo privilegio. Primera parte (rol y privilegios) implementada; pendiente la conexión separada | 14, D16 |
 | 15b | Operadores y autenticación de plataforma | 15a |
 | 15c | Permisos de plataforma | 15b |
 | 15d | `subdominio` separado de `identificador` y marca de empresa interna | 15c, D8, D19, D21 |
@@ -1627,6 +1627,20 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 - **Pruebas.**
   - `privilegios-base`: atributos exactos del rol; que no es dueño de nada; que no lee ni escribe tablas de empresa aunque fije `app.empresa_id`; que no inserta ni actualiza `empresas` directamente.
   - Que el rol de la API no ejecuta funciones de plataforma y que el de plataforma no ejecuta `contar_desarrolladores_activos()`.
+- **Primera parte (implementada): el rol y sus privilegios.** La subfase sigue pendiente hasta implementar la conexión separada.
+  - **Rol.** `scripts/roles-base.mjs` crea o actualiza el rol con `LOGIN NOSUPERUSER NOCREATEROLE NOBYPASSRLS NOREPLICATION NOCREATEDB NOINHERIT` y le retira cualquier membresía en otros roles.
+  - **Privilegios.** `ajustarPrivilegiosPlataforma` primero revoca todo: base, esquema, tablas, secuencias y rutinas. Después concede `CONNECT` en la base, `USAGE` en `public` y `SELECT` sobre `empresas` si la tabla existe. `prepararBase` la llama, así que `npm run db:roles` la repite después de cada `db:deploy`. No cambia los privilegios de `almacenity_app` ni de `almacenity_migraciones`.
+  - **Credenciales.** `npm run db:roles` crea el rol solo si `DATABASE_URL_PLATAFORMA` está definida; si no, lo avisa y deja los otros dos roles como antes. La URL tiene que apuntar a la misma base, con un usuario distinto y contraseña.
+    - `.env.example` documenta la variable con un marcador.
+    - El CI genera una contraseña aleatoria enmascarada.
+    - `scripts/pruebas-e2e.mjs` crea `almacenity_plataforma_e2e` con contraseña aleatoria, ajusta sus privilegios después de migrar y pasa su URL solo a las pruebas.
+    - La API todavía no usa la variable.
+  - **Pruebas.** `privilegios-base`, conectada como el rol de plataforma, comprueba:
+    - sus atributos y que no es dueño de objetos ni miembro de otros roles;
+    - que sus privilegios concedidos son exactamente `CONNECT`, `USAGE` y `SELECT` sobre `empresas`, y sus privilegios efectivos sobre todas las tablas, secuencias, el esquema, la base y `contar_desarrolladores_activos()`;
+    - que lee `empresas`, pero no inserta, actualiza, borra ni vacía empresas, no lee `_prisma_migrations`, no crea tablas permanentes ni temporales y no adopta los otros roles;
+    - que no lee usuarios, historial, suscripciones, roles ni tablas de negocio, ni sin contexto ni con `app.empresa_id`;
+    - que volver a ejecutar `prepararBase` dos veces deja idénticos los privilegios y las membresías de los tres roles (`test/reaplicar-privilegios.mjs`, con el rol propietario).
 
 **15b. Operadores y autenticación de plataforma.**
 - **Alcance.**

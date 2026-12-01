@@ -1,7 +1,9 @@
 import 'dotenv/config';
+import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { DatabaseError, Pool, PoolClient } from 'pg';
+import pg, { type DatabaseError, type Pool, type PoolClient } from 'pg';
 import { AppModule } from './../src/app.module';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { poolPropietario } from './propietario';
@@ -32,6 +34,29 @@ const TABLAS_APP = [
   'devoluciones',
   'devolucion_fotos',
 ];
+
+const MENSAJE_SIN_PLATAFORMA =
+  'Las pruebas e2e necesitan DATABASE_URL_PLATAFORMA con el rol de plataforma de la base de pruebas. En local ejecuta "npm run test:e2e" desde la raíz del repositorio.';
+const TABLAS_NEGOCIO_PLATAFORMA = [
+  'usuarios',
+  'usuario_permisos_historial',
+  'suscripciones_push',
+  'roles',
+  'rol_permisos',
+  'roles_historial',
+  'clientes',
+  'productos',
+  'pedidos',
+  'facturas',
+  'pagos',
+];
+
+interface Privilegio {
+  tipo: string;
+  objeto: string;
+  rol: string;
+  privilegio: string;
+}
 
 interface Atributos {
   rol: string;
@@ -72,11 +97,78 @@ async function fallaPorPrivilegio(cliente: PoolClient, sentencia: string): Promi
   throw new Error(`La sentencia debía fallar: ${sentencia}`);
 }
 
+function baseDe(url: string): string {
+  const direccion = new URL(url);
+  return `${direccion.hostname}:${direccion.port || '5432'}${direccion.pathname}`;
+}
+
+function crearPoolPlataforma(): Pool {
+  const url = process.env.DATABASE_URL_PLATAFORMA;
+  const urlApp = process.env.DATABASE_URL;
+  if (!url || !urlApp || baseDe(url) !== baseDe(urlApp)) {
+    throw new Error(MENSAJE_SIN_PLATAFORMA);
+  }
+  return new pg.Pool({ connectionString: url, max: 1 });
+}
+
+async function privilegiosDe(roles: string[]): Promise<Privilegio[]> {
+  return conCliente(poolPropietario(), async function (cliente) {
+    const { rows } = await cliente.query<Privilegio>(
+      `WITH concedidos AS (
+         SELECT 'tabla' AS tipo, c.relname::text AS objeto, a.grantee, a.privilege_type
+         FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         CROSS JOIN LATERAL aclexplode(c.relacl) a
+         WHERE n.nspname = 'public'
+         UNION ALL
+         SELECT 'esquema', n.nspname::text, a.grantee, a.privilege_type
+         FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) a
+         WHERE n.nspname = 'public'
+         UNION ALL
+         SELECT 'base', d.datname::text, a.grantee, a.privilege_type
+         FROM pg_database d CROSS JOIN LATERAL aclexplode(d.datacl) a
+         WHERE d.datname = current_database()
+         UNION ALL
+         SELECT 'rutina', p.oid::regprocedure::text, a.grantee, a.privilege_type
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+         CROSS JOIN LATERAL aclexplode(p.proacl) a
+         WHERE n.nspname = 'public'
+         UNION ALL
+         SELECT 'omision-' || d.defaclobjtype::text, pg_get_userbyid(d.defaclrole)::text, a.grantee, a.privilege_type
+         FROM pg_default_acl d CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+         UNION ALL
+         SELECT 'miembro', g.rolname::text, m.member, 'MEMBER'
+         FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid
+       )
+       SELECT c.tipo, c.objeto, r.rolname AS rol, c.privilege_type AS privilegio
+       FROM concedidos c JOIN pg_roles r ON r.oid = c.grantee
+       WHERE r.rolname = ANY ($1::text[])
+       ORDER BY 3, 1, 2, 4`,
+      [roles],
+    );
+    return rows;
+  });
+}
+
+function reaplicarPrivilegios(veces: number) {
+  const resultado = spawnSync(
+    process.execPath,
+    [resolve(__dirname, 'reaplicar-privilegios.mjs'), String(veces)],
+    { env: process.env, encoding: 'utf8' },
+  );
+  if (resultado.status !== 0) {
+    throw new Error(`No se pudieron reaplicar los privilegios: ${resultado.stderr}`);
+  }
+}
+
 describe('Privilegios de los roles de base de datos (e2e)', function () {
   let app: NestExpressApplication;
   let poolApp: Pool;
   let rolApp: string;
   let rolMigraciones: string;
+  let poolPlataforma: Pool;
+  let rolPlataforma: string;
 
   beforeAll(async function () {
     const modulo: TestingModule = await Test.createTestingModule({
@@ -87,9 +179,12 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
     poolApp = app.get(PrismaService).pool;
     rolApp = (await conCliente(poolApp, atributos)).rol;
     rolMigraciones = (await conCliente(poolPropietario(), atributos)).rol;
+    poolPlataforma = crearPoolPlataforma();
+    rolPlataforma = (await conCliente(poolPlataforma, atributos)).rol;
   });
 
   afterAll(async function () {
+    await poolPlataforma.end();
     await app.close();
   });
 
@@ -312,5 +407,197 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
     });
     expect(resultado.tablas.ajenas).toBe(0);
     expect(resultado.tablas.total).toBeGreaterThan(TABLAS_APP.length);
+  });
+  describe('rol de plataforma', function () {
+    it('es un rol propio, sin superusuario, BYPASSRLS, CREATEROLE, CREATEDB ni replicación', async function () {
+      const propios = await conCliente(poolPlataforma, atributos);
+
+      expect(propios).toEqual({
+        rol: rolPlataforma,
+        superusuario: false,
+        ignoraRls: false,
+        creaRoles: false,
+        creaBases: false,
+        replica: false,
+      });
+      expect([rolApp, rolMigraciones]).not.toContain(rolPlataforma);
+    });
+
+    it('no es dueño de la base, del esquema ni de ningún objeto, ni miembro de otro rol', async function () {
+      const [fila] = await conCliente(poolPlataforma, async function (cliente) {
+        const { rows } = await cliente.query<{
+          objetos: number;
+          tipos: number;
+          funciones: number;
+          esquemas: number;
+          base: boolean;
+          membresias: number;
+        }>(
+          `SELECT
+             (SELECT count(*)::int FROM pg_class WHERE relowner = r.oid) AS "objetos",
+             (SELECT count(*)::int FROM pg_type WHERE typowner = r.oid) AS "tipos",
+             (SELECT count(*)::int FROM pg_proc WHERE proowner = r.oid) AS "funciones",
+             (SELECT count(*)::int FROM pg_namespace WHERE nspowner = r.oid) AS "esquemas",
+             (SELECT datdba = r.oid FROM pg_database WHERE datname = current_database()) AS "base",
+             (SELECT count(*)::int FROM pg_auth_members WHERE member = r.oid) AS "membresias"
+           FROM pg_roles r WHERE r.rolname = current_user`,
+        );
+        return rows;
+      });
+
+      expect(fila).toEqual({
+        objetos: 0,
+        tipos: 0,
+        funciones: 0,
+        esquemas: 0,
+        base: false,
+        membresias: 0,
+      });
+    });
+
+    it('solo tiene CONNECT en la base, USAGE en el esquema y SELECT sobre empresas', async function () {
+      const concedidos = await privilegiosDe([rolPlataforma]);
+
+      const baseActual = await conCliente(poolPlataforma, async function (cliente) {
+        const { rows } = await cliente.query<{ base: string }>(
+          'SELECT current_database() AS "base"',
+        );
+        return rows[0].base;
+      });
+
+      expect(concedidos).toEqual([
+        { tipo: 'base', objeto: baseActual, rol: rolPlataforma, privilegio: 'CONNECT' },
+        { tipo: 'esquema', objeto: 'public', rol: rolPlataforma, privilegio: 'USAGE' },
+        { tipo: 'tabla', objeto: 'empresas', rol: rolPlataforma, privilegio: 'SELECT' },
+      ]);
+    });
+
+    it('sus privilegios efectivos sobre tablas, secuencias, esquema y base son exactamente esos', async function () {
+      const efectivos = await conCliente(poolPlataforma, async function (cliente) {
+        const tablas = await cliente.query<{ tabla: string; privilegios: string[] }>(
+          `SELECT c.relname AS "tabla",
+                  array_remove(ARRAY[
+                    CASE WHEN has_table_privilege(c.oid, 'SELECT') THEN 'SELECT' END,
+                    CASE WHEN has_table_privilege(c.oid, 'INSERT') THEN 'INSERT' END,
+                    CASE WHEN has_table_privilege(c.oid, 'UPDATE') THEN 'UPDATE' END,
+                    CASE WHEN has_table_privilege(c.oid, 'DELETE') THEN 'DELETE' END,
+                    CASE WHEN has_table_privilege(c.oid, 'TRUNCATE') THEN 'TRUNCATE' END,
+                    CASE WHEN has_table_privilege(c.oid, 'REFERENCES') THEN 'REFERENCES' END,
+                    CASE WHEN has_table_privilege(c.oid, 'TRIGGER') THEN 'TRIGGER' END
+                  ], NULL) AS "privilegios"
+           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+           WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+             AND (has_table_privilege(c.oid, 'SELECT') OR has_table_privilege(c.oid, 'INSERT')
+               OR has_table_privilege(c.oid, 'UPDATE') OR has_table_privilege(c.oid, 'DELETE')
+               OR has_table_privilege(c.oid, 'TRUNCATE') OR has_table_privilege(c.oid, 'REFERENCES')
+               OR has_table_privilege(c.oid, 'TRIGGER'))
+           ORDER BY 1`,
+        );
+        const secuencias = await cliente.query<{ total: number }>(
+          `SELECT count(*)::int AS "total"
+           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+           WHERE n.nspname = 'public' AND c.relkind = 'S'
+             AND (has_sequence_privilege(c.oid, 'USAGE') OR has_sequence_privilege(c.oid, 'SELECT')
+               OR has_sequence_privilege(c.oid, 'UPDATE'))`,
+        );
+        const otros = await cliente.query<{
+          usoEsquema: boolean;
+          crearEnEsquema: boolean;
+          conectar: boolean;
+          crearEnBase: boolean;
+          temporales: boolean;
+          contarDesarrolladores: boolean;
+        }>(
+          `SELECT has_schema_privilege('public', 'USAGE') AS "usoEsquema",
+                  has_schema_privilege('public', 'CREATE') AS "crearEnEsquema",
+                  has_database_privilege(current_database(), 'CONNECT') AS "conectar",
+                  has_database_privilege(current_database(), 'CREATE') AS "crearEnBase",
+                  has_database_privilege(current_database(), 'TEMPORARY') AS "temporales",
+                  has_function_privilege('contar_desarrolladores_activos()', 'EXECUTE') AS "contarDesarrolladores"`,
+        );
+        return { tablas: tablas.rows, secuencias: secuencias.rows[0].total, otros: otros.rows[0] };
+      });
+
+      expect(efectivos.tablas).toEqual([{ tabla: 'empresas', privilegios: ['SELECT'] }]);
+      expect(efectivos.secuencias).toBe(0);
+      expect(efectivos.otros).toEqual({
+        usoEsquema: true,
+        crearEnEsquema: false,
+        conectar: true,
+        crearEnBase: false,
+        temporales: false,
+        contarDesarrolladores: false,
+      });
+    });
+
+    it('lee empresas', async function () {
+      const filas = await conCliente(poolPlataforma, async function (cliente) {
+        const { rows } = await cliente.query<{ id: number }>('SELECT id FROM empresas ORDER BY id');
+        return rows;
+      });
+
+      expect(filas).toContainEqual({ id: 1 });
+    });
+
+    it.each([
+      ['crear una empresa', "INSERT INTO empresas (nombre, identificador) VALUES ('Otra', 'otra')"],
+      ['actualizar una empresa', "UPDATE empresas SET nombre = 'Cambiada' WHERE id = 1"],
+      ['borrar una empresa', 'DELETE FROM empresas WHERE id = 1'],
+      ['vaciar empresas', 'TRUNCATE empresas'],
+      ['leer el historial de migraciones', 'SELECT * FROM _prisma_migrations'],
+      ['crear una tabla', 'CREATE TABLE prueba_plataforma (id int)'],
+      ['crear una tabla temporal', 'CREATE TEMPORARY TABLE prueba_plataforma (id int)'],
+      ['adoptar el rol de migraciones', 'SET ROLE PLACEHOLDER_MIGRACIONES'],
+      ['adoptar el rol de la api', 'SET ROLE PLACEHOLDER_APP'],
+    ])('no puede %s', async function (_caso, plantilla) {
+      const sentencia = plantilla
+        .replace('PLACEHOLDER_MIGRACIONES', rolMigraciones)
+        .replace('PLACEHOLDER_APP', rolApp);
+      const error = await conCliente(poolPlataforma, function (cliente) {
+        return fallaPorPrivilegio(cliente, sentencia);
+      });
+
+      expect(error.code).toBe(PRIVILEGIO_INSUFICIENTE);
+    });
+
+    it.each(TABLAS_NEGOCIO_PLATAFORMA)(
+      'no lee %s, ni sin contexto ni fijando app.empresa_id',
+      async function (tabla) {
+        const errores = await conCliente(poolPlataforma, async function (cliente) {
+          const sinContexto = await fallaPorPrivilegio(cliente, `SELECT * FROM ${tabla} LIMIT 1`);
+          await cliente.query('BEGIN');
+          let conContexto: DatabaseError | null = null;
+          try {
+            await cliente.query("SELECT set_config('app.empresa_id', '1', true)");
+            await cliente.query(`SELECT * FROM ${tabla} LIMIT 1`);
+          } catch (error) {
+            conContexto = error as DatabaseError;
+          } finally {
+            await cliente.query('ROLLBACK');
+          }
+          return { sinContexto: sinContexto.code, conContexto: conContexto?.code };
+        });
+
+        expect(errores).toEqual({
+          sinContexto: PRIVILEGIO_INSUFICIENTE,
+          conContexto: PRIVILEGIO_INSUFICIENTE,
+        });
+      },
+    );
+
+    it('volver a ejecutar la preparación de roles deja los mismos privilegios en los tres roles', async function () {
+      const roles = [rolMigraciones, rolApp, rolPlataforma];
+      const antes = await privilegiosDe(roles);
+
+      reaplicarPrivilegios(2);
+      const despues = await privilegiosDe(roles);
+
+      expect(despues).toEqual(antes);
+      expect(
+        despues.filter(function (fila) {
+          return fila.rol === rolPlataforma;
+        }),
+      ).toHaveLength(3);
+    });
   });
 });

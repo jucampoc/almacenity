@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
   ajustarPrivilegiosApp,
+  ajustarPrivilegiosPlataforma,
   crearRoles,
   credencialesDe,
   prepararBase,
@@ -21,6 +22,7 @@ const SUFIJO_E2E = '_e2e';
 const SERVIDORES_LOCALES = ['localhost', '127.0.0.1', '::1', '[::1]'];
 const ROL_MIGRACIONES_E2E = 'almacenity_migraciones_e2e';
 const ROL_APP_E2E = 'almacenity_app_e2e';
+const ROL_PLATAFORMA_E2E = 'almacenity_plataforma_e2e';
 
 function detener(mensaje) {
   console.error(`\n${mensaje}\n`);
@@ -107,15 +109,17 @@ if (urlDesarrollo) {
 const roles = {
   migraciones: { usuario: ROL_MIGRACIONES_E2E, clave: claveAleatoria() },
   app: { usuario: ROL_APP_E2E, clave: claveAleatoria() },
+  plataforma: { usuario: ROL_PLATAFORMA_E2E, clave: claveAleatoria() },
 };
 const urlMigraciones = urlConCredenciales(urlE2e, roles.migraciones);
 const urlApp = urlConCredenciales(urlE2e, roles.app);
+const urlPlataforma = urlConCredenciales(urlE2e, roles.plataforma);
 if (credencialesDe(urlE2e).usuario === ROL_APP_E2E) {
   detener('DATABASE_URL_E2E debe ser un usuario administrador, no el rol de la api.');
 }
 
 console.log(
-  `Preparando la base de pruebas ${e2e.base} en ${e2e.servidor} con los roles ${ROL_MIGRACIONES_E2E} y ${ROL_APP_E2E}…`,
+  `Preparando la base de pruebas ${e2e.base} en ${e2e.servidor} con los roles ${ROL_MIGRACIONES_E2E}, ${ROL_APP_E2E} y ${ROL_PLATAFORMA_E2E}…`,
 );
 try {
   await recrearBase(urlE2e, e2e.base, roles);
@@ -128,6 +132,7 @@ const entorno = {
   ...process.env,
   DATABASE_URL: urlApp,
   DATABASE_URL_MIGRACIONES: urlMigraciones,
+  DATABASE_URL_PLATAFORMA: urlPlataforma,
   ALMACENAMIENTO_DIRECTORIO: directorioArchivos,
   SEMILLA_DEMO: 'false',
 };
@@ -137,11 +142,14 @@ delete entorno.DATABASE_URL_E2E;
 let estado = ejecutar(['run', 'prisma:deploy', '-w', '@almacenity/api'], entorno);
 if (estado === 0) {
   try {
-    await conCliente(urlE2e, function (cliente) {
-      return ajustarPrivilegiosApp(cliente, roles);
+    await conCliente(urlE2e, async function (cliente) {
+      await ajustarPrivilegiosApp(cliente, roles);
+      await ajustarPrivilegiosPlataforma(cliente, { base: e2e.base, ...roles });
     });
   } catch (error) {
-    console.error(`\nNo se pudieron ajustar los privilegios de ${ROL_APP_E2E}: ${error.message}\n`);
+    console.error(
+      `\nNo se pudieron ajustar los privilegios de ${ROL_APP_E2E} y ${ROL_PLATAFORMA_E2E}: ${error.message}\n`,
+    );
     estado = 1;
   }
 }

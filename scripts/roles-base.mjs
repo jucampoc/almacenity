@@ -2,6 +2,7 @@ export const PRIVILEGIOS_TABLAS_APP = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
 export const TABLAS_SOLO_LECTURA_APP = ['empresas'];
 export const TABLAS_SIN_ACCESO_APP = ['_prisma_migrations'];
 export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
+export const TABLAS_LECTURA_PLATAFORMA = ['empresas'];
 
 function nombreSeguro(nombre) {
   if (!/^[a-z_][a-z0-9_]{0,62}$/.test(nombre)) {
@@ -18,7 +19,22 @@ async function asegurarRol(cliente, rol, atributos) {
   await cliente.query(`${verbo} ROLE ${usuario} WITH LOGIN ${atributos} PASSWORD ${clave}`);
 }
 
-export async function crearRoles(clienteAdmin, { migraciones, app }) {
+async function retirarMembresias(cliente, rol) {
+  const usuario = nombreSeguro(rol.usuario);
+  const grupos = await cliente.query(
+    `SELECT g.rolname AS grupo
+     FROM pg_auth_members m
+     JOIN pg_roles g ON g.oid = m.roleid
+     JOIN pg_roles r ON r.oid = m.member
+     WHERE r.rolname = $1`,
+    [usuario],
+  );
+  for (const { grupo } of grupos.rows) {
+    await cliente.query(`REVOKE ${cliente.escapeIdentifier(grupo)} FROM ${usuario}`);
+  }
+}
+
+export async function crearRoles(clienteAdmin, { migraciones, app, plataforma }) {
   await asegurarRol(
     clienteAdmin,
     migraciones,
@@ -29,9 +45,17 @@ export async function crearRoles(clienteAdmin, { migraciones, app }) {
     app,
     'NOSUPERUSER NOCREATEROLE NOBYPASSRLS NOREPLICATION NOCREATEDB NOINHERIT',
   );
+  if (plataforma) {
+    await asegurarRol(
+      clienteAdmin,
+      plataforma,
+      'NOSUPERUSER NOCREATEROLE NOBYPASSRLS NOREPLICATION NOCREATEDB NOINHERIT',
+    );
+    await retirarMembresias(clienteAdmin, plataforma);
+  }
 }
 
-export async function prepararBase(clienteBase, { base, migraciones, app }) {
+export async function prepararBase(clienteBase, { base, migraciones, app, plataforma }) {
   const nombreBase = nombreSeguro(base);
   const migracionesRol = nombreSeguro(migraciones.usuario);
   const appRol = nombreSeguro(app.usuario);
@@ -91,6 +115,7 @@ export async function prepararBase(clienteBase, { base, migraciones, app }) {
      GRANT USAGE, SELECT ON SEQUENCES TO ${appRol}`,
   );
   await ajustarPrivilegiosApp(clienteBase, { app });
+  await ajustarPrivilegiosPlataforma(clienteBase, { base, plataforma });
 }
 
 export async function ajustarPrivilegiosApp(clienteBase, { app }) {
@@ -125,6 +150,30 @@ export async function ajustarPrivilegiosApp(clienteBase, { app }) {
   );
   for (const { firma } of funciones.rows) {
     await clienteBase.query(`GRANT EXECUTE ON FUNCTION public.${firma} TO ${appRol}`);
+  }
+}
+
+export async function ajustarPrivilegiosPlataforma(clienteBase, { base, plataforma }) {
+  if (!plataforma) {
+    return;
+  }
+  const nombreBase = nombreSeguro(base);
+  const plataformaRol = nombreSeguro(plataforma.usuario);
+  await clienteBase.query(`REVOKE ALL ON DATABASE ${nombreBase} FROM ${plataformaRol}`);
+  await clienteBase.query(`GRANT CONNECT ON DATABASE ${nombreBase} TO ${plataformaRol}`);
+  await clienteBase.query(`REVOKE ALL ON SCHEMA public FROM ${plataformaRol}`);
+  await clienteBase.query(`GRANT USAGE ON SCHEMA public TO ${plataformaRol}`);
+  await clienteBase.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${plataformaRol}`);
+  await clienteBase.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${plataformaRol}`);
+  await clienteBase.query(`REVOKE ALL ON ALL ROUTINES IN SCHEMA public FROM ${plataformaRol}`);
+  const existentes = await clienteBase.query(
+    `SELECT tablename AS nombre FROM pg_tables
+     WHERE schemaname = 'public' AND tablename = ANY ($1::text[])`,
+    [TABLAS_LECTURA_PLATAFORMA],
+  );
+  for (const { nombre } of existentes.rows) {
+    const tabla = clienteBase.escapeIdentifier(nombre);
+    await clienteBase.query(`GRANT SELECT ON public.${tabla} TO ${plataformaRol}`);
   }
 }
 
