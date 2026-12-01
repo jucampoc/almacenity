@@ -311,6 +311,7 @@ describe('Anulación de facturas (e2e)', function () {
         for (const pago of pagos) {
           await prisma.pago.create({
             data: {
+              empresaId: EMPRESA_INICIAL_ID,
               facturaId: factura.id,
               monto: 1000,
               medio: pago.medio,
@@ -343,6 +344,7 @@ describe('Anulación de facturas (e2e)', function () {
       });
       await prisma.pago.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           facturaId: factura.id,
           monto: 1000,
           medio: 'transferencia',

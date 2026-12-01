@@ -131,6 +131,7 @@ describe('Confirmación de transferencias (e2e)', function () {
     const confirmado = datos.confirmado ?? false;
     return prisma.pago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         facturaId,
         monto: datos.monto ?? 30000,
         medio: datos.medio ?? 'transferencia',

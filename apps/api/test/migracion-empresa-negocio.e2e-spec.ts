@@ -51,6 +51,7 @@ const SIN_OMISION_POR_MIGRACION: Record<string, string[]> = {
   '20261216120000_clientes_sin_omision': ['clientes'],
   '20261217120000_pedidos_detalles_sin_omision': ['pedidos', 'pedido_detalles'],
   '20261218120000_facturas_cuotas_sin_omision': ['facturas', 'factura_cuotas'],
+  '20261219120000_pagos_cuadres_sin_omision': ['pagos', 'cuadres_efectivo'],
 };
 const TABLAS_SIN_OMISION = Object.values(SIN_OMISION_POR_MIGRACION).flat();
 const VIOLACION_NOT_NULL = '23502';
@@ -227,6 +228,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
     const cuadre = await tx.cuadreEfectivo.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         distribuidorId: repartidor.id,
         recibidoPorId: encargada.id,
         montoEsperado: '10000',
@@ -236,6 +238,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
     const pago = await tx.pago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         facturaId: factura.id,
         monto: '10000',
         medio: 'efectivo',
@@ -462,6 +465,30 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
             };
           },
         },
+        {
+          tabla: 'cuadres_efectivo',
+          datos: function () {
+            return {
+              distribuidor_id: usuario.id,
+              recibido_por: usuario.id,
+              monto_esperado: 5000,
+              monto_entregado: 5000,
+              diferencia: 0,
+            };
+          },
+        },
+        {
+          tabla: 'pagos',
+          datos: function () {
+            return {
+              factura_id: creadas.facturas.id,
+              monto: 5000,
+              medio: 'efectivo',
+              recibido_por: usuario.id,
+              cuadre_id: creadas.cuadres_efectivo.id,
+            };
+          },
+        },
       ];
       expect(
         casos
@@ -489,7 +516,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
   });
 
-  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo las de los lotes 2 y 3 quedan sin valor por defecto', async function () {
+  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo las de los lotes 2, 3 y 4a quedan sin valor por defecto', async function () {
     const columnas = await prisma.$queryRawUnsafe<
       { tabla: string; nula: string; omision: string | null; tipo: string }[]
     >(

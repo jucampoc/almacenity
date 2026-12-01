@@ -207,6 +207,7 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
     const factura = await crearFactura([10000, 10000]);
     await prisma.pago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         facturaId: factura.id,
         monto: 6000,
         medio: 'efectivo',
@@ -291,6 +292,7 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
     const factura = await crearFactura([10000, 10000], cliente.id);
     const antiguo = await prisma.pago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         facturaId: factura.id,
         monto: 1000,
         medio: 'transferencia',

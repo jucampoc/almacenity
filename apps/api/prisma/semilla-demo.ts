@@ -501,6 +501,7 @@ async function crearFacturaDemo(
   for (const pago of factura.pagos) {
     await tx.pago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         facturaId: creada.id,
         monto: pago.monto,
         medio: pago.medio,

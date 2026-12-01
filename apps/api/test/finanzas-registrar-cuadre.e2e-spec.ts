@@ -99,6 +99,7 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
     for (const factura of [vigente, anulada]) {
       await prisma.pago.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           facturaId: factura.id,
           monto: 10000,
           medio: 'efectivo',
@@ -260,6 +261,7 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
     const factura = await crearFactura();
     const cuadre = await prisma.cuadreEfectivo.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         distribuidorId: repartidor.id,
         recibidoPorId: idDueno,
         montoEsperado: 10000,
@@ -269,6 +271,7 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
     });
     const pago = await prisma.pago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         facturaId: factura.id,
         monto: 10000,
         medio: 'efectivo',

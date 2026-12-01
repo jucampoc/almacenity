@@ -75,6 +75,7 @@ describe('Detalle de factura con estado de cuotas (e2e)', function () {
   ) {
     return prisma.pago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         facturaId,
         monto,
         medio,

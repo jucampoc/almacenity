@@ -133,6 +133,7 @@ describe('Registro de pagos del repartidor (e2e)', function () {
     for (const pago of datos.pagos ?? []) {
       await prisma.pago.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           facturaId: factura.id,
           monto: pago.monto,
           medio: pago.confirmado ? 'efectivo' : 'transferencia',

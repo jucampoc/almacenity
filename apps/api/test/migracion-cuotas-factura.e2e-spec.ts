@@ -197,6 +197,7 @@ describe('Migración de cuotas de facturas existentes (e2e)', function () {
       });
       const pago = await tx.pago.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           facturaId: pagada.id,
           monto: 30000,
           medio: 'efectivo',
@@ -277,6 +278,7 @@ describe('Migración de cuotas de facturas existentes (e2e)', function () {
       await expect(
         tx.pago.create({
           data: {
+            empresaId: EMPRESA_INICIAL_ID,
             facturaId: factura.id,
             monto: 1,
             medio: 'efectivo',

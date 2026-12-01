@@ -148,6 +148,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     for (const pago of datos.pagos ?? []) {
       await prisma.pago.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           facturaId: factura.id,
           monto: pago.monto,
           medio: pago.confirmado ? 'transferencia' : 'efectivo',
@@ -483,6 +484,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     async function cuadrar(facturaId: number, monto: string | number) {
       const cuadre = await prisma.cuadreEfectivo.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           distribuidorId: repartidor.id,
           recibidoPorId: idEncargada,
           montoEsperado: monto,
@@ -493,6 +495,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
       cuadres.add(cuadre.id);
       await prisma.pago.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           facturaId,
           monto,
           medio: 'efectivo',
@@ -977,6 +980,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
       if (estado === 'cuadrado') {
         const cuadre = await prisma.cuadreEfectivo.create({
           data: {
+            empresaId: EMPRESA_INICIAL_ID,
             distribuidorId: repartidor.id,
             recibidoPorId: idEncargada,
             montoEsperado: datos.monto ?? 100,
@@ -989,6 +993,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
       }
       return prisma.pago.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           facturaId,
           monto: datos.monto ?? 100,
           medio: datos.medio ?? 'efectivo',

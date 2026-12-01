@@ -427,6 +427,7 @@ async function crearPedido(
   for (const pago of pedido.pagos) {
     await tx.pago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         facturaId: factura.id,
         monto: pago.monto,
         medio: 'transferencia',

@@ -107,6 +107,7 @@ describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', func
     const confirmado = datos.confirmado ?? false;
     const pago = await prisma.pago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         facturaId: factura.id,
         monto: datos.monto ?? 10000,
         medio: datos.medio ?? 'transferencia',

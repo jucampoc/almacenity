@@ -165,6 +165,7 @@ describe('Plan de cuotas en el detalle de Mi pedido (e2e)', function () {
       },
     ]);
     const pago = {
+      empresaId: EMPRESA_INICIAL_ID,
       facturaId: factura.id,
       recibidoPorId: idEncargada,
       nota: NOTA_PRIVADA,

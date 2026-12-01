@@ -102,6 +102,7 @@ describe('Migración del efectivo sin cuadre (e2e)', function () {
     const confirmadoPorId = datos.confirmadoPorId ?? null;
     return tx.pago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         facturaId,
         monto: datos.monto,
         medio: datos.medio ?? 'efectivo',
@@ -116,6 +117,7 @@ describe('Migración del efectivo sin cuadre (e2e)', function () {
   function crearCuadre(tx: Transaccion, monto: number) {
     return tx.cuadreEfectivo.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         distribuidorId: idDistribuidor,
         recibidoPorId: idDueno,
         montoEsperado: monto,

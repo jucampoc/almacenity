@@ -448,6 +448,7 @@ export async function sembrarCobrosDemo(
   for (const cuadre of plan.cuadres) {
     const creado = await tx.cuadreEfectivo.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         distribuidorId: usuarios.distribuidorId,
         recibidoPorId: usuarios.encargadaId,
         fecha: cuadre.fecha,
@@ -511,6 +512,7 @@ export async function sembrarCobrosDemo(
     for (const pago of pedido.pagos) {
       await tx.pago.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           facturaId: factura.id,
           monto: pago.monto,
           medio: pago.medio,

@@ -153,6 +153,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
     const pago = await prisma.pago.findUniqueOrThrow({ where: { id: pagoId } });
     const cuadre = await prisma.cuadreEfectivo.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         distribuidorId: responsable.id,
         recibidoPorId: receptor.id,
         montoEsperado: pago.monto,
@@ -993,6 +994,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
     ) {
       return prisma.pago.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           facturaId: factura.id,
           monto: 1000,
           medio: datos.medio,
@@ -1009,6 +1011,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       const factura = await anuladaHeredada(cancelacion);
       const cuadre = await prisma.cuadreEfectivo.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           distribuidorId: distribuidor.id,
           recibidoPorId: encargada.id,
           montoEsperado: 1000,

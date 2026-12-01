@@ -657,7 +657,7 @@ model FacturaCuota {
 
 model Pago {
   id                Int       @id @default(autoincrement())
-  empresaId         Int       @default(1) @map("empresa_id")
+  empresaId         Int       @map("empresa_id")
   facturaId         Int       @map("factura_id")
   monto             Decimal   @db.Decimal(12, 2)
   medio             MedioPago
@@ -695,7 +695,7 @@ model Pago {
 
 model CuadreEfectivo {
   id             Int      @id @default(autoincrement())
-  empresaId      Int      @default(1) @map("empresa_id")
+  empresaId      Int      @map("empresa_id")
   distribuidorId Int      @map("distribuidor_id")
   recibidoPorId  Int      @map("recibido_por")
   fecha          DateTime @default(now()) @db.Timestamptz(3)

@@ -88,6 +88,7 @@ describe('Cobro de una factura con estado de cuotas (e2e)', function () {
   function pagar(facturaId: number, monto: string, medio: MedioPago, confirmado: boolean) {
     return prisma.pago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         facturaId,
         monto,
         medio,

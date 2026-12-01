@@ -739,6 +739,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
       const factura = await crearFactura({ total: '90000.75', saldo: '12345.67' });
       const cuadre = await prisma.cuadreEfectivo.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           distribuidorId: repartidor.id,
           recibidoPorId: dueno.id,
           montoEsperado: '20000.25',
@@ -750,6 +751,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
       const base = { facturaId: factura.id };
       const pendiente = await prisma.pago.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           ...base,
           monto: '15000.10',
           medio: 'transferencia',
@@ -759,6 +761,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
       });
       const cuadrado = await prisma.pago.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           ...base,
           monto: '20000.25',
           medio: 'efectivo',
@@ -771,6 +774,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
       });
       const confirmado = await prisma.pago.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           ...base,
           monto: '30000.40',
           medio: 'transferencia',
@@ -868,12 +872,20 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
       const ids: number[] = [];
       for (const monto of [300, 100, 200]) {
         const pago = await prisma.pago.create({
-          data: { facturaId: factura.id, monto, medio: 'efectivo', recibidoPorId: dueno.id, fecha },
+          data: {
+            empresaId: EMPRESA_INICIAL_ID,
+            facturaId: factura.id,
+            monto,
+            medio: 'efectivo',
+            recibidoPorId: dueno.id,
+            fecha,
+          },
         });
         ids.push(pago.id);
       }
       const anterior = await prisma.pago.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           facturaId: factura.id,
           monto: 50,
           medio: 'efectivo',
