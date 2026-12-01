@@ -1033,7 +1033,7 @@ CREATE POLICY pedidos_empresa ON pedidos
 
 - **Tablas protegidas.** Las 8 tablas de inventario tienen `ENABLE ROW LEVEL SECURITY` y `FORCE ROW LEVEL SECURITY`: `categorias`, `cuartos`, `ubicaciones`, `productos`, `variantes`, `producto_fotos`, `precios` y `movimientos_inventario`.
   - Cada una tiene la política `<tabla>_empresa` para todos los comandos y todos los roles, con `USING` y `WITH CHECK` iguales: `empresa_id = NULLIF(current_setting('app.empresa_id', true), '')::int`.
-  - Las demás tablas siguen sin RLS hasta las fases 11b y 11c.
+  - Las demás tablas siguen sin RLS hasta las fases 11b y 11c (ambas implementadas después).
 - **Quién queda sujeto.**
   - El rol de la api (`almacenity_app`) queda sujeto a las políticas: no es dueño y no tiene `BYPASSRLS` (fase 10).
   - El rol de migraciones también es dueño de las tablas, pero su `BYPASSRLS` le permite ejecutar migraciones de datos.
@@ -1056,7 +1056,7 @@ CREATE POLICY pedidos_empresa ON pedidos
     - El catálogo público responde con productos de la empresa inicial y sin productos de B.
   - Las suites de inventario existentes, incluida `aislamiento-inventario` (que comprueba que ninguna fila de B cambia), pasan con RLS activo.
 - **Límites.**
-  - Las tablas de ventas y finanzas (11b) y las de relación con usuarios (11c) siguen sin RLS.
+  - Las tablas de ventas y finanzas (11b) y las de relación con usuarios (11c) siguen sin RLS. Se protegieron después en esas fases.
   - El catálogo y el registro públicos dependen de la fase 13.
   - RLS sigue sin proteger frente a SQL arbitrario con las credenciales de la API (7.0).
 - **Resultados:** Prisma validate, build, lint, formato y tipos sin errores; unitarias de la api, 78 suites y 1116 pruebas en verde; e2e en modo estricto con el rol de la api y RLS activo, 83 suites y 1926 pruebas en verde.
@@ -1066,7 +1066,7 @@ CREATE POLICY pedidos_empresa ON pedidos
 - **Tablas protegidas.** Las 12 tablas de ventas y finanzas tienen `ENABLE` y `FORCE ROW LEVEL SECURITY` y la política `<tabla>_empresa`, igual a la de 11a: todos los comandos y roles, con `USING` y `WITH CHECK` sobre `empresa_id = NULLIF(current_setting('app.empresa_id', true), '')::int`.
   - Las tablas son `clientes`, `pedidos`, `pedido_detalles`, `facturas`, `factura_cuotas`, `pagos`, `cuadres_efectivo`, `excepciones_pago`, `excepciones_pago_eventos`, `reembolsos_pago`, `devoluciones` y `devolucion_fotos`.
   - Con las 8 de 11a quedan protegidas las 20 tablas de negocio de 4.1.
-  - Las 4 tablas de relación con usuarios (`usuarios`, `usuario_permisos`, `usuario_permisos_historial` y `suscripciones_push`) siguen sin RLS hasta la fase 11c.
+  - Las tablas de relación con usuarios siguen sin RLS hasta la fase 11c. En ese momento eran 4; desde la fase 27 son 3, porque `usuario_permisos` se retiró.
 - **Rol de la api y rol de migraciones.** El rol de la api queda sujeto a las políticas. El rol de migraciones conserva `BYPASSRLS`.
 - **Registro público.**
   - Antes escribía y enlazaba el cliente sin contexto (`enTransaccionFueraDeEmpresa`) y con RLS en `clientes` habría fallado. Por decisión del dueño usa el mismo mecanismo temporal del catálogo: `SeguridadRepository.enTransaccionDeRegistroPublico` llama a `PrismaService.enEmpresaPublica` con el motivo existente `ruta-publica-hasta-fase-13` y la empresa inicial.
@@ -1095,9 +1095,38 @@ CREATE POLICY pedidos_empresa ON pedidos
   - `rls-inventario.e2e-spec.ts` se ajustó: ahora exige que solo las tablas de usuarios sigan sin RLS.
   - `limpiarEmpresaB` borra también los cuadres de B.
 - **Límites.**
-  - Las tablas de relación con usuarios se protegen en la fase 11c.
+  - Las tablas de relación con usuarios se protegen en la fase 11c (implementada a continuación).
   - El catálogo y el registro públicos usan la empresa inicial hasta la fase 13.
 - **Resultados:** Prisma validate, build, lint, formato y tipos sin errores; unitarias de la api, 78 suites y 1117 pruebas en verde; e2e en modo estricto con el rol de la api y RLS en las 20 tablas de negocio, 84 suites y 1979 pruebas en verde.
+
+**Implementación de la fase 11c** (migración `20261222120000_rls_usuarios_relacion`, posterior a `20261221120000_devoluciones_sin_omision`):
+
+- **Tablas protegidas.** Las 3 tablas de relación con usuarios tienen `ENABLE` y `FORCE ROW LEVEL SECURITY` y la política `<tabla>_empresa`, igual a la de 11a y 11b: todos los comandos y roles, con `USING` y `WITH CHECK` sobre `empresa_id = NULLIF(current_setting('app.empresa_id', true), '')::int`.
+  - Las tablas son `usuarios`, `usuario_permisos_historial` y `suscripciones_push`. `usuario_permisos` ya no existe (fase 27).
+  - Sin `app.empresa_id`, la política no deja leer ni escribir ninguna fila.
+  - Con las 20 de negocio y las 3 de roles (`roles`, `rol_permisos` y `roles_historial`, fase 24), todas las tablas con `empresa_id` tienen RLS. Las políticas de roles no cambiaron.
+  - Los triggers no cambian: `usuario_permisos_historial_solo_lectura` y `usuario_permisos_historial_sin_vaciar` siguen haciendo el historial de solo lectura, y `usuarios_empresa_inmutable` y `usuarios_proteger_desarrollador` siguen activos.
+- **Rol de la api.** Sigue sin `BYPASSRLS`, no es superusuario ni dueño de ninguna tabla. El rol de migraciones, dueño de las tablas, conserva `BYPASSRLS`; por eso las semillas, los fixtures de prueba y las migraciones de datos no cambian.
+- **Accesos de la API.** Todos fijan ya el contexto de empresa con los métodos existentes, así que no necesitaron cambios:
+  - inicio de sesión y registro: `enEmpresaPublica` con la empresa del subdominio (fase 13);
+  - validación de sesión, también en tiempo real: `enEmpresaDeSesion` con la empresa del token;
+  - perfil, usuarios, permisos, historial, push, repartidores y destinatarios de notificaciones: `enEmpresa`.
+  - La e2e completa con RLS activo y sin otros cambios solo falló en las dos aserciones que afirmaban que estas tablas seguían sin RLS.
+- **Último desarrollador activo (única excepción, decidida por el dueño).** `contarDesarrolladoresActivos` contaba los desarrolladores de todas las empresas, y con RLS solo habría visto los de la empresa de la sesión. Como el rol de desarrollador es de plataforma hasta la fase 16, la regla sigue siendo global:
+  - la migración crea `contar_desarrolladores_activos()`, una función `SECURITY DEFINER` con `search_path` fijo que solo devuelve el número de desarrolladores activos, sin filas ni datos;
+  - se ejecuta con los privilegios de su dueño, el rol de migraciones, que salta RLS;
+  - la migración revoca `EXECUTE` a `PUBLIC`, y `ajustarPrivilegiosApp` (`scripts/roles-base.mjs`, usado por `npm run db:roles` y por el script e2e) lo concede solo al rol de la api, si la función existe;
+  - `SeguridadRepository.contarDesarrolladoresActivos` la llama dentro de la misma transacción. No hay otra lectura global de usuarios.
+  - Por la API, el conteo global y uno por empresa darían hoy el mismo resultado: solo un desarrollador modifica a otro y nadie puede desactivarse a sí mismo, así que siempre hay al menos dos desarrolladores activos en la empresa del cambio. La función conserva la regla global tal como estaba, sin depender de esas otras reglas.
+  - Hasta correr `npm run db:roles` después de `db:deploy`, el rol de la api no puede ejecutarla y cambiar o desactivar un desarrollador falla. El procedimiento de despliegue ya exige ese paso antes de arrancar la API.
+- **Pruebas.**
+  - `rls-usuarios.e2e-spec.ts`, con el rol de la api y datos de A y B:
+    - estado y políticas exactos de las 3 tablas y de las 3 de roles; el rol de la api sin `BYPASSRLS` ni tablas propias; la función como `SECURITY DEFINER`, ejecutable por el rol de la api y no por `PUBLIC`; los triggers del historial habilitados;
+    - en cada tabla, con el contexto de A: solo ve sus filas, no actualiza ni borra las de B, e insertar o mover una fila a B se rechaza (`42501`; en el historial responde antes el trigger de solo lectura, y en `usuarios` el de empresa inmutable al mover);
+    - sin contexto no lee ni modifica ninguna fila ni puede insertar;
+    - el contexto desaparece tras `COMMIT`, `ROLLBACK` y un error con `ROLLBACK`, al reutilizar la misma conexión;
+    - flujos de la API: inicio de sesión por subdominio, perfil y carga de permisos de A y B, permisos e historial de un usuario de B desde A (404), suscripción push en la empresa de la sesión (B no puede tomarla: 409), y la regla del último desarrollador. Con el contexto de A, la función devuelve el total de todas las empresas mientras `usuarios` solo muestra los de A; por la API, un desarrollador de A desactiva a otro de A, lo que confirma que el rol de la api puede ejecutarla.
+  - `rls-inventario` y `rls-ventas-finanzas` ya no exigen que las tablas de usuarios sigan sin RLS.
 
 ### 7.2 Roles de base
 
@@ -1710,7 +1739,7 @@ Implementación de la fase 3:
 
 - El script e2e (`scripts/pruebas-e2e.mjs`) activa el permiso de varias empresas en la base `_e2e` que recrea; el CI corre las e2e con ese mismo script.
 - La empresa B la crea `sembrarEmpresaB` (`apps/api/test/aislamiento/semilla-empresa-b.ts`) al iniciar cada suite de aislamiento, y `limpiarEmpresaB` la elimina al terminar. No queda sembrada de forma permanente porque, hasta las fases 9, las rutas no filtran por empresa y sus datos aparecerían en las aserciones de las demás suites. La semilla se niega a correr si la base no termina en `_e2e` o no tiene el permiso.
-- `apps/api/test/aislamiento/inventario-rutas.ts` clasifica cada ruta como caso de aislamiento (archivo de pruebas existente), pendiente de una fase (9a–9f, 12 o 13; hoy solo quedan pendientes las rutas de la fase 13) o exclusión con motivo; `aislamiento-rutas.e2e-spec.ts` lo compara con las rutas registradas en Nest.
+- `apps/api/test/aislamiento/inventario-rutas.ts` clasifica cada ruta como caso de aislamiento (archivo de pruebas existente), pendiente de una fase (9a–9f, 12 o 13) o exclusión con motivo. Desde la fase 11c no queda ninguna ruta pendiente: las de catálogo y configuración públicos apuntan a `empresas-publicas.e2e-spec.ts`; `aislamiento-rutas.e2e-spec.ts` lo compara con las rutas registradas en Nest.
 - **Modo estricto** (sección 7.4) activo en pruebas desde la fase 5.
 
 Implementación de la fase 9a (inventario):
@@ -1856,8 +1885,8 @@ Implementación de la fase 9e (seguridad, usuarios y permisos):
   - Sin los cambios fallan 10 de sus 19 pruebas.
 - **Cambio posterior.** Las fases 25 y 27 (roles por empresa, sección 5.5) reemplazan la asignación por enum y retiran los ajustes por usuario que administra el desarrollador (D14). Los filtros por empresa de 9e se conservan en usuarios y en el historial de permisos, que queda como registro de solo lectura.
 - **Límites de la fase 9e.**
-  - `usuarios` y sus tablas de relación aún no tienen RLS (fase 11c). El aislamiento depende de los filtros del repositorio y de las llaves compuestas.
-  - El conteo global de desarrolladores lee todas las empresas, así que la fase 11c tiene que resolverlo con una función acotada o con el rol de plataforma (fase 16).
+  - `usuarios` y sus tablas de relación aún no tenían RLS. Desde la fase 11c (sección 7.1) el aislamiento también lo impone la base.
+  - El conteo global de desarrolladores leía todas las empresas. La fase 11c lo resolvió con la función acotada `contar_desarrolladores_activos()` (sección 7.1).
 - **Resultados:** e2e en modo estricto, 86 suites y 2026 pruebas en verde; unitarias de la api, 79 suites y 1179 pruebas en verde; build, lint, formato y tipos sin errores.
 
 - **Pruebas a nivel de base** tras activar RLS: con `almacenity_app` y contexto de A, un `SELECT` directo sobre cada tabla de empresa no devuelve filas de B; sin contexto, devuelve cero filas.
@@ -1889,7 +1918,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 9f | Push, tiempo real y límites de peticiones; las suscripciones se guardan con la empresa del usuario (implementada, sección 12) | 4, 6c | `refactor(api): scope notifications and events by company` |
 | 10 | Roles de base (`migraciones`, `app`) en Docker, CI, e2e y Prisma (implementada, sección 7.2) | 5 | `chore(db): separate migration and application roles` |
 | 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9. 11a (inventario) y 11b (ventas y finanzas) implementadas, sección 7.1 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
-| 11c | RLS con `FORCE` en las 4 tablas de relación. Si va antes de la fase 25, el conteo global de desarrolladores necesita una función acotada. Si va después, ese conteo ya salió de la API de la empresa. Desde la fase 27 son 3 tablas: `usuario_permisos` se retiró y el historial es de solo lectura | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
+| 11c | RLS con `FORCE` en las 3 tablas de relación con usuarios (`usuarios`, `usuario_permisos_historial` y `suscripciones_push`; `usuario_permisos` se retiró en la fase 27). El conteo global de desarrolladores usa la función acotada `contar_desarrolladores_activos()`. Implementada (sección 7.1) | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Implementadas en la API la configuración y el catálogo (primera parte) y el registro y el inicio de sesión con la fase 6b (segunda parte), sección 6.1 | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa. Primera parte implementada: las rutas privadas rechazan los tokens sin `empresaId` válido (sección 6.2). Segunda parte implementada por lotes (sección 11): 1 (tablas de relación con usuarios), 2 (inventario), 3 (ventas), 4 (finanzas) y 5 (devoluciones). Fase completa | 9, 11, 13 | `refactor(db): require explicit company id` |

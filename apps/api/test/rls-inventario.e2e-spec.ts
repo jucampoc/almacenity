@@ -29,7 +29,6 @@ const TABLAS_INVENTARIO = [
   'precios',
   'movimientos_inventario',
 ] as const;
-const TABLAS_SIN_RLS_AUN = ['usuarios', 'usuario_permisos_historial', 'suscripciones_push'];
 const EXPRESION =
   "(empresa_id = (NULLIF(current_setting('app.empresa_id'::text, true), ''::text))::integer)";
 const URL_FOTO = '/api/archivos/productos/rls.webp';
@@ -180,14 +179,14 @@ describe('Row Level Security en las tablas de inventario (e2e)', function () {
     await app.close();
   });
 
-  it('las 8 tablas de inventario tienen RLS activo y forzado, con una política USING y WITH CHECK por empresa, y las de usuarios siguen sin RLS', async function () {
+  it('las 8 tablas de inventario tienen RLS activo y forzado, con una política USING y WITH CHECK por empresa', async function () {
     const prisma = clientePropietario();
     const estado = await prisma.$queryRawUnsafe<
       { tabla: string; activo: boolean; forzado: boolean }[]
     >(
       `SELECT relname AS "tabla", relrowsecurity AS "activo", relforcerowsecurity AS "forzado"
        FROM pg_class WHERE relname = ANY ($1::text[]) ORDER BY relname COLLATE "C"`,
-      [...TABLAS_INVENTARIO, ...TABLAS_SIN_RLS_AUN],
+      [...TABLAS_INVENTARIO],
     );
     const politicas = await prisma.$queryRawUnsafe<
       {
@@ -206,15 +205,11 @@ describe('Row Level Security en las tablas de inventario (e2e)', function () {
       [...TABLAS_INVENTARIO],
     );
 
-    const protegidas = new Set<string>(TABLAS_INVENTARIO);
-    for (const fila of estado) {
-      const debe = protegidas.has(fila.tabla);
-      expect({ tabla: fila.tabla, activo: fila.activo, forzado: fila.forzado }).toEqual({
-        tabla: fila.tabla,
-        activo: debe,
-        forzado: debe,
-      });
-    }
+    expect(estado).toEqual(
+      [...TABLAS_INVENTARIO].sort().map(function (tabla) {
+        return { tabla, activo: true, forzado: true };
+      }),
+    );
     expect(politicas).toEqual(
       [...TABLAS_INVENTARIO].sort().map(function (tabla) {
         return {

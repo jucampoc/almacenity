@@ -32,7 +32,6 @@ const TABLAS = [
   'devolucion_fotos',
 ] as const;
 const INMUTABLES = new Set<string>(['excepciones_pago_eventos', 'reembolsos_pago']);
-const TABLAS_SIN_RLS = ['usuarios', 'usuario_permisos_historial', 'suscripciones_push'];
 const EXPRESION =
   "(empresa_id = (NULLIF(current_setting('app.empresa_id'::text, true), ''::text))::integer)";
 
@@ -269,14 +268,14 @@ describe('Row Level Security en las tablas de ventas y finanzas (e2e)', function
     await app.close();
   });
 
-  it('las 12 tablas de ventas y finanzas tienen RLS activo y forzado con su política; las de usuarios siguen sin RLS', async function () {
+  it('las 12 tablas de ventas y finanzas tienen RLS activo y forzado con su política', async function () {
     const prisma = clientePropietario();
     const estado = await prisma.$queryRawUnsafe<
       { tabla: string; activo: boolean; forzado: boolean }[]
     >(
       `SELECT relname AS "tabla", relrowsecurity AS "activo", relforcerowsecurity AS "forzado"
        FROM pg_class WHERE relname = ANY ($1::text[]) ORDER BY relname COLLATE "C"`,
-      [[...TABLAS, ...TABLAS_SIN_RLS]],
+      [[...TABLAS]],
     );
     const politicas = await prisma.$queryRawUnsafe<
       {
@@ -292,18 +291,16 @@ describe('Row Level Security en las tablas de ventas y finanzas (e2e)', function
               qual AS "usando", with_check AS "chequeo"
        FROM pg_policies WHERE schemaname = 'public' AND tablename = ANY ($1::text[])
        ORDER BY tablename COLLATE "C"`,
-      [[...TABLAS, ...TABLAS_SIN_RLS]],
+      [[...TABLAS]],
     );
 
-    const protegidas = new Set<string>(TABLAS);
     expect(estado).toEqual(
-      [...TABLAS, ...TABLAS_SIN_RLS]
+      [...TABLAS]
         .sort(function (x, y) {
           return x < y ? -1 : 1;
         })
         .map(function (tabla) {
-          const debe = protegidas.has(tabla);
-          return { tabla, activo: debe, forzado: debe };
+          return { tabla, activo: true, forzado: true };
         }),
     );
     expect(politicas).toEqual(

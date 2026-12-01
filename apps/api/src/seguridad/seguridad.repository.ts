@@ -242,10 +242,12 @@ export class SeguridadRepository {
     });
   }
 
-  contarDesarrolladoresActivos(tx?: Transaccion): Promise<number> {
-    return this.prisma.conTransaccion(tx, function (cliente) {
-      return cliente.usuario.count({ where: { clase: ClaseUsuario.desarrollador, activo: true } });
+  async contarDesarrolladoresActivos(tx?: Transaccion): Promise<number> {
+    const filas = await this.prisma.conTransaccion(tx, function (cliente) {
+      return cliente.$queryRaw<{ total: number }[]>`
+        SELECT contar_desarrolladores_activos() AS total`;
     });
+    return filas[0].total;
   }
 
   async buscarEmpresaDeUsuario(tx: Transaccion, id: number): Promise<number | null> {

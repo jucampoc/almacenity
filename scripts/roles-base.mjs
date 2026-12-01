@@ -1,6 +1,7 @@
 export const PRIVILEGIOS_TABLAS_APP = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
 export const TABLAS_SOLO_LECTURA_APP = ['empresas'];
 export const TABLAS_SIN_ACCESO_APP = ['_prisma_migrations'];
+export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
 
 function nombreSeguro(nombre) {
   if (!/^[a-z_][a-z0-9_]{0,62}$/.test(nombre)) {
@@ -111,6 +112,19 @@ export async function ajustarPrivilegiosApp(clienteBase, { app }) {
     if (TABLAS_SOLO_LECTURA_APP.includes(nombre)) {
       await clienteBase.query(`GRANT SELECT ON public.${tabla} TO ${appRol}`);
     }
+  }
+  const funciones = await clienteBase.query(
+    `SELECT firma FROM (
+       SELECT p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' AS firma
+       FROM pg_proc p
+       JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public'
+     ) f
+     WHERE firma = ANY ($1::text[])`,
+    [FUNCIONES_APP],
+  );
+  for (const { firma } of funciones.rows) {
+    await clienteBase.query(`GRANT EXECUTE ON FUNCTION public.${firma} TO ${appRol}`);
   }
 }
 
