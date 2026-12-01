@@ -330,7 +330,7 @@ model UsuarioPermisoHistorial {
 
 model Cliente {
   id            Int      @id @default(autoincrement())
-  empresaId     Int      @default(1) @map("empresa_id")
+  empresaId     Int      @map("empresa_id")
   usuarioId     Int?     @unique @map("usuario_id")
   nombre        String
   telefono      String

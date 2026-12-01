@@ -131,6 +131,7 @@ describe('Pedidos a nombre de un cliente (e2e)', function () {
     idInactivo = (
       await prisma.cliente.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           nombre: 'Tienda Cerrada E2E',
           telefono: `${PREFIJO_TELEFONOS}0099`,
           direccion: 'Calle 0',

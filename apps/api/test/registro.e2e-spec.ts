@@ -9,6 +9,7 @@ import {
   type RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { asignacionDeRol, clientePropietario } from './propietario';
@@ -182,6 +183,7 @@ describe('Registro de clientes (e2e)', function () {
       creados.push(
         await prisma.cliente.create({
           data: {
+            empresaId: EMPRESA_INICIAL_ID,
             ...dato,
             direccion: `Dirección ${dato.nombre}`,
             creadoEn: new Date(dato.creadoEn),

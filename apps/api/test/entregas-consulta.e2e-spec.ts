@@ -12,6 +12,7 @@ import type {
   TableroEntregas,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { Prisma } from './../src/generated/prisma/client';
 import { EntregasRepository } from './../src/ventas/entregas/entregas.repository';
@@ -282,6 +283,7 @@ describe('Consulta de entregas (e2e)', function () {
     it('no incluye pedidos sin asignar ni datos de sus clientes', async function () {
       const ajeno = await prisma.cliente.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           nombre: 'Cliente sin asignar e2e',
           telefono: `${PREFIJO_TELEFONO}9001`,
           direccion: 'Calle Reservada 99 # 1-23',

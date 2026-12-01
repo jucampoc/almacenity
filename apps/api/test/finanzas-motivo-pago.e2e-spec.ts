@@ -10,6 +10,7 @@ import type {
   RespuestaRegistrarPago,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { numeroPedidoNuevo } from './numeracion-prueba';
@@ -278,7 +279,12 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
 
   it('el motivo guardado llega separado de la nota en el registro, el cobro y el historial general; un pago antiguo responde motivo null', async function () {
     const cliente = await prisma.cliente.create({
-      data: { nombre: NOMBRE_CLIENTE_MOTIVO, telefono: '3990099001', direccion: 'Calle privada 1' },
+      data: {
+        empresaId: EMPRESA_INICIAL_ID,
+        nombre: NOMBRE_CLIENTE_MOTIVO,
+        telefono: '3990099001',
+        direccion: 'Calle privada 1',
+      },
     });
     const factura = await crearFactura([10000, 10000], cliente.id);
     const antiguo = await prisma.pago.create({

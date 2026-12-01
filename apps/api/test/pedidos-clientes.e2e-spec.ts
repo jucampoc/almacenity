@@ -5,6 +5,7 @@ import { hash } from 'bcryptjs';
 import request from 'supertest';
 import type { ClienteFiltroPedidos, Permiso, RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -66,6 +67,7 @@ describe('Clientes para el filtro de pedidos (e2e)', function () {
     contadorClientes += 1;
     return prisma.cliente.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         nombre,
         activo,
         telefono: `${PREFIJO_TELEFONO_CLIENTE}${String(contadorClientes).padStart(3, '0')}`,

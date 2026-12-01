@@ -10,6 +10,7 @@ import type {
   RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { cargarExcepcionesHistoricas, limpiarExcepciones } from './excepciones-prueba';
 import { numeroPedidoNuevo } from './numeracion-prueba';
@@ -156,6 +157,7 @@ describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', func
     repartidor = await crearUsuario('100', 'distribuidor');
     const creado = await prisma.cliente.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         nombre: 'Cliente revisión',
         telefono: `${PREFIJO_TELEFONO}900`,
         direccion: 'Carrera Reservada 12 # 3-45',

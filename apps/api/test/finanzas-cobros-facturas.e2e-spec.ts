@@ -14,6 +14,7 @@ import type {
   RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { Prisma } from './../src/generated/prisma/client';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { fechaEnZona, inicioDelDia, sumarDias } from './../src/comun/fechas/zona-horaria';
@@ -722,6 +723,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     function crearCliente(nombre: string, sufijo: string) {
       return prisma.cliente.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           nombre,
           telefono: `${PREFIJO_CLIENTE}${sufijo}`,
           direccion: `Dirección privada ${sufijo}`,
@@ -1001,6 +1003,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     function crearCliente(nombre: string, sufijo: string) {
       return prisma.cliente.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           nombre,
           telefono: `${PREFIJO_CLIENTE}${sufijo}`,
           direccion: `Dirección privada ${sufijo}`,
@@ -1553,6 +1556,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     function crearCliente(nombre: string, sufijo: string, activo = true) {
       return prisma.cliente.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           nombre,
           telefono: `${PREFIJO_CLIENTE}${sufijo}`,
           direccion: `Dirección privada ${sufijo}`,

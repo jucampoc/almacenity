@@ -393,6 +393,7 @@ describe('Consulta de facturas (e2e)', function () {
       return prisma.cliente.createMany({
         data: nombres.map(function (nombre, indice) {
           return {
+            empresaId: EMPRESA_INICIAL_ID,
             nombre,
             activo,
             telefono: `${PREFIJO_TELEFONO_CLIENTE}${activo ? 1 : 2}${String(indice).padStart(2, '0')}`,
@@ -582,6 +583,7 @@ describe('Consulta de facturas (e2e)', function () {
     function crearCliente(sufijo: string, activo = true) {
       return prisma.cliente.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           nombre: NOMBRE,
           telefono: `${PREFIJO_TELEFONO_CLIENTE}${sufijo}`,
           direccion: 'Calle reservada 45',

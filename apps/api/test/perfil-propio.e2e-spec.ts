@@ -5,6 +5,7 @@ import { compare, hash } from 'bcryptjs';
 import request from 'supertest';
 import type { PerfilPropio, RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { asignacionDeRol, clientePropietario } from './propietario';
@@ -49,6 +50,7 @@ describe('Perfil propio (e2e)', function () {
     if (rol === 'cliente') {
       await prisma.cliente.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           usuarioId: usuario.id,
           nombre: usuario.nombre,
           telefono: usuario.telefono,
@@ -115,7 +117,12 @@ describe('Perfil propio (e2e)', function () {
     it('cambia el teléfono del usuario y de su cliente; el nuevo teléfono sirve para entrar', async function () {
       const cliente = await crearUsuario('02', 'cliente');
       const ajeno = await prisma.cliente.create({
-        data: { nombre: 'Cliente sin cuenta', telefono: `${PREFIJO}02`, direccion: 'Otra' },
+        data: {
+          empresaId: EMPRESA_INICIAL_ID,
+          nombre: 'Cliente sin cuenta',
+          telefono: `${PREFIJO}02`,
+          direccion: 'Otra',
+        },
       });
 
       const respuesta = await como(await token(`${PREFIJO}02`), 'patch', RUTA_PERFIL)

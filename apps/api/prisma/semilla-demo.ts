@@ -328,7 +328,11 @@ async function sembrarClientesDemo(
     const existente = await tx.cliente.findFirst({
       where: { telefono: datos.telefono, nombre: datos.nombre, usuarioId: null },
     });
-    ids.push(existente ? existente.id : (await tx.cliente.create({ data: datos })).id);
+    ids.push(
+      existente
+        ? existente.id
+        : (await tx.cliente.create({ data: { ...datos, empresaId: EMPRESA_INICIAL_ID } })).id,
+    );
   }
   return ids;
 }

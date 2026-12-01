@@ -4,6 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { DetallePedidoCliente, RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -295,7 +296,12 @@ describe('Plan de cuotas en el detalle de Mi pedido (e2e)', function () {
 
   it('el pedido financiado de otro cliente responde 404 igual que uno inexistente', async function () {
     const ajeno = await prisma.cliente.create({
-      data: { nombre: 'Cliente ajeno cuotas', telefono: TELEFONO_AJENO, direccion: 'Calle 1' },
+      data: {
+        empresaId: EMPRESA_INICIAL_ID,
+        nombre: 'Cliente ajeno cuotas',
+        telefono: TELEFONO_AJENO,
+        direccion: 'Calle 1',
+      },
     });
     const { pedido } = await crearPedidoFacturado(ajeno.id, [
       { fecha: '2031-02-07T05:00:00.000Z', vencimiento: '2031-02-08T04:59:59.999Z', monto: '5000' },

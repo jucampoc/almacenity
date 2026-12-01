@@ -12,6 +12,7 @@ import type {
   RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { buscarClaves, clavesConCosto } from './detector-claves';
 import { numeroPedidoNuevo } from './numeracion-prueba';
@@ -473,6 +474,7 @@ describe('Buscar pedido para devolución (e2e)', function () {
       contadorClientes += 1;
       return prisma.cliente.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           nombre,
           telefono: `${PREFIJO_CLIENTE}${String(contadorClientes).padStart(3, '0')}`,
           direccion: 'Calle reservada 99',

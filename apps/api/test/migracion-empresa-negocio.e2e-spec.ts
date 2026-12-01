@@ -47,6 +47,7 @@ const SIN_OMISION_POR_MIGRACION: Record<string, string[]> = {
     'producto_fotos',
   ],
   '20261215120000_precios_movimientos_sin_omision': ['precios', 'movimientos_inventario'],
+  '20261216120000_clientes_sin_omision': ['clientes'],
 };
 const TABLAS_SIN_OMISION = Object.values(SIN_OMISION_POR_MIGRACION).flat();
 const VIOLACION_NOT_NULL = '23502';
@@ -331,6 +332,16 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
       );
       const casos: { tabla: string; datos: () => Record<string, unknown> }[] = [
         {
+          tabla: 'clientes',
+          datos: function () {
+            return {
+              nombre: `Cliente sin omisión ${sufijo}`,
+              telefono: '3990099001',
+              direccion: 'Calle sin omisión',
+            };
+          },
+        },
+        {
           tabla: 'cuartos',
           datos: function () {
             return { nombre: `Cuarto sin omisión ${sufijo}` };
@@ -424,7 +435,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
   });
 
-  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo las de los lotes 2a, 2b y 2c quedan sin valor por defecto', async function () {
+  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo las de los lotes 2 y 3a quedan sin valor por defecto', async function () {
     const columnas = await prisma.$queryRawUnsafe<
       { tabla: string; nula: string; omision: string | null; tipo: string }[]
     >(
