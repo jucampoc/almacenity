@@ -117,7 +117,7 @@ Para impedirlo, la fase 6c relaciona cada fila con un usuario de su misma empres
 
 Sin `empresa_id`. El rol de aplicación solo lee lo indispensable (por ejemplo, su propia empresa).
 
-- `empresas`: nombre visible, identificador interno estable (D8), subdominio público (D2), estado, datos públicos como el número de WhatsApp, que hoy es la variable `WHATSAPP_BODEGA`.
+- `empresas`: nombre visible, `identificador` interno, estable y no reutilizable (D8, D19), `subdominio` público, distinto del identificador (D2, D19), `activa` como indicador de publicación y un estado operativo separado (D20), marca de empresa interna (D8) y datos públicos como el número de WhatsApp, que hoy es la variable `WHATSAPP_BODEGA`. Hoy `identificador` hace también de subdominio; la subfase 15d los separa (sección 10.1).
 - `dominios`: pospuesta. D2 deja los dominios propios para más adelante.
 - `planes`, `suscripciones`, `eventos_facturacion` (webhooks de la pasarela).
 - `operadores_plataforma` y `accesos_soporte` (sección 10).
@@ -961,7 +961,7 @@ La empresa se resuelve antes de cualquier consulta, a partir del subdominio de l
 - **Pendiente de la fase 13:**
   - la web en cada subdominio;
   - la configuración del proxy de producción;
-  - exigir un subdominio en las rutas privadas cuando exista más de una empresa real.
+  - exigir un subdominio en las rutas privadas cuando exista más de una empresa real (subfase 15f, sección 10.1).
 
 Rutas afectadas:
 
@@ -971,12 +971,12 @@ Rutas afectadas:
 - `POST /api/seguridad/iniciar-sesion` (opción 1)
 - fotos públicas de productos
 
-Una empresa inexistente responde 404. Una empresa suspendida (D5, sección 10) mantiene visible su catálogo público, pero con la compra desactivada: el registro y la creación de pedidos responden con el estado de la empresa. `GET /api/salud` sigue siendo global.
+Una empresa inexistente responde el 404 genérico, y desde la fase 13 también una no publicada (`activa` falso). Una empresa suspendida (D5, D18 y D20, sección 10.1) sigue publicada y mantiene visible su catálogo público, pero con la compra desactivada: el registro y la creación de pedidos responden `403` con un código estable, por ejemplo `EMPRESA_SUSPENDIDA` (D21). `GET /api/salud` sigue siendo global.
 
 ### 6.2 Rutas privadas
 
 - El token lleva `empresaId`.
-- El guard de autenticación valida en cada petición que el usuario existe, está activo, pertenece a esa empresa y que la empresa admite acceso según su estado. Con D5, una empresa suspendida solo admite lecturas: el dueño entra en modo de solo lectura, actualiza la facturación y exporta sus datos; el resto de las escrituras se rechaza.
+- El guard de autenticación valida en cada petición que el usuario existe, está activo, pertenece a esa empresa y que la empresa admite acceso según su estado operativo. Con D5 y D18, en una empresa suspendida solo el dueño entra, en modo de solo lectura; empleados y clientes quedan bloqueados, y toda operación bloqueada responde `403` con el código estable de D21. La suspensión rige para las solicitudes nuevas desde que se confirma; una operación en curso puede terminar. Actualizar la facturación y exportar los datos llegan con las fases 18 y 19 y la fase 21 (sección 10.1).
 - Si la empresa también se resuelve por la URL, el guard exige que coincida con la del token. Así, un token de una empresa no sirve en el subdominio de otra.
 - Tiempo real (`/api/tiempo-real/eventos`) y push toman la empresa del token.
 - Las fotos de devoluciones dejan el middleware estático y pasan por una ruta con guard o por URLs firmadas.
@@ -999,7 +999,7 @@ Una empresa inexistente responde 404. Una empresa suspendida (D5, sección 10) m
 
 ### 6.3 Rutas de plataforma
 
-Prefijo propio (por ejemplo `/api/plataforma`), autenticación de operador de plataforma separada de la de las empresas y conexión con un rol de base distinto (sección 7.2).
+Prefijo propio (por ejemplo `/api/plataforma`), autenticación de operador de plataforma separada de la de las empresas y conexión con un rol de base distinto (sección 7.2). Diseño y subfases en la sección 10.1.
 
 ## 7. Contexto de empresa con RLS
 
@@ -1134,7 +1134,7 @@ CREATE POLICY pedidos_empresa ON pedidos
 |---|---|---|
 | `almacenity_migraciones` | `prisma migrate deploy` y migraciones de datos | Dueño de las tablas; `BYPASSRLS`. Sus credenciales solo existen en el proceso de despliegue, nunca en el entorno de la API en ejecución |
 | `almacenity_app` | La API | Sin `BYPASSRLS`, no superusuario, no dueño, sin `CREATE` en el esquema ni DDL; solo `SELECT/INSERT/UPDATE/DELETE` sobre las tablas que usa y `USAGE` sobre sus secuencias; sin acceso a tablas de plataforma salvo las filas y columnas que necesita (por ejemplo, su empresa) |
-| `almacenity_plataforma` | Módulo de plataforma y tareas de suscripción | Acceso a tablas de plataforma; acceso a datos de una empresa solo durante un acceso de soporte vigente (D6), y siempre auditado. Credenciales separadas de las de la API de empresas |
+| `almacenity_plataforma` | Módulo de plataforma y tareas de suscripción | Acceso a tablas de plataforma; sin `BYPASSRLS` ni escritura general sobre tablas de empresa: crea empresas y sus roles predeterminados, y las suspende o reactiva, solo con funciones `SECURITY DEFINER` acotadas (D16, sección 10.1); acceso a datos de una empresa solo durante un acceso de soporte vigente (D6, fase 16), y siempre auditado. Credenciales separadas de las de la API de empresas |
 
 Hoy `DATABASE_URL` usa el superusuario de la imagen: con él ninguna política tendría efecto. El cambio de rol afecta `docker-compose.yml`, el CI, `scripts/pruebas-e2e.mjs` y `prisma.config.ts`, porque las migraciones necesitan su propia URL.
 
@@ -1189,7 +1189,7 @@ Separar roles limita lo que puede hacer el código de la API (no puede alterar e
   Mientras no se haga, `DATABASE_URL` puede seguir apuntando al superusuario y todo funciona como antes.
 - **Límites.**
   - `CREATEDB` del rol de migraciones solo hace falta en desarrollo.
-  - El rol `almacenity_plataforma` llegará con la fase 15.
+  - El rol `almacenity_plataforma` llegará con la fase 15 (subfase 15a, sección 10.1).
   - Mientras RLS no esté activo (fase 11), el rol de la api sigue viendo todas las filas: el aislamiento depende de las consultas de las fases 9.
 - **Resultados:** Prisma validate, build, lint, formato y tipos sin errores; unitarias de la api, 78 suites y 1116 pruebas en verde; e2e en modo estricto con el rol de la api, 82 suites y 1889 pruebas en verde; simulación del paso de desarrollo completa.
 
@@ -1534,7 +1534,7 @@ Decisiones:
   - No hay cobro por pedido en la oferta inicial.
   - Los precios y los límites numéricos no están fijados: se validan con pilotos y entrevistas.
   - Los primeros cobros se gestionan a mano. La pasarela se automatiza después de validar la recurrencia (fases 18 y 19).
-- **Suspensión (D5, aprobada).** Una empresa con un pago vencido tiene un período de gracia de 7 días antes de suspenderse.
+- **Suspensión (D5, aprobada; precisada por D18, D20 y D21 en la sección 10.1).** Una empresa con un pago vencido tiene un período de gracia de 7 días antes de suspenderse.
   - Durante la suspensión se bloquean las escrituras y los pedidos nuevos.
   - El dueño puede entrar en modo de solo lectura, actualizar la facturación y exportar los datos.
   - El catálogo público sigue visible, con la compra desactivada.
@@ -1552,11 +1552,205 @@ Decisiones:
   - La primera versión puede usar un procedimiento operativo probado. Los objetivos de recuperación se publican después de medirlos.
 - Las tareas de suscripción (vencimientos, avisos, suspensión) corren con el rol de plataforma y un bloqueo asesor propio, para que se ejecuten una sola vez aunque haya varias instancias.
 
+### 10.1 Diseño de la fase 15 (sin implementar)
+
+La fase 15 se divide en subfases pequeñas; cada una es una solicitud de implementación y un commit. No adelanta nada de la fase 16: el rol de plataforma y los operadores no leen ni escriben datos de negocio de ninguna empresa.
+
+**Reglas aprobadas (D16 a D21).**
+
+- **D16. Funciones de plataforma privilegiadas.**
+  - Crear empresas y sus roles predeterminados se hace con funciones `SECURITY DEFINER` acotadas.
+  - Cada función tiene propietario controlado, `search_path` fijo y seguro, referencias cualificadas con el esquema y ningún SQL dinámico.
+  - `EXECUTE` se revoca a `PUBLIC` y se concede solo al rol de plataforma.
+  - El rol de plataforma no tiene escritura general sobre tablas de empresa ni `BYPASSRLS`.
+  - Las funciones posteriores de suspensión y reactivación pasan la misma revisión de privilegios.
+- **D17. Primer dueño.**
+  - Se activa con una invitación de un solo uso, aleatoria, de corta vigencia y ligada a la empresa y al teléfono.
+  - El dueño establece su contraseña al aceptar. Ningún operador define ni comunica una contraseña.
+  - El token se almacena de forma segura y nunca aparece en logs.
+  - La invitación se entrega por un canal que verifique el control del teléfono. La integración de envío se define antes de habilitar el alta en producción.
+- **D18. Empresa suspendida.**
+  - El dueño puede iniciar sesión y consultar, en modo de solo lectura. Empleados y clientes quedan bloqueados.
+  - El catálogo público sigue visible, pero se bloquean el registro y los pedidos.
+  - Las solicitudes nuevas se rechazan después de confirmarse la suspensión. Una operación que ya estaba en curso puede terminar.
+- **D19. Identificador y subdominio.**
+  - `identificador` es interno, estable y no reutilizable.
+  - `subdominio` es un campo distinto, único y validado.
+  - La migración inicial copia el valor actual de `identificador` a `subdominio`, para conservar las URL.
+  - Cambiar el subdominio queda reservado a operadores de plataforma y queda auditado.
+- **D20. Publicación y estado operativo.**
+  - `activa` se conserva e indica si la empresa está publicada.
+  - Un estado operativo separado vale `activa` o `suspendida`.
+  - Una empresa suspendida sigue publicada y muestra su catálogo.
+  - La cancelación sigue separada, para las fases de suscripciones y cierre de datos (18 a 21).
+- **D21. Errores y subdominios reservados.**
+  - Las operaciones bloqueadas por suspensión responden `403` con un código estable (por ejemplo `EMPRESA_SUSPENDIDA`).
+  - Una empresa desconocida conserva el `404` genérico.
+  - Los subdominios se validan como etiquetas DNS normalizadas y se rechazan los nombres reservados de infraestructura, al menos `www`, `api`, `admin`, `app`, `mail` y `status`.
+
+D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y exportar los datos con la fase 21. En la fase 15 el dueño de una empresa suspendida solo consulta.
+
+**Subfases.** Orden: 15a → 15b → 15c → 15d → 15e → 15f → 15g, y desde 15d también 15h → 15i → 15j → 15k. El bloque de suspensión (15h a 15k) solo depende de 15c y 15d. Lo que las subfases describen más allá de D5, D8 y D16 a D21 es una propuesta de diseño, no una decisión aprobada.
+
+| Subfase | Alcance | Depende de |
+|---|---|---|
+| 15a | Rol de base `almacenity_plataforma` con mínimo privilegio | 14, D16 |
+| 15b | Operadores y autenticación de plataforma | 15a |
+| 15c | Permisos de plataforma | 15b |
+| 15d | `subdominio` separado de `identificador` y marca de empresa interna | 15c, D8, D19, D21 |
+| 15e | Alta de empresas con función acotada, roles predeterminados e invitación del primer dueño | 15d, D16, D17 |
+| 15f | Subdominio obligatorio en las rutas privadas | 15d |
+| 15g | Retiro de la restricción de una sola empresa | 15e, 15f |
+| 15h | Estado operativo, suspensión y reactivación | 15d, D16, D20 |
+| 15i | Guard de suspensión en las rutas privadas | 15h, D18, D21 |
+| 15j | Rutas públicas de una empresa suspendida | 15h, D18, D20, D21 |
+| 15k | Web: aviso y modo de solo lectura (opcional) | 15i, 15j |
+
+**15a. Rol de base de plataforma.**
+- **Alcance.**
+  - Crea `almacenity_plataforma` sin superusuario, sin `BYPASSRLS`, sin ser dueño de objetos y sin ser miembro de otros roles. Usa credenciales propias (`DATABASE_URL_PLATAFORMA`), que la API de empresas no recibe.
+  - En las tablas de negocio y de relación con usuarios no tiene ningún privilegio. En `empresas` solo tiene `SELECT`, y escribe únicamente mediante las funciones de D16.
+  - Las tablas de plataforma reciben privilegios a medida que existan.
+  - El módulo de plataforma usa su propia conexión, separada de `PrismaService`.
+- **Áreas.**
+  - `scripts/roles-base.mjs`, `crear-roles.mjs` y `pruebas-e2e.mjs`;
+  - CI y marcadores en `.env.example`;
+  - conexión propia en `apps/api/src/plataforma/`.
+- **Pruebas.**
+  - `privilegios-base`: atributos exactos del rol; que no es dueño de nada; que no lee ni escribe tablas de empresa aunque fije `app.empresa_id`; que no inserta ni actualiza `empresas` directamente.
+  - Que el rol de la API no ejecuta funciones de plataforma y que el de plataforma no ejecuta `contar_desarrolladores_activos()`.
+
+**15b. Operadores y autenticación de plataforma.**
+- **Alcance.**
+  - Tabla global `operadores_plataforma`, sin `empresa_id` y sin privilegios para el rol de la API.
+  - Inicio de sesión de operador bajo `/api/plataforma`, con un token que no sirve en las rutas de empresa, ni al revés (sección 6.3), y su propio límite de intentos.
+  - Alta de operadores por script, sin ruta pública.
+- **Pruebas.**
+  - Token de empresa en ruta de plataforma y token de operador en ruta de empresa → 401.
+  - Operador inactivo o inexistente → 401.
+  - El rol de la API no lee `operadores_plataforma`.
+  - El inventario de rutas clasifica la plataforma como exclusión justificada (sección 12).
+- **Fase 16.** El identificador de `operadores_plataforma` será referenciado por `accesos_soporte` y por las columnas de autor de plataforma. En la fase 15 no se crean esas referencias.
+
+**15c. Permisos de plataforma.**
+- **Alcance.**
+  - Catálogo de permisos de operador, separado del catálogo de empresas, y guard propio con denegación por defecto.
+  - Primera ruta de solo lectura sobre `empresas`, que no devuelve datos de negocio.
+  - `permisos.administrar` sigue siendo de la clase `desarrollador` hasta la fase 16.
+- **Pruebas.**
+  - Operador sin el permiso → 403.
+  - Una ruta de plataforma sin permiso declarado se rechaza.
+  - Ningún permiso de operador aparece en los permisos efectivos de una empresa.
+
+**15d. Subdominio, identificador y marca interna.**
+- **Alcance.**
+  - Migración que agrega `subdominio` único, copia el valor de `identificador` y valida etiquetas DNS normalizadas y los nombres reservados de D21. Si un valor existente no cumple, la migración se detiene sin cambiar nada.
+  - `identificador` queda inmutable. Las empresas no se borran, así que nunca se reasigna; una fase que permita borrar empresas debe mantenerlo reservado.
+  - Marca de empresa interna, activada solo en la bodega (D8). Un trigger impide quitarla, ponerla en otra empresa o cambiar el identificador de la interna.
+  - Las rutas públicas y la comparación del host privado (sección 6.1) pasan a resolver la empresa por `subdominio`.
+  - Cambio de subdominio por operadores con una función acotada (D16) y un registro de auditoría inmutable (quién, cuándo, valor anterior y nuevo).
+- **Pruebas.**
+  - Estado exacto tras la migración y repetición sobre una base con datos.
+  - Las URL existentes siguen resolviendo.
+  - Subdominios inválidos, reservados y duplicados se rechazan.
+  - `identificador` no cambia.
+  - El cambio de subdominio solo lo hace un operador y deja auditoría.
+  - La marca interna está protegida frente al rol de plataforma y al de la API.
+- **Fuera de alcance.** «No facturable y fuera de los límites comerciales» se aplica en la fase 18. La demo es otra empresa (fase 17).
+
+**15e. Alta de empresas e invitación del primer dueño.**
+- **Alcance.**
+  - Función acotada (D16) que crea la empresa con nombre, identificador y subdominio, sin la marca interna.
+  - Dentro de ella, el trigger existente `empresas_crear_roles` crea los roles predeterminados desde la plantilla (sección 5.5, punto 8), sin debilitar los triggers de roles protegidos.
+  - La misma operación registra la invitación del primer dueño según D17. El token se genera con un generador criptográfico y solo se guarda su resumen. Expira, se consume una sola vez bajo bloqueo y está ligado a la empresa y al teléfono.
+  - La aceptación ocurre en el subdominio de la empresa: el dueño fija su contraseña y queda creado con el rol Dueño.
+  - Una invitación vencida, usada, de otra empresa o de otro teléfono responde un error genérico.
+  - Ni el token ni la contraseña aparecen en logs, respuestas de error ni auditoría.
+  - El alta queda deshabilitada en producción hasta definir la integración de envío. Las pruebas usan un canal simulado.
+- **Por fijar en esta subfase** (no aprobado):
+  - la vigencia exacta de la invitación;
+  - dónde vive la invitación en el esquema;
+  - con qué rol de base y función se ejecuta la aceptación;
+  - el límite de intentos.
+- **Pruebas.**
+  - La empresa nace con los cinco roles y los permisos de `PERMISOS_ROL_PREDETERMINADO`.
+  - Sus números de pedido y de factura empiezan en 1.
+  - La empresa nueva no ve A ni B, y A y B no la ven.
+  - El rol de plataforma no lee datos de la empresa creada.
+  - Propiedades de la función: propietario, `search_path`, `prosecdef`, `EXECUTE` sin `PUBLIC`.
+  - Invitación: un solo uso, aceptaciones concurrentes, vencimiento, otro teléfono, otra empresa, y ausencia del token en logs.
+  - Mientras siga la restricción de una sola empresa, el alta solo funciona en bases e2e.
+
+**15f. Subdominio obligatorio en las rutas privadas.**
+- **Alcance.** Con más de una empresa, una ruta privada sin subdominio se rechaza; cierra el pendiente de la fase 13. `EMPRESA_PUBLICA_LOCAL` sigue siendo solo para rutas públicas.
+- **Pruebas.**
+  - Token válido sin subdominio → rechazo; con su subdominio → acceso.
+  - Subdominio de otra empresa → 401.
+  - Tiempo real y push siguen la misma regla.
+
+**15g. Retiro de la restricción de una sola empresa.**
+- **Alcance.**
+  - Migración que elimina el trigger y la función `empresas_ranura_unica` y la columna `ranura_unica`.
+  - Retira el parámetro `almacenity.permitir_varias_empresas` de los scripts y de las pruebas.
+  - La reversión solo es posible con una sola empresa.
+  - Usar varias empresas en producción requiere además la web en cada subdominio y el proxy, pendientes de la fase 13.
+- **Pruebas.**
+  - Las repeticiones de migraciones históricas siguen pasando.
+  - El estado final no tiene ese trigger ni esa columna.
+  - El rol de la API sigue sin poder crear empresas.
+  - E2E completa.
+
+**15h. Estado operativo, suspensión y reactivación.**
+- **Alcance.**
+  - Estado operativo (`activa` o `suspendida`) separado de `activa` (D20).
+  - Suspender y reactivar con funciones acotadas (D16), motivo, versión e idempotencia.
+  - Eventos de estado inmutables: quién, cuándo y por qué.
+  - La empresa interna no se suspende.
+  - La suspensión automática por impago es de la fase 20.
+- **Pruebas.**
+  - Transiciones válidas e inválidas y suspensiones concurrentes.
+  - La interna → rechazo en el servicio y en la base.
+  - Los eventos no se modifican ni se borran.
+  - Propiedades de las funciones, como en 15e.
+
+**15i. Guard de suspensión en las rutas privadas.**
+- **Alcance.**
+  - La validación de la sesión lee también el estado operativo de la empresa.
+  - Con la empresa suspendida, el dueño solo puede hacer lecturas. Empleados y clientes quedan bloqueados en toda ruta, incluido el inicio de sesión.
+  - Los rechazos responden `403` con el código estable de D21. En el inicio de sesión, el `403` solo se devuelve después de validar las credenciales, así que no revela cuentas.
+  - La comprobación es por solicitud (D18): las solicitudes nuevas se rechazan desde que la suspensión se confirma, y una operación en curso puede terminar.
+- **Pruebas.**
+  - Recorrido del inventario de rutas con B suspendida: el dueño lee y cada escritura responde `403`; empleados y clientes reciben `403` en toda ruta y al iniciar sesión.
+  - A no se ve afectada.
+  - La reactivación restablece el acceso en la siguiente solicitud.
+  - Unitarias del guard.
+
+**15j. Rutas públicas de una empresa suspendida.**
+- **Alcance.**
+  - El catálogo, sus fotos y la configuración siguen visibles.
+  - El registro y la creación de pedidos responden `403` con el código de D21.
+  - Una empresa desconocida o no publicada conserva el `404` genérico.
+- **Pruebas.**
+  - Catálogo y fotos de B suspendida → 200; registro → `403`.
+  - Subdominio desconocido → 404 sin cambios.
+
+**15k (opcional). Web en solo lectura.** Aviso de empresa suspendida y acciones de escritura ocultas para el dueño. Es la única subfase con interfaz.
+
+**Relación con la fase 16.**
+- `accesos_soporte`, el acceso de emergencia y las columnas de autor hacia `operadores_plataforma` son de la fase 16.
+- En la fase 15 ningún operador ni el rol de plataforma accede a datos de negocio.
+- `es_rol_de_plataforma()`, `contar_desarrolladores_activos()` y el alta de desarrolladores no cambian.
+
+**Referencias.**
+- PostgreSQL, seguridad de las funciones `SECURITY DEFINER`: https://www.postgresql.org/docs/current/sql-createfunction.html
+- OWASP, tokens de un solo uso y expiración: https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
+- OWASP, autorización con denegación por defecto y mínimo privilegio: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
+
 ## 11. Migración de la bodega actual
 
 - Se crea `empresas` con una fila para la bodega actual.
 - **D8 (aprobada).** La bodega actual es una empresa interna protegida, no facturable y fuera de los límites comerciales.
-  - Su identificador interno es estable y está separado del nombre visible. Su subdominio sigue D2.
+  - Su identificador interno es estable y está separado del nombre visible y del subdominio (D19). Su subdominio sigue D2.
   - La demostración es una empresa separada, con datos sintéticos que se pueden restablecer. Nunca usa los datos de la bodega (fase 17).
 - `empresa_id` se agrega con `NOT NULL DEFAULT <id de la bodega>`. En PostgreSQL agregar una columna con valor constante por defecto no reescribe filas ni dispara triggers de `UPDATE`, así que no choca con `historial_pagos_inmutable` ni con `facturas_anulacion_definitiva`. Está prohibido rellenar con `UPDATE` las tablas inmutables.
 - Los `id`, números de pedido y de factura, fechas, autores y `origen` existentes no cambian. Los números de la bodega continúan desde su máximo actual; una empresa nueva empieza en 1.
@@ -1713,7 +1907,7 @@ No se crea una segunda empresa real en una base con datos reales hasta que:
 2. RLS con `FORCE` esté activo en todas las tablas de empresa, y
 3. la API use el rol `almacenity_app`.
 
-Mientras exista una sola empresa, ninguna consulta puede devolver datos de otra. Para hacerlo comprobable, la tabla `empresas` tiene una restricción temporal que impide una segunda fila fuera de las bases de prueba. Cómo distinguir las bases de prueba (rol, variable o configuración de la base) se define en la fase 1.
+Mientras exista una sola empresa, ninguna consulta puede devolver datos de otra. Para hacerlo comprobable, la tabla `empresas` tiene una restricción temporal que impide una segunda fila fuera de las bases de prueba. Cómo distinguir las bases de prueba (rol, variable o configuración de la base) se define en la fase 1. La restricción se retira en la subfase 15g (sección 10.1).
 
 ## 12. Controles tempranos de aislamiento
 
@@ -1922,7 +2116,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Implementadas en la API la configuración y el catálogo (primera parte) y el registro y el inicio de sesión con la fase 6b (segunda parte), sección 6.1 | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa. Primera parte implementada: las rutas privadas rechazan los tokens sin `empresaId` válido (sección 6.2). Segunda parte implementada por lotes (sección 11): 1 (tablas de relación con usuarios), 2 (inventario), 3 (ventas), 4 (finanzas) y 5 (devoluciones). Fase completa | 9, 11, 13 | `refactor(db): require explicit company id` |
-| 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa | 14, D5, D8 | `feat(platform): manage companies and their status` |
+| 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa. Diseño y subfases 15a a 15k en la sección 10.1 (D16 a D21); sin acceso de soporte ni acceso del operador a datos de negocio | 14, D5, D8, D16–D21 | `feat(platform): manage companies and their status` |
 | 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
 | 17 | Semillas de demo por empresa: una empresa de demostración separada, con datos sintéticos restablecibles (D8) | 15, D8 | `chore(db): seed demo data per company` |
 | 18 | Planes y suscripciones (modelo y estados): dos planes mensuales en COP con límites de usuarios, productos activos y almacenamiento de fotos, sin cobro por pedido; cobros iniciales registrados a mano; la bodega interna queda fuera (D4, D8) | 15, D4, D8 | `feat(billing): add plans and subscriptions` |
@@ -1938,9 +2132,10 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 
 ## 14. Decisiones
 
-D1a está confirmada por el dueño, y D1 a D15 están aprobadas. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
+D1a está confirmada por el dueño, y D1 a D21 están aprobadas. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
 
 - la duración de las sesiones de soporte (D6, antes de la fase 16);
+- la vigencia exacta de la invitación del primer dueño y la integración de envío que verifique el control del teléfono (D17, antes de habilitar el alta en producción);
 - los precios, los límites numéricos y el periodo de prueba de los planes (D4, con pilotos);
 - los plazos de descarga y retención (D7, con revisión legal y operativa antes de la fase 21);
 - la revisión jurídica de los términos, la política de privacidad y el acuerdo de tratamiento (D9, antes de vender);
@@ -1963,4 +2158,10 @@ D1a está confirmada por el dueño, y D1 a D15 están aprobadas. Algunas dejan d
 | D13 | Rol «Cliente». **Aprobada:** uno solo y protegido por empresa; se puede cambiar su nombre, pero no su clase ni sus permisos, que son exactamente `mis_pedidos.*`; el registro público lo asigna de forma inequívoca | Fases 13, 24 y 25 |
 | D14 | Ajustes por usuario (`usuario_permisos`). **Aprobada:** se retiran; la migración preserva los permisos efectivos actuales con roles derivados cuando una combinación de rol y ajustes lo requiere (sección 5.5, pasos 4 y 5) | Fases 24, 25 y 27 |
 | D15 | Permisos reservados. **Aprobada:** los dueños pueden asignar `reportes.ver`, `auditoria.ver` y `costos.ver` a roles de empleados; administrar usuarios y roles queda reservado a dueños, `mis_pedidos.*` a clientes y los permisos de plataforma al desarrollador | Fases 23 y 25 |
+| D16 | Funciones de plataforma privilegiadas. **Aprobada:** crear empresas y sus roles predeterminados con funciones `SECURITY DEFINER` acotadas, con propietario controlado, `search_path` fijo y seguro, referencias cualificadas, sin SQL dinámico, `EXECUTE` revocado a `PUBLIC` y concedido solo al rol de plataforma; el rol de plataforma no tiene escritura general sobre tablas de empresa ni `BYPASSRLS`; las funciones de suspensión y reactivación pasan la misma revisión (sección 10.1) | Fase 15 (15a, 15d, 15e y 15h) |
+| D17 | Primer dueño de una empresa nueva. **Aprobada:** invitación de un solo uso, aleatoria, de corta vigencia y ligada a la empresa y al teléfono; el dueño establece su contraseña al aceptar y ningún operador la define ni la comunica; el token se almacena de forma segura y nunca aparece en logs; se entrega por un canal que verifique el control del teléfono, con integración de envío definida antes de habilitar el alta en producción | Fase 15 (15e) |
+| D18 | Acceso a una empresa suspendida. **Aprobada:** el dueño inicia sesión y consulta en solo lectura; empleados y clientes quedan bloqueados; el catálogo público sigue visible y se bloquean registro y pedidos; las solicitudes nuevas se rechazan después de confirmarse la suspensión y una operación en curso puede terminar. Precisa D5 | Fase 15 (15i y 15j) y fase 20 |
+| D19 | Identificador y subdominio. **Aprobada:** `identificador` interno, estable y no reutilizable; `subdominio` como campo distinto, único y validado; la migración inicial copia `identificador` a `subdominio` para conservar las URL; cambiar el subdominio queda reservado a operadores de plataforma y auditado. Precisa D2 y D8 | Fase 15 (15d) |
+| D20 | Publicación y estado operativo. **Aprobada:** `activa` se conserva como indicador de publicación; un estado operativo separado vale `activa` o `suspendida`; una empresa suspendida sigue publicada y muestra su catálogo; la cancelación sigue separada para las fases de suscripciones y cierre de datos | Fase 15 (15h a 15j), fases 18 a 21 |
+| D21 | Errores y subdominios reservados. **Aprobada:** las operaciones bloqueadas por suspensión responden `403` con un código estable (por ejemplo `EMPRESA_SUSPENDIDA`); una empresa desconocida conserva el `404` genérico; los subdominios se validan como etiquetas DNS normalizadas y se rechazan los nombres reservados de infraestructura, al menos `www`, `api`, `admin`, `app`, `mail` y `status` | Fase 15 (15d, 15i y 15j) |
 | D11 | ¿Cómo se fija el contexto de empresa en Prisma? **Aprobada: método explícito `enEmpresa(fn)` sin extensión de Prisma ni parámetros internos** (sección 7.4) | Fase 5 y, por ella, las fases 8 a 11 |
