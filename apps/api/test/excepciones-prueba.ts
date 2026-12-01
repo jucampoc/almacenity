@@ -27,8 +27,19 @@ export function sqlCargaHistorica(): string {
     .replace(/;$/, '');
 }
 
+const TABLAS_DE_LA_CARGA = ['excepciones_pago', 'excepciones_pago_eventos'];
+
 export async function cargarExcepcionesHistoricas(prisma: PrismaClient): Promise<number> {
-  return prisma.$executeRawUnsafe(sqlCargaHistorica());
+  return prisma.$transaction(async function (tx) {
+    for (const tabla of TABLAS_DE_LA_CARGA) {
+      await tx.$executeRawUnsafe(`ALTER TABLE "${tabla}" ALTER COLUMN "empresa_id" SET DEFAULT 1`);
+    }
+    const insertadas = await tx.$executeRawUnsafe(sqlCargaHistorica());
+    for (const tabla of TABLAS_DE_LA_CARGA) {
+      await tx.$executeRawUnsafe(`ALTER TABLE "${tabla}" ALTER COLUMN "empresa_id" DROP DEFAULT`);
+    }
+    return insertadas;
+  });
 }
 
 export async function limpiarExcepciones(): Promise<void> {

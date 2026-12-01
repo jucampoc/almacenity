@@ -953,6 +953,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       await expect(
         prisma.excepcionPago.create({
           data: {
+            empresaId: EMPRESA_INICIAL_ID,
             pagoId: pagoVigente,
             facturaId: vigente.id,
             custodia: 'persona',

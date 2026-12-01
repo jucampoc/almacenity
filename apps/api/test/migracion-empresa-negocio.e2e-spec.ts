@@ -52,6 +52,11 @@ const SIN_OMISION_POR_MIGRACION: Record<string, string[]> = {
   '20261217120000_pedidos_detalles_sin_omision': ['pedidos', 'pedido_detalles'],
   '20261218120000_facturas_cuotas_sin_omision': ['facturas', 'factura_cuotas'],
   '20261219120000_pagos_cuadres_sin_omision': ['pagos', 'cuadres_efectivo'],
+  '20261220120000_excepciones_reembolsos_sin_omision': [
+    'excepciones_pago',
+    'excepciones_pago_eventos',
+    'reembolsos_pago',
+  ],
 };
 const TABLAS_SIN_OMISION = Object.values(SIN_OMISION_POR_MIGRACION).flat();
 const VIOLACION_NOT_NULL = '23502';
@@ -250,6 +255,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
     const excepcion = await tx.excepcionPago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pagoId: pago.id,
         facturaId: factura.id,
         custodia: 'persona',
@@ -260,6 +266,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
     const evento = await tx.excepcionPagoEvento.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         excepcionId: excepcion.id,
         tipo: 'devuelta',
         registradoPorId: encargada.id,
@@ -271,6 +278,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
     await tx.reembolsoPago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pagoId: pago.id,
         excepcionId: excepcion.id,
         eventoId: evento.id,
@@ -450,6 +458,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
               forma_pago: 'contado',
               total: 9900,
               saldo: 9900,
+              estado: 'anulada',
             };
           },
         },
@@ -489,6 +498,45 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
             };
           },
         },
+        {
+          tabla: 'excepciones_pago',
+          datos: function () {
+            return {
+              pago_id: creadas.pagos.id,
+              factura_id: creadas.facturas.id,
+              custodia: 'banco',
+              abierta_en: new Date(),
+              abierta_por: usuario.id,
+            };
+          },
+        },
+        {
+          tabla: 'excepciones_pago_eventos',
+          datos: function () {
+            return {
+              excepcion_id: creadas.excepciones_pago.id,
+              tipo: 'abierta',
+              registrado_por: usuario.id,
+              custodia_resultante: 'banco',
+              fecha_hecho: new Date(),
+            };
+          },
+        },
+        {
+          tabla: 'reembolsos_pago',
+          datos: function () {
+            return {
+              pago_id: creadas.pagos.id,
+              excepcion_id: creadas.excepciones_pago.id,
+              evento_id: creadas.excepciones_pago_eventos.id,
+              monto: 5000,
+              medio_salida: 'efectivo',
+              entregado_por: usuario.id,
+              registrado_por: usuario.id,
+              fecha_devolucion: new Date(),
+            };
+          },
+        },
       ];
       expect(
         casos
@@ -516,7 +564,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
   });
 
-  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo las de los lotes 2, 3 y 4a quedan sin valor por defecto', async function () {
+  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo devoluciones y sus fotos conservan el valor por defecto', async function () {
     const columnas = await prisma.$queryRawUnsafe<
       { tabla: string; nula: string; omision: string | null; tipo: string }[]
     >(

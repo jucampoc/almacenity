@@ -230,6 +230,7 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
     });
     const excepcion = await prisma.excepcionPago.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pagoId: pago.id,
         facturaId: factura.id,
         custodia: 'persona',
@@ -240,6 +241,7 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
     });
     await prisma.excepcionPagoEvento.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         excepcionId: excepcion.id,
         tipo: 'abierta',
         registradoPorId: encargadaA,

@@ -721,7 +721,7 @@ model CuadreEfectivo {
 
 model ExcepcionPago {
   id            Int                     @id @default(autoincrement())
-  empresaId     Int                     @default(1) @map("empresa_id")
+  empresaId     Int                     @map("empresa_id")
   pagoId        Int                     @unique @map("pago_id")
   facturaId     Int                     @map("factura_id")
   estado        EstadoExcepcionPago     @default(abierta)
@@ -763,7 +763,7 @@ model ExcepcionPago {
 
 model ExcepcionPagoEvento {
   id                   Int                     @id @default(autoincrement())
-  empresaId            Int                     @default(1) @map("empresa_id")
+  empresaId            Int                     @map("empresa_id")
   excepcionId          Int                     @map("excepcion_id")
   tipo                 TipoEventoExcepcionPago
   registradoPorId      Int?                    @map("registrado_por")
@@ -803,7 +803,7 @@ model ExcepcionPagoEvento {
 
 model ReembolsoPago {
   id              Int       @id @default(autoincrement())
-  empresaId       Int       @default(1) @map("empresa_id")
+  empresaId       Int       @map("empresa_id")
   pagoId          Int       @unique @map("pago_id")
   excepcionId     Int       @unique @map("excepcion_id")
   eventoId        Int       @unique @map("evento_id")

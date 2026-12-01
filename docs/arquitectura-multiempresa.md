@@ -995,7 +995,7 @@ Una empresa inexistente responde 404. Una empresa suspendida (D5, sección 10) m
   - `seguridad.service.sesion.spec.ts`: tokens válidos de la empresa inicial y de otra empresa; tokens antiguos sin empresa, también de la empresa inicial; `empresaId` y `sub` inválidos; carga que no es objeto.
   - `autenticacion.guard.spec.ts`: con la validación real, esos tokens dan el 401 genérico sin contexto, sin usuario en la solicitud y sin consultar al usuario ni al host.
   - `contexto-empresa.e2e-spec.ts`: los tokens antiguos de A y de B y los tokens con claims inválidos responden el 401 genérico en la ruta de prueba de contexto, en el perfil y en el inventario. Los tokens válidos de A y de B funcionan, y en el subdominio de la otra empresa responden 401.
-- **Pendiente de la fase 14:** retirar el `DEFAULT 1` de `empresa_id` en la base, por lotes (sección 11). Los lotes 1 (tablas de relación con usuarios), 2 (inventario, en los sublotes 2a, 2b y 2c), 3 (ventas, en los sublotes 3a, 3b y 3c) y 4a (pagos y cuadres) están implementados; el lote 4b (excepciones, eventos y reembolsos) y el lote 5 (devoluciones) siguen pendientes. En esta primera parte no se cambió el esquema.
+- **Pendiente de la fase 14:** retirar el `DEFAULT 1` de `empresa_id` en la base, por lotes (sección 11). Los lotes 1 (tablas de relación con usuarios), 2 (inventario, en los sublotes 2a, 2b y 2c), 3 (ventas, en los sublotes 3a, 3b y 3c) y 4 (finanzas, en los sublotes 4a y 4b) están implementados; solo el lote 5 (devoluciones y sus fotos) sigue pendiente. En esta primera parte no se cambió el esquema.
 
 ### 6.3 Rutas de plataforma
 
@@ -1543,7 +1543,7 @@ Decisiones:
   | 3b | `pedidos`, `pedido_detalles` | Implementado |
   | 3c | `facturas`, `factura_cuotas` | Implementado |
   | 4a | `pagos`, `cuadres_efectivo` | Implementado |
-  | 4b | `excepciones_pago`, `excepciones_pago_eventos`, `reembolsos_pago` | Pendiente |
+  | 4b | `excepciones_pago`, `excepciones_pago_eventos`, `reembolsos_pago` | Implementado |
   | 5 | `devoluciones`, `devolucion_fotos` | Pendiente |
 
   **Lote 1 (implementado).** Son las únicas tablas con `empresa_id` sin RLS (hasta la fase 11c), así que el valor predeterminado podía dejar una fila en la empresa 1 sin ningún error.
@@ -1632,7 +1632,7 @@ Decisiones:
       - espera el valor por defecto `null` en las 13 tablas de los lotes 2 y 3, y `1` en las 7 de finanzas y devoluciones;
       - la prueba de `NOT NULL` agrega una factura de contado sobre el pedido creado, con el número siguiente de la empresa 1, y una cuota válida (vencimiento posterior a la fecha). Sin `empresa_id` fallan con `23502`, y con `empresa_id` funcionan, en una transacción revertida.
 
-  **Lote 4a (implementado): pagos y cuadres de efectivo.** Primer sublote del lote de finanzas. Excepciones, eventos y reembolsos (lote 4b) y devoluciones (lote 5) siguen con `DEFAULT 1`.
+  **Lote 4a (implementado): pagos y cuadres de efectivo.** Primer sublote del lote de finanzas.
   - **Migración.** `20261219120000_pagos_cuadres_sin_omision` ejecuta `ALTER COLUMN "empresa_id" DROP DEFAULT` en `pagos` y `cuadres_efectivo`. Solo cambia el catálogo y se revierte con `SET DEFAULT 1`. No toca triggers. En `schema.prisma` se quitó `@default(1)` de `Pago` y `CuadreEfectivo`.
   - **Producción.** Sin cambios: `tsc` no marcó ninguna escritura en `src`. `finanzas.repository` crea los pagos con `empresaExigida()`, y ningún código de producción crea cuadres.
   - **Migraciones históricas.** Ninguna inserta en `pagos` ni en `cuadres_efectivo`, así que las pruebas que las repiten no necesitaron ajustes.
@@ -1643,6 +1643,24 @@ Decisiones:
       - comprueba que la migración nueva solo contiene los `DROP DEFAULT` de sus 2 tablas;
       - espera el valor por defecto `null` en las 15 tablas de los lotes 2, 3 y 4a, y `1` en excepciones, eventos, reembolsos, devoluciones y fotos de devolución;
       - la prueba de `NOT NULL` agrega un cuadre (con la diferencia calculada) y un pago en efectivo de ese cuadre sobre la factura creada. Sin `empresa_id` fallan con `23502`, y con `empresa_id` funcionan, en una transacción revertida.
+
+  **Lote 4b (implementado): excepciones de pagos, sus eventos y reembolsos.** Con él termina el lote de finanzas. Solo devoluciones y sus fotos (lote 5) siguen con `DEFAULT 1`.
+  - **Migración.** `20261220120000_excepciones_reembolsos_sin_omision` ejecuta `ALTER COLUMN "empresa_id" DROP DEFAULT` en `excepciones_pago`, `excepciones_pago_eventos` y `reembolsos_pago`. Solo cambia el catálogo y se revierte con `SET DEFAULT 1`. Los triggers de validación de factura y de inmutabilidad no cambian. En `schema.prisma` se quitó `@default(1)` de `ExcepcionPago`, `ExcepcionPagoEvento` y `ReembolsoPago`.
+  - **Producción.** Sin cambios: `tsc` no marcó ninguna escritura en `src`. `facturas.repository` abre las excepciones y su evento con la empresa de la factura bloqueada, y `excepciones.repository` registra eventos y reembolsos con `empresaExigida()`.
+  - **Semillas.** Ninguna crea estas filas.
+  - **Carga histórica.** `test/excepciones-prueba.ts` (`cargarExcepcionesHistoricas`, usada por `excepciones-pago` y `finanzas-pagos-en-revision`) repite la carga inicial de la migración histórica `20261123120000_excepciones_pago`, cuyos `INSERT` no incluyen `empresa_id`. La migración no cambia.
+    - El helper ejecuta la carga en una transacción que pone `DEFAULT 1` en `excepciones_pago` y `excepciones_pago_eventos`, inserta y vuelve a quitar el valor antes de confirmar.
+    - Las filas quedan en la empresa 1, como al aplicar la fase 2a, y el catálogo confirmado no cambia. Si la carga falla, la transacción revierte todo. Las e2e corren en serie (`maxWorkers: 1`).
+  - **Pruebas.**
+    - Pasan `empresaId` 3 excepciones, 2 eventos y 1 reembolso: la excepción y el evento de `crearExcepcionA` en `aislamiento-finanzas` (empresa A), el intento sobre una factura vigente de `excepciones-pago`, que sigue llegando al trigger `excepciones_pago_factura_no_anulada`, y la excepción, el evento y el reembolso que `migracion-empresa-negocio` crea antes de repetir la migración de la fase 2a. Todos eran de la empresa 1, y los fixtures de B ya pasaban su empresa.
+    - `migracion-empresa-negocio`:
+      - comprueba que la migración nueva solo contiene los `DROP DEFAULT` de sus 3 tablas;
+      - espera el valor por defecto `null` en 18 tablas y `1` solo en `devoluciones` y `devolucion_fotos`;
+      - la prueba de `NOT NULL` agrega una excepción, su evento de apertura y un reembolso. Sin `empresa_id` fallan con `23502`, y con `empresa_id` funcionan, en una transacción revertida.
+    - **Ajustes de la prueba de `NOT NULL` por RLS y triggers:**
+      - la factura de la prueba se crea anulada: el trigger `excepciones_pago_validar_factura` es `BEFORE INSERT` y se ejecuta antes que `NOT NULL`, así que con una factura vigente rechazaría la excepción antes de llegar a `23502`;
+      - la prueba usa el rol propietario porque, con el rol de la API, el `WITH CHECK` de RLS se evalúa antes que `NOT NULL` y una empresa nula fallaría con `42501`;
+      - los triggers de inmutabilidad de eventos y reembolsos solo actúan en `UPDATE` y `DELETE`, así que no afectan las inserciones ni el `ROLLBACK`.
 - Cada migración que cambie datos se aplica con respaldo previo, `prisma migrate status`, comparación de conteos y totales (pedidos, facturas, saldos, pagos) antes y después, y procedimiento de restauración probado.
 
 ### Regla de transición
@@ -1861,7 +1879,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 11c | RLS con `FORCE` en las 4 tablas de relación. Si va antes de la fase 25, el conteo global de desarrolladores necesita una función acotada. Si va después, ese conteo ya salió de la API de la empresa. Desde la fase 27 son 3 tablas: `usuario_permisos` se retiró y el historial es de solo lectura | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Implementadas en la API la configuración y el catálogo (primera parte) y el registro y el inicio de sesión con la fase 6b (segunda parte), sección 6.1 | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
-| 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa. Primera parte implementada: las rutas privadas rechazan los tokens sin `empresaId` válido (sección 6.2). Segunda parte por lotes (sección 11): lote 1 (tablas de relación con usuarios), lote 2 completo (inventario: 2a, 2b y 2c), lote 3 completo (ventas: 3a, 3b y 3c) y lote 4a (pagos y cuadres) implementados; lote 4b (excepciones, eventos y reembolsos) y lote 5 (devoluciones) pendientes | 9, 11, 13 | `refactor(db): require explicit company id` |
+| 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa. Primera parte implementada: las rutas privadas rechazan los tokens sin `empresaId` válido (sección 6.2). Segunda parte por lotes (sección 11): lotes 1 (tablas de relación con usuarios), 2 (inventario: 2a, 2b y 2c), 3 (ventas: 3a, 3b y 3c) y 4 (finanzas: 4a y 4b) implementados; lote 5 (devoluciones y sus fotos) pendiente | 9, 11, 13 | `refactor(db): require explicit company id` |
 | 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa | 14, D5, D8 | `feat(platform): manage companies and their status` |
 | 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
 | 17 | Semillas de demo por empresa: una empresa de demostración separada, con datos sintéticos restablecibles (D8) | 15, D8 | `chore(db): seed demo data per company` |
