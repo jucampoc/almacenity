@@ -1565,14 +1565,22 @@ La fase 15 se divide en subfases pequeñas; cada una es una solicitud de impleme
   - El rol de plataforma no tiene escritura general sobre tablas de empresa ni `BYPASSRLS`.
   - Las funciones posteriores de suspensión y reactivación pasan la misma revisión de privilegios.
 - **D17. Primer dueño.**
-  - Se activa con una invitación de un solo uso, aleatoria, de corta vigencia y ligada a la empresa y al teléfono.
+  - Se activa con una invitación aleatoria, de un solo uso, que vence a las 24 horas y está vinculada a la empresa y al teléfono.
+  - Solo se almacena el hash del token, que nunca aparece en logs.
+  - Reenviar la invitación revoca la anterior.
+  - Se entrega por un canal que compruebe el control de ese teléfono.
   - El dueño establece su contraseña al aceptar. Ningún operador define ni comunica una contraseña.
-  - El token se almacena de forma segura y nunca aparece en logs.
-  - La invitación se entrega por un canal que verifique el control del teléfono. La integración de envío se define antes de habilitar el alta en producción.
+  - La emisión y la aceptación tienen límites por IP, por empresa y por teléfono o invitación, con umbrales configurables.
+  - Las invitaciones viven en una tabla separada, sin lectura directa para el rol de la API.
+  - Aceptar consume la invitación y crea al primer dueño con el rol Dueño predeterminado en una sola operación atómica. La empresa y el rol salen de la invitación y de la plantilla, nunca del cliente. El hash de la contraseña se calcula en la API.
+  - Emitir, reenviar y aceptar invocan solo funciones `SECURITY DEFINER` acotadas, con las salvaguardas de D16.
+  - La integración de envío es un requisito operativo previo a habilitar el alta en producción.
 - **D18. Empresa suspendida.**
   - El dueño puede iniciar sesión y consultar, en modo de solo lectura. Empleados y clientes quedan bloqueados.
   - El catálogo público sigue visible, pero se bloquean el registro y los pedidos.
-  - Las solicitudes nuevas se rechazan después de confirmarse la suspensión. Una operación que ya estaba en curso puede terminar.
+  - Las credenciales incorrectas reciben siempre el mismo error genérico, sin revelar si la cuenta existe ni su estado.
+  - Solo después de validar credenciales correctas, si la empresa está suspendida y la cuenta es de un empleado o un cliente, la API responde `403 EMPRESA_SUSPENDIDA` y no emite token.
+  - Las escrituras nuevas se rechazan después de confirmarse la suspensión. Una operación que ya estaba iniciada puede terminar.
 - **D19. Identificador y subdominio.**
   - `identificador` es interno, estable y no reutilizable.
   - `subdominio` es un campo distinto, único y validado.
@@ -1662,23 +1670,33 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 - **Alcance.**
   - Función acotada (D16) que crea la empresa con nombre, identificador y subdominio, sin la marca interna.
   - Dentro de ella, el trigger existente `empresas_crear_roles` crea los roles predeterminados desde la plantilla (sección 5.5, punto 8), sin debilitar los triggers de roles protegidos.
-  - La misma operación registra la invitación del primer dueño según D17. El token se genera con un generador criptográfico y solo se guarda su resumen. Expira, se consume una sola vez bajo bloqueo y está ligado a la empresa y al teléfono.
-  - La aceptación ocurre en el subdominio de la empresa: el dueño fija su contraseña y queda creado con el rol Dueño.
-  - Una invitación vencida, usada, de otra empresa o de otro teléfono responde un error genérico.
+  - Invitación del primer dueño según D17:
+    - una tabla separada de invitaciones, sin lectura directa para el rol de la API;
+    - token aleatorio generado con un generador criptográfico; solo se guarda su hash;
+    - vence a las 24 horas, es de un solo uso y está vinculada a la empresa y al teléfono;
+    - reenviarla revoca la anterior.
+  - Emitir, reenviar y aceptar pasan solo por funciones `SECURITY DEFINER` acotadas, con las salvaguardas de D16.
+  - La aceptación ocurre en el subdominio de la empresa. El dueño fija su contraseña, y la API calcula el hash. Una sola operación atómica consume la invitación y crea al primer dueño con el rol Dueño predeterminado. La empresa y el rol salen de la invitación y de la plantilla, nunca de la solicitud del cliente.
+  - Una invitación vencida, usada, revocada, de otra empresa o de otro teléfono responde un error genérico.
+  - La emisión y la aceptación tienen límites por IP, por empresa y por teléfono o invitación, con umbrales configurables.
   - Ni el token ni la contraseña aparecen en logs, respuestas de error ni auditoría.
-  - El alta queda deshabilitada en producción hasta definir la integración de envío. Las pruebas usan un canal simulado.
-- **Por fijar en esta subfase** (no aprobado):
-  - la vigencia exacta de la invitación;
-  - dónde vive la invitación en el esquema;
-  - con qué rol de base y función se ejecuta la aceptación;
-  - el límite de intentos.
+  - Requisito operativo: el alta queda deshabilitada en producción hasta integrar un canal de envío que compruebe el control del teléfono. Las pruebas usan un canal simulado.
 - **Pruebas.**
   - La empresa nace con los cinco roles y los permisos de `PERMISOS_ROL_PREDETERMINADO`.
   - Sus números de pedido y de factura empiezan en 1.
   - La empresa nueva no ve A ni B, y A y B no la ven.
   - El rol de plataforma no lee datos de la empresa creada.
   - Propiedades de la función: propietario, `search_path`, `prosecdef`, `EXECUTE` sin `PUBLIC`.
-  - Invitación: un solo uso, aceptaciones concurrentes, vencimiento, otro teléfono, otra empresa, y ausencia del token en logs.
+  - Invitación:
+    - un solo uso y aceptaciones concurrentes;
+    - vencimiento a las 24 horas;
+    - un reenvío revoca la anterior;
+    - se rechaza con otro teléfono o en otra empresa;
+    - la base guarda solo el hash del token, y el token no aparece en logs;
+    - el rol de la API no lee la tabla de invitaciones;
+    - una empresa o un rol enviados por el cliente se ignoran o se rechazan;
+    - si algo falla al aceptar, no queda ni la invitación consumida ni un usuario a medias;
+    - los límites por IP, empresa y teléfono o invitación se aplican.
   - Mientras siga la restricción de una sola empresa, el alta solo funciona en bases e2e.
 
 **15f. Subdominio obligatorio en las rutas privadas.**
@@ -1717,10 +1735,17 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 - **Alcance.**
   - La validación de la sesión lee también el estado operativo de la empresa.
   - Con la empresa suspendida, el dueño solo puede hacer lecturas. Empleados y clientes quedan bloqueados en toda ruta, incluido el inicio de sesión.
-  - Los rechazos responden `403` con el código estable de D21. En el inicio de sesión, el `403` solo se devuelve después de validar las credenciales, así que no revela cuentas.
-  - La comprobación es por solicitud (D18): las solicitudes nuevas se rechazan desde que la suspensión se confirma, y una operación en curso puede terminar.
+  - Los rechazos responden `403` con el código estable de D21.
+  - Inicio de sesión (D18):
+    - las credenciales incorrectas reciben siempre el mismo error genérico, sin revelar si la cuenta existe ni su estado;
+    - solo con credenciales correctas de un empleado o un cliente de una empresa suspendida la API responde `403 EMPRESA_SUSPENDIDA`, y no emite token.
+  - La comprobación es por solicitud (D18): las escrituras nuevas se rechazan desde que la suspensión se confirma, y una operación ya iniciada puede terminar.
 - **Pruebas.**
-  - Recorrido del inventario de rutas con B suspendida: el dueño lee y cada escritura responde `403`; empleados y clientes reciben `403` en toda ruta y al iniciar sesión.
+  - Recorrido del inventario de rutas con B suspendida: el dueño lee y cada escritura responde `403`; empleados y clientes reciben `403` en toda ruta.
+  - Inicio de sesión con B suspendida:
+    - con una contraseña incorrecta o un teléfono inexistente, el mismo error genérico que con B activa;
+    - con credenciales correctas de un empleado o un cliente, `403 EMPRESA_SUSPENDIDA` sin token;
+    - el dueño recibe su token.
   - A no se ve afectada.
   - La reactivación restablece el acceso en la siguiente solicitud.
   - Unitarias del guard.
@@ -2135,7 +2160,6 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 D1a está confirmada por el dueño, y D1 a D21 están aprobadas. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
 
 - la duración de las sesiones de soporte (D6, antes de la fase 16);
-- la vigencia exacta de la invitación del primer dueño y la integración de envío que verifique el control del teléfono (D17, antes de habilitar el alta en producción);
 - los precios, los límites numéricos y el periodo de prueba de los planes (D4, con pilotos);
 - los plazos de descarga y retención (D7, con revisión legal y operativa antes de la fase 21);
 - la revisión jurídica de los términos, la política de privacidad y el acuerdo de tratamiento (D9, antes de vender);
@@ -2159,8 +2183,8 @@ D1a está confirmada por el dueño, y D1 a D21 están aprobadas. Algunas dejan d
 | D14 | Ajustes por usuario (`usuario_permisos`). **Aprobada:** se retiran; la migración preserva los permisos efectivos actuales con roles derivados cuando una combinación de rol y ajustes lo requiere (sección 5.5, pasos 4 y 5) | Fases 24, 25 y 27 |
 | D15 | Permisos reservados. **Aprobada:** los dueños pueden asignar `reportes.ver`, `auditoria.ver` y `costos.ver` a roles de empleados; administrar usuarios y roles queda reservado a dueños, `mis_pedidos.*` a clientes y los permisos de plataforma al desarrollador | Fases 23 y 25 |
 | D16 | Funciones de plataforma privilegiadas. **Aprobada:** crear empresas y sus roles predeterminados con funciones `SECURITY DEFINER` acotadas, con propietario controlado, `search_path` fijo y seguro, referencias cualificadas, sin SQL dinámico, `EXECUTE` revocado a `PUBLIC` y concedido solo al rol de plataforma; el rol de plataforma no tiene escritura general sobre tablas de empresa ni `BYPASSRLS`; las funciones de suspensión y reactivación pasan la misma revisión (sección 10.1) | Fase 15 (15a, 15d, 15e y 15h) |
-| D17 | Primer dueño de una empresa nueva. **Aprobada:** invitación de un solo uso, aleatoria, de corta vigencia y ligada a la empresa y al teléfono; el dueño establece su contraseña al aceptar y ningún operador la define ni la comunica; el token se almacena de forma segura y nunca aparece en logs; se entrega por un canal que verifique el control del teléfono, con integración de envío definida antes de habilitar el alta en producción | Fase 15 (15e) |
-| D18 | Acceso a una empresa suspendida. **Aprobada:** el dueño inicia sesión y consulta en solo lectura; empleados y clientes quedan bloqueados; el catálogo público sigue visible y se bloquean registro y pedidos; las solicitudes nuevas se rechazan después de confirmarse la suspensión y una operación en curso puede terminar. Precisa D5 | Fase 15 (15i y 15j) y fase 20 |
+| D17 | Primer dueño de una empresa nueva. **Aprobada:** invitación aleatoria, de un solo uso, que vence a las 24 horas y está vinculada a la empresa y al teléfono; solo se guarda el hash del token, que nunca aparece en logs; reenviarla revoca la anterior; se entrega por un canal que compruebe el control del teléfono; el dueño establece su contraseña al aceptar y ningún operador la define ni la comunica; límites configurables de emisión y aceptación por IP, empresa y teléfono o invitación; tabla de invitaciones separada, sin lectura directa para el rol de la API; aceptar consume la invitación y crea atómicamente al primer dueño con el rol Dueño predeterminado, con la empresa y el rol tomados de la invitación y de la plantilla, nunca del cliente, y el hash de la contraseña calculado en la API; solo funciones `SECURITY DEFINER` acotadas, con las salvaguardas de D16. La integración de envío es un requisito operativo previo a habilitar el alta en producción (sección 10.1) | Fase 15 (15e) |
+| D18 | Acceso a una empresa suspendida. **Aprobada:** el dueño inicia sesión y consulta en solo lectura; empleados y clientes quedan bloqueados; el catálogo público sigue visible y se bloquean registro y pedidos; las credenciales incorrectas reciben siempre el mismo error genérico, sin revelar si la cuenta existe ni su estado; solo con credenciales correctas de un empleado o un cliente de una empresa suspendida la API responde `403 EMPRESA_SUSPENDIDA` y no emite token; las escrituras nuevas se rechazan después de confirmarse la suspensión y una operación ya iniciada puede terminar. Precisa D5 | Fase 15 (15i y 15j) y fase 20 |
 | D19 | Identificador y subdominio. **Aprobada:** `identificador` interno, estable y no reutilizable; `subdominio` como campo distinto, único y validado; la migración inicial copia `identificador` a `subdominio` para conservar las URL; cambiar el subdominio queda reservado a operadores de plataforma y auditado. Precisa D2 y D8 | Fase 15 (15d) |
 | D20 | Publicación y estado operativo. **Aprobada:** `activa` se conserva como indicador de publicación; un estado operativo separado vale `activa` o `suspendida`; una empresa suspendida sigue publicada y muestra su catálogo; la cancelación sigue separada para las fases de suscripciones y cierre de datos | Fase 15 (15h a 15j), fases 18 a 21 |
 | D21 | Errores y subdominios reservados. **Aprobada:** las operaciones bloqueadas por suspensión responden `403` con un código estable (por ejemplo `EMPRESA_SUSPENDIDA`); una empresa desconocida conserva el `404` genérico; los subdominios se validan como etiquetas DNS normalizadas y se rechazan los nombres reservados de infraestructura, al menos `www`, `api`, `admin`, `app`, `mail` y `status` | Fase 15 (15d, 15i y 15j) |
