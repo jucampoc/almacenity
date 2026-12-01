@@ -490,6 +490,7 @@ async function crearVarianteDemo(
   for (const movimiento of datos.movimientos) {
     await tx.movimientoInventario.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         varianteId: variante.id,
         usuarioId,
         tipo: TipoMovimiento[movimiento.tipo],
@@ -549,6 +550,7 @@ export async function sembrarInventarioDemo(
     });
     await tx.precio.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         productoId: producto.id,
         precio: datos.precio,
         vigenteDesde: plan.fechaPrecio,

@@ -358,7 +358,13 @@ async function crearProductoDemo(
     },
   });
   await tx.precio.create({
-    data: { productoId: producto.id, precio: datos.precio, vigenteDesde: fecha, usuarioId },
+    data: {
+      empresaId: EMPRESA_INICIAL_ID,
+      productoId: producto.id,
+      precio: datos.precio,
+      vigenteDesde: fecha,
+      usuarioId,
+    },
   });
   for (const variante of datos.variantes) {
     const creada = await tx.variante.create({
@@ -373,6 +379,7 @@ async function crearProductoDemo(
     });
     await tx.movimientoInventario.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         varianteId: creada.id,
         usuarioId,
         tipo: TipoMovimiento.entrada,

@@ -12,6 +12,7 @@ import type {
   VarianteCarrito,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { clavesConCosto } from './detector-claves';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -273,6 +274,7 @@ describe('Descuentos porcentuales (e2e)', function () {
       });
       const programado = await prisma.precio.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           productoId: producto.id,
           precio: 20000,
           vigenteDesde: new Date(Date.now() + 86_400_000),

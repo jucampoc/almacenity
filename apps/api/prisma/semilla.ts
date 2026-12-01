@@ -273,6 +273,7 @@ async function sembrarCatalogo(tx: Prisma.TransactionClient, encargadaId: number
     if (totalPrecios === 0) {
       await tx.precio.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           productoId: producto.id,
           precio: datos.precio,
           vigenteDesde,
@@ -300,6 +301,7 @@ async function sembrarCatalogo(tx: Prisma.TransactionClient, encargadaId: number
         const stockResultante = variante.stockActual + datosVariante.stock;
         await tx.movimientoInventario.create({
           data: {
+            empresaId: EMPRESA_INICIAL_ID,
             varianteId: variante.id,
             usuarioId: encargadaId,
             tipo: TipoMovimiento.entrada,

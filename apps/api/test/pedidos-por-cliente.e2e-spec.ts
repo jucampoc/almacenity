@@ -16,6 +16,7 @@ import type {
   VarianteCarrito,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { clavesConCosto } from './detector-claves';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -376,6 +377,7 @@ describe('Pedidos a nombre de un cliente (e2e)', function () {
       });
       const nuevo = await prisma.precio.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           productoId: variante.productoId,
           precio: 43000,
           vigenteDesde: new Date(Date.now() - 1000),
