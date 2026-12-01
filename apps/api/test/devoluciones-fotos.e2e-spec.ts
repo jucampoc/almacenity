@@ -130,6 +130,7 @@ describe('Fotos de devoluciones (e2e)', function () {
     const resuelta = estado !== 'pendiente';
     const devolucion = await prisma.devolucion.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pedidoDetalleId: pedido.detalles[0].id,
         cantidad: 1,
         motivo: 'Llegó con la tapa rota',

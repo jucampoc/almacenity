@@ -182,6 +182,7 @@ describe('Plan de cuotas en el detalle de Mi pedido (e2e)', function () {
     });
     await prisma.devolucion.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pedidoDetalleId: pedido.detalles[0].id,
         cantidad: 1,
         motivo: 'Llegó dañada',

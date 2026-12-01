@@ -139,6 +139,7 @@ describe('Detalle de factura con estado de cuotas (e2e)', function () {
     await pago(id, 4000, 'transferencia', true);
     await prisma.devolucion.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pedidoDetalleId: factura.registro.pedido.detalles[0].id,
         cantidad: 1,
         motivo: 'Llegó dañada',
@@ -150,6 +151,7 @@ describe('Detalle de factura con estado de cuotas (e2e)', function () {
     });
     await prisma.devolucion.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pedidoDetalleId: factura.registro.pedido.detalles[0].id,
         cantidad: 1,
         motivo: 'Pendiente de revisar',

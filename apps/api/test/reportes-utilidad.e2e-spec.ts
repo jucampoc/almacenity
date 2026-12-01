@@ -166,6 +166,7 @@ describe('Reporte de utilidad bruta (e2e)', function () {
   function crearDevolucion(pedidoDetalleId: number, datos: DatosDevolucion) {
     return prisma.devolucion.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pedidoDetalleId,
         cantidad: datos.cantidad ?? 1,
         motivo: 'Llegó dañado',

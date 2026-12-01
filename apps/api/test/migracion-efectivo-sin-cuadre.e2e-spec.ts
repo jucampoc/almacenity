@@ -140,6 +140,7 @@ describe('Migración del efectivo sin cuadre (e2e)', function () {
     });
     await tx.devolucion.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pedidoDetalleId: detalle.id,
         cantidad: 1,
         motivo: 'Llegó dañado',
@@ -151,6 +152,7 @@ describe('Migración del efectivo sin cuadre (e2e)', function () {
     });
     await tx.devolucion.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pedidoDetalleId: detalle.id,
         cantidad: 1,
         motivo: 'Rechazada no descuenta',

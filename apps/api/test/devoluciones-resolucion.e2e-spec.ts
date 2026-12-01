@@ -139,7 +139,12 @@ describe('Resolución de devoluciones (e2e)', function () {
   async function crearDevolucion(pedidoDetalleId: number, cantidad = 1) {
     return (
       await prisma.devolucion.create({
-        data: { pedidoDetalleId, cantidad, motivo: 'Llegó con la tapa rota' },
+        data: {
+          empresaId: EMPRESA_INICIAL_ID,
+          pedidoDetalleId,
+          cantidad,
+          motivo: 'Llegó con la tapa rota',
+        },
       })
     ).id;
   }

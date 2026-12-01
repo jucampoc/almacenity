@@ -90,6 +90,7 @@ describe('Consulta de devoluciones (e2e)', function () {
     const resuelta = estado !== 'pendiente';
     const devolucion = await prisma.devolucion.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pedidoDetalleId: datos.detalle === 'variante' ? detalleVariante : detalleSimple,
         cantidad: datos.cantidad ?? 1,
         motivo: datos.motivo ?? 'Llegó con la tapa rota',
@@ -102,7 +103,11 @@ describe('Consulta de devoluciones (e2e)', function () {
     });
     for (let indice = 0; indice < (datos.fotos ?? 0); indice++) {
       await prisma.devolucionFoto.create({
-        data: { devolucionId: devolucion.id, url: `/api/archivos/devoluciones/${indice}.webp` },
+        data: {
+          empresaId: EMPRESA_INICIAL_ID,
+          devolucionId: devolucion.id,
+          url: `/api/archivos/devoluciones/${indice}.webp`,
+        },
       });
     }
     return devolucion.id;

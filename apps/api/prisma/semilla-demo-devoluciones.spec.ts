@@ -396,6 +396,7 @@ describe('sembrarDevolucionesDemo', function () {
       tx.variante.create.mock.calls,
       tx.precio.create.mock.calls,
       tx.movimientoInventario.create.mock.calls,
+      tx.devolucion.create.mock.calls,
     ]) {
       for (const [argumentos] of llamadas as [{ data: { empresaId: number } }][]) {
         expect(argumentos.data.empresaId).toBe(EMPRESA_INICIAL_ID);

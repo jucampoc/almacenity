@@ -57,6 +57,7 @@ const SIN_OMISION_POR_MIGRACION: Record<string, string[]> = {
     'excepciones_pago_eventos',
     'reembolsos_pago',
   ],
+  '20261221120000_devoluciones_sin_omision': ['devoluciones', 'devolucion_fotos'],
 };
 const TABLAS_SIN_OMISION = Object.values(SIN_OMISION_POR_MIGRACION).flat();
 const VIOLACION_NOT_NULL = '23502';
@@ -290,10 +291,19 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
       },
     });
     const devolucion = await tx.devolucion.create({
-      data: { pedidoDetalleId: pedido.detalles[0].id, cantidad: 1, motivo: 'Llegó dañado' },
+      data: {
+        empresaId: EMPRESA_INICIAL_ID,
+        pedidoDetalleId: pedido.detalles[0].id,
+        cantidad: 1,
+        motivo: 'Llegó dañado',
+      },
     });
     await tx.devolucionFoto.create({
-      data: { devolucionId: devolucion.id, url: '/api/archivos/devoluciones/prueba.webp' },
+      data: {
+        empresaId: EMPRESA_INICIAL_ID,
+        devolucionId: devolucion.id,
+        url: '/api/archivos/devoluciones/prueba.webp',
+      },
     });
   }
 
@@ -324,6 +334,10 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
         ]),
       );
     }
+  });
+
+  it('las migraciones de la fase 14 retiran el valor por defecto de las 20 tablas de negocio, cada una una sola vez', function () {
+    expect([...TABLAS_SIN_OMISION].sort()).toEqual([...TABLAS_NEGOCIO].sort());
   });
 
   it.each(Object.entries(SIN_OMISION_POR_MIGRACION))(
@@ -537,6 +551,25 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
             };
           },
         },
+        {
+          tabla: 'devoluciones',
+          datos: function () {
+            return {
+              pedido_detalle_id: creadas.pedido_detalles.id,
+              cantidad: 1,
+              motivo: 'Devolución sin omisión',
+            };
+          },
+        },
+        {
+          tabla: 'devolucion_fotos',
+          datos: function () {
+            return {
+              devolucion_id: creadas.devoluciones.id,
+              url: `/api/archivos/devolucion-sin-omision-${sufijo}.webp`,
+            };
+          },
+        },
       ];
       expect(
         casos
@@ -564,7 +597,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
   });
 
-  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo devoluciones y sus fotos conservan el valor por defecto', async function () {
+  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; ninguna conserva valor por defecto', async function () {
     const columnas = await prisma.$queryRawUnsafe<
       { tabla: string; nula: string; omision: string | null; tipo: string }[]
     >(
@@ -593,12 +626,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     const ordenadas = [...TABLAS_NEGOCIO].sort();
     expect([...columnas].sort(compararTabla)).toEqual(
       ordenadas.map(function (tabla) {
-        return {
-          tabla,
-          nula: 'NO',
-          omision: TABLAS_SIN_OMISION.includes(tabla) ? null : '1',
-          tipo: 'integer',
-        };
+        return { tabla, nula: 'NO', omision: null, tipo: 'integer' };
       }),
     );
     expect([...llaves].sort(compararTabla)).toEqual(

@@ -448,6 +448,7 @@ async function crearPedido(
     }
     await tx.devolucion.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pedidoDetalleId: detalle.id,
         cantidad: devolucion.cantidad,
         motivo: devolucion.motivo,

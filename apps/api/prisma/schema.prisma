@@ -837,7 +837,7 @@ model ReembolsoPago {
 
 model Devolucion {
   id              Int              @id @default(autoincrement())
-  empresaId       Int              @default(1) @map("empresa_id")
+  empresaId       Int              @map("empresa_id")
   pedidoDetalleId Int              @map("pedido_detalle_id")
   cantidad        Int
   motivo          String
@@ -865,7 +865,7 @@ model Devolucion {
 
 model DevolucionFoto {
   id            Int      @id @default(autoincrement())
-  empresaId     Int      @default(1) @map("empresa_id")
+  empresaId     Int      @map("empresa_id")
   devolucionId  Int      @map("devolucion_id")
   url           String
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)

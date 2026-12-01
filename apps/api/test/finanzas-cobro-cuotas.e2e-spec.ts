@@ -102,6 +102,7 @@ describe('Cobro de una factura con estado de cuotas (e2e)', function () {
   function acreditar(pedidoDetalleId: number, monto: string) {
     return prisma.devolucion.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pedidoDetalleId,
         cantidad: 1,
         motivo: 'Llegó dañada',

@@ -218,6 +218,7 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
     });
     await prisma.devolucion.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pedidoDetalleId: factura.detalleId,
         cantidad: 1,
         motivo: 'Llegó dañada',

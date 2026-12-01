@@ -131,7 +131,12 @@ describe('Archivos por empresa (e2e)', function () {
     });
     pedidosA.push(pedido.id);
     const devolucion = await prisma.devolucion.create({
-      data: { pedidoDetalleId: pedido.detalles[0].id, cantidad: 1, motivo: 'Archivos e2e A' },
+      data: {
+        empresaId: EMPRESA_INICIAL_ID,
+        pedidoDetalleId: pedido.detalles[0].id,
+        cantidad: 1,
+        motivo: 'Archivos e2e A',
+      },
     });
     return devolucion.id;
   }
@@ -424,7 +429,11 @@ describe('Archivos por empresa (e2e)', function () {
 
     it('deja las URL que no son archivos propios sin firmar', async function () {
       const demo = await prisma.devolucionFoto.create({
-        data: { devolucionId: devolucionA, url: '/demo/devoluciones/foto-demo-1.svg' },
+        data: {
+          empresaId: EMPRESA_INICIAL_ID,
+          devolucionId: devolucionA,
+          url: '/demo/devoluciones/foto-demo-1.svg',
+        },
       });
       try {
         const detalle = (await detalleDevolucion(tokenA, devolucionA)).body as DetalleDevolucion;
@@ -582,6 +591,7 @@ describe('Archivos por empresa (e2e)', function () {
       );
       const filaDevolucion = await prisma.devolucionFoto.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           devolucionId: devolucionA,
           url: `${RUTA_ARCHIVOS}${antigua('devoluciones', devolucionA, `${archivoDevolucion}.webp`)}`,
         },

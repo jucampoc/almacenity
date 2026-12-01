@@ -126,6 +126,7 @@ describe('Buscar pedido para devolución (e2e)', function () {
     const resuelta = estado !== 'pendiente';
     return prisma.devolucion.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pedidoDetalleId,
         cantidad,
         motivo: 'Llegó dañado',
