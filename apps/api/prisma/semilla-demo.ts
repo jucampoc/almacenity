@@ -487,6 +487,7 @@ async function crearFacturaDemo(
 ): Promise<void> {
   const creada = await tx.factura.create({
     data: {
+      empresaId: EMPRESA_INICIAL_ID,
       numero,
       pedidoId,
       fecha: factura.fecha,

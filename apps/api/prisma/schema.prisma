@@ -607,7 +607,7 @@ model PedidoDetalle {
 
 model Factura {
   id                 Int                 @id @default(autoincrement())
-  empresaId          Int                 @default(1) @map("empresa_id")
+  empresaId          Int                 @map("empresa_id")
   numero             Int
   pedidoId           Int                 @unique @map("pedido_id")
   fecha              DateTime            @default(now()) @db.Timestamptz(3)
@@ -638,7 +638,7 @@ model Factura {
 
 model FacturaCuota {
   id            Int      @id @default(autoincrement())
-  empresaId     Int      @default(1) @map("empresa_id")
+  empresaId     Int      @map("empresa_id")
   facturaId     Int      @map("factura_id")
   numero        Int
   fecha         DateTime @db.Timestamptz(3)

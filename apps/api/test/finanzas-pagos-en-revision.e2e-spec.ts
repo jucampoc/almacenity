@@ -95,6 +95,7 @@ describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', func
     const maximo = await prisma.factura.aggregate({ _max: { numero: true } });
     const factura = await prisma.factura.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: (maximo._max.numero ?? 0) + 1,
         pedidoId: pedido.id,
         formaPago: 'contado',

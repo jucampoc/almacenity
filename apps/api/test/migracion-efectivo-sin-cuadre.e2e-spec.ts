@@ -87,6 +87,7 @@ describe('Migración del efectivo sin cuadre (e2e)', function () {
     const maximo = await tx.factura.aggregate({ _max: { numero: true } });
     return tx.factura.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: (maximo._max.numero ?? 0) + 1,
         pedidoId: pedido.id,
         formaPago: 'contado',

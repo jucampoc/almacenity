@@ -121,6 +121,7 @@ describe('Registro de pagos del repartidor (e2e)', function () {
     const maximo = await prisma.factura.aggregate({ _max: { numero: true } });
     const factura = await prisma.factura.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: (maximo._max.numero ?? 0) + 1,
         pedidoId: pedido.id,
         formaPago: 'contado',

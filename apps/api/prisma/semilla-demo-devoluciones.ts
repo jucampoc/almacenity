@@ -414,6 +414,7 @@ async function crearPedido(
   });
   const factura = await tx.factura.create({
     data: {
+      empresaId: EMPRESA_INICIAL_ID,
       numero: numeroFactura,
       pedidoId: creado.id,
       fecha: pedido.fechaFactura,

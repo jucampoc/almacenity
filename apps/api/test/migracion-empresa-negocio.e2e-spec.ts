@@ -50,6 +50,7 @@ const SIN_OMISION_POR_MIGRACION: Record<string, string[]> = {
   '20261215120000_precios_movimientos_sin_omision': ['precios', 'movimientos_inventario'],
   '20261216120000_clientes_sin_omision': ['clientes'],
   '20261217120000_pedidos_detalles_sin_omision': ['pedidos', 'pedido_detalles'],
+  '20261218120000_facturas_cuotas_sin_omision': ['facturas', 'factura_cuotas'],
 };
 const TABLAS_SIN_OMISION = Object.values(SIN_OMISION_POR_MIGRACION).flat();
 const VIOLACION_NOT_NULL = '23502';
@@ -205,6 +206,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     const maximo = await tx.factura.aggregate({ _max: { numero: true } });
     const factura = await tx.factura.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: (maximo._max.numero ?? 0) + 1,
         pedidoId: pedido.id,
         formaPago: 'contado',
@@ -215,6 +217,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
     await tx.facturaCuota.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         facturaId: factura.id,
         numero: 1,
         fecha: ahora,
@@ -334,6 +337,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
         [EMPRESA_INICIAL_ID],
       );
       const numeroPedido = await siguienteNumeroEn(cliente, 'pedidos', EMPRESA_INICIAL_ID);
+      const numeroFactura = await siguienteNumeroEn(cliente, 'facturas', EMPRESA_INICIAL_ID);
       const casos: { tabla: string; datos: () => Record<string, unknown> }[] = [
         {
           tabla: 'clientes',
@@ -434,6 +438,30 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
             };
           },
         },
+        {
+          tabla: 'facturas',
+          datos: function () {
+            return {
+              numero: numeroFactura,
+              pedido_id: creadas.pedidos.id,
+              forma_pago: 'contado',
+              total: 9900,
+              saldo: 9900,
+            };
+          },
+        },
+        {
+          tabla: 'factura_cuotas',
+          datos: function () {
+            return {
+              factura_id: creadas.facturas.id,
+              numero: 1,
+              fecha: new Date('2030-02-01T05:00:00.000Z'),
+              vencimiento: new Date('2030-02-02T04:59:59.999Z'),
+              monto: 9900,
+            };
+          },
+        },
       ];
       expect(
         casos
@@ -461,7 +489,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
   });
 
-  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo las de los lotes 2, 3a y 3b (pedidos) quedan sin valor por defecto', async function () {
+  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo las de los lotes 2 y 3 quedan sin valor por defecto', async function () {
     const columnas = await prisma.$queryRawUnsafe<
       { tabla: string; nula: string; omision: string | null; tipo: string }[]
     >(

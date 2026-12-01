@@ -103,6 +103,7 @@ describe('Reporte de ventas (e2e)', function () {
     const maximo = await prisma.factura.aggregate({ _max: { numero: true } });
     return prisma.factura.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: (maximo._max.numero ?? 0) + 1,
         pedidoId: pedido.id,
         fecha: new Date(datos.fecha),

@@ -110,6 +110,7 @@ describe('Resolución de devoluciones (e2e)', function () {
       facturaId = (
         await prisma.factura.create({
           data: {
+            empresaId: EMPRESA_INICIAL_ID,
             numero: (maximo._max.numero ?? 0) + 1,
             pedidoId: pedido.id,
             formaPago: 'contado',

@@ -210,6 +210,7 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
     });
     const factura = await prisma.factura.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroFacturaNueva(prisma),
         pedidoId: pedido.id,
         formaPago: 'contado',

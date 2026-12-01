@@ -81,6 +81,7 @@ describe('Migración de cuotas de facturas existentes (e2e)', function () {
     const maximo = await tx.factura.aggregate({ _max: { numero: true } });
     return tx.factura.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: (maximo._max.numero ?? 0) + 1,
         pedidoId: pedido.id,
         formaPago: plan === null ? 'contado' : 'financiado',
@@ -119,7 +120,10 @@ describe('Migración de cuotas de facturas existentes (e2e)', function () {
     });
   }
 
-  function cargar(tx: Transaccion) {
+  async function cargar(tx: Transaccion) {
+    await tx.$executeRawUnsafe(
+      'ALTER TABLE "factura_cuotas" ALTER COLUMN "empresa_id" SET DEFAULT 1',
+    );
     return tx.$executeRawUnsafe(sqlCargaDeCuotas());
   }
 
@@ -259,6 +263,7 @@ describe('Migración de cuotas de facturas existentes (e2e)', function () {
       await expect(
         tx.facturaCuota.create({
           data: {
+            empresaId: EMPRESA_INICIAL_ID,
             facturaId: factura.id,
             numero: 1,
             fecha: new Date('2030-02-01T05:00:00.000Z'),

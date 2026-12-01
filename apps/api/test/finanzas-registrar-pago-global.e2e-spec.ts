@@ -131,6 +131,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
     const maximo = await prisma.factura.aggregate({ _max: { numero: true } });
     return prisma.factura.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: (maximo._max.numero ?? 0) + 1,
         pedidoId: pedido.id,
         formaPago: 'contado',

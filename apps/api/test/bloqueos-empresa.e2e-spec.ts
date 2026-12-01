@@ -352,6 +352,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
       pedidoA = pedido.id;
       const factura = await prisma.factura.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           numero: await numeroFacturaNueva(prisma),
           pedidoId: pedido.id,
           formaPago: 'contado',
