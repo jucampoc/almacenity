@@ -11,6 +11,7 @@ import type {
   TramoCartera,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import {
   fechaEnZona,
@@ -113,6 +114,7 @@ describe('Reporte de cartera por vencimiento (e2e)', function () {
     const estado = datos.estado ?? 'pendiente';
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,

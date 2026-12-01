@@ -137,6 +137,7 @@ describe('Reporte de productos más entregados (e2e)', function () {
     }, 0);
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,

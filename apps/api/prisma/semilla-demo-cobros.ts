@@ -465,6 +465,7 @@ export async function sembrarCobrosDemo(
   for (const pedido of plan.pedidos) {
     const creado = await tx.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: numeroPedido,
         clienteId: referencias.clientes[pedido.cliente],
         creadoPorId: usuarios.encargadaId,

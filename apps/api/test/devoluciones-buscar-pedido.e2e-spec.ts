@@ -80,6 +80,7 @@ describe('Buscar pedido para devolución (e2e)', function () {
   async function crearEscenario(estado: EstadoPedido = 'entregado'): Promise<Escenario> {
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,
@@ -489,6 +490,7 @@ describe('Buscar pedido para devolución (e2e)', function () {
     ) {
       const pedido = await prisma.pedido.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           numero: await numeroPedidoNuevo(prisma),
           clienteId,
           creadoPorId: idEncargada,

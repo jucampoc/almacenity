@@ -39,6 +39,7 @@ describe('Plan de cuotas en el detalle de Mi pedido (e2e)', function () {
       : 15000;
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId,
         creadoPorId: idEncargada,

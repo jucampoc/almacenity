@@ -4,6 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { CobroFactura, MedioPago, RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -39,6 +40,7 @@ describe('Cobro de una factura con estado de cuotas (e2e)', function () {
       : 30000;
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,

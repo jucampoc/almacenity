@@ -10,6 +10,7 @@ import type {
   RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -74,6 +75,7 @@ describe('Registro de devoluciones (e2e)', function () {
   async function crearEscenario(estado: EstadoPedido = 'entregado'): Promise<Escenario> {
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,

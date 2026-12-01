@@ -120,6 +120,7 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
     const total = datos.total ?? 100000;
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: datos.clienteId ?? idCliente,
         creadoPorId: idEncargada,

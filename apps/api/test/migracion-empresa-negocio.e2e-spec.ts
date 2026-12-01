@@ -14,6 +14,7 @@ import {
   enTransaccionSqlRevertida,
   insertar,
   intentar,
+  siguienteNumeroEn,
   type Fila,
 } from './aislamiento/sql-revertido';
 
@@ -48,6 +49,7 @@ const SIN_OMISION_POR_MIGRACION: Record<string, string[]> = {
   ],
   '20261215120000_precios_movimientos_sin_omision': ['precios', 'movimientos_inventario'],
   '20261216120000_clientes_sin_omision': ['clientes'],
+  '20261217120000_pedidos_detalles_sin_omision': ['pedidos', 'pedido_detalles'],
 };
 const TABLAS_SIN_OMISION = Object.values(SIN_OMISION_POR_MIGRACION).flat();
 const VIOLACION_NOT_NULL = '23502';
@@ -179,6 +181,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
     const pedido = await tx.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(tx),
         clienteId: cliente.id,
         creadoPorId: encargada.id,
@@ -330,6 +333,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
         'SELECT "id" FROM "usuarios" WHERE "empresa_id" = $1 ORDER BY "id" LIMIT 1',
         [EMPRESA_INICIAL_ID],
       );
+      const numeroPedido = await siguienteNumeroEn(cliente, 'pedidos', EMPRESA_INICIAL_ID);
       const casos: { tabla: string; datos: () => Record<string, unknown> }[] = [
         {
           tabla: 'clientes',
@@ -408,6 +412,28 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
             };
           },
         },
+        {
+          tabla: 'pedidos',
+          datos: function () {
+            return {
+              numero: numeroPedido,
+              cliente_id: creadas.clientes.id,
+              creado_por: usuario.id,
+            };
+          },
+        },
+        {
+          tabla: 'pedido_detalles',
+          datos: function () {
+            return {
+              pedido_id: creadas.pedidos.id,
+              variante_id: creadas.variantes.id,
+              cantidad: 1,
+              precio_unitario: 9900,
+              costo_unitario: 5000,
+            };
+          },
+        },
       ];
       expect(
         casos
@@ -435,7 +461,7 @@ describe('Migración de empresa_id en tablas de negocio (e2e)', function () {
     });
   });
 
-  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo las de los lotes 2 y 3a quedan sin valor por defecto', async function () {
+  it('las 20 tablas de negocio tienen empresa_id obligatorio, índice y llave hacia empresas; solo las de los lotes 2, 3a y 3b (pedidos) quedan sin valor por defecto', async function () {
     const columnas = await prisma.$queryRawUnsafe<
       { tabla: string; nula: string; omision: string | null; tipo: string }[]
     >(

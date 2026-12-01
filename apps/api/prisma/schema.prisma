@@ -531,7 +531,7 @@ model MovimientoInventario {
 
 model Pedido {
   id                Int          @id @default(autoincrement())
-  empresaId         Int          @default(1) @map("empresa_id")
+  empresaId         Int          @map("empresa_id")
   numero            Int
   clienteId         Int          @map("cliente_id")
   distribuidorId    Int?         @map("distribuidor_id")
@@ -578,7 +578,7 @@ model Pedido {
 
 model PedidoDetalle {
   id             Int       @id @default(autoincrement())
-  empresaId      Int       @default(1) @map("empresa_id")
+  empresaId      Int       @map("empresa_id")
   pedidoId       Int       @map("pedido_id")
   varianteId     Int       @map("variante_id")
   cantidad       Int

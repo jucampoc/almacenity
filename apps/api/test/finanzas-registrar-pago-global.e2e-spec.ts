@@ -14,6 +14,7 @@ import type {
   RespuestaRegistrarPago,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { buscarClaves, clavesConCosto } from './detector-claves';
@@ -116,6 +117,7 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
     const estadoPedido = datos.estadoPedido ?? 'entregado';
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: encargada.id,

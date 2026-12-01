@@ -81,6 +81,7 @@ describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', func
   async function crearPago(datos: DatosPago = {}) {
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: cliente.id,
         creadoPorId: idEncargada,

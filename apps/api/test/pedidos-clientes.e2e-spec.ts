@@ -78,7 +78,13 @@ describe('Clientes para el filtro de pedidos (e2e)', function () {
 
   async function crearPedido(clienteId: number, creadoPorId: number) {
     return prisma.pedido.create({
-      data: { numero: await numeroPedidoNuevo(prisma), clienteId, creadoPorId, total: 9900 },
+      data: {
+        empresaId: EMPRESA_INICIAL_ID,
+        numero: await numeroPedidoNuevo(prisma),
+        clienteId,
+        creadoPorId,
+        total: 9900,
+      },
     });
   }
 
@@ -247,6 +253,7 @@ describe('Clientes para el filtro de pedidos (e2e)', function () {
       const cliente = await crearCliente(`${PREFIJO_NOMBRE} Cancelado`);
       await prisma.pedido.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           numero: await numeroPedidoNuevo(prisma),
           clienteId: cliente.id,
           creadoPorId: idEncargada,
@@ -527,6 +534,7 @@ describe('Clientes para el filtro de pedidos (e2e)', function () {
         const cliente = await crearCliente(`${PREFIJO_NOMBRE} Cancelado`);
         await prisma.pedido.create({
           data: {
+            empresaId: EMPRESA_INICIAL_ID,
             numero: await numeroPedidoNuevo(prisma),
             clienteId: cliente.id,
             creadoPorId: idDistribuidor,

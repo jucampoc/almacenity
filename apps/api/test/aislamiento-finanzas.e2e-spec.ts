@@ -199,6 +199,7 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
     });
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: cliente.id,
         creadoPorId: encargadaA,

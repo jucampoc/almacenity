@@ -995,7 +995,7 @@ Una empresa inexistente responde 404. Una empresa suspendida (D5, sección 10) m
   - `seguridad.service.sesion.spec.ts`: tokens válidos de la empresa inicial y de otra empresa; tokens antiguos sin empresa, también de la empresa inicial; `empresaId` y `sub` inválidos; carga que no es objeto.
   - `autenticacion.guard.spec.ts`: con la validación real, esos tokens dan el 401 genérico sin contexto, sin usuario en la solicitud y sin consultar al usuario ni al host.
   - `contexto-empresa.e2e-spec.ts`: los tokens antiguos de A y de B y los tokens con claims inválidos responden el 401 genérico en la ruta de prueba de contexto, en el perfil y en el inventario. Los tokens válidos de A y de B funcionan, y en el subdominio de la otra empresa responden 401.
-- **Pendiente de la fase 14:** retirar el `DEFAULT 1` de `empresa_id` en la base, por lotes (sección 11). Los lotes 1 (tablas de relación con usuarios), 2 (inventario, en los sublotes 2a, 2b y 2c) y 3a (clientes) están implementados; el lote 3b (pedidos, detalles, facturas y cuotas) y los lotes 4 y 5 (finanzas y devoluciones) siguen pendientes. En esta primera parte no se cambió el esquema.
+- **Pendiente de la fase 14:** retirar el `DEFAULT 1` de `empresa_id` en la base, por lotes (sección 11). Los lotes 1 (tablas de relación con usuarios), 2 (inventario, en los sublotes 2a, 2b y 2c), 3a (clientes) y 3b (pedidos y detalles) están implementados; el lote 3c (facturas y cuotas) y los lotes 4 y 5 (finanzas y devoluciones) siguen pendientes. En esta primera parte no se cambió el esquema.
 
 ### 6.3 Rutas de plataforma
 
@@ -1540,7 +1540,8 @@ Decisiones:
   | 2b | `productos`, `variantes`, `producto_fotos` | Implementado |
   | 2c | `precios`, `movimientos_inventario` | Implementado |
   | 3a | `clientes` | Implementado |
-  | 3b | `pedidos`, `pedido_detalles`, `facturas`, `factura_cuotas` | Pendiente |
+  | 3b | `pedidos`, `pedido_detalles` | Implementado |
+  | 3c | `facturas`, `factura_cuotas` | Pendiente |
   | 4 | `pagos`, `cuadres_efectivo`, `excepciones_pago`, `excepciones_pago_eventos`, `reembolsos_pago` | Pendiente |
   | 5 | `devoluciones`, `devolucion_fotos` | Pendiente |
 
@@ -1595,7 +1596,7 @@ Decisiones:
       - espera el valor por defecto `null` en las 8 tablas de inventario y `1` en las 12 de ventas, finanzas y devoluciones;
       - la prueba de `NOT NULL` agrega un precio y un movimiento, con un usuario de la empresa 1: sin `empresa_id` fallan con `23502`, y con `empresa_id` funcionan.
 
-  **Lote 3a (implementado): clientes.** Primer sublote del lote de ventas. Pedidos, detalles, facturas y cuotas (lote 3b), finanzas (lote 4) y devoluciones (lote 5) siguen con `DEFAULT 1`.
+  **Lote 3a (implementado): clientes.** Primer sublote del lote de ventas.
   - **Migración.** `20261216120000_clientes_sin_omision` ejecuta `ALTER COLUMN "empresa_id" DROP DEFAULT` en `clientes`. Solo cambia el catálogo y se revierte con `SET DEFAULT 1`. En `schema.prisma` se quitó `@default(1)` de `Cliente`.
   - **Producción.** Sin cambios: `tsc` no marcó ninguna escritura en `src`. Los clientes se crean con la empresa explícita en el registro público (empresa resuelta por el subdominio), en el alta de un usuario cliente (empresa del usuario) y en `clientes.repository` (`empresaExigida()`).
   - **Semillas.** `prisma/semilla.ts` ya pasaba `EMPRESA_INICIAL_ID` en sus clientes desde el lote 1. `semilla-demo.ts` lo pasa ahora en los clientes de la demostración.
@@ -1605,6 +1606,18 @@ Decisiones:
       - comprueba que la migración nueva solo contiene el `DROP DEFAULT` de `clientes`;
       - espera el valor por defecto `null` en `clientes` y en las 8 tablas de inventario, y `1` en las otras 11;
       - la prueba de `NOT NULL` agrega un cliente: con el rol propietario, sin `empresa_id` falla con `23502` en `empresa_id`, y con `empresa_id` funciona y queda en la empresa 1.
+
+  **Lote 3b (implementado): pedidos y sus detalles.** Facturas y cuotas (lote 3c), finanzas (lote 4) y devoluciones (lote 5) siguen con `DEFAULT 1`.
+  - **Migración.** `20261217120000_pedidos_detalles_sin_omision` ejecuta `ALTER COLUMN "empresa_id" DROP DEFAULT` en `pedidos` y `pedido_detalles`. Solo cambia el catálogo y se revierte con `SET DEFAULT 1`. En `schema.prisma` se quitó `@default(1)` de `Pedido` y `PedidoDetalle`.
+  - **Producción.** Sin cambios: `tsc` no marcó ninguna escritura en `src`. `ventas.repository` crea el pedido con `datos.empresaId` y sus detalles anidados (al crear y al editar), que reciben la empresa por la relación compuesta.
+  - **Semillas.** `semilla-demo.ts`, `semilla-demo-devoluciones.ts` y `semilla-demo-cobros.ts` pasan `EMPRESA_INICIAL_ID` en sus pedidos; los detalles van anidados.
+  - **Pruebas.**
+    - Pasan `empresaId` 37 creaciones de pedidos y una de detalle (`migracion-efectivo-sin-cuadre`) en 31 archivos de pruebas, además del pedido que `migracion-empresa-negocio` crea antes de repetir la migración de la fase 2a.
+    - **Empresa de cada fixture.** Todos los que fallaron por la falta de `empresaId` eran de la empresa 1, y llevan `EMPRESA_INICIAL_ID`. Con el valor predeterminado quedaban en la empresa 1, y la llave compuesta `(empresa_id, cliente_id)` impide que un pedido de la empresa 1 apunte a un cliente de B. Los fixtures de B (`semilla-empresa-b`, `numeracion-empresa`, `aislamiento-reportes`, `aislamiento-ventas` y `sql-revertido`) ya pasaban `semilla.empresaId` o la empresa de su cadena, y no cambiaron.
+    - `migracion-empresa-negocio`:
+      - comprueba que la migración nueva solo contiene los `DROP DEFAULT` de sus 2 tablas;
+      - espera el valor por defecto `null` en `clientes`, `pedidos`, `pedido_detalles` y las 8 tablas de inventario, y `1` en las otras 9;
+      - la prueba de `NOT NULL` agrega un pedido (con el cliente, el usuario y el número siguiente de la empresa 1) y su detalle: sin `empresa_id` fallan con `23502`, y con `empresa_id` funcionan, en una transacción revertida.
 - Cada migración que cambie datos se aplica con respaldo previo, `prisma migrate status`, comparación de conteos y totales (pedidos, facturas, saldos, pagos) antes y después, y procedimiento de restauración probado.
 
 ### Regla de transición
@@ -1823,7 +1836,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 11c | RLS con `FORCE` en las 4 tablas de relación. Si va antes de la fase 25, el conteo global de desarrolladores necesita una función acotada. Si va después, ese conteo ya salió de la API de la empresa. Desde la fase 27 son 3 tablas: `usuario_permisos` se retiró y el historial es de solo lectura | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Implementadas en la API la configuración y el catálogo (primera parte) y el registro y el inicio de sesión con la fase 6b (segunda parte), sección 6.1 | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
-| 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa. Primera parte implementada: las rutas privadas rechazan los tokens sin `empresaId` válido (sección 6.2). Segunda parte por lotes (sección 11): lote 1 (tablas de relación con usuarios), lote 2 completo (inventario: 2a, 2b y 2c) y lote 3a (clientes) implementados; lote 3b (pedidos, detalles, facturas y cuotas) y lotes 4 y 5 (finanzas y devoluciones) pendientes | 9, 11, 13 | `refactor(db): require explicit company id` |
+| 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa. Primera parte implementada: las rutas privadas rechazan los tokens sin `empresaId` válido (sección 6.2). Segunda parte por lotes (sección 11): lote 1 (tablas de relación con usuarios), lote 2 completo (inventario: 2a, 2b y 2c), lote 3a (clientes) y lote 3b (pedidos y detalles) implementados; lote 3c (facturas y cuotas) y lotes 4 y 5 (finanzas y devoluciones) pendientes | 9, 11, 13 | `refactor(db): require explicit company id` |
 | 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa | 14, D5, D8 | `feat(platform): manage companies and their status` |
 | 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
 | 17 | Semillas de demo por empresa: una empresa de demostración separada, con datos sintéticos restablecibles (D8) | 15, D8 | `chore(db): seed demo data per company` |

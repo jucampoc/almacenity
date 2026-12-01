@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { EstadoFactura, PeriodicidadCuotas } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { inicioDelDia } from './../src/comun/fechas/zona-horaria';
 import { Prisma } from './../src/generated/prisma/client';
 import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
@@ -67,6 +68,7 @@ describe('Migración de cuotas de facturas existentes (e2e)', function () {
   ) {
     const pedido = await tx.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(tx),
         clienteId: idCliente,
         creadoPorId: idEncargada,

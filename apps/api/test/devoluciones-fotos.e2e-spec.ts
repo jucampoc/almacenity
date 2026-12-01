@@ -15,6 +15,7 @@ import type {
   RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import {
   ALMACENAMIENTO_ARCHIVOS,
@@ -113,6 +114,7 @@ describe('Fotos de devoluciones (e2e)', function () {
   async function crearDevolucion(estado: EstadoDevolucion = 'pendiente', fotosPrevias = 0) {
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,

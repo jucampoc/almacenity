@@ -5,6 +5,7 @@ import { hash } from 'bcryptjs';
 import request from 'supertest';
 import type { RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { numeroPedidoNuevo } from './numeracion-prueba';
@@ -67,6 +68,7 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
   async function crearFactura(estado: 'pendiente' | 'anulada' = 'pendiente') {
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,

@@ -87,6 +87,7 @@ describe('Consulta de entregas (e2e)', function () {
   async function crearPedido(datos: DatosPedido) {
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,
@@ -291,6 +292,7 @@ describe('Consulta de entregas (e2e)', function () {
       });
       const libre = await prisma.pedido.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           numero: await numeroPedidoNuevo(prisma),
           clienteId: ajeno.id,
           creadoPorId: idEncargada,

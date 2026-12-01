@@ -12,6 +12,7 @@ import type {
   RespuestaRegistrarPago,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { FinanzasRepository } from './../src/finanzas/finanzas.repository';
 import { limpiarExcepciones } from './excepciones-prueba';
@@ -106,6 +107,7 @@ describe('Registro de pagos del repartidor (e2e)', function () {
     const estadoPedido = datos.estadoPedido ?? 'entregado';
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,

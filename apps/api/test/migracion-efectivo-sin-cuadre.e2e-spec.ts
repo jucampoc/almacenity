@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { EstadoFactura, MedioPago } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
@@ -73,6 +74,7 @@ describe('Migración del efectivo sin cuadre (e2e)', function () {
     const total = datos.total ?? 100000;
     const pedido = await tx.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(tx),
         clienteId: idCliente,
         creadoPorId: idEncargada,
@@ -125,6 +127,7 @@ describe('Migración del efectivo sin cuadre (e2e)', function () {
   async function crearCredito(tx: Transaccion, pedidoId: number, monto: number) {
     const detalle = await tx.pedidoDetalle.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         pedidoId,
         varianteId: idVariante,
         cantidad: 2,

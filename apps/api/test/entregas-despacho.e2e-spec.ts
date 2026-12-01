@@ -12,6 +12,7 @@ import type {
   TableroDespacho,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { EntregasRepository } from './../src/ventas/entregas/entregas.repository';
 import { buscarClaves, clavesConCosto } from './detector-claves';
@@ -92,6 +93,7 @@ describe('Despacho de entregas (e2e)', function () {
   async function crearPedido(datos: DatosPedido) {
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: idEncargada,

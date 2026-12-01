@@ -45,6 +45,7 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
       : 20000;
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId,
         creadoPorId: idEncargada,

@@ -278,6 +278,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
       });
       const pedidoA = await prisma.pedido.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           numero: await numeroPedidoNuevo(prisma),
           clienteId: clienteA.id,
           creadoPorId: encargadaA.id,
@@ -338,6 +339,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
       });
       const pedido = await prisma.pedido.create({
         data: {
+          empresaId: EMPRESA_INICIAL_ID,
           numero: await numeroPedidoNuevo(prisma),
           clienteId: clienteA.id,
           creadoPorId: distribuidorA.id,

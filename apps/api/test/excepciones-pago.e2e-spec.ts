@@ -110,6 +110,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
   async function crearFactura(total: number | string = 100000): Promise<Creada> {
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: idCliente,
         creadoPorId: encargada.id,

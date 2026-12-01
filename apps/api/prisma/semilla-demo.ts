@@ -450,6 +450,7 @@ async function crearPedidoDemo(
   });
   const creado = await tx.pedido.create({
     data: {
+      empresaId: EMPRESA_INICIAL_ID,
       numero,
       clienteId,
       creadoPorId: usuarios.encargadaId,

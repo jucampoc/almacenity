@@ -522,6 +522,7 @@ describe('Aislamiento de ventas, empaque, entregas y devoluciones entre empresas
     pedidoEmpacadoA = await numeroPedidoNuevo(prisma);
     await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: pedidoEmpacadoA,
         clienteId: clienteA.id,
         creadoPorId: encargadaA.id,

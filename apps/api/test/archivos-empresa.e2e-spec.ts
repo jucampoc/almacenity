@@ -115,6 +115,7 @@ describe('Archivos por empresa (e2e)', function () {
     const cliente = await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000101' } });
     const pedido = await prisma.pedido.create({
       data: {
+        empresaId: EMPRESA_INICIAL_ID,
         numero: await numeroPedidoNuevo(prisma),
         clienteId: cliente.id,
         creadoPorId: encargada.id,
