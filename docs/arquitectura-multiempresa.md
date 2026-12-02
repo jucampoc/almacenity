@@ -2,7 +2,7 @@
 
 Estado: propuesta (fase 0). Nada de este documento está implementado ni aprobado. Las decisiones marcadas como **pendientes** requieren confirmación antes de la fase que las usa.
 
-**Autenticación centralizada (aprobada, sin implementar).** D43 a D51 (sección 14) reemplazan D1, D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas: una cuenta global con teléfono único, membresías por empresa y una entrada común sin subdominio. Las secciones que describen el diseño anterior se conservan como historial y se marcan como **diseño histórico reemplazado**. D52 a D63 precisan ese diseño (teléfono, sesiones, límites, invitaciones, compra desde el catálogo, verificación y Google). Flujo, seguridad, migración y decisiones pendientes en [autenticacion-centralizada.md](autenticacion-centralizada.md); resumen en la sección 5.12.
+**Autenticación centralizada (aprobada, sin implementar).** D43 a D51 (sección 14) reemplazan D1, D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas: una cuenta global con teléfono único, membresías por empresa y una entrada común sin subdominio. Las secciones que describen el diseño anterior se conservan como historial y se marcan como **diseño histórico reemplazado**. D52 a D64 precisan ese diseño (teléfono, sesiones, límites, invitaciones, compra desde el catálogo, verificación, Google y perfil de cliente). Flujo, seguridad, migración y decisiones pendientes en [autenticacion-centralizada.md](autenticacion-centralizada.md); resumen en la sección 5.12.
 
 ## 1. Objetivo
 
@@ -893,7 +893,7 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
 - Los subdominios solo sirven las páginas públicas de cada negocio y nunca autentican ni autorizan el panel (D50).
 - Los operadores de plataforma siguen con su autenticación separada (D51, D22 a D42).
 
-**D52 a D63 (aprobadas, sección 14)** precisan el diseño, también sin implementar:
+**D52 a D64 (aprobadas, sección 14)** precisan el diseño, también sin implementar:
 
 - teléfono en E.164, con +57 sugerido y otros países admitidos (D52);
 - sin fusión automática de duplicados; la migración se detiene con casos sin resolver (D53);
@@ -902,11 +902,12 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
 - el dueño administra membresías, roles y permisos, no credenciales globales (D56);
 - límites por identificador normalizado, cuenta e IP, en almacenamiento compartido (D57);
 - compra desde el catálogo con un traspaso temporal de un solo uso al dominio central, sin compartir tokens (D58);
-- alta de membresías de empleado por invitación aceptada (D59); cómo se crean las membresías de cliente, incluido el registro desde una tienda, sigue pendiente;
+- alta de membresías de empleado por invitación aceptada (D59);
 - verificación del teléfono antes de usarlo como identificador global y del correo antes del inicio de sesión o la recuperación (D60);
 - nombre global de la cuenta y contacto del cliente independiente por empresa, sin enlazar clientes por un teléfono no verificado (D61);
 - Google vinculado explícitamente a una cuenta existente, sin conceder membresías (D62);
-- también se pueden crear cuentas nuevas con Google, con teléfono obligatorio, único y verificado, y onboarding completo antes de acceder a cualquier membresía; Google no concede membresías ni acceso a datos de una empresa, y D63 no aprueba cómo se crean las membresías de cliente (D63, aclara D62).
+- también se pueden crear cuentas nuevas con Google, con teléfono obligatorio, único y verificado, y onboarding completo antes de acceder a cualquier membresía; Google no concede membresías ni acceso a datos de una empresa, y D63 no aprueba cómo se crean las membresías de cliente (D63, aclara D62);
+- la tienda se explora sin sesión; para comprar hay que iniciar sesión o crear una cuenta (reutilizando la global si existe) y crear o completar, durante el flujo de compra y antes de confirmar el pedido, un perfil de cliente de esa empresa, independiente de las credenciales globales y de las membresías de empleado; ni el perfil ni la compra autorizan el envío de promociones, cuya autorización sigue pendiente (D64).
 
 Modelo, flujos, controles, pasos de migración (fase 28) y decisiones pendientes: [autenticacion-centralizada.md](autenticacion-centralizada.md).
 
@@ -3067,11 +3068,11 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 26 | Web: administración de roles y selector de rol en usuarios; retiro de la pantalla de ajustes por usuario; secciones por permiso y por clase en vez de `soloRol`. Implementada (sección 5.10) | 25 | `feat(web): manage company roles` |
 | 27 | Contracción: retirar `usuarios.rol`, la tabla `usuario_permisos` (D14; `usuario_permisos_historial` se conserva como registro de solo lectura), el campo `exclusivoDe` del catálogo y `rol` del token. Implementada (sección 5.11) | 26 | `refactor(db): drop fixed user roles` |
 | 22 | (Histórica: evolución no planificada mientras rigió D1, opción 1) identidades globales con membresías. Crea una identidad por cada usuario actual y la enlaza. Reemplazada por la fase 28 | 2b, 9e, 13, D1 | `feat(auth): add global identities with company memberships` |
-| 28 | (Aprobada, sin implementar) Autenticación centralizada: cuentas globales con teléfono único y correo opcional único, membresías por empresa, entrada común sin subdominio, selección de empresa, sesión ligada a la membresía, Google y retiro de 6b, de la resolución por subdominio del inicio de sesión y el registro y de 15f. Pasos 28a a 28g en `autenticacion-centralizada.md` (sección 6) | 15, 27, D43–D63 | `feat(auth): centralize sign-in with company memberships` (y uno por paso) |
+| 28 | (Aprobada, sin implementar) Autenticación centralizada: cuentas globales con teléfono único y correo opcional único, membresías por empresa, entrada común sin subdominio, selección de empresa, sesión ligada a la membresía, Google y retiro de 6b, de la resolución por subdominio del inicio de sesión y el registro y de 15f. Pasos 28a a 28g en `autenticacion-centralizada.md` (sección 6) | 15, 27, D43–D64 | `feat(auth): centralize sign-in with company memberships` (y uno por paso) |
 
 ## 14. Decisiones
 
-D1a está confirmada por el dueño, y D1 a D63 están aprobadas. D43 a D63 (autenticación centralizada, sin implementar) reemplazan D1 y D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas; esas filas se conservan como **diseño histórico reemplazado**. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
+D1a está confirmada por el dueño, y D1 a D64 están aprobadas. D43 a D64 (autenticación centralizada, sin implementar) reemplazan D1 y D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas; esas filas se conservan como **diseño histórico reemplazado**. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
 
 - la duración de las sesiones de soporte (D6, antes de la fase 16);
 - los precios, los límites numéricos y el periodo de prueba de los planes (D4, con pilotos);
@@ -3080,7 +3081,7 @@ D1a está confirmada por el dueño, y D1 a D63 están aprobadas. D43 a D63 (aute
 - los objetivos de recuperación (D10, después de medirlos);
 - el valor del límite por IP y el almacén compartido de los límites de plataforma (D28, antes de producción);
 - la integración real de envío del correo de verificación de operadores (D31, antes de producción);
-- los detalles de la autenticación centralizada (D43 a D63, antes de cada paso de la fase 28), listados en `autenticacion-centralizada.md`, sección 7.2;
+- los detalles de la autenticación centralizada (D43 a D64, antes de cada paso de la fase 28), listados en `autenticacion-centralizada.md`, sección 7.2;
 - los umbrales de los límites, la duración e inactividad de las sesiones, las vigencias de traspasos, códigos e invitaciones y los proveedores de SMS y correo de las cuentas (D55, D57, D58 y D60, antes de producción), listados en `autenticacion-centralizada.md`, sección 7.3.
 
 | ID | Decisión | Afecta |
@@ -3148,4 +3149,5 @@ D1a está confirmada por el dueño, y D1 a D63 están aprobadas. D43 a D63 (aute
 | D60 | Verificación. **Aprobada, sin implementar:** el teléfono se verifica antes de usarse como identificador global; el correo, antes de habilitar el inicio de sesión o la recuperación con él. Los proveedores de SMS y correo quedan por fijar | Fase 28 (28c y 28e) |
 | D61 | Nombre y contacto. **Aprobada, sin implementar:** nombre global de la cuenta; datos de contacto del cliente independientes por empresa; no se enlazan clientes solo por coincidencia de un teléfono no verificado | Fase 28 (28e) |
 | D62 | Google. **Aprobada, sin implementar:** se vincula explícitamente a una cuenta existente y no concede membresías empresariales por sí solo. Precisa D46; aclarada por D63 | Fase 28 (28f) |
-| D63 | Cuentas nuevas con Google. **Aprobada, sin implementar:** se puede crear una cuenta nueva de Almacenity con Google, además de vincularlo a una cuenta existente. El teléfono sigue siendo obligatorio, único global y verificado antes de usarse como identificador (D44, D52, D60); la cuenta nueva completa los requisitos de onboarding antes de acceder a cualquier membresía; Google por sí solo no concede membresías ni acceso a datos de una empresa, y esta decisión no aprueba cómo se crean las membresías de cliente. Aclara D62 y corrige la interpretación anterior, según la cual no se podían crear cuentas con Google. Los requisitos de onboarding y el registro como cliente desde una tienda siguen pendientes | Fase 28 (28c y 28f) |
+| D63 | Cuentas nuevas con Google. **Aprobada, sin implementar:** se puede crear una cuenta nueva de Almacenity con Google, además de vincularlo a una cuenta existente. El teléfono sigue siendo obligatorio, único global y verificado antes de usarse como identificador (D44, D52, D60); la cuenta nueva completa los requisitos de onboarding antes de acceder a cualquier membresía; Google por sí solo no concede membresías ni acceso a datos de una empresa, y esta decisión no aprueba cómo se crean las membresías de cliente. Aclara D62 y corrige la interpretación anterior, según la cual no se podían crear cuentas con Google. Los requisitos de onboarding siguen pendientes; el registro como cliente desde una tienda, pendiente cuando se aprobó D63, quedó decidido después por D64 | Fase 28 (28c y 28f) |
+| D64 | Compra y perfil de cliente. **Aprobada, sin implementar:** se puede explorar una tienda sin iniciar sesión; para comprar es obligatorio iniciar sesión o crear una cuenta y completar un perfil de cliente asociado a esa empresa; el perfil es independiente de las credenciales globales y de las membresías de empleado; si la cuenta global ya existe, se reutiliza y se completa o crea su perfil de cliente para la empresa de la tienda; el perfil se crea durante el flujo de compra, antes de permitir confirmar el pedido. Crear el perfil o comprar no autoriza el envío de promociones; cómo se recoge y registra esa autorización sigue pendiente, igual que los datos exigidos al perfil y el alta de clientes desde el panel | Fase 28 (28d y 28e) |
