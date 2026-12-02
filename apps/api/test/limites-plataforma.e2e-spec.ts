@@ -210,8 +210,8 @@ describe('Límites de intentos de plataforma (e2e)', function () {
       .expect(429);
     await iniciar(await crearOperador(), FRASE, app, otra).expect(200);
     expect(
-      await almacen.consultar(`plataforma:ip:${otra}`, VENTANA_FALLOS_PLATAFORMA_MS),
-    ).toBeNull();
+      (await almacen.consultar([`plataforma:ip:${otra}`], VENTANA_FALLOS_PLATAFORMA_MS)).registros,
+    ).toEqual([null]);
   });
 
   it('dos instancias que comparten el almacén ven el mismo contador', async function () {

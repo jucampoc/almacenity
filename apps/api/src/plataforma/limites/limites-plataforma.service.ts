@@ -65,11 +65,10 @@ export class LimitesPlataformaService {
     const almacen = this.exigirAlmacen();
     const fallosPorIp = this.fallosPorIp;
     const espera = await disponible(async function () {
-      const [identificador, ip] = await Promise.all([
-        almacen.consultar(claves.identificador, VENTANA_FALLOS_PLATAFORMA_MS),
-        almacen.consultar(claves.ip, VENTANA_FALLOS_PLATAFORMA_MS),
-      ]);
-      const ahora = almacen.ahora();
+      const {
+        registros: [identificador, ip],
+        ahora,
+      } = await almacen.consultar([claves.identificador, claves.ip], VENTANA_FALLOS_PLATAFORMA_MS);
       return Math.max(
         esperaRestanteMs(
           identificador,
@@ -86,11 +85,11 @@ export class LimitesPlataformaService {
 
   async registrarFallo(claves: ClavesIntento): Promise<void> {
     const almacen = this.exigirAlmacen();
-    await disponible(async function () {
-      await Promise.all([
-        almacen.registrarFallo(claves.identificador, VENTANA_FALLOS_PLATAFORMA_MS),
-        almacen.registrarFallo(claves.ip, VENTANA_FALLOS_PLATAFORMA_MS),
-      ]);
+    await disponible(function () {
+      return almacen.registrarFallos(
+        [claves.identificador, claves.ip],
+        VENTANA_FALLOS_PLATAFORMA_MS,
+      );
     });
   }
 

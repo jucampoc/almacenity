@@ -1,4 +1,8 @@
-import type { AlmacenLimitesPlataforma, FallosRegistrados } from './almacen-limites';
+import type {
+  AlmacenLimitesPlataforma,
+  ConsultaFallos,
+  FallosRegistrados,
+} from './almacen-limites';
 
 export class AlmacenLimitesMemoria implements AlmacenLimitesPlataforma {
   private readonly claves = new Map<string, FallosRegistrados>();
@@ -8,10 +12,6 @@ export class AlmacenLimitesMemoria implements AlmacenLimitesPlataforma {
       return Date.now();
     },
   ) {}
-
-  ahora(): number {
-    return this.reloj();
-  }
 
   private vigente(clave: string, ventanaMs: number, ahora: number): FallosRegistrados | null {
     const registro = this.claves.get(clave);
@@ -25,19 +25,30 @@ export class AlmacenLimitesMemoria implements AlmacenLimitesPlataforma {
     return registro;
   }
 
-  consultar(clave: string, ventanaMs: number): Promise<FallosRegistrados | null> {
-    const registro = this.vigente(clave, ventanaMs, this.reloj());
-    return Promise.resolve(registro ? { ...registro } : null);
+  consultar(claves: string[], ventanaMs: number): Promise<ConsultaFallos> {
+    const ahora = this.reloj();
+    const vigente = this.vigente.bind(this);
+    return Promise.resolve({
+      registros: claves.map(function (clave) {
+        const registro = vigente(clave, ventanaMs, ahora);
+        return registro ? { ...registro } : null;
+      }),
+      ahora,
+    });
   }
 
-  registrarFallo(clave: string, ventanaMs: number): Promise<FallosRegistrados> {
+  registrarFallos(claves: string[], ventanaMs: number): Promise<void> {
     const ahora = this.reloj();
-    const anterior = this.vigente(clave, ventanaMs, ahora);
-    const registro = anterior
-      ? { fallos: anterior.fallos + 1, inicio: anterior.inicio, ultimo: ahora }
-      : { fallos: 1, inicio: ahora, ultimo: ahora };
-    this.claves.set(clave, registro);
-    return Promise.resolve({ ...registro });
+    for (const clave of new Set(claves)) {
+      const anterior = this.vigente(clave, ventanaMs, ahora);
+      this.claves.set(
+        clave,
+        anterior
+          ? { fallos: anterior.fallos + 1, inicio: anterior.inicio, ultimo: ahora }
+          : { fallos: 1, inicio: ahora, ultimo: ahora },
+      );
+    }
+    return Promise.resolve();
   }
 
   borrar(clave: string): Promise<void> {

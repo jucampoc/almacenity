@@ -6,9 +6,13 @@ export interface FallosRegistrados {
   ultimo: number;
 }
 
+export interface ConsultaFallos {
+  registros: (FallosRegistrados | null)[];
+  ahora: number;
+}
+
 export interface AlmacenLimitesPlataforma {
-  ahora(): number;
-  consultar(clave: string, ventanaMs: number): Promise<FallosRegistrados | null>;
-  registrarFallo(clave: string, ventanaMs: number): Promise<FallosRegistrados>;
+  consultar(claves: string[], ventanaMs: number): Promise<ConsultaFallos>;
+  registrarFallos(claves: string[], ventanaMs: number): Promise<void>;
   borrar(clave: string): Promise<void>;
 }

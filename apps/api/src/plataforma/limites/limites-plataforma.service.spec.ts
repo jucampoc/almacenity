@@ -57,7 +57,11 @@ describe('LimitesPlataformaService', function () {
       0,
     );
     await servicio.registrarExito(servicio.claves('correo', 'c0@b.co', '1.1.1.1'));
-    expect(await almacen.consultar('plataforma:correo:c0@b.co', 1e9)).toBeNull();
-    expect(await almacen.consultar('plataforma:ip:1.1.1.1', 1e9)).not.toBeNull();
+    const { registros } = await almacen.consultar(
+      ['plataforma:correo:c0@b.co', 'plataforma:ip:1.1.1.1'],
+      1e9,
+    );
+    expect(registros[0]).toBeNull();
+    expect(registros[1]).not.toBeNull();
   });
 });

@@ -46,6 +46,8 @@ process.env.EMPRESA_PUBLICA_LOCAL ??= 'principal';
 process.env.DOMINIO_PUBLICO = DOMINIO_E2E;
 process.env.PLATAFORMA_ORIGEN = ORIGEN_PLATAFORMA_E2E;
 process.env.PURGA_SESIONES_PLATAFORMA = 'desactivada';
+process.env.PURGA_LIMITES_PLATAFORMA = 'desactivada';
+process.env.LIMITES_PLATAFORMA_ALMACEN = 'memoria';
 process.env.PLATAFORMA_CLAVE_MFA = randomBytes(32).toString('base64');
 
 for (const [variable, valor] of Object.entries(LIMITES_DE_PRUEBA)) {

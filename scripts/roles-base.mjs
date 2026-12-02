@@ -12,6 +12,7 @@ export const TABLAS_SIN_ACCESO_APP = [
   'cambios_subdominio_empresa',
   'invitaciones_dueno',
   'eventos_estado_empresa',
+  'limites_plataforma',
 ];
 export const FUNCIONES_APP = [
   'contar_desarrolladores_activos()',
@@ -40,6 +41,10 @@ export const FUNCIONES_PLATAFORMA = [
   'crear_empresa(text, text, text, text)',
   'emitir_invitacion_dueno(text, integer, text, text)',
   'cambiar_estado_empresa(text, integer, text, text, integer, text)',
+  'consultar_limites_plataforma(text[])',
+  'registrar_fallos_limites_plataforma(text[], integer)',
+  'borrar_limite_plataforma(text)',
+  'purgar_limites_plataforma(integer)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

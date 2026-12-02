@@ -46,6 +46,12 @@ export class DemasiadosIntentosInvitacion extends HttpException {
   }
 }
 
+function clavesDe(reglas: Regla[]): string[] {
+  return reglas.map(function (regla) {
+    return regla.clave;
+  });
+}
+
 function leerLimites<T extends string>(
   configuracion: ConfigService,
   variables: Record<T, string>,
@@ -129,12 +135,7 @@ export class LimitesInvitacionesService {
   private async exigir(reglas: Regla[], ventanaMs: number): Promise<void> {
     const almacen = this.exigirAlmacen();
     const espera = await disponible(async function () {
-      const registros = await Promise.all(
-        reglas.map(function (regla) {
-          return almacen.consultar(regla.clave, ventanaMs);
-        }),
-      );
-      const ahora = almacen.ahora();
+      const { registros, ahora } = await almacen.consultar(clavesDe(reglas), ventanaMs);
       return Math.max(
         0,
         ...registros.map(function (registro, indice) {
@@ -149,12 +150,8 @@ export class LimitesInvitacionesService {
 
   private async registrar(reglas: Regla[], ventanaMs: number): Promise<void> {
     const almacen = this.exigirAlmacen();
-    await disponible(async function () {
-      await Promise.all(
-        reglas.map(function (regla) {
-          return almacen.registrarFallo(regla.clave, ventanaMs);
-        }),
-      );
+    await disponible(function () {
+      return almacen.registrarFallos(clavesDe(reglas), ventanaMs);
     });
   }
 

@@ -1071,3 +1071,16 @@ model EventoEstadoEmpresa {
   @@index([operadorId])
   @@map("eventos_estado_empresa")
 }
+
+model LimitePlataforma {
+  claveHash     String   @id @map("clave_hash")
+  fallos        Int
+  inicio        DateTime @db.Timestamptz(3)
+  ultimo        DateTime @db.Timestamptz(3)
+  venceEn       DateTime @map("vence_en") @db.Timestamptz(3)
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  @@index([venceEn])
+  @@map("limites_plataforma")
+}

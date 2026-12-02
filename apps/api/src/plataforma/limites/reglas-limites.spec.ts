@@ -1,6 +1,4 @@
 import { AlmacenLimitesMemoria } from './almacen-limites-memoria';
-import { crearAlmacenLimites } from './almacen-limites.provider';
-import type { ConfigService } from '@nestjs/config';
 import {
   claveDeIdentificador,
   claveDeIp,
@@ -11,14 +9,6 @@ import {
 import { leerFallosPorIp } from './limites-plataforma.service';
 
 const VENTANA = VENTANA_FALLOS_PLATAFORMA_MS;
-
-function configuracion(valores: Record<string, string | undefined>): ConfigService {
-  return {
-    get: function (variable: string) {
-      return valores[variable];
-    },
-  } as unknown as ConfigService;
-}
 
 describe('reglas de límites de plataforma', function () {
   it('las claves llevan el prefijo propio de plataforma', function () {
@@ -61,29 +51,25 @@ describe('reglas de límites de plataforma', function () {
     const almacen = new AlmacenLimitesMemoria(function () {
       return ahora;
     });
-    await almacen.registrarFallo('k', VENTANA);
+    await almacen.registrarFallos(['k'], VENTANA);
     ahora = 5_000;
-    expect(await almacen.registrarFallo('k', VENTANA)).toEqual({
-      fallos: 2,
-      inicio: 0,
-      ultimo: 5_000,
+    await almacen.registrarFallos(['k', 'k', 'j'], VENTANA);
+    expect(await almacen.consultar(['k', 'j', 'x'], VENTANA)).toEqual({
+      registros: [
+        { fallos: 2, inicio: 0, ultimo: 5_000 },
+        { fallos: 1, inicio: 5_000, ultimo: 5_000 },
+        null,
+      ],
+      ahora: 5_000,
     });
     ahora = VENTANA;
-    expect(await almacen.consultar('k', VENTANA)).toBeNull();
-    expect(await almacen.registrarFallo('k', VENTANA)).toEqual({
-      fallos: 1,
-      inicio: VENTANA,
-      ultimo: VENTANA,
-    });
+    expect((await almacen.consultar(['k'], VENTANA)).registros).toEqual([null]);
+    await almacen.registrarFallos(['k'], VENTANA);
+    expect((await almacen.consultar(['k'], VENTANA)).registros).toEqual([
+      { fallos: 1, inicio: VENTANA, ultimo: VENTANA },
+    ]);
     await almacen.borrar('k');
-    expect(await almacen.consultar('k', VENTANA)).toBeNull();
-  });
-
-  it('producción no tiene almacén en memoria; desarrollo y pruebas sí', function () {
-    expect(crearAlmacenLimites(configuracion({ NODE_ENV: 'production' }))).toBeNull();
-    expect(crearAlmacenLimites(configuracion({ NODE_ENV: 'test' }))).toBeInstanceOf(
-      AlmacenLimitesMemoria,
-    );
+    expect((await almacen.consultar(['k'], VENTANA)).registros).toEqual([null]);
   });
 
   it('el límite por IP es configurable y no baja del límite por identificador', function () {
