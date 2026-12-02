@@ -7,14 +7,19 @@ import { OrigenPlataformaService } from './autenticacion/origen-plataforma.servi
 import { PlataformaGuard } from './autenticacion/plataforma.guard';
 import { ConexionPlataformaModule } from './conexion/conexion-plataforma.module';
 import { SesionesPlataformaModule } from './sesiones/sesiones-plataforma.module';
+import { ConsumoVerificacionCorreoService } from './verificacion-correo/consumo-verificacion-correo.service';
+import { VerificacionCorreoController } from './verificacion-correo/verificacion-correo.controller';
+import { VerificacionCorreoService } from './verificacion-correo/verificacion-correo.service';
 
 @Module({
   imports: [ConexionPlataformaModule, SesionesPlataformaModule],
-  controllers: [AutenticacionPlataformaController],
+  controllers: [AutenticacionPlataformaController, VerificacionCorreoController],
   providers: [
     OrigenPlataformaService,
     AutenticacionPlataformaRepository,
     AutenticacionPlataformaService,
+    ConsumoVerificacionCorreoService,
+    VerificacionCorreoService,
     { provide: APP_GUARD, useClass: PlataformaGuard },
   ],
   exports: [OrigenPlataformaService, AutenticacionPlataformaService],

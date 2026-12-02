@@ -51,6 +51,10 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (15b-6): inicio de sesión del operador en el origen reservado; no lee datos de empresas.',
   },
+  'POST /api/plataforma/verificacion-correo': {
+    exclusion:
+      'Ruta de plataforma (15b-4e): consume el token de verificación del correo de un operador; no lee datos de empresas.',
+  },
   'GET /api/push/configuracion': {
     exclusion:
       'Devuelve la clave pública VAPID, que es global de la plataforma; no lee datos de empresa.',

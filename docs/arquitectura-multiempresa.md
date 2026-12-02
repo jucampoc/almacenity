@@ -1735,7 +1735,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b, 15b-5c, 15b-5d y 15b-6 están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b, 15b-5c, 15b-5d, 15b-6 y 15b-4e están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1747,7 +1747,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-4b | Token y canales de envío (simulado y buzón local). Implementada | D31 |
 | 15b-4c | Emisión y reenvío desde el script de aprovisionamiento. Implementada | 15b-3, 15b-4a, 15b-4b |
 | 15b-4d | Consumo del token con una función `SECURITY DEFINER`, sin ruta. Implementada | 15a, 15b-4a, D30 |
-| 15b-4e | Ruta de verificación en el origen reservado | 15b-4d, 15b-6, D32 |
+| 15b-4e | Ruta de verificación en el origen reservado. Implementada | 15b-4d, 15b-6, D32 |
 | 15b-5 | Sesiones por dispositivo en el servidor (tareas 15b-5a a 15b-5d) | 15b-1, D24, D33 a D42 |
 | 15b-5a | Tabla de sesiones y sus privilegios. Implementada | 15b-1, D24, D34, D38 |
 | 15b-5b | Funciones de sesión: crear, validar, cerrar y revocar. Implementada | 15b-5a, D24, D33, D36, D37, D40, D41 |
@@ -2079,6 +2079,14 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Uso único y vencimiento, de punta a punta.
   - Un correo sin verificar no inicia sesión, y después de verificarlo sí.
   - El token no aparece en logs.
+
+- **Implementación (15b-4e).**
+  - **Ruta.** `POST /api/plataforma/verificacion-correo` con `{ token }`, en `VerificacionCorreoController` (`apps/api/src/plataforma/verificacion-correo/`), con la marca de plataforma y `@SinSesionPlataforma()`. Responde solo en el origen reservado (404 en cualquier otro host) y exige el `Origin` de la plataforma (403).
+  - **Respuesta genérica.** `200 { verificado: true }` cuando consume el token; `200 { verificado: false }` para cualquier token usado, vencido, revocado, inexistente, de un operador inactivo o fuera de formato. Un cuerpo sin `token`, con otro tipo o con campos extra responde 400 sin consumir nada.
+  - **Disponibilidad.** Un fallo de la base o de la conexión responde `503` con el mensaje fijo de `ErrorVerificacionNoDisponible`, distinto de la respuesta de token inválido y sin causas internas.
+  - **Registros.** El token viaja solo en el cuerpo y la API no registra cuerpos; ni Logger ni la consola contienen el token o su hash.
+  - **Página web.** La página `/verificar-correo` que lee el fragmento del enlace y llama a la ruta no se implementó: el documento reserva la interfaz para 15k. Hasta que exista, el enlace del correo no tiene página que lo atienda (ver los pendientes de la fase 15).
+  - **Pruebas.** Unitaria `verificacion-correo.service.spec.ts` (resultado genérico y 503 fijo). E2E `test/verificacion-correo-plataforma.e2e-spec.ts`: sin verificar no inicia sesión y después de verificar sí; uso único; vencido, inexistente y fuera de formato con la misma respuesta; 400 sin consumir; 404 en un subdominio de empresa, el dominio sin subdominio y `localhost`, sin consumir el token; 403 sin `Origin`; 503 fijo con la base caída, sin consumir el token; registros sin tokens ni hashes.
 
 **15b-5. Sesiones por dispositivo.**
 - **Reglas.** D24 y D33 a D42. Cada inicio de sesión crea una sesión propia, que es lo que hace a las sesiones "por dispositivo": no se guardan metadatos del dispositivo (D38) ni hay límite de sesiones simultáneas (D37).
