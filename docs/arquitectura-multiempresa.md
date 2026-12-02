@@ -1735,7 +1735,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b, 15b-5c, 15b-5d, 15b-6, 15b-4e, 15b-7 y 15b-8 están implementadas, y 15b-9 lo está salvo el almacén compartido de producción; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b, 15b-5c, 15b-5d, 15b-6, 15b-4e, 15b-7, 15b-8 y 15b-10 están implementadas, y 15b-9 lo está salvo el almacén compartido de producción; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1757,7 +1757,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-7 | MFA obligatorio con TOTP y códigos de recuperación. Implementada | 15b-6, D23, D42 |
 | 15b-8 | Passkeys (WebAuthn). Implementada | 15b-7, D23 |
 | 15b-9 | Límites de intentos compartidos entre instancias. Implementada sin almacén compartido: producción no habilita el inicio de sesión | 15b-6, D28 |
-| 15b-10 | Suite de separación entre sesiones de plataforma y de empresa | 15b-8, 15b-9 |
+| 15b-10 | Suite de separación entre sesiones de plataforma y de empresa. Implementada | 15b-8, 15b-9 |
 
 Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos flujos accede a tablas de empresa:
 
@@ -2366,6 +2366,13 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - El rol de la API no lee ninguna tabla de plataforma.
   - El rol de plataforma no lee tablas de empresa.
   - Ninguna ruta de plataforma devuelve datos de negocio.
+
+- **Implementación (15b-10).** `test/separacion-plataforma.e2e-spec.ts` reúne los cruces; complementa las pruebas de 15b-6 a 15b-9.
+  - **Sesiones y tokens.** El token de empresa (dueño y desarrollador) no sirve en ninguna ruta de plataforma, ni como `Authorization` ni como cookie: 401 en el origen reservado y 404 en un subdominio de empresa o en el dominio sin subdominio. Una sesión de plataforma con MFA completo no sirve en rutas de empresa en ningún host, ni como cookie ni como `Authorization`. Con las dos credenciales a la vez cada lado usa solo la suya.
+  - **Host.** El origen reservado sin sesión responde 401 en plataforma y en empresas; un subdominio de empresa, `admin.<empresa>` o un host que solo termina igual responden 404 aun con una sesión de plataforma válida; sin MFA completo no hay operaciones administrativas.
+  - **Roles.** Las tablas de operadores son exactamente las conocidas (una tabla nueva obliga a revisar la suite). El rol de la API no tiene privilegios de tabla ni de columna sobre ellas ni ejecuta funciones `SECURITY DEFINER` de plataforma. El rol de plataforma no tiene privilegios sobre ninguna tabla salvo `SELECT` en `empresas` y `operadores_plataforma`, no es superusuario, no salta RLS y no es dueño de objetos.
+  - **Rutas.** Las rutas con la marca de plataforma son exactamente una lista revisada; las de consulta, con MFA completo, solo devuelven campos del operador y del MFA.
+  - La regla «denegación por defecto» se cumple con el guard exclusivo (15b-6): una ruta bajo `/api/plataforma` sin la marca responde 404 y las rutas marcadas exigen sesión salvo `@SinSesionPlataforma`. Los permisos por operador llegan en 15c.
 
 **Detalles por fijar antes de producción** (no aprobados):
 - el canal de envío de la verificación de correo;
