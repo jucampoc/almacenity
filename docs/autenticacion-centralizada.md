@@ -436,7 +436,7 @@ No se sabe si la base real tiene duplicados: no se consultó. La base `_e2e` los
 
 ### 7.1 Aprobadas
 
-D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempresa.md`. Las siguientes fueron confirmadas por el dueño del producto; D65 a D84 convierten en decisiones recomendaciones anteriores de este documento.
+D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempresa.md`. Las siguientes fueron confirmadas por el dueño del producto. D65 a D84 convierten en decisiones algunas recomendaciones anteriores de este documento y resuelven pendientes que estaban abiertos; la sección 7.4 indica qué resolvió cada una.
 
 | ID | Decisión |
 |---|---|
@@ -447,7 +447,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D56 | El dueño administra membresías, roles y permisos de su empresa, pero no credenciales globales |
 | D57 | Límites de intentos por identificador normalizado, por cuenta y por IP, con almacenamiento compartido. Precisada por D80 |
 | D58 | La compra iniciada en el catálogo pasa al dominio central mediante un traspaso temporal de un solo uso, sin compartir tokens de sesión |
-| D59 | El alta en una empresa se hace mediante una invitación que la persona acepta. Alcance aclarado: membresías laborales; no decide el perfil de cliente (sección 3.6) |
+| D59 | El alta en una empresa se hace mediante una invitación que la persona acepta. Alcance aclarado: membresías laborales; no decide el perfil de cliente (sección 3.6). Las membresías de cliente y el registro desde una tienda se decidieron después mediante D64 y D70 a D72 |
 | D60 | El teléfono se verifica antes de usarse como identificador global; el correo se verifica antes de habilitar el inicio de sesión o la recuperación con él |
 | D61 | Nombre global de la cuenta; datos de contacto del cliente independientes por empresa; no se enlazan clientes solo por coincidencia de un teléfono no verificado |
 | D62 | Google se vincula explícitamente a una cuenta existente y no concede membresías empresariales por sí solo. Aclarada por D63 |
