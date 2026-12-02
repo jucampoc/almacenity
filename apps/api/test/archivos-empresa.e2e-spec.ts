@@ -295,6 +295,21 @@ describe('Archivos por empresa (e2e)', function () {
       }
     });
 
+    it('una empresa suspendida sigue sirviendo sus fotos públicas (15j)', async function () {
+      await prisma.$executeRaw`
+        UPDATE empresas SET estado_operativo = 'suspendida', version_estado = version_estado + 1
+        WHERE id = ${semilla.empresaId}`;
+      try {
+        for (const url of [fotoB.url, fotoB.urlMiniatura]) {
+          await servidor().get(url).set('Host', HOST_EMPRESA_B).expect(200);
+        }
+      } finally {
+        await prisma.$executeRaw`
+          UPDATE empresas SET estado_operativo = 'activa', version_estado = version_estado + 1
+          WHERE id = ${semilla.empresaId}`;
+      }
+    });
+
     it('encabezados y consulta del cliente no cambian la empresa', async function () {
       await servidor()
         .get(`${fotoB.url}?empresaId=${semilla.empresaId}`)

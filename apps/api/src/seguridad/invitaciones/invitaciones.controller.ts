@@ -4,6 +4,7 @@ import { EmpresaDelHost } from '../../comun/empresa-publica/empresa-publica.deco
 import { EmpresaPublicaGuard } from '../../comun/empresa-publica/empresa-publica.guard';
 import type { EmpresaPublica } from '../../comun/empresa-publica/empresa-publica.repository';
 import { LimitePublico } from '../../comun/limites/limites';
+import { esEmpresaSuspendida } from '../../comun/suspension/empresa-suspendida';
 import { AceptarInvitacionDto } from './dto/aceptar-invitacion.dto';
 import { InvitacionesService } from './invitaciones.service';
 
@@ -21,6 +22,6 @@ export class InvitacionesController {
     @EmpresaDelHost() empresa: EmpresaPublica,
     @Ip() ip: string,
   ): Promise<void> {
-    return this.invitaciones.aceptar(solicitud, empresa.id, ip);
+    return this.invitaciones.aceptar(solicitud, empresa.id, ip, esEmpresaSuspendida(empresa));
   }
 }

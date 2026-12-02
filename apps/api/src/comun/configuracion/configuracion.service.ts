@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { ConfiguracionPublica } from '@almacenity/tipos';
 import { EMPRESA_INICIAL_ID } from '../contexto/contexto-peticion';
 import type { EmpresaPublica } from '../empresa-publica/empresa-publica.repository';
+import { esEmpresaSuspendida } from '../suspension/empresa-suspendida';
 
 const MINIMO_DIGITOS = 10;
 const MAXIMO_DIGITOS = 15;
@@ -16,12 +17,17 @@ export function normalizarWhatsapp(valor: string | undefined): string | null {
 export class ConfiguracionService {
   constructor(private readonly configuracion: ConfigService) {}
 
-  obtenerPublica(empresa: Pick<EmpresaPublica, 'id' | 'whatsapp'>): ConfiguracionPublica {
+  obtenerPublica(
+    empresa: Pick<EmpresaPublica, 'id' | 'whatsapp' | 'estadoOperativo'>,
+  ): ConfiguracionPublica {
     const whatsapp =
       empresa.whatsapp ??
       (empresa.id === EMPRESA_INICIAL_ID
         ? this.configuracion.get<string>('WHATSAPP_BODEGA')
         : undefined);
-    return { whatsappBodega: normalizarWhatsapp(whatsapp ?? undefined) };
+    return {
+      whatsappBodega: normalizarWhatsapp(whatsapp ?? undefined),
+      comprasDisponibles: !esEmpresaSuspendida(empresa),
+    };
   }
 }

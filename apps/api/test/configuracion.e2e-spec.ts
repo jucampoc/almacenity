@@ -38,12 +38,12 @@ describe('Configuración pública (e2e)', function () {
   it('sin token devuelve el número de la bodega normalizado a dígitos', async function () {
     process.env.WHATSAPP_BODEGA = '+57 313 278 8496';
 
-    expect(await consultar()).toEqual({ whatsappBodega: '573132788496' });
+    expect(await consultar()).toEqual({ whatsappBodega: '573132788496', comprasDisponibles: true });
   });
 
   it.each(['', '12345'])('con la variable "%s" devuelve null', async function (valor: string) {
     process.env.WHATSAPP_BODEGA = valor;
 
-    expect(await consultar()).toEqual({ whatsappBodega: null });
+    expect(await consultar()).toEqual({ whatsappBodega: null, comprasDisponibles: true });
   });
 });

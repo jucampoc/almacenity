@@ -14,6 +14,7 @@ import { EmpresaDelHost } from '../comun/empresa-publica/empresa-publica.decorat
 import { EmpresaPublicaGuard } from '../comun/empresa-publica/empresa-publica.guard';
 import type { EmpresaPublica } from '../comun/empresa-publica/empresa-publica.repository';
 import { Publico } from '../comun/decoradores/publico.decorator';
+import { esEmpresaSuspendida } from '../comun/suspension/empresa-suspendida';
 import { LimitarAltas, LimitarIntentos, LimitePublico } from '../comun/limites/limites';
 import type { PerfilPropio, RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
@@ -43,11 +44,7 @@ export class SeguridadController {
     @Body() solicitud: IniciarSesionDto,
     @EmpresaDelHost() empresa: EmpresaPublica,
   ): Promise<RespuestaInicioSesion> {
-    return this.servicio.iniciarSesion(
-      solicitud,
-      empresa.id,
-      empresa.estadoOperativo === 'suspendida',
-    );
+    return this.servicio.iniciarSesion(solicitud, empresa.id, esEmpresaSuspendida(empresa));
   }
 
   @Publico()
@@ -60,7 +57,7 @@ export class SeguridadController {
     @Body() solicitud: RegistroClienteDto,
     @EmpresaDelHost() empresa: EmpresaPublica,
   ): Promise<RespuestaInicioSesion> {
-    return this.servicio.registrarCliente(solicitud, empresa.id);
+    return this.servicio.registrarCliente(solicitud, empresa.id, esEmpresaSuspendida(empresa));
   }
 
   @Get('perfil')

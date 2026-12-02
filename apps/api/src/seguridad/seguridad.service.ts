@@ -244,7 +244,11 @@ export class SeguridadService {
   async registrarCliente(
     solicitud: SolicitudRegistroCliente,
     empresaId: number,
+    empresaSuspendida = false,
   ): Promise<RespuestaInicioSesion> {
+    if (empresaSuspendida) {
+      throw excepcionEmpresaSuspendida();
+    }
     const correo = solicitud.correo ? normalizarCorreo(solicitud.correo) : null;
     if (
       await this.repositorio.buscarUsuarioPorTelefonoEnEmpresaPublica(empresaId, solicitud.telefono)

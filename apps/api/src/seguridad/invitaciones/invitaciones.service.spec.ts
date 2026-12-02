@@ -1,4 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { CODIGO_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
 import type { LimitesInvitacionesService } from '../../plataforma/limites/limites-invitaciones.service';
 import { calcularHashToken } from '../../plataforma/verificacion-correo/token-verificacion';
 import type { InvitacionesRepository } from './invitaciones.repository';
@@ -75,5 +76,25 @@ describe('InvitacionesService', function () {
       ).aceptar(SOLICITUD, 4, '1.1.1.1'),
     ).rejects.toThrow('429');
     expect(aceptar).not.toHaveBeenCalled();
+  });
+
+  it('con la empresa suspendida responde 403 EMPRESA_SUSPENDIDA sin consultar la base ni contar un fallo (15j)', async function () {
+    const aceptar = jest.fn();
+    const limite = limites();
+    const error = await new InvitacionesService(
+      { aceptar } as unknown as InvitacionesRepository,
+      limite as unknown as LimitesInvitacionesService,
+    )
+      .aceptar(SOLICITUD, 4, '1.1.1.1', true)
+      .catch(function (fallo: unknown) {
+        return fallo;
+      });
+    expect(error).toBeInstanceOf(ForbiddenException);
+    expect((error as ForbiddenException).getResponse()).toEqual(
+      expect.objectContaining({ codigo: CODIGO_EMPRESA_SUSPENDIDA }),
+    );
+    expect(aceptar).not.toHaveBeenCalled();
+    expect(limite.exigirAceptacion).not.toHaveBeenCalled();
+    expect(limite.registrarFalloAceptacion).not.toHaveBeenCalled();
   });
 });

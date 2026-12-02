@@ -16,6 +16,10 @@ export function excepcionEmpresaSuspendida(): ForbiddenException {
   });
 }
 
+export function esEmpresaSuspendida(empresa: { estadoOperativo: string }): boolean {
+  return empresa.estadoOperativo === 'suspendida';
+}
+
 export function puedeEntrarConEmpresaSuspendida(clase: ClaseUsuario): boolean {
   return clase === 'dueno';
 }

@@ -17,7 +17,10 @@ vi.mock('../../api/configuracion', async function (importarOriginal) {
 });
 
 const listarSimulado = vi.mocked(listarVariantesCarrito);
-vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({ whatsappBodega: '573132788496' });
+vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({
+  whatsappBodega: '573132788496',
+  comprasDisponibles: true,
+});
 const ESCOBA = crearLineaCarrito({ cantidad: 3 });
 const TOALLA_AZUL = crearLineaCarrito({
   varianteId: 8,

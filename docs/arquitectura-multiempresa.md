@@ -2580,6 +2580,17 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
 - **Pruebas.**
   - Catálogo y fotos de B suspendida → 200; registro → `403`.
   - Subdominio desconocido → 404 sin cambios.
+- **Implementación (15j).**
+  - **Catálogo, fotos y configuración.** `EmpresaPublicaGuard` y el servidor de archivos siguen resolviendo la empresa solo por publicación (`activa`, D20), sin mirar el estado operativo: con la empresa suspendida responden igual que con la empresa activa.
+  - **`GET /api/configuracion/publica`** agrega `comprasDisponibles` (`false` con la empresa suspendida) para que la web desactive la compra (15k). `whatsappBodega` no cambia.
+  - **Registro** (`POST /api/seguridad/registro`) y **aceptación de invitaciones** (`POST /api/seguridad/invitaciones/aceptar`): el servicio responde `403 EMPRESA_SUSPENDIDA` antes de consultar la base, sin crear usuario ni cliente, sin consumir la invitación y sin contar un fallo en los límites de 15e. La validación de formato del DTO corre antes, así que un cuerpo inválido sigue respondiendo 400.
+  - **Pedidos.** Toda creación de pedidos exige sesión; con la empresa suspendida el guard de 15i ya rechaza al cliente y a los empleados con `403 EMPRESA_SUSPENDIDA`, y el inicio de sesión del cliente tampoco emite token.
+  - **Empresa desconocida o no publicada.** Conserva el `404` genérico de `EmpresaPublicaGuard`, sin el código de suspensión, aunque la empresa no publicada esté además suspendida.
+  - **Decisiones de implementación** (reversibles):
+    - aceptar una invitación de dueño se trata como una escritura nueva y se bloquea durante la suspensión; la invitación sigue pendiente y puede aceptarse al reactivar si no venció;
+    - el `403` del registro no revela nada adicional: el estado ya es público por `comprasDisponibles`;
+    - la exportación del carrito a WhatsApp no se puede bloquear en la API (sale del navegador); la web la oculta junto con la compra (15k).
+  - **Pruebas.** E2E `test/suspension-publica.e2e-spec.ts` (8): el catálogo de B suspendida (categorías, productos, ficha y variantes del carrito) responde 200 con el mismo contenido que activa; la configuración cambia solo `comprasDisponibles`; registro → `403` sin usuario ni cliente y vuelve a funcionar al reactivar; invitación → `403` suspendida y el `400` genérico activa; el cliente no crea pedidos; subdominio desconocido y empresa no publicada → mismo `404` sin código; A no se ve afectada. `archivos-empresa` comprueba que las fotos públicas de B suspendida se siguen sirviendo. Unitarias del registro, de las invitaciones y de la configuración; `configuracion` y `empresas-publicas` actualizadas por el campo nuevo.
 
 **15k (opcional). Web en solo lectura.** Aviso de empresa suspendida y acciones de escritura ocultas para el dueño. Es la única subfase con interfaz.
 

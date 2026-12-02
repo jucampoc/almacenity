@@ -6,6 +6,7 @@ import {
   calcularHashToken,
   esFormatoDeToken,
 } from '../../plataforma/verificacion-correo/token-verificacion';
+import { excepcionEmpresaSuspendida } from '../../comun/suspension/empresa-suspendida';
 import { InvitacionesRepository } from './invitaciones.repository';
 
 export const MENSAJE_INVITACION_INVALIDA =
@@ -23,7 +24,11 @@ export class InvitacionesService {
     solicitud: SolicitudAceptarInvitacion,
     empresaId: number,
     ip: string,
+    empresaSuspendida = false,
   ): Promise<void> {
+    if (empresaSuspendida) {
+      throw excepcionEmpresaSuspendida();
+    }
     const tokenHash = calcularHashToken(solicitud.token);
     const datosLimite = {
       ip,

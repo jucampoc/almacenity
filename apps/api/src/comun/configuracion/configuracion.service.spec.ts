@@ -26,19 +26,29 @@ describe('ConfiguracionService', function () {
   );
 
   it('usa el número guardado en la empresa, normalizado', function () {
-    expect(servicio.obtenerPublica({ id: 2, whatsapp: '+57 300 111 2233' })).toEqual({
+    expect(
+      servicio.obtenerPublica({ id: 2, whatsapp: '+57 300 111 2233', estadoOperativo: 'activa' }),
+    ).toEqual({
       whatsappBodega: '573001112233',
+      comprasDisponibles: true,
     });
-    expect(servicio.obtenerPublica({ id: 1, whatsapp: '+57 300 111 2233' })).toEqual({
+    expect(
+      servicio.obtenerPublica({ id: 1, whatsapp: '+57 300 111 2233', estadoOperativo: 'activa' }),
+    ).toEqual({
       whatsappBodega: '573001112233',
+      comprasDisponibles: true,
     });
   });
 
   it('sin número propio, la empresa inicial usa WHATSAPP_BODEGA y las demás no tienen número', function () {
-    expect(servicio.obtenerPublica({ id: 1, whatsapp: null })).toEqual({
+    expect(servicio.obtenerPublica({ id: 1, whatsapp: null, estadoOperativo: 'activa' })).toEqual({
       whatsappBodega: '573132788496',
+      comprasDisponibles: true,
     });
-    expect(servicio.obtenerPublica({ id: 2, whatsapp: null })).toEqual({ whatsappBodega: null });
+    expect(servicio.obtenerPublica({ id: 2, whatsapp: null, estadoOperativo: 'activa' })).toEqual({
+      whatsappBodega: null,
+      comprasDisponibles: true,
+    });
   });
 
   it('devuelve null si la empresa inicial no tiene número y la variable está vacía', function () {
@@ -46,7 +56,18 @@ describe('ConfiguracionService', function () {
       new ConfiguracionService(new ConfigService({ WHATSAPP_BODEGA: '' })).obtenerPublica({
         id: 1,
         whatsapp: null,
+        estadoOperativo: 'activa',
       }),
-    ).toEqual({ whatsappBodega: null });
+    ).toEqual({ whatsappBodega: null, comprasDisponibles: true });
+  });
+
+  it('con la empresa suspendida conserva el número y desactiva las compras (15j)', function () {
+    expect(
+      servicio.obtenerPublica({
+        id: 2,
+        whatsapp: '+57 300 111 2233',
+        estadoOperativo: 'suspendida',
+      }),
+    ).toEqual({ whatsappBodega: '573001112233', comprasDisponibles: false });
   });
 });

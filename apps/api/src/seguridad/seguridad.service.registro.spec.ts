@@ -1,8 +1,8 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { compareSync } from 'bcryptjs';
-import type { SolicitudRegistroCliente } from '@almacenity/tipos';
+import { CODIGO_EMPRESA_SUSPENDIDA, type SolicitudRegistroCliente } from '@almacenity/tipos';
 import { Prisma, type Usuario } from '../generated/prisma/client';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
@@ -101,6 +101,22 @@ describe('SeguridadService.registrarCliente', function () {
       ],
     }).compile();
     servicio = modulo.get(SeguridadService);
+  });
+
+  it('con la empresa suspendida responde 403 EMPRESA_SUSPENDIDA sin consultar ni crear nada (15j)', async function () {
+    const error = await servicio.registrarCliente(solicitud, EMPRESA, true).catch(function (
+      fallo: unknown,
+    ) {
+      return fallo;
+    });
+
+    expect(error).toBeInstanceOf(ForbiddenException);
+    expect((error as ForbiddenException).getResponse()).toEqual(
+      expect.objectContaining({ codigo: CODIGO_EMPRESA_SUSPENDIDA }),
+    );
+    expect(repositorio.buscarUsuarioPorTelefonoEnEmpresaPublica).not.toHaveBeenCalled();
+    expect(repositorio.enTransaccionDeRegistroPublico).not.toHaveBeenCalled();
+    expect(jwt.signAsync).not.toHaveBeenCalled();
   });
 
   it('crea el usuario cliente y un cliente nuevo, y devuelve la sesión', async function () {

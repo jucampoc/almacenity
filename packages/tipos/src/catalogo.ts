@@ -65,4 +65,5 @@ export interface VarianteCarrito {
 
 export interface ConfiguracionPublica {
   whatsappBodega: string | null;
+  comprasDisponibles: boolean;
 }
