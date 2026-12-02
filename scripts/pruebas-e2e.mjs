@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
   ajustarPrivilegiosApp,
+  ajustarPrivilegiosOperadoresAdmin,
   ajustarPrivilegiosPlataforma,
   crearRoles,
   credencialesDe,
@@ -23,6 +24,7 @@ const SERVIDORES_LOCALES = ['localhost', '127.0.0.1', '::1', '[::1]'];
 const ROL_MIGRACIONES_E2E = 'almacenity_migraciones_e2e';
 const ROL_APP_E2E = 'almacenity_app_e2e';
 const ROL_PLATAFORMA_E2E = 'almacenity_plataforma_e2e';
+const ROL_OPERADORES_ADMIN_E2E = 'almacenity_operadores_admin_e2e';
 
 function detener(mensaje) {
   console.error(`\n${mensaje}\n`);
@@ -110,16 +112,18 @@ const roles = {
   migraciones: { usuario: ROL_MIGRACIONES_E2E, clave: claveAleatoria() },
   app: { usuario: ROL_APP_E2E, clave: claveAleatoria() },
   plataforma: { usuario: ROL_PLATAFORMA_E2E, clave: claveAleatoria() },
+  operadoresAdmin: { usuario: ROL_OPERADORES_ADMIN_E2E, clave: claveAleatoria() },
 };
 const urlMigraciones = urlConCredenciales(urlE2e, roles.migraciones);
 const urlApp = urlConCredenciales(urlE2e, roles.app);
 const urlPlataforma = urlConCredenciales(urlE2e, roles.plataforma);
+const urlOperadoresAdmin = urlConCredenciales(urlE2e, roles.operadoresAdmin);
 if (credencialesDe(urlE2e).usuario === ROL_APP_E2E) {
   detener('DATABASE_URL_E2E debe ser un usuario administrador, no el rol de la api.');
 }
 
 console.log(
-  `Preparando la base de pruebas ${e2e.base} en ${e2e.servidor} con los roles ${ROL_MIGRACIONES_E2E}, ${ROL_APP_E2E} y ${ROL_PLATAFORMA_E2E}…`,
+  `Preparando la base de pruebas ${e2e.base} en ${e2e.servidor} con los roles ${ROL_MIGRACIONES_E2E}, ${ROL_APP_E2E}, ${ROL_PLATAFORMA_E2E} y ${ROL_OPERADORES_ADMIN_E2E}…`,
 );
 try {
   await recrearBase(urlE2e, e2e.base, roles);
@@ -138,6 +142,7 @@ const entorno = {
 };
 delete entorno.DATABASE_URL_ADMIN;
 delete entorno.DATABASE_URL_E2E;
+delete entorno.DATABASE_URL_OPERADORES_ADMIN;
 
 let estado = ejecutar(['run', 'prisma:deploy', '-w', '@almacenity/api'], entorno);
 if (estado === 0) {
@@ -145,10 +150,11 @@ if (estado === 0) {
     await conCliente(urlE2e, async function (cliente) {
       await ajustarPrivilegiosApp(cliente, roles);
       await ajustarPrivilegiosPlataforma(cliente, { base: e2e.base, ...roles });
+      await ajustarPrivilegiosOperadoresAdmin(cliente, { base: e2e.base, ...roles });
     });
   } catch (error) {
     console.error(
-      `\nNo se pudieron ajustar los privilegios de ${ROL_APP_E2E} y ${ROL_PLATAFORMA_E2E}: ${error.message}\n`,
+      `\nNo se pudieron ajustar los privilegios de ${ROL_APP_E2E}, ${ROL_PLATAFORMA_E2E} y ${ROL_OPERADORES_ADMIN_E2E}: ${error.message}\n`,
     );
     estado = 1;
   }
@@ -157,10 +163,10 @@ if (estado === 0) {
   estado = ejecutar(['run', 'prisma:seed', '-w', '@almacenity/api'], entorno);
 }
 if (estado === 0) {
-  estado = ejecutar(
-    ['run', 'test:e2e', '-w', '@almacenity/api', '--', ...process.argv.slice(2)],
-    entorno,
-  );
+  estado = ejecutar(['run', 'test:e2e', '-w', '@almacenity/api', '--', ...process.argv.slice(2)], {
+    ...entorno,
+    DATABASE_URL_OPERADORES_ADMIN: urlOperadoresAdmin,
+  });
 }
 rmSync(directorioArchivos, { recursive: true, force: true });
 process.exit(estado);

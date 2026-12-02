@@ -3,6 +3,8 @@ export const TABLAS_SOLO_LECTURA_APP = ['empresas'];
 export const TABLAS_SIN_ACCESO_APP = ['_prisma_migrations', 'operadores_plataforma'];
 export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
 export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
+export const TABLAS_OPERADORES_ADMIN = ['operadores_plataforma'];
+export const PRIVILEGIOS_OPERADORES_ADMIN = ['SELECT', 'INSERT', 'UPDATE'];
 
 function nombreSeguro(nombre) {
   if (!/^[a-z_][a-z0-9_]{0,62}$/.test(nombre)) {
@@ -34,7 +36,7 @@ async function retirarMembresias(cliente, rol) {
   }
 }
 
-export async function crearRoles(clienteAdmin, { migraciones, app, plataforma }) {
+export async function crearRoles(clienteAdmin, { migraciones, app, plataforma, operadoresAdmin }) {
   await asegurarRol(
     clienteAdmin,
     migraciones,
@@ -53,9 +55,24 @@ export async function crearRoles(clienteAdmin, { migraciones, app, plataforma })
     );
     await retirarMembresias(clienteAdmin, plataforma);
   }
+  if (operadoresAdmin) {
+    await crearRolOperadoresAdmin(clienteAdmin, operadoresAdmin);
+  }
 }
 
-export async function prepararBase(clienteBase, { base, migraciones, app, plataforma }) {
+export async function crearRolOperadoresAdmin(clienteAdmin, operadoresAdmin) {
+  await asegurarRol(
+    clienteAdmin,
+    operadoresAdmin,
+    'NOSUPERUSER NOCREATEROLE NOBYPASSRLS NOREPLICATION NOCREATEDB NOINHERIT',
+  );
+  await retirarMembresias(clienteAdmin, operadoresAdmin);
+}
+
+export async function prepararBase(
+  clienteBase,
+  { base, migraciones, app, plataforma, operadoresAdmin },
+) {
   const nombreBase = nombreSeguro(base);
   const migracionesRol = nombreSeguro(migraciones.usuario);
   const appRol = nombreSeguro(app.usuario);
@@ -116,6 +133,7 @@ export async function prepararBase(clienteBase, { base, migraciones, app, plataf
   );
   await ajustarPrivilegiosApp(clienteBase, { app });
   await ajustarPrivilegiosPlataforma(clienteBase, { base, plataforma });
+  await ajustarPrivilegiosOperadoresAdmin(clienteBase, { base, operadoresAdmin });
 }
 
 export async function ajustarPrivilegiosApp(clienteBase, { app }) {
@@ -187,6 +205,45 @@ export async function ajustarPrivilegiosPlataforma(clienteBase, { base, platafor
   for (const { nombre } of existentes.rows) {
     const tabla = clienteBase.escapeIdentifier(nombre);
     await clienteBase.query(`GRANT SELECT ON public.${tabla} TO ${plataformaRol}`);
+  }
+}
+
+export async function ajustarPrivilegiosOperadoresAdmin(clienteBase, { base, operadoresAdmin }) {
+  if (!operadoresAdmin) {
+    return;
+  }
+  const nombreBase = nombreSeguro(base);
+  const operadoresRol = nombreSeguro(operadoresAdmin.usuario);
+  await clienteBase.query(`REVOKE ALL ON DATABASE ${nombreBase} FROM ${operadoresRol}`);
+  await clienteBase.query(`GRANT CONNECT ON DATABASE ${nombreBase} TO ${operadoresRol}`);
+  await clienteBase.query(`REVOKE ALL ON SCHEMA public FROM ${operadoresRol}`);
+  await clienteBase.query(`GRANT USAGE ON SCHEMA public TO ${operadoresRol}`);
+  await clienteBase.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${operadoresRol}`);
+  await clienteBase.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${operadoresRol}`);
+  await clienteBase.query(`REVOKE ALL ON ALL ROUTINES IN SCHEMA public FROM ${operadoresRol}`);
+  const existentes = await clienteBase.query(
+    `SELECT tablename AS nombre FROM pg_tables
+     WHERE schemaname = 'public' AND tablename = ANY ($1::text[])`,
+    [TABLAS_OPERADORES_ADMIN],
+  );
+  for (const { nombre } of existentes.rows) {
+    const tabla = clienteBase.escapeIdentifier(nombre);
+    await clienteBase.query(
+      `GRANT ${PRIVILEGIOS_OPERADORES_ADMIN.join(', ')} ON public.${tabla} TO ${operadoresRol}`,
+    );
+  }
+  const secuencias = await clienteBase.query(
+    `SELECT s.relname AS nombre
+     FROM pg_class s
+     JOIN pg_depend d ON d.objid = s.oid AND d.deptype IN ('a', 'i')
+     JOIN pg_class t ON t.oid = d.refobjid
+     WHERE s.relkind = 'S' AND s.relnamespace = 'public'::regnamespace
+       AND t.relnamespace = 'public'::regnamespace AND t.relname = ANY ($1::text[])`,
+    [TABLAS_OPERADORES_ADMIN],
+  );
+  for (const { nombre } of secuencias.rows) {
+    const secuencia = clienteBase.escapeIdentifier(nombre);
+    await clienteBase.query(`GRANT USAGE ON SEQUENCE public.${secuencia} TO ${operadoresRol}`);
   }
 }
 

@@ -7,6 +7,7 @@ const roles = {
   migraciones: propietario,
   app: credencialesDe(process.env.DATABASE_URL),
   plataforma: credencialesDe(process.env.DATABASE_URL_PLATAFORMA),
+  operadoresAdmin: credencialesDe(process.env.DATABASE_URL_OPERADORES_ADMIN),
 };
 const veces = Number(process.argv[2] ?? '1');
 

@@ -2,7 +2,13 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { credencialesDe, crearRoles, prepararBase } from './roles-base.mjs';
+import {
+  ajustarPrivilegiosOperadoresAdmin,
+  credencialesDe,
+  crearRoles,
+  crearRolOperadoresAdmin,
+  prepararBase,
+} from './roles-base.mjs';
 
 const RAIZ = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const ARCHIVO_ENTORNO = join(RAIZ, 'apps', 'api', '.env');
@@ -32,7 +38,16 @@ const app = credencialesDe(process.env.DATABASE_URL);
 const plataforma = process.env.DATABASE_URL_PLATAFORMA
   ? credencialesDe(process.env.DATABASE_URL_PLATAFORMA)
   : undefined;
-const destinos = [admin, migraciones, app, ...(plataforma ? [plataforma] : [])];
+const operadoresAdmin = process.env.DATABASE_URL_OPERADORES_ADMIN
+  ? credencialesDe(process.env.DATABASE_URL_OPERADORES_ADMIN)
+  : undefined;
+const destinos = [
+  admin,
+  migraciones,
+  app,
+  ...(plataforma ? [plataforma] : []),
+  ...(operadoresAdmin ? [operadoresAdmin] : []),
+];
 
 if (
   new Set(
@@ -47,7 +62,7 @@ if (
   ).size !== 1
 ) {
   detener(
-    'DATABASE_URL_ADMIN, DATABASE_URL_MIGRACIONES, DATABASE_URL y DATABASE_URL_PLATAFORMA deben apuntar a la misma base.',
+    'DATABASE_URL_ADMIN, DATABASE_URL_MIGRACIONES, DATABASE_URL, DATABASE_URL_PLATAFORMA y DATABASE_URL_OPERADORES_ADMIN deben apuntar al mismo servidor y a la misma base.',
   );
 }
 if (
@@ -58,13 +73,29 @@ if (
   ).size !== destinos.length
 ) {
   detener(
-    'El administrador, el rol de migraciones, el rol de la api y el rol de plataforma deben ser usuarios distintos.',
+    'El administrador, el rol de migraciones, el rol de la api, el rol de plataforma y el rol de aprovisionamiento de operadores deben ser usuarios distintos.',
   );
 }
-if (!migraciones.clave || !app.clave || (plataforma && !plataforma.clave)) {
+if (
+  !migraciones.clave ||
+  !app.clave ||
+  (plataforma && !plataforma.clave) ||
+  (operadoresAdmin && !operadoresAdmin.clave)
+) {
   detener(
-    'DATABASE_URL_MIGRACIONES, DATABASE_URL y DATABASE_URL_PLATAFORMA deben incluir una contraseña.',
+    'DATABASE_URL_MIGRACIONES, DATABASE_URL, DATABASE_URL_PLATAFORMA y DATABASE_URL_OPERADORES_ADMIN deben incluir una contraseña.',
   );
+}
+
+async function prepararOperadoresAdmin(cliente) {
+  try {
+    await crearRolOperadoresAdmin(cliente, operadoresAdmin);
+    await ajustarPrivilegiosOperadoresAdmin(cliente, { base: app.base, operadoresAdmin });
+  } catch (error) {
+    throw new Error(
+      `el rol de aprovisionamiento de operadores falló con el código ${error.code ?? 'desconocido'}`,
+    );
+  }
 }
 
 const cliente = new pg.Client({ connectionString: process.env.DATABASE_URL_ADMIN });
@@ -77,6 +108,9 @@ try {
   }
   await crearRoles(cliente, { migraciones, app, plataforma });
   await prepararBase(cliente, { base: app.base, migraciones, app, plataforma });
+  if (operadoresAdmin) {
+    await prepararOperadoresAdmin(cliente);
+  }
   const listos = [migraciones.usuario, app.usuario, ...(plataforma ? [plataforma.usuario] : [])];
   console.log(
     `Roles ${listos.join(', ')} listos en la base ${app.base}. Vuelve a ejecutar este comando después de cada "npm run db:deploy".`,
@@ -86,6 +120,11 @@ try {
       'DATABASE_URL_PLATAFORMA no está definida: el rol de plataforma no se creó ni se ajustó.',
     );
   }
+  console.log(
+    operadoresAdmin
+      ? 'El rol de aprovisionamiento de operadores también quedó listo.'
+      : 'DATABASE_URL_OPERADORES_ADMIN no está definida: el rol de aprovisionamiento de operadores no se creó ni se ajustó.',
+  );
 } catch (error) {
   detener(`No se pudieron preparar los roles: ${error.message}`);
 } finally {

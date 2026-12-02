@@ -1135,7 +1135,7 @@ CREATE POLICY pedidos_empresa ON pedidos
 | `almacenity_migraciones` | `prisma migrate deploy` y migraciones de datos | Dueño de las tablas; `BYPASSRLS`. Sus credenciales solo existen en el proceso de despliegue, nunca en el entorno de la API en ejecución |
 | `almacenity_app` | La API | Sin `BYPASSRLS`, no superusuario, no dueño, sin `CREATE` en el esquema ni DDL; solo `SELECT/INSERT/UPDATE/DELETE` sobre las tablas que usa y `USAGE` sobre sus secuencias; sin acceso a tablas de plataforma salvo las filas y columnas que necesita (por ejemplo, su empresa) |
 | `almacenity_plataforma` | Módulo de plataforma y tareas de suscripción | Acceso a tablas de plataforma; sin `BYPASSRLS` ni escritura general sobre tablas de empresa: crea empresas y sus roles predeterminados, y las suspende o reactiva, solo con funciones `SECURITY DEFINER` acotadas (D16, sección 10.1); acceso a datos de una empresa solo durante un acceso de soporte vigente (D6, fase 16), y siempre auditado. Credenciales separadas de las de la API de empresas |
-| Rol de aprovisionamiento de operadores (nombre por fijar en 15b-2) | Script de alta y gestión de operadores, fuera de la API | Credencial propia, distinta de la de migraciones, de la API y de plataforma; privilegios limitados a administrar `operadores_plataforma`; sin `BYPASSRLS` ni acceso a tablas de empresa (D25) |
+| `almacenity_operadores_admin` (rol de aprovisionamiento de operadores, `DATABASE_URL_OPERADORES_ADMIN`) | Script de alta y gestión de operadores, fuera de la API | Credencial propia, distinta de la de migraciones, de la API y de plataforma; privilegios limitados a administrar `operadores_plataforma`; sin `BYPASSRLS` ni acceso a tablas de empresa (D25) |
 
 Hoy `DATABASE_URL` usa el superusuario de la imagen: con él ninguna política tendría efecto. El cambio de rol afecta `docker-compose.yml`, el CI, `scripts/pruebas-e2e.mjs` y `prisma.config.ts`, porque las migraciones necesitan su propia URL.
 
@@ -1698,12 +1698,12 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1 está implementada; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D28 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1 y 15b-2 están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D28 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
 | 15b-1 | Tabla `operadores_plataforma` y sus privilegios. Implementada | 15a, D22 |
-| 15b-2 | Rol y credencial de aprovisionamiento | 15b-1, D25 |
+| 15b-2 | Rol y credencial de aprovisionamiento. Implementada | 15b-1, D25 |
 | 15b-3 | Script de aprovisionamiento y política de contraseñas | 15b-2, D27 |
 | 15b-4 | Verificación del correo del operador | 15b-3, D22 |
 | 15b-5 | Sesiones por dispositivo en el servidor | 15b-1, D24 |
@@ -1775,6 +1775,35 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - No lee tablas de empresa ni `empresas`.
   - Es distinto del rol de migraciones.
   - Repetir los scripts deja los mismos privilegios.
+- **Implementación (15b-2).**
+  - **Rol.** `almacenity_operadores_admin`, con la URL en `DATABASE_URL_OPERADORES_ADMIN`. Es `LOGIN`, `NOSUPERUSER`, `NOCREATEROLE`, `NOBYPASSRLS`, `NOREPLICATION`, `NOCREATEDB` y `NOINHERIT`. No es dueño de ningún objeto, y `db:roles` le retira cualquier membresía en otros roles.
+  - **Privilegios** (`ajustarPrivilegiosOperadoresAdmin` en `scripts/roles-base.mjs`, que también llama `prepararBase`):
+    - `CONNECT` en la base y `USAGE` en `public`;
+    - `SELECT`, `INSERT` y `UPDATE` sobre `operadores_plataforma` (`TABLAS_OPERADORES_ADMIN`, `PRIVILEGIOS_OPERADORES_ADMIN`);
+    - `USAGE` sobre `operadores_plataforma_id_seq`, lo mínimo para que `nextval` asigne el `id` al insertar.
+    - Antes de conceder, retira todo lo demás en la base, el esquema, las tablas, las secuencias y las rutinas. No tiene `DELETE`, `TRUNCATE`, `CREATE` ni `TEMPORARY`, ni acceso a `empresas`, a las tablas de empresa ni a sus secuencias. Los privilegios por omisión no lo incluyen.
+  - **`npm run db:roles`.**
+    - Crea o actualiza el rol solo si `DATABASE_URL_OPERADORES_ADMIN` está definida; si no, lo avisa y no toca el rol.
+    - La URL debe apuntar al mismo servidor y a la misma base que las demás, con un usuario distinto y con contraseña.
+    - Nunca imprime la URL, el usuario ni la contraseña de este rol. Si falla, informa solo el código de error de PostgreSQL.
+    - Cada ejecución vuelve a fijar la contraseña de la URL.
+  - **Límite de PostgreSQL.** Un rol sin privilegios especiales siempre puede cambiar su propia contraseña con `ALTER ROLE`; ningún privilegio lo impide. Los demás atributos sí le están prohibidos. Si la contraseña se cambia fuera de `db:roles`, la siguiente ejecución la restablece.
+  - **Uso.** La credencial no se conecta a ningún módulo de Nest. La usará el script de 15b-3.
+  - **e2e y CI.**
+    - `scripts/pruebas-e2e.mjs` crea `almacenity_operadores_admin_e2e` con una contraseña aleatoria y pasa su URL solo al proceso de las pruebas, no a `prisma:deploy` ni a la semilla. También descarta una `DATABASE_URL_OPERADORES_ADMIN` heredada del entorno.
+    - En CI, la contraseña se genera enmascarada y la URL se pasa solo a los dos pasos de `db:roles`.
+  - **Pruebas** (`privilegios-base.e2e-spec.ts`):
+    - atributos, sin propiedad de objetos, sin membresías y sin miembros;
+    - ACL exacta y privilegios efectivos sobre tablas, secuencias, esquema, base y funciones;
+    - lee, crea y actualiza operadores en una transacción revertida;
+    - no puede:
+      - borrar operadores, vaciar la tabla ni leer o mover su secuencia;
+      - usar las secuencias de empresa;
+      - leer o escribir `empresas` ni las tablas de negocio, ni siquiera fijando `app.empresa_id`;
+      - crear tablas, ni siquiera temporales;
+      - cambiarse atributos (`CREATEROLE`, `BYPASSRLS`, `CREATEDB`, `SUPERUSER`, `REPLICATION`, `INHERIT`, vigencia, límite de conexiones) ni la contraseña de otro rol;
+      - adoptar los roles de migraciones, de la API o de plataforma, hacerse miembro de otro rol ni suplantar la sesión;
+    - ejecutar `prepararBase` tres veces deja los mismos privilegios en los cuatro roles.
 
 **15b-3. Script de aprovisionamiento.**
 - **Alcance.**

@@ -55,6 +55,7 @@ jobs:
         run: npm ci
 
       - name: Generar credenciales de los roles de base de datos
+        id: credenciales
         run: |
           clave_migraciones="$(openssl rand -hex 24)"
           clave_app="$(openssl rand -hex 24)"
@@ -62,6 +63,9 @@ jobs:
           echo "::add-mask::${clave_migraciones}"
           echo "::add-mask::${clave_app}"
           echo "::add-mask::${clave_plataforma}"
+          clave_operadores_admin="$(openssl rand -hex 24)"
+          echo "::add-mask::${clave_operadores_admin}"
+          echo "clave_operadores_admin=${clave_operadores_admin}" >> "$GITHUB_OUTPUT"
           {
             echo "DATABASE_URL_MIGRACIONES=postgresql://almacenity_migraciones:${clave_migraciones}@localhost:5432/almacenity?schema=public"
             echo "DATABASE_URL=postgresql://almacenity_app:${clave_app}@localhost:5432/almacenity?schema=public"
@@ -80,14 +84,18 @@ jobs:
       - name: Ejecutar pruebas unitarias
         run: npm test
 
-      - name: Crear los roles de migraciones, de la api y de plataforma
+      - name: Crear los roles de migraciones, de la api, de plataforma y de aprovisionamiento de operadores
         run: npm run db:roles
+        env:
+          DATABASE_URL_OPERADORES_ADMIN: postgresql://almacenity_operadores_admin:${{ steps.credenciales.outputs.clave_operadores_admin }}@localhost:5432/almacenity?schema=public
 
       - name: Aplicar migraciones con el rol de migraciones
         run: npm run db:deploy
 
-      - name: Aplicar los privilegios de los roles de la api y de plataforma a las tablas nuevas
+      - name: Aplicar los privilegios de los roles de la api, de plataforma y de aprovisionamiento a las tablas nuevas
         run: npm run db:roles
+        env:
+          DATABASE_URL_OPERADORES_ADMIN: postgresql://almacenity_operadores_admin:${{ steps.credenciales.outputs.clave_operadores_admin }}@localhost:5432/almacenity?schema=public
 
       - name: Cargar datos semilla con el rol de la api
         run: npm run db:seed
