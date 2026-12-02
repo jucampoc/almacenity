@@ -8,7 +8,10 @@ export const TABLAS_SIN_ACCESO_APP = [
 export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
 export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
-  operadores_plataforma: 'SELECT, INSERT, UPDATE',
+  operadores_plataforma:
+    'SELECT (id, correo, correo_verificado_en, activo, version_credencial), ' +
+    'INSERT (nombre, correo, contrasena_hash, actualizado_en), ' +
+    'UPDATE (contrasena_hash, activo, version_credencial, actualizado_en)',
   verificaciones_correo_operador: 'SELECT, INSERT, UPDATE (revocado_en)',
 };
 export const TABLAS_OPERADORES_ADMIN = Object.keys(PRIVILEGIOS_OPERADORES_ADMIN);

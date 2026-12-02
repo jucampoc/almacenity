@@ -1799,7 +1799,11 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - **Rol.** `almacenity_operadores_admin`, con la URL en `DATABASE_URL_OPERADORES_ADMIN`. Es `LOGIN`, `NOSUPERUSER`, `NOCREATEROLE`, `NOBYPASSRLS`, `NOREPLICATION`, `NOCREATEDB` y `NOINHERIT`. No es dueño de ningún objeto, y `db:roles` le retira cualquier membresía en otros roles.
   - **Privilegios** (`ajustarPrivilegiosOperadoresAdmin` en `scripts/roles-base.mjs`, que también llama `prepararBase`):
     - `CONNECT` en la base y `USAGE` en `public`;
-    - `SELECT`, `INSERT` y `UPDATE` sobre `operadores_plataforma` (`PRIVILEGIOS_OPERADORES_ADMIN`, que desde 15b-4a fija los privilegios por tabla);
+    - sobre `operadores_plataforma`, solo privilegios por columna (`PRIVILEGIOS_OPERADORES_ADMIN`, que desde 15b-4a fija los privilegios por tabla), limitados a las consultas reales del script de 15b-3 y 15b-4c:
+      - `SELECT (id, correo, correo_verificado_en, activo, version_credencial)`: buscar por correo, devolver el `id` y la versión, comprobar si está activo o verificado y bloquear la fila con `FOR UPDATE` al reenviar;
+      - `INSERT (nombre, correo, contrasena_hash, actualizado_en)`: crear operadores; `correo_verificado_en` queda nulo;
+      - `UPDATE (contrasena_hash, activo, version_credencial, actualizado_en)`: restablecer la contraseña y desactivar.
+    - No puede escribir `correo_verificado_en` con `INSERT` (ni siquiera como nulo explícito), con `UPDATE` ni con `ON CONFLICT DO UPDATE`, así que la credencial de aprovisionamiento no puede saltarse la verificación de correo. Solo la marcará la función de 15b-4d, propiedad del rol de migraciones. Tampoco lee `contrasena_hash`, `nombre` ni `creado_en`, ni cambia `nombre`, `correo`, `id` o `creado_en`;
     - `USAGE` sobre `operadores_plataforma_id_seq`, lo mínimo para que `nextval` asigne el `id` al insertar.
     - Antes de conceder, retira todo lo demás en la base, el esquema, las tablas, las secuencias y las rutinas. No tiene `DELETE`, `TRUNCATE`, `CREATE` ni `TEMPORARY`, ni acceso a `empresas`, a las tablas de empresa ni a sus secuencias. Los privilegios por omisión no lo incluyen.
   - **`npm run db:roles`.**

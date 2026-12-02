@@ -54,6 +54,21 @@ const TABLAS_NEGOCIO_PLATAFORMA = [
   'pagos',
 ];
 
+const COLUMNAS_LECTURA_OPERADORES = [
+  'id',
+  'correo',
+  'correo_verificado_en',
+  'activo',
+  'version_credencial',
+];
+const COLUMNAS_ALTA_OPERADORES = ['nombre', 'correo', 'contrasena_hash', 'actualizado_en'];
+const COLUMNAS_ACTUALIZABLES_OPERADORES = [
+  'contrasena_hash',
+  'activo',
+  'version_credencial',
+  'actualizado_en',
+];
+
 interface Privilegio {
   tipo: string;
   objeto: string;
@@ -68,6 +83,15 @@ interface Atributos {
   creaRoles: boolean;
   creaBases: boolean;
   replica: boolean;
+}
+
+function ordenarPrivilegios(privilegios: Privilegio[]): Privilegio[] {
+  function clave(fila: Privilegio): string {
+    return [fila.rol, fila.tipo, fila.objeto, fila.privilegio].join('\u0000');
+  }
+  return [...privilegios].sort(function (a, b) {
+    return clave(a) < clave(b) ? -1 : clave(a) > clave(b) ? 1 : 0;
+  });
 }
 
 async function conCliente<T>(pool: Pool, operacion: (cliente: PoolClient) => Promise<T>) {
@@ -791,7 +815,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       });
     });
 
-    it('solo tiene CONNECT, USAGE en el esquema, SELECT/INSERT/UPDATE sobre operadores, SELECT/INSERT/UPDATE (revocado_en) sobre tokens y USAGE en sus secuencias', async function () {
+    it('solo tiene CONNECT, USAGE en el esquema, privilegios por columna sobre operadores, SELECT/INSERT/UPDATE (revocado_en) sobre tokens y USAGE en sus secuencias', async function () {
       const concedidos = await privilegiosDe([rolOperadoresAdmin]);
       const baseActual = await conCliente(poolOperadoresAdmin, async function (cliente) {
         const { rows } = await cliente.query<{ base: string }>(
@@ -799,62 +823,59 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         );
         return rows[0].base;
       });
+      function deColumnas(privilegio: string, columnas: string[]): Privilegio[] {
+        return columnas.map(function (columna) {
+          return {
+            tipo: 'columna',
+            objeto: `operadores_plataforma.${columna}`,
+            rol: rolOperadoresAdmin,
+            privilegio,
+          };
+        });
+      }
 
-      expect(concedidos).toEqual([
-        { tipo: 'base', objeto: baseActual, rol: rolOperadoresAdmin, privilegio: 'CONNECT' },
-        {
-          tipo: 'columna',
-          objeto: 'verificaciones_correo_operador.revocado_en',
-          rol: rolOperadoresAdmin,
-          privilegio: 'UPDATE',
-        },
-        { tipo: 'esquema', objeto: 'public', rol: rolOperadoresAdmin, privilegio: 'USAGE' },
-        {
-          tipo: 'tabla',
-          objeto: 'operadores_plataforma',
-          rol: rolOperadoresAdmin,
-          privilegio: 'INSERT',
-        },
-        {
-          tipo: 'tabla',
-          objeto: 'operadores_plataforma',
-          rol: rolOperadoresAdmin,
-          privilegio: 'SELECT',
-        },
-        {
-          tipo: 'tabla',
-          objeto: 'operadores_plataforma',
-          rol: rolOperadoresAdmin,
-          privilegio: 'UPDATE',
-        },
-        {
-          tipo: 'tabla',
-          objeto: 'operadores_plataforma_id_seq',
-          rol: rolOperadoresAdmin,
-          privilegio: 'USAGE',
-        },
-        {
-          tipo: 'tabla',
-          objeto: 'verificaciones_correo_operador',
-          rol: rolOperadoresAdmin,
-          privilegio: 'INSERT',
-        },
-        {
-          tipo: 'tabla',
-          objeto: 'verificaciones_correo_operador',
-          rol: rolOperadoresAdmin,
-          privilegio: 'SELECT',
-        },
-        {
-          tipo: 'tabla',
-          objeto: 'verificaciones_correo_operador_id_seq',
-          rol: rolOperadoresAdmin,
-          privilegio: 'USAGE',
-        },
-      ]);
+      expect(ordenarPrivilegios(concedidos)).toEqual(
+        ordenarPrivilegios([
+          { tipo: 'base', objeto: baseActual, rol: rolOperadoresAdmin, privilegio: 'CONNECT' },
+          { tipo: 'esquema', objeto: 'public', rol: rolOperadoresAdmin, privilegio: 'USAGE' },
+          ...deColumnas('SELECT', COLUMNAS_LECTURA_OPERADORES),
+          ...deColumnas('INSERT', COLUMNAS_ALTA_OPERADORES),
+          ...deColumnas('UPDATE', COLUMNAS_ACTUALIZABLES_OPERADORES),
+          {
+            tipo: 'columna',
+            objeto: 'verificaciones_correo_operador.revocado_en',
+            rol: rolOperadoresAdmin,
+            privilegio: 'UPDATE',
+          },
+          {
+            tipo: 'tabla',
+            objeto: 'operadores_plataforma_id_seq',
+            rol: rolOperadoresAdmin,
+            privilegio: 'USAGE',
+          },
+          {
+            tipo: 'tabla',
+            objeto: 'verificaciones_correo_operador',
+            rol: rolOperadoresAdmin,
+            privilegio: 'INSERT',
+          },
+          {
+            tipo: 'tabla',
+            objeto: 'verificaciones_correo_operador',
+            rol: rolOperadoresAdmin,
+            privilegio: 'SELECT',
+          },
+          {
+            tipo: 'tabla',
+            objeto: 'verificaciones_correo_operador_id_seq',
+            rol: rolOperadoresAdmin,
+            privilegio: 'USAGE',
+          },
+        ]),
+      );
     });
 
-    it('sus privilegios efectivos sobre tablas, secuencias, esquema, base y funciones son exactamente esos', async function () {
+    it('sus privilegios efectivos sobre tablas, columnas, secuencias, esquema, base y funciones son exactamente esos', async function () {
       const efectivos = await conCliente(poolOperadoresAdmin, async function (cliente) {
         const tablas = await cliente.query<{ tabla: string; privilegios: string[] }>(
           `SELECT c.relname AS "tabla",
@@ -872,8 +893,29 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
              AND (has_table_privilege(c.oid, 'SELECT') OR has_table_privilege(c.oid, 'INSERT')
                OR has_table_privilege(c.oid, 'UPDATE') OR has_table_privilege(c.oid, 'DELETE')
                OR has_table_privilege(c.oid, 'TRUNCATE') OR has_table_privilege(c.oid, 'REFERENCES')
-               OR has_table_privilege(c.oid, 'TRIGGER'))
-           ORDER BY 1`,
+               OR has_table_privilege(c.oid, 'TRIGGER')
+               OR has_any_column_privilege(c.oid, 'SELECT, INSERT, UPDATE, REFERENCES'))
+           ORDER BY c.relname COLLATE "C"`,
+        );
+        const columnas = await cliente.query<{
+          tabla: string;
+          columna: string;
+          privilegios: string[];
+        }>(
+          `SELECT c.relname AS "tabla", t.attname::text AS "columna",
+                  array_remove(ARRAY[
+                    CASE WHEN has_column_privilege(t.attrelid, t.attnum, 'SELECT') THEN 'SELECT' END,
+                    CASE WHEN has_column_privilege(t.attrelid, t.attnum, 'INSERT') THEN 'INSERT' END,
+                    CASE WHEN has_column_privilege(t.attrelid, t.attnum, 'UPDATE') THEN 'UPDATE' END,
+                    CASE WHEN has_column_privilege(t.attrelid, t.attnum, 'REFERENCES') THEN 'REFERENCES' END
+                  ], NULL) AS "privilegios"
+           FROM pg_attribute t
+           JOIN pg_class c ON c.oid = t.attrelid
+           JOIN pg_namespace n ON n.oid = c.relnamespace
+           WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+             AND t.attnum > 0 AND NOT t.attisdropped
+             AND has_any_column_privilege(c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+           ORDER BY c.relname COLLATE "C", t.attname COLLATE "C"`,
         );
         const secuencias = await cliente.query<{ secuencia: string; privilegios: string[] }>(
           `SELECT c.relname AS "secuencia",
@@ -886,7 +928,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
            WHERE n.nspname = 'public' AND c.relkind = 'S'
              AND (has_sequence_privilege(c.oid, 'USAGE') OR has_sequence_privilege(c.oid, 'SELECT')
                OR has_sequence_privilege(c.oid, 'UPDATE'))
-           ORDER BY 1`,
+           ORDER BY c.relname COLLATE "C"`,
         );
         const otros = await cliente.query<{
           usoEsquema: boolean;
@@ -903,30 +945,80 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                   has_database_privilege(current_database(), 'TEMPORARY') AS "temporales",
                   has_function_privilege('contar_desarrolladores_activos()', 'EXECUTE') AS "contarDesarrolladores"`,
         );
-        const columnas = await cliente.query<{ columna: string }>(
-          `SELECT t.attname::text AS "columna"
-           FROM pg_attribute t
-           WHERE t.attrelid = 'verificaciones_correo_operador'::regclass AND t.attnum > 0
-             AND NOT t.attisdropped AND has_column_privilege(t.attrelid, t.attnum, 'UPDATE')
-           ORDER BY 1`,
-        );
         return {
           tablas: tablas.rows,
+          columnas: columnas.rows,
           secuencias: secuencias.rows,
-          columnasActualizables: columnas.rows,
           otros: otros.rows[0],
         };
       });
+      function privilegiosDeOperadores(columna: string): string[] {
+        return [
+          ['SELECT', COLUMNAS_LECTURA_OPERADORES],
+          ['INSERT', COLUMNAS_ALTA_OPERADORES],
+          ['UPDATE', COLUMNAS_ACTUALIZABLES_OPERADORES],
+        ]
+          .filter(function ([, columnas]) {
+            return (columnas as string[]).includes(columna);
+          })
+          .map(function ([privilegio]) {
+            return privilegio as string;
+          });
+      }
 
       expect(efectivos.tablas).toEqual([
-        { tabla: 'operadores_plataforma', privilegios: ['SELECT', 'INSERT', 'UPDATE'] },
+        { tabla: 'operadores_plataforma', privilegios: [] },
         { tabla: 'verificaciones_correo_operador', privilegios: ['SELECT', 'INSERT'] },
       ]);
+      expect(efectivos.columnas).toEqual([
+        ...[
+          'activo',
+          'actualizado_en',
+          'contrasena_hash',
+          'correo',
+          'correo_verificado_en',
+          'creado_en',
+          'id',
+          'nombre',
+          'version_credencial',
+        ].map(function (columna) {
+          return {
+            tabla: 'operadores_plataforma',
+            columna,
+            privilegios: privilegiosDeOperadores(columna),
+          };
+        }),
+        ...[
+          'actualizado_en',
+          'creado_en',
+          'id',
+          'operador_id',
+          'revocado_en',
+          'token_hash',
+          'usado_en',
+          'vence_en',
+        ].map(function (columna) {
+          return {
+            tabla: 'verificaciones_correo_operador',
+            columna,
+            privilegios:
+              columna === 'revocado_en' ? ['SELECT', 'INSERT', 'UPDATE'] : ['SELECT', 'INSERT'],
+          };
+        }),
+      ]);
+      expect(
+        efectivos.columnas.find(function (fila) {
+          return fila.columna === 'correo_verificado_en';
+        }),
+      ).toEqual({
+        tabla: 'operadores_plataforma',
+        columna: 'correo_verificado_en',
+        privilegios: ['SELECT'],
+      });
       expect(efectivos.secuencias).toEqual([
         { secuencia: 'operadores_plataforma_id_seq', privilegios: ['USAGE'] },
         { secuencia: 'verificaciones_correo_operador_id_seq', privilegios: ['USAGE'] },
       ]);
-      expect(efectivos.columnasActualizables).toEqual([{ columna: 'revocado_en' }]);
       expect(efectivos.otros).toEqual({
         usoEsquema: true,
         crearEnEsquema: false,
@@ -934,6 +1026,178 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         crearEnBase: false,
         temporales: false,
         contarDesarrolladores: false,
+      });
+    });
+
+    it('hace las operaciones de 15b-3 y 15b-4c dejando correo_verificado_en nulo', async function () {
+      const resultado = await conCliente(poolOperadoresAdmin, async function (cliente) {
+        await cliente.query('BEGIN');
+        try {
+          await cliente.query(
+            `INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, actualizado_en)
+             VALUES ('Operador del ciclo', 'ciclo.privilegios@prueba.co', $1, now())
+             RETURNING id`,
+            [HASH_OPERADOR],
+          );
+          const bloqueado = await cliente.query<{ activo: boolean; verificado: boolean }>(
+            `SELECT id, activo, correo_verificado_en IS NOT NULL AS "verificado"
+             FROM operadores_plataforma WHERE correo = $1
+             FOR UPDATE`,
+            ['ciclo.privilegios@prueba.co'],
+          );
+          const restablecido = await cliente.query<{ version: number }>(
+            `UPDATE operadores_plataforma
+             SET contrasena_hash = $2, version_credencial = version_credencial + 1, actualizado_en = now()
+             WHERE correo = $1
+             RETURNING id, version_credencial AS "version"`,
+            ['ciclo.privilegios@prueba.co', `${HASH_OPERADOR}x`],
+          );
+          const desactivado = await cliente.query<{ version: number }>(
+            `UPDATE operadores_plataforma
+             SET activo = false, version_credencial = version_credencial + 1, actualizado_en = now()
+             WHERE correo = $1 AND activo
+             RETURNING id, version_credencial AS "version"`,
+            ['ciclo.privilegios@prueba.co'],
+          );
+          const consultado = await cliente.query<{ version: number }>(
+            `SELECT id, version_credencial AS "version" FROM operadores_plataforma WHERE correo = $1`,
+            ['ciclo.privilegios@prueba.co'],
+          );
+          return {
+            bloqueado: bloqueado.rows,
+            restablecido: restablecido.rows[0].version,
+            desactivado: desactivado.rows[0].version,
+            consultado: consultado.rows[0].version,
+          };
+        } finally {
+          await cliente.query('ROLLBACK');
+        }
+      });
+
+      expect(resultado).toEqual({
+        bloqueado: [{ id: expect.any(Number) as number, activo: true, verificado: false }],
+        restablecido: 2,
+        desactivado: 3,
+        consultado: 3,
+      });
+    });
+
+    it('un operador creado por el rol queda con correo_verificado_en nulo', async function () {
+      const correo = 'nulo.privilegios@prueba.co';
+      const verificado = await conCliente(poolOperadoresAdmin, async function (cliente) {
+        await cliente.query('BEGIN');
+        try {
+          await cliente.query(
+            `INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, actualizado_en)
+             VALUES ('Operador nulo', $1, $2, now())`,
+            [correo, HASH_OPERADOR],
+          );
+          const { rows } = await cliente.query<{ nulo: boolean }>(
+            'SELECT correo_verificado_en IS NULL AS "nulo" FROM operadores_plataforma WHERE correo = $1',
+            [correo],
+          );
+          return rows[0].nulo;
+        } finally {
+          await cliente.query('ROLLBACK');
+        }
+      });
+
+      expect(verificado).toBe(true);
+    });
+
+    it.each([
+      [
+        'crear un operador ya verificado',
+        `INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, actualizado_en, correo_verificado_en)
+         VALUES ('Verificado', 'insert.verificado@prueba.co', '${HASH_OPERADOR}', now(), now())`,
+      ],
+      [
+        'crear un operador fijando correo_verificado_en en nulo',
+        `INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, actualizado_en, correo_verificado_en)
+         VALUES ('Nulo explícito', 'insert.nulo@prueba.co', '${HASH_OPERADOR}', now(), NULL)`,
+      ],
+      [
+        'marcar operadores como verificados',
+        'UPDATE operadores_plataforma SET correo_verificado_en = now()',
+      ],
+      [
+        'quitar la verificación de operadores',
+        'UPDATE operadores_plataforma SET correo_verificado_en = NULL',
+      ],
+      [
+        'insertar con un upsert que verifique',
+        `INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, actualizado_en)
+         VALUES ('Upsert', 'upsert.verificado@prueba.co', '${HASH_OPERADOR}', now())
+         ON CONFLICT (correo) DO UPDATE SET correo_verificado_en = now()`,
+      ],
+      ['cambiar el nombre de un operador', "UPDATE operadores_plataforma SET nombre = 'Otro'"],
+      [
+        'cambiar el correo de un operador',
+        "UPDATE operadores_plataforma SET correo = 'otro@prueba.co'",
+      ],
+      ['cambiar el id de un operador', 'UPDATE operadores_plataforma SET id = id'],
+      [
+        'cambiar la fecha de creación de un operador',
+        'UPDATE operadores_plataforma SET creado_en = now()',
+      ],
+      [
+        'leer los hashes de contraseña',
+        'SELECT contrasena_hash FROM operadores_plataforma LIMIT 1',
+      ],
+      ['leer todas las columnas de operadores', 'SELECT * FROM operadores_plataforma LIMIT 1'],
+    ])('no puede %s', async function (_caso, sentencia) {
+      const error = await conCliente(poolOperadoresAdmin, function (cliente) {
+        return fallaPorPrivilegio(cliente, sentencia);
+      });
+
+      expect(error.code).toBe(PRIVILEGIO_INSUFICIENTE);
+    });
+
+    it('no puede marcar el correo como verificado ni después de emitir un token', async function () {
+      const resultado = await conCliente(poolOperadoresAdmin, async function (cliente) {
+        await cliente.query('BEGIN');
+        try {
+          const operador = await cliente.query<{ id: number }>(
+            `INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, actualizado_en)
+             VALUES ('Operador con token', 'verificar.token@prueba.co', $1, now())
+             RETURNING id`,
+            [HASH_OPERADOR],
+          );
+          const id = operador.rows[0].id;
+          await cliente.query(
+            `INSERT INTO verificaciones_correo_operador (operador_id, token_hash, vence_en)
+             VALUES ($1, repeat('9', 64), now() + interval '24 hours')`,
+            [id],
+          );
+          const errores: (string | undefined)[] = [];
+          for (const sentencia of [
+            'UPDATE operadores_plataforma SET correo_verificado_en = now() WHERE id = $1',
+            `UPDATE operadores_plataforma SET correo_verificado_en = now(), actualizado_en = now()
+             WHERE id = $1 AND activo`,
+            'UPDATE verificaciones_correo_operador SET usado_en = now() WHERE operador_id = $1',
+          ]) {
+            await cliente.query('SAVEPOINT intento');
+            try {
+              await cliente.query(sentencia, [id]);
+              errores.push(undefined);
+            } catch (error) {
+              errores.push((error as DatabaseError).code);
+            }
+            await cliente.query('ROLLBACK TO SAVEPOINT intento');
+          }
+          const { rows } = await cliente.query<{ nulo: boolean }>(
+            'SELECT correo_verificado_en IS NULL AS "nulo" FROM operadores_plataforma WHERE id = $1',
+            [id],
+          );
+          return { errores, sigueSinVerificar: rows[0].nulo };
+        } finally {
+          await cliente.query('ROLLBACK');
+        }
+      });
+
+      expect(resultado).toEqual({
+        errores: [PRIVILEGIO_INSUFICIENTE, PRIVILEGIO_INSUFICIENTE, PRIVILEGIO_INSUFICIENTE],
+        sigueSinVerificar: true,
       });
     });
 
@@ -1207,7 +1471,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolOperadoresAdmin;
         }),
-      ).toHaveLength(10);
+      ).toHaveLength(20);
       expect(
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
