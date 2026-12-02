@@ -609,12 +609,15 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       expect(concedidos).toEqual([
         { tipo: 'base', objeto: baseActual, rol: rolPlataforma, privilegio: 'CONNECT' },
         { tipo: 'esquema', objeto: 'public', rol: rolPlataforma, privilegio: 'USAGE' },
-        {
-          tipo: 'rutina',
-          objeto: 'consumir_verificacion_correo_operador(text)',
-          rol: rolPlataforma,
-          privilegio: 'EXECUTE',
-        },
+        ...[
+          'cerrar_sesion_operador(text)',
+          'consumir_verificacion_correo_operador(text)',
+          'crear_sesion_operador(integer,text)',
+          'revocar_sesiones_operador(text)',
+          'validar_sesion_operador(text)',
+        ].map(function (objeto) {
+          return { tipo: 'rutina', objeto, rol: rolPlataforma, privilegio: 'EXECUTE' };
+        }),
         { tipo: 'tabla', objeto: 'empresas', rol: rolPlataforma, privilegio: 'SELECT' },
         {
           tipo: 'tabla',
@@ -802,7 +805,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(5);
+      ).toHaveLength(9);
     });
   });
 
@@ -1546,7 +1549,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(5);
+      ).toHaveLength(9);
     });
   });
 });

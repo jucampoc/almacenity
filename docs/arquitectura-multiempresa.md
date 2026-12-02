@@ -1735,7 +1735,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d y 15b-5a están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a y 15b-5b están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1750,7 +1750,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-4e | Ruta de verificación en el origen reservado | 15b-4d, 15b-6, D32 |
 | 15b-5 | Sesiones por dispositivo en el servidor (tareas 15b-5a a 15b-5d) | 15b-1, D24, D33 a D42 |
 | 15b-5a | Tabla de sesiones y sus privilegios. Implementada | 15b-1, D24, D34, D38 |
-| 15b-5b | Funciones de sesión: crear, validar, cerrar y revocar | 15b-5a, D24, D33, D36, D37, D40, D41 |
+| 15b-5b | Funciones de sesión: crear, validar, cerrar y revocar. Implementada | 15b-5a, D24, D33, D36, D37, D40, D41 |
 | 15b-5c | Servicio de sesiones sin ruta | 15b-5b, 15a, D34 |
 | 15b-5d | Purga automática de sesiones cerradas o vencidas | 15b-5a, 15a, D33, D39 |
 | 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo | 15b-4d, 15b-5c, D26, D32, D35 |
@@ -2143,6 +2143,15 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Validación y cierre concurrentes: se serializan y, confirmado el cierre, las validaciones posteriores fallan.
   - Todos los fallos dan el mismo resultado genérico.
   - Controles de las funciones y ACL: solo el dueño y el rol de plataforma; la API y el aprovisionamiento reciben 42501; el rol de plataforma no tiene escritura directa sobre la tabla.
+- **Implementación (15b-5b).**
+  - **Migración.** `20261228120000_funciones_sesiones_operador` crea cuatro funciones `SECURITY DEFINER` en `plpgsql`, con `search_path = pg_catalog, pg_temp`, referencias `public."…"` y sin SQL dinámico. La migración retira `EXECUTE` a `PUBLIC`; `FUNCIONES_PLATAFORMA` lo concede solo al rol de plataforma.
+    - `crear_sesion_operador(operador integer, hash_identificador text) RETURNS integer`: bloquea al operador activo y con correo verificado, copia `version_credencial` y fija `vence_en = now() + 12 horas`. Devuelve el id o `NULL` (operador no válido, hash nulo o fuera de formato, o hash repetido).
+    - `validar_sesion_operador(hash_identificador text)`: devuelve `operador_id`, `version_credencial`, `mfa_completado` y `vence_en`, o ninguna fila. Bloquea solo la sesión. Vale si no está cerrada, `now() < vence_en`, `now() < ultima_actividad_en + 30 minutos`, el operador está activo y las versiones coinciden; entonces fija `ultima_actividad_en = now()` (D36). Si no, no modifica la fila (D41).
+    - `cerrar_sesion_operador(hash_identificador text) RETURNS boolean`: cierra la sesión abierta con motivo `cierre`; una sesión ya cerrada o inexistente devuelve `false`.
+    - `revocar_sesiones_operador(hash_identificador text) RETURNS integer`: exige una sesión vigente, bloquea al operador y luego la sesión, y cierra todas las sesiones abiertas de ese operador con motivo `revocacion`. Devuelve cuántas cerró, o 0.
+  - **Bloqueos.** `crear` bloquea solo al operador; `validar` y `cerrar`, solo la sesión; `revocar`, el operador y después las sesiones. Ninguna función espera otro bloqueo mientras tiene el de una sesión, así que no hay ciclos.
+  - **Decisión de implementación.** Los límites son estrictos: la sesión deja de valer al cumplir exactamente 12 horas o 30 minutos sin actividad. El reloj es el de la base (`now()`, inicio de la transacción).
+  - **Pruebas.** `test/funciones-sesiones-operador.e2e-spec.ts`, con el rol de plataforma real: creación y sus rechazos; vencimiento absoluto (11 h 59 min vale, 12 h no) e inactividad (29 min vale y renueva, 30 min no, sin modificar la fila); cierre y cierre repetido; revocación de todas las sesiones del operador sin tocar las de otro, y sin efecto desde una sesión vencida; dos dispositivos independientes; restablecer y desactivar con el script real invalidan las sesiones sin modificar las filas; validación y cierre concurrentes forzados a esperar el mismo bloqueo; resultado vacío en todos los fallos; definición de las funciones, ACL exacta, 42501 para la API y el aprovisionamiento, y sin escritura directa para el rol de plataforma. `privilegios-base.e2e-spec.ts` pasa de 5 a 9 concesiones del rol de plataforma.
 
 **15b-5c. Servicio de sesiones.**
 - **Alcance.**

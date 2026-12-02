@@ -8,7 +8,13 @@ export const TABLAS_SIN_ACCESO_APP = [
 ];
 export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
 export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
-export const FUNCIONES_PLATAFORMA = ['consumir_verificacion_correo_operador(text)'];
+export const FUNCIONES_PLATAFORMA = [
+  'consumir_verificacion_correo_operador(text)',
+  'crear_sesion_operador(integer, text)',
+  'validar_sesion_operador(text)',
+  'cerrar_sesion_operador(text)',
+  'revocar_sesiones_operador(text)',
+];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:
     'SELECT (id, correo, correo_verificado_en, activo, version_credencial), ' +
