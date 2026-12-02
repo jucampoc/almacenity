@@ -123,3 +123,75 @@ describe('EmpresasPlataformaService (alta e invitación)', function () {
     }
   });
 });
+
+describe('EmpresasPlataformaService (estado operativo)', function () {
+  const solicitud = { motivo: ' Falta de pago ', versionEsperada: 0, claveIdempotencia: 'c' };
+
+  it('la empresa interna se rechaza en el servicio sin llamar a la función', async function () {
+    const cambiarEstado = jest.fn();
+    const buscar = jest.fn().mockResolvedValue({ id: 1, interna: true });
+    await expect(
+      servicio({ buscar, cambiarEstado }).cambiarEstado(SESION, 1, 'suspendida', solicitud),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(cambiarEstado).not.toHaveBeenCalled();
+  });
+
+  it('suspender una empresa inexistente responde 404 sin llamar a la función', async function () {
+    const cambiarEstado = jest.fn();
+    await expect(
+      servicio({ buscar: jest.fn().mockResolvedValue(null), cambiarEstado }).cambiarEstado(
+        SESION,
+        9,
+        'suspendida',
+        solicitud,
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(cambiarEstado).not.toHaveBeenCalled();
+  });
+
+  it('envía el motivo normalizado y traduce cada resultado', async function () {
+    const buscar = jest.fn().mockResolvedValue({ id: 2, interna: false });
+    const cambiarEstado = jest
+      .fn()
+      .mockResolvedValue({ resultado: 'cambiado', estado: 'suspendida', version: 1 });
+    expect(
+      await servicio({ buscar, cambiarEstado }).cambiarEstado(SESION, 2, 'suspendida', solicitud),
+    ).toEqual({ id: 2, estadoOperativo: 'suspendida', versionEstado: 1, repetido: false });
+    expect((cambiarEstado.mock.calls[0] as unknown[])[2]).toEqual({
+      nuevo: 'suspendida',
+      motivo: 'Falta de pago',
+      versionEsperada: 0,
+      clave: 'c',
+    });
+    for (const [resultado, tipo] of [
+      ['version', ConflictException],
+      ['transicion', ConflictException],
+      ['clave_en_uso', ConflictException],
+      ['interna', ConflictException],
+      ['invalido', BadRequestException],
+      ['inexistente', NotFoundException],
+    ] as const) {
+      await expect(
+        servicio({
+          buscar,
+          cambiarEstado: jest.fn().mockResolvedValue({ resultado, estado: 'activa', version: 0 }),
+        }).cambiarEstado(SESION, 2, 'activa', solicitud),
+      ).rejects.toBeInstanceOf(tipo);
+    }
+    await expect(
+      servicio({ buscar, cambiarEstado: jest.fn().mockResolvedValue(null) }).cambiarEstado(
+        SESION,
+        2,
+        'activa',
+        solicitud,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    const repetido = await servicio({
+      buscar,
+      cambiarEstado: jest
+        .fn()
+        .mockResolvedValue({ resultado: 'repetido', estado: 'activa', version: 4 }),
+    }).cambiarEstado(SESION, 2, 'activa', solicitud);
+    expect(repetido.repetido).toBe(true);
+  });
+});

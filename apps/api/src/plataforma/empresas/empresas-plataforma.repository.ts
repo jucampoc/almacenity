@@ -8,7 +8,34 @@ export interface EmpresaPlataforma {
   subdominio: string;
   interna: boolean;
   activa: boolean;
+  estadoOperativo: EstadoOperativo;
+  versionEstado: number;
   creadoEn: Date;
+}
+
+export type EstadoOperativo = 'activa' | 'suspendida';
+
+export type ResultadoCambioEstado =
+  | 'cambiado'
+  | 'repetido'
+  | 'clave_en_uso'
+  | 'version'
+  | 'transicion'
+  | 'interna'
+  | 'invalido'
+  | 'inexistente';
+
+export interface CambioEstadoRegistrado {
+  resultado: ResultadoCambioEstado;
+  estado: EstadoOperativo | null;
+  version: number | null;
+}
+
+export interface DatosCambioEstado {
+  nuevo: EstadoOperativo;
+  motivo: string;
+  versionEsperada: number;
+  clave: string;
 }
 
 export type ResultadoCambioSubdominio =
@@ -36,7 +63,9 @@ export class EmpresasPlataformaRepository {
   listar(): Promise<EmpresaPlataforma[]> {
     return this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<EmpresaPlataforma[]>`
-        SELECT "id", "nombre", "identificador", "subdominio", "interna", "activa", "creado_en" AS "creadoEn"
+        SELECT "id", "nombre", "identificador", "subdominio", "interna", "activa",
+               "estado_operativo" AS "estadoOperativo", "version_estado" AS "versionEstado",
+               "creado_en" AS "creadoEn"
         FROM public."empresas"
         ORDER BY "id"`;
     });
@@ -78,6 +107,31 @@ export class EmpresasPlataformaRepository {
       return cliente.$queryRaw<InvitacionEmitida[]>`
         SELECT "resultado", "vence_en" AS "venceEn", "subdominio"
         FROM public.emitir_invitacion_dueno(${hashSesion}, ${empresaId}::integer, ${telefono}, ${tokenHash})`;
+    });
+    return filas[0] ?? null;
+  }
+
+  async buscar(id: number): Promise<EmpresaPlataforma | null> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<EmpresaPlataforma[]>`
+        SELECT "id", "nombre", "identificador", "subdominio", "interna", "activa",
+               "estado_operativo" AS "estadoOperativo", "version_estado" AS "versionEstado",
+               "creado_en" AS "creadoEn"
+        FROM public."empresas" WHERE "id" = ${id}::integer`;
+    });
+    return filas[0] ?? null;
+  }
+
+  async cambiarEstado(
+    hashSesion: string,
+    empresaId: number,
+    datos: DatosCambioEstado,
+  ): Promise<CambioEstadoRegistrado | null> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<CambioEstadoRegistrado[]>`
+        SELECT "resultado", "estado", "version"
+        FROM public.cambiar_estado_empresa(${hashSesion}, ${empresaId}::integer, ${datos.nuevo},
+          ${datos.motivo}, ${datos.versionEsperada}::integer, ${datos.clave})`;
     });
     return filas[0] ?? null;
   }

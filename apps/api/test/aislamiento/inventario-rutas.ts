@@ -71,6 +71,14 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (15e): emite la invitación del primer dueño con una función acotada; no lee datos de negocio.',
   },
+  'POST /api/plataforma/empresas/:id/suspender': {
+    exclusion:
+      'Ruta de plataforma (15h): suspende una empresa con una función acotada, versión e idempotencia; no lee datos de negocio.',
+  },
+  'POST /api/plataforma/empresas/:id/reactivar': {
+    exclusion:
+      'Ruta de plataforma (15h): reactiva una empresa con una función acotada, versión e idempotencia; no lee datos de negocio.',
+  },
   'GET /api/plataforma/mfa': {
     exclusion:
       'Ruta de plataforma (15b-7): consulta el estado del MFA del operador; no lee datos de empresas.',

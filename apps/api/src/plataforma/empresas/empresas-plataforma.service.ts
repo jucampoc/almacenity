@@ -25,6 +25,7 @@ import {
 import {
   EmpresasPlataformaRepository,
   type EmpresaPlataforma,
+  type EstadoOperativo,
 } from './empresas-plataforma.repository';
 
 export const MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE = 'La empresa no existe.';
@@ -39,6 +40,27 @@ export const MENSAJE_INVITACION_INVALIDA_PLATAFORMA = 'El teléfono de la invita
 export const MENSAJE_ALTA_NO_DISPONIBLE =
   'El alta de empresas no está disponible: falta el canal de envío de invitaciones.';
 export const RUTA_ACEPTAR_INVITACION = '/invitacion';
+export const MENSAJE_INTERNA_NO_SE_SUSPENDE = 'La empresa interna no se puede suspender.';
+export const MENSAJE_VERSION_ESTADO =
+  'El estado de la empresa cambió mientras tanto. Revisa el estado actual e intenta de nuevo.';
+export const MENSAJE_TRANSICION_ESTADO_SUSPENDER = 'La empresa ya está suspendida.';
+export const MENSAJE_TRANSICION_ESTADO_REACTIVAR = 'La empresa no está suspendida.';
+export const MENSAJE_CLAVE_ESTADO_EN_USO =
+  'La clave de idempotencia ya se usó con otra solicitud. Genera una nueva.';
+export const MENSAJE_ESTADO_INVALIDO = 'Revisa el motivo, la versión y la clave de la solicitud.';
+
+export interface SolicitudCambioEstado {
+  motivo: string;
+  versionEsperada: number;
+  claveIdempotencia: string;
+}
+
+export interface EstadoEmpresa {
+  id: number;
+  estadoOperativo: EstadoOperativo;
+  versionEstado: number;
+  repetido: boolean;
+}
 
 export interface DatosEmpresaNueva {
   nombre: string;
@@ -119,6 +141,68 @@ export class EmpresasPlataformaService {
         throw new BadRequestException(MENSAJE_EMPRESA_INVALIDA);
       case 'ocupada':
         throw new ConflictException(MENSAJE_EMPRESA_OCUPADA);
+      default:
+        throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
+    }
+  }
+
+  async cambiarEstado(
+    sesion: SesionPlataformaActual,
+    empresaId: number,
+    nuevo: EstadoOperativo,
+    solicitud: SolicitudCambioEstado,
+  ): Promise<EstadoEmpresa> {
+    const repositorio = this.repositorio;
+    if (nuevo === 'suspendida') {
+      const empresa = await disponible(function () {
+        return repositorio.buscar(empresaId);
+      });
+      if (!empresa) {
+        throw new NotFoundException(MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
+      }
+      if (empresa.interna) {
+        throw new ConflictException(MENSAJE_INTERNA_NO_SE_SUSPENDE);
+      }
+    }
+    const cambio = await disponible(function () {
+      return repositorio.cambiarEstado(hashDeIdentificadorSesion(sesion.identificador), empresaId, {
+        nuevo,
+        motivo: solicitud.motivo.normalize('NFC').trim(),
+        versionEsperada: solicitud.versionEsperada,
+        clave: solicitud.claveIdempotencia,
+      });
+    });
+    switch (cambio?.resultado) {
+      case 'cambiado':
+      case 'repetido':
+        return {
+          id: empresaId,
+          estadoOperativo: cambio.estado as EstadoOperativo,
+          versionEstado: cambio.version as number,
+          repetido: cambio.resultado === 'repetido',
+        };
+      case 'version':
+        throw new ConflictException({
+          statusCode: 409,
+          message: MENSAJE_VERSION_ESTADO,
+          error: 'Conflict',
+          estadoOperativo: cambio.estado,
+          versionEstado: cambio.version,
+        });
+      case 'transicion':
+        throw new ConflictException(
+          nuevo === 'suspendida'
+            ? MENSAJE_TRANSICION_ESTADO_SUSPENDER
+            : MENSAJE_TRANSICION_ESTADO_REACTIVAR,
+        );
+      case 'clave_en_uso':
+        throw new ConflictException(MENSAJE_CLAVE_ESTADO_EN_USO);
+      case 'interna':
+        throw new ConflictException(MENSAJE_INTERNA_NO_SE_SUSPENDE);
+      case 'invalido':
+        throw new BadRequestException(MENSAJE_ESTADO_INVALIDO);
+      case 'inexistente':
+        throw new NotFoundException(MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
       default:
         throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
     }

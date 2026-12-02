@@ -41,6 +41,12 @@ export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> 
     );
     await borrarConTriggerApagado(
       cliente,
+      'eventos_estado_empresa',
+      'eventos_estado_empresa_inmutables',
+      ids,
+    );
+    await borrarConTriggerApagado(
+      cliente,
       'invitaciones_dueno',
       'invitaciones_dueno_inmutables',
       ids,

@@ -11,6 +11,7 @@ export const TABLAS_SIN_ACCESO_APP = [
   'desafios_webauthn_operador',
   'cambios_subdominio_empresa',
   'invitaciones_dueno',
+  'eventos_estado_empresa',
 ];
 export const FUNCIONES_APP = [
   'contar_desarrolladores_activos()',
@@ -38,6 +39,7 @@ export const FUNCIONES_PLATAFORMA = [
   'cambiar_subdominio_empresa(text, integer, text)',
   'crear_empresa(text, text, text, text)',
   'emitir_invitacion_dueno(text, integer, text, text)',
+  'cambiar_estado_empresa(text, integer, text, text, integer, text)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

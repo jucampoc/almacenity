@@ -136,15 +136,17 @@ enum EstadoDevolucion {
 }
 
 model Empresa {
-  id            Int      @id @default(autoincrement())
-  nombre        String
-  identificador String   @unique
-  subdominio    String   @unique @default(dbgenerated())
-  interna       Boolean  @default(false)
-  activa        Boolean  @default(true)
-  whatsapp      String?
-  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  id              Int      @id @default(autoincrement())
+  nombre          String
+  identificador   String   @unique
+  subdominio      String   @unique @default(dbgenerated())
+  interna         Boolean  @default(false)
+  activa          Boolean  @default(true)
+  estadoOperativo String   @default("activa") @map("estado_operativo")
+  versionEstado   Int      @default(0) @map("version_estado")
+  whatsapp        String?
+  creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   clientes               Cliente[]
   categorias             Categoria[]
@@ -169,6 +171,7 @@ model Empresa {
   usuarios               Usuario[]
   cambiosSubdominio      CambioSubdominioEmpresa[]
   invitacionesDueno      InvitacionDueno[]
+  eventosEstado          EventoEstadoEmpresa[]
   historialPermisos      UsuarioPermisoHistorial[]
   suscripcionesPush      SuscripcionPush[]
   roles                  RolEmpresa[]
@@ -197,6 +200,7 @@ model OperadorPlataforma {
   passkeys             PasskeyOperador[]
   cambiosSubdominio    CambioSubdominioEmpresa[]
   invitacionesDueno    InvitacionDueno[]
+  eventosEstado        EventoEstadoEmpresa[]
 
   @@map("operadores_plataforma")
 }
@@ -1046,4 +1050,24 @@ model InvitacionDueno {
   @@index([empresaId, usuarioId])
   @@index([emitidaPor])
   @@map("invitaciones_dueno")
+}
+
+model EventoEstadoEmpresa {
+  id                Int      @id @default(autoincrement())
+  empresaId         Int      @map("empresa_id")
+  operadorId        Int      @map("operador_id")
+  accion            String
+  motivo            String
+  estadoAnterior    String   @map("estado_anterior")
+  estadoNuevo       String   @map("estado_nuevo")
+  version           Int
+  claveIdempotencia String   @unique @map("clave_idempotencia")
+  creadoEn          DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  empresa  Empresa            @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  operador OperadorPlataforma @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([empresaId, version])
+  @@index([operadorId])
+  @@map("eventos_estado_empresa")
 }

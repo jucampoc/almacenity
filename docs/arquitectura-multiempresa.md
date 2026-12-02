@@ -1681,7 +1681,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15e | Alta de empresas con función acotada, roles predeterminados e invitación del primer dueño. Implementada en código; deshabilitada en producción hasta integrar el canal de envío (D17) | 15d, D16, D17 |
 | 15f | Subdominio obligatorio en las rutas privadas. Implementada | 15d |
 | 15g | Retiro de la restricción de una sola empresa. Implementada en código; usar varias empresas en producción sigue pendiente de la fase 13 (web en cada subdominio y proxy) | 15e, 15f |
-| 15h | Estado operativo, suspensión y reactivación | 15d, D16, D20 |
+| 15h | Estado operativo, suspensión y reactivación. Implementada | 15d, D16, D20 |
 | 15i | Guard de suspensión en las rutas privadas | 15h, D18, D21 |
 | 15j | Rutas públicas de una empresa suspendida | 15h, D18, D20, D21 |
 | 15k | Web: aviso y modo de solo lectura (opcional) | 15i, 15j |
@@ -2532,6 +2532,15 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - La interna → rechazo en el servicio y en la base.
   - Los eventos no se modifican ni se borran.
   - Propiedades de las funciones, como en 15e.
+- **Implementación (15h).**
+  - **Migración** `20270105120000_estado_operativo_empresas`:
+    - `empresas.estado_operativo` (`activa` o `suspendida`, por omisión `activa`) y `empresas.version_estado` (entero desde 0), separados de `activa` (publicada, D20). `CHECK`: la interna no puede estar suspendida.
+    - Trigger `empresas_proteger_estado`: una empresa nace activa con versión 0; cambiar el estado exige subir la versión exactamente en uno, y la versión no cambia sin cambio de estado (también para el rol propietario).
+    - Tabla `eventos_estado_empresa` (empresa, operador, acción `suspendida` o `reactivada`, motivo de 1 a 500 caracteres sin espacios sobrantes, estados anterior y nuevo, versión resultante, clave de idempotencia única y fecha). Única por `(empresa_id, version)`. Inmutable por trigger (sin `UPDATE`, `DELETE` ni `TRUNCATE`) y sin privilegios para ningún rol (`TABLAS_SIN_ACCESO_APP`).
+    - `cambiar_estado_empresa(hash_sesion, empresa, nuevo, motivo, version_esperada, clave)` con los controles de D16 y `plataforma.empresas.suspender`. Valida los datos (`invalido`), bloquea la empresa (`inexistente`), resuelve la idempotencia (misma clave con la misma empresa, el mismo estado y el mismo motivo → `repetido` con el resultado del evento; si no, `clave_en_uso`), rechaza la interna (`interna`), una versión distinta (`version`, con el estado y la versión vigentes) y una transición que no cambia nada (`transicion`), y escribe el estado y el evento en la misma transacción (`cambiado`). Sin sesión válida, MFA o permiso no devuelve filas.
+  - **Rutas** (`plataforma.empresas.suspender`): `POST /api/plataforma/empresas/:id/suspender` y `POST /api/plataforma/empresas/:id/reactivar` con `{ motivo, versionEsperada, claveIdempotencia (UUID v4) }`. Responden 200 `{ id, estadoOperativo, versionEstado, repetido }`; 400 datos inválidos; 404 empresa inexistente; 409 interna (el servicio la rechaza antes de llamar a la función, y la función y la base también), versión vieja (con `estadoOperativo` y `versionEstado` vigentes), transición inválida o clave usada con otro cuerpo. `GET /api/plataforma/empresas` agrega `estadoOperativo` y `versionEstado`.
+  - **Decisiones de implementación** (reversibles): estado como texto con `CHECK` en vez de enum; la clave de idempotencia es global y el reintento compara empresa, estado pedido y motivo; la consulta de eventos por la plataforma no se expone todavía (la tabla no tiene `SELECT` para ningún rol).
+  - **Pruebas.** E2E `test/estado-empresas.e2e-spec.ts` (12): nacen activas y el listado muestra el estado; suspender y reactivar con eventos (quién, motivo, estados, versión, clave) sin cambiar `activa`; transiciones inválidas y versión vieja con el estado vigente; reintento idempotente sin otro evento y clave reutilizada con otro cuerpo, otra acción u otra empresa; tres suspensiones simultáneas con la misma versión (una 200, dos 409); la interna rechazada por el servicio, la función y la base; permiso, 404 y validación; la función con sesión inexistente o datos inválidos; el trigger de versión y las empresas que nacen suspendidas; eventos inmutables; la API y la plataforma sin escritura directa ni lectura de eventos; propiedades de la función. Unitarias del servicio. Actualizadas `privilegios-base` (25 funciones del rol de plataforma), `separacion-plataforma`, `permisos-plataforma`, `aislamiento-restricciones`, `migracion-operadores-plataforma`, el inventario de rutas y `borrar-empresa-de-prueba.ts`.
 
 **15i. Guard de suspensión en las rutas privadas.**
 - **Alcance.**

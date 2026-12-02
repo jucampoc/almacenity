@@ -17,6 +17,7 @@ import type {
   SesionPlataformaActual,
   SolicitudPlataforma,
 } from '../autenticacion/solicitud-plataforma';
+import { CambiarEstadoEmpresaDto } from './dto/cambiar-estado-empresa.dto';
 import { CambiarSubdominioDto } from './dto/cambiar-subdominio.dto';
 import { CrearEmpresaDto } from './dto/crear-empresa.dto';
 import { InvitarDuenoDto } from './dto/invitar-dueno.dto';
@@ -25,6 +26,7 @@ import {
   EmpresasPlataformaService,
   type CambioSubdominio,
   type EmpresaNueva,
+  type EstadoEmpresa,
   type InvitacionDuenoEmitida,
 } from './empresas-plataforma.service';
 
@@ -61,6 +63,38 @@ export class EmpresasPlataformaController {
       id,
       cuerpo.telefono,
       solicitud.ip ?? '',
+    );
+  }
+
+  @PermisoPlataforma('plataforma.empresas.suspender')
+  @Post(':id/suspender')
+  @HttpCode(200)
+  suspender(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() cuerpo: CambiarEstadoEmpresaDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<EstadoEmpresa> {
+    return this.empresas.cambiarEstado(
+      solicitud.sesionPlataforma as SesionPlataformaActual,
+      id,
+      'suspendida',
+      cuerpo,
+    );
+  }
+
+  @PermisoPlataforma('plataforma.empresas.suspender')
+  @Post(':id/reactivar')
+  @HttpCode(200)
+  reactivar(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() cuerpo: CambiarEstadoEmpresaDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<EstadoEmpresa> {
+    return this.empresas.cambiarEstado(
+      solicitud.sesionPlataforma as SesionPlataformaActual,
+      id,
+      'activa',
+      cuerpo,
     );
   }
 

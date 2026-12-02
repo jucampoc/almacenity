@@ -313,6 +313,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
             'desafios_webauthn_operador',
             'cambios_subdominio_empresa',
             'invitaciones_dueno',
+            'eventos_estado_empresa',
           ],
         ],
       );
@@ -330,7 +331,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                                  'codigos_recuperacion_operador_id_seq', 'passkeys_operador_id_seq',
                                  'desafios_webauthn_operador_id_seq',
                                  'cambios_subdominio_empresa_id_seq',
-                                 'invitaciones_dueno_id_seq')`,
+                                 'invitaciones_dueno_id_seq', 'eventos_estado_empresa_id_seq')`,
       );
       const secuenciaOperadores = await cliente.query<{
         secuencia: string;
@@ -347,7 +348,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                            'codigos_recuperacion_operador_id_seq', 'passkeys_operador_id_seq',
                            'desafios_webauthn_operador_id_seq',
                            'cambios_subdominio_empresa_id_seq',
-                           'invitaciones_dueno_id_seq']) AS s`,
+                           'invitaciones_dueno_id_seq', 'eventos_estado_empresa_id_seq']) AS s`,
       );
       const columnas = await cliente.query<{ total: number }>(
         `SELECT count(*)::int AS "total"
@@ -356,7 +357,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                               'factores_totp_operador'::regclass, 'codigos_recuperacion_operador'::regclass,
                               'passkeys_operador'::regclass, 'desafios_webauthn_operador'::regclass,
                               'cambios_subdominio_empresa'::regclass,
-                              'invitaciones_dueno'::regclass)
+                              'invitaciones_dueno'::regclass, 'eventos_estado_empresa'::regclass)
            AND t.attnum > 0
            AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
              OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
@@ -411,6 +412,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         'desafios_webauthn_operador',
         'cambios_subdominio_empresa',
         'invitaciones_dueno',
+        'eventos_estado_empresa',
       ].map(function (tabla) {
         return {
           tabla,
@@ -456,6 +458,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         actualizar: false,
       },
       { secuencia: 'invitaciones_dueno_id_seq', uso: false, leer: false, actualizar: false },
+      { secuencia: 'eventos_estado_empresa_id_seq', uso: false, leer: false, actualizar: false },
     ]);
     expect(privilegios.columnasTokens).toBe(0);
   });
@@ -647,6 +650,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         { tipo: 'base', objeto: baseActual, rol: rolPlataforma, privilegio: 'CONNECT' },
         { tipo: 'esquema', objeto: 'public', rol: rolPlataforma, privilegio: 'USAGE' },
         ...[
+          'cambiar_estado_empresa(text,integer,text,text,integer,text)',
           'cambiar_subdominio_empresa(text,integer,text)',
           'cerrar_sesion_operador(text)',
           'confirmar_totp_operador(text,text,bigint,text[])',
@@ -857,7 +861,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(24);
+      ).toHaveLength(25);
     });
   });
 
@@ -1602,7 +1606,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(24);
+      ).toHaveLength(25);
     });
   });
 });

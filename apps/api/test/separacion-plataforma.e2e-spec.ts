@@ -38,6 +38,7 @@ const TABLAS_PLATAFORMA = [
   'desafios_webauthn_operador',
   'cambios_subdominio_empresa',
   'invitaciones_dueno',
+  'eventos_estado_empresa',
 ];
 const LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
 const RUTAS_PLATAFORMA = [
@@ -47,6 +48,8 @@ const RUTAS_PLATAFORMA = [
   'PATCH /api/plataforma/empresas/:id/subdominio',
   'POST /api/plataforma/empresas',
   'POST /api/plataforma/empresas/:id/invitaciones',
+  'POST /api/plataforma/empresas/:id/reactivar',
+  'POST /api/plataforma/empresas/:id/suspender',
   'POST /api/plataforma/mfa/codigos-recuperacion',
   'POST /api/plataforma/mfa/passkeys/opciones-registro',
   'POST /api/plataforma/mfa/passkeys/opciones-verificacion',
@@ -76,6 +79,9 @@ const CAMPOS_PERMITIDOS = new Set([
   'subdominio',
   'interna',
   'empresaId',
+  'estadoOperativo',
+  'versionEstado',
+  'repetido',
 ]);
 
 function urlDe(variable: string): string {
@@ -370,7 +376,9 @@ describe('Separación entre plataforma y empresas (e2e)', function () {
       const tablas = await tablasPublicas();
       expect(
         tablas.filter(function (tabla) {
-          return /operador|webauthn|cambios_subdominio|invitaciones_dueno/.test(tabla);
+          return /operador|webauthn|cambios_subdominio|invitaciones_dueno|eventos_estado_empresa/.test(
+            tabla,
+          );
         }),
       ).toEqual([...TABLAS_PLATAFORMA].sort());
     });
