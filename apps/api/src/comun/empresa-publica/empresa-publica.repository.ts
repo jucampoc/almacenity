@@ -11,10 +11,10 @@ export interface EmpresaPublica {
 export class EmpresaPublicaRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  buscarPorIdentificador(identificador: string): Promise<EmpresaPublica | null> {
+  buscarPorSubdominio(subdominio: string): Promise<EmpresaPublica | null> {
     return this.prisma.fueraDeEmpresa('resolucion-de-empresa', function (cliente) {
       return cliente.empresa.findUnique({
-        where: { identificador },
+        where: { subdominio },
         select: { id: true, activa: true, whatsapp: true },
       });
     });

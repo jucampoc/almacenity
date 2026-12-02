@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { EmpresaPublica, EmpresaPublicaRepository } from './empresa-publica.repository';
 import {
   EmpresaPublicaService,
-  identificadorDelHost,
+  subdominioDelHost,
   MENSAJE_EMPRESA_INEXISTENTE,
   MENSAJE_EMPRESA_LOCAL_EN_PRODUCCION,
   SIN_SUBDOMINIO,
@@ -16,37 +16,37 @@ const EMPRESAS: Record<string, EmpresaPublica> = {
   cerrada: { id: 3, activa: false, whatsapp: null },
 };
 
-describe('identificadorDelHost', function () {
+describe('subdominioDelHost', function () {
   it.each([
     ['bodega.almacenity.co', 'bodega'],
     ['Bodega.Almacenity.CO', 'bodega'],
     ['bodega.almacenity.co.', 'bodega'],
   ])('%s es el subdominio %s', function (host, esperado) {
-    expect(identificadorDelHost(host, DOMINIO)).toBe(esperado);
+    expect(subdominioDelHost(host, DOMINIO)).toBe(esperado);
   });
 
   it.each(['almacenity.co', 'a.b.almacenity.co', '.almacenity.co'])(
     '%s está bajo el dominio pero no es un subdominio de empresa',
     function (host) {
-      expect(identificadorDelHost(host, DOMINIO)).toBeNull();
+      expect(subdominioDelHost(host, DOMINIO)).toBeNull();
     },
   );
 
   it.each(['localhost', '192.168.1.20', 'bodega.otro.co', 'almacenity.co.otro.co', undefined])(
     '%s no está bajo el dominio público',
     function (host) {
-      expect(identificadorDelHost(host, DOMINIO)).toBe(SIN_SUBDOMINIO);
+      expect(subdominioDelHost(host, DOMINIO)).toBe(SIN_SUBDOMINIO);
     },
   );
 
   it('sin dominio configurado ningún host tiene subdominio', function () {
-    expect(identificadorDelHost('bodega.almacenity.co', '')).toBe(SIN_SUBDOMINIO);
+    expect(subdominioDelHost('bodega.almacenity.co', '')).toBe(SIN_SUBDOMINIO);
   });
 });
 
 describe('EmpresaPublicaService', function () {
   const repositorio = {
-    buscarPorIdentificador: jest.fn(function (identificador: string) {
+    buscarPorSubdominio: jest.fn(function (identificador: string) {
       return Promise.resolve(EMPRESAS[identificador] ?? null);
     }),
   };
@@ -59,7 +59,7 @@ describe('EmpresaPublicaService', function () {
   }
 
   beforeEach(function () {
-    repositorio.buscarPorIdentificador.mockClear();
+    repositorio.buscarPorSubdominio.mockClear();
   });
 
   it('resuelve la empresa activa del subdominio', async function () {
@@ -113,6 +113,6 @@ describe('EmpresaPublicaService', function () {
     await expect(servicio.empresaDelHostPrivado('desconocida.almacenity.co')).resolves.toBeNull();
     await expect(servicio.empresaDelHostPrivado('almacenity.co')).resolves.toBeNull();
     await expect(servicio.empresaDelHostPrivado('localhost')).resolves.toBe(SIN_SUBDOMINIO);
-    expect(repositorio.buscarPorIdentificador).not.toHaveBeenCalledWith('bodega');
+    expect(repositorio.buscarPorSubdominio).not.toHaveBeenCalledWith('bodega');
   });
 });

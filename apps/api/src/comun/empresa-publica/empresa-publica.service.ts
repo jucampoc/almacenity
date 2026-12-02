@@ -8,16 +8,13 @@ export const MENSAJE_EMPRESA_LOCAL_EN_PRODUCCION =
 
 export const SIN_SUBDOMINIO: unique symbol = Symbol('sin-subdominio');
 
-export type IdentificadorDelHost = string | null | typeof SIN_SUBDOMINIO;
+export type SubdominioDelHost = string | null | typeof SIN_SUBDOMINIO;
 
 function normalizar(valor: string | undefined): string {
   return (valor ?? '').trim().toLowerCase().replace(/\.$/, '');
 }
 
-export function identificadorDelHost(
-  host: string | undefined,
-  dominio: string,
-): IdentificadorDelHost {
+export function subdominioDelHost(host: string | undefined, dominio: string): SubdominioDelHost {
   const nombre = normalizar(host);
   if (!dominio || (nombre !== dominio && !nombre.endsWith(`.${dominio}`))) {
     return SIN_SUBDOMINIO;
@@ -43,9 +40,9 @@ export class EmpresaPublicaService {
   }
 
   async exigirPublica(host: string | undefined): Promise<EmpresaPublica> {
-    const identificador = identificadorDelHost(host, this.dominio);
-    const buscado = identificador === SIN_SUBDOMINIO ? this.empresaLocal : identificador;
-    const empresa = buscado ? await this.repositorio.buscarPorIdentificador(buscado) : null;
+    const subdominio = subdominioDelHost(host, this.dominio);
+    const buscado = subdominio === SIN_SUBDOMINIO ? this.empresaLocal : subdominio;
+    const empresa = buscado ? await this.repositorio.buscarPorSubdominio(buscado) : null;
     if (!empresa || !empresa.activa) {
       throw new NotFoundException(MENSAJE_EMPRESA_INEXISTENTE);
     }
@@ -55,13 +52,11 @@ export class EmpresaPublicaService {
   async empresaDelHostPrivado(
     host: string | undefined,
   ): Promise<number | null | typeof SIN_SUBDOMINIO> {
-    const identificador = identificadorDelHost(host, this.dominio);
-    if (identificador === SIN_SUBDOMINIO) {
+    const subdominio = subdominioDelHost(host, this.dominio);
+    if (subdominio === SIN_SUBDOMINIO) {
       return SIN_SUBDOMINIO;
     }
-    const empresa = identificador
-      ? await this.repositorio.buscarPorIdentificador(identificador)
-      : null;
+    const empresa = subdominio ? await this.repositorio.buscarPorSubdominio(subdominio) : null;
     return empresa ? empresa.id : null;
   }
 }

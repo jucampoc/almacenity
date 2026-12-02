@@ -1,0 +1,54 @@
+import type pg from 'pg';
+import { poolPropietario } from './propietario';
+
+const SENTENCIAS_ADICIONALES: string[] = [];
+
+export function registrarLimpiezaDeEmpresa(sentencia: string): void {
+  if (!SENTENCIAS_ADICIONALES.includes(sentencia)) {
+    SENTENCIAS_ADICIONALES.push(sentencia);
+  }
+}
+
+async function borrarConTriggerApagado(
+  cliente: pg.PoolClient,
+  tabla: string,
+  trigger: string,
+  empresas: number[],
+): Promise<void> {
+  await cliente.query(`ALTER TABLE "${tabla}" DISABLE TRIGGER "${trigger}"`);
+  await cliente.query(`DELETE FROM "${tabla}" WHERE empresa_id = ANY($1::int[])`, [empresas]);
+  await cliente.query(`ALTER TABLE "${tabla}" ENABLE TRIGGER "${trigger}"`);
+}
+
+export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> {
+  const ids = empresas.filter(function (id) {
+    return id !== 1;
+  });
+  if (ids.length === 0) {
+    return;
+  }
+  const cliente = await poolPropietario().connect();
+  try {
+    await cliente.query('BEGIN');
+    for (const sentencia of SENTENCIAS_ADICIONALES) {
+      await cliente.query(sentencia, [ids]);
+    }
+    await borrarConTriggerApagado(
+      cliente,
+      'cambios_subdominio_empresa',
+      'cambios_subdominio_empresa_inmutables',
+      ids,
+    );
+    await borrarConTriggerApagado(cliente, 'roles_historial', 'roles_historial_inmutable', ids);
+    await cliente.query('DELETE FROM rol_permisos WHERE empresa_id = ANY($1::int[])', [ids]);
+    await cliente.query('DELETE FROM usuarios WHERE empresa_id = ANY($1::int[])', [ids]);
+    await cliente.query('DELETE FROM roles WHERE empresa_id = ANY($1::int[])', [ids]);
+    await cliente.query('DELETE FROM empresas WHERE id = ANY($1::int[])', [ids]);
+    await cliente.query('COMMIT');
+  } catch (error) {
+    await cliente.query('ROLLBACK');
+    throw error;
+  } finally {
+    cliente.release();
+  }
+}

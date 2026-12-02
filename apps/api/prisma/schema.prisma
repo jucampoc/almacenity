@@ -139,6 +139,8 @@ model Empresa {
   id            Int      @id @default(autoincrement())
   nombre        String
   identificador String   @unique
+  subdominio    String   @unique @default(dbgenerated())
+  interna       Boolean  @default(false)
   activa        Boolean  @default(true)
   whatsapp      String?
   ranuraUnica   Boolean? @unique @map("ranura_unica") @ignore
@@ -166,6 +168,7 @@ model Empresa {
   devoluciones           Devolucion[]
   devolucionFotos        DevolucionFoto[]
   usuarios               Usuario[]
+  cambiosSubdominio      CambioSubdominioEmpresa[]
   historialPermisos      UsuarioPermisoHistorial[]
   suscripcionesPush      SuscripcionPush[]
   roles                  RolEmpresa[]
@@ -192,8 +195,25 @@ model OperadorPlataforma {
   factorTotp           FactorTotpOperador?
   codigosRecuperacion  CodigoRecuperacionOperador[]
   passkeys             PasskeyOperador[]
+  cambiosSubdominio    CambioSubdominioEmpresa[]
 
   @@map("operadores_plataforma")
+}
+
+model CambioSubdominioEmpresa {
+  id         Int      @id @default(autoincrement())
+  empresaId  Int      @map("empresa_id")
+  operadorId Int      @map("operador_id")
+  anterior   String
+  nuevo      String
+  creadoEn   DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  empresa  Empresa            @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  operador OperadorPlataforma @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([empresaId])
+  @@index([operadorId])
+  @@map("cambios_subdominio_empresa")
 }
 
 model VerificacionCorreoOperador {

@@ -9,6 +9,7 @@ export const TABLAS_SIN_ACCESO_APP = [
   'codigos_recuperacion_operador',
   'passkeys_operador',
   'desafios_webauthn_operador',
+  'cambios_subdominio_empresa',
 ];
 export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
 export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
@@ -30,6 +31,7 @@ export const FUNCIONES_PLATAFORMA = [
   'passkeys_operador_sesion(text)',
   'registrar_passkey_operador(text, text, text, text, bytea, bigint, text[], text[])',
   'verificar_passkey_operador(text, text, text, text, bigint)',
+  'cambiar_subdominio_empresa(text, integer, text)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

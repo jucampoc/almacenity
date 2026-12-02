@@ -898,7 +898,7 @@ La empresa se resuelve antes de cualquier consulta, a partir del subdominio de l
 - **Rutas públicas.** `EmpresaPublicaGuard` pone la empresa en la solicitud y los servicios la pasan a `enEmpresaPublica`.
   - Una empresa inexistente o inactiva responde 404 «La empresa no existe».
   - La configuración devuelve el `whatsapp` de la empresa. En la empresa 1, mientras esté vacío, sigue usando `WHATSAPP_BODEGA`.
-- **Desarrollo local.** Para un host fuera de `DOMINIO_PUBLICO` (localhost, IP de la red local o túnel), las rutas públicas usan la empresa de `EMPRESA_PUBLICA_LOCAL`.
+- **Desarrollo local.** Para un host fuera de `DOMINIO_PUBLICO` (localhost, IP de la red local o túnel), las rutas públicas usan la empresa cuyo subdominio es `EMPRESA_PUBLICA_LOCAL` (desde 15d; antes, su identificador, con el mismo valor).
   - Esa variable es explícita y la API no arranca si está definida con `NODE_ENV=production`.
   - Nunca aplica a las rutas privadas.
 - **Rutas privadas.** Si el host es un subdominio, `AutenticacionGuard` exige que su empresa sea la del token, y si no, responde 401. Un host fuera del dominio no se compara.
@@ -1677,7 +1677,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15a | Rol de base `almacenity_plataforma` con mínimo privilegio y conexión separada. Implementada (rol y privilegios; conexión) | 14, D16 |
 | 15b | Operadores y autenticación de plataforma (tareas 15b-1 a 15b-10) | 15a, D22 a D42 |
 | 15c | Permisos de plataforma. Implementada | 15b (con MFA, 15b-7) |
-| 15d | `subdominio` separado de `identificador` y marca de empresa interna | 15c, D8, D19, D21 |
+| 15d | `subdominio` separado de `identificador` y marca de empresa interna. Implementada | 15c, D8, D19, D21 |
 | 15e | Alta de empresas con función acotada, roles predeterminados e invitación del primer dueño | 15d, D16, D17 |
 | 15f | Subdominio obligatorio en las rutas privadas | 15d |
 | 15g | Retiro de la restricción de una sola empresa | 15e, 15f |
@@ -2419,6 +2419,19 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - El cambio de subdominio solo lo hace un operador y deja auditoría.
   - La marca interna está protegida frente al rol de plataforma y al de la API.
 - **Fuera de alcance.** «No facturable y fuera de los límites comerciales» se aplica en la fase 18. La demo es otra empresa (fase 17).
+
+- **Implementación (15d).**
+  - **Migración** `20270102120000_subdominio_empresas`:
+    - Primero comprueba que todo `identificador` sirva como subdominio (etiqueta DNS en minúsculas de 1 a 63 caracteres y no reservada); si no, se detiene con `check_violation` antes de cambiar nada.
+    - Agrega `subdominio` (copia de `identificador`, `NOT NULL`, único, `CHECK` de etiqueta DNS y de los reservados de D21: `www`, `api`, `admin`, `app`, `mail` y `status`) e `interna` (falsa por omisión, verdadera solo en la empresa 1, índice único parcial: a lo sumo una interna).
+    - Trigger `empresas_proteger_identidad`: `identificador` no cambia en ninguna empresa; `interna` no se quita, no se pone en otra empresa ni nace verdadera en una nueva. Sin subdominio explícito, una empresa nueva toma su identificador (decisión de implementación para que las altas existentes sigan funcionando; 15e siempre lo envía).
+    - Tabla `cambios_subdominio_empresa` (empresa, operador, anterior, nuevo, fecha), inmutable por trigger, sin privilegios para ningún rol (`TABLAS_SIN_ACCESO_APP`).
+    - Función interna `operador_con_permiso(hash_sesion, permiso)` (sin `SECURITY DEFINER`, solo del dueño): devuelve el operador de una sesión válida con MFA completo y el permiso, o `NULL`. La reutilizan las funciones de plataforma siguientes.
+    - Función `cambiar_subdominio_empresa(hash_sesion, empresa, nuevo)` con los controles de D16: comprueba en la base la sesión, el MFA y `plataforma.empresas.subdominio`; bloquea la empresa, valida el valor y escribe el cambio y su auditoría en la misma transacción. Devuelve `cambiado`, `sin_cambios` (sin auditoría), `invalido`, `ocupado` (también en carrera, por la unicidad), `inexistente` o `NULL`.
+  - **Resolución.** Las rutas públicas y la comparación del host privado buscan la empresa por `subdominio`; `EMPRESA_PUBLICA_LOCAL` también nombra un subdominio. Con los valores copiados, las URL existentes no cambian.
+  - **Ruta.** `PATCH /api/plataforma/empresas/:id/subdominio` `{ subdominio }` con `plataforma.empresas.subdominio`: normaliza (NFC, espacios, minúsculas) y responde `{ id, subdominio, cambiado }`, 400 inválido o reservado, 409 ocupado y 404 empresa inexistente. `GET /api/plataforma/empresas` agrega `subdominio` e `interna`.
+  - **Sin borrado.** Las empresas siguen sin borrarse desde la API ni desde la plataforma; no se agregó un trigger que impida borrarlas porque las pruebas e2e limpian sus empresas de prueba. Una fase que permita borrar empresas debe mantener reservado su identificador.
+  - **Pruebas.** E2E `test/subdominio-empresas.e2e-spec.ts`: estado tras la migración; repetición sobre la base con datos; la migración se detiene sin cambios con un identificador reservado; las URL existentes resuelven y un cambio mueve la empresa (rutas públicas y token privado) sin tocar `identificador`; solo un operador con el permiso y MFA cambia el subdominio, y queda auditado una vez; inválidos, reservados, ocupados, carrera de dos cambios y empresa inexistente; la función directa rechaza sesiones sin MFA, sin permiso o inexistentes; el propietario no cambia `identificador` ni la marca interna ni usa reservados o duplicados; una empresa nueva no nace interna; la auditoría es inmutable; la API, la plataforma y el aprovisionamiento no escriben `empresas` ni leen la auditoría; propiedades de las funciones. Se actualizaron `privilegios-base` (22 funciones), `separacion-plataforma`, `permisos-plataforma`, `aislamiento-restricciones`, `migracion-operadores-plataforma` y la unitaria de `empresa-publica`.
 
 **15e. Alta de empresas e invitación del primer dueño.**
 - **Alcance.**

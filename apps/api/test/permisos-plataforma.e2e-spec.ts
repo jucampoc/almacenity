@@ -130,7 +130,7 @@ describe('Permisos de plataforma (e2e)', function () {
     expect(empresas.length).toBeGreaterThan(0);
     for (const empresa of empresas) {
       expect(Object.keys(empresa).sort()).toEqual(
-        ['activa', 'creadoEn', 'id', 'identificador', 'nombre'].sort(),
+        ['activa', 'creadoEn', 'id', 'identificador', 'interna', 'nombre', 'subdominio'].sort(),
       );
     }
     const { rows } = await poolPropietario().query<{ id: number }>(
