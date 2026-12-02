@@ -1,10 +1,10 @@
 # Autenticación centralizada
 
-Estado: **diseño aprobado, sin implementar.** Nada de este documento existe todavía en el código, el esquema ni la configuración. Las decisiones aprobadas son D43 a D62 (sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md), donde está su texto completo, y sección 7.1 de este documento).
+Estado: **diseño aprobado, sin implementar.** Nada de este documento existe todavía en el código, el esquema ni la configuración. Las decisiones aprobadas son D43 a D63 (sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md), donde está su texto completo, y sección 7.1 de este documento).
 
 Cómo leer este documento:
 
-- **Aprobado:** solo D43 a D62 y lo que se deriva directamente de ellas.
+- **Aprobado:** solo D43 a D63 y lo que se deriva directamente de ellas.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
@@ -26,7 +26,7 @@ Con el diseño aprobado:
 | Cuenta | Una por empresa | Una cuenta global por persona, con nombre global | D44, D47, D61 |
 | Teléfono | Obligatorio, único por empresa, solo dígitos | Obligatorio, único global, en E.164 (+57 sugerido, otros países admitidos), verificado antes de usarse como identificador global | D44, D52, D60 |
 | Correo | Opcional, único por empresa; no sirve para iniciar sesión | Opcional, único global cuando existe; habilita inicio de sesión y recuperación solo después de verificarse | D45, D60 |
-| Google | No existe | Se vincula explícitamente a una cuenta existente; no concede membresías | D46, D62 |
+| Google | No existe | Se vincula explícitamente a una cuenta existente o crea una cuenta nueva que completa el onboarding; no concede membresías ni acceso a datos de una empresa | D46, D62, D63 |
 | Empresas de una persona | Una cuenta distinta en cada una | Una membresía por empresa, con su rol, estado y permisos, creada por invitación que la persona acepta | D47, D59 |
 | Selección de empresa | No existe: cada empresa es su URL | Directa con una membresía disponible; selector con varias | D48 |
 | Sesión del panel | JWT `{ sub, empresaId }` en `localStorage`, comparado con el subdominio | Sesión revocable en el servidor, en cookie `HttpOnly`, `Secure` y `SameSite`, ligada a la membresía y empresa activas | D49, D55 |
@@ -46,7 +46,7 @@ Aprobado: los tres niveles de datos (D56, D61). La forma de las tablas es recome
 
 | Nivel | Qué guarda | Quién lo cambia | Decisión |
 |---|---|---|---|
-| Cuenta (identidad) | Nombre global, teléfono y correo de acceso, contraseña, vínculos con Google y estado | Solo la persona, por flujos verificados | D56, D60, D61, D62 |
+| Cuenta (identidad) | Nombre global, teléfono y correo de acceso, contraseña, vínculos con Google y estado | Solo la persona, por flujos verificados | D56, D60, D61, D62, D63 |
 | Membresía | Empresa, clase, rol, permisos y estado | El dueño de esa empresa | D47, D56 |
 | Contacto del cliente | Nombre, teléfono y dirección de contacto en esa empresa | La empresa, de forma independiente en cada una | D61 |
 
@@ -68,7 +68,7 @@ Las tablas `identidades`, `identidad_proveedores`, de sesiones y de traspasos se
 
 ## 3. Flujos
 
-Lo que no está en D43 a D62 es recomendación.
+Lo que no está en D43 a D63 es recomendación.
 
 ### 3.1 Entrada
 
@@ -76,7 +76,7 @@ La página central está en `app.almacenity.com` (D54) y sirve el inicio de sesi
 
 - teléfono y contraseña (D44, D52);
 - correo y contraseña, solo con el correo verificado (D45, D60);
-- Google, solo si ya está vinculado a una cuenta (D46, D62).
+- Google, ya vinculado a una cuenta, o para crear una cuenta nueva que completa el onboarding (D46, D62, D63).
 
 Las credenciales incorrectas responden siempre el mismo error genérico, sin revelar si la cuenta existe, qué método tiene ni el estado de sus empresas (como D18). Límites en la sección 4.4.
 
@@ -103,13 +103,20 @@ Los permisos salen del rol de la membresía, como hoy. El contexto de RLS se fij
 
 ### 3.4 Google
 
-Aprobado (D46, D62): Google se vincula explícitamente a una cuenta existente, nunca por coincidir una dirección no verificada, y no concede membresías en ninguna empresa por sí solo. Crear cuentas nuevas con Google no está aprobado.
+Aprobado (D46, D62, D63):
+
+- Google se vincula explícitamente a una cuenta existente, nunca por coincidir una dirección no verificada.
+- También se puede crear una cuenta nueva de Almacenity con Google (D63). La cuenta nueva necesita un teléfono obligatorio y único global, que se verifica antes de usarse como identificador (D44, D52, D60), y debe completar el onboarding antes de acceder a cualquier membresía.
+- Google por sí solo no concede membresías ni acceso a datos de una empresa: las membresías llegan por invitación aceptada (D59).
+
+Historial: una versión anterior de este documento interpretaba D62 como si no se pudieran crear cuentas con Google; D63 la corrige.
 
 Recomendación:
 
 - OpenID Connect con flujo de código, PKCE, `state` y `nonce`; se valida la firma, el emisor, la audiencia y el vencimiento del token de identidad.
 - La cuenta de Google se identifica por su `sub`, nunca por su correo.
-- **Inicio de sesión:** si `(google, sub)` está vinculado, entra con esa cuenta y sigue el cálculo de membresías de la sección 3.2. Si no lo está, se responde sin crear ni vincular nada y se indica iniciar sesión con teléfono o correo para vincular.
+- **Inicio de sesión:** si `(google, sub)` está vinculado, entra con esa cuenta y sigue el cálculo de membresías de la sección 3.2. Si no lo está, se ofrece crear una cuenta nueva (D63) o iniciar sesión con teléfono o correo para vincular Google a una cuenta existente. Nunca se vincula ni se crea nada sin una acción explícita de la persona.
+- **Cuenta nueva con Google:** mientras no complete el onboarding, solo tiene una sesión de identidad limitada a completarlo (sección 3.2), sin selector de empresas ni aceptación de invitaciones. Los requisitos de onboarding están pendientes (sección 7.2, decisión 12).
 - **Vincular:** desde una sesión ya autenticada y con reautenticación reciente; un `sub` ya vinculado a otra cuenta se rechaza.
 - **Desvincular:** solo si la cuenta conserva otro método de acceso; revoca las demás sesiones (sección 4.3).
 
@@ -117,7 +124,8 @@ Recomendación:
 
 Aprobado (D59): el alta en una empresa se hace con una invitación que la persona acepta.
 
-- **Registro de clientes desde la tienda.** La compra o el registro iniciados en el subdominio llegan a la página central por el traspaso de D58 (sección 4.2). Recomendación: crear la cuenta en la página central y, para la membresía cliente de la empresa de origen, que la persona la acepte de forma explícita en ese flujo, como equivalente a la invitación de D59. Si el autoservicio del cliente cuenta como esa aceptación está pendiente (sección 7.2). La empresa de origen solo indica dónde crear la membresía; no autoriza nada.
+- **Registro como cliente desde una tienda.** Aprobado: la compra iniciada en el subdominio llega a la página central por el traspaso de D58, y la empresa de origen no autoriza nada por sí misma (D50). El resto del flujo (cuenta, onboarding y membresía cliente) está pendiente (sección 7.2, decisiones 6 y 12).
+- **Cuenta nueva con teléfono o con Google** (D63): antes de acceder a una membresía, completa el onboarding. Sus requisitos están pendientes, salvo la verificación del teléfono (D60).
 - **Alta de empleados.** El dueño emite una invitación a una membresía de su empresa; la persona la acepta con su cuenta existente o crea una nueva (D56, D59). El dueño nunca fija la contraseña. Recomendación: la respuesta al dueño es la misma exista o no la cuenta, para no revelar cuentas.
 - **Primer dueño de una empresa nueva** (D17, 15e): la invitación sigue igual, pero aceptarla crea la membresía Dueño en la cuenta del teléfono si ya existe, en vez de crear otra cuenta, sin cambiar sus credenciales.
 
@@ -171,7 +179,7 @@ Hoy es seguro porque cada cuenta pertenece a una sola empresa.
 **Recomendación:**
 
 1. El subdominio guarda el carrito como hoy y, al comprar, crea por la ruta pública un traspaso guardado en el servidor, con identificador aleatorio (solo su hash guardado) y ligado a la empresa del subdominio.
-2. La persona inicia sesión o crea su cuenta en la página central y entra con su membresía cliente de esa empresa, o la acepta (sección 3.5).
+2. La persona inicia sesión en la página central y entra con su membresía cliente de esa empresa. Si aún no tiene cuenta o membresía allí, el flujo de registro como cliente está pendiente (sección 7.2, decisiones 6 y 12).
 3. La confirmación y la creación del pedido ocurren en la página central. La empresa del traspaso solo selecciona la membresía y nunca autoriza por sí misma.
 4. El servidor revalida precios y stock como hoy (`precioEsperado`, errores 409 por línea) y conserva la idempotencia.
 5. La vuelta al subdominio solo admite hosts de `empresas.subdominio` activos, nunca una URL libre.
@@ -300,7 +308,8 @@ Hoy es seguro porque cada cuenta pertenece a una sola empresa.
 | Fusión indebida de cuentas heredadas | Sin fusión automática; migración detenida con casos sin resolver | Aprobado (D53) |
 | Teléfono o correo ajeno | Verificación antes de usarlos como identificador, para iniciar sesión o para recuperar | Aprobado (D60) |
 | Contacto de cliente enlazado a otra persona | Contacto por empresa; sin enlace por un teléfono no verificado | Aprobado (D61) |
-| Robo de cuenta por Google | Vínculo explícito por `sub`; sin membresías por sí solo | Aprobado (D46, D62) |
+| Robo de cuenta por Google | Vínculo explícito por `sub`; sin membresías ni acceso a datos de empresa por sí solo | Aprobado (D46, D62, D63) |
+| Cuenta nueva con Google sin teléfono verificado | Onboarding obligatorio antes de cualquier membresía; teléfono verificado antes de usarse como identificador | Aprobado (D60, D63); requisitos de onboarding pendientes |
 | Membresía desactivada o empresa suspendida con sesión abierta | Validación por solicitud, como hoy | Hecho comprobado |
 | Enumeración de cuentas | Error genérico en el inicio de sesión; misma respuesta al invitar exista o no la cuenta | Recomendación |
 | Lectura de cuentas sin contexto de empresa | Funciones `SECURITY DEFINER` acotadas | Recomendación |
@@ -332,7 +341,7 @@ Aprobado: no hay fusión automática y la migración se detiene ante casos sin r
 | 28c | API: entrada central, límites (D57), membresías disponibles, sesión de identidad, selección, sesión revocable en cookie (D55), verificación de teléfono y correo (D60) y retiro de la gestión de credenciales por el dueño (D56); los tokens anteriores dejan de servir y la web vuelve a pedir el inicio de sesión |
 | 28d | Web en `app.almacenity.com`: página central, selector y cambio de empresa, enlaces de las páginas públicas hacia la entrada central y traspaso del carrito con compra en la página central (D54, D58) |
 | 28e | Invitaciones para cualquier membresía (D59), invitación del primer dueño sobre una cuenta existente y contacto de cliente independiente (D61) |
-| 28f | Google: vínculo explícito, inicio de sesión con cuenta vinculada y desvínculo (D62) |
+| 28f | Google: vínculo explícito, inicio de sesión con cuenta vinculada, creación de cuenta nueva con onboarding y desvínculo (D62, D63) |
 | 28g | Contracción: retirar teléfono, correo y contraseña de `usuarios`, los índices por empresa de la fase 6b, la resolución por subdominio del inicio de sesión y del registro, la regla de 15f y el JWT anterior |
 
 No se sabe si la base real tiene duplicados: no se consultó. La base `_e2e` los tiene a propósito (fase 6b).
@@ -341,7 +350,7 @@ No se sabe si la base real tiene duplicados: no se consultó. La base `_e2e` los
 
 ### 7.1 Aprobadas
 
-D43 a D51 (sección 1) y las once siguientes, confirmadas por el dueño del producto. El texto de referencia está en la sección 14 de `arquitectura-multiempresa.md`.
+D43 a D51 (sección 1) y las doce siguientes, confirmadas por el dueño del producto. D63 aclara D62: la versión anterior de este documento interpretaba D62 como si no se pudieran crear cuentas con Google, y esa interpretación queda corregida. El texto de referencia está en la sección 14 de `arquitectura-multiempresa.md`.
 
 | ID | Decisión |
 |---|---|
@@ -355,23 +364,38 @@ D43 a D51 (sección 1) y las once siguientes, confirmadas por el dueño del prod
 | D59 | El alta en una empresa se hace mediante una invitación que la persona acepta |
 | D60 | El teléfono se verifica antes de usarse como identificador global; el correo se verifica antes de habilitar el inicio de sesión o la recuperación con él |
 | D61 | Nombre global de la cuenta; datos de contacto del cliente independientes por empresa; no se enlazan clientes solo por coincidencia de un teléfono no verificado |
-| D62 | Google se vincula explícitamente a una cuenta existente y no concede membresías empresariales por sí solo |
+| D62 | Google se vincula explícitamente a una cuenta existente y no concede membresías empresariales por sí solo. Aclarada por D63 |
+| D63 | Se puede crear una cuenta nueva de Almacenity con Google, además de vincular Google a una cuenta existente. La cuenta nueva necesita un teléfono obligatorio, único global y verificado antes de usarlo como identificador (D44, D52, D60), y debe completar los requisitos de onboarding antes de acceder a cualquier membresía. Google por sí solo no concede membresías ni acceso a datos de una empresa |
 
 ### 7.2 Pendientes de decisión
 
-Necesitan respuesta del dueño del producto antes del paso indicado. Ninguna cambia D43 a D62.
+Necesitan respuesta del dueño del producto antes del paso indicado. Ninguna cambia D43 a D63.
 
 1. **Cuentas heredadas sin teléfono verificado** (D60): si pueden seguir iniciando sesión con teléfono y contraseña hasta verificarlo, con un plazo, o si deben verificar en el primer inicio de sesión. Bloquea 28b y 28c.
 2. **Revisión de duplicados** (D53): quién revisa cada caso y con qué prueba de titularidad; cómo se convierten a E.164 los teléfonos heredados de otros países. Bloquea 28b si aparecen casos.
 3. **Acceso de empleados sin canal propio** (D56): cómo recupera el acceso un empleado sin correo verificado ni teléfono propio, si el dueño ya no restablece contraseñas. Bloquea 28c.
 4. **Datos de la cuenta que ve el dueño**: teléfono o correo de acceso de sus empleados, o solo el nombre y los datos de la empresa. Bloquea 28c.
 5. **Valor de `SameSite`** (`Strict` o `Lax`), límite de sesiones simultáneas y metadatos del dispositivo (D55). Bloquea 28c.
-6. **Membresía cliente por autoservicio** (D59): si aceptar la membresía al registrarse o comprar desde la tienda cuenta como la invitación aceptada, o si el cliente necesita una invitación de la empresa. Bloquea 28d y 28e.
+6. **Registro como cliente desde una tienda** (D58, D59): todo el flujo está sin definir. Falta decidir:
+   - cómo se crea la membresía cliente de la empresa de origen después del traspaso;
+   - si aceptarla al registrarse o al comprar cuenta como la invitación aceptada de D59, o si el cliente necesita una invitación de la empresa;
+   - en qué orden van el registro, el onboarding (decisión 12) y la confirmación del pedido.
+
+   Bloquea 28d y 28e.
 7. **Detalles del traspaso** (D58): si la persona vuelve al subdominio después de comprar, y si la sesión cambia automáticamente a la membresía cliente cuando tenía abierta otra empresa. Antes de 28d.
 8. **Una empresa activa por navegador o por pestaña.** Antes de 28d.
 9. **Recuperación de contraseña:** por teléfono verificado, por correo verificado o por ambos (D60). Antes de 28c.
 10. **Algoritmo de contraseñas:** conservar bcrypt o pasar a Argon2id como los operadores (D27), con rehash al iniciar sesión.
 11. **Dominio raíz** `almacenity.com`: si sirve una página de presentación, y si los subdominios públicos de las empresas cuelgan de él.
+12. **Requisitos de onboarding** (D63): qué debe completar una cuenta nueva, también la creada con Google, antes de acceder a una membresía. Hoy solo está aprobado verificar el teléfono (D60). Falta decidir:
+    - si se exige contraseña o basta Google como único método;
+    - si el nombre de Google se toma como nombre global (D61) o se confirma;
+    - si el correo informado por Google cuenta como correo verificado de la cuenta (D60);
+    - si hay aceptación de términos y autorización de tratamiento de datos personales (Ley 1581);
+    - qué puede hacer la cuenta mientras no completa el onboarding;
+    - qué se responde, sin revelar cuentas, cuando el teléfono ingresado ya pertenece a otra cuenta.
+
+    Bloquea 28c y 28f.
 
 ### 7.3 Pendientes operativos
 
