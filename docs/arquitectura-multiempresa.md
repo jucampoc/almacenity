@@ -1189,7 +1189,7 @@ Separar roles limita lo que puede hacer el código de la API (no puede alterar e
   Mientras no se haga, `DATABASE_URL` puede seguir apuntando al superusuario y todo funciona como antes.
 - **Límites.**
   - `CREATEDB` del rol de migraciones solo hace falta en desarrollo.
-  - El rol `almacenity_plataforma` llegará con la fase 15 (subfase 15a, sección 10.1).
+  - El rol `almacenity_plataforma` y su conexión separada llegaron con la subfase 15a (sección 10.1).
   - Mientras RLS no esté activo (fase 11), el rol de la api sigue viendo todas las filas: el aislamiento depende de las consultas de las fases 9.
 - **Resultados:** Prisma validate, build, lint, formato y tipos sin errores; unitarias de la api, 78 suites y 1116 pruebas en verde; e2e en modo estricto con el rol de la api, 82 suites y 1889 pruebas en verde; simulación del paso de desarrollo completa.
 
@@ -1602,7 +1602,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 
 | Subfase | Alcance | Depende de |
 |---|---|---|
-| 15a | Rol de base `almacenity_plataforma` con mínimo privilegio. Primera parte (rol y privilegios) implementada; pendiente la conexión separada | 14, D16 |
+| 15a | Rol de base `almacenity_plataforma` con mínimo privilegio y conexión separada. Implementada (rol y privilegios; conexión) | 14, D16 |
 | 15b | Operadores y autenticación de plataforma | 15a |
 | 15c | Permisos de plataforma | 15b |
 | 15d | `subdominio` separado de `identificador` y marca de empresa interna | 15c, D8, D19, D21 |
@@ -1627,7 +1627,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 - **Pruebas.**
   - `privilegios-base`: atributos exactos del rol; que no es dueño de nada; que no lee ni escribe tablas de empresa aunque fije `app.empresa_id`; que no inserta ni actualiza `empresas` directamente.
   - Que el rol de la API no ejecuta funciones de plataforma y que el de plataforma no ejecuta `contar_desarrolladores_activos()`.
-- **Primera parte (implementada): el rol y sus privilegios.** La subfase sigue pendiente hasta implementar la conexión separada.
+- **Primera parte (implementada): el rol y sus privilegios.**
   - **Rol.** `scripts/roles-base.mjs` crea o actualiza el rol con `LOGIN NOSUPERUSER NOCREATEROLE NOBYPASSRLS NOREPLICATION NOCREATEDB NOINHERIT` y le retira cualquier membresía en otros roles.
   - **Privilegios.** `ajustarPrivilegiosPlataforma` primero revoca todo: base, esquema, tablas, secuencias y rutinas. Después concede `CONNECT` en la base, `USAGE` en `public` y `SELECT` sobre `empresas` si la tabla existe. `prepararBase` la llama, así que `npm run db:roles` la repite después de cada `db:deploy`. No cambia los privilegios de `almacenity_app` ni de `almacenity_migraciones`.
   - **Credenciales.** `npm run db:roles` crea el rol solo si `DATABASE_URL_PLATAFORMA` está definida; si no, lo avisa y deja los otros dos roles como antes. La URL tiene que apuntar a la misma base, con un usuario distinto y contraseña.
@@ -1641,6 +1641,27 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
     - que lee `empresas`, pero no inserta, actualiza, borra ni vacía empresas, no lee `_prisma_migrations`, no crea tablas permanentes ni temporales y no adopta los otros roles;
     - que no lee usuarios, historial, suscripciones, roles ni tablas de negocio, ni sin contexto ni con `app.empresa_id`;
     - que volver a ejecutar `prepararBase` dos veces deja idénticos los privilegios y las membresías de los tres roles (`test/reaplicar-privilegios.mjs`, con el rol propietario).
+- **Segunda parte (implementada): la conexión separada.** Con ella la subfase 15a está completa; la fase 15 sigue en curso.
+  - **Servicio.** `ConexionPlataformaService` (`apps/api/src/plataforma/conexion/`) lo exporta `ConexionPlataformaModule`, preparado para que la fase 15b lo importe. Todavía no lo importa ningún módulo de la API ni hay rutas de plataforma, así que `npm run dev:api` no necesita `DATABASE_URL_PLATAFORMA`.
+  - **Conexión.** El servicio crea su propio `pg.Pool` y su propio cliente de Prisma, con `@prisma/adapter-pg`. No reutiliza `PrismaService`, `DATABASE_URL` ni `DATABASE_URL_MIGRACIONES`.
+    - El pool y el cliente se crean en el primer uso de `ejecutar(operacion)`, no al construir el servicio, y se reutilizan después.
+    - Sin la variable, falla con «La conexión de plataforma necesita DATABASE_URL_PLATAFORMA y no usa ninguna otra URL de base de datos», sin crear ningún pool.
+    - Una URL inválida falla con un mensaje fijo que no incluye la URL. El servicio no registra la URL en logs.
+  - **Cierre.** Al destruir el módulo, desconecta el cliente y termina el pool, aunque falle la desconexión. Después rechaza nuevos usos.
+  - **Privilegios.** El servicio no agrega consultas ni filtros: lo que puede hacer lo decide la base con los privilegios del rol (solo `SELECT` sobre `empresas`).
+  - **Pruebas.**
+    - `conexion-plataforma.service.spec.ts` (unitaria):
+      - no abre conexiones al construirse ni al destruirse sin uso;
+      - sin la variable falla aunque existan `DATABASE_URL` y `DATABASE_URL_MIGRACIONES`, sin crear el pool;
+      - con una URL inválida falla sin exponerla;
+      - crea un solo pool con la URL de plataforma;
+      - al destruirse llama a `$disconnect` y a `end`, y cierra el pool aunque falle la desconexión.
+    - `conexion-plataforma.e2e-spec.ts`, con `almacenity_plataforma_e2e`:
+      - se conecta con el rol de plataforma, distinto del de la API y del de migraciones;
+      - lee `empresas`;
+      - no lee usuarios, roles, clientes, productos, pedidos ni facturas, tampoco con `app.empresa_id` fijado;
+      - no crea, actualiza ni borra empresas;
+      - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
 **15b. Operadores y autenticación de plataforma.**
 - **Alcance.**
