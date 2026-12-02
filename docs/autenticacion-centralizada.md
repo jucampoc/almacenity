@@ -1,12 +1,12 @@
 # Autenticación centralizada
 
-Estado: **diseño aprobado, sin implementar.** Nada de este documento existe todavía en el código, el esquema ni la configuración. Las decisiones aprobadas son D43 a D51 (sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md), donde está su texto completo).
+Estado: **diseño aprobado, sin implementar.** Nada de este documento existe todavía en el código, el esquema ni la configuración. Las decisiones aprobadas son D43 a D62 (sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md), donde está su texto completo, y sección 7.1 de este documento).
 
 Cómo leer este documento:
 
-- **Aprobado:** solo D43 a D51 y lo que se deriva directamente de ellas.
-- **Recomendación:** propuesta técnica sin aprobar (modelo, flujos, controles y orden de migración). Puede cambiar.
-- **Pendiente:** decisión que necesita respuesta del dueño del producto antes del paso indicado (sección 7).
+- **Aprobado:** solo D43 a D62 y lo que se deriva directamente de ellas.
+- **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
+- **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
 ## 1. Qué cambia
@@ -22,53 +22,63 @@ Con el diseño aprobado:
 
 | Aspecto | Antes (histórico) | Ahora (aprobado, sin implementar) | Decisión |
 |---|---|---|---|
-| Página de entrada | El subdominio de cada empresa | Una página central común, sin subdominio de empresa | D43 |
-| Cuenta | Una por empresa | Una cuenta global por persona | D44, D47 |
-| Teléfono | Obligatorio, único por empresa | Obligatorio, único global entre las cuentas | D44 |
-| Correo | Opcional, único por empresa; no sirve para iniciar sesión | Opcional, único global cuando existe; sirve para iniciar sesión con contraseña | D45 |
-| Google | No existe | Continuar con Google y vincularlo a la misma cuenta, sin vincular por una dirección no verificada | D46 |
-| Empresas de una persona | Una cuenta distinta en cada una | Una membresía por empresa, con su rol, estado y permisos | D47 |
+| Página de entrada | El subdominio de cada empresa | Una página central común en `app.almacenity.com`, sin subdominio de empresa | D43, D54 |
+| Cuenta | Una por empresa | Una cuenta global por persona, con nombre global | D44, D47, D61 |
+| Teléfono | Obligatorio, único por empresa, solo dígitos | Obligatorio, único global, en E.164 (+57 sugerido, otros países admitidos), verificado antes de usarse como identificador global | D44, D52, D60 |
+| Correo | Opcional, único por empresa; no sirve para iniciar sesión | Opcional, único global cuando existe; habilita inicio de sesión y recuperación solo después de verificarse | D45, D60 |
+| Google | No existe | Se vincula explícitamente a una cuenta existente; no concede membresías | D46, D62 |
+| Empresas de una persona | Una cuenta distinta en cada una | Una membresía por empresa, con su rol, estado y permisos, creada por invitación que la persona acepta | D47, D59 |
 | Selección de empresa | No existe: cada empresa es su URL | Directa con una membresía disponible; selector con varias | D48 |
-| Sesión del panel | `{ sub, empresaId }`, comparada con el subdominio | Asociada a la membresía y empresa activas, validadas por el servidor en cada solicitud | D49 |
+| Sesión del panel | JWT `{ sub, empresaId }` en `localStorage`, comparado con el subdominio | Sesión revocable en el servidor, en cookie `HttpOnly`, `Secure` y `SameSite`, ligada a la membresía y empresa activas | D49, D55 |
+| Dueño de empresa | Crea usuarios con contraseña, cambia su correo y restablece su contraseña | Administra membresías, roles y permisos; no credenciales globales | D56 |
+| Límites de intentos | En memoria, por `IP|teléfono` | Por identificador normalizado, por cuenta y por IP, en almacenamiento compartido | D57 |
+| Compra desde el catálogo | En el mismo origen, con el token del panel | Traspaso temporal de un solo uso al dominio central, sin compartir tokens de sesión | D58 |
+| Contacto del cliente | Se copia y se actualiza desde el usuario; enlace por teléfono | Independiente por empresa; sin enlazar clientes por un teléfono no verificado | D61 |
+| Cuentas duplicadas heredadas | No aplica (unicidad por empresa) | Sin fusión automática; revisión de cada caso; la migración se detiene si queda alguno | D53 |
 | Subdominio | Resuelve la empresa del inicio de sesión, del registro y de las rutas privadas | Solo páginas públicas (catálogo o tienda, bienvenida o información); nunca autentica ni autoriza el panel | D50 |
 | Operadores de plataforma | Autenticación propia en el origen reservado | Sin cambios: siguen separados de las cuentas empresariales | D51 |
 
 Quedan reemplazadas D1 y D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas. D1a sigue vigente: `usuarios` sigue siendo la persona dentro de una empresa, ahora como membresía (sección 2). Es la opción 2 de la sección 5.2 de `arquitectura-multiempresa.md`, con la entrada común, el correo como credencial y Google.
 
-## 2. Modelo (recomendación)
+## 2. Modelo
 
-Tres niveles de datos que no se mezclan (sección 4.6):
+Aprobado: los tres niveles de datos (D56, D61). La forma de las tablas es recomendación.
 
-| Nivel | Dónde | Qué guarda | Quién lo cambia |
+| Nivel | Qué guarda | Quién lo cambia | Decisión |
 |---|---|---|---|
-| Identidad (credenciales) | `identidades`, `identidad_proveedores` | Teléfono y correo de acceso, contraseña, vínculos con Google, estado y versión de credencial | Solo la persona, por flujos verificados (sección 4.1) |
-| Membresía | `usuarios` | Empresa, nombre visible en la empresa, clase, rol y estado | El dueño de esa empresa |
-| Contacto del cliente | `clientes` | Nombre, teléfono y dirección de contacto en esa empresa | La empresa (y el cliente desde su perfil en esa empresa) |
+| Cuenta (identidad) | Nombre global, teléfono y correo de acceso, contraseña, vínculos con Google y estado | Solo la persona, por flujos verificados | D56, D60, D61, D62 |
+| Membresía | Empresa, clase, rol, permisos y estado | El dueño de esa empresa | D47, D56 |
+| Contacto del cliente | Nombre, teléfono y dirección de contacto en esa empresa | La empresa, de forma independiente en cada una | D61 |
+
+Recomendación de tablas:
 
 - **`identidades`** (la cuenta de Almacenity), global, sin `empresa_id`:
-  - `telefono` obligatorio, único global, en un formato canónico (pendiente, sección 7);
-  - `correo` opcional, único global sobre su forma normalizada (minúsculas, sin espacios);
+  - `nombre` global (D61);
+  - `telefono` obligatorio, único global, en E.164 (D52), con la fecha de verificación (D60);
+  - `correo` opcional, único global sobre su forma normalizada (minúsculas, sin espacios), con la fecha de verificación; sin verificar no sirve para iniciar sesión ni para recuperar (D60);
   - `contrasena_hash`, `activa`, `version_credencial` (como los operadores, D40 y D41) y fechas.
-- **`identidad_proveedores`**: un vínculo con un proveedor externo (`google`), con el identificador estable del proveedor (`sub` de OpenID Connect), único por `(proveedor, sujeto)`. El correo que informa Google se guarda solo como dato descriptivo, nunca como llave.
-- **`usuarios`** pasa a ser la **membresía**: agrega `identidad_id`, con único `(identidad_id, empresa_id)`. Conserva `empresa_id`, `nombre` visible en la empresa, `clase`, `rol_id`, `activo` y todas las referencias históricas hacia `usuarios.id` (D1a), que no cambian. Teléfono, correo y contraseña salen de `usuarios` en la contracción (sección 6).
-- **`clientes`** no cambia de forma: su teléfono y dirección son datos de contacto de la empresa, no credenciales. Un cliente con cuenta enlaza su `usuario_id` (membresía de clase cliente) como hoy.
-- **Sesiones** en el servidor (sección 4.3): tabla de sesiones de cuenta con el hash del identificador, la identidad, la membresía activa (vacía en la sesión de identidad), vencimientos y versión de credencial, como las de operadores (D33 a D42) pero en tablas separadas (D51).
+- **`identidad_proveedores`**: un vínculo explícito con un proveedor externo (`google`), con el identificador estable del proveedor (`sub` de OpenID Connect), único por `(proveedor, sujeto)`. El correo que informa Google se guarda solo como dato descriptivo, nunca como llave.
+- **`usuarios`** pasa a ser la **membresía**: agrega `identidad_id`, con único `(identidad_id, empresa_id)`. Conserva `empresa_id`, `clase`, `rol_id`, `activo` y todas las referencias históricas hacia `usuarios.id` (D1a), que no cambian. Teléfono, correo y contraseña salen de `usuarios` en la contracción (sección 6). Con el nombre global (D61), conservar `usuarios.nombre` como copia histórica o retirarlo se define al implementar.
+- **`clientes`** no cambia de forma: nombre, teléfono y dirección son contacto de la empresa, independientes por empresa (D61). Un cliente con cuenta enlaza su `usuario_id` (membresía de clase cliente) como hoy.
+- **`invitaciones`** a una empresa (D59): generalizan `invitaciones_dueno` para cualquier membresía.
+- **Sesiones de cuenta** en el servidor (D55): hash del identificador, identidad, membresía activa (vacía en la sesión de identidad), vencimientos y versión de credencial, como las de operadores (D33 a D42) pero en tablas separadas (D51).
+- **Traspasos de carrito** (D58): borradores temporales de un solo uso, ligados a la empresa del subdominio de origen.
 
-Las tablas `identidades`, `identidad_proveedores` y de sesiones se leen antes de conocer la empresa, así que no tienen política por empresa. El rol de la API no las lee ni escribe directamente; las búsquedas por teléfono, correo o proveedor, la lista de membresías disponibles, el cambio de credenciales y las operaciones de sesión pasan por funciones `SECURITY DEFINER` acotadas, con las salvaguardas de D16 y D30. `usuarios` sigue con RLS y `FORCE`; la lista de membresías de una identidad es la única lectura entre empresas, y solo devuelve empresa, nombre visible de la empresa, rol y estado.
+Las tablas `identidades`, `identidad_proveedores`, de sesiones y de traspasos se leen antes de conocer la empresa, así que no tienen política por empresa. Recomendación: el rol de la API no las lee ni escribe directamente; las búsquedas por teléfono, correo o proveedor, la lista de membresías disponibles, el cambio de credenciales, las operaciones de sesión y el consumo de traspasos pasan por funciones `SECURITY DEFINER` acotadas, con las salvaguardas de D16 y D30. `usuarios` sigue con RLS y `FORCE`; la lista de membresías de una identidad es la única lectura entre empresas, y solo devuelve empresa, nombre visible de la empresa, rol y estado.
 
 ## 3. Flujos
 
-Lo que no está en D43 a D51 es recomendación.
+Lo que no está en D43 a D62 es recomendación.
 
 ### 3.1 Entrada
 
-Un origen central común (el host exacto está pendiente, sección 7) sirve la página de inicio de sesión y el panel. No hay subdominio de empresa en la URL. Métodos (aprobados):
+La página central está en `app.almacenity.com` (D54) y sirve el inicio de sesión y el panel. No hay subdominio de empresa en la URL. Métodos (aprobados):
 
-- teléfono y contraseña;
-- correo y contraseña;
-- continuar con Google.
+- teléfono y contraseña (D44, D52);
+- correo y contraseña, solo con el correo verificado (D45, D60);
+- Google, solo si ya está vinculado a una cuenta (D46, D62).
 
-Las credenciales incorrectas responden siempre el mismo error genérico, sin revelar si la cuenta existe, qué método tiene ni el estado de sus empresas (como D18). Los límites de intentos están en la sección 4.4.
+Las credenciales incorrectas responden siempre el mismo error genérico, sin revelar si la cuenta existe, qué método tiene ni el estado de sus empresas (como D18). Límites en la sección 4.4.
 
 ### 3.2 Membresías disponibles y selección
 
@@ -78,68 +88,73 @@ Después de autenticar, el servidor calcula las membresías **disponibles**: usu
 - **Una:** se entra directamente con ella (D48).
 - **Varias:** la página muestra el selector (nombre de la empresa y rol) y se entra con la elegida (D48).
 
-Hasta elegir, la persona tiene solo una **sesión de identidad**, corta, que únicamente permite listar sus membresías disponibles, elegir una y gestionar sus propias credenciales. No pasa por `PermisosGuard` ni fija contexto de empresa.
+Recomendación: hasta elegir, la persona tiene solo una **sesión de identidad**, corta, que únicamente permite listar sus membresías disponibles, elegir una, aceptar invitaciones y gestionar sus propias credenciales. No pasa por `PermisosGuard` ni fija contexto de empresa.
 
 ### 3.3 Sesión del panel
 
-La sesión del panel lleva la identidad, la membresía (`usuarios.id`) y su empresa (D49). En cada solicitud, el servidor valida:
+Aprobado (D49, D55): la sesión vive en el servidor, se puede revocar y se transporta en una cookie `HttpOnly`, `Secure` y `SameSite` del origen central. Queda ligada a la identidad, la membresía (`usuarios.id`) y su empresa. En cada solicitud, el servidor valida:
 
-1. que la sesión sea válida y no haya vencido ni sido revocada;
+1. que la sesión exista, no haya vencido y no esté revocada;
 2. que la identidad siga activa y con la misma versión de credencial;
 3. que la membresía pertenezca a esa identidad, siga activa y sea de esa empresa;
 4. que la empresa admita el acceso según su estado operativo (D18).
 
-Los permisos salen del rol de la membresía, como hoy. El contexto de RLS se fija con la empresa de la membresía validada. El `Host`, un encabezado, un `empresaId` del cuerpo o de la consulta y el subdominio no eligen ni autorizan la empresa (D50). Cambiar de empresa emite una sesión nueva para la otra membresía, después de volver a validar que está disponible. Revocación en la sección 4.3.
+Los permisos salen del rol de la membresía, como hoy. El contexto de RLS se fija con la empresa de la membresía validada. El `Host`, un encabezado, un `empresaId` del cuerpo o de la consulta y el subdominio no eligen ni autorizan la empresa (D50). Recomendación: cambiar de empresa crea una sesión nueva para la otra membresía y cierra la anterior, después de volver a validar que está disponible. Revocación en la sección 4.3.
 
 ### 3.4 Google
 
+Aprobado (D46, D62): Google se vincula explícitamente a una cuenta existente, nunca por coincidir una dirección no verificada, y no concede membresías en ninguna empresa por sí solo. Crear cuentas nuevas con Google no está aprobado.
+
+Recomendación:
+
 - OpenID Connect con flujo de código, PKCE, `state` y `nonce`; se valida la firma, el emisor, la audiencia y el vencimiento del token de identidad.
 - La cuenta de Google se identifica por su `sub`, nunca por su correo.
-- **Inicio de sesión:** si `(google, sub)` está vinculado, entra con esa identidad. Si no lo está, no se vincula automáticamente a ninguna cuenta por coincidir una dirección no verificada (D46, aprobado). Recomendación para la primera versión: no vincular automáticamente en ningún caso y pedir iniciar sesión con teléfono o correo para vincular.
-- **Vincular:** desde una sesión ya autenticada y con reautenticación reciente; un `sub` ya vinculado a otra identidad se rechaza.
+- **Inicio de sesión:** si `(google, sub)` está vinculado, entra con esa cuenta y sigue el cálculo de membresías de la sección 3.2. Si no lo está, se responde sin crear ni vincular nada y se indica iniciar sesión con teléfono o correo para vincular.
+- **Vincular:** desde una sesión ya autenticada y con reautenticación reciente; un `sub` ya vinculado a otra cuenta se rechaza.
 - **Desvincular:** solo si la cuenta conserva otro método de acceso; revoca las demás sesiones (sección 4.3).
-- Crear una cuenta nueva con Google exige el teléfono, porque es obligatorio (D44). Si se permite crear cuentas con Google está pendiente (sección 7).
 
 ### 3.5 Registro y alta de membresías
 
-- **Registro de clientes desde la tienda.** La tienda pública del subdominio envía a la página central para crear la cuenta o iniciar sesión; la membresía de cliente se crea en la empresa de la tienda de origen. La empresa de origen solo indica dónde crear la membresía; no autoriza nada. El paso del carrito y la compra están en la sección 4.2.
-- **Alta de empleados por el dueño.** El dueño no crea credenciales (sección 4.1): agrega una membresía que la persona acepta. Cómo se acepta y cómo se evita revelar que el teléfono ya tiene cuenta está pendiente (sección 7).
-- **Primer dueño de una empresa nueva** (D17, 15e): la invitación sigue igual, pero aceptarla crea la membresía Dueño en la identidad del teléfono si ya existe, en vez de crear otra cuenta, sin cambiar sus credenciales.
+Aprobado (D59): el alta en una empresa se hace con una invitación que la persona acepta.
+
+- **Registro de clientes desde la tienda.** La compra o el registro iniciados en el subdominio llegan a la página central por el traspaso de D58 (sección 4.2). Recomendación: crear la cuenta en la página central y, para la membresía cliente de la empresa de origen, que la persona la acepte de forma explícita en ese flujo, como equivalente a la invitación de D59. Si el autoservicio del cliente cuenta como esa aceptación está pendiente (sección 7.2). La empresa de origen solo indica dónde crear la membresía; no autoriza nada.
+- **Alta de empleados.** El dueño emite una invitación a una membresía de su empresa; la persona la acepta con su cuenta existente o crea una nueva (D56, D59). El dueño nunca fija la contraseña. Recomendación: la respuesta al dueño es la misma exista o no la cuenta, para no revelar cuentas.
+- **Primer dueño de una empresa nueva** (D17, 15e): la invitación sigue igual, pero aceptarla crea la membresía Dueño en la cuenta del teléfono si ya existe, en vez de crear otra cuenta, sin cambiar sus credenciales.
 
 ### 3.6 Subdominios
 
-Los subdominios quedan para las páginas públicas de cada negocio: catálogo o tienda y página de bienvenida o información (D50). Siguen resolviéndose contra `empresas.subdominio` (D19, D21) con `EmpresaPublicaGuard`, y una empresa suspendida sigue mostrando su catálogo sin compra (D5, D20). El botón de iniciar sesión de una página pública lleva a la página central. La sesión del panel pertenece solo al origen central (cookie sin atributo `Domain`, o almacenamiento del origen central), así que los subdominios no la reciben. La compra iniciada en un subdominio se trata en la sección 4.2.
+Los subdominios quedan para las páginas públicas de cada negocio: catálogo o tienda y página de bienvenida o información (D50). Siguen resolviéndose contra `empresas.subdominio` (D19, D21) con `EmpresaPublicaGuard`, y una empresa suspendida sigue mostrando su catálogo sin compra (D5, D20). El botón de iniciar sesión de una página pública lleva a `app.almacenity.com`. La cookie de sesión pertenece solo al origen central (sin atributo `Domain`), así que los subdominios no la reciben (D55, D58). La compra iniciada en un subdominio se trata en la sección 4.2.
 
 ### 3.7 Operadores de plataforma
 
-Sin cambios (D51): siguen en el origen reservado de D26, con sus propias credenciales, MFA, sesiones de servidor y límites (D22 a D42). Una cuenta de Almacenity no es un operador ni se vincula con uno, aunque compartan correo. La página central no acepta credenciales de operador ni el origen de plataforma acepta cuentas empresariales. Recomendación: los operadores tampoco cambian credenciales de cuentas empresariales (coherente con D6 y D51).
+Sin cambios (D51): siguen en el origen reservado de D26, con sus propias credenciales, MFA, sesiones de servidor y límites (D22 a D42). Una cuenta de Almacenity no es un operador ni se vincula con uno, aunque compartan correo. La página central no acepta credenciales de operador ni el origen de plataforma acepta cuentas empresariales. Recomendación: los operadores tampoco cambian credenciales de cuentas empresariales (coherente con D6, D51 y D56).
 
 ## 4. Seguridad y riesgos de la auditoría
 
-La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo separa el hecho comprobado, la recomendación (sin aprobar) y lo que queda pendiente. Ninguna recomendación cambia D43 a D51.
+La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo separa el hecho comprobado, lo aprobado, la recomendación y lo que queda pendiente.
 
 ### 4.1 Credenciales globales frente a los dueños de empresa
 
 **Hecho comprobado** (`apps/api/src/seguridad/seguridad.service.ts`):
 
-- `crearUsuario`: el dueño crea el usuario con teléfono, correo y contraseña.
-- `actualizarUsuario`: el dueño puede cambiar el correo de un usuario de su empresa.
-- `restablecerContrasena`: el dueño fija la contraseña de un usuario de su empresa.
+- `crearUsuario` crea el usuario con teléfono, correo y contraseña.
+- `actualizarUsuario` permite al dueño cambiar el correo.
+- `restablecerContrasena` permite al dueño fijar la contraseña.
 - `listarUsuarios` y `obtenerUsuario` devuelven teléfono y correo.
 
 Hoy es seguro porque cada cuenta pertenece a una sola empresa.
 
-**Riesgo.** Con cuentas globales (D44, D47), el dueño de la empresa A podría cambiar la contraseña o el correo de alguien que también trabaja o compra en la empresa B y tomar su cuenta en B. También vería o alteraría datos que son de la persona, no de su empresa.
+**Riesgo.** Con cuentas globales, el dueño de la empresa A podría tomar la cuenta de alguien que también está en la empresa B.
+
+**Aprobado (D56):** el dueño administra membresías, roles y permisos de su empresa, pero no credenciales globales: teléfono, correo, contraseña ni vínculos de Google. El alta es por invitación (D59).
 
 **Recomendación:**
 
-- El dueño administra solo la membresía de su empresa: rol, estado y nombre visible. Nunca escribe teléfono, correo, contraseña ni vínculos de Google de una cuenta.
-- Retirar el restablecimiento de contraseña por el dueño. La recuperación la hace la persona por un canal verificado (pendiente, sección 7).
-- Alta de empleados y clientes por invitación o membresía que la persona acepta, no con una contraseña fijada por el dueño.
+- Retirar el restablecimiento de contraseña por el dueño.
 - Aplicar la regla también a la clase `desarrollador` dentro de una empresa y a los operadores de plataforma.
-- Una prueba de aislamiento: un dueño de A no puede cambiar ninguna credencial de una cuenta con membresía en B.
+- Prueba de aislamiento: un dueño de A no puede cambiar ninguna credencial de una cuenta con membresía en B.
 
-**Pendiente:** cómo atiende la bodega a un empleado sin correo ni teléfono propio que olvida su contraseña; si el dueño ve el teléfono y el correo de acceso de sus empleados o solo el contacto de la empresa; y si se permite alguna excepción para cuentas creadas por el dueño que nunca iniciaron sesión.
+**Pendiente** (sección 7.2): cómo recupera el acceso un empleado sin correo verificado ni teléfono propio, y qué datos de la cuenta ve el dueño.
 
 ### 4.2 Compra iniciada desde el catálogo en un subdominio
 
@@ -149,20 +164,20 @@ Hoy es seguro porque cada cuenta pertenece a una sola empresa.
 - `/catalogo/carrito/confirmar` crea el pedido con `POST /api/ventas/pedidos` (`apps/web/src/api/ventas.ts`), una ruta privada, usando el token Bearer guardado en `localStorage` del mismo origen (`apps/web/src/sesion/almacenamiento.ts`).
 - El carrito (`almacenity.carrito`) vive en `localStorage` y la clave de idempotencia en `sessionStorage` (`apps/web/src/pedidos/claveIdempotencia.ts`), ambos del origen.
 
-**Riesgo.** Con D43 y D50, el catálogo queda en el subdominio y la sesión solo en la página central. El subdominio no puede crear pedidos ni leer el carrito desde el otro origen. Si se resuelve dándole al subdominio una sesión, se contradice D50. Si se pasa el carrito o la vuelta por la URL sin controles, aparecen redirecciones abiertas y carritos manipulados.
+**Riesgo.** Con D50 y D54, el catálogo queda en el subdominio y la sesión solo en `app.almacenity.com`. El subdominio no puede crear pedidos ni leer el carrito desde el otro origen.
 
-**Recomendación** (opción A, la que mantiene D50 sin excepciones):
+**Aprobado (D58):** la compra iniciada en el catálogo pasa a la página central con un traspaso temporal de un solo uso. No se comparten tokens de sesión entre el subdominio y el dominio central.
 
-1. El subdominio guarda el carrito como hoy y, al comprar, envía a la página central un traspaso de un solo uso: un borrador guardado en el servidor desde la ruta pública, con identificador aleatorio y vencimiento corto, ligado a la empresa del subdominio.
-2. La persona inicia sesión o crea su cuenta en la página central. Si no tiene membresía de cliente en esa empresa, se crea al registrarse o al aceptar comprar allí.
-3. La confirmación y la creación del pedido ocurren en la página central, con la sesión de la membresía cliente de esa empresa. La empresa del traspaso solo selecciona la membresía y nunca autoriza por sí misma.
+**Recomendación:**
+
+1. El subdominio guarda el carrito como hoy y, al comprar, crea por la ruta pública un traspaso guardado en el servidor, con identificador aleatorio (solo su hash guardado) y ligado a la empresa del subdominio.
+2. La persona inicia sesión o crea su cuenta en la página central y entra con su membresía cliente de esa empresa, o la acepta (sección 3.5).
+3. La confirmación y la creación del pedido ocurren en la página central. La empresa del traspaso solo selecciona la membresía y nunca autoriza por sí misma.
 4. El servidor revalida precios y stock como hoy (`precioEsperado`, errores 409 por línea) y conserva la idempotencia.
 5. La vuelta al subdominio solo admite hosts de `empresas.subdominio` activos, nunca una URL libre.
 6. La exportación a WhatsApp sin cuenta no cambia.
 
-La alternativa B, una sesión de compra propia del subdominio limitada a crear pedidos, autentica en el subdominio. Solo sería admisible si el dueño del producto aclara que D50 se refiere únicamente al panel. No se recomienda.
-
-**Pendiente:** elegir A o B. Con A: si la persona vuelve al subdominio después de comprar o se queda en la página central, cuánto vive el traspaso, y si un cliente con sesión abierta en otra empresa cambia de membresía automáticamente al comprar.
+**Pendiente:** la vigencia del traspaso (operativo, sección 7.3), y si la persona vuelve al subdominio después de comprar y si cambia de membresía automáticamente cuando tiene abierta otra empresa (sección 7.2).
 
 ### 4.3 Revocación de sesiones
 
@@ -170,76 +185,74 @@ La alternativa B, una sesión de compra propia del subdominio limitada a crear p
 
 - `emitirSesion` firma un JWT `{ sub, nombre, empresaId }` con `JWT_EXPIRACION="12h"` (`apps/api/.env.example`).
 - No existe versión de credencial ni registro de sesiones en el servidor.
-- `cambiarContrasena` y `restablecerContrasena` solo cambian el hash.
-- Cerrar sesión en la web solo borra `almacenity.token` del navegador.
+- `cambiarContrasena` y `restablecerContrasena` solo cambian el hash, y cerrar sesión en la web solo borra `almacenity.token` del navegador.
 - En cada solicitud se revalida que el usuario esté activo y el estado de la empresa (`validarSesion`, `AutenticacionGuard`, tiempo real), así que desactivar una membresía o suspender una empresa ya rige desde la siguiente solicitud.
 
-**Riesgo.** Con una cuenta que abre varias empresas, un token filtrado sigue sirviendo hasta 12 horas en cualquiera de ellas, aunque la persona cambie su contraseña, cierre sesión o desvincule Google. El token en `localStorage` es legible por cualquier XSS del origen central.
+**Riesgo.** Un token filtrado sigue sirviendo hasta 12 horas en todas las empresas de la cuenta, aunque la persona cambie su contraseña o cierre sesión. Además, el token en `localStorage` es legible por cualquier XSS.
+
+**Aprobado (D55):** sesiones revocables en el servidor, en cookie `HttpOnly`, `Secure` y `SameSite`.
 
 **Recomendación:**
 
-- Sesiones en el servidor como las de operadores: identificador aleatorio de 32 bytes, solo su hash guardado, vencimiento absoluto e inactividad, y validación en cada solicitud.
-- `version_credencial` en la identidad. Incrementarla invalida todas las sesiones al cambiar o restablecer la contraseña, cambiar el teléfono o correo de acceso, vincular o desvincular Google, o desactivar la cuenta.
-- Cerrar sesión revoca la sesión en el servidor. Agregar "cerrar todas mis sesiones".
-- La sesión de identidad (antes de elegir empresa) dura minutos y no da acceso al panel.
+- Identificador aleatorio de 32 bytes con solo su hash guardado, como los operadores (D34).
+- `version_credencial` en la cuenta. Incrementarla invalida todas las sesiones al cambiar o restablecer la contraseña, cambiar el teléfono o correo de acceso, vincular o desvincular Google, o desactivar la cuenta.
+- Cerrar sesión revoca en el servidor. Agregar "cerrar todas mis sesiones".
 - Cambiar de empresa crea una sesión nueva y cierra la anterior.
-- Si se usa cookie `HttpOnly`, proteger contra CSRF (`SameSite` estricto y verificación de origen).
+- Protección contra CSRF además de `SameSite`, con verificación del origen en las escrituras.
 - El tiempo real y push validan la misma sesión.
 
-**Pendiente:** transporte (cookie o encabezado), duración absoluta, inactividad, si hay límite de sesiones simultáneas y si el registro guarda metadatos del dispositivo.
+**Pendiente:**
 
-### 4.4 Límites para el inicio de sesión por correo
+- el valor de `SameSite` (`Strict` o `Lax`), que depende de cómo vuelve la persona desde Google y desde el traspaso (sección 7.2);
+- la duración máxima y la inactividad (operativo, sección 7.3);
+- el límite de sesiones simultáneas y los metadatos del dispositivo (sección 7.2).
+
+### 4.4 Límites de intentos, también con correo
 
 **Hecho comprobado:**
 
 - Los límites de las cuentas de empresa usan `@nestjs/throttler` sin almacén configurado, es decir, en memoria (`apps/api/src/comun/limites/limites.module.ts`).
-- La clave por identidad es `IP|teléfono` (`trackerPorIpYTelefono`, `apps/api/src/comun/limites/limites.ts`).
-- El conteo de fallos por IP también vive en memoria (`fallos-por-ip.ts`).
+- La clave por identidad es `IP|teléfono` (`trackerPorIpYTelefono`, `apps/api/src/comun/limites/limites.ts`), y el conteo de fallos por IP también vive en memoria (`fallos-por-ip.ts`).
 - Solo los límites de plataforma están en PostgreSQL (D28, 15b-9).
 
-**Riesgo.**
+**Riesgo.** Los intentos por correo compartirían la clave `IP|`, alternar teléfono y correo duplicaría los intentos, y los contadores se pierden al reiniciar.
 
-- Una solicitud con correo no trae `telefono`, así que todos los intentos por correo desde una IP compartirían la clave `IP|` y el límite por identificador dejaría de proteger cada cuenta.
-- Alternar teléfono y correo de una misma cuenta duplicaría los intentos permitidos.
-- Los contadores se pierden al reiniciar y no se comparten entre instancias.
-- Las IP compartidas (el Wi-Fi de la bodega) pueden bloquear a todo el personal.
+**Aprobado (D57):** límites por identificador normalizado, por cuenta y por IP, con almacenamiento compartido.
 
 **Recomendación:**
 
-- Clave por identificador normalizado y tipado (`tel:<canónico>` o `correo:<normalizado>`), contada igual con cualquier método.
-- Un contador adicional de fallos por cuenta cuando el identificador corresponde a una cuenta existente, sin cambiar la respuesta genérica ni el tiempo de respuesta.
-- Límite por IP configurable y dimensionado para IP compartidas.
+- Claves tipadas (`tel:<E.164>` o `correo:<normalizado>`), contadas igual con cualquier método.
+- El contador por cuenta no cambia la respuesta genérica ni el tiempo de respuesta.
 - Demoras progresivas sin bloqueo permanente, como D28.
-- Almacén compartido en PostgreSQL, separado del de plataforma.
-- Límites propios para el registro, la recuperación y el retorno de Google.
+- Almacén en PostgreSQL, separado del de plataforma.
+- Límites propios para el registro, la recuperación, la verificación, las invitaciones, los traspasos y el retorno de Google.
+- Dimensionar el límite por IP para IP compartidas, como el Wi-Fi de la bodega.
 
-**Pendiente:** umbrales y ventanas, y si el límite por cuenta puede bloquear temporalmente también al dueño legítimo.
+**Pendiente:** umbrales y ventanas (operativo, sección 7.3).
 
 ### 4.5 Duplicados heredados
 
 **Hecho comprobado:**
 
 - Desde la fase 6b, teléfono y correo son únicos solo por empresa (migración `20261211120000_credenciales_por_empresa`).
-- `usuarios.telefono` exige de 7 a 15 dígitos en el registro, el alta y las invitaciones (`ReglasTelefono`, `invitaciones_dueno_telefono_check`), pero el inicio de sesión no lo normaliza.
-- `clientes.telefono` admite otros formatos y se compara por dígitos con `regexp_replace`.
+- `usuarios.telefono` exige de 7 a 15 dígitos en el registro, el alta y las invitaciones (`ReglasTelefono`, `invitaciones_dueno_telefono_check`), sin prefijo de país; el inicio de sesión no lo normaliza.
+- `clientes.telefono` admite otros formatos y se compara por dígitos.
 - La semilla e2e de la empresa B repite a propósito teléfonos y correos de A.
 - La base real no se consultó: no se sabe si tiene duplicados.
 
-**Riesgo:**
+**Riesgo.** Pasar a E.164 y a unicidad global puede revelar o crear choques, por ejemplo números guardados con y sin prefijo de país. Además, una fusión automática uniría a personas distintas.
 
-- Al pasar a unicidad global, dos cuentas de empresas distintas con el mismo teléfono o correo bloquean la migración.
-- Normalizar a un formato canónico puede crear choques que hoy no existen (por ejemplo, con y sin prefijo de país).
-- Fusionar automáticamente uniría personas distintas o elegiría una contraseña ajena.
+**Aprobado (D53):** no se fusionan identidades automáticamente; cada caso se revisa, y la migración se detiene si queda alguno sin resolver.
 
 **Recomendación:**
 
-- Verificación previa de solo lectura sobre una copia de la base (28a), con autorización expresa, que informe duplicados de teléfono y correo después de normalizar y los teléfonos que no encajan en el formato canónico.
-- La migración se detiene sin cambios ante cualquier duplicado. No se fusiona automáticamente.
-- Cada caso se resuelve a mano con prueba de titularidad. La cuenta que no se conserva queda como membresía de la cuenta elegida, conservando su `usuarios.id` e historial (D1a).
-- Un correo duplicado puede quitarse de una de las cuentas, ya que el correo es opcional (D45).
-- La semilla e2e pasa a una misma identidad con membresías en A y en B.
+- Verificación previa de solo lectura sobre una copia de la base (28a), con autorización expresa.
+- La conversión a E.164 asume +57 solo para números nacionales colombianos; un número que no se pueda convertir sin ambigüedad se informa como caso a revisar.
+- La cuenta que no se conserva queda como membresía de la cuenta elegida, conservando su `usuarios.id` e historial (D1a).
+- Un correo duplicado puede quitarse de una de las cuentas, porque es opcional (D45).
+- La semilla e2e pasa a una misma cuenta con membresías en A y en B.
 
-**Pendiente:** formato canónico del teléfono, y quién resuelve los duplicados y con qué prueba de titularidad.
+**Pendiente** (sección 7.2): quién revisa cada caso, con qué prueba de titularidad, y cómo se convierten los teléfonos heredados que no son colombianos.
 
 ### 4.6 Datos de la cuenta frente a datos de contacto del cliente
 
@@ -247,50 +260,60 @@ La alternativa B, una sesión de compra propia del subdominio limitada a crear p
 
 - `actualizarPerfil` cambia teléfono y correo del usuario y copia el teléfono a `clientes` solo en la empresa actual (`actualizarTelefonoCliente`).
 - `crearClienteDeUsuario` copia el teléfono del usuario al cliente.
-- `registrarCliente` enlaza un cliente sin cuenta con el mismo teléfono (`bloquearClienteSinUsuario`).
-- `clientes.repository.buscarClasePorTelefono` comprueba que el teléfono de un cliente no sea de un empleado mirando `usuarios.telefono` de la empresa.
+- `registrarCliente` enlaza un cliente sin cuenta con el mismo teléfono (`bloquearClienteSinUsuario`), sin verificarlo.
+- `clientes.repository.buscarClasePorTelefono` compara con `usuarios.telefono` de la empresa.
 
-**Riesgo:**
+**Riesgo.** Si se mantiene ese comportamiento, el contacto de cada empresa diverge o se sobrescribe, y una cuenta nueva puede quedar enlazada con el historial de otra persona.
 
-- Con cuentas globales, cambiar el teléfono de acceso actualizaría el contacto en una empresa y no en las demás, o las sobrescribiría todas sin que cada empresa lo sepa.
-- Enlazar por teléfono sin verificar uniría una cuenta global con el historial de un cliente de otra persona.
-- La comprobación de empleados quedaría apuntando a una columna que desaparece.
+**Aprobado (D61):** nombre global de la cuenta; contacto del cliente independiente por empresa; no se enlazan clientes solo porque coincida un teléfono no verificado.
 
 **Recomendación:**
 
-- El teléfono, el correo y la contraseña de acceso son de la cuenta. Nombre, teléfono y dirección de `clientes` son contacto de cada empresa.
 - Al crear la membresía cliente, el contacto se inicializa con los datos de la cuenta, y después ninguno sobrescribe al otro.
-- Cambiar el teléfono de acceso no cambia los contactos. La persona puede elegir actualizar su contacto en cada empresa desde su perfil allí.
-- Enlazar un cliente sin cuenta con una cuenta nueva solo si el teléfono de la cuenta está verificado. Si no lo está, crear la membresía sin enlazar y dejar el enlace a la empresa.
+- Cambiar el teléfono de acceso no cambia los contactos.
+- Con un teléfono verificado (D60), enlazar con un cliente sin cuenta de esa empresa solo si la persona lo confirma.
 - La comprobación de empleados pasa a mirar el teléfono de las cuentas con membresía de empleado en la empresa.
 
-**Pendiente:** si el nombre es de la cuenta, de la membresía o de ambos; si se exige verificar el teléfono para enlazar clientes existentes; y si el dueño ve el teléfono de acceso o solo el de contacto (relacionada con la sección 4.1).
+### 4.7 Verificación de teléfono y correo
 
-### 4.7 Resumen de controles
+**Hecho comprobado:** las cuentas de empresa no tienen verificación de teléfono ni de correo, ni canal de envío. Solo los operadores verifican su correo, con un buzón local en desarrollo y sin canal de producción (D31). La invitación del primer dueño tampoco tiene canal de producción (15e).
+
+**Aprobado (D60):** el teléfono se verifica antes de usarse como identificador global; el correo se verifica antes de habilitar el inicio de sesión o la recuperación con él.
+
+**Recomendación:** códigos de un solo uso, con hash, vencimiento corto, límites (D57) y sin aparecer en logs, como los tokens de operadores.
+
+**Pendiente:**
+
+- qué pueden hacer las cuentas heredadas, cuyo teléfono no está verificado, hasta verificarlo (sección 7.2);
+- los proveedores y canales de SMS y correo (operativo, sección 7.3).
+
+### 4.8 Resumen de controles
 
 | Amenaza | Control | Estado |
 |---|---|---|
-| Usar la membresía de otra persona o de otra empresa | La sesión liga identidad, membresía y empresa; el servidor valida las tres en cada solicitud (sección 3.3) | Aprobado (D49) |
-| Elegir la empresa desde el cliente o el host | La empresa sale solo de la membresía validada; el host, los encabezados y el cuerpo no cuentan | Aprobado (D49, D50) |
-| Robo de cuenta por correo de Google | Vínculo por `sub`; nunca automático por una dirección no verificada | Aprobado (D46) |
-| Dueño de una empresa que cambia credenciales de una cuenta compartida | El dueño solo administra la membresía (sección 4.1) | Recomendación |
-| Compra desde el subdominio sin sesión | Traspaso de un solo uso a la página central (sección 4.2) | Recomendación; A o B pendiente |
-| Token filtrado o credencial cambiada | Sesiones en el servidor y `version_credencial` (sección 4.3) | Recomendación |
-| Fuerza bruta por teléfono o correo | Claves por identificador tipado, por cuenta y por IP, en almacén compartido (sección 4.4) | Recomendación |
-| Fusión indebida de cuentas heredadas | Verificación previa y detención sin fusionar (sección 4.5) | Recomendación |
-| Contacto de cliente alterado o enlazado a otra persona | Contacto por empresa separado de la cuenta (sección 4.6) | Recomendación |
+| Usar la membresía de otra persona o de otra empresa | La sesión liga identidad, membresía y empresa; el servidor valida las tres en cada solicitud | Aprobado (D49) |
+| Elegir la empresa desde el cliente o el host | La empresa sale solo de la membresía validada | Aprobado (D49, D50) |
+| Dueño que cambia credenciales de una cuenta compartida | El dueño solo administra membresías, roles y permisos | Aprobado (D56) |
+| Compra desde el subdominio sin sesión | Traspaso temporal de un solo uso, sin compartir tokens | Aprobado (D58) |
+| Token filtrado o credencial cambiada | Sesiones revocables en el servidor, cookie `HttpOnly`, `Secure` y `SameSite` | Aprobado (D55); `version_credencial` es recomendación |
+| Fuerza bruta por teléfono o correo | Límites por identificador normalizado, cuenta e IP, en almacenamiento compartido | Aprobado (D57); umbrales pendientes |
+| Fusión indebida de cuentas heredadas | Sin fusión automática; migración detenida con casos sin resolver | Aprobado (D53) |
+| Teléfono o correo ajeno | Verificación antes de usarlos como identificador, para iniciar sesión o para recuperar | Aprobado (D60) |
+| Contacto de cliente enlazado a otra persona | Contacto por empresa; sin enlace por un teléfono no verificado | Aprobado (D61) |
+| Robo de cuenta por Google | Vínculo explícito por `sub`; sin membresías por sí solo | Aprobado (D46, D62) |
 | Membresía desactivada o empresa suspendida con sesión abierta | Validación por solicitud, como hoy | Hecho comprobado |
-| Enumeración de cuentas | Error genérico en el inicio de sesión; altas por invitación sin revelar si la cuenta existe | Recomendación |
-| Lectura de identidades sin contexto de empresa | Funciones `SECURITY DEFINER` acotadas; sin acceso directo del rol de la API (sección 2) | Recomendación |
+| Enumeración de cuentas | Error genérico en el inicio de sesión; misma respuesta al invitar exista o no la cuenta | Recomendación |
+| Lectura de cuentas sin contexto de empresa | Funciones `SECURITY DEFINER` acotadas | Recomendación |
 | Confusión con la plataforma | Orígenes, tablas, sesiones y límites separados | Aprobado (D51) |
 
 ## 5. Lo que deja de valer al implementarlo
 
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
-- La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f (subdominio obligatorio en las rutas privadas).
-- La separación de `localStorage`, service worker y PWA del panel por subdominio (D2); la PWA del panel vive en el origen central.
-- La confirmación de pedidos dentro del catálogo del mismo origen (sección 4.2).
-- La gestión de credenciales por el dueño, si se aprueba la sección 4.1.
+- La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
+- El JWT en `localStorage` y la separación de `localStorage`, service worker y PWA del panel por subdominio (D2); el panel y su PWA viven en `app.almacenity.com`.
+- La confirmación de pedidos dentro del catálogo del mismo origen (D58).
+- La creación de usuarios con contraseña, el cambio de correo y el restablecimiento de contraseña por el dueño (D56, D59).
+- La copia del teléfono del usuario a `clientes` y el enlace de clientes por teléfono sin verificar (D61).
 - Las suites que prueban ese comportamiento se reescriben con el comportamiento nuevo:
   - e2e de la api: `credenciales-empresa`, `subdominio-obligatorio`, `subdominio-empresas`, `empresas-publicas`, `contexto-empresa`, `aislamiento-seguridad` y `seguridad`;
   - unitarias del guard, del servicio de seguridad y de invitaciones;
@@ -298,37 +321,63 @@ La alternativa B, una sesión de compra propia del subdominio limitada a crear p
 
 Las fases que siguen vigentes: RLS, llaves compuestas, numeración, archivos, roles por empresa, suspensión y plataforma.
 
-## 6. Migración (recomendación)
+## 6. Migración
 
-Mismo método que las fases anteriores: expandir, cambiar el código, contraer, con pruebas en verde en cada paso y sin cambiar los registros históricos.
+Aprobado: no hay fusión automática y la migración se detiene ante casos sin resolver (D53). El orden de pasos es recomendación. Mismo método que las fases anteriores: expandir, cambiar el código, contraer, con pruebas en verde en cada paso y sin cambiar los registros históricos.
 
 | Paso | Alcance |
 |---|---|
-| 28a | Verificación previa de solo lectura, ejecutable sobre una copia y con autorización expresa: teléfonos y correos repetidos entre empresas después de normalizarlos y cuentas sin teléfono válido en el formato canónico (sección 4.5) |
-| 28b | Esquema: `identidades`, `identidad_proveedores`, sesiones de cuenta y `usuarios.identidad_id` con su único; una identidad por cada usuario actual; la migración se detiene sin cambios si la verificación encuentra repetidos (no se fusionan cuentas automáticamente) |
-| 28c | API: entrada central, límites por identificador (sección 4.4), membresías disponibles, sesión de identidad, selección, sesión del panel en el servidor con revocación (sección 4.3) y retiro de la gestión de credenciales por el dueño (sección 4.1); los tokens anteriores dejan de servir y la web vuelve a pedir el inicio de sesión |
-| 28d | Web: página central, selector y cambio de empresa, enlaces de las páginas públicas hacia la entrada central y traspaso del carrito con compra en la página central (sección 4.2) |
-| 28e | Registro de clientes, alta de membresías con cuentas existentes, invitación del primer dueño sobre una cuenta existente y separación del contacto del cliente (sección 4.6) |
-| 28f | Google: inicio de sesión, vínculo y desvínculo |
+| 28a | Verificación previa de solo lectura, ejecutable sobre una copia y con autorización expresa: teléfonos que no se pueden convertir a E.164 sin ambigüedad y teléfonos y correos repetidos entre empresas después de normalizarlos (D52, D53) |
+| 28b | Esquema: `identidades`, `identidad_proveedores`, sesiones, invitaciones generales, traspasos y `usuarios.identidad_id` con su único; una cuenta por cada usuario actual, con teléfono y correo sin verificar; la migración se detiene sin cambios si queda algún caso sin resolver (D53) |
+| 28c | API: entrada central, límites (D57), membresías disponibles, sesión de identidad, selección, sesión revocable en cookie (D55), verificación de teléfono y correo (D60) y retiro de la gestión de credenciales por el dueño (D56); los tokens anteriores dejan de servir y la web vuelve a pedir el inicio de sesión |
+| 28d | Web en `app.almacenity.com`: página central, selector y cambio de empresa, enlaces de las páginas públicas hacia la entrada central y traspaso del carrito con compra en la página central (D54, D58) |
+| 28e | Invitaciones para cualquier membresía (D59), invitación del primer dueño sobre una cuenta existente y contacto de cliente independiente (D61) |
+| 28f | Google: vínculo explícito, inicio de sesión con cuenta vinculada y desvínculo (D62) |
 | 28g | Contracción: retirar teléfono, correo y contraseña de `usuarios`, los índices por empresa de la fase 6b, la resolución por subdominio del inicio de sesión y del registro, la regla de 15f y el JWT anterior |
 
 No se sabe si la base real tiene duplicados: no se consultó. La base `_e2e` los tiene a propósito (fase 6b).
 
-## 7. Decisiones abiertas
+## 7. Decisiones
 
-Todas son pendientes: necesitan respuesta del dueño del producto antes del paso indicado y ninguna cambia D43 a D51. Las recomendaciones de la sección 4 no se aplican hasta que se decidan. Las marcadas como **bloqueantes** impiden empezar el paso.
+### 7.1 Aprobadas
 
-1. **Host de la entrada central:** dominio raíz o un subdominio reservado (por ejemplo `app`, ya reservado por D21); y si la raíz se usa como página de presentación de Almacenity. Bloqueante de 28c.
-2. **Formato canónico del teléfono** para la unicidad global (por ejemplo E.164 con +57 por defecto), y cómo se unifican el registro (solo dígitos) y el alta por empleados (acepta `+`, espacios y guiones). Bloqueante de 28a.
-3. **Verificación del teléfono y del correo** (código por SMS, WhatsApp o correo) y el canal de envío; hoy no existe ninguno para cuentas empresariales. Bloqueante de 28e y de la recuperación (decisión 10).
-4. **Duplicados heredados en una base real:** quién los resuelve, con qué prueba de titularidad, y si se aprueba detener la migración sin fusionar (sección 4.5). Bloqueante de 28b si la verificación encuentra casos.
-5. **Sesión del panel:** sesiones en el servidor o JWT; transporte (cookie `HttpOnly` o encabezado); duración absoluta, inactividad, límite de sesiones simultáneas, metadatos del dispositivo y eventos que la revocan (sección 4.3). Bloqueante de 28c.
-6. **Una empresa activa por navegador o por pestaña.** Antes de 28d.
-7. **Compra desde el catálogo del subdominio:** opción A (traspaso y compra en la página central) u opción B (sesión de compra en el subdominio, solo si D50 se limita al panel); con A, vencimiento del traspaso, vuelta al subdominio y cambio de membresía al comprar (sección 4.2). Bloqueante de 28d.
-8. **Alta de un empleado o cliente cuya cuenta ya existe:** membresía directa o invitación que la persona acepta, y cómo evitar revelar al dueño que el teléfono tiene cuenta. Bloqueante de 28e.
-9. **Crear cuentas nuevas con Google**, o solo vincular cuentas existentes en la primera versión; y si alguna vez se permite el vínculo automático cuando el correo esté verificado en ambos lados. Bloqueante de 28f.
-10. **Recuperación de contraseña** global: por teléfono, por correo o ambos, según el canal de la decisión 3.
-11. **Algoritmo de contraseñas** de las cuentas: conservar el actual (bcrypt) o pasar a Argon2id como los operadores (D27), con rehash al iniciar sesión.
-12. **Alcance del dueño sobre las cuentas:** si se aprueba que solo administre membresías; qué hace la bodega con empleados sin canal propio que olvidan su contraseña; si hay excepción para cuentas que nunca iniciaron sesión; y qué datos de la cuenta ve el dueño (sección 4.1). Bloqueante de 28c.
-13. **Límites de intentos:** umbrales y ventanas por identificador, por cuenta y por IP, y almacén compartido para las cuentas de empresa (sección 4.4). Bloqueante de 28c.
-14. **Nombre y contacto:** si el nombre es de la cuenta, de la membresía o de ambos; si cambiar el teléfono de acceso ofrece actualizar el contacto en cada empresa; y si enlazar un cliente existente exige el teléfono verificado (sección 4.6). Bloqueante de 28e.
+D43 a D51 (sección 1) y las once siguientes, confirmadas por el dueño del producto. El texto de referencia está en la sección 14 de `arquitectura-multiempresa.md`.
+
+| ID | Decisión |
+|---|---|
+| D52 | Teléfonos en formato E.164, con +57 sugerido por defecto y soporte para otros países |
+| D53 | No se fusionan identidades duplicadas automáticamente; se revisa cada caso y la migración se detiene si queda alguno sin resolver |
+| D54 | La página central está en `app.almacenity.com` |
+| D55 | Sesiones revocables en el servidor, transportadas en cookie `HttpOnly`, `Secure` y `SameSite` |
+| D56 | El dueño administra membresías, roles y permisos de su empresa, pero no credenciales globales |
+| D57 | Límites de intentos por identificador normalizado, por cuenta y por IP, con almacenamiento compartido |
+| D58 | La compra iniciada en el catálogo pasa al dominio central mediante un traspaso temporal de un solo uso, sin compartir tokens de sesión |
+| D59 | El alta en una empresa se hace mediante una invitación que la persona acepta |
+| D60 | El teléfono se verifica antes de usarse como identificador global; el correo se verifica antes de habilitar el inicio de sesión o la recuperación con él |
+| D61 | Nombre global de la cuenta; datos de contacto del cliente independientes por empresa; no se enlazan clientes solo por coincidencia de un teléfono no verificado |
+| D62 | Google se vincula explícitamente a una cuenta existente y no concede membresías empresariales por sí solo |
+
+### 7.2 Pendientes de decisión
+
+Necesitan respuesta del dueño del producto antes del paso indicado. Ninguna cambia D43 a D62.
+
+1. **Cuentas heredadas sin teléfono verificado** (D60): si pueden seguir iniciando sesión con teléfono y contraseña hasta verificarlo, con un plazo, o si deben verificar en el primer inicio de sesión. Bloquea 28b y 28c.
+2. **Revisión de duplicados** (D53): quién revisa cada caso y con qué prueba de titularidad; cómo se convierten a E.164 los teléfonos heredados de otros países. Bloquea 28b si aparecen casos.
+3. **Acceso de empleados sin canal propio** (D56): cómo recupera el acceso un empleado sin correo verificado ni teléfono propio, si el dueño ya no restablece contraseñas. Bloquea 28c.
+4. **Datos de la cuenta que ve el dueño**: teléfono o correo de acceso de sus empleados, o solo el nombre y los datos de la empresa. Bloquea 28c.
+5. **Valor de `SameSite`** (`Strict` o `Lax`), límite de sesiones simultáneas y metadatos del dispositivo (D55). Bloquea 28c.
+6. **Membresía cliente por autoservicio** (D59): si aceptar la membresía al registrarse o comprar desde la tienda cuenta como la invitación aceptada, o si el cliente necesita una invitación de la empresa. Bloquea 28d y 28e.
+7. **Detalles del traspaso** (D58): si la persona vuelve al subdominio después de comprar, y si la sesión cambia automáticamente a la membresía cliente cuando tenía abierta otra empresa. Antes de 28d.
+8. **Una empresa activa por navegador o por pestaña.** Antes de 28d.
+9. **Recuperación de contraseña:** por teléfono verificado, por correo verificado o por ambos (D60). Antes de 28c.
+10. **Algoritmo de contraseñas:** conservar bcrypt o pasar a Argon2id como los operadores (D27), con rehash al iniciar sesión.
+11. **Dominio raíz** `almacenity.com`: si sirve una página de presentación, y si los subdominios públicos de las empresas cuelgan de él.
+
+### 7.3 Pendientes operativos
+
+Valores y proveedores por fijar antes de producción. Este documento no propone números.
+
+- Umbrales y ventanas de los límites por identificador, por cuenta y por IP (D57).
+- Duración máxima e inactividad de la sesión de panel y de la sesión de identidad (D55).
+- Vigencia del traspaso de carrito, de los códigos de verificación y de las invitaciones (D58 a D60).
+- Proveedores y canales de envío de SMS y de correo (D60), junto con el canal pendiente de la invitación del primer dueño (D17, 15e).

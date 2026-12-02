@@ -2,7 +2,7 @@
 
 Estado: propuesta (fase 0). Nada de este documento está implementado ni aprobado. Las decisiones marcadas como **pendientes** requieren confirmación antes de la fase que las usa.
 
-**Autenticación centralizada (aprobada, sin implementar).** D43 a D51 (sección 14) reemplazan D1, D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas: una cuenta global con teléfono único, membresías por empresa y una entrada común sin subdominio. Las secciones que describen el diseño anterior se conservan como historial y se marcan como **diseño histórico reemplazado**. Flujo, seguridad, migración y decisiones abiertas en [autenticacion-centralizada.md](autenticacion-centralizada.md); resumen en la sección 5.12.
+**Autenticación centralizada (aprobada, sin implementar).** D43 a D51 (sección 14) reemplazan D1, D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas: una cuenta global con teléfono único, membresías por empresa y una entrada común sin subdominio. Las secciones que describen el diseño anterior se conservan como historial y se marcan como **diseño histórico reemplazado**. D52 a D62 precisan ese diseño (teléfono, sesiones, límites, invitaciones, compra desde el catálogo, verificación y Google). Flujo, seguridad, migración y decisiones pendientes en [autenticacion-centralizada.md](autenticacion-centralizada.md); resumen en la sección 5.12.
 
 ## 1. Objetivo
 
@@ -893,7 +893,21 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
 - Los subdominios solo sirven las páginas públicas de cada negocio y nunca autentican ni autorizan el panel (D50).
 - Los operadores de plataforma siguen con su autenticación separada (D51, D22 a D42).
 
-Modelo, flujos, controles, pasos de migración (fase 28) y decisiones abiertas: [autenticacion-centralizada.md](autenticacion-centralizada.md).
+**D52 a D62 (aprobadas, sección 14)** precisan el diseño, también sin implementar:
+
+- teléfono en E.164, con +57 sugerido y otros países admitidos (D52);
+- sin fusión automática de duplicados; la migración se detiene con casos sin resolver (D53);
+- página central en `app.almacenity.com` (D54);
+- sesiones revocables en el servidor, en cookie `HttpOnly`, `Secure` y `SameSite` (D55);
+- el dueño administra membresías, roles y permisos, no credenciales globales (D56);
+- límites por identificador normalizado, cuenta e IP, en almacenamiento compartido (D57);
+- compra desde el catálogo con un traspaso temporal de un solo uso al dominio central, sin compartir tokens (D58);
+- alta en una empresa por invitación aceptada (D59);
+- verificación del teléfono antes de usarlo como identificador global y del correo antes del inicio de sesión o la recuperación (D60);
+- nombre global de la cuenta y contacto del cliente independiente por empresa, sin enlazar clientes por un teléfono no verificado (D61);
+- Google vinculado explícitamente a una cuenta existente, sin conceder membresías (D62).
+
+Modelo, flujos, controles, pasos de migración (fase 28) y decisiones pendientes: [autenticacion-centralizada.md](autenticacion-centralizada.md).
 
 ## 6. Resolución de la empresa
 
@@ -3052,11 +3066,11 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 26 | Web: administración de roles y selector de rol en usuarios; retiro de la pantalla de ajustes por usuario; secciones por permiso y por clase en vez de `soloRol`. Implementada (sección 5.10) | 25 | `feat(web): manage company roles` |
 | 27 | Contracción: retirar `usuarios.rol`, la tabla `usuario_permisos` (D14; `usuario_permisos_historial` se conserva como registro de solo lectura), el campo `exclusivoDe` del catálogo y `rol` del token. Implementada (sección 5.11) | 26 | `refactor(db): drop fixed user roles` |
 | 22 | (Histórica: evolución no planificada mientras rigió D1, opción 1) identidades globales con membresías. Crea una identidad por cada usuario actual y la enlaza. Reemplazada por la fase 28 | 2b, 9e, 13, D1 | `feat(auth): add global identities with company memberships` |
-| 28 | (Aprobada, sin implementar) Autenticación centralizada: cuentas globales con teléfono único y correo opcional único, membresías por empresa, entrada común sin subdominio, selección de empresa, sesión ligada a la membresía, Google y retiro de 6b, de la resolución por subdominio del inicio de sesión y el registro y de 15f. Pasos 28a a 28g en `autenticacion-centralizada.md` (sección 6) | 15, 27, D43–D51 | `feat(auth): centralize sign-in with company memberships` (y uno por paso) |
+| 28 | (Aprobada, sin implementar) Autenticación centralizada: cuentas globales con teléfono único y correo opcional único, membresías por empresa, entrada común sin subdominio, selección de empresa, sesión ligada a la membresía, Google y retiro de 6b, de la resolución por subdominio del inicio de sesión y el registro y de 15f. Pasos 28a a 28g en `autenticacion-centralizada.md` (sección 6) | 15, 27, D43–D62 | `feat(auth): centralize sign-in with company memberships` (y uno por paso) |
 
 ## 14. Decisiones
 
-D1a está confirmada por el dueño, y D1 a D51 están aprobadas. D43 a D51 (autenticación centralizada, sin implementar) reemplazan D1 y D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas; esas filas se conservan como **diseño histórico reemplazado**. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
+D1a está confirmada por el dueño, y D1 a D62 están aprobadas. D43 a D62 (autenticación centralizada, sin implementar) reemplazan D1 y D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas; esas filas se conservan como **diseño histórico reemplazado**. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
 
 - la duración de las sesiones de soporte (D6, antes de la fase 16);
 - los precios, los límites numéricos y el periodo de prueba de los planes (D4, con pilotos);
@@ -3065,7 +3079,8 @@ D1a está confirmada por el dueño, y D1 a D51 están aprobadas. D43 a D51 (aute
 - los objetivos de recuperación (D10, después de medirlos);
 - el valor del límite por IP y el almacén compartido de los límites de plataforma (D28, antes de producción);
 - la integración real de envío del correo de verificación de operadores (D31, antes de producción);
-- los detalles de la autenticación centralizada (D43 a D51, antes de cada paso de la fase 28), listados en `autenticacion-centralizada.md`, sección 7.
+- los detalles de la autenticación centralizada (D43 a D62, antes de cada paso de la fase 28), listados en `autenticacion-centralizada.md`, sección 7.2;
+- los umbrales de los límites, la duración e inactividad de las sesiones, las vigencias de traspasos, códigos e invitaciones y los proveedores de SMS y correo de las cuentas (D55, D57, D58 y D60, antes de producción), listados en `autenticacion-centralizada.md`, sección 7.3.
 
 | ID | Decisión | Afecta |
 |---|---|---|
@@ -3121,3 +3136,14 @@ D1a está confirmada por el dueño, y D1 a D51 están aprobadas. D43 a D51 (aute
 | D49 | Sesión del panel. **Aprobada, sin implementar:** queda asociada a la membresía y la empresa activas, y el servidor valida esa pertenencia en cada solicitud | Fase 28 (28c) |
 | D50 | Subdominios. **Aprobada, sin implementar:** se reservan para las páginas públicas de cada negocio (catálogo o tienda, bienvenida o información); no autentican ni autorizan el acceso al panel. Reemplaza en parte D2 y la subfase 15f | Fase 28 |
 | D51 | Operadores de plataforma. **Aprobada:** su autenticación sigue separada de las cuentas empresariales (D22 a D42, D26) | Fase 28 y sección 10.1 |
+| D52 | Formato del teléfono. **Aprobada, sin implementar:** E.164, con +57 sugerido por defecto y soporte para otros países | Fase 28 (28a en adelante) |
+| D53 | Duplicados heredados. **Aprobada, sin implementar:** no se fusionan identidades automáticamente; cada caso se revisa y la migración se detiene si queda alguno sin resolver | Fase 28 (28a y 28b) |
+| D54 | Host de la entrada central. **Aprobada, sin implementar:** `app.almacenity.com`. Precisa D43; `app` ya era un nombre reservado (D21) | Fase 28 (28c y 28d) |
+| D55 | Sesiones de cuentas. **Aprobada, sin implementar:** revocables en el servidor y transportadas en cookie `HttpOnly`, `Secure` y `SameSite`. Precisa D49; la duración y la inactividad quedan por fijar | Fase 28 (28c) |
+| D56 | Alcance del dueño. **Aprobada, sin implementar:** administra membresías, roles y permisos de su empresa, pero no credenciales globales (teléfono, correo, contraseña ni vínculos de Google) | Fase 28 (28c) |
+| D57 | Límites de intentos de cuentas. **Aprobada, sin implementar:** por identificador normalizado, por cuenta y por IP, con almacenamiento compartido; los umbrales quedan por fijar | Fase 28 (28c) |
+| D58 | Compra desde el catálogo. **Aprobada, sin implementar:** traspaso temporal de un solo uso del subdominio al dominio central, sin compartir tokens de sesión. Precisa D50 | Fase 28 (28d) |
+| D59 | Alta en una empresa. **Aprobada, sin implementar:** mediante invitación aceptada por la persona | Fase 28 (28e) |
+| D60 | Verificación. **Aprobada, sin implementar:** el teléfono se verifica antes de usarse como identificador global; el correo, antes de habilitar el inicio de sesión o la recuperación con él. Los proveedores de SMS y correo quedan por fijar | Fase 28 (28c y 28e) |
+| D61 | Nombre y contacto. **Aprobada, sin implementar:** nombre global de la cuenta; datos de contacto del cliente independientes por empresa; no se enlazan clientes solo por coincidencia de un teléfono no verificado | Fase 28 (28e) |
+| D62 | Google. **Aprobada, sin implementar:** se vincula explícitamente a una cuenta existente y no concede membresías empresariales por sí solo. Precisa D46 | Fase 28 (28f) |
