@@ -1713,7 +1713,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b y 15b-4c están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D32 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c y 15b-4d están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D32 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1724,7 +1724,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-4a | Tabla de tokens de verificación y sus privilegios. Implementada | 15b-2, D29 |
 | 15b-4b | Token y canales de envío (simulado y buzón local). Implementada | D31 |
 | 15b-4c | Emisión y reenvío desde el script de aprovisionamiento. Implementada | 15b-3, 15b-4a, 15b-4b |
-| 15b-4d | Consumo del token con una función `SECURITY DEFINER`, sin ruta | 15a, 15b-4a, D30 |
+| 15b-4d | Consumo del token con una función `SECURITY DEFINER`, sin ruta. Implementada | 15a, 15b-4a, D30 |
 | 15b-4e | Ruta de verificación en el origen reservado | 15b-4d, 15b-6, D32 |
 | 15b-5 | Sesiones por dispositivo en el servidor | 15b-1, D24 |
 | 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo | 15b-4d, 15b-5, D26, D32 |
@@ -1925,7 +1925,7 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
     - En `scripts/roles-base.mjs`:
       - la tabla entra en `TABLAS_SIN_ACCESO_APP`, así que la API no tiene acceso a ella ni a su secuencia;
       - `PRIVILEGIOS_OPERADORES_ADMIN` pasa a fijar los privilegios por tabla: el rol de aprovisionamiento recibe `SELECT`, `INSERT` y `UPDATE (revocado_en)` sobre los tokens, y `USAGE` en su secuencia;
-      - el rol de plataforma no recibe nada: `ajustarPrivilegiosPlataforma` solo concede las tablas de `TABLAS_LECTURA_PLATAFORMA`.
+      - el rol de plataforma no recibe nada sobre la tabla: `ajustarPrivilegiosPlataforma` solo concede las tablas de `TABLAS_LECTURA_PLATAFORMA` y, desde 15b-4d, `EXECUTE` sobre la función de consumo.
     - Ningún rol distinto del dueño tiene `DELETE` ni `TRUNCATE`.
     - En Prisma el modelo es `VerificacionCorreoOperador`, relacionado con `OperadorPlataforma`.
   - **Pruebas.**
@@ -2018,6 +2018,30 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Controles de la función: propietario, `search_path`, sin SQL dinámico, sin `EXECUTE` para `PUBLIC` ni para la API, y con `EXECUTE` para el rol de plataforma.
   - El rol de plataforma sigue sin escritura directa sobre las tablas de operadores y de tokens.
   - El token no aparece en errores ni en logs.
+- **Implementación (15b-4d).**
+  - **Función.** La migración `20261226120000_consumir_verificacion_correo_operador` crea `public.consumir_verificacion_correo_operador(hash_token text) RETURNS boolean`. No cambia tablas ni migraciones anteriores.
+    - Es `SECURITY DEFINER` y `plpgsql`, con `SET search_path = pg_catalog, pg_temp`. Solo nombra las tablas como `public."…"` y no usa `EXECUTE` ni `format`.
+    - Su propietario es el rol de migraciones, dueño de las tablas; `prepararBase` ya fija ese propietario en todas las rutinas de `public`.
+    - La migración retira `EXECUTE` a `PUBLIC`. `ajustarPrivilegiosPlataforma` lo concede al rol de plataforma con la lista `FUNCIONES_PLATAFORMA` (en `scripts/roles-base.mjs`), después de retirarle todas las rutinas. La API y el rol de aprovisionamiento no lo tienen.
+    - Si el hash es nulo o no tiene el formato SHA-256 en hexadecimal, devuelve `false` sin consultar. Si no, busca el token, bloquea al operador activo con `FOR UPDATE` y después el token, el mismo orden que el reenvío del script, para no producir interbloqueos. Comprueba que el token no esté usado, revocado ni vencido (`vence_en > now()`), marca `usado_en`, fija `correo_verificado_en` (conserva la fecha si ya existía) y `actualizado_en`, y devuelve `true`. Cualquier otro caso devuelve `false` sin cambiar nada.
+    - Dos consumos simultáneos se serializan en el bloqueo del operador: el segundo vuelve a leer el token, lo encuentra usado y devuelve `false`.
+  - **Privilegios.** El rol de plataforma conserva solo `SELECT` sobre `empresas` y `operadores_plataforma`, más `EXECUTE` sobre la función; no escribe operadores ni lee o escribe tokens. El rol de aprovisionamiento conserva sus privilegios por columna, sin `correo_verificado_en`.
+  - **Servicio.** `ConsumoVerificacionCorreoService.consumir(token)`, en `apps/api/src/plataforma/verificacion-correo/`, usa `ConexionPlataformaService`. Ningún módulo de Nest lo importa y no hay ruta.
+    - Un token que no tiene el formato de 15b-4b devuelve el resultado genérico sin consultar la base. Si lo tiene, calcula el hash y lo pasa como parámetro a la función.
+    - Todo fallo del token devuelve el mismo objeto congelado `{ verificado: false }`; el éxito devuelve `{ verificado: true }`.
+    - Un fallo de la base o de la conexión lanza `ErrorVerificacionNoDisponible`, con un mensaje fijo y sin causa, para que 15b-4e lo distinga de un enlace inválido sin exponer detalles.
+    - No registra nada: ni el token, ni el hash, ni los errores de la base.
+  - **Pruebas.**
+    - Unitarias (`consumo-verificacion-correo.service.spec.ts`): solo el hash llega a la consulta; los resultados falso, nulo o vacío son el genérico; los tokens con formato inválido o de otro tipo no consultan la base; el error de la base o de la conexión es fijo y no contiene secretos; no se escribe en Logger ni en la consola.
+    - E2E (`test/consumo-verificacion-correo.e2e-spec.ts`), sobre `almacenity_e2e` con el rol de plataforma real:
+      - un token válido verifica y queda usado; el segundo consumo falla sin cambios;
+      - cuatro consumos simultáneos esperan el bloqueo del operador y solo uno tiene éxito;
+      - los tokens vencido, revocado, inexistente o de un operador inactivo dan el mismo objeto y no cambian nada; la función rechaza hashes nulos o fuera de formato;
+      - definición de la función: propietario, `SECURITY DEFINER`, `search_path`, lenguaje, firma, sin SQL dinámico y referencias cualificadas;
+      - ACL exacta: solo el dueño y el rol de plataforma; la API y el aprovisionamiento reciben 42501;
+      - el rol de plataforma no puede escribir operadores ni leer, crear, usar o borrar tokens directamente, y el de aprovisionamiento sigue sin poder marcar `correo_verificado_en`;
+      - ni Logger, ni la consola, ni `stdout`/`stderr` ni las respuestas contienen el token o su hash.
+    - `privilegios-base.e2e-spec.ts`: el rol de plataforma pasa de 4 a 5 concesiones (`EXECUTE` sobre la función) y se revisa el `EXECUTE` efectivo de cada rol; repetir `prepararBase` las conserva.
 
 **15b-4e. Ruta de verificación.**
 - **Alcance.**

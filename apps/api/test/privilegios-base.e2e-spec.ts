@@ -572,7 +572,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       });
     });
 
-    it('solo tiene CONNECT en la base, USAGE en el esquema y SELECT sobre empresas', async function () {
+    it('solo tiene CONNECT en la base, USAGE en el esquema, SELECT sobre empresas y operadores y EXECUTE sobre la función de consumo de tokens', async function () {
       const concedidos = await privilegiosDe([rolPlataforma]);
 
       const baseActual = await conCliente(poolPlataforma, async function (cliente) {
@@ -585,6 +585,12 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       expect(concedidos).toEqual([
         { tipo: 'base', objeto: baseActual, rol: rolPlataforma, privilegio: 'CONNECT' },
         { tipo: 'esquema', objeto: 'public', rol: rolPlataforma, privilegio: 'USAGE' },
+        {
+          tipo: 'rutina',
+          objeto: 'consumir_verificacion_correo_operador(text)',
+          rol: rolPlataforma,
+          privilegio: 'EXECUTE',
+        },
         { tipo: 'tabla', objeto: 'empresas', rol: rolPlataforma, privilegio: 'SELECT' },
         {
           tipo: 'tabla',
@@ -630,13 +636,15 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           crearEnBase: boolean;
           temporales: boolean;
           contarDesarrolladores: boolean;
+          consumirVerificacion: boolean;
         }>(
           `SELECT has_schema_privilege('public', 'USAGE') AS "usoEsquema",
                   has_schema_privilege('public', 'CREATE') AS "crearEnEsquema",
                   has_database_privilege(current_database(), 'CONNECT') AS "conectar",
                   has_database_privilege(current_database(), 'CREATE') AS "crearEnBase",
                   has_database_privilege(current_database(), 'TEMPORARY') AS "temporales",
-                  has_function_privilege('contar_desarrolladores_activos()', 'EXECUTE') AS "contarDesarrolladores"`,
+                  has_function_privilege('contar_desarrolladores_activos()', 'EXECUTE') AS "contarDesarrolladores",
+                  has_function_privilege('consumir_verificacion_correo_operador(text)', 'EXECUTE') AS "consumirVerificacion"`,
         );
         return { tablas: tablas.rows, secuencias: secuencias.rows[0].total, otros: otros.rows[0] };
       });
@@ -653,6 +661,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         crearEnBase: false,
         temporales: false,
         contarDesarrolladores: false,
+        consumirVerificacion: true,
       });
     });
 
@@ -752,7 +761,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(4);
+      ).toHaveLength(5);
     });
   });
 
@@ -937,13 +946,15 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           crearEnBase: boolean;
           temporales: boolean;
           contarDesarrolladores: boolean;
+          consumirVerificacion: boolean;
         }>(
           `SELECT has_schema_privilege('public', 'USAGE') AS "usoEsquema",
                   has_schema_privilege('public', 'CREATE') AS "crearEnEsquema",
                   has_database_privilege(current_database(), 'CONNECT') AS "conectar",
                   has_database_privilege(current_database(), 'CREATE') AS "crearEnBase",
                   has_database_privilege(current_database(), 'TEMPORARY') AS "temporales",
-                  has_function_privilege('contar_desarrolladores_activos()', 'EXECUTE') AS "contarDesarrolladores"`,
+                  has_function_privilege('contar_desarrolladores_activos()', 'EXECUTE') AS "contarDesarrolladores",
+                  has_function_privilege('consumir_verificacion_correo_operador(text)', 'EXECUTE') AS "consumirVerificacion"`,
         );
         return {
           tablas: tablas.rows,
@@ -1026,6 +1037,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         crearEnBase: false,
         temporales: false,
         contarDesarrolladores: false,
+        consumirVerificacion: false,
       });
     });
 
@@ -1476,7 +1488,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(4);
+      ).toHaveLength(5);
     });
   });
 });

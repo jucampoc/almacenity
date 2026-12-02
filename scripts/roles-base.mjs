@@ -7,6 +7,7 @@ export const TABLAS_SIN_ACCESO_APP = [
 ];
 export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
 export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
+export const FUNCIONES_PLATAFORMA = ['consumir_verificacion_correo_operador(text)'];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:
     'SELECT (id, correo, correo_verificado_en, activo, version_credencial), ' +
@@ -21,6 +22,22 @@ function nombreSeguro(nombre) {
     throw new Error(`Nombre de rol o base no válido: "${nombre}"`);
   }
   return nombre;
+}
+
+async function funcionesExistentes(clienteBase, firmas) {
+  const { rows } = await clienteBase.query(
+    `SELECT firma FROM (
+       SELECT p.proname || '(' || pg_catalog.oidvectortypes(p.proargtypes) || ')' AS firma
+       FROM pg_proc p
+       JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public'
+     ) f
+     WHERE firma = ANY ($1::text[])`,
+    [firmas],
+  );
+  return rows.map(function (fila) {
+    return fila.firma;
+  });
 }
 
 async function asegurarRol(cliente, rol, atributos) {
@@ -179,17 +196,7 @@ export async function ajustarPrivilegiosApp(clienteBase, { app }) {
     const secuencia = clienteBase.escapeIdentifier(nombre);
     await clienteBase.query(`REVOKE ALL ON SEQUENCE public.${secuencia} FROM ${appRol}`);
   }
-  const funciones = await clienteBase.query(
-    `SELECT firma FROM (
-       SELECT p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' AS firma
-       FROM pg_proc p
-       JOIN pg_namespace n ON n.oid = p.pronamespace
-       WHERE n.nspname = 'public'
-     ) f
-     WHERE firma = ANY ($1::text[])`,
-    [FUNCIONES_APP],
-  );
-  for (const { firma } of funciones.rows) {
+  for (const firma of await funcionesExistentes(clienteBase, FUNCIONES_APP)) {
     await clienteBase.query(`GRANT EXECUTE ON FUNCTION public.${firma} TO ${appRol}`);
   }
 }
@@ -215,6 +222,9 @@ export async function ajustarPrivilegiosPlataforma(clienteBase, { base, platafor
   for (const { nombre } of existentes.rows) {
     const tabla = clienteBase.escapeIdentifier(nombre);
     await clienteBase.query(`GRANT SELECT ON public.${tabla} TO ${plataformaRol}`);
+  }
+  for (const firma of await funcionesExistentes(clienteBase, FUNCIONES_PLATAFORMA)) {
+    await clienteBase.query(`GRANT EXECUTE ON FUNCTION public.${firma} TO ${plataformaRol}`);
   }
 }
 
