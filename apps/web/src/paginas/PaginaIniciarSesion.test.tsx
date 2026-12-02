@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { CODIGO_EMPRESA_SUSPENDIDA, MENSAJE_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
 import { ErrorApi } from '../api/cliente';
 import { crearSesion } from '../pruebas/sesion';
 import type { EstadoInicioSesion } from '../rutas/navegacion';
@@ -72,6 +73,22 @@ describe('PaginaIniciarSesion', function () {
     const alerta = await screen.findByRole('alert');
     expect(alerta).toHaveTextContent('El teléfono es obligatorio');
     expect(alerta).toHaveTextContent('Otro mensaje');
+    expect(screen.getByRole('button', { name: 'Ingresar' })).toBeEnabled();
+  });
+
+  it('muestra el mensaje de empresa suspendida cuando la API lo rechaza (15k)', async function () {
+    const iniciarSesion = vi.fn().mockRejectedValue(
+      new ErrorApi(403, [MENSAJE_EMPRESA_SUSPENDIDA], {
+        statusCode: 403,
+        message: MENSAJE_EMPRESA_SUSPENDIDA,
+        codigo: CODIGO_EMPRESA_SUSPENDIDA,
+      }),
+    );
+    renderizar(crearSesion({ iniciarSesion }));
+
+    await completarYEnviar();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAJE_EMPRESA_SUSPENDIDA);
     expect(screen.getByRole('button', { name: 'Ingresar' })).toBeEnabled();
   });
 

@@ -306,6 +306,7 @@ describe('SeguridadService.iniciarSesion', function () {
         correo: 'encargada@ejemplo.com',
         clase: 'empleado',
         rolAsignado: { id: 2, nombre: 'Encargada', clase: 'empleado' },
+        empresaSuspendida: false,
       });
       expect(JSON.stringify(perfil)).not.toMatch(/contrasena|hash/i);
     });

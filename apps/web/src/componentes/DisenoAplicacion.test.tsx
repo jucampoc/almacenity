@@ -85,6 +85,20 @@ describe('DisenoAplicacion', function () {
     expect(screen.getByText('Contenido')).toBeInTheDocument();
   });
 
+  it('con la empresa suspendida muestra el aviso de solo lectura y sin suspensión no (15k)', function () {
+    const dueno: UsuarioDePrueba = { id: 1, nombre: 'Dueña', rolPredeterminado: 'dueno' };
+    const { unmount } = renderizar(crearSesion({ usuario: dueno }));
+    expect(
+      screen.queryByRole('heading', { name: 'Empresa suspendida: modo de solo lectura' }),
+    ).not.toBeInTheDocument();
+    unmount();
+
+    renderizar(crearSesion({ usuario: { ...dueno, empresaSuspendida: true } }));
+    const aviso = screen.getByRole('status', { name: 'Empresa suspendida: modo de solo lectura' });
+    expect(aviso).toHaveTextContent('Puedes consultar la información, pero no hacer cambios.');
+    expect(screen.getByText('Contenido')).toBeInTheDocument();
+  });
+
   it('el encabezado muestra el nombre del rol asignado, también de un rol personalizado', function () {
     renderizar(
       crearSesion({

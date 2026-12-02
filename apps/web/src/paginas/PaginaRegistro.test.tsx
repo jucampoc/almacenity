@@ -1,9 +1,11 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { MENSAJE_TELEFONO_CON_CUENTA, type VarianteCarrito } from '@almacenity/tipos';
 import { listarVariantesCarrito } from '../api/catalogo';
 import { ErrorApi } from '../api/cliente';
+import { obtenerConfiguracionPublica } from '../api/configuracion';
 import { obtenerPerfil, registrarCliente } from '../api/seguridad';
 import { CLAVE_CARRITO } from '../carrito/almacenamiento';
 import { cargarCarrito, crearLineaCarrito, renderizarConProveedor } from '../pruebas/catalogo';
@@ -16,6 +18,11 @@ import { PaginaRegistro } from './PaginaRegistro';
 vi.mock('../api/seguridad', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/seguridad')>();
   return { ...original, registrarCliente: vi.fn(), obtenerPerfil: vi.fn() };
+});
+
+vi.mock('../api/configuracion', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../api/configuracion')>();
+  return { ...original, obtenerConfiguracionPublica: vi.fn() };
 });
 
 vi.mock('../api/catalogo', async function (importarOriginal) {
@@ -46,10 +53,13 @@ function renderizar(sesion: ValorSesion, estado: EstadoInicioSesion | null = nul
     ],
     { initialEntries: [{ pathname: '/registro', state: estado }] },
   );
+  const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <ContextoSesion value={sesion}>
-      <RouterProvider router={enrutador} />
-    </ContextoSesion>,
+    <QueryClientProvider client={clienteConsultas}>
+      <ContextoSesion value={sesion}>
+        <RouterProvider router={enrutador} />
+      </ContextoSesion>
+    </QueryClientProvider>,
   );
   return enrutador;
 }
@@ -64,8 +74,11 @@ async function completar(contrasena = 'clave-segura', confirmacion = contrasena)
   return usuario;
 }
 
+const configuracionSimulada = vi.mocked(obtenerConfiguracionPublica);
+
 describe('PaginaRegistro', function () {
   beforeEach(function () {
+    configuracionSimulada.mockResolvedValue({ whatsappBodega: null, comprasDisponibles: true });
     localStorage.clear();
     registrarSimulado.mockReset();
   });
@@ -250,5 +263,20 @@ describe('PaginaRegistro', function () {
     expect(screen.getByLabelText('Cantidad de Escoba plástica')).toHaveValue('3');
     expect(localStorage.getItem(CLAVE_CARRITO)).toBe(carritoAntes);
     expect(localStorage.getItem('almacenity.token')).toBe('token.nuevo');
+  });
+
+  it('con la empresa suspendida muestra el aviso y no el formulario', async function () {
+    configuracionSimulada.mockResolvedValue({ whatsappBodega: null, comprasDisponibles: false });
+    renderizar(crearSesion());
+
+    expect(
+      await screen.findByRole('heading', { name: 'Esta tienda no recibe pedidos por ahora' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Crear cuenta' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver el catálogo' })).toHaveAttribute(
+      'href',
+      '/catalogo',
+    );
   });
 });

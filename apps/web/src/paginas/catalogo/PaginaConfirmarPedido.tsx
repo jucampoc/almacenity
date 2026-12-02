@@ -10,6 +10,7 @@ import {
   type CambioCarrito,
   type LineaCarrito,
 } from '../../carrito/lineas';
+import { useComprasDisponibles } from '../../carrito/useComprasDisponibles';
 import { useCarrito } from '../../carrito/useCarrito';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
@@ -256,8 +257,12 @@ function FormularioConfirmacion() {
 export function PaginaConfirmarPedido() {
   useTituloDocumento('Confirmar pedido');
   const { usuario, cargando } = useSesion();
+  const comprasDisponibles = useComprasDisponibles();
   if (cargando) {
     return <IndicadorCarga />;
+  }
+  if (!comprasDisponibles) {
+    return <Navigate to={RUTA_CARRITO} replace />;
   }
   if (!usuario) {
     return <Navigate to="/iniciar-sesion" replace state={ORIGEN_CONFIRMAR} />;

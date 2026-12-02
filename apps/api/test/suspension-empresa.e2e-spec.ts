@@ -274,7 +274,10 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
       HOST_EMPRESA_B,
     ).expect(200);
     const token = (dueno.body as RespuestaInicioSesion).tokenAcceso;
-    await peticion('GET', '/api/seguridad/perfil', token, HOST_EMPRESA_B).expect(200);
+    const perfil = await peticion('GET', '/api/seguridad/perfil', token, HOST_EMPRESA_B).expect(
+      200,
+    );
+    expect(perfil.body).toEqual(expect.objectContaining({ empresaSuspendida: true }));
     const escritura = await request(app.getHttpServer())
       .patch('/api/seguridad/perfil')
       .set('Host', HOST_EMPRESA_B)
@@ -307,7 +310,13 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
     await cambiarEstadoB('suspendida');
     await peticion('GET', '/api/seguridad/perfil', tokensB.encargada, HOST_EMPRESA_B).expect(403);
     await cambiarEstadoB('activa');
-    await peticion('GET', '/api/seguridad/perfil', tokensB.encargada, HOST_EMPRESA_B).expect(200);
+    const perfil = await peticion(
+      'GET',
+      '/api/seguridad/perfil',
+      tokensB.encargada,
+      HOST_EMPRESA_B,
+    ).expect(200);
+    expect(perfil.body).toEqual(expect.objectContaining({ empresaSuspendida: false }));
     await entrar(semilla.usuarios.cliente.telefono, CONTRASENA_EMPRESA_B, HOST_EMPRESA_B).expect(
       200,
     );

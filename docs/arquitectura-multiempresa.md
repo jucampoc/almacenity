@@ -1682,9 +1682,9 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15f | Subdominio obligatorio en las rutas privadas. Implementada | 15d |
 | 15g | Retiro de la restricción de una sola empresa. Implementada en código; usar varias empresas en producción sigue pendiente de la fase 13 (web en cada subdominio y proxy) | 15e, 15f |
 | 15h | Estado operativo, suspensión y reactivación. Implementada | 15d, D16, D20 |
-| 15i | Guard de suspensión en las rutas privadas | 15h, D18, D21 |
-| 15j | Rutas públicas de una empresa suspendida | 15h, D18, D20, D21 |
-| 15k | Web: aviso y modo de solo lectura (opcional) | 15i, 15j |
+| 15i | Guard de suspensión en las rutas privadas. Implementada | 15h, D18, D21 |
+| 15j | Rutas públicas de una empresa suspendida. Implementada | 15h, D18, D20, D21 |
+| 15k | Web: aviso y modo de solo lectura (opcional). Implementada, sin revisión visual | 15i, 15j |
 
 **15a. Rol de base de plataforma.**
 - **Alcance.**
@@ -2589,10 +2589,21 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - **Decisiones de implementación** (reversibles):
     - aceptar una invitación de dueño se trata como una escritura nueva y se bloquea durante la suspensión; la invitación sigue pendiente y puede aceptarse al reactivar si no venció;
     - el `403` del registro no revela nada adicional: el estado ya es público por `comprasDisponibles`;
-    - la exportación del carrito a WhatsApp no se puede bloquear en la API (sale del navegador); la web la oculta junto con la compra (15k).
+    - la web ya no ofrece exportar el carrito a WhatsApp, así que no hay otra vía de compra que ocultar.
   - **Pruebas.** E2E `test/suspension-publica.e2e-spec.ts` (8): el catálogo de B suspendida (categorías, productos, ficha y variantes del carrito) responde 200 con el mismo contenido que activa; la configuración cambia solo `comprasDisponibles`; registro → `403` sin usuario ni cliente y vuelve a funcionar al reactivar; invitación → `403` suspendida y el `400` genérico activa; el cliente no crea pedidos; subdominio desconocido y empresa no publicada → mismo `404` sin código; A no se ve afectada. `archivos-empresa` comprueba que las fotos públicas de B suspendida se siguen sirviendo. Unitarias del registro, de las invitaciones y de la configuración; `configuracion` y `empresas-publicas` actualizadas por el campo nuevo.
 
 **15k (opcional). Web en solo lectura.** Aviso de empresa suspendida y acciones de escritura ocultas para el dueño. Es la única subfase con interfaz.
+- **Implementación (15k).**
+  - **API.** `GET /api/seguridad/perfil` agrega `empresaSuspendida` (`PerfilUsuario.empresaSuspendida`, opcional en el tipo para no romper perfiles anteriores; la API siempre lo envía).
+  - **Sesión web.** `enSoloLectura` (`apps/web/src/sesion/soloLectura.ts`) deja en el perfil de la sesión solo los permisos de `PERMISOS_DE_LECTURA` (`productos.ver`, `costos.ver`, `movimientos.historial`, `alertas.ver`, `mis_pedidos.ver`, `pedidos.ver_propios`, `pedidos.ver_todos`, `facturas.ver`, `cobros.ver_todos`, `reportes.ver`, `auditoria.ver`) cuando la empresa está suspendida. `ProveedorSesion` lo aplica al restaurar, iniciar, refrescar y actualizar la sesión. Como el menú, las rutas y las acciones ya dependen de los permisos efectivos, desaparecen las secciones y los botones de escritura.
+  - **Aviso.** `AvisoEmpresaSuspendida` en `DisenoAplicacion`, con los colores de advertencia del design system: «Empresa suspendida: modo de solo lectura».
+  - **Errores.** `solicitar` reconoce `403 EMPRESA_SUSPENDIDA` (`esErrorEmpresaSuspendida`) y, con sesión y fuera de las rutas públicas, avisa a `ProveedorSesion` (`alEmpresaSuspendida`), que vuelve a leer el perfil: el dueño pasa a solo lectura sin recargar, y a un empleado o cliente, cuyo perfil ya no se puede leer, se le cierra la sesión. El inicio de sesión muestra el mensaje de la API.
+  - **Catálogo público.** `useComprasDisponibles` lee `comprasDisponibles` de la configuración pública (15j). Con `false`, `AvisoComprasSuspendidas` aparece en el diseño del catálogo; el carrito no ofrece generar pedido, iniciar sesión ni crear cuenta; la confirmación del pedido vuelve al carrito; el registro muestra el aviso en lugar del formulario. El catálogo, las fichas y el carrito local siguen funcionando.
+  - **Decisiones de implementación** (reversibles):
+    - las secciones a las que el dueño solo llega con un permiso de gestión (por ejemplo usuarios, roles, ubicaciones y categorías) se ocultan durante la suspensión aunque la API le permita sus lecturas: la web prefiere ocultar de más a mostrar acciones que fallarían;
+    - mientras la configuración pública carga o si falla, la web supone que las compras están disponibles; la API rechaza igual la compra;
+    - la página de perfil es solo para clientes, que no pueden tener sesión con la empresa suspendida, así que no cambia.
+  - **Pruebas.** Vitest: `soloLectura.test.ts`; `cliente.test.ts` (el código dispara el aviso solo con sesión y fuera de las rutas públicas); `ProveedorSesion.test.tsx` (permisos filtrados y cierre de sesión tras un `403 EMPRESA_SUSPENDIDA` con perfil ilegible); `DisenoAplicacion.test.tsx` (aviso); `PaginaCarrito.test.tsx` (sin acciones de compra, con y sin sesión); `PaginaRegistro.test.tsx` (aviso sin formulario); `PaginaIniciarSesion.test.tsx` (mensaje de la API). E2E: `suspension-empresa` comprueba `empresaSuspendida` en el perfil. No se hizo una revisión visual en navegador: el aviso y los estados del catálogo solo están comprobados por pruebas.
 
 **Relación con la fase 16.**
 - `accesos_soporte`, el acceso de emergencia y las columnas de autor hacia `operadores_plataforma` son de la fase 16.

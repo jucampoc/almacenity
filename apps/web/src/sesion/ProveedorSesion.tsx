@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { PerfilUsuario, RespuestaInicioSesion } from '@almacenity/tipos';
-import { alSesionExpirada } from '../api/cliente';
+import { alEmpresaSuspendida, alSesionExpirada } from '../api/cliente';
 import { iniciarSesion as solicitarInicioSesion, obtenerPerfil } from '../api/seguridad';
 import { ContextoPush } from '../notificaciones/contextoPush';
 import { useCoordinadorPush } from '../notificaciones/useCoordinadorPush';
 import { borrarToken, guardarToken, leerToken } from './almacenamiento';
 import { ContextoSesion, type ValorSesion } from './contexto';
+import { enSoloLectura } from './soloLectura';
 
 interface PropiedadesProveedorSesion {
   children: ReactNode;
@@ -40,7 +41,7 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
         cerrarSesion();
         throw motivo;
       }
-      asignarUsuario(perfil);
+      asignarUsuario(enSoloLectura(perfil));
       evaluarPush(perfil.id, true);
     },
     [cerrarSesion, evaluarPush],
@@ -54,18 +55,32 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
   );
 
   const actualizarUsuario = useCallback(function (perfil: PerfilUsuario) {
-    asignarUsuario({
-      id: perfil.id,
-      nombre: perfil.nombre,
-      clase: perfil.clase,
-      rolAsignado: perfil.rolAsignado,
-      permisos: perfil.permisos,
-    });
+    asignarUsuario(
+      enSoloLectura({
+        id: perfil.id,
+        nombre: perfil.nombre,
+        clase: perfil.clase,
+        rolAsignado: perfil.rolAsignado,
+        permisos: perfil.permisos,
+        empresaSuspendida: perfil.empresaSuspendida,
+      }),
+    );
   }, []);
 
   const refrescarSesion = useCallback(async function () {
-    asignarUsuario(await obtenerPerfil());
+    asignarUsuario(enSoloLectura(await obtenerPerfil()));
   }, []);
+
+  useEffect(
+    function () {
+      return alEmpresaSuspendida(function () {
+        refrescarSesion().catch(function () {
+          cerrarSesion();
+        });
+      });
+    },
+    [refrescarSesion, cerrarSesion],
+  );
 
   useEffect(
     function () {
@@ -83,7 +98,7 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
       obtenerPerfil()
         .then(function (perfil) {
           if (vigente) {
-            asignarUsuario(perfil);
+            asignarUsuario(enSoloLectura(perfil));
             evaluarPush(perfil.id, false);
           }
         })

@@ -27,6 +27,7 @@ export interface UsuarioSesion {
 export interface PerfilUsuario extends UsuarioSesion {
   permisos: string[];
   rolAsignado: RolAsignado | null;
+  empresaSuspendida?: boolean;
 }
 
 export interface PerfilPropio extends PerfilUsuario {

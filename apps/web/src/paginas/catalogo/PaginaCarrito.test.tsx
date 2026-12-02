@@ -181,6 +181,39 @@ describe('PaginaCarrito', function () {
     expect(enrutador.state.location.state).toEqual({ origen: '/catalogo/carrito' });
   });
 
+  it.each([
+    ['sin sesión', null],
+    [
+      'con sesión de cliente',
+      { id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' as const },
+    ],
+  ])(
+    'con la empresa suspendida, %s muestra el aviso y no ofrece pedir ni crear cuenta (15k)',
+    async function (_caso, sesion) {
+      vi.mocked(obtenerConfiguracionPublica).mockResolvedValueOnce({
+        whatsappBodega: null,
+        comprasDisponibles: false,
+      });
+      cargarCarrito([ESCOBA]);
+      renderizarComo(sesion, '/catalogo/carrito');
+
+      expect(
+        await screen.findByRole('status', { name: 'Esta tienda no recibe pedidos por ahora' }),
+      ).toBeInTheDocument();
+      await waitFor(function () {
+        expect(screen.queryByRole('button', { name: /Generar pedido/ })).not.toBeInTheDocument();
+      });
+      const zonaResumen = screen.getByRole('region', { name: 'Resumen del carrito' });
+      expect(
+        within(zonaResumen).queryByRole('link', { name: 'Crear cuenta' }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(zonaResumen).queryByRole('link', { name: 'Iniciar sesión' }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole('listitem', { name: 'Escoba plástica' })).toBeInTheDocument();
+    },
+  );
+
   it('sin sesión "Crear cuenta" lleva al registro con origen el carrito', async function () {
     cargarCarrito([ESCOBA]);
     const usuario = userEvent.setup();

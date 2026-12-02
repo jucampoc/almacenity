@@ -3,7 +3,8 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactNode } from 'react';
 import type { PerfilUsuario } from '@almacenity/tipos';
-import { ErrorApi } from '../api/cliente';
+import { CODIGO_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
+import { ErrorApi, solicitar } from '../api/cliente';
 import { iniciarSesion, obtenerPerfil } from '../api/seguridad';
 import { evaluarPush, retirarPushDelDispositivo } from '../notificaciones/push';
 import { crearPerfil } from '../pruebas/sesion';
@@ -354,5 +355,57 @@ describe('ProveedorSesion', function () {
       crearPerfil({ id: 9, nombre: 'Cliente Renombrado', rolPredeterminado: 'cliente' }),
     );
     expect(JSON.stringify({ ...localStorage })).not.toContain('3009998877');
+  });
+
+  it('con la empresa suspendida guarda el perfil solo con los permisos de lectura (15k)', async function () {
+    guardarToken('token-valido');
+    obtenerPerfilSimulado.mockResolvedValue({
+      ...crearPerfil({ id: 1, nombre: 'Dueña', rolPredeterminado: 'dueno' }),
+      permisos: ['productos.ver', 'productos.gestionar', 'reportes.ver'],
+      empresaSuspendida: true,
+    });
+    const { result } = renderHook(useSesion, {
+      wrapper: function ({ children }: { children: ReactNode }) {
+        return (
+          <QueryClientProvider client={new QueryClient()}>
+            <ProveedorSesion>{children}</ProveedorSesion>
+          </QueryClientProvider>
+        );
+      },
+    });
+
+    await waitFor(function () {
+      expect(result.current.usuario?.permisos).toEqual(['productos.ver', 'reportes.ver']);
+    });
+    expect(result.current.usuario?.empresaSuspendida).toBe(true);
+  });
+
+  it('un 403 EMPRESA_SUSPENDIDA vuelve a leer el perfil y cierra la sesión si ya no es válida (15k)', async function () {
+    guardarToken('token-valido');
+    obtenerPerfilSimulado.mockResolvedValueOnce(
+      crearPerfil({ id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' }),
+    );
+    renderizar();
+    expect(await screen.findByText('Encargada (Encargada)')).toBeInTheDocument();
+    obtenerPerfilSimulado.mockRejectedValueOnce(new ErrorApi(403, ['Suspendida']));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async function () {
+        return new Response(
+          JSON.stringify({ statusCode: 403, message: 'x', codigo: CODIGO_EMPRESA_SUSPENDIDA }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } },
+        );
+      }),
+    );
+
+    await act(async function () {
+      await solicitar('/inventario/cuartos', { metodo: 'POST' }).catch(function () {
+        return null;
+      });
+    });
+
+    expect(await screen.findByText('Sin sesión')).toBeInTheDocument();
+    expect(leerToken()).toBeNull();
+    vi.unstubAllGlobals();
   });
 });

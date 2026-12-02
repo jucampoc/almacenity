@@ -362,6 +362,7 @@ export class SeguridadService {
       correo: usuario.correo,
       clase: vigente.clase,
       rolAsignado: vigente.rolAsignado,
+      empresaSuspendida: vigente.empresaSuspendida ?? false,
     };
   }
 

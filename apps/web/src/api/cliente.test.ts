@@ -1,5 +1,8 @@
+import { CODIGO_EMPRESA_SUSPENDIDA, MENSAJE_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
 import {
+  alEmpresaSuspendida,
   alSesionExpirada,
+  esErrorEmpresaSuspendida,
   ErrorApi,
   MENSAJE_ERROR_INESPERADO,
   MENSAJE_SIN_CONEXION,
@@ -91,6 +94,67 @@ describe('solicitar', function () {
     expect(error).toBeInstanceOf(ErrorApi);
     expect(error).toMatchObject({ estado: 401, mensajes: ['Unauthorized'] });
     expect(manejador).toHaveBeenCalledTimes(1);
+    quitarManejador();
+  });
+
+  it('un 403 EMPRESA_SUSPENDIDA con sesión dispara alEmpresaSuspendida y conserva el código', async function () {
+    guardarToken('token-de-prueba');
+    const manejador = vi.fn();
+    const quitarManejador = alEmpresaSuspendida(manejador);
+    fetchSimulado.mockResolvedValue(
+      crearRespuesta(403, {
+        statusCode: 403,
+        message: MENSAJE_EMPRESA_SUSPENDIDA,
+        error: 'Forbidden',
+        codigo: CODIGO_EMPRESA_SUSPENDIDA,
+      }),
+    );
+
+    const error: unknown = await solicitar('/inventario/cuartos', { metodo: 'POST' }).catch(
+      function (motivo: unknown) {
+        return motivo;
+      },
+    );
+
+    expect(esErrorEmpresaSuspendida(error)).toBe(true);
+    expect(error).toMatchObject({ estado: 403, mensajes: [MENSAJE_EMPRESA_SUSPENDIDA] });
+    expect(manejador).toHaveBeenCalledTimes(1);
+    quitarManejador();
+  });
+
+  it('un 403 sin el código, sin sesión o en el inicio de sesión no dispara alEmpresaSuspendida', async function () {
+    const manejador = vi.fn();
+    const quitarManejador = alEmpresaSuspendida(manejador);
+    const suspendida = {
+      statusCode: 403,
+      message: MENSAJE_EMPRESA_SUSPENDIDA,
+      codigo: CODIGO_EMPRESA_SUSPENDIDA,
+    };
+    fetchSimulado.mockResolvedValueOnce(crearRespuesta(403, suspendida));
+    const sinSesion: unknown = await solicitar('/seguridad/registro', { metodo: 'POST' }).catch(
+      function (motivo: unknown) {
+        return motivo;
+      },
+    );
+    expect(esErrorEmpresaSuspendida(sinSesion)).toBe(true);
+
+    guardarToken('token-de-prueba');
+    fetchSimulado.mockResolvedValueOnce(crearRespuesta(403, suspendida));
+    await expect(solicitar('/seguridad/iniciar-sesion', { metodo: 'POST' })).rejects.toBeInstanceOf(
+      ErrorApi,
+    );
+    fetchSimulado.mockResolvedValueOnce(
+      crearRespuesta(403, { statusCode: 403, message: 'Forbidden resource' }),
+    );
+    const otro: unknown = await solicitar('/inventario/cuartos', { metodo: 'POST' }).catch(
+      function (motivo: unknown) {
+        return motivo;
+      },
+    );
+
+    expect(esErrorEmpresaSuspendida(otro)).toBe(false);
+    expect(esErrorEmpresaSuspendida(new Error('x'))).toBe(false);
+    expect(manejador).not.toHaveBeenCalled();
     quitarManejador();
   });
 

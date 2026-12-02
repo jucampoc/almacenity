@@ -1,3 +1,4 @@
+import { CODIGO_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
 import { leerToken } from '../sesion/almacenamiento';
 
 const PREFIJO_API = '/api';
@@ -73,6 +74,29 @@ export function alSesionExpirada(manejador: () => void): () => void {
       manejadorSesionExpirada = null;
     }
   };
+}
+
+let manejadorEmpresaSuspendida: (() => void) | null = null;
+
+export function alEmpresaSuspendida(manejador: () => void): () => void {
+  manejadorEmpresaSuspendida = manejador;
+  return function () {
+    if (manejadorEmpresaSuspendida === manejador) {
+      manejadorEmpresaSuspendida = null;
+    }
+  };
+}
+
+export function esErrorEmpresaSuspendida(error: unknown): boolean {
+  if (!(error instanceof ErrorApi) || error.estado !== 403) {
+    return false;
+  }
+  const datos = error.datos;
+  return (
+    datos !== null &&
+    typeof datos === 'object' &&
+    (datos as Record<string, unknown>).codigo === CODIGO_EMPRESA_SUSPENDIDA
+  );
 }
 
 function esFallaDeConexion(respuesta: Response): boolean {
@@ -154,7 +178,16 @@ export async function solicitar<T>(ruta: string, opciones: OpcionesSolicitud = {
       manejadorSesionExpirada();
     }
     const cuerpo = await leerCuerpoError(respuesta);
-    throw new ErrorApi(respuesta.status, cuerpo.mensajes, cuerpo.datos);
+    const error = new ErrorApi(respuesta.status, cuerpo.mensajes, cuerpo.datos);
+    if (
+      esErrorEmpresaSuspendida(error) &&
+      token &&
+      !esRutaSinSesion(ruta) &&
+      manejadorEmpresaSuspendida
+    ) {
+      manejadorEmpresaSuspendida();
+    }
+    throw error;
   }
 
   if (respuesta.status === 204) {

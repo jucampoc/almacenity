@@ -16,6 +16,7 @@ export interface UsuarioDePrueba {
   nombre: string;
   rolPredeterminado: RolDePrueba;
   permisos?: string[];
+  empresaSuspendida?: boolean;
   rolAsignado?: RolAsignado | null;
 }
 

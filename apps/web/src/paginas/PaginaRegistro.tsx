@@ -3,7 +3,9 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { MENSAJE_TELEFONO_CON_CUENTA } from '@almacenity/tipos';
 import { ErrorApi } from '../api/cliente';
 import { registrarCliente } from '../api/seguridad';
+import { useComprasDisponibles } from '../carrito/useComprasDisponibles';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
+import { AvisoComprasSuspendidas } from '../componentes/catalogo/AvisoComprasSuspendidas';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
@@ -36,6 +38,7 @@ export function PaginaRegistro() {
   const [errorConfirmacion, asignarErrorConfirmacion] = useState<string | undefined>();
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
+  const comprasDisponibles = useComprasDisponibles();
 
   const origen = (ubicacion.state as EstadoInicioSesion | null)?.origen ?? ORIGEN_POR_DEFECTO;
 
@@ -44,6 +47,26 @@ export function PaginaRegistro() {
   }
   if (usuario && !enviando) {
     return <Navigate to="/" replace />;
+  }
+  if (!comprasDisponibles) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
+        <div className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-borde bg-superficie p-6">
+          <img
+            src="/logo-completo.webp"
+            alt="Almacenity"
+            width={120}
+            height={96}
+            className="mx-auto"
+          />
+          <h1 className="text-center text-titulo text-texto">Crear cuenta</h1>
+          <AvisoComprasSuspendidas />
+          <Link to="/catalogo" className={`${CLASES_BOTON_PRINCIPAL} text-center`}>
+            Ver el catálogo
+          </Link>
+        </div>
+      </main>
+    );
   }
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
