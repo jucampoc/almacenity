@@ -1,0 +1,104 @@
+import { Logger } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
+import type {
+  ClientePlataforma,
+  ConexionPlataformaService,
+} from '../conexion/conexion-plataforma.service';
+import {
+  ESPERA_PRIMERA_PURGA_MS,
+  INTERVALO_PURGA_SESIONES_MS,
+  LOTE_PURGA_SESIONES,
+  MAXIMO_LOTES_POR_PURGA,
+  MENSAJE_PURGA_FALLIDA,
+  PurgaSesionesPlataformaService,
+} from './purga-sesiones-plataforma.service';
+
+function preparar(respuestas: (number | Error)[], url: string | undefined = 'postgresql://x/y') {
+  const consultas: { texto: string; valores: unknown[] }[] = [];
+  const cliente = {
+    $queryRaw: function (partes: TemplateStringsArray, ...valores: unknown[]) {
+      consultas.push({ texto: partes.join('?'), valores });
+      const respuesta = respuestas.length > 1 ? respuestas.shift() : respuestas[0];
+      return respuesta instanceof Error
+        ? Promise.reject(respuesta)
+        : Promise.resolve([{ borradas: respuesta }]);
+    },
+  } as unknown as ClientePlataforma;
+  const conexion = {
+    ejecutar: function (operacion: (cliente: ClientePlataforma) => Promise<unknown>) {
+      return operacion(cliente);
+    },
+  } as unknown as ConexionPlataformaService;
+  const configuracion = {
+    get: function () {
+      return url;
+    },
+  } as unknown as ConfigService;
+  return { servicio: new PurgaSesionesPlataformaService(conexion, configuracion), consultas };
+}
+
+describe('PurgaSesionesPlataformaService', function () {
+  afterEach(function () {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('purga por lotes hasta que un lote no se llena', async function () {
+    const { servicio, consultas } = preparar([LOTE_PURGA_SESIONES, LOTE_PURGA_SESIONES, 7]);
+
+    expect(await servicio.purgar()).toBe(2 * LOTE_PURGA_SESIONES + 7);
+    expect(consultas).toHaveLength(3);
+    expect(consultas[0].texto).toContain('public.purgar_sesiones_operador(');
+    expect(consultas[0].valores).toEqual([LOTE_PURGA_SESIONES]);
+  });
+
+  it('no supera el máximo de lotes por ejecución', async function () {
+    const { servicio, consultas } = preparar([LOTE_PURGA_SESIONES]);
+
+    expect(await servicio.purgar()).toBe(MAXIMO_LOTES_POR_PURGA * LOTE_PURGA_SESIONES);
+    expect(consultas).toHaveLength(MAXIMO_LOTES_POR_PURGA);
+  });
+
+  it('dos purgas simultáneas comparten la misma ejecución', async function () {
+    const { servicio, consultas } = preparar([3]);
+
+    const [primera, segunda] = await Promise.all([servicio.purgar(), servicio.purgar()]);
+
+    expect([primera, segunda]).toEqual([3, 3]);
+    expect(consultas).toHaveLength(1);
+  });
+
+  it('un fallo registra solo un aviso fijo, sin el error', async function () {
+    const aviso = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const { servicio } = preparar([new Error('fallo con postgresql://u:clave@h/b')]);
+
+    expect(await servicio.purgarSinFallar()).toBe(0);
+    expect(aviso.mock.calls).toEqual([[MENSAJE_PURGA_FALLIDA]]);
+  });
+
+  it('programa la primera purga y luego una cada hora, y las cancela al cerrar', async function () {
+    jest.useFakeTimers();
+    const { servicio, consultas } = preparar([0]);
+
+    servicio.onApplicationBootstrap();
+    await jest.advanceTimersByTimeAsync(ESPERA_PRIMERA_PURGA_MS - 1);
+    expect(consultas).toHaveLength(0);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(consultas).toHaveLength(1);
+    await jest.advanceTimersByTimeAsync(INTERVALO_PURGA_SESIONES_MS - ESPERA_PRIMERA_PURGA_MS);
+    expect(consultas).toHaveLength(2);
+    await servicio.onModuleDestroy();
+    await jest.advanceTimersByTimeAsync(2 * INTERVALO_PURGA_SESIONES_MS);
+    expect(consultas).toHaveLength(2);
+  });
+
+  it('sin la conexión de plataforma configurada no programa nada', async function () {
+    jest.useFakeTimers();
+    const { servicio, consultas } = preparar([0], '');
+
+    servicio.onApplicationBootstrap();
+    await jest.advanceTimersByTimeAsync(2 * INTERVALO_PURGA_SESIONES_MS);
+
+    expect(consultas).toHaveLength(0);
+  });
+});

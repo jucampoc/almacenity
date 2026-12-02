@@ -613,6 +613,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'cerrar_sesion_operador(text)',
           'consumir_verificacion_correo_operador(text)',
           'crear_sesion_operador(integer,text)',
+          'purgar_sesiones_operador(integer)',
           'revocar_sesiones_operador(text)',
           'validar_sesion_operador(text)',
         ].map(function (objeto) {
@@ -805,7 +806,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(9);
+      ).toHaveLength(10);
     });
   });
 
@@ -1549,7 +1550,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(9);
+      ).toHaveLength(10);
     });
   });
 });

@@ -1735,7 +1735,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b y 15b-5c están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b, 15b-5c y 15b-5d están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1752,7 +1752,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-5a | Tabla de sesiones y sus privilegios. Implementada | 15b-1, D24, D34, D38 |
 | 15b-5b | Funciones de sesión: crear, validar, cerrar y revocar. Implementada | 15b-5a, D24, D33, D36, D37, D40, D41 |
 | 15b-5c | Servicio de sesiones sin ruta. Implementada | 15b-5b, 15a, D34 |
-| 15b-5d | Purga automática de sesiones cerradas o vencidas | 15b-5a, 15a, D33, D39 |
+| 15b-5d | Purga automática de sesiones cerradas o vencidas. Implementada | 15b-5a, 15a, D33, D39 |
 | 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo | 15b-4d, 15b-5c, D26, D32, D35 |
 | 15b-7 | MFA obligatorio con TOTP y códigos de recuperación | 15b-6, D23, D42 |
 | 15b-8 | Passkeys (WebAuthn) | 15b-7, D23 |
@@ -2176,7 +2176,7 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Función `SECURITY DEFINER` con los controles de D30 (D33) que borra las sesiones cerradas o vencidas hace más de 30 días (D39), en lotes acotados. `EXECUTE` revocado a `PUBLIC` y concedido solo al rol de plataforma (D30 y D33); ningún rol recibe `DELETE` directo sobre la tabla.
   - Ejecución automática periódica.
   - La revisión de D9 sigue siendo un requisito previo a producción (D39).
-- **Pendiente antes de implementarla** (no aprobado):
+- **Pendiente antes de implementarla** (no aprobado como decisión de producto; resuelto como decisión de implementación reversible, ver «Implementación (15b-5d)»):
   - el instante desde el que se cuentan los 30 días de una sesión vencida por inactividad o por vencimiento absoluto (para las cerradas, `cerrada_en`);
   - el mecanismo de programación (tarea de la API, proceso aparte u otro); si exigiera ejecutar la función con un rol distinto del de plataforma, haría falta una decisión nueva;
   - el tamaño de lote y la frecuencia.
@@ -2185,6 +2185,14 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Una sesión rechazada por versión distinta (D41) sigue abierta y solo se purga cuando además vence.
   - Repetir la purga no borra nada más.
   - Controles de la función y ACL; la API y el rol de aprovisionamiento no la ejecutan; ningún rol tiene `DELETE` directo.
+- **Implementación (15b-5d).**
+  - **Decisiones de implementación** (reversibles, no de producto), que resuelven los detalles pendientes de esta tarea:
+    - los 30 días se cuentan desde `cerrada_en` en las sesiones cerradas, y en las abiertas desde el momento en que dejaron de valer: el menor entre `vence_en` y `ultima_actividad_en + 30 minutos`;
+    - la purga la ejecuta la propia API con el rol de plataforma, sin dependencias nuevas: la primera vez un minuto después de arrancar y luego cada hora, con temporizadores que no retienen el proceso;
+    - cada ejecución borra en lotes de 1000 filas, hasta 100 lotes; la función acepta como máximo 10000 por llamada y omite las filas bloqueadas.
+  - **Migración.** `20261229120000_purga_sesiones_operador` crea `purgar_sesiones_operador(limite integer) RETURNS integer`, `SECURITY DEFINER` con los controles de D30. `EXECUTE` solo para el rol de plataforma (`FUNCIONES_PLATAFORMA`). Ningún rol tiene `DELETE` directo.
+  - **Servicio.** `PurgaSesionesPlataformaService`, en `SesionesPlataformaModule` (`apps/api/src/plataforma/sesiones/`). Sin `DATABASE_URL_PLATAFORMA` no programa nada. Dos ejecuciones simultáneas comparten la misma. Un fallo registra solo un aviso fijo. `SesionesPlataformaModule` aún no lo importa ningún módulo: la purga empieza a correr cuando 15b-6 lo importe.
+  - **Pruebas.** Unitarias (`purga-sesiones-plataforma.service.spec.ts`): lotes, máximo de lotes, ejecuciones simultáneas, aviso fijo, programación con temporizadores simulados y sin conexión configurada. E2E (`test/purga-sesiones-operador.e2e-spec.ts`): cerradas, vencidas y vencidas por inactividad con más de 30 días se borran; las vigentes y las recientes se conservan; una sesión de otra versión sigue hasta vencer; límite del lote y repetición sin efecto; definición y ACL de la función; la API y el aprovisionamiento no la ejecutan y ningún rol borra directamente.
 
 **15b-6. Inicio de sesión y guard exclusivo.**
 - **Alcance.**
@@ -2256,7 +2264,6 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
 - la fuente de contraseñas comprometidas;
 - el valor del límite por IP;
 - el procedimiento cuando un operador pierde todos sus factores y sus códigos de recuperación;
-- el instante de referencia, la programación, el lote y la frecuencia de la purga de sesiones (15b-5d);
 - las bibliotecas de Argon2id, TOTP y WebAuthn.
 
 **15c. Permisos de plataforma.**

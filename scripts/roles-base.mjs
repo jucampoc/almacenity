@@ -14,6 +14,7 @@ export const FUNCIONES_PLATAFORMA = [
   'validar_sesion_operador(text)',
   'cerrar_sesion_operador(text)',
   'revocar_sesiones_operador(text)',
+  'purgar_sesiones_operador(integer)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:
