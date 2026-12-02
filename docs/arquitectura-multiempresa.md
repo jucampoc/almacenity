@@ -1713,7 +1713,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3 y 15b-4a están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D32 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a y 15b-4b están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D32 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1722,7 +1722,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-3 | Script de aprovisionamiento y política de contraseñas. Implementada | 15b-2, D27 |
 | 15b-4 | Verificación del correo del operador (tareas 15b-4a a 15b-4e) | 15b-3, D22, D29 a D32 |
 | 15b-4a | Tabla de tokens de verificación y sus privilegios. Implementada | 15b-2, D29 |
-| 15b-4b | Token y canales de envío (simulado y buzón local) | D31 |
+| 15b-4b | Token y canales de envío (simulado y buzón local). Implementada | D31 |
 | 15b-4c | Emisión y reenvío desde el script de aprovisionamiento | 15b-3, 15b-4a, 15b-4b |
 | 15b-4d | Consumo del token con una función `SECURITY DEFINER`, sin ruta | 15a, 15b-4a, D30 |
 | 15b-4e | Ruta de verificación en el origen reservado | 15b-4d, 15b-6, D32 |
@@ -1959,6 +1959,27 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - El canal simulado recibe el destino y el enlace.
   - El canal no configurado rechaza sin mostrar el token.
   - Los errores de los canales no incluyen el token ni el enlace.
+- **Implementación (15b-4b).** Módulos sin Nest en `apps/api/src/plataforma/verificacion-correo/`, para que los usen la CLI de 15b-4c y el servicio de 15b-4d. Ningún módulo de la API los importa todavía.
+  - **Token** (`token-verificacion.ts`):
+    - `generarTokenVerificacion`: 32 bytes de `crypto.randomBytes` en base64url (43 caracteres). `esFormatoDeToken` reconoce ese formato.
+    - `calcularHashToken`: SHA-256 en hexadecimal en minúsculas (64 caracteres), el formato que exige el `CHECK` de 15b-4a.
+    - `hashesCoinciden`: comprueba primero longitud y formato de los dos hashes y devuelve falso sin comparar si no cumplen; si cumplen, compara los 32 bytes con `crypto.timingSafeEqual`.
+  - **Canales** (`canal-correo.ts` y `canal-smtp-local.ts`), con la interfaz `CanalCorreoOperadores.enviarVerificacion({ destinatario, enlace })`:
+    - `CanalSimulado`: guarda en memoria el destinatario y el enlace. Solo lo crean las pruebas.
+    - `CanalSmtpLocal`: cliente SMTP mínimo sobre `node:net`, sin dependencias nuevas, sin autenticación ni TLS. Solo acepta `localhost`, `127.0.0.1` o `::1`, así que no puede apuntar a un proveedor real (D31). Envía un mensaje de texto en UTF-8 codificado en base64 con el enlace, y tiene un tiempo máximo de 10 segundos.
+    - `CanalNoConfigurado`: siempre rechaza, de forma cerrada.
+    - `crearCanalCorreoOperadores(variables)` devuelve el canal SMTP solo si `CORREO_OPERADORES_CANAL` vale `buzon_local` y `CORREO_OPERADORES_SMTP_SERVIDOR`, `CORREO_OPERADORES_SMTP_PUERTO` y `CORREO_OPERADORES_REMITENTE` son válidos; con otro valor, o sin la variable, devuelve el canal no configurado. Una configuración local inválida falla con un mensaje que no repite los valores.
+    - `.env.example` trae la configuración de un buzón local tipo Mailpit (`localhost:1025`). El repositorio no incluye Mailpit ni credenciales: el buzón se levanta aparte.
+  - **Errores.** `ErrorCanalCorreo` lleva un mensaje fijo y, como mucho, un código: el código de respuesta SMTP, «conexión cerrada» o «tiempo agotado». Nunca incluye la respuesta del servidor, el destinatario, el token, el hash ni el enlace, ni encadena la causa. El destinatario y el remitente se validan antes de conectarse para impedir inyección de cabeceras o comandos SMTP.
+  - **Pruebas** (unitarias, en la misma carpeta):
+    - `token-verificacion.spec.ts`: 1000 tokens distintos con el formato esperado; vector conocido de SHA-256; hash determinista que no contiene el token; `timingSafeEqual` recibe dos buffers de 32 bytes; los hashes de otra longitud o fuera de formato se rechazan sin llegar a compararse.
+    - `canal-correo.spec.ts`:
+      - canal simulado y canal no configurado;
+      - configuración desde el entorno, incluidos el servidor que no es local, el puerto inválido y el remitente con salto de línea;
+      - el canal SMTP contra un servidor SMTP falso en `127.0.0.1` dentro de la prueba: comandos, cabeceras y enlace en el cuerpo;
+      - rechazos `550` y `554` con el enlace en la respuesta, cierre de la conexión, tiempo agotado y ausencia de buzón: los errores no contienen secretos;
+      - un destinatario con salto de línea se rechaza sin conectarse.
+    - Las pruebas automatizadas no usan Mailpit. Probar el envío a un Mailpit real queda como comprobación manual de desarrollo.
 
 **15b-4c. Emisión y reenvío.**
 - **Alcance.**
