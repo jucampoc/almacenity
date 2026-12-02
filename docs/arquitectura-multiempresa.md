@@ -1735,7 +1735,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c y 15b-4d están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d y 15b-5a están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1749,7 +1749,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-4d | Consumo del token con una función `SECURITY DEFINER`, sin ruta. Implementada | 15a, 15b-4a, D30 |
 | 15b-4e | Ruta de verificación en el origen reservado | 15b-4d, 15b-6, D32 |
 | 15b-5 | Sesiones por dispositivo en el servidor (tareas 15b-5a a 15b-5d) | 15b-1, D24, D33 a D42 |
-| 15b-5a | Tabla de sesiones y sus privilegios | 15b-1, D24, D34, D38 |
+| 15b-5a | Tabla de sesiones y sus privilegios. Implementada | 15b-1, D24, D34, D38 |
 | 15b-5b | Funciones de sesión: crear, validar, cerrar y revocar | 15b-5a, D24, D33, D36, D37, D40, D41 |
 | 15b-5c | Servicio de sesiones sin ruta | 15b-5b, 15a, D34 |
 | 15b-5d | Purga automática de sesiones cerradas o vencidas | 15b-5a, 15a, D33, D39 |
@@ -2105,6 +2105,25 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - El cierre es irreversible y las columnas inmutables no cambian.
   - Los roles de la API, de aprovisionamiento y de plataforma reciben 42501 al leer o escribir la tabla y su secuencia.
   - Privilegios efectivos exactos de los cuatro roles; repetir `prepararBase` los conserva.
+- **Implementación (15b-5a).**
+  - **Migración.** `20261227120000_sesiones_operador` crea el tipo `motivo_cierre_sesion_operador` (`cierre`, `revocacion`, `rotacion`) y la tabla con `id` (serial), `operador_id`, `identificador_hash`, `version_credencial`, `creada_en` y `ultima_actividad_en` (fecha actual por omisión), `vence_en` (sin valor por omisión: lo fija quien crea la sesión), `cerrada_en`, `motivo_cierre`, `mfa_completado_en` y `actualizado_en`. No tiene `empresa_id`, RLS, políticas ni filas.
+  - **Restricciones.**
+    - `sesiones_operador_identificador_hash_key` (único) y `sesiones_operador_identificador_hash_check` (`^[0-9a-f]{64}$`);
+    - `sesiones_operador_version_credencial_check` (`>= 1`);
+    - `sesiones_operador_cierre_check`: `cerrada_en` y `motivo_cierre` son ambos nulos o ambos no nulos;
+    - `sesiones_operador_ultima_actividad_en_check`: la actividad está entre `creada_en` y `vence_en`. No hay un `CHECK` de 12 horas sobre la misma fila, porque con la rotación de D42 la sesión nueva conserva el vencimiento de la original; el límite lo aplica quien crea la sesión (15b-5b);
+    - `sesiones_operador_operador_id_fkey` hacia `operadores_plataforma`, `RESTRICT` al borrar y al actualizar.
+  - **Índice.** `sesiones_operador_abiertas_idx` sobre `operador_id` con `cerrada_en IS NULL`. Prisma no representa índices parciales: vive solo en la migración.
+  - **Triggers** `BEFORE UPDATE`, con error `23514`:
+    - `sesiones_operador_cierre_definitivo`: un cierre registrado no se deshace ni cambia de fecha o motivo;
+    - `sesiones_operador_columnas_inmutables`: `operador_id`, `identificador_hash`, `version_credencial`, `creada_en` y `vence_en` no cambian;
+    - `sesiones_operador_actualizado_en` fija `actualizado_en`.
+  - **Privilegios.** La tabla, su secuencia, el tipo y las funciones de los triggers son del rol de migraciones; la migración retira los privilegios por omisión. En `scripts/roles-base.mjs` la tabla entra en `TABLAS_SIN_ACCESO_APP`. Los roles de plataforma y de aprovisionamiento no la reciben porque sus ajustes retiran todo y solo conceden sus listas. Ningún rol distinto del dueño tiene acceso a la tabla ni a su secuencia.
+  - **Prisma.** Modelo `SesionOperador` y enum `MotivoCierreSesionOperador`, relacionados con `OperadorPlataforma`.
+  - **Pruebas.**
+    - `test/migracion-sesiones-operador.e2e-spec.ts`: columnas y tipos, valores del enum, restricciones, índices, triggers, ausencia de RLS y propietario de la tabla, la secuencia, el tipo y las funciones; `CHECK` de hash, versión, cierre y actividad, unicidad, llave foránea y motivo desconocido; los tres motivos de cierre y el cierre irreversible; columnas inmutables, mientras la actividad y `mfa_completado_en` sí cambian; `actualizado_en`; un operador con sesiones no se borra ni cambia de id; la migración retira los privilegios por omisión.
+    - `privilegios-base.e2e-spec.ts`: la API no tiene privilegios sobre la tabla, sus columnas ni su secuencia; la API, el rol de plataforma y el de aprovisionamiento reciben 42501 al leer, crear, actualizar, cerrar, borrar o vaciar sesiones y al usar o leer la secuencia; las listas efectivas exactas de los cuatro roles no cambian y repetir `prepararBase` las conserva.
+    - `migracion-operadores-plataforma.e2e-spec.ts` borra primero `sesiones_operador` al recrear la tabla de operadores, y `aislamiento-restricciones.e2e-spec.ts` excluye su llave foránea de las llaves entre tablas de negocio.
 
 **15b-5b. Funciones de sesión.**
 - **Alcance.**

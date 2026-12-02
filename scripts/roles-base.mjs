@@ -4,6 +4,7 @@ export const TABLAS_SIN_ACCESO_APP = [
   '_prisma_migrations',
   'operadores_plataforma',
   'verificaciones_correo_operador',
+  'sesiones_operador',
 ];
 export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
 export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];

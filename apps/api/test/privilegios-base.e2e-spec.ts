@@ -304,6 +304,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
             '_prisma_migrations',
             'operadores_plataforma',
             'verificaciones_correo_operador',
+            'sesiones_operador',
           ],
         ],
       );
@@ -316,7 +317,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                 count(*) FILTER (WHERE has_sequence_privilege(c.oid, 'UPDATE'))::int AS "conUpdate"
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
          WHERE n.nspname = 'public' AND c.relkind = 'S'
-           AND c.relname NOT IN ('operadores_plataforma_id_seq', 'verificaciones_correo_operador_id_seq')`,
+           AND c.relname NOT IN ('operadores_plataforma_id_seq', 'verificaciones_correo_operador_id_seq',
+                                 'sesiones_operador_id_seq')`,
       );
       const secuenciaOperadores = await cliente.query<{
         secuencia: string;
@@ -328,12 +330,14 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                 has_sequence_privilege(s, 'USAGE') AS "uso",
                 has_sequence_privilege(s, 'SELECT') AS "leer",
                 has_sequence_privilege(s, 'UPDATE') AS "actualizar"
-         FROM unnest(ARRAY['operadores_plataforma_id_seq', 'verificaciones_correo_operador_id_seq']) AS s`,
+         FROM unnest(ARRAY['operadores_plataforma_id_seq', 'verificaciones_correo_operador_id_seq',
+                           'sesiones_operador_id_seq']) AS s`,
       );
       const columnas = await cliente.query<{ total: number }>(
         `SELECT count(*)::int AS "total"
          FROM pg_attribute t
-         WHERE t.attrelid = 'verificaciones_correo_operador'::regclass AND t.attnum > 0
+         WHERE t.attrelid IN ('verificaciones_correo_operador'::regclass, 'sesiones_operador'::regclass)
+           AND t.attnum > 0
            AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
              OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
              OR has_column_privilege(t.attrelid, t.attnum, 'UPDATE'))`,
@@ -377,18 +381,20 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         referenciar: false,
         disparar: false,
       },
-      ...['operadores_plataforma', 'verificaciones_correo_operador'].map(function (tabla) {
-        return {
-          tabla,
-          seleccionar: false,
-          insertar: false,
-          actualizar: false,
-          borrar: false,
-          vaciar: false,
-          referenciar: false,
-          disparar: false,
-        };
-      }),
+      ...['operadores_plataforma', 'verificaciones_correo_operador', 'sesiones_operador'].map(
+        function (tabla) {
+          return {
+            tabla,
+            seleccionar: false,
+            insertar: false,
+            actualizar: false,
+            borrar: false,
+            vaciar: false,
+            referenciar: false,
+            disparar: false,
+          };
+        },
+      ),
     ]);
     expect(privilegios.esquema).toEqual({ uso: true, crear: false });
     expect(privilegios.secuencias).toEqual({ sinUso: 0, conUpdate: 0 });
@@ -400,6 +406,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         leer: false,
         actualizar: false,
       },
+      { secuencia: 'sesiones_operador_id_seq', uso: false, leer: false, actualizar: false },
     ]);
     expect(privilegios.columnasTokens).toBe(0);
   });
@@ -442,6 +449,23 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
     ],
     ['borrar tokens de verificación', 'DELETE FROM verificaciones_correo_operador'],
     ['usar la secuencia de tokens', "SELECT nextval('verificaciones_correo_operador_id_seq')"],
+    ['leer sesiones de operadores', 'SELECT * FROM sesiones_operador'],
+    [
+      'crear sesiones de operadores',
+      "INSERT INTO sesiones_operador (operador_id, identificador_hash, version_credencial, vence_en) VALUES (1, repeat('a', 64), 1, now() + interval '12 hours')",
+    ],
+    [
+      'actualizar sesiones de operadores',
+      'UPDATE sesiones_operador SET ultima_actividad_en = now()',
+    ],
+    [
+      'cerrar sesiones de operadores',
+      "UPDATE sesiones_operador SET cerrada_en = now(), motivo_cierre = 'cierre'",
+    ],
+    ['borrar sesiones de operadores', 'DELETE FROM sesiones_operador'],
+    ['vaciar sesiones de operadores', 'TRUNCATE sesiones_operador'],
+    ['usar la secuencia de sesiones', "SELECT nextval('sesiones_operador_id_seq')"],
+    ['leer la secuencia de sesiones', 'SELECT last_value FROM sesiones_operador_id_seq'],
   ])('el rol de la api no puede %s', async function (_caso, sentencia) {
     const error = await conCliente(poolApp, function (cliente) {
       return fallaPorPrivilegio(cliente, sentencia);
@@ -708,6 +732,23 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       ['borrar tokens', 'DELETE FROM verificaciones_correo_operador'],
       ['vaciar tokens', 'TRUNCATE verificaciones_correo_operador'],
       ['usar la secuencia de tokens', "SELECT nextval('verificaciones_correo_operador_id_seq')"],
+      ['leer sesiones de operadores', 'SELECT * FROM sesiones_operador'],
+      [
+        'crear sesiones de operadores',
+        "INSERT INTO sesiones_operador (operador_id, identificador_hash, version_credencial, vence_en) VALUES (1, repeat('a', 64), 1, now() + interval '12 hours')",
+      ],
+      [
+        'actualizar sesiones de operadores',
+        'UPDATE sesiones_operador SET ultima_actividad_en = now()',
+      ],
+      [
+        'cerrar sesiones de operadores',
+        "UPDATE sesiones_operador SET cerrada_en = now(), motivo_cierre = 'cierre'",
+      ],
+      ['borrar sesiones de operadores', 'DELETE FROM sesiones_operador'],
+      ['vaciar sesiones de operadores', 'TRUNCATE sesiones_operador'],
+      ['usar la secuencia de sesiones', "SELECT nextval('sesiones_operador_id_seq')"],
+      ['leer la secuencia de sesiones', 'SELECT last_value FROM sesiones_operador_id_seq'],
       ['leer el historial de migraciones', 'SELECT * FROM _prisma_migrations'],
       ['crear una tabla', 'CREATE TABLE prueba_plataforma (id int)'],
       ['crear una tabla temporal', 'CREATE TEMPORARY TABLE prueba_plataforma (id int)'],
@@ -1409,6 +1450,23 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       ['vaciar operadores', 'TRUNCATE operadores_plataforma'],
       ['leer la secuencia de operadores', 'SELECT last_value FROM operadores_plataforma_id_seq'],
       ['mover la secuencia de operadores', "SELECT setval('operadores_plataforma_id_seq', 1000)"],
+      ['leer sesiones de operadores', 'SELECT * FROM sesiones_operador'],
+      [
+        'crear sesiones de operadores',
+        "INSERT INTO sesiones_operador (operador_id, identificador_hash, version_credencial, vence_en) VALUES (1, repeat('a', 64), 1, now() + interval '12 hours')",
+      ],
+      [
+        'actualizar sesiones de operadores',
+        'UPDATE sesiones_operador SET ultima_actividad_en = now()',
+      ],
+      [
+        'cerrar sesiones de operadores',
+        "UPDATE sesiones_operador SET cerrada_en = now(), motivo_cierre = 'cierre'",
+      ],
+      ['borrar sesiones de operadores', 'DELETE FROM sesiones_operador'],
+      ['vaciar sesiones de operadores', 'TRUNCATE sesiones_operador'],
+      ['usar la secuencia de sesiones', "SELECT nextval('sesiones_operador_id_seq')"],
+      ['leer la secuencia de sesiones', 'SELECT last_value FROM sesiones_operador_id_seq'],
       ['usar la secuencia de productos', "SELECT nextval('productos_id_seq')"],
       ['usar la secuencia de usuarios', "SELECT nextval('usuarios_id_seq')"],
       ['leer empresas', 'SELECT * FROM empresas LIMIT 1'],

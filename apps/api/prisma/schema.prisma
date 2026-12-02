@@ -187,6 +187,7 @@ model OperadorPlataforma {
   actualizadoEn      DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   verificacionesCorreo VerificacionCorreoOperador[]
+  sesiones             SesionOperador[]
 
   @@map("operadores_plataforma")
 }
@@ -204,6 +205,31 @@ model VerificacionCorreoOperador {
 
   @@index([operadorId])
   @@map("verificaciones_correo_operador")
+}
+
+enum MotivoCierreSesionOperador {
+  cierre
+  revocacion
+  rotacion
+
+  @@map("motivo_cierre_sesion_operador")
+}
+
+model SesionOperador {
+  id                Int                         @id @default(autoincrement())
+  operadorId        Int                         @map("operador_id")
+  identificadorHash String                      @unique @map("identificador_hash")
+  versionCredencial Int                         @map("version_credencial")
+  creadaEn          DateTime                    @default(now()) @map("creada_en") @db.Timestamptz(3)
+  ultimaActividadEn DateTime                    @default(now()) @map("ultima_actividad_en") @db.Timestamptz(3)
+  venceEn           DateTime                    @map("vence_en") @db.Timestamptz(3)
+  cerradaEn         DateTime?                   @map("cerrada_en") @db.Timestamptz(3)
+  motivoCierre      MotivoCierreSesionOperador? @map("motivo_cierre")
+  mfaCompletadoEn   DateTime?                   @map("mfa_completado_en") @db.Timestamptz(3)
+  actualizadoEn     DateTime                    @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  operador          OperadorPlataforma          @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("sesiones_operador")
 }
 
 model Usuario {
