@@ -19,6 +19,7 @@ import {
 import { numeroFacturaNueva, numeroPedidoNuevo } from './numeracion-prueba';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 import type { PrismaClient } from './../src/generated/prisma/client';
+import { hostDeToken } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-finanzas.e2e-spec.ts';
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -60,7 +61,8 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
   function como(rol: Rol, metodo: Metodo, ruta: string) {
     return request(app.getHttpServer())
       [metodo](`/api/finanzas${ruta}`)
-      .set('Authorization', `Bearer ${tokens[rol]}`);
+      .set('Authorization', `Bearer ${tokens[rol]}`)
+      .set('Host', hostDeToken(tokens[rol]));
   }
 
   async function huellaB(): Promise<Record<string, string>> {
@@ -417,6 +419,7 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
       const pago = await request(app.getHttpServer())
         .post(`/api/finanzas/facturas/${facturaCobrableB}/pagos`)
         .set('Authorization', `Bearer ${token}`)
+        .set('Host', hostDeToken(token))
         .send({ monto: 1000, medio: 'efectivo', claveIdempotencia: clave });
 
       expect(pago.status).toBe(201);

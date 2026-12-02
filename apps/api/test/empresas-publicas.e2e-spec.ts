@@ -232,14 +232,11 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
       }
     });
 
-    it('en el subdominio de su empresa la respuesta es la misma que sin subdominio', async function () {
-      const conHostA = await privada('/inventario/productos', tokenA, HOST_A).expect(200);
-      const sinHostA = await privada('/inventario/productos', tokenA).expect(200);
-      const perfilB = await privada('/seguridad/perfil', tokenB, HOST_B).expect(200);
-      const perfilBSinHost = await privada('/seguridad/perfil', tokenB).expect(200);
-
-      expect(conHostA.body).toEqual(sinHostA.body);
-      expect(perfilB.body).toEqual(perfilBSinHost.body);
+    it('con varias empresas, cada token responde en su subdominio y sin subdominio responde 401 (15f)', async function () {
+      await privada('/inventario/productos', tokenA, HOST_A).expect(200);
+      await privada('/seguridad/perfil', tokenB, HOST_B).expect(200);
+      await privada('/inventario/productos', tokenA).expect(401);
+      await privada('/seguridad/perfil', tokenB).expect(401);
     });
 
     it('el subdominio nunca autoriza: sin token sigue respondiendo 401', async function () {

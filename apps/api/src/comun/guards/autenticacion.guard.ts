@@ -46,7 +46,11 @@ export class AutenticacionGuard implements CanActivate {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
     const empresaDelHost = await this.empresas.empresaDelHostPrivado(solicitud.hostname);
-    if (empresaDelHost !== SIN_SUBDOMINIO && empresaDelHost !== vigente.empresaId) {
+    const sinSubdominio = empresaDelHost === SIN_SUBDOMINIO;
+    if (
+      (!sinSubdominio && empresaDelHost !== vigente.empresaId) ||
+      (sinSubdominio && (await this.empresas.exigeSubdominioPrivado()))
+    ) {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
     fijarSesionEnContexto(vigente.sub, vigente.empresaId);

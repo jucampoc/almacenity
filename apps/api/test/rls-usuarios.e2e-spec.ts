@@ -19,7 +19,7 @@ import {
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
-import { hostDeEmpresa } from './dominio-e2e';
+import { hostDeEmpresa, hostDeToken } from './dominio-e2e';
 import {
   asignacionDeRol,
   borrarHistorialPermisosDePrueba,
@@ -171,7 +171,7 @@ describe('Row Level Security en las tablas de relación con usuarios (e2e)', fun
     const peticion = request(app.getHttpServer())
       [metodo](`/api${ruta}`)
       .set('Authorization', `Bearer ${token}`);
-    return host ? peticion.set('Host', host) : peticion;
+    return peticion.set('Host', host ?? hostDeToken(token));
   }
 
   beforeAll(async function () {

@@ -19,4 +19,11 @@ export class EmpresaPublicaRepository {
       });
     });
   }
+
+  async hayVariasEmpresas(): Promise<boolean> {
+    const empresas = await this.prisma.fueraDeEmpresa('resolucion-de-empresa', function (cliente) {
+      return cliente.empresa.findMany({ select: { id: true }, take: 2 });
+    });
+    return empresas.length > 1;
+  }
 }

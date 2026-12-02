@@ -20,7 +20,7 @@ import {
 } from './aislamiento/semilla-empresa-b';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { MENSAJE_SESION_INVALIDA } from './../src/comun/mensajes';
-import { hostDeEmpresa } from './dominio-e2e';
+import { hostDeEmpresa, hostDeToken } from './dominio-e2e';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const RUTA = '/api/prueba-contexto';
@@ -85,7 +85,10 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
   }
 
   function consultar(token: string, ruta = RUTA) {
-    return request(app.getHttpServer()).get(ruta).set('Authorization', `Bearer ${token}`);
+    return request(app.getHttpServer())
+      .get(ruta)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Host', hostDeToken(token));
   }
 
   async function tokenAntiguo(usuarioId: number): Promise<string> {
@@ -263,6 +266,7 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
     const porCuerpo = await request(app.getHttpServer())
       .post(RUTA)
       .set('Authorization', `Bearer ${tokenA}`)
+      .set('Host', hostDeToken(tokenA))
       .send({ empresaId: semilla.empresaId, usuarioId: semilla.usuarios.dueno.id })
       .expect(201);
 

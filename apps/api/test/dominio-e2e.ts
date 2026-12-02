@@ -6,3 +6,18 @@ export function hostDeEmpresa(identificador: string): string {
 
 export const HOST_PLATAFORMA_E2E = `admin.${DOMINIO_E2E}`;
 export const ORIGEN_PLATAFORMA_E2E = `https://${HOST_PLATAFORMA_E2E}`;
+
+const SUBDOMINIOS_DE_PRUEBA = new Map<number, string>([[1, 'principal']]);
+
+export function registrarSubdominioDePrueba(empresaId: number, subdominio: string): void {
+  SUBDOMINIOS_DE_PRUEBA.set(empresaId, subdominio);
+}
+
+export function hostDeToken(token: string): string {
+  const carga = JSON.parse(
+    Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8'),
+  ) as {
+    empresaId?: number;
+  };
+  return hostDeEmpresa(SUBDOMINIOS_DE_PRUEBA.get(Number(carga.empresaId)) ?? 'principal');
+}

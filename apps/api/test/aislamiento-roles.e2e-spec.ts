@@ -16,6 +16,7 @@ import {
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import { asignacionDeRol, clientePropietario } from './propietario';
+import { hostDeToken } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-roles.e2e-spec.ts';
 const PREFIJO_TELEFONO = '3990055';
@@ -39,7 +40,8 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
     cubiertas.add(`${metodo.toUpperCase()} /api/seguridad${plantilla}`);
     return request(app.getHttpServer())
       [metodo](`/api/seguridad${ruta}`)
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${token}`)
+      .set('Host', hostDeToken(token));
   }
 
   async function huellaB(): Promise<Record<string, string>> {
@@ -94,6 +96,7 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
     const creado = await request(app.getHttpServer())
       .post('/api/seguridad/roles')
       .set('Authorization', `Bearer ${tokenDuenoB}`)
+      .set('Host', hostDeToken(tokenDuenoB))
       .send({ nombre: NOMBRE_ROL_B, permisos: ['productos.ver'] })
       .expect(201);
     rolB = creado.body as RolEmpresa;
@@ -200,6 +203,7 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
       request(app.getHttpServer())
         .patch(`/api/seguridad/usuarios/${usuarioA}`)
         .set('Authorization', `Bearer ${tokenDuenoA}`)
+        .set('Host', hostDeToken(tokenDuenoA))
         .send({ rolId: rolB.id }),
       400,
     );
@@ -213,6 +217,7 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
       request(app.getHttpServer())
         .post('/api/seguridad/usuarios')
         .set('Authorization', `Bearer ${tokenDuenoA}`)
+        .set('Host', hostDeToken(tokenDuenoA))
         .send({
           nombre: 'Aislamiento roles con rol ajeno',
           telefono: `${PREFIJO_TELEFONO}002`,
@@ -228,6 +233,7 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
     const respuesta = await request(app.getHttpServer())
       .get(`/api/seguridad/roles/${rolB.id}`)
       .set('Authorization', `Bearer ${tokenDuenoB}`)
+      .set('Host', hostDeToken(tokenDuenoB))
       .expect(200);
 
     expect(respuesta.body).toMatchObject({ id: rolB.id, nombre: NOMBRE_ROL_B });

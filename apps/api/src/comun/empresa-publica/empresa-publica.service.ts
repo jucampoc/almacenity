@@ -49,6 +49,10 @@ export class EmpresaPublicaService {
     return empresa;
   }
 
+  exigeSubdominioPrivado(): Promise<boolean> {
+    return this.repositorio.hayVariasEmpresas();
+  }
+
   async empresaDelHostPrivado(
     host: string | undefined,
   ): Promise<number | null | typeof SIN_SUBDOMINIO> {

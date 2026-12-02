@@ -961,7 +961,7 @@ La empresa se resuelve antes de cualquier consulta, a partir del subdominio de l
 - **Pendiente de la fase 13:**
   - la web en cada subdominio;
   - la configuración del proxy de producción;
-  - exigir un subdominio en las rutas privadas cuando exista más de una empresa real (subfase 15f, sección 10.1).
+  - exigir un subdominio en las rutas privadas cuando exista más de una empresa real (subfase 15f, sección 10.1; implementado en el código de la API).
 
 Rutas afectadas:
 
@@ -1679,7 +1679,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15c | Permisos de plataforma. Implementada | 15b (con MFA, 15b-7) |
 | 15d | `subdominio` separado de `identificador` y marca de empresa interna. Implementada | 15c, D8, D19, D21 |
 | 15e | Alta de empresas con función acotada, roles predeterminados e invitación del primer dueño. Implementada en código; deshabilitada en producción hasta integrar el canal de envío (D17) | 15d, D16, D17 |
-| 15f | Subdominio obligatorio en las rutas privadas | 15d |
+| 15f | Subdominio obligatorio en las rutas privadas. Implementada | 15d |
 | 15g | Retiro de la restricción de una sola empresa | 15e, 15f |
 | 15h | Estado operativo, suspensión y reactivación | 15d, D16, D20 |
 | 15i | Guard de suspensión en las rutas privadas | 15h, D18, D21 |
@@ -2494,6 +2494,12 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Token válido sin subdominio → rechazo; con su subdominio → acceso.
   - Subdominio de otra empresa → 401.
   - Tiempo real y push siguen la misma regla.
+- **Implementación (15f).**
+  - `AutenticacionGuard`: después de validar el token, si el host no tiene subdominio de `DOMINIO_PUBLICO` (otro dominio, IP o `DOMINIO_PUBLICO` vacío) y existe más de una empresa, responde el 401 genérico sin fijar el contexto. Un subdominio de otra empresa, uno desconocido o la raíz del dominio siguen respondiendo 401 como desde la fase 13. Con una sola empresa, una petición sin subdominio sigue pasando, así que el despliegue actual no cambia.
+  - «Más de una empresa» cuenta todas las filas de `empresas` (activas o no, interna incluida), con una consulta acotada (`take: 2`) solo cuando la petición llega sin subdominio. Decisión de implementación reversible.
+  - `EMPRESA_PUBLICA_LOCAL` sigue resolviendo solo las rutas públicas. En desarrollo local con varias empresas hay que usar `DOMINIO_PUBLICO` y subdominios (por ejemplo `*.localhost`).
+  - El tiempo real (`GET /api/tiempo-real/eventos`) y push pasan por el mismo guard, así que siguen la regla sin código propio.
+  - **Pruebas.** E2E `test/subdominio-obligatorio.e2e-spec.ts` (6): con una empresa el token sirve con o sin subdominio; con dos, sin subdominio, con IP o con otro dominio responde 401 y en su subdominio 200; subdominio de otra empresa, desconocido, raíz o con dos etiquetas → 401; tiempo real y push con la misma regla; `EMPRESA_PUBLICA_LOCAL` solo en rutas públicas; al volver a una empresa la petición sin subdominio vuelve a pasar. Unitaria del guard ampliada. Las suites que conviven con la empresa B ahora envían el host de la empresa del token (`hostDeToken` en `test/dominio-e2e.ts`), y `empresas-publicas` cambia la expectativa de «sin subdominio responde igual» a 401.
 
 **15g. Retiro de la restricción de una sola empresa.**
 - **Alcance.**

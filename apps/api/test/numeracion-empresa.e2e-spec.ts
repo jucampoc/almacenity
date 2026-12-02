@@ -27,6 +27,7 @@ import {
 } from './aislamiento/sql-revertido';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, poolPropietario, usuarioDeEmpresaInicial } from './propietario';
+import { hostDeToken } from './dominio-e2e';
 
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PREFIJO = 'NUMEMP-';
@@ -82,7 +83,10 @@ describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
   }
 
   function como(token: string, metodo: 'get' | 'post', ruta: string) {
-    return request(app.getHttpServer())[metodo](ruta).set('Authorization', `Bearer ${token}`);
+    return request(app.getHttpServer())
+      [metodo](ruta)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Host', hostDeToken(token));
   }
 
   function pedirEnA() {

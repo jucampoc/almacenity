@@ -16,6 +16,7 @@ import {
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
+import { hostDeToken } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-ventas.e2e-spec.ts';
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -71,7 +72,8 @@ describe('Aislamiento de ventas, empaque, entregas y devoluciones entre empresas
   function como(rol: Rol, metodo: Metodo, ruta: string) {
     return request(app.getHttpServer())
       [metodo](`/api/ventas${ruta}`)
-      .set('Authorization', `Bearer ${tokens[rol]}`);
+      .set('Authorization', `Bearer ${tokens[rol]}`)
+      .set('Host', hostDeToken(tokens[rol]));
   }
 
   async function huellaB(): Promise<Record<string, string>> {

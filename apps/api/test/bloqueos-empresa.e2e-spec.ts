@@ -26,6 +26,7 @@ import {
   usuarioDeEmpresaInicial,
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
+import { hostDeToken } from './dominio-e2e';
 
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const TELEFONO_DUENO_A = process.env.SEMILLA_DUENO_TELEFONO as string;
@@ -74,6 +75,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
     return request(app.getHttpServer())
       .patch(`/api/seguridad/usuarios/${id}`)
       .set('Authorization', `Bearer ${token}`)
+      .set('Host', hostDeToken(token))
       .send(cambios);
   }
 
@@ -297,6 +299,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
         const respuesta = await request(app.getHttpServer())
           .post('/api/ventas/pedidos/por-cliente')
           .set('Authorization', `Bearer ${tokenEncargadaB}`)
+          .set('Host', hostDeToken(tokenEncargadaB))
           .send({
             clienteId: semilla.clienteId,
             lineas: [{ varianteId: semilla.varianteId, cantidad: 1, precioEsperado: 10000 }],
@@ -371,6 +374,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
         return request(app.getHttpServer())
           .post(`/api/finanzas/facturas/${numero}/pagos`)
           .set('Authorization', `Bearer ${token}`)
+          .set('Host', hostDeToken(token))
           .send(cuerpo);
       };
 

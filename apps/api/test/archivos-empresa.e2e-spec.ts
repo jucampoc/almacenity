@@ -27,7 +27,7 @@ import {
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
-import { DOMINIO_E2E, hostDeEmpresa } from './dominio-e2e';
+import { DOMINIO_E2E, hostDeEmpresa, hostDeToken } from './dominio-e2e';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
@@ -90,6 +90,7 @@ describe('Archivos por empresa (e2e)', function () {
     const respuesta = await servidor()
       .post(`/api/inventario/productos/${productoId}/fotos`)
       .set('Authorization', `Bearer ${token}`)
+      .set('Host', hostDeToken(token))
       .attach('foto', jpeg, 'foto.jpg')
       .expect(201);
     return respuesta.body as FotoProducto;
@@ -99,13 +100,17 @@ describe('Archivos por empresa (e2e)', function () {
     const respuesta = await servidor()
       .post(`/api/ventas/devoluciones/${id}/fotos`)
       .set('Authorization', `Bearer ${token}`)
+      .set('Host', hostDeToken(token))
       .attach('foto', jpeg, 'foto.jpg')
       .expect(201);
     return respuesta.body as DetalleDevolucion;
   }
 
   async function detalleDevolucion(token: string, id: number): Promise<request.Response> {
-    return servidor().get(`/api/ventas/devoluciones/${id}`).set('Authorization', `Bearer ${token}`);
+    return servidor()
+      .get(`/api/ventas/devoluciones/${id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Host', hostDeToken(token));
   }
 
   async function crearDevolucionA(): Promise<number> {
@@ -394,10 +399,15 @@ describe('Archivos por empresa (e2e)', function () {
 
     it('no sirve la URL guardada sin firma, ni por la ruta pública ni por la privada', async function () {
       await servidor().get(filaA).expect(404);
-      await servidor().get(filaA).set('Authorization', `Bearer ${tokenA}`).expect(404);
+      await servidor()
+        .get(filaA)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .set('Host', hostDeToken(tokenA))
+        .expect(404);
       await servidor()
         .get(filaB.replace('/api/archivos/', '/api/archivos/privados/'))
         .set('Authorization', `Bearer ${tokenA}`)
+        .set('Host', hostDeToken(tokenA))
         .expect(403);
     });
 

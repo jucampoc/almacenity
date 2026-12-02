@@ -9,6 +9,7 @@ import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { asignacionDeRol, clientePropietario } from './propietario';
+import { hostDeToken } from './dominio-e2e';
 
 const PREFIJO_TELEFONO = '3990056';
 const PREFIJO_ROL = 'Admin roles e2e';
@@ -31,7 +32,8 @@ describe('Administración de roles por empresa (e2e)', function () {
   function como(token: string, metodo: Metodo, ruta: string) {
     return request(app.getHttpServer())
       [metodo](`/api${ruta}`)
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${token}`)
+      .set('Host', hostDeToken(token));
   }
 
   function mensaje(respuesta: request.Response): unknown {

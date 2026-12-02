@@ -25,6 +25,7 @@ import {
   quitarAjustesDePrueba,
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
+import { hostDeToken } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-seguridad.e2e-spec.ts';
 const PREFIJO_TELEFONO = '3990051';
@@ -55,7 +56,8 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
     cubiertas.add(`${metodo.toUpperCase()} /api/seguridad${plantilla}`);
     return request(app.getHttpServer())
       [metodo](`/api/seguridad${ruta}`)
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${token}`)
+      .set('Host', hostDeToken(token));
   }
 
   async function huellaB(): Promise<Record<string, string>> {

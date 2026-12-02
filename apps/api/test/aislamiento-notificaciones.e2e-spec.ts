@@ -21,6 +21,7 @@ import {
 } from './aislamiento/semilla-empresa-b';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
+import { hostDeToken } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-notificaciones.e2e-spec.ts';
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
@@ -80,7 +81,8 @@ describe('Aislamiento de push, tiempo real y límites entre empresas (e2e)', fun
   function como(quien: Quien, metodo: 'get' | 'put' | 'post' | 'delete', ruta: string) {
     return request(app.getHttpServer())
       [metodo](ruta)
-      .set('Authorization', `Bearer ${tokens[quien]}`);
+      .set('Authorization', `Bearer ${tokens[quien]}`)
+      .set('Host', hostDeToken(tokens[quien]));
   }
 
   function suscribir(quien: Quien, nombre: string) {
@@ -129,6 +131,7 @@ describe('Aislamiento de push, tiempo real y límites entre empresas (e2e)', fun
           headers: {
             Accept: 'text/event-stream',
             Authorization: `Bearer ${tokens[quien]}`,
+            Host: hostDeToken(tokens[quien]),
             ...encabezados,
           },
         },

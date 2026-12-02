@@ -51,7 +51,10 @@ describe('AutenticacionGuard', function () {
     permisos: [],
   };
   const seguridadSimulada = { validarSesion: jest.fn() };
-  const empresasSimuladas = { empresaDelHostPrivado: jest.fn() };
+  const empresasSimuladas = {
+    empresaDelHostPrivado: jest.fn(),
+    exigeSubdominioPrivado: jest.fn(),
+  };
   let guard: AutenticacionGuard;
 
   beforeEach(function () {
@@ -59,6 +62,8 @@ describe('AutenticacionGuard', function () {
     seguridadSimulada.validarSesion.mockResolvedValue(vigente);
     empresasSimuladas.empresaDelHostPrivado.mockReset();
     empresasSimuladas.empresaDelHostPrivado.mockResolvedValue(SIN_SUBDOMINIO);
+    empresasSimuladas.exigeSubdominioPrivado.mockReset();
+    empresasSimuladas.exigeSubdominioPrivado.mockResolvedValue(false);
     guard = new AutenticacionGuard(
       new Reflector(),
       seguridadSimulada as unknown as SeguridadService,
@@ -170,6 +175,28 @@ describe('AutenticacionGuard', function () {
     },
   );
 
+  it('sin subdominio y con varias empresas responde 401 sin fijar el contexto (15f)', async function () {
+    empresasSimuladas.exigeSubdominioPrivado.mockResolvedValue(true);
+    const solicitud: Partial<SolicitudAutenticada> = {};
+
+    await ejecutarConContexto(async function () {
+      await expect(guard.canActivate(conToken(solicitud))).rejects.toThrow(
+        new UnauthorizedException('La sesión no es válida o expiró'),
+      );
+      expect(contextoDePeticion()).toEqual({});
+    });
+    expect(solicitud.usuario).toBeUndefined();
+  });
+
+  it('con subdominio no consulta si hay varias empresas', async function () {
+    empresasSimuladas.empresaDelHostPrivado.mockResolvedValue(3);
+
+    await ejecutarConContexto(async function () {
+      await expect(guard.canActivate(conToken())).resolves.toBe(true);
+    });
+    expect(empresasSimuladas.exigeSubdominioPrivado).not.toHaveBeenCalled();
+  });
+
   it('falla si la petición no tiene contexto, en vez de seguir sin empresa', async function () {
     await expect(guard.canActivate(conToken())).rejects.toThrow(
       'La petición no tiene contexto; falta el middleware de contexto.',
@@ -180,7 +207,10 @@ describe('AutenticacionGuard', function () {
 describe('AutenticacionGuard con la validación real del token', function () {
   const jwt = new JwtService({ secret: 'secreto-del-guard', signOptions: { expiresIn: '1h' } });
   const repositorio = { buscarUsuarioVigente: jest.fn() };
-  const empresas = { empresaDelHostPrivado: jest.fn() };
+  const empresas = {
+    empresaDelHostPrivado: jest.fn(),
+    exigeSubdominioPrivado: jest.fn().mockResolvedValue(false),
+  };
   const guard = new AutenticacionGuard(
     new Reflector(),
     new SeguridadService(repositorio as unknown as SeguridadRepository, jwt),
