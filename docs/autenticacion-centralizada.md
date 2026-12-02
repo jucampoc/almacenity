@@ -1,10 +1,10 @@
 # Autenticación centralizada
 
-Estado: **diseño aprobado, sin implementar.** Nada de este documento existe todavía en el código, el esquema ni la configuración. Las decisiones aprobadas son D43 a D84 (sección 7.1; su texto de referencia también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md)).
+Estado: **diseño aprobado, sin implementar.** Nada de este documento existe todavía en el código, el esquema ni la configuración. Las decisiones aprobadas son D43 a D85 (sección 7.1; su texto de referencia también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md)).
 
 Cómo leer este documento:
 
-- **Aprobado:** solo D43 a D84 y lo que se deriva directamente de ellas.
+- **Aprobado:** solo D43 a D85 y lo que se deriva directamente de ellas.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
@@ -70,7 +70,7 @@ Recomendación de tablas:
 - **`usuarios`** pasa a ser la **membresía laboral**: agrega `identidad_id`, con único `(identidad_id, empresa_id)` entre las membresías laborales. Conserva `empresa_id`, `clase`, `rol_id`, `activo` y todas las referencias históricas hacia `usuarios.id` (D1a), que no cambian. Teléfono, correo y contraseña salen de `usuarios` en la contracción (sección 6). Conservar `usuarios.nombre` como copia histórica o retirarlo se define al implementar.
 - **Perfil de cliente** (D64, D70, D71): separado de la membresía laboral. Hoy un cliente con cuenta es una fila de `usuarios` de clase cliente más su registro en `clientes`. Con D71, la llave del perfil no puede ser la misma única de la membresía laboral; puede seguir siendo una fila de `usuarios` de clase cliente con su propia llave, o asociar `clientes` directamente a la cuenta. Las referencias históricas de pedidos a `clientes.id` no cambian.
 - **`clientes`**: un registro de contacto sin cuenta creado por empleados (D72) queda con `usuario_id` vacío hasta que el cliente confirme la vinculación con teléfono verificado.
-- **`invitaciones`** a una empresa (D59, D67): generalizan `invitaciones_dueno` para las membresías laborales, de un solo uso (D83).
+- **`invitaciones`** a una empresa (D59, D67): generalizan `invitaciones_dueno` para las membresías laborales, de un solo uso y con vigencia de 72 horas (D83). La invitación del primer dueño es una excepción y vence en 24 horas (D17, D85).
 - **`autorizaciones_promociones`** (D79): una fila por cuenta, empresa y canal, con fecha, texto o versión aceptada y fecha de retiro. Es un historial: retirar no borra la aceptación anterior.
 - **Sesiones de cuenta** en el servidor (D55, D69, D81, D82): hash del identificador, identidad, membresía activa (vacía en la sesión de identidad), vencimiento absoluto, última actividad y versión de credencial, como las de operadores (D33 a D42) pero en tablas separadas (D51).
 - **Traspasos de carrito y códigos de resultado** (D58, D73): de un solo uso, ligados a la empresa del subdominio de origen.
@@ -81,7 +81,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D84 es recomendación.
+Lo que no está en D43 a D85 es recomendación.
 
 ### 3.1 Dominios y entrada
 
@@ -184,7 +184,7 @@ Aprobado (D56, D59, D67, D68):
 
 Alcance de D59 (historial): su texto aprobado dice "alta en una empresa mediante invitación aceptada por la persona". El dueño del producto aclaró que se aplica a las membresías laborales y no decide el perfil de cliente. Una versión anterior de este documento la aplicaba a cualquier membresía; esa lectura quedó corregida.
 
-Primer dueño de una empresa nueva (D17, 15e): aceptar la invitación crea la membresía Dueño en la cuenta del teléfono si ya existe, sin cambiar sus credenciales. Su vigencia frente a D83 está pendiente (sección 7.2).
+Primer dueño de una empresa nueva (D17, 15e): aceptar la invitación crea la membresía Dueño en la cuenta del teléfono si ya existe, sin cambiar sus credenciales. Esa invitación vence en 24 horas (D17): es una excepción a las 72 horas que D83 fija para las demás invitaciones de empleados (D85).
 
 Recomendación: la respuesta al dueño al invitar es la misma exista o no la cuenta; el enmascaramiento deja visibles solo unos pocos caracteres.
 
@@ -436,7 +436,7 @@ No se sabe si la base real tiene duplicados: no se consultó. La base `_e2e` los
 
 ### 7.1 Aprobadas
 
-D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempresa.md`. Las siguientes fueron confirmadas por el dueño del producto. D65 a D84 convierten en decisiones algunas recomendaciones anteriores de este documento y resuelven pendientes que estaban abiertos; la sección 7.4 indica qué resolvió cada una.
+D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempresa.md`. Las siguientes fueron confirmadas por el dueño del producto. D65 a D85 convierten en decisiones algunas recomendaciones anteriores de este documento y resuelven pendientes que estaban abiertos; la sección 7.4 indica qué resolvió cada una.
 
 | ID | Decisión |
 |---|---|
@@ -471,21 +471,21 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D80 | Los límites usan contadores compartidos y atómicos en PostgreSQL, por IP e identificador normalizado. Umbral inicial: cinco fallos por cuenta en 15 minutos, con demoras progresivas y sin bloqueo indefinido por intentos ajenos. Precisa D57 |
 | D81 | Duración inicial de la sesión: máximo 12 horas y 60 minutos de inactividad. Se revoca ante cambios de credenciales o de membresía |
 | D82 | Máximo de cinco sesiones simultáneas por cuenta |
-| D83 | Vigencia inicial: 10 minutos para los códigos de verificación, 5 minutos para el traspaso del carrito y 72 horas para las invitaciones. Todos son de un solo uso |
+| D83 | Vigencia inicial: 10 minutos para los códigos de verificación, 5 minutos para el traspaso del carrito y 72 horas para las invitaciones. Todos son de un solo uso. Precisada por D85: las 72 horas son para las invitaciones de empleados distintas de la del primer dueño |
 | D84 | Los proveedores de SMS y correo deben cubrir los países donde opere Almacenity y conectarse mediante interfaces intercambiables. No se elige ninguna marca ni proveedor sin aprobación |
+| D85 | La invitación del primer dueño de una empresa nueva (D17) vence en 24 horas. Las demás invitaciones de empleados (D83) vencen en 72 horas. El primer dueño es una excepción explícita a las 72 horas de D83 |
 
 ### 7.2 Pendientes de decisión
 
-Necesitan respuesta del dueño del producto antes del paso indicado. Ninguna cambia D43 a D84.
+Necesitan respuesta del dueño del producto antes del paso indicado. Ninguna cambia D43 a D85.
 
 1. **Comprobación de identidad** (D65, D67): qué evidencia se pide, quién la revisa (no puede ser el dueño de la empresa fijando credenciales, D56) y cómo queda auditada. Bloquea 28c.
 2. **Revisión de conflictos heredados** (D66): quién revisa cada caso y con qué prueba de titularidad. Bloquea 28b si aparecen casos.
 3. **Onboarding fuera de Google** (D78): si aceptar términos y tratamiento de datos, y confirmar el nombre, también se exige a las cuentas nuevas creadas con teléfono y a las cuentas heredadas en su primer inicio de sesión. Bloquea 28c.
 4. **Sesiones** (D69, D82): qué pasa al abrir una sexta sesión (cerrar la más antigua o rechazar la nueva) y si se guardan metadatos del dispositivo. Bloquea 28c.
-5. **Vigencia de la invitación del primer dueño:** D17 fijó 24 horas (implementado en 15e) y D83 fija 72 horas para las invitaciones. Falta decidir si D83 reemplaza las 24 horas de D17 o si la invitación del primer dueño conserva su vigencia. Antes de 28e.
-6. **Teléfono del cliente para la entrega** (D68, D70): si la empresa ve el teléfono de acceso del cliente, completo o enmascarado, cuando el perfil no tiene teléfono de contacto. Antes de 28d.
-7. **Textos legales:** texto final de términos, tratamiento de datos personales (Ley 1581) y autorización de promociones, con su revisión jurídica (D9, D78, D79). Antes de producción.
-8. **Canales de promociones** (D79): cuáles se ofrecen (por ejemplo WhatsApp, SMS o correo). Antes de 28e.
+5. **Teléfono del cliente para la entrega** (D68, D70): si la empresa ve el teléfono de acceso del cliente, completo o enmascarado, cuando el perfil no tiene teléfono de contacto. Antes de 28d.
+6. **Textos legales:** texto final de términos, tratamiento de datos personales (Ley 1581) y autorización de promociones, con su revisión jurídica (D9, D78, D79). Antes de producción.
+7. **Canales de promociones** (D79): cuáles se ofrecen (por ejemplo WhatsApp, SMS o correo). Antes de 28e.
 
 ### 7.3 Pendientes operativos
 
@@ -522,4 +522,5 @@ Valores y proveedores por fijar antes de producción. Este documento no propone 
 | Algoritmo de contraseñas | D76 |
 | Dominio raíz | D77 |
 | Umbrales, duraciones y vigencias | D80, D81, D83 (umbral por IP y otras vigencias, aún pendientes) |
+| Vigencia de la invitación del primer dueño (24 horas de D17 frente a 72 horas de D83) | D85 (24 horas, como excepción) |
 | Proveedores de SMS y correo | D84 (criterios; países y marcas, aún pendientes) |
