@@ -106,3 +106,7 @@ export interface SolicitudRegistroCliente {
   contrasena: string;
   correo?: string;
 }
+
+export interface RespuestaVerificacionCorreo {
+  verificado: boolean;
+}

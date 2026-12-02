@@ -1747,7 +1747,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-4b | Token y canales de envío (simulado y buzón local). Implementada | D31 |
 | 15b-4c | Emisión y reenvío desde el script de aprovisionamiento. Implementada | 15b-3, 15b-4a, 15b-4b |
 | 15b-4d | Consumo del token con una función `SECURITY DEFINER`, sin ruta. Implementada | 15a, 15b-4a, D30 |
-| 15b-4e | Ruta de verificación en el origen reservado. Implementada | 15b-4d, 15b-6, D32 |
+| 15b-4e | Ruta de verificación en el origen reservado. Implementada (ruta y página web) | 15b-4d, 15b-6, D32 |
 | 15b-5 | Sesiones por dispositivo en el servidor (tareas 15b-5a a 15b-5d) | 15b-1, D24, D33 a D42 |
 | 15b-5a | Tabla de sesiones y sus privilegios. Implementada | 15b-1, D24, D34, D38 |
 | 15b-5b | Funciones de sesión: crear, validar, cerrar y revocar. Implementada | 15b-5a, D24, D33, D36, D37, D40, D41 |
@@ -2085,7 +2085,10 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - **Respuesta genérica.** `200 { verificado: true }` cuando consume el token; `200 { verificado: false }` para cualquier token usado, vencido, revocado, inexistente, de un operador inactivo o fuera de formato. Un cuerpo sin `token`, con otro tipo o con campos extra responde 400 sin consumir nada.
   - **Disponibilidad.** Un fallo de la base o de la conexión responde `503` con el mensaje fijo de `ErrorVerificacionNoDisponible`, distinto de la respuesta de token inválido y sin causas internas.
   - **Registros.** El token viaja solo en el cuerpo y la API no registra cuerpos; ni Logger ni la consola contienen el token o su hash.
-  - **Página web.** La página `/verificar-correo` que lee el fragmento del enlace y llama a la ruta no se implementó: el documento reserva la interfaz para 15k. Hasta que exista, el enlace del correo no tiene página que lo atienda (ver los pendientes de la fase 15).
+  - **Página web.** `/verificar-correo` (`PaginaVerificarCorreo`, pública, fuera del diseño de la aplicación) lee `token` del fragmento, lo quita de la barra de direcciones con `history.replaceState` y, solo cuando la persona pulsa «Verificar correo», lo envía en el cuerpo con `verificarCorreoOperador` (`apps/web/src/api/plataforma.ts`). Muestra la respuesta genérica (verificado, o enlace inválido o vencido) y el mensaje del `503`, con reintento. El tipo `RespuestaVerificacionCorreo` está en `@almacenity/tipos`.
+    - Decisión de implementación (reversible): la verificación exige un clic para que un programa que abra el enlace (por ejemplo, la vista previa de un cliente de correo) no consuma el token.
+    - La página solo funciona servida desde `PLATAFORMA_ORIGEN`, porque la ruta responde 404 en otro host y exige ese `Origin`. Servir la web en el origen de la plataforma depende de la fase 13 (web en cada subdominio y proxy) y del despliegue.
+    - Pruebas Vitest `PaginaVerificarCorreo.test.tsx`: no llama a la API sin confirmación; envía el token del fragmento; respuestas verificada e inválida; error `503` con reintento; sin token no ofrece verificar; el fragmento desaparece de la URL. No se hizo una revisión visual.
   - **Pruebas.** Unitaria `verificacion-correo.service.spec.ts` (resultado genérico y 503 fijo). E2E `test/verificacion-correo-plataforma.e2e-spec.ts`: sin verificar no inicia sesión y después de verificar sí; uso único; vencido, inexistente y fuera de formato con la misma respuesta; 400 sin consumir; 404 en un subdominio de empresa, el dominio sin subdominio y `localhost`, sin consumir el token; 403 sin `Origin`; 503 fijo con la base caída, sin consumir el token; registros sin tokens ni hashes.
 
 **15b-5. Sesiones por dispositivo.**

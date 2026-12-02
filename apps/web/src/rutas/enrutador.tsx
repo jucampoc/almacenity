@@ -10,6 +10,7 @@ import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
 import { PaginaIniciarSesion } from '../paginas/PaginaIniciarSesion';
 import { PaginaInicioSegunRol } from '../paginas/PaginaInicioSegunRol';
 import { PaginaInvitacion } from '../paginas/PaginaInvitacion';
+import { PaginaVerificarCorreo } from '../paginas/PaginaVerificarCorreo';
 import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
 import { PaginaPerfil } from '../paginas/PaginaPerfil';
 import { PaginaRegistro } from '../paginas/PaginaRegistro';
@@ -47,6 +48,7 @@ export const rutas: RouteObject[] = [
   { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
   { path: '/registro', Component: PaginaRegistro },
   { path: '/invitacion', Component: PaginaInvitacion },
+  { path: '/verificar-correo', Component: PaginaVerificarCorreo },
   {
     Component: DisenoCatalogo,
     children: [
