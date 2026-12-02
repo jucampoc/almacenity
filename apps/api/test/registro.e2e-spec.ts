@@ -123,6 +123,7 @@ describe('Registro de clientes (e2e)', function () {
       telefono: '3059990001',
       correo: 'nueva@correo.com',
       rolAsignado: { id: expect.any(Number) as number, nombre: 'Cliente', clase: 'cliente' },
+      empresaSuspendida: false,
     });
     const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: sesion.usuario.id } });
     expect(usuario.correo).toBe('nueva@correo.com');

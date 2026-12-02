@@ -156,6 +156,7 @@ describe('Acceso por rol (e2e)', function () {
         telefono: TELEFONOS[rol],
         correo: null,
         clase: CLASE_POR_ROL[rol],
+        empresaSuspendida: false,
         rolAsignado: {
           id: expect.any(Number) as number,
           nombre: NOMBRE_ROL[rol],
