@@ -2,6 +2,8 @@
 
 Estado: propuesta (fase 0). Nada de este documento está implementado ni aprobado. Las decisiones marcadas como **pendientes** requieren confirmación antes de la fase que las usa.
 
+**Autenticación centralizada (aprobada, sin implementar).** D43 a D51 (sección 14) reemplazan D1, D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas: una cuenta global con teléfono único, membresías por empresa y una entrada común sin subdominio. Las secciones que describen el diseño anterior se conservan como historial y se marcan como **diseño histórico reemplazado**. Flujo, seguridad, migración y decisiones abiertas en [autenticacion-centralizada.md](autenticacion-centralizada.md); resumen en la sección 5.12.
+
 ## 1. Objetivo
 
 Varias empresas usan la misma aplicación y la misma base de datos. Los usuarios, clientes, productos, inventario, pedidos, facturas, pagos, fotos, reportes y permisos de una empresa no pueden ser vistos ni modificados por otra. La plataforma puede crear empresas y suspenderlas según el estado de su suscripción.
@@ -63,7 +65,7 @@ Las tablas hijas (`pedido_detalles`, `factura_cuotas`, eventos, fotos) también 
 
 ### 4.2 Datos de relación entre personas y empresas
 
-Son 4 tablas. Reciben `empresa_id` en la fase 2b, que depende de **D1a** (sección 5.3), confirmada por el dueño: `usuarios` representa siempre a una persona dentro de una empresa, también si más adelante existe una identidad global separada. Con D1a confirmada, estas tablas llevan `empresa_id` con cualquiera de las dos respuestas de D1; D1 solo decide dónde viven las credenciales. D1 quedó aprobada después con la opción 1 (sección 5.3).
+Son 4 tablas. Reciben `empresa_id` en la fase 2b, que depende de **D1a** (sección 5.3), confirmada por el dueño: `usuarios` representa siempre a una persona dentro de una empresa, también si más adelante existe una identidad global separada. Con D1a confirmada, estas tablas llevan `empresa_id` con cualquiera de las dos respuestas de D1; D1 solo decide dónde viven las credenciales. D1 quedó aprobada después con la opción 1 (sección 5.3), reemplazada por D44 y D47 (sección 5.12): con ellas `usuarios` es la membresía de una cuenta global, y D1a sigue vigente.
 
 - `usuarios`: la persona dentro de una empresa (nombre visible, rol, activo). Todas las referencias históricas (`creado_por`, `recibido_por`, `confirmado_por`, `resuelto_por`, `asignado_por` y demás) siguen apuntando a `usuarios.id`.
 - `usuario_permisos` y `usuario_permisos_historial`: pertenecen a ese usuario; llevan `empresa_id` para la política. Sus columnas de autor (`asignado_por` en `usuario_permisos`, `realizado_por` en el historial) podrían referirse algún día a un operador de plataforma, según D6; por eso sus llaves foráneas compuestas `(empresa_id, …)` quedan pendientes de D6 (fase 16), aunque la columna `empresa_id` se agregue en 2b.
@@ -121,7 +123,7 @@ Sin `empresa_id`. El rol de aplicación solo lee lo indispensable (por ejemplo, 
 - `dominios`: pospuesta. D2 deja los dominios propios para más adelante.
 - `planes`, `suscripciones`, `eventos_facturacion` (webhooks de la pasarela).
 - `operadores_plataforma`, sus sesiones, factores de MFA y códigos de recuperación (D22 a D24, subfase 15b), y `accesos_soporte` (sección 10).
-- `identidades`, solo si se elige la opción de identidad global (sección 5).
+- `identidades` e `identidad_proveedores`: cuentas globales y sus vínculos con Google (D44 a D47, sección 5.12; aprobadas, sin implementar).
 - El catálogo de permisos sigue siendo código (`packages/tipos/src/permisos.ts`), no una tabla. Con los roles por empresa (sección 5.5, diseñados y sin implementar), cada permiso declara además su ámbito, y los roles de cada empresa solo guardan códigos de ese catálogo.
 - `_prisma_migrations`.
 
@@ -196,6 +198,8 @@ Las llaves de autor de permisos (2) siguen simples hacia `usuarios(id)` hasta la
 
 ## 5. Identidad: cuentas por empresa o identidad global
 
+> **Diseño histórico reemplazado (secciones 5.1, 5.3 y 5.4).** La opción 1 (D1) está implementada hoy, pero D43 a D51 la reemplazan por una cuenta global con membresías y una entrada común (sección 5.12). Se conserva para explicar el código actual y la migración. La sección 5.2 sigue siendo útil como base del diseño nuevo.
+
 ### 5.1 Opción 1: cuentas independientes por empresa
 
 `usuarios` guarda credenciales y pertenece a una empresa.
@@ -226,9 +230,9 @@ Se descarta la variante en la que `usuarios` sería la identidad global y la mem
 | Contraseñas | Una sola; la recuperación es global |
 | RLS | `identidades` y la lista de membresías de una identidad se leen antes de tener empresa: requieren una política por identidad o una función `SECURITY DEFINER` acotada |
 
-### 5.3 Decisión: opción 1
+### 5.3 Decisión: opción 1 (histórica, reemplazada por D43 a D51)
 
-**D1 (aprobada por el dueño): opción 1, cuentas separadas por empresa.** Una persona que trabaje con varias empresas tiene credenciales distintas en cada una: su propio usuario, teléfono, correo opcional y contraseña. La identidad global (opción 2, fase 22) queda como posible evolución futura y no está planificada.
+**D1 (aprobada por el dueño, reemplazada después por D44 y D47): opción 1, cuentas separadas por empresa.** Una persona que trabaje con varias empresas tiene credenciales distintas en cada una: su propio usuario, teléfono, correo opcional y contraseña. La identidad global (opción 2, fase 22) queda como posible evolución futura y no está planificada.
 
 Motivos, que eran los de la recomendación:
 
@@ -245,9 +249,9 @@ Estado de las dos decisiones de identidad:
 
 Desde la fase 6b (implementada junto con la segunda parte de la fase 13, sección 6.1), el teléfono y el correo de `usuarios` son únicos por empresa, y el inicio de sesión busca el teléfono solo en la empresa resuelta por el subdominio.
 
-### 5.4 Orden de la fase 6b respecto de la fase 13
+### 5.4 Orden de la fase 6b respecto de la fase 13 (histórico)
 
-**Resuelto:** la fase 6b se implementó junto con la segunda parte de la fase 13 (sección 6.1). Lo que sigue describe por qué no podía adelantarse.
+**Resuelto, y la fase 6b queda reemplazada por D44 y D45 (sección 5.12):** la fase 6b se implementó junto con la segunda parte de la fase 13 (sección 6.1). Lo que sigue describe por qué no podía adelantarse.
 
 La fase 6b no se implementa antes que la fase 13. Antes de ellas, el código dependía de que el teléfono y el correo fueran únicos globales:
 
@@ -265,7 +269,7 @@ Adelantar 6b no da ningún beneficio real: la restricción de una sola empresa (
 
 ### 5.5 Roles por empresa (diseño, sin implementar)
 
-Cambio de producto: los roles de negocio dejan de ser fijos y pasan a pertenecer a cada empresa. Es compatible con D1 (opción 1): cada cuenta pertenece a una empresa y su rol también. El diseño todavía no está implementado (fases 23 a 27).
+Cambio de producto: los roles de negocio dejan de ser fijos y pasan a pertenecer a cada empresa. Es compatible con D1 (opción 1): cada cuenta pertenece a una empresa y su rol también. También lo es con D47 (sección 5.12): el rol sigue en `usuarios`, que pasa a ser la membresía. El diseño todavía no está implementado (fases 23 a 27).
 
 **Decisiones aprobadas por el dueño** (sección 14):
 
@@ -877,16 +881,32 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
   - El rol de la API conserva los privilegios de tabla sobre `usuario_permisos_historial`. La solo lectura la aplica el trigger, en todas las bases, sin cambiar `scripts/roles-base.mjs`.
   - La revisión visual de las pantallas de las fases 26 y 27 sigue pendiente.
 
+### 5.12 Autenticación centralizada (aprobada, sin implementar)
+
+**D43 a D51 (aprobadas, sección 14)** reemplazan D1 y D3 y la parte de D2 que resuelve por subdominio el inicio de sesión, el registro y las rutas privadas. Nada de esto está implementado: el código sigue con la opción 1 (secciones 5.1, 5.3 y 6.1).
+
+- Una entrada común sin subdominio de empresa (D43), con teléfono y contraseña, correo y contraseña (D45) o Google (D46).
+- Una cuenta global por persona, con teléfono obligatorio y único global (D44) y correo único global cuando existe (D45).
+- Cada cuenta tiene membresías en una o varias empresas, con su rol, estado y permisos (D47). Es la opción 2 de la sección 5.2: `usuarios` pasa a ser la membresía y las referencias históricas a `usuarios.id` no cambian (D1a sigue vigente).
+- Con una membresía disponible se entra directamente; con varias, se elige la empresa (D48).
+- La sesión del panel queda ligada a la membresía y la empresa activas, y el servidor valida esa pertenencia en cada solicitud (D49).
+- Los subdominios solo sirven las páginas públicas de cada negocio y nunca autentican ni autorizan el panel (D50).
+- Los operadores de plataforma siguen con su autenticación separada (D51, D22 a D42).
+
+Modelo, flujos, controles, pasos de migración (fase 28) y decisiones abiertas: [autenticacion-centralizada.md](autenticacion-centralizada.md).
+
 ## 6. Resolución de la empresa
+
+> **Diseño histórico parcialmente reemplazado.** Con D50 (sección 5.12), el subdominio solo resuelve la empresa de las rutas públicas (catálogo o tienda, configuración, fotos y páginas de bienvenida). El inicio de sesión, el registro y las rutas privadas por subdominio de las secciones 6.1 y 6.2, y la subfase 15f, describen el comportamiento implementado hoy, que el diseño nuevo reemplazará (sin implementar).
 
 ### 6.1 Rutas públicas
 
 La empresa se resuelve antes de cualquier consulta, a partir del subdominio de la URL: `<empresa>.<dominio de Almacenity>`.
 
-**D2 (aprobada).** Cada empresa tiene un subdominio bajo un dominio de Almacenity. Los dominios propios quedan pospuestos. El subdominio separa además `localStorage`, el registro del service worker y la instalación de la PWA por empresa.
+**D2 (aprobada).** Cada empresa tiene un subdominio bajo un dominio de Almacenity. Los dominios propios quedan pospuestos. El subdominio separa además `localStorage`, el registro del service worker y la instalación de la PWA por empresa. *Parcialmente reemplazada por D50: el subdominio queda para las páginas públicas; el panel y su PWA van en la entrada central (D43).*
 
 - El subdominio se busca en la tabla `empresas`. Uno desconocido responde 404.
-- En las rutas privadas, la empresa del subdominio tiene que coincidir con la del token (sección 6.2).
+- En las rutas privadas, la empresa del subdominio tiene que coincidir con la del token (sección 6.2). *Histórico: D50 lo reemplaza; el panel no usará el subdominio.*
 - Ni el `Host`, ni un encabezado enviado por el cliente, ni un `empresaId` en el cuerpo o en la consulta sirven como autorización: solo identifican la empresa que se va a comprobar.
 
 **Primera parte de la fase 13 (implementada).** Cubre la configuración y el catálogo públicos.
@@ -902,7 +922,7 @@ La empresa se resuelve antes de cualquier consulta, a partir del subdominio de l
   - Esa variable es explícita y la API no arranca si está definida con `NODE_ENV=production`.
   - Nunca aplica a las rutas privadas.
 - **Rutas privadas.** Si el host es un subdominio, `AutenticacionGuard` exige que su empresa sea la del token, y si no, responde 401. Un host fuera del dominio no se compara.
-**Segunda parte de la fase 13 y fase 6b (implementadas).** Cubren el registro y el inicio de sesión.
+**Segunda parte de la fase 13 y fase 6b (implementadas; diseño histórico reemplazado por D43 a D45 y D50).** Cubren el registro y el inicio de sesión.
 - **Esquema.** La migración `20261211120000_credenciales_por_empresa` reemplaza los índices únicos `usuarios_telefono_key` y `usuarios_correo_key` por `(empresa_id, telefono)` y `(empresa_id, correo)`.
   - Conservan sus nombres, así que los P2002 se siguen traduciendo a los mismos 409.
   - Crea primero los índices nuevos con un nombre temporal, borra los anteriores y los renombra, todo en la transacción de la migración.
@@ -961,14 +981,16 @@ La empresa se resuelve antes de cualquier consulta, a partir del subdominio de l
 - **Pendiente de la fase 13:**
   - la web en cada subdominio;
   - la configuración del proxy de producción;
-  - exigir un subdominio en las rutas privadas cuando exista más de una empresa real (subfase 15f, sección 10.1; implementado en el código de la API).
+  - exigir un subdominio en las rutas privadas cuando exista más de una empresa real (subfase 15f, sección 10.1; implementado en el código de la API, y reemplazado por D50).
+
+Con D43 y D50, la web en cada subdominio se limita a las páginas públicas; el panel va en la entrada central.
 
 Rutas afectadas:
 
 - `GET /api/catalogo/{categorias,productos,variantes,productos/:id}`
 - `GET /api/configuracion/publica` (el número de WhatsApp pasa a ser dato de la empresa)
-- `POST /api/seguridad/registro` (incluido el enlace con un cliente existente por teléfono y el bloqueo `cliente-telefono:`)
-- `POST /api/seguridad/iniciar-sesion` (opción 1)
+- `POST /api/seguridad/registro` (incluido el enlace con un cliente existente por teléfono y el bloqueo `cliente-telefono:`; con D43, pasa a la entrada central)
+- `POST /api/seguridad/iniciar-sesion` (opción 1, histórica; con D43 deja de resolverse por subdominio)
 - fotos públicas de productos
 
 Una empresa inexistente responde el 404 genérico, y desde la fase 13 también una no publicada (`activa` falso). Una empresa suspendida (D5, D18 y D20, sección 10.1) sigue publicada y mantiene visible su catálogo público, pero con la compra desactivada: el registro y la creación de pedidos responden `403` con un código estable, por ejemplo `EMPRESA_SUSPENDIDA` (D21). `GET /api/salud` sigue siendo global.
@@ -977,7 +999,7 @@ Una empresa inexistente responde el 404 genérico, y desde la fase 13 también u
 
 - El token lleva `empresaId`.
 - El guard de autenticación valida en cada petición que el usuario existe, está activo, pertenece a esa empresa y que la empresa admite acceso según su estado operativo. Con D5 y D18, en una empresa suspendida solo el dueño entra, en modo de solo lectura; empleados y clientes quedan bloqueados, y toda operación bloqueada responde `403` con el código estable de D21. La suspensión rige para las solicitudes nuevas desde que se confirma; una operación en curso puede terminar. Actualizar la facturación y exportar los datos llegan con las fases 18 y 19 y la fase 21 (sección 10.1).
-- Si la empresa también se resuelve por la URL, el guard exige que coincida con la del token. Así, un token de una empresa no sirve en el subdominio de otra.
+- Si la empresa también se resuelve por la URL, el guard exige que coincida con la del token. Así, un token de una empresa no sirve en el subdominio de otra. *Histórico: con D49 y D50, la empresa sale solo de la membresía validada y el host no se compara (sección 5.12).*
 - Tiempo real (`/api/tiempo-real/eventos`) y push toman la empresa del token.
 - Las fotos de devoluciones dejan el middleware estático y pasan por una ruta con guard o por URLs firmadas.
 
@@ -999,7 +1021,7 @@ Una empresa inexistente responde el 404 genérico, y desde la fase 13 también u
 
 ### 6.3 Rutas de plataforma
 
-Prefijo propio (por ejemplo `/api/plataforma`), autenticación de operador de plataforma separada de la de las empresas y conexión con un rol de base distinto (sección 7.2). Se sirven en un origen reservado, distinto de los subdominios de empresas; el host enruta, pero nunca autoriza (D26). Diseño y subfases en la sección 10.1.
+Prefijo propio (por ejemplo `/api/plataforma`), autenticación de operador de plataforma separada de la de las empresas y conexión con un rol de base distinto (sección 7.2). Se sirven en un origen reservado, distinto de los subdominios de empresas; el host enruta, pero nunca autoriza (D26). Diseño y subfases en la sección 10.1. Con D51, también quedan separadas de la entrada central de las cuentas empresariales (D43).
 
 ## 7. Contexto de empresa con RLS
 
@@ -1307,7 +1329,7 @@ Como el esquema y el código son los mismos (sección 3), esa modalidad podría 
 | `lower(categorias.nombre)` | Único por `(empresa_id, lower(nombre))` |
 | `cuartos.nombre` y `ubicaciones_cuarto_fkey` por nombre | Únicos por `(empresa_id, nombre)`; llave `(empresa_id, cuarto) → cuartos(empresa_id, nombre)`, conservando `ON UPDATE CASCADE` y `ON DELETE RESTRICT` |
 | `ubicaciones (cuarto, caja)` | `(empresa_id, cuarto, caja)` |
-| `usuarios.telefono`, `usuarios.correo` | Por empresa desde la fase 6b (D1, opción 1), implementada con la segunda parte de la fase 13 (sección 6.1). Los índices conservan sus nombres |
+| `usuarios.telefono`, `usuarios.correo` | Por empresa desde la fase 6b (D1, opción 1), implementada con la segunda parte de la fase 13 (sección 6.1). Los índices conservan sus nombres. Con D44 y D45 (sin implementar) pasan a `identidades`, únicos globales |
 | `Pedido.numero` autoincremental global | Único por `(empresa_id, numero)`, asignado como mayor + 1 bajo bloqueo por empresa, igual que las facturas hoy |
 | `Factura.numero` | Único por `(empresa_id, numero)`; bloqueo por empresa |
 | Claves de idempotencia | Siguen siendo UUID únicos globales; la comparación con el reintento incluye la empresa |
@@ -1679,7 +1701,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15c | Permisos de plataforma. Implementada | 15b (con MFA, 15b-7) |
 | 15d | `subdominio` separado de `identificador` y marca de empresa interna. Implementada | 15c, D8, D19, D21 |
 | 15e | Alta de empresas con función acotada, roles predeterminados e invitación del primer dueño. Implementada en código; deshabilitada en producción hasta integrar el canal de envío (D17) | 15d, D16, D17 |
-| 15f | Subdominio obligatorio en las rutas privadas. Implementada | 15d |
+| 15f | Subdominio obligatorio en las rutas privadas. Implementada; reemplazada por D50 (fase 28) | 15d |
 | 15g | Retiro de la restricción de una sola empresa. Implementada en código; usar varias empresas en producción sigue pendiente de la fase 13 (web en cada subdominio y proxy) | 15e, 15f |
 | 15h | Estado operativo, suspensión y reactivación. Implementada | 15d, D16, D20 |
 | 15i | Guard de suspensión en las rutas privadas. Implementada | 15h, D18, D21 |
@@ -2502,7 +2524,7 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
     - `una_sola_empresa` solo se probó en la unitaria: la e2e corría con varias empresas permitidas. 15g retiró la restricción y ese resultado.
   - **Pendiente para producción.** Integrar un canal de envío que compruebe el control del teléfono (SMS o WhatsApp; decisión del dueño del producto). El almacén compartido de límites (15b-9) ya existe.
 
-**15f. Subdominio obligatorio en las rutas privadas.**
+**15f. Subdominio obligatorio en las rutas privadas.** *Implementada; diseño histórico reemplazado por D50: se retira en la contracción de la fase 28 (sección 5.12).*
 - **Alcance.** Con más de una empresa, una ruta privada sin subdominio se rechaza; cierra el pendiente de la fase 13. `EMPRESA_PUBLICA_LOCAL` sigue siendo solo para rutas públicas.
 - **Pruebas.**
   - Token válido sin subdominio → rechazo; con su subdominio → acceso.
@@ -3000,7 +3022,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 4 | Contexto de empresa por petición y `empresaId` en el token, con `sub` igual a `usuarios.id`; el inicio de sesión sigue buscando por teléfono global; los tokens sin empresa se aceptaban solo como de la bodega actual hasta su vencimiento (retirado en la fase 14, sección 6.2) | 2b | `feat(auth): carry company context in requests` |
 | 5 | Métodos explícitos `enEmpresa`, `enEmpresaPorLotes`, `conTransaccion` y `fueraDeEmpresa` con `set_config` local, regla de ESLint contra consultas directas, modo estricto en pruebas y medición de costo (sección 7.4, D11) | 4, D11 | `feat(api): set company context on every database call` |
 | 6 | Únicos y llaves foráneas compuestas por empresa en las tablas de negocio, incluida `ubicaciones_cuarto_fkey`; pruebas de colisiones de códigos y nombres. Excluye teléfono, correo y todas las llaves hacia `usuarios` (fases 6c, 6d y 16) | 2a, 3 | `refactor(db): scope unique keys and foreign keys by company` |
-| 6b | (D1, opción 1, aprobada) Teléfono y correo únicos por empresa; inicio de sesión y registro buscan en la empresa resuelta por la URL; pruebas de colisiones de credenciales. Implementada con la segunda parte de la fase 13 (sección 6.1) | 2b, 3, 13, D1 | `refactor(auth): scope user credentials by company` |
+| 6b | (D1, opción 1, aprobada) Teléfono y correo únicos por empresa; inicio de sesión y registro buscan en la empresa resuelta por la URL; pruebas de colisiones de credenciales. Implementada con la segunda parte de la fase 13 (sección 6.1). Reemplazada por D44 y D45: se revierte en la fase 28 | 2b, 3, 13, D1 | `refactor(auth): scope user credentials by company` |
 | 6c | Clave única `(empresa_id, id)` en `usuarios`; llaves compuestas `(empresa_id, usuario_id)` en `usuario_permisos`, `usuario_permisos_historial` y `suscripciones_push`, con sus índices; protección de `usuarios.empresa_id` contra cambios; pruebas de referencias cruzadas. Excluye las llaves de autor (fase 16) | 2b, 3 | `refactor(db): bind user relation rows to their company` |
 | 6d | Llaves compuestas `(empresa_id, columna) → usuarios(empresa_id, id)` en las 22 columnas de negocio de la sección 4.4, con sus índices; pruebas de referencias cruzadas | 2a, 3, 6c | `refactor(db): bind business user references to their company` |
 | 7 | Numeración de pedidos y facturas por empresa; pruebas de números repetidos entre empresas. Adelanta de 9b y 9c solo las búsquedas y bloqueos privados por número (sección 8) | 6 | `refactor(sales): number orders and invoices per company` |
@@ -3015,7 +3037,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 11a–11b | RLS con `FORCE` por grupo de tablas de negocio (inventario; ventas y finanzas), cada grupo después de su fase 9. 11a (inventario) y 11b (ventas y finanzas) implementadas, sección 7.1 | 6d, 9a–9d, 10 | `feat(db): enforce row level security on inventory tables` (y uno por grupo) |
 | 11c | RLS con `FORCE` en las 3 tablas de relación con usuarios (`usuarios`, `usuario_permisos_historial` y `suscripciones_push`; `usuario_permisos` se retiró en la fase 27). El conteo global de desarrolladores usa la función acotada `contar_desarrolladores_activos()`. Implementada (sección 7.1) | 6c, 9e, 9f, 10 | `feat(db): enforce row level security on user relation tables` |
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
-| 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Implementadas en la API la configuración y el catálogo (primera parte) y el registro y el inicio de sesión con la fase 6b (segunda parte), sección 6.1 | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
+| 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Implementadas en la API la configuración y el catálogo (primera parte) y el registro y el inicio de sesión con la fase 6b (segunda parte), sección 6.1. Con D43 y D50, el registro y el inicio de sesión salen del subdominio en la fase 28 | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa. Primera parte implementada: las rutas privadas rechazan los tokens sin `empresaId` válido (sección 6.2). Segunda parte implementada por lotes (sección 11): 1 (tablas de relación con usuarios), 2 (inventario), 3 (ventas), 4 (finanzas) y 5 (devoluciones). Fase completa | 9, 11, 13 | `refactor(db): require explicit company id` |
 | 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa. Diseño y subfases 15a a 15k en la sección 10.1 (D16 a D42); sin acceso de soporte ni acceso del operador a datos de negocio | 14, D5, D8, D16–D42 | `feat(platform): manage companies and their status` |
 | 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
@@ -3029,11 +3051,12 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 25 | API: permisos efectivos desde el rol de la empresa, administración de roles por el dueño con las reglas de Dueño y Cliente (D12, D13) y validación por ámbito con `permisoAsignableAClase` en lugar de `exclusivoDe` (sección 5.7), `rolId` al crear y editar usuarios, `usuarios.gestionar` y `roles.administrar` reservados al dueño (D15), retiro de las rutas de ajustes por usuario (D14), desarrollador fuera de la API de la empresa; suite `aislamiento-roles` y actualización de `aislamiento-seguridad`; antes de cambiar la fuente de los permisos, volver a derivar los roles de los ajustes hechos después de la fase 24, con la misma verificación; retirar el trigger de transición `usuarios_clase_desde_rol`. Implementada (sección 5.9) | 24 | `feat(auth): manage roles per company` |
 | 26 | Web: administración de roles y selector de rol en usuarios; retiro de la pantalla de ajustes por usuario; secciones por permiso y por clase en vez de `soloRol`. Implementada (sección 5.10) | 25 | `feat(web): manage company roles` |
 | 27 | Contracción: retirar `usuarios.rol`, la tabla `usuario_permisos` (D14; `usuario_permisos_historial` se conserva como registro de solo lectura), el campo `exclusivoDe` del catálogo y `rol` del token. Implementada (sección 5.11) | 26 | `refactor(db): drop fixed user roles` |
-| 22 | (Evolución futura, no planificada: D1 eligió la opción 1) identidades globales con membresías. Crea una identidad por cada usuario actual y la enlaza | 2b, 9e, 13, D1 | `feat(auth): add global identities with company memberships` |
+| 22 | (Histórica: evolución no planificada mientras rigió D1, opción 1) identidades globales con membresías. Crea una identidad por cada usuario actual y la enlaza. Reemplazada por la fase 28 | 2b, 9e, 13, D1 | `feat(auth): add global identities with company memberships` |
+| 28 | (Aprobada, sin implementar) Autenticación centralizada: cuentas globales con teléfono único y correo opcional único, membresías por empresa, entrada común sin subdominio, selección de empresa, sesión ligada a la membresía, Google y retiro de 6b, de la resolución por subdominio del inicio de sesión y el registro y de 15f. Pasos 28a a 28g en `autenticacion-centralizada.md` (sección 6) | 15, 27, D43–D51 | `feat(auth): centralize sign-in with company memberships` (y uno por paso) |
 
 ## 14. Decisiones
 
-D1a está confirmada por el dueño, y D1 a D42 están aprobadas. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
+D1a está confirmada por el dueño, y D1 a D51 están aprobadas. D43 a D51 (autenticación centralizada, sin implementar) reemplazan D1 y D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas; esas filas se conservan como **diseño histórico reemplazado**. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
 
 - la duración de las sesiones de soporte (D6, antes de la fase 16);
 - los precios, los límites numéricos y el periodo de prueba de los planes (D4, con pilotos);
@@ -3041,14 +3064,15 @@ D1a está confirmada por el dueño, y D1 a D42 están aprobadas. Algunas dejan d
 - la revisión jurídica de los términos, la política de privacidad y el acuerdo de tratamiento (D9, antes de vender);
 - los objetivos de recuperación (D10, después de medirlos);
 - el valor del límite por IP y el almacén compartido de los límites de plataforma (D28, antes de producción);
-- la integración real de envío del correo de verificación de operadores (D31, antes de producción).
+- la integración real de envío del correo de verificación de operadores (D31, antes de producción);
+- los detalles de la autenticación centralizada (D43 a D51, antes de cada paso de la fase 28), listados en `autenticacion-centralizada.md`, sección 7.
 
 | ID | Decisión | Afecta |
 |---|---|---|
 | D1a | ¿`usuarios` representa siempre a una persona dentro de una empresa, también si después existe una identidad global separada? **Confirmada por el dueño: sí.** | Fase 2b y, por ella, las fases 3 y 4 |
-| D1 | ¿Una persona entra a varias empresas con una sola cuenta (identidad global) o con cuentas separadas? **Aprobada: opción 1, cuentas separadas por empresa**, con credenciales distintas en cada una; la identidad global queda como posible evolución futura (sección 5.3) | Unicidad de teléfono y correo, gestión de cuentas e inicio de sesión: fases 6b y 9e; la fase 22 queda sin planificar |
-| D2 | ¿Empresa por subdominio o por ruta? ¿Se admiten dominios propios? **Aprobada: un subdominio por empresa bajo un dominio de Almacenity; los dominios propios se posponen.** El subdominio se resuelve contra `empresas` y tiene que coincidir con la empresa del token; el `Host`, un encabezado del cliente o un `empresaId` del cuerpo nunca autorizan (sección 6.1) | Rutas públicas, PWA, certificados, fases 1 y 13 |
-| D3 | ¿Puede un cliente final (tienda) comprar a varias empresas con la misma cuenta? **Aprobada: cuentas separadas por empresa, en coherencia con D1.** No se unifican cuentas, perfiles ni historiales; una identidad global queda como evolución futura explícita (fase 22) | Registro público; una cuenta compartida exigiría la evolución de la fase 22 |
+| D1 | *Diseño histórico reemplazado por D44 y D47.* ¿Una persona entra a varias empresas con una sola cuenta (identidad global) o con cuentas separadas? **Aprobada: opción 1, cuentas separadas por empresa**, con credenciales distintas en cada una; la identidad global queda como posible evolución futura (sección 5.3) | Unicidad de teléfono y correo, gestión de cuentas e inicio de sesión: fases 6b y 9e; la fase 22 queda sin planificar |
+| D2 | *Parcialmente reemplazada por D43 y D50: el subdominio queda solo para las páginas públicas y ya no se compara con la sesión del panel.* ¿Empresa por subdominio o por ruta? ¿Se admiten dominios propios? **Aprobada: un subdominio por empresa bajo un dominio de Almacenity; los dominios propios se posponen.** El subdominio se resuelve contra `empresas` y tiene que coincidir con la empresa del token; el `Host`, un encabezado del cliente o un `empresaId` del cuerpo nunca autorizan (sección 6.1) | Rutas públicas, PWA, certificados, fases 1 y 13 |
+| D3 | *Diseño histórico reemplazado por D44 y D47: un cliente usa una sola cuenta con una membresía de cliente en cada empresa; perfiles e historiales siguen siendo de cada empresa.* ¿Puede un cliente final (tienda) comprar a varias empresas con la misma cuenta? **Aprobada: cuentas separadas por empresa, en coherencia con D1.** No se unifican cuentas, perfiles ni historiales; una identidad global queda como evolución futura explícita (fase 22) | Registro público; una cuenta compartida exigiría la evolución de la fase 22 |
 | D4 | Planes: precio, moneda, límites, periodo de prueba y pasarela. **Aprobada: dos planes simples en COP con cobro mensual y límites por usuarios, productos activos y almacenamiento de fotos, sin cobro por pedido.** Precios validados con pilotos y entrevistas; primeros cobros manuales y pasarela automatizada después de validar la recurrencia. Los precios, los límites numéricos y el periodo de prueba no están fijados (sección 10) | Fases 18 y 19 |
 | D5 | Qué hace una empresa suspendida (solo lectura o bloqueo total), si su catálogo sigue público y cuántos días de gracia hay. **Aprobada: 7 días de gracia por falta de pago; durante la suspensión se bloquean las escrituras y los pedidos nuevos, el dueño entra en solo lectura, actualiza la facturación y exporta sus datos, y el catálogo público sigue visible sin compra.** La suspensión por impago es distinta de la cancelación (secciones 6.1, 6.2 y 10) | Guard de estado, fases 15 y 20 |
 | D6 | ¿El soporte puede ver datos de una empresa o cambiar permisos? ¿Con autorización del dueño, por cuánto tiempo y cómo queda registrado? **Aprobada: los privilegios del desarrollador dentro de su empresa se separan del acceso a otras empresas.** El soporte tiene acceso temporal, vinculado a un caso, de solo lectura por defecto y aprobado por el dueño; las escrituras requieren aprobación explícita; se registra quién accedió, a qué empresa, por qué, cuándo y qué hizo; hay acceso de emergencia auditado con notificación posterior. La duración de las sesiones se define antes de la fase 16 (sección 10) | Fase 16, rol de plataforma, llaves de `asignado_por` y `realizado_por` (sección 4.4) y de `rol_permisos.asignado_por` |
@@ -3088,3 +3112,12 @@ D1a está confirmada por el dueño, y D1 a D42 están aprobadas. Algunas dejan d
 | D41 | Versión de credencial distinta. **Aprobada:** la sesión se rechaza sin modificar la fila | Fase 15 (15b-5b y 15b-5d) |
 | D42 | Rotación del identificador al completar el MFA. **Aprobada:** la nueva sesión conserva el vencimiento absoluto y la versión de credencial; la anterior se cierra con motivo `rotacion`; se implementa en 15b-7 | Fase 15 (15b-5a y 15b-7) |
 | D11 | ¿Cómo se fija el contexto de empresa en Prisma? **Aprobada: método explícito `enEmpresa(fn)` sin extensión de Prisma ni parámetros internos** (sección 7.4) | Fase 5 y, por ella, las fases 8 a 11 |
+| D43 | Entrada común. **Aprobada, sin implementar:** todos los usuarios de Almacenity entran desde una página central común, sin subdominio de empresa. Reemplaza el inicio de sesión por subdominio de D2 y de la fase 13 (sección 5.12) | Fase 28 |
+| D44 | Teléfono de la cuenta. **Aprobada, sin implementar:** obligatorio y único globalmente entre las cuentas. Reemplaza la unicidad por empresa de D1 y de la fase 6b | Fase 28 |
+| D45 | Correo de la cuenta. **Aprobada, sin implementar:** se puede iniciar sesión con correo y contraseña; cuando una cuenta tiene correo, es único globalmente | Fase 28 |
+| D46 | Google. **Aprobada, sin implementar:** se puede continuar con Google y vincularlo a la misma cuenta de Almacenity; nunca se vinculan cuentas automáticamente solo por una dirección no verificada | Fase 28 (28f) |
+| D47 | Membresías. **Aprobada, sin implementar:** una cuenta puede tener membresías en una o varias empresas, cada una con su rol, estado y permisos en esa empresa. Reemplaza D1 y D3; D1a sigue vigente (`usuarios` es la membresía) | Fase 28 |
+| D48 | Selección de empresa. **Aprobada, sin implementar:** tras autenticar, con una sola membresía disponible se entra directamente; con varias, se elige la empresa | Fase 28 (28c y 28d) |
+| D49 | Sesión del panel. **Aprobada, sin implementar:** queda asociada a la membresía y la empresa activas, y el servidor valida esa pertenencia en cada solicitud | Fase 28 (28c) |
+| D50 | Subdominios. **Aprobada, sin implementar:** se reservan para las páginas públicas de cada negocio (catálogo o tienda, bienvenida o información); no autentican ni autorizan el acceso al panel. Reemplaza en parte D2 y la subfase 15f | Fase 28 |
+| D51 | Operadores de plataforma. **Aprobada:** su autenticación sigue separada de las cuentas empresariales (D22 a D42, D26) | Fase 28 y sección 10.1 |

@@ -99,6 +99,8 @@ apps/api/src/
 
 Controlador → servicio → repositorio. Solo el repositorio usa PrismaService; el servicio contiene la lógica de negocio; el controlador solo delega. Los repositorios consultan solo con `this.prisma.enEmpresa`, `enEmpresaPorLotes`, `conTransaccion` o `fueraDeEmpresa` (fase 5 multiempresa); una regla de ESLint prohíbe el acceso directo, y dentro de una transacción se pasa siempre el `tx` recibido.
 
+Multiempresa: diseño, fases y decisiones en `docs/arquitectura-multiempresa.md`. Hoy cada cuenta pertenece a una empresa y el inicio de sesión, el registro y las rutas privadas se resuelven por subdominio. Está aprobada, **sin implementar**, la autenticación centralizada (D43 a D51, `docs/autenticacion-centralizada.md`): entrada común sin subdominio, cuenta global con teléfono obligatorio y único, correo opcional único, Google, membresías por empresa con selección de empresa, sesión ligada a la membresía validada en cada solicitud, subdominios solo para páginas públicas y operadores de plataforma separados. No asumas ese diseño como existente en el código.
+
 Excepción: AppService (endpoint de salud) usa PrismaService directamente porque es infraestructura, no negocio.
 
 Todo cambio de stock pasa por `MovimientosService.aplicarMovimientos`, dentro de una transacción y con bloqueo de filas (`SELECT … FOR UPDATE`) sobre las variantes afectadas.
