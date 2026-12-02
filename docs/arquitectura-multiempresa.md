@@ -666,7 +666,7 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
   - Los permisos no van en el token, así que un cambio de rol o de permisos aplica en la siguiente petición autenticada.
   - Push, la custodia de excepciones y los candidatos a repartidor también calculan los permisos desde el rol.
   - El perfil y las respuestas de usuarios agregan `clase` y `rolAsignado: { id, nombre, clase }`.
-- **Rutas de roles** (`@Permiso('roles.administrar')`; crear, editar y eliminar exigen además la clase `dueno` o, desde el cambio posterior a la fase 27, `desarrollador`, con 403 «Solo el dueño o un desarrollador de la empresa pueden administrar roles y usuarios»; la regla vive en `apps/api/src/seguridad/administracion.ts`; la web todavía exige la clase `dueno`, diferencia pendiente de decisión en la sección 5.10):
+- **Rutas de roles** (`@Permiso('roles.administrar')`; crear, editar y eliminar exigen además la clase `dueno` o, desde el cambio posterior a la fase 27, `desarrollador`, con 403 «Solo el dueño o un desarrollador de la empresa pueden administrar roles y usuarios»; la regla vive en `apps/api/src/seguridad/administracion.ts`; admitir al desarrollador contradice D15 y es una discrepancia de implementación pendiente de corregir, sección 5.10):
   - `GET /api/seguridad/roles` y `GET /api/seguridad/roles/:id`: los permisos de cada rol, los usuarios activos e inactivos y la versión (`actualizado_en`).
   - `POST /api/seguridad/roles` (`{ nombre, permisos }`): siempre clase `empleado`.
   - `PATCH /api/seguridad/roles/:id` (`{ nombre?, permisos?, versionEsperada }`): 409 con la versión actual si cambió; una edición idéntica responde 200 sin historial.
@@ -737,10 +737,7 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
   - Exigen `roles.administrar` y la clase `dueno`. `RequisitoAcceso.soloClase` aplica esa restricción, con la `clase` que el perfil ya devolvía.
   - `/usuarios/nuevo` también exige la clase `dueno`.
   - En la lista de usuarios, «Nuevo usuario» y «Administrar roles» solo aparecen para el dueño.
-- **Diferencia con la API (decisión pendiente, sin aprobar).** Desde un cambio posterior a la fase 27, la API permite a la clase `desarrollador`, además de al dueño, crear, editar y eliminar roles, crear usuarios y asignarles rol (sección 5.9, `administracion.ts`). La web sigue limitando esas pantallas y acciones a la clase `dueno`: `/usuarios/roles`, `/usuarios/roles/nuevo`, `/usuarios/roles/:id` y `/usuarios/nuevo`, los botones «Nuevo usuario» y «Administrar roles» y el rol editable de un usuario. D15 dice que administrar usuarios y roles queda reservado a dueños. Falta decidir cuál de las dos reglas se conserva:
-  - **Opción A:** permitir también al desarrollador en la web, para que coincida con la API. Exigiría precisar D15.
-  - **Opción B:** restringir la API al dueño, para que coincida con la web y con el texto de D15.
-  - **Recomendación, no aprobada:** opción A. Mientras no se decida, el código se queda como está.
+- **Discrepancia de implementación con la API (pendiente de corregir).** La política está aprobada: D15 reserva a los dueños administrar usuarios y roles. La web la cumple, porque limita a la clase `dueno` `/usuarios/roles`, `/usuarios/roles/nuevo`, `/usuarios/roles/:id` y `/usuarios/nuevo`, los botones «Nuevo usuario» y «Administrar roles» y el rol editable de un usuario. La API no la cumple: desde un cambio posterior a la fase 27 también permite a la clase `desarrollador` crear, editar y eliminar roles, crear usuarios y asignarles rol (sección 5.9, `administracion.ts`). Falta corregir la API para que se ajuste a D15. Permitir esa administración al desarrollador sería un cambio de política y requeriría revisar D15 antes de tocar la web.
 - **Roles.**
   - La lista muestra la clase, los permisos, los usuarios activos e inactivos y si el rol está protegido.
   - El formulario agrupa los permisos por el grupo del catálogo y solo ofrece los asignables a la clase del rol (`permisoAsignableAClase`), con estas reglas:
@@ -3097,8 +3094,9 @@ D1a está confirmada por el dueño, y D1 a D85 están aprobadas. D43 a D85 (aute
 - el valor del límite por IP y el almacén compartido de los límites de plataforma (D28, antes de producción);
 - la integración real de envío del correo de verificación de operadores (D31, antes de producción);
 - los detalles de la autenticación centralizada (D43 a D85, antes de cada paso de la fase 28), listados en `autenticacion-centralizada.md`, sección 7.2;
-- los umbrales por IP y por identificador, la duración de la sesión de identidad, la vigencia del código de resultado de la compra y los países y proveedores de SMS y correo de las cuentas (D73, D80, D84, antes de producción), listados en `autenticacion-centralizada.md`, sección 7.3;
-- quién administra roles y usuarios (D15): la API lo permite al dueño y al desarrollador, y la web solo al dueño. Falta elegir entre abrir la web al desarrollador o restringir la API al dueño (sección 5.10).
+- los umbrales por IP y por identificador, la duración de la sesión de identidad, la vigencia del código de resultado de la compra y los países y proveedores de SMS y correo de las cuentas (D73, D80, D84, antes de producción), listados en `autenticacion-centralizada.md`, sección 7.3.
+
+D15 no tiene detalles abiertos, pero la API todavía no la cumple: permite al desarrollador administrar usuarios y roles. Esa discrepancia de implementación está pendiente de corregir (sección 5.10).
 
 | ID | Decisión | Afecta |
 |---|---|---|
