@@ -249,6 +249,10 @@ describe('Migración de operadores de plataforma (e2e)', function () {
 
   it('la migración retira los privilegios por omisión al crear la tabla, sin esperar a db:roles', async function () {
     const concedidos = await conTransaccionRevertida(async function (cliente) {
+      await cliente.query('DROP TABLE desafios_webauthn_operador');
+      await cliente.query('DROP TABLE passkeys_operador');
+      await cliente.query('DROP TABLE codigos_recuperacion_operador');
+      await cliente.query('DROP TABLE factores_totp_operador');
       await cliente.query('DROP TABLE sesiones_operador');
       await cliente.query('DROP TABLE verificaciones_correo_operador');
       await cliente.query('DROP TABLE operadores_plataforma');
