@@ -2608,6 +2608,20 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
     - la página de perfil es solo para clientes, que no pueden tener sesión con la empresa suspendida, así que no cambia.
   - **Pruebas.** Vitest: `soloLectura.test.ts`; `cliente.test.ts` (el código dispara el aviso solo con sesión y fuera de las rutas públicas); `ProveedorSesion.test.tsx` (permisos filtrados y cierre de sesión tras un `403 EMPRESA_SUSPENDIDA` con perfil ilegible); `DisenoAplicacion.test.tsx` (aviso); `PaginaCarrito.test.tsx` (sin acciones de compra, con y sin sesión); `PaginaRegistro.test.tsx` (aviso sin formulario); `PaginaIniciarSesion.test.tsx` (mensaje de la API). E2E: `suspension-empresa` comprueba `empresaSuspendida` en el perfil. No se hizo una revisión visual en navegador: el aviso y los estados del catálogo solo están comprobados por pruebas.
 
+**Estado de la fase 15.** El código de 15a a 15k está implementado y probado, salvo el almacén compartido de 15b-9. La fase no está completa: faltan requisitos operativos y decisiones.
+- **Requisitos antes de producción.**
+  - Almacén compartido entre instancias para los límites de plataforma (15b-9). Sin él, el inicio de sesión de plataforma queda deshabilitado en producción.
+  - Canal de envío que compruebe el control del teléfono (D17). Sin él, el alta y las invitaciones responden 503 en producción (15e).
+  - Proveedor y credenciales del correo de verificación de operadores (15b-4d).
+  - Custodia de `PLATAFORMA_CLAVE_MFA`.
+  - Aplicar las migraciones (`db:deploy`) y los roles (`db:roles`) en cada base persistente.
+  - Servir la web en cada subdominio y en `PLATAFORMA_ORIGEN` (fase 13) para usar varias empresas y la página `/verificar-correo`.
+- **Decisiones pendientes.**
+  - Política de recuperación cuando un operador pierde su MFA.
+  - Valores de producción de los límites de plataforma y de invitaciones.
+  - Las decisiones de implementación reversibles anotadas en cada subfase, si se quieren cambiar.
+- **Fuera de la fase 15.** D5 también prevé que el dueño actualice la facturación y exporte sus datos durante la suspensión; eso corresponde a la fase 20.
+
 **Relación con la fase 16.**
 - `accesos_soporte`, el acceso de emergencia y las columnas de autor hacia `operadores_plataforma` son de la fase 16.
 - En la fase 15 ningún operador ni el rol de plataforma accede a datos de negocio.
