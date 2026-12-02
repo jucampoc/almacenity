@@ -58,8 +58,8 @@ describe('TOTP (RFC 6238, SHA-1, 6 dígitos, 30 s)', function () {
   });
 
   it('arma el URI otpauth con emisor, algoritmo, dígitos y periodo', function () {
-    expect(uriOtpauth('ana@almacenity.co', 'ABC')).toBe(
-      'otpauth://totp/Almacenity%20Plataforma%3Aana%40almacenity.co?secret=ABC&issuer=Almacenity+Plataforma&algorithm=SHA1&digits=6&period=30',
+    expect(uriOtpauth('user@example.invalid', 'TESTSECRET')).toBe(
+      'otpauth://totp/Almacenity%20Plataforma%3Auser%40example.invalid?secret=TESTSECRET&issuer=Almacenity+Plataforma&algorithm=SHA1&digits=6&period=30',
     );
   });
 });
