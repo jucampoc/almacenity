@@ -26,7 +26,8 @@
     "prisma:reset": "prisma migrate reset --force",
     "prisma:deploy": "prisma migrate deploy",
     "archivos:copiar": "ts-node prisma/copiar-archivos-empresa.ts",
-    "roles:verificar": "ts-node prisma/verificar-roles.ts"
+    "roles:verificar": "ts-node prisma/verificar-roles.ts",
+    "operadores:aprovisionar": "ts-node prisma/aprovisionar-operadores.ts"
   },
   "dependencies": {
     "@almacenity/tipos": "*",
