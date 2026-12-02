@@ -1906,8 +1906,11 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
 - **Implementación (15b-4a).**
   - **Migración.** `20261224120000_verificaciones_correo_operador` crea `verificaciones_correo_operador` con:
     - `id` (serial), `operador_id`, `token_hash`, `vence_en`, `usado_en` y `revocado_en` (nulos hasta usarse o revocarse) y `creado_en`;
-    - sin `actualizado_en`: el rol de aprovisionamiento solo puede cambiar `revocado_en`, y el uso lo marcará la función de 15b-4d;
     - sin `empresa_id`, RLS, políticas ni filas.
+  - **Corrección.** La migración `20261225120000_verificaciones_correo_operador_revocacion` completa la tabla sin modificar la anterior:
+    - agrega `actualizado_en`, con `CURRENT_TIMESTAMP` por omisión, según la convención de `CLAUDE.md`. En Prisma es `@default(now()) @updatedAt`;
+    - el trigger `verificaciones_correo_operador_actualizado_en` lo fija en cada `UPDATE`. Por eso el rol de aprovisionamiento conserva solo `UPDATE (revocado_en)`: PostgreSQL no exige privilegio sobre las columnas que asigna un trigger;
+    - el trigger `verificaciones_correo_operador_revocacion_definitiva` (`BEFORE UPDATE OF revocado_en`) rechaza con `23514` volver a nulo o cambiar una revocación ya registrada, exista o no otro token vigente. Repetir el mismo valor no es un cambio. La revocación no depende del índice parcial.
   - **Restricciones.**
     - `verificaciones_correo_operador_token_hash_key` hace único el hash.
     - Un `CHECK` exige un hash SHA-256 en hexadecimal en minúsculas (64 caracteres) y otro un `vence_en` posterior a `creado_en`. Las 24 horas de D29 las fija quien emite (15b-4c).
@@ -1927,14 +1930,18 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
       - restricciones, llave foránea e índices, incluido el parcial;
       - sin RLS ni políticas, con la tabla y la secuencia del rol de migraciones;
       - un token válido, y cada hash fuera de formato, vencimiento no posterior, operador inexistente y hash duplicado;
-      - un segundo token vigente falla; uno usado o revocado deja emitir otro, y no se puede reabrir un token revocado si ya hay otro vigente;
+      - `actualizado_en` con su valor por omisión y los dos triggers;
+      - un segundo token vigente falla; uno usado o revocado deja emitir otro;
+      - una revocación no se reabre ni cambia de fecha, aunque no haya otro token pendiente;
+      - `actualizado_en` empieza igual a `creado_en` y cada actualización lo renueva;
       - un operador con tokens no se puede borrar;
       - al repetir la migración sobre una tabla recreada, ningún rol distinto del dueño conserva privilegios.
     - `privilegios-base.e2e-spec.ts`:
       - `privilegiosDe` incluye ahora los privilegios por columna;
       - el rol de la API no lee, crea, revoca ni borra tokens, ni usa su secuencia;
       - el rol de plataforma no lee, crea, marca como usados, revoca, borra ni vacía tokens, ni usa su secuencia;
-      - el rol de aprovisionamiento tiene exactamente `SELECT`, `INSERT`, `UPDATE (revocado_en)` y `USAGE` en la secuencia: emite, lee y revoca tokens, pero no marca su uso, no cambia el hash, el vencimiento ni el operador, y no borra ni vacía la tabla;
+      - el rol de aprovisionamiento tiene exactamente `SELECT`, `INSERT`, `UPDATE (revocado_en)` y `USAGE` en la secuencia: emite, lee y revoca tokens, pero no marca su uso, no cambia el hash, el vencimiento, el operador ni `actualizado_en`, y no borra ni vacía la tabla;
+      - con ese rol, revocar un token y luego intentar reabrirlo o cambiar su fecha, sin otro token pendiente, falla por el trigger; después se puede emitir un token nuevo;
       - repetir `prepararBase` deja los mismos privilegios en los cuatro roles.
     - `migracion-operadores-plataforma.e2e-spec.ts` borra primero la tabla de tokens antes de recrear la de operadores, dentro de su transacción revertida.
     - `aislamiento-restricciones.e2e-spec.ts` excluye la llave foránea de los tokens del conteo de llaves entre tablas de negocio, porque es una tabla global de plataforma.

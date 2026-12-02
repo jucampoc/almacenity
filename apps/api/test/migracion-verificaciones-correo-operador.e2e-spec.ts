@@ -12,6 +12,10 @@ const MIGRACION = resolve(
   '20261224120000_verificaciones_correo_operador',
   'migration.sql',
 );
+const REVOCACION_DEFINITIVA = {
+  codigo: '23514',
+  restriccion: 'verificaciones_correo_operador_revocacion_definitiva',
+};
 const HASH_CONTRASENA = '$argon2id$v=19$m=19456,t=2,p=1$c2FsLWRlLXBydWViYQ$aGFzaC1kZS1wcnVlYmE';
 const HASH_A = 'a'.repeat(64);
 const HASH_B = 'b'.repeat(64);
@@ -91,7 +95,108 @@ describe('Migración de tokens de verificación de operadores (e2e)', function (
         nula: false,
         omision: 'CURRENT_TIMESTAMP',
       },
+      {
+        columna: 'actualizado_en',
+        tipo: 'timestamp with time zone',
+        nula: false,
+        omision: 'CURRENT_TIMESTAMP',
+      },
     ]);
+  });
+
+  it('tiene los triggers de revocación definitiva y de fecha de actualización', async function () {
+    const triggers = await conTransaccionRevertida(async function (cliente) {
+      const { rows } = await cliente.query<{ nombre: string; definicion: string }>(
+        `SELECT tgname AS "nombre", pg_get_triggerdef(oid) AS "definicion"
+         FROM pg_trigger
+         WHERE tgrelid = 'verificaciones_correo_operador'::regclass AND NOT tgisinternal
+         ORDER BY tgname`,
+      );
+      return rows;
+    });
+
+    expect(triggers).toEqual([
+      {
+        nombre: 'verificaciones_correo_operador_actualizado_en',
+        definicion:
+          'CREATE TRIGGER verificaciones_correo_operador_actualizado_en BEFORE UPDATE ON public.verificaciones_correo_operador FOR EACH ROW EXECUTE FUNCTION verificaciones_correo_operador_actualizado_en()',
+      },
+      {
+        nombre: 'verificaciones_correo_operador_revocacion_definitiva',
+        definicion:
+          'CREATE TRIGGER verificaciones_correo_operador_revocacion_definitiva BEFORE UPDATE OF revocado_en ON public.verificaciones_correo_operador FOR EACH ROW EXECUTE FUNCTION verificaciones_correo_operador_revocacion_definitiva()',
+      },
+    ]);
+  });
+
+  it('una revocación no se deshace ni se cambia, aunque no exista otro token pendiente', async function () {
+    const resultado = await conTransaccionRevertida(async function (cliente) {
+      const operador = await crearOperador(cliente, 'definitiva.tokens@prueba.co');
+      const id = (await cliente.query<{ id: number }>(INSERTAR_TOKEN, [operador, HASH_A])).rows[0]
+        .id;
+      await cliente.query(
+        "UPDATE verificaciones_correo_operador SET revocado_en = now() - interval '1 minute' WHERE id = $1",
+        [id],
+      );
+      const reabrir = await errorDe(
+        cliente,
+        'UPDATE verificaciones_correo_operador SET revocado_en = NULL WHERE id = $1',
+        [id],
+      );
+      const cambiarFecha = await errorDe(
+        cliente,
+        'UPDATE verificaciones_correo_operador SET revocado_en = now() WHERE id = $1',
+        [id],
+      );
+      const mismaFecha = await cliente.query(
+        'UPDATE verificaciones_correo_operador SET revocado_en = revocado_en WHERE id = $1',
+        [id],
+      );
+      const { rows } = await cliente.query<{ revocado: boolean }>(
+        `SELECT revocado_en = (now() - interval '1 minute')::timestamptz(3) AS "revocado"
+         FROM verificaciones_correo_operador WHERE id = $1`,
+        [id],
+      );
+      return { reabrir, cambiarFecha, mismaFecha: mismaFecha.rowCount, fila: rows[0] };
+    });
+
+    expect(resultado).toEqual({
+      reabrir: REVOCACION_DEFINITIVA,
+      cambiarFecha: REVOCACION_DEFINITIVA,
+      mismaFecha: 1,
+      fila: { revocado: true },
+    });
+  });
+
+  it('actualizado_en toma la fecha de creación y cada actualización lo renueva', async function () {
+    const resultado = await conTransaccionRevertida(async function (cliente) {
+      const operador = await crearOperador(cliente, 'actualizado.tokens@prueba.co');
+      const otro = await crearOperador(cliente, 'otro.actualizado.tokens@prueba.co');
+      const nuevo = await cliente.query<{ igualCreacion: boolean }>(
+        `INSERT INTO verificaciones_correo_operador (operador_id, token_hash, vence_en)
+         VALUES ($1, $2, now() + interval '24 hours')
+         RETURNING actualizado_en = creado_en AS "igualCreacion"`,
+        [otro, HASH_B],
+      );
+      const antiguo = await cliente.query<{ id: number }>(
+        `INSERT INTO verificaciones_correo_operador (operador_id, token_hash, vence_en, creado_en, actualizado_en)
+         VALUES ($1, $2, now() + interval '23 hours', now() - interval '1 hour', now() - interval '1 hour')
+         RETURNING id`,
+        [operador, HASH_A],
+      );
+      const revocado = await cliente.query<{ renovado: boolean; creacionIntacta: boolean }>(
+        `UPDATE verificaciones_correo_operador SET revocado_en = now() WHERE id = $1
+         RETURNING actualizado_en = now()::timestamptz(3) AS "renovado",
+                   creado_en = (now() - interval '1 hour')::timestamptz(3) AS "creacionIntacta"`,
+        [antiguo.rows[0].id],
+      );
+      return { alCrear: nuevo.rows[0].igualCreacion, alRevocar: revocado.rows[0] };
+    });
+
+    expect(resultado).toEqual({
+      alCrear: true,
+      alRevocar: { renovado: true, creacionIntacta: true },
+    });
   });
 
   it('tiene llave primaria, llave foránea restrictiva, restricciones e índices, incluido el parcial', async function () {
@@ -233,7 +338,7 @@ describe('Migración de tokens de verificación de operadores (e2e)', function (
     ]);
   });
 
-  it('permite como máximo un token vigente por operador; usado o revocado deja emitir otro', async function () {
+  it('permite como máximo un token vigente por operador; usado o revocado deja emitir otro y la revocación no se reabre', async function () {
     const resultado = await conTransaccionRevertida(async function (cliente) {
       const operador = await crearOperador(cliente, 'vigente.tokens@prueba.co');
       const otro = await crearOperador(cliente, 'otro.vigente.tokens@prueba.co');
@@ -270,10 +375,7 @@ describe('Migración de tokens de verificación de operadores (e2e)', function (
       codigo: '23505',
       restriccion: 'verificaciones_correo_operador_vigente_key',
     });
-    expect(resultado.reabrir).toEqual({
-      codigo: '23505',
-      restriccion: 'verificaciones_correo_operador_vigente_key',
-    });
+    expect(resultado.reabrir).toEqual(REVOCACION_DEFINITIVA);
     expect(resultado.conteo).toEqual({ total: 3, vigentes: 1 });
   });
 

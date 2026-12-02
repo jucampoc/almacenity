@@ -1027,7 +1027,85 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       });
     });
 
+    it('no puede reabrir un token revocado aunque no haya otro pendiente, y sí emitir uno nuevo', async function () {
+      const resultado = await conCliente(poolOperadoresAdmin, async function (cliente) {
+        await cliente.query('BEGIN');
+        try {
+          const operador = await cliente.query<{ id: number }>(
+            `INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, actualizado_en)
+             VALUES ('Operador revocado', 'revocado.aprovisionado@prueba.co', $1, now())
+             RETURNING id`,
+            [HASH_OPERADOR],
+          );
+          const operadorId = operador.rows[0].id;
+          const emitido = await cliente.query<{ id: number }>(
+            `INSERT INTO verificaciones_correo_operador (operador_id, token_hash, vence_en)
+             VALUES ($1, repeat('e', 64), now() + interval '24 hours')
+             RETURNING id`,
+            [operadorId],
+          );
+          const id = emitido.rows[0].id;
+          await cliente.query(
+            'UPDATE verificaciones_correo_operador SET revocado_en = now() WHERE id = $1',
+            [id],
+          );
+          const pendientes = await cliente.query<{ total: number }>(
+            `SELECT count(*)::int AS "total" FROM verificaciones_correo_operador
+             WHERE operador_id = $1 AND usado_en IS NULL AND revocado_en IS NULL`,
+            [operadorId],
+          );
+          const errores: (string | undefined)[] = [];
+          for (const sentencia of [
+            'UPDATE verificaciones_correo_operador SET revocado_en = NULL WHERE id = $1',
+            "UPDATE verificaciones_correo_operador SET revocado_en = now() + interval '1 hour' WHERE id = $1",
+          ]) {
+            await cliente.query('SAVEPOINT intento');
+            try {
+              await cliente.query(sentencia, [id]);
+              errores.push(undefined);
+            } catch (error) {
+              errores.push(`${(error as DatabaseError).code} ${(error as DatabaseError).message}`);
+            }
+            await cliente.query('ROLLBACK TO SAVEPOINT intento');
+          }
+          const sigueRevocado = await cliente.query<{ revocado: boolean }>(
+            `SELECT revocado_en IS NOT NULL AS "revocado"
+             FROM verificaciones_correo_operador WHERE id = $1`,
+            [id],
+          );
+          const nuevo = await cliente.query<{ id: number }>(
+            `INSERT INTO verificaciones_correo_operador (operador_id, token_hash, vence_en)
+             VALUES ($1, repeat('f', 64), now() + interval '24 hours')
+             RETURNING id`,
+            [operadorId],
+          );
+          return {
+            pendientesAlReabrir: pendientes.rows[0].total,
+            errores,
+            sigueRevocado: sigueRevocado.rows[0].revocado,
+            nuevoEmitido: nuevo.rows[0].id > id,
+          };
+        } finally {
+          await cliente.query('ROLLBACK');
+        }
+      });
+
+      expect(resultado).toEqual({
+        pendientesAlReabrir: 0,
+        errores: [
+          '23514 verificaciones_correo_operador_revocacion_definitiva',
+          '23514 verificaciones_correo_operador_revocacion_definitiva',
+        ],
+        sigueRevocado: true,
+        nuevoEmitido: true,
+      });
+    });
+
     it.each([
+      [
+        'cambiar la fecha de actualización de un token',
+        'UPDATE verificaciones_correo_operador SET actualizado_en = now()',
+      ],
       ['marcar tokens usados', 'UPDATE verificaciones_correo_operador SET usado_en = now()'],
       [
         'cambiar el hash de un token',
