@@ -1597,7 +1597,7 @@ La fase 15 se divide en subfases pequeñas; cada una es una solicitud de impleme
   - Una empresa desconocida conserva el `404` genérico.
   - Los subdominios se validan como etiquetas DNS normalizadas y se rechazan los nombres reservados de infraestructura, al menos `www`, `api`, `admin`, `app`, `mail` y `status`.
 
-**Reglas aprobadas para la subfase 15b (D22 a D28).**
+**Reglas aprobadas para la subfase 15b (D22 a D32).**
 
 - **D22. Identificador del operador.** Correo verificado, normalizado y único.
 - **D23. MFA.**
@@ -1625,6 +1625,21 @@ La fase 15 se divide en subfases pequeñas; cada una es una solicitud de impleme
   - Las claves de los límites de plataforma se mantienen separadas de las de empresas.
   - En producción, los contadores se comparten entre instancias.
   - El valor del límite por IP es configurable y debe ajustarse antes de producción.
+- **D29. Vencimiento del token de verificación del correo.** El token vence a las 24 horas de emitirse.
+- **D30. Consumo del token de verificación.**
+  - Se consume mediante una función `SECURITY DEFINER` acotada.
+  - Su propietario es un rol controlado.
+  - Fija un `search_path` seguro y usa referencias cualificadas.
+  - No usa SQL dinámico.
+  - `EXECUTE` se revoca a `PUBLIC` y se concede solo al rol de plataforma.
+- **D31. Canal de envío del correo de verificación.**
+  - En desarrollo local se usa un buzón SMTP local de pruebas, como Mailpit.
+  - Las pruebas automatizadas conservan un canal simulado.
+  - No se habilita un canal de producción hasta configurar una integración real.
+- **D32. Dependencias de la verificación del correo.**
+  - 15b-6 depende de 15b-4d y 15b-5.
+  - 15b-4e depende de 15b-6.
+  - 15b-4d conserva su dependencia de la conexión de plataforma de 15a.
 
 Estas reglas no cambian D6 ni D16 a D21:
 - El operador sigue sin acceso a datos de negocio.
@@ -1633,12 +1648,12 @@ Estas reglas no cambian D6 ni D16 a D21:
 
 D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y exportar los datos con la fase 21. En la fase 15 el dueño de una empresa suspendida solo consulta.
 
-**Subfases.** Orden: 15a → 15b → 15c → 15d → 15e → 15f → 15g, y desde 15d también 15h → 15i → 15j → 15k. El bloque de suspensión (15h a 15k) solo depende de 15c y 15d. Lo que las subfases describen más allá de D5, D8 y D16 a D28 es una propuesta de diseño, no una decisión aprobada.
+**Subfases.** Orden: 15a → 15b → 15c → 15d → 15e → 15f → 15g, y desde 15d también 15h → 15i → 15j → 15k. El bloque de suspensión (15h a 15k) solo depende de 15c y 15d. Lo que las subfases describen más allá de D5, D8 y D16 a D32 es una propuesta de diseño, no una decisión aprobada.
 
 | Subfase | Alcance | Depende de |
 |---|---|---|
 | 15a | Rol de base `almacenity_plataforma` con mínimo privilegio y conexión separada. Implementada (rol y privilegios; conexión) | 14, D16 |
-| 15b | Operadores y autenticación de plataforma (tareas 15b-1 a 15b-10) | 15a, D22 a D28 |
+| 15b | Operadores y autenticación de plataforma (tareas 15b-1 a 15b-10) | 15a, D22 a D32 |
 | 15c | Permisos de plataforma | 15b (con MFA, 15b-7) |
 | 15d | `subdominio` separado de `identificador` y marca de empresa interna | 15c, D8, D19, D21 |
 | 15e | Alta de empresas con función acotada, roles predeterminados e invitación del primer dueño | 15d, D16, D17 |
@@ -1698,16 +1713,21 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2 y 15b-3 están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D28 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2 y 15b-3 están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D32 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
 | 15b-1 | Tabla `operadores_plataforma` y sus privilegios. Implementada | 15a, D22 |
 | 15b-2 | Rol y credencial de aprovisionamiento. Implementada | 15b-1, D25 |
 | 15b-3 | Script de aprovisionamiento y política de contraseñas. Implementada | 15b-2, D27 |
-| 15b-4 | Verificación del correo del operador | 15b-3, D22 |
+| 15b-4 | Verificación del correo del operador (tareas 15b-4a a 15b-4e) | 15b-3, D22, D29 a D32 |
+| 15b-4a | Tabla de tokens de verificación y sus privilegios | 15b-2, D29 |
+| 15b-4b | Token y canales de envío (simulado y buzón local) | D31 |
+| 15b-4c | Emisión y reenvío desde el script de aprovisionamiento | 15b-3, 15b-4a, 15b-4b |
+| 15b-4d | Consumo del token con una función `SECURITY DEFINER`, sin ruta | 15a, 15b-4a, D30 |
+| 15b-4e | Ruta de verificación en el origen reservado | 15b-4d, 15b-6, D32 |
 | 15b-5 | Sesiones por dispositivo en el servidor | 15b-1, D24 |
-| 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo | 15b-4, 15b-5, D26 |
+| 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo | 15b-4d, 15b-5, D26, D32 |
 | 15b-7 | MFA obligatorio con TOTP y códigos de recuperación | 15b-6, D23 |
 | 15b-8 | Passkeys (WebAuthn) | 15b-7, D23 |
 | 15b-9 | Límites de intentos compartidos entre instancias | 15b-6, D28 |
@@ -1858,6 +1878,80 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
 - **Pruebas.**
   - El token es de un solo uso y vence.
   - Un correo sin verificar no inicia sesión.
+  - El token no aparece en logs.
+- **Precisiones aprobadas (D29 a D32).**
+  - El token vence a las 24 horas (D29).
+  - Se consume con una función `SECURITY DEFINER` acotada, con las salvaguardas de D30.
+  - Desarrollo local usa un buzón SMTP de pruebas, como Mailpit; las pruebas automatizadas, un canal simulado. No hay canal de producción hasta configurar una integración real (D31).
+  - Las reglas de uso único, vencimiento, almacenamiento exclusivo del hash e invalidación del token anterior al reenviar no cambian.
+- **Tareas.** Cada una es una solicitud de implementación y un commit. Orden: 15b-4a y 15b-4b → 15b-4c; 15b-4a → 15b-4d → 15b-6 → 15b-4e (D32). No hay ciclos: 15b-6 depende de 15b-4d, no de 15b-4e.
+- **Inicio de sesión.** El criterio «solo inicia sesión un operador activo con `correo_verificado_en` no nulo» queda fijado en 15b-4. Lo aplica y lo prueba 15b-6, con su 401 genérico. 15b-4e lo comprueba de punta a punta después de verificar.
+
+**15b-4a. Tabla de tokens de verificación.**
+- **Alcance.**
+  - Migración de una tabla global de tokens, sin RLS ni `empresa_id`:
+    - columnas: operador, hash del token (único), vencimiento, uso, revocación y fecha de creación;
+    - `CHECK` del formato del hash y de un vencimiento posterior a la creación;
+    - índice único parcial: como máximo un token vigente (sin usar ni revocar) por operador.
+  - La migración retira los privilegios por omisión al crear la tabla, como en 15b-1.
+  - `scripts/roles-base.mjs`:
+    - el rol de la API no tiene acceso;
+    - el rol de aprovisionamiento recibe solo lo necesario para emitir y revocar tokens;
+    - el rol de plataforma no recibe privilegios directos sobre la tabla, porque consume los tokens con la función de 15b-4d (D30).
+- **Pruebas.**
+  - Estructura, restricciones e índice parcial: un segundo token vigente para el mismo operador falla.
+  - ACL exacta y privilegios efectivos de los cuatro roles.
+  - Sin `DELETE` ni `TRUNCATE` para ningún rol distinto del dueño.
+  - Repetir `prepararBase` deja los mismos privilegios.
+
+**15b-4b. Token y canales de envío.**
+- **Alcance.**
+  - Funciones puras para generar el token aleatorio, calcular su hash y compararlo en tiempo constante. Solo el hash se guarda.
+  - Interfaz de canal de envío, fuera de Nest, con tres implementaciones:
+    - canal simulado en memoria, solo para pruebas automatizadas;
+    - canal SMTP para el buzón local de desarrollo (D31), configurable y sin credenciales en el repositorio;
+    - canal no configurado, que falla de forma cerrada.
+  - Ningún proveedor de producción (D31).
+- **Pruebas.**
+  - Dos tokens nunca coinciden y el hash no contiene el token.
+  - El canal simulado recibe el destino y el enlace.
+  - El canal no configurado rechaza sin mostrar el token.
+  - Los errores de los canales no incluyen el token ni el enlace.
+
+**15b-4c. Emisión y reenvío.**
+- **Alcance.**
+  - `crear` emite un token y lo envía por el canal configurado.
+  - Si el envío falla, el operador queda creado y sin verificar, y se puede reenviar.
+  - Un comando de reenvío revoca el token vigente y emite uno nuevo en la misma transacción. Se niega si el operador está inactivo o ya verificado.
+  - La salida no muestra el token, el enlace ni el hash.
+- **Pruebas.**
+  - Con el rol de aprovisionamiento y el canal simulado: la base guarda solo el hash del token enviado, con vencimiento a las 24 horas.
+  - Reenviar invalida el token anterior.
+  - Un operador inactivo o ya verificado no recibe token.
+  - La salida y los errores no contienen secretos.
+
+**15b-4d. Consumo del token.**
+- **Alcance.**
+  - Función `SECURITY DEFINER` acotada (D30): recibe el hash y, bajo bloqueo, comprueba que el token exista, no esté usado, revocado ni vencido, y que el operador esté activo. Marca el uso y `correo_verificado_en` en una sola transacción.
+  - Servicio de plataforma que la invoca con `ConexionPlataformaService` (15a). Todo fallo da el mismo resultado genérico.
+  - Ningún módulo lo importa todavía y no se agrega ninguna ruta.
+- **Pruebas.**
+  - Un token válido verifica el correo.
+  - El segundo uso falla, también con dos consumos concurrentes: solo uno gana.
+  - El token vencido, el revocado, el de un operador inactivo y uno inexistente fallan con el mismo resultado.
+  - Controles de la función: propietario, `search_path`, sin SQL dinámico, sin `EXECUTE` para `PUBLIC` ni para la API, y con `EXECUTE` para el rol de plataforma.
+  - El rol de plataforma sigue sin escritura directa sobre las tablas de operadores y de tokens.
+  - El token no aparece en errores ni en logs.
+
+**15b-4e. Ruta de verificación.**
+- **Alcance.**
+  - Ruta de plataforma para verificar el correo, solo en el origen reservado y con la marca de 15b-6.
+  - El token viaja en el cuerpo, no en la URL, y no queda en logs.
+  - Respuesta genérica.
+- **Pruebas.**
+  - Funciona en el origen reservado y responde 404 en cualquier otro host.
+  - Uso único y vencimiento, de punta a punta.
+  - Un correo sin verificar no inicia sesión, y después de verificarlo sí.
   - El token no aparece en logs.
 
 **15b-5. Sesiones por dispositivo.**
@@ -2452,7 +2546,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Implementadas en la API la configuración y el catálogo (primera parte) y el registro y el inicio de sesión con la fase 6b (segunda parte), sección 6.1 | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa. Primera parte implementada: las rutas privadas rechazan los tokens sin `empresaId` válido (sección 6.2). Segunda parte implementada por lotes (sección 11): 1 (tablas de relación con usuarios), 2 (inventario), 3 (ventas), 4 (finanzas) y 5 (devoluciones). Fase completa | 9, 11, 13 | `refactor(db): require explicit company id` |
-| 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa. Diseño y subfases 15a a 15k en la sección 10.1 (D16 a D28); sin acceso de soporte ni acceso del operador a datos de negocio | 14, D5, D8, D16–D28 | `feat(platform): manage companies and their status` |
+| 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa. Diseño y subfases 15a a 15k en la sección 10.1 (D16 a D32); sin acceso de soporte ni acceso del operador a datos de negocio | 14, D5, D8, D16–D32 | `feat(platform): manage companies and their status` |
 | 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
 | 17 | Semillas de demo por empresa: una empresa de demostración separada, con datos sintéticos restablecibles (D8) | 15, D8 | `chore(db): seed demo data per company` |
 | 18 | Planes y suscripciones (modelo y estados): dos planes mensuales en COP con límites de usuarios, productos activos y almacenamiento de fotos, sin cobro por pedido; cobros iniciales registrados a mano; la bodega interna queda fuera (D4, D8) | 15, D4, D8 | `feat(billing): add plans and subscriptions` |
@@ -2468,14 +2562,15 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 
 ## 14. Decisiones
 
-D1a está confirmada por el dueño, y D1 a D28 están aprobadas. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
+D1a está confirmada por el dueño, y D1 a D32 están aprobadas. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
 
 - la duración de las sesiones de soporte (D6, antes de la fase 16);
 - los precios, los límites numéricos y el periodo de prueba de los planes (D4, con pilotos);
 - los plazos de descarga y retención (D7, con revisión legal y operativa antes de la fase 21);
 - la revisión jurídica de los términos, la política de privacidad y el acuerdo de tratamiento (D9, antes de vender);
 - los objetivos de recuperación (D10, después de medirlos);
-- el valor del límite por IP y el almacén compartido de los límites de plataforma (D28, antes de producción).
+- el valor del límite por IP y el almacén compartido de los límites de plataforma (D28, antes de producción);
+- la integración real de envío del correo de verificación de operadores (D31, antes de producción).
 
 | ID | Decisión | Afecta |
 |---|---|---|
@@ -2507,4 +2602,8 @@ D1a está confirmada por el dueño, y D1 a D28 están aprobadas. Algunas dejan d
 | D26 | Host de la plataforma. **Aprobada:** origen reservado (por ejemplo `admin.<dominio>`), distinto de los subdominios de empresas; el host enruta, pero nunca autoriza. Coherente con los nombres reservados de D21 | Fase 15 (15b-6, 15b-8 y 15b-10) |
 | D27 | Contraseñas de operadores. **Aprobada:** Argon2id; mínimo 15 caracteres y máximo de al menos 64; se aceptan frases de contraseña, sin reglas de composición ni rotación periódica obligatoria; se bloquean contraseñas comunes o comprometidas | Fase 15 (15b-3 y 15b-6) |
 | D28 | Límites de intentos de plataforma. **Aprobada:** cinco fallos por identificador en 15 minutos y un límite adicional por IP; demoras progresivas sin bloqueo permanente de la cuenta; claves separadas de las de empresas; contadores compartidos entre instancias en producción; el límite por IP es configurable y se ajusta antes de producción | Fase 15 (15b-9 y 15b-10) |
+| D29 | Vencimiento del token de verificación del correo de operadores. **Aprobada:** 24 horas desde su emisión | Fase 15 (15b-4a, 15b-4c y 15b-4d) |
+| D30 | Consumo del token de verificación. **Aprobada:** función `SECURITY DEFINER` acotada, con propietario controlado, `search_path` seguro, referencias cualificadas, sin SQL dinámico, `EXECUTE` revocado a `PUBLIC` y concedido solo al rol de plataforma | Fase 15 (15b-4a y 15b-4d) |
+| D31 | Canal de envío del correo de verificación. **Aprobada:** buzón SMTP local de pruebas (por ejemplo Mailpit) en desarrollo; canal simulado en las pruebas automatizadas; ningún canal de producción hasta configurar una integración real | Fase 15 (15b-4b y 15b-4c) |
+| D32 | Dependencias de la verificación del correo. **Aprobada:** 15b-6 depende de 15b-4d y 15b-5; 15b-4e depende de 15b-6; 15b-4d conserva su dependencia de la conexión de plataforma de 15a | Fase 15 (15b-4d, 15b-4e y 15b-6) |
 | D11 | ¿Cómo se fija el contexto de empresa en Prisma? **Aprobada: método explícito `enEmpresa(fn)` sin extensión de Prisma ni parámetros internos** (sección 7.4) | Fase 5 y, por ella, las fases 8 a 11 |
