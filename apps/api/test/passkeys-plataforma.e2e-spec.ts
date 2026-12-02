@@ -10,6 +10,8 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { ControladorPlataforma } from './../src/comun/decoradores/plataforma.decorator';
 import { NOMBRE_COOKIE_SEGURA } from './../src/plataforma/autenticacion/cookie-sesion';
+import { ALMACEN_LIMITES_PLATAFORMA } from './../src/plataforma/limites/almacen-limites';
+import { AlmacenLimitesMemoria } from './../src/plataforma/limites/almacen-limites-memoria';
 import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { AutenticadorWebauthn, type OpcionesDesafio } from './autenticador-webauthn';
 import { HOST_PLATAFORMA_E2E, ORIGEN_PLATAFORMA_E2E } from './dominio-e2e';
@@ -56,6 +58,7 @@ function cookieDe(respuesta: request.Response): string | null {
 describe('MFA de operadores con passkeys (e2e)', function () {
   let app: NestExpressApplication;
   let hashFrase: string;
+  const limites = new AlmacenLimitesMemoria();
   const rpId = new URL(ORIGEN_PLATAFORMA_E2E).hostname;
 
   async function crearOperador(): Promise<{ id: number; correo: string }> {
@@ -127,7 +130,10 @@ describe('MFA de operadores con passkeys (e2e)', function () {
     const modulo: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
       controllers: [PruebaPasskeysController],
-    }).compile();
+    })
+      .overrideProvider(ALMACEN_LIMITES_PLATAFORMA)
+      .useValue(limites)
+      .compile();
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
@@ -222,6 +228,7 @@ describe('MFA de operadores con passkeys (e2e)', function () {
       await enviar(ruta, sesion, {
         respuesta: operador.autenticador.autenticacion(desafio, ajustes),
       }).expect(400);
+      await limites.borrar(`plataforma:operador:${operador.id}`);
     }
     await enviar(ruta, sesion, {
       respuesta: operador.autenticador.autenticacion(desafio),

@@ -6,6 +6,9 @@ import { AutenticacionPlataformaService } from './autenticacion/autenticacion-pl
 import { OrigenPlataformaService } from './autenticacion/origen-plataforma.service';
 import { PlataformaGuard } from './autenticacion/plataforma.guard';
 import { ConexionPlataformaModule } from './conexion/conexion-plataforma.module';
+import { InterceptorFallosPlataforma } from './limites/limitar-fallos-plataforma';
+import { PROVEEDOR_ALMACEN_LIMITES } from './limites/almacen-limites.provider';
+import { LimitesPlataformaService } from './limites/limites-plataforma.service';
 import { MfaPlataformaController } from './mfa/mfa-plataforma.controller';
 import { MfaPlataformaRepository } from './mfa/mfa-plataforma.repository';
 import { MfaPlataformaService } from './mfa/mfa-plataforma.service';
@@ -30,11 +33,14 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     AutenticacionPlataformaRepository,
     AutenticacionPlataformaService,
     ConsumoVerificacionCorreoService,
+    InterceptorFallosPlataforma,
+    LimitesPlataformaService,
     MfaPlataformaRepository,
     MfaPlataformaService,
     PasskeysPlataformaService,
     WebauthnPlataformaRepository,
     VerificacionCorreoService,
+    PROVEEDOR_ALMACEN_LIMITES,
     { provide: APP_GUARD, useClass: PlataformaGuard },
   ],
   exports: [OrigenPlataformaService, AutenticacionPlataformaService],

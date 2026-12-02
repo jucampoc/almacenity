@@ -1,3 +1,4 @@
+import { LimitarFallosPlataforma } from '../limites/limitar-fallos-plataforma';
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import {
@@ -28,6 +29,7 @@ export class AutenticacionPlataformaController {
   ) {}
 
   @SinSesionPlataforma()
+  @LimitarFallosPlataforma('correo')
   @Post('iniciar')
   @HttpCode(200)
   async iniciar(

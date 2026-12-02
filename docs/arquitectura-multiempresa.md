@@ -1735,7 +1735,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b, 15b-5c, 15b-5d, 15b-6, 15b-4e, 15b-7 y 15b-8 están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b, 15b-5c, 15b-5d, 15b-6, 15b-4e, 15b-7 y 15b-8 están implementadas, y 15b-9 lo está salvo el almacén compartido de producción; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1756,7 +1756,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo. Implementada | 15b-4d, 15b-5c, D26, D32, D35 |
 | 15b-7 | MFA obligatorio con TOTP y códigos de recuperación. Implementada | 15b-6, D23, D42 |
 | 15b-8 | Passkeys (WebAuthn). Implementada | 15b-7, D23 |
-| 15b-9 | Límites de intentos compartidos entre instancias | 15b-6, D28 |
+| 15b-9 | Límites de intentos compartidos entre instancias. Implementada sin almacén compartido: producción no habilita el inicio de sesión | 15b-6, D28 |
 | 15b-10 | Suite de separación entre sesiones de plataforma y de empresa | 15b-8, 15b-9 |
 
 Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos flujos accede a tablas de empresa:
@@ -2346,6 +2346,17 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - La cuenta se libera al pasar la ventana.
   - Los fallos de plataforma no afectan los límites de empresa desde la misma IP, ni al revés.
   - Dos instancias que comparten el almacén ven el mismo contador.
+
+- **Implementación (15b-9).**
+  - **Alcance cubierto.** `POST /api/plataforma/sesion/iniciar` (clave por correo normalizado), `POST /api/plataforma/mfa/totp/verificar`, `POST /api/plataforma/mfa/recuperacion` y `POST /api/plataforma/mfa/passkeys/verificacion` (clave por operador de la sesión), cada una además con la clave por IP. Un interceptor de plataforma (`LimitarFallosPlataforma`) consulta antes de ejecutar la ruta y registra el fallo después: 401 en el inicio de sesión y 400 en el segundo factor. Un éxito limpia la clave del identificador, no la de la IP.
+  - **Reglas.** Ventana fija de 15 minutos desde el primer fallo. Por identificador: sin demora en los dos primeros fallos, 1 s tras el tercero, 2 s tras el cuarto y, desde el quinto, rechazo hasta el fin de la ventana. Por IP: `PLATAFORMA_FALLOS_POR_IP` (30 por omisión, entero no menor que 5), rechazo hasta el fin de la ventana al llegar al límite. Al pasar la ventana la cuenta se libera; no hay bloqueo permanente. El rechazo responde 429 con `Retry-After` y el mismo mensaje que los límites de empresa, sin revelar si el correo existe.
+  - **Claves separadas.** Prefijo `plataforma:correo:`, `plataforma:operador:` y `plataforma:ip:` en un almacén propio; los contadores de empresa (`RegistroFallos` y el throttler) no se comparten ni se consultan.
+  - **Almacén.** Interfaz `AlmacenLimitesPlataforma` (`ALMACEN_LIMITES_PLATAFORMA`) con una implementación en memoria (`AlmacenLimitesMemoria`) solo para desarrollo y pruebas. Con `NODE_ENV=production` no hay almacén: las rutas limitadas responden 503 y el inicio de sesión de plataforma queda deshabilitado hasta que exista el almacén compartido. Un error del almacén también responde 503.
+  - **Decisiones de implementación.** Los valores de las demoras previas al límite (1 s y 2 s), la ventana fija y el mínimo de 5 para el límite por IP. El valor de producción del límite por IP sigue por fijar (D28).
+  - **Pendiente (requiere decisión).** El almacén compartido entre instancias (por ejemplo Redis o una tabla en PostgreSQL con funciones de plataforma) no existe: elegirlo es un detalle por fijar antes de producción. Sin él, producción no habilita el inicio de sesión de plataforma.
+  - **Pruebas.**
+    - Unitarias: `reglas-limites.spec.ts` (prefijos, demoras, fin de ventana, almacén en memoria, producción sin almacén, configuración del límite por IP) y `limites-plataforma.service.spec.ts` (503 sin almacén o con error, identificador e IP por separado, el éxito solo limpia el identificador).
+    - E2E `test/limites-plataforma.e2e-spec.ts` con un reloj controlado: el sexto intento por correo responde 429 con `Retry-After` aun con la contraseña correcta y se libera al pasar la ventana; demoras progresivas; límite por IP configurable con correos distintos; los fallos de plataforma no afectan el límite de empresa desde la misma IP ni al revés; dos instancias con el mismo almacén ven el mismo contador; TOTP, códigos de recuperación y passkeys comparten la clave del operador; sin almacén responde 503 sin crear sesión.
 
 **15b-10. Suite de separación.**
 - **Alcance.** Una suite que reúne los cruces entre plataforma y empresas.

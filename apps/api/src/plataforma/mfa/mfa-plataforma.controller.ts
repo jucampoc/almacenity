@@ -1,3 +1,4 @@
+import { LimitarFallosPlataforma } from '../limites/limitar-fallos-plataforma';
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { AntesDeMfa, ControladorPlataforma } from '../../comun/decoradores/plataforma.decorator';
@@ -76,6 +77,7 @@ export class MfaPlataformaController {
   }
 
   @AntesDeMfa()
+  @LimitarFallosPlataforma('operador')
   @Post('totp/verificar')
   @HttpCode(200)
   async verificarTotp(
@@ -88,6 +90,7 @@ export class MfaPlataformaController {
   }
 
   @AntesDeMfa()
+  @LimitarFallosPlataforma('operador')
   @Post('recuperacion')
   @HttpCode(200)
   async usarCodigoRecuperacion(

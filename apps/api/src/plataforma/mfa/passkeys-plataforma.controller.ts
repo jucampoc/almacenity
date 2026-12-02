@@ -1,3 +1,4 @@
+import { LimitarFallosPlataforma } from '../limites/limitar-fallos-plataforma';
 import { Body, Controller, HttpCode, Post, Req, Res } from '@nestjs/common';
 import type {
   PublicKeyCredentialCreationOptionsJSON,
@@ -78,6 +79,7 @@ export class PasskeysPlataformaController {
   }
 
   @AntesDeMfa()
+  @LimitarFallosPlataforma('operador')
   @Post('verificacion')
   @HttpCode(200)
   async verificar(
