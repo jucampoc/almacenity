@@ -1597,7 +1597,7 @@ La fase 15 se divide en subfases pequeñas; cada una es una solicitud de impleme
   - Una empresa desconocida conserva el `404` genérico.
   - Los subdominios se validan como etiquetas DNS normalizadas y se rechazan los nombres reservados de infraestructura, al menos `www`, `api`, `admin`, `app`, `mail` y `status`.
 
-**Reglas aprobadas para la subfase 15b (D22 a D32).**
+**Reglas aprobadas para la subfase 15b (D22 a D42).**
 
 - **D22. Identificador del operador.** Correo verificado, normalizado y único.
 - **D23. MFA.**
@@ -1640,6 +1640,28 @@ La fase 15 se divide en subfases pequeñas; cada una es una solicitud de impleme
   - 15b-6 depende de 15b-4d y 15b-5.
   - 15b-4e depende de 15b-6.
   - 15b-4d conserva su dependencia de la conexión de plataforma de 15a.
+- **D33. Operaciones de sesión.**
+  - Se realizan mediante funciones `SECURITY DEFINER` acotadas, con los mismos controles de D30.
+  - El rol de plataforma solo tiene `EXECUTE` sobre ellas, sin escritura directa sobre la tabla de sesiones.
+- **D34. Identificador de sesión.** 32 bytes aleatorios en base64url. Solo se guarda su hash SHA-256.
+- **D35. Transporte del identificador.** Se decide e implementa en 15b-6, no en 15b-5.
+- **D36. Actividad.**
+  - Toda petición autenticada que valide correctamente la sesión actualiza `ultima_actividad_en`.
+  - La expiración por inactividad se aplica en el servidor.
+- **D37. Sesiones simultáneas.** En la primera versión no hay límite de sesiones simultáneas por operador.
+- **D38. Metadatos del dispositivo.** En la primera versión no se guardan IP, user-agent ni otros metadatos del dispositivo.
+- **D39. Purga.**
+  - Las sesiones cerradas o vencidas se purgan automáticamente después de 30 días.
+  - La revisión de D9 se mantiene como requisito previo a producción.
+- **D40. Revocación desde el aprovisionamiento.**
+  - El script de aprovisionamiento no tiene un comando de revocación de sesiones.
+  - Restablecer la contraseña o desactivar al operador invalida sus sesiones mediante `version_credencial`.
+- **D41. Versión de credencial distinta.** La sesión se rechaza sin modificar la fila.
+- **D42. Rotación al completar el MFA.**
+  - Al completar el MFA se rota el identificador.
+  - La nueva sesión conserva el vencimiento absoluto y la versión de credencial.
+  - La anterior se cierra con motivo `rotacion`.
+  - La rotación se implementa en 15b-7.
 
 Estas reglas no cambian D6 ni D16 a D21:
 - El operador sigue sin acceso a datos de negocio.
@@ -1648,12 +1670,12 @@ Estas reglas no cambian D6 ni D16 a D21:
 
 D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y exportar los datos con la fase 21. En la fase 15 el dueño de una empresa suspendida solo consulta.
 
-**Subfases.** Orden: 15a → 15b → 15c → 15d → 15e → 15f → 15g, y desde 15d también 15h → 15i → 15j → 15k. El bloque de suspensión (15h a 15k) solo depende de 15c y 15d. Lo que las subfases describen más allá de D5, D8 y D16 a D32 es una propuesta de diseño, no una decisión aprobada.
+**Subfases.** Orden: 15a → 15b → 15c → 15d → 15e → 15f → 15g, y desde 15d también 15h → 15i → 15j → 15k. El bloque de suspensión (15h a 15k) solo depende de 15c y 15d. Lo que las subfases describen más allá de D5, D8 y D16 a D42 es una propuesta de diseño, no una decisión aprobada.
 
 | Subfase | Alcance | Depende de |
 |---|---|---|
 | 15a | Rol de base `almacenity_plataforma` con mínimo privilegio y conexión separada. Implementada (rol y privilegios; conexión) | 14, D16 |
-| 15b | Operadores y autenticación de plataforma (tareas 15b-1 a 15b-10) | 15a, D22 a D32 |
+| 15b | Operadores y autenticación de plataforma (tareas 15b-1 a 15b-10) | 15a, D22 a D42 |
 | 15c | Permisos de plataforma | 15b (con MFA, 15b-7) |
 | 15d | `subdominio` separado de `identificador` y marca de empresa interna | 15c, D8, D19, D21 |
 | 15e | Alta de empresas con función acotada, roles predeterminados e invitación del primer dueño | 15d, D16, D17 |
@@ -1713,7 +1735,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c y 15b-4d están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D32 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c y 15b-4d están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1726,9 +1748,13 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-4c | Emisión y reenvío desde el script de aprovisionamiento. Implementada | 15b-3, 15b-4a, 15b-4b |
 | 15b-4d | Consumo del token con una función `SECURITY DEFINER`, sin ruta. Implementada | 15a, 15b-4a, D30 |
 | 15b-4e | Ruta de verificación en el origen reservado | 15b-4d, 15b-6, D32 |
-| 15b-5 | Sesiones por dispositivo en el servidor | 15b-1, D24 |
-| 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo | 15b-4d, 15b-5, D26, D32 |
-| 15b-7 | MFA obligatorio con TOTP y códigos de recuperación | 15b-6, D23 |
+| 15b-5 | Sesiones por dispositivo en el servidor (tareas 15b-5a a 15b-5d) | 15b-1, D24, D33 a D42 |
+| 15b-5a | Tabla de sesiones y sus privilegios | 15b-1, D24, D34, D38 |
+| 15b-5b | Funciones de sesión: crear, validar, cerrar y revocar | 15b-5a, D24, D33, D36, D37, D40, D41 |
+| 15b-5c | Servicio de sesiones sin ruta | 15b-5b, 15a, D34 |
+| 15b-5d | Purga automática de sesiones cerradas o vencidas | 15b-5a, 15a, D33, D39 |
+| 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo | 15b-4d, 15b-5c, D26, D32, D35 |
+| 15b-7 | MFA obligatorio con TOTP y códigos de recuperación | 15b-6, D23, D42 |
 | 15b-8 | Passkeys (WebAuthn) | 15b-7, D23 |
 | 15b-9 | Límites de intentos compartidos entre instancias | 15b-6, D28 |
 | 15b-10 | Suite de separación entre sesiones de plataforma y de empresa | 15b-8, 15b-9 |
@@ -2055,18 +2081,77 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - El token no aparece en logs.
 
 **15b-5. Sesiones por dispositivo.**
+- **Reglas.** D24 y D33 a D42. Cada inicio de sesión crea una sesión propia, que es lo que hace a las sesiones "por dispositivo": no se guardan metadatos del dispositivo (D38) ni hay límite de sesiones simultáneas (D37).
+- **Tareas.** Cada una es una solicitud de implementación y un commit. Orden: 15b-5a → 15b-5b → 15b-5c; 15b-5d depende solo de 15b-5a y puede ir en paralelo con 15b-5b y 15b-5c. 15b-6 depende de 15b-5c, la última necesaria para crear y validar sesiones; no espera a 15b-5d, porque la purga no es un requisito funcional del inicio de sesión. Con eso se cumple la dependencia de 15b-6 sobre 15b-5 que fija D32. No hay ciclos: ninguna de estas tareas depende de 15b-4e, 15b-6 ni 15b-7.
+
+**15b-5a. Tabla de sesiones.**
 - **Alcance.**
-  - Tabla de sesiones de operador en el servidor: hash del identificador de sesión, operador, versión de credencial, creación, última actividad, cierre y estado de MFA.
-  - Vencimiento absoluto a las 12 horas e inactividad máxima de 30 minutos.
-  - Cierre de una sesión y revocación de todas.
-  - Una sesión con otra versión de credencial deja de valer.
-  - El rol de plataforma recibe solo los privilegios que estas operaciones necesitan sobre esa tabla.
+  - Migración nueva de `sesiones_operador`, global, sin `empresa_id` ni RLS:
+    - `operador_id`, con llave foránea `RESTRICT` hacia `operadores_plataforma`;
+    - `identificador_hash`: hash SHA-256 en hexadecimal, único (D34);
+    - `version_credencial`: la del operador al crear la sesión;
+    - `creada_en`, `ultima_actividad_en` y `vence_en` (vencimiento absoluto, como máximo 12 horas después de crear la sesión original; D24 y D42);
+    - `cerrada_en` y `motivo_cierre` [`cierre` | `revocacion` | `rotacion`], nulos mientras la sesión está abierta;
+    - `mfa_completado_en`, nula hasta 15b-7;
+    - `actualizado_en`.
+  - Sin IP, user-agent ni otros metadatos del dispositivo (D38).
+  - `CHECK` de formato del hash, versión positiva, coherencia entre `cerrada_en` y `motivo_cierre`, y `ultima_actividad_en` entre `creada_en` y `vence_en`.
+  - Triggers: un cierre registrado no se deshace ni cambia; `operador_id`, `identificador_hash`, `version_credencial`, `creada_en` y `vence_en` son inmutables; la base mantiene `actualizado_en`.
+  - Índice por operador sobre las sesiones abiertas.
+  - La migración retira los privilegios por omisión. En `scripts/roles-base.mjs` la tabla entra en `TABLAS_SIN_ACCESO_APP`; el rol de aprovisionamiento no recibe nada (D40) y el de plataforma tampoco: solo tendrá `EXECUTE` sobre las funciones de 15b-5b (D33).
+  - Modelo de Prisma.
 - **Pruebas.**
-  - Vencimiento absoluto, vencimiento por inactividad y renovación de la actividad.
-  - Cierre y revocación.
-  - Invalidación al cambiar la versión de credencial.
-  - Las sesiones de un dispositivo no afectan las de otro.
-  - El rol de la API no lee la tabla.
+  - Estado exacto de columnas, restricciones, índices y triggers; los `CHECK` rechazan hashes fuera de formato, motivos desconocidos y cierres incoherentes.
+  - El cierre es irreversible y las columnas inmutables no cambian.
+  - Los roles de la API, de aprovisionamiento y de plataforma reciben 42501 al leer o escribir la tabla y su secuencia.
+  - Privilegios efectivos exactos de los cuatro roles; repetir `prepararBase` los conserva.
+
+**15b-5b. Funciones de sesión.**
+- **Alcance.**
+  - Migración nueva con funciones `SECURITY DEFINER` con los controles de D30 (D33): propietario controlado, `search_path` seguro con `pg_temp` al final, referencias cualificadas, sin SQL dinámico, `EXECUTE` revocado a `PUBLIC` y concedido solo al rol de plataforma con `FUNCIONES_PLATAFORMA`. Todas reciben el hash, nunca el identificador.
+  - Crear: bloquea al operador, exige que esté activo y con el correo verificado, copia su `version_credencial` y fija el vencimiento absoluto a 12 horas. No verifica la contraseña: eso corresponde al inicio de sesión de 15b-6.
+  - Validar: la sesión vale si existe, no está cerrada, no pasó el vencimiento absoluto ni 30 minutos sin actividad, y el operador sigue activo con la misma versión de credencial. Si vale, actualiza `ultima_actividad_en` (D36). Si no, devuelve un resultado genérico sin modificar la fila; en particular, una versión distinta rechaza la sesión sin cerrarla (D41).
+  - Cerrar: cierra solo esa sesión, con motivo `cierre`.
+  - Revocar: a partir de una sesión válida, cierra todas las sesiones abiertas de su operador con motivo `revocacion`. El script de aprovisionamiento no revoca sesiones (D40).
+  - La rotación con motivo `rotacion` se agrega en 15b-7 (D42).
+- **Concurrencia.** Las operaciones sobre una misma sesión se serializan con bloqueo de fila. Una validación que obtiene el bloqueo antes de un cierre puede tener éxito; una vez confirmado el cierre, las validaciones posteriores fallan.
+- **Pruebas.**
+  - Vencimiento absoluto a las 12 horas, aunque haya actividad reciente.
+  - Vencimiento por inactividad a los 30 minutos, y renovación de `ultima_actividad_en` en cada validación correcta.
+  - Cierre de una sesión y revocación de todas las del operador, sin afectar a otros operadores.
+  - Dos sesiones del mismo operador son independientes: cerrar o dejar vencer una no afecta a la otra.
+  - Restablecer la contraseña o desactivar con el script invalida todas las sesiones; la fila rechazada queda sin cambios.
+  - Validación y cierre concurrentes: se serializan y, confirmado el cierre, las validaciones posteriores fallan.
+  - Todos los fallos dan el mismo resultado genérico.
+  - Controles de las funciones y ACL: solo el dueño y el rol de plataforma; la API y el aprovisionamiento reciben 42501; el rol de plataforma no tiene escritura directa sobre la tabla.
+
+**15b-5c. Servicio de sesiones.**
+- **Alcance.**
+  - Servicio de plataforma sin ruta que usa `ConexionPlataformaService`. Ningún módulo de Nest lo importa todavía.
+  - Genera el identificador de 32 bytes aleatorios en base64url, lo entrega una sola vez y solo envía su hash SHA-256 a las funciones (D34).
+  - Validar, cerrar y revocar a partir del identificador. Un identificador con formato inválido no consulta la base.
+  - El transporte del identificador queda para 15b-6 (D35).
+  - No registra el identificador, su hash ni errores que los contengan; los fallos de la base salen con un mensaje fijo y sin causa.
+- **Pruebas.**
+  - El identificador es aleatorio, de 32 bytes y distinto en cada sesión; solo su hash llega a la base.
+  - Ciclo completo con el rol de plataforma real: crear, validar, cerrar, revocar, dos dispositivos y cambio de versión de credencial.
+  - Mismo resultado genérico en todos los fallos.
+  - Ni las respuestas, ni los logs, ni la consola contienen el identificador o su hash.
+
+**15b-5d. Purga automática.**
+- **Alcance.**
+  - Función `SECURITY DEFINER` con los controles de D30 (D33) que borra las sesiones cerradas o vencidas hace más de 30 días (D39), en lotes acotados. `EXECUTE` revocado a `PUBLIC` y concedido solo al rol de plataforma (D30 y D33); ningún rol recibe `DELETE` directo sobre la tabla.
+  - Ejecución automática periódica.
+  - La revisión de D9 sigue siendo un requisito previo a producción (D39).
+- **Pendiente antes de implementarla** (no aprobado):
+  - el instante desde el que se cuentan los 30 días de una sesión vencida por inactividad o por vencimiento absoluto (para las cerradas, `cerrada_en`);
+  - el mecanismo de programación (tarea de la API, proceso aparte u otro); si exigiera ejecutar la función con un rol distinto del de plataforma, haría falta una decisión nueva;
+  - el tamaño de lote y la frecuencia.
+- **Pruebas.**
+  - Borra las sesiones cerradas o vencidas con más de 30 días y conserva las abiertas y vigentes, y las cerradas o vencidas recientes.
+  - Una sesión rechazada por versión distinta (D41) sigue abierta y solo se purga cuando además vence.
+  - Repetir la purga no borra nada más.
+  - Controles de la función y ACL; la API y el rol de aprovisionamiento no la ejecutan; ningún rol tiene `DELETE` directo.
 
 **15b-6. Inicio de sesión y guard exclusivo.**
 - **Alcance.**
@@ -2074,7 +2159,8 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Inicio de sesión con correo y contraseña, solo en el origen reservado (D26). En cualquier otro host, las rutas de plataforma responden 404.
   - Un correo inexistente, sin verificar o inactivo, o una contraseña errónea, reciben el mismo 401 genérico, con verificación simulada contra un hash Argon2id.
   - Las rutas de plataforma llevan una marca de controlador: con ella los guards globales de empresa no corren y el guard de plataforma es obligatorio. Ninguna ruta fuera de `/api/plataforma` lleva la marca.
-  - El guard valida la sesión del servidor en cada petición.
+  - Decide e implementa el transporte del identificador de sesión (D35).
+  - El guard valida la sesión del servidor en cada petición; cada validación correcta actualiza la actividad (D36).
   - Hasta completar el MFA, la sesión solo da acceso a las rutas de MFA, con denegación por defecto.
   - Cierre de sesión y consulta de la sesión actual, sin datos de empresas.
   - El inventario de rutas clasifica `/api/plataforma/*` como exclusión justificada.
@@ -2090,7 +2176,7 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Registro obligatorio de un factor antes de cualquier operación administrativa.
   - TOTP con su secreto protegido.
   - Códigos de recuperación de un solo uso, entregados una vez y guardados como hash.
-  - Verificar el segundo factor marca la sesión como completa.
+  - Verificar el segundo factor marca la sesión como completa y rota el identificador: la nueva sesión conserva el vencimiento absoluto y la versión de credencial, y la anterior se cierra con motivo `rotacion` (D42).
   - Tablas de factores y de códigos, con privilegios solo para el rol de plataforma.
 - **Pruebas.**
   - Sin factor no hay operaciones administrativas.
@@ -2137,6 +2223,7 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
 - la fuente de contraseñas comprometidas;
 - el valor del límite por IP;
 - el procedimiento cuando un operador pierde todos sus factores y sus códigos de recuperación;
+- el instante de referencia, la programación, el lote y la frecuencia de la purga de sesiones (15b-5d);
 - las bibliotecas de Argon2id, TOTP y WebAuthn.
 
 **15c. Permisos de plataforma.**
@@ -2646,7 +2733,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Implementadas en la API la configuración y el catálogo (primera parte) y el registro y el inicio de sesión con la fase 6b (segunda parte), sección 6.1 | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa. Primera parte implementada: las rutas privadas rechazan los tokens sin `empresaId` válido (sección 6.2). Segunda parte implementada por lotes (sección 11): 1 (tablas de relación con usuarios), 2 (inventario), 3 (ventas), 4 (finanzas) y 5 (devoluciones). Fase completa | 9, 11, 13 | `refactor(db): require explicit company id` |
-| 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa. Diseño y subfases 15a a 15k en la sección 10.1 (D16 a D32); sin acceso de soporte ni acceso del operador a datos de negocio | 14, D5, D8, D16–D32 | `feat(platform): manage companies and their status` |
+| 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa. Diseño y subfases 15a a 15k en la sección 10.1 (D16 a D42); sin acceso de soporte ni acceso del operador a datos de negocio | 14, D5, D8, D16–D42 | `feat(platform): manage companies and their status` |
 | 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
 | 17 | Semillas de demo por empresa: una empresa de demostración separada, con datos sintéticos restablecibles (D8) | 15, D8 | `chore(db): seed demo data per company` |
 | 18 | Planes y suscripciones (modelo y estados): dos planes mensuales en COP con límites de usuarios, productos activos y almacenamiento de fotos, sin cobro por pedido; cobros iniciales registrados a mano; la bodega interna queda fuera (D4, D8) | 15, D4, D8 | `feat(billing): add plans and subscriptions` |
@@ -2662,7 +2749,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 
 ## 14. Decisiones
 
-D1a está confirmada por el dueño, y D1 a D32 están aprobadas. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
+D1a está confirmada por el dueño, y D1 a D42 están aprobadas. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
 
 - la duración de las sesiones de soporte (D6, antes de la fase 16);
 - los precios, los límites numéricos y el periodo de prueba de los planes (D4, con pilotos);
@@ -2706,4 +2793,14 @@ D1a está confirmada por el dueño, y D1 a D32 están aprobadas. Algunas dejan d
 | D30 | Consumo del token de verificación. **Aprobada:** función `SECURITY DEFINER` acotada, con propietario controlado, `search_path` seguro, referencias cualificadas, sin SQL dinámico, `EXECUTE` revocado a `PUBLIC` y concedido solo al rol de plataforma | Fase 15 (15b-4a y 15b-4d) |
 | D31 | Canal de envío del correo de verificación. **Aprobada:** buzón SMTP local de pruebas (por ejemplo Mailpit) en desarrollo; canal simulado en las pruebas automatizadas; ningún canal de producción hasta configurar una integración real | Fase 15 (15b-4b y 15b-4c) |
 | D32 | Dependencias de la verificación del correo. **Aprobada:** 15b-6 depende de 15b-4d y 15b-5; 15b-4e depende de 15b-6; 15b-4d conserva su dependencia de la conexión de plataforma de 15a | Fase 15 (15b-4d, 15b-4e y 15b-6) |
+| D33 | Operaciones de sesión de operadores. **Aprobada:** funciones `SECURITY DEFINER` acotadas con los controles de D30; el rol de plataforma solo tiene `EXECUTE`, sin escritura directa sobre la tabla | Fase 15 (15b-5a, 15b-5b y 15b-5d) |
+| D34 | Identificador de sesión. **Aprobada:** 32 bytes aleatorios en base64url; solo se guarda su hash SHA-256 | Fase 15 (15b-5a y 15b-5c) |
+| D35 | Transporte del identificador de sesión. **Aprobada:** se decide e implementa en 15b-6, no en 15b-5 | Fase 15 (15b-5c y 15b-6) |
+| D36 | Actividad de la sesión. **Aprobada:** toda petición autenticada que valide correctamente la sesión actualiza `ultima_actividad_en`; la expiración por inactividad se aplica en el servidor | Fase 15 (15b-5b y 15b-6) |
+| D37 | Sesiones simultáneas. **Aprobada:** sin límite en la primera versión | Fase 15 (15b-5b) |
+| D38 | Metadatos del dispositivo. **Aprobada:** no se guardan IP, user-agent ni otros metadatos en la primera versión | Fase 15 (15b-5a) |
+| D39 | Purga de sesiones. **Aprobada:** las sesiones cerradas o vencidas se purgan automáticamente después de 30 días; la revisión de D9 sigue siendo requisito previo a producción | Fase 15 (15b-5d) |
+| D40 | Revocación desde el aprovisionamiento. **Aprobada:** el script no tiene comando de revocación; restablecer la contraseña o desactivar invalida las sesiones mediante `version_credencial` | Fase 15 (15b-3, 15b-5a y 15b-5b) |
+| D41 | Versión de credencial distinta. **Aprobada:** la sesión se rechaza sin modificar la fila | Fase 15 (15b-5b y 15b-5d) |
+| D42 | Rotación del identificador al completar el MFA. **Aprobada:** la nueva sesión conserva el vencimiento absoluto y la versión de credencial; la anterior se cierra con motivo `rotacion`; se implementa en 15b-7 | Fase 15 (15b-5a y 15b-7) |
 | D11 | ¿Cómo se fija el contexto de empresa en Prisma? **Aprobada: método explícito `enEmpresa(fn)` sin extensión de Prisma ni parámetros internos** (sección 7.4) | Fase 5 y, por ella, las fases 8 a 11 |
