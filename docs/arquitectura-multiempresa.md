@@ -1735,7 +1735,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b, 15b-5c, 15b-5d, 15b-6, 15b-4e y 15b-7 están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b, 15b-5c, 15b-5d, 15b-6, 15b-4e, 15b-7 y 15b-8 están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1755,7 +1755,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-5d | Purga automática de sesiones cerradas o vencidas. Implementada | 15b-5a, 15a, D33, D39 |
 | 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo. Implementada | 15b-4d, 15b-5c, D26, D32, D35 |
 | 15b-7 | MFA obligatorio con TOTP y códigos de recuperación. Implementada | 15b-6, D23, D42 |
-| 15b-8 | Passkeys (WebAuthn) | 15b-7, D23 |
+| 15b-8 | Passkeys (WebAuthn). Implementada | 15b-7, D23 |
 | 15b-9 | Límites de intentos compartidos entre instancias | 15b-6, D28 |
 | 15b-10 | Suite de separación entre sesiones de plataforma y de empresa | 15b-8, 15b-9 |
 
@@ -2308,6 +2308,32 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Una passkey no sirve en otro origen.
   - Un operador con passkey y TOTP puede usar cualquiera de los dos.
 
+- **Implementación (15b-8).**
+  - **Migración.** `20261231120000_passkeys_operador` crea, globales y sin `empresa_id` ni RLS:
+    - `passkeys_operador`: identificador de la credencial (base64url, único entre todos los operadores), clave pública COSE, contador de firmas, transportes y último uso. Un trigger impide cambiar la credencial, la clave o el operador y que el contador retroceda.
+    - `desafios_webauthn_operador`: un desafío por sesión y tipo (`registro` o `autenticacion`), guardado como hash SHA-256, con vencimiento de cinco minutos y `usado_en`; se borra en cascada con su sesión.
+    - Cambia `estado_mfa_operador` (agrega `passkeys`), `registrar_totp_operador` y `regenerar_codigos_recuperacion_operador` para contar cualquier factor confirmado (TOTP o passkey).
+  - **Privilegios.** Ningún rol tiene privilegios sobre las tablas (`TABLAS_SIN_ACCESO_APP`). El rol de plataforma ejecuta cuatro funciones `SECURITY DEFINER` nuevas con los controles de D30/D33: `crear_desafio_webauthn_operador`, `passkeys_operador_sesion`, `registrar_passkey_operador` y `verificar_passkey_operador` (21 concesiones en total). `operador_tiene_factor` y `consumir_desafio_webauthn_operador` son internas, sin `SECURITY DEFINER` y solo del dueño.
+  - **Reglas en la base.**
+    - Antes de completar el MFA solo se registra una passkey si el operador no tiene ningún factor confirmado; con el MFA completo se agregan más.
+    - El desafío se consume en la misma transacción que registra la passkey o completa el MFA: es de un solo uso, ligado a la sesión que lo pidió y vence a los cinco minutos.
+    - La verificación exige que la passkey sea del operador de la sesión y que el contador avance cuando el autenticador lo usa (posible clon).
+    - Registrar la primera passkey o verificar con una passkey rota la sesión como en D42. Registrar la primera passkey entrega diez códigos de recuperación, igual que el TOTP; agregar otra con el MFA completo no rota ni cambia los códigos.
+  - **Decisiones de implementación.**
+    - Biblioteca `@simplewebauthn/server` 14 (licencia MIT, mantenida, publicada en noviembre de 2026, exige Node 22 o superior). Valida la firma, el origen, el rpId, la verificación de usuario y el formato; la API solo pasa el hash del desafío recibido a la base, que decide si es el vigente.
+    - rpId = host de `PLATAFORMA_ORIGEN` y origen esperado = `PLATAFORMA_ORIGEN`: una passkey del origen reservado no sirve en otro host.
+    - `userVerification: 'required'`, atestación `none`, identificador de usuario `operador-plataforma:<id>` (sin correo). El correo solo va como nombre visible en el autenticador.
+  - **Rutas** (`/api/plataforma/mfa/passkeys`, previas al MFA, todas `POST`):
+    - `opciones-registro` y `opciones-verificacion` → opciones de WebAuthn con `Cache-Control: no-store`; 409 si la sesión no puede usarlas;
+    - `registro` `{ respuesta }` → `{ mfaCompletado: true, codigosRecuperacion }` (`null` si ya había MFA) y, si era el primer factor, la cookie rotada;
+    - `verificacion` `{ respuesta }` → `{ mfaCompletado: true }` y la cookie rotada;
+    - una respuesta inválida, de otro origen, con un desafío usado, vencido o de otra sesión, o con el contador sin avanzar responde 400 con un mensaje genérico.
+    - `GET /api/plataforma/mfa` incluye `passkeys`.
+  - **Pruebas.**
+    - Unitarias: `passkeys-plataforma.service.spec.ts` (opciones, hash del desafío, 400/409/503 sin escribir en la base).
+    - E2E `test/passkeys-plataforma.e2e-spec.ts` con un autenticador por software (`test/autenticador-webauthn.ts`, ES256 y CBOR propios): primer factor con passkey y rotación; verificación y desafío de un solo uso; otro origen, otro rpId, sin verificación de usuario o con otro desafío rechazados sin consumir el desafío; desafío de otra sesión o vencido; contador que no avanza; con TOTP y passkey sirve cualquiera; credencial duplicada o de otro operador; definición y ACL de las funciones; la API, el aprovisionamiento y la plataforma no leen ni escriben las tablas; triggers aun con el rol propietario.
+    - `privilegios-base.e2e-spec.ts` pasa a 21 concesiones y `aislamiento-restricciones.e2e-spec.ts` excluye las tablas de plataforma de las llaves foráneas por empresa (las de 15b-7 tampoco eran de negocio).
+
 **15b-9. Límites de intentos compartidos.**
 - **Alcance.**
   - Cinco fallos por correo en 15 minutos y un límite configurable por IP.
@@ -2336,7 +2362,7 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
 - la fuente de contraseñas comprometidas;
 - el valor del límite por IP;
 - el procedimiento cuando un operador pierde todos sus factores y sus códigos de recuperación;
-- la biblioteca de WebAuthn (Argon2id y TOTP usan `node:crypto`, sin dependencias, desde 15b-3 y 15b-7);
+- la biblioteca de WebAuthn: 15b-8 usa `@simplewebauthn/server` como decisión de implementación reversible, pendiente de confirmar (Argon2id y TOTP usan `node:crypto`, sin dependencias, desde 15b-3 y 15b-7);
 - la clave `PLATAFORMA_CLAVE_MFA` de producción, su custodia y su rotación.
 
 **15c. Permisos de plataforma.**

@@ -190,6 +190,7 @@ model OperadorPlataforma {
   sesiones             SesionOperador[]
   factorTotp           FactorTotpOperador?
   codigosRecuperacion  CodigoRecuperacionOperador[]
+  passkeys             PasskeyOperador[]
 
   @@map("operadores_plataforma")
 }
@@ -230,6 +231,7 @@ model SesionOperador {
   mfaCompletadoEn   DateTime?                   @map("mfa_completado_en") @db.Timestamptz(3)
   actualizadoEn     DateTime                    @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
   operador          OperadorPlataforma          @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  desafiosWebauthn  DesafioWebauthnOperador[]
 
   @@map("sesiones_operador")
 }
@@ -258,6 +260,44 @@ model CodigoRecuperacionOperador {
   operador      OperadorPlataforma @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("codigos_recuperacion_operador")
+}
+
+enum TipoDesafioWebauthn {
+  registro
+  autenticacion
+
+  @@map("tipo_desafio_webauthn")
+}
+
+model PasskeyOperador {
+  id            Int                @id @default(autoincrement())
+  operadorId    Int                @map("operador_id")
+  credencialId  String             @unique @map("credencial_id")
+  clavePublica  Bytes              @map("clave_publica")
+  contador      BigInt             @default(0)
+  transportes   String[]           @default([])
+  ultimoUsoEn   DateTime?          @map("ultimo_uso_en") @db.Timestamptz(3)
+  creadoEn      DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime           @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  operador      OperadorPlataforma @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([operadorId])
+  @@map("passkeys_operador")
+}
+
+model DesafioWebauthnOperador {
+  id            Int                 @id @default(autoincrement())
+  sesionId      Int                 @map("sesion_id")
+  tipo          TipoDesafioWebauthn
+  desafioHash   String              @map("desafio_hash")
+  venceEn       DateTime            @map("vence_en") @db.Timestamptz(3)
+  usadoEn       DateTime?           @map("usado_en") @db.Timestamptz(3)
+  creadoEn      DateTime            @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime            @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  sesion        SesionOperador      @relation(fields: [sesionId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([sesionId, tipo])
+  @@map("desafios_webauthn_operador")
 }
 
 model Usuario {

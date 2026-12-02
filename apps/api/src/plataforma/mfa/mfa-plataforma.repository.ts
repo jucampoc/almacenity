@@ -6,6 +6,7 @@ export interface EstadoMfa {
   totpConfirmado: boolean;
   totpPendiente: boolean;
   codigosDisponibles: number;
+  passkeys: number;
 }
 
 export interface TotpRegistrado {
@@ -20,6 +21,7 @@ interface FilaEstado {
   totp_confirmado: boolean;
   totp_pendiente: boolean;
   codigos_disponibles: number;
+  passkeys: number;
 }
 
 @Injectable()
@@ -29,7 +31,7 @@ export class MfaPlataformaRepository {
   async estado(hashSesion: string): Promise<EstadoMfa | null> {
     const filas = await this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<FilaEstado[]>`
-        SELECT "mfa_completado", "totp_confirmado", "totp_pendiente", "codigos_disponibles"
+        SELECT "mfa_completado", "totp_confirmado", "totp_pendiente", "codigos_disponibles", "passkeys"
         FROM public.estado_mfa_operador(${hashSesion})`;
     });
     const fila = filas[0];
@@ -39,6 +41,7 @@ export class MfaPlataformaRepository {
           totpConfirmado: fila.totp_confirmado,
           totpPendiente: fila.totp_pendiente,
           codigosDisponibles: fila.codigos_disponibles,
+          passkeys: fila.passkeys,
         }
       : null;
   }

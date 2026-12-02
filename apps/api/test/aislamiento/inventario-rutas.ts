@@ -79,6 +79,22 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (15b-7): regenera los códigos de recuperación del operador; no lee datos de empresas.',
   },
+  'POST /api/plataforma/mfa/passkeys/opciones-registro': {
+    exclusion:
+      'Ruta de plataforma (15b-8): genera el desafío de registro de una passkey del operador; no lee datos de empresas.',
+  },
+  'POST /api/plataforma/mfa/passkeys/registro': {
+    exclusion:
+      'Ruta de plataforma (15b-8): registra una passkey del operador; no lee datos de empresas.',
+  },
+  'POST /api/plataforma/mfa/passkeys/opciones-verificacion': {
+    exclusion:
+      'Ruta de plataforma (15b-8): genera el desafío de verificación con passkey del operador; no lee datos de empresas.',
+  },
+  'POST /api/plataforma/mfa/passkeys/verificacion': {
+    exclusion:
+      'Ruta de plataforma (15b-8): segundo factor del operador con passkey; no lee datos de empresas.',
+  },
   'GET /api/push/configuracion': {
     exclusion:
       'Devuelve la clave pública VAPID, que es global de la plataforma; no lee datos de empresa.',

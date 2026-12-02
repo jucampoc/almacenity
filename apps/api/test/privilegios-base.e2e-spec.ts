@@ -307,6 +307,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
             'sesiones_operador',
             'factores_totp_operador',
             'codigos_recuperacion_operador',
+            'passkeys_operador',
+            'desafios_webauthn_operador',
           ],
         ],
       );
@@ -321,7 +323,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
          WHERE n.nspname = 'public' AND c.relkind = 'S'
            AND c.relname NOT IN ('operadores_plataforma_id_seq', 'verificaciones_correo_operador_id_seq',
                                  'sesiones_operador_id_seq', 'factores_totp_operador_id_seq',
-                                 'codigos_recuperacion_operador_id_seq')`,
+                                 'codigos_recuperacion_operador_id_seq', 'passkeys_operador_id_seq',
+                                 'desafios_webauthn_operador_id_seq')`,
       );
       const secuenciaOperadores = await cliente.query<{
         secuencia: string;
@@ -335,13 +338,15 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                 has_sequence_privilege(s, 'UPDATE') AS "actualizar"
          FROM unnest(ARRAY['operadores_plataforma_id_seq', 'verificaciones_correo_operador_id_seq',
                            'sesiones_operador_id_seq', 'factores_totp_operador_id_seq',
-                           'codigos_recuperacion_operador_id_seq']) AS s`,
+                           'codigos_recuperacion_operador_id_seq', 'passkeys_operador_id_seq',
+                           'desafios_webauthn_operador_id_seq']) AS s`,
       );
       const columnas = await cliente.query<{ total: number }>(
         `SELECT count(*)::int AS "total"
          FROM pg_attribute t
          WHERE t.attrelid IN ('verificaciones_correo_operador'::regclass, 'sesiones_operador'::regclass,
-                              'factores_totp_operador'::regclass, 'codigos_recuperacion_operador'::regclass)
+                              'factores_totp_operador'::regclass, 'codigos_recuperacion_operador'::regclass,
+                              'passkeys_operador'::regclass, 'desafios_webauthn_operador'::regclass)
            AND t.attnum > 0
            AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
              OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
@@ -392,6 +397,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         'sesiones_operador',
         'factores_totp_operador',
         'codigos_recuperacion_operador',
+        'passkeys_operador',
+        'desafios_webauthn_operador',
       ].map(function (tabla) {
         return {
           tabla,
@@ -419,6 +426,13 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       { secuencia: 'factores_totp_operador_id_seq', uso: false, leer: false, actualizar: false },
       {
         secuencia: 'codigos_recuperacion_operador_id_seq',
+        uso: false,
+        leer: false,
+        actualizar: false,
+      },
+      { secuencia: 'passkeys_operador_id_seq', uso: false, leer: false, actualizar: false },
+      {
+        secuencia: 'desafios_webauthn_operador_id_seq',
         uso: false,
         leer: false,
         actualizar: false,
@@ -629,15 +643,19 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'cerrar_sesion_operador(text)',
           'confirmar_totp_operador(text,text,bigint,text[])',
           'consumir_verificacion_correo_operador(text)',
+          'crear_desafio_webauthn_operador(text,text,text)',
           'crear_sesion_operador(integer,text)',
           'estado_mfa_operador(text)',
+          'passkeys_operador_sesion(text)',
           'purgar_sesiones_operador(integer)',
           'regenerar_codigos_recuperacion_operador(text,text[])',
+          'registrar_passkey_operador(text,text,text,text,bytea,bigint,text[],text[])',
           'registrar_totp_operador(text,text)',
           'revocar_sesiones_operador(text)',
           'totp_operador(text)',
           'usar_codigo_recuperacion_operador(text,text,text)',
           'validar_sesion_operador(text)',
+          'verificar_passkey_operador(text,text,text,text,bigint)',
           'verificar_totp_operador(text,text,bigint)',
         ].map(function (objeto) {
           return { tipo: 'rutina', objeto, rol: rolPlataforma, privilegio: 'EXECUTE' };
@@ -829,7 +847,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(17);
+      ).toHaveLength(21);
     });
   });
 
@@ -1573,7 +1591,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(17);
+      ).toHaveLength(21);
     });
   });
 });

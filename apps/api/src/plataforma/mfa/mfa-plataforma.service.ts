@@ -39,6 +39,7 @@ export interface EstadoMfaPlataforma {
   mfaCompletado: boolean;
   totp: EstadoTotp;
   codigosRecuperacionDisponibles: number;
+  passkeys: number;
 }
 
 export interface RegistroTotp {
@@ -60,7 +61,7 @@ function codigoInvalido(): BadRequestException {
   return new BadRequestException(MENSAJE_CODIGO_MFA_INVALIDO);
 }
 
-function hashesDe(codigos: string[]): string[] {
+export function hashesDe(codigos: string[]): string[] {
   return codigos.map(function (codigo) {
     return hashDeCodigoRecuperacion(codigo) as string;
   });
@@ -111,6 +112,7 @@ export class MfaPlataformaService {
       mfaCompletado: estado.mfaCompletado,
       totp,
       codigosRecuperacionDisponibles: estado.codigosDisponibles,
+      passkeys: estado.passkeys,
     };
   }
 

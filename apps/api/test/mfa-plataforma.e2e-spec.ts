@@ -158,6 +158,7 @@ describe('MFA de operadores con TOTP y códigos de recuperación (e2e)', functio
       mfaCompletado: false,
       totp: 'sin_registrar',
       codigosRecuperacionDisponibles: 0,
+      passkeys: 0,
     });
 
     const registro = await enviar('/api/plataforma/mfa/totp', inicial).expect(200);
@@ -170,6 +171,7 @@ describe('MFA de operadores con TOTP y códigos de recuperación (e2e)', functio
       mfaCompletado: false,
       totp: 'pendiente',
       codigosRecuperacionDisponibles: 0,
+      passkeys: 0,
     });
     expect(estadoPendiente.text).not.toContain(secreto);
 
@@ -206,6 +208,7 @@ describe('MFA de operadores con TOTP y códigos de recuperación (e2e)', functio
       mfaCompletado: true,
       totp: 'confirmado',
       codigosRecuperacionDisponibles: 10,
+      passkeys: 0,
     });
   });
 

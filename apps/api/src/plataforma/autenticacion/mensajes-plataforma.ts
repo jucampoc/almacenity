@@ -12,3 +12,6 @@ export const MENSAJE_MFA_YA_COMPLETO =
   'La verificación en dos pasos ya está completa en esta sesión.';
 export const MENSAJE_SIN_FACTOR_CONFIRMADO =
   'Necesitas un autenticador confirmado para generar códigos de recuperación.';
+export const MENSAJE_PASSKEY_INVALIDA = 'No se pudo verificar la passkey. Intenta de nuevo.';
+export const MENSAJE_PASSKEY_NO_PERMITIDA =
+  'Esta sesión no puede usar passkeys en este momento: registra o verifica tu factor según corresponda.';
