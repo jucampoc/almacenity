@@ -902,11 +902,11 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
 - el dueño administra membresías, roles y permisos, no credenciales globales (D56);
 - límites por identificador normalizado, cuenta e IP, en almacenamiento compartido (D57);
 - compra desde el catálogo con un traspaso temporal de un solo uso al dominio central, sin compartir tokens (D58);
-- alta en una empresa por invitación aceptada (D59);
+- alta de membresías de empleado por invitación aceptada (D59); cómo se crean las membresías de cliente, incluido el registro desde una tienda, sigue pendiente;
 - verificación del teléfono antes de usarlo como identificador global y del correo antes del inicio de sesión o la recuperación (D60);
 - nombre global de la cuenta y contacto del cliente independiente por empresa, sin enlazar clientes por un teléfono no verificado (D61);
 - Google vinculado explícitamente a una cuenta existente, sin conceder membresías (D62);
-- también se pueden crear cuentas nuevas con Google, con teléfono obligatorio, único y verificado, y onboarding completo antes de acceder a cualquier membresía; Google no concede membresías ni acceso a datos de una empresa (D63, aclara D62).
+- también se pueden crear cuentas nuevas con Google, con teléfono obligatorio, único y verificado, y onboarding completo antes de acceder a cualquier membresía; Google no concede membresías ni acceso a datos de una empresa, y D63 no aprueba cómo se crean las membresías de cliente (D63, aclara D62).
 
 Modelo, flujos, controles, pasos de migración (fase 28) y decisiones pendientes: [autenticacion-centralizada.md](autenticacion-centralizada.md).
 
@@ -3144,8 +3144,8 @@ D1a está confirmada por el dueño, y D1 a D63 están aprobadas. D43 a D63 (aute
 | D56 | Alcance del dueño. **Aprobada, sin implementar:** administra membresías, roles y permisos de su empresa, pero no credenciales globales (teléfono, correo, contraseña ni vínculos de Google) | Fase 28 (28c) |
 | D57 | Límites de intentos de cuentas. **Aprobada, sin implementar:** por identificador normalizado, por cuenta y por IP, con almacenamiento compartido; los umbrales quedan por fijar | Fase 28 (28c) |
 | D58 | Compra desde el catálogo. **Aprobada, sin implementar:** traspaso temporal de un solo uso del subdominio al dominio central, sin compartir tokens de sesión. Precisa D50 | Fase 28 (28d) |
-| D59 | Alta en una empresa. **Aprobada, sin implementar:** mediante invitación aceptada por la persona | Fase 28 (28e) |
+| D59 | Alta en una empresa. **Aprobada, sin implementar:** mediante invitación aceptada por la persona. Alcance aclarado por el dueño del producto: membresías de empleado; no decide cómo se crean las membresías de cliente, que siguen pendientes junto con el registro desde una tienda | Fase 28 (28e) |
 | D60 | Verificación. **Aprobada, sin implementar:** el teléfono se verifica antes de usarse como identificador global; el correo, antes de habilitar el inicio de sesión o la recuperación con él. Los proveedores de SMS y correo quedan por fijar | Fase 28 (28c y 28e) |
 | D61 | Nombre y contacto. **Aprobada, sin implementar:** nombre global de la cuenta; datos de contacto del cliente independientes por empresa; no se enlazan clientes solo por coincidencia de un teléfono no verificado | Fase 28 (28e) |
 | D62 | Google. **Aprobada, sin implementar:** se vincula explícitamente a una cuenta existente y no concede membresías empresariales por sí solo. Precisa D46; aclarada por D63 | Fase 28 (28f) |
-| D63 | Cuentas nuevas con Google. **Aprobada, sin implementar:** se puede crear una cuenta nueva de Almacenity con Google, además de vincularlo a una cuenta existente. El teléfono sigue siendo obligatorio, único global y verificado antes de usarse como identificador (D44, D52, D60); la cuenta nueva completa los requisitos de onboarding antes de acceder a cualquier membresía; Google por sí solo no concede membresías ni acceso a datos de una empresa. Aclara D62 y corrige la interpretación anterior, según la cual no se podían crear cuentas con Google. Los requisitos de onboarding y el registro como cliente desde una tienda siguen pendientes | Fase 28 (28c y 28f) |
+| D63 | Cuentas nuevas con Google. **Aprobada, sin implementar:** se puede crear una cuenta nueva de Almacenity con Google, además de vincularlo a una cuenta existente. El teléfono sigue siendo obligatorio, único global y verificado antes de usarse como identificador (D44, D52, D60); la cuenta nueva completa los requisitos de onboarding antes de acceder a cualquier membresía; Google por sí solo no concede membresías ni acceso a datos de una empresa, y esta decisión no aprueba cómo se crean las membresías de cliente. Aclara D62 y corrige la interpretación anterior, según la cual no se podían crear cuentas con Google. Los requisitos de onboarding y el registro como cliente desde una tienda siguen pendientes | Fase 28 (28c y 28f) |

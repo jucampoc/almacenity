@@ -27,7 +27,7 @@ Con el diseño aprobado:
 | Teléfono | Obligatorio, único por empresa, solo dígitos | Obligatorio, único global, en E.164 (+57 sugerido, otros países admitidos), verificado antes de usarse como identificador global | D44, D52, D60 |
 | Correo | Opcional, único por empresa; no sirve para iniciar sesión | Opcional, único global cuando existe; habilita inicio de sesión y recuperación solo después de verificarse | D45, D60 |
 | Google | No existe | Se vincula explícitamente a una cuenta existente o crea una cuenta nueva que completa el onboarding; no concede membresías ni acceso a datos de una empresa | D46, D62, D63 |
-| Empresas de una persona | Una cuenta distinta en cada una | Una membresía por empresa, con su rol, estado y permisos, creada por invitación que la persona acepta | D47, D59 |
+| Empresas de una persona | Una cuenta distinta en cada una | Una membresía por empresa, con su rol, estado y permisos. Las de empleado se crean por invitación que la persona acepta; cómo se crean las de cliente está pendiente | D47, D59 |
 | Selección de empresa | No existe: cada empresa es su URL | Directa con una membresía disponible; selector con varias | D48 |
 | Sesión del panel | JWT `{ sub, empresaId }` en `localStorage`, comparado con el subdominio | Sesión revocable en el servidor, en cookie `HttpOnly`, `Secure` y `SameSite`, ligada a la membresía y empresa activas | D49, D55 |
 | Dueño de empresa | Crea usuarios con contraseña, cambia su correo y restablece su contraseña | Administra membresías, roles y permisos; no credenciales globales | D56 |
@@ -60,7 +60,7 @@ Recomendación de tablas:
 - **`identidad_proveedores`**: un vínculo explícito con un proveedor externo (`google`), con el identificador estable del proveedor (`sub` de OpenID Connect), único por `(proveedor, sujeto)`. El correo que informa Google se guarda solo como dato descriptivo, nunca como llave.
 - **`usuarios`** pasa a ser la **membresía**: agrega `identidad_id`, con único `(identidad_id, empresa_id)`. Conserva `empresa_id`, `clase`, `rol_id`, `activo` y todas las referencias históricas hacia `usuarios.id` (D1a), que no cambian. Teléfono, correo y contraseña salen de `usuarios` en la contracción (sección 6). Con el nombre global (D61), conservar `usuarios.nombre` como copia histórica o retirarlo se define al implementar.
 - **`clientes`** no cambia de forma: nombre, teléfono y dirección son contacto de la empresa, independientes por empresa (D61). Un cliente con cuenta enlaza su `usuario_id` (membresía de clase cliente) como hoy.
-- **`invitaciones`** a una empresa (D59): generalizan `invitaciones_dueno` para cualquier membresía.
+- **`invitaciones`** a una empresa (D59): generalizan `invitaciones_dueno` para las membresías de empleado. Si también sirven para las de cliente depende de la decisión pendiente sobre el registro de clientes (sección 7.2, decisión 6).
 - **Sesiones de cuenta** en el servidor (D55): hash del identificador, identidad, membresía activa (vacía en la sesión de identidad), vencimientos y versión de credencial, como las de operadores (D33 a D42) pero en tablas separadas (D51).
 - **Traspasos de carrito** (D58): borradores temporales de un solo uso, ligados a la empresa del subdominio de origen.
 
@@ -107,7 +107,7 @@ Aprobado (D46, D62, D63):
 
 - Google se vincula explícitamente a una cuenta existente, nunca por coincidir una dirección no verificada.
 - También se puede crear una cuenta nueva de Almacenity con Google (D63). La cuenta nueva necesita un teléfono obligatorio y único global, que se verifica antes de usarse como identificador (D44, D52, D60), y debe completar el onboarding antes de acceder a cualquier membresía.
-- Google por sí solo no concede membresías ni acceso a datos de una empresa: las membresías llegan por invitación aceptada (D59).
+- Google por sí solo no concede membresías ni acceso a datos de una empresa. Las membresías de empleado llegan por invitación aceptada (D59); cómo se crean las de cliente está pendiente (sección 7.2, decisión 6). D63 no aprueba ningún flujo de membresías de cliente.
 
 Historial: una versión anterior de este documento interpretaba D62 como si no se pudieran crear cuentas con Google; D63 la corrige.
 
@@ -122,11 +122,18 @@ Recomendación:
 
 ### 3.5 Registro y alta de membresías
 
-Aprobado (D59): el alta en una empresa se hace con una invitación que la persona acepta.
+Hay dos tipos de membresía, con estados distintos:
 
-- **Registro como cliente desde una tienda.** Aprobado: la compra iniciada en el subdominio llega a la página central por el traspaso de D58, y la empresa de origen no autoriza nada por sí misma (D50). El resto del flujo (cuenta, onboarding y membresía cliente) está pendiente (sección 7.2, decisiones 6 y 12).
+| Membresía | Cómo se crea | Estado |
+|---|---|---|
+| Empleado (incluidos dueño y desarrollador de la empresa) | Invitación emitida por la empresa y aceptada por la persona | Aprobado (D59, D56) |
+| Cliente | Sin decidir: autoservicio desde la tienda pública, invitación de la empresa u otro mecanismo | Pendiente (sección 7.2, decisión 6) |
+
+Alcance de D59: su texto aprobado dice "alta en una empresa mediante invitación aceptada por la persona". Con la aclaración del dueño del producto, se aplica a las membresías de empleado, que pueden requerir invitación aceptada. No decide cómo se crean las membresías de cliente. Una versión anterior de este documento la aplicaba a cualquier membresía y planteaba si el autoservicio del cliente contaba como invitación aceptada; esa lectura queda corregida.
+
+- **Registro como cliente desde una tienda.** Aprobado: la compra iniciada en el subdominio llega a la página central por el traspaso de D58, y la empresa de origen no autoriza nada por sí misma (D50). El resto del flujo (cuenta, onboarding y creación de la membresía cliente) está pendiente (sección 7.2, decisiones 6 y 12). No se da por aprobado que use invitaciones ni autoservicio.
 - **Cuenta nueva con teléfono o con Google** (D63): antes de acceder a una membresía, completa el onboarding. Sus requisitos están pendientes, salvo la verificación del teléfono (D60).
-- **Alta de empleados.** El dueño emite una invitación a una membresía de su empresa; la persona la acepta con su cuenta existente o crea una nueva (D56, D59). El dueño nunca fija la contraseña. Recomendación: la respuesta al dueño es la misma exista o no la cuenta, para no revelar cuentas.
+- **Alta de empleados** (aprobado, D56 y D59). El dueño emite una invitación a una membresía de empleado de su empresa; la persona la acepta con su cuenta existente o crea una nueva. El dueño nunca fija la contraseña. Recomendación: la respuesta al dueño es la misma exista o no la cuenta, para no revelar cuentas.
 - **Primer dueño de una empresa nueva** (D17, 15e): la invitación sigue igual, pero aceptarla crea la membresía Dueño en la cuenta del teléfono si ya existe, en vez de crear otra cuenta, sin cambiar sus credenciales.
 
 ### 3.6 Subdominios
@@ -154,7 +161,7 @@ Hoy es seguro porque cada cuenta pertenece a una sola empresa.
 
 **Riesgo.** Con cuentas globales, el dueño de la empresa A podría tomar la cuenta de alguien que también está en la empresa B.
 
-**Aprobado (D56):** el dueño administra membresías, roles y permisos de su empresa, pero no credenciales globales: teléfono, correo, contraseña ni vínculos de Google. El alta es por invitación (D59).
+**Aprobado (D56):** el dueño administra membresías, roles y permisos de su empresa, pero no credenciales globales: teléfono, correo, contraseña ni vínculos de Google. El alta de empleados es por invitación aceptada (D59); la de clientes está pendiente (sección 7.2, decisión 6).
 
 **Recomendación:**
 
@@ -340,7 +347,7 @@ Aprobado: no hay fusión automática y la migración se detiene ante casos sin r
 | 28b | Esquema: `identidades`, `identidad_proveedores`, sesiones, invitaciones generales, traspasos y `usuarios.identidad_id` con su único; una cuenta por cada usuario actual, con teléfono y correo sin verificar; la migración se detiene sin cambios si queda algún caso sin resolver (D53) |
 | 28c | API: entrada central, límites (D57), membresías disponibles, sesión de identidad, selección, sesión revocable en cookie (D55), verificación de teléfono y correo (D60) y retiro de la gestión de credenciales por el dueño (D56); los tokens anteriores dejan de servir y la web vuelve a pedir el inicio de sesión |
 | 28d | Web en `app.almacenity.com`: página central, selector y cambio de empresa, enlaces de las páginas públicas hacia la entrada central y traspaso del carrito con compra en la página central (D54, D58) |
-| 28e | Invitaciones para cualquier membresía (D59), invitación del primer dueño sobre una cuenta existente y contacto de cliente independiente (D61) |
+| 28e | Invitaciones para membresías de empleado (D59), invitación del primer dueño sobre una cuenta existente, contacto de cliente independiente (D61) y, cuando se decida, la creación de membresías de cliente (sección 7.2, decisión 6) |
 | 28f | Google: vínculo explícito, inicio de sesión con cuenta vinculada, creación de cuenta nueva con onboarding y desvínculo (D62, D63) |
 | 28g | Contracción: retirar teléfono, correo y contraseña de `usuarios`, los índices por empresa de la fase 6b, la resolución por subdominio del inicio de sesión y del registro, la regla de 15f y el JWT anterior |
 
@@ -361,11 +368,11 @@ D43 a D51 (sección 1) y las doce siguientes, confirmadas por el dueño del prod
 | D56 | El dueño administra membresías, roles y permisos de su empresa, pero no credenciales globales |
 | D57 | Límites de intentos por identificador normalizado, por cuenta y por IP, con almacenamiento compartido |
 | D58 | La compra iniciada en el catálogo pasa al dominio central mediante un traspaso temporal de un solo uso, sin compartir tokens de sesión |
-| D59 | El alta en una empresa se hace mediante una invitación que la persona acepta |
+| D59 | El alta en una empresa se hace mediante una invitación que la persona acepta. Alcance aclarado: membresías de empleado; no decide cómo se crean las membresías de cliente (sección 3.5) |
 | D60 | El teléfono se verifica antes de usarse como identificador global; el correo se verifica antes de habilitar el inicio de sesión o la recuperación con él |
 | D61 | Nombre global de la cuenta; datos de contacto del cliente independientes por empresa; no se enlazan clientes solo por coincidencia de un teléfono no verificado |
 | D62 | Google se vincula explícitamente a una cuenta existente y no concede membresías empresariales por sí solo. Aclarada por D63 |
-| D63 | Se puede crear una cuenta nueva de Almacenity con Google, además de vincular Google a una cuenta existente. La cuenta nueva necesita un teléfono obligatorio, único global y verificado antes de usarlo como identificador (D44, D52, D60), y debe completar los requisitos de onboarding antes de acceder a cualquier membresía. Google por sí solo no concede membresías ni acceso a datos de una empresa |
+| D63 | Se puede crear una cuenta nueva de Almacenity con Google, además de vincular Google a una cuenta existente. La cuenta nueva necesita un teléfono obligatorio, único global y verificado antes de usarlo como identificador (D44, D52, D60), y debe completar los requisitos de onboarding antes de acceder a cualquier membresía. Google por sí solo no concede membresías ni acceso a datos de una empresa. No aprueba cómo se crean las membresías de cliente |
 
 ### 7.2 Pendientes de decisión
 
@@ -376,9 +383,9 @@ Necesitan respuesta del dueño del producto antes del paso indicado. Ninguna cam
 3. **Acceso de empleados sin canal propio** (D56): cómo recupera el acceso un empleado sin correo verificado ni teléfono propio, si el dueño ya no restablece contraseñas. Bloquea 28c.
 4. **Datos de la cuenta que ve el dueño**: teléfono o correo de acceso de sus empleados, o solo el nombre y los datos de la empresa. Bloquea 28c.
 5. **Valor de `SameSite`** (`Strict` o `Lax`), límite de sesiones simultáneas y metadatos del dispositivo (D55). Bloquea 28c.
-6. **Registro como cliente desde una tienda** (D58, D59): todo el flujo está sin definir. Falta decidir:
-   - cómo se crea la membresía cliente de la empresa de origen después del traspaso;
-   - si aceptarla al registrarse o al comprar cuenta como la invitación aceptada de D59, o si el cliente necesita una invitación de la empresa;
+6. **Creación de membresías de cliente y registro desde una tienda** (D58): todo el flujo está sin definir. D59 no lo cubre (alcance aclarado: membresías de empleado), y D63 tampoco: Google no concede membresías. Falta decidir:
+   - cómo se crea la membresía cliente de la empresa de origen después del traspaso: autoservicio de la persona, invitación de la empresa u otro mecanismo;
+   - si una empresa puede dar de alta o invitar clientes desde el panel, como hoy hacen la encargada y el distribuidor con los clientes sin cuenta;
    - en qué orden van el registro, el onboarding (decisión 12) y la confirmación del pedido.
 
    Bloquea 28d y 28e.
