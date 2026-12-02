@@ -1,8 +1,8 @@
 export const PRIVILEGIOS_TABLAS_APP = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
 export const TABLAS_SOLO_LECTURA_APP = ['empresas'];
-export const TABLAS_SIN_ACCESO_APP = ['_prisma_migrations'];
+export const TABLAS_SIN_ACCESO_APP = ['_prisma_migrations', 'operadores_plataforma'];
 export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
-export const TABLAS_LECTURA_PLATAFORMA = ['empresas'];
+export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
 
 function nombreSeguro(nombre) {
   if (!/^[a-z_][a-z0-9_]{0,62}$/.test(nombre)) {
@@ -137,6 +137,19 @@ export async function ajustarPrivilegiosApp(clienteBase, { app }) {
     if (TABLAS_SOLO_LECTURA_APP.includes(nombre)) {
       await clienteBase.query(`GRANT SELECT ON public.${tabla} TO ${appRol}`);
     }
+  }
+  const secuenciasSinAcceso = await clienteBase.query(
+    `SELECT s.relname AS nombre
+     FROM pg_class s
+     JOIN pg_depend d ON d.objid = s.oid AND d.deptype IN ('a', 'i')
+     JOIN pg_class t ON t.oid = d.refobjid
+     WHERE s.relkind = 'S' AND s.relnamespace = 'public'::regnamespace
+       AND t.relnamespace = 'public'::regnamespace AND t.relname = ANY ($1::text[])`,
+    [TABLAS_SIN_ACCESO_APP],
+  );
+  for (const { nombre } of secuenciasSinAcceso.rows) {
+    const secuencia = clienteBase.escapeIdentifier(nombre);
+    await clienteBase.query(`REVOKE ALL ON SEQUENCE public.${secuencia} FROM ${appRol}`);
   }
   const funciones = await clienteBase.query(
     `SELECT firma FROM (

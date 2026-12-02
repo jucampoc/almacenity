@@ -175,6 +175,20 @@ model Empresa {
   @@map("empresas")
 }
 
+model OperadorPlataforma {
+  id                 Int       @id @default(autoincrement())
+  nombre             String
+  correo             String    @unique
+  correoVerificadoEn DateTime? @map("correo_verificado_en") @db.Timestamptz(3)
+  contrasenaHash     String    @map("contrasena_hash")
+  activo             Boolean   @default(true)
+  versionCredencial  Int       @default(1) @map("version_credencial")
+  creadoEn           DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn      DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  @@map("operadores_plataforma")
+}
+
 model Usuario {
   id             Int          @id @default(autoincrement())
   empresaId      Int          @map("empresa_id")

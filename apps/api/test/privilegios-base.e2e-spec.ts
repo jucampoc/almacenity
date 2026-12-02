@@ -256,7 +256,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                 has_table_privilege(current_user, t, 'REFERENCES') AS "referenciar",
                 has_table_privilege(current_user, t, 'TRIGGER') AS "disparar"
          FROM unnest($1::text[]) AS t`,
-        [[...TABLAS_APP, 'empresas', '_prisma_migrations']],
+        [[...TABLAS_APP, 'empresas', '_prisma_migrations', 'operadores_plataforma']],
       );
       const esquema = await cliente.query<{ uso: boolean; crear: boolean }>(
         `SELECT has_schema_privilege('public', 'USAGE') AS "uso",
@@ -266,9 +266,23 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         `SELECT count(*) FILTER (WHERE NOT has_sequence_privilege(c.oid, 'USAGE'))::int AS "sinUso",
                 count(*) FILTER (WHERE has_sequence_privilege(c.oid, 'UPDATE'))::int AS "conUpdate"
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-         WHERE n.nspname = 'public' AND c.relkind = 'S'`,
+         WHERE n.nspname = 'public' AND c.relkind = 'S' AND c.relname <> 'operadores_plataforma_id_seq'`,
       );
-      return { tablas: rows, esquema: esquema.rows[0], secuencias: secuencias.rows[0] };
+      const secuenciaOperadores = await cliente.query<{
+        uso: boolean;
+        leer: boolean;
+        actualizar: boolean;
+      }>(
+        `SELECT has_sequence_privilege('operadores_plataforma_id_seq', 'USAGE') AS "uso",
+                has_sequence_privilege('operadores_plataforma_id_seq', 'SELECT') AS "leer",
+                has_sequence_privilege('operadores_plataforma_id_seq', 'UPDATE') AS "actualizar"`,
+      );
+      return {
+        tablas: rows,
+        esquema: esquema.rows[0],
+        secuencias: secuencias.rows[0],
+        secuenciaOperadores: secuenciaOperadores.rows[0],
+      };
     });
 
     const lecturaEscritura = {
@@ -301,9 +315,20 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         referenciar: false,
         disparar: false,
       },
+      {
+        tabla: 'operadores_plataforma',
+        seleccionar: false,
+        insertar: false,
+        actualizar: false,
+        borrar: false,
+        vaciar: false,
+        referenciar: false,
+        disparar: false,
+      },
     ]);
     expect(privilegios.esquema).toEqual({ uso: true, crear: false });
     expect(privilegios.secuencias).toEqual({ sinUso: 0, conUpdate: 0 });
+    expect(privilegios.secuenciaOperadores).toEqual({ uso: false, leer: false, actualizar: false });
   });
 
   it.each([
@@ -325,6 +350,14 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
     ['cambiar el propietario', 'ALTER TABLE productos OWNER TO CURRENT_USER'],
     ['crear una empresa', "INSERT INTO empresas (nombre, identificador) VALUES ('Otra', 'otra')"],
     ['leer el historial de migraciones', 'SELECT * FROM _prisma_migrations'],
+    ['leer operadores de plataforma', 'SELECT * FROM operadores_plataforma'],
+    [
+      'crear operadores de plataforma',
+      "INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, actualizado_en) VALUES ('Operador', 'operador@prueba.co', '$argon2id$v=19$m=19456,t=2,p=1$x$y', now())",
+    ],
+    ['actualizar operadores de plataforma', "UPDATE operadores_plataforma SET nombre = 'Otro'"],
+    ['borrar operadores de plataforma', 'DELETE FROM operadores_plataforma'],
+    ['usar la secuencia de operadores', "SELECT nextval('operadores_plataforma_id_seq')"],
   ])('el rol de la api no puede %s', async function (_caso, sentencia) {
     const error = await conCliente(poolApp, function (cliente) {
       return fallaPorPrivilegio(cliente, sentencia);
@@ -469,6 +502,12 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         { tipo: 'base', objeto: baseActual, rol: rolPlataforma, privilegio: 'CONNECT' },
         { tipo: 'esquema', objeto: 'public', rol: rolPlataforma, privilegio: 'USAGE' },
         { tipo: 'tabla', objeto: 'empresas', rol: rolPlataforma, privilegio: 'SELECT' },
+        {
+          tipo: 'tabla',
+          objeto: 'operadores_plataforma',
+          rol: rolPlataforma,
+          privilegio: 'SELECT',
+        },
       ]);
     });
 
@@ -518,7 +557,10 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         return { tablas: tablas.rows, secuencias: secuencias.rows[0].total, otros: otros.rows[0] };
       });
 
-      expect(efectivos.tablas).toEqual([{ tabla: 'empresas', privilegios: ['SELECT'] }]);
+      expect(efectivos.tablas).toEqual([
+        { tabla: 'empresas', privilegios: ['SELECT'] },
+        { tabla: 'operadores_plataforma', privilegios: ['SELECT'] },
+      ]);
       expect(efectivos.secuencias).toBe(0);
       expect(efectivos.otros).toEqual({
         usoEsquema: true,
@@ -528,6 +570,17 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         temporales: false,
         contarDesarrolladores: false,
       });
+    });
+
+    it('lee operadores de plataforma', async function () {
+      const total = await conCliente(poolPlataforma, async function (cliente) {
+        const { rows } = await cliente.query<{ total: number }>(
+          'SELECT count(*)::int AS "total" FROM operadores_plataforma',
+        );
+        return rows[0].total;
+      });
+
+      expect(total).toBeGreaterThanOrEqual(0);
     });
 
     it('lee empresas', async function () {
@@ -544,6 +597,14 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       ['actualizar una empresa', "UPDATE empresas SET nombre = 'Cambiada' WHERE id = 1"],
       ['borrar una empresa', 'DELETE FROM empresas WHERE id = 1'],
       ['vaciar empresas', 'TRUNCATE empresas'],
+      [
+        'crear operadores',
+        "INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, actualizado_en) VALUES ('Operador', 'operador@prueba.co', '$argon2id$v=19$m=19456,t=2,p=1$x$y', now())",
+      ],
+      ['actualizar operadores', 'UPDATE operadores_plataforma SET activo = false'],
+      ['borrar operadores', 'DELETE FROM operadores_plataforma'],
+      ['vaciar operadores', 'TRUNCATE operadores_plataforma'],
+      ['usar la secuencia de operadores', "SELECT nextval('operadores_plataforma_id_seq')"],
       ['leer el historial de migraciones', 'SELECT * FROM _prisma_migrations'],
       ['crear una tabla', 'CREATE TABLE prueba_plataforma (id int)'],
       ['crear una tabla temporal', 'CREATE TEMPORARY TABLE prueba_plataforma (id int)'],
@@ -597,7 +658,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(3);
+      ).toHaveLength(4);
     });
   });
 });

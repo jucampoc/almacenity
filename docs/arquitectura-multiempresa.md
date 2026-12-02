@@ -1698,11 +1698,11 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Ninguna está implementada. Lo que describen más allá de D22 a D28 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1 está implementada; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D28 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
-| 15b-1 | Tabla `operadores_plataforma` y sus privilegios | 15a, D22 |
+| 15b-1 | Tabla `operadores_plataforma` y sus privilegios. Implementada | 15a, D22 |
 | 15b-2 | Rol y credencial de aprovisionamiento | 15b-1, D25 |
 | 15b-3 | Script de aprovisionamiento y política de contraseñas | 15b-2, D27 |
 | 15b-4 | Verificación del correo del operador | 15b-3, D22 |
@@ -1734,6 +1734,35 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - El rol de plataforma solo tiene `SELECT`.
   - Repetir `prepararBase` deja los mismos privilegios.
 - **Fase 16.** El `id` del operador es estable: lo referenciarán `accesos_soporte` y las columnas de autor. En 15b no se crean esas referencias.
+- **Implementación (15b-1).**
+  - **Migración.** `20261223120000_operadores_plataforma` crea la tabla con `id` (serial), `nombre`, `correo`, `correo_verificado_en` (nulo hasta verificar), `contrasena_hash`, `activo` (verdadero por omisión), `version_credencial` (1 por omisión) y las fechas. No tiene `empresa_id`, RLS, políticas ni filas.
+  - **Restricciones.**
+    - `operadores_plataforma_correo_key` hace único el correo.
+    - Un `CHECK` exige que el correo ya esté normalizado: en minúsculas, sin espacios en los extremos, de 3 a 254 caracteres y con una sola `@`.
+    - El nombre va recortado y mide de 1 a 80 caracteres.
+    - El hash debe ser Argon2id (`$argon2id$…`, D27).
+    - `version_credencial` vale 1 o más.
+    - El trigger `operadores_plataforma_id_inmutable` rechaza cambiar el `id`. La secuencia no reutiliza valores.
+  - **Privilegios.**
+    - La tabla y su secuencia son del rol de migraciones.
+    - La migración retira los privilegios que los permisos por omisión dan a cualquier rol al crear la tabla y su secuencia, así que el rol de la API no tiene acceso ni entre `db:deploy` y `db:roles`.
+    - En `scripts/roles-base.mjs`:
+      - `operadores_plataforma` entra en `TABLAS_SIN_ACCESO_APP`, y `ajustarPrivilegiosApp` retira además los privilegios de la API sobre las secuencias de esas tablas;
+      - el rol de plataforma recibe solo `SELECT` (`TABLAS_LECTURA_PLATAFORMA`).
+    - Los privilegios de las demás tablas y del rol de migraciones no cambian.
+    - En Prisma el modelo es `OperadorPlataforma`.
+  - **Pruebas.**
+    - `migracion-operadores-plataforma.e2e-spec.ts`, con el rol propietario y en transacciones revertidas:
+      - columnas, tipos y valores por omisión exactos;
+      - restricciones e índices;
+      - sin RLS ni políticas, con la tabla y la secuencia del rol de migraciones;
+      - un operador válido y cada dato fuera de formato o duplicado;
+      - el `id` inmutable y no reutilizado;
+      - al repetir la migración sobre una tabla recreada, ningún rol distinto del dueño conserva privilegios.
+    - `privilegios-base.e2e-spec.ts`:
+      - el rol de la API no lee, crea, actualiza ni borra operadores, ni usa su secuencia;
+      - el rol de plataforma tiene exactamente `SELECT` sobre la tabla: la lee, pero no la escribe, no la vacía ni usa la secuencia;
+      - repetir `prepararBase` deja los mismos privilegios en los tres roles.
 
 **15b-2. Rol de aprovisionamiento.**
 - **Alcance.**
