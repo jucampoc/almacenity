@@ -123,6 +123,13 @@ async function privilegiosDe(roles: string[]): Promise<Privilegio[]> {
          CROSS JOIN LATERAL aclexplode(c.relacl) a
          WHERE n.nspname = 'public'
          UNION ALL
+         SELECT 'columna', c.relname::text || '.' || t.attname::text, a.grantee, a.privilege_type
+         FROM pg_attribute t
+         JOIN pg_class c ON c.oid = t.attrelid
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         CROSS JOIN LATERAL aclexplode(t.attacl) a
+         WHERE n.nspname = 'public' AND t.attnum > 0 AND NOT t.attisdropped
+         UNION ALL
          SELECT 'esquema', n.nspname::text, a.grantee, a.privilege_type
          FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) a
          WHERE n.nspname = 'public'
@@ -266,7 +273,15 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                 has_table_privilege(current_user, t, 'REFERENCES') AS "referenciar",
                 has_table_privilege(current_user, t, 'TRIGGER') AS "disparar"
          FROM unnest($1::text[]) AS t`,
-        [[...TABLAS_APP, 'empresas', '_prisma_migrations', 'operadores_plataforma']],
+        [
+          [
+            ...TABLAS_APP,
+            'empresas',
+            '_prisma_migrations',
+            'operadores_plataforma',
+            'verificaciones_correo_operador',
+          ],
+        ],
       );
       const esquema = await cliente.query<{ uso: boolean; crear: boolean }>(
         `SELECT has_schema_privilege('public', 'USAGE') AS "uso",
@@ -276,22 +291,35 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         `SELECT count(*) FILTER (WHERE NOT has_sequence_privilege(c.oid, 'USAGE'))::int AS "sinUso",
                 count(*) FILTER (WHERE has_sequence_privilege(c.oid, 'UPDATE'))::int AS "conUpdate"
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-         WHERE n.nspname = 'public' AND c.relkind = 'S' AND c.relname <> 'operadores_plataforma_id_seq'`,
+         WHERE n.nspname = 'public' AND c.relkind = 'S'
+           AND c.relname NOT IN ('operadores_plataforma_id_seq', 'verificaciones_correo_operador_id_seq')`,
       );
       const secuenciaOperadores = await cliente.query<{
+        secuencia: string;
         uso: boolean;
         leer: boolean;
         actualizar: boolean;
       }>(
-        `SELECT has_sequence_privilege('operadores_plataforma_id_seq', 'USAGE') AS "uso",
-                has_sequence_privilege('operadores_plataforma_id_seq', 'SELECT') AS "leer",
-                has_sequence_privilege('operadores_plataforma_id_seq', 'UPDATE') AS "actualizar"`,
+        `SELECT s AS "secuencia",
+                has_sequence_privilege(s, 'USAGE') AS "uso",
+                has_sequence_privilege(s, 'SELECT') AS "leer",
+                has_sequence_privilege(s, 'UPDATE') AS "actualizar"
+         FROM unnest(ARRAY['operadores_plataforma_id_seq', 'verificaciones_correo_operador_id_seq']) AS s`,
+      );
+      const columnas = await cliente.query<{ total: number }>(
+        `SELECT count(*)::int AS "total"
+         FROM pg_attribute t
+         WHERE t.attrelid = 'verificaciones_correo_operador'::regclass AND t.attnum > 0
+           AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
+             OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
+             OR has_column_privilege(t.attrelid, t.attnum, 'UPDATE'))`,
       );
       return {
         tablas: rows,
         esquema: esquema.rows[0],
         secuencias: secuencias.rows[0],
-        secuenciaOperadores: secuenciaOperadores.rows[0],
+        secuenciaOperadores: secuenciaOperadores.rows,
+        columnasTokens: columnas.rows[0].total,
       };
     });
 
@@ -325,20 +353,31 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         referenciar: false,
         disparar: false,
       },
-      {
-        tabla: 'operadores_plataforma',
-        seleccionar: false,
-        insertar: false,
-        actualizar: false,
-        borrar: false,
-        vaciar: false,
-        referenciar: false,
-        disparar: false,
-      },
+      ...['operadores_plataforma', 'verificaciones_correo_operador'].map(function (tabla) {
+        return {
+          tabla,
+          seleccionar: false,
+          insertar: false,
+          actualizar: false,
+          borrar: false,
+          vaciar: false,
+          referenciar: false,
+          disparar: false,
+        };
+      }),
     ]);
     expect(privilegios.esquema).toEqual({ uso: true, crear: false });
     expect(privilegios.secuencias).toEqual({ sinUso: 0, conUpdate: 0 });
-    expect(privilegios.secuenciaOperadores).toEqual({ uso: false, leer: false, actualizar: false });
+    expect(privilegios.secuenciaOperadores).toEqual([
+      { secuencia: 'operadores_plataforma_id_seq', uso: false, leer: false, actualizar: false },
+      {
+        secuencia: 'verificaciones_correo_operador_id_seq',
+        uso: false,
+        leer: false,
+        actualizar: false,
+      },
+    ]);
+    expect(privilegios.columnasTokens).toBe(0);
   });
 
   it.each([
@@ -368,6 +407,17 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
     ['actualizar operadores de plataforma', "UPDATE operadores_plataforma SET nombre = 'Otro'"],
     ['borrar operadores de plataforma', 'DELETE FROM operadores_plataforma'],
     ['usar la secuencia de operadores', "SELECT nextval('operadores_plataforma_id_seq')"],
+    ['leer tokens de verificación', 'SELECT * FROM verificaciones_correo_operador'],
+    [
+      'crear tokens de verificación',
+      "INSERT INTO verificaciones_correo_operador (operador_id, token_hash, vence_en) VALUES (1, repeat('a', 64), now() + interval '1 day')",
+    ],
+    [
+      'revocar tokens de verificación',
+      'UPDATE verificaciones_correo_operador SET revocado_en = now()',
+    ],
+    ['borrar tokens de verificación', 'DELETE FROM verificaciones_correo_operador'],
+    ['usar la secuencia de tokens', "SELECT nextval('verificaciones_correo_operador_id_seq')"],
   ])('el rol de la api no puede %s', async function (_caso, sentencia) {
     const error = await conCliente(poolApp, function (cliente) {
       return fallaPorPrivilegio(cliente, sentencia);
@@ -615,6 +665,16 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       ['borrar operadores', 'DELETE FROM operadores_plataforma'],
       ['vaciar operadores', 'TRUNCATE operadores_plataforma'],
       ['usar la secuencia de operadores', "SELECT nextval('operadores_plataforma_id_seq')"],
+      ['leer tokens de verificación', 'SELECT * FROM verificaciones_correo_operador'],
+      [
+        'crear tokens de verificación',
+        "INSERT INTO verificaciones_correo_operador (operador_id, token_hash, vence_en) VALUES (1, repeat('a', 64), now() + interval '1 day')",
+      ],
+      ['marcar tokens usados', 'UPDATE verificaciones_correo_operador SET usado_en = now()'],
+      ['revocar tokens', 'UPDATE verificaciones_correo_operador SET revocado_en = now()'],
+      ['borrar tokens', 'DELETE FROM verificaciones_correo_operador'],
+      ['vaciar tokens', 'TRUNCATE verificaciones_correo_operador'],
+      ['usar la secuencia de tokens', "SELECT nextval('verificaciones_correo_operador_id_seq')"],
       ['leer el historial de migraciones', 'SELECT * FROM _prisma_migrations'],
       ['crear una tabla', 'CREATE TABLE prueba_plataforma (id int)'],
       ['crear una tabla temporal', 'CREATE TEMPORARY TABLE prueba_plataforma (id int)'],
@@ -731,7 +791,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       });
     });
 
-    it('solo tiene CONNECT, USAGE en el esquema, SELECT/INSERT/UPDATE sobre operadores y USAGE en su secuencia', async function () {
+    it('solo tiene CONNECT, USAGE en el esquema, SELECT/INSERT/UPDATE sobre operadores, SELECT/INSERT/UPDATE (revocado_en) sobre tokens y USAGE en sus secuencias', async function () {
       const concedidos = await privilegiosDe([rolOperadoresAdmin]);
       const baseActual = await conCliente(poolOperadoresAdmin, async function (cliente) {
         const { rows } = await cliente.query<{ base: string }>(
@@ -742,6 +802,12 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
 
       expect(concedidos).toEqual([
         { tipo: 'base', objeto: baseActual, rol: rolOperadoresAdmin, privilegio: 'CONNECT' },
+        {
+          tipo: 'columna',
+          objeto: 'verificaciones_correo_operador.revocado_en',
+          rol: rolOperadoresAdmin,
+          privilegio: 'UPDATE',
+        },
         { tipo: 'esquema', objeto: 'public', rol: rolOperadoresAdmin, privilegio: 'USAGE' },
         {
           tipo: 'tabla',
@@ -764,6 +830,24 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         {
           tipo: 'tabla',
           objeto: 'operadores_plataforma_id_seq',
+          rol: rolOperadoresAdmin,
+          privilegio: 'USAGE',
+        },
+        {
+          tipo: 'tabla',
+          objeto: 'verificaciones_correo_operador',
+          rol: rolOperadoresAdmin,
+          privilegio: 'INSERT',
+        },
+        {
+          tipo: 'tabla',
+          objeto: 'verificaciones_correo_operador',
+          rol: rolOperadoresAdmin,
+          privilegio: 'SELECT',
+        },
+        {
+          tipo: 'tabla',
+          objeto: 'verificaciones_correo_operador_id_seq',
           rol: rolOperadoresAdmin,
           privilegio: 'USAGE',
         },
@@ -819,15 +903,30 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                   has_database_privilege(current_database(), 'TEMPORARY') AS "temporales",
                   has_function_privilege('contar_desarrolladores_activos()', 'EXECUTE') AS "contarDesarrolladores"`,
         );
-        return { tablas: tablas.rows, secuencias: secuencias.rows, otros: otros.rows[0] };
+        const columnas = await cliente.query<{ columna: string }>(
+          `SELECT t.attname::text AS "columna"
+           FROM pg_attribute t
+           WHERE t.attrelid = 'verificaciones_correo_operador'::regclass AND t.attnum > 0
+             AND NOT t.attisdropped AND has_column_privilege(t.attrelid, t.attnum, 'UPDATE')
+           ORDER BY 1`,
+        );
+        return {
+          tablas: tablas.rows,
+          secuencias: secuencias.rows,
+          columnasActualizables: columnas.rows,
+          otros: otros.rows[0],
+        };
       });
 
       expect(efectivos.tablas).toEqual([
         { tabla: 'operadores_plataforma', privilegios: ['SELECT', 'INSERT', 'UPDATE'] },
+        { tabla: 'verificaciones_correo_operador', privilegios: ['SELECT', 'INSERT'] },
       ]);
       expect(efectivos.secuencias).toEqual([
         { secuencia: 'operadores_plataforma_id_seq', privilegios: ['USAGE'] },
+        { secuencia: 'verificaciones_correo_operador_id_seq', privilegios: ['USAGE'] },
       ]);
+      expect(efectivos.columnasActualizables).toEqual([{ columna: 'revocado_en' }]);
       expect(efectivos.otros).toEqual({
         usoEsquema: true,
         crearEnEsquema: false,
@@ -879,7 +978,79 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       });
     });
 
+    it('emite, lee y revoca tokens de verificación', async function () {
+      const resultado = await conCliente(poolOperadoresAdmin, async function (cliente) {
+        await cliente.query('BEGIN');
+        try {
+          const operador = await cliente.query<{ id: number }>(
+            `INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, actualizado_en)
+             VALUES ('Operador con token', 'token.aprovisionado@prueba.co', $1, now())
+             RETURNING id`,
+            [HASH_OPERADOR],
+          );
+          const operadorId = operador.rows[0].id;
+          const emitido = await cliente.query<{ id: number }>(
+            `INSERT INTO verificaciones_correo_operador (operador_id, token_hash, vence_en)
+             VALUES ($1, repeat('b', 64), now() + interval '24 hours')
+             RETURNING id`,
+            [operadorId],
+          );
+          const revocado = await cliente.query(
+            'UPDATE verificaciones_correo_operador SET revocado_en = now() WHERE id = $1',
+            [emitido.rows[0].id],
+          );
+          const nuevo = await cliente.query<{ id: number }>(
+            `INSERT INTO verificaciones_correo_operador (operador_id, token_hash, vence_en)
+             VALUES ($1, repeat('c', 64), now() + interval '24 hours')
+             RETURNING id`,
+            [operadorId],
+          );
+          const leidos = await cliente.query<{ revocado: boolean }>(
+            `SELECT revocado_en IS NOT NULL AS "revocado"
+             FROM verificaciones_correo_operador WHERE operador_id = $1 ORDER BY id`,
+            [operadorId],
+          );
+          return {
+            revocadas: revocado.rowCount,
+            nuevo: nuevo.rows[0].id > emitido.rows[0].id,
+            leidos: leidos.rows,
+          };
+        } finally {
+          await cliente.query('ROLLBACK');
+        }
+      });
+
+      expect(resultado).toEqual({
+        revocadas: 1,
+        nuevo: true,
+        leidos: [{ revocado: true }, { revocado: false }],
+      });
+    });
+
     it.each([
+      ['marcar tokens usados', 'UPDATE verificaciones_correo_operador SET usado_en = now()'],
+      [
+        'cambiar el hash de un token',
+        "UPDATE verificaciones_correo_operador SET token_hash = repeat('d', 64)",
+      ],
+      [
+        'cambiar el vencimiento de un token',
+        "UPDATE verificaciones_correo_operador SET vence_en = now() + interval '30 days'",
+      ],
+      [
+        'cambiar el operador de un token',
+        'UPDATE verificaciones_correo_operador SET operador_id = operador_id',
+      ],
+      ['borrar tokens', 'DELETE FROM verificaciones_correo_operador'],
+      ['vaciar tokens', 'TRUNCATE verificaciones_correo_operador'],
+      [
+        'leer la secuencia de tokens',
+        'SELECT last_value FROM verificaciones_correo_operador_id_seq',
+      ],
+      [
+        'mover la secuencia de tokens',
+        "SELECT setval('verificaciones_correo_operador_id_seq', 1000)",
+      ],
       ['borrar operadores', 'DELETE FROM operadores_plataforma'],
       ['vaciar operadores', 'TRUNCATE operadores_plataforma'],
       ['leer la secuencia de operadores', 'SELECT last_value FROM operadores_plataforma_id_seq'],
@@ -958,7 +1129,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolOperadoresAdmin;
         }),
-      ).toHaveLength(6);
+      ).toHaveLength(10);
       expect(
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;

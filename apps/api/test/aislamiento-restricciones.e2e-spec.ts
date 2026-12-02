@@ -608,7 +608,8 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
            AND c."confrelid" NOT IN ('empresas'::regclass, 'usuarios'::regclass)
            AND c."conrelid" NOT IN ('usuarios'::regclass,
              'usuario_permisos_historial'::regclass, 'suscripciones_push'::regclass,
-             'roles'::regclass, 'rol_permisos'::regclass, 'roles_historial'::regclass)
+             'roles'::regclass, 'rol_permisos'::regclass, 'roles_historial'::regclass,
+             'verificaciones_correo_operador'::regclass)
          ORDER BY c."conname"::text COLLATE "C"`,
       );
 

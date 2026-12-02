@@ -1,10 +1,17 @@
 export const PRIVILEGIOS_TABLAS_APP = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
 export const TABLAS_SOLO_LECTURA_APP = ['empresas'];
-export const TABLAS_SIN_ACCESO_APP = ['_prisma_migrations', 'operadores_plataforma'];
+export const TABLAS_SIN_ACCESO_APP = [
+  '_prisma_migrations',
+  'operadores_plataforma',
+  'verificaciones_correo_operador',
+];
 export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
 export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
-export const TABLAS_OPERADORES_ADMIN = ['operadores_plataforma'];
-export const PRIVILEGIOS_OPERADORES_ADMIN = ['SELECT', 'INSERT', 'UPDATE'];
+export const PRIVILEGIOS_OPERADORES_ADMIN = {
+  operadores_plataforma: 'SELECT, INSERT, UPDATE',
+  verificaciones_correo_operador: 'SELECT, INSERT, UPDATE (revocado_en)',
+};
+export const TABLAS_OPERADORES_ADMIN = Object.keys(PRIVILEGIOS_OPERADORES_ADMIN);
 
 function nombreSeguro(nombre) {
   if (!/^[a-z_][a-z0-9_]{0,62}$/.test(nombre)) {
@@ -229,7 +236,7 @@ export async function ajustarPrivilegiosOperadoresAdmin(clienteBase, { base, ope
   for (const { nombre } of existentes.rows) {
     const tabla = clienteBase.escapeIdentifier(nombre);
     await clienteBase.query(
-      `GRANT ${PRIVILEGIOS_OPERADORES_ADMIN.join(', ')} ON public.${tabla} TO ${operadoresRol}`,
+      `GRANT ${PRIVILEGIOS_OPERADORES_ADMIN[nombre]} ON public.${tabla} TO ${operadoresRol}`,
     );
   }
   const secuencias = await clienteBase.query(

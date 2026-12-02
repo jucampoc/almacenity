@@ -1713,7 +1713,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2 y 15b-3 están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D32 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3 y 15b-4a están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D32 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1721,7 +1721,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-2 | Rol y credencial de aprovisionamiento. Implementada | 15b-1, D25 |
 | 15b-3 | Script de aprovisionamiento y política de contraseñas. Implementada | 15b-2, D27 |
 | 15b-4 | Verificación del correo del operador (tareas 15b-4a a 15b-4e) | 15b-3, D22, D29 a D32 |
-| 15b-4a | Tabla de tokens de verificación y sus privilegios | 15b-2, D29 |
+| 15b-4a | Tabla de tokens de verificación y sus privilegios. Implementada | 15b-2, D29 |
 | 15b-4b | Token y canales de envío (simulado y buzón local) | D31 |
 | 15b-4c | Emisión y reenvío desde el script de aprovisionamiento | 15b-3, 15b-4a, 15b-4b |
 | 15b-4d | Consumo del token con una función `SECURITY DEFINER`, sin ruta | 15a, 15b-4a, D30 |
@@ -1799,7 +1799,7 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - **Rol.** `almacenity_operadores_admin`, con la URL en `DATABASE_URL_OPERADORES_ADMIN`. Es `LOGIN`, `NOSUPERUSER`, `NOCREATEROLE`, `NOBYPASSRLS`, `NOREPLICATION`, `NOCREATEDB` y `NOINHERIT`. No es dueño de ningún objeto, y `db:roles` le retira cualquier membresía en otros roles.
   - **Privilegios** (`ajustarPrivilegiosOperadoresAdmin` en `scripts/roles-base.mjs`, que también llama `prepararBase`):
     - `CONNECT` en la base y `USAGE` en `public`;
-    - `SELECT`, `INSERT` y `UPDATE` sobre `operadores_plataforma` (`TABLAS_OPERADORES_ADMIN`, `PRIVILEGIOS_OPERADORES_ADMIN`);
+    - `SELECT`, `INSERT` y `UPDATE` sobre `operadores_plataforma` (`PRIVILEGIOS_OPERADORES_ADMIN`, que desde 15b-4a fija los privilegios por tabla);
     - `USAGE` sobre `operadores_plataforma_id_seq`, lo mínimo para que `nextval` asigne el `id` al insertar.
     - Antes de conceder, retira todo lo demás en la base, el esquema, las tablas, las secuencias y las rutinas. No tiene `DELETE`, `TRUNCATE`, `CREATE` ni `TEMPORARY`, ni acceso a `empresas`, a las tablas de empresa ni a sus secuencias. Los privilegios por omisión no lo incluyen.
   - **`npm run db:roles`.**
@@ -1903,6 +1903,41 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - ACL exacta y privilegios efectivos de los cuatro roles.
   - Sin `DELETE` ni `TRUNCATE` para ningún rol distinto del dueño.
   - Repetir `prepararBase` deja los mismos privilegios.
+- **Implementación (15b-4a).**
+  - **Migración.** `20261224120000_verificaciones_correo_operador` crea `verificaciones_correo_operador` con:
+    - `id` (serial), `operador_id`, `token_hash`, `vence_en`, `usado_en` y `revocado_en` (nulos hasta usarse o revocarse) y `creado_en`;
+    - sin `actualizado_en`: el rol de aprovisionamiento solo puede cambiar `revocado_en`, y el uso lo marcará la función de 15b-4d;
+    - sin `empresa_id`, RLS, políticas ni filas.
+  - **Restricciones.**
+    - `verificaciones_correo_operador_token_hash_key` hace único el hash.
+    - Un `CHECK` exige un hash SHA-256 en hexadecimal en minúsculas (64 caracteres) y otro un `vence_en` posterior a `creado_en`. Las 24 horas de D29 las fija quien emite (15b-4c).
+    - La llave foránea hacia `operadores_plataforma` es `ON DELETE RESTRICT ON UPDATE RESTRICT`.
+    - El índice único parcial `verificaciones_correo_operador_vigente_key` sobre `operador_id`, con `usado_en IS NULL AND revocado_en IS NULL`, permite como máximo un token vigente por operador. Prisma no representa índices parciales: vive solo en la migración. Hay además un índice simple sobre `operador_id`.
+  - **Privilegios.**
+    - La tabla y su secuencia son del rol de migraciones. La migración retira los privilegios por omisión al crearlas.
+    - En `scripts/roles-base.mjs`:
+      - la tabla entra en `TABLAS_SIN_ACCESO_APP`, así que la API no tiene acceso a ella ni a su secuencia;
+      - `PRIVILEGIOS_OPERADORES_ADMIN` pasa a fijar los privilegios por tabla: el rol de aprovisionamiento recibe `SELECT`, `INSERT` y `UPDATE (revocado_en)` sobre los tokens, y `USAGE` en su secuencia;
+      - el rol de plataforma no recibe nada: `ajustarPrivilegiosPlataforma` solo concede las tablas de `TABLAS_LECTURA_PLATAFORMA`.
+    - Ningún rol distinto del dueño tiene `DELETE` ni `TRUNCATE`.
+    - En Prisma el modelo es `VerificacionCorreoOperador`, relacionado con `OperadorPlataforma`.
+  - **Pruebas.**
+    - `migracion-verificaciones-correo-operador.e2e-spec.ts`, con el rol propietario y en transacciones revertidas:
+      - columnas, tipos y valores por omisión exactos;
+      - restricciones, llave foránea e índices, incluido el parcial;
+      - sin RLS ni políticas, con la tabla y la secuencia del rol de migraciones;
+      - un token válido, y cada hash fuera de formato, vencimiento no posterior, operador inexistente y hash duplicado;
+      - un segundo token vigente falla; uno usado o revocado deja emitir otro, y no se puede reabrir un token revocado si ya hay otro vigente;
+      - un operador con tokens no se puede borrar;
+      - al repetir la migración sobre una tabla recreada, ningún rol distinto del dueño conserva privilegios.
+    - `privilegios-base.e2e-spec.ts`:
+      - `privilegiosDe` incluye ahora los privilegios por columna;
+      - el rol de la API no lee, crea, revoca ni borra tokens, ni usa su secuencia;
+      - el rol de plataforma no lee, crea, marca como usados, revoca, borra ni vacía tokens, ni usa su secuencia;
+      - el rol de aprovisionamiento tiene exactamente `SELECT`, `INSERT`, `UPDATE (revocado_en)` y `USAGE` en la secuencia: emite, lee y revoca tokens, pero no marca su uso, no cambia el hash, el vencimiento ni el operador, y no borra ni vacía la tabla;
+      - repetir `prepararBase` deja los mismos privilegios en los cuatro roles.
+    - `migracion-operadores-plataforma.e2e-spec.ts` borra primero la tabla de tokens antes de recrear la de operadores, dentro de su transacción revertida.
+    - `aislamiento-restricciones.e2e-spec.ts` excluye la llave foránea de los tokens del conteo de llaves entre tablas de negocio, porque es una tabla global de plataforma.
 
 **15b-4b. Token y canales de envío.**
 - **Alcance.**
