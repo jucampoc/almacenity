@@ -187,6 +187,63 @@ describe('Aprovisionamiento de operadores (e2e)', function () {
     ]);
   });
 
+  it('asigna y retira permisos de plataforma solo del catálogo, sin cambiar la versión de credencial', async function () {
+    const correo = correoUnico('permisos');
+    await ejecutar(
+      ['crear', '--correo', correo, '--nombre', 'Operadora con permisos'],
+      [[`${FRASE}\r`], [`${FRASE}\r`]],
+    );
+    async function permisos() {
+      const { rows } = await poolPropietario().query<{ permisos: string[]; version: number }>(
+        'SELECT permisos, version_credencial AS "version" FROM operadores_plataforma WHERE correo = $1',
+        [correo],
+      );
+      return rows[0];
+    }
+    expect(await permisos()).toEqual({ permisos: [], version: 1 });
+
+    const asignado = await ejecutar(
+      [
+        'permisos',
+        '--correo',
+        correo,
+        '--permisos',
+        'plataforma.empresas.ver, plataforma.empresas.crear,plataforma.empresas.ver',
+      ],
+      [],
+    );
+    expect(asignado.codigo).toBe(SALIDA_CORRECTA);
+    expect(await permisos()).toEqual({
+      permisos: ['plataforma.empresas.crear', 'plataforma.empresas.ver'],
+      version: 1,
+    });
+
+    for (const lista of [
+      'permisos.administrar',
+      'plataforma.empresas.ver,usuarios.gestionar',
+      '',
+    ]) {
+      const rechazado = await ejecutar(['permisos', '--correo', correo, '--permisos', lista], []);
+      expect(rechazado.codigo).toBe(SALIDA_ERROR);
+      expect(rechazado.errores).toContain('Permisos no reconocidos');
+    }
+    expect((await permisos()).permisos).toEqual([
+      'plataforma.empresas.crear',
+      'plataforma.empresas.ver',
+    ]);
+
+    const inexistente = await ejecutar(
+      ['permisos', '--correo', correoUnico('nadie'), '--permisos', 'ninguno'],
+      [],
+    );
+    expect(inexistente.codigo).toBe(SALIDA_ERROR);
+
+    const retirado = await ejecutar(['permisos', '--correo', correo, '--permisos', 'ninguno'], []);
+    expect(retirado.codigo).toBe(SALIDA_CORRECTA);
+    expect(retirado.texto).toContain('sin permisos de plataforma');
+    expect(await permisos()).toEqual({ permisos: [], version: 1 });
+  });
+
   it('un duplicado por correo normalizado falla sin cambiar nada', async function () {
     const correo = correoUnico('duplicado');
     await ejecutar(

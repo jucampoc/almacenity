@@ -7,6 +7,8 @@ import {
 import { Reflector } from '@nestjs/core';
 import {
   CLAVE_ANTES_DE_MFA,
+  CLAVE_CUENTA_PROPIA_PLATAFORMA,
+  CLAVE_PERMISO_PLATAFORMA,
   CLAVE_RUTA_PLATAFORMA,
   CLAVE_SIN_SESION_PLATAFORMA,
 } from '../../comun/decoradores/plataforma.decorator';
@@ -23,7 +25,8 @@ const ORIGEN = 'https://admin.almacenity.co';
 const IDENTIFICADOR = 'A'.repeat(43);
 
 interface Caso {
-  marcas?: Record<string, boolean>;
+  marcas?: Record<string, boolean | string>;
+  permisos?: string[] | Error;
   ruta?: string;
   host?: string;
   metodo?: string;
@@ -51,7 +54,14 @@ function preparar(caso: Caso) {
     },
   } as unknown as OrigenPlataformaService;
   const validadas: (string | null)[] = [];
+  const consultasPermisos: number[] = [];
   const autenticacion = {
+    permisos: function (sesion: SesionPlataformaActual) {
+      consultasPermisos.push(sesion.operadorId);
+      return caso.permisos instanceof Error
+        ? Promise.reject(caso.permisos)
+        : Promise.resolve(caso.permisos ?? []);
+    },
     validarSesion: function (identificador: string | null) {
       validadas.push(identificador);
       if (identificador === null || caso.sesion === null || caso.sesion === undefined) {
@@ -92,7 +102,7 @@ function preparar(caso: Caso) {
     },
   } as unknown as ExecutionContext;
   const guard = new PlataformaGuard(reflector, origenes, autenticacion);
-  return { guard, contexto, solicitud, validadas };
+  return { guard, contexto, solicitud, validadas, consultasPermisos };
 }
 
 const MARCADA = { [CLAVE_RUTA_PLATAFORMA]: true };
@@ -213,15 +223,67 @@ describe('PlataformaGuard', function () {
     expect(solicitud.sesionPlataforma?.identificador).toBe(IDENTIFICADOR);
   });
 
-  it('con MFA completo pasa y deja la sesión en la solicitud', async function () {
-    const { guard, contexto, solicitud } = preparar({
-      marcas: MARCADA,
+  it('con MFA completo una ruta de la cuenta propia pasa sin consultar permisos', async function () {
+    const { guard, contexto, solicitud, consultasPermisos } = preparar({
+      marcas: { ...MARCADA, [CLAVE_CUENTA_PROPIA_PLATAFORMA]: true },
       cookie: COOKIE,
       sesion: { mfaCompletado: true, operadorId: 7 },
     });
 
     await expect(guard.canActivate(contexto)).resolves.toBe(true);
     expect(solicitud.sesionPlataforma).toMatchObject({ operadorId: 7, mfaCompletado: true });
+    expect(consultasPermisos).toEqual([]);
+  });
+
+  it.each([
+    ['sin permiso declarado', undefined, ['plataforma.empresas.ver']],
+    ['con un permiso fuera del catálogo', 'permisos.administrar', ['permisos.administrar']],
+    ['sin el permiso declarado', 'plataforma.empresas.ver', ['plataforma.empresas.crear']],
+    ['sin permisos', 'plataforma.empresas.ver', []],
+  ])('con MFA completo, %s, deniega con 403', async function (_caso, requerido, permisos) {
+    const { guard, contexto } = preparar({
+      marcas: { ...MARCADA, ...(requerido ? { [CLAVE_PERMISO_PLATAFORMA]: requerido } : {}) },
+      cookie: COOKIE,
+      sesion: { mfaCompletado: true },
+      permisos,
+    });
+
+    await expect(guard.canActivate(contexto)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('sin MFA completo no consulta permisos aunque la ruta declare uno', async function () {
+    const { guard, contexto, consultasPermisos } = preparar({
+      marcas: { ...MARCADA, [CLAVE_PERMISO_PLATAFORMA]: 'plataforma.empresas.ver' },
+      cookie: COOKIE,
+      sesion: {},
+      permisos: ['plataforma.empresas.ver'],
+    });
+
+    await expect(guard.canActivate(contexto)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(consultasPermisos).toEqual([]);
+  });
+
+  it('con MFA completo y el permiso declarado pasa', async function () {
+    const { guard, contexto, consultasPermisos } = preparar({
+      marcas: { ...MARCADA, [CLAVE_PERMISO_PLATAFORMA]: 'plataforma.empresas.ver' },
+      cookie: COOKIE,
+      sesion: { mfaCompletado: true, operadorId: 7 },
+      permisos: ['plataforma.empresas.ver'],
+    });
+
+    await expect(guard.canActivate(contexto)).resolves.toBe(true);
+    expect(consultasPermisos).toEqual([7]);
+  });
+
+  it('si no se pueden leer los permisos no deja pasar', async function () {
+    const { guard, contexto } = preparar({
+      marcas: { ...MARCADA, [CLAVE_PERMISO_PLATAFORMA]: 'plataforma.empresas.ver' },
+      cookie: COOKIE,
+      sesion: { mfaCompletado: true },
+      permisos: new Error('base caída'),
+    });
+
+    await expect(guard.canActivate(contexto)).rejects.toBeInstanceOf(Error);
   });
 });
 

@@ -15,3 +15,4 @@ export const MENSAJE_SIN_FACTOR_CONFIRMADO =
 export const MENSAJE_PASSKEY_INVALIDA = 'No se pudo verificar la passkey. Intenta de nuevo.';
 export const MENSAJE_PASSKEY_NO_PERMITIDA =
   'Esta sesión no puede usar passkeys en este momento: registra o verifica tu factor según corresponda.';
+export const MENSAJE_PERMISO_PLATAFORMA = 'No tienes permiso para esta operación de plataforma.';

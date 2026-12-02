@@ -91,6 +91,7 @@ describe('Migración de operadores de plataforma (e2e)', function () {
         omision: 'CURRENT_TIMESTAMP',
       },
       { columna: 'actualizado_en', tipo: 'timestamp with time zone', nula: false, omision: null },
+      { columna: 'permisos', tipo: 'ARRAY', nula: false, omision: 'ARRAY[]::text[]' },
     ]);
   });
 
@@ -113,6 +114,7 @@ describe('Migración de operadores de plataforma (e2e)', function () {
       { nombre: 'operadores_plataforma_contrasena_hash_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_correo_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_nombre_check', tipo: 'c' },
+      { nombre: 'operadores_plataforma_permisos_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_pkey', tipo: 'p' },
       { nombre: 'operadores_plataforma_version_credencial_check', tipo: 'c' },
     ]);

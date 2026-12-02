@@ -183,6 +183,7 @@ model OperadorPlataforma {
   contrasenaHash     String    @map("contrasena_hash")
   activo             Boolean   @default(true)
   versionCredencial  Int       @default(1) @map("version_credencial")
+  permisos           String[]  @default([])
   creadoEn           DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn      DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 

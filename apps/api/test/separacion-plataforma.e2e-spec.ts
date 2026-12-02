@@ -39,6 +39,7 @@ const TABLAS_PLATAFORMA = [
 ];
 const LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
 const RUTAS_PLATAFORMA = [
+  'GET /api/plataforma/empresas',
   'GET /api/plataforma/mfa',
   'GET /api/plataforma/sesion',
   'POST /api/plataforma/mfa/codigos-recuperacion',
@@ -64,6 +65,9 @@ const CAMPOS_PERMITIDOS = new Set([
   'totp',
   'codigosRecuperacionDisponibles',
   'passkeys',
+  'identificador',
+  'activa',
+  'creadoEn',
 ]);
 
 function urlDe(variable: string): string {
@@ -133,8 +137,8 @@ describe('Separación entre plataforma y empresas (e2e)', function () {
   async function sesionCompleta(): Promise<{ previa: string; completa: string }> {
     const correo = `separacion.${randomBytes(6).toString('hex')}@prueba.co`;
     await poolPropietario().query(
-      `INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, correo_verificado_en, actualizado_en)
-       VALUES ('Operador separación', $1, $2, now(), now())`,
+      `INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, correo_verificado_en, permisos, actualizado_en)
+       VALUES ('Operador separación', $1, $2, now(), ARRAY['plataforma.empresas.ver'], now())`,
       [correo, hashFrase],
     );
     const inicio = await request(app.getHttpServer())

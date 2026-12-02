@@ -218,8 +218,37 @@ describe('aprovisionamiento de operadores', function () {
       },
     );
 
+    it('reconoce permisos con una lista del catálogo de operador o ninguno', function () {
+      expect(
+        analizarArgumentos([
+          'permisos',
+          '--correo',
+          'ana@ejemplo.co',
+          '--permisos',
+          'plataforma.empresas.ver, plataforma.empresas.crear,plataforma.empresas.ver',
+        ]),
+      ).toEqual({
+        comando: 'permisos',
+        correo: 'ana@ejemplo.co',
+        permisos: ['plataforma.empresas.crear', 'plataforma.empresas.ver'],
+      });
+      expect(
+        analizarArgumentos(['permisos', '--correo', 'ana@ejemplo.co', '--permisos', 'ninguno']),
+      ).toEqual({ comando: 'permisos', correo: 'ana@ejemplo.co', permisos: [] });
+    });
+
     it.each([
       [['borrar', '--correo', 'a@b.co'], /Comando no reconocido/],
+      [['permisos', '--correo', 'a@b.co'], /Falta --permisos/],
+      [
+        ['permisos', '--correo', 'a@b.co', '--permisos', 'permisos.administrar'],
+        /Permisos no reconocidos/,
+      ],
+      [['permisos', '--correo', 'a@b.co', '--permisos', ''], /Permisos no reconocidos/],
+      [
+        ['crear', '--correo', 'a@b.co', '--nombre', 'A', '--permisos', 'ninguno'],
+        /Opción no reconocida/,
+      ],
       [['reactivar', '--correo', 'a@b.co'], /Comando no reconocido/],
       [[], /Comando no reconocido/],
       [['crear', '--correo', 'a@b.co'], /Falta --nombre/],

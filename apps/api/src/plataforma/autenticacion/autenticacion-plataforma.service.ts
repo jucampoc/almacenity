@@ -109,4 +109,11 @@ export class AutenticacionPlataformaService {
       return sesiones.cerrar(sesion.identificador);
     });
   }
+
+  permisos(sesion: SesionPlataformaActual): Promise<string[]> {
+    const repositorio = this.repositorio;
+    return disponible(function () {
+      return repositorio.permisos(sesion.operadorId, sesion.versionCredencial);
+    });
+  }
 }

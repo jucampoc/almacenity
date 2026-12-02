@@ -15,6 +15,7 @@ import {
   AntesDeMfa,
   CLAVE_RUTA_PLATAFORMA,
   ControladorPlataforma,
+  CuentaPropiaPlataforma,
   PREFIJO_RUTAS_PLATAFORMA,
 } from './../src/comun/decoradores/plataforma.decorator';
 import { NOMBRE_COOKIE_SEGURA } from './../src/plataforma/autenticacion/cookie-sesion';
@@ -35,6 +36,7 @@ const HOST_EMPRESA = hostDeEmpresa('principal');
 const MENSAJE_RECURSO_INEXISTENTE = 'El recurso solicitado no existe';
 
 @ControladorPlataforma()
+@CuentaPropiaPlataforma()
 @Controller('plataforma/prueba-mfa')
 class PruebaMfaController {
   @Get()

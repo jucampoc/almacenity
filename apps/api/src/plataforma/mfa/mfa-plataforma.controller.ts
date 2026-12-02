@@ -1,7 +1,11 @@
 import { LimitarFallosPlataforma } from '../limites/limitar-fallos-plataforma';
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { AntesDeMfa, ControladorPlataforma } from '../../comun/decoradores/plataforma.decorator';
+import {
+  AntesDeMfa,
+  ControladorPlataforma,
+  CuentaPropiaPlataforma,
+} from '../../comun/decoradores/plataforma.decorator';
 import { cookieDeSesion } from '../autenticacion/cookie-sesion';
 import { OrigenPlataformaService } from '../autenticacion/origen-plataforma.service';
 import type {
@@ -105,6 +109,7 @@ export class MfaPlataformaController {
     return { mfaCompletado: true };
   }
 
+  @CuentaPropiaPlataforma()
   @Post('codigos-recuperacion')
   @HttpCode(200)
   async regenerarCodigos(

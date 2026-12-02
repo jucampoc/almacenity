@@ -8,7 +8,10 @@ import request from 'supertest';
 import { hashearContrasena } from './../prisma/aprovisionamiento-operadores';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { ControladorPlataforma } from './../src/comun/decoradores/plataforma.decorator';
+import {
+  ControladorPlataforma,
+  CuentaPropiaPlataforma,
+} from './../src/comun/decoradores/plataforma.decorator';
 import { NOMBRE_COOKIE_SEGURA } from './../src/plataforma/autenticacion/cookie-sesion';
 import { ALMACEN_LIMITES_PLATAFORMA } from './../src/plataforma/limites/almacen-limites';
 import { AlmacenLimitesMemoria } from './../src/plataforma/limites/almacen-limites-memoria';
@@ -31,6 +34,7 @@ const INTERNAS = [
 ];
 
 @ControladorPlataforma()
+@CuentaPropiaPlataforma()
 @Controller('plataforma/prueba-passkeys')
 class PruebaPasskeysController {
   @Get()

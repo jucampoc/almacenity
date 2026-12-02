@@ -9,17 +9,21 @@ import {
 import { Reflector } from '@nestjs/core';
 import {
   CLAVE_ANTES_DE_MFA,
+  CLAVE_CUENTA_PROPIA_PLATAFORMA,
+  CLAVE_PERMISO_PLATAFORMA,
   CLAVE_RUTA_PLATAFORMA,
   CLAVE_SIN_SESION_PLATAFORMA,
   esRutaDePlataforma,
 } from '../../comun/decoradores/plataforma.decorator';
 import { MENSAJE_RECURSO_INEXISTENTE } from '../../comun/filtros/filtro-excepciones';
+import { esPermisoPlataforma } from '../permisos/catalogo-permisos-plataforma';
 import { AutenticacionPlataformaService } from './autenticacion-plataforma.service';
 import { leerCookie, nombreCookieSesion } from './cookie-sesion';
 import {
   CODIGO_MFA_PENDIENTE,
   MENSAJE_MFA_PENDIENTE,
   MENSAJE_ORIGEN_NO_PERMITIDO,
+  MENSAJE_PERMISO_PLATAFORMA,
   MENSAJE_SESION_PLATAFORMA_INVALIDA,
 } from './mensajes-plataforma';
 import { OrigenPlataformaService } from './origen-plataforma.service';
@@ -70,16 +74,30 @@ export class PlataformaGuard implements CanActivate {
       throw new UnauthorizedException(MENSAJE_SESION_PLATAFORMA_INVALIDA);
     }
     solicitud.sesionPlataforma = sesion;
-    if (
-      !sesion.mfaCompletado &&
-      !this.reflector.getAllAndOverride<boolean>(CLAVE_ANTES_DE_MFA, objetivos)
-    ) {
+    if (this.reflector.getAllAndOverride<boolean>(CLAVE_ANTES_DE_MFA, objetivos)) {
+      return true;
+    }
+    if (!sesion.mfaCompletado) {
       throw new ForbiddenException({
         statusCode: 403,
         message: MENSAJE_MFA_PENDIENTE,
         error: 'Forbidden',
         codigo: CODIGO_MFA_PENDIENTE,
       });
+    }
+    if (this.reflector.getAllAndOverride<boolean>(CLAVE_CUENTA_PROPIA_PLATAFORMA, objetivos)) {
+      return true;
+    }
+    const requerido = this.reflector.getAllAndOverride<string | undefined>(
+      CLAVE_PERMISO_PLATAFORMA,
+      objetivos,
+    );
+    if (!requerido || !esPermisoPlataforma(requerido)) {
+      throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
+    }
+    const permisos = await this.autenticacion.permisos(sesion);
+    if (!permisos.includes(requerido)) {
+      throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
     }
     return true;
   }

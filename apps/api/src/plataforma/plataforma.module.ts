@@ -5,6 +5,9 @@ import { AutenticacionPlataformaRepository } from './autenticacion/autenticacion
 import { AutenticacionPlataformaService } from './autenticacion/autenticacion-plataforma.service';
 import { OrigenPlataformaService } from './autenticacion/origen-plataforma.service';
 import { PlataformaGuard } from './autenticacion/plataforma.guard';
+import { EmpresasPlataformaController } from './empresas/empresas-plataforma.controller';
+import { EmpresasPlataformaRepository } from './empresas/empresas-plataforma.repository';
+import { EmpresasPlataformaService } from './empresas/empresas-plataforma.service';
 import { ConexionPlataformaModule } from './conexion/conexion-plataforma.module';
 import { InterceptorFallosPlataforma } from './limites/limitar-fallos-plataforma';
 import { PROVEEDOR_ALMACEN_LIMITES } from './limites/almacen-limites.provider';
@@ -27,12 +30,15 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     VerificacionCorreoController,
     MfaPlataformaController,
     PasskeysPlataformaController,
+    EmpresasPlataformaController,
   ],
   providers: [
     OrigenPlataformaService,
     AutenticacionPlataformaRepository,
     AutenticacionPlataformaService,
     ConsumoVerificacionCorreoService,
+    EmpresasPlataformaRepository,
+    EmpresasPlataformaService,
     InterceptorFallosPlataforma,
     LimitesPlataformaService,
     MfaPlataformaRepository,

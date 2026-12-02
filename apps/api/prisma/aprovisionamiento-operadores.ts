@@ -16,6 +16,10 @@ import {
   type EntradaTerminal,
   type SalidaTerminal,
 } from './entrada-sin-eco';
+import {
+  esPermisoPlataforma,
+  PERMISOS_PLATAFORMA,
+} from '../src/plataforma/permisos/catalogo-permisos-plataforma';
 
 export const VARIABLE_CONEXION_OPERADORES = 'DATABASE_URL_OPERADORES_ADMIN';
 export const VARIABLE_ORIGEN_PLATAFORMA = 'PLATAFORMA_ORIGEN';
@@ -87,13 +91,20 @@ export const CONTRASENAS_COMUNES: readonly string[] = [
   'welcomewelcome123',
 ];
 
-const COMANDOS = ['crear', 'restablecer', 'desactivar', 'reenviar-verificacion'] as const;
+const COMANDOS = [
+  'crear',
+  'restablecer',
+  'desactivar',
+  'reenviar-verificacion',
+  'permisos',
+] as const;
 export type Comando = (typeof COMANDOS)[number];
 
 export interface Solicitud {
   comando: Comando;
   correo: string;
   nombre?: string;
+  permisos?: string[];
 }
 
 export interface ConexionOperadores {
@@ -117,6 +128,7 @@ export const USO = [
   '  npm run operadores:aprovisionar -- restablecer --correo <correo>',
   '  npm run operadores:aprovisionar -- desactivar --correo <correo>',
   '  npm run operadores:aprovisionar -- reenviar-verificacion --correo <correo>',
+  '  npm run operadores:aprovisionar -- permisos --correo <correo> --permisos <permisos separados por comas | ninguno>',
   `Usa solo ${VARIABLE_CONEXION_OPERADORES}. La contraseña se pide sin eco en la terminal.`,
   `Crear y reenviar envían el enlace de verificación con el origen de ${VARIABLE_ORIGEN_PLATAFORMA}.`,
 ].join('\n');
@@ -126,6 +138,37 @@ export class ErrorAprovisionamiento extends Error {
     super(mensaje);
     this.name = 'ErrorAprovisionamiento';
   }
+}
+
+const OPCIONES_POR_COMANDO: Record<Comando, string[]> = {
+  crear: ['--correo', '--nombre'],
+  restablecer: ['--correo'],
+  desactivar: ['--correo'],
+  'reenviar-verificacion': ['--correo'],
+  permisos: ['--correo', '--permisos'],
+};
+
+export function analizarPermisos(valor: string): string[] {
+  const texto = valor.trim();
+  if (texto === 'ninguno') {
+    return [];
+  }
+  const permisos = [
+    ...new Set(
+      texto.split(',').map(function (parte) {
+        return parte.trim();
+      }),
+    ),
+  ];
+  const desconocidos = permisos.filter(function (permiso) {
+    return !esPermisoPlataforma(permiso);
+  });
+  if (texto === '' || desconocidos.length > 0) {
+    throw new ErrorAprovisionamiento(
+      `Permisos no reconocidos. Usa "ninguno" o una lista separada por comas de: ${PERMISOS_PLATAFORMA.join(', ')}.`,
+    );
+  }
+  return permisos.sort();
 }
 
 const OPCIONES_DE_CONTRASENA = /contrase|clave|password|passwd|secret/i;
@@ -144,7 +187,7 @@ export function analizarArgumentos(argumentos: string[]): Solicitud {
         'La contraseña nunca se pasa como argumento: el comando la pide sin eco en la terminal.',
       );
     }
-    const permitidas = comando === 'crear' ? ['--correo', '--nombre'] : ['--correo'];
+    const permitidas = OPCIONES_POR_COMANDO[comando as Comando];
     if (!permitidas.includes(nombre) || nombre in opciones) {
       throw new ErrorAprovisionamiento(`Opción no reconocida o repetida.\n${USO}`);
     }
@@ -166,6 +209,12 @@ export function analizarArgumentos(argumentos: string[]): Solicitud {
       throw new ErrorAprovisionamiento(`Falta --nombre.\n${USO}`);
     }
     solicitud.nombre = normalizarNombre(opciones['--nombre']);
+  }
+  if (comando === 'permisos') {
+    if (opciones['--permisos'] === undefined) {
+      throw new ErrorAprovisionamiento(`Falta --permisos.\n${USO}`);
+    }
+    solicitud.permisos = analizarPermisos(opciones['--permisos']);
   }
   return solicitud;
 }
@@ -422,6 +471,22 @@ export async function desactivarOperador(
   return { ...existente.rows[0], yaInactivo: true };
 }
 
+export async function asignarPermisos(
+  conexion: Pick<ConexionOperadores, 'query'>,
+  datos: { correo: string; permisos: string[] },
+): Promise<{ id: number }> {
+  const { rows } = await conexion.query<{ id: number }>(
+    `UPDATE operadores_plataforma SET permisos = $2::text[], actualizado_en = now()
+     WHERE correo = $1
+     RETURNING id`,
+    [datos.correo, datos.permisos],
+  );
+  if (rows.length === 0) {
+    throw new ErrorAprovisionamiento(OPERADOR_NO_ENCONTRADO);
+  }
+  return rows[0];
+}
+
 async function pedirContrasenaNueva(
   entrada: EntradaTerminal,
   salida: SalidaTerminal,
@@ -528,6 +593,16 @@ async function aplicar(
     });
     return {
       salida: `Contraseña del operador #${cambio.id} restablecida. Versión de credencial ${cambio.version}: sus sesiones anteriores quedan invalidadas.`,
+    };
+  }
+  if (solicitud.comando === 'permisos') {
+    const permisos = solicitud.permisos as string[];
+    const operador = await asignarPermisos(conexion, { correo: solicitud.correo, permisos });
+    return {
+      salida:
+        permisos.length === 0
+          ? `El operador #${operador.id} quedó sin permisos de plataforma.`
+          : `Permisos del operador #${operador.id}: ${permisos.join(', ')}.`,
     };
   }
   const cambio = await desactivarOperador(conexion, { correo: solicitud.correo });

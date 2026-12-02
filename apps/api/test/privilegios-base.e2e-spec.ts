@@ -60,12 +60,14 @@ const COLUMNAS_LECTURA_OPERADORES = [
   'correo_verificado_en',
   'activo',
   'version_credencial',
+  'permisos',
 ];
 const COLUMNAS_ALTA_OPERADORES = ['nombre', 'correo', 'contrasena_hash', 'actualizado_en'];
 const COLUMNAS_ACTUALIZABLES_OPERADORES = [
   'contrasena_hash',
   'activo',
   'version_credencial',
+  'permisos',
   'actualizado_en',
 ];
 
@@ -1077,6 +1079,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'creado_en',
           'id',
           'nombre',
+          'permisos',
           'version_credencial',
         ].map(function (columna) {
           return {
@@ -1586,7 +1589,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolOperadoresAdmin;
         }),
-      ).toHaveLength(20);
+      ).toHaveLength(22);
       expect(
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;

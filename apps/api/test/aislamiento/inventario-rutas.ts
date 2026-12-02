@@ -55,6 +55,10 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (15b-4e): consume el token de verificación del correo de un operador; no lee datos de empresas.',
   },
+  'GET /api/plataforma/empresas': {
+    exclusion:
+      'Ruta de plataforma (15c): lista empresas con id, nombre, identificador, activa y fecha de creación; no lee datos de negocio.',
+  },
   'GET /api/plataforma/mfa': {
     exclusion:
       'Ruta de plataforma (15b-7): consulta el estado del MFA del operador; no lee datos de empresas.',

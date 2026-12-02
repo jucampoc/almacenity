@@ -8,7 +8,10 @@ import request from 'supertest';
 import { hashearContrasena } from './../prisma/aprovisionamiento-operadores';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { ControladorPlataforma } from './../src/comun/decoradores/plataforma.decorator';
+import {
+  ControladorPlataforma,
+  CuentaPropiaPlataforma,
+} from './../src/comun/decoradores/plataforma.decorator';
 import { NOMBRE_COOKIE_SEGURA } from './../src/plataforma/autenticacion/cookie-sesion';
 import { CODIGO_MFA_PENDIENTE } from './../src/plataforma/autenticacion/mensajes-plataforma';
 import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
@@ -33,6 +36,7 @@ const INTERNAS = [
 ];
 
 @ControladorPlataforma()
+@CuentaPropiaPlataforma()
 @Controller('plataforma/prueba-administrativa')
 class PruebaAdministrativaController {
   @Get()

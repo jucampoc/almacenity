@@ -33,9 +33,9 @@ export const FUNCIONES_PLATAFORMA = [
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:
-    'SELECT (id, correo, correo_verificado_en, activo, version_credencial), ' +
+    'SELECT (id, correo, correo_verificado_en, activo, version_credencial, permisos), ' +
     'INSERT (nombre, correo, contrasena_hash, actualizado_en), ' +
-    'UPDATE (contrasena_hash, activo, version_credencial, actualizado_en)',
+    'UPDATE (contrasena_hash, activo, version_credencial, permisos, actualizado_en)',
   verificaciones_correo_operador: 'SELECT, INSERT, UPDATE (revocado_en)',
 };
 export const TABLAS_OPERADORES_ADMIN = Object.keys(PRIVILEGIOS_OPERADORES_ADMIN);

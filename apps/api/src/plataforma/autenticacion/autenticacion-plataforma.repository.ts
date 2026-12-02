@@ -57,4 +57,14 @@ export class AutenticacionPlataformaRepository {
     });
     return filas[0] ?? null;
   }
+
+  async permisos(id: number, versionCredencial: number): Promise<string[]> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<{ permisos: string[] }[]>`
+        SELECT "permisos"
+        FROM public."operadores_plataforma"
+        WHERE "id" = ${id}::integer AND "activo" AND "version_credencial" = ${versionCredencial}::integer`;
+    });
+    return filas[0]?.permisos ?? [];
+  }
 }

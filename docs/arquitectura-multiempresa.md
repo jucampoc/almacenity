@@ -1676,7 +1676,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 |---|---|---|
 | 15a | Rol de base `almacenity_plataforma` con mínimo privilegio y conexión separada. Implementada (rol y privilegios; conexión) | 14, D16 |
 | 15b | Operadores y autenticación de plataforma (tareas 15b-1 a 15b-10) | 15a, D22 a D42 |
-| 15c | Permisos de plataforma | 15b (con MFA, 15b-7) |
+| 15c | Permisos de plataforma. Implementada | 15b (con MFA, 15b-7) |
 | 15d | `subdominio` separado de `identificador` y marca de empresa interna | 15c, D8, D19, D21 |
 | 15e | Alta de empresas con función acotada, roles predeterminados e invitación del primer dueño | 15d, D16, D17 |
 | 15f | Subdominio obligatorio en las rutas privadas | 15d |
@@ -2393,6 +2393,16 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Operador sin el permiso → 403.
   - Una ruta de plataforma sin permiso declarado se rechaza.
   - Ningún permiso de operador aparece en los permisos efectivos de una empresa.
+
+- **Implementación (15c).**
+  - **Catálogo.** `apps/api/src/plataforma/permisos/catalogo-permisos-plataforma.ts`, separado de `CATALOGO_PERMISOS` de empresas y sin códigos en común: `plataforma.empresas.ver` (15c), `plataforma.empresas.crear` (15e), `plataforma.empresas.subdominio` (15d) y `plataforma.empresas.suspender` (15h). `permisos.administrar` no está en él y sigue siendo de la clase `desarrollador` hasta la fase 16.
+  - **Asignación (decisión de implementación, reversible).** Columna `operadores_plataforma.permisos` (`TEXT[]`, vacía por omisión) con un `CHECK` que solo admite códigos del catálogo (migración `20270101120000_permisos_operador`). La administra el script de aprovisionamiento con `permisos --correo <correo> --permisos <lista | ninguno>`, que reemplaza la lista completa; el rol de aprovisionamiento recibe `SELECT` y `UPDATE` solo sobre esa columna, dentro de D25. Cambiar permisos no sube la versión de credencial: se leen en cada petición y aplican de inmediato. No hay historial de cambios de permisos de operador.
+  - **Guard.** `PlataformaGuard`, después de validar la sesión y el MFA, deniega por defecto: pasa una ruta marcada `@CuentaPropiaPlataforma()` (opera solo sobre la cuenta del operador, como regenerar sus códigos) o una con `@PermisoPlataforma(codigo)` cuyo código esté en el catálogo y en los permisos vigentes del operador (activo y con la misma versión de credencial). Una ruta sin ninguna de las dos marcas, o con un código fuera del catálogo, responde 403. Las rutas previas al MFA (`@AntesDeMfa`) y sin sesión no cambian.
+  - **Primera ruta.** `GET /api/plataforma/empresas` con `plataforma.empresas.ver`: `id`, `nombre`, `identificador`, `activa` y `creadoEn` de todas las empresas, leídos con el `SELECT` que el rol de plataforma ya tenía; ningún dato de negocio ni configuración (`whatsapp`).
+  - **Pruebas.**
+    - Unitarias: `plataforma.guard.spec.ts` (cuenta propia sin consultar permisos; sin permiso declarado, fuera del catálogo, sin el permiso o sin permisos → 403; sin MFA no consulta permisos; con el permiso pasa; un error al leerlos no deja pasar) y `aprovisionamiento-operadores.spec.ts` (análisis de `permisos`).
+    - E2E `test/permisos-plataforma.e2e-spec.ts`: operador sin el permiso → 403 aun con MFA; con él, la lista solo trae los cinco campos y todas las empresas; sin MFA → `MFA_PENDIENTE`; ruta sin permiso declarado o con uno de empresa → 403; retirar el permiso aplica en la siguiente petición; catálogos disjuntos y ningún código de operador en `rol_permisos`; la base rechaza códigos ajenos aun con el rol propietario; el rol de plataforma no actualiza permisos y el de la API no los lee.
+    - `aprovisionamiento-operadores.e2e-spec.ts` (asignar, deduplicar, rechazar códigos ajenos sin cambios, operador inexistente, retirar; la versión de credencial no cambia), `separacion-plataforma`, `privilegios-base` y `migracion-operadores-plataforma` actualizadas con la columna nueva.
 
 **15d. Subdominio, identificador y marca interna.**
 - **Alcance.**
