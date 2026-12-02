@@ -503,6 +503,7 @@ describe('Migración de sesiones de operadores (e2e)', function () {
 
   it('la migración retira los privilegios por omisión al crear la tabla, sin esperar a db:roles', async function () {
     const concedidos = await conTransaccionRevertida(async function (cliente) {
+      await cliente.query('DROP TABLE desafios_webauthn_operador');
       await cliente.query('DROP TABLE sesiones_operador');
       await cliente.query('DROP TYPE motivo_cierre_sesion_operador');
       await cliente.query('DROP FUNCTION sesiones_operador_actualizado_en()');
