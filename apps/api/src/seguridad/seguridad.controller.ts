@@ -43,7 +43,11 @@ export class SeguridadController {
     @Body() solicitud: IniciarSesionDto,
     @EmpresaDelHost() empresa: EmpresaPublica,
   ): Promise<RespuestaInicioSesion> {
-    return this.servicio.iniciarSesion(solicitud, empresa.id);
+    return this.servicio.iniciarSesion(
+      solicitud,
+      empresa.id,
+      empresa.estadoOperativo === 'suspendida',
+    );
   }
 
   @Publico()

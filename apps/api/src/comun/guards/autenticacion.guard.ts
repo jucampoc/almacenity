@@ -13,6 +13,10 @@ import { CLAVE_RUTA_PLATAFORMA, esRutaDePlataforma } from '../decoradores/plataf
 import { MENSAJE_RECURSO_INEXISTENTE } from '../filtros/filtro-excepciones';
 import { CLAVE_PUBLICO } from '../decoradores/publico.decorator';
 import { MENSAJE_SESION_INVALIDA } from '../mensajes';
+import {
+  excepcionEmpresaSuspendida,
+  permitidoConEmpresaSuspendida,
+} from '../suspension/empresa-suspendida';
 import type { SolicitudAutenticada } from '../tipos/solicitud-autenticada';
 
 @Injectable()
@@ -52,6 +56,12 @@ export class AutenticacionGuard implements CanActivate {
       (sinSubdominio && (await this.empresas.exigeSubdominioPrivado()))
     ) {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
+    }
+    if (
+      vigente.empresaSuspendida &&
+      !permitidoConEmpresaSuspendida(vigente.clase, solicitud.method)
+    ) {
+      throw excepcionEmpresaSuspendida();
     }
     fijarSesionEnContexto(vigente.sub, vigente.empresaId);
     solicitud.usuario = vigente;

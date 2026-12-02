@@ -17,6 +17,7 @@ import { SeguridadService } from '../../seguridad/seguridad.service';
 import { tienePermiso } from '../permisos/permisos';
 import type { UsuarioAutenticado } from '../tipos/solicitud-autenticada';
 import { EventosPedidos, type CambioPedidos } from './eventos-pedidos';
+import { permitidoConEmpresaSuspendida } from '../suspension/empresa-suspendida';
 
 export const INTERVALO_LATIDO_MS = 25_000;
 
@@ -59,6 +60,7 @@ export class TiempoRealService {
         !actual ||
         actual.sub !== usuario.sub ||
         actual.empresaId !== usuario.empresaId ||
+        (actual.empresaSuspendida && !permitidoConEmpresaSuspendida(actual.clase, 'GET')) ||
         !puedeVerPedidos(actual.permisos)
       ) {
         return false;

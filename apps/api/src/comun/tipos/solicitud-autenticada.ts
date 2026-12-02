@@ -5,6 +5,7 @@ export interface UsuarioAutenticado extends CargaToken {
   clase: ClaseUsuario;
   rolAsignado: RolAsignado | null;
   permisos: Permiso[];
+  empresaSuspendida?: boolean;
 }
 
 export interface SolicitudAutenticada extends Request {

@@ -26,6 +26,10 @@ import {
 import { MENSAJE_TELEFONO_CON_CUENTA } from '@almacenity/tipos';
 import { ClaseUsuario, type Usuario } from '../generated/prisma/client';
 import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
+import {
+  excepcionEmpresaSuspendida,
+  puedeEntrarConEmpresaSuspendida,
+} from '../comun/suspension/empresa-suspendida';
 import { violaLlaveForanea } from '../comun/prisma/llave-foranea';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
@@ -218,6 +222,7 @@ export class SeguridadService {
   async iniciarSesion(
     solicitud: SolicitudInicioSesion,
     empresaId: number,
+    empresaSuspendida = false,
   ): Promise<RespuestaInicioSesion> {
     const usuario = await this.repositorio.buscarUsuarioPorTelefonoEnEmpresaPublica(
       empresaId,
@@ -229,6 +234,9 @@ export class SeguridadService {
     );
     if (!usuario || !usuario.activo || !contrasenaValida) {
       throw new UnauthorizedException(MENSAJE_CREDENCIALES_INVALIDAS);
+    }
+    if (empresaSuspendida && !puedeEntrarConEmpresaSuspendida(usuario.clase)) {
+      throw excepcionEmpresaSuspendida();
     }
     return this.emitirSesion(usuario);
   }
@@ -313,6 +321,7 @@ export class SeguridadService {
               ? { id: usuario.rolId, nombre: usuario.rolNombre, clase: usuario.clase }
               : null,
           permisos: calcularPermisosDeRol(usuario.clase, usuario.permisos),
+          empresaSuspendida: usuario.empresaSuspendida,
         }
       : null;
   }

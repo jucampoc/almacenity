@@ -1,4 +1,5 @@
-import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { CODIGO_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
 import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
 import type { SeguridadRepository } from '../../seguridad/seguridad.repository';
@@ -195,6 +196,65 @@ describe('AutenticacionGuard', function () {
       await expect(guard.canActivate(conToken())).resolves.toBe(true);
     });
     expect(empresasSimuladas.exigeSubdominioPrivado).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['dueno', 'GET'],
+    ['dueno', 'HEAD'],
+  ] as const)(
+    'con la empresa suspendida, %s pasa en %s y fija el contexto (15i)',
+    async function (clase, metodo) {
+      seguridadSimulada.validarSesion.mockResolvedValue({
+        ...vigente,
+        clase,
+        empresaSuspendida: true,
+      });
+
+      await ejecutarConContexto(async function () {
+        await expect(guard.canActivate(conToken({ method: metodo }))).resolves.toBe(true);
+        expect(contextoDePeticion()).toEqual({ usuarioId: 7, empresaId: 3 });
+      });
+    },
+  );
+
+  it.each([
+    ['dueno', 'POST'],
+    ['dueno', 'PATCH'],
+    ['dueno', 'DELETE'],
+    ['empleado', 'GET'],
+    ['empleado', 'POST'],
+    ['cliente', 'GET'],
+    ['desarrollador', 'GET'],
+  ] as const)(
+    'con la empresa suspendida, %s en %s recibe 403 EMPRESA_SUSPENDIDA sin fijar el contexto (15i)',
+    async function (clase, metodo) {
+      seguridadSimulada.validarSesion.mockResolvedValue({
+        ...vigente,
+        clase,
+        empresaSuspendida: true,
+      });
+      const solicitud: Partial<SolicitudAutenticada> = { method: metodo };
+
+      await ejecutarConContexto(async function () {
+        const error = await guard.canActivate(conToken(solicitud)).catch(function (e: unknown) {
+          return e;
+        });
+        expect(error).toBeInstanceOf(ForbiddenException);
+        expect((error as ForbiddenException).getResponse()).toEqual(
+          expect.objectContaining({ codigo: CODIGO_EMPRESA_SUSPENDIDA }),
+        );
+        expect(contextoDePeticion()).toEqual({});
+      });
+      expect(solicitud.usuario).toBeUndefined();
+    },
+  );
+
+  it('con la empresa activa, un empleado escribe normalmente', async function () {
+    seguridadSimulada.validarSesion.mockResolvedValue({ ...vigente, empresaSuspendida: false });
+
+    await ejecutarConContexto(async function () {
+      await expect(guard.canActivate(conToken({ method: 'POST' }))).resolves.toBe(true);
+    });
   });
 
   it('falla si la petición no tiene contexto, en vez de seguir sin empresa', async function () {

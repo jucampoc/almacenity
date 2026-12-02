@@ -11,9 +11,9 @@ import {
 
 const DOMINIO = 'almacenity.co';
 const EMPRESAS: Record<string, EmpresaPublica> = {
-  bodega: { id: 1, activa: true, whatsapp: null },
-  tienda: { id: 2, activa: true, whatsapp: '3001112233' },
-  cerrada: { id: 3, activa: false, whatsapp: null },
+  bodega: { id: 1, activa: true, estadoOperativo: 'activa', whatsapp: null },
+  tienda: { id: 2, activa: true, estadoOperativo: 'activa', whatsapp: '3001112233' },
+  cerrada: { id: 3, activa: false, estadoOperativo: 'activa', whatsapp: null },
 };
 
 describe('subdominioDelHost', function () {

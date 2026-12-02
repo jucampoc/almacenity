@@ -45,6 +45,7 @@ export interface UsuarioVigente {
   rolId: number | null;
   rolNombre: string | null;
   permisos: string[];
+  empresaSuspendida: boolean;
 }
 
 export interface DatosNuevoCliente {
@@ -103,12 +104,14 @@ export class SeguridadRepository {
         u.empresa_id AS "empresaId",
         r.id AS "rolId",
         r.nombre AS "rolNombre",
-        COALESCE(array_agg(rp.permiso) FILTER (WHERE rp.id IS NOT NULL), '{}') AS permisos
+        COALESCE(array_agg(rp.permiso) FILTER (WHERE rp.id IS NOT NULL), '{}') AS permisos,
+        e.estado_operativo = 'suspendida' AS "empresaSuspendida"
       FROM usuarios u
+      JOIN empresas e ON e.id = u.empresa_id
       LEFT JOIN roles r ON r.id = u.rol_id AND r.empresa_id = u.empresa_id
       LEFT JOIN rol_permisos rp ON rp.rol_id = r.id AND rp.empresa_id = r.empresa_id
       WHERE u.id = ${id} AND u.empresa_id = ${empresaId} AND u.activo
-      GROUP BY u.id, r.id`;
+      GROUP BY u.id, r.id, e.id`;
     });
     return filas[0] ?? null;
   }

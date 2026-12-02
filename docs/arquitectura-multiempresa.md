@@ -2560,6 +2560,17 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - A no se ve afectada.
   - La reactivación restablece el acceso en la siguiente solicitud.
   - Unitarias del guard.
+- **Implementación (15i).**
+  - **Lectura del estado.** `buscarUsuarioVigente` une `empresas` y devuelve `empresaSuspendida`; `UsuarioAutenticado.empresaSuspendida` lo lleva en cada solicitud. `EmpresaPublica` agrega `estadoOperativo` para el inicio de sesión. No hay caché: el estado se lee de la base en cada solicitud.
+  - **Regla** (`comun/suspension/empresa-suspendida.ts`): con la empresa suspendida, solo la clase `dueno` entra, y solo con `GET` o `HEAD`. Toda otra combinación responde `403 { statusCode, message, error, codigo: 'EMPRESA_SUSPENDIDA' }` (`CODIGO_EMPRESA_SUSPENDIDA` y `MENSAJE_EMPRESA_SUSPENDIDA` en `@almacenity/tipos`).
+  - **Guard.** `AutenticacionGuard` aplica la regla después de validar la sesión y el subdominio, y antes de fijar el contexto de la petición; las rutas públicas y las de plataforma no pasan por esta comprobación (las públicas son de 15j).
+  - **Inicio de sesión.** `iniciarSesion` verifica primero las credenciales con el mismo error genérico de siempre; solo con credenciales correctas de una clase distinta de `dueno` en una empresa suspendida responde `403 EMPRESA_SUSPENDIDA` sin emitir token.
+  - **Tiempo real.** `sigueVigente` aplica la misma regla: la conexión de un empleado o cliente se rechaza con 403 al abrirla y la que ya estaba abierta se cierra en la siguiente revisión de vigencia; la del dueño sigue abierta.
+  - **Decisiones de implementación** (reversibles):
+    - la clase `desarrollador` de la empresa también queda bloqueada con la empresa suspendida: D18 solo autoriza al dueño y la regla es de denegación por defecto;
+    - las lecturas del dueño son los métodos `GET` y `HEAD`; cualquier otro método se trata como escritura, aunque la ruta no modifique datos;
+    - las URL firmadas de fotos privadas emitidas antes de la suspensión siguen sirviendo hasta que vencen; `/api/archivos` es un middleware estático y no consulta el estado.
+  - **Pruebas.** E2E `test/suspension-empresa.e2e-spec.ts` (8): recorrido de todas las rutas privadas registradas fuera de plataforma con B suspendida (el dueño nunca recibe `EMPRESA_SUSPENDIDA` en lecturas y cada escritura responde `403` con el código; encargada, empacador, distribuidor y cliente reciben `403` con el código en toda ruta); el tiempo real del dueño abre y el de un empleado se rechaza; credenciales incorrectas con el mismo cuerpo `401` con B activa y suspendida; credenciales correctas de empleados y cliente → `403` sin token, el dueño entra y su escritura del perfil no cambia la base; A no se ve afectada; la reactivación restablece el acceso en la siguiente solicitud. Unitarias del guard (dueño en `GET`/`HEAD`; dueño en escrituras, empleado, cliente y desarrollador → `403` sin fijar el contexto) y del inicio de sesión.
 
 **15j. Rutas públicas de una empresa suspendida.**
 - **Alcance.**

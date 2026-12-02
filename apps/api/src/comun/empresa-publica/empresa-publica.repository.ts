@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 export interface EmpresaPublica {
   id: number;
   activa: boolean;
+  estadoOperativo: string;
   whatsapp: string | null;
 }
 
@@ -15,7 +16,7 @@ export class EmpresaPublicaRepository {
     return this.prisma.fueraDeEmpresa('resolucion-de-empresa', function (cliente) {
       return cliente.empresa.findUnique({
         where: { subdominio },
-        select: { id: true, activa: true, whatsapp: true },
+        select: { id: true, activa: true, estadoOperativo: true, whatsapp: true },
       });
     });
   }

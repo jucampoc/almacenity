@@ -1,9 +1,13 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hashSync } from 'bcryptjs';
-import { PERMISOS, PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
+import {
+  CODIGO_EMPRESA_SUSPENDIDA,
+  PERMISOS,
+  PERMISOS_ROL_PREDETERMINADO,
+} from '@almacenity/tipos';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { SeguridadController } from './seguridad.controller';
@@ -137,6 +141,54 @@ describe('SeguridadService.iniciarSesion', function () {
       servicio.iniciarSesion({ telefono: '3000000001', contrasena: 'otra-clave' }, 1),
     ).rejects.toThrow(new UnauthorizedException('Credenciales inválidas'));
     expect(jwtSimulado.signAsync).not.toHaveBeenCalled();
+  });
+
+  it.each(['empleado', 'cliente', 'desarrollador'] as const)(
+    'con la empresa suspendida y credenciales correctas, %s recibe 403 EMPRESA_SUSPENDIDA sin token (15i)',
+    async function (clase) {
+      repositorioSimulado.buscarUsuarioPorTelefonoEnEmpresaPublica.mockResolvedValue({
+        ...crearUsuario(true),
+        clase,
+      });
+
+      const error = await servicio
+        .iniciarSesion({ telefono: '3000000001', contrasena: CONTRASENA }, 1, true)
+        .catch(function (e: unknown) {
+          return e;
+        });
+
+      expect(error).toBeInstanceOf(ForbiddenException);
+      expect((error as ForbiddenException).getResponse()).toEqual(
+        expect.objectContaining({ codigo: CODIGO_EMPRESA_SUSPENDIDA }),
+      );
+      expect(jwtSimulado.signAsync).not.toHaveBeenCalled();
+    },
+  );
+
+  it('con la empresa suspendida, una contraseña incorrecta recibe el mismo 401 genérico', async function () {
+    repositorioSimulado.buscarUsuarioPorTelefonoEnEmpresaPublica.mockResolvedValue(
+      crearUsuario(true),
+    );
+
+    await expect(
+      servicio.iniciarSesion({ telefono: '3000000001', contrasena: 'otra-clave' }, 1, true),
+    ).rejects.toThrow(new UnauthorizedException('Credenciales inválidas'));
+    expect(jwtSimulado.signAsync).not.toHaveBeenCalled();
+  });
+
+  it('con la empresa suspendida, el dueño recibe su token', async function () {
+    repositorioSimulado.buscarUsuarioPorTelefonoEnEmpresaPublica.mockResolvedValue({
+      ...crearUsuario(true),
+      clase: 'dueno',
+    });
+
+    const respuesta = await servicio.iniciarSesion(
+      { telefono: '3000000001', contrasena: CONTRASENA },
+      1,
+      true,
+    );
+
+    expect(respuesta.tokenAcceso).toBe('cabecera.carga.firma');
   });
 
   describe('obtenerUsuarioVigente', function () {
