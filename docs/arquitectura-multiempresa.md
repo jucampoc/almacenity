@@ -1698,13 +1698,13 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1 y 15b-2 están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D28 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2 y 15b-3 están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D28 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
 | 15b-1 | Tabla `operadores_plataforma` y sus privilegios. Implementada | 15a, D22 |
 | 15b-2 | Rol y credencial de aprovisionamiento. Implementada | 15b-1, D25 |
-| 15b-3 | Script de aprovisionamiento y política de contraseñas | 15b-2, D27 |
+| 15b-3 | Script de aprovisionamiento y política de contraseñas. Implementada | 15b-2, D27 |
 | 15b-4 | Verificación del correo del operador | 15b-3, D22 |
 | 15b-5 | Sesiones por dispositivo en el servidor | 15b-1, D24 |
 | 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo | 15b-4, 15b-5, D26 |
@@ -1818,6 +1818,37 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Se rechazan las contraseñas cortas, comunes o comprometidas, y se acepta una frase larga.
   - Restablecer y desactivar suben la versión de credencial.
   - La salida no contiene secretos.
+- **Implementación (15b-3).**
+  - **Comando.** `npm run operadores:aprovisionar -- <comando>`, que ejecuta `apps/api/prisma/aprovisionar-operadores.ts` con ts-node, fuera de la API y sin módulos de Nest:
+    - `crear --correo <correo> --nombre <nombre>`: crea el operador activo, con versión de credencial 1 y `correo_verificado_en` vacío. La verificación es de 15b-4.
+    - `restablecer --correo <correo>`: guarda el hash nuevo y sube `version_credencial`.
+    - `desactivar --correo <correo>`: marca `activo = false` y sube `version_credencial`. Si ya estaba inactivo, no cambia nada.
+    - No hay comandos para borrar ni reactivar operadores. El rol no tiene `DELETE`.
+  - **Conexión.** Usa solo `DATABASE_URL_OPERADORES_ADMIN`; sin ella falla sin conectarse y nunca recurre a `DATABASE_URL`, `DATABASE_URL_MIGRACIONES` ni `DATABASE_URL_PLATAFORMA`.
+  - **Entrada.**
+    - Exige que la entrada y la salida sean una terminal. Si no lo son, falla antes de pedir nada o conectarse, también al desactivar.
+    - La contraseña se pide dos veces, en modo crudo y sin eco (ni asteriscos). Ctrl+C o Ctrl+D cancelan.
+    - Una opción que parezca de contraseña (`--contrasena`, `--clave`, `--password`…) se rechaza, y los mensajes nunca repiten el valor de un argumento.
+  - **Datos.**
+    - El correo se normaliza con NFC, sin espacios en los extremos y en minúsculas, y se valida como en el `CHECK` de la tabla: de 3 a 254 caracteres, una sola `@` y sin espacios.
+    - El nombre se recorta y mide de 1 a 80 caracteres.
+    - Un correo duplicado responde «Ya existe un operador con ese correo. No se cambió nada.» gracias al índice único.
+  - **Política de contraseñas (D27).**
+    - La contraseña se normaliza con NFKC antes de validarla y de calcular el hash; el inicio de sesión de 15b-6 debe normalizarla igual.
+    - Mide de 15 a 128 caracteres (no bytes), sin reglas de composición.
+    - Se rechaza si, en minúsculas y sin espacios, coincide con la lista local `CONTRASENAS_COMUNES` o repite un solo carácter.
+  - **Hash.** Argon2id nativo de Node (`crypto.argon2`, sin dependencias nuevas) con memoria de 19 MiB (`m=19456`), `t=2`, `p=1`, sal aleatoria de 16 bytes y 32 bytes de salida. Se guarda en formato PHC: `$argon2id$v=19$m=19456,t=2,p=1$<sal>$<hash>`.
+  - **Salida.** Muestra solo el id, el correo y la versión de credencial. Nunca imprime la contraseña, el hash, la URL ni el usuario de la conexión; los errores de PostgreSQL se informan solo con su código.
+  - **Pendiente.** La lista local cubre contraseñas comunes, pero no consulta una base completa de contraseñas filtradas (por ejemplo, el corpus de Have I Been Pwned por k-anonimato o descargado sin conexión). Integrarla exige decidir la fuente y si se permite el servicio externo.
+  - **Pruebas.**
+    - Unitarias en `apps/api/prisma/`:
+      - `entrada-sin-eco.spec.ts`: lectura sin eco, retroceso, cancelación, restauración de la terminal y rechazo sin terminal;
+      - `aprovisionamiento-operadores.spec.ts`: normalización, política, formato PHC y verificación del hash con NFKC, argumentos, rechazo no interactivo, conexión solo con su variable y errores sin secretos.
+    - `test/aprovisionamiento-operadores.e2e-spec.ts`, con el rol `almacenity_operadores_admin_e2e`:
+      - crear, restablecer y desactivar suben la versión de credencial (1, 2, 3) y dejan el correo sin verificar;
+      - el duplicado por correo normalizado falla sin cambiar la fila;
+      - un correo inexistente no crea ni cambia filas, y una contraseña débil no llega a la base;
+      - la salida no contiene contraseñas, hashes ni credenciales.
 
 **15b-4. Verificación del correo.**
 - **Alcance.**
