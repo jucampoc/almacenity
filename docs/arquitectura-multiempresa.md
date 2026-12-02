@@ -1735,7 +1735,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a y 15b-5b están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b y 15b-5c están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1751,7 +1751,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-5 | Sesiones por dispositivo en el servidor (tareas 15b-5a a 15b-5d) | 15b-1, D24, D33 a D42 |
 | 15b-5a | Tabla de sesiones y sus privilegios. Implementada | 15b-1, D24, D34, D38 |
 | 15b-5b | Funciones de sesión: crear, validar, cerrar y revocar. Implementada | 15b-5a, D24, D33, D36, D37, D40, D41 |
-| 15b-5c | Servicio de sesiones sin ruta | 15b-5b, 15a, D34 |
+| 15b-5c | Servicio de sesiones sin ruta. Implementada | 15b-5b, 15a, D34 |
 | 15b-5d | Purga automática de sesiones cerradas o vencidas | 15b-5a, 15a, D33, D39 |
 | 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo | 15b-4d, 15b-5c, D26, D32, D35 |
 | 15b-7 | MFA obligatorio con TOTP y códigos de recuperación | 15b-6, D23, D42 |
@@ -2165,6 +2165,11 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Ciclo completo con el rol de plataforma real: crear, validar, cerrar, revocar, dos dispositivos y cambio de versión de credencial.
   - Mismo resultado genérico en todos los fallos.
   - Ni las respuestas, ni los logs, ni la consola contienen el identificador o su hash.
+- **Implementación (15b-5c).** `SesionesPlataformaService` en `apps/api/src/plataforma/sesiones/`, sin módulo ni ruta.
+  - `generarIdentificadorSesion`, `esFormatoDeIdentificadorSesion` y `hashDeIdentificadorSesion` reutilizan las funciones de 15b-4b, que ya producen 32 bytes aleatorios en base64url y su SHA-256 (D34).
+  - `crear(operadorId)` devuelve `{ identificador }` una sola vez, o `null`. `validar(identificador)` devuelve `{ operadorId, versionCredencial, mfaCompletado, venceEn }` o `null`. `cerrar` devuelve un booleano y `revocarTodas` cuántas sesiones cerró. Un identificador con formato inválido no consulta la base.
+  - Un fallo de la base lanza `ErrorSesionesNoDisponibles`, con mensaje fijo y sin causa. No registra nada.
+  - **Pruebas.** Unitarias (`sesiones-plataforma.service.spec.ts`): formato, unicidad y hash del identificador; solo el hash llega a la consulta; formatos inválidos sin consulta; resultados de cada función; errores fijos sin secretos; nada en Logger ni en la consola. E2E (`test/sesiones-plataforma.e2e-spec.ts`): ciclo completo con el rol de plataforma real, la base guarda solo los hashes, un cambio de versión invalida la sesión y nada se registra.
 
 **15b-5d. Purga automática.**
 - **Alcance.**
