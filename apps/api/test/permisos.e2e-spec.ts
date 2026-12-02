@@ -37,6 +37,8 @@ const TELEFONO_DUENO = `${PREFIJO_TELEFONO}002`;
 const TELEFONO_EMPACADOR = `${PREFIJO_TELEFONO}003`;
 const TELEFONO_ENCARGADA = `${PREFIJO_TELEFONO}004`;
 const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
+const MENSAJE_SOLO_ADMINISTRACION =
+  'Solo el dueño de la empresa puede administrar roles y usuarios';
 
 type Metodo = 'get' | 'post' | 'put' | 'patch';
 
@@ -278,7 +280,6 @@ describe('Permisos (e2e)', function () {
       { metodo: 'post', ruta: '/api/inventario/movimientos/ajustes' },
       { metodo: 'post', ruta: '/api/ventas/pedidos/por-cliente' },
       { metodo: 'post', ruta: '/api/ventas/clientes' },
-      { metodo: 'post', ruta: '/api/seguridad/usuarios' },
     ] as Ruta[])(
       'pasa la autorización de $metodo $ruta (400 por el cuerpo vacío)',
       async function ({ metodo, ruta }: Ruta) {
@@ -357,19 +358,15 @@ describe('Permisos (e2e)', function () {
       ).toEqual({ clase: antes.clase, rolId: antes.rolId });
     });
 
-    it('el desarrollador crea usuarios de la empresa, nunca desarrolladores, y edita a otro desarrollador', async function () {
-      const creado = await llamar('post', '/api/seguridad/usuarios', tokenDesarrollador, {
+    it('el desarrollador no crea usuarios de la empresa (D15), pero edita a otro desarrollador', async function () {
+      const rechazado = await llamar('post', '/api/seguridad/usuarios', tokenDesarrollador, {
         nombre: 'Creado por el desarrollador',
         telefono: `${PREFIJO_TELEFONO}012`,
         contrasena: CONTRASENA_PRUEBA,
         rolId: (await asignacionDeRol('empacador')).rolId,
-      }).expect(201);
-      expect(creado.body).toMatchObject({ clase: 'empleado' });
-      expect(
-        await prisma.usuario.count({
-          where: { telefono: `${PREFIJO_TELEFONO}012`, clase: 'desarrollador' },
-        }),
-      ).toBe(0);
+      }).expect(403);
+      expect((rechazado.body as { message: string }).message).toBe(MENSAJE_SOLO_ADMINISTRACION);
+      expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}012` } })).toBe(0);
       const id = await crearUsuarioPrueba(
         `${PREFIJO_TELEFONO}011`,
         'desarrollador',

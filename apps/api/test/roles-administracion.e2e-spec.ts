@@ -16,6 +16,8 @@ const PREFIJO_ROL = 'Admin roles e2e';
 const CONTRASENA_PRUEBA = 'clave-roles-e2e';
 const MENSAJE_ROL_DE_DESARROLLADOR =
   'El rol de un desarrollador no se asigna ni se cambia desde una empresa';
+const MENSAJE_SOLO_ADMINISTRACION =
+  'Solo el dueño de la empresa puede administrar roles y usuarios';
 
 type Metodo = 'get' | 'post' | 'patch' | 'delete';
 
@@ -333,46 +335,50 @@ describe('Administración de roles por empresa (e2e)', function () {
     });
   });
 
-  describe('el dueño y el desarrollador administran roles y usuarios', function () {
-    it('el desarrollador crea, edita y elimina un rol, y el historial queda con su id como autor', async function () {
-      const creado = await como(tokenDesarrollador, 'post', '/seguridad/roles')
-        .send({ nombre: `${PREFIJO_ROL} del desarrollador`, permisos: ['productos.ver'] })
-        .expect(201);
-      const rol = creado.body as RolEmpresa;
-      const editado = await como(tokenDesarrollador, 'patch', `/seguridad/roles/${rol.id}`)
-        .send({
-          nombre: `${PREFIJO_ROL} del dev editado`,
-          permisos: ['alertas.ver'],
-          versionEsperada: rol.version,
-        })
-        .expect(200);
-      expect(editado.body).toMatchObject({ permisos: ['alertas.ver'] });
-      await como(tokenDesarrollador, 'delete', `/seguridad/roles/${rol.id}`).expect(204);
+  describe('solo el dueño administra roles y usuarios (D15)', function () {
+    it('el desarrollador no crea, edita ni elimina roles, y no queda historial a su nombre', async function () {
+      const rol = await crearRol('intocable por dev', ['productos.ver']);
 
-      const historial = await prisma.rolHistorial.findMany({
-        where: { rolId: rol.id },
-        orderBy: { id: 'asc' },
-        select: { accion: true, permiso: true, realizadoPorId: true, porPlataforma: true },
-      });
-      expect(
-        historial.map(function (entrada) {
-          return entrada.accion;
-        }),
-      ).toEqual([
-        'creado',
-        'permiso_agregado',
-        'renombrado',
-        'permiso_quitado',
-        'permiso_agregado',
-        'eliminado',
-      ]);
-      for (const entrada of historial) {
-        expect(entrada).toMatchObject({ realizadoPorId: idDesarrollador, porPlataforma: false });
+      for (const peticion of [
+        function () {
+          return como(tokenDesarrollador, 'post', '/seguridad/roles').send({
+            nombre: `${PREFIJO_ROL} del desarrollador`,
+            permisos: ['productos.ver'],
+          });
+        },
+        function () {
+          return como(tokenDesarrollador, 'patch', `/seguridad/roles/${rol.id}`).send({
+            nombre: `${PREFIJO_ROL} del dev editado`,
+            permisos: ['alertas.ver'],
+            versionEsperada: rol.version,
+          });
+        },
+        function () {
+          return como(tokenDesarrollador, 'delete', `/seguridad/roles/${rol.id}`);
+        },
+      ]) {
+        const respuesta = await peticion().expect(403);
+        expect(mensaje(respuesta)).toBe(MENSAJE_SOLO_ADMINISTRACION);
       }
+
+      expect(
+        await prisma.rolEmpresa.count({ where: { nombre: `${PREFIJO_ROL} del desarrollador` } }),
+      ).toBe(0);
+      expect(
+        await prisma.rolEmpresa.findUniqueOrThrow({
+          where: { id: rol.id },
+          select: { nombre: true },
+        }),
+      ).toEqual({ nombre: rol.nombre });
+      expect(
+        await prisma.rolHistorial.count({
+          where: { realizadoPorId: idDesarrollador, nombreRol: { startsWith: PREFIJO_ROL } },
+        }),
+      ).toBe(0);
     });
 
-    it('el desarrollador crea un usuario y le asigna roles de dueño y de empleado', async function () {
-      const rol = await crearRol('asignable por dev', ['productos.ver']);
+    it('el desarrollador no crea usuarios ni les asigna rol', async function () {
+      const rol = await crearRol('solo del dueño', ['productos.ver']);
       const dueno = rolPorNombre('Dueño');
       const creado = await como(tokenDesarrollador, 'post', '/seguridad/usuarios')
         .send({
@@ -381,15 +387,34 @@ describe('Administración de roles por empresa (e2e)', function () {
           contrasena: CONTRASENA_PRUEBA,
           rolId: rol.id,
         })
-        .expect(201);
-      const usuario = creado.body as UsuarioResumen;
+        .expect(403);
+      expect(mensaje(creado)).toBe(MENSAJE_SOLO_ADMINISTRACION);
+      expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}800` } })).toBe(0);
+
+      const usuario = await crearUsuarioConRol(rol.id);
+      const ascendido = await como(tokenDesarrollador, 'patch', `/seguridad/usuarios/${usuario.id}`)
+        .send({ rolId: dueno.id })
+        .expect(403);
+      expect(mensaje(ascendido)).toBe(MENSAJE_SOLO_ADMINISTRACION);
+      expect(
+        await prisma.usuario.findUniqueOrThrow({
+          where: { id: usuario.id },
+          select: { clase: true, rolId: true },
+        }),
+      ).toEqual({ clase: 'empleado', rolId: rol.id });
+    });
+
+    it('el dueño crea un usuario y le asigna roles de dueño y de empleado', async function () {
+      const rol = await crearRol('asignable por dueño', ['productos.ver']);
+      const dueno = rolPorNombre('Dueño');
+      const usuario = await crearUsuarioConRol(rol.id);
       expect(usuario).toMatchObject({ clase: 'empleado', rolAsignado: { id: rol.id } });
 
-      const ascendido = await como(tokenDesarrollador, 'patch', `/seguridad/usuarios/${usuario.id}`)
+      const ascendido = await como(tokenDueno, 'patch', `/seguridad/usuarios/${usuario.id}`)
         .send({ rolId: dueno.id })
         .expect(200);
       expect(ascendido.body).toMatchObject({ clase: 'dueno', rolAsignado: { id: dueno.id } });
-      await como(tokenDesarrollador, 'patch', `/seguridad/usuarios/${usuario.id}`)
+      await como(tokenDueno, 'patch', `/seguridad/usuarios/${usuario.id}`)
         .send({ rolId: rol.id })
         .expect(200);
     });
@@ -439,16 +464,16 @@ describe('Administración de roles por empresa (e2e)', function () {
       });
       const destinos = [rolPorNombre('Encargada').id, rolPorNombre('Dueño').id, 999999];
 
-      for (const [token, id] of [
-        [tokenDueno, otro.id],
-        [tokenDesarrollador, otro.id],
-        [tokenDesarrollador, idDesarrollador],
+      for (const [token, id, esperado] of [
+        [tokenDueno, otro.id, MENSAJE_ROL_DE_DESARROLLADOR],
+        [tokenDesarrollador, otro.id, MENSAJE_SOLO_ADMINISTRACION],
+        [tokenDesarrollador, idDesarrollador, MENSAJE_SOLO_ADMINISTRACION],
       ] as const) {
         for (const rolId of destinos) {
           const respuesta = await como(token, 'patch', `/seguridad/usuarios/${id}`)
             .send({ rolId })
             .expect(403);
-          expect(mensaje(respuesta)).toBe(MENSAJE_ROL_DE_DESARROLLADOR);
+          expect(mensaje(respuesta)).toBe(esperado);
         }
       }
       for (const id of [otro.id, idDesarrollador]) {
@@ -461,7 +486,7 @@ describe('Administración de roles por empresa (e2e)', function () {
       }
     });
 
-    it('el desarrollador no administra roles ni usuarios de otra empresa', async function () {
+    it('el dueño no administra roles ni usuarios de otra empresa', async function () {
       const ajena = await prisma.empresa.create({
         data: { nombre: 'Empresa roles e2e ajena', identificador: 'roles-e2e-ajena' },
       });
@@ -470,11 +495,12 @@ describe('Administración de roles por empresa (e2e)', function () {
           where: { empresaId: ajena.id, clase: 'empleado' },
         });
         await como(tokenDesarrollador, 'get', `/seguridad/roles/${rolAjeno.id}`).expect(404);
-        await como(tokenDesarrollador, 'patch', `/seguridad/roles/${rolAjeno.id}`)
+        await como(tokenDueno, 'get', `/seguridad/roles/${rolAjeno.id}`).expect(404);
+        await como(tokenDueno, 'patch', `/seguridad/roles/${rolAjeno.id}`)
           .send({ nombre: 'Cambiado', versionEsperada: rolAjeno.actualizadoEn.toISOString() })
           .expect(404);
-        await como(tokenDesarrollador, 'delete', `/seguridad/roles/${rolAjeno.id}`).expect(404);
-        const conRolAjeno = await como(tokenDesarrollador, 'post', '/seguridad/usuarios')
+        await como(tokenDueno, 'delete', `/seguridad/roles/${rolAjeno.id}`).expect(404);
+        const conRolAjeno = await como(tokenDueno, 'post', '/seguridad/usuarios')
           .send({
             nombre: 'Con rol ajeno',
             telefono: `${PREFIJO_TELEFONO}803`,

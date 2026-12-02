@@ -334,9 +334,17 @@ describe('SeguridadService (usuarios)', function () {
       expect(repositorio.crearUsuario).not.toHaveBeenCalled();
     });
 
-    it('el desarrollador crea usuarios de la empresa con un rol de empleado o de dueño', async function () {
-      await servicio.crearUsuario(solicitud, DESARROLLADOR_ACTUAL);
-      await servicio.crearUsuario({ ...solicitud, rolId: 11 }, DESARROLLADOR_ACTUAL);
+    it('el desarrollador no crea usuarios de la empresa (D15)', async function () {
+      await expect(servicio.crearUsuario(solicitud, DESARROLLADOR_ACTUAL)).rejects.toThrow(
+        new ForbiddenException(MENSAJE_SOLO_ADMINISTRACION),
+      );
+      expect(repositorio.enTransaccion).not.toHaveBeenCalled();
+      expect(repositorio.crearUsuario).not.toHaveBeenCalled();
+    });
+
+    it('el dueño crea usuarios de la empresa con un rol de empleado o de dueño', async function () {
+      await servicio.crearUsuario(solicitud, DUENO_ACTUAL);
+      await servicio.crearUsuario({ ...solicitud, rolId: 11 }, DUENO_ACTUAL);
 
       expect(repositorio.crearUsuario).toHaveBeenNthCalledWith(
         1,
@@ -348,13 +356,6 @@ describe('SeguridadService (usuarios)', function () {
         TX,
         expect.objectContaining({ clase: 'dueno', rolId: 11 }),
       );
-    });
-
-    it('el desarrollador tampoco usa un rol inexistente o de otra empresa', async function () {
-      await expect(
-        servicio.crearUsuario({ ...solicitud, rolId: 99 }, DESARROLLADOR_ACTUAL),
-      ).rejects.toThrow(new BadRequestException(MENSAJE_ROL_INEXISTENTE));
-      expect(repositorio.crearUsuario).not.toHaveBeenCalled();
     });
 
     it('crea el cliente con su dirección en la misma transacción', async function () {
@@ -500,16 +501,14 @@ describe('SeguridadService (usuarios)', function () {
       expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
     });
 
-    it('el desarrollador asigna roles de la empresa a un empleado', async function () {
+    it('el desarrollador no asigna roles de la empresa (D15)', async function () {
       repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(3, 'encargada'));
 
-      await servicio.actualizarUsuario(3, { rolId: 20 }, DESARROLLADOR_ACTUAL);
-
-      expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
-        3,
-        expect.objectContaining({ clase: 'empleado', rolId: 20 }),
-        TX,
-      );
+      await expect(
+        servicio.actualizarUsuario(3, { rolId: 20 }, DESARROLLADOR_ACTUAL),
+      ).rejects.toThrow(new ForbiddenException(MENSAJE_SOLO_ADMINISTRACION));
+      expect(repositorio.bloquearUsuarioParaCambio).not.toHaveBeenCalled();
+      expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
     });
 
     it('la encargada no asigna roles, aunque tenga el permiso', async function () {
@@ -663,8 +662,8 @@ describe('SeguridadService (usuarios)', function () {
       rolId: 12,
     };
 
-    it('el desarrollador crea usuarios, pero nunca de clase desarrollador', async function () {
-      await servicio.crearUsuario(NUEVO_USUARIO, DESARROLLADOR_ACTUAL);
+    it('los usuarios creados desde la empresa nunca son de clase desarrollador', async function () {
+      await servicio.crearUsuario(NUEVO_USUARIO, DUENO_ACTUAL);
 
       const [, datos] = repositorio.crearUsuario.mock.calls[0] as [unknown, { clase: string }];
       expect(datos.clase).toBe('empleado');
@@ -688,18 +687,18 @@ describe('SeguridadService (usuarios)', function () {
     });
 
     it.each([
-      ['el dueño', 6, 'DUENO'],
-      ['un desarrollador distinto', 6, 'DESARROLLADOR'],
-      ['el propio desarrollador', 5, 'DESARROLLADOR'],
+      ['el dueño', 6, 'DUENO', MENSAJE_ROL_DE_DESARROLLADOR],
+      ['un desarrollador distinto', 6, 'DESARROLLADOR', MENSAJE_SOLO_ADMINISTRACION],
+      ['el propio desarrollador', 5, 'DESARROLLADOR', MENSAJE_SOLO_ADMINISTRACION],
     ] as const)(
       '%s no puede cambiar el rolId de un desarrollador',
-      async function (_caso, id, quien) {
+      async function (_caso, id, quien, mensajeEsperado) {
         repositorio.buscarUsuarioPorId.mockResolvedValue(crearUsuario(id, 'desarrollador'));
         const actor = quien === 'DUENO' ? DUENO_ACTUAL : DESARROLLADOR_ACTUAL;
 
         for (const rolId of [12, 11, 99]) {
           await expect(servicio.actualizarUsuario(id, { rolId }, actor)).rejects.toThrow(
-            new ForbiddenException(MENSAJE_ROL_DE_DESARROLLADOR),
+            new ForbiddenException(mensajeEsperado),
           );
         }
         expect(repositorio.buscarRolParaAsignar).not.toHaveBeenCalled();

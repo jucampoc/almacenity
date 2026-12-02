@@ -91,87 +91,83 @@ describe('RolesService: quién administra los roles', function () {
       });
   }
 
-  it('el desarrollador crea un rol y el historial y los permisos quedan a su nombre', async function () {
-    await servicio.crear({ nombre: 'Bodega nocturna', permisos: ['productos.ver'] }, DESARROLLADOR);
+  it('el dueño crea un rol y el historial y los permisos quedan a su nombre', async function () {
+    await servicio.crear({ nombre: 'Bodega nocturna', permisos: ['productos.ver'] }, DUENO);
 
-    expect(repositorio.agregarPermisos).toHaveBeenCalledWith(TX, 20, ['productos.ver'], 5);
+    expect(repositorio.agregarPermisos).toHaveBeenCalledWith(TX, 20, ['productos.ver'], 1);
     expect(repositorio.registrarHistorial).toHaveBeenCalledWith(TX, [
-      { rolId: 20, nombreRol: 'Bodega nocturna', accion: 'creado', realizadoPorId: 5 },
+      { rolId: 20, nombreRol: 'Bodega nocturna', accion: 'creado', realizadoPorId: 1 },
       {
         rolId: 20,
         nombreRol: 'Bodega nocturna',
         accion: 'permiso_agregado',
         permiso: 'productos.ver',
-        realizadoPorId: 5,
+        realizadoPorId: 1,
       },
     ]);
   });
 
-  it('el desarrollador renombra y cambia permisos con su id como autor', async function () {
+  it('el dueño renombra y cambia permisos con su id como autor', async function () {
     repositorio.buscar.mockResolvedValue(fila());
 
     await servicio.actualizar(
       20,
       { nombre: 'Turno noche', permisos: ['alertas.ver'], versionEsperada: VERSION.toISOString() },
-      DESARROLLADOR,
+      DUENO,
     );
 
     expect(repositorio.actualizarNombre).toHaveBeenCalledWith(TX, 20, 'Turno noche');
-    expect(repositorio.agregarPermisos).toHaveBeenCalledWith(TX, 20, ['alertas.ver'], 5);
-    expect(autores()).toEqual([5, 5, 5]);
+    expect(repositorio.agregarPermisos).toHaveBeenCalledWith(TX, 20, ['alertas.ver'], 1);
+    expect(autores()).toEqual([1, 1, 1]);
   });
 
-  it('el desarrollador elimina un rol de empleado sin usuarios y el historial queda a su nombre', async function () {
-    await servicio.eliminar(20, DESARROLLADOR);
-
-    expect(repositorio.eliminar).toHaveBeenCalledWith(TX, 20);
-    expect(autores()).toEqual([5]);
-  });
-
-  it('el dueño sigue administrando con su propio id como autor', async function () {
+  it('el dueño elimina un rol de empleado sin usuarios y el historial queda a su nombre', async function () {
     await servicio.eliminar(20, DUENO);
 
+    expect(repositorio.eliminar).toHaveBeenCalledWith(TX, 20);
     expect(autores()).toEqual([1]);
   });
 
-  it('un rol de otra empresa o inexistente responde 404 también al desarrollador', async function () {
+  it('un rol de otra empresa o inexistente responde 404', async function () {
     repositorio.bloquear.mockResolvedValue(null);
 
     await expect(
-      servicio.actualizar(
-        20,
-        { nombre: 'X', versionEsperada: VERSION.toISOString() },
-        DESARROLLADOR,
-      ),
+      servicio.actualizar(20, { nombre: 'X', versionEsperada: VERSION.toISOString() }, DUENO),
     ).rejects.toThrow(new NotFoundException(MENSAJE_ROL_INEXISTENTE));
-    await expect(servicio.eliminar(20, DESARROLLADOR)).rejects.toThrow(
+    await expect(servicio.eliminar(20, DUENO)).rejects.toThrow(
       new NotFoundException(MENSAJE_ROL_INEXISTENTE),
     );
     expect(repositorio.registrarHistorial).not.toHaveBeenCalled();
   });
 
-  it('la encargada no crea, edita ni elimina roles, aunque tenga roles.administrar', async function () {
-    for (const operacion of [
-      function () {
-        return servicio.crear({ nombre: 'Otro', permisos: [] }, ENCARGADA);
-      },
-      function () {
-        return servicio.actualizar(
-          20,
-          { nombre: 'Otro', versionEsperada: VERSION.toISOString() },
-          ENCARGADA,
-        );
-      },
-      function () {
-        return servicio.eliminar(20, ENCARGADA);
-      },
-    ]) {
-      await expect(
-        Promise.resolve().then(function (): Promise<unknown> {
-          return operacion();
-        }),
-      ).rejects.toThrow(new ForbiddenException(MENSAJE_SOLO_ADMINISTRACION));
-    }
-    expect(repositorio.enTransaccion).not.toHaveBeenCalled();
-  });
+  it.each([
+    ['la encargada', ENCARGADA],
+    ['el desarrollador', DESARROLLADOR],
+  ])(
+    '%s no crea, edita ni elimina roles, aunque tenga roles.administrar',
+    async function (_caso, quien) {
+      for (const operacion of [
+        function () {
+          return servicio.crear({ nombre: 'Otro', permisos: [] }, quien);
+        },
+        function () {
+          return servicio.actualizar(
+            20,
+            { nombre: 'Otro', versionEsperada: VERSION.toISOString() },
+            quien,
+          );
+        },
+        function () {
+          return servicio.eliminar(20, quien);
+        },
+      ]) {
+        await expect(
+          Promise.resolve().then(function (): Promise<unknown> {
+            return operacion();
+          }),
+        ).rejects.toThrow(new ForbiddenException(MENSAJE_SOLO_ADMINISTRACION));
+      }
+      expect(repositorio.enTransaccion).not.toHaveBeenCalled();
+    },
+  );
 });
