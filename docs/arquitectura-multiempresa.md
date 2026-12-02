@@ -120,7 +120,7 @@ Sin `empresa_id`. El rol de aplicación solo lee lo indispensable (por ejemplo, 
 - `empresas`: nombre visible, `identificador` interno, estable y no reutilizable (D8, D19), `subdominio` público, distinto del identificador (D2, D19), `activa` como indicador de publicación y un estado operativo separado (D20), marca de empresa interna (D8) y datos públicos como el número de WhatsApp, que hoy es la variable `WHATSAPP_BODEGA`. Hoy `identificador` hace también de subdominio; la subfase 15d los separa (sección 10.1).
 - `dominios`: pospuesta. D2 deja los dominios propios para más adelante.
 - `planes`, `suscripciones`, `eventos_facturacion` (webhooks de la pasarela).
-- `operadores_plataforma` y `accesos_soporte` (sección 10).
+- `operadores_plataforma`, sus sesiones, factores de MFA y códigos de recuperación (D22 a D24, subfase 15b), y `accesos_soporte` (sección 10).
 - `identidades`, solo si se elige la opción de identidad global (sección 5).
 - El catálogo de permisos sigue siendo código (`packages/tipos/src/permisos.ts`), no una tabla. Con los roles por empresa (sección 5.5, diseñados y sin implementar), cada permiso declara además su ámbito, y los roles de cada empresa solo guardan códigos de ese catálogo.
 - `_prisma_migrations`.
@@ -999,7 +999,7 @@ Una empresa inexistente responde el 404 genérico, y desde la fase 13 también u
 
 ### 6.3 Rutas de plataforma
 
-Prefijo propio (por ejemplo `/api/plataforma`), autenticación de operador de plataforma separada de la de las empresas y conexión con un rol de base distinto (sección 7.2). Diseño y subfases en la sección 10.1.
+Prefijo propio (por ejemplo `/api/plataforma`), autenticación de operador de plataforma separada de la de las empresas y conexión con un rol de base distinto (sección 7.2). Se sirven en un origen reservado, distinto de los subdominios de empresas; el host enruta, pero nunca autoriza (D26). Diseño y subfases en la sección 10.1.
 
 ## 7. Contexto de empresa con RLS
 
@@ -1135,6 +1135,7 @@ CREATE POLICY pedidos_empresa ON pedidos
 | `almacenity_migraciones` | `prisma migrate deploy` y migraciones de datos | Dueño de las tablas; `BYPASSRLS`. Sus credenciales solo existen en el proceso de despliegue, nunca en el entorno de la API en ejecución |
 | `almacenity_app` | La API | Sin `BYPASSRLS`, no superusuario, no dueño, sin `CREATE` en el esquema ni DDL; solo `SELECT/INSERT/UPDATE/DELETE` sobre las tablas que usa y `USAGE` sobre sus secuencias; sin acceso a tablas de plataforma salvo las filas y columnas que necesita (por ejemplo, su empresa) |
 | `almacenity_plataforma` | Módulo de plataforma y tareas de suscripción | Acceso a tablas de plataforma; sin `BYPASSRLS` ni escritura general sobre tablas de empresa: crea empresas y sus roles predeterminados, y las suspende o reactiva, solo con funciones `SECURITY DEFINER` acotadas (D16, sección 10.1); acceso a datos de una empresa solo durante un acceso de soporte vigente (D6, fase 16), y siempre auditado. Credenciales separadas de las de la API de empresas |
+| Rol de aprovisionamiento de operadores (nombre por fijar en 15b-2) | Script de alta y gestión de operadores, fuera de la API | Credencial propia, distinta de la de migraciones, de la API y de plataforma; privilegios limitados a administrar `operadores_plataforma`; sin `BYPASSRLS` ni acceso a tablas de empresa (D25) |
 
 Hoy `DATABASE_URL` usa el superusuario de la imagen: con él ninguna política tendría efecto. El cambio de rol afecta `docker-compose.yml`, el CI, `scripts/pruebas-e2e.mjs` y `prisma.config.ts`, porque las migraciones necesitan su propia URL.
 
@@ -1596,15 +1597,49 @@ La fase 15 se divide en subfases pequeñas; cada una es una solicitud de impleme
   - Una empresa desconocida conserva el `404` genérico.
   - Los subdominios se validan como etiquetas DNS normalizadas y se rechazan los nombres reservados de infraestructura, al menos `www`, `api`, `admin`, `app`, `mail` y `status`.
 
+**Reglas aprobadas para la subfase 15b (D22 a D28).**
+
+- **D22. Identificador del operador.** Correo verificado, normalizado y único.
+- **D23. MFA.**
+  - Es obligatorio antes de permitir operaciones administrativas.
+  - Se prefieren passkeys (WebAuthn) y se admite TOTP como alternativa.
+  - La recuperación usa códigos de un solo uso.
+- **D24. Sesiones.**
+  - Duran como máximo 12 horas en total y se vencen tras 30 minutos de inactividad.
+  - Se mantienen en el servidor, por dispositivo, para aplicar el vencimiento, el cierre y la revocación.
+  - Restablecer la contraseña o desactivar al operador invalida todas sus sesiones.
+- **D25. Credencial de aprovisionamiento.**
+  - El script de alta y gestión de operadores, fuera de la API, usa una credencial de base separada, con permisos limitados a administrar `operadores_plataforma`.
+  - No usa el rol de migraciones.
+- **D26. Host.**
+  - La plataforma se sirve en un origen reservado (por ejemplo `admin.<dominio>`), distinto de los subdominios de empresas.
+  - El host enruta, pero nunca autoriza.
+- **D27. Contraseña.**
+  - Se guarda con Argon2id.
+  - Mide como mínimo 15 caracteres, y el máximo admitido es de al menos 64.
+  - Se aceptan frases de contraseña, sin reglas de composición ni rotación periódica obligatoria.
+  - Se bloquean las contraseñas comunes o comprometidas.
+- **D28. Límites de intentos.**
+  - Cinco fallos por identificador en 15 minutos, más un límite adicional por IP.
+  - Demoras progresivas, sin bloqueo permanente de la cuenta.
+  - Las claves de los límites de plataforma se mantienen separadas de las de empresas.
+  - En producción, los contadores se comparten entre instancias.
+  - El valor del límite por IP es configurable y debe ajustarse antes de producción.
+
+Estas reglas no cambian D6 ni D16 a D21:
+- El operador sigue sin acceso a datos de negocio.
+- El rol de aprovisionamiento no tiene `BYPASSRLS` ni acceso a tablas de empresa.
+- `admin` ya está entre los subdominios reservados de D21, así que ninguna empresa puede ocupar el origen de la plataforma.
+
 D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y exportar los datos con la fase 21. En la fase 15 el dueño de una empresa suspendida solo consulta.
 
-**Subfases.** Orden: 15a → 15b → 15c → 15d → 15e → 15f → 15g, y desde 15d también 15h → 15i → 15j → 15k. El bloque de suspensión (15h a 15k) solo depende de 15c y 15d. Lo que las subfases describen más allá de D5, D8 y D16 a D21 es una propuesta de diseño, no una decisión aprobada.
+**Subfases.** Orden: 15a → 15b → 15c → 15d → 15e → 15f → 15g, y desde 15d también 15h → 15i → 15j → 15k. El bloque de suspensión (15h a 15k) solo depende de 15c y 15d. Lo que las subfases describen más allá de D5, D8 y D16 a D28 es una propuesta de diseño, no una decisión aprobada.
 
 | Subfase | Alcance | Depende de |
 |---|---|---|
 | 15a | Rol de base `almacenity_plataforma` con mínimo privilegio y conexión separada. Implementada (rol y privilegios; conexión) | 14, D16 |
-| 15b | Operadores y autenticación de plataforma | 15a |
-| 15c | Permisos de plataforma | 15b |
+| 15b | Operadores y autenticación de plataforma (tareas 15b-1 a 15b-10) | 15a, D22 a D28 |
+| 15c | Permisos de plataforma | 15b (con MFA, 15b-7) |
 | 15d | `subdominio` separado de `identificador` y marca de empresa interna | 15c, D8, D19, D21 |
 | 15e | Alta de empresas con función acotada, roles predeterminados e invitación del primer dueño | 15d, D16, D17 |
 | 15f | Subdominio obligatorio en las rutas privadas | 15d |
@@ -1663,23 +1698,170 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.**
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Ninguna está implementada. Lo que describen más allá de D22 a D28 es una propuesta de diseño, no una decisión aprobada.
+
+| Tarea | Alcance | Depende de |
+|---|---|---|
+| 15b-1 | Tabla `operadores_plataforma` y sus privilegios | 15a, D22 |
+| 15b-2 | Rol y credencial de aprovisionamiento | 15b-1, D25 |
+| 15b-3 | Script de aprovisionamiento y política de contraseñas | 15b-2, D27 |
+| 15b-4 | Verificación del correo del operador | 15b-3, D22 |
+| 15b-5 | Sesiones por dispositivo en el servidor | 15b-1, D24 |
+| 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo | 15b-4, 15b-5, D26 |
+| 15b-7 | MFA obligatorio con TOTP y códigos de recuperación | 15b-6, D23 |
+| 15b-8 | Passkeys (WebAuthn) | 15b-7, D23 |
+| 15b-9 | Límites de intentos compartidos entre instancias | 15b-6, D28 |
+| 15b-10 | Suite de separación entre sesiones de plataforma y de empresa | 15b-8, 15b-9 |
+
+Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos flujos accede a tablas de empresa:
+
+| Flujo | Rol |
+|---|---|
+| Migraciones de las tablas de plataforma | `almacenity_migraciones` (dueño) |
+| Script de aprovisionamiento | Rol de aprovisionamiento (D25): solo `operadores_plataforma` |
+| Inicio de sesión, sesiones, MFA y guard | `almacenity_plataforma`, por `ConexionPlataformaService` |
+| API de empresas | `almacenity_app`, sin privilegios sobre ninguna tabla de plataforma |
+
+**15b-1. Tabla de operadores.**
 - **Alcance.**
-  - Tabla global `operadores_plataforma`, sin `empresa_id` y sin privilegios para el rol de la API.
-  - Inicio de sesión de operador bajo `/api/plataforma`, con un token que no sirve en las rutas de empresa, ni al revés (sección 6.3), y su propio límite de intentos.
-  - Alta de operadores por script, sin ruta pública.
+  - Migración de `operadores_plataforma`, global y sin RLS: nombre, correo normalizado y único, marca de correo verificado, hash de contraseña, activo, versión de credencial y fechas.
+  - `scripts/roles-base.mjs`:
+    - la tabla queda sin acceso para el rol de la API, que de otro modo la recibiría por los privilegios por omisión;
+    - el rol de plataforma recibe solo `SELECT`.
 - **Pruebas.**
-  - Token de empresa en ruta de plataforma y token de operador en ruta de empresa → 401.
-  - Operador inactivo o inexistente → 401.
-  - El rol de la API no lee `operadores_plataforma`.
-  - El inventario de rutas clasifica la plataforma como exclusión justificada (sección 12).
-- **Fase 16.** El identificador de `operadores_plataforma` será referenciado por `accesos_soporte` y por las columnas de autor de plataforma. En la fase 15 no se crean esas referencias.
+  - Estado exacto de la tabla y unicidad del correo normalizado.
+  - El rol de la API no tiene ningún privilegio sobre ella.
+  - El rol de plataforma solo tiene `SELECT`.
+  - Repetir `prepararBase` deja los mismos privilegios.
+- **Fase 16.** El `id` del operador es estable: lo referenciarán `accesos_soporte` y las columnas de autor. En 15b no se crean esas referencias.
+
+**15b-2. Rol de aprovisionamiento.**
+- **Alcance.**
+  - Rol de base nuevo con credencial propia, creado y ajustado por `db:roles` de forma repetible.
+  - Privilegios solo sobre `operadores_plataforma`: leer, crear y actualizar. Ningún privilegio sobre `empresas`, tablas de empresa ni las demás tablas de plataforma.
+  - Sin `BYPASSRLS` ni pertenencia a otros roles.
+  - La API nunca recibe esta credencial.
+- **Pruebas.**
+  - Atributos y privilegios efectivos exactos.
+  - No lee tablas de empresa ni `empresas`.
+  - Es distinto del rol de migraciones.
+  - Repetir los scripts deja los mismos privilegios.
+
+**15b-3. Script de aprovisionamiento.**
+- **Alcance.**
+  - Script fuera de la API, con la credencial de 15b-2, para crear un operador con el correo pendiente de verificar, restablecer su contraseña y desactivarlo.
+  - Restablecer y desactivar suben la versión de credencial, lo que invalida todas las sesiones (D24).
+  - La contraseña se pide de forma interactiva y sin eco, nunca por argumentos ni variables.
+  - Se guarda con Argon2id y se valida con D27: de 15 a 64 o más caracteres, sin reglas de composición, rechazando contraseñas comunes o comprometidas.
+  - El script no imprime contraseñas, hashes ni URL.
+- **Pruebas.**
+  - Un duplicado por correo normalizado falla sin cambiar nada.
+  - El hash es Argon2id.
+  - Se rechazan las contraseñas cortas, comunes o comprometidas, y se acepta una frase larga.
+  - Restablecer y desactivar suben la versión de credencial.
+  - La salida no contiene secretos.
+
+**15b-4. Verificación del correo.**
+- **Alcance.**
+  - Token aleatorio de un solo uso y con vencimiento; solo se guarda su hash.
+  - Un operador con el correo sin verificar no puede iniciar sesión.
+  - El canal de envío es un requisito operativo previo a producción. Las pruebas usan un canal simulado.
+- **Pruebas.**
+  - El token es de un solo uso y vence.
+  - Un correo sin verificar no inicia sesión.
+  - El token no aparece en logs.
+
+**15b-5. Sesiones por dispositivo.**
+- **Alcance.**
+  - Tabla de sesiones de operador en el servidor: hash del identificador de sesión, operador, versión de credencial, creación, última actividad, cierre y estado de MFA.
+  - Vencimiento absoluto a las 12 horas e inactividad máxima de 30 minutos.
+  - Cierre de una sesión y revocación de todas.
+  - Una sesión con otra versión de credencial deja de valer.
+  - El rol de plataforma recibe solo los privilegios que estas operaciones necesitan sobre esa tabla.
+- **Pruebas.**
+  - Vencimiento absoluto, vencimiento por inactividad y renovación de la actividad.
+  - Cierre y revocación.
+  - Invalidación al cambiar la versión de credencial.
+  - Las sesiones de un dispositivo no afectan las de otro.
+  - El rol de la API no lee la tabla.
+
+**15b-6. Inicio de sesión y guard exclusivo.**
+- **Alcance.**
+  - `PlataformaModule` importa `ConexionPlataformaModule`.
+  - Inicio de sesión con correo y contraseña, solo en el origen reservado (D26). En cualquier otro host, las rutas de plataforma responden 404.
+  - Un correo inexistente, sin verificar o inactivo, o una contraseña errónea, reciben el mismo 401 genérico, con verificación simulada contra un hash Argon2id.
+  - Las rutas de plataforma llevan una marca de controlador: con ella los guards globales de empresa no corren y el guard de plataforma es obligatorio. Ninguna ruta fuera de `/api/plataforma` lleva la marca.
+  - El guard valida la sesión del servidor en cada petición.
+  - Hasta completar el MFA, la sesión solo da acceso a las rutas de MFA, con denegación por defecto.
+  - Cierre de sesión y consulta de la sesión actual, sin datos de empresas.
+  - El inventario de rutas clasifica `/api/plataforma/*` como exclusión justificada.
+- **Pruebas.**
+  - Host reservado frente a subdominios de empresa y otros hosts.
+  - 401 genérico en todos los casos de fallo.
+  - El token de empresa no sirve en plataforma, ni el de plataforma en rutas de empresa.
+  - Marca obligatoria en las rutas de plataforma.
+  - Una sesión sin MFA no pasa de las rutas de MFA.
+
+**15b-7. MFA con TOTP y códigos de recuperación.**
+- **Alcance.**
+  - Registro obligatorio de un factor antes de cualquier operación administrativa.
+  - TOTP con su secreto protegido.
+  - Códigos de recuperación de un solo uso, entregados una vez y guardados como hash.
+  - Verificar el segundo factor marca la sesión como completa.
+  - Tablas de factores y de códigos, con privilegios solo para el rol de plataforma.
+- **Pruebas.**
+  - Sin factor no hay operaciones administrativas.
+  - TOTP válido, inválido y repetido.
+  - Cada código de recuperación sirve una sola vez.
+  - Los secretos y códigos no aparecen en logs ni en respuestas posteriores.
+  - Restablecer la contraseña invalida las sesiones completas.
+
+**15b-8. Passkeys.**
+- **Alcance.**
+  - Registro y verificación de passkeys (WebAuthn) ligadas al origen reservado, como factor preferido.
+  - TOTP queda como alternativa.
+- **Pruebas.**
+  - Registro y verificación.
+  - Un desafío es de un solo uso.
+  - Una passkey no sirve en otro origen.
+  - Un operador con passkey y TOTP puede usar cualquiera de los dos.
+
+**15b-9. Límites de intentos compartidos.**
+- **Alcance.**
+  - Cinco fallos por correo en 15 minutos y un límite configurable por IP.
+  - Demoras progresivas, sin bloqueo permanente.
+  - Claves con un prefijo propio de plataforma.
+  - Contadores en un almacén compartido entre instancias, detrás de una interfaz con implementación en memoria para pruebas y desarrollo. Producción no habilita el inicio de sesión de plataforma sin el almacén compartido.
+  - Cubre el inicio de sesión, la verificación del segundo factor y el uso de códigos de recuperación.
+- **Pruebas.**
+  - El sexto fallo dentro de la ventana se demora o se rechaza con `Retry-After`.
+  - La cuenta se libera al pasar la ventana.
+  - Los fallos de plataforma no afectan los límites de empresa desde la misma IP, ni al revés.
+  - Dos instancias que comparten el almacén ven el mismo contador.
+
+**15b-10. Suite de separación.**
+- **Alcance.** Una suite que reúne los cruces entre plataforma y empresas.
+- **Pruebas.**
+  - Tokens y sesiones de un lado no sirven en el otro, con y sin subdominio.
+  - El host nunca autoriza: ni el origen reservado da acceso sin sesión, ni un subdominio de empresa da acceso a plataforma.
+  - El rol de la API no lee ninguna tabla de plataforma.
+  - El rol de plataforma no lee tablas de empresa.
+  - Ninguna ruta de plataforma devuelve datos de negocio.
+
+**Detalles por fijar antes de producción** (no aprobados):
+- el canal de envío de la verificación de correo;
+- el almacén compartido de los límites;
+- la fuente de contraseñas comprometidas;
+- el valor del límite por IP;
+- el procedimiento cuando un operador pierde todos sus factores y sus códigos de recuperación;
+- las bibliotecas de Argon2id, TOTP y WebAuthn.
 
 **15c. Permisos de plataforma.**
 - **Alcance.**
   - Catálogo de permisos de operador, separado del catálogo de empresas, y guard propio con denegación por defecto.
   - Primera ruta de solo lectura sobre `empresas`, que no devuelve datos de negocio.
   - `permisos.administrar` sigue siendo de la clase `desarrollador` hasta la fase 16.
+  - Toda operación administrativa exige una sesión con MFA completo (D23).
 - **Pruebas.**
   - Operador sin el permiso → 403.
   - Una ruta de plataforma sin permiso declarado se rechaza.
@@ -1805,6 +1987,11 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 - PostgreSQL, seguridad de las funciones `SECURITY DEFINER`: https://www.postgresql.org/docs/current/sql-createfunction.html
 - OWASP, tokens de un solo uso y expiración: https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html
 - OWASP, autorización con denegación por defecto y mínimo privilegio: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
+- NIST SP 800-63B-4: https://pages.nist.gov/800-63-4/sp800-63b.html
+- NIST, autenticación multifactor y reautenticación: https://pages.nist.gov/800-63-4/sp800-63b/aal/
+- OWASP, MFA: https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html
+- OWASP, almacenamiento de contraseñas: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+- OWASP, autenticación y límites de intentos: https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
 
 ## 11. Migración de la bodega actual
 
@@ -2176,7 +2363,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 12 | Archivos por empresa: prefijo, copia de los existentes, URLs y fotos privadas con URL firmada (implementada, sección 9.1 a 9.3) | 9a, 9b | `feat(storage): isolate files per company` |
 | 13 | Rutas públicas por empresa (API y web), resueltas por subdominio (D2): catálogo, configuración, registro e inicio de sesión; el subdominio se busca en `empresas` y nunca se usa como autorización. Implementadas en la API la configuración y el catálogo (primera parte) y el registro y el inicio de sesión con la fase 6b (segunda parte), sección 6.1 | 9a, 9e, D2 | `feat(catalog): resolve public routes by company` |
 | 14 | Retirar el `DEFAULT` de `empresa_id` y la aceptación de tokens sin empresa. Primera parte implementada: las rutas privadas rechazan los tokens sin `empresaId` válido (sección 6.2). Segunda parte implementada por lotes (sección 11): 1 (tablas de relación con usuarios), 2 (inventario), 3 (ventas), 4 (finanzas) y 5 (devoluciones). Fase completa | 9, 11, 13 | `refactor(db): require explicit company id` |
-| 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa. Diseño y subfases 15a a 15k en la sección 10.1 (D16 a D21); sin acceso de soporte ni acceso del operador a datos de negocio | 14, D5, D8, D16–D21 | `feat(platform): manage companies and their status` |
+| 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa. Diseño y subfases 15a a 15k en la sección 10.1 (D16 a D28); sin acceso de soporte ni acceso del operador a datos de negocio | 14, D5, D8, D16–D28 | `feat(platform): manage companies and their status` |
 | 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
 | 17 | Semillas de demo por empresa: una empresa de demostración separada, con datos sintéticos restablecibles (D8) | 15, D8 | `chore(db): seed demo data per company` |
 | 18 | Planes y suscripciones (modelo y estados): dos planes mensuales en COP con límites de usuarios, productos activos y almacenamiento de fotos, sin cobro por pedido; cobros iniciales registrados a mano; la bodega interna queda fuera (D4, D8) | 15, D4, D8 | `feat(billing): add plans and subscriptions` |
@@ -2192,13 +2379,14 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 
 ## 14. Decisiones
 
-D1a está confirmada por el dueño, y D1 a D21 están aprobadas. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
+D1a está confirmada por el dueño, y D1 a D28 están aprobadas. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
 
 - la duración de las sesiones de soporte (D6, antes de la fase 16);
 - los precios, los límites numéricos y el periodo de prueba de los planes (D4, con pilotos);
 - los plazos de descarga y retención (D7, con revisión legal y operativa antes de la fase 21);
 - la revisión jurídica de los términos, la política de privacidad y el acuerdo de tratamiento (D9, antes de vender);
-- los objetivos de recuperación (D10, después de medirlos).
+- los objetivos de recuperación (D10, después de medirlos);
+- el valor del límite por IP y el almacén compartido de los límites de plataforma (D28, antes de producción).
 
 | ID | Decisión | Afecta |
 |---|---|---|
@@ -2223,4 +2411,11 @@ D1a está confirmada por el dueño, y D1 a D21 están aprobadas. Algunas dejan d
 | D19 | Identificador y subdominio. **Aprobada:** `identificador` interno, estable y no reutilizable; `subdominio` como campo distinto, único y validado; la migración inicial copia `identificador` a `subdominio` para conservar las URL; cambiar el subdominio queda reservado a operadores de plataforma y auditado. Precisa D2 y D8 | Fase 15 (15d) |
 | D20 | Publicación y estado operativo. **Aprobada:** `activa` se conserva como indicador de publicación; un estado operativo separado vale `activa` o `suspendida`; una empresa suspendida sigue publicada y muestra su catálogo; la cancelación sigue separada para las fases de suscripciones y cierre de datos | Fase 15 (15h a 15j), fases 18 a 21 |
 | D21 | Errores y subdominios reservados. **Aprobada:** las operaciones bloqueadas por suspensión responden `403` con un código estable (por ejemplo `EMPRESA_SUSPENDIDA`); una empresa desconocida conserva el `404` genérico; los subdominios se validan como etiquetas DNS normalizadas y se rechazan los nombres reservados de infraestructura, al menos `www`, `api`, `admin`, `app`, `mail` y `status` | Fase 15 (15d, 15i y 15j) |
+| D22 | Identificador del operador de plataforma. **Aprobada:** correo verificado, normalizado y único | Fase 15 (15b-1, 15b-3, 15b-4 y 15b-6) |
+| D23 | MFA de operadores. **Aprobada:** obligatorio antes de permitir operaciones administrativas; se prefieren passkeys (WebAuthn) y se admite TOTP como alternativa; la recuperación usa códigos de un solo uso | Fase 15 (15b-6 a 15b-8 y 15c) |
+| D24 | Sesiones de operador. **Aprobada:** máximo absoluto de 12 horas e inactividad máxima de 30 minutos; sesiones por dispositivo en el servidor para aplicar vencimiento, cierre y revocación; restablecer la contraseña o desactivar al operador invalida todas sus sesiones | Fase 15 (15b-3, 15b-5 y 15b-6) |
+| D25 | Credencial de aprovisionamiento de operadores. **Aprobada:** credencial de base separada, solo para el script fuera de la API, con permisos limitados a administrar `operadores_plataforma`; no se usa el rol de migraciones | Fase 15 (15b-2 y 15b-3) |
+| D26 | Host de la plataforma. **Aprobada:** origen reservado (por ejemplo `admin.<dominio>`), distinto de los subdominios de empresas; el host enruta, pero nunca autoriza. Coherente con los nombres reservados de D21 | Fase 15 (15b-6, 15b-8 y 15b-10) |
+| D27 | Contraseñas de operadores. **Aprobada:** Argon2id; mínimo 15 caracteres y máximo de al menos 64; se aceptan frases de contraseña, sin reglas de composición ni rotación periódica obligatoria; se bloquean contraseñas comunes o comprometidas | Fase 15 (15b-3 y 15b-6) |
+| D28 | Límites de intentos de plataforma. **Aprobada:** cinco fallos por identificador en 15 minutos y un límite adicional por IP; demoras progresivas sin bloqueo permanente de la cuenta; claves separadas de las de empresas; contadores compartidos entre instancias en producción; el límite por IP es configurable y se ajusta antes de producción | Fase 15 (15b-9 y 15b-10) |
 | D11 | ¿Cómo se fija el contexto de empresa en Prisma? **Aprobada: método explícito `enEmpresa(fn)` sin extensión de Prisma ni parámetros internos** (sección 7.4) | Fase 5 y, por ella, las fases 8 a 11 |
