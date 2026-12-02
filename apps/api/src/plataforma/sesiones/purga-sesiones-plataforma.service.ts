@@ -9,6 +9,8 @@ export const LOTE_PURGA_SESIONES = 1000;
 export const MAXIMO_LOTES_POR_PURGA = 100;
 export const ESPERA_PRIMERA_PURGA_MS = 60 * 1000;
 export const INTERVALO_PURGA_SESIONES_MS = 60 * 60 * 1000;
+export const VARIABLE_PURGA_SESIONES = 'PURGA_SESIONES_PLATAFORMA';
+export const PURGA_DESACTIVADA = 'desactivada';
 export const MENSAJE_PURGA_FALLIDA = 'No se pudo purgar las sesiones de plataforma vencidas.';
 
 @Injectable()
@@ -24,7 +26,10 @@ export class PurgaSesionesPlataformaService implements OnApplicationBootstrap, O
   ) {}
 
   onApplicationBootstrap(): void {
-    if (!this.configuracion.get<string>(VARIABLE_URL_PLATAFORMA)) {
+    if (
+      !this.configuracion.get<string>(VARIABLE_URL_PLATAFORMA) ||
+      this.configuracion.get<string>(VARIABLE_PURGA_SESIONES) === PURGA_DESACTIVADA
+    ) {
       return;
     }
     const purgar = this.purgarSinFallar.bind(this);

@@ -10,10 +10,16 @@ import {
   LOTE_PURGA_SESIONES,
   MAXIMO_LOTES_POR_PURGA,
   MENSAJE_PURGA_FALLIDA,
+  PURGA_DESACTIVADA,
   PurgaSesionesPlataformaService,
+  VARIABLE_PURGA_SESIONES,
 } from './purga-sesiones-plataforma.service';
 
-function preparar(respuestas: (number | Error)[], url: string | undefined = 'postgresql://x/y') {
+function preparar(
+  respuestas: (number | Error)[],
+  url: string | undefined = 'postgresql://x/y',
+  purga: string | undefined = undefined,
+) {
   const consultas: { texto: string; valores: unknown[] }[] = [];
   const cliente = {
     $queryRaw: function (partes: TemplateStringsArray, ...valores: unknown[]) {
@@ -30,8 +36,8 @@ function preparar(respuestas: (number | Error)[], url: string | undefined = 'pos
     },
   } as unknown as ConexionPlataformaService;
   const configuracion = {
-    get: function () {
-      return url;
+    get: function (variable: string) {
+      return variable === VARIABLE_PURGA_SESIONES ? purga : url;
     },
   } as unknown as ConfigService;
   return { servicio: new PurgaSesionesPlataformaService(conexion, configuracion), consultas };
@@ -95,6 +101,16 @@ describe('PurgaSesionesPlataformaService', function () {
   it('sin la conexión de plataforma configurada no programa nada', async function () {
     jest.useFakeTimers();
     const { servicio, consultas } = preparar([0], '');
+
+    servicio.onApplicationBootstrap();
+    await jest.advanceTimersByTimeAsync(2 * INTERVALO_PURGA_SESIONES_MS);
+
+    expect(consultas).toHaveLength(0);
+  });
+
+  it('con la purga desactivada por configuración no programa nada', async function () {
+    jest.useFakeTimers();
+    const { servicio, consultas } = preparar([0], 'postgresql://x/y', PURGA_DESACTIVADA);
 
     servicio.onApplicationBootstrap();
     await jest.advanceTimersByTimeAsync(2 * INTERVALO_PURGA_SESIONES_MS);

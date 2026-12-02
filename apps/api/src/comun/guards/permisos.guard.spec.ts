@@ -2,6 +2,7 @@ import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Permiso as CodigoPermiso } from '@almacenity/tipos';
 import { Permiso, PermisosTodos } from '../decoradores/permiso.decorator';
+import { ControladorPlataforma } from '../decoradores/plataforma.decorator';
 import { Publico } from '../decoradores/publico.decorator';
 import type { UsuarioAutenticado } from '../tipos/solicitud-autenticada';
 import { PermisosGuard } from './permisos.guard';
@@ -29,6 +30,10 @@ class ControladorPrueba {
   @Publico()
   @PermisosTodos('reportes.ver', 'costos.ver')
   publicoConTodos(this: void) {}
+
+  @ControladorPlataforma()
+  @Permiso('categorias.gestionar')
+  dePlataforma(this: void) {}
 }
 
 function crearContexto(manejador: () => void, permisos: CodigoPermiso[] | null): ExecutionContext {
@@ -150,5 +155,11 @@ describe('PermisosGuard', function () {
 
   it('deja pasar una ruta pública', function () {
     expect(guard.canActivate(crearContexto(ControladorPrueba.prototype.publico, null))).toBe(true);
+  });
+
+  it('no corre en rutas con la marca de plataforma, que tienen su propio guard', function () {
+    expect(guard.canActivate(crearContexto(ControladorPrueba.prototype.dePlataforma, null))).toBe(
+      true,
+    );
   });
 });

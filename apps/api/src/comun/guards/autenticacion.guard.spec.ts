@@ -5,6 +5,7 @@ import type { SeguridadRepository } from '../../seguridad/seguridad.repository';
 import { SeguridadService } from '../../seguridad/seguridad.service';
 import { contextoDePeticion, ejecutarConContexto } from '../contexto/contexto-peticion';
 import { EmpresaPublicaService, SIN_SUBDOMINIO } from '../empresa-publica/empresa-publica.service';
+import { ControladorPlataforma } from '../decoradores/plataforma.decorator';
 import { Publico } from '../decoradores/publico.decorator';
 import type { SolicitudAutenticada, UsuarioAutenticado } from '../tipos/solicitud-autenticada';
 import { AutenticacionGuard } from './autenticacion.guard';
@@ -14,6 +15,9 @@ class ControladorPrueba {
   publica(this: void) {}
 
   protegida(this: void) {}
+
+  @ControladorPlataforma()
+  dePlataforma(this: void) {}
 }
 
 function crearContexto(
@@ -75,6 +79,21 @@ describe('AutenticacionGuard', function () {
       expect(contextoDePeticion()).toEqual({});
     });
     expect(seguridadSimulada.validarSesion).not.toHaveBeenCalled();
+  });
+
+  it('no corre en rutas con la marca de plataforma: no lee el token ni fija contexto de empresa', async function () {
+    await ejecutarConContexto(async function () {
+      await expect(
+        guard.canActivate(
+          crearContexto(ControladorPrueba.prototype.dePlataforma, {
+            headers: { authorization: 'Bearer token.valido.x' },
+          }),
+        ),
+      ).resolves.toBe(true);
+      expect(contextoDePeticion()).toEqual({});
+    });
+    expect(seguridadSimulada.validarSesion).not.toHaveBeenCalled();
+    expect(empresasSimuladas.empresaDelHostPrivado).not.toHaveBeenCalled();
   });
 
   it('responde 401 cuando falta el encabezado Authorization', async function () {

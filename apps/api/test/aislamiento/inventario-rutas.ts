@@ -39,6 +39,18 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'GET /api/inventario/productos/:id/movimientos': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'GET /api/inventario/productos/:id/precios': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'GET /api/inventario/ubicaciones': { caso: 'aislamiento-inventario.e2e-spec.ts' },
+  'GET /api/plataforma/sesion': {
+    exclusion:
+      'Ruta de plataforma (15b-6): solo en el origen reservado, con su guard exclusivo; devuelve datos del operador, nunca de una empresa.',
+  },
+  'POST /api/plataforma/sesion/cerrar': {
+    exclusion:
+      'Ruta de plataforma (15b-6): cierra la sesión del operador; no lee ni escribe datos de ninguna empresa.',
+  },
+  'POST /api/plataforma/sesion/iniciar': {
+    exclusion:
+      'Ruta de plataforma (15b-6): inicio de sesión del operador en el origen reservado; no lee datos de empresas.',
+  },
   'GET /api/push/configuracion': {
     exclusion:
       'Devuelve la clave pública VAPID, que es global de la plataforma; no lee datos de empresa.',

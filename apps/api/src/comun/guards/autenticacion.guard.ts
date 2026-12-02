@@ -1,8 +1,16 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { SeguridadService } from '../../seguridad/seguridad.service';
 import { EmpresaPublicaService, SIN_SUBDOMINIO } from '../empresa-publica/empresa-publica.service';
 import { fijarSesionEnContexto } from '../contexto/contexto-peticion';
+import { CLAVE_RUTA_PLATAFORMA, esRutaDePlataforma } from '../decoradores/plataforma.decorator';
+import { MENSAJE_RECURSO_INEXISTENTE } from '../filtros/filtro-excepciones';
 import { CLAVE_PUBLICO } from '../decoradores/publico.decorator';
 import { MENSAJE_SESION_INVALIDA } from '../mensajes';
 import type { SolicitudAutenticada } from '../tipos/solicitud-autenticada';
@@ -16,14 +24,19 @@ export class AutenticacionGuard implements CanActivate {
   ) {}
 
   async canActivate(contexto: ExecutionContext): Promise<boolean> {
-    const esPublico = this.reflector.getAllAndOverride<boolean>(CLAVE_PUBLICO, [
-      contexto.getHandler(),
-      contexto.getClass(),
-    ]);
-    if (esPublico) {
+    const objetivos = [contexto.getHandler(), contexto.getClass()];
+    const esPublico = this.reflector.getAllAndOverride<boolean>(CLAVE_PUBLICO, objetivos);
+    const esPlataforma = this.reflector.getAllAndOverride<boolean>(
+      CLAVE_RUTA_PLATAFORMA,
+      objetivos,
+    );
+    if (esPublico || esPlataforma) {
       return true;
     }
     const solicitud = contexto.switchToHttp().getRequest<SolicitudAutenticada>();
+    if (esRutaDePlataforma(solicitud.path)) {
+      throw new NotFoundException(MENSAJE_RECURSO_INEXISTENTE);
+    }
     const [tipo, token] = (solicitud.headers.authorization ?? '').split(' ');
     if (tipo !== 'Bearer' || !token) {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);

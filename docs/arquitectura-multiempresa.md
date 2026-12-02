@@ -1735,7 +1735,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b, 15b-5c y 15b-5d están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b, 15b-5c, 15b-5d y 15b-6 están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1753,7 +1753,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-5b | Funciones de sesión: crear, validar, cerrar y revocar. Implementada | 15b-5a, D24, D33, D36, D37, D40, D41 |
 | 15b-5c | Servicio de sesiones sin ruta. Implementada | 15b-5b, 15a, D34 |
 | 15b-5d | Purga automática de sesiones cerradas o vencidas. Implementada | 15b-5a, 15a, D33, D39 |
-| 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo | 15b-4d, 15b-5c, D26, D32, D35 |
+| 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo. Implementada | 15b-4d, 15b-5c, D26, D32, D35 |
 | 15b-7 | MFA obligatorio con TOTP y códigos de recuperación | 15b-6, D23, D42 |
 | 15b-8 | Passkeys (WebAuthn) | 15b-7, D23 |
 | 15b-9 | Límites de intentos compartidos entre instancias | 15b-6, D28 |
@@ -2191,7 +2191,7 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
     - la purga la ejecuta la propia API con el rol de plataforma, sin dependencias nuevas: la primera vez un minuto después de arrancar y luego cada hora, con temporizadores que no retienen el proceso;
     - cada ejecución borra en lotes de 1000 filas, hasta 100 lotes; la función acepta como máximo 10000 por llamada y omite las filas bloqueadas.
   - **Migración.** `20261229120000_purga_sesiones_operador` crea `purgar_sesiones_operador(limite integer) RETURNS integer`, `SECURITY DEFINER` con los controles de D30. `EXECUTE` solo para el rol de plataforma (`FUNCIONES_PLATAFORMA`). Ningún rol tiene `DELETE` directo.
-  - **Servicio.** `PurgaSesionesPlataformaService`, en `SesionesPlataformaModule` (`apps/api/src/plataforma/sesiones/`). Sin `DATABASE_URL_PLATAFORMA` no programa nada. Dos ejecuciones simultáneas comparten la misma. Un fallo registra solo un aviso fijo. `SesionesPlataformaModule` aún no lo importa ningún módulo: la purga empieza a correr cuando 15b-6 lo importe.
+  - **Servicio.** `PurgaSesionesPlataformaService`, en `SesionesPlataformaModule` (`apps/api/src/plataforma/sesiones/`). Sin `DATABASE_URL_PLATAFORMA` no programa nada. Dos ejecuciones simultáneas comparten la misma. Un fallo registra solo un aviso fijo. Desde 15b-6, `PlataformaModule` importa `SesionesPlataformaModule` y la purga corre con la API. `PURGA_SESIONES_PLATAFORMA=desactivada` la apaga; solo lo usan las e2e, para que la purga de fondo no interfiera con sus datos.
   - **Pruebas.** Unitarias (`purga-sesiones-plataforma.service.spec.ts`): lotes, máximo de lotes, ejecuciones simultáneas, aviso fijo, programación con temporizadores simulados y sin conexión configurada. E2E (`test/purga-sesiones-operador.e2e-spec.ts`): cerradas, vencidas y vencidas por inactividad con más de 30 días se borran; las vigentes y las recientes se conservan; una sesión de otra versión sigue hasta vencer; límite del lote y repetición sin efecto; definición y ACL de la función; la API y el aprovisionamiento no la ejecutan y ningún rol borra directamente.
 
 **15b-6. Inicio de sesión y guard exclusivo.**
@@ -2211,6 +2211,42 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - El token de empresa no sirve en plataforma, ni el de plataforma en rutas de empresa.
   - Marca obligatoria en las rutas de plataforma.
   - Una sesión sin MFA no pasa de las rutas de MFA.
+
+- **Implementación (15b-6).**
+  - **Módulo.** `PlataformaModule` (`apps/api/src/plataforma/plataforma.module.ts`) importa `ConexionPlataformaModule` y `SesionesPlataformaModule`, y lo importa `AppModule`. Sin `DATABASE_URL_PLATAFORMA` la API arranca igual: el inicio de sesión responde 503 genérico.
+  - **Origen reservado.** `PLATAFORMA_ORIGEN` fija el origen (D26). Sin la variable, toda ruta de plataforma responde 404. Un valor que no sea un origen http o https sin credenciales, ruta, consulta ni fragmento detiene el arranque; en producción además exige https. El host se compara con `solicitud.hostname`, como las rutas de empresa, así que detrás de un proxy rige `CONFIAR_PROXY`.
+  - **Marca y guards.** `@ControladorPlataforma()` (`comun/decoradores/plataforma.decorator.ts`) marca los controladores de `/api/plataforma`.
+    - Con la marca, `AutenticacionGuard` y `PermisosGuard` no corren: no leen el token de empresa ni fijan contexto de empresa.
+    - `PlataformaGuard`, global, exige la marca en toda ruta bajo `/api/plataforma` (sin ella responde 404, y `AutenticacionGuard` también responde 404 en vez de 401) y rechaza con 404 una ruta marcada fuera de ese prefijo.
+    - En cualquier host distinto del reservado responde el mismo cuerpo que una ruta inexistente.
+    - Las escrituras exigen el encabezado `Origin` igual a `PLATAFORMA_ORIGEN` (403 si falta o no coincide).
+    - Valida la sesión del servidor en cada petición (la validación renueva la actividad, D36) y deja la sesión en la solicitud.
+    - Sin MFA completo deniega por defecto con `403` y `codigo: MFA_PENDIENTE`; solo pasan las rutas con `@AntesDeMfa()`. `@SinSesionPlataforma()` solo se usa en el inicio de sesión.
+  - **Rutas.** `POST /api/plataforma/sesion/iniciar` (`{ correo, contrasena }`), `GET /api/plataforma/sesion` (operador `{ id, nombre, correo }`, `mfaCompletado` y `venceEn`, sin datos de empresas) y `POST /api/plataforma/sesion/cerrar` (204). El inventario de rutas las clasifica como exclusiones justificadas.
+  - **Inicio de sesión.**
+    - Correo normalizado como en el aprovisionamiento (NFC, recorte y minúsculas) y contraseña con NFKC.
+    - Verificación Argon2id con `crypto.argon2` de Node, sin dependencias nuevas, leyendo los parámetros del hash PHC dentro de límites; un correo inexistente se verifica contra parámetros simulados de igual costo.
+    - Correo inexistente, sin verificar o inactivo, contraseña errónea o una base que no crea la sesión responden el mismo 401 («El correo o la contraseña no son correctos.»), sin cookie.
+    - Si la versión de credencial cambió entre la lectura y la creación de la sesión (un restablecimiento simultáneo), la sesión se cierra y responde 401.
+    - Una cookie previa del mismo navegador se cierra al iniciar otra sesión.
+    - Un fallo de la base responde 503 con un mensaje fijo.
+  - **Transporte (decisión de implementación de D35).** Cookie de sesión `HttpOnly`, `SameSite=Strict`, `Path=/`, sin `Domain` y con `Max-Age` igual al vencimiento absoluto. Con https se llama `__Host-almacenity_plataforma` y lleva `Secure`; con http (solo desarrollo local) se llama `almacenity_plataforma`. El identificador nunca va en el cuerpo ni en encabezados de respuesta distintos de `Set-Cookie`, y la respuesta del inicio lleva `Cache-Control: no-store`.
+    - Motivo: el JavaScript de la página no puede leer el identificador, y al no tener `Domain` el navegador no lo envía a los subdominios de empresa.
+    - CSRF: `SameSite=Strict`, la comprobación de `Origin` en toda escritura y la ausencia de CORS, que obliga a una petición del mismo origen para enviar JSON.
+    - Límite: un cliente que no maneje cookies (por ejemplo, la futura app nativa) no puede usar la plataforma; la plataforma es solo web.
+  - **Pruebas.**
+    - Unitarias: `origen-plataforma.spec.ts`, `cookie-sesion.spec.ts`, `contrasena-operador.spec.ts` (compatibilidad con el hash del script, NFKC, hashes inválidos), `plataforma.guard.spec.ts` (marca, host, `Origin`, cookie, MFA) y `autenticacion-plataforma.service.spec.ts` (401 genérico, carrera de versión, cierre de la sesión anterior, 503 sin detalles); `autenticacion.guard.spec.ts` y `permisos.guard.spec.ts` no corren con la marca.
+    - E2E (`test/autenticacion-plataforma.e2e-spec.ts`):
+      - inicio en el origen reservado con la cookie y solo el hash en la base;
+      - sesión actual sin datos de empresas y renovación de la actividad;
+      - mismo 401 para los cuatro casos de fallo, sin crear sesiones;
+      - 404 idéntico al de una ruta inexistente en un subdominio de empresa, el dominio sin subdominio, `localhost` y otro dominio;
+      - 403 sin `Origin` o con otro origen;
+      - el token de empresa no sirve en plataforma ni la cookie de plataforma en rutas de empresa, en ningún host;
+      - cierre, reemplazo de la sesión anterior e invalidez al subir la versión de credencial;
+      - sin MFA solo pasan las rutas previas;
+      - una ruta bajo `/api/plataforma` sin la marca responde 404;
+      - la marca está en todos los controladores de `/api/plataforma` y en ningún otro.
 
 **15b-7. MFA con TOTP y códigos de recuperación.**
 - **Alcance.**

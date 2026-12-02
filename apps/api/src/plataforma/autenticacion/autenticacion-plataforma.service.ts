@@ -1,0 +1,120 @@
+import { Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import {
+  SesionesPlataformaService,
+  type SesionOperadorValida,
+} from '../sesiones/sesiones-plataforma.service';
+import {
+  AutenticacionPlataformaRepository,
+  type OperadorParaInicio,
+} from './autenticacion-plataforma.repository';
+import { normalizarCorreoOperador, verificarContrasenaOperador } from './contrasena-operador';
+import {
+  MENSAJE_CREDENCIALES_PLATAFORMA,
+  MENSAJE_PLATAFORMA_NO_DISPONIBLE,
+  MENSAJE_SESION_PLATAFORMA_INVALIDA,
+} from './mensajes-plataforma';
+import type { SesionPlataformaActual } from './solicitud-plataforma';
+
+export interface SesionPlataformaIniciada {
+  identificador: string;
+  venceEn: Date;
+}
+
+export interface EstadoSesionPlataforma {
+  operador: { id: number; nombre: string; correo: string };
+  mfaCompletado: boolean;
+  venceEn: string;
+}
+
+async function disponible<T>(operacion: () => Promise<T>): Promise<T> {
+  try {
+    return await operacion();
+  } catch {
+    throw new ServiceUnavailableException(MENSAJE_PLATAFORMA_NO_DISPONIBLE);
+  }
+}
+
+function credencialesInvalidas(): UnauthorizedException {
+  return new UnauthorizedException(MENSAJE_CREDENCIALES_PLATAFORMA);
+}
+
+@Injectable()
+export class AutenticacionPlataformaService {
+  constructor(
+    private readonly repositorio: AutenticacionPlataformaRepository,
+    private readonly sesiones: SesionesPlataformaService,
+  ) {}
+
+  async iniciarSesion(
+    correo: string,
+    contrasena: string,
+    anterior: string | null,
+  ): Promise<SesionPlataformaIniciada> {
+    const repositorio = this.repositorio;
+    const operador: OperadorParaInicio | null = await disponible(function () {
+      return repositorio.buscarParaInicio(normalizarCorreoOperador(correo));
+    });
+    const valida = await verificarContrasenaOperador(
+      contrasena,
+      operador ? operador.contrasenaHash : null,
+    );
+    if (!operador || !valida || !operador.activo || !operador.correoVerificado) {
+      throw credencialesInvalidas();
+    }
+    const sesiones = this.sesiones;
+    const creada = await disponible(function () {
+      return sesiones.crear(operador.id);
+    });
+    if (!creada) {
+      throw credencialesInvalidas();
+    }
+    const sesion: SesionOperadorValida | null = await disponible(function () {
+      return sesiones.validar(creada.identificador);
+    });
+    if (!sesion || sesion.versionCredencial !== operador.versionCredencial) {
+      await disponible(function () {
+        return sesiones.cerrar(creada.identificador);
+      });
+      throw credencialesInvalidas();
+    }
+    if (anterior !== null && anterior !== creada.identificador) {
+      await disponible(function () {
+        return sesiones.cerrar(anterior);
+      });
+    }
+    return { identificador: creada.identificador, venceEn: sesion.venceEn };
+  }
+
+  async validarSesion(identificador: string | null): Promise<SesionPlataformaActual | null> {
+    if (identificador === null) {
+      return null;
+    }
+    const sesiones = this.sesiones;
+    const sesion = await disponible(function () {
+      return sesiones.validar(identificador);
+    });
+    return sesion ? { ...sesion, identificador } : null;
+  }
+
+  async estado(sesion: SesionPlataformaActual): Promise<EstadoSesionPlataforma> {
+    const repositorio = this.repositorio;
+    const operador = await disponible(function () {
+      return repositorio.buscarResumen(sesion.operadorId);
+    });
+    if (!operador) {
+      throw new UnauthorizedException(MENSAJE_SESION_PLATAFORMA_INVALIDA);
+    }
+    return {
+      operador: { id: operador.id, nombre: operador.nombre, correo: operador.correo },
+      mfaCompletado: sesion.mfaCompletado,
+      venceEn: sesion.venceEn.toISOString(),
+    };
+  }
+
+  async cerrarSesion(sesion: SesionPlataformaActual): Promise<void> {
+    const sesiones = this.sesiones;
+    await disponible(function () {
+      return sesiones.cerrar(sesion.identificador);
+    });
+  }
+}

@@ -11,6 +11,7 @@ import { FiltroExcepciones } from './comun/filtros/filtro-excepciones';
 import { crearExcepcionValidacion } from './comun/validacion/excepcion-validacion';
 import { FinanzasModule } from './finanzas/finanzas.module';
 import { InventarioModule } from './inventario/inventario.module';
+import { PlataformaModule } from './plataforma/plataforma.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SeguridadModule } from './seguridad/seguridad.module';
 import { VentasModule } from './ventas/ventas.module';
@@ -27,6 +28,7 @@ import { VentasModule } from './ventas/ventas.module';
     VentasModule,
     FinanzasModule,
     TiempoRealModule,
+    PlataformaModule,
   ],
   controllers: [AppController],
   providers: [
