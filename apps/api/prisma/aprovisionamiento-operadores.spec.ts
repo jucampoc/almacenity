@@ -11,12 +11,26 @@ import {
   SALIDA_ERROR,
   validarContrasena,
   VARIABLE_CONEXION_OPERADORES,
+  VARIABLE_ORIGEN_PLATAFORMA,
+  validarOrigenPlataforma,
   type ConexionOperadores,
 } from './aprovisionamiento-operadores';
 import { terminalFalsa } from './terminal-falsa';
+import {
+  CanalNoConfigurado,
+  CanalSimulado,
+  ErrorCanalCorreo,
+  MENSAJE_CONFIGURACION_INVALIDA,
+  type CanalCorreoOperadores,
+} from '../src/plataforma/verificacion-correo/canal-correo';
+import { calcularHashToken } from '../src/plataforma/verificacion-correo/token-verificacion';
 
 const FRASE = 'cuarto azul junto a la bodega del rio';
 const URL_OPERADORES = 'postgresql://rol_operadores:clave-de-operadores@localhost:5432/base_prueba';
+const ORIGEN = 'https://admin.almacenity.test';
+const PATRON_ENLACE =
+  /^https:\/\/admin\.almacenity\.test\/verificar-correo#token=([A-Za-z0-9_-]{43})$/;
+const VACIA = { rows: [] };
 const FORMATO_PHC = /^\$argon2id\$v=19\$m=19456,t=2,p=1\$([A-Za-z0-9+/]{22})\$([A-Za-z0-9+/]{43})$/;
 
 function mensajeDe(operacion: () => unknown): string {
@@ -231,18 +245,24 @@ describe('aprovisionamiento de operadores', function () {
       conexion: ConexionOperadores,
       variables: Record<string, string | undefined> = {
         [VARIABLE_CONEXION_OPERADORES]: URL_OPERADORES,
+        [VARIABLE_ORIGEN_PLATAFORMA]: ORIGEN,
       },
       interactiva = true,
+      canal: CanalCorreoOperadores = new CanalSimulado(),
     ) {
       const terminal = terminalFalsa(fragmentos, interactiva);
       const errores: string[] = [];
       const conectar = jest.fn(function () {
         return Promise.resolve(conexion);
       });
+      const crearCanal = jest.fn(function () {
+        return canal;
+      });
       return {
         terminal,
         errores,
         conectar,
+        crearCanal,
         valores: {
           argumentos,
           variables,
@@ -254,6 +274,7 @@ describe('aprovisionamiento de operadores', function () {
             },
           },
           conectar,
+          crearCanal,
         },
       };
     }
@@ -269,30 +290,51 @@ describe('aprovisionamiento de operadores', function () {
       }
     }
 
-    it('crea el operador con el hash, sin verificar el correo, y no muestra secretos', async function () {
-      const { conexion, consultas } = conexionFalsa([{ rows: [{ id: 7 }] }]);
+    it('crea el operador y su token en una transacción, envía el enlace y no muestra secretos', async function () {
+      const { conexion, consultas } = conexionFalsa([VACIA, { rows: [{ id: 7 }] }, VACIA, VACIA]);
+      const canal = new CanalSimulado();
       const prueba = entorno(
         ['crear', '--correo', ' Ana@Ejemplo.co ', '--nombre', 'Ana'],
         [[`${FRASE}\r`], [`${FRASE}\r`]],
         conexion,
+        undefined,
+        true,
+        canal,
       );
 
       const codigo = await ejecutarCli(prueba.valores);
 
       expect(codigo).toBe(SALIDA_CORRECTA);
       expect(prueba.conectar).toHaveBeenCalledWith(URL_OPERADORES);
-      expect(consultas).toHaveLength(1);
-      expect(consultas[0].texto).toMatch(/INSERT INTO operadores_plataforma/);
-      expect(consultas[0].texto).not.toMatch(/correo_verificado_en/);
-      const [nombre, correo, hash] = consultas[0].valores as string[];
+      expect(
+        consultas.map(function (consulta) {
+          return consulta.texto.trim().split(/\s+/).slice(0, 3).join(' ');
+        }),
+      ).toEqual([
+        'BEGIN',
+        'INSERT INTO operadores_plataforma',
+        'INSERT INTO verificaciones_correo_operador',
+        'COMMIT',
+      ]);
+      expect(consultas[1].texto).not.toMatch(/correo_verificado_en/);
+      const [nombre, correo, hash] = consultas[1].valores as string[];
       expect([nombre, correo]).toEqual(['Ana', 'ana@ejemplo.co']);
       expect(hash).toMatch(FORMATO_PHC);
+      const [operadorId, tokenHash, vigencia] = consultas[2].valores as [number, string, string];
+      expect([operadorId, vigencia]).toEqual([7, '24 hours']);
+      expect(canal.enviados).toHaveLength(1);
+      expect(canal.enviados[0].destinatario).toBe('ana@ejemplo.co');
+      const token = (PATRON_ENLACE.exec(canal.enviados[0].enlace) as RegExpExecArray)[1];
+      expect(calcularHashToken(token)).toBe(tokenHash);
       expect(conexion.end.mock.calls).toHaveLength(1);
       const salida = prueba.terminal.salida.texto() + prueba.errores.join('');
       expect(salida).toContain(
-        'Operador #7 creado con el correo ana@ejemplo.co, pendiente de verificar.',
+        'Operador #7 creado con el correo ana@ejemplo.co, pendiente de verificar. Se envió el correo de verificación.',
       );
       sinSecretos(salida, hash);
+      expect(salida).not.toContain(token);
+      expect(salida).not.toContain(tokenHash);
+      expect(salida).not.toContain('verificar-correo');
     });
 
     it('restablece la contraseña y sube la versión de credencial', async function () {
@@ -454,17 +496,257 @@ describe('aprovisionamiento de operadores', function () {
     });
 
     it('un correo duplicado informa el conflicto sin cambiar nada', async function () {
-      const { conexion } = conexionFalsa(Object.assign(new Error('duplicado'), { code: '23505' }));
+      const { conexion } = conexionFalsa(
+        Object.assign(new Error('duplicado'), {
+          code: '23505',
+          constraint: 'operadores_plataforma_correo_key',
+        }),
+      );
+      const canal = new CanalSimulado();
       const prueba = entorno(
         ['crear', '--correo', 'ana@ejemplo.co', '--nombre', 'Ana'],
         [[`${FRASE}\r`], [`${FRASE}\r`]],
         conexion,
+        undefined,
+        true,
+        canal,
       );
 
       expect(await ejecutarCli(prueba.valores)).toBe(SALIDA_ERROR);
       expect(prueba.errores.join('')).toBe(
         'Ya existe un operador con ese correo. No se cambió nada.\n',
       );
+      expect(canal.enviados).toEqual([]);
+    });
+
+    function canalQueFalla(error: Error): CanalCorreoOperadores {
+      return {
+        enviarVerificacion: function () {
+          return Promise.reject(error);
+        },
+      };
+    }
+
+    it.each([
+      ['el canal no configurado', new CanalNoConfigurado()],
+      [
+        'un error SMTP con código',
+        canalQueFalla(new ErrorCanalCorreo('No se pudo enviar el correo de verificación.', '550')),
+      ],
+      [
+        'un error inesperado con secretos en el mensaje',
+        canalQueFalla(
+          new Error(`fallo con ana@ejemplo.co ${URL_OPERADORES} verificar-correo#token=x`),
+        ),
+      ],
+      [
+        'un error del canal con un código no reconocido',
+        canalQueFalla(new ErrorCanalCorreo('No se pudo enviar.', 'ana@ejemplo.co')),
+      ],
+    ])(
+      'si falla el envío con %s, deja el operador creado sin filtrar secretos',
+      async function (_caso, canal) {
+        const { conexion, consultas } = conexionFalsa([VACIA, { rows: [{ id: 9 }] }, VACIA, VACIA]);
+        const prueba = entorno(
+          ['crear', '--correo', 'ana@ejemplo.co', '--nombre', 'Ana'],
+          [[`${FRASE}\r`], [`${FRASE}\r`]],
+          conexion,
+          undefined,
+          true,
+          canal,
+        );
+
+        expect(await ejecutarCli(prueba.valores)).toBe(SALIDA_ERROR);
+        expect(consultas[consultas.length - 1].texto).toBe('COMMIT');
+        const salida = prueba.terminal.salida.texto();
+        const errores = prueba.errores.join('');
+        expect(salida).toContain('Operador #9 creado, pendiente de verificar.');
+        expect(errores).toMatch(
+          /^No se pudo enviar el correo de verificación\.( Código: 550\.)? Reenvíalo con el comando reenviar-verificacion\.\n$/,
+        );
+        const tokenHash = consultas[2].valores[1] as string;
+        const texto = salida + errores;
+        sinSecretos(texto, tokenHash);
+        expect(texto).not.toContain('ana@ejemplo.co');
+        expect(texto).not.toContain('verificar-correo');
+        expect(texto).not.toContain('token=');
+      },
+    );
+
+    it('reenvía: bloquea al operador, revoca el token pendiente, emite otro y lo envía tras confirmar', async function () {
+      const { conexion, consultas } = conexionFalsa([
+        VACIA,
+        { rows: [{ id: 7, activo: true, verificado: false }] },
+        VACIA,
+        VACIA,
+        VACIA,
+      ]);
+      const enviados: string[] = [];
+      const canal: CanalCorreoOperadores = {
+        enviarVerificacion: function (mensaje) {
+          enviados.push(`${consultas[consultas.length - 1].texto}|${mensaje.enlace}`);
+          return Promise.resolve();
+        },
+      };
+      const prueba = entorno(
+        ['reenviar-verificacion', '--correo', 'ana@ejemplo.co'],
+        [],
+        conexion,
+        undefined,
+        true,
+        canal,
+      );
+
+      expect(await ejecutarCli(prueba.valores)).toBe(SALIDA_CORRECTA);
+      expect(prueba.terminal.entrada.setRawMode.mock.calls).toEqual([]);
+      expect(
+        consultas.map(function (consulta) {
+          return consulta.texto.trim().split(/\s+/).slice(0, 2).join(' ');
+        }),
+      ).toEqual([
+        'BEGIN',
+        'SELECT id,',
+        'UPDATE verificaciones_correo_operador',
+        'INSERT INTO',
+        'COMMIT',
+      ]);
+      expect(consultas[1].texto).toMatch(/FOR UPDATE/);
+      expect(consultas[2].texto).toMatch(/usado_en IS NULL AND revocado_en IS NULL/);
+      expect(enviados).toHaveLength(1);
+      const [ultimaConsulta, enlace] = enviados[0].split('|');
+      expect(ultimaConsulta).toBe('COMMIT');
+      const token = (PATRON_ENLACE.exec(enlace) as RegExpExecArray)[1];
+      expect(calcularHashToken(token)).toBe(consultas[3].valores[1]);
+      expect(prueba.terminal.salida.texto()).toContain(
+        'Se reenvió el correo de verificación del operador #7. El enlace anterior quedó revocado.',
+      );
+    });
+
+    it.each([
+      ['inexistente', [], 'No existe un operador con ese correo.'],
+      [
+        'inactivo',
+        [{ id: 7, activo: false, verificado: false }],
+        'El operador está desactivado: no se envía verificación. No se cambió nada.',
+      ],
+      [
+        'ya verificado',
+        [{ id: 7, activo: true, verificado: true }],
+        'El correo del operador ya está verificado: no se envía verificación. No se cambió nada.',
+      ],
+    ])(
+      'no reenvía a un operador %s y revierte la transacción',
+      async function (_caso, filas, mensaje) {
+        const { conexion, consultas } = conexionFalsa([VACIA, { rows: filas }, VACIA]);
+        const canal = new CanalSimulado();
+        const prueba = entorno(
+          ['reenviar-verificacion', '--correo', 'ana@ejemplo.co'],
+          [],
+          conexion,
+          undefined,
+          true,
+          canal,
+        );
+
+        expect(await ejecutarCli(prueba.valores)).toBe(SALIDA_ERROR);
+        expect(prueba.errores.join('')).toBe(`${mensaje}\n`);
+        expect(
+          consultas.map(function (consulta) {
+            return consulta.texto.trim().split(/\s+/)[0];
+          }),
+        ).toEqual(['BEGIN', 'SELECT', 'ROLLBACK']);
+        expect(canal.enviados).toEqual([]);
+      },
+    );
+
+    it('si falla el reenvío, informa que se puede volver a reenviar sin filtrar secretos', async function () {
+      const { conexion } = conexionFalsa([
+        VACIA,
+        { rows: [{ id: 7, activo: true, verificado: false }] },
+        VACIA,
+        VACIA,
+        VACIA,
+      ]);
+      const prueba = entorno(
+        ['reenviar-verificacion', '--correo', 'ana@ejemplo.co'],
+        [],
+        conexion,
+        undefined,
+        true,
+        new CanalNoConfigurado(),
+      );
+
+      expect(await ejecutarCli(prueba.valores)).toBe(SALIDA_ERROR);
+      const texto = prueba.terminal.salida.texto() + prueba.errores.join('');
+      expect(texto).toContain('sigue pendiente de verificar');
+      expect(prueba.errores.join('')).toBe(
+        'No se pudo enviar el correo de verificación. Vuelve a ejecutar reenviar-verificacion.\n',
+      );
+      expect(texto).not.toContain('ana@ejemplo.co');
+      expect(texto).not.toContain('token=');
+    });
+
+    it.each([
+      ['sin origen', undefined],
+      ['con ruta', 'https://admin.almacenity.test/panel'],
+      ['con consulta', 'https://admin.almacenity.test/?a=1'],
+      ['con fragmento', 'https://admin.almacenity.test/#x'],
+      ['con credenciales', 'https://usuario:clave@admin.almacenity.test'],
+      ['con otro protocolo', 'ftp://admin.almacenity.test'],
+      ['inválido', 'no es url'],
+    ])(
+      'crear y reenviar fallan %s antes de pedir contraseña o conectarse',
+      async function (_caso, origen) {
+        for (const argumentos of [
+          ['crear', '--correo', 'ana@ejemplo.co', '--nombre', 'Ana'],
+          ['reenviar-verificacion', '--correo', 'ana@ejemplo.co'],
+        ]) {
+          const { conexion } = conexionFalsa([]);
+          const prueba = entorno(argumentos, [[`${FRASE}\r`]], conexion, {
+            [VARIABLE_CONEXION_OPERADORES]: URL_OPERADORES,
+            [VARIABLE_ORIGEN_PLATAFORMA]: origen,
+          });
+
+          expect(await ejecutarCli(prueba.valores)).toBe(SALIDA_ERROR);
+          expect(prueba.errores.join('')).toMatch(/^Define PLATAFORMA_ORIGEN/);
+          expect(prueba.errores.join('')).not.toContain('clave');
+          expect(prueba.conectar).not.toHaveBeenCalled();
+          expect(prueba.terminal.entrada.setRawMode.mock.calls).toEqual([]);
+        }
+      },
+    );
+
+    it('acepta el origen con o sin barra final y lo normaliza', function () {
+      expect(validarOrigenPlataforma('https://admin.almacenity.test/')).toBe(ORIGEN);
+      expect(validarOrigenPlataforma('http://admin.localhost:5173')).toBe(
+        'http://admin.localhost:5173',
+      );
+    });
+
+    it('una configuración de canal inválida falla antes de pedir contraseña o conectarse', async function () {
+      const { conexion } = conexionFalsa([]);
+      const prueba = entorno(
+        ['crear', '--correo', 'ana@ejemplo.co', '--nombre', 'Ana'],
+        [[`${FRASE}\r`]],
+        conexion,
+      );
+      prueba.crearCanal.mockImplementation(function () {
+        throw new ErrorCanalCorreo(MENSAJE_CONFIGURACION_INVALIDA);
+      });
+
+      expect(await ejecutarCli(prueba.valores)).toBe(SALIDA_ERROR);
+      expect(prueba.errores.join('')).toBe(`${MENSAJE_CONFIGURACION_INVALIDA}\n`);
+      expect(prueba.conectar).not.toHaveBeenCalled();
+    });
+
+    it('restablecer y desactivar no usan el canal ni el origen', async function () {
+      const { conexion } = conexionFalsa([{ rows: [{ id: 7, version: 2 }] }]);
+      const prueba = entorno(['desactivar', '--correo', 'ana@ejemplo.co'], [], conexion, {
+        [VARIABLE_CONEXION_OPERADORES]: URL_OPERADORES,
+      });
+
+      expect(await ejecutarCli(prueba.valores)).toBe(SALIDA_CORRECTA);
+      expect(prueba.crearCanal).not.toHaveBeenCalled();
     });
 
     it('restablecer o desactivar un correo inexistente lo informa', async function () {

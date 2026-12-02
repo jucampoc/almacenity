@@ -1,6 +1,14 @@
 import { argon2, randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import {
+  ErrorCanalCorreo,
+  type CanalCorreoOperadores,
+} from '../src/plataforma/verificacion-correo/canal-correo';
+import {
+  calcularHashToken,
+  generarTokenVerificacion,
+} from '../src/plataforma/verificacion-correo/token-verificacion';
+import {
   EntradaCancelada,
   esInteractiva,
   leerSinEco,
@@ -10,6 +18,9 @@ import {
 } from './entrada-sin-eco';
 
 export const VARIABLE_CONEXION_OPERADORES = 'DATABASE_URL_OPERADORES_ADMIN';
+export const VARIABLE_ORIGEN_PLATAFORMA = 'PLATAFORMA_ORIGEN';
+export const RUTA_VERIFICACION_CORREO = '/verificar-correo';
+export const VIGENCIA_TOKEN_VERIFICACION = '24 hours';
 export const SALIDA_CORRECTA = 0;
 export const SALIDA_ERROR = 1;
 export const LONGITUD_MINIMA_CONTRASENA = 15;
@@ -76,7 +87,7 @@ export const CONTRASENAS_COMUNES: readonly string[] = [
   'welcomewelcome123',
 ];
 
-const COMANDOS = ['crear', 'restablecer', 'desactivar'] as const;
+const COMANDOS = ['crear', 'restablecer', 'desactivar', 'reenviar-verificacion'] as const;
 export type Comando = (typeof COMANDOS)[number];
 
 export interface Solicitud {
@@ -97,6 +108,7 @@ export interface EntornoCli {
   salida: SalidaTerminal;
   errores: { write(texto: string): unknown };
   conectar(url: string): Promise<ConexionOperadores>;
+  crearCanal(): CanalCorreoOperadores;
 }
 
 export const USO = [
@@ -104,7 +116,9 @@ export const USO = [
   '  npm run operadores:aprovisionar -- crear --correo <correo> --nombre <nombre>',
   '  npm run operadores:aprovisionar -- restablecer --correo <correo>',
   '  npm run operadores:aprovisionar -- desactivar --correo <correo>',
+  '  npm run operadores:aprovisionar -- reenviar-verificacion --correo <correo>',
   `Usa solo ${VARIABLE_CONEXION_OPERADORES}. La contraseña se pide sin eco en la terminal.`,
+  `Crear y reenviar envían el enlace de verificación con el origen de ${VARIABLE_ORIGEN_PLATAFORMA}.`,
 ].join('\n');
 
 export class ErrorAprovisionamiento extends Error {
@@ -255,24 +269,116 @@ export interface CambioDeCredencial {
 
 const OPERADOR_NO_ENCONTRADO = 'No existe un operador con ese correo.';
 
+async function enTransaccion<T>(
+  conexion: Pick<ConexionOperadores, 'query'>,
+  operacion: () => Promise<T>,
+): Promise<T> {
+  await conexion.query('BEGIN', []);
+  try {
+    const resultado = await operacion();
+    await conexion.query('COMMIT', []);
+    return resultado;
+  } catch (error) {
+    await conexion.query('ROLLBACK', []).catch(function () {
+      return undefined;
+    });
+    throw error;
+  }
+}
+
+async function insertarToken(
+  conexion: Pick<ConexionOperadores, 'query'>,
+  operadorId: number,
+  tokenHash: string,
+): Promise<void> {
+  await conexion.query(
+    `INSERT INTO verificaciones_correo_operador (operador_id, token_hash, vence_en)
+     VALUES ($1, $2, now() + $3::interval)`,
+    [operadorId, tokenHash, VIGENCIA_TOKEN_VERIFICACION],
+  );
+}
+
 export async function crearOperador(
   conexion: Pick<ConexionOperadores, 'query'>,
-  datos: { nombre: string; correo: string; contrasenaHash: string },
+  datos: { nombre: string; correo: string; contrasenaHash: string; tokenHash: string },
 ): Promise<OperadorCreado> {
   try {
-    const { rows } = await conexion.query<{ id: number }>(
-      `INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, actualizado_en)
-       VALUES ($1, $2, $3, now())
-       RETURNING id`,
-      [datos.nombre, datos.correo, datos.contrasenaHash],
-    );
-    return { id: rows[0].id };
+    return await enTransaccion(conexion, async function () {
+      const { rows } = await conexion.query<{ id: number }>(
+        `INSERT INTO operadores_plataforma (nombre, correo, contrasena_hash, actualizado_en)
+         VALUES ($1, $2, $3, now())
+         RETURNING id`,
+        [datos.nombre, datos.correo, datos.contrasenaHash],
+      );
+      await insertarToken(conexion, rows[0].id, datos.tokenHash);
+      return { id: rows[0].id };
+    });
   } catch (error) {
-    if ((error as { code?: unknown }).code === '23505') {
+    if ((error as { constraint?: unknown }).constraint === 'operadores_plataforma_correo_key') {
       throw new ErrorAprovisionamiento('Ya existe un operador con ese correo. No se cambió nada.');
     }
     throw error;
   }
+}
+
+export async function emitirTokenDeReenvio(
+  conexion: Pick<ConexionOperadores, 'query'>,
+  datos: { correo: string; tokenHash: string },
+): Promise<OperadorCreado> {
+  return enTransaccion(conexion, async function () {
+    const { rows } = await conexion.query<{ id: number; activo: boolean; verificado: boolean }>(
+      `SELECT id, activo, correo_verificado_en IS NOT NULL AS "verificado"
+       FROM operadores_plataforma WHERE correo = $1
+       FOR UPDATE`,
+      [datos.correo],
+    );
+    if (rows.length === 0) {
+      throw new ErrorAprovisionamiento(OPERADOR_NO_ENCONTRADO);
+    }
+    const [operador] = rows;
+    if (!operador.activo) {
+      throw new ErrorAprovisionamiento(
+        'El operador está desactivado: no se envía verificación. No se cambió nada.',
+      );
+    }
+    if (operador.verificado) {
+      throw new ErrorAprovisionamiento(
+        'El correo del operador ya está verificado: no se envía verificación. No se cambió nada.',
+      );
+    }
+    await conexion.query(
+      `UPDATE verificaciones_correo_operador SET revocado_en = now()
+       WHERE operador_id = $1 AND usado_en IS NULL AND revocado_en IS NULL`,
+      [operador.id],
+    );
+    await insertarToken(conexion, operador.id, datos.tokenHash);
+    return { id: operador.id };
+  });
+}
+
+export function validarOrigenPlataforma(origen: string | undefined): string {
+  const mensaje = `Define ${VARIABLE_ORIGEN_PLATAFORMA} con el origen de la plataforma (por ejemplo https://admin.<dominio>), sin ruta, consulta ni credenciales.`;
+  if (!origen || !URL.canParse(origen)) {
+    throw new ErrorAprovisionamiento(mensaje);
+  }
+  const url = new URL(origen);
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash ||
+    origen.includes('?') ||
+    origen.includes('#')
+  ) {
+    throw new ErrorAprovisionamiento(mensaje);
+  }
+  return url.origin;
+}
+
+export function enlaceDeVerificacion(origen: string, token: string): string {
+  return `${origen}${RUTA_VERIFICACION_CORREO}#token=${token}`;
 }
 
 export async function restablecerContrasena(
@@ -333,7 +439,8 @@ function mensajeDeError(error: unknown): string {
   if (
     error instanceof ErrorAprovisionamiento ||
     error instanceof EntradaCancelada ||
-    error instanceof TerminalNoInteractiva
+    error instanceof TerminalNoInteractiva ||
+    error instanceof ErrorCanalCorreo
   ) {
     return error.message;
   }
@@ -343,30 +450,92 @@ function mensajeDeError(error: unknown): string {
     : 'No se pudo completar la operación.';
 }
 
+const CODIGO_CANAL_SEGURO = /^(\d{3}|conexión cerrada|tiempo agotado)$/;
+
+function motivoDeEnvioFallido(error: unknown): string {
+  return error instanceof ErrorCanalCorreo &&
+    error.codigo !== undefined &&
+    CODIGO_CANAL_SEGURO.test(error.codigo)
+    ? ` Código: ${error.codigo}.`
+    : '';
+}
+
+async function enviarVerificacion(
+  canal: CanalCorreoOperadores,
+  correo: string,
+  enlace: string,
+): Promise<string | undefined> {
+  try {
+    await canal.enviarVerificacion({ destinatario: correo, enlace });
+    return undefined;
+  } catch (error) {
+    return motivoDeEnvioFallido(error);
+  }
+}
+
+interface Resultado {
+  salida: string;
+  error?: string;
+}
+
 async function aplicar(
   conexion: ConexionOperadores,
   solicitud: Solicitud,
   contrasenaHash: string | undefined,
-): Promise<string> {
-  if (solicitud.comando === 'crear') {
-    const creado = await crearOperador(conexion, {
-      nombre: solicitud.nombre as string,
-      correo: solicitud.correo,
-      contrasenaHash: contrasenaHash as string,
-    });
-    return `Operador #${creado.id} creado con el correo ${solicitud.correo}, pendiente de verificar.`;
+  verificacion: { canal: CanalCorreoOperadores; origen: string } | undefined,
+): Promise<Resultado> {
+  if (solicitud.comando === 'crear' || solicitud.comando === 'reenviar-verificacion') {
+    const { canal, origen } = verificacion as { canal: CanalCorreoOperadores; origen: string };
+    const token = generarTokenVerificacion();
+    const tokenHash = calcularHashToken(token);
+    const operador =
+      solicitud.comando === 'crear'
+        ? await crearOperador(conexion, {
+            nombre: solicitud.nombre as string,
+            correo: solicitud.correo,
+            contrasenaHash: contrasenaHash as string,
+            tokenHash,
+          })
+        : await emitirTokenDeReenvio(conexion, { correo: solicitud.correo, tokenHash });
+    const fallo = await enviarVerificacion(
+      canal,
+      solicitud.correo,
+      enlaceDeVerificacion(origen, token),
+    );
+    if (solicitud.comando === 'crear') {
+      return fallo === undefined
+        ? {
+            salida: `Operador #${operador.id} creado con el correo ${solicitud.correo}, pendiente de verificar. Se envió el correo de verificación.`,
+          }
+        : {
+            salida: `Operador #${operador.id} creado, pendiente de verificar.`,
+            error: `No se pudo enviar el correo de verificación.${fallo} Reenvíalo con el comando reenviar-verificacion.`,
+          };
+    }
+    return fallo === undefined
+      ? {
+          salida: `Se reenvió el correo de verificación del operador #${operador.id}. El enlace anterior quedó revocado.`,
+        }
+      : {
+          salida: `Se revocó el enlace anterior del operador #${operador.id}, que sigue pendiente de verificar.`,
+          error: `No se pudo enviar el correo de verificación.${fallo} Vuelve a ejecutar reenviar-verificacion.`,
+        };
   }
   if (solicitud.comando === 'restablecer') {
     const cambio = await restablecerContrasena(conexion, {
       correo: solicitud.correo,
       contrasenaHash: contrasenaHash as string,
     });
-    return `Contraseña del operador #${cambio.id} restablecida. Versión de credencial ${cambio.version}: sus sesiones anteriores quedan invalidadas.`;
+    return {
+      salida: `Contraseña del operador #${cambio.id} restablecida. Versión de credencial ${cambio.version}: sus sesiones anteriores quedan invalidadas.`,
+    };
   }
   const cambio = await desactivarOperador(conexion, { correo: solicitud.correo });
-  return cambio.yaInactivo
-    ? `El operador #${cambio.id} ya estaba desactivado. No se cambió nada.`
-    : `Operador #${cambio.id} desactivado. Versión de credencial ${cambio.version}: sus sesiones anteriores quedan invalidadas.`;
+  return {
+    salida: cambio.yaInactivo
+      ? `El operador #${cambio.id} ya estaba desactivado. No se cambió nada.`
+      : `Operador #${cambio.id} desactivado. Versión de credencial ${cambio.version}: sus sesiones anteriores quedan invalidadas.`,
+  };
 }
 
 export async function ejecutarCli(entorno: EntornoCli): Promise<number> {
@@ -387,12 +556,24 @@ export async function ejecutarCli(entorno: EntornoCli): Promise<number> {
         `${VARIABLE_CONEXION_OPERADORES} no es una URL de conexión válida.`,
       );
     }
+    const verificacion =
+      solicitud.comando === 'crear' || solicitud.comando === 'reenviar-verificacion'
+        ? {
+            origen: validarOrigenPlataforma(entorno.variables[VARIABLE_ORIGEN_PLATAFORMA]),
+            canal: entorno.crearCanal(),
+          }
+        : undefined;
     const contrasenaHash =
-      solicitud.comando === 'desactivar'
-        ? undefined
-        : await hashearContrasena(await pedirContrasenaNueva(entorno.entrada, entorno.salida));
+      solicitud.comando === 'crear' || solicitud.comando === 'restablecer'
+        ? await hashearContrasena(await pedirContrasenaNueva(entorno.entrada, entorno.salida))
+        : undefined;
     conexion = await entorno.conectar(url);
-    entorno.salida.write(`${await aplicar(conexion, solicitud, contrasenaHash)}\n`);
+    const resultado = await aplicar(conexion, solicitud, contrasenaHash, verificacion);
+    entorno.salida.write(`${resultado.salida}\n`);
+    if (resultado.error !== undefined) {
+      entorno.errores.write(`${resultado.error}\n`);
+      return SALIDA_ERROR;
+    }
     return SALIDA_CORRECTA;
   } catch (error) {
     entorno.errores.write(`${mensajeDeError(error)}\n`);

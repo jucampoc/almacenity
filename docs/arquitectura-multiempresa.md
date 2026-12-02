@@ -1713,7 +1713,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a y 15b-4b están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D32 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b y 15b-4c están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D32 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1723,7 +1723,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-4 | Verificación del correo del operador (tareas 15b-4a a 15b-4e) | 15b-3, D22, D29 a D32 |
 | 15b-4a | Tabla de tokens de verificación y sus privilegios. Implementada | 15b-2, D29 |
 | 15b-4b | Token y canales de envío (simulado y buzón local). Implementada | D31 |
-| 15b-4c | Emisión y reenvío desde el script de aprovisionamiento | 15b-3, 15b-4a, 15b-4b |
+| 15b-4c | Emisión y reenvío desde el script de aprovisionamiento. Implementada | 15b-3, 15b-4a, 15b-4b |
 | 15b-4d | Consumo del token con una función `SECURITY DEFINER`, sin ruta | 15a, 15b-4a, D30 |
 | 15b-4e | Ruta de verificación en el origen reservado | 15b-4d, 15b-6, D32 |
 | 15b-5 | Sesiones por dispositivo en el servidor | 15b-1, D24 |
@@ -1992,6 +1992,15 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Reenviar invalida el token anterior.
   - Un operador inactivo o ya verificado no recibe token.
   - La salida y los errores no contienen secretos.
+- **Implementación (15b-4c).** En `apps/api/prisma/aprovisionamiento-operadores.ts`, con la conexión de `DATABASE_URL_OPERADORES_ADMIN`.
+  - **Enlace.** `<PLATAFORMA_ORIGEN>/verificar-correo#token=<token>`. Es el contrato con 15b-4e: el token va en el fragmento, que el navegador no envía al servidor ni queda en los registros de acceso; la página de 15b-4e lo lee y lo envía en el cuerpo de una petición. `PLATAFORMA_ORIGEN` es una variable nueva: un origen http o https, sin credenciales, ruta, consulta ni fragmento. `crear` y `reenviar-verificacion` la validan, junto con la configuración del canal, antes de pedir la contraseña o conectarse.
+  - **Canal.** El script real usa `crearCanalCorreoOperadores(process.env)` de 15b-4b: buzón local o canal no configurado. El canal se inyecta en `ejecutarCli` mediante `crearCanal`; solo las pruebas pasan el `CanalSimulado`. Ninguna variable ni modo lo activa.
+  - **`crear`.** En una transacción inserta el operador y un token con `vence_en = now() + 24 horas` (D29), del que solo se guarda el hash SHA-256. Confirma y después envía. Si el envío falla, el operador queda creado y sin verificar; el script sale con código 1 e indica que se puede reenviar.
+  - **`reenviar-verificacion --correo`.** En una transacción bloquea al operador (`FOR UPDATE`) y rechaza al inexistente, al inactivo y al ya verificado sin cambiar nada; si procede, revoca el token pendiente, inserta otro con 24 horas de vigencia y confirma antes de enviar. Si el envío falla, el token anterior ya quedó revocado, el operador sigue sin verificar y el comando se puede repetir.
+  - **Mensajes.** La salida y los errores no muestran el token, el enlace ni el hash. Un fallo del envío no repite el correo ni el error del canal; como mucho añade el código SMTP, «conexión cerrada» o «tiempo agotado».
+  - **Pruebas.**
+    - Unitarias (`aprovisionamiento-operadores.spec.ts`), con una conexión falsa: orden de las consultas; envío después del `COMMIT`; el hash guardado es el del token del enlace; vigencia de 24 horas; reenvío con bloqueo, revocación e inserción; operador inexistente, inactivo o verificado sin envío y con `ROLLBACK`; fallos del canal sin secretos; validación de `PLATAFORMA_ORIGEN` y de la configuración del canal antes de conectarse.
+    - E2E (`test/aprovisionamiento-operadores.e2e-spec.ts`), con el rol de aprovisionamiento sobre `almacenity_e2e` y canales inyectados: el hash guardado corresponde al token recibido por el canal y vence a las 24 horas; reenviar revoca el anterior y deja un único token vigente; inactivo, verificado o inexistente no reciben correo ni cambian sus tokens; con el canal no configurado, el operador queda sin verificar, nada se filtra y un reenvío posterior funciona.
 
 **15b-4d. Consumo del token.**
 - **Alcance.**

@@ -299,7 +299,10 @@ describe('Migración de tokens de verificación de operadores (e2e)', function (
          RETURNING usado_en AS "usado", revocado_en AS "revocado"`,
         [operador, HASH_A],
       );
-      await cliente.query('UPDATE verificaciones_correo_operador SET revocado_en = now()');
+      await cliente.query(
+        'UPDATE verificaciones_correo_operador SET revocado_en = now() WHERE operador_id = $1',
+        [operador],
+      );
       const errores = [];
       for (const [operadorId, hash, vence] of [
         [operador, 'A'.repeat(64), "now() + interval '24 hours'"],

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import pg from 'pg';
+import { crearCanalCorreoOperadores } from '../src/plataforma/verificacion-correo/canal-smtp-local';
 import { ejecutarCli, type ConexionOperadores } from './aprovisionamiento-operadores';
 
 async function conectar(url: string): Promise<ConexionOperadores> {
@@ -15,6 +16,9 @@ void ejecutarCli({
   salida: process.stdout,
   errores: process.stderr,
   conectar,
+  crearCanal: function () {
+    return crearCanalCorreoOperadores(process.env);
+  },
 }).then(function (codigo) {
   process.exitCode = codigo;
 });
