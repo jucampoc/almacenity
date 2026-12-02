@@ -34,8 +34,6 @@ export const MENSAJE_SUBDOMINIO_OCUPADO = 'Ese subdominio ya lo usa otra empresa
 export const MENSAJE_EMPRESA_INVALIDA =
   'Revisa los datos: el identificador y el subdominio deben ser etiquetas DNS en minúsculas no reservadas.';
 export const MENSAJE_EMPRESA_OCUPADA = 'El identificador o el subdominio ya los usa otra empresa.';
-export const MENSAJE_UNA_SOLA_EMPRESA =
-  'Mientras siga la restricción de una sola empresa no se pueden crear más empresas.';
 export const MENSAJE_EMPRESA_CON_DUENO = 'La empresa ya tiene dueño; no se puede invitar a otro.';
 export const MENSAJE_INVITACION_INVALIDA_PLATAFORMA = 'El teléfono de la invitación no es válido.';
 export const MENSAJE_ALTA_NO_DISPONIBLE =
@@ -121,8 +119,6 @@ export class EmpresasPlataformaService {
         throw new BadRequestException(MENSAJE_EMPRESA_INVALIDA);
       case 'ocupada':
         throw new ConflictException(MENSAJE_EMPRESA_OCUPADA);
-      case 'una_sola_empresa':
-        throw new ConflictException(MENSAJE_UNA_SOLA_EMPRESA);
       default:
         throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
     }

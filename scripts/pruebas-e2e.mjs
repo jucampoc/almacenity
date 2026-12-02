@@ -76,10 +76,6 @@ async function recrearBase(url, base, roles) {
     await cliente.query(`DROP DATABASE IF EXISTS ${nombre} WITH (FORCE)`);
     await crearRoles(cliente, roles);
     await cliente.query(`CREATE DATABASE ${nombre}`);
-    await cliente.query(`ALTER DATABASE ${nombre} SET almacenity.permitir_varias_empresas = 'on'`);
-    await cliente.query(
-      `GRANT SET ON PARAMETER almacenity.permitir_varias_empresas TO ${cliente.escapeIdentifier(roles.migraciones.usuario)}`,
-    );
   });
   await conCliente(url, function (cliente) {
     return prepararBase(cliente, { base, ...roles });

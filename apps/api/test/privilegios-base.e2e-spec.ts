@@ -523,18 +523,6 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
     expect(error.code).toBe(PRIVILEGIO_INSUFICIENTE);
   });
 
-  it('el rol de la api no puede permitir varias empresas en la base', async function () {
-    const error = await conCliente(poolApp, async function (cliente) {
-      const { rows } = await cliente.query<{ base: string }>('SELECT current_database() AS "base"');
-      return fallaPorPrivilegio(
-        cliente,
-        `ALTER DATABASE ${cliente.escapeIdentifier(rows[0].base)} SET almacenity.permitir_varias_empresas = 'on'`,
-      );
-    });
-
-    expect(error.code).toBe(PRIVILEGIO_INSUFICIENTE);
-  });
-
   it('el rol de la api no puede adoptar el rol de migraciones', async function () {
     const error = await conCliente(poolApp, function (cliente) {
       return fallaPorPrivilegio(cliente, `SET ROLE ${rolMigraciones}`);

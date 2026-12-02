@@ -41,21 +41,11 @@ export interface SemillaEmpresaB {
 }
 
 export async function verificarBaseDePrueba(prisma: PrismaClient): Promise<void> {
-  const [fila] = await prisma.$queryRaw<{ base: string; permitida: boolean }[]>`
-    SELECT current_database() AS "base",
-           EXISTS (
-             SELECT 1 FROM pg_db_role_setting s JOIN pg_database d ON d."oid" = s."setdatabase"
-             WHERE d."datname" = current_database() AND s."setrole" = 0
-               AND 'almacenity.permitir_varias_empresas=on' = ANY (s."setconfig")
-           ) AS "permitida"`;
+  const [fila] = await prisma.$queryRaw<{ base: string }[]>`
+    SELECT current_database() AS "base"`;
   if (!fila.base.endsWith(SUFIJO_E2E)) {
     throw new Error(
       `La semilla de la empresa B solo se crea en una base de pruebas terminada en "${SUFIJO_E2E}".`,
-    );
-  }
-  if (!fila.permitida) {
-    throw new Error(
-      'La base de pruebas no tiene el permiso de varias empresas. Ejecuta las e2e con "npm run test:e2e" desde la raíz.',
     );
   }
 }

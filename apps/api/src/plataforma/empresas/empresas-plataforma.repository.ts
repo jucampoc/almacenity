@@ -14,7 +14,7 @@ export interface EmpresaPlataforma {
 export type ResultadoCambioSubdominio =
   'cambiado' | 'sin_cambios' | 'invalido' | 'ocupado' | 'inexistente' | null;
 
-export type ResultadoCrearEmpresa = 'creada' | 'invalida' | 'ocupada' | 'una_sola_empresa';
+export type ResultadoCrearEmpresa = 'creada' | 'invalida' | 'ocupada';
 
 export type ResultadoEmitirInvitacion = 'emitida' | 'inexistente' | 'con_dueno' | 'invalida';
 

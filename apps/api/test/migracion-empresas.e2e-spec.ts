@@ -1,152 +1,140 @@
 import 'dotenv/config';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test, TestingModule } from '@nestjs/testing';
-import { AppModule } from './../src/app.module';
-import { restriccionUnica } from './../src/comun/prisma/restriccion-unica';
-import type { Transaccion } from './../src/inventario/movimientos/movimientos.repository';
-import { PrismaService } from './../src/prisma/prisma.service';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import pg, { type DatabaseError } from 'pg';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { clientePropietario } from './propietario';
+import { clientePropietario, poolPropietario } from './propietario';
 
-const PERMITIR_VARIAS_EMPRESAS =
-  "DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET almacenity.permitir_varias_empresas = %L', current_database(), 'on'); END $$";
-const RETIRAR_PERMISO =
-  "DO $$ BEGIN EXECUTE format('ALTER DATABASE %I RESET almacenity.permitir_varias_empresas', current_database()); END $$";
-const CONSULTAR_PERMISO = `SELECT EXISTS (
-  SELECT 1 FROM pg_db_role_setting s JOIN pg_database d ON d."oid" = s."setdatabase"
-  WHERE d."datname" = current_database() AND s."setrole" = 0
-    AND 'almacenity.permitir_varias_empresas=on' = ANY (s."setconfig")
-) AS "habilitado"`;
+const MIGRACION_15G = join(
+  __dirname,
+  '../prisma/migrations/20270104120000_varias_empresas/migration.sql',
+);
+const REVERSION_15G = join(__dirname, '../prisma/reversiones/20270104120000_varias_empresas.sql');
+const PRIVILEGIO_INSUFICIENTE = '42501';
 
 class Revertir extends Error {}
 
-describe('Migración de empresas (e2e)', function () {
-  let app: NestExpressApplication;
+function urlDe(variable: string): string {
+  const url = process.env[variable];
+  if (!url) {
+    throw new Error(`Las pruebas e2e necesitan ${variable}. Ejecuta "npm run test:e2e".`);
+  }
+  return url;
+}
+
+async function enTransaccionRevertida<T>(operacion: (cliente: pg.PoolClient) => Promise<T>) {
+  const cliente = await poolPropietario().connect();
+  try {
+    await cliente.query('BEGIN');
+    return await operacion(cliente);
+  } finally {
+    await cliente.query('ROLLBACK');
+    cliente.release();
+  }
+}
+
+async function codigoDeError(promesa: Promise<unknown>): Promise<string | undefined> {
+  try {
+    await promesa;
+    return undefined;
+  } catch (error) {
+    return (error as DatabaseError).code ?? (error as Error).message;
+  }
+}
+
+async function conSavepoint<T>(cliente: pg.PoolClient, promesa: () => Promise<T>) {
+  await cliente.query('SAVEPOINT intento');
+  try {
+    const resultado = await promesa();
+    await cliente.query('RELEASE SAVEPOINT intento');
+    return { error: undefined, resultado };
+  } catch (error) {
+    await cliente.query('ROLLBACK TO SAVEPOINT intento');
+    return { error: error as DatabaseError, resultado: undefined };
+  }
+}
+
+async function estadoRestriccion(cliente: pg.PoolClient) {
+  const { rows } = await cliente.query<{
+    columna: boolean;
+    trigger: boolean;
+    funcion: boolean;
+    menciona: boolean;
+  }>(
+    `SELECT EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'empresas' AND column_name = 'ranura_unica') AS "columna",
+            EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'empresas_ranura_unica') AS "trigger",
+            EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'empresas_ranura_unica') AS "funcion",
+            (SELECT prosrc LIKE '%una_sola_empresa%' FROM pg_proc
+             WHERE oid = 'crear_empresa(text,text,text,text)'::regprocedure) AS "menciona"`,
+  );
+  return rows[0];
+}
+
+async function insertarEmpresa(cliente: pg.PoolClient, identificador: string) {
+  return cliente.query(
+    `INSERT INTO empresas (nombre, identificador, actualizado_en) VALUES ('Empresa', $1, now())`,
+    [identificador],
+  );
+}
+
+describe('Empresas y retiro de la restricción de una sola empresa (e2e)', function () {
   let prisma: PrismaClient;
 
-  async function permisoHabilitado(cliente: Transaccion | PrismaService): Promise<boolean> {
-    const [fila] = await cliente.$queryRawUnsafe<{ habilitado: boolean }[]>(CONSULTAR_PERMISO);
-    return fila.habilitado;
-  }
-
-  async function simularBaseReal(tx: Transaccion) {
-    await tx.$executeRawUnsafe(RETIRAR_PERMISO);
-    expect(await permisoHabilitado(tx)).toBe(false);
-    await tx.$executeRawUnsafe('UPDATE "empresas" SET "nombre" = "nombre" WHERE "id" = 1');
-  }
-
-  async function habilitarVariasEmpresas(tx: Transaccion) {
-    await tx.$executeRawUnsafe(PERMITIR_VARIAS_EMPRESAS);
-    expect(await permisoHabilitado(tx)).toBe(true);
-  }
-
-  async function enTransaccionRevertida(operacion: (tx: Transaccion) => Promise<void>) {
-    const error = await errorDe(
-      prisma.$transaction(
-        async function (tx) {
-          await operacion(tx);
-          throw new Revertir();
-        },
-        { maxWait: 10000, timeout: 30000 },
-      ),
-    );
-    if (!(error instanceof Revertir)) {
-      throw error;
-    }
-  }
-
-  async function errorDe(operacion: Promise<unknown>): Promise<unknown> {
-    try {
-      await operacion;
-    } catch (error) {
-      return error;
-    }
-    throw new Error('La operación debía fallar');
-  }
-
-  async function camposEnConflicto(tx: Transaccion, operacion: Promise<unknown>) {
-    await tx.$executeRawUnsafe('SAVEPOINT antes_del_conflicto');
-    const error = await errorDe(operacion);
-    await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT antes_del_conflicto');
-    return restriccionUnica(error);
-  }
-
-  async function rechazada(tx: Transaccion, operacion: Promise<unknown>) {
-    await tx.$executeRawUnsafe('SAVEPOINT antes_del_rechazo');
-    await expect(operacion).rejects.toThrow();
-    await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT antes_del_rechazo');
-  }
-
-  beforeAll(async function () {
-    const modulo: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = modulo.createNestApplication<NestExpressApplication>();
-    await app.init();
+  beforeAll(function () {
     prisma = clientePropietario();
-    expect(await permisoHabilitado(prisma)).toBe(true);
-  });
-
-  afterEach(async function () {
-    expect(await permisoHabilitado(prisma)).toBe(true);
-  });
-
-  afterAll(async function () {
-    await app.close();
   });
 
   it('crea una sola empresa inicial con nombre e identificador neutros', async function () {
-    const empresas = await prisma.empresa.findMany();
+    const empresas = await prisma.empresa.findMany({ where: { id: 1 } });
 
     expect(empresas).toEqual([
       expect.objectContaining({ id: 1, nombre: 'Empresa principal', identificador: 'principal' }),
     ]);
   });
 
-  it('sin el permiso de la base rechaza una segunda empresa, también tras quitar la ranura a mano', async function () {
-    await enTransaccionRevertida(async function (tx) {
-      await simularBaseReal(tx);
-      expect(
-        await camposEnConflicto(
-          tx,
-          tx.empresa.create({ data: { nombre: 'Otra empresa', identificador: 'otra' } }),
-        ),
-      ).toEqual({ tabla: 'empresas', campos: ['ranura_unica'] });
-
-      await tx.$executeRawUnsafe('UPDATE "empresas" SET "ranura_unica" = NULL WHERE "id" = 1');
-      expect(
-        await tx.$queryRawUnsafe('SELECT "ranura_unica" FROM "empresas" WHERE "id" = 1'),
-      ).toEqual([{ ranura_unica: true }]);
-      expect(
-        await camposEnConflicto(
-          tx,
-          tx.empresa.create({ data: { nombre: 'Otra empresa', identificador: 'otra' } }),
-        ),
-      ).toEqual({ tabla: 'empresas', campos: ['ranura_unica'] });
-      expect(await tx.empresa.count()).toBe(1);
+  it('el estado final no tiene el trigger, la función ni la columna de la ranura única', async function () {
+    await enTransaccionRevertida(async function (cliente) {
+      expect(await estadoRestriccion(cliente)).toEqual({
+        columna: false,
+        trigger: false,
+        funcion: false,
+        menciona: false,
+      });
+      const { rows } = await cliente.query<{ definer: boolean; configuracion: string[] }>(
+        `SELECT prosecdef AS definer, proconfig AS configuracion FROM pg_proc
+         WHERE oid = 'crear_empresa(text,text,text,text)'::regprocedure`,
+      );
+      expect(rows).toEqual([{ definer: true, configuracion: ['search_path=pg_catalog, pg_temp'] }]);
     });
   });
 
-  it('con el permiso de la base admite varias empresas, pero el identificador sigue siendo único', async function () {
-    await enTransaccionRevertida(async function (tx) {
-      await habilitarVariasEmpresas(tx);
-
-      await tx.empresa.create({ data: { nombre: 'Empresa A', identificador: 'empresa-a' } });
-      await tx.empresa.create({ data: { nombre: 'Empresa B', identificador: 'empresa-b' } });
-      expect(
-        await camposEnConflicto(
-          tx,
-          tx.empresa.create({ data: { nombre: 'Copia', identificador: 'empresa-a' } }),
-        ),
-      ).toEqual({ tabla: 'empresas', campos: ['identificador'] });
-      expect(await tx.empresa.count()).toBe(3);
+  it('sin ningún parámetro de la base admite varias empresas, pero el identificador sigue siendo único', async function () {
+    await enTransaccionRevertida(async function (cliente) {
+      const { rows: parametro } = await cliente.query<{ total: number }>(
+        `SELECT count(*)::int AS total FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase
+         WHERE d.datname = current_database() AND array_to_string(s.setconfig, ',') LIKE '%permitir_varias_empresas%'`,
+      );
+      expect(parametro[0].total).toBe(0);
+      const { rows: antes } = await cliente.query<{ total: number }>(
+        'SELECT count(*)::int AS total FROM empresas',
+      );
+      await insertarEmpresa(cliente, 'empresa-a');
+      await insertarEmpresa(cliente, 'empresa-b');
+      const repetida = await conSavepoint(cliente, function () {
+        return insertarEmpresa(cliente, 'empresa-a');
+      });
+      expect(repetida.error?.code).toBe('23505');
+      expect(repetida.error?.constraint).toBe('empresas_identificador_key');
+      const { rows: despues } = await cliente.query<{ total: number }>(
+        'SELECT count(*)::int AS total FROM empresas',
+      );
+      expect(despues[0].total).toBe(antes[0].total + 2);
     });
   });
 
   it('rechaza identificadores que no sirven como subdominio y nombres vacíos o con espacios sobrantes', async function () {
-    await enTransaccionRevertida(async function (tx) {
-      await habilitarVariasEmpresas(tx);
-
+    await enTransaccionRevertida(async function (cliente) {
       for (const identificador of [
         'Mayusculas',
         'con espacio',
@@ -156,13 +144,91 @@ describe('Migración de empresas (e2e)', function () {
         '',
         'a'.repeat(64),
       ]) {
-        await rechazada(tx, tx.empresa.create({ data: { nombre: 'Empresa', identificador } }));
+        const intento = await conSavepoint(cliente, function () {
+          return insertarEmpresa(cliente, identificador);
+        });
+        expect(intento.error?.code).toBe('23514');
       }
       for (const nombre of ['', '   ', ' Empresa', 'a'.repeat(81)]) {
-        await rechazada(tx, tx.empresa.create({ data: { nombre, identificador: 'valida' } }));
+        const intento = await conSavepoint(cliente, function () {
+          return cliente.query(
+            `INSERT INTO empresas (nombre, identificador, actualizado_en) VALUES ($1, 'valida', now())`,
+            [nombre],
+          );
+        });
+        expect(intento.error?.code).toBe('23514');
       }
-      await tx.empresa.create({ data: { nombre: 'Empresa', identificador: 'a'.repeat(63) } });
-      expect(await tx.empresa.count()).toBe(2);
+      await insertarEmpresa(cliente, 'a'.repeat(63));
+    });
+  });
+
+  it('el rol de la API sigue sin poder crear empresas', async function () {
+    const cliente = new pg.Client({ connectionString: urlDe('DATABASE_URL') });
+    await cliente.connect();
+    try {
+      expect(
+        await codigoDeError(
+          cliente.query(
+            "INSERT INTO empresas (nombre, identificador, actualizado_en) VALUES ('X', 'api-15g', now())",
+          ),
+        ),
+      ).toBe(PRIVILEGIO_INSUFICIENTE);
+      expect(
+        await codigoDeError(
+          cliente.query("SELECT * FROM crear_empresa('x', 'X', 'api-15g', 'api-15g')"),
+        ),
+      ).toBe(PRIVILEGIO_INSUFICIENTE);
+    } finally {
+      await cliente.end();
+    }
+  });
+
+  it('la reversión se detiene sin cambios si hay más de una empresa', async function () {
+    await enTransaccionRevertida(async function (cliente) {
+      await insertarEmpresa(cliente, 'reversion-15g');
+      const intento = await conSavepoint(cliente, function () {
+        return cliente.query(readFileSync(REVERSION_15G, 'utf8'));
+      });
+      expect(intento.error?.code).toBe('23514');
+      expect(intento.error?.message).toContain('una sola empresa');
+      expect(await estadoRestriccion(cliente)).toEqual({
+        columna: false,
+        trigger: false,
+        funcion: false,
+        menciona: false,
+      });
+    });
+  });
+
+  it('con una sola empresa, la reversión restaura la restricción y la migración se puede volver a aplicar', async function () {
+    await enTransaccionRevertida(async function (cliente) {
+      const { rows } = await cliente.query<{ total: number }>(
+        'SELECT count(*)::int AS total FROM empresas',
+      );
+      if (rows[0].total !== 1) {
+        throw new Revertir(`Se esperaba una sola empresa y hay ${rows[0].total}.`);
+      }
+      await cliente.query(readFileSync(REVERSION_15G, 'utf8'));
+      expect(await estadoRestriccion(cliente)).toEqual({
+        columna: true,
+        trigger: true,
+        funcion: true,
+        menciona: true,
+      });
+      const segunda = await conSavepoint(cliente, function () {
+        return insertarEmpresa(cliente, 'segunda-15g');
+      });
+      expect(segunda.error?.code).toBe('23505');
+      expect(segunda.error?.constraint).toBe('empresas_ranura_unica_key');
+
+      await cliente.query(readFileSync(MIGRACION_15G, 'utf8'));
+      expect(await estadoRestriccion(cliente)).toEqual({
+        columna: false,
+        trigger: false,
+        funcion: false,
+        menciona: false,
+      });
+      await insertarEmpresa(cliente, 'segunda-15g');
     });
   });
 });

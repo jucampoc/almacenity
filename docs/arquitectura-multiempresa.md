@@ -1170,7 +1170,7 @@ Separar roles limita lo que puede hacer el código de la API (no puede alterar e
   - `DATABASE_URL_E2E` debe ser un superusuario; el script lo comprueba.
   - En cada corrida recrea la base `_e2e` y crea o actualiza `almacenity_migraciones_e2e` y `almacenity_app_e2e` con contraseñas aleatorias que no se imprimen. Llevan otro nombre porque los roles son del clúster: los de desarrollo no deben cambiar de contraseña en cada corrida.
   - Migra con el rol de migraciones, ajusta los privilegios y siembra y prueba con el rol de la api. El entorno de las pruebas no recibe la URL del superusuario.
-  - Solo al rol de migraciones e2e se le concede `SET ON PARAMETER almacenity.permitir_varias_empresas`, porque la prueba de la fase 1 cambia ese parámetro. En desarrollo y producción solo el administrador puede cambiarlo.
+  - Hasta 15g, al rol de migraciones e2e se le concedía `SET ON PARAMETER almacenity.permitir_varias_empresas`, porque la prueba de la fase 1 cambiaba ese parámetro. 15g retiró el parámetro, la concesión y la restricción.
 - **Pruebas.**
   - `apps/api/test/privilegios-base.e2e-spec.ts`, conectada como el rol de la api, comprueba:
     - que no es superusuario ni tiene `BYPASSRLS`, `CREATEROLE`, `CREATEDB` ni replicación;
@@ -1680,7 +1680,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15d | `subdominio` separado de `identificador` y marca de empresa interna. Implementada | 15c, D8, D19, D21 |
 | 15e | Alta de empresas con función acotada, roles predeterminados e invitación del primer dueño. Implementada en código; deshabilitada en producción hasta integrar el canal de envío (D17) | 15d, D16, D17 |
 | 15f | Subdominio obligatorio en las rutas privadas. Implementada | 15d |
-| 15g | Retiro de la restricción de una sola empresa | 15e, 15f |
+| 15g | Retiro de la restricción de una sola empresa. Implementada en código; usar varias empresas en producción sigue pendiente de la fase 13 (web en cada subdominio y proxy) | 15e, 15f |
 | 15h | Estado operativo, suspensión y reactivación | 15d, D16, D20 |
 | 15i | Guard de suspensión en las rutas privadas | 15h, D18, D21 |
 | 15j | Rutas públicas de una empresa suspendida | 15h, D18, D20, D21 |
@@ -2485,7 +2485,7 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
     - E2E `test/alta-empresas.e2e-spec.ts` (22): permiso; cinco roles con `PERMISOS_ROL_PREDETERMINADO` y sin usuarios; números de pedido y factura desde 1; normalización y subdominio propio; inválidos, reservados, ocupados y campo `interna` sin crear nada; aislamiento en los dos sentidos entre dos empresas nuevas y la principal (listados, tokens cruzados por host, inicio de sesión en otra empresa) y el rol de plataforma sin lectura de tablas de empresa; enlace, respuesta sin token y solo el hash guardado con 24 horas; aceptación con el rol Dueño, bcrypt y permisos del dueño; un solo uso y tres aceptaciones simultáneas; reenvío que revoca; otro teléfono, otra empresa, la principal, token inventado, mal formado o vencido con el mismo mensaje y sin consumir; empresa o rol enviados por el cliente; fallo a mitad (trigger temporal) sin invitación consumida ni usuario; interna, inexistente y teléfono inválido; token y contraseña ausentes de stdout y stderr; límites de emisión por empresa, teléfono e IP y de aceptación por invitación, teléfono, empresa e IP; privilegios de la tabla y de las funciones por rol; sesiones inexistentes; inmutabilidad; propiedades de las funciones.
     - Unitarias: `limites-invitaciones.service.spec.ts`, `empresas-plataforma.service.spec.ts` (enlace, 503 sin canal, traducción de resultados, `una_sola_empresa`, token solo por el canal) e `invitaciones.service.spec.ts`.
     - Actualizadas: `privilegios-base` (24 funciones del rol de plataforma; tabla y secuencia nuevas sin privilegios), `separacion-plataforma`, `aislamiento-restricciones`, `aislamiento-usuarios-negocio` (llave compuesta nueva), `migracion-operadores-plataforma`, el inventario de rutas y `borrar-empresa-de-prueba.ts`.
-    - `una_sola_empresa` solo se prueba en la unitaria: la e2e corre con varias empresas permitidas y el parámetro de base no se puede cambiar por sesión. 15g retira esa restricción.
+    - `una_sola_empresa` solo se probó en la unitaria: la e2e corría con varias empresas permitidas. 15g retiró la restricción y ese resultado.
   - **Pendiente para producción.** Integrar un canal de envío que compruebe el control del teléfono (SMS o WhatsApp; decisión del dueño del producto) y el almacén compartido de límites (15b-9).
 
 **15f. Subdominio obligatorio en las rutas privadas.**
@@ -2512,6 +2512,13 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - El estado final no tiene ese trigger ni esa columna.
   - El rol de la API sigue sin poder crear empresas.
   - E2E completa.
+- **Implementación (15g).**
+  - **Migración** `20270104120000_varias_empresas`: borra el trigger y la función `empresas_ranura_unica` y la columna `ranura_unica` (con su índice único y su `CHECK`). `crear_empresa` se reemplaza con `CREATE OR REPLACE` (conserva propietario, `SECURITY DEFINER`, `search_path` y `EXECUTE`) y ya no devuelve `una_sola_empresa`; el servicio, sus tipos y su unitaria dejan de manejarlo. `schema.prisma` quita `ranuraUnica`.
+  - **Reversión** `apps/api/prisma/reversiones/20270104120000_varias_empresas.sql` (como la de la fase 27: no es de Prisma ni trae `BEGIN`/`COMMIT`): con más de una empresa se detiene con `check_violation` sin cambios; con una, recrea la columna, el índice, el `CHECK`, la función (con el `search_path` de 15e) y el trigger, marca la fila existente y restaura la versión de 15e de `crear_empresa`.
+  - **Scripts y pruebas.** `scripts/pruebas-e2e.mjs` ya no fija `almacenity.permitir_varias_empresas` ni concede `SET ON PARAMETER`; la semilla de la empresa B solo comprueba el sufijo `_e2e`; `privilegios-base` quita la prueba de ese parámetro.
+  - El nombre de la empresa en `POST /api/plataforma/empresas` pasa a admitir hasta 80 caracteres, como el `CHECK` de la base (antes 100 en el DTO, que la base rechazaba).
+  - **Pruebas.** `migracion-empresas.e2e-spec.ts` (7): la empresa inicial; el estado final sin trigger, función ni columna y `crear_empresa` intacta; varias empresas sin parámetro de base y el identificador único; identificadores y nombres inválidos; el rol de la API sin `INSERT` en `empresas` ni `EXECUTE` de `crear_empresa`; la reversión detenida con dos empresas; con una, la reversión restaura la restricción (una segunda empresa choca con `empresas_ranura_unica_key`) y la migración vuelve a aplicarse. E2E completa.
+  - **Producción.** La base ya admite varias empresas, pero usarlas requiere la web en cada subdominio y el proxy (pendientes de la fase 13), y el alta sigue deshabilitada sin canal de invitaciones (15e).
 
 **15h. Estado operativo, suspensión y reactivación.**
 - **Alcance.**
@@ -2732,7 +2739,7 @@ No se crea una segunda empresa real en una base con datos reales hasta que:
 2. RLS con `FORCE` esté activo en todas las tablas de empresa, y
 3. la API use el rol `almacenity_app`.
 
-Mientras exista una sola empresa, ninguna consulta puede devolver datos de otra. Para hacerlo comprobable, la tabla `empresas` tiene una restricción temporal que impide una segunda fila fuera de las bases de prueba. Cómo distinguir las bases de prueba (rol, variable o configuración de la base) se define en la fase 1. La restricción se retira en la subfase 15g (sección 10.1).
+Mientras exista una sola empresa, ninguna consulta puede devolver datos de otra. Para hacerlo comprobable, la tabla `empresas` tiene una restricción temporal que impide una segunda fila fuera de las bases de prueba. Cómo distinguir las bases de prueba (rol, variable o configuración de la base) se define en la fase 1. La restricción se retiró en la subfase 15g (sección 10.1).
 
 ## 12. Controles tempranos de aislamiento
 

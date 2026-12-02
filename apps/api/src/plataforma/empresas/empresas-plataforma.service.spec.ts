@@ -11,11 +11,7 @@ import { CanalInvitacionesSimulado } from '../invitaciones/canal-invitaciones';
 import type { LimitesInvitacionesService } from '../limites/limites-invitaciones.service';
 import { calcularHashToken } from '../verificacion-correo/token-verificacion';
 import type { EmpresasPlataformaRepository } from './empresas-plataforma.repository';
-import {
-  EmpresasPlataformaService,
-  enlaceDeInvitacion,
-  MENSAJE_UNA_SOLA_EMPRESA,
-} from './empresas-plataforma.service';
+import { EmpresasPlataformaService, enlaceDeInvitacion } from './empresas-plataforma.service';
 
 const SESION = { identificador: 'sesion', operadorId: 1 } as unknown as SesionPlataformaActual;
 const CONFIGURACION = {
@@ -77,7 +73,6 @@ describe('EmpresasPlataformaService (alta e invitación)', function () {
     for (const [resultado, tipo] of [
       ['invalida', BadRequestException],
       ['ocupada', ConflictException],
-      ['una_sola_empresa', ConflictException],
     ] as const) {
       await expect(
         servicio({ crear: jest.fn().mockResolvedValue({ resultado, empresaId: null }) }).crear(
@@ -86,11 +81,6 @@ describe('EmpresasPlataformaService (alta e invitación)', function () {
         ),
       ).rejects.toBeInstanceOf(tipo);
     }
-    await expect(
-      servicio({
-        crear: jest.fn().mockResolvedValue({ resultado: 'una_sola_empresa', empresaId: null }),
-      }).crear(SESION, { nombre: 'B', identificador: 'b' }),
-    ).rejects.toThrow(MENSAJE_UNA_SOLA_EMPRESA);
     await expect(
       servicio({ crear: jest.fn().mockResolvedValue(null) }).crear(SESION, {
         nombre: 'B',

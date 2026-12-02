@@ -3,7 +3,7 @@ import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-valid
 export class CrearEmpresaDto {
   @IsString({ message: 'El nombre es obligatorio' })
   @MinLength(1, { message: 'El nombre es obligatorio' })
-  @MaxLength(100, { message: 'El nombre admite máximo 100 caracteres' })
+  @MaxLength(80, { message: 'El nombre admite máximo 80 caracteres' })
   @Matches(/\S/, { message: 'El nombre es obligatorio' })
   nombre: string;
 

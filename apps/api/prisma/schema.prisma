@@ -143,7 +143,6 @@ model Empresa {
   interna       Boolean  @default(false)
   activa        Boolean  @default(true)
   whatsapp      String?
-  ranuraUnica   Boolean? @unique @map("ranura_unica") @ignore
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
