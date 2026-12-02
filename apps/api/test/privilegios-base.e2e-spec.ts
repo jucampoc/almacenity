@@ -305,6 +305,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
             'operadores_plataforma',
             'verificaciones_correo_operador',
             'sesiones_operador',
+            'factores_totp_operador',
+            'codigos_recuperacion_operador',
           ],
         ],
       );
@@ -318,7 +320,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
          WHERE n.nspname = 'public' AND c.relkind = 'S'
            AND c.relname NOT IN ('operadores_plataforma_id_seq', 'verificaciones_correo_operador_id_seq',
-                                 'sesiones_operador_id_seq')`,
+                                 'sesiones_operador_id_seq', 'factores_totp_operador_id_seq',
+                                 'codigos_recuperacion_operador_id_seq')`,
       );
       const secuenciaOperadores = await cliente.query<{
         secuencia: string;
@@ -331,12 +334,14 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                 has_sequence_privilege(s, 'SELECT') AS "leer",
                 has_sequence_privilege(s, 'UPDATE') AS "actualizar"
          FROM unnest(ARRAY['operadores_plataforma_id_seq', 'verificaciones_correo_operador_id_seq',
-                           'sesiones_operador_id_seq']) AS s`,
+                           'sesiones_operador_id_seq', 'factores_totp_operador_id_seq',
+                           'codigos_recuperacion_operador_id_seq']) AS s`,
       );
       const columnas = await cliente.query<{ total: number }>(
         `SELECT count(*)::int AS "total"
          FROM pg_attribute t
-         WHERE t.attrelid IN ('verificaciones_correo_operador'::regclass, 'sesiones_operador'::regclass)
+         WHERE t.attrelid IN ('verificaciones_correo_operador'::regclass, 'sesiones_operador'::regclass,
+                              'factores_totp_operador'::regclass, 'codigos_recuperacion_operador'::regclass)
            AND t.attnum > 0
            AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
              OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
@@ -381,20 +386,24 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         referenciar: false,
         disparar: false,
       },
-      ...['operadores_plataforma', 'verificaciones_correo_operador', 'sesiones_operador'].map(
-        function (tabla) {
-          return {
-            tabla,
-            seleccionar: false,
-            insertar: false,
-            actualizar: false,
-            borrar: false,
-            vaciar: false,
-            referenciar: false,
-            disparar: false,
-          };
-        },
-      ),
+      ...[
+        'operadores_plataforma',
+        'verificaciones_correo_operador',
+        'sesiones_operador',
+        'factores_totp_operador',
+        'codigos_recuperacion_operador',
+      ].map(function (tabla) {
+        return {
+          tabla,
+          seleccionar: false,
+          insertar: false,
+          actualizar: false,
+          borrar: false,
+          vaciar: false,
+          referenciar: false,
+          disparar: false,
+        };
+      }),
     ]);
     expect(privilegios.esquema).toEqual({ uso: true, crear: false });
     expect(privilegios.secuencias).toEqual({ sinUso: 0, conUpdate: 0 });
@@ -407,6 +416,13 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         actualizar: false,
       },
       { secuencia: 'sesiones_operador_id_seq', uso: false, leer: false, actualizar: false },
+      { secuencia: 'factores_totp_operador_id_seq', uso: false, leer: false, actualizar: false },
+      {
+        secuencia: 'codigos_recuperacion_operador_id_seq',
+        uso: false,
+        leer: false,
+        actualizar: false,
+      },
     ]);
     expect(privilegios.columnasTokens).toBe(0);
   });
@@ -611,11 +627,18 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         { tipo: 'esquema', objeto: 'public', rol: rolPlataforma, privilegio: 'USAGE' },
         ...[
           'cerrar_sesion_operador(text)',
+          'confirmar_totp_operador(text,text,bigint,text[])',
           'consumir_verificacion_correo_operador(text)',
           'crear_sesion_operador(integer,text)',
+          'estado_mfa_operador(text)',
           'purgar_sesiones_operador(integer)',
+          'regenerar_codigos_recuperacion_operador(text,text[])',
+          'registrar_totp_operador(text,text)',
           'revocar_sesiones_operador(text)',
+          'totp_operador(text)',
+          'usar_codigo_recuperacion_operador(text,text,text)',
           'validar_sesion_operador(text)',
+          'verificar_totp_operador(text,text,bigint)',
         ].map(function (objeto) {
           return { tipo: 'rutina', objeto, rol: rolPlataforma, privilegio: 'EXECUTE' };
         }),
@@ -806,7 +829,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(10);
+      ).toHaveLength(17);
     });
   });
 
@@ -1550,7 +1573,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(10);
+      ).toHaveLength(17);
     });
   });
 });

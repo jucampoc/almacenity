@@ -55,6 +55,30 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (15b-4e): consume el token de verificación del correo de un operador; no lee datos de empresas.',
   },
+  'GET /api/plataforma/mfa': {
+    exclusion:
+      'Ruta de plataforma (15b-7): consulta el estado del MFA del operador; no lee datos de empresas.',
+  },
+  'POST /api/plataforma/mfa/totp': {
+    exclusion:
+      'Ruta de plataforma (15b-7): registra el autenticador TOTP del operador; no lee datos de empresas.',
+  },
+  'POST /api/plataforma/mfa/totp/confirmar': {
+    exclusion:
+      'Ruta de plataforma (15b-7): confirma el TOTP del operador y entrega sus códigos de recuperación; no lee datos de empresas.',
+  },
+  'POST /api/plataforma/mfa/totp/verificar': {
+    exclusion:
+      'Ruta de plataforma (15b-7): segundo factor del operador con TOTP; no lee datos de empresas.',
+  },
+  'POST /api/plataforma/mfa/recuperacion': {
+    exclusion:
+      'Ruta de plataforma (15b-7): segundo factor del operador con un código de recuperación; no lee datos de empresas.',
+  },
+  'POST /api/plataforma/mfa/codigos-recuperacion': {
+    exclusion:
+      'Ruta de plataforma (15b-7): regenera los códigos de recuperación del operador; no lee datos de empresas.',
+  },
   'GET /api/push/configuracion': {
     exclusion:
       'Devuelve la clave pública VAPID, que es global de la plataforma; no lee datos de empresa.',

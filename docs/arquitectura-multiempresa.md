@@ -1735,7 +1735,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
       - no crea, actualiza ni borra empresas;
       - al cerrar el módulo, el pool queda terminado y sin conexiones, y el servicio rechaza nuevos usos.
 
-**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b, 15b-5c, 15b-5d, 15b-6 y 15b-4e están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
+**15b. Operadores y autenticación de plataforma.** Se divide en tareas; cada una es una solicitud de implementación y un commit. Solo 15b-1, 15b-2, 15b-3, 15b-4a, 15b-4b, 15b-4c, 15b-4d, 15b-5a, 15b-5b, 15b-5c, 15b-5d, 15b-6, 15b-4e y 15b-7 están implementadas; 15b y la fase 15 siguen pendientes. Lo que describen más allá de D22 a D42 es una propuesta de diseño, no una decisión aprobada.
 
 | Tarea | Alcance | Depende de |
 |---|---|---|
@@ -1754,7 +1754,7 @@ D5 sigue vigente: actualizar la facturación llega con las fases 18 y 19, y expo
 | 15b-5c | Servicio de sesiones sin ruta. Implementada | 15b-5b, 15a, D34 |
 | 15b-5d | Purga automática de sesiones cerradas o vencidas. Implementada | 15b-5a, 15a, D33, D39 |
 | 15b-6 | Inicio de sesión con contraseña, host reservado y guard exclusivo. Implementada | 15b-4d, 15b-5c, D26, D32, D35 |
-| 15b-7 | MFA obligatorio con TOTP y códigos de recuperación | 15b-6, D23, D42 |
+| 15b-7 | MFA obligatorio con TOTP y códigos de recuperación. Implementada | 15b-6, D23, D42 |
 | 15b-8 | Passkeys (WebAuthn) | 15b-7, D23 |
 | 15b-9 | Límites de intentos compartidos entre instancias | 15b-6, D28 |
 | 15b-10 | Suite de separación entre sesiones de plataforma y de empresa | 15b-8, 15b-9 |
@@ -2270,6 +2270,34 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
   - Los secretos y códigos no aparecen en logs ni en respuestas posteriores.
   - Restablecer la contraseña invalida las sesiones completas.
 
+- **Implementación (15b-7).**
+  - **Migración.** `20261230120000_mfa_operador` crea `factores_totp_operador` (un TOTP por operador; secreto cifrado, `confirmado_en`, `ultimo_paso`) y `codigos_recuperacion_operador` (hash SHA-256 único, `usado_en`, `revocado_en`), globales, sin `empresa_id` ni RLS, con llaves foráneas `RESTRICT` y los privilegios por omisión retirados.
+    - `CHECK`: formato del secreto cifrado (`v1.<iv>.<etiqueta>.<cifrado>`, nunca el secreto en claro), formato del hash, un factor pendiente sin paso y un código no puede estar usado y revocado a la vez.
+    - Triggers: un factor confirmado no cambia de secreto, no vuelve a pendiente ni retrocede su último paso; un código usado o revocado no se reactiva ni cambia.
+  - **Privilegios.** Ningún rol tiene privilegios sobre las tablas (entran en `TABLAS_SIN_ACCESO_APP`). El rol de plataforma solo ejecuta siete funciones `SECURITY DEFINER` con los controles de D30/D33 (`FUNCIONES_PLATAFORMA`): `estado_mfa_operador`, `registrar_totp_operador`, `totp_operador`, `confirmar_totp_operador`, `verificar_totp_operador`, `usar_codigo_recuperacion_operador` y `regenerar_codigos_recuperacion_operador`. Tres funciones internas (`sesion_operador_para_mfa`, `rotar_sesion_operador_mfa` y `codigos_recuperacion_validos`) no son `SECURITY DEFINER` y solo las ejecuta el dueño.
+  - **Reglas en la base.**
+    - Toda función recibe el hash de la sesión y la valida como `validar_sesion_operador`, bloqueando operador y después sesión.
+    - Antes de completar el MFA solo se registra un TOTP si el operador no tiene ningún factor confirmado, para que la contraseña sola no agregue factores. Un TOTP confirmado no se reemplaza.
+    - El TOTP exige un paso de tiempo posterior al último aceptado: un código no se repite, tampoco en verificaciones simultáneas.
+    - Confirmar el TOTP reemplaza los códigos de recuperación disponibles por diez nuevos; regenerarlos exige el MFA completo.
+    - Rotación (D42): al completar el MFA se crea una sesión nueva con el mismo operador, versión de credencial y vencimiento absoluto, con `mfa_completado_en`, y la anterior se cierra con motivo `rotacion`, en la misma transacción que consume el paso o el código.
+  - **Decisiones de implementación.**
+    - TOTP según RFC 6238 (SHA-1, 6 dígitos, 30 segundos, un paso de tolerancia a cada lado) con `node:crypto`, sin dependencias nuevas; secreto aleatorio de 160 bits en base32.
+    - El secreto se cifra en la API con AES-256-GCM, IV aleatorio y el operador como dato autenticado, con la clave `PLATAFORMA_CLAVE_MFA` (32 bytes en base64). La base nunca recibe el secreto en claro. Sin la clave, el MFA responde 503; en producción, con `PLATAFORMA_ORIGEN` definido y sin la clave, la API no arranca. La rotación de esta clave no está implementada (el prefijo `v1` la prevé).
+    - Códigos de recuperación de 80 bits en base32 (`XXXX-XXXX-XXXX-XXXX`), normalizados sin guiones, espacios ni minúsculas antes del hash.
+  - **Rutas** (`/api/plataforma/mfa`, todas con la marca de plataforma; `codigos-recuperacion` exige MFA completo y las demás son previas al MFA):
+    - `GET` → `{ mfaCompletado, totp: 'confirmado' | 'pendiente' | 'sin_registrar', codigosRecuperacionDisponibles }`, sin secretos;
+    - `POST totp` → `{ secreto, uri }` (`otpauth://`), entregados una sola vez, con `Cache-Control: no-store`; 409 si ya hay un TOTP confirmado;
+    - `POST totp/confirmar` `{ codigo }` → `{ mfaCompletado, codigosRecuperacion }`, una sola vez, y la cookie de la sesión rotada;
+    - `POST totp/verificar` y `POST recuperacion` `{ codigo }` → `{ mfaCompletado: true }` y la cookie rotada; 409 si la sesión ya tenía el MFA completo;
+    - `POST codigos-recuperacion` → `{ codigosRecuperacion }`.
+    - Un código erróneo, repetido o ya usado responde 400 con un mensaje genérico.
+  - **Sin implementar (requiere decisión).** El procedimiento cuando un operador pierde todos sus factores y códigos sigue sin decidir (ver «Detalles por fijar»): no hay recuperación total de factores ni reemplazo de un TOTP confirmado.
+  - **Pruebas.**
+    - Unitarias: `totp.spec.ts` (vectores del RFC 6238, base32, ventana, formatos), `cifrado-secretos.spec.ts` (IV distinto, otro operador, otra clave o texto alterado no descifran, validación de la clave), `codigos-recuperacion.spec.ts` y `mfa-plataforma.service.spec.ts` (paso exacto, rotación, 400/409/503 sin llegar a la base, secreto guardado solo cifrado, arranque en producción sin clave).
+    - E2E `test/mfa-plataforma.e2e-spec.ts`: sin factor confirmado no hay operaciones administrativas; registro, confirmación y rotación (la sesión anterior queda cerrada con `rotacion`, la nueva conserva vencimiento y versión); TOTP repetido o inválido rechazado y paso posterior aceptado; dos verificaciones simultáneas con el mismo código, solo una tiene éxito; cada código de recuperación sirve una vez y no sirve para otro operador; regenerar exige MFA y revoca los anteriores; con un factor confirmado no se registra otro; subir la versión de credencial invalida las sesiones completas; secretos y códigos fuera de registros, respuestas y la base; definición y ACL de las funciones; funciones internas sin `EXECUTE` ajeno; la API, el aprovisionamiento y la plataforma no leen ni escriben las tablas directamente; sesiones cerradas o inexistentes rechazadas sin cambios; restricciones y triggers aun con el rol propietario.
+    - `privilegios-base.e2e-spec.ts`: el rol de plataforma pasa a 17 concesiones y la API no tiene acceso a las tablas ni a sus secuencias.
+
 **15b-8. Passkeys.**
 - **Alcance.**
   - Registro y verificación de passkeys (WebAuthn) ligadas al origen reservado, como factor preferido.
@@ -2308,7 +2336,8 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
 - la fuente de contraseñas comprometidas;
 - el valor del límite por IP;
 - el procedimiento cuando un operador pierde todos sus factores y sus códigos de recuperación;
-- las bibliotecas de Argon2id, TOTP y WebAuthn.
+- la biblioteca de WebAuthn (Argon2id y TOTP usan `node:crypto`, sin dependencias, desde 15b-3 y 15b-7);
+- la clave `PLATAFORMA_CLAVE_MFA` de producción, su custodia y su rotación.
 
 **15c. Permisos de plataforma.**
 - **Alcance.**

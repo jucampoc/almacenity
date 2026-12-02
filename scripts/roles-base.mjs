@@ -5,6 +5,8 @@ export const TABLAS_SIN_ACCESO_APP = [
   'operadores_plataforma',
   'verificaciones_correo_operador',
   'sesiones_operador',
+  'factores_totp_operador',
+  'codigos_recuperacion_operador',
 ];
 export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
 export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
@@ -15,6 +17,13 @@ export const FUNCIONES_PLATAFORMA = [
   'cerrar_sesion_operador(text)',
   'revocar_sesiones_operador(text)',
   'purgar_sesiones_operador(integer)',
+  'estado_mfa_operador(text)',
+  'registrar_totp_operador(text, text)',
+  'totp_operador(text)',
+  'confirmar_totp_operador(text, text, bigint, text[])',
+  'verificar_totp_operador(text, text, bigint)',
+  'usar_codigo_recuperacion_operador(text, text, text)',
+  'regenerar_codigos_recuperacion_operador(text, text[])',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

@@ -188,6 +188,8 @@ model OperadorPlataforma {
 
   verificacionesCorreo VerificacionCorreoOperador[]
   sesiones             SesionOperador[]
+  factorTotp           FactorTotpOperador?
+  codigosRecuperacion  CodigoRecuperacionOperador[]
 
   @@map("operadores_plataforma")
 }
@@ -230,6 +232,32 @@ model SesionOperador {
   operador          OperadorPlataforma          @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("sesiones_operador")
+}
+
+model FactorTotpOperador {
+  id             Int                @id @default(autoincrement())
+  operadorId     Int                @unique @map("operador_id")
+  secretoCifrado String             @map("secreto_cifrado")
+  confirmadoEn   DateTime?          @map("confirmado_en") @db.Timestamptz(3)
+  ultimoPaso     BigInt?            @map("ultimo_paso")
+  creadoEn       DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime           @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  operador       OperadorPlataforma @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("factores_totp_operador")
+}
+
+model CodigoRecuperacionOperador {
+  id            Int                @id @default(autoincrement())
+  operadorId    Int                @map("operador_id")
+  codigoHash    String             @unique @map("codigo_hash")
+  usadoEn       DateTime?          @map("usado_en") @db.Timestamptz(3)
+  revocadoEn    DateTime?          @map("revocado_en") @db.Timestamptz(3)
+  creadoEn      DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime           @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  operador      OperadorPlataforma @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("codigos_recuperacion_operador")
 }
 
 model Usuario {

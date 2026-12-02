@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -45,6 +46,7 @@ process.env.EMPRESA_PUBLICA_LOCAL ??= 'principal';
 process.env.DOMINIO_PUBLICO = DOMINIO_E2E;
 process.env.PLATAFORMA_ORIGEN = ORIGEN_PLATAFORMA_E2E;
 process.env.PURGA_SESIONES_PLATAFORMA = 'desactivada';
+process.env.PLATAFORMA_CLAVE_MFA = randomBytes(32).toString('base64');
 
 for (const [variable, valor] of Object.entries(LIMITES_DE_PRUEBA)) {
   process.env[variable] ??= valor;

@@ -1,4 +1,5 @@
-import { Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { disponible } from '../disponibilidad';
 import {
   SesionesPlataformaService,
   type SesionOperadorValida,
@@ -10,7 +11,6 @@ import {
 import { normalizarCorreoOperador, verificarContrasenaOperador } from './contrasena-operador';
 import {
   MENSAJE_CREDENCIALES_PLATAFORMA,
-  MENSAJE_PLATAFORMA_NO_DISPONIBLE,
   MENSAJE_SESION_PLATAFORMA_INVALIDA,
 } from './mensajes-plataforma';
 import type { SesionPlataformaActual } from './solicitud-plataforma';
@@ -24,14 +24,6 @@ export interface EstadoSesionPlataforma {
   operador: { id: number; nombre: string; correo: string };
   mfaCompletado: boolean;
   venceEn: string;
-}
-
-async function disponible<T>(operacion: () => Promise<T>): Promise<T> {
-  try {
-    return await operacion();
-  } catch {
-    throw new ServiceUnavailableException(MENSAJE_PLATAFORMA_NO_DISPONIBLE);
-  }
 }
 
 function credencialesInvalidas(): UnauthorizedException {

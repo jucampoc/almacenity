@@ -6,6 +6,9 @@ import { AutenticacionPlataformaService } from './autenticacion/autenticacion-pl
 import { OrigenPlataformaService } from './autenticacion/origen-plataforma.service';
 import { PlataformaGuard } from './autenticacion/plataforma.guard';
 import { ConexionPlataformaModule } from './conexion/conexion-plataforma.module';
+import { MfaPlataformaController } from './mfa/mfa-plataforma.controller';
+import { MfaPlataformaRepository } from './mfa/mfa-plataforma.repository';
+import { MfaPlataformaService } from './mfa/mfa-plataforma.service';
 import { SesionesPlataformaModule } from './sesiones/sesiones-plataforma.module';
 import { ConsumoVerificacionCorreoService } from './verificacion-correo/consumo-verificacion-correo.service';
 import { VerificacionCorreoController } from './verificacion-correo/verificacion-correo.controller';
@@ -13,12 +16,18 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
 
 @Module({
   imports: [ConexionPlataformaModule, SesionesPlataformaModule],
-  controllers: [AutenticacionPlataformaController, VerificacionCorreoController],
+  controllers: [
+    AutenticacionPlataformaController,
+    VerificacionCorreoController,
+    MfaPlataformaController,
+  ],
   providers: [
     OrigenPlataformaService,
     AutenticacionPlataformaRepository,
     AutenticacionPlataformaService,
     ConsumoVerificacionCorreoService,
+    MfaPlataformaRepository,
+    MfaPlataformaService,
     VerificacionCorreoService,
     { provide: APP_GUARD, useClass: PlataformaGuard },
   ],
