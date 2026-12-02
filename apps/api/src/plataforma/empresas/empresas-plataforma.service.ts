@@ -2,13 +2,26 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
-import { MENSAJE_PERMISO_PLATAFORMA } from '../autenticacion/mensajes-plataforma';
+import { ConfigService } from '@nestjs/config';
+import {
+  MENSAJE_PERMISO_PLATAFORMA,
+  MENSAJE_PLATAFORMA_NO_DISPONIBLE,
+} from '../autenticacion/mensajes-plataforma';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
 import { disponible } from '../disponibilidad';
+import { CANAL_INVITACIONES, type CanalInvitaciones } from '../invitaciones/canal-invitaciones';
+import { LimitesInvitacionesService } from '../limites/limites-invitaciones.service';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
+import {
+  calcularHashToken,
+  generarTokenVerificacion,
+} from '../verificacion-correo/token-verificacion';
 import {
   EmpresasPlataformaRepository,
   type EmpresaPlataforma,
@@ -18,6 +31,34 @@ export const MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE = 'La empresa no existe.';
 export const MENSAJE_SUBDOMINIO_INVALIDO =
   'El subdominio debe ser una etiqueta DNS en minúsculas (letras, números y guiones, sin empezar ni terminar en guion) y no puede ser un nombre reservado.';
 export const MENSAJE_SUBDOMINIO_OCUPADO = 'Ese subdominio ya lo usa otra empresa.';
+export const MENSAJE_EMPRESA_INVALIDA =
+  'Revisa los datos: el identificador y el subdominio deben ser etiquetas DNS en minúsculas no reservadas.';
+export const MENSAJE_EMPRESA_OCUPADA = 'El identificador o el subdominio ya los usa otra empresa.';
+export const MENSAJE_UNA_SOLA_EMPRESA =
+  'Mientras siga la restricción de una sola empresa no se pueden crear más empresas.';
+export const MENSAJE_EMPRESA_CON_DUENO = 'La empresa ya tiene dueño; no se puede invitar a otro.';
+export const MENSAJE_INVITACION_INVALIDA_PLATAFORMA = 'El teléfono de la invitación no es válido.';
+export const MENSAJE_ALTA_NO_DISPONIBLE =
+  'El alta de empresas no está disponible: falta el canal de envío de invitaciones.';
+export const RUTA_ACEPTAR_INVITACION = '/invitacion';
+
+export interface DatosEmpresaNueva {
+  nombre: string;
+  identificador: string;
+  subdominio?: string;
+}
+
+export interface EmpresaNueva {
+  id: number;
+  nombre: string;
+  identificador: string;
+  subdominio: string;
+}
+
+export interface InvitacionDuenoEmitida {
+  empresaId: number;
+  venceEn: Date;
+}
 
 export interface CambioSubdominio {
   id: number;
@@ -29,9 +70,107 @@ export function normalizarSubdominio(valor: string): string {
   return valor.normalize('NFC').trim().toLowerCase();
 }
 
+export function enlaceDeInvitacion(
+  origenPlataforma: string,
+  dominioPublico: string,
+  subdominio: string,
+  token: string,
+): string {
+  const origen = new URL(origenPlataforma);
+  const dominio = dominioPublico.trim().toLowerCase() || 'localhost';
+  const puerto = origen.port ? `:${origen.port}` : '';
+  return `${origen.protocol}//${subdominio}.${dominio}${puerto}${RUTA_ACEPTAR_INVITACION}#${token}`;
+}
+
 @Injectable()
 export class EmpresasPlataformaService {
-  constructor(private readonly repositorio: EmpresasPlataformaRepository) {}
+  constructor(
+    private readonly repositorio: EmpresasPlataformaRepository,
+    private readonly limites: LimitesInvitacionesService,
+    private readonly configuracion: ConfigService,
+    @Optional()
+    @Inject(CANAL_INVITACIONES)
+    private readonly canal: CanalInvitaciones | null,
+  ) {}
+
+  private exigirCanal(): CanalInvitaciones {
+    if (!this.canal) {
+      throw new ServiceUnavailableException(MENSAJE_ALTA_NO_DISPONIBLE);
+    }
+    return this.canal;
+  }
+
+  async crear(sesion: SesionPlataformaActual, datos: DatosEmpresaNueva): Promise<EmpresaNueva> {
+    this.exigirCanal();
+    const nombre = datos.nombre.normalize('NFC').trim();
+    const identificador = normalizarSubdominio(datos.identificador);
+    const subdominio = normalizarSubdominio(datos.subdominio ?? datos.identificador);
+    const repositorio = this.repositorio;
+    const creada = await disponible(function () {
+      return repositorio.crear(
+        hashDeIdentificadorSesion(sesion.identificador),
+        nombre,
+        identificador,
+        subdominio,
+      );
+    });
+    switch (creada?.resultado) {
+      case 'creada':
+        return { id: creada.empresaId as number, nombre, identificador, subdominio };
+      case 'invalida':
+        throw new BadRequestException(MENSAJE_EMPRESA_INVALIDA);
+      case 'ocupada':
+        throw new ConflictException(MENSAJE_EMPRESA_OCUPADA);
+      case 'una_sola_empresa':
+        throw new ConflictException(MENSAJE_UNA_SOLA_EMPRESA);
+      default:
+        throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
+    }
+  }
+
+  async invitarDueno(
+    sesion: SesionPlataformaActual,
+    empresaId: number,
+    telefono: string,
+    ip: string,
+  ): Promise<InvitacionDuenoEmitida> {
+    const canal = this.exigirCanal();
+    await this.limites.registrarEmision({ ip, empresaId, telefono });
+    const token = generarTokenVerificacion();
+    const repositorio = this.repositorio;
+    const emitida = await disponible(function () {
+      return repositorio.emitirInvitacion(
+        hashDeIdentificadorSesion(sesion.identificador),
+        empresaId,
+        telefono,
+        calcularHashToken(token),
+      );
+    });
+    switch (emitida?.resultado) {
+      case 'emitida': {
+        const enlace = enlaceDeInvitacion(
+          this.configuracion.getOrThrow<string>('PLATAFORMA_ORIGEN'),
+          this.configuracion.get<string>('DOMINIO_PUBLICO') ?? '',
+          emitida.subdominio as string,
+          token,
+        );
+        try {
+          await canal.enviar(telefono, enlace);
+        } catch {
+          throw new ServiceUnavailableException(MENSAJE_PLATAFORMA_NO_DISPONIBLE);
+        }
+        return { empresaId, venceEn: emitida.venceEn as Date };
+      }
+      case 'inexistente':
+        throw new NotFoundException(MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
+      case 'con_dueno':
+        throw new ConflictException(MENSAJE_EMPRESA_CON_DUENO);
+      case 'invalida':
+        throw new BadRequestException(MENSAJE_INVITACION_INVALIDA_PLATAFORMA);
+      default:
+        throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
+    }
+  }
 
   listar(): Promise<EmpresaPlataforma[]> {
     const repositorio = this.repositorio;

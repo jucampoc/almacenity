@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Req,
+} from '@nestjs/common';
 import {
   ControladorPlataforma,
   PermisoPlataforma,
@@ -8,8 +18,15 @@ import type {
   SolicitudPlataforma,
 } from '../autenticacion/solicitud-plataforma';
 import { CambiarSubdominioDto } from './dto/cambiar-subdominio.dto';
+import { CrearEmpresaDto } from './dto/crear-empresa.dto';
+import { InvitarDuenoDto } from './dto/invitar-dueno.dto';
 import type { EmpresaPlataforma } from './empresas-plataforma.repository';
-import { EmpresasPlataformaService, type CambioSubdominio } from './empresas-plataforma.service';
+import {
+  EmpresasPlataformaService,
+  type CambioSubdominio,
+  type EmpresaNueva,
+  type InvitacionDuenoEmitida,
+} from './empresas-plataforma.service';
 
 @ControladorPlataforma()
 @Controller('plataforma/empresas')
@@ -20,6 +37,31 @@ export class EmpresasPlataformaController {
   @Get()
   listar(): Promise<EmpresaPlataforma[]> {
     return this.empresas.listar();
+  }
+
+  @PermisoPlataforma('plataforma.empresas.crear')
+  @Post()
+  crear(
+    @Body() cuerpo: CrearEmpresaDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<EmpresaNueva> {
+    return this.empresas.crear(solicitud.sesionPlataforma as SesionPlataformaActual, cuerpo);
+  }
+
+  @PermisoPlataforma('plataforma.empresas.crear')
+  @Post(':id/invitaciones')
+  @HttpCode(201)
+  invitarDueno(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() cuerpo: InvitarDuenoDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<InvitacionDuenoEmitida> {
+    return this.empresas.invitarDueno(
+      solicitud.sesionPlataforma as SesionPlataformaActual,
+      id,
+      cuerpo.telefono,
+      solicitud.ip ?? '',
+    );
   }
 
   @PermisoPlataforma('plataforma.empresas.subdominio')

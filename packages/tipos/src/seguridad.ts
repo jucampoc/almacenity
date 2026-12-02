@@ -88,6 +88,13 @@ export interface SolicitudRestablecerContrasena {
   contrasena: string;
 }
 
+export interface SolicitudAceptarInvitacion {
+  token: string;
+  nombre: string;
+  telefono: string;
+  contrasena: string;
+}
+
 export interface SolicitudRegistroCliente {
   nombre: string;
   telefono: string;

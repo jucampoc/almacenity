@@ -169,6 +169,7 @@ model Empresa {
   devolucionFotos        DevolucionFoto[]
   usuarios               Usuario[]
   cambiosSubdominio      CambioSubdominioEmpresa[]
+  invitacionesDueno      InvitacionDueno[]
   historialPermisos      UsuarioPermisoHistorial[]
   suscripcionesPush      SuscripcionPush[]
   roles                  RolEmpresa[]
@@ -196,6 +197,7 @@ model OperadorPlataforma {
   codigosRecuperacion  CodigoRecuperacionOperador[]
   passkeys             PasskeyOperador[]
   cambiosSubdominio    CambioSubdominioEmpresa[]
+  invitacionesDueno    InvitacionDueno[]
 
   @@map("operadores_plataforma")
 }
@@ -352,6 +354,7 @@ model Usuario {
   historialPermisos           UsuarioPermisoHistorial[] @relation("HistorialPermisosDelUsuario")
   historialPermisosRealizados UsuarioPermisoHistorial[] @relation("HistorialPermisosRealizados")
   suscripcionesPush           SuscripcionPush[]
+  invitacionesDueno           InvitacionDueno[]
   lineasEmpacadas             PedidoDetalle[]           @relation("LineaEmpacadaPor")
   excepcionesCustodiadas      ExcepcionPago[]           @relation("ExcepcionCustodio")
   excepcionesAbiertas         ExcepcionPago[]           @relation("ExcepcionAbiertaPor")
@@ -1023,4 +1026,25 @@ model DevolucionFoto {
   @@index([devolucionId])
   @@index([empresaId])
   @@map("devolucion_fotos")
+}
+
+model InvitacionDueno {
+  id         Int       @id @default(autoincrement())
+  empresaId  Int       @map("empresa_id")
+  telefono   String
+  tokenHash  String    @unique @map("token_hash")
+  venceEn    DateTime  @map("vence_en") @db.Timestamptz(3)
+  usadaEn    DateTime? @map("usada_en") @db.Timestamptz(3)
+  revocadaEn DateTime? @map("revocada_en") @db.Timestamptz(3)
+  usuarioId  Int?      @unique @map("usuario_id")
+  emitidaPor Int       @map("emitida_por")
+  creadoEn   DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  empresa  Empresa            @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario  Usuario?           @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  operador OperadorPlataforma @relation(fields: [emitidaPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([empresaId, usuarioId])
+  @@index([emitidaPor])
+  @@map("invitaciones_dueno")
 }

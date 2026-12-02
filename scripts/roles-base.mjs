@@ -10,8 +10,12 @@ export const TABLAS_SIN_ACCESO_APP = [
   'passkeys_operador',
   'desafios_webauthn_operador',
   'cambios_subdominio_empresa',
+  'invitaciones_dueno',
 ];
-export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
+export const FUNCIONES_APP = [
+  'contar_desarrolladores_activos()',
+  'aceptar_invitacion_dueno(text, integer, text, text, text)',
+];
 export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
 export const FUNCIONES_PLATAFORMA = [
   'consumir_verificacion_correo_operador(text)',
@@ -32,6 +36,8 @@ export const FUNCIONES_PLATAFORMA = [
   'registrar_passkey_operador(text, text, text, text, bytea, bigint, text[], text[])',
   'verificar_passkey_operador(text, text, text, text, bigint)',
   'cambiar_subdominio_empresa(text, integer, text)',
+  'crear_empresa(text, text, text, text)',
+  'emitir_invitacion_dueno(text, integer, text, text)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

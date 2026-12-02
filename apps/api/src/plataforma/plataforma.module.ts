@@ -9,9 +9,8 @@ import { EmpresasPlataformaController } from './empresas/empresas-plataforma.con
 import { EmpresasPlataformaRepository } from './empresas/empresas-plataforma.repository';
 import { EmpresasPlataformaService } from './empresas/empresas-plataforma.service';
 import { ConexionPlataformaModule } from './conexion/conexion-plataforma.module';
-import { InterceptorFallosPlataforma } from './limites/limitar-fallos-plataforma';
-import { PROVEEDOR_ALMACEN_LIMITES } from './limites/almacen-limites.provider';
-import { LimitesPlataformaService } from './limites/limites-plataforma.service';
+import { PROVEEDOR_CANAL_INVITACIONES } from './invitaciones/canal-invitaciones';
+import { LimitesPlataformaModule } from './limites/limites-plataforma.module';
 import { MfaPlataformaController } from './mfa/mfa-plataforma.controller';
 import { MfaPlataformaRepository } from './mfa/mfa-plataforma.repository';
 import { MfaPlataformaService } from './mfa/mfa-plataforma.service';
@@ -24,7 +23,7 @@ import { VerificacionCorreoController } from './verificacion-correo/verificacion
 import { VerificacionCorreoService } from './verificacion-correo/verificacion-correo.service';
 
 @Module({
-  imports: [ConexionPlataformaModule, SesionesPlataformaModule],
+  imports: [ConexionPlataformaModule, SesionesPlataformaModule, LimitesPlataformaModule],
   controllers: [
     AutenticacionPlataformaController,
     VerificacionCorreoController,
@@ -39,14 +38,12 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     ConsumoVerificacionCorreoService,
     EmpresasPlataformaRepository,
     EmpresasPlataformaService,
-    InterceptorFallosPlataforma,
-    LimitesPlataformaService,
     MfaPlataformaRepository,
     MfaPlataformaService,
     PasskeysPlataformaService,
     WebauthnPlataformaRepository,
     VerificacionCorreoService,
-    PROVEEDOR_ALMACEN_LIMITES,
+    PROVEEDOR_CANAL_INVITACIONES,
     { provide: APP_GUARD, useClass: PlataformaGuard },
   ],
   exports: [OrigenPlataformaService, AutenticacionPlataformaService],

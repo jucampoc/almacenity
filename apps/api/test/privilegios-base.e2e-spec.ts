@@ -312,6 +312,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
             'passkeys_operador',
             'desafios_webauthn_operador',
             'cambios_subdominio_empresa',
+            'invitaciones_dueno',
           ],
         ],
       );
@@ -328,7 +329,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                                  'sesiones_operador_id_seq', 'factores_totp_operador_id_seq',
                                  'codigos_recuperacion_operador_id_seq', 'passkeys_operador_id_seq',
                                  'desafios_webauthn_operador_id_seq',
-                                 'cambios_subdominio_empresa_id_seq')`,
+                                 'cambios_subdominio_empresa_id_seq',
+                                 'invitaciones_dueno_id_seq')`,
       );
       const secuenciaOperadores = await cliente.query<{
         secuencia: string;
@@ -344,7 +346,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                            'sesiones_operador_id_seq', 'factores_totp_operador_id_seq',
                            'codigos_recuperacion_operador_id_seq', 'passkeys_operador_id_seq',
                            'desafios_webauthn_operador_id_seq',
-                           'cambios_subdominio_empresa_id_seq']) AS s`,
+                           'cambios_subdominio_empresa_id_seq',
+                           'invitaciones_dueno_id_seq']) AS s`,
       );
       const columnas = await cliente.query<{ total: number }>(
         `SELECT count(*)::int AS "total"
@@ -352,7 +355,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
          WHERE t.attrelid IN ('verificaciones_correo_operador'::regclass, 'sesiones_operador'::regclass,
                               'factores_totp_operador'::regclass, 'codigos_recuperacion_operador'::regclass,
                               'passkeys_operador'::regclass, 'desafios_webauthn_operador'::regclass,
-                              'cambios_subdominio_empresa'::regclass)
+                              'cambios_subdominio_empresa'::regclass,
+                              'invitaciones_dueno'::regclass)
            AND t.attnum > 0
            AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
              OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
@@ -406,6 +410,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         'passkeys_operador',
         'desafios_webauthn_operador',
         'cambios_subdominio_empresa',
+        'invitaciones_dueno',
       ].map(function (tabla) {
         return {
           tabla,
@@ -450,6 +455,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         leer: false,
         actualizar: false,
       },
+      { secuencia: 'invitaciones_dueno_id_seq', uso: false, leer: false, actualizar: false },
     ]);
     expect(privilegios.columnasTokens).toBe(0);
   });
@@ -658,7 +664,9 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'confirmar_totp_operador(text,text,bigint,text[])',
           'consumir_verificacion_correo_operador(text)',
           'crear_desafio_webauthn_operador(text,text,text)',
+          'crear_empresa(text,text,text,text)',
           'crear_sesion_operador(integer,text)',
+          'emitir_invitacion_dueno(text,integer,text,text)',
           'estado_mfa_operador(text)',
           'passkeys_operador_sesion(text)',
           'purgar_sesiones_operador(integer)',
@@ -861,7 +869,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(22);
+      ).toHaveLength(24);
     });
   });
 
@@ -1606,7 +1614,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(22);
+      ).toHaveLength(24);
     });
   });
 });

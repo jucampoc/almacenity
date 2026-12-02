@@ -63,6 +63,14 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (15d): cambia el subdominio de una empresa con una función acotada y auditada; no lee datos de negocio.',
   },
+  'POST /api/plataforma/empresas': {
+    exclusion:
+      'Ruta de plataforma (15e): crea una empresa con una función acotada; no lee datos de negocio de ninguna empresa.',
+  },
+  'POST /api/plataforma/empresas/:id/invitaciones': {
+    exclusion:
+      'Ruta de plataforma (15e): emite la invitación del primer dueño con una función acotada; no lee datos de negocio.',
+  },
   'GET /api/plataforma/mfa': {
     exclusion:
       'Ruta de plataforma (15b-7): consulta el estado del MFA del operador; no lee datos de empresas.',
@@ -175,6 +183,7 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'POST /api/inventario/productos/:id/precios': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'POST /api/inventario/ubicaciones': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'POST /api/seguridad/iniciar-sesion': { caso: 'credenciales-empresa.e2e-spec.ts' },
+  'POST /api/seguridad/invitaciones/aceptar': { caso: 'alta-empresas.e2e-spec.ts' },
   'POST /api/seguridad/registro': { caso: 'credenciales-empresa.e2e-spec.ts' },
   'POST /api/seguridad/usuarios': { caso: 'aislamiento-seguridad.e2e-spec.ts' },
   'POST /api/ventas/clientes': { caso: 'aislamiento-ventas.e2e-spec.ts' },

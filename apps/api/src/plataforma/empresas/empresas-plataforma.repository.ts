@@ -14,6 +14,21 @@ export interface EmpresaPlataforma {
 export type ResultadoCambioSubdominio =
   'cambiado' | 'sin_cambios' | 'invalido' | 'ocupado' | 'inexistente' | null;
 
+export type ResultadoCrearEmpresa = 'creada' | 'invalida' | 'ocupada' | 'una_sola_empresa';
+
+export type ResultadoEmitirInvitacion = 'emitida' | 'inexistente' | 'con_dueno' | 'invalida';
+
+export interface EmpresaCreada {
+  resultado: ResultadoCrearEmpresa;
+  empresaId: number | null;
+}
+
+export interface InvitacionEmitida {
+  resultado: ResultadoEmitirInvitacion;
+  venceEn: Date | null;
+  subdominio: string | null;
+}
+
 @Injectable()
 export class EmpresasPlataformaRepository {
   constructor(private readonly conexion: ConexionPlataformaService) {}
@@ -37,5 +52,33 @@ export class EmpresasPlataformaRepository {
         SELECT public.cambiar_subdominio_empresa(${hashSesion}, ${empresaId}::integer, ${subdominio}) AS "resultado"`;
     });
     return filas[0]?.resultado ?? null;
+  }
+
+  async crear(
+    hashSesion: string,
+    nombre: string,
+    identificador: string,
+    subdominio: string,
+  ): Promise<EmpresaCreada | null> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<EmpresaCreada[]>`
+        SELECT "resultado", "empresa_id" AS "empresaId"
+        FROM public.crear_empresa(${hashSesion}, ${nombre}, ${identificador}, ${subdominio})`;
+    });
+    return filas[0] ?? null;
+  }
+
+  async emitirInvitacion(
+    hashSesion: string,
+    empresaId: number,
+    telefono: string,
+    tokenHash: string,
+  ): Promise<InvitacionEmitida | null> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<InvitacionEmitida[]>`
+        SELECT "resultado", "vence_en" AS "venceEn", "subdominio"
+        FROM public.emitir_invitacion_dueno(${hashSesion}, ${empresaId}::integer, ${telefono}, ${tokenHash})`;
+    });
+    return filas[0] ?? null;
   }
 }

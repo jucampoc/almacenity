@@ -7,6 +7,10 @@ import { AutenticacionGuard } from '../comun/guards/autenticacion.guard';
 import { GuardLimites } from '../comun/limites/guard-limites';
 import { LimitesModule } from '../comun/limites/limites.module';
 import { PermisosGuard } from '../comun/guards/permisos.guard';
+import { LimitesPlataformaModule } from '../plataforma/limites/limites-plataforma.module';
+import { InvitacionesController } from './invitaciones/invitaciones.controller';
+import { InvitacionesRepository } from './invitaciones/invitaciones.repository';
+import { InvitacionesService } from './invitaciones/invitaciones.service';
 import { PermisosController } from './permisos/permisos.controller';
 import { PermisosRepository } from './permisos/permisos.repository';
 import { PermisosService } from './permisos/permisos.service';
@@ -20,6 +24,7 @@ import { SeguridadService } from './seguridad.service';
 @Module({
   imports: [
     LimitesModule,
+    LimitesPlataformaModule,
     EmpresaPublicaModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
@@ -33,7 +38,7 @@ import { SeguridadService } from './seguridad.service';
       },
     }),
   ],
-  controllers: [SeguridadController, PermisosController, RolesController],
+  controllers: [SeguridadController, PermisosController, RolesController, InvitacionesController],
   providers: [
     SeguridadService,
     SeguridadRepository,
@@ -41,6 +46,8 @@ import { SeguridadService } from './seguridad.service';
     PermisosRepository,
     RolesService,
     RolesRepository,
+    InvitacionesService,
+    InvitacionesRepository,
     { provide: APP_GUARD, useClass: GuardLimites },
     { provide: APP_GUARD, useClass: AutenticacionGuard },
     { provide: APP_GUARD, useClass: PermisosGuard },
