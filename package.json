@@ -32,6 +32,7 @@
     "test:e2e": "node scripts/pruebas-e2e.mjs",
     "archivos:copiar": "npm run archivos:copiar -w @almacenity/api --",
     "roles:verificar": "npm run roles:verificar -w @almacenity/api",
+    "identidades:auditar": "npm run identidades:auditar -w @almacenity/api",
     "operadores:aprovisionar": "npm run operadores:aprovisionar -w @almacenity/api --"
   },
   "engines": {
