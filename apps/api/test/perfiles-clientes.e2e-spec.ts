@@ -29,6 +29,9 @@ const MENSAJE_INEXISTENTE = 'El cliente no existe';
 const MENSAJE_SIN_CLIENTE =
   'Tu usuario no tiene un registro de cliente activo. Comunícate con la bodega para hacer pedidos.';
 const MENSAJE_CLIENTE_NO_DISPONIBLE = 'El cliente no existe o está inactivo';
+const MENSAJE_REACTIVAR_SOLO_ADMINISTRADOR =
+  'Solo el Administrador de la empresa puede reactivar perfiles de clientes';
+const USUARIOS_PERMANENTES = [`${PREFIJO_USUARIO}001`, `${PREFIJO_USUARIO}002`];
 
 type Metodo = 'get' | 'post' | 'patch';
 
@@ -40,6 +43,9 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
   let tokenDistribuidor: string;
   let tokenEmpacador: string;
   let tokenAdminTienda: string;
+  let tokenDesarrollador: string;
+  let idDueno: number;
+  let idAdminTienda: number;
   let contador = 0;
 
   async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
@@ -94,14 +100,34 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
     });
   }
 
+  async function historialDe(clienteId: number) {
+    return prisma.clienteEstadoHistorial.findMany({
+      where: { clienteId },
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  async function borrarHistorial(clientes: object) {
+    await prisma.$transaction(async function (tx) {
+      await tx.$executeRawUnsafe(
+        'ALTER TABLE "clientes_estado_historial" DISABLE TRIGGER "clientes_estado_historial_inmutable"',
+      );
+      await tx.clienteEstadoHistorial.deleteMany({ where: { cliente: clientes } });
+      await tx.$executeRawUnsafe(
+        'ALTER TABLE "clientes_estado_historial" ENABLE TRIGGER "clientes_estado_historial_inmutable"',
+      );
+    });
+  }
+
   async function limpiar() {
     const cliente = { telefono: { startsWith: PREFIJO_CLIENTE } };
     const usuario = {
       OR: [
-        { telefono: { startsWith: PREFIJO_USUARIO }, NOT: { telefono: `${PREFIJO_USUARIO}001` } },
+        { telefono: { startsWith: PREFIJO_USUARIO, notIn: USUARIOS_PERMANENTES } },
         { telefono: { startsWith: PREFIJO_CLIENTE } },
       ],
     };
+    await borrarHistorial({ OR: [cliente, { usuario }] });
     await prisma.pedido.deleteMany({ where: { OR: [{ cliente }, { cliente: { usuario } }] } });
     await prisma.cliente.deleteMany({ where: { OR: [cliente, { usuario }] } });
     await prisma.usuario.deleteMany({ where: usuario });
@@ -121,7 +147,15 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
     tokenEmpacador = await entrar('3000000002');
     tokenDistribuidor = await entrar('3000000003');
     const adminTienda = await crearUsuario('001', 'administrador_tienda');
+    idAdminTienda = adminTienda.id;
     tokenAdminTienda = await entrar(adminTienda.telefono, CONTRASENA_PRUEBA);
+    const desarrollador = await crearUsuario('002', 'desarrollador');
+    tokenDesarrollador = await entrar(desarrollador.telefono, CONTRASENA_PRUEBA);
+    idDueno = (
+      await prisma.usuario.findUniqueOrThrow({
+        where: usuarioDeEmpresaInicial(process.env.SEMILLA_DUENO_TELEFONO as string),
+      })
+    ).id;
   });
 
   afterEach(async function () {
@@ -181,13 +215,131 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
           .send({ nombre: 'Corregido por la encargada' })
           .expect(200);
         await como(tokenEncargada, 'post', `${RUTA}/${perfil.id}/desactivar`).expect(204);
-        await como(tokenEncargada, 'post', `${RUTA}/${perfil.id}/reactivar`).expect(204);
+        const reactivacion = await como(
+          tokenEncargada,
+          'post',
+          `${RUTA}/${perfil.id}/reactivar`,
+        ).expect(403);
+        expect((reactivacion.body as { message: string }).message).toBe(
+          MENSAJE_REACTIVAR_SOLO_ADMINISTRADOR,
+        );
+        await como(tokenDueno, 'post', `${RUTA}/${perfil.id}/reactivar`).expect(204);
       } finally {
         await como(tokenDueno, 'patch', `/api/seguridad/roles/${encargada.id}`)
           .send({ permisos: encargada.permisos, versionEsperada: conPermiso.version })
           .expect(200);
       }
       await como(tokenEncargada, 'post', `${RUTA}/${perfil.id}/desactivar`).expect(403);
+    });
+  });
+
+  describe('reactivación reservada al Administrador de la empresa (D157)', function () {
+    it('el Administrador de tienda y el desarrollador, con clientes.gestionar, reciben 403 sin cambiar el perfil ni el historial', async function () {
+      const perfil = await crearPerfil({ activo: false });
+
+      for (const token of [tokenAdminTienda, tokenDesarrollador]) {
+        const respuesta = await como(token, 'post', `${RUTA}/${perfil.id}/reactivar`).expect(403);
+        expect((respuesta.body as { message: string }).message).toBe(
+          MENSAJE_REACTIVAR_SOLO_ADMINISTRADOR,
+        );
+      }
+
+      expect((await prisma.cliente.findUniqueOrThrow({ where: { id: perfil.id } })).activo).toBe(
+        false,
+      );
+      expect(await historialDe(perfil.id)).toEqual([]);
+    });
+
+    it('el Administrador de tienda puede desactivar y el Administrador de la empresa reactiva', async function () {
+      const perfil = await crearPerfil();
+
+      await como(tokenAdminTienda, 'post', `${RUTA}/${perfil.id}/desactivar`).expect(204);
+      await como(tokenDueno, 'post', `${RUTA}/${perfil.id}/reactivar`).expect(204);
+
+      expect((await prisma.cliente.findUniqueOrThrow({ where: { id: perfil.id } })).activo).toBe(
+        true,
+      );
+    });
+  });
+
+  describe('auditoría del estado (D159)', function () {
+    it('registra quién desactivó y reactivó, y cuándo, sin datos del perfil ni credenciales; los reintentos no agregan filas', async function () {
+      const perfil = await crearPerfil();
+      const inicio = new Date();
+
+      await como(tokenAdminTienda, 'post', `${RUTA}/${perfil.id}/desactivar`).expect(204);
+      await como(tokenAdminTienda, 'post', `${RUTA}/${perfil.id}/desactivar`).expect(204);
+      await como(tokenDueno, 'post', `${RUTA}/${perfil.id}/reactivar`).expect(204);
+      await como(tokenDueno, 'post', `${RUTA}/${perfil.id}/reactivar`).expect(204);
+
+      const historial = await historialDe(perfil.id);
+      expect(
+        historial.map(function (fila) {
+          return {
+            empresaId: fila.empresaId,
+            accion: fila.accion,
+            realizadoPorId: fila.realizadoPorId,
+            origen: fila.origen,
+          };
+        }),
+      ).toEqual([
+        {
+          empresaId: EMPRESA_INICIAL_ID,
+          accion: 'desactivado',
+          realizadoPorId: idAdminTienda,
+          origen: 'persona',
+        },
+        {
+          empresaId: EMPRESA_INICIAL_ID,
+          accion: 'reactivado',
+          realizadoPorId: idDueno,
+          origen: 'persona',
+        },
+      ]);
+      for (const fila of historial) {
+        expect(Object.keys(fila).sort()).toEqual(
+          [
+            'accion',
+            'actualizadoEn',
+            'clienteId',
+            'creadoEn',
+            'empresaId',
+            'fecha',
+            'id',
+            'origen',
+            'realizadoPorId',
+          ].sort(),
+        );
+        expect(fila.fecha.getTime()).toBeGreaterThanOrEqual(inicio.getTime() - 1000);
+      }
+    });
+
+    it('un intento rechazado (403, 404 o 409) no deja registro', async function () {
+      const inactivo = await crearPerfil({ activo: false });
+      await crearPerfil({ telefono: inactivo.telefono });
+
+      await como(tokenAdminTienda, 'post', `${RUTA}/${inactivo.id}/reactivar`).expect(403);
+      await como(tokenDueno, 'post', `${RUTA}/${inactivo.id}/reactivar`).expect(409);
+      await como(tokenDueno, 'post', `${RUTA}/2147483647/desactivar`).expect(404);
+
+      expect(await historialDe(inactivo.id)).toEqual([]);
+    });
+
+    it('el historial no se modifica ni se borra', async function () {
+      const perfil = await crearPerfil();
+      await como(tokenDueno, 'post', `${RUTA}/${perfil.id}/desactivar`).expect(204);
+      const [fila] = await historialDe(perfil.id);
+
+      await expect(
+        prisma.clienteEstadoHistorial.update({
+          where: { id: fila.id },
+          data: { accion: 'reactivado' },
+        }),
+      ).rejects.toThrow(/clientes_estado_historial_inmutable/);
+      await expect(
+        prisma.clienteEstadoHistorial.delete({ where: { id: fila.id } }),
+      ).rejects.toThrow(/clientes_estado_historial_inmutable/);
+      expect(await historialDe(perfil.id)).toEqual([fila]);
     });
   });
 
@@ -207,6 +359,8 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
       const tokenTitular = await entrar(titular.telefono, CONTRASENA_PRUEBA);
 
       await como(tokenAdminTienda, 'post', `${RUTA}/${perfil.id}/desactivar`).expect(204);
+
+      expect(await prisma.pedido.findUniqueOrThrow({ where: { id: pedido.id } })).toEqual(pedido);
 
       expect(await prisma.cliente.findUniqueOrThrow({ where: { id: perfil.id } })).toMatchObject({
         activo: false,
@@ -243,6 +397,43 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
         })
         .expect(400);
       expect((porEmpleado.body as { message: string }).message).toBe(MENSAJE_CLIENTE_NO_DISPONIBLE);
+      expect(await prisma.pedido.findUniqueOrThrow({ where: { id: pedido.id } })).toEqual(pedido);
+    });
+
+    it('la persona titular sigue consultando el historial de pedidos de su perfil inactivo, con el pedido pendiente intacto (D158)', async function () {
+      const titular = await crearUsuario('011', 'cliente');
+      const perfil = await crearPerfil({ usuarioId: titular.id, telefono: titular.telefono });
+      const pendiente = await prisma.pedido.create({
+        data: {
+          empresaId: EMPRESA_INICIAL_ID,
+          numero: await numeroPedidoNuevo(prisma),
+          clienteId: perfil.id,
+          creadoPorId: titular.id,
+          total: 4500,
+        },
+      });
+      const tokenTitular = await entrar(titular.telefono, CONTRASENA_PRUEBA);
+
+      await como(tokenDueno, 'post', `${RUTA}/${perfil.id}/desactivar`).expect(204);
+
+      const lista = (await como(tokenTitular, 'get', '/api/ventas/mis-pedidos').expect(200))
+        .body as { pedidos: { numero: number; estado: string }[]; total: number };
+      expect(lista.total).toBe(1);
+      expect(lista.pedidos[0]).toMatchObject({ numero: pendiente.numero, estado: 'pendiente' });
+      const detalle = (
+        await como(tokenTitular, 'get', `/api/ventas/mis-pedidos/${pendiente.numero}`).expect(200)
+      ).body as { numero: number; estado: string };
+      expect(detalle).toMatchObject({ numero: pendiente.numero, estado: 'pendiente' });
+      await como(tokenTitular, 'get', '/api/ventas/mis-pedidos/2147483647').expect(404);
+
+      const otro = await crearUsuario('012', 'cliente');
+      await crearPerfil({ usuarioId: otro.id, telefono: otro.telefono });
+      const ajeno = await entrar(otro.telefono, CONTRASENA_PRUEBA);
+      await como(ajeno, 'get', `/api/ventas/mis-pedidos/${pendiente.numero}`).expect(404);
+
+      expect(await prisma.pedido.findUniqueOrThrow({ where: { id: pendiente.id } })).toEqual(
+        pendiente,
+      );
     });
 
     it('es idempotente y responde 404 a un perfil inexistente', async function () {
@@ -270,11 +461,9 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
         (await prisma.cliente.findUniqueOrThrow({ where: { id: anterior.id } })).usuarioId,
       ).toBeNull();
 
-      const conflicto = await como(
-        tokenAdminTienda,
-        'post',
-        `${RUTA}/${anterior.id}/reactivar`,
-      ).expect(409);
+      const conflicto = await como(tokenDueno, 'post', `${RUTA}/${anterior.id}/reactivar`).expect(
+        409,
+      );
       expect((conflicto.body as ErrorClienteRepetido).cliente.id).toBe(creado.id);
       expect((await prisma.cliente.findUniqueOrThrow({ where: { id: anterior.id } })).activo).toBe(
         false,

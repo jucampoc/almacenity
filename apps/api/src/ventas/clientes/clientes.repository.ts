@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, type ClaseUsuario } from '../../generated/prisma/client';
+import {
+  AccionEstadoCliente,
+  Origen,
+  Prisma,
+  type ClaseUsuario,
+} from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
@@ -121,10 +126,25 @@ export class ClientesRepository {
     return filas[0] ?? null;
   }
 
-  async cambiarEstado(tx: Transaccion, id: number, activo: boolean): Promise<void> {
+  async cambiarEstado(
+    tx: Transaccion,
+    id: number,
+    activo: boolean,
+    realizadoPorId: number,
+  ): Promise<void> {
+    const empresaId = empresaExigida();
     await tx.cliente.update({
-      where: { empresaId_id: { empresaId: empresaExigida(), id } },
+      where: { empresaId_id: { empresaId, id } },
       data: { activo },
+    });
+    await tx.clienteEstadoHistorial.create({
+      data: {
+        empresaId,
+        clienteId: id,
+        accion: activo ? AccionEstadoCliente.reactivado : AccionEstadoCliente.desactivado,
+        realizadoPorId,
+        origen: Origen.persona,
+      },
     });
   }
 

@@ -1,6 +1,8 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import type { ClienteResumen, PaginaClientes } from '@almacenity/tipos';
 import { Permiso } from '../../comun/decoradores/permiso.decorator';
+import { UsuarioActual } from '../../comun/decoradores/usuario-actual.decorator';
+import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { VALIDAR_ID } from '../../comun/validacion/validar-id';
 import { ClientesService } from './clientes.service';
 import { ActualizarClienteDto } from './dto/actualizar-cliente.dto';
@@ -45,14 +47,20 @@ export class ClientesController {
   @Permiso('clientes.gestionar')
   @Post(':id/desactivar')
   @HttpCode(204)
-  desactivar(@Param('id', VALIDAR_ID) id: number): Promise<void> {
-    return this.servicio.desactivar(id);
+  desactivar(
+    @Param('id', VALIDAR_ID) id: number,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<void> {
+    return this.servicio.desactivar(id, usuario);
   }
 
   @Permiso('clientes.gestionar')
   @Post(':id/reactivar')
   @HttpCode(204)
-  reactivar(@Param('id', VALIDAR_ID) id: number): Promise<void> {
-    return this.servicio.reactivar(id);
+  reactivar(
+    @Param('id', VALIDAR_ID) id: number,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<void> {
+    return this.servicio.reactivar(id, usuario);
   }
 }

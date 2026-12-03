@@ -20,6 +20,7 @@ import {
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
 import { DatosCliente } from '../../componentes/pedidos/DatosCliente';
+import { useSesion } from '../../sesion/useSesion';
 import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 
@@ -38,11 +39,24 @@ interface EstadoPagina {
 
 interface PropiedadesTarjetaInactivo {
   cliente: ClienteResumen;
+  puedeReactivar: boolean;
   pendiente: boolean;
   alReactivar: () => void;
 }
 
-function TarjetaInactivo({ cliente, pendiente, alReactivar }: PropiedadesTarjetaInactivo) {
+function TarjetaInactivo({
+  cliente,
+  puedeReactivar,
+  pendiente,
+  alReactivar,
+}: PropiedadesTarjetaInactivo) {
+  if (!puedeReactivar) {
+    return (
+      <div className="flex h-full rounded-lg border border-borde bg-superficie p-4">
+        <DatosCliente cliente={cliente} />
+      </div>
+    );
+  }
   return (
     <div className="flex h-full flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
       <DatosCliente cliente={cliente} />
@@ -65,6 +79,8 @@ export function PaginaClientes() {
   const clienteConsultas = useQueryClient();
   const { busqueda, textoBusqueda, asignarTextoBusqueda } = useFiltrosUrl();
   const avisoNavegacion = useAvisoNavegacion();
+  const { usuario } = useSesion();
+  const puedeReactivar = usuario?.clase === 'dueno';
   const [estado, asignarEstado] = useState<EstadoPagina>({
     busqueda,
     vista: 'activos',
@@ -146,6 +162,7 @@ export function PaginaClientes() {
                 ) : (
                   <TarjetaInactivo
                     cliente={cliente}
+                    puedeReactivar={puedeReactivar}
                     pendiente={reactivacion.isPending && reactivacion.variables?.id === cliente.id}
                     alReactivar={function () {
                       reactivacion.mutate(cliente);
@@ -234,6 +251,7 @@ export function PaginaClientes() {
           <p className="max-w-2xl text-cuerpo-pequeno text-texto-suave">
             Un perfil inactivo conserva sus datos y su historial de pedidos. Mientras esté inactivo
             no se pueden hacer pedidos con él.
+            {!puedeReactivar && ' Solo el Administrador de la empresa puede reactivarlo.'}
           </p>
         )}
         <ErroresApi error={reactivacion.error} />

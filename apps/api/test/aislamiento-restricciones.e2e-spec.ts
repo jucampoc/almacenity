@@ -165,6 +165,18 @@ const CASOS_LLAVE: CasoLlave[] = [
     },
   },
   {
+    llave: 'clientes_estado_historial_cliente_id_fkey',
+    tabla: 'clientes_estado_historial',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        cliente_id: destino.cliente.id,
+        accion: 'desactivado',
+        realizado_por: propia.pedido.creado_por,
+      };
+    },
+  },
+  {
     llave: 'pedido_detalles_pedido_id_fkey',
     tabla: 'pedido_detalles',
     fila: function (_cliente, destino, propia) {
@@ -601,7 +613,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
   });
 
   describe('llaves foráneas hacia registros padre de la misma empresa', function () {
-    it('cubre las 24 llaves entre tablas de negocio', async function () {
+    it('cubre las 25 llaves entre tablas de negocio', async function () {
       const llaves = await prisma.$queryRawUnsafe<{ nombre: string }[]>(
         `SELECT c."conname" AS "nombre" FROM pg_constraint c
          WHERE c."contype" = 'f' AND c."connamespace" = 'public'::regnamespace

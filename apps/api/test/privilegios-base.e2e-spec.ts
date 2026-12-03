@@ -14,6 +14,7 @@ const TABLAS_APP = [
   'usuario_permisos_historial',
   'suscripciones_push',
   'clientes',
+  'clientes_estado_historial',
   'categorias',
   'cuartos',
   'ubicaciones',

@@ -129,8 +129,15 @@ function llavesNuevas(): string[] {
   });
 }
 
+const LLAVES_POSTERIORES_A_LA_MIGRACION = [
+  { tabla: 'clientes_estado_historial', nombre: 'clientes_estado_historial_cliente_id_fkey' },
+];
+
 async function restaurarEstadoAnterior(cliente: PoolClient): Promise<void> {
   const migracion = sentencias(sqlMigracion());
+  for (const { tabla, nombre } of LLAVES_POSTERIORES_A_LA_MIGRACION) {
+    await cliente.query(`ALTER TABLE "${tabla}" DROP CONSTRAINT "${nombre}"`);
+  }
   for (const llave of llavesNuevas()) {
     const [, tabla, nombre] = /^ALTER TABLE "(\w+)" ADD CONSTRAINT "(\w+)"/.exec(llave) ?? [];
     await cliente.query(`ALTER TABLE "${tabla}" DROP CONSTRAINT "${nombre}"`);

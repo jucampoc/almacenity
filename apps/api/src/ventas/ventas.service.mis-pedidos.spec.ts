@@ -214,8 +214,19 @@ describe('VentasService: mis pedidos', function () {
       expect(resultado.pedidos[0]).not.toHaveProperty('id');
     });
 
-    it('sin registro de cliente activo responde 403 con el mensaje de la creación', async function () {
+    it('con el perfil inactivo sigue listando el historial de ese perfil (D158)', async function () {
       repositorio.buscarClienteDeUsuario.mockResolvedValue({ id: 3, activo: false });
+      repositorio.listarPedidosCliente.mockResolvedValue([[], 0]);
+
+      await servicio.listarMisPedidos({}, 5);
+
+      expect(repositorio.listarPedidosCliente).toHaveBeenCalledWith(
+        expect.objectContaining({ clienteId: 3 }),
+      );
+    });
+
+    it('sin registro de cliente responde 403 con el mensaje de la creación', async function () {
+      repositorio.buscarClienteDeUsuario.mockResolvedValue(null);
 
       await expect(servicio.listarMisPedidos({}, 5)).rejects.toThrow(
         new ForbiddenException(MENSAJE_SIN_CLIENTE),
@@ -314,6 +325,16 @@ describe('VentasService: mis pedidos', function () {
       await expect(servicio.obtenerMiPedido(999, 5)).rejects.toThrow(
         new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE),
       );
+    });
+
+    it('con el perfil inactivo sigue mostrando el pedido de ese perfil (D158)', async function () {
+      repositorio.buscarClienteDeUsuario.mockResolvedValue({ id: 3, activo: false });
+      repositorio.buscarPedidoCliente.mockResolvedValue(pedidoConFactura({}));
+
+      const detalle = await servicio.obtenerMiPedido(107, 5);
+
+      expect(repositorio.buscarPedidoCliente).toHaveBeenCalledWith(107, 3);
+      expect(detalle.numero).toBe(107);
     });
 
     it('sin registro de cliente responde 403 sin buscar el pedido', async function () {

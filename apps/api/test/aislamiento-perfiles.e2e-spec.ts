@@ -6,6 +6,8 @@ import type { RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
+import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
+import { PrismaService } from './../src/prisma/prisma.service';
 import { INVENTARIO_RUTAS } from './aislamiento/inventario-rutas';
 import {
   limpiarEmpresaB,
@@ -16,7 +18,7 @@ import { clientePropietario } from './propietario';
 import { hostDeToken } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-perfiles.e2e-spec.ts';
-const TABLAS = ['usuarios', 'clientes'];
+const TABLAS = ['usuarios', 'clientes', 'clientes_estado_historial'];
 const MARCAS_B = ['Usuario B', 'aislamiento-b.prueba', 'aislamiento B', '3990098'];
 
 type Metodo = 'get' | 'post' | 'patch';
@@ -173,6 +175,64 @@ describe('Aislamiento de empleados comunes y perfiles de clientes entre empresas
         como('post', `/ventas/clientes/${inactivo.id}/reactivar`, '/ventas/clientes/:id/reactivar'),
         'El cliente no existe',
       );
+    });
+  });
+
+  describe('historial de estado de perfiles (D159)', function () {
+    it('tiene RLS activo y forzado con la política por empresa', async function () {
+      const [estado] = await prisma.$queryRawUnsafe<{ activo: boolean; forzado: boolean }[]>(
+        `SELECT relrowsecurity AS "activo", relforcerowsecurity AS "forzado"
+         FROM pg_class WHERE oid = 'clientes_estado_historial'::regclass`,
+      );
+      const politicas = await prisma.$queryRawUnsafe<{ nombre: string; usando: string }[]>(
+        `SELECT policyname AS "nombre", qual AS "usando" FROM pg_policies
+         WHERE schemaname = 'public' AND tablename = 'clientes_estado_historial'`,
+      );
+
+      expect(estado).toEqual({ activo: true, forzado: true });
+      expect(politicas).toEqual([
+        {
+          nombre: 'clientes_estado_historial_empresa',
+          usando:
+            "(empresa_id = (NULLIF(current_setting('app.empresa_id'::text, true), ''::text))::integer)",
+        },
+      ]);
+    });
+
+    it('con el rol de la aplicación, el contexto de A no ve ni inserta filas de B', async function () {
+      const pool = app.get(PrismaService).pool;
+      const conexion = await pool.connect();
+      try {
+        await conexion.query('BEGIN');
+        await conexion.query("SELECT set_config('app.empresa_id', $1, true)", [
+          String(semilla.empresaId),
+        ]);
+        await conexion.query(
+          `INSERT INTO "clientes_estado_historial" ("empresa_id", "cliente_id", "accion", "realizado_por", "actualizado_en")
+           VALUES ($1, $2, 'desactivado', $3, now())`,
+          [semilla.empresaId, semilla.clienteId, semilla.usuarios.encargada.id],
+        );
+        await conexion.query("SELECT set_config('app.empresa_id', $1, true)", [
+          String(EMPRESA_INICIAL_ID),
+        ]);
+        const visibles = await conexion.query(
+          'SELECT 1 FROM "clientes_estado_historial" WHERE "empresa_id" = $1',
+          [semilla.empresaId],
+        );
+        expect(visibles.rowCount).toBe(0);
+        await conexion.query('SAVEPOINT intento');
+        await expect(
+          conexion.query(
+            `INSERT INTO "clientes_estado_historial" ("empresa_id", "cliente_id", "accion", "realizado_por", "actualizado_en")
+             VALUES ($1, $2, 'reactivado', $3, now())`,
+            [semilla.empresaId, semilla.clienteId, semilla.usuarios.encargada.id],
+          ),
+        ).rejects.toThrow(/row-level security/);
+        await conexion.query('ROLLBACK TO SAVEPOINT intento');
+      } finally {
+        await conexion.query('ROLLBACK');
+        conexion.release();
+      }
     });
   });
 

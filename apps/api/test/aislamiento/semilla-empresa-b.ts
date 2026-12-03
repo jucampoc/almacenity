@@ -116,6 +116,13 @@ export async function limpiarEmpresaB(prisma: PrismaClient): Promise<void> {
     await tx.ubicacion.deleteMany({ where: { empresaId } });
     await tx.cuarto.deleteMany({ where: { empresaId } });
     await tx.categoria.deleteMany({ where: { empresaId } });
+    await tx.$executeRawUnsafe(
+      'ALTER TABLE "clientes_estado_historial" DISABLE TRIGGER "clientes_estado_historial_inmutable"',
+    );
+    await tx.clienteEstadoHistorial.deleteMany({ where: { empresaId } });
+    await tx.$executeRawUnsafe(
+      'ALTER TABLE "clientes_estado_historial" ENABLE TRIGGER "clientes_estado_historial_inmutable"',
+    );
     await tx.cliente.deleteMany({ where: { empresaId } });
     await tx.suscripcionPush.deleteMany({ where: { empresaId } });
     await tx.$executeRawUnsafe(

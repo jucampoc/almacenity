@@ -358,6 +358,24 @@ const CASOS: CasoUsuario[] = [
   },
 ];
 
+const CASOS_POSTERIORES: CasoUsuario[] = [
+  {
+    tabla: 'clientes_estado_historial',
+    columna: 'realizado_por',
+    opcional: false,
+    fila: function (cadena, _usuario, valor) {
+      return {
+        empresa_id: cadena.empresaId,
+        cliente_id: cadena.cliente.id,
+        accion: 'desactivado',
+        realizado_por: valor,
+      };
+    },
+  },
+];
+
+const TODOS_LOS_CASOS = [...CASOS, ...CASOS_POSTERIORES];
+
 function nombreLlave(caso: CasoUsuario): string {
   return `${caso.tabla}_${caso.columna}_fkey`;
 }
@@ -403,7 +421,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
     await app.close();
   });
 
-  it('las 22 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
+  it('las 23 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
     await enTransaccionSqlRevertida(async function (cliente) {
       const { rows: llaves } = await cliente.query<{ nombre: string; definicion: string }>(
         `SELECT c."conname"::text AS "nombre", pg_get_constraintdef(c."oid") AS "definicion"
@@ -414,7 +432,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
         `SELECT "indexname" AS "indice", "indexdef" AS "definicion" FROM pg_indexes
          WHERE "schemaname" = 'public' AND "indexname" = ANY ($1::text[])`,
         [
-          CASOS.map(function (caso) {
+          TODOS_LOS_CASOS.map(function (caso) {
             return caso.tabla === 'clientes'
               ? 'clientes_empresa_id_usuario_id_key'
               : `${caso.tabla}_empresa_id_${caso.columna}_idx`;
@@ -431,8 +449,10 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
         llaves.map(function (llave) {
           return llave.nombre;
         }),
-      ).toEqual([...CASOS.map(nombreLlave), ...LLAVES_DE_AUTOR, ...LLAVES_DE_RELACION].sort());
-      for (const caso of CASOS) {
+      ).toEqual(
+        [...TODOS_LOS_CASOS.map(nombreLlave), ...LLAVES_DE_AUTOR, ...LLAVES_DE_RELACION].sort(),
+      );
+      for (const caso of TODOS_LOS_CASOS) {
         expect(definiciones.get(nombreLlave(caso))).toBe(
           `FOREIGN KEY (empresa_id, ${caso.columna}) REFERENCES usuarios(empresa_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT`,
         );
@@ -440,7 +460,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
       for (const llave of LLAVES_DE_AUTOR) {
         expect(definiciones.get(llave)).toMatch(/^FOREIGN KEY \(\w+\) REFERENCES usuarios\(id\)/);
       }
-      expect(indices).toHaveLength(CASOS.length);
+      expect(indices).toHaveLength(TODOS_LOS_CASOS.length);
       for (const indice of indices) {
         expect(indice.definicion).toMatch(/USING btree \(empresa_id, \w+\)$/);
       }
@@ -448,7 +468,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
   });
 
   it.each(
-    CASOS.map(function (caso, indice) {
+    TODOS_LOS_CASOS.map(function (caso, indice) {
       return { llave: nombreLlave(caso), caso, indice };
     }),
   )(

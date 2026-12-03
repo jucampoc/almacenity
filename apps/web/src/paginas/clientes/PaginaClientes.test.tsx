@@ -13,6 +13,8 @@ import {
 } from '../../api/ventas';
 import { PaginaClientes } from './PaginaClientes';
 import { PaginaEditarCliente } from './PaginaEditarCliente';
+import { ContextoSesion } from '../../sesion/contexto';
+import { crearSesion, type RolDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -51,7 +53,7 @@ function pagina(clientes: ClienteResumen[]): Pagina {
   return { clientes, total: clientes.length, pagina: 1, porPagina: 20, totalPaginas: 1 };
 }
 
-function renderizar(ruta = '/clientes') {
+function renderizar(ruta = '/clientes', rol: RolDePrueba = 'dueno') {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const enrutador = createMemoryRouter(
     [
@@ -61,9 +63,13 @@ function renderizar(ruta = '/clientes') {
     { initialEntries: [ruta] },
   );
   render(
-    <QueryClientProvider client={clienteConsultas}>
-      <RouterProvider router={enrutador} />
-    </QueryClientProvider>,
+    <ContextoSesion
+      value={crearSesion({ usuario: { id: 1, nombre: 'Actor', rolPredeterminado: rol } })}
+    >
+      <QueryClientProvider client={clienteConsultas}>
+        <RouterProvider router={enrutador} />
+      </QueryClientProvider>
+    </ContextoSesion>,
   );
   return enrutador;
 }
@@ -104,6 +110,21 @@ describe('PaginaClientes', function () {
     expect(await screen.findByText('Cliente «Tienda Inactiva» reactivado')).toBeInTheDocument();
     expect(listarInactivosSimulado).toHaveBeenCalledTimes(2);
   });
+
+  it.each(['administrador_tienda', 'desarrollador'] as RolDePrueba[])(
+    'con el rol %s muestra los inactivos sin el botón de reactivar (D157)',
+    async function (rol) {
+      const usuario = userEvent.setup();
+      renderizar('/clientes', rol);
+      await usuario.click(await screen.findByRole('tab', { name: 'Inactivos' }));
+
+      expect(await screen.findByText('Tienda Inactiva')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Reactivar/ })).not.toBeInTheDocument();
+      expect(
+        screen.getByText(/Solo el Administrador de la empresa puede reactivarlo/),
+      ).toBeInTheDocument();
+    },
+  );
 
   it('muestra el conflicto si otro perfil activo usa el teléfono', async function () {
     const usuario = userEvent.setup();

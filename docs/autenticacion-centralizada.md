@@ -1,16 +1,16 @@
 # Autenticación centralizada
 
-Estado: **diseño aprobado; solo la entrega 1 de la sección 8 está en parte en el código, probada en una base desechable.** Nada más de este documento existe todavía en el código, el esquema ni la configuración, salvo la herramienta de revisión de 28a (sección 6.1). La entrega 1 (autorización y roles) está en parte en el código, con pruebas automáticas en una base desechable, y sus dos migraciones están creadas sin aplicar en ninguna base real (sección 8.1). El diseño vigente es el de **D97 a D156** (sección «Diseño vigente»): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador y una entrada central con código de empresa. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice. Las secciones 1 a 6 describen ese diseño anterior y se conservan como historial; la sección 7.5 indica qué decisiones de D43 a D96 siguen vigentes, cuáles quedaron reemplazadas, del todo o en parte, y cuáles estuvieron en suspenso hasta D109. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md).
+Estado: **diseño aprobado; solo la entrega 1 de la sección 8 está en parte en el código, probada en una base desechable.** Nada más de este documento existe todavía en el código, el esquema ni la configuración, salvo la herramienta de revisión de 28a (sección 6.1). La entrega 1 (autorización y roles) está en parte en el código, con pruebas automáticas en una base desechable, y sus dos migraciones están creadas sin aplicar en ninguna base real (sección 8.1). El diseño vigente es el de **D97 a D162** (sección «Diseño vigente»): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador y una entrada central con código de empresa. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice. Las secciones 1 a 6 describen ese diseño anterior y se conservan como historial; la sección 7.5 indica qué decisiones de D43 a D96 siguen vigentes, cuáles quedaron reemplazadas, del todo o en parte, y cuáles estuvieron en suspenso hasta D109. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md).
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D156, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D162, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D156)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D162)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,11 +95,17 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D156).**
+**Decisiones aprobadas registradas después (D154 a D162).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
 - **Desarrollador y credenciales (D156).** El desarrollador no establece contraseñas ni sustituye el correo de acceso de cuentas empresariales. La recuperación usa los flujos aprobados o, sin factores disponibles, el soporte central (D129, D135). La clase `desarrollador` mantiene el MFA de D152 y no obtiene acceso comercial por defecto.
+- **Reactivación de perfiles (D157).** Solo el Administrador de la empresa reactiva un perfil de cliente. Desactivarlo sigue disponible para quien tenga `clientes.gestionar`. La API verifica el permiso, la clase de quien actúa y que el perfil sea de la empresa de la sesión.
+- **Pedidos e historial con el perfil inactivo (D158).** Un perfil inactivo no sirve para crear pedidos nuevos. Desactivarlo no cancela ni modifica pedidos existentes, tampoco los pendientes. La persona que conserva acceso a la cuenta puede consultar el historial de pedidos de ese perfil aunque esté inactivo.
+- **Auditoría del estado de los perfiles (D159).** Se registra quién desactivó o reactivó cada perfil y cuándo, sin credenciales ni datos innecesarios.
+- **Marca de flujos heredados (D160).** `@FlujoHeredado` es una marca documental, no un control de acceso. D156 no se da por implementada mientras el desarrollador pueda usar esos flujos. La entrega 7 retira esa capacidad con controles efectivos en la API cuando existan los flujos de reemplazo; mientras tanto no se crea ningún mecanismo alternativo de credenciales.
+- **Enlace heredado de HU-12 (D161).** El enlace automático por teléfono del registro actual se conserva como código heredado solo mientras siga ese flujo. El registro nuevo no lo usa. La entrega 8 lo sustituye por el reclamo confirmado de D151, y esa sustitución es requisito previo para habilitar el registro nuevo de clientes.
+- **Historia de migraciones (D162).** `20270107120000_roles_administrador_tienda` y `20270108120000_permiso_clientes_gestionar` se conservan intactas. Antes de desplegar se comprueba el historial de migraciones de cada entorno; si alguno aplicó la versión editada de la primera, el despliegue se detiene hasta acordar su reconciliación (sección 8.1).
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -111,7 +117,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 
 ## 1. Qué cambia
 
-> **Diseño histórico reemplazado en parte por D97 a D156.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
+> **Diseño histórico reemplazado en parte por D97 a D162.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
 
 Hoy (D1, opción 1, implementada con las fases 6b, 13 y 15f):
 
@@ -183,7 +189,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D156 (sección 7.5).
+Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D162 (sección 7.5).
 
 ### 3.1 Dominios y entrada
 
@@ -566,7 +572,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ## 5. Lo que deja de valer al implementarlo
 
-> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D156 se define al replanificar la fase 28.*
+> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D162 se define al replanificar la fase 28.*
 
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
 - La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
@@ -791,7 +797,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D134 | *Precisada por D147: plan de migración por etapas.* Migración de las cuentas actuales: la fase 28 se replanifica para el modelo de cuentas por empresa. No se ejecuta 28a ni se migra a identidades globales. Compras, membresías e historial siguen ligados a su empresa. Las cuentas con correo conocido usan verificación y activación; las que no tienen correo se resuelven con una sesión válida o mediante revisión central, sin inferir identidad por teléfono. El proceso técnico de migración queda pendiente de diseño |
 | D135 | *Precisada por D156.* Pérdida del acceso al correo: si la persona conserva una sesión y un factor válido, puede cambiar el correo con reautenticación y verificación del nuevo. Si perdió el correo y todos los factores, se usa la revisión manual central de D86; el Administrador de tienda no cambia el identificador de acceso. Se notifica el cambio al correo anterior cuando sea posible y se revocan las sesiones después de una recuperación de alto riesgo. Precisa D117 y D123 |
 | D136 | Varias empresas en el navegador: se permiten sesiones independientes para empresas distintas. El contexto de empresa se separa por pestaña y la membresía se valida en cada solicitud. No se usa un estado compartido del navegador que pueda cambiar la empresa activa en otras pestañas. Reemplaza D74 |
-| D137 | *Precisada por D154: desactivar un perfil no vincula ni desvincula cuentas.* *Precisada por D151.* Vinculación de registros de clientes: no se vincula automáticamente por coincidencia de teléfono o de correo guardado. La persona inicia sesión en la cuenta de esa empresa y confirma que reclama el perfil. Si el registro solo tiene un teléfono no verificado o hay una colisión, queda sin vincular hasta una revisión. No se fusionan historiales automáticamente. Precisa D72 |
+| D137 | *Precisada por D161: el enlace heredado por teléfono de HU-12 se sustituye antes de habilitar el registro nuevo.* *Precisada por D154: desactivar un perfil no vincula ni desvincula cuentas.* *Precisada por D151.* Vinculación de registros de clientes: no se vincula automáticamente por coincidencia de teléfono o de correo guardado. La persona inicia sesión en la cuenta de esa empresa y confirma que reclama el perfil. Si el registro solo tiene un teléfono no verificado o hay una colisión, queda sin vincular hasta una revisión. No se fusionan historiales automáticamente. Precisa D72 |
 | D138 | Aceptaciones durante la activación y el registro: se exige aceptar los términos y el aviso de tratamiento de datos antes de activar la cuenta o completar el registro de compra, y se confirma el nombre cuando corresponda. La autorización de promociones es independiente, opcional, desmarcada por defecto y no condiciona la compra. Se registran la versión del texto, la fecha, la empresa y la finalidad. Los textos finales siguen sujetos a revisión jurídica. Precisa D79, D100 y D102 |
 | D139 | Sexta sesión: al alcanzar el máximo aprobado de cinco sesiones se rechaza la nueva y se indica cómo cerrar una existente; no se cierra silenciosamente la más antigua. Se guardan solo metadatos mínimos para reconocer y revocar sesiones, sin huellas persistentes del dispositivo. Precisa D82 |
 | D140 | *Precisada por D150.* Revisión de textos legales: los términos, el aviso y la política de tratamiento y los textos de promociones se revisan jurídicamente para Colombia antes de producción. La autorización de promociones identifica finalidades y canales y conserva evidencia de aceptación y retiro. Ningún texto legal se da por definitivo ni se afirma cumplimiento jurídico. Precisa D9 y D79 |
@@ -805,16 +811,22 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D148 | *Precisada por D156: el desarrollador no obtiene acceso comercial por defecto.* *Precisada por D152: el MFA se exige también a los desarrolladores, sin hacerlos administradores de empresa.* Cuentas administrativas: las únicas cuentas administrativas de empresa son el Administrador de la empresa y el Administrador de tienda. El desarrollador de plataforma pertenece a un ámbito separado y no cuenta como administrador de empresa. El soporte central es una función operativa restringida, no un rol con acceso a los datos comerciales de las empresas. Precisa D108 y D114 |
 | D149 | Límites de intentos vigentes: D80 se conserva como límite vigente inicial: cinco fallos por cuenta en 15 minutos, con demoras progresivas. D142 añade límites separados por IP y por operación, cuyos umbrales numéricos se calibran con métricas. Las protecciones de D80 no se reducen sin evidencia y una decisión aprobada. Precisa D80 y D142 |
 | D150 | Textos legales como requisito de producción: los términos, el aviso y la política de tratamiento y la autorización de promociones requieren revisión jurídica para Colombia antes de producción. No se redactan ni se declaran definitivos en esta documentación. La autorización de promociones sigue separada, opcional, desmarcada por defecto y con evidencia de versión, aceptación y retiro. Precisa D138 y D140 |
-| D151 | *Precisada por D154: perfiles inactivos.* Reclamo de perfiles de cliente creados por la empresa: crear el perfil no crea una cuenta ni envía invitación. La persona puede reclamarlo al iniciar sesión o registrarse, si confirma expresamente que lo reclama y demuestra control de un contacto que ya estaba registrado y es verificable en ese perfil, por ejemplo mediante un código de un solo uso enviado al correo registrado. La coincidencia de datos por sí sola no basta. Si el contacto no estaba verificado, no puede verificarse o existe un conflicto, los registros se mantienen separados y el caso pasa a revisión; no se vinculan automáticamente. Precisa D72, D100, D102 y D137 |
+| D151 | *Precisada por D161: requisito previo del registro nuevo de clientes.* *Precisada por D154: perfiles inactivos.* Reclamo de perfiles de cliente creados por la empresa: crear el perfil no crea una cuenta ni envía invitación. La persona puede reclamarlo al iniciar sesión o registrarse, si confirma expresamente que lo reclama y demuestra control de un contacto que ya estaba registrado y es verificable en ese perfil, por ejemplo mediante un código de un solo uso enviado al correo registrado. La coincidencia de datos por sí sola no basta. Si el contacto no estaba verificado, no puede verificarse o existe un conflicto, los registros se mantienen separados y el caso pasa a revisión; no se vinculan automáticamente. Precisa D72, D100, D102 y D137 |
 | D152 | *Precisada por D156.* MFA de la clase `desarrollador`: se exige MFA antes de permitir que una cuenta de esa clase entre al panel, por sus privilegios elevados. La clase y el ámbito de desarrollador siguen separados de los administradores de empresa (D148): esta decisión amplía el requisito de MFA a los desarrolladores sin convertirlos en administradores de empresa. Precisa D108, D114 y D148 |
 | D153 | Código inicial y nombres reservados: el subdominio actual se usa como código inicial solo si cumple D146 y no está reservado por D21; en caso contrario, un operador asigna un código válido, único y estable. Al código se le aplica la lista de nombres reservados de D21. El código sigue siendo público, no secreto y no concede acceso; cada solicitud valida la membresía y los permisos correspondientes. Precisa D21, D98, D107, D133 y D146 |
-| D154 | *Entrega 1 (sección 8.1): desactivación y reactivación implementadas y probadas; quedan puntos sin regla.* Perfiles de clientes inactivos: desactivar un perfil de cliente conserva el perfil y su historial de pedidos; no borra datos. La cuenta de acceso vinculada sigue funcionando, pero no puede comprar usando ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. Un teléfono de contacto asociado a un perfil inactivo puede reutilizarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151. Precisa D110, D111, D137 y D151 y HU-21 |
-| D155 | *Entrega 1 (sección 8.1): cumplido y probado.* `clientes.gestionar` y el rol Encargada: el permiso no se asigna por defecto al rol Encargada. El Administrador de la empresa puede asignarlo explícitamente a ese rol en su empresa. El permiso sigue limitado a la empresa y se valida en la API. Precisa D106, D107 y D127 y HU-21 |
-| D156 | *Sin implementar: el desarrollador aún usa los flujos heredados y tiene todos los permisos (sección 8.1).* Desarrollador y credenciales de cuentas empresariales: el desarrollador no puede establecer contraseñas ni sustituir el correo de acceso de cuentas empresariales. La recuperación se hace por los flujos aprobados o, si no hay factores disponibles, por el soporte central conforme a D129 y D135. La clase `desarrollador` mantiene el MFA de D152 y no obtiene acceso comercial por defecto. Precisa D101, D117, D123, D129, D135, D148 y D152 |
+| D154 | *Precisada por D157, D158 y D159. Entrega 1 (sección 8.1): desactivación, reactivación, pedidos e historial con el perfil inactivo y auditoría implementados y probados en una base desechable; la migración del historial no se ha aplicado en ninguna base real.* Perfiles de clientes inactivos: desactivar un perfil de cliente conserva el perfil y su historial de pedidos; no borra datos. La cuenta de acceso vinculada sigue funcionando, pero no puede comprar usando ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. Un teléfono de contacto asociado a un perfil inactivo puede reutilizarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151. Precisa D110, D111, D137 y D151 y HU-21 |
+| D155 | *Precisada por D157: con el permiso, la Encargada desactiva perfiles, pero no los reactiva.* *Entrega 1 (sección 8.1): cumplido y probado.* `clientes.gestionar` y el rol Encargada: el permiso no se asigna por defecto al rol Encargada. El Administrador de la empresa puede asignarlo explícitamente a ese rol en su empresa. El permiso sigue limitado a la empresa y se valida en la API. Precisa D106, D107 y D127 y HU-21 |
+| D156 | *Precisada por D160. Sin implementar: el desarrollador aún usa los flujos heredados y tiene todos los permisos (sección 8.1).* Desarrollador y credenciales de cuentas empresariales: el desarrollador no puede establecer contraseñas ni sustituir el correo de acceso de cuentas empresariales. La recuperación se hace por los flujos aprobados o, si no hay factores disponibles, por el soporte central conforme a D129 y D135. La clase `desarrollador` mantiene el MFA de D152 y no obtiene acceso comercial por defecto. Precisa D101, D117, D123, D129, D135, D148 y D152 |
+| D157 | *Entrega 1 (sección 8.1): implementada y probada en una base desechable.* Reactivación de perfiles de clientes: `POST /api/ventas/clientes/:id/reactivar` queda reservada al Administrador de la empresa. La desactivación sigue disponible para quien tenga `clientes.gestionar`. La API verifica el permiso, la clase de quien actúa y la empresa propietaria del perfil. Precisa D154 y D155 |
+| D158 | *Entrega 1 (sección 8.1): implementada y probada en una base desechable.* Pedidos e historial de un perfil inactivo: el perfil no puede usarse para crear pedidos nuevos. Desactivarlo no cancela ni modifica pedidos existentes ni pendientes. La persona que conserva acceso a la cuenta puede consultar su historial de pedidos asociado a ese perfil, aunque esté inactivo. Precisa D154 y HU-19 |
+| D159 | *Entrega 1 (sección 8.1): implementada y probada en una base desechable; migración sin aplicar en ninguna base real.* Auditoría del estado de los perfiles: se registra quién desactivó o reactivó cada perfil y cuándo, sin credenciales ni datos innecesarios. Precisa D154 |
+| D160 | *Vigente: la marca existe; los controles efectivos llegan con la entrega 7.* Flujos heredados: `@FlujoHeredado` es solo una marca documental, no un control de acceso. D156 no se declara implementada mientras el desarrollador pueda usar esos flujos. La entrega 7 debe retirar esa capacidad mediante controles efectivos en la API cuando estén disponibles los flujos de reemplazo. No se crea un mecanismo alternativo de credenciales. Precisa D156 |
+| D161 | *Sin implementar: el enlace heredado sigue en el registro actual (sección 8.1).* Enlace automático por teléfono de HU-12: se conserva como código heredado solo mientras esté vigente el flujo anterior, y el registro nuevo no puede usarlo. La entrega 8 lo sustituye por el reclamo confirmado de D151; esa sustitución es requisito previo para habilitar el registro nuevo de clientes. Precisa D137, D151 y HU-12 |
+| D162 | *Vigente: procedimiento de la sección 8.1.* Historia de migraciones: `20270107120000_roles_administrador_tienda` y `20270108120000_permiso_clientes_gestionar` se conservan intactas. Antes de desplegar se comprueba el historial de migraciones de cada entorno, y el despliegue se detiene si alguno aplicó la versión editada de la primera migración, hasta acordar su reconciliación. Se aplica con el procedimiento de la sección 8.1 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
-No quedan puntos ni propuestas por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador.
+No quedan puntos ni propuestas por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador. D157 a D162 registran después las recomendaciones aprobadas sobre reactivación, pedidos e historial y auditoría de perfiles inactivos, la marca de flujos heredados, el enlace heredado de HU-12 y la historia de migraciones.
 
 ### 7.3 Pendientes operativos
 
@@ -914,8 +926,14 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 | Desactivación y reactivación de perfiles de clientes y reutilización de su teléfono | D154 |
 | Rol Encargada y `clientes.gestionar` | D155 (no predeterminado; asignable por el Administrador de la empresa) |
 | Contraseñas y correos de cuentas empresariales frente al desarrollador | D156 |
+| Quién reactiva un perfil de cliente | D157 (solo el Administrador de la empresa) |
+| Pedidos e historial de un perfil inactivo | D158 |
+| Registro de quién desactivó o reactivó un perfil | D159 |
+| Alcance de la marca `@FlujoHeredado` | D160 (documental; controles efectivos en la entrega 7) |
+| Enlace heredado por teléfono de HU-12 | D161 (requisito previo del registro nuevo) |
+| Versión editada de `20270107120000` en algún entorno | D162 (comprobar y detener el despliegue) |
 
-### 7.5 Estado de D43 a D96 con D97 a D156
+### 7.5 Estado de D43 a D96 con D97 a D162
 
 Las decisiones reemplazadas se conservan como historial. «En parte» significa que solo sigue vigente lo que la nota de la fila indica (sección 7.1 y sección 14 de `arquitectura-multiempresa.md`).
 
@@ -970,7 +988,7 @@ Las decisiones reemplazadas se conservan como historial. «En parte» significa 
 | D95 | Reemplazada | D97 |
 | D96 | Reemplazada | D97 |
 
-Decisiones anteriores a D43 y de D97 a D155 afectadas por D105 a D156:
+Decisiones anteriores a D43 y de D97 a D161 afectadas por D105 a D162:
 
 | Decisión | Estado | Por |
 |---|---|---|
@@ -1003,10 +1021,14 @@ Decisiones anteriores a D43 y de D97 a D155 afectadas por D105 a D156:
 | D110, D111, D137, D151 | Precisadas: perfiles de clientes inactivos, sin borrar historial y sin vincular por teléfono | D154 |
 | D106, D107, D127 | Precisadas: `clientes.gestionar` no es predeterminado de la Encargada y el Administrador de la empresa puede asignárselo | D155 |
 | D101, D117, D123, D129, D135, D148, D152 | Precisadas: el desarrollador no establece contraseñas ni sustituye correos de cuentas empresariales | D156 |
+| D154, D155 | Precisadas: solo el Administrador de la empresa reactiva perfiles | D157 |
+| D154 | Precisada: pedidos, historial y auditoría de perfiles inactivos | D158, D159 |
+| D156 | Precisada: la marca de flujos heredados no es un control de acceso | D160 |
+| D137, D151 | Precisadas: el enlace heredado de HU-12 se sustituye antes del registro nuevo | D161 |
 
 ### 7.6 Estado para empezar la implementación
 
-**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156). Con ellos, D97 a D156 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones. No quedan propuestas pendientes de aprobación (sección 7.2).
+**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162). Con ellos, D97 a D162 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones. No quedan propuestas pendientes de aprobación (sección 7.2).
 
 **Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación; elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención.
 
@@ -1028,17 +1050,17 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 4. **Sesiones y límites** (D55, D69, D81, D82, D139, D142, D149): sesión en el servidor con cookie, máximo de cinco con rechazo de la sexta, contadores en PostgreSQL con el umbral de D80 y umbrales por IP y operación en configuración explícita.
 5. **Entrada central** (D76, D97 a D99, D136): código de empresa, correo y contraseña en `app.almacenity.com`, Argon2id con rehash y contexto de empresa por pestaña.
 6. **MFA administrativo** (D108, D114, D121, D129, D148, D152): passkeys, TOTP y códigos de recuperación de un solo uso, exigidos antes del panel a las cuentas administrativas. También se exige a la clase `desarrollador` (D152).
-7. **Alta, restablecimiento y cambio de correo** (D100, D101, D116, D117, D122, D123, D135, D138, D145): invitaciones como enlace de activación, aceptaciones, restablecimiento iniciado por un administrador y cambio de correo con reautenticación y aviso al correo anterior.
-8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143, D151): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado. Reclamo de perfiles creados por la empresa con confirmación y prueba de control de un contacto verificable (D151).
+7. **Alta, restablecimiento y cambio de correo** (D100, D101, D116, D117, D122, D123, D135, D138, D145, D156, D160): invitaciones como enlace de activación, aceptaciones, restablecimiento iniciado por un administrador y cambio de correo con reautenticación y aviso al correo anterior. Al ponerlos en funcionamiento, retirar los flujos heredados y el acceso del desarrollador a ellos con controles efectivos en la API, no solo con la marca `@FlujoHeredado` (D160).
+8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143, D151): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado. Reclamo de perfiles creados por la empresa con confirmación y prueba de control de un contacto verificable (D151). **Requisito previo para habilitar el registro nuevo (D161):** sustituir el enlace automático por teléfono del registro heredado de HU-12 por ese reclamo; el registro nuevo no puede usar el enlace heredado.
 9. **Migración** (D134, D147): ensayo en un entorno aislado y migración por empresa, reversible y con comprobaciones.
 10. **Google** (D109): método opcional vinculado por `sub`, con MFA para las cuentas administrativas.
 11. **Contracción:** retirar el inicio de sesión por teléfono y subdominio, el JWT en `localStorage`, los límites en memoria y la gestión de contraseñas por el dueño.
 
 ### 8.1 Estado de la entrega 1 (autorización y roles)
 
-**Estado: implementada en parte.** Las pruebas automáticas de la sección «Verificación» pasaron en una base desechable con datos ficticios. No se hizo revisión visual de las pantallas, y las migraciones de esta entrega **no se han aplicado** en la base de desarrollo, en producción ni en ninguna base real. La entrega no está completa: tiene partes diferidas a la entrega 7 y puntos pendientes (ver abajo).
+**Estado: implementada en parte y sin verificar por completo.** Las pruebas propias de la entrega pasaron en una base desechable con datos ficticios, pero la última suite e2e completa falló en una prueba de concurrencia de límites de plataforma ajena a la entrega (sección «Verificación»). No se hizo revisión visual de las pantallas, y las migraciones de esta entrega **no se han aplicado** en la base de desarrollo, en producción ni en ninguna base real. La entrega no está completa: tiene partes diferidas a la entrega 7 y puntos pendientes (ver abajo).
 
-**Migraciones creadas, sin aplicar en ninguna base real.** Antes de usar esta entrega hay que aplicarlas con `npm run db:deploy` en cada base, en este orden y después de la revisión de la historia de migraciones de cada entorno (ver abajo).
+**Migraciones creadas, sin aplicar en ninguna base real.** Antes de usar esta entrega hay que aplicarlas con `npm run db:deploy` en cada base, en este orden y solo después de revisar la historia de migraciones de cada entorno (D162, ver abajo).
 
 `apps/api/prisma/migrations/20270107120000_roles_administrador_tienda` (tal como quedó en el commit `983f666`; no se modifica):
 
@@ -1055,9 +1077,19 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 - no duplica permisos, roles ni historial, y no vuelve a agregar un permiso que conste como quitado (`permiso_quitado`) en el historial de ese rol;
 - está escrita para dejar el mismo estado final después de la versión comprometida de la migración anterior o después de la versión editada que estuvo en el commit `1e73ab4`, que daba `clientes.gestionar` en lugar de `clientes.registrar` al Administrador de tienda. Las e2e solo comprobaron el camino con la versión comprometida (la única que hay en el repositorio).
 
+`apps/api/prisma/migrations/20270109120000_clientes_estado_historial` (posterior; D159):
+
+- crea el tipo `accion_estado_cliente` (`desactivado`, `reactivado`) y la tabla `clientes_estado_historial` (`empresa_id`, `cliente_id`, `accion`, `realizado_por`, `origen`, `fecha`, `creado_en`, `actualizado_en`); no guarda credenciales, teléfonos, direcciones ni nombres;
+- llaves compuestas por empresa hacia `clientes(empresa_id, id)` y `usuarios(empresa_id, id)` y llave hacia `empresas`, todas `RESTRICT`, con índices `(empresa_id, cliente_id, fecha)` y `(empresa_id, realizado_por)`;
+- historial inmutable: el trigger `clientes_estado_historial_inmutable` (función `historial_pagos_inmutable`) impide modificar y borrar filas;
+- RLS activo y forzado con la política por empresa de las demás tablas de negocio; el rol `app` recibe los privilegios por los privilegios por defecto de `scripts/roles-base.mjs`;
+- no toca filas existentes: los cambios de estado anteriores a la migración no tienen registro.
+
 La sustitución de `clientes.registrar` por `clientes.gestionar` en el Administrador de tienda no está aprobada en ninguna decisión, así que no se retira `clientes.registrar`. No cambia `roles.nombre` del rol «Dueño», la plantilla de ese nombre ni ningún otro dato existente (D118). Ninguna de las dos migraciones toca `clientes` (D155: la Encargada no recibe `clientes.gestionar`).
 
-#### Historia de migraciones de cada entorno: revisar antes de cualquier despliegue
+#### Historia de migraciones de cada entorno: revisar antes de cualquier despliegue (D162)
+
+`20270107120000_roles_administrador_tienda` y `20270108120000_permiso_clientes_gestionar` se conservan intactas: no se editan, no se reemplazan y no se reordenan. La comprobación siguiente es obligatoria en cada entorno antes de desplegar, y el paso 4 detiene el despliegue hasta acordar la reconciliación.
 
 El archivo de `20270107120000_roles_administrador_tienda` tuvo dos contenidos en la historia de Git:
 
@@ -1071,7 +1103,7 @@ No se sabe si algún entorno aplicó la versión editada: no se consultó ningun
 1. Con acceso de solo lectura, consultar `SELECT migration_name, checksum, finished_at, rolled_back_at FROM "_prisma_migrations" WHERE migration_name LIKE '20270107%' OR migration_name LIKE '20270108%';`.
 2. Si no hay filas, la migración no se aplicó: se puede seguir con `npm run db:deploy`.
 3. Si el `checksum` coincide con la versión comprometida, se puede seguir.
-4. Si coincide con la versión editada, o con ninguna de las dos, **detenerse**: no aplicar, no borrar ni editar filas de `_prisma_migrations` y no usar `prisma migrate resolve` sin un plan aprobado.
+4. Si coincide con la versión editada, o con ninguna de las dos, **detener el despliegue** de ese entorno hasta acordar su reconciliación: no aplicar ninguna migración posterior (tampoco `20270108120000` ni `20270109120000`), no borrar ni editar filas de `_prisma_migrations` y no usar `prisma migrate resolve` sin un plan aprobado.
 
 Plan de reconciliación propuesto para el paso 4 (no aprobado ni probado):
 
@@ -1082,7 +1114,7 @@ Plan de reconciliación propuesto para el paso 4 (no aprobado ni probado):
 
 Comprobado en la base desechable de las e2e: el `checksum` que guarda Prisma 7 en `_prisma_migrations` es el SHA-256 del archivo (`5fbda113…` para la versión comprometida).
 
-**Reversión.** No hay script de reversión para `20270107120000` ni para `20270108120000`. La reversión documentada de la fase 27 (`apps/api/prisma/reversiones/20261209120000_roles_contraccion.sql`) ya no se puede aplicar tal cual en una base con estas migraciones, porque vuelve `roles.rol_origen` a un enum sin `empleado` ni `administrador_tienda`. Las e2e de migraciones antiguas retiran esos roles y permisos dentro de una transacción que se revierte (`test/aislamiento/estado-anterior-roles.ts`). Para producción falta una reversión aprobada de estas dos migraciones (D147).
+**Reversión.** No hay script de reversión para `20270107120000`, `20270108120000` ni `20270109120000`. La reversión documentada de la fase 27 (`apps/api/prisma/reversiones/20261209120000_roles_contraccion.sql`) ya no se puede aplicar tal cual en una base con estas migraciones, porque vuelve `roles.rol_origen` a un enum sin `empleado` ni `administrador_tienda`. Las e2e de migraciones antiguas retiran esos roles y permisos dentro de una transacción que se revierte (`test/aislamiento/estado-anterior-roles.ts`). Para producción falta una reversión aprobada de estas migraciones (D147). Revertir `20270109120000` borraría el historial de estado de los perfiles, que es inmutable; necesita una decisión antes de escribirse.
 
 #### Implementado en el código
 
@@ -1100,17 +1132,19 @@ Comprobado en la base desechable de las e2e: el `checksum` que guarda Prisma 7 e
   - El `PATCH` solo admite `nombre` y `activo`; `ValidationPipe` rechaza `correo`, `telefono`, `rolId`, `contrasena` y cualquier otro campo.
   - Bloquea el usuario (`FOR UPDATE`) y su rol (`FOR SHARE`), y comprueba que el rol siga sin `empleados.gestionar` antes de cambiar nada.
 - **Perfiles de clientes:** `GET /api/ventas/clientes`, `GET …/:id`, `POST`, `PATCH …/:id` y, nuevos, `GET …/inactivos`, `POST …/:id/desactivar` y `POST …/:id/reactivar`.
-  - Consultar y crear perfiles activos aceptan `clientes.registrar` (como antes) o `clientes.gestionar`. Actualizar, listar inactivos, desactivar y reactivar exigen `clientes.gestionar`. Todas operan solo sobre la empresa de la sesión.
+  - Consultar y crear perfiles activos aceptan `clientes.registrar` (como antes) o `clientes.gestionar`. Actualizar, listar inactivos, desactivar y reactivar exigen `clientes.gestionar`; reactivar exige además la clase `dueno` (D157). Todas operan solo sobre la empresa de la sesión.
   - El `PATCH` admite solo `nombre`, `telefono` y `direccion`, sobre perfiles activos, con las reglas del alta: el teléfono no puede estar en otro perfil activo (409 con ese perfil) ni ser el de un usuario que no sea cliente (409).
-  - **Desactivar (D154)** cambia solo `clientes.activo`: no borra el perfil ni su historial de pedidos y no toca `usuarios`, así que la cuenta de acceso sigue activa e inicia sesión. Repetirlo no cambia nada (204). Un perfil inactivo no aparece en la lista ni en `GET …/:id`, no se puede editar y no sirve para comprar: el pedido propio del cliente responde 403 y el pedido a su nombre por un empleado responde 400 (comprobaciones que ya existían).
-  - **Reactivar (D154)** vuelve a activar el perfil. Como el teléfono de un perfil inactivo puede estar ya en otro perfil activo (D154), reactivar aplica la misma regla que el alta y la edición: si otro perfil activo tiene ese teléfono, o es el de un usuario que no es cliente, responde 409 sin cambiar nada.
+  - **Desactivar (D154, D158)** cambia solo `clientes.activo`: no borra el perfil ni su historial de pedidos, no cancela ni modifica pedidos (tampoco los pendientes) y no toca `usuarios`, así que la cuenta de acceso sigue activa e inicia sesión. Repetirlo no cambia nada (204). Un perfil inactivo no aparece en la lista ni en `GET …/:id`, no se puede editar y no sirve para crear pedidos nuevos: el pedido propio del cliente responde 403 y el pedido a su nombre por un empleado responde 400 (comprobaciones que ya existían). Sigue disponible para quien tenga `clientes.gestionar` (Administrador de la empresa, Administrador de tienda, la Encargada si se le asigna y el desarrollador).
+  - **Reactivar (D154, D157)** solo lo hace el Administrador de la empresa: el servicio exige la clase `dueno` además de `clientes.gestionar` y de la empresa de la sesión. El Administrador de tienda, la Encargada con el permiso y el desarrollador reciben 403 («Solo el Administrador de la empresa puede reactivar perfiles de clientes») sin bloquear ni cambiar el perfil. Como el teléfono de un perfil inactivo puede estar ya en otro perfil activo (D154), reactivar aplica la misma regla que el alta y la edición: si otro perfil activo tiene ese teléfono, o es el de un usuario que no es cliente, responde 409 sin cambiar nada.
+  - **Historial de pedidos con el perfil inactivo (D158).** `GET /api/ventas/mis-pedidos` y `GET /api/ventas/mis-pedidos/:numero` aceptan el perfil vinculado a la cuenta aunque esté inactivo, y solo muestran pedidos de ese perfil (404 para los ajenos). Crear pedidos sigue exigiendo un perfil activo.
+  - **Auditoría (D159).** Cada desactivación o reactivación que cambia el estado agrega, en la misma transacción, una fila a `clientes_estado_historial` con el perfil, la acción, quién la hizo (`realizado_por`), `origen` (`persona`) y la fecha. Los reintentos sin cambio de estado y los intentos rechazados (403, 404 o 409) no agregan filas. No hay todavía consulta del historial en la API ni en la web.
   - Crear, actualizar, desactivar o reactivar un perfil no lo vincula a ninguna cuenta (D137, D151).
 - **Roles reservados al Administrador de la empresa.** El Administrador de tienda no crea, modifica, elimina ni asigna roles: las rutas exigen `roles.administrar` o `usuarios.gestionar`, que son del ámbito `dueno`, y la clase `dueno` (D105, D113).
 - **Denegación por defecto (D107).** `PermisosGuard` rechaza con 403 toda ruta autenticada que no declare `@Permiso`, `@PermisosTodos` o la marca `@SoloSesion`. `@SoloSesion` marca las rutas del perfil propio y de las notificaciones push. Las rutas públicas y las de plataforma no cambian.
 - **Nombre visible «Administrador de la empresa» (D118, D126)** en la etiqueta de la clase `dueno`, en los textos de roles, usuarios e invitación y en los mensajes de la API. Los roles de clase `dueno` que conservan el nombre guardado «Dueño» se muestran como «Administrador de la empresa» (`nombreVisibleDelRol`).
 - **Web.**
   - `/empleados`, solo para la clase `empleado` con `empleados.gestionar`: lista con búsqueda y edición del nombre y del estado.
-  - `/clientes`, con `clientes.gestionar`: pestañas «Activos» e «Inactivos», búsqueda y paginación, alta, edición, «Desactivar perfil» con confirmación en la ficha y «Reactivar» en la pestaña de inactivos.
+  - `/clientes`, con `clientes.gestionar`: pestañas «Activos» e «Inactivos», búsqueda y paginación, alta, edición y «Desactivar perfil» con confirmación en la ficha. El botón «Reactivar» de la pestaña de inactivos solo aparece para la clase `dueno`; a los demás se les indica que solo el Administrador de la empresa puede reactivar. La API aplica la regla aunque la web no la muestre.
   - `/usuarios` sigue reservada a `usuarios.gestionar`, y la creación de usuarios y los roles, a la clase `dueno`.
 
 #### Diferido a la entrega 7
@@ -1130,29 +1164,29 @@ Estos flujos de la versión actual **no cumplen D100, D101, D117, D123 ni D156**
 - restablecer una contraseña escribiéndola (`PUT /api/seguridad/usuarios/:id/contrasena`);
 - cambiar el correo de otra persona (`PATCH /api/seguridad/usuarios/:id` con `correo`).
 
-Las tres rutas llevan la marca `@FlujoHeredado` (`apps/api/src/comun/decoradores/flujo-heredado.decorator.ts`), con las decisiones que incumplen y su reemplazo (entrega 7). La marca solo documenta: no cambia el comportamiento.
+Las tres rutas llevan la marca `@FlujoHeredado` (`apps/api/src/comun/decoradores/flujo-heredado.decorator.ts`), con las decisiones que incumplen y su reemplazo (entrega 7). **La marca es solo documental, no un control de acceso (D160):** ningún guard la lee y no cambia quién puede usar las rutas.
 
 Se conservan como flujos heredados de transición solo para mantener el acceso de la versión actual mientras no exista su reemplazo. Quedan pendientes de retiro cuando la entrega 7 ponga en funcionamiento la invitación, el restablecimiento por enlace y el cambio de correo con verificación. Ninguna decisión aprobada los declara conformes ni fija su permanencia.
 
 - El Administrador de tienda no puede usarlos: exigen `usuarios.gestionar`, que es del ámbito `dueno` y no se asigna a la clase `empleado`. Crear usuarios exige además la clase `dueno`.
-- **Desarrollador (D156).** Hoy la clase `desarrollador` sí puede restablecer contraseñas y cambiar el correo de cuentas empresariales con estas rutas, porque tiene todos los permisos. D156 lo prohíbe. Por instrucción expresa, ese acceso se retira cuando el flujo nuevo de recuperación y cambio de correo esté disponible. Hasta entonces no se inventa un flujo alternativo, y ese acceso queda como no conforme.
+- **Desarrollador (D156, D160).** Hoy la clase `desarrollador` sí puede restablecer contraseñas y cambiar el correo de cuentas empresariales con estas rutas, porque tiene todos los permisos. D156 lo prohíbe y **no está implementada**. La entrega 7 debe retirar esa capacidad con controles efectivos en la API cuando estén disponibles los flujos de reemplazo (D160). Hasta entonces no se crea un mecanismo alternativo de credenciales, y ese acceso queda como no conforme.
 
 #### Pendiente
 
 - **Acceso comercial del desarrollador (D156).** D156 dice que la clase `desarrollador` no obtiene acceso comercial por defecto. El código le sigue dando todos los permisos (`calcularPermisosDeRol`), también los de negocio y los de perfiles de clientes. No se cambió en esta entrega, y requiere diseñar el acceso del soporte (D6, D148).
 - **MFA del desarrollador (D152)** y de las cuentas administrativas (D108, D114): entrega 6.
-- **Puntos de D154 sin regla aprobada:**
-  - pedidos pendientes de un perfil que se desactiva: no se cancelan ni cambian;
-  - consulta del historial propio por un cliente con el perfil inactivo: «Mis pedidos» responde 403 a esa cuenta, conducta que ya existía;
-  - quién reactiva: D154 dice que el Administrador de la empresa puede hacerlo, y la API lo permite a quien tenga `clientes.gestionar` (por defecto también el Administrador de tienda);
-  - registro de quién desactivó o reactivó y cuándo: solo queda `actualizado_en`; no hay historial.
-- **Retiro del acceso del desarrollador** a los flujos heredados: con la entrega 7.
+- **Puntos de perfiles inactivos que ninguna decisión fija** (D157 a D159 resolvieron los demás):
+  - editar o cancelar un pedido pendiente: la persona titular recibe 403 en `PUT` y `POST …/cancelar` de «Mis pedidos» mientras el perfil esté inactivo (conducta que ya existía); los empleados siguen pudiendo editarlo o cancelarlo según sus permisos;
+  - consulta del historial de estado (`clientes_estado_historial`): se registra, pero no hay ruta ni pantalla para verlo.
+- **Retiro del acceso del desarrollador** a los flujos heredados: con la entrega 7, mediante controles efectivos en la API (D160). Mientras tanto D156 sigue sin implementar.
 
 #### Registro heredado de HU-12 (transitorio, no conforme)
 
 El registro de clientes (HU-12, `POST /api/seguridad/registro`) todavía vincula automáticamente la cuenta nueva con un perfil **activo** sin cuenta del mismo teléfono. Es una conducta heredada y transitoria y **no es conforme** con D137 ni con D151: el teléfono no identifica ni vincula cuentas (D110, D154), y un perfil solo se reclama con confirmación expresa y prueba de control de un contacto verificable.
 
-Este registro no sirve de base para el registro nuevo. El registro nuevo de la entrega 8 debe aplicar D137 y D151 sin vincular por coincidencia de teléfono.
+Este registro no sirve de base para el registro nuevo. Se conserva solo mientras siga el flujo anterior (D161). El registro nuevo de la entrega 8 debe aplicar D137 y D151 sin vincular por coincidencia de teléfono, y no puede usar este enlace.
+
+**Bloquea la habilitación del registro nuevo de clientes (D161):** antes de habilitarlo, la entrega 8 debe sustituir este enlace automático por el reclamo confirmado de D151 (confirmación expresa y prueba de control de un contacto verificable). HU-12 no se considera conforme mientras el enlace heredado exista.
 
 No vincula perfiles inactivos: ese caso está comprobado en una e2e. La gestión de perfiles tampoco vincula, pero cambiar el teléfono de un perfil sin cuenta, o reactivarlo, lo deja disponible para ese enlace heredado.
 
@@ -1165,11 +1199,21 @@ Ejecutadas con datos ficticios, sin tocar la base de desarrollo ni ninguna base 
 - tipos de la api incluidas las pruebas (`tsc --noEmit` con un tsconfig temporal que incluye `src`, `test` y `prisma`) y de la web (`tsc -b`);
 - `npm run lint` y `npm run format:check`.
 
-Resultados: api 109 suites y 1658 pruebas unitarias; web 124 archivos y 1941 pruebas; e2e 122 suites y 2649 pruebas, con 2648 aprobadas en la corrida completa. La prueba restante (`migracion-roles-por-empresa`, expectativa con los permisos posteriores) se corrigió y se volvió a ejecutar sola con sus dos suites hermanas de migraciones de roles: 3 suites y 20 pruebas aprobadas. Tipos, lint y formato sin errores. Pruebas nuevas:
+Resultados de la corrida anterior (D154 a D156): api 109 suites y 1658 pruebas unitarias; web 124 archivos y 1941 pruebas; e2e 122 suites y 2649 pruebas, con 2648 aprobadas; la restante se corrigió y se volvió a ejecutar sola con sus dos suites hermanas (3 suites y 20 pruebas aprobadas).
+
+Resultados de la corrida de D157 a D162: api 109 suites y 1663 pruebas unitarias; web 124 archivos y 1943 pruebas; tipos, lint y formato sin errores. **La suite e2e completa no quedó en verde, así que esta entrega no se considera verificada:**
+
+- primera corrida: 122 suites y 2659 pruebas, 3 fallidas. Dos eran de `migracion-empresa-unicos-llaves` (la llave nueva `clientes_estado_historial_cliente_id_fkey` impedía borrar `clientes_empresa_id_id_key` al reconstruir el estado anterior) y se corrigieron en la prueba. La tercera es la de abajo;
+- segunda corrida: 122 suites y 2659 pruebas, 2657 aprobadas. Fallaron dos pruebas de `limites-plataforma-postgresql`: «los registros concurrentes no pierden incrementos…» (`limites_plataforma_tiempos_check`) y, después de esa, «la purga borra solo los contadores vencidos…» (encontró una fila de más);
+- esa suite junto con `migracion-empresa-unicos-llaves`, `perfiles-clientes` y `aislamiento-perfiles`, ejecutadas solas tres veces: 48 de 48 en la primera y la tercera; en la segunda volvió a fallar solo la prueba de concurrencia.
+
+La falla de concurrencia es intermitente y no depende de los cambios de D157 a D162: `registrar_fallos_limites_plataforma` (migración `20270106120000_limites_plataforma`) toma `now()`, la hora de inicio de la transacción. Si una transacción que empezó antes espera el bloqueo de la fila y la actualiza después de que otra, iniciada más tarde, la creó, deja `ultimo` antes de `inicio` y viola el `CHECK`. No se corrigió: requiere una migración nueva y una decisión.
+
+Pruebas nuevas:
 
 - unitarias: `empleados.service.spec.ts`, `flujos-heredados.spec.ts`, casos de `clientes.service.spec.ts`, `permisos.guard.spec.ts` y `permisos.spec.ts`;
-- web: `PaginaClientes.test.tsx`;
-- e2e: `empleados.e2e-spec.ts`, `perfiles-clientes.e2e-spec.ts` y `aislamiento-perfiles.e2e-spec.ts`.
+- web: `PaginaClientes.test.tsx` (también el botón «Reactivar» solo para la clase `dueno`);
+- e2e: `empleados.e2e-spec.ts`, `perfiles-clientes.e2e-spec.ts` (autorización de la reactivación, historial con el perfil inactivo, pedido pendiente intacto y auditoría inmutable) y `aislamiento-perfiles.e2e-spec.ts` (RLS de `clientes_estado_historial`). Se agregaron la tabla nueva y sus llaves a las pruebas que enumeran tablas y llaves por empresa.
 
 Se actualizaron las pruebas que la entrega había dejado desactualizadas: textos de «Administrador de la empresa», siete roles predeterminados, ruta sin marca con 403 y migraciones antiguas.
 
@@ -1177,4 +1221,5 @@ No se comprobó:
 
 - la revisión visual de `/clientes`, `/empleados` ni de los textos en celular, tableta y escritorio;
 - la aplicación de las migraciones en una base que tuviera aplicada la versión editada de `20270107120000`;
+- una corrida e2e completa en verde con los cambios de D157 a D162;
 - ninguna base real.

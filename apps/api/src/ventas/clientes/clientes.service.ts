@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type {
   ClienteResumen,
   ErrorClienteRepetido,
@@ -7,12 +12,15 @@ import type {
   SolicitudActualizarCliente,
   SolicitudCrearCliente,
 } from '@almacenity/tipos';
+import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { digitosDe } from '../../seguridad/seguridad.service';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { ClientesRepository, type ClienteSeleccionado } from './clientes.repository';
 
 export const POR_PAGINA_CLIENTES = 20;
 export const MENSAJE_CLIENTE_INEXISTENTE = 'El cliente no existe';
+export const MENSAJE_REACTIVAR_SOLO_ADMINISTRADOR =
+  'Solo el Administrador de la empresa puede reactivar perfiles de clientes';
 export const MENSAJE_CLIENTE_REPETIDO = 'Ya existe un cliente con ese teléfono';
 export const MENSAJE_TELEFONO_NO_DISPONIBLE =
   'Este teléfono no se puede registrar para un cliente. Usa otro número.';
@@ -141,7 +149,7 @@ export class ClientesService {
     });
   }
 
-  desactivar(id: number): Promise<void> {
+  desactivar(id: number, actor: UsuarioAutenticado): Promise<void> {
     const repositorio = this.repositorio;
     return repositorio.enTransaccion(async function (tx) {
       const cliente = await repositorio.bloquear(tx, id);
@@ -149,12 +157,15 @@ export class ClientesService {
         throw new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE);
       }
       if (cliente.activo) {
-        await repositorio.cambiarEstado(tx, id, false);
+        await repositorio.cambiarEstado(tx, id, false, actor.sub);
       }
     });
   }
 
-  reactivar(id: number): Promise<void> {
+  async reactivar(id: number, actor: UsuarioAutenticado): Promise<void> {
+    if (actor.clase !== 'dueno') {
+      throw new ForbiddenException(MENSAJE_REACTIVAR_SOLO_ADMINISTRADOR);
+    }
     const repositorio = this.repositorio;
     return repositorio.enTransaccion(async function (tx) {
       const cliente = await repositorio.bloquear(tx, id);
@@ -163,7 +174,7 @@ export class ClientesService {
       }
       if (!cliente.activo) {
         await exigirTelefonoDisponible(repositorio, tx, digitosDe(cliente.telefono), cliente.id);
-        await repositorio.cambiarEstado(tx, id, true);
+        await repositorio.cambiarEstado(tx, id, true, actor.sub);
       }
     });
   }

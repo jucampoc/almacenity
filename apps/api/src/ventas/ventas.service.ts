@@ -316,6 +316,13 @@ export function aResumenPedidoEmpleado(
   };
 }
 
+function exigirClienteRegistrado(cliente: ClienteDeUsuario | null): ClienteDeUsuario {
+  if (!cliente) {
+    throw new ForbiddenException(MENSAJE_SIN_CLIENTE);
+  }
+  return cliente;
+}
+
 function exigirClienteActivo(cliente: ClienteDeUsuario | null): ClienteDeUsuario {
   if (!cliente || !cliente.activo) {
     throw new ForbiddenException(MENSAJE_SIN_CLIENTE);
@@ -746,7 +753,9 @@ export class VentasService {
   }
 
   async listarMisPedidos(filtro: FiltroMisPedidos, usuarioId: number): Promise<PaginaMisPedidos> {
-    const cliente = exigirClienteActivo(await this.repositorio.buscarClienteDeUsuario(usuarioId));
+    const cliente = exigirClienteRegistrado(
+      await this.repositorio.buscarClienteDeUsuario(usuarioId),
+    );
     const pagina = filtro.pagina ?? 1;
     const porPagina = filtro.porPagina ?? POR_PAGINA_MIS_PEDIDOS;
     const [pedidos, total] = await this.repositorio.listarPedidosCliente({
@@ -856,7 +865,9 @@ export class VentasService {
   }
 
   async obtenerMiPedido(numero: number, usuarioId: number): Promise<DetallePedidoCliente> {
-    const cliente = exigirClienteActivo(await this.repositorio.buscarClienteDeUsuario(usuarioId));
+    const cliente = exigirClienteRegistrado(
+      await this.repositorio.buscarClienteDeUsuario(usuarioId),
+    );
     const pedido = await this.repositorio.buscarPedidoCliente(numero, cliente.id);
     if (!pedido) {
       throw new NotFoundException(MENSAJE_PEDIDO_INEXISTENTE);

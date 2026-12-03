@@ -46,6 +46,13 @@ enum TipoMovimiento {
   @@map("tipo_movimiento")
 }
 
+enum AccionEstadoCliente {
+  desactivado
+  reactivado
+
+  @@map("accion_estado_cliente")
+}
+
 enum Origen {
   persona
   bot
@@ -148,35 +155,36 @@ model Empresa {
   creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn   DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  clientes               Cliente[]
-  categorias             Categoria[]
-  cuartos                Cuarto[]
-  ubicaciones            Ubicacion[]
-  productos              Producto[]
-  variantes              Variante[]
-  productoFotos          ProductoFoto[]
-  precios                Precio[]
-  movimientosInventario  MovimientoInventario[]
-  pedidos                Pedido[]
-  pedidoDetalles         PedidoDetalle[]
-  facturas               Factura[]
-  facturaCuotas          FacturaCuota[]
-  pagos                  Pago[]
-  cuadresEfectivo        CuadreEfectivo[]
-  excepcionesPago        ExcepcionPago[]
-  excepcionesPagoEventos ExcepcionPagoEvento[]
-  reembolsosPago         ReembolsoPago[]
-  devoluciones           Devolucion[]
-  devolucionFotos        DevolucionFoto[]
-  usuarios               Usuario[]
-  cambiosSubdominio      CambioSubdominioEmpresa[]
-  invitacionesDueno      InvitacionDueno[]
-  eventosEstado          EventoEstadoEmpresa[]
-  historialPermisos      UsuarioPermisoHistorial[]
-  suscripcionesPush      SuscripcionPush[]
-  roles                  RolEmpresa[]
-  rolPermisos            RolPermiso[]
-  rolesHistorial         RolHistorial[]
+  clientes                Cliente[]
+  categorias              Categoria[]
+  cuartos                 Cuarto[]
+  ubicaciones             Ubicacion[]
+  productos               Producto[]
+  variantes               Variante[]
+  productoFotos           ProductoFoto[]
+  precios                 Precio[]
+  movimientosInventario   MovimientoInventario[]
+  pedidos                 Pedido[]
+  pedidoDetalles          PedidoDetalle[]
+  facturas                Factura[]
+  facturaCuotas           FacturaCuota[]
+  pagos                   Pago[]
+  cuadresEfectivo         CuadreEfectivo[]
+  excepcionesPago         ExcepcionPago[]
+  excepcionesPagoEventos  ExcepcionPagoEvento[]
+  reembolsosPago          ReembolsoPago[]
+  devoluciones            Devolucion[]
+  devolucionFotos         DevolucionFoto[]
+  usuarios                Usuario[]
+  cambiosSubdominio       CambioSubdominioEmpresa[]
+  invitacionesDueno       InvitacionDueno[]
+  eventosEstado           EventoEstadoEmpresa[]
+  historialPermisos       UsuarioPermisoHistorial[]
+  suscripcionesPush       SuscripcionPush[]
+  roles                   RolEmpresa[]
+  rolPermisos             RolPermiso[]
+  rolesHistorial          RolHistorial[]
+  clientesEstadoHistorial ClienteEstadoHistorial[]
 
   @@map("empresas")
 }
@@ -368,6 +376,7 @@ model Usuario {
   eventosCustodia             ExcepcionPagoEvento[]     @relation("EventoCustodioResultante")
   reembolsosEntregados        ReembolsoPago[]           @relation("ReembolsoEntregadoPor")
   reembolsosRegistrados       ReembolsoPago[]           @relation("ReembolsoRegistradoPor")
+  cambiosEstadoClientes       ClienteEstadoHistorial[]
   empresa                     Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([empresaId, id])
@@ -491,8 +500,9 @@ model Cliente {
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  usuario Usuario? @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "clientes_usuario_id_fkey")
-  pedidos Pedido[]
+  usuario         Usuario?                 @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "clientes_usuario_id_fkey")
+  pedidos         Pedido[]
+  historialEstado ClienteEstadoHistorial[]
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -500,6 +510,26 @@ model Cliente {
   @@unique([empresaId, usuarioId])
   @@index([empresaId])
   @@map("clientes")
+}
+
+model ClienteEstadoHistorial {
+  id             Int                 @id @default(autoincrement())
+  empresaId      Int                 @map("empresa_id")
+  clienteId      Int                 @map("cliente_id")
+  accion         AccionEstadoCliente
+  realizadoPorId Int                 @map("realizado_por")
+  origen         Origen              @default(persona)
+  fecha          DateTime            @default(now()) @db.Timestamptz(3)
+  creadoEn       DateTime            @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime            @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa      Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cliente      Cliente @relation(fields: [empresaId, clienteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "clientes_estado_historial_cliente_id_fkey")
+  realizadoPor Usuario @relation(fields: [empresaId, realizadoPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "clientes_estado_historial_realizado_por_fkey")
+
+  @@index([empresaId, clienteId, fecha])
+  @@index([empresaId, realizadoPorId])
+  @@map("clientes_estado_historial")
 }
 
 model Categoria {

@@ -1,6 +1,7 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { ErrorClienteRepetido } from '@almacenity/tipos';
+import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import type { ClaseUsuario } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import {
@@ -16,11 +17,25 @@ import {
   ClientesService,
   MENSAJE_CLIENTE_INEXISTENTE,
   MENSAJE_CLIENTE_REPETIDO,
+  MENSAJE_REACTIVAR_SOLO_ADMINISTRADOR,
   MENSAJE_TELEFONO_NO_DISPONIBLE,
   interpretarBusqueda,
 } from './clientes.service';
 
 const TX = { soy: 'tx' } as unknown as Transaccion;
+
+function actor(clase: ClaseUsuario, sub = 40): UsuarioAutenticado {
+  return {
+    sub,
+    nombre: 'Actor',
+    empresaId: 1,
+    clase,
+    rolAsignado: null,
+    permisos: ['clientes.gestionar'],
+  };
+}
+
+const ADMINISTRADOR = actor('dueno', 41);
 
 function cliente(id: number, nombre: string, cambios: Partial<ClienteSeleccionado> = {}) {
   return {
@@ -60,7 +75,7 @@ describe('ClientesService', function () {
     bloquearActivo: jest.fn<Promise<ClienteSeleccionado | null>, [Transaccion, number]>(),
     actualizar: jest.fn<Promise<ClienteSeleccionado>, [Transaccion, number, CambiosCliente]>(),
     bloquear: jest.fn<Promise<ClienteConEstado | null>, [Transaccion, number]>(),
-    cambiarEstado: jest.fn<Promise<void>, [Transaccion, number, boolean]>(),
+    cambiarEstado: jest.fn<Promise<void>, [Transaccion, number, boolean, number]>(),
   };
 
   beforeEach(async function () {
@@ -268,17 +283,17 @@ describe('ClientesService', function () {
         activo: true,
       });
 
-      await servicio.desactivar(2);
+      await servicio.desactivar(2, actor('empleado', 42));
 
       expect(repositorio.bloquear).toHaveBeenCalledWith(TX, 2);
-      expect(repositorio.cambiarEstado).toHaveBeenCalledWith(TX, 2, false);
+      expect(repositorio.cambiarEstado).toHaveBeenCalledWith(TX, 2, false, 42);
       expect(repositorio.actualizar).not.toHaveBeenCalled();
     });
 
     it('no cambia nada si el perfil ya estaba inactivo', async function () {
       repositorio.bloquear.mockResolvedValue({ ...cliente(2, 'Tienda'), activo: false });
 
-      await servicio.desactivar(2);
+      await servicio.desactivar(2, ADMINISTRADOR);
 
       expect(repositorio.cambiarEstado).not.toHaveBeenCalled();
     });
@@ -286,7 +301,7 @@ describe('ClientesService', function () {
     it('responde 404 si el perfil no existe en la empresa', async function () {
       repositorio.bloquear.mockResolvedValue(null);
 
-      await expect(servicio.desactivar(9)).rejects.toThrow(
+      await expect(servicio.desactivar(9, ADMINISTRADOR)).rejects.toThrow(
         new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE),
       );
       expect(repositorio.cambiarEstado).not.toHaveBeenCalled();
@@ -297,33 +312,46 @@ describe('ClientesService', function () {
     it('reactiva el perfil si su teléfono no está en otro perfil activo', async function () {
       repositorio.bloquear.mockResolvedValue({ ...cliente(2, 'Tienda'), activo: false });
 
-      await servicio.reactivar(2);
+      await servicio.reactivar(2, ADMINISTRADOR);
 
       expect(repositorio.bloquearTelefono).toHaveBeenCalledWith(TX, '3000000102');
-      expect(repositorio.cambiarEstado).toHaveBeenCalledWith(TX, 2, true);
+      expect(repositorio.cambiarEstado).toHaveBeenCalledWith(TX, 2, true, 41);
     });
 
     it('responde 409 si otro perfil activo ya usa el teléfono', async function () {
       repositorio.bloquear.mockResolvedValue({ ...cliente(2, 'Tienda'), activo: false });
       repositorio.buscarActivoPorTelefono.mockResolvedValue(cliente(8, 'Nueva'));
 
-      await expect(servicio.reactivar(2)).rejects.toBeInstanceOf(ClienteRepetidoException);
+      await expect(servicio.reactivar(2, ADMINISTRADOR)).rejects.toBeInstanceOf(
+        ClienteRepetidoException,
+      );
       expect(repositorio.cambiarEstado).not.toHaveBeenCalled();
     });
 
     it('no cambia nada si el perfil ya estaba activo', async function () {
       repositorio.bloquear.mockResolvedValue({ ...cliente(2, 'Tienda'), activo: true });
 
-      await servicio.reactivar(2);
+      await servicio.reactivar(2, ADMINISTRADOR);
 
       expect(repositorio.bloquearTelefono).not.toHaveBeenCalled();
       expect(repositorio.cambiarEstado).not.toHaveBeenCalled();
     });
 
+    it.each(['empleado', 'desarrollador', 'cliente'] as ClaseUsuario[])(
+      'responde 403 a la clase %s aunque tenga clientes.gestionar, sin bloquear el perfil (D157)',
+      async function (clase) {
+        await expect(servicio.reactivar(2, actor(clase))).rejects.toThrow(
+          new ForbiddenException(MENSAJE_REACTIVAR_SOLO_ADMINISTRADOR),
+        );
+        expect(repositorio.bloquear).not.toHaveBeenCalled();
+        expect(repositorio.cambiarEstado).not.toHaveBeenCalled();
+      },
+    );
+
     it('responde 404 si el perfil no existe en la empresa', async function () {
       repositorio.bloquear.mockResolvedValue(null);
 
-      await expect(servicio.reactivar(9)).rejects.toThrow(
+      await expect(servicio.reactivar(9, ADMINISTRADOR)).rejects.toThrow(
         new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE),
       );
     });

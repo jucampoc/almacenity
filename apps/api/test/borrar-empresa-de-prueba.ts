@@ -30,6 +30,12 @@ export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> 
   const cliente = await poolPropietario().connect();
   try {
     await cliente.query('BEGIN');
+    await borrarConTriggerApagado(
+      cliente,
+      'clientes_estado_historial',
+      'clientes_estado_historial_inmutable',
+      ids,
+    );
     for (const sentencia of SENTENCIAS_ADICIONALES) {
       await cliente.query(sentencia, [ids]);
     }
