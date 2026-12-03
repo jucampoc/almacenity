@@ -6,6 +6,7 @@ export interface UsuarioAutenticado extends CargaToken {
   rolAsignado: RolAsignado | null;
   permisos: Permiso[];
   empresaSuspendida?: boolean;
+  versionCredencial?: number;
 }
 
 export interface SesionDeCuenta {

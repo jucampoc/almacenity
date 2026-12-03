@@ -2,6 +2,13 @@ import type pg from 'pg';
 import { poolPropietario } from './propietario';
 
 const SENTENCIAS_ADICIONALES: string[] = [];
+const TABLAS_MFA_CUENTA = [
+  'mfa_ingresos_cuenta',
+  'mfa_desafios_cuenta',
+  'mfa_codigos_recuperacion_cuenta',
+  'mfa_passkeys_cuenta',
+  'mfa_totp_cuenta',
+];
 
 export function registrarLimpiezaDeEmpresa(sentencia: string): void {
   if (!SENTENCIAS_ADICIONALES.includes(sentencia)) {
@@ -61,6 +68,9 @@ export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> 
     await cliente.query('DELETE FROM rol_permisos WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM enlaces_cuenta WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM sesiones_cuenta WHERE empresa_id = ANY($1::int[])', [ids]);
+    for (const tabla of TABLAS_MFA_CUENTA) {
+      await cliente.query(`DELETE FROM ${tabla} WHERE empresa_id = ANY($1::int[])`, [ids]);
+    }
     await cliente.query('DELETE FROM usuarios WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM roles WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM empresas WHERE id = ANY($1::int[])', [ids]);

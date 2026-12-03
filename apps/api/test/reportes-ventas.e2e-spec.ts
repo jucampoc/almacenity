@@ -78,7 +78,11 @@ describe('Reporte de ventas (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
-    return { id: usuario.id, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+    return { id: usuario.id, telefono, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+  }
+
+  function reingresar(usuario: { telefono: string }) {
+    return entrar(usuario.telefono, CONTRASENA_PRUEBA);
   }
 
   function ajustarPermiso(usuarioId: number, permiso: Permiso, tipo: 'concedido' | 'quitado') {
@@ -198,7 +202,7 @@ describe('Reporte de ventas (e2e)', function () {
         .expect(401);
     });
 
-    it('quitar reportes.ver retira el acceso y concederlo lo da, con el mismo token', async function () {
+    it('quitar reportes.ver retira el acceso y concederlo lo da, con el mismo token si la cuenta no exige MFA', async function () {
       const dueno = await crearUsuarioPrueba('002', 'dueno');
       const encargada = await crearUsuarioPrueba('003', 'encargada');
       await consultar(dueno.token, '?desde=2041-03-01&hasta=2041-03-31').expect(200);
@@ -207,7 +211,8 @@ describe('Reporte de ventas (e2e)', function () {
       await ajustarPermiso(dueno.id, 'reportes.ver', 'quitado');
       await ajustarPermiso(encargada.id, 'reportes.ver', 'concedido');
 
-      await consultar(dueno.token, '?desde=2041-03-01&hasta=2041-03-31').expect(403);
+      await consultar(dueno.token, '?desde=2041-03-01&hasta=2041-03-31').expect(401);
+      await consultar(await reingresar(dueno), '?desde=2041-03-01&hasta=2041-03-31').expect(403);
       await consultar(encargada.token, '?desde=2041-03-01&hasta=2041-03-31').expect(200);
     });
   });

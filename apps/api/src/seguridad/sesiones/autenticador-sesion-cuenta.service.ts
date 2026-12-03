@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { requiereMfa } from '@almacenity/tipos';
 import { MENSAJE_RECURSO_INEXISTENTE } from '../../comun/filtros/filtro-excepciones';
 import { MENSAJE_SESION_INVALIDA } from '../../comun/mensajes';
 import {
@@ -77,6 +78,9 @@ export class AutenticadorSesionCuenta {
     }
     const usuario = await this.seguridad.obtenerUsuarioVigente(validada.usuarioId, empresaId);
     if (!usuario || usuario.empresaId !== empresaId || usuario.sub !== validada.usuarioId) {
+      throw sesionInvalida();
+    }
+    if (requiereMfa(usuario.clase, usuario.permisos) && !validada.mfaVerificado) {
       throw sesionInvalida();
     }
     if (

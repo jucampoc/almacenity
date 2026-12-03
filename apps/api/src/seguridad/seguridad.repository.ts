@@ -46,6 +46,7 @@ export interface UsuarioVigente {
   rolNombre: string | null;
   permisos: string[];
   empresaSuspendida: boolean;
+  versionCredencial: number;
 }
 
 export interface DatosNuevoCliente {
@@ -105,7 +106,8 @@ export class SeguridadRepository {
         r.id AS "rolId",
         r.nombre AS "rolNombre",
         COALESCE(array_agg(rp.permiso) FILTER (WHERE rp.id IS NOT NULL), '{}') AS permisos,
-        e.estado_operativo = 'suspendida' AS "empresaSuspendida"
+        e.estado_operativo = 'suspendida' AS "empresaSuspendida",
+        u.version_credencial AS "versionCredencial"
       FROM usuarios u
       JOIN empresas e ON e.id = u.empresa_id
       LEFT JOIN roles r ON r.id = u.rol_id AND r.empresa_id = u.empresa_id

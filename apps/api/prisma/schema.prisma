@@ -62,6 +62,20 @@ enum PropositoEnlaceCuenta {
   @@map("proposito_enlace_cuenta")
 }
 
+enum TipoDesafioMfaCuenta {
+  registro
+  autenticacion
+
+  @@map("tipo_desafio_mfa_cuenta")
+}
+
+enum MetodoIngresoMfaCuenta {
+  central
+  heredado
+
+  @@map("metodo_ingreso_mfa_cuenta")
+}
+
 enum MotivoCierreSesionCuenta {
   cierre
   revocacion
@@ -204,6 +218,11 @@ model Empresa {
   clientesEstadoHistorial ClienteEstadoHistorial[]
   enlacesCuenta           EnlaceCuenta[]
   sesionesCuenta          SesionCuenta[]
+  mfaTotp                 MfaTotpCuenta[]
+  mfaPasskeys             MfaPasskeyCuenta[]
+  mfaCodigosRecuperacion  MfaCodigoRecuperacionCuenta[]
+  mfaDesafios             MfaDesafioCuenta[]
+  mfaIngresos             MfaIngresoCuenta[]
   codigoRegistrado        CodigoEmpresa?
 
   @@map("empresas")
@@ -385,39 +404,44 @@ model Usuario {
   creadoEn           DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn      DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  rolAsignado                 RolEmpresa?               @relation("RolDelUsuario", fields: [empresaId, rolId, clase], references: [empresaId, id, clase], onDelete: Restrict, onUpdate: Restrict, map: "usuarios_rol_id_fkey")
-  rolPermisosAsignados        RolPermiso[]              @relation("RolPermisosAsignados")
-  rolesHistorialRealizados    RolHistorial[]            @relation("RolesHistorialRealizados")
+  rolAsignado                 RolEmpresa?                   @relation("RolDelUsuario", fields: [empresaId, rolId, clase], references: [empresaId, id, clase], onDelete: Restrict, onUpdate: Restrict, map: "usuarios_rol_id_fkey")
+  rolPermisosAsignados        RolPermiso[]                  @relation("RolPermisosAsignados")
+  rolesHistorialRealizados    RolHistorial[]                @relation("RolesHistorialRealizados")
   cliente                     Cliente?
   precios                     Precio[]
   movimientos                 MovimientoInventario[]
-  pedidosDistribuidos         Pedido[]                  @relation("PedidoDistribuidor")
-  pedidosEmpacados            Pedido[]                  @relation("PedidoEmpacador")
-  pedidosCreados              Pedido[]                  @relation("PedidoCreadoPor")
-  pedidosCancelados           Pedido[]                  @relation("PedidoCanceladoPor")
-  pagosRecibidos              Pago[]                    @relation("PagoRecibidoPor")
-  pagosConfirmados            Pago[]                    @relation("PagoConfirmadoPor")
-  cuadresComoDistribuidor     CuadreEfectivo[]          @relation("CuadreDistribuidor")
-  cuadresRecibidos            CuadreEfectivo[]          @relation("CuadreRecibidoPor")
+  pedidosDistribuidos         Pedido[]                      @relation("PedidoDistribuidor")
+  pedidosEmpacados            Pedido[]                      @relation("PedidoEmpacador")
+  pedidosCreados              Pedido[]                      @relation("PedidoCreadoPor")
+  pedidosCancelados           Pedido[]                      @relation("PedidoCanceladoPor")
+  pagosRecibidos              Pago[]                        @relation("PagoRecibidoPor")
+  pagosConfirmados            Pago[]                        @relation("PagoConfirmadoPor")
+  cuadresComoDistribuidor     CuadreEfectivo[]              @relation("CuadreDistribuidor")
+  cuadresRecibidos            CuadreEfectivo[]              @relation("CuadreRecibidoPor")
   devolucionesResueltas       Devolucion[]
-  historialPermisos           UsuarioPermisoHistorial[] @relation("HistorialPermisosDelUsuario")
-  historialPermisosRealizados UsuarioPermisoHistorial[] @relation("HistorialPermisosRealizados")
+  historialPermisos           UsuarioPermisoHistorial[]     @relation("HistorialPermisosDelUsuario")
+  historialPermisosRealizados UsuarioPermisoHistorial[]     @relation("HistorialPermisosRealizados")
   suscripcionesPush           SuscripcionPush[]
   invitacionesDueno           InvitacionDueno[]
-  lineasEmpacadas             PedidoDetalle[]           @relation("LineaEmpacadaPor")
-  excepcionesCustodiadas      ExcepcionPago[]           @relation("ExcepcionCustodio")
-  excepcionesAbiertas         ExcepcionPago[]           @relation("ExcepcionAbiertaPor")
-  excepcionesCerradas         ExcepcionPago[]           @relation("ExcepcionCerradaPor")
-  eventosRegistrados          ExcepcionPagoEvento[]     @relation("EventoRegistradoPor")
-  eventosEntregados           ExcepcionPagoEvento[]     @relation("EventoEntregadoPor")
-  eventosRecibidos            ExcepcionPagoEvento[]     @relation("EventoRecibidoPor")
-  eventosCustodia             ExcepcionPagoEvento[]     @relation("EventoCustodioResultante")
-  reembolsosEntregados        ReembolsoPago[]           @relation("ReembolsoEntregadoPor")
-  reembolsosRegistrados       ReembolsoPago[]           @relation("ReembolsoRegistradoPor")
+  lineasEmpacadas             PedidoDetalle[]               @relation("LineaEmpacadaPor")
+  excepcionesCustodiadas      ExcepcionPago[]               @relation("ExcepcionCustodio")
+  excepcionesAbiertas         ExcepcionPago[]               @relation("ExcepcionAbiertaPor")
+  excepcionesCerradas         ExcepcionPago[]               @relation("ExcepcionCerradaPor")
+  eventosRegistrados          ExcepcionPagoEvento[]         @relation("EventoRegistradoPor")
+  eventosEntregados           ExcepcionPagoEvento[]         @relation("EventoEntregadoPor")
+  eventosRecibidos            ExcepcionPagoEvento[]         @relation("EventoRecibidoPor")
+  eventosCustodia             ExcepcionPagoEvento[]         @relation("EventoCustodioResultante")
+  reembolsosEntregados        ReembolsoPago[]               @relation("ReembolsoEntregadoPor")
+  reembolsosRegistrados       ReembolsoPago[]               @relation("ReembolsoRegistradoPor")
   cambiosEstadoClientes       ClienteEstadoHistorial[]
   enlacesCuenta               EnlaceCuenta[]
   sesionesCuenta              SesionCuenta[]
-  empresa                     Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  mfaTotp                     MfaTotpCuenta[]
+  mfaPasskeys                 MfaPasskeyCuenta[]
+  mfaCodigosRecuperacion      MfaCodigoRecuperacionCuenta[]
+  mfaDesafios                 MfaDesafioCuenta[]
+  mfaIngresos                 MfaIngresoCuenta[]
+  empresa                     Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([empresaId, id])
   @@unique([empresaId, telefono], map: "usuarios_telefono_key")
@@ -584,6 +608,7 @@ model SesionCuenta {
   venceEn           DateTime                  @map("vence_en") @db.Timestamptz(3)
   cerradaEn         DateTime?                 @map("cerrada_en") @db.Timestamptz(3)
   motivoCierre      MotivoCierreSesionCuenta? @map("motivo_cierre")
+  mfaVerificadoEn   DateTime?                 @map("mfa_verificado_en") @db.Timestamptz(3)
   actualizadoEn     DateTime                  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -591,6 +616,98 @@ model SesionCuenta {
 
   @@index([empresaId, usuarioId])
   @@map("sesiones_cuenta")
+}
+
+model MfaTotpCuenta {
+  id             Int       @id @default(autoincrement())
+  empresaId      Int       @map("empresa_id")
+  usuarioId      Int       @map("usuario_id")
+  secretoCifrado String    @map("secreto_cifrado")
+  confirmadoEn   DateTime? @map("confirmado_en") @db.Timestamptz(3)
+  ultimoPaso     BigInt?   @map("ultimo_paso")
+  creadoEn       DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "mfa_totp_cuenta_usuario_id_fkey")
+
+  @@index([empresaId, usuarioId])
+  @@map("mfa_totp_cuenta")
+}
+
+model MfaPasskeyCuenta {
+  id            Int       @id @default(autoincrement())
+  empresaId     Int       @map("empresa_id")
+  usuarioId     Int       @map("usuario_id")
+  credencialId  String    @map("credencial_id")
+  clavePublica  Bytes     @map("clave_publica")
+  contador      BigInt    @default(0)
+  transportes   String[]  @default([])
+  creadoEn      DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  ultimoUsoEn   DateTime? @map("ultimo_uso_en") @db.Timestamptz(3)
+  actualizadoEn DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "mfa_passkeys_cuenta_usuario_id_fkey")
+
+  @@unique([empresaId, credencialId])
+  @@index([empresaId, usuarioId])
+  @@map("mfa_passkeys_cuenta")
+}
+
+model MfaCodigoRecuperacionCuenta {
+  id            Int       @id @default(autoincrement())
+  empresaId     Int       @map("empresa_id")
+  usuarioId     Int       @map("usuario_id")
+  codigoHash    String    @map("codigo_hash")
+  usadoEn       DateTime? @map("usado_en") @db.Timestamptz(3)
+  creadoEn      DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "mfa_codigos_recuperacion_cuenta_usuario_id_fkey")
+
+  @@unique([empresaId, usuarioId, codigoHash], map: "mfa_codigos_recuperacion_cuenta_codigo_key")
+  @@index([empresaId, usuarioId])
+  @@map("mfa_codigos_recuperacion_cuenta")
+}
+
+model MfaDesafioCuenta {
+  id                Int                  @id @default(autoincrement())
+  empresaId         Int                  @map("empresa_id")
+  usuarioId         Int                  @map("usuario_id")
+  tipo              TipoDesafioMfaCuenta
+  desafioHash       String               @unique @map("desafio_hash")
+  versionCredencial Int                  @map("version_credencial")
+  creadoEn          DateTime             @default(now()) @map("creado_en") @db.Timestamptz(3)
+  venceEn           DateTime             @map("vence_en") @db.Timestamptz(3)
+  usadoEn           DateTime?            @map("usado_en") @db.Timestamptz(3)
+  actualizadoEn     DateTime             @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "mfa_desafios_cuenta_usuario_id_fkey")
+
+  @@index([empresaId, usuarioId])
+  @@map("mfa_desafios_cuenta")
+}
+
+model MfaIngresoCuenta {
+  id                Int                    @id @default(autoincrement())
+  empresaId         Int                    @map("empresa_id")
+  usuarioId         Int                    @map("usuario_id")
+  identificadorHash String                 @unique @map("identificador_hash")
+  metodo            MetodoIngresoMfaCuenta
+  versionCredencial Int                    @map("version_credencial")
+  creadoEn          DateTime               @default(now()) @map("creado_en") @db.Timestamptz(3)
+  venceEn           DateTime               @map("vence_en") @db.Timestamptz(3)
+  completadoEn      DateTime?              @map("completado_en") @db.Timestamptz(3)
+  actualizadoEn     DateTime               @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "mfa_ingresos_cuenta_usuario_id_fkey")
+
+  @@index([empresaId, usuarioId])
+  @@map("mfa_ingresos_cuenta")
 }
 
 model ClienteEstadoHistorial {

@@ -140,6 +140,12 @@ export async function limpiarEmpresaB(prisma: PrismaClient): Promise<void> {
       'ALTER TABLE "roles_historial" ENABLE TRIGGER "roles_historial_inmutable"',
     );
     await tx.rolPermiso.deleteMany({ where: { empresaId } });
+    await tx.mfaIngresoCuenta.deleteMany({ where: { empresaId } });
+    await tx.mfaDesafioCuenta.deleteMany({ where: { empresaId } });
+    await tx.mfaCodigoRecuperacionCuenta.deleteMany({ where: { empresaId } });
+    await tx.mfaPasskeyCuenta.deleteMany({ where: { empresaId } });
+    await tx.mfaTotpCuenta.deleteMany({ where: { empresaId } });
+    await tx.sesionCuenta.deleteMany({ where: { empresaId } });
     await tx.usuario.deleteMany({ where: { empresaId } });
     await tx.rolEmpresa.deleteMany({ where: { empresaId } });
     await tx.empresa.delete({ where: { id: empresaId } });

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { PerfilUsuario, RespuestaInicioSesion } from '@almacenity/tipos';
+import type { AccesoCompletado, PerfilUsuario, RespuestaInicioSesion } from '@almacenity/tipos';
 import { alEmpresaSuspendida, alSesionExpirada } from '../api/cliente';
 import { iniciarSesion as solicitarInicioSesion, obtenerPerfil } from '../api/seguridad';
 import { cerrarSesionActual, entrarCentral } from '../api/sesiones';
@@ -16,7 +16,12 @@ import {
   leerToken,
   olvidarModoCentral,
 } from './almacenamiento';
-import { ContextoSesion, type ValorSesion } from './contexto';
+import {
+  ContextoSesion,
+  type IngresoMfaEnCurso,
+  type ResultadoAcceso,
+  type ValorSesion,
+} from './contexto';
 import { enSoloLectura } from './soloLectura';
 
 interface PropiedadesProveedorSesion {
@@ -31,6 +36,7 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
   const [sesionCentral, asignarSesionCentral] = useState(function () {
     return leerEmpresaPestana() !== null;
   });
+  const [ingresoMfa, asignarIngresoMfa] = useState<IngresoMfaEnCurso | null>(null);
 
   const olvidarSesion = useCallback(
     function () {
@@ -84,19 +90,54 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     [cargarPerfilNuevo],
   );
 
+  const completarAcceso = useCallback(
+    async function (acceso: AccesoCompletado) {
+      asignarIngresoMfa(null);
+      if (acceso.metodo === 'central') {
+        guardarEmpresaPestana(acceso.codigoEmpresa);
+        asignarSesionCentral(true);
+        await cargarPerfilNuevo();
+        return;
+      }
+      await establecerSesion({ tokenAcceso: acceso.tokenAcceso, usuario: acceso.usuario });
+    },
+    [cargarPerfilNuevo, establecerSesion],
+  );
+
+  const descartarIngresoMfa = useCallback(function () {
+    asignarIngresoMfa(null);
+  }, []);
+
   const iniciarSesionCentral = useCallback(
-    async function (codigoEmpresa: string, correo: string, contrasena: string) {
+    async function (
+      codigoEmpresa: string,
+      correo: string,
+      contrasena: string,
+    ): Promise<ResultadoAcceso> {
       const respuesta = await entrarCentral({ codigoEmpresa, correo, contrasena });
+      if ('mfa' in respuesta) {
+        asignarIngresoMfa({ ingreso: respuesta.mfa, metodo: 'central' });
+        return 'mfa';
+      }
+      asignarIngresoMfa(null);
       guardarEmpresaPestana(respuesta.codigoEmpresa);
       asignarSesionCentral(true);
       await cargarPerfilNuevo();
+      return 'completo';
     },
     [cargarPerfilNuevo],
   );
 
   const iniciarSesion = useCallback(
-    async function (telefono: string, contrasena: string) {
-      await establecerSesion(await solicitarInicioSesion({ telefono, contrasena }));
+    async function (telefono: string, contrasena: string): Promise<ResultadoAcceso> {
+      const respuesta = await solicitarInicioSesion({ telefono, contrasena });
+      if ('mfa' in respuesta) {
+        asignarIngresoMfa({ ingreso: respuesta.mfa, metodo: 'heredado' });
+        return 'mfa';
+      }
+      asignarIngresoMfa(null);
+      await establecerSesion(respuesta);
+      return 'completo';
     },
     [establecerSesion],
   );
@@ -179,6 +220,9 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
         cargando,
         iniciarSesion,
         iniciarSesionCentral,
+        ingresoMfa,
+        completarAcceso,
+        descartarIngresoMfa,
         sesionCentral,
         establecerSesion,
         cerrarSesion,
@@ -191,6 +235,9 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
       cargando,
       iniciarSesion,
       iniciarSesionCentral,
+      ingresoMfa,
+      completarAcceso,
+      descartarIngresoMfa,
       sesionCentral,
       establecerSesion,
       cerrarSesion,

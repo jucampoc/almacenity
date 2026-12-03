@@ -14,6 +14,7 @@ import { SeguridadController } from './seguridad.controller';
 import { SeguridadModule } from './seguridad.module';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
+import { IngresosMfaService } from './mfa/ingresos-mfa.service';
 
 const CONTRASENA = 'clave-de-prueba';
 const HASH = hashSync(CONTRASENA, 4);
@@ -75,11 +76,34 @@ describe('SeguridadService.iniciarSesion', function () {
     buscarUsuarioVigente: jest.fn(),
   };
   const jwtSimulado = { signAsync: jest.fn() };
+  const ingresosSimulado = { crear: jest.fn() };
+  const INGRESO = {
+    token: '1.ficticio',
+    venceEn: '2026-01-01T00:10:00.000Z',
+    requiere: 'verificacion',
+  };
+
+  function vigenteDe(clase: string, permisos: string[] = []) {
+    return {
+      id: 7,
+      nombre: 'Encargada',
+      clase,
+      empresaId: 1,
+      rolId: 2,
+      rolNombre: 'Rol',
+      permisos,
+      empresaSuspendida: false,
+      versionCredencial: 3,
+    };
+  }
 
   beforeEach(async function () {
     repositorioSimulado.buscarUsuarioPorTelefonoEnEmpresaPublica.mockReset();
     repositorioSimulado.buscarUsuarioPorId.mockReset();
     repositorioSimulado.buscarUsuarioVigente.mockReset();
+    repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(vigenteDe('empleado'));
+    ingresosSimulado.crear.mockReset();
+    ingresosSimulado.crear.mockResolvedValue(INGRESO);
     jwtSimulado.signAsync.mockReset();
     jwtSimulado.signAsync.mockResolvedValue('cabecera.carga.firma');
     const modulo = await Test.createTestingModule({
@@ -87,6 +111,7 @@ describe('SeguridadService.iniciarSesion', function () {
         SeguridadService,
         { provide: SeguridadRepository, useValue: repositorioSimulado },
         { provide: JwtService, useValue: jwtSimulado },
+        { provide: IngresosMfaService, useValue: ingresosSimulado },
       ],
     }).compile();
     servicio = modulo.get<SeguridadService>(SeguridadService);
@@ -176,11 +201,12 @@ describe('SeguridadService.iniciarSesion', function () {
     expect(jwtSimulado.signAsync).not.toHaveBeenCalled();
   });
 
-  it('con la empresa suspendida, el dueño recibe su token', async function () {
+  it('con la empresa suspendida, el dueño pasa a la verificación en dos pasos sin token', async function () {
     repositorioSimulado.buscarUsuarioPorTelefonoEnEmpresaPublica.mockResolvedValue({
       ...crearUsuario(true),
       clase: 'dueno',
     });
+    repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(vigenteDe('dueno'));
 
     const respuesta = await servicio.iniciarSesion(
       { telefono: '3000000001', contrasena: CONTRASENA },
@@ -188,7 +214,72 @@ describe('SeguridadService.iniciarSesion', function () {
       true,
     );
 
-    expect(respuesta.tokenAcceso).toBe('cabecera.carga.firma');
+    expect(respuesta).toEqual({ mfa: INGRESO });
+    expect(jwtSimulado.signAsync).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['dueno', []],
+    ['desarrollador', []],
+    ['empleado', ['empleados.gestionar']],
+  ] as const)(
+    'una cuenta %s con permisos %j recibe un ingreso con MFA pendiente y ningún token',
+    async function (clase, permisos) {
+      repositorioSimulado.buscarUsuarioPorTelefonoEnEmpresaPublica.mockResolvedValue({
+        ...crearUsuario(true),
+        clase,
+      });
+      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(vigenteDe(clase, [...permisos]));
+
+      const respuesta = await servicio.iniciarSesion(
+        { telefono: '3000000001', contrasena: CONTRASENA },
+        1,
+      );
+
+      expect(respuesta).toEqual({ mfa: INGRESO });
+      expect(ingresosSimulado.crear).toHaveBeenCalledWith({
+        empresaId: 1,
+        usuarioId: 7,
+        metodo: 'heredado',
+      });
+      expect(jwtSimulado.signAsync).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['empleado', ['pedidos.ver', 'productos.gestionar']],
+    ['cliente', ['mis_pedidos.ver']],
+  ] as const)(
+    'una cuenta %s sin ámbito administrativo conserva el token heredado sin MFA',
+    async function (clase, permisos) {
+      repositorioSimulado.buscarUsuarioPorTelefonoEnEmpresaPublica.mockResolvedValue({
+        ...crearUsuario(true),
+        clase,
+      });
+      repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(vigenteDe(clase, [...permisos]));
+
+      const respuesta = await servicio.iniciarSesion(
+        { telefono: '3000000001', contrasena: CONTRASENA },
+        1,
+      );
+
+      expect(respuesta).toMatchObject({ tokenAcceso: 'cabecera.carga.firma' });
+      expect(ingresosSimulado.crear).not.toHaveBeenCalled();
+    },
+  );
+
+  it('si el ingreso con MFA no se puede crear, responde el 401 genérico', async function () {
+    repositorioSimulado.buscarUsuarioPorTelefonoEnEmpresaPublica.mockResolvedValue({
+      ...crearUsuario(true),
+      clase: 'dueno',
+    });
+    repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(vigenteDe('dueno'));
+    ingresosSimulado.crear.mockResolvedValue(null);
+
+    await expect(
+      servicio.iniciarSesion({ telefono: '3000000001', contrasena: CONTRASENA }, 1),
+    ).rejects.toThrow(new UnauthorizedException('Credenciales inválidas'));
+    expect(jwtSimulado.signAsync).not.toHaveBeenCalled();
   });
 
   describe('obtenerUsuarioVigente', function () {

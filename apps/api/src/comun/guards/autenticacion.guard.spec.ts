@@ -3,6 +3,7 @@ import { CODIGO_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
 import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
 import type { SeguridadRepository } from '../../seguridad/seguridad.repository';
+import type { IngresosMfaService } from '../../seguridad/mfa/ingresos-mfa.service';
 import { SeguridadService } from '../../seguridad/seguridad.service';
 import { contextoDePeticion, ejecutarConContexto } from '../contexto/contexto-peticion';
 import { EmpresaPublicaService, SIN_SUBDOMINIO } from '../empresa-publica/empresa-publica.service';
@@ -358,7 +359,11 @@ describe('AutenticacionGuard con la validación real del token', function () {
   };
   const guard = new AutenticacionGuard(
     new Reflector(),
-    new SeguridadService(repositorio as unknown as SeguridadRepository, jwt),
+    new SeguridadService(
+      repositorio as unknown as SeguridadRepository,
+      jwt,
+      {} as IngresosMfaService,
+    ),
     empresas as unknown as EmpresaPublicaService,
     { autenticar: jest.fn() } as unknown as AutenticadorSesionCuenta,
   );

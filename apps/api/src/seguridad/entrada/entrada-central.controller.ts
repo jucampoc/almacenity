@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import type { RespuestaEntradaCentral } from '@almacenity/tipos';
+import type { ResultadoEntradaCentral } from '@almacenity/tipos';
 import { Publico } from '../../comun/decoradores/publico.decorator';
 import { EntradaCentralDto } from './dto/entrada-central.dto';
 import { EntradaCentralService } from './entrada-central.service';
@@ -16,7 +16,7 @@ export class EntradaCentralController {
     @Body() solicitud: EntradaCentralDto,
     @Req() peticion: Request,
     @Res({ passthrough: true }) respuesta: Response,
-  ): Promise<RespuestaEntradaCentral> {
+  ): Promise<ResultadoEntradaCentral> {
     const realizada = await this.servicio.iniciar(solicitud, {
       hostname: peticion.hostname,
       origen: peticion.headers.origin,
@@ -24,7 +24,9 @@ export class EntradaCentralController {
       agente: peticion.headers['user-agent'],
       cookies: peticion.headers.cookie,
     });
-    respuesta.setHeader('Set-Cookie', realizada.cookie);
+    if (realizada.cookie) {
+      respuesta.setHeader('Set-Cookie', realizada.cookie);
+    }
     return realizada.respuesta;
   }
 }

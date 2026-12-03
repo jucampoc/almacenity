@@ -1052,7 +1052,7 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 3. **Correo y enlaces** (D84, D97, D124, D130, D131, D144, D145): correo verificado por cuenta, interfaz de envío desacoplada con un canal local para desarrollo, y enlaces aleatorios, de un solo uso y con vencimiento (invitaciones de 24 y 72 horas, restablecimiento y cambio de correo de una hora). **Infraestructura implementada y probada en una base desechable; migración sin aplicar en ninguna base real; los flujos que la usan siguen en la entrega 7 y el proveedor de correo sigue pendiente (sección 8.3).**
 4. **Sesiones y límites** (D55, D69, D81, D82, D136, D139, D142, D149, D163): sesión en el servidor con cookie, máximo de cinco con rechazo de la sexta, contadores en PostgreSQL con el umbral de D80 y umbrales por IP y operación en configuración explícita. **Infraestructura implementada y probada en una base desechable; migración sin aplicar en ninguna base real; desde la entrega 5 las emite la entrada central (secciones 8.4 y 8.5).**
 5. **Entrada central** (D76, D97 a D99, D136): código de empresa, correo y contraseña en `app.almacenity.com`, Argon2id con rehash y contexto de empresa por pestaña. **Implementada y probada en una base desechable, sin migración nueva; convive con el inicio de sesión heredado, sin habilitar en ningún entorno real mientras falten sus variables operativas y las migraciones de las entregas 1 a 4 (sección 8.5).**
-6. **MFA administrativo** (D108, D114, D121, D129, D148, D152): passkeys, TOTP y códigos de recuperación de un solo uso, exigidos antes del panel a las cuentas administrativas. También se exige a la clase `desarrollador` (D152).
+6. **MFA administrativo** (D108, D114, D121, D129, D148, D152): passkeys, TOTP y códigos de recuperación de un solo uso, exigidos antes del panel a las cuentas administrativas. También se exige a la clase `desarrollador` (D152). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real; la recuperación por el soporte central sin factores sigue bloqueada (sección 8.6).**
 7. **Alta, restablecimiento y cambio de correo** (D100, D101, D116, D117, D122, D123, D135, D138, D145, D156, D160): invitaciones como enlace de activación, aceptaciones, restablecimiento iniciado por un administrador y cambio de correo con reautenticación y aviso al correo anterior. Al ponerlos en funcionamiento, retirar los flujos heredados y el acceso del desarrollador a ellos con controles efectivos en la API, no solo con la marca `@FlujoHeredado` (D160).
 8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143, D151): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado. Reclamo de perfiles creados por la empresa con confirmación y prueba de control de un contacto verificable (D151). **Requisito previo para habilitar el registro nuevo (D161):** sustituir el enlace automático por teléfono del registro heredado de HU-12 por ese reclamo; el registro nuevo no puede usar el enlace heredado.
 9. **Migración** (D134, D147): ensayo en un entorno aislado y migración por empresa, reversible y con comprobaciones.
@@ -1177,7 +1177,7 @@ Se conservan como flujos heredados de transición solo para mantener el acceso d
 #### Pendiente
 
 - **Acceso comercial del desarrollador (D156).** D156 dice que la clase `desarrollador` no obtiene acceso comercial por defecto. El código le sigue dando todos los permisos (`calcularPermisosDeRol`), también los de negocio y los de perfiles de clientes. No se cambió en esta entrega, y requiere diseñar el acceso del soporte (D6, D148).
-- **MFA del desarrollador (D152)** y de las cuentas administrativas (D108, D114): entrega 6.
+- **MFA del desarrollador (D152)** y de las cuentas administrativas (D108, D114): implementado en la entrega 6 (sección 8.6).
 - **Puntos de perfiles inactivos que ninguna decisión fija** (D157 a D159 resolvieron los demás):
   - editar o cancelar un pedido pendiente: la persona titular recibe 403 en `PUT` y `POST …/cancelar` de «Mis pedidos» mientras el perfil esté inactivo (conducta que ya existía); los empleados siguen pudiendo editarlo o cancelarlo según sus permisos;
   - consulta del historial de estado (`clientes_estado_historial`): se registra, pero no hay ruta ni pantalla para verlo.
@@ -1492,7 +1492,7 @@ No se comprobó:
 - tiempo real y notificaciones push con la sesión central (hoy esas pestañas no abren el canal de tiempo real, que usa el JWT);
 - hashes nuevos del flujo heredado en Argon2id (entrega 7 o contracción);
 - purga de sesiones y reversión de la migración de la entrega 4;
-- MFA (entrega 6), invitaciones, restablecimiento y cambio de correo (entrega 7), registro desde el catálogo (entrega 8, D151 y D161), Google (entrega 10) y retiro del flujo heredado (contracción).
+- MFA (implementado en la entrega 6, sección 8.6), invitaciones, restablecimiento y cambio de correo (entrega 7), registro desde el catálogo (entrega 8, D151 y D161), Google (entrega 10) y retiro del flujo heredado (contracción).
 
 **Pruebas.**
 
@@ -1514,4 +1514,142 @@ No se comprobó:
 
 - el comportamiento en un navegador real (cookies `__Host-` sobre `https`, `sessionStorage` por pestaña, dos empresas en pestañas distintas): las pruebas usan supertest y jsdom;
 - las pantallas nuevas visualmente en celular, tableta y escritorio: no hubo revisión visual;
+- ninguna migración en una base real o de desarrollo.
+
+### 8.6 Estado de la entrega 6 (MFA de las cuentas de empresa)
+
+**Estado: implementada y probada en una base desechable con datos ficticios** (resultados en «Verificación»), con la migración `20270114120000_mfa_cuentas` **sin aplicar** en la base de desarrollo ni en ninguna base real (D162 antes de desplegar). La recuperación por el soporte central cuando se perdieron todos los factores **no está implementada y queda bloqueada** (ver «Recuperación»). No se implementaron invitaciones, alta, restablecimiento ni cambio de correo (entrega 7), Google (entrega 10) ni el retiro del flujo heredado.
+
+**Quién debe pasar MFA (D108, D114, D148, D152).** `requiereMfa(clase, permisos)` (`packages/tipos/src/mfa.ts`) lo exige a:
+
+- la clase `dueno` (Administrador de la empresa);
+- la clase `desarrollador`, sin hacerla administradora de empresa (D152);
+- la clase `empleado` con `empleados.gestionar`, el permiso que identifica al Administrador de tienda (D113, D127, D148).
+
+El resto de empleados y los clientes no pasan MFA y conservan su comportamiento. La regla usa los permisos efectivos de cada solicitud: si un empleado recibe `empleados.gestionar`, sus sesiones y JWT anteriores sin MFA dejan de valer desde la siguiente solicitud.
+
+**Factores.**
+
+- **Passkeys (preferidas).** `@simplewebauthn/server` 14 en la API y `@simplewebauthn/browser` 14 en la web; no hay implementación WebAuthn propia. Se exige verificación del usuario. Se valida el origen, el RP ID, el desafío (aleatorio, solo su hash SHA-256 guardado, de un solo uso, cinco minutos, ligado a la cuenta, a la empresa, al tipo `registro` o `autenticacion` y a la versión de credencial) y el contador de firmas. Una credencial no se registra dos veces en la empresa. El RP ID es `DOMINIO_PUBLICO` cuando el host es ese dominio o uno de sus subdominios, y el host en los demás casos. En el origen central se usa `CENTRAL_ORIGEN`; en el flujo heredado, el `Origin` de la solicitud, que debe coincidir con el host. Por eso una passkey registrada en un host solo sirve en los hosts con el mismo RP ID.
+- **TOTP (alternativa).** Reutiliza `plataforma/mfa/totp.ts` (RFC 6238, 30 segundos, seis dígitos, un paso de tolerancia). El secreto se cifra con AES-256-GCM (`plataforma/mfa/cifrado-secretos.ts`) con la clave `CUENTAS_CLAVE_MFA`, distinta de `PLATAFORMA_CLAVE_MFA`, y con el contexto `totp-cuenta:<empresa>:<usuario>`, para que un secreto copiado a otra cuenta no se descifre. `ultimo_paso` impide repetir un código. Sin la clave, el TOTP responde 503 y las passkeys y los códigos siguen funcionando.
+- **Códigos de recuperación.** Diez por juego, reutilizando `plataforma/mfa/codigos-recuperacion.ts`. Solo se guarda su hash. Cada uno sirve una sola vez, también bajo concurrencia, porque se marca usado bajo el bloqueo de la cuenta. Se entregan una sola vez: al completar el primer factor y al regenerarlos. Regenerar invalida el juego anterior.
+
+**Almacenamiento** (migración `20270114120000_mfa_cuentas`): `mfa_totp_cuenta`, `mfa_passkeys_cuenta`, `mfa_codigos_recuperacion_cuenta`, `mfa_desafios_cuenta` y `mfa_ingresos_cuenta`.
+
+- Todas tienen `empresa_id`, RLS forzada y la llave compuesta `(empresa_id, usuario_id)` hacia `usuarios`. Están separadas de las tablas de MFA de los operadores de plataforma, que siguen en su propia base y con su ciclo de vida.
+- Un trigger impide cambiar la cuenta, el secreto, la clave pública, los hashes o los vencimientos, reusar un código o desafío, y retroceder el contador o el último paso.
+- `sesiones_cuenta.mfa_verificado_en` se fija al crear la sesión y no cambia.
+- **Decisión técnica de la entrega:** las llaves hacia `usuarios` usan `ON DELETE CASCADE`, porque son material de credencial y no historial de negocio; la llave hacia `empresas` sigue con `RESTRICT`.
+- No se registran secretos, códigos TOTP, códigos de recuperación, URI `otpauth` ni respuestas WebAuthn: no van a los registros ni a los mensajes de error.
+
+**Ingreso con MFA (ambos métodos).** Después de comprobar la contraseña (y, en la entrada central, el resto de la sección 8.5), si la cuenta exige MFA no se emite sesión ni JWT.
+
+- **Ingreso pendiente.** Se crea un ingreso de un solo uso con un identificador opaco `<empresa>.<aleatorio>`, del que solo se guarda el hash SHA-256. Dura 10 minutos, está ligado a la versión de credencial y al método (`central` o `heredado`), y la respuesta es `{ mfa: { token, venceEn, requiere } }`, más `codigoEmpresa` en la entrada central. `requiere` vale `enrolamiento` si la cuenta no tiene factor y `verificacion` si lo tiene.
+- **Rutas limitadas.** El identificador viaja en el encabezado `X-Almacenity-Mfa` y solo abre las rutas públicas de `/api/seguridad/mfa/ingreso`:
+  - `GET` (estado);
+  - enrolamiento: `POST totp`, `POST totp/confirmar`, `POST passkeys/opciones-registro`, `POST passkeys/registro`;
+  - verificación: `POST totp/verificar`, `POST passkeys/opciones`, `POST passkeys/verificar` y `POST recuperacion`.
+
+  Ninguna da datos del panel. Pedir una ruta de la fase equivocada responde 409.
+- **Ámbito del ingreso.** Un ingreso central solo vale en el host de `CENTRAL_ORIGEN`, con su `Origin` en las escrituras y con la empresa activa, no suspendida y con código. Un ingreso heredado solo vale en el subdominio de su empresa, con la misma regla de host del inicio de sesión heredado. Un ingreso de una empresa no sirve en otra.
+- **Al completar.** El ingreso se marca usado en la misma transacción en la que se confirma el factor o se verifica.
+  - Central: se cierra la sesión anterior del navegador en esa empresa, se crea una sesión con `mfa_verificado_en` y se fija la cookie `__Host-almacenity_sesion_<código>` (D163).
+  - Heredado: se firma un JWT con `mfa: true` y la versión de credencial (`vc`).
+
+  La respuesta lleva `Cache-Control: no-store`.
+- **En la web.** `/verificacion-en-dos-pasos` (`PaginaVerificacionMfa`) ofrece primero la passkey y, como alternativa, la aplicación de autenticación o un código de recuperación. Muestra los códigos una sola vez al terminar el enrolamiento. El ingreso pendiente vive solo en la memoria de la pestaña: no se guarda en `localStorage` ni en `sessionStorage`, y el token de acceso o el código de empresa de la pestaña solo se guardan al completar.
+
+**Comprobación en cada solicitud** (el JWT heredado no salta el MFA):
+
+- `SeguridadService.validarSesion` (JWT de las rutas privadas y del tiempo real) rechaza con 401 el JWT de una cuenta que exige MFA si no trae `mfa: true` o si su `vc` no coincide con la versión de credencial vigente. Por eso los JWT de cuentas administrativas emitidos antes de esta entrega dejan de valer y hay que volver a ingresar. Las cuentas que no exigen MFA siguen con su JWT como antes.
+- `AutenticadorSesionCuenta` rechaza la sesión central de una cuenta que exige MFA si no tiene `mfa_verificado_en`.
+- El MFA completado en una empresa no autentica otra: cada empresa tiene su ingreso, su cookie y su sesión (D163).
+
+**Gestión de factores** (`/api/seguridad/mfa`, `@SoloSesion`, solo con una sesión que ya pasó el MFA; las cuentas que no exigen MFA reciben 403):
+
+- rutas: `GET` (estado sin secretos), `POST reautenticacion/opciones`, `POST totp` y `POST totp/confirmar` (agregar o sustituir el TOTP), `POST totp/eliminar`, `POST passkeys/opciones-registro`, `POST passkeys/registro`, `POST passkeys/:id/eliminar` y `POST codigos-recuperacion` (regenerar);
+- **cada cambio exige reautenticación** con un factor vigente: código TOTP, código de recuperación (se consume) o passkey;
+- agregar, quitar o sustituir un factor o regenerar códigos sube `version_credencial`: revoca todas las sesiones centrales y los JWT de la cuenta (D69) y devuelve un acceso nuevo solo al cliente que hizo el cambio;
+- no se puede quitar el único factor (409);
+- solo se gestionan los factores propios: no hay ruta para que un Administrador de la empresa o de tienda, ni el desarrollador, vea, quite o desactive el MFA de otra persona (D114, D121);
+- en la web: `/seguridad-de-la-cuenta` (`PaginaSeguridadCuenta`, ícono `LockKeyhole`), en el menú solo para cuentas que exigen MFA.
+
+**Límites** (`LimitesCuentasService`, contadores en PostgreSQL):
+
+- operación `verificacion_mfa` para la confirmación y la verificación del ingreso, y `reautenticacion` para la gestión;
+- en ambas, por cuenta (cinco fallos en 15 minutos con demoras progresivas, D80 y D149), por IP y por operación en la empresa;
+- sin `LIMITES_CUENTAS_VERIFICACION_MFA_POR_IP` y `…_POR_OPERACION`, o sin `LIMITES_CUENTAS_REAUTENTICACION_POR_IP` y `…_POR_OPERACION`, esas operaciones responden 503.
+
+**Recuperación (D121, D129).**
+
+- Implementada: entrar con otra passkey registrada o con un código de recuperación de un solo uso. Con la sesión obtenida, la persona puede quitar el factor perdido y registrar uno nuevo desde «Seguridad de la cuenta», con reautenticación.
+- **No implementada y bloqueada:** la recuperación cuando se perdieron todos los factores. D129 la asigna a la revisión manual del soporte central designado, con verificación de identidad y registro del caso, sin pedir documentos como rutina. Ese equipo, sus controles operativos y su herramienta no existen todavía. Por eso no hay ruta de recuperación automática ni bypass administrativo, y nadie puede quitar el MFA de otra persona.
+- Una cuenta administrativa sin factores ni códigos queda sin acceso al panel hasta que exista ese proceso. La pantalla lo dice (`AVISO_SIN_FACTORES`).
+- No se fijaron criterios de prueba de identidad ni de retención: los decide el proceso de soporte central.
+
+**Invitaciones (D122).** No se implementaron. El ingreso pendiente con `requiere: 'enrolamiento'` es el punto que la entrega 7 puede reutilizar para exigir que el primer Administrador configure el MFA al activar la cuenta.
+
+**Variables operativas requeridas.** No tienen valores por omisión: mientras falten, el TOTP, la verificación o la gestión responden 503.
+
+- `CUENTAS_CLAVE_MFA`: clave aleatoria de 32 bytes en base64, propia de las cuentas de empresa y distinta de `PLATAFORMA_CLAVE_MFA`. Cambiarla deja ilegibles los TOTP guardados; no hay rotación implementada.
+- `LIMITES_CUENTAS_VERIFICACION_MFA_POR_IP` y `LIMITES_CUENTAS_VERIFICACION_MFA_POR_OPERACION`.
+- `LIMITES_CUENTAS_REAUTENTICACION_POR_IP` y `LIMITES_CUENTAS_REAUTENTICACION_POR_OPERACION`. Sus umbrales los decide la operación (D142).
+- `DOMINIO_PUBLICO` (RP ID de las passkeys) y `CENTRAL_ORIGEN`, ya existentes.
+- Las migraciones de las entregas 1 a 4 y `20270114120000_mfa_cuentas`, aplicadas después de revisar D162.
+
+**Valores técnicos de la entrega** (no son decisiones nuevas): el ingreso pendiente dura 10 minutos; los desafíos WebAuthn, cinco minutos; el juego de códigos tiene diez.
+
+**Pendiente:**
+
+- la recuperación por el soporte central sin factores (D129, D135), bloqueada hasta que exista el proceso autorizado;
+- la rotación de `CUENTAS_CLAVE_MFA`;
+- la purga de ingresos, desafíos y códigos usados o vencidos;
+- la reversión de la migración;
+- el MFA con Google (D109, entrega 10);
+- el enrolamiento al aceptar la invitación (D122, entrega 7);
+- la revisión visual de las pantallas y la prueba de passkeys en navegadores y dispositivos reales.
+
+**Pruebas.**
+
+- Unitarias nuevas en `seguridad/mfa/`:
+  - `reglas-mfa.spec.ts` y `factores-mfa.service.spec.ts`: TOTP cifrado y sin repetición, códigos de un solo uso y passkeys con origen, RP ID y desafío;
+  - `ingresos-mfa.service.spec.ts`: fases, ámbito central y heredado, límites y consumo del ingreso;
+  - `gestion-mfa.service.spec.ts`: reautenticación, último factor, renovación y 403 para cuentas sin MFA.
+- Unitarias actualizadas: los casos MFA de `seguridad.service.spec.ts` y `seguridad.service.sesion.spec.ts` (JWT sin `mfa` o con `vc` viejo), `entrada-central.service.spec.ts` y `autenticador-sesion-cuenta.service.spec.ts`.
+- E2E nueva `test/mfa-cuentas.e2e-spec.ts`. Cubre:
+  - las tres cuentas administrativas, que reciben solo un ingreso pendiente en ambos métodos;
+  - empleados y clientes, sin cambios;
+  - la contraseña incorrecta, que no crea ingreso;
+  - el enrolamiento con TOTP y el rechazo de un código repetido;
+  - los códigos de recuperación de un solo uso;
+  - los JWT forjados sin `mfa` o con `vc` viejo, rechazados;
+  - el aislamiento entre empresas y entre el ingreso central y el heredado;
+  - la gestión con reautenticación y la revocación de las sesiones;
+  - el registro y la verificación de passkeys, con el origen, el RP ID y la repetición rechazados;
+  - la entrada central sin cookie antes del MFA y la sesión central sin MFA rechazada;
+  - la pérdida de las sesiones al recibir el permiso de Administrador de tienda;
+  - y los límites con 429.
+- E2E actualizadas: `sesiones-cuenta`, aislamiento, privilegios, semilla y rutas. `test/mfa-automatico-e2e.ts` completa el MFA real (TOTP o código de recuperación) en las demás suites que inician sesión con cuentas administrativas. Las suites de reportes que convierten al dueño en empleado con `empleados.gestionar` ahora comprueban que su token anterior queda revocado y vuelven a ingresar.
+- Web:
+  - `sesion/ingresoMfa.test.tsx`: no se guarda nada antes de completar, en los dos métodos;
+  - `paginas/PaginaVerificacionMfa.test.tsx` y `paginas/PaginaSeguridadCuenta.test.tsx`;
+  - y un caso nuevo en `paginas/PaginaEntrar.test.tsx`.
+
+**Verificación.**
+
+Se usó un PostgreSQL desechable, destruido al terminar: un contenedor con datos en `tmpfs`, sin volúmenes, en un puerto local aleatorio distinto de 5432 y sin bases `almacenity*` previas. Nunca se usó la base de desarrollo ni una base real.
+
+- **Primera corrida completa:** 63 suites fallaron.
+  - Las llaves `RESTRICT` hacia `usuarios` impedían borrar las cuentas de prueba; se cambiaron a `CASCADE`.
+  - El ingreso heredado usaba la regla de host privada en lugar de la del inicio de sesión heredado.
+  - Faltaba registrar las rutas nuevas en el inventario de aislamiento.
+- **Segunda corrida:** 9 pruebas de reportes fallaron. Convertían al dueño en empleado con `empleados.gestionar` y seguían usando su token anterior, que la regla nueva revoca. Ahora comprueban la revocación y vuelven a ingresar.
+- **Suite e2e completa: 127 suites y 2813 de 2813 pruebas aprobadas.**
+- Unitarias: api, 126 suites y 1887 pruebas; web, 130 archivos y 1970 pruebas.
+- Tipos de la api (`tsc --noEmit`, que incluye `src`, `test` y `prisma`) y de la web (`tsc -b`), lint y formato, sin errores.
+
+No se comprobó:
+
+- las passkeys en navegadores y autenticadores reales (las pruebas firman con un autenticador simulado);
+- las pantallas nuevas visualmente en celular, tableta y escritorio;
 - ninguna migración en una base real o de desarrollo.

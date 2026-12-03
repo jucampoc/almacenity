@@ -24,7 +24,8 @@ import {
   type SolicitudRestablecerContrasena,
   type UsuarioResumen,
 } from '@almacenity/tipos';
-import { MENSAJE_TELEFONO_CON_CUENTA } from '@almacenity/tipos';
+import { MENSAJE_TELEFONO_CON_CUENTA, requiereMfa } from '@almacenity/tipos';
+import type { ResultadoInicioSesion } from '@almacenity/tipos';
 import { ClaseUsuario, type Usuario } from '../generated/prisma/client';
 import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
 import {
@@ -37,6 +38,7 @@ import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { MENSAJE_ROL_INEXISTENTE } from './roles/roles.service';
 import { exigirAdministracionDeEmpresa, MENSAJE_ROL_DE_DESARROLLADOR } from './administracion';
 import { MENSAJES_USUARIO } from './dto/mensajes-usuario';
+import { IngresosMfaService } from './mfa/ingresos-mfa.service';
 import {
   SeguridadRepository,
   type Transaccion,
@@ -58,6 +60,8 @@ const MAXIMO_ID_TOKEN = 2147483647;
 export interface SesionDelToken {
   sub: number;
   empresaId: number;
+  mfa: boolean;
+  vc: number | null;
 }
 
 function esIdValido(valor: unknown): valor is number {
@@ -70,8 +74,16 @@ export function sesionDeLaCarga(carga: unknown): SesionDelToken | null {
   if (typeof carga !== 'object' || carga === null) {
     return null;
   }
-  const { sub, empresaId } = carga as Record<string, unknown>;
-  return esIdValido(sub) && esIdValido(empresaId) ? { sub, empresaId } : null;
+  const { sub, empresaId, mfa, vc } = carga as Record<string, unknown>;
+  if (!esIdValido(sub) || !esIdValido(empresaId)) {
+    return null;
+  }
+  return {
+    sub,
+    empresaId,
+    mfa: mfa === true,
+    vc: typeof vc === 'number' && Number.isInteger(vc) ? vc : null,
+  };
 }
 
 export const MENSAJE_ROL_OBLIGATORIO = 'Indica el rol del usuario con rolId';
@@ -218,13 +230,14 @@ export class SeguridadService {
   constructor(
     private readonly repositorio: SeguridadRepository,
     private readonly jwt: JwtService,
+    private readonly ingresosMfa: IngresosMfaService,
   ) {}
 
   async iniciarSesion(
     solicitud: SolicitudInicioSesion,
     empresaId: number,
     empresaSuspendida = false,
-  ): Promise<RespuestaInicioSesion> {
+  ): Promise<ResultadoInicioSesion> {
     const usuario = await this.repositorio.buscarUsuarioPorTelefonoEnEmpresaPublica(
       empresaId,
       solicitud.telefono,
@@ -238,6 +251,21 @@ export class SeguridadService {
     }
     if (empresaSuspendida && !puedeEntrarConEmpresaSuspendida(usuario.clase)) {
       throw excepcionEmpresaSuspendida();
+    }
+    const vigente = await this.obtenerUsuarioVigente(usuario.id, empresaId);
+    if (!vigente) {
+      throw new UnauthorizedException(MENSAJE_CREDENCIALES_INVALIDAS);
+    }
+    if (requiereMfa(vigente.clase, vigente.permisos)) {
+      const ingreso = await this.ingresosMfa.crear({
+        empresaId,
+        usuarioId: usuario.id,
+        metodo: 'heredado',
+      });
+      if (!ingreso) {
+        throw new UnauthorizedException(MENSAJE_CREDENCIALES_INVALIDAS);
+      }
+      return { mfa: ingreso };
     }
     return this.emitirSesion(usuario);
   }
@@ -327,6 +355,7 @@ export class SeguridadService {
               : null,
           permisos: calcularPermisosDeRol(usuario.clase, usuario.permisos),
           empresaSuspendida: usuario.empresaSuspendida,
+          versionCredencial: usuario.versionCredencial,
         }
       : null;
   }
@@ -344,6 +373,12 @@ export class SeguridadService {
     }
     const vigente = await this.obtenerUsuarioVigente(sesion.sub, sesion.empresaId);
     if (!vigente || vigente.empresaId !== sesion.empresaId) {
+      return null;
+    }
+    if (
+      requiereMfa(vigente.clase, vigente.permisos) &&
+      (!sesion.mfa || sesion.vc !== vigente.versionCredencial)
+    ) {
       return null;
     }
     return vigente;

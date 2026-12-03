@@ -18,7 +18,12 @@ import { Publico } from '../comun/decoradores/publico.decorator';
 import { SoloSesion } from '../comun/decoradores/solo-sesion.decorator';
 import { esEmpresaSuspendida } from '../comun/suspension/empresa-suspendida';
 import { LimitarAltas, LimitarIntentos, LimitePublico } from '../comun/limites/limites';
-import type { PerfilPropio, RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
+import type {
+  PerfilPropio,
+  RespuestaInicioSesion,
+  ResultadoInicioSesion,
+  UsuarioResumen,
+} from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { Permiso } from '../comun/decoradores/permiso.decorator';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
@@ -45,7 +50,7 @@ export class SeguridadController {
   iniciarSesion(
     @Body() solicitud: IniciarSesionDto,
     @EmpresaDelHost() empresa: EmpresaPublica,
-  ): Promise<RespuestaInicioSesion> {
+  ): Promise<ResultadoInicioSesion> {
     return this.servicio.iniciarSesion(solicitud, empresa.id, esEmpresaSuspendida(empresa));
   }
 

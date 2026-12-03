@@ -83,6 +83,11 @@ export interface RespuestaInicioSesion {
   usuario: UsuarioSesion;
 }
 
+export interface CargaTokenConMfa extends CargaToken {
+  mfa?: boolean;
+  vc?: number;
+}
+
 export interface UsuarioResumen {
   id: number;
   nombre: string;

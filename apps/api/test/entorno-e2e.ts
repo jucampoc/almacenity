@@ -13,6 +13,10 @@ const LIMITES_DE_PRUEBA: Record<string, string> = {
   LIMITE_REGISTROS_POR_HORA: '100000',
   LIMITE_PEDIDOS_POR_HORA: '100000',
   LIMITE_PEDIDOS_EMPLEADO_POR_HORA: '100000',
+  LIMITES_CUENTAS_VERIFICACION_MFA_POR_IP: '100000',
+  LIMITES_CUENTAS_VERIFICACION_MFA_POR_OPERACION: '100000',
+  LIMITES_CUENTAS_REAUTENTICACION_POR_IP: '100000',
+  LIMITES_CUENTAS_REAUTENTICACION_POR_OPERACION: '100000',
 };
 
 const MENSAJE_SIN_BASE =
@@ -50,6 +54,7 @@ process.env.PURGA_SESIONES_PLATAFORMA = 'desactivada';
 process.env.PURGA_LIMITES_PLATAFORMA = 'desactivada';
 process.env.LIMITES_PLATAFORMA_ALMACEN = 'memoria';
 process.env.PLATAFORMA_CLAVE_MFA = randomBytes(32).toString('base64');
+process.env.CUENTAS_CLAVE_MFA = randomBytes(32).toString('base64');
 
 for (const [variable, valor] of Object.entries(LIMITES_DE_PRUEBA)) {
   process.env[variable] ??= valor;

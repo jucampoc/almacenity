@@ -97,7 +97,11 @@ describe('Reporte de productos más entregados (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
-    return { id: usuario.id, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+    return { id: usuario.id, telefono, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+  }
+
+  function reingresar(usuario: { telefono: string }) {
+    return entrar(usuario.telefono, CONTRASENA_PRUEBA);
   }
 
   function ajustarPermiso(usuarioId: number, permiso: Permiso, tipo: 'concedido' | 'quitado') {
@@ -229,7 +233,7 @@ describe('Reporte de productos más entregados (e2e)', function () {
       const dueno = await crearUsuarioPrueba('002', 'dueno');
       await ajustarPermiso(dueno.id, 'costos.ver', 'quitado');
 
-      await consultar(dueno.token).expect(200);
+      await consultar(await reingresar(dueno)).expect(200);
     });
 
     it.each([
@@ -267,14 +271,15 @@ describe('Reporte de productos más entregados (e2e)', function () {
       await request(app.getHttpServer()).get(`${RUTA}${RANGO}`).expect(401);
     });
 
-    it('quitar reportes.ver retira el acceso y concederlo lo da, con el mismo token', async function () {
+    it('quitar reportes.ver retira el acceso y concederlo lo da, con el mismo token si la cuenta no exige MFA', async function () {
       const dueno = await crearUsuarioPrueba('003', 'dueno');
       const encargada = await crearUsuarioPrueba('004', 'encargada');
 
       await ajustarPermiso(dueno.id, 'reportes.ver', 'quitado');
       await ajustarPermiso(encargada.id, 'reportes.ver', 'concedido');
 
-      await consultar(dueno.token).expect(403);
+      await consultar(dueno.token).expect(401);
+      await consultar(await reingresar(dueno)).expect(403);
       await consultar(encargada.token).expect(200);
     });
   });

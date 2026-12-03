@@ -27,9 +27,13 @@ function contextoDe(operadorId: number): Buffer {
 }
 
 export function cifrarSecreto(clave: Buffer, secreto: string, operadorId: number): string {
+  return cifrarConContexto(clave, secreto, contextoDe(operadorId));
+}
+
+export function cifrarConContexto(clave: Buffer, secreto: string, contexto: Buffer): string {
   const iv = randomBytes(BYTES_IV);
   const cifrador = createCipheriv('aes-256-gcm', clave, iv);
-  cifrador.setAAD(contextoDe(operadorId));
+  cifrador.setAAD(contexto);
   const cifrado = Buffer.concat([cifrador.update(secreto, 'utf8'), cifrador.final()]);
   const etiqueta = cifrador.getAuthTag();
   return [VERSION, iv, etiqueta, cifrado]
@@ -40,12 +44,16 @@ export function cifrarSecreto(clave: Buffer, secreto: string, operadorId: number
 }
 
 export function descifrarSecreto(clave: Buffer, texto: string, operadorId: number): string {
+  return descifrarConContexto(clave, texto, contextoDe(operadorId));
+}
+
+export function descifrarConContexto(clave: Buffer, texto: string, contexto: Buffer): string {
   const [version, iv, etiqueta, cifrado] = texto.split('.');
   if (version !== VERSION || !iv || !etiqueta || !cifrado) {
     throw new Error('Secreto cifrado inválido');
   }
   const descifrador = createDecipheriv('aes-256-gcm', clave, Buffer.from(iv, 'base64url'));
-  descifrador.setAAD(contextoDe(operadorId));
+  descifrador.setAAD(contexto);
   descifrador.setAuthTag(Buffer.from(etiqueta, 'base64url'));
   return Buffer.concat([
     descifrador.update(Buffer.from(cifrado, 'base64url')),

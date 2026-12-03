@@ -3,6 +3,7 @@ import { compare, hashSync } from 'bcryptjs';
 import { Prisma } from '../generated/prisma/client';
 import type { JwtService } from '@nestjs/jwt';
 import type { SeguridadRepository, Transaccion } from './seguridad.repository';
+import type { IngresosMfaService } from './mfa/ingresos-mfa.service';
 import {
   MENSAJE_CONTRASENA_ACTUAL_INCORRECTA,
   MENSAJE_CORREO_REPETIDO,
@@ -82,6 +83,7 @@ describe('SeguridadService: perfil propio', function () {
     servicio = new SeguridadService(
       repositorio as unknown as SeguridadRepository,
       {} as JwtService,
+      {} as IngresosMfaService,
     );
   });
 

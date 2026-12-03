@@ -2,7 +2,13 @@ import { LogOut } from 'lucide-react';
 import { Outlet, useNavigate } from 'react-router';
 import { AvisoNotificacionesPush } from '../notificaciones/AvisoNotificacionesPush';
 import { useAbrirDesdeNotificacion } from '../notificaciones/useAbrirDesdeNotificacion';
-import { SECCION_MIS_SESIONES, seccionesDeBarra, seccionesVisibles } from '../rutas/secciones';
+import { requiereMfa } from '@almacenity/tipos';
+import {
+  SECCION_MIS_SESIONES,
+  SECCION_SEGURIDAD_CUENTA,
+  seccionesDeBarra,
+  seccionesVisibles,
+} from '../rutas/secciones';
 import { rutaDeEntrada } from '../sesion/almacenamiento';
 import { nombreDelRol } from '../sesion/etiquetasRol';
 import { useSesion } from '../sesion/useSesion';
@@ -19,7 +25,10 @@ export function DisenoAplicacion() {
   const navegar = useNavigate();
   useTiempoRealPedidos();
   useAbrirDesdeNotificacion();
-  const extras = sesionCentral ? [SECCION_MIS_SESIONES] : [];
+  const extras = [
+    ...(usuario && requiereMfa(usuario.clase, usuario.permisos) ? [SECCION_SEGURIDAD_CUENTA] : []),
+    ...(sesionCentral ? [SECCION_MIS_SESIONES] : []),
+  ];
   const secciones = usuario ? [...seccionesVisibles(usuario), ...extras] : [];
   const barra = usuario ? seccionesDeBarra(usuario) : { enBarra: [], enMas: [] };
   const enMas = [...barra.enMas, ...(usuario ? extras : [])];

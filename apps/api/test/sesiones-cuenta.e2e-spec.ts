@@ -161,10 +161,11 @@ describe('Sesiones de cuentas en el servidor (e2e)', function () {
     return usuario.id;
   }
 
-  async function abrir(empresaId: number, usuarioId: number) {
+  async function abrir(empresaId: number, usuarioId: number, mfa = false) {
     const creada = await sesiones.crear({
       empresaId,
       usuarioId,
+      mfa,
       agente:
         'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36',
     });
@@ -282,6 +283,7 @@ describe('Sesiones de cuentas en el servidor (e2e)', function () {
         'cerrada_en',
         'motivo_cierre',
         'actualizado_en',
+        'mfa_verificado_en',
       ]);
     });
 
@@ -666,8 +668,12 @@ describe('Sesiones de cuentas en el servidor (e2e)', function () {
       const { id, codigo } = await crearEmpresa();
       const administrador = await crearCuenta(id, 'dueno');
       const empleado = await crearCuenta(id);
-      const deAdministrador = await abrir(id, administrador);
+      const sinMfa = await abrir(id, administrador);
+      const deAdministrador = await abrir(id, administrador, true);
       const deEmpleado = await abrir(id, empleado);
+      await peticion('get', '/api/seguridad/sesiones', codigo, [
+        cookie(codigo, sinMfa.identificador),
+      ]).expect(401);
       await poolPropietario().query(
         `UPDATE empresas SET estado_operativo = 'suspendida', version_estado = version_estado + 1
          WHERE id = $1`,

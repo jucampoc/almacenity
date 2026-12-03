@@ -2,6 +2,7 @@ import type {
   PerfilPropio,
   PerfilUsuario,
   RespuestaInicioSesion,
+  ResultadoInicioSesion,
   SolicitudInicioSesion,
   SolicitudActualizarPerfil,
   SolicitudCambiarContrasena,
@@ -10,8 +11,8 @@ import type {
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
-export function iniciarSesion(solicitud: SolicitudInicioSesion): Promise<RespuestaInicioSesion> {
-  return solicitar<RespuestaInicioSesion>('/seguridad/iniciar-sesion', {
+export function iniciarSesion(solicitud: SolicitudInicioSesion): Promise<ResultadoInicioSesion> {
+  return solicitar<ResultadoInicioSesion>('/seguridad/iniciar-sesion', {
     metodo: 'POST',
     cuerpo: solicitud,
   });

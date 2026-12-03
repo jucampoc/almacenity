@@ -23,6 +23,7 @@ import {
   MENSAJE_ULTIMO_DESARROLLADOR,
   SeguridadService,
 } from './seguridad.service';
+import { IngresosMfaService } from './mfa/ingresos-mfa.service';
 
 type Rol = RolPredeterminado | 'desarrollador';
 
@@ -202,6 +203,7 @@ describe('SeguridadService (usuarios)', function () {
         SeguridadService,
         { provide: SeguridadRepository, useValue: repositorio },
         { provide: JwtService, useValue: {} },
+        { provide: IngresosMfaService, useValue: {} },
       ],
     }).compile();
     servicio = modulo.get(SeguridadService);

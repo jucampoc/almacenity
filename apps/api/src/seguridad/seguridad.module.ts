@@ -31,6 +31,14 @@ import { SeguridadService } from './seguridad.service';
 import { EntradaCentralController } from './entrada/entrada-central.controller';
 import { EntradaCentralRepository } from './entrada/entrada-central.repository';
 import { EntradaCentralService } from './entrada/entrada-central.service';
+import { AccesoCuentaService } from './mfa/acceso-cuenta.service';
+import { ContextoMfaService } from './mfa/contexto-mfa.service';
+import { FactoresMfaService } from './mfa/factores-mfa.service';
+import { GestionMfaController } from './mfa/gestion-mfa.controller';
+import { GestionMfaService } from './mfa/gestion-mfa.service';
+import { IngresosMfaController } from './mfa/ingresos-mfa.controller';
+import { IngresosMfaService } from './mfa/ingresos-mfa.service';
+import { MfaCuentaRepository } from './mfa/mfa-cuenta.repository';
 import { LimitesCuentasService } from './limites-cuentas/limites-cuentas.service';
 import { AutenticadorSesionCuenta } from './sesiones/autenticador-sesion-cuenta.service';
 import { OrigenCentralService } from './sesiones/origen-central.service';
@@ -64,6 +72,8 @@ import { SesionesCuentaService } from './sesiones/sesiones-cuenta.service';
     EmpleadosController,
     SesionesCuentaController,
     EntradaCentralController,
+    IngresosMfaController,
+    GestionMfaController,
   ],
   providers: [
     SeguridadService,
@@ -87,6 +97,12 @@ import { SesionesCuentaService } from './sesiones/sesiones-cuenta.service';
     LimitesCuentasService,
     EntradaCentralService,
     EntradaCentralRepository,
+    MfaCuentaRepository,
+    FactoresMfaService,
+    AccesoCuentaService,
+    ContextoMfaService,
+    IngresosMfaService,
+    GestionMfaService,
     { provide: APP_GUARD, useClass: GuardLimites },
     { provide: APP_GUARD, useClass: AutenticacionGuard },
     { provide: APP_GUARD, useClass: PermisosGuard },

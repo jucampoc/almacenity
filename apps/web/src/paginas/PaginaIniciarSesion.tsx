@@ -5,6 +5,7 @@ import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
 import type { EstadoInicioSesion } from '../rutas/navegacion';
+import { RUTA_VERIFICACION_MFA } from '../sesion/almacenamiento';
 import { useSesion } from '../sesion/useSesion';
 
 export function PaginaIniciarSesion() {
@@ -31,7 +32,11 @@ export function PaginaIniciarSesion() {
     asignarError(null);
     asignarEnviando(true);
     try {
-      await iniciarSesion(telefono, contrasena);
+      const resultado = await iniciarSesion(telefono, contrasena);
+      if (resultado === 'mfa') {
+        navegar(RUTA_VERIFICACION_MFA, { replace: true, state: { origen } });
+        return;
+      }
       navegar(origen, { replace: true });
     } catch (motivo) {
       asignarError(motivo);

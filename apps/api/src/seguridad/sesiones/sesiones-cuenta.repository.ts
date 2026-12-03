@@ -9,6 +9,8 @@ export interface DatosNuevaSesionCuenta {
   identificadorHash: string;
   descripcion: string | null;
   verificacion?: ContrasenaVerificada;
+  mfa?: boolean;
+  versionEsperada?: number;
 }
 
 export interface ContrasenaVerificada {
@@ -25,6 +27,7 @@ export interface SesionCuentaValidada {
   id: number;
   usuarioId: number;
   venceEn: Date;
+  mfaVerificado: boolean;
 }
 
 export interface SesionCuentaListada {
@@ -63,6 +66,9 @@ export class SesionesCuentaRepository {
       if (!cuenta) {
         return { resultado: 'cuenta_no_vigente' };
       }
+      if (datos.versionEsperada !== undefined && cuenta.version !== datos.versionEsperada) {
+        return { resultado: 'cuenta_no_vigente' };
+      }
       const verificacion = datos.verificacion;
       if (
         verificacion &&
@@ -91,9 +97,11 @@ export class SesionesCuentaRepository {
       }
       const filas = await tx.$queryRaw<{ id: number; venceEn: Date }[]>`
         INSERT INTO sesiones_cuenta
-          (empresa_id, usuario_id, identificador_hash, version_credencial, descripcion, vence_en)
+          (empresa_id, usuario_id, identificador_hash, version_credencial, descripcion, vence_en,
+            mfa_verificado_en)
         VALUES (${datos.empresaId}, ${datos.usuarioId}, ${datos.identificadorHash}, ${cuenta.version},
-          ${datos.descripcion}, CURRENT_TIMESTAMP + interval '12 hours')
+          ${datos.descripcion}, CURRENT_TIMESTAMP + interval '12 hours',
+          CASE WHEN ${datos.mfa === true}::boolean THEN CURRENT_TIMESTAMP END)
         RETURNING id, vence_en AS "venceEn"`;
       return { resultado: 'creada', id: filas[0].id, venceEn: filas[0].venceEn };
     });
@@ -117,7 +125,8 @@ export class SesionesCuentaRepository {
           AND u.id = s.usuario_id
           AND u.activo
           AND u.version_credencial = s.version_credencial
-        RETURNING s.id, s.usuario_id AS "usuarioId", s.vence_en AS "venceEn"`;
+        RETURNING s.id, s.usuario_id AS "usuarioId", s.vence_en AS "venceEn",
+          s.mfa_verificado_en IS NOT NULL AS "mfaVerificado"`;
     });
     return filas[0] ?? null;
   }

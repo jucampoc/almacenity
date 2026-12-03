@@ -5,6 +5,8 @@ const MODO_CENTRAL = 'central';
 
 export const RUTA_ENTRADA_CENTRAL = '/entrar';
 export const RUTA_INICIO_SESION_HEREDADO = '/iniciar-sesion';
+export const RUTA_VERIFICACION_MFA = '/verificacion-en-dos-pasos';
+export const RUTA_SEGURIDAD_CUENTA = '/seguridad-de-la-cuenta';
 
 export function leerEmpresaPestana(): string | null {
   return sessionStorage.getItem(CLAVE_EMPRESA_PESTANA);

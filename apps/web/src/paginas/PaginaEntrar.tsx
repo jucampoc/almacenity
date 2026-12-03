@@ -7,6 +7,7 @@ import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
 import type { EstadoInicioSesion } from '../rutas/navegacion';
+import { RUTA_VERIFICACION_MFA } from '../sesion/almacenamiento';
 import { useSesion } from '../sesion/useSesion';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
 
@@ -49,7 +50,11 @@ export function PaginaEntrar() {
     asignarError(null);
     asignarEnviando(true);
     try {
-      await iniciarSesionCentral(codigoEmpresa, correo, contrasena);
+      const resultado = await iniciarSesionCentral(codigoEmpresa, correo, contrasena);
+      if (resultado === 'mfa') {
+        navegar(RUTA_VERIFICACION_MFA, { replace: true, state: { origen: estado?.origen } });
+        return;
+      }
       navegar(estado?.origen ?? '/', { replace: true });
     } catch (motivo) {
       asignarError(motivo);

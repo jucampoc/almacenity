@@ -15,6 +15,8 @@ import {
   MaximoSesionesAlcanzado,
   type SesionesCuentaService,
 } from '../sesiones/sesiones-cuenta.service';
+import type { IngresosMfaService } from '../mfa/ingresos-mfa.service';
+import type { SeguridadService } from '../seguridad.service';
 import type { CuentaDeEntrada, EntradaCentralRepository } from './entrada-central.repository';
 import {
   EntradaCentralService,
@@ -37,6 +39,9 @@ describe('EntradaCentralService', function () {
   const limites = { exigir: jest.fn(), registrarFallo: jest.fn(), registrarExito: jest.fn() };
   const sesiones = { crear: jest.fn(), cerrarPorIdentificador: jest.fn() };
   const repositorio = { buscarEmpresa: jest.fn(), buscarCuenta: jest.fn() };
+  const seguridad = { obtenerUsuarioVigente: jest.fn() };
+  const ingresosMfa = { crear: jest.fn() };
+  const INGRESO = { token: '4.ficticio', venceEn: VENCE.toISOString(), requiere: 'enrolamiento' };
   let servicio: EntradaCentralService;
   let hashArgon: string;
   let cuenta: CuentaDeEntrada;
@@ -70,11 +75,20 @@ describe('EntradaCentralService', function () {
       return Promise.resolve(cuenta);
     });
     sesiones.crear.mockResolvedValue({ id: 31, identificador: IDENTIFICADOR, venceEn: VENCE });
+    seguridad.obtenerUsuarioVigente.mockResolvedValue({
+      sub: 9,
+      empresaId: 4,
+      clase: 'empleado',
+      permisos: ['pedidos.ver'],
+    });
+    ingresosMfa.crear.mockResolvedValue(INGRESO);
     servicio = new EntradaCentralService(
       origenes as unknown as OrigenCentralService,
       limites as unknown as LimitesCuentasService,
       sesiones as unknown as SesionesCuentaService,
       repositorio as unknown as EntradaCentralRepository,
+      seguridad as unknown as SeguridadService,
+      ingresosMfa as unknown as IngresosMfaService,
     );
   });
 
@@ -121,6 +135,48 @@ describe('EntradaCentralService', function () {
     };
     expect(datos.verificacion.hashVerificado).toBe(heredado);
     expect(datos.verificacion.hashNuevo).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+  });
+
+  it.each([
+    ['dueno', []],
+    ['desarrollador', []],
+    ['empleado', ['empleados.gestionar']],
+  ])(
+    'a una cuenta %s le devuelve un ingreso con MFA pendiente sin cookie ni sesión',
+    async function (clase, permisos) {
+      seguridad.obtenerUsuarioVigente.mockResolvedValue({ sub: 9, empresaId: 4, clase, permisos });
+
+      const realizada = await servicio.iniciar(solicitud, contexto);
+
+      expect(realizada).toEqual({
+        respuesta: { codigoEmpresa: 'bodega', mfa: INGRESO },
+        cookie: null,
+      });
+      expect(ingresosMfa.crear).toHaveBeenCalledWith({
+        empresaId: 4,
+        usuarioId: 9,
+        metodo: 'central',
+        verificacion: { hashVerificado: hashArgon, hashNuevo: null },
+      });
+      expect(sesiones.crear).not.toHaveBeenCalled();
+      expect(sesiones.cerrarPorIdentificador).not.toHaveBeenCalled();
+      expect(limites.registrarExito).toHaveBeenCalled();
+    },
+  );
+
+  it('si el ingreso con MFA no se puede crear, responde el 401 genérico', async function () {
+    seguridad.obtenerUsuarioVigente.mockResolvedValue({
+      sub: 9,
+      empresaId: 4,
+      clase: 'dueno',
+      permisos: [],
+    });
+    ingresosMfa.crear.mockResolvedValue(null);
+
+    await expect(servicio.iniciar(solicitud, contexto)).rejects.toThrow(
+      new UnauthorizedException(MENSAJE_ENTRADA_INVALIDA),
+    );
+    expect(sesiones.crear).not.toHaveBeenCalled();
   });
 
   it('cierra la sesión anterior de esta empresa en el navegador antes de abrir otra', async function () {

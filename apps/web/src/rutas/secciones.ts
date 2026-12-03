@@ -5,6 +5,7 @@ import {
   Contact,
   FileText,
   MapPin,
+  LockKeyhole,
   MonitorSmartphone,
   PackageOpen,
   ShieldCheck,
@@ -90,6 +91,13 @@ const PERMISOS_SECCION_COBROS: Permiso[] = [
   'cobros.ver_todos',
   'pagos.confirmar',
 ];
+
+export const SECCION_SEGURIDAD_CUENTA: Seccion = {
+  ruta: '/seguridad-de-la-cuenta',
+  etiqueta: 'Seguridad de la cuenta',
+  icono: LockKeyhole,
+  permisos: [],
+};
 
 export const SECCION_MIS_SESIONES: Seccion = {
   ruta: '/mis-sesiones',

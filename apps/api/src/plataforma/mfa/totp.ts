@@ -84,11 +84,11 @@ export function pasoDelCodigo(secreto: string, codigo: string, ahora: number): n
   return encontrado;
 }
 
-export function uriOtpauth(correo: string, secreto: string): string {
-  const etiqueta = encodeURIComponent(`${EMISOR_TOTP}:${correo}`);
+export function uriOtpauth(correo: string, secreto: string, emisor: string = EMISOR_TOTP): string {
+  const etiqueta = encodeURIComponent(`${emisor}:${correo}`);
   const parametros = new URLSearchParams({
     secret: secreto,
-    issuer: EMISOR_TOTP,
+    issuer: emisor,
     algorithm: 'SHA1',
     digits: String(DIGITOS_TOTP),
     period: String(PERIODO_TOTP_SEGUNDOS),

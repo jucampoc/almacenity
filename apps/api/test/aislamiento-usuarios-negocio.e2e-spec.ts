@@ -41,6 +41,7 @@ interface CasoUsuario {
   tabla: string;
   columna: string;
   opcional: boolean;
+  alBorrar?: 'CASCADE';
   fila: (cadena: Cadena, usuario: number, valor: Valor, caso: number) => Record<string, unknown>;
 }
 
@@ -406,6 +407,76 @@ const CASOS_POSTERIORES: CasoUsuario[] = [
       };
     },
   },
+  {
+    tabla: 'mfa_totp_cuenta',
+    columna: 'usuario_id',
+    opcional: false,
+    alBorrar: 'CASCADE',
+    fila: function (cadena, _usuario, valor) {
+      return { empresa_id: cadena.empresaId, usuario_id: valor, secreto_cifrado: 'cifrado' };
+    },
+  },
+  {
+    tabla: 'mfa_passkeys_cuenta',
+    columna: 'usuario_id',
+    opcional: false,
+    alBorrar: 'CASCADE',
+    fila: function (cadena, _usuario, valor, numero) {
+      return {
+        empresa_id: cadena.empresaId,
+        usuario_id: valor,
+        credencial_id: `credencial-${numero}`,
+        clave_publica: Buffer.from('clave'),
+      };
+    },
+  },
+  {
+    tabla: 'mfa_codigos_recuperacion_cuenta',
+    columna: 'usuario_id',
+    opcional: false,
+    alBorrar: 'CASCADE',
+    fila: function (cadena, _usuario, valor, numero) {
+      return {
+        empresa_id: cadena.empresaId,
+        usuario_id: valor,
+        codigo_hash: String(numero).padStart(64, 'c'),
+      };
+    },
+  },
+  {
+    tabla: 'mfa_desafios_cuenta',
+    columna: 'usuario_id',
+    opcional: false,
+    alBorrar: 'CASCADE',
+    fila: function (cadena, _usuario, valor, numero) {
+      return {
+        empresa_id: cadena.empresaId,
+        usuario_id: valor,
+        tipo: 'autenticacion',
+        desafio_hash: String(numero).padStart(64, 'd'),
+        version_credencial: 1,
+        creado_en: CREACION_ENLACE,
+        vence_en: new Date(CREACION_ENLACE.getTime() + 5 * 60_000),
+      };
+    },
+  },
+  {
+    tabla: 'mfa_ingresos_cuenta',
+    columna: 'usuario_id',
+    opcional: false,
+    alBorrar: 'CASCADE',
+    fila: function (cadena, _usuario, valor, numero) {
+      return {
+        empresa_id: cadena.empresaId,
+        usuario_id: valor,
+        identificador_hash: String(numero).padStart(64, 'e'),
+        metodo: 'heredado',
+        version_credencial: 1,
+        creado_en: CREACION_ENLACE,
+        vence_en: new Date(CREACION_ENLACE.getTime() + 10 * 60_000),
+      };
+    },
+  },
 ];
 
 const TODOS_LOS_CASOS = [...CASOS, ...CASOS_POSTERIORES];
@@ -455,7 +526,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
     await app.close();
   });
 
-  it('las 25 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
+  it('las 30 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
     await enTransaccionSqlRevertida(async function (cliente) {
       const { rows: llaves } = await cliente.query<{ nombre: string; definicion: string }>(
         `SELECT c."conname"::text AS "nombre", pg_get_constraintdef(c."oid") AS "definicion"
@@ -488,7 +559,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
       );
       for (const caso of TODOS_LOS_CASOS) {
         expect(definiciones.get(nombreLlave(caso))).toBe(
-          `FOREIGN KEY (empresa_id, ${caso.columna}) REFERENCES usuarios(empresa_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT`,
+          `FOREIGN KEY (empresa_id, ${caso.columna}) REFERENCES usuarios(empresa_id, id) ON UPDATE RESTRICT ON DELETE ${caso.alBorrar ?? 'RESTRICT'}`,
         );
       }
       for (const llave of LLAVES_DE_AUTOR) {

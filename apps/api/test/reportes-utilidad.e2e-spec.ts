@@ -106,7 +106,11 @@ describe('Reporte de utilidad bruta (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
-    return { id: usuario.id, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+    return { id: usuario.id, telefono, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+  }
+
+  function reingresar(usuario: { telefono: string }) {
+    return entrar(usuario.telefono, CONTRASENA_PRUEBA);
   }
 
   function ajustarPermiso(usuarioId: number, permiso: Permiso, tipo: 'concedido' | 'quitado') {
@@ -252,7 +256,7 @@ describe('Reporte de utilidad bruta (e2e)', function () {
 
       await ajustarPermiso(dueno.id, 'costos.ver', 'quitado');
 
-      const respuesta = await consultar(dueno.token, RANGO).expect(403);
+      const respuesta = await consultar(await reingresar(dueno), RANGO).expect(403);
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
     });
 
@@ -261,7 +265,7 @@ describe('Reporte de utilidad bruta (e2e)', function () {
 
       await ajustarPermiso(dueno.id, 'reportes.ver', 'quitado');
 
-      await consultar(dueno.token, RANGO).expect(403);
+      await consultar(await reingresar(dueno), RANGO).expect(403);
     });
 
     it('la encargada tiene costos.ver pero no reportes.ver: 403 hasta que se le concede', async function () {
@@ -316,7 +320,7 @@ describe('Reporte de utilidad bruta (e2e)', function () {
       const dueno = await crearUsuarioPrueba('006', 'dueno');
       await ajustarPermiso(dueno.id, 'costos.ver', 'quitado');
 
-      const respuesta = await consultar(dueno.token, '?desde=mal').expect(403);
+      const respuesta = await consultar(await reingresar(dueno), '?desde=mal').expect(403);
 
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
     });
@@ -324,10 +328,11 @@ describe('Reporte de utilidad bruta (e2e)', function () {
     it('el reporte de ventas sigue accesible para un dueño sin costos.ver', async function () {
       const dueno = await crearUsuarioPrueba('007', 'dueno');
       await ajustarPermiso(dueno.id, 'costos.ver', 'quitado');
+      const token = await reingresar(dueno);
 
       await request(app.getHttpServer())
         .get(`/api/reportes/ventas${RANGO}`)
-        .set('Authorization', `Bearer ${dueno.token}`)
+        .set('Authorization', `Bearer ${token}`)
         .expect(200);
     });
   });

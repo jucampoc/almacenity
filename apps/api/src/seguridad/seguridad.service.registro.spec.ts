@@ -6,6 +6,7 @@ import { CODIGO_EMPRESA_SUSPENDIDA, type SolicitudRegistroCliente } from '@almac
 import { Prisma, type Usuario } from '../generated/prisma/client';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
+import { IngresosMfaService } from './mfa/ingresos-mfa.service';
 
 const TRANSACCION = { simulada: true };
 const EMPRESA = 1;
@@ -100,6 +101,7 @@ describe('SeguridadService.registrarCliente', function () {
         SeguridadService,
         { provide: SeguridadRepository, useValue: repositorio },
         { provide: JwtService, useValue: jwt },
+        { provide: IngresosMfaService, useValue: {} },
       ],
     }).compile();
     servicio = modulo.get(SeguridadService);

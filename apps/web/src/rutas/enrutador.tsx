@@ -12,11 +12,14 @@ import { PaginaIniciarSesion } from '../paginas/PaginaIniciarSesion';
 import { PaginaInicioSegunRol } from '../paginas/PaginaInicioSegunRol';
 import { PaginaInvitacion } from '../paginas/PaginaInvitacion';
 import { PaginaMisSesiones } from '../paginas/PaginaMisSesiones';
+import { PaginaSeguridadCuenta } from '../paginas/PaginaSeguridadCuenta';
+import { PaginaVerificacionMfa } from '../paginas/PaginaVerificacionMfa';
 import { PaginaVerificarCorreo } from '../paginas/PaginaVerificarCorreo';
 import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
 import { PaginaPerfil } from '../paginas/PaginaPerfil';
 import { PaginaRegistro } from '../paginas/PaginaRegistro';
 import { PaginaSinPermiso } from '../paginas/PaginaSinPermiso';
+import { RUTA_SEGURIDAD_CUENTA, RUTA_VERIFICACION_MFA } from '../sesion/almacenamiento';
 import { RutaProtegida } from './RutaProtegida';
 import { SECCIONES, type PaginaSeccion, type Seccion } from './secciones';
 
@@ -49,6 +52,7 @@ const rutasDeSecciones: RouteObject[] = SECCIONES.filter(function (seccion) {
 export const rutas: RouteObject[] = [
   { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
   { path: '/entrar', Component: PaginaEntrar },
+  { path: RUTA_VERIFICACION_MFA, Component: PaginaVerificacionMfa },
   { path: '/registro', Component: PaginaRegistro },
   { path: '/invitacion', Component: PaginaInvitacion },
   { path: '/verificar-correo', Component: PaginaVerificarCorreo },
@@ -71,6 +75,7 @@ export const rutas: RouteObject[] = [
           { path: '/', Component: PaginaInicioSegunRol },
           { path: '/sin-permiso', Component: PaginaSinPermiso },
           { path: '/mis-sesiones', Component: PaginaMisSesiones },
+          { path: RUTA_SEGURIDAD_CUENTA, Component: PaginaSeguridadCuenta },
           {
             element: <RutaProtegida soloClase="cliente" />,
             children: [{ path: '/perfil', Component: PaginaPerfil }],

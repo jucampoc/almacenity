@@ -1,15 +1,30 @@
 import { createContext } from 'react';
-import type { PerfilUsuario, RespuestaInicioSesion } from '@almacenity/tipos';
+import type {
+  AccesoCompletado,
+  IngresoMfaPendiente,
+  PerfilUsuario,
+  RespuestaInicioSesion,
+} from '@almacenity/tipos';
+
+export type ResultadoAcceso = 'completo' | 'mfa';
+
+export interface IngresoMfaEnCurso {
+  ingreso: IngresoMfaPendiente;
+  metodo: 'central' | 'heredado';
+}
 
 export interface ValorSesion {
   usuario: PerfilUsuario | null;
   cargando: boolean;
-  iniciarSesion: (telefono: string, contrasena: string) => Promise<void>;
+  iniciarSesion: (telefono: string, contrasena: string) => Promise<ResultadoAcceso>;
   iniciarSesionCentral: (
     codigoEmpresa: string,
     correo: string,
     contrasena: string,
-  ) => Promise<void>;
+  ) => Promise<ResultadoAcceso>;
+  ingresoMfa: IngresoMfaEnCurso | null;
+  completarAcceso: (acceso: AccesoCompletado) => Promise<void>;
+  descartarIngresoMfa: () => void;
   sesionCentral: boolean;
   establecerSesion: (respuesta: RespuestaInicioSesion) => Promise<void>;
   cerrarSesion: () => void;

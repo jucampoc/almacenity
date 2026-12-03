@@ -1,6 +1,6 @@
 import type {
   RespuestaCerrarOtras,
-  RespuestaEntradaCentral,
+  ResultadoEntradaCentral,
   SesionPropia,
   SolicitudEntradaCentral,
 } from '@almacenity/tipos';
@@ -14,8 +14,8 @@ export const clavesSesiones = {
 
 export function entrarCentral(
   solicitud: SolicitudEntradaCentral,
-): Promise<RespuestaEntradaCentral> {
-  return solicitar<RespuestaEntradaCentral>('/seguridad/entrada', {
+): Promise<ResultadoEntradaCentral> {
+  return solicitar<ResultadoEntradaCentral>('/seguridad/entrada', {
     metodo: 'POST',
     cuerpo: solicitud,
   });

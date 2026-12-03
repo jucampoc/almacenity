@@ -23,6 +23,12 @@ function renderizar(sesion: ValorSesion) {
           return <p>Inicio</p>;
         },
       },
+      {
+        path: '/verificacion-en-dos-pasos',
+        Component: function () {
+          return <p>Verificación</p>;
+        },
+      },
     ],
     { initialEntries: [{ pathname: '/entrar', state: { origen: '/pedidos' } }] },
   );
@@ -51,6 +57,15 @@ describe('PaginaEntrar', function () {
 
     expect(iniciarSesionCentral).toHaveBeenCalledWith('bodega', 'ana@prueba.co', 'clave');
     expect(await screen.findByText('Pedidos')).toBeInTheDocument();
+  });
+
+  it('si la cuenta requiere MFA lleva a la verificación en dos pasos', async function () {
+    const iniciarSesionCentral = vi.fn().mockResolvedValue('mfa');
+    renderizar(crearSesion({ iniciarSesionCentral }));
+
+    await completarYEnviar();
+
+    expect(await screen.findByText('Verificación')).toBeInTheDocument();
   });
 
   it('muestra el mensaje genérico de la API y borra la contraseña', async function () {

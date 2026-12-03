@@ -3,7 +3,7 @@ import { leerEmpresaPestana, leerToken } from '../sesion/almacenamiento';
 
 const PREFIJO_API = '/api';
 const RUTAS_DE_ENTRADA = ['/seguridad/iniciar-sesion', '/seguridad/entrada'];
-const PREFIJOS_RUTAS_PUBLICAS = ['/catalogo', '/configuracion/publica'];
+const PREFIJOS_RUTAS_PUBLICAS = ['/catalogo', '/configuracion/publica', '/seguridad/mfa/ingreso'];
 const ESTADOS_SIN_CONEXION = [502, 503, 504];
 
 export const MENSAJE_SIN_CONEXION = 'No se pudo conectar con el servidor';
@@ -63,6 +63,8 @@ export function mensajesDeError(error: unknown): string[] {
 export interface OpcionesSolicitud {
   metodo?: string;
   cuerpo?: unknown;
+  cabeceras?: Record<string, string>;
+  sinSesion?: boolean;
 }
 
 let manejadorSesionExpirada: (() => void) | null = null;
@@ -155,8 +157,11 @@ export async function solicitar<T>(ruta: string, opciones: OpcionesSolicitud = {
   if (opciones.cuerpo !== undefined && !esFormulario) {
     encabezados.set('Content-Type', 'application/json');
   }
-  const empresa = leerEmpresaPestana();
-  const token = leerToken();
+  const empresa = opciones.sinSesion ? null : leerEmpresaPestana();
+  const token = opciones.sinSesion ? null : leerToken();
+  for (const [nombre, valor] of Object.entries(opciones.cabeceras ?? {})) {
+    encabezados.set(nombre, valor);
+  }
   if (empresa) {
     encabezados.set(CABECERA_EMPRESA_PESTANA, empresa);
   } else if (token) {

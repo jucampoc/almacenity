@@ -23,6 +23,8 @@ export interface DatosCrearSesionCuenta {
   usuarioId: number;
   agente?: unknown;
   verificacion?: ContrasenaVerificada;
+  mfa?: boolean;
+  versionEsperada?: number;
 }
 
 export interface SesionCuentaCreada {
@@ -63,6 +65,8 @@ export class SesionesCuentaService {
       identificadorHash: hashDeSesionCuenta(identificador),
       descripcion: describirAgente(datos.agente),
       verificacion: datos.verificacion,
+      mfa: datos.mfa,
+      versionEsperada: datos.versionEsperada,
     });
     if (resultado.resultado === 'maximo') {
       throw new MaximoSesionesAlcanzado();

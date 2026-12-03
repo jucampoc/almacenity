@@ -4,7 +4,8 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { RespuestaEntradaCentral, SolicitudEntradaCentral } from '@almacenity/tipos';
+import type { ResultadoEntradaCentral, SolicitudEntradaCentral } from '@almacenity/tipos';
+import { requiereMfa } from '@almacenity/tipos';
 import { MENSAJE_RECURSO_INEXISTENTE } from '../../comun/filtros/filtro-excepciones';
 import { leerCookie } from '../../plataforma/autenticacion/cookie-sesion';
 import {
@@ -24,6 +25,8 @@ import {
   nombreCookieSesionCuenta,
 } from '../sesiones/reglas-sesiones';
 import { SesionesCuentaService } from '../sesiones/sesiones-cuenta.service';
+import { SeguridadService } from '../seguridad.service';
+import { IngresosMfaService } from '../mfa/ingresos-mfa.service';
 import { EntradaCentralRepository } from './entrada-central.repository';
 
 export const MENSAJE_ENTRADA_INVALIDA =
@@ -39,8 +42,8 @@ export interface ContextoEntrada {
 }
 
 export interface EntradaRealizada {
-  respuesta: RespuestaEntradaCentral;
-  cookie: string;
+  respuesta: ResultadoEntradaCentral;
+  cookie: string | null;
 }
 
 export function normalizarCodigoEmpresa(codigo: string): string {
@@ -58,6 +61,8 @@ export class EntradaCentralService {
     private readonly limites: LimitesCuentasService,
     private readonly sesiones: SesionesCuentaService,
     private readonly repositorio: EntradaCentralRepository,
+    private readonly seguridad: SeguridadService,
+    private readonly ingresosMfa: IngresosMfaService,
   ) {}
 
   private exigirOrigenCentral(contexto: ContextoEntrada): boolean {
@@ -106,6 +111,28 @@ export class EntradaCentralService {
       throw entradaInvalida();
     }
     await this.limites.registrarExito(intento);
+    const contrasena = {
+      hashVerificado: cuenta.contrasenaHash,
+      hashNuevo: verificacion.requiereRehash
+        ? await hashearContrasenaCuenta(solicitud.contrasena)
+        : null,
+    };
+    const vigente = await this.seguridad.obtenerUsuarioVigente(cuenta.id, empresa.id);
+    if (!vigente) {
+      throw entradaInvalida();
+    }
+    if (requiereMfa(vigente.clase, vigente.permisos)) {
+      const ingreso = await this.ingresosMfa.crear({
+        empresaId: empresa.id,
+        usuarioId: cuenta.id,
+        metodo: 'central',
+        verificacion: contrasena,
+      });
+      if (!ingreso) {
+        throw entradaInvalida();
+      }
+      return { respuesta: { codigoEmpresa: codigoValido, mfa: ingreso }, cookie: null };
+    }
     await this.sesiones.cerrarPorIdentificador(
       empresa.id,
       leerCookie(contexto.cookies, nombreCookieSesionCuenta(codigoValido, seguro)),
@@ -114,12 +141,7 @@ export class EntradaCentralService {
       empresaId: empresa.id,
       usuarioId: cuenta.id,
       agente: contexto.agente,
-      verificacion: {
-        hashVerificado: cuenta.contrasenaHash,
-        hashNuevo: verificacion.requiereRehash
-          ? await hashearContrasenaCuenta(solicitud.contrasena)
-          : null,
-      },
+      verificacion: contrasena,
     });
     if (!creada) {
       throw entradaInvalida();

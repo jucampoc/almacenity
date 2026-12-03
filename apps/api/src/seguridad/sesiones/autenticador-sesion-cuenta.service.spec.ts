@@ -175,4 +175,47 @@ describe('AutenticadorSesionCuenta', function () {
     );
     expect(sesiones.validar).toHaveBeenCalledWith(2, IDENTIFICADOR);
   });
+
+  it.each([
+    ['dueno', []],
+    ['desarrollador', []],
+    ['empleado', ['empleados.gestionar']],
+  ] as const)(
+    'una sesión de %s sin MFA verificado responde 401 y con MFA verificado entra',
+    async function (clase, permisos) {
+      const { autenticador, sesiones, seguridad } = preparar();
+      seguridad.obtenerUsuarioVigente.mockResolvedValue({
+        ...USUARIO,
+        clase,
+        permisos: [...permisos],
+      });
+      sesiones.validar.mockResolvedValue({
+        id: 4,
+        usuarioId: 7,
+        venceEn: VENCE,
+        mfaVerificado: false,
+      });
+      await expect(autenticador.autenticar(solicitud())).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      sesiones.validar.mockResolvedValue({
+        id: 4,
+        usuarioId: 7,
+        venceEn: VENCE,
+        mfaVerificado: true,
+      });
+      await expect(autenticador.autenticar(solicitud())).resolves.toBeDefined();
+    },
+  );
+
+  it('a un empleado sin ámbito administrativo no le exige MFA en la sesión', async function () {
+    const { autenticador, sesiones } = preparar();
+    sesiones.validar.mockResolvedValue({
+      id: 4,
+      usuarioId: 7,
+      venceEn: VENCE,
+      mfaVerificado: false,
+    });
+    await expect(autenticador.autenticar(solicitud())).resolves.toBeDefined();
+  });
 });

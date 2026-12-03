@@ -1,6 +1,7 @@
 import { JwtService } from '@nestjs/jwt';
 import { EMPRESA_INICIAL_ID } from '../comun/contexto/contexto-peticion';
 import type { SeguridadRepository } from './seguridad.repository';
+import type { IngresosMfaService } from './mfa/ingresos-mfa.service';
 import { SeguridadService, sesionDeLaCarga } from './seguridad.service';
 
 const SECRETO = 'secreto-de-prueba-de-sesion';
@@ -20,7 +21,11 @@ function usuarioVigente(id: number, empresaId: number) {
 describe('SeguridadService: sesión con empresa', function () {
   const jwt = new JwtService({ secret: SECRETO, signOptions: { expiresIn: '1h' } });
   const repositorio = { buscarUsuarioVigente: jest.fn() };
-  const servicio = new SeguridadService(repositorio as unknown as SeguridadRepository, jwt);
+  const servicio = new SeguridadService(
+    repositorio as unknown as SeguridadRepository,
+    jwt,
+    {} as IngresosMfaService,
+  );
 
   beforeEach(function () {
     repositorio.buscarUsuarioVigente.mockReset();
@@ -154,11 +159,76 @@ describe('SeguridadService: sesión con empresa', function () {
     expect(sesionDeLaCarga({ sub: 1, nombre: 'x', empresaId: 4 })).toEqual({
       sub: 1,
       empresaId: 4,
+      mfa: false,
+      vc: null,
+    });
+    expect(sesionDeLaCarga({ sub: 1, nombre: 'x', empresaId: 4, mfa: true, vc: 2 })).toEqual({
+      sub: 1,
+      empresaId: 4,
+      mfa: true,
+      vc: 2,
+    });
+    expect(sesionDeLaCarga({ sub: 1, empresaId: 4, mfa: 'true', vc: '2' })).toEqual({
+      sub: 1,
+      empresaId: 4,
+      mfa: false,
+      vc: null,
     });
     expect(sesionDeLaCarga({ sub: 1, nombre: 'x' })).toBeNull();
     expect(sesionDeLaCarga({ sub: 1, nombre: 'x', empresaId: '4' })).toBeNull();
     expect(sesionDeLaCarga({ nombre: 'x', empresaId: 4 })).toBeNull();
     expect(sesionDeLaCarga(null)).toBeNull();
     expect(sesionDeLaCarga('texto')).toBeNull();
+  });
+
+  describe('cuentas que exigen MFA (D108, D114, D152)', function () {
+    function administrativa(clase: string, permisos: string[] = []) {
+      return { ...usuarioVigente(7, 3), clase, permisos, versionCredencial: 5 };
+    }
+
+    it.each([
+      ['dueno', []],
+      ['desarrollador', []],
+      ['empleado', ['empleados.gestionar']],
+    ])(
+      'rechaza el JWT heredado de %s sin la prueba MFA, aunque la firma sea válida',
+      async function (clase, permisos) {
+        repositorio.buscarUsuarioVigente.mockResolvedValue(administrativa(clase, permisos));
+
+        await expect(
+          servicio.validarSesion(await firmar({ sub: 7, nombre: 'Usuario 7', empresaId: 3 })),
+        ).resolves.toBeNull();
+        await expect(
+          servicio.validarSesion(
+            await firmar({ sub: 7, nombre: 'Usuario 7', empresaId: 3, mfa: true }),
+          ),
+        ).resolves.toBeNull();
+        await expect(
+          servicio.validarSesion(
+            await firmar({ sub: 7, nombre: 'Usuario 7', empresaId: 3, mfa: true, vc: 4 }),
+          ),
+        ).resolves.toBeNull();
+      },
+    );
+
+    it('acepta el JWT con MFA cuya versión de credenciales sigue vigente', async function () {
+      repositorio.buscarUsuarioVigente.mockResolvedValue(administrativa('dueno'));
+
+      const sesion = await servicio.validarSesion(
+        await firmar({ sub: 7, nombre: 'Usuario 7', empresaId: 3, mfa: true, vc: 5 }),
+      );
+
+      expect(sesion).toMatchObject({ sub: 7, empresaId: 3, clase: 'dueno' });
+    });
+
+    it('a un empleado sin ámbito administrativo no le exige la prueba MFA', async function () {
+      repositorio.buscarUsuarioVigente.mockResolvedValue(
+        administrativa('empleado', ['pedidos.ver']),
+      );
+
+      await expect(
+        servicio.validarSesion(await firmar({ sub: 7, nombre: 'Usuario 7', empresaId: 3 })),
+      ).resolves.toMatchObject({ sub: 7 });
+    });
   });
 });
