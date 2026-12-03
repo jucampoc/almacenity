@@ -754,7 +754,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D103 | *Precisada por D123: ningún administrador sustituye el correo de acceso de otra persona.* *Precisada por D105 y D106: con el cambio de terminología, «dueño o administrador» designa al rol Administrador (antes «Dueño»); la delegación en el administrador de tienda la registra D106.* Datos que administra la empresa: el dueño o administrador puede ver y administrar los datos de cuentas y clientes de su empresa. No puede consultar credenciales ni acceder a datos de otras empresas. Reemplaza D68 y, en parte, D56 |
 | D104 | *Precisada por D107: denegación por defecto en cada operación de la API.* Autorización por permisos: los roles y permisos autorizan las operaciones de la API y el acceso a los datos de clientes; no son solo controles de navegación de la interfaz. Los correos, los datos de contacto y las compras vinculados a personas son datos personales: los permisos limitan su acceso por empresa y por función |
 | D105 | *Entrega 1 (sección 8.1): nombre visible «Administrador de la empresa» en la interfaz y en los mensajes de la API; el nombre guardado sigue siendo «Dueño».* *Complementada por D113.* Administración de roles y permisos: la administración de roles y permisos queda reservada al administrador de la empresa (el rol antes llamado «Dueño», clase interna `dueno`). La API y la web ya la reservan a la clase `dueno` (D15, secciones 5.9 y 5.10); el nombre visible «Administrador» no está implementado. Precisa D15 |
-| D106 | *Entrega 1 (sección 8.1), sin verificar: rol predeterminado «Administrador de tienda» con `empleados.gestionar` y `clientes.gestionar`; edición y desactivación de cuentas de empleados comunes y alta y actualización de perfiles de clientes en el código; creación de cuentas y restablecimientos diferidos a la entrega 7; desactivación de perfiles bloqueada por falta de reglas.* *Precisada por D113, D120 y D127.* Administrador de tienda: el administrador puede delegar tareas mediante un rol explícito de administrador de tienda. Dentro de su empresa, este rol puede crear, editar y desactivar cuentas de trabajadores; iniciar el restablecimiento de sus contraseñas sin verlas ni elegirlas; y crear o actualizar perfiles de clientes. El administrador de la empresa asigna y revoca este rol. Los demás roles no reciben estos permisos por defecto. Reemplaza en parte D15 (administrar usuarios ya no queda reservado solo al administrador en lo que se refiere a las cuentas de trabajadores) y amplía D100, D101 y D103 |
+| D106 | *Entrega 1 (sección 8.1), sin verificar: rol predeterminado «Administrador de tienda» con `empleados.gestionar`, `clientes.registrar` y `clientes.gestionar`; edición y desactivación de cuentas de empleados comunes y alta y actualización de perfiles de clientes en el código; creación de cuentas y restablecimientos diferidos a la entrega 7; desactivación de perfiles bloqueada por falta de reglas.* *Precisada por D113, D120 y D127.* Administrador de tienda: el administrador puede delegar tareas mediante un rol explícito de administrador de tienda. Dentro de su empresa, este rol puede crear, editar y desactivar cuentas de trabajadores; iniciar el restablecimiento de sus contraseñas sin verlas ni elegirlas; y crear o actualizar perfiles de clientes. El administrador de la empresa asigna y revoca este rol. Los demás roles no reciben estos permisos por defecto. Reemplaza en parte D15 (administrar usuarios ya no queda reservado solo al administrador en lo que se refiere a las cuentas de trabajadores) y amplía D100, D101 y D103 |
 | D107 | *Entrega 1 (sección 8.1): `PermisosGuard` deniega toda ruta autenticada sin una marca de permiso o `@SoloSesion`.* *Precisada por D153: el código de empresa no concede acceso.* Autorización en la API: toda autorización se aplica en la API, en cada operación, con denegación por defecto. La interfaz no es el control de seguridad. La API ya autoriza por permisos (`@Permiso` y `PermisosGuard`), pero la documentación no demuestra que todas las operaciones denieguen por defecto. Precisa D104 |
 | D108 | *Precisada por D152: el MFA también se exige a la clase `desarrollador`, que no es administradora de empresa.* *Precisada por D114 y D148: solo el Administrador de la empresa y el Administrador de tienda son cuentas administrativas de empresa.* MFA de cuentas administrativas: las cuentas administrativas deben usar autenticación multifactor. D109 incluye en ellas al administrador y al administrador de tienda |
 | D109 | Google: Google es un método de inicio de sesión opcional, además del correo y la contraseña. La identidad de Google se vincula a una cuenta de empresa después de que la persona autentique esa cuenta; no se vinculan cuentas automáticamente solo porque coincida el correo. La vinculación usa el identificador estable `sub` de OpenID Connect. El administrador y el administrador de tienda deben usar MFA también al ingresar con Google. Resuelve la suspensión de D46 y D62 |
@@ -1021,15 +1021,26 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 
 ### 8.1 Estado de la entrega 1 (autorización y roles)
 
-**Estado: implementada en parte en el código, sin verificar.** No se agregaron ni se ejecutaron pruebas, linters, compilación ni Prettier, y no se hizo una revisión visual de las pantallas. Ninguna base de datos fue modificada: la migración de esta entrega está creada y **no se ha aplicado** en ninguna base, incluida la de desarrollo. La entrega no está completa: tiene partes diferidas a la entrega 7 y puntos bloqueados (ver abajo).
+**Estado: implementada en parte en el código, sin verificar.** No se agregaron ni se ejecutaron pruebas, linters, compilación ni Prettier, y no se hizo una revisión visual de las pantallas. Ninguna base de datos fue modificada: las dos migraciones de esta entrega están creadas y **no se han aplicado** en ninguna base, incluida la de desarrollo. La entrega no está completa: tiene partes diferidas a la entrega 7 y puntos bloqueados (ver abajo).
 
-**Migración creada, sin aplicar:** `apps/api/prisma/migrations/20270107120000_roles_administrador_tienda`. Antes de usar esta entrega hay que aplicarla con `npm run db:deploy` en cada base. Hace lo siguiente:
+**Migraciones creadas, sin aplicar.** Antes de usar esta entrega hay que aplicarlas con `npm run db:deploy` en cada base, en este orden.
+
+`apps/api/prisma/migrations/20270107120000_roles_administrador_tienda` (tal como quedó en el commit `983f666`; no se modifica):
 
 - amplía `roles_rol_origen_check` con `empleado` y `administrador_tienda`;
 - actualiza `roles_permisos_predeterminados()` y `roles_crear_predeterminados()` (conservan `SET search_path`) para que las empresas nuevas nazcan con siete roles;
-- crea en cada empresa existente los roles «Empleado» y «Administrador de tienda», con sus permisos y su historial (`por_plataforma`);
-- agrega `empleados.gestionar` y `clientes.gestionar` al rol protegido de la clase `dueno` (D12), con historial;
+- crea en cada empresa existente los roles «Empleado» (sin permisos) y «Administrador de tienda» (`empleados.gestionar` y `clientes.registrar`), con sus permisos y su historial (`por_plataforma`);
+- agrega `empleados.gestionar` al rol protegido de la clase `dueno` (D12), con historial;
 - se detiene sin cambiar nada si alguna empresa ya tiene un rol llamado «Empleado» o «Administrador de tienda», sin distinguir mayúsculas.
+
+`apps/api/prisma/migrations/20270108120000_permiso_clientes_gestionar`:
+
+- actualiza `roles_permisos_predeterminados()` con `clientes.gestionar` en el rol Administrador de la empresa y en «Administrador de tienda», que conserva `clientes.registrar`;
+- en las empresas existentes agrega a esos dos roles los permisos que les falten (`clientes.gestionar` y, en «Administrador de tienda», también `clientes.registrar`), con historial `permiso_agregado`;
+- no duplica permisos, roles ni historial, y no vuelve a agregar un permiso que conste como quitado (`permiso_quitado`) en el historial de ese rol;
+- deja el mismo estado final después de la versión comprometida de la migración anterior o después de la versión editada que estuvo en el commit `1e73ab4`, que daba `clientes.gestionar` en lugar de `clientes.registrar` al Administrador de tienda.
+
+La sustitución de `clientes.registrar` por `clientes.gestionar` en el Administrador de tienda no está aprobada en ninguna decisión, así que no se retira `clientes.registrar`.
 
 No cambia `roles.nombre` del rol «Dueño», la plantilla de ese nombre ni ningún otro dato existente (D118).
 
@@ -1039,7 +1050,7 @@ No cambia `roles.nombre` del rol «Dueño», la plantilla de ese nombre ni ning�
   - `empleados.gestionar` («Gestionar cuentas de empleados»);
   - `clientes.gestionar` («Crear y actualizar perfiles de clientes»).
 
-  Por defecto los tienen el rol Administrador de la empresa (D12) y «Administrador de tienda»; ningún otro rol predeterminado (D106).
+  Por defecto los tienen el rol Administrador de la empresa (D12) y «Administrador de tienda»; ningún otro rol predeterminado (D106). «Administrador de tienda» conserva también `clientes.registrar`.
 - **Rol «Empleado»** (`empleado`, clase `empleado`) sin permisos (D119, D128). Da acceso al perfil propio, cuyas rutas solo exigen sesión, y a lo que el Administrador de la empresa le asigne. Si un usuario no tiene ninguna sección, la página de inicio se lo indica.
 - **Rol «Administrador de tienda»** (`administrador_tienda`, clase `empleado`, no protegido). El Administrador de la empresa lo asigna, lo revoca y edita sus permisos como cualquier rol de empleado.
 - **Cuentas de empleados comunes:** `GET /api/seguridad/empleados`, `GET …/:id` y `PATCH …/:id` (`apps/api/src/seguridad/empleados/`).

@@ -273,7 +273,7 @@ export const PERMISOS_ROL_PREDETERMINADO: Record<RolPredeterminado, readonly Per
   ],
   cliente: ['mis_pedidos.crear', 'mis_pedidos.ver', 'mis_pedidos.gestionar'],
   empleado: [],
-  administrador_tienda: ['empleados.gestionar', 'clientes.gestionar'],
+  administrador_tienda: ['empleados.gestionar', 'clientes.registrar', 'clientes.gestionar'],
 };
 
 export const CLASE_ROL_PREDETERMINADO: Record<RolPredeterminado, ClaseRolEmpresa> = {

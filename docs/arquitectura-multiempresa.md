@@ -888,7 +888,7 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
 
 ### 5.12 Autenticación centralizada (aprobada, sin implementar)
 
-**D97 a D153 (aprobadas, sección 14)** son el diseño vigente, sin implementar salvo D105 y la entrega 1 de autorización y roles (`autenticacion-centralizada.md`, sección 8.1: implementada en parte en el código, sin verificar, con la migración `20270107120000_roles_administrador_tienda` creada y sin aplicar en ninguna base):
+**D97 a D153 (aprobadas, sección 14)** son el diseño vigente, sin implementar salvo D105 y la entrega 1 de autorización y roles (`autenticacion-centralizada.md`, sección 8.1: implementada en parte en el código, sin verificar, con las migraciones `20270107120000_roles_administrador_tienda` y `20270108120000_permiso_clientes_gestionar` creadas y sin aplicar en ninguna base):
 
 - el correo electrónico verificado es el identificador de inicio de sesión y la contraseña la establece el usuario; las cuentas y credenciales son propias de cada empresa, y el correo es único dentro de cada empresa y puede repetirse en empresas distintas (D97);
 - todo el acceso usa la página central, con código de empresa, correo y contraseña; el código identifica el contexto de la cuenta pero no concede acceso por sí solo, y el subdominio no autentica al personal (D98);

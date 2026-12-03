@@ -1,7 +1,6 @@
 -- Entrega 1 de docs/autenticacion-centralizada.md, sección 8: roles predeterminados «Empleado» (D119, D128) y
--- «Administrador de tienda» (D106, D113, D120, D127) y permisos empleados.gestionar y clientes.gestionar, que
--- también recibe el rol Administrador de la empresa (D12). Las claves técnicas y el nombre guardado del rol
--- «Dueño» no cambian (D118).
+-- «Administrador de tienda» (D106, D113, D120, D127) y permiso empleados.gestionar, que también recibe el rol
+-- Administrador de la empresa (D12). Las claves técnicas y el nombre guardado del rol «Dueño» no cambian (D118).
 
 -- Si una empresa ya tiene un rol con el nombre de uno de los roles nuevos, la migración se detiene sin cambiar nada.
 DO $$
@@ -41,7 +40,6 @@ LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp AS $$
     ('dueno', 'ubicaciones.administrar'),
     ('dueno', 'movimientos.historial'),
     ('dueno', 'alertas.ver'),
-    ('dueno', 'clientes.gestionar'),
     ('dueno', 'pedidos.ver_todos'),
     ('dueno', 'pedidos.gestionar_todos'),
     ('dueno', 'facturas.emitir'),
@@ -89,7 +87,7 @@ LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp AS $$
     ('cliente', 'mis_pedidos.ver'),
     ('cliente', 'mis_pedidos.gestionar'),
     ('administrador_tienda', 'empleados.gestionar'),
-    ('administrador_tienda', 'clientes.gestionar')
+    ('administrador_tienda', 'clientes.registrar')
 
 $$;
 
@@ -155,15 +153,14 @@ FROM "rol_permisos" rp
 JOIN "roles" r ON r."id" = rp."rol_id" AND r."empresa_id" = rp."empresa_id"
 WHERE r."predeterminado" AND r."rol_origen" IN ('empleado', 'administrador_tienda');
 
--- D12: el rol Administrador de la empresa (protegido, clase dueno) recibe los permisos nuevos
+-- D12: el rol Administrador de la empresa (protegido, clase dueno) recibe el permiso nuevo
 WITH "agregados" AS (
   INSERT INTO "rol_permisos" ("empresa_id", "rol_id", "permiso", "actualizado_en")
-  SELECT r."empresa_id", r."id", n."permiso", now()
+  SELECT r."empresa_id", r."id", 'empleados.gestionar', now()
   FROM "roles" r
-  CROSS JOIN (VALUES ('empleados.gestionar'), ('clientes.gestionar')) AS n("permiso")
   WHERE r."clase" = 'dueno' AND r."protegido"
     AND NOT EXISTS (
-      SELECT 1 FROM "rol_permisos" rp WHERE rp."rol_id" = r."id" AND rp."permiso" = n."permiso"
+      SELECT 1 FROM "rol_permisos" rp WHERE rp."rol_id" = r."id" AND rp."permiso" = 'empleados.gestionar'
     )
   RETURNING "empresa_id", "rol_id", "permiso"
 )
