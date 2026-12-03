@@ -1,15 +1,42 @@
 # Autenticación centralizada
 
-Estado: **diseño aprobado, sin implementar.** Nada de este documento existe todavía en el código, el esquema ni la configuración. Las decisiones aprobadas son D43 a D96 (sección 7.1; su texto de referencia también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md)).
+Estado: **diseño aprobado, sin implementar.** Nada de este documento existe todavía en el código, el esquema ni la configuración, salvo la herramienta de revisión de 28a (sección 6.1). El diseño vigente es el de **D97 a D104** (sección «Diseño vigente»): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador y una entrada central con código de empresa. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice. Las secciones 1 a 6 describen ese diseño anterior y se conservan como historial; la sección 7.5 indica qué decisiones de D43 a D96 siguen vigentes, cuáles quedaron reemplazadas, del todo o en parte, y cuáles están en suspenso. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md).
 
 Cómo leer este documento:
 
-- **Aprobado:** solo D43 a D96 y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D104, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D104)
+
+Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza las decisiones de D43 a D96 que lo contradicen, sobre todo las del teléfono obligatorio y global, la identidad global, las cuentas de empleados, las invitaciones, la recuperación y lo que el dueño ve de las credenciales (sección 7.5).
+
+**Decisiones.**
+
+- **Identificador (D97).** El correo electrónico verificado es el identificador de inicio de sesión. La contraseña la establece el usuario.
+- **Cuentas por empresa (D97).** Las cuentas y las credenciales son propias de cada empresa. El correo es único dentro de cada empresa y puede repetirse en empresas distintas.
+- **Acceso central (D98).** Todo el acceso usa la página central, con código de empresa, correo y contraseña. El código identifica el contexto de la cuenta, pero no concede acceso por sí solo. El subdominio no se usa para autenticar al personal.
+- **Sin nombre de usuario (D99).** No hace falta un nombre de usuario separado para iniciar sesión. Si se conserva como alias visible, no sustituye al correo.
+- **Alta (D100).** El dueño o administrador puede crear cuentas de trabajadores y perfiles de cliente dentro de su empresa. La persona recibe un enlace de activación y establece su contraseña; el administrador nunca la ve ni la elige.
+- **Restablecimiento (D101).** El dueño o administrador puede iniciar un restablecimiento de contraseña para una cuenta de su empresa. Se envía al correo verificado un enlace de un solo uso y con vencimiento, y la persona elige la nueva contraseña. El administrador nunca ve la contraseña, el hash, el enlace ni el código.
+- **Clientes desde el catálogo (D102).** Los clientes pueden crear su cuenta desde el catálogo durante la compra. La cuenta y el perfil de cliente quedan asociados a la empresa de esa tienda.
+- **Datos que administra la empresa (D103).** El dueño o administrador puede ver y administrar los datos de cuentas y clientes de su empresa. No puede consultar credenciales ni acceder a datos de otras empresas.
+- **Autorización (D104).** Los roles y permisos autorizan las operaciones de la API y el acceso a los datos de clientes; no son solo controles de navegación de la interfaz.
+
+**Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
+
+**Siguen vigentes de D43 a D96** (sección 7.5): la entrada común en `app.almacenity.com` y los dominios (D43, D54, D77); los subdominios solo para páginas públicas (D50); los operadores de plataforma separados (D51); la sesión en el servidor con cookie `HttpOnly`, `Secure` y `SameSite=Lax`, sus duraciones, el máximo de cinco sesiones y la revocación (D55, D69, D81, D82); los límites en PostgreSQL (D57, D80); la compra con traspaso al dominio central y código de resultado (D58, D73); la cuenta que es a la vez empleado y cliente de la misma empresa (D71); Argon2id con rehash de bcrypt (D76); las promociones (D79); los criterios de proveedores (D84); y las reglas de la herramienta de 28a (D88 a D94). También siguen vigentes, en parte, D49, D56, D60, D61, D64, D70, D72, D75, D83 y D85.
+
+**Hecho comprobado** (sección 1): hoy cada cuenta ya pertenece a una empresa y teléfono y correo son únicos por empresa, pero el inicio de sesión usa teléfono y contraseña en el subdominio, el correo es opcional y no se verifica, y el dueño crea usuarios con contraseña y la restablece. La API ya autoriza cada ruta por permisos (`@Permiso` y `PermisosGuard`); D104 lo fija como requisito del diseño nuevo, también para el acceso a los datos de clientes.
+
+**Pendientes** (sección 7.2): el teléfono como dato de contacto opcional; Google como método adicional; qué es el «administrador» frente a D15; el código de empresa; la migración de las cuentas actuales; las vigencias de los enlaces; la pérdida del acceso al correo; el cambio de correo; las cuentas de varias empresas en un navegador; y la vinculación de registros de contacto. Los pasos 28a a 28g (sección 6) describen la migración a la identidad global y deben replanificarse.
+
 ## 1. Qué cambia
+
+> **Diseño histórico reemplazado en parte por D97 a D104.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
 
 Hoy (D1, opción 1, implementada con las fases 6b, 13 y 15f):
 
@@ -81,9 +108,11 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D96 es recomendación.
+Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D104 (sección 7.5).
 
 ### 3.1 Dominios y entrada
+
+> *Siguen vigentes los dominios. Los métodos de inicio de sesión quedan reemplazados por D97 y D98: código de empresa, correo verificado y contraseña; Google, en suspenso.*
 
 Aprobado (D43, D50, D54, D77):
 
@@ -102,6 +131,8 @@ Las credenciales incorrectas responden siempre el mismo error genérico, sin rev
 
 ### 3.2 Acceso limitado, membresías disponibles y selección
 
+> *Diseño histórico reemplazado por D97 y D98: no hay membresías de una cuenta global ni selección de empresa.*
+
 Antes del acceso completo, la cuenta solo puede hacer tareas acotadas (aprobado):
 
 - una cuenta heredada cuyo teléfono no está verificado solo puede completar la verificación en su primer inicio de sesión (D65);
@@ -118,6 +149,8 @@ Aprobado (D74): la empresa activa es por navegador. Al cambiarla, las demás pes
 Recomendación: hasta elegir, la persona tiene solo una **sesión de identidad**, que permite listar membresías, elegir una, aceptar invitaciones y gestionar sus credenciales. No pasa por `PermisosGuard` ni fija contexto de empresa.
 
 ### 3.3 Sesión del panel
+
+> *Sigue vigente, salvo que la sesión queda ligada a la cuenta de la empresa en lugar de a una membresía (D49, D97).*
 
 Aprobado (D49, D55, D69, D81, D82):
 
@@ -144,6 +177,8 @@ Recomendación:
 
 ### 3.4 Google
 
+> *En suspenso: si Google sigue como método adicional está pendiente; mientras no se decida, no sustituye el correo verificado ni la contraseña (D97).*
+
 Aprobado (D46, D62, D63, D78):
 
 - Google se vincula explícitamente a una cuenta existente, nunca por coincidir una dirección no verificada.
@@ -162,6 +197,8 @@ Recomendación:
 
 ### 3.5 Onboarding de cuentas nuevas
 
+> *Diseño histórico reemplazado por D97 (D78). Qué se acepta al activar una cuenta o al registrarse desde el catálogo está pendiente.*
+
 Aprobado (D63, D78), tal como se confirmó para las cuentas nuevas con Google:
 
 - verificar el teléfono, obligatorio y único;
@@ -174,6 +211,8 @@ Aprobado (D63, D78), tal como se confirmó para las cuentas nuevas con Google:
 Si los mismos requisitos (términos, tratamiento de datos y confirmación del nombre) se aplican a las cuentas nuevas creadas con teléfono y a las cuentas heredadas está pendiente (sección 7.2). El texto legal final también está pendiente.
 
 ### 3.6 Empleados
+
+> *Diseño histórico reemplazado por D100, D101 y D103.*
 
 Aprobado (D56, D59, D67, D68):
 
@@ -189,6 +228,8 @@ Primer dueño de una empresa nueva (D17, 15e): aceptar la invitación crea la me
 Recomendación: la respuesta al dueño al invitar es la misma exista o no la cuenta; el enmascaramiento deja visibles solo unos pocos caracteres.
 
 ### 3.7 Clientes y compra desde una tienda
+
+> *Sigue vigente, salvo la cuenta global y el teléfono de acceso (D97, D102) y la vinculación por teléfono verificado (D72).*
 
 Aprobado (D58, D64, D70 a D73, D79):
 
@@ -214,6 +255,8 @@ Recomendación:
 - La exportación a WhatsApp sin cuenta no cambia.
 
 ### 3.8 Recuperación del acceso
+
+> *Reemplazada por D97 y D101, salvo la recuperación por correo verificado sin revelar si la cuenta existe (D75).*
 
 Aprobado (D65, D67, D75):
 
@@ -252,6 +295,8 @@ Sin cambios (D51): siguen en el origen reservado de D26, con sus propias credenc
 La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo separa el hecho comprobado, lo aprobado, la recomendación y lo que queda pendiente.
 
 ### 4.1 Credenciales globales frente a los dueños de empresa
+
+> *Lo aprobado aquí queda reemplazado por D100, D101 y D103. El hecho comprobado sigue siendo válido: hoy el dueño fija y restablece contraseñas, lo que D100 y D101 prohíben.*
 
 **Hecho comprobado** (`apps/api/src/seguridad/seguridad.service.ts`):
 
@@ -325,6 +370,8 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ### 4.5 Duplicados heredados
 
+> *Diseño histórico reemplazado por D97: los teléfonos y correos repetidos entre empresas ya no son conflictos (D66, D87, D95 y D96). Si se conserva la revisión de 28a y con qué objeto está pendiente.*
+
 **Hecho comprobado:**
 
 - Desde la fase 6b, teléfono y correo son únicos solo por empresa (migración `20261211120000_credenciales_por_empresa`).
@@ -378,6 +425,8 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ### 4.6 Datos de la cuenta frente al perfil y al contacto del cliente
 
+> *Reemplazada en parte por D97 y D103: no hay nombre global ni teléfono de acceso.*
+
 **Hecho comprobado:**
 
 - `actualizarPerfil` cambia teléfono y correo del usuario y copia el teléfono a `clientes` solo en la empresa actual (`actualizarTelefonoCliente`).
@@ -397,6 +446,8 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 **Pendiente** (sección 7.2): si la empresa ve el teléfono de acceso del cliente para la entrega cuando el perfil no tiene teléfono de contacto.
 
 ### 4.7 Verificación de teléfono y correo
+
+> *La verificación del teléfono queda reemplazada por D97; la del correo sigue vigente (D60).*
 
 **Hecho comprobado:** las cuentas de empresa no tienen verificación de teléfono ni de correo, ni canal de envío. Solo los operadores verifican su correo, con un buzón local en desarrollo y sin canal de producción (D31). La invitación del primer dueño tampoco tiene canal de producción (15e).
 
@@ -438,6 +489,8 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ## 5. Lo que deja de valer al implementarlo
 
+> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D104 se define al replanificar la fase 28.*
+
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
 - La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
 - El JWT en `localStorage` y la separación de `localStorage`, service worker y PWA del panel por subdominio (D2); el panel y su PWA viven en `app.almacenity.com`.
@@ -453,6 +506,8 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 Las fases que siguen vigentes: RLS, llaves compuestas, numeración, archivos, roles por empresa, suspensión y plataforma.
 
 ## 6. Migración
+
+> *Diseño histórico reemplazado en parte: los pasos 28a a 28g migran a la identidad global y deben replanificarse para D97 a D104. Las secciones 6.1 y 6.2 siguen vigentes (D88 a D94), pero el objeto de 28a está pendiente.*
 
 Aprobado: los teléfonos heredados se normalizan a E.164; los duplicados se revisan sobre una copia y se resuelven a mano; la migración de identidades se detiene ante cualquier conflicto; no hay fusión automática (D53, D66). Las cuentas heredadas verifican el teléfono en su primer inicio de sesión (D65) y sus hashes bcrypt se actualizan al iniciar sesión (D76). El orden de pasos es recomendación. Mismo método que las fases anteriores: expandir, cambiar el código, contraer, con pruebas en verde en cada paso y sin cambiar los registros históricos.
 
@@ -552,84 +607,92 @@ Documentado; no se ha creado ninguna copia. No se ejecuta mientras falten la aut
 
 ### 7.1 Aprobadas
 
-D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempresa.md`. Las siguientes fueron confirmadas por el dueño del producto. D65 a D96 convierten en decisiones algunas recomendaciones anteriores de este documento y resuelven pendientes que estaban abiertos; la sección 7.4 indica qué resolvió cada una.
+D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempresa.md`. Las siguientes fueron confirmadas por el dueño del producto. Cada fila reemplazada o en suspenso lo indica al principio; el resumen está en la sección 7.5. D65 a D96 convierten en decisiones algunas recomendaciones anteriores de este documento y resuelven pendientes que estaban abiertos; la sección 7.4 indica qué resolvió cada una.
 
 | ID | Decisión |
 |---|---|
-| D52 | Teléfonos en formato E.164, con +57 sugerido por defecto y soporte para otros países |
-| D53 | No se fusionan identidades duplicadas automáticamente; se revisa cada caso y la migración se detiene si queda alguno sin resolver |
+| D52 | *Diseño histórico reemplazado por D97: el teléfono deja de ser identificador; si se conserva como contacto, su formato está pendiente.* Teléfonos en formato E.164, con +57 sugerido por defecto y soporte para otros países |
+| D53 | *Diseño histórico reemplazado por D97: sin identidad global no hay identidades que unificar.* No se fusionan identidades duplicadas automáticamente; se revisa cada caso y la migración se detiene si queda alguno sin resolver |
 | D54 | La página central está en `app.almacenity.com` |
 | D55 | Sesiones revocables en el servidor, transportadas en cookie `HttpOnly`, `Secure` y `SameSite`. Precisada por D69 |
-| D56 | El dueño administra membresías, roles y permisos de su empresa, pero no credenciales globales |
-| D57 | Límites de intentos por identificador normalizado, por cuenta y por IP, con almacenamiento compartido. Precisada por D80 |
+| D56 | *Reemplazada en parte por D100, D101 y D103: el dueño o administrador crea cuentas, inicia restablecimientos y administra los datos de cuentas y clientes de su empresa; sigue sin ver ni elegir credenciales.* El dueño administra membresías, roles y permisos de su empresa, pero no credenciales globales |
+| D57 | *Con D98, el identificador es el correo dentro de la empresa del código.* Límites de intentos por identificador normalizado, por cuenta y por IP, con almacenamiento compartido. Precisada por D80 |
 | D58 | La compra iniciada en el catálogo pasa al dominio central mediante un traspaso temporal de un solo uso, sin compartir tokens de sesión |
-| D59 | El alta en una empresa se hace mediante una invitación que la persona acepta. Alcance aclarado: membresías laborales; no decide el perfil de cliente (sección 3.6). Las membresías de cliente y el registro desde una tienda se decidieron después mediante D64 y D70 a D72 |
-| D60 | El teléfono se verifica antes de usarse como identificador global; el correo se verifica antes de habilitar el inicio de sesión o la recuperación con él |
-| D61 | Nombre global de la cuenta; datos de contacto del cliente independientes por empresa; no se enlazan clientes solo por coincidencia de un teléfono no verificado |
-| D62 | Google se vincula explícitamente a una cuenta existente y no concede membresías empresariales por sí solo. Aclarada por D63 |
-| D63 | Se puede crear una cuenta nueva de Almacenity con Google, además de vincular Google a una cuenta existente. La cuenta nueva necesita un teléfono obligatorio, único global y verificado antes de usarlo como identificador, y debe completar el onboarding antes de acceder a cualquier membresía. Google por sí solo no concede membresías ni acceso a datos de una empresa. No aprueba cómo se crean las membresías de cliente. Precisada por D78 |
-| D64 | Se puede explorar una tienda sin iniciar sesión. Para comprar es obligatorio iniciar sesión o crear una cuenta y completar un perfil de cliente asociado a esa empresa. El perfil de cliente es independiente de las credenciales globales y de las membresías de empleado. Si la cuenta global ya existe, se reutiliza y se completa o crea su perfil de cliente para la empresa de la tienda. El perfil de cliente se crea durante el flujo de compra, antes de permitir confirmar el pedido. Crear el perfil o comprar no autoriza el envío de promociones |
-| D65 | Las cuentas heredadas verifican el teléfono en el primer inicio de sesión antes de obtener acceso completo; mientras tanto, solo pueden completar la verificación. Si ya no controlan el número, pasan por recuperación con comprobación de identidad. Precisada por D86 (equipo central, orden de los métodos y registro) |
-| D66 | Los teléfonos heredados se normalizan a E.164. Los duplicados se revisan sobre una copia de la base y se resuelven manualmente; la migración de identidades se detiene si queda algún conflicto. No se fusionan cuentas automáticamente. Precisada por D87 (prueba de control de cada cuenta) y por D88 a D90 (copia, validación previa y manejo de la copia) |
-| D67 | El empleado necesita un teléfono personal verificado para activar su cuenta. El dueño puede invitarlo, pero no establecer ni restablecer sus credenciales. Si pierde el número, recupera el acceso mediante comprobación de identidad. Precisada por D86 |
-| D68 | El dueño ve nombre, membresía, rol y estado; teléfono y correo se muestran enmascarados, y no puede modificarlos |
+| D59 | *Diseño histórico reemplazado por D100: el dueño o administrador crea la cuenta y la persona la activa con un enlace y establece su contraseña.* El alta en una empresa se hace mediante una invitación que la persona acepta. Alcance aclarado: membresías laborales; no decide el perfil de cliente (sección 3.6). Las membresías de cliente y el registro desde una tienda se decidieron después mediante D64 y D70 a D72 |
+| D60 | *Reemplazada en parte por D97: el teléfono ya no es identificador; sigue vigente que el correo se verifica antes de usarse para iniciar sesión o recuperar el acceso.* El teléfono se verifica antes de usarse como identificador global; el correo se verifica antes de habilitar el inicio de sesión o la recuperación con él |
+| D61 | *Reemplazada en parte por D97: no hay nombre global de cuenta; siguen vigentes el contacto del cliente por empresa y no enlazar clientes por un teléfono no verificado.* Nombre global de la cuenta; datos de contacto del cliente independientes por empresa; no se enlazan clientes solo por coincidencia de un teléfono no verificado |
+| D62 | *En suspenso: si Google sigue como método adicional está pendiente; mientras no se decida, no sustituye el correo verificado ni la contraseña (D97).* Google se vincula explícitamente a una cuenta existente y no concede membresías empresariales por sí solo. Aclarada por D63 |
+| D63 | *Reemplazada por D97 en lo que la contradice (cuentas nuevas con Google sin contraseña y con teléfono obligatorio). Si Google sigue como método adicional está pendiente; mientras no se decida, no sustituye el correo verificado ni la contraseña.* Se puede crear una cuenta nueva de Almacenity con Google, además de vincular Google a una cuenta existente. La cuenta nueva necesita un teléfono obligatorio, único global y verificado antes de usarlo como identificador, y debe completar el onboarding antes de acceder a cualquier membresía. Google por sí solo no concede membresías ni acceso a datos de una empresa. No aprueba cómo se crean las membresías de cliente. Precisada por D78 |
+| D64 | *Reemplazada en parte por D97 y D102: no hay cuenta global que reutilizar; la cuenta creada durante la compra y su perfil de cliente quedan asociados a la empresa de la tienda. El resto sigue vigente.* Se puede explorar una tienda sin iniciar sesión. Para comprar es obligatorio iniciar sesión o crear una cuenta y completar un perfil de cliente asociado a esa empresa. El perfil de cliente es independiente de las credenciales globales y de las membresías de empleado. Si la cuenta global ya existe, se reutiliza y se completa o crea su perfil de cliente para la empresa de la tienda. El perfil de cliente se crea durante el flujo de compra, antes de permitir confirmar el pedido. Crear el perfil o comprar no autoriza el envío de promociones |
+| D65 | *Diseño histórico reemplazado por D97: el teléfono deja de ser identificador. Cómo pasan las cuentas actuales a correo verificado y contraseña está pendiente.* Las cuentas heredadas verifican el teléfono en el primer inicio de sesión antes de obtener acceso completo; mientras tanto, solo pueden completar la verificación. Si ya no controlan el número, pasan por recuperación con comprobación de identidad. Precisada por D86 (equipo central, orden de los métodos y registro) |
+| D66 | *Diseño histórico reemplazado por D97: sin identidad global, los teléfonos y correos repetidos entre empresas no son conflictos. Si se conserva la revisión de 28a y con qué objeto está pendiente.* Los teléfonos heredados se normalizan a E.164. Los duplicados se revisan sobre una copia de la base y se resuelven manualmente; la migración de identidades se detiene si queda algún conflicto. No se fusionan cuentas automáticamente. Precisada por D87 (prueba de control de cada cuenta) y por D88 a D90 (copia, validación previa y manejo de la copia) |
+| D67 | *Diseño histórico reemplazado por D100 y D101: la cuenta del trabajador la crea el dueño o administrador y se activa con un enlace; el teléfono deja de ser requisito de activación; el dueño o administrador puede iniciar un restablecimiento sin ver la contraseña.* El empleado necesita un teléfono personal verificado para activar su cuenta. El dueño puede invitarlo, pero no establecer ni restablecer sus credenciales. Si pierde el número, recupera el acceso mediante comprobación de identidad. Precisada por D86 |
+| D68 | *Diseño histórico reemplazado por D103: el dueño o administrador ve y administra los datos de las cuentas y clientes de su empresa, sin consultar credenciales.* El dueño ve nombre, membresía, rol y estado; teléfono y correo se muestran enmascarados, y no puede modificarlos |
 | D69 | La sesión del panel es revocable y se guarda en el servidor; se transporta en una cookie `HttpOnly`, `Secure` y `SameSite=Lax`. Se revocan sesiones al cambiar credenciales, desactivar la cuenta o retirar una membresía. Precisa D55; el máximo de sesiones está en D82 |
-| D70 | El perfil de cliente exige nombre y dirección de entrega. El teléfono de acceso verificado es el de la cuenta; se permite otro teléfono de contacto opcional, propio del perfil de cliente |
+| D70 | *Reemplazada en parte por D97: no hay teléfono de acceso; siguen vigentes el nombre y la dirección de entrega obligatorios y el teléfono de contacto opcional del perfil.* El perfil de cliente exige nombre y dirección de entrega. El teléfono de acceso verificado es el de la cuenta; se permite otro teléfono de contacto opcional, propio del perfil de cliente |
 | D71 | Una cuenta puede ser empleado y cliente de la misma empresa, con el perfil de cliente separado de la membresía laboral |
-| D72 | Los empleados pueden crear registros de contacto de clientes desde el panel; eso no crea cuenta ni acceso. Vincular un registro existente requiere confirmación del cliente y verificación del teléfono |
+| D72 | *Reemplazada en parte por D97: la vinculación mediante verificación del teléfono queda sin efecto y su reemplazo está pendiente; sigue vigente que el registro de contacto no crea cuenta ni acceso.* Los empleados pueden crear registros de contacto de clientes desde el panel; eso no crea cuenta ni acceso. Vincular un registro existente requiere confirmación del cliente y verificación del teléfono |
 | D73 | El pedido se crea en el dominio central. Después se vuelve a la tienda de origen con un código de resultado de un solo uso. No se comparte la sesión con el subdominio ni se cambia automáticamente la empresa activa |
-| D74 | La empresa activa es por navegador; al cambiarla, las demás pestañas se actualizan |
-| D75 | La contraseña se recupera por teléfono verificado y, si existe, por correo verificado. Las respuestas no revelan si una cuenta existe |
+| D74 | *Diseño histórico reemplazado por D97 y D98: sin membresías en varias empresas no hay empresa activa que cambiar; el uso de cuentas de varias empresas en un mismo navegador está pendiente.* La empresa activa es por navegador; al cambiarla, las demás pestañas se actualizan |
+| D75 | *Reemplazada en parte por D97: la recuperación por teléfono queda sin efecto; sigue vigente la recuperación por correo verificado sin revelar si la cuenta existe.* La contraseña se recupera por teléfono verificado y, si existe, por correo verificado. Las respuestas no revelan si una cuenta existe |
 | D76 | Las contraseñas nuevas usan Argon2id. Los hashes bcrypt existentes se actualizan a Argon2id después de un inicio de sesión exitoso, sin restablecimiento masivo |
 | D77 | `almacenity.com` queda para información general, `app.almacenity.com` para el acceso central y los subdominios de empresa para páginas públicas. Se reservan nombres como `app`, `api` y `admin` |
-| D78 | Cuentas nuevas con Google: no se exige contraseña; el nombre se presenta para confirmación; el correo cuenta como verificado solo si Google informa `email_verified`; el teléfono sigue siendo obligatorio, único y verificado antes del acceso completo. Aceptar términos y tratamiento de datos es requisito del onboarding; la autorización de promociones es separada y opcional. Antes de completar el onboarding, el acceso se limita a esas tareas. Si el teléfono ya pertenece a otra cuenta, la respuesta es genérica y sugiere iniciar sesión o recuperar el acceso. Precisa D63 |
+| D78 | *Diseño histórico reemplazado por D97: no se crean cuentas sin contraseña ni con teléfono obligatorio. Si Google sigue como método adicional y qué se acepta al activar o registrar una cuenta están pendientes.* Cuentas nuevas con Google: no se exige contraseña; el nombre se presenta para confirmación; el correo cuenta como verificado solo si Google informa `email_verified`; el teléfono sigue siendo obligatorio, único y verificado antes del acceso completo. Aceptar términos y tratamiento de datos es requisito del onboarding; la autorización de promociones es separada y opcional. Antes de completar el onboarding, el acceso se limita a esas tareas. Si el teléfono ya pertenece a otra cuenta, la respuesta es genérica y sugiere iniciar sesión o recuperar el acceso. Precisa D63 |
 | D79 | La autorización para promociones es opcional y se registra por empresa y canal, con fecha y texto o versión aceptada, y se puede retirar. Crear el perfil o comprar no la activa |
 | D80 | Los límites usan contadores compartidos y atómicos en PostgreSQL, por IP e identificador normalizado. Umbral inicial: cinco fallos por cuenta en 15 minutos, con demoras progresivas y sin bloqueo indefinido por intentos ajenos. Precisa D57 |
 | D81 | Duración inicial de la sesión: máximo 12 horas y 60 minutos de inactividad. Se revoca ante cambios de credenciales o de membresía |
 | D82 | Máximo de cinco sesiones simultáneas por cuenta |
-| D83 | Vigencia inicial: 10 minutos para los códigos de verificación, 5 minutos para el traspaso del carrito y 72 horas para las invitaciones. Todos son de un solo uso. Precisada por D85: las 72 horas son para las invitaciones de empleados distintas de la del primer dueño |
+| D83 | *Reemplazada en parte por D100 y D101: las 72 horas eran para invitaciones; la vigencia de los enlaces de activación y de restablecimiento está pendiente. Siguen vigentes los 10 minutos de los códigos de verificación y los 5 minutos del traspaso.* Vigencia inicial: 10 minutos para los códigos de verificación, 5 minutos para el traspaso del carrito y 72 horas para las invitaciones. Todos son de un solo uso. Precisada por D85: las 72 horas son para las invitaciones de empleados distintas de la del primer dueño |
 | D84 | Los proveedores de SMS y correo deben cubrir los países donde opere Almacenity y conectarse mediante interfaces intercambiables. No se elige ninguna marca ni proveedor sin aprobación |
-| D85 | La invitación del primer dueño de una empresa nueva (D17) vence en 24 horas. Las demás invitaciones de empleados (D83) vencen en 72 horas. El primer dueño es una excepción explícita a las 72 horas de D83 |
-| D86 | La recuperación sin el teléfono anterior la atiende un equipo central designado de soporte o seguridad, nunca el dueño de la empresa. Primero se intentan otros factores ya verificados o una sesión activa con reautenticación; si no hay ninguno, se hace una revisión manual central. No se pide documento de identidad como recurso rutinario; si excepcionalmente hace falta evidencia adicional, se limitan su recopilación, su acceso y su retención. Se registra quién revisó el caso, el método, el resultado y la fecha, sin conservar más evidencia de la necesaria |
-| D87 | Para resolver una coincidencia heredada se requiere prueba de control de cada cuenta afectada; compartir o controlar un teléfono repetido no basta para demostrar que las cuentas pertenecen a la misma persona. No se fusionan cuentas automáticamente. Si no se puede probar la titularidad, el conflicto queda pendiente y bloquea la migración de esas cuentas, que conservan sus membresías e historial. Precisada por D95 (quién revisa) y D96 (revinculación) |
-| D88 | La auditoría de identidades se ejecuta sobre una copia temporal y aislada que contiene solo los campos necesarios, con credenciales separadas, de solo lectura y con `BYPASSRLS`; ni la API ni otros procesos se conectan a esa copia. La copia se elimina al terminar la revisión, según una política de retención pendiente de concretar. Precisada por D91 a D93 |
+| D85 | *Reemplazada en parte por D100: las invitaciones de empleados pasan a enlaces de activación con vigencia pendiente. Las 24 horas de la invitación del primer dueño (D17) siguen vigentes mientras no se decida si esa invitación también cambia.* La invitación del primer dueño de una empresa nueva (D17) vence en 24 horas. Las demás invitaciones de empleados (D83) vencen en 72 horas. El primer dueño es una excepción explícita a las 72 horas de D83 |
+| D86 | *Diseño histórico reemplazado por D97 y D101: la recuperación ya no depende del teléfono; qué pasa si la persona pierde el acceso a su correo está pendiente.* La recuperación sin el teléfono anterior la atiende un equipo central designado de soporte o seguridad, nunca el dueño de la empresa. Primero se intentan otros factores ya verificados o una sesión activa con reautenticación; si no hay ninguno, se hace una revisión manual central. No se pide documento de identidad como recurso rutinario; si excepcionalmente hace falta evidencia adicional, se limitan su recopilación, su acceso y su retención. Se registra quién revisó el caso, el método, el resultado y la fecha, sin conservar más evidencia de la necesaria |
+| D87 | *Diseño histórico reemplazado por D97: sin identidad global no hay conflictos heredados entre empresas que resolver.* Para resolver una coincidencia heredada se requiere prueba de control de cada cuenta afectada; compartir o controlar un teléfono repetido no basta para demostrar que las cuentas pertenecen a la misma persona. No se fusionan cuentas automáticamente. Si no se puede probar la titularidad, el conflicto queda pendiente y bloquea la migración de esas cuentas, que conservan sus membresías e historial. Precisada por D95 (quién revisa) y D96 (revinculación) |
+| D88 | *Sigue vigente, con D89 a D94, para cualquier ejecución de la herramienta de 28a; si 28a se conserva y con qué objeto está pendiente, porque D66 quedó reemplazada.* La auditoría de identidades se ejecuta sobre una copia temporal y aislada que contiene solo los campos necesarios, con credenciales separadas, de solo lectura y con `BYPASSRLS`; ni la API ni otros procesos se conectan a esa copia. La copia se elimina al terminar la revisión, según una política de retención pendiente de concretar. Precisada por D91 a D93 |
 | D89 | Antes de ejecutar la auditoría: pruebas unitarias de la clasificación y el enmascarado, y pruebas de la consulta y de sus protecciones en una base desechable con datos ficticios. Deben comprobar que la herramienta no escribe, que rechaza conexiones equivocadas y que falla si RLS oculta registros. Estos requisitos no autorizan ejecutar pruebas contra bases reales ni contra la base de desarrollo. Precisada por D94 |
 | D90 | Cada copia para la auditoría documenta su propósito, limita quién accede y registra la autorización y el resultado. La revisión jurídica del procedimiento y de los textos de privacidad sigue pendiente |
 | D91 | La herramienta de auditoría rechaza las conexiones de superusuario y exige un rol separado `NOSUPERUSER`, con `BYPASSRLS` y solo permisos `SELECT` |
 | D92 | Al conectarse, la herramienta verifica las propiedades del rol. Conserva la transacción `READ ONLY` y el aislamiento de la copia |
 | D93 | La copia de auditoría es temporal y contiene solo los identificadores de usuario y de empresa, la clase, el estado, el teléfono y el correo. Excluye nombres, hashes de contraseña y datos de pedidos. Se documentan su propósito, su autorización y su acceso limitado; el plazo exacto de retención sigue pendiente |
 | D94 | Las pruebas de D89 son unitarias y en una base desechable con datos ficticios, y cubren la agrupación, la clasificación, el enmascarado, las conexiones prohibidas, el rol superusuario, las filas ocultas por RLS y el bloqueo de escrituras. No autorizan usar bases reales, de desarrollo ni e2e |
-| D95 | El equipo central de soporte o seguridad designado en D86 también revisa los conflictos heredados de D87. El dueño de la empresa no participa en esa revisión |
-| D96 | Volver a vincular cuentas con historiales distintos requiere una segunda aprobación interna |
+| D95 | *Diseño histórico reemplazado por D97: sin identidad global no hay conflictos heredados entre empresas que revisar.* El equipo central de soporte o seguridad designado en D86 también revisa los conflictos heredados de D87. El dueño de la empresa no participa en esa revisión |
+| D96 | *Diseño histórico reemplazado por D97: sin cuentas globales no hay revinculación entre historiales.* Volver a vincular cuentas con historiales distintos requiere una segunda aprobación interna |
+| D97 | Identificador y cuentas por empresa: el correo electrónico verificado es el identificador de inicio de sesión y la contraseña la establece el usuario. Las cuentas y credenciales son propias de cada empresa: el correo es único dentro de cada empresa y puede repetirse en empresas distintas. Reemplaza D44, D45, D47, D52, D53, D65, D66, D78, D87, D95 y D96, y en parte D49, D60, D61, D64, D70, D72 y D75 |
+| D98 | Acceso central: todo el acceso usa la página central, con código de empresa, correo y contraseña. El código identifica el contexto de la cuenta, pero no concede acceso por sí solo. No se usa el subdominio para autenticar al personal. Precisa D43 y D50; reemplaza D48 y D74 |
+| D99 | Sin nombre de usuario: no hace falta un nombre de usuario separado para iniciar sesión. Si se conserva como alias visible, no sustituye al correo |
+| D100 | Alta de trabajadores y clientes: el dueño o administrador puede crear cuentas de trabajadores y perfiles de cliente dentro de su empresa. La persona recibe un enlace de activación y establece su contraseña; el administrador nunca la ve ni la elige. Reemplaza D59 y D67, y en parte D56, D83 y D85 |
+| D101 | Restablecimiento iniciado por el administrador: el dueño o administrador puede iniciar un restablecimiento de contraseña para una cuenta de su empresa. Se envía al correo verificado un enlace de un solo uso y con vencimiento, y la persona elige la nueva contraseña. El administrador nunca ve la contraseña, el hash, el enlace ni el código. Reemplaza D86 y, con D100, D67 |
+| D102 | Registro desde el catálogo: los clientes pueden crear su cuenta desde el catálogo durante la compra. La cuenta y el perfil de cliente quedan asociados a la empresa de esa tienda. Precisa D64 |
+| D103 | Datos que administra la empresa: el dueño o administrador puede ver y administrar los datos de cuentas y clientes de su empresa. No puede consultar credenciales ni acceder a datos de otras empresas. Reemplaza D68 y, en parte, D56 |
+| D104 | Autorización por permisos: los roles y permisos autorizan las operaciones de la API y el acceso a los datos de clientes; no son solo controles de navegación de la interfaz. Los correos, los datos de contacto y las compras vinculados a personas son datos personales: los permisos limitan su acceso por empresa y por función |
 
 ### 7.2 Pendientes de decisión
 
-Necesitan respuesta del dueño del producto antes del paso indicado. Ninguna cambia D43 a D96.
+Necesitan respuesta del dueño del producto antes de replanificar o ejecutar la fase 28. Ninguna cambia D97 a D104.
 
-1. **Revisión de conflictos heredados** (D52, D66, D87, D95). Quedan por decidir:
-   - cómo se confirma el país de los teléfonos nacionales cuyo candidato es +57;
-   - qué se hace con los teléfonos de formato no reconocido.
-
-   La prueba de titularidad y quién revisa ya están aprobados (D87, D95). Bloquea 28b mientras quede alguno (sección 4.5).
-2. **Autorización de la auditoría** (D88, D90, D93): la autorización expresa para ejecutar la auditoría sobre una copia concreta. Antes de ejecutar 28a.
-3. **Onboarding fuera de Google** (D78): si aceptar términos y tratamiento de datos, y confirmar el nombre, también se exige a las cuentas nuevas creadas con teléfono y a las cuentas heredadas en su primer inicio de sesión. Bloquea 28c.
-4. **Sesiones** (D69, D82): qué pasa al abrir una sexta sesión (cerrar la más antigua o rechazar la nueva) y si se guardan metadatos del dispositivo. Bloquea 28c.
-5. **Teléfono del cliente para la entrega** (D68, D70): si la empresa ve el teléfono de acceso del cliente, completo o enmascarado, cuando el perfil no tiene teléfono de contacto. Antes de 28d.
-6. **Textos legales:** texto final de términos, tratamiento de datos personales (Ley 1581) y autorización de promociones, con su revisión jurídica (D9, D78, D79). También la revisión jurídica del procedimiento de la copia de auditoría y de sus textos de privacidad (D90). Antes de producción; la del procedimiento de la copia, antes de ejecutar 28a.
-7. **Canales de promociones** (D79): cuáles se ofrecen (por ejemplo WhatsApp, SMS o correo). Antes de 28e.
+1. **Teléfono** (D44, D52, D60, D65, D66, D70): si se conserva como dato de contacto opcional de la cuenta o del perfil de cliente y, en ese caso, su formato, si se verifica y si la empresa lo ve para la entrega. Con D97 deja de ser identificador. Este punto absorbe los pendientes anteriores sobre el país de los teléfonos nacionales candidatos a +57, los formatos no reconocidos y el teléfono de acceso del cliente.
+2. **Google** (D46, D62, D63, D78): si sigue como método adicional de inicio de sesión. Mientras no se decida, Google no sustituye el correo verificado ni la contraseña de D97.
+3. **Dueño o administrador** (D15, D100, D101, D103): si «administrador» es un rol distinto de la clase `dueno` con permiso para administrar cuentas. Mientras no se decida, rige D15: administrar usuarios y roles queda reservado a los dueños.
+4. **Código de empresa** (D98): qué valor es (por ejemplo, si coincide con el subdominio o con el identificador de la empresa) y cómo lo conoce la persona.
+5. **Cuentas actuales** (D65, D66, D97): cómo obtienen un correo verificado y establecen su contraseña las cuentas que hoy inician sesión con teléfono y pueden no tener correo; el plan que reemplaza los pasos 28a a 28g; y si la revisión de 28a se conserva y con qué objeto (D88 a D94 siguen vigentes para cualquier ejecución).
+6. **Vigencias de los enlaces** (D83, D85, D100, D101): de activación y de restablecimiento; y si la invitación del primer dueño (D17, ligada al teléfono, 24 horas) pasa a un enlace de activación por correo.
+7. **Pérdida del acceso al correo** (D75, D86): qué hace una persona que ya no controla su correo verificado, ahora que la recuperación por teléfono y la comprobación de identidad de D86 quedaron reemplazadas.
+8. **Cambio de correo** (D97, D103): cómo se verifica el correo nuevo cuando el dueño o administrador cambia el de una cuenta, antes de que sirva para iniciar sesión.
+9. **Cuentas de varias empresas en un navegador** (D74): si un mismo navegador puede mantener a la vez sesiones de cuentas de empresas distintas.
+10. **Registros de contacto de clientes** (D72): cómo se vincula a una cuenta un registro creado sin cuenta, ahora que la vinculación por teléfono verificado quedó sin efecto.
+11. **Aceptaciones al activar o registrarse** (D78, D100, D102): si al activar una cuenta o al registrarse desde el catálogo se exige aceptar términos y tratamiento de datos, y confirmar el nombre. Antes de implementar el alta.
+12. **Sesiones** (D69, D82): qué pasa al abrir una sexta sesión (cerrar la más antigua o rechazar la nueva) y si se guardan metadatos del dispositivo.
+13. **Autorización de la auditoría** (D88, D90, D93): si 28a se conserva, la autorización expresa para ejecutarla sobre una copia concreta.
+14. **Textos legales:** texto final de términos, tratamiento de datos personales (Ley 1581) y autorización de promociones, con su revisión jurídica (D9, D79, D104). También la revisión jurídica del procedimiento de la copia de auditoría y de sus textos de privacidad (D90). Antes de producción; la del procedimiento de la copia, antes de ejecutar 28a.
+15. **Canales de promociones** (D79): cuáles se ofrecen (por ejemplo WhatsApp, SMS o correo).
 
 ### 7.3 Pendientes operativos
 
 Valores y proveedores por fijar antes de producción. Este documento no propone números ni marcas.
 
 - Umbral por IP y por identificador, y escalones de las demoras progresivas (D80). El umbral por cuenta ya está aprobado.
-- Duración de la sesión de identidad y del acceso limitado a verificación u onboarding (D65, D78). La sesión del panel ya está aprobada (D81).
 - Vigencia del código de resultado de la compra (D73).
 - Países donde operará Almacenity y proveedores concretos de SMS y correo (D84), incluido el canal de la invitación del primer dueño (D17, 15e).
-- Detalles de evidencia y retención (D86, D88, D90, D93):
-  - qué evidencia adicional se admite excepcionalmente en la recuperación y por cuánto tiempo se conserva;
-  - la designación concreta del equipo central (D86, D95);
-  - el plazo exacto de retención de la copia de auditoría y de sus resultados.
+- El plazo exacto de retención de la copia de auditoría y de sus resultados (D88, D90, D93).
 
 ### 7.4 Historial de pendientes resueltos
 
@@ -666,3 +729,63 @@ Valores y proveedores por fijar antes de producción. Este documento no propone 
 | Umbrales, duraciones y vigencias | D80, D81, D83 (umbral por IP y otras vigencias, aún pendientes) |
 | Vigencia de la invitación del primer dueño (24 horas de D17 frente a 72 horas de D83) | D85 (24 horas, como excepción) |
 | Proveedores de SMS y correo | D84 (criterios; países y marcas, aún pendientes) |
+| País de los teléfonos nacionales candidatos a +57 y formatos no reconocidos | Sin objeto como conflicto de identidad con D97; el uso del teléfono como contacto queda en el pendiente 1 |
+| Teléfono de acceso del cliente para la entrega | Sin objeto con D97 (no hay teléfono de acceso); queda en el pendiente 1 |
+| Onboarding fuera de Google | Reemplazado por el pendiente 11, sobre la activación y el registro desde el catálogo |
+| Detalles de evidencia de la recuperación y designación del equipo central | Sin objeto con D97 y D101 (D86 y D95 reemplazadas) |
+| Duración de la sesión de identidad y del acceso limitado | Sin objeto con D97 y D98 (no hay sesión de identidad ni verificación del teléfono) |
+
+### 7.5 Estado de D43 a D96 con D97 a D104
+
+Las decisiones reemplazadas se conservan como historial. «En parte» significa que solo sigue vigente lo que la nota de la fila indica (sección 7.1 y sección 14 de `arquitectura-multiempresa.md`).
+
+| Decisión | Estado | Por |
+|---|---|---|
+| D43 | Vigente, precisada | D98 |
+| D44 | Reemplazada | D97 |
+| D45 | Reemplazada | D97 |
+| D46 | En suspenso (pendiente 2) | D97 |
+| D47 | Reemplazada | D97 |
+| D48 | Reemplazada | D98 |
+| D49 | Reemplazada en parte | D97, D98 |
+| D50 | Vigente, precisada | D98 |
+| D51 | Vigente |  |
+| D52 | Reemplazada | D97 |
+| D53 | Reemplazada | D97 |
+| D54 | Vigente |  |
+| D55 | Vigente |  |
+| D56 | Reemplazada en parte | D100, D101, D103 |
+| D57 | Vigente | D98 fija el identificador |
+| D58 | Vigente |  |
+| D59 | Reemplazada | D100 |
+| D60 | Reemplazada en parte | D97 |
+| D61 | Reemplazada en parte | D97 |
+| D62 | En suspenso (pendiente 2) | D97 |
+| D63 | Reemplazada en lo que contradice; Google en suspenso (pendiente 2) | D97 |
+| D64 | Reemplazada en parte | D97, D102 |
+| D65 | Reemplazada | D97 |
+| D66 | Reemplazada | D97 |
+| D67 | Reemplazada | D100, D101 |
+| D68 | Reemplazada | D103 |
+| D69 | Vigente |  |
+| D70 | Reemplazada en parte | D97 |
+| D71 | Vigente |  |
+| D72 | Reemplazada en parte | D97 |
+| D73 | Vigente |  |
+| D74 | Reemplazada | D97, D98 |
+| D75 | Reemplazada en parte | D97 |
+| D76 | Vigente |  |
+| D77 | Vigente |  |
+| D78 | Reemplazada | D97 |
+| D79 | Vigente |  |
+| D80 | Vigente |  |
+| D81 | Vigente |  |
+| D82 | Vigente |  |
+| D83 | Reemplazada en parte | D100, D101 |
+| D84 | Vigente |  |
+| D85 | Reemplazada en parte | D100 |
+| D86 | Reemplazada | D97, D101 |
+| D87 | Reemplazada | D97 |
+| D88 a D94 | Vigentes; objeto de 28a pendiente (pendiente 5) |  |
+| D95 | Reemplazada | D97 |
+| D96 | Reemplazada | D97 |
