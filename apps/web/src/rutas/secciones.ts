@@ -5,6 +5,7 @@ import {
   Contact,
   FileText,
   MapPin,
+  MonitorSmartphone,
   PackageOpen,
   ShieldCheck,
   Store,
@@ -89,6 +90,13 @@ const PERMISOS_SECCION_COBROS: Permiso[] = [
   'cobros.ver_todos',
   'pagos.confirmar',
 ];
+
+export const SECCION_MIS_SESIONES: Seccion = {
+  ruta: '/mis-sesiones',
+  etiqueta: 'Mis sesiones',
+  icono: MonitorSmartphone,
+  permisos: [],
+};
 
 export const SECCIONES: Seccion[] = [
   {

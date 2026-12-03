@@ -1,0 +1,254 @@
+import {
+  ForbiddenException,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { hash } from 'bcryptjs';
+import { hashearContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
+import {
+  DemasiadosIntentosCuenta,
+  type LimitesCuentasService,
+} from '../limites-cuentas/limites-cuentas.service';
+import type { OrigenCentralService } from '../sesiones/origen-central.service';
+import {
+  MaximoSesionesAlcanzado,
+  type SesionesCuentaService,
+} from '../sesiones/sesiones-cuenta.service';
+import type { CuentaDeEntrada, EntradaCentralRepository } from './entrada-central.repository';
+import {
+  EntradaCentralService,
+  MENSAJE_ENTRADA_INVALIDA,
+  type ContextoEntrada,
+} from './entrada-central.service';
+
+const IDENTIFICADOR = 'a'.repeat(43);
+const VENCE = new Date('2026-12-03T20:00:00.000Z');
+
+describe('EntradaCentralService', function () {
+  const origenes = {
+    origen: { origen: 'https://app.almacenity.com', seguro: true } as {
+      origen: string;
+      seguro: boolean;
+    } | null,
+    esHostCentral: jest.fn(),
+    esOrigenPermitido: jest.fn(),
+  };
+  const limites = { exigir: jest.fn(), registrarFallo: jest.fn(), registrarExito: jest.fn() };
+  const sesiones = { crear: jest.fn(), cerrarPorIdentificador: jest.fn() };
+  const repositorio = { buscarEmpresa: jest.fn(), buscarCuenta: jest.fn() };
+  let servicio: EntradaCentralService;
+  let hashArgon: string;
+  let cuenta: CuentaDeEntrada;
+
+  const contexto: ContextoEntrada = {
+    hostname: 'app.almacenity.com',
+    origen: 'https://app.almacenity.com',
+    ip: '203.0.113.9',
+    agente: 'Mozilla/5.0 Chrome/140',
+    cookies: undefined,
+  };
+  const solicitud = {
+    codigoEmpresa: ' Bodega ',
+    correo: ' Ana@Ejemplo.COM ',
+    contrasena: 'clave-segura-1',
+  };
+
+  beforeAll(async function () {
+    hashArgon = await hashearContrasenaCuenta('clave-segura-1');
+  });
+
+  beforeEach(function () {
+    jest.resetAllMocks();
+    origenes.origen = { origen: 'https://app.almacenity.com', seguro: true };
+    origenes.esHostCentral.mockReturnValue(true);
+    origenes.esOrigenPermitido.mockReturnValue(true);
+    limites.exigir.mockResolvedValue(undefined);
+    repositorio.buscarEmpresa.mockResolvedValue({ id: 4, activa: true, estadoOperativo: 'activa' });
+    cuenta = { id: 9, contrasenaHash: hashArgon, activo: true, verificado: true };
+    repositorio.buscarCuenta.mockImplementation(function () {
+      return Promise.resolve(cuenta);
+    });
+    sesiones.crear.mockResolvedValue({ id: 31, identificador: IDENTIFICADOR, venceEn: VENCE });
+    servicio = new EntradaCentralService(
+      origenes as unknown as OrigenCentralService,
+      limites as unknown as LimitesCuentasService,
+      sesiones as unknown as SesionesCuentaService,
+      repositorio as unknown as EntradaCentralRepository,
+    );
+  });
+
+  it('crea la sesión, devuelve el código normalizado y la cookie __Host- de esa empresa', async function () {
+    const realizada = await servicio.iniciar(solicitud, contexto);
+
+    expect(realizada.respuesta).toEqual({
+      codigoEmpresa: 'bodega',
+      venceEn: VENCE.toISOString(),
+    });
+    expect(realizada.cookie).toMatch(
+      new RegExp(
+        `^__Host-almacenity_sesion_bodega=${IDENTIFICADOR}; Path=/; HttpOnly; SameSite=Lax; Max-Age=\\d+; Secure$`,
+      ),
+    );
+    expect(realizada.cookie).not.toMatch(/Domain/i);
+    expect(repositorio.buscarEmpresa).toHaveBeenCalledWith('bodega');
+    expect(repositorio.buscarCuenta).toHaveBeenCalledWith(4, 'ana@ejemplo.com');
+    expect(limites.exigir).toHaveBeenCalledWith({
+      operacion: 'inicio_sesion',
+      ip: '203.0.113.9',
+      empresa: 'bodega',
+      correo: 'ana@ejemplo.com',
+    });
+    expect(limites.registrarExito).toHaveBeenCalled();
+    expect(limites.registrarFallo).not.toHaveBeenCalled();
+    expect(sesiones.crear).toHaveBeenCalledWith({
+      empresaId: 4,
+      usuarioId: 9,
+      agente: contexto.agente,
+      verificacion: { hashVerificado: hashArgon, hashNuevo: null },
+    });
+  });
+
+  it('con un hash bcrypt heredado pide guardar un hash Argon2id nuevo al crear la sesión', async function () {
+    const heredado = await hash('clave-segura-1', 4);
+    cuenta = { ...cuenta, contrasenaHash: heredado };
+
+    await servicio.iniciar(solicitud, contexto);
+
+    const [llamada] = sesiones.crear.mock.calls as unknown[][];
+    const datos = llamada[0] as {
+      verificacion: { hashVerificado: string; hashNuevo: string };
+    };
+    expect(datos.verificacion.hashVerificado).toBe(heredado);
+    expect(datos.verificacion.hashNuevo).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+  });
+
+  it('cierra la sesión anterior de esta empresa en el navegador antes de abrir otra', async function () {
+    await servicio.iniciar(solicitud, {
+      ...contexto,
+      cookies: `__Host-almacenity_sesion_otra=${'b'.repeat(43)}; __Host-almacenity_sesion_bodega=${'c'.repeat(43)}`,
+    });
+
+    expect(sesiones.cerrarPorIdentificador).toHaveBeenCalledWith(4, 'c'.repeat(43));
+  });
+
+  const casosGenericos: [string, () => void][] = [
+    [
+      'código con formato inválido',
+      function () {
+        solicitud.codigoEmpresa = 'no válido!';
+      },
+    ],
+    [
+      'empresa inexistente',
+      function () {
+        repositorio.buscarEmpresa.mockResolvedValue(null);
+      },
+    ],
+    [
+      'empresa inactiva',
+      function () {
+        repositorio.buscarEmpresa.mockResolvedValue({
+          id: 4,
+          activa: false,
+          estadoOperativo: 'activa',
+        });
+      },
+    ],
+    [
+      'empresa suspendida',
+      function () {
+        repositorio.buscarEmpresa.mockResolvedValue({
+          id: 4,
+          activa: true,
+          estadoOperativo: 'suspendida',
+        });
+      },
+    ],
+    [
+      'cuenta inexistente o de otra empresa',
+      function () {
+        cuenta = null as unknown as CuentaDeEntrada;
+      },
+    ],
+    [
+      'cuenta inactiva',
+      function () {
+        cuenta = { ...cuenta, activo: false };
+      },
+    ],
+    [
+      'correo no verificado',
+      function () {
+        cuenta = { ...cuenta, verificado: false };
+      },
+    ],
+    [
+      'contraseña incorrecta',
+      function () {
+        solicitud.contrasena = 'otra-clave';
+      },
+    ],
+  ];
+
+  it.each(casosGenericos)(
+    'responde el mismo 401 genérico y cuenta el fallo con %s',
+    async function (_caso, preparar) {
+      const original = { ...solicitud };
+      preparar();
+      try {
+        await expect(servicio.iniciar(solicitud, contexto)).rejects.toThrow(
+          new UnauthorizedException(MENSAJE_ENTRADA_INVALIDA),
+        );
+      } finally {
+        Object.assign(solicitud, original);
+      }
+      expect(limites.registrarFallo).toHaveBeenCalledTimes(1);
+      expect(limites.registrarExito).not.toHaveBeenCalled();
+      expect(sesiones.crear).not.toHaveBeenCalled();
+    },
+  );
+
+  it('responde el 401 genérico si la cuenta dejó de ser vigente al crear la sesión', async function () {
+    sesiones.crear.mockResolvedValue(null);
+
+    await expect(servicio.iniciar(solicitud, contexto)).rejects.toThrow(
+      new UnauthorizedException(MENSAJE_ENTRADA_INVALIDA),
+    );
+  });
+
+  it('propaga el 409 de la sexta sesión con la explicación para cerrar una', async function () {
+    sesiones.crear.mockRejectedValue(new MaximoSesionesAlcanzado());
+
+    await expect(servicio.iniciar(solicitud, contexto)).rejects.toThrow(MaximoSesionesAlcanzado);
+  });
+
+  it('no consulta la empresa ni la cuenta si los límites bloquean o no están configurados', async function () {
+    limites.exigir.mockRejectedValueOnce(new DemasiadosIntentosCuenta(30));
+    await expect(servicio.iniciar(solicitud, contexto)).rejects.toThrow(DemasiadosIntentosCuenta);
+
+    limites.exigir.mockRejectedValueOnce(new ServiceUnavailableException('no disponible'));
+    await expect(servicio.iniciar(solicitud, contexto)).rejects.toThrow(
+      ServiceUnavailableException,
+    );
+
+    expect(repositorio.buscarEmpresa).not.toHaveBeenCalled();
+    expect(repositorio.buscarCuenta).not.toHaveBeenCalled();
+    expect(sesiones.crear).not.toHaveBeenCalled();
+  });
+
+  it('responde 404 fuera del origen central o sin CENTRAL_ORIGEN y 403 con otro Origin', async function () {
+    origenes.esHostCentral.mockReturnValue(false);
+    await expect(servicio.iniciar(solicitud, contexto)).rejects.toThrow(NotFoundException);
+
+    origenes.esHostCentral.mockReturnValue(true);
+    origenes.origen = null;
+    await expect(servicio.iniciar(solicitud, contexto)).rejects.toThrow(NotFoundException);
+
+    origenes.origen = { origen: 'https://app.almacenity.com', seguro: true };
+    origenes.esOrigenPermitido.mockReturnValue(false);
+    await expect(servicio.iniciar(solicitud, contexto)).rejects.toThrow(ForbiddenException);
+
+    expect(limites.exigir).not.toHaveBeenCalled();
+  });
+});

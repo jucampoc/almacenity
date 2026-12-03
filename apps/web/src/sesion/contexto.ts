@@ -5,6 +5,12 @@ export interface ValorSesion {
   usuario: PerfilUsuario | null;
   cargando: boolean;
   iniciarSesion: (telefono: string, contrasena: string) => Promise<void>;
+  iniciarSesionCentral: (
+    codigoEmpresa: string,
+    correo: string,
+    contrasena: string,
+  ) => Promise<void>;
+  sesionCentral: boolean;
   establecerSesion: (respuesta: RespuestaInicioSesion) => Promise<void>;
   cerrarSesion: () => void;
   refrescarSesion: () => Promise<void>;

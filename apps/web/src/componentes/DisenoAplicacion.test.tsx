@@ -70,6 +70,21 @@ afterEach(function () {
 });
 
 describe('DisenoAplicacion', function () {
+  it('agrega «Mis sesiones» al menú solo cuando la pestaña usa la sesión central', function () {
+    const { unmount } = renderizar(crearSesion({ usuario: DISTRIBUIDOR, sesionCentral: true }));
+
+    const [menuLateral] = screen.getAllByRole('navigation', { name: 'Secciones' });
+    expect(within(menuLateral).getByRole('link', { name: 'Mis sesiones' })).toHaveAttribute(
+      'href',
+      '/mis-sesiones',
+    );
+    unmount();
+
+    renderizar(crearSesion({ usuario: DISTRIBUIDOR }));
+    const [menuHeredado] = screen.getAllByRole('navigation', { name: 'Secciones' });
+    expect(within(menuHeredado).queryByRole('link', { name: 'Mis sesiones' })).toBeNull();
+  });
+
   it('muestra solo las secciones del rol en el menú lateral y en la barra, y resalta la activa', function () {
     renderizar(crearSesion({ usuario: DISTRIBUIDOR }));
 

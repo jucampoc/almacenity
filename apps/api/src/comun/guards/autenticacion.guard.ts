@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AutenticadorSesionCuenta } from '../../seguridad/sesiones/autenticador-sesion-cuenta.service';
+import { CABECERA_EMPRESA } from '../../seguridad/sesiones/reglas-sesiones';
 import { SeguridadService } from '../../seguridad/seguridad.service';
 import { EmpresaPublicaService, SIN_SUBDOMINIO } from '../empresa-publica/empresa-publica.service';
 import { fijarSesionEnContexto } from '../contexto/contexto-peticion';
@@ -44,7 +45,10 @@ export class AutenticacionGuard implements CanActivate {
     if (esRutaDePlataforma(solicitud.path)) {
       throw new NotFoundException(MENSAJE_RECURSO_INEXISTENTE);
     }
-    if (this.reflector.getAllAndOverride<boolean>(CLAVE_SESION_CUENTA, objetivos)) {
+    if (
+      this.reflector.getAllAndOverride<boolean>(CLAVE_SESION_CUENTA, objetivos) ||
+      solicitud.headers[CABECERA_EMPRESA] !== undefined
+    ) {
       const { usuario, sesion } = await this.sesionesCuenta.autenticar(solicitud);
       fijarSesionEnContexto(usuario.sub, usuario.empresaId);
       solicitud.usuario = usuario;

@@ -766,7 +766,7 @@ describe('Límites de intentos de cuentas en PostgreSQL (e2e)', function () {
     return {
       operacion: 'inicio_sesion',
       ip: `${prefijo}-ip`,
-      empresaId: 900000 + Math.floor(Math.random() * 1000),
+      empresa: `${prefijo}-empresa`,
       correo: `${prefijo}@prueba.co`,
       ...cambios,
     };
@@ -796,23 +796,27 @@ describe('Límites de intentos de cuentas en PostgreSQL (e2e)', function () {
   });
 
   it('dos instancias comparten contadores atómicos sin perder incrementos', async function () {
-    const datos = intento({ empresaId: 910001 });
+    const datos = intento({ empresa: `${prefijo}-910001` });
     await Promise.all(
       Array.from({ length: 12 }, function (_valor, indice) {
         return (indice % 2 === 0 ? primera : segunda).registrarFallo(datos);
       }),
     );
     expect(await fallosDe(claveDeCuentas('inicio_sesion', 'ip', datos.ip))).toBe(12);
-    expect(await fallosDe(claveDeCuentas('inicio_sesion', 'operacion', '910001'))).toBe(12);
+    expect(await fallosDe(claveDeCuentas('inicio_sesion', 'operacion', `${prefijo}-910001`))).toBe(
+      12,
+    );
     expect(
-      await fallosDe(claveDeCuentas('inicio_sesion', 'cuenta', `910001:${datos.correo}`)),
+      await fallosDe(
+        claveDeCuentas('inicio_sesion', 'cuenta', `${prefijo}-910001:${datos.correo}`),
+      ),
     ).toBe(12);
     expect(await errorDe(primera.exigir(datos))).toBeInstanceOf(DemasiadosIntentosCuenta);
     expect(await errorDe(segunda.exigir(datos))).toBeInstanceOf(DemasiadosIntentosCuenta);
   });
 
   it('el quinto fallo de una cuenta la bloquea en todas las instancias, sin afectar otras cuentas de la misma IP', async function () {
-    const datos = intento({ empresaId: 910002, ip: `${prefijo}-ip2` });
+    const datos = intento({ empresa: `${prefijo}-910002`, ip: `${prefijo}-ip2` });
     for (let i = 0; i < 5; i += 1) {
       await (i % 2 === 0 ? primera : segunda).registrarFallo(datos);
     }
@@ -852,10 +856,10 @@ describe('Límites de intentos de cuentas en PostgreSQL (e2e)', function () {
           `${prefijo}:vigente`,
           claveDeCuentas('inicio_sesion', 'ip', `${prefijo}-ip`),
           claveDeCuentas('inicio_sesion', 'ip', `${prefijo}-ip2`),
-          claveDeCuentas('inicio_sesion', 'operacion', '910001'),
-          claveDeCuentas('inicio_sesion', 'operacion', '910002'),
-          claveDeCuentas('inicio_sesion', 'cuenta', `910001:${prefijo}@prueba.co`),
-          claveDeCuentas('inicio_sesion', 'cuenta', `910002:${prefijo}@prueba.co`),
+          claveDeCuentas('inicio_sesion', 'operacion', `${prefijo}-910001`),
+          claveDeCuentas('inicio_sesion', 'operacion', `${prefijo}-910002`),
+          claveDeCuentas('inicio_sesion', 'cuenta', `${prefijo}-910001:${prefijo}@prueba.co`),
+          claveDeCuentas('inicio_sesion', 'cuenta', `${prefijo}-910002:${prefijo}@prueba.co`),
         ].map(hashDeClave),
       ],
     );

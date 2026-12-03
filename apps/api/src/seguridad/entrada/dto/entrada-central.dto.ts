@@ -1,0 +1,19 @@
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import type { SolicitudEntradaCentral } from '@almacenity/tipos';
+
+export class EntradaCentralDto implements SolicitudEntradaCentral {
+  @MaxLength(60, { message: 'El código de empresa no puede tener más de 60 caracteres' })
+  @IsString({ message: 'El código de empresa debe ser un texto' })
+  @IsNotEmpty({ message: 'El código de empresa es obligatorio' })
+  codigoEmpresa: string;
+
+  @MaxLength(254, { message: 'El correo no puede tener más de 254 caracteres' })
+  @IsString({ message: 'El correo debe ser un texto' })
+  @IsNotEmpty({ message: 'El correo es obligatorio' })
+  correo: string;
+
+  @MaxLength(200, { message: 'La contraseña no puede tener más de 200 caracteres' })
+  @IsString({ message: 'La contraseña debe ser un texto' })
+  @IsNotEmpty({ message: 'La contraseña es obligatoria' })
+  contrasena: string;
+}

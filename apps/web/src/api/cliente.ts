@@ -1,8 +1,8 @@
-import { CODIGO_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
-import { leerToken } from '../sesion/almacenamiento';
+import { CABECERA_EMPRESA_PESTANA, CODIGO_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
+import { leerEmpresaPestana, leerToken } from '../sesion/almacenamiento';
 
 const PREFIJO_API = '/api';
-const RUTA_INICIAR_SESION = '/seguridad/iniciar-sesion';
+const RUTAS_DE_ENTRADA = ['/seguridad/iniciar-sesion', '/seguridad/entrada'];
 const PREFIJOS_RUTAS_PUBLICAS = ['/catalogo', '/configuracion/publica'];
 const ESTADOS_SIN_CONEXION = [502, 503, 504];
 
@@ -109,7 +109,7 @@ function esFallaDeConexion(respuesta: Response): boolean {
 
 function esRutaSinSesion(ruta: string): boolean {
   return (
-    ruta === RUTA_INICIAR_SESION ||
+    RUTAS_DE_ENTRADA.includes(ruta) ||
     PREFIJOS_RUTAS_PUBLICAS.some(function (prefijo) {
       return ruta.startsWith(prefijo);
     })
@@ -155,8 +155,11 @@ export async function solicitar<T>(ruta: string, opciones: OpcionesSolicitud = {
   if (opciones.cuerpo !== undefined && !esFormulario) {
     encabezados.set('Content-Type', 'application/json');
   }
+  const empresa = leerEmpresaPestana();
   const token = leerToken();
-  if (token) {
+  if (empresa) {
+    encabezados.set(CABECERA_EMPRESA_PESTANA, empresa);
+  } else if (token) {
     encabezados.set('Authorization', `Bearer ${token}`);
   }
 
@@ -181,7 +184,7 @@ export async function solicitar<T>(ruta: string, opciones: OpcionesSolicitud = {
     const error = new ErrorApi(respuesta.status, cuerpo.mensajes, cuerpo.datos);
     if (
       esErrorEmpresaSuspendida(error) &&
-      token &&
+      (token || empresa) &&
       !esRutaSinSesion(ruta) &&
       manejadorEmpresaSuspendida
     ) {

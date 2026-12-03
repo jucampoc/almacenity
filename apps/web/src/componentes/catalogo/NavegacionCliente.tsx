@@ -1,6 +1,16 @@
-import { ClipboardList, LogOut, Menu, Store, UserRound, X, type LucideIcon } from 'lucide-react';
+import {
+  ClipboardList,
+  LogOut,
+  Menu,
+  MonitorSmartphone,
+  Store,
+  UserRound,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { rutaDeEntrada } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
 import { CLASES_BOTON_SECUNDARIO, CLASES_BOTON_TEXTO } from '../formulario/estilos';
 import { TAMANO_ICONO } from '../iconos';
@@ -43,6 +53,15 @@ const OPCIONES_CLIENTE: OpcionCliente[] = [
   },
 ];
 
+const OPCION_MIS_SESIONES: OpcionCliente = {
+  ruta: '/mis-sesiones',
+  etiqueta: 'Mis sesiones',
+  icono: MonitorSmartphone,
+  activa: function (ruta) {
+    return ruta.startsWith('/mis-sesiones');
+  },
+};
+
 const CLASES_OPCION = 'flex min-h-12 items-center gap-2 rounded-sm px-3 text-cuerpo hover:bg-fondo';
 
 function clasesOpcion(activa: boolean): string {
@@ -58,9 +77,11 @@ interface PropiedadesListaOpciones {
 
 function ListaOpciones({ alElegir, vertical = false }: PropiedadesListaOpciones) {
   const { pathname } = useLocation();
+  const { sesionCentral } = useSesion();
+  const opciones = sesionCentral ? [...OPCIONES_CLIENTE, OPCION_MIS_SESIONES] : OPCIONES_CLIENTE;
   return (
     <ul className={vertical ? 'flex flex-col gap-1' : 'flex items-center gap-1'}>
-      {OPCIONES_CLIENTE.map(function (opcion) {
+      {opciones.map(function (opcion) {
         const Icono = opcion.icono;
         const activa = opcion.activa(pathname);
         return (
@@ -85,8 +106,9 @@ function useSalirCliente(): () => void {
   const { cerrarSesion } = useSesion();
   const navegar = useNavigate();
   return function () {
+    const destino = rutaDeEntrada();
     cerrarSesion();
-    navegar('/iniciar-sesion', { replace: true });
+    navegar(destino, { replace: true });
   };
 }
 

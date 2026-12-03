@@ -36,7 +36,7 @@ async function errorDe(promesa: Promise<unknown>): Promise<unknown> {
 const INTENTO: IntentoCuenta = {
   operacion: 'inicio_sesion',
   ip: '10.0.0.1',
-  empresaId: 2,
+  empresa: 'bodega',
   correo: 'ana@bodega.co',
 };
 
@@ -112,7 +112,7 @@ describe('LimitesCuentasService', function () {
     expect(
       await errorDe(servicio.exigir({ ...INTENTO, ip: '10.0.0.9', correo: ' ANA@Bodega.co ' })),
     ).toBeInstanceOf(DemasiadosIntentosCuenta);
-    await servicio.exigir({ ...INTENTO, empresaId: 3 });
+    await servicio.exigir({ ...INTENTO, empresa: 'otra' });
     await servicio.exigir({ ...INTENTO, correo: 'otra@bodega.co' });
     await servicio.exigir({ ...INTENTO, operacion: 'reautenticacion' });
   });
@@ -141,7 +141,7 @@ describe('LimitesCuentasService', function () {
     expect(
       await errorDe(servicio.exigir({ ...INTENTO, ip: 'c', correo: 'c@bodega.co' })),
     ).toBeInstanceOf(DemasiadosIntentosCuenta);
-    await servicio.exigir({ ...INTENTO, ip: 'c', correo: 'c@bodega.co', empresaId: 9 });
+    await servicio.exigir({ ...INTENTO, ip: 'c', correo: 'c@bodega.co', empresa: 'tercera' });
     await servicio.exigir({ ...INTENTO, ip: 'c', operacion: 'reautenticacion' });
   });
 

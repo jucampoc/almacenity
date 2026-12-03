@@ -28,6 +28,9 @@ import { RolesService } from './roles/roles.service';
 import { SeguridadController } from './seguridad.controller';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
+import { EntradaCentralController } from './entrada/entrada-central.controller';
+import { EntradaCentralRepository } from './entrada/entrada-central.repository';
+import { EntradaCentralService } from './entrada/entrada-central.service';
 import { LimitesCuentasService } from './limites-cuentas/limites-cuentas.service';
 import { AutenticadorSesionCuenta } from './sesiones/autenticador-sesion-cuenta.service';
 import { OrigenCentralService } from './sesiones/origen-central.service';
@@ -60,6 +63,7 @@ import { SesionesCuentaService } from './sesiones/sesiones-cuenta.service';
     InvitacionesController,
     EmpleadosController,
     SesionesCuentaController,
+    EntradaCentralController,
   ],
   providers: [
     SeguridadService,
@@ -81,6 +85,8 @@ import { SesionesCuentaService } from './sesiones/sesiones-cuenta.service';
     SesionesCuentaRepository,
     AutenticadorSesionCuenta,
     LimitesCuentasService,
+    EntradaCentralService,
+    EntradaCentralRepository,
     { provide: APP_GUARD, useClass: GuardLimites },
     { provide: APP_GUARD, useClass: AutenticacionGuard },
     { provide: APP_GUARD, useClass: PermisosGuard },

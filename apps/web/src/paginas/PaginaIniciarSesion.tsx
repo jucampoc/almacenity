@@ -90,6 +90,13 @@ export function PaginaIniciarSesion() {
           </Link>
         </p>
         <Link
+          to="/entrar"
+          state={estado ? { origen: estado.origen } : undefined}
+          className="mt-3 block text-center text-cuerpo font-semibold text-texto-primario underline"
+        >
+          Entrar con código de empresa y correo
+        </Link>
+        <Link
           to="/catalogo"
           className="mt-3 block text-center text-cuerpo font-semibold text-texto-primario underline"
         >

@@ -51,6 +51,33 @@ export interface CargaToken {
   empresaId: number;
 }
 
+export const CABECERA_EMPRESA_PESTANA = 'X-Almacenity-Empresa';
+export const CODIGO_MAXIMO_SESIONES = 'maximo_sesiones';
+
+export interface SolicitudEntradaCentral {
+  codigoEmpresa: string;
+  correo: string;
+  contrasena: string;
+}
+
+export interface RespuestaEntradaCentral {
+  codigoEmpresa: string;
+  venceEn: string;
+}
+
+export interface SesionPropia {
+  id: number;
+  descripcion: string | null;
+  creadaEn: string;
+  ultimaActividadEn: string;
+  venceEn: string;
+  actual: boolean;
+}
+
+export interface RespuestaCerrarOtras {
+  cerradas: number;
+}
+
 export interface RespuestaInicioSesion {
   tokenAcceso: string;
   usuario: UsuarioSesion;

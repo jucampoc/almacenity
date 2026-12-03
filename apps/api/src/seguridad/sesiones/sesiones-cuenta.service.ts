@@ -12,12 +12,17 @@ import {
   generarIdentificadorSesionCuenta,
   hashDeSesionCuenta,
 } from './reglas-sesiones';
-import { SesionesCuentaRepository, type SesionCuentaValidada } from './sesiones-cuenta.repository';
+import {
+  SesionesCuentaRepository,
+  type ContrasenaVerificada,
+  type SesionCuentaValidada,
+} from './sesiones-cuenta.repository';
 
 export interface DatosCrearSesionCuenta {
   empresaId: number;
   usuarioId: number;
   agente?: unknown;
+  verificacion?: ContrasenaVerificada;
 }
 
 export interface SesionCuentaCreada {
@@ -57,6 +62,7 @@ export class SesionesCuentaService {
       usuarioId: datos.usuarioId,
       identificadorHash: hashDeSesionCuenta(identificador),
       descripcion: describirAgente(datos.agente),
+      verificacion: datos.verificacion,
     });
     if (resultado.resultado === 'maximo') {
       throw new MaximoSesionesAlcanzado();
@@ -91,6 +97,13 @@ export class SesionesCuentaService {
       throw new NotFoundException(MENSAJE_SESION_NO_ENCONTRADA);
     }
     return { actual: sesionId === sesion.id };
+  }
+
+  cerrarPorIdentificador(empresaId: number, identificador: unknown): Promise<boolean> {
+    if (!esIdentificadorSesionCuenta(identificador)) {
+      return Promise.resolve(false);
+    }
+    return this.repositorio.cerrarPorIdentificador(empresaId, hashDeSesionCuenta(identificador));
   }
 
   async cerrarOtras(sesion: SesionDeCuenta): Promise<{ cerradas: number }> {

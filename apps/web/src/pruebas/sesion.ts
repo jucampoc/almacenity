@@ -64,6 +64,8 @@ export function crearSesion(valores: ValoresSesion = {}): ValorSesion {
   return {
     cargando: false,
     iniciarSesion: vi.fn(),
+    iniciarSesionCentral: vi.fn(),
+    sesionCentral: false,
     establecerSesion: vi.fn(),
     cerrarSesion: vi.fn(),
     refrescarSesion: vi.fn(),

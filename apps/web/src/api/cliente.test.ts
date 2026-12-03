@@ -8,7 +8,7 @@ import {
   MENSAJE_SIN_CONEXION,
   solicitar,
 } from './cliente';
-import { guardarToken } from '../sesion/almacenamiento';
+import { guardarEmpresaPestana, guardarToken } from '../sesion/almacenamiento';
 
 function crearRespuesta(estado: number, cuerpo: unknown): Response {
   return new Response(JSON.stringify(cuerpo), {
@@ -22,6 +22,7 @@ describe('solicitar', function () {
 
   beforeEach(function () {
     localStorage.clear();
+    sessionStorage.clear();
     fetchSimulado.mockReset();
     vi.stubGlobal('fetch', fetchSimulado);
   });
@@ -42,6 +43,32 @@ describe('solicitar', function () {
     expect(new Headers(inicializacion?.headers).get('Authorization')).toBe(
       'Bearer token-de-prueba',
     );
+  });
+
+  it('en una pestaña con código de empresa envía X-Almacenity-Empresa y no el token heredado', async function () {
+    guardarToken('token-de-prueba');
+    guardarEmpresaPestana('bodega');
+    fetchSimulado.mockResolvedValue(crearRespuesta(200, []));
+
+    await solicitar('/seguridad/sesiones');
+
+    const [, inicializacion] = fetchSimulado.mock.calls[0];
+    const encabezados = new Headers(inicializacion?.headers);
+    expect(encabezados.get('X-Almacenity-Empresa')).toBe('bodega');
+    expect(encabezados.has('Authorization')).toBe(false);
+  });
+
+  it('un 401 de la entrada central no dispara el manejador de sesión expirada', async function () {
+    const manejador = vi.fn();
+    const quitar = alSesionExpirada(manejador);
+    fetchSimulado.mockResolvedValue(crearRespuesta(401, { message: 'genérico' }));
+
+    await expect(
+      solicitar('/seguridad/entrada', { metodo: 'POST', cuerpo: {} }),
+    ).rejects.toBeInstanceOf(ErrorApi);
+
+    expect(manejador).not.toHaveBeenCalled();
+    quitar();
   });
 
   it('no agrega Authorization sin token y envía el cuerpo como JSON', async function () {

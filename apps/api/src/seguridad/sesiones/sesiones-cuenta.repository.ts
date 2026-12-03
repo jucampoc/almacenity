@@ -8,6 +8,12 @@ export interface DatosNuevaSesionCuenta {
   usuarioId: number;
   identificadorHash: string;
   descripcion: string | null;
+  verificacion?: ContrasenaVerificada;
+}
+
+export interface ContrasenaVerificada {
+  hashVerificado: string;
+  hashNuevo: string | null;
 }
 
 export type ResultadoCreacionSesion =
@@ -35,21 +41,41 @@ export class SesionesCuentaRepository {
 
   async buscarEmpresaPorCodigo(codigo: string): Promise<number | null> {
     const empresa = await this.prisma.fueraDeEmpresa('resolucion-de-empresa', function (cliente) {
-      return cliente.empresa.findUnique({ where: { codigoEmpresa: codigo }, select: { id: true } });
+      return cliente.empresa.findUnique({
+        where: { codigoEmpresa: codigo },
+        select: { id: true, activa: true },
+      });
     });
-    return empresa?.id ?? null;
+    return empresa?.activa ? empresa.id : null;
   }
 
   crear(datos: DatosNuevaSesionCuenta): Promise<ResultadoCreacionSesion> {
     return this.prisma.enEmpresaDeSesion(datos.empresaId, async function (tx) {
-      const cuentas = await tx.$queryRaw<{ version: number }[]>`
-        SELECT u.version_credencial AS "version"
+      const cuentas = await tx.$queryRaw<
+        { version: number; contrasenaHash: string; verificado: boolean }[]
+      >`
+        SELECT u.version_credencial AS "version", u.contrasena_hash AS "contrasenaHash",
+          u.correo_verificado_en IS NOT NULL AS "verificado"
         FROM usuarios u
         WHERE u.empresa_id = ${datos.empresaId} AND u.id = ${datos.usuarioId} AND u.activo
         FOR UPDATE`;
       const cuenta = cuentas[0];
       if (!cuenta) {
         return { resultado: 'cuenta_no_vigente' };
+      }
+      const verificacion = datos.verificacion;
+      if (
+        verificacion &&
+        (!cuenta.verificado || cuenta.contrasenaHash !== verificacion.hashVerificado)
+      ) {
+        return { resultado: 'cuenta_no_vigente' };
+      }
+      if (verificacion?.hashNuevo) {
+        const actualizadas = await tx.$queryRaw<{ version: number }[]>`
+          UPDATE usuarios SET contrasena_hash = ${verificacion.hashNuevo}
+          WHERE empresa_id = ${datos.empresaId} AND id = ${datos.usuarioId}
+          RETURNING version_credencial AS "version"`;
+        cuenta.version = actualizadas[0].version;
       }
       const conteo = await tx.$queryRaw<{ abiertas: number }[]>`
         SELECT count(*)::int AS "abiertas"
@@ -124,6 +150,17 @@ export class SesionesCuentaRepository {
         RETURNING id`;
     });
     return filas.length === 1;
+  }
+
+  async cerrarPorIdentificador(empresaId: number, identificadorHash: string): Promise<boolean> {
+    const filas = await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
+      return tx.$executeRaw`
+        UPDATE sesiones_cuenta
+        SET cerrada_en = now(), motivo_cierre = 'cierre'
+        WHERE identificador_hash = ${identificadorHash} AND empresa_id = ${empresaId}
+          AND cerrada_en IS NULL`;
+    });
+    return filas === 1;
   }
 
   cerrarOtras(empresaId: number, usuarioId: number, sesionActualId: number): Promise<number> {

@@ -30,7 +30,7 @@ import {
 export interface IntentoCuenta {
   operacion: OperacionLimitada;
   ip: string;
-  empresaId: number;
+  empresa: string;
   correo: string;
 }
 
@@ -94,7 +94,7 @@ export class LimitesCuentasService {
     return claveDeCuentas(
       intento.operacion,
       'cuenta',
-      `${intento.empresaId}:${normalizarCorreoCuenta(intento.correo)}`,
+      `${intento.empresa}:${normalizarCorreoCuenta(intento.correo)}`,
     );
   }
 
@@ -111,7 +111,7 @@ export class LimitesCuentasService {
         progresiva: false,
       },
       {
-        clave: claveDeCuentas(intento.operacion, 'operacion', String(intento.empresaId)),
+        clave: claveDeCuentas(intento.operacion, 'operacion', intento.empresa),
         limite: umbrales.operacion,
         progresiva: false,
       },

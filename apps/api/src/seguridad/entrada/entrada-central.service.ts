@@ -1,0 +1,132 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import type { RespuestaEntradaCentral, SolicitudEntradaCentral } from '@almacenity/tipos';
+import { MENSAJE_RECURSO_INEXISTENTE } from '../../comun/filtros/filtro-excepciones';
+import { leerCookie } from '../../plataforma/autenticacion/cookie-sesion';
+import {
+  hashearContrasenaCuenta,
+  verificarContrasenaCuenta,
+} from '../contrasenas/contrasena-cuenta';
+import { normalizarCorreoCuenta } from '../enlaces/vigencias-enlaces';
+import {
+  LimitesCuentasService,
+  type IntentoCuenta,
+} from '../limites-cuentas/limites-cuentas.service';
+import { MENSAJE_ORIGEN_NO_PERMITIDO } from '../sesiones/mensajes-sesiones';
+import { OrigenCentralService } from '../sesiones/origen-central.service';
+import {
+  cookieDeSesionCuenta,
+  leerCodigoDeCabecera,
+  nombreCookieSesionCuenta,
+} from '../sesiones/reglas-sesiones';
+import { SesionesCuentaService } from '../sesiones/sesiones-cuenta.service';
+import { EntradaCentralRepository } from './entrada-central.repository';
+
+export const MENSAJE_ENTRADA_INVALIDA =
+  'No se pudo iniciar sesión con esos datos. Revisa el código de empresa, el correo y la contraseña.';
+export const ESTADO_EMPRESA_OPERATIVA = 'activa';
+
+export interface ContextoEntrada {
+  hostname: string;
+  origen: unknown;
+  ip: string;
+  agente: unknown;
+  cookies: string | undefined;
+}
+
+export interface EntradaRealizada {
+  respuesta: RespuestaEntradaCentral;
+  cookie: string;
+}
+
+export function normalizarCodigoEmpresa(codigo: string): string {
+  return codigo.trim().toLowerCase();
+}
+
+function entradaInvalida(): UnauthorizedException {
+  return new UnauthorizedException(MENSAJE_ENTRADA_INVALIDA);
+}
+
+@Injectable()
+export class EntradaCentralService {
+  constructor(
+    private readonly origenes: OrigenCentralService,
+    private readonly limites: LimitesCuentasService,
+    private readonly sesiones: SesionesCuentaService,
+    private readonly repositorio: EntradaCentralRepository,
+  ) {}
+
+  private exigirOrigenCentral(contexto: ContextoEntrada): boolean {
+    const origen = this.origenes.origen;
+    if (!origen || !this.origenes.esHostCentral(contexto.hostname)) {
+      throw new NotFoundException(MENSAJE_RECURSO_INEXISTENTE);
+    }
+    if (!this.origenes.esOrigenPermitido(contexto.origen)) {
+      throw new ForbiddenException(MENSAJE_ORIGEN_NO_PERMITIDO);
+    }
+    return origen.seguro;
+  }
+
+  async iniciar(
+    solicitud: SolicitudEntradaCentral,
+    contexto: ContextoEntrada,
+  ): Promise<EntradaRealizada> {
+    const seguro = this.exigirOrigenCentral(contexto);
+    const codigo = normalizarCodigoEmpresa(solicitud.codigoEmpresa);
+    const correo = normalizarCorreoCuenta(solicitud.correo);
+    const intento: IntentoCuenta = {
+      operacion: 'inicio_sesion',
+      ip: contexto.ip,
+      empresa: codigo,
+      correo,
+    };
+    await this.limites.exigir(intento);
+    const codigoValido = leerCodigoDeCabecera(codigo);
+    const empresa = codigoValido ? await this.repositorio.buscarEmpresa(codigoValido) : null;
+    const cuenta = empresa ? await this.repositorio.buscarCuenta(empresa.id, correo) : null;
+    const verificacion = await verificarContrasenaCuenta(
+      solicitud.contrasena,
+      cuenta?.contrasenaHash ?? null,
+    );
+    if (
+      !codigoValido ||
+      !empresa ||
+      !empresa.activa ||
+      empresa.estadoOperativo !== ESTADO_EMPRESA_OPERATIVA ||
+      !cuenta ||
+      !cuenta.activo ||
+      !cuenta.verificado ||
+      !verificacion.valida
+    ) {
+      await this.limites.registrarFallo(intento);
+      throw entradaInvalida();
+    }
+    await this.limites.registrarExito(intento);
+    await this.sesiones.cerrarPorIdentificador(
+      empresa.id,
+      leerCookie(contexto.cookies, nombreCookieSesionCuenta(codigoValido, seguro)),
+    );
+    const creada = await this.sesiones.crear({
+      empresaId: empresa.id,
+      usuarioId: cuenta.id,
+      agente: contexto.agente,
+      verificacion: {
+        hashVerificado: cuenta.contrasenaHash,
+        hashNuevo: verificacion.requiereRehash
+          ? await hashearContrasenaCuenta(solicitud.contrasena)
+          : null,
+      },
+    });
+    if (!creada) {
+      throw entradaInvalida();
+    }
+    return {
+      respuesta: { codigoEmpresa: codigoValido, venceEn: creada.venceEn.toISOString() },
+      cookie: cookieDeSesionCuenta(codigoValido, seguro, creada.identificador, creada.venceEn),
+    };
+  }
+}

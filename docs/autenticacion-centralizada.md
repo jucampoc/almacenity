@@ -1050,8 +1050,8 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 1. **Autorización y roles** (D105 a D107, D113, D119, D120, D127, D128): permisos separados del Administrador de tienda en la clase `empleado`, rol predeterminado «Empleado», validación de permiso y empresa propietaria del dato en cada operación y revisión de denegación por defecto. No depende del nuevo inicio de sesión. **Implementada en parte y probada en una base desechable; migraciones sin aplicar en ninguna base real; partes diferidas a la entrega 7 y puntos pendientes (sección 8.1).**
 2. **Código de empresa** (D133, D146, D153): campo propio, distinto de `identificador` y de `subdominio`, con formato canónico, unicidad, estabilidad y registro de códigos retirados; código inicial de las empresas existentes desde el subdominio cuando cumple D146 y no está reservado, asignación por un operador en los demás casos y nombres reservados de D21 aplicados al código (D153). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real (sección 8.2).**
 3. **Correo y enlaces** (D84, D97, D124, D130, D131, D144, D145): correo verificado por cuenta, interfaz de envío desacoplada con un canal local para desarrollo, y enlaces aleatorios, de un solo uso y con vencimiento (invitaciones de 24 y 72 horas, restablecimiento y cambio de correo de una hora). **Infraestructura implementada y probada en una base desechable; migración sin aplicar en ninguna base real; los flujos que la usan siguen en la entrega 7 y el proveedor de correo sigue pendiente (sección 8.3).**
-4. **Sesiones y límites** (D55, D69, D81, D82, D136, D139, D142, D149, D163): sesión en el servidor con cookie, máximo de cinco con rechazo de la sexta, contadores en PostgreSQL con el umbral de D80 y umbrales por IP y operación en configuración explícita. **Infraestructura implementada y probada en una base desechable; migración sin aplicar en ninguna base real; la entrega 5 emite las sesiones al iniciar sesión (sección 8.4).**
-5. **Entrada central** (D76, D97 a D99, D136): código de empresa, correo y contraseña en `app.almacenity.com`, Argon2id con rehash y contexto de empresa por pestaña.
+4. **Sesiones y límites** (D55, D69, D81, D82, D136, D139, D142, D149, D163): sesión en el servidor con cookie, máximo de cinco con rechazo de la sexta, contadores en PostgreSQL con el umbral de D80 y umbrales por IP y operación en configuración explícita. **Infraestructura implementada y probada en una base desechable; migración sin aplicar en ninguna base real; desde la entrega 5 las emite la entrada central (secciones 8.4 y 8.5).**
+5. **Entrada central** (D76, D97 a D99, D136): código de empresa, correo y contraseña en `app.almacenity.com`, Argon2id con rehash y contexto de empresa por pestaña. **Implementada y probada en una base desechable, sin migración nueva; convive con el inicio de sesión heredado, sin habilitar en ningún entorno real mientras falten sus variables operativas y las migraciones de las entregas 1 a 4 (sección 8.5).**
 6. **MFA administrativo** (D108, D114, D121, D129, D148, D152): passkeys, TOTP y códigos de recuperación de un solo uso, exigidos antes del panel a las cuentas administrativas. También se exige a la clase `desarrollador` (D152).
 7. **Alta, restablecimiento y cambio de correo** (D100, D101, D116, D117, D122, D123, D135, D138, D145, D156, D160): invitaciones como enlace de activación, aceptaciones, restablecimiento iniciado por un administrador y cambio de correo con reautenticación y aviso al correo anterior. Al ponerlos en funcionamiento, retirar los flujos heredados y el acceso del desarrollador a ellos con controles efectivos en la API, no solo con la marca `@FlujoHeredado` (D160).
 8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143, D151): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado. Reclamo de perfiles creados por la empresa con confirmación y prueba de control de un contacto verificable (D151). **Requisito previo para habilitar el registro nuevo (D161):** sustituir el enlace automático por teléfono del registro heredado de HU-12 por ese reclamo; el registro nuevo no puede usar el enlace heredado.
@@ -1456,3 +1456,62 @@ No se comprobó:
 - la aplicación de la migración en ninguna base real ni en la de desarrollo;
 - el comportamiento en un navegador real (cookies `__Host-`, `sessionStorage` por pestaña): no hay pantalla ni flujo que emita sesiones; las pruebas envían la cookie y el encabezado con supertest;
 - pantallas: no hubo cambios en la web.
+
+### 8.5 Estado de la entrega 5 (entrada central)
+
+**Estado: implementada y probada en una base desechable con datos ficticios** (resultados en «Verificación»). **No hay migración nueva:** usa las tablas y funciones de las entregas 2 a 4, cuyas migraciones siguen sin aplicar en ninguna base real (D162 antes de desplegar). El inicio de sesión heredado por teléfono, subdominio y JWT sigue disponible sin cambios de comportamiento hasta la contracción. No se implementaron invitaciones, alta, restablecimiento, cambio de correo, MFA, registro de clientes ni Google, y HU-12 sigue con su flujo heredado (D161).
+
+**Ruta `POST /api/seguridad/entrada`** (`apps/api/src/seguridad/entrada/`, `@Publico()`), con `{ codigoEmpresa, correo, contrasena }`:
+
+1. Solo existe en el host de `CENTRAL_ORIGEN` (sin configurar o en otro host, 404) y exige su `Origin` (403), como las demás escrituras del origen central.
+2. Normaliza el código (recorta y pasa a minúsculas) y el correo (`normalizarCorreoCuenta`, la regla de la entrega 3).
+3. Exige los límites de `inicio_sesion` antes de consultar nada: por cuenta (código de empresa y correo, cinco fallos en 15 minutos con demoras progresivas, D80 y D149), por IP y por operación en la empresa (por código). Se cuentan exista o no la empresa o la cuenta. Sin `LIMITES_CUENTAS_INICIO_SESION_POR_IP` o `…_POR_OPERACION` responde 503 y el inicio de sesión queda deshabilitado en ese entorno.
+4. El código solo elige la empresa: debe tener formato válido, existir, estar activa y no suspendida. La cuenta se busca solo dentro de esa empresa por el correo normalizado y debe estar activa y con el correo verificado. No se usa el teléfono, el subdominio ni Google.
+5. Verifica la contraseña siempre, también si no hay cuenta (hash simulado), para no distinguir por tiempo. Cualquier fallo (código, empresa inexistente, inactiva o suspendida, cuenta inexistente, de otra empresa o inactiva, correo sin verificar o contraseña incorrecta) registra el fallo y responde el mismo 401: «No se pudo iniciar sesión con esos datos. Revisa el código de empresa, el correo y la contraseña.». No envía invitaciones ni enlaces.
+6. Con éxito borra solo el contador de la cuenta, cierra la sesión que ese navegador tuviera en la misma empresa (la cookie de ese código, D163: una sesión por empresa en cada navegador) y crea la sesión de la entrega 4. La creación vuelve a comprobar, bajo el bloqueo de la cuenta, que el hash verificado y el correo verificado siguen vigentes; si no, el mismo 401. La sexta sesión responde 409 con el código `maximo_sesiones` y el mensaje que explica cómo cerrar una.
+7. Fija `__Host-almacenity_sesion_<código>` (`Path=/`, `HttpOnly`, `SameSite=Lax`, `Secure`, `Max-Age` hasta el vencimiento, sin `Domain`) y responde `{ codigoEmpresa, venceEn }`, sin el identificador.
+
+**Contraseñas (D76)** — `apps/api/src/seguridad/contrasenas/contrasena-cuenta.ts`:
+
+- Argon2id de `node:crypto` con los parámetros de los operadores (m=19456 KiB, t=2, p=1, sal de 16 bytes, hash de 32), normalización NFKC y formato PHC;
+- verifica bcrypt heredado y Argon2id. Un bcrypt correcto en la entrada central se reemplaza por Argon2id en la misma transacción que crea la sesión; el trigger de la entrega 4 sube la versión de credencial y la sesión nueva nace con la versión nueva;
+- el inicio de sesión heredado y el cambio de contraseña propio verifican ambos formatos, para que una cuenta rehasheada siga entrando por el flujo heredado. **Los hashes nuevos del flujo heredado (registro, cambio y restablecimiento) siguen en bcrypt:** pendiente de conformidad con D76 hasta que la entrega 7 reemplace esos flujos. El flujo heredado no rehashea, porque eso revocaría las sesiones centrales de la cuenta.
+
+**Autenticación por solicitud.** `AutenticacionGuard` autentica con la cookie (`AutenticadorSesionCuenta`) toda ruta privada que llegue con `X-Almacenity-Empresa`, además de las marcadas con `@SesionCuenta()`, y en ese caso no usa el JWT aunque venga. Valida en cada solicitud el host central, el `Origin` en escrituras, la sesión, la cuenta, la versión de credencial, los permisos del rol, que la empresa siga activa (nuevo en esta entrega: una empresa inactiva invalida sus sesiones) y su estado operativo (suspensión, D18). Un `empresaId` del cuerpo o de la consulta no se usa para autorizar. Cambiar la contraseña, el correo, el estado, el rol o la clase revoca las sesiones de la cuenta, incluida la actual (D69).
+
+**Web:**
+
+- `/entrar` (`PaginaEntrar`): código de empresa, correo y contraseña; muestra el mensaje genérico de la API y, ante la sexta sesión, cómo cerrar una desde «Mis sesiones». `/iniciar-sesion` enlaza a `/entrar`.
+- La pestaña guarda solo el código en `sessionStorage` (`almacenity.empresa`) y `api/cliente.ts` envía `X-Almacenity-Empresa`; la cookie la envía el navegador. En una pestaña con código no se lee ni se envía el token heredado de `localStorage`, que se conserva para las pestañas heredadas. Al salir se llama a `cerrar-actual` y se borra el código; una sesión que ya no es válida al cargar solo borra el código. Las rutas protegidas y el botón de salir vuelven a `/entrar` en las pestañas centrales.
+- `/mis-sesiones` (`PaginaMisSesiones`): sesiones abiertas de la cuenta en esa empresa, con «Esta sesión», cerrar una, cerrar las demás y, al cerrar la actual, vuelta a `/entrar`. Aparece en el menú lateral, en «Más» y en la navegación del cliente solo con sesión central.
+
+**Variables operativas requeridas** (sin valores por omisión; mientras falten, el inicio de sesión central no se habilita): `CENTRAL_ORIGEN` (en producción `https`), `LIMITES_CUENTAS_INICIO_SESION_POR_IP`, `LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION` (los umbrales los decide la operación, D142) y `LIMITES_PLATAFORMA_ALMACEN=postgresql` con `DATABASE_URL_PLATAFORMA` para compartir los contadores entre instancias. Además, las migraciones de las entregas 1 a 4 aplicadas (D162) y correos verificados: esta entrega no verifica correos heredados ni migra cuentas, así que hoy ninguna cuenta existente puede entrar por la entrada central hasta que verifique su correo por los flujos de la entrega 7 o la migración.
+
+**Pendiente:**
+
+- tiempo real y notificaciones push con la sesión central (hoy esas pestañas no abren el canal de tiempo real, que usa el JWT);
+- hashes nuevos del flujo heredado en Argon2id (entrega 7 o contracción);
+- purga de sesiones y reversión de la migración de la entrega 4;
+- MFA (entrega 6), invitaciones, restablecimiento y cambio de correo (entrega 7), registro desde el catálogo (entrega 8, D151 y D161), Google (entrega 10) y retiro del flujo heredado (contracción).
+
+**Pruebas.**
+
+- Unitarias nuevas: `seguridad/contrasenas/contrasena-cuenta.spec.ts` (formato y parámetros, sal distinta, bcrypt con rehash solo si es correcta, hash ausente o desconocido, NFKC) y `seguridad/entrada/entrada-central.service.spec.ts` (sesión y cookie `__Host-` sin `Domain`, normalización, rehash, cierre de la sesión anterior del navegador, el mismo 401 para ocho causas, cuenta no vigente al crear, 409 de la sexta, límites antes de consultar, 503 sin umbrales, 404 y 403 por host y `Origin`). `autenticacion.guard.spec.ts`: el encabezado lleva a la cookie en cualquier ruta privada y nunca recurre al token.
+- E2E nueva `test/entrada-central.e2e-spec.ts` (contadores en PostgreSQL): sesión creada con cookie y código; el mismo 401 y el mismo cuerpo para código inexistente o inválido, cuenta inexistente, contraseña incorrecta, correo sin verificar, cuenta inactiva, cuenta de otra empresa, empresa suspendida, teléfono o código en lugar del correo; mismo correo en dos empresas con contraseñas distintas; dos cookies en el mismo navegador donde cada encabezado elige la suya y la de una empresa no vale con el código de otra; `empresaId` en la consulta ignorado; rehash de bcrypt y flujo heredado que sigue entrando; host de subdominio, sin `Origin`, otro `Origin` y teléfono rechazados; encabezado sin cookie o con token heredado rechazado; permisos del rol aplicados; cierre de la sesión anterior del navegador; sexta sesión con 409 y lugar liberado con «cerrar las demás»; revocación por contraseña, por desactivación y por cierre de la actual; suspensión posterior aplicada; contador de fallos en `limites_plataforma`, bloqueo al quinto fallo con la misma respuesta exista o no la cuenta sin afectar otras cuentas; y 503 sin umbrales.
+- Web: `sesion/sesionCentral.test.tsx`, `paginas/PaginaEntrar.test.tsx`, `paginas/PaginaMisSesiones.test.tsx` y casos nuevos en `api/cliente.test.ts` y `componentes/DisenoAplicacion.test.tsx`.
+
+**Verificación.**
+
+En un PostgreSQL desechable (contenedor con datos en `tmpfs`, puerto local aleatorio distinto de 5432, sin volúmenes y sin bases `almacenity*` previas), destruido al terminar; nunca contra la base de desarrollo ni una base real:
+
+- primera corrida de `entrada-central`: fallaron las altas de cuentas porque la base no admite crear una cuenta con el correo ya verificado (entrega 3); la prueba verifica el correo con una actualización posterior. Después, un fallo por un `Max-Age` de 43199 segundos; se aceptan 43190 a 43200;
+- `entrada-central`, `sesiones-cuenta`, `autenticacion`, `credenciales-empresa` y `suspension` juntas: 7 suites y 127 pruebas aprobadas;
+- **suite e2e completa: 126 suites y 2789 de 2789 pruebas aprobadas**;
+- api: 121 suites y 1829 pruebas unitarias; web: 127 archivos y 1960 pruebas;
+- tipos de la api con las pruebas (`tsc --noEmit` sobre `src`, `test` y `prisma`) y de la web (`tsc -b`), lint y formato sin errores.
+
+No se comprobó:
+
+- el comportamiento en un navegador real (cookies `__Host-` sobre `https`, `sessionStorage` por pestaña, dos empresas en pestañas distintas): las pruebas usan supertest y jsdom;
+- las pantallas nuevas visualmente en celular, tableta y escritorio: no hubo revisión visual;
+- ninguna migración en una base real o de desarrollo.

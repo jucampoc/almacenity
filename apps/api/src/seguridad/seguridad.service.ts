@@ -7,7 +7,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { compare, hash } from 'bcryptjs';
+import { hash } from 'bcryptjs';
+import { verificarContrasenaCuenta } from './contrasenas/contrasena-cuenta';
 import {
   calcularPermisosDeRol,
   type CargaToken,
@@ -228,7 +229,7 @@ export class SeguridadService {
       empresaId,
       solicitud.telefono,
     );
-    const contrasenaValida = await compare(
+    const { valida: contrasenaValida } = await verificarContrasenaCuenta(
       solicitud.contrasena,
       usuario ? usuario.contrasenaHash : HASH_SIMULADO,
     );
@@ -408,7 +409,9 @@ export class SeguridadService {
     if (!usuario || !usuario.activo) {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
-    if (!(await compare(solicitud.contrasenaActual, usuario.contrasenaHash))) {
+    if (
+      !(await verificarContrasenaCuenta(solicitud.contrasenaActual, usuario.contrasenaHash)).valida
+    ) {
       throw new BadRequestException(MENSAJE_CONTRASENA_ACTUAL_INCORRECTA);
     }
     await this.repositorio.actualizarContrasena(

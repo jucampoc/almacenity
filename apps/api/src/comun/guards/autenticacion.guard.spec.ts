@@ -149,6 +149,44 @@ describe('AutenticacionGuard', function () {
     });
   });
 
+  it('con el encabezado de empresa autentica cualquier ruta privada con la cookie e ignora el token heredado', async function () {
+    const sesion = {
+      id: 12,
+      empresaId: 3,
+      usuarioId: 7,
+      codigoEmpresa: 'bodega',
+      seguro: true,
+      venceEn: new Date(),
+    };
+    autenticadorSimulado.autenticar.mockResolvedValue({ usuario: vigente, sesion });
+    const solicitud: Partial<SolicitudAutenticada> = {
+      headers: { authorization: 'Bearer token.valido.x', 'x-almacenity-empresa': 'bodega' },
+    };
+
+    await ejecutarConContexto(async function () {
+      await expect(
+        guard.canActivate(crearContexto(ControladorPrueba.prototype.protegida, solicitud)),
+      ).resolves.toBe(true);
+      expect(contextoDePeticion()).toEqual({ usuarioId: 7, empresaId: 3 });
+    });
+    expect(autenticadorSimulado.autenticar).toHaveBeenCalledWith(solicitud);
+    expect(solicitud.sesionCuenta).toEqual(sesion);
+    expect(seguridadSimulada.validarSesion).not.toHaveBeenCalled();
+    expect(empresasSimuladas.empresaDelHostPrivado).not.toHaveBeenCalled();
+  });
+
+  it('con el encabezado de empresa no recurre al token heredado si la cookie no es válida', async function () {
+    autenticadorSimulado.autenticar.mockRejectedValue(
+      new UnauthorizedException('La sesión no es válida o expiró'),
+    );
+    const contexto = crearContexto(ControladorPrueba.prototype.protegida, {
+      headers: { authorization: 'Bearer token.valido.x', 'x-almacenity-empresa': 'bodega' },
+    });
+
+    await expect(guard.canActivate(contexto)).rejects.toThrow(UnauthorizedException);
+    expect(seguridadSimulada.validarSesion).not.toHaveBeenCalled();
+  });
+
   it('responde 401 cuando falta el encabezado Authorization', async function () {
     const contexto = crearContexto(ControladorPrueba.prototype.protegida, { headers: {} });
 

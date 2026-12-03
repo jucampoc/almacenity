@@ -7,9 +7,11 @@ import { PaginaConfirmarPedido } from '../paginas/catalogo/PaginaConfirmarPedido
 import { PaginaPedidoRecibido } from '../paginas/catalogo/PaginaPedidoRecibido';
 import { PaginaProductoCatalogo } from '../paginas/catalogo/PaginaProductoCatalogo';
 import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
+import { PaginaEntrar } from '../paginas/PaginaEntrar';
 import { PaginaIniciarSesion } from '../paginas/PaginaIniciarSesion';
 import { PaginaInicioSegunRol } from '../paginas/PaginaInicioSegunRol';
 import { PaginaInvitacion } from '../paginas/PaginaInvitacion';
+import { PaginaMisSesiones } from '../paginas/PaginaMisSesiones';
 import { PaginaVerificarCorreo } from '../paginas/PaginaVerificarCorreo';
 import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
 import { PaginaPerfil } from '../paginas/PaginaPerfil';
@@ -46,6 +48,7 @@ const rutasDeSecciones: RouteObject[] = SECCIONES.filter(function (seccion) {
 
 export const rutas: RouteObject[] = [
   { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
+  { path: '/entrar', Component: PaginaEntrar },
   { path: '/registro', Component: PaginaRegistro },
   { path: '/invitacion', Component: PaginaInvitacion },
   { path: '/verificar-correo', Component: PaginaVerificarCorreo },
@@ -67,6 +70,7 @@ export const rutas: RouteObject[] = [
         children: [
           { path: '/', Component: PaginaInicioSegunRol },
           { path: '/sin-permiso', Component: PaginaSinPermiso },
+          { path: '/mis-sesiones', Component: PaginaMisSesiones },
           {
             element: <RutaProtegida soloClase="cliente" />,
             children: [{ path: '/perfil', Component: PaginaPerfil }],

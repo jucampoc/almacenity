@@ -226,6 +226,7 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'POST /api/seguridad/sesiones/cerrar-otras': { caso: 'sesiones-cuenta.e2e-spec.ts' },
   'POST /api/seguridad/sesiones/cerrar-actual': { caso: 'sesiones-cuenta.e2e-spec.ts' },
   'POST /api/seguridad/sesiones/:id/cerrar': { caso: 'sesiones-cuenta.e2e-spec.ts' },
+  'POST /api/seguridad/entrada': { caso: 'entrada-central.e2e-spec.ts' },
   'GET /api/seguridad/empleados': CASO_PERFILES,
   'GET /api/seguridad/empleados/:id': CASO_PERFILES,
   'PATCH /api/seguridad/empleados/:id': CASO_PERFILES,

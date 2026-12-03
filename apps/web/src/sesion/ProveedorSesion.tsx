@@ -3,9 +3,19 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { PerfilUsuario, RespuestaInicioSesion } from '@almacenity/tipos';
 import { alEmpresaSuspendida, alSesionExpirada } from '../api/cliente';
 import { iniciarSesion as solicitarInicioSesion, obtenerPerfil } from '../api/seguridad';
+import { cerrarSesionActual, entrarCentral } from '../api/sesiones';
 import { ContextoPush } from '../notificaciones/contextoPush';
 import { useCoordinadorPush } from '../notificaciones/useCoordinadorPush';
-import { borrarToken, guardarToken, leerToken } from './almacenamiento';
+import {
+  borrarEmpresaPestana,
+  borrarToken,
+  guardarEmpresaPestana,
+  guardarToken,
+  haySesionGuardada,
+  leerEmpresaPestana,
+  leerToken,
+  olvidarModoCentral,
+} from './almacenamiento';
 import { ContextoSesion, type ValorSesion } from './contexto';
 import { enSoloLectura } from './soloLectura';
 
@@ -17,34 +27,71 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
   const clienteConsultas = useQueryClient();
   const { valor: valorPush, evaluar: evaluarPush, reiniciar: reiniciarPush } = useCoordinadorPush();
   const [usuario, asignarUsuario] = useState<PerfilUsuario | null>(null);
-  const [cargando, asignarCargando] = useState(function () {
-    return leerToken() !== null;
+  const [cargando, asignarCargando] = useState(haySesionGuardada);
+  const [sesionCentral, asignarSesionCentral] = useState(function () {
+    return leerEmpresaPestana() !== null;
   });
 
-  const cerrarSesion = useCallback(
+  const olvidarSesion = useCallback(
     function () {
-      reiniciarPush(leerToken());
-      borrarToken();
+      if (leerEmpresaPestana() !== null) {
+        borrarEmpresaPestana();
+      } else {
+        reiniciarPush(leerToken());
+        borrarToken();
+      }
+      asignarSesionCentral(false);
       asignarUsuario(null);
       clienteConsultas.clear();
     },
     [clienteConsultas, reiniciarPush],
   );
 
-  const establecerSesion = useCallback(
-    async function (respuesta: RespuestaInicioSesion) {
-      guardarToken(respuesta.tokenAcceso);
+  const cerrarSesion = useCallback(
+    function () {
+      if (leerEmpresaPestana() !== null) {
+        cerrarSesionActual().catch(function () {
+          return undefined;
+        });
+      }
+      olvidarSesion();
+    },
+    [olvidarSesion],
+  );
+
+  const cargarPerfilNuevo = useCallback(
+    async function () {
       let perfil: PerfilUsuario;
       try {
         perfil = await obtenerPerfil();
       } catch (motivo) {
-        cerrarSesion();
+        olvidarSesion();
         throw motivo;
       }
       asignarUsuario(enSoloLectura(perfil));
       evaluarPush(perfil.id, true);
     },
-    [cerrarSesion, evaluarPush],
+    [olvidarSesion, evaluarPush],
+  );
+
+  const establecerSesion = useCallback(
+    async function (respuesta: RespuestaInicioSesion) {
+      olvidarModoCentral();
+      asignarSesionCentral(false);
+      guardarToken(respuesta.tokenAcceso);
+      await cargarPerfilNuevo();
+    },
+    [cargarPerfilNuevo],
+  );
+
+  const iniciarSesionCentral = useCallback(
+    async function (codigoEmpresa: string, correo: string, contrasena: string) {
+      const respuesta = await entrarCentral({ codigoEmpresa, correo, contrasena });
+      guardarEmpresaPestana(respuesta.codigoEmpresa);
+      asignarSesionCentral(true);
+      await cargarPerfilNuevo();
+    },
+    [cargarPerfilNuevo],
   );
 
   const iniciarSesion = useCallback(
@@ -75,23 +122,23 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     function () {
       return alEmpresaSuspendida(function () {
         refrescarSesion().catch(function () {
-          cerrarSesion();
+          olvidarSesion();
         });
       });
     },
-    [refrescarSesion, cerrarSesion],
+    [refrescarSesion, olvidarSesion],
   );
 
   useEffect(
     function () {
-      return alSesionExpirada(cerrarSesion);
+      return alSesionExpirada(olvidarSesion);
     },
-    [cerrarSesion],
+    [olvidarSesion],
   );
 
   useEffect(
     function () {
-      if (!leerToken()) {
+      if (!haySesionGuardada()) {
         return;
       }
       let vigente = true;
@@ -104,7 +151,12 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
         })
         .catch(function () {
           if (vigente) {
-            borrarToken();
+            if (leerEmpresaPestana() !== null) {
+              borrarEmpresaPestana();
+              asignarSesionCentral(false);
+            } else {
+              borrarToken();
+            }
             asignarUsuario(null);
           }
         })
@@ -126,6 +178,8 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
         usuario,
         cargando,
         iniciarSesion,
+        iniciarSesionCentral,
+        sesionCentral,
         establecerSesion,
         cerrarSesion,
         refrescarSesion,
@@ -136,6 +190,8 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
       usuario,
       cargando,
       iniciarSesion,
+      iniciarSesionCentral,
+      sesionCentral,
       establecerSesion,
       cerrarSesion,
       refrescarSesion,

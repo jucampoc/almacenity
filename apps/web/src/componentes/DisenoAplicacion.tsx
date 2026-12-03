@@ -2,7 +2,8 @@ import { LogOut } from 'lucide-react';
 import { Outlet, useNavigate } from 'react-router';
 import { AvisoNotificacionesPush } from '../notificaciones/AvisoNotificacionesPush';
 import { useAbrirDesdeNotificacion } from '../notificaciones/useAbrirDesdeNotificacion';
-import { seccionesDeBarra, seccionesVisibles } from '../rutas/secciones';
+import { SECCION_MIS_SESIONES, seccionesDeBarra, seccionesVisibles } from '../rutas/secciones';
+import { rutaDeEntrada } from '../sesion/almacenamiento';
 import { nombreDelRol } from '../sesion/etiquetasRol';
 import { useSesion } from '../sesion/useSesion';
 import { useTiempoRealPedidos } from '../tiempoReal/useTiempoRealPedidos';
@@ -14,18 +15,21 @@ import { MarcaAplicacion } from './navegacion/MarcaAplicacion';
 import { MenuLateral } from './navegacion/MenuLateral';
 
 export function DisenoAplicacion() {
-  const { usuario, cerrarSesion } = useSesion();
+  const { usuario, cerrarSesion, sesionCentral } = useSesion();
   const navegar = useNavigate();
   useTiempoRealPedidos();
   useAbrirDesdeNotificacion();
-  const secciones = usuario ? seccionesVisibles(usuario) : [];
+  const extras = sesionCentral ? [SECCION_MIS_SESIONES] : [];
+  const secciones = usuario ? [...seccionesVisibles(usuario), ...extras] : [];
   const barra = usuario ? seccionesDeBarra(usuario) : { enBarra: [], enMas: [] };
+  const enMas = [...barra.enMas, ...(usuario ? extras : [])];
   const nombre = usuario?.nombre ?? '';
   const rol = usuario ? nombreDelRol(usuario) : '';
 
   function salir() {
+    const destino = rutaDeEntrada();
     cerrarSesion();
-    navegar('/iniciar-sesion', { replace: true });
+    navegar(destino, { replace: true });
   }
 
   return (
@@ -51,7 +55,7 @@ export function DisenoAplicacion() {
           <Outlet />
         </main>
       </div>
-      <BarraNavegacion enBarra={barra.enBarra} enMas={barra.enMas} />
+      <BarraNavegacion enBarra={barra.enBarra} enMas={enMas} />
     </div>
   );
 }
