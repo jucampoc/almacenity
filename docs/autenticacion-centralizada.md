@@ -1,16 +1,16 @@
 # Autenticación centralizada
 
-Estado: **diseño aprobado; solo la entrega 1 de la sección 8 está en parte en el código, probada en una base desechable.** Nada más de este documento existe todavía en el código, el esquema ni la configuración, salvo la herramienta de revisión de 28a (sección 6.1). La entrega 1 (autorización y roles) está en parte en el código, con pruebas automáticas en una base desechable, y sus dos migraciones están creadas sin aplicar en ninguna base real (sección 8.1). El diseño vigente es el de **D97 a D162** (sección «Diseño vigente»): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador y una entrada central con código de empresa. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice. Las secciones 1 a 6 describen ese diseño anterior y se conservan como historial; la sección 7.5 indica qué decisiones de D43 a D96 siguen vigentes, cuáles quedaron reemplazadas, del todo o en parte, y cuáles estuvieron en suspenso hasta D109. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md).
+Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el código (la 1 en parte; la 3 y la 4 solo como infraestructura), probadas en una base desechable y con sus migraciones sin aplicar en ninguna base real (secciones 8.1 a 8.4).** El resto de este documento no existe todavía en el código, el esquema ni la configuración, salvo la herramienta de revisión de 28a (sección 6.1). El inicio de sesión sigue siendo el heredado, por teléfono y con JWT. El diseño vigente es el de **D97 a D163** (sección «Diseño vigente»): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador y una entrada central con código de empresa. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice. Las secciones 1 a 6 describen ese diseño anterior y se conservan como historial; la sección 7.5 indica qué decisiones de D43 a D96 siguen vigentes, cuáles quedaron reemplazadas, del todo o en parte, y cuáles estuvieron en suspenso hasta D109. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md).
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D162, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D163, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D162)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D163)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D162).**
+**Decisiones aprobadas registradas después (D154 a D163).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
@@ -106,6 +106,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Marca de flujos heredados (D160).** `@FlujoHeredado` es una marca documental, no un control de acceso. D156 no se da por implementada mientras el desarrollador pueda usar esos flujos. La entrega 7 retira esa capacidad con controles efectivos en la API cuando existan los flujos de reemplazo; mientras tanto no se crea ningún mecanismo alternativo de credenciales.
 - **Enlace heredado de HU-12 (D161).** El enlace automático por teléfono del registro actual se conserva como código heredado solo mientras siga ese flujo. El registro nuevo no lo usa. La entrega 8 lo sustituye por el reclamo confirmado de D151, y esa sustitución es requisito previo para habilitar el registro nuevo de clientes.
 - **Historia de migraciones (D162).** `20270107120000_roles_administrador_tienda` y `20270108120000_permiso_clientes_gestionar` se conservan intactas. Antes de desplegar se comprueba el historial de migraciones de cada entorno; si alguno aplicó la versión editada de la primera, el despliegue se detiene hasta acordar su reconciliación (sección 8.1).
+- **Cookie por empresa y contexto por pestaña (D163).** En el origen central cada empresa tiene su propia cookie de sesión, cuyo nombre incluye el código público de la empresa. Cada pestaña guarda solo ese código en `sessionStorage` y lo envía en un encabezado para elegir cuál de sus cookies usa. El encabezado no autoriza: la API valida la sesión, la cuenta, la membresía, la empresa y los permisos en cada solicitud. Límite: una sesión por empresa en cada navegador. Precisa D50 y D136 (sección 3.3).
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -117,7 +118,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 
 ## 1. Qué cambia
 
-> **Diseño histórico reemplazado en parte por D97 a D162.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
+> **Diseño histórico reemplazado en parte por D97 a D163.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
 
 Hoy (D1, opción 1, implementada con las fases 6b, 13 y 15f):
 
@@ -189,7 +190,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D162 (sección 7.5).
+Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D163 (sección 7.5).
 
 ### 3.1 Dominios y entrada
 
@@ -231,7 +232,7 @@ Recomendación: hasta elegir, la persona tiene solo una **sesión de identidad**
 
 ### 3.3 Sesión del panel
 
-> *Sigue vigente, salvo que la sesión queda ligada a la cuenta de la empresa en lugar de a una membresía (D49, D97). D136 permite sesiones independientes por empresa, con contexto por pestaña, y D139 rechaza la sexta sesión.*
+> *Sigue vigente, salvo que la sesión queda ligada a la cuenta de la empresa en lugar de a una membresía (D49, D97). D136 permite sesiones independientes por empresa, con contexto por pestaña, y D139 rechaza la sexta sesión. D163 precisa el transporte: una cookie por empresa en el origen central, con el código de empresa en su nombre, y un encabezado por pestaña con ese código que solo elige la cookie y no autoriza. Implementado como infraestructura en la entrega 4 (sección 8.4).*
 
 Aprobado (D49, D55, D69, D81, D82):
 
@@ -247,7 +248,7 @@ En cada solicitud, el servidor valida:
 3. que la membresía pertenezca a esa identidad, siga activa y sea de esa empresa;
 4. que la empresa admita el acceso según su estado operativo (D18).
 
-Los permisos salen del rol de la membresía, como hoy. El contexto de RLS se fija con la empresa de la membresía validada. El `Host`, un encabezado, un `empresaId` del cuerpo o de la consulta y el subdominio no eligen ni autorizan la empresa (D50).
+Los permisos salen del rol de la membresía, como hoy. El contexto de RLS se fija con la empresa de la membresía validada. El `Host`, un encabezado, un `empresaId` del cuerpo o de la consulta y el subdominio no eligen ni autorizan la empresa (D50). *D163 precisa esta regla:* el encabezado por pestaña con el código de empresa solo elige cuál de las cookies del navegador se usa; la empresa sale de la sesión validada de esa cookie, y una sesión de una empresa no vale en otra.
 
 Recomendación:
 
@@ -421,7 +422,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 **Recomendación** (sección 3.3): identificador aleatorio de 32 bytes con solo su hash guardado (D34), `version_credencial`, cerrar sesión revoca en el servidor, "cerrar todas mis sesiones", verificación de origen contra CSRF, y tiempo real y push validados con la misma sesión.
 
-**Pendiente** (sección 7.2): qué pasa al abrir una sexta sesión y si se guardan metadatos del dispositivo.
+**Pendiente** (sección 7.2): qué pasa al abrir una sexta sesión y si se guardan metadatos del dispositivo. *Resuelto por D139; implementado como infraestructura en la entrega 4 (sección 8.4).*
 
 ### 4.4 Límites de intentos
 
@@ -572,7 +573,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ## 5. Lo que deja de valer al implementarlo
 
-> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D162 se define al replanificar la fase 28.*
+> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D163 se define al replanificar la fase 28.*
 
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
 - La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
@@ -823,6 +824,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D160 | *Vigente: la marca existe; los controles efectivos llegan con la entrega 7.* Flujos heredados: `@FlujoHeredado` es solo una marca documental, no un control de acceso. D156 no se declara implementada mientras el desarrollador pueda usar esos flujos. La entrega 7 debe retirar esa capacidad mediante controles efectivos en la API cuando estén disponibles los flujos de reemplazo. No se crea un mecanismo alternativo de credenciales. Precisa D156 |
 | D161 | *Sin implementar: el enlace heredado sigue en el registro actual (sección 8.1).* Enlace automático por teléfono de HU-12: se conserva como código heredado solo mientras esté vigente el flujo anterior, y el registro nuevo no puede usarlo. La entrega 8 lo sustituye por el reclamo confirmado de D151; esa sustitución es requisito previo para habilitar el registro nuevo de clientes. Precisa D137, D151 y HU-12 |
 | D162 | *Vigente: procedimiento de la sección 8.1.* Historia de migraciones: `20270107120000_roles_administrador_tienda` y `20270108120000_permiso_clientes_gestionar` se conservan intactas. Antes de desplegar se comprueba el historial de migraciones de cada entorno, y el despliegue se detiene si alguno aplicó la versión editada de la primera migración, hasta acordar su reconciliación. Se aplica con el procedimiento de la sección 8.1 |
+| D163 | *Aprobada el 2026-12-03, al implementar la entrega 4; implementada como infraestructura (sección 8.4).* Cookie de sesión por empresa y contexto por pestaña: en el origen central, cada empresa tiene su propia cookie de sesión `HttpOnly`, `Secure` y `SameSite=Lax`, sin `Domain`, cuyo nombre incluye el código público de la empresa. Cada pestaña guarda solo el código de empresa en `sessionStorage` y lo envía en un encabezado para elegir cuál de sus cookies usa la solicitud. El encabezado no autoriza: la API valida en cada solicitud la sesión, la cuenta, la membresía, la empresa y los permisos. Límite: una sesión por empresa en cada navegador. Precisa D50 (sección 3.3) y D136 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -933,7 +935,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 | Enlace heredado por teléfono de HU-12 | D161 (requisito previo del registro nuevo) |
 | Versión editada de `20270107120000` en algún entorno | D162 (comprobar y detener el despliegue) |
 
-### 7.5 Estado de D43 a D96 con D97 a D162
+### 7.5 Estado de D43 a D96 con D97 a D163
 
 Las decisiones reemplazadas se conservan como historial. «En parte» significa que solo sigue vigente lo que la nota de la fila indica (sección 7.1 y sección 14 de `arquitectura-multiempresa.md`).
 
@@ -1025,10 +1027,11 @@ Decisiones anteriores a D43 y de D97 a D161 afectadas por D105 a D162:
 | D154 | Precisada: pedidos, historial y auditoría de perfiles inactivos | D158, D159 |
 | D156 | Precisada: la marca de flujos heredados no es un control de acceso | D160 |
 | D137, D151 | Precisadas: el enlace heredado de HU-12 se sustituye antes del registro nuevo | D161 |
+| D50, D136 | Precisadas: una cookie por empresa en el origen central, elegida por un encabezado por pestaña que no autoriza | D163 |
 
 ### 7.6 Estado para empezar la implementación
 
-**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162). Con ellos, D97 a D162 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones. No quedan propuestas pendientes de aprobación (sección 7.2).
+**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163). Con ellos, D97 a D163 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones. No quedan propuestas pendientes de aprobación (sección 7.2).
 
 **Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación; elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención.
 
@@ -1047,7 +1050,7 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 1. **Autorización y roles** (D105 a D107, D113, D119, D120, D127, D128): permisos separados del Administrador de tienda en la clase `empleado`, rol predeterminado «Empleado», validación de permiso y empresa propietaria del dato en cada operación y revisión de denegación por defecto. No depende del nuevo inicio de sesión. **Implementada en parte y probada en una base desechable; migraciones sin aplicar en ninguna base real; partes diferidas a la entrega 7 y puntos pendientes (sección 8.1).**
 2. **Código de empresa** (D133, D146, D153): campo propio, distinto de `identificador` y de `subdominio`, con formato canónico, unicidad, estabilidad y registro de códigos retirados; código inicial de las empresas existentes desde el subdominio cuando cumple D146 y no está reservado, asignación por un operador en los demás casos y nombres reservados de D21 aplicados al código (D153). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real (sección 8.2).**
 3. **Correo y enlaces** (D84, D97, D124, D130, D131, D144, D145): correo verificado por cuenta, interfaz de envío desacoplada con un canal local para desarrollo, y enlaces aleatorios, de un solo uso y con vencimiento (invitaciones de 24 y 72 horas, restablecimiento y cambio de correo de una hora). **Infraestructura implementada y probada en una base desechable; migración sin aplicar en ninguna base real; los flujos que la usan siguen en la entrega 7 y el proveedor de correo sigue pendiente (sección 8.3).**
-4. **Sesiones y límites** (D55, D69, D81, D82, D139, D142, D149): sesión en el servidor con cookie, máximo de cinco con rechazo de la sexta, contadores en PostgreSQL con el umbral de D80 y umbrales por IP y operación en configuración explícita.
+4. **Sesiones y límites** (D55, D69, D81, D82, D136, D139, D142, D149, D163): sesión en el servidor con cookie, máximo de cinco con rechazo de la sexta, contadores en PostgreSQL con el umbral de D80 y umbrales por IP y operación en configuración explícita. **Infraestructura implementada y probada en una base desechable; migración sin aplicar en ninguna base real; la entrega 5 emite las sesiones al iniciar sesión (sección 8.4).**
 5. **Entrada central** (D76, D97 a D99, D136): código de empresa, correo y contraseña en `app.almacenity.com`, Argon2id con rehash y contexto de empresa por pestaña.
 6. **MFA administrativo** (D108, D114, D121, D129, D148, D152): passkeys, TOTP y códigos de recuperación de un solo uso, exigidos antes del panel a las cuentas administrativas. También se exige a la clase `desarrollador` (D152).
 7. **Alta, restablecimiento y cambio de correo** (D100, D101, D116, D117, D122, D123, D135, D138, D145, D156, D160): invitaciones como enlace de activación, aceptaciones, restablecimiento iniciado por un administrador y cambio de correo con reautenticación y aviso al correo anterior. Al ponerlos en funcionamiento, retirar los flujos heredados y el acceso del desarrollador a ellos con controles efectivos en la API, no solo con la marca `@FlujoHeredado` (D160).
@@ -1361,4 +1364,95 @@ No se comprobó:
 
 - la aplicación de la migración en ninguna base real ni en la de desarrollo, ni si alguna empresa tiene correos que chocan al normalizarlos (la migración se detendría);
 - ningún envío real de correo: no hay proveedor;
+- pantallas: no hubo cambios en la web.
+
+### 8.4 Estado de la entrega 4 (sesiones y límites)
+
+**Estado: infraestructura implementada y probada en una base desechable con datos ficticios** (resultados en «Verificación»). La migración **no se ha aplicado** en la base de desarrollo, en producción ni en ninguna base real. **Ningún flujo emite todavía estas sesiones:** el inicio de sesión sigue siendo el heredado, por teléfono, en el subdominio y con JWT en `localStorage`, sin cambios. La entrada central (entrega 5) creará las sesiones y fijará la cookie; hasta entonces solo las crean las pruebas. No se implementaron la entrada central, la selección de empresa, el alta, las invitaciones, el restablecimiento, el cambio de correo ni el MFA.
+
+**Decisión adicional (D163).** D136 pide sesiones independientes por empresa con contexto por pestaña, pero una sola cookie `HttpOnly` del origen central se comparte entre todas las pestañas, y la sección 3.3 decía que un encabezado no elige la empresa (D50). El dueño del producto aprobó el 2026-12-03 una cookie por empresa, con el código público en su nombre, elegida por un encabezado por pestaña que no autoriza. Límite aceptado: una sesión por empresa en cada navegador.
+
+**Migración creada, sin aplicar:** `apps/api/prisma/migrations/20270113120000_sesiones_cuenta`, posterior a `20270112120000_correo_enlaces_cuenta`. No modifica migraciones anteriores. Antes de aplicarla con `npm run db:deploy` en un entorno valen las comprobaciones de la sección 8.1 (D162).
+
+**Versión de credencial (D69, D81):**
+
+- columna `usuarios.version_credencial` (empieza en 1, `CHECK` mayor o igual que 1);
+- el trigger `usuarios_version_credencial` la sube en uno al cambiar la contraseña o el correo, al desactivar la cuenta y al cambiar su rol o su clase (las condiciones de la membresía en el modelo actual, donde la cuenta es la membresía). También la sube si quien actualiza la incrementa a propósito, para revocar todas las sesiones de la cuenta. Ignora cualquier otro valor: no se puede bajar ni saltar. Los cambios de nombre o teléfono no la cambian;
+- el trigger `usuarios_revocar_sesiones` cierra en el acto, con motivo `revocacion`, las sesiones abiertas de la cuenta cuando cambia la versión. Corre con los permisos de quien actualiza y RLS lo limita a la empresa de la cuenta. La validación de cada solicitud ya rechaza por la versión, así que el cierre deja constancia;
+- reactivar una cuenta no revive sus sesiones.
+
+**Tabla `sesiones_cuenta`** (tabla de negocio con RLS activo y forzado por empresa):
+
+- guarda solo el hash SHA-256 (`identificador_hash`, único) de un identificador opaco de 32 bytes aleatorios; la cuenta, con llave compuesta hacia `usuarios(empresa_id, id)` y `RESTRICT`; la versión de credencial; y metadatos mínimos para reconocer la sesión: `descripcion` (navegador y sistema genéricos, por ejemplo «Chrome en Android», de hasta 80 caracteres), `creada_en`, `ultima_actividad_en` y `vence_en`. No guarda la IP, el agente completo ni huellas del dispositivo (D139);
+- `vence_en` es siempre `creada_en + 12 horas` (`CHECK`, D81). La inactividad máxima de 60 minutos se mide con `ultima_actividad_en`, que cada solicitud válida renueva;
+- el trigger `sesiones_cuenta_proteger` exige que la sesión nazca abierta y con su actividad igual a la creación, toma la versión de credencial de la cuenta, rechaza cuentas inactivas y bloquea la fila de la cuenta para contar sus sesiones abiertas: con cinco, rechaza la sexta (`sesiones_cuenta_maximo`) sin cerrar ninguna (D82, D139). Después solo deja avanzar la última actividad y registrar una vez el cierre con su motivo (`cierre` o `revocacion`); el resto de las columnas no cambia;
+- una sesión abierta es la que no se cerró, no venció, no lleva 60 minutos sin actividad y conserva la versión de credencial de una cuenta activa. Las vencidas no cuentan para el máximo.
+
+**Componentes de la API:**
+
+- `apps/api/src/seguridad/sesiones/`:
+  - `SesionesCuentaService.crear({ empresaId, usuarioId, agente })`: genera el identificador, guarda solo su hash y devuelve el identificador y el vencimiento para la cookie. Con cinco sesiones abiertas responde 409 con el código `maximo_sesiones` y un mensaje que explica cómo cerrar una (desde «Mis sesiones» en otro dispositivo) o esperar a que alguna venza. Para una cuenta inactiva no crea nada. La entrega 5 la usará después de validar la contraseña;
+  - `validar(empresaId, identificador)`: una sola sentencia que comprueba la sesión, la cuenta activa y la versión de credencial dentro de la empresa, y renueva la actividad;
+  - `listar`, `cerrar`, `cerrarOtras` y `revocarCuenta` (revocación desde el servidor: sube la versión de credencial);
+  - `AutenticadorSesionCuenta`: exige el host del origen central (`CENTRAL_ORIGEN`; sin configurar, las rutas no existen y responden 404), el `Origin` del origen central en las escrituras (contra CSRF, porque `Lax` envía la cookie en navegaciones), el encabezado `X-Almacenity-Empresa` con un código de empresa válido y la cookie de esa empresa, sin repetir. Busca la empresa por el código, valida la sesión dentro de ella y después la cuenta, los permisos de su rol y el estado operativo de la empresa (D18), como el JWT heredado. El código no autoriza: una sesión de una empresa no vale con el código de otra, y un `empresaId` del cuerpo o de la consulta se ignora;
+  - cookie `__Host-almacenity_sesion_<código>` en `https` (`almacenity_sesion_<código>` en `http` local), con `Path=/`, `HttpOnly`, `SameSite=Lax`, `Max-Age` hasta el vencimiento y `Secure`, sin `Domain`. El identificador no va nunca en `localStorage` ni en la respuesta.
+- `AutenticacionGuard` (global): las rutas marcadas con `@SesionCuenta()` se autentican solo con esa cookie; el token heredado no sirve en ellas. Las demás rutas siguen igual, con el JWT heredado. `PermisosGuard` y la denegación por defecto (D107) aplican igual.
+- Rutas de sesiones propias (`@SesionCuenta()` y `@SoloSesion()`), solo en el origen central:
+  - `GET /api/seguridad/sesiones`: sesiones abiertas de la cuenta en esa empresa, con descripción, fechas y cuál es la actual, sin identificadores ni hashes;
+  - `POST /api/seguridad/sesiones/:id/cerrar`: cierra una sesión propia (404 si es ajena o ya está cerrada); si es la actual, borra la cookie;
+  - `POST /api/seguridad/sesiones/cerrar-otras`: cierra las demás sesiones propias de esa empresa;
+  - `POST /api/seguridad/sesiones/cerrar-actual`: cierra la sesión actual y borra la cookie.
+- `apps/api/src/seguridad/limites-cuentas/` (`LimitesCuentasService`), para la entrada central, la reautenticación y el MFA (entregas 5 a 7):
+  - contadores separados por operación (`inicio_sesion`, `reautenticacion`, `verificacion_mfa`) y, en cada una, por cuenta (empresa y correo normalizado), por IP y por operación en la empresa (D142);
+  - cuenta: cinco fallos en 15 minutos con las demoras progresivas de plataforma (1 y 2 segundos desde el tercer fallo), fijo y no configurable (D80, D149). Un acierto borra solo el contador de la cuenta;
+  - IP y operación: ventanas de 15 minutos, sin demoras progresivas ni bloqueos más largos que la ventana. **Sin umbrales por omisión:** se configuran con `LIMITES_CUENTAS_<OPERACION>_POR_IP` y `LIMITES_CUENTAS_<OPERACION>_POR_OPERACION`; mientras falten, la operación responde 503 en vez de usar valores inventados. Se calibran con métricas (D142, sección 7.3);
+  - se cuentan con los datos de la solicitud, exista o no la cuenta, y al superarlos responde 429 con el mensaje genérico de intentos, sin el correo;
+  - usan el almacén compartido y atómico de PostgreSQL de los límites de plataforma (`limites_plataforma` y sus funciones, a través de la conexión de plataforma), con claves propias (`cuentas:…`) guardadas como hash. La sección 4.4 recomendaba un almacén separado; se reutilizó el existente, como en la entrega 3, porque sus funciones ya son atómicas y su purga no borra ventanas vigentes ni pierde incrementos concurrentes.
+
+**Impacto en lo compartido.** No cambian las sesiones ni los límites de los operadores de plataforma, ni las funciones de `limites_plataforma`. Cambios en código compartido: `AutenticacionGuard` (nueva rama para rutas con `@SesionCuenta()`), `SolicitudAutenticada` (campo `sesionCuenta`) y el modelo `Usuario` (`versionCredencial`). Los flujos heredados que cambian contraseña, correo, estado o rol suben la versión de credencial, lo que solo afecta a las sesiones nuevas (el JWT heredado no la usa).
+
+**Configuración nueva** (`apps/api/.env.example`): `CENTRAL_ORIGEN` (vacía: rutas de sesiones de cuentas desactivadas; en producción debe ser `https`) y las seis variables `LIMITES_CUENTAS_*`, vacías.
+
+**Pendiente:**
+
+- entrega 5: crear la sesión al iniciar sesión en el origen central, fijar la cookie, guardar el código de empresa en `sessionStorage` por pestaña y enviar el encabezado desde la web, y configurar los umbrales de IP y operación;
+- pantalla «Mis sesiones» en la web (hoy solo la API);
+- purga de sesiones cerradas o vencidas: no existe; las filas se conservan;
+- tiempo real y notificaciones push con la misma sesión (recomendación de la sección 3.3);
+- reversión: no hay script; revertir borraría las sesiones y la versión de credencial y necesita una decisión antes de escribirse (D147).
+
+**Pruebas.**
+
+- Unitarias nuevas:
+  - `seguridad/sesiones/reglas-sesiones.spec.ts`: identificador opaco y su hash, cookie por empresa con `__Host-`, atributos y cierre, código de la cabecera y descripción genérica del agente;
+  - `sesiones-cuenta.service.spec.ts`: solo el hash, rechazo de la sexta con 409 sin cerrar ninguna, cuenta inactiva, identificadores mal formados, sesión actual en la lista y cierre ajeno con 404;
+  - `autenticador-sesion-cuenta.service.spec.ts`: host y origen central, `Origin` en escrituras, encabezado y cookie de la empresa, cookie repetida, el código que no autoriza, cuenta no vigente o de otra empresa, empresa suspendida y cookie local sin `__Host-`;
+  - `origen-central.service.spec.ts`;
+  - `limites-cuentas/limites-cuentas.service.spec.ts`: umbral de D80, 503 sin umbrales de IP u operación, demoras progresivas y fin de la ventana, separación por cuenta, empresa, IP y operación, respuesta igual exista o no la cuenta y acierto que borra solo la cuenta;
+  - `comun/guards/autenticacion.guard.spec.ts`: rutas con sesión de cuenta autenticadas por cookie y no por el token.
+- E2E nueva `test/sesiones-cuenta.e2e-spec.ts`:
+  - persistencia: solo el hash, columnas mínimas, 12 horas exactas, protecciones de la base y RLS;
+  - vencimiento absoluto a las 12 horas, inactividad de 60 minutos con renovación, y vencidas fuera del máximo;
+  - máximo de cinco: rechazo de la sexta sin cerrar ninguna, nueve altas concurrentes que dejan exactamente cinco, la base que también rechaza la sexta, cerrar una que libera lugar y máximo por cuenta;
+  - revocación al cambiar contraseña (por el rol de la api), correo, estado y rol, sin revivir al reactivar, sin revocar por nombre o teléfono, y revocación desde el servidor;
+  - rutas: lista propia sin identificadores, 404 fuera del origen central, token heredado rechazado, `Origin` exigido, cerrar otras, cerrar la actual con la cookie borrada y sin cerrar sesiones ajenas;
+  - varias empresas en el mismo navegador: cada código elige su cookie y su cuenta, cerrar una no afecta a la otra, y la sesión de una empresa no vale con el código de otra;
+  - límites en PostgreSQL: dos instancias con contadores compartidos sin perder incrementos concurrentes, bloqueo de la cuenta en todas las instancias sin afectar otras cuentas de la misma IP, y purga concurrente que no borra ventanas vigentes ni pierde incrementos.
+- Actualizadas: `privilegios-base`, `aislamiento-semilla` y `aislamiento-usuarios-negocio` (tabla y llave nuevas; ahora 25 llaves), `aislamiento/inventario-rutas.ts` (las cuatro rutas), `borrar-empresa-de-prueba.ts`, `entorno-e2e.ts` y `dominio-e2e.ts` (origen central de pruebas), y dos pruebas unitarias de `seguridad` con el campo nuevo.
+
+**Verificación.**
+
+Todas en un PostgreSQL desechable (contenedor con datos en `tmpfs`, puerto local aleatorio, sin volúmenes y sin bases `almacenity*` previas), destruido al terminar; nunca contra la base de desarrollo ni una base real:
+
+- `sesiones-cuenta`: 30 pruebas, aprobadas sola, con las suites corregidas y en la suite completa;
+- primera corrida de la suite completa: 3 fallos en 2 suites por pruebas que enumeran todo y no conocían esta entrega. `suspension-empresa` recorría las rutas privadas con el JWT del subdominio, y las nuevas responden 404 porque solo existen en el origen central: ahora las excluye y la suspensión de estas rutas se prueba en `sesiones-cuenta`. `migracion-roles-por-empresa` reaplica una migración antigua que cambia `rol_id`, y el trigger nuevo sube `version_credencial`: su huella de usuarios ya no compara esa columna. Después, esas tres suites juntas: 46 pruebas aprobadas;
+- **suite e2e completa, segunda corrida: 125 suites y 2776 de 2776 pruebas aprobadas**;
+- api: 119 suites y 1807 pruebas unitarias;
+- tipos de la api con las pruebas (`tsc --noEmit` sobre `src`, `test` y `prisma`) y de la web (`tsc -b`), lint y formato sin errores. No se ejecutaron las pruebas de la web, que no cambió;
+- `prisma validate` y `prisma generate`; `prisma migrate diff` entre la base desechable migrada y `schema.prisma` no muestra diferencias de esta entrega (solo una anterior, el nombre de la llave `invitaciones_dueno_usuario_id_fkey`; Prisma no compara los índices parciales).
+
+No se comprobó:
+
+- la aplicación de la migración en ninguna base real ni en la de desarrollo;
+- el comportamiento en un navegador real (cookies `__Host-`, `sessionStorage` por pestaña): no hay pantalla ni flujo que emita sesiones; las pruebas envían la cookie y el encabezado con supertest;
 - pantallas: no hubo cambios en la web.

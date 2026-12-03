@@ -36,6 +36,7 @@ function crearUsuario(cambios: Partial<Usuario>): Usuario {
     telefono: '3101234567',
     correo: null,
     correoVerificadoEn: null,
+    versionCredencial: 1,
     contrasenaHash: 'hash',
     clase: 'cliente',
     rolId: 5,

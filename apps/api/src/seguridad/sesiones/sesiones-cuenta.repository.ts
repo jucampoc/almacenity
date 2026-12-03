@@ -1,0 +1,148 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import type { Transaccion } from '../seguridad.repository';
+import { MAXIMO_SESIONES_POR_CUENTA } from './reglas-sesiones';
+
+export interface DatosNuevaSesionCuenta {
+  empresaId: number;
+  usuarioId: number;
+  identificadorHash: string;
+  descripcion: string | null;
+}
+
+export type ResultadoCreacionSesion =
+  | { resultado: 'creada'; id: number; venceEn: Date }
+  | { resultado: 'cuenta_no_vigente' }
+  | { resultado: 'maximo' };
+
+export interface SesionCuentaValidada {
+  id: number;
+  usuarioId: number;
+  venceEn: Date;
+}
+
+export interface SesionCuentaListada {
+  id: number;
+  descripcion: string | null;
+  creadaEn: Date;
+  ultimaActividadEn: Date;
+  venceEn: Date;
+}
+
+@Injectable()
+export class SesionesCuentaRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async buscarEmpresaPorCodigo(codigo: string): Promise<number | null> {
+    const empresa = await this.prisma.fueraDeEmpresa('resolucion-de-empresa', function (cliente) {
+      return cliente.empresa.findUnique({ where: { codigoEmpresa: codigo }, select: { id: true } });
+    });
+    return empresa?.id ?? null;
+  }
+
+  crear(datos: DatosNuevaSesionCuenta): Promise<ResultadoCreacionSesion> {
+    return this.prisma.enEmpresaDeSesion(datos.empresaId, async function (tx) {
+      const cuentas = await tx.$queryRaw<{ version: number }[]>`
+        SELECT u.version_credencial AS "version"
+        FROM usuarios u
+        WHERE u.empresa_id = ${datos.empresaId} AND u.id = ${datos.usuarioId} AND u.activo
+        FOR UPDATE`;
+      const cuenta = cuentas[0];
+      if (!cuenta) {
+        return { resultado: 'cuenta_no_vigente' };
+      }
+      const conteo = await tx.$queryRaw<{ abiertas: number }[]>`
+        SELECT count(*)::int AS "abiertas"
+        FROM sesiones_cuenta s
+        WHERE s.empresa_id = ${datos.empresaId}
+          AND s.usuario_id = ${datos.usuarioId}
+          AND s.cerrada_en IS NULL
+          AND s.version_credencial = ${cuenta.version}
+          AND now() < s.vence_en
+          AND now() < s.ultima_actividad_en + interval '60 minutes'`;
+      if ((conteo[0]?.abiertas ?? 0) >= MAXIMO_SESIONES_POR_CUENTA) {
+        return { resultado: 'maximo' };
+      }
+      const filas = await tx.$queryRaw<{ id: number; venceEn: Date }[]>`
+        INSERT INTO sesiones_cuenta
+          (empresa_id, usuario_id, identificador_hash, version_credencial, descripcion, vence_en)
+        VALUES (${datos.empresaId}, ${datos.usuarioId}, ${datos.identificadorHash}, ${cuenta.version},
+          ${datos.descripcion}, CURRENT_TIMESTAMP + interval '12 hours')
+        RETURNING id, vence_en AS "venceEn"`;
+      return { resultado: 'creada', id: filas[0].id, venceEn: filas[0].venceEn };
+    });
+  }
+
+  async validar(
+    empresaId: number,
+    identificadorHash: string,
+  ): Promise<SesionCuentaValidada | null> {
+    const filas = await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
+      return tx.$queryRaw<SesionCuentaValidada[]>`
+        UPDATE sesiones_cuenta s
+        SET ultima_actividad_en = GREATEST(s.ultima_actividad_en, now())
+        FROM usuarios u
+        WHERE s.identificador_hash = ${identificadorHash}
+          AND s.empresa_id = ${empresaId}
+          AND s.cerrada_en IS NULL
+          AND now() < s.vence_en
+          AND now() < s.ultima_actividad_en + interval '60 minutes'
+          AND u.empresa_id = s.empresa_id
+          AND u.id = s.usuario_id
+          AND u.activo
+          AND u.version_credencial = s.version_credencial
+        RETURNING s.id, s.usuario_id AS "usuarioId", s.vence_en AS "venceEn"`;
+    });
+    return filas[0] ?? null;
+  }
+
+  listarAbiertas(empresaId: number, usuarioId: number): Promise<SesionCuentaListada[]> {
+    return this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
+      return tx.$queryRaw<SesionCuentaListada[]>`
+        SELECT s.id, s.descripcion, s.creada_en AS "creadaEn",
+          s.ultima_actividad_en AS "ultimaActividadEn", s.vence_en AS "venceEn"
+        FROM sesiones_cuenta s
+        JOIN usuarios u ON u.empresa_id = s.empresa_id AND u.id = s.usuario_id
+        WHERE s.empresa_id = ${empresaId}
+          AND s.usuario_id = ${usuarioId}
+          AND s.cerrada_en IS NULL
+          AND now() < s.vence_en
+          AND now() < s.ultima_actividad_en + interval '60 minutes'
+          AND u.activo
+          AND u.version_credencial = s.version_credencial
+        ORDER BY s.ultima_actividad_en DESC, s.id DESC`;
+    });
+  }
+
+  async cerrar(empresaId: number, usuarioId: number, sesionId: number): Promise<boolean> {
+    const filas = await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
+      return tx.$queryRaw<{ id: number }[]>`
+        UPDATE sesiones_cuenta
+        SET cerrada_en = now(), motivo_cierre = 'cierre'
+        WHERE id = ${sesionId} AND empresa_id = ${empresaId} AND usuario_id = ${usuarioId}
+          AND cerrada_en IS NULL
+        RETURNING id`;
+    });
+    return filas.length === 1;
+  }
+
+  cerrarOtras(empresaId: number, usuarioId: number, sesionActualId: number): Promise<number> {
+    return this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
+      return tx.$executeRaw`
+        UPDATE sesiones_cuenta
+        SET cerrada_en = now(), motivo_cierre = 'cierre'
+        WHERE empresa_id = ${empresaId} AND usuario_id = ${usuarioId} AND id <> ${sesionActualId}
+          AND cerrada_en IS NULL`;
+    });
+  }
+
+  async revocarCuenta(empresaId: number, usuarioId: number, tx?: Transaccion): Promise<boolean> {
+    async function revocar(cliente: Transaccion): Promise<boolean> {
+      const filas = await cliente.$executeRaw`
+        UPDATE usuarios SET version_credencial = version_credencial + 1
+        WHERE empresa_id = ${empresaId} AND id = ${usuarioId}`;
+      return filas === 1;
+    }
+    return tx ? revocar(tx) : this.prisma.enEmpresaDeSesion(empresaId, revocar);
+  }
+}

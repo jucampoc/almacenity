@@ -24,6 +24,7 @@ const TABLAS_CON_EMPRESA = [
   'clientes',
   'clientes_estado_historial',
   'enlaces_cuenta',
+  'sesiones_cuenta',
   'categorias',
   'cuartos',
   'ubicaciones',

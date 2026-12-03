@@ -10,6 +10,7 @@ import request from 'supertest';
 import { CODIGO_EMPRESA_SUSPENDIDA, type RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { CLAVE_PUBLICO } from './../src/comun/decoradores/publico.decorator';
+import { CLAVE_SESION_CUENTA } from './../src/comun/decoradores/sesion-cuenta.decorator';
 import { CLAVE_RUTA_PLATAFORMA } from './../src/comun/decoradores/plataforma.decorator';
 import { PREFIJO_API, configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -65,6 +66,8 @@ function rutasPrivadas(app: NestExpressApplication): RutaPrivada[] {
           metodo === undefined ||
           Reflect.getMetadata(CLAVE_PUBLICO, manejador) ||
           Reflect.getMetadata(CLAVE_PUBLICO, clase) ||
+          Reflect.getMetadata(CLAVE_SESION_CUENTA, manejador) ||
+          Reflect.getMetadata(CLAVE_SESION_CUENTA, clase) ||
           Reflect.getMetadata(CLAVE_RUTA_PLATAFORMA, manejador)
         ) {
           continue;

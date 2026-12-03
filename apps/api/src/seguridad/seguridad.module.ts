@@ -28,6 +28,12 @@ import { RolesService } from './roles/roles.service';
 import { SeguridadController } from './seguridad.controller';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
+import { LimitesCuentasService } from './limites-cuentas/limites-cuentas.service';
+import { AutenticadorSesionCuenta } from './sesiones/autenticador-sesion-cuenta.service';
+import { OrigenCentralService } from './sesiones/origen-central.service';
+import { SesionesCuentaController } from './sesiones/sesiones-cuenta.controller';
+import { SesionesCuentaRepository } from './sesiones/sesiones-cuenta.repository';
+import { SesionesCuentaService } from './sesiones/sesiones-cuenta.service';
 
 @Module({
   imports: [
@@ -53,6 +59,7 @@ import { SeguridadService } from './seguridad.service';
     RolesController,
     InvitacionesController,
     EmpleadosController,
+    SesionesCuentaController,
   ],
   providers: [
     SeguridadService,
@@ -69,10 +76,15 @@ import { SeguridadService } from './seguridad.service';
     EnlacesCuentaRepository,
     EnvioEnlacesService,
     LimitesEnlacesService,
+    OrigenCentralService,
+    SesionesCuentaService,
+    SesionesCuentaRepository,
+    AutenticadorSesionCuenta,
+    LimitesCuentasService,
     { provide: APP_GUARD, useClass: GuardLimites },
     { provide: APP_GUARD, useClass: AutenticacionGuard },
     { provide: APP_GUARD, useClass: PermisosGuard },
   ],
-  exports: [SeguridadService],
+  exports: [SeguridadService, SesionesCuentaService, LimitesCuentasService],
 })
 export class SeguridadModule {}

@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
-import { DOMINIO_E2E, ORIGEN_PLATAFORMA_E2E } from './dominio-e2e';
+import { DOMINIO_E2E, ORIGEN_CENTRAL_E2E, ORIGEN_PLATAFORMA_E2E } from './dominio-e2e';
 
 const LIMITES_DE_PRUEBA: Record<string, string> = {
   LIMITE_PETICIONES_POR_MINUTO: '100000',
@@ -45,6 +45,7 @@ process.env.CONTEXTO_EMPRESA_ESTRICTO ??= 'true';
 process.env.EMPRESA_PUBLICA_LOCAL ??= 'principal';
 process.env.DOMINIO_PUBLICO = DOMINIO_E2E;
 process.env.PLATAFORMA_ORIGEN = ORIGEN_PLATAFORMA_E2E;
+process.env.CENTRAL_ORIGEN = ORIGEN_CENTRAL_E2E;
 process.env.PURGA_SESIONES_PLATAFORMA = 'desactivada';
 process.env.PURGA_LIMITES_PLATAFORMA = 'desactivada';
 process.env.LIMITES_PLATAFORMA_ALMACEN = 'memoria';

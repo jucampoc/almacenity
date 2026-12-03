@@ -8,6 +8,8 @@ import { contextoDePeticion, ejecutarConContexto } from '../contexto/contexto-pe
 import { EmpresaPublicaService, SIN_SUBDOMINIO } from '../empresa-publica/empresa-publica.service';
 import { ControladorPlataforma } from '../decoradores/plataforma.decorator';
 import { Publico } from '../decoradores/publico.decorator';
+import { SesionCuenta } from '../decoradores/sesion-cuenta.decorator';
+import type { AutenticadorSesionCuenta } from '../../seguridad/sesiones/autenticador-sesion-cuenta.service';
 import type { SolicitudAutenticada, UsuarioAutenticado } from '../tipos/solicitud-autenticada';
 import { AutenticacionGuard } from './autenticacion.guard';
 
@@ -19,6 +21,9 @@ class ControladorPrueba {
 
   @ControladorPlataforma()
   dePlataforma(this: void) {}
+
+  @SesionCuenta()
+  conSesionDeCuenta(this: void) {}
 }
 
 function crearContexto(
@@ -56,6 +61,7 @@ describe('AutenticacionGuard', function () {
     empresaDelHostPrivado: jest.fn(),
     exigeSubdominioPrivado: jest.fn(),
   };
+  const autenticadorSimulado = { autenticar: jest.fn() };
   let guard: AutenticacionGuard;
 
   beforeEach(function () {
@@ -69,6 +75,7 @@ describe('AutenticacionGuard', function () {
       new Reflector(),
       seguridadSimulada as unknown as SeguridadService,
       empresasSimuladas as unknown as EmpresaPublicaService,
+      autenticadorSimulado as unknown as AutenticadorSesionCuenta,
     );
   });
 
@@ -100,6 +107,46 @@ describe('AutenticacionGuard', function () {
     });
     expect(seguridadSimulada.validarSesion).not.toHaveBeenCalled();
     expect(empresasSimuladas.empresaDelHostPrivado).not.toHaveBeenCalled();
+  });
+
+  it('en rutas con sesión de cuenta autentica con la cookie, no con el token heredado', async function () {
+    const sesion = {
+      id: 11,
+      empresaId: 3,
+      usuarioId: 7,
+      codigoEmpresa: 'bodega',
+      seguro: true,
+      venceEn: new Date(),
+    };
+    autenticadorSimulado.autenticar.mockResolvedValue({ usuario: vigente, sesion });
+    const solicitud: Partial<SolicitudAutenticada> = {
+      headers: { authorization: 'Bearer token.valido.x' },
+    };
+
+    await ejecutarConContexto(async function () {
+      await expect(
+        guard.canActivate(crearContexto(ControladorPrueba.prototype.conSesionDeCuenta, solicitud)),
+      ).resolves.toBe(true);
+      expect(contextoDePeticion()).toEqual({ usuarioId: 7, empresaId: 3 });
+    });
+    expect(solicitud.usuario).toEqual(vigente);
+    expect(solicitud.sesionCuenta).toEqual(sesion);
+    expect(seguridadSimulada.validarSesion).not.toHaveBeenCalled();
+  });
+
+  it('en rutas con sesión de cuenta propaga el rechazo del autenticador sin fijar contexto', async function () {
+    autenticadorSimulado.autenticar.mockRejectedValue(
+      new UnauthorizedException('La sesión no es válida o expiró'),
+    );
+
+    await ejecutarConContexto(async function () {
+      await expect(
+        guard.canActivate(
+          crearContexto(ControladorPrueba.prototype.conSesionDeCuenta, { headers: {} }),
+        ),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(contextoDePeticion()).toEqual({});
+    });
   });
 
   it('responde 401 cuando falta el encabezado Authorization', async function () {
@@ -275,6 +322,7 @@ describe('AutenticacionGuard con la validación real del token', function () {
     new Reflector(),
     new SeguridadService(repositorio as unknown as SeguridadRepository, jwt),
     empresas as unknown as EmpresaPublicaService,
+    { autenticar: jest.fn() } as unknown as AutenticadorSesionCuenta,
   );
 
   beforeEach(function () {

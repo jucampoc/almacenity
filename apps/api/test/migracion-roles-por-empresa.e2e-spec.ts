@@ -157,7 +157,7 @@ describe('Migración de roles por empresa (e2e)', function () {
     return rows[0].huella;
   }
 
-  const USUARIOS_SIN_ROLES = `SELECT to_jsonb(u) - 'clase' - 'rol_id' FROM "usuarios" u`;
+  const USUARIOS_SIN_ROLES = `SELECT to_jsonb(u) - 'clase' - 'rol_id' - 'version_credencial' FROM "usuarios" u`;
   const AJUSTES = 'SELECT to_jsonb(p) FROM "usuario_permisos" p';
   const HISTORIAL_AJUSTES = 'SELECT to_jsonb(h) FROM "usuario_permisos_historial" h';
 

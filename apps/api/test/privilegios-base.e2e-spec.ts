@@ -16,6 +16,7 @@ const TABLAS_APP = [
   'clientes',
   'clientes_estado_historial',
   'enlaces_cuenta',
+  'sesiones_cuenta',
   'categorias',
   'cuartos',
   'ubicaciones',

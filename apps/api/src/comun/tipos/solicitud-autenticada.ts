@@ -8,6 +8,16 @@ export interface UsuarioAutenticado extends CargaToken {
   empresaSuspendida?: boolean;
 }
 
+export interface SesionDeCuenta {
+  id: number;
+  empresaId: number;
+  usuarioId: number;
+  codigoEmpresa: string;
+  seguro: boolean;
+  venceEn: Date;
+}
+
 export interface SolicitudAutenticada extends Request {
   usuario?: UsuarioAutenticado;
+  sesionCuenta?: SesionDeCuenta;
 }

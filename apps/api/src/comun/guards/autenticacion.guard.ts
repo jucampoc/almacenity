@@ -6,12 +6,14 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { AutenticadorSesionCuenta } from '../../seguridad/sesiones/autenticador-sesion-cuenta.service';
 import { SeguridadService } from '../../seguridad/seguridad.service';
 import { EmpresaPublicaService, SIN_SUBDOMINIO } from '../empresa-publica/empresa-publica.service';
 import { fijarSesionEnContexto } from '../contexto/contexto-peticion';
 import { CLAVE_RUTA_PLATAFORMA, esRutaDePlataforma } from '../decoradores/plataforma.decorator';
 import { MENSAJE_RECURSO_INEXISTENTE } from '../filtros/filtro-excepciones';
 import { CLAVE_PUBLICO } from '../decoradores/publico.decorator';
+import { CLAVE_SESION_CUENTA } from '../decoradores/sesion-cuenta.decorator';
 import { MENSAJE_SESION_INVALIDA } from '../mensajes';
 import {
   excepcionEmpresaSuspendida,
@@ -25,6 +27,7 @@ export class AutenticacionGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly seguridad: SeguridadService,
     private readonly empresas: EmpresaPublicaService,
+    private readonly sesionesCuenta: AutenticadorSesionCuenta,
   ) {}
 
   async canActivate(contexto: ExecutionContext): Promise<boolean> {
@@ -40,6 +43,13 @@ export class AutenticacionGuard implements CanActivate {
     const solicitud = contexto.switchToHttp().getRequest<SolicitudAutenticada>();
     if (esRutaDePlataforma(solicitud.path)) {
       throw new NotFoundException(MENSAJE_RECURSO_INEXISTENTE);
+    }
+    if (this.reflector.getAllAndOverride<boolean>(CLAVE_SESION_CUENTA, objetivos)) {
+      const { usuario, sesion } = await this.sesionesCuenta.autenticar(solicitud);
+      fijarSesionEnContexto(usuario.sub, usuario.empresaId);
+      solicitud.usuario = usuario;
+      solicitud.sesionCuenta = sesion;
+      return true;
     }
     const [tipo, token] = (solicitud.headers.authorization ?? '').split(' ');
     if (tipo !== 'Bearer' || !token) {
