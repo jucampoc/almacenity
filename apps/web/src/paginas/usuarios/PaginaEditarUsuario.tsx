@@ -143,7 +143,7 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
               ? 'Un cliente no puede cambiar a un rol de empleado. Si lo necesitas, crea un usuario nuevo.'
               : esDesarrollador
                 ? 'El rol desarrollador se asigna y se retira desde la plataforma.'
-                : 'Solo el dueño de la empresa puede cambiar el rol.'}
+                : 'Solo el Administrador de la empresa puede cambiar el rol.'}
           </span>
         </div>
       )}

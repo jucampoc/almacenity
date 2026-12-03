@@ -14,6 +14,12 @@ export function PaginaInicio() {
         <h1 className="text-titulo text-texto">Hola, {usuario?.nombre}</h1>
         <p className="text-texto-suave">Rol: {usuario ? nombreDelRol(usuario) : ''}</p>
       </div>
+      {secciones.length === 0 && (
+        <p className="text-texto-suave">
+          Tu rol todavía no tiene funciones asignadas. El Administrador de la empresa puede
+          asignártelas.
+        </p>
+      )}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {secciones.map(function (seccion) {
           const Icono = seccion.icono;

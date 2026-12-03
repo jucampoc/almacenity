@@ -3,7 +3,7 @@ import type { ClaseUsuario } from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 
 export const MENSAJE_SOLO_ADMINISTRACION =
-  'Solo el dueño de la empresa puede administrar roles y usuarios';
+  'Solo el Administrador de la empresa puede administrar roles y usuarios';
 
 export const MENSAJE_ROL_DE_DESARROLLADOR =
   'El rol de un desarrollador no se asigna ni se cambia desde una empresa';

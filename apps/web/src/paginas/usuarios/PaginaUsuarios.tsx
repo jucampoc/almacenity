@@ -13,7 +13,7 @@ import {
   CLASES_CONTROL,
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
-import { ETIQUETAS_CLASE, nombreDelRol } from '../../sesion/etiquetasRol';
+import { ETIQUETAS_CLASE, nombreDelRol, nombreVisibleDelRol } from '../../sesion/etiquetasRol';
 import { esDueno } from '../../sesion/permisos';
 import { useSesion } from '../../sesion/useSesion';
 import { formatearFecha } from '../../utilidades/fechas';
@@ -195,7 +195,7 @@ export function PaginaUsuarios() {
                   {opciones.map(function (opcion) {
                     return (
                       <option key={opcion.id} value={opcion.id}>
-                        {opcion.nombre}
+                        {nombreVisibleDelRol(opcion)}
                       </option>
                     );
                   })}

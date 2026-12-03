@@ -33,6 +33,8 @@ const CLASE: Record<Rol, ClaseUsuario> = {
   empacador: 'empleado',
   distribuidor: 'empleado',
   cliente: 'cliente',
+  empleado: 'empleado',
+  administrador_tienda: 'empleado',
 };
 
 function actor(sub: number, rol: Rol): UsuarioAutenticado {

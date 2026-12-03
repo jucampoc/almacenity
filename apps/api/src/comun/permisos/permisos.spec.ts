@@ -1,6 +1,7 @@
 import {
   calcularPermisosDeRol,
   CATALOGO_PERMISOS,
+  CLASE_ROL_PREDETERMINADO,
   PERMISOS,
   PERMISOS_ROL_PREDETERMINADO,
   ROLES_PREDETERMINADOS,
@@ -9,13 +10,7 @@ import {
 } from '@almacenity/tipos';
 import { puedeVerCostos, tienePermiso } from './permisos';
 
-const CLASE_DEL_PREDETERMINADO: Record<RolPredeterminado, ClaseUsuario> = {
-  dueno: 'dueno',
-  encargada: 'empleado',
-  empacador: 'empleado',
-  distribuidor: 'empleado',
-  cliente: 'cliente',
-};
+const CLASE_DEL_PREDETERMINADO: Record<RolPredeterminado, ClaseUsuario> = CLASE_ROL_PREDETERMINADO;
 
 function efectivosDe(rol: RolPredeterminado, permisos?: readonly string[]) {
   return calcularPermisosDeRol(

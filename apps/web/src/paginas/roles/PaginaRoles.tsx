@@ -12,6 +12,7 @@ import {
   CLASES_BOTON_SECUNDARIO,
 } from '../../componentes/formulario/estilos';
 import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
+import { nombreVisibleDelRol } from '../../sesion/etiquetasRol';
 import { ETIQUETAS_CLASE, textoUsuarios } from './textos';
 
 interface PropiedadesTarjetaRol {
@@ -23,7 +24,9 @@ function TarjetaRol({ rol }: PropiedadesTarjetaRol) {
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-cuerpo-destacado font-semibold text-texto">{rol.nombre}</h2>
+        <h2 className="text-cuerpo-destacado font-semibold text-texto">
+          {nombreVisibleDelRol(rol)}
+        </h2>
         <span className="rounded-full bg-fondo px-3 py-1 text-etiqueta text-texto-suave">
           {ETIQUETAS_CLASE[rol.clase]}
         </span>
@@ -39,7 +42,7 @@ function TarjetaRol({ rol }: PropiedadesTarjetaRol) {
       )}
       <Link
         to={`/usuarios/roles/${rol.id}`}
-        aria-label={`Editar el rol ${rol.nombre}`}
+        aria-label={`Editar el rol ${nombreVisibleDelRol(rol)}`}
         className={`mt-auto ${CLASES_BOTON_SECUNDARIO}`}
       >
         <Pencil size={TAMANO_ICONO.control} aria-hidden="true" />

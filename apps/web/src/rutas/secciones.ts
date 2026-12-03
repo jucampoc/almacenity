@@ -42,6 +42,8 @@ import { PaginaReportes } from '../paginas/reportes/PaginaReportes';
 import { PaginaDevolucion } from '../paginas/devoluciones/PaginaDevolucion';
 import { PaginaEntregas } from '../paginas/entregas/PaginaEntregas';
 import { PaginaDevoluciones } from '../paginas/devoluciones/PaginaDevoluciones';
+import { PaginaEditarEmpleado } from '../paginas/empleados/PaginaEditarEmpleado';
+import { PaginaEmpleados } from '../paginas/empleados/PaginaEmpleados';
 import { PaginaNuevoProducto } from '../paginas/productos/PaginaNuevoProducto';
 import { PaginaProducto } from '../paginas/productos/PaginaProducto';
 import { PaginaProductos } from '../paginas/productos/PaginaProductos';
@@ -279,6 +281,17 @@ export const SECCIONES: Seccion[] = [
         soloClase: 'dueno',
       },
       { ruta: ':id', elemento: createElement(PaginaEditarUsuario) },
+    ],
+  },
+  {
+    ruta: '/empleados',
+    etiqueta: 'Empleados',
+    icono: Users,
+    soloClase: 'empleado',
+    permisos: ['empleados.gestionar'],
+    paginas: [
+      { elemento: createElement(PaginaEmpleados) },
+      { ruta: ':id', elemento: createElement(PaginaEditarEmpleado) },
     ],
   },
   {

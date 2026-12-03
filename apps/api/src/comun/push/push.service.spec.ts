@@ -31,6 +31,8 @@ const CLASES: Record<RolPrueba, CandidatoPush['clase']> = {
   empacador: 'empleado',
   distribuidor: 'empleado',
   cliente: 'cliente',
+  empleado: 'empleado',
+  administrador_tienda: 'empleado',
 };
 
 function candidato(

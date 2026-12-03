@@ -1,0 +1,93 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
+import type { FiltroEmpleados } from '@almacenity/tipos';
+import { clavesEmpleados, listarEmpleados } from '../../api/empleados';
+import { EstadoVacio } from '../../componentes/EstadoVacio';
+import { EtiquetaEstado } from '../../componentes/EtiquetaEstado';
+import { MensajeError } from '../../componentes/MensajeError';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
+import { nombreDelRol } from '../../sesion/etiquetasRol';
+import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
+
+export function PaginaEmpleados() {
+  const { busqueda, textoBusqueda, asignarTextoBusqueda } = useFiltrosUrl();
+
+  const filtro: FiltroEmpleados = {};
+  if (busqueda) {
+    filtro.busqueda = busqueda;
+  }
+
+  const consulta = useQuery({
+    queryKey: clavesEmpleados.lista(filtro),
+    queryFn: function () {
+      return listarEmpleados(filtro);
+    },
+    placeholderData: keepPreviousData,
+  });
+
+  let contenido;
+  if (consulta.isPending) {
+    contenido = (
+      <p role="status" className="text-texto-suave">
+        Cargando empleados…
+      </p>
+    );
+  } else if (consulta.isError) {
+    contenido = (
+      <MensajeError
+        error={consulta.error}
+        alReintentar={function () {
+          void consulta.refetch();
+        }}
+      />
+    );
+  } else if (consulta.data.length === 0) {
+    contenido = <EstadoVacio mensaje="No hay empleados que coincidan" />;
+  } else {
+    contenido = (
+      <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {consulta.data.map(function (empleado) {
+          return (
+            <li key={empleado.id}>
+              <Link
+                to={`/empleados/${empleado.id}`}
+                className="flex h-full flex-col gap-1 rounded-lg border border-borde bg-superficie p-4 hover:border-borde-interactivo"
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-texto">{empleado.nombre}</span>
+                  <EtiquetaEstado activo={empleado.activo} />
+                </span>
+                <span className="text-cuerpo-pequeno text-texto-suave">{empleado.telefono}</span>
+                <span className="text-cuerpo-pequeno text-texto-suave">
+                  {nombreDelRol(empleado)}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-titulo font-bold text-texto">Empleados</h1>
+      <div className="flex max-w-xl flex-col gap-1">
+        <label htmlFor="busqueda-empleados" className={CLASES_ETIQUETA}>
+          Buscar
+        </label>
+        <input
+          id="busqueda-empleados"
+          type="search"
+          placeholder="Nombre o teléfono"
+          value={textoBusqueda}
+          onChange={function (evento) {
+            asignarTextoBusqueda(evento.target.value);
+          }}
+          className={CLASES_CONTROL}
+        />
+      </div>
+      {contenido}
+    </div>
+  );
+}

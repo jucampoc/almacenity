@@ -10,7 +10,7 @@ import { useTituloDocumento } from '../utilidades/useTituloDocumento';
 const MENSAJE_CONFIRMACION = 'Las contraseñas no coinciden';
 
 export function PaginaInvitacion() {
-  useTituloDocumento('Activar cuenta de dueño');
+  useTituloDocumento('Activar cuenta de Administrador de la empresa');
   const navegar = useNavigate();
   const ubicacion = useLocation();
   const [token] = useState(ubicacion.hash.replace(/^#/, ''));
@@ -75,7 +75,9 @@ export function PaginaInvitacion() {
           height={96}
           className="mx-auto mb-2"
         />
-        <h1 className="mb-2 text-center text-titulo text-texto">Activar cuenta de dueño</h1>
+        <h1 className="mb-2 text-center text-titulo text-texto">
+          Activar cuenta de Administrador de la empresa
+        </h1>
         <p className="mb-6 text-center text-cuerpo-pequeno text-texto-suave">
           Usa el teléfono en el que recibiste la invitación y elige tu contraseña.
         </p>

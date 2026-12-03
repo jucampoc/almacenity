@@ -14,6 +14,7 @@ import {
   CLASES_BOTON_SECUNDARIO,
 } from '../../componentes/formulario/estilos';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
+import { nombreVisibleDelRol } from '../../sesion/etiquetasRol';
 import { FormularioRol } from './FormularioRol';
 import { AYUDA_ROL_PROTEGIDO, ETIQUETAS_CLASE, ayudaEliminacion, textoUsuarios } from './textos';
 
@@ -128,7 +129,7 @@ export function PaginaRol() {
   });
 
   const rol = id === null ? null : consultaRol.data;
-  const titulo = id === null ? 'Crear rol' : (rol?.nombre ?? 'Editar rol');
+  const titulo = id === null ? 'Crear rol' : rol ? nombreVisibleDelRol(rol) : 'Editar rol';
 
   let contenido;
   if (consultaCatalogo.isPending || (id !== null && consultaRol.isPending)) {

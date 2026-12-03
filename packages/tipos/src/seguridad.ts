@@ -88,6 +88,15 @@ export interface SolicitudActualizarUsuario {
   activo?: boolean;
 }
 
+export interface FiltroEmpleados {
+  busqueda?: string;
+}
+
+export interface SolicitudActualizarEmpleado {
+  nombre?: string;
+  activo?: boolean;
+}
+
 export interface SolicitudRestablecerContrasena {
   contrasena: string;
 }

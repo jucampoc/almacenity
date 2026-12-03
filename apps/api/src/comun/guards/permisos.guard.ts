@@ -4,6 +4,7 @@ import type { Permiso } from '@almacenity/tipos';
 import { CLAVE_PERMISOS, CLAVE_PERMISOS_TODOS } from '../decoradores/permiso.decorator';
 import { CLAVE_RUTA_PLATAFORMA } from '../decoradores/plataforma.decorator';
 import { CLAVE_PUBLICO } from '../decoradores/publico.decorator';
+import { CLAVE_SOLO_SESION } from '../decoradores/solo-sesion.decorator';
 import { MENSAJE_SIN_PERMISO } from '../mensajes';
 import type { SolicitudAutenticada } from '../tipos/solicitud-autenticada';
 
@@ -21,11 +22,19 @@ export class PermisosGuard implements CanActivate {
     const alguno = this.reflector.getAllAndOverride<Permiso[]>(CLAVE_PERMISOS, objetivos) ?? [];
     const todos =
       this.reflector.getAllAndOverride<Permiso[]>(CLAVE_PERMISOS_TODOS, objetivos) ?? [];
-    if (esPublico || esPlataforma || (alguno.length === 0 && todos.length === 0)) {
+    if (esPublico || esPlataforma) {
       return true;
     }
+    const soloSesion =
+      this.reflector.getAllAndOverride<boolean>(CLAVE_SOLO_SESION, objetivos) ?? false;
     const usuario = contexto.switchToHttp().getRequest<SolicitudAutenticada>().usuario;
     if (!usuario) {
+      throw new ForbiddenException(MENSAJE_SIN_PERMISO);
+    }
+    if (alguno.length === 0 && todos.length === 0) {
+      if (soloSesion) {
+        return true;
+      }
       throw new ForbiddenException(MENSAJE_SIN_PERMISO);
     }
     const cumpleAlguno =

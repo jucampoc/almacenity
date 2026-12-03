@@ -14,6 +14,7 @@ import { EmpresaDelHost } from '../comun/empresa-publica/empresa-publica.decorat
 import { EmpresaPublicaGuard } from '../comun/empresa-publica/empresa-publica.guard';
 import type { EmpresaPublica } from '../comun/empresa-publica/empresa-publica.repository';
 import { Publico } from '../comun/decoradores/publico.decorator';
+import { SoloSesion } from '../comun/decoradores/solo-sesion.decorator';
 import { esEmpresaSuspendida } from '../comun/suspension/empresa-suspendida';
 import { LimitarAltas, LimitarIntentos, LimitePublico } from '../comun/limites/limites';
 import type { PerfilPropio, RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
@@ -60,11 +61,13 @@ export class SeguridadController {
     return this.servicio.registrarCliente(solicitud, empresa.id, esEmpresaSuspendida(empresa));
   }
 
+  @SoloSesion()
   @Get('perfil')
   obtenerPerfil(@UsuarioActual() usuario: UsuarioAutenticado): Promise<PerfilPropio> {
     return this.servicio.obtenerPerfil(usuario.sub, usuario.empresaId);
   }
 
+  @SoloSesion()
   @Patch('perfil')
   actualizarPerfil(
     @Body() solicitud: ActualizarPerfilDto,
@@ -73,6 +76,7 @@ export class SeguridadController {
     return this.servicio.actualizarPerfil(usuario.sub, usuario.empresaId, solicitud);
   }
 
+  @SoloSesion()
   @Put('perfil/contrasena')
   @HttpCode(204)
   cambiarContrasena(

@@ -3,9 +3,10 @@ import type { ClaseRolEmpresa, RolEmpresa } from '@almacenity/tipos';
 import { clavesRoles, listarRoles } from '../../api/roles';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CampoSelector } from '../../componentes/formulario/CampoSelector';
+import { nombreVisibleDelRol } from '../../sesion/etiquetasRol';
 
 const GRUPOS: { clase: ClaseRolEmpresa; etiqueta: string }[] = [
-  { clase: 'dueno', etiqueta: 'Dueño' },
+  { clase: 'dueno', etiqueta: 'Administrador de la empresa' },
   { clase: 'empleado', etiqueta: 'Empleados' },
   { clase: 'cliente', etiqueta: 'Cliente' },
 ];
@@ -71,7 +72,7 @@ export function SelectorRol({
             {opciones.map(function (rol) {
               return (
                 <option key={rol.id} value={rol.id}>
-                  {rol.nombre}
+                  {nombreVisibleDelRol(rol)}
                 </option>
               );
             })}

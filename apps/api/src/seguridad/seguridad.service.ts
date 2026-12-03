@@ -114,7 +114,7 @@ function validarActualizacion(
     throw new BadRequestException('No puedes desactivar tu propio usuario');
   }
   if (usuario.id === actor.sub && usuario.clase === ClaseUsuario.dueno && cambiaClase) {
-    throw new BadRequestException('No puedes quitarte el rol de dueño');
+    throw new BadRequestException('No puedes quitarte el rol de Administrador de la empresa');
   }
   if (cambiaClase && usuario.clase === ClaseUsuario.cliente) {
     throw new BadRequestException(
@@ -148,7 +148,7 @@ async function verificarUltimosActivos(
     empresaId !== null &&
     (await repositorio.contarDuenosActivos(empresaId, tx)) <= 1
   ) {
-    throw new BadRequestException('Debe quedar al menos un dueño activo');
+    throw new BadRequestException('Debe quedar al menos un Administrador de la empresa activo');
   }
   if (
     usuario.clase === ClaseUsuario.desarrollador &&
@@ -199,7 +199,7 @@ async function convertirRolEliminado<T>(operacion: Promise<T>): Promise<T> {
   }
 }
 
-function aResumen(usuario: UsuarioConRol): UsuarioResumen {
+export function aResumen(usuario: UsuarioConRol): UsuarioResumen {
   return {
     id: usuario.id,
     nombre: usuario.nombre,

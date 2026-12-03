@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Put } from '@nestjs/common';
 import type { ConfiguracionPush } from '@almacenity/tipos';
+import { SoloSesion } from '../decoradores/solo-sesion.decorator';
 import { UsuarioActual } from '../decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../tipos/solicitud-autenticada';
 import {
@@ -8,6 +9,7 @@ import {
 } from './dto/guardar-suscripcion-push.dto';
 import { PushService } from './push.service';
 
+@SoloSesion()
 @Controller('push')
 export class PushController {
   constructor(private readonly servicio: PushService) {}

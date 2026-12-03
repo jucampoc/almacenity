@@ -35,6 +35,12 @@ export const CATALOGO_PERMISOS = [
     ambito: 'plataforma',
   },
   {
+    codigo: 'empleados.gestionar',
+    nombre: 'Gestionar cuentas de empleados',
+    grupo: 'Usuarios',
+    ambito: 'negocio',
+  },
+  {
     codigo: 'productos.ver',
     nombre: 'Ver productos y categorías',
     grupo: 'Productos',
@@ -195,6 +201,8 @@ export const ROLES_PREDETERMINADOS = [
   'empacador',
   'distribuidor',
   'cliente',
+  'empleado',
+  'administrador_tienda',
 ] as const;
 
 export type RolPredeterminado = (typeof ROLES_PREDETERMINADOS)[number];
@@ -203,6 +211,7 @@ export const PERMISOS_ROL_PREDETERMINADO: Record<RolPredeterminado, readonly Per
   dueno: [
     'usuarios.gestionar',
     'roles.administrar',
+    'empleados.gestionar',
     'productos.ver',
     'productos.gestionar',
     'costos.ver',
@@ -256,6 +265,18 @@ export const PERMISOS_ROL_PREDETERMINADO: Record<RolPredeterminado, readonly Per
     'cobros.registrar',
   ],
   cliente: ['mis_pedidos.crear', 'mis_pedidos.ver', 'mis_pedidos.gestionar'],
+  empleado: [],
+  administrador_tienda: ['empleados.gestionar', 'clientes.registrar'],
+};
+
+export const CLASE_ROL_PREDETERMINADO: Record<RolPredeterminado, ClaseRolEmpresa> = {
+  dueno: 'dueno',
+  encargada: 'empleado',
+  empacador: 'empleado',
+  distribuidor: 'empleado',
+  cliente: 'cliente',
+  empleado: 'empleado',
+  administrador_tienda: 'empleado',
 };
 
 const POR_CODIGO = new Map<string, DefinicionPermiso>(

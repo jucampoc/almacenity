@@ -25,6 +25,8 @@ const CLASE: Record<RolPrueba, UsuarioConRolYPermisos['clase']> = {
   empacador: 'empleado',
   distribuidor: 'empleado',
   cliente: 'cliente',
+  empleado: 'empleado',
+  administrador_tienda: 'empleado',
 };
 
 function crearUsuario(

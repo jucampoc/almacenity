@@ -29,8 +29,9 @@ export const MENSAJE_ROL_INEXISTENTE = 'El rol no existe';
 export const MENSAJE_ROL_REPETIDO = 'Ya existe un rol con ese nombre';
 export const MENSAJE_NOMBRE_ROL = 'El nombre del rol debe tener entre 1 y 40 caracteres';
 export const MENSAJE_PERMISOS_CLIENTE = 'Los permisos del rol Cliente no se pueden cambiar';
-export const MENSAJE_OBLIGATORIOS_DUENO = `El rol Dueño debe conservar ${PERMISOS_OBLIGATORIOS_DUENO.join(' y ')}`;
-export const MENSAJE_ROL_PROTEGIDO = 'El rol Dueño y el rol Cliente no se pueden eliminar';
+export const MENSAJE_OBLIGATORIOS_DUENO = `El rol Administrador de la empresa debe conservar ${PERMISOS_OBLIGATORIOS_DUENO.join(' y ')}`;
+export const MENSAJE_ROL_PROTEGIDO =
+  'El rol Administrador de la empresa y el rol Cliente no se pueden eliminar';
 export const MENSAJE_VERSION_ROL = 'El rol cambió mientras lo editabas. Vuelve a cargarlo.';
 const LONGITUD_MAXIMA_NOMBRE = 40;
 

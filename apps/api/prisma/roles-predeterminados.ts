@@ -1,15 +1,11 @@
-import type { RolPredeterminado } from '@almacenity/tipos';
+import { CLASE_ROL_PREDETERMINADO, type RolPredeterminado } from '@almacenity/tipos';
 import type { ClaseUsuario, Prisma } from '../src/generated/prisma/client';
 
 export type RolDeSemilla = RolPredeterminado | 'desarrollador';
 
 export const CLASE_POR_ROL: Record<RolDeSemilla, ClaseUsuario> = {
   desarrollador: 'desarrollador',
-  dueno: 'dueno',
-  encargada: 'empleado',
-  empacador: 'empleado',
-  distribuidor: 'empleado',
-  cliente: 'cliente',
+  ...CLASE_ROL_PREDETERMINADO,
 };
 
 export interface AsignacionRol {

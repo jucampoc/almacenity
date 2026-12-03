@@ -13,7 +13,7 @@ export interface DatosNuevoUsuario {
   rolId: number | null;
 }
 
-const SELECCION_ROL_ASIGNADO = { select: { id: true, nombre: true, clase: true } } as const;
+export const SELECCION_ROL_ASIGNADO = { select: { id: true, nombre: true, clase: true } } as const;
 
 export type UsuarioConRol = Prisma.UsuarioGetPayload<{
   include: { rolAsignado: typeof SELECCION_ROL_ASIGNADO };

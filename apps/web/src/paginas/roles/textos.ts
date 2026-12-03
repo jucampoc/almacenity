@@ -1,12 +1,13 @@
 export { ETIQUETAS_CLASE } from '../../sesion/etiquetasRol';
 
 export const AYUDA_OBLIGATORIOS_DUENO =
-  'El rol Dueño siempre conserva Gestionar usuarios y Administrar roles: no se pueden quitar.';
+  'El rol Administrador de la empresa siempre conserva Gestionar usuarios y Administrar roles: no se pueden quitar.';
 export const AYUDA_PERMISOS_CLIENTE =
   'El rol Cliente tiene exactamente estos permisos y no se pueden cambiar. Solo puedes cambiar su nombre.';
 export const AYUDA_RESERVADOS_EMPLEADO =
-  'Gestionar usuarios y Administrar roles son exclusivos del rol Dueño, y Mis pedidos del rol Cliente. Por eso no aparecen aquí.';
-export const AYUDA_ROL_PROTEGIDO = 'El rol Dueño y el rol Cliente no se pueden eliminar.';
+  'Gestionar usuarios y Administrar roles son exclusivos del rol Administrador de la empresa, y Mis pedidos del rol Cliente. Por eso no aparecen aquí.';
+export const AYUDA_ROL_PROTEGIDO =
+  'El rol Administrador de la empresa y el rol Cliente no se pueden eliminar.';
 
 export function textoUsuarios(activos: number, inactivos: number): string {
   const total = activos + inactivos;

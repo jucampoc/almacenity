@@ -8,6 +8,9 @@ import { GuardLimites } from '../comun/limites/guard-limites';
 import { LimitesModule } from '../comun/limites/limites.module';
 import { PermisosGuard } from '../comun/guards/permisos.guard';
 import { LimitesPlataformaModule } from '../plataforma/limites/limites-plataforma.module';
+import { EmpleadosController } from './empleados/empleados.controller';
+import { EmpleadosRepository } from './empleados/empleados.repository';
+import { EmpleadosService } from './empleados/empleados.service';
 import { InvitacionesController } from './invitaciones/invitaciones.controller';
 import { InvitacionesRepository } from './invitaciones/invitaciones.repository';
 import { InvitacionesService } from './invitaciones/invitaciones.service';
@@ -38,7 +41,13 @@ import { SeguridadService } from './seguridad.service';
       },
     }),
   ],
-  controllers: [SeguridadController, PermisosController, RolesController, InvitacionesController],
+  controllers: [
+    SeguridadController,
+    PermisosController,
+    RolesController,
+    InvitacionesController,
+    EmpleadosController,
+  ],
   providers: [
     SeguridadService,
     SeguridadRepository,
@@ -48,6 +57,8 @@ import { SeguridadService } from './seguridad.service';
     RolesRepository,
     InvitacionesService,
     InvitacionesRepository,
+    EmpleadosService,
+    EmpleadosRepository,
     { provide: APP_GUARD, useClass: GuardLimites },
     { provide: APP_GUARD, useClass: AutenticacionGuard },
     { provide: APP_GUARD, useClass: PermisosGuard },

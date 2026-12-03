@@ -30,6 +30,8 @@ const ROL_ASIGNADO: Record<RolPredeterminado, RolAsignado> = {
   empacador: { id: 3, nombre: 'Empacador', clase: 'empleado' },
   distribuidor: { id: 4, nombre: 'Distribuidor', clase: 'empleado' },
   cliente: { id: 5, nombre: 'Cliente', clase: 'cliente' },
+  empleado: { id: 6, nombre: 'Empleado', clase: 'empleado' },
+  administrador_tienda: { id: 7, nombre: 'Administrador de tienda', clase: 'empleado' },
 };
 
 export function claseDePrueba(rol: RolDePrueba): ClaseUsuario {
