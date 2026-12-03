@@ -1,18 +1,18 @@
 # Autenticación centralizada
 
-Estado: **diseño aprobado, sin implementar.** Nada de este documento existe todavía en el código, el esquema ni la configuración, salvo la herramienta de revisión de 28a (sección 6.1). El diseño vigente es el de **D97 a D112** (sección «Diseño vigente»): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador y una entrada central con código de empresa. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice. Las secciones 1 a 6 describen ese diseño anterior y se conservan como historial; la sección 7.5 indica qué decisiones de D43 a D96 siguen vigentes, cuáles quedaron reemplazadas, del todo o en parte, y cuáles estuvieron en suspenso hasta D109. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md).
+Estado: **diseño aprobado, sin implementar.** Nada de este documento existe todavía en el código, el esquema ni la configuración, salvo la herramienta de revisión de 28a (sección 6.1). El diseño vigente es el de **D97 a D118** (sección «Diseño vigente»): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador y una entrada central con código de empresa. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice. Las secciones 1 a 6 describen ese diseño anterior y se conservan como historial; la sección 7.5 indica qué decisiones de D43 a D96 siguen vigentes, cuáles quedaron reemplazadas, del todo o en parte, y cuáles estuvieron en suspenso hasta D109. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md).
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D112, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D118, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D112)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D118)
 
-**Terminología (aprobada el 2026-12-02, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación y en la interfaz descrita. Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
+**Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
 Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza las decisiones de D43 a D96 que lo contradicen, sobre todo las del teléfono obligatorio y global, la identidad global, las cuentas de empleados, las invitaciones, la recuperación y lo que el dueño ve de las credenciales (sección 7.5).
 
@@ -39,17 +39,26 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Formato del teléfono (D111).** En Colombia, el formulario puede sugerir `+57`, admitir otros países y guardar el teléfono normalizado. Solo se verifica si se usa para códigos o comunicaciones que requieran confirmar el número.
 - **Auditoría 28a (D112).** No se ejecutará para preparar fusiones entre cuentas. Limpiar teléfonos de contacto, si se necesita, se hace dentro de cada empresa y con un propósito definido, sin reutilizar la copia de auditoría anterior.
 
+**Decisiones del 2026-12-02 que precisan las anteriores (D113 a D118).**
+
+- **Administrador de tienda (D113).** Gestiona cuentas de trabajadores y perfiles de clientes de su empresa con permisos específicos. No administra ni asigna roles, que siguen reservados al Administrador de la empresa: al crear una cuenta de trabajador puede usar el rol predeterminado limitado, pero no elegir ni cambiar roles.
+- **MFA administrativo (D114).** El Administrador de la empresa y el Administrador de tienda pasan MFA antes de acceder al panel. Se prefieren las passkeys y se ofrece TOTP como alternativa. Se entregan códigos de recuperación de un solo uso y se define un proceso seguro para recuperar el acceso si se pierde el segundo factor. Nadie puede desactivar sin verificación el MFA de otro usuario.
+- **Teléfonos heredados (D115).** No se ejecuta la auditoría 28a ni se fusionan cuentas por coincidencias de teléfono. Los teléfonos se conservan como datos de contacto separados por empresa. No se asigna `+57` automáticamente: se normalizan solo después de que la persona o la empresa confirme el país.
+- **Primer Administrador (D116).** Su invitación ligada al teléfono (D17) se sustituye por un enlace al correo verificado, aleatorio, de un solo uso, que se invalida al aceptarse o al vencer, con la vigencia de 24 horas ya aprobada (D85).
+- **Cambio del correo de acceso (D117).** Exige reautenticación, verificación del correo nuevo y aviso al correo anterior. Hasta completar la verificación, el correo vigente sigue siendo el identificador; si la verificación falla o vence, no cambia. HU-23 queda retirada en lo que respecta al teléfono como identificador de acceso.
+- **Nombre visible del rol (D118).** «Administrador» reemplaza a «Dueño» en la interfaz y en la documentación vigente, distinguiendo «Administrador de la empresa» de «Administrador de tienda». Las claves internas no cambian.
+
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
 **Siguen vigentes de D43 a D96** (sección 7.5): la entrada común en `app.almacenity.com` y los dominios (D43, D54, D77); los subdominios solo para páginas públicas (D50); los operadores de plataforma separados (D51); la sesión en el servidor con cookie `HttpOnly`, `Secure` y `SameSite=Lax`, sus duraciones, el máximo de cinco sesiones y la revocación (D55, D69, D81, D82); los límites en PostgreSQL (D57, D80); la compra con traspaso al dominio central y código de resultado (D58, D73); la cuenta que es a la vez empleado y cliente de la misma empresa (D71); Argon2id con rehash de bcrypt (D76); las promociones (D79); los criterios de proveedores (D84); y, como historial de la herramienta de 28a, D88 a D94 (D112). También siguen vigentes, en parte, D49, D56, D60, D61, D64, D70, D72, D75, D83 y D85. D46 y D62 dejan de estar en suspenso: D109 fija la regla vigente de Google.
 
 **Hecho comprobado** (sección 1): hoy cada cuenta ya pertenece a una empresa y teléfono y correo son únicos por empresa, pero el inicio de sesión usa teléfono y contraseña en el subdominio, el correo es opcional y no se verifica, y el dueño crea usuarios con contraseña y la restablece. La API ya autoriza cada ruta por permisos (`@Permiso` y `PermisosGuard`) y reserva la administración de usuarios y roles a la clase `dueno` (D15, D105); D104 y D107 lo fijan como requisito del diseño nuevo, también para el acceso a los datos de clientes, con denegación por defecto en cada operación. Las cuentas de empresa no tienen MFA; solo los operadores de plataforma lo tienen (D22 a D42).
 
-**Pendientes** (sección 7.2): la clase y los permisos del administrador de tienda; los detalles del MFA; el código de empresa; la migración de las cuentas actuales; las vigencias de los enlaces; la pérdida del acceso al correo; el cambio de correo; las cuentas de varias empresas en un navegador; la vinculación de registros de contacto; y la limpieza de teléfonos de contacto existentes. Los pasos 28a a 28g (sección 6) describen la migración a la identidad global y deben replanificarse.
+**Pendientes** (sección 7.2): la clase, los códigos de permiso y el rol predeterminado limitado del administrador de tienda; el proceso de recuperación del segundo factor; el código de empresa; la migración de las cuentas actuales; cómo se confirma el país de los teléfonos heredados; las vigencias de los demás enlaces; la verificación del correo del primer Administrador; la pérdida del acceso al correo; el cambio del correo de otra cuenta por un administrador; las cuentas de varias empresas en un navegador; y la vinculación de registros de contacto. Los pasos 28a a 28g (sección 6) describen la migración a la identidad global y deben replanificarse.
 
 ## 1. Qué cambia
 
-> **Diseño histórico reemplazado en parte por D97 a D112.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
+> **Diseño histórico reemplazado en parte por D97 a D118.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
 
 Hoy (D1, opción 1, implementada con las fases 6b, 13 y 15f):
 
@@ -121,7 +130,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D112 (sección 7.5).
+Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D118 (sección 7.5).
 
 ### 3.1 Dominios y entrada
 
@@ -225,7 +234,7 @@ Si los mismos requisitos (términos, tratamiento de datos y confirmación del no
 
 ### 3.6 Empleados
 
-> *Diseño histórico reemplazado por D100, D101, D103, D105 y D106.*
+> *Diseño histórico reemplazado por D100, D101, D103, D105, D106, D113 y D116.*
 
 Aprobado (D56, D59, D67, D68):
 
@@ -383,7 +392,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ### 4.5 Duplicados heredados
 
-> *Diseño histórico reemplazado por D97: los teléfonos y correos repetidos entre empresas ya no son conflictos (D66, D87, D95 y D96). Con D112, la auditoría 28a no se ejecuta para preparar fusiones.*
+> *Diseño histórico reemplazado por D97: los teléfonos y correos repetidos entre empresas ya no son conflictos (D66, D87, D95 y D96). Con D112 y D115, la auditoría 28a no se ejecuta y no se fusionan cuentas por teléfono; los teléfonos heredados quedan como contacto por empresa y se normalizan solo con el país confirmado.*
 
 **Hecho comprobado:**
 
@@ -502,7 +511,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ## 5. Lo que deja de valer al implementarlo
 
-> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D112 se define al replanificar la fase 28.*
+> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D118 se define al replanificar la fase 28.*
 
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
 - La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
@@ -520,7 +529,7 @@ Las fases que siguen vigentes: RLS, llaves compuestas, numeración, archivos, ro
 
 ## 6. Migración
 
-> *Diseño histórico reemplazado en parte: los pasos 28a a 28g migran a la identidad global y deben replanificarse para D97 a D112. Con D112, la auditoría 28a no se ejecutará para preparar fusiones; las secciones 6.1 y 6.2 quedan como historial de la herramienta.*
+> *Diseño histórico reemplazado en parte: los pasos 28a a 28g migran a la identidad global y deben replanificarse para D97 a D118. Con D112, la auditoría 28a no se ejecutará para preparar fusiones; las secciones 6.1 y 6.2 quedan como historial de la herramienta.*
 
 Aprobado: los teléfonos heredados se normalizan a E.164; los duplicados se revisan sobre una copia y se resuelven a mano; la migración de identidades se detiene ante cualquier conflicto; no hay fusión automática (D53, D66). Las cuentas heredadas verifican el teléfono en su primer inicio de sesión (D65) y sus hashes bcrypt se actualizan al iniciar sesión (D76). El orden de pasos es recomendación. Mismo método que las fases anteriores: expandir, cambiar el código, contraer, con pruebas en verde en cada paso y sin cambiar los registros históricos.
 
@@ -661,7 +670,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D82 | Máximo de cinco sesiones simultáneas por cuenta |
 | D83 | *Reemplazada en parte por D100 y D101: las 72 horas eran para invitaciones; la vigencia de los enlaces de activación y de restablecimiento está pendiente. Siguen vigentes los 10 minutos de los códigos de verificación y los 5 minutos del traspaso.* Vigencia inicial: 10 minutos para los códigos de verificación, 5 minutos para el traspaso del carrito y 72 horas para las invitaciones. Todos son de un solo uso. Precisada por D85: las 72 horas son para las invitaciones de empleados distintas de la del primer dueño |
 | D84 | Los proveedores de SMS y correo deben cubrir los países donde opere Almacenity y conectarse mediante interfaces intercambiables. No se elige ninguna marca ni proveedor sin aprobación |
-| D85 | *Reemplazada en parte por D100: las invitaciones de empleados pasan a enlaces de activación con vigencia pendiente. Las 24 horas de la invitación del primer dueño (D17) siguen vigentes mientras no se decida si esa invitación también cambia.* La invitación del primer dueño de una empresa nueva (D17) vence en 24 horas. Las demás invitaciones de empleados (D83) vencen en 72 horas. El primer dueño es una excepción explícita a las 72 horas de D83 |
+| D85 | *Reemplazada en parte por D100: las invitaciones de empleados pasan a enlaces de activación con vigencia pendiente. D116 sustituye la invitación del primer Administrador (D17) por un enlace al correo verificado y conserva sus 24 horas.* La invitación del primer dueño de una empresa nueva (D17) vence en 24 horas. Las demás invitaciones de empleados (D83) vencen en 72 horas. El primer dueño es una excepción explícita a las 72 horas de D83 |
 | D86 | *Diseño histórico reemplazado por D97 y D101: la recuperación ya no depende del teléfono; qué pasa si la persona pierde el acceso a su correo está pendiente.* La recuperación sin el teléfono anterior la atiende un equipo central designado de soporte o seguridad, nunca el dueño de la empresa. Primero se intentan otros factores ya verificados o una sesión activa con reautenticación; si no hay ninguno, se hace una revisión manual central. No se pide documento de identidad como recurso rutinario; si excepcionalmente hace falta evidencia adicional, se limitan su recopilación, su acceso y su retención. Se registra quién revisó el caso, el método, el resultado y la fecha, sin conservar más evidencia de la necesaria |
 | D87 | *Diseño histórico reemplazado por D97: sin identidad global no hay conflictos heredados entre empresas que resolver.* Para resolver una coincidencia heredada se requiere prueba de control de cada cuenta afectada; compartir o controlar un teléfono repetido no basta para demostrar que las cuentas pertenecen a la misma persona. No se fusionan cuentas automáticamente. Si no se puede probar la titularidad, el conflicto queda pendiente y bloquea la migración de esas cuentas, que conservan sus membresías e historial. Precisada por D95 (quién revisa) y D96 (revinculación) |
 | D88 | *Reglas de la herramienta de 28a, conservadas como historial con D89 a D94. Con D112, la auditoría no se ejecuta para preparar fusiones y su copia no se reutiliza para limpiar teléfonos de contacto.* La auditoría de identidades se ejecuta sobre una copia temporal y aislada que contiene solo los campos necesarios, con credenciales separadas, de solo lectura y con `BYPASSRLS`; ni la API ni otros procesos se conectan a esa copia. La copia se elimina al terminar la revisión, según una política de retención pendiente de concretar. Precisada por D91 a D93 |
@@ -673,7 +682,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D94 | Las pruebas de D89 son unitarias y en una base desechable con datos ficticios, y cubren la agrupación, la clasificación, el enmascarado, las conexiones prohibidas, el rol superusuario, las filas ocultas por RLS y el bloqueo de escrituras. No autorizan usar bases reales, de desarrollo ni e2e |
 | D95 | *Diseño histórico reemplazado por D97: sin identidad global no hay conflictos heredados entre empresas que revisar.* El equipo central de soporte o seguridad designado en D86 también revisa los conflictos heredados de D87. El dueño de la empresa no participa en esa revisión |
 | D96 | *Diseño histórico reemplazado por D97: sin cuentas globales no hay revinculación entre historiales.* Volver a vincular cuentas con historiales distintos requiere una segunda aprobación interna |
-| D97 | Identificador y cuentas por empresa: el correo electrónico verificado es el identificador de inicio de sesión y la contraseña la establece el usuario. Las cuentas y credenciales son propias de cada empresa: el correo es único dentro de cada empresa y puede repetirse en empresas distintas. Reemplaza D44, D45, D47, D52, D53, D65, D66, D78, D87, D95 y D96, y en parte D49, D60, D61, D64, D70, D72 y D75 |
+| D97 | *Precisada por D117: cambio del correo de acceso.* Identificador y cuentas por empresa: el correo electrónico verificado es el identificador de inicio de sesión y la contraseña la establece el usuario. Las cuentas y credenciales son propias de cada empresa: el correo es único dentro de cada empresa y puede repetirse en empresas distintas. Reemplaza D44, D45, D47, D52, D53, D65, D66, D78, D87, D95 y D96, y en parte D49, D60, D61, D64, D70, D72 y D75 |
 | D98 | Acceso central: todo el acceso usa la página central, con código de empresa, correo y contraseña. El código identifica el contexto de la cuenta, pero no concede acceso por sí solo. No se usa el subdominio para autenticar al personal. Precisa D43 y D50; reemplaza D48 y D74 |
 | D99 | Sin nombre de usuario: no hace falta un nombre de usuario separado para iniciar sesión. Si se conserva como alias visible, no sustituye al correo |
 | D100 | *Precisada por D105 y D106: con el cambio de terminología, «dueño o administrador» designa al rol Administrador (antes «Dueño»); la delegación en el administrador de tienda la registra D106.* Alta de trabajadores y clientes: el dueño o administrador puede crear cuentas de trabajadores y perfiles de cliente dentro de su empresa. La persona recibe un enlace de activación y establece su contraseña; el administrador nunca la ve ni la elige. Reemplaza D59 y D67, y en parte D56, D83 y D85 |
@@ -681,33 +690,40 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D102 | Registro desde el catálogo: los clientes pueden crear su cuenta desde el catálogo durante la compra. La cuenta y el perfil de cliente quedan asociados a la empresa de esa tienda. Precisa D64 |
 | D103 | *Precisada por D105 y D106: con el cambio de terminología, «dueño o administrador» designa al rol Administrador (antes «Dueño»); la delegación en el administrador de tienda la registra D106.* Datos que administra la empresa: el dueño o administrador puede ver y administrar los datos de cuentas y clientes de su empresa. No puede consultar credenciales ni acceder a datos de otras empresas. Reemplaza D68 y, en parte, D56 |
 | D104 | *Precisada por D107: denegación por defecto en cada operación de la API.* Autorización por permisos: los roles y permisos autorizan las operaciones de la API y el acceso a los datos de clientes; no son solo controles de navegación de la interfaz. Los correos, los datos de contacto y las compras vinculados a personas son datos personales: los permisos limitan su acceso por empresa y por función |
-| D105 | Administración de roles y permisos: la administración de roles y permisos queda reservada al administrador de la empresa (el rol antes llamado «Dueño», clase interna `dueno`). La API y la web ya la reservan a la clase `dueno` (D15, secciones 5.9 y 5.10); el nombre visible «Administrador» no está implementado. Precisa D15 |
-| D106 | Administrador de tienda: el administrador puede delegar tareas mediante un rol explícito de administrador de tienda. Dentro de su empresa, este rol puede crear, editar y desactivar cuentas de trabajadores; iniciar el restablecimiento de sus contraseñas sin verlas ni elegirlas; y crear o actualizar perfiles de clientes. El administrador de la empresa asigna y revoca este rol. Los demás roles no reciben estos permisos por defecto. Reemplaza en parte D15 (administrar usuarios ya no queda reservado solo al administrador en lo que se refiere a las cuentas de trabajadores) y amplía D100, D101 y D103 |
+| D105 | *Complementada por D113.* Administración de roles y permisos: la administración de roles y permisos queda reservada al administrador de la empresa (el rol antes llamado «Dueño», clase interna `dueno`). La API y la web ya la reservan a la clase `dueno` (D15, secciones 5.9 y 5.10); el nombre visible «Administrador» no está implementado. Precisa D15 |
+| D106 | *Precisada por D113.* Administrador de tienda: el administrador puede delegar tareas mediante un rol explícito de administrador de tienda. Dentro de su empresa, este rol puede crear, editar y desactivar cuentas de trabajadores; iniciar el restablecimiento de sus contraseñas sin verlas ni elegirlas; y crear o actualizar perfiles de clientes. El administrador de la empresa asigna y revoca este rol. Los demás roles no reciben estos permisos por defecto. Reemplaza en parte D15 (administrar usuarios ya no queda reservado solo al administrador en lo que se refiere a las cuentas de trabajadores) y amplía D100, D101 y D103 |
 | D107 | Autorización en la API: toda autorización se aplica en la API, en cada operación, con denegación por defecto. La interfaz no es el control de seguridad. La API ya autoriza por permisos (`@Permiso` y `PermisosGuard`), pero la documentación no demuestra que todas las operaciones denieguen por defecto. Precisa D104 |
-| D108 | MFA de cuentas administrativas: las cuentas administrativas deben usar autenticación multifactor. D109 incluye en ellas al administrador y al administrador de tienda |
+| D108 | *Precisada por D114.* MFA de cuentas administrativas: las cuentas administrativas deben usar autenticación multifactor. D109 incluye en ellas al administrador y al administrador de tienda |
 | D109 | Google: Google es un método de inicio de sesión opcional, además del correo y la contraseña. La identidad de Google se vincula a una cuenta de empresa después de que la persona autentique esa cuenta; no se vinculan cuentas automáticamente solo porque coincida el correo. La vinculación usa el identificador estable `sub` de OpenID Connect. El administrador y el administrador de tienda deben usar MFA también al ingresar con Google. Resuelve la suspensión de D46 y D62 |
 | D110 | Teléfono: el teléfono no se usa para iniciar sesión ni como identificador global compartido entre empresas. Puede conservarse como dato de contacto del perfil de cliente dentro de cada empresa. Para una entrega puede solicitarse en el pedido cuando sea necesario; no es un requisito universal para crear una cuenta |
 | D111 | Formato del teléfono de contacto: en Colombia, el formulario puede sugerir `+57`, admitir otros países y guardar el teléfono en formato normalizado. Solo se verifica si se utiliza para códigos o comunicaciones que requieran confirmar el número |
-| D112 | Auditoría 28a: la auditoría 28a existente, diseñada para colisiones de identidades globales por teléfono, no se ejecutará para preparar fusiones entre cuentas. Si se necesita limpiar teléfonos de contacto, debe hacerse dentro del alcance de cada empresa y con un propósito definido; no se reutiliza para ello la copia de auditoría anterior. La herramienta no se ha ejecutado y nunca se creó una copia |
+| D112 | *Complementada por D115, que define cómo se manejan los teléfonos heredados.* Auditoría 28a: la auditoría 28a existente, diseñada para colisiones de identidades globales por teléfono, no se ejecutará para preparar fusiones entre cuentas. Si se necesita limpiar teléfonos de contacto, debe hacerse dentro del alcance de cada empresa y con un propósito definido; no se reutiliza para ello la copia de auditoría anterior. La herramienta no se ha ejecutado y nunca se creó una copia |
+| D113 | Permisos del administrador de tienda: puede gestionar cuentas de trabajadores y perfiles de clientes dentro de su empresa, con permisos específicos. La administración y la asignación de roles siguen reservadas al Administrador de la empresa. Al crear una cuenta de trabajador, el administrador de tienda puede usar el rol predeterminado limitado, pero no elegir ni cambiar roles. Complementa D105 y precisa D106 |
+| D114 | MFA administrativo: se exige MFA antes de permitir el acceso al panel a los roles Administrador de la empresa y Administrador de tienda. Se prefieren las passkeys y se ofrece TOTP como alternativa. Se entregan códigos de recuperación de un solo uso y se define un proceso seguro para recuperar el acceso si se pierde el segundo factor. Ningún usuario puede desactivar sin verificación el MFA de otro. Precisa D108 y D109 |
+| D115 | Teléfonos heredados: no se ejecuta la auditoría 28a ni se fusionan cuentas por coincidencias de teléfono. Los teléfonos se conservan como datos de contacto separados por empresa. No se asigna automáticamente `+57` a los números heredados; se normalizan solo después de que la persona o la empresa confirme el país. Mantiene D112 y define cómo se manejan esos datos heredados; precisa D110 y D111 |
+| D116 | Invitación del primer Administrador: la invitación ligada al teléfono se sustituye por un enlace enviado al correo verificado. Se mantiene la vigencia aprobada de 24 horas (D17, D85). El enlace es aleatorio, de un solo uso y queda invalidado al aceptarse o al vencer. Reemplaza en parte D17 (vínculo con el teléfono y canal que comprueba su control); se relaciona con D97 y D100 |
+| D117 | Cambio del correo de acceso: HU-23 se retira en lo que respecta a cambiar el teléfono como identificador de acceso. Para cambiar el correo de acceso se exige reautenticación, se verifica el correo nuevo y se notifica al correo anterior. Hasta completar la verificación, el correo vigente sigue siendo el identificador; si la verificación falla o vence, no se cambia. Precisa D97 y D100 y aplica D60 (el correo se verifica antes de usarse para iniciar sesión) |
+| D118 | Nombre visible del rol: en la interfaz y en la documentación vigente se usa «Administrador» para el rol antes llamado «Dueño», y se distingue «Administrador de la empresa» de «Administrador de tienda». No se renombran claves internas, como la clase `dueno`, la clave de rol predeterminado `dueno`, el ámbito de permisos `dueno`, los permisos, las rutas, los identificadores de base de datos ni las referencias históricas; cualquier cambio técnico de esos elementos requiere una decisión de implementación aparte. Formaliza la nota de terminología del 2026-12-02 |
 
 ### 7.2 Pendientes de decisión
 
-Necesitan respuesta del dueño del producto antes de replanificar o implementar la fase 28. Ninguna cambia D97 a D112.
+Necesitan respuesta del dueño del producto antes de replanificar o implementar la fase 28. Ninguna cambia D97 a D118.
 
-1. **Administrador de tienda** (D12, D15, D105, D106): qué clase tiene el rol (hoy `usuarios.gestionar` es un permiso del ámbito del dueño y solo lo admite la clase `dueno`); con qué permisos se expresa; si al crear una cuenta de trabajador puede asignarle un rol, dado que administrar roles y permisos queda reservado al administrador (D105); y si «cuentas de trabajadores» incluye otras cuentas de administrador de tienda o de administrador.
-2. **MFA** (D108, D109): qué métodos se admiten, cómo se recupera un factor perdido, cuándo se exige (en cada inicio de sesión o con otra frecuencia) y si otras cuentas, además del administrador y el administrador de tienda, son administrativas.
+1. **Administrador de tienda** (D12, D15, D105, D106, D113): qué clase tiene el rol (hoy `usuarios.gestionar` es del ámbito `dueno` y solo lo admite esa clase); qué códigos tienen sus permisos específicos; cuál es el «rol predeterminado limitado» que puede usar al crear una cuenta de trabajador, que no figura entre los roles predeterminados actuales (`dueno`, `encargada`, `empacador`, `distribuidor` y `cliente`); y si «cuentas de trabajadores» incluye otras cuentas de Administrador de tienda o de Administrador de la empresa.
+2. **MFA** (D108, D114): el proceso seguro para recuperar el acceso si se pierde el segundo factor, que D114 exige definir; qué verificación permite desactivar el MFA de otro usuario; y si otras cuentas, además del Administrador de la empresa y el Administrador de tienda, son administrativas.
 3. **Código de empresa** (D98): qué valor es (por ejemplo, si coincide con el subdominio o con el identificador de la empresa) y cómo lo conoce la persona.
 4. **Cuentas actuales** (D65, D97): cómo obtienen un correo verificado y establecen su contraseña las cuentas que hoy inician sesión con teléfono y pueden no tener correo, y el plan que reemplaza los pasos 28a a 28g.
-5. **Teléfonos de contacto existentes** (D110 a D112): si se limpian o normalizan, con qué propósito definido y en qué empresas. Hoy `usuarios.telefono` guarda solo dígitos y `clientes.telefono` admite otros formatos (sección 4.5).
-6. **Vigencias de los enlaces** (D83, D85, D100, D101): de activación y de restablecimiento; y si la invitación del primer dueño (D17, ligada al teléfono, 24 horas) pasa a un enlace de activación por correo.
-7. **Pérdida del acceso al correo** (D75, D86): qué hace una persona que ya no controla su correo verificado.
-8. **Cambio de correo** (D97, D103, D106): cómo se verifica el correo nuevo cuando el administrador o el administrador de tienda cambian el de una cuenta, antes de que sirva para iniciar sesión.
-9. **Cuentas de varias empresas en un navegador** (D74): si un mismo navegador puede mantener a la vez sesiones de cuentas de empresas distintas.
-10. **Registros de contacto de clientes** (D72): cómo se vincula a una cuenta un registro creado sin cuenta.
-11. **Aceptaciones al activar o registrarse** (D78, D100, D102): si al activar una cuenta o al registrarse desde el catálogo se exige aceptar términos y tratamiento de datos, y confirmar el nombre.
-12. **Sesiones** (D69, D82): qué pasa al abrir una sexta sesión (cerrar la más antigua o rechazar la nueva) y si se guardan metadatos del dispositivo.
-13. **Textos legales:** texto final de términos, tratamiento de datos personales (Ley 1581) y autorización de promociones, con su revisión jurídica (D9, D79, D104).
-14. **Canales de promociones** (D79): cuáles se ofrecen (por ejemplo WhatsApp, SMS o correo).
+5. **Confirmación del país de los teléfonos heredados** (D115): cómo y cuándo la persona o la empresa confirman el país antes de normalizar un número.
+6. **Vigencias de los enlaces** (D83, D100, D101, D117): de activación de las demás cuentas, de restablecimiento y de verificación del correo nuevo. La del primer Administrador ya está fijada en 24 horas (D116).
+7. **Correo del primer Administrador** (D116): cómo queda verificado el correo al que se envía el enlace antes de que exista la cuenta.
+8. **Pérdida del acceso al correo** (D75, D86): qué hace una persona que ya no controla su correo verificado.
+9. **Cambio del correo de otra cuenta** (D103, D106, D113, D117): si el Administrador de la empresa o el Administrador de tienda pueden iniciar el cambio del correo de acceso de otra cuenta y, en ese caso, quién se reautentica.
+10. **Cuentas de varias empresas en un navegador** (D74): si un mismo navegador puede mantener a la vez sesiones de cuentas de empresas distintas.
+11. **Registros de contacto de clientes** (D72): cómo se vincula a una cuenta un registro creado sin cuenta.
+12. **Aceptaciones al activar o registrarse** (D78, D100, D102): si al activar una cuenta o al registrarse desde el catálogo se exige aceptar términos y tratamiento de datos, y confirmar el nombre.
+13. **Sesiones** (D69, D82): qué pasa al abrir una sexta sesión (cerrar la más antigua o rechazar la nueva) y si se guardan metadatos del dispositivo.
+14. **Textos legales:** texto final de términos, tratamiento de datos personales (Ley 1581) y autorización de promociones, con su revisión jurídica (D9, D79, D104).
+15. **Canales de promociones** (D79): cuáles se ofrecen (por ejemplo WhatsApp, SMS o correo).
 
 ### 7.3 Pendientes operativos
 
@@ -763,8 +779,14 @@ Valores y proveedores por fijar antes de producción. Este documento no propone 
 | Qué es el «administrador» frente a D15 | D105, D106 y la nota de terminología (clase y permisos del administrador de tienda, aún pendientes) |
 | Si la revisión de 28a se conserva y con qué objeto | D112 (no se ejecuta para preparar fusiones) |
 | Autorización expresa de una copia concreta de auditoría y revisión jurídica de su procedimiento | Sin objeto con D112 mientras no se apruebe otro uso |
+| Si el administrador de tienda puede asignar roles a las cuentas que crea | D113 (solo el rol predeterminado limitado; cuál es, aún pendiente) |
+| Métodos y frecuencia del MFA | D114 (passkeys, TOTP y códigos de recuperación antes de acceder al panel; proceso de recuperación del factor, aún pendiente) |
+| Limpieza de teléfonos de contacto existentes | D115 (cómo se confirma el país, aún pendiente) |
+| Invitación del primer Administrador ligada al teléfono | D116 |
+| Cambio de correo | D117 (cambio iniciado por un administrador sobre otra cuenta, aún pendiente) |
+| Nombre visible del rol «Dueño» | D118 |
 
-### 7.5 Estado de D43 a D96 con D97 a D112
+### 7.5 Estado de D43 a D96 con D97 a D118
 
 Las decisiones reemplazadas se conservan como historial. «En parte» significa que solo sigue vigente lo que la nota de la fila indica (sección 7.1 y sección 14 de `arquitectura-multiempresa.md`).
 
@@ -819,12 +841,16 @@ Las decisiones reemplazadas se conservan como historial. «En parte» significa 
 | D95 | Reemplazada | D97 |
 | D96 | Reemplazada | D97 |
 
-Decisiones anteriores a D43 y de D97 a D104 afectadas por D105 a D112:
+Decisiones anteriores a D43 y de D97 a D112 afectadas por D105 a D118:
 
 | Decisión | Estado | Por |
 |---|---|---|
-| D12 | Vigente; el rol «Dueño» se muestra como «Administrador» | Nota de terminología |
-| D15 | Reemplazada en parte: las cuentas de trabajadores pueden delegarse | D105, D106 |
-| D17 | Vigente; su paso a un enlace por correo sigue pendiente (pendiente 6) | |
+| D12 | Vigente; el rol «Dueño» se muestra como «Administrador de la empresa» | D118 |
+| D15 | Reemplazada en parte: las cuentas de trabajadores y los perfiles de clientes pueden delegarse, sin asignar roles | D105, D106, D113 |
+| D17 | Reemplazada en parte: enlace al correo verificado en lugar del teléfono; 24 horas, sin cambio | D116 |
 | D100, D101, D103 | Vigentes, precisadas: «dueño o administrador» es el rol Administrador; delegación en el administrador de tienda | D105, D106 |
 | D104 | Vigente, precisada | D107 |
+| D97 | Vigente, precisada | D117 |
+| D105, D106 | Vigentes, precisadas | D113 |
+| D108 | Vigente, precisada | D114 |
+| D110 a D112 | Vigentes, precisadas para los teléfonos heredados | D115 |
