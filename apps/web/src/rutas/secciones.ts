@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   ChartColumn,
   ClipboardList,
+  Contact,
   FileText,
   MapPin,
   PackageOpen,
@@ -22,6 +23,9 @@ import { ContadorAlertas } from '../componentes/inventario/ContadorAlertas';
 import { ContadorPedidos } from '../componentes/pedidos/ContadorPedidos';
 import { PaginaAlertas } from '../paginas/alertas/PaginaAlertas';
 import { PaginaCategorias } from '../paginas/categorias/PaginaCategorias';
+import { PaginaClientes } from '../paginas/clientes/PaginaClientes';
+import { PaginaEditarCliente } from '../paginas/clientes/PaginaEditarCliente';
+import { PaginaNuevoCliente } from '../paginas/clientes/PaginaNuevoCliente';
 import {
   PaginaCobros,
   RedireccionFacturasCobros,
@@ -281,6 +285,17 @@ export const SECCIONES: Seccion[] = [
         soloClase: 'dueno',
       },
       { ruta: ':id', elemento: createElement(PaginaEditarUsuario) },
+    ],
+  },
+  {
+    ruta: '/clientes',
+    etiqueta: 'Clientes',
+    icono: Contact,
+    permisos: ['clientes.gestionar'],
+    paginas: [
+      { elemento: createElement(PaginaClientes) },
+      { ruta: 'nuevo', elemento: createElement(PaginaNuevoCliente) },
+      { ruta: ':id', elemento: createElement(PaginaEditarCliente) },
     ],
   },
   {

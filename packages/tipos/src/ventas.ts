@@ -294,6 +294,12 @@ export interface SolicitudCrearCliente {
   direccion: string;
 }
 
+export interface SolicitudActualizarCliente {
+  nombre?: string;
+  telefono?: string;
+  direccion?: string;
+}
+
 export interface ErrorClienteRepetido {
   statusCode: 409;
   message: string;

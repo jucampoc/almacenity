@@ -27,6 +27,8 @@ export interface DatosClienteNuevo {
   direccion: string;
 }
 
+export type CambiosCliente = Partial<DatosClienteNuevo>;
+
 @Injectable()
 export class ClientesRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -95,6 +97,23 @@ export class ClientesRepository {
   crear(tx: Transaccion, datos: DatosClienteNuevo): Promise<ClienteSeleccionado> {
     return tx.cliente.create({
       data: { ...datos, empresaId: empresaExigida() },
+      select: SELECCION_CLIENTE,
+    });
+  }
+
+  async bloquearActivo(tx: Transaccion, id: number): Promise<ClienteSeleccionado | null> {
+    const filas = await tx.$queryRaw<ClienteSeleccionado[]>`
+      SELECT c.id, c.nombre, c.telefono, c.direccion, c.usuario_id AS "usuarioId"
+      FROM clientes c
+      WHERE c.id = ${id} AND c.empresa_id = ${empresaExigida()} AND c.activo
+      FOR UPDATE`;
+    return filas[0] ?? null;
+  }
+
+  actualizar(tx: Transaccion, id: number, cambios: CambiosCliente): Promise<ClienteSeleccionado> {
+    return tx.cliente.update({
+      where: { empresaId_id: { empresaId: empresaExigida(), id } },
+      data: cambios,
       select: SELECCION_CLIENTE,
     });
   }

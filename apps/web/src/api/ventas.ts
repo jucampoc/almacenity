@@ -34,6 +34,7 @@ import type {
   PedidoEntrega,
   PedidoParaDevolucion,
   ResumenPedidosPendientes,
+  SolicitudActualizarCliente,
   SolicitudCrearCliente,
   SolicitudCrearPedidoCliente,
   SolicitudCrearPedidoPorCliente,
@@ -121,6 +122,9 @@ export const clavesVentas = {
   clientes: ['ventas', 'clientes'] as const,
   listaClientes: function (filtro: FiltroClientes) {
     return ['ventas', 'clientes', 'lista', filtro] as const;
+  },
+  cliente: function (id: number) {
+    return ['ventas', 'clientes', 'detalle', id] as const;
   },
 };
 const ESTADO_CONFLICTO = 409;
@@ -245,6 +249,20 @@ export function listarClientes(filtro: FiltroClientes): Promise<PaginaClientes> 
 
 export function crearCliente(solicitud: SolicitudCrearCliente): Promise<ClienteResumen> {
   return solicitar<ClienteResumen>(RUTA_CLIENTES, { metodo: 'POST', cuerpo: solicitud });
+}
+
+export function obtenerCliente(id: number): Promise<ClienteResumen> {
+  return solicitar<ClienteResumen>(`${RUTA_CLIENTES}/${id}`);
+}
+
+export function actualizarCliente(
+  id: number,
+  solicitud: SolicitudActualizarCliente,
+): Promise<ClienteResumen> {
+  return solicitar<ClienteResumen>(`${RUTA_CLIENTES}/${id}`, {
+    metodo: 'PATCH',
+    cuerpo: solicitud,
+  });
 }
 
 export function crearPedidoPorCliente(

@@ -109,6 +109,12 @@ export const CATALOGO_PERMISOS = [
     ambito: 'negocio',
   },
   {
+    codigo: 'clientes.gestionar',
+    nombre: 'Crear y actualizar perfiles de clientes',
+    grupo: 'Pedidos',
+    ambito: 'negocio',
+  },
+  {
     codigo: 'pedidos.crear_por_cliente',
     nombre: 'Crear pedidos a nombre de un cliente',
     grupo: 'Pedidos',
@@ -218,6 +224,7 @@ export const PERMISOS_ROL_PREDETERMINADO: Record<RolPredeterminado, readonly Per
     'ubicaciones.administrar',
     'movimientos.historial',
     'alertas.ver',
+    'clientes.gestionar',
     'pedidos.ver_todos',
     'pedidos.gestionar_todos',
     'facturas.emitir',
@@ -266,7 +273,7 @@ export const PERMISOS_ROL_PREDETERMINADO: Record<RolPredeterminado, readonly Per
   ],
   cliente: ['mis_pedidos.crear', 'mis_pedidos.ver', 'mis_pedidos.gestionar'],
   empleado: [],
-  administrador_tienda: ['empleados.gestionar', 'clientes.registrar'],
+  administrador_tienda: ['empleados.gestionar', 'clientes.gestionar'],
 };
 
 export const CLASE_ROL_PREDETERMINADO: Record<RolPredeterminado, ClaseRolEmpresa> = {

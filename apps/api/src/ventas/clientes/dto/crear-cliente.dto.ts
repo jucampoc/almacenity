@@ -4,7 +4,7 @@ import { ReglasDireccion, ReglasNombre, ReglasTelefono } from '../../../segurida
 
 const SEPARADORES_TELEFONO = /[\s()+.-]/g;
 
-function limpiarTelefono({ value }: { value: unknown }): unknown {
+export function limpiarTelefono({ value }: { value: unknown }): unknown {
   return typeof value === 'string' ? value.replace(SEPARADORES_TELEFONO, '') : value;
 }
 

@@ -4,9 +4,11 @@ import type {
   ErrorClienteRepetido,
   FiltroClientes,
   PaginaClientes,
+  SolicitudActualizarCliente,
   SolicitudCrearCliente,
 } from '@almacenity/tipos';
 import { digitosDe } from '../../seguridad/seguridad.service';
+import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { ClientesRepository, type ClienteSeleccionado } from './clientes.repository';
 
 export const POR_PAGINA_CLIENTES = 20;
@@ -52,6 +54,23 @@ export function interpretarBusqueda(busqueda: string | undefined): {
   return { texto, digitos: digitos || null };
 }
 
+async function exigirTelefonoDisponible(
+  repositorio: ClientesRepository,
+  tx: Transaccion,
+  telefono: string,
+  idPropio: number | null,
+): Promise<void> {
+  await repositorio.bloquearTelefono(tx, telefono);
+  const existente = await repositorio.buscarActivoPorTelefono(tx, telefono);
+  if (existente && existente.id !== idPropio) {
+    throw new ClienteRepetidoException(aClienteResumen(existente));
+  }
+  const clase = await repositorio.buscarClasePorTelefono(tx, telefono);
+  if (clase !== null && clase !== 'cliente') {
+    throw new ConflictException(MENSAJE_TELEFONO_NO_DISPONIBLE);
+  }
+}
+
 @Injectable()
 export class ClientesService {
   constructor(private readonly repositorio: ClientesRepository) {}
@@ -84,21 +103,33 @@ export class ClientesService {
     const repositorio = this.repositorio;
     const telefono = digitosDe(solicitud.telefono);
     return repositorio.enTransaccion(async function (tx) {
-      await repositorio.bloquearTelefono(tx, telefono);
-      const existente = await repositorio.buscarActivoPorTelefono(tx, telefono);
-      if (existente) {
-        throw new ClienteRepetidoException(aClienteResumen(existente));
-      }
-      const clase = await repositorio.buscarClasePorTelefono(tx, telefono);
-      if (clase !== null && clase !== 'cliente') {
-        throw new ConflictException(MENSAJE_TELEFONO_NO_DISPONIBLE);
-      }
+      await exigirTelefonoDisponible(repositorio, tx, telefono, null);
       const creado = await repositorio.crear(tx, {
         nombre: solicitud.nombre.trim(),
         telefono,
         direccion: solicitud.direccion.trim(),
       });
       return aClienteResumen(creado);
+    });
+  }
+
+  actualizar(id: number, solicitud: SolicitudActualizarCliente): Promise<ClienteResumen> {
+    const repositorio = this.repositorio;
+    return repositorio.enTransaccion(async function (tx) {
+      const cliente = await repositorio.bloquearActivo(tx, id);
+      if (!cliente) {
+        throw new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE);
+      }
+      const telefono = solicitud.telefono === undefined ? undefined : digitosDe(solicitud.telefono);
+      if (telefono !== undefined && telefono !== digitosDe(cliente.telefono)) {
+        await exigirTelefonoDisponible(repositorio, tx, telefono, cliente.id);
+      }
+      const actualizado = await repositorio.actualizar(tx, id, {
+        nombre: solicitud.nombre?.trim(),
+        telefono,
+        direccion: solicitud.direccion?.trim(),
+      });
+      return aClienteResumen(actualizado);
     });
   }
 }

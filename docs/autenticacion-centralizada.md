@@ -1,6 +1,6 @@
 # Autenticación centralizada
 
-Estado: **diseño aprobado; implementada solo la entrega 1 de la sección 8.** Nada más de este documento existe todavía en el código, el esquema ni la configuración, salvo la herramienta de revisión de 28a (sección 6.1). La entrega 1 (autorización y roles) está en el código sin pruebas y su migración está creada sin aplicar (sección 8.1). El diseño vigente es el de **D97 a D153** (sección «Diseño vigente»): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador y una entrada central con código de empresa. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice. Las secciones 1 a 6 describen ese diseño anterior y se conservan como historial; la sección 7.5 indica qué decisiones de D43 a D96 siguen vigentes, cuáles quedaron reemplazadas, del todo o en parte, y cuáles estuvieron en suspenso hasta D109. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md).
+Estado: **diseño aprobado; solo la entrega 1 de la sección 8 está en parte en el código, sin verificar.** Nada más de este documento existe todavía en el código, el esquema ni la configuración, salvo la herramienta de revisión de 28a (sección 6.1). La entrega 1 (autorización y roles) está en parte en el código, sin verificar, y su migración está creada sin aplicar (sección 8.1). El diseño vigente es el de **D97 a D153** (sección «Diseño vigente»): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador y una entrada central con código de empresa. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice. Las secciones 1 a 6 describen ese diseño anterior y se conservan como historial; la sección 7.5 indica qué decisiones de D43 a D96 siguen vigentes, cuáles quedaron reemplazadas, del todo o en parte, y cuáles estuvieron en suspenso hasta D109. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md).
 
 Cómo leer este documento:
 
@@ -754,7 +754,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D103 | *Precisada por D123: ningún administrador sustituye el correo de acceso de otra persona.* *Precisada por D105 y D106: con el cambio de terminología, «dueño o administrador» designa al rol Administrador (antes «Dueño»); la delegación en el administrador de tienda la registra D106.* Datos que administra la empresa: el dueño o administrador puede ver y administrar los datos de cuentas y clientes de su empresa. No puede consultar credenciales ni acceder a datos de otras empresas. Reemplaza D68 y, en parte, D56 |
 | D104 | *Precisada por D107: denegación por defecto en cada operación de la API.* Autorización por permisos: los roles y permisos autorizan las operaciones de la API y el acceso a los datos de clientes; no son solo controles de navegación de la interfaz. Los correos, los datos de contacto y las compras vinculados a personas son datos personales: los permisos limitan su acceso por empresa y por función |
 | D105 | *Entrega 1 (sección 8.1): nombre visible «Administrador de la empresa» en la interfaz y en los mensajes de la API; el nombre guardado sigue siendo «Dueño».* *Complementada por D113.* Administración de roles y permisos: la administración de roles y permisos queda reservada al administrador de la empresa (el rol antes llamado «Dueño», clase interna `dueno`). La API y la web ya la reservan a la clase `dueno` (D15, secciones 5.9 y 5.10); el nombre visible «Administrador» no está implementado. Precisa D15 |
-| D106 | *Entrega 1 (sección 8.1): rol predeterminado «Administrador de tienda» con `empleados.gestionar` y `clientes.registrar`; edición y desactivación de cuentas de empleados comunes implementadas; creación de cuentas y restablecimientos diferidos a la entrega 7; actualización de perfiles de clientes sin implementar (HU-21).* *Precisada por D113, D120 y D127.* Administrador de tienda: el administrador puede delegar tareas mediante un rol explícito de administrador de tienda. Dentro de su empresa, este rol puede crear, editar y desactivar cuentas de trabajadores; iniciar el restablecimiento de sus contraseñas sin verlas ni elegirlas; y crear o actualizar perfiles de clientes. El administrador de la empresa asigna y revoca este rol. Los demás roles no reciben estos permisos por defecto. Reemplaza en parte D15 (administrar usuarios ya no queda reservado solo al administrador en lo que se refiere a las cuentas de trabajadores) y amplía D100, D101 y D103 |
+| D106 | *Entrega 1 (sección 8.1), sin verificar: rol predeterminado «Administrador de tienda» con `empleados.gestionar` y `clientes.gestionar`; edición y desactivación de cuentas de empleados comunes y alta y actualización de perfiles de clientes en el código; creación de cuentas y restablecimientos diferidos a la entrega 7; desactivación de perfiles bloqueada por falta de reglas.* *Precisada por D113, D120 y D127.* Administrador de tienda: el administrador puede delegar tareas mediante un rol explícito de administrador de tienda. Dentro de su empresa, este rol puede crear, editar y desactivar cuentas de trabajadores; iniciar el restablecimiento de sus contraseñas sin verlas ni elegirlas; y crear o actualizar perfiles de clientes. El administrador de la empresa asigna y revoca este rol. Los demás roles no reciben estos permisos por defecto. Reemplaza en parte D15 (administrar usuarios ya no queda reservado solo al administrador en lo que se refiere a las cuentas de trabajadores) y amplía D100, D101 y D103 |
 | D107 | *Entrega 1 (sección 8.1): `PermisosGuard` deniega toda ruta autenticada sin una marca de permiso o `@SoloSesion`.* *Precisada por D153: el código de empresa no concede acceso.* Autorización en la API: toda autorización se aplica en la API, en cada operación, con denegación por defecto. La interfaz no es el control de seguridad. La API ya autoriza por permisos (`@Permiso` y `PermisosGuard`), pero la documentación no demuestra que todas las operaciones denieguen por defecto. Precisa D104 |
 | D108 | *Precisada por D152: el MFA también se exige a la clase `desarrollador`, que no es administradora de empresa.* *Precisada por D114 y D148: solo el Administrador de la empresa y el Administrador de tienda son cuentas administrativas de empresa.* MFA de cuentas administrativas: las cuentas administrativas deben usar autenticación multifactor. D109 incluye en ellas al administrador y al administrador de tienda |
 | D109 | Google: Google es un método de inicio de sesión opcional, además del correo y la contraseña. La identidad de Google se vincula a una cuenta de empresa después de que la persona autentique esa cuenta; no se vinculan cuentas automáticamente solo porque coincida el correo. La vinculación usa el identificador estable `sub` de OpenID Connect. El administrador y el administrador de tienda deben usar MFA también al ingresar con Google. Resuelve la suspensión de D46 y D62 |
@@ -775,7 +775,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D124 | *Reemplazada en parte por D131: las 24 horas valen solo para la invitación del primer Administrador; las demás invitaciones de empleados duran 72 horas. Precisada por D130.* Vigencia de enlaces: los enlaces de restablecimiento de contraseña duran una hora, son de un solo uso y quedan invalidados después de usarse o vencer. Las invitaciones de alta conservan las 24 horas aprobadas. El enlace para verificar un cambio de correo es de un solo uso y tiene vencimiento; el valor de esa vigencia sigue pendiente. Precisa D101 y D117 |
 | D125 | *Precisada por D132.* Teléfonos de contacto heredados: no se infiere el país por la longitud ni se agrega `+57` automáticamente. Cuando sea necesario actualizar un teléfono de contacto, se pide a la persona que seleccione el país y confirme el número. Se guardan el país confirmado, el número normalizado y cuándo se confirmó. El teléfono sigue siendo un contacto propio de cada empresa y no sirve para identificar ni fusionar cuentas. No se ejecuta la auditoría 28a. Precisa D115 y reemplaza, para cualquier uso, el criterio heurístico de 10 dígitos de la auditoría |
 | D126 | *Entrega 1 (sección 8.1): nombres visibles implementados.* Terminología vigente: se usan «Administrador de la empresa» y «Administrador de tienda» para distinguir los dos roles. Se mantienen las decisiones históricas y las claves técnicas como `dueno`. No se cambian nombres técnicos ni identificadores; cualquier cambio técnico requiere una decisión y una implementación separadas. Confirma D118 |
-| D127 | *Entrega 1 (sección 8.1): implementado con `empleados.gestionar` (ámbito de negocio) y `clientes.registrar`.* Clase y permisos del Administrador de tienda: pertenece a la clase técnica `empleado`. Tiene permisos separados para gestionar cuentas de empleados comunes y perfiles de clientes de su empresa. No puede administrar ni asignar roles. No incluye clientes, desarrolladores ni otros administradores. La API valida permisos y empresa en cada solicitud; no se reutiliza `usuarios.gestionar` si permite administrar roles. Precisa D106, D113 y D120 |
+| D127 | *Entrega 1 (sección 8.1), sin verificar: implementado con `empleados.gestionar` y `clientes.gestionar` (ámbito de negocio).* Clase y permisos del Administrador de tienda: pertenece a la clase técnica `empleado`. Tiene permisos separados para gestionar cuentas de empleados comunes y perfiles de clientes de su empresa. No puede administrar ni asignar roles. No incluye clientes, desarrolladores ni otros administradores. La API valida permisos y empresa en cada solicitud; no se reutiliza `usuarios.gestionar` si permite administrar roles. Precisa D106, D113 y D120 |
 | D128 | *Entrega 1 (sección 8.1): implementado; el rol no tiene permisos por defecto.* Rol «Empleado»: da acceso a su propio perfil y a las funciones operativas que le asigne el Administrador de la empresa. No recibe por defecto acceso a cuentas, roles, datos financieros ni datos de clientes. El Administrador de la empresa asigna roles. Precisa D119 |
 | D129 | Recuperación del MFA: sigue el procedimiento de D86: primero otra passkey, un código de recuperación o una sesión activa con reautenticación. Si no hay ningún factor disponible, interviene el soporte central con revisión manual, verificación de identidad y registro de quién atendió, el método, el resultado y la fecha. No se pide documento de identidad rutinariamente. Al recuperar la cuenta se revocan el factor perdido y las sesiones activas, y se exige configurar un factor nuevo. El Administrador de tienda no desactiva el MFA de otra persona, y el Administrador de la empresa no lo hace sin verificación. Precisa D121 y retoma D86 para el MFA |
 | D130 | Vigencia del cambio de correo: el enlace de verificación dura una hora y es de un solo uso. Una nueva solicitud invalida el enlace anterior. El correo vigente no cambia hasta verificar el nuevo. Precisa D117 y D124 |
@@ -1007,7 +1007,7 @@ Decisiones anteriores a D43 y de D97 a D150 afectadas por D105 a D153:
 
 Recomendación, no decisión: entregas pequeñas y revisables, cada una con pruebas en verde y sin romper el acceso actual hasta la contracción. Mismo método de las fases anteriores: expandir, cambiar el código y contraer.
 
-1. **Autorización y roles** (D105 a D107, D113, D119, D120, D127, D128): permisos separados del Administrador de tienda en la clase `empleado`, rol predeterminado «Empleado», validación de permiso y empresa propietaria del dato en cada operación y revisión de denegación por defecto. No depende del nuevo inicio de sesión. **Implementada en parte, sin pruebas; migración sin aplicar (sección 8.1).**
+1. **Autorización y roles** (D105 a D107, D113, D119, D120, D127, D128): permisos separados del Administrador de tienda en la clase `empleado`, rol predeterminado «Empleado», validación de permiso y empresa propietaria del dato en cada operación y revisión de denegación por defecto. No depende del nuevo inicio de sesión. **Implementada en parte, sin verificar; migración sin aplicar; partes diferidas a la entrega 7 y puntos bloqueados (sección 8.1).**
 2. **Código de empresa** (D133, D146, D153): campo propio, distinto de `identificador` y de `subdominio`, con formato canónico, unicidad, estabilidad y registro de códigos retirados; código inicial de las empresas existentes desde el subdominio cuando cumple D146 y no está reservado, asignación por un operador en los demás casos y nombres reservados de D21 aplicados al código (D153).
 3. **Correo y enlaces** (D84, D97, D124, D130, D131, D144, D145): correo verificado por cuenta, interfaz de envío desacoplada con un canal local para desarrollo, y enlaces aleatorios, de un solo uso y con vencimiento (invitaciones de 24 y 72 horas, restablecimiento y cambio de correo de una hora).
 4. **Sesiones y límites** (D55, D69, D81, D82, D139, D142, D149): sesión en el servidor con cookie, máximo de cinco con rechazo de la sexta, contadores en PostgreSQL con el umbral de D80 y umbrales por IP y operación en configuración explícita.
@@ -1021,67 +1021,90 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 
 ### 8.1 Estado de la entrega 1 (autorización y roles)
 
-Implementada en el código sin agregar ni ejecutar pruebas ni verificaciones automatizadas. Tampoco se hizo una revisión visual de las pantallas.
+**Estado: implementada en parte en el código, sin verificar.** No se agregaron ni se ejecutaron pruebas, linters, compilación ni Prettier, y no se hizo una revisión visual de las pantallas. Ninguna base de datos fue modificada: la migración de esta entrega está creada y **no se ha aplicado** en ninguna base, incluida la de desarrollo. La entrega no está completa: tiene partes diferidas a la entrega 7 y puntos bloqueados (ver abajo).
 
-**Migración creada, sin aplicar.** `apps/api/prisma/migrations/20270107120000_roles_administrador_tienda` no se ha aplicado en ninguna base; hay que aplicarla con `npm run db:deploy` antes de usar esta entrega. Hace lo siguiente:
+**Migración creada, sin aplicar:** `apps/api/prisma/migrations/20270107120000_roles_administrador_tienda`. Antes de usar esta entrega hay que aplicarla con `npm run db:deploy` en cada base. Hace lo siguiente:
 
 - amplía `roles_rol_origen_check` con `empleado` y `administrador_tienda`;
 - actualiza `roles_permisos_predeterminados()` y `roles_crear_predeterminados()` (conservan `SET search_path`) para que las empresas nuevas nazcan con siete roles;
 - crea en cada empresa existente los roles «Empleado» y «Administrador de tienda», con sus permisos y su historial (`por_plataforma`);
-- agrega `empleados.gestionar` al rol protegido de la clase `dueno` (D12), con historial;
+- agrega `empleados.gestionar` y `clientes.gestionar` al rol protegido de la clase `dueno` (D12), con historial;
 - se detiene sin cambiar nada si alguna empresa ya tiene un rol llamado «Empleado» o «Administrador de tienda», sin distinguir mayúsculas.
 
 No cambia `roles.nombre` del rol «Dueño», la plantilla de ese nombre ni ningún otro dato existente (D118).
 
-**Implementado:**
+#### Implementado en el código (sin verificar)
 
-- **Permiso `empleados.gestionar`** («Gestionar cuentas de empleados», grupo Usuarios, ámbito de negocio).
-  - Por defecto lo tienen el rol Administrador de la empresa (D12) y «Administrador de tienda»; ningún otro rol predeterminado.
-  - Los perfiles de clientes usan el permiso existente `clientes.registrar` (buscar y registrar), que el rol «Administrador de tienda» trae por defecto. Es un permiso separado del de cuentas (D120, D127).
+- **Permisos nuevos de ámbito de negocio, independientes entre sí (D120, D127):**
+  - `empleados.gestionar` («Gestionar cuentas de empleados»);
+  - `clientes.gestionar` («Crear y actualizar perfiles de clientes»).
+
+  Por defecto los tienen el rol Administrador de la empresa (D12) y «Administrador de tienda»; ningún otro rol predeterminado (D106).
 - **Rol «Empleado»** (`empleado`, clase `empleado`) sin permisos (D119, D128). Da acceso al perfil propio, cuyas rutas solo exigen sesión, y a lo que el Administrador de la empresa le asigne. Si un usuario no tiene ninguna sección, la página de inicio se lo indica.
-- **Rol «Administrador de tienda»** (`administrador_tienda`, clase `empleado`, no protegido): el Administrador de la empresa lo asigna, lo revoca y edita sus permisos como cualquier rol de empleado.
-- **Rutas `GET /api/seguridad/empleados`, `GET …/:id` y `PATCH …/:id`** (`apps/api/src/seguridad/empleados/`). En cada operación exigen:
-  - `empleados.gestionar`;
-  - la clase `dueno` o `empleado` (el desarrollador recibe 403);
-  - la empresa de la sesión (RLS y `empresaExigida`).
-
-  Solo alcanzan a **empleados comunes**: usuarios de clase `empleado` cuyo rol no tiene `empleados.gestionar`. Para cualquier otro usuario (clientes, desarrolladores, Administradores de la empresa, otros Administradores de tienda o usuarios de otra empresa) responden 404.
-- **Edición de un empleado común.** El `PATCH` solo admite `nombre` y `activo`: `ValidationPipe` rechaza `correo`, `telefono`, `rolId`, `contrasena` y cualquier otro campo. Bloquea el usuario (`FOR UPDATE`) y su rol (`FOR SHARE`) y comprueba que el rol siga sin `empleados.gestionar` antes de cambiar nada.
-- **Lo que el Administrador de tienda no puede hacer:**
-  - crear, modificar, eliminar ni asignar roles: las rutas exigen `roles.administrar` o `usuarios.gestionar`, que son del ámbito `dueno`, y la clase `dueno` (D105, D113);
-  - ver, elegir ni cambiar contraseñas;
-  - cambiar el correo ni el teléfono de otra persona.
+- **Rol «Administrador de tienda»** (`administrador_tienda`, clase `empleado`, no protegido). El Administrador de la empresa lo asigna, lo revoca y edita sus permisos como cualquier rol de empleado.
+- **Cuentas de empleados comunes:** `GET /api/seguridad/empleados`, `GET …/:id` y `PATCH …/:id` (`apps/api/src/seguridad/empleados/`).
+  - En cada operación exigen `empleados.gestionar`, la clase `dueno` o `empleado` (el desarrollador recibe 403) y la empresa de la sesión (RLS y `empresaExigida`).
+  - Solo alcanzan a usuarios de clase `empleado` cuyo rol no tiene `empleados.gestionar`. Para cualquier otro usuario responden 404: clientes, desarrolladores, Administradores de la empresa, otros Administradores de tienda o usuarios de otra empresa.
+  - El `PATCH` solo admite `nombre` y `activo`; `ValidationPipe` rechaza `correo`, `telefono`, `rolId`, `contrasena` y cualquier otro campo.
+  - Bloquea el usuario (`FOR UPDATE`) y su rol (`FOR SHARE`), y comprueba que el rol siga sin `empleados.gestionar` antes de cambiar nada.
+- **Perfiles de clientes:** `GET /api/ventas/clientes`, `GET …/:id`, `POST` y el nuevo `PATCH /api/ventas/clientes/:id`.
+  - Consultar y crear aceptan `clientes.registrar` (como antes) o `clientes.gestionar`; actualizar exige `clientes.gestionar`. Todas operan solo sobre clientes activos de la empresa de la sesión.
+  - El `PATCH` admite solo los campos de HU-14 y HU-21: `nombre`, `telefono` y `direccion`. Usa las mismas reglas de formato que el alta (teléfono normalizado a dígitos) y las mismas reglas de negocio:
+    - el teléfono no puede estar en otro cliente activo (409 con el cliente existente);
+    - no puede ser el teléfono de un usuario que no sea cliente (409).
+  - Actualizar un perfil no toca `usuarios`: no cambia credenciales, correo de acceso, teléfono de inicio de sesión ni el estado de la cuenta.
+  - Crear o actualizar un perfil no lo vincula a ninguna cuenta.
+- **Roles reservados al Administrador de la empresa.** El Administrador de tienda no crea, modifica, elimina ni asigna roles: las rutas exigen `roles.administrar` o `usuarios.gestionar`, que son del ámbito `dueno`, y la clase `dueno` (D105, D113).
 - **Denegación por defecto (D107).** `PermisosGuard` rechaza con 403 toda ruta autenticada que no declare `@Permiso`, `@PermisosTodos` o la marca nueva `@SoloSesion`. `@SoloSesion` marca las rutas del perfil propio y de las notificaciones push. Las rutas públicas y las de plataforma no cambian.
   - Revisión: todas las demás rutas de la API ya declaraban un permiso.
-  - La clase del actor se valida en cada petición al calcular los permisos efectivos (`calcularPermisosDeRol` filtra por clase) y, en las rutas de cuentas, con una comprobación explícita.
+  - La clase del actor se valida en cada petición al calcular los permisos efectivos (`calcularPermisosDeRol` filtra por clase) y, en las rutas de cuentas de empleados, con una comprobación explícita.
 - **Nombre visible «Administrador de la empresa» (D118, D126).**
   - Se usa en la etiqueta de la clase `dueno`, en los textos de roles, usuarios e invitación y en los mensajes de la API.
   - Los roles de clase `dueno` que conservan el nombre guardado «Dueño» se muestran como «Administrador de la empresa» (`nombreVisibleDelRol`). El campo para renombrar el rol sigue mostrando el nombre guardado.
 - **Web.**
-  - Sección `/empleados` («Empleados», solo para la clase `empleado` con `empleados.gestionar`): lista con búsqueda y edición del nombre y del estado, sin crear cuentas, sin contraseñas, sin correo y sin roles.
+  - Sección `/empleados`, solo para la clase `empleado` con `empleados.gestionar`: lista con búsqueda y edición del nombre y del estado, sin crear cuentas, sin contraseñas, sin correo y sin roles.
+  - Sección `/clientes`, con `clientes.gestionar`: lista con búsqueda y paginación, alta y edición del nombre, el teléfono y la dirección.
   - `/usuarios` sigue reservada a `usuarios.gestionar`, y la creación de usuarios y los roles, a la clase `dueno`.
 
-**Diferido a la entrega 7** (requiere la invitación por correo y el enlace de restablecimiento aprobados):
+#### Diferido a la entrega 7
+
+Requiere la invitación por correo y el enlace de restablecimiento aprobados:
 
 - creación de cuentas de empleados por el Administrador de tienda, con el rol «Empleado» (D113, D119);
 - inicio de restablecimientos por el Administrador de tienda (D101, D106).
 
-No hay contraseña temporal, cuenta desactivada a modo de invitación ni otra vía provisional.
+No hay contraseña temporal, cuenta inactiva usada como invitación ni otro mecanismo equivalente.
 
-**Sin implementar en esta entrega:**
+#### Flujos heredados de credenciales (transición, no conformes)
 
-- actualización de perfiles de clientes (D106), porque no existe una ruta para editar clientes; corresponde a HU-21;
-- MFA de las cuentas administrativas (entrega 6).
+Estos flujos de la versión actual **no cumplen D100, D101 ni D123**:
 
-**Se conserva como transición, contrario a D100, D101 y D123** (decisión del dueño del producto del 2026-12-02): el Administrador de la empresa sigue pudiendo:
+- crear usuarios eligiendo la contraseña inicial (`POST /api/seguridad/usuarios`);
+- restablecer una contraseña escribiéndola (`PUT /api/seguridad/usuarios/:id/contrasena`);
+- cambiar el correo de otra persona (`PATCH /api/seguridad/usuarios/:id` con `correo`).
 
-- crear usuarios eligiendo la contraseña inicial;
-- restablecer contraseñas escribiéndolas;
-- cambiar el correo de otra persona.
+Se conservan como flujos heredados de transición solo para mantener el acceso de la versión actual mientras no exista su reemplazo funcional. Quedan pendientes de retiro cuando la entrega 7 ponga en funcionamiento la invitación, el restablecimiento por enlace y el cambio de correo con verificación. Ninguna decisión aprobada los declara conformes ni fija su permanencia.
 
-Se retiran en la entrega 11 (contracción).
+El Administrador de tienda no puede usarlos: exigen `usuarios.gestionar`, que es del ámbito `dueno` y no se asigna a la clase `empleado`. Crear usuarios exige además la clase `dueno`.
 
-**Pruebas existentes que esta entrega deja desactualizadas** (no se modificaron ni se ejecutaron):
+**Discrepancia sin resolver:** el restablecimiento y el cambio de correo no están limitados solo al Administrador de la empresa. La clase `desarrollador`, que tiene todos los permisos, también puede usarlos; crear usuarios no. Limitarlos a la clase `dueno` cambiaría lo que hoy puede hacer el desarrollador, así que no se hizo sin una decisión.
+
+#### Bloqueado: requiere decisión
+
+- **Desactivar perfiles de clientes** (HU-21: «desactivar un cliente sin perder su historial»). No se implementó porque las reglas aprobadas no determinan:
+  - cómo se reactiva un perfil: las rutas actuales solo listan clientes activos;
+  - qué pasa con un perfil desactivado que tiene cuenta: si su titular puede seguir haciendo pedidos;
+  - si el teléfono de un perfil inactivo puede usarse en otro perfil: hoy el alta solo compara con perfiles activos.
+- **Rol que recibe `clientes.gestionar` por defecto.** HU-21 es una historia de la encargada, pero D106 dice que los demás roles no reciben por defecto los permisos del Administrador de tienda. La encargada no lo recibe por defecto; el Administrador de la empresa puede asignárselo a su rol.
+
+#### Relacionado, fuera del alcance de esta entrega
+
+- El registro de clientes (HU-12, `POST /api/seguridad/registro`) todavía vincula automáticamente una cuenta nueva con un perfil sin cuenta del mismo teléfono, contrario a D137. Su reemplazo corresponde a la entrega 8.
+- La gestión de perfiles de esta entrega no vincula. Pero cambiar el teléfono de un perfil sin cuenta lo deja disponible para ese enlace automático.
+
+#### Pruebas existentes que esta entrega deja desactualizadas
+
+No se modificaron ni se ejecutaron:
 
 - `permisos.guard.spec.ts`: el caso «deja pasar cuando la ruta no exige permiso» ahora debe responder 403.
 - Las pruebas de la api y de la web que comparan los textos anteriores con «dueño» o «Dueño»: mensajes de último dueño activo, de rol protegido, de permisos obligatorios y de administración reservada, y los nombres de rol mostrados.
