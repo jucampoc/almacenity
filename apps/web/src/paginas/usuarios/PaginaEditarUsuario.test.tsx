@@ -140,7 +140,7 @@ describe('PaginaEditarUsuario', function () {
 
     expect(opciones).toEqual([
       'Selecciona un rol',
-      'Dueño',
+      'Administrador de la empresa',
       'Encargada',
       'Empacador',
       'Distribuidor',
@@ -178,7 +178,7 @@ describe('PaginaEditarUsuario', function () {
     expect(screen.queryByLabelText('Rol')).not.toBeInTheDocument();
     expect(screen.getByText('Encargada')).toBeInTheDocument();
     expect(
-      screen.getByText('Solo el dueño de la empresa puede cambiar el rol.'),
+      screen.getByText('Solo el Administrador de la empresa puede cambiar el rol.'),
     ).toBeInTheDocument();
   });
 

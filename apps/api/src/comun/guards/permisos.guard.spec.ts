@@ -4,11 +4,15 @@ import type { Permiso as CodigoPermiso } from '@almacenity/tipos';
 import { Permiso, PermisosTodos } from '../decoradores/permiso.decorator';
 import { ControladorPlataforma } from '../decoradores/plataforma.decorator';
 import { Publico } from '../decoradores/publico.decorator';
+import { SoloSesion } from '../decoradores/solo-sesion.decorator';
 import type { UsuarioAutenticado } from '../tipos/solicitud-autenticada';
 import { PermisosGuard } from './permisos.guard';
 
 class ControladorPrueba {
   sinPermiso(this: void) {}
+
+  @SoloSesion()
+  soloSesion(this: void) {}
 
   @Permiso('categorias.gestionar')
   conPermiso(this: void) {}
@@ -72,8 +76,22 @@ describe('PermisosGuard', function () {
     guard = new PermisosGuard(new Reflector());
   });
 
-  it('deja pasar cuando la ruta no exige permiso', function () {
-    expect(guard.canActivate(crearContexto(ControladorPrueba.prototype.sinPermiso, []))).toBe(true);
+  it('responde 403 cuando la ruta autenticada no declara permiso ni @SoloSesion', function () {
+    expect(function () {
+      guard.canActivate(
+        crearContexto(ControladorPrueba.prototype.sinPermiso, ['categorias.gestionar']),
+      );
+    }).toThrow(ERROR);
+  });
+
+  it('deja pasar con sesión una ruta marcada con @SoloSesion, sin exigir permisos', function () {
+    expect(guard.canActivate(crearContexto(ControladorPrueba.prototype.soloSesion, []))).toBe(true);
+  });
+
+  it('responde 403 sin sesión en una ruta marcada con @SoloSesion', function () {
+    expect(function () {
+      guard.canActivate(crearContexto(ControladorPrueba.prototype.soloSesion, null));
+    }).toThrow(ERROR);
   });
 
   it('deja pasar a quien tiene el permiso', function () {

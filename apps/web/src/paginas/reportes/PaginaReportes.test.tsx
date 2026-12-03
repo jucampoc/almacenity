@@ -314,7 +314,7 @@ describe('PaginaReportes: facturación por período', function () {
       abrir();
 
       await screen.findByRole('table', { name: 'Subtotales por día' });
-      expect(document.body.textContent).not.toMatch(/utilidad|costo|ganancia|cliente/i);
+      expect(screen.getByRole('main').textContent).not.toMatch(/utilidad|costo|ganancia|cliente/i);
     });
   });
 

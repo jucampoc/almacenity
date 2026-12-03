@@ -123,6 +123,9 @@ export const clavesVentas = {
   listaClientes: function (filtro: FiltroClientes) {
     return ['ventas', 'clientes', 'lista', filtro] as const;
   },
+  listaClientesInactivos: function (filtro: FiltroClientes) {
+    return ['ventas', 'clientes', 'inactivos', filtro] as const;
+  },
   cliente: function (id: number) {
     return ['ventas', 'clientes', 'detalle', id] as const;
   },
@@ -232,7 +235,7 @@ export function obtenerMiPedido(numero: number): Promise<DetallePedidoCliente> {
   return solicitar<DetallePedidoCliente>(`${RUTA_MIS_PEDIDOS}/${numero}`);
 }
 
-export function listarClientes(filtro: FiltroClientes): Promise<PaginaClientes> {
+function consultaClientes(filtro: FiltroClientes): string {
   const parametros = new URLSearchParams();
   if (filtro.busqueda) {
     parametros.set('busqueda', filtro.busqueda);
@@ -244,7 +247,23 @@ export function listarClientes(filtro: FiltroClientes): Promise<PaginaClientes> 
     parametros.set('porPagina', String(filtro.porPagina));
   }
   const texto = parametros.toString();
-  return solicitar<PaginaClientes>(`${RUTA_CLIENTES}${texto ? `?${texto}` : ''}`);
+  return texto ? `?${texto}` : '';
+}
+
+export function listarClientes(filtro: FiltroClientes): Promise<PaginaClientes> {
+  return solicitar<PaginaClientes>(`${RUTA_CLIENTES}${consultaClientes(filtro)}`);
+}
+
+export function listarClientesInactivos(filtro: FiltroClientes): Promise<PaginaClientes> {
+  return solicitar<PaginaClientes>(`${RUTA_CLIENTES}/inactivos${consultaClientes(filtro)}`);
+}
+
+export function desactivarCliente(id: number): Promise<void> {
+  return solicitar<void>(`${RUTA_CLIENTES}/${id}/desactivar`, { metodo: 'POST' });
+}
+
+export function reactivarCliente(id: number): Promise<void> {
+  return solicitar<void>(`${RUTA_CLIENTES}/${id}/reactivar`, { metodo: 'POST' });
 }
 
 export function crearCliente(solicitud: SolicitudCrearCliente): Promise<ClienteResumen> {

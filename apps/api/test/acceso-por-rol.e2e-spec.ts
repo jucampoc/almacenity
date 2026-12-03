@@ -9,15 +9,22 @@ import {
   type UsuarioSesion,
 } from '@almacenity/tipos';
 import { Permiso } from './../src/comun/decoradores/permiso.decorator';
+import { SoloSesion } from './../src/comun/decoradores/solo-sesion.decorator';
 import { CLASE_POR_ROL, type RolDeSemilla } from './../prisma/roles-predeterminados';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 
 @Controller('prueba-roles')
 class ControladorPruebaRoles {
+  @SoloSesion()
   @Get('libre')
   libre() {
     return { ruta: 'libre' };
+  }
+
+  @Get('sin-marca')
+  sinMarca() {
+    return { ruta: 'sin-marca' };
   }
 
   @Get('encargada')
@@ -39,7 +46,7 @@ interface CasoAcceso {
   esperado: number;
 }
 
-type RolSemilla = Exclude<RolDeSemilla, 'desarrollador'>;
+type RolSemilla = Exclude<RolDeSemilla, 'desarrollador' | 'empleado' | 'administrador_tienda'>;
 
 const ROLES: RolSemilla[] = ['dueno', 'encargada', 'empacador', 'distribuidor', 'cliente'];
 
@@ -55,6 +62,7 @@ const CONTRASENA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
 const PERMISOS: { ruta: string; permitidos: RolSemilla[] }[] = [
   { ruta: '/api/prueba-roles/libre', permitidos: ROLES },
+  { ruta: '/api/prueba-roles/sin-marca', permitidos: [] },
   { ruta: '/api/prueba-roles/encargada', permitidos: ['encargada'] },
   { ruta: '/api/prueba-roles/empaque-reparto', permitidos: ['empacador', 'distribuidor'] },
 ];

@@ -31,7 +31,7 @@ import { hostDeToken } from './dominio-e2e';
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const TELEFONO_DUENO_A = process.env.SEMILLA_DUENO_TELEFONO as string;
 const TELEFONO_PRUEBA_A = '3990097001';
-const MENSAJE_ULTIMO_DUENO = 'Debe quedar al menos un dueño activo';
+const MENSAJE_ULTIMO_DUENO = 'Debe quedar al menos un Administrador de la empresa activo';
 const ESPERA_MS = 500;
 const LIMITE_MS = 5000;
 

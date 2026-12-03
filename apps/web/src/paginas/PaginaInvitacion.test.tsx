@@ -52,7 +52,7 @@ describe('PaginaInvitacion', function () {
   it('envía el token del fragmento y lleva al inicio de sesión con el teléfono', async function () {
     aceptarSimulado.mockResolvedValue(undefined);
     const enrutador = renderizar(`#${TOKEN}`);
-    expect(document.title).toBe('Activar cuenta de dueño · Almacenity');
+    expect(document.title).toBe('Activar cuenta de Administrador de la empresa · Almacenity');
     const usuario = await completar();
     await usuario.click(screen.getByRole('button', { name: 'Activar cuenta' }));
     expect(aceptarSimulado).toHaveBeenCalledWith({

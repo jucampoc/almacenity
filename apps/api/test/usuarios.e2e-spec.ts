@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
+import { SoloSesion } from './../src/comun/decoradores/solo-sesion.decorator';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { Permiso } from './../src/comun/decoradores/permiso.decorator';
@@ -23,6 +24,7 @@ const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
 
 @Controller('prueba-vigencia')
 class ControladorPruebaVigencia {
+  @SoloSesion()
   @Get('libre')
   libre() {
     return { ruta: 'libre' };

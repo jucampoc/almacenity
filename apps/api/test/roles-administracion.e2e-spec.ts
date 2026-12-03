@@ -17,7 +17,7 @@ const CONTRASENA_PRUEBA = 'clave-roles-e2e';
 const MENSAJE_ROL_DE_DESARROLLADOR =
   'El rol de un desarrollador no se asigna ni se cambia desde una empresa';
 const MENSAJE_SOLO_ADMINISTRACION =
-  'Solo el dueño de la empresa puede administrar roles y usuarios';
+  'Solo el Administrador de la empresa puede administrar roles y usuarios';
 
 type Metodo = 'get' | 'post' | 'patch' | 'delete';
 
@@ -142,7 +142,7 @@ describe('Administración de roles por empresa (e2e)', function () {
   });
 
   describe('listado', function () {
-    it('el dueño ve los cinco roles predeterminados con sus permisos y usuarios', function () {
+    it('el dueño ve los siete roles predeterminados con sus permisos y usuarios', function () {
       expect(
         roles
           .filter(function (rol) {
@@ -157,6 +157,8 @@ describe('Administración de roles por empresa (e2e)', function () {
         ['Empacador', 'empleado', false],
         ['Distribuidor', 'empleado', false],
         ['Cliente', 'cliente', true],
+        ['Empleado', 'empleado', false],
+        ['Administrador de tienda', 'empleado', false],
       ]);
       expect(rolPorNombre('Dueño').permisos).toEqual(
         expect.arrayContaining(['usuarios.gestionar', 'roles.administrar']),
@@ -299,7 +301,9 @@ describe('Administración de roles por empresa (e2e)', function () {
           'delete',
           `/seguridad/roles/${rolPorNombre(nombre).id}`,
         ).expect(409);
-        expect(mensaje(respuesta)).toBe('El rol Dueño y el rol Cliente no se pueden eliminar');
+        expect(mensaje(respuesta)).toBe(
+          'El rol Administrador de la empresa y el rol Cliente no se pueden eliminar',
+        );
       }
     });
 

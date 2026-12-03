@@ -1,11 +1,85 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
 import type { ClienteResumen, SolicitudActualizarCliente } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
-import { actualizarCliente, clavesVentas, obtenerCliente } from '../../api/ventas';
+import {
+  actualizarCliente,
+  clavesVentas,
+  desactivarCliente,
+  obtenerCliente,
+} from '../../api/ventas';
 import { MensajeError } from '../../componentes/MensajeError';
+import { ConfirmacionDesactivacion } from '../../componentes/formulario/ConfirmacionDesactivacion';
+import { ErroresApi } from '../../componentes/formulario/ErroresApi';
+import { CLASES_BOTON_PELIGRO } from '../../componentes/formulario/estilos';
 import { calcularCambios } from '../../utilidades/cambios';
+import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { FormularioPerfilCliente, type DatosPerfilCliente } from './FormularioPerfilCliente';
+
+interface PropiedadesDesactivacion {
+  cliente: ClienteResumen;
+}
+
+function DesactivacionCliente({ cliente }: PropiedadesDesactivacion) {
+  const clienteConsultas = useQueryClient();
+  const navegar = useNavigate();
+  const [confirmando, asignarConfirmando] = useState(false);
+  const mutacion = useMutation({
+    mutationFn: function () {
+      return desactivarCliente(cliente.id);
+    },
+    onSuccess: async function () {
+      clienteConsultas.removeQueries({ queryKey: clavesVentas.cliente(cliente.id) });
+      await clienteConsultas.invalidateQueries({ queryKey: clavesVentas.clientes });
+      const estado: EstadoConAviso = { aviso: `Cliente «${cliente.nombre}» desactivado` };
+      navegar('/clientes', { state: estado });
+    },
+  });
+
+  return (
+    <section
+      aria-labelledby="titulo-desactivar-cliente"
+      className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4 md:p-6"
+    >
+      <h2 id="titulo-desactivar-cliente" className="text-cuerpo-destacado font-semibold text-texto">
+        Desactivar perfil
+      </h2>
+      <p className="text-cuerpo-pequeno text-texto-suave">
+        El perfil y su historial de pedidos se conservan y se puede reactivar desde la pestaña
+        Inactivos. Mientras esté inactivo no se pueden hacer pedidos con él.
+        {cliente.tieneCuenta &&
+          ' Su cuenta de acceso sigue funcionando: desactivar el perfil no la desactiva.'}
+      </p>
+      {confirmando ? (
+        <ConfirmacionDesactivacion
+          mensaje={`¿Desactivar el perfil de ${cliente.nombre}?`}
+          deshabilitado={mutacion.isPending}
+          alConfirmar={function () {
+            mutacion.mutate();
+          }}
+          alCancelar={function () {
+            asignarConfirmando(false);
+            mutacion.reset();
+          }}
+        />
+      ) : (
+        <div>
+          <button
+            type="button"
+            onClick={function () {
+              asignarConfirmando(true);
+            }}
+            className={CLASES_BOTON_PELIGRO}
+          >
+            Desactivar perfil
+          </button>
+        </div>
+      )}
+      <ErroresApi error={mutacion.error} />
+    </section>
+  );
+}
 
 interface PropiedadesEdicion {
   cliente: ClienteResumen;
@@ -49,6 +123,7 @@ function EdicionCliente({ cliente }: PropiedadesEdicion) {
           datos de acceso.
         </p>
       )}
+      <DesactivacionCliente cliente={cliente} />
     </>
   );
 }

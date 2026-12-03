@@ -16,6 +16,8 @@ export const SELECCION_CLIENTE = {
 
 export type ClienteSeleccionado = Prisma.ClienteGetPayload<{ select: typeof SELECCION_CLIENTE }>;
 
+export type ClienteConEstado = ClienteSeleccionado & { activo: boolean };
+
 export interface ConsultaClientes {
   texto: string | null;
   digitos: string | null;
@@ -37,14 +39,14 @@ export class ClientesRepository {
     return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION);
   }
 
-  listarActivos(consulta: ConsultaClientes): Promise<ClienteSeleccionado[]> {
+  listar(consulta: ConsultaClientes, activo: boolean): Promise<ClienteSeleccionado[]> {
     const empresaId = empresaExigida();
     return this.prisma.enEmpresa(function (tx) {
       return tx.$queryRaw<ClienteSeleccionado[]>`
       SELECT c.id, c.nombre, c.telefono, c.direccion, c.usuario_id AS "usuarioId"
       FROM clientes c
       WHERE c.empresa_id = ${empresaId}
-        AND c.activo
+        AND c.activo = ${activo}
         AND (
           ${consulta.texto}::text IS NULL
           OR strpos(lower(c.nombre), lower(${consulta.texto}::text)) > 0
@@ -108,6 +110,22 @@ export class ClientesRepository {
       WHERE c.id = ${id} AND c.empresa_id = ${empresaExigida()} AND c.activo
       FOR UPDATE`;
     return filas[0] ?? null;
+  }
+
+  async bloquear(tx: Transaccion, id: number): Promise<ClienteConEstado | null> {
+    const filas = await tx.$queryRaw<ClienteConEstado[]>`
+      SELECT c.id, c.nombre, c.telefono, c.direccion, c.usuario_id AS "usuarioId", c.activo
+      FROM clientes c
+      WHERE c.id = ${id} AND c.empresa_id = ${empresaExigida()}
+      FOR UPDATE`;
+    return filas[0] ?? null;
+  }
+
+  async cambiarEstado(tx: Transaccion, id: number, activo: boolean): Promise<void> {
+    await tx.cliente.update({
+      where: { empresaId_id: { empresaId: empresaExigida(), id } },
+      data: { activo },
+    });
   }
 
   actualizar(tx: Transaccion, id: number, cambios: CambiosCliente): Promise<ClienteSeleccionado> {

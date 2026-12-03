@@ -5,6 +5,8 @@ import type { ClaseUsuario } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import {
   ClientesRepository,
+  type CambiosCliente,
+  type ClienteConEstado,
   type ClienteSeleccionado,
   type ConsultaClientes,
   type DatosClienteNuevo,
@@ -49,12 +51,16 @@ describe('ClientesService', function () {
   let servicio: ClientesService;
   const repositorio = {
     enTransaccion: jest.fn<Promise<unknown>, [(tx: Transaccion) => Promise<unknown>]>(),
-    listarActivos: jest.fn<Promise<ClienteSeleccionado[]>, [ConsultaClientes]>(),
+    listar: jest.fn<Promise<ClienteSeleccionado[]>, [ConsultaClientes, boolean]>(),
     buscarActivoPorId: jest.fn<Promise<ClienteSeleccionado | null>, [number]>(),
     bloquearTelefono: jest.fn<Promise<void>, [Transaccion, string]>(),
     buscarActivoPorTelefono: jest.fn<Promise<ClienteSeleccionado | null>, [Transaccion, string]>(),
     buscarClasePorTelefono: jest.fn<Promise<ClaseUsuario | null>, [Transaccion, string]>(),
     crear: jest.fn<Promise<ClienteSeleccionado>, [Transaccion, DatosClienteNuevo]>(),
+    bloquearActivo: jest.fn<Promise<ClienteSeleccionado | null>, [Transaccion, number]>(),
+    actualizar: jest.fn<Promise<ClienteSeleccionado>, [Transaccion, number, CambiosCliente]>(),
+    bloquear: jest.fn<Promise<ClienteConEstado | null>, [Transaccion, number]>(),
+    cambiarEstado: jest.fn<Promise<void>, [Transaccion, number, boolean]>(),
   };
 
   beforeEach(async function () {
@@ -70,6 +76,10 @@ describe('ClientesService', function () {
     repositorio.crear.mockImplementation(function (_tx, datos) {
       return Promise.resolve({ id: 40, usuarioId: null, ...datos });
     });
+    repositorio.cambiarEstado.mockResolvedValue(undefined);
+    repositorio.actualizar.mockImplementation(function (_tx, id, cambios) {
+      return Promise.resolve({ ...cliente(id, 'Base'), ...cambios });
+    });
     const modulo = await Test.createTestingModule({
       providers: [ClientesService, { provide: ClientesRepository, useValue: repositorio }],
     }).compile();
@@ -78,7 +88,7 @@ describe('ClientesService', function () {
 
   describe('listar', function () {
     it('busca por teléfono comparando solo dígitos y ordena por nombre de forma natural', async function () {
-      repositorio.listarActivos.mockResolvedValue([
+      repositorio.listar.mockResolvedValue([
         cliente(3, 'Tienda 10'),
         cliente(1, 'tienda 2', { usuarioId: 9 }),
         cliente(2, 'Ábaco'),
@@ -86,10 +96,13 @@ describe('ClientesService', function () {
 
       const resultado = await servicio.listar({ busqueda: ' 300-000 ' });
 
-      expect(repositorio.listarActivos).toHaveBeenCalledWith({
-        texto: '300-000',
-        digitos: '300000',
-      });
+      expect(repositorio.listar).toHaveBeenCalledWith(
+        {
+          texto: '300-000',
+          digitos: '300000',
+        },
+        true,
+      );
       expect(
         resultado.clientes.map(function (fila) {
           return fila.nombre;
@@ -106,19 +119,28 @@ describe('ClientesService', function () {
     });
 
     it('pagina después de ordenar', async function () {
-      repositorio.listarActivos.mockResolvedValue([
-        cliente(1, 'C'),
-        cliente(2, 'A'),
-        cliente(3, 'B'),
-      ]);
+      repositorio.listar.mockResolvedValue([cliente(1, 'C'), cliente(2, 'A'), cliente(3, 'B')]);
 
       const resultado = await servicio.listar({ pagina: 2, porPagina: 2 });
 
-      expect(repositorio.listarActivos).toHaveBeenCalledWith({ texto: null, digitos: null });
+      expect(repositorio.listar).toHaveBeenCalledWith({ texto: null, digitos: null }, true);
       expect(resultado.clientes).toHaveLength(1);
       expect(resultado.clientes[0].nombre).toBe('C');
       expect(resultado).toMatchObject({ total: 3, pagina: 2, porPagina: 2, totalPaginas: 2 });
     });
+  });
+
+  it('listarInactivos consulta solo perfiles inactivos', async function () {
+    repositorio.listar.mockResolvedValue([cliente(5, 'Inactivo')]);
+
+    const resultado = await servicio.listarInactivos({ busqueda: 'ina' });
+
+    expect(repositorio.listar).toHaveBeenCalledWith({ texto: 'ina', digitos: null }, false);
+    expect(
+      resultado.clientes.map(function (fila) {
+        return fila.id;
+      }),
+    ).toEqual([5]);
   });
 
   it('obtener responde 404 si el cliente no existe o está inactivo', async function () {
@@ -202,6 +224,108 @@ describe('ClientesService', function () {
       await servicio.crear({ nombre: 'Otra', telefono: '3000000099', direccion: 'Calle' });
 
       expect(repositorio.crear).toHaveBeenCalled();
+    });
+  });
+
+  describe('actualizar', function () {
+    it('responde 404 si el perfil no existe, es de otra empresa o está inactivo', async function () {
+      repositorio.bloquearActivo.mockResolvedValue(null);
+
+      await expect(servicio.actualizar(9, { nombre: 'X' })).rejects.toThrow(
+        new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE),
+      );
+      expect(repositorio.actualizar).not.toHaveBeenCalled();
+    });
+
+    it('no revisa el teléfono si sus dígitos no cambian', async function () {
+      repositorio.bloquearActivo.mockResolvedValue(cliente(2, 'Tienda'));
+
+      await servicio.actualizar(2, { telefono: '300 000 0102', nombre: ' Nueva ' });
+
+      expect(repositorio.bloquearTelefono).not.toHaveBeenCalled();
+      expect(repositorio.actualizar).toHaveBeenCalledWith(TX, 2, {
+        nombre: 'Nueva',
+        telefono: '3000000102',
+        direccion: undefined,
+      });
+    });
+
+    it('con el teléfono de otro perfil activo responde 409', async function () {
+      repositorio.bloquearActivo.mockResolvedValue(cliente(2, 'Tienda'));
+      repositorio.buscarActivoPorTelefono.mockResolvedValue(cliente(3, 'Otra'));
+
+      await expect(servicio.actualizar(2, { telefono: '3000000103' })).rejects.toBeInstanceOf(
+        ClienteRepetidoException,
+      );
+      expect(repositorio.actualizar).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('desactivar', function () {
+    it('marca el perfil como inactivo sin borrarlo ni tocar la cuenta', async function () {
+      repositorio.bloquear.mockResolvedValue({
+        ...cliente(2, 'Tienda', { usuarioId: 7 }),
+        activo: true,
+      });
+
+      await servicio.desactivar(2);
+
+      expect(repositorio.bloquear).toHaveBeenCalledWith(TX, 2);
+      expect(repositorio.cambiarEstado).toHaveBeenCalledWith(TX, 2, false);
+      expect(repositorio.actualizar).not.toHaveBeenCalled();
+    });
+
+    it('no cambia nada si el perfil ya estaba inactivo', async function () {
+      repositorio.bloquear.mockResolvedValue({ ...cliente(2, 'Tienda'), activo: false });
+
+      await servicio.desactivar(2);
+
+      expect(repositorio.cambiarEstado).not.toHaveBeenCalled();
+    });
+
+    it('responde 404 si el perfil no existe en la empresa', async function () {
+      repositorio.bloquear.mockResolvedValue(null);
+
+      await expect(servicio.desactivar(9)).rejects.toThrow(
+        new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE),
+      );
+      expect(repositorio.cambiarEstado).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reactivar', function () {
+    it('reactiva el perfil si su teléfono no está en otro perfil activo', async function () {
+      repositorio.bloquear.mockResolvedValue({ ...cliente(2, 'Tienda'), activo: false });
+
+      await servicio.reactivar(2);
+
+      expect(repositorio.bloquearTelefono).toHaveBeenCalledWith(TX, '3000000102');
+      expect(repositorio.cambiarEstado).toHaveBeenCalledWith(TX, 2, true);
+    });
+
+    it('responde 409 si otro perfil activo ya usa el teléfono', async function () {
+      repositorio.bloquear.mockResolvedValue({ ...cliente(2, 'Tienda'), activo: false });
+      repositorio.buscarActivoPorTelefono.mockResolvedValue(cliente(8, 'Nueva'));
+
+      await expect(servicio.reactivar(2)).rejects.toBeInstanceOf(ClienteRepetidoException);
+      expect(repositorio.cambiarEstado).not.toHaveBeenCalled();
+    });
+
+    it('no cambia nada si el perfil ya estaba activo', async function () {
+      repositorio.bloquear.mockResolvedValue({ ...cliente(2, 'Tienda'), activo: true });
+
+      await servicio.reactivar(2);
+
+      expect(repositorio.bloquearTelefono).not.toHaveBeenCalled();
+      expect(repositorio.cambiarEstado).not.toHaveBeenCalled();
+    });
+
+    it('responde 404 si el perfil no existe en la empresa', async function () {
+      repositorio.bloquear.mockResolvedValue(null);
+
+      await expect(servicio.reactivar(9)).rejects.toThrow(
+        new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE),
+      );
     });
   });
 });

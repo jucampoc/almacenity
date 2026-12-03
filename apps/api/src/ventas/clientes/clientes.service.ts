@@ -75,10 +75,18 @@ async function exigirTelefonoDisponible(
 export class ClientesService {
   constructor(private readonly repositorio: ClientesRepository) {}
 
-  async listar(filtro: FiltroClientes): Promise<PaginaClientes> {
+  listar(filtro: FiltroClientes): Promise<PaginaClientes> {
+    return this.paginar(filtro, true);
+  }
+
+  listarInactivos(filtro: FiltroClientes): Promise<PaginaClientes> {
+    return this.paginar(filtro, false);
+  }
+
+  private async paginar(filtro: FiltroClientes, activo: boolean): Promise<PaginaClientes> {
     const pagina = filtro.pagina ?? 1;
     const porPagina = filtro.porPagina ?? POR_PAGINA_CLIENTES;
-    const filas = await this.repositorio.listarActivos(interpretarBusqueda(filtro.busqueda));
+    const filas = await this.repositorio.listar(interpretarBusqueda(filtro.busqueda), activo);
     const ordenados = [...filas].sort(function (a, b) {
       return ORDEN_NATURAL.compare(a.nombre, b.nombre) || a.id - b.id;
     });
@@ -130,6 +138,33 @@ export class ClientesService {
         direccion: solicitud.direccion?.trim(),
       });
       return aClienteResumen(actualizado);
+    });
+  }
+
+  desactivar(id: number): Promise<void> {
+    const repositorio = this.repositorio;
+    return repositorio.enTransaccion(async function (tx) {
+      const cliente = await repositorio.bloquear(tx, id);
+      if (!cliente) {
+        throw new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE);
+      }
+      if (cliente.activo) {
+        await repositorio.cambiarEstado(tx, id, false);
+      }
+    });
+  }
+
+  reactivar(id: number): Promise<void> {
+    const repositorio = this.repositorio;
+    return repositorio.enTransaccion(async function (tx) {
+      const cliente = await repositorio.bloquear(tx, id);
+      if (!cliente) {
+        throw new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE);
+      }
+      if (!cliente.activo) {
+        await exigirTelefonoDisponible(repositorio, tx, digitosDe(cliente.telefono), cliente.id);
+        await repositorio.cambiarEstado(tx, id, true);
+      }
     });
   }
 }

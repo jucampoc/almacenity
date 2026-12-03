@@ -4,6 +4,8 @@ export type FaseAislamiento = (typeof FASES_AISLAMIENTO)[number];
 
 export type EstadoRuta = { pendiente: FaseAislamiento } | { caso: string } | { exclusion: string };
 
+const CASO_PERFILES: EstadoRuta = { caso: 'aislamiento-perfiles.e2e-spec.ts' };
+
 export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'GET /api/seguridad/roles': { caso: 'aislamiento-roles.e2e-spec.ts' },
   'GET /api/seguridad/roles/:id': { caso: 'aislamiento-roles.e2e-spec.ts' },
@@ -216,6 +218,13 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   },
   'PUT /api/ventas/mis-pedidos/:numero': { caso: 'aislamiento-ventas.e2e-spec.ts' },
   'PUT /api/ventas/pedidos/:numero': { caso: 'aislamiento-ventas.e2e-spec.ts' },
+  'GET /api/seguridad/empleados': CASO_PERFILES,
+  'GET /api/seguridad/empleados/:id': CASO_PERFILES,
+  'PATCH /api/seguridad/empleados/:id': CASO_PERFILES,
+  'GET /api/ventas/clientes/inactivos': CASO_PERFILES,
+  'PATCH /api/ventas/clientes/:id': CASO_PERFILES,
+  'POST /api/ventas/clientes/:id/desactivar': CASO_PERFILES,
+  'POST /api/ventas/clientes/:id/reactivar': CASO_PERFILES,
 };
 
 export const RUTAS_FUERA_DE_CONTROLADORES: Record<string, EstadoRuta> = {

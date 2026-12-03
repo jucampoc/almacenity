@@ -114,7 +114,7 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
   }
 
   describe('roles predeterminados y usuarios existentes', function () {
-    it('la empresa inicial tiene sus cinco roles y cada usuario su clase y su rol', async function () {
+    it('la empresa inicial tiene sus siete roles y cada usuario su clase y su rol', async function () {
       await enTransaccionSqlRevertida(async function (cliente) {
         const { rows: roles } = await cliente.query<{ nombre: string }>(
           `SELECT "nombre" FROM "roles" WHERE "empresa_id" = $1 AND "predeterminado" ORDER BY "id"`,
@@ -124,7 +124,15 @@ describe('Roles por empresa: restricciones, triggers y RLS (e2e)', function () {
           roles.map(function (fila) {
             return fila.nombre;
           }),
-        ).toEqual(['Dueño', 'Encargada', 'Empacador', 'Distribuidor', 'Cliente']);
+        ).toEqual([
+          'Dueño',
+          'Encargada',
+          'Empacador',
+          'Distribuidor',
+          'Cliente',
+          'Empleado',
+          'Administrador de tienda',
+        ]);
         const { rows: incoherentes } = await cliente.query(
           `SELECT u."id" FROM "usuarios" u LEFT JOIN "roles" r ON r."id" = u."rol_id"
            WHERE (u."clase" = 'desarrollador') <> (u."rol_id" IS NULL)

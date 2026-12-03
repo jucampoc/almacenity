@@ -9,7 +9,10 @@ import {
   type AjusteAnterior,
   type RolAnterior,
 } from './../prisma/modelo-anterior-roles';
-import { revertirContraccionRoles } from './aislamiento/estado-anterior-roles';
+import {
+  revertirContraccionRoles,
+  sinPermisosPosteriores,
+} from './aislamiento/estado-anterior-roles';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { clasificar, type UsuarioConAjustes } from './../prisma/verificacion-roles';
 import { enTransaccionSqlRevertida, insertar, intentar } from './aislamiento/sql-revertido';
@@ -137,7 +140,12 @@ describe('Migración de roles por empresa (e2e)', function () {
     );
     return new Map(
       rows.map(function (fila) {
-        return [fila.id, ordenados(fila.clase === 'desarrollador' ? PERMISOS : fila.permisos)];
+        return [
+          fila.id,
+          ordenados(
+            fila.clase === 'desarrollador' ? sinPermisosPosteriores(PERMISOS) : fila.permisos,
+          ),
+        ];
       }),
     );
   }
@@ -196,7 +204,9 @@ describe('Migración de roles por empresa (e2e)', function () {
     );
 
     expect(copiado).toEqual(
-      CATALOGO_PERMISOS.map(function (definicion) {
+      CATALOGO_PERMISOS.filter(function (definicion) {
+        return sinPermisosPosteriores([definicion.codigo]).length > 0;
+      }).map(function (definicion) {
         return [
           definicion.codigo,
           EXCLUSIVOS_ANTERIORES[definicion.codigo] ?? null,
@@ -243,7 +253,11 @@ describe('Migración de roles por empresa (e2e)', function () {
         for (const fila of rows) {
           expect(ordenados(fila.permisos)).toEqual(
             ordenados(
-              PERMISOS_ROL_PREDETERMINADO[fila.rol_origen as Exclude<RolAnterior, 'desarrollador'>],
+              sinPermisosPosteriores(
+                PERMISOS_ROL_PREDETERMINADO[
+                  fila.rol_origen as Exclude<RolAnterior, 'desarrollador'>
+                ],
+              ),
             ),
           );
         }
@@ -301,7 +315,11 @@ describe('Migración de roles por empresa (e2e)', function () {
       for (const usuario of antes) {
         expect([usuario.usuarioId, despues.get(usuario.usuarioId)]).toEqual([
           usuario.usuarioId,
-          ordenados(permisosEfectivosAnteriores(usuario.rol as RolAnterior, usuario.ajustes)),
+          ordenados(
+            sinPermisosPosteriores(
+              permisosEfectivosAnteriores(usuario.rol as RolAnterior, usuario.ajustes),
+            ),
+          ),
         ]);
       }
       expect(await huella(cliente, USUARIOS_SIN_ROLES)).toBe(huellaUsuarios);

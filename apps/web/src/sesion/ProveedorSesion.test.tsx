@@ -207,7 +207,7 @@ describe('ProveedorSesion', function () {
 
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
-    expect(await screen.findByText('Dueño (Dueño)')).toBeInTheDocument();
+    expect(await screen.findByText('Dueño (Administrador de la empresa)')).toBeInTheDocument();
     expect(
       screen.getByText('Permisos: usuarios.gestionar, ubicaciones.gestionar'),
     ).toBeInTheDocument();
@@ -270,7 +270,7 @@ describe('ProveedorSesion', function () {
     const clienteConsultas = new QueryClient();
     clienteConsultas.setQueryData(['usuarios', 'lista', {}], [{ id: 2 }]);
     renderizar(clienteConsultas);
-    await screen.findByText('Dueño (Dueño)');
+    await screen.findByText('Dueño (Administrador de la empresa)');
 
     await userEvent.click(screen.getByRole('button', { name: 'Salir' }));
 
@@ -292,7 +292,7 @@ describe('ProveedorSesion', function () {
       return Promise.resolve();
     });
     renderizar();
-    await screen.findByText('Dueño (Dueño)');
+    await screen.findByText('Dueño (Administrador de la empresa)');
 
     await userEvent.click(screen.getByRole('button', { name: 'Salir' }));
 
@@ -307,7 +307,7 @@ describe('ProveedorSesion', function () {
       crearPerfil({ id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' }),
     );
     renderizar();
-    await screen.findByText('Dueño (Dueño)');
+    await screen.findByText('Dueño (Administrador de la empresa)');
     obtenerPerfilSimulado.mockResolvedValueOnce(
       crearPerfil({
         id: 1,
@@ -319,7 +319,9 @@ describe('ProveedorSesion', function () {
 
     await userEvent.click(screen.getByRole('button', { name: 'Refrescar' }));
 
-    expect(await screen.findByText('Dueño principal (Dueño)')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Dueño principal (Administrador de la empresa)'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Permisos: usuarios.gestionar, costos.ver')).toBeInTheDocument();
     expect(obtenerPerfilSimulado).toHaveBeenCalledTimes(2);
   });

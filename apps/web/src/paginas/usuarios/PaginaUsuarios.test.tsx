@@ -147,7 +147,7 @@ describe('PaginaUsuarios', function () {
       grupos.map(function (grupo) {
         return grupo.getAttribute('label');
       }),
-    ).toEqual(['Dueño', 'Empleado', 'Cliente']);
+    ).toEqual(['Administrador de la empresa', 'Empleado', 'Cliente']);
     expect(
       within(grupos[1])
         .getAllByRole('option')

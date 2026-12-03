@@ -573,7 +573,7 @@ describe('SeguridadService (usuarios)', function () {
       repositorio.contarDuenosActivos.mockResolvedValue(3);
 
       await expect(servicio.actualizarUsuario(1, { rolId: 12 }, DUENO_ACTUAL)).rejects.toThrow(
-        new BadRequestException('No puedes quitarte el rol de dueño'),
+        new BadRequestException('No puedes quitarte el rol de Administrador de la empresa'),
       );
     });
 
@@ -582,7 +582,7 @@ describe('SeguridadService (usuarios)', function () {
       repositorio.contarDuenosActivos.mockResolvedValue(1);
 
       await expect(servicio.actualizarUsuario(2, { activo: false }, DUENO_ACTUAL)).rejects.toThrow(
-        new BadRequestException('Debe quedar al menos un dueño activo'),
+        new BadRequestException('Debe quedar al menos un Administrador de la empresa activo'),
       );
       expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
     });
@@ -593,7 +593,7 @@ describe('SeguridadService (usuarios)', function () {
 
       for (const cambio of [{ rolId: 12 }, { rolId: 20 }]) {
         await expect(servicio.actualizarUsuario(2, cambio, DUENO_ACTUAL)).rejects.toThrow(
-          new BadRequestException('Debe quedar al menos un dueño activo'),
+          new BadRequestException('Debe quedar al menos un Administrador de la empresa activo'),
         );
       }
     });
@@ -733,7 +733,9 @@ describe('SeguridadService (usuarios)', function () {
 
       await expect(
         servicio.actualizarUsuario(2, { activo: false }, DESARROLLADOR_ACTUAL),
-      ).rejects.toThrow(new BadRequestException('Debe quedar al menos un dueño activo'));
+      ).rejects.toThrow(
+        new BadRequestException('Debe quedar al menos un Administrador de la empresa activo'),
+      );
     });
   });
 
@@ -764,7 +766,7 @@ describe('SeguridadService (usuarios)', function () {
       bloqueado('dueno', true, 1);
 
       await expect(servicio.actualizarUsuario(1, { rolId: 12 }, DUENO_ACTUAL)).rejects.toThrow(
-        new BadRequestException('No puedes quitarte el rol de dueño'),
+        new BadRequestException('No puedes quitarte el rol de Administrador de la empresa'),
       );
     });
 
@@ -777,7 +779,9 @@ describe('SeguridadService (usuarios)', function () {
 
       await expect(
         servicio.actualizarUsuario(3, { activo: false }, DESARROLLADOR_ACTUAL),
-      ).rejects.toThrow(new BadRequestException('Debe quedar al menos un dueño activo'));
+      ).rejects.toThrow(
+        new BadRequestException('Debe quedar al menos un Administrador de la empresa activo'),
+      );
       expect(orden).toEqual(['roles', 'bloquear', 'contar']);
       expect(repositorio.bloquearDuenosActivos).toHaveBeenCalledWith(TX, EMPRESA_DEL_USUARIO);
       expect(repositorio.contarDuenosActivos).toHaveBeenCalledWith(EMPRESA_DEL_USUARIO, TX);

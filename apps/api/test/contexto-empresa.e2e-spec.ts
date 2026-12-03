@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { CargaToken, RespuestaInicioSesion } from '@almacenity/tipos';
+import { SoloSesion } from './../src/comun/decoradores/solo-sesion.decorator';
 import { AppModule } from './../src/app.module';
 import { contextoDePeticion, EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -40,6 +41,7 @@ function observar(usuario: UsuarioAutenticado | undefined): Observado {
   };
 }
 
+@SoloSesion()
 @Controller('prueba-contexto')
 class ControladorContextoPrueba {
   @Get()

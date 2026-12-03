@@ -4,6 +4,7 @@ import {
   CLASE_ROL_PREDETERMINADO,
   PERMISOS,
   PERMISOS_ROL_PREDETERMINADO,
+  permisoAsignableAClase,
   ROLES_PREDETERMINADOS,
   type ClaseUsuario,
   type RolPredeterminado,
@@ -169,5 +170,53 @@ describe('puedeVerCostos', function () {
       ),
     ).toBe(false);
     expect(tienePermiso([], 'costos.ver')).toBe(false);
+  });
+});
+
+describe('permisos de la entrega 1: empleados.gestionar y clientes.gestionar', function () {
+  it.each(['empleados.gestionar', 'clientes.gestionar'])(
+    '%s es de ámbito de negocio',
+    function (codigo) {
+      expect(
+        CATALOGO_PERMISOS.find(function (definicion) {
+          return definicion.codigo === codigo;
+        })?.ambito,
+      ).toBe('negocio');
+    },
+  );
+
+  it('por defecto los traen solo el Administrador de la empresa y el Administrador de tienda', function () {
+    expect(predeterminadosCon('empleados.gestionar')).toEqual(['dueno', 'administrador_tienda']);
+    expect(predeterminadosCon('clientes.gestionar')).toEqual(['dueno', 'administrador_tienda']);
+  });
+
+  it('el Administrador de tienda conserva clientes.registrar', function () {
+    expect(PERMISOS_ROL_PREDETERMINADO.administrador_tienda).toEqual([
+      'empleados.gestionar',
+      'clientes.registrar',
+      'clientes.gestionar',
+    ]);
+  });
+
+  it('el rol Empleado no trae permisos', function () {
+    expect(PERMISOS_ROL_PREDETERMINADO.empleado).toEqual([]);
+    expect(efectivosDe('empleado')).toEqual([]);
+  });
+
+  it('la Encargada no trae clientes.gestionar por defecto (D155)', function () {
+    expect(PERMISOS_ROL_PREDETERMINADO.encargada).not.toContain('clientes.gestionar');
+    expect(efectivosDe('encargada')).not.toContain('clientes.gestionar');
+  });
+
+  it('asignado explícitamente al rol Encargada, la Encargada lo tiene (D155)', function () {
+    expect(
+      efectivosDe('encargada', [...PERMISOS_ROL_PREDETERMINADO.encargada, 'clientes.gestionar']),
+    ).toContain('clientes.gestionar');
+    expect(permisoAsignableAClase('clientes.gestionar', 'empleado')).toBe(true);
+  });
+
+  it('no se puede asignar a un rol de clase cliente', function () {
+    expect(permisoAsignableAClase('clientes.gestionar', 'cliente')).toBe(false);
+    expect(calcularPermisosDeRol('cliente', ['clientes.gestionar'])).toEqual([]);
   });
 });

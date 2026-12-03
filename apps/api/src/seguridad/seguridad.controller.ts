@@ -13,6 +13,7 @@ import {
 import { EmpresaDelHost } from '../comun/empresa-publica/empresa-publica.decorator';
 import { EmpresaPublicaGuard } from '../comun/empresa-publica/empresa-publica.guard';
 import type { EmpresaPublica } from '../comun/empresa-publica/empresa-publica.repository';
+import { FlujoHeredado } from '../comun/decoradores/flujo-heredado.decorator';
 import { Publico } from '../comun/decoradores/publico.decorator';
 import { SoloSesion } from '../comun/decoradores/solo-sesion.decorator';
 import { esEmpresaSuspendida } from '../comun/suspension/empresa-suspendida';
@@ -98,6 +99,7 @@ export class SeguridadController {
     return this.servicio.obtenerUsuario(id);
   }
 
+  @FlujoHeredado(['D100'], 'entrega 7 de autenticacion-centralizada.md')
   @Permiso('usuarios.gestionar')
   @Post('usuarios')
   crearUsuario(
@@ -107,6 +109,7 @@ export class SeguridadController {
     return this.servicio.crearUsuario(solicitud, usuario);
   }
 
+  @FlujoHeredado(['D117', 'D123', 'D156'], 'entrega 7 de autenticacion-centralizada.md')
   @Permiso('usuarios.gestionar')
   @Patch('usuarios/:id')
   actualizarUsuario(
@@ -117,6 +120,7 @@ export class SeguridadController {
     return this.servicio.actualizarUsuario(id, solicitud, usuario);
   }
 
+  @FlujoHeredado(['D101', 'D156'], 'entrega 7 de autenticacion-centralizada.md')
   @Permiso('usuarios.gestionar')
   @Put('usuarios/:id/contrasena')
   @HttpCode(204)

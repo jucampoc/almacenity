@@ -72,7 +72,7 @@ describe('PaginaNuevoUsuario', function () {
     renderizar();
 
     expect(await screen.findByRole('option', { name: 'Bodega nocturna' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Dueño' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Administrador de la empresa' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Empleados' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Cliente' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Desarrollador' })).not.toBeInTheDocument();

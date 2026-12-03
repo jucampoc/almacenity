@@ -58,6 +58,7 @@ describe('seccionesVisibles con los permisos por defecto', function () {
         '/cobros',
         '/reportes',
         '/usuarios',
+        '/clientes',
         '/auditoria',
       ],
     ],
@@ -105,10 +106,10 @@ describe('seccionesVisibles con los permisos por defecto', function () {
     expect(rutas(perfil('distribuidor'))).not.toContain('/ubicaciones');
   });
 
-  it('el desarrollador ve todas las secciones salvo Mis pedidos', function () {
+  it('el desarrollador ve todas las secciones salvo Mis pedidos y las reservadas a otra clase', function () {
     expect(rutas(perfil('desarrollador'))).toEqual(
       SECCIONES.filter(function (seccion) {
-        return seccion.ruta !== '/mis-pedidos';
+        return seccion.ruta !== '/mis-pedidos' && seccion.ruta !== '/empleados';
       }).map(function (seccion) {
         return seccion.ruta;
       }),

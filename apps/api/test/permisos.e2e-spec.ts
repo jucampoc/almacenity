@@ -38,7 +38,7 @@ const TELEFONO_EMPACADOR = `${PREFIJO_TELEFONO}003`;
 const TELEFONO_ENCARGADA = `${PREFIJO_TELEFONO}004`;
 const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
 const MENSAJE_SOLO_ADMINISTRACION =
-  'Solo el dueño de la empresa puede administrar roles y usuarios';
+  'Solo el Administrador de la empresa puede administrar roles y usuarios';
 
 type Metodo = 'get' | 'post' | 'put' | 'patch';
 
@@ -236,7 +236,6 @@ describe('Permisos (e2e)', function () {
       { metodo: 'post', ruta: '/api/inventario/movimientos/entradas' },
       { metodo: 'post', ruta: '/api/inventario/movimientos/salidas' },
       { metodo: 'post', ruta: '/api/ventas/pedidos/por-cliente' },
-      { metodo: 'get', ruta: '/api/ventas/clientes' },
       { metodo: 'post', ruta: '/api/ventas/pedidos' },
       { metodo: 'get', ruta: '/api/ventas/mis-pedidos' },
     ] as Ruta[])('recibe 403 en $metodo $ruta', async function ({ metodo, ruta }: Ruta) {
@@ -247,7 +246,7 @@ describe('Permisos (e2e)', function () {
     it('el dueño de la semilla tiene el mismo acceso', async function () {
       await llamar('get', '/api/seguridad/usuarios', tokenDuenoSemilla).expect(200);
       await llamar('get', '/api/inventario/ubicaciones', tokenDuenoSemilla).expect(200);
-      await llamar('get', '/api/ventas/clientes', tokenDuenoSemilla).expect(403);
+      await llamar('get', '/api/ventas/clientes', tokenDuenoSemilla).expect(200);
     });
   });
 

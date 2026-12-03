@@ -8,7 +8,10 @@ import {
   type AjusteAnterior,
   type RolAnterior,
 } from './../prisma/modelo-anterior-roles';
-import { revertirContraccionRoles } from './aislamiento/estado-anterior-roles';
+import {
+  revertirContraccionRoles,
+  sinPermisosPosteriores,
+} from './aislamiento/estado-anterior-roles';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { enTransaccionSqlRevertida, insertar, intentar } from './aislamiento/sql-revertido';
 
@@ -202,9 +205,14 @@ describe('Migración del corte a los roles por empresa (e2e)', function () {
       const despues = await estadoPosterior(cliente);
       for (const usuario of antes) {
         const fila = despues.get(usuario.id) as { clase: ClaseUsuario; permisos: string[] };
-        expect([usuario.id, ordenados(calcularPermisosDeRol(fila.clase, fila.permisos))]).toEqual([
+        expect([
           usuario.id,
-          ordenados(permisosEfectivosAnteriores(usuario.rol, usuario.ajustes)),
+          ordenados(sinPermisosPosteriores(calcularPermisosDeRol(fila.clase, fila.permisos))),
+        ]).toEqual([
+          usuario.id,
+          ordenados(
+            sinPermisosPosteriores(permisosEfectivosAnteriores(usuario.rol, usuario.ajustes)),
+          ),
         ]);
       }
       expect(despues.get(empacador1)?.nombre).toMatch(/^Empacador \(personalizado \d+\)$/);

@@ -114,7 +114,9 @@ describe('PaginaRol', function () {
           screen.queryByRole('checkbox', { name: new RegExp(`^${nombre}`) }),
         ).not.toBeInTheDocument();
       }
-      expect(screen.getByText(/exclusivos del rol Dueño/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/exclusivos del rol Administrador de la empresa/),
+      ).toBeInTheDocument();
     });
 
     it('crea el rol con su nombre y permisos y vuelve a la lista con el aviso', async function () {
@@ -178,7 +180,9 @@ describe('PaginaRol', function () {
       expect(casilla('Gestionar usuarios')).toBeDisabled();
       expect(casilla('Administrar roles')).toBeDisabled();
       expect(screen.getAllByText('Siempre incluido')).toHaveLength(2);
-      expect(screen.getByText(/El rol Dueño siempre conserva/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/El rol Administrador de la empresa siempre conserva/),
+      ).toBeInTheDocument();
 
       await usuario.clear(nombre);
       await usuario.type(nombre, 'Propietario');
@@ -317,7 +321,9 @@ describe('PaginaRol', function () {
       renderizar('/usuarios/roles/1');
 
       expect(
-        await screen.findByText('El rol Dueño y el rol Cliente no se pueden eliminar.'),
+        await screen.findByText(
+          'El rol Administrador de la empresa y el rol Cliente no se pueden eliminar.',
+        ),
       ).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Eliminar rol' })).not.toBeInTheDocument();
     });

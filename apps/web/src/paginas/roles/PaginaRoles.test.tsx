@@ -48,9 +48,9 @@ describe('PaginaRoles', function () {
     ]);
     renderizar();
 
-    const tarjetaDueno = (await screen.findByRole('heading', { name: 'Dueño' })).closest(
-      'li',
-    ) as HTMLElement;
+    const tarjetaDueno = (
+      await screen.findByRole('heading', { name: 'Administrador de la empresa' })
+    ).closest('li') as HTMLElement;
     const tarjetaEmpleado = screen
       .getByRole('heading', { name: 'Bodega nocturna' })
       .closest('li') as HTMLElement;
