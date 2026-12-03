@@ -625,7 +625,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
              'factores_totp_operador'::regclass, 'codigos_recuperacion_operador'::regclass,
              'passkeys_operador'::regclass, 'desafios_webauthn_operador'::regclass,
              'cambios_subdominio_empresa'::regclass, 'invitaciones_dueno'::regclass,
-             'eventos_estado_empresa'::regclass)
+             'eventos_estado_empresa'::regclass, 'codigos_empresa'::regclass)
          ORDER BY c."conname"::text COLLATE "C"`,
       );
 

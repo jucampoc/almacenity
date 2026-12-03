@@ -51,6 +51,7 @@ interface EmpresaNueva {
   nombre: string;
   identificador: string;
   subdominio: string;
+  codigoEmpresa: string | null;
 }
 
 interface FilaInvitacion {
@@ -153,7 +154,7 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
     return cookieDe(confirmacion);
   }
 
-  function plataforma(metodo: 'get' | 'post', ruta: string, sesion = sesionAlta) {
+  function plataforma(metodo: 'get' | 'post' | 'patch', ruta: string, sesion = sesionAlta) {
     return request(app.getHttpServer())
       [metodo](`/api/plataforma${ruta}`)
       .set('Host', HOST_PLATAFORMA_E2E)
@@ -282,6 +283,7 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
         nombre: 'Bodega Nueva',
         identificador: empresa.identificador,
         subdominio: empresa.identificador,
+        codigoEmpresa: empresa.identificador,
       });
       const { rows } = await poolPropietario().query<{
         interna: boolean;
@@ -333,10 +335,28 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
       });
       expect(empresa.identificador).toBe(base);
       expect(empresa.subdominio).toBe(`${base}-web`);
+      expect(empresa.codigoEmpresa).toBe(`${base}-web`);
       await request(app.getHttpServer())
         .get('/api/catalogo/categorias')
         .set('Host', hostDeEmpresa(`${base}-web`))
         .expect(200);
+    });
+
+    it('si el subdominio no sirve como código, el alta queda pendiente de la asignación del operador', async function () {
+      const base = `alta-${sufijo()}`;
+      const empresa = await crearEmpresa({
+        identificador: base,
+        subdominio: `${base}-${'s'.repeat(40)}`,
+      });
+      expect(empresa.codigoEmpresa).toBeNull();
+      const asignada = await plataforma('patch', `/empresas/${empresa.id}/codigo`)
+        .send({ codigo: `${base}-codigo` })
+        .expect(200);
+      expect(asignada.body).toEqual({
+        id: empresa.id,
+        codigoEmpresa: `${base}-codigo`,
+        asignado: true,
+      });
     });
 
     it('rechaza datos inválidos, reservados u ocupados sin crear nada', async function () {

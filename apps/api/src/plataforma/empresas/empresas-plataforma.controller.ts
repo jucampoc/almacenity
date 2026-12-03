@@ -17,6 +17,7 @@ import type {
   SesionPlataformaActual,
   SolicitudPlataforma,
 } from '../autenticacion/solicitud-plataforma';
+import { AsignarCodigoEmpresaDto } from './dto/asignar-codigo-empresa.dto';
 import { CambiarEstadoEmpresaDto } from './dto/cambiar-estado-empresa.dto';
 import { CambiarSubdominioDto } from './dto/cambiar-subdominio.dto';
 import { CrearEmpresaDto } from './dto/crear-empresa.dto';
@@ -25,6 +26,7 @@ import type { EmpresaPlataforma } from './empresas-plataforma.repository';
 import {
   EmpresasPlataformaService,
   type CambioSubdominio,
+  type CodigoEmpresaAsignado,
   type EmpresaNueva,
   type EstadoEmpresa,
   type InvitacionDuenoEmitida,
@@ -109,6 +111,20 @@ export class EmpresasPlataformaController {
       solicitud.sesionPlataforma as SesionPlataformaActual,
       id,
       cuerpo.subdominio,
+    );
+  }
+
+  @PermisoPlataforma('plataforma.empresas.crear')
+  @Patch(':id/codigo')
+  asignarCodigo(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() cuerpo: AsignarCodigoEmpresaDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<CodigoEmpresaAsignado> {
+    return this.empresas.asignarCodigo(
+      solicitud.sesionPlataforma as SesionPlataformaActual,
+      id,
+      cuerpo.codigo,
     );
   }
 }

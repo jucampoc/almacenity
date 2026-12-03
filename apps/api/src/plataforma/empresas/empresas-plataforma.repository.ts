@@ -6,6 +6,7 @@ export interface EmpresaPlataforma {
   nombre: string;
   identificador: string;
   subdominio: string;
+  codigoEmpresa: string | null;
   interna: boolean;
   activa: boolean;
   estadoOperativo: EstadoOperativo;
@@ -41,6 +42,16 @@ export interface DatosCambioEstado {
 export type ResultadoCambioSubdominio =
   'cambiado' | 'sin_cambios' | 'invalido' | 'ocupado' | 'inexistente' | null;
 
+export type ResultadoAsignarCodigo =
+  | 'asignado'
+  | 'sin_cambios'
+  | 'ya_asignado'
+  | 'invalido'
+  | 'ocupado'
+  | 'retirado'
+  | 'inexistente'
+  | null;
+
 export type ResultadoCrearEmpresa = 'creada' | 'invalida' | 'ocupada';
 
 export type ResultadoEmitirInvitacion = 'emitida' | 'inexistente' | 'con_dueno' | 'invalida';
@@ -63,7 +74,8 @@ export class EmpresasPlataformaRepository {
   listar(): Promise<EmpresaPlataforma[]> {
     return this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<EmpresaPlataforma[]>`
-        SELECT "id", "nombre", "identificador", "subdominio", "interna", "activa",
+        SELECT "id", "nombre", "identificador", "subdominio", "codigo_empresa" AS "codigoEmpresa",
+               "interna", "activa",
                "estado_operativo" AS "estadoOperativo", "version_estado" AS "versionEstado",
                "creado_en" AS "creadoEn"
         FROM public."empresas"
@@ -79,6 +91,18 @@ export class EmpresasPlataformaRepository {
     const filas = await this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<{ resultado: ResultadoCambioSubdominio }[]>`
         SELECT public.cambiar_subdominio_empresa(${hashSesion}, ${empresaId}::integer, ${subdominio}) AS "resultado"`;
+    });
+    return filas[0]?.resultado ?? null;
+  }
+
+  async asignarCodigo(
+    hashSesion: string,
+    empresaId: number,
+    codigo: string,
+  ): Promise<ResultadoAsignarCodigo> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<{ resultado: ResultadoAsignarCodigo }[]>`
+        SELECT public.asignar_codigo_empresa(${hashSesion}, ${empresaId}::integer, ${codigo}) AS "resultado"`;
     });
     return filas[0]?.resultado ?? null;
   }
@@ -114,7 +138,8 @@ export class EmpresasPlataformaRepository {
   async buscar(id: number): Promise<EmpresaPlataforma | null> {
     const filas = await this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<EmpresaPlataforma[]>`
-        SELECT "id", "nombre", "identificador", "subdominio", "interna", "activa",
+        SELECT "id", "nombre", "identificador", "subdominio", "codigo_empresa" AS "codigoEmpresa",
+               "interna", "activa",
                "estado_operativo" AS "estadoOperativo", "version_estado" AS "versionEstado",
                "creado_en" AS "creadoEn"
         FROM public."empresas" WHERE "id" = ${id}::integer`;

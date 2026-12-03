@@ -132,6 +132,7 @@ describe('Permisos de plataforma (e2e)', function () {
       expect(Object.keys(empresa).sort()).toEqual(
         [
           'activa',
+          'codigoEmpresa',
           'creadoEn',
           'estadoOperativo',
           'id',

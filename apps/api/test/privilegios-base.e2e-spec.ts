@@ -316,6 +316,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
             'invitaciones_dueno',
             'eventos_estado_empresa',
             'limites_plataforma',
+            'codigos_empresa',
           ],
         ],
       );
@@ -360,7 +361,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                               'passkeys_operador'::regclass, 'desafios_webauthn_operador'::regclass,
                               'cambios_subdominio_empresa'::regclass,
                               'invitaciones_dueno'::regclass, 'eventos_estado_empresa'::regclass,
-                              'limites_plataforma'::regclass)
+                              'limites_plataforma'::regclass, 'codigos_empresa'::regclass)
            AND t.attnum > 0
            AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
              OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
@@ -417,6 +418,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         'invitaciones_dueno',
         'eventos_estado_empresa',
         'limites_plataforma',
+        'codigos_empresa',
       ].map(function (tabla) {
         return {
           tabla,
@@ -654,6 +656,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         { tipo: 'base', objeto: baseActual, rol: rolPlataforma, privilegio: 'CONNECT' },
         { tipo: 'esquema', objeto: 'public', rol: rolPlataforma, privilegio: 'USAGE' },
         ...[
+          'asignar_codigo_empresa(text,integer,text)',
           'borrar_limite_plataforma(text)',
           'cambiar_estado_empresa(text,integer,text,text,integer,text)',
           'cambiar_subdominio_empresa(text,integer,text)',
@@ -869,7 +872,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(29);
+      ).toHaveLength(30);
     });
   });
 
@@ -1614,7 +1617,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(29);
+      ).toHaveLength(30);
     });
   });
 });

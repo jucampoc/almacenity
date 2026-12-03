@@ -147,6 +147,7 @@ model Empresa {
   nombre          String
   identificador   String   @unique
   subdominio      String   @unique @default(dbgenerated())
+  codigoEmpresa   String?  @unique @map("codigo_empresa")
   interna         Boolean  @default(false)
   activa          Boolean  @default(true)
   estadoOperativo String   @default("activa") @map("estado_operativo")
@@ -185,6 +186,7 @@ model Empresa {
   rolPermisos             RolPermiso[]
   rolesHistorial          RolHistorial[]
   clientesEstadoHistorial ClienteEstadoHistorial[]
+  codigoRegistrado        CodigoEmpresa?
 
   @@map("empresas")
 }
@@ -209,8 +211,24 @@ model OperadorPlataforma {
   cambiosSubdominio    CambioSubdominioEmpresa[]
   invitacionesDueno    InvitacionDueno[]
   eventosEstado        EventoEstadoEmpresa[]
+  codigosEmpresa       CodigoEmpresa[]
 
   @@map("operadores_plataforma")
+}
+
+model CodigoEmpresa {
+  codigo      String    @id
+  empresaId   Int?      @unique @map("empresa_id")
+  origen      String
+  asignadoPor Int?      @map("asignado_por")
+  asignadoEn  DateTime  @default(now()) @map("asignado_en") @db.Timestamptz(3)
+  retiradoEn  DateTime? @map("retirado_en") @db.Timestamptz(3)
+
+  empresa  Empresa?            @relation(fields: [empresaId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+  operador OperadorPlataforma? @relation(fields: [asignadoPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([asignadoPor])
+  @@map("codigos_empresa")
 }
 
 model CambioSubdominioEmpresa {

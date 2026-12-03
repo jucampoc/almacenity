@@ -65,6 +65,10 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (15d): cambia el subdominio de una empresa con una función acotada y auditada; no lee datos de negocio.',
   },
+  'PATCH /api/plataforma/empresas/:id/codigo': {
+    exclusion:
+      'Ruta de plataforma (entrega 2): asigna el código pendiente de una empresa con una función acotada y registrada; no lee datos de negocio.',
+  },
   'POST /api/plataforma/empresas': {
     exclusion:
       'Ruta de plataforma (15e): crea una empresa con una función acotada; no lee datos de negocio de ninguna empresa.',

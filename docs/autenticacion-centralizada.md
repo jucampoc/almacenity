@@ -1045,7 +1045,7 @@ Decisiones anteriores a D43 y de D97 a D161 afectadas por D105 a D162:
 Recomendación, no decisión: entregas pequeñas y revisables, cada una con pruebas en verde y sin romper el acceso actual hasta la contracción. Mismo método de las fases anteriores: expandir, cambiar el código y contraer.
 
 1. **Autorización y roles** (D105 a D107, D113, D119, D120, D127, D128): permisos separados del Administrador de tienda en la clase `empleado`, rol predeterminado «Empleado», validación de permiso y empresa propietaria del dato en cada operación y revisión de denegación por defecto. No depende del nuevo inicio de sesión. **Implementada en parte y probada en una base desechable; migraciones sin aplicar en ninguna base real; partes diferidas a la entrega 7 y puntos pendientes (sección 8.1).**
-2. **Código de empresa** (D133, D146, D153): campo propio, distinto de `identificador` y de `subdominio`, con formato canónico, unicidad, estabilidad y registro de códigos retirados; código inicial de las empresas existentes desde el subdominio cuando cumple D146 y no está reservado, asignación por un operador en los demás casos y nombres reservados de D21 aplicados al código (D153).
+2. **Código de empresa** (D133, D146, D153): campo propio, distinto de `identificador` y de `subdominio`, con formato canónico, unicidad, estabilidad y registro de códigos retirados; código inicial de las empresas existentes desde el subdominio cuando cumple D146 y no está reservado, asignación por un operador en los demás casos y nombres reservados de D21 aplicados al código (D153). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real (sección 8.2).**
 3. **Correo y enlaces** (D84, D97, D124, D130, D131, D144, D145): correo verificado por cuenta, interfaz de envío desacoplada con un canal local para desarrollo, y enlaces aleatorios, de un solo uso y con vencimiento (invitaciones de 24 y 72 horas, restablecimiento y cambio de correo de una hora).
 4. **Sesiones y límites** (D55, D69, D81, D82, D139, D142, D149): sesión en el servidor con cookie, máximo de cinco con rechazo de la sexta, contadores en PostgreSQL con el umbral de D80 y umbrales por IP y operación en configuración explícita.
 5. **Entrada central** (D76, D97 a D99, D136): código de empresa, correo y contraseña en `app.almacenity.com`, Argon2id con rehash y contexto de empresa por pestaña.
@@ -1229,3 +1229,66 @@ No se comprobó:
 - la revisión visual de `/clientes`, `/empleados` ni de los textos en celular, tableta y escritorio;
 - la aplicación de las migraciones en una base que tuviera aplicada la versión editada de `20270107120000`;
 - ninguna base real.
+
+### 8.2 Estado de la entrega 2 (código de empresa)
+
+**Estado: implementada y probada en una base desechable con datos ficticios** (resultados en «Verificación»). La migración **no se ha aplicado** en la base de desarrollo, en producción ni en ninguna base real. El código todavía no se usa para iniciar sesión: la entrada central con código de empresa, correo y contraseña es la entrega 5, y esta entrega no cambia la autenticación, las sesiones ni las credenciales.
+
+**Migración creada, sin aplicar:** `apps/api/prisma/migrations/20270111120000_codigo_empresa`, posterior a `20270110120000_limites_plataforma_concurrencia`. No modifica migraciones anteriores. Antes de aplicarla con `npm run db:deploy` en un entorno valen las comprobaciones de la sección 8.1 (D162), porque se aplica después de las migraciones de la entrega 1.
+
+- **Columna `empresas.codigo_empresa`** (`TEXT`, nula), distinta de `identificador` y de `subdominio` (D146). Índice único `empresas_codigo_empresa_key` y `CHECK` `empresas_codigo_empresa_check`: `^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$` (de 3 a 40 caracteres ASCII en minúsculas, letras, números y guiones, empieza y termina en letra o número) y distinto de `www`, `api`, `admin`, `app`, `mail` y `status` (D21, D153). **`NULL` significa código pendiente de asignación por un operador de plataforma**; está documentado con `COMMENT ON COLUMN`. Cuando exista la entrada central (entrega 5), una empresa con el código pendiente no podrá usarla hasta que un operador se lo asigne.
+- **Registro de códigos `codigos_empresa`** (`codigo` como llave primaria, `empresa_id`, `origen`, `asignado_por`, `asignado_en`, `retirado_en`). Guarda todo código asignado y es lo que impide reutilizarlos:
+  - `origen` es `subdominio_inicial` (migración), `alta` (empresa nueva) u `operador`; con `operador`, `asignado_por` (llave a `operadores_plataforma`, `RESTRICT`) es obligatorio, y en los demás casos está vacío;
+  - el mismo `CHECK` de formato y nombres reservados;
+  - una empresa tiene a lo sumo un código (`empresa_id` único);
+  - inmutable (trigger `codigos_empresa_inmutables`): no se borra ni se edita. La única actualización admitida es la de la llave `codigos_empresa_empresa_id_fkey` (`ON DELETE SET NULL`) al borrar la empresa, y solo si la empresa ya no existe: deja `empresa_id` vacío y fija `retirado_en`. El código retirado sigue en el registro y no se vuelve a asignar;
+  - sin privilegios para los roles de la API, de plataforma ni de aprovisionamiento de operadores (revocados en la migración y en `TABLAS_SIN_ACCESO_APP` de `scripts/roles-base.mjs`).
+- **Código inicial de las empresas existentes (D153).** La migración copia el subdominio a `codigo_empresa`, y lo registra con origen `subdominio_inicial`, solo para las empresas cuyo subdominio cumple el formato de D146 y no es reservado. Las demás quedan con `codigo_empresa` vacío: no se normaliza, no se pasa a minúsculas, no se deriva del nombre comercial ni se inventa un reemplazo.
+- **Empresas nuevas.** El trigger `empresas_registrar_codigo` (`BEFORE INSERT OR UPDATE`) asigna como código el subdominio de la empresa nueva si cumple D146, no es reservado y nunca se asignó (ni en uso ni retirado); si no, el alta queda pendiente de la asignación del operador. `empresas_registrar_codigo_alta` (`AFTER INSERT`) lo registra con origen `alta`. El alta no acepta un código explícito (`23514`). `crear_empresa` conserva su firma.
+- **Estabilidad.** Un código asignado no cambia ni se borra (`23514`, también con el rol propietario). Un código pendiente solo se escribe si ya está en el registro a nombre de esa empresa. Cambiar el subdominio después no cambia el código. No hay flujo para renombrarlo.
+- **Asignación por un operador.** Función `asignar_codigo_empresa(hash_sesion, empresa, nuevo)`, con los controles de D16: `SECURITY DEFINER`, propietario de migraciones, `search_path = pg_catalog, pg_temp`, referencias cualificadas, sin SQL dinámico y `EXECUTE` solo para el rol de plataforma (`FUNCIONES_PLATAFORMA`). Comprueba en la base la sesión del operador con MFA y el permiso `plataforma.empresas.crear`, bloquea la empresa, valida formato y nombres reservados, y en la misma transacción inserta el registro con `asignado_por` y `asignado_en` y escribe el código. Devuelve `asignado`, `sin_cambios`, `ya_asignado`, `invalido`, `ocupado`, `retirado`, `inexistente` o `NULL`. Las altas y las asignaciones comparten el bloqueo `pg_advisory_xact_lock(7303, 0)`, así que dos asignaciones simultáneas del mismo código no lo obtienen las dos.
+  - **Decisión de implementación:** la asignación inicial reutiliza el permiso de alta, `plataforma.empresas.crear`, porque completa el alta de la empresa. No se creó un permiso nuevo.
+
+**API de plataforma** (no hay pantallas de plataforma para empresas; la operación es solo por API):
+
+- `PATCH /api/plataforma/empresas/:id/codigo` `{ codigo }` (`@PermisoPlataforma('plataforma.empresas.crear')`, con sesión de operador y MFA). No transforma la entrada: un valor con mayúsculas o espacios se rechaza, no se convierte. El DTO valida el formato y el servicio, además, los nombres reservados; la función los vuelve a validar en la base. Responde 200 `{ id, codigoEmpresa, asignado }` (`asignado: false` si la empresa ya tenía ese mismo código), 400 si el código es inválido o reservado, 409 si lo usa otra empresa, si está retirado o si la empresa ya tiene otro código, 404 si la empresa no existe y 403 sin permiso o sin MFA.
+- `GET /api/plataforma/empresas` incluye `codigoEmpresa` (`null` si está pendiente).
+- `POST /api/plataforma/empresas` responde también `codigoEmpresa`: el subdominio si sirvió como código, o `null` si el alta quedó pendiente del operador.
+
+**Empresas existentes que requerirían asignación por operador.** Las que, al aplicar la migración, tengan un subdominio que no cumpla D146. Como el `CHECK` del subdominio (migración `20270102120000`) ya exige etiquetas DNS en minúsculas no reservadas, en la práctica son las de subdominio de 1 o 2 caracteres o de 41 a 63 caracteres. La única empresa que crean las migraciones y la semilla es la interna, `principal`, que recibe ese código. No se consultó ninguna base real ni la de desarrollo, así que no se sabe si hay otras. Antes de aplicar la migración en un entorno se pueden contar con una consulta de solo lectura:
+
+```sql
+SELECT id, identificador, subdominio FROM empresas
+WHERE subdominio !~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'
+   OR subdominio = ANY (ARRAY['www', 'api', 'admin', 'app', 'mail', 'status']);
+```
+
+Después de aplicarla, las pendientes son `SELECT id, identificador, subdominio FROM empresas WHERE codigo_empresa IS NULL;`.
+
+**Reversión.** No hay script de reversión. Revertir borraría el registro de códigos retirados, que es lo que impide reutilizarlos, así que necesita una decisión antes de escribirse (D147).
+
+**Pruebas.**
+
+- Unitarias (`empresas-plataforma.service.spec.ts`): formato canónico y nombres reservados (`esCodigoEmpresaValido`), rechazo en el servicio sin llamar a la base, entrada sin transformar, traducción de cada resultado y código del alta o pendiente.
+- E2E nueva `test/codigo-empresa.e2e-spec.ts`:
+  - migración: la interna recibe `principal`; repetida en una transacción revertida sobre datos ficticios, asigna solo el subdominio válido y deja pendientes uno corto, uno de más de 40 caracteres, uno reservado y uno con mayúsculas sin normalizarlos;
+  - alta: subdominio válido con registro `alta`; corto o largo, pendiente sin registro; `crear_empresa` en los dos casos; código explícito rechazado; subdominio igual a un código retirado, pendiente; cambiar el subdominio no cambia el código;
+  - asignación: listado con pendientes en `null`; 400 por formato y por cada nombre reservado; asignación con quién y cuándo; repetición idempotente; 409 si ya tiene código, si lo usa otra empresa (también una suspendida) o si está retirado; 404; 403 sin permiso o sin MFA y 401 sin sesión; la función devuelve `NULL` con sesiones inválidas y `invalido` con formatos inválidos o reservados; dos asignaciones simultáneas, una gana;
+  - base: código inmutable y registro inmutable aun con el rol propietario, código pendiente que no se escribe sin registro, `CHECK` del registro, privilegios de los roles y atributos de las funciones.
+- `alta-empresas.e2e-spec.ts`: el alta responde `codigoEmpresa`, y un subdominio que no sirve deja el alta pendiente hasta la asignación por API.
+- Actualizadas: `privilegios-base` (tabla y función nuevas, 30 privilegios del rol de plataforma), `separacion-plataforma` (tabla, ruta y campo `codigoEmpresa`), `aislamiento-restricciones` (llave nueva hacia operadores) y `migracion-operadores-plataforma` (orden al rehacer las tablas).
+
+**Verificación.**
+
+Todas en un PostgreSQL desechable (contenedor con datos en `tmpfs`, puerto local aleatorio, sin volúmenes y sin bases `almacenity*` previas), destruido al terminar; nunca contra la base de desarrollo ni una base real:
+
+- **suite e2e completa: 123 suites y 2714 de 2714 pruebas aprobadas** (segunda corrida). La primera tuvo 2 fallas de enumeración que la entrega había dejado desactualizadas: `permisos-plataforma` (campo `codigoEmpresa` del listado) y `aislamiento-rutas` (falta la ruta nueva en `test/aislamiento/inventario-rutas.ts`). Se corrigieron y se volvió a correr la suite completa;
+- antes, las suites afectadas, ejecutadas juntas: 7 suites y 322 pruebas aprobadas. Esa corrida detectó que el trigger del registro admitía vaciar `empresa_id` con un `UPDATE` directo; se corrigió para admitirlo solo cuando la empresa ya no existe;
+- api: 109 suites y 1690 pruebas unitarias;
+- tipos de la api con las pruebas (`tsc --noEmit` sobre `src`, `test` y `prisma`) y de la web (`tsc -b`), lint y formato sin errores. No se ejecutaron las pruebas de la web, que no cambió;
+- `prisma validate` y `prisma generate`; `prisma migrate diff` entre la base desechable migrada y `schema.prisma` no muestra diferencias de esta entrega (solo una anterior, el nombre de la llave `invitaciones_dueno_usuario_id_fkey`).
+
+No se comprobó:
+
+- la aplicación de la migración en ninguna base real ni en la de desarrollo;
+- pantallas: no hay interfaz de plataforma para empresas y no se cambió la web.

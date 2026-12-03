@@ -12,6 +12,7 @@ import type { LimitesInvitacionesService } from '../limites/limites-invitaciones
 import { calcularHashToken } from '../verificacion-correo/token-verificacion';
 import type { EmpresasPlataformaRepository } from './empresas-plataforma.repository';
 import { EmpresasPlataformaService, enlaceDeInvitacion } from './empresas-plataforma.service';
+import { esCodigoEmpresaValido } from './codigo-empresa';
 
 const SESION = { identificador: 'sesion', operadorId: 1 } as unknown as SesionPlataformaActual;
 const CONFIGURACION = {
@@ -66,9 +67,20 @@ describe('EmpresasPlataformaService (alta e invitación)', function () {
 
   it('normaliza y traduce cada resultado de crear_empresa', async function () {
     const crear = jest.fn().mockResolvedValue({ resultado: 'creada', empresaId: 7 });
+    const buscar = jest.fn().mockResolvedValue({ id: 7, codigoEmpresa: 'bodega' });
     expect(
-      await servicio({ crear }).crear(SESION, { nombre: ' Bodega ', identificador: ' BODEGA ' }),
-    ).toEqual({ id: 7, nombre: 'Bodega', identificador: 'bodega', subdominio: 'bodega' });
+      await servicio({ crear, buscar }).crear(SESION, {
+        nombre: ' Bodega ',
+        identificador: ' BODEGA ',
+      }),
+    ).toEqual({
+      id: 7,
+      nombre: 'Bodega',
+      identificador: 'bodega',
+      subdominio: 'bodega',
+      codigoEmpresa: 'bodega',
+    });
+    expect(buscar).toHaveBeenCalledWith(7);
     expect((crear.mock.calls[0] as string[]).slice(1)).toEqual(['Bodega', 'bodega', 'bodega']);
     for (const [resultado, tipo] of [
       ['invalida', BadRequestException],
@@ -193,5 +205,94 @@ describe('EmpresasPlataformaService (estado operativo)', function () {
         .mockResolvedValue({ resultado: 'repetido', estado: 'activa', version: 4 }),
     }).cambiarEstado(SESION, 2, 'activa', solicitud);
     expect(repetido.repetido).toBe(true);
+  });
+});
+
+describe('EmpresasPlataformaService (código de empresa)', function () {
+  it('devuelve el código pendiente como null cuando el alta no lo pudo tomar del subdominio', async function () {
+    const crear = jest.fn().mockResolvedValue({ resultado: 'creada', empresaId: 8 });
+    const buscar = jest.fn().mockResolvedValue({ id: 8, codigoEmpresa: null });
+    expect(
+      await servicio({ crear, buscar }).crear(SESION, { nombre: 'Corta', identificador: 'ab' }),
+    ).toEqual({
+      id: 8,
+      nombre: 'Corta',
+      identificador: 'ab',
+      subdominio: 'ab',
+      codigoEmpresa: null,
+    });
+  });
+
+  it.each(['abc', 'bodega-norte', '123', 'a1b', 'a'.repeat(40), `a${'-'.repeat(38)}b`])(
+    'acepta el código canónico %s',
+    function (codigo) {
+      expect(esCodigoEmpresaValido(codigo)).toBe(true);
+    },
+  );
+
+  it.each([
+    '',
+    'ab',
+    'a'.repeat(41),
+    'Bodega',
+    'BODEGA',
+    '-bodega',
+    'bodega-',
+    'bo_dega',
+    'bo dega',
+    'bodéga',
+    ' bodega',
+    'bodega.co',
+    'www',
+    'api',
+    'admin',
+    'app',
+    'mail',
+    'status',
+  ])('rechaza el código %j', function (codigo) {
+    expect(esCodigoEmpresaValido(codigo)).toBe(false);
+  });
+
+  it('rechaza en el servicio un código inválido o reservado sin llamar a la base', async function () {
+    const asignarCodigo = jest.fn();
+    for (const codigo of ['Bodega', 'ab', 'admin', 'status', ' bodega']) {
+      await expect(
+        servicio({ asignarCodigo }).asignarCodigo(SESION, 2, codigo),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
+    expect(asignarCodigo).not.toHaveBeenCalled();
+  });
+
+  it('envía el código sin transformarlo y traduce cada resultado', async function () {
+    const asignarCodigo = jest.fn().mockResolvedValue('asignado');
+    expect(await servicio({ asignarCodigo }).asignarCodigo(SESION, 2, 'bodega-norte')).toEqual({
+      id: 2,
+      codigoEmpresa: 'bodega-norte',
+      asignado: true,
+    });
+    expect((asignarCodigo.mock.calls[0] as unknown[]).slice(1)).toEqual([2, 'bodega-norte']);
+    expect(
+      await servicio({ asignarCodigo: jest.fn().mockResolvedValue('sin_cambios') }).asignarCodigo(
+        SESION,
+        2,
+        'bodega-norte',
+      ),
+    ).toEqual({ id: 2, codigoEmpresa: 'bodega-norte', asignado: false });
+    for (const [resultado, tipo] of [
+      ['inexistente', NotFoundException],
+      ['invalido', BadRequestException],
+      ['ocupado', ConflictException],
+      ['retirado', ConflictException],
+      ['ya_asignado', ConflictException],
+      [null, ForbiddenException],
+    ] as const) {
+      await expect(
+        servicio({ asignarCodigo: jest.fn().mockResolvedValue(resultado) }).asignarCodigo(
+          SESION,
+          2,
+          'bodega-norte',
+        ),
+      ).rejects.toBeInstanceOf(tipo);
+    }
   });
 });

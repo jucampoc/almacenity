@@ -22,6 +22,7 @@ import {
   calcularHashToken,
   generarTokenVerificacion,
 } from '../verificacion-correo/token-verificacion';
+import { esCodigoEmpresaValido } from './codigo-empresa';
 import {
   EmpresasPlataformaRepository,
   type EmpresaPlataforma,
@@ -35,6 +36,13 @@ export const MENSAJE_SUBDOMINIO_OCUPADO = 'Ese subdominio ya lo usa otra empresa
 export const MENSAJE_EMPRESA_INVALIDA =
   'Revisa los datos: el identificador y el subdominio deben ser etiquetas DNS en minúsculas no reservadas.';
 export const MENSAJE_EMPRESA_OCUPADA = 'El identificador o el subdominio ya los usa otra empresa.';
+export const MENSAJE_CODIGO_EMPRESA_INVALIDO =
+  'El código de empresa debe tener de 3 a 40 caracteres en minúsculas (letras, números y guiones), empezar y terminar con letra o número y no ser un nombre reservado.';
+export const MENSAJE_CODIGO_EMPRESA_OCUPADO = 'Ese código de empresa ya lo usa otra empresa.';
+export const MENSAJE_CODIGO_EMPRESA_RETIRADO =
+  'Ese código de empresa fue retirado y no se puede volver a usar.';
+export const MENSAJE_CODIGO_EMPRESA_YA_ASIGNADO =
+  'La empresa ya tiene código de empresa y no se puede cambiar.';
 export const MENSAJE_EMPRESA_CON_DUENO = 'La empresa ya tiene dueño; no se puede invitar a otro.';
 export const MENSAJE_INVITACION_INVALIDA_PLATAFORMA = 'El teléfono de la invitación no es válido.';
 export const MENSAJE_ALTA_NO_DISPONIBLE =
@@ -73,6 +81,13 @@ export interface EmpresaNueva {
   nombre: string;
   identificador: string;
   subdominio: string;
+  codigoEmpresa: string | null;
+}
+
+export interface CodigoEmpresaAsignado {
+  id: number;
+  codigoEmpresa: string;
+  asignado: boolean;
 }
 
 export interface InvitacionDuenoEmitida {
@@ -135,8 +150,19 @@ export class EmpresasPlataformaService {
       );
     });
     switch (creada?.resultado) {
-      case 'creada':
-        return { id: creada.empresaId as number, nombre, identificador, subdominio };
+      case 'creada': {
+        const id = creada.empresaId as number;
+        const registrada = await disponible(function () {
+          return repositorio.buscar(id);
+        });
+        return {
+          id,
+          nombre,
+          identificador,
+          subdominio,
+          codigoEmpresa: registrada?.codigoEmpresa ?? null,
+        };
+      }
       case 'invalida':
         throw new BadRequestException(MENSAJE_EMPRESA_INVALIDA);
       case 'ocupada':
@@ -283,6 +309,41 @@ export class EmpresasPlataformaService {
         throw new BadRequestException(MENSAJE_SUBDOMINIO_INVALIDO);
       case 'ocupado':
         throw new ConflictException(MENSAJE_SUBDOMINIO_OCUPADO);
+      default:
+        throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
+    }
+  }
+
+  async asignarCodigo(
+    sesion: SesionPlataformaActual,
+    empresaId: number,
+    codigo: string,
+  ): Promise<CodigoEmpresaAsignado> {
+    if (!esCodigoEmpresaValido(codigo)) {
+      throw new BadRequestException(MENSAJE_CODIGO_EMPRESA_INVALIDO);
+    }
+    const repositorio = this.repositorio;
+    const resultado = await disponible(function () {
+      return repositorio.asignarCodigo(
+        hashDeIdentificadorSesion(sesion.identificador),
+        empresaId,
+        codigo,
+      );
+    });
+    switch (resultado) {
+      case 'asignado':
+      case 'sin_cambios':
+        return { id: empresaId, codigoEmpresa: codigo, asignado: resultado === 'asignado' };
+      case 'inexistente':
+        throw new NotFoundException(MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
+      case 'invalido':
+        throw new BadRequestException(MENSAJE_CODIGO_EMPRESA_INVALIDO);
+      case 'ocupado':
+        throw new ConflictException(MENSAJE_CODIGO_EMPRESA_OCUPADO);
+      case 'retirado':
+        throw new ConflictException(MENSAJE_CODIGO_EMPRESA_RETIRADO);
+      case 'ya_asignado':
+        throw new ConflictException(MENSAJE_CODIGO_EMPRESA_YA_ASIGNADO);
       default:
         throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
     }
