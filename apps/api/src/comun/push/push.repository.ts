@@ -40,7 +40,14 @@ export class PushRepository {
         }
       });
     } catch (error) {
-      if (violaRestriccionUnica(restriccionUnica(error), 'suscripciones_push', 'endpoint')) {
+      const restriccion = restriccionUnica(error);
+      // El adaptador pg puede devolver el índice/campo único sin el nombre de
+      // tabla. En este punto solo se está guardando un endpoint push, cuya
+      // unicidad es global, por lo que ese conflicto pertenece a otra cuenta.
+      if (
+        violaRestriccionUnica(restriccion, 'suscripciones_push', 'endpoint') ||
+        restriccion?.campos.includes('endpoint')
+      ) {
         throw new ConflictException(MENSAJE_SUSCRIPCION_AJENA);
       }
       throw error;
