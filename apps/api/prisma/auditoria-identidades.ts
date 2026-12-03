@@ -1,22 +1,25 @@
 import type pg from 'pg';
 
-export const SALIDA_SIN_CONFLICTOS = 0;
+export const SALIDA_SIN_HALLAZGOS = 0;
 export const SALIDA_ERROR = 1;
 export const SALIDA_REQUIERE_REVISION = 2;
 export const OPCIONES_SOLO_LECTURA = '-c default_transaction_read_only=on';
-export const ESTADO_SIN_CONFLICTOS = 'sin conflictos';
+export const ESTADO_SIN_HALLAZGOS = 'sin hallazgos';
 export const ESTADO_REQUIERE_REVISION = 'requiere revisión';
+export const PREFIJO_CANDIDATO = '+57';
 export const NOTA_REVISION =
-  'Solo reporta hallazgos (D66). No fusiona, modifica ni elimina cuentas; el procedimiento y quién revisa cada conflicto siguen pendientes.';
+  'Solo reporta hallazgos (D52, D66). No fusiona, modifica ni elimina cuentas. Ningún teléfono nacional se convierte: +57 es solo un candidato y el país debe confirmarse antes de migrar. Los posibles conflictos, la confirmación de país y los formatos no reconocidos requieren revisión manual; el procedimiento y quién revisa siguen pendientes.';
 
 const SEPARADORES_TELEFONO = /[\s\-.()]/g;
 const FORMATO_E164 = /^\+[1-9]\d{1,14}$/;
-const SOLO_DIGITOS = /^\d+$/;
+const FORMATO_NACIONAL_CANDIDATO = /^\d{10}$/;
 
-export type MotivoNoConvertible = 'sin_prefijo_internacional' | 'formato_no_reconocido';
+export type CategoriaTelefono = 'internacional' | 'nacional_candidato_57' | 'formato_no_reconocido';
 
-export type ConversionE164 =
-  { convertible: true; e164: string } | { convertible: false; motivo: MotivoNoConvertible };
+export type ClasificacionTelefono =
+  | { categoria: 'internacional'; e164: string }
+  | { categoria: 'nacional_candidato_57'; candidato: string }
+  | { categoria: 'formato_no_reconocido' };
 
 export interface CuentaActual {
   empresaId: number;
@@ -33,6 +36,7 @@ export interface MiembroGrupo {
   clase: string;
   activo: boolean;
   valor: string;
+  categoria?: CategoriaTelefono;
 }
 
 export interface GrupoColision {
@@ -42,30 +46,36 @@ export interface GrupoColision {
   usuarios: MiembroGrupo[];
 }
 
-export interface CuentaNoConvertible {
+export interface CuentaParaRevision {
   empresaId: number;
   usuarioId: number;
   clase: string;
   activo: boolean;
-  motivo: MotivoNoConvertible;
   telefono: string;
+  candidato?: string;
 }
 
 export interface ResultadoAuditoria {
   estado: string;
   nota: string;
   revisado: { empresas: number; usuarios: number; usuariosConCorreo: number };
-  telefonos: {
-    repetidosExactos: GrupoColision[];
-    colisionesE164: GrupoColision[];
-    noConvertibles: {
-      total: number;
-      porMotivo: Record<MotivoNoConvertible, number>;
-      cuentas: CuentaNoConvertible[];
-    };
-    coincidenciasPorDigitos: GrupoColision[];
+  resumen: {
+    conflictosConfirmados: number;
+    posiblesConflictos: number;
+    cuentasPorConfirmarPais: number;
+    cuentasConFormatoNoReconocido: number;
   };
-  correos: { repetidos: GrupoColision[] };
+  telefonos: {
+    clasificacion: Record<CategoriaTelefono, number>;
+    conflictosConfirmados: GrupoColision[];
+    posiblesConflictos: GrupoColision[];
+    coincidenciasConFormatoNoReconocido: GrupoColision[];
+    revisionManual: {
+      confirmarPais: CuentaParaRevision[];
+      formatoNoReconocido: CuentaParaRevision[];
+    };
+  };
+  correos: { conflictosConfirmados: GrupoColision[] };
 }
 
 export interface LecturaAuditoria {
@@ -84,15 +94,18 @@ interface FilaCuenta {
   correo: string | null;
 }
 
-export function convertirAE164(telefono: string): ConversionE164 {
+export function clasificarTelefono(telefono: string): ClasificacionTelefono {
   const sinSeparadores = telefono.replace(SEPARADORES_TELEFONO, '');
   if (FORMATO_E164.test(sinSeparadores)) {
-    return { convertible: true, e164: sinSeparadores };
+    return { categoria: 'internacional', e164: sinSeparadores };
   }
-  if (SOLO_DIGITOS.test(sinSeparadores)) {
-    return { convertible: false, motivo: 'sin_prefijo_internacional' };
+  if (FORMATO_NACIONAL_CANDIDATO.test(sinSeparadores)) {
+    return {
+      categoria: 'nacional_candidato_57',
+      candidato: `${PREFIJO_CANDIDATO}${sinSeparadores}`,
+    };
   }
-  return { convertible: false, motivo: 'formato_no_reconocido' };
+  return { categoria: 'formato_no_reconocido' };
 }
 
 export function digitosDe(telefono: string): string {
@@ -109,7 +122,12 @@ export function normalizarCorreo(correo: string | null): string | null {
 
 export function enmascararTelefono(telefono: string): string {
   const digitos = digitosDe(telefono);
-  return digitos.length >= 4 ? `***${digitos.slice(-2)}` : '***';
+  const final = digitos.length >= 4 ? digitos.slice(-2) : '';
+  return `${telefono.trim().startsWith('+') ? '+' : ''}***${final}`;
+}
+
+export function enmascararCandidato(candidato: string): string {
+  return `${PREFIJO_CANDIDATO}${enmascararTelefono(candidato.slice(PREFIJO_CANDIDATO.length))}`;
 }
 
 export function enmascararCorreo(correo: string): string {
@@ -127,9 +145,9 @@ export function enmascararCorreo(correo: string): string {
 function agrupar(
   cuentas: CuentaActual[],
   claveDe: (cuenta: CuentaActual) => string | null,
-  valorDe: (cuenta: CuentaActual) => string,
-  enmascarar: (valor: string) => string,
-  exigirValoresDistintos: boolean,
+  incluir: (miembros: CuentaActual[]) => boolean,
+  enmascararClave: (clave: string) => string,
+  miembroDe: (cuenta: CuentaActual) => MiembroGrupo,
 ): GrupoColision[] {
   const grupos = new Map<string, CuentaActual[]>();
   for (const cuenta of cuentas) {
@@ -141,11 +159,7 @@ function agrupar(
   }
   const resultado: GrupoColision[] = [];
   for (const [clave, miembros] of grupos) {
-    if (miembros.length < 2) {
-      continue;
-    }
-    const valores = new Set(miembros.map(valorDe));
-    if (exigirValoresDistintos && valores.size < 2) {
+    if (miembros.length < 2 || !incluir(miembros)) {
       continue;
     }
     const empresas = [
@@ -158,93 +172,125 @@ function agrupar(
       return a - b;
     });
     resultado.push({
-      clave: enmascarar(clave),
+      clave: enmascararClave(clave),
       entreEmpresas: empresas.length > 1,
       empresas,
-      usuarios: miembros.map(function (cuenta) {
-        return {
-          empresaId: cuenta.empresaId,
-          usuarioId: cuenta.usuarioId,
-          clase: cuenta.clase,
-          activo: cuenta.activo,
-          valor: enmascarar(valorDe(cuenta)),
-        };
-      }),
+      usuarios: miembros.map(miembroDe),
     });
   }
   return resultado;
 }
 
-function telefonoDe(cuenta: CuentaActual): string {
-  return cuenta.telefono;
+function datosDeCuenta(cuenta: CuentaActual) {
+  return {
+    empresaId: cuenta.empresaId,
+    usuarioId: cuenta.usuarioId,
+    clase: cuenta.clase,
+    activo: cuenta.activo,
+  };
 }
 
-function correoDe(cuenta: CuentaActual): string {
-  return cuenta.correo ?? '';
+function miembroPorTelefono(cuenta: CuentaActual): MiembroGrupo {
+  return {
+    ...datosDeCuenta(cuenta),
+    valor: enmascararTelefono(cuenta.telefono),
+    categoria: clasificarTelefono(cuenta.telefono).categoria,
+  };
+}
+
+function miembroPorCorreo(cuenta: CuentaActual): MiembroGrupo {
+  return { ...datosDeCuenta(cuenta), valor: enmascararCorreo(cuenta.correo ?? '') };
+}
+
+function contiene(categoria: CategoriaTelefono) {
+  return function (miembros: CuentaActual[]): boolean {
+    return miembros.some(function (cuenta) {
+      return clasificarTelefono(cuenta.telefono).categoria === categoria;
+    });
+  };
+}
+
+function siempre(): boolean {
+  return true;
 }
 
 export function auditar(cuentas: CuentaActual[], empresas: number): ResultadoAuditoria {
-  const repetidosExactos = agrupar(cuentas, telefonoDe, telefonoDe, enmascararTelefono, false);
-  const colisionesE164 = agrupar(
+  const clasificacion: Record<CategoriaTelefono, number> = {
+    internacional: 0,
+    nacional_candidato_57: 0,
+    formato_no_reconocido: 0,
+  };
+  const confirmarPais: CuentaParaRevision[] = [];
+  const formatoNoReconocido: CuentaParaRevision[] = [];
+  for (const cuenta of cuentas) {
+    const resultado = clasificarTelefono(cuenta.telefono);
+    clasificacion[resultado.categoria]++;
+    if (resultado.categoria === 'nacional_candidato_57') {
+      confirmarPais.push({
+        ...datosDeCuenta(cuenta),
+        telefono: enmascararTelefono(cuenta.telefono),
+        candidato: enmascararCandidato(resultado.candidato),
+      });
+    } else if (resultado.categoria === 'formato_no_reconocido') {
+      formatoNoReconocido.push({
+        ...datosDeCuenta(cuenta),
+        telefono: enmascararTelefono(cuenta.telefono),
+      });
+    }
+  }
+  const conflictosTelefono = agrupar(
     cuentas,
     function (cuenta) {
-      const conversion = convertirAE164(cuenta.telefono);
-      return conversion.convertible ? conversion.e164 : null;
+      const resultado = clasificarTelefono(cuenta.telefono);
+      return resultado.categoria === 'internacional' ? resultado.e164 : null;
     },
-    telefonoDe,
+    siempre,
     enmascararTelefono,
-    true,
+    miembroPorTelefono,
   );
-  const coincidenciasPorDigitos = agrupar(
+  const posiblesConflictos = agrupar(
     cuentas,
     function (cuenta) {
-      if (convertirAE164(cuenta.telefono).convertible) {
-        return null;
+      const resultado = clasificarTelefono(cuenta.telefono);
+      if (resultado.categoria === 'internacional') {
+        return resultado.e164;
       }
+      return resultado.categoria === 'nacional_candidato_57' ? resultado.candidato : null;
+    },
+    contiene('nacional_candidato_57'),
+    enmascararCandidato,
+    miembroPorTelefono,
+  );
+  const coincidenciasConFormatoNoReconocido = agrupar(
+    cuentas,
+    function (cuenta) {
       const digitos = digitosDe(cuenta.telefono);
       return digitos === '' ? null : digitos;
     },
-    telefonoDe,
+    contiene('formato_no_reconocido'),
     enmascararTelefono,
-    true,
+    miembroPorTelefono,
   );
-  const noConvertibles: CuentaNoConvertible[] = [];
-  const porMotivo: Record<MotivoNoConvertible, number> = {
-    sin_prefijo_internacional: 0,
-    formato_no_reconocido: 0,
-  };
-  for (const cuenta of cuentas) {
-    const conversion = convertirAE164(cuenta.telefono);
-    if (conversion.convertible) {
-      continue;
-    }
-    porMotivo[conversion.motivo]++;
-    noConvertibles.push({
-      empresaId: cuenta.empresaId,
-      usuarioId: cuenta.usuarioId,
-      clase: cuenta.clase,
-      activo: cuenta.activo,
-      motivo: conversion.motivo,
-      telefono: enmascararTelefono(cuenta.telefono),
-    });
-  }
-  const repetidosCorreo = agrupar(
+  const conflictosCorreo = agrupar(
     cuentas,
     function (cuenta) {
       return normalizarCorreo(cuenta.correo);
     },
-    correoDe,
+    siempre,
     enmascararCorreo,
-    false,
+    miembroPorCorreo,
   );
-  const hayConflictos =
-    repetidosExactos.length > 0 ||
-    colisionesE164.length > 0 ||
-    coincidenciasPorDigitos.length > 0 ||
-    noConvertibles.length > 0 ||
-    repetidosCorreo.length > 0;
+  const resumen = {
+    conflictosConfirmados: conflictosTelefono.length + conflictosCorreo.length,
+    posiblesConflictos: posiblesConflictos.length + coincidenciasConFormatoNoReconocido.length,
+    cuentasPorConfirmarPais: confirmarPais.length,
+    cuentasConFormatoNoReconocido: formatoNoReconocido.length,
+  };
+  const hayHallazgos = Object.values(resumen).some(function (cantidad) {
+    return cantidad > 0;
+  });
   return {
-    estado: hayConflictos ? ESTADO_REQUIERE_REVISION : ESTADO_SIN_CONFLICTOS,
+    estado: hayHallazgos ? ESTADO_REQUIERE_REVISION : ESTADO_SIN_HALLAZGOS,
     nota: NOTA_REVISION,
     revisado: {
       empresas,
@@ -253,19 +299,21 @@ export function auditar(cuentas: CuentaActual[], empresas: number): ResultadoAud
         return normalizarCorreo(cuenta.correo) !== null;
       }).length,
     },
+    resumen,
     telefonos: {
-      repetidosExactos,
-      colisionesE164,
-      noConvertibles: { total: noConvertibles.length, porMotivo, cuentas: noConvertibles },
-      coincidenciasPorDigitos,
+      clasificacion,
+      conflictosConfirmados: conflictosTelefono,
+      posiblesConflictos,
+      coincidenciasConFormatoNoReconocido,
+      revisionManual: { confirmarPais, formatoNoReconocido },
     },
-    correos: { repetidos: repetidosCorreo },
+    correos: { conflictosConfirmados: conflictosCorreo },
   };
 }
 
 export function codigoDeSalida(resultado: ResultadoAuditoria): number {
-  return resultado.estado === ESTADO_SIN_CONFLICTOS
-    ? SALIDA_SIN_CONFLICTOS
+  return resultado.estado === ESTADO_SIN_HALLAZGOS
+    ? SALIDA_SIN_HALLAZGOS
     : SALIDA_REQUIERE_REVISION;
 }
 

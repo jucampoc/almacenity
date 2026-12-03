@@ -331,9 +331,16 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 - la migración de identidades se detiene si queda algún conflicto;
 - no se fusionan cuentas automáticamente.
 
+**Aplicación de D52 a los teléfonos heredados** (indicada por el dueño del producto). D52 sugiere +57 por defecto y admite otros países. En los datos heredados, «sugerido» no significa asignado:
+
+- Un teléfono que ya incluye un prefijo internacional («+» y código de país) se convierte a E.164 sin inferir el país. Solo se quitan espacios, guiones, puntos y paréntesis.
+- Un teléfono nacional (10 dígitos sin prefijo) tiene +57 como candidato, pero no se convierte automáticamente. Su país debe confirmarse antes de migrar, porque un número de 10 dígitos también puede ser de otro país.
+- Cualquier otro valor tiene formato no reconocido y se revisa a mano. Por ejemplo, un número con un código de país sin «+», o uno de otra longitud.
+- Solo cuentan como conflicto confirmado los teléfonos con prefijo internacional que coinciden en E.164, y los correos que coinciden después de normalizarlos. Una coincidencia que dependa del candidato +57 o de un formato no reconocido es un posible conflicto: requiere revisión manual y no se resuelve ni se descarta automáticamente.
+- 28b no empieza mientras quede algún teléfono sin país confirmado, algún formato no reconocido o algún conflicto sin resolver (D66).
+
 **Recomendación:**
 
-- +57 solo para números nacionales colombianos; un número ambiguo se trata como conflicto a revisar.
 - La cuenta que no se conserva queda como membresía de la cuenta elegida, conservando su `usuarios.id` e historial (D1a).
 - Un correo duplicado puede quitarse de una de las cuentas (D45).
 - La semilla e2e pasa a una misma cuenta con membresías en A y en B.
@@ -422,7 +429,7 @@ Aprobado: los teléfonos heredados se normalizan a E.164; los duplicados se revi
 
 | Paso | Alcance |
 |---|---|
-| 28a | Revisión de solo lectura sobre una copia de la base, con autorización expresa: conversión a E.164 y teléfonos y correos repetidos entre empresas (D66) |
+| 28a | Revisión de solo lectura sobre una copia de la base, con autorización expresa: conversión a E.164 y teléfonos y correos repetidos entre empresas (D66). Herramienta preparada: `npm run identidades:auditar` (sección 6.1) |
 | 28b | Esquema: `identidades`, `identidad_proveedores`, sesiones, invitaciones, perfil de cliente separado (D71), autorizaciones de promociones (D79), traspasos, códigos de resultado y de verificación, contadores (D80) y `usuarios.identidad_id`; una cuenta por cada usuario actual, con teléfono en E.164 sin verificar; se detiene sin cambios si queda algún conflicto (D66) |
 | 28c | API: entrada central, límites (D80), verificación en el primer inicio de sesión (D65), onboarding (D78), recuperación (D75), Argon2id con rehash (D76), membresías disponibles, selección, sesión revocable en cookie (D69, D81, D82) y retiro de la gestión de credenciales por el dueño con datos enmascarados (D56, D67, D68); los tokens anteriores dejan de servir y la web vuelve a pedir el inicio de sesión |
 | 28d | Web en `app.almacenity.com`: página central, onboarding, selector y empresa activa por navegador (D74), enlaces de las páginas públicas y compra desde la tienda con traspaso, perfil de cliente y código de resultado (D58, D64, D70, D73) |
@@ -431,6 +438,27 @@ Aprobado: los teléfonos heredados se normalizan a E.164; los duplicados se revi
 | 28g | Contracción: retirar teléfono, correo y contraseña de `usuarios`, los índices por empresa de la fase 6b, la resolución por subdominio del inicio de sesión y del registro, la regla de 15f, el JWT anterior y los límites en memoria |
 
 No se sabe si la base real tiene duplicados: no se consultó. La base `_e2e` los tiene a propósito (fase 6b).
+
+### 6.1 Herramienta de revisión de 28a
+
+Preparada; no se ha ejecutado contra ninguna base. `npm run identidades:auditar` (`apps/api/prisma/auditar-identidades.ts`, con la lógica en `auditoria-identidades.ts`) revisa una copia autorizada de la base. Solo reporta: no fusiona, modifica ni elimina cuentas.
+
+- **Conexión.**
+  - La única conexión que usa es `DATABASE_URL_AUDITORIA_IDENTIDADES`, que se escribe en el propio comando; no se lee del `.env`.
+  - Se niega si apunta a la misma base que otra conexión del proyecto, por ejemplo `DATABASE_URL`, `DATABASE_URL_E2E`, `DATABASE_URL_MIGRACIONES` o `DATABASE_URL_VERIFICACION`.
+  - Lee en una transacción `REPEATABLE READ READ ONLY`, con la sesión en solo lectura, y siempre termina en `ROLLBACK`.
+  - Exige un rol que salte RLS en la copia, para no ver solo una parte de las cuentas.
+  - No imprime la conexión ni las credenciales.
+- **Clasificación de teléfonos** (sección 4.5): `internacional`, `nacional_candidato_57` o `formato_no_reconocido`.
+- **Informe.** Un JSON con `baseDeDatos`, `estado` («sin hallazgos» o «requiere revisión»), `revisado`, `resumen` y estas secciones:
+  - `telefonos.conflictosConfirmados`: teléfonos con prefijo internacional que coinciden en E.164.
+  - `telefonos.posiblesConflictos`: coincidencias que dependen de confirmar +57 en un teléfono nacional.
+  - `telefonos.coincidenciasConFormatoNoReconocido`: grupos de cuentas con los mismos dígitos en los que al menos una tiene formato no reconocido.
+  - `telefonos.revisionManual.confirmarPais` y `telefonos.revisionManual.formatoNoReconocido`: las cuentas pendientes de revisión.
+  - `correos.conflictosConfirmados`: correos repetidos después de quitar espacios y pasar a minúsculas, la misma regla que aplica la API.
+- **Datos de cada caso.** Solo `empresaId`, `usuarioId`, `clase`, `activo` y el valor enmascarado; un teléfono nacional lleva además su candidato enmascarado, como `+57***67`.
+- **Códigos de salida:** 0 sin hallazgos, 2 requiere revisión y 1 error.
+- **Con los datos actuales,** que guardan solo dígitos, se espera que casi todas las cuentas queden pendientes de confirmar el país.
 
 ## 7. Decisiones
 
@@ -480,7 +508,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 Necesitan respuesta del dueño del producto antes del paso indicado. Ninguna cambia D43 a D85.
 
 1. **Comprobación de identidad** (D65, D67): qué evidencia se pide, quién la revisa (no puede ser el dueño de la empresa fijando credenciales, D56) y cómo queda auditada. Bloquea 28c.
-2. **Revisión de conflictos heredados** (D66): quién revisa cada caso y con qué prueba de titularidad. Bloquea 28b si aparecen casos.
+2. **Revisión de conflictos heredados** (D52, D66): quién revisa cada caso, con qué prueba de titularidad y cómo se confirma el país de los teléfonos nacionales cuyo candidato es +57, o de los que tienen un formato no reconocido. Bloquea 28b mientras quede alguno (sección 4.5).
 3. **Onboarding fuera de Google** (D78): si aceptar términos y tratamiento de datos, y confirmar el nombre, también se exige a las cuentas nuevas creadas con teléfono y a las cuentas heredadas en su primer inicio de sesión. Bloquea 28c.
 4. **Sesiones** (D69, D82): qué pasa al abrir una sexta sesión (cerrar la más antigua o rechazar la nueva) y si se guardan metadatos del dispositivo. Bloquea 28c.
 5. **Teléfono del cliente para la entrega** (D68, D70): si la empresa ve el teléfono de acceso del cliente, completo o enmascarado, cuando el perfil no tiene teléfono de contacto. Antes de 28d.
