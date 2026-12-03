@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 
 **Hecho comprobado** (sección 1): hoy cada cuenta ya pertenece a una empresa y teléfono y correo son únicos por empresa, pero el inicio de sesión usa teléfono y contraseña en el subdominio, el correo es opcional y no se verifica, y el dueño crea usuarios con contraseña y la restablece. La API ya autoriza cada ruta por permisos (`@Permiso` y `PermisosGuard`) y reserva la administración de usuarios y roles a la clase `dueno` (D15, D105); D104 y D107 lo fijan como requisito del diseño nuevo, también para el acceso a los datos de clientes, con denegación por defecto en cada operación. Las cuentas de empresa no tienen MFA; solo los operadores de plataforma lo tienen (D22 a D42).
 
-**Pendientes:** los puntos de coherencia de la sección 7.2 (invitación de clientes creados por un administrador, clase `desarrollador` dentro de las empresas y código inicial de las empresas existentes), las tareas operativas de la sección 7.3 y las condiciones de producción de la sección 7.6. El orden recomendado de implementación está en la sección 8.
+**Pendientes:** tres propuestas pendientes de aprobación (perfil de cliente creado por un administrador sin cuenta ni invitación y reclamable con prueba de control; MFA para la clase `desarrollador`; código inicial de las empresas existentes y nombres reservados de D21 aplicados al código), en la sección 7.2; las tareas operativas de la sección 7.3; y las condiciones de producción de la sección 7.6. El orden recomendado de implementación está en la sección 8.
 
 ## 1. Qué cambia
 
@@ -796,11 +796,25 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 
 ### 7.2 Puntos de coherencia por aprobar
 
-Los pendientes de decisión anteriores quedaron resueltos por D145 a D150 (sección 7.4). Al comprobar que no contradicen D97 a D150 aparecieron tres puntos que las decisiones aprobadas no cubren. Cada uno lleva una propuesta documental, **no aprobada**:
+Los pendientes de decisión anteriores quedaron resueltos por D145 a D150 (sección 7.4). Al comprobar que no contradicen D97 a D150 aparecieron tres puntos que las decisiones aprobadas no cubren. Cada uno tiene una propuesta del usuario, **pendiente de confirmación del dueño del producto**: no es una decisión aprobada, no tiene número y no cambia D97 a D150 mientras no se confirme.
 
-1. **Invitación de un cliente creado por un administrador** (D100, D131, D145). D100 permite crear perfiles de cliente que reciben un enlace de activación, y D145 dice que la invitación es ese enlace, pero D131 solo fija la vigencia del primer Administrador y de los empleados, y D145 no extiende esos plazos a otros enlaces. Propuesta: decidir si esa invitación dura 72 horas como la de los empleados o si un perfil creado por la empresa queda como registro sin cuenta (D72) que la persona reclama al registrarse desde el catálogo (D102, D137).
-2. **Clase `desarrollador` dentro de las empresas** (D148, D114). Hoy es una clase de usuario de empresa con todos los permisos de negocio, pero D148 la deja fuera de las cuentas administrativas y, por tanto, del MFA obligatorio de D114. Propuesta: decidir si esa clase exige MFA o si pasa al ámbito de plataforma, separado de las cuentas de empresa (D51).
-3. **Código inicial de las empresas existentes** (D19, D21, D146). Los subdominios se validan como etiquetas DNS (D21), que admiten longitudes fuera de 3 a 40 caracteres, así que el subdominio actual de una empresa podría no cumplir el formato del código. Propuesta: usar el subdominio como valor inicial solo si cumple D146 y, si no, que un operador de plataforma asigne un código válido; y decidir si los nombres reservados de D21 también se rechazan como código.
+1. **Perfil de cliente creado por un administrador** (D72, D100, D102, D137, D145).
+   - **Punto abierto.** D100 prevé que un perfil de cliente creado por un administrador reciba un enlace de activación, y D145 hace de la invitación ese enlace, pero D131 y D145 solo fijan la vigencia de las invitaciones del primer Administrador y de los empleados.
+   - **Propuesta:**
+     - crear el perfil no crea una cuenta ni envía invitación; el perfil queda como registro sin cuenta (D72);
+     - la persona puede reclamarlo al registrarse desde el catálogo (D102), después de iniciar sesión o crear su cuenta, si confirma expresamente que desea vincularlo y demuestra control de un contacto que ya constaba en ese perfil;
+     - una coincidencia de correo o teléfono sin prueba de control y sin confirmación de la persona no basta;
+     - si no puede demostrarlo, el registro antiguo queda sin vincular y se crea un perfil separado; no se fusionan historiales.
+   - **Relación con las decisiones aprobadas.** Coincide con D72 (el registro no crea cuenta ni acceso), D102 (cuenta creada desde el catálogo) y D137 (sin vinculación automática y con confirmación de la persona); añade a D137 la prueba de control de un contacto del perfil y el perfil separado cuando falta. No afecta las invitaciones de empleados de D145. Si se aprueba, precisaría D100 en cuanto a los perfiles de cliente, que dejarían de recibir enlace de activación.
+2. **MFA de la clase `desarrollador`** (D51, D108, D114, D148).
+   - **Punto abierto.** La clase `desarrollador` tiene hoy todos los permisos de negocio dentro de su empresa, pero D148 la deja fuera de las cuentas administrativas de empresa y, por tanto, fuera del MFA obligatorio de D114.
+   - **Propuesta (recomendación):** exigir MFA antes de que una cuenta de esa clase entre al panel, por sus permisos elevados. La clase y el ámbito de desarrollador siguen separados de los administradores de empresa (D148).
+   - **Alcance.** Mientras no se apruebe, D108, D114 y D148 conservan su alcance: el MFA obligatorio aprobado se limita al Administrador de la empresa y al Administrador de tienda.
+3. **Código inicial de las empresas existentes y nombres reservados** (D19, D21, D133, D146).
+   - **Punto abierto.** Los subdominios se validan como etiquetas DNS (D21), con longitudes que pueden quedar fuera de los 3 a 40 caracteres de D146, y no está decidido si los nombres reservados de D21 también se rechazan como código.
+   - **Propuesta de asignación inicial:** usar el subdominio actual como código inicial solo si cumple D146 y no está reservado por D21; si no, un operador de plataforma asigna un código válido, único y estable.
+   - **Propuesta (recomendación) de nombres reservados:** aplicar al código la lista de nombres reservados de D21.
+   - **Ya aprobado y sin cambios:** el código no es secreto ni concede acceso, y toda solicitud valida la membresía y la autorización del recurso (D98, D107, D133, D146).
 
 ### 7.3 Pendientes operativos
 
@@ -980,7 +994,7 @@ Decisiones anteriores a D43 y de D97 a D144 afectadas por D105 a D150:
 
 ### 7.6 Estado para empezar la implementación
 
-**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150). Con ellos, D97 a D150 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones. Los puntos de coherencia de la sección 7.2 no bloquean empezar las entregas que no dependen de ellos (sección 8).
+**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150). Con ellos, D97 a D150 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones. Las tres propuestas de la sección 7.2 siguen pendientes de aprobación; no bloquean empezar las entregas que no dependen de ellas (sección 8).
 
 **Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación; elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención.
 
@@ -997,13 +1011,13 @@ Decisiones anteriores a D43 y de D97 a D144 afectadas por D105 a D150:
 Recomendación, no decisión: entregas pequeñas y revisables, cada una con pruebas en verde y sin romper el acceso actual hasta la contracción. Mismo método de las fases anteriores: expandir, cambiar el código y contraer.
 
 1. **Autorización y roles** (D105 a D107, D113, D119, D120, D127, D128): permisos separados del Administrador de tienda en la clase `empleado`, rol predeterminado «Empleado», validación de permiso y empresa propietaria del dato en cada operación y revisión de denegación por defecto. No depende del nuevo inicio de sesión.
-2. **Código de empresa** (D133, D146): campo propio, distinto de `identificador` y de `subdominio`, con formato canónico, unicidad, estabilidad y registro de códigos retirados; valor inicial para las empresas existentes según el punto 3 de la sección 7.2.
+2. **Código de empresa** (D133, D146): campo propio, distinto de `identificador` y de `subdominio`, con formato canónico, unicidad, estabilidad y registro de códigos retirados; la asignación del valor inicial a las empresas existentes y los nombres reservados esperan la propuesta 3 de la sección 7.2.
 3. **Correo y enlaces** (D84, D97, D124, D130, D131, D144, D145): correo verificado por cuenta, interfaz de envío desacoplada con un canal local para desarrollo, y enlaces aleatorios, de un solo uso y con vencimiento (invitaciones de 24 y 72 horas, restablecimiento y cambio de correo de una hora).
 4. **Sesiones y límites** (D55, D69, D81, D82, D139, D142, D149): sesión en el servidor con cookie, máximo de cinco con rechazo de la sexta, contadores en PostgreSQL con el umbral de D80 y umbrales por IP y operación en configuración explícita.
 5. **Entrada central** (D76, D97 a D99, D136): código de empresa, correo y contraseña en `app.almacenity.com`, Argon2id con rehash y contexto de empresa por pestaña.
-6. **MFA administrativo** (D108, D114, D121, D129, D148): passkeys, TOTP y códigos de recuperación de un solo uso, exigidos antes del panel a las cuentas administrativas.
+6. **MFA administrativo** (D108, D114, D121, D129, D148): passkeys, TOTP y códigos de recuperación de un solo uso, exigidos antes del panel a las cuentas administrativas. Si se aprueba la propuesta 2 de la sección 7.2, se extiende a la clase `desarrollador`.
 7. **Alta, restablecimiento y cambio de correo** (D100, D101, D116, D117, D122, D123, D135, D138, D145): invitaciones como enlace de activación, aceptaciones, restablecimiento iniciado por un administrador y cambio de correo con reautenticación y aviso al correo anterior.
-8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado.
+8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado. La reclamación de perfiles creados por un administrador espera la propuesta 1 de la sección 7.2.
 9. **Migración** (D134, D147): ensayo en un entorno aislado y migración por empresa, reversible y con comprobaciones.
 10. **Google** (D109): método opcional vinculado por `sub`, con MFA para las cuentas administrativas.
 11. **Contracción:** retirar el inicio de sesión por teléfono y subdominio, el JWT en `localStorage`, los límites en memoria y la gestión de contraseñas por el dueño.

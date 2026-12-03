@@ -938,7 +938,7 @@ Migración `20261207120000_roles_por_empresa`. La API y la web no cambian salvo 
 - D80 sigue vigente como límite inicial, y los límites por IP y operación de D142 se calibran con métricas (D149);
 - la revisión jurídica de los textos legales para Colombia es requisito de producción (D150).
 
-Pendientes: tres puntos de coherencia con propuesta documental (invitación de clientes creados por un administrador, clase `desarrollador` dentro de las empresas y código inicial de las empresas existentes), las tareas operativas (umbrales, proveedor de correo y soporte central) y las condiciones que bloquean producción (`autenticacion-centralizada.md`, secciones 7.2, 7.3 y 7.6).
+Pendientes: tres propuestas pendientes de aprobación (perfil de cliente creado por un administrador sin cuenta ni invitación y reclamable con prueba de control; MFA para la clase `desarrollador`; código inicial de las empresas existentes y nombres reservados de D21 aplicados al código), que no son decisiones aprobadas; las tareas operativas (umbrales, proveedor de correo y soporte central); y las condiciones que bloquean producción (`autenticacion-centralizada.md`, secciones 7.2, 7.3 y 7.6).
 
 > **Diseño histórico reemplazado en parte por D97 a D150.** Lo que sigue describe la identidad global de D43 a D96. Cada decisión indica en la sección 14 si sigue vigente, está reemplazada, del todo o en parte, o en suspenso; el resumen está en `autenticacion-centralizada.md`, sección 7.5.
 
