@@ -30,6 +30,7 @@
     "db:deploy": "npm run prisma:deploy -w @almacenity/api",
     "db:roles": "node scripts/crear-roles.mjs",
     "test:e2e": "node scripts/pruebas-e2e.mjs",
+    "test:auditoria-identidades": "node scripts/pruebas-auditoria-identidades.mjs",
     "archivos:copiar": "npm run archivos:copiar -w @almacenity/api --",
     "roles:verificar": "npm run roles:verificar -w @almacenity/api",
     "identidades:auditar": "npm run identidades:auditar -w @almacenity/api",

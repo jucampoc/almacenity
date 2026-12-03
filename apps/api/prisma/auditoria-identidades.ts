@@ -3,7 +3,8 @@ import type pg from 'pg';
 export const SALIDA_SIN_HALLAZGOS = 0;
 export const SALIDA_ERROR = 1;
 export const SALIDA_REQUIERE_REVISION = 2;
-export const OPCIONES_SOLO_LECTURA = '-c default_transaction_read_only=on';
+export const OPCIONES_SOLO_LECTURA = '-c default_transaction_read_only=on -c row_security=off';
+export const TABLA_AUDITADA = 'public.usuarios';
 export const ESTADO_SIN_HALLAZGOS = 'sin hallazgos';
 export const ESTADO_REQUIERE_REVISION = 'requiere revisión';
 export const PREFIJO_CANDIDATO = '+57';
@@ -214,7 +215,7 @@ function siempre(): boolean {
   return true;
 }
 
-export function auditar(cuentas: CuentaActual[], empresas: number): ResultadoAuditoria {
+export function auditar(cuentas: CuentaActual[]): ResultadoAuditoria {
   const clasificacion: Record<CategoriaTelefono, number> = {
     internacional: 0,
     nacional_candidato_57: 0,
@@ -293,7 +294,11 @@ export function auditar(cuentas: CuentaActual[], empresas: number): ResultadoAud
     estado: hayHallazgos ? ESTADO_REQUIERE_REVISION : ESTADO_SIN_HALLAZGOS,
     nota: NOTA_REVISION,
     revisado: {
-      empresas,
+      empresas: new Set(
+        cuentas.map(function (cuenta) {
+          return cuenta.empresaId;
+        }),
+      ).size,
       usuarios: cuentas.length,
       usuariosConCorreo: cuentas.filter(function (cuenta) {
         return normalizarCorreo(cuenta.correo) !== null;
@@ -317,30 +322,81 @@ export function codigoDeSalida(resultado: ResultadoAuditoria): number {
     : SALIDA_REQUIERE_REVISION;
 }
 
+interface PropiedadesRol {
+  superusuario: boolean;
+  saltaRls: boolean;
+}
+
+interface PermisosTabla {
+  lectura: boolean;
+  escritura: boolean;
+}
+
+export const MENSAJES_AUDITORIA = {
+  superusuario:
+    'La conexión usa un rol SUPERUSER. La auditoría exige un rol separado NOSUPERUSER con BYPASSRLS y solo lectura (D91).',
+  sinBypassRls:
+    'El rol de la conexión no tiene BYPASSRLS: RLS podría ocultar cuentas. La auditoría exige un rol NOSUPERUSER con BYPASSRLS (D91).',
+  sinTabla: 'La copia no tiene la tabla public.usuarios.',
+  sinLectura: 'El rol de la conexión no puede leer public.usuarios.',
+  conEscritura:
+    'El rol de la conexión tiene permisos distintos de la lectura sobre public.usuarios, o es su propietario. La auditoría exige solo SELECT (D91).',
+  sinSoloLectura: 'La transacción no quedó en modo de solo lectura.',
+} as const;
+
+export async function verificarConexion(cliente: pg.ClientBase): Promise<void> {
+  const rol = await cliente.query<PropiedadesRol>(
+    `SELECT rolsuper AS superusuario, rolbypassrls AS "saltaRls"
+     FROM pg_roles WHERE rolname = current_user`,
+  );
+  if (rol.rows.length !== 1 || rol.rows[0].superusuario) {
+    throw new ErrorAuditoria(MENSAJES_AUDITORIA.superusuario);
+  }
+  if (!rol.rows[0].saltaRls) {
+    throw new ErrorAuditoria(MENSAJES_AUDITORIA.sinBypassRls);
+  }
+  const tabla = await cliente.query<{ existe: boolean }>(
+    'SELECT to_regclass($1) IS NOT NULL AS existe',
+    [TABLA_AUDITADA],
+  );
+  if (!tabla.rows[0].existe) {
+    throw new ErrorAuditoria(MENSAJES_AUDITORIA.sinTabla);
+  }
+  const permisos = await cliente.query<PermisosTabla>(
+    `SELECT has_table_privilege(current_user, c.oid, 'SELECT') AS lectura,
+       has_any_column_privilege(current_user, c.oid, 'INSERT')
+       OR has_any_column_privilege(current_user, c.oid, 'UPDATE')
+       OR has_any_column_privilege(current_user, c.oid, 'REFERENCES')
+       OR has_table_privilege(current_user, c.oid, 'DELETE')
+       OR has_table_privilege(current_user, c.oid, 'TRUNCATE')
+       OR has_table_privilege(current_user, c.oid, 'TRIGGER')
+       OR pg_has_role(current_user, c.relowner, 'USAGE') AS escritura
+     FROM pg_class c
+     WHERE c.oid = to_regclass($1)`,
+    [TABLA_AUDITADA],
+  );
+  if (!permisos.rows[0].lectura) {
+    throw new ErrorAuditoria(MENSAJES_AUDITORIA.sinLectura);
+  }
+  if (permisos.rows[0].escritura) {
+    throw new ErrorAuditoria(MENSAJES_AUDITORIA.conEscritura);
+  }
+  const soloLectura = await cliente.query<{ valor: string }>(
+    "SELECT current_setting('transaction_read_only') AS valor",
+  );
+  if (soloLectura.rows[0].valor !== 'on') {
+    throw new ErrorAuditoria(MENSAJES_AUDITORIA.sinSoloLectura);
+  }
+}
+
 export async function auditarIdentidades(cliente: pg.ClientBase): Promise<LecturaAuditoria> {
   await cliente.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
-    const soloLectura = await cliente.query<{ valor: string }>(
-      "SELECT current_setting('transaction_read_only') AS valor",
-    );
-    if (soloLectura.rows[0].valor !== 'on') {
-      throw new ErrorAuditoria('La transacción no quedó en modo de solo lectura.');
-    }
-    const permisos = await cliente.query<{ salta: boolean }>(
-      'SELECT rolsuper OR rolbypassrls AS salta FROM pg_roles WHERE rolname = current_user',
-    );
-    if (!permisos.rows[0]?.salta) {
-      throw new ErrorAuditoria(
-        'El rol de la conexión no salta RLS: el informe vería solo parte de las cuentas. Usa en la copia un rol con BYPASSRLS.',
-      );
-    }
+    await verificarConexion(cliente);
     const base = await cliente.query<{ nombre: string }>('SELECT current_database() AS nombre');
-    const conteo = await cliente.query<{ empresas: number }>(
-      'SELECT count(*)::int AS empresas FROM empresas',
-    );
     const filas = await cliente.query<FilaCuenta>(
       `SELECT empresa_id, id AS usuario_id, clase::text AS clase, activo, telefono, correo
-       FROM usuarios
+       FROM public.usuarios
        ORDER BY empresa_id, id`,
     );
     const cuentas = filas.rows.map(function (fila): CuentaActual {
@@ -353,10 +409,7 @@ export async function auditarIdentidades(cliente: pg.ClientBase): Promise<Lectur
         correo: fila.correo,
       };
     });
-    return {
-      baseDeDatos: base.rows[0].nombre,
-      resultado: auditar(cuentas, conteo.rows[0].empresas),
-    };
+    return { baseDeDatos: base.rows[0].nombre, resultado: auditar(cuentas) };
   } finally {
     await cliente.query('ROLLBACK');
   }

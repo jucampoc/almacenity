@@ -458,7 +458,7 @@ Aprobado: los teléfonos heredados se normalizan a E.164; los duplicados se revi
 
 | Paso | Alcance |
 |---|---|
-| 28a | Revisión de solo lectura sobre una copia temporal y aislada, con autorización expresa para esa copia: conversión a E.164 y teléfonos y correos repetidos entre empresas (D66, D88, D90). La copia contiene solo identificadores de usuario y de empresa, clase, estado, teléfono y correo (D93). La conexión usa un rol `NOSUPERUSER` con `BYPASSRLS` y solo `SELECT`, verificado al conectarse (D91, D92). Antes de ejecutarla se cumplen las pruebas de D89 y D94. Los hallazgos los revisa el equipo central (D95). Herramienta preparada: `npm run identidades:auditar` (sección 6.1) |
+| 28a | Revisión de solo lectura sobre una copia temporal y aislada, con autorización expresa para esa copia: conversión a E.164 y teléfonos y correos repetidos entre empresas (D66, D88, D90). La copia contiene solo identificadores de usuario y de empresa, clase, estado, teléfono y correo (D93). La conexión usa un rol `NOSUPERUSER` con `BYPASSRLS` y solo `SELECT`, verificado al conectarse (D91, D92). Antes de ejecutarla se cumplen las pruebas de D89 y D94. Los hallazgos los revisa el equipo central (D95). Herramienta preparada: `npm run identidades:auditar` (sección 6.1); procedimiento de la copia en la sección 6.2 |
 | 28b | Esquema: `identidades`, `identidad_proveedores`, sesiones, invitaciones, perfil de cliente separado (D71), autorizaciones de promociones (D79), traspasos, códigos de resultado y de verificación, contadores (D80) y `usuarios.identidad_id`; una cuenta por cada usuario actual, con teléfono en E.164 sin verificar; se detiene sin cambios si queda algún conflicto (D66) |
 | 28c | API: entrada central, límites (D80), verificación en el primer inicio de sesión (D65), onboarding (D78), recuperación (D75), Argon2id con rehash (D76), membresías disponibles, selección, sesión revocable en cookie (D69, D81, D82) y retiro de la gestión de credenciales por el dueño con datos enmascarados (D56, D67, D68); los tokens anteriores dejan de servir y la web vuelve a pedir el inicio de sesión |
 | 28d | Web en `app.almacenity.com`: página central, onboarding, selector y empresa activa por navegador (D74), enlaces de las páginas públicas y compra desde la tienda con traspaso, perfil de cliente y código de resultado (D58, D64, D70, D73) |
@@ -470,14 +470,21 @@ No se sabe si la base real tiene duplicados: no se consultó. La base `_e2e` los
 
 ### 6.1 Herramienta de revisión de 28a
 
-Preparada; no se ha ejecutado contra ninguna base. Su uso está sujeto a D88 a D94, aprobadas y aún sin implementar. `npm run identidades:auditar` (`apps/api/prisma/auditar-identidades.ts`, con la lógica en `auditoria-identidades.ts`) revisa una copia autorizada de la base. Solo reporta: no fusiona, modifica ni elimina cuentas.
+Preparada; no se ha ejecutado contra ninguna base. Cumple en código y pruebas D89, D91, D92 y D94, y limita su consulta a los campos de D93. Ejecutarla sigue sujeto a D88, D90 y D93: la autorización expresa para una copia concreta, la revisión jurídica del procedimiento y el plazo de retención siguen pendientes (secciones 7.2 y 7.3). `npm run identidades:auditar` (`apps/api/prisma/auditar-identidades.ts`, con la lógica en `auditoria-identidades.ts` y la validación de la conexión en `conexion-auditoria-identidades.ts`) revisa una copia autorizada. Solo reporta: no fusiona, modifica ni elimina cuentas.
 
 - **Conexión.**
   - La única conexión que usa es `DATABASE_URL_AUDITORIA_IDENTIDADES`, que se escribe en el propio comando; no se lee del `.env`.
-  - Se niega si apunta a la misma base que otra conexión del proyecto, por ejemplo `DATABASE_URL`, `DATABASE_URL_E2E`, `DATABASE_URL_MIGRACIONES` o `DATABASE_URL_VERIFICACION`.
-  - Lee en una transacción `REPEATABLE READ READ ONLY`, con la sesión en solo lectura, y siempre termina en `ROLLBACK`.
-  - Exige un rol que salte RLS en la copia, para no ver solo una parte de las cuentas.
-  - No imprime la conexión ni las credenciales.
+  - Se niega si apunta a la misma base que otra conexión del proyecto (`DATABASE_URL`, `DATABASE_URL_E2E`, `DATABASE_URL_MIGRACIONES`, `DATABASE_URL_PLATAFORMA`, `DATABASE_URL_ADMIN`, `DATABASE_URL_OPERADORES_ADMIN` o `DATABASE_URL_VERIFICACION`), definida en el entorno o en el `.env`.
+  - Abre la sesión con `default_transaction_read_only=on` y `row_security=off`. Con `row_security=off`, PostgreSQL responde con error en lugar de filtrar filas cuando una política RLS se aplicaría, así que la auditoría nunca trabaja sobre una parte de las cuentas.
+  - Lee en una transacción `REPEATABLE READ READ ONLY` y siempre termina en `ROLLBACK`.
+  - No imprime la conexión ni las credenciales; ante un error de PostgreSQL solo muestra su código.
+- **Verificación del rol (D91, D92).** Antes de leer datos, dentro de la transacción, la herramienta se detiene con un mensaje y sin leer filas si:
+  - el rol es superusuario, aunque también tenga `BYPASSRLS`;
+  - el rol no tiene `BYPASSRLS`;
+  - no existe `public.usuarios` o el rol no tiene `SELECT` sobre ella;
+  - el rol tiene sobre `public.usuarios` algún permiso distinto de leer (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES` o `TRIGGER`, en la tabla o en alguna columna) o es su propietario o miembro del rol propietario;
+  - la transacción no es de solo lectura.
+- **Consulta (D93).** Lee solo `empresa_id`, `id`, `clase`, `activo`, `telefono` y `correo` de `public.usuarios`. No consulta `empresas` ni otra tabla: el número de empresas revisadas es el de valores distintos de `empresa_id`.
 - **Clasificación de teléfonos** (sección 4.5): `internacional`, `nacional_candidato_57` o `formato_no_reconocido`.
   - `nacional_candidato_57` aplica el criterio heurístico de 10 dígitos aceptado por el usuario.
   - El candidato `+57…` solo se informa: la herramienta no lo guarda ni lo trata como E.164.
@@ -491,12 +498,55 @@ Preparada; no se ha ejecutado contra ninguna base. Su uso está sujeto a D88 a D
   - `correos.conflictosConfirmados`: correos repetidos después de quitar espacios y pasar a minúsculas, la misma regla que aplica la API.
 - **Datos de cada caso.** Solo `empresaId`, `usuarioId`, `clase`, `activo` y el valor enmascarado; un teléfono nacional lleva además su candidato enmascarado, como `+57***67`.
 - **Códigos de salida:** 0 sin hallazgos, 2 requiere revisión y 1 error.
-- **Pendiente de implementar según D88 a D94:**
-  - **Rol (D91):** rechazar las conexiones de superusuario. Hoy la herramienta acepta un superusuario como alternativa a `BYPASSRLS`.
-  - **Verificación al conectarse (D92):** comprobar que el rol es `NOSUPERUSER`, tiene `BYPASSRLS` y solo permisos `SELECT`. Hoy solo comprueba que salta RLS y que la transacción es de solo lectura.
-  - **Contenido de la copia (D93):** la consulta lee `usuarios` y cuenta `empresas`, así que debe ajustarse para no depender de datos fuera de lo que contiene la copia. Falta también el procedimiento para crear la copia con solo esos campos.
-  - **Pruebas (D89, D94):** unitarias y en una base desechable con datos ficticios, que cubran agrupación, clasificación, enmascarado, conexiones prohibidas, rol superusuario, filas ocultas por RLS y bloqueo de escrituras.
+- **Pruebas (D89, D94).**
+  - Unitarias, con la suite de la api (`npm test -w @almacenity/api`): `auditoria-identidades.spec.ts` (clasificación, agrupación, enmascarado, conteo de empresas por `empresa_id`, consulta limitada a `usuarios` y rechazo de superusuario, de rol sin `BYPASSRLS`, sin `SELECT` o con escritura y de transacción que no es de solo lectura, siempre con `ROLLBACK`) y `conexion-auditoria-identidades.spec.ts` (conexiones prohibidas, variable propia obligatoria y mensajes sin credenciales).
+  - De integración: `npm run test:auditoria-identidades` (raíz, `scripts/pruebas-auditoria-identidades.mjs`) crea un contenedor PostgreSQL propio y desechable, escuchando solo en `127.0.0.1` en un puerto aleatorio, con clave aleatoria y datos en memoria, y lo elimina al terminar, también si la prueba falla. No usa `DATABASE_URL`, `DATABASE_URL_E2E`, la base de desarrollo ni el contenedor `almacenity-db`, y la prueba se detiene si su servidor coincide con el de alguna conexión del proyecto. `auditoria-identidades.integracion-spec.ts` crea una tabla mínima con datos ficticios, RLS forzado y una política que oculta filas, y comprueba que: el rol válido lee todas las filas sin modificar la tabla; se rechazan el superusuario, el rol con escritura, el rol sin `SELECT` y el rol sin `BYPASSRLS`; con las opciones de la sesión, RLS produce un error en vez de ocultar filas; y la sesión bloquea `INSERT`, `UPDATE` y `CREATE` aunque el rol tenga esos permisos.
 - **Con los datos actuales,** que guardan solo dígitos, se espera que casi todas las cuentas queden pendientes de confirmar el país.
+
+### 6.2 Procedimiento para preparar la copia de auditoría (D88, D90, D93)
+
+Documentado; no se ha creado ninguna copia. No se ejecuta mientras falten la autorización expresa para una copia concreta y la revisión jurídica del procedimiento (sección 7.2, puntos 2 y 6). El plazo de retención de la copia y de sus resultados sigue pendiente (sección 7.3).
+
+1. **Antes de copiar.** Se registran la autorización expresa para esa copia, su propósito y las personas del equipo central (D95) que tendrán acceso (D90). Nadie más recibe credenciales.
+2. **Servidor aislado.** La copia vive en un servidor o instancia PostgreSQL al que no se conectan la API, la plataforma, las migraciones, las pruebas ni otros procesos (D88), y que no figura en ninguna variable de conexión del proyecto. Su acceso de red se limita a quien ejecuta la auditoría.
+3. **Estructura mínima.** Una base nueva con una sola tabla, propiedad de un rol administrador de esa instancia y distinto del de la auditoría:
+
+   ```sql
+   CREATE TABLE public.usuarios (
+     id integer PRIMARY KEY,
+     empresa_id integer NOT NULL,
+     clase text NOT NULL,
+     activo boolean NOT NULL,
+     telefono text NOT NULL,
+     correo text
+   );
+   ```
+
+4. **Carga.** Se copian solo esas seis columnas de `usuarios` de la base de origen (D93), sin nombres, hashes de contraseña, pedidos ni otras tablas. La extracción la hace quien tenga autorización sobre la base de origen, con una credencial que vea todas las filas y que no se reutiliza en la copia. Los datos pasan directamente de una base a otra, sin archivos intermedios, por ejemplo:
+
+   ```sh
+   psql "$ORIGEN" -c "\copy (SELECT id, empresa_id, clase::text, activo, telefono, correo FROM public.usuarios) TO STDOUT" \
+     | psql "$COPIA_ADMIN" -c "\copy public.usuarios FROM STDIN"
+   ```
+
+   Se comprueba que el número de filas de la copia coincide con el de origen.
+
+5. **Rol de la auditoría (D91).** Un rol separado, sin superusuario y solo con lectura sobre la tabla:
+
+   ```sql
+   CREATE ROLE auditor_identidades LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS PASSWORD '…';
+   REVOKE ALL ON DATABASE copia_auditoria FROM PUBLIC;
+   REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+   GRANT CONNECT ON DATABASE copia_auditoria TO auditor_identidades;
+   GRANT USAGE ON SCHEMA public TO auditor_identidades;
+   REVOKE ALL ON public.usuarios FROM PUBLIC;
+   GRANT SELECT ON public.usuarios TO auditor_identidades;
+   ```
+
+   La herramienta vuelve a comprobar estas propiedades al conectarse (D92) y se detiene si no se cumplen.
+
+6. **Ejecución.** `DATABASE_URL_AUDITORIA_IDENTIDADES=<conexión del rol auditor_identidades> npm run identidades:auditar`, escrita en el propio comando y nunca en un `.env`. El informe contiene identificadores y valores enmascarados; se entrega al equipo central (D95) y se registra el resultado (D90). Dónde se conserva y por cuánto tiempo depende del plazo de retención pendiente.
+7. **Eliminación.** Al terminar la revisión (D88), el administrador de la instancia ejecuta `DROP DATABASE copia_auditoria WITH (FORCE)` y `DROP ROLE auditor_identidades`, y se comprueba que no quedaron archivos de la copia. Se registran la fecha y quién la eliminó.
 
 ## 7. Decisiones
 
