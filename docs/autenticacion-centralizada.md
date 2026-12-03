@@ -1,10 +1,10 @@
 # Autenticación centralizada
 
-Estado: **diseño aprobado, sin implementar.** Nada de este documento existe todavía en el código, el esquema ni la configuración. Las decisiones aprobadas son D43 a D90 (sección 7.1; su texto de referencia también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md)).
+Estado: **diseño aprobado, sin implementar.** Nada de este documento existe todavía en el código, el esquema ni la configuración. Las decisiones aprobadas son D43 a D96 (sección 7.1; su texto de referencia también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md)).
 
 Cómo leer este documento:
 
-- **Aprobado:** solo D43 a D90 y lo que se deriva directamente de ellas.
+- **Aprobado:** solo D43 a D96 y lo que se deriva directamente de ellas.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
@@ -81,7 +81,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D90 es recomendación.
+Lo que no está en D43 a D96 es recomendación.
 
 ### 3.1 Dominios y entrada
 
@@ -369,7 +369,12 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 - No se fusionan cuentas automáticamente.
 - Si no se puede probar la titularidad, el conflicto queda pendiente y bloquea la migración de esas cuentas. Sus membresías y su historial se conservan.
 
-**Pendiente** (sección 7.2): quién revisa los conflictos, cómo se confirma el país de los teléfonos nacionales candidatos a +57 y qué se hace con los formatos no reconocidos.
+**Aprobado, sin implementar (D95, D96): quién revisa y revinculación.**
+
+- Los conflictos heredados los revisa el equipo central de soporte o seguridad designado en D86. El dueño de la empresa no participa en esa revisión.
+- Volver a vincular cuentas con historiales distintos requiere una segunda aprobación interna.
+
+**Pendiente** (sección 7.2): cómo se confirma el país de los teléfonos nacionales candidatos a +57 y qué se hace con los formatos no reconocidos.
 
 ### 4.6 Datos de la cuenta frente al perfil y al contacto del cliente
 
@@ -453,7 +458,7 @@ Aprobado: los teléfonos heredados se normalizan a E.164; los duplicados se revi
 
 | Paso | Alcance |
 |---|---|
-| 28a | Revisión de solo lectura sobre una copia temporal y aislada, con solo los campos necesarios y autorización expresa para esa copia: conversión a E.164 y teléfonos y correos repetidos entre empresas (D66, D88, D90). Antes de ejecutarla se cumplen las pruebas de D89. Herramienta preparada: `npm run identidades:auditar` (sección 6.1) |
+| 28a | Revisión de solo lectura sobre una copia temporal y aislada, con autorización expresa para esa copia: conversión a E.164 y teléfonos y correos repetidos entre empresas (D66, D88, D90). La copia contiene solo identificadores de usuario y de empresa, clase, estado, teléfono y correo (D93). La conexión usa un rol `NOSUPERUSER` con `BYPASSRLS` y solo `SELECT`, verificado al conectarse (D91, D92). Antes de ejecutarla se cumplen las pruebas de D89 y D94. Los hallazgos los revisa el equipo central (D95). Herramienta preparada: `npm run identidades:auditar` (sección 6.1) |
 | 28b | Esquema: `identidades`, `identidad_proveedores`, sesiones, invitaciones, perfil de cliente separado (D71), autorizaciones de promociones (D79), traspasos, códigos de resultado y de verificación, contadores (D80) y `usuarios.identidad_id`; una cuenta por cada usuario actual, con teléfono en E.164 sin verificar; se detiene sin cambios si queda algún conflicto (D66) |
 | 28c | API: entrada central, límites (D80), verificación en el primer inicio de sesión (D65), onboarding (D78), recuperación (D75), Argon2id con rehash (D76), membresías disponibles, selección, sesión revocable en cookie (D69, D81, D82) y retiro de la gestión de credenciales por el dueño con datos enmascarados (D56, D67, D68); los tokens anteriores dejan de servir y la web vuelve a pedir el inicio de sesión |
 | 28d | Web en `app.almacenity.com`: página central, onboarding, selector y empresa activa por navegador (D74), enlaces de las páginas públicas y compra desde la tienda con traspaso, perfil de cliente y código de resultado (D58, D64, D70, D73) |
@@ -465,7 +470,7 @@ No se sabe si la base real tiene duplicados: no se consultó. La base `_e2e` los
 
 ### 6.1 Herramienta de revisión de 28a
 
-Preparada; no se ha ejecutado contra ninguna base. Su uso está sujeto a D88 a D90, aprobadas y aún sin implementar. `npm run identidades:auditar` (`apps/api/prisma/auditar-identidades.ts`, con la lógica en `auditoria-identidades.ts`) revisa una copia autorizada de la base. Solo reporta: no fusiona, modifica ni elimina cuentas.
+Preparada; no se ha ejecutado contra ninguna base. Su uso está sujeto a D88 a D94, aprobadas y aún sin implementar. `npm run identidades:auditar` (`apps/api/prisma/auditar-identidades.ts`, con la lógica en `auditoria-identidades.ts`) revisa una copia autorizada de la base. Solo reporta: no fusiona, modifica ni elimina cuentas.
 
 - **Conexión.**
   - La única conexión que usa es `DATABASE_URL_AUDITORIA_IDENTIDADES`, que se escribe en el propio comando; no se lee del `.env`.
@@ -486,19 +491,18 @@ Preparada; no se ha ejecutado contra ninguna base. Su uso está sujeto a D88 a D
   - `correos.conflictosConfirmados`: correos repetidos después de quitar espacios y pasar a minúsculas, la misma regla que aplica la API.
 - **Datos de cada caso.** Solo `empresaId`, `usuarioId`, `clase`, `activo` y el valor enmascarado; un teléfono nacional lleva además su candidato enmascarado, como `+57***67`.
 - **Códigos de salida:** 0 sin hallazgos, 2 requiere revisión y 1 error.
-- **Pendiente de implementar según D88 y D89:**
-  - pruebas unitarias de la clasificación y el enmascarado;
-  - pruebas de la consulta y de sus protecciones en una base desechable con datos ficticios: que no escribe, que rechaza conexiones equivocadas y que falla si RLS oculta registros;
-  - el procedimiento para crear la copia con solo los campos necesarios.
-
-  Además, la herramienta todavía acepta un rol superusuario como alternativa a `BYPASSRLS`. D88 pide credenciales separadas, de solo lectura y con `BYPASSRLS`.
+- **Pendiente de implementar según D88 a D94:**
+  - **Rol (D91):** rechazar las conexiones de superusuario. Hoy la herramienta acepta un superusuario como alternativa a `BYPASSRLS`.
+  - **Verificación al conectarse (D92):** comprobar que el rol es `NOSUPERUSER`, tiene `BYPASSRLS` y solo permisos `SELECT`. Hoy solo comprueba que salta RLS y que la transacción es de solo lectura.
+  - **Contenido de la copia (D93):** la consulta lee `usuarios` y cuenta `empresas`, así que debe ajustarse para no depender de datos fuera de lo que contiene la copia. Falta también el procedimiento para crear la copia con solo esos campos.
+  - **Pruebas (D89, D94):** unitarias y en una base desechable con datos ficticios, que cubran agrupación, clasificación, enmascarado, conexiones prohibidas, rol superusuario, filas ocultas por RLS y bloqueo de escrituras.
 - **Con los datos actuales,** que guardan solo dígitos, se espera que casi todas las cuentas queden pendientes de confirmar el país.
 
 ## 7. Decisiones
 
 ### 7.1 Aprobadas
 
-D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempresa.md`. Las siguientes fueron confirmadas por el dueño del producto. D65 a D90 convierten en decisiones algunas recomendaciones anteriores de este documento y resuelven pendientes que estaban abiertos; la sección 7.4 indica qué resolvió cada una.
+D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempresa.md`. Las siguientes fueron confirmadas por el dueño del producto. D65 a D96 convierten en decisiones algunas recomendaciones anteriores de este documento y resuelven pendientes que estaban abiertos; la sección 7.4 indica qué resolvió cada una.
 
 | ID | Decisión |
 |---|---|
@@ -537,22 +541,27 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D84 | Los proveedores de SMS y correo deben cubrir los países donde opere Almacenity y conectarse mediante interfaces intercambiables. No se elige ninguna marca ni proveedor sin aprobación |
 | D85 | La invitación del primer dueño de una empresa nueva (D17) vence en 24 horas. Las demás invitaciones de empleados (D83) vencen en 72 horas. El primer dueño es una excepción explícita a las 72 horas de D83 |
 | D86 | La recuperación sin el teléfono anterior la atiende un equipo central designado de soporte o seguridad, nunca el dueño de la empresa. Primero se intentan otros factores ya verificados o una sesión activa con reautenticación; si no hay ninguno, se hace una revisión manual central. No se pide documento de identidad como recurso rutinario; si excepcionalmente hace falta evidencia adicional, se limitan su recopilación, su acceso y su retención. Se registra quién revisó el caso, el método, el resultado y la fecha, sin conservar más evidencia de la necesaria |
-| D87 | Para resolver una coincidencia heredada se requiere prueba de control de cada cuenta afectada; compartir o controlar un teléfono repetido no basta para demostrar que las cuentas pertenecen a la misma persona. No se fusionan cuentas automáticamente. Si no se puede probar la titularidad, el conflicto queda pendiente y bloquea la migración de esas cuentas, que conservan sus membresías e historial |
-| D88 | La auditoría de identidades se ejecuta sobre una copia temporal y aislada que contiene solo los campos necesarios, con credenciales separadas, de solo lectura y con `BYPASSRLS`; ni la API ni otros procesos se conectan a esa copia. La copia se elimina al terminar la revisión, según una política de retención pendiente de concretar |
-| D89 | Antes de ejecutar la auditoría: pruebas unitarias de la clasificación y el enmascarado, y pruebas de la consulta y de sus protecciones en una base desechable con datos ficticios. Deben comprobar que la herramienta no escribe, que rechaza conexiones equivocadas y que falla si RLS oculta registros. Estos requisitos no autorizan ejecutar pruebas contra bases reales ni contra la base de desarrollo |
+| D87 | Para resolver una coincidencia heredada se requiere prueba de control de cada cuenta afectada; compartir o controlar un teléfono repetido no basta para demostrar que las cuentas pertenecen a la misma persona. No se fusionan cuentas automáticamente. Si no se puede probar la titularidad, el conflicto queda pendiente y bloquea la migración de esas cuentas, que conservan sus membresías e historial. Precisada por D95 (quién revisa) y D96 (revinculación) |
+| D88 | La auditoría de identidades se ejecuta sobre una copia temporal y aislada que contiene solo los campos necesarios, con credenciales separadas, de solo lectura y con `BYPASSRLS`; ni la API ni otros procesos se conectan a esa copia. La copia se elimina al terminar la revisión, según una política de retención pendiente de concretar. Precisada por D91 a D93 |
+| D89 | Antes de ejecutar la auditoría: pruebas unitarias de la clasificación y el enmascarado, y pruebas de la consulta y de sus protecciones en una base desechable con datos ficticios. Deben comprobar que la herramienta no escribe, que rechaza conexiones equivocadas y que falla si RLS oculta registros. Estos requisitos no autorizan ejecutar pruebas contra bases reales ni contra la base de desarrollo. Precisada por D94 |
 | D90 | Cada copia para la auditoría documenta su propósito, limita quién accede y registra la autorización y el resultado. La revisión jurídica del procedimiento y de los textos de privacidad sigue pendiente |
+| D91 | La herramienta de auditoría rechaza las conexiones de superusuario y exige un rol separado `NOSUPERUSER`, con `BYPASSRLS` y solo permisos `SELECT` |
+| D92 | Al conectarse, la herramienta verifica las propiedades del rol. Conserva la transacción `READ ONLY` y el aislamiento de la copia |
+| D93 | La copia de auditoría es temporal y contiene solo los identificadores de usuario y de empresa, la clase, el estado, el teléfono y el correo. Excluye nombres, hashes de contraseña y datos de pedidos. Se documentan su propósito, su autorización y su acceso limitado; el plazo exacto de retención sigue pendiente |
+| D94 | Las pruebas de D89 son unitarias y en una base desechable con datos ficticios, y cubren la agrupación, la clasificación, el enmascarado, las conexiones prohibidas, el rol superusuario, las filas ocultas por RLS y el bloqueo de escrituras. No autorizan usar bases reales, de desarrollo ni e2e |
+| D95 | El equipo central de soporte o seguridad designado en D86 también revisa los conflictos heredados de D87. El dueño de la empresa no participa en esa revisión |
+| D96 | Volver a vincular cuentas con historiales distintos requiere una segunda aprobación interna |
 
 ### 7.2 Pendientes de decisión
 
-Necesitan respuesta del dueño del producto antes del paso indicado. Ninguna cambia D43 a D90.
+Necesitan respuesta del dueño del producto antes del paso indicado. Ninguna cambia D43 a D96.
 
-1. **Revisión de conflictos heredados** (D52, D66, D87). Quedan por decidir:
-   - quién revisa cada caso;
+1. **Revisión de conflictos heredados** (D52, D66, D87, D95). Quedan por decidir:
    - cómo se confirma el país de los teléfonos nacionales cuyo candidato es +57;
    - qué se hace con los teléfonos de formato no reconocido.
 
-   La prueba de titularidad ya está aprobada (D87). Bloquea 28b mientras quede alguno (sección 4.5).
-2. **Autorización de la auditoría** (D88, D90): la autorización expresa para ejecutar la auditoría sobre una copia concreta. Antes de ejecutar 28a.
+   La prueba de titularidad y quién revisa ya están aprobados (D87, D95). Bloquea 28b mientras quede alguno (sección 4.5).
+2. **Autorización de la auditoría** (D88, D90, D93): la autorización expresa para ejecutar la auditoría sobre una copia concreta. Antes de ejecutar 28a.
 3. **Onboarding fuera de Google** (D78): si aceptar términos y tratamiento de datos, y confirmar el nombre, también se exige a las cuentas nuevas creadas con teléfono y a las cuentas heredadas en su primer inicio de sesión. Bloquea 28c.
 4. **Sesiones** (D69, D82): qué pasa al abrir una sexta sesión (cerrar la más antigua o rechazar la nueva) y si se guardan metadatos del dispositivo. Bloquea 28c.
 5. **Teléfono del cliente para la entrega** (D68, D70): si la empresa ve el teléfono de acceso del cliente, completo o enmascarado, cuando el perfil no tiene teléfono de contacto. Antes de 28d.
@@ -567,10 +576,10 @@ Valores y proveedores por fijar antes de producción. Este documento no propone 
 - Duración de la sesión de identidad y del acceso limitado a verificación u onboarding (D65, D78). La sesión del panel ya está aprobada (D81).
 - Vigencia del código de resultado de la compra (D73).
 - Países donde operará Almacenity y proveedores concretos de SMS y correo (D84), incluido el canal de la invitación del primer dueño (D17, 15e).
-- Detalles de evidencia y retención (D86, D88, D90):
+- Detalles de evidencia y retención (D86, D88, D90, D93):
   - qué evidencia adicional se admite excepcionalmente en la recuperación y por cuánto tiempo se conserva;
-  - la designación concreta del equipo central;
-  - la política de retención de la copia de auditoría y de sus resultados.
+  - la designación concreta del equipo central (D86, D95);
+  - el plazo exacto de retención de la copia de auditoría y de sus resultados.
 
 ### 7.4 Historial de pendientes resueltos
 
@@ -591,6 +600,10 @@ Valores y proveedores por fijar antes de producción. Este documento no propone 
 | Comprobación de identidad: quién la revisa, método y registro | D86 |
 | Prueba de titularidad en conflictos heredados | D87 |
 | Copia, validación y manejo de la auditoría de identidades | D88, D89, D90 (retención, autorización de cada copia y revisión jurídica, aún pendientes) |
+| Rol, verificación al conectarse y contenido de la copia de auditoría | D91, D92, D93 (plazo de retención, aún pendiente) |
+| Alcance de las pruebas de la auditoría | D94 |
+| Quién revisa los conflictos heredados | D95 |
+| Revinculación de cuentas con historiales distintos | D96 |
 | Datos de la cuenta que ve el dueño | D68 |
 | Crear cuentas nuevas con Google | D63 (corrige la lectura anterior de D62), D78 |
 | Requisitos de onboarding | D78 (alcance fuera de Google, aún pendiente) |
