@@ -53,6 +53,15 @@ enum AccionEstadoCliente {
   @@map("accion_estado_cliente")
 }
 
+enum PropositoEnlaceCuenta {
+  invitacion_primer_administrador
+  invitacion_empleado
+  restablecimiento_contrasena
+  cambio_correo
+
+  @@map("proposito_enlace_cuenta")
+}
+
 enum Origen {
   persona
   bot
@@ -186,6 +195,7 @@ model Empresa {
   rolPermisos             RolPermiso[]
   rolesHistorial          RolHistorial[]
   clientesEstadoHistorial ClienteEstadoHistorial[]
+  enlacesCuenta           EnlaceCuenta[]
   codigoRegistrado        CodigoEmpresa?
 
   @@map("empresas")
@@ -353,17 +363,18 @@ model DesafioWebauthnOperador {
 }
 
 model Usuario {
-  id             Int          @id @default(autoincrement())
-  empresaId      Int          @map("empresa_id")
-  nombre         String
-  telefono       String
-  correo         String?
-  contrasenaHash String       @map("contrasena_hash")
-  clase          ClaseUsuario @default(empleado)
-  rolId          Int?         @map("rol_id")
-  activo         Boolean      @default(true)
-  creadoEn       DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn  DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  id                 Int          @id @default(autoincrement())
+  empresaId          Int          @map("empresa_id")
+  nombre             String
+  telefono           String
+  correo             String?
+  correoVerificadoEn DateTime?    @map("correo_verificado_en") @db.Timestamptz(3)
+  contrasenaHash     String       @map("contrasena_hash")
+  clase              ClaseUsuario @default(empleado)
+  rolId              Int?         @map("rol_id")
+  activo             Boolean      @default(true)
+  creadoEn           DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn      DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   rolAsignado                 RolEmpresa?               @relation("RolDelUsuario", fields: [empresaId, rolId, clase], references: [empresaId, id, clase], onDelete: Restrict, onUpdate: Restrict, map: "usuarios_rol_id_fkey")
   rolPermisosAsignados        RolPermiso[]              @relation("RolPermisosAsignados")
@@ -395,6 +406,7 @@ model Usuario {
   reembolsosEntregados        ReembolsoPago[]           @relation("ReembolsoEntregadoPor")
   reembolsosRegistrados       ReembolsoPago[]           @relation("ReembolsoRegistradoPor")
   cambiosEstadoClientes       ClienteEstadoHistorial[]
+  enlacesCuenta               EnlaceCuenta[]
   empresa                     Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([empresaId, id])
@@ -528,6 +540,26 @@ model Cliente {
   @@unique([empresaId, usuarioId])
   @@index([empresaId])
   @@map("clientes")
+}
+
+model EnlaceCuenta {
+  id            Int                   @id @default(autoincrement())
+  empresaId     Int                   @map("empresa_id")
+  usuarioId     Int                   @map("usuario_id")
+  proposito     PropositoEnlaceCuenta
+  correo        String
+  tokenHash     String                @unique @map("token_hash")
+  creadoEn      DateTime              @default(now()) @map("creado_en") @db.Timestamptz(3)
+  venceEn       DateTime              @map("vence_en") @db.Timestamptz(3)
+  usadoEn       DateTime?             @map("usado_en") @db.Timestamptz(3)
+  invalidadoEn  DateTime?             @map("invalidado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime              @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "enlaces_cuenta_usuario_id_fkey")
+
+  @@index([empresaId, usuarioId])
+  @@map("enlaces_cuenta")
 }
 
 model ClienteEstadoHistorial {

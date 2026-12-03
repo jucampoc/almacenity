@@ -59,6 +59,7 @@ export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> 
     );
     await borrarConTriggerApagado(cliente, 'roles_historial', 'roles_historial_inmutable', ids);
     await cliente.query('DELETE FROM rol_permisos WHERE empresa_id = ANY($1::int[])', [ids]);
+    await cliente.query('DELETE FROM enlaces_cuenta WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM usuarios WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM roles WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM empresas WHERE id = ANY($1::int[])', [ids]);

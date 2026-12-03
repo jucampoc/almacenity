@@ -2,12 +2,17 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
+import { CorreoModule } from '../comun/correo/correo.module';
 import { EmpresaPublicaModule } from '../comun/empresa-publica/empresa-publica.module';
 import { AutenticacionGuard } from '../comun/guards/autenticacion.guard';
 import { GuardLimites } from '../comun/limites/guard-limites';
 import { LimitesModule } from '../comun/limites/limites.module';
 import { PermisosGuard } from '../comun/guards/permisos.guard';
 import { LimitesPlataformaModule } from '../plataforma/limites/limites-plataforma.module';
+import { EnlacesCuentaRepository } from './enlaces/enlaces-cuenta.repository';
+import { EnlacesCuentaService } from './enlaces/enlaces-cuenta.service';
+import { EnvioEnlacesService } from './enlaces/envio-enlaces.service';
+import { LimitesEnlacesService } from './enlaces/limites-enlaces.service';
 import { EmpleadosController } from './empleados/empleados.controller';
 import { EmpleadosRepository } from './empleados/empleados.repository';
 import { EmpleadosService } from './empleados/empleados.service';
@@ -28,6 +33,7 @@ import { SeguridadService } from './seguridad.service';
   imports: [
     LimitesModule,
     LimitesPlataformaModule,
+    CorreoModule,
     EmpresaPublicaModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
@@ -59,6 +65,10 @@ import { SeguridadService } from './seguridad.service';
     InvitacionesRepository,
     EmpleadosService,
     EmpleadosRepository,
+    EnlacesCuentaService,
+    EnlacesCuentaRepository,
+    EnvioEnlacesService,
+    LimitesEnlacesService,
     { provide: APP_GUARD, useClass: GuardLimites },
     { provide: APP_GUARD, useClass: AutenticacionGuard },
     { provide: APP_GUARD, useClass: PermisosGuard },

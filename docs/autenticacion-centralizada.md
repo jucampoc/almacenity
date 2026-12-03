@@ -1046,7 +1046,7 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 
 1. **Autorización y roles** (D105 a D107, D113, D119, D120, D127, D128): permisos separados del Administrador de tienda en la clase `empleado`, rol predeterminado «Empleado», validación de permiso y empresa propietaria del dato en cada operación y revisión de denegación por defecto. No depende del nuevo inicio de sesión. **Implementada en parte y probada en una base desechable; migraciones sin aplicar en ninguna base real; partes diferidas a la entrega 7 y puntos pendientes (sección 8.1).**
 2. **Código de empresa** (D133, D146, D153): campo propio, distinto de `identificador` y de `subdominio`, con formato canónico, unicidad, estabilidad y registro de códigos retirados; código inicial de las empresas existentes desde el subdominio cuando cumple D146 y no está reservado, asignación por un operador en los demás casos y nombres reservados de D21 aplicados al código (D153). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real (sección 8.2).**
-3. **Correo y enlaces** (D84, D97, D124, D130, D131, D144, D145): correo verificado por cuenta, interfaz de envío desacoplada con un canal local para desarrollo, y enlaces aleatorios, de un solo uso y con vencimiento (invitaciones de 24 y 72 horas, restablecimiento y cambio de correo de una hora).
+3. **Correo y enlaces** (D84, D97, D124, D130, D131, D144, D145): correo verificado por cuenta, interfaz de envío desacoplada con un canal local para desarrollo, y enlaces aleatorios, de un solo uso y con vencimiento (invitaciones de 24 y 72 horas, restablecimiento y cambio de correo de una hora). **Infraestructura implementada y probada en una base desechable; migración sin aplicar en ninguna base real; los flujos que la usan siguen en la entrega 7 y el proveedor de correo sigue pendiente (sección 8.3).**
 4. **Sesiones y límites** (D55, D69, D81, D82, D139, D142, D149): sesión en el servidor con cookie, máximo de cinco con rechazo de la sexta, contadores en PostgreSQL con el umbral de D80 y umbrales por IP y operación en configuración explícita.
 5. **Entrada central** (D76, D97 a D99, D136): código de empresa, correo y contraseña en `app.almacenity.com`, Argon2id con rehash y contexto de empresa por pestaña.
 6. **MFA administrativo** (D108, D114, D121, D129, D148, D152): passkeys, TOTP y códigos de recuperación de un solo uso, exigidos antes del panel a las cuentas administrativas. También se exige a la clase `desarrollador` (D152).
@@ -1292,3 +1292,73 @@ No se comprobó:
 
 - la aplicación de la migración en ninguna base real ni en la de desarrollo;
 - pantallas: no hay interfaz de plataforma para empresas y no se cambió la web.
+
+### 8.3 Estado de la entrega 3 (correo y enlaces)
+
+**Estado: infraestructura implementada y probada en una base desechable con datos ficticios** (resultados en «Verificación»). La migración **no se ha aplicado** en la base de desarrollo, en producción ni en ninguna base real. **No se implementó ni se expuso ningún flujo de cuenta:** no hay rutas nuevas de invitación, alta, aceptación, restablecimiento ni cambio de correo, y ningún flujo existente usa todavía estos componentes. Esos flujos son de la entrega 7. No cambian el inicio de sesión (sigue por teléfono), el código de empresa, las sesiones ni el MFA.
+
+**Migración creada, sin aplicar:** `apps/api/prisma/migrations/20270112120000_correo_enlaces_cuenta`, posterior a `20270111120000_codigo_empresa`. No modifica migraciones anteriores. Antes de aplicarla con `npm run db:deploy` en un entorno valen las comprobaciones de la sección 8.1 (D162).
+
+**Correo de la cuenta (D60, D97):**
+
+- índice único `usuarios_correo_normalizado_key` sobre `(empresa_id, lower(btrim(correo)))`: el correo es único dentro de cada empresa con la normalización existente (recortar espacios y minúsculas) y se puede repetir entre empresas. Se conserva el índice exacto `usuarios_correo_key`. Prisma no representa índices sobre expresiones. Sin reglas propias de Gmail ni fusiones por coincidencia de correo;
+- si en alguna empresa ya hay dos cuentas cuyos correos chocan al normalizarlos, la migración se detiene sin cambiar nada (`unique_violation`). No corrige ni fusiona cuentas;
+- columna `usuarios.correo_verificado_en`. Los correos existentes quedan **sin verificar**: un correo no cuenta como verificado hasta completar la verificación;
+- trigger `usuarios_correo_verificacion`: una cuenta no se crea con el correo ya verificado; cambiar el correo por cualquier vía, incluidos los flujos heredados de transición, quita la verificación, salvo que el mismo cambio la registre (consumo de un enlace de cambio de correo). `CHECK`: no hay verificación sin correo;
+- el teléfono no cambia: sigue siendo dato de contacto. El inicio de sesión actual por teléfono no se tocó; el inicio de sesión con correo es de la entrega 5.
+
+**Tabla `enlaces_cuenta`** (tabla de negocio con RLS activo y forzado por empresa, como las demás):
+
+- guarda solo el hash SHA-256 del token (`token_hash`, único, `CHECK` de 64 hexadecimales), nunca el token ni la URL, ligado a la empresa, la cuenta (llave compuesta hacia `usuarios(empresa_id, id)`, `RESTRICT`), el propósito y el correo de destino (normalizado);
+- propósitos (`proposito_enlace_cuenta`) y vigencias fijadas en la base por `vigencia_enlace_cuenta()` y el `CHECK` `enlaces_cuenta_vigencia_check` (`vence_en = creado_en + vigencia`): `invitacion_primer_administrador`, 24 horas (D122, D131, D145); `invitacion_empleado`, 72 horas (D131, D145); `restablecimiento_contrasena`, una hora (D124); `cambio_correo`, una hora (D130). No hay enlace de activación separado de la invitación (D145);
+- de un solo uso: el trigger `enlaces_cuenta_proteger` exige que nazca pendiente y solo permite marcarlo una vez como usado o como invalidado; nada más cambia, ni siquiera con el rol propietario;
+- a lo sumo un enlace pendiente por cuenta y propósito (índice único parcial `enlaces_cuenta_pendiente_key`).
+
+**Componentes de la API (sin rutas):**
+
+- `apps/api/src/comun/correo/`: interfaz desacoplada `CorreoTransaccional` (`enviar({ destinatario, asunto, texto })`, token `CORREO_TRANSACCIONAL`) y `CorreoModule`. La variable `CORREO_CUENTAS_CANAL` admite solo:
+  - vacía (por omisión): `CorreoNoConfigurado`, que rechaza todo envío con un mensaje genérico;
+  - `buzon_local`: `BuzonLocalCorreo`, un buzón en memoria (los últimos 100 mensajes) que no envía nada, no escribe en registros y solo arranca con `NODE_ENV` igual a `development` o `test`. Con cualquier otro valor, o sin `NODE_ENV`, la API no arranca.
+
+  Cualquier otro valor de la variable impide arrancar. **El proveedor real sigue pendiente** (D84, D144): no se eligió ni se integró ninguno, y no se hace ninguna llamada externa. El buzón SMTP local de operadores (`CORREO_OPERADORES_*`) es otro canal y no cambió.
+- `apps/api/src/seguridad/enlaces/`:
+  - `EnlacesCuentaService.emitir`: bloquea la cuenta en su empresa, invalida el enlace pendiente del mismo propósito y crea el nuevo con un token de 32 bytes aleatorios (`crypto.randomBytes`, base64url), del que guarda solo el hash. Devuelve el token al llamador para armar el enlace. Las invitaciones van al correo actual de la cuenta, aunque esté sin verificar (se verifica al aceptar, D122 y D145); el restablecimiento solo al correo verificado (D101); el cambio de correo, al correo nuevo, que no puede ser el actual ni estar en uso en la empresa, y el correo vigente no cambia (D117, D130). Si no se puede emitir, lanza `EnlaceNoEmitido` con un motivo interno; la entrega 7 debe responder de forma genérica;
+  - `EnlacesCuentaService.consumir`: busca por hash dentro de la empresa pedida y con bloqueo. Responde siempre `null`, sin distinguir la causa, si el token tiene mal formato, no existe, es de otra empresa o de otro propósito, ya se usó, fue reemplazado o venció. Al vencer, o si el correo de la cuenta cambió desde la emisión, lo marca invalidado. Si es válido lo marca usado y aplica su efecto: las invitaciones verifican el correo (D122); el cambio de correo reemplaza el correo y lo deja verificado (salvo que otra cuenta lo haya tomado, y entonces se invalida); el restablecimiento solo exige que el correo siga verificado. Elegir la contraseña, el MFA y las aceptaciones de D138 son de la entrega 7;
+  - las dos operaciones aceptan la transacción del llamador, para que la entrega 7 las combine con sus pasos;
+  - `EnvioEnlacesService.enviar`: compone el mensaje del propósito, con su vigencia, y pone el token en el fragmento del enlace (`#`) para que no llegue al servidor ni a sus registros. Si el envío falla responde 503 con un mensaje genérico, sin el enlace, el token ni el destinatario. Los mensajes no incluyen promociones: el correo no se conecta a promociones, que siguen separadas y opcionales (D138, D141);
+  - `LimitesEnlacesService`: límites por operación y propósito sobre el almacén compartido de PostgreSQL de los límites de plataforma (las claves se guardan como hash). Emisión: por IP, empresa y cuenta (empresa y correo normalizado), en ventanas de una hora; se cuenta antes de buscar la cuenta, así que responde igual exista o no. Fallos de consumo: por IP y empresa, en ventanas de 15 minutos. Umbrales por omisión configurables con `ENLACES_EMISIONES_POR_IP` (20), `ENLACES_EMISIONES_POR_EMPRESA` (50), `ENLACES_EMISIONES_POR_CUENTA` (5), `ENLACES_FALLOS_CONSUMO_POR_IP` (30) y `ENLACES_FALLOS_CONSUMO_POR_EMPRESA` (100); son provisionales hasta calibrarlos con métricas reales (D142). Al superarlos responde 429 con el mensaje genérico de intentos.
+
+**Sigue diferido a la entrega 7:** las rutas y pantallas de invitación del primer Administrador y de empleados, aceptación con contraseña, MFA y aceptaciones (D138), restablecimiento iniciado por el administrador, cambio de correo con reautenticación y aviso al correo anterior (D117), y el retiro de los flujos heredados. La invitación del primer Administrador de la fase 15e (`invitaciones_dueno`, por teléfono y con canal simulado) no cambió. Los flujos heredados de crear usuarios con contraseña inicial, restablecer contraseñas escribiéndolas y cambiar el correo de otra persona **siguen en transición y no son conformes con D100, D101 y D123**; no se cambiaron ni se retiraron.
+
+**Reversión.** No hay script de reversión. Revertir borraría los enlaces pendientes y la marca de verificación de los correos; necesita una decisión antes de escribirse (D147).
+
+**Pruebas.**
+
+- Unitarias:
+  - `comun/correo/correo-transaccional.spec.ts`: buzón solo en `development` o `test`, copias, capacidad, destinatarios inválidos, canal sin configurar y canal desconocido;
+  - `seguridad/enlaces/mensajes-enlaces.spec.ts`: vigencias aprobadas, token en el fragmento y mensaje por propósito sin promociones;
+  - `enlaces-cuenta.service.spec.ts`: emisión con invalidación previa y solo el hash, reglas por propósito, consumo genérico, vencimiento, correo cambiado y efectos de cada propósito;
+  - `envio-enlaces.service.spec.ts`: envío al buzón y 503 genérico sin el token;
+  - `limites-enlaces.service.spec.ts`: umbrales, 503 sin almacén, conteo por correo normalizado, empresa y propósito, y fallos de consumo por IP.
+- E2E nueva `test/enlaces-cuenta.e2e-spec.ts`, en la base:
+  - correo: unicidad normalizada en la empresa y repetición entre empresas, cuentas nuevas sin verificar, verificación que se pierde al cambiar el correo;
+  - emisión: hash y vigencia exacta de cada propósito, sin el token en la tabla; restablecimiento rechazado sin correo verificado; cuenta de otra empresa; correo nuevo en uso;
+  - consumo: un solo uso, reemplazo, vencimiento, ligado a empresa y propósito, verificación al aceptar la invitación del primer Administrador, invalidación si cambió el correo, cambio de correo que no toca el vigente hasta verificar, correo tomado por otra cuenta;
+  - envío por el buzón local, protecciones del trigger y de los `CHECK`, RLS y la migración repetida sobre datos (correos existentes sin verificar; se detiene si hay correos que chocan al normalizar).
+- Actualizadas: `privilegios-base`, `aislamiento-semilla` y `aislamiento-usuarios-negocio` (tabla y llave nuevas), y `borrar-empresa-de-prueba.ts` (borra los enlaces antes que los usuarios). Dos pruebas unitarias de `seguridad` agregaron el campo nuevo a sus usuarios de ejemplo.
+
+**Verificación.**
+
+Todas en un PostgreSQL desechable (contenedor con datos en `tmpfs`, puerto local aleatorio, sin volúmenes y sin bases `almacenity*` previas), destruido al terminar; nunca contra la base de desarrollo ni una base real:
+
+- suites afectadas, juntas (`enlaces-cuenta`, `privilegios-base`, `aislamiento-semilla`, `aislamiento-usuarios-negocio`, `aislamiento-restricciones` y `migracion-empresa-unicos-llaves`): 6 suites y 261 pruebas aprobadas;
+- **suite e2e completa: 124 suites y 2745 de 2745 pruebas aprobadas**, en la primera corrida;
+- api: 114 suites y 1759 pruebas unitarias;
+- tipos de la api con las pruebas (`tsc --noEmit` sobre `src`, `test` y `prisma`) y de la web (`tsc -b`), lint y formato sin errores. No se ejecutaron las pruebas de la web, que no cambió;
+- `prisma validate` y `prisma generate`; `prisma migrate diff` entre la base desechable migrada y `schema.prisma` no muestra diferencias de esta entrega (solo una anterior, el nombre de la llave `invitaciones_dueno_usuario_id_fkey`; Prisma no compara los índices sobre expresiones ni los parciales).
+
+No se comprobó:
+
+- la aplicación de la migración en ninguna base real ni en la de desarrollo, ni si alguna empresa tiene correos que chocan al normalizarlos (la migración se detendría);
+- ningún envío real de correo: no hay proveedor;
+- pantallas: no hubo cambios en la web.

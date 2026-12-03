@@ -358,6 +358,8 @@ const CASOS: CasoUsuario[] = [
   },
 ];
 
+const CREACION_ENLACE = new Date('2027-01-01T00:00:00.000Z');
+
 const CASOS_POSTERIORES: CasoUsuario[] = [
   {
     tabla: 'clientes_estado_historial',
@@ -369,6 +371,22 @@ const CASOS_POSTERIORES: CasoUsuario[] = [
         cliente_id: cadena.cliente.id,
         accion: 'desactivado',
         realizado_por: valor,
+      };
+    },
+  },
+  {
+    tabla: 'enlaces_cuenta',
+    columna: 'usuario_id',
+    opcional: false,
+    fila: function (cadena, _usuario, valor, numero) {
+      return {
+        empresa_id: cadena.empresaId,
+        usuario_id: valor,
+        proposito: 'invitacion_empleado',
+        correo: 'enlace@prueba.co',
+        token_hash: String(numero).padStart(64, 'a'),
+        creado_en: CREACION_ENLACE,
+        vence_en: new Date(CREACION_ENLACE.getTime() + 72 * 60 * 60_000),
       };
     },
   },
@@ -421,7 +439,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
     await app.close();
   });
 
-  it('las 23 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
+  it('las 24 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
     await enTransaccionSqlRevertida(async function (cliente) {
       const { rows: llaves } = await cliente.query<{ nombre: string; definicion: string }>(
         `SELECT c."conname"::text AS "nombre", pg_get_constraintdef(c."oid") AS "definicion"

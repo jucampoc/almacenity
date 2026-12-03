@@ -1,0 +1,36 @@
+import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
+import {
+  CORREO_TRANSACCIONAL,
+  type CorreoTransaccional,
+} from '../../comun/correo/correo-transaccional';
+import {
+  componerMensajeEnlace,
+  enlaceConToken,
+  MENSAJE_ENVIO_NO_DISPONIBLE,
+} from './mensajes-enlaces';
+
+export interface EnvioEnlace {
+  proposito: PropositoEnlaceCuenta;
+  destinatario: string;
+  base: string;
+  token: string;
+}
+
+@Injectable()
+export class EnvioEnlacesService {
+  constructor(@Inject(CORREO_TRANSACCIONAL) private readonly correo: CorreoTransaccional) {}
+
+  async enviar(envio: EnvioEnlace): Promise<void> {
+    const mensaje = componerMensajeEnlace(
+      envio.proposito,
+      envio.destinatario,
+      enlaceConToken(envio.base, envio.token),
+    );
+    try {
+      await this.correo.enviar(mensaje);
+    } catch {
+      throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
+    }
+  }
+}

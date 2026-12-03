@@ -23,6 +23,7 @@ const TABLAS_CON_EMPRESA = [
   'suscripciones_push',
   'clientes',
   'clientes_estado_historial',
+  'enlaces_cuenta',
   'categorias',
   'cuartos',
   'ubicaciones',

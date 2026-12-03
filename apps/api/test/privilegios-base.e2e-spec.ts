@@ -15,6 +15,7 @@ const TABLAS_APP = [
   'suscripciones_push',
   'clientes',
   'clientes_estado_historial',
+  'enlaces_cuenta',
   'categorias',
   'cuartos',
   'ubicaciones',
