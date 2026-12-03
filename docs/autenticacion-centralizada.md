@@ -1058,7 +1058,7 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 
 ### 8.1 Estado de la entrega 1 (autorización y roles)
 
-**Estado: implementada en parte y sin verificar por completo.** Las pruebas propias de la entrega pasaron en una base desechable con datos ficticios, pero la última suite e2e completa falló en una prueba de concurrencia de límites de plataforma ajena a la entrega (sección «Verificación»). No se hizo revisión visual de las pantallas, y las migraciones de esta entrega **no se han aplicado** en la base de desarrollo, en producción ni en ninguna base real. La entrega no está completa: tiene partes diferidas a la entrega 7 y puntos pendientes (ver abajo).
+**Estado: implementada en parte.** Las pruebas automáticas de la sección «Verificación», incluida la suite e2e completa, pasaron en una base desechable con datos ficticios, después de corregir una carrera de los límites de plataforma ajena a la entrega. No se hizo revisión visual de las pantallas, y las migraciones de esta entrega **no se han aplicado** en la base de desarrollo, en producción ni en ninguna base real. La entrega no está completa: tiene partes diferidas a la entrega 7 y puntos pendientes (ver abajo).
 
 **Migraciones creadas, sin aplicar en ninguna base real.** Antes de usar esta entrega hay que aplicarlas con `npm run db:deploy` en cada base, en este orden y solo después de revisar la historia de migraciones de cada entorno (D162, ver abajo).
 
@@ -1201,13 +1201,20 @@ Ejecutadas con datos ficticios, sin tocar la base de desarrollo ni ninguna base 
 
 Resultados de la corrida anterior (D154 a D156): api 109 suites y 1658 pruebas unitarias; web 124 archivos y 1941 pruebas; e2e 122 suites y 2649 pruebas, con 2648 aprobadas; la restante se corrigió y se volvió a ejecutar sola con sus dos suites hermanas (3 suites y 20 pruebas aprobadas).
 
-Resultados de la corrida de D157 a D162: api 109 suites y 1663 pruebas unitarias; web 124 archivos y 1943 pruebas; tipos, lint y formato sin errores. **La suite e2e completa no quedó en verde, así que esta entrega no se considera verificada:**
+Resultados de la corrida de D157 a D162, antes de corregir la carrera de límites: api 109 suites y 1663 pruebas unitarias; web 124 archivos y 1943 pruebas; tipos, lint y formato sin errores; la suite e2e completa no quedó en verde:
 
 - primera corrida: 122 suites y 2659 pruebas, 3 fallidas. Dos eran de `migracion-empresa-unicos-llaves` (la llave nueva `clientes_estado_historial_cliente_id_fkey` impedía borrar `clientes_empresa_id_id_key` al reconstruir el estado anterior) y se corrigieron en la prueba. La tercera es la de abajo;
 - segunda corrida: 122 suites y 2659 pruebas, 2657 aprobadas. Fallaron dos pruebas de `limites-plataforma-postgresql`: «los registros concurrentes no pierden incrementos…» (`limites_plataforma_tiempos_check`) y, después de esa, «la purga borra solo los contadores vencidos…» (encontró una fila de más);
 - esa suite junto con `migracion-empresa-unicos-llaves`, `perfiles-clientes` y `aislamiento-perfiles`, ejecutadas solas tres veces: 48 de 48 en la primera y la tercera; en la segunda volvió a fallar solo la prueba de concurrencia.
 
-La falla de concurrencia es intermitente y no depende de los cambios de D157 a D162: `registrar_fallos_limites_plataforma` (migración `20270106120000_limites_plataforma`) toma `now()`, la hora de inicio de la transacción. Si una transacción que empezó antes espera el bloqueo de la fila y la actualiza después de que otra, iniciada más tarde, la creó, deja `ultimo` antes de `inicio` y viola el `CHECK`. No se corrigió: requiere una migración nueva y una decisión.
+La falla de concurrencia era intermitente y no dependía de los cambios de D157 a D162: `registrar_fallos_limites_plataforma` (migración `20270106120000_limites_plataforma`) tomaba `now()`, la hora de inicio de la transacción. Si una transacción que empezó antes esperaba el bloqueo de la fila y la actualizaba después de que otra, iniciada más tarde, la creó o reinició su ventana, dejaba `ultimo` antes de `inicio` y violaba el `CHECK`.
+
+**Corrección de la carrera de límites (arreglo técnico, sin cambiar límites ni reglas).** La migración nueva `20270110120000_limites_plataforma_concurrencia`, **sin aplicar en ninguna base persistente**, reemplaza la función con `CREATE OR REPLACE` (conserva dueño, permisos, `SECURITY DEFINER`, `search_path`, firma, validaciones y resultado): para cada clave, en orden, bloquea la fila y solo entonces toma la hora (`clock_timestamp()`, nunca anterior al `ultimo` guardado); si la fila no existe la inserta con `ON CONFLICT DO NOTHING` y, si otra transacción la creó mientras tanto, la bloquea y la actualiza. `20270106120000` no se modificó. Prueba de regresión determinista en `limites-plataforma-postgresql.e2e-spec.ts`, con dos transacciones coordinadas en las que la que espera empezó 50 ms antes y se comprueba que de verdad espera un bloqueo:
+
+- la versión anterior, cargada en `pg_temp` desde el archivo de la migración original, falla con `23514` sobre una clave nueva y sobre una ventana vencida;
+- con la versión nueva: clave que no existía, ventana vencida reiniciada por la otra transacción y ventana vigente; en los tres casos no se pierden incrementos, `inicio <= ultimo`, `vence_en = inicio + ventana`, `ultimo` no retrocede y, después, la purga borra solo la ventana vencida.
+
+Resultados después de la corrección: la suite `limites-plataforma-postgresql` sola, 6 corridas con 24 de 24 pruebas aprobadas en cada una; **suite e2e completa: 122 suites y 2664 de 2664 pruebas aprobadas**; api 109 suites y 1663 pruebas unitarias; web 124 archivos y 1943 pruebas; tipos, lint y formato sin errores.
 
 Pruebas nuevas:
 
@@ -1221,5 +1228,4 @@ No se comprobó:
 
 - la revisión visual de `/clientes`, `/empleados` ni de los textos en celular, tableta y escritorio;
 - la aplicación de las migraciones en una base que tuviera aplicada la versión editada de `20270107120000`;
-- una corrida e2e completa en verde con los cambios de D157 a D162;
 - ninguna base real.

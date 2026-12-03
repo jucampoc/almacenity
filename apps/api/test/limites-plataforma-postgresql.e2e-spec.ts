@@ -1,5 +1,7 @@
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
@@ -28,6 +30,10 @@ const FALLOS_POR_IP = 5;
 const HOST_EMPRESA = hostDeEmpresa('principal');
 const PRIVILEGIO_INSUFICIENTE = '42501';
 const PARAMETRO_INVALIDO = '22023';
+const VENTANA_COORDINADA_MS = 60000;
+const FUNCION_VIGENTE = 'public.registrar_fallos_limites_plataforma';
+const FUNCION_ANTERIOR = 'pg_temp.registrar_fallos_anterior';
+const ESPERA_ENTRE_TRANSACCIONES = 'SELECT pg_sleep(0.05)';
 const FUNCIONES = [
   'borrar_limite_plataforma(text)',
   'consultar_limites_plataforma(text[])',
@@ -73,6 +79,122 @@ async function fallosDe(clave: string): Promise<number | null> {
     [hashDeClave(clave)],
   );
   return rows[0]?.fallos ?? null;
+}
+
+interface FilaCoordinada {
+  fallos: number;
+  inicio: Date;
+  ultimo: Date;
+  vence_en: Date;
+  ordenada: boolean;
+  ventana_exacta: boolean;
+}
+
+interface ResultadoCarrera {
+  codigo: string | undefined;
+  ultimoDeLaPrimera: Date;
+}
+
+function sqlFuncionAnterior(): string {
+  const sql = readFileSync(
+    join(
+      __dirname,
+      '..',
+      'prisma',
+      'migrations',
+      '20270106120000_limites_plataforma',
+      'migration.sql',
+    ),
+    'utf8',
+  );
+  const encabezado = 'CREATE FUNCTION "registrar_fallos_limites_plataforma"';
+  const inicio = sql.indexOf(encabezado);
+  const fin = sql.indexOf('$$;', inicio) + 3;
+  return sql
+    .slice(inicio, fin)
+    .replace(encabezado, 'CREATE FUNCTION pg_temp."registrar_fallos_anterior"');
+}
+
+async function abrirSesion(funcion: string): Promise<pg.Client> {
+  const cliente = new pg.Client({ connectionString: urlDe('DATABASE_URL_MIGRACIONES') });
+  await cliente.connect();
+  if (funcion === FUNCION_ANTERIOR) {
+    await cliente.query(sqlFuncionAnterior());
+  }
+  return cliente;
+}
+
+async function pidDe(cliente: pg.Client): Promise<number> {
+  const { rows } = await cliente.query<{ pid: number }>('SELECT pg_backend_pid() AS "pid"');
+  return rows[0].pid;
+}
+
+async function esperarBloqueo(pid: number): Promise<void> {
+  for (let intento = 0; intento < 500; intento += 1) {
+    const { rows } = await poolPropietario().query<{ espera: string | null }>(
+      'SELECT wait_event_type AS "espera" FROM pg_stat_activity WHERE pid = $1',
+      [pid],
+    );
+    if (rows[0]?.espera === 'Lock') {
+      return;
+    }
+    await new Promise(function (resolver) {
+      setTimeout(resolver, 10);
+    });
+  }
+  throw new Error('La transacción que debía esperar el bloqueo nunca llegó a esperarlo');
+}
+
+async function filaCoordinada(clave: string): Promise<FilaCoordinada> {
+  const { rows } = await poolPropietario().query<FilaCoordinada>(
+    `SELECT fallos, inicio, ultimo, vence_en, inicio <= ultimo AS "ordenada",
+            vence_en - inicio = make_interval(secs => $2::integer / 1000.0) AS "ventana_exacta"
+     FROM limites_plataforma WHERE clave_hash = $1`,
+    [hashDeClave(clave), VENTANA_COORDINADA_MS],
+  );
+  return rows[0];
+}
+
+async function carreraCoordinada(funcion: string, clave: string): Promise<ResultadoCarrera> {
+  const primera = await abrirSesion(funcion);
+  const segunda = await abrirSesion(funcion);
+  const llamada = `SELECT ${funcion}($1::text[], $2::integer)`;
+  const parametros = [[hashDeClave(clave)], VENTANA_COORDINADA_MS];
+  try {
+    const pidSegunda = await pidDe(segunda);
+    await segunda.query('BEGIN');
+    await segunda.query('SELECT now()');
+    await primera.query(ESPERA_ENTRE_TRANSACCIONES);
+    await primera.query('BEGIN');
+    await primera.query(llamada, parametros);
+    const { rows } = await primera.query<{ ultimo: Date }>(
+      'SELECT ultimo FROM limites_plataforma WHERE clave_hash = $1',
+      [hashDeClave(clave)],
+    );
+    const espera = segunda.query(llamada, parametros).then(
+      function () {
+        return undefined;
+      },
+      function (error: DatabaseError) {
+        return error;
+      },
+    );
+    await esperarBloqueo(pidSegunda);
+    await primera.query('COMMIT');
+    const error = await espera;
+    await segunda.query(error ? 'ROLLBACK' : 'COMMIT');
+    return { codigo: error?.code, ultimoDeLaPrimera: rows[0].ultimo };
+  } finally {
+    await Promise.all([primera.end(), segunda.end()]);
+  }
+}
+
+async function sembrarVentana(clave: string, inicioHace: string, venceHace: string, fallos = 3) {
+  await poolPropietario().query(
+    `INSERT INTO limites_plataforma (clave_hash, fallos, inicio, ultimo, vence_en)
+     VALUES ($1, $2, now() - $3::interval, now() - $3::interval, now() - $4::interval)`,
+    [hashDeClave(clave), fallos, inicioHace, venceHace],
+  );
 }
 
 async function codigoDe(cliente: pg.Client, sentencia: string): Promise<string | undefined> {
@@ -406,6 +528,80 @@ describe('Almacén compartido de límites de plataforma en PostgreSQL (e2e)', fu
         return registro?.fallos ?? null;
       }),
     ).toEqual([total, total, total, null]);
+  });
+
+  describe('carreras coordinadas (regresión de limites_plataforma_tiempos_check)', function () {
+    it('la versión anterior reproduce la falla cuando la llamada que esperó empezó antes', async function () {
+      expect((await carreraCoordinada(FUNCION_ANTERIOR, 'carrera:anterior:nueva')).codigo).toBe(
+        '23514',
+      );
+
+      await sembrarVentana('carrera:anterior:vencida', '2 hours', '1 hour');
+      expect((await carreraCoordinada(FUNCION_ANTERIOR, 'carrera:anterior:vencida')).codigo).toBe(
+        '23514',
+      );
+    });
+
+    it('dos llamadas sobre una clave que no existe: la que espera la creación suma su fallo después', async function () {
+      const { codigo, ultimoDeLaPrimera } = await carreraCoordinada(
+        FUNCION_VIGENTE,
+        'carrera:nueva',
+      );
+
+      expect(codigo).toBeUndefined();
+      const fila = await filaCoordinada('carrera:nueva');
+      expect(fila).toMatchObject({ fallos: 2, ordenada: true, ventana_exacta: true });
+      expect(fila.inicio.getTime()).toBe(ultimoDeLaPrimera.getTime());
+      expect(fila.ultimo.getTime()).toBeGreaterThanOrEqual(ultimoDeLaPrimera.getTime());
+    });
+
+    it('la que espera a que otra reinicie una ventana vencida cuenta en la ventana nueva', async function () {
+      await sembrarVentana('carrera:vencida', '2 hours', '1 hour');
+
+      const { codigo, ultimoDeLaPrimera } = await carreraCoordinada(
+        FUNCION_VIGENTE,
+        'carrera:vencida',
+      );
+
+      expect(codigo).toBeUndefined();
+      const fila = await filaCoordinada('carrera:vencida');
+      expect(fila).toMatchObject({ fallos: 2, ordenada: true, ventana_exacta: true });
+      expect(fila.inicio.getTime()).toBe(ultimoDeLaPrimera.getTime());
+      expect(fila.ultimo.getTime()).toBeGreaterThanOrEqual(ultimoDeLaPrimera.getTime());
+    });
+
+    it('la que espera a que otra actualice una ventana vigente no pierde el incremento ni retrocede ultimo', async function () {
+      await sembrarVentana('carrera:vigente', '10 seconds', '-50 seconds');
+      const antes = await filaCoordinada('carrera:vigente');
+
+      const { codigo, ultimoDeLaPrimera } = await carreraCoordinada(
+        FUNCION_VIGENTE,
+        'carrera:vigente',
+      );
+
+      expect(codigo).toBeUndefined();
+      const fila = await filaCoordinada('carrera:vigente');
+      expect(fila).toMatchObject({ fallos: 5, ordenada: true, ventana_exacta: true });
+      expect(fila.inicio).toEqual(antes.inicio);
+      expect(fila.vence_en).toEqual(antes.vence_en);
+      expect(fila.ultimo.getTime()).toBeGreaterThanOrEqual(ultimoDeLaPrimera.getTime());
+    });
+
+    it('después de la carrera la purga borra solo la ventana vencida', async function () {
+      await carreraCoordinada(FUNCION_VIGENTE, 'carrera:purga');
+      await sembrarVentana('carrera:purga:vencida', '2 hours', '1 hour', 1);
+
+      const { rows } = await plataforma.query<{ borradas: number }>(
+        'SELECT public.purgar_limites_plataforma(10) AS "borradas"',
+      );
+
+      expect(rows[0].borradas).toBe(1);
+      expect(await filas()).toEqual([{ clave_hash: hashDeClave('carrera:purga'), fallos: 2 }]);
+      expect(await filaCoordinada('carrera:purga')).toMatchObject({
+        ordenada: true,
+        ventana_exacta: true,
+      });
+    });
   });
 
   it('una clave repetida en la misma llamada cuenta una sola vez', async function () {
