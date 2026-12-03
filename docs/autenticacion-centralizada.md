@@ -335,6 +335,12 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 - Un teléfono que ya incluye un prefijo internacional («+» y código de país) se convierte a E.164 sin inferir el país. Solo se quitan espacios, guiones, puntos y paréntesis.
 - Un teléfono nacional (10 dígitos sin prefijo) tiene +57 como candidato, pero no se convierte automáticamente. Su país debe confirmarse antes de migrar, porque un número de 10 dígitos también puede ser de otro país.
+- **Criterio de 10 dígitos (aceptado por el usuario).** La auditoría usa una heurística para marcar un teléfono como candidato a número nacional colombiano: exactamente 10 dígitos sin «+», después de quitar espacios, guiones, puntos y paréntesis. Ese criterio solo clasifica:
+  - no confirma el país;
+  - no convierte el teléfono a E.164;
+  - no autoriza asignarle +57.
+
+  Cada caso requiere confirmación antes de migrar.
 - Cualquier otro valor tiene formato no reconocido y se revisa a mano. Por ejemplo, un número con un código de país sin «+», o uno de otra longitud.
 - Solo cuentan como conflicto confirmado los teléfonos con prefijo internacional que coinciden en E.164, y los correos que coinciden después de normalizarlos. Una coincidencia que dependa del candidato +57 o de un formato no reconocido es un posible conflicto: requiere revisión manual y no se resuelve ni se descarta automáticamente.
 - 28b no empieza mientras quede algún teléfono sin país confirmado, algún formato no reconocido o algún conflicto sin resolver (D66).
@@ -450,6 +456,10 @@ Preparada; no se ha ejecutado contra ninguna base. `npm run identidades:auditar`
   - Exige un rol que salte RLS en la copia, para no ver solo una parte de las cuentas.
   - No imprime la conexión ni las credenciales.
 - **Clasificación de teléfonos** (sección 4.5): `internacional`, `nacional_candidato_57` o `formato_no_reconocido`.
+  - `nacional_candidato_57` aplica el criterio heurístico de 10 dígitos aceptado por el usuario.
+  - El candidato `+57…` solo se informa: la herramienta no lo guarda ni lo trata como E.164.
+  - Esas cuentas aparecen en `revisionManual.confirmarPais`.
+  - Sus coincidencias aparecen como posibles conflictos, nunca como confirmados.
 - **Informe.** Un JSON con `baseDeDatos`, `estado` («sin hallazgos» o «requiere revisión»), `revisado`, `resumen` y estas secciones:
   - `telefonos.conflictosConfirmados`: teléfonos con prefijo internacional que coinciden en E.164.
   - `telefonos.posiblesConflictos`: coincidencias que dependen de confirmar +57 en un teléfono nacional.
