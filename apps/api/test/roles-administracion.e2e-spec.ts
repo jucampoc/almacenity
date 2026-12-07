@@ -5,10 +5,13 @@ import { hash } from 'bcryptjs';
 import request from 'supertest';
 import type { RespuestaInicioSesion, RolEmpresa, UsuarioResumen } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
+import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { asignacionDeRol, clientePropietario } from './propietario';
+import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
+import { datosActivacion, enlaceRecibido, peticionCentral } from './cuentas-e2e';
 import { hostDeToken } from './dominio-e2e';
 
 const PREFIJO_TELEFONO = '3990056';
@@ -30,6 +33,7 @@ describe('Administración de roles por empresa (e2e)', function () {
   let idDesarrollador: number;
   let roles: RolEmpresa[];
   let secuencia = 0;
+  let buzon: BuzonLocalCorreo;
 
   function como(token: string, metodo: Metodo, ruta: string) {
     return request(app.getHttpServer())
@@ -66,19 +70,32 @@ describe('Administración de roles por empresa (e2e)', function () {
   async function crearUsuarioConRol(rolId: number, activo = true) {
     secuencia++;
     const telefono = `${PREFIJO_TELEFONO}${String(secuencia).padStart(3, '0')}`;
-    const respuesta = await como(tokenDueno, 'post', '/seguridad/usuarios')
+    const correo = `usuario-${secuencia}@roles-e2e.prueba`;
+    const respuesta = await como(tokenDueno, 'post', '/seguridad/usuarios/invitaciones')
       .send({
         nombre: `Usuario roles e2e ${secuencia}`,
+        correo,
         telefono,
-        contrasena: CONTRASENA_PRUEBA,
         rolId,
       })
       .expect(201);
-    const usuario = respuesta.body as UsuarioResumen;
+    const usuario = (respuesta.body as { usuario: UsuarioResumen }).usuario;
+    await peticionCentral(app, 'post', '/api/seguridad/activacion')
+      .send(datosActivacion(enlaceRecibido(buzon, correo), CONTRASENA_PRUEBA))
+      .expect(200);
     if (!activo) {
       await prisma.usuario.update({ where: { id: usuario.id }, data: { activo: false } });
     }
     return { ...usuario, telefono };
+  }
+
+  async function borrarDatosDeCuentas(): Promise<void> {
+    for (const tabla of ['enlaces_cuenta', 'aceptaciones_cuenta', 'sesiones_cuenta']) {
+      await poolPropietario().query(
+        `DELETE FROM ${tabla} WHERE usuario_id IN (SELECT id FROM usuarios WHERE telefono LIKE $1)`,
+        [`${PREFIJO_TELEFONO}%`],
+      );
+    }
   }
 
   async function refrescar(): Promise<void> {
@@ -86,13 +103,18 @@ describe('Administración de roles por empresa (e2e)', function () {
   }
 
   beforeAll(async function () {
+    buzon = new BuzonLocalCorreo('test');
     const modulo: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(CORREO_TRANSACCIONAL)
+      .useValue(buzon)
+      .compile();
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
     prisma = clientePropietario();
+    await borrarDatosDeCuentas();
     await prisma.usuario.deleteMany({ where: { telefono: { startsWith: PREFIJO_TELEFONO } } });
     const desarrollador = await prisma.usuario.create({
       data: {
@@ -115,6 +137,7 @@ describe('Administración de roles por empresa (e2e)', function () {
 
   afterAll(async function () {
     const deLaPrueba = { telefono: { startsWith: PREFIJO_TELEFONO } };
+    await borrarDatosDeCuentas();
     await prisma.usuario.deleteMany({ where: { ...deLaPrueba, NOT: { id: idDesarrollador } } });
     await prisma.rolEmpresa.deleteMany({
       where: { empresaId: EMPRESA_INICIAL_ID, nombre: { startsWith: PREFIJO_ROL } },
@@ -384,11 +407,11 @@ describe('Administración de roles por empresa (e2e)', function () {
     it('el desarrollador no crea usuarios ni les asigna rol', async function () {
       const rol = await crearRol('solo del dueño', ['productos.ver']);
       const dueno = rolPorNombre('Dueño');
-      const creado = await como(tokenDesarrollador, 'post', '/seguridad/usuarios')
+      const creado = await como(tokenDesarrollador, 'post', '/seguridad/usuarios/invitaciones')
         .send({
           nombre: 'Creado por desarrollador',
+          correo: 'creado-800@roles-e2e.prueba',
           telefono: `${PREFIJO_TELEFONO}800`,
-          contrasena: CONTRASENA_PRUEBA,
           rolId: rol.id,
         })
         .expect(403);
@@ -443,10 +466,10 @@ describe('Administración de roles por empresa (e2e)', function () {
           return como(tokenEncargada, 'delete', `/seguridad/roles/${rol.id}`);
         },
         function () {
-          return como(tokenEncargada, 'post', '/seguridad/usuarios').send({
+          return como(tokenEncargada, 'post', '/seguridad/usuarios/invitaciones').send({
             nombre: 'Creado por encargada',
+            correo: 'creado-802@roles-e2e.prueba',
             telefono: `${PREFIJO_TELEFONO}802`,
-            contrasena: CONTRASENA_PRUEBA,
             rolId: rol.id,
           });
         },
@@ -504,11 +527,11 @@ describe('Administración de roles por empresa (e2e)', function () {
           .send({ nombre: 'Cambiado', versionEsperada: rolAjeno.actualizadoEn.toISOString() })
           .expect(404);
         await como(tokenDueno, 'delete', `/seguridad/roles/${rolAjeno.id}`).expect(404);
-        const conRolAjeno = await como(tokenDueno, 'post', '/seguridad/usuarios')
+        const conRolAjeno = await como(tokenDueno, 'post', '/seguridad/usuarios/invitaciones')
           .send({
             nombre: 'Con rol ajeno',
+            correo: 'creado-803@roles-e2e.prueba',
             telefono: `${PREFIJO_TELEFONO}803`,
-            contrasena: CONTRASENA_PRUEBA,
             rolId: rolAjeno.id,
           })
           .expect(400);
@@ -538,11 +561,11 @@ describe('Administración de roles por empresa (e2e)', function () {
     });
 
     it('nadie crea ni asigna el rol desarrollador desde la empresa', async function () {
-      const creado = await como(tokenDueno, 'post', '/seguridad/usuarios')
+      const creado = await como(tokenDueno, 'post', '/seguridad/usuarios/invitaciones')
         .send({
           nombre: 'Desarrollador desde la empresa',
+          correo: 'creado-801@roles-e2e.prueba',
           telefono: `${PREFIJO_TELEFONO}801`,
-          contrasena: CONTRASENA_PRUEBA,
           rol: 'desarrollador',
         })
         .expect(400);

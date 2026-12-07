@@ -1,6 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { AccesoCompletado, PerfilUsuario, RespuestaInicioSesion } from '@almacenity/tipos';
+import type {
+  AccesoCompletado,
+  PerfilUsuario,
+  RespuestaInicioSesion,
+  ResultadoEntradaCentral,
+} from '@almacenity/tipos';
 import { alEmpresaSuspendida, alSesionExpirada } from '../api/cliente';
 import { iniciarSesion as solicitarInicioSesion, obtenerPerfil } from '../api/seguridad';
 import { cerrarSesionActual, entrarCentral } from '../api/sesiones';
@@ -108,13 +113,8 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     asignarIngresoMfa(null);
   }, []);
 
-  const iniciarSesionCentral = useCallback(
-    async function (
-      codigoEmpresa: string,
-      correo: string,
-      contrasena: string,
-    ): Promise<ResultadoAcceso> {
-      const respuesta = await entrarCentral({ codigoEmpresa, correo, contrasena });
+  const aplicarResultadoCentral = useCallback(
+    async function (respuesta: ResultadoEntradaCentral): Promise<ResultadoAcceso> {
       if ('mfa' in respuesta) {
         asignarIngresoMfa({ ingreso: respuesta.mfa, metodo: 'central' });
         return 'mfa';
@@ -126,6 +126,17 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
       return 'completo';
     },
     [cargarPerfilNuevo],
+  );
+
+  const iniciarSesionCentral = useCallback(
+    async function (
+      codigoEmpresa: string,
+      correo: string,
+      contrasena: string,
+    ): Promise<ResultadoAcceso> {
+      return aplicarResultadoCentral(await entrarCentral({ codigoEmpresa, correo, contrasena }));
+    },
+    [aplicarResultadoCentral],
   );
 
   const iniciarSesion = useCallback(
@@ -220,6 +231,7 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
         cargando,
         iniciarSesion,
         iniciarSesionCentral,
+        aplicarResultadoCentral,
         ingresoMfa,
         completarAcceso,
         descartarIngresoMfa,
@@ -235,6 +247,7 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
       cargando,
       iniciarSesion,
       iniciarSesionCentral,
+      aplicarResultadoCentral,
       ingresoMfa,
       completarAcceso,
       descartarIngresoMfa,

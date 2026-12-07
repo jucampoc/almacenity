@@ -1,0 +1,33 @@
+export const MENSAJE_TEXTOS_NO_CONFIGURADOS =
+  'La activación de cuentas no está disponible: faltan las versiones aprobadas de los términos y del aviso de tratamiento de datos.';
+export const MENSAJE_TEXTOS_CAMBIARON =
+  'Los textos que aceptaste cambiaron. Revísalos de nuevo y vuelve a aceptarlos.';
+export const MENSAJE_ACTIVACION_NO_COMPLETADA =
+  'No se pudo completar la activación. Vuelve a abrir el enlace de la invitación.';
+export const MENSAJE_RESTABLECIMIENTO_SOLICITADO =
+  'Si los datos corresponden a una cuenta con un correo verificado, enviamos un enlace para elegir una contraseña nueva. El enlace vence en una hora.';
+export const MENSAJE_RESTABLECIMIENTO_INICIADO =
+  'Si la cuenta tiene un correo verificado, le enviamos un enlace para elegir una contraseña nueva. El enlace vence en una hora.';
+export const MENSAJE_CAMBIO_CORREO_SOLICITADO =
+  'Si el correo nuevo puede usarse, te enviamos un enlace para confirmarlo. Tu correo actual sigue siendo el de acceso hasta que lo confirmes. El enlace vence en una hora.';
+export const MENSAJE_CORREO_CAMBIADO =
+  'Tu correo de acceso cambió. Inicia sesión con el correo nuevo.';
+export const MENSAJE_REAUTENTICACION_CORREO =
+  'No se pudo confirmar tu identidad. Revisa tu contraseña y, si tu cuenta usa verificación en dos pasos, tu código o llave de acceso.';
+export const MENSAJE_CUENTA_PENDIENTE =
+  'La cuenta todavía no se activó. Reenvía la invitación en lugar de restablecer la contraseña.';
+export const MENSAJE_CUENTA_ACTIVADA = 'La cuenta ya se activó; la invitación ya no aplica.';
+export const MENSAJE_CUENTA_INACTIVA =
+  'La cuenta está desactivada. Reactívala antes de restablecer su contraseña.';
+export const MENSAJE_CUENTA_FUERA_DE_ALCANCE = 'La cuenta no existe o no puedes gestionarla.';
+export const MENSAJE_EMPRESA_SIN_CODIGO =
+  'La empresa todavía no tiene código de empresa: no se pueden enviar enlaces de cuenta.';
+export const MENSAJE_ROL_NO_INVITABLE =
+  'Ese rol no se puede usar en una invitación: solo roles de empleado o de Administrador de la empresa.';
+export const MENSAJE_ROL_EMPLEADO_NO_COMUN =
+  'El rol «Empleado» de la empresa tiene permisos de gestión de cuentas. Pide al Administrador de la empresa que lo revise antes de invitar.';
+export const MENSAJE_SIN_ROL_EMPLEADO = 'La empresa no tiene el rol predeterminado «Empleado».';
+export const MENSAJE_ACTIVACION_PENDIENTE_NO_SE_CAMBIA =
+  'La cuenta todavía no se activó: no se puede activar ni desactivar. Reenvía o revoca la invitación.';
+export const MENSAJE_CORREO_INVITACION_EN_USO =
+  'Ese correo ya lo usa otra cuenta de la empresa: usa otro correo para la invitación.';

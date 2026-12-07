@@ -15,8 +15,7 @@ import {
   ALMACEN_LIMITES_PLATAFORMA,
   type AlmacenLimitesPlataforma,
 } from '../../plataforma/limites/almacen-limites';
-import { esperaRestanteMs } from '../../plataforma/limites/reglas-limites';
-import { leerLimite } from '../../plataforma/limites/reglas-limites-invitaciones';
+import { esperaRestanteMs, leerLimite } from '../../plataforma/limites/reglas-limites';
 import {
   claveDeEnlaces,
   LIMITES_CONSUMO_ENLACE_POR_DEFECTO,

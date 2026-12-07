@@ -6,6 +6,7 @@ import {
   FileText,
   MapPin,
   LockKeyhole,
+  Mail,
   MonitorSmartphone,
   PackageOpen,
   ShieldCheck,
@@ -50,6 +51,7 @@ import { PaginaEntregas } from '../paginas/entregas/PaginaEntregas';
 import { PaginaDevoluciones } from '../paginas/devoluciones/PaginaDevoluciones';
 import { PaginaEditarEmpleado } from '../paginas/empleados/PaginaEditarEmpleado';
 import { PaginaEmpleados } from '../paginas/empleados/PaginaEmpleados';
+import { PaginaInvitarEmpleado } from '../paginas/empleados/PaginaInvitarEmpleado';
 import { PaginaNuevoProducto } from '../paginas/productos/PaginaNuevoProducto';
 import { PaginaProducto } from '../paginas/productos/PaginaProducto';
 import { PaginaProductos } from '../paginas/productos/PaginaProductos';
@@ -96,6 +98,13 @@ export const SECCION_SEGURIDAD_CUENTA: Seccion = {
   ruta: '/seguridad-de-la-cuenta',
   etiqueta: 'Seguridad de la cuenta',
   icono: LockKeyhole,
+  permisos: [],
+};
+
+export const SECCION_CORREO_ACCESO: Seccion = {
+  ruta: '/correo-de-acceso',
+  etiqueta: 'Correo de acceso',
+  icono: Mail,
   permisos: [],
 };
 
@@ -322,6 +331,7 @@ export const SECCIONES: Seccion[] = [
     permisos: ['empleados.gestionar'],
     paginas: [
       { elemento: createElement(PaginaEmpleados) },
+      { ruta: 'nuevo', elemento: createElement(PaginaInvitarEmpleado) },
       { ruta: ':id', elemento: createElement(PaginaEditarEmpleado) },
     ],
   },

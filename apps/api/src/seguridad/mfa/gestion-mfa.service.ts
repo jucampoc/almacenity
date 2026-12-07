@@ -119,6 +119,13 @@ export class GestionMfaService {
     await this.limites.registrarExito(intento);
   }
 
+  async verificarReautenticacion(
+    actual: SesionMfaActual,
+    reautenticacion: Reautenticacion,
+  ): Promise<void> {
+    await this.reautenticar(this.gestion(actual), reautenticacion);
+  }
+
   private async renovar(
     gestion: Gestion,
     version: number,

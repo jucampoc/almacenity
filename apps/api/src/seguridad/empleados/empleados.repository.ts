@@ -19,6 +19,7 @@ export interface CambiosEmpleado {
 interface EmpleadoBloqueado {
   id: number;
   rolId: number;
+  pendiente: boolean;
 }
 
 function condicionEmpleadoComun(): Prisma.UsuarioWhereInput {
@@ -63,7 +64,7 @@ export class EmpleadosRepository {
   async bloquearComun(tx: Transaccion, id: number): Promise<EmpleadoBloqueado | null> {
     const empresaId = empresaExigida();
     const usuarios = await tx.$queryRaw<EmpleadoBloqueado[]>`
-      SELECT id, rol_id AS "rolId"
+      SELECT id, rol_id AS "rolId", activada_en IS NULL AS pendiente
       FROM usuarios
       WHERE id = ${id} AND empresa_id = ${empresaId} AND clase = 'empleado' AND rol_id IS NOT NULL
       FOR UPDATE`;

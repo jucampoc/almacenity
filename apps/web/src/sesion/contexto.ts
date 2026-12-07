@@ -4,6 +4,7 @@ import type {
   IngresoMfaPendiente,
   PerfilUsuario,
   RespuestaInicioSesion,
+  ResultadoEntradaCentral,
 } from '@almacenity/tipos';
 
 export type ResultadoAcceso = 'completo' | 'mfa';
@@ -22,6 +23,7 @@ export interface ValorSesion {
     correo: string,
     contrasena: string,
   ) => Promise<ResultadoAcceso>;
+  aplicarResultadoCentral: (resultado: ResultadoEntradaCentral) => Promise<ResultadoAcceso>;
   ingresoMfa: IngresoMfaEnCurso | null;
   completarAcceso: (acceso: AccesoCompletado) => Promise<void>;
   descartarIngresoMfa: () => void;

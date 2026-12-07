@@ -31,13 +31,13 @@ export interface PerfilUsuario extends UsuarioSesion {
 }
 
 export interface PerfilPropio extends PerfilUsuario {
-  telefono: string;
+  telefono: string | null;
   correo: string | null;
+  correoVerificado: boolean;
 }
 
 export interface SolicitudActualizarPerfil {
   telefono?: string;
-  correo?: string | null;
 }
 
 export interface SolicitudCambiarContrasena {
@@ -91,11 +91,13 @@ export interface CargaTokenConMfa extends CargaToken {
 export interface UsuarioResumen {
   id: number;
   nombre: string;
-  telefono: string;
+  telefono: string | null;
   correo: string | null;
+  correoVerificado: boolean;
   clase: ClaseUsuario;
   rolAsignado: RolAsignado | null;
   activo: boolean;
+  pendienteActivacion: boolean;
   creadoEn: string;
 }
 
@@ -104,18 +106,8 @@ export interface FiltroUsuarios {
   rolId?: number;
 }
 
-export interface SolicitudCrearUsuario {
-  nombre: string;
-  telefono: string;
-  correo?: string;
-  contrasena: string;
-  rolId: number;
-  direccion?: string;
-}
-
 export interface SolicitudActualizarUsuario {
   nombre?: string;
-  correo?: string | null;
   rolId?: number;
   activo?: boolean;
 }
@@ -127,17 +119,6 @@ export interface FiltroEmpleados {
 export interface SolicitudActualizarEmpleado {
   nombre?: string;
   activo?: boolean;
-}
-
-export interface SolicitudRestablecerContrasena {
-  contrasena: string;
-}
-
-export interface SolicitudAceptarInvitacion {
-  token: string;
-  nombre: string;
-  telefono: string;
-  contrasena: string;
 }
 
 export interface SolicitudRegistroCliente {

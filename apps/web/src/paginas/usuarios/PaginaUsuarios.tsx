@@ -83,9 +83,14 @@ export function PaginaUsuarios() {
                 >
                   <span className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-texto">{usuario.nombre}</span>
-                    <EtiquetaEstado activo={usuario.activo} />
+                    <EtiquetaEstado
+                      activo={usuario.activo}
+                      pendienteActivacion={usuario.pendienteActivacion}
+                    />
                   </span>
-                  <span className="text-cuerpo-pequeno text-texto-suave">{usuario.telefono}</span>
+                  <span className="text-cuerpo-pequeno text-texto-suave">
+                    {usuario.telefono ?? usuario.correo ?? ''}
+                  </span>
                   <span className="text-cuerpo-pequeno text-texto-suave">
                     {nombreDelRol(usuario)}
                   </span>
@@ -117,11 +122,14 @@ export function PaginaUsuarios() {
                       {usuario.nombre}
                     </Link>
                   </td>
-                  <td className="px-4 py-3 text-texto-suave">{usuario.telefono}</td>
+                  <td className="px-4 py-3 text-texto-suave">{usuario.telefono ?? '—'}</td>
                   <td className="px-4 py-3 text-texto-suave">{usuario.correo ?? '—'}</td>
                   <td className="px-4 py-3 text-texto-suave">{nombreDelRol(usuario)}</td>
                   <td className="px-4 py-3">
-                    <EtiquetaEstado activo={usuario.activo} />
+                    <EtiquetaEstado
+                      activo={usuario.activo}
+                      pendienteActivacion={usuario.pendienteActivacion}
+                    />
                   </td>
                   <td className="px-4 py-3 text-texto-suave">{formatearFecha(usuario.creadoEn)}</td>
                 </tr>
@@ -143,7 +151,7 @@ export function PaginaUsuarios() {
               Administrar roles
             </Link>
             <Link to="/usuarios/nuevo" className={CLASES_BOTON_PRINCIPAL}>
-              Nuevo usuario
+              Invitar usuario
             </Link>
           </div>
         )}

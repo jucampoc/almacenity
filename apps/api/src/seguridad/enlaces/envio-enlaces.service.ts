@@ -5,9 +5,11 @@ import {
   type CorreoTransaccional,
 } from '../../comun/correo/correo-transaccional';
 import {
+  componerAvisoCuenta,
   componerMensajeEnlace,
   enlaceConToken,
   MENSAJE_ENVIO_NO_DISPONIBLE,
+  type AvisoCuenta,
 } from './mensajes-enlaces';
 
 export interface EnvioEnlace {
@@ -29,6 +31,14 @@ export class EnvioEnlacesService {
     );
     try {
       await this.correo.enviar(mensaje);
+    } catch {
+      throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
+    }
+  }
+
+  async avisar(aviso: AvisoCuenta, destinatario: string): Promise<void> {
+    try {
+      await this.correo.enviar(componerAvisoCuenta(aviso, destinatario));
     } catch {
       throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
     }

@@ -25,7 +25,7 @@ export interface EnlaceEmitido {
 
 export interface SolicitudConsumo {
   empresaId: number;
-  proposito: PropositoEnlaceCuenta;
+  proposito: PropositoEnlaceCuenta | readonly PropositoEnlaceCuenta[];
   token: string;
 }
 
@@ -41,7 +41,9 @@ export type MotivoSinEmision =
   | 'correo_sin_verificar'
   | 'correo_invalido'
   | 'correo_sin_cambio'
-  | 'correo_en_uso';
+  | 'correo_en_uso'
+  | 'cuenta_activada'
+  | 'cuenta_no_activa';
 
 export class EnlaceNoEmitido extends Error {
   constructor(readonly motivo: MotivoSinEmision) {
@@ -64,6 +66,13 @@ export class EnlacesCuentaService {
       );
       if (!cuenta) {
         throw new EnlaceNoEmitido('cuenta_inexistente');
+      }
+      const invitacion = PROPOSITOS_INVITACION.includes(solicitud.proposito);
+      if (invitacion && cuenta.activadaEn) {
+        throw new EnlaceNoEmitido('cuenta_activada');
+      }
+      if (!invitacion && (!cuenta.activadaEn || !cuenta.activo)) {
+        throw new EnlaceNoEmitido('cuenta_no_activa');
       }
       const actual = cuenta.correo ? normalizarCorreoCuenta(cuenta.correo) : null;
       let correo: string;
@@ -121,7 +130,7 @@ export class EnlacesCuentaService {
       );
       if (
         !enlace ||
-        enlace.proposito !== solicitud.proposito ||
+        !propositosDe(solicitud).includes(enlace.proposito) ||
         enlace.usadoEn ||
         enlace.invalidadoEn
       ) {
@@ -137,6 +146,10 @@ export class EnlacesCuentaService {
   }
 }
 
+function propositosDe(solicitud: SolicitudConsumo): readonly PropositoEnlaceCuenta[] {
+  return typeof solicitud.proposito === 'string' ? [solicitud.proposito] : solicitud.proposito;
+}
+
 async function aplicar(
   repositorio: EnlacesCuentaRepository,
   tx: Transaccion,
@@ -145,6 +158,10 @@ async function aplicar(
 ): Promise<boolean> {
   const cuenta = await repositorio.bloquearCuenta(tx, solicitud.empresaId, enlace.usuarioId);
   if (!cuenta) {
+    return false;
+  }
+  const invitacion = PROPOSITOS_INVITACION.includes(enlace.proposito);
+  if (invitacion ? cuenta.activadaEn !== null : !cuenta.activadaEn || !cuenta.activo) {
     return false;
   }
   const actual = cuenta.correo ? normalizarCorreoCuenta(cuenta.correo) : null;
@@ -158,7 +175,7 @@ async function aplicar(
   if (actual !== enlace.correo) {
     return false;
   }
-  if (PROPOSITOS_INVITACION.includes(enlace.proposito)) {
+  if (invitacion) {
     await repositorio.verificarCorreo(tx, solicitud.empresaId, cuenta.id);
     return true;
   }

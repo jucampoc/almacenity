@@ -1,4 +1,8 @@
 import { Module } from '@nestjs/common';
+import { CorreoModule } from '../comun/correo/correo.module';
+import { EnvioEnlacesService } from '../seguridad/enlaces/envio-enlaces.service';
+import { LimitesEnlacesService } from '../seguridad/enlaces/limites-enlaces.service';
+import { OrigenCentralService } from '../seguridad/sesiones/origen-central.service';
 import { APP_GUARD } from '@nestjs/core';
 import { AutenticacionPlataformaController } from './autenticacion/autenticacion-plataforma.controller';
 import { AutenticacionPlataformaRepository } from './autenticacion/autenticacion-plataforma.repository';
@@ -9,7 +13,6 @@ import { EmpresasPlataformaController } from './empresas/empresas-plataforma.con
 import { EmpresasPlataformaRepository } from './empresas/empresas-plataforma.repository';
 import { EmpresasPlataformaService } from './empresas/empresas-plataforma.service';
 import { ConexionPlataformaModule } from './conexion/conexion-plataforma.module';
-import { PROVEEDOR_CANAL_INVITACIONES } from './invitaciones/canal-invitaciones';
 import { LimitesPlataformaModule } from './limites/limites-plataforma.module';
 import { MfaPlataformaController } from './mfa/mfa-plataforma.controller';
 import { MfaPlataformaRepository } from './mfa/mfa-plataforma.repository';
@@ -23,7 +26,12 @@ import { VerificacionCorreoController } from './verificacion-correo/verificacion
 import { VerificacionCorreoService } from './verificacion-correo/verificacion-correo.service';
 
 @Module({
-  imports: [ConexionPlataformaModule, SesionesPlataformaModule, LimitesPlataformaModule],
+  imports: [
+    ConexionPlataformaModule,
+    SesionesPlataformaModule,
+    LimitesPlataformaModule,
+    CorreoModule,
+  ],
   controllers: [
     AutenticacionPlataformaController,
     VerificacionCorreoController,
@@ -43,7 +51,9 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     PasskeysPlataformaService,
     WebauthnPlataformaRepository,
     VerificacionCorreoService,
-    PROVEEDOR_CANAL_INVITACIONES,
+    EnvioEnlacesService,
+    LimitesEnlacesService,
+    OrigenCentralService,
     { provide: APP_GUARD, useClass: PlataformaGuard },
   ],
   exports: [OrigenPlataformaService, AutenticacionPlataformaService],

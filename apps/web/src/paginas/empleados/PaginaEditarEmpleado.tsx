@@ -6,6 +6,7 @@ import { ErrorApi } from '../../api/cliente';
 import { actualizarEmpleado, clavesEmpleados, obtenerEmpleado } from '../../api/empleados';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { MensajeError } from '../../componentes/MensajeError';
+import { AccionesCuenta } from '../../componentes/cuentas/AccionesCuenta';
 import { ConfirmacionDesactivacion } from '../../componentes/formulario/ConfirmacionDesactivacion';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
@@ -59,8 +60,12 @@ function FormularioEmpleado({ empleado }: PropiedadesFormulario) {
     >
       <h2 className="text-cuerpo-destacado font-semibold text-texto">Datos del empleado</h2>
       <div className="flex flex-col gap-1">
+        <span className={CLASES_ETIQUETA}>Correo de acceso</span>
+        <span className="break-all text-texto">{empleado.correo ?? 'Sin correo'}</span>
+      </div>
+      <div className="flex flex-col gap-1">
         <span className={CLASES_ETIQUETA}>Teléfono</span>
-        <span className="text-texto">{empleado.telefono}</span>
+        <span className="text-texto">{empleado.telefono ?? 'Sin teléfono'}</span>
       </div>
       <CampoTexto
         id="nombre"
@@ -82,6 +87,7 @@ function FormularioEmpleado({ empleado }: PropiedadesFormulario) {
       <label className="flex items-center gap-2 text-texto">
         <input
           type="checkbox"
+          disabled={base.pendienteActivacion}
           checked={desactivacion.activo}
           onChange={function (evento) {
             desactivacion.cambiarActivo(evento.target.checked);
@@ -90,6 +96,11 @@ function FormularioEmpleado({ empleado }: PropiedadesFormulario) {
         />
         Cuenta activa
       </label>
+      {base.pendienteActivacion && (
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          La cuenta se activa cuando la persona acepta la invitación.
+        </p>
+      )}
       {desactivacion.confirmando && (
         <ConfirmacionDesactivacion
           mensaje={`${empleado.nombre} no podrá iniciar sesión y perderá el acceso de inmediato.`}
@@ -152,7 +163,18 @@ export function PaginaEditarEmpleado() {
       />
     );
   } else {
-    contenido = <FormularioEmpleado key={consulta.data.id} empleado={consulta.data} />;
+    contenido = (
+      <>
+        <FormularioEmpleado key={consulta.data.id} empleado={consulta.data} />
+        <AccionesCuenta
+          usuario={consulta.data}
+          alcance="empleados"
+          alActualizar={async function () {
+            await consulta.refetch();
+          }}
+        />
+      </>
+    );
   }
 
   return (

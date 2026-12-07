@@ -1,12 +1,12 @@
 import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
-import { compare, hashSync } from 'bcryptjs';
+import { hashSync } from 'bcryptjs';
+import { verificarContrasenaCuenta } from './contrasenas/contrasena-cuenta';
 import { Prisma } from '../generated/prisma/client';
 import type { JwtService } from '@nestjs/jwt';
 import type { SeguridadRepository, Transaccion } from './seguridad.repository';
 import type { IngresosMfaService } from './mfa/ingresos-mfa.service';
 import {
   MENSAJE_CONTRASENA_ACTUAL_INCORRECTA,
-  MENSAJE_CORREO_REPETIDO,
   MENSAJE_TELEFONO_REPETIDO,
   SeguridadService,
 } from './seguridad.service';
@@ -36,7 +36,6 @@ describe('SeguridadService: perfil propio', function () {
     enTransaccion: jest.fn(),
     bloquearUsuarioActivo: jest.fn(),
     buscarUsuarioPorTelefono: jest.fn(),
-    buscarUsuarioPorCorreo: jest.fn(),
     actualizarUsuario: jest.fn(),
     actualizarTelefonoCliente: jest.fn(),
     buscarUsuarioVigente: jest.fn(),
@@ -60,7 +59,6 @@ describe('SeguridadService: perfil propio', function () {
     });
     repositorio.bloquearUsuarioActivo.mockResolvedValue(usuario());
     repositorio.buscarUsuarioPorTelefono.mockResolvedValue(null);
-    repositorio.buscarUsuarioPorCorreo.mockResolvedValue(null);
     repositorio.actualizarUsuario.mockImplementation(function () {
       orden.push('usuario');
       return Promise.resolve(usuario());
@@ -93,37 +91,16 @@ describe('SeguridadService: perfil propio', function () {
 
       expect(repositorio.bloquearUsuarioActivo).toHaveBeenCalledWith(TX, 9);
       expect(repositorio.buscarUsuarioPorTelefono).toHaveBeenCalledWith('3009998877', TX);
-      expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
-        9,
-        { telefono: '3009998877', correo: undefined },
-        TX,
-      );
+      expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(9, { telefono: '3009998877' }, TX);
       expect(repositorio.actualizarTelefonoCliente).toHaveBeenCalledWith(TX, 9, '3009998877');
       expect(orden).toEqual(['inicio', 'usuario', 'cliente', 'confirmar']);
     });
 
     it('si el teléfono no cambia no toca el registro de cliente', async function () {
-      await servicio.actualizarPerfil(9, 1, { telefono: '3001112233', correo: 'otro@ejemplo.com' });
+      await servicio.actualizarPerfil(9, 1, { telefono: '3001112233' });
 
       expect(repositorio.buscarUsuarioPorTelefono).not.toHaveBeenCalled();
       expect(repositorio.actualizarTelefonoCliente).not.toHaveBeenCalled();
-    });
-
-    it('normaliza el correo y permite limpiarlo con null', async function () {
-      await servicio.actualizarPerfil(9, 1, { correo: '  Nuevo@Ejemplo.COM ' });
-      expect(repositorio.buscarUsuarioPorCorreo).toHaveBeenCalledWith('nuevo@ejemplo.com', TX);
-      expect(repositorio.actualizarUsuario).toHaveBeenLastCalledWith(
-        9,
-        { telefono: undefined, correo: 'nuevo@ejemplo.com' },
-        TX,
-      );
-
-      await servicio.actualizarPerfil(9, 1, { correo: null });
-      expect(repositorio.actualizarUsuario).toHaveBeenLastCalledWith(
-        9,
-        { telefono: undefined, correo: null },
-        TX,
-      );
     });
 
     it('rechaza con 409 un teléfono de otra cuenta y no escribe nada', async function () {
@@ -134,23 +111,6 @@ describe('SeguridadService: perfil propio', function () {
       );
       expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
       expect(repositorio.actualizarTelefonoCliente).not.toHaveBeenCalled();
-    });
-
-    it('rechaza con 409 un correo de otra cuenta', async function () {
-      repositorio.buscarUsuarioPorCorreo.mockResolvedValue(usuario({ id: 2 }));
-
-      await expect(
-        servicio.actualizarPerfil(9, 1, { correo: 'ajeno@ejemplo.com' }),
-      ).rejects.toThrow(new ConflictException(MENSAJE_CORREO_REPETIDO));
-      expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
-    });
-
-    it('acepta su propio correo sin conflicto', async function () {
-      repositorio.buscarUsuarioPorCorreo.mockResolvedValue(usuario());
-
-      await expect(
-        servicio.actualizarPerfil(9, 1, { correo: 'cliente@ejemplo.com' }),
-      ).resolves.toMatchObject({ id: 9 });
     });
 
     it('convierte la carrera de la restricción única en 409', async function () {
@@ -203,7 +163,7 @@ describe('SeguridadService: perfil propio', function () {
   });
 
   describe('cambiarContrasena', function () {
-    it('con la contraseña actual correcta guarda solo el hash de la nueva', async function () {
+    it('con la contraseña actual correcta guarda solo el hash Argon2id de la nueva', async function () {
       await servicio.cambiarContrasena(9, {
         contrasenaActual: CONTRASENA,
         contrasenaNueva: 'clave-nueva-2',
@@ -212,7 +172,10 @@ describe('SeguridadService: perfil propio', function () {
       const [id, guardado] = repositorio.actualizarContrasena.mock.calls[0] as [number, string];
       expect(id).toBe(9);
       expect(guardado).not.toBe('clave-nueva-2');
-      await expect(compare('clave-nueva-2', guardado)).resolves.toBe(true);
+      expect(guardado.startsWith('$argon2id$')).toBe(true);
+      await expect(verificarContrasenaCuenta('clave-nueva-2', guardado)).resolves.toMatchObject({
+        valida: true,
+      });
     });
 
     it('con la contraseña actual incorrecta responde 400 y no guarda', async function () {

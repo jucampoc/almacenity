@@ -7,6 +7,8 @@ export interface CuentaBloqueada {
   id: number;
   correo: string | null;
   correoVerificadoEn: Date | null;
+  activo: boolean;
+  activadaEn: Date | null;
 }
 
 export interface EnlaceBloqueado {
@@ -44,7 +46,8 @@ export class EnlacesCuentaRepository {
     usuarioId: number,
   ): Promise<CuentaBloqueada | null> {
     const filas = await tx.$queryRaw<CuentaBloqueada[]>`
-      SELECT id, correo, correo_verificado_en AS "correoVerificadoEn"
+      SELECT id, correo, correo_verificado_en AS "correoVerificadoEn", activo,
+        activada_en AS "activadaEn"
       FROM usuarios
       WHERE id = ${usuarioId} AND empresa_id = ${empresaId}
       FOR UPDATE`;

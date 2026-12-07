@@ -212,16 +212,16 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
     expect(await prisma.usuario.findUniqueOrThrow({ where: { id: usuarioA } })).toEqual(antes);
   });
 
-  it('crear un usuario de A con el rol de B responde 400 sin crearlo', async function () {
+  it('invitar a una cuenta de A con el rol de B responde 400 sin crearla', async function () {
     await sinEfectoEnB(
       request(app.getHttpServer())
-        .post('/api/seguridad/usuarios')
+        .post('/api/seguridad/usuarios/invitaciones')
         .set('Authorization', `Bearer ${tokenDuenoA}`)
         .set('Host', hostDeToken(tokenDuenoA))
         .send({
           nombre: 'Aislamiento roles con rol ajeno',
           telefono: `${PREFIJO_TELEFONO}002`,
-          contrasena: 'clave-aislamiento',
+          correo: 'aislamiento.roles@ejemplo.test',
           rolId: rolB.id,
         }),
       400,

@@ -5,7 +5,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { UsuarioResumen } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { listarRoles } from '../../api/roles';
-import { actualizarUsuario, obtenerUsuario, restablecerContrasena } from '../../api/usuarios';
+import { iniciarRestablecimiento, reenviarInvitacion, revocarInvitacion } from '../../api/cuentas';
+import { actualizarUsuario, obtenerUsuario } from '../../api/usuarios';
 import { ROLES_PRUEBA } from '../../pruebas/roles';
 import { crearSesion } from '../../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
@@ -17,7 +18,16 @@ vi.mock('../../api/usuarios', async function (importarOriginal) {
     ...original,
     obtenerUsuario: vi.fn(),
     actualizarUsuario: vi.fn(),
-    restablecerContrasena: vi.fn(),
+  };
+});
+
+vi.mock('../../api/cuentas', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/cuentas')>();
+  return {
+    ...original,
+    iniciarRestablecimiento: vi.fn(),
+    reenviarInvitacion: vi.fn(),
+    revocarInvitacion: vi.fn(),
   };
 });
 
@@ -29,7 +39,9 @@ vi.mock('../../api/roles', async function (importarOriginal) {
 const listarRolesSimulado = vi.mocked(listarRoles);
 const obtenerUsuarioSimulado = vi.mocked(obtenerUsuario);
 const actualizarUsuarioSimulado = vi.mocked(actualizarUsuario);
-const restablecerContrasenaSimulado = vi.mocked(restablecerContrasena);
+const restablecimientoSimulado = vi.mocked(iniciarRestablecimiento);
+const reenvioSimulado = vi.mocked(reenviarInvitacion);
+const revocacionSimulada = vi.mocked(revocarInvitacion);
 
 function crearUsuario(cambios: Partial<UsuarioResumen> = {}): UsuarioResumen {
   return {
@@ -37,6 +49,8 @@ function crearUsuario(cambios: Partial<UsuarioResumen> = {}): UsuarioResumen {
     nombre: 'Encargada de prueba',
     telefono: '3000000001',
     correo: 'encargada@correo.co',
+    correoVerificado: true,
+    pendienteActivacion: false,
     clase: 'empleado',
     rolAsignado: { id: 2, nombre: 'Encargada', clase: 'empleado' },
     activo: true,
@@ -78,7 +92,9 @@ describe('PaginaEditarUsuario', function () {
   beforeEach(function () {
     obtenerUsuarioSimulado.mockReset();
     actualizarUsuarioSimulado.mockReset();
-    restablecerContrasenaSimulado.mockReset();
+    restablecimientoSimulado.mockReset();
+    reenvioSimulado.mockReset();
+    revocacionSimulada.mockReset();
     listarRolesSimulado.mockReset();
     listarRolesSimulado.mockResolvedValue(ROLES_PRUEBA);
     obtenerUsuarioSimulado.mockResolvedValue(crearUsuario());
@@ -91,7 +107,6 @@ describe('PaginaEditarUsuario', function () {
         crearUsuario({
           ...resto,
           ...(rol ? { rolAsignado: { id: rol.id, nombre: rol.nombre, clase: rol.clase } } : {}),
-          correo: cambios.correo === undefined ? 'encargada@correo.co' : cambios.correo,
         }),
       );
     });
@@ -103,7 +118,9 @@ describe('PaginaEditarUsuario', function () {
     expect(await screen.findByLabelText('Nombre')).toHaveValue('Encargada de prueba');
     expect(obtenerUsuarioSimulado).toHaveBeenCalledWith(5);
     expect(screen.getByText('3000000001')).toBeInTheDocument();
-    expect(screen.getByLabelText('Correo (opcional)')).toHaveValue('encargada@correo.co');
+    expect(screen.getByText('encargada@correo.co')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Correo/)).not.toBeInTheDocument();
+    expect(document.querySelector('input[type="password"]')).toBeNull();
     expect(await screen.findByRole('option', { name: 'Bodega nocturna' })).toBeInTheDocument();
     expect(screen.getByLabelText('Rol')).toHaveValue('2');
     expect(screen.getByLabelText('Usuario activo')).toBeChecked();
@@ -260,16 +277,6 @@ describe('PaginaEditarUsuario', function () {
     expect(listarRolesSimulado.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('vaciar el correo envía null', async function () {
-    const usuario = userEvent.setup();
-    renderizar(5);
-
-    await usuario.clear(await screen.findByLabelText('Correo (opcional)'));
-    await usuario.click(botonGuardar());
-
-    expect(actualizarUsuarioSimulado).toHaveBeenCalledWith(5, { correo: null });
-  });
-
   it('al editar su propio nombre, el dueño refresca la sesión', async function () {
     const refrescarSesion = vi.fn().mockResolvedValue(undefined);
     obtenerUsuarioSimulado.mockResolvedValue(
@@ -293,18 +300,59 @@ describe('PaginaEditarUsuario', function () {
     expect(refrescarSesion).toHaveBeenCalledTimes(1);
   });
 
-  it('restablece la contraseña y limpia el campo', async function () {
-    restablecerContrasenaSimulado.mockResolvedValue(undefined);
+  it('inicia el restablecimiento sin pedir ni mostrar una contraseña', async function () {
+    restablecimientoSimulado.mockResolvedValue({ mensaje: 'Enviamos el enlace.' });
     const usuario = userEvent.setup();
     renderizar(5);
-    const campo = await screen.findByLabelText('Nueva contraseña');
 
-    await usuario.type(campo, 'nueva-clave-1');
-    await usuario.click(screen.getByRole('button', { name: 'Restablecer contraseña' }));
+    await usuario.click(
+      await screen.findByRole('button', { name: 'Enviar enlace de restablecimiento' }),
+    );
 
-    expect(await screen.findByText('Contraseña restablecida')).toBeInTheDocument();
-    expect(restablecerContrasenaSimulado).toHaveBeenCalledWith(5, { contrasena: 'nueva-clave-1' });
-    expect(campo).toHaveValue('');
+    expect(await screen.findByText('Enviamos el enlace.')).toBeInTheDocument();
+    expect(restablecimientoSimulado).toHaveBeenCalledWith('usuarios', 5);
+  });
+
+  it('avisa que sin correo verificado no llegará el enlace', async function () {
+    obtenerUsuarioSimulado.mockResolvedValue(crearUsuario({ correoVerificado: false }));
+    renderizar(5);
+
+    expect(
+      await screen.findByText('Esta cuenta no tiene un correo verificado: no recibirá el enlace.'),
+    ).toBeInTheDocument();
+  });
+
+  it('una invitación pendiente se reenvía con el correo corregido o se anula', async function () {
+    const pendiente = crearUsuario({
+      activo: false,
+      pendienteActivacion: true,
+      correoVerificado: false,
+    });
+    obtenerUsuarioSimulado.mockResolvedValue(pendiente);
+    reenvioSimulado.mockResolvedValue({
+      usuario: { ...pendiente, correo: 'corregido@correo.co' },
+      venceEn: '2026-10-04T12:00:00.000Z',
+    });
+    revocacionSimulada.mockResolvedValue(pendiente);
+    const usuario = userEvent.setup();
+    renderizar(5);
+
+    const correo = await screen.findByLabelText('Correo de la invitación');
+    expect(screen.getByLabelText('Usuario activo')).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: 'Enviar enlace de restablecimiento' }),
+    ).not.toBeInTheDocument();
+    await usuario.clear(correo);
+    await usuario.type(correo, 'corregido@correo.co');
+    await usuario.click(screen.getByRole('button', { name: 'Reenviar invitación' }));
+
+    expect(reenvioSimulado).toHaveBeenCalledWith('usuarios', 5, 'corregido@correo.co');
+    expect(
+      await screen.findByText('Invitación enviada a corregido@correo.co.'),
+    ).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole('button', { name: 'Anular invitación' }));
+    expect(revocacionSimulada).toHaveBeenCalledWith('usuarios', 5);
   });
 
   it('muestra "El usuario no existe" con un 404', async function () {

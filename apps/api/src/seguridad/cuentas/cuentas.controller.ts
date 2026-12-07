@@ -1,0 +1,205 @@
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Param,
+  Post,
+  Req,
+  UnauthorizedException,
+} from '@nestjs/common';
+import type { Request } from 'express';
+import type {
+  RespuestaInvitacion,
+  RespuestaSolicitudEnviada,
+  UsuarioResumen,
+} from '@almacenity/tipos';
+import { MENSAJE_SESION_INVALIDA } from '../../comun/mensajes';
+import { Permiso } from '../../comun/decoradores/permiso.decorator';
+import { Publico } from '../../comun/decoradores/publico.decorator';
+import { SoloSesion } from '../../comun/decoradores/solo-sesion.decorator';
+import { UsuarioActual } from '../../comun/decoradores/usuario-actual.decorator';
+import type {
+  SolicitudAutenticada,
+  UsuarioAutenticado,
+} from '../../comun/tipos/solicitud-autenticada';
+import { VALIDAR_ID } from '../../comun/validacion/validar-id';
+import { peticionMfaDe } from '../mfa/contexto-mfa.service';
+import { reautenticacionDe } from '../mfa/dto/mfa.dto';
+import { CambioCorreoService } from './cambio-correo.service';
+import { contextoCentralDe } from './central-cuentas.service';
+import {
+  CambioCorreoDto,
+  CompletarRestablecimientoDto,
+  EnlaceCuentaDto,
+  InvitarEmpleadoDto,
+  InvitarUsuarioDto,
+  ReenviarInvitacionDto,
+  RestablecimientoPropioDto,
+} from './dto/cuentas.dto';
+import { GestionCuentasService } from './gestion-cuentas.service';
+import { RestablecimientoService } from './restablecimiento.service';
+
+function ipDe(peticion: Request): string {
+  return peticion.ip ?? '';
+}
+
+@Controller('seguridad/restablecimiento')
+export class RestablecimientoController {
+  constructor(private readonly servicio: RestablecimientoService) {}
+
+  @Publico()
+  @Post()
+  @HttpCode(202)
+  solicitar(
+    @Body() solicitud: RestablecimientoPropioDto,
+    @Req() peticion: Request,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.servicio.solicitar(solicitud, contextoCentralDe(peticion));
+  }
+
+  @Publico()
+  @Post('completar')
+  @HttpCode(204)
+  completar(
+    @Body() solicitud: CompletarRestablecimientoDto,
+    @Req() peticion: Request,
+  ): Promise<void> {
+    return this.servicio.completar(solicitud, contextoCentralDe(peticion));
+  }
+}
+
+@Controller('seguridad')
+export class CorreoAccesoController {
+  constructor(private readonly servicio: CambioCorreoService) {}
+
+  @SoloSesion()
+  @Post('perfil/correo')
+  @HttpCode(202)
+  solicitar(
+    @Body() solicitud: CambioCorreoDto,
+    @Req() peticion: SolicitudAutenticada,
+  ): Promise<RespuestaSolicitudEnviada> {
+    if (!peticion.usuario) {
+      throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
+    }
+    return this.servicio.solicitar(
+      {
+        usuario: peticion.usuario,
+        sesionCuenta: peticion.sesionCuenta,
+        peticion: peticionMfaDe(peticion),
+      },
+      {
+        correoNuevo: solicitud.correoNuevo,
+        contrasena: solicitud.contrasena,
+        reautenticacion: solicitud.reautenticacion
+          ? reautenticacionDe(solicitud.reautenticacion)
+          : undefined,
+      },
+    );
+  }
+
+  @Publico()
+  @Post('correo-acceso/confirmar')
+  @HttpCode(200)
+  confirmar(
+    @Body() solicitud: EnlaceCuentaDto,
+    @Req() peticion: Request,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.servicio.confirmar(solicitud, contextoCentralDe(peticion));
+  }
+}
+
+@Permiso('usuarios.gestionar')
+@Controller('seguridad/usuarios')
+export class UsuariosCuentasController {
+  constructor(private readonly servicio: GestionCuentasService) {}
+
+  @Post('invitaciones')
+  invitar(
+    @Body() solicitud: InvitarUsuarioDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Req() peticion: Request,
+  ): Promise<RespuestaInvitacion> {
+    return this.servicio.invitar(solicitud, 'empresa', usuario, ipDe(peticion));
+  }
+
+  @Post(':id/invitacion')
+  @HttpCode(200)
+  reenviar(
+    @Param('id', VALIDAR_ID) id: number,
+    @Body() solicitud: ReenviarInvitacionDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Req() peticion: Request,
+  ): Promise<RespuestaInvitacion> {
+    return this.servicio.reenviar(id, solicitud.correo, 'empresa', usuario, ipDe(peticion));
+  }
+
+  @Post(':id/invitacion/revocar')
+  @HttpCode(200)
+  revocar(
+    @Param('id', VALIDAR_ID) id: number,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<UsuarioResumen> {
+    return this.servicio.revocar(id, 'empresa', usuario);
+  }
+
+  @Post(':id/restablecimiento')
+  @HttpCode(202)
+  restablecer(
+    @Param('id', VALIDAR_ID) id: number,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Req() peticion: Request,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.servicio.restablecer(id, 'empresa', usuario, ipDe(peticion));
+  }
+}
+
+@Permiso('empleados.gestionar')
+@Controller('seguridad/empleados')
+export class EmpleadosCuentasController {
+  constructor(private readonly servicio: GestionCuentasService) {}
+
+  @Post('invitaciones')
+  invitar(
+    @Body() solicitud: InvitarEmpleadoDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Req() peticion: Request,
+  ): Promise<RespuestaInvitacion> {
+    return this.servicio.invitar(
+      { nombre: solicitud.nombre, correo: solicitud.correo, telefono: solicitud.telefono },
+      'tienda',
+      usuario,
+      ipDe(peticion),
+    );
+  }
+
+  @Post(':id/invitacion')
+  @HttpCode(200)
+  reenviar(
+    @Param('id', VALIDAR_ID) id: number,
+    @Body() solicitud: ReenviarInvitacionDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Req() peticion: Request,
+  ): Promise<RespuestaInvitacion> {
+    return this.servicio.reenviar(id, solicitud.correo, 'tienda', usuario, ipDe(peticion));
+  }
+
+  @Post(':id/invitacion/revocar')
+  @HttpCode(200)
+  revocar(
+    @Param('id', VALIDAR_ID) id: number,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<UsuarioResumen> {
+    return this.servicio.revocar(id, 'tienda', usuario);
+  }
+
+  @Post(':id/restablecimiento')
+  @HttpCode(202)
+  restablecer(
+    @Param('id', VALIDAR_ID) id: number,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Req() peticion: Request,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.servicio.restablecer(id, 'tienda', usuario, ipDe(peticion));
+  }
+}

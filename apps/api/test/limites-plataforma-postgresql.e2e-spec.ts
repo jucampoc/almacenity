@@ -16,13 +16,20 @@ import {
   hashDeClave,
 } from './../src/plataforma/limites/almacen-limites-postgresql';
 import { PurgaLimitesPlataformaService } from './../src/plataforma/limites/purga-limites-plataforma.service';
-import { claveDeInvitaciones } from './../src/plataforma/limites/reglas-limites-invitaciones';
 import {
   claveDeIdentificador,
   claveDeIp,
   VENTANA_FALLOS_PLATAFORMA_MS,
 } from './../src/plataforma/limites/reglas-limites';
-import { HOST_PLATAFORMA_E2E, ORIGEN_PLATAFORMA_E2E, hostDeEmpresa } from './dominio-e2e';
+import { claveDeEnlaces } from './../src/seguridad/enlaces/reglas-limites-enlaces';
+import { datosActivacion } from './cuentas-e2e';
+import {
+  HOST_CENTRAL_E2E,
+  HOST_PLATAFORMA_E2E,
+  ORIGEN_CENTRAL_E2E,
+  ORIGEN_PLATAFORMA_E2E,
+  hostDeEmpresa,
+} from './dominio-e2e';
 import { poolPropietario } from './propietario';
 
 const FRASE = 'frase de acceso con límites compartidos e2e';
@@ -642,29 +649,25 @@ describe('Almacén compartido de límites de plataforma en PostgreSQL (e2e)', fu
     await iniciar(await crearOperador(), FRASE, app, ip).expect(200);
   });
 
-  it('los fallos de aceptación de invitaciones tienen claves propias y no cuentan para plataforma', async function () {
+  it('los fallos al activar una cuenta tienen claves propias y no cuentan para plataforma', async function () {
     const ip = otraIp();
-    const telefono = '3990192002';
+    const { rows } = await poolPropietario().query<{ codigo: string }>(
+      'SELECT codigo_empresa AS codigo FROM empresas WHERE id = 1',
+    );
     await request(app.getHttpServer())
-      .post('/api/seguridad/invitaciones/aceptar')
-      .set('Host', HOST_EMPRESA)
+      .post('/api/seguridad/activacion')
+      .set('Host', HOST_CENTRAL_E2E)
+      .set('Origin', ORIGEN_CENTRAL_E2E)
       .set('X-Forwarded-For', ip)
-      .send({
-        token: 'B'.repeat(43),
-        nombre: 'Invitada límites compartidos',
-        telefono,
-        contrasena: 'clave-invitacion-limites',
-      })
+      .send(datosActivacion({ codigoEmpresa: rows[0].codigo, token: 'B'.repeat(43) }, 'clave-x-1'))
       .expect(400);
 
-    expect(await fallosDe(claveDeInvitaciones('aceptacion', 'ip', ip))).toBe(1);
-    expect(await fallosDe(claveDeInvitaciones('aceptacion', 'telefono', telefono))).toBe(1);
-    expect(await filas()).toHaveLength(4);
+    expect(await fallosDe(claveDeEnlaces('invitacion_empleado', 'consumo', 'ip', ip))).toBe(1);
     expect(await fallosDe(claveDeIp(ip))).toBeNull();
     for (let intento = 1; intento <= FALLOS_POR_IP; intento += 1) {
       await iniciar(await crearOperador(), 'contraseña equivocada larga', app, ip).expect(401);
     }
-    expect(await fallosDe(claveDeInvitaciones('aceptacion', 'ip', ip))).toBe(1);
+    expect(await fallosDe(claveDeEnlaces('invitacion_empleado', 'consumo', 'ip', ip))).toBe(1);
     expect(await fallosDe(claveDeIp(ip))).toBe(FALLOS_POR_IP);
   });
 });

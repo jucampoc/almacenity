@@ -15,6 +15,7 @@ function usuarioVigente(id: number, empresaId: number) {
     rolId: 2,
     rolNombre: 'Encargada',
     permisos: [],
+    versionCredencial: 1,
   };
 }
 
@@ -39,7 +40,7 @@ describe('SeguridadService: sesión con empresa', function () {
     repositorio.buscarUsuarioVigente.mockResolvedValue(usuarioVigente(7, 3));
 
     const sesion = await servicio.validarSesion(
-      await firmar({ sub: 7, nombre: 'Usuario 7', empresaId: 3 }),
+      await firmar({ sub: 7, nombre: 'Usuario 7', empresaId: 3, vc: 1 }),
     );
 
     expect(sesion).toMatchObject({ sub: 7, empresaId: 3 });
@@ -52,10 +53,10 @@ describe('SeguridadService: sesión con empresa', function () {
     });
 
     const inicial = await servicio.validarSesion(
-      await firmar({ sub: 7, nombre: 'Usuario 7', empresaId: EMPRESA_INICIAL_ID }),
+      await firmar({ sub: 7, nombre: 'Usuario 7', empresaId: EMPRESA_INICIAL_ID, vc: 1 }),
     );
     const otra = await servicio.validarSesion(
-      await firmar({ sub: 9, nombre: 'Usuario 9', empresaId: 2147483647 }),
+      await firmar({ sub: 9, nombre: 'Usuario 9', empresaId: 2147483647, vc: 1 }),
     );
 
     expect(inicial).toMatchObject({ sub: 7, empresaId: EMPRESA_INICIAL_ID, clase: 'empleado' });
@@ -227,7 +228,37 @@ describe('SeguridadService: sesión con empresa', function () {
       );
 
       await expect(
-        servicio.validarSesion(await firmar({ sub: 7, nombre: 'Usuario 7', empresaId: 3 })),
+        servicio.validarSesion(await firmar({ sub: 7, nombre: 'Usuario 7', empresaId: 3, vc: 5 })),
+      ).resolves.toMatchObject({ sub: 7 });
+    });
+  });
+
+  describe('versión de credenciales en el JWT de una cuenta sin MFA', function () {
+    it.each([
+      ['sin vc', { sub: 7, nombre: 'Usuario 7', empresaId: 3 }],
+      ['con un vc anterior', { sub: 7, nombre: 'Usuario 7', empresaId: 3, vc: 1 }],
+    ])(
+      'conserva el JWT heredado de un empleado sin MFA %s: el cambio de rol aplica desde la siguiente petición',
+      async function (_caso, carga) {
+        repositorio.buscarUsuarioVigente.mockResolvedValue({
+          ...usuarioVigente(7, 3),
+          versionCredencial: 2,
+        });
+
+        await expect(servicio.validarSesion(await firmar(carga))).resolves.toMatchObject({
+          sub: 7,
+        });
+      },
+    );
+
+    it('acepta el JWT de un empleado sin MFA con la versión vigente', async function () {
+      repositorio.buscarUsuarioVigente.mockResolvedValue({
+        ...usuarioVigente(7, 3),
+        versionCredencial: 2,
+      });
+
+      await expect(
+        servicio.validarSesion(await firmar({ sub: 7, nombre: 'Usuario 7', empresaId: 3, vc: 2 })),
       ).resolves.toMatchObject({ sub: 7 });
     });
   });

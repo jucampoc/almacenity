@@ -14,7 +14,20 @@ const TX = {} as Transaccion;
 const VENCE = new Date('2027-01-01T00:00:00Z');
 
 function cuenta(cambios: Partial<CuentaBloqueada> = {}): CuentaBloqueada {
-  return { id: 7, correo: ' Ana@Bodega.co ', correoVerificadoEn: null, ...cambios };
+  return {
+    id: 7,
+    correo: ' Ana@Bodega.co ',
+    correoVerificadoEn: null,
+    activo: false,
+    activadaEn: null,
+    ...cambios,
+  };
+}
+
+const ACTIVADA = new Date('2026-11-01T00:00:00Z');
+
+function activa(cambios: Partial<CuentaBloqueada> = {}): CuentaBloqueada {
+  return cuenta({ activo: true, activadaEn: ACTIVADA, ...cambios });
 }
 
 function enlace(cambios: Partial<EnlaceBloqueado> = {}): EnlaceBloqueado {
@@ -35,6 +48,7 @@ function repositorio(
     cuenta?: CuentaBloqueada | null;
     enlace?: EnlaceBloqueado | null;
     correoEnUso?: boolean;
+    activada?: boolean;
   } = {},
 ) {
   const simulado = {
@@ -43,7 +57,9 @@ function repositorio(
     }),
     bloquearCuenta: jest
       .fn()
-      .mockResolvedValue(datos.cuenta === undefined ? cuenta() : datos.cuenta),
+      .mockResolvedValue(
+        datos.cuenta === undefined ? (datos.activada ? activa() : cuenta()) : datos.cuenta,
+      ),
     correoEnUso: jest.fn().mockResolvedValue(datos.correoEnUso ?? false),
     invalidarPendientes: jest.fn().mockResolvedValue(undefined),
     insertar: jest.fn().mockResolvedValue({ venceEn: VENCE }),
@@ -122,7 +138,10 @@ describe('EnlacesCuentaService (emisión)', function () {
     ['cuenta_inexistente', { cuenta: null }, 'invitacion_empleado'],
     ['sin_correo', { cuenta: cuenta({ correo: null }) }, 'invitacion_empleado'],
     ['correo_invalido', { cuenta: cuenta({ correo: 'sin arroba' }) }, 'invitacion_empleado'],
-    ['correo_sin_verificar', {}, 'restablecimiento_contrasena'],
+    ['correo_sin_verificar', { activada: true }, 'restablecimiento_contrasena'],
+    ['cuenta_activada', { activada: true }, 'invitacion_empleado'],
+    ['cuenta_no_activa', {}, 'restablecimiento_contrasena'],
+    ['cuenta_no_activa', { cuenta: activa({ activo: false }) }, 'cambio_correo'],
   ] as const)('no emite (%s) ni invalida el pendiente', async function (motivo, datos, proposito) {
     const { simulado, servicio } = repositorio(datos);
     expect(await motivoDe(servicio.emitir({ empresaId: 2, usuarioId: 7, proposito }))).toBe(motivo);
@@ -132,7 +151,7 @@ describe('EnlacesCuentaService (emisión)', function () {
 
   it('el restablecimiento se envía solo al correo verificado de la cuenta', async function () {
     const { simulado, servicio } = repositorio({
-      cuenta: cuenta({ correoVerificadoEn: new Date() }),
+      cuenta: activa({ correoVerificadoEn: new Date() }),
     });
     const emitido = await servicio.emitir({
       empresaId: 2,
@@ -145,7 +164,7 @@ describe('EnlacesCuentaService (emisión)', function () {
   });
 
   it('el cambio de correo se liga al correo nuevo normalizado sin cambiar el vigente', async function () {
-    const { simulado, servicio } = repositorio();
+    const { simulado, servicio } = repositorio({ activada: true });
     const emitido = await servicio.emitir({
       empresaId: 2,
       usuarioId: 7,
@@ -165,7 +184,7 @@ describe('EnlacesCuentaService (emisión)', function () {
   ] as const)(
     'no emite el cambio de correo (%s, %j)',
     async function (motivo, correoNuevo, correoEnUso) {
-      const { simulado, servicio } = repositorio({ correoEnUso });
+      const { simulado, servicio } = repositorio({ correoEnUso, activada: true });
       expect(
         await motivoDe(
           servicio.emitir({ empresaId: 2, usuarioId: 7, proposito: 'cambio_correo', correoNuevo }),
@@ -250,7 +269,7 @@ describe('EnlacesCuentaService (consumo)', function () {
 
   it('el restablecimiento exige que el correo siga verificado', async function () {
     const reset = enlace({ proposito: 'restablecimiento_contrasena' });
-    const sinVerificar = repositorio({ enlace: reset });
+    const sinVerificar = repositorio({ enlace: reset, activada: true });
     expect(
       await sinVerificar.servicio.consumir({
         empresaId: 2,
@@ -261,7 +280,7 @@ describe('EnlacesCuentaService (consumo)', function () {
     expect(sinVerificar.simulado.marcarInvalidado).toHaveBeenCalled();
     const verificado = repositorio({
       enlace: reset,
-      cuenta: cuenta({ correoVerificadoEn: new Date() }),
+      cuenta: activa({ correoVerificadoEn: new Date() }),
     });
     expect(
       await verificado.servicio.consumir({
@@ -277,6 +296,7 @@ describe('EnlacesCuentaService (consumo)', function () {
   it('verificar un cambio de correo cambia el correo de la cuenta y lo deja verificado', async function () {
     const { simulado, servicio } = repositorio({
       enlace: enlace({ proposito: 'cambio_correo', correo: 'nuevo@bodega.co' }),
+      activada: true,
     });
     expect(await servicio.consumir({ empresaId: 2, proposito: 'cambio_correo', token })).toEqual({
       usuarioId: 7,
@@ -291,9 +311,41 @@ describe('EnlacesCuentaService (consumo)', function () {
     const { simulado, servicio } = repositorio({
       enlace: enlace({ proposito: 'cambio_correo', correo: 'nuevo@bodega.co' }),
       correoEnUso: true,
+      activada: true,
     });
     expect(await servicio.consumir({ empresaId: 2, proposito: 'cambio_correo', token })).toBeNull();
     expect(simulado.cambiarCorreoVerificado).not.toHaveBeenCalled();
     expect(simulado.marcarInvalidado).toHaveBeenCalled();
+  });
+
+  it('una invitación sobre una cuenta ya activada se invalida sin verificar nada', async function () {
+    const { simulado, servicio } = repositorio({ activada: true });
+    expect(
+      await servicio.consumir({ empresaId: 2, proposito: 'invitacion_empleado', token }),
+    ).toBeNull();
+    expect(simulado.marcarInvalidado).toHaveBeenCalledWith(TX, 3);
+    expect(simulado.verificarCorreo).not.toHaveBeenCalled();
+  });
+
+  it('acepta una lista de propósitos y rechaza los que no están en ella', async function () {
+    const primer = repositorio({
+      enlace: enlace({ proposito: 'invitacion_primer_administrador' }),
+    });
+    expect(
+      await primer.servicio.consumir({
+        empresaId: 2,
+        proposito: ['invitacion_primer_administrador', 'invitacion_empleado'],
+        token,
+      }),
+    ).toMatchObject({ proposito: 'invitacion_primer_administrador' });
+    const otro = repositorio({ enlace: enlace({ proposito: 'cambio_correo' }), activada: true });
+    expect(
+      await otro.servicio.consumir({
+        empresaId: 2,
+        proposito: ['invitacion_primer_administrador', 'invitacion_empleado'],
+        token,
+      }),
+    ).toBeNull();
+    expect(otro.simulado.marcarUsado).not.toHaveBeenCalled();
   });
 });

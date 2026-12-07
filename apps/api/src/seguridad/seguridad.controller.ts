@@ -13,7 +13,6 @@ import {
 import { EmpresaDelHost } from '../comun/empresa-publica/empresa-publica.decorator';
 import { EmpresaPublicaGuard } from '../comun/empresa-publica/empresa-publica.guard';
 import type { EmpresaPublica } from '../comun/empresa-publica/empresa-publica.repository';
-import { FlujoHeredado } from '../comun/decoradores/flujo-heredado.decorator';
 import { Publico } from '../comun/decoradores/publico.decorator';
 import { SoloSesion } from '../comun/decoradores/solo-sesion.decorator';
 import { esEmpresaSuspendida } from '../comun/suspension/empresa-suspendida';
@@ -32,10 +31,8 @@ import { ActualizarPerfilDto } from './dto/actualizar-perfil.dto';
 import { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto';
 import { CambiarContrasenaDto } from './dto/cambiar-contrasena.dto';
 import { RegistroClienteDto } from './dto/registro-cliente.dto';
-import { CrearUsuarioDto } from './dto/crear-usuario.dto';
 import { IniciarSesionDto } from './dto/iniciar-sesion.dto';
 import { ListarUsuariosDto } from './dto/listar-usuarios.dto';
-import { RestablecerContrasenaDto } from './dto/restablecer-contrasena.dto';
 import { SeguridadService } from './seguridad.service';
 
 @Controller('seguridad')
@@ -104,17 +101,6 @@ export class SeguridadController {
     return this.servicio.obtenerUsuario(id);
   }
 
-  @FlujoHeredado(['D100'], 'entrega 7 de autenticacion-centralizada.md')
-  @Permiso('usuarios.gestionar')
-  @Post('usuarios')
-  crearUsuario(
-    @Body() solicitud: CrearUsuarioDto,
-    @UsuarioActual() usuario: UsuarioAutenticado,
-  ): Promise<UsuarioResumen> {
-    return this.servicio.crearUsuario(solicitud, usuario);
-  }
-
-  @FlujoHeredado(['D117', 'D123', 'D156'], 'entrega 7 de autenticacion-centralizada.md')
   @Permiso('usuarios.gestionar')
   @Patch('usuarios/:id')
   actualizarUsuario(
@@ -123,17 +109,5 @@ export class SeguridadController {
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<UsuarioResumen> {
     return this.servicio.actualizarUsuario(id, solicitud, usuario);
-  }
-
-  @FlujoHeredado(['D101', 'D156'], 'entrega 7 de autenticacion-centralizada.md')
-  @Permiso('usuarios.gestionar')
-  @Put('usuarios/:id/contrasena')
-  @HttpCode(204)
-  restablecerContrasena(
-    @Param('id', VALIDAR_ID) id: number,
-    @Body() solicitud: RestablecerContrasenaDto,
-    @UsuarioActual() usuario: UsuarioAutenticado,
-  ): Promise<void> {
-    return this.servicio.restablecerContrasena(id, solicitud, usuario);
   }
 }

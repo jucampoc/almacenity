@@ -1,3 +1,4 @@
+import { PARAMETRO_EMPRESA_ENLACE } from '@almacenity/tipos';
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import type { MensajeTransaccional } from '../../comun/correo/correo-transaccional';
 
@@ -67,4 +68,37 @@ export function componerMensajeEnlace(
       'Si no esperabas este correo, ignóralo. Almacenity nunca te pedirá tu contraseña por correo.',
     ].join('\n'),
   };
+}
+
+export type AvisoCuenta = 'cambio_correo_solicitado' | 'correo_cambiado';
+
+const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
+  cambio_correo_solicitado: {
+    asunto: 'Se pidió cambiar el correo de acceso de tu cuenta de Almacenity',
+    texto:
+      'Se pidió cambiar el correo de acceso de tu cuenta. Tu correo actual seguirá siendo el de acceso hasta que se confirme el correo nuevo. Si no fuiste tú, cambia tu contraseña y avisa al Administrador de tu empresa.',
+  },
+  correo_cambiado: {
+    asunto: 'El correo de acceso de tu cuenta de Almacenity cambió',
+    texto:
+      'El correo de acceso de tu cuenta cambió y desde ahora no podrás entrar con este correo. Si no fuiste tú, avisa al Administrador de tu empresa.',
+  },
+};
+
+export function componerAvisoCuenta(
+  aviso: AvisoCuenta,
+  destinatario: string,
+): MensajeTransaccional {
+  const plantilla = AVISOS[aviso];
+  return {
+    destinatario,
+    asunto: plantilla.asunto,
+    texto: ['Hola:', '', plantilla.texto].join('\n'),
+  };
+}
+
+export function baseDeEnlaceCentral(origen: string, ruta: string, codigoEmpresa: string): string {
+  const url = new URL(ruta, origen);
+  url.searchParams.set(PARAMETRO_EMPRESA_ENLACE, codigoEmpresa);
+  return url.toString();
 }

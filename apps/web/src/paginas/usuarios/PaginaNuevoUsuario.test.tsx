@@ -4,16 +4,16 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
 import { listarRoles } from '../../api/roles';
-import { crearUsuario } from '../../api/usuarios';
+import { invitarUsuario } from '../../api/cuentas';
 import { ROLES_PRUEBA } from '../../pruebas/roles';
 import { crearSesion } from '../../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { PaginaNuevoUsuario } from './PaginaNuevoUsuario';
 
-vi.mock('../../api/usuarios', async function (importarOriginal) {
-  const original = await importarOriginal<typeof import('../../api/usuarios')>();
-  return { ...original, crearUsuario: vi.fn() };
+vi.mock('../../api/cuentas', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/cuentas')>();
+  return { ...original, invitarUsuario: vi.fn() };
 });
 
 vi.mock('../../api/roles', async function (importarOriginal) {
@@ -21,7 +21,7 @@ vi.mock('../../api/roles', async function (importarOriginal) {
   return { ...original, listarRoles: vi.fn() };
 });
 
-const crearUsuarioSimulado = vi.mocked(crearUsuario);
+const invitarSimulado = vi.mocked(invitarUsuario);
 const listarRolesSimulado = vi.mocked(listarRoles);
 
 function ListaPrueba() {
@@ -55,38 +55,35 @@ async function completarFormulario(rol: string) {
   const usuario = userEvent.setup();
   await screen.findByRole('option', { name: rol });
   await usuario.type(screen.getByLabelText('Nombre'), 'Nueva encargada');
-  await usuario.type(screen.getByLabelText('Teléfono'), '3990003001');
-  await usuario.type(screen.getByLabelText('Contraseña'), 'clave-segura');
+  await usuario.type(screen.getByLabelText('Correo'), 'nueva@correo.co');
   await usuario.selectOptions(screen.getByLabelText('Rol'), rol);
   return usuario;
 }
 
 describe('PaginaNuevoUsuario', function () {
   beforeEach(function () {
-    crearUsuarioSimulado.mockReset();
+    invitarSimulado.mockReset();
     listarRolesSimulado.mockReset();
     listarRolesSimulado.mockResolvedValue(ROLES_PRUEBA);
   });
 
-  it('ofrece los roles reales de la empresa agrupados por clase, sin Desarrollador', async function () {
+  it('ofrece los roles de empleados y de Administrador, sin Cliente ni Desarrollador', async function () {
     renderizar();
 
     expect(await screen.findByRole('option', { name: 'Bodega nocturna' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Administrador de la empresa' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Empleados' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Cliente' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Cliente' })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Desarrollador' })).not.toBeInTheDocument();
   });
 
-  it('muestra la dirección solo cuando el rol es de clase cliente', async function () {
+  it('no pide contraseña: la elige la persona al activar la cuenta', async function () {
     renderizar();
-    await screen.findByRole('option', { name: 'Cliente' });
+    await screen.findByRole('option', { name: 'Bodega nocturna' });
 
-    expect(screen.queryByLabelText('Dirección')).not.toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText('Rol'), 'Cliente');
-    expect(screen.getByLabelText('Dirección')).toBeRequired();
-    await userEvent.selectOptions(screen.getByLabelText('Rol'), 'Empacador');
-    expect(screen.queryByLabelText('Dirección')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Contraseña/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Correo')).toBeRequired();
+    expect(screen.getByLabelText('Teléfono (opcional)')).not.toBeRequired();
   });
 
   it('si no carga los roles muestra el error y permite reintentar', async function () {
@@ -98,71 +95,59 @@ describe('PaginaNuevoUsuario', function () {
     expect(await screen.findByRole('option', { name: 'Bodega nocturna' })).toBeInTheDocument();
   });
 
-  it('crea el usuario, invalida la lista y vuelve con el aviso', async function () {
-    crearUsuarioSimulado.mockResolvedValue({
-      id: 20,
-      nombre: 'Nueva encargada',
-      telefono: '3990003001',
-      correo: null,
-      clase: 'empleado',
-      rolAsignado: { id: 2, nombre: 'Encargada', clase: 'empleado' },
-      activo: true,
-      creadoEn: '2026-10-06T12:00:00.000Z',
+  it('envía la invitación, invalida la lista y vuelve con el aviso', async function () {
+    invitarSimulado.mockResolvedValue({
+      usuario: {
+        id: 20,
+        nombre: 'Nueva encargada',
+        telefono: null,
+        correo: 'nueva@correo.co',
+        correoVerificado: false,
+        clase: 'empleado',
+        rolAsignado: { id: 6, nombre: 'Bodega nocturna', clase: 'empleado' },
+        activo: false,
+        pendienteActivacion: true,
+        creadoEn: '2026-10-06T12:00:00.000Z',
+      },
+      venceEn: '2026-10-09T12:00:00.000Z',
     });
     const { invalidar } = renderizar();
 
     const usuario = await completarFormulario('Bodega nocturna');
-    await usuario.click(screen.getByRole('button', { name: 'Crear usuario' }));
+    await usuario.click(screen.getByRole('button', { name: 'Enviar invitación' }));
 
-    expect(await screen.findByText('Lista con aviso: Usuario creado')).toBeInTheDocument();
-    expect(crearUsuarioSimulado).toHaveBeenCalledWith({
+    expect(
+      await screen.findByText('Lista con aviso: Invitación enviada a nueva@correo.co'),
+    ).toBeInTheDocument();
+    expect(invitarSimulado).toHaveBeenCalledWith({
       nombre: 'Nueva encargada',
-      telefono: '3990003001',
-      contrasena: 'clave-segura',
+      correo: 'nueva@correo.co',
+      telefono: undefined,
       rolId: 6,
-      correo: undefined,
-      direccion: undefined,
     });
     expect(invalidar).toHaveBeenCalledWith({ queryKey: ['usuarios'] });
     expect(invalidar).toHaveBeenCalledWith({ queryKey: ['roles', 'lista'] });
   });
 
-  it('envía la dirección y el correo de un cliente', async function () {
-    crearUsuarioSimulado.mockReturnValue(new Promise(function () {}));
-    renderizar();
-
-    const usuario = await completarFormulario('Cliente');
-    await usuario.type(screen.getByLabelText('Correo (opcional)'), 'cliente@correo.co');
-    await usuario.type(screen.getByLabelText('Dirección'), 'Calle 8 # 1-2');
-    await usuario.click(screen.getByRole('button', { name: 'Crear usuario' }));
-
-    expect(crearUsuarioSimulado).toHaveBeenCalledWith(
-      expect.objectContaining({
-        rolId: 5,
-        correo: 'cliente@correo.co',
-        direccion: 'Calle 8 # 1-2',
-      }),
-    );
-  });
-
-  it('muestra el 409 de teléfono repetido', async function () {
-    crearUsuarioSimulado.mockRejectedValue(new ErrorApi(409, ['El teléfono ya está registrado']));
+  it('envía el teléfono de contacto si se escribe', async function () {
+    invitarSimulado.mockReturnValue(new Promise(function () {}));
     renderizar();
 
     const usuario = await completarFormulario('Empacador');
-    await usuario.click(screen.getByRole('button', { name: 'Crear usuario' }));
+    await usuario.type(screen.getByLabelText('Teléfono (opcional)'), '3990003001');
+    await usuario.click(screen.getByRole('button', { name: 'Enviar invitación' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('El teléfono ya está registrado');
-    expect(screen.getByRole('button', { name: 'Crear usuario' })).toBeEnabled();
-    expect(screen.getByLabelText('Nombre')).toHaveValue('Nueva encargada');
+    expect(invitarSimulado).toHaveBeenCalledWith(
+      expect.objectContaining({ telefono: '3990003001' }),
+    );
   });
 
   it('un rol que ya no existe o es de otra empresa muestra el 400 y conserva el formulario', async function () {
-    crearUsuarioSimulado.mockRejectedValue(new ErrorApi(400, ['El rol no existe']));
+    invitarSimulado.mockRejectedValue(new ErrorApi(400, ['El rol no existe']));
     renderizar();
 
     const usuario = await completarFormulario('Bodega nocturna');
-    await usuario.click(screen.getByRole('button', { name: 'Crear usuario' }));
+    await usuario.click(screen.getByRole('button', { name: 'Enviar invitación' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('El rol no existe');
     expect(screen.getByLabelText('Nombre')).toHaveValue('Nueva encargada');
@@ -170,13 +155,13 @@ describe('PaginaNuevoUsuario', function () {
   });
 
   it('deshabilita el botón mientras envía', async function () {
-    crearUsuarioSimulado.mockReturnValue(new Promise(function () {}));
+    invitarSimulado.mockReturnValue(new Promise(function () {}));
     renderizar();
 
     const usuario = await completarFormulario('Empacador');
-    await usuario.click(screen.getByRole('button', { name: 'Crear usuario' }));
+    await usuario.click(screen.getByRole('button', { name: 'Enviar invitación' }));
 
-    expect(await screen.findByRole('button', { name: 'Guardando…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Enviando…' })).toBeDisabled();
   });
 
   it('Cancelar vuelve a la lista', async function () {

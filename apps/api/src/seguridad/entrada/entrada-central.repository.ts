@@ -9,8 +9,9 @@ export interface EmpresaDeEntrada {
 
 export interface CuentaDeEntrada {
   id: number;
-  contrasenaHash: string;
+  contrasenaHash: string | null;
   activo: boolean;
+  pendiente: boolean;
   verificado: boolean;
 }
 
@@ -31,6 +32,7 @@ export class EntradaCentralRepository {
     const filas = await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
       return tx.$queryRaw<CuentaDeEntrada[]>`
         SELECT u.id, u.contrasena_hash AS "contrasenaHash", u.activo,
+          u.activada_en IS NULL AS "pendiente",
           u.correo_verificado_en IS NOT NULL AS "verificado"
         FROM usuarios u
         WHERE u.empresa_id = ${empresaId} AND lower(btrim(u.correo)) = ${correo}`;

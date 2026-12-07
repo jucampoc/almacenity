@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { Controller, Get } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
+import { hash } from 'bcryptjs';
 import request from 'supertest';
 import type { RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
 import { SoloSesion } from './../src/comun/decoradores/solo-sesion.decorator';
@@ -57,6 +58,22 @@ describe('Usuarios (e2e)', function () {
     return request(app.getHttpServer())
       .post('/api/seguridad/iniciar-sesion')
       .send({ telefono, contrasena });
+  }
+
+  async function crearUsuario(
+    nombre: string,
+    telefono: string,
+    rol: Exclude<RolDeSemilla, 'desarrollador'>,
+  ): Promise<number> {
+    const creado = await prisma.usuario.create({
+      data: {
+        nombre,
+        telefono,
+        ...(await asignacionDeRol(rol)),
+        contrasenaHash: await hash(CONTRASENA_INICIAL, 4),
+      },
+    });
+    return creado.id;
   }
 
   function comoDueno(metodo: 'get' | 'post' | 'patch' | 'put', ruta: string) {
@@ -165,15 +182,7 @@ describe('Usuarios (e2e)', function () {
         .send({ nombre: 'Filtro usuarios e2e', permisos: ['productos.ver'] })
         .expect(201);
       const rolNuevo = (creado.body as { id: number }).id;
-      const usuario = await comoDueno('post', '/api/seguridad/usuarios')
-        .send({
-          nombre: 'Filtro rol nuevo e2e',
-          telefono: `${PREFIJO_TELEFONO}050`,
-          contrasena: CONTRASENA_INICIAL,
-          rolId: idsRol.encargada,
-        })
-        .expect(201);
-      const id = (usuario.body as UsuarioResumen).id;
+      const id = await crearUsuario('Filtro rol nuevo e2e', `${PREFIJO_TELEFONO}050`, 'encargada');
       try {
         await comoDueno('patch', `/api/seguridad/usuarios/${id}`)
           .send({ rolId: rolNuevo })
@@ -211,71 +220,56 @@ describe('Usuarios (e2e)', function () {
     });
   });
 
-  describe('creación, actualización y contraseña', function () {
-    it('crea un empacador y este puede iniciar sesión', async function () {
-      const respuesta = await comoDueno('post', '/api/seguridad/usuarios')
-        .send({
-          nombre: 'Empacador e2e',
-          telefono: TELEFONO_EMPACADOR,
-          contrasena: CONTRASENA_INICIAL,
-          rolId: idsRol.empacador,
-        })
-        .expect(201);
-      const usuario = respuesta.body as UsuarioResumen;
-      idEmpacador = usuario.id;
+  describe('actualización y flujos de credenciales retirados (entrega 7)', function () {
+    beforeAll(async function () {
+      idEmpacador = await crearUsuario('Empacador e2e', TELEFONO_EMPACADOR, 'empacador');
+    });
 
-      expect(usuario).toMatchObject({
-        nombre: 'Empacador e2e',
-        telefono: TELEFONO_EMPACADOR,
-        correo: null,
-        clase: 'empleado',
-        rolAsignado: { id: idsRol.empacador, nombre: 'Empacador', clase: 'empleado' },
-        activo: true,
-      });
-      expect(respuesta.text).not.toContain('contrasena');
+    it('crear usuarios con contraseña y restablecer escribiéndola ya no existen (D100, D101)', async function () {
+      for (const actor of [tokenDueno, tokenEncargada]) {
+        await request(app.getHttpServer())
+          .post('/api/seguridad/usuarios')
+          .set('Authorization', `Bearer ${actor}`)
+          .send({
+            nombre: 'Heredado',
+            telefono: TELEFONO_CLIENTE,
+            contrasena: CONTRASENA_INICIAL,
+            rolId: idsRol.empacador,
+          })
+          .expect(404);
+        await request(app.getHttpServer())
+          .put(`/api/seguridad/usuarios/${idEmpacador}/contrasena`)
+          .set('Authorization', `Bearer ${actor}`)
+          .send({ contrasena: CONTRASENA_NUEVA })
+          .expect(404);
+      }
+      expect(await prisma.usuario.count({ where: { telefono: TELEFONO_CLIENTE } })).toBe(0);
+      await iniciarSesion(TELEFONO_EMPACADOR, CONTRASENA_NUEVA).expect(401);
       await iniciarSesion(TELEFONO_EMPACADOR, CONTRASENA_INICIAL).expect(200);
     });
 
-    it('crea un cliente con su fila en clientes', async function () {
-      const respuesta = await comoDueno('post', '/api/seguridad/usuarios')
-        .send({
-          nombre: 'Cliente e2e',
-          telefono: TELEFONO_CLIENTE,
-          correo: 'cliente.e2e@almacenity.co',
-          contrasena: CONTRASENA_INICIAL,
-          rolId: idsRol.cliente,
-          direccion: 'Calle 99 # 1-01',
-        })
-        .expect(201);
-      const usuario = respuesta.body as UsuarioResumen;
-
-      const cliente = await prisma.cliente.findUnique({ where: { usuarioId: usuario.id } });
-      expect(cliente).toMatchObject({
-        nombre: 'Cliente e2e',
-        telefono: TELEFONO_CLIENTE,
-        direccion: 'Calle 99 # 1-01',
-      });
-    });
-
-    it('actualiza nombre y correo', async function () {
+    it('no cambia el correo de otra persona: el campo ya no se acepta (D117, D123)', async function () {
       const respuesta = await comoDueno('patch', `/api/seguridad/usuarios/${idEmpacador}`)
         .send({ nombre: 'Empacador editado', correo: 'empacador.e2e@almacenity.co' })
+        .expect(400);
+
+      expect(mensajes(respuesta.body)).toEqual(['La propiedad correo no está permitida']);
+      const guardado = await prisma.usuario.findUniqueOrThrow({ where: { id: idEmpacador } });
+      expect(guardado).toMatchObject({ nombre: 'Empacador e2e', correo: null });
+    });
+
+    it('actualiza el nombre', async function () {
+      const respuesta = await comoDueno('patch', `/api/seguridad/usuarios/${idEmpacador}`)
+        .send({ nombre: 'Empacador editado' })
         .expect(200);
 
       expect(respuesta.body).toMatchObject({
         id: idEmpacador,
         nombre: 'Empacador editado',
-        correo: 'empacador.e2e@almacenity.co',
+        pendienteActivacion: false,
+        correoVerificado: false,
       });
-    });
-
-    it('restablece la contraseña con 204 y la nueva funciona', async function () {
-      await comoDueno('put', `/api/seguridad/usuarios/${idEmpacador}/contrasena`)
-        .send({ contrasena: CONTRASENA_NUEVA })
-        .expect(204);
-
-      await iniciarSesion(TELEFONO_EMPACADOR, CONTRASENA_INICIAL).expect(401);
-      await iniciarSesion(TELEFONO_EMPACADOR, CONTRASENA_NUEVA).expect(200);
+      expect(respuesta.text).not.toContain('contrasena');
     });
 
     it('desactiva al usuario y este ya no puede iniciar sesión', async function () {
@@ -283,22 +277,7 @@ describe('Usuarios (e2e)', function () {
         .send({ activo: false })
         .expect(200);
 
-      await iniciarSesion(TELEFONO_EMPACADOR, CONTRASENA_NUEVA).expect(401);
-    });
-
-    it('responde 409 con un teléfono repetido', async function () {
-      const respuesta = await comoDueno('post', '/api/seguridad/usuarios')
-        .send({
-          nombre: 'Repetido',
-          telefono: '3000000001',
-          contrasena: CONTRASENA_INICIAL,
-          rolId: idsRol.empacador,
-        })
-        .expect(409);
-
-      expect((respuesta.body as { message: string }).message).toBe(
-        'El teléfono ya está registrado',
-      );
+      await iniciarSesion(TELEFONO_EMPACADOR, CONTRASENA_INICIAL).expect(401);
     });
 
     it('responde 400 cuando el dueño intenta desactivarse a sí mismo', async function () {
@@ -314,44 +293,6 @@ describe('Usuarios (e2e)', function () {
     it('responde 404 con un usuario inexistente', async function () {
       await comoDueno('patch', '/api/seguridad/usuarios/999999').send({ nombre: 'X' }).expect(404);
     });
-  });
-
-  describe('validaciones', function () {
-    const base = {
-      nombre: 'Validación e2e',
-      telefono: `${PREFIJO_TELEFONO}099`,
-      contrasena: CONTRASENA_INICIAL,
-    };
-
-    it.each([
-      [
-        'teléfono con letras',
-        { ...base, telefono: '300abc4567' },
-        'El teléfono solo puede contener dígitos',
-      ],
-      [
-        'correo inválido',
-        { ...base, correo: 'no-es-correo' },
-        'El correo no tiene un formato válido',
-      ],
-      [
-        'cliente sin dirección',
-        { ...base, rolPredeterminado: 'cliente' },
-        'La dirección es obligatoria para un cliente',
-      ],
-      [
-        'contraseña corta',
-        { ...base, contrasena: 'corta' },
-        'La contraseña debe tener entre 8 y 72 caracteres',
-      ],
-    ])('responde 400 con %s', async function (_caso: string, cuerpo: object, mensaje: string) {
-      const { rolPredeterminado, ...datos } = cuerpo as { rolPredeterminado?: 'cliente' };
-      const respuesta = await comoDueno('post', '/api/seguridad/usuarios')
-        .send({ ...datos, rolId: idsRol[rolPredeterminado ?? 'empacador'] })
-        .expect(400);
-
-      expect([mensajes(respuesta.body)].flat()).toEqual([mensaje]);
-    });
 
     it('responde 400 con un id que no es número', async function () {
       const respuesta = await comoDueno('patch', '/api/seguridad/usuarios/abc')
@@ -364,19 +305,9 @@ describe('Usuarios (e2e)', function () {
 
   describe('vigencia de la sesión', function () {
     async function crearYEntrar(telefono: string, rol: 'empacador' | 'encargada') {
-      const creado = await comoDueno('post', '/api/seguridad/usuarios')
-        .send({
-          nombre: `Vigencia ${rol}`,
-          telefono,
-          contrasena: CONTRASENA_INICIAL,
-          rolId: idsRol[rol],
-        })
-        .expect(201);
+      const id = await crearUsuario(`Vigencia ${rol}`, telefono, rol);
       const sesion = await iniciarSesion(telefono, CONTRASENA_INICIAL).expect(200);
-      return {
-        id: (creado.body as UsuarioResumen).id,
-        token: (sesion.body as RespuestaInicioSesion).tokenAcceso,
-      };
+      return { id, token: (sesion.body as RespuestaInicioSesion).tokenAcceso };
     }
 
     function conToken(ruta: string, token: string) {
@@ -420,74 +351,15 @@ describe('Usuarios (e2e)', function () {
   });
 
   describe('casos límite', function () {
-    function cuerpoEmpacador(telefono: string, cambios: object = {}) {
-      return {
-        nombre: 'Caso límite',
-        telefono,
-        contrasena: CONTRASENA_INICIAL,
-        rolId: idsRol.empacador,
-        ...cambios,
-      };
-    }
-
-    it('guarda el correo en minúsculas y rechaza la misma dirección con otras mayúsculas', async function () {
-      const creado = await comoDueno('post', '/api/seguridad/usuarios')
-        .send(cuerpoEmpacador(`${PREFIJO_TELEFONO}005`, { correo: 'Prueba@Correo.COM' }))
-        .expect(201);
-      const guardado = await prisma.usuario.findUnique({
-        where: { id: (creado.body as UsuarioResumen).id },
-      });
-
-      expect((creado.body as UsuarioResumen).correo).toBe('prueba@correo.com');
-      expect(guardado?.correo).toBe('prueba@correo.com');
-
-      const repetido = await comoDueno('post', '/api/seguridad/usuarios')
-        .send(cuerpoEmpacador(`${PREFIJO_TELEFONO}006`, { correo: 'prueba@correo.com' }))
-        .expect(409);
-      expect((repetido.body as { message: string }).message).toBe('El correo ya está registrado');
-    });
-
     it('rechaza cambiar un cliente a encargada', async function () {
-      const cliente = await comoDueno('post', '/api/seguridad/usuarios')
-        .send(
-          cuerpoEmpacador(`${PREFIJO_TELEFONO}007`, {
-            rolId: idsRol.cliente,
-            direccion: 'Calle 1 # 2-3',
-          }),
-        )
-        .expect(201);
+      const id = await crearUsuario('Caso límite', `${PREFIJO_TELEFONO}007`, 'cliente');
 
-      const respuesta = await comoDueno(
-        'patch',
-        `/api/seguridad/usuarios/${(cliente.body as UsuarioResumen).id}`,
-      )
+      const respuesta = await comoDueno('patch', `/api/seguridad/usuarios/${id}`)
         .send({ rolId: idsRol.encargada })
         .expect(400);
 
       expect((respuesta.body as { message: string }).message).toBe(
         'Un cliente no puede cambiar a un rol de empleado. Crea un usuario nuevo.',
-      );
-    });
-
-    it('dos creaciones simultáneas con el mismo teléfono dan un 201 y un 409, nunca 500', async function () {
-      const cuerpo = cuerpoEmpacador(`${PREFIJO_TELEFONO}008`);
-
-      const respuestas = await Promise.all([
-        comoDueno('post', '/api/seguridad/usuarios').send(cuerpo),
-        comoDueno('post', '/api/seguridad/usuarios').send(cuerpo),
-      ]);
-      const estados = respuestas
-        .map(function (respuesta) {
-          return respuesta.status;
-        })
-        .sort();
-      const conflicto = respuestas.find(function (respuesta) {
-        return respuesta.status === 409;
-      });
-
-      expect(estados).toEqual([201, 409]);
-      expect((conflicto?.body as { message: string }).message).toBe(
-        'El teléfono ya está registrado',
       );
     });
   });
@@ -496,9 +368,11 @@ describe('Usuarios (e2e)', function () {
     it.each([
       ['get', '/api/seguridad/usuarios'],
       ['get', '/api/seguridad/usuarios/1'],
-      ['post', '/api/seguridad/usuarios'],
       ['patch', '/api/seguridad/usuarios/1'],
-      ['put', '/api/seguridad/usuarios/1/contrasena'],
+      ['post', '/api/seguridad/usuarios/invitaciones'],
+      ['post', '/api/seguridad/usuarios/1/invitacion'],
+      ['post', '/api/seguridad/usuarios/1/invitacion/revocar'],
+      ['post', '/api/seguridad/usuarios/1/restablecimiento'],
     ] as const)('%s %s responde 403', async function (metodo, ruta) {
       await request(app.getHttpServer())
         [metodo](ruta)

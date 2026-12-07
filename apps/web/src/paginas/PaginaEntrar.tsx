@@ -6,7 +6,7 @@ import { IndicadorCarga } from '../componentes/IndicadorCarga';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
-import type { EstadoInicioSesion } from '../rutas/navegacion';
+import { RUTA_OLVIDE_CONTRASENA, type EstadoInicioSesion } from '../rutas/navegacion';
 import { RUTA_VERIFICACION_MFA } from '../sesion/almacenamiento';
 import { useSesion } from '../sesion/useSesion';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
@@ -124,6 +124,12 @@ export function PaginaEntrar() {
             {enviando ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
+        <Link
+          to={RUTA_OLVIDE_CONTRASENA}
+          className="mt-4 flex min-h-12 items-center justify-center text-cuerpo font-semibold text-texto-primario underline"
+        >
+          Olvidé mi contraseña
+        </Link>
         <Link
           to="/catalogo"
           className="mt-6 block text-center text-cuerpo font-semibold text-texto-primario underline"

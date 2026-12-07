@@ -1053,7 +1053,7 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 4. **Sesiones y límites** (D55, D69, D81, D82, D136, D139, D142, D149, D163): sesión en el servidor con cookie, máximo de cinco con rechazo de la sexta, contadores en PostgreSQL con el umbral de D80 y umbrales por IP y operación en configuración explícita. **Infraestructura implementada y probada en una base desechable; migración sin aplicar en ninguna base real; desde la entrega 5 las emite la entrada central (secciones 8.4 y 8.5).**
 5. **Entrada central** (D76, D97 a D99, D136): código de empresa, correo y contraseña en `app.almacenity.com`, Argon2id con rehash y contexto de empresa por pestaña. **Implementada y probada en una base desechable, sin migración nueva; convive con el inicio de sesión heredado, sin habilitar en ningún entorno real mientras falten sus variables operativas y las migraciones de las entregas 1 a 4 (sección 8.5).**
 6. **MFA administrativo** (D108, D114, D121, D129, D148, D152): passkeys, TOTP y códigos de recuperación de un solo uso, exigidos antes del panel a las cuentas administrativas. También se exige a la clase `desarrollador` (D152). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real; la recuperación por el soporte central sin factores sigue bloqueada (sección 8.6).**
-7. **Alta, restablecimiento y cambio de correo** (D100, D101, D116, D117, D122, D123, D135, D138, D145, D156, D160): invitaciones como enlace de activación, aceptaciones, restablecimiento iniciado por un administrador y cambio de correo con reautenticación y aviso al correo anterior. Al ponerlos en funcionamiento, retirar los flujos heredados y el acceso del desarrollador a ellos con controles efectivos en la API, no solo con la marca `@FlujoHeredado` (D160).
+7. **Alta, restablecimiento y cambio de correo** (D100, D101, D116, D117, D122, D123, D135, D138, D145, D156, D160): invitaciones como enlace de activación, aceptaciones, restablecimiento iniciado por un administrador y cambio de correo con reautenticación y aviso al correo anterior. Al ponerlos en funcionamiento, retirar los flujos heredados y el acceso del desarrollador a ellos con controles efectivos en la API, no solo con la marca `@FlujoHeredado` (D160). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real; textos legales, proveedor de correo y variables operativas pendientes, y producción bloqueada por D140 y D150 (sección 8.7).**
 8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143, D151): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado. Reclamo de perfiles creados por la empresa con confirmación y prueba de control de un contacto verificable (D151). **Requisito previo para habilitar el registro nuevo (D161):** sustituir el enlace automático por teléfono del registro heredado de HU-12 por ese reclamo; el registro nuevo no puede usar el enlace heredado.
 9. **Migración** (D134, D147): ensayo en un entorno aislado y migración por empresa, reversible y con comprobaciones.
 10. **Google** (D109): método opcional vinculado por `sub`, con MFA para las cuentas administrativas.
@@ -1150,18 +1150,18 @@ Comprobado en la base desechable de las e2e: el `checksum` que guarda Prisma 7 e
   - `/clientes`, con `clientes.gestionar`: pestañas «Activos» e «Inactivos», búsqueda y paginación, alta, edición y «Desactivar perfil» con confirmación en la ficha. El botón «Reactivar» de la pestaña de inactivos solo aparece para la clase `dueno`; a los demás se les indica que solo el Administrador de la empresa puede reactivar. La API aplica la regla aunque la web no la muestre.
   - `/usuarios` sigue reservada a `usuarios.gestionar`, y la creación de usuarios y los roles, a la clase `dueno`.
 
-#### Diferido a la entrega 7
-
-Requiere la invitación por correo y el enlace de restablecimiento aprobados:
+#### Diferido a la entrega 7 (implementado en la entrega 7)
 
 - creación de cuentas de empleados por el Administrador de tienda, con el rol «Empleado» (D113, D119);
 - inicio de restablecimientos por el Administrador de tienda (D101, D106).
 
-No hay contraseña temporal, cuenta inactiva usada como invitación ni otro mecanismo equivalente.
+Ambos están implementados en la entrega 7 con la invitación al correo y el restablecimiento por enlace (sección 8.7). No hay contraseña temporal ni otro mecanismo equivalente.
 
-#### Flujos heredados de credenciales (transición, no conformes)
+#### Flujos heredados de credenciales (retirados en la entrega 7)
 
-Estos flujos de la versión actual **no cumplen D100, D101, D117, D123 ni D156**:
+**Retirados en la entrega 7** (sección 8.7): las tres rutas ya no existen en la API (responden 404), `PATCH /api/seguridad/usuarios/:id` rechaza `correo` con 400, la marca `@FlujoHeredado` se eliminó y nadie, tampoco el desarrollador, puede elegir, escribir o ver la contraseña de otra persona ni sustituir su correo. Lo que sigue se conserva como historial.
+
+Estos flujos de la versión anterior **no cumplían D100, D101, D117, D123 ni D156**:
 
 - crear usuarios eligiendo la contraseña inicial (`POST /api/seguridad/usuarios`);
 - restablecer una contraseña escribiéndola (`PUT /api/seguridad/usuarios/:id/contrasena`);
@@ -1181,7 +1181,7 @@ Se conservan como flujos heredados de transición solo para mantener el acceso d
 - **Puntos de perfiles inactivos que ninguna decisión fija** (D157 a D159 resolvieron los demás):
   - editar o cancelar un pedido pendiente: la persona titular recibe 403 en `PUT` y `POST …/cancelar` de «Mis pedidos» mientras el perfil esté inactivo (conducta que ya existía); los empleados siguen pudiendo editarlo o cancelarlo según sus permisos;
   - consulta del historial de estado (`clientes_estado_historial`): se registra, pero no hay ruta ni pantalla para verlo.
-- **Retiro del acceso del desarrollador** a los flujos heredados: con la entrega 7, mediante controles efectivos en la API (D160). Mientras tanto D156 sigue sin implementar.
+- **Retiro del acceso del desarrollador** a los flujos heredados: hecho en la entrega 7 con el retiro de las rutas (D160). D156 sigue sin implementar en lo que respecta al acceso comercial por defecto.
 
 #### Registro heredado de HU-12 (transitorio, no conforme)
 
@@ -1587,7 +1587,7 @@ El resto de empleados y los clientes no pasan MFA y conservan su comportamiento.
 - Una cuenta administrativa sin factores ni códigos queda sin acceso al panel hasta que exista ese proceso. La pantalla lo dice (`AVISO_SIN_FACTORES`).
 - No se fijaron criterios de prueba de identidad ni de retención: los decide el proceso de soporte central.
 
-**Invitaciones (D122).** No se implementaron. El ingreso pendiente con `requiere: 'enrolamiento'` es el punto que la entrega 7 puede reutilizar para exigir que el primer Administrador configure el MFA al activar la cuenta.
+**Invitaciones (D122).** Implementadas en la entrega 7 (sección 8.7): la activación de una cuenta administrativa devuelve este ingreso pendiente con `requiere: 'enrolamiento'` y la cuenta solo queda activa al configurar el MFA.
 
 **Variables operativas requeridas.** No tienen valores por omisión: mientras falten, el TOTP, la verificación o la gestión responden 503.
 
@@ -1606,7 +1606,7 @@ El resto de empleados y los clientes no pasan MFA y conservan su comportamiento.
 - la purga de ingresos, desafíos y códigos usados o vencidos;
 - la reversión de la migración;
 - el MFA con Google (D109, entrega 10);
-- el enrolamiento al aceptar la invitación (D122, entrega 7);
+- el enrolamiento al aceptar la invitación (D122): hecho en la entrega 7 (sección 8.7);
 - la revisión visual de las pantallas y la prueba de passkeys en navegadores y dispositivos reales.
 
 **Pruebas.**
@@ -1652,4 +1652,91 @@ No se comprobó:
 
 - las passkeys en navegadores y autenticadores reales (las pruebas firman con un autenticador simulado);
 - las pantallas nuevas visualmente en celular, tableta y escritorio;
+- ninguna migración en una base real o de desarrollo.
+
+### 8.7 Estado de la entrega 7 (alta, restablecimiento y cambio de correo)
+
+**Estado: implementada y probada en una base desechable con datos ficticios** (resultados en «Verificación»), con la migración `20270115120000_alta_restablecimiento_correo` **sin aplicar** en la base de desarrollo ni en ninguna base real (D162 antes de desplegar). **Producción sigue bloqueada** por los textos legales (D140, D150), el proveedor de correo (D84, D144) y las variables operativas de esta sección. No se implementaron cuentas ni invitaciones de clientes (entrega 8), la migración de cuentas (entrega 9), Google (entrega 10) ni la contracción (entrega 11).
+
+**Cuentas pendientes** (migración `20270115120000_alta_restablecimiento_correo`):
+
+- `usuarios.activada_en` (nula mientras la cuenta está pendiente; las cuentas existentes quedan activadas); `usuarios.contrasena_hash` y `usuarios.telefono` pasan a ser opcionales;
+- una cuenta invitada nace inactiva, sin contraseña y con el correo sin verificar; no puede iniciar sesión por ningún método;
+- el trigger `usuarios_activacion` y las restricciones `usuarios_activacion_check` y `usuarios_contrasena_activada_check` hacen que la activación ocurra una sola vez y solo con el correo verificado, una contraseña y las dos aceptaciones registradas;
+- `PATCH …/:id` con `activo` sobre una cuenta pendiente responde 409: se reenvía o se anula la invitación.
+
+**Aceptaciones (D138).** Tabla nueva `aceptaciones_cuenta` (empresa, cuenta, finalidad `terminos` o `aviso_tratamiento`, versión y `aceptado_en`), con RLS forzada e inmutable por trigger. Las versiones y las URL vigentes vienen de `CUENTAS_TERMINOS_VERSION`, `CUENTAS_TERMINOS_URL`, `CUENTAS_AVISO_TRATAMIENTO_VERSION` y `CUENTAS_AVISO_TRATAMIENTO_URL` (las cuatro juntas o ninguna). **No se redactó ni se inventó ningún texto legal:** sin esas variables la activación responde 503, y antes de producción los textos requieren revisión jurídica (D140, D150). La activación exige aceptar exactamente las versiones vigentes; si cambiaron mientras la persona llenaba el formulario, responde 409. Las promociones no forman parte de la activación (D138, D141).
+
+**Invitación y activación (D100, D116, D122, D131, D145).**
+
+- Primer Administrador: `POST /api/plataforma/empresas/:id/invitaciones` (operador de plataforma) con `{ nombre, correo }`. La función `invitar_primer_administrador` crea o reutiliza la cuenta pendiente con el rol Administrador predeterminado, invalida la invitación anterior y guarda solo el hash del token nuevo, de 24 horas. Reenviarla a otro correo corrige el de la cuenta pendiente (D123). Se retiraron `emitir_invitacion_dueno`, `aceptar_invitacion_dueno`, la ruta `/api/seguridad/invitaciones/aceptar`, la página `/invitacion` y el limitador de invitaciones por teléfono; `invitaciones_dueno` queda como historial sin acceso de la API.
+- Empleados: `POST /api/seguridad/usuarios/invitaciones` (Administrador de la empresa: `usuarios.gestionar` y clase `dueno`; cualquier rol de clase `dueno` o `empleado` de su empresa) y `POST /api/seguridad/empleados/invitaciones` (`empleados.gestionar` y clase `dueno` o `empleado`; siempre con el rol predeterminado «Empleado», sin elegir rol, D113, D119, D120). La invitación es de 72 horas. Ambos alcances tienen `POST …/:id/invitacion` (reenviar, con corrección opcional del correo) y `POST …/:id/invitacion/revocar`. El Administrador de tienda solo alcanza a empleados comunes de su empresa.
+- Activación: `POST /api/seguridad/activacion/consultar` (nombre, correo, si exige MFA y textos vigentes) y `POST /api/seguridad/activacion` (nombre, contraseña y aceptaciones), solo en el host de `CENTRAL_ORIGEN` y con su `Origin`. El enlace es `https://<CENTRAL_ORIGEN>/activar-cuenta?empresa=<código>#<token>`: el token va en el fragmento y la web lo borra de la barra de direcciones al leerlo. El token es de un solo uso también bajo concurrencia. Al aceptar se verifica el correo, se guarda la contraseña con Argon2id y se registran las aceptaciones.
+- **MFA antes del panel (D108, D122, D152).** Si la cuenta exige MFA (`requiereMfa`), la activación no emite sesión: devuelve el ingreso pendiente de la entrega 6 con `requiere: 'enrolamiento'`, y la cuenta solo queda activa (`activo` y `activada_en`) cuando configura el factor. Las demás cuentas quedan activas y reciben su sesión central.
+- Sin código de empresa la invitación responde 409; sin canal de correo, 503.
+
+**Restablecimiento (D101, D124).**
+
+- Iniciado por un administrador: `POST /api/seguridad/usuarios/:id/restablecimiento` y `POST /api/seguridad/empleados/:id/restablecimiento`. Nadie ve, elige ni escribe la contraseña. Responde 202 con un mensaje genérico; la cuenta pendiente (409, reenviar la invitación) y la inactiva (409) se rechazan explícitamente porque el administrador ya ve su estado.
+- Pedido por la persona: `POST /api/seguridad/restablecimiento` con código de empresa y correo, en el origen central. Responde siempre 202 con el mismo mensaje, exista o no la cuenta; la búsqueda, la emisión y el envío ocurren después de responder (`TareasCuentasService`) para que el tiempo de respuesta no revele si la cuenta existe.
+- Solo se envía al correo verificado de una cuenta activada y activa. El enlace dura una hora y es de un solo uso; emitir uno nuevo invalida el anterior.
+- `POST /api/seguridad/restablecimiento/completar` guarda la contraseña nueva, invalida el cambio de correo pendiente y sube `version_credencial`, que revoca las sesiones centrales y los JWT de las cuentas con MFA.
+
+**Cambio del correo de acceso (D117, D123, D130, D135).**
+
+- Solo la persona titular, con sesión: `POST /api/seguridad/perfil/correo` con el correo nuevo y la contraseña actual; las cuentas con MFA confirman además un factor vigente (reautenticación de la entrega 6).
+- Se envía un enlace de una hora y de un solo uso al correo nuevo y un aviso al anterior. El correo vigente no cambia hasta confirmar; si el enlace falla, vence o se invalida, sigue el anterior. Un correo ya usado en la empresa recibe la misma respuesta genérica.
+- `POST /api/seguridad/correo-acceso/confirmar` cambia el correo, lo deja verificado, sube `version_credencial` (revoca sesiones) y avisa al correo anterior.
+- Ningún administrador ni el desarrollador sustituye el correo de otra persona: `PATCH /api/seguridad/usuarios/:id` y `PATCH /api/seguridad/perfil` ya no aceptan `correo` (400).
+
+**Retiro de los flujos heredados (D156, D160).** Se eliminaron `POST /api/seguridad/usuarios`, `PUT /api/seguridad/usuarios/:id/contrasena` y el cambio de correo ajeno, junto con la marca `@FlujoHeredado`. Es un control efectivo: las rutas responden 404 para todos, también para el desarrollador. Las rutas nuevas de administración rechazan al desarrollador con 403, porque exigen la clase `dueno` (alcance `usuarios`) o `dueno`/`empleado` (alcance `empleados`). Se conserva el inicio de sesión heredado por teléfono para las cuentas que tienen teléfono; la contracción (entrega 11) lo retira. D156 sigue sin implementar en lo que respecta al acceso comercial por defecto del desarrollador.
+
+**Criterio de revocación y MFA al cambiar roles.** El trigger de la entrega 4 sube `version_credencial` al cambiar rol, clase, contraseña, correo o estado, y eso revoca todas las sesiones centrales. El JWT heredado lleva `vc`, pero `validarSesion` solo lo compara en las cuentas que exigen MFA, como en la entrega 6: si un empleado recibe `empleados.gestionar` por un cambio de rol o por un permiso nuevo en su rol, su JWT sin `mfa` deja de valer desde la siguiente solicitud y el siguiente ingreso exige el MFA. Para las cuentas sin MFA se conservó la regla documentada de que un cambio de rol o de permisos aplica desde la siguiente solicitud con el mismo token. **Límite conocido:** un restablecimiento o un cambio de correo no revoca el JWT heredado de una cuenta sin MFA (sí sus sesiones centrales); dura hasta su vencimiento (`JWT_EXPIRACION`) y desaparece con la contracción.
+
+**Límites.** Emisiones de enlaces y fallos de consumo con `LimitesEnlacesService` (entrega 3, `ENLACES_*`). La activación cuenta sus fallos con las claves del propósito `invitacion_empleado` también para el primer Administrador, para que el resultado no revele el tipo de invitación. El restablecimiento y el cambio de correo usan las claves de su propósito.
+
+**Web.**
+
+- Públicas, en el origen central: `/activar-cuenta`, `/olvide-mi-contrasena` (enlace desde `/entrar`), `/restablecer-contrasena` y `/confirmar-correo`.
+- Administración: «Invitar usuario» (`/usuarios/nuevo`, roles de clase `dueno` y `empleado`) e «Invitar empleado» (`/empleados/nuevo`, rol «Empleado» fijo); en la ficha de la cuenta, reenviar o anular la invitación pendiente y enviar el enlace de restablecimiento (`AccionesCuenta`). Los listados marcan «Invitación pendiente». Ya no hay campos de contraseña ni de correo ajeno.
+- Correo propio: tarjeta «Correo de acceso» en `/perfil` (clientes) y página `/correo-de-acceso` en el menú del personal, con reautenticación MFA cuando corresponde.
+
+**Variables operativas requeridas** (sin valores por omisión; vacías en `.env.example`):
+
+- `CUENTAS_TERMINOS_VERSION`, `CUENTAS_TERMINOS_URL`, `CUENTAS_AVISO_TRATAMIENTO_VERSION` y `CUENTAS_AVISO_TRATAMIENTO_URL`, con textos revisados jurídicamente (D140, D150);
+- `CORREO_CUENTAS_CANAL` con un proveedor real (pendiente, D84, D144); `buzon_local` solo vale en desarrollo y pruebas;
+- `CENTRAL_ORIGEN`, `ENLACES_*`, `LIMITES_CUENTAS_*` y `CUENTAS_CLAVE_MFA` de las entregas 3 a 6;
+- las migraciones de las entregas 1 a 6 y `20270115120000_alta_restablecimiento_correo`, aplicadas después de revisar D162.
+
+**Pendiente:**
+
+- textos legales, proveedor de correo y umbrales (tareas operativas);
+- la recuperación por el soporte central sin factores (D129), que sigue bloqueada;
+- el acceso comercial por defecto del desarrollador (D156);
+- la revocación del JWT heredado de cuentas sin MFA al restablecer o cambiar el correo (límite conocido, se resuelve con la contracción);
+- la reversión de la migración;
+- la revisión visual de las pantallas.
+
+**Pruebas.**
+
+- Unitarias nuevas en `seguridad/cuentas/`: activación, gestión de cuentas (alcances, roles invitables y rechazos), restablecimiento, cambio de correo y textos legales; y `restablecimiento.service.spec.ts` comprueba que la emisión pública ocurre dentro de la transacción de la empresa.
+- E2E nueva `test/cuentas.e2e-spec.ts`: invitaciones de 72 horas, activación con y sin MFA, alcance del Administrador de tienda (solo rol «Empleado» y solo empleados comunes), roles rechazados, reenvío con corrección del correo, anulación, concurrencia, vencimiento, 403 del desarrollador y de la encargada, 404 de las rutas heredadas, aislamiento entre empresas y enlaces que no sirven con el código de otra empresa; restablecimiento (una hora, un solo uso bajo concurrencia, revocación de sesiones, invalidación del anterior y del cambio de correo, cuentas sin verificar, pendientes o inactivas, respuesta pública genérica, vencimiento y origen); cambio de correo (reautenticación, enlace al nuevo, aviso al anterior, correo vigente hasta confirmar, correo en uso y segundo factor); y el cambio de rol que da permisos administrativos.
+- E2E reescrita `test/alta-empresas.e2e-spec.ts` (invitación del primer Administrador al correo, 24 horas, MFA antes de activar, concurrencia, reenvío, versiones de aceptación, límites, privilegios y triggers) y actualizadas las de aislamiento, privilegios, enlaces, suspensión, límites de plataforma, usuarios, roles, perfil, registro y acceso por rol.
+- Web: `paginas/cuentas/cuentas.test.tsx` (activar, restablecer y confirmar), `paginas/cuentas/PaginaCorreoAcceso.test.tsx` (con y sin MFA, y la reautenticación fuera del formulario del correo), `paginas/empleados/PaginaInvitarEmpleado.test.tsx` y las de usuarios, perfil y menú actualizadas.
+
+**Verificación.**
+
+Se usó un PostgreSQL desechable, destruido al terminar: un contenedor con datos en `tmpfs`, sin volúmenes y en un puerto local aleatorio distinto de 5432. Nunca se usó la base de desarrollo ni una base real, y el correo usó solo el buzón local de pruebas.
+
+- **Primera corrida completa:** 28 suites y 100 pruebas fallaron. La comprobación de `vc` en todos los JWT heredados revocaba el token al cambiar de rol, y las suites que ajustan permisos cambiando el rol del usuario seguían usando el mismo token. Se volvió al criterio de la entrega 6 (solo cuentas con MFA) y se documentó el límite.
+- **Segunda corrida:** falló `roles-administracion`, que aún creaba usuarios con la ruta heredada retirada; ahora invita y activa por el buzón local.
+- **Suite e2e completa: 128 suites y 2829 de 2829 pruebas aprobadas.**
+- Unitarias: api, 128 suites y 1926 pruebas; web, 132 archivos y 1979 pruebas. En dos corridas completas de la web falló una prueba distinta cada vez en archivos que esta entrega no tocó (`catalogo/Descuentos.test.tsx` y `cobros/PaginaCobros.completadas.test.tsx`); ambas pasan solas y la tercera corrida completa pasó entera. Parecen intermitentes por tiempos bajo carga; no se investigaron.
+- Tipos de la api (`tsc --noEmit`, que incluye `src`, `test` y `prisma`), de la web (`tsc -b`) y de `packages/tipos`, lint de las tres y formato del repositorio, sin errores.
+
+No se comprobó:
+
+- el envío con un proveedor de correo real;
+- las pantallas nuevas visualmente en celular, tableta y escritorio;
+- las passkeys en dispositivos reales durante la activación;
 - ninguna migración en una base real o de desarrollo.

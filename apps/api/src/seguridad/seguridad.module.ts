@@ -16,9 +16,21 @@ import { LimitesEnlacesService } from './enlaces/limites-enlaces.service';
 import { EmpleadosController } from './empleados/empleados.controller';
 import { EmpleadosRepository } from './empleados/empleados.repository';
 import { EmpleadosService } from './empleados/empleados.service';
-import { InvitacionesController } from './invitaciones/invitaciones.controller';
-import { InvitacionesRepository } from './invitaciones/invitaciones.repository';
-import { InvitacionesService } from './invitaciones/invitaciones.service';
+import { ActivacionController } from './cuentas/activacion.controller';
+import { ActivacionService } from './cuentas/activacion.service';
+import { CambioCorreoService } from './cuentas/cambio-correo.service';
+import { CentralCuentasService } from './cuentas/central-cuentas.service';
+import {
+  CorreoAccesoController,
+  EmpleadosCuentasController,
+  RestablecimientoController,
+  UsuariosCuentasController,
+} from './cuentas/cuentas.controller';
+import { CuentasRepository } from './cuentas/cuentas.repository';
+import { GestionCuentasService } from './cuentas/gestion-cuentas.service';
+import { RestablecimientoService } from './cuentas/restablecimiento.service';
+import { TareasCuentasService } from './cuentas/tareas-cuentas';
+import { TextosLegalesService } from './cuentas/textos-legales';
 import { PermisosController } from './permisos/permisos.controller';
 import { PermisosRepository } from './permisos/permisos.repository';
 import { PermisosService } from './permisos/permisos.service';
@@ -68,8 +80,12 @@ import { SesionesCuentaService } from './sesiones/sesiones-cuenta.service';
     SeguridadController,
     PermisosController,
     RolesController,
-    InvitacionesController,
+    UsuariosCuentasController,
+    EmpleadosCuentasController,
     EmpleadosController,
+    ActivacionController,
+    RestablecimientoController,
+    CorreoAccesoController,
     SesionesCuentaController,
     EntradaCentralController,
     IngresosMfaController,
@@ -82,8 +98,14 @@ import { SesionesCuentaService } from './sesiones/sesiones-cuenta.service';
     PermisosRepository,
     RolesService,
     RolesRepository,
-    InvitacionesService,
-    InvitacionesRepository,
+    CuentasRepository,
+    CentralCuentasService,
+    TextosLegalesService,
+    TareasCuentasService,
+    ActivacionService,
+    GestionCuentasService,
+    RestablecimientoService,
+    CambioCorreoService,
     EmpleadosService,
     EmpleadosRepository,
     EnlacesCuentaService,

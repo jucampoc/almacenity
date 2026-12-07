@@ -89,13 +89,19 @@ describe('DisenoAplicacion', function () {
     renderizar(crearSesion({ usuario: DISTRIBUIDOR }));
 
     const [menuLateral, barra] = screen.getAllByRole('navigation', { name: 'Secciones' });
-    expect(nombresDeEnlaces(menuLateral)).toEqual(['Pedidos', 'Catálogo', 'Entregas', 'Cobros']);
+    expect(nombresDeEnlaces(menuLateral)).toEqual([
+      'Pedidos',
+      'Catálogo',
+      'Entregas',
+      'Cobros',
+      'Correo de acceso',
+    ]);
     expect(nombresDeEnlaces(barra)).toEqual(['Pedidos', 'Catálogo', 'Entregas', 'Cobros']);
     expect(within(barra).getByRole('link', { name: 'Pedidos' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(within(barra).queryByRole('button', { name: 'Más' })).not.toBeInTheDocument();
+    expect(within(barra).getByRole('button', { name: 'Más' })).toBeInTheDocument();
     expect(screen.getAllByText('Distribuidor').length).toBeGreaterThan(0);
     expect(screen.getByText('Contenido')).toBeInTheDocument();
   });
@@ -172,6 +178,7 @@ describe('DisenoAplicacion', function () {
       'Catálogo',
       'Entregas',
       'Cobros',
+      'Correo de acceso',
     ]);
 
     await usuario.click(within(panel).getByRole('link', { name: 'Ubicaciones' }));

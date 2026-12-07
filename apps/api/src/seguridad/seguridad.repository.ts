@@ -30,6 +30,7 @@ export interface UsuarioParaCambio {
   clase: ClaseUsuario;
   rolId: number | null;
   activo: boolean;
+  pendiente: boolean;
 }
 
 export type Transaccion = Prisma.TransactionClient;
@@ -138,19 +139,11 @@ export class SeguridadRepository {
 
   async bloquearUsuarioParaCambio(tx: Transaccion, id: number): Promise<UsuarioParaCambio | null> {
     const filas = await tx.$queryRaw<UsuarioParaCambio[]>`
-      SELECT id, clase::text AS clase, rol_id AS "rolId", activo
+      SELECT id, clase::text AS clase, rol_id AS "rolId", activo, activada_en IS NULL AS pendiente
       FROM usuarios
       WHERE id = ${id} AND empresa_id = ${empresaExigida()}
       FOR UPDATE`;
     return filas[0] ?? null;
-  }
-
-  buscarUsuarioPorCorreo(correo: string, tx?: Transaccion): Promise<Usuario | null> {
-    return this.prisma.conTransaccion(tx, function (cliente) {
-      return cliente.usuario.findUnique({
-        where: { empresaId_correo: { empresaId: empresaExigida(), correo } },
-      });
-    });
   }
 
   buscarUsuarioPorCorreoEnEmpresaPublica(
@@ -198,25 +191,6 @@ export class SeguridadRepository {
         },
         orderBy: { nombre: 'asc' },
       });
-    });
-  }
-
-  crearUsuario(tx: Transaccion, datos: DatosNuevoUsuario): Promise<UsuarioConRol> {
-    return tx.usuario.create({
-      data: { ...datos, empresaId: empresaExigida() },
-      include: { rolAsignado: SELECCION_ROL_ASIGNADO },
-    });
-  }
-
-  async crearClienteDeUsuario(tx: Transaccion, usuario: Usuario, direccion: string): Promise<void> {
-    await tx.cliente.create({
-      data: {
-        empresaId: usuario.empresaId,
-        usuarioId: usuario.id,
-        nombre: usuario.nombre,
-        telefono: usuario.telefono,
-        direccion,
-      },
     });
   }
 

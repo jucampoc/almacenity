@@ -7,7 +7,6 @@ import type {
   SolicitudActualizarPerfil,
   SolicitudCambiarContrasena,
   SolicitudRegistroCliente,
-  SolicitudAceptarInvitacion,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
@@ -22,13 +21,6 @@ export function registrarCliente(
   solicitud: SolicitudRegistroCliente,
 ): Promise<RespuestaInicioSesion> {
   return solicitar<RespuestaInicioSesion>('/seguridad/registro', {
-    metodo: 'POST',
-    cuerpo: solicitud,
-  });
-}
-
-export function aceptarInvitacion(solicitud: SolicitudAceptarInvitacion): Promise<void> {
-  return solicitar<void>('/seguridad/invitaciones/aceptar', {
     metodo: 'POST',
     cuerpo: solicitud,
   });

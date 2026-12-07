@@ -477,6 +477,19 @@ const CASOS_POSTERIORES: CasoUsuario[] = [
       };
     },
   },
+  {
+    tabla: 'aceptaciones_cuenta',
+    columna: 'usuario_id',
+    opcional: false,
+    fila: function (cadena, _usuario, valor) {
+      return {
+        empresa_id: cadena.empresaId,
+        usuario_id: valor,
+        finalidad: 'terminos',
+        version: 'version-de-prueba',
+      };
+    },
+  },
 ];
 
 const TODOS_LOS_CASOS = [...CASOS, ...CASOS_POSTERIORES];

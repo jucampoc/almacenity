@@ -35,3 +35,14 @@ export function esperaRestanteMs(
   const demora = DEMORAS_PROGRESIVAS_MS[registro.fallos - 1] ?? 0;
   return Math.max(0, Math.min(registro.ultimo + demora, finVentana) - ahora);
 }
+
+export function leerLimite(variable: string, valor: string | undefined, omision: number): number {
+  if (valor === undefined || valor.trim() === '') {
+    return omision;
+  }
+  const numero = Number(valor);
+  if (!Number.isInteger(numero) || numero < 1) {
+    throw new Error(`${variable} debe ser un entero mayor o igual que 1.`);
+  }
+  return numero;
+}

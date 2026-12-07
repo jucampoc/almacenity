@@ -27,6 +27,7 @@ import {
 import { SesionesCuentaService } from '../sesiones/sesiones-cuenta.service';
 import { SeguridadService } from '../seguridad.service';
 import { IngresosMfaService } from '../mfa/ingresos-mfa.service';
+import { ActivacionService } from '../cuentas/activacion.service';
 import { EntradaCentralRepository } from './entrada-central.repository';
 
 export const MENSAJE_ENTRADA_INVALIDA =
@@ -63,6 +64,7 @@ export class EntradaCentralService {
     private readonly repositorio: EntradaCentralRepository,
     private readonly seguridad: SeguridadService,
     private readonly ingresosMfa: IngresosMfaService,
+    private readonly activacion: ActivacionService,
   ) {}
 
   private exigirOrigenCentral(contexto: ContextoEntrada): boolean {
@@ -103,7 +105,7 @@ export class EntradaCentralService {
       !empresa.activa ||
       empresa.estadoOperativo !== ESTADO_EMPRESA_OPERATIVA ||
       !cuenta ||
-      !cuenta.activo ||
+      !(cuenta.activo || cuenta.pendiente) ||
       !cuenta.verificado ||
       !verificacion.valida
     ) {
@@ -112,16 +114,26 @@ export class EntradaCentralService {
     }
     await this.limites.registrarExito(intento);
     const contrasena = {
-      hashVerificado: cuenta.contrasenaHash,
+      hashVerificado: cuenta.contrasenaHash as string,
       hashNuevo: verificacion.requiereRehash
         ? await hashearContrasenaCuenta(solicitud.contrasena)
         : null,
     };
-    const vigente = await this.seguridad.obtenerUsuarioVigente(cuenta.id, empresa.id);
-    if (!vigente) {
-      throw entradaInvalida();
+    let conMfa: boolean;
+    if (cuenta.pendiente) {
+      const resuelta = await this.activacion.resolverPendiente(empresa.id, cuenta.id);
+      if (!resuelta.requiereMfa && !resuelta.activada) {
+        throw entradaInvalida();
+      }
+      conMfa = resuelta.requiereMfa;
+    } else {
+      const vigente = await this.seguridad.obtenerUsuarioVigente(cuenta.id, empresa.id);
+      if (!vigente) {
+        throw entradaInvalida();
+      }
+      conMfa = requiereMfa(vigente.clase, vigente.permisos);
     }
-    if (requiereMfa(vigente.clase, vigente.permisos)) {
+    if (conMfa) {
       const ingreso = await this.ingresosMfa.crear({
         empresaId: empresa.id,
         usuarioId: cuenta.id,

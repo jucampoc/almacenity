@@ -4,14 +4,10 @@ import { Link, useParams } from 'react-router';
 import type { SolicitudActualizarUsuario, UsuarioResumen } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { clavesRoles } from '../../api/roles';
-import {
-  actualizarUsuario,
-  clavesUsuarios,
-  obtenerUsuario,
-  restablecerContrasena,
-} from '../../api/usuarios';
+import { actualizarUsuario, clavesUsuarios, obtenerUsuario } from '../../api/usuarios';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { MensajeError } from '../../componentes/MensajeError';
+import { AccionesCuenta } from '../../componentes/cuentas/AccionesCuenta';
 import { ConfirmacionDesactivacion } from '../../componentes/formulario/ConfirmacionDesactivacion';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
@@ -38,20 +34,17 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
   const puedeAsignarRol = esDueno(sesion.usuario) && !esCliente && !esDesarrollador;
   const [base, asignarBase] = useState(usuario);
   const [nombre, asignarNombre] = useState(usuario.nombre);
-  const [correo, asignarCorreo] = useState(usuario.correo ?? '');
   const [rolId, asignarRolId] = useState<number | null>(usuario.rolAsignado?.id ?? null);
   const desactivacion = useDesactivacionConfirmada(usuario.activo);
 
   const cambios: SolicitudActualizarUsuario = calcularCambios(
     {
       nombre: base.nombre,
-      correo: base.correo,
       rolId: base.rolAsignado?.id ?? undefined,
       activo: base.activo,
     },
     {
       nombre,
-      correo: correo.trim() === '' ? null : correo.trim(),
       rolId: rolId ?? undefined,
       activo: desactivacion.activo,
     },
@@ -70,7 +63,6 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
     onSuccess: async function (actualizado) {
       asignarBase(actualizado);
       asignarNombre(actualizado.nombre);
-      asignarCorreo(actualizado.correo ?? '');
       asignarRolId(actualizado.rolAsignado?.id ?? null);
       desactivacion.reiniciar(actualizado.activo);
       clienteConsultas.setQueryData(clavesUsuarios.detalle(usuario.id), actualizado);
@@ -98,11 +90,19 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
     >
       <h2 className="text-cuerpo-destacado font-semibold text-texto">Datos del usuario</h2>
       <div className="flex flex-col gap-1">
-        <span className={CLASES_ETIQUETA}>Teléfono</span>
-        <span className="text-texto">{usuario.telefono}</span>
+        <span className={CLASES_ETIQUETA}>Correo de acceso</span>
+        <span className="break-all text-texto">{usuario.correo ?? 'Sin correo'}</span>
         <span className="text-cuerpo-pequeno text-texto-suave">
-          El teléfono no se puede cambiar.
+          {usuario.pendienteActivacion
+            ? 'Se verifica cuando la persona acepta la invitación.'
+            : usuario.correoVerificado
+              ? 'Verificado. Solo la persona puede cambiarlo desde su perfil.'
+              : 'Sin verificar. Solo la persona puede cambiarlo desde su perfil.'}
         </span>
+      </div>
+      <div className="flex flex-col gap-1">
+        <span className={CLASES_ETIQUETA}>Teléfono</span>
+        <span className="text-texto">{usuario.telefono ?? 'Sin teléfono'}</span>
       </div>
       <CampoTexto
         id="nombre"
@@ -112,17 +112,6 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
         value={nombre}
         onChange={function (evento) {
           asignarNombre(evento.target.value);
-        }}
-      />
-      <CampoTexto
-        id="correo"
-        etiqueta="Correo (opcional)"
-        type="email"
-        maxLength={150}
-        ayuda="Déjalo vacío para quitar el correo."
-        value={correo}
-        onChange={function (evento) {
-          asignarCorreo(evento.target.value);
         }}
       />
       {puedeAsignarRol ? (
@@ -150,7 +139,7 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
       <label className="flex items-center gap-2 text-texto">
         <input
           type="checkbox"
-          disabled={esPropio}
+          disabled={esPropio || base.pendienteActivacion}
           checked={desactivacion.activo}
           onChange={function (evento) {
             desactivacion.cambiarActivo(evento.target.checked);
@@ -159,6 +148,11 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
         />
         Usuario activo
       </label>
+      {base.pendienteActivacion && (
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          La cuenta se activa cuando la persona acepta la invitación.
+        </p>
+      )}
       {esPropio && (
         <p className="text-cuerpo-pequeno text-texto-suave">
           No puedes cambiar tu propio rol ni desactivarte.
@@ -181,58 +175,6 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
           className={CLASES_BOTON_PRINCIPAL}
         >
           {mutacion.isPending ? 'Guardando…' : 'Guardar cambios'}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-interface PropiedadesFormularioContrasena {
-  id: number;
-}
-
-function FormularioContrasena({ id }: PropiedadesFormularioContrasena) {
-  const [contrasena, asignarContrasena] = useState('');
-
-  const mutacion = useMutation({
-    mutationFn: function (nueva: string) {
-      return restablecerContrasena(id, { contrasena: nueva });
-    },
-    onSuccess: function () {
-      asignarContrasena('');
-    },
-  });
-
-  function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    mutacion.mutate(contrasena);
-  }
-
-  return (
-    <form
-      onSubmit={enviar}
-      className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
-    >
-      <h2 className="text-cuerpo-destacado font-semibold text-texto">Restablecer contraseña</h2>
-      <CampoTexto
-        id="nueva-contrasena"
-        etiqueta="Nueva contraseña"
-        type="password"
-        autoComplete="new-password"
-        required
-        minLength={8}
-        maxLength={72}
-        ayuda="Entre 8 y 72 caracteres. Compártela con el usuario por un medio seguro."
-        value={contrasena}
-        onChange={function (evento) {
-          asignarContrasena(evento.target.value);
-        }}
-      />
-      <ErroresApi error={mutacion.error} />
-      {mutacion.isSuccess && contrasena === '' && <AvisoExito mensaje="Contraseña restablecida" />}
-      <div>
-        <button type="submit" disabled={mutacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
-          {mutacion.isPending ? 'Restableciendo…' : 'Restablecer contraseña'}
         </button>
       </div>
     </form>
@@ -281,7 +223,13 @@ export function PaginaEditarUsuario() {
     contenido = (
       <>
         <FormularioDatos key={consulta.data.id} usuario={consulta.data} />
-        <FormularioContrasena id={consulta.data.id} />
+        <AccionesCuenta
+          usuario={consulta.data}
+          alcance="usuarios"
+          alActualizar={async function () {
+            await consulta.refetch();
+          }}
+        />
       </>
     );
   }

@@ -1,0 +1,107 @@
+import type {
+  DatosActivacion,
+  RespuestaInvitacion,
+  RespuestaSolicitudEnviada,
+  ResultadoActivacion,
+  SolicitudActivarCuenta,
+  SolicitudCambioCorreo,
+  SolicitudCompletarRestablecimiento,
+  SolicitudEnlaceCuenta,
+  SolicitudInvitarEmpleado,
+  SolicitudInvitarUsuario,
+  SolicitudRestablecimientoPropio,
+  UsuarioResumen,
+} from '@almacenity/tipos';
+import { solicitar } from './cliente';
+
+export type AlcanceCuentas = 'usuarios' | 'empleados';
+
+export function consultarActivacion(solicitud: SolicitudEnlaceCuenta): Promise<DatosActivacion> {
+  return solicitar<DatosActivacion>('/seguridad/activacion/consultar', {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function activarCuenta(solicitud: SolicitudActivarCuenta): Promise<ResultadoActivacion> {
+  return solicitar<ResultadoActivacion>('/seguridad/activacion', {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function solicitarRestablecimiento(
+  solicitud: SolicitudRestablecimientoPropio,
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/seguridad/restablecimiento', {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function completarRestablecimiento(
+  solicitud: SolicitudCompletarRestablecimiento,
+): Promise<void> {
+  return solicitar<void>('/seguridad/restablecimiento/completar', {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function solicitarCambioCorreo(
+  solicitud: SolicitudCambioCorreo,
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/seguridad/perfil/correo', {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function confirmarCambioCorreo(
+  solicitud: SolicitudEnlaceCuenta,
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/seguridad/correo-acceso/confirmar', {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function invitarUsuario(solicitud: SolicitudInvitarUsuario): Promise<RespuestaInvitacion> {
+  return solicitar<RespuestaInvitacion>('/seguridad/usuarios/invitaciones', {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function invitarEmpleado(solicitud: SolicitudInvitarEmpleado): Promise<RespuestaInvitacion> {
+  return solicitar<RespuestaInvitacion>('/seguridad/empleados/invitaciones', {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function reenviarInvitacion(
+  alcance: AlcanceCuentas,
+  id: number,
+  correo?: string,
+): Promise<RespuestaInvitacion> {
+  return solicitar<RespuestaInvitacion>(`/seguridad/${alcance}/${id}/invitacion`, {
+    metodo: 'POST',
+    cuerpo: correo ? { correo } : {},
+  });
+}
+
+export function revocarInvitacion(alcance: AlcanceCuentas, id: number): Promise<UsuarioResumen> {
+  return solicitar<UsuarioResumen>(`/seguridad/${alcance}/${id}/invitacion/revocar`, {
+    metodo: 'POST',
+  });
+}
+
+export function iniciarRestablecimiento(
+  alcance: AlcanceCuentas,
+  id: number,
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>(`/seguridad/${alcance}/${id}/restablecimiento`, {
+    metodo: 'POST',
+  });
+}

@@ -2,21 +2,24 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  Inject,
   Injectable,
   NotFoundException,
-  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { RUTA_ACTIVAR_CUENTA } from '@almacenity/tipos';
+import { MENSAJE_ENLACES_NO_DISPONIBLES } from '../../seguridad/cuentas/central-cuentas.service';
 import {
-  MENSAJE_PERMISO_PLATAFORMA,
-  MENSAJE_PLATAFORMA_NO_DISPONIBLE,
-} from '../autenticacion/mensajes-plataforma';
+  MENSAJE_CORREO_INVITACION_EN_USO,
+  MENSAJE_EMPRESA_SIN_CODIGO,
+} from '../../seguridad/cuentas/mensajes-cuentas';
+import { EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
+import { LimitesEnlacesService } from '../../seguridad/enlaces/limites-enlaces.service';
+import { baseDeEnlaceCentral } from '../../seguridad/enlaces/mensajes-enlaces';
+import { normalizarCorreoCuenta } from '../../seguridad/enlaces/vigencias-enlaces';
+import { OrigenCentralService } from '../../seguridad/sesiones/origen-central.service';
+import { MENSAJE_PERMISO_PLATAFORMA } from '../autenticacion/mensajes-plataforma';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
 import { disponible } from '../disponibilidad';
-import { CANAL_INVITACIONES, type CanalInvitaciones } from '../invitaciones/canal-invitaciones';
-import { LimitesInvitacionesService } from '../limites/limites-invitaciones.service';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
 import {
   calcularHashToken,
@@ -44,10 +47,8 @@ export const MENSAJE_CODIGO_EMPRESA_RETIRADO =
 export const MENSAJE_CODIGO_EMPRESA_YA_ASIGNADO =
   'La empresa ya tiene código de empresa y no se puede cambiar.';
 export const MENSAJE_EMPRESA_CON_DUENO = 'La empresa ya tiene dueño; no se puede invitar a otro.';
-export const MENSAJE_INVITACION_INVALIDA_PLATAFORMA = 'El teléfono de la invitación no es válido.';
-export const MENSAJE_ALTA_NO_DISPONIBLE =
-  'El alta de empresas no está disponible: falta el canal de envío de invitaciones.';
-export const RUTA_ACEPTAR_INVITACION = '/invitacion';
+export const MENSAJE_INVITACION_INVALIDA_PLATAFORMA =
+  'El nombre o el correo de la invitación no son válidos.';
 export const MENSAJE_INTERNA_NO_SE_SUSPENDE = 'La empresa interna no se puede suspender.';
 export const MENSAJE_VERSION_ESTADO =
   'El estado de la empresa cambió mientras tanto. Revisa el estado actual e intenta de nuevo.';
@@ -90,6 +91,11 @@ export interface CodigoEmpresaAsignado {
   asignado: boolean;
 }
 
+export interface DatosInvitacionDueno {
+  nombre: string;
+  correo: string;
+}
+
 export interface InvitacionDuenoEmitida {
   empresaId: number;
   venceEn: Date;
@@ -105,38 +111,16 @@ export function normalizarSubdominio(valor: string): string {
   return valor.normalize('NFC').trim().toLowerCase();
 }
 
-export function enlaceDeInvitacion(
-  origenPlataforma: string,
-  dominioPublico: string,
-  subdominio: string,
-  token: string,
-): string {
-  const origen = new URL(origenPlataforma);
-  const dominio = dominioPublico.trim().toLowerCase() || 'localhost';
-  const puerto = origen.port ? `:${origen.port}` : '';
-  return `${origen.protocol}//${subdominio}.${dominio}${puerto}${RUTA_ACEPTAR_INVITACION}#${token}`;
-}
-
 @Injectable()
 export class EmpresasPlataformaService {
   constructor(
     private readonly repositorio: EmpresasPlataformaRepository,
-    private readonly limites: LimitesInvitacionesService,
-    private readonly configuracion: ConfigService,
-    @Optional()
-    @Inject(CANAL_INVITACIONES)
-    private readonly canal: CanalInvitaciones | null,
+    private readonly limites: LimitesEnlacesService,
+    private readonly origenes: OrigenCentralService,
+    private readonly envio: EnvioEnlacesService,
   ) {}
 
-  private exigirCanal(): CanalInvitaciones {
-    if (!this.canal) {
-      throw new ServiceUnavailableException(MENSAJE_ALTA_NO_DISPONIBLE);
-    }
-    return this.canal;
-  }
-
   async crear(sesion: SesionPlataformaActual, datos: DatosEmpresaNueva): Promise<EmpresaNueva> {
-    this.exigirCanal();
     const nombre = datos.nombre.normalize('NFC').trim();
     const identificador = normalizarSubdominio(datos.identificador);
     const subdominio = normalizarSubdominio(datos.subdominio ?? datos.identificador);
@@ -237,40 +221,52 @@ export class EmpresasPlataformaService {
   async invitarDueno(
     sesion: SesionPlataformaActual,
     empresaId: number,
-    telefono: string,
+    datos: DatosInvitacionDueno,
     ip: string,
   ): Promise<InvitacionDuenoEmitida> {
-    const canal = this.exigirCanal();
-    await this.limites.registrarEmision({ ip, empresaId, telefono });
+    const origen = this.origenes.origen;
+    if (!origen) {
+      throw new ServiceUnavailableException(MENSAJE_ENLACES_NO_DISPONIBLES);
+    }
+    const correo = normalizarCorreoCuenta(datos.correo);
+    await this.limites.registrarEmision({
+      proposito: 'invitacion_primer_administrador',
+      ip,
+      empresaId,
+      correo,
+    });
     const token = generarTokenVerificacion();
     const repositorio = this.repositorio;
     const emitida = await disponible(function () {
-      return repositorio.emitirInvitacion(
+      return repositorio.invitarPrimerAdministrador(
         hashDeIdentificadorSesion(sesion.identificador),
         empresaId,
-        telefono,
+        datos.nombre.normalize('NFC').trim(),
+        correo,
         calcularHashToken(token),
       );
     });
     switch (emitida?.resultado) {
-      case 'emitida': {
-        const enlace = enlaceDeInvitacion(
-          this.configuracion.getOrThrow<string>('PLATAFORMA_ORIGEN'),
-          this.configuracion.get<string>('DOMINIO_PUBLICO') ?? '',
-          emitida.subdominio as string,
+      case 'emitida':
+        await this.envio.enviar({
+          proposito: 'invitacion_primer_administrador',
+          destinatario: emitida.correoDestino as string,
+          base: baseDeEnlaceCentral(
+            origen.origen,
+            RUTA_ACTIVAR_CUENTA,
+            emitida.codigoEmpresa as string,
+          ),
           token,
-        );
-        try {
-          await canal.enviar(telefono, enlace);
-        } catch {
-          throw new ServiceUnavailableException(MENSAJE_PLATAFORMA_NO_DISPONIBLE);
-        }
+        });
         return { empresaId, venceEn: emitida.venceEn as Date };
-      }
       case 'inexistente':
         throw new NotFoundException(MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
       case 'con_dueno':
         throw new ConflictException(MENSAJE_EMPRESA_CON_DUENO);
+      case 'sin_codigo':
+        throw new ConflictException(MENSAJE_EMPRESA_SIN_CODIGO);
+      case 'correo_en_uso':
+        throw new ConflictException(MENSAJE_CORREO_INVITACION_EN_USO);
       case 'invalida':
         throw new BadRequestException(MENSAJE_INVITACION_INVALIDA_PLATAFORMA);
       default:

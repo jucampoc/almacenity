@@ -53,6 +53,13 @@ enum AccionEstadoCliente {
   @@map("accion_estado_cliente")
 }
 
+enum FinalidadAceptacionCuenta {
+  terminos
+  aviso_tratamiento
+
+  @@map("finalidad_aceptacion_cuenta")
+}
+
 enum PropositoEnlaceCuenta {
   invitacion_primer_administrador
   invitacion_empleado
@@ -223,6 +230,7 @@ model Empresa {
   mfaCodigosRecuperacion  MfaCodigoRecuperacionCuenta[]
   mfaDesafios             MfaDesafioCuenta[]
   mfaIngresos             MfaIngresoCuenta[]
+  aceptacionesCuenta      AceptacionCuenta[]
   codigoRegistrado        CodigoEmpresa?
 
   @@map("empresas")
@@ -393,14 +401,15 @@ model Usuario {
   id                 Int          @id @default(autoincrement())
   empresaId          Int          @map("empresa_id")
   nombre             String
-  telefono           String
+  telefono           String?
   correo             String?
   correoVerificadoEn DateTime?    @map("correo_verificado_en") @db.Timestamptz(3)
-  contrasenaHash     String       @map("contrasena_hash")
+  contrasenaHash     String?      @map("contrasena_hash")
   clase              ClaseUsuario @default(empleado)
   rolId              Int?         @map("rol_id")
   activo             Boolean      @default(true)
   versionCredencial  Int          @default(1) @map("version_credencial")
+  activadaEn         DateTime?    @default(now()) @map("activada_en") @db.Timestamptz(3)
   creadoEn           DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn      DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
@@ -441,6 +450,7 @@ model Usuario {
   mfaCodigosRecuperacion      MfaCodigoRecuperacionCuenta[]
   mfaDesafios                 MfaDesafioCuenta[]
   mfaIngresos                 MfaIngresoCuenta[]
+  aceptaciones                AceptacionCuenta[]
   empresa                     Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([empresaId, id])
@@ -594,6 +604,23 @@ model EnlaceCuenta {
 
   @@index([empresaId, usuarioId])
   @@map("enlaces_cuenta")
+}
+
+model AceptacionCuenta {
+  id            Int                       @id @default(autoincrement())
+  empresaId     Int                       @map("empresa_id")
+  usuarioId     Int                       @map("usuario_id")
+  finalidad     FinalidadAceptacionCuenta
+  version       String
+  aceptadoEn    DateTime                  @default(now()) @map("aceptado_en") @db.Timestamptz(3)
+  creadoEn      DateTime                  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime                  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "aceptaciones_cuenta_usuario_id_fkey")
+
+  @@index([empresaId, usuarioId])
+  @@map("aceptaciones_cuenta")
 }
 
 model SesionCuenta {

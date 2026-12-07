@@ -8,20 +8,21 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { hash } from 'bcryptjs';
-import { verificarContrasenaCuenta } from './contrasenas/contrasena-cuenta';
+import {
+  hashearContrasenaCuenta,
+  verificarContrasenaCuenta,
+} from './contrasenas/contrasena-cuenta';
 import {
   calcularPermisosDeRol,
-  type CargaToken,
+  type CargaTokenConMfa,
   type FiltroUsuarios,
   type PerfilPropio,
   type RespuestaInicioSesion,
   type SolicitudActualizarPerfil,
   type SolicitudActualizarUsuario,
   type SolicitudCambiarContrasena,
-  type SolicitudCrearUsuario,
   type SolicitudInicioSesion,
   type SolicitudRegistroCliente,
-  type SolicitudRestablecerContrasena,
   type UsuarioResumen,
 } from '@almacenity/tipos';
 import { MENSAJE_TELEFONO_CON_CUENTA, requiereMfa } from '@almacenity/tipos';
@@ -37,7 +38,7 @@ import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restric
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { MENSAJE_ROL_INEXISTENTE } from './roles/roles.service';
 import { exigirAdministracionDeEmpresa, MENSAJE_ROL_DE_DESARROLLADOR } from './administracion';
-import { MENSAJES_USUARIO } from './dto/mensajes-usuario';
+import { MENSAJE_ACTIVACION_PENDIENTE_NO_SE_CAMBIA } from './cuentas/mensajes-cuentas';
 import { IngresosMfaService } from './mfa/ingresos-mfa.service';
 import {
   SeguridadRepository,
@@ -85,8 +86,6 @@ export function sesionDeLaCarga(carga: unknown): SesionDelToken | null {
     vc: typeof vc === 'number' && Number.isInteger(vc) ? vc : null,
   };
 }
-
-export const MENSAJE_ROL_OBLIGATORIO = 'Indica el rol del usuario con rolId';
 
 interface RolResuelto {
   clase: ClaseUsuario;
@@ -221,6 +220,8 @@ export function aResumen(usuario: UsuarioConRol): UsuarioResumen {
     clase: usuario.clase,
     rolAsignado: usuario.rolAsignado,
     activo: usuario.activo,
+    correoVerificado: usuario.correoVerificadoEn !== null,
+    pendienteActivacion: usuario.activadaEn === null,
     creadoEn: usuario.creadoEn.toISOString(),
   };
 }
@@ -329,10 +330,11 @@ export class SeguridadService {
   }
 
   private async emitirSesion(usuario: Usuario): Promise<RespuestaInicioSesion> {
-    const carga: CargaToken = {
+    const carga: CargaTokenConMfa = {
       sub: usuario.id,
       nombre: usuario.nombre,
       empresaId: usuario.empresaId,
+      vc: usuario.versionCredencial,
     };
     const tokenAcceso = await this.jwt.signAsync(carga);
     return {
@@ -396,6 +398,7 @@ export class SeguridadService {
       permisos: vigente.permisos,
       telefono: usuario.telefono,
       correo: usuario.correo,
+      correoVerificado: usuario.correoVerificadoEn !== null,
       clase: vigente.clase,
       rolAsignado: vigente.rolAsignado,
       empresaSuspendida: vigente.empresaSuspendida ?? false,
@@ -408,8 +411,6 @@ export class SeguridadService {
     solicitud: SolicitudActualizarPerfil,
   ): Promise<PerfilPropio> {
     const telefono = solicitud.telefono;
-    const correo =
-      typeof solicitud.correo === 'string' ? normalizarCorreo(solicitud.correo) : solicitud.correo;
     const repositorio = this.repositorio;
     await convertirConflicto(
       repositorio.enTransaccion(async function (tx) {
@@ -424,13 +425,7 @@ export class SeguridadService {
             throw new ConflictException(MENSAJE_TELEFONO_REPETIDO);
           }
         }
-        if (correo) {
-          const otro = await repositorio.buscarUsuarioPorCorreo(correo, tx);
-          if (otro && otro.id !== id) {
-            throw new ConflictException(MENSAJE_CORREO_REPETIDO);
-          }
-        }
-        await repositorio.actualizarUsuario(id, { telefono, correo }, tx);
+        await repositorio.actualizarUsuario(id, { telefono }, tx);
         if (cambiaTelefono) {
           await repositorio.actualizarTelefonoCliente(tx, id, telefono);
         }
@@ -451,7 +446,7 @@ export class SeguridadService {
     }
     await this.repositorio.actualizarContrasena(
       id,
-      await hash(solicitud.contrasenaNueva, COSTO_HASH),
+      await hashearContrasenaCuenta(solicitud.contrasenaNueva),
     );
   }
 
@@ -464,59 +459,17 @@ export class SeguridadService {
     return aResumen(await this.obtenerUsuarioExistente(id));
   }
 
-  async crearUsuario(
-    solicitud: SolicitudCrearUsuario,
-    actor: UsuarioAutenticado,
-  ): Promise<UsuarioResumen> {
-    exigirAdministracionDeEmpresa(actor);
-    const correo = solicitud.correo ? normalizarCorreo(solicitud.correo) : null;
-    await this.verificarTelefonoDisponible(solicitud.telefono);
-    if (correo) {
-      await this.verificarCorreoDisponible(correo, null);
-    }
-    const contrasenaHash = await hash(solicitud.contrasena, COSTO_HASH);
-    const repositorio = this.repositorio;
-    const usuario = await convertirConflicto(
-      convertirRolEliminado(
-        repositorio.enTransaccion(async function (tx) {
-          const destino = await resolverRol(repositorio, tx, solicitud.rolId);
-          if (!destino) {
-            throw new BadRequestException(MENSAJE_ROL_OBLIGATORIO);
-          }
-          if (destino.clase === ClaseUsuario.cliente && !solicitud.direccion) {
-            throw new BadRequestException(MENSAJES_USUARIO.direccionObligatoria);
-          }
-          const creado = await repositorio.crearUsuario(tx, {
-            nombre: solicitud.nombre,
-            telefono: solicitud.telefono,
-            correo,
-            contrasenaHash,
-            ...destino,
-          });
-          if (destino.clase === ClaseUsuario.cliente) {
-            await repositorio.crearClienteDeUsuario(tx, creado, solicitud.direccion as string);
-          }
-          return creado;
-        }),
-      ),
-    );
-    return aResumen(usuario);
-  }
-
   async actualizarUsuario(
     id: number,
     solicitud: SolicitudActualizarUsuario,
     actual: UsuarioAutenticado,
   ): Promise<UsuarioResumen> {
-    const correo =
-      typeof solicitud.correo === 'string' ? normalizarCorreo(solicitud.correo) : solicitud.correo;
     const asignaRol = solicitud.rolId !== undefined;
     if (asignaRol) {
       exigirAdministracionDeEmpresa(actual);
     }
     const afectaRolesActivos = asignaRol || solicitud.activo !== undefined;
     const repositorio = this.repositorio;
-    const verificarCorreo = this.verificarCorreoDisponible.bind(this);
     const actualizado = await convertirConflicto(
       convertirRolEliminado(
         repositorio.enTransaccion(async function (tx) {
@@ -540,14 +493,13 @@ export class SeguridadService {
           const destino = await resolverRol(repositorio, tx, solicitud.rolId);
           validarActualizacion(usuario, destino, solicitud, actual);
           await verificarUltimosActivos(repositorio, tx, usuario, destino, solicitud, empresaId);
-          if (correo) {
-            await verificarCorreo(correo, id, tx);
+          if (usuario.pendiente && solicitud.activo !== undefined) {
+            throw new ConflictException(MENSAJE_ACTIVACION_PENDIENTE_NO_SE_CAMBIA);
           }
           return repositorio.actualizarUsuario(
             id,
             {
               nombre: solicitud.nombre,
-              correo,
               activo: solicitud.activo,
               ...(destino ?? {}),
             },
@@ -559,39 +511,11 @@ export class SeguridadService {
     return aResumen(actualizado);
   }
 
-  async restablecerContrasena(
-    id: number,
-    solicitud: SolicitudRestablecerContrasena,
-    actor: UsuarioAutenticado,
-  ): Promise<void> {
-    const usuario = await this.obtenerUsuarioExistente(id);
-    exigirDesarrolladorSiAplica(actor, usuario.clase);
-    await this.repositorio.actualizarContrasena(id, await hash(solicitud.contrasena, COSTO_HASH));
-  }
-
   private async obtenerUsuarioExistente(id: number): Promise<UsuarioConRol> {
     const usuario = await this.repositorio.buscarUsuarioPorId(id);
     if (!usuario) {
       throw new NotFoundException(MENSAJE_USUARIO_INEXISTENTE);
     }
     return usuario;
-  }
-
-  private async verificarTelefonoDisponible(telefono: string): Promise<void> {
-    const existente = await this.repositorio.buscarUsuarioPorTelefono(telefono);
-    if (existente) {
-      throw new ConflictException(MENSAJE_TELEFONO_REPETIDO);
-    }
-  }
-
-  private async verificarCorreoDisponible(
-    correo: string,
-    idPropio: number | null,
-    tx?: Transaccion,
-  ): Promise<void> {
-    const existente = await this.repositorio.buscarUsuarioPorCorreo(correo, tx);
-    if (existente && existente.id !== idPropio) {
-      throw new ConflictException(MENSAJE_CORREO_REPETIDO);
-    }
   }
 }

@@ -15,10 +15,7 @@ export const TABLAS_SIN_ACCESO_APP = [
   'limites_plataforma',
   'codigos_empresa',
 ];
-export const FUNCIONES_APP = [
-  'contar_desarrolladores_activos()',
-  'aceptar_invitacion_dueno(text, integer, text, text, text)',
-];
+export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
 export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
 export const FUNCIONES_PLATAFORMA = [
   'consumir_verificacion_correo_operador(text)',
@@ -40,7 +37,7 @@ export const FUNCIONES_PLATAFORMA = [
   'verificar_passkey_operador(text, text, text, text, bigint)',
   'cambiar_subdominio_empresa(text, integer, text)',
   'crear_empresa(text, text, text, text)',
-  'emitir_invitacion_dueno(text, integer, text, text)',
+  'invitar_primer_administrador(text, integer, text, text, text)',
   'cambiar_estado_empresa(text, integer, text, text, integer, text)',
   'consultar_limites_plataforma(text[])',
   'registrar_fallos_limites_plataforma(text[], integer)',

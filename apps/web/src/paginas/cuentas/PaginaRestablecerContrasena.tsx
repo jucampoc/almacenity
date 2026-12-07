@@ -1,0 +1,83 @@
+import { useState, type FormEvent } from 'react';
+import { completarRestablecimiento } from '../../api/cuentas';
+import {
+  CamposContrasenaNueva,
+  MENSAJE_CONFIRMACION_DISTINTA,
+} from '../../componentes/cuentas/CamposContrasenaNueva';
+import { EnlaceIncompleto } from '../../componentes/cuentas/EnlaceIncompleto';
+import { MarcoPublico } from '../../componentes/cuentas/MarcoPublico';
+import { useEnlaceCuenta } from '../../componentes/cuentas/useEnlaceCuenta';
+import { ErroresApi } from '../../componentes/formulario/ErroresApi';
+import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
+import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+
+export function PaginaRestablecerContrasena() {
+  useTituloDocumento('Elegir contraseña nueva');
+  const enlace = useEnlaceCuenta();
+  const [contrasena, asignarContrasena] = useState('');
+  const [confirmacion, asignarConfirmacion] = useState('');
+  const [errorConfirmacion, asignarErrorConfirmacion] = useState<string | undefined>();
+  const [enviando, asignarEnviando] = useState(false);
+  const [completado, asignarCompletado] = useState(false);
+  const [error, asignarError] = useState<unknown>(null);
+
+  async function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (!enlace) {
+      return;
+    }
+    asignarError(null);
+    if (contrasena !== confirmacion) {
+      asignarErrorConfirmacion(MENSAJE_CONFIRMACION_DISTINTA);
+      return;
+    }
+    asignarEnviando(true);
+    try {
+      await completarRestablecimiento({ ...enlace, contrasena });
+      asignarCompletado(true);
+    } catch (motivo) {
+      asignarError(motivo);
+      asignarContrasena('');
+      asignarConfirmacion('');
+    } finally {
+      asignarEnviando(false);
+    }
+  }
+
+  let contenido;
+  if (!enlace) {
+    contenido = <EnlaceIncompleto />;
+  } else if (completado) {
+    contenido = (
+      <p role="status" className="text-cuerpo text-texto">
+        Tu contraseña cambió y se cerraron tus sesiones abiertas. Entra con la contraseña nueva.
+      </p>
+    );
+  } else {
+    contenido = (
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={function (evento) {
+          void enviar(evento);
+        }}
+      >
+        <CamposContrasenaNueva
+          contrasena={contrasena}
+          confirmacion={confirmacion}
+          errorConfirmacion={errorConfirmacion}
+          alCambiarContrasena={asignarContrasena}
+          alCambiarConfirmacion={function (valor) {
+            asignarConfirmacion(valor);
+            asignarErrorConfirmacion(undefined);
+          }}
+        />
+        <ErroresApi error={error} />
+        <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
+          {enviando ? 'Guardando…' : 'Guardar contraseña'}
+        </button>
+      </form>
+    );
+  }
+
+  return <MarcoPublico titulo="Elegir contraseña nueva">{contenido}</MarcoPublico>;
+}

@@ -1,6 +1,5 @@
 import {
   IsBoolean,
-  IsEmail,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -17,12 +16,6 @@ export class ActualizarUsuarioDto implements SolicitudActualizarUsuario {
   @IsNotEmpty({ message: MENSAJES_USUARIO.nombreObligatorio })
   @IsOptional()
   nombre?: string;
-
-  @MaxLength(150, { message: MENSAJES_USUARIO.correoLongitud })
-  @IsEmail({}, { message: MENSAJES_USUARIO.correoFormato })
-  @IsString({ message: MENSAJES_USUARIO.correoTexto })
-  @IsOptional()
-  correo?: string | null;
 
   @IsPositive({ message: MENSAJES_USUARIO.rolIdEntero })
   @IsInt({ message: MENSAJES_USUARIO.rolIdEntero })

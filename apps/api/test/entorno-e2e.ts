@@ -3,7 +3,12 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
-import { DOMINIO_E2E, ORIGEN_CENTRAL_E2E, ORIGEN_PLATAFORMA_E2E } from './dominio-e2e';
+import {
+  DOMINIO_E2E,
+  ORIGEN_CENTRAL_E2E,
+  ORIGEN_PLATAFORMA_E2E,
+  TEXTOS_LEGALES_E2E,
+} from './dominio-e2e';
 
 const LIMITES_DE_PRUEBA: Record<string, string> = {
   LIMITE_PETICIONES_POR_MINUTO: '100000',
@@ -17,6 +22,12 @@ const LIMITES_DE_PRUEBA: Record<string, string> = {
   LIMITES_CUENTAS_VERIFICACION_MFA_POR_OPERACION: '100000',
   LIMITES_CUENTAS_REAUTENTICACION_POR_IP: '100000',
   LIMITES_CUENTAS_REAUTENTICACION_POR_OPERACION: '100000',
+  LIMITES_CUENTAS_INICIO_SESION_POR_IP: '100000',
+  LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION: '100000',
+  ENLACES_EMISIONES_POR_IP: '100000',
+  ENLACES_EMISIONES_POR_EMPRESA: '100000',
+  ENLACES_FALLOS_CONSUMO_POR_IP: '100000',
+  ENLACES_FALLOS_CONSUMO_POR_EMPRESA: '100000',
 };
 
 const MENSAJE_SIN_BASE =
@@ -55,6 +66,10 @@ process.env.PURGA_LIMITES_PLATAFORMA = 'desactivada';
 process.env.LIMITES_PLATAFORMA_ALMACEN = 'memoria';
 process.env.PLATAFORMA_CLAVE_MFA = randomBytes(32).toString('base64');
 process.env.CUENTAS_CLAVE_MFA = randomBytes(32).toString('base64');
+process.env.CUENTAS_TERMINOS_VERSION = TEXTOS_LEGALES_E2E.terminos;
+process.env.CUENTAS_TERMINOS_URL = `${ORIGEN_CENTRAL_E2E}/textos-de-prueba/terminos`;
+process.env.CUENTAS_AVISO_TRATAMIENTO_VERSION = TEXTOS_LEGALES_E2E.avisoTratamiento;
+process.env.CUENTAS_AVISO_TRATAMIENTO_URL = `${ORIGEN_CENTRAL_E2E}/textos-de-prueba/aviso`;
 
 for (const [variable, valor] of Object.entries(LIMITES_DE_PRUEBA)) {
   process.env[variable] ??= valor;

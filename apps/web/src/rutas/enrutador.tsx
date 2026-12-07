@@ -1,4 +1,9 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import {
+  RUTA_ACTIVAR_CUENTA,
+  RUTA_CONFIRMAR_CORREO,
+  RUTA_RESTABLECER_CONTRASENA,
+} from '@almacenity/tipos';
 import { DisenoSegunRol } from '../componentes/DisenoSegunRol';
 import { DisenoCatalogo } from '../componentes/catalogo/DisenoCatalogo';
 import { PaginaCarrito } from '../paginas/catalogo/PaginaCarrito';
@@ -10,16 +15,21 @@ import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
 import { PaginaEntrar } from '../paginas/PaginaEntrar';
 import { PaginaIniciarSesion } from '../paginas/PaginaIniciarSesion';
 import { PaginaInicioSegunRol } from '../paginas/PaginaInicioSegunRol';
-import { PaginaInvitacion } from '../paginas/PaginaInvitacion';
+import { PaginaActivarCuenta } from '../paginas/cuentas/PaginaActivarCuenta';
+import { PaginaConfirmarCorreo } from '../paginas/cuentas/PaginaConfirmarCorreo';
+import { PaginaOlvideContrasena } from '../paginas/cuentas/PaginaOlvideContrasena';
+import { PaginaRestablecerContrasena } from '../paginas/cuentas/PaginaRestablecerContrasena';
 import { PaginaMisSesiones } from '../paginas/PaginaMisSesiones';
 import { PaginaSeguridadCuenta } from '../paginas/PaginaSeguridadCuenta';
 import { PaginaVerificacionMfa } from '../paginas/PaginaVerificacionMfa';
 import { PaginaVerificarCorreo } from '../paginas/PaginaVerificarCorreo';
 import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
 import { PaginaPerfil } from '../paginas/PaginaPerfil';
+import { PaginaCorreoAcceso } from '../paginas/cuentas/PaginaCorreoAcceso';
 import { PaginaRegistro } from '../paginas/PaginaRegistro';
 import { PaginaSinPermiso } from '../paginas/PaginaSinPermiso';
 import { RUTA_SEGURIDAD_CUENTA, RUTA_VERIFICACION_MFA } from '../sesion/almacenamiento';
+import { RUTA_OLVIDE_CONTRASENA } from './navegacion';
 import { RutaProtegida } from './RutaProtegida';
 import { SECCIONES, type PaginaSeccion, type Seccion } from './secciones';
 
@@ -54,7 +64,10 @@ export const rutas: RouteObject[] = [
   { path: '/entrar', Component: PaginaEntrar },
   { path: RUTA_VERIFICACION_MFA, Component: PaginaVerificacionMfa },
   { path: '/registro', Component: PaginaRegistro },
-  { path: '/invitacion', Component: PaginaInvitacion },
+  { path: RUTA_ACTIVAR_CUENTA, Component: PaginaActivarCuenta },
+  { path: RUTA_RESTABLECER_CONTRASENA, Component: PaginaRestablecerContrasena },
+  { path: RUTA_CONFIRMAR_CORREO, Component: PaginaConfirmarCorreo },
+  { path: RUTA_OLVIDE_CONTRASENA, Component: PaginaOlvideContrasena },
   { path: '/verificar-correo', Component: PaginaVerificarCorreo },
   {
     Component: DisenoCatalogo,
@@ -76,6 +89,7 @@ export const rutas: RouteObject[] = [
           { path: '/sin-permiso', Component: PaginaSinPermiso },
           { path: '/mis-sesiones', Component: PaginaMisSesiones },
           { path: RUTA_SEGURIDAD_CUENTA, Component: PaginaSeguridadCuenta },
+          { path: '/correo-de-acceso', Component: PaginaCorreoAcceso },
           {
             element: <RutaProtegida soloClase="cliente" />,
             children: [{ path: '/perfil', Component: PaginaPerfil }],

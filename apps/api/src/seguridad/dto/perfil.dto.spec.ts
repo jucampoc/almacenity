@@ -17,15 +17,12 @@ async function errores(clase: new () => object, datos: object): Promise<string[]
 }
 
 describe('ActualizarPerfilDto', function () {
-  it.each([
-    [{}],
-    [{ telefono: '3001234' }],
-    [{ telefono: '123456789012345' }],
-    [{ correo: 'a@b.co' }],
-    [{ correo: null }],
-  ])('acepta %j', async function (datos) {
-    await expect(errores(ActualizarPerfilDto, datos)).resolves.toEqual([]);
-  });
+  it.each([[{}], [{ telefono: '3001234' }], [{ telefono: '123456789012345' }]])(
+    'acepta %j',
+    async function (datos) {
+      await expect(errores(ActualizarPerfilDto, datos)).resolves.toEqual([]);
+    },
+  );
 
   it.each([
     [{ telefono: '123456' }, MENSAJES_USUARIO.telefonoLongitud],
@@ -33,8 +30,6 @@ describe('ActualizarPerfilDto', function () {
     [{ telefono: '300 111 22' }, MENSAJES_USUARIO.telefonoDigitos],
     [{ telefono: null }, MENSAJES_USUARIO.telefonoObligatorio],
     [{ telefono: '' }, MENSAJES_USUARIO.telefonoObligatorio],
-    [{ correo: 'no-es-correo' }, MENSAJES_USUARIO.correoFormato],
-    [{ correo: '' }, MENSAJES_USUARIO.correoFormato],
   ])('rechaza %j', async function (datos, mensaje) {
     await expect(errores(ActualizarPerfilDto, datos)).resolves.toEqual([mensaje]);
   });
@@ -47,6 +42,11 @@ describe('ActualizarPerfilDto', function () {
     });
 
     expect(resultado).toHaveLength(3);
+  });
+
+  it('no acepta el correo: se cambia con reautenticación y verificación (D117)', async function () {
+    await expect(errores(ActualizarPerfilDto, { correo: 'a@b.co' })).resolves.toHaveLength(1);
+    await expect(errores(ActualizarPerfilDto, { correo: null })).resolves.toHaveLength(1);
   });
 });
 

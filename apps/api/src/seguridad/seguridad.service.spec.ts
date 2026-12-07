@@ -395,6 +395,7 @@ describe('SeguridadService.iniciarSesion', function () {
         permisos: [...PERMISOS_ROL_PREDETERMINADO.encargada],
         telefono: '3000000001',
         correo: 'encargada@ejemplo.com',
+        correoVerificado: true,
         clase: 'empleado',
         rolAsignado: { id: 2, nombre: 'Encargada', clase: 'empleado' },
         empresaSuspendida: false,

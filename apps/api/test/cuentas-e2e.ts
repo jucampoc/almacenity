@@ -1,0 +1,140 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import type { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
+import type { MensajeTransaccional } from './../src/comun/correo/correo-transaccional';
+import { PREFIJO_COOKIE_SEGURA } from './../src/seguridad/sesiones/reglas-sesiones';
+import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
+import { HOST_CENTRAL_E2E, ORIGEN_CENTRAL_E2E, TEXTOS_LEGALES_E2E } from './dominio-e2e';
+
+export const ENCABEZADO_EMPRESA = 'X-Almacenity-Empresa';
+export const ENCABEZADO_MFA = 'X-Almacenity-Mfa';
+const PATRON_ENLACE = /(https?:\/\/[^\s#]+)#([A-Za-z0-9_-]{43})/;
+
+export interface EnlaceRecibido {
+  url: string;
+  ruta: string;
+  codigoEmpresa: string;
+  token: string;
+  mensaje: MensajeTransaccional;
+}
+
+export interface SesionCentral {
+  cookie: string;
+  codigoEmpresa: string;
+}
+
+export function mensajesPara(buzon: BuzonLocalCorreo, destinatario: string) {
+  return buzon.mensajes().filter(function (mensaje) {
+    return mensaje.destinatario === destinatario;
+  });
+}
+
+export function enlaceRecibido(buzon: BuzonLocalCorreo, destinatario: string): EnlaceRecibido {
+  const conEnlace = mensajesPara(buzon, destinatario).filter(function (mensaje) {
+    return PATRON_ENLACE.test(mensaje.texto);
+  });
+  const mensaje = conEnlace[conEnlace.length - 1];
+  if (!mensaje) {
+    throw new Error(`No llegó ningún enlace a ${destinatario}`);
+  }
+  const coincidencia = PATRON_ENLACE.exec(mensaje.texto) as RegExpExecArray;
+  const url = new URL(coincidencia[1]);
+  return {
+    url: `${coincidencia[1]}#${coincidencia[2]}`,
+    ruta: url.pathname,
+    codigoEmpresa: url.searchParams.get('empresa') ?? '',
+    token: coincidencia[2],
+    mensaje,
+  };
+}
+
+export async function esperarMensaje(
+  buzon: BuzonLocalCorreo,
+  destinatario: string,
+  cantidad = 1,
+): Promise<MensajeTransaccional[]> {
+  for (let intento = 0; intento < 100; intento += 1) {
+    const recibidos = mensajesPara(buzon, destinatario);
+    if (recibidos.length >= cantidad) {
+      return recibidos;
+    }
+    await new Promise(function (resolver) {
+      setTimeout(resolver, 20);
+    });
+  }
+  return mensajesPara(buzon, destinatario);
+}
+
+export function cookieDeSesionCentral(respuesta: request.Response): string | null {
+  const cabecera = respuesta.headers['set-cookie'] as unknown as string[] | undefined;
+  const linea = (cabecera ?? []).find(function (texto) {
+    return texto.startsWith(PREFIJO_COOKIE_SEGURA);
+  });
+  if (!linea) {
+    return null;
+  }
+  const par = linea.split(';')[0];
+  return par.endsWith('=') ? null : par;
+}
+
+export function peticionCentral(
+  app: INestApplication,
+  metodo: 'get' | 'post' | 'patch' | 'put' | 'delete',
+  ruta: string,
+  sesion?: SesionCentral,
+) {
+  const peticion = request(app.getHttpServer() as Parameters<typeof request>[0])
+    [metodo](ruta)
+    .set('Host', HOST_CENTRAL_E2E)
+    .set('Origin', ORIGEN_CENTRAL_E2E);
+  if (sesion) {
+    peticion.set('Cookie', sesion.cookie).set(ENCABEZADO_EMPRESA, sesion.codigoEmpresa);
+  }
+  return peticion;
+}
+
+export function datosActivacion(
+  enlace: Pick<EnlaceRecibido, 'codigoEmpresa' | 'token'>,
+  contrasena: string,
+  nombre = 'Persona invitada e2e',
+) {
+  return {
+    codigoEmpresa: enlace.codigoEmpresa,
+    token: enlace.token,
+    nombre,
+    contrasena,
+    aceptaciones: {
+      terminos: TEXTOS_LEGALES_E2E.terminos,
+      avisoTratamiento: TEXTOS_LEGALES_E2E.avisoTratamiento,
+    },
+  };
+}
+
+export async function enrolarTotp(app: INestApplication, tokenIngreso: string) {
+  const registro = await peticionCentral(app, 'post', '/api/seguridad/mfa/ingreso/totp')
+    .set(ENCABEZADO_MFA, tokenIngreso)
+    .expect(200);
+  const secreto = (registro.body as { secreto: string }).secreto;
+  const confirmacion = await peticionCentral(
+    app,
+    'post',
+    '/api/seguridad/mfa/ingreso/totp/confirmar',
+  )
+    .set(ENCABEZADO_MFA, tokenIngreso)
+    .send({ codigo: codigoTotp(secreto, pasoDeTiempo(Date.now())) })
+    .expect(200);
+  return { secreto, respuesta: confirmacion };
+}
+
+export function entrarCentral(
+  app: INestApplication,
+  codigoEmpresa: string,
+  correo: string,
+  contrasena: string,
+) {
+  return peticionCentral(app, 'post', '/api/seguridad/entrada').send({
+    codigoEmpresa,
+    correo,
+    contrasena,
+  });
+}

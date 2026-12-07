@@ -33,8 +33,6 @@ const CONTRASENA_PRUEBA = 'clave-seguridad-e2e';
 const TABLAS = ['usuarios', 'usuario_permisos_historial', 'clientes', 'roles', 'rol_permisos'];
 const MARCAS_B = ['Usuario B', 'aislamiento-b.prueba', '3990098'];
 const MENSAJE_INEXISTENTE = 'El usuario no existe';
-const MENSAJE_TELEFONO_REPETIDO = 'El teléfono ya está registrado';
-const MENSAJE_CORREO_REPETIDO = 'El correo ya está registrado';
 const PERMISO_PRUEBA = 'reportes.ver';
 
 type Metodo = 'get' | 'post' | 'patch' | 'put';
@@ -242,116 +240,6 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
         }),
       );
     });
-
-    it('PUT /usuarios/:id/contrasena de B responde 404 y no cambia la contraseña', async function () {
-      await noEncontrado(
-        como(
-          tokenDueno,
-          'put',
-          `/usuarios/${idEncargadaB}/contrasena`,
-          '/usuarios/:id/contrasena',
-        ).send({ contrasena: 'nueva-clave-desde-a' }),
-      );
-      await entrar(semilla.usuarios.encargada.telefono, CONTRASENA_EMPRESA_B, HOST_EMPRESA_B);
-    });
-
-    it('POST /usuarios crea el usuario en la empresa de la sesión', async function () {
-      const respuesta = await como(tokenDueno, 'post', '/usuarios', '/usuarios')
-        .send({
-          nombre: 'Seguridad e2e nuevo',
-          telefono: `${PREFIJO_TELEFONO}003`,
-          contrasena: CONTRASENA_PRUEBA,
-          rolId: (await asignacionDeRol('empacador')).rolId,
-        })
-        .expect(201);
-
-      const fila = await prisma.usuario.findUniqueOrThrow({
-        where: { id: (respuesta.body as UsuarioResumen).id },
-      });
-      expect(fila.empresaId).toBe(EMPRESA_INICIAL_ID);
-    });
-
-    it('POST /usuarios rechaza con 400 una empresa enviada por el cliente', async function () {
-      const antes = await huellaB();
-
-      await como(tokenDueno, 'post', '/usuarios', '/usuarios')
-        .send({
-          nombre: 'Seguridad e2e ajeno',
-          telefono: `${PREFIJO_TELEFONO}004`,
-          contrasena: CONTRASENA_PRUEBA,
-          rolId: (await asignacionDeRol('empacador')).rolId,
-          empresaId: semilla.empresaId,
-        })
-        .expect(400);
-
-      expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}004` } })).toBe(0);
-      expect(await huellaB()).toEqual(antes);
-    });
-
-    it('POST /usuarios con el teléfono y el correo de B crea el usuario en A sin cambiar B', async function () {
-      const antes = await huellaB();
-      const rolId = (await asignacionDeRol('empacador')).rolId;
-
-      const creado = await como(tokenDueno, 'post', '/usuarios', '/usuarios')
-        .send({
-          nombre: 'Seguridad e2e con credenciales de B',
-          telefono: semilla.usuarios.encargada.telefono,
-          correo: 'encargada@aislamiento-b.prueba',
-          contrasena: CONTRASENA_PRUEBA,
-          rolId,
-        })
-        .expect(201);
-      const telefono = await como(tokenDueno, 'post', '/usuarios', '/usuarios')
-        .send({
-          nombre: 'Seguridad e2e repetido',
-          telefono: semilla.usuarios.encargada.telefono,
-          contrasena: CONTRASENA_PRUEBA,
-          rolId,
-        })
-        .expect(409);
-      const correo = await como(tokenDueno, 'post', '/usuarios', '/usuarios')
-        .send({
-          nombre: 'Seguridad e2e repetido',
-          telefono: `${PREFIJO_TELEFONO}005`,
-          correo: 'encargada@aislamiento-b.prueba',
-          contrasena: CONTRASENA_PRUEBA,
-          rolId,
-        })
-        .expect(409);
-
-      const fila = await prisma.usuario.findUniqueOrThrow({
-        where: { id: (creado.body as UsuarioResumen).id },
-      });
-      expect(fila).toMatchObject({
-        empresaId: EMPRESA_INICIAL_ID,
-        telefono: semilla.usuarios.encargada.telefono,
-        correo: 'encargada@aislamiento-b.prueba',
-      });
-      expect((telefono.body as { message: string }).message).toBe(MENSAJE_TELEFONO_REPETIDO);
-      expect((correo.body as { message: string }).message).toBe(MENSAJE_CORREO_REPETIDO);
-      expect(creado.text).not.toContain('Usuario B');
-      expect(await huellaB()).toEqual(antes);
-      await prisma.usuario.delete({ where: { id: fila.id } });
-    });
-
-    it('PATCH /usuarios/:id de A acepta el correo de B y no cambia B', async function () {
-      const antes = await huellaB();
-
-      try {
-        await como(tokenDueno, 'patch', `/usuarios/${idPruebaA}`, '/usuarios/:id')
-          .send({ correo: 'dueno@aislamiento-b.prueba' })
-          .expect(200);
-
-        const fila = await prisma.usuario.findUniqueOrThrow({ where: { id: idPruebaA } });
-        expect(fila).toMatchObject({
-          empresaId: EMPRESA_INICIAL_ID,
-          correo: 'dueno@aislamiento-b.prueba',
-        });
-        expect(await huellaB()).toEqual(antes);
-      } finally {
-        await prisma.usuario.update({ where: { id: idPruebaA }, data: { correo: null } });
-      }
-    });
   });
 
   describe('permisos', function () {
@@ -435,26 +323,25 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
       sinDatosDeB(deA.text);
     });
 
-    it('PATCH /perfil acepta el teléfono y el correo de B sin cambiar B', async function () {
+    it('PATCH /perfil acepta el teléfono de B sin cambiar B', async function () {
       const antes = await huellaB();
       const original = await prisma.usuario.findUniqueOrThrow({ where: { id: idDesarrollador } });
 
       try {
         await como(tokenDesarrollador, 'patch', '/perfil', '/perfil')
-          .send({ telefono: semilla.usuarios.dueno.telefono, correo: 'dueno@aislamiento-b.prueba' })
+          .send({ telefono: semilla.usuarios.dueno.telefono })
           .expect(200);
 
         const fila = await prisma.usuario.findUniqueOrThrow({ where: { id: idDesarrollador } });
         expect(fila).toMatchObject({
           empresaId: EMPRESA_INICIAL_ID,
           telefono: semilla.usuarios.dueno.telefono,
-          correo: 'dueno@aislamiento-b.prueba',
         });
         expect(await huellaB()).toEqual(antes);
       } finally {
         await prisma.usuario.update({
           where: { id: idDesarrollador },
-          data: { telefono: original.telefono, correo: original.correo },
+          data: { telefono: original.telefono },
         });
       }
     });

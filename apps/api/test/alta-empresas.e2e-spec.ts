@@ -7,43 +7,59 @@ import request from 'supertest';
 import {
   PERMISOS_ROL_PREDETERMINADO,
   ROLES_PREDETERMINADOS,
-  type RespuestaInicioSesion,
   type UsuarioResumen,
 } from '@almacenity/tipos';
 import { hashearContrasena } from './../prisma/aprovisionamiento-operadores';
 import { AppModule } from './../src/app.module';
+import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
+import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { MOTIVO_RUTA_PUBLICA, PrismaService } from './../src/prisma/prisma.service';
 import { NOMBRE_COOKIE_SEGURA } from './../src/plataforma/autenticacion/cookie-sesion';
-import {
-  CANAL_INVITACIONES,
-  CanalInvitacionesSimulado,
-} from './../src/plataforma/invitaciones/canal-invitaciones';
 import { ALMACEN_LIMITES_PLATAFORMA } from './../src/plataforma/limites/almacen-limites';
 import { AlmacenLimitesMemoria } from './../src/plataforma/limites/almacen-limites-memoria';
 import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
+import { verificarContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
 import { siguienteNumero } from './../src/ventas/numeracion';
 import { borrarEmpresasDePrueba } from './borrar-empresa-de-prueba';
-import { HOST_PLATAFORMA_E2E, ORIGEN_PLATAFORMA_E2E, hostDeEmpresa } from './dominio-e2e';
+import {
+  cookieDeSesionCentral,
+  datosActivacion,
+  enlaceRecibido,
+  enrolarTotp,
+  entrarCentral,
+  peticionCentral,
+  type EnlaceRecibido,
+  type SesionCentral,
+} from './cuentas-e2e';
+import {
+  HOST_PLATAFORMA_E2E,
+  ORIGEN_CENTRAL_E2E,
+  ORIGEN_PLATAFORMA_E2E,
+  TEXTOS_LEGALES_E2E,
+  hostDeEmpresa,
+} from './dominio-e2e';
+import { desactivarMfaAutomatico } from './mfa-automatico-e2e';
 import { poolPropietario } from './propietario';
 
 const FRASE = 'frase de acceso de alta de empresas e2e';
 const CONTRASENA_DUENO = 'clave-dueno-alta-e2e';
 const PRIVILEGIO_INSUFICIENTE = '42501';
+const RESTRICCION = '23514';
 const HORA_MS = 60 * 60_000;
 const LIMITES: Record<string, string> = {
-  INVITACIONES_EMISIONES_POR_IP: '8',
-  INVITACIONES_EMISIONES_POR_EMPRESA: '3',
-  INVITACIONES_EMISIONES_POR_TELEFONO: '3',
-  INVITACIONES_FALLOS_ACEPTACION_POR_IP: '12',
-  INVITACIONES_FALLOS_ACEPTACION_POR_EMPRESA: '6',
-  INVITACIONES_FALLOS_ACEPTACION_POR_TELEFONO: '4',
-  INVITACIONES_FALLOS_ACEPTACION_POR_INVITACION: '3',
+  ENLACES_EMISIONES_POR_IP: '8',
+  ENLACES_EMISIONES_POR_EMPRESA: '3',
+  ENLACES_EMISIONES_POR_CUENTA: '2',
+  ENLACES_FALLOS_CONSUMO_POR_IP: '10',
+  ENLACES_FALLOS_CONSUMO_POR_EMPRESA: '4',
 };
 const FUNCIONES = [
   { firma: 'crear_empresa(text,text,text,text)', rol: 'DATABASE_URL_PLATAFORMA' },
-  { firma: 'emitir_invitacion_dueno(text,integer,text,text)', rol: 'DATABASE_URL_PLATAFORMA' },
-  { firma: 'aceptar_invitacion_dueno(text,integer,text,text,text)', rol: 'DATABASE_URL' },
+  {
+    firma: 'invitar_primer_administrador(text,integer,text,text,text)',
+    rol: 'DATABASE_URL_PLATAFORMA',
+  },
 ];
 
 interface EmpresaNueva {
@@ -54,15 +70,27 @@ interface EmpresaNueva {
   codigoEmpresa: string | null;
 }
 
-interface FilaInvitacion {
+interface FilaEnlace {
   id: number;
-  telefono: string;
+  usuarioId: number;
+  correo: string;
   tokenHash: string;
   venceEn: Date;
   creadoEn: Date;
-  usadaEn: Date | null;
-  revocadaEn: Date | null;
-  usuarioId: number | null;
+  usadoEn: Date | null;
+  invalidadoEn: Date | null;
+}
+
+interface FilaCuenta {
+  id: number;
+  clase: string;
+  rol: string;
+  correo: string;
+  telefono: string | null;
+  activo: boolean;
+  activadaEn: Date | null;
+  verificado: Date | null;
+  contrasenaHash: string | null;
 }
 
 function urlDe(variable: string): string {
@@ -89,8 +117,8 @@ function sufijo(): string {
   return randomBytes(4).toString('hex');
 }
 
-function telefonoNuevo(): string {
-  return `39902${String(Math.floor(Math.random() * 100_000)).padStart(5, '0')}`;
+function correoNuevo(): string {
+  return `admin.${randomBytes(5).toString('hex')}@alta.prueba`;
 }
 
 async function conRol<T>(variable: string, operacion: (cliente: pg.Client) => Promise<T>) {
@@ -112,9 +140,9 @@ async function codigoDeError(promesa: Promise<unknown>): Promise<string | undefi
   }
 }
 
-describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
+describe('Alta de empresas e invitación del primer Administrador por correo (e2e)', function () {
   let app: NestExpressApplication;
-  let canal: CanalInvitacionesSimulado;
+  let buzon: BuzonLocalCorreo;
   let reloj = Date.now();
   let hashFrase: string;
   let sesionAlta: string;
@@ -172,66 +200,78 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
     return empresa;
   }
 
-  function invitar(empresaId: number, telefono: string, sesion = sesionAlta) {
-    return plataforma('post', `/empresas/${empresaId}/invitaciones`, sesion).send({ telefono });
+  function invitar(empresaId: number, correo: string, sesion = sesionAlta) {
+    return plataforma('post', `/empresas/${empresaId}/invitaciones`, sesion).send({
+      nombre: 'Administradora invitada',
+      correo,
+    });
   }
 
-  async function invitarYObtenerToken(empresaId: number, telefono: string): Promise<string> {
-    await invitar(empresaId, telefono).expect(201);
-    const enviada = canal.enviadas[canal.enviadas.length - 1];
-    expect(enviada.telefono).toBe(telefono);
-    return enviada.enlace.split('#')[1];
+  async function invitarYObtenerEnlace(empresaId: number, correo: string): Promise<EnlaceRecibido> {
+    await invitar(empresaId, correo).expect(201);
+    return enlaceRecibido(buzon, correo);
   }
 
-  function aceptar(subdominio: string, cuerpo: Record<string, unknown>) {
-    return request(app.getHttpServer())
-      .post('/api/seguridad/invitaciones/aceptar')
-      .set('Host', hostDeEmpresa(subdominio))
-      .send(cuerpo);
+  function activar(enlace: Pick<EnlaceRecibido, 'codigoEmpresa' | 'token'>, extra = {}) {
+    return peticionCentral(app, 'post', '/api/seguridad/activacion').send({
+      ...datosActivacion(enlace, CONTRASENA_DUENO, 'Dueña invitada'),
+      ...extra,
+    });
   }
 
-  function datosAceptacion(token: string, telefono: string) {
-    return { token, telefono, nombre: 'Dueña invitada', contrasena: CONTRASENA_DUENO };
+  async function activarConMfa(enlace: EnlaceRecibido): Promise<SesionCentral> {
+    const aceptada = await activar(enlace).expect(200);
+    const pendiente = (aceptada.body as { mfa: { token: string; requiere: string } }).mfa;
+    expect(pendiente.requiere).toBe('enrolamiento');
+    const { respuesta } = await enrolarTotp(app, pendiente.token);
+    return {
+      cookie: cookieDeSesionCentral(respuesta) as string,
+      codigoEmpresa: enlace.codigoEmpresa,
+    };
   }
 
-  async function iniciarSesion(subdominio: string, telefono: string, estado = 200) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .set('Host', hostDeEmpresa(subdominio))
-      .send({ telefono, contrasena: CONTRASENA_DUENO })
-      .expect(estado);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
-  }
-
-  async function invitaciones(empresaId: number): Promise<FilaInvitacion[]> {
-    const { rows } = await poolPropietario().query<FilaInvitacion>(
-      `SELECT id, telefono, token_hash AS "tokenHash", vence_en AS "venceEn", creado_en AS "creadoEn",
-              usada_en AS "usadaEn", revocada_en AS "revocadaEn", usuario_id AS "usuarioId"
-       FROM invitaciones_dueno WHERE empresa_id = $1 ORDER BY id`,
+  async function enlacesDe(empresaId: number): Promise<FilaEnlace[]> {
+    const { rows } = await poolPropietario().query<FilaEnlace>(
+      `SELECT id, usuario_id AS "usuarioId", correo, token_hash AS "tokenHash", vence_en AS "venceEn",
+              creado_en AS "creadoEn", usado_en AS "usadoEn", invalidado_en AS "invalidadoEn"
+       FROM enlaces_cuenta WHERE empresa_id = $1 AND proposito = 'invitacion_primer_administrador'
+       ORDER BY id`,
       [empresaId],
     );
     return rows;
   }
 
-  async function usuariosDe(empresaId: number) {
-    const { rows } = await poolPropietario().query<{ id: number; clase: string; rol: string }>(
-      `SELECT u.id, u.clase, r.rol_origen AS "rol" FROM usuarios u JOIN roles r ON r.id = u.rol_id
+  async function cuentasDe(empresaId: number): Promise<FilaCuenta[]> {
+    const { rows } = await poolPropietario().query<FilaCuenta>(
+      `SELECT u.id, u.clase, r.rol_origen AS "rol", u.correo, u.telefono, u.activo,
+              u.activada_en AS "activadaEn", u.correo_verificado_en AS "verificado",
+              u.contrasena_hash AS "contrasenaHash"
+       FROM usuarios u JOIN roles r ON r.id = u.rol_id
        WHERE u.empresa_id = $1 ORDER BY u.id`,
       [empresaId],
     );
     return rows;
   }
 
+  async function aceptacionesDe(usuarioId: number) {
+    const { rows } = await poolPropietario().query<{ finalidad: string; version: string }>(
+      'SELECT a.finalidad::text AS finalidad, a.version FROM aceptaciones_cuenta a WHERE a.usuario_id = $1 ORDER BY a.finalidad',
+      [usuarioId],
+    );
+    return rows;
+  }
+
   beforeAll(async function () {
+    desactivarMfaAutomatico();
     for (const [variable, valor] of Object.entries(LIMITES)) {
       variablesPrevias[variable] = process.env[variable];
       process.env[variable] = valor;
     }
     hashFrase = await hashearContrasena(FRASE);
-    canal = new CanalInvitacionesSimulado();
+    buzon = new BuzonLocalCorreo('test');
     const modulo = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(CANAL_INVITACIONES)
-      .useValue(canal)
+      .overrideProvider(CORREO_TRANSACCIONAL)
+      .useValue(buzon)
       .overrideProvider(ALMACEN_LIMITES_PLATAFORMA)
       .useValue(
         new AlmacenLimitesMemoria(function () {
@@ -267,7 +307,7 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
       await plataforma('post', '/empresas', sesionSinPermiso)
         .send({ nombre: 'Sin permiso', identificador: `alta-${sufijo()}` })
         .expect(403);
-      await invitar(1, telefonoNuevo(), sesionSinPermiso).expect(403);
+      await invitar(1, correoNuevo(), sesionSinPermiso).expect(403);
       await request(app.getHttpServer())
         .post('/api/plataforma/empresas')
         .set('Host', HOST_PLATAFORMA_E2E)
@@ -308,7 +348,7 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
         [empresa.id],
       );
       expect(roles[0].total).toBe(ROLES_PREDETERMINADOS.length);
-      expect(await usuariosDe(empresa.id)).toEqual([]);
+      expect(await cuentasDe(empresa.id)).toEqual([]);
     });
 
     it('sus números de pedido y de factura empiezan en 1', async function () {
@@ -394,53 +434,48 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
     it('la empresa nueva no ve las otras, las otras no la ven y la plataforma no lee sus datos', async function () {
       const nueva = await crearEmpresa();
       const otra = await crearEmpresa();
-      const telefonoNueva = telefonoNuevo();
-      const telefonoOtra = telefonoNuevo();
-      await aceptar(
-        nueva.subdominio,
-        datosAceptacion(await invitarYObtenerToken(nueva.id, telefonoNueva), telefonoNueva),
-      ).expect(204);
-      await aceptar(
-        otra.subdominio,
-        datosAceptacion(await invitarYObtenerToken(otra.id, telefonoOtra), telefonoOtra),
-      ).expect(204);
-      const tokenNueva = await iniciarSesion(nueva.subdominio, telefonoNueva);
-      const tokenOtra = await iniciarSesion(otra.subdominio, telefonoOtra);
-      const [duenoNueva] = await usuariosDe(nueva.id);
-      const [duenoOtra] = await usuariosDe(otra.id);
+      const correoNueva = correoNuevo();
+      const correoOtra = correoNuevo();
+      const sesionNueva = await activarConMfa(await invitarYObtenerEnlace(nueva.id, correoNueva));
+      const sesionOtra = await activarConMfa(await invitarYObtenerEnlace(otra.id, correoOtra));
+      const [duenoNueva] = await cuentasDe(nueva.id);
+      const [duenoOtra] = await cuentasDe(otra.id);
 
-      const listaNueva = await request(app.getHttpServer())
-        .get('/api/seguridad/usuarios')
-        .set('Host', hostDeEmpresa(nueva.subdominio))
-        .set('Authorization', `Bearer ${tokenNueva}`)
-        .expect(200);
+      const listaNueva = await peticionCentral(
+        app,
+        'get',
+        '/api/seguridad/usuarios',
+        sesionNueva,
+      ).expect(200);
       expect(
         (listaNueva.body as UsuarioResumen[]).map(function (usuario) {
           return usuario.id;
         }),
       ).toEqual([duenoNueva.id]);
-      const listaOtra = await request(app.getHttpServer())
-        .get('/api/seguridad/usuarios')
-        .set('Host', hostDeEmpresa(otra.subdominio))
-        .set('Authorization', `Bearer ${tokenOtra}`)
-        .expect(200);
+      const listaOtra = await peticionCentral(
+        app,
+        'get',
+        '/api/seguridad/usuarios',
+        sesionOtra,
+      ).expect(200);
       expect(
         (listaOtra.body as UsuarioResumen[]).map(function (usuario) {
           return usuario.id;
         }),
       ).toEqual([duenoOtra.id]);
 
-      await request(app.getHttpServer())
-        .get('/api/seguridad/usuarios')
-        .set('Host', hostDeEmpresa('principal'))
-        .set('Authorization', `Bearer ${tokenNueva}`)
-        .expect(401);
-      await request(app.getHttpServer())
-        .get('/api/seguridad/usuarios')
-        .set('Host', hostDeEmpresa(nueva.subdominio))
-        .set('Authorization', `Bearer ${tokenOtra}`)
-        .expect(401);
-      await iniciarSesion('principal', telefonoNueva, 401);
+      await peticionCentral(app, 'get', '/api/seguridad/usuarios', {
+        cookie: sesionNueva.cookie,
+        codigoEmpresa: sesionOtra.codigoEmpresa,
+      }).expect(401);
+      await peticionCentral(app, 'get', '/api/seguridad/usuarios', {
+        cookie: sesionNueva.cookie,
+        codigoEmpresa: 'principal',
+      }).expect(401);
+      await entrarCentral(app, otra.codigoEmpresa as string, correoNueva, CONTRASENA_DUENO).expect(
+        401,
+      );
+      await entrarCentral(app, 'principal', correoNueva, CONTRASENA_DUENO).expect(401);
 
       const enPrincipal = await app
         .get(PrismaService)
@@ -452,7 +487,15 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
       expect(enPrincipal).toEqual([]);
 
       await conRol('DATABASE_URL_PLATAFORMA', async function (cliente) {
-        for (const tabla of ['usuarios', 'roles', 'rol_permisos', 'clientes', 'productos']) {
+        for (const tabla of [
+          'usuarios',
+          'roles',
+          'rol_permisos',
+          'clientes',
+          'productos',
+          'enlaces_cuenta',
+          'aceptaciones_cuenta',
+        ]) {
           expect(await codigoDeError(cliente.query(`SELECT 1 FROM "${tabla}" LIMIT 1`))).toBe(
             PRIVILEGIO_INSUFICIENTE,
           );
@@ -462,203 +505,266 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
   });
 
   describe('invitación', function () {
-    it('envía el enlace por el canal, responde sin token y guarda solo su hash', async function () {
+    it('envía el enlace al correo, responde sin token, guarda solo su hash y crea la cuenta pendiente', async function () {
       const empresa = await crearEmpresa();
-      const telefono = telefonoNuevo();
+      const correo = correoNuevo();
       const antes = Date.now();
-      const respuesta = await invitar(empresa.id, telefono).expect(201);
-      const enviada = canal.enviadas[canal.enviadas.length - 1];
-      const token = enviada.enlace.split('#')[1];
-      expect(enviada.enlace).toBe(
-        `https://${empresa.subdominio}.almacenity.prueba/invitacion#${token}`,
+      const respuesta = await invitar(empresa.id, correo.toUpperCase()).expect(201);
+      const enlace = enlaceRecibido(buzon, correo);
+      expect(enlace.url).toBe(
+        `${ORIGEN_CENTRAL_E2E}/activar-cuenta?empresa=${empresa.codigoEmpresa}#${enlace.token}`,
       );
-      expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(Object.keys(respuesta.body as object).sort()).toEqual(['empresaId', 'venceEn']);
-      expect(respuesta.text).not.toContain(token);
+      expect(respuesta.text).not.toContain(enlace.token);
       const venceEn = new Date((respuesta.body as { venceEn: string }).venceEn).getTime();
       expect(venceEn).toBeGreaterThanOrEqual(antes + 24 * HORA_MS - 60_000);
       expect(venceEn).toBeLessThanOrEqual(Date.now() + 24 * HORA_MS + 60_000);
-      const [fila] = await invitaciones(empresa.id);
-      expect(fila.tokenHash).toBe(sha256(token));
+      const [fila] = await enlacesDe(empresa.id);
+      expect(fila.tokenHash).toBe(sha256(enlace.token));
+      expect(fila.correo).toBe(correo);
       expect(fila.venceEn.getTime() - fila.creadoEn.getTime()).toBe(24 * HORA_MS);
-      expect(JSON.stringify(fila)).not.toContain(token);
+      expect(JSON.stringify(fila)).not.toContain(enlace.token);
+      expect(await cuentasDe(empresa.id)).toEqual([
+        {
+          id: fila.usuarioId,
+          clase: 'dueno',
+          rol: 'dueno',
+          correo,
+          telefono: null,
+          activo: false,
+          activadaEn: null,
+          verificado: null,
+          contrasenaHash: null,
+        },
+      ]);
     });
 
-    it('al aceptar crea al primer dueño con el rol Dueño predeterminado y consume la invitación', async function () {
+    it('consultar muestra los datos y los textos sin consumir el enlace', async function () {
       const empresa = await crearEmpresa();
-      const telefono = telefonoNuevo();
-      const token = await invitarYObtenerToken(empresa.id, telefono);
-      await aceptar(empresa.subdominio, datosAceptacion(token, telefono)).expect(204);
-      const usuarios = await usuariosDe(empresa.id);
-      expect(usuarios).toEqual([
-        { id: expect.any(Number) as number, clase: 'dueno', rol: 'dueno' },
-      ]);
-      const [fila] = await invitaciones(empresa.id);
-      expect(fila.usadaEn).not.toBeNull();
-      expect(fila.usuarioId).toBe(usuarios[0].id);
-      const { rows } = await poolPropietario().query<{ contrasenaHash: string }>(
-        'SELECT contrasena_hash AS "contrasenaHash" FROM usuarios WHERE id = $1',
-        [usuarios[0].id],
-      );
-      expect(rows[0].contrasenaHash).toMatch(/^\$2[aby]\$10\$/);
-      expect(rows[0].contrasenaHash).not.toContain(CONTRASENA_DUENO);
-      const tokenSesion = await iniciarSesion(empresa.subdominio, telefono);
-      const perfil = await request(app.getHttpServer())
-        .get('/api/seguridad/perfil')
-        .set('Host', hostDeEmpresa(empresa.subdominio))
-        .set('Authorization', `Bearer ${tokenSesion}`)
+      const correo = correoNuevo();
+      const enlace = await invitarYObtenerEnlace(empresa.id, correo);
+      const consulta = await peticionCentral(app, 'post', '/api/seguridad/activacion/consultar')
+        .send({ codigoEmpresa: enlace.codigoEmpresa, token: enlace.token })
         .expect(200);
+      expect(consulta.body).toEqual({
+        nombre: 'Administradora invitada',
+        correo,
+        requiereMfa: true,
+        textos: [
+          {
+            finalidad: 'terminos',
+            version: TEXTOS_LEGALES_E2E.terminos,
+            url: `${ORIGEN_CENTRAL_E2E}/textos-de-prueba/terminos`,
+          },
+          {
+            finalidad: 'aviso_tratamiento',
+            version: TEXTOS_LEGALES_E2E.avisoTratamiento,
+            url: `${ORIGEN_CENTRAL_E2E}/textos-de-prueba/aviso`,
+          },
+        ],
+      });
+      const [fila] = await enlacesDe(empresa.id);
+      expect(fila.usadoEn).toBeNull();
+    });
+
+    it('al aceptar verifica el correo y registra las aceptaciones, pero la cuenta solo se activa al configurar el MFA', async function () {
+      const empresa = await crearEmpresa();
+      const correo = correoNuevo();
+      const enlace = await invitarYObtenerEnlace(empresa.id, correo);
+      const aceptada = await activar(enlace).expect(200);
+      const cuerpo = aceptada.body as {
+        codigoEmpresa: string;
+        mfa: { token: string; requiere: string };
+      };
+      expect(cuerpo.codigoEmpresa).toBe(empresa.codigoEmpresa);
+      expect(cuerpo.mfa.requiere).toBe('enrolamiento');
+      expect(cookieDeSesionCentral(aceptada)).toBeNull();
+
+      const [pendiente] = await cuentasDe(empresa.id);
+      expect(pendiente.activadaEn).toBeNull();
+      expect(pendiente.activo).toBe(false);
+      expect(pendiente.verificado).not.toBeNull();
+      expect(pendiente.contrasenaHash).toMatch(/^\$argon2id\$/);
+      await expect(
+        verificarContrasenaCuenta(CONTRASENA_DUENO, pendiente.contrasenaHash),
+      ).resolves.toMatchObject({ valida: true });
+      expect(await aceptacionesDe(pendiente.id)).toEqual([
+        { finalidad: 'terminos', version: TEXTOS_LEGALES_E2E.terminos },
+        { finalidad: 'aviso_tratamiento', version: TEXTOS_LEGALES_E2E.avisoTratamiento },
+      ]);
+      expect((await enlacesDe(empresa.id))[0].usadoEn).not.toBeNull();
+
+      const entrada = await entrarCentral(
+        app,
+        enlace.codigoEmpresa,
+        correo,
+        CONTRASENA_DUENO,
+      ).expect(200);
+      const ingreso = (entrada.body as { mfa: { token: string; requiere: string } }).mfa;
+      expect(ingreso.requiere).toBe('enrolamiento');
+      expect(cookieDeSesionCentral(entrada)).toBeNull();
+
+      const { respuesta } = await enrolarTotp(app, ingreso.token);
+      const sesion = {
+        cookie: cookieDeSesionCentral(respuesta) as string,
+        codigoEmpresa: enlace.codigoEmpresa,
+      };
+      const [activa] = await cuentasDe(empresa.id);
+      expect(activa.activadaEn).not.toBeNull();
+      expect(activa.activo).toBe(true);
+      const perfil = await peticionCentral(app, 'get', '/api/seguridad/perfil', sesion).expect(200);
       expect([...(perfil.body as { permisos: string[] }).permisos].sort()).toEqual(
         [...PERMISOS_ROL_PREDETERMINADO.dueno].sort(),
       );
-      await aceptar(empresa.subdominio, datosAceptacion(token, telefono)).expect(400);
-      await invitar(empresa.id, telefonoNuevo()).expect(409);
+      expect(perfil.body).toMatchObject({ correoVerificado: true });
+
+      await activar(enlace).expect(400);
+      await invitar(empresa.id, correoNuevo()).expect(409);
     });
 
-    it('dos aceptaciones simultáneas: solo una crea al dueño', async function () {
+    it('activar con el enlace abre directamente el enrolamiento y luego la sesión', async function () {
       const empresa = await crearEmpresa();
-      const telefono = telefonoNuevo();
-      const token = await invitarYObtenerToken(empresa.id, telefono);
-      const respuestas = await Promise.all([
-        aceptar(empresa.subdominio, datosAceptacion(token, telefono)),
-        aceptar(empresa.subdominio, datosAceptacion(token, telefono)),
-        aceptar(empresa.subdominio, datosAceptacion(token, telefono)),
-      ]);
+      const sesion = await activarConMfa(await invitarYObtenerEnlace(empresa.id, correoNuevo()));
+      await peticionCentral(app, 'get', '/api/seguridad/perfil', sesion).expect(200);
+      const [cuenta] = await cuentasDe(empresa.id);
+      expect(cuenta.activadaEn).not.toBeNull();
+    });
+
+    it('tres activaciones simultáneas: solo una consume el enlace', async function () {
+      const empresa = await crearEmpresa();
+      const enlace = await invitarYObtenerEnlace(empresa.id, correoNuevo());
+      const respuestas = await Promise.all([activar(enlace), activar(enlace), activar(enlace)]);
       expect(
         respuestas
           .map(function (respuesta) {
             return respuesta.status;
           })
           .sort(),
-      ).toEqual([204, 400, 400]);
-      expect(await usuariosDe(empresa.id)).toHaveLength(1);
+      ).toEqual([200, 400, 400]);
+      const cuentas = await cuentasDe(empresa.id);
+      expect(cuentas).toHaveLength(1);
+      expect(await aceptacionesDe(cuentas[0].id)).toHaveLength(2);
     });
 
-    it('reenviar revoca la invitación anterior', async function () {
+    it('reenviar invalida el enlace anterior y puede corregir el correo de la cuenta pendiente', async function () {
       const empresa = await crearEmpresa();
-      const telefono = telefonoNuevo();
-      const primero = await invitarYObtenerToken(empresa.id, telefono);
-      const segundo = await invitarYObtenerToken(empresa.id, telefono);
-      const filas = await invitaciones(empresa.id);
+      const primero = correoNuevo();
+      const corregido = correoNuevo();
+      const anterior = await invitarYObtenerEnlace(empresa.id, primero);
+      const nuevo = await invitarYObtenerEnlace(empresa.id, corregido);
+      const filas = await enlacesDe(empresa.id);
       expect(filas).toHaveLength(2);
-      expect(filas[0].revocadaEn).not.toBeNull();
-      expect(filas[1].revocadaEn).toBeNull();
-      await aceptar(empresa.subdominio, datosAceptacion(primero, telefono)).expect(400);
-      await aceptar(empresa.subdominio, datosAceptacion(segundo, telefono)).expect(204);
+      expect(filas[0].invalidadoEn).not.toBeNull();
+      expect(filas[1].invalidadoEn).toBeNull();
+      expect(filas[0].usuarioId).toBe(filas[1].usuarioId);
+      const cuentas = await cuentasDe(empresa.id);
+      expect(cuentas).toHaveLength(1);
+      expect(cuentas[0].correo).toBe(corregido);
+      await activar(anterior).expect(400);
+      await activar(nuevo).expect(200);
     });
 
-    it('con otro teléfono, en otra empresa, vencida o con un token inválido responde el mismo error y no consume nada', async function () {
+    it('otra empresa, un token inventado, malformado o vencido responden el mismo error y no consumen nada', async function () {
       const empresa = await crearEmpresa();
       const otra = await crearEmpresa();
-      const telefono = telefonoNuevo();
-      const token = await invitarYObtenerToken(empresa.id, telefono);
-      const otroTelefono = await aceptar(
-        empresa.subdominio,
-        datosAceptacion(token, telefonoNuevo()),
-      ).expect(400);
-      const otraEmpresa = await aceptar(otra.subdominio, datosAceptacion(token, telefono)).expect(
-        400,
-      );
-      const enPrincipal = await aceptar('principal', datosAceptacion(token, telefono)).expect(400);
-      const inventado = await aceptar(
-        empresa.subdominio,
-        datosAceptacion(randomBytes(32).toString('base64url'), telefono),
-      ).expect(400);
-      const malformado = await aceptar(
-        empresa.subdominio,
-        datosAceptacion('no-es-un-token', telefono),
-      ).expect(400);
-      const mensajes = [otroTelefono, otraEmpresa, enPrincipal, inventado, malformado].map(
-        function (respuesta) {
-          return (respuesta.body as { message: string }).message;
-        },
-      );
+      const enlace = await invitarYObtenerEnlace(empresa.id, correoNuevo());
+      const respuestas = [
+        await activar({ ...enlace, codigoEmpresa: otra.codigoEmpresa as string }).expect(400),
+        await activar({ ...enlace, codigoEmpresa: 'principal' }).expect(400),
+        await activar({ ...enlace, codigoEmpresa: 'no-existe-e2e' }).expect(400),
+        await activar({ ...enlace, token: randomBytes(32).toString('base64url') }).expect(400),
+        await activar({ ...enlace, token: 'no-es-un-token' }).expect(400),
+      ];
+      const mensajes = respuestas.map(function (respuesta) {
+        return (respuesta.body as { message: string }).message;
+      });
       expect(new Set(mensajes).size).toBe(1);
-      expect(JSON.stringify(mensajes)).not.toContain(token);
-      const [fila] = await invitaciones(empresa.id);
-      expect(fila.usadaEn).toBeNull();
-      expect(await usuariosDe(empresa.id)).toEqual([]);
-      expect(await usuariosDe(otra.id)).toEqual([]);
+      expect(JSON.stringify(mensajes)).not.toContain(enlace.token);
+      const [fila] = await enlacesDe(empresa.id);
+      expect(fila.usadoEn).toBeNull();
+      expect((await cuentasDe(empresa.id))[0].activadaEn).toBeNull();
+      expect(await cuentasDe(otra.id)).toEqual([]);
 
-      const vencida = randomBytes(32).toString('base64url');
-      const telefonoVencida = telefonoNuevo();
-      const { rows } = await poolPropietario().query<{ id: number }>(
-        'SELECT id FROM operadores_plataforma ORDER BY id LIMIT 1',
+      const vencido = randomBytes(32).toString('base64url');
+      await poolPropietario().query(
+        'UPDATE enlaces_cuenta SET invalidado_en = now() WHERE id = $1',
+        [fila.id],
       );
       await poolPropietario().query(
-        `INSERT INTO invitaciones_dueno (empresa_id, telefono, token_hash, vence_en, emitida_por, creado_en)
-         VALUES ($1, $2, $3, now() - interval '1 minute', $4, now() - interval '24 hours 1 minute')`,
-        [otra.id, telefonoVencida, sha256(vencida), rows[0].id],
+        `INSERT INTO enlaces_cuenta (empresa_id, usuario_id, proposito, correo, token_hash, creado_en, vence_en)
+         VALUES ($1, $2, 'invitacion_primer_administrador', $3, $4, now() - interval '25 hours',
+                 now() - interval '1 hour')`,
+        [empresa.id, fila.usuarioId, fila.correo, sha256(vencido)],
       );
-      await aceptar(otra.subdominio, datosAceptacion(vencida, telefonoVencida)).expect(400);
-      expect(await usuariosDe(otra.id)).toEqual([]);
+      const respuestaVencida = await activar({ ...enlace, token: vencido }).expect(400);
+      expect((respuestaVencida.body as { message: string }).message).toBe(mensajes[0]);
+      const [cuenta] = await cuentasDe(empresa.id);
+      expect(cuenta.contrasenaHash).toBeNull();
+      expect(cuenta.verificado).toBeNull();
     });
 
-    it('la empresa y el rol enviados por el cliente se rechazan', async function () {
+    it('rechaza datos extra, aceptaciones de otra versión o ausentes sin consumir el enlace', async function () {
       const empresa = await crearEmpresa();
-      const telefono = telefonoNuevo();
-      const token = await invitarYObtenerToken(empresa.id, telefono);
+      const enlace = await invitarYObtenerEnlace(empresa.id, correoNuevo());
       for (const extra of [{ empresaId: 1 }, { rolId: 1 }, { clase: 'desarrollador' }]) {
-        await aceptar(empresa.subdominio, { ...datosAceptacion(token, telefono), ...extra }).expect(
-          400,
-        );
+        await activar(enlace, extra).expect(400);
       }
-      const [fila] = await invitaciones(empresa.id);
-      expect(fila.usadaEn).toBeNull();
-      await aceptar(empresa.subdominio, datosAceptacion(token, telefono)).expect(204);
-      expect(await usuariosDe(empresa.id)).toEqual([
-        { id: expect.any(Number) as number, clase: 'dueno', rol: 'dueno' },
+      await activar(enlace, { aceptaciones: { terminos: TEXTOS_LEGALES_E2E.terminos } }).expect(
+        400,
+      );
+      await activar(enlace, {
+        aceptaciones: { terminos: 'version-vieja', avisoTratamiento: 'version-vieja' },
+      }).expect(409);
+      expect((await enlacesDe(empresa.id))[0].usadoEn).toBeNull();
+      await activar(enlace).expect(200);
+      const cuentas = await cuentasDe(empresa.id);
+      expect(cuentas).toEqual([
+        expect.objectContaining({ clase: 'dueno', rol: 'dueno' }) as FilaCuenta,
       ]);
     });
 
-    it('si la creación del dueño falla, la invitación sigue pendiente y no queda usuario', async function () {
+    it('fuera del origen central la activación no está disponible', async function () {
       const empresa = await crearEmpresa();
-      const telefono = telefonoNuevo();
-      const token = await invitarYObtenerToken(empresa.id, telefono);
-      await poolPropietario().query(`
-        CREATE FUNCTION falla_alta_e2e() RETURNS trigger LANGUAGE plpgsql AS $$
-        BEGIN
-          IF NEW.nombre = 'Falla alta e2e' THEN
-            RAISE EXCEPTION 'falla de prueba';
-          END IF;
-          RETURN NEW;
-        END;
-        $$`);
-      await poolPropietario().query(
-        `CREATE TRIGGER falla_alta_e2e AFTER INSERT ON usuarios
-         FOR EACH ROW EXECUTE FUNCTION falla_alta_e2e()`,
-      );
-      try {
-        const respuesta = await aceptar(empresa.subdominio, {
-          ...datosAceptacion(token, telefono),
-          nombre: 'Falla alta e2e',
-        });
-        expect(respuesta.status).toBeGreaterThanOrEqual(500);
-        expect(respuesta.text).not.toContain(token);
-        expect(respuesta.text).not.toContain(CONTRASENA_DUENO);
-      } finally {
-        await poolPropietario().query('DROP TRIGGER falla_alta_e2e ON usuarios');
-        await poolPropietario().query('DROP FUNCTION falla_alta_e2e()');
-      }
-      const [fila] = await invitaciones(empresa.id);
-      expect(fila.usadaEn).toBeNull();
-      expect(await usuariosDe(empresa.id)).toEqual([]);
-      await aceptar(empresa.subdominio, datosAceptacion(token, telefono)).expect(204);
+      const enlace = await invitarYObtenerEnlace(empresa.id, correoNuevo());
+      const enSubdominio = await request(app.getHttpServer())
+        .post('/api/seguridad/activacion')
+        .set('Host', hostDeEmpresa(empresa.subdominio))
+        .send(datosActivacion(enlace, CONTRASENA_DUENO));
+      expect(enSubdominio.status).toBeGreaterThanOrEqual(400);
+      await peticionCentral(app, 'post', '/api/seguridad/activacion')
+        .set('Origin', 'https://otro.prueba')
+        .send(datosActivacion(enlace, CONTRASENA_DUENO))
+        .expect(403);
+      expect((await enlacesDe(empresa.id))[0].usadoEn).toBeNull();
     });
 
-    it('no se invita en la empresa interna, en una inexistente ni con un teléfono inválido', async function () {
-      await invitar(1, telefonoNuevo()).expect(409);
-      await invitar(2_000_000_000, telefonoNuevo()).expect(404);
+    it('no se invita en la empresa interna, en una inexistente, con datos inválidos ni con un correo en uso', async function () {
+      await invitar(1, correoNuevo()).expect(409);
+      await invitar(2_000_000_000, correoNuevo()).expect(404);
       const empresa = await crearEmpresa();
-      await invitar(empresa.id, '12ab').expect(400);
+      await invitar(empresa.id, 'no-es-correo').expect(400);
       await plataforma('post', `/empresas/${empresa.id}/invitaciones`)
-        .send({ telefono: telefonoNuevo(), empresaId: 1 })
+        .send({ nombre: 'X', correo: correoNuevo(), empresaId: 1 })
         .expect(400);
-      expect(await invitaciones(empresa.id)).toEqual([]);
-      expect(await invitaciones(1)).toEqual([]);
+      await plataforma('post', `/empresas/${empresa.id}/invitaciones`)
+        .send({ correo: correoNuevo(), telefono: '3001234567' })
+        .expect(400);
+      expect(await enlacesDe(empresa.id)).toEqual([]);
+      expect(await cuentasDe(empresa.id)).toEqual([]);
     });
 
-    it('el token y la contraseña no aparecen en los logs', async function () {
+    it('una empresa sin código de empresa no recibe invitaciones', async function () {
+      const base = `alta-${sufijo()}`;
+      const empresa = await crearEmpresa({
+        identificador: base,
+        subdominio: `${base}-${'s'.repeat(40)}`,
+      });
+      expect(empresa.codigoEmpresa).toBeNull();
+      await invitar(empresa.id, correoNuevo()).expect(409);
+      expect(await cuentasDe(empresa.id)).toEqual([]);
+    });
+
+    it('el token, el enlace y la contraseña no aparecen en los logs', async function () {
       const escrito: string[] = [];
       const salida = jest.spyOn(process.stdout, 'write').mockImplementation(function (texto) {
         escrito.push(String(texto));
@@ -668,117 +774,91 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
         escrito.push(String(texto));
         return true;
       });
-      let token: string;
+      let enlace: EnlaceRecibido;
       try {
         const empresa = await crearEmpresa();
-        const telefono = telefonoNuevo();
-        token = await invitarYObtenerToken(empresa.id, telefono);
-        await aceptar(empresa.subdominio, datosAceptacion(token, telefonoNuevo())).expect(400);
-        await aceptar(empresa.subdominio, datosAceptacion(token, telefono)).expect(204);
+        enlace = await invitarYObtenerEnlace(empresa.id, correoNuevo());
+        await activar({ ...enlace, token: randomBytes(32).toString('base64url') }).expect(400);
+        await activar(enlace).expect(200);
       } finally {
         salida.mockRestore();
         errores.mockRestore();
       }
-      expect(escrito.join('')).not.toContain(token);
+      expect(escrito.join('')).not.toContain(enlace.token);
       expect(escrito.join('')).not.toContain(CONTRASENA_DUENO);
     });
   });
 
   describe('límites', function () {
-    it('la emisión se limita por empresa, por teléfono y por IP', async function () {
+    it('la emisión se limita por cuenta, por empresa y por IP', async function () {
       const empresa = await crearEmpresa();
+      const correo = correoNuevo();
+      await invitar(empresa.id, correo).expect(201);
+      await invitar(empresa.id, correo).expect(201);
+      await invitar(empresa.id, correo).expect(429);
+
+      reloj += 2 * HORA_MS;
+      const otraEmpresa = await crearEmpresa();
       for (let intento = 0; intento < 3; intento += 1) {
-        await invitar(empresa.id, telefonoNuevo()).expect(201);
+        await invitar(otraEmpresa.id, correoNuevo()).expect(201);
       }
-      await invitar(empresa.id, telefonoNuevo()).expect(429);
+      await invitar(otraEmpresa.id, correoNuevo()).expect(429);
 
       reloj += 2 * HORA_MS;
-      const telefono = telefonoNuevo();
-      const otras = [await crearEmpresa(), await crearEmpresa(), await crearEmpresa()];
-      for (const otra of otras) {
-        await invitar(otra.id, telefono).expect(201);
-      }
-      await invitar(empresa.id, telefono).expect(429);
-
-      reloj += 2 * HORA_MS;
-      const varias = [...otras, empresa, await crearEmpresa()];
-      let emitidas = 0;
+      const varias = [
+        await crearEmpresa(),
+        await crearEmpresa(),
+        await crearEmpresa(),
+        await crearEmpresa(),
+      ];
       for (const destino of varias) {
-        for (let intento = 0; intento < 2 && emitidas < 8; intento += 1) {
-          await invitar(destino.id, telefonoNuevo()).expect(201);
-          emitidas += 1;
-        }
+        await invitar(destino.id, correoNuevo()).expect(201);
+        await invitar(destino.id, correoNuevo()).expect(201);
       }
-      expect(emitidas).toBe(8);
-      await invitar((await crearEmpresa()).id, telefonoNuevo()).expect(429);
+      await invitar((await crearEmpresa()).id, correoNuevo()).expect(429);
     });
 
-    it('los fallos de aceptación se limitan por invitación, teléfono, empresa e IP', async function () {
+    it('los fallos al consumir se limitan por empresa y por IP sin consumir el enlace', async function () {
       const empresa = await crearEmpresa();
-      const telefono = telefonoNuevo();
-      const token = await invitarYObtenerToken(empresa.id, telefono);
-      for (let intento = 0; intento < 3; intento += 1) {
-        await aceptar(empresa.subdominio, datosAceptacion(token, telefonoNuevo())).expect(400);
-      }
-      await aceptar(empresa.subdominio, datosAceptacion(token, telefono)).expect(429);
-      expect((await invitaciones(empresa.id))[0].usadaEn).toBeNull();
-
-      reloj += HORA_MS;
+      const enlace = await invitarYObtenerEnlace(empresa.id, correoNuevo());
       for (let intento = 0; intento < 4; intento += 1) {
-        await aceptar(
-          empresa.subdominio,
-          datosAceptacion(randomBytes(32).toString('base64url'), telefono),
-        ).expect(400);
+        await activar({ ...enlace, token: randomBytes(32).toString('base64url') }).expect(400);
       }
-      await aceptar(empresa.subdominio, datosAceptacion(token, telefono)).expect(429);
+      await activar(enlace).expect(429);
+      expect((await enlacesDe(empresa.id))[0].usadoEn).toBeNull();
 
-      reloj += HORA_MS;
-      for (let intento = 0; intento < 6; intento += 1) {
-        await aceptar(
-          empresa.subdominio,
-          datosAceptacion(randomBytes(32).toString('base64url'), telefonoNuevo()),
-        ).expect(400);
-      }
-      await aceptar(empresa.subdominio, datosAceptacion(token, telefono)).expect(429);
-
-      reloj += HORA_MS;
-      const otra = await crearEmpresa();
-      for (const destino of [otra.subdominio, 'principal']) {
-        for (let intento = 0; intento < 6; intento += 1) {
-          await aceptar(
-            destino,
-            datosAceptacion(randomBytes(32).toString('base64url'), telefonoNuevo()),
-          ).expect(400);
+      reloj += 2 * HORA_MS;
+      const otras = [await crearEmpresa(), await crearEmpresa(), await crearEmpresa()];
+      let fallos = 0;
+      for (const otra of otras) {
+        for (let intento = 0; intento < 4 && fallos < 10; intento += 1) {
+          await activar({
+            codigoEmpresa: otra.codigoEmpresa as string,
+            token: randomBytes(32).toString('base64url'),
+          }).expect(400);
+          fallos += 1;
         }
       }
-      await aceptar(empresa.subdominio, datosAceptacion(token, telefono)).expect(429);
+      expect(fallos).toBe(10);
+      await activar(enlace).expect(429);
 
-      reloj += HORA_MS;
-      await aceptar(empresa.subdominio, datosAceptacion(token, telefono)).expect(204);
+      reloj += 2 * HORA_MS;
+      await activar(enlace).expect(200);
     });
   });
 
   describe('base de datos', function () {
-    it('el rol de la API y el de plataforma no leen ni escriben la tabla de invitaciones', async function () {
+    it('el rol de la API y el de plataforma no leen ni escriben la tabla histórica de invitaciones', async function () {
       for (const variable of ['DATABASE_URL', 'DATABASE_URL_PLATAFORMA']) {
         await conRol(variable, async function (cliente) {
           expect(await codigoDeError(cliente.query('SELECT 1 FROM invitaciones_dueno'))).toBe(
             PRIVILEGIO_INSUFICIENTE,
           );
-          expect(
-            await codigoDeError(
-              cliente.query(
-                `INSERT INTO invitaciones_dueno (empresa_id, telefono, token_hash, vence_en, emitida_por)
-                 VALUES (1, '3000000000', $1, now() + interval '1 hour', 1)`,
-                [sha256('x')],
-              ),
-            ),
-          ).toBe(PRIVILEGIO_INSUFICIENTE);
         });
       }
     });
 
-    it('la API no crea empresas ni emite invitaciones, y la plataforma no acepta', async function () {
+    it('la API no crea empresas ni invita, y las funciones de la invitación por teléfono ya no existen', async function () {
       await conRol('DATABASE_URL', async function (cliente) {
         expect(
           await codigoDeError(
@@ -787,7 +867,9 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
         ).toBe(PRIVILEGIO_INSUFICIENTE);
         expect(
           await codigoDeError(
-            cliente.query("SELECT * FROM emitir_invitacion_dueno('x', 1, '3000000000', 'x')"),
+            cliente.query(
+              "SELECT * FROM invitar_primer_administrador('x', 1, 'Nombre', 'a@b.co', 'x')",
+            ),
           ),
         ).toBe(PRIVILEGIO_INSUFICIENTE);
         expect(
@@ -798,18 +880,15 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
           ),
         ).toBe(PRIVILEGIO_INSUFICIENTE);
       });
-      await conRol('DATABASE_URL_PLATAFORMA', async function (cliente) {
-        expect(
-          await codigoDeError(
-            cliente.query("SELECT * FROM aceptar_invitacion_dueno($1, 1, '3000000000', 'x', 'x')", [
-              sha256('x'),
-            ]),
-          ),
-        ).toBe(PRIVILEGIO_INSUFICIENTE);
-      });
+      const { rows } = await poolPropietario().query<{ total: number }>(
+        `SELECT count(*)::int AS total FROM pg_proc
+         WHERE proname IN ('emitir_invitacion_dueno', 'aceptar_invitacion_dueno')`,
+      );
+      expect(rows[0].total).toBe(0);
     });
 
-    it('las funciones rechazan sesiones sin permiso o inexistentes sin crear nada', async function () {
+    it('la función rechaza sesiones inexistentes sin crear nada', async function () {
+      const empresa = await crearEmpresa();
       await conRol('DATABASE_URL_PLATAFORMA', async function (cliente) {
         const { rows: creada } = await cliente.query<{ resultado: string | null }>(
           "SELECT resultado FROM crear_empresa($1, 'Sin sesión', 'alta-sin-sesion', 'alta-sin-sesion')",
@@ -817,8 +896,8 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
         );
         expect(creada).toEqual([]);
         const { rows: emitida } = await cliente.query<{ resultado: string | null }>(
-          "SELECT resultado FROM emitir_invitacion_dueno($1, 1, '3000000000', $2)",
-          [sha256('sesion-inexistente'), sha256('token')],
+          "SELECT resultado FROM invitar_primer_administrador($1, $2, 'Nombre', 'a@b.co', $3)",
+          [sha256('sesion-inexistente'), empresa.id, sha256('token')],
         );
         expect(emitida).toEqual([]);
       });
@@ -826,31 +905,61 @@ describe('Alta de empresas e invitación del primer dueño (e2e)', function () {
         "SELECT 1 FROM empresas WHERE identificador = 'alta-sin-sesion'",
       );
       expect(rows).toEqual([]);
+      expect(await cuentasDe(empresa.id)).toEqual([]);
     });
 
-    it('las invitaciones no se modifican después de usarse o revocarse ni se borran', async function () {
+    it('una cuenta pendiente no se activa sin correo verificado y aceptaciones, ni nace con contraseña', async function () {
       const empresa = await crearEmpresa();
-      const telefono = telefonoNuevo();
-      await invitarYObtenerToken(empresa.id, telefono);
-      await invitarYObtenerToken(empresa.id, telefono);
-      const [revocada, pendiente] = await invitaciones(empresa.id);
-      for (const sentencia of [
-        'UPDATE invitaciones_dueno SET revocada_en = NULL WHERE id = $1',
-        "UPDATE invitaciones_dueno SET vence_en = vence_en + interval '1 hour' WHERE id = $1",
-        'DELETE FROM invitaciones_dueno WHERE id = $1',
-      ]) {
-        expect(await codigoDeError(poolPropietario().query(sentencia, [revocada.id]))).toBe(
-          '23514',
-        );
-      }
+      await invitarYObtenerEnlace(empresa.id, correoNuevo());
+      const [cuenta] = await cuentasDe(empresa.id);
       expect(
         await codigoDeError(
           poolPropietario().query(
-            "UPDATE invitaciones_dueno SET telefono = '3000000001' WHERE id = $1",
-            [pendiente.id],
+            "UPDATE usuarios SET contrasena_hash = 'x', activada_en = now(), activo = true WHERE id = $1",
+            [cuenta.id],
           ),
         ),
-      ).toBe('23514');
+      ).toBe(RESTRICCION);
+      expect(
+        await codigoDeError(
+          poolPropietario().query('UPDATE usuarios SET activo = true WHERE id = $1', [cuenta.id]),
+        ),
+      ).toBe(RESTRICCION);
+      const { rows: rol } = await poolPropietario().query<{ id: number }>(
+        "SELECT id FROM roles WHERE empresa_id = $1 AND rol_origen = 'empleado' AND predeterminado",
+        [empresa.id],
+      );
+      expect(
+        await codigoDeError(
+          poolPropietario().query(
+            `INSERT INTO usuarios (empresa_id, nombre, correo, contrasena_hash, clase, rol_id, activo, activada_en, actualizado_en)
+             VALUES ($1, 'Con clave', $2, 'x', 'empleado', $3, false, NULL, now())`,
+            [empresa.id, correoNuevo(), rol[0].id],
+          ),
+        ),
+      ).toBe(RESTRICCION);
+    });
+
+    it('las aceptaciones no se modifican y la activación no se repite ni se deshace', async function () {
+      const empresa = await crearEmpresa();
+      await activarConMfa(await invitarYObtenerEnlace(empresa.id, correoNuevo()));
+      const [cuenta] = await cuentasDe(empresa.id);
+      expect(
+        await codigoDeError(
+          poolPropietario().query(
+            "UPDATE aceptaciones_cuenta SET version = 'otra' WHERE usuario_id = $1",
+            [cuenta.id],
+          ),
+        ),
+      ).toBe(RESTRICCION);
+      for (const sentencia of [
+        'UPDATE usuarios SET activada_en = NULL WHERE id = $1',
+        "UPDATE usuarios SET activada_en = activada_en + interval '1 minute' WHERE id = $1",
+      ]) {
+        expect(await codigoDeError(poolPropietario().query(sentencia, [cuenta.id]))).toBe(
+          RESTRICCION,
+        );
+      }
     });
 
     it('propiedades de las funciones: propietario, search_path, SECURITY DEFINER y EXECUTE sin PUBLIC', async function () {

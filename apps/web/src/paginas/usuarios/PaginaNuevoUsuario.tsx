@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { RolEmpresa, SolicitudCrearUsuario } from '@almacenity/tipos';
+import type { RolEmpresa, SolicitudInvitarUsuario } from '@almacenity/tipos';
+import { invitarUsuario } from '../../api/cuentas';
 import { clavesRoles } from '../../api/roles';
-import { clavesUsuarios, crearUsuario } from '../../api/usuarios';
+import { clavesUsuarios } from '../../api/usuarios';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
@@ -13,26 +14,26 @@ import {
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { SelectorRol } from './SelectorRol';
 
-const CLASES_ASIGNABLES = ['dueno', 'empleado', 'cliente'] as const;
+const CLASES_ASIGNABLES = ['dueno', 'empleado'] as const;
 
 export function PaginaNuevoUsuario() {
   const clienteConsultas = useQueryClient();
   const navegar = useNavigate();
   const [nombre, asignarNombre] = useState('');
-  const [telefono, asignarTelefono] = useState('');
   const [correo, asignarCorreo] = useState('');
-  const [contrasena, asignarContrasena] = useState('');
+  const [telefono, asignarTelefono] = useState('');
   const [rol, asignarRol] = useState<RolEmpresa | null>(null);
-  const [direccion, asignarDireccion] = useState('');
 
   const mutacion = useMutation({
-    mutationFn: function (solicitud: SolicitudCrearUsuario) {
-      return crearUsuario(solicitud);
+    mutationFn: function (solicitud: SolicitudInvitarUsuario) {
+      return invitarUsuario(solicitud);
     },
-    onSuccess: async function () {
+    onSuccess: async function (respuesta) {
       await clienteConsultas.invalidateQueries({ queryKey: clavesUsuarios.todas });
       await clienteConsultas.invalidateQueries({ queryKey: clavesRoles.lista });
-      const estado: EstadoConAviso = { aviso: 'Usuario creado' };
+      const estado: EstadoConAviso = {
+        aviso: `Invitación enviada a ${respuesta.usuario.correo ?? ''}`,
+      };
       navegar('/usuarios', { state: estado });
     },
   });
@@ -42,20 +43,22 @@ export function PaginaNuevoUsuario() {
     if (!rol) {
       return;
     }
-    const correoLimpio = correo.trim();
+    const telefonoLimpio = telefono.trim();
     mutacion.mutate({
       nombre,
-      telefono,
-      contrasena,
+      correo: correo.trim(),
+      telefono: telefonoLimpio || undefined,
       rolId: rol.id,
-      correo: correoLimpio || undefined,
-      direccion: rol.clase === 'cliente' ? direccion : undefined,
     });
   }
 
   return (
     <div className="flex max-w-xl flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Nuevo usuario</h1>
+      <h1 className="text-titulo font-bold text-texto">Invitar usuario</h1>
+      <p className="text-cuerpo text-texto-suave">
+        Enviaremos al correo un enlace de activación de un solo uso. La persona verifica el correo,
+        elige su contraseña y acepta los términos; nadie más conoce la contraseña.
+      </p>
       <form
         onSubmit={enviar}
         className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
@@ -72,41 +75,29 @@ export function PaginaNuevoUsuario() {
           }}
         />
         <CampoTexto
-          id="telefono"
-          etiqueta="Teléfono"
-          type="tel"
-          inputMode="numeric"
-          required
-          maxLength={15}
-          autoComplete="off"
-          ayuda="Solo dígitos. Con este número inicia sesión."
-          value={telefono}
-          onChange={function (evento) {
-            asignarTelefono(evento.target.value);
-          }}
-        />
-        <CampoTexto
           id="correo"
-          etiqueta="Correo (opcional)"
+          etiqueta="Correo"
           type="email"
+          required
           maxLength={150}
           autoComplete="off"
+          ayuda="Con este correo inicia sesión. Allí llega la invitación."
           value={correo}
           onChange={function (evento) {
             asignarCorreo(evento.target.value);
           }}
         />
         <CampoTexto
-          id="contrasena"
-          etiqueta="Contraseña"
-          type="password"
-          autoComplete="new-password"
-          required
-          maxLength={72}
-          ayuda="Entre 8 y 72 caracteres."
-          value={contrasena}
+          id="telefono"
+          etiqueta="Teléfono (opcional)"
+          type="tel"
+          inputMode="numeric"
+          maxLength={15}
+          autoComplete="off"
+          ayuda="Solo dígitos. Es un dato de contacto."
+          value={telefono}
           onChange={function (evento) {
-            asignarContrasena(evento.target.value);
+            asignarTelefono(evento.target.value);
           }}
         />
         <SelectorRol
@@ -115,22 +106,10 @@ export function PaginaNuevoUsuario() {
           ayuda="Define qué puede hacer. Administra los roles en Usuarios › Roles."
           alCambiar={asignarRol}
         />
-        {rol?.clase === 'cliente' && (
-          <CampoTexto
-            id="direccion"
-            etiqueta="Dirección"
-            required
-            maxLength={200}
-            value={direccion}
-            onChange={function (evento) {
-              asignarDireccion(evento.target.value);
-            }}
-          />
-        )}
         <ErroresApi error={mutacion.error} />
-        <div className="flex gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row">
           <button type="submit" disabled={mutacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
-            {mutacion.isPending ? 'Guardando…' : 'Crear usuario'}
+            {mutacion.isPending ? 'Enviando…' : 'Enviar invitación'}
           </button>
           <Link to="/usuarios" className={CLASES_BOTON_SECUNDARIO}>
             Cancelar

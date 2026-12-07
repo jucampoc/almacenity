@@ -378,6 +378,7 @@ describe('AutenticacionGuard con la validación real del token', function () {
       rolId: 2,
       rolNombre: 'Encargada',
       permisos: [],
+      versionCredencial: 1,
     });
     empresas.empresaDelHostPrivado.mockReset();
     empresas.empresaDelHostPrivado.mockResolvedValue(SIN_SUBDOMINIO);
@@ -414,7 +415,7 @@ describe('AutenticacionGuard con la validación real del token', function () {
 
   it('un token válido fija el usuario y la empresa del token', async function () {
     const solicitud: Partial<SolicitudAutenticada> = {};
-    const token = await jwt.signAsync({ sub: 7, nombre: 'Encargada', empresaId: 1 });
+    const token = await jwt.signAsync({ sub: 7, nombre: 'Encargada', empresaId: 1, vc: 1 });
 
     await ejecutarConContexto(async function () {
       await expect(guard.canActivate(conCarga(token, solicitud))).resolves.toBe(true);

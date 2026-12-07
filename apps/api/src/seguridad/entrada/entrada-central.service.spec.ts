@@ -15,6 +15,7 @@ import {
   MaximoSesionesAlcanzado,
   type SesionesCuentaService,
 } from '../sesiones/sesiones-cuenta.service';
+import type { ActivacionService } from '../cuentas/activacion.service';
 import type { IngresosMfaService } from '../mfa/ingresos-mfa.service';
 import type { SeguridadService } from '../seguridad.service';
 import type { CuentaDeEntrada, EntradaCentralRepository } from './entrada-central.repository';
@@ -41,6 +42,7 @@ describe('EntradaCentralService', function () {
   const repositorio = { buscarEmpresa: jest.fn(), buscarCuenta: jest.fn() };
   const seguridad = { obtenerUsuarioVigente: jest.fn() };
   const ingresosMfa = { crear: jest.fn() };
+  const activacion = { resolverPendiente: jest.fn() };
   const INGRESO = { token: '4.ficticio', venceEn: VENCE.toISOString(), requiere: 'enrolamiento' };
   let servicio: EntradaCentralService;
   let hashArgon: string;
@@ -70,7 +72,7 @@ describe('EntradaCentralService', function () {
     origenes.esOrigenPermitido.mockReturnValue(true);
     limites.exigir.mockResolvedValue(undefined);
     repositorio.buscarEmpresa.mockResolvedValue({ id: 4, activa: true, estadoOperativo: 'activa' });
-    cuenta = { id: 9, contrasenaHash: hashArgon, activo: true, verificado: true };
+    cuenta = { id: 9, contrasenaHash: hashArgon, activo: true, pendiente: false, verificado: true };
     repositorio.buscarCuenta.mockImplementation(function () {
       return Promise.resolve(cuenta);
     });
@@ -89,6 +91,7 @@ describe('EntradaCentralService', function () {
       repositorio as unknown as EntradaCentralRepository,
       seguridad as unknown as SeguridadService,
       ingresosMfa as unknown as IngresosMfaService,
+      activacion as unknown as ActivacionService,
     );
   });
 
@@ -306,5 +309,48 @@ describe('EntradaCentralService', function () {
     await expect(servicio.iniciar(solicitud, contexto)).rejects.toThrow(ForbiddenException);
 
     expect(limites.exigir).not.toHaveBeenCalled();
+  });
+
+  it('una cuenta pendiente que aceptó la invitación y exige MFA recibe un ingreso pendiente', async function () {
+    cuenta = { ...cuenta, activo: false, pendiente: true };
+    activacion.resolverPendiente.mockResolvedValue({ requiereMfa: true, activada: false });
+
+    const realizada = await servicio.iniciar(solicitud, contexto);
+
+    expect(activacion.resolverPendiente).toHaveBeenCalledWith(4, 9);
+    expect(seguridad.obtenerUsuarioVigente).not.toHaveBeenCalled();
+    expect(realizada).toEqual({
+      respuesta: { codigoEmpresa: 'bodega', mfa: INGRESO },
+      cookie: null,
+    });
+    expect(sesiones.crear).not.toHaveBeenCalled();
+  });
+
+  it('una cuenta pendiente sin MFA se activa y abre la sesión', async function () {
+    cuenta = { ...cuenta, activo: false, pendiente: true };
+    activacion.resolverPendiente.mockResolvedValue({ requiereMfa: false, activada: true });
+
+    const realizada = await servicio.iniciar(solicitud, contexto);
+
+    expect(realizada.respuesta).toEqual({ codigoEmpresa: 'bodega', venceEn: VENCE.toISOString() });
+    expect(ingresosMfa.crear).not.toHaveBeenCalled();
+  });
+
+  it('una cuenta pendiente que no se puede activar responde el 401 genérico', async function () {
+    cuenta = { ...cuenta, activo: false, pendiente: true };
+    activacion.resolverPendiente.mockResolvedValue({ requiereMfa: false, activada: false });
+
+    await expect(servicio.iniciar(solicitud, contexto)).rejects.toThrow(
+      new UnauthorizedException(MENSAJE_ENTRADA_INVALIDA),
+    );
+    expect(sesiones.crear).not.toHaveBeenCalled();
+    expect(ingresosMfa.crear).not.toHaveBeenCalled();
+  });
+
+  it('una cuenta desactivada ya activada no entra aunque la contraseña sea correcta', async function () {
+    cuenta = { ...cuenta, activo: false, pendiente: false };
+
+    await expect(servicio.iniciar(solicitud, contexto)).rejects.toThrow(UnauthorizedException);
+    expect(activacion.resolverPendiente).not.toHaveBeenCalled();
   });
 });

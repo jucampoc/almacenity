@@ -5,64 +5,64 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
+import type {
+  EnvioEnlace,
+  EnvioEnlacesService,
+} from '../../seguridad/enlaces/envio-enlaces.service';
+import type { LimitesEnlacesService } from '../../seguridad/enlaces/limites-enlaces.service';
+import type { OrigenCentralService } from '../../seguridad/sesiones/origen-central.service';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
-import { CanalInvitacionesSimulado } from '../invitaciones/canal-invitaciones';
-import type { LimitesInvitacionesService } from '../limites/limites-invitaciones.service';
 import { calcularHashToken } from '../verificacion-correo/token-verificacion';
 import type { EmpresasPlataformaRepository } from './empresas-plataforma.repository';
-import { EmpresasPlataformaService, enlaceDeInvitacion } from './empresas-plataforma.service';
+import { EmpresasPlataformaService } from './empresas-plataforma.service';
 import { esCodigoEmpresaValido } from './codigo-empresa';
 
 const SESION = { identificador: 'sesion', operadorId: 1 } as unknown as SesionPlataformaActual;
-const CONFIGURACION = {
-  get: function () {
-    return 'almacenity.co';
-  },
-  getOrThrow: function () {
-    return 'https://admin.almacenity.co';
-  },
-} as unknown as ConfigService;
-const LIMITES = {
-  registrarEmision: function () {
-    return Promise.resolve();
-  },
-} as unknown as LimitesInvitacionesService;
+const INVITACION = { nombre: ' Ana Pérez ', correo: ' Ana@Bodega.CO ' };
+
+interface Dobles {
+  enviados: EnvioEnlace[];
+  emisiones: unknown[];
+  origen: { origen: string; seguro: boolean } | null;
+}
 
 function servicio(
   repositorio: Partial<EmpresasPlataformaRepository>,
-  canal: CanalInvitacionesSimulado | null = new CanalInvitacionesSimulado(),
+  dobles: Dobles = { enviados: [], emisiones: [], origen: null },
 ) {
   return new EmpresasPlataformaService(
     repositorio as EmpresasPlataformaRepository,
-    LIMITES,
-    CONFIGURACION,
-    canal,
+    {
+      registrarEmision: function (datos: unknown) {
+        dobles.emisiones.push(datos);
+        return Promise.resolve();
+      },
+    } as unknown as LimitesEnlacesService,
+    { origen: dobles.origen } as unknown as OrigenCentralService,
+    {
+      enviar: function (envio: EnvioEnlace) {
+        dobles.enviados.push(envio);
+        return Promise.resolve();
+      },
+    } as unknown as EnvioEnlacesService,
   );
 }
 
-describe('EmpresasPlataformaService (alta e invitación)', function () {
-  it('arma el enlace en el subdominio con el esquema y puerto del origen de plataforma', function () {
-    expect(enlaceDeInvitacion('https://admin.almacenity.co', 'Almacenity.co', 'bodega', 't')).toBe(
-      'https://bodega.almacenity.co/invitacion#t',
-    );
-    expect(enlaceDeInvitacion('http://admin.localhost:5173', '', 'bodega', 't')).toBe(
-      'http://bodega.localhost:5173/invitacion#t',
-    );
-  });
+function conCentral(): Dobles {
+  return {
+    enviados: [],
+    emisiones: [],
+    origen: { origen: 'https://app.almacenity.co', seguro: true },
+  };
+}
 
-  it('sin canal de invitaciones el alta y la invitación responden 503 sin llamar a la base', async function () {
-    const crear = jest.fn();
-    const emitir = jest.fn();
-    const sinCanal = servicio({ crear, emitirInvitacion: emitir }, null);
+describe('EmpresasPlataformaService (alta e invitación)', function () {
+  it('sin CENTRAL_ORIGEN la invitación responde 503 sin llamar a la base', async function () {
+    const invitar = jest.fn();
     await expect(
-      sinCanal.crear(SESION, { nombre: 'Bodega', identificador: 'bodega' }),
+      servicio({ invitarPrimerAdministrador: invitar }).invitarDueno(SESION, 2, INVITACION, 'ip'),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
-    await expect(sinCanal.invitarDueno(SESION, 2, '3000000000', '1.1.1.1')).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
-    );
-    expect(crear).not.toHaveBeenCalled();
-    expect(emitir).not.toHaveBeenCalled();
+    expect(invitar).not.toHaveBeenCalled();
   });
 
   it('normaliza y traduce cada resultado de crear_empresa', async function () {
@@ -101,37 +101,66 @@ describe('EmpresasPlataformaService (alta e invitación)', function () {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('envía el token por el canal, guarda solo su hash y no lo devuelve', async function () {
-    const canal = new CanalInvitacionesSimulado();
+  it('envía el enlace central al correo, guarda solo el hash del token y no lo devuelve', async function () {
+    const dobles = conCentral();
     const venceEn = new Date();
-    const emitir = jest
-      .fn()
-      .mockResolvedValue({ resultado: 'emitida', venceEn, subdominio: 'bodega' });
-    const respuesta = await servicio({ emitirInvitacion: emitir }, canal).invitarDueno(
+    const invitar = jest.fn().mockResolvedValue({
+      resultado: 'emitida',
+      venceEn,
+      codigoEmpresa: 'bodega',
+      correoDestino: 'ana@bodega.co',
+    });
+    const respuesta = await servicio({ invitarPrimerAdministrador: invitar }, dobles).invitarDueno(
       SESION,
       2,
-      '3000000000',
+      INVITACION,
       '1.1.1.1',
     );
     expect(respuesta).toEqual({ empresaId: 2, venceEn });
-    const token = canal.enviadas[0].enlace.split('#')[1];
-    expect((emitir.mock.calls[0] as string[])[3]).toBe(calcularHashToken(token));
-    expect(JSON.stringify(respuesta)).not.toContain(token);
+    const argumentos = invitar.mock.calls[0] as unknown[];
+    expect(argumentos.slice(1, 4)).toEqual([2, 'Ana Pérez', 'ana@bodega.co']);
+    expect(dobles.emisiones).toEqual([
+      {
+        proposito: 'invitacion_primer_administrador',
+        ip: '1.1.1.1',
+        empresaId: 2,
+        correo: 'ana@bodega.co',
+      },
+    ]);
+    const enviado = dobles.enviados[0];
+    expect(enviado).toMatchObject({
+      proposito: 'invitacion_primer_administrador',
+      destinatario: 'ana@bodega.co',
+      base: 'https://app.almacenity.co/activar-cuenta?empresa=bodega',
+    });
+    expect(argumentos[4]).toBe(calcularHashToken(enviado.token));
+    expect(JSON.stringify(respuesta)).not.toContain(enviado.token);
   });
 
-  it('traduce los demás resultados de la emisión', async function () {
+  it('traduce los demás resultados de la emisión sin enviar nada', async function () {
     for (const [resultado, tipo] of [
       ['inexistente', NotFoundException],
       ['con_dueno', ConflictException],
+      ['sin_codigo', ConflictException],
+      ['correo_en_uso', ConflictException],
       ['invalida', BadRequestException],
       [null, ForbiddenException],
     ] as const) {
-      const emitir = jest
+      const dobles = conCentral();
+      const invitar = jest
         .fn()
-        .mockResolvedValue(resultado ? { resultado, venceEn: null, subdominio: null } : null);
+        .mockResolvedValue(
+          resultado ? { resultado, venceEn: null, codigoEmpresa: null, correoDestino: null } : null,
+        );
       await expect(
-        servicio({ emitirInvitacion: emitir }).invitarDueno(SESION, 2, '3000000000', 'ip'),
+        servicio({ invitarPrimerAdministrador: invitar }, dobles).invitarDueno(
+          SESION,
+          2,
+          INVITACION,
+          'ip',
+        ),
       ).rejects.toBeInstanceOf(tipo);
+      expect(dobles.enviados).toEqual([]);
     }
   });
 });

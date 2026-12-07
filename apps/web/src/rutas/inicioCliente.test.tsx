@@ -75,6 +75,7 @@ describe('inicio y navegación del cliente', function () {
       ...crearPerfil(CLIENTE),
       telefono: '3000000004',
       correo: null,
+      correoVerificado: false,
       clase: 'cliente',
       rolAsignado: { id: 5, nombre: 'Cliente', clase: 'cliente' },
     });

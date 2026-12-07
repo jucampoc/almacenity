@@ -9,6 +9,7 @@ import {
 } from '../api/seguridad';
 import { AvisoExito } from '../componentes/AvisoExito';
 import { MensajeError } from '../componentes/MensajeError';
+import { FormularioCorreo } from '../componentes/cuentas/FormularioCorreo';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
@@ -25,21 +26,19 @@ const CLASES_ACCIONES = 'mt-auto flex flex-col gap-3 sm:flex-row sm:items-center
 function FormularioContacto({ perfil }: { perfil: PerfilPropio }) {
   const clienteConsultas = useQueryClient();
   const { actualizarUsuario } = useSesion();
-  const [base, asignarBase] = useState({ telefono: perfil.telefono, correo: perfil.correo ?? '' });
+  const [base, asignarBase] = useState({ telefono: perfil.telefono ?? '' });
   const [telefono, asignarTelefono] = useState(base.telefono);
-  const [correo, asignarCorreo] = useState(base.correo);
-  const cambios = calcularCambios(base, { telefono: telefono.trim(), correo: correo.trim() });
-  const hayCambios = Object.keys(cambios).length > 0;
+  const cambios = calcularCambios(base, { telefono: telefono.trim() });
+  const hayCambios = Object.keys(cambios).length > 0 && telefono.trim() !== '';
 
   const mutacion = useMutation({
     mutationFn: function (solicitud: SolicitudActualizarPerfil) {
       return actualizarPerfilPropio(solicitud);
     },
     onSuccess: function (actualizado) {
-      const siguiente = { telefono: actualizado.telefono, correo: actualizado.correo ?? '' };
+      const siguiente = { telefono: actualizado.telefono ?? '' };
       asignarBase(siguiente);
       asignarTelefono(siguiente.telefono);
-      asignarCorreo(siguiente.correo);
       clienteConsultas.setQueryData(clavesSeguridad.perfilPropio, actualizado);
       actualizarUsuario(actualizado);
     },
@@ -47,14 +46,7 @@ function FormularioContacto({ perfil }: { perfil: PerfilPropio }) {
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    const solicitud: SolicitudActualizarPerfil = {};
-    if (cambios.telefono !== undefined) {
-      solicitud.telefono = cambios.telefono;
-    }
-    if (cambios.correo !== undefined) {
-      solicitud.correo = cambios.correo === '' ? null : cambios.correo;
-    }
-    mutacion.mutate(solicitud);
+    mutacion.mutate({ telefono: telefono.trim() });
   }
 
   return (
@@ -66,28 +58,14 @@ function FormularioContacto({ perfil }: { perfil: PerfilPropio }) {
         <CampoTexto
           id="perfil-telefono"
           etiqueta="Teléfono"
-          ayuda="Con este número inicias sesión. Solo dígitos, entre 7 y 15."
+          ayuda="Solo dígitos, entre 7 y 15."
           type="tel"
           inputMode="numeric"
           autoComplete="tel"
-          required
           maxLength={15}
           value={telefono}
           onChange={function (evento) {
             asignarTelefono(evento.target.value);
-            mutacion.reset();
-          }}
-        />
-        <CampoTexto
-          id="perfil-correo"
-          etiqueta="Correo (opcional)"
-          ayuda="Déjalo vacío para quitarlo."
-          type="email"
-          autoComplete="email"
-          maxLength={150}
-          value={correo}
-          onChange={function (evento) {
-            asignarCorreo(evento.target.value);
             mutacion.reset();
           }}
         />
@@ -236,8 +214,9 @@ export function PaginaPerfil() {
     );
   } else {
     contenido = (
-      <div className="grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-2 md:gap-6">
+      <div className="grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3 md:gap-6">
         <FormularioContacto perfil={consulta.data} />
+        <FormularioCorreo perfil={consulta.data} className={CLASES_TARJETA} />
         <FormularioContrasena />
       </div>
     );

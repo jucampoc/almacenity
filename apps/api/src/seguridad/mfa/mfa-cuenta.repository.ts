@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Transaccion } from '../seguridad.repository';
 import type { ContrasenaVerificada } from '../sesiones/sesiones-cuenta.repository';
@@ -55,7 +56,7 @@ export interface Cuenta {
 export interface DatosCuentaMfa {
   nombre: string;
   correo: string | null;
-  telefono: string;
+  telefono: string | null;
   codigoEmpresa: string | null;
   empresaOperativa: boolean;
 }
@@ -75,11 +76,16 @@ interface FilaPasskey {
   ultimo_uso_en: Date | null;
 }
 
+const CUENTA_HABILITADA = Prisma.sql`(activo OR (activada_en IS NULL AND contrasena_hash IS NOT NULL
+  AND correo_verificado_en IS NOT NULL))`;
+const CUENTA_U_HABILITADA = Prisma.sql`(u.activo OR (u.activada_en IS NULL AND u.contrasena_hash IS NOT NULL
+  AND u.correo_verificado_en IS NOT NULL))`;
+
 async function bloquearCuenta(tx: Transaccion, cuenta: Cuenta): Promise<number | null> {
   const filas = await tx.$queryRaw<{ version: number }[]>`
     SELECT version_credencial AS "version"
     FROM usuarios
-    WHERE empresa_id = ${cuenta.empresaId} AND id = ${cuenta.usuarioId} AND activo
+    WHERE empresa_id = ${cuenta.empresaId} AND id = ${cuenta.usuarioId} AND ${CUENTA_HABILITADA}
     FOR UPDATE`;
   return filas[0]?.version ?? null;
 }
@@ -110,7 +116,14 @@ async function completarIngreso(
     WHERE id = ${cuenta.ingresoId} AND empresa_id = ${cuenta.empresaId}
       AND usuario_id = ${cuenta.usuarioId} AND completado_en IS NULL
       AND now() < vence_en AND version_credencial = ${version}`;
-  return filas === 1;
+  if (filas !== 1) {
+    return false;
+  }
+  await tx.$executeRaw`
+    UPDATE usuarios SET activo = true, activada_en = now(), actualizado_en = now()
+    WHERE empresa_id = ${cuenta.empresaId} AND id = ${cuenta.usuarioId} AND activada_en IS NULL
+      AND contrasena_hash IS NOT NULL AND correo_verificado_en IS NOT NULL`;
+  return true;
 }
 
 async function subirVersion(tx: Transaccion, cuenta: Cuenta): Promise<number> {
@@ -164,7 +177,7 @@ export class MfaCuentaRepository {
         SELECT version_credencial AS "version", contrasena_hash AS "contrasenaHash",
           correo_verificado_en IS NOT NULL AS "verificado"
         FROM usuarios
-        WHERE empresa_id = ${datos.empresaId} AND id = ${datos.usuarioId} AND activo
+        WHERE empresa_id = ${datos.empresaId} AND id = ${datos.usuarioId} AND ${CUENTA_HABILITADA}
         FOR UPDATE`;
       const cuenta = cuentas[0];
       if (!cuenta) {
@@ -209,7 +222,7 @@ export class MfaCuentaRepository {
         JOIN usuarios u ON u.empresa_id = i.empresa_id AND u.id = i.usuario_id
         WHERE i.identificador_hash = ${identificadorHash} AND i.empresa_id = ${empresaId}
           AND i.completado_en IS NULL AND now() < i.vence_en
-          AND u.activo AND u.version_credencial = i.version_credencial`;
+          AND ${CUENTA_U_HABILITADA} AND u.version_credencial = i.version_credencial`;
       const ingreso = filas[0];
       if (!ingreso) {
         return null;
@@ -225,7 +238,7 @@ export class MfaCuentaRepository {
           (e.activa AND e.estado_operativo = 'activa') AS "empresaOperativa"
         FROM usuarios u
         JOIN empresas e ON e.id = u.empresa_id
-        WHERE u.empresa_id = ${cuenta.empresaId} AND u.id = ${cuenta.usuarioId} AND u.activo`;
+        WHERE u.empresa_id = ${cuenta.empresaId} AND u.id = ${cuenta.usuarioId} AND ${CUENTA_U_HABILITADA}`;
     });
     return filas[0] ?? null;
   }
@@ -377,7 +390,7 @@ export class MfaCuentaRepository {
         SELECT u.empresa_id, u.id, ${tipo}::tipo_desafio_mfa_cuenta, ${hashDesafio},
           u.version_credencial, CURRENT_TIMESTAMP + interval '5 minutes'
         FROM usuarios u
-        WHERE u.empresa_id = ${cuenta.empresaId} AND u.id = ${cuenta.usuarioId} AND u.activo`;
+        WHERE u.empresa_id = ${cuenta.empresaId} AND u.id = ${cuenta.usuarioId} AND ${CUENTA_U_HABILITADA}`;
       return filas === 1;
     });
   }

@@ -2,15 +2,22 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import type { FiltroEmpleados } from '@almacenity/tipos';
 import { clavesEmpleados, listarEmpleados } from '../../api/empleados';
+import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstado } from '../../componentes/EtiquetaEstado';
 import { MensajeError } from '../../componentes/MensajeError';
-import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
+import {
+  CLASES_BOTON_PRINCIPAL,
+  CLASES_CONTROL,
+  CLASES_ETIQUETA,
+} from '../../componentes/formulario/estilos';
 import { nombreDelRol } from '../../sesion/etiquetasRol';
+import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 
 export function PaginaEmpleados() {
   const { busqueda, textoBusqueda, asignarTextoBusqueda } = useFiltrosUrl();
+  const aviso = useAvisoNavegacion();
 
   const filtro: FiltroEmpleados = {};
   if (busqueda) {
@@ -55,9 +62,14 @@ export function PaginaEmpleados() {
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-texto">{empleado.nombre}</span>
-                  <EtiquetaEstado activo={empleado.activo} />
+                  <EtiquetaEstado
+                    activo={empleado.activo}
+                    pendienteActivacion={empleado.pendienteActivacion}
+                  />
                 </span>
-                <span className="text-cuerpo-pequeno text-texto-suave">{empleado.telefono}</span>
+                <span className="text-cuerpo-pequeno text-texto-suave">
+                  {empleado.telefono ?? empleado.correo ?? ''}
+                </span>
                 <span className="text-cuerpo-pequeno text-texto-suave">
                   {nombreDelRol(empleado)}
                 </span>
@@ -71,7 +83,13 @@ export function PaginaEmpleados() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Empleados</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-titulo font-bold text-texto">Empleados</h1>
+        <Link to="/empleados/nuevo" className={CLASES_BOTON_PRINCIPAL}>
+          Invitar empleado
+        </Link>
+      </div>
+      {aviso && <AvisoExito mensaje={aviso} />}
       <div className="flex max-w-xl flex-col gap-1">
         <label htmlFor="busqueda-empleados" className={CLASES_ETIQUETA}>
           Buscar

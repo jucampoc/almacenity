@@ -8,12 +8,14 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import {
   CONTRASENA_EMPRESA_B,
+  EMPRESA_B,
   HOST_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
-import { DOMINIO_E2E, hostDeEmpresa } from './dominio-e2e';
+import { datosActivacion } from './cuentas-e2e';
+import { DOMINIO_E2E, HOST_CENTRAL_E2E, ORIGEN_CENTRAL_E2E, hostDeEmpresa } from './dominio-e2e';
 import { clientePropietario, poolPropietario } from './propietario';
 
 const HOST_A = hostDeEmpresa('principal');
@@ -56,13 +58,26 @@ describe('Rutas públicas de una empresa suspendida (e2e)', function () {
     });
   }
 
-  function aceptarInvitacion(host: string) {
+  function aceptarInvitacionHeredada(host: string) {
     return servidor().post('/api/seguridad/invitaciones/aceptar').set('Host', host).send({
       token: TOKEN_INVITACION,
       nombre: 'Dueña 15j',
       telefono: '3990131002',
       contrasena: 'clave-invitacion-15j',
     });
+  }
+
+  function activarCuenta() {
+    return servidor()
+      .post('/api/seguridad/activacion')
+      .set('Host', HOST_CENTRAL_E2E)
+      .set('Origin', ORIGEN_CENTRAL_E2E)
+      .send({
+        ...datosActivacion(
+          { codigoEmpresa: EMPRESA_B.identificador, token: TOKEN_INVITACION },
+          'clave-invitacion-15j',
+        ),
+      });
   }
 
   function codigo(cuerpo: unknown): string | undefined {
@@ -152,13 +167,17 @@ describe('Rutas públicas de una empresa suspendida (e2e)', function () {
     ).toBe(1);
   });
 
-  it('aceptar una invitación en B suspendida responde 403 EMPRESA_SUSPENDIDA; activa responde el 400 genérico', async function () {
+  it('la aceptación heredada por subdominio ya no existe y activar en B suspendida responde el mismo 400 genérico', async function () {
+    await aceptarInvitacionHeredada(HOST_EMPRESA_B).expect(404);
     await cambiarEstadoB('suspendida');
-    const suspendida = await aceptarInvitacion(HOST_EMPRESA_B).expect(403);
-    expect(codigo(suspendida.body)).toBe(CODIGO_EMPRESA_SUSPENDIDA);
+    const suspendida = await activarCuenta().expect(400);
+    expect(codigo(suspendida.body)).toBeUndefined();
     await cambiarEstadoB('activa');
-    const activa = await aceptarInvitacion(HOST_EMPRESA_B).expect(400);
+    const activa = await activarCuenta().expect(400);
     expect(codigo(activa.body)).toBeUndefined();
+    expect((activa.body as { message: string }).message).toBe(
+      (suspendida.body as { message: string }).message,
+    );
   });
 
   it('el cliente de B suspendida no puede crear pedidos', async function () {

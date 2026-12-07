@@ -63,7 +63,7 @@ function errorDePasskey(motivo: unknown): unknown {
     : motivo;
 }
 
-function Reautenticar({
+export function Reautenticar({
   estado,
   alConfirmar,
 }: {

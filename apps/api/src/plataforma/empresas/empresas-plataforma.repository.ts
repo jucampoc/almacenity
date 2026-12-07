@@ -54,7 +54,8 @@ export type ResultadoAsignarCodigo =
 
 export type ResultadoCrearEmpresa = 'creada' | 'invalida' | 'ocupada';
 
-export type ResultadoEmitirInvitacion = 'emitida' | 'inexistente' | 'con_dueno' | 'invalida';
+export type ResultadoEmitirInvitacion =
+  'emitida' | 'inexistente' | 'con_dueno' | 'invalida' | 'sin_codigo' | 'correo_en_uso';
 
 export interface EmpresaCreada {
   resultado: ResultadoCrearEmpresa;
@@ -64,7 +65,8 @@ export interface EmpresaCreada {
 export interface InvitacionEmitida {
   resultado: ResultadoEmitirInvitacion;
   venceEn: Date | null;
-  subdominio: string | null;
+  codigoEmpresa: string | null;
+  correoDestino: string | null;
 }
 
 @Injectable()
@@ -121,16 +123,19 @@ export class EmpresasPlataformaRepository {
     return filas[0] ?? null;
   }
 
-  async emitirInvitacion(
+  async invitarPrimerAdministrador(
     hashSesion: string,
     empresaId: number,
-    telefono: string,
+    nombre: string,
+    correo: string,
     tokenHash: string,
   ): Promise<InvitacionEmitida | null> {
     const filas = await this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<InvitacionEmitida[]>`
-        SELECT "resultado", "vence_en" AS "venceEn", "subdominio"
-        FROM public.emitir_invitacion_dueno(${hashSesion}, ${empresaId}::integer, ${telefono}, ${tokenHash})`;
+        SELECT "resultado", "vence_en" AS "venceEn", "codigo_empresa" AS "codigoEmpresa",
+          "correo_destino" AS "correoDestino"
+        FROM public.invitar_primer_administrador(${hashSesion}, ${empresaId}::integer, ${nombre},
+          ${correo}, ${tokenHash})`;
     });
     return filas[0] ?? null;
   }

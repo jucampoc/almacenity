@@ -63,7 +63,7 @@ export class EmpresasPlataformaController {
     return this.empresas.invitarDueno(
       solicitud.sesionPlataforma as SesionPlataformaActual,
       id,
-      cuerpo.telefono,
+      { nombre: cuerpo.nombre, correo: cuerpo.correo },
       solicitud.ip ?? '',
     );
   }

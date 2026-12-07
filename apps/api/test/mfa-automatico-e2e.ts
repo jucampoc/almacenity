@@ -10,6 +10,7 @@ import { poolPropietario } from './propietario';
 
 const RUTA_INICIO_HEREDADO = '/api/seguridad/iniciar-sesion';
 const RUTA_ENTRADA_CENTRAL = '/api/seguridad/entrada';
+const RUTA_ACTIVACION = '/api/seguridad/activacion';
 const RUTA_INGRESO = '/api/seguridad/mfa/ingreso';
 
 interface IngresoPendiente {
@@ -30,6 +31,10 @@ let activo = true;
 
 export function desactivarMfaAutomatico(): void {
   activo = false;
+}
+
+export function reactivarMfaAutomatico(): void {
+  activo = true;
 }
 
 function rutaDe(url: string): string {
@@ -114,7 +119,7 @@ const asercionOriginal = (Test.prototype as unknown as { assert: Asercion }).ass
   };
   const cuerpo = respuesta?.body as { mfa?: IngresoPendiente; codigoEmpresa?: string } | undefined;
   const ruta = prueba.method === 'POST' ? rutaDe(prueba.url) : '';
-  const central = ruta === RUTA_ENTRADA_CENTRAL;
+  const central = ruta === RUTA_ENTRADA_CENTRAL || ruta === RUTA_ACTIVACION;
   if (
     !activo ||
     !cuerpo?.mfa ||

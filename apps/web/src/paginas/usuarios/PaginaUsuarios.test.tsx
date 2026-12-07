@@ -34,6 +34,8 @@ const USUARIOS: UsuarioResumen[] = [
     nombre: 'Encargada de prueba',
     telefono: '3000000001',
     correo: 'encargada@almacenity.co',
+    correoVerificado: true,
+    pendienteActivacion: false,
     clase: 'empleado',
     rolAsignado: { id: 2, nombre: 'Encargada', clase: 'empleado' },
     activo: true,
@@ -44,6 +46,8 @@ const USUARIOS: UsuarioResumen[] = [
     nombre: 'Empacador de prueba',
     telefono: '3000000002',
     correo: null,
+    correoVerificado: false,
+    pendienteActivacion: false,
     clase: 'empleado',
     rolAsignado: { id: 3, nombre: 'Empacador', clase: 'empleado' },
     activo: false,
@@ -222,10 +226,10 @@ describe('PaginaUsuarios', function () {
     expect(await screen.findByText('No hay usuarios que coincidan')).toBeInTheDocument();
   });
 
-  it('el botón Nuevo usuario lleva a /usuarios/nuevo', async function () {
+  it('el botón Invitar usuario lleva a /usuarios/nuevo', async function () {
     renderizar();
 
-    await userEvent.click(screen.getByRole('link', { name: 'Nuevo usuario' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Invitar usuario' }));
 
     expect(await screen.findByText('Formulario nuevo')).toBeInTheDocument();
   });
@@ -247,7 +251,7 @@ describe('PaginaUsuarios', function () {
     );
 
     await screen.findByRole('table');
-    expect(screen.queryByRole('link', { name: 'Nuevo usuario' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Invitar usuario' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Administrar roles' })).not.toBeInTheDocument();
   });
 

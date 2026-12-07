@@ -146,6 +146,7 @@ export async function limpiarEmpresaB(prisma: PrismaClient): Promise<void> {
     await tx.mfaPasskeyCuenta.deleteMany({ where: { empresaId } });
     await tx.mfaTotpCuenta.deleteMany({ where: { empresaId } });
     await tx.sesionCuenta.deleteMany({ where: { empresaId } });
+    await tx.aceptacionCuenta.deleteMany({ where: { empresaId } });
     await tx.usuario.deleteMany({ where: { empresaId } });
     await tx.rolEmpresa.deleteMany({ where: { empresaId } });
     await tx.empresa.delete({ where: { id: empresaId } });

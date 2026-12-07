@@ -28,6 +28,7 @@ const PERFIL: PerfilPropio = {
   ...crearPerfil(CLIENTE),
   telefono: '3001112233',
   correo: 'cliente@ejemplo.com',
+  correoVerificado: true,
   clase: 'cliente',
   rolAsignado: { id: 5, nombre: 'Cliente', clase: 'cliente' },
 };
@@ -36,6 +37,10 @@ const CONTRASENA_NUEVA = 'clave-nueva-22';
 
 function formularioContacto() {
   return screen.getByRole('form', { name: 'Datos de contacto' });
+}
+
+function formularioCorreo() {
+  return screen.getByRole('region', { name: 'Correo de acceso' });
 }
 
 function formularioContrasena() {
@@ -83,7 +88,8 @@ describe('PaginaPerfil', function () {
 
       expect(screen.getByRole('status')).toHaveTextContent('Cargando tu perfil…');
       expect(await screen.findByLabelText('Teléfono')).toHaveValue('3001112233');
-      expect(screen.getByLabelText('Correo (opcional)')).toHaveValue('cliente@ejemplo.com');
+      expect(screen.queryByLabelText('Correo (opcional)')).not.toBeInTheDocument();
+      expect(within(formularioCorreo()).getByText('cliente@ejemplo.com')).toBeInTheDocument();
       const titulo = screen.getByRole('heading', { level: 1, name: 'Perfil' });
       expect(
         within(titulo.parentElement as HTMLElement).getByText('Cliente Uno'),
@@ -136,9 +142,9 @@ describe('PaginaPerfil', function () {
       ).toBeDisabled();
     });
 
-    it('guarda teléfono y correo, actualiza la sesión y muestra el éxito', async function () {
+    it('guarda el teléfono, actualiza la sesión y muestra el éxito', async function () {
       const usuario = userEvent.setup();
-      const actualizado = { ...PERFIL, telefono: '3009998877', correo: 'nuevo@ejemplo.com' };
+      const actualizado = { ...PERFIL, telefono: '3009998877' };
       actualizar.mockResolvedValue(actualizado);
       const actualizarUsuario = vi.fn();
       renderizarComo(CLIENTE, '/perfil', { actualizarUsuario });
@@ -146,31 +152,13 @@ describe('PaginaPerfil', function () {
 
       await usuario.clear(screen.getByLabelText('Teléfono'));
       await usuario.type(screen.getByLabelText('Teléfono'), '3009998877');
-      await usuario.clear(screen.getByLabelText('Correo (opcional)'));
-      await usuario.type(screen.getByLabelText('Correo (opcional)'), 'nuevo@ejemplo.com');
       await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
       expect(await screen.findByText('Datos guardados')).toBeInTheDocument();
-      expect(actualizar).toHaveBeenCalledWith({
-        telefono: '3009998877',
-        correo: 'nuevo@ejemplo.com',
-      });
+      expect(actualizar).toHaveBeenCalledWith({ telefono: '3009998877' });
       expect(screen.getByLabelText('Teléfono')).toHaveValue('3009998877');
       expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
       expect(actualizarUsuario).toHaveBeenCalledWith(actualizado);
-    });
-
-    it('envía solo lo que cambió y un correo vacío lo quita', async function () {
-      const usuario = userEvent.setup();
-      actualizar.mockResolvedValue({ ...PERFIL, correo: null });
-      await abrir();
-
-      await usuario.clear(screen.getByLabelText('Correo (opcional)'));
-      await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }));
-
-      await screen.findByText('Datos guardados');
-      expect(actualizar).toHaveBeenCalledWith({ correo: null });
-      expect(screen.getByLabelText('Correo (opcional)')).toHaveValue('');
     });
 
     it('un conflicto muestra el mensaje de la api y conserva los valores', async function () {
@@ -194,7 +182,7 @@ describe('PaginaPerfil', function () {
       actualizar.mockRejectedValue(
         new ErrorApi(400, [
           'El teléfono debe tener entre 7 y 15 dígitos',
-          'El correo no tiene un formato válido',
+          'El teléfono solo admite dígitos',
         ]),
       );
       await abrir();
@@ -205,7 +193,7 @@ describe('PaginaPerfil', function () {
 
       const alerta = await within(formularioContacto()).findByRole('alert');
       expect(alerta).toHaveTextContent('El teléfono debe tener entre 7 y 15 dígitos');
-      expect(alerta).toHaveTextContent('El correo no tiene un formato válido');
+      expect(alerta).toHaveTextContent('El teléfono solo admite dígitos');
       expect(screen.getByLabelText('Teléfono')).toHaveValue('123');
     });
 
@@ -220,7 +208,6 @@ describe('PaginaPerfil', function () {
 
       expect(screen.getByRole('button', { name: 'Guardando…' })).toBeDisabled();
       expect(screen.getByLabelText('Teléfono')).toBeDisabled();
-      expect(screen.getByLabelText('Correo (opcional)')).toBeDisabled();
       expect(screen.getByLabelText('Contraseña actual')).toBeEnabled();
 
       await act(async function () {
@@ -379,7 +366,14 @@ describe('PaginaPerfil', function () {
 
       const cuadricula = formularioContacto().parentElement as HTMLElement;
       expect(cuadricula).toBe(formularioContrasena().parentElement);
-      expect(cuadricula).toHaveClass('grid', 'grid-cols-1', '@2xl:grid-cols-2', 'items-stretch');
+      expect(cuadricula).toBe(formularioCorreo().parentElement);
+      expect(cuadricula).toHaveClass(
+        'grid',
+        'grid-cols-1',
+        '@2xl:grid-cols-2',
+        '@5xl:grid-cols-3',
+        'items-stretch',
+      );
       expect(cuadricula.className).not.toMatch(/\b(sm|md|lg):grid-cols-/);
       expect(contenedor()).toContainElement(cuadricula);
     });
@@ -389,6 +383,7 @@ describe('PaginaPerfil', function () {
 
       for (const [formulario, boton] of [
         [formularioContacto(), 'Guardar cambios'],
+        [formularioCorreo(), 'Cambiar correo'],
         [formularioContrasena(), 'Cambiar contraseña'],
       ] as const) {
         expect(formulario).toHaveClass('flex', 'flex-col', 'h-full', 'min-w-0');

@@ -1,12 +1,13 @@
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
-import { compare, hash } from 'bcryptjs';
+import { hash } from 'bcryptjs';
 import request from 'supertest';
 import type { PerfilPropio, RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
+import { verificarContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { asignacionDeRol, clientePropietario } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
@@ -53,7 +54,7 @@ describe('Perfil propio (e2e)', function () {
           empresaId: EMPRESA_INICIAL_ID,
           usuarioId: usuario.id,
           nombre: usuario.nombre,
-          telefono: usuario.telefono,
+          telefono: usuario.telefono as string,
           direccion: 'Calle 1',
         },
       });
@@ -143,32 +144,32 @@ describe('Perfil propio (e2e)', function () {
       await crearUsuario('03', 'empacador');
 
       const respuesta = await como(await token(`${PREFIJO}03`), 'patch', RUTA_PERFIL)
-        .send({ telefono: `${PREFIJO}93`, correo: 'empacador@perfil-e2e.com' })
+        .send({ telefono: `${PREFIJO}93` })
         .expect(200);
 
       expect(respuesta.body).toMatchObject({
         rolAsignado: { nombre: 'Empacador', clase: 'empleado' },
         telefono: `${PREFIJO}93`,
-        correo: 'empacador@perfil-e2e.com',
+        correo: null,
+        correoVerificado: false,
       });
     });
 
-    it('normaliza el correo y lo limpia con null', async function () {
+    it('ya no cambia el correo de acceso: se cambia con reautenticación y verificación (D117)', async function () {
       const usuario = await crearUsuario('04', 'cliente', 'antes@perfil-e2e.com');
       const tokenAcceso = await token(`${PREFIJO}04`);
 
-      const normalizado = await como(tokenAcceso, 'patch', RUTA_PERFIL)
-        .send({ correo: 'Nuevo@Perfil-E2E.COM' })
-        .expect(200);
-      expect((normalizado.body as PerfilPropio).correo).toBe('nuevo@perfil-e2e.com');
-
-      const limpio = await como(tokenAcceso, 'patch', RUTA_PERFIL)
-        .send({ correo: null })
-        .expect(200);
-      expect((limpio.body as PerfilPropio).correo).toBeNull();
-      expect(
-        (await prisma.usuario.findUniqueOrThrow({ where: { id: usuario.id } })).correo,
-      ).toBeNull();
+      for (const correo of ['nuevo@perfil-e2e.com', null]) {
+        const respuesta = await como(tokenAcceso, 'patch', RUTA_PERFIL)
+          .send({ correo })
+          .expect(400);
+        expect((respuesta.body as { message: string[] }).message).toEqual([
+          'La propiedad correo no está permitida',
+        ]);
+      }
+      expect((await prisma.usuario.findUniqueOrThrow({ where: { id: usuario.id } })).correo).toBe(
+        'antes@perfil-e2e.com',
+      );
     });
 
     it.each([
@@ -176,7 +177,6 @@ describe('Perfil propio (e2e)', function () {
       [{ telefono: '1234567890123456' }, 'El teléfono debe tener entre 7 y 15 dígitos'],
       [{ telefono: '300-111-2233' }, 'El teléfono solo puede contener dígitos'],
       [{ telefono: null }, 'El teléfono es obligatorio'],
-      [{ correo: 'sin-arroba' }, 'El correo no tiene un formato válido'],
     ])('rechaza %j con 400', async function (cuerpo, mensaje) {
       await crearUsuario('05', 'cliente');
 
@@ -218,28 +218,17 @@ describe('Perfil propio (e2e)', function () {
       ).toBe(`${PREFIJO}08`);
     });
 
-    it('rechaza con 409 el correo de otra cuenta, sin distinguir mayúsculas', async function () {
-      await crearUsuario('10', 'cliente');
-      await crearUsuario('11', 'cliente', 'ocupado@perfil-e2e.com');
-
-      const respuesta = await como(await token(`${PREFIJO}10`), 'patch', RUTA_PERFIL)
-        .send({ correo: 'OCUPADO@perfil-e2e.com' })
-        .expect(409);
-
-      expect((respuesta.body as { message: string }).message).toBe('El correo ya está registrado');
-    });
-
-    it('conservar el propio teléfono o correo no es conflicto', async function () {
+    it('conservar el propio teléfono no es conflicto', async function () {
       await crearUsuario('12', 'cliente', 'propio@perfil-e2e.com');
 
       await como(await token(`${PREFIJO}12`), 'patch', RUTA_PERFIL)
-        .send({ telefono: `${PREFIJO}12`, correo: 'propio@perfil-e2e.com' })
+        .send({ telefono: `${PREFIJO}12` })
         .expect(200);
     });
   });
 
   describe('PUT /perfil/contrasena', function () {
-    it('con la contraseña actual correcta cambia la contraseña y guarda solo el hash', async function () {
+    it('con la contraseña actual correcta cambia la contraseña y guarda solo el hash Argon2id', async function () {
       const usuario = await crearUsuario('13', 'cliente');
 
       const respuesta = await como(await token(`${PREFIJO}13`), 'put', RUTA_CONTRASENA)
@@ -248,8 +237,12 @@ describe('Perfil propio (e2e)', function () {
 
       expect(respuesta.text).toBe('');
       const guardado = await prisma.usuario.findUniqueOrThrow({ where: { id: usuario.id } });
-      expect(guardado.contrasenaHash).not.toContain('clave-nueva-13');
-      await expect(compare('clave-nueva-13', guardado.contrasenaHash)).resolves.toBe(true);
+      const nuevo = guardado.contrasenaHash as string;
+      expect(nuevo).not.toContain('clave-nueva-13');
+      expect(nuevo.startsWith('$argon2id$')).toBe(true);
+      await expect(verificarContrasenaCuenta('clave-nueva-13', nuevo)).resolves.toMatchObject({
+        valida: true,
+      });
       expect((await entrar(`${PREFIJO}13`, 'clave-nueva-13')).status).toBe(200);
       expect((await entrar(`${PREFIJO}13`)).status).toBe(401);
     });
@@ -295,10 +288,14 @@ describe('Perfil propio (e2e)', function () {
     const tokenAcceso = await token(`${PREFIJO}16`);
 
     await como(tokenAcceso, 'patch', `/api/seguridad/usuarios/${cliente.id}`)
-      .send({ correo: 'x@perfil-e2e.com' })
+      .send({ nombre: 'Otro' })
+      .expect(403);
+    await request(app.getHttpServer())
+      .post(`/api/seguridad/usuarios/${cliente.id}/restablecimiento`)
+      .set('Authorization', `Bearer ${tokenAcceso}`)
       .expect(403);
     await como(tokenAcceso, 'put', `/api/seguridad/usuarios/${cliente.id}/contrasena`)
       .send({ contrasena: 'clave-nueva-16' })
-      .expect(403);
+      .expect(404);
   });
 });

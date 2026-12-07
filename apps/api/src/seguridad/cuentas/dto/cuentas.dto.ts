@@ -1,0 +1,172 @@
+import { applyDecorators } from '@nestjs/common';
+import { Type } from 'class-transformer';
+import {
+  IsDefined,
+  IsEmail,
+  IsInt,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Length,
+  MaxLength,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import type {
+  AceptacionesActivacion,
+  SolicitudActivarCuenta,
+  SolicitudCompletarRestablecimiento,
+  SolicitudEnlaceCuenta,
+  SolicitudInvitarEmpleado,
+  SolicitudInvitarUsuario,
+  SolicitudReenviarInvitacion,
+  SolicitudRestablecimientoPropio,
+} from '@almacenity/tipos';
+import { MENSAJES_USUARIO } from '../../dto/mensajes-usuario';
+import { ReglasNombre, ReglasTelefono } from '../../dto/reglas-datos';
+import { ReautenticacionDto } from '../../mfa/dto/mfa.dto';
+
+export const MENSAJES_CUENTAS_DTO = {
+  codigoEmpresa: 'El código de empresa es obligatorio y no puede tener más de 60 caracteres',
+  enlace: 'El enlace no es válido.',
+  correoObligatorio: 'El correo es obligatorio',
+  correoLongitud: 'El correo no puede tener más de 150 caracteres',
+  aceptaciones: 'Debes aceptar los términos y el aviso de tratamiento de datos',
+  version: 'La versión del texto aceptado no es válida',
+};
+
+function ReglasCorreo() {
+  return applyDecorators(
+    IsNotEmpty({ message: MENSAJES_CUENTAS_DTO.correoObligatorio }),
+    IsString({ message: MENSAJES_USUARIO.correoTexto }),
+    IsEmail({}, { message: MENSAJES_USUARIO.correoFormato }),
+    MaxLength(150, { message: MENSAJES_CUENTAS_DTO.correoLongitud }),
+  );
+}
+
+function ReglasContrasenaNueva() {
+  return applyDecorators(
+    IsNotEmpty({ message: MENSAJES_USUARIO.contrasenaObligatoria }),
+    IsString({ message: MENSAJES_USUARIO.contrasenaTexto }),
+    Length(8, 72, { message: MENSAJES_USUARIO.contrasenaLongitud }),
+  );
+}
+
+function ReglasCodigoEmpresa() {
+  return applyDecorators(
+    IsNotEmpty({ message: MENSAJES_CUENTAS_DTO.codigoEmpresa }),
+    IsString({ message: MENSAJES_CUENTAS_DTO.codigoEmpresa }),
+    MaxLength(60, { message: MENSAJES_CUENTAS_DTO.codigoEmpresa }),
+  );
+}
+
+function ReglasTelefonoOpcional() {
+  return applyDecorators(
+    ValidateIf(function (solicitud: { telefono?: unknown }) {
+      return solicitud.telefono !== undefined;
+    }),
+    ReglasTelefono(),
+  );
+}
+
+export class InvitarEmpleadoDto implements SolicitudInvitarEmpleado {
+  @ReglasNombre()
+  nombre: string;
+
+  @ReglasCorreo()
+  correo: string;
+
+  @ReglasTelefonoOpcional()
+  telefono?: string;
+}
+
+export class InvitarUsuarioDto extends InvitarEmpleadoDto implements SolicitudInvitarUsuario {
+  @IsPositive({ message: MENSAJES_USUARIO.rolIdEntero })
+  @IsInt({ message: MENSAJES_USUARIO.rolIdEntero })
+  @IsDefined({ message: MENSAJES_USUARIO.rolObligatorio })
+  rolId!: number;
+}
+
+export class ReenviarInvitacionDto implements SolicitudReenviarInvitacion {
+  @MaxLength(150, { message: MENSAJES_CUENTAS_DTO.correoLongitud })
+  @IsEmail({}, { message: MENSAJES_USUARIO.correoFormato })
+  @IsString({ message: MENSAJES_USUARIO.correoTexto })
+  @IsOptional()
+  correo?: string;
+}
+
+export class EnlaceCuentaDto implements SolicitudEnlaceCuenta {
+  @ReglasCodigoEmpresa()
+  codigoEmpresa: string;
+
+  @MaxLength(100, { message: MENSAJES_CUENTAS_DTO.enlace })
+  @IsString({ message: MENSAJES_CUENTAS_DTO.enlace })
+  @IsNotEmpty({ message: MENSAJES_CUENTAS_DTO.enlace })
+  token: string;
+}
+
+export class AceptacionesDto implements AceptacionesActivacion {
+  @MaxLength(100, { message: MENSAJES_CUENTAS_DTO.version })
+  @IsString({ message: MENSAJES_CUENTAS_DTO.aceptaciones })
+  @IsNotEmpty({ message: MENSAJES_CUENTAS_DTO.aceptaciones })
+  terminos: string;
+
+  @MaxLength(100, { message: MENSAJES_CUENTAS_DTO.version })
+  @IsString({ message: MENSAJES_CUENTAS_DTO.aceptaciones })
+  @IsNotEmpty({ message: MENSAJES_CUENTAS_DTO.aceptaciones })
+  avisoTratamiento: string;
+}
+
+export class ActivarCuentaDto extends EnlaceCuentaDto implements SolicitudActivarCuenta {
+  @ReglasNombre()
+  nombre: string;
+
+  @ReglasContrasenaNueva()
+  contrasena: string;
+
+  @ValidateNested()
+  @Type(function () {
+    return AceptacionesDto;
+  })
+  @IsObject({ message: MENSAJES_CUENTAS_DTO.aceptaciones })
+  @IsDefined({ message: MENSAJES_CUENTAS_DTO.aceptaciones })
+  aceptaciones: AceptacionesDto;
+}
+
+export class RestablecimientoPropioDto implements SolicitudRestablecimientoPropio {
+  @ReglasCodigoEmpresa()
+  codigoEmpresa: string;
+
+  @MaxLength(254, { message: MENSAJES_CUENTAS_DTO.correoLongitud })
+  @IsString({ message: MENSAJES_USUARIO.correoTexto })
+  @IsNotEmpty({ message: MENSAJES_CUENTAS_DTO.correoObligatorio })
+  correo: string;
+}
+
+export class CompletarRestablecimientoDto
+  extends EnlaceCuentaDto
+  implements SolicitudCompletarRestablecimiento
+{
+  @ReglasContrasenaNueva()
+  contrasena: string;
+}
+
+export class CambioCorreoDto {
+  @ReglasCorreo()
+  correoNuevo: string;
+
+  @MaxLength(200, { message: MENSAJES_USUARIO.contrasenaActualTexto })
+  @IsString({ message: MENSAJES_USUARIO.contrasenaActualTexto })
+  @IsNotEmpty({ message: MENSAJES_USUARIO.contrasenaActualObligatoria })
+  contrasena: string;
+
+  @ValidateNested()
+  @Type(function () {
+    return ReautenticacionDto;
+  })
+  @IsObject()
+  @IsOptional()
+  reautenticacion?: ReautenticacionDto;
+}

@@ -67,7 +67,7 @@ function ingresoInvalido(): UnauthorizedException {
 }
 
 export function etiquetaCuenta(datos: DatosCuentaMfa, empresaId: number): string {
-  return `${datos.correo ?? datos.telefono} (${datos.codigoEmpresa ?? `empresa ${empresaId}`})`;
+  return `${datos.correo ?? datos.telefono ?? datos.nombre} (${datos.codigoEmpresa ?? `empresa ${empresaId}`})`;
 }
 
 @Injectable()

@@ -163,6 +163,7 @@ describe('Acceso por rol (e2e)', function () {
         permisos: [...PERMISOS_ROL_PREDETERMINADO[rol]],
         telefono: TELEFONOS[rol],
         correo: null,
+        correoVerificado: false,
         clase: CLASE_POR_ROL[rol],
         empresaSuspendida: false,
         rolAsignado: {

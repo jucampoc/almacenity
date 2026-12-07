@@ -122,6 +122,7 @@ describe('Registro de clientes (e2e)', function () {
       permisos: [...PERMISOS_ROL_PREDETERMINADO.cliente],
       telefono: '3059990001',
       correo: 'nueva@correo.com',
+      correoVerificado: false,
       rolAsignado: { id: expect.any(Number) as number, nombre: 'Cliente', clase: 'cliente' },
       empresaSuspendida: false,
     });

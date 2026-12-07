@@ -42,6 +42,7 @@ function crearUsuario(cambios: Partial<Usuario>): Usuario {
     clase: 'cliente',
     rolId: 5,
     activo: true,
+    activadaEn: new Date('2026-10-12T12:00:00.000Z'),
     creadoEn: new Date('2026-10-12T12:00:00.000Z'),
     actualizadoEn: new Date('2026-10-12T12:00:00.000Z'),
     ...cambios,
@@ -155,6 +156,7 @@ describe('SeguridadService.registrarCliente', function () {
       sub: 50,
       nombre: 'Cliente nuevo',
       empresaId: 1,
+      vc: 1,
     });
     expect(respuesta).toEqual({
       tokenAcceso: 'token.firmado',
@@ -278,6 +280,11 @@ describe('SeguridadService.registrarCliente', function () {
       2,
       expect.objectContaining({ usuarioId: 50 }),
     );
-    expect(jwt.signAsync).toHaveBeenCalledWith({ sub: 50, nombre: 'Cliente nuevo', empresaId: 2 });
+    expect(jwt.signAsync).toHaveBeenCalledWith({
+      sub: 50,
+      nombre: 'Cliente nuevo',
+      empresaId: 2,
+      vc: 1,
+    });
   });
 });

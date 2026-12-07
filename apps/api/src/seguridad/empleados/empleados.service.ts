@@ -1,4 +1,9 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type {
   ClaseUsuario,
   FiltroEmpleados,
@@ -6,6 +11,7 @@ import type {
   UsuarioResumen,
 } from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
+import { MENSAJE_ACTIVACION_PENDIENTE_NO_SE_CAMBIA } from '../cuentas/mensajes-cuentas';
 import { aResumen } from '../seguridad.service';
 import { EmpleadosRepository } from './empleados.repository';
 
@@ -50,6 +56,9 @@ export class EmpleadosService {
       const empleado = await repositorio.bloquearComun(tx, id);
       if (!empleado) {
         throw new NotFoundException(MENSAJE_EMPLEADO_INEXISTENTE);
+      }
+      if (empleado.pendiente && solicitud.activo !== undefined) {
+        throw new ConflictException(MENSAJE_ACTIVACION_PENDIENTE_NO_SE_CAMBIA);
       }
       return repositorio.actualizar(tx, id, {
         nombre: solicitud.nombre,

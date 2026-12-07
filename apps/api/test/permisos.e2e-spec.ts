@@ -312,11 +312,11 @@ describe('Permisos (e2e)', function () {
   });
 
   describe('usuarios desarrolladores', function () {
-    it('el dueño no puede crear un desarrollador: el rol antiguo ya no se acepta', async function () {
-      const respuesta = await llamar('post', '/api/seguridad/usuarios', tokenDueno, {
+    it('el dueño no puede invitar a un desarrollador: el rol antiguo ya no se acepta', async function () {
+      const respuesta = await llamar('post', '/api/seguridad/usuarios/invitaciones', tokenDueno, {
         nombre: 'Intruso',
         telefono: `${PREFIJO_TELEFONO}010`,
-        contrasena: CONTRASENA_PRUEBA,
+        correo: 'intruso@permisos-e2e.test',
         rol: 'desarrollador',
       }).expect(400);
 
@@ -326,16 +326,22 @@ describe('Permisos (e2e)', function () {
       expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}010` } })).toBe(0);
     });
 
-    it('el dueño no puede editar, desactivar ni cambiar la contraseña de un desarrollador', async function () {
+    it('el dueño no puede editar, desactivar ni restablecer la contraseña de un desarrollador', async function () {
       await llamar('patch', `/api/seguridad/usuarios/${idDesarrollador}`, tokenDueno, {
         nombre: 'Renombrado',
       }).expect(403);
       await llamar('patch', `/api/seguridad/usuarios/${idDesarrollador}`, tokenDueno, {
         activo: false,
       }).expect(403);
+      await llamar(
+        'post',
+        `/api/seguridad/usuarios/${idDesarrollador}/restablecimiento`,
+        tokenDueno,
+        {},
+      ).expect(404);
       await llamar('put', `/api/seguridad/usuarios/${idDesarrollador}/contrasena`, tokenDueno, {
         contrasena: 'otra-clave-123',
-      }).expect(403);
+      }).expect(404);
 
       const desarrollador = await prisma.usuario.findUniqueOrThrow({
         where: { id: idDesarrollador },
@@ -357,13 +363,18 @@ describe('Permisos (e2e)', function () {
       ).toEqual({ clase: antes.clase, rolId: antes.rolId });
     });
 
-    it('el desarrollador no crea usuarios de la empresa (D15), pero edita a otro desarrollador', async function () {
-      const rechazado = await llamar('post', '/api/seguridad/usuarios', tokenDesarrollador, {
-        nombre: 'Creado por el desarrollador',
-        telefono: `${PREFIJO_TELEFONO}012`,
-        contrasena: CONTRASENA_PRUEBA,
-        rolId: (await asignacionDeRol('empacador')).rolId,
-      }).expect(403);
+    it('el desarrollador no invita usuarios de la empresa (D15, D156), pero edita a otro desarrollador', async function () {
+      const rechazado = await llamar(
+        'post',
+        '/api/seguridad/usuarios/invitaciones',
+        tokenDesarrollador,
+        {
+          nombre: 'Creado por el desarrollador',
+          telefono: `${PREFIJO_TELEFONO}012`,
+          correo: 'desarrollador.invita@permisos-e2e.test',
+          rolId: (await asignacionDeRol('empacador')).rolId,
+        },
+      ).expect(403);
       expect((rechazado.body as { message: string }).message).toBe(MENSAJE_SOLO_ADMINISTRACION);
       expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}012` } })).toBe(0);
       const id = await crearUsuarioPrueba(

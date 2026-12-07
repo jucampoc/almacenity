@@ -114,7 +114,11 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
   let telefonos = 0;
   const creadas: number[] = [];
 
-  async function crearCuenta(correo: string | null, empresaId = 1): Promise<number> {
+  async function crearCuenta(
+    correo: string | null,
+    empresaId = 1,
+    pendiente = false,
+  ): Promise<number> {
     telefonos += 1;
     const usuario = await clientePropietario().usuario.create({
       data: {
@@ -122,7 +126,9 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
         telefono: `${PREFIJO_TELEFONO}${String(telefonos).padStart(3, '0')}`,
         correo,
         ...(await asignacionDeRol('encargada', empresaId)),
-        contrasenaHash,
+        ...(pendiente
+          ? { contrasenaHash: null, activo: false, activadaEn: null }
+          : { contrasenaHash }),
       },
     });
     return usuario.id;
@@ -251,7 +257,7 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
       '%s guarda solo el hash, ligado a empresa, cuenta y propósito, con su vigencia',
       async function (proposito, vigencia) {
         const correo = correoUnico('vigencia');
-        const id = await crearCuenta(correo);
+        const id = await crearCuenta(correo, 1, proposito.startsWith('invitacion_'));
         await marcarVerificado(id);
         const emitido = await emitir({
           empresaId: 1,
@@ -316,7 +322,7 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
 
   describe('consumo', function () {
     it('es de un solo uso', async function () {
-      const id = await crearCuenta(correoUnico('uso'));
+      const id = await crearCuenta(correoUnico('uso'), 1, true);
       const { token } = await emitir({
         empresaId: 1,
         usuarioId: id,
@@ -342,11 +348,6 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
         usuarioId: id,
         proposito: 'restablecimiento_contrasena',
       });
-      const invitacion = await emitir({
-        empresaId: 1,
-        usuarioId: id,
-        proposito: 'invitacion_empleado',
-      });
       const segundo = await emitir({
         empresaId: 1,
         usuarioId: id,
@@ -369,9 +370,23 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
           token: segundo.token,
         }),
       ).not.toBeNull();
+    });
+
+    it('una cuenta activada no recibe invitaciones y una pendiente no recibe restablecimientos', async function () {
+      const activa = await crearCuenta(correoUnico('activa'));
+      await marcarVerificado(activa);
       expect(
-        await consumir({ empresaId: 1, proposito: 'invitacion_empleado', token: invitacion.token }),
-      ).not.toBeNull();
+        await motivoDe(
+          emitir({ empresaId: 1, usuarioId: activa, proposito: 'invitacion_empleado' }),
+        ),
+      ).toBe('cuenta_activada');
+      const pendiente = await crearCuenta(correoUnico('pendiente'), 1, true);
+      await marcarVerificado(pendiente);
+      expect(
+        await motivoDe(
+          emitir({ empresaId: 1, usuarioId: pendiente, proposito: 'restablecimiento_contrasena' }),
+        ),
+      ).toBe('cuenta_no_activa');
     });
 
     it('un enlace vencido no sirve y queda invalidado', async function () {
@@ -394,7 +409,7 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
     });
 
     it('no sirve en otra empresa ni para otro propósito, y en esos intentos no cambia nada', async function () {
-      const id = await crearCuenta(correoUnico('ligado'));
+      const id = await crearCuenta(correoUnico('ligado'), 1, true);
       const { token } = await emitir({
         empresaId: 1,
         usuarioId: id,
@@ -418,7 +433,7 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
     });
 
     it('aceptar la invitación del primer Administrador verifica el correo (D122)', async function () {
-      const id = await crearCuenta(correoUnico('primero'));
+      const id = await crearCuenta(correoUnico('primero'), 1, true);
       const { token } = await emitir({
         empresaId: 1,
         usuarioId: id,
@@ -488,7 +503,7 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
   describe('envío por el buzón local', function () {
     it('el enlace llega al buzón con el token en el fragmento; la base no lo guarda', async function () {
       const correo = correoUnico('buzon');
-      const id = await crearCuenta(correo);
+      const id = await crearCuenta(correo, 1, true);
       buzon.vaciar();
       const emitido = await emitir({
         empresaId: 1,
@@ -510,7 +525,7 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
 
   describe('protecciones en la base', function () {
     async function enlacePendiente(): Promise<{ id: number; usuarioId: number }> {
-      const usuarioId = await crearCuenta(correoUnico('proteger'));
+      const usuarioId = await crearCuenta(correoUnico('proteger'), 1, true);
       await emitir({ empresaId: 1, usuarioId, proposito: 'invitacion_empleado' });
       return { id: (await enlacesDe(usuarioId))[0].id, usuarioId };
     }
@@ -586,7 +601,7 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
     });
 
     it('tiene RLS activo y forzado: la API no ve enlaces de otra empresa', async function () {
-      const ajena = await crearCuenta(correoUnico('rls'), otraEmpresa);
+      const ajena = await crearCuenta(correoUnico('rls'), otraEmpresa, true);
       await prisma.enEmpresaDeSesion(otraEmpresa, function (tx) {
         return enlaces.emitir(
           { empresaId: otraEmpresa, usuarioId: ajena, proposito: 'invitacion_empleado' },
