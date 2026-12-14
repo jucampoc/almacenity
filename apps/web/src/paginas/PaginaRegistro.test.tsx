@@ -78,7 +78,11 @@ const configuracionSimulada = vi.mocked(obtenerConfiguracionPublica);
 
 describe('PaginaRegistro', function () {
   beforeEach(function () {
-    configuracionSimulada.mockResolvedValue({ whatsappBodega: null, comprasDisponibles: true });
+    configuracionSimulada.mockResolvedValue({
+      whatsappBodega: null,
+      comprasDisponibles: true,
+      compraCentral: false,
+    });
     localStorage.clear();
     registrarSimulado.mockReset();
   });
@@ -266,7 +270,11 @@ describe('PaginaRegistro', function () {
   });
 
   it('con la empresa suspendida muestra el aviso y no el formulario', async function () {
-    configuracionSimulada.mockResolvedValue({ whatsappBodega: null, comprasDisponibles: false });
+    configuracionSimulada.mockResolvedValue({
+      whatsappBodega: null,
+      comprasDisponibles: false,
+      compraCentral: false,
+    });
     renderizar(crearSesion());
 
     expect(

@@ -104,9 +104,20 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
     it('reciben cada uno la configuración pública de su empresa', async function () {
       const a = await publica('/configuracion/publica', HOST_A).expect(200);
       const b = await publica('/configuracion/publica', HOST_B).expect(200);
+      const empresaB = await prisma.empresa.findUniqueOrThrow({
+        where: { id: semilla.empresaId },
+      });
 
-      expect(a.body).toEqual({ whatsappBodega: WHATSAPP_A, comprasDisponibles: true });
-      expect(b.body).toEqual({ whatsappBodega: WHATSAPP_B, comprasDisponibles: true });
+      expect(a.body).toEqual({
+        whatsappBodega: WHATSAPP_A,
+        comprasDisponibles: true,
+        compraCentral: true,
+      });
+      expect(b.body).toEqual({
+        whatsappBodega: WHATSAPP_B,
+        comprasDisponibles: true,
+        compraCentral: empresaB.codigoEmpresa !== null,
+      });
     });
 
     it('reciben cada uno el catálogo de su empresa, sin productos ni categorías de la otra', async function () {
@@ -151,7 +162,11 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
     it('sin subdominio, el desarrollo local usa la empresa configurada en EMPRESA_PUBLICA_LOCAL', async function () {
       const local = await publica('/configuracion/publica').expect(200);
 
-      expect(local.body).toEqual({ whatsappBodega: WHATSAPP_A, comprasDisponibles: true });
+      expect(local.body).toEqual({
+        whatsappBodega: WHATSAPP_A,
+        comprasDisponibles: true,
+        compraCentral: true,
+      });
     });
   });
 
@@ -194,7 +209,11 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
         `/configuracion/publica?empresaId=${semilla.empresaId}`,
         HOST_A,
       ).expect(200);
-      expect(configuracion.body).toEqual({ whatsappBodega: WHATSAPP_A, comprasDisponibles: true });
+      expect(configuracion.body).toEqual({
+        whatsappBodega: WHATSAPP_A,
+        comprasDisponibles: true,
+        compraCentral: true,
+      });
     });
 
     it('un empresaId en el cuerpo no cambia la empresa', async function () {
@@ -202,7 +221,11 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
         .send({ empresaId: semilla.empresaId })
         .expect(200);
 
-      expect(respuesta.body).toEqual({ whatsappBodega: WHATSAPP_A, comprasDisponibles: true });
+      expect(respuesta.body).toEqual({
+        whatsappBodega: WHATSAPP_A,
+        comprasDisponibles: true,
+        compraCentral: true,
+      });
     });
 
     it('encabezados del cliente, incluido X-Forwarded-Host sin proxy de confianza, no cambian la empresa', async function () {
@@ -216,7 +239,11 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
         .expect(200);
 
       expect(codigos(respuesta.body as PaginaCatalogo)).not.toContain(semilla.productoCodigo);
-      expect(configuracion.body).toEqual({ whatsappBodega: WHATSAPP_A, comprasDisponibles: true });
+      expect(configuracion.body).toEqual({
+        whatsappBodega: WHATSAPP_A,
+        comprasDisponibles: true,
+        compraCentral: true,
+      });
     });
   });
 

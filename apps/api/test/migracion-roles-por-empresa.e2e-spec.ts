@@ -21,6 +21,7 @@ const MIGRACION = '20261207120000_roles_por_empresa';
 const PREFIJO_TELEFONO = '3990053';
 
 const ESTADO_ANTERIOR = [
+  'DROP TRIGGER "usuarios_activacion" ON "usuarios"',
   'DROP TRIGGER "empresas_crear_roles" ON "empresas"',
   'DROP TRIGGER IF EXISTS "usuarios_clase_desde_rol" ON "usuarios"',
   'DROP TRIGGER "usuarios_proteger_desarrollador" ON "usuarios"',

@@ -3,7 +3,14 @@ import { leerEmpresaPestana, leerToken } from '../sesion/almacenamiento';
 
 const PREFIJO_API = '/api';
 const RUTAS_DE_ENTRADA = ['/seguridad/iniciar-sesion', '/seguridad/entrada'];
-const PREFIJOS_RUTAS_PUBLICAS = ['/catalogo', '/configuracion/publica', '/seguridad/mfa/ingreso'];
+const PREFIJOS_RUTAS_PUBLICAS = [
+  '/catalogo',
+  '/configuracion/publica',
+  '/seguridad/mfa/ingreso',
+  '/seguridad/registro-cliente',
+  '/ventas/compra/traspasos',
+  '/ventas/compra/variantes',
+];
 const ESTADOS_SIN_CONEXION = [502, 503, 504];
 
 export const MENSAJE_SIN_CONEXION = 'No se pudo conectar con el servidor';

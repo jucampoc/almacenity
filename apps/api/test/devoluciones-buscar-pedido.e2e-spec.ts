@@ -628,7 +628,7 @@ describe('Buscar pedido para devolución (e2e)', function () {
         const cliente = await crearCliente(`${NOMBRE} Telefono`);
         await crearPedidoDe(cliente.id);
 
-        await expect(numeros(cliente.telefono)).resolves.toEqual([]);
+        await expect(numeros(cliente.telefono ?? '')).resolves.toEqual([]);
       });
 
       it('ordena por fecha de entrega descendente, desempata por número y deja sin fecha al final', async function () {

@@ -164,7 +164,7 @@ function esClienteResumen(valor: unknown): valor is ClienteResumen {
     esObjeto(valor) &&
     typeof valor.id === 'number' &&
     typeof valor.nombre === 'string' &&
-    typeof valor.telefono === 'string' &&
+    (typeof valor.telefono === 'string' || valor.telefono === null) &&
     typeof valor.direccion === 'string' &&
     typeof valor.tieneCuenta === 'boolean'
   );

@@ -140,7 +140,7 @@ describe('Registro de clientes (e2e)', function () {
     });
   });
 
-  it('con el teléfono de Tienda La Esquina enlaza ese cliente y conserva su nombre y dirección', async function () {
+  it('con el teléfono de Tienda La Esquina no enlaza ese perfil: crea uno propio y registra el caso para revisión (D161)', async function () {
     const antes = await prisma.cliente.findFirstOrThrow({ where: { telefono: TELEFONO_ESQUINA } });
     expect(antes.usuarioId).toBeNull();
 
@@ -152,14 +152,24 @@ describe('Registro de clientes (e2e)', function () {
 
     const despues = await prisma.cliente.findUniqueOrThrow({ where: { id: antes.id } });
     expect(despues).toMatchObject({
-      usuarioId: sesion.usuario.id,
+      usuarioId: null,
       nombre: 'Tienda La Esquina',
       direccion: 'Calle 10 # 5-20',
     });
-    expect(await prisma.cliente.count({ where: { usuarioId: sesion.usuario.id } })).toBe(1);
+    expect(
+      await prisma.cliente.findUniqueOrThrow({ where: { usuarioId: sesion.usuario.id } }),
+    ).toMatchObject({ nombre: 'Otro nombre', direccion: 'Otra dirección' });
+    expect(
+      await prisma.reclamoPerfilCliente.findMany({
+        where: { usuarioId: sesion.usuario.id },
+        select: { clienteId: true, motivo: true, origen: true },
+      }),
+    ).toEqual([
+      { clienteId: antes.id, motivo: 'contacto_no_verificable', origen: 'registro_heredado' },
+    ]);
   });
 
-  it('enlaza el cliente activo sin usuario más antiguo comparando solo dígitos', async function () {
+  it('con varios perfiles sin cuenta del mismo teléfono no enlaza ninguno y registra un conflicto', async function () {
     const contrasenaHash = await hash(CONTRASENA, 10);
     const ajeno = await prisma.usuario.create({
       data: {
@@ -211,9 +221,15 @@ describe('Registro de clientes (e2e)', function () {
     ).toEqual([
       ['Inactivo', null, 'Dirección Inactivo'],
       ['Con usuario', ajeno.id, 'Dirección Con usuario'],
-      ['Más antiguo', sesion.usuario.id, 'Dirección Más antiguo'],
+      ['Más antiguo', null, 'Dirección Más antiguo'],
       ['Más reciente', null, 'Dirección Más reciente'],
     ]);
+    expect(
+      await prisma.reclamoPerfilCliente.findMany({
+        where: { usuarioId: sesion.usuario.id },
+        select: { clienteId: true, motivo: true },
+      }),
+    ).toEqual([{ clienteId: idsClientesFixture[2], motivo: 'conflicto' }]);
   });
 
   it('el teléfono de un usuario existente responde 409 con el mensaje para iniciar sesión', async function () {

@@ -169,7 +169,7 @@ describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', func
     cliente = {
       id: creado.id,
       nombre: creado.nombre,
-      telefono: creado.telefono,
+      telefono: creado.telefono ?? '',
       direccion: creado.direccion,
     };
   });

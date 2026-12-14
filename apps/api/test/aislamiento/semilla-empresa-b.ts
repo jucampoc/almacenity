@@ -149,6 +149,7 @@ export async function limpiarEmpresaB(prisma: PrismaClient): Promise<void> {
     await tx.aceptacionCuenta.deleteMany({ where: { empresaId } });
     await tx.usuario.deleteMany({ where: { empresaId } });
     await tx.rolEmpresa.deleteMany({ where: { empresaId } });
+    await tx.traspasoCompra.deleteMany({ where: { empresaId } });
     await tx.empresa.delete({ where: { id: empresaId } });
   });
 }

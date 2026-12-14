@@ -57,8 +57,8 @@ describe('SeguridadService.registrarCliente', function () {
     enTransaccionDeRegistroPublico: jest.fn(),
     buscarRolCliente: jest.fn(),
     crearUsuarioEnTransaccion: jest.fn(),
-    bloquearClienteSinUsuario: jest.fn(),
-    enlazarCliente: jest.fn(),
+    perfilesSinCuentaConTelefono: jest.fn(),
+    registrarColisionDeRegistro: jest.fn(),
     crearCliente: jest.fn(),
   };
   const jwt = { signAsync: jest.fn() };
@@ -90,7 +90,7 @@ describe('SeguridadService.registrarCliente', function () {
     ) {
       return Promise.resolve(crearUsuario(datos));
     });
-    repositorio.bloquearClienteSinUsuario.mockResolvedValue(null);
+    repositorio.perfilesSinCuentaConTelefono.mockResolvedValue([]);
     repositorio.buscarRolCliente.mockResolvedValue({
       id: 5,
       nombre: 'Cliente',
@@ -151,7 +151,7 @@ describe('SeguridadService.registrarCliente', function () {
       telefono: '3101234567',
       direccion: 'Calle 1 # 2-3',
     });
-    expect(repositorio.enlazarCliente).not.toHaveBeenCalled();
+    expect(repositorio.registrarColisionDeRegistro).not.toHaveBeenCalled();
     expect(jwt.signAsync).toHaveBeenCalledWith({
       sub: 50,
       nombre: 'Cliente nuevo',
@@ -164,36 +164,57 @@ describe('SeguridadService.registrarCliente', function () {
     });
   });
 
-  it('enlaza el cliente sin usuario más antiguo con el mismo teléfono sin sobrescribirlo', async function () {
-    repositorio.bloquearClienteSinUsuario.mockResolvedValue({ id: 7 });
+  it('no enlaza un perfil sin cuenta con el mismo teléfono: crea uno propio y registra el caso para revisión (D137, D161)', async function () {
+    repositorio.perfilesSinCuentaConTelefono.mockResolvedValue([7]);
 
     await servicio.registrarCliente({ ...solicitud, telefono: '3101234567' }, EMPRESA);
 
-    expect(repositorio.bloquearClienteSinUsuario).toHaveBeenCalledWith(
+    expect(repositorio.perfilesSinCuentaConTelefono).toHaveBeenCalledWith(
       TRANSACCION,
       EMPRESA,
       '3101234567',
     );
-    expect(repositorio.enlazarCliente).toHaveBeenCalledWith(TRANSACCION, EMPRESA, 7, 50);
-    expect(repositorio.crearCliente).not.toHaveBeenCalled();
+    expect(repositorio.crearCliente).toHaveBeenCalledWith(TRANSACCION, EMPRESA, {
+      usuarioId: 50,
+      nombre: 'Cliente nuevo',
+      telefono: '3101234567',
+      direccion: 'Calle 1 # 2-3',
+    });
+    expect(repositorio.registrarColisionDeRegistro).toHaveBeenCalledWith(TRANSACCION, EMPRESA, {
+      usuarioId: 50,
+      clienteId: 7,
+      telefono: '3101234567',
+      motivo: 'contacto_no_verificable',
+    });
   });
 
-  it('busca el cliente solo por los dígitos del teléfono', async function () {
+  it('con varios perfiles coincidentes registra un conflicto sin enlazar ninguno', async function () {
+    repositorio.perfilesSinCuentaConTelefono.mockResolvedValue([7, 9]);
+
+    await servicio.registrarCliente(solicitud, EMPRESA);
+
+    expect(repositorio.crearCliente).toHaveBeenCalledTimes(1);
+    expect(repositorio.registrarColisionDeRegistro).toHaveBeenCalledWith(
+      TRANSACCION,
+      EMPRESA,
+      expect.objectContaining({ clienteId: 7, motivo: 'conflicto' }),
+    );
+  });
+
+  it('busca coincidencias solo por los dígitos del teléfono', async function () {
     await servicio.registrarCliente({ ...solicitud, telefono: ' 310 987-6543 ' }, EMPRESA);
 
-    expect(repositorio.bloquearClienteSinUsuario).toHaveBeenCalledWith(
+    expect(repositorio.perfilesSinCuentaConTelefono).toHaveBeenCalledWith(
       TRANSACCION,
       EMPRESA,
       '3109876543',
     );
   });
 
-  it('crea un cliente nuevo si no hay uno activo sin usuario con ese teléfono', async function () {
-    repositorio.bloquearClienteSinUsuario.mockResolvedValue(null);
-
+  it('sin coincidencias crea el perfil y no registra ningún caso', async function () {
     await servicio.registrarCliente(solicitud, EMPRESA);
 
-    expect(repositorio.enlazarCliente).not.toHaveBeenCalled();
+    expect(repositorio.registrarColisionDeRegistro).not.toHaveBeenCalled();
     expect(repositorio.crearCliente).toHaveBeenCalledTimes(1);
   });
 
@@ -241,7 +262,7 @@ describe('SeguridadService.registrarCliente', function () {
     );
     expect(respuesta.usuario.clase).toBe('cliente');
   });
-  it('busca, crea, enlaza y firma la sesión en la empresa resuelta por el host', async function () {
+  it('busca, crea y firma la sesión en la empresa resuelta por el host', async function () {
     repositorio.crearUsuarioEnTransaccion.mockImplementation(function (
       _tx: unknown,
       empresaId: number,
@@ -265,7 +286,7 @@ describe('SeguridadService.registrarCliente', function () {
       expect.any(Function),
     );
     expect(repositorio.buscarRolCliente).toHaveBeenCalledWith(TRANSACCION, 2);
-    expect(repositorio.bloquearClienteSinUsuario).toHaveBeenCalledWith(
+    expect(repositorio.perfilesSinCuentaConTelefono).toHaveBeenCalledWith(
       TRANSACCION,
       2,
       '3101234567',

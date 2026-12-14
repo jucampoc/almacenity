@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useCarrito } from '../../carrito/useCarrito';
 import { useComprasDisponibles } from '../../carrito/useComprasDisponibles';
+import { useCompraCentral } from '../../carrito/useCompraCentral';
+import { BotonContinuarCompra } from '../../componentes/catalogo/BotonContinuarCompra';
 import {
   MAXIMO_LINEAS_CARRITO,
   describirCambio,
@@ -124,11 +126,12 @@ function AvisoCuentaPersonal() {
 function AccionesFinales() {
   const { usuario } = useSesion();
   const comprasDisponibles = useComprasDisponibles();
+  const compraCentral = useCompraCentral();
   if (!comprasDisponibles) {
     return null;
   }
   if (!usuario) {
-    return <AccionesVisitante />;
+    return compraCentral ? <BotonContinuarCompra /> : <AccionesVisitante />;
   }
   if (usuario.clase === 'cliente') {
     return (

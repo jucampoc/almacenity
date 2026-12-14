@@ -371,7 +371,7 @@ describe('PaginaPerfil', function () {
         'grid',
         'grid-cols-1',
         '@2xl:grid-cols-2',
-        '@5xl:grid-cols-3',
+        '@7xl:grid-cols-4',
         'items-stretch',
       );
       expect(cuadricula.className).not.toMatch(/\b(sm|md|lg):grid-cols-/);

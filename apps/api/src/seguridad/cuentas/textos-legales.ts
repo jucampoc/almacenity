@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { FinalidadAceptacion, TextoLegal } from '@almacenity/tipos';
+import type { FinalidadAceptacion, TextoLegal, TextoPromociones } from '@almacenity/tipos';
 
 export const VARIABLES_TEXTOS_LEGALES: Record<
   FinalidadAceptacion,
@@ -67,17 +67,48 @@ export function leerTextosLegales(
   return valores;
 }
 
+export const VARIABLES_PROMOCIONES_CORREO = {
+  version: 'CUENTAS_PROMOCIONES_CORREO_VERSION',
+  url: 'CUENTAS_PROMOCIONES_CORREO_URL',
+};
+
+export const MENSAJE_PROMOCIONES_INCOMPLETAS =
+  'Configura juntas CUENTAS_PROMOCIONES_CORREO_VERSION y CUENTAS_PROMOCIONES_CORREO_URL, o deja las dos vacías.';
+
+export function leerTextoPromociones(
+  leer: (variable: string) => string | undefined,
+  produccion: boolean,
+): TextoPromociones | null {
+  const version = leer(VARIABLES_PROMOCIONES_CORREO.version) ?? '';
+  const url = (leer(VARIABLES_PROMOCIONES_CORREO.url) ?? '').trim();
+  if (version === '' && url === '') {
+    return null;
+  }
+  if (version === '' || url === '') {
+    throw new Error(MENSAJE_PROMOCIONES_INCOMPLETAS);
+  }
+  if (
+    version !== version.trim() ||
+    version.length > LONGITUD_MAXIMA_VERSION ||
+    !urlValida(url, produccion)
+  ) {
+    throw new Error(MENSAJE_TEXTO_LEGAL_INVALIDO);
+  }
+  return { canal: 'correo', version, url };
+}
+
 @Injectable()
 export class TextosLegalesService {
   readonly textos: TextoLegal[] | null;
+  readonly promociones: TextoPromociones | null;
 
   constructor(configuracion: ConfigService) {
-    this.textos = leerTextosLegales(
-      function (variable) {
-        return configuracion.get<string>(variable);
-      },
-      configuracion.get<string>('NODE_ENV') === 'production',
-    );
+    function leer(variable: string): string | undefined {
+      return configuracion.get<string>(variable);
+    }
+    const produccion = configuracion.get<string>('NODE_ENV') === 'production';
+    this.textos = leerTextosLegales(leer, produccion);
+    this.promociones = leerTextoPromociones(leer, produccion);
   }
 
   version(finalidad: FinalidadAceptacion): string | null {

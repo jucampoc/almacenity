@@ -16,6 +16,7 @@ import { MENSAJE_ENLACE_NO_VALIDO } from '../enlaces/mensajes-enlaces';
 import type { IngresosMfaService } from '../mfa/ingresos-mfa.service';
 import type { SesionesCuentaService } from '../sesiones/sesiones-cuenta.service';
 import type { Transaccion } from '../seguridad.repository';
+import type { TextosLegalesService } from './textos-legales';
 import { ActivacionService } from './activacion.service';
 import type { CentralCuentasService, ContextoCentral } from './central-cuentas.service';
 import type { CuentasRepository, RequisitosCuenta } from './cuentas.repository';
@@ -112,7 +113,7 @@ describe('ActivacionService', function () {
     sesiones.crear.mockResolvedValue({ id: 1, identificador: 'id-sesion', venceEn: VENCE });
     servicio = new ActivacionService(
       central as unknown as CentralCuentasService,
-      textosLegales,
+      textosLegales as unknown as TextosLegalesService,
       repositorio as unknown as CuentasRepository,
       enlaces as unknown as EnlacesCuentaService,
       limites as unknown as LimitesEnlacesService,

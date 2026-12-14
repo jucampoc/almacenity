@@ -15,6 +15,7 @@ import { PlataformaModule } from './plataforma/plataforma.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SeguridadModule } from './seguridad/seguridad.module';
 import { VentasModule } from './ventas/ventas.module';
+import { CompraModule } from './ventas/compra/compra.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { VentasModule } from './ventas/ventas.module';
     SeguridadModule,
     InventarioModule,
     VentasModule,
+    CompraModule,
     FinanzasModule,
     TiempoRealModule,
     PlataformaModule,

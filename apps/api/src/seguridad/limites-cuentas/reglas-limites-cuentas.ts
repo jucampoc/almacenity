@@ -6,6 +6,8 @@ export const OPERACIONES_LIMITADAS = [
   'inicio_sesion',
   'reautenticacion',
   'verificacion_mfa',
+  'registro_cliente',
+  'verificacion_correo',
 ] as const;
 export type OperacionLimitada = (typeof OPERACIONES_LIMITADAS)[number];
 export type AmbitoConfigurable = 'ip' | 'operacion';

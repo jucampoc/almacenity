@@ -104,7 +104,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Pedidos e historial con el perfil inactivo (D158).** Un perfil inactivo no sirve para crear pedidos nuevos. Desactivarlo no cancela ni modifica pedidos existentes, tampoco los pendientes. La persona que conserva acceso a la cuenta puede consultar el historial de pedidos de ese perfil aunque esté inactivo.
 - **Auditoría del estado de los perfiles (D159).** Se registra quién desactivó o reactivó cada perfil y cuándo, sin credenciales ni datos innecesarios.
 - **Marca de flujos heredados (D160).** `@FlujoHeredado` es una marca documental, no un control de acceso. D156 no se da por implementada mientras el desarrollador pueda usar esos flujos. La entrega 7 retira esa capacidad con controles efectivos en la API cuando existan los flujos de reemplazo; mientras tanto no se crea ningún mecanismo alternativo de credenciales.
-- **Enlace heredado de HU-12 (D161).** El enlace automático por teléfono del registro actual se conserva como código heredado solo mientras siga ese flujo. El registro nuevo no lo usa. La entrega 8 lo sustituye por el reclamo confirmado de D151, y esa sustitución es requisito previo para habilitar el registro nuevo de clientes.
+- **Enlace heredado de HU-12 (D161).** La entrega 8 retiró el enlace automático por teléfono del registro heredado y el registro nuevo tampoco vincula. El reclamo de D151 registra los casos, pero todavía no puede comprobar un contacto ni vincular (sección 8.8).
 - **Historia de migraciones (D162).** `20270107120000_roles_administrador_tienda` y `20270108120000_permiso_clientes_gestionar` se conservan intactas. Antes de desplegar se comprueba el historial de migraciones de cada entorno; si alguno aplicó la versión editada de la primera, el despliegue se detiene hasta acordar su reconciliación (sección 8.1).
 - **Cookie por empresa y contexto por pestaña (D163).** En el origen central cada empresa tiene su propia cookie de sesión, cuyo nombre incluye el código público de la empresa. Cada pestaña guarda solo ese código en `sessionStorage` y lo envía en un encabezado para elegir cuál de sus cookies usa. El encabezado no autoriza: la API valida la sesión, la cuenta, la membresía, la empresa y los permisos en cada solicitud. Límite: una sesión por empresa en cada navegador. Precisa D50 y D136 (sección 3.3).
 
@@ -812,7 +812,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D148 | *Precisada por D156: el desarrollador no obtiene acceso comercial por defecto.* *Precisada por D152: el MFA se exige también a los desarrolladores, sin hacerlos administradores de empresa.* Cuentas administrativas: las únicas cuentas administrativas de empresa son el Administrador de la empresa y el Administrador de tienda. El desarrollador de plataforma pertenece a un ámbito separado y no cuenta como administrador de empresa. El soporte central es una función operativa restringida, no un rol con acceso a los datos comerciales de las empresas. Precisa D108 y D114 |
 | D149 | Límites de intentos vigentes: D80 se conserva como límite vigente inicial: cinco fallos por cuenta en 15 minutos, con demoras progresivas. D142 añade límites separados por IP y por operación, cuyos umbrales numéricos se calibran con métricas. Las protecciones de D80 no se reducen sin evidencia y una decisión aprobada. Precisa D80 y D142 |
 | D150 | Textos legales como requisito de producción: los términos, el aviso y la política de tratamiento y la autorización de promociones requieren revisión jurídica para Colombia antes de producción. No se redactan ni se declaran definitivos en esta documentación. La autorización de promociones sigue separada, opcional, desmarcada por defecto y con evidencia de versión, aceptación y retiro. Precisa D138 y D140 |
-| D151 | *Precisada por D161: requisito previo del registro nuevo de clientes.* *Precisada por D154: perfiles inactivos.* Reclamo de perfiles de cliente creados por la empresa: crear el perfil no crea una cuenta ni envía invitación. La persona puede reclamarlo al iniciar sesión o registrarse, si confirma expresamente que lo reclama y demuestra control de un contacto que ya estaba registrado y es verificable en ese perfil, por ejemplo mediante un código de un solo uso enviado al correo registrado. La coincidencia de datos por sí sola no basta. Si el contacto no estaba verificado, no puede verificarse o existe un conflicto, los registros se mantienen separados y el caso pasa a revisión; no se vinculan automáticamente. Precisa D72, D100, D102 y D137 |
+| D151 | *Implementada en parte en la entrega 8, sin prueba de control ni vinculación (sección 8.8).* *Precisada por D161: requisito previo del registro nuevo de clientes.* *Precisada por D154: perfiles inactivos.* Reclamo de perfiles de cliente creados por la empresa: crear el perfil no crea una cuenta ni envía invitación. La persona puede reclamarlo al iniciar sesión o registrarse, si confirma expresamente que lo reclama y demuestra control de un contacto que ya estaba registrado y es verificable en ese perfil, por ejemplo mediante un código de un solo uso enviado al correo registrado. La coincidencia de datos por sí sola no basta. Si el contacto no estaba verificado, no puede verificarse o existe un conflicto, los registros se mantienen separados y el caso pasa a revisión; no se vinculan automáticamente. Precisa D72, D100, D102 y D137 |
 | D152 | *Precisada por D156.* MFA de la clase `desarrollador`: se exige MFA antes de permitir que una cuenta de esa clase entre al panel, por sus privilegios elevados. La clase y el ámbito de desarrollador siguen separados de los administradores de empresa (D148): esta decisión amplía el requisito de MFA a los desarrolladores sin convertirlos en administradores de empresa. Precisa D108, D114 y D148 |
 | D153 | Código inicial y nombres reservados: el subdominio actual se usa como código inicial solo si cumple D146 y no está reservado por D21; en caso contrario, un operador asigna un código válido, único y estable. Al código se le aplica la lista de nombres reservados de D21. El código sigue siendo público, no secreto y no concede acceso; cada solicitud valida la membresía y los permisos correspondientes. Precisa D21, D98, D107, D133 y D146 |
 | D154 | *Precisada por D157, D158 y D159. Entrega 1 (sección 8.1): desactivación, reactivación, pedidos e historial con el perfil inactivo y auditoría implementados y probados en una base desechable; la migración del historial no se ha aplicado en ninguna base real.* Perfiles de clientes inactivos: desactivar un perfil de cliente conserva el perfil y su historial de pedidos; no borra datos. La cuenta de acceso vinculada sigue funcionando, pero no puede comprar usando ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. Un teléfono de contacto asociado a un perfil inactivo puede reutilizarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151. Precisa D110, D111, D137 y D151 y HU-21 |
@@ -822,7 +822,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D158 | *Entrega 1 (sección 8.1): implementada y probada en una base desechable.* Pedidos e historial de un perfil inactivo: el perfil no puede usarse para crear pedidos nuevos. Desactivarlo no cancela ni modifica pedidos existentes ni pendientes. La persona que conserva acceso a la cuenta puede consultar su historial de pedidos asociado a ese perfil, aunque esté inactivo. Precisa D154 y HU-19 |
 | D159 | *Entrega 1 (sección 8.1): implementada y probada en una base desechable; migración sin aplicar en ninguna base real.* Auditoría del estado de los perfiles: se registra quién desactivó o reactivó cada perfil y cuándo, sin credenciales ni datos innecesarios. Precisa D154 |
 | D160 | *Vigente: la marca existe; los controles efectivos llegan con la entrega 7.* Flujos heredados: `@FlujoHeredado` es solo una marca documental, no un control de acceso. D156 no se declara implementada mientras el desarrollador pueda usar esos flujos. La entrega 7 debe retirar esa capacidad mediante controles efectivos en la API cuando estén disponibles los flujos de reemplazo. No se crea un mecanismo alternativo de credenciales. Precisa D156 |
-| D161 | *Sin implementar: el enlace heredado sigue en el registro actual (sección 8.1).* Enlace automático por teléfono de HU-12: se conserva como código heredado solo mientras esté vigente el flujo anterior, y el registro nuevo no puede usarlo. La entrega 8 lo sustituye por el reclamo confirmado de D151; esa sustitución es requisito previo para habilitar el registro nuevo de clientes. Precisa D137, D151 y HU-12 |
+| D161 | *Implementada en parte en la entrega 8: ninguna ruta vincula ya por coincidencia; el reclamo que lo sustituye solo registra casos para revisión (sección 8.8).* Enlace automático por teléfono de HU-12: se conserva como código heredado solo mientras esté vigente el flujo anterior, y el registro nuevo no puede usarlo. La entrega 8 lo sustituye por el reclamo confirmado de D151; esa sustitución es requisito previo para habilitar el registro nuevo de clientes. Precisa D137, D151 y HU-12 |
 | D162 | *Vigente: procedimiento de la sección 8.1.* Historia de migraciones: `20270107120000_roles_administrador_tienda` y `20270108120000_permiso_clientes_gestionar` se conservan intactas. Antes de desplegar se comprueba el historial de migraciones de cada entorno, y el despliegue se detiene si alguno aplicó la versión editada de la primera migración, hasta acordar su reconciliación. Se aplica con el procedimiento de la sección 8.1 |
 | D163 | *Aprobada el 2026-12-03, al implementar la entrega 4; implementada como infraestructura (sección 8.4).* Cookie de sesión por empresa y contexto por pestaña: en el origen central, cada empresa tiene su propia cookie de sesión `HttpOnly`, `Secure` y `SameSite=Lax`, sin `Domain`, cuyo nombre incluye el código público de la empresa. Cada pestaña guarda solo el código de empresa en `sessionStorage` y lo envía en un encabezado para elegir cuál de sus cookies usa la solicitud. El encabezado no autoriza: la API valida en cada solicitud la sesión, la cuenta, la membresía, la empresa y los permisos. Límite: una sesión por empresa en cada navegador. Precisa D50 (sección 3.3) y D136 |
 
@@ -1054,7 +1054,7 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 5. **Entrada central** (D76, D97 a D99, D136): código de empresa, correo y contraseña en `app.almacenity.com`, Argon2id con rehash y contexto de empresa por pestaña. **Implementada y probada en una base desechable, sin migración nueva; convive con el inicio de sesión heredado, sin habilitar en ningún entorno real mientras falten sus variables operativas y las migraciones de las entregas 1 a 4 (sección 8.5).**
 6. **MFA administrativo** (D108, D114, D121, D129, D148, D152): passkeys, TOTP y códigos de recuperación de un solo uso, exigidos antes del panel a las cuentas administrativas. También se exige a la clase `desarrollador` (D152). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real; la recuperación por el soporte central sin factores sigue bloqueada (sección 8.6).**
 7. **Alta, restablecimiento y cambio de correo** (D100, D101, D116, D117, D122, D123, D135, D138, D145, D156, D160): invitaciones como enlace de activación, aceptaciones, restablecimiento iniciado por un administrador y cambio de correo con reautenticación y aviso al correo anterior. Al ponerlos en funcionamiento, retirar los flujos heredados y el acceso del desarrollador a ellos con controles efectivos en la API, no solo con la marca `@FlujoHeredado` (D160). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real; textos legales, proveedor de correo y variables operativas pendientes, y producción bloqueada por D140 y D150 (sección 8.7).**
-8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143, D151): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado. Reclamo de perfiles creados por la empresa con confirmación y prueba de control de un contacto verificable (D151). **Requisito previo para habilitar el registro nuevo (D161):** sustituir el enlace automático por teléfono del registro heredado de HU-12 por ese reclamo; el registro nuevo no puede usar el enlace heredado.
+8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143, D151): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado. Reclamo de perfiles creados por la empresa con confirmación y prueba de control de un contacto verificable (D151). **Requisito previo para habilitar el registro nuevo (D161):** sustituir el enlace automático por teléfono del registro heredado de HU-12 por ese reclamo; el registro nuevo no puede usar el enlace heredado. **Implementada en parte y probada en una base desechable; migración sin aplicar en ninguna base real; el reclamo solo registra casos, sin contacto verificable ni procedimiento de revisión, y producción sigue bloqueada (sección 8.8).**
 9. **Migración** (D134, D147): ensayo en un entorno aislado y migración por empresa, reversible y con comprobaciones.
 10. **Google** (D109): método opcional vinculado por `sub`, con MFA para las cuentas administrativas.
 11. **Contracción:** retirar el inicio de sesión por teléfono y subdominio, el JWT en `localStorage`, los límites en memoria y la gestión de contraseñas por el dueño.
@@ -1184,6 +1184,8 @@ Se conservan como flujos heredados de transición solo para mantener el acceso d
 - **Retiro del acceso del desarrollador** a los flujos heredados: hecho en la entrega 7 con el retiro de las rutas (D160). D156 sigue sin implementar en lo que respecta al acceso comercial por defecto.
 
 #### Registro heredado de HU-12 (transitorio, no conforme)
+
+**Actualización:** la entrega 8 retiró este enlace automático (sección 8.8). Lo que sigue describe el estado al cerrar la entrega 1.
 
 El registro de clientes (HU-12, `POST /api/seguridad/registro`) todavía vincula automáticamente la cuenta nueva con un perfil **activo** sin cuenta del mismo teléfono. Es una conducta heredada y transitoria y **no es conforme** con D137 ni con D151: el teléfono no identifica ni vincula cuentas (D110, D154), y un perfil solo se reclama con confirmación expresa y prueba de control de un contacto verificable.
 
@@ -1740,3 +1742,90 @@ No se comprobó:
 - las pantallas nuevas visualmente en celular, tableta y escritorio;
 - las passkeys en dispositivos reales durante la activación;
 - ninguna migración en una base real o de desarrollo.
+
+### 8.8 Estado de la entrega 8 (compra desde el catálogo)
+
+**Estado: implementada en parte y probada en una base desechable con datos ficticios** (resultados en «Verificación»), con la migración `20270116120000_compra_central` **sin aplicar** en la base de desarrollo ni en ninguna base real (D162 antes de desplegar). Funcionan el traspaso, el registro con código, el perfil, el pedido en el dominio central, el código de resultado y las promociones. **El reclamo de perfiles no llega a vincular:** falta un contacto verificable y un procedimiento de revisión (ver «Bloqueado»). **Producción sigue bloqueada** por los textos legales (D140, D150), el proveedor de correo (D84, D144) y las variables operativas. No se avanzó en las entregas 9 a 11.
+
+**Traspaso (D58, D83).**
+
+- El catálogo sigue siendo público. `GET /api/configuracion/publica` añade `compraCentral`, verdadero solo si hay `CENTRAL_ORIGEN` y la empresa tiene código y no está suspendida; en ese caso, el carrito del visitante muestra «Continuar compra» en lugar del acceso heredado.
+- `POST /api/catalogo/compra/traspasos` (host de la tienda) guarda variantes y cantidades, sin precios, y devuelve la dirección central `/comprar?empresa=<código>#<token>`. El token es aleatorio, dura 5 minutos, sirve una vez y solo se guarda su hash. No viajan cookies, JWT ni sesiones.
+- `POST /api/ventas/compra/traspasos/consumir` (origen central) lo consume con el código de empresa. Vencido, usado o de otra empresa responde el mismo 400.
+- `POST /api/ventas/compra/variantes` devuelve precio y disponibilidad vigentes de la empresa del código.
+
+**Registro de clientes (D102, D138).** `POST /api/seguridad/registro-cliente/condiciones`, `POST /api/seguridad/registro-cliente` y `POST /api/seguridad/registro-cliente/verificar`, solo en el origen central.
+
+- El registro crea una cuenta de clase `cliente` pendiente en la empresa del código y envía un código de 6 dígitos al correo: 10 minutos, un solo uso y cinco intentos. La respuesta es siempre la misma; si el correo ya tiene una cuenta activa, se avisa a ese correo y no se crea otra.
+- Verificar exige correo, contraseña, código y las versiones vigentes de los términos y del aviso. En una transacción verifica el correo, registra las aceptaciones, activa la cuenta y abre la sesión central.
+- Repetir el registro de una cuenta pendiente reemplaza su nombre y su contraseña e invalida el código anterior. Solo se activa con la contraseña y el código del último registro.
+- No pide teléfono ni busca perfiles: no vincula nada.
+
+**Perfil y pedido (D64, D73, D110, D154, D158).**
+
+- `GET` y `PUT /api/ventas/compra/perfil`: nombre y dirección obligatorios, teléfono opcional. Un perfil inactivo responde 403 al guardar, no crea pedidos y conserva su historial.
+- Un teléfono que ya está en otro perfil activo, o en una cuenta que no es de cliente, responde un 409 que no revela de quién es.
+- El pedido se crea con `POST /api/ventas/pedidos` y la sesión central: mismas reglas de precio, stock, reserva e idempotencia que HU-13.
+
+**Código de resultado (D73, D143).** `POST /api/ventas/compra/pedidos/:numero/resultado` emite un código de 10 minutos y un solo uso, ligado al pedido y a la tienda; emitir otro invalida el anterior sin duplicar el pedido. La dirección de regreso la calcula el servidor con el subdominio de la empresa de la cuenta y `DOMINIO_PUBLICO`, solo si la tienda está activa; ninguna petición puede indicar un destino. Sin tienda disponible, la dirección es nula y la web ofrece «Ver mi pedido». La tienda lo consume con `POST /api/catalogo/compra/resultado` en `/catalogo/resultado` y vacía el carrito.
+
+**Reclamo de perfiles (D137, D151) y enlace heredado de HU-12 (D161).**
+
+- `POST /api/ventas/compra/reclamos` exige confirmación expresa y un teléfono. Responde siempre igual y deja el caso en `reclamos_perfil_cliente` con su motivo (`contacto_no_verificable`, `conflicto` o `sin_coincidencia`). La cuenta y el perfil siguen separados.
+- El registro heredado `POST /api/seguridad/registro` **ya no vincula por teléfono**: siempre crea un perfil propio y, si hay perfiles activos sin cuenta con ese teléfono, registra el caso. Ninguna ruta de la API vincula una cuenta con un perfil por coincidencia de teléfono o correo.
+
+**Promociones (D79, D141).** `GET /api/seguridad/promociones`, `POST …/autorizar` y `POST …/retirar`, solo para cuentas de clase `cliente`. Guardan empresa, canal (correo), versión, fecha y retiro en `autorizaciones_promociones`. La casilla del registro es opcional y nace desmarcada. No se envía ninguna promoción.
+
+**Web.** `/comprar` (traspaso vencido, acceso o registro, datos de entrega, reclamo, perfil inactivo, confirmación y pedido recibido), `/catalogo/resultado` y la tarjeta «Promociones» en `/perfil`. Las líneas de la compra y la clave de idempotencia viven en `sessionStorage`; el token, el código y la contraseña no se guardan, y el fragmento se quita de la dirección al leerlo. Si la pestaña tiene la sesión de otra empresa, no se reutiliza ni se cambia sola: la persona debe entrar.
+
+**Interpretaciones por confirmar** (ninguna decisión las fija):
+
+- las promociones solo se ofrecen a cuentas de clase `cliente`;
+- el 409 sin detalles cuando el teléfono ya está en otro perfil;
+- el reemplazo de los datos de una cuenta pendiente al repetir el registro;
+- con `CENTRAL_ORIGEN` configurado, el carrito del visitante solo ofrece la compra central; `/iniciar-sesion` y `/registro` siguen existiendo.
+
+**Bloqueado:**
+
+- **Prueba de control del reclamo (D151).** `clientes` no guarda un correo y el teléfono no se puede verificar porque no hay proveedor de SMS (D144). Falta decidir qué contacto verificable tendrá un perfil creado por la empresa.
+- **Revisión de casos (D137, D151).** Las decisiones dicen que el caso pasa a revisión, pero no quién lo revisa, con qué evidencia ni qué puede hacer. Los casos se guardan; no hay ruta, pantalla ni acción para resolverlos.
+- Textos legales y proveedor de correo.
+
+**Variables operativas requeridas** (sin valores por omisión; vacías en `.env.example`), además de las de la sección 8.7:
+
+- `CUENTAS_TERMINOS_*` y `CUENTAS_AVISO_TRATAMIENTO_*`: sin ellas el registro responde 503;
+- `CUENTAS_PROMOCIONES_CORREO_VERSION` y `CUENTAS_PROMOCIONES_CORREO_URL`: sin ellas no se ofrecen promociones;
+- `LIMITES_CUENTAS_REGISTRO_CLIENTE_POR_IP` y `…_POR_OPERACION`, `LIMITES_CUENTAS_VERIFICACION_CORREO_POR_IP` y `…_POR_OPERACION`: sin ellas la operación responde 503;
+- `DOMINIO_PUBLICO`: sin ella no hay regreso a la tienda.
+
+**Pendiente:**
+
+- los clientes heredados sin correo verificado no pueden usar la entrada central hasta la migración (entrega 9);
+- una misma cuenta no puede ser de empleado y de cliente a la vez;
+- purga de traspasos, códigos y cuentas pendientes vencidas;
+- reversión de la migración;
+- revisión visual de las pantallas.
+
+**Pruebas.**
+
+- Unitarias nuevas: `ventas/compra/`, `seguridad/registro-clientes/` y `seguridad/promociones/`; actualizadas las del registro heredado, textos legales y configuración.
+- E2E nueva `test/compra-central.e2e-spec.ts`: traspasos vencidos, repetidos y de otra empresa; cuentas nuevas y existentes; perfil obligatorio e inactivo; reclamos sin contacto verificable, con conflicto y sin coincidencia; código de resultado, host de regreso, idempotencia y promociones. `registro` y `credenciales-empresa` comprueban que el registro heredado no vincula. Actualizadas las de aislamiento, configuración y migraciones.
+- Web nuevas: `PaginaComprar`, `PaginaResultadoCompra`, `BotonContinuarCompra` y `TarjetaPromociones`.
+
+**Verificación.**
+
+Se usó un PostgreSQL desechable, destruido al terminar: un contenedor con datos en `tmpfs`, sin volúmenes y en un puerto local aleatorio distinto de 5432. Nunca se usó la base de desarrollo ni una base real, y el correo usó solo el buzón local de pruebas.
+
+- **Primera corrida completa:** 7 suites y 18 pruebas fallaron. Eran expectativas anteriores a `compraCentral`, inventarios de rutas y de llaves sin los elementos nuevos, pruebas de migraciones que reconstruyen esquemas anteriores y perfiles que la prueba nueva no limpiaba. Se corrigieron en las pruebas, sin cambiar el código de la API.
+- **Segunda corrida:** falló una prueba de `empresas-publicas` que dependía del orden de las suites: la empresa B, al recrearse, puede quedar sin código porque los códigos no se reutilizan (D133). Ahora la expectativa usa el código real de la empresa.
+- **Suite e2e completa: 129 suites y 2864 de 2864 pruebas aprobadas.**
+- Unitarias: api, 132 suites y 1968 pruebas; web, 136 archivos y 1998 pruebas. No hubo fallos intermitentes en estas corridas.
+- Tipos de la api, la web y `packages/tipos`, lint y formato del repositorio, sin errores.
+
+No se comprobó:
+
+- el reclamo con un contacto verificable, porque no existe ninguno;
+- el recorrido completo en un navegador real entre los dos dominios;
+- las pantallas visualmente en celular, tableta y escritorio;
+- el envío con un proveedor de correo real;
+- la migración en una base real o de desarrollo.

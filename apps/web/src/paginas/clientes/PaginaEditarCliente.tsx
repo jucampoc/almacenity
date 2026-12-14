@@ -89,7 +89,7 @@ function EdicionCliente({ cliente }: PropiedadesEdicion) {
   const clienteConsultas = useQueryClient();
   const base: DatosPerfilCliente = {
     nombre: cliente.nombre,
-    telefono: cliente.telefono,
+    telefono: cliente.telefono ?? '',
     direccion: cliente.direccion,
   };
   const mutacion = useMutation({

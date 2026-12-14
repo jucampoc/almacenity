@@ -490,6 +490,68 @@ const CASOS_POSTERIORES: CasoUsuario[] = [
       };
     },
   },
+  {
+    tabla: 'codigos_verificacion_cuenta',
+    columna: 'usuario_id',
+    opcional: false,
+    alBorrar: 'CASCADE',
+    fila: function (cadena, _usuario, valor, numero) {
+      return {
+        empresa_id: cadena.empresaId,
+        usuario_id: valor,
+        proposito: 'registro_cliente',
+        codigo_hash: String(numero).padStart(64, 'a'),
+        creado_en: CREACION_ENLACE,
+        vence_en: new Date(CREACION_ENLACE.getTime() + 10 * 60_000),
+      };
+    },
+  },
+  {
+    tabla: 'codigos_resultado_compra',
+    columna: 'usuario_id',
+    opcional: false,
+    alBorrar: 'CASCADE',
+    fila: function (cadena, _usuario, valor, numero) {
+      return {
+        empresa_id: cadena.empresaId,
+        pedido_id: cadena.pedido.id,
+        usuario_id: valor,
+        codigo_hash: String(numero).padStart(64, 'b'),
+        creado_en: CREACION_ENLACE,
+        vence_en: new Date(CREACION_ENLACE.getTime() + 10 * 60_000),
+      };
+    },
+  },
+  {
+    tabla: 'autorizaciones_promociones',
+    columna: 'usuario_id',
+    opcional: false,
+    alBorrar: 'CASCADE',
+    fila: function (cadena, _usuario, valor) {
+      return {
+        empresa_id: cadena.empresaId,
+        usuario_id: valor,
+        canal: 'correo',
+        version: 'version-de-prueba',
+      };
+    },
+  },
+  {
+    tabla: 'reclamos_perfil_cliente',
+    columna: 'usuario_id',
+    opcional: false,
+    alBorrar: 'CASCADE',
+    fila: function (cadena, _usuario, valor, numero) {
+      return {
+        empresa_id: cadena.empresaId,
+        usuario_id: valor,
+        cliente_id: null,
+        telefono_declarado: String(3000000000 + numero),
+        motivo: 'sin_coincidencia',
+        origen: 'compra',
+      };
+    },
+  },
 ];
 
 const TODOS_LOS_CASOS = [...CASOS, ...CASOS_POSTERIORES];
@@ -539,7 +601,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
     await app.close();
   });
 
-  it('las 30 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
+  it('las 34 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
     await enTransaccionSqlRevertida(async function (cliente) {
       const { rows: llaves } = await cliente.query<{ nombre: string; definicion: string }>(
         `SELECT c."conname"::text AS "nombre", pg_get_constraintdef(c."oid") AS "definicion"

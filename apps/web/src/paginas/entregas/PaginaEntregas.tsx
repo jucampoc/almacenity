@@ -69,7 +69,9 @@ function TarjetaEntrega({ pedido, alCompletar, alFallar }: PropiedadesTarjeta) {
       <div className="flex flex-col gap-1">
         <p className="break-words text-cuerpo-destacado font-medium text-texto">{cliente.nombre}</p>
         <p className="break-words text-cuerpo text-texto">{cliente.direccion}</p>
-        <p className="text-cuerpo-pequeno text-texto-suave">{cliente.telefono}</p>
+        {cliente.telefono && (
+          <p className="text-cuerpo-pequeno text-texto-suave">{cliente.telefono}</p>
+        )}
       </div>
       {pedido.nota && (
         <div className="flex flex-col gap-0.5 rounded-md bg-advertencia-suave px-3 py-2">
@@ -82,15 +84,17 @@ function TarjetaEntrega({ pedido, alCompletar, alFallar }: PropiedadesTarjeta) {
         </div>
       )}
       <ProductosEntrega numero={pedido.numero} lineas={pedido.lineas} />
-      <div className="grid grid-cols-2 gap-2">
-        <a
-          href={enlaceTelefono(cliente.telefono)}
-          aria-label={`Llamar a ${cliente.nombre}`}
-          className={CLASES_BOTON_SECUNDARIO}
-        >
-          <Phone size={TAMANO_ICONO.control} aria-hidden="true" />
-          Llamar
-        </a>
+      <div className={cliente.telefono ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-1 gap-2'}>
+        {cliente.telefono && (
+          <a
+            href={enlaceTelefono(cliente.telefono)}
+            aria-label={`Llamar a ${cliente.nombre}`}
+            className={CLASES_BOTON_SECUNDARIO}
+          >
+            <Phone size={TAMANO_ICONO.control} aria-hidden="true" />
+            Llamar
+          </a>
+        )}
         <a
           href={enlaceMapas(cliente.direccion)}
           target="_blank"

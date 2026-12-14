@@ -57,6 +57,12 @@ import { OrigenCentralService } from './sesiones/origen-central.service';
 import { SesionesCuentaController } from './sesiones/sesiones-cuenta.controller';
 import { SesionesCuentaRepository } from './sesiones/sesiones-cuenta.repository';
 import { SesionesCuentaService } from './sesiones/sesiones-cuenta.service';
+import { PromocionesController } from './promociones/promociones.controller';
+import { PromocionesRepository } from './promociones/promociones.repository';
+import { PromocionesService } from './promociones/promociones.service';
+import { RegistroClientesController } from './registro-clientes/registro-clientes.controller';
+import { RegistroClientesRepository } from './registro-clientes/registro-clientes.repository';
+import { RegistroClientesService } from './registro-clientes/registro-clientes.service';
 
 @Module({
   imports: [
@@ -90,6 +96,8 @@ import { SesionesCuentaService } from './sesiones/sesiones-cuenta.service';
     EntradaCentralController,
     IngresosMfaController,
     GestionMfaController,
+    RegistroClientesController,
+    PromocionesController,
   ],
   providers: [
     SeguridadService,
@@ -117,6 +125,10 @@ import { SesionesCuentaService } from './sesiones/sesiones-cuenta.service';
     SesionesCuentaRepository,
     AutenticadorSesionCuenta,
     LimitesCuentasService,
+    RegistroClientesService,
+    RegistroClientesRepository,
+    PromocionesService,
+    PromocionesRepository,
     EntradaCentralService,
     EntradaCentralRepository,
     MfaCuentaRepository,
@@ -129,6 +141,12 @@ import { SesionesCuentaService } from './sesiones/sesiones-cuenta.service';
     { provide: APP_GUARD, useClass: AutenticacionGuard },
     { provide: APP_GUARD, useClass: PermisosGuard },
   ],
-  exports: [SeguridadService, SesionesCuentaService, LimitesCuentasService],
+  exports: [
+    SeguridadService,
+    SesionesCuentaService,
+    LimitesCuentasService,
+    CentralCuentasService,
+    OrigenCentralService,
+  ],
 })
 export class SeguridadModule {}

@@ -20,6 +20,7 @@ const listarSimulado = vi.mocked(listarVariantesCarrito);
 vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({
   whatsappBodega: '573132788496',
   comprasDisponibles: true,
+  compraCentral: false,
 });
 const ESCOBA = crearLineaCarrito({ cantidad: 3 });
 const TOALLA_AZUL = crearLineaCarrito({
@@ -193,6 +194,7 @@ describe('PaginaCarrito', function () {
       vi.mocked(obtenerConfiguracionPublica).mockResolvedValueOnce({
         whatsappBodega: null,
         comprasDisponibles: false,
+        compraCentral: false,
       });
       cargarCarrito([ESCOBA]);
       renderizarComo(sesion, '/catalogo/carrito');

@@ -137,7 +137,7 @@ export class ClientesService {
         throw new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE);
       }
       const telefono = solicitud.telefono === undefined ? undefined : digitosDe(solicitud.telefono);
-      if (telefono !== undefined && telefono !== digitosDe(cliente.telefono)) {
+      if (telefono !== undefined && telefono !== digitosDe(cliente.telefono ?? '')) {
         await exigirTelefonoDisponible(repositorio, tx, telefono, cliente.id);
       }
       const actualizado = await repositorio.actualizar(tx, id, {
@@ -173,7 +173,9 @@ export class ClientesService {
         throw new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE);
       }
       if (!cliente.activo) {
-        await exigirTelefonoDisponible(repositorio, tx, digitosDe(cliente.telefono), cliente.id);
+        if (cliente.telefono) {
+          await exigirTelefonoDisponible(repositorio, tx, digitosDe(cliente.telefono), cliente.id);
+        }
         await repositorio.cambiarEstado(tx, id, true, actor.sub);
       }
     });

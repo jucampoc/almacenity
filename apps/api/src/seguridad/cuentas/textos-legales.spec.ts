@@ -1,5 +1,7 @@
 import {
+  leerTextoPromociones,
   leerTextosLegales,
+  MENSAJE_PROMOCIONES_INCOMPLETAS,
   MENSAJE_TEXTO_LEGAL_INVALIDO,
   MENSAJE_TEXTOS_LEGALES_INCOMPLETOS,
 } from './textos-legales';
@@ -64,5 +66,44 @@ describe('leerTextosLegales (D138, D140, D150)', function () {
       false,
     );
     expect(textos?.[0].url).toBe('http://localhost:5173/terminos');
+  });
+});
+
+describe('leerTextoPromociones', function () {
+  function lector(valores: Record<string, string>) {
+    return function (variable: string) {
+      return valores[variable];
+    };
+  }
+
+  it('sin variables no ofrece promociones', function () {
+    expect(leerTextoPromociones(lector({}), true)).toBeNull();
+  });
+
+  it('con versión y URL ofrece el canal correo', function () {
+    expect(
+      leerTextoPromociones(
+        lector({
+          CUENTAS_PROMOCIONES_CORREO_VERSION: 'p1',
+          CUENTAS_PROMOCIONES_CORREO_URL: 'https://x.test/p',
+        }),
+        true,
+      ),
+    ).toEqual({ canal: 'correo', version: 'p1', url: 'https://x.test/p' });
+  });
+
+  it('rechaza configuraciones incompletas o inválidas', function () {
+    expect(function () {
+      leerTextoPromociones(lector({ CUENTAS_PROMOCIONES_CORREO_VERSION: 'p1' }), false);
+    }).toThrow(MENSAJE_PROMOCIONES_INCOMPLETAS);
+    expect(function () {
+      leerTextoPromociones(
+        lector({
+          CUENTAS_PROMOCIONES_CORREO_VERSION: 'p1',
+          CUENTAS_PROMOCIONES_CORREO_URL: 'http://x.test/p',
+        }),
+        true,
+      );
+    }).toThrow(MENSAJE_TEXTO_LEGAL_INVALIDO);
   });
 });

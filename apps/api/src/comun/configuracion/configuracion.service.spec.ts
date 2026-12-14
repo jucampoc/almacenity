@@ -27,27 +27,55 @@ describe('ConfiguracionService', function () {
 
   it('usa el número guardado en la empresa, normalizado', function () {
     expect(
-      servicio.obtenerPublica({ id: 2, whatsapp: '+57 300 111 2233', estadoOperativo: 'activa' }),
+      servicio.obtenerPublica({
+        id: 2,
+        whatsapp: '+57 300 111 2233',
+        estadoOperativo: 'activa',
+        codigoEmpresa: null,
+      }),
     ).toEqual({
       whatsappBodega: '573001112233',
       comprasDisponibles: true,
+      compraCentral: false,
     });
     expect(
-      servicio.obtenerPublica({ id: 1, whatsapp: '+57 300 111 2233', estadoOperativo: 'activa' }),
+      servicio.obtenerPublica({
+        id: 1,
+        whatsapp: '+57 300 111 2233',
+        estadoOperativo: 'activa',
+        codigoEmpresa: null,
+      }),
     ).toEqual({
       whatsappBodega: '573001112233',
       comprasDisponibles: true,
+      compraCentral: false,
     });
   });
 
   it('sin número propio, la empresa inicial usa WHATSAPP_BODEGA y las demás no tienen número', function () {
-    expect(servicio.obtenerPublica({ id: 1, whatsapp: null, estadoOperativo: 'activa' })).toEqual({
+    expect(
+      servicio.obtenerPublica({
+        id: 1,
+        whatsapp: null,
+        estadoOperativo: 'activa',
+        codigoEmpresa: null,
+      }),
+    ).toEqual({
       whatsappBodega: '573132788496',
       comprasDisponibles: true,
+      compraCentral: false,
     });
-    expect(servicio.obtenerPublica({ id: 2, whatsapp: null, estadoOperativo: 'activa' })).toEqual({
+    expect(
+      servicio.obtenerPublica({
+        id: 2,
+        whatsapp: null,
+        estadoOperativo: 'activa',
+        codigoEmpresa: null,
+      }),
+    ).toEqual({
       whatsappBodega: null,
       comprasDisponibles: true,
+      compraCentral: false,
     });
   });
 
@@ -57,8 +85,9 @@ describe('ConfiguracionService', function () {
         id: 1,
         whatsapp: null,
         estadoOperativo: 'activa',
+        codigoEmpresa: null,
       }),
-    ).toEqual({ whatsappBodega: null, comprasDisponibles: true });
+    ).toEqual({ whatsappBodega: null, comprasDisponibles: true, compraCentral: false });
   });
 
   it('con la empresa suspendida conserva el número y desactiva las compras (15j)', function () {
@@ -67,7 +96,50 @@ describe('ConfiguracionService', function () {
         id: 2,
         whatsapp: '+57 300 111 2233',
         estadoOperativo: 'suspendida',
+        codigoEmpresa: 'tienda',
       }),
-    ).toEqual({ whatsappBodega: '573001112233', comprasDisponibles: false });
+    ).toEqual({
+      whatsappBodega: '573001112233',
+      comprasDisponibles: false,
+      compraCentral: false,
+    });
+  });
+
+  it('ofrece la compra central solo con CENTRAL_ORIGEN, código de empresa y la empresa operativa', function () {
+    const central = new ConfiguracionService(
+      new ConfigService({ CENTRAL_ORIGEN: 'https://app.ejemplo.test' }),
+    );
+    expect(
+      central.obtenerPublica({
+        id: 2,
+        whatsapp: null,
+        estadoOperativo: 'activa',
+        codigoEmpresa: 'tienda',
+      }).compraCentral,
+    ).toBe(true);
+    expect(
+      central.obtenerPublica({
+        id: 2,
+        whatsapp: null,
+        estadoOperativo: 'activa',
+        codigoEmpresa: null,
+      }).compraCentral,
+    ).toBe(false);
+    expect(
+      central.obtenerPublica({
+        id: 2,
+        whatsapp: null,
+        estadoOperativo: 'suspendida',
+        codigoEmpresa: 'tienda',
+      }).compraCentral,
+    ).toBe(false);
+    expect(
+      servicio.obtenerPublica({
+        id: 2,
+        whatsapp: null,
+        estadoOperativo: 'activa',
+        codigoEmpresa: 'tienda',
+      }).compraCentral,
+    ).toBe(false);
   });
 });

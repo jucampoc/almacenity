@@ -53,6 +53,33 @@ enum AccionEstadoCliente {
   @@map("accion_estado_cliente")
 }
 
+enum PropositoCodigoCuenta {
+  registro_cliente
+
+  @@map("proposito_codigo_cuenta")
+}
+
+enum CanalPromociones {
+  correo
+
+  @@map("canal_promociones")
+}
+
+enum MotivoReclamoPerfil {
+  contacto_no_verificable
+  conflicto
+  sin_coincidencia
+
+  @@map("motivo_reclamo_perfil")
+}
+
+enum OrigenReclamoPerfil {
+  compra
+  registro_heredado
+
+  @@map("origen_reclamo_perfil")
+}
+
 enum FinalidadAceptacionCuenta {
   terminos
   aviso_tratamiento
@@ -231,6 +258,11 @@ model Empresa {
   mfaDesafios             MfaDesafioCuenta[]
   mfaIngresos             MfaIngresoCuenta[]
   aceptacionesCuenta      AceptacionCuenta[]
+  traspasosCompra         TraspasoCompra[]
+  codigosVerificacion     CodigoVerificacionCuenta[]
+  codigosResultadoCompra  CodigoResultadoCompra[]
+  autorizacionesPromo     AutorizacionPromociones[]
+  reclamosPerfilCliente   ReclamoPerfilCliente[]
   codigoRegistrado        CodigoEmpresa?
 
   @@map("empresas")
@@ -451,6 +483,10 @@ model Usuario {
   mfaDesafios                 MfaDesafioCuenta[]
   mfaIngresos                 MfaIngresoCuenta[]
   aceptaciones                AceptacionCuenta[]
+  codigosVerificacion         CodigoVerificacionCuenta[]
+  codigosResultadoCompra      CodigoResultadoCompra[]
+  autorizacionesPromociones   AutorizacionPromociones[]
+  reclamosPerfil              ReclamoPerfilCliente[]
   empresa                     Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([empresaId, id])
@@ -568,7 +604,7 @@ model Cliente {
   empresaId     Int      @map("empresa_id")
   usuarioId     Int?     @unique @map("usuario_id")
   nombre        String
-  telefono      String
+  telefono      String?
   direccion     String
   activo        Boolean  @default(true)
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
@@ -577,6 +613,7 @@ model Cliente {
   usuario         Usuario?                 @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "clientes_usuario_id_fkey")
   pedidos         Pedido[]
   historialEstado ClienteEstadoHistorial[]
+  reclamos        ReclamoPerfilCliente[]
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -621,6 +658,102 @@ model AceptacionCuenta {
 
   @@index([empresaId, usuarioId])
   @@map("aceptaciones_cuenta")
+}
+
+model TraspasoCompra {
+  id            Int       @id @default(autoincrement())
+  empresaId     Int       @map("empresa_id")
+  tokenHash     String    @unique @map("token_hash")
+  lineas        Json
+  creadoEn      DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  venceEn       DateTime  @map("vence_en") @db.Timestamptz(3)
+  usadoEn       DateTime? @map("usado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([empresaId])
+  @@map("traspasos_compra")
+}
+
+model CodigoVerificacionCuenta {
+  id            Int                   @id @default(autoincrement())
+  empresaId     Int                   @map("empresa_id")
+  usuarioId     Int                   @map("usuario_id")
+  proposito     PropositoCodigoCuenta
+  codigoHash    String                @map("codigo_hash")
+  intentos      Int                   @default(0)
+  creadoEn      DateTime              @default(now()) @map("creado_en") @db.Timestamptz(3)
+  venceEn       DateTime              @map("vence_en") @db.Timestamptz(3)
+  usadoEn       DateTime?             @map("usado_en") @db.Timestamptz(3)
+  invalidadoEn  DateTime?             @map("invalidado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime              @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "codigos_verificacion_cuenta_usuario_id_fkey")
+
+  @@index([empresaId, usuarioId])
+  @@map("codigos_verificacion_cuenta")
+}
+
+model CodigoResultadoCompra {
+  id            Int       @id @default(autoincrement())
+  empresaId     Int       @map("empresa_id")
+  pedidoId      Int       @map("pedido_id")
+  usuarioId     Int       @map("usuario_id")
+  codigoHash    String    @unique @map("codigo_hash")
+  creadoEn      DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  venceEn       DateTime  @map("vence_en") @db.Timestamptz(3)
+  usadoEn       DateTime? @map("usado_en") @db.Timestamptz(3)
+  invalidadoEn  DateTime? @map("invalidado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  pedido  Pedido  @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "codigos_resultado_compra_pedido_id_fkey")
+  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "codigos_resultado_compra_usuario_id_fkey")
+
+  @@index([empresaId, pedidoId])
+  @@index([empresaId, usuarioId])
+  @@map("codigos_resultado_compra")
+}
+
+model AutorizacionPromociones {
+  id            Int              @id @default(autoincrement())
+  empresaId     Int              @map("empresa_id")
+  usuarioId     Int              @map("usuario_id")
+  canal         CanalPromociones
+  version       String
+  otorgadaEn    DateTime         @default(now()) @map("otorgada_en") @db.Timestamptz(3)
+  retiradaEn    DateTime?        @map("retirada_en") @db.Timestamptz(3)
+  creadoEn      DateTime         @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime         @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "autorizaciones_promociones_usuario_id_fkey")
+
+  @@index([empresaId, usuarioId])
+  @@map("autorizaciones_promociones")
+}
+
+model ReclamoPerfilCliente {
+  id                Int                 @id @default(autoincrement())
+  empresaId         Int                 @map("empresa_id")
+  usuarioId         Int                 @map("usuario_id")
+  clienteId         Int?                @map("cliente_id")
+  telefonoDeclarado String              @map("telefono_declarado")
+  motivo            MotivoReclamoPerfil
+  origen            OrigenReclamoPerfil
+  creadoEn          DateTime            @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn     DateTime            @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa  @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario  @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "reclamos_perfil_cliente_usuario_id_fkey")
+  cliente Cliente? @relation(fields: [empresaId, clienteId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "reclamos_perfil_cliente_cliente_id_fkey")
+
+  @@unique([empresaId, usuarioId, telefonoDeclarado], map: "reclamos_perfil_cliente_declaracion_key")
+  @@index([empresaId, clienteId])
+  @@index([empresaId, usuarioId])
+  @@map("reclamos_perfil_cliente")
 }
 
 model SesionCuenta {
@@ -957,15 +1090,16 @@ model Pedido {
   creadoEn          DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn     DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  cliente      Cliente                @relation(fields: [empresaId, clienteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "pedidos_cliente_id_fkey")
-  distribuidor Usuario?               @relation("PedidoDistribuidor", fields: [empresaId, distribuidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "pedidos_distribuidor_id_fkey")
-  empacador    Usuario?               @relation("PedidoEmpacador", fields: [empresaId, empacadorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "pedidos_empacador_id_fkey")
-  creadoPor    Usuario                @relation("PedidoCreadoPor", fields: [empresaId, creadoPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "pedidos_creado_por_fkey")
-  canceladoPor Usuario?               @relation("PedidoCanceladoPor", fields: [empresaId, canceladoPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "pedidos_cancelado_por_fkey")
-  detalles     PedidoDetalle[]
-  factura      Factura?
-  movimientos  MovimientoInventario[]
-  empresa      Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cliente          Cliente                 @relation(fields: [empresaId, clienteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "pedidos_cliente_id_fkey")
+  distribuidor     Usuario?                @relation("PedidoDistribuidor", fields: [empresaId, distribuidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "pedidos_distribuidor_id_fkey")
+  empacador        Usuario?                @relation("PedidoEmpacador", fields: [empresaId, empacadorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "pedidos_empacador_id_fkey")
+  creadoPor        Usuario                 @relation("PedidoCreadoPor", fields: [empresaId, creadoPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "pedidos_creado_por_fkey")
+  canceladoPor     Usuario?                @relation("PedidoCanceladoPor", fields: [empresaId, canceladoPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "pedidos_cancelado_por_fkey")
+  detalles         PedidoDetalle[]
+  factura          Factura?
+  movimientos      MovimientoInventario[]
+  codigosResultado CodigoResultadoCompra[]
+  empresa          Empresa                 @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([empresaId, id])
   @@unique([empresaId, numero])

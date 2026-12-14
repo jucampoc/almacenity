@@ -264,7 +264,7 @@ describe('Registro e inicio de sesión resueltos por la empresa del subdominio (
   });
 
   describe('el registro en una empresa no toca la otra', function () {
-    it('registrarse en A enlaza el cliente sin cuenta de A y deja intacto el de B', async function () {
+    it('registrarse en A no enlaza el cliente sin cuenta de A ni toca el de B', async function () {
       const numero = telefono('010');
       const clienteA = await crearClienteSinUsuario(EMPRESA_INICIAL_ID, numero);
       const clienteB = await crearClienteSinUsuario(semilla.empresaId, numero);
@@ -274,9 +274,10 @@ describe('Registro e inicio de sesión resueltos por la empresa del subdominio (
 
       const [usuarioA] = await usuariosDePrueba(EMPRESA_INICIAL_ID);
       expect(await prisma.cliente.findUniqueOrThrow({ where: { id: clienteA } })).toMatchObject({
-        usuarioId: usuarioA.id,
+        usuarioId: null,
         nombre: `Cliente sin cuenta ${EMPRESA_INICIAL_ID}`,
       });
+      expect(await prisma.cliente.count({ where: { usuarioId: usuarioA.id } })).toBe(1);
       expect(await prisma.cliente.findUniqueOrThrow({ where: { id: clienteB } })).toMatchObject({
         usuarioId: null,
       });
@@ -286,7 +287,7 @@ describe('Registro e inicio de sesión resueltos por la empresa del subdominio (
       expect(await usuariosDePrueba(semilla.empresaId)).toHaveLength(0);
     });
 
-    it('registrarse en B enlaza el cliente sin cuenta de B y deja intacto el de A', async function () {
+    it('registrarse en B no enlaza el cliente sin cuenta de B ni toca el de A', async function () {
       const numero = telefono('011');
       const clienteA = await crearClienteSinUsuario(EMPRESA_INICIAL_ID, numero);
       const clienteB = await crearClienteSinUsuario(semilla.empresaId, numero);
@@ -300,8 +301,9 @@ describe('Registro e inicio de sesión resueltos por la empresa del subdominio (
         await prisma.rolEmpresa.findUniqueOrThrow({ where: { id: usuarioB.rolId as number } }),
       ).toMatchObject({ empresaId: semilla.empresaId, clase: 'cliente' });
       expect(await prisma.cliente.findUniqueOrThrow({ where: { id: clienteB } })).toMatchObject({
-        usuarioId: usuarioB.id,
+        usuarioId: null,
       });
+      expect(await prisma.cliente.count({ where: { usuarioId: usuarioB.id } })).toBe(1);
       expect(await prisma.cliente.findUniqueOrThrow({ where: { id: clienteA } })).toMatchObject({
         usuarioId: null,
       });

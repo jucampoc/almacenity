@@ -307,19 +307,24 @@ export class SeguridadService {
           clase: ClaseUsuario.cliente,
           rolId: rolCliente.id,
         });
-        const existente = await repositorio.bloquearClienteSinUsuario(
+        const telefono = digitosDe(solicitud.telefono);
+        const coincidentes = await repositorio.perfilesSinCuentaConTelefono(
           tx,
           empresaId,
-          digitosDe(solicitud.telefono),
+          telefono,
         );
-        if (existente) {
-          await repositorio.enlazarCliente(tx, empresaId, existente.id, creado.id);
-        } else {
-          await repositorio.crearCliente(tx, empresaId, {
+        await repositorio.crearCliente(tx, empresaId, {
+          usuarioId: creado.id,
+          nombre: solicitud.nombre,
+          telefono: solicitud.telefono,
+          direccion: solicitud.direccion,
+        });
+        if (coincidentes.length > 0) {
+          await repositorio.registrarColisionDeRegistro(tx, empresaId, {
             usuarioId: creado.id,
-            nombre: solicitud.nombre,
-            telefono: solicitud.telefono,
-            direccion: solicitud.direccion,
+            clienteId: coincidentes[0],
+            telefono,
+            motivo: coincidentes.length === 1 ? 'contacto_no_verificable' : 'conflicto',
           });
         }
         return creado;

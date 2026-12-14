@@ -8,3 +8,4 @@ export * from './notificaciones.js';
 export * from './precios.js';
 export * from './mfa.js';
 export * from './cuentas.js';
+export * from './compra.js';

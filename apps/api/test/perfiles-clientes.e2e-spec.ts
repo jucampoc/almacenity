@@ -316,7 +316,7 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
 
     it('un intento rechazado (403, 404 o 409) no deja registro', async function () {
       const inactivo = await crearPerfil({ activo: false });
-      await crearPerfil({ telefono: inactivo.telefono });
+      await crearPerfil({ telefono: inactivo.telefono ?? undefined });
 
       await como(tokenAdminTienda, 'post', `${RUTA}/${inactivo.id}/reactivar`).expect(403);
       await como(tokenDueno, 'post', `${RUTA}/${inactivo.id}/reactivar`).expect(409);
@@ -492,7 +492,7 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
         .expect(201);
 
       const cuenta = await prisma.usuario.findUniqueOrThrow({
-        where: usuarioDeEmpresaInicial(inactivo.telefono),
+        where: usuarioDeEmpresaInicial(inactivo.telefono ?? ''),
       });
       expect(await prisma.cliente.findUniqueOrThrow({ where: { id: inactivo.id } })).toMatchObject({
         usuarioId: null,

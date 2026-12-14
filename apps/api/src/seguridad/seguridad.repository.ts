@@ -264,34 +264,40 @@ export class SeguridadRepository {
     return tx.usuario.create({ data: { ...datos, empresaId } });
   }
 
-  async bloquearClienteSinUsuario(
+  async perfilesSinCuentaConTelefono(
     tx: Transaccion,
     empresaId: number,
     digitosTelefono: string,
-  ): Promise<{ id: number } | null> {
+  ): Promise<number[]> {
     const filas = await tx.$queryRaw<{ id: number }[]>`
       SELECT c.id
       FROM clientes c
       WHERE c.empresa_id = ${empresaId}
         AND c.usuario_id IS NULL
         AND c.activo
-        AND regexp_replace(c.telefono, '[^0-9]', '', 'g') = ${digitosTelefono}
-      ORDER BY c.creado_en, c.id
-      LIMIT 1
-      FOR UPDATE`;
-    return filas[0] ?? null;
+        AND regexp_replace(coalesce(c.telefono, ''), '[^0-9]', '', 'g') = ${digitosTelefono}
+      ORDER BY c.creado_en, c.id`;
+    return filas.map(function (fila) {
+      return fila.id;
+    });
   }
 
-  async enlazarCliente(
+  async registrarColisionDeRegistro(
     tx: Transaccion,
     empresaId: number,
-    clienteId: number,
-    usuarioId: number,
+    caso: {
+      usuarioId: number;
+      clienteId: number;
+      telefono: string;
+      motivo: 'contacto_no_verificable' | 'conflicto';
+    },
   ): Promise<void> {
-    await tx.cliente.update({
-      where: { empresaId_id: { empresaId, id: clienteId } },
-      data: { usuarioId },
-    });
+    await tx.$executeRaw`
+      INSERT INTO reclamos_perfil_cliente
+        (empresa_id, usuario_id, cliente_id, telefono_declarado, motivo, origen)
+      VALUES (${empresaId}, ${caso.usuarioId}, ${caso.clienteId}, ${caso.telefono},
+        ${caso.motivo}::motivo_reclamo_perfil, 'registro_heredado')
+      ON CONFLICT (empresa_id, usuario_id, telefono_declarado) DO NOTHING`;
   }
 
   async crearCliente(tx: Transaccion, empresaId: number, datos: DatosNuevoCliente): Promise<void> {

@@ -74,6 +74,7 @@ export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> 
     await cliente.query('DELETE FROM aceptaciones_cuenta WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM usuarios WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM roles WHERE empresa_id = ANY($1::int[])', [ids]);
+    await cliente.query('DELETE FROM traspasos_compra WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM empresas WHERE id = ANY($1::int[])', [ids]);
     await cliente.query('COMMIT');
   } catch (error) {

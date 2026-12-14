@@ -37,7 +37,7 @@ export const MENSAJES_CUENTAS_DTO = {
   version: 'La versión del texto aceptado no es válida',
 };
 
-function ReglasCorreo() {
+export function ReglasCorreo() {
   return applyDecorators(
     IsNotEmpty({ message: MENSAJES_CUENTAS_DTO.correoObligatorio }),
     IsString({ message: MENSAJES_USUARIO.correoTexto }),
@@ -46,7 +46,7 @@ function ReglasCorreo() {
   );
 }
 
-function ReglasContrasenaNueva() {
+export function ReglasContrasenaNueva() {
   return applyDecorators(
     IsNotEmpty({ message: MENSAJES_USUARIO.contrasenaObligatoria }),
     IsString({ message: MENSAJES_USUARIO.contrasenaTexto }),
@@ -54,7 +54,7 @@ function ReglasContrasenaNueva() {
   );
 }
 
-function ReglasCodigoEmpresa() {
+export function ReglasCodigoEmpresa() {
   return applyDecorators(
     IsNotEmpty({ message: MENSAJES_CUENTAS_DTO.codigoEmpresa }),
     IsString({ message: MENSAJES_CUENTAS_DTO.codigoEmpresa }),
@@ -62,7 +62,7 @@ function ReglasCodigoEmpresa() {
   );
 }
 
-function ReglasTelefonoOpcional() {
+export function ReglasTelefonoOpcional() {
   return applyDecorators(
     ValidateIf(function (solicitud: { telefono?: unknown }) {
       return solicitud.telefono !== undefined;

@@ -269,7 +269,7 @@ export interface PaginaPedidosEmpleado {
 export interface ClienteResumen {
   id: number;
   nombre: string;
-  telefono: string;
+  telefono: string | null;
   direccion: string;
   tieneCuenta: boolean;
 }

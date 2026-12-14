@@ -6,6 +6,7 @@ import {
 } from '../../comun/correo/correo-transaccional';
 import {
   componerAvisoCuenta,
+  componerCodigoRegistro,
   componerMensajeEnlace,
   enlaceConToken,
   MENSAJE_ENVIO_NO_DISPONIBLE,
@@ -39,6 +40,14 @@ export class EnvioEnlacesService {
   async avisar(aviso: AvisoCuenta, destinatario: string): Promise<void> {
     try {
       await this.correo.enviar(componerAvisoCuenta(aviso, destinatario));
+    } catch {
+      throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
+    }
+  }
+
+  async enviarCodigoRegistro(destinatario: string, codigo: string): Promise<void> {
+    try {
+      await this.correo.enviar(componerCodigoRegistro(destinatario, codigo));
     } catch {
       throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
     }

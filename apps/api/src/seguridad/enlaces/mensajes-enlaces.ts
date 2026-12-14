@@ -70,7 +70,7 @@ export function componerMensajeEnlace(
   };
 }
 
-export type AvisoCuenta = 'cambio_correo_solicitado' | 'correo_cambiado';
+export type AvisoCuenta = 'cambio_correo_solicitado' | 'correo_cambiado' | 'registro_existente';
 
 const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
   cambio_correo_solicitado: {
@@ -83,7 +83,25 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
     texto:
       'El correo de acceso de tu cuenta cambió y desde ahora no podrás entrar con este correo. Si no fuiste tú, avisa al Administrador de tu empresa.',
   },
+  registro_existente: {
+    asunto: 'Alguien intentó crear una cuenta con tu correo en Almacenity',
+    texto:
+      'Alguien intentó crear una cuenta de cliente con este correo en una tienda donde ya tienes una cuenta. No se creó ninguna cuenta nueva. Si fuiste tú, inicia sesión o pide restablecer tu contraseña. Si no fuiste tú, puedes ignorar este mensaje.',
+  },
 };
+
+export function componerCodigoRegistro(destinatario: string, codigo: string): MensajeTransaccional {
+  return {
+    destinatario,
+    asunto: 'Tu código para crear tu cuenta en Almacenity',
+    texto: [
+      'Hola:',
+      '',
+      `Tu código para crear tu cuenta de cliente es ${codigo}.`,
+      'Vence en 10 minutos y solo sirve una vez. Si no pediste crear una cuenta, ignora este mensaje.',
+    ].join('\n'),
+  };
+}
 
 export function componerAvisoCuenta(
   aviso: AvisoCuenta,

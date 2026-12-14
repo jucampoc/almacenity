@@ -5,6 +5,7 @@ export type FaseAislamiento = (typeof FASES_AISLAMIENTO)[number];
 export type EstadoRuta = { pendiente: FaseAislamiento } | { caso: string } | { exclusion: string };
 
 const CASO_PERFILES: EstadoRuta = { caso: 'aislamiento-perfiles.e2e-spec.ts' };
+const CASO_COMPRA: EstadoRuta = { caso: 'compra-central.e2e-spec.ts' };
 
 export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'GET /api/seguridad/roles': { caso: 'aislamiento-roles.e2e-spec.ts' },
@@ -242,6 +243,20 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'POST /api/seguridad/mfa/totp': { caso: 'mfa-cuentas.e2e-spec.ts' },
   'POST /api/seguridad/mfa/totp/confirmar': { caso: 'mfa-cuentas.e2e-spec.ts' },
   'POST /api/seguridad/mfa/totp/eliminar': { caso: 'mfa-cuentas.e2e-spec.ts' },
+  'GET /api/seguridad/promociones': CASO_COMPRA,
+  'POST /api/seguridad/promociones/autorizar': CASO_COMPRA,
+  'POST /api/seguridad/promociones/retirar': CASO_COMPRA,
+  'POST /api/seguridad/registro-cliente': CASO_COMPRA,
+  'POST /api/seguridad/registro-cliente/condiciones': CASO_COMPRA,
+  'POST /api/seguridad/registro-cliente/verificar': CASO_COMPRA,
+  'POST /api/catalogo/compra/traspasos': CASO_COMPRA,
+  'POST /api/catalogo/compra/resultado': CASO_COMPRA,
+  'POST /api/ventas/compra/traspasos/consumir': CASO_COMPRA,
+  'POST /api/ventas/compra/variantes': CASO_COMPRA,
+  'GET /api/ventas/compra/perfil': CASO_COMPRA,
+  'PUT /api/ventas/compra/perfil': CASO_COMPRA,
+  'POST /api/ventas/compra/reclamos': CASO_COMPRA,
+  'POST /api/ventas/compra/pedidos/:numero/resultado': CASO_COMPRA,
   'POST /api/seguridad/activacion': { caso: 'alta-empresas.e2e-spec.ts' },
   'POST /api/seguridad/activacion/consultar': { caso: 'alta-empresas.e2e-spec.ts' },
   'POST /api/seguridad/restablecimiento': { caso: 'cuentas.e2e-spec.ts' },

@@ -1,8 +1,10 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import {
   RUTA_ACTIVAR_CUENTA,
+  RUTA_COMPRA_CENTRAL,
   RUTA_CONFIRMAR_CORREO,
   RUTA_RESTABLECER_CONTRASENA,
+  RUTA_RESULTADO_TIENDA,
 } from '@almacenity/tipos';
 import { DisenoSegunRol } from '../componentes/DisenoSegunRol';
 import { DisenoCatalogo } from '../componentes/catalogo/DisenoCatalogo';
@@ -11,6 +13,8 @@ import { PaginaCatalogo } from '../paginas/catalogo/PaginaCatalogo';
 import { PaginaConfirmarPedido } from '../paginas/catalogo/PaginaConfirmarPedido';
 import { PaginaPedidoRecibido } from '../paginas/catalogo/PaginaPedidoRecibido';
 import { PaginaProductoCatalogo } from '../paginas/catalogo/PaginaProductoCatalogo';
+import { PaginaResultadoCompra } from '../paginas/catalogo/PaginaResultadoCompra';
+import { PaginaComprar } from '../paginas/compra/PaginaComprar';
 import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
 import { PaginaEntrar } from '../paginas/PaginaEntrar';
 import { PaginaIniciarSesion } from '../paginas/PaginaIniciarSesion';
@@ -62,6 +66,7 @@ const rutasDeSecciones: RouteObject[] = SECCIONES.filter(function (seccion) {
 export const rutas: RouteObject[] = [
   { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
   { path: '/entrar', Component: PaginaEntrar },
+  { path: RUTA_COMPRA_CENTRAL, Component: PaginaComprar },
   { path: RUTA_VERIFICACION_MFA, Component: PaginaVerificacionMfa },
   { path: '/registro', Component: PaginaRegistro },
   { path: RUTA_ACTIVAR_CUENTA, Component: PaginaActivarCuenta },
@@ -76,6 +81,7 @@ export const rutas: RouteObject[] = [
       { path: '/catalogo/carrito', Component: PaginaCarrito },
       { path: '/catalogo/carrito/confirmar', Component: PaginaConfirmarPedido },
       { path: '/catalogo/pedido/:numero', Component: PaginaPedidoRecibido },
+      { path: RUTA_RESULTADO_TIENDA, Component: PaginaResultadoCompra },
       { path: '/catalogo/:id', Component: PaginaProductoCatalogo },
     ],
   },

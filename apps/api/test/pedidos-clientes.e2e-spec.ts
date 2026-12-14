@@ -310,7 +310,7 @@ describe('Clientes para el filtro de pedidos (e2e)', function () {
       const cliente = await crearClienteConPedido(`${PREFIJO_NOMBRE} Telefono`);
 
       await expect(buscar(cliente.telefono)).resolves.toEqual([]);
-      await expect(buscar(cliente.telefono.slice(-6))).resolves.toEqual([]);
+      await expect(buscar((cliente.telefono ?? '').slice(-6))).resolves.toEqual([]);
     });
 
     it('consultar no modifica clientes ni pedidos', async function () {

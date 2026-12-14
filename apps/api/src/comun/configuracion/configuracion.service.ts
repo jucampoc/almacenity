@@ -18,7 +18,7 @@ export class ConfiguracionService {
   constructor(private readonly configuracion: ConfigService) {}
 
   obtenerPublica(
-    empresa: Pick<EmpresaPublica, 'id' | 'whatsapp' | 'estadoOperativo'>,
+    empresa: Pick<EmpresaPublica, 'id' | 'whatsapp' | 'estadoOperativo' | 'codigoEmpresa'>,
   ): ConfiguracionPublica {
     const whatsapp =
       empresa.whatsapp ??
@@ -28,6 +28,10 @@ export class ConfiguracionService {
     return {
       whatsappBodega: normalizarWhatsapp(whatsapp ?? undefined),
       comprasDisponibles: !esEmpresaSuspendida(empresa),
+      compraCentral:
+        !esEmpresaSuspendida(empresa) &&
+        empresa.codigoEmpresa !== null &&
+        (this.configuracion.get<string>('CENTRAL_ORIGEN') ?? '').trim() !== '',
     };
   }
 }
