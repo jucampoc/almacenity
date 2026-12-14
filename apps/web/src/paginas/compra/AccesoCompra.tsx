@@ -1,5 +1,6 @@
+import type { TextoLegal } from '@almacenity/tipos';
 import { useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   condicionesRegistroCliente,
@@ -22,7 +23,7 @@ import { RUTA_OLVIDE_CONTRASENA } from '../../rutas/navegacion';
 import { RUTA_VERIFICACION_MFA } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
 import { versionDe } from '../../compra/textosLegales';
-import { AceptacionesLegales, CasillaPromociones } from './textosLegales';
+import { AceptacionesLegales } from './textosLegales';
 
 type Modo = 'entrar' | 'registro';
 
@@ -156,10 +157,8 @@ function FormularioEntrar({ codigoEmpresa, rutaRetorno }: PropiedadesEntrar) {
   );
 }
 
-interface DatosRegistro {
-  nombre: string;
+interface RegistroSolicitado {
   correo: string;
-  contrasena: string;
   mensaje: string;
 }
 
@@ -169,9 +168,7 @@ function RegistroCompra({ codigoEmpresa }: { codigoEmpresa: string }) {
     queryFn: condicionesRegistroCliente,
     staleTime: 60_000,
   });
-  const [aceptados, asignarAceptados] = useState<Record<string, boolean>>({});
-  const [promociones, asignarPromociones] = useState(false);
-  const [registro, asignarRegistro] = useState<DatosRegistro | null>(null);
+  const [registro, asignarRegistro] = useState<RegistroSolicitado | null>(null);
 
   if (condiciones.isPending) {
     return <IndicadorCarga />;
@@ -181,82 +178,37 @@ function RegistroCompra({ codigoEmpresa }: { codigoEmpresa: string }) {
   }
   if (registro) {
     return (
-      <VerificarCodigo
+      <CompletarRegistro
         codigoEmpresa={codigoEmpresa}
         registro={registro}
-        aceptaciones={{
-          terminos: versionDe(condiciones.data.textos, 'terminos'),
-          avisoTratamiento: versionDe(condiciones.data.textos, 'aviso_tratamiento'),
-        }}
-        versionPromociones={
-          promociones && condiciones.data.promociones ? condiciones.data.promociones.version : null
-        }
+        textos={condiciones.data.textos}
         alVolver={function () {
           asignarRegistro(null);
         }}
       />
     );
   }
-  return (
-    <FormularioRegistro
-      codigoEmpresa={codigoEmpresa}
-      textos={condiciones.data.textos}
-      aceptados={aceptados}
-      alCambiarAceptados={asignarAceptados}
-      promociones={
-        condiciones.data.promociones ? (
-          <CasillaPromociones
-            texto={condiciones.data.promociones}
-            autorizada={promociones}
-            alCambiar={asignarPromociones}
-          />
-        ) : null
-      }
-      alRegistrar={asignarRegistro}
-    />
-  );
+  return <FormularioCorreo codigoEmpresa={codigoEmpresa} alSolicitar={asignarRegistro} />;
 }
 
-interface PropiedadesFormularioRegistro {
+interface PropiedadesFormularioCorreo {
   codigoEmpresa: string;
-  textos: Parameters<typeof AceptacionesLegales>[0]['textos'];
-  aceptados: Record<string, boolean>;
-  alCambiarAceptados: (aceptados: Record<string, boolean>) => void;
-  promociones: ReactNode;
-  alRegistrar: (registro: DatosRegistro) => void;
+  alSolicitar: (registro: RegistroSolicitado) => void;
 }
 
-function FormularioRegistro({
-  codigoEmpresa,
-  textos,
-  aceptados,
-  alCambiarAceptados,
-  promociones,
-  alRegistrar,
-}: PropiedadesFormularioRegistro) {
-  const [nombre, asignarNombre] = useState('');
+function FormularioCorreo({ codigoEmpresa, alSolicitar }: PropiedadesFormularioCorreo) {
   const [correo, asignarCorreo] = useState('');
-  const [contrasena, asignarContrasena] = useState('');
-  const [confirmacion, asignarConfirmacion] = useState('');
-  const [errorConfirmacion, asignarErrorConfirmacion] = useState<string | undefined>();
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
-  const todosAceptados = textos.every(function (texto) {
-    return aceptados[texto.finalidad] === true;
-  });
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     asignarError(null);
-    if (contrasena !== confirmacion) {
-      asignarErrorConfirmacion(MENSAJE_CONFIRMACION_DISTINTA);
-      return;
-    }
     asignarEnviando(true);
     try {
-      const datos = { codigoEmpresa, nombre: nombre.trim(), correo: correo.trim(), contrasena };
+      const datos = { codigoEmpresa, correo: correo.trim() };
       const respuesta = await registrarCuentaCliente(datos);
-      alRegistrar({ ...datos, mensaje: respuesta.mensaje });
+      alSolicitar({ correo: datos.correo, mensaje: respuesta.mensaje });
     } catch (motivo) {
       asignarError(motivo);
       asignarEnviando(false);
@@ -271,24 +223,12 @@ function FormularioRegistro({
       }}
     >
       <CampoTexto
-        id="nombre-registro"
-        etiqueta="Nombre"
-        name="nombre"
-        autoComplete="name"
-        required
-        maxLength={100}
-        value={nombre}
-        onChange={function (evento) {
-          asignarNombre(evento.target.value);
-        }}
-      />
-      <CampoTexto
         id="correo-registro"
         etiqueta="Correo"
         name="correo"
         type="email"
         autoComplete="email"
-        ayuda="Te enviaremos un código para verificarlo."
+        ayuda="Te enviaremos un código para verificarlo. Después eliges tu contraseña."
         required
         maxLength={254}
         value={correo}
@@ -296,63 +236,55 @@ function FormularioRegistro({
           asignarCorreo(evento.target.value);
         }}
       />
-      <CamposContrasenaNueva
-        contrasena={contrasena}
-        confirmacion={confirmacion}
-        errorConfirmacion={errorConfirmacion}
-        alCambiarContrasena={asignarContrasena}
-        alCambiarConfirmacion={function (valor) {
-          asignarConfirmacion(valor);
-          asignarErrorConfirmacion(undefined);
-        }}
-      />
-      <AceptacionesLegales textos={textos} aceptados={aceptados} alCambiar={alCambiarAceptados} />
-      {promociones}
       <ErroresApi error={error} />
-      <button
-        type="submit"
-        disabled={enviando || !todosAceptados}
-        className={CLASES_BOTON_PRINCIPAL}
-      >
-        {enviando ? 'Enviando…' : 'Crear cuenta'}
+      <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
+        {enviando ? 'Enviando…' : 'Enviar código'}
       </button>
     </form>
   );
 }
 
-interface PropiedadesVerificar {
+interface PropiedadesCompletar {
   codigoEmpresa: string;
-  registro: DatosRegistro;
-  aceptaciones: { terminos: string; avisoTratamiento: string };
-  versionPromociones: string | null;
+  registro: RegistroSolicitado;
+  textos: TextoLegal[];
   alVolver: () => void;
 }
 
-function VerificarCodigo({
-  codigoEmpresa,
-  registro,
-  aceptaciones,
-  versionPromociones,
-  alVolver,
-}: PropiedadesVerificar) {
+function CompletarRegistro({ codigoEmpresa, registro, textos, alVolver }: PropiedadesCompletar) {
   const { aplicarResultadoCentral } = useSesion();
   const [codigo, asignarCodigo] = useState('');
+  const [nombre, asignarNombre] = useState('');
+  const [contrasena, asignarContrasena] = useState('');
+  const [confirmacion, asignarConfirmacion] = useState('');
+  const [errorConfirmacion, asignarErrorConfirmacion] = useState<string | undefined>();
+  const [aceptados, asignarAceptados] = useState<Record<string, boolean>>({});
   const [mensaje, asignarMensaje] = useState(registro.mensaje);
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
+  const todosAceptados = textos.every(function (texto) {
+    return aceptados[texto.finalidad] === true;
+  });
 
   async function verificar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     asignarError(null);
+    if (contrasena !== confirmacion) {
+      asignarErrorConfirmacion(MENSAJE_CONFIRMACION_DISTINTA);
+      return;
+    }
     asignarEnviando(true);
     try {
       const resultado = await verificarRegistroCliente({
         codigoEmpresa,
         correo: registro.correo,
-        contrasena: registro.contrasena,
-        codigo: codigo.trim(),
-        aceptaciones,
-        ...(versionPromociones ? { promociones: versionPromociones } : {}),
+        codigo,
+        nombre: nombre.trim(),
+        contrasena,
+        aceptaciones: {
+          terminos: versionDe(textos, 'terminos'),
+          avisoTratamiento: versionDe(textos, 'aviso_tratamiento'),
+        },
       });
       await aplicarResultadoCentral(resultado);
     } catch (motivo) {
@@ -365,12 +297,7 @@ function VerificarCodigo({
   async function reenviar() {
     asignarError(null);
     try {
-      const respuesta = await registrarCuentaCliente({
-        codigoEmpresa,
-        nombre: registro.nombre,
-        correo: registro.correo,
-        contrasena: registro.contrasena,
-      });
+      const respuesta = await registrarCuentaCliente({ codigoEmpresa, correo: registro.correo });
       asignarMensaje(respuesta.mensaje);
     } catch (motivo) {
       asignarError(motivo);
@@ -401,13 +328,36 @@ function VerificarCodigo({
           asignarCodigo(evento.target.value.replace(/\D/g, ''));
         }}
       />
+      <CampoTexto
+        id="nombre-registro"
+        etiqueta="Nombre"
+        name="nombre"
+        autoComplete="name"
+        required
+        maxLength={100}
+        value={nombre}
+        onChange={function (evento) {
+          asignarNombre(evento.target.value);
+        }}
+      />
+      <CamposContrasenaNueva
+        contrasena={contrasena}
+        confirmacion={confirmacion}
+        errorConfirmacion={errorConfirmacion}
+        alCambiarContrasena={asignarContrasena}
+        alCambiarConfirmacion={function (valor) {
+          asignarConfirmacion(valor);
+          asignarErrorConfirmacion(undefined);
+        }}
+      />
+      <AceptacionesLegales textos={textos} aceptados={aceptados} alCambiar={asignarAceptados} />
       <ErroresApi error={error} />
       <button
         type="submit"
-        disabled={enviando || codigo.length !== 6}
+        disabled={enviando || codigo.length !== 6 || !todosAceptados}
         className={CLASES_BOTON_PRINCIPAL}
       >
-        {enviando ? 'Verificando…' : 'Verificar y continuar'}
+        {enviando ? 'Creando cuenta…' : 'Crear cuenta y continuar'}
       </button>
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
         <button
@@ -420,7 +370,7 @@ function VerificarCodigo({
           Enviar otro código
         </button>
         <button type="button" onClick={alVolver} className={CLASES_BOTON_TEXTO}>
-          Cambiar mis datos
+          Usar otro correo
         </button>
       </div>
     </form>

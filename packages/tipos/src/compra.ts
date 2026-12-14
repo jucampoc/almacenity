@@ -36,45 +36,62 @@ export interface TextoPromociones {
 
 export interface CondicionesRegistroCliente {
   textos: TextoLegal[];
-  promociones: TextoPromociones | null;
 }
 
 export interface SolicitudRegistroCuentaCliente {
   codigoEmpresa: string;
-  nombre: string;
   correo: string;
-  contrasena: string;
 }
 
 export interface SolicitudVerificarRegistroCliente {
   codigoEmpresa: string;
   correo: string;
-  contrasena: string;
   codigo: string;
+  nombre: string;
+  contrasena: string;
   aceptaciones: AceptacionesActivacion;
-  promociones?: string;
 }
 
 export interface PerfilCompra {
   nombre: string;
   telefono: string | null;
   direccion: string;
+  correoContacto: string | null;
+  correoContactoVerificado: boolean;
   activo: boolean;
 }
 
 export interface EstadoPerfilCompra {
   perfil: PerfilCompra | null;
+  promociones: TextoPromociones | null;
 }
 
 export interface SolicitudPerfilCompra {
   nombre: string;
   direccion: string;
   telefono?: string;
+  correoContacto?: string | null;
+  promociones?: string;
 }
 
 export interface SolicitudReclamoPerfil {
   telefono: string;
   confirmo: boolean;
+}
+
+export interface SolicitudReclamoPorCorreo {
+  correo: string;
+  confirmo: boolean;
+}
+
+export interface SolicitudConfirmarReclamo {
+  correo: string;
+  codigo: string;
+}
+
+export interface ResultadoReclamoPerfil {
+  vinculado: boolean;
+  mensaje: string;
 }
 
 export interface CodigoResultadoEmitido {

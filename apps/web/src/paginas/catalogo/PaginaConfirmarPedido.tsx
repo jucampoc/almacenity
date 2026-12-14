@@ -10,6 +10,7 @@ import {
   type CambioCarrito,
   type LineaCarrito,
 } from '../../carrito/lineas';
+import { useCompraCentral } from '../../carrito/useCompraCentral';
 import { useComprasDisponibles } from '../../carrito/useComprasDisponibles';
 import { useCarrito } from '../../carrito/useCarrito';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
@@ -258,10 +259,11 @@ export function PaginaConfirmarPedido() {
   useTituloDocumento('Confirmar pedido');
   const { usuario, cargando } = useSesion();
   const comprasDisponibles = useComprasDisponibles();
-  if (cargando) {
+  const compraCentral = useCompraCentral();
+  if (cargando || compraCentral === 'cargando') {
     return <IndicadorCarga />;
   }
-  if (!comprasDisponibles) {
+  if (!comprasDisponibles || compraCentral !== 'no_configurada') {
     return <Navigate to={RUTA_CARRITO} replace />;
   }
   if (!usuario) {

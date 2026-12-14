@@ -1,3 +1,4 @@
+import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { request as solicitudHttp, type ClientRequest } from 'node:http';

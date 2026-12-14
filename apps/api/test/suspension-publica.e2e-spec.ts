@@ -94,6 +94,7 @@ describe('Rutas públicas de una empresa suspendida (e2e)', function () {
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
+    process.env.CENTRAL_ORIGEN = '';
     prisma = clientePropietario();
     await limpiarEmpresaB(prisma);
     semilla = await sembrarEmpresaB(prisma);

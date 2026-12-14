@@ -24,6 +24,7 @@ import type {
   UsuarioResumen,
 } from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
+import { CompraLocalGuard } from '../comun/guards/compra-local.guard';
 import { Permiso } from '../comun/decoradores/permiso.decorator';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
@@ -55,7 +56,7 @@ export class SeguridadController {
   @LimitePublico()
   @LimitarIntentos()
   @LimitarAltas()
-  @UseGuards(EmpresaPublicaGuard)
+  @UseGuards(EmpresaPublicaGuard, CompraLocalGuard)
   @Post('registro')
   registrarCliente(
     @Body() solicitud: RegistroClienteDto,

@@ -82,7 +82,7 @@ export function CasillaPromociones({ texto, autorizada, alCambiar }: Propiedades
         Quiero recibir promociones de esta tienda por correo
       </label>
       <p className="text-cuerpo-pequeno text-texto-suave">
-        No es necesario para crear la cuenta ni para comprar. Puedes retirarla cuando quieras.
+        No es necesario para comprar. Puedes retirarla cuando quieras.
       </p>
     </fieldset>
   );

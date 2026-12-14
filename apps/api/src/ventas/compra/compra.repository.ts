@@ -16,12 +16,26 @@ export interface PerfilDeCuenta {
   telefono: string | null;
   direccion: string;
   activo: boolean;
+  correoContacto: string | null;
+  correoContactoVerificadoEn: Date | null;
 }
 
-export interface CandidatoReclamo {
-  id: number;
-  usuarioId: number | null;
+export interface DatosPerfilCompra {
+  nombre: string;
+  direccion: string;
+  telefono: string | null;
+  correoContacto?: string | null;
 }
+
+const SELECCION_PERFIL = {
+  id: true,
+  nombre: true,
+  telefono: true,
+  direccion: true,
+  activo: true,
+  correoContacto: true,
+  correoContactoVerificadoEn: true,
+} as const;
 
 export interface PedidoDeResultado {
   id: number;
@@ -75,74 +89,48 @@ export class CompraRepository {
     return this.prisma.enEmpresa(operacion);
   }
 
+  async bloquearCuentaCliente(tx: Transaccion, usuarioId: number): Promise<boolean> {
+    const filas = await tx.$queryRaw<{ id: number }[]>`
+      SELECT id FROM usuarios
+      WHERE id = ${usuarioId} AND clase = 'cliente' AND activo
+      FOR NO KEY UPDATE`;
+    return filas.length === 1;
+  }
+
   async perfilDeCuenta(
     tx: Transaccion,
     usuarioId: number,
     bloquear: boolean,
   ): Promise<PerfilDeCuenta | null> {
-    const filas = bloquear
-      ? await tx.$queryRaw<PerfilDeCuenta[]>`
-          SELECT id, nombre, telefono, direccion, activo FROM clientes
-          WHERE usuario_id = ${usuarioId} FOR UPDATE`
-      : await tx.$queryRaw<PerfilDeCuenta[]>`
-          SELECT id, nombre, telefono, direccion, activo FROM clientes
-          WHERE usuario_id = ${usuarioId}`;
-    return filas[0] ?? null;
+    if (bloquear) {
+      await tx.$executeRaw`SELECT id FROM clientes WHERE usuario_id = ${usuarioId} FOR UPDATE`;
+    }
+    return tx.cliente.findUnique({ where: { usuarioId }, select: SELECCION_PERFIL });
   }
 
-  async crearPerfil(
+  crearPerfil(
     tx: Transaccion,
     empresaId: number,
     usuarioId: number,
-    datos: { nombre: string; direccion: string; telefono: string | null },
+    datos: DatosPerfilCompra,
   ): Promise<PerfilDeCuenta> {
     return tx.cliente.create({
       data: { empresaId, usuarioId, ...datos },
-      select: { id: true, nombre: true, telefono: true, direccion: true, activo: true },
+      select: SELECCION_PERFIL,
     });
   }
 
-  async actualizarPerfil(
-    tx: Transaccion,
-    id: number,
-    datos: { nombre: string; direccion: string; telefono: string | null },
-  ): Promise<PerfilDeCuenta> {
-    const filas = await tx.$queryRaw<PerfilDeCuenta[]>`
-      UPDATE clientes SET nombre = ${datos.nombre}, direccion = ${datos.direccion},
-        telefono = ${datos.telefono}, actualizado_en = now()
-      WHERE id = ${id}
-      RETURNING id, nombre, telefono, direccion, activo`;
-    return filas[0];
-  }
-
-  async candidatosDeReclamo(
-    tx: Transaccion,
-    usuarioId: number,
-    digitos: string,
-  ): Promise<CandidatoReclamo[]> {
-    return tx.$queryRaw<CandidatoReclamo[]>`
-      SELECT id, usuario_id AS "usuarioId" FROM clientes
-      WHERE usuario_id IS DISTINCT FROM ${usuarioId}
-        AND regexp_replace(coalesce(telefono, ''), '[^0-9]', '', 'g') = ${digitos}
-      ORDER BY creado_en, id`;
-  }
-
-  async registrarReclamo(
+  actualizarPerfil(
     tx: Transaccion,
     empresaId: number,
-    caso: {
-      usuarioId: number;
-      clienteId: number | null;
-      telefono: string;
-      motivo: 'contacto_no_verificable' | 'conflicto' | 'sin_coincidencia';
-    },
-  ): Promise<void> {
-    await tx.$executeRaw`
-      INSERT INTO reclamos_perfil_cliente
-        (empresa_id, usuario_id, cliente_id, telefono_declarado, motivo, origen)
-      VALUES (${empresaId}, ${caso.usuarioId}, ${caso.clienteId}, ${caso.telefono},
-        ${caso.motivo}::motivo_reclamo_perfil, 'compra')
-      ON CONFLICT (empresa_id, usuario_id, telefono_declarado) DO NOTHING`;
+    id: number,
+    datos: DatosPerfilCompra,
+  ): Promise<PerfilDeCuenta> {
+    return tx.cliente.update({
+      where: { empresaId_id: { empresaId, id } },
+      data: datos,
+      select: SELECCION_PERFIL,
+    });
   }
 
   async pedidoDelCliente(

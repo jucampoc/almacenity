@@ -66,7 +66,7 @@ function renderizar(sesion: ValorSesion, estado: EstadoInicioSesion | null = nul
 
 async function completar(contrasena = 'clave-segura', confirmacion = contrasena) {
   const usuario = userEvent.setup();
-  await usuario.type(screen.getByLabelText('Nombre'), 'Ana Pérez');
+  await usuario.type(await screen.findByLabelText('Nombre'), 'Ana Pérez');
   await usuario.type(screen.getByLabelText('Teléfono'), '3101234567');
   await usuario.type(screen.getByLabelText('Dirección'), 'Calle 5 # 6-7');
   await usuario.type(screen.getByLabelText('Contraseña'), contrasena);
@@ -81,14 +81,15 @@ describe('PaginaRegistro', function () {
     configuracionSimulada.mockResolvedValue({
       whatsappBodega: null,
       comprasDisponibles: true,
-      compraCentral: false,
+      compraCentral: 'no_configurada',
     });
     localStorage.clear();
     registrarSimulado.mockReset();
   });
 
-  it('pone el título del documento y los atributos de los campos', function () {
+  it('pone el título del documento y los atributos de los campos', async function () {
     renderizar(crearSesion());
+    await screen.findByLabelText('Teléfono');
 
     expect(document.title).toBe('Crear cuenta · Almacenity');
     const telefono = screen.getByLabelText('Teléfono');
@@ -269,11 +270,37 @@ describe('PaginaRegistro', function () {
     expect(localStorage.getItem('almacenity.token')).toBe('token.nuevo');
   });
 
+  it.each([
+    ['disponible', 'Ir al carrito', '/catalogo/carrito'],
+    ['no_disponible', 'Ver el catálogo', '/catalogo'],
+  ] as const)(
+    'con la compra central %s no muestra el formulario heredado (D169)',
+    async function (compraCentral, enlace, destino) {
+      configuracionSimulada.mockResolvedValue({
+        whatsappBodega: null,
+        comprasDisponibles: true,
+        compraCentral,
+      });
+      renderizar(crearSesion());
+
+      expect(await screen.findByRole('link', { name: enlace })).toHaveAttribute('href', destino);
+      expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument();
+    },
+  );
+
+  it('si no se puede consultar la configuración falla cerrado', async function () {
+    configuracionSimulada.mockRejectedValue(new Error('sin red'));
+    renderizar(crearSesion());
+
+    expect(await screen.findByText(/Inténtalo más tarde/)).toBeVisible();
+    expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument();
+  });
+
   it('con la empresa suspendida muestra el aviso y no el formulario', async function () {
     configuracionSimulada.mockResolvedValue({
       whatsappBodega: null,
       comprasDisponibles: false,
-      compraCentral: false,
+      compraCentral: 'no_configurada',
     });
     renderizar(crearSesion());
 

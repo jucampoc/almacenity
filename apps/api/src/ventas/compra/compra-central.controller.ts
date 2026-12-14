@@ -1,9 +1,10 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Ip, Param, Post, Put, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import type {
   CodigoResultadoEmitido,
   EstadoPerfilCompra,
   RespuestaSolicitudEnviada,
+  ResultadoReclamoPerfil,
   TraspasoCompraConsumido,
   VarianteCarrito,
 } from '@almacenity/tipos';
@@ -14,16 +15,22 @@ import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada
 import { contextoCentralDe } from '../../seguridad/cuentas/central-cuentas.service';
 import { VALIDAR_NUMERO_PEDIDO } from '../dto/validar-numero';
 import { CompraService } from './compra.service';
+import { ReclamosService } from './reclamos.service';
 import {
+  ConfirmarReclamoDto,
   ConsumirTraspasoDto,
   PerfilCompraDto,
   ReclamoPerfilDto,
+  ReclamoPorCorreoDto,
   VariantesCompraDto,
 } from './dto/compra.dto';
 
 @Controller('ventas/compra')
 export class CompraCentralController {
-  constructor(private readonly servicio: CompraService) {}
+  constructor(
+    private readonly servicio: CompraService,
+    private readonly reclamos: ReclamosService,
+  ) {}
 
   @Publico()
   @Post('traspasos/consumir')
@@ -70,8 +77,31 @@ export class CompraCentralController {
   reclamar(
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Body() solicitud: ReclamoPerfilDto,
+    @Ip() ip: string,
   ): Promise<RespuestaSolicitudEnviada> {
-    return this.servicio.reclamar(usuario, solicitud);
+    return this.reclamos.porTelefono(usuario, solicitud, ip);
+  }
+
+  @Permiso('mis_pedidos.crear')
+  @Post('reclamos/correo')
+  @HttpCode(202)
+  reclamarPorCorreo(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Body() solicitud: ReclamoPorCorreoDto,
+    @Ip() ip: string,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.reclamos.porCorreo(usuario, solicitud, ip);
+  }
+
+  @Permiso('mis_pedidos.crear')
+  @Post('reclamos/correo/confirmar')
+  @HttpCode(200)
+  confirmarReclamo(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Body() solicitud: ConfirmarReclamoDto,
+    @Ip() ip: string,
+  ): Promise<ResultadoReclamoPerfil> {
+    return this.reclamos.confirmar(usuario, solicitud, ip);
   }
 
   @Permiso('mis_pedidos.ver')

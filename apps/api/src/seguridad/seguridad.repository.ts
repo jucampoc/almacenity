@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { FiltroUsuarios } from '@almacenity/tipos';
 import { ClaseUsuario, Prisma, Usuario } from '../generated/prisma/client';
 import { empresaExigida } from '../comun/contexto/contexto-peticion';
+import type { RechazoTelefono } from '../comun/clientes/telefono-cliente';
 import { MOTIVO_RUTA_PUBLICA, PrismaService } from '../prisma/prisma.service';
 
 export interface DatosNuevoUsuario {
@@ -264,40 +265,29 @@ export class SeguridadRepository {
     return tx.usuario.create({ data: { ...datos, empresaId } });
   }
 
-  async perfilesSinCuentaConTelefono(
+  async bloquearPerfilPorTelefono(
     tx: Transaccion,
     empresaId: number,
     digitosTelefono: string,
-  ): Promise<number[]> {
+    usuarioId: number | null,
+  ): Promise<number | null> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cliente-telefono:${digitosTelefono}`}::text, ${empresaId}::bigint))`;
     const filas = await tx.$queryRaw<{ id: number }[]>`
       SELECT c.id
       FROM clientes c
       WHERE c.empresa_id = ${empresaId}
-        AND c.usuario_id IS NULL
         AND c.activo
+        AND (${usuarioId}::integer IS NULL OR c.usuario_id IS DISTINCT FROM ${usuarioId}::integer)
         AND regexp_replace(coalesce(c.telefono, ''), '[^0-9]', '', 'g') = ${digitosTelefono}
-      ORDER BY c.creado_en, c.id`;
-    return filas.map(function (fila) {
-      return fila.id;
-    });
+      ORDER BY c.id
+      LIMIT 1`;
+    return filas[0]?.id ?? null;
   }
 
-  async registrarColisionDeRegistro(
-    tx: Transaccion,
-    empresaId: number,
-    caso: {
-      usuarioId: number;
-      clienteId: number;
-      telefono: string;
-      motivo: 'contacto_no_verificable' | 'conflicto';
-    },
-  ): Promise<void> {
-    await tx.$executeRaw`
-      INSERT INTO reclamos_perfil_cliente
-        (empresa_id, usuario_id, cliente_id, telefono_declarado, motivo, origen)
-      VALUES (${empresaId}, ${caso.usuarioId}, ${caso.clienteId}, ${caso.telefono},
-        ${caso.motivo}::motivo_reclamo_perfil, 'registro_heredado')
-      ON CONFLICT (empresa_id, usuario_id, telefono_declarado) DO NOTHING`;
+  async registrarRechazoTelefono(empresaId: number, rechazo: RechazoTelefono): Promise<void> {
+    await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
+      return tx.rechazoTelefonoCliente.create({ data: { ...rechazo, empresaId } });
+    });
   }
 
   async crearCliente(tx: Transaccion, empresaId: number, datos: DatosNuevoCliente): Promise<void> {

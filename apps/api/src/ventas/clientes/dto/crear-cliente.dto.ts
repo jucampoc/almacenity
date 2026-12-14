@@ -1,5 +1,7 @@
 import { Transform } from 'class-transformer';
+import { IsOptional } from 'class-validator';
 import type { SolicitudCrearCliente } from '@almacenity/tipos';
+import { ReglasCorreo } from '../../../seguridad/cuentas/dto/cuentas.dto';
 import { ReglasDireccion, ReglasNombre, ReglasTelefono } from '../../../seguridad/dto/reglas-datos';
 
 const SEPARADORES_TELEFONO = /[\s()+.-]/g;
@@ -18,4 +20,8 @@ export class CrearClienteDto implements SolicitudCrearCliente {
 
   @ReglasDireccion()
   direccion: string;
+
+  @ReglasCorreo()
+  @IsOptional()
+  correoContacto?: string | null;
 }

@@ -4,17 +4,21 @@ export const VIGENCIA_TRASPASO_MS = 5 * 60_000;
 export const VIGENCIA_CODIGO_RESULTADO_MS = 10 * 60_000;
 
 export const MENSAJE_COMPRA_CENTRAL_NO_DISPONIBLE =
-  'La compra en línea no está disponible en esta tienda.';
+  'La compra en línea no está disponible en este momento. Tu carrito se conserva: inténtalo más tarde.';
 export const MENSAJE_TRASPASO_NO_VALIDO =
   'El enlace de compra venció o ya se usó. Vuelve a la tienda y continúa tu compra de nuevo.';
 export const MENSAJE_RESULTADO_NO_VALIDO =
   'Este enlace de resultado venció o ya se usó. Consulta tu pedido en «Mis pedidos».';
 export const MENSAJE_PERFIL_INACTIVO =
   'Tu perfil de cliente en esta tienda está inactivo y no puede hacer pedidos nuevos. Puedes consultar tus pedidos anteriores.';
-export const MENSAJE_TELEFONO_EN_OTRO_PERFIL =
-  'Ese teléfono no se puede usar en tu perfil. Déjalo vacío o, si ya tenías un perfil en esta tienda, pide reclamarlo.';
 export const MENSAJE_RECLAMO_REGISTRADO =
-  'Recibimos tu solicitud. La tienda revisará el caso antes de cualquier vinculación; mientras tanto, tu cuenta y ese perfil siguen separados.';
+  'Recibimos tu solicitud. El caso queda pendiente de una revisión de seguridad; mientras tanto, tu cuenta y ese perfil siguen separados.';
+export const MENSAJE_RECLAMO_CODIGO_SOLICITADO =
+  'Si hay un perfil de esta tienda con ese correo de contacto, enviamos allí un código que vence en 10 minutos. Escríbelo para confirmar que el perfil es tuyo.';
+export const MENSAJE_RECLAMO_CODIGO_NO_VALIDO =
+  'El código no es válido o venció. Revísalo o pide uno nuevo.';
+export const MENSAJE_PERFIL_VINCULADO =
+  'El perfil quedó vinculado a tu cuenta. Ya puedes usarlo y ver sus pedidos.';
 export const MENSAJE_PEDIDO_INEXISTENTE = 'El pedido no existe';
 
 const PATRON_SUBDOMINIO = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;

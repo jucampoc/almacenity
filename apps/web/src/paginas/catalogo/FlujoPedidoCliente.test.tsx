@@ -1,3 +1,5 @@
+import type { EstadoCompraCentral } from '@almacenity/tipos';
+import { obtenerConfiguracionPublica } from '../../api/configuracion';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PedidoCliente, VarianteCarrito } from '@almacenity/tipos';
@@ -9,6 +11,11 @@ import { cargarCarrito, crearLineaCarrito, renderizarConProveedor } from '../../
 import { crearPaginaPedidos, crearResumen } from '../../pruebas/pedidos';
 import { crearPerfil, usuarioSesion } from '../../pruebas/sesion';
 import { guardarToken, leerToken } from '../../sesion/almacenamiento';
+
+vi.mock('../../api/configuracion', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/configuracion')>();
+  return { ...original, obtenerConfiguracionPublica: vi.fn() };
+});
 
 vi.mock('../../api/catalogo', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/catalogo')>();
@@ -63,6 +70,18 @@ const PEDIDO: PedidoCliente = {
 function zonaResumen() {
   return screen.getByRole('region', { name: 'Resumen del carrito' });
 }
+
+function configurarCompra(compraCentral: EstadoCompraCentral) {
+  vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({
+    whatsappBodega: null,
+    comprasDisponibles: true,
+    compraCentral,
+  });
+}
+
+beforeEach(function () {
+  configurarCompra('no_configurada');
+});
 
 describe('pedido de cliente desde el carrito', function () {
   beforeEach(function () {

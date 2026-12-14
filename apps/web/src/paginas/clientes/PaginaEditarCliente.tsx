@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import type { ClienteResumen, SolicitudActualizarCliente } from '@almacenity/tipos';
+import type { PerfilCliente, SolicitudActualizarCliente } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import {
   actualizarCliente,
@@ -18,7 +18,7 @@ import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { FormularioPerfilCliente, type DatosPerfilCliente } from './FormularioPerfilCliente';
 
 interface PropiedadesDesactivacion {
-  cliente: ClienteResumen;
+  cliente: PerfilCliente;
 }
 
 function DesactivacionCliente({ cliente }: PropiedadesDesactivacion) {
@@ -82,7 +82,7 @@ function DesactivacionCliente({ cliente }: PropiedadesDesactivacion) {
 }
 
 interface PropiedadesEdicion {
-  cliente: ClienteResumen;
+  cliente: PerfilCliente;
 }
 
 function EdicionCliente({ cliente }: PropiedadesEdicion) {
@@ -91,6 +91,7 @@ function EdicionCliente({ cliente }: PropiedadesEdicion) {
     nombre: cliente.nombre,
     telefono: cliente.telefono ?? '',
     direccion: cliente.direccion,
+    correoContacto: cliente.correoContacto,
   };
   const mutacion = useMutation({
     mutationFn: function (solicitud: SolicitudActualizarCliente) {
@@ -105,8 +106,9 @@ function EdicionCliente({ cliente }: PropiedadesEdicion) {
   return (
     <>
       <FormularioPerfilCliente
-        key={`${cliente.nombre}|${cliente.telefono}|${cliente.direccion}`}
+        key={`${cliente.nombre}|${cliente.telefono}|${cliente.direccion}|${cliente.correoContacto}`}
         inicial={base}
+        correoVerificado={cliente.correoContactoVerificado}
         titulo="Perfil del cliente"
         textoBoton="Guardar cambios"
         pendiente={mutacion.isPending}

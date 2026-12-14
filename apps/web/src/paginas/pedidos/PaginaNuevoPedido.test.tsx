@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import type { ClienteResumen, PedidoConCliente } from '@almacenity/tipos';
+import type { PerfilCliente, PedidoConCliente } from '@almacenity/tipos';
 import { listarCatalogo, obtenerProductoCatalogo } from '../../api/catalogo';
 import { ErrorApi } from '../../api/cliente';
 import { obtenerResumenAlertas } from '../../api/inventario';
@@ -65,19 +65,23 @@ const DISTRIBUIDOR: UsuarioDePrueba = {
   rolPredeterminado: 'distribuidor',
 };
 const CLAVE_BORRADOR = 'almacenity.borrador.pedido.4';
-const ESQUINA: ClienteResumen = {
+const ESQUINA: PerfilCliente = {
   id: 2,
   nombre: 'Tienda La Esquina',
   telefono: '3000000101',
   direccion: 'Calle 10 # 5-20',
   tieneCuenta: false,
+  correoContacto: null,
+  correoContactoVerificado: false,
 };
-const CON_CUENTA: ClienteResumen = {
+const CON_CUENTA: PerfilCliente = {
   id: 1,
   nombre: 'Cliente de prueba',
   telefono: '3000000004',
   direccion: 'Calle 1 # 1-01',
   tieneCuenta: true,
+  correoContacto: null,
+  correoContactoVerificado: false,
 };
 const PEDIDO: PedidoConCliente = {
   id: 12,
@@ -212,15 +216,10 @@ describe('PaginaNuevoPedido', function () {
       );
     });
 
-    it('con teléfono repetido ofrece el cliente existente y "Usar este cliente" lo elige', async function () {
+    it('con un teléfono repetido muestra el rechazo genérico y sugiere buscar, sin datos del otro perfil (D167)', async function () {
       const usuario = userEvent.setup();
       crearClienteSimulado.mockRejectedValue(
-        new ErrorApi(409, ['Ya existe un cliente con ese teléfono'], {
-          statusCode: 409,
-          message: 'Ya existe un cliente con ese teléfono',
-          error: 'Conflict',
-          cliente: ESQUINA,
-        }),
+        new ErrorApi(409, ['No se pudo guardar el perfil con ese teléfono.']),
       );
       renderizarComo(DISTRIBUIDOR, RUTA);
 
@@ -232,13 +231,9 @@ describe('PaginaNuevoPedido', function () {
       await usuario.click(within(formulario).getByRole('button', { name: 'Guardar cliente' }));
 
       const aviso = await screen.findByRole('alert');
-      expect(aviso).toHaveTextContent('Ya existe un cliente con ese teléfono');
-      expect(aviso).toHaveTextContent('Tienda La Esquina');
-      await usuario.click(within(aviso).getByRole('button', { name: 'Usar este cliente' }));
-
-      expect(screen.getByRole('group', { name: 'Cliente elegido' })).toHaveTextContent(
-        'Tienda La Esquina',
-      );
+      expect(aviso).toHaveTextContent('No se pudo guardar el perfil con ese teléfono.');
+      expect(within(formulario).getByText(/búscalo arriba/)).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Cliente elegido' })).not.toBeInTheDocument();
     });
   });
 

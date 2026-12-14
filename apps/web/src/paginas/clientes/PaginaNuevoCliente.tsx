@@ -4,7 +4,12 @@ import { clavesVentas, crearCliente } from '../../api/ventas';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { FormularioPerfilCliente, type DatosPerfilCliente } from './FormularioPerfilCliente';
 
-const VACIO: DatosPerfilCliente = { nombre: '', telefono: '', direccion: '' };
+const VACIO: DatosPerfilCliente = {
+  nombre: '',
+  telefono: '',
+  direccion: '',
+  correoContacto: null,
+};
 
 export function PaginaNuevoCliente() {
   const clienteConsultas = useQueryClient();
@@ -33,7 +38,8 @@ export function PaginaNuevoCliente() {
         pendiente={mutacion.isPending}
         error={mutacion.error}
         alEnviar={function (datos) {
-          mutacion.mutate(datos);
+          const { correoContacto, ...perfil } = datos;
+          mutacion.mutate(correoContacto ? { ...perfil, correoContacto } : perfil);
         }}
       />
       <p className="text-cuerpo-pequeno text-texto-suave">

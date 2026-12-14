@@ -5,9 +5,7 @@ export const MAXIMO_INTENTOS_CODIGO = 5;
 export const MENSAJE_REGISTRO_SOLICITADO =
   'Si ese correo puede registrarse en esta tienda, te enviamos un código de verificación. Revisa tu correo; el código vence en 10 minutos.';
 export const MENSAJE_CODIGO_NO_VALIDO =
-  'El código no es válido o venció. Revisa el correo, la contraseña y el código, o pide un código nuevo.';
-export const MENSAJE_PROMOCIONES_CAMBIARON =
-  'El texto de la autorización de promociones cambió. Vuelve a cargar la página y revísalo.';
+  'El código no es válido o venció. Revisa el código o pide uno nuevo.';
 
 const FORMATO_CODIGO = /^[0-9]{6}$/;
 

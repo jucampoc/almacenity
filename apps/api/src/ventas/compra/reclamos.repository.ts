@@ -1,0 +1,104 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import type { Transaccion } from '../../seguridad/seguridad.repository';
+
+export type MotivoReclamo = 'contacto_no_verificable' | 'conflicto' | 'sin_coincidencia';
+
+export interface CandidatoReclamo {
+  id: number;
+  usuarioId: number | null;
+  activo: boolean;
+}
+
+export interface PerfilReclamado extends CandidatoReclamo {
+  correoContacto: string | null;
+}
+
+export interface CasoReclamo {
+  usuarioId: number;
+  clienteId: number | null;
+  telefono?: string;
+  correo?: string;
+  motivo: MotivoReclamo;
+  requiereSegundaAprobacion: boolean;
+}
+
+@Injectable()
+export class ReclamosRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  enEmpresa<T>(empresaId: number, operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
+    return this.prisma.enEmpresaDeSesion(empresaId, operacion);
+  }
+
+  candidatosPorTelefono(
+    tx: Transaccion,
+    empresaId: number,
+    usuarioId: number,
+    digitos: string,
+  ): Promise<CandidatoReclamo[]> {
+    return tx.$queryRaw<CandidatoReclamo[]>`
+      SELECT id, usuario_id AS "usuarioId", activo FROM clientes
+      WHERE empresa_id = ${empresaId} AND usuario_id IS DISTINCT FROM ${usuarioId}
+        AND regexp_replace(coalesce(telefono, ''), '[^0-9]', '', 'g') = ${digitos}
+      ORDER BY creado_en, id`;
+  }
+
+  candidatosPorCorreo(
+    tx: Transaccion,
+    empresaId: number,
+    usuarioId: number,
+    correo: string,
+  ): Promise<CandidatoReclamo[]> {
+    return tx.$queryRaw<CandidatoReclamo[]>`
+      SELECT id, usuario_id AS "usuarioId", activo FROM clientes
+      WHERE empresa_id = ${empresaId} AND usuario_id IS DISTINCT FROM ${usuarioId}
+        AND correo_contacto = ${correo}
+      ORDER BY creado_en, id`;
+  }
+
+  async tienePerfil(tx: Transaccion, empresaId: number, usuarioId: number): Promise<boolean> {
+    const filas = await tx.$queryRaw<{ id: number }[]>`
+      SELECT id FROM clientes WHERE empresa_id = ${empresaId} AND usuario_id = ${usuarioId}`;
+    return filas.length > 0;
+  }
+
+  async bloquearPerfil(
+    tx: Transaccion,
+    empresaId: number,
+    id: number,
+  ): Promise<PerfilReclamado | null> {
+    const filas = await tx.$queryRaw<PerfilReclamado[]>`
+      SELECT id, usuario_id AS "usuarioId", activo, correo_contacto AS "correoContacto"
+      FROM clientes
+      WHERE empresa_id = ${empresaId} AND id = ${id}
+      FOR UPDATE`;
+    return filas[0] ?? null;
+  }
+
+  async vincular(
+    tx: Transaccion,
+    empresaId: number,
+    clienteId: number,
+    usuarioId: number,
+  ): Promise<void> {
+    const filas = await tx.$executeRaw`
+      UPDATE clientes
+      SET usuario_id = ${usuarioId}, correo_contacto_verificado_en = now(), actualizado_en = now()
+      WHERE empresa_id = ${empresaId} AND id = ${clienteId} AND usuario_id IS NULL AND activo`;
+    if (filas !== 1) {
+      throw new Error('No se pudo vincular el perfil reclamado.');
+    }
+  }
+
+  async registrarCaso(tx: Transaccion, empresaId: number, caso: CasoReclamo): Promise<void> {
+    await tx.$executeRaw`
+      INSERT INTO reclamos_perfil_cliente
+        (empresa_id, usuario_id, cliente_id, telefono_declarado, correo_declarado, motivo,
+         requiere_segunda_aprobacion, origen)
+      VALUES (${empresaId}, ${caso.usuarioId}, ${caso.clienteId}, ${caso.telefono ?? null},
+        ${caso.correo ?? null}, ${caso.motivo}::motivo_reclamo_perfil,
+        ${caso.requiereSegundaAprobacion}, 'compra')
+      ON CONFLICT DO NOTHING`;
+  }
+}

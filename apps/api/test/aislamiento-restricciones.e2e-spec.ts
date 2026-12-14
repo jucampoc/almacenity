@@ -191,6 +191,48 @@ const CASOS_LLAVE: CasoLlave[] = [
     },
   },
   {
+    llave: 'codigos_verificacion_cuenta_cliente_id_fkey',
+    tabla: 'codigos_verificacion_cuenta',
+    fila: function (_cliente, destino, propia, caso) {
+      const ahora = new Date();
+      return {
+        empresa_id: propia.empresaId,
+        usuario_id: propia.pedido.creado_por,
+        cliente_id: destino.cliente.id,
+        correo: 'contacto@restricciones.prueba',
+        proposito: 'reclamo_perfil',
+        codigo_hash: String(caso).padStart(64, 'd'),
+        creado_en: ahora,
+        vence_en: new Date(ahora.getTime() + 60_000),
+      };
+    },
+  },
+  {
+    llave: 'autorizaciones_promociones_cliente_id_fkey',
+    tabla: 'autorizaciones_promociones',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        usuario_id: propia.pedido.creado_por,
+        cliente_id: destino.cliente.id,
+        canal: 'correo',
+        version: 'version-de-prueba',
+      };
+    },
+  },
+  {
+    llave: 'rechazos_telefono_cliente_cliente_id_fkey',
+    tabla: 'rechazos_telefono_cliente',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        cliente_id: destino.cliente.id,
+        telefono: '3990077999',
+        operacion: 'alta',
+      };
+    },
+  },
+  {
     llave: 'codigos_resultado_compra_pedido_id_fkey',
     tabla: 'codigos_resultado_compra',
     fila: function (_cliente, destino, propia, caso) {
@@ -642,7 +684,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
   });
 
   describe('llaves foráneas hacia registros padre de la misma empresa', function () {
-    it('cubre las 27 llaves entre tablas de negocio', async function () {
+    it('cubre las 30 llaves entre tablas de negocio', async function () {
       const llaves = await prisma.$queryRawUnsafe<{ nombre: string }[]>(
         `SELECT c."conname" AS "nombre" FROM pg_constraint c
          WHERE c."contype" = 'f' AND c."connamespace" = 'public'::regnamespace

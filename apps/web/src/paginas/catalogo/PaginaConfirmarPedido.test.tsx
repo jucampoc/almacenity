@@ -1,3 +1,5 @@
+import type { EstadoCompraCentral } from '@almacenity/tipos';
+import { obtenerConfiguracionPublica } from '../../api/configuracion';
 import { screen, waitFor, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
@@ -11,6 +13,11 @@ import { CLAVE_IDEMPOTENCIA } from '../../pedidos/claveIdempotencia';
 import { cargarCarrito, crearLineaCarrito, renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+
+vi.mock('../../api/configuracion', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/configuracion')>();
+  return { ...original, obtenerConfiguracionPublica: vi.fn() };
+});
 
 vi.mock('../../api/catalogo', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/catalogo')>();
@@ -102,6 +109,7 @@ function normalizar(texto: string | null): string {
 }
 
 async function esperarResumen() {
+  await screen.findByRole('region', { name: 'Resumen del pedido' });
   await waitFor(function () {
     expect(screen.queryByText('Actualizando tu pedido…')).not.toBeInTheDocument();
   });
@@ -114,6 +122,18 @@ function clavesEnviadas(): string[] {
   });
 }
 
+function configurarCompra(compraCentral: EstadoCompraCentral) {
+  vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({
+    whatsappBodega: null,
+    comprasDisponibles: true,
+    compraCentral,
+  });
+}
+
+beforeEach(function () {
+  configurarCompra('no_configurada');
+});
+
 describe('PaginaConfirmarPedido', function () {
   beforeEach(function () {
     localStorage.clear();
@@ -122,6 +142,20 @@ describe('PaginaConfirmarPedido', function () {
     crearSimulado.mockReset();
     listarSimulado.mockResolvedValue([aVariante(ESCOBA), aVariante(TOALLA_AZUL)]);
   });
+
+  it.each(['disponible', 'no_disponible'] as const)(
+    'con la compra central %s no existe la confirmación local: vuelve al carrito (D169)',
+    async function (estado) {
+      configurarCompra(estado);
+      cargarCarrito([ESCOBA]);
+      const enrutador = renderizarComo(CLIENTE, RUTA);
+
+      await waitFor(function () {
+        expect(enrutador.state.location.pathname).toBe('/catalogo/carrito');
+      });
+      expect(crearSimulado).not.toHaveBeenCalled();
+    },
+  );
 
   it('sin sesión lleva al inicio de sesión con origen la confirmación', async function () {
     cargarCarrito([ESCOBA]);

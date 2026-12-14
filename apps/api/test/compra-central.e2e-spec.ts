@@ -10,6 +10,7 @@ import type {
   EstadoPromociones,
   PaginaMisPedidos,
   PedidoCliente,
+  RespuestaInicioSesion,
   ResultadoCompraTienda,
   TraspasoCompraConsumido,
   TraspasoCompraEmitido,
@@ -18,6 +19,8 @@ import type {
 import { AppModule } from './../src/app.module';
 import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
 import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
+import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from './../src/comun/clientes/telefono-cliente';
+import { MENSAJE_COMPRA_SOLO_CENTRAL } from './../src/comun/guards/compra-local.guard';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { calcularHashToken } from './../src/plataforma/verificacion-correo/token-verificacion';
@@ -26,9 +29,16 @@ import {
   MENSAJE_CODIGO_NO_VALIDO,
   MENSAJE_REGISTRO_SOLICITADO,
 } from './../src/seguridad/registro-clientes/reglas-registro-clientes';
+import {
+  MENSAJE_PROMOCIONES_SIN_PERFIL,
+  PromocionesService,
+} from './../src/seguridad/promociones/promociones.service';
 import { MENSAJE_SIN_CLIENTE } from './../src/ventas/ventas.service';
 import {
   MENSAJE_PERFIL_INACTIVO,
+  MENSAJE_PERFIL_VINCULADO,
+  MENSAJE_RECLAMO_CODIGO_NO_VALIDO,
+  MENSAJE_RECLAMO_CODIGO_SOLICITADO,
   MENSAJE_RECLAMO_REGISTRADO,
   MENSAJE_RESULTADO_NO_VALIDO,
   MENSAJE_TRASPASO_NO_VALIDO,
@@ -110,9 +120,9 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
     return (PATRON_CODIGO.exec(ultimo.texto) as RegExpExecArray)[1];
   }
 
-  async function registrar(codigoEmpresa: string, correo: string, contrasena = CONTRASENA) {
+  async function registrar(codigoEmpresa: string, correo: string) {
     const respuesta = await peticionCentral(app, 'post', '/api/seguridad/registro-cliente')
-      .send({ codigoEmpresa, nombre: 'Cliente de compra e2e', correo, contrasena })
+      .send({ codigoEmpresa, correo })
       .expect(202);
     await tareas.esperar();
     return respuesta;
@@ -127,6 +137,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
     return peticionCentral(app, 'post', '/api/seguridad/registro-cliente/verificar').send({
       codigoEmpresa,
       correo,
+      nombre: 'Cliente de compra e2e',
       contrasena: CONTRASENA,
       codigo,
       aceptaciones: {
@@ -290,7 +301,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         .get('/api/configuracion/publica')
         .set('Host', HOST_PRINCIPAL)
         .expect(200);
-      expect(respuesta.body).toMatchObject({ compraCentral: true });
+      expect(respuesta.body).toMatchObject({ compraCentral: 'disponible' });
     });
 
     it('emite un traspaso de 5 minutos al dominio central; solo se guarda el hash del token', async function () {
@@ -386,7 +397,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
   });
 
   describe('registro de cuentas de clientes (D102, D138, D161)', function () {
-    it('las condiciones del registro son las vigentes, con promociones aparte, y solo en el dominio central', async function () {
+    it('las condiciones del registro son las vigentes, sin promociones, y solo en el dominio central', async function () {
       const respuesta = await peticionCentral(
         app,
         'post',
@@ -400,11 +411,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
           return texto.finalidad;
         }),
       ).toEqual(['terminos', 'aviso_tratamiento']);
-      expect(condiciones.promociones).toEqual({
-        canal: 'correo',
-        version: VERSION_PROMOCIONES,
-        url: 'https://app.almacenity.prueba/textos/promociones',
-      });
+      expect(condiciones).not.toHaveProperty('promociones');
       await request(app.getHttpServer())
         .post('/api/seguridad/registro-cliente/condiciones')
         .set('Host', HOST_PRINCIPAL)
@@ -423,8 +430,9 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         clase: string;
         empresaId: number;
         telefono: string | null;
+        sinContrasena: boolean;
       }>(
-        `SELECT activo, activada_en AS "activadaEn", correo_verificado_en AS verificado, clase::text AS clase,
+        `SELECT contrasena_hash IS NULL AS "sinContrasena", activo, activada_en AS "activadaEn", correo_verificado_en AS verificado, clase::text AS clase,
                 empresa_id AS "empresaId", telefono
          FROM usuarios WHERE correo = $1`,
         [correo],
@@ -436,6 +444,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         clase: 'cliente',
         empresaId: 1,
         telefono: null,
+        sinContrasena: true,
       });
       await entrarCentral(app, codigoA, correo, CONTRASENA).expect(401);
 
@@ -587,59 +596,136 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       await verificar(codigoA, correo, '123456').expect(400);
     });
 
-    it('la autorización de promociones es opcional, separada, con la versión aceptada y retirable (D79, D141)', async function () {
-      const sinPromociones = await cuentaNueva();
-      const consulta = await peticionCentral(
-        app,
-        'get',
-        '/api/seguridad/promociones',
-        sinPromociones.sesion,
-      ).expect(200);
-      expect(consulta.body as EstadoPromociones).toMatchObject({
+    it('repetir un registro pendiente no crea otro, no admite contraseña ni datos y no altera la cuenta (D168)', async function () {
+      const correo = correoNuevo();
+      await registrar(codigoA, correo);
+      const antes = await prisma.usuario.findFirstOrThrow({ where: { correo } });
+      for (const extra of [{ contrasena: 'clave-del-atacante' }, { nombre: 'Intruso' }]) {
+        await peticionCentral(app, 'post', '/api/seguridad/registro-cliente')
+          .send({ codigoEmpresa: codigoA, correo, ...extra })
+          .expect(400);
+      }
+
+      const repetido = await registrar(codigoA, correo.toUpperCase());
+
+      expect(repetido.body).toEqual({ mensaje: MENSAJE_REGISTRO_SOLICITADO });
+      const cuentas = await prisma.usuario.findMany({ where: { correo } });
+      expect(cuentas).toEqual([antes]);
+      expect(antes).toMatchObject({ contrasenaHash: null, activo: false });
+      await verificar(codigoA, correo, codigoRecibido(correo), {
+        contrasena: 'clave-de-la-titular',
+        nombre: 'Titular',
+      }).expect(200);
+      await entrarCentral(app, codigoA, correo, 'clave-de-la-titular').expect(200);
+      expect(await prisma.usuario.findFirstOrThrow({ where: { correo } })).toMatchObject({
+        nombre: 'Titular',
+        activo: true,
+      });
+    });
+
+    it('la base rechaza una contraseña en un registro sin verificar y un segundo pendiente del mismo correo (D168)', async function () {
+      const correo = correoNuevo();
+      await registrar(codigoA, correo);
+      await expect(
+        poolPropietario().query("UPDATE usuarios SET contrasena_hash = 'x' WHERE correo = $1", [
+          correo,
+        ]),
+      ).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        poolPropietario().query(
+          `INSERT INTO usuarios (empresa_id, nombre, correo, clase, rol_id, activo, actualizado_en)
+           SELECT empresa_id, 'Otro', upper(correo), clase, rol_id, false, now()
+           FROM usuarios WHERE correo = $1`,
+          [correo],
+        ),
+      ).rejects.toMatchObject({ code: expect.stringMatching(/^23(505|514)$/) as string });
+    });
+
+    it('el reenvío del código está limitado por correo (D80, D168)', async function () {
+      const correo = correoNuevo();
+      const estados: number[] = [];
+      for (let intento = 0; intento < 8; intento += 1) {
+        const respuesta = await peticionCentral(
+          app,
+          'post',
+          '/api/seguridad/registro-cliente',
+        ).send({ codigoEmpresa: codigoA, correo });
+        estados.push(respuesta.status);
+      }
+      await tareas.esperar();
+      expect(estados[0]).toBe(202);
+      expect(estados[estados.length - 1]).toBe(429);
+    });
+  });
+
+  describe('promociones del perfil (D79, D141, D166)', function () {
+    function promociones(sesion: SesionCentral, accion?: string) {
+      const ruta = `/api/seguridad/promociones${accion ? `/${accion}` : ''}`;
+      return peticionCentral(app, accion ? 'post' : 'get', ruta, sesion);
+    }
+
+    it('ni registrarse ni comprar las autoriza, y sin perfil no se pueden autorizar', async function () {
+      const { sesion, id } = await cuentaNueva();
+      const sinPerfil = await promociones(sesion, 'autorizar')
+        .send({ version: VERSION_PROMOCIONES })
+        .expect(409);
+      expect(mensaje(sinPerfil.body)).toBe(MENSAJE_PROMOCIONES_SIN_PERFIL);
+
+      await guardarPerfil(sesion, { nombre: 'Ana', direccion: 'Calle 1' }).expect(200);
+      expect((await pedir(sesion)).status).toBe(201);
+
+      expect((await promociones(sesion).expect(200)).body as EstadoPromociones).toMatchObject({
         autorizada: false,
         texto: { canal: 'correo', version: VERSION_PROMOCIONES },
       });
+      expect(await prisma.autorizacionPromociones.count({ where: { usuarioId: id } })).toBe(0);
+    });
 
-      const correo = correoNuevo();
-      await registrar(codigoA, correo);
-      await verificar(codigoA, correo, codigoRecibido(correo), { promociones: 'otra' }).expect(409);
-      const conPromociones = await verificar(codigoA, correo, codigoRecibido(correo), {
-        promociones: VERSION_PROMOCIONES,
-      }).expect(200);
-      const sesion: SesionCentral = {
-        cookie: cookieDeSesionCentral(conPromociones) as string,
-        codigoEmpresa: codigoA,
-      };
-      const autorizada = await peticionCentral(app, 'get', '/api/seguridad/promociones', sesion);
-      expect(autorizada.body as EstadoPromociones).toMatchObject({
-        autorizada: true,
+    it('se autorizan por empresa y perfil con su versión; retirarlas impide envíos sin afectar la compra ni los avisos necesarios', async function () {
+      const { sesion, id, correo } = await cuentaNueva();
+      const datos = { nombre: 'Ana', direccion: 'Calle 1' };
+      await guardarPerfil(sesion, { ...datos, promociones: 'otra' }).expect(409);
+      expect(await prisma.cliente.count({ where: { usuarioId: id } })).toBe(0);
+      await guardarPerfil(sesion, { ...datos, promociones: VERSION_PROMOCIONES }).expect(200);
+      const perfil = await prisma.cliente.findUniqueOrThrow({ where: { usuarioId: id } });
+      const filas = await prisma.autorizacionPromociones.findMany({ where: { usuarioId: id } });
+      expect(filas).toHaveLength(1);
+      expect(filas[0]).toMatchObject({
+        empresaId: 1,
+        clienteId: perfil.id,
         version: VERSION_PROMOCIONES,
+        retiradaEn: null,
       });
+      expect(
+        await prisma.aceptacionCuenta.count({
+          where: { usuarioId: id, version: VERSION_PROMOCIONES },
+        }),
+      ).toBe(0);
+      const servicio = app.get(PromocionesService);
+      expect(await servicio.destinatario(1, perfil.id)).toBe(correo);
+      expect(await servicio.destinatario(semillaB.empresaId, perfil.id)).toBeNull();
 
-      await peticionCentral(app, 'post', '/api/seguridad/promociones/retirar', sesion).expect(200);
-      const { rows } = await poolPropietario().query<{ retirada: Date | null; version: string }>(
-        `SELECT p.retirada_en AS retirada, p.version FROM autorizaciones_promociones p
-         JOIN usuarios u ON u.id = p.usuario_id WHERE u.correo = $1`,
-        [correo],
-      );
-      expect(rows).toHaveLength(1);
-      expect(rows[0].version).toBe(VERSION_PROMOCIONES);
-      expect(rows[0].retirada).not.toBeNull();
+      await promociones(sesion, 'retirar').expect(200);
+
+      expect(await servicio.destinatario(1, perfil.id)).toBeNull();
+      expect((await promociones(sesion).expect(200)).body as EstadoPromociones).toMatchObject({
+        autorizada: false,
+      });
+      expect((await pedir(sesion)).status).toBe(201);
+      const antes = mensajesPara(buzon, correo).length;
+      await registrar(codigoA, correo);
+      expect(await esperarMensaje(buzon, correo, antes + 1)).toBeDefined();
       await expect(
         poolPropietario().query(
-          'UPDATE autorizaciones_promociones SET retirada_en = NULL WHERE version = $1',
-          [VERSION_PROMOCIONES],
+          'UPDATE autorizaciones_promociones SET retirada_en = NULL WHERE usuario_id = $1',
+          [id],
         ),
       ).rejects.toMatchObject({ code: '23514' });
-
-      await peticionCentral(
-        app,
-        'post',
-        '/api/seguridad/promociones/autorizar',
-        sinPromociones.sesion,
-      )
-        .send({ version: VERSION_PROMOCIONES })
-        .expect(200);
+      await promociones(sesion, 'autorizar').send({ version: VERSION_PROMOCIONES }).expect(200);
+      expect(await prisma.autorizacionPromociones.count({ where: { usuarioId: id } })).toBe(2);
+      expect(await servicio.destinatario(1, perfil.id)).toBe(correo);
+      await prisma.cliente.update({ where: { id: perfil.id }, data: { activo: false } });
+      expect(await servicio.destinatario(1, perfil.id)).toBeNull();
     });
   });
 
@@ -649,7 +735,14 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       const vacio = await peticionCentral(app, 'get', '/api/ventas/compra/perfil', sesion).expect(
         200,
       );
-      expect(vacio.body as EstadoPerfilCompra).toEqual({ perfil: null });
+      expect(vacio.body as EstadoPerfilCompra).toEqual({
+        perfil: null,
+        promociones: {
+          canal: 'correo',
+          version: VERSION_PROMOCIONES,
+          url: 'https://app.almacenity.prueba/textos/promociones',
+        },
+      });
       const sinPerfil = await pedir(sesion);
       expect(sinPerfil.status).toBe(403);
       expect(mensaje(sinPerfil.body)).toBe(MENSAJE_SIN_CLIENTE);
@@ -660,8 +753,13 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         nombre: 'Ana Compra',
         direccion: 'Calle 8 # 1-2',
       }).expect(200);
-      expect(guardado.body as EstadoPerfilCompra).toEqual({
-        perfil: { nombre: 'Ana Compra', telefono: null, direccion: 'Calle 8 # 1-2', activo: true },
+      expect((guardado.body as EstadoPerfilCompra).perfil).toEqual({
+        nombre: 'Ana Compra',
+        telefono: null,
+        direccion: 'Calle 8 # 1-2',
+        correoContacto: null,
+        correoContactoVerificado: false,
+        activo: true,
       });
 
       const creado = await pedir(sesion);
@@ -682,7 +780,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       expect((repetido.body as PedidoCliente).numero).toBe((primero.body as PedidoCliente).numero);
     });
 
-    it('un teléfono que ya está en otro perfil responde 409 sin vincularlo', async function () {
+    it('un teléfono que ya está en otro perfil responde un 409 genérico sin vincularlo y guarda el detalle interno (D167)', async function () {
       const telefono = `${PREFIJO_TELEFONO}001`;
       const existente = await prisma.cliente.create({
         data: { empresaId: 1, nombre: 'Perfil del panel', telefono, direccion: 'Calle 1' },
@@ -694,7 +792,33 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         direccion: 'Calle 2',
         telefono,
       }).expect(409);
-      expect(JSON.stringify(respuesta.body)).not.toContain('Perfil del panel');
+      expect(respuesta.body).toEqual({
+        statusCode: 409,
+        message: MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE,
+        error: 'Conflict',
+      });
+      const delPersonal = await guardarPerfil(sesion, {
+        nombre: 'Ana',
+        direccion: 'Calle 2',
+        telefono: '3000000001',
+      }).expect(409);
+      expect(delPersonal.body).toEqual(respuesta.body);
+      expect(
+        await prisma.rechazoTelefonoCliente.findMany({
+          where: { realizadoPorId: id },
+          select: { clienteId: true, operacion: true, telefono: true },
+          orderBy: { id: 'asc' },
+        }),
+      ).toEqual([
+        { clienteId: existente.id, operacion: 'compra', telefono },
+        { clienteId: null, operacion: 'compra', telefono: '3000000001' },
+      ]);
+      await expect(
+        poolPropietario().query(
+          "UPDATE rechazos_telefono_cliente SET telefono = '1' WHERE realizado_por = $1",
+          [id],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
       expect(await prisma.cliente.findUniqueOrThrow({ where: { id: existente.id } })).toMatchObject(
         {
           usuarioId: null,
@@ -859,8 +983,10 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         clienteId: number | null;
         motivo: string;
         origen: string;
+        segunda: boolean;
       }>(
-        `SELECT cliente_id AS "clienteId", motivo::text AS motivo, origen::text AS origen
+        `SELECT cliente_id AS "clienteId", motivo::text AS motivo, origen::text AS origen,
+                requiere_segunda_aprobacion AS segunda
          FROM reclamos_perfil_cliente WHERE usuario_id = $1 ORDER BY id`,
         [usuarioId],
       );
@@ -878,7 +1004,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       const perfil = await prisma.cliente.create({
         data: { empresaId: 1, nombre: 'Perfil a reclamar', telefono, direccion: 'Calle 4' },
       });
-      const { sesion, id } = await clienteConPerfil();
+      const { sesion, id } = await cuentaNueva();
 
       const respuesta = await reclamar(sesion, { telefono, confirmo: true }).expect(202);
       expect(respuesta.body).toEqual({ mensaje: MENSAJE_RECLAMO_REGISTRADO });
@@ -887,7 +1013,12 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         nombre: 'Perfil a reclamar',
       });
       expect(await casos(id)).toEqual([
-        { clienteId: perfil.id, motivo: 'contacto_no_verificable', origen: 'compra' },
+        {
+          clienteId: perfil.id,
+          motivo: 'contacto_no_verificable',
+          origen: 'compra',
+          segunda: false,
+        },
       ]);
       await reclamar(sesion, { telefono, confirmo: true }).expect(202);
       expect(await casos(id)).toHaveLength(1);
@@ -916,8 +1047,13 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
 
       expect(conflicto.body).toEqual(sinCoincidencia.body);
       expect(await casos(id)).toEqual([
-        { clienteId: expect.any(Number) as number, motivo: 'conflicto', origen: 'compra' },
-        { clienteId: null, motivo: 'sin_coincidencia', origen: 'compra' },
+        {
+          clienteId: expect.any(Number) as number,
+          motivo: 'conflicto',
+          origen: 'compra',
+          segunda: true,
+        },
+        { clienteId: null, motivo: 'sin_coincidencia', origen: 'compra', segunda: false },
       ]);
       expect(await prisma.cliente.count({ where: { usuarioId: id } })).toBe(1);
     });
@@ -936,8 +1072,411 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
 
       await reclamar(sesion, { telefono, confirmo: true }).expect(202);
       expect(await casos(id)).toEqual([
-        { clienteId: null, motivo: 'sin_coincidencia', origen: 'compra' },
+        { clienteId: null, motivo: 'sin_coincidencia', origen: 'compra', segunda: false },
       ]);
     });
+  });
+
+  describe('reclamo con el correo de contacto del perfil (D151, D164, D165)', function () {
+    function correoContacto(): string {
+      return correoNuevo('contacto');
+    }
+
+    function perfilDelPanel(correo: string | null, cambios: object = {}) {
+      return prisma.cliente.create({
+        data: {
+          empresaId: 1,
+          nombre: 'Perfil a reclamar',
+          telefono: null,
+          direccion: 'Calle 4',
+          correoContacto: correo,
+          ...cambios,
+        },
+      });
+    }
+
+    async function pedirCodigo(sesion: SesionCentral, correo: string) {
+      const respuesta = await peticionCentral(
+        app,
+        'post',
+        '/api/ventas/compra/reclamos/correo',
+        sesion,
+      )
+        .send({ correo, confirmo: true })
+        .expect(202);
+      await tareas.esperar();
+      expect(respuesta.body).toEqual({ mensaje: MENSAJE_RECLAMO_CODIGO_SOLICITADO });
+    }
+
+    function confirmar(sesion: SesionCentral, correo: string, codigo: string) {
+      return peticionCentral(
+        app,
+        'post',
+        '/api/ventas/compra/reclamos/correo/confirmar',
+        sesion,
+      ).send({ correo, codigo });
+    }
+
+    function titular(id: number) {
+      return prisma.cliente.findUniqueOrThrow({ where: { id } });
+    }
+
+    function casosDe(usuarioId: number) {
+      return prisma.reclamoPerfilCliente.findMany({
+        where: { usuarioId },
+        select: {
+          clienteId: true,
+          motivo: true,
+          requiereSegundaAprobacion: true,
+          correoDeclarado: true,
+        },
+        orderBy: { id: 'asc' },
+      });
+    }
+
+    it('con el código del contacto vincula el perfil y la cuenta ve sus pedidos, sin cambiar sus credenciales', async function () {
+      const correo = correoContacto();
+      const perfil = await perfilDelPanel(correo);
+      const { sesion, id } = await cuentaNueva();
+      const creador = await prisma.usuario.findFirstOrThrow({
+        where: { empresaId: 1, rolAsignado: { rolOrigen: 'encargada' } },
+      });
+      const { rows } = await poolPropietario().query<{ numero: number }>(
+        `INSERT INTO pedidos (empresa_id, numero, cliente_id, creado_por, total, actualizado_en)
+         SELECT 1, coalesce(max(numero), 0) + 1, $1, $2, 1000, now() FROM pedidos
+         WHERE empresa_id = 1 RETURNING numero`,
+        [perfil.id, creador.id],
+      );
+      pedidosCreados.push({ sesion, numero: rows[0].numero });
+      const cuentaAntes = await prisma.usuario.findUniqueOrThrow({ where: { id } });
+      await peticionCentral(app, 'get', `/api/ventas/mis-pedidos/${rows[0].numero}`, sesion).expect(
+        403,
+      );
+
+      await peticionCentral(app, 'post', '/api/ventas/compra/reclamos/correo', sesion)
+        .send({ correo })
+        .expect(400);
+      await pedirCodigo(sesion, correo);
+      expect((await titular(perfil.id)).usuarioId).toBeNull();
+      const respuesta = await confirmar(sesion, correo, codigoRecibido(correo)).expect(200);
+
+      expect(respuesta.body).toEqual({ vinculado: true, mensaje: MENSAJE_PERFIL_VINCULADO });
+      const vinculado = await titular(perfil.id);
+      expect(vinculado).toMatchObject({ usuarioId: id, nombre: 'Perfil a reclamar' });
+      expect(vinculado.correoContactoVerificadoEn).not.toBeNull();
+      expect(await prisma.usuario.findUniqueOrThrow({ where: { id } })).toEqual(cuentaAntes);
+      const pedidos = await peticionCentral(app, 'get', '/api/ventas/mis-pedidos', sesion).expect(
+        200,
+      );
+      expect(
+        (pedidos.body as PaginaMisPedidos).pedidos.map(function (pedido) {
+          return pedido.numero;
+        }),
+      ).toEqual([rows[0].numero]);
+      await confirmar(sesion, correo, codigoRecibido(correo)).expect(400);
+    });
+
+    it('un código incorrecto, vencido, de otra cuenta o de otra empresa responde el mismo 400 y no vincula', async function () {
+      const correo = correoContacto();
+      const perfil = await perfilDelPanel(correo);
+      const titularCuenta = await cuentaNueva();
+      const otraCuenta = await cuentaNueva();
+      const deB = await cuentaNueva(codigoB);
+      await pedirCodigo(titularCuenta.sesion, correo);
+      const codigo = codigoRecibido(correo);
+      const malo = codigo === '000000' ? '000001' : '000000';
+
+      const fallos = [
+        await confirmar(titularCuenta.sesion, correo, malo),
+        await confirmar(otraCuenta.sesion, correo, codigo),
+        await confirmar(deB.sesion, correo, codigo),
+        await confirmar(titularCuenta.sesion, correoContacto(), codigo),
+      ];
+      const vencida = await cuentaNueva();
+      await pedirCodigo(vencida.sesion, correo);
+      await poolPropietario().query(
+        `UPDATE codigos_verificacion_cuenta SET creado_en = now() - interval '20 minutes',
+           vence_en = now() - interval '11 minutes' WHERE usuario_id = $1
+           AND proposito::text = 'reclamo_perfil'`,
+        [vencida.id],
+      );
+      fallos.push(await confirmar(vencida.sesion, correo, codigoRecibido(correo)));
+
+      for (const fallo of fallos) {
+        expect(fallo.status).toBe(400);
+        expect(mensaje(fallo.body)).toBe(MENSAJE_RECLAMO_CODIGO_NO_VALIDO);
+      }
+      expect((await titular(perfil.id)).usuarioId).toBeNull();
+      await confirmar({ ...titularCuenta.sesion, codigoEmpresa: codigoB }, correo, codigo).expect(
+        401,
+      );
+    });
+
+    it('un perfil de otra empresa con el mismo correo no es candidato', async function () {
+      const correo = correoContacto();
+      await prisma.cliente.create({
+        data: {
+          empresaId: semillaB.empresaId,
+          nombre: 'Perfil de B',
+          direccion: 'Calle B',
+          correoContacto: correo,
+        },
+      });
+      const { sesion, id } = await cuentaNueva();
+
+      await pedirCodigo(sesion, correo);
+
+      expect(mensajesPara(buzon, correo)).toHaveLength(0);
+      expect(await casosDe(id)).toEqual([
+        {
+          clienteId: null,
+          motivo: 'sin_coincidencia',
+          requiereSegundaAprobacion: false,
+          correoDeclarado: correo,
+        },
+      ]);
+    });
+
+    it('con varios perfiles del mismo correo o uno inactivo no envía código y deja el caso en conflicto', async function () {
+      const repetido = correoContacto();
+      const inactivo = correoContacto();
+      await perfilDelPanel(repetido);
+      await perfilDelPanel(repetido);
+      await perfilDelPanel(inactivo, { activo: false });
+      const { sesion, id } = await cuentaNueva();
+
+      await pedirCodigo(sesion, repetido);
+      await pedirCodigo(sesion, inactivo);
+
+      expect(mensajesPara(buzon, repetido)).toHaveLength(0);
+      expect(mensajesPara(buzon, inactivo)).toHaveLength(0);
+      expect(
+        (await casosDe(id)).map(function (caso) {
+          return [caso.motivo, caso.requiereSegundaAprobacion];
+        }),
+      ).toEqual([
+        ['conflicto', false],
+        ['conflicto', false],
+      ]);
+      expect(await prisma.cliente.count({ where: { usuarioId: id } })).toBe(0);
+    });
+
+    it('si la cuenta ya tiene perfil o el perfil ya es de otra cuenta, exige la segunda aprobación y no combina historiales (D96)', async function () {
+      const correo = correoContacto();
+      const perfil = await perfilDelPanel(correo);
+      const conPerfil = await clienteConPerfil();
+      await pedirCodigo(conPerfil.sesion, correo);
+      const enRevision = await confirmar(conPerfil.sesion, correo, codigoRecibido(correo)).expect(
+        200,
+      );
+      expect(enRevision.body).toEqual({ vinculado: false, mensaje: MENSAJE_RECLAMO_REGISTRADO });
+      expect((await titular(perfil.id)).usuarioId).toBeNull();
+      expect(await casosDe(conPerfil.id)).toEqual([
+        {
+          clienteId: perfil.id,
+          motivo: 'conflicto',
+          requiereSegundaAprobacion: true,
+          correoDeclarado: correo,
+        },
+      ]);
+
+      const primera = await cuentaNueva();
+      await pedirCodigo(primera.sesion, correo);
+      await confirmar(primera.sesion, correo, codigoRecibido(correo)).expect(200);
+      const segunda = await cuentaNueva();
+      await pedirCodigo(segunda.sesion, correo);
+      const ajeno = await confirmar(segunda.sesion, correo, codigoRecibido(correo)).expect(200);
+      expect(ajeno.body).toEqual(enRevision.body);
+      expect((await titular(perfil.id)).usuarioId).toBe(primera.id);
+      expect((await casosDe(segunda.id))[0]).toMatchObject({ requiereSegundaAprobacion: true });
+      await expect(
+        poolPropietario().query('UPDATE clientes SET usuario_id = $1 WHERE id = $2', [
+          segunda.id,
+          perfil.id,
+        ]),
+      ).rejects.toMatchObject({ code: '23514' });
+    });
+
+    it('la base no vincula un perfil sin contacto verificado, por ninguna vía', async function () {
+      const perfil = await perfilDelPanel(correoContacto());
+      const { id } = await cuentaNueva();
+      await expect(
+        poolPropietario().query('UPDATE clientes SET usuario_id = $1 WHERE id = $2', [
+          id,
+          perfil.id,
+        ]),
+      ).rejects.toMatchObject({ code: '23514' });
+    });
+
+    it('dos cuentas que confirman a la vez: solo una queda vinculada y cada código se consume una vez', async function () {
+      const correo = correoContacto();
+      const perfil = await perfilDelPanel(correo);
+      const cuentas = [await cuentaNueva(), await cuentaNueva()];
+      const codigosRecibidos: string[] = [];
+      for (const cuenta of cuentas) {
+        await pedirCodigo(cuenta.sesion, correo);
+        codigosRecibidos.push(codigoRecibido(correo));
+      }
+
+      const respuestas = await Promise.all([
+        confirmar(cuentas[0].sesion, correo, codigosRecibidos[0]),
+        confirmar(cuentas[1].sesion, correo, codigosRecibidos[1]),
+        confirmar(cuentas[0].sesion, correo, codigosRecibidos[0]),
+        confirmar(cuentas[1].sesion, correo, codigosRecibidos[1]),
+      ]);
+
+      const vinculadas = respuestas.filter(function (respuesta) {
+        return (respuesta.body as { vinculado?: boolean }).vinculado === true;
+      });
+      expect(vinculadas).toHaveLength(1);
+      expect(
+        respuestas
+          .map(function (respuesta) {
+            return respuesta.status;
+          })
+          .sort(),
+      ).toEqual([200, 200, 400, 400]);
+      const final = await titular(perfil.id);
+      expect([cuentas[0].id, cuentas[1].id]).toContain(final.usuarioId);
+    });
+
+    it('si la empresa cambia el correo de contacto después del envío, el código anterior no sirve', async function () {
+      const correo = correoContacto();
+      const perfil = await perfilDelPanel(correo);
+      const { sesion } = await cuentaNueva();
+      await pedirCodigo(sesion, correo);
+      await prisma.cliente.update({
+        where: { id: perfil.id },
+        data: { correoContacto: correoContacto() },
+      });
+
+      await confirmar(sesion, correo, codigoRecibido(correo)).expect(400);
+      expect((await titular(perfil.id)).usuarioId).toBeNull();
+    });
+
+    it('el panel guarda el correo de contacto sin tocar la cuenta, y cambiarlo quita la verificación', async function () {
+      const correo = correoContacto();
+      const perfil = await perfilDelPanel(correo);
+      const { sesion, id } = await cuentaNueva();
+      await pedirCodigo(sesion, correo);
+      await confirmar(sesion, correo, codigoRecibido(correo)).expect(200);
+      const cuentaAntes = await prisma.usuario.findUniqueOrThrow({ where: { id } });
+      const inicio = await request(app.getHttpServer())
+        .post('/api/seguridad/iniciar-sesion')
+        .set('Host', HOST_PRINCIPAL)
+        .send({ telefono: '3000000001', contrasena: process.env.SEMILLA_DUENO_CONTRASENA })
+        .expect(200);
+      const token = (inicio.body as RespuestaInicioSesion).tokenAcceso;
+      await prisma.rolPermiso.createMany({
+        data: [
+          {
+            empresaId: 1,
+            rolId: (
+              await prisma.rolEmpresa.findFirstOrThrow({
+                where: { empresaId: 1, rolOrigen: 'encargada' },
+              })
+            ).id,
+            permiso: 'clientes.gestionar',
+          },
+        ],
+        skipDuplicates: true,
+      });
+      try {
+        const nuevo = correoContacto();
+        const editado = await request(app.getHttpServer())
+          .patch(`/api/ventas/clientes/${perfil.id}`)
+          .set('Host', HOST_PRINCIPAL)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ correoContacto: nuevo.toUpperCase() })
+          .expect(200);
+        expect(editado.body).toMatchObject({
+          correoContacto: nuevo,
+          correoContactoVerificado: false,
+        });
+        const creado = await request(app.getHttpServer())
+          .post('/api/ventas/clientes')
+          .set('Host', HOST_PRINCIPAL)
+          .set('Authorization', `Bearer ${token}`)
+          .send({
+            nombre: 'Perfil del panel',
+            telefono: `${PREFIJO_TELEFONO}050`,
+            direccion: 'Calle 1',
+            correoContacto: correoContacto(),
+          })
+          .expect(201);
+        expect(creado.body).toMatchObject({ tieneCuenta: false, correoContactoVerificado: false });
+      } finally {
+        await prisma.rolPermiso.deleteMany({
+          where: {
+            empresaId: 1,
+            permiso: 'clientes.gestionar',
+            rol: { rolOrigen: 'encargada' },
+          },
+        });
+      }
+      expect(await prisma.usuario.findUniqueOrThrow({ where: { id } })).toEqual(cuentaAntes);
+      expect(await prisma.mfaTotpCuenta.count({ where: { usuarioId: id } })).toBe(0);
+    });
+  });
+
+  describe('la compra solo usa el dominio central y falla cerrada (D169)', function () {
+    async function estadoPublico(host = HOST_PRINCIPAL) {
+      const respuesta = await request(app.getHttpServer())
+        .get('/api/configuracion/publica')
+        .set('Host', host)
+        .expect(200);
+      return (respuesta.body as { compraCentral: string }).compraCentral;
+    }
+
+    it('el registro y el pedido heredados de la tienda responden 403 sin crear nada', async function () {
+      const telefono = `${PREFIJO_TELEFONO}077`;
+      const registro = await enTienda(HOST_PRINCIPAL, '/api/seguridad/registro')
+        .send({ nombre: 'Local', telefono, direccion: 'Calle 1', contrasena: CONTRASENA })
+        .expect(403);
+      expect(mensaje(registro.body)).toBe(MENSAJE_COMPRA_SOLO_CENTRAL);
+      expect(await prisma.usuario.count({ where: { telefono } })).toBe(0);
+
+      const inicio = await enTienda(HOST_PRINCIPAL, '/api/seguridad/iniciar-sesion')
+        .send({ telefono: '3000000004', contrasena: process.env.SEMILLA_DUENO_CONTRASENA })
+        .expect(200);
+      const pedidos = await prisma.pedido.count({ where: { empresaId: 1 } });
+      const pedido = await enTienda(HOST_PRINCIPAL, '/api/ventas/pedidos')
+        .set('Authorization', `Bearer ${(inicio.body as RespuestaInicioSesion).tokenAcceso}`)
+        .send({
+          lineas: [{ varianteId: varianteA, cantidad: 1, precioEsperado: precioA }],
+          claveIdempotencia: randomUUID(),
+        })
+        .expect(403);
+      expect(mensaje(pedido.body)).toBe(MENSAJE_COMPRA_SOLO_CENTRAL);
+      expect(await prisma.pedido.count({ where: { empresaId: 1 } })).toBe(pedidos);
+    });
+
+    it.each([
+      'DOMINIO_PUBLICO',
+      'LIMITES_CUENTAS_INICIO_SESION_POR_IP',
+      'LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION',
+    ])(
+      'sin %s no ofrece ni emite la continuación y no reactiva el flujo local',
+      async function (variable) {
+        const anterior = process.env[variable];
+        process.env[variable] = '';
+        try {
+          const traspaso = await emitirTraspaso();
+          expect(traspaso.status).toBe(503);
+          await enTienda(HOST_PRINCIPAL, '/api/seguridad/registro')
+            .send({
+              nombre: 'Local',
+              telefono: `${PREFIJO_TELEFONO}078`,
+              direccion: 'Calle 1',
+              contrasena: CONTRASENA,
+            })
+            .expect(403);
+          expect(await estadoPublico()).toBe('no_disponible');
+        } finally {
+          process.env[variable] = anterior;
+        }
+        expect(await estadoPublico()).toBe('disponible');
+      },
+    );
   });
 });

@@ -1,3 +1,5 @@
+import type { EstadoCompraCentral } from '@almacenity/tipos';
+import { obtenerConfiguracionPublica } from '../api/configuracion';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -25,6 +27,11 @@ import {
   type RolDePrueba,
   usuarioSesion,
 } from '../pruebas/sesion';
+
+vi.mock('../api/configuracion', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../api/configuracion')>();
+  return { ...original, obtenerConfiguracionPublica: vi.fn() };
+});
 
 vi.mock('../api/catalogo', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/catalogo')>();
@@ -61,6 +68,18 @@ function navegacionCliente() {
 function botonMenu() {
   return screen.getByRole('button', { name: 'Menú' });
 }
+
+function configurarCompra(compraCentral: EstadoCompraCentral) {
+  vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({
+    whatsappBodega: null,
+    comprasDisponibles: true,
+    compraCentral,
+  });
+}
+
+beforeEach(function () {
+  configurarCompra('no_configurada');
+});
 
 describe('inicio y navegación del cliente', function () {
   beforeEach(function () {

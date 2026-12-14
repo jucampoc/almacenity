@@ -3,8 +3,10 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { MENSAJE_TELEFONO_CON_CUENTA } from '@almacenity/tipos';
 import { ErrorApi } from '../api/cliente';
 import { registrarCliente } from '../api/seguridad';
+import { useCompraCentral } from '../carrito/useCompraCentral';
 import { useComprasDisponibles } from '../carrito/useComprasDisponibles';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
+import { AvisoCompraNoDisponible } from '../componentes/catalogo/AvisoCompraNoDisponible';
 import { AvisoComprasSuspendidas } from '../componentes/catalogo/AvisoComprasSuspendidas';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
@@ -39,16 +41,17 @@ export function PaginaRegistro() {
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
   const comprasDisponibles = useComprasDisponibles();
+  const compraCentral = useCompraCentral();
 
   const origen = (ubicacion.state as EstadoInicioSesion | null)?.origen ?? ORIGEN_POR_DEFECTO;
 
-  if (cargando) {
+  if (cargando || compraCentral === 'cargando') {
     return <IndicadorCarga />;
   }
   if (usuario && !enviando) {
     return <Navigate to="/" replace />;
   }
-  if (!comprasDisponibles) {
+  if (!comprasDisponibles || compraCentral !== 'no_configurada') {
     return (
       <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
         <div className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-borde bg-superficie p-6">
@@ -60,9 +63,24 @@ export function PaginaRegistro() {
             className="mx-auto"
           />
           <h1 className="text-center text-titulo text-texto">Crear cuenta</h1>
-          <AvisoComprasSuspendidas />
-          <Link to="/catalogo" className={`${CLASES_BOTON_PRINCIPAL} text-center`}>
-            Ver el catálogo
+          {!comprasDisponibles && <AvisoComprasSuspendidas />}
+          {comprasDisponibles && compraCentral === 'no_disponible' && <AvisoCompraNoDisponible />}
+          {comprasDisponibles && compraCentral === 'disponible' && (
+            <p className="text-cuerpo text-texto">
+              Tu cuenta se crea al comprar: agrega productos al carrito y elige «Continuar compra».
+            </p>
+          )}
+          <Link
+            to={
+              comprasDisponibles && compraCentral === 'disponible'
+                ? '/catalogo/carrito'
+                : '/catalogo'
+            }
+            className={`${CLASES_BOTON_PRINCIPAL} text-center`}
+          >
+            {comprasDisponibles && compraCentral === 'disponible'
+              ? 'Ir al carrito'
+              : 'Ver el catálogo'}
           </Link>
         </div>
       </main>

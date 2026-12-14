@@ -1,3 +1,4 @@
+import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -6,11 +7,11 @@ import { hash } from 'bcryptjs';
 import request from 'supertest';
 import type {
   ClienteResumen,
-  ErrorClienteRepetido,
   PaginaClientes,
   RespuestaInicioSesion,
   RolEmpresa,
 } from '@almacenity/tipos';
+import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from './../src/comun/clientes/telefono-cliente';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -464,7 +465,11 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
       const conflicto = await como(tokenDueno, 'post', `${RUTA}/${anterior.id}/reactivar`).expect(
         409,
       );
-      expect((conflicto.body as ErrorClienteRepetido).cliente.id).toBe(creado.id);
+      expect(conflicto.body).toEqual({
+        statusCode: 409,
+        message: MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE,
+        error: 'Conflict',
+      });
       expect((await prisma.cliente.findUniqueOrThrow({ where: { id: anterior.id } })).activo).toBe(
         false,
       );

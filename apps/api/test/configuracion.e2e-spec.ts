@@ -41,7 +41,7 @@ describe('Configuración pública (e2e)', function () {
     expect(await consultar()).toEqual({
       whatsappBodega: '573132788496',
       comprasDisponibles: true,
-      compraCentral: true,
+      compraCentral: 'disponible',
     });
   });
 
@@ -51,7 +51,7 @@ describe('Configuración pública (e2e)', function () {
     expect(await consultar()).toEqual({
       whatsappBodega: null,
       comprasDisponibles: true,
-      compraCentral: true,
+      compraCentral: 'disponible',
     });
   });
 });

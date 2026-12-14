@@ -111,12 +111,12 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
       expect(a.body).toEqual({
         whatsappBodega: WHATSAPP_A,
         comprasDisponibles: true,
-        compraCentral: true,
+        compraCentral: 'disponible',
       });
       expect(b.body).toEqual({
         whatsappBodega: WHATSAPP_B,
         comprasDisponibles: true,
-        compraCentral: empresaB.codigoEmpresa !== null,
+        compraCentral: empresaB.codigoEmpresa === null ? 'no_disponible' : 'disponible',
       });
     });
 
@@ -165,7 +165,7 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
       expect(local.body).toEqual({
         whatsappBodega: WHATSAPP_A,
         comprasDisponibles: true,
-        compraCentral: true,
+        compraCentral: 'disponible',
       });
     });
   });
@@ -212,7 +212,7 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
       expect(configuracion.body).toEqual({
         whatsappBodega: WHATSAPP_A,
         comprasDisponibles: true,
-        compraCentral: true,
+        compraCentral: 'disponible',
       });
     });
 
@@ -224,7 +224,7 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
       expect(respuesta.body).toEqual({
         whatsappBodega: WHATSAPP_A,
         comprasDisponibles: true,
-        compraCentral: true,
+        compraCentral: 'disponible',
       });
     });
 
@@ -242,7 +242,7 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
       expect(configuracion.body).toEqual({
         whatsappBodega: WHATSAPP_A,
         comprasDisponibles: true,
-        compraCentral: true,
+        compraCentral: 'disponible',
       });
     });
   });

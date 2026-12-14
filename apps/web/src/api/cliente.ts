@@ -11,7 +11,8 @@ const PREFIJOS_RUTAS_PUBLICAS = [
   '/ventas/compra/traspasos',
   '/ventas/compra/variantes',
 ];
-const ESTADOS_SIN_CONEXION = [502, 503, 504];
+
+const ESTADOS_DE_PASARELA = [502, 504];
 
 export const MENSAJE_SIN_CONEXION = 'No se pudo conectar con el servidor';
 export const MENSAJE_ERROR_INESPERADO = 'Ocurrió un error inesperado. Intenta de nuevo.';
@@ -109,7 +110,7 @@ export function esErrorEmpresaSuspendida(error: unknown): boolean {
 }
 
 function esFallaDeConexion(respuesta: Response): boolean {
-  if (ESTADOS_SIN_CONEXION.includes(respuesta.status)) {
+  if (ESTADOS_DE_PASARELA.includes(respuesta.status)) {
     return true;
   }
   const tipoContenido = respuesta.headers.get('Content-Type') ?? '';

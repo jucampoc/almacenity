@@ -57,6 +57,7 @@ import { OrigenCentralService } from './sesiones/origen-central.service';
 import { SesionesCuentaController } from './sesiones/sesiones-cuenta.controller';
 import { SesionesCuentaRepository } from './sesiones/sesiones-cuenta.repository';
 import { SesionesCuentaService } from './sesiones/sesiones-cuenta.service';
+import { CodigosCuentaRepository } from './codigos-cuenta/codigos-cuenta.repository';
 import { PromocionesController } from './promociones/promociones.controller';
 import { PromocionesRepository } from './promociones/promociones.repository';
 import { PromocionesService } from './promociones/promociones.service';
@@ -125,6 +126,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     SesionesCuentaRepository,
     AutenticadorSesionCuenta,
     LimitesCuentasService,
+    CodigosCuentaRepository,
     RegistroClientesService,
     RegistroClientesRepository,
     PromocionesService,
@@ -147,6 +149,10 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     LimitesCuentasService,
     CentralCuentasService,
     OrigenCentralService,
+    CodigosCuentaRepository,
+    EnvioEnlacesService,
+    PromocionesService,
+    TareasCuentasService,
   ],
 })
 export class SeguridadModule {}

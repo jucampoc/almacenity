@@ -5,7 +5,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type {
   ClienteResumen,
-  ErrorClienteRepetido,
   ErrorPrecioCambiado,
   ErrorStockInsuficiente,
   LineaSolicitudPedido,
@@ -16,6 +15,7 @@ import type {
   VarianteCarrito,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from './../src/comun/clientes/telefono-cliente';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { clavesConCosto } from './detector-claves';
@@ -183,6 +183,8 @@ describe('Pedidos a nombre de un cliente (e2e)', function () {
         telefono: '3000000101',
         direccion: 'Calle 10 # 5-20',
         tieneCuenta: false,
+        correoContacto: null,
+        correoContactoVerificado: false,
       });
       expect(pagina).toMatchObject({ total: 1, pagina: 1, porPagina: 20, totalPaginas: 1 });
     });
@@ -224,7 +226,7 @@ describe('Pedidos a nombre de un cliente (e2e)', function () {
       }
     });
 
-    it('registra un cliente y el mismo teléfono con espacios responde 409 con el existente', async function () {
+    it('registra un cliente y el mismo teléfono con espacios responde un 409 genérico (D167)', async function () {
       const creado = await enviar(tokenDistribuidor, RUTA_CLIENTES, {
         nombre: 'Tienda Nueva E2E',
         telefono: TELEFONO_NUEVO,
@@ -239,6 +241,8 @@ describe('Pedidos a nombre de un cliente (e2e)', function () {
         telefono: TELEFONO_NUEVO,
         direccion: 'Carrera 9 # 9-09',
         tieneCuenta: false,
+        correoContacto: null,
+        correoContactoVerificado: false,
       });
 
       const repetido = await enviar(tokenEncargada, RUTA_CLIENTES, {
@@ -248,12 +252,17 @@ describe('Pedidos a nombre de un cliente (e2e)', function () {
       });
 
       expect(repetido.status).toBe(409);
-      expect(repetido.body as ErrorClienteRepetido).toEqual({
+      expect(repetido.body).toEqual({
         statusCode: 409,
-        message: 'Ya existe un cliente con ese teléfono',
+        message: MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE,
         error: 'Conflict',
-        cliente,
       });
+      expect(
+        await prisma.rechazoTelefonoCliente.findMany({
+          where: { telefono: TELEFONO_NUEVO },
+          select: { clienteId: true, operacion: true },
+        }),
+      ).toEqual([{ clienteId: cliente.id, operacion: 'alta' }]);
       expect(await prisma.cliente.count({ where: { telefono: TELEFONO_NUEVO } })).toBe(1);
     });
 
@@ -267,7 +276,7 @@ describe('Pedidos a nombre de un cliente (e2e)', function () {
       expect(respuesta.status).toBe(409);
       expect(respuesta.body).toEqual({
         statusCode: 409,
-        message: 'Este teléfono no se puede registrar para un cliente. Usa otro número.',
+        message: MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE,
         error: 'Conflict',
       });
     });

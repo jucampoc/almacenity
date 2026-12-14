@@ -223,7 +223,18 @@ describe('solicitar', function () {
     quitarManejador();
   });
 
-  it.each([502, 503, 504])(
+  it('un 503 de la API conserva su explicación', async function () {
+    fetchSimulado.mockResolvedValue(
+      crearRespuesta(503, { message: 'Inténtalo más tarde.', statusCode: 503 }),
+    );
+
+    await expect(solicitar('/salud')).rejects.toMatchObject({
+      estado: 503,
+      mensajes: ['Inténtalo más tarde.'],
+    });
+  });
+
+  it.each([502, 504])(
     'convierte un %i en el mensaje de conexión aunque traiga JSON',
     async function (estado: number) {
       fetchSimulado.mockResolvedValue(

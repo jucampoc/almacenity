@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type { ClienteResumen, PaginaClientes as Pagina } from '@almacenity/tipos';
+import type { PerfilCliente, PaginaClientes as Pagina } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import {
   desactivarCliente,
@@ -34,22 +34,20 @@ const reactivarSimulado = vi.mocked(reactivarCliente);
 const desactivarSimulado = vi.mocked(desactivarCliente);
 const obtenerSimulado = vi.mocked(obtenerCliente);
 
-function cliente(
-  id: number,
-  nombre: string,
-  cambios: Partial<ClienteResumen> = {},
-): ClienteResumen {
+function cliente(id: number, nombre: string, cambios: Partial<PerfilCliente> = {}): PerfilCliente {
   return {
     id,
     nombre,
     telefono: `300000000${id}`,
     direccion: `Calle ${id}`,
     tieneCuenta: false,
+    correoContacto: null,
+    correoContactoVerificado: false,
     ...cambios,
   };
 }
 
-function pagina(clientes: ClienteResumen[]): Pagina {
+function pagina(clientes: PerfilCliente[]): Pagina {
   return { clientes, total: clientes.length, pagina: 1, porPagina: 20, totalPaginas: 1 };
 }
 

@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -11,16 +10,16 @@ import type {
   CodigoResultadoEmitido,
   EstadoPerfilCompra,
   PerfilCompra,
-  RespuestaSolicitudEnviada,
   ResultadoCompraTienda,
   SolicitudConsumirTraspaso,
   SolicitudPerfilCompra,
-  SolicitudReclamoPerfil,
   SolicitudTraspasoCompra,
   TraspasoCompraConsumido,
   TraspasoCompraEmitido,
   VarianteCarrito,
 } from '@almacenity/tipos';
+import { conRechazoRegistrado } from '../../comun/clientes/telefono-cliente';
+import { estadoCompraCentral } from '../../comun/configuracion/compra-central';
 import type { EmpresaPublica } from '../../comun/empresa-publica/empresa-publica.repository';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { CatalogoService } from '../../inventario/catalogo/catalogo.service';
@@ -35,15 +34,16 @@ import {
 } from '../../seguridad/cuentas/central-cuentas.service';
 import { MENSAJES_USUARIO } from '../../seguridad/dto/mensajes-usuario';
 import { OrigenCentralService } from '../../seguridad/sesiones/origen-central.service';
+import { normalizarCorreoCuenta } from '../../seguridad/enlaces/vigencias-enlaces';
+import { PromocionesService } from '../../seguridad/promociones/promociones.service';
 import { ClientesRepository } from '../clientes/clientes.repository';
-import { CompraRepository, type CandidatoReclamo, type PerfilDeCuenta } from './compra.repository';
+import { exigirTelefonoDisponible } from '../clientes/clientes.service';
+import { CompraRepository, type PerfilDeCuenta } from './compra.repository';
 import {
   MENSAJE_COMPRA_CENTRAL_NO_DISPONIBLE,
   MENSAJE_PEDIDO_INEXISTENTE,
   MENSAJE_PERFIL_INACTIVO,
-  MENSAJE_RECLAMO_REGISTRADO,
   MENSAJE_RESULTADO_NO_VALIDO,
-  MENSAJE_TELEFONO_EN_OTRO_PERFIL,
   MENSAJE_TRASPASO_NO_VALIDO,
   urlDeCompraCentral,
   urlDeResultado,
@@ -63,20 +63,10 @@ function aPerfil(perfil: PerfilDeCuenta): PerfilCompra {
     nombre: perfil.nombre,
     telefono: perfil.telefono,
     direccion: perfil.direccion,
+    correoContacto: perfil.correoContacto,
+    correoContactoVerificado: perfil.correoContactoVerificadoEn !== null,
     activo: perfil.activo,
   };
-}
-
-export function motivoDeReclamo(
-  candidatos: CandidatoReclamo[],
-): 'contacto_no_verificable' | 'conflicto' | 'sin_coincidencia' {
-  if (candidatos.length === 0) {
-    return 'sin_coincidencia';
-  }
-  if (candidatos.length > 1 || candidatos[0].usuarioId !== null) {
-    return 'conflicto';
-  }
-  return 'contacto_no_verificable';
 }
 
 @Injectable()
@@ -89,7 +79,8 @@ export class CompraService {
     private readonly central: CentralCuentasService,
     private readonly origenes: OrigenCentralService,
     private readonly catalogo: CatalogoService,
-    configuracion: ConfigService,
+    private readonly promociones: PromocionesService,
+    private readonly configuracion: ConfigService,
   ) {
     this.dominio = (configuracion.get<string>('DOMINIO_PUBLICO') ?? '')
       .trim()
@@ -108,7 +99,11 @@ export class CompraService {
     solicitud: SolicitudTraspasoCompra,
   ): Promise<TraspasoCompraEmitido> {
     const origen = this.origenes.origen;
-    if (!origen || !empresa.codigoEmpresa || empresa.estadoOperativo !== 'activa') {
+    if (
+      !origen ||
+      !empresa.codigoEmpresa ||
+      estadoCompraCentral(this.configuracion, empresa) !== 'disponible'
+    ) {
       throw new ServiceUnavailableException(MENSAJE_COMPRA_CENTRAL_NO_DISPONIBLE);
     }
     const token = generarTokenVerificacion();
@@ -156,13 +151,21 @@ export class CompraService {
     return this.catalogo.listarVariantes(empresa.id, ids);
   }
 
+  private estadoPerfil(perfil: PerfilDeCuenta | null): EstadoPerfilCompra {
+    return {
+      perfil: perfil ? aPerfil(perfil) : null,
+      promociones: this.promociones.texto(),
+    };
+  }
+
   async perfil(usuario: UsuarioAutenticado): Promise<EstadoPerfilCompra> {
     this.exigirCliente(usuario);
     const repositorio = this.repositorio;
-    const perfil = await repositorio.enEmpresa(function (tx) {
-      return repositorio.perfilDeCuenta(tx, usuario.sub, false);
-    });
-    return { perfil: perfil ? aPerfil(perfil) : null };
+    return this.estadoPerfil(
+      await repositorio.enEmpresa(function (tx) {
+        return repositorio.perfilDeCuenta(tx, usuario.sub, false);
+      }),
+    );
   }
 
   async guardarPerfil(
@@ -178,47 +181,49 @@ export class CompraService {
     if (!direccion) {
       throw new BadRequestException([MENSAJES_USUARIO.direccionObligatoria]);
     }
-    const telefono = solicitud.telefono ? digitosDe(solicitud.telefono) : null;
+    if (solicitud.promociones !== undefined) {
+      this.promociones.exigirVersion(solicitud.promociones);
+    }
+    const datos = {
+      nombre,
+      direccion,
+      telefono: solicitud.telefono ? digitosDe(solicitud.telefono) : null,
+      correoContacto: solicitud.correoContacto
+        ? normalizarCorreoCuenta(solicitud.correoContacto)
+        : solicitud.correoContacto,
+    };
     const repositorio = this.repositorio;
     const clientes = this.clientes;
-    const perfil = await repositorio.enEmpresa(async function (tx) {
-      const actual = await repositorio.perfilDeCuenta(tx, usuario.sub, true);
-      if (actual && !actual.activo) {
-        throw new ForbiddenException(MENSAJE_PERFIL_INACTIVO);
-      }
-      if (telefono && telefono !== digitosDe(actual?.telefono ?? '')) {
-        await clientes.bloquearTelefono(tx, telefono);
-        const otro = await clientes.buscarActivoPorTelefono(tx, telefono);
-        const clase = await clientes.buscarClasePorTelefono(tx, telefono);
-        if ((otro && otro.id !== actual?.id) || (clase !== null && clase !== 'cliente')) {
-          throw new ConflictException(MENSAJE_TELEFONO_EN_OTRO_PERFIL);
-        }
-      }
-      const datos = { nombre, direccion, telefono };
-      return actual
-        ? repositorio.actualizarPerfil(tx, actual.id, datos)
-        : repositorio.crearPerfil(tx, usuario.empresaId, usuario.sub, datos);
-    });
-    return { perfil: aPerfil(perfil) };
-  }
-
-  async reclamar(
-    usuario: UsuarioAutenticado,
-    solicitud: SolicitudReclamoPerfil,
-  ): Promise<RespuestaSolicitudEnviada> {
-    this.exigirCliente(usuario);
-    const telefono = digitosDe(solicitud.telefono);
-    const repositorio = this.repositorio;
-    await repositorio.enEmpresa(async function (tx) {
-      const candidatos = await repositorio.candidatosDeReclamo(tx, usuario.sub, telefono);
-      await repositorio.registrarReclamo(tx, usuario.empresaId, {
-        usuarioId: usuario.sub,
-        clienteId: candidatos[0]?.id ?? null,
-        telefono,
-        motivo: motivoDeReclamo(candidatos),
-      });
-    });
-    return { mensaje: MENSAJE_RECLAMO_REGISTRADO };
+    const promociones = this.promociones;
+    const perfil = await conRechazoRegistrado(
+      'compra',
+      usuario.sub,
+      function (rechazo) {
+        return clientes.registrarRechazoTelefono(rechazo);
+      },
+      function () {
+        return repositorio.enEmpresa(async function (tx) {
+          if (!(await repositorio.bloquearCuentaCliente(tx, usuario.sub))) {
+            throw new ForbiddenException(MENSAJE_COMPRA_SOLO_CLIENTES);
+          }
+          const actual = await repositorio.perfilDeCuenta(tx, usuario.sub, true);
+          if (actual && !actual.activo) {
+            throw new ForbiddenException(MENSAJE_PERFIL_INACTIVO);
+          }
+          if (datos.telefono && datos.telefono !== digitosDe(actual?.telefono ?? '')) {
+            await exigirTelefonoDisponible(clientes, tx, datos.telefono, actual?.id ?? null);
+          }
+          const guardado = actual
+            ? await repositorio.actualizarPerfil(tx, usuario.empresaId, actual.id, datos)
+            : await repositorio.crearPerfil(tx, usuario.empresaId, usuario.sub, datos);
+          if (solicitud.promociones !== undefined) {
+            await promociones.autorizarPerfil(tx, usuario, guardado.id, solicitud.promociones);
+          }
+          return guardado;
+        });
+      },
+    );
+    return this.estadoPerfil(perfil);
   }
 
   async emitirResultado(

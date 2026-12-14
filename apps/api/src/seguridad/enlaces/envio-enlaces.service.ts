@@ -2,10 +2,12 @@ import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common'
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import {
   CORREO_TRANSACCIONAL,
+  CorreoNoConfigurado,
   type CorreoTransaccional,
 } from '../../comun/correo/correo-transaccional';
 import {
   componerAvisoCuenta,
+  componerCodigoReclamo,
   componerCodigoRegistro,
   componerMensajeEnlace,
   enlaceConToken,
@@ -23,6 +25,10 @@ export interface EnvioEnlace {
 @Injectable()
 export class EnvioEnlacesService {
   constructor(@Inject(CORREO_TRANSACCIONAL) private readonly correo: CorreoTransaccional) {}
+
+  disponible(): boolean {
+    return !(this.correo instanceof CorreoNoConfigurado);
+  }
 
   async enviar(envio: EnvioEnlace): Promise<void> {
     const mensaje = componerMensajeEnlace(
@@ -48,6 +54,14 @@ export class EnvioEnlacesService {
   async enviarCodigoRegistro(destinatario: string, codigo: string): Promise<void> {
     try {
       await this.correo.enviar(componerCodigoRegistro(destinatario, codigo));
+    } catch {
+      throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
+    }
+  }
+
+  async enviarCodigoReclamo(destinatario: string, codigo: string): Promise<void> {
+    try {
+      await this.correo.enviar(componerCodigoReclamo(destinatario, codigo));
     } catch {
       throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
     }

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { VarianteCarrito } from '@almacenity/tipos';
 import { listarVariantesCarrito } from '../../api/catalogo';
@@ -20,7 +20,7 @@ const listarSimulado = vi.mocked(listarVariantesCarrito);
 vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({
   whatsappBodega: '573132788496',
   comprasDisponibles: true,
-  compraCentral: false,
+  compraCentral: 'no_configurada',
 });
 const ESCOBA = crearLineaCarrito({ cantidad: 3 });
 const TOALLA_AZUL = crearLineaCarrito({
@@ -194,7 +194,7 @@ describe('PaginaCarrito', function () {
       vi.mocked(obtenerConfiguracionPublica).mockResolvedValueOnce({
         whatsappBodega: null,
         comprasDisponibles: false,
-        compraCentral: false,
+        compraCentral: 'no_configurada',
       });
       cargarCarrito([ESCOBA]);
       renderizarComo(sesion, '/catalogo/carrito');
@@ -213,6 +213,40 @@ describe('PaginaCarrito', function () {
         within(zonaResumen).queryByRole('link', { name: 'Iniciar sesión' }),
       ).not.toBeInTheDocument();
       expect(screen.getByRole('listitem', { name: 'Escoba plástica' })).toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    ['sin sesión', null],
+    ['con sesión heredada de cliente', 'cliente' as const],
+  ])(
+    'con el dominio central, %s solo se compra por él; si no está disponible falla cerrado (D169)',
+    async function (_caso, rol) {
+      const sesion = rol ? { id: 9, nombre: 'Cliente Uno', rolPredeterminado: rol } : null;
+      const base = { whatsappBodega: null, comprasDisponibles: true };
+      cargarCarrito([ESCOBA]);
+      vi.mocked(obtenerConfiguracionPublica).mockResolvedValueOnce({
+        ...base,
+        compraCentral: 'disponible',
+      });
+      renderizarComo(sesion, '/catalogo/carrito');
+      expect(await screen.findByRole('button', { name: 'Continuar compra' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'Generar pedido' })).not.toBeInTheDocument();
+      cleanup();
+
+      vi.mocked(obtenerConfiguracionPublica).mockResolvedValueOnce({
+        ...base,
+        compraCentral: 'no_disponible',
+      });
+      renderizarComo(sesion, '/catalogo/carrito');
+      expect(await screen.findByText(/Inténtalo más tarde/)).toBeVisible();
+      for (const nombre of ['Continuar compra', 'Generar pedido']) {
+        expect(screen.queryByRole('button', { name: nombre })).not.toBeInTheDocument();
+      }
+      const zonaResumen = screen.getByRole('region', { name: 'Resumen del carrito' });
+      expect(
+        within(zonaResumen).queryByRole('link', { name: 'Crear cuenta' }),
+      ).not.toBeInTheDocument();
     },
   );
 
@@ -239,7 +273,7 @@ describe('PaginaCarrito', function () {
     );
     await screen.findByRole('listitem', { name: 'Escoba plástica' });
 
-    const boton = screen.getByRole('button', { name: 'Generar pedido' });
+    const boton = await screen.findByRole('button', { name: 'Generar pedido' });
     expect(boton).toBeEnabled();
     sinWhatsApp();
     expect(
@@ -265,7 +299,7 @@ describe('PaginaCarrito', function () {
     await waitFor(function () {
       expect(screen.getAllByText('Ya no está disponible')).toHaveLength(2);
     });
-    expect(screen.getByRole('button', { name: 'Generar pedido' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Generar pedido' })).toBeDisabled();
   });
 
   describe('con sesión de personal', function () {

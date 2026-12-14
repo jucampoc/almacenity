@@ -9,6 +9,7 @@ import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import {
+  clavesPromociones,
   consumirTraspasoCompra,
   emitirResultadoCompra,
   obtenerPerfilCompra,
@@ -206,7 +207,8 @@ function EtapaCliente({ codigoEmpresa, lineas, alRevalidar, alTerminar }: Propie
   const perfil = consulta.data.perfil;
 
   function alGuardar(nuevo: PerfilCompra) {
-    clienteConsultas.setQueryData(clave, { perfil: nuevo });
+    clienteConsultas.setQueryData(clave, { ...consulta.data, perfil: nuevo });
+    void clienteConsultas.invalidateQueries({ queryKey: clavesPromociones.estado });
     asignarEditando(false);
   }
 
@@ -217,7 +219,12 @@ function EtapaCliente({ codigoEmpresa, lineas, alRevalidar, alTerminar }: Propie
     return (
       <FormularioPerfilCompra
         perfil={perfil}
+        promociones={consulta.data.promociones}
         alGuardar={alGuardar}
+        alVincular={function () {
+          void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.misPedidos });
+          void consulta.refetch();
+        }}
         alCancelar={
           perfil
             ? function () {

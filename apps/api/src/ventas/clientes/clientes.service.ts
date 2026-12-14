@@ -1,44 +1,34 @@
-import {
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   ClienteResumen,
-  ErrorClienteRepetido,
   FiltroClientes,
   PaginaClientes,
+  PerfilCliente,
   SolicitudActualizarCliente,
   SolicitudCrearCliente,
 } from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
+import {
+  conRechazoRegistrado,
+  TelefonoClienteNoDisponibleException,
+} from '../../comun/clientes/telefono-cliente';
+import type { OperacionRechazoTelefono } from '../../generated/prisma/client';
+import { normalizarCorreoCuenta } from '../../seguridad/enlaces/vigencias-enlaces';
 import { digitosDe } from '../../seguridad/seguridad.service';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
-import { ClientesRepository, type ClienteSeleccionado } from './clientes.repository';
+import {
+  ClientesRepository,
+  type ClienteSeleccionado,
+  type PerfilSeleccionado,
+} from './clientes.repository';
 
 export const POR_PAGINA_CLIENTES = 20;
 export const MENSAJE_CLIENTE_INEXISTENTE = 'El cliente no existe';
 export const MENSAJE_REACTIVAR_SOLO_ADMINISTRADOR =
   'Solo el Administrador de la empresa puede reactivar perfiles de clientes';
-export const MENSAJE_CLIENTE_REPETIDO = 'Ya existe un cliente con ese teléfono';
-export const MENSAJE_TELEFONO_NO_DISPONIBLE =
-  'Este teléfono no se puede registrar para un cliente. Usa otro número.';
 
 export const ORDEN_NATURAL = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 const PATRON_TELEFONO = /^[\d\s()+.-]+$/;
-
-export class ClienteRepetidoException extends ConflictException {
-  constructor(readonly cliente: ClienteResumen) {
-    const cuerpo: ErrorClienteRepetido = {
-      statusCode: 409,
-      message: MENSAJE_CLIENTE_REPETIDO,
-      error: 'Conflict',
-      cliente,
-    };
-    super(cuerpo);
-  }
-}
 
 export function aClienteResumen(cliente: ClienteSeleccionado): ClienteResumen {
   return {
@@ -48,6 +38,18 @@ export function aClienteResumen(cliente: ClienteSeleccionado): ClienteResumen {
     direccion: cliente.direccion,
     tieneCuenta: cliente.usuarioId !== null,
   };
+}
+
+function aPerfilCliente(cliente: PerfilSeleccionado): PerfilCliente {
+  return {
+    ...aClienteResumen(cliente),
+    correoContacto: cliente.correoContacto,
+    correoContactoVerificado: cliente.correoContactoVerificadoEn !== null,
+  };
+}
+
+function normalizarContacto(correo: string | null | undefined): string | null | undefined {
+  return correo ? normalizarCorreoCuenta(correo) : correo;
 }
 
 export function interpretarBusqueda(busqueda: string | undefined): {
@@ -62,7 +64,7 @@ export function interpretarBusqueda(busqueda: string | undefined): {
   return { texto, digitos: digitos || null };
 }
 
-async function exigirTelefonoDisponible(
+export async function exigirTelefonoDisponible(
   repositorio: ClientesRepository,
   tx: Transaccion,
   telefono: string,
@@ -71,11 +73,11 @@ async function exigirTelefonoDisponible(
   await repositorio.bloquearTelefono(tx, telefono);
   const existente = await repositorio.buscarActivoPorTelefono(tx, telefono);
   if (existente && existente.id !== idPropio) {
-    throw new ClienteRepetidoException(aClienteResumen(existente));
+    throw new TelefonoClienteNoDisponibleException(telefono, existente.id);
   }
   const clase = await repositorio.buscarClasePorTelefono(tx, telefono);
   if (clase !== null && clase !== 'cliente') {
-    throw new ConflictException(MENSAJE_TELEFONO_NO_DISPONIBLE);
+    throw new TelefonoClienteNoDisponibleException(telefono, null);
   }
 }
 
@@ -99,7 +101,7 @@ export class ClientesService {
       return ORDEN_NATURAL.compare(a.nombre, b.nombre) || a.id - b.id;
     });
     return {
-      clientes: ordenados.slice((pagina - 1) * porPagina, pagina * porPagina).map(aClienteResumen),
+      clientes: ordenados.slice((pagina - 1) * porPagina, pagina * porPagina).map(aPerfilCliente),
       total: ordenados.length,
       pagina,
       porPagina,
@@ -107,31 +109,54 @@ export class ClientesService {
     };
   }
 
-  async obtener(id: number): Promise<ClienteResumen> {
+  async obtener(id: number): Promise<PerfilCliente> {
     const cliente = await this.repositorio.buscarActivoPorId(id);
     if (!cliente) {
       throw new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE);
     }
-    return aClienteResumen(cliente);
+    return aPerfilCliente(cliente);
   }
 
-  crear(solicitud: SolicitudCrearCliente): Promise<ClienteResumen> {
+  private transaccionConTelefono<T>(
+    operacion: OperacionRechazoTelefono,
+    actor: UsuarioAutenticado,
+    tarea: (tx: Transaccion) => Promise<T>,
+  ): Promise<T> {
+    const repositorio = this.repositorio;
+    return conRechazoRegistrado(
+      operacion,
+      actor.sub,
+      function (rechazo) {
+        return repositorio.registrarRechazoTelefono(rechazo);
+      },
+      function () {
+        return repositorio.enTransaccion(tarea);
+      },
+    );
+  }
+
+  crear(solicitud: SolicitudCrearCliente, actor: UsuarioAutenticado): Promise<PerfilCliente> {
     const repositorio = this.repositorio;
     const telefono = digitosDe(solicitud.telefono);
-    return repositorio.enTransaccion(async function (tx) {
+    return this.transaccionConTelefono('alta', actor, async function (tx) {
       await exigirTelefonoDisponible(repositorio, tx, telefono, null);
       const creado = await repositorio.crear(tx, {
         nombre: solicitud.nombre.trim(),
         telefono,
         direccion: solicitud.direccion.trim(),
+        correoContacto: normalizarContacto(solicitud.correoContacto),
       });
-      return aClienteResumen(creado);
+      return aPerfilCliente(creado);
     });
   }
 
-  actualizar(id: number, solicitud: SolicitudActualizarCliente): Promise<ClienteResumen> {
+  actualizar(
+    id: number,
+    solicitud: SolicitudActualizarCliente,
+    actor: UsuarioAutenticado,
+  ): Promise<PerfilCliente> {
     const repositorio = this.repositorio;
-    return repositorio.enTransaccion(async function (tx) {
+    return this.transaccionConTelefono('edicion', actor, async function (tx) {
       const cliente = await repositorio.bloquearActivo(tx, id);
       if (!cliente) {
         throw new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE);
@@ -144,8 +169,9 @@ export class ClientesService {
         nombre: solicitud.nombre?.trim(),
         telefono,
         direccion: solicitud.direccion?.trim(),
+        correoContacto: normalizarContacto(solicitud.correoContacto),
       });
-      return aClienteResumen(actualizado);
+      return aPerfilCliente(actualizado);
     });
   }
 
@@ -167,7 +193,7 @@ export class ClientesService {
       throw new ForbiddenException(MENSAJE_REACTIVAR_SOLO_ADMINISTRADOR);
     }
     const repositorio = this.repositorio;
-    return repositorio.enTransaccion(async function (tx) {
+    return this.transaccionConTelefono('reactivacion', actor, async function (tx) {
       const cliente = await repositorio.bloquear(tx, id);
       if (!cliente) {
         throw new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE);

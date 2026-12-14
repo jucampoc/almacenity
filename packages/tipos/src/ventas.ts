@@ -274,6 +274,11 @@ export interface ClienteResumen {
   tieneCuenta: boolean;
 }
 
+export interface PerfilCliente extends ClienteResumen {
+  correoContacto: string | null;
+  correoContactoVerificado: boolean;
+}
+
 export interface FiltroClientes {
   busqueda?: string;
   pagina?: number;
@@ -281,7 +286,7 @@ export interface FiltroClientes {
 }
 
 export interface PaginaClientes {
-  clientes: ClienteResumen[];
+  clientes: PerfilCliente[];
   total: number;
   pagina: number;
   porPagina: number;
@@ -292,19 +297,14 @@ export interface SolicitudCrearCliente {
   nombre: string;
   telefono: string;
   direccion: string;
+  correoContacto?: string | null;
 }
 
 export interface SolicitudActualizarCliente {
   nombre?: string;
   telefono?: string;
   direccion?: string;
-}
-
-export interface ErrorClienteRepetido {
-  statusCode: 409;
-  message: string;
-  error: string;
-  cliente: ClienteResumen;
+  correoContacto?: string | null;
 }
 
 export interface SolicitudCrearPedidoPorCliente extends SolicitudCrearPedidoCliente {

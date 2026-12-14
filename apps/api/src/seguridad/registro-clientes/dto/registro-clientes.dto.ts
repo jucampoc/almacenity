@@ -1,13 +1,6 @@
+import { applyDecorators } from '@nestjs/common';
 import { Type } from 'class-transformer';
-import {
-  IsDefined,
-  IsObject,
-  IsOptional,
-  IsString,
-  Matches,
-  MaxLength,
-  ValidateNested,
-} from 'class-validator';
+import { IsDefined, IsObject, IsString, Matches, ValidateNested } from 'class-validator';
 import type {
   SolicitudRegistroCuentaCliente,
   SolicitudVerificarRegistroCliente,
@@ -23,6 +16,13 @@ import {
 
 export const MENSAJE_CODIGO_FORMATO = 'El código tiene 6 dígitos';
 
+export function ReglasCodigoVerificacion() {
+  return applyDecorators(
+    Matches(/^[0-9]{6}$/, { message: MENSAJE_CODIGO_FORMATO }),
+    IsString({ message: MENSAJE_CODIGO_FORMATO }),
+  );
+}
+
 export class CodigoEmpresaDto {
   @ReglasCodigoEmpresa()
   codigoEmpresa: string;
@@ -32,14 +32,8 @@ export class RegistroCuentaClienteDto
   extends CodigoEmpresaDto
   implements SolicitudRegistroCuentaCliente
 {
-  @ReglasNombre()
-  nombre: string;
-
   @ReglasCorreo()
   correo: string;
-
-  @ReglasContrasenaNueva()
-  contrasena: string;
 }
 
 export class VerificarRegistroClienteDto
@@ -49,12 +43,14 @@ export class VerificarRegistroClienteDto
   @ReglasCorreo()
   correo: string;
 
+  @ReglasCodigoVerificacion()
+  codigo: string;
+
+  @ReglasNombre()
+  nombre: string;
+
   @ReglasContrasenaNueva()
   contrasena: string;
-
-  @Matches(/^[0-9]{6}$/, { message: MENSAJE_CODIGO_FORMATO })
-  @IsString({ message: MENSAJE_CODIGO_FORMATO })
-  codigo: string;
 
   @ValidateNested()
   @Type(function () {
@@ -63,9 +59,4 @@ export class VerificarRegistroClienteDto
   @IsObject({ message: MENSAJES_CUENTAS_DTO.aceptaciones })
   @IsDefined({ message: MENSAJES_CUENTAS_DTO.aceptaciones })
   aceptaciones: AceptacionesDto;
-
-  @MaxLength(100, { message: MENSAJES_CUENTAS_DTO.version })
-  @IsString({ message: MENSAJES_CUENTAS_DTO.version })
-  @IsOptional()
-  promociones?: string;
 }

@@ -1,3 +1,4 @@
+import './compra-local';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -5,6 +6,7 @@ import request from 'supertest';
 import { MENSAJE_TELEFONO_CON_CUENTA, type RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
+import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from './../src/comun/clientes/telefono-cliente';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import {
@@ -81,6 +83,7 @@ describe('Registro e inicio de sesión resueltos por la empresa del subdominio (
 
   async function limpiar(): Promise<void> {
     const telefonos = { startsWith: PREFIJO_TELEFONO };
+    await prisma.rechazoTelefonoCliente.deleteMany({ where: { telefono: telefonos } });
     await prisma.cliente.deleteMany({
       where: { OR: [{ telefono: telefonos }, { usuario: { telefono: telefonos } }] },
     });
@@ -264,53 +267,76 @@ describe('Registro e inicio de sesión resueltos por la empresa del subdominio (
   });
 
   describe('el registro en una empresa no toca la otra', function () {
-    it('registrarse en A no enlaza el cliente sin cuenta de A ni toca el de B', async function () {
+    it('registrarse en A con el teléfono de un perfil de A se rechaza sin enlazarlo ni tocar B', async function () {
       const numero = telefono('010');
-      const clienteA = await crearClienteSinUsuario(EMPRESA_INICIAL_ID, numero);
-      const clienteB = await crearClienteSinUsuario(semilla.empresaId, numero);
-      const clientesB = await prisma.cliente.count({ where: { empresaId: semilla.empresaId } });
+      const propio = await crearClienteSinUsuario(EMPRESA_INICIAL_ID, numero);
+      const ajeno = await crearClienteSinUsuario(semilla.empresaId, numero);
 
-      await registrar(HOST_A, { telefono: numero, contrasena: CONTRASENA_A }).expect(201);
+      const respuesta = await registrar(HOST_A, {
+        telefono: numero,
+        contrasena: CONTRASENA_A,
+      }).expect(409);
 
-      const [usuarioA] = await usuariosDePrueba(EMPRESA_INICIAL_ID);
-      expect(await prisma.cliente.findUniqueOrThrow({ where: { id: clienteA } })).toMatchObject({
-        usuarioId: null,
-        nombre: `Cliente sin cuenta ${EMPRESA_INICIAL_ID}`,
-      });
-      expect(await prisma.cliente.count({ where: { usuarioId: usuarioA.id } })).toBe(1);
-      expect(await prisma.cliente.findUniqueOrThrow({ where: { id: clienteB } })).toMatchObject({
-        usuarioId: null,
-      });
-      expect(await prisma.cliente.count({ where: { empresaId: semilla.empresaId } })).toBe(
-        clientesB,
-      );
+      expect(mensaje(respuesta.body)).toBe(MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE);
+      expect(await usuariosDePrueba(EMPRESA_INICIAL_ID)).toHaveLength(0);
       expect(await usuariosDePrueba(semilla.empresaId)).toHaveLength(0);
+      expect(
+        await prisma.cliente.findMany({
+          where: { telefono: numero },
+          select: { id: true, usuarioId: true },
+          orderBy: { id: 'asc' },
+        }),
+      ).toEqual(
+        [propio, ajeno]
+          .sort(function (a, b) {
+            return a - b;
+          })
+          .map(function (id) {
+            return { id, usuarioId: null };
+          }),
+      );
+      expect(
+        await prisma.rechazoTelefonoCliente.findMany({
+          where: { telefono: numero },
+          select: { empresaId: true, clienteId: true },
+        }),
+      ).toEqual([{ empresaId: EMPRESA_INICIAL_ID, clienteId: propio }]);
     });
 
-    it('registrarse en B no enlaza el cliente sin cuenta de B ni toca el de A', async function () {
+    it('registrarse en B con el teléfono de un perfil de B se rechaza sin enlazarlo ni tocar A', async function () {
       const numero = telefono('011');
-      const clienteA = await crearClienteSinUsuario(EMPRESA_INICIAL_ID, numero);
-      const clienteB = await crearClienteSinUsuario(semilla.empresaId, numero);
-      const clientesA = await prisma.cliente.count({ where: { empresaId: EMPRESA_INICIAL_ID } });
+      const propio = await crearClienteSinUsuario(semilla.empresaId, numero);
+      const ajeno = await crearClienteSinUsuario(EMPRESA_INICIAL_ID, numero);
 
-      await registrar(HOST_B, { telefono: numero, contrasena: CONTRASENA_B }).expect(201);
+      const respuesta = await registrar(HOST_B, {
+        telefono: numero,
+        contrasena: CONTRASENA_B,
+      }).expect(409);
 
-      const [usuarioB] = await usuariosDePrueba(semilla.empresaId);
-      expect(usuarioB.rolId).not.toBeNull();
-      expect(
-        await prisma.rolEmpresa.findUniqueOrThrow({ where: { id: usuarioB.rolId as number } }),
-      ).toMatchObject({ empresaId: semilla.empresaId, clase: 'cliente' });
-      expect(await prisma.cliente.findUniqueOrThrow({ where: { id: clienteB } })).toMatchObject({
-        usuarioId: null,
-      });
-      expect(await prisma.cliente.count({ where: { usuarioId: usuarioB.id } })).toBe(1);
-      expect(await prisma.cliente.findUniqueOrThrow({ where: { id: clienteA } })).toMatchObject({
-        usuarioId: null,
-      });
-      expect(await prisma.cliente.count({ where: { empresaId: EMPRESA_INICIAL_ID } })).toBe(
-        clientesA,
-      );
+      expect(mensaje(respuesta.body)).toBe(MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE);
       expect(await usuariosDePrueba(EMPRESA_INICIAL_ID)).toHaveLength(0);
+      expect(await usuariosDePrueba(semilla.empresaId)).toHaveLength(0);
+      expect(
+        await prisma.cliente.findMany({
+          where: { telefono: numero },
+          select: { id: true, usuarioId: true },
+          orderBy: { id: 'asc' },
+        }),
+      ).toEqual(
+        [propio, ajeno]
+          .sort(function (a, b) {
+            return a - b;
+          })
+          .map(function (id) {
+            return { id, usuarioId: null };
+          }),
+      );
+      expect(
+        await prisma.rechazoTelefonoCliente.findMany({
+          where: { telefono: numero },
+          select: { empresaId: true, clienteId: true },
+        }),
+      ).toEqual([{ empresaId: semilla.empresaId, clienteId: propio }]);
     });
   });
 

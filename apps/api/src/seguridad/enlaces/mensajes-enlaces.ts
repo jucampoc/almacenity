@@ -103,6 +103,19 @@ export function componerCodigoRegistro(destinatario: string, codigo: string): Me
   };
 }
 
+export function componerCodigoReclamo(destinatario: string, codigo: string): MensajeTransaccional {
+  return {
+    destinatario,
+    asunto: 'Tu código para reclamar tu perfil de cliente en Almacenity',
+    texto: [
+      'Hola:',
+      '',
+      `Tu código para vincular tu perfil de cliente a tu cuenta es ${codigo}.`,
+      'Vence en 10 minutos y solo sirve una vez. Quien lo use verá los pedidos de ese perfil: no lo compartas. Si no pediste reclamar un perfil, ignora este mensaje.',
+    ].join('\n'),
+  };
+}
+
 export function componerAvisoCuenta(
   aviso: AvisoCuenta,
   destinatario: string,

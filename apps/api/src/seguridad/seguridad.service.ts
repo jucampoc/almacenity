@@ -33,6 +33,11 @@ import {
   excepcionEmpresaSuspendida,
   puedeEntrarConEmpresaSuspendida,
 } from '../comun/suspension/empresa-suspendida';
+import {
+  conRechazoRegistrado,
+  TelefonoClienteNoDisponibleException,
+  type RechazoTelefono,
+} from '../comun/clientes/telefono-cliente';
 import { violaLlaveForanea } from '../comun/prisma/llave-foranea';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
@@ -293,8 +298,13 @@ export class SeguridadService {
     }
     const contrasenaHash = await hash(solicitud.contrasena, COSTO_HASH);
     const repositorio = this.repositorio;
-    const usuario = await convertirConflicto(
-      repositorio.enTransaccionDeRegistroPublico(empresaId, async function (tx) {
+    const telefono = digitosDe(solicitud.telefono);
+    const crear = function () {
+      return repositorio.enTransaccionDeRegistroPublico(empresaId, async function (tx) {
+        const ocupado = await repositorio.bloquearPerfilPorTelefono(tx, empresaId, telefono, null);
+        if (ocupado !== null) {
+          throw new TelefonoClienteNoDisponibleException(telefono, ocupado);
+        }
         const rolCliente = await repositorio.buscarRolCliente(tx, empresaId);
         if (!rolCliente) {
           throw new Error(MENSAJE_SIN_ROL_CLIENTE);
@@ -307,31 +317,27 @@ export class SeguridadService {
           clase: ClaseUsuario.cliente,
           rolId: rolCliente.id,
         });
-        const telefono = digitosDe(solicitud.telefono);
-        const coincidentes = await repositorio.perfilesSinCuentaConTelefono(
-          tx,
-          empresaId,
-          telefono,
-        );
         await repositorio.crearCliente(tx, empresaId, {
           usuarioId: creado.id,
           nombre: solicitud.nombre,
           telefono: solicitud.telefono,
           direccion: solicitud.direccion,
         });
-        if (coincidentes.length > 0) {
-          await repositorio.registrarColisionDeRegistro(tx, empresaId, {
-            usuarioId: creado.id,
-            clienteId: coincidentes[0],
-            telefono,
-            motivo: coincidentes.length === 1 ? 'contacto_no_verificable' : 'conflicto',
-          });
-        }
         return creado;
-      }),
+      });
+    };
+    const usuario = await convertirConflicto(
+      conRechazoRegistrado('registro_heredado', null, this.guardarRechazo(empresaId), crear),
       MENSAJE_TELEFONO_CON_CUENTA,
     );
     return this.emitirSesion(usuario);
+  }
+
+  private guardarRechazo(empresaId: number): (rechazo: RechazoTelefono) => Promise<void> {
+    const repositorio = this.repositorio;
+    return function (rechazo) {
+      return repositorio.registrarRechazoTelefono(empresaId, rechazo);
+    };
   }
 
   private async emitirSesion(usuario: Usuario): Promise<RespuestaInicioSesion> {
@@ -417,8 +423,8 @@ export class SeguridadService {
   ): Promise<PerfilPropio> {
     const telefono = solicitud.telefono;
     const repositorio = this.repositorio;
-    await convertirConflicto(
-      repositorio.enTransaccion(async function (tx) {
+    const actualizar = function () {
+      return repositorio.enTransaccion(async function (tx) {
         const usuario = await repositorio.bloquearUsuarioActivo(tx, id);
         if (!usuario) {
           throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
@@ -426,15 +432,28 @@ export class SeguridadService {
         const cambiaTelefono = telefono !== undefined && telefono !== usuario.telefono;
         if (cambiaTelefono) {
           const otro = await repositorio.buscarUsuarioPorTelefono(telefono, tx);
+          const esCliente = usuario.clase === ClaseUsuario.cliente;
+          const digitos = digitosDe(telefono);
           if (otro && otro.id !== id) {
-            throw new ConflictException(MENSAJE_TELEFONO_REPETIDO);
+            throw esCliente
+              ? new TelefonoClienteNoDisponibleException(digitos, null)
+              : new ConflictException(MENSAJE_TELEFONO_REPETIDO);
+          }
+          if (esCliente) {
+            const ocupado = await repositorio.bloquearPerfilPorTelefono(tx, empresaId, digitos, id);
+            if (ocupado !== null) {
+              throw new TelefonoClienteNoDisponibleException(digitos, ocupado);
+            }
           }
         }
         await repositorio.actualizarUsuario(id, { telefono }, tx);
         if (cambiaTelefono) {
           await repositorio.actualizarTelefonoCliente(tx, id, telefono);
         }
-      }),
+      });
+    };
+    await convertirConflicto(
+      conRechazoRegistrado('edicion', id, this.guardarRechazo(empresaId), actualizar),
     );
     return this.obtenerPerfil(id, empresaId);
   }

@@ -4,6 +4,7 @@ import type { ConfiguracionPublica } from '@almacenity/tipos';
 import { EMPRESA_INICIAL_ID } from '../contexto/contexto-peticion';
 import type { EmpresaPublica } from '../empresa-publica/empresa-publica.repository';
 import { esEmpresaSuspendida } from '../suspension/empresa-suspendida';
+import { estadoCompraCentral } from './compra-central';
 
 const MINIMO_DIGITOS = 10;
 const MAXIMO_DIGITOS = 15;
@@ -28,10 +29,7 @@ export class ConfiguracionService {
     return {
       whatsappBodega: normalizarWhatsapp(whatsapp ?? undefined),
       comprasDisponibles: !esEmpresaSuspendida(empresa),
-      compraCentral:
-        !esEmpresaSuspendida(empresa) &&
-        empresa.codigoEmpresa !== null &&
-        (this.configuracion.get<string>('CENTRAL_ORIGEN') ?? '').trim() !== '',
+      compraCentral: estadoCompraCentral(this.configuracion, empresa),
     };
   }
 }

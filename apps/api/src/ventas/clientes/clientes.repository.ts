@@ -7,6 +7,7 @@ import {
 } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { RechazoTelefono } from '../../comun/clientes/telefono-cliente';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
 
 const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
@@ -18,6 +19,16 @@ export const SELECCION_CLIENTE = {
   direccion: true,
   usuarioId: true,
 } satisfies Prisma.ClienteSelect;
+
+export const SELECCION_PERFIL_CLIENTE = {
+  ...SELECCION_CLIENTE,
+  correoContacto: true,
+  correoContactoVerificadoEn: true,
+} satisfies Prisma.ClienteSelect;
+
+export type PerfilSeleccionado = Prisma.ClienteGetPayload<{
+  select: typeof SELECCION_PERFIL_CLIENTE;
+}>;
 
 export type ClienteSeleccionado = Prisma.ClienteGetPayload<{ select: typeof SELECCION_CLIENTE }>;
 
@@ -32,6 +43,7 @@ export interface DatosClienteNuevo {
   nombre: string;
   telefono: string;
   direccion: string;
+  correoContacto?: string | null;
 }
 
 export type CambiosCliente = Partial<DatosClienteNuevo>;
@@ -44,11 +56,13 @@ export class ClientesRepository {
     return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION);
   }
 
-  listar(consulta: ConsultaClientes, activo: boolean): Promise<ClienteSeleccionado[]> {
+  listar(consulta: ConsultaClientes, activo: boolean): Promise<PerfilSeleccionado[]> {
     const empresaId = empresaExigida();
     return this.prisma.enEmpresa(function (tx) {
-      return tx.$queryRaw<ClienteSeleccionado[]>`
-      SELECT c.id, c.nombre, c.telefono, c.direccion, c.usuario_id AS "usuarioId"
+      return tx.$queryRaw<PerfilSeleccionado[]>`
+      SELECT c.id, c.nombre, c.telefono, c.direccion, c.usuario_id AS "usuarioId",
+        c.correo_contacto AS "correoContacto",
+        c.correo_contacto_verificado_en AS "correoContactoVerificadoEn"
       FROM clientes c
       WHERE c.empresa_id = ${empresaId}
         AND c.activo = ${activo}
@@ -63,11 +77,11 @@ export class ClientesRepository {
     });
   }
 
-  buscarActivoPorId(id: number, tx?: Transaccion): Promise<ClienteSeleccionado | null> {
+  buscarActivoPorId(id: number, tx?: Transaccion): Promise<PerfilSeleccionado | null> {
     return this.prisma.conTransaccion(tx, async function (cliente) {
       return cliente.cliente.findFirst({
         where: { id, empresaId: empresaExigida(), activo: true },
-        select: SELECCION_CLIENTE,
+        select: SELECCION_PERFIL_CLIENTE,
       });
     });
   }
@@ -101,10 +115,10 @@ export class ClientesRepository {
     return filas[0]?.clase ?? null;
   }
 
-  crear(tx: Transaccion, datos: DatosClienteNuevo): Promise<ClienteSeleccionado> {
+  crear(tx: Transaccion, datos: DatosClienteNuevo): Promise<PerfilSeleccionado> {
     return tx.cliente.create({
       data: { ...datos, empresaId: empresaExigida() },
-      select: SELECCION_CLIENTE,
+      select: SELECCION_PERFIL_CLIENTE,
     });
   }
 
@@ -148,11 +162,18 @@ export class ClientesRepository {
     });
   }
 
-  actualizar(tx: Transaccion, id: number, cambios: CambiosCliente): Promise<ClienteSeleccionado> {
+  actualizar(tx: Transaccion, id: number, cambios: CambiosCliente): Promise<PerfilSeleccionado> {
     return tx.cliente.update({
       where: { empresaId_id: { empresaId: empresaExigida(), id } },
       data: cambios,
-      select: SELECCION_CLIENTE,
+      select: SELECCION_PERFIL_CLIENTE,
+    });
+  }
+
+  async registrarRechazoTelefono(rechazo: RechazoTelefono): Promise<void> {
+    const empresaId = empresaExigida();
+    await this.prisma.enEmpresa(function (tx) {
+      return tx.rechazoTelefonoCliente.create({ data: { ...rechazo, empresaId } });
     });
   }
 }

@@ -1,3 +1,4 @@
+import './compra-local';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -9,6 +10,7 @@ import {
   type RespuestaInicioSesion,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from './../src/comun/clientes/telefono-cliente';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -80,10 +82,7 @@ describe('Registro de clientes (e2e)', function () {
     const idsUsuarios = usuarios.map(function (usuario) {
       return usuario.id;
     });
-    await prisma.cliente.updateMany({
-      where: { id: { in: idsClientesSemilla }, usuarioId: { in: idsUsuarios } },
-      data: { usuarioId: null },
-    });
+    await prisma.rechazoTelefonoCliente.deleteMany({ where: { telefono: TELEFONO_ESQUINA } });
     await prisma.cliente.deleteMany({
       where: {
         OR: [{ id: { in: idsClientesFixture } }, { usuarioId: { in: idsUsuarios } }],
@@ -140,36 +139,38 @@ describe('Registro de clientes (e2e)', function () {
     });
   });
 
-  it('con el teléfono de Tienda La Esquina no enlaza ese perfil: crea uno propio y registra el caso para revisión (D161)', async function () {
+  it('con el teléfono de Tienda La Esquina responde un 409 genérico, no crea la cuenta y guarda el detalle interno (D167)', async function () {
     const antes = await prisma.cliente.findFirstOrThrow({ where: { telefono: TELEFONO_ESQUINA } });
     expect(antes.usuarioId).toBeNull();
 
     const respuesta = await registrar(
       '198.51.100.2',
       solicitud(TELEFONO_ESQUINA, { nombre: 'Otro nombre', direccion: 'Otra dirección' }),
-    ).expect(201);
-    const sesion = respuesta.body as RespuestaInicioSesion;
+    ).expect(409);
 
-    const despues = await prisma.cliente.findUniqueOrThrow({ where: { id: antes.id } });
-    expect(despues).toMatchObject({
-      usuarioId: null,
-      nombre: 'Tienda La Esquina',
-      direccion: 'Calle 10 # 5-20',
+    expect(respuesta.body).toEqual({
+      statusCode: 409,
+      message: MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE,
+      error: 'Conflict',
     });
+    expect(await prisma.cliente.findUniqueOrThrow({ where: { id: antes.id } })).toEqual(antes);
+    expect(await prisma.usuario.count({ where: { telefono: TELEFONO_ESQUINA } })).toBe(0);
     expect(
-      await prisma.cliente.findUniqueOrThrow({ where: { usuarioId: sesion.usuario.id } }),
-    ).toMatchObject({ nombre: 'Otro nombre', direccion: 'Otra dirección' });
-    expect(
-      await prisma.reclamoPerfilCliente.findMany({
-        where: { usuarioId: sesion.usuario.id },
-        select: { clienteId: true, motivo: true, origen: true },
+      await prisma.rechazoTelefonoCliente.findMany({
+        where: { telefono: TELEFONO_ESQUINA },
+        select: { empresaId: true, clienteId: true, operacion: true, realizadoPorId: true },
       }),
     ).toEqual([
-      { clienteId: antes.id, motivo: 'contacto_no_verificable', origen: 'registro_heredado' },
+      {
+        empresaId: EMPRESA_INICIAL_ID,
+        clienteId: antes.id,
+        operacion: 'registro_heredado',
+        realizadoPorId: null,
+      },
     ]);
   });
 
-  it('con varios perfiles sin cuenta del mismo teléfono no enlaza ninguno y registra un conflicto', async function () {
+  it('con varios perfiles del mismo teléfono no enlaza ninguno ni crea la cuenta', async function () {
     const contrasenaHash = await hash(CONTRASENA, 10);
     const ajeno = await prisma.usuario.create({
       data: {
@@ -207,8 +208,7 @@ describe('Registro de clientes (e2e)', function () {
       return cliente.id;
     });
 
-    const respuesta = await registrar('198.51.100.3', solicitud('3059990010')).expect(201);
-    const sesion = respuesta.body as RespuestaInicioSesion;
+    await registrar('198.51.100.3', solicitud('3059990010')).expect(409);
 
     const resultado = await prisma.cliente.findMany({
       where: { id: { in: idsClientesFixture } },
@@ -224,12 +224,7 @@ describe('Registro de clientes (e2e)', function () {
       ['Más antiguo', null, 'Dirección Más antiguo'],
       ['Más reciente', null, 'Dirección Más reciente'],
     ]);
-    expect(
-      await prisma.reclamoPerfilCliente.findMany({
-        where: { usuarioId: sesion.usuario.id },
-        select: { clienteId: true, motivo: true },
-      }),
-    ).toEqual([{ clienteId: idsClientesFixture[2], motivo: 'conflicto' }]);
+    expect(await prisma.usuario.count({ where: { telefono: '3059990010' } })).toBe(0);
   });
 
   it('el teléfono de un usuario existente responde 409 con el mensaje para iniciar sesión', async function () {

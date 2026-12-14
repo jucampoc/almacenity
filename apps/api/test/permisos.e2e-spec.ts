@@ -144,6 +144,7 @@ describe('Permisos (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
+    process.env.CENTRAL_ORIGEN = '';
     prisma = clientePropietario();
     await limpiarUsuariosPrueba();
 

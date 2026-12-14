@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
-import type { ClienteResumen, PaginaClientes } from '@almacenity/tipos';
+import type { PaginaClientes, PerfilCliente } from '@almacenity/tipos';
 import { Permiso } from '../../comun/decoradores/permiso.decorator';
 import { UsuarioActual } from '../../comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
@@ -26,13 +26,16 @@ export class ClientesController {
   }
 
   @Get(':id')
-  obtener(@Param('id', VALIDAR_ID) id: number): Promise<ClienteResumen> {
+  obtener(@Param('id', VALIDAR_ID) id: number): Promise<PerfilCliente> {
     return this.servicio.obtener(id);
   }
 
   @Post()
-  crear(@Body() solicitud: CrearClienteDto): Promise<ClienteResumen> {
-    return this.servicio.crear(solicitud);
+  crear(
+    @Body() solicitud: CrearClienteDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<PerfilCliente> {
+    return this.servicio.crear(solicitud, usuario);
   }
 
   @Permiso('clientes.gestionar')
@@ -40,8 +43,9 @@ export class ClientesController {
   actualizar(
     @Param('id', VALIDAR_ID) id: number,
     @Body() solicitud: ActualizarClienteDto,
-  ): Promise<ClienteResumen> {
-    return this.servicio.actualizar(id, solicitud);
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<PerfilCliente> {
+    return this.servicio.actualizar(id, solicitud, usuario);
   }
 
   @Permiso('clientes.gestionar')

@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import type {
   ClienteFiltroPedidos,
@@ -11,6 +22,7 @@ import type {
   PedidoConCliente,
   ResumenPedidosPendientes,
 } from '@almacenity/tipos';
+import { CompraLocalGuard } from '../comun/guards/compra-local.guard';
 import { Permiso } from '../comun/decoradores/permiso.decorator';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
@@ -39,6 +51,7 @@ export class VentasController {
 
   @Permiso('mis_pedidos.crear')
   @LimitarPedidos()
+  @UseGuards(CompraLocalGuard)
   @Post('pedidos')
   async crearPedido(
     @Body() solicitud: CrearPedidoClienteDto,

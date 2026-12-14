@@ -2,7 +2,8 @@ import type { ClienteResumen } from '@almacenity/tipos';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { clavesVentas, clienteRepetido, crearCliente, listarClientes } from '../../../api/ventas';
+import { ErrorApi } from '../../../api/cliente';
+import { clavesVentas, crearCliente, listarClientes } from '../../../api/ventas';
 import { CampoTexto } from '../../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../../componentes/formulario/ErroresApi';
 import {
@@ -31,24 +32,17 @@ function FormularioCliente({ alElegir }: { alElegir: (cliente: ClienteResumen) =
   const [direccion, asignarDireccion] = useState('');
   const [guardando, asignarGuardando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
-  const [repetido, asignarRepetido] = useState<ClienteResumen | null>(null);
 
   async function guardar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     asignarGuardando(true);
     asignarError(null);
-    asignarRepetido(null);
     try {
       const creado = await crearCliente({ nombre, telefono, direccion });
       void clienteConsultas.invalidateQueries({ queryKey: clavesVentas.clientes });
       alElegir(creado);
     } catch (motivo) {
-      const existente = clienteRepetido(motivo);
-      if (existente) {
-        asignarRepetido(existente);
-      } else {
-        asignarError(motivo);
-      }
+      asignarError(motivo);
       asignarGuardando(false);
     }
   }
@@ -90,25 +84,10 @@ function FormularioCliente({ alElegir }: { alElegir: (cliente: ClienteResumen) =
         }}
       />
       <ErroresApi error={error} />
-      {repetido && (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-md bg-advertencia-suave p-4 text-advertencia-texto"
-        >
-          <p className="font-semibold">Ya existe un cliente con ese teléfono</p>
-          <div className={CLASES_TARJETA}>
-            <DatosCliente cliente={repetido} />
-          </div>
-          <button
-            type="button"
-            onClick={function () {
-              alElegir(repetido);
-            }}
-            className={`${CLASES_BOTON_PRINCIPAL} self-start`}
-          >
-            Usar este cliente
-          </button>
-        </div>
+      {error instanceof ErrorApi && error.estado === 409 && (
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          Si el cliente ya está registrado, búscalo arriba por su nombre o su teléfono.
+        </p>
       )}
       <button type="submit" disabled={guardando} className={`${CLASES_BOTON_PRINCIPAL} self-start`}>
         {guardando ? 'Guardando…' : 'Guardar cliente'}

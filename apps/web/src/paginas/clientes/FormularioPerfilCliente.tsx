@@ -1,20 +1,19 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
-import { clienteRepetido } from '../../api/ventas';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
-import { DatosCliente } from '../../componentes/pedidos/DatosCliente';
 
 export interface DatosPerfilCliente {
   nombre: string;
   telefono: string;
   direccion: string;
+  correoContacto: string | null;
 }
 
 interface PropiedadesFormularioPerfilCliente {
   inicial: DatosPerfilCliente;
+  correoVerificado?: boolean;
   titulo: string;
   textoBoton: string;
   pendiente: boolean;
@@ -26,6 +25,7 @@ interface PropiedadesFormularioPerfilCliente {
 
 export function FormularioPerfilCliente({
   inicial,
+  correoVerificado,
   titulo,
   textoBoton,
   pendiente,
@@ -37,13 +37,17 @@ export function FormularioPerfilCliente({
   const [nombre, asignarNombre] = useState(inicial.nombre);
   const [telefono, asignarTelefono] = useState(inicial.telefono);
   const [direccion, asignarDireccion] = useState(inicial.direccion);
-  const repetido = clienteRepetido(error);
+  const [correoContacto, asignarCorreoContacto] = useState(inicial.correoContacto ?? '');
+  const correo = correoContacto.trim() || null;
   const sinCambios =
-    nombre === inicial.nombre && telefono === inicial.telefono && direccion === inicial.direccion;
+    nombre === inicial.nombre &&
+    telefono === inicial.telefono &&
+    direccion === inicial.direccion &&
+    correo === inicial.correoContacto;
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    alEnviar({ nombre, telefono, direccion });
+    alEnviar({ nombre, telefono, direccion, correoContacto: correo });
   }
 
   return (
@@ -85,22 +89,25 @@ export function FormularioPerfilCliente({
           asignarDireccion(evento.target.value);
         }}
       />
-      {repetido ? (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-md bg-advertencia-suave p-4 text-advertencia-texto"
-        >
-          <p className="font-semibold">Ya existe un cliente con ese teléfono</p>
-          <div className="flex rounded-lg border border-borde bg-superficie p-4">
-            <DatosCliente cliente={repetido} />
-          </div>
-          <Link to={`/clientes/${repetido.id}`} className="font-semibold underline">
-            Ver este cliente
-          </Link>
-        </div>
-      ) : (
-        <ErroresApi error={error} />
-      )}
+      <CampoTexto
+        id="cliente-correo-contacto"
+        etiqueta="Correo de contacto (opcional)"
+        type="email"
+        autoComplete="off"
+        maxLength={254}
+        ayuda={
+          inicial.correoContacto && correo === inicial.correoContacto
+            ? correoVerificado
+              ? 'Verificado por el cliente.'
+              : 'Sin verificar: el cliente lo confirma con un código al reclamar su perfil.'
+            : 'No es su correo de acceso. El cliente podrá confirmarlo para reclamar este perfil.'
+        }
+        value={correoContacto}
+        onChange={function (evento) {
+          asignarCorreoContacto(evento.target.value);
+        }}
+      />
+      <ErroresApi error={error} />
       {exito && sinCambios && <AvisoExito mensaje={exito} />}
       <div>
         <button

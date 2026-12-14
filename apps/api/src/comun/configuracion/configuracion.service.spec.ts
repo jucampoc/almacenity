@@ -36,7 +36,7 @@ describe('ConfiguracionService', function () {
     ).toEqual({
       whatsappBodega: '573001112233',
       comprasDisponibles: true,
-      compraCentral: false,
+      compraCentral: 'no_configurada',
     });
     expect(
       servicio.obtenerPublica({
@@ -48,7 +48,7 @@ describe('ConfiguracionService', function () {
     ).toEqual({
       whatsappBodega: '573001112233',
       comprasDisponibles: true,
-      compraCentral: false,
+      compraCentral: 'no_configurada',
     });
   });
 
@@ -63,7 +63,7 @@ describe('ConfiguracionService', function () {
     ).toEqual({
       whatsappBodega: '573132788496',
       comprasDisponibles: true,
-      compraCentral: false,
+      compraCentral: 'no_configurada',
     });
     expect(
       servicio.obtenerPublica({
@@ -75,7 +75,7 @@ describe('ConfiguracionService', function () {
     ).toEqual({
       whatsappBodega: null,
       comprasDisponibles: true,
-      compraCentral: false,
+      compraCentral: 'no_configurada',
     });
   });
 
@@ -87,7 +87,7 @@ describe('ConfiguracionService', function () {
         estadoOperativo: 'activa',
         codigoEmpresa: null,
       }),
-    ).toEqual({ whatsappBodega: null, comprasDisponibles: true, compraCentral: false });
+    ).toEqual({ whatsappBodega: null, comprasDisponibles: true, compraCentral: 'no_configurada' });
   });
 
   it('con la empresa suspendida conserva el número y desactiva las compras (15j)', function () {
@@ -101,45 +101,42 @@ describe('ConfiguracionService', function () {
     ).toEqual({
       whatsappBodega: '573001112233',
       comprasDisponibles: false,
-      compraCentral: false,
+      compraCentral: 'no_configurada',
     });
   });
 
-  it('ofrece la compra central solo con CENTRAL_ORIGEN, código de empresa y la empresa operativa', function () {
-    const central = new ConfiguracionService(
-      new ConfigService({ CENTRAL_ORIGEN: 'https://app.ejemplo.test' }),
-    );
-    expect(
-      central.obtenerPublica({
-        id: 2,
-        whatsapp: null,
-        estadoOperativo: 'activa',
-        codigoEmpresa: 'tienda',
-      }).compraCentral,
-    ).toBe(true);
-    expect(
-      central.obtenerPublica({
-        id: 2,
-        whatsapp: null,
-        estadoOperativo: 'activa',
-        codigoEmpresa: null,
-      }).compraCentral,
-    ).toBe(false);
-    expect(
-      central.obtenerPublica({
-        id: 2,
-        whatsapp: null,
-        estadoOperativo: 'suspendida',
-        codigoEmpresa: 'tienda',
-      }).compraCentral,
-    ).toBe(false);
-    expect(
-      servicio.obtenerPublica({
-        id: 2,
-        whatsapp: null,
-        estadoOperativo: 'activa',
-        codigoEmpresa: 'tienda',
-      }).compraCentral,
-    ).toBe(false);
+  const COMPLETA = {
+    CENTRAL_ORIGEN: 'https://app.ejemplo.test',
+    DOMINIO_PUBLICO: 'ejemplo.test',
+    LIMITES_CUENTAS_INICIO_SESION_POR_IP: '10',
+    LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION: '10',
+  };
+
+  function estado(variables: Record<string, string>, cambios: object = {}) {
+    return new ConfiguracionService(new ConfigService(variables)).obtenerPublica({
+      id: 2,
+      whatsapp: null,
+      estadoOperativo: 'activa',
+      codigoEmpresa: 'tienda',
+      ...cambios,
+    }).compraCentral;
+  }
+
+  it('con todo configurado ofrece la compra central y sin dominio central no aplica (D169)', function () {
+    expect(estado(COMPLETA)).toBe('disponible');
+    expect(estado({ ...COMPLETA, CENTRAL_ORIGEN: '' })).toBe('no_configurada');
+  });
+
+  it.each([
+    'DOMINIO_PUBLICO',
+    'LIMITES_CUENTAS_INICIO_SESION_POR_IP',
+    'LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION',
+  ])('con el dominio central y sin %s falla cerrada (D169)', function (variable) {
+    expect(estado({ ...COMPLETA, [variable]: '' })).toBe('no_disponible');
+  });
+
+  it('con el dominio central, sin código o suspendida, falla cerrada (D169)', function () {
+    expect(estado(COMPLETA, { codigoEmpresa: null })).toBe('no_disponible');
+    expect(estado(COMPLETA, { estadoOperativo: 'suspendida' })).toBe('no_disponible');
   });
 });

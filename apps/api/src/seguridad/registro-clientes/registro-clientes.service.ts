@@ -20,11 +20,10 @@ import {
 } from '../cuentas/mensajes-cuentas';
 import { TareasCuentasService } from '../cuentas/tareas-cuentas';
 import { TextosLegalesService } from '../cuentas/textos-legales';
-import {
-  hashearContrasenaCuenta,
-  verificarContrasenaCuenta,
-} from '../contrasenas/contrasena-cuenta';
+import { hashearContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
+import { CodigosCuentaRepository } from '../codigos-cuenta/codigos-cuenta.repository';
 import { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
+import { MENSAJE_ENVIO_NO_DISPONIBLE } from '../enlaces/mensajes-enlaces';
 import { normalizarCorreoCuenta } from '../enlaces/vigencias-enlaces';
 import { normalizarCodigoEmpresa } from '../entrada/entrada-central.service';
 import {
@@ -38,7 +37,6 @@ import {
   hashCodigoRegistro,
   MAXIMO_INTENTOS_CODIGO,
   MENSAJE_CODIGO_NO_VALIDO,
-  MENSAJE_PROMOCIONES_CAMBIARON,
   MENSAJE_REGISTRO_SOLICITADO,
   VIGENCIA_CODIGO_REGISTRO_MS,
 } from './reglas-registro-clientes';
@@ -57,6 +55,7 @@ export class RegistroClientesService {
     private readonly central: CentralCuentasService,
     private readonly textosLegales: TextosLegalesService,
     private readonly repositorio: RegistroClientesRepository,
+    private readonly codigos: CodigosCuentaRepository,
     private readonly cuentas: CuentasRepository,
     private readonly activacion: ActivacionService,
     private readonly limites: LimitesCuentasService,
@@ -70,7 +69,10 @@ export class RegistroClientesService {
     if (!textos) {
       throw new ServiceUnavailableException(MENSAJE_TEXTOS_NO_CONFIGURADOS);
     }
-    return { textos, promociones: this.textosLegales.promociones };
+    if (!this.envio.disponible()) {
+      throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
+    }
+    return { textos };
   }
 
   async registrar(
@@ -90,23 +92,16 @@ export class RegistroClientesService {
     const empresa = await this.central.empresa(solicitud.codigoEmpresa);
     if (empresa) {
       const emitir = this.emitir.bind(this);
-      const nombre = solicitud.nombre.trim();
-      const contrasena = solicitud.contrasena;
       this.tareas.lanzar('registro de cliente', function () {
-        return emitir(empresa.id, nombre, correo, contrasena);
+        return emitir(empresa.id, correo);
       });
     }
     return { mensaje: MENSAJE_REGISTRO_SOLICITADO };
   }
 
-  private async emitir(
-    empresaId: number,
-    nombre: string,
-    correo: string,
-    contrasena: string,
-  ): Promise<void> {
-    const contrasenaHash = await hashearContrasenaCuenta(contrasena);
+  private async emitir(empresaId: number, correo: string): Promise<void> {
     const repositorio = this.repositorio;
+    const codigos = this.codigos;
     const envio = await repositorio.enEmpresa<Envio>(empresaId, async function (tx) {
       const existente = await repositorio.bloquearCuentaPorCorreo(tx, empresaId, correo);
       if (existente && (existente.activadaEn !== null || existente.clase !== 'cliente')) {
@@ -115,28 +110,19 @@ export class RegistroClientesService {
       let usuarioId: number;
       if (existente) {
         usuarioId = existente.id;
-        await repositorio.actualizarPendiente(tx, empresaId, usuarioId, {
-          nombre,
-          correo,
-          contrasenaHash,
-        });
-        await repositorio.invalidarCodigos(tx, empresaId, usuarioId);
       } else {
         const rolId = await repositorio.rolCliente(tx, empresaId);
         if (rolId === null) {
           return null;
         }
-        usuarioId = await repositorio.crearPendiente(tx, empresaId, rolId, {
-          nombre,
-          correo,
-          contrasenaHash,
-        });
+        usuarioId = await repositorio.crearPendiente(tx, empresaId, rolId, correo);
       }
       const codigo = generarCodigoRegistro();
-      await repositorio.crearCodigo(
+      await codigos.emitir(
         tx,
         empresaId,
         usuarioId,
+        'registro_cliente',
         hashCodigoRegistro(empresaId, usuarioId, codigo),
         VIGENCIA_CODIGO_REGISTRO_MS,
       );
@@ -163,12 +149,6 @@ export class RegistroClientesService {
     ) {
       throw new ConflictException(MENSAJE_TEXTOS_CAMBIARON);
     }
-    if (
-      solicitud.promociones !== undefined &&
-      solicitud.promociones !== this.textosLegales.promociones?.version
-    ) {
-      throw new ConflictException(MENSAJE_PROMOCIONES_CAMBIARON);
-    }
     return { terminos, aviso };
   }
 
@@ -193,45 +173,52 @@ export class RegistroClientesService {
       throw codigoNoValido();
     }
     const repositorio = this.repositorio;
+    const codigos = this.codigos;
     const cuentas = this.cuentas;
     const verificada = await repositorio.enEmpresa<Verificacion>(empresa.id, async function (tx) {
       const cuenta = await repositorio.bloquearCuentaPorCorreo(tx, empresa.id, correo);
       if (!cuenta || cuenta.activadaEn !== null || cuenta.clase !== 'cliente') {
         return null;
       }
-      const pendiente = await repositorio.bloquearCodigoPendiente(tx, empresa.id, cuenta.id);
+      const pendiente = await codigos.bloquearPendiente(
+        tx,
+        empresa.id,
+        cuenta.id,
+        'registro_cliente',
+      );
       if (!pendiente) {
         return null;
       }
-      const contrasena = await verificarContrasenaCuenta(
-        solicitud.contrasena,
-        cuenta.contrasenaHash,
-      );
       const coincide = hashesCoinciden(
         pendiente.codigoHash,
         hashCodigoRegistro(empresa.id, cuenta.id, solicitud.codigo),
       );
-      if (!pendiente.vigente || !coincide || !contrasena.valida || !cuenta.contrasenaHash) {
-        await repositorio.registrarIntentoFallido(
+      if (!pendiente.vigente || !coincide) {
+        await codigos.registrarIntentoFallido(
           tx,
           pendiente.id,
           !pendiente.vigente || pendiente.intentos + 1 >= MAXIMO_INTENTOS_CODIGO,
         );
         return null;
       }
-      await repositorio.usarCodigo(tx, pendiente.id);
+      const contrasenaHash = await hashearContrasenaCuenta(solicitud.contrasena);
+      await codigos.usar(tx, pendiente.id);
       await repositorio.verificarCorreo(tx, empresa.id, cuenta.id);
+      await cuentas.fijarDatosActivacion(
+        tx,
+        empresa.id,
+        cuenta.id,
+        solicitud.nombre.trim(),
+        contrasenaHash,
+      );
       await cuentas.registrarAceptaciones(tx, empresa.id, cuenta.id, [
         { finalidad: 'terminos', version: versiones.terminos },
         { finalidad: 'aviso_tratamiento', version: versiones.aviso },
       ]);
-      if (solicitud.promociones !== undefined) {
-        await repositorio.autorizarPromociones(tx, empresa.id, cuenta.id, solicitud.promociones);
-      }
       if (!(await cuentas.activar(tx, empresa.id, cuenta.id))) {
         throw new Error('No se pudo activar la cuenta de cliente registrada.');
       }
-      return { usuarioId: cuenta.id, hash: cuenta.contrasenaHash };
+      return { usuarioId: cuenta.id, hash: contrasenaHash };
     });
     if (!verificada) {
       await this.limites.registrarFallo(intento);

@@ -6,10 +6,12 @@ import type { PedidoCliente, PerfilCompra, VarianteCarrito } from '@almacenity/t
 import { ErrorApi } from '../../api/cliente';
 import {
   condicionesRegistroCliente,
+  confirmarReclamo,
   consumirTraspasoCompra,
   emitirResultadoCompra,
   guardarPerfilCompra,
   obtenerPerfilCompra,
+  pedirCodigoReclamo,
   reclamarPerfil,
   registrarCuentaCliente,
   variantesCompra,
@@ -33,6 +35,8 @@ const variantes = vi.mocked(variantesCompra);
 const perfilActual = vi.mocked(obtenerPerfilCompra);
 const guardarPerfil = vi.mocked(guardarPerfilCompra);
 const reclamar = vi.mocked(reclamarPerfil);
+const pedirCodigo = vi.mocked(pedirCodigoReclamo);
+const confirmarCodigo = vi.mocked(confirmarReclamo);
 const condiciones = vi.mocked(condicionesRegistroCliente);
 const registrar = vi.mocked(registrarCuentaCliente);
 const verificar = vi.mocked(verificarRegistroCliente);
@@ -60,6 +64,8 @@ const PERFIL: PerfilCompra = {
   nombre: 'Ana Compra',
   direccion: 'Calle 8 # 1-2',
   telefono: null,
+  correoContacto: null,
+  correoContactoVerificado: false,
   activo: true,
 };
 const PEDIDO = { numero: 45, total: 30000 } as PedidoCliente;
@@ -93,7 +99,7 @@ describe('compra en el dominio central', function () {
     sessionStorage.clear();
     localStorage.clear();
     variantes.mockResolvedValue([VARIANTE]);
-    perfilActual.mockResolvedValue({ perfil: PERFIL });
+    perfilActual.mockResolvedValue({ perfil: PERFIL, promociones: null });
   });
 
   describe('traspaso', function () {
@@ -171,10 +177,7 @@ describe('compra en el dominio central', function () {
       expect(perfilActual).not.toHaveBeenCalled();
     });
 
-    it.each([
-      { caso: 'sin promociones', marcar: false },
-      { caso: 'con promociones autorizadas', marcar: true },
-    ])('registra y verifica con las versiones aceptadas, $caso', async function ({ marcar }) {
+    it('pide solo el correo y fija nombre y contraseña junto con el código (D168)', async function () {
       const usuario = userEvent.setup();
       const sesion = crearSesion();
       condiciones.mockResolvedValue({
@@ -182,7 +185,6 @@ describe('compra en el dominio central', function () {
           { finalidad: 'terminos', version: 't-1', url: 'https://textos.prueba/t' },
           { finalidad: 'aviso_tratamiento', version: 'a-1', url: 'https://textos.prueba/a' },
         ],
-        promociones: { canal: 'correo', version: 'p-1', url: 'https://textos.prueba/p' },
       });
       registrar.mockResolvedValue({ mensaje: 'Revisa tu correo.' });
       const resultado = { codigoEmpresa: 'bodega', venceEn: '2027-01-20T00:00:00.000Z' };
@@ -190,22 +192,21 @@ describe('compra en el dominio central', function () {
       renderizar(RUTA, sesion);
 
       await usuario.click(await screen.findByRole('button', { name: 'Crear cuenta' }));
-      const promociones = await screen.findByLabelText(/Quiero recibir promociones/);
-      expect(promociones).not.toBeChecked();
-      if (marcar) {
-        await usuario.click(promociones);
-      }
-      await usuario.type(screen.getByLabelText('Nombre'), 'Ana');
-      await usuario.type(screen.getByLabelText('Correo'), 'ana@correo.co');
-      await usuario.type(screen.getByLabelText('Contraseña nueva'), CONTRASENA);
-      await usuario.type(screen.getByLabelText('Confirma la contraseña'), CONTRASENA);
-      await usuario.click(screen.getByLabelText(/Acepto los términos/));
-      await usuario.click(screen.getByLabelText(/Acepto el aviso/));
-      const botones = screen.getAllByRole('button', { name: 'Crear cuenta' });
-      await usuario.click(botones[botones.length - 1]);
+      await usuario.type(await screen.findByLabelText('Correo'), 'ana@correo.co');
+      expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument();
+      await usuario.click(screen.getByRole('button', { name: 'Enviar código' }));
+      expect(registrar).toHaveBeenCalledWith({ codigoEmpresa: 'bodega', correo: 'ana@correo.co' });
 
       await usuario.type(await screen.findByLabelText('Código de verificación'), '123456');
-      await usuario.click(screen.getByRole('button', { name: 'Verificar y continuar' }));
+      await usuario.type(screen.getByLabelText('Nombre'), 'Ana');
+      await usuario.type(screen.getByLabelText('Contraseña nueva'), CONTRASENA);
+      await usuario.type(screen.getByLabelText('Confirma la contraseña'), CONTRASENA);
+      expect(screen.queryByLabelText(/promociones/)).not.toBeInTheDocument();
+      const enviar = screen.getByRole('button', { name: 'Crear cuenta y continuar' });
+      expect(enviar).toBeDisabled();
+      await usuario.click(screen.getByLabelText(/Acepto los términos/));
+      await usuario.click(screen.getByLabelText(/Acepto el aviso/));
+      await usuario.click(enviar);
 
       await waitFor(function () {
         expect(sesion.aplicarResultadoCentral).toHaveBeenCalledWith(resultado);
@@ -213,10 +214,10 @@ describe('compra en el dominio central', function () {
       expect(verificar).toHaveBeenCalledWith({
         codigoEmpresa: 'bodega',
         correo: 'ana@correo.co',
-        contrasena: CONTRASENA,
         codigo: '123456',
+        nombre: 'Ana',
+        contrasena: CONTRASENA,
         aceptaciones: { terminos: 't-1', avisoTratamiento: 'a-1' },
-        ...(marcar ? { promociones: 'p-1' } : {}),
       });
       expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toContain(CONTRASENA);
     });
@@ -229,8 +230,8 @@ describe('compra en el dominio central', function () {
 
     it('exige los datos de entrega antes de confirmar; el teléfono es opcional', async function () {
       const usuario = userEvent.setup();
-      perfilActual.mockResolvedValue({ perfil: null });
-      guardarPerfil.mockResolvedValue({ perfil: PERFIL });
+      perfilActual.mockResolvedValueOnce({ perfil: null, promociones: null });
+      guardarPerfil.mockResolvedValue({ perfil: PERFIL, promociones: null });
       renderizar(RUTA, sesionCliente());
 
       await usuario.type(await screen.findByLabelText('Nombre'), PERFIL.nombre);
@@ -246,20 +247,98 @@ describe('compra en el dominio central', function () {
     });
 
     it('un perfil inactivo no confirma y conserva el acceso a sus pedidos', async function () {
-      perfilActual.mockResolvedValue({ perfil: { ...PERFIL, activo: false } });
+      perfilActual.mockResolvedValue({
+        perfil: { ...PERFIL, activo: false },
+        promociones: null,
+      });
       renderizar(RUTA, sesionCliente());
 
       expect(await screen.findByRole('link', { name: 'Ver mis pedidos' })).toBeVisible();
       expect(screen.queryByRole('button', { name: /Confirmar pedido/ })).not.toBeInTheDocument();
     });
 
-    it('reclamar exige confirmación expresa y no vincula ni completa el perfil', async function () {
+    it('las promociones llegan desmarcadas, son del perfil y solo se envían si se marcan (D166)', async function () {
       const usuario = userEvent.setup();
-      perfilActual.mockResolvedValue({ perfil: null });
+      const promociones = {
+        canal: 'correo',
+        version: 'p-1',
+        url: 'https://textos.prueba/p',
+      } as const;
+      perfilActual.mockResolvedValueOnce({ perfil: null, promociones });
+      guardarPerfil.mockResolvedValue({ perfil: PERFIL, promociones });
+      renderizar(RUTA, sesionCliente());
+
+      const casilla = await screen.findByLabelText(/Quiero recibir promociones/);
+      expect(casilla).not.toBeChecked();
+      await usuario.click(casilla);
+      await usuario.type(screen.getByLabelText('Nombre'), PERFIL.nombre);
+      await usuario.type(screen.getByLabelText('Dirección de entrega'), PERFIL.direccion);
+      await usuario.type(screen.getByLabelText(/Correo de contacto/), 'casa@correo.co');
+      await usuario.click(screen.getByRole('button', { name: 'Guardar y continuar' }));
+
+      expect(await screen.findByRole('button', { name: /Confirmar pedido/ })).toBeEnabled();
+      expect(guardarPerfil).toHaveBeenCalledWith({
+        nombre: PERFIL.nombre,
+        direccion: PERFIL.direccion,
+        correoContacto: 'casa@correo.co',
+        promociones: 'p-1',
+      });
+    });
+
+    it('reclama con el código del correo de contacto y, al vincular, usa ese perfil', async function () {
+      const usuario = userEvent.setup();
+      perfilActual.mockResolvedValueOnce({ perfil: null, promociones: null });
+      pedirCodigo.mockResolvedValue({ mensaje: 'Si el perfil existe, enviamos un código.' });
+      confirmarCodigo.mockRejectedValueOnce(new ErrorApi(400, ['El código no es válido.']));
+      confirmarCodigo.mockResolvedValueOnce({ vinculado: true, mensaje: 'Vinculado.' });
+      renderizar(RUTA, sesionCliente());
+
+      await usuario.click(await screen.findByRole('button', { name: /Reclamar ese perfil/ }));
+      await usuario.type(screen.getByLabelText(/Correo con el que la tienda/), 'ana@casa.co');
+      expect(screen.getByRole('button', { name: 'Enviar código' })).toBeDisabled();
+      await usuario.click(screen.getByLabelText(/Confirmo que ese perfil es mío/));
+      await usuario.click(screen.getByRole('button', { name: 'Enviar código' }));
+      expect(await screen.findByText(/Si el perfil existe/)).toBeVisible();
+      expect(pedirCodigo).toHaveBeenCalledWith('ana@casa.co');
+
+      const vincular = screen.getByRole('button', { name: /Vincular el perfil/ });
+      await usuario.type(screen.getByLabelText(/Código del correo/), '000000');
+      await usuario.click(vincular);
+      expect(await screen.findByText('El código no es válido.')).toBeVisible();
+      await usuario.type(screen.getByLabelText(/Código del correo/), '123456');
+      await usuario.click(vincular);
+
+      expect(await screen.findByRole('button', { name: /Confirmar pedido/ })).toBeEnabled();
+      expect(confirmarCodigo).toHaveBeenLastCalledWith('ana@casa.co', '123456');
+    });
+
+    it('si el reclamo queda en revisión no vincula ni completa el perfil', async function () {
+      const usuario = userEvent.setup();
+      perfilActual.mockResolvedValue({ perfil: null, promociones: null });
+      pedirCodigo.mockResolvedValue({ mensaje: 'Enviamos un código.' });
+      confirmarCodigo.mockResolvedValue({ vinculado: false, mensaje: 'Quedó en revisión.' });
+      renderizar(RUTA, sesionCliente());
+
+      await usuario.click(await screen.findByRole('button', { name: /Reclamar ese perfil/ }));
+      await usuario.type(screen.getByLabelText(/Correo con el que la tienda/), 'ana@casa.co');
+      await usuario.click(screen.getByLabelText(/Confirmo que ese perfil es mío/));
+      await usuario.click(screen.getByRole('button', { name: 'Enviar código' }));
+      await usuario.type(await screen.findByLabelText(/Código del correo/), '123456');
+      await usuario.click(screen.getByRole('button', { name: /Vincular el perfil/ }));
+
+      expect(await screen.findByText('Quedó en revisión.')).toBeVisible();
+      expect(perfilActual).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: /Confirmar pedido/ })).not.toBeInTheDocument();
+    });
+
+    it('con solo un teléfono registra la solicitud, exige confirmación y no vincula', async function () {
+      const usuario = userEvent.setup();
+      perfilActual.mockResolvedValue({ perfil: null, promociones: null });
       reclamar.mockResolvedValue({ mensaje: 'Recibimos tu solicitud.' });
       renderizar(RUTA, sesionCliente());
 
       await usuario.click(await screen.findByRole('button', { name: /Reclamar ese perfil/ }));
+      await usuario.click(screen.getByRole('button', { name: 'La tienda solo tiene mi teléfono' }));
       await usuario.type(screen.getByLabelText(/Teléfono con el que/), '3001234567');
       const enviar = screen.getByRole('button', { name: 'Enviar solicitud' });
       expect(enviar).toBeDisabled();

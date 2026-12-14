@@ -7,6 +7,7 @@ import {
   IsDefined,
   IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Max,
   MaxLength,
@@ -15,17 +16,22 @@ import {
 } from 'class-validator';
 import type {
   LineaTraspasoCompra,
+  SolicitudConfirmarReclamo,
   SolicitudConsumirTraspaso,
   SolicitudPerfilCompra,
   SolicitudReclamoPerfil,
+  SolicitudReclamoPorCorreo,
   SolicitudResultadoCompra,
   SolicitudTraspasoCompra,
 } from '@almacenity/tipos';
 import { MENSAJES_PEDIDO } from '../../dto/mensajes-ventas';
 import {
+  MENSAJES_CUENTAS_DTO,
   ReglasCodigoEmpresa,
+  ReglasCorreo,
   ReglasTelefonoOpcional,
 } from '../../../seguridad/cuentas/dto/cuentas.dto';
+import { ReglasCodigoVerificacion } from '../../../seguridad/registro-clientes/dto/registro-clientes.dto';
 import { ReglasDireccion, ReglasNombre, ReglasTelefono } from '../../../seguridad/dto/reglas-datos';
 
 export const MENSAJES_COMPRA_DTO = {
@@ -77,6 +83,15 @@ export class PerfilCompraDto implements SolicitudPerfilCompra {
 
   @ReglasTelefonoOpcional()
   telefono?: string;
+
+  @ReglasCorreo()
+  @IsOptional()
+  correoContacto?: string | null;
+
+  @MaxLength(100, { message: MENSAJES_CUENTAS_DTO.version })
+  @IsString({ message: MENSAJES_CUENTAS_DTO.version })
+  @IsOptional()
+  promociones?: string;
 }
 
 export class ReclamoPerfilDto implements SolicitudReclamoPerfil {
@@ -85,6 +100,22 @@ export class ReclamoPerfilDto implements SolicitudReclamoPerfil {
 
   @Equals(true, { message: MENSAJES_COMPRA_DTO.confirmacion })
   confirmo: boolean;
+}
+
+export class ReclamoPorCorreoDto implements SolicitudReclamoPorCorreo {
+  @ReglasCorreo()
+  correo: string;
+
+  @Equals(true, { message: MENSAJES_COMPRA_DTO.confirmacion })
+  confirmo: boolean;
+}
+
+export class ConfirmarReclamoDto implements SolicitudConfirmarReclamo {
+  @ReglasCorreo()
+  correo: string;
+
+  @ReglasCodigoVerificacion()
+  codigo: string;
 }
 
 export class ResultadoCompraDto implements SolicitudResultadoCompra {

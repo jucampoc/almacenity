@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
+import { useCompraCentral } from '../carrito/useCompraCentral';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
@@ -10,6 +11,7 @@ import { useSesion } from '../sesion/useSesion';
 
 export function PaginaIniciarSesion() {
   const { usuario, cargando, iniciarSesion } = useSesion();
+  const compraCentral = useCompraCentral();
   const navegar = useNavigate();
   const ubicacion = useLocation();
   const estado = ubicacion.state as EstadoInicioSesion | null;
@@ -84,16 +86,18 @@ export function PaginaIniciarSesion() {
             {enviando ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
-        <p className="mt-6 text-center text-cuerpo-pequeno text-texto-suave">
-          ¿No tienes cuenta?{' '}
-          <Link
-            to="/registro"
-            state={estado ? { origen: estado.origen } : undefined}
-            className="font-semibold text-texto-primario underline"
-          >
-            Créala
-          </Link>
-        </p>
+        {compraCentral === 'no_configurada' && (
+          <p className="mt-6 text-center text-cuerpo-pequeno text-texto-suave">
+            ¿No tienes cuenta?{' '}
+            <Link
+              to="/registro"
+              state={estado ? { origen: estado.origen } : undefined}
+              className="font-semibold text-texto-primario underline"
+            >
+              Créala
+            </Link>
+          </p>
+        )}
         <Link
           to="/entrar"
           state={estado ? { origen: estado.origen } : undefined}

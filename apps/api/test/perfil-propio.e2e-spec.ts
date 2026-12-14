@@ -208,7 +208,7 @@ describe('Perfil propio (e2e)', function () {
         .expect(409);
 
       expect((respuesta.body as { message: string }).message).toBe(
-        'El teléfono ya está registrado',
+        'No se pudo guardar el perfil con ese teléfono. Revisa el número o usa otro.',
       );
       expect((await prisma.usuario.findUniqueOrThrow({ where: { id: cliente.id } })).telefono).toBe(
         `${PREFIJO}08`,

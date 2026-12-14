@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
 import { hashSync } from 'bcryptjs';
 import { verificarContrasenaCuenta } from './contrasenas/contrasena-cuenta';
+import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from '../comun/clientes/telefono-cliente';
 import { Prisma } from '../generated/prisma/client';
 import type { JwtService } from '@nestjs/jwt';
 import type { SeguridadRepository, Transaccion } from './seguridad.repository';
@@ -38,6 +39,8 @@ describe('SeguridadService: perfil propio', function () {
     buscarUsuarioPorTelefono: jest.fn(),
     actualizarUsuario: jest.fn(),
     actualizarTelefonoCliente: jest.fn(),
+    bloquearPerfilPorTelefono: jest.fn(),
+    registrarRechazoTelefono: jest.fn(),
     buscarUsuarioVigente: jest.fn(),
     buscarUsuarioPorId: jest.fn(),
     actualizarContrasena: jest.fn(),
@@ -111,6 +114,28 @@ describe('SeguridadService: perfil propio', function () {
       );
       expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
       expect(repositorio.actualizarTelefonoCliente).not.toHaveBeenCalled();
+    });
+
+    it('un cliente recibe el mismo rechazo genérico con el teléfono de otro perfil o de otra cuenta (D167)', async function () {
+      repositorio.bloquearUsuarioActivo.mockResolvedValue(usuario({ clase: 'cliente' }));
+      repositorio.bloquearPerfilPorTelefono.mockResolvedValue(31);
+
+      await expect(servicio.actualizarPerfil(9, 1, { telefono: '3000000001' })).rejects.toThrow(
+        new ConflictException(MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE),
+      );
+      expect(repositorio.bloquearPerfilPorTelefono).toHaveBeenCalledWith(TX, 1, '3000000001', 9);
+      expect(repositorio.registrarRechazoTelefono).toHaveBeenCalledWith(1, {
+        telefono: '3000000001',
+        clienteId: 31,
+        operacion: 'edicion',
+        realizadoPorId: 9,
+      });
+
+      repositorio.buscarUsuarioPorTelefono.mockResolvedValue(usuario({ id: 2 }));
+      await expect(servicio.actualizarPerfil(9, 1, { telefono: '3000000001' })).rejects.toThrow(
+        new ConflictException(MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE),
+      );
+      expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
     });
 
     it('convierte la carrera de la restricción única en 409', async function () {

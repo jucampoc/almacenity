@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { useCarrito } from '../../carrito/useCarrito';
 import { useComprasDisponibles } from '../../carrito/useComprasDisponibles';
 import { useCompraCentral } from '../../carrito/useCompraCentral';
+import { AvisoCompraNoDisponible } from '../../componentes/catalogo/AvisoCompraNoDisponible';
 import { BotonContinuarCompra } from '../../componentes/catalogo/BotonContinuarCompra';
 import {
   MAXIMO_LINEAS_CARRITO,
@@ -130,17 +131,26 @@ function AccionesFinales() {
   if (!comprasDisponibles) {
     return null;
   }
-  if (!usuario) {
-    return compraCentral ? <BotonContinuarCompra /> : <AccionesVisitante />;
+  if (usuario && usuario.clase !== 'cliente') {
+    return <AvisoCuentaPersonal />;
   }
-  if (usuario.clase === 'cliente') {
+  if (compraCentral === 'cargando') {
+    return null;
+  }
+  if (compraCentral === 'no_disponible') {
+    return <AvisoCompraNoDisponible />;
+  }
+  if (compraCentral === 'disponible') {
+    return <BotonContinuarCompra />;
+  }
+  if (usuario) {
     return (
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <BotonGenerarPedido />
       </div>
     );
   }
-  return <AvisoCuentaPersonal />;
+  return <AccionesVisitante />;
 }
 
 function textoProductos(cantidad: number): string {

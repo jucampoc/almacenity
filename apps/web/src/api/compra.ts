@@ -7,6 +7,7 @@ import type {
   RespuestaSolicitudEnviada,
   ResultadoActivacion,
   ResultadoCompraTienda,
+  ResultadoReclamoPerfil,
   SolicitudPerfilCompra,
   SolicitudRegistroCuentaCliente,
   SolicitudVerificarRegistroCliente,
@@ -95,6 +96,20 @@ export function reclamarPerfil(telefono: string): Promise<RespuestaSolicitudEnvi
   return solicitar<RespuestaSolicitudEnviada>('/ventas/compra/reclamos', {
     metodo: 'POST',
     cuerpo: { telefono, confirmo: true },
+  });
+}
+
+export function pedirCodigoReclamo(correo: string): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/ventas/compra/reclamos/correo', {
+    metodo: 'POST',
+    cuerpo: { correo, confirmo: true },
+  });
+}
+
+export function confirmarReclamo(correo: string, codigo: string): Promise<ResultadoReclamoPerfil> {
+  return solicitar<ResultadoReclamoPerfil>('/ventas/compra/reclamos/correo/confirmar', {
+    metodo: 'POST',
+    cuerpo: { correo, codigo },
   });
 }
 

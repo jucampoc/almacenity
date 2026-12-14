@@ -1,3 +1,5 @@
+import type { EstadoCompraCentral } from '@almacenity/tipos';
+import { obtenerConfiguracionPublica } from '../../api/configuracion';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PedidoCliente, VarianteCarrito } from '@almacenity/tipos';
@@ -20,6 +22,11 @@ import {
   TOALLA_CATALOGO,
 } from '../../pruebas/catalogo';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+
+vi.mock('../../api/configuracion', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/configuracion')>();
+  return { ...original, obtenerConfiguracionPublica: vi.fn() };
+});
 
 vi.mock('../../api/catalogo', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/catalogo')>();
@@ -96,6 +103,18 @@ const PEDIDO: PedidoCliente = {
   ],
 };
 
+function configurarCompra(compraCentral: EstadoCompraCentral) {
+  vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({
+    whatsappBodega: null,
+    comprasDisponibles: true,
+    compraCentral,
+  });
+}
+
+beforeEach(function () {
+  configurarCompra('no_configurada');
+});
+
 describe('descuentos en el catálogo, el carrito y la confirmación', function () {
   beforeEach(function () {
     localStorage.clear();
@@ -169,6 +188,7 @@ describe('descuentos en el catálogo, el carrito y la confirmación', function (
     const usuario = userEvent.setup();
     renderizarComo(CLIENTE, '/catalogo/carrito/confirmar');
 
+    await screen.findByRole('region', { name: 'Resumen del pedido' });
     await waitFor(function () {
       expect(screen.queryByText('Actualizando tu pedido…')).not.toBeInTheDocument();
     });
@@ -187,6 +207,7 @@ describe('descuentos en el catálogo, el carrito y la confirmación', function (
       .mockResolvedValueOnce({ ...PEDIDO, total: 19800 });
     const usuario = userEvent.setup();
     renderizarComo(CLIENTE, '/catalogo/carrito/confirmar');
+    await screen.findByRole('region', { name: 'Resumen del pedido' });
     await waitFor(function () {
       expect(screen.queryByText('Actualizando tu pedido…')).not.toBeInTheDocument();
     });

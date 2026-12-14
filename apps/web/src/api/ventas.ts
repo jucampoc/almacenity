@@ -4,7 +4,6 @@ import type {
   BusquedaClientesPedidos,
   ClienteFiltroFacturas,
   ClienteFiltroPedidos,
-  ClienteResumen,
   DetallePedidoCliente,
   DetalleDevolucion,
   DetalleFacturaInterna,
@@ -34,6 +33,7 @@ import type {
   PedidoEntrega,
   PedidoParaDevolucion,
   ResumenPedidosPendientes,
+  PerfilCliente,
   SolicitudActualizarCliente,
   SolicitudCrearCliente,
   SolicitudCrearPedidoCliente,
@@ -159,25 +159,6 @@ function esLineaPrecioCambiado(valor: unknown): valor is LineaPrecioCambiado {
   );
 }
 
-function esClienteResumen(valor: unknown): valor is ClienteResumen {
-  return (
-    esObjeto(valor) &&
-    typeof valor.id === 'number' &&
-    typeof valor.nombre === 'string' &&
-    (typeof valor.telefono === 'string' || valor.telefono === null) &&
-    typeof valor.direccion === 'string' &&
-    typeof valor.tieneCuenta === 'boolean'
-  );
-}
-
-export function clienteRepetido(error: unknown): ClienteResumen | null {
-  if (!(error instanceof ErrorApi) || error.estado !== ESTADO_CONFLICTO || !esObjeto(error.datos)) {
-    return null;
-  }
-  const cliente = error.datos.cliente;
-  return esClienteResumen(cliente) ? cliente : null;
-}
-
 export function pedidoActualDeConflicto<P extends { version: string }>(error: unknown): P | null {
   if (!(error instanceof ErrorApi) || error.estado !== ESTADO_CONFLICTO || !esObjeto(error.datos)) {
     return null;
@@ -266,19 +247,19 @@ export function reactivarCliente(id: number): Promise<void> {
   return solicitar<void>(`${RUTA_CLIENTES}/${id}/reactivar`, { metodo: 'POST' });
 }
 
-export function crearCliente(solicitud: SolicitudCrearCliente): Promise<ClienteResumen> {
-  return solicitar<ClienteResumen>(RUTA_CLIENTES, { metodo: 'POST', cuerpo: solicitud });
+export function crearCliente(solicitud: SolicitudCrearCliente): Promise<PerfilCliente> {
+  return solicitar<PerfilCliente>(RUTA_CLIENTES, { metodo: 'POST', cuerpo: solicitud });
 }
 
-export function obtenerCliente(id: number): Promise<ClienteResumen> {
-  return solicitar<ClienteResumen>(`${RUTA_CLIENTES}/${id}`);
+export function obtenerCliente(id: number): Promise<PerfilCliente> {
+  return solicitar<PerfilCliente>(`${RUTA_CLIENTES}/${id}`);
 }
 
 export function actualizarCliente(
   id: number,
   solicitud: SolicitudActualizarCliente,
-): Promise<ClienteResumen> {
-  return solicitar<ClienteResumen>(`${RUTA_CLIENTES}/${id}`, {
+): Promise<PerfilCliente> {
+  return solicitar<PerfilCliente>(`${RUTA_CLIENTES}/${id}`, {
     metodo: 'PATCH',
     cuerpo: solicitud,
   });

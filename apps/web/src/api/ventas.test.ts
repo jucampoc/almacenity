@@ -6,7 +6,6 @@ import {
   buscarClientesFacturas,
   buscarPedidosParaDevolucion,
   clavesVentas,
-  clienteRepetido,
   editarMiPedido,
   editarPedido,
   eliminarFotoDevolucion,
@@ -762,14 +761,6 @@ describe('mis pedidos', function () {
 });
 
 describe('clientes y pedido por cliente', function () {
-  const CLIENTE = {
-    id: 2,
-    nombre: 'Tienda La Esquina',
-    telefono: '3000000101',
-    direccion: 'Calle 10 # 5-20',
-    tieneCuenta: false,
-  };
-
   beforeEach(function () {
     vi.mocked(solicitar).mockReset();
     vi.mocked(solicitar).mockResolvedValue({});
@@ -807,28 +798,6 @@ describe('clientes y pedido por cliente', function () {
     expect(clavesVentas.listaClientes({ busqueda: 'a' }).slice(0, 2)).toEqual(
       clavesVentas.clientes,
     );
-  });
-
-  it('clienteRepetido devuelve el cliente cuando la forma es válida', function () {
-    const error = new ErrorApi(409, ['Ya existe un cliente con ese teléfono'], {
-      statusCode: 409,
-      message: 'Ya existe un cliente con ese teléfono',
-      error: 'Conflict',
-      cliente: CLIENTE,
-    });
-
-    expect(clienteRepetido(error)).toEqual(CLIENTE);
-  });
-
-  it.each([
-    ['un error que no es ErrorApi', new Error('red')],
-    ['otro estado', new ErrorApi(400, ['x'], { cliente: CLIENTE })],
-    ['sin datos', new ErrorApi(409, ['x'])],
-    ['sin cliente', new ErrorApi(409, ['x'], { message: 'x' })],
-    ['un cliente incompleto', new ErrorApi(409, ['x'], { cliente: { ...CLIENTE, id: '2' } })],
-    ['un cliente sin tieneCuenta', new ErrorApi(409, ['x'], { cliente: { id: 2, nombre: 'A' } })],
-  ])('con %s devuelve null', function (_caso, error) {
-    expect(clienteRepetido(error)).toBeNull();
   });
 });
 

@@ -1,6 +1,10 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { ErrorClienteRepetido } from '@almacenity/tipos';
+import {
+  MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE,
+  TelefonoClienteNoDisponibleException,
+  type RechazoTelefono,
+} from '../../comun/clientes/telefono-cliente';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import type { ClaseUsuario } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
@@ -9,16 +13,14 @@ import {
   type CambiosCliente,
   type ClienteConEstado,
   type ClienteSeleccionado,
+  type PerfilSeleccionado,
   type ConsultaClientes,
   type DatosClienteNuevo,
 } from './clientes.repository';
 import {
-  ClienteRepetidoException,
   ClientesService,
   MENSAJE_CLIENTE_INEXISTENTE,
-  MENSAJE_CLIENTE_REPETIDO,
   MENSAJE_REACTIVAR_SOLO_ADMINISTRADOR,
-  MENSAJE_TELEFONO_NO_DISPONIBLE,
   interpretarBusqueda,
 } from './clientes.service';
 
@@ -37,13 +39,15 @@ function actor(clase: ClaseUsuario, sub = 40): UsuarioAutenticado {
 
 const ADMINISTRADOR = actor('dueno', 41);
 
-function cliente(id: number, nombre: string, cambios: Partial<ClienteSeleccionado> = {}) {
+function cliente(id: number, nombre: string, cambios: Partial<PerfilSeleccionado> = {}) {
   return {
     id,
     nombre,
     telefono: `30000001${String(id).padStart(2, '0')}`,
     direccion: `Calle ${id}`,
     usuarioId: null,
+    correoContacto: null,
+    correoContactoVerificadoEn: null,
     ...cambios,
   };
 }
@@ -76,6 +80,7 @@ describe('ClientesService', function () {
     actualizar: jest.fn<Promise<ClienteSeleccionado>, [Transaccion, number, CambiosCliente]>(),
     bloquear: jest.fn<Promise<ClienteConEstado | null>, [Transaccion, number]>(),
     cambiarEstado: jest.fn<Promise<void>, [Transaccion, number, boolean, number]>(),
+    registrarRechazoTelefono: jest.fn<Promise<void>, [RechazoTelefono]>(),
   };
 
   beforeEach(async function () {
@@ -89,7 +94,13 @@ describe('ClientesService', function () {
     repositorio.buscarActivoPorTelefono.mockResolvedValue(null);
     repositorio.buscarClasePorTelefono.mockResolvedValue(null);
     repositorio.crear.mockImplementation(function (_tx, datos) {
-      return Promise.resolve({ id: 40, usuarioId: null, ...datos });
+      return Promise.resolve({
+        id: 40,
+        usuarioId: null,
+        correoContactoVerificadoEn: null,
+        ...datos,
+        correoContacto: datos.correoContacto ?? null,
+      });
     });
     repositorio.cambiarEstado.mockResolvedValue(undefined);
     repositorio.actualizar.mockImplementation(function (_tx, id, cambios) {
@@ -129,6 +140,8 @@ describe('ClientesService', function () {
         telefono: '3000000101',
         direccion: 'Calle 1',
         tieneCuenta: true,
+        correoContacto: null,
+        correoContactoVerificado: false,
       });
       expect(resultado).toMatchObject({ total: 3, pagina: 1, porPagina: 20, totalPaginas: 1 });
     });
@@ -168,17 +181,22 @@ describe('ClientesService', function () {
 
   describe('crear', function () {
     it('bloquea el teléfono por sus dígitos y crea el cliente sin usuario', async function () {
-      const creado = await servicio.crear({
-        nombre: '  Tienda Nueva ',
-        telefono: '3001234567',
-        direccion: ' Calle 5 ',
-      });
+      const creado = await servicio.crear(
+        {
+          nombre: '  Tienda Nueva ',
+          telefono: '3001234567',
+          direccion: ' Calle 5 ',
+          correoContacto: ' Tienda@Correo.TEST ',
+        },
+        ADMINISTRADOR,
+      );
 
       expect(repositorio.bloquearTelefono).toHaveBeenCalledWith(TX, '3001234567');
       expect(repositorio.crear).toHaveBeenCalledWith(TX, {
         nombre: 'Tienda Nueva',
         telefono: '3001234567',
         direccion: 'Calle 5',
+        correoContacto: 'tienda@correo.test',
       });
       expect(creado).toEqual({
         id: 40,
@@ -186,32 +204,32 @@ describe('ClientesService', function () {
         telefono: '3001234567',
         direccion: 'Calle 5',
         tieneCuenta: false,
+        correoContacto: 'tienda@correo.test',
+        correoContactoVerificado: false,
       });
     });
 
-    it('con un cliente activo del mismo teléfono responde 409 con ese cliente', async function () {
+    it('con el teléfono de otro perfil activo responde 409 sin datos de ese perfil y guarda el detalle interno (D167)', async function () {
       repositorio.buscarActivoPorTelefono.mockResolvedValue(cliente(2, 'Tienda La Esquina'));
 
       const error = await servicio
-        .crear({ nombre: 'Otra', telefono: '3000000102', direccion: 'Calle' })
+        .crear({ nombre: 'Otra', telefono: '3000000102', direccion: 'Calle' }, ADMINISTRADOR)
         .catch(function (motivo: unknown) {
           return motivo;
         });
 
-      expect(error).toBeInstanceOf(ClienteRepetidoException);
-      expect((error as ClienteRepetidoException).getResponse() as ErrorClienteRepetido).toEqual({
+      expect((error as ConflictException).getResponse()).toEqual({
         statusCode: 409,
-        message: MENSAJE_CLIENTE_REPETIDO,
+        message: MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE,
         error: 'Conflict',
-        cliente: {
-          id: 2,
-          nombre: 'Tienda La Esquina',
-          telefono: '3000000102',
-          direccion: 'Calle 2',
-          tieneCuenta: false,
-        },
       });
       expect(repositorio.crear).not.toHaveBeenCalled();
+      expect(repositorio.registrarRechazoTelefono).toHaveBeenCalledWith({
+        telefono: '3000000102',
+        clienteId: 2,
+        operacion: 'alta',
+        realizadoPorId: 41,
+      });
     });
 
     it.each(['dueno', 'empleado', 'desarrollador'] as const)(
@@ -220,12 +238,12 @@ describe('ClientesService', function () {
         repositorio.buscarClasePorTelefono.mockResolvedValue(rol);
 
         const error = await servicio
-          .crear({ nombre: 'Otra', telefono: '3000000003', direccion: 'Calle' })
+          .crear({ nombre: 'Otra', telefono: '3000000003', direccion: 'Calle' }, ADMINISTRADOR)
           .catch(function (motivo: unknown) {
             return motivo;
           });
 
-        expect(error).toEqual(new ConflictException(MENSAJE_TELEFONO_NO_DISPONIBLE));
+        expect((error as ConflictException).message).toBe(MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE);
         expect(JSON.stringify((error as ConflictException).getResponse())).not.toMatch(
           new RegExp(rol, 'i'),
         );
@@ -236,7 +254,10 @@ describe('ClientesService', function () {
     it('si el teléfono es de un usuario cliente sin registro activo, crea el cliente', async function () {
       repositorio.buscarClasePorTelefono.mockResolvedValue('cliente');
 
-      await servicio.crear({ nombre: 'Otra', telefono: '3000000099', direccion: 'Calle' });
+      await servicio.crear(
+        { nombre: 'Otra', telefono: '3000000099', direccion: 'Calle' },
+        ADMINISTRADOR,
+      );
 
       expect(repositorio.crear).toHaveBeenCalled();
     });
@@ -246,7 +267,7 @@ describe('ClientesService', function () {
     it('responde 404 si el perfil no existe, es de otra empresa o está inactivo', async function () {
       repositorio.bloquearActivo.mockResolvedValue(null);
 
-      await expect(servicio.actualizar(9, { nombre: 'X' })).rejects.toThrow(
+      await expect(servicio.actualizar(9, { nombre: 'X' }, ADMINISTRADOR)).rejects.toThrow(
         new NotFoundException(MENSAJE_CLIENTE_INEXISTENTE),
       );
       expect(repositorio.actualizar).not.toHaveBeenCalled();
@@ -255,7 +276,7 @@ describe('ClientesService', function () {
     it('no revisa el teléfono si sus dígitos no cambian', async function () {
       repositorio.bloquearActivo.mockResolvedValue(cliente(2, 'Tienda'));
 
-      await servicio.actualizar(2, { telefono: '300 000 0102', nombre: ' Nueva ' });
+      await servicio.actualizar(2, { telefono: '300 000 0102', nombre: ' Nueva ' }, ADMINISTRADOR);
 
       expect(repositorio.bloquearTelefono).not.toHaveBeenCalled();
       expect(repositorio.actualizar).toHaveBeenCalledWith(TX, 2, {
@@ -269,11 +290,25 @@ describe('ClientesService', function () {
       repositorio.bloquearActivo.mockResolvedValue(cliente(2, 'Tienda'));
       repositorio.buscarActivoPorTelefono.mockResolvedValue(cliente(3, 'Otra'));
 
-      await expect(servicio.actualizar(2, { telefono: '3000000103' })).rejects.toBeInstanceOf(
-        ClienteRepetidoException,
-      );
+      await expect(
+        servicio.actualizar(2, { telefono: '3000000103' }, ADMINISTRADOR),
+      ).rejects.toBeInstanceOf(TelefonoClienteNoDisponibleException);
       expect(repositorio.actualizar).not.toHaveBeenCalled();
     });
+  });
+
+  it('editar el correo de contacto lo normaliza, null lo quita y omitirlo no lo cambia (D164)', async function () {
+    repositorio.bloquearActivo.mockResolvedValue(cliente(2, 'Tienda'));
+
+    await servicio.actualizar(2, { correoContacto: ' Ana@Correo.TEST ' }, ADMINISTRADOR);
+    await servicio.actualizar(2, { correoContacto: null }, ADMINISTRADOR);
+    await servicio.actualizar(2, { nombre: 'Otra' }, ADMINISTRADOR);
+
+    expect(
+      repositorio.actualizar.mock.calls.map(function ([, , cambios]) {
+        return cambios.correoContacto;
+      }),
+    ).toEqual(['ana@correo.test', null, undefined]);
   });
 
   describe('desactivar', function () {
@@ -323,7 +358,7 @@ describe('ClientesService', function () {
       repositorio.buscarActivoPorTelefono.mockResolvedValue(cliente(8, 'Nueva'));
 
       await expect(servicio.reactivar(2, ADMINISTRADOR)).rejects.toBeInstanceOf(
-        ClienteRepetidoException,
+        TelefonoClienteNoDisponibleException,
       );
       expect(repositorio.cambiarEstado).not.toHaveBeenCalled();
     });

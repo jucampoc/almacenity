@@ -63,8 +63,10 @@ export interface VarianteCarrito {
   fotoMiniatura: string | null;
 }
 
+export type EstadoCompraCentral = 'no_configurada' | 'disponible' | 'no_disponible';
+
 export interface ConfiguracionPublica {
   whatsappBodega: string | null;
   comprasDisponibles: boolean;
-  compraCentral: boolean;
+  compraCentral: EstadoCompraCentral;
 }

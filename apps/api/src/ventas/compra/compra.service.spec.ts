@@ -9,10 +9,11 @@ import type { EmpresaPublica } from '../../comun/empresa-publica/empresa-publica
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import type { CatalogoService } from '../../inventario/catalogo/catalogo.service';
 import type { CentralCuentasService } from '../../seguridad/cuentas/central-cuentas.service';
+import type { PromocionesService } from '../../seguridad/promociones/promociones.service';
 import type { OrigenCentralService } from '../../seguridad/sesiones/origen-central.service';
 import type { ClientesRepository } from '../clientes/clientes.repository';
 import type { CompraRepository } from './compra.repository';
-import { CompraService, MENSAJE_COMPRA_SOLO_CLIENTES, motivoDeReclamo } from './compra.service';
+import { CompraService, MENSAJE_COMPRA_SOLO_CLIENTES } from './compra.service';
 import {
   MENSAJE_COMPRA_CENTRAL_NO_DISPONIBLE,
   MENSAJE_PERFIL_INACTIVO,
@@ -41,20 +42,6 @@ function usuario(clase: UsuarioAutenticado['clase']): UsuarioAutenticado {
   };
 }
 
-describe('motivoDeReclamo', function () {
-  it('sin coincidencias, con un perfil sin cuenta y con conflicto', function () {
-    expect(motivoDeReclamo([])).toBe('sin_coincidencia');
-    expect(motivoDeReclamo([{ id: 1, usuarioId: null }])).toBe('contacto_no_verificable');
-    expect(motivoDeReclamo([{ id: 1, usuarioId: 3 }])).toBe('conflicto');
-    expect(
-      motivoDeReclamo([
-        { id: 1, usuarioId: null },
-        { id: 2, usuarioId: null },
-      ]),
-    ).toBe('conflicto');
-  });
-});
-
 describe('CompraService', function () {
   const repositorio = {
     crearTraspaso: jest.fn(),
@@ -63,8 +50,7 @@ describe('CompraService', function () {
     perfilDeCuenta: jest.fn(),
     crearPerfil: jest.fn(),
     actualizarPerfil: jest.fn(),
-    candidatosDeReclamo: jest.fn(),
-    registrarReclamo: jest.fn(),
+    bloquearCuentaCliente: jest.fn(),
     tiendaDeEmpresa: jest.fn(),
     pedidoDelCliente: jest.fn(),
     emitirCodigoResultado: jest.fn(),
@@ -74,7 +60,9 @@ describe('CompraService', function () {
     bloquearTelefono: jest.fn(),
     buscarActivoPorTelefono: jest.fn(),
     buscarClasePorTelefono: jest.fn(),
+    registrarRechazoTelefono: jest.fn(),
   };
+  const promociones = { texto: jest.fn(), exigirVersion: jest.fn(), autorizarPerfil: jest.fn() };
   const central = { exigir: jest.fn(), empresa: jest.fn() };
   const origenes: { origen: { origen: string } | null } = {
     origen: { origen: 'https://app.almacenity.test' },
@@ -82,9 +70,15 @@ describe('CompraService', function () {
   let servicio: CompraService;
 
   beforeEach(function () {
-    for (const simulado of [...Object.values(repositorio), ...Object.values(clientes)]) {
+    for (const simulado of [
+      ...Object.values(repositorio),
+      ...Object.values(clientes),
+      ...Object.values(promociones),
+    ]) {
       simulado.mockReset();
     }
+    repositorio.bloquearCuentaCliente.mockResolvedValue(true);
+    promociones.texto.mockReturnValue(null);
     central.exigir.mockReset();
     central.empresa.mockReset();
     origenes.origen = { origen: 'https://app.almacenity.test' };
@@ -99,7 +93,13 @@ describe('CompraService', function () {
       central as unknown as CentralCuentasService,
       origenes as unknown as OrigenCentralService,
       {} as CatalogoService,
-      new ConfigService({ DOMINIO_PUBLICO: 'almacenity.test' }),
+      promociones as unknown as PromocionesService,
+      new ConfigService({
+        DOMINIO_PUBLICO: 'almacenity.test',
+        CENTRAL_ORIGEN: 'https://app.almacenity.test',
+        LIMITES_CUENTAS_INICIO_SESION_POR_IP: '10',
+        LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION: '10',
+      }),
     );
   });
 
@@ -174,9 +174,6 @@ describe('CompraService', function () {
       await expect(servicio.perfil(usuario(clase))).rejects.toThrow(
         new ForbiddenException(MENSAJE_COMPRA_SOLO_CLIENTES),
       );
-      await expect(
-        servicio.reclamar(usuario(clase), { telefono: '3001234567', confirmo: true }),
-      ).rejects.toThrow(ForbiddenException);
       await expect(servicio.emitirResultado(usuario(clase), 1)).rejects.toThrow(ForbiddenException);
     }
     expect(repositorio.enEmpresa).not.toHaveBeenCalled();
@@ -204,6 +201,8 @@ describe('CompraService', function () {
       nombre: 'Ana',
       telefono: null,
       direccion: 'Calle 1',
+      correoContacto: null,
+      correoContactoVerificadoEn: null,
       activo: true,
     });
 
@@ -222,6 +221,8 @@ describe('CompraService', function () {
       nombre: 'Ana',
       telefono: null,
       direccion: 'Calle 1',
+      correoContacto: null,
+      correoContactoVerificado: false,
       activo: true,
     });
   });
@@ -248,33 +249,17 @@ describe('CompraService', function () {
     expect(repositorio.crearPerfil).not.toHaveBeenCalled();
   });
 
-  it('un reclamo nunca vincula: registra el caso y responde igual con o sin coincidencia (D137, D151)', async function () {
-    repositorio.candidatosDeReclamo.mockResolvedValueOnce([{ id: 8, usuarioId: null }]);
-    repositorio.candidatosDeReclamo.mockResolvedValueOnce([]);
+  it('registra promociones del perfil solo si la persona las marcó, con la versión vigente (D166)', async function () {
+    repositorio.perfilDeCuenta.mockResolvedValue(null);
+    repositorio.crearPerfil.mockResolvedValue({ id: 5, correoContactoVerificadoEn: null });
+    const datos = { nombre: 'Ana', direccion: 'Calle 1' };
 
-    const conPerfil = await servicio.reclamar(usuario('cliente'), {
-      telefono: '300 123 4567',
-      confirmo: true,
-    });
-    const sinPerfil = await servicio.reclamar(usuario('cliente'), {
-      telefono: '3009999999',
-      confirmo: true,
-    });
+    await servicio.guardarPerfil(usuario('cliente'), datos);
+    expect(promociones.autorizarPerfil).not.toHaveBeenCalled();
 
-    expect(conPerfil).toEqual(sinPerfil);
-    expect(repositorio.registrarReclamo).toHaveBeenNthCalledWith(1, TX, 4, {
-      usuarioId: 9,
-      clienteId: 8,
-      telefono: '3001234567',
-      motivo: 'contacto_no_verificable',
-    });
-    expect(repositorio.registrarReclamo).toHaveBeenNthCalledWith(2, TX, 4, {
-      usuarioId: 9,
-      clienteId: null,
-      telefono: '3009999999',
-      motivo: 'sin_coincidencia',
-    });
-    expect(repositorio.actualizarPerfil).not.toHaveBeenCalled();
+    await servicio.guardarPerfil(usuario('cliente'), { ...datos, promociones: 'p1' });
+    expect(promociones.exigirVersion).toHaveBeenCalledWith('p1');
+    expect(promociones.autorizarPerfil).toHaveBeenCalledWith(TX, usuario('cliente'), 5, 'p1');
   });
 
   it('el código de resultado vuelve solo al subdominio de una tienda activa', async function () {

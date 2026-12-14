@@ -256,6 +256,8 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'GET /api/ventas/compra/perfil': CASO_COMPRA,
   'PUT /api/ventas/compra/perfil': CASO_COMPRA,
   'POST /api/ventas/compra/reclamos': CASO_COMPRA,
+  'POST /api/ventas/compra/reclamos/correo': CASO_COMPRA,
+  'POST /api/ventas/compra/reclamos/correo/confirmar': CASO_COMPRA,
   'POST /api/ventas/compra/pedidos/:numero/resultado': CASO_COMPRA,
   'POST /api/seguridad/activacion': { caso: 'alta-empresas.e2e-spec.ts' },
   'POST /api/seguridad/activacion/consultar': { caso: 'alta-empresas.e2e-spec.ts' },

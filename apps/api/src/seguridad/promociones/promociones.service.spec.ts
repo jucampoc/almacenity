@@ -1,10 +1,11 @@
 import { ConflictException, ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import type { TextosLegalesService } from '../cuentas/textos-legales';
-import { MENSAJE_PROMOCIONES_CAMBIARON } from '../registro-clientes/reglas-registro-clientes';
 import type { PromocionesRepository } from './promociones.repository';
 import {
+  MENSAJE_PROMOCIONES_CAMBIARON,
   MENSAJE_PROMOCIONES_NO_DISPONIBLES,
+  MENSAJE_PROMOCIONES_SIN_PERFIL,
   MENSAJE_PROMOCIONES_SOLO_CLIENTES,
   PromocionesService,
 } from './promociones.service';
@@ -19,6 +20,7 @@ function usuario(clase: UsuarioAutenticado['clase']): UsuarioAutenticado {
 describe('PromocionesService', function () {
   const repositorio = {
     enEmpresa: jest.fn(),
+    perfil: jest.fn(),
     vigente: jest.fn(),
     autorizar: jest.fn(),
     retirar: jest.fn(),
@@ -33,6 +35,7 @@ describe('PromocionesService', function () {
       simulado.mockReset();
     }
     textos.promociones = { canal: 'correo', version: 'p2', url: 'https://x.test/p' };
+    repositorio.perfil.mockResolvedValue({ id: 70, activo: true });
     repositorio.enEmpresa.mockImplementation(function (
       operacion: (tx: unknown) => Promise<unknown>,
     ) {
@@ -74,6 +77,22 @@ describe('PromocionesService', function () {
     expect(repositorio.autorizar).not.toHaveBeenCalled();
   });
 
+  it('la autorización es de un perfil activo: sin perfil o inactivo no se puede autorizar (D166)', async function () {
+    for (const perfil of [null, { id: 70, activo: false }]) {
+      repositorio.perfil.mockResolvedValue(perfil);
+      await expect(servicio.autorizar(usuario('cliente'), 'p2')).rejects.toThrow(
+        new ConflictException(MENSAJE_PROMOCIONES_SIN_PERFIL),
+      );
+    }
+    expect(repositorio.autorizar).not.toHaveBeenCalled();
+
+    repositorio.perfil.mockResolvedValue(null);
+    await expect(servicio.consultar(usuario('cliente'))).resolves.toMatchObject({
+      autorizada: false,
+    });
+    expect(repositorio.vigente).not.toHaveBeenCalled();
+  });
+
   it('autoriza con versión y fecha, reemplaza una versión anterior y se puede retirar', async function () {
     repositorio.vigente
       .mockResolvedValueOnce({ id: 1, version: 'p1', otorgadaEn: OTORGADA })
@@ -82,7 +101,7 @@ describe('PromocionesService', function () {
     const autorizada = await servicio.autorizar(usuario('cliente'), 'p2');
 
     expect(repositorio.retirar).toHaveBeenCalledWith(TX, 1);
-    expect(repositorio.autorizar).toHaveBeenCalledWith(TX, 4, 9, 'p2');
+    expect(repositorio.autorizar).toHaveBeenCalledWith(TX, 4, 9, 70, 'p2');
     expect(autorizada).toMatchObject({ autorizada: true, version: 'p2' });
 
     repositorio.vigente.mockResolvedValueOnce({ id: 2, version: 'p2', otorgadaEn: OTORGADA });

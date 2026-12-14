@@ -1,0 +1,270 @@
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
+import { TareasCuentasService } from '../../seguridad/cuentas/tareas-cuentas';
+import type { EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
+import type { LimitesCuentasService } from '../../seguridad/limites-cuentas/limites-cuentas.service';
+import { hashCodigoRegistro } from '../../seguridad/registro-clientes/reglas-registro-clientes';
+import type { CompraRepository } from './compra.repository';
+import {
+  MENSAJE_PERFIL_VINCULADO,
+  MENSAJE_RECLAMO_CODIGO_NO_VALIDO,
+  MENSAJE_RECLAMO_CODIGO_SOLICITADO,
+  MENSAJE_RECLAMO_REGISTRADO,
+} from './reglas-compra';
+import type { ReclamosRepository } from './reclamos.repository';
+import { evaluarReclamo, ReclamosService } from './reclamos.service';
+
+const TX = { tx: true };
+const CORREO = 'ana@contacto.test';
+const CODIGO = '123456';
+const LIBRE = { id: 8, usuarioId: null, activo: true };
+
+function usuario(clase: UsuarioAutenticado['clase'] = 'cliente'): UsuarioAutenticado {
+  return { sub: 9, nombre: 'Ana', empresaId: 4, clase, rolAsignado: null, permisos: [] };
+}
+
+describe('evaluarReclamo', function () {
+  it.each([
+    ['sin candidatos', [], false, 'sin_coincidencia', false],
+    ['un perfil libre y una cuenta sin perfil', [LIBRE], false, 'contacto_no_verificable', false],
+    ['varios perfiles libres', [LIBRE, { ...LIBRE, id: 9 }], false, 'conflicto', false],
+    ['un perfil inactivo', [{ ...LIBRE, activo: false }], false, 'conflicto', false],
+    ['un perfil de otra cuenta', [{ ...LIBRE, usuarioId: 3 }], false, 'conflicto', true],
+    ['una cuenta que ya tiene perfil', [LIBRE], true, 'conflicto', true],
+  ] as const)('%s', function (_caso, candidatos, conPerfil, motivo, segunda) {
+    expect(evaluarReclamo([...candidatos], conPerfil)).toEqual({
+      motivo,
+      requiereSegundaAprobacion: segunda,
+    });
+  });
+});
+
+describe('ReclamosService', function () {
+  const repositorio = {
+    enEmpresa: jest.fn(),
+    candidatosPorTelefono: jest.fn(),
+    candidatosPorCorreo: jest.fn(),
+    tienePerfil: jest.fn(),
+    bloquearPerfil: jest.fn(),
+    vincular: jest.fn(),
+    registrarCaso: jest.fn(),
+  };
+  const compras = { bloquearCuentaCliente: jest.fn() };
+  const codigos = {
+    emitir: jest.fn(),
+    bloquearPendiente: jest.fn(),
+    registrarIntentoFallido: jest.fn(),
+    usar: jest.fn(),
+  };
+  const limites = { exigir: jest.fn(), registrarFallo: jest.fn(), registrarExito: jest.fn() };
+  const envio = { disponible: jest.fn(), enviarCodigoReclamo: jest.fn() };
+  let tareas: TareasCuentasService;
+  let servicio: ReclamosService;
+
+  function pendiente(cambios: object = {}) {
+    return {
+      id: 70,
+      codigoHash: hashCodigoRegistro(4, 9, CODIGO),
+      intentos: 0,
+      vigente: true,
+      clienteId: 8,
+      correo: CORREO,
+      ...cambios,
+    };
+  }
+
+  function confirmar(codigo = CODIGO, correo = CORREO) {
+    return servicio.confirmar(usuario(), { correo, codigo }, 'ip');
+  }
+
+  beforeEach(function () {
+    for (const grupo of [repositorio, compras, codigos, limites, envio]) {
+      for (const simulado of Object.values(grupo)) {
+        simulado.mockReset();
+      }
+    }
+    repositorio.enEmpresa.mockImplementation(function (
+      _empresa: number,
+      operacion: (tx: unknown) => Promise<unknown>,
+    ) {
+      return operacion(TX);
+    });
+    repositorio.candidatosPorCorreo.mockResolvedValue([LIBRE]);
+    repositorio.tienePerfil.mockResolvedValue(false);
+    repositorio.bloquearPerfil.mockResolvedValue({ ...LIBRE, correoContacto: CORREO });
+    compras.bloquearCuentaCliente.mockResolvedValue(true);
+    codigos.bloquearPendiente.mockResolvedValue(pendiente());
+    envio.disponible.mockReturnValue(true);
+    tareas = new TareasCuentasService();
+    servicio = new ReclamosService(
+      repositorio as unknown as ReclamosRepository,
+      compras as unknown as CompraRepository,
+      codigos,
+      limites as unknown as LimitesCuentasService,
+      tareas,
+      envio as unknown as EnvioEnlacesService,
+    );
+  });
+
+  it('solo las cuentas de clientes reclaman perfiles', async function () {
+    for (const clase of ['empleado', 'dueno', 'desarrollador'] as const) {
+      await expect(
+        servicio.porTelefono(usuario(clase), { telefono: '3001234567', confirmo: true }, 'ip'),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        servicio.porCorreo(usuario(clase), { correo: CORREO, confirmo: true }, 'ip'),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        servicio.confirmar(usuario(clase), { correo: CORREO, codigo: CODIGO }, 'ip'),
+      ).rejects.toThrow(ForbiddenException);
+    }
+    expect(repositorio.enEmpresa).not.toHaveBeenCalled();
+  });
+
+  it('por teléfono nunca vincula: registra el caso y responde igual con o sin coincidencia', async function () {
+    repositorio.candidatosPorTelefono.mockResolvedValueOnce([LIBRE]).mockResolvedValueOnce([]);
+
+    const con = await servicio.porTelefono(
+      usuario(),
+      { telefono: '300 123 4567', confirmo: true },
+      'ip',
+    );
+    const sin = await servicio.porTelefono(
+      usuario(),
+      { telefono: '3009999999', confirmo: true },
+      'ip',
+    );
+
+    expect(con).toEqual(sin);
+    expect(repositorio.registrarCaso).toHaveBeenNthCalledWith(1, TX, 4, {
+      usuarioId: 9,
+      clienteId: 8,
+      telefono: '3001234567',
+      motivo: 'contacto_no_verificable',
+      requiereSegundaAprobacion: false,
+    });
+    expect(repositorio.vincular).not.toHaveBeenCalled();
+  });
+
+  it('envía el código solo al correo de contacto de un único perfil activo y no vincula al pedirlo', async function () {
+    const respuesta = await servicio.porCorreo(
+      usuario(),
+      { correo: ' Ana@Contacto.TEST ', confirmo: true },
+      'ip',
+    );
+    await tareas.esperar();
+
+    expect(respuesta).toEqual({ mensaje: MENSAJE_RECLAMO_CODIGO_SOLICITADO });
+    const [, , , proposito, hash, , destino] = codigos.emitir.mock.calls[0] as [
+      unknown,
+      number,
+      number,
+      string,
+      string,
+      number,
+      unknown,
+    ];
+    const [destinatario, codigo] = envio.enviarCodigoReclamo.mock.calls[0] as [string, string];
+    expect(proposito).toBe('reclamo_perfil');
+    expect(destino).toEqual({ clienteId: 8, correo: CORREO });
+    expect(destinatario).toBe(CORREO);
+    expect(hash).toBe(hashCodigoRegistro(4, 9, codigo));
+    expect(repositorio.vincular).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sin coincidencia', [], 'sin_coincidencia'],
+    ['con varios perfiles', [LIBRE, { ...LIBRE, id: 9 }], 'conflicto'],
+    ['con un perfil inactivo', [{ ...LIBRE, activo: false }], 'conflicto'],
+  ])(
+    '%s responde igual, no envía nada y deja el caso pendiente',
+    async function (_caso, candidatos, motivo) {
+      repositorio.candidatosPorCorreo.mockResolvedValue(candidatos);
+
+      const respuesta = await servicio.porCorreo(
+        usuario(),
+        { correo: CORREO, confirmo: true },
+        'ip',
+      );
+      await tareas.esperar();
+
+      expect(respuesta).toEqual({ mensaje: MENSAJE_RECLAMO_CODIGO_SOLICITADO });
+      expect(envio.enviarCodigoReclamo).not.toHaveBeenCalled();
+      expect(repositorio.registrarCaso).toHaveBeenCalledWith(
+        TX,
+        4,
+        expect.objectContaining({ motivo, correo: CORREO }),
+      );
+    },
+  );
+
+  it('con el código correcto y sin historiales distintos vincula el perfil', async function () {
+    await expect(confirmar()).resolves.toEqual({
+      vinculado: true,
+      mensaje: MENSAJE_PERFIL_VINCULADO,
+    });
+    expect(codigos.usar).toHaveBeenCalledWith(TX, 70);
+    expect(repositorio.vincular).toHaveBeenCalledWith(TX, 4, 8, 9);
+    expect(limites.registrarExito).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['la cuenta ya tiene perfil', true, [LIBRE]],
+    ['el perfil ya es de otra cuenta', false, [{ ...LIBRE, usuarioId: 3 }]],
+  ])(
+    'si %s no vincula y exige la segunda aprobación (D96, D165)',
+    async function (_caso, conPerfil, candidatos) {
+      repositorio.tienePerfil.mockResolvedValue(conPerfil);
+      repositorio.candidatosPorCorreo.mockResolvedValue(candidatos);
+
+      await expect(confirmar()).resolves.toEqual({
+        vinculado: false,
+        mensaje: MENSAJE_RECLAMO_REGISTRADO,
+      });
+      expect(repositorio.vincular).not.toHaveBeenCalled();
+      expect(repositorio.registrarCaso).toHaveBeenCalledWith(TX, 4, {
+        usuarioId: 9,
+        clienteId: 8,
+        correo: CORREO,
+        motivo: 'conflicto',
+        requiereSegundaAprobacion: true,
+      });
+    },
+  );
+
+  it.each([
+    ['sin código pendiente', null, CODIGO, CORREO, null],
+    ['código incorrecto', pendiente(), '000000', CORREO, false],
+    ['quinto intento', pendiente({ intentos: 4 }), '000000', CORREO, true],
+    ['código vencido', pendiente({ vigente: false }), CODIGO, CORREO, true],
+    ['otro correo', pendiente(), CODIGO, 'otro@contacto.test', false],
+  ])(
+    '%s responde el mismo 400 y no vincula',
+    async function (_caso, guardado, codigo, correo, agotado) {
+      codigos.bloquearPendiente.mockResolvedValue(guardado);
+
+      await expect(confirmar(codigo, correo)).rejects.toThrow(
+        new BadRequestException(MENSAJE_RECLAMO_CODIGO_NO_VALIDO),
+      );
+      expect(limites.registrarFallo).toHaveBeenCalledTimes(1);
+      expect(repositorio.vincular).not.toHaveBeenCalled();
+      if (agotado !== null) {
+        expect(codigos.registrarIntentoFallido).toHaveBeenCalledWith(TX, 70, agotado);
+      }
+    },
+  );
+
+  it('si la empresa cambió el correo o desactivó el perfil después del envío, el código no sirve', async function () {
+    for (const cambio of [{ correoContacto: 'nuevo@contacto.test' }, { activo: false }]) {
+      repositorio.bloquearPerfil.mockResolvedValue({
+        ...LIBRE,
+        correoContacto: CORREO,
+        ...cambio,
+      });
+      await expect(confirmar()).rejects.toThrow(
+        new BadRequestException(MENSAJE_RECLAMO_CODIGO_NO_VALIDO),
+      );
+    }
+    expect(repositorio.vincular).not.toHaveBeenCalled();
+  });
+});

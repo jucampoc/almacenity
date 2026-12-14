@@ -1,4 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import type { EstadoCompraCentral } from '@almacenity/tipos';
+import { obtenerConfiguracionPublica } from '../api/configuracion';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { CODIGO_EMPRESA_SUSPENDIDA, MENSAJE_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
@@ -7,6 +10,11 @@ import { crearSesion } from '../pruebas/sesion';
 import type { EstadoInicioSesion } from '../rutas/navegacion';
 import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
 import { PaginaIniciarSesion } from './PaginaIniciarSesion';
+
+vi.mock('../api/configuracion', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../api/configuracion')>();
+  return { ...original, obtenerConfiguracionPublica: vi.fn() };
+});
 
 function renderizar(
   sesion: ValorSesion,
@@ -37,9 +45,13 @@ function renderizar(
     { initialEntries: [{ pathname: '/iniciar-sesion', state: estado }] },
   );
   render(
-    <ContextoSesion value={sesion}>
-      <RouterProvider router={enrutador} />
-    </ContextoSesion>,
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <ContextoSesion value={sesion}>
+        <RouterProvider router={enrutador} />
+      </ContextoSesion>
+    </QueryClientProvider>,
   );
   return enrutador;
 }
@@ -50,6 +62,18 @@ async function completarYEnviar() {
   await usuario.type(screen.getByLabelText('Contraseña'), 'clave');
   await usuario.click(screen.getByRole('button', { name: 'Ingresar' }));
 }
+
+function configurarCompra(compraCentral: EstadoCompraCentral) {
+  vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({
+    whatsappBodega: null,
+    comprasDisponibles: true,
+    compraCentral,
+  });
+}
+
+beforeEach(function () {
+  configurarCompra('no_configurada');
+});
 
 describe('PaginaIniciarSesion', function () {
   it('navega a la ruta de origen al iniciar sesión', async function () {
@@ -130,7 +154,7 @@ describe('PaginaIniciarSesion', function () {
     const usuario = userEvent.setup();
     const enrutador = renderizar(crearSesion());
 
-    await usuario.click(screen.getByRole('link', { name: 'Créala' }));
+    await usuario.click(await screen.findByRole('link', { name: 'Créala' }));
 
     expect(await screen.findByText('Registro')).toBeInTheDocument();
     expect(enrutador.state.location.state).toEqual({ origen: '/inventario' });
@@ -140,11 +164,24 @@ describe('PaginaIniciarSesion', function () {
     const usuario = userEvent.setup();
     const enrutador = renderizar(crearSesion(), null);
 
-    await usuario.click(screen.getByRole('link', { name: 'Créala' }));
+    await usuario.click(await screen.findByRole('link', { name: 'Créala' }));
 
     expect(enrutador.state.location.pathname).toBe('/registro');
     expect(enrutador.state.location.state).toBeNull();
   });
+
+  it.each(['disponible', 'no_disponible'] as const)(
+    'con la compra central %s no ofrece el registro heredado (D169)',
+    async function (estado) {
+      configurarCompra(estado);
+      renderizar(crearSesion());
+
+      await waitFor(function () {
+        expect(obtenerConfiguracionPublica).toHaveBeenCalled();
+      });
+      expect(screen.queryByRole('link', { name: 'Créala' })).not.toBeInTheDocument();
+    },
+  );
 
   it('precarga el teléfono recibido en el estado de navegación', async function () {
     const iniciarSesion = vi.fn().mockResolvedValue(undefined);

@@ -531,6 +531,7 @@ const CASOS_POSTERIORES: CasoUsuario[] = [
       return {
         empresa_id: cadena.empresaId,
         usuario_id: valor,
+        cliente_id: cadena.cliente.id,
         canal: 'correo',
         version: 'version-de-prueba',
       };
@@ -549,6 +550,20 @@ const CASOS_POSTERIORES: CasoUsuario[] = [
         telefono_declarado: String(3000000000 + numero),
         motivo: 'sin_coincidencia',
         origen: 'compra',
+      };
+    },
+  },
+  {
+    tabla: 'rechazos_telefono_cliente',
+    columna: 'realizado_por',
+    opcional: true,
+    alBorrar: 'CASCADE',
+    fila: function (cadena, _usuario, valor, numero) {
+      return {
+        empresa_id: cadena.empresaId,
+        telefono: String(3000000000 + numero),
+        operacion: 'alta',
+        realizado_por: valor,
       };
     },
   },
@@ -601,7 +616,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
     await app.close();
   });
 
-  it('las 34 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
+  it('las 35 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
     await enTransaccionSqlRevertida(async function (cliente) {
       const { rows: llaves } = await cliente.query<{ nombre: string; definicion: string }>(
         `SELECT c."conname"::text AS "nombre", pg_get_constraintdef(c."oid") AS "definicion"
