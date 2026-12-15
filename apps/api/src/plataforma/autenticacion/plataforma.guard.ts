@@ -9,6 +9,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import {
   CLAVE_ANTES_DE_MFA,
+  CLAVE_AUDITA_REENVIO_SIN_PERMISO,
   CLAVE_CUENTA_PROPIA_PLATAFORMA,
   CLAVE_PERMISO_PLATAFORMA,
   CLAVE_RUTA_PLATAFORMA,
@@ -97,6 +98,9 @@ export class PlataformaGuard implements CanActivate {
     }
     const permisos = await this.autenticacion.permisos(sesion);
     if (!permisos.includes(requerido)) {
+      if (this.reflector.getAllAndOverride<boolean>(CLAVE_AUDITA_REENVIO_SIN_PERMISO, objetivos)) {
+        await this.autenticacion.auditarReenvioSinPermiso(sesion, solicitud.params.id);
+      }
       throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
     }
     return true;

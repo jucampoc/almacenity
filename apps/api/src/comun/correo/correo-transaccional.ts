@@ -19,6 +19,8 @@ export const MENSAJE_BUZON_SOLO_LOCAL =
 export const MENSAJE_CANAL_DESCONOCIDO =
   'CORREO_CUENTAS_CANAL solo admite "buzon_local" o quedar vacío mientras no haya proveedor real.';
 
+export const RETRY_AFTER_REPRESENTABLE_S = 250_000_000_000;
+
 export class ErrorCorreoTransaccional extends Error {
   constructor(
     mensaje: string,
@@ -29,16 +31,59 @@ export class ErrorCorreoTransaccional extends Error {
   }
 }
 
+const MESES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const HORA_HTTP = '(?<hora>[01]\\d|2[0-3]):(?<minuto>[0-5]\\d):(?<segundo>[0-5]\\d|60)';
+const MES_HTTP = `(?<mes>${MESES.join('|')})`;
+const FECHAS_HTTP = [
+  `^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?<dia>\\d{2}) ${MES_HTTP} (?<anio>\\d{4}) ${HORA_HTTP} GMT$`,
+  `^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, (?<dia>\\d{2})-${MES_HTTP}-(?<anio>\\d{2}) ${HORA_HTTP} GMT$`,
+  `^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) ${MES_HTTP} (?<dia>[ \\d]\\d) ${HORA_HTTP} (?<anio>\\d{4})$`,
+].map(function (patron) {
+  return new RegExp(patron);
+});
+
+function anioCompleto(texto: string, ahora: number): number {
+  if (texto.length === 4) {
+    return Number(texto);
+  }
+  const actual = new Date(ahora).getUTCFullYear();
+  const anio = actual - (actual % 100) + Number(texto);
+  return anio > actual + 50 ? anio - 100 : anio;
+}
+
+function instanteHttp(texto: string, ahora: number): number | undefined {
+  for (const patron of FECHAS_HTTP) {
+    const partes = patron.exec(texto)?.groups;
+    if (partes) {
+      const anio = anioCompleto(partes.anio, ahora);
+      const mes = MESES.indexOf(partes.mes);
+      const dia = Number(partes.dia);
+      const fecha = new Date(0);
+      fecha.setUTCFullYear(anio, mes, dia);
+      if (fecha.getUTCMonth() !== mes || fecha.getUTCDate() !== dia) {
+        return undefined;
+      }
+      return fecha.setUTCHours(
+        Number(partes.hora),
+        Number(partes.minuto),
+        Number(partes.segundo),
+        0,
+      );
+    }
+  }
+  return undefined;
+}
+
 export function segundosDeRetryAfter(
   valor: string | null | undefined,
   ahora = Date.now(),
 ): number | undefined {
   const texto = (valor ?? '').trim();
   if (/^\d+$/.test(texto)) {
-    return Number(texto);
+    return Math.min(Number(texto), RETRY_AFTER_REPRESENTABLE_S);
   }
-  const fecha = /GMT$/.test(texto) ? Date.parse(texto) : NaN;
-  return Number.isNaN(fecha) ? undefined : Math.max(0, Math.ceil((fecha - ahora) / 1000));
+  const instante = instanteHttp(texto, ahora);
+  return instante === undefined ? undefined : Math.max(0, Math.ceil((instante - ahora) / 1000));
 }
 
 const PATRON_DESTINATARIO = /^[^@\s<>"',;]+@[^@\s<>"',;]+$/;

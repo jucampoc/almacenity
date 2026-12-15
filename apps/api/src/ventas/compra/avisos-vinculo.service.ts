@@ -11,6 +11,7 @@ import {
   INTERVALO_AVISOS_MS,
   leerEsperasAvisos,
   maximoIntentosAviso,
+  plazoDelProveedorMs,
   VARIABLE_ESPERAS_AVISOS,
 } from './reglas-avisos-vinculo';
 
@@ -115,12 +116,10 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
         'envio_fallido',
         aviso.intentos >= maximoIntentosAviso(esperasMs)
           ? null
-          : esperaDeReintentoMs(
-              esperasMs,
-              aviso.intentos,
-              error instanceof AvisoNoEnviado ? error.reintentarEnSegundos : undefined,
-              Math.random(),
-            ),
+          : esperaDeReintentoMs(esperasMs, aviso.intentos, Math.random()),
+        plazoDelProveedorMs(
+          error instanceof AvisoNoEnviado ? error.reintentarEnSegundos : undefined,
+        ),
       );
       return;
     }

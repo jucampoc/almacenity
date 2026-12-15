@@ -1,6 +1,7 @@
 import { Body, Controller, HttpCode, Param, ParseIntPipe, Post, Req } from '@nestjs/common';
 import type { ResultadoReenvioAviso } from '@almacenity/tipos';
 import {
+  AuditaReenvioSinPermiso,
   ControladorPlataforma,
   PermisoPlataforma,
 } from '../../comun/decoradores/plataforma.decorator';
@@ -17,6 +18,7 @@ export class AvisosPlataformaController {
   constructor(private readonly avisos: AvisosPlataformaService) {}
 
   @PermisoPlataforma('plataforma.avisos_vinculo.reenviar')
+  @AuditaReenvioSinPermiso()
   @Post(':id/reenvio')
   @HttpCode(200)
   reenviar(

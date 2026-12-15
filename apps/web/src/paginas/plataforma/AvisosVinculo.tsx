@@ -29,13 +29,26 @@ interface PropiedadesAviso {
   alReenviar?: () => void;
 }
 
+function admiteReenvio(aviso: AvisoVinculo): boolean {
+  return aviso.estado === 'no_entregado' || aviso.enRevision;
+}
+
+function sePuedeReenviar(aviso: AvisoVinculo): boolean {
+  return (
+    admiteReenvio(aviso) &&
+    aviso.destinatarioVerificado &&
+    aviso.plazoProveedorEn === null &&
+    aviso.reenvioDisponibleEn === null
+  );
+}
+
 function Aviso({ aviso, alReenviar }: PropiedadesAviso) {
   return (
     <li className="flex flex-col gap-2 border-t border-borde pt-4 first:border-t-0 first:pt-0">
       <p className="flex flex-wrap items-center gap-2 text-cuerpo text-texto">
         {TEXTO_TIPO_AVISO[aviso.tipo]}
-        <Etiqueta variante={VARIANTE_ESTADO_AVISO[aviso.estado]}>
-          {TEXTO_ESTADO_AVISO[aviso.estado]}
+        <Etiqueta variante={aviso.enRevision ? 'advertencia' : VARIANTE_ESTADO_AVISO[aviso.estado]}>
+          {aviso.enRevision ? 'En revisión' : TEXTO_ESTADO_AVISO[aviso.estado]}
         </Etiqueta>
       </p>
       <p className="text-cuerpo-pequeno text-texto-suave">
@@ -59,7 +72,24 @@ function Aviso({ aviso, alReenviar }: PropiedadesAviso) {
           que la persona verifique uno; el soporte no puede escribir otra dirección.
         </p>
       )}
-      {aviso.estado === 'no_entregado' && aviso.reenvioDisponibleEn && (
+      {aviso.enRevision && (
+        <p className="flex items-start gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto">
+          <TriangleAlert
+            size={TAMANO_ICONO.control}
+            className="mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
+          El proveedor de correo pidió esperar más de 24 horas. El sistema ya no reintenta solo:
+          cuando pase ese plazo, revisa el aviso y decide si lo reenvías.
+        </p>
+      )}
+      {aviso.estado !== 'enviado' && aviso.plazoProveedorEn && (
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          El proveedor pidió no enviar antes de: {formatearFechaHora(aviso.plazoProveedorEn)}.
+          Tampoco se puede reenviar a mano.
+        </p>
+      )}
+      {admiteReenvio(aviso) && aviso.reenvioDisponibleEn && (
         <p className="text-cuerpo-pequeno text-texto-suave">
           Se puede reenviar desde: {formatearFechaHora(aviso.reenvioDisponibleEn)}. Máximo tres
           reenvíos en 24 horas, con 15 minutos entre ellos.
@@ -108,12 +138,7 @@ export function AvisosVinculo({ avisos, bloqueo, nota }: PropiedadesAvisosVincul
     return null;
   }
   const porReenviar = avisos.find(function (aviso) {
-    return (
-      aviso.id === elegido &&
-      aviso.estado === 'no_entregado' &&
-      aviso.destinatarioVerificado &&
-      aviso.reenvioDisponibleEn === null
-    );
+    return aviso.id === elegido && sePuedeReenviar(aviso);
   });
   return (
     <div className="flex flex-col gap-4">
@@ -135,9 +160,7 @@ export function AvisosVinculo({ avisos, bloqueo, nota }: PropiedadesAvisosVincul
         <ul className="flex flex-col gap-4">
           {avisos.map(function (aviso) {
             const reenviable =
-              aviso.estado === 'no_entregado' &&
-              aviso.destinatarioVerificado &&
-              aviso.reenvioDisponibleEn === null &&
+              sePuedeReenviar(aviso) &&
               aviso.id !== porReenviar?.id &&
               permisos.includes(PERMISO_REENVIAR);
             return (

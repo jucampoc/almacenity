@@ -70,6 +70,7 @@ describe('AvisosPlataformaService (D187, D188, D190 a D192)', function () {
     ['inexistente', 404],
     ['estado', 409],
     ['sin_correo', 409],
+    ['plazo', 409],
     ['limite', 429],
   ])('%s responde %i', async function (resultado, status) {
     repositorio.reenviar.mockResolvedValue(resultado && { resultado, generacion: null });

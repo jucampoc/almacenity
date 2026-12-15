@@ -124,17 +124,17 @@ describe('AvisosVinculoService (D180, D187, D189)', function () {
     repositorio.tomar.mockResolvedValueOnce(aviso);
     envio.avisar.mockRejectedValue(new Error());
     await servicio.procesar();
-    expect(repositorio.fallido).toHaveBeenCalledWith(aviso, 'envio_fallido', espera);
+    expect(repositorio.fallido).toHaveBeenCalledWith(aviso, 'envio_fallido', espera, null);
     expect(repositorio.enviado).not.toHaveBeenCalled();
   });
 
-  it('usa el Retry-After del proveedor cuando es mayor, sin abrir más intentos', async function () {
+  it('entrega el Retry-After del proveedor al guardar el fallo, también en el último intento', async function () {
     const ultimo = { ...AVISO, intentos: 3 };
     repositorio.tomar.mockResolvedValueOnce(AVISO).mockResolvedValueOnce(ultimo);
     envio.avisar.mockRejectedValue(new AvisoNoEnviado(900));
     await servicio.procesar();
-    expect(repositorio.fallido).toHaveBeenNthCalledWith(1, AVISO, 'envio_fallido', 900_000);
-    expect(repositorio.fallido).toHaveBeenNthCalledWith(2, ultimo, 'envio_fallido', null);
+    expect(repositorio.fallido).toHaveBeenNthCalledWith(1, AVISO, 'envio_fallido', 60_000, 900_000);
+    expect(repositorio.fallido).toHaveBeenNthCalledWith(2, ultimo, 'envio_fallido', null, 900_000);
   });
 
   it('una generación nueva usa otra clave', async function () {

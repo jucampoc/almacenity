@@ -39,6 +39,13 @@ const AVISO: AvisoVinculo = {
   reenvios: [],
   destinatarioVerificado: true,
   reenvioDisponibleEn: null,
+  plazoProveedorEn: null,
+  enRevision: false,
+};
+const EN_REVISION: Partial<AvisoVinculo> = {
+  estado: 'pendiente',
+  resueltoEn: null,
+  enRevision: true,
 };
 
 const CASO: DetalleCasoReclamo = {
@@ -586,6 +593,11 @@ describe('Soporte central', function () {
   it.each([
     [{ destinatarioVerificado: false }, /no tiene un correo de acceso verificado. El aviso/],
     [{ reenvioDisponibleEn: '2026-12-12T15:00:00.000Z' }, /Se puede reenviar desde/],
+    [{ plazoProveedorEn: '2026-12-12T15:00:00.000Z' }, /pidió no enviar antes de/],
+    [
+      { ...EN_REVISION, plazoProveedorEn: '2026-12-17T15:00:00.000Z' },
+      /pidió esperar más de 24 horas/,
+    ],
   ])('bloquea el reenvío y explica por qué: %j', async function (condicion, texto) {
     vi.mocked(soporte.obtenerCaso).mockResolvedValue({
       ...CASO,
@@ -595,6 +607,17 @@ describe('Soporte central', function () {
     renderizar('/plataforma/reclamos/7');
     expect(await screen.findByText(texto)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reenviar aviso' })).not.toBeInTheDocument();
+  });
+
+  it('un aviso en revisión se puede reenviar cuando pasa el plazo del proveedor', async function () {
+    vi.mocked(soporte.obtenerCaso).mockResolvedValue({
+      ...CASO,
+      estado: 'vinculado',
+      avisos: [{ ...AVISO, ...EN_REVISION }],
+    });
+    renderizar('/plataforma/reclamos/7');
+    expect(await screen.findByText('En revisión')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reenviar aviso' })).toBeInTheDocument();
   });
 
   it.each([

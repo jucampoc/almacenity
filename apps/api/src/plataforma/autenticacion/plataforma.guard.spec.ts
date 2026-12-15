@@ -7,6 +7,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import {
   CLAVE_ANTES_DE_MFA,
+  CLAVE_AUDITA_REENVIO_SIN_PERMISO,
   CLAVE_CUENTA_PROPIA_PLATAFORMA,
   CLAVE_PERMISO_PLATAFORMA,
   CLAVE_RUTA_PLATAFORMA,
@@ -55,7 +56,12 @@ function preparar(caso: Caso) {
   } as unknown as OrigenPlataformaService;
   const validadas: (string | null)[] = [];
   const consultasPermisos: number[] = [];
+  const auditados: unknown[] = [];
   const autenticacion = {
+    auditarReenvioSinPermiso: function (sesion: SesionPlataformaActual, aviso: unknown) {
+      auditados.push([sesion.operadorId, aviso]);
+      return Promise.resolve();
+    },
     permisos: function (sesion: SesionPlataformaActual) {
       consultasPermisos.push(sesion.operadorId);
       return caso.permisos instanceof Error
@@ -78,6 +84,7 @@ function preparar(caso: Caso) {
     },
   } as unknown as AutenticacionPlataformaService;
   const solicitud = {
+    params: { id: '21' },
     path: caso.ruta ?? '/api/plataforma/sesion',
     hostname: caso.host ?? 'admin.almacenity.co',
     method: caso.metodo ?? 'GET',
@@ -102,7 +109,7 @@ function preparar(caso: Caso) {
     },
   } as unknown as ExecutionContext;
   const guard = new PlataformaGuard(reflector, origenes, autenticacion);
-  return { guard, contexto, solicitud, validadas, consultasPermisos };
+  return { guard, contexto, solicitud, validadas, consultasPermisos, auditados };
 }
 
 const MARCADA = { [CLAVE_RUTA_PLATAFORMA]: true };
@@ -274,6 +281,28 @@ describe('PlataformaGuard', function () {
     await expect(guard.canActivate(contexto)).resolves.toBe(true);
     expect(consultasPermisos).toEqual([7]);
   });
+
+  it.each([
+    [true, [[7, '21']]],
+    [false, []],
+  ])(
+    'sin el permiso solo audita las rutas marcadas (%s) y siempre rechaza (D197)',
+    async function (marcada, esperados) {
+      const { guard, contexto, auditados } = preparar({
+        marcas: {
+          ...MARCADA,
+          [CLAVE_PERMISO_PLATAFORMA]: 'plataforma.avisos_vinculo.reenviar',
+          [CLAVE_AUDITA_REENVIO_SIN_PERMISO]: marcada,
+        },
+        cookie: COOKIE,
+        sesion: { mfaCompletado: true, operadorId: 7 },
+        permisos: ['plataforma.reclamos.ver'],
+      });
+
+      await expect(guard.canActivate(contexto)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(auditados).toEqual(esperados);
+    },
+  );
 
   it('si no se pueden leer los permisos no deja pasar', async function () {
     const { guard, contexto } = preparar({

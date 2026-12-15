@@ -9,11 +9,12 @@ export interface OrigenAvisos {
 
 export interface FilaAviso extends Omit<
   AvisoVinculo,
-  'proximoIntentoEn' | 'resueltoEn' | 'reenvioDisponibleEn'
+  'proximoIntentoEn' | 'resueltoEn' | 'reenvioDisponibleEn' | 'plazoProveedorEn'
 > {
   proximoIntentoEn: Date | null;
   resueltoEn: Date | null;
   reenvioDisponibleEn: Date | null;
+  plazoProveedorEn: Date | null;
 }
 
 export interface ReenvioRegistrado {
@@ -24,6 +25,7 @@ export interface ReenvioRegistrado {
     | 'inexistente'
     | 'estado'
     | 'sin_correo'
+    | 'plazo'
     | 'limite';
   generacion: number | null;
 }
@@ -38,11 +40,14 @@ export class AvisosPlataformaRepository {
         SELECT "id", "tipo", "generacion", "estado", "intentos", "fallo",
           "proximo_intento_en" AS "proximoIntentoEn", "resuelto_en" AS "resueltoEn", "reenvios",
           "destinatario_verificado" AS "destinatarioVerificado",
-          "reenvio_disponible_en" AS "reenvioDisponibleEn"
+          "reenvio_disponible_en" AS "reenvioDisponibleEn",
+          "plazo_proveedor_en" AS "plazoProveedorEn", "en_revision" AS "enRevision"
         FROM public.avisos_vinculo_operador(${hashSesion}, ${origen.correccionId ?? null}::integer,
           ${origen.reclamoId ?? null}::integer)
         JOIN public.condiciones_reenvio_aviso_operador(${hashSesion},
           ${origen.correccionId ?? null}::integer, ${origen.reclamoId ?? null}::integer) USING ("id")
+        JOIN public.plazos_aviso_operador(${hashSesion}, ${origen.correccionId ?? null}::integer,
+          ${origen.reclamoId ?? null}::integer) USING ("id")
         ORDER BY "id"`;
     });
   }

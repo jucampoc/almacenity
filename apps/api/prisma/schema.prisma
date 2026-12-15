@@ -314,6 +314,7 @@ model OperadorPlataforma {
   correccionesVinculo  CorreccionVinculoOperador[]
   aprobacionesVinculo  AprobacionCorreccionVinculo[]
   reenviosAviso        ReenvioAvisoVinculo[]
+  rechazosReenvio      RechazoReenvioAviso[]
 
   @@map("operadores_plataforma")
 }
@@ -1005,21 +1006,23 @@ enum FalloAvisoVinculo {
 }
 
 model AvisoCorreccionVinculo {
-  id               Int                @id @default(autoincrement())
-  empresaId        Int                @map("empresa_id")
-  identificador    String             @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  correccionId     Int?               @map("correccion_id")
-  reclamoId        Int?               @unique @map("reclamo_id")
-  usuarioId        Int                @map("usuario_id")
-  tipo             TipoAvisoVinculo
-  estado           EstadoAvisoVinculo @default(pendiente)
-  generacion       Int                @default(1)
-  intentos         Int                @default(0)
-  proximoIntentoEn DateTime           @default(now()) @map("proximo_intento_en") @db.Timestamptz(3)
-  ultimoFallo      FalloAvisoVinculo? @map("ultimo_fallo")
-  resueltoEn       DateTime?          @map("resuelto_en") @db.Timestamptz(3)
-  creadoEn         DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn    DateTime           @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  id                  Int                @id @default(autoincrement())
+  empresaId           Int                @map("empresa_id")
+  identificador       String             @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  correccionId        Int?               @map("correccion_id")
+  reclamoId           Int?               @unique @map("reclamo_id")
+  usuarioId           Int                @map("usuario_id")
+  tipo                TipoAvisoVinculo
+  estado              EstadoAvisoVinculo @default(pendiente)
+  generacion          Int                @default(1)
+  intentos            Int                @default(0)
+  proximoIntentoEn    DateTime           @default(now()) @map("proximo_intento_en") @db.Timestamptz(3)
+  ultimoFallo         FalloAvisoVinculo? @map("ultimo_fallo")
+  noReintentarAntesDe DateTime?          @map("no_reintentar_antes_de") @db.Timestamptz(3)
+  revisionDesde       DateTime?          @map("revision_desde") @db.Timestamptz(3)
+  resueltoEn          DateTime?          @map("resuelto_en") @db.Timestamptz(3)
+  creadoEn            DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn       DateTime           @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   empresa    Empresa                    @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   correccion CorreccionVinculoOperador? @relation(fields: [empresaId, correccionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "avisos_correccion_vinculo_correccion_id_fkey")
@@ -1032,6 +1035,31 @@ model AvisoCorreccionVinculo {
   @@index([empresaId, reclamoId])
   @@index([estado, proximoIntentoEn])
   @@map("avisos_correccion_vinculo")
+}
+
+enum MotivoRechazoReenvio {
+  sin_permiso
+  sin_reautenticacion
+  aviso_inexistente
+  estado_no_admitido
+  sin_correo_verificado
+  plazo_proveedor
+  limite_reenvios
+
+  @@map("motivo_rechazo_reenvio")
+}
+
+model RechazoReenvioAviso {
+  id          Int                  @id @default(autoincrement())
+  operadorId  Int                  @map("operador_id")
+  avisoId     Int                  @map("aviso_id")
+  motivo      MotivoRechazoReenvio
+  rechazadoEn DateTime             @default(now()) @map("rechazado_en") @db.Timestamptz(3)
+
+  operador OperadorPlataforma @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([operadorId, motivo, rechazadoEn])
+  @@map("rechazos_reenvio_aviso")
 }
 
 model ReenvioAvisoVinculo {

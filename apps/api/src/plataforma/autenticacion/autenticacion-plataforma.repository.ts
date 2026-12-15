@@ -58,6 +58,13 @@ export class AutenticacionPlataformaRepository {
     return filas[0] ?? null;
   }
 
+  async auditarReenvioSinPermiso(hashSesion: string, avisoId: number): Promise<void> {
+    await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw`
+        SELECT public.rechazar_reenvio_sin_permiso_operador(${hashSesion}, ${avisoId}::integer)::text`;
+    });
+  }
+
   async permisos(id: number, versionCredencial: number): Promise<string[]> {
     const filas = await this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<{ permisos: string[] }[]>`

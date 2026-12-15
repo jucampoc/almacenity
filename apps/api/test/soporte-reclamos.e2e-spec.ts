@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import pg from 'pg';
@@ -26,6 +26,8 @@ import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
 import {
   CORREO_TRANSACCIONAL,
   ErrorCorreoTransaccional,
+  RETRY_AFTER_REPRESENTABLE_S,
+  segundosDeRetryAfter,
 } from './../src/comun/correo/correo-transaccional';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { NOMBRE_COOKIE_SEGURA } from './../src/plataforma/autenticacion/cookie-sesion';
@@ -70,6 +72,7 @@ const TABLAS_AUDITORIA = [
 ];
 const MAXIMO_INTENTOS_AVISO = 6;
 const TABLAS_INMUTABLES = [
+  'rechazos_reenvio_aviso',
   'reenvios_aviso_vinculo',
   'avisos_correccion_vinculo',
   ...TABLAS_AUDITORIA,
@@ -93,6 +96,8 @@ const AVISO_PENDIENTE = {
   reenvios: [],
   destinatarioVerificado: true,
   reenvioDisponibleEn: null,
+  plazoProveedorEn: null,
+  enRevision: false,
   tipo: 'perfil_separado',
   estado: 'pendiente',
   intentos: 0,
@@ -471,6 +476,8 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       for (const tabla of TABLAS_INMUTABLES) {
         await cliente.query(`ALTER TABLE ${tabla} DISABLE TRIGGER USER`);
       }
+      await cliente.query(`DELETE FROM rechazos_reenvio_aviso WHERE operador_id IN
+        (SELECT id FROM operadores_plataforma WHERE correo LIKE '%@${DOMINIO_CORREO}')`);
       await cliente.query(`DELETE FROM reenvios_aviso_vinculo WHERE aviso_id IN
         (SELECT id FROM avisos_correccion_vinculo WHERE usuario_id IN (${cuentas}))`);
       await cliente.query(`DELETE FROM avisos_correccion_vinculo WHERE correccion_id IN
@@ -2755,7 +2762,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       await agotar(avisoId);
       await reenviar(avisoId, 1);
       await repositorio.enviado(tardio);
-      await repositorio.fallido(tardio, 'envio_fallido', null);
+      await repositorio.fallido(tardio, 'envio_fallido', null, null);
       expect(await filaAviso(caso)).toMatchObject({
         estado: 'pendiente',
         generacion: 2,
@@ -2855,6 +2862,433 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       } finally {
         await cliente.end();
       }
+    });
+
+    describe('plazo del proveedor y rechazos auditados (D197, D198)', function () {
+      const DIA_S = 86_400;
+
+      async function fallarCon(valor: string | undefined, servicio = avisos): Promise<number> {
+        const envio = jest
+          .spyOn(buzon, 'enviar')
+          .mockRejectedValue(new ErrorCorreoTransaccional('ocupado', segundosDeRetryAfter(valor)));
+        try {
+          await servicio.procesar();
+          return envio.mock.calls.length;
+        } finally {
+          envio.mockRestore();
+        }
+      }
+
+      async function agotarCon(avisoId: number, valor: string): Promise<void> {
+        for (let intento = 1; intento < MAXIMO_INTENTOS_AVISO; intento += 1) {
+          await vencer(avisoId);
+          expect(await fallarCon(undefined)).toBe(1);
+        }
+        await vencer(avisoId);
+        expect(await fallarCon(valor)).toBe(1);
+      }
+
+      async function tiempos(avisoId: number) {
+        const { rows } = await poolPropietario().query<{
+          plazo: number | null;
+          proximo: number;
+          revision: boolean;
+          estado: string;
+          generacion: number;
+          intentos: number;
+        }>(
+          `SELECT extract(epoch FROM no_reintentar_antes_de - now())::float8 AS plazo,
+             extract(epoch FROM proximo_intento_en - now())::float8 AS proximo,
+             revision_desde IS NOT NULL AS revision, estado::text, generacion, intentos
+           FROM avisos_correccion_vinculo WHERE id = $1`,
+          [avisoId],
+        );
+        return rows[0];
+      }
+
+      function cerca(valor: number | null, segundos: number): void {
+        expect(valor).toBeGreaterThan(segundos - 30);
+        expect(valor).toBeLessThanOrEqual(segundos + 1);
+      }
+
+      async function pasarPlazo(avisoId: number): Promise<void> {
+        const cliente = await poolPropietario().connect();
+        try {
+          await cliente.query('BEGIN');
+          await cliente.query('ALTER TABLE avisos_correccion_vinculo DISABLE TRIGGER USER');
+          await cliente.query(
+            `UPDATE avisos_correccion_vinculo
+             SET no_reintentar_antes_de = now() - interval '1 second' WHERE id = $1`,
+            [avisoId],
+          );
+          await cliente.query('ALTER TABLE avisos_correccion_vinculo ENABLE TRIGGER USER');
+          await cliente.query('COMMIT');
+        } catch (error) {
+          await cliente.query('ROLLBACK');
+          throw error;
+        } finally {
+          cliente.release();
+        }
+      }
+
+      async function rechazosDe(persona: Operador) {
+        const { rows } = await poolPropietario().query<Record<string, unknown>>(
+          'SELECT * FROM rechazos_reenvio_aviso WHERE operador_id = $1 ORDER BY id',
+          [persona.id],
+        );
+        return rows;
+      }
+
+      async function motivosDe(persona: Operador) {
+        return (await rechazosDe(persona)).map(function (fila) {
+          return [fila.aviso_id, fila.motivo];
+        });
+      }
+
+      function fechaHttp(segundos: number): string {
+        return new Date(Date.now() + segundos * 1000).toUTCString();
+      }
+
+      it.each([
+        ['segundos', String],
+        ['fecha HTTP', fechaHttp],
+      ])('guarda el plazo en %s y no reintenta antes', async function (_formato, escribir) {
+        const { caso, avisoId } = await vinculoAvisado();
+        expect(await fallarCon(escribir(7200))).toBe(1);
+        const guardado = await tiempos(avisoId);
+        expect(guardado).toMatchObject({ estado: 'pendiente', revision: false, intentos: 1 });
+        cerca(guardado.plazo, 7200);
+        expect(guardado.proximo).toBe(guardado.plazo);
+        await vencer(avisoId);
+        expect(await fallarCon(undefined)).toBe(0);
+        expect(await tiempos(avisoId)).toMatchObject({ intentos: 1 });
+        await expect(
+          poolPropietario().query(
+            'UPDATE avisos_correccion_vinculo SET intentos = intentos + 1 WHERE id = $1',
+            [avisoId],
+          ),
+        ).rejects.toMatchObject({ code: CHECK_INCUMPLIDO });
+        await pasarPlazo(avisoId);
+        await avisos.procesar();
+        expect(await filaAviso(caso)).toMatchObject({ estado: 'enviado', intentos: 2 });
+      });
+
+      it.each(['pronto', '-5', '1.5', 'Tue, 31 Feb 2099 12:00:00 GMT', fechaHttp(-3600), '0'])(
+        'un Retry-After sin espera válida (%s) deja el calendario local',
+        async function (valor) {
+          const { avisoId } = await vinculoAvisado();
+          expect(await fallarCon(valor)).toBe(1);
+          const guardado = await tiempos(avisoId);
+          expect(guardado).toMatchObject({ plazo: null, revision: false });
+          expect(guardado.proximo).toBeGreaterThan(50);
+          expect(guardado.proximo).toBeLessThanOrEqual(72);
+        },
+      );
+
+      it('24 horas exactas se programan; un segundo más pasa a revisión', async function () {
+        const exacto = await vinculoAvisado();
+        expect(await fallarCon(String(DIA_S))).toBe(1);
+        const programado = await tiempos(exacto.avisoId);
+        expect(programado).toMatchObject({ estado: 'pendiente', revision: false });
+        cerca(programado.proximo, DIA_S);
+
+        const largo = await vinculoAvisado();
+        expect(await fallarCon(String(DIA_S + 1))).toBe(1);
+        const revisado = await tiempos(largo.avisoId);
+        expect(revisado).toMatchObject({ estado: 'pendiente', revision: true, intentos: 1 });
+        cerca(revisado.plazo, DIA_S + 1);
+      });
+
+      it.each([
+        ['más de un año', '31536001', 31_536_001],
+        ['un valor extremo', '9'.repeat(400), RETRY_AFTER_REPRESENTABLE_S],
+      ])(
+        'con %s guarda el plazo sin desbordarse y lo deja en revisión',
+        async function (_caso, valor, segundos) {
+          const { caso, avisoId } = await vinculoAvisado();
+          expect(await fallarCon(valor)).toBe(1);
+          const guardado = await tiempos(avisoId);
+          expect(guardado).toMatchObject({ estado: 'pendiente', revision: true });
+          cerca(guardado.plazo, segundos);
+          const [aviso] = (await detalle(caso)).avisos;
+          expect(aviso).toMatchObject({ enRevision: true, proximoIntentoEn: null });
+          expect(new Date(aviso.plazoProveedorEn as string).getTime()).toBeGreaterThan(
+            Date.now() + (segundos - 60) * 1000,
+          );
+          const respuesta = await reenviar(avisoId, 1);
+          expect(respuesta.status).toBe(409);
+          expect(respuesta.body).toMatchObject({ impedimento: 'plazo_proveedor' });
+        },
+      );
+
+      it('en revisión no se envía solo ni al pasar el plazo: lo decide un reenvío, que no toca el negocio', async function () {
+        const { caso, cuenta, perfilId, avisoId } = await vinculoAvisado();
+        const antes = await fotoDelNegocio(caso, perfilId, cuenta.id);
+        expect(await fallarCon(fechaHttp(2 * DIA_S))).toBe(1);
+        expect((await reenviar(avisoId, 1)).status).toBe(409);
+        expect(await prisma.reenvioAvisoVinculo.count({ where: { avisoId } })).toBe(0);
+
+        await pasarPlazo(avisoId);
+        await vencer(avisoId);
+        expect(await fallarCon(undefined)).toBe(0);
+        expect((await detalle(caso)).avisos[0]).toMatchObject({
+          enRevision: true,
+          plazoProveedorEn: null,
+          reenvioDisponibleEn: null,
+        });
+
+        await reautenticar(reenviadora);
+        const otra = await operador([VER, REENVIAR]);
+        await reautenticar(otra);
+        const respuestas = await Promise.all([
+          pedirReenvio(avisoId, 1),
+          pedirReenvio(avisoId, 1, otra),
+        ]);
+        expect(
+          respuestas
+            .map(function (respuesta) {
+              return respuesta.status;
+            })
+            .sort(),
+        ).toEqual([200, 409]);
+        expect(await tiempos(avisoId)).toMatchObject({
+          estado: 'pendiente',
+          revision: false,
+          generacion: 2,
+          intentos: 0,
+        });
+        expect((await detalle(caso)).avisos[0].reenvios).toMatchObject([
+          { generacion: 2, anterior: { intentos: 1, fallo: 'envio_fallido' } },
+        ]);
+        await avisos.procesar();
+        expect(await filaAviso(caso)).toMatchObject({ estado: 'enviado', generacion: 2 });
+        expect(await fotoDelNegocio(caso, perfilId, cuenta.id)).toEqual(antes);
+      });
+
+      it('el plazo del último intento sobrevive a un reinicio y bloquea el reenvío hasta vencer', async function () {
+        const { caso, avisoId } = await vinculoAvisado();
+        await agotarCon(avisoId, '7200');
+        const guardado = await tiempos(avisoId);
+        expect(guardado).toMatchObject({ estado: 'no_entregado', revision: false });
+        cerca(guardado.plazo, 7200);
+
+        const reiniciado = new AvisosVinculoService(
+          app.get(AvisosVinculoRepository),
+          app.get(EnvioEnlacesService),
+          app.get(ConfigService),
+        );
+        expect(await fallarCon(undefined, reiniciado)).toBe(0);
+        expect((await detalle(caso)).avisos[0]).toMatchObject({
+          enRevision: false,
+          plazoProveedorEn: expect.any(String) as string,
+        });
+        const temprano = await reenviar(avisoId, 1);
+        expect(temprano.status).toBe(409);
+        expect(temprano.body).toMatchObject({ impedimento: 'plazo_proveedor' });
+
+        await pasarPlazo(avisoId);
+        expect((await reenviar(avisoId, 1)).body).toEqual({ id: avisoId, generacion: 2 });
+      });
+
+      it('más de 24 horas en el último intento también pasa a revisión', async function () {
+        const { avisoId } = await vinculoAvisado();
+        await agotarCon(avisoId, String(3 * DIA_S));
+        expect(await tiempos(avisoId)).toMatchObject({
+          estado: 'pendiente',
+          revision: true,
+          intentos: MAXIMO_INTENTOS_AVISO,
+        });
+        await pasarPlazo(avisoId);
+        await vencer(avisoId);
+        await avisos.procesar();
+        expect(await tiempos(avisoId)).toMatchObject({ estado: 'pendiente', revision: true });
+      });
+
+      it('un reinicio en revisión conserva la espera, y el plazo no se acorta', async function () {
+        const { avisoId } = await vinculoAvisado();
+        const repositorio = app.get(AvisosVinculoRepository);
+        const primero = await repositorio.tomar(1, [60_000]);
+        if (primero?.id !== avisoId) {
+          throw new Error('No se tomó el aviso');
+        }
+        await vencer(avisoId);
+        const segundo = await repositorio.tomar(1, [60_000]);
+        if (!segundo) {
+          throw new Error('No se tomó el segundo intento');
+        }
+        await repositorio.fallido(segundo, 'envio_fallido', 60_000, 7_200_000);
+        await repositorio.fallido(primero, 'envio_fallido', 60_000, 600_000);
+        cerca((await tiempos(avisoId)).plazo, 7200);
+        await repositorio.fallido(primero, 'envio_fallido', 60_000, 10_800_000);
+        const ampliado = await tiempos(avisoId);
+        cerca(ampliado.plazo, 10_800);
+        expect(ampliado.proximo).toBe(ampliado.plazo);
+        await repositorio.fallido(primero, 'envio_fallido', 60_000, 2 * DIA_S * 1000);
+        expect(await tiempos(avisoId)).toMatchObject({ revision: true, intentos: 2 });
+        await expect(
+          poolPropietario().query(
+            'UPDATE avisos_correccion_vinculo SET no_reintentar_antes_de = now() WHERE id = $1',
+            [avisoId],
+          ),
+        ).rejects.toMatchObject({ code: CHECK_INCUMPLIDO });
+        await repositorio.enviado(primero);
+        expect(await tiempos(avisoId)).toMatchObject({ estado: 'enviado' });
+      });
+
+      it('una respuesta tardía de otra generación también frena la nueva', async function () {
+        const { avisoId } = await vinculoAvisado();
+        const repositorio = app.get(AvisosVinculoRepository);
+        const tardio = await repositorio.tomar(1, [60_000]);
+        if (tardio?.id !== avisoId) {
+          throw new Error('No se tomó el aviso');
+        }
+        await agotar(avisoId);
+        await repositorio.fallido(tardio, 'envio_fallido', 60_000, 3_600_000);
+        expect((await reenviar(avisoId, 1)).status).toBe(409);
+        await pasarPlazo(avisoId);
+        expect((await reenviar(avisoId, 1)).status).toBe(200);
+        await repositorio.fallido(tardio, 'envio_fallido', 60_000, 2 * DIA_S * 1000);
+        expect(await tiempos(avisoId)).toMatchObject({
+          estado: 'pendiente',
+          revision: true,
+          generacion: 2,
+          intentos: 0,
+        });
+        await pasarPlazo(avisoId);
+        await envejecer(avisoId, '16 minutes');
+        expect((await reenviar(avisoId, 2)).body).toEqual({ id: avisoId, generacion: 3 });
+      });
+
+      it('cada rechazo queda con su código, solo con operador, aviso y fecha, y sin gastar reenvíos', async function () {
+        const { cuenta, avisoId } = await vinculoAvisado();
+        const persona = await operador([VER, REENVIAR]);
+        const sinPermiso = await operador([VER]);
+        expect((await pedirReenvio(avisoId, 1, sinPermiso)).status).toBe(403);
+        expect((await pedirReenvio(avisoId, 1, persona)).status).toBe(403);
+        expect((await reenviar(avisoId, 1, persona)).status).toBe(409);
+        expect((await reenviar(2_000_000_001, 1, persona)).status).toBe(404);
+        await enviar(`/api/plataforma/avisos-vinculo/${avisoId}/reenvio`, persona.sesion, {
+          generacion: 1,
+          motivo: 'corto',
+        }).expect(400);
+        await agotarCon(avisoId, '7200');
+        await verificarCorreo(cuenta, false);
+        expect((await reenviar(avisoId, 1, persona)).status).toBe(409);
+        await verificarCorreo(cuenta, true);
+        expect((await reenviar(avisoId, 1, persona)).status).toBe(409);
+        await pasarPlazo(avisoId);
+        expect(await prisma.reenvioAvisoVinculo.count({ where: { avisoId } })).toBe(0);
+        expect((await reenviar(avisoId, 1, persona)).status).toBe(200);
+        await agotar(avisoId);
+        expect((await reenviar(avisoId, 2, persona)).status).toBe(429);
+
+        expect(await motivosDe(sinPermiso)).toEqual([[avisoId, 'sin_permiso']]);
+        expect(await motivosDe(persona)).toEqual([
+          [avisoId, 'sin_reautenticacion'],
+          [avisoId, 'estado_no_admitido'],
+          [2_000_000_001, 'aviso_inexistente'],
+          [avisoId, 'sin_correo_verificado'],
+          [avisoId, 'plazo_proveedor'],
+          [avisoId, 'limite_reenvios'],
+        ]);
+        const filas = await rechazosDe(persona);
+        for (const fila of filas) {
+          expect(Object.keys(fila).sort()).toEqual([
+            'aviso_id',
+            'id',
+            'motivo',
+            'operador_id',
+            'rechazado_en',
+          ]);
+        }
+        const guardado = JSON.stringify(filas);
+        for (const reservado of [cuenta.correo, MOTIVO_REENVIO, persona.sesion, FRASE, '@']) {
+          expect(guardado).not.toContain(reservado);
+        }
+        expect(await prisma.reenvioAvisoVinculo.count({ where: { avisoId } })).toBe(1);
+      }, 30_000);
+
+      it('los rechazos no gastan la cuota: siguen disponibles los tres reenvíos', async function () {
+        const { avisoId } = await vinculoAvisado();
+        for (const generacion of [1, 2, 3]) {
+          expect((await reenviar(avisoId, generacion)).status).toBe(409);
+          await agotar(avisoId);
+          expect((await reenviar(avisoId, generacion + 5)).status).toBe(409);
+          expect((await reenviar(avisoId, generacion)).status).toBe(200);
+          await envejecer(avisoId, '20 minutes');
+        }
+        expect(await prisma.reenvioAvisoVinculo.count({ where: { avisoId } })).toBe(3);
+      }, 30_000);
+
+      it('los topes impiden saturar la auditoría, también a la vez, y un motivo no tapa a otro', async function () {
+        const persona = await operador([VER, REENVIAR]);
+        const repetidos = await Promise.all(
+          Array.from({ length: 5 }, function () {
+            return pedirReenvio(1_900_000_000, 1, persona);
+          }),
+        );
+        for (const respuesta of repetidos) {
+          expect(respuesta.status).toBe(403);
+        }
+        expect(await rechazosDe(persona)).toHaveLength(1);
+
+        const distintos = await Promise.all(
+          Array.from({ length: 25 }, function (_vacio, indice) {
+            return pedirReenvio(1_900_000_001 + indice, 1, persona);
+          }),
+        );
+        for (const respuesta of distintos) {
+          expect(respuesta.status).toBe(403);
+        }
+        expect(await rechazosDe(persona)).toHaveLength(20);
+        expect((await reenviar(1_900_000_000, 1, persona)).status).toBe(404);
+        expect((await motivosDe(persona)).at(-1)).toEqual([1_900_000_000, 'aviso_inexistente']);
+
+        const cliente = await poolPropietario().connect();
+        try {
+          await cliente.query('BEGIN');
+          await cliente.query('ALTER TABLE rechazos_reenvio_aviso DISABLE TRIGGER USER');
+          await cliente.query(
+            `UPDATE rechazos_reenvio_aviso SET rechazado_en = rechazado_en - interval '24 hours'
+             WHERE operador_id = $1 AND motivo = 'sin_reautenticacion'`,
+            [persona.id],
+          );
+          await cliente.query('ALTER TABLE rechazos_reenvio_aviso ENABLE TRIGGER USER');
+          await cliente.query('COMMIT');
+        } finally {
+          cliente.release();
+        }
+        await poolPropietario().query(
+          'UPDATE sesiones_operador SET reautenticada_en = NULL WHERE operador_id = $1',
+          [persona.id],
+        );
+        expect((await pedirReenvio(1_900_000_000, 1, persona)).status).toBe(403);
+        expect(await rechazosDe(persona)).toHaveLength(22);
+      }, 30_000);
+
+      it('la auditoría de rechazos es inmutable y la api de las empresas no la ve', async function () {
+        const persona = await operador([VER]);
+        expect((await pedirReenvio(1_900_000_000, 1, persona)).status).toBe(403);
+        for (const sentencia of [
+          "UPDATE rechazos_reenvio_aviso SET motivo = 'limite_reenvios' WHERE operador_id = $1",
+          'DELETE FROM rechazos_reenvio_aviso WHERE operador_id = $1',
+        ]) {
+          await expect(poolPropietario().query(sentencia, [persona.id])).rejects.toMatchObject({
+            code: CHECK_INCUMPLIDO,
+          });
+        }
+        for (const url of [process.env.DATABASE_URL, process.env.DATABASE_URL_PLATAFORMA]) {
+          const cliente = new pg.Client({ connectionString: url });
+          await cliente.connect();
+          try {
+            await expect(
+              cliente.query('SELECT 1 FROM rechazos_reenvio_aviso'),
+            ).rejects.toMatchObject({ code: PRIVILEGIO_INSUFICIENTE });
+          } finally {
+            await cliente.end();
+          }
+        }
+      });
     });
   });
 

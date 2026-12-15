@@ -204,6 +204,8 @@ export interface AvisoVinculo {
   reenvios: ReenvioAviso[];
   destinatarioVerificado: boolean;
   reenvioDisponibleEn: string | null;
+  plazoProveedorEn: string | null;
+  enRevision: boolean;
 }
 
 export interface CorreccionVinculo {

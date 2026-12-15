@@ -1,7 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import type { EstadoSesionOperador } from '@almacenity/tipos';
 import { disponible } from '../disponibilidad';
 import {
+  hashDeIdentificadorSesion,
   SesionesPlataformaService,
   type SesionOperadorValida,
 } from '../sesiones/sesiones-plataforma.service';
@@ -23,12 +24,18 @@ export interface SesionPlataformaIniciada {
 
 export type EstadoSesionPlataforma = EstadoSesionOperador;
 
+export const MENSAJE_RECHAZO_SIN_REGISTRAR =
+  'No se pudo registrar el rechazo de un reenvío sin permiso. El reenvío se rechazó igual.';
+const ENTERO_MAXIMO = 2_147_483_647;
+
 function credencialesInvalidas(): UnauthorizedException {
   return new UnauthorizedException(MENSAJE_CREDENCIALES_PLATAFORMA);
 }
 
 @Injectable()
 export class AutenticacionPlataformaService {
+  private readonly registro = new Logger('AutenticacionPlataforma');
+
   constructor(
     private readonly repositorio: AutenticacionPlataformaRepository,
     private readonly sesiones: SesionesPlataformaService,
@@ -113,5 +120,20 @@ export class AutenticacionPlataformaService {
     return disponible(function () {
       return repositorio.permisos(sesion.operadorId, sesion.versionCredencial);
     });
+  }
+
+  async auditarReenvioSinPermiso(sesion: SesionPlataformaActual, aviso: unknown): Promise<void> {
+    const avisoId = typeof aviso === 'string' && /^\d{1,10}$/.test(aviso) ? Number(aviso) : NaN;
+    if (!(avisoId <= ENTERO_MAXIMO)) {
+      return;
+    }
+    try {
+      await this.repositorio.auditarReenvioSinPermiso(
+        hashDeIdentificadorSesion(sesion.identificador),
+        avisoId,
+      );
+    } catch {
+      this.registro.warn(MENSAJE_RECHAZO_SIN_REGISTRAR);
+    }
   }
 }

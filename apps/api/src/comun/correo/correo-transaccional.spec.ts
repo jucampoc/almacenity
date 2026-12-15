@@ -5,6 +5,7 @@ import {
   MENSAJE_BUZON_SOLO_LOCAL,
   MENSAJE_CANAL_DESCONOCIDO,
   MENSAJE_CORREO_NO_CONFIGURADO,
+  RETRY_AFTER_REPRESENTABLE_S,
   segundosDeRetryAfter,
 } from './correo-transaccional';
 import { crearCorreoTransaccional } from './proveedor-correo-transaccional';
@@ -73,6 +74,22 @@ describe('Correo transaccional', function () {
     [' 0 ', 0],
     ['Tue, 15 Dec 2026 12:02:00 GMT', 120],
     ['Tue, 15 Dec 2026 11:00:00 GMT', 0],
+    ['Tue, 15 Dec 2026 11:59:60 GMT', 0],
+    ['Tuesday, 15-Dec-26 12:02:00 GMT', 120],
+    ['Tue Dec 15 12:02:00 2026', 120],
+    ['Wed Dec  1 12:00:00 2027', 351 * 86_400],
+    ['Wed, 15 Dec 2027 12:00:00 GMT', 365 * 86_400],
+    ['31536001', 31_536_001],
+    ['9'.repeat(400), RETRY_AFTER_REPRESENTABLE_S],
+    ['Tue, 31 Feb 2026 12:00:00 GMT', undefined],
+    ['Tue, 15 Dec 2026 24:00:00 GMT', undefined],
+    ['Tue, 15 Dec 2026 12:02:00', undefined],
+    ['Tue, 15 Dec 2026 12:02:00 -0500', undefined],
+    ['2026-12-15T12:02:00Z', undefined],
+    ['+120', undefined],
+    ['1e3', undefined],
+    ['0x10', undefined],
+    ['Infinity', undefined],
     ['-5', undefined],
     ['1.5', undefined],
     ['pronto', undefined],
@@ -80,6 +97,12 @@ describe('Correo transaccional', function () {
     [null, undefined],
   ])('lee Retry-After %j como %s segundos', function (valor, segundos) {
     expect(segundosDeRetryAfter(valor, Date.UTC(2026, 11, 15, 12))).toBe(segundos);
+  });
+
+  it('una fecha obsoleta de dos dígitos a más de 50 años es del siglo pasado', function () {
+    const ahora = Date.UTC(2026, 11, 15, 12);
+    expect(segundosDeRetryAfter('Friday, 15-Dec-77 12:00:00 GMT', ahora)).toBe(0);
+    expect(segundosDeRetryAfter('Tuesday, 15-Dec-76 12:00:00 GMT', ahora)).toBeGreaterThan(0);
   });
 
   it('el proveedor queda sin configurar si no se elige canal', function () {

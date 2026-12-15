@@ -5,12 +5,14 @@ import {
   bloqueoDeAvisos,
   claveDeEntrega,
   esperaDeReintentoMs,
+  exigeRevision,
   ESPERAS_INICIALES_AVISOS,
   leerEsperasAvisos,
   maximoIntentosAviso,
   MENSAJE_ESPERAS_AVISOS_NO_VALIDAS,
-  RETRY_AFTER_MAXIMO_S,
+  plazoDelProveedorMs,
 } from './reglas-avisos-vinculo';
+import { RETRY_AFTER_REPRESENTABLE_S } from '../../comun/correo/correo-transaccional';
 
 const ESPERAS = [60_000, 300_000, 900_000, 3_600_000, 21_600_000];
 
@@ -59,31 +61,36 @@ describe('esperas de los avisos de vinculación (D186, D187, D189, D193)', funct
 
   it('cada espera sigue la secuencia, con una variación que solo la alarga hasta un 20 %', function () {
     for (const [indice, espera] of ESPERAS.entries()) {
-      expect(esperaDeReintentoMs(ESPERAS, indice + 1, undefined, 0)).toBe(espera);
-      expect(esperaDeReintentoMs(ESPERAS, indice + 1, undefined, 0.5)).toBeCloseTo(
-        espera * 1.1,
-        -1,
-      );
-      const maxima = esperaDeReintentoMs(ESPERAS, indice + 1, undefined, 0.999);
+      expect(esperaDeReintentoMs(ESPERAS, indice + 1, 0)).toBe(espera);
+      expect(esperaDeReintentoMs(ESPERAS, indice + 1, 0.5)).toBeCloseTo(espera * 1.1, -1);
+      const maxima = esperaDeReintentoMs(ESPERAS, indice + 1, 0.999);
       expect(maxima).toBeGreaterThan(espera);
       expect(maxima).toBeLessThanOrEqual(espera * 1.2);
     }
   });
 
-  it('respeta Retry-After si es mayor que la espera ya variada, y lo ignora si es menor', function () {
-    expect(esperaDeReintentoMs(ESPERAS, 1, 600, 0)).toBe(600_000);
-    expect(esperaDeReintentoMs(ESPERAS, 1, 600, 0.5)).toBe(600_000);
-    expect(esperaDeReintentoMs(ESPERAS, 1, 61, 0.5)).toBe(66_000);
-    expect(esperaDeReintentoMs(ESPERAS, 2, 10, 0)).toBe(300_000);
-    expect(esperaDeReintentoMs(ESPERAS, 5, 86_400, 0)).toBe(86_400_000);
+  it.each([
+    [0.5, 500],
+    [600, 600_000],
+    [86_400, 86_400_000],
+    [31_536_001, 31_536_001_000],
+    [Infinity, RETRY_AFTER_REPRESENTABLE_S * 1000],
+    [0, null],
+    [-5, null],
+    [NaN, null],
+    [undefined, null],
+  ])('un Retry-After de %s segundos pide %s ms', function (segundos, plazo) {
+    expect(plazoDelProveedorMs(segundos)).toBe(plazo);
   });
 
-  it.each([NaN, Infinity, -5, RETRY_AFTER_MAXIMO_S + 1])(
-    'un Retry-After de %s no altera la espera',
-    function (segundos) {
-      expect(esperaDeReintentoMs(ESPERAS, 1, segundos, 0)).toBe(60_000);
-    },
-  );
+  it.each([
+    [null, false],
+    [60_000, false],
+    [86_400_000, false],
+    [86_400_001, true],
+  ])('un plazo de %s ms exige revisión: %s (D198)', function (plazo, revisar) {
+    expect(exigeRevision(plazo)).toBe(revisar);
+  });
 
   it('la clave de entrega es estable dentro de la generación y cambia en la siguiente', function () {
     expect(claveDeEntrega('aviso', 1)).toBe(claveDeEntrega('aviso', 1));

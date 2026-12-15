@@ -1,4 +1,5 @@
 import type { BloqueoAvisos } from '@almacenity/tipos';
+import { RETRY_AFTER_REPRESENTABLE_S } from '../../comun/correo/correo-transaccional';
 
 export const VARIABLE_ESPERAS_AVISOS = 'AVISOS_VINCULO_ESPERAS_SEGUNDOS';
 export const ESPERAS_INICIALES_AVISOS = '60,300,900,3600,21600';
@@ -7,7 +8,7 @@ export const ESPERA_MINIMA_AVISO_S = INTERVALO_AVISOS_MS / 1000;
 export const ESPERA_MAXIMA_AVISO_S = 21_600;
 export const MAXIMO_ESPERAS_AVISO = 5;
 export const VARIACION_MAXIMA_ESPERA = 0.2;
-export const RETRY_AFTER_MAXIMO_S = 31_536_000;
+export const PLAZO_MAXIMO_AUTOMATICO_MS = 86_400_000;
 export const MENSAJE_ESPERAS_AVISOS_NO_VALIDAS =
   `${VARIABLE_ESPERAS_AVISOS} debe tener entre 1 y ${MAXIMO_ESPERAS_AVISO} enteros separados por comas, ` +
   `sin disminuir y entre ${ESPERA_MINIMA_AVISO_S} y ${ESPERA_MAXIMA_AVISO_S} segundos.`;
@@ -41,16 +42,20 @@ export function maximoIntentosAviso(esperasMs: readonly number[]): number {
 export function esperaDeReintentoMs(
   esperasMs: readonly number[],
   intentos: number,
-  retryAfterSegundos: number | undefined,
   azar: number,
 ): number {
   const programada = esperasMs[Math.min(intentos, esperasMs.length) - 1];
-  const variada = Math.floor(programada * (1 + azar * VARIACION_MAXIMA_ESPERA));
-  const pedida =
-    retryAfterSegundos !== undefined && retryAfterSegundos <= RETRY_AFTER_MAXIMO_S
-      ? Math.ceil(retryAfterSegundos * 1000)
-      : 0;
-  return Math.max(variada, pedida);
+  return Math.floor(programada * (1 + azar * VARIACION_MAXIMA_ESPERA));
+}
+
+export function plazoDelProveedorMs(segundos: number | undefined): number | null {
+  return segundos !== undefined && segundos > 0
+    ? Math.ceil(Math.min(segundos, RETRY_AFTER_REPRESENTABLE_S) * 1000)
+    : null;
+}
+
+export function exigeRevision(plazoMs: number | null): boolean {
+  return plazoMs !== null && plazoMs > PLAZO_MAXIMO_AUTOMATICO_MS;
 }
 
 export function claveDeEntrega(identificador: string, generacion: number): string {

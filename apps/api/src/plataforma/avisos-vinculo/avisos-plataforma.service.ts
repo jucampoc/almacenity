@@ -35,6 +35,8 @@ export const MENSAJE_AVISO_CAMBIADO =
   'El aviso cambió o ya no está sin entregar. Vuelve a consultarlo antes de reenviarlo.';
 export const MENSAJE_AVISO_SIN_CORREO =
   'La cuenta destinataria no tiene un correo de acceso verificado. El aviso se conserva y se podrá reenviar cuando lo verifique.';
+export const MENSAJE_AVISO_CON_PLAZO =
+  'El proveedor de correo pidió esperar antes de otro envío. Consulta en el aviso desde cuándo se puede reenviar.';
 export const MENSAJE_LIMITE_REENVIOS =
   'Cada aviso admite tres reenvíos en 24 horas, con al menos 15 minutos entre ellos. Consulta en el aviso desde cuándo se puede reenviar.';
 export const MENSAJE_REENVIO_INVALIDO = 'Revisa el motivo del reenvío.';
@@ -47,9 +49,10 @@ export interface AvisosConBloqueo {
 function aAviso(fila: FilaAviso): AvisoVinculo {
   return {
     ...fila,
-    proximoIntentoEn: fila.proximoIntentoEn?.toISOString() ?? null,
+    proximoIntentoEn: fila.enRevision ? null : (fila.proximoIntentoEn?.toISOString() ?? null),
     resueltoEn: fila.resueltoEn?.toISOString() ?? null,
     reenvioDisponibleEn: fila.reenvioDisponibleEn?.toISOString() ?? null,
+    plazoProveedorEn: fila.plazoProveedorEn?.toISOString() ?? null,
     reenvios: fila.reenvios.map(function (reenvio) {
       return {
         ...reenvio,
@@ -113,6 +116,8 @@ export class AvisosPlataformaService {
         throw conflicto(MENSAJE_AVISO_CAMBIADO, null);
       case 'sin_correo':
         throw conflicto(MENSAJE_AVISO_SIN_CORREO, 'sin_correo_verificado');
+      case 'plazo':
+        throw conflicto(MENSAJE_AVISO_CON_PLAZO, 'plazo_proveedor');
       case 'limite':
         throw new HttpException(MENSAJE_LIMITE_REENVIOS, HttpStatus.TOO_MANY_REQUESTS);
       default:

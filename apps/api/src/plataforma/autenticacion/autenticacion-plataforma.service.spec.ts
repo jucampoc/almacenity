@@ -1,11 +1,15 @@
-import { ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { hashearContrasena } from '../../../prisma/aprovisionamiento-operadores';
 import type { SesionesPlataformaService } from '../sesiones/sesiones-plataforma.service';
 import type {
   AutenticacionPlataformaRepository,
   OperadorParaInicio,
 } from './autenticacion-plataforma.repository';
-import { AutenticacionPlataformaService } from './autenticacion-plataforma.service';
+import {
+  AutenticacionPlataformaService,
+  MENSAJE_RECHAZO_SIN_REGISTRAR,
+} from './autenticacion-plataforma.service';
+import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
 import {
   MENSAJE_CREDENCIALES_PLATAFORMA,
   MENSAJE_PLATAFORMA_NO_DISPONIBLE,
@@ -25,6 +29,49 @@ interface Opciones {
 
 describe('AutenticacionPlataformaService', function () {
   let hash: string;
+
+  describe('rechazo de un reenvío sin permiso (D197)', function () {
+    const sesion = {
+      identificador: IDENTIFICADOR,
+      operadorId: 5,
+      versionCredencial: 3,
+      mfaCompletado: true,
+      venceEn: VENCE,
+    };
+    const auditarReenvioSinPermiso = jest.fn();
+    const servicio = new AutenticacionPlataformaService(
+      { auditarReenvioSinPermiso } as unknown as AutenticacionPlataformaRepository,
+      {} as SesionesPlataformaService,
+    );
+
+    beforeEach(function () {
+      auditarReenvioSinPermiso.mockReset().mockResolvedValue(undefined);
+    });
+
+    it('registra con el hash de la sesión y el número del aviso', async function () {
+      await servicio.auditarReenvioSinPermiso(sesion, '21');
+      expect(auditarReenvioSinPermiso).toHaveBeenCalledWith(
+        hashDeIdentificadorSesion(IDENTIFICADOR),
+        21,
+      );
+    });
+
+    it.each(['2147483648', 'ana@ejemplo.test', '-1', '', undefined, ['21']])(
+      'no registra un identificador que no es un aviso (%j)',
+      async function (aviso) {
+        await servicio.auditarReenvioSinPermiso(sesion, aviso);
+        expect(auditarReenvioSinPermiso).not.toHaveBeenCalled();
+      },
+    );
+
+    it('si la auditoría falla no lanza, y el registro no lleva datos', async function () {
+      const aviso = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      auditarReenvioSinPermiso.mockRejectedValue(new Error('postgresql://u:clave@h/b'));
+      await expect(servicio.auditarReenvioSinPermiso(sesion, '21')).resolves.toBeUndefined();
+      expect(aviso.mock.calls).toEqual([[MENSAJE_RECHAZO_SIN_REGISTRAR]]);
+      aviso.mockRestore();
+    });
+  });
 
   beforeAll(async function () {
     hash = await hashearContrasena(FRASE);
