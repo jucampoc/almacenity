@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type {
   AutorCambioContacto,
+  AvisoVinculo,
   DecisionAprobacion,
   DecisionRevision,
   EstadoCasoReclamo,
@@ -63,6 +64,10 @@ export interface FilaCambioContacto {
   nuevo: string | null;
   duranteReclamo: boolean;
   cambiadoEn: Date;
+}
+
+export interface FilaAviso extends Omit<AvisoVinculo, 'resueltoEn'> {
+  resueltoEn: Date | null;
 }
 
 export interface FilaRechazo {
@@ -141,6 +146,14 @@ export class ReclamosPlataformaRepository {
         SELECT "id", "autor", "anterior", "nuevo", "durante_reclamo" AS "duranteReclamo",
           "cambiado_en" AS "cambiadoEn"
         FROM public.cambios_contacto_reclamo_operador(${hashSesion}, ${id}::integer)`;
+    });
+  }
+
+  avisos(hashSesion: string, id: number): Promise<FilaAviso[]> {
+    return this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<FilaAviso[]>`
+        SELECT "tipo", "estado", "intentos", "fallo", "resuelto_en" AS "resueltoEn"
+        FROM public.avisos_reclamo_operador(${hashSesion}, ${id}::integer)`;
     });
   }
 

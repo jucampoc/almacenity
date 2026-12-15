@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import type {
-  AvisoCorreccion,
   DecisionAprobacion,
   EstadoCorreccionVinculo,
   EstadoSolicitudSeparacion,
@@ -9,7 +8,7 @@ import type {
   OperacionCorreccionVinculo,
 } from '@almacenity/tipos';
 import { ConexionPlataformaService } from '../conexion/conexion-plataforma.service';
-import type { ResultadoDecision } from '../reclamos/reclamos-plataforma.repository';
+import type { FilaAviso, ResultadoDecision } from '../reclamos/reclamos-plataforma.repository';
 
 export interface FiltroCorrecciones {
   id?: number;
@@ -65,10 +64,6 @@ export interface FilaCorreccion {
   aprobacionPor: string | null;
   aprobacionEn: Date | null;
   total: number;
-}
-
-export interface FilaAviso extends Omit<AvisoCorreccion, 'resueltoEn'> {
-  resueltoEn: Date | null;
 }
 
 export interface CorreccionRegistrada {

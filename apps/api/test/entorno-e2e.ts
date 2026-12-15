@@ -70,6 +70,7 @@ process.env.CENTRAL_ORIGEN = ORIGEN_CENTRAL_E2E;
 process.env.PURGA_SESIONES_PLATAFORMA = 'desactivada';
 process.env.PURGA_LIMITES_PLATAFORMA = 'desactivada';
 process.env.AVISOS_VINCULO = 'desactivados';
+process.env.AVISOS_VINCULO_ESPERAS_SEGUNDOS = '60,120,300,900';
 process.env.LIMITES_PLATAFORMA_ALMACEN = 'memoria';
 process.env.PLATAFORMA_CLAVE_MFA = randomBytes(32).toString('base64');
 process.env.CUENTAS_CLAVE_MFA = randomBytes(32).toString('base64');

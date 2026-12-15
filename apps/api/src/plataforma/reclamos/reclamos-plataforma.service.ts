@@ -8,6 +8,7 @@ import {
 import {
   CASOS_POR_PAGINA_SOPORTE,
   CODIGO_REAUTENTICACION_PENDIENTE,
+  type AvisoVinculo,
   type DetalleCasoReclamo,
   type EstadoCasoReclamo,
   type PaginaCasosReclamo,
@@ -24,6 +25,7 @@ import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.servi
 import {
   ReclamosPlataformaRepository,
   type DecisionRegistrada,
+  type FilaAviso,
   type FilaRevision,
 } from './reclamos-plataforma.repository';
 
@@ -63,6 +65,10 @@ function aRevision(fila: FilaRevision): RevisionCasoReclamo {
         }
       : null,
   };
+}
+
+export function aAviso(fila: FilaAviso): AvisoVinculo {
+  return { ...fila, resueltoEn: fila.resueltoEn ? texto(fila.resueltoEn) : null };
 }
 
 export function conflicto(mensaje: string, impedimento: string | null): ConflictException {
@@ -135,6 +141,9 @@ export class ReclamosPlataformaService {
     const cambios = await disponible(function () {
       return repositorio.cambiosContacto(hash, id);
     });
+    const avisos = await disponible(function () {
+      return repositorio.avisos(hash, id);
+    });
     return {
       id: caso.id,
       empresa: caso.empresa,
@@ -171,6 +180,7 @@ export class ReclamosPlataformaService {
           cambiadoEn: texto(cambio.cambiadoEn),
         };
       }),
+      avisos: avisos.map(aAviso),
     };
   }
 

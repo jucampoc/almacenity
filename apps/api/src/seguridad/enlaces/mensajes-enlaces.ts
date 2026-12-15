@@ -75,7 +75,8 @@ export type AvisoCuenta =
   | 'correo_cambiado'
   | 'registro_existente'
   | 'perfil_separado'
-  | 'perfil_recibido';
+  | 'perfil_recibido'
+  | 'perfil_vinculado';
 
 const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
   cambio_correo_solicitado: {
@@ -102,6 +103,11 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
     asunto: 'Un perfil de cliente se vinculó a tu cuenta de Almacenity',
     texto:
       'El soporte de Almacenity completó una corrección y un perfil de cliente quedó vinculado a tu cuenta. Si no esperabas este cambio, escribe al soporte: una corrección completada no se deshace, se revisa como un caso nuevo.',
+  },
+  perfil_vinculado: {
+    asunto: 'Un perfil de cliente se vinculó a tu cuenta de Almacenity',
+    texto:
+      'El soporte de Almacenity aprobó un reclamo y un perfil de cliente quedó vinculado a tu cuenta. Si no esperabas este cambio, escribe al soporte: un vínculo completado no se deshace, se revisa como un caso nuevo.',
   },
 };
 

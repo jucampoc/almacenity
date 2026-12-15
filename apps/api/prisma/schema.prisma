@@ -798,6 +798,7 @@ model ReclamoPerfilCliente {
 
   evidencias EvidenciaReclamoPerfil[]
   revisiones RevisionReclamoOperador[]
+  avisos     AvisoCorreccionVinculo[]
 
   @@unique([empresaId, id])
   @@unique([empresaId, usuarioId, telefonoDeclarado], map: "reclamos_perfil_cliente_declaracion_key")
@@ -1004,7 +1005,9 @@ enum FalloAvisoVinculo {
 model AvisoCorreccionVinculo {
   id               Int                @id @default(autoincrement())
   empresaId        Int                @map("empresa_id")
-  correccionId     Int                @map("correccion_id")
+  identificador    String             @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  correccionId     Int?               @map("correccion_id")
+  reclamoId        Int?               @unique @map("reclamo_id")
   usuarioId        Int                @map("usuario_id")
   tipo             TipoAvisoVinculo
   estado           EstadoAvisoVinculo @default(pendiente)
@@ -1015,11 +1018,13 @@ model AvisoCorreccionVinculo {
   creadoEn         DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn    DateTime           @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  empresa    Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  correccion CorreccionVinculoOperador @relation(fields: [empresaId, correccionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "avisos_correccion_vinculo_correccion_id_fkey")
+  empresa    Empresa                    @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  correccion CorreccionVinculoOperador? @relation(fields: [empresaId, correccionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "avisos_correccion_vinculo_correccion_id_fkey")
+  reclamo    ReclamoPerfilCliente?      @relation(fields: [empresaId, reclamoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "avisos_correccion_vinculo_reclamo_id_fkey")
 
   @@unique([correccionId, tipo])
   @@index([empresaId, correccionId])
+  @@index([empresaId, reclamoId])
   @@index([estado, proximoIntentoEn])
   @@map("avisos_correccion_vinculo")
 }

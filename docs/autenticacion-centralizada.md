@@ -1,16 +1,16 @@
 # Autenticación centralizada
 
-Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el código (la 1 en parte; la 3 y la 4 solo como infraestructura), probadas en una base desechable y con sus migraciones sin aplicar en ninguna base real (secciones 8.1 a 8.4).** El resto de este documento no existe todavía en el código, el esquema ni la configuración, salvo la herramienta de revisión de 28a (sección 6.1). El inicio de sesión sigue siendo el heredado, por teléfono y con JWT. El diseño vigente es el de **D97 a D182** (sección «Diseño vigente»): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador y una entrada central con código de empresa. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice. Las secciones 1 a 6 describen ese diseño anterior y se conservan como historial; la sección 7.5 indica qué decisiones de D43 a D96 siguen vigentes, cuáles quedaron reemplazadas, del todo o en parte, y cuáles estuvieron en suspenso hasta D109. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md).
+Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el código (la 1 en parte; la 3 y la 4 solo como infraestructura), probadas en una base desechable y con sus migraciones sin aplicar en ninguna base real (secciones 8.1 a 8.4).** El resto de este documento no existe todavía en el código, el esquema ni la configuración, salvo la herramienta de revisión de 28a (sección 6.1). El inicio de sesión sigue siendo el heredado, por teléfono y con JWT. El diseño vigente es el de **D97 a D185** (sección «Diseño vigente»): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador y una entrada central con código de empresa. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice. Las secciones 1 a 6 describen ese diseño anterior y se conservan como historial; la sección 7.5 indica qué decisiones de D43 a D96 siguen vigentes, cuáles quedaron reemplazadas, del todo o en parte, y cuáles estuvieron en suspenso hasta D109. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md).
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D182, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D185, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D182)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D185)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D182).**
+**Decisiones aprobadas registradas después (D154 a D185).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
@@ -122,10 +122,13 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Perfil con pedidos (D176).** Toda revinculación de un perfil que tenga pedidos requiere la aprobación de una segunda persona, distinta de quien propone la corrección. Precisa D96, D171 y D174.
 - **Separación a solicitud de la cuenta vinculada (D177).** Para separar un vínculo sin transferir el perfil, la cuenta actualmente vinculada debe solicitarlo explícitamente, reautenticarse y confirmar la solicitud usando su correo de acceso verificado. El soporte ejecuta la separación y, si el perfil tiene pedidos, se requiere una segunda aprobación. Esto no otorga el perfil a otra cuenta ni mueve pedidos. Sin esa confirmación, el vínculo no cambia. Precisa D172 y D174.
 - **Cambios del contacto del perfil (D178).** Se registra de forma inmutable quién cambió el correo de contacto y cuándo, sin exponer el correo completo al soporte. Un cambio del contacto durante un reclamo invalida el código pendiente y requiere revisión del soporte; no produce una vinculación automática. Precisa D151, D164, D165 y D172.
-- **Retiro de una solicitud (D179).** La persona puede retirar una solicitud de separación mientras siga pendiente. Una operación ya ejecutada no se cancela; cualquier cambio posterior requiere una nueva corrección por soporte. Precisa D177.
-- **Notificaciones (D180).** Al separar o revincular un perfil, se notifica al correo de acceso verificado de la cuenta afectada y, cuando corresponda, al de la cuenta que lo recibe. El aviso no incluye detalles de pedidos. Precisa D175 y D177.
+- **Retiro de una solicitud (D179).** La persona puede retirar una solicitud de separación mientras siga pendiente. Se reautentica como en D182, sin un código adicional al correo (D183). Una operación ya ejecutada no se cancela; cualquier cambio posterior requiere una nueva corrección por soporte. Precisa D177.
+- **Notificaciones (D180).** Al separar o revincular un perfil, se notifica al correo de acceso verificado de la cuenta afectada y, cuando corresponda, al de la cuenta que lo recibe. También se avisa a la cuenta que recibe un perfil con pedidos en su primer vínculo por el soporte (D184), y la entrega es al menos una vez (D185). El aviso no incluye detalles de pedidos. Precisa D175 y D177.
 - **Cambios previos del contacto (D181).** Si el correo de contacto del perfil cambió desde que se creó el perfil, el reclamo requiere revisión de soporte y no puede completarse por el flujo automático. Precisa D151, D164 y D178.
 - **Reautenticación reforzada (D182).** Para separar un perfil, la cuenta vinculada debe reautenticarse con contraseña y confirmar con el código al correo de acceso verificado; si la cuenta tiene MFA, también debe presentar un factor vigente. Precisa D177.
+- **Retiro de una solicitud pendiente (D183).** La cuenta que la inició puede retirarla mientras esté pendiente, con la reautenticación de D182. No requiere un código adicional al correo porque el vínculo no cambia. Una corrección ya ejecutada no se puede retirar; requiere un nuevo caso. Precisa D179 y D182.
+- **Aviso de primer vínculo con pedidos (D184).** Cuando el soporte complete el primer vínculo de un perfil que tiene pedidos, se envía un aviso al correo de acceso verificado de la cuenta que recibe el perfil. No incluye datos de pedidos. Precisa D176 y D180.
+- **Entrega de notificaciones (D185).** El envío mediante outbox se trata como entrega al menos una vez, con un identificador estable por aviso e idempotencia del proveedor cuando exista. Un duplicado de correo puede ocurrir; nunca debe repetir la corrección del vínculo. Precisa D180.
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -137,7 +140,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 
 ## 1. Qué cambia
 
-> **Diseño histórico reemplazado en parte por D97 a D182.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
+> **Diseño histórico reemplazado en parte por D97 a D185.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
 
 Hoy (D1, opción 1, implementada con las fases 6b, 13 y 15f):
 
@@ -209,7 +212,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D182 (sección 7.5).
+Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D185 (sección 7.5).
 
 ### 3.1 Dominios y entrada
 
@@ -592,7 +595,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ## 5. Lo que deja de valer al implementarlo
 
-> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D182 se define al replanificar la fase 28.*
+> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D185 se define al replanificar la fase 28.*
 
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
 - La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
@@ -856,13 +859,16 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D173 | *Aprobada el 2026-12-14; implementada, probada en una base desechable (migración `20270118120000_soporte_reclamos_rechazos` sin aplicar en ninguna base real) (sección 8.9).* Minimización de los rechazos telefónicos: el registro interno no conserva el teléfono completo. Usa un HMAC con clave para correlacionar eventos sin revelar el número, con la empresa y la versión de la clave. El periodo de retención queda pendiente y debe definirse antes de producción. Precisa D167 |
 | D174 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270119120000_correccion_vinculo_perfil` sin aplicar en ninguna base real) (sección 8.10). Su operación de separar con la prueba de otra persona quedó retirada: hoy se revincula en un solo paso o separa la propia cuenta (sección 8.11).* *Precisada por D175 a D178.* Un perfil por cuenta: una cuenta de cliente solo puede tener un perfil por empresa. Si ya tiene uno, se rechaza cualquier reclamo ordinario de otro: la cuenta conserva su perfil, el otro sigue separado y sin vincular, y ni pedidos ni historiales cambian o se fusionan. El flujo ordinario de reclamos no puede separar un perfil de su cuenta. Un vínculo actual equivocado se corrige solo con una operación excepcional del soporte central, aparte del reclamo, que registra evidencia, responsable, motivo y fecha; si implica cuentas con historiales distintos, exige la segunda aprobación de D96. La empresa no puede ordenar ni ejecutar esa corrección. Precisa D96, D151, D165 y D171 |
 | D175 | *Precisada por D180.* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270120120000_revinculacion_y_contacto_perfil` sin aplicar en ninguna base real) (sección 8.11).* Revinculación solo por soporte: un perfil separado solo puede volver a vincularse mediante el soporte central; nunca por el reclamo normal ni por la empresa. Precisa D151, D165 y D174 |
-| D176 | *Se aplica sin excepciones, también al primer vínculo y con el contacto cambiado (sección 8.12).* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270120120000_revinculacion_y_contacto_perfil` sin aplicar en ninguna base real) (sección 8.11).* Perfil con pedidos: toda revinculación de un perfil que tenga pedidos requiere la aprobación de una segunda persona, distinta de quien propone la corrección. Precisa D96, D171 y D174 |
+| D176 | *Precisada por D184: su primer vínculo también se avisa.* *Se aplica sin excepciones, también al primer vínculo y con el contacto cambiado (sección 8.12).* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270120120000_revinculacion_y_contacto_perfil` sin aplicar en ninguna base real) (sección 8.11).* Perfil con pedidos: toda revinculación de un perfil que tenga pedidos requiere la aprobación de una segunda persona, distinta de quien propone la corrección. Precisa D96, D171 y D174 |
 | D177 | *Precisada por D179, D180 y D182.* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270120120000_revinculacion_y_contacto_perfil` sin aplicar en ninguna base real) (sección 8.11).* Separación a solicitud de la cuenta vinculada: para separar un vínculo sin transferir el perfil, la cuenta actualmente vinculada debe solicitarlo explícitamente, reautenticarse y confirmar la solicitud usando su correo de acceso verificado. El soporte ejecuta la separación y, si el perfil tiene pedidos, se requiere una segunda aprobación. Esto no otorga el perfil a otra cuenta ni mueve pedidos. Sin esa confirmación, el vínculo no cambia. Precisa D172 y D174 |
 | D178 | *Precisada por D181.* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270120120000_revinculacion_y_contacto_perfil` sin aplicar en ninguna base real) (sección 8.11).* Cambios del contacto del perfil: se registra de forma inmutable quién cambió el correo de contacto y cuándo, sin exponer el correo completo al soporte. Un cambio del contacto durante un reclamo invalida el código pendiente y requiere revisión del soporte; no produce una vinculación automática. Precisa D151, D164, D165 y D172 |
-| D179 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270121120000_retiro_avisos_y_segunda_aprobacion` sin aplicar en ninguna base real) (sección 8.12).* Retiro de una solicitud: la persona puede retirar una solicitud de separación mientras siga pendiente. Una operación ya ejecutada no se cancela; cualquier cambio posterior requiere una nueva corrección por soporte. Precisa D177 |
-| D180 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270121120000_retiro_avisos_y_segunda_aprobacion` sin aplicar en ninguna base real) (sección 8.12).* Notificaciones: al separar o revincular un perfil, se notifica al correo de acceso verificado de la cuenta afectada y, cuando corresponda, al de la cuenta que lo recibe. El aviso no incluye detalles de pedidos. Precisa D175 y D177 |
+| D179 | *Precisada por D183.* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270121120000_retiro_avisos_y_segunda_aprobacion` sin aplicar en ninguna base real) (sección 8.12).* Retiro de una solicitud: la persona puede retirar una solicitud de separación mientras siga pendiente. Se reautentica como en D182, sin un código adicional al correo (D183). Una operación ya ejecutada no se cancela; cualquier cambio posterior requiere una nueva corrección por soporte. Precisa D177 |
+| D180 | *Precisada por D184 y D185.* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270121120000_retiro_avisos_y_segunda_aprobacion` sin aplicar en ninguna base real) (sección 8.12).* Notificaciones: al separar o revincular un perfil, se notifica al correo de acceso verificado de la cuenta afectada y, cuando corresponda, al de la cuenta que lo recibe. También se avisa a la cuenta que recibe un perfil con pedidos en su primer vínculo por el soporte (D184), y la entrega es al menos una vez (D185). El aviso no incluye detalles de pedidos. Precisa D175 y D177 |
 | D181 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270121120000_retiro_avisos_y_segunda_aprobacion` sin aplicar en ninguna base real) (sección 8.12).* Cambios previos del contacto: si el correo de contacto del perfil cambió desde que se creó el perfil, el reclamo requiere revisión de soporte y no puede completarse por el flujo automático. Precisa D151, D164 y D178 |
 | D182 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270121120000_retiro_avisos_y_segunda_aprobacion` sin aplicar en ninguna base real) (sección 8.12).* Reautenticación reforzada: para separar un perfil, la cuenta vinculada debe reautenticarse con contraseña y confirmar con el código al correo de acceso verificado; si la cuenta tiene MFA, también debe presentar un factor vigente. Precisa D177 |
+| D183 | *Aprobada el 2026-12-15; implementada, sin migración: ya lo cumplía la entrega anterior; probada en una base desechable (sección 8.13).* Retiro de una solicitud pendiente: la cuenta que la inició puede retirarla mientras esté pendiente, con la reautenticación de D182. No requiere un código adicional al correo porque el vínculo no cambia. Una corrección ya ejecutada no se puede retirar; requiere un nuevo caso. Precisa D179 y D182 |
+| D184 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270122120000_avisos_primer_vinculo` sin aplicar en ninguna base real) (sección 8.13).* Aviso de primer vínculo con pedidos: cuando el soporte complete el primer vínculo de un perfil que tiene pedidos, se envía un aviso al correo de acceso verificado de la cuenta que recibe el perfil. No incluye datos de pedidos. Precisa D176 y D180 |
+| D185 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270122120000_avisos_primer_vinculo` sin aplicar en ninguna base real) (sección 8.13).* Entrega de notificaciones: el envío mediante outbox se trata como entrega al menos una vez, con un identificador estable por aviso e idempotencia del proveedor cuando exista. Un duplicado de correo puede ocurrir; nunca debe repetir la corrección del vínculo. Precisa D180 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -870,13 +876,14 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 
 **Resuelta por D177.** Qué evidencia basta para corregir un vínculo cuando nadie más demuestra control del contacto del perfil: la solicitud de la propia cuenta vinculada, con reautenticación y confirmación por su correo de acceso. Solo separa; no entrega el perfil a nadie. Si esa cuenta no confirma, el vínculo se conserva.
 
-No quedan puntos ni propuestas por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador. D157 a D162 registran después las recomendaciones aprobadas sobre reactivación, pedidos e historial y auditoría de perfiles inactivos, la marca de flujos heredados, el enlace heredado de HU-12 y la historia de migraciones. D164 a D169 registran las recomendaciones aprobadas al completar la entrega 8: contacto verificable del perfil, revisión de conflictos, promociones por perfil, teléfono duplicado, registro pendiente repetido y fallo cerrado de la compra. D170 a D173 registran las recomendaciones aprobadas para resolver los reclamos conflictivos y minimizar los rechazos por teléfono. D174 registra la de un solo perfil por cuenta y D175 a D178, las de revinculación, separación y cambios del contacto. D179 a D182 registran las de retiro, avisos, cambios previos del contacto y reautenticación reforzada.
+No quedan puntos ni propuestas por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador. D157 a D162 registran después las recomendaciones aprobadas sobre reactivación, pedidos e historial y auditoría de perfiles inactivos, la marca de flujos heredados, el enlace heredado de HU-12 y la historia de migraciones. D164 a D169 registran las recomendaciones aprobadas al completar la entrega 8: contacto verificable del perfil, revisión de conflictos, promociones por perfil, teléfono duplicado, registro pendiente repetido y fallo cerrado de la compra. D170 a D173 registran las recomendaciones aprobadas para resolver los reclamos conflictivos y minimizar los rechazos por teléfono. D174 registra la de un solo perfil por cuenta y D175 a D178, las de revinculación, separación y cambios del contacto. D179 a D182 registran las de retiro, avisos, cambios previos del contacto y reautenticación reforzada. D183 a D185 precisan el retiro, el aviso del primer vínculo con pedidos y la entrega de avisos.
 
 ### 7.3 Pendientes operativos
 
 No bloquean diseñar ni empezar la implementación; las que se indican bloquean producción (sección 7.6). Este documento no propone números ni marcas.
 
 - **Umbrales** (D80, D142, D149): los de IP y operación y las demoras adicionales se fijan después de observar métricas. La implementación empieza con D80 y con valores explícitos en configuración.
+- **Esperas de los avisos de vinculación** (D80, D142, D185): `AVISOS_VINCULO_ESPERAS_SEGUNDOS` no tiene valor por omisión y se calibra con métricas. Sin él, los avisos quedan pendientes.
 - **Proveedor de correo** (D84, D144): no se elige en esta actualización. La implementación usa una interfaz desacoplada para configurarlo después. Bloquea producción.
 - **Soporte central** (D86, D129, D148): acceso mínimo, registro de cada recuperación y sin acceso por defecto a datos comerciales. Recomendación, no decisión: una segunda revisión interna para recuperar el acceso de una cuenta administrativa sin factores. La designación concreta del equipo y los límites de evidencia y retención son tareas operativas antes de producción. D165 también le asigna los reclamos conflictivos de perfiles, con una segunda aprobación interna para revincular historiales distintos: el mecanismo existe desde D170 (permisos de operador propios, sección 8.9), pero hace falta designar al menos dos personas, una para revisar y otra para aprobar.
 - **Retención de los rechazos por teléfono** (D173): no hay plazo definido ni purga. Debe definirse antes de producción.
@@ -985,7 +992,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 | Repetición de un registro pendiente | D168 (no cambia contraseña ni datos) |
 | Compra local con el dominio central configurado | D169 (no existe; fallo cerrado) |
 
-### 7.5 Estado de D43 a D96 con D97 a D182
+### 7.5 Estado de D43 a D96 con D97 a D185
 
 Las decisiones reemplazadas se conservan como historial. «En parte» significa que solo sigue vigente lo que la nota de la fila indica (sección 7.1 y sección 14 de `arquitectura-multiempresa.md`).
 
@@ -1040,7 +1047,7 @@ Las decisiones reemplazadas se conservan como historial. «En parte» significa 
 | D95 | Reemplazada | D97 |
 | D96 | Reemplazada en cuanto a identidades globales; D165 retoma su segunda aprobación para los perfiles de clientes | D97, D165 |
 
-Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D182:
+Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D185:
 
 | Decisión | Estado | Por |
 |---|---|---|
@@ -1097,12 +1104,15 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D182:
 | D175, D177 | Precisadas: se avisa a las cuentas afectadas, sin detalles de pedidos | D180 |
 | D151, D164, D178 | Precisadas: un contacto cambiado desde la creación del perfil lleva el reclamo al soporte | D181 |
 | D177 | Precisada: con MFA, además de la contraseña y el código, un factor vigente | D182 |
+| D179 | Precisada: retirar pide la reautenticación de D182, sin código adicional | D183 |
+| D176, D180 | Precisadas: también se avisa del primer vínculo de un perfil con pedidos | D184 |
+| D180 | Precisada: entrega al menos una vez, con identificador estable | D185 |
 
 ### 7.6 Estado para empezar la implementación
 
-**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D182. Con ellos, D97 a D182 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones. No quedan preguntas abiertas.
+**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D185. Con ellos, D97 a D185 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones. No quedan preguntas abiertas.
 
-**Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación; elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención, incluida la de los rechazos por teléfono (D173) y, por finalidad, cuánto tiempo guardar las solicitudes de separación, la evidencia y la auditoría de reclamos y correcciones, incluidos los cambios del contacto y los avisos (D177 a D180), con revisión jurídica previa. No hay ningún plazo propuesto.
+**Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación y las esperas de los avisos de vinculación (D142, D185); elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención, incluida la de los rechazos por teléfono (D173) y, por finalidad, cuánto tiempo guardar las solicitudes de separación, la evidencia y la auditoría de reclamos y correcciones, incluidos los cambios del contacto y los avisos (D177 a D180), con revisión jurídica previa. No hay ningún plazo propuesto.
 
 **Condiciones que bloquean producción:**
 
@@ -2152,6 +2162,8 @@ No se comprobaron las pantallas visualmente ni en un navegador real.
 
 Implementado y probado en una base desechable. La migración `20270121120000_retiro_avisos_y_segunda_aprobacion` **no se ha aplicado** en la base de desarrollo ni en ninguna base real. Después de aplicarla hay que ejecutar `npm run db:roles`, porque cambian las funciones de los roles de la api y de plataforma, y antes hay que cumplir D162.
 
+> **Precisado por D183 a D185 (sección 8.13).** Las esperas de 5 minutos, 30 minutos, 2 horas y 12 horas ya no existen: se configuran. El primer vínculo con pedidos también envía aviso y cada aviso tiene un identificador estable.
+
 #### Segunda persona siempre que el perfil tenga pedidos (D176)
 
 | Situación | Perfil sin pedidos | Perfil con pedidos |
@@ -2174,7 +2186,7 @@ Se comprueba al decidir, no al reclamar: un pedido que llega entretanto también
 
 - `avisos_correccion_vinculo` es una cola escrita en la misma transacción que ejecuta la corrección, con un aviso por cuenta: `perfil_separado` y `perfil_recibido`. Una propuesta pendiente, rechazada o retirada no crea avisos.
 - La api la procesa cada minuto (`AvisosVinculoService`). Lee el correo al enviar y solo usa el de acceso verificado. Con `AVISOS_VINCULO=desactivados` no se programa (lo usan las e2e).
-- Un fallo se reintenta a los 5 minutos, 30 minutos, 2 horas y 12 horas. Después del quinto intento queda `no_entregado`. Sin correo verificado queda `no_entregado` de inmediato.
+- Un fallo se reintenta según las esperas configuradas (sección 8.13). Después del quinto intento queda `no_entregado`. Sin correo verificado queda `no_entregado` de inmediato.
 - Guarda estado, número de intentos, tipo de fallo y fechas. No guarda el correo, el texto, códigos ni enlaces. El soporte ve el estado en el detalle de la corrección, sin el destinatario.
 - El texto no incluye nombres, otras cuentas, pedidos ni enlaces. Un fallo nunca deshace ni repite la corrección.
 
@@ -2197,9 +2209,9 @@ Es aditiva: no cambia vínculos, pedidos, contactos ni solicitudes, y no crea av
 #### Interpretaciones (revisar si no son las esperadas)
 
 - D176 alcanza al reclamo automático: quien demuestra control del contacto de un perfil **con pedidos** ya no lo recibe en el momento; espera a dos personas del soporte. El automático queda solo para perfiles sin pedidos y con el contacto sin cambios;
-- retirar no pide el código al correo, porque el código confirma la separación y el retiro conserva el vínculo;
-- los avisos cubren separar y revincular, como dice D180; el primer vínculo por el soporte no envía aviso;
-- las esperas y los cinco intentos son valores técnicos, no una decisión aprobada.
+- *confirmada por D183:* retirar no pide el código al correo, porque el vínculo no cambia;
+- los avisos cubren separar y revincular, como dice D180; *desde D184 también el primer vínculo de un perfil con pedidos*;
+- *reemplazada (sección 8.13):* las esperas eran valores técnicos fijos en el código.
 
 #### Bloqueado
 
@@ -2210,7 +2222,7 @@ Es aditiva: no cambia vínculos, pedidos, contactos ni solicitudes, y no crea av
 
 #### Límites
 
-- Si la api se detiene entre enviar un aviso y marcarlo, el correo puede llegar dos veces; la corrección no se repite.
+- Si la api se detiene entre enviar un aviso y marcarlo, el correo puede llegar dos veces; la corrección no se repite (aceptado por D185).
 - El historial del contacto empieza con la migración `20270120120000_revinculacion_y_contacto_perfil`. `correo_contacto` nace en la `20270117120000_reclamo_perfiles_clientes`: si un entorno las aplica en momentos distintos, los cambios intermedios no quedan registrados.
 - No hay reenvío manual de un aviso ni reversión de la migración.
 
@@ -2224,3 +2236,61 @@ Se usó un PostgreSQL desechable en un puerto local aleatorio, con datos fictici
 - Corridas anteriores con fallos: tres funciones de trigger nuevas se podían ejecutar con el rol público, y se corrigió en la migración. Los demás fallos eran expectativas anteriores a D176 y D180 y dos pruebas nuevas que chocaban con la demora de un segundo entre intentos.
 
 No se comprobaron las pantallas visualmente ni en un navegador real, ni el factor con una passkey real.
+
+### 8.13 Estado del retiro, el aviso del primer vínculo y la entrega de avisos (D183 a D185)
+
+Implementado y probado en una base desechable. La migración `20270122120000_avisos_primer_vinculo` **no se ha aplicado** en la base de desarrollo ni en ninguna base real. Antes de aplicarla hay que cumplir D162 y después ejecutar `npm run db:roles`, porque agrega una función del rol de plataforma.
+
+#### Retiro (D183)
+
+El código ya cumplía la decisión; se añadieron pruebas. Retirar exige la sesión de la cuenta solicitante, la contraseña y, con MFA, un factor. No pide ni envía un código. Solo cambian `retirada_en` y `retirada_por`: el perfil, el vínculo y los pedidos quedan iguales. Una corrección que esperaba aprobación queda `retirada`; una ejecutada responde 409.
+
+#### Aviso del primer vínculo (D184)
+
+- `aprobar_reclamo_operador` vincula y crea el aviso en la misma transacción. Solo ocurre con la segunda aprobación de D176, aunque el perfil nunca haya tenido cuenta.
+- El aviso es uno por caso, de tipo `perfil_recibido`, y apunta al reclamo en `avisos_correccion_vinculo.reclamo_id`. Un aviso nace de una corrección o de un reclamo, nunca de ambos.
+- Lo recibe el correo de acceso verificado de la cuenta, nunca el correo de contacto del perfil. El texto no nombra pedidos, personas ni enlaces.
+- Sin correo verificado, o agotados los intentos, queda `no_entregado` y el vínculo se conserva. El soporte ve el estado en el detalle del caso.
+- El primer vínculo de un perfil **sin** pedidos no envía aviso.
+
+#### Entrega al menos una vez (D185)
+
+- `identificador` es un UUID que nace con el aviso y no cambia. Cada intento lo envía como `claveIdempotencia` en `MensajeTransaccional`. No deriva de datos de la persona.
+- **Todavía no hay proveedor de correo.** El adaptador que se elija debe pasar esa clave si el proveedor la admite. El buzón local no descarta repetidos.
+- Si el proveedor no la admite, o la recuerda menos tiempo del que duran los reintentos, el correo puede llegar dos veces. El contenido es el mismo y no pide ninguna acción.
+- Reintentar solo toca la fila del aviso. Ningún intento vuelve a ejecutar el vínculo ni la corrección.
+
+#### Intentos y esperas (D80, D142)
+
+- El máximo es el de D80: cinco intentos (`FALLOS_POR_CUENTA`). Si la api se detiene en el último, el aviso se cierra como `no_entregado` sin enviar otro.
+- Las esperas se configuran en `AVISOS_VINCULO_ESPERAS_SEGUNDOS`: de una a cuatro, separadas por comas, sin disminuir. Si hay menos de cuatro, se repite la última.
+- Cada espera va de 60 segundos, el intervalo con que se revisa la cola, a 900, la ventana de 15 minutos de D80. Un valor fuera de esos límites impide arrancar la api.
+- **No hay valor por omisión.** Sin la variable, la api lo registra al arrancar y los avisos quedan pendientes, sin perderse. Los valores de las e2e no son una recomendación.
+
+#### Datos que toca la migración
+
+Es aditiva: agrega `identificador` y `reclamo_id`, hace opcional `correccion_id` y reemplaza tres funciones. Los avisos existentes conservan su estado y reciben un identificador. No crea avisos de vínculos anteriores.
+
+#### Pendiente y bloqueado
+
+- **Calibración** de las esperas con métricas reales (D142).
+- **Retención** de solicitudes, evidencias y auditoría, incluidos los avisos: sin plazo y sin purga. Requiere revisión jurídica por finalidad y bloquea producción.
+- **Proveedor de correo** y, con él, la comprobación real de la idempotencia.
+- Los demás bloqueos de la sección 8.12.
+
+#### Límites
+
+- Con cuatro esperas de 15 minutos como máximo, una caída del correo de más de una hora puede agotar los intentos. No hay reenvío manual.
+- Un aviso cerrado tras un corte en el último intento queda `no_entregado`, aunque el correo pudo haber salido.
+- No hay reversión de la migración.
+
+#### Verificado
+
+Se usó un PostgreSQL desechable en un puerto local aleatorio, con datos ficticios y destruido al terminar. Nunca se usó la base de desarrollo ni una base real.
+
+- E2E nuevas: en `test/soporte-reclamos.e2e-spec.ts`, retiro sin código adicional y sin cambiar el vínculo, aviso del primer vínculo solo después de la segunda aprobación y solo a la cuenta que lo recibe, rechazo y perfil sin pedidos sin aviso, correo sin verificar, fallo y reintento, duplicado por un corte con la misma clave y sin repetir el vínculo, cierre al agotar los intentos, esperas configuradas y aislamiento por empresa; y, en `test/aislamiento-restricciones.e2e-spec.ts`, la llave foránea nueva.
+- Migración aplicada aparte sobre una base con todas las anteriores, con un aviso pendiente y otro enviado: las 154 filas se conservaron, sin otra diferencia que las dos columnas nuevas. El aviso pendiente se pudo cerrar y el enviado siguió inmutable.
+- Resultados finales (2026-12-15): suite e2e completa, 130 suites y 2975 de 2975 pruebas; api, 141 suites y 2090 pruebas unitarias; web, 139 archivos y 2034 pruebas; `build`, `lint`, `format:check` y tipos de la api con sus pruebas, sin errores.
+- Corridas anteriores con fallos: la prueba nueva de la llave foránea usaba un caso incompleto, que la base rechazó como debía, y una prueba unitaria no cumplía `lint`. Ninguno era del código de la aplicación.
+
+No se comprobaron las pantallas visualmente ni en un navegador real, ni la entrega con un proveedor de correo real.

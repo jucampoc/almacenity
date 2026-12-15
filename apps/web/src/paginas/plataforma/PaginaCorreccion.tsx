@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, TriangleAlert } from 'lucide-react';
 import { Link, useParams } from 'react-router';
-import type { AvisoCorreccion, CorreccionVinculo, DecisionAprobacion } from '@almacenity/tipos';
+import type { CorreccionVinculo, DecisionAprobacion } from '@almacenity/tipos';
 import { aprobarCorreccion, clavesSoporte, obtenerCorreccion } from '../../api/soporte';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { AvisosVinculo } from './AvisosVinculo';
 import { CargandoSoporte } from './CargandoSoporte';
 import { Dato } from './Dato';
 import { FormularioDecision } from './FormularioDecision';
@@ -17,13 +18,9 @@ import {
   RUTA_CORRECCIONES,
   RUTA_RECLAMOS,
   RUTA_SOLICITUDES,
-  TEXTO_ESTADO_AVISO,
   TEXTO_ESTADO_CORRECCION,
-  TEXTO_FALLO_AVISO,
   TEXTO_IMPEDIMENTO_CORRECCION,
   TEXTO_OPERACION,
-  TEXTO_TIPO_AVISO,
-  VARIANTE_ESTADO_AVISO,
   VARIANTE_ESTADO_CORRECCION,
   siONo,
 } from './textos';
@@ -65,44 +62,6 @@ function AccionCorreccion({ correccion }: { correccion: CorreccionVinculo }) {
         return aprobarCorreccion(correccion.id, { decision, motivo });
       }}
     />
-  );
-}
-
-function Avisos({ avisos }: { avisos: AvisoCorreccion[] }) {
-  if (avisos.length === 0) {
-    return null;
-  }
-  return (
-    <section aria-labelledby="titulo-avisos" className={CLASES_TARJETA}>
-      <h2 id="titulo-avisos" className="text-subtitulo font-semibold text-texto">
-        Avisos por correo
-      </h2>
-      <p className="text-cuerpo text-texto-suave">
-        Un aviso sin entregar no cambia la corrección, que ya está completa.
-      </p>
-      <ul className="flex flex-col gap-4">
-        {avisos.map(function (aviso) {
-          return (
-            <li
-              key={aviso.tipo}
-              className="flex flex-col gap-1 border-t border-borde pt-4 first:border-t-0 first:pt-0"
-            >
-              <p className="flex flex-wrap items-center gap-2 text-cuerpo text-texto">
-                {TEXTO_TIPO_AVISO[aviso.tipo]}
-                <Etiqueta variante={VARIANTE_ESTADO_AVISO[aviso.estado]}>
-                  {TEXTO_ESTADO_AVISO[aviso.estado]}
-                </Etiqueta>
-              </p>
-              <p className="text-cuerpo-pequeno text-texto-suave">
-                Intentos: {aviso.intentos}
-                {aviso.resueltoEn && `, ${formatearFechaHora(aviso.resueltoEn)}`}
-                {aviso.fallo && `. ${TEXTO_FALLO_AVISO[aviso.fallo]}`}
-              </p>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
   );
 }
 
@@ -216,7 +175,10 @@ export function PaginaCorreccion() {
             )}
           </section>
           <AccionCorreccion correccion={correccion} />
-          <Avisos avisos={correccion.avisos} />
+          <AvisosVinculo
+            avisos={correccion.avisos}
+            nota="Un aviso sin entregar no cambia la corrección, que ya está completa."
+          />
         </div>
       </>
     );

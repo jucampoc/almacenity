@@ -21,6 +21,18 @@ describe('EnvioEnlacesService', function () {
     expect(mensaje.asunto).not.toContain(TOKEN);
   });
 
+  it('un aviso lleva la clave de idempotencia fuera del texto, y sin clave no la inventa', async function () {
+    const buzon = new BuzonLocalCorreo('test');
+    const envio = new EnvioEnlacesService(buzon);
+    await envio.avisar('perfil_vinculado', 'ana@bodega.co', 'clave-estable');
+    await envio.avisar('perfil_vinculado', 'ana@bodega.co');
+    const [conClave, sinClave] = buzon.mensajes();
+    expect(conClave.claveIdempotencia).toBe('clave-estable');
+    expect(`${conClave.asunto}${conClave.texto}`).not.toContain('clave-estable');
+    expect(sinClave).not.toHaveProperty('claveIdempotencia');
+    expect(sinClave.texto).toBe(conClave.texto);
+  });
+
   it('si el envío falla responde 503 genérico sin el token, el enlace ni el destinatario', async function () {
     const error = (await new EnvioEnlacesService(new CorreoNoConfigurado())
       .enviar({

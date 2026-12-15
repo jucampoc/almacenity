@@ -23,6 +23,7 @@ import { MENSAJE_PERMISO_PLATAFORMA } from '../autenticacion/mensajes-plataforma
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
 import { disponible } from '../disponibilidad';
 import {
+  aAviso,
   conflicto,
   MENSAJE_CASO_CAMBIADO,
   MENSAJE_CASO_INEXISTENTE,
@@ -155,9 +156,7 @@ export class CorreccionesVinculoService {
     });
     return {
       ...aCorreccion(filas[0]),
-      avisos: avisos.map(function (aviso) {
-        return { ...aviso, resueltoEn: aviso.resueltoEn?.toISOString() ?? null };
-      }),
+      avisos: avisos.map(aAviso),
     };
   }
 

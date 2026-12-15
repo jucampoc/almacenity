@@ -1,5 +1,5 @@
 import type {
-  AvisoCorreccion,
+  AvisoVinculo,
   DetalleCasoReclamo,
   EstadoCasoReclamo,
   EstadoCorreccionVinculo,
@@ -135,24 +135,24 @@ export const TEXTO_IMPEDIMENTO_CORRECCION: Record<ImpedimentoCorreccion, string>
     'Esta separación se propuso con la regla anterior, sin la confirmación de la cuenta vinculada. Solo se puede rechazar.',
 };
 
-export const TEXTO_TIPO_AVISO: Record<AvisoCorreccion['tipo'], string> = {
+export const TEXTO_TIPO_AVISO: Record<AvisoVinculo['tipo'], string> = {
   perfil_separado: 'A la cuenta que tenía el perfil',
   perfil_recibido: 'A la cuenta que recibió el perfil',
 };
 
-export const TEXTO_ESTADO_AVISO: Record<AvisoCorreccion['estado'], string> = {
+export const TEXTO_ESTADO_AVISO: Record<AvisoVinculo['estado'], string> = {
   pendiente: 'Pendiente',
   enviado: 'Enviado',
   no_entregado: 'No se pudo entregar',
 };
 
-export const VARIANTE_ESTADO_AVISO: Record<AvisoCorreccion['estado'], VarianteEtiqueta> = {
+export const VARIANTE_ESTADO_AVISO: Record<AvisoVinculo['estado'], VarianteEtiqueta> = {
   pendiente: 'informacion',
   enviado: 'exito',
   no_entregado: 'advertencia',
 };
 
-export const TEXTO_FALLO_AVISO: Record<NonNullable<AvisoCorreccion['fallo']>, string> = {
+export const TEXTO_FALLO_AVISO: Record<NonNullable<AvisoVinculo['fallo']>, string> = {
   sin_correo_verificado: 'La cuenta no tiene un correo de acceso verificado.',
   envio_fallido: 'El envío falló.',
 };

@@ -4,6 +4,7 @@ export interface MensajeTransaccional {
   destinatario: string;
   asunto: string;
   texto: string;
+  claveIdempotencia?: string;
 }
 
 export interface CorreoTransaccional {

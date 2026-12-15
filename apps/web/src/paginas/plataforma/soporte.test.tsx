@@ -37,6 +37,7 @@ const CASO: DetalleCasoReclamo = {
   revisionPorAprobar: null,
   revisiones: [],
   cambiosContacto: [],
+  avisos: [],
 };
 
 const CASO_AJENO: DetalleCasoReclamo = {
@@ -487,6 +488,27 @@ describe('Soporte central', function () {
     expect(await screen.findByText('No se pudo entregar')).toBeInTheDocument();
     expect(screen.getByText(/no tiene un correo de acceso verificado/)).toBeInTheDocument();
     expect(screen.getByText('Enviado')).toBeInTheDocument();
+  });
+
+  it('muestra el aviso de un primer vínculo completado por el soporte', async function () {
+    vi.mocked(soporte.obtenerCaso).mockResolvedValue({
+      ...CASO,
+      estado: 'vinculado',
+      avisos: [
+        {
+          tipo: 'perfil_recibido',
+          estado: 'pendiente',
+          intentos: 1,
+          fallo: 'envio_fallido',
+          resueltoEn: null,
+        },
+      ],
+    });
+    renderizar('/plataforma/reclamos/7');
+
+    expect(await screen.findByText('A la cuenta que recibió el perfil')).toBeInTheDocument();
+    expect(screen.getByText(/no cambia el vínculo/)).toBeInTheDocument();
+    expect(screen.getByText(/El envío falló/)).toBeInTheDocument();
   });
 
   it('una solicitud sin confirmar no se puede ejecutar', async function () {

@@ -43,6 +43,7 @@ const TABLAS_SIN_ACTUALIZADO_EN = [
   'revisiones_reclamo_operador',
   'correcciones_vinculo_operador',
   'aprobaciones_correccion_operador',
+  'aprobaciones_reclamo_operador',
 ];
 
 export async function insertar(

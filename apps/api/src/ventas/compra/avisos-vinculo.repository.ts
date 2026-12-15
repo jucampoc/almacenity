@@ -5,7 +5,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 export interface AvisoTomado {
   id: number;
   empresaId: number;
+  identificador: string;
   tipo: TipoAvisoVinculo;
+  primerVinculo: boolean;
   intentos: number;
   correo: string | null;
 }
@@ -27,6 +29,17 @@ export class AvisosVinculoRepository {
     });
   }
 
+  async cerrarAgotados(empresaId: number, maximoIntentos: number): Promise<void> {
+    await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
+      return tx.$executeRaw`
+        UPDATE avisos_correccion_vinculo
+        SET estado = 'no_entregado', ultimo_fallo = 'envio_fallido', resuelto_en = now(),
+          actualizado_en = now()
+        WHERE empresa_id = ${empresaId} AND estado = 'pendiente' AND intentos >= ${maximoIntentos}
+          AND proximo_intento_en <= now()`;
+    });
+  }
+
   async tomar(empresaId: number, esperasMs: readonly number[]): Promise<AvisoTomado | null> {
     const filas = await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
       return tx.$queryRaw<AvisoTomado[]>`
@@ -43,7 +56,8 @@ export class AvisosVinculoRepository {
             * (${[...esperasMs]}::int[])[LEAST(a.intentos + 1, ${esperasMs.length}::int)]
         FROM elegidos e, usuarios u
         WHERE a.id = e.id AND u.empresa_id = a.empresa_id AND u.id = a.usuario_id
-        RETURNING a.id, a.empresa_id AS "empresaId", a.tipo, a.intentos,
+        RETURNING a.id, a.empresa_id AS "empresaId", a.identificador, a.tipo, a.intentos,
+          a.reclamo_id IS NOT NULL AS "primerVinculo",
           CASE WHEN u.correo_verificado_en IS NOT NULL THEN u.correo END AS "correo"`;
     });
     return filas[0] ?? null;

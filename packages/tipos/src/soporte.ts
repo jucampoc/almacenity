@@ -95,6 +95,7 @@ export interface DetalleCasoReclamo {
   revisionPorAprobar: { id: number; propia: boolean } | null;
   revisiones: RevisionCasoReclamo[];
   cambiosContacto: CambioContactoReclamo[];
+  avisos: AvisoVinculo[];
 }
 
 export interface SolicitudRevisionReclamo {
@@ -168,7 +169,7 @@ export interface PaginaSolicitudesSeparacion {
   porPagina: number;
 }
 
-export interface AvisoCorreccion {
+export interface AvisoVinculo {
   tipo: 'perfil_separado' | 'perfil_recibido';
   estado: 'pendiente' | 'enviado' | 'no_entregado';
   intentos: number;
@@ -195,7 +196,7 @@ export interface CorreccionVinculo {
 }
 
 export interface DetalleCorreccionVinculo extends CorreccionVinculo {
-  avisos: AvisoCorreccion[];
+  avisos: AvisoVinculo[];
 }
 
 export interface PaginaCorreccionesVinculo {

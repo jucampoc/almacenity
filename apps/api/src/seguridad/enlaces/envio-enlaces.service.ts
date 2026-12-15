@@ -44,9 +44,14 @@ export class EnvioEnlacesService {
     }
   }
 
-  async avisar(aviso: AvisoCuenta, destinatario: string): Promise<void> {
+  async avisar(
+    aviso: AvisoCuenta,
+    destinatario: string,
+    claveIdempotencia?: string,
+  ): Promise<void> {
+    const mensaje = componerAvisoCuenta(aviso, destinatario);
     try {
-      await this.correo.enviar(componerAvisoCuenta(aviso, destinatario));
+      await this.correo.enviar(claveIdempotencia ? { ...mensaje, claveIdempotencia } : mensaje);
     } catch {
       throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
     }

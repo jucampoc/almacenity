@@ -31,6 +31,7 @@ export class BuzonLocalCorreo implements CorreoTransaccional {
       destinatario: mensaje.destinatario,
       asunto: mensaje.asunto,
       texto: mensaje.texto,
+      ...(mensaje.claveIdempotencia && { claveIdempotencia: mensaje.claveIdempotencia }),
     });
     if (this.recibidos.length > CAPACIDAD_BUZON_LOCAL) {
       this.recibidos.splice(0, this.recibidos.length - CAPACIDAD_BUZON_LOCAL);

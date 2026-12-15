@@ -402,6 +402,51 @@ const CASOS_LLAVE: CasoLlave[] = [
     },
   },
   {
+    llave: 'avisos_correccion_vinculo_reclamo_id_fkey',
+    tabla: 'avisos_correccion_vinculo',
+    fila: async function (cliente, destino, propia) {
+      const perfil = await insertar(cliente, 'clientes', {
+        empresa_id: destino.empresaId,
+        usuario_id: destino.pedido.creado_por,
+        nombre: 'Perfil de prueba',
+        direccion: 'Calle 1',
+      });
+      await cliente.query('UPDATE pedidos SET cliente_id = $1 WHERE id = $2', [
+        perfil.id,
+        destino.pedido.id,
+      ]);
+      const reclamoId = await reclamoEn(cliente, destino);
+      const evidencia = await insertar(cliente, 'evidencias_reclamo_perfil', {
+        empresa_id: destino.empresaId,
+        reclamo_id: reclamoId,
+        cliente_id: perfil.id,
+        tipo: 'codigo_correo_contacto',
+      });
+      const revision = await insertar(cliente, 'revisiones_reclamo_operador', {
+        empresa_id: destino.empresaId,
+        reclamo_id: reclamoId,
+        evidencia_id: evidencia.id,
+        cliente_id: perfil.id,
+        decision: 'vincular',
+        motivo: 'Motivo de prueba',
+        requiere_segunda_aprobacion: true,
+        revisada_por: await operadorEn(cliente),
+      });
+      await insertar(cliente, 'aprobaciones_reclamo_operador', {
+        revision_id: revision.id,
+        decision: 'aprobada',
+        motivo: 'Motivo de prueba',
+        resuelta_por: await operadorEn(cliente),
+      });
+      return {
+        empresa_id: propia.empresaId,
+        reclamo_id: reclamoId,
+        usuario_id: destino.pedido.creado_por,
+        tipo: 'perfil_recibido',
+      };
+    },
+  },
+  {
     llave: 'solicitudes_separacion_perfil_cliente_id_fkey',
     tabla: 'solicitudes_separacion_perfil',
     fila: function (_cliente, destino, propia) {
@@ -876,7 +921,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
   });
 
   describe('llaves foráneas hacia registros padre de la misma empresa', function () {
-    it('cubre las 39 llaves entre tablas de negocio', async function () {
+    it('cubre las 40 llaves entre tablas de negocio', async function () {
       const llaves = await prisma.$queryRawUnsafe<{ nombre: string }[]>(
         `SELECT c."conname" AS "nombre" FROM pg_constraint c
          WHERE c."contype" = 'f' AND c."connamespace" = 'public'::regnamespace

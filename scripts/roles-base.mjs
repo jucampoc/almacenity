@@ -67,6 +67,7 @@ export const FUNCIONES_PLATAFORMA = [
   'proponer_revinculacion_operador(text, integer, integer, text)',
   'aprobar_correccion_vinculo_operador(text, integer, text, text)',
   'avisos_correccion_operador(text, integer)',
+  'avisos_reclamo_operador(text, integer)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

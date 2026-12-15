@@ -3,32 +3,41 @@ import { ConfigService } from '@nestjs/config';
 import { EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
 import { normalizarCorreoCuenta } from '../../seguridad/enlaces/vigencias-enlaces';
 import { AvisosVinculoRepository, type AvisoTomado } from './avisos-vinculo.repository';
+import {
+  INTERVALO_AVISOS_MS,
+  leerEsperasAvisos,
+  MAXIMO_INTENTOS_AVISO,
+  VARIABLE_ESPERAS_AVISOS,
+} from './reglas-avisos-vinculo';
 
-const MINUTO_MS = 60 * 1000;
-
-export const ESPERAS_AVISOS_MS = [5 * MINUTO_MS, 30 * MINUTO_MS, 120 * MINUTO_MS, 720 * MINUTO_MS];
-export const MAXIMO_INTENTOS_AVISO = ESPERAS_AVISOS_MS.length + 1;
 export const LOTE_AVISOS = 20;
-export const INTERVALO_AVISOS_MS = MINUTO_MS;
 export const VARIABLE_AVISOS_VINCULO = 'AVISOS_VINCULO';
 export const AVISOS_VINCULO_DESACTIVADOS = 'desactivados';
 export const MENSAJE_AVISOS_FALLIDOS =
-  'No se pudieron procesar los avisos pendientes de correcciones de vínculos.';
+  'No se pudieron procesar los avisos pendientes de vinculación.';
+export const MENSAJE_AVISOS_SIN_CONFIGURAR = `Los avisos de vinculación quedan pendientes: falta ${VARIABLE_ESPERAS_AVISOS}.`;
 
 @Injectable()
 export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly registro = new Logger('AvisosVinculo');
   private periodico: NodeJS.Timeout | null = null;
   private enCurso: Promise<void> | null = null;
+  private readonly esperasMs: number[] | null;
 
   constructor(
     private readonly repositorio: AvisosVinculoRepository,
     private readonly envio: EnvioEnlacesService,
     private readonly configuracion: ConfigService,
-  ) {}
+  ) {
+    this.esperasMs = leerEsperasAvisos(configuracion.get<string>(VARIABLE_ESPERAS_AVISOS));
+  }
 
   onApplicationBootstrap(): void {
     if (this.configuracion.get<string>(VARIABLE_AVISOS_VINCULO) === AVISOS_VINCULO_DESACTIVADOS) {
+      return;
+    }
+    if (!this.esperasMs) {
+      this.registro.warn(MENSAJE_AVISOS_SIN_CONFIGURAR);
       return;
     }
     const procesar = this.procesar.bind(this);
@@ -58,6 +67,10 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
   }
 
   private async procesarEmpresas(): Promise<void> {
+    const esperasMs = this.esperasMs;
+    if (!esperasMs) {
+      return;
+    }
     let empresas: number[];
     try {
       empresas = await this.repositorio.empresasConPendientes();
@@ -67,8 +80,9 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
     }
     for (const empresaId of empresas) {
       try {
+        await this.repositorio.cerrarAgotados(empresaId, MAXIMO_INTENTOS_AVISO);
         for (let entregados = 0; entregados < LOTE_AVISOS; entregados += 1) {
-          const aviso = await this.repositorio.tomar(empresaId, ESPERAS_AVISOS_MS);
+          const aviso = await this.repositorio.tomar(empresaId, esperasMs);
           if (!aviso) {
             break;
           }
@@ -86,7 +100,11 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
       return;
     }
     try {
-      await this.envio.avisar(aviso.tipo, normalizarCorreoCuenta(aviso.correo));
+      await this.envio.avisar(
+        aviso.primerVinculo ? 'perfil_vinculado' : aviso.tipo,
+        normalizarCorreoCuenta(aviso.correo),
+        aviso.identificador,
+      );
     } catch {
       await this.repositorio.fallido(
         aviso,

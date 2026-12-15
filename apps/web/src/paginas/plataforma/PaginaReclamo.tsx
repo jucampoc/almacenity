@@ -8,6 +8,7 @@ import { MensajeError } from '../../componentes/MensajeError';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { AvisosVinculo } from './AvisosVinculo';
 import { CambiosContacto } from './CambiosContacto';
 import { CargandoSoporte } from './CargandoSoporte';
 import { CorreccionesDelCaso } from './CorreccionesDelCaso';
@@ -167,6 +168,10 @@ export function PaginaReclamo() {
           <div className="flex flex-col gap-4">
             <CorreccionesDelCaso caso={caso} />
             <AccionCaso caso={caso} />
+            <AvisosVinculo
+              avisos={caso.avisos}
+              nota="Un aviso sin entregar no cambia el vínculo, que ya está completo."
+            />
           </div>
         </div>
       </>
