@@ -7,13 +7,24 @@ export interface OrigenAvisos {
   reclamoId?: number;
 }
 
-export interface FilaAviso extends Omit<AvisoVinculo, 'proximoIntentoEn' | 'resueltoEn'> {
+export interface FilaAviso extends Omit<
+  AvisoVinculo,
+  'proximoIntentoEn' | 'resueltoEn' | 'reenvioDisponibleEn'
+> {
   proximoIntentoEn: Date | null;
   resueltoEn: Date | null;
+  reenvioDisponibleEn: Date | null;
 }
 
 export interface ReenvioRegistrado {
-  resultado: 'registrada' | 'reautenticacion' | 'invalida' | 'inexistente' | 'estado';
+  resultado:
+    | 'registrada'
+    | 'reautenticacion'
+    | 'invalida'
+    | 'inexistente'
+    | 'estado'
+    | 'sin_correo'
+    | 'limite';
   generacion: number | null;
 }
 
@@ -25,9 +36,14 @@ export class AvisosPlataformaRepository {
     return this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<FilaAviso[]>`
         SELECT "id", "tipo", "generacion", "estado", "intentos", "fallo",
-          "proximo_intento_en" AS "proximoIntentoEn", "resuelto_en" AS "resueltoEn", "reenvios"
+          "proximo_intento_en" AS "proximoIntentoEn", "resuelto_en" AS "resueltoEn", "reenvios",
+          "destinatario_verificado" AS "destinatarioVerificado",
+          "reenvio_disponible_en" AS "reenvioDisponibleEn"
         FROM public.avisos_vinculo_operador(${hashSesion}, ${origen.correccionId ?? null}::integer,
-          ${origen.reclamoId ?? null}::integer)`;
+          ${origen.reclamoId ?? null}::integer)
+        JOIN public.condiciones_reenvio_aviso_operador(${hashSesion},
+          ${origen.correccionId ?? null}::integer, ${origen.reclamoId ?? null}::integer) USING ("id")
+        ORDER BY "id"`;
     });
   }
 

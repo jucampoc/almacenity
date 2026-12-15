@@ -20,7 +20,7 @@ const AVISO = {
 
 const CLAVE = `${AVISO.identificador}:1`;
 
-describe('AvisosVinculoService (D180, D187)', function () {
+describe('AvisosVinculoService (D180, D187, D189)', function () {
   const repositorio = {
     empresasConPendientes: jest.fn(),
     cerrarAgotados: jest.fn(),
@@ -111,16 +111,8 @@ describe('AvisosVinculoService (D180, D187)', function () {
 
   it('no arranca con esperas fuera de los límites', function () {
     expect(function () {
-      crear('300,60');
+      crear('60,60,60,60,60,60');
     }).toThrow();
-  });
-
-  it('sin correo verificado no envía y lo cierra como no entregado', async function () {
-    const aviso = { ...AVISO, correo: null };
-    repositorio.tomar.mockResolvedValueOnce(aviso);
-    await servicio.procesar();
-    expect(envio.avisar).not.toHaveBeenCalled();
-    expect(repositorio.fallido).toHaveBeenCalledWith(aviso, 'sin_correo_verificado', null);
   });
 
   it.each([

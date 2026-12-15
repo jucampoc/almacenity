@@ -11,7 +11,7 @@ export interface AvisoTomado {
   primerVinculo: boolean;
   generacion: number;
   intentos: number;
-  correo: string | null;
+  correo: string;
 }
 
 @Injectable()
@@ -46,11 +46,14 @@ export class AvisosVinculoRepository {
     const filas = await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
       return tx.$queryRaw<AvisoTomado[]>`
         WITH elegidos AS (
-          SELECT id FROM avisos_correccion_vinculo
-          WHERE empresa_id = ${empresaId} AND estado = 'pendiente' AND proximo_intento_en <= now()
-          ORDER BY proximo_intento_en, id
+          SELECT p.id FROM avisos_correccion_vinculo p
+          JOIN usuarios d ON d.empresa_id = p.empresa_id AND d.id = p.usuario_id
+          WHERE p.empresa_id = ${empresaId} AND p.estado = 'pendiente'
+            AND p.proximo_intento_en <= now()
+            AND d.correo IS NOT NULL AND d.correo_verificado_en IS NOT NULL
+          ORDER BY p.proximo_intento_en, p.id
           LIMIT 1
-          FOR UPDATE SKIP LOCKED
+          FOR UPDATE OF p SKIP LOCKED
         )
         UPDATE avisos_correccion_vinculo a
         SET intentos = a.intentos + 1, actualizado_en = now(),
@@ -59,10 +62,11 @@ export class AvisosVinculoRepository {
             * (1 + random() * ${VARIACION_MAXIMA_ESPERA}::double precision)
         FROM elegidos e, usuarios u
         WHERE a.id = e.id AND u.empresa_id = a.empresa_id AND u.id = a.usuario_id
+          AND u.correo IS NOT NULL AND u.correo_verificado_en IS NOT NULL
         RETURNING a.id, a.empresa_id AS "empresaId", a.identificador, a.tipo,
           a.generacion, a.intentos,
           a.reclamo_id IS NOT NULL AS "primerVinculo",
-          CASE WHEN u.correo_verificado_en IS NOT NULL THEN u.correo END AS "correo"`;
+          u.correo`;
     });
     return filas[0] ?? null;
   }

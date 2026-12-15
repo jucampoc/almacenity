@@ -14,7 +14,7 @@ import {
 
 const ESPERAS = [60_000, 300_000, 900_000, 3_600_000, 21_600_000];
 
-describe('esperas de los avisos de vinculación (D186, D187)', function () {
+describe('esperas de los avisos de vinculación (D186, D187, D189, D193)', function () {
   it('sin configurar no inventa valores', function () {
     expect(leerEsperasAvisos(undefined)).toBeNull();
     expect(leerEsperasAvisos('  ')).toBeNull();
@@ -28,17 +28,25 @@ describe('esperas de los avisos de vinculación (D186, D187)', function () {
   });
 
   it('admite otro calendario sin cambiar el código', function () {
-    expect(leerEsperasAvisos('60, 120,86400')).toEqual([60_000, 120_000, 86_400_000]);
+    expect(leerEsperasAvisos('60, 120,21600')).toEqual([60_000, 120_000, 21_600_000]);
   });
 
-  it.each(['59', '86401', '120,60', '60,', 'abc', '60.5', '-60', Array(11).fill('60').join(',')])(
-    'rechaza "%s"',
-    function (valor) {
-      expect(function () {
-        leerEsperasAvisos(valor);
-      }).toThrow(MENSAJE_ESPERAS_AVISOS_NO_VALIDAS);
-    },
-  );
+  it.each([
+    '59',
+    '21601',
+    '86400',
+    '60,300,900,3600,21600,21600',
+    '120,60',
+    '60,',
+    'abc',
+    '60.5',
+    '-60',
+    Array(6).fill('60').join(','),
+  ])('rechaza "%s"', function (valor) {
+    expect(function () {
+      leerEsperasAvisos(valor);
+    }).toThrow(MENSAJE_ESPERAS_AVISOS_NO_VALIDAS);
+  });
 
   it('los intentos salen del calendario y no de los fallos de verificación de D80', function () {
     expect(maximoIntentosAviso(ESPERAS)).toBe(6);
@@ -62,9 +70,10 @@ describe('esperas de los avisos de vinculación (D186, D187)', function () {
     }
   });
 
-  it('respeta Retry-After si es mayor, también con la variación, y lo ignora si es menor', function () {
+  it('respeta Retry-After si es mayor que la espera ya variada, y lo ignora si es menor', function () {
     expect(esperaDeReintentoMs(ESPERAS, 1, 600, 0)).toBe(600_000);
-    expect(esperaDeReintentoMs(ESPERAS, 1, 600, 0.5)).toBe(660_000);
+    expect(esperaDeReintentoMs(ESPERAS, 1, 600, 0.5)).toBe(600_000);
+    expect(esperaDeReintentoMs(ESPERAS, 1, 61, 0.5)).toBe(66_000);
     expect(esperaDeReintentoMs(ESPERAS, 2, 10, 0)).toBe(300_000);
     expect(esperaDeReintentoMs(ESPERAS, 5, 86_400, 0)).toBe(86_400_000);
   });

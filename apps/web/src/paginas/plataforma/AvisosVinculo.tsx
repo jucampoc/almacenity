@@ -9,7 +9,7 @@ import { formatearFechaHora } from '../../utilidades/fechas';
 import { FormularioDecision } from './FormularioDecision';
 import {
   CLASES_TARJETA,
-  PERMISO_REVISAR,
+  PERMISO_REENVIAR,
   TEXTO_BLOQUEO_AVISOS,
   TEXTO_ESTADO_AVISO,
   TEXTO_FALLO_AVISO,
@@ -46,6 +46,23 @@ function Aviso({ aviso, alReenviar }: PropiedadesAviso) {
       {aviso.proximoIntentoEn && (
         <p className="text-cuerpo-pequeno text-texto-suave">
           Próximo intento desde: {formatearFechaHora(aviso.proximoIntentoEn)}
+        </p>
+      )}
+      {aviso.estado !== 'enviado' && !aviso.destinatarioVerificado && (
+        <p className="flex items-start gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto">
+          <TriangleAlert
+            size={TAMANO_ICONO.control}
+            className="mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
+          Bloqueado: la cuenta no tiene un correo de acceso verificado. El aviso se conserva hasta
+          que la persona verifique uno; el soporte no puede escribir otra dirección.
+        </p>
+      )}
+      {aviso.estado === 'no_entregado' && aviso.reenvioDisponibleEn && (
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          Se puede reenviar desde: {formatearFechaHora(aviso.reenvioDisponibleEn)}. Máximo tres
+          reenvíos en 24 horas, con 15 minutos entre ellos.
         </p>
       )}
       {aviso.reenvios.length > 0 && (
@@ -91,7 +108,12 @@ export function AvisosVinculo({ avisos, bloqueo, nota }: PropiedadesAvisosVincul
     return null;
   }
   const porReenviar = avisos.find(function (aviso) {
-    return aviso.id === elegido && aviso.estado === 'no_entregado';
+    return (
+      aviso.id === elegido &&
+      aviso.estado === 'no_entregado' &&
+      aviso.destinatarioVerificado &&
+      aviso.reenvioDisponibleEn === null
+    );
   });
   return (
     <div className="flex flex-col gap-4">
@@ -114,8 +136,10 @@ export function AvisosVinculo({ avisos, bloqueo, nota }: PropiedadesAvisosVincul
           {avisos.map(function (aviso) {
             const reenviable =
               aviso.estado === 'no_entregado' &&
+              aviso.destinatarioVerificado &&
+              aviso.reenvioDisponibleEn === null &&
               aviso.id !== porReenviar?.id &&
-              permisos.includes(PERMISO_REVISAR);
+              permisos.includes(PERMISO_REENVIAR);
             return (
               <Aviso
                 key={aviso.id}

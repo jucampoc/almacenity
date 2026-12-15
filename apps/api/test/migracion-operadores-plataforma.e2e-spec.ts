@@ -111,6 +111,7 @@ describe('Migración de operadores de plataforma (e2e)', function () {
     });
 
     expect(resultado.restricciones).toEqual([
+      { nombre: 'operadores_plataforma_avisos_separado_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_contrasena_hash_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_correo_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_nombre_check', tipo: 'c' },

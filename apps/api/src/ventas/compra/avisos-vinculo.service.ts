@@ -103,10 +103,6 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
   }
 
   private async entregar(aviso: AvisoTomado, esperasMs: readonly number[]): Promise<void> {
-    if (!aviso.correo) {
-      await this.repositorio.fallido(aviso, 'sin_correo_verificado', null);
-      return;
-    }
     try {
       await this.envio.avisar(
         aviso.primerVinculo ? 'perfil_vinculado' : aviso.tipo,

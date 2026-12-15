@@ -83,6 +83,7 @@ const PRIVILEGIO_INSUFICIENTE = '42501';
 const VER = 'plataforma.reclamos.ver';
 const REVISAR = 'plataforma.reclamos.revisar';
 const APROBAR = 'plataforma.reclamos.aprobar';
+const REENVIAR = 'plataforma.avisos_vinculo.reenviar';
 const RECHAZOS = 'plataforma.rechazos_telefono.ver';
 const PATRON_CODIGO = /\b([0-9]{6})\b/;
 const AVISO_PENDIENTE = {
@@ -90,6 +91,8 @@ const AVISO_PENDIENTE = {
   generacion: 1,
   proximoIntentoEn: expect.any(String) as string,
   reenvios: [],
+  destinatarioVerificado: true,
+  reenvioDisponibleEn: null,
   tipo: 'perfil_separado',
   estado: 'pendiente',
   intentos: 0,
@@ -137,6 +140,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
   let hashFrase: string;
   let revisora: Operador;
   let aprobadora: Operador;
+  let reenviadora: Operador;
   const operadores: number[] = [];
 
   function enviar(ruta: string, sesion: string, cuerpo: object = {}) {
@@ -527,6 +531,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
     ).id;
     revisora = await operador([VER, REVISAR, APROBAR]);
     aprobadora = await operador([VER, APROBAR]);
+    reenviadora = await operador([VER, REENVIAR]);
   });
 
   afterAll(async function () {
@@ -2100,7 +2105,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       expect(avisosA(sinCorreo.cuenta)).toHaveLength(0);
       expect(await detalle(sinCorreo.caso)).toMatchObject({
         estado: 'vinculado',
-        avisos: [{ estado: 'no_entregado', intentos: 1, fallo: 'sin_correo_verificado' }],
+        avisos: [{ estado: 'pendiente', intentos: 0, fallo: null, destinatarioVerificado: false }],
       });
       expect(await titular(sinCorreo.perfilId)).toBe(sinCorreo.cuenta.id);
 
@@ -2333,7 +2338,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       expect(await titular(perfilId)).toBeNull();
     });
 
-    it('sin correo verificado no envía y lo registra, sin cambiar la corrección', async function () {
+    it('sin correo verificado espera sin gastar intentos, y se envía solo cuando hay uno (D192)', async function () {
       const { cuenta, perfilId, id } = await separacionCompleta();
       await prisma.usuario.update({
         where: { id: cuenta.id },
@@ -2343,9 +2348,16 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       expect(avisosA(cuenta)).toHaveLength(0);
       expect(await correccion(id)).toMatchObject({
         estado: 'separado',
-        avisos: [{ estado: 'no_entregado', intentos: 1, fallo: 'sin_correo_verificado' }],
+        avisos: [{ estado: 'pendiente', intentos: 0, fallo: null, destinatarioVerificado: false }],
       });
       expect(await titular(perfilId)).toBeNull();
+      await prisma.usuario.update({
+        where: { id: cuenta.id },
+        data: { correoVerificadoEn: new Date() },
+      });
+      await vaciarCola();
+      expect(avisosA(cuenta)).toHaveLength(1);
+      expect((await correccion(id)).avisos).toMatchObject([{ estado: 'enviado', intentos: 1 }]);
     });
 
     it('la cola queda en su empresa, no admite avisos inventados y no se borra', async function () {
@@ -2370,11 +2382,19 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
     });
   });
 
-  describe('reenvío manual y reintentos de avisos (D186 a D188)', function () {
+  describe('reenvío manual y reintentos de avisos (D186 a D193)', function () {
     const MOTIVO_REENVIO = 'El canal de correo volvió a funcionar';
 
     async function filaAviso(caso: number) {
       return prisma.avisoCorreccionVinculo.findUniqueOrThrow({ where: { reclamoId: caso } });
+    }
+
+    async function primerCasoPendiente() {
+      const correo = `contacto.${randomBytes(5).toString('hex')}@${DOMINIO_CORREO}`;
+      await pedidoDe(await perfilNuevo(correo));
+      const cuenta = await cuentaNueva();
+      expect(await demostrarContacto(cuenta, correo)).toBe(false);
+      return { caso: await casoDe(cuenta) };
     }
 
     async function vinculoAvisado() {
@@ -2412,14 +2432,14 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       }
     }
 
-    function pedirReenvio(avisoId: number, generacion: number, persona = revisora) {
+    function pedirReenvio(avisoId: number, generacion: number, persona = reenviadora) {
       return enviar(`/api/plataforma/avisos-vinculo/${avisoId}/reenvio`, persona.sesion, {
         generacion,
         motivo: MOTIVO_REENVIO,
       });
     }
 
-    async function reenviar(avisoId: number, generacion: number, persona = revisora) {
+    async function reenviar(avisoId: number, generacion: number, persona = reenviadora) {
       await reautenticar(persona);
       return pedirReenvio(avisoId, generacion, persona);
     }
@@ -2438,6 +2458,33 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         [caso, perfilId, cuentaId],
       );
       return rows[0] as Record<string, unknown>;
+    }
+
+    async function envejecer(avisoId: number, intervalo: string): Promise<void> {
+      const cliente = await poolPropietario().connect();
+      try {
+        await cliente.query('BEGIN');
+        await cliente.query('ALTER TABLE reenvios_aviso_vinculo DISABLE TRIGGER USER');
+        await cliente.query(
+          `UPDATE reenvios_aviso_vinculo SET solicitado_en = solicitado_en - $2::interval
+           WHERE aviso_id = $1`,
+          [avisoId, intervalo],
+        );
+        await cliente.query('ALTER TABLE reenvios_aviso_vinculo ENABLE TRIGGER USER');
+        await cliente.query('COMMIT');
+      } catch (error) {
+        await cliente.query('ROLLBACK');
+        throw error;
+      } finally {
+        cliente.release();
+      }
+    }
+
+    async function verificarCorreo(cuenta: Cuenta, verificado: boolean): Promise<void> {
+      await prisma.usuario.update({
+        where: { id: cuenta.id },
+        data: { correoVerificadoEn: verificado ? new Date() : null },
+      });
     }
 
     beforeEach(async function () {
@@ -2486,12 +2533,13 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
           tipo: 'perfil_recibido',
           generacion: 2,
           reenvios: [reenvio],
+          reenvioDisponibleEn: expect.any(String) as string,
         },
       ]);
       const { solicitadoPorId } = await prisma.reenvioAvisoVinculo.findFirstOrThrow({
         where: { avisoId },
       });
-      expect(solicitadoPorId).toBe(revisora.id);
+      expect(solicitadoPorId).toBe(reenviadora.id);
 
       const marcar = jest
         .spyOn(app.get(AvisosVinculoRepository), 'enviado')
@@ -2529,6 +2577,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       await agotar(avisoId);
       await reenviar(avisoId, 1);
       expect(new Set(await agotar(avisoId))).toEqual(new Set([`${identificador}:2`]));
+      await envejecer(avisoId, '16 minutes');
       expect((await reenviar(avisoId, 2)).body).toEqual({ id: avisoId, generacion: 3 });
       const [aviso] = (await detalle(caso)).avisos;
       expect(
@@ -2546,9 +2595,10 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       expect((await reenviar(avisoId, 1)).status).toBe(409);
       await agotar(avisoId);
       expect((await reenviar(avisoId, 1, aprobadora)).status).toBe(403);
+      expect((await reenviar(avisoId, 1, revisora)).status).toBe(403);
       await poolPropietario().query(
         'UPDATE sesiones_operador SET reautenticada_en = NULL WHERE operador_id = $1',
-        [revisora.id],
+        [reenviadora.id],
       );
       const sinFactor = await pedirReenvio(avisoId, 1);
       expect(sinFactor.status).toBe(403);
@@ -2559,10 +2609,11 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         { generacion: 1, motivo: 'corto' },
         { generacion: 0, motivo: MOTIVO_REENVIO },
         { motivo: MOTIVO_REENVIO },
+        { generacion: 1, motivo: MOTIVO_REENVIO, correo: 'otra@ejemplo.test' },
       ]) {
         await enviar(
           `/api/plataforma/avisos-vinculo/${avisoId}/reenvio`,
-          revisora.sesion,
+          reenviadora.sesion,
           cuerpo,
         ).expect(400);
       }
@@ -2573,8 +2624,8 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
     it('dos reenvíos simultáneos abren una sola generación', async function () {
       const { avisoId } = await vinculoAvisado();
       await agotar(avisoId);
-      const otra = await operador([VER, REVISAR]);
-      await reautenticar(revisora);
+      const otra = await operador([VER, REENVIAR]);
+      await reautenticar(reenviadora);
       await reautenticar(otra);
       const respuestas = await Promise.all([
         pedirReenvio(avisoId, 1),
@@ -2588,6 +2639,109 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
           .sort(),
       ).toEqual([200, 409]);
       expect(await prisma.reenvioAvisoVinculo.count({ where: { avisoId } })).toBe(1);
+    });
+
+    it('entre dos reenvíos pasan al menos 15 minutos (D191)', async function () {
+      const { caso, avisoId } = await vinculoAvisado();
+      await agotar(avisoId);
+      expect((await reenviar(avisoId, 1)).status).toBe(200);
+      await agotar(avisoId);
+      await envejecer(avisoId, '14 minutes');
+      const temprano = await reenviar(avisoId, 2);
+      expect(temprano.status).toBe(429);
+      const [aviso] = (await detalle(caso)).avisos;
+      expect(aviso).toMatchObject({ estado: 'no_entregado', generacion: 2 });
+      const { solicitadoEn } = await prisma.reenvioAvisoVinculo.findFirstOrThrow({
+        where: { avisoId },
+      });
+      expect(new Date(aviso.reenvioDisponibleEn as string).getTime()).toBe(
+        solicitadoEn.getTime() + 15 * 60_000,
+      );
+      await envejecer(avisoId, '2 minutes');
+      expect((await detalle(caso)).avisos[0].reenvioDisponibleEn).toBeNull();
+      expect((await reenviar(avisoId, 2)).body).toEqual({ id: avisoId, generacion: 3 });
+    });
+
+    it('tres reenvíos en 24 horas, también con dos operadores a la vez, y la ventana es móvil (D191)', async function () {
+      const { caso, cuenta, perfilId, avisoId } = await vinculoAvisado();
+      const antes = await fotoDelNegocio(caso, perfilId, cuenta.id);
+      const otra = await operador([VER, REENVIAR]);
+      for (const generacion of [1, 2]) {
+        await agotar(avisoId);
+        expect((await reenviar(avisoId, generacion)).status).toBe(200);
+        await envejecer(avisoId, '1 hour');
+      }
+      await agotar(avisoId);
+      await reautenticar(reenviadora);
+      await reautenticar(otra);
+      const respuestas = await Promise.all([
+        pedirReenvio(avisoId, 3),
+        pedirReenvio(avisoId, 3, otra),
+      ]);
+      expect(
+        respuestas
+          .map(function (respuesta) {
+            return respuesta.status;
+          })
+          .sort(),
+      ).toEqual([200, 409]);
+      await agotar(avisoId);
+      await envejecer(avisoId, '1 hour');
+
+      await reautenticar(reenviadora);
+      await reautenticar(otra);
+      const excedidas = await Promise.all([
+        pedirReenvio(avisoId, 4),
+        pedirReenvio(avisoId, 4, otra),
+      ]);
+      for (const respuesta of excedidas) {
+        expect(respuesta.status).toBe(429);
+      }
+      expect(await prisma.reenvioAvisoVinculo.count({ where: { avisoId } })).toBe(3);
+      const primero = await prisma.reenvioAvisoVinculo.findFirstOrThrow({
+        where: { avisoId },
+        orderBy: { id: 'asc' },
+      });
+      expect(
+        new Date((await detalle(caso)).avisos[0].reenvioDisponibleEn as string).getTime(),
+      ).toBe(primero.solicitadoEn.getTime() + 24 * 3_600_000);
+
+      await envejecer(avisoId, '21 hours 1 minute');
+      expect((await reenviar(avisoId, 4)).body).toEqual({ id: avisoId, generacion: 5 });
+      await agotar(avisoId);
+      await envejecer(avisoId, '30 minutes');
+      expect((await reenviar(avisoId, 5)).status).toBe(429);
+      expect(await fotoDelNegocio(caso, perfilId, cuenta.id)).toEqual(antes);
+    }, 30_000);
+
+    it('sin correo verificado no se reenvía ni se gasta un reenvío, hasta que exista uno (D192)', async function () {
+      const { caso, cuenta, perfilId, avisoId } = await vinculoAvisado();
+      await agotar(avisoId);
+      await verificarCorreo(cuenta, false);
+      const rechazado = await reenviar(avisoId, 1);
+      expect(rechazado.status).toBe(409);
+      expect(rechazado.body).toMatchObject({ impedimento: 'sin_correo_verificado' });
+      expect((await detalle(caso)).avisos).toMatchObject([
+        { estado: 'no_entregado', generacion: 1, destinatarioVerificado: false, reenvios: [] },
+      ]);
+      await verificarCorreo(cuenta, true);
+      expect((await reenviar(avisoId, 1)).status).toBe(200);
+
+      await verificarCorreo(cuenta, false);
+      await avisos.procesar();
+      expect(await filaAviso(caso)).toMatchObject({ estado: 'pendiente', intentos: 0 });
+      await verificarCorreo(cuenta, true);
+      await avisos.procesar();
+      expect(await filaAviso(caso)).toMatchObject({ estado: 'enviado', intentos: 1 });
+      expect(await titular(perfilId)).toBe(cuenta.id);
+    });
+
+    it('el permiso de reenviar no revisa casos ni se combina con el de empresas (D190)', async function () {
+      const { caso } = await primerCasoPendiente();
+      expect((await revisar(caso, 'vincular', reenviadora)).status).toBe(403);
+      await expect(crearOperador([REENVIAR, 'plataforma.empresas.ver'])).rejects.toMatchObject({
+        code: CHECK_INCUMPLIDO,
+      });
     });
 
     it('un intento tardío de la generación anterior no cambia la nueva', async function () {
@@ -2626,7 +2780,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         [avisoId],
       );
       expect(rows[0].segundos).toBeGreaterThan(7190);
-      expect(rows[0].segundos).toBeLessThanOrEqual(7200 * 1.2);
+      expect(rows[0].segundos).toBeLessThanOrEqual(7200);
     });
 
     it('los fallos de verificación de D80 y los reintentos del correo no se cuentan juntos (D186)', async function () {

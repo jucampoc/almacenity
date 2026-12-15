@@ -16,7 +16,7 @@ const SESION: SesionPlataformaActual = {
 };
 const MOTIVO = 'El canal volvió a funcionar';
 
-describe('AvisosPlataformaService (D187, D188)', function () {
+describe('AvisosPlataformaService (D187, D188, D190 a D192)', function () {
   const repositorio = { listar: jest.fn(), reenviar: jest.fn() };
 
   function crear(esperas: string | undefined, canal = true) {
@@ -69,6 +69,8 @@ describe('AvisosPlataformaService (D187, D188)', function () {
     ['invalida', 400],
     ['inexistente', 404],
     ['estado', 409],
+    ['sin_correo', 409],
+    ['limite', 429],
   ])('%s responde %i', async function (resultado, status) {
     repositorio.reenviar.mockResolvedValue(resultado && { resultado, generacion: null });
     await expect(

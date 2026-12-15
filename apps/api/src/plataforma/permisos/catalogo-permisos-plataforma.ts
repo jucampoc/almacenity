@@ -6,6 +6,7 @@ export const PERMISOS_PLATAFORMA = [
   'plataforma.reclamos.ver',
   'plataforma.reclamos.revisar',
   'plataforma.reclamos.aprobar',
+  'plataforma.avisos_vinculo.reenviar',
   'plataforma.rechazos_telefono.ver',
 ] as const;
 
@@ -21,5 +22,8 @@ export function mezclaSoporteYEmpresas(permisos: readonly string[]): boolean {
       return permiso.startsWith(prefijo);
     });
   }
-  return tieneAlguno('plataforma.reclamos.') && tieneAlguno('plataforma.empresas.');
+  return (
+    (tieneAlguno('plataforma.reclamos.') || tieneAlguno('plataforma.avisos_vinculo.')) &&
+    tieneAlguno('plataforma.empresas.')
+  );
 }

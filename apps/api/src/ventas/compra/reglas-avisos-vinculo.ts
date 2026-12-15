@@ -4,8 +4,8 @@ export const VARIABLE_ESPERAS_AVISOS = 'AVISOS_VINCULO_ESPERAS_SEGUNDOS';
 export const ESPERAS_INICIALES_AVISOS = '60,300,900,3600,21600';
 export const INTERVALO_AVISOS_MS = 60_000;
 export const ESPERA_MINIMA_AVISO_S = INTERVALO_AVISOS_MS / 1000;
-export const ESPERA_MAXIMA_AVISO_S = 86_400;
-export const MAXIMO_ESPERAS_AVISO = 10;
+export const ESPERA_MAXIMA_AVISO_S = 21_600;
+export const MAXIMO_ESPERAS_AVISO = 5;
 export const VARIACION_MAXIMA_ESPERA = 0.2;
 export const RETRY_AFTER_MAXIMO_S = 31_536_000;
 export const MENSAJE_ESPERAS_AVISOS_NO_VALIDAS =
@@ -45,11 +45,12 @@ export function esperaDeReintentoMs(
   azar: number,
 ): number {
   const programada = esperasMs[Math.min(intentos, esperasMs.length) - 1];
+  const variada = Math.floor(programada * (1 + azar * VARIACION_MAXIMA_ESPERA));
   const pedida =
     retryAfterSegundos !== undefined && retryAfterSegundos <= RETRY_AFTER_MAXIMO_S
-      ? retryAfterSegundos * 1000
+      ? Math.ceil(retryAfterSegundos * 1000)
       : 0;
-  return Math.ceil(Math.max(programada, pedida) * (1 + azar * VARIACION_MAXIMA_ESPERA));
+  return Math.max(variada, pedida);
 }
 
 export function claveDeEntrega(identificador: string, generacion: number): string {

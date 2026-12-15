@@ -71,6 +71,7 @@ export const FUNCIONES_PLATAFORMA = [
   'avisos_reclamo_operador(text, integer)',
   'avisos_vinculo_operador(text, integer, integer)',
   'reenviar_aviso_operador(text, integer, integer, text)',
+  'condiciones_reenvio_aviso_operador(text, integer, integer)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

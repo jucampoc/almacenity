@@ -202,6 +202,8 @@ export interface AvisoVinculo {
   proximoIntentoEn: string | null;
   resueltoEn: string | null;
   reenvios: ReenvioAviso[];
+  destinatarioVerificado: boolean;
+  reenvioDisponibleEn: string | null;
 }
 
 export interface CorreccionVinculo {

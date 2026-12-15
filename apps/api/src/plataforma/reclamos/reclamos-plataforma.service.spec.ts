@@ -116,5 +116,8 @@ describe('mezclaSoporteYEmpresas', function () {
       mezclaSoporteYEmpresas(['plataforma.reclamos.ver', 'plataforma.rechazos_telefono.ver']),
     ).toBe(false);
     expect(mezclaSoporteYEmpresas(['plataforma.empresas.ver'])).toBe(false);
+    expect(
+      mezclaSoporteYEmpresas(['plataforma.avisos_vinculo.reenviar', 'plataforma.empresas.ver']),
+    ).toBe(true);
   });
 });

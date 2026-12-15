@@ -16,7 +16,7 @@ import { ReenviarAvisoDto } from './dto/avisos-vinculo.dto';
 export class AvisosPlataformaController {
   constructor(private readonly avisos: AvisosPlataformaService) {}
 
-  @PermisoPlataforma('plataforma.reclamos.revisar')
+  @PermisoPlataforma('plataforma.avisos_vinculo.reenviar')
   @Post(':id/reenvio')
   @HttpCode(200)
   reenviar(

@@ -177,7 +177,7 @@ describe('Permisos de plataforma (e2e)', function () {
 
   it('una ruta de plataforma sin permiso declarado, o con uno fuera del catálogo, se rechaza', async function () {
     const deReclamos = function (permiso: string) {
-      return permiso.startsWith('plataforma.reclamos.');
+      return /^plataforma\.(reclamos|avisos_vinculo)\./.test(permiso);
     };
     for (const permisos of [
       PERMISOS_PLATAFORMA.filter(deReclamos),

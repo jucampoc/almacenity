@@ -14,7 +14,13 @@ import { alSesionExpirada, ErrorApi } from '../../api/cliente';
 import * as soporte from '../../api/soporte';
 import * as webauthn from '../../componentes/mfa/webauthn';
 import { rutas } from '../../rutas/enrutador';
-import { PERMISO_APROBAR, PERMISO_RECHAZOS, PERMISO_REVISAR, PERMISO_VER } from './textos';
+import {
+  PERMISO_APROBAR,
+  PERMISO_RECHAZOS,
+  PERMISO_REENVIAR,
+  PERMISO_REVISAR,
+  PERMISO_VER,
+} from './textos';
 
 vi.mock('../../api/soporte', { spy: true });
 vi.mock('../../componentes/mfa/webauthn', { spy: true });
@@ -31,6 +37,8 @@ const AVISO: AvisoVinculo = {
   proximoIntentoEn: null,
   resueltoEn: '2026-12-11T23:00:00.000Z',
   reenvios: [],
+  destinatarioVerificado: true,
+  reenvioDisponibleEn: null,
 };
 
 const CASO: DetalleCasoReclamo = {
@@ -123,7 +131,7 @@ describe('Soporte central', function () {
     vi.resetAllMocks();
     vi.mocked(webauthn.passkeysDisponibles).mockReturnValue(false);
     vi.mocked(soporte.obtenerSesionOperador).mockResolvedValue(
-      sesionCon([PERMISO_VER, PERMISO_REVISAR, PERMISO_APROBAR]),
+      sesionCon([PERMISO_VER, PERMISO_REVISAR, PERMISO_APROBAR, PERMISO_REENVIAR]),
     );
     vi.mocked(soporte.obtenerMfaOperador).mockResolvedValue({
       mfaCompletado: true,
@@ -561,9 +569,9 @@ describe('Soporte central', function () {
     });
   });
 
-  it('sin permiso de revisar no ofrece reenviar', async function () {
+  it('con permiso de revisar pero no de reenviar no ofrece reenviar', async function () {
     vi.mocked(soporte.obtenerSesionOperador).mockResolvedValue(
-      sesionCon([PERMISO_VER, PERMISO_APROBAR]),
+      sesionCon([PERMISO_VER, PERMISO_REVISAR, PERMISO_APROBAR]),
     );
     vi.mocked(soporte.obtenerCorreccion).mockResolvedValue({
       ...CORRECCION,
@@ -572,6 +580,20 @@ describe('Soporte central', function () {
     });
     renderizar('/plataforma/correcciones-vinculo/4');
     expect(await screen.findByText('No se pudo entregar')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reenviar aviso' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [{ destinatarioVerificado: false }, /no tiene un correo de acceso verificado. El aviso/],
+    [{ reenvioDisponibleEn: '2026-12-12T15:00:00.000Z' }, /Se puede reenviar desde/],
+  ])('bloquea el reenvío y explica por qué: %j', async function (condicion, texto) {
+    vi.mocked(soporte.obtenerCaso).mockResolvedValue({
+      ...CASO,
+      estado: 'vinculado',
+      avisos: [{ ...AVISO, ...condicion }],
+    });
+    renderizar('/plataforma/reclamos/7');
+    expect(await screen.findByText(texto)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reenviar aviso' })).not.toBeInTheDocument();
   });
 
