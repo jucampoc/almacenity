@@ -280,6 +280,7 @@ model Empresa {
   correccionesVinculo     CorreccionVinculoOperador[]
   solicitudesSeparacion   SolicitudSeparacionPerfil[]
   avisosCorreccion        AvisoCorreccionVinculo[]
+  reenviosAviso           ReenvioAvisoVinculo[]
   cambiosCorreoContacto   CambioCorreoContacto[]
   rechazosTelefono        RechazoTelefonoCliente[]
   codigoRegistrado        CodigoEmpresa?
@@ -312,6 +313,7 @@ model OperadorPlataforma {
   aprobacionesReclamo  AprobacionReclamoOperador[]
   correccionesVinculo  CorreccionVinculoOperador[]
   aprobacionesVinculo  AprobacionCorreccionVinculo[]
+  reenviosAviso        ReenvioAvisoVinculo[]
 
   @@map("operadores_plataforma")
 }
@@ -1011,6 +1013,7 @@ model AvisoCorreccionVinculo {
   usuarioId        Int                @map("usuario_id")
   tipo             TipoAvisoVinculo
   estado           EstadoAvisoVinculo @default(pendiente)
+  generacion       Int                @default(1)
   intentos         Int                @default(0)
   proximoIntentoEn DateTime           @default(now()) @map("proximo_intento_en") @db.Timestamptz(3)
   ultimoFallo      FalloAvisoVinculo? @map("ultimo_fallo")
@@ -1021,12 +1024,36 @@ model AvisoCorreccionVinculo {
   empresa    Empresa                    @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   correccion CorreccionVinculoOperador? @relation(fields: [empresaId, correccionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "avisos_correccion_vinculo_correccion_id_fkey")
   reclamo    ReclamoPerfilCliente?      @relation(fields: [empresaId, reclamoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "avisos_correccion_vinculo_reclamo_id_fkey")
+  reenvios   ReenvioAvisoVinculo[]
 
+  @@unique([empresaId, id])
   @@unique([correccionId, tipo])
   @@index([empresaId, correccionId])
   @@index([empresaId, reclamoId])
   @@index([estado, proximoIntentoEn])
   @@map("avisos_correccion_vinculo")
+}
+
+model ReenvioAvisoVinculo {
+  id                 Int               @id @default(autoincrement())
+  empresaId          Int               @map("empresa_id")
+  avisoId            Int               @map("aviso_id")
+  generacion         Int
+  motivo             String
+  solicitadoPorId    Int               @map("solicitado_por")
+  solicitadoEn       DateTime          @default(now()) @map("solicitado_en") @db.Timestamptz(3)
+  intentosAnteriores Int               @map("intentos_anteriores")
+  falloAnterior      FalloAvisoVinculo @map("fallo_anterior")
+  resueltoAnteriorEn DateTime          @map("resuelto_anterior_en") @db.Timestamptz(3)
+
+  empresa       Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  aviso         AvisoCorreccionVinculo @relation(fields: [empresaId, avisoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "reenvios_aviso_vinculo_aviso_id_fkey")
+  solicitadoPor OperadorPlataforma     @relation(fields: [solicitadoPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([avisoId, generacion])
+  @@index([empresaId, avisoId])
+  @@index([solicitadoPorId])
+  @@map("reenvios_aviso_vinculo")
 }
 
 model AprobacionCorreccionVinculo {

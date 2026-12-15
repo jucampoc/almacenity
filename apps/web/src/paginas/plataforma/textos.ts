@@ -1,5 +1,6 @@
 import type {
   AvisoVinculo,
+  BloqueoAvisos,
   DetalleCasoReclamo,
   EstadoCasoReclamo,
   EstadoCorreccionVinculo,
@@ -150,6 +151,13 @@ export const VARIANTE_ESTADO_AVISO: Record<AvisoVinculo['estado'], VarianteEtiqu
   pendiente: 'informacion',
   enviado: 'exito',
   no_entregado: 'advertencia',
+};
+
+export const TEXTO_BLOQUEO_AVISOS: Record<BloqueoAvisos, string> = {
+  sin_calendario:
+    'El envío de avisos está detenido: falta configurar las esperas entre intentos. Los avisos siguen pendientes y no se pierden.',
+  sin_canal:
+    'El envío de avisos está detenido: falta configurar el canal de correo. Los avisos siguen pendientes y no se pierden.',
 };
 
 export const TEXTO_FALLO_AVISO: Record<NonNullable<AvisoVinculo['fallo']>, string> = {

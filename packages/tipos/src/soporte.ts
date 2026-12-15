@@ -96,6 +96,7 @@ export interface DetalleCasoReclamo {
   revisiones: RevisionCasoReclamo[];
   cambiosContacto: CambioContactoReclamo[];
   avisos: AvisoVinculo[];
+  bloqueoAvisos: BloqueoAvisos | null;
 }
 
 export interface SolicitudRevisionReclamo {
@@ -169,12 +170,38 @@ export interface PaginaSolicitudesSeparacion {
   porPagina: number;
 }
 
+export type BloqueoAvisos = 'sin_calendario' | 'sin_canal';
+
+export interface ReenvioAviso {
+  generacion: number;
+  motivo: string;
+  solicitadoPor: string;
+  solicitadoEn: string;
+  anterior: { intentos: number; fallo: FalloAviso; resueltoEn: string };
+}
+
+export interface SolicitudReenvioAviso {
+  generacion: number;
+  motivo: string;
+}
+
+export interface ResultadoReenvioAviso {
+  id: number;
+  generacion: number;
+}
+
+export type FalloAviso = 'sin_correo_verificado' | 'envio_fallido';
+
 export interface AvisoVinculo {
+  id: number;
+  generacion: number;
   tipo: 'perfil_separado' | 'perfil_recibido';
   estado: 'pendiente' | 'enviado' | 'no_entregado';
   intentos: number;
-  fallo: 'sin_correo_verificado' | 'envio_fallido' | null;
+  fallo: FalloAviso | null;
+  proximoIntentoEn: string | null;
   resueltoEn: string | null;
+  reenvios: ReenvioAviso[];
 }
 
 export interface CorreccionVinculo {
@@ -197,6 +224,7 @@ export interface CorreccionVinculo {
 
 export interface DetalleCorreccionVinculo extends CorreccionVinculo {
   avisos: AvisoVinculo[];
+  bloqueoAvisos: BloqueoAvisos | null;
 }
 
 export interface PaginaCorreccionesVinculo {

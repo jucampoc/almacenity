@@ -177,6 +177,7 @@ export function PaginaCorreccion() {
           <AccionCorreccion correccion={correccion} />
           <AvisosVinculo
             avisos={correccion.avisos}
+            bloqueo={correccion.bloqueoAvisos}
             nota="Un aviso sin entregar no cambia la corrección, que ya está completa."
           />
         </div>

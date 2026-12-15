@@ -1,14 +1,11 @@
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import {
   CASOS_POR_PAGINA_SOPORTE,
-  CODIGO_REAUTENTICACION_PENDIENTE,
-  type AvisoVinculo,
   type DetalleCasoReclamo,
   type EstadoCasoReclamo,
   type PaginaCasosReclamo,
@@ -20,17 +17,16 @@ import {
 } from '@almacenity/tipos';
 import { MENSAJE_PERMISO_PLATAFORMA } from '../autenticacion/mensajes-plataforma';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
+import { AvisosPlataformaService } from '../avisos-vinculo/avisos-plataforma.service';
 import { disponible } from '../disponibilidad';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
 import {
   ReclamosPlataformaRepository,
   type DecisionRegistrada,
-  type FilaAviso,
   type FilaRevision,
 } from './reclamos-plataforma.repository';
+import { conflicto, reautenticacionPendiente } from './respuestas-soporte';
 
-export const MENSAJE_REAUTENTICACION_PENDIENTE =
-  'Confirma que eres tú con tu segundo factor antes de decidir.';
 export const MENSAJE_CASO_INEXISTENTE = 'El caso no existe.';
 export const MENSAJE_CASO_CAMBIADO =
   'El caso cambió mientras lo revisabas. Vuelve a consultarlo antes de decidir.';
@@ -67,31 +63,12 @@ function aRevision(fila: FilaRevision): RevisionCasoReclamo {
   };
 }
 
-export function aAviso(fila: FilaAviso): AvisoVinculo {
-  return { ...fila, resueltoEn: fila.resueltoEn ? texto(fila.resueltoEn) : null };
-}
-
-export function conflicto(mensaje: string, impedimento: string | null): ConflictException {
-  return new ConflictException({
-    statusCode: 409,
-    message: mensaje,
-    error: 'Conflict',
-    impedimento,
-  });
-}
-
-export function reautenticacionPendiente(): ForbiddenException {
-  return new ForbiddenException({
-    statusCode: 403,
-    message: MENSAJE_REAUTENTICACION_PENDIENTE,
-    error: 'Forbidden',
-    codigo: CODIGO_REAUTENTICACION_PENDIENTE,
-  });
-}
-
 @Injectable()
 export class ReclamosPlataformaService {
-  constructor(private readonly repositorio: ReclamosPlataformaRepository) {}
+  constructor(
+    private readonly repositorio: ReclamosPlataformaRepository,
+    private readonly avisos: AvisosPlataformaService,
+  ) {}
 
   async listar(
     sesion: SesionPlataformaActual,
@@ -141,9 +118,7 @@ export class ReclamosPlataformaService {
     const cambios = await disponible(function () {
       return repositorio.cambiosContacto(hash, id);
     });
-    const avisos = await disponible(function () {
-      return repositorio.avisos(hash, id);
-    });
+    const avisos = await this.avisos.listar(hash, { reclamoId: id });
     return {
       id: caso.id,
       empresa: caso.empresa,
@@ -180,7 +155,7 @@ export class ReclamosPlataformaService {
           cambiadoEn: texto(cambio.cambiadoEn),
         };
       }),
-      avisos: avisos.map(aAviso),
+      ...avisos,
     };
   }
 

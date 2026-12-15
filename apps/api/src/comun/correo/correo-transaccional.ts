@@ -20,10 +20,25 @@ export const MENSAJE_CANAL_DESCONOCIDO =
   'CORREO_CUENTAS_CANAL solo admite "buzon_local" o quedar vacío mientras no haya proveedor real.';
 
 export class ErrorCorreoTransaccional extends Error {
-  constructor(mensaje: string) {
+  constructor(
+    mensaje: string,
+    readonly reintentarEnSegundos?: number,
+  ) {
     super(mensaje);
     this.name = 'ErrorCorreoTransaccional';
   }
+}
+
+export function segundosDeRetryAfter(
+  valor: string | null | undefined,
+  ahora = Date.now(),
+): number | undefined {
+  const texto = (valor ?? '').trim();
+  if (/^\d+$/.test(texto)) {
+    return Number(texto);
+  }
+  const fecha = /GMT$/.test(texto) ? Date.parse(texto) : NaN;
+  return Number.isNaN(fecha) ? undefined : Math.max(0, Math.ceil((fecha - ahora) / 1000));
 }
 
 const PATRON_DESTINATARIO = /^[^@\s<>"',;]+@[^@\s<>"',;]+$/;

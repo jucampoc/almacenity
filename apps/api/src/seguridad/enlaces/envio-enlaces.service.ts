@@ -3,6 +3,7 @@ import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import {
   CORREO_TRANSACCIONAL,
   CorreoNoConfigurado,
+  ErrorCorreoTransaccional,
   type CorreoTransaccional,
 } from '../../comun/correo/correo-transaccional';
 import {
@@ -21,6 +22,12 @@ export interface EnvioEnlace {
   destinatario: string;
   base: string;
   token: string;
+}
+
+export class AvisoNoEnviado extends ServiceUnavailableException {
+  constructor(readonly reintentarEnSegundos?: number) {
+    super(MENSAJE_ENVIO_NO_DISPONIBLE);
+  }
 }
 
 @Injectable()
@@ -52,8 +59,10 @@ export class EnvioEnlacesService {
     const mensaje = componerAvisoCuenta(aviso, destinatario);
     try {
       await this.correo.enviar(claveIdempotencia ? { ...mensaje, claveIdempotencia } : mensaje);
-    } catch {
-      throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
+    } catch (error) {
+      throw new AvisoNoEnviado(
+        error instanceof ErrorCorreoTransaccional ? error.reintentarEnSegundos : undefined,
+      );
     }
   }
 

@@ -1,12 +1,16 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
+import type { BloqueoAvisos } from '@almacenity/tipos';
+import { AvisoNoEnviado, EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
 import { normalizarCorreoCuenta } from '../../seguridad/enlaces/vigencias-enlaces';
 import { AvisosVinculoRepository, type AvisoTomado } from './avisos-vinculo.repository';
 import {
+  bloqueoDeAvisos,
+  claveDeEntrega,
+  esperaDeReintentoMs,
   INTERVALO_AVISOS_MS,
   leerEsperasAvisos,
-  MAXIMO_INTENTOS_AVISO,
+  maximoIntentosAviso,
   VARIABLE_ESPERAS_AVISOS,
 } from './reglas-avisos-vinculo';
 
@@ -15,7 +19,10 @@ export const VARIABLE_AVISOS_VINCULO = 'AVISOS_VINCULO';
 export const AVISOS_VINCULO_DESACTIVADOS = 'desactivados';
 export const MENSAJE_AVISOS_FALLIDOS =
   'No se pudieron procesar los avisos pendientes de vinculación.';
-export const MENSAJE_AVISOS_SIN_CONFIGURAR = `Los avisos de vinculación quedan pendientes: falta ${VARIABLE_ESPERAS_AVISOS}.`;
+export const MENSAJE_BLOQUEO_AVISOS: Record<BloqueoAvisos, string> = {
+  sin_calendario: `Los avisos de vinculación quedan pendientes: falta ${VARIABLE_ESPERAS_AVISOS}.`,
+  sin_canal: 'Los avisos de vinculación quedan pendientes: falta el canal de correo de cuentas.',
+};
 
 @Injectable()
 export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -36,8 +43,9 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
     if (this.configuracion.get<string>(VARIABLE_AVISOS_VINCULO) === AVISOS_VINCULO_DESACTIVADOS) {
       return;
     }
-    if (!this.esperasMs) {
-      this.registro.warn(MENSAJE_AVISOS_SIN_CONFIGURAR);
+    const bloqueo = bloqueoDeAvisos(this.esperasMs, this.envio.disponible());
+    if (bloqueo) {
+      this.registro.warn(MENSAJE_BLOQUEO_AVISOS[bloqueo]);
       return;
     }
     const procesar = this.procesar.bind(this);
@@ -68,7 +76,7 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
 
   private async procesarEmpresas(): Promise<void> {
     const esperasMs = this.esperasMs;
-    if (!esperasMs) {
+    if (!esperasMs || !this.envio.disponible()) {
       return;
     }
     let empresas: number[];
@@ -80,13 +88,13 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
     }
     for (const empresaId of empresas) {
       try {
-        await this.repositorio.cerrarAgotados(empresaId, MAXIMO_INTENTOS_AVISO);
+        await this.repositorio.cerrarAgotados(empresaId, maximoIntentosAviso(esperasMs));
         for (let entregados = 0; entregados < LOTE_AVISOS; entregados += 1) {
           const aviso = await this.repositorio.tomar(empresaId, esperasMs);
           if (!aviso) {
             break;
           }
-          await this.entregar(aviso);
+          await this.entregar(aviso, esperasMs);
         }
       } catch {
         this.registro.warn(MENSAJE_AVISOS_FALLIDOS);
@@ -94,22 +102,29 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
     }
   }
 
-  private async entregar(aviso: AvisoTomado): Promise<void> {
+  private async entregar(aviso: AvisoTomado, esperasMs: readonly number[]): Promise<void> {
     if (!aviso.correo) {
-      await this.repositorio.fallido(aviso, 'sin_correo_verificado', true);
+      await this.repositorio.fallido(aviso, 'sin_correo_verificado', null);
       return;
     }
     try {
       await this.envio.avisar(
         aviso.primerVinculo ? 'perfil_vinculado' : aviso.tipo,
         normalizarCorreoCuenta(aviso.correo),
-        aviso.identificador,
+        claveDeEntrega(aviso.identificador, aviso.generacion),
       );
-    } catch {
+    } catch (error) {
       await this.repositorio.fallido(
         aviso,
         'envio_fallido',
-        aviso.intentos >= MAXIMO_INTENTOS_AVISO,
+        aviso.intentos >= maximoIntentosAviso(esperasMs)
+          ? null
+          : esperaDeReintentoMs(
+              esperasMs,
+              aviso.intentos,
+              error instanceof AvisoNoEnviado ? error.reintentarEnSegundos : undefined,
+              Math.random(),
+            ),
       );
       return;
     }

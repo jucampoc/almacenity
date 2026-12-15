@@ -1,6 +1,9 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { BuzonLocalCorreo } from '../../comun/correo/buzon-local-correo';
-import { CorreoNoConfigurado } from '../../comun/correo/correo-transaccional';
+import {
+  CorreoNoConfigurado,
+  ErrorCorreoTransaccional,
+} from '../../comun/correo/correo-transaccional';
 import { EnvioEnlacesService } from './envio-enlaces.service';
 import { MENSAJE_ENVIO_NO_DISPONIBLE } from './mensajes-enlaces';
 
@@ -31,6 +34,21 @@ describe('EnvioEnlacesService', function () {
     expect(`${conClave.asunto}${conClave.texto}`).not.toContain('clave-estable');
     expect(sinClave).not.toHaveProperty('claveIdempotencia');
     expect(sinClave.texto).toBe(conClave.texto);
+  });
+
+  it.each([
+    [new ErrorCorreoTransaccional('detalle del proveedor', 90), 90],
+    [new ErrorCorreoTransaccional('detalle del proveedor'), undefined],
+    [new Error('detalle del proveedor'), undefined],
+  ])('un aviso fallido conserva solo el Retry-After', async function (causa, segundos) {
+    const buzon = new BuzonLocalCorreo('test');
+    jest.spyOn(buzon, 'enviar').mockRejectedValue(causa);
+    await expect(
+      new EnvioEnlacesService(buzon).avisar('perfil_separado', 'ana@bodega.co', 'clave'),
+    ).rejects.toMatchObject({
+      message: MENSAJE_ENVIO_NO_DISPONIBLE,
+      reintentarEnSegundos: segundos,
+    });
   });
 
   it('si el envío falla responde 503 genérico sin el token, el enlace ni el destinatario', async function () {

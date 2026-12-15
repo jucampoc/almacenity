@@ -7,6 +7,7 @@ import {
 import { CODIGO_REAUTENTICACION_PENDIENTE } from '@almacenity/tipos';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
+import type { AvisosPlataformaService } from '../avisos-vinculo/avisos-plataforma.service';
 import type { CorreccionesVinculoRepository } from './correcciones-vinculo.repository';
 import { CorreccionesVinculoService } from './correcciones-vinculo.service';
 
@@ -30,6 +31,7 @@ describe('CorreccionesVinculoService', function () {
   };
   const servicio = new CorreccionesVinculoService(
     repositorio as unknown as CorreccionesVinculoRepository,
+    {} as AvisosPlataformaService,
   );
 
   beforeEach(function () {

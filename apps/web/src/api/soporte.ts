@@ -14,8 +14,10 @@ import type {
   RegistroTotpCuenta,
   ResultadoCasoReclamo,
   ResultadoCorreccionVinculo,
+  ResultadoReenvioAviso,
   SolicitudAprobacionCorreccion,
   SolicitudAprobacionReclamo,
+  SolicitudReenvioAviso,
   SolicitudRevincularPerfil,
   SolicitudRevisionReclamo,
   SolicitudSeparacionSoporte,
@@ -211,6 +213,13 @@ export function aprobarCorreccion(
   solicitud: SolicitudAprobacionCorreccion,
 ): Promise<ResultadoCorreccionVinculo> {
   return enviar(`correcciones-vinculo/${id}/aprobacion`, solicitud);
+}
+
+export function reenviarAviso(
+  id: number,
+  solicitud: SolicitudReenvioAviso,
+): Promise<ResultadoReenvioAviso> {
+  return enviar(`avisos-vinculo/${id}/reenvio`, solicitud);
 }
 
 export function listarRechazos(empresaId: number, pagina: number): Promise<PaginaRechazosTelefono> {

@@ -402,6 +402,52 @@ const CASOS_LLAVE: CasoLlave[] = [
     },
   },
   {
+    llave: 'reenvios_aviso_vinculo_aviso_id_fkey',
+    tabla: 'reenvios_aviso_vinculo',
+    fila: async function (cliente, destino, propia) {
+      const reclamoId = await reclamoEn(cliente, destino);
+      const evidencia = await insertar(cliente, 'evidencias_reclamo_perfil', {
+        empresa_id: destino.empresaId,
+        reclamo_id: reclamoId,
+        cliente_id: destino.cliente.id,
+        tipo: 'codigo_correo_contacto',
+      });
+      const correccion = await insertar(cliente, 'correcciones_vinculo_operador', {
+        empresa_id: destino.empresaId,
+        operacion: 'revinculacion',
+        reclamo_id: reclamoId,
+        evidencia_id: evidencia.id,
+        cliente_id: destino.cliente.id,
+        cuenta_destino_id: 2,
+        motivo: 'Motivo de prueba',
+        requiere_segunda_aprobacion: true,
+        propuesta_por: await operadorEn(cliente),
+      });
+      await insertar(cliente, 'aprobaciones_correccion_operador', {
+        correccion_id: correccion.id,
+        decision: 'aprobada',
+        motivo: 'Motivo de prueba',
+        resuelta_por: await operadorEn(cliente),
+      });
+      const aviso = await insertar(cliente, 'avisos_correccion_vinculo', {
+        empresa_id: destino.empresaId,
+        correccion_id: correccion.id,
+        usuario_id: 2,
+        tipo: 'perfil_recibido',
+      });
+      return {
+        empresa_id: propia.empresaId,
+        aviso_id: aviso.id,
+        generacion: 2,
+        motivo: 'Motivo de prueba',
+        solicitado_por: await operadorEn(cliente),
+        intentos_anteriores: 6,
+        fallo_anterior: 'envio_fallido',
+        resuelto_anterior_en: new Date(),
+      };
+    },
+  },
+  {
     llave: 'avisos_correccion_vinculo_reclamo_id_fkey',
     tabla: 'avisos_correccion_vinculo',
     fila: async function (cliente, destino, propia) {
@@ -921,7 +967,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
   });
 
   describe('llaves foráneas hacia registros padre de la misma empresa', function () {
-    it('cubre las 40 llaves entre tablas de negocio', async function () {
+    it('cubre las 41 llaves entre tablas de negocio', async function () {
       const llaves = await prisma.$queryRawUnsafe<{ nombre: string }[]>(
         `SELECT c."conname" AS "nombre" FROM pg_constraint c
          WHERE c."contype" = 'f' AND c."connamespace" = 'public'::regnamespace

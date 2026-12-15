@@ -8,6 +8,7 @@ import { CODIGO_REAUTENTICACION_PENDIENTE } from '@almacenity/tipos';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
 import { mezclaSoporteYEmpresas } from '../permisos/catalogo-permisos-plataforma';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
+import type { AvisosPlataformaService } from '../avisos-vinculo/avisos-plataforma.service';
 import type { ReclamosPlataformaRepository } from './reclamos-plataforma.repository';
 import { ReclamosPlataformaService } from './reclamos-plataforma.service';
 
@@ -33,6 +34,7 @@ describe('ReclamosPlataformaService', function () {
   };
   const servicio = new ReclamosPlataformaService(
     repositorio as unknown as ReclamosPlataformaRepository,
+    {} as AvisosPlataformaService,
   );
 
   beforeEach(function () {

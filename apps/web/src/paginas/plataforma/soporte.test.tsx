@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type {
+  AvisoVinculo,
   CorreccionVinculo,
   DetalleCasoReclamo,
   DetalleCorreccionVinculo,
@@ -19,6 +20,18 @@ vi.mock('../../api/soporte', { spy: true });
 vi.mock('../../componentes/mfa/webauthn', { spy: true });
 
 const MOTIVO = 'Prueba de control revisada';
+
+const AVISO: AvisoVinculo = {
+  id: 21,
+  tipo: 'perfil_recibido',
+  generacion: 1,
+  estado: 'no_entregado',
+  intentos: 6,
+  fallo: 'envio_fallido',
+  proximoIntentoEn: null,
+  resueltoEn: '2026-12-11T23:00:00.000Z',
+  reenvios: [],
+};
 
 const CASO: DetalleCasoReclamo = {
   id: 7,
@@ -38,6 +51,7 @@ const CASO: DetalleCasoReclamo = {
   revisiones: [],
   cambiosContacto: [],
   avisos: [],
+  bloqueoAvisos: null,
 };
 
 const CASO_AJENO: DetalleCasoReclamo = {
@@ -63,6 +77,7 @@ const CORRECCION: DetalleCorreccionVinculo = {
   impedimento: null,
   aprobacion: null,
   avisos: [],
+  bloqueoAvisos: null,
 };
 
 const SOLICITUD: SolicitudSeparacionSoporte = {
@@ -468,6 +483,7 @@ describe('Soporte central', function () {
       estado: 'revinculado',
       avisos: [
         {
+          ...AVISO,
           tipo: 'perfil_separado',
           estado: 'no_entregado',
           intentos: 1,
@@ -475,6 +491,8 @@ describe('Soporte central', function () {
           resueltoEn: '2026-12-11T15:05:00.000Z',
         },
         {
+          ...AVISO,
+          id: 22,
           tipo: 'perfil_recibido',
           estado: 'enviado',
           intentos: 1,
@@ -496,6 +514,7 @@ describe('Soporte central', function () {
       estado: 'vinculado',
       avisos: [
         {
+          ...AVISO,
           tipo: 'perfil_recibido',
           estado: 'pendiente',
           intentos: 1,
@@ -509,6 +528,100 @@ describe('Soporte central', function () {
     expect(await screen.findByText('A la cuenta que recibió el perfil')).toBeInTheDocument();
     expect(screen.getByText(/no cambia el vínculo/)).toBeInTheDocument();
     expect(screen.getByText(/El envío falló/)).toBeInTheDocument();
+  });
+
+  it('reenvía un aviso sin entregar con motivo y segundo factor, sin registrar otra decisión', async function () {
+    vi.mocked(soporte.obtenerCaso).mockResolvedValue({
+      ...CASO,
+      estado: 'vinculado',
+      avisos: [AVISO],
+    });
+    vi.mocked(soporte.reenviarAviso).mockResolvedValue({ id: 21, generacion: 2 });
+    renderizar('/plataforma/reclamos/7');
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole('button', { name: 'Reenviar aviso' }));
+    await usuario.click(await screen.findByRole('radio', { name: /Reenviar solo el correo/ }));
+    await usuario.type(screen.getByLabelText('Motivo'), MOTIVO);
+    await usuario.type(await screen.findByLabelText(/Código de tu app/), '123456');
+    vi.mocked(soporte.obtenerCaso).mockResolvedValue({
+      ...CASO,
+      estado: 'vinculado',
+      avisos: [{ ...AVISO, generacion: 2, estado: 'pendiente', intentos: 0, fallo: null }],
+    });
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar con el código' }));
+
+    await waitFor(function () {
+      expect(soporte.reenviarAviso).toHaveBeenCalledWith(21, { generacion: 1, motivo: MOTIVO });
+    });
+    expect(soporte.reautenticarTotpOperador).toHaveBeenCalledWith('123456');
+    expect(soporte.revisarCaso).not.toHaveBeenCalled();
+    expect(soporte.aprobarCaso).not.toHaveBeenCalled();
+    await waitFor(function () {
+      expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument();
+    });
+  });
+
+  it('sin permiso de revisar no ofrece reenviar', async function () {
+    vi.mocked(soporte.obtenerSesionOperador).mockResolvedValue(
+      sesionCon([PERMISO_VER, PERMISO_APROBAR]),
+    );
+    vi.mocked(soporte.obtenerCorreccion).mockResolvedValue({
+      ...CORRECCION,
+      estado: 'revinculado',
+      avisos: [AVISO],
+    });
+    renderizar('/plataforma/correcciones-vinculo/4');
+    expect(await screen.findByText('No se pudo entregar')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reenviar aviso' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['sin_calendario', /falta configurar las esperas/],
+    ['sin_canal', /falta configurar el canal de correo/],
+  ] as const)('muestra el bloqueo operativo %s', async function (bloqueoAvisos, texto) {
+    vi.mocked(soporte.obtenerCaso).mockResolvedValue({
+      ...CASO,
+      estado: 'vinculado',
+      avisos: [{ ...AVISO, estado: 'pendiente', intentos: 0, fallo: null, resueltoEn: null }],
+      bloqueoAvisos,
+    });
+    renderizar('/plataforma/reclamos/7');
+    expect(await screen.findByText(texto)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reenviar aviso' })).not.toBeInTheDocument();
+  });
+
+  it('muestra quién pidió cada reenvío, el motivo y el resultado anterior', async function () {
+    vi.mocked(soporte.obtenerCaso).mockResolvedValue({
+      ...CASO,
+      estado: 'vinculado',
+      avisos: [
+        {
+          ...AVISO,
+          generacion: 2,
+          estado: 'enviado',
+          intentos: 1,
+          fallo: null,
+          reenvios: [
+            {
+              generacion: 2,
+              motivo: 'El canal volvió a funcionar',
+              solicitadoPor: 'Operadora de turno',
+              solicitadoEn: '2026-12-12T15:00:00.000Z',
+              anterior: {
+                intentos: 6,
+                fallo: 'envio_fallido',
+                resueltoEn: '2026-12-11T23:00:00.000Z',
+              },
+            },
+          ],
+        },
+      ],
+    });
+    renderizar('/plataforma/reclamos/7');
+    expect(await screen.findByText(/pedido por Operadora de turno/)).toBeInTheDocument();
+    expect(screen.getByText('El canal volvió a funcionar')).toBeInTheDocument();
+    expect(screen.getByText(/El envío 1 no se entregó. Intentos: 6/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reenviar aviso' })).not.toBeInTheDocument();
   });
 
   it('una solicitud sin confirmar no se puede ejecutar', async function () {

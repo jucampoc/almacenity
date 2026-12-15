@@ -8,7 +8,7 @@ import type {
   OperacionCorreccionVinculo,
 } from '@almacenity/tipos';
 import { ConexionPlataformaService } from '../conexion/conexion-plataforma.service';
-import type { FilaAviso, ResultadoDecision } from '../reclamos/reclamos-plataforma.repository';
+import type { ResultadoDecision } from '../reclamos/reclamos-plataforma.repository';
 
 export interface FiltroCorrecciones {
   id?: number;
@@ -92,14 +92,6 @@ export class CorreccionesVinculoRepository {
           ${filtro.id ?? null}::integer, ${filtro.reclamoId ?? null}::integer,
           ${filtro.solicitudId ?? null}::integer, ${filtro.operacion ?? null}::text,
           ${filtro.estado ?? null}::text, ${filtro.limite}::integer, ${filtro.salto}::integer)`;
-    });
-  }
-
-  avisos(hashSesion: string, id: number): Promise<FilaAviso[]> {
-    return this.conexion.ejecutar(function (cliente) {
-      return cliente.$queryRaw<FilaAviso[]>`
-        SELECT "tipo", "estado", "intentos", "fallo", "resuelto_en" AS "resueltoEn"
-        FROM public.avisos_correccion_operador(${hashSesion}, ${id}::integer)`;
     });
   }
 

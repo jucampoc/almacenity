@@ -5,6 +5,7 @@ import {
   MENSAJE_BUZON_SOLO_LOCAL,
   MENSAJE_CANAL_DESCONOCIDO,
   MENSAJE_CORREO_NO_CONFIGURADO,
+  segundosDeRetryAfter,
 } from './correo-transaccional';
 import { crearCorreoTransaccional } from './proveedor-correo-transaccional';
 
@@ -65,6 +66,20 @@ describe('Correo transaccional', function () {
     });
     expect(error).toBeInstanceOf(ErrorCorreoTransaccional);
     expect((error as Error).message).toBe(MENSAJE_CORREO_NO_CONFIGURADO);
+  });
+
+  it.each([
+    ['120', 120],
+    [' 0 ', 0],
+    ['Tue, 15 Dec 2026 12:02:00 GMT', 120],
+    ['Tue, 15 Dec 2026 11:00:00 GMT', 0],
+    ['-5', undefined],
+    ['1.5', undefined],
+    ['pronto', undefined],
+    ['', undefined],
+    [null, undefined],
+  ])('lee Retry-After %j como %s segundos', function (valor, segundos) {
+    expect(segundosDeRetryAfter(valor, Date.UTC(2026, 11, 15, 12))).toBe(segundos);
   });
 
   it('el proveedor queda sin configurar si no se elige canal', function () {

@@ -21,16 +21,15 @@ import {
 } from '@almacenity/tipos';
 import { MENSAJE_PERMISO_PLATAFORMA } from '../autenticacion/mensajes-plataforma';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
+import { AvisosPlataformaService } from '../avisos-vinculo/avisos-plataforma.service';
 import { disponible } from '../disponibilidad';
 import {
-  aAviso,
-  conflicto,
   MENSAJE_CASO_CAMBIADO,
   MENSAJE_CASO_INEXISTENTE,
   MENSAJE_DECISION_INVALIDA,
   MENSAJE_MISMA_PERSONA,
-  reautenticacionPendiente,
 } from '../reclamos/reclamos-plataforma.service';
+import { conflicto, reautenticacionPendiente } from '../reclamos/respuestas-soporte';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
 import {
   CorreccionesVinculoRepository,
@@ -111,7 +110,10 @@ function aCorreccion(fila: FilaCorreccion): CorreccionVinculo {
 
 @Injectable()
 export class CorreccionesVinculoService {
-  constructor(private readonly repositorio: CorreccionesVinculoRepository) {}
+  constructor(
+    private readonly repositorio: CorreccionesVinculoRepository,
+    private readonly avisos: AvisosPlataformaService,
+  ) {}
 
   async listar(
     sesion: SesionPlataformaActual,
@@ -151,12 +153,10 @@ export class CorreccionesVinculoService {
     if (filas.length === 0) {
       throw new NotFoundException(MENSAJE_CORRECCION_INEXISTENTE);
     }
-    const avisos = await disponible(function () {
-      return repositorio.avisos(hash, id);
-    });
+    const avisos = await this.avisos.listar(hash, { correccionId: id });
     return {
       ...aCorreccion(filas[0]),
-      avisos: avisos.map(aAviso),
+      ...avisos,
     };
   }
 

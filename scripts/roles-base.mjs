@@ -18,6 +18,7 @@ export const TABLAS_SIN_ACCESO_APP = [
   'aprobaciones_reclamo_operador',
   'correcciones_vinculo_operador',
   'aprobaciones_correccion_operador',
+  'reenvios_aviso_vinculo',
 ];
 export const FUNCIONES_APP = [
   'contar_desarrolladores_activos()',
@@ -68,6 +69,8 @@ export const FUNCIONES_PLATAFORMA = [
   'aprobar_correccion_vinculo_operador(text, integer, text, text)',
   'avisos_correccion_operador(text, integer)',
   'avisos_reclamo_operador(text, integer)',
+  'avisos_vinculo_operador(text, integer, integer)',
+  'reenviar_aviso_operador(text, integer, integer, text)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

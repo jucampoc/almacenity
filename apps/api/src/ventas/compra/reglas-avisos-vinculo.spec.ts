@@ -1,21 +1,37 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { FALLOS_POR_CUENTA } from '../../seguridad/limites-cuentas/reglas-limites-cuentas';
 import {
+  bloqueoDeAvisos,
+  claveDeEntrega,
+  esperaDeReintentoMs,
+  ESPERAS_INICIALES_AVISOS,
   leerEsperasAvisos,
-  MAXIMO_INTENTOS_AVISO,
+  maximoIntentosAviso,
   MENSAJE_ESPERAS_AVISOS_NO_VALIDAS,
+  RETRY_AFTER_MAXIMO_S,
 } from './reglas-avisos-vinculo';
 
-describe('esperas de los avisos de vinculación (D80, D142, D185)', function () {
+const ESPERAS = [60_000, 300_000, 900_000, 3_600_000, 21_600_000];
+
+describe('esperas de los avisos de vinculación (D186, D187)', function () {
   it('sin configurar no inventa valores', function () {
     expect(leerEsperasAvisos(undefined)).toBeNull();
     expect(leerEsperasAvisos('  ')).toBeNull();
   });
 
-  it('acepta una progresión dentro de los límites', function () {
-    expect(leerEsperasAvisos('60, 120,300,900')).toEqual([60_000, 120_000, 300_000, 900_000]);
-    expect(leerEsperasAvisos('60')).toEqual([60_000]);
+  it('el calendario aprobado es válido y es el de .env.example', function () {
+    expect(leerEsperasAvisos(ESPERAS_INICIALES_AVISOS)).toEqual(ESPERAS);
+    expect(readFileSync(join(__dirname, '../../../.env.example'), 'utf8')).toContain(
+      `AVISOS_VINCULO_ESPERAS_SEGUNDOS="${ESPERAS_INICIALES_AVISOS}"`,
+    );
   });
 
-  it.each(['59', '901', '43200', '120,60', '60,', 'abc', '60.5', '-60', '60,60,60,60,60'])(
+  it('admite otro calendario sin cambiar el código', function () {
+    expect(leerEsperasAvisos('60, 120,86400')).toEqual([60_000, 120_000, 86_400_000]);
+  });
+
+  it.each(['59', '86401', '120,60', '60,', 'abc', '60.5', '-60', Array(11).fill('60').join(',')])(
     'rechaza "%s"',
     function (valor) {
       expect(function () {
@@ -24,7 +40,50 @@ describe('esperas de los avisos de vinculación (D80, D142, D185)', function () 
     },
   );
 
-  it('admite los mismos cinco intentos de D80', function () {
-    expect(MAXIMO_INTENTOS_AVISO).toBe(5);
+  it('los intentos salen del calendario y no de los fallos de verificación de D80', function () {
+    expect(maximoIntentosAviso(ESPERAS)).toBe(6);
+    expect(maximoIntentosAviso([60_000])).toBe(2);
+    expect(FALLOS_POR_CUENTA).toBe(5);
+    expect(readFileSync(join(__dirname, 'reglas-avisos-vinculo.ts'), 'utf8')).not.toContain(
+      'limites-cuentas',
+    );
+  });
+
+  it('cada espera sigue la secuencia, con una variación que solo la alarga hasta un 20 %', function () {
+    for (const [indice, espera] of ESPERAS.entries()) {
+      expect(esperaDeReintentoMs(ESPERAS, indice + 1, undefined, 0)).toBe(espera);
+      expect(esperaDeReintentoMs(ESPERAS, indice + 1, undefined, 0.5)).toBeCloseTo(
+        espera * 1.1,
+        -1,
+      );
+      const maxima = esperaDeReintentoMs(ESPERAS, indice + 1, undefined, 0.999);
+      expect(maxima).toBeGreaterThan(espera);
+      expect(maxima).toBeLessThanOrEqual(espera * 1.2);
+    }
+  });
+
+  it('respeta Retry-After si es mayor, también con la variación, y lo ignora si es menor', function () {
+    expect(esperaDeReintentoMs(ESPERAS, 1, 600, 0)).toBe(600_000);
+    expect(esperaDeReintentoMs(ESPERAS, 1, 600, 0.5)).toBe(660_000);
+    expect(esperaDeReintentoMs(ESPERAS, 2, 10, 0)).toBe(300_000);
+    expect(esperaDeReintentoMs(ESPERAS, 5, 86_400, 0)).toBe(86_400_000);
+  });
+
+  it.each([NaN, Infinity, -5, RETRY_AFTER_MAXIMO_S + 1])(
+    'un Retry-After de %s no altera la espera',
+    function (segundos) {
+      expect(esperaDeReintentoMs(ESPERAS, 1, segundos, 0)).toBe(60_000);
+    },
+  );
+
+  it('la clave de entrega es estable dentro de la generación y cambia en la siguiente', function () {
+    expect(claveDeEntrega('aviso', 1)).toBe(claveDeEntrega('aviso', 1));
+    expect(claveDeEntrega('aviso', 2)).not.toBe(claveDeEntrega('aviso', 1));
+  });
+
+  it('el bloqueo distingue el calendario del canal', function () {
+    expect(bloqueoDeAvisos(null, true)).toBe('sin_calendario');
+    expect(bloqueoDeAvisos(ESPERAS, false)).toBe('sin_canal');
+    expect(bloqueoDeAvisos(ESPERAS, true)).toBeNull();
   });
 });

@@ -170,6 +170,7 @@ export function PaginaReclamo() {
             <AccionCaso caso={caso} />
             <AvisosVinculo
               avisos={caso.avisos}
+              bloqueo={caso.bloqueoAvisos}
               nota="Un aviso sin entregar no cambia el vínculo, que ya está completo."
             />
           </div>

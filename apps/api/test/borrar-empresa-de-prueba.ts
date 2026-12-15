@@ -51,6 +51,12 @@ export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> 
     );
     await borrarConTriggerApagado(
       cliente,
+      'reenvios_aviso_vinculo',
+      'reenvios_aviso_vinculo_inmutables',
+      ids,
+    );
+    await borrarConTriggerApagado(
+      cliente,
       'avisos_correccion_vinculo',
       'avisos_correccion_vinculo_reglas',
       ids,

@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { Logger } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import pg from 'pg';
@@ -22,18 +23,21 @@ import { hashearContrasena } from './../prisma/aprovisionamiento-operadores';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
-import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
+import {
+  CORREO_TRANSACCIONAL,
+  ErrorCorreoTransaccional,
+} from './../src/comun/correo/correo-transaccional';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { NOMBRE_COOKIE_SEGURA } from './../src/plataforma/autenticacion/cookie-sesion';
 import { codigoTotp, generarSecretoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { hashDeIdentificadorSesion } from './../src/plataforma/sesiones/sesiones-plataforma.service';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
 import { cifrarConContexto, leerClaveMfa } from './../src/plataforma/mfa/cifrado-secretos';
+import { EnvioEnlacesService } from './../src/seguridad/enlaces/envio-enlaces.service';
 import { LimitesCuentasService } from './../src/seguridad/limites-cuentas/limites-cuentas.service';
 import { contextoCifradoTotp, intentoMfa } from './../src/seguridad/mfa/reglas-mfa';
 import { AvisosVinculoRepository } from './../src/ventas/compra/avisos-vinculo.repository';
 import { AvisosVinculoService } from './../src/ventas/compra/avisos-vinculo.service';
-import { MAXIMO_INTENTOS_AVISO } from './../src/ventas/compra/reglas-avisos-vinculo';
 import {
   limpiarEmpresaB,
   sembrarEmpresaB,
@@ -64,7 +68,9 @@ const TABLAS_AUDITORIA = [
   'aprobaciones_reclamo_operador',
   'revisiones_reclamo_operador',
 ];
+const MAXIMO_INTENTOS_AVISO = 6;
 const TABLAS_INMUTABLES = [
+  'reenvios_aviso_vinculo',
   'avisos_correccion_vinculo',
   ...TABLAS_AUDITORIA,
   'solicitudes_separacion_perfil',
@@ -80,6 +86,10 @@ const APROBAR = 'plataforma.reclamos.aprobar';
 const RECHAZOS = 'plataforma.rechazos_telefono.ver';
 const PATRON_CODIGO = /\b([0-9]{6})\b/;
 const AVISO_PENDIENTE = {
+  id: expect.any(Number) as number,
+  generacion: 1,
+  proximoIntentoEn: expect.any(String) as string,
+  reenvios: [],
   tipo: 'perfil_separado',
   estado: 'pendiente',
   intentos: 0,
@@ -457,6 +467,8 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       for (const tabla of TABLAS_INMUTABLES) {
         await cliente.query(`ALTER TABLE ${tabla} DISABLE TRIGGER USER`);
       }
+      await cliente.query(`DELETE FROM reenvios_aviso_vinculo WHERE aviso_id IN
+        (SELECT id FROM avisos_correccion_vinculo WHERE usuario_id IN (${cuentas}))`);
       await cliente.query(`DELETE FROM avisos_correccion_vinculo WHERE correccion_id IN
         (SELECT id FROM correcciones_vinculo_operador WHERE cliente_id IN (${perfiles}))
         OR reclamo_id IN (${reclamos})`);
@@ -1154,6 +1166,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       expect((visibles.body as PaginaMisPedidos).pedidos).toHaveLength(1);
       expect(await correccion(id)).toEqual({
         id,
+        bloqueoAvisos: null,
         operacion: 'revinculacion',
         reclamoId: caso.id,
         solicitudId: null,
@@ -1549,6 +1562,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       expect((await separar(id)).status).toBe(409);
       expect(await correccion(correccionId)).toEqual({
         id: correccionId,
+        bloqueoAvisos: null,
         operacion: 'separacion_solicitada',
         reclamoId: null,
         solicitudId: id,
@@ -1983,7 +1997,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       origen: 'correccion_id' | 'reclamo_id' = 'correccion_id',
     ): Promise<void> {
       await poolPropietario().query(
-        `UPDATE avisos_correccion_vinculo SET proximo_intento_en = now() WHERE ${origen} = $1`,
+        `UPDATE avisos_correccion_vinculo SET proximo_intento_en = now() - interval '1 second' WHERE ${origen} = $1`,
         [id],
       );
     }
@@ -2037,7 +2051,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         where: { reclamoId: caso },
       });
       expect(aviso.usuarioId).toBe(cuenta.id);
-      expect(enviado.claveIdempotencia).toBe(aviso.identificador);
+      expect(enviado.claveIdempotencia).toBe(`${aviso.identificador}:1`);
       expect(
         mensajesPara(buzon, correo).filter(function (mensaje) {
           return mensaje.asunto.startsWith('Un perfil de cliente');
@@ -2048,6 +2062,8 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       }
       expect((await detalle(caso)).avisos).toEqual([
         {
+          ...AVISO_PENDIENTE,
+          proximoIntentoEn: null,
           tipo: 'perfil_recibido',
           estado: 'enviado',
           intentos: 1,
@@ -2159,7 +2175,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       });
     });
 
-    it('la siguiente espera sale de la configuración y no supera la ventana de D80', async function () {
+    it('cada espera sigue el calendario aprobado, con una variación que solo la alarga (D187)', async function () {
       const { id } = await separacionCompleta();
       const envio = jest.spyOn(buzon, 'enviar').mockRejectedValue(new Error('sin canal'));
       const esperas: number[] = [];
@@ -2177,8 +2193,10 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       } finally {
         envio.mockRestore();
       }
-      for (const [indice, esperada] of [60, 120, 300, 900].entries()) {
-        expect(Math.abs(esperas[indice] - esperada)).toBeLessThanOrEqual(5);
+      expect(esperas).toHaveLength(5);
+      for (const [indice, esperada] of [60, 300, 900, 3600, 21600].entries()) {
+        expect(esperas[indice]).toBeGreaterThanOrEqual(esperada - 5);
+        expect(esperas[indice]).toBeLessThanOrEqual(esperada * 1.2 + 1);
       }
     });
 
@@ -2238,14 +2256,16 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         expect(texto).not.toContain(reservado);
       }
       const enviado = {
+        ...AVISO_PENDIENTE,
+        proximoIntentoEn: null,
         estado: 'enviado',
         intentos: 1,
         fallo: null,
         resueltoEn: expect.any(String) as string,
       };
       expect((await correccion(id)).avisos).toEqual([
-        { tipo: 'perfil_separado', ...enviado },
-        { tipo: 'perfil_recibido', ...enviado },
+        { ...enviado, tipo: 'perfil_separado' },
+        { ...enviado, tipo: 'perfil_recibido' },
       ]);
       const { rows } = await poolPropietario().query<{ fila: string }>(
         'SELECT a::text AS fila FROM avisos_correccion_vinculo a WHERE correccion_id = $1',
@@ -2346,6 +2366,340 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         await expect(poolPropietario().query(sentencia, [...valores])).rejects.toMatchObject({
           code: CHECK_INCUMPLIDO,
         });
+      }
+    });
+  });
+
+  describe('reenvío manual y reintentos de avisos (D186 a D188)', function () {
+    const MOTIVO_REENVIO = 'El canal de correo volvió a funcionar';
+
+    async function filaAviso(caso: number) {
+      return prisma.avisoCorreccionVinculo.findUniqueOrThrow({ where: { reclamoId: caso } });
+    }
+
+    async function vinculoAvisado() {
+      const correo = `contacto.${randomBytes(5).toString('hex')}@${DOMINIO_CORREO}`;
+      const perfilId = await perfilNuevo(correo);
+      await pedidoDe(perfilId);
+      const cuenta = await cuentaNueva();
+      expect(await demostrarContacto(cuenta, correo)).toBe(false);
+      const caso = await casoDe(cuenta);
+      await revisar(caso);
+      expect((await aprobar(caso)).body).toEqual({ id: caso, estado: 'vinculado' });
+      return { caso, cuenta, perfilId, avisoId: (await filaAviso(caso)).id };
+    }
+
+    async function vencer(avisoId: number): Promise<void> {
+      await poolPropietario().query(
+        `UPDATE avisos_correccion_vinculo SET proximo_intento_en = now() - interval '1 second'
+         WHERE id = $1 AND estado = 'pendiente'`,
+        [avisoId],
+      );
+    }
+
+    async function agotar(avisoId: number): Promise<(string | undefined)[]> {
+      const envio = jest.spyOn(buzon, 'enviar').mockRejectedValue(new Error('sin canal'));
+      try {
+        for (let intento = 0; intento < MAXIMO_INTENTOS_AVISO; intento += 1) {
+          await vencer(avisoId);
+          await avisos.procesar();
+        }
+        return envio.mock.calls.map(function ([mensaje]) {
+          return mensaje.claveIdempotencia;
+        });
+      } finally {
+        envio.mockRestore();
+      }
+    }
+
+    function pedirReenvio(avisoId: number, generacion: number, persona = revisora) {
+      return enviar(`/api/plataforma/avisos-vinculo/${avisoId}/reenvio`, persona.sesion, {
+        generacion,
+        motivo: MOTIVO_REENVIO,
+      });
+    }
+
+    async function reenviar(avisoId: number, generacion: number, persona = revisora) {
+      await reautenticar(persona);
+      return pedirReenvio(avisoId, generacion, persona);
+    }
+
+    async function fotoDelNegocio(caso: number, perfilId: number, cuentaId: number) {
+      const { rows } = await poolPropietario().query(
+        `SELECT (SELECT to_jsonb(c) FROM clientes c WHERE id = $2) AS perfil,
+           (SELECT to_jsonb(u) FROM usuarios u WHERE id = $3) AS cuenta,
+           (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM pedidos p WHERE cliente_id = $2) AS pedidos,
+           (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM revisiones_reclamo_operador r
+            WHERE reclamo_id = $1) AS revisiones,
+           (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.id) FROM aprobaciones_reclamo_operador a
+            JOIN revisiones_reclamo_operador r ON r.id = a.revision_id
+            WHERE r.reclamo_id = $1) AS aprobaciones,
+           (SELECT count(*) FROM correcciones_vinculo_operador WHERE cliente_id = $2) AS correcciones`,
+        [caso, perfilId, cuentaId],
+      );
+      return rows[0] as Record<string, unknown>;
+    }
+
+    beforeEach(async function () {
+      await poolPropietario().query(
+        `UPDATE avisos_correccion_vinculo SET proximo_intento_en = now() + interval '1 day'
+         WHERE estado = 'pendiente'`,
+      );
+    });
+
+    it('agotar los reintentos conserva el aviso y el reenvío abre otra generación, auditada y sin repetir el vínculo', async function () {
+      const { caso, cuenta, perfilId, avisoId } = await vinculoAvisado();
+      const antes = await fotoDelNegocio(caso, perfilId, cuenta.id);
+      const { identificador } = await filaAviso(caso);
+      expect(await agotar(avisoId)).toEqual(
+        Array(MAXIMO_INTENTOS_AVISO).fill(`${identificador}:1`),
+      );
+      const agotado = (await detalle(caso)).avisos[0];
+      expect(agotado).toMatchObject({
+        id: avisoId,
+        generacion: 1,
+        estado: 'no_entregado',
+        intentos: MAXIMO_INTENTOS_AVISO,
+        fallo: 'envio_fallido',
+        proximoIntentoEn: null,
+        reenvios: [],
+      });
+
+      const respuesta = await reenviar(avisoId, 1);
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toEqual({ id: avisoId, generacion: 2 });
+      const reenvio = {
+        generacion: 2,
+        motivo: MOTIVO_REENVIO,
+        solicitadoPor: 'Operador de soporte',
+        solicitadoEn: expect.any(String) as string,
+        anterior: {
+          intentos: MAXIMO_INTENTOS_AVISO,
+          fallo: 'envio_fallido',
+          resueltoEn: agotado.resueltoEn,
+        },
+      };
+      expect((await detalle(caso)).avisos).toEqual([
+        {
+          ...AVISO_PENDIENTE,
+          id: avisoId,
+          tipo: 'perfil_recibido',
+          generacion: 2,
+          reenvios: [reenvio],
+        },
+      ]);
+      const { solicitadoPorId } = await prisma.reenvioAvisoVinculo.findFirstOrThrow({
+        where: { avisoId },
+      });
+      expect(solicitadoPorId).toBe(revisora.id);
+
+      const marcar = jest
+        .spyOn(app.get(AvisosVinculoRepository), 'enviado')
+        .mockRejectedValueOnce(new Error('corte'));
+      try {
+        await avisos.procesar();
+        await vencer(avisoId);
+        await avisos.procesar();
+      } finally {
+        marcar.mockRestore();
+      }
+      const recibidos = mensajesPara(buzon, cuenta.correo).filter(function (mensaje) {
+        return mensaje.asunto.startsWith('Un perfil de cliente');
+      });
+      expect(recibidos).toHaveLength(2);
+      expect(recibidos[0]).toEqual(recibidos[1]);
+      expect(recibidos[0].claveIdempotencia).toBe(`${identificador}:2`);
+      for (const reservado of [cuenta.correo, NOMBRE_PERFIL, MOTIVO_REENVIO, 'pedido', 'http']) {
+        expect(recibidos[0].texto).not.toContain(reservado);
+      }
+      expect((await detalle(caso)).avisos[0]).toMatchObject({
+        generacion: 2,
+        estado: 'enviado',
+        intentos: 2,
+        reenvios: [reenvio],
+      });
+      expect((await filaAviso(caso)).identificador).toBe(identificador);
+      expect(await fotoDelNegocio(caso, perfilId, cuenta.id)).toEqual(antes);
+      expect((await reenviar(avisoId, 2)).status).toBe(409);
+    });
+
+    it('un reenvío agotado se puede volver a pedir y conserva el resultado de cada generación', async function () {
+      const { caso, avisoId } = await vinculoAvisado();
+      const { identificador } = await filaAviso(caso);
+      await agotar(avisoId);
+      await reenviar(avisoId, 1);
+      expect(new Set(await agotar(avisoId))).toEqual(new Set([`${identificador}:2`]));
+      expect((await reenviar(avisoId, 2)).body).toEqual({ id: avisoId, generacion: 3 });
+      const [aviso] = (await detalle(caso)).avisos;
+      expect(
+        aviso.reenvios.map(function (reenvio) {
+          return [reenvio.generacion, reenvio.anterior.intentos, reenvio.anterior.fallo];
+        }),
+      ).toEqual([
+        [2, MAXIMO_INTENTOS_AVISO, 'envio_fallido'],
+        [3, MAXIMO_INTENTOS_AVISO, 'envio_fallido'],
+      ]);
+    });
+
+    it('reenviar exige permiso, reautenticación, motivo y la generación vigente', async function () {
+      const { caso, avisoId } = await vinculoAvisado();
+      expect((await reenviar(avisoId, 1)).status).toBe(409);
+      await agotar(avisoId);
+      expect((await reenviar(avisoId, 1, aprobadora)).status).toBe(403);
+      await poolPropietario().query(
+        'UPDATE sesiones_operador SET reautenticada_en = NULL WHERE operador_id = $1',
+        [revisora.id],
+      );
+      const sinFactor = await pedirReenvio(avisoId, 1);
+      expect(sinFactor.status).toBe(403);
+      expect(sinFactor.body).toMatchObject({ codigo: CODIGO_REAUTENTICACION_PENDIENTE });
+      expect((await reenviar(avisoId, 2)).status).toBe(409);
+      expect((await reenviar(2_000_000_000, 1)).status).toBe(404);
+      for (const cuerpo of [
+        { generacion: 1, motivo: 'corto' },
+        { generacion: 0, motivo: MOTIVO_REENVIO },
+        { motivo: MOTIVO_REENVIO },
+      ]) {
+        await enviar(
+          `/api/plataforma/avisos-vinculo/${avisoId}/reenvio`,
+          revisora.sesion,
+          cuerpo,
+        ).expect(400);
+      }
+      expect(await filaAviso(caso)).toMatchObject({ estado: 'no_entregado', generacion: 1 });
+      expect(await prisma.reenvioAvisoVinculo.count({ where: { avisoId } })).toBe(0);
+    });
+
+    it('dos reenvíos simultáneos abren una sola generación', async function () {
+      const { avisoId } = await vinculoAvisado();
+      await agotar(avisoId);
+      const otra = await operador([VER, REVISAR]);
+      await reautenticar(revisora);
+      await reautenticar(otra);
+      const respuestas = await Promise.all([
+        pedirReenvio(avisoId, 1),
+        pedirReenvio(avisoId, 1, otra),
+      ]);
+      expect(
+        respuestas
+          .map(function (respuesta) {
+            return respuesta.status;
+          })
+          .sort(),
+      ).toEqual([200, 409]);
+      expect(await prisma.reenvioAvisoVinculo.count({ where: { avisoId } })).toBe(1);
+    });
+
+    it('un intento tardío de la generación anterior no cambia la nueva', async function () {
+      const { caso, avisoId } = await vinculoAvisado();
+      const repositorio = app.get(AvisosVinculoRepository);
+      const tardio = await repositorio.tomar(1, [60_000]);
+      expect(tardio).toMatchObject({ id: avisoId, generacion: 1, intentos: 1 });
+      if (!tardio) {
+        throw new Error('No se tomó el aviso');
+      }
+      await agotar(avisoId);
+      await reenviar(avisoId, 1);
+      await repositorio.enviado(tardio);
+      await repositorio.fallido(tardio, 'envio_fallido', null);
+      expect(await filaAviso(caso)).toMatchObject({
+        estado: 'pendiente',
+        generacion: 2,
+        intentos: 0,
+        ultimoFallo: null,
+      });
+    });
+
+    it('respeta el Retry-After del proveedor cuando es mayor que la espera', async function () {
+      const { avisoId } = await vinculoAvisado();
+      const envio = jest
+        .spyOn(buzon, 'enviar')
+        .mockRejectedValue(new ErrorCorreoTransaccional('ocupado', 7200));
+      try {
+        await avisos.procesar();
+      } finally {
+        envio.mockRestore();
+      }
+      const { rows } = await poolPropietario().query<{ segundos: number }>(
+        `SELECT extract(epoch FROM proximo_intento_en - now())::float8 AS segundos
+         FROM avisos_correccion_vinculo WHERE id = $1`,
+        [avisoId],
+      );
+      expect(rows[0].segundos).toBeGreaterThan(7190);
+      expect(rows[0].segundos).toBeLessThanOrEqual(7200 * 1.2);
+    });
+
+    it('los fallos de verificación de D80 y los reintentos del correo no se cuentan juntos (D186)', async function () {
+      const { caso, cuenta, avisoId } = await vinculoAvisado();
+      const limites = app.get(LimitesCuentasService);
+      const intento = intentoMfa('reautenticacion', '', 1, cuenta.id);
+      await agotar(avisoId);
+      await expect(limites.exigir(intento)).resolves.toBeUndefined();
+
+      for (let fallo = 0; fallo < 5; fallo += 1) {
+        await limites.registrarFallo(intento);
+      }
+      await expect(limites.exigir(intento)).rejects.toMatchObject({ status: 429 });
+      expect(await filaAviso(caso)).toMatchObject({ intentos: MAXIMO_INTENTOS_AVISO });
+      await reenviar(avisoId, 1);
+      await avisos.procesar();
+      expect(await filaAviso(caso)).toMatchObject({ estado: 'enviado', intentos: 1 });
+      await expect(limites.exigir(intento)).rejects.toMatchObject({ status: 429 });
+      await limites.registrarExito(intento);
+    });
+
+    it('sin calendario o sin canal los avisos siguen pendientes, y el panel muestra el bloqueo del canal', async function () {
+      const { caso, avisoId } = await vinculoAvisado();
+      const envioCuentas = app.get(EnvioEnlacesService);
+      const sinCalendario = new AvisosVinculoService(
+        app.get(AvisosVinculoRepository),
+        envioCuentas,
+        {
+          get: function () {
+            return undefined;
+          },
+        } as unknown as ConfigService,
+      );
+      await sinCalendario.procesar();
+      expect((await detalle(caso)).bloqueoAvisos).toBeNull();
+      const canal = jest.spyOn(EnvioEnlacesService.prototype, 'disponible').mockReturnValue(false);
+      try {
+        await avisos.procesar();
+        const visto = await detalle(caso);
+        expect(visto.bloqueoAvisos).toBe('sin_canal');
+        expect(visto.avisos).toEqual([
+          { ...AVISO_PENDIENTE, id: avisoId, tipo: 'perfil_recibido' },
+        ]);
+      } finally {
+        canal.mockRestore();
+      }
+    });
+
+    it('la base solo reabre un aviso con su reenvío, que es inmutable y no es visible para la api', async function () {
+      const { avisoId } = await vinculoAvisado();
+      await agotar(avisoId);
+      const reabrir = `UPDATE avisos_correccion_vinculo SET estado = 'pendiente', intentos = 0,
+        ultimo_fallo = NULL, resuelto_en = NULL, generacion = generacion + 1 WHERE id = $1`;
+      const rechazada = { code: CHECK_INCUMPLIDO };
+      await expect(poolPropietario().query(reabrir, [avisoId])).rejects.toMatchObject(rechazada);
+      await reenviar(avisoId, 1);
+      for (const sentencia of [
+        'UPDATE avisos_correccion_vinculo SET generacion = 3 WHERE id = $1',
+        "UPDATE reenvios_aviso_vinculo SET motivo = 'Otro motivo cualquiera' WHERE aviso_id = $1",
+        'DELETE FROM reenvios_aviso_vinculo WHERE aviso_id = $1',
+      ]) {
+        await expect(poolPropietario().query(sentencia, [avisoId])).rejects.toMatchObject(
+          rechazada,
+        );
+      }
+      const cliente = new pg.Client({ connectionString: process.env.DATABASE_URL });
+      await cliente.connect();
+      try {
+        await expect(cliente.query('SELECT 1 FROM reenvios_aviso_vinculo')).rejects.toMatchObject({
+          code: PRIVILEGIO_INSUFICIENTE,
+        });
+      } finally {
+        await cliente.end();
       }
     });
   });
