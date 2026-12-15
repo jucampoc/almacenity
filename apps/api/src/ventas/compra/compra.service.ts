@@ -214,7 +214,13 @@ export class CompraService {
             await exigirTelefonoDisponible(clientes, tx, datos.telefono, actual?.id ?? null);
           }
           const guardado = actual
-            ? await repositorio.actualizarPerfil(tx, usuario.empresaId, actual.id, datos)
+            ? await repositorio.actualizarPerfil(
+                tx,
+                usuario.empresaId,
+                actual.id,
+                usuario.sub,
+                datos,
+              )
             : await repositorio.crearPerfil(tx, usuario.empresaId, usuario.sub, datos);
           if (solicitud.promociones !== undefined) {
             await promociones.autorizarPerfil(tx, usuario, guardado.id, solicitud.promociones);

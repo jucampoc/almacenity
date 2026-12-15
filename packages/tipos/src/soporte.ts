@@ -21,6 +21,7 @@ export type ImpedimentoVinculo =
   | 'cuenta_no_disponible'
   | 'cuenta_con_perfil'
   | 'perfil_de_otra_cuenta'
+  | 'perfil_separado'
   | 'perfil_no_disponible'
   | 'ya_vinculado'
   | 'contacto_cambiado'
@@ -66,6 +67,17 @@ export interface RevisionCasoReclamo {
   } | null;
 }
 
+export type AutorCambioContacto = 'titular' | 'personal' | 'desconocido';
+
+export interface CambioContactoReclamo {
+  id: number;
+  autor: AutorCambioContacto;
+  anterior: string | null;
+  nuevo: string | null;
+  duranteReclamo: boolean;
+  cambiadoEn: string;
+}
+
 export interface DetalleCasoReclamo {
   id: number;
   empresa: string;
@@ -82,6 +94,7 @@ export interface DetalleCasoReclamo {
   impedimento: ImpedimentoVinculo | null;
   revisionPorAprobar: { id: number; propia: boolean } | null;
   revisiones: RevisionCasoReclamo[];
+  cambiosContacto: CambioContactoReclamo[];
 }
 
 export interface SolicitudRevisionReclamo {
@@ -101,29 +114,71 @@ export interface ResultadoCasoReclamo {
   estado: EstadoCasoReclamo;
 }
 
-export const ESTADOS_CORRECCION_VINCULO = ['por_aprobar', 'separado', 'rechazada'] as const;
+export const OPERACIONES_CORRECCION_VINCULO = [
+  'separacion_solicitada',
+  'revinculacion',
+  'separacion_con_prueba',
+] as const;
+export type OperacionCorreccionVinculo = (typeof OPERACIONES_CORRECCION_VINCULO)[number];
+
+export const ESTADOS_CORRECCION_VINCULO = [
+  'por_aprobar',
+  'separado',
+  'revinculado',
+  'rechazada',
+] as const;
 export type EstadoCorreccionVinculo = (typeof ESTADOS_CORRECCION_VINCULO)[number];
 
-export type ImpedimentoSeparacion =
-  | 'empresa_no_disponible'
-  | 'sin_otra_cuenta'
-  | 'contacto_cambiado'
-  | 'contacto_repetido'
+export const ESTADOS_SOLICITUD_SEPARACION = [
+  'sin_confirmar',
+  'confirmada',
+  'por_aprobar',
+  'separado',
+  'sin_efecto',
+] as const;
+export type EstadoSolicitudSeparacion = (typeof ESTADOS_SOLICITUD_SEPARACION)[number];
+
+export type ImpedimentoSeparacion = 'empresa_no_disponible' | 'sin_confirmar' | 'vinculo_cambiado';
+export type ImpedimentoCorreccion =
+  | Exclude<ImpedimentoVinculo, 'sin_evidencia' | 'perfil_de_otra_cuenta' | 'perfil_separado'>
+  | ImpedimentoSeparacion
+  | 'sin_vinculo_previo'
   | 'prueba_usada'
-  | 'caso_cambiado';
+  | 'operacion_retirada';
+
+export interface SolicitudSeparacionSoporte {
+  id: number;
+  empresa: string;
+  estado: EstadoSolicitudSeparacion;
+  solicitadaEn: string;
+  reautenticadaEn: string;
+  confirmadaEn: string | null;
+  conPedidos: boolean;
+  impedimento: ImpedimentoSeparacion | null;
+}
+
+export interface PaginaSolicitudesSeparacion {
+  solicitudes: SolicitudSeparacionSoporte[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+}
 
 export interface CorreccionVinculo {
   id: number;
-  reclamoId: number;
+  operacion: OperacionCorreccionVinculo;
+  reclamoId: number | null;
+  solicitudId: number | null;
   empresa: string;
   estado: EstadoCorreccionVinculo;
   motivo: string;
-  evidencia: Omit<EvidenciaCasoReclamo, 'id'>;
+  evidencia: Omit<EvidenciaCasoReclamo, 'id'> | null;
+  confirmacion: { solicitadaEn: string; reautenticadaEn: string; confirmadaEn: string } | null;
   requiereSegundaAprobacion: boolean;
   propuestaPor: string;
   propuestaEn: string;
   propia: boolean;
-  impedimento: ImpedimentoSeparacion | null;
+  impedimento: ImpedimentoCorreccion | null;
   aprobacion: RevisionCasoReclamo['aprobacion'];
 }
 
@@ -134,7 +189,12 @@ export interface PaginaCorreccionesVinculo {
   porPagina: number;
 }
 
-export interface SolicitudCorreccionVinculo {
+export interface SolicitudSepararVinculo {
+  solicitudId: number;
+  motivo: string;
+}
+
+export interface SolicitudRevincularPerfil {
   reclamoId: number;
   evidenciaId: number;
   motivo: string;

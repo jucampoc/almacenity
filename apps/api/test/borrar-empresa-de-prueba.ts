@@ -43,6 +43,18 @@ export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> 
       'clientes_estado_historial_inmutable',
       ids,
     );
+    await borrarConTriggerApagado(
+      cliente,
+      'cambios_correo_contacto',
+      'cambios_correo_contacto_inmutables',
+      ids,
+    );
+    await borrarConTriggerApagado(
+      cliente,
+      'solicitudes_separacion_perfil',
+      'solicitudes_separacion_perfil_reglas',
+      ids,
+    );
     for (const sentencia of SENTENCIAS_ADICIONALES) {
       await cliente.query(sentencia, [ids]);
     }

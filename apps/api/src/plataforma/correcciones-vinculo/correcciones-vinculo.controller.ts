@@ -13,7 +13,9 @@ import {
 import type {
   CorreccionVinculo,
   PaginaCorreccionesVinculo,
+  PaginaSolicitudesSeparacion,
   ResultadoCorreccionVinculo,
+  SolicitudSeparacionSoporte,
 } from '@almacenity/tipos';
 import {
   ControladorPlataforma,
@@ -27,7 +29,9 @@ import { CorreccionesVinculoService } from './correcciones-vinculo.service';
 import {
   AprobarCorreccionDto,
   ListarCorreccionesDto,
-  ProponerCorreccionDto,
+  ListarSolicitudesDto,
+  RevincularPerfilDto,
+  SepararVinculoDto,
 } from './dto/correcciones-vinculo.dto';
 
 function sesionDe(solicitud: SolicitudPlataforma): SesionPlataformaActual {
@@ -51,6 +55,26 @@ export class CorreccionesVinculoController {
 
   @PermisoPlataforma('plataforma.reclamos.ver')
   @Header('Cache-Control', 'no-store')
+  @Get('solicitudes')
+  solicitudes(
+    @Query() filtro: ListarSolicitudesDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<PaginaSolicitudesSeparacion> {
+    return this.correcciones.solicitudes(sesionDe(solicitud), filtro);
+  }
+
+  @PermisoPlataforma('plataforma.reclamos.ver')
+  @Header('Cache-Control', 'no-store')
+  @Get('solicitudes/:id')
+  solicitud(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<SolicitudSeparacionSoporte> {
+    return this.correcciones.solicitud(sesionDe(solicitud), id);
+  }
+
+  @PermisoPlataforma('plataforma.reclamos.ver')
+  @Header('Cache-Control', 'no-store')
   @Get(':id')
   detalle(
     @Param('id', ParseIntPipe) id: number,
@@ -60,13 +84,23 @@ export class CorreccionesVinculoController {
   }
 
   @PermisoPlataforma('plataforma.reclamos.revisar')
-  @Post()
+  @Post('separaciones')
   @HttpCode(200)
-  proponer(
-    @Body() cuerpo: ProponerCorreccionDto,
+  separar(
+    @Body() cuerpo: SepararVinculoDto,
     @Req() solicitud: SolicitudPlataforma,
   ): Promise<ResultadoCorreccionVinculo> {
-    return this.correcciones.proponer(sesionDe(solicitud), cuerpo);
+    return this.correcciones.separar(sesionDe(solicitud), cuerpo);
+  }
+
+  @PermisoPlataforma('plataforma.reclamos.revisar')
+  @Post('revinculaciones')
+  @HttpCode(200)
+  revincular(
+    @Body() cuerpo: RevincularPerfilDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<ResultadoCorreccionVinculo> {
+    return this.correcciones.revincular(sesionDe(solicitud), cuerpo);
   }
 
   @PermisoPlataforma('plataforma.reclamos.aprobar')

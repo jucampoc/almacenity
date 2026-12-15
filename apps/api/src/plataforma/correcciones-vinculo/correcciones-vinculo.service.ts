@@ -8,10 +8,15 @@ import {
   CASOS_POR_PAGINA_SOPORTE,
   type CorreccionVinculo,
   type EstadoCorreccionVinculo,
+  type EstadoSolicitudSeparacion,
+  type OperacionCorreccionVinculo,
   type PaginaCorreccionesVinculo,
+  type PaginaSolicitudesSeparacion,
   type ResultadoCorreccionVinculo,
   type SolicitudAprobacionCorreccion,
-  type SolicitudCorreccionVinculo,
+  type SolicitudRevincularPerfil,
+  type SolicitudSepararVinculo,
+  type SolicitudSeparacionSoporte,
 } from '@almacenity/tipos';
 import { MENSAJE_PERMISO_PLATAFORMA } from '../autenticacion/mensajes-plataforma';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
@@ -29,26 +34,61 @@ import {
   CorreccionesVinculoRepository,
   type CorreccionRegistrada,
   type FilaCorreccion,
+  type FilaSolicitud,
 } from './correcciones-vinculo.repository';
 
 export const MENSAJE_CORRECCION_INEXISTENTE = 'La corrección no existe.';
-export const MENSAJE_SEPARACION_IMPEDIDA =
-  'No se puede separar el vínculo en el estado actual. Nada cambió.';
+export const MENSAJE_SOLICITUD_INEXISTENTE = 'La solicitud no existe.';
+export const MENSAJE_CORRECCION_IMPEDIDA =
+  'No se puede hacer esta operación en el estado actual. Nada cambió.';
 
 export interface FiltroListaCorrecciones {
   estado?: EstadoCorreccionVinculo;
   reclamoId?: number;
+  solicitudId?: number;
+  operacion?: OperacionCorreccionVinculo;
   pagina?: number;
+}
+
+export interface FiltroListaSolicitudes {
+  estado?: EstadoSolicitudSeparacion;
+  pagina?: number;
+}
+
+function aSolicitud(fila: FilaSolicitud): SolicitudSeparacionSoporte {
+  return {
+    id: fila.id,
+    empresa: fila.empresa,
+    estado: fila.estado,
+    solicitadaEn: fila.solicitadaEn.toISOString(),
+    reautenticadaEn: fila.reautenticadaEn.toISOString(),
+    confirmadaEn: fila.confirmadaEn?.toISOString() ?? null,
+    conPedidos: fila.conPedidos,
+    impedimento: fila.impedimento,
+  };
 }
 
 function aCorreccion(fila: FilaCorreccion): CorreccionVinculo {
   return {
     id: fila.id,
+    operacion: fila.operacion,
     reclamoId: fila.reclamoId,
+    solicitudId: fila.solicitudId,
     empresa: fila.empresa,
     estado: fila.estado,
     motivo: fila.motivo,
-    evidencia: { tipo: fila.evidenciaTipo, demostradaEn: fila.evidenciaEn.toISOString() },
+    evidencia:
+      fila.evidenciaTipo && fila.evidenciaEn
+        ? { tipo: fila.evidenciaTipo, demostradaEn: fila.evidenciaEn.toISOString() }
+        : null,
+    confirmacion:
+      fila.solicitadaEn && fila.reautenticadaEn && fila.confirmadaEn
+        ? {
+            solicitadaEn: fila.solicitadaEn.toISOString(),
+            reautenticadaEn: fila.reautenticadaEn.toISOString(),
+            confirmadaEn: fila.confirmadaEn.toISOString(),
+          }
+        : null,
     requiereSegundaAprobacion: fila.requiereSegundaAprobacion,
     propuestaPor: fila.propuestaPor,
     propuestaEn: fila.propuestaEn.toISOString(),
@@ -80,6 +120,8 @@ export class CorreccionesVinculoService {
       return repositorio.listar(hashDeIdentificadorSesion(sesion.identificador), {
         estado: filtro.estado,
         reclamoId: filtro.reclamoId,
+        solicitudId: filtro.solicitudId,
+        operacion: filtro.operacion,
         limite: porPagina,
         salto: (pagina - 1) * porPagina,
       });
@@ -107,15 +149,69 @@ export class CorreccionesVinculoService {
     return aCorreccion(filas[0]);
   }
 
-  async proponer(
+  async solicitudes(
     sesion: SesionPlataformaActual,
-    solicitud: SolicitudCorreccionVinculo,
+    filtro: FiltroListaSolicitudes,
+  ): Promise<PaginaSolicitudesSeparacion> {
+    const repositorio = this.repositorio;
+    const porPagina = CASOS_POR_PAGINA_SOPORTE;
+    const pagina = filtro.pagina ?? 1;
+    const filas = await disponible(function () {
+      return repositorio.solicitudes(hashDeIdentificadorSesion(sesion.identificador), {
+        estado: filtro.estado,
+        limite: porPagina,
+        salto: (pagina - 1) * porPagina,
+      });
+    });
+    return {
+      solicitudes: filas.map(aSolicitud),
+      total: filas[0]?.total ?? 0,
+      pagina,
+      porPagina,
+    };
+  }
+
+  async solicitud(sesion: SesionPlataformaActual, id: number): Promise<SolicitudSeparacionSoporte> {
+    const repositorio = this.repositorio;
+    const filas = await disponible(function () {
+      return repositorio.solicitudes(hashDeIdentificadorSesion(sesion.identificador), {
+        id,
+        limite: 1,
+        salto: 0,
+      });
+    });
+    if (filas.length === 0) {
+      throw new NotFoundException(MENSAJE_SOLICITUD_INEXISTENTE);
+    }
+    return aSolicitud(filas[0]);
+  }
+
+  async separar(
+    sesion: SesionPlataformaActual,
+    solicitud: SolicitudSepararVinculo,
+  ): Promise<ResultadoCorreccionVinculo> {
+    const repositorio = this.repositorio;
+    return this.resolver(
+      MENSAJE_SOLICITUD_INEXISTENTE,
+      await disponible(function () {
+        return repositorio.separar(
+          hashDeIdentificadorSesion(sesion.identificador),
+          solicitud.solicitudId,
+          solicitud.motivo.normalize('NFC').trim(),
+        );
+      }),
+    );
+  }
+
+  async revincular(
+    sesion: SesionPlataformaActual,
+    solicitud: SolicitudRevincularPerfil,
   ): Promise<ResultadoCorreccionVinculo> {
     const repositorio = this.repositorio;
     return this.resolver(
       MENSAJE_CASO_INEXISTENTE,
       await disponible(function () {
-        return repositorio.proponer(
+        return repositorio.revincular(
           hashDeIdentificadorSesion(sesion.identificador),
           solicitud.reclamoId,
           solicitud.evidenciaId,
@@ -164,7 +260,7 @@ export class CorreccionesVinculoService {
       case 'evidencia':
         throw conflicto(MENSAJE_CASO_CAMBIADO, null);
       case 'impedimento':
-        throw conflicto(MENSAJE_SEPARACION_IMPEDIDA, registrada.impedimento);
+        throw conflicto(MENSAJE_CORRECCION_IMPEDIDA, registrada.impedimento);
       case 'misma_persona':
         throw new ForbiddenException(MENSAJE_MISMA_PERSONA);
       default:

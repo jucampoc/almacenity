@@ -11,6 +11,7 @@ import { AvisoExito } from '../componentes/AvisoExito';
 import { MensajeError } from '../componentes/MensajeError';
 import { FormularioCorreo } from '../componentes/cuentas/FormularioCorreo';
 import { TarjetaPromociones } from '../componentes/cuentas/TarjetaPromociones';
+import { TarjetaSeparacion } from '../componentes/cuentas/TarjetaSeparacion';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
@@ -215,11 +216,12 @@ export function PaginaPerfil() {
     );
   } else {
     contenido = (
-      <div className="grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-2 @7xl:grid-cols-4 md:gap-6">
+      <div className="grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3 md:gap-6">
         <FormularioContacto perfil={consulta.data} />
         <FormularioCorreo perfil={consulta.data} className={CLASES_TARJETA} />
         <FormularioContrasena />
         <TarjetaPromociones className={CLASES_TARJETA} />
+        <TarjetaSeparacion className={CLASES_TARJETA} />
       </div>
     );
   }

@@ -21,7 +21,13 @@ const HASH = hashDeIdentificadorSesion(SESION.identificador);
 const MOTIVO = 'Prueba de control revisada';
 
 describe('CorreccionesVinculoService', function () {
-  const repositorio = { listar: jest.fn(), proponer: jest.fn(), aprobar: jest.fn() };
+  const repositorio = {
+    listar: jest.fn(),
+    solicitudes: jest.fn(),
+    separar: jest.fn(),
+    revincular: jest.fn(),
+    aprobar: jest.fn(),
+  };
   const servicio = new CorreccionesVinculoService(
     repositorio as unknown as CorreccionesVinculoRepository,
   );
@@ -36,17 +42,41 @@ describe('CorreccionesVinculoService', function () {
     return servicio.aprobar(SESION, 4, { decision: 'aprobada', motivo: MOTIVO });
   }
 
-  it('propone con el hash de la sesión y el motivo recortado', async function () {
-    repositorio.proponer.mockResolvedValue({
+  it('separa solo con el número de la solicitud, sin pedir una prueba de otra cuenta', async function () {
+    repositorio.separar.mockResolvedValue({
+      resultado: 'registrada',
+      impedimento: null,
+      correccion: 5,
+      estado: 'separado',
+    });
+    await expect(
+      servicio.separar(SESION, { solicitudId: 9, motivo: ` ${MOTIVO} ` }),
+    ).resolves.toEqual({ id: 5, estado: 'separado' });
+    expect(repositorio.separar).toHaveBeenCalledWith(HASH, 9, MOTIVO);
+    expect(repositorio.revincular).not.toHaveBeenCalled();
+  });
+
+  it('una solicitud sin confirmar responde 409 con su impedimento', async function () {
+    repositorio.separar.mockResolvedValue({
+      resultado: 'impedimento',
+      impedimento: 'sin_confirmar',
+    });
+    await expect(
+      servicio.separar(SESION, { solicitudId: 9, motivo: MOTIVO }),
+    ).rejects.toMatchObject({ status: 409, response: { impedimento: 'sin_confirmar' } });
+  });
+
+  it('revincula con el hash de la sesión y el motivo recortado', async function () {
+    repositorio.revincular.mockResolvedValue({
       resultado: 'registrada',
       impedimento: null,
       correccion: 4,
       estado: 'por_aprobar',
     });
     await expect(
-      servicio.proponer(SESION, { reclamoId: 7, evidenciaId: 5, motivo: ` ${MOTIVO} ` }),
+      servicio.revincular(SESION, { reclamoId: 7, evidenciaId: 5, motivo: ` ${MOTIVO} ` }),
     ).resolves.toEqual({ id: 4, estado: 'por_aprobar' });
-    expect(repositorio.proponer).toHaveBeenCalledWith(HASH, 7, 5, MOTIVO);
+    expect(repositorio.revincular).toHaveBeenCalledWith(HASH, 7, 5, MOTIVO);
   });
 
   it.each([
@@ -81,6 +111,8 @@ describe('CorreccionesVinculoService', function () {
 
   it('una corrección inexistente responde 404', async function () {
     repositorio.listar.mockResolvedValue([]);
+    repositorio.solicitudes.mockResolvedValue([]);
     await expect(servicio.detalle(SESION, 9)).rejects.toThrow(NotFoundException);
+    await expect(servicio.solicitud(SESION, 9)).rejects.toThrow(NotFoundException);
   });
 });

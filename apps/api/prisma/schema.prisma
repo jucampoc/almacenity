@@ -56,6 +56,7 @@ enum AccionEstadoCliente {
 enum PropositoCodigoCuenta {
   registro_cliente
   reclamo_perfil
+  separacion_perfil
 
   @@map("proposito_codigo_cuenta")
 }
@@ -277,6 +278,8 @@ model Empresa {
   evidenciasReclamo       EvidenciaReclamoPerfil[]
   revisionesReclamo       RevisionReclamoOperador[]
   correccionesVinculo     CorreccionVinculoOperador[]
+  solicitudesSeparacion   SolicitudSeparacionPerfil[]
+  cambiosCorreoContacto   CambioCorreoContacto[]
   rechazosTelefono        RechazoTelefonoCliente[]
   codigoRegistrado        CodigoEmpresa?
 
@@ -507,6 +510,8 @@ model Usuario {
   codigosResultadoCompra      CodigoResultadoCompra[]
   autorizacionesPromociones   AutorizacionPromociones[]
   reclamosPerfil              ReclamoPerfilCliente[]
+  solicitudesSeparacion       SolicitudSeparacionPerfil[]
+  cambiosCorreoContacto       CambioCorreoContacto[]
   rechazosTelefono            RechazoTelefonoCliente[]
   empresa                     Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -634,14 +639,16 @@ model Cliente {
   creadoEn                   DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn              DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  usuario             Usuario?                   @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "clientes_usuario_id_fkey")
-  pedidos             Pedido[]
-  historialEstado     ClienteEstadoHistorial[]
-  reclamos            ReclamoPerfilCliente[]
-  codigosVerificacion CodigoVerificacionCuenta[]
-  promociones         AutorizacionPromociones[]
-  rechazosTelefono    RechazoTelefonoCliente[]
-  evidenciasReclamo   EvidenciaReclamoPerfil[]
+  usuario               Usuario?                    @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "clientes_usuario_id_fkey")
+  pedidos               Pedido[]
+  historialEstado       ClienteEstadoHistorial[]
+  reclamos              ReclamoPerfilCliente[]
+  codigosVerificacion   CodigoVerificacionCuenta[]
+  promociones           AutorizacionPromociones[]
+  rechazosTelefono      RechazoTelefonoCliente[]
+  evidenciasReclamo     EvidenciaReclamoPerfil[]
+  solicitudesSeparacion SolicitudSeparacionPerfil[]
+  cambiosContacto       CambioCorreoContacto[]
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -880,24 +887,87 @@ model AprobacionReclamoOperador {
   @@map("aprobaciones_reclamo_operador")
 }
 
+enum OperacionCorreccionVinculo {
+  separacion_con_prueba
+  separacion_solicitada
+  revinculacion
+
+  @@map("operacion_correccion_vinculo")
+}
+
+enum AutorCambioContacto {
+  titular
+  personal
+  desconocido
+
+  @@map("autor_cambio_contacto")
+}
+
+model SolicitudSeparacionPerfil {
+  id              Int       @id @default(autoincrement())
+  empresaId       Int       @map("empresa_id")
+  usuarioId       Int       @map("usuario_id")
+  clienteId       Int       @map("cliente_id")
+  reautenticadaEn DateTime  @default(now()) @map("reautenticada_en") @db.Timestamptz(3)
+  confirmadaEn    DateTime? @map("confirmada_en") @db.Timestamptz(3)
+  creadoEn        DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa      Empresa                     @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario      Usuario                     @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "solicitudes_separacion_perfil_usuario_id_fkey")
+  cliente      Cliente                     @relation(fields: [empresaId, clienteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "solicitudes_separacion_perfil_cliente_id_fkey")
+  correcciones CorreccionVinculoOperador[]
+
+  @@unique([empresaId, id])
+  @@index([empresaId, usuarioId])
+  @@index([empresaId, clienteId])
+  @@map("solicitudes_separacion_perfil")
+}
+
+model CambioCorreoContacto {
+  id                  Int                 @id @default(autoincrement())
+  empresaId           Int                 @map("empresa_id")
+  clienteId           Int                 @map("cliente_id")
+  autor               AutorCambioContacto
+  cambiadoPorId       Int?                @map("cambiado_por")
+  anteriorEnmascarado String?             @map("anterior_enmascarado")
+  nuevoEnmascarado    String?             @map("nuevo_enmascarado")
+  duranteReclamo      Boolean             @map("durante_reclamo")
+  creadoEn            DateTime            @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn       DateTime            @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cliente     Cliente  @relation(fields: [empresaId, clienteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "cambios_correo_contacto_cliente_id_fkey")
+  cambiadoPor Usuario? @relation(fields: [empresaId, cambiadoPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "cambios_correo_contacto_cambiado_por_fkey")
+
+  @@index([empresaId, clienteId])
+  @@index([empresaId, cambiadoPorId])
+  @@map("cambios_correo_contacto")
+}
+
 model CorreccionVinculoOperador {
-  id                        Int      @id @default(autoincrement())
-  empresaId                 Int      @map("empresa_id")
-  reclamoId                 Int      @map("reclamo_id")
-  evidenciaId               Int      @map("evidencia_id")
-  clienteId                 Int      @map("cliente_id")
-  cuentaSeparadaId          Int      @map("cuenta_separada_id")
+  id                        Int                        @id @default(autoincrement())
+  empresaId                 Int                        @map("empresa_id")
+  operacion                 OperacionCorreccionVinculo
+  reclamoId                 Int?                       @map("reclamo_id")
+  evidenciaId               Int?                       @map("evidencia_id")
+  solicitudId               Int?                       @map("solicitud_id")
+  clienteId                 Int                        @map("cliente_id")
+  cuentaSeparadaId          Int?                       @map("cuenta_separada_id")
+  cuentaDestinoId           Int?                       @map("cuenta_destino_id")
   motivo                    String
-  requiereSegundaAprobacion Boolean  @map("requiere_segunda_aprobacion")
-  propuestaPorId            Int      @map("propuesta_por")
-  propuestaEn               DateTime @default(now()) @map("propuesta_en") @db.Timestamptz(3)
+  requiereSegundaAprobacion Boolean                    @map("requiere_segunda_aprobacion")
+  propuestaPorId            Int                        @map("propuesta_por")
+  propuestaEn               DateTime                   @default(now()) @map("propuesta_en") @db.Timestamptz(3)
 
   empresa      Empresa                      @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  evidencia    EvidenciaReclamoPerfil       @relation(fields: [empresaId, reclamoId, evidenciaId], references: [empresaId, reclamoId, id], onDelete: Restrict, onUpdate: Restrict, map: "correcciones_vinculo_operador_evidencia_id_fkey")
+  evidencia    EvidenciaReclamoPerfil?      @relation(fields: [empresaId, reclamoId, evidenciaId], references: [empresaId, reclamoId, id], onDelete: Restrict, onUpdate: Restrict, map: "correcciones_vinculo_operador_evidencia_id_fkey")
+  solicitud    SolicitudSeparacionPerfil?   @relation(fields: [empresaId, solicitudId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "correcciones_vinculo_operador_solicitud_id_fkey")
   propuestaPor OperadorPlataforma           @relation(fields: [propuestaPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   aprobacion   AprobacionCorreccionVinculo?
 
   @@index([empresaId, reclamoId])
+  @@index([empresaId, solicitudId])
   @@index([clienteId])
   @@index([propuestaPorId])
   @@map("correcciones_vinculo_operador")

@@ -17,11 +17,13 @@ import {
 import type {
   LineaTraspasoCompra,
   SolicitudConfirmarReclamo,
+  SolicitudConfirmarSeparacion,
   SolicitudConsumirTraspaso,
   SolicitudPerfilCompra,
   SolicitudReclamoPerfil,
   SolicitudReclamoPorCorreo,
   SolicitudResultadoCompra,
+  SolicitudSeparacionPerfil,
   SolicitudTraspasoCompra,
 } from '@almacenity/tipos';
 import { MENSAJES_PEDIDO } from '../../dto/mensajes-ventas';
@@ -32,11 +34,13 @@ import {
   ReglasTelefonoOpcional,
 } from '../../../seguridad/cuentas/dto/cuentas.dto';
 import { ReglasCodigoVerificacion } from '../../../seguridad/registro-clientes/dto/registro-clientes.dto';
+import { MENSAJES_USUARIO } from '../../../seguridad/dto/mensajes-usuario';
 import { ReglasDireccion, ReglasNombre, ReglasTelefono } from '../../../seguridad/dto/reglas-datos';
 
 export const MENSAJES_COMPRA_DTO = {
   enlace: 'El enlace no es válido.',
   confirmacion: 'Confirma expresamente que reclamas ese perfil',
+  separacion: 'Confirma expresamente que quieres separar el perfil de tu cuenta',
 };
 
 export class LineaTraspasoDto implements LineaTraspasoCompra {
@@ -114,6 +118,21 @@ export class ConfirmarReclamoDto implements SolicitudConfirmarReclamo {
   @ReglasCorreo()
   correo: string;
 
+  @ReglasCodigoVerificacion()
+  codigo: string;
+}
+
+export class SeparacionPerfilDto implements SolicitudSeparacionPerfil {
+  @MaxLength(200, { message: MENSAJES_USUARIO.contrasenaActualTexto })
+  @IsString({ message: MENSAJES_USUARIO.contrasenaActualTexto })
+  @IsNotEmpty({ message: MENSAJES_USUARIO.contrasenaActualObligatoria })
+  contrasena: string;
+
+  @Equals(true, { message: MENSAJES_COMPRA_DTO.separacion })
+  confirmo: boolean;
+}
+
+export class ConfirmarSeparacionDto implements SolicitudConfirmarSeparacion {
   @ReglasCodigoVerificacion()
   codigo: string;
 }

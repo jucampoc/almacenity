@@ -62,6 +62,7 @@ export function evaluarReclamo(candidatos: CandidatoReclamo[]): Evaluacion {
     candidatos.length > 1 ||
     candidatos[0].usuarioId !== null ||
     candidatos[0].separado ||
+    candidatos[0].contactoEnDisputa ||
     !candidatos[0].activo;
   return {
     motivo: conflicto ? 'conflicto' : 'contacto_no_verificable',
@@ -185,6 +186,10 @@ export class ReclamosService {
         });
         return null;
       }
+      const perfil = await repositorio.bloquearPerfil(tx, empresaId, candidatos[0].id);
+      if (perfil?.correoContacto !== correo) {
+        return null;
+      }
       const nuevo = generarCodigoRegistro();
       await codigos.emitir(
         tx,
@@ -223,13 +228,23 @@ export class ReclamosService {
           return null;
         }
         await exigirSinPerfil(tx, empresaId, usuarioId);
+        const reclamado = await codigos.clientePendiente(
+          tx,
+          empresaId,
+          usuarioId,
+          'reclamo_perfil',
+        );
+        if (reclamado === null) {
+          return null;
+        }
+        const perfil = await repositorio.bloquearPerfil(tx, empresaId, reclamado);
         const pendiente = await codigos.bloquearPendiente(
           tx,
           empresaId,
           usuarioId,
           'reclamo_perfil',
         );
-        if (!pendiente || pendiente.clienteId === null) {
+        if (!pendiente) {
           return null;
         }
         const coincide = hashesCoinciden(
@@ -245,7 +260,6 @@ export class ReclamosService {
           return null;
         }
         await codigos.usar(tx, pendiente.id);
-        const perfil = await repositorio.bloquearPerfil(tx, empresaId, pendiente.clienteId);
         if (!perfil || !perfil.activo || perfil.correoContacto !== correo) {
           return null;
         }

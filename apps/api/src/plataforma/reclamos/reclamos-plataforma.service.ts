@@ -132,6 +132,9 @@ export class ReclamosPlataformaService {
     const revisiones = await disponible(function () {
       return repositorio.historial(hash, id);
     });
+    const cambios = await disponible(function () {
+      return repositorio.cambiosContacto(hash, id);
+    });
     return {
       id: caso.id,
       empresa: caso.empresa,
@@ -158,6 +161,16 @@ export class ReclamosPlataformaService {
           ? null
           : { id: caso.revisionId, propia: caso.revisionPropia === true },
       revisiones: revisiones.map(aRevision),
+      cambiosContacto: cambios.map(function (cambio) {
+        return {
+          id: cambio.id,
+          autor: cambio.autor,
+          anterior: cambio.anterior,
+          nuevo: cambio.nuevo,
+          duranteReclamo: cambio.duranteReclamo,
+          cambiadoEn: texto(cambio.cambiadoEn),
+        };
+      }),
     };
   }
 

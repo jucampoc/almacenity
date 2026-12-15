@@ -6,6 +6,7 @@ export type EstadoRuta = { pendiente: FaseAislamiento } | { caso: string } | { e
 
 const CASO_PERFILES: EstadoRuta = { caso: 'aislamiento-perfiles.e2e-spec.ts' };
 const CASO_COMPRA: EstadoRuta = { caso: 'compra-central.e2e-spec.ts' };
+const CASO_SEPARACION = { caso: 'soporte-reclamos.e2e-spec.ts' };
 
 export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'GET /api/seguridad/roles': { caso: 'aislamiento-roles.e2e-spec.ts' },
@@ -110,9 +111,21 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (D174): detalle de una corrección con su evidencia, responsables, motivos y fechas; sin datos de clientes.',
   },
-  'POST /api/plataforma/correcciones-vinculo': {
+  'GET /api/plataforma/correcciones-vinculo/solicitudes': {
     exclusion:
-      'Ruta de plataforma (D174): propone separar un perfil de su cuenta con una función acotada, permiso propio, prueba de control y reautenticación.',
+      'Ruta de plataforma (D177): lista las solicitudes de separación, con plataforma.reclamos.ver; sin contactos ni identificadores de cuentas o perfiles.',
+  },
+  'GET /api/plataforma/correcciones-vinculo/solicitudes/:id': {
+    exclusion:
+      'Ruta de plataforma (D177): detalle de una solicitud de separación con sus fechas; sin datos de clientes.',
+  },
+  'POST /api/plataforma/correcciones-vinculo/separaciones': {
+    exclusion:
+      'Ruta de plataforma (D177): separa el perfil de la cuenta que lo pidió y lo confirmó, con una función acotada, permiso propio y reautenticación.',
+  },
+  'POST /api/plataforma/correcciones-vinculo/revinculaciones': {
+    exclusion:
+      'Ruta de plataforma (D174 a D176): propone pasar un perfil a la cuenta que demostró control del contacto, con una función acotada, permiso propio y reautenticación.',
   },
   'POST /api/plataforma/correcciones-vinculo/:id/aprobacion': {
     exclusion:
@@ -303,6 +316,9 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'POST /api/ventas/compra/variantes': CASO_COMPRA,
   'GET /api/ventas/compra/perfil': CASO_COMPRA,
   'PUT /api/ventas/compra/perfil': CASO_COMPRA,
+  'GET /api/ventas/compra/perfil/separacion': CASO_SEPARACION,
+  'POST /api/ventas/compra/perfil/separacion': CASO_SEPARACION,
+  'POST /api/ventas/compra/perfil/separacion/confirmar': CASO_SEPARACION,
   'POST /api/ventas/compra/reclamos': CASO_COMPRA,
   'POST /api/ventas/compra/reclamos/correo': CASO_COMPRA,
   'POST /api/ventas/compra/reclamos/correo/confirmar': CASO_COMPRA,

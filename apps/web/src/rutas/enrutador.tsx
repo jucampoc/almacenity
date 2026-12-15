@@ -30,15 +30,19 @@ import { DisenoPlataforma } from '../paginas/plataforma/DisenoPlataforma';
 import { PaginaCorreccion } from '../paginas/plataforma/PaginaCorreccion';
 import { PaginaCorrecciones } from '../paginas/plataforma/PaginaCorrecciones';
 import { PaginaInicioPlataforma } from '../paginas/plataforma/PaginaInicioPlataforma';
-import { PaginaNuevaCorreccion } from '../paginas/plataforma/PaginaNuevaCorreccion';
 import { PaginaRechazosTelefono } from '../paginas/plataforma/PaginaRechazosTelefono';
 import { PaginaReclamo } from '../paginas/plataforma/PaginaReclamo';
 import { PaginaReclamos } from '../paginas/plataforma/PaginaReclamos';
+import { PaginaRevincular } from '../paginas/plataforma/PaginaRevincular';
+import { PaginaSolicitud } from '../paginas/plataforma/PaginaSolicitud';
+import { PaginaSolicitudes } from '../paginas/plataforma/PaginaSolicitudes';
 import {
   RUTA_CORRECCIONES,
   RUTA_PLATAFORMA,
   RUTA_RECHAZOS,
   RUTA_RECLAMOS,
+  RUTA_REVINCULAR,
+  RUTA_SOLICITUDES,
 } from '../paginas/plataforma/textos';
 import { PaginaVerificarCorreo } from '../paginas/PaginaVerificarCorreo';
 import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
@@ -96,7 +100,9 @@ export const rutas: RouteObject[] = [
       { path: RUTA_RECLAMOS, Component: PaginaReclamos },
       { path: `${RUTA_RECLAMOS}/:id`, Component: PaginaReclamo },
       { path: RUTA_CORRECCIONES, Component: PaginaCorrecciones },
-      { path: `${RUTA_CORRECCIONES}/nueva/:id`, Component: PaginaNuevaCorreccion },
+      { path: RUTA_SOLICITUDES, Component: PaginaSolicitudes },
+      { path: `${RUTA_SOLICITUDES}/:id`, Component: PaginaSolicitud },
+      { path: `${RUTA_REVINCULAR}/:id`, Component: PaginaRevincular },
       { path: `${RUTA_CORRECCIONES}/:id`, Component: PaginaCorreccion },
       { path: RUTA_RECHAZOS, Component: PaginaRechazosTelefono },
     ],

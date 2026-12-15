@@ -3,18 +3,23 @@ import type {
   DetalleCasoReclamo,
   EstadoCasoReclamo,
   EstadoCorreccionVinculo,
+  EstadoSolicitudSeparacion,
   EstadoMfaOperador,
   EstadoSesionOperador,
+  OperacionCorreccionVinculo,
   PaginaCasosReclamo,
   PaginaCorreccionesVinculo,
   PaginaRechazosTelefono,
+  PaginaSolicitudesSeparacion,
   RegistroTotpCuenta,
   ResultadoCasoReclamo,
   ResultadoCorreccionVinculo,
   SolicitudAprobacionCorreccion,
   SolicitudAprobacionReclamo,
-  SolicitudCorreccionVinculo,
+  SolicitudRevincularPerfil,
   SolicitudRevisionReclamo,
+  SolicitudSeparacionSoporte,
+  SolicitudSepararVinculo,
 } from '@almacenity/tipos';
 import type {
   PublicKeyCredentialCreationOptionsJSON,
@@ -38,15 +43,23 @@ export const clavesSoporte = {
   correccion: function (id: number) {
     return ['plataforma', 'correcciones', id] as const;
   },
+  solicitudes: function (estado: EstadoSolicitudSeparacion | '', pagina: number) {
+    return ['plataforma', 'solicitudes', { estado, pagina }] as const;
+  },
+  solicitud: function (id: number) {
+    return ['plataforma', 'solicitudes', id] as const;
+  },
   rechazos: function (empresaId: number, pagina: number) {
     return ['plataforma', 'rechazos', { empresaId, pagina }] as const;
   },
 };
 
 export interface FiltroCorrecciones {
-  estado: EstadoCorreccionVinculo | '';
-  reclamoId: number | null;
-  pagina: number;
+  estado?: EstadoCorreccionVinculo | '';
+  operacion?: OperacionCorreccionVinculo | '';
+  reclamoId?: number;
+  solicitudId?: number;
+  pagina?: number;
 }
 
 interface RespuestaFactor {
@@ -152,12 +165,12 @@ export function aprobarCaso(
 }
 
 export function listarCorrecciones(filtro: FiltroCorrecciones): Promise<PaginaCorreccionesVinculo> {
-  const parametros = new URLSearchParams({ pagina: String(filtro.pagina) });
-  if (filtro.estado) {
-    parametros.set('estado', filtro.estado);
-  }
-  if (filtro.reclamoId !== null) {
-    parametros.set('reclamoId', String(filtro.reclamoId));
+  const parametros = new URLSearchParams({ pagina: String(filtro.pagina ?? 1) });
+  for (const clave of ['estado', 'operacion', 'reclamoId', 'solicitudId'] as const) {
+    const valor = filtro[clave];
+    if (valor) {
+      parametros.set(clave, String(valor));
+    }
   }
   return consultar(`correcciones-vinculo?${parametros.toString()}`);
 }
@@ -166,10 +179,31 @@ export function obtenerCorreccion(id: number): Promise<CorreccionVinculo> {
   return consultar(`correcciones-vinculo/${id}`);
 }
 
-export function proponerCorreccion(
-  solicitud: SolicitudCorreccionVinculo,
+export function listarSolicitudesSeparacion(
+  estado: EstadoSolicitudSeparacion | '',
+  pagina: number,
+): Promise<PaginaSolicitudesSeparacion> {
+  const parametros = new URLSearchParams({ pagina: String(pagina) });
+  if (estado) {
+    parametros.set('estado', estado);
+  }
+  return consultar(`correcciones-vinculo/solicitudes?${parametros.toString()}`);
+}
+
+export function obtenerSolicitudSeparacion(id: number): Promise<SolicitudSeparacionSoporte> {
+  return consultar(`correcciones-vinculo/solicitudes/${id}`);
+}
+
+export function separarVinculo(
+  solicitud: SolicitudSepararVinculo,
 ): Promise<ResultadoCorreccionVinculo> {
-  return enviar('correcciones-vinculo', solicitud);
+  return enviar('correcciones-vinculo/separaciones', solicitud);
+}
+
+export function revincularPerfil(
+  solicitud: SolicitudRevincularPerfil,
+): Promise<ResultadoCorreccionVinculo> {
+  return enviar('correcciones-vinculo/revinculaciones', solicitud);
 }
 
 export function aprobarCorreccion(

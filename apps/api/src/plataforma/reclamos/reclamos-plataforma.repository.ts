@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AutorCambioContacto,
   DecisionAprobacion,
   DecisionRevision,
   EstadoCasoReclamo,
@@ -53,6 +54,15 @@ export interface FilaRevision {
   motivoAprobacion: string | null;
   aprobacionPor: string | null;
   aprobacionEn: Date | null;
+}
+
+export interface FilaCambioContacto {
+  id: number;
+  autor: AutorCambioContacto;
+  anterior: string | null;
+  nuevo: string | null;
+  duranteReclamo: boolean;
+  cambiadoEn: Date;
 }
 
 export interface FilaRechazo {
@@ -122,6 +132,15 @@ export class ReclamosPlataformaRepository {
           "motivo_aprobacion" AS "motivoAprobacion", "aprobacion_por" AS "aprobacionPor",
           "aprobacion_en" AS "aprobacionEn"
         FROM public.historial_reclamo_operador(${hashSesion}, ${id}::integer)`;
+    });
+  }
+
+  cambiosContacto(hashSesion: string, id: number): Promise<FilaCambioContacto[]> {
+    return this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<FilaCambioContacto[]>`
+        SELECT "id", "autor", "anterior", "nuevo", "durante_reclamo" AS "duranteReclamo",
+          "cambiado_en" AS "cambiadoEn"
+        FROM public.cambios_contacto_reclamo_operador(${hashSesion}, ${id}::integer)`;
     });
   }
 

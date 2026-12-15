@@ -61,6 +61,7 @@ describe('RegistroClientesService', function () {
   const codigos = {
     emitir: jest.fn(),
     bloquearPendiente: jest.fn(),
+    clientePendiente: jest.fn(),
     registrarIntentoFallido: jest.fn(),
     usar: jest.fn(),
   };

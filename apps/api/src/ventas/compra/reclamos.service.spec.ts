@@ -18,7 +18,14 @@ import { evaluarReclamo, ReclamosService } from './reclamos.service';
 const TX = { tx: true };
 const CORREO = 'ana@contacto.test';
 const CODIGO = '123456';
-const LIBRE = { id: 8, usuarioId: null, activo: true, conPedidos: false, separado: false };
+const LIBRE = {
+  id: 8,
+  usuarioId: null,
+  activo: true,
+  conPedidos: false,
+  separado: false,
+  contactoEnDisputa: false,
+};
 
 function usuario(clase: UsuarioAutenticado['clase'] = 'cliente'): UsuarioAutenticado {
   return { sub: 9, nombre: 'Ana', empresaId: 4, clase, rolAsignado: null, permisos: [] };
@@ -42,6 +49,12 @@ describe('evaluarReclamo', function () {
       [{ ...LIBRE, usuarioId: 3, conPedidos: true }],
       'conflicto',
       true,
+    ],
+    [
+      'un perfil con el contacto cambiado durante un reclamo',
+      [{ ...LIBRE, contactoEnDisputa: true, conPedidos: true }],
+      'conflicto',
+      false,
     ],
     ['un perfil que el soporte separó', [{ ...LIBRE, separado: true }], 'conflicto', false],
     [
@@ -73,6 +86,7 @@ describe('ReclamosService', function () {
   const codigos = {
     emitir: jest.fn(),
     bloquearPendiente: jest.fn(),
+    clientePendiente: jest.fn(),
     registrarIntentoFallido: jest.fn(),
     usar: jest.fn(),
   };
@@ -115,6 +129,7 @@ describe('ReclamosService', function () {
     repositorio.bloquearPerfil.mockResolvedValue({ ...LIBRE, correoContacto: CORREO });
     compras.bloquearCuentaCliente.mockResolvedValue(true);
     codigos.bloquearPendiente.mockResolvedValue(pendiente());
+    codigos.clientePendiente.mockResolvedValue(8);
     envio.disponible.mockReturnValue(true);
     tareas = new TareasCuentasService();
     servicio = new ReclamosService(
@@ -275,6 +290,17 @@ describe('ReclamosService', function () {
     },
   );
 
+  it('si el contacto ya no es el pedido, no emite ni envía el código', async function () {
+    repositorio.bloquearPerfil.mockResolvedValue({
+      ...LIBRE,
+      correoContacto: 'otro@contacto.test',
+    });
+    await servicio.porCorreo(usuario(), { correo: CORREO, confirmo: true }, 'ip');
+    await tareas.esperar();
+    expect(codigos.emitir).not.toHaveBeenCalled();
+    expect(envio.enviarCodigoReclamo).not.toHaveBeenCalled();
+  });
+
   it('con el código correcto y sin historiales distintos vincula el perfil', async function () {
     await expect(confirmar()).resolves.toEqual({
       vinculado: true,
@@ -286,6 +312,11 @@ describe('ReclamosService', function () {
   });
 
   it.each([
+    [
+      'el contacto cambió durante un reclamo',
+      [{ ...LIBRE, contactoEnDisputa: true, conPedidos: true }],
+      false,
+    ],
     ['el soporte separó antes el perfil', [{ ...LIBRE, separado: true }], false],
     ['el perfil ya es de otra cuenta', [{ ...LIBRE, usuarioId: 3 }], false],
     ['el perfil ajeno tiene pedidos', [{ ...LIBRE, usuarioId: 3, conPedidos: true }], true],

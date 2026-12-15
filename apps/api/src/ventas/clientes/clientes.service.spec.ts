@@ -77,7 +77,10 @@ describe('ClientesService', function () {
     buscarClasePorTelefono: jest.fn<Promise<ClaseUsuario | null>, [Transaccion, string]>(),
     crear: jest.fn<Promise<ClienteSeleccionado>, [Transaccion, DatosClienteNuevo]>(),
     bloquearActivo: jest.fn<Promise<ClienteSeleccionado | null>, [Transaccion, number]>(),
-    actualizar: jest.fn<Promise<ClienteSeleccionado>, [Transaccion, number, CambiosCliente]>(),
+    actualizar: jest.fn<
+      Promise<ClienteSeleccionado>,
+      [Transaccion, number, CambiosCliente, number]
+    >(),
     bloquear: jest.fn<Promise<ClienteConEstado | null>, [Transaccion, number]>(),
     cambiarEstado: jest.fn<Promise<void>, [Transaccion, number, boolean, number]>(),
     registrarRechazoTelefono: jest.fn<Promise<void>, [RechazoTelefono]>(),
@@ -279,11 +282,16 @@ describe('ClientesService', function () {
       await servicio.actualizar(2, { telefono: '300 000 0102', nombre: ' Nueva ' }, ADMINISTRADOR);
 
       expect(repositorio.bloquearTelefono).not.toHaveBeenCalled();
-      expect(repositorio.actualizar).toHaveBeenCalledWith(TX, 2, {
-        nombre: 'Nueva',
-        telefono: '3000000102',
-        direccion: undefined,
-      });
+      expect(repositorio.actualizar).toHaveBeenCalledWith(
+        TX,
+        2,
+        {
+          nombre: 'Nueva',
+          telefono: '3000000102',
+          direccion: undefined,
+        },
+        ADMINISTRADOR.sub,
+      );
     });
 
     it('con el teléfono de otro perfil activo responde 409', async function () {

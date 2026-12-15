@@ -9,6 +9,8 @@ import { CompraRepository } from './compra.repository';
 import { CompraService } from './compra.service';
 import { ReclamosRepository } from './reclamos.repository';
 import { ReclamosService } from './reclamos.service';
+import { SeparacionRepository } from './separacion.repository';
+import { SeparacionService } from './separacion.service';
 
 @Module({
   imports: [EmpresaPublicaModule, InventarioModule, SeguridadModule],
@@ -18,6 +20,8 @@ import { ReclamosService } from './reclamos.service';
     CompraRepository,
     ReclamosService,
     ReclamosRepository,
+    SeparacionService,
+    SeparacionRepository,
     ClientesRepository,
   ],
 })

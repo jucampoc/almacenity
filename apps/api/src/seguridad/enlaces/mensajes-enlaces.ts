@@ -116,6 +116,22 @@ export function componerCodigoReclamo(destinatario: string, codigo: string): Men
   };
 }
 
+export function componerCodigoSeparacion(
+  destinatario: string,
+  codigo: string,
+): MensajeTransaccional {
+  return {
+    destinatario,
+    asunto: 'Confirma que quieres separar tu perfil de cliente en Almacenity',
+    texto: [
+      'Hola:',
+      '',
+      `Tu código para confirmar la solicitud es ${codigo}.`,
+      'Vence en 10 minutos y solo sirve una vez. Si el soporte la ejecuta, tu cuenta dejará de ver ese perfil y sus pedidos. Si no lo pediste, ignora este mensaje y cambia tu contraseña: sin el código no cambia nada.',
+    ].join('\n'),
+  };
+}
+
 export function componerAvisoCuenta(
   aviso: AvisoCuenta,
   destinatario: string,

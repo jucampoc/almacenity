@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import type {
   CodigoResultadoEmitido,
   EstadoPerfilCompra,
+  EstadoSeparacionPerfil,
   RespuestaSolicitudEnviada,
   ResultadoReclamoPerfil,
   TraspasoCompraConsumido,
@@ -16,12 +17,15 @@ import { contextoCentralDe } from '../../seguridad/cuentas/central-cuentas.servi
 import { VALIDAR_NUMERO_PEDIDO } from '../dto/validar-numero';
 import { CompraService } from './compra.service';
 import { ReclamosService } from './reclamos.service';
+import { SeparacionService } from './separacion.service';
 import {
   ConfirmarReclamoDto,
+  ConfirmarSeparacionDto,
   ConsumirTraspasoDto,
   PerfilCompraDto,
   ReclamoPerfilDto,
   ReclamoPorCorreoDto,
+  SeparacionPerfilDto,
   VariantesCompraDto,
 } from './dto/compra.dto';
 
@@ -30,6 +34,7 @@ export class CompraCentralController {
   constructor(
     private readonly servicio: CompraService,
     private readonly reclamos: ReclamosService,
+    private readonly separacion: SeparacionService,
   ) {}
 
   @Publico()
@@ -69,6 +74,34 @@ export class CompraCentralController {
     @Body() solicitud: PerfilCompraDto,
   ): Promise<EstadoPerfilCompra> {
     return this.servicio.guardarPerfil(usuario, solicitud);
+  }
+
+  @Permiso('mis_pedidos.ver')
+  @Get('perfil/separacion')
+  estadoSeparacion(@UsuarioActual() usuario: UsuarioAutenticado): Promise<EstadoSeparacionPerfil> {
+    return this.separacion.estado(usuario);
+  }
+
+  @Permiso('mis_pedidos.ver')
+  @Post('perfil/separacion')
+  @HttpCode(202)
+  solicitarSeparacion(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Body() solicitud: SeparacionPerfilDto,
+    @Ip() ip: string,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.separacion.solicitar(usuario, solicitud, ip);
+  }
+
+  @Permiso('mis_pedidos.ver')
+  @Post('perfil/separacion/confirmar')
+  @HttpCode(200)
+  confirmarSeparacion(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Body() solicitud: ConfirmarSeparacionDto,
+    @Ip() ip: string,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.separacion.confirmar(usuario, solicitud, ip);
   }
 
   @Permiso('mis_pedidos.crear')

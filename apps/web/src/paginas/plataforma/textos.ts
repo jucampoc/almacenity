@@ -1,9 +1,12 @@
 import type {
+  DetalleCasoReclamo,
   EstadoCasoReclamo,
   EstadoCorreccionVinculo,
-  ImpedimentoSeparacion,
+  EstadoSolicitudSeparacion,
+  ImpedimentoCorreccion,
   ImpedimentoVinculo,
   MotivoCasoReclamo,
+  OperacionCorreccionVinculo,
 } from '@almacenity/tipos';
 import type { VarianteEtiqueta } from '../../componentes/Etiqueta';
 
@@ -17,11 +20,20 @@ export function siONo(valor: boolean): string {
 export const RUTA_PLATAFORMA = '/plataforma';
 export const RUTA_RECLAMOS = '/plataforma/reclamos';
 export const RUTA_CORRECCIONES = '/plataforma/correcciones-vinculo';
+export const RUTA_SOLICITUDES = '/plataforma/correcciones-vinculo/solicitudes';
+export const RUTA_REVINCULAR = '/plataforma/correcciones-vinculo/revincular';
 export const RUTA_RECHAZOS = '/plataforma/rechazos-telefono';
 export const PERMISO_VER = 'plataforma.reclamos.ver';
 export const PERMISO_REVISAR = 'plataforma.reclamos.revisar';
 export const PERMISO_APROBAR = 'plataforma.reclamos.aprobar';
 export const PERMISO_RECHAZOS = 'plataforma.rechazos_telefono.ver';
+
+export function admiteRevinculacion(caso: DetalleCasoReclamo): boolean {
+  return (
+    caso.estado === 'pendiente' &&
+    (caso.impedimento === 'perfil_de_otra_cuenta' || caso.impedimento === 'perfil_separado')
+  );
+}
 
 export const TEXTO_ESTADO: Record<EstadoCasoReclamo, string> = {
   pendiente: 'Pendiente de revisión',
@@ -51,10 +63,12 @@ export const TEXTO_IMPEDIMENTO: Record<ImpedimentoVinculo, string> = {
   cuenta_con_perfil:
     'La cuenta que reclama ya tiene un perfil y solo puede tener uno: conserva el suyo. Este caso solo se puede cerrar sin resolver.',
   perfil_de_otra_cuenta:
-    'El perfil es de otra cuenta. Un reclamo no puede separarlo: si ese vínculo está equivocado, primero hay que corregirlo con una operación aparte.',
+    'El perfil es de otra cuenta. Un reclamo no puede separarlo: si ese vínculo está equivocado, hay que revincularlo con una operación aparte.',
+  perfil_separado:
+    'El perfil se separó de otra cuenta. Solo se puede volver a vincular con una revinculación, aparte de este reclamo.',
   perfil_no_disponible: 'El perfil reclamado no está activo.',
   ya_vinculado: 'El perfil ya es de la cuenta que reclama.',
-  contacto_cambiado: 'El contacto del perfil cambió después del reclamo.',
+  contacto_cambiado: 'El contacto del perfil cambió después de la prueba de control.',
   contacto_repetido: 'Varios perfiles de la empresa tienen el mismo contacto.',
   caso_cambiado: 'El caso cambió después de la revisión. Recházalo para que se revise otra vez.',
 };
@@ -62,21 +76,56 @@ export const TEXTO_IMPEDIMENTO: Record<ImpedimentoVinculo, string> = {
 export const TEXTO_ESTADO_CORRECCION: Record<EstadoCorreccionVinculo, string> = {
   por_aprobar: 'Espera segunda aprobación',
   separado: 'Vínculo separado',
+  revinculado: 'Perfil revinculado',
   rechazada: 'Rechazada',
 };
 
 export const VARIANTE_ESTADO_CORRECCION: Record<EstadoCorreccionVinculo, VarianteEtiqueta> = {
   por_aprobar: 'informacion',
   separado: 'exito',
+  revinculado: 'exito',
   rechazada: 'neutra',
 };
 
-export const TEXTO_IMPEDIMENTO_SEPARACION: Record<ImpedimentoSeparacion, string> = {
-  empresa_no_disponible: 'La empresa no está activa.',
-  sin_otra_cuenta: 'El perfil ya no es de otra cuenta, así que no hay un vínculo por separar.',
-  contacto_cambiado: 'El contacto del perfil cambió después de la prueba de control.',
-  contacto_repetido: 'Varios perfiles de la empresa tienen el mismo contacto.',
-  prueba_usada: 'Esta prueba de control ya se usó para separar un vínculo.',
+export const TEXTO_OPERACION: Record<OperacionCorreccionVinculo, string> = {
+  separacion_solicitada: 'Separación pedida por la cuenta vinculada',
+  revinculacion: 'Revinculación a otra cuenta',
+  separacion_con_prueba: 'Separación anterior, con prueba de otra cuenta',
+};
+
+export const TEXTO_ESTADO_SOLICITUD: Record<EstadoSolicitudSeparacion, string> = {
+  sin_confirmar: 'Sin confirmar',
+  confirmada: 'Pendiente de soporte',
+  por_aprobar: 'Espera segunda aprobación',
+  separado: 'Vínculo separado',
+  sin_efecto: 'Sin efecto',
+};
+
+export const VARIANTE_ESTADO_SOLICITUD: Record<EstadoSolicitudSeparacion, VarianteEtiqueta> = {
+  sin_confirmar: 'neutra',
+  confirmada: 'advertencia',
+  por_aprobar: 'informacion',
+  separado: 'exito',
+  sin_efecto: 'neutra',
+};
+
+export const TEXTO_IMPEDIMENTO_CORRECCION: Record<ImpedimentoCorreccion, string> = {
+  empresa_no_disponible: TEXTO_IMPEDIMENTO.empresa_no_disponible,
+  cuenta_no_disponible: TEXTO_IMPEDIMENTO.cuenta_no_disponible,
+  cuenta_con_perfil: 'La cuenta que reclama ya tiene un perfil y solo puede tener uno.',
+  perfil_no_disponible: TEXTO_IMPEDIMENTO.perfil_no_disponible,
+  ya_vinculado: TEXTO_IMPEDIMENTO.ya_vinculado,
+  contacto_cambiado: TEXTO_IMPEDIMENTO.contacto_cambiado,
+  contacto_repetido: TEXTO_IMPEDIMENTO.contacto_repetido,
   caso_cambiado:
     'El caso cambió después de la propuesta. Recházala para que se proponga otra vez si hace falta.',
+  sin_confirmar:
+    'La cuenta vinculada no ha confirmado la solicitud con su correo de acceso. El vínculo no cambia y la solicitud sigue pendiente.',
+  vinculo_cambiado:
+    'La cuenta ya no está vinculada a ese perfil o hizo una solicitud más reciente.',
+  sin_vinculo_previo:
+    'El perfil nunca ha tenido cuenta: no hay nada que revincular. Se resuelve en el reclamo.',
+  prueba_usada: 'Esta prueba de control ya se usó en otra corrección.',
+  operacion_retirada:
+    'Esta separación se propuso con la regla anterior, sin la confirmación de la cuenta vinculada. Solo se puede rechazar.',
 };

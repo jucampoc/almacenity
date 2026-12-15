@@ -49,6 +49,8 @@ const LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
 const RUTAS_PLATAFORMA = [
   'GET /api/plataforma/correcciones-vinculo',
   'GET /api/plataforma/correcciones-vinculo/:id',
+  'GET /api/plataforma/correcciones-vinculo/solicitudes',
+  'GET /api/plataforma/correcciones-vinculo/solicitudes/:id',
   'GET /api/plataforma/empresas',
   'GET /api/plataforma/mfa',
   'GET /api/plataforma/rechazos-telefono',
@@ -57,8 +59,9 @@ const RUTAS_PLATAFORMA = [
   'GET /api/plataforma/sesion',
   'PATCH /api/plataforma/empresas/:id/codigo',
   'PATCH /api/plataforma/empresas/:id/subdominio',
-  'POST /api/plataforma/correcciones-vinculo',
   'POST /api/plataforma/correcciones-vinculo/:id/aprobacion',
+  'POST /api/plataforma/correcciones-vinculo/revinculaciones',
+  'POST /api/plataforma/correcciones-vinculo/separaciones',
   'POST /api/plataforma/empresas',
   'POST /api/plataforma/empresas/:id/invitaciones',
   'POST /api/plataforma/empresas/:id/reactivar',
@@ -84,6 +87,8 @@ const RUTAS_PLATAFORMA = [
 const RUTAS_SOPORTE = [
   'GET /api/plataforma/correcciones-vinculo',
   'GET /api/plataforma/correcciones-vinculo/:id',
+  'GET /api/plataforma/correcciones-vinculo/solicitudes',
+  'GET /api/plataforma/correcciones-vinculo/solicitudes/:id',
   'GET /api/plataforma/rechazos-telefono',
   'GET /api/plataforma/reclamos',
   'GET /api/plataforma/reclamos/:id',

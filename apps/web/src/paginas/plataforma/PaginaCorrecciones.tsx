@@ -1,18 +1,35 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Link2, Unlink } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
-import { ESTADOS_CORRECCION_VINCULO, type EstadoCorreccionVinculo } from '@almacenity/tipos';
+import {
+  ESTADOS_CORRECCION_VINCULO,
+  OPERACIONES_CORRECCION_VINCULO,
+  type EstadoCorreccionVinculo,
+  type OperacionCorreccionVinculo,
+} from '@almacenity/tipos';
 import { clavesSoporte, listarCorrecciones } from '../../api/soporte';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
-import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
+import {
+  CLASES_BOTON_SECUNDARIO,
+  CLASES_CONTROL,
+  CLASES_ETIQUETA,
+} from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
-import { RUTA_CORRECCIONES, TEXTO_ESTADO_CORRECCION, VARIANTE_ESTADO_CORRECCION } from './textos';
+import {
+  CLASES_TARJETA,
+  RUTA_CORRECCIONES,
+  RUTA_RECLAMOS,
+  RUTA_SOLICITUDES,
+  TEXTO_ESTADO_CORRECCION,
+  TEXTO_OPERACION,
+  VARIANTE_ESTADO_CORRECCION,
+} from './textos';
 
 function estadoValido(texto: string | null): EstadoCorreccionVinculo | '' {
   return (
@@ -22,12 +39,57 @@ function estadoValido(texto: string | null): EstadoCorreccionVinculo | '' {
   );
 }
 
+function operacionValida(texto: string | null): OperacionCorreccionVinculo | '' {
+  return (
+    OPERACIONES_CORRECCION_VINCULO.find(function (operacion) {
+      return operacion === texto;
+    }) ?? ''
+  );
+}
+
+function Operaciones() {
+  return (
+    <div className="grid grid-cols-1 items-stretch gap-4 @3xl:grid-cols-2">
+      <section aria-labelledby="titulo-separar" className={CLASES_TARJETA}>
+        <h2 id="titulo-separar" className="text-subtitulo font-semibold text-texto">
+          Separar un vínculo
+        </h2>
+        <p className="text-cuerpo text-texto">
+          Lo pide la cuenta vinculada, se reautentica y lo confirma con su correo de acceso. El
+          perfil queda sin cuenta y nadie lo recibe.
+        </p>
+        <Link to={RUTA_SOLICITUDES} className={`${CLASES_BOTON_SECUNDARIO} mt-auto self-start`}>
+          <Unlink size={TAMANO_ICONO.control} aria-hidden="true" />
+          Ver las solicitudes de separación
+        </Link>
+      </section>
+      <section aria-labelledby="titulo-revincular" className={CLASES_TARJETA}>
+        <h2 id="titulo-revincular" className="text-subtitulo font-semibold text-texto">
+          Revincular a otra cuenta
+        </h2>
+        <p className="text-cuerpo text-texto">
+          Se propone desde el caso de una cuenta que demostró control del contacto del perfil. Sin
+          esa prueba el perfil no cambia de cuenta.
+        </p>
+        <Link
+          to={`${RUTA_RECLAMOS}?estado=pendiente`}
+          className={`${CLASES_BOTON_SECUNDARIO} mt-auto self-start`}
+        >
+          <Link2 size={TAMANO_ICONO.control} aria-hidden="true" />
+          Ver los casos pendientes
+        </Link>
+      </section>
+    </div>
+  );
+}
+
 export function PaginaCorrecciones() {
   useTituloDocumento('Correcciones de vínculos');
   const [parametros, asignarParametros] = useSearchParams();
   const estado = estadoValido(parametros.get('estado'));
   const pagina = Math.max(1, Math.trunc(Number(parametros.get('pagina')) || 1));
-  const filtro = { estado, reclamoId: null, pagina };
+  const operacion = operacionValida(parametros.get('operacion'));
+  const filtro = { estado, operacion, pagina };
   const consulta = useQuery({
     queryKey: clavesSoporte.correcciones(filtro),
     queryFn: function () {
@@ -35,10 +97,17 @@ export function PaginaCorrecciones() {
     },
   });
 
-  function navegar(siguiente: EstadoCorreccionVinculo | '', numero: number) {
+  function navegar(
+    siguiente: EstadoCorreccionVinculo | '',
+    otraOperacion: OperacionCorreccionVinculo | '',
+    numero: number,
+  ) {
     const nuevos = new URLSearchParams();
     if (siguiente) {
       nuevos.set('estado', siguiente);
+    }
+    if (otraOperacion) {
+      nuevos.set('operacion', otraOperacion);
     }
     if (numero > 1) {
       nuevos.set('pagina', String(numero));
@@ -81,7 +150,7 @@ export function PaginaCorrecciones() {
                 </div>
                 <p className="break-words text-cuerpo text-texto">{correccion.empresa}</p>
                 <p className="text-cuerpo-pequeno text-texto-suave">
-                  Caso {correccion.reclamoId}. Propuso {correccion.propuestaPor}.
+                  {TEXTO_OPERACION[correccion.operacion]}. Propuso {correccion.propuestaPor}.
                 </p>
                 <p className="text-cuerpo-pequeno text-texto-suave">
                   {formatearFechaHora(correccion.propuestaEn)}
@@ -104,7 +173,7 @@ export function PaginaCorrecciones() {
             pagina={pagina}
             total={paginas}
             alCambiar={function (numero) {
-              navegar(estado, numero);
+              navegar(estado, operacion, numero);
             }}
           />
         )}
@@ -114,15 +183,38 @@ export function PaginaCorrecciones() {
 
   return (
     <>
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-titulo font-bold text-texto">Correcciones de vínculos</h1>
+        <p className="text-cuerpo text-texto-suave">
+          Dos operaciones excepcionales y distintas. Ninguna mueve pedidos; si el perfil los tiene,
+          aprueba otra persona.
+        </p>
+      </header>
+      <Operaciones />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-2xl">
         <div className="flex flex-col gap-1">
-          <h1 className="text-titulo font-bold text-texto">Correcciones de vínculos</h1>
-          <p className="text-cuerpo text-texto-suave">
-            Operaciones excepcionales para separar un perfil de una cuenta equivocada. Se proponen
-            desde un caso con prueba de control.
-          </p>
+          <label htmlFor="operacion-correccion" className={CLASES_ETIQUETA}>
+            Operación
+          </label>
+          <select
+            id="operacion-correccion"
+            value={operacion}
+            onChange={function (evento) {
+              navegar(estado, operacionValida(evento.target.value), 1);
+            }}
+            className={CLASES_CONTROL}
+          >
+            <option value="">Todas</option>
+            {OPERACIONES_CORRECCION_VINCULO.map(function (opcion) {
+              return (
+                <option key={opcion} value={opcion}>
+                  {TEXTO_OPERACION[opcion]}
+                </option>
+              );
+            })}
+          </select>
         </div>
-        <div className="flex flex-col gap-1 sm:w-64">
+        <div className="flex flex-col gap-1">
           <label htmlFor="estado-correccion" className={CLASES_ETIQUETA}>
             Estado
           </label>
@@ -130,7 +222,7 @@ export function PaginaCorrecciones() {
             id="estado-correccion"
             value={estado}
             onChange={function (evento) {
-              navegar(estadoValido(evento.target.value), 1);
+              navegar(estadoValido(evento.target.value), operacion, 1);
             }}
             className={CLASES_CONTROL}
           >
@@ -144,7 +236,7 @@ export function PaginaCorrecciones() {
             })}
           </select>
         </div>
-      </header>
+      </div>
       {contenido}
     </>
   );

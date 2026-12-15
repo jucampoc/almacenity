@@ -57,6 +57,20 @@ export class CodigosCuentaRepository {
     return filas[0] ?? null;
   }
 
+  async clientePendiente(
+    tx: Transaccion,
+    empresaId: number,
+    usuarioId: number,
+    proposito: PropositoCodigoCuenta,
+  ): Promise<number | null> {
+    const filas = await tx.$queryRaw<{ clienteId: number | null }[]>`
+      SELECT cliente_id AS "clienteId" FROM codigos_verificacion_cuenta
+      WHERE empresa_id = ${empresaId} AND usuario_id = ${usuarioId}
+        AND proposito = ${proposito}::proposito_codigo_cuenta
+        AND usado_en IS NULL AND invalidado_en IS NULL`;
+    return filas[0]?.clienteId ?? null;
+  }
+
   async registrarIntentoFallido(tx: Transaccion, id: number, agotado: boolean): Promise<void> {
     await tx.$executeRaw`
       UPDATE codigos_verificacion_cuenta

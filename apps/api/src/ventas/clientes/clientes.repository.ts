@@ -8,6 +8,7 @@ import {
 } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
+import { declararActor } from '../../comun/clientes/actor-contacto';
 import { HuellasTelefono } from '../../comun/clientes/huella-telefono';
 import type { RechazoTelefono } from '../../comun/clientes/telefono-cliente';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
@@ -171,7 +172,13 @@ export class ClientesRepository {
     });
   }
 
-  actualizar(tx: Transaccion, id: number, cambios: CambiosCliente): Promise<PerfilSeleccionado> {
+  async actualizar(
+    tx: Transaccion,
+    id: number,
+    cambios: CambiosCliente,
+    actorId: number,
+  ): Promise<PerfilSeleccionado> {
+    await declararActor(tx, actorId);
     return tx.cliente.update({
       where: { empresaId_id: { empresaId: empresaExigida(), id } },
       data: cambios,

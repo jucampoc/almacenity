@@ -9,6 +9,7 @@ import {
   componerAvisoCuenta,
   componerCodigoReclamo,
   componerCodigoRegistro,
+  componerCodigoSeparacion,
   componerMensajeEnlace,
   enlaceConToken,
   MENSAJE_ENVIO_NO_DISPONIBLE,
@@ -54,6 +55,14 @@ export class EnvioEnlacesService {
   async enviarCodigoRegistro(destinatario: string, codigo: string): Promise<void> {
     try {
       await this.correo.enviar(componerCodigoRegistro(destinatario, codigo));
+    } catch {
+      throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
+    }
+  }
+
+  async enviarCodigoSeparacion(destinatario: string, codigo: string): Promise<void> {
+    try {
+      await this.correo.enviar(componerCodigoSeparacion(destinatario, codigo));
     } catch {
       throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
     }

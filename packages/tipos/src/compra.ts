@@ -94,6 +94,22 @@ export interface ResultadoReclamoPerfil {
   mensaje: string;
 }
 
+export interface EstadoSeparacionPerfil {
+  conPerfil: boolean;
+  estado: 'sin_confirmar' | 'en_revision' | null;
+  solicitadaEn: string | null;
+  confirmadaEn: string | null;
+}
+
+export interface SolicitudSeparacionPerfil {
+  contrasena: string;
+  confirmo: boolean;
+}
+
+export interface SolicitudConfirmarSeparacion {
+  codigo: string;
+}
+
 export interface CodigoResultadoEmitido {
   url: string | null;
   venceEn: string | null;

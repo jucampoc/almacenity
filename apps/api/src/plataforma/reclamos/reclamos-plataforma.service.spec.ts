@@ -26,6 +26,7 @@ describe('ReclamosPlataformaService', function () {
     listar: jest.fn(),
     detalle: jest.fn(),
     historial: jest.fn(),
+    cambiosContacto: jest.fn(),
     revisar: jest.fn(),
     aprobar: jest.fn(),
     rechazos: jest.fn(),

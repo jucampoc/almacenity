@@ -21,6 +21,17 @@ export const MENSAJE_RECLAMO_CODIGO_NO_VALIDO =
   'El código no es válido o venció. Revísalo o pide uno nuevo.';
 export const MENSAJE_PERFIL_VINCULADO =
   'El perfil quedó vinculado a tu cuenta. Ya puedes usarlo y ver sus pedidos.';
+export const MENSAJE_SEPARACION_SOLICITADA =
+  'Enviamos un código a tu correo de acceso. Vence en 10 minutos. Sin esa confirmación no cambia nada.';
+export const MENSAJE_SEPARACION_CONFIRMADA =
+  'Recibimos tu confirmación. El soporte revisará la solicitud; mientras tanto, el perfil sigue en tu cuenta.';
+export const MENSAJE_SEPARACION_SIN_PERFIL = 'Tu cuenta no tiene un perfil en esta tienda.';
+export const MENSAJE_SEPARACION_EN_REVISION =
+  'Ya confirmaste esta solicitud. El soporte la está revisando.';
+export const MENSAJE_SEPARACION_SIN_CORREO =
+  'Necesitas un correo de acceso verificado para pedir esto.';
+export const MENSAJE_SEPARACION_REAUTENTICACION =
+  'No pudimos confirmar que eres tú. Revisa tu contraseña.';
 export const MENSAJE_PEDIDO_INEXISTENTE = 'El pedido no existe';
 
 const PATRON_SUBDOMINIO = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;

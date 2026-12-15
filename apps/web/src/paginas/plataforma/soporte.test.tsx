@@ -6,6 +6,7 @@ import type {
   CorreccionVinculo,
   DetalleCasoReclamo,
   EstadoSesionOperador,
+  SolicitudSeparacionSoporte,
 } from '@almacenity/tipos';
 import { alSesionExpirada, ErrorApi } from '../../api/cliente';
 import * as soporte from '../../api/soporte';
@@ -34,6 +35,7 @@ const CASO: DetalleCasoReclamo = {
   impedimento: null,
   revisionPorAprobar: null,
   revisiones: [],
+  cambiosContacto: [],
 };
 
 const CASO_AJENO: DetalleCasoReclamo = {
@@ -44,17 +46,31 @@ const CASO_AJENO: DetalleCasoReclamo = {
 
 const CORRECCION: CorreccionVinculo = {
   id: 4,
+  operacion: 'revinculacion',
   reclamoId: 7,
+  solicitudId: null,
   empresa: 'Bodega de prueba',
   estado: 'por_aprobar',
   motivo: MOTIVO,
   evidencia: { tipo: 'codigo_correo_contacto', demostradaEn: '2026-12-10T15:00:00.000Z' },
+  confirmacion: null,
   requiereSegundaAprobacion: true,
   propuestaPor: 'Operadora',
   propuestaEn: '2026-12-11T15:00:00.000Z',
   propia: false,
   impedimento: null,
   aprobacion: null,
+};
+
+const SOLICITUD: SolicitudSeparacionSoporte = {
+  id: 9,
+  empresa: 'Bodega de prueba',
+  estado: 'confirmada',
+  solicitadaEn: '2026-12-11T15:00:00.000Z',
+  reautenticadaEn: '2026-12-11T15:00:00.000Z',
+  confirmadaEn: '2026-12-11T15:03:00.000Z',
+  conPedidos: true,
+  impedimento: null,
 };
 
 function paginaDe(correcciones: CorreccionVinculo[]) {
@@ -233,15 +249,15 @@ describe('Soporte central', function () {
     });
   });
 
-  it('un perfil de otra cuenta no se vincula con el reclamo: ofrece la corrección aparte', async function () {
+  it('un perfil de otra cuenta no se vincula con el reclamo: ofrece la revinculación aparte', async function () {
     vi.mocked(soporte.obtenerCaso).mockResolvedValue(CASO_AJENO);
     renderizar('/plataforma/reclamos/7');
 
     expect(await screen.findByRole('radio', { name: /Vincular el perfil/ })).toBeDisabled();
     expect(screen.getByText(/Un reclamo no puede separarlo/)).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Proponer la corrección' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Proponer la revinculación' })).toHaveAttribute(
       'href',
-      '/plataforma/correcciones-vinculo/nueva/7',
+      '/plataforma/correcciones-vinculo/revincular/7',
     );
   });
 
@@ -251,17 +267,21 @@ describe('Soporte central', function () {
     renderizar('/plataforma/reclamos/7');
 
     expect(await screen.findByRole('link', { name: 'Corrección 4' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Proponer la corrección' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Proponer la revinculación' }),
+    ).not.toBeInTheDocument();
   });
 
-  it('propone la corrección con la prueba del caso, después de reautenticarse', async function () {
+  it('propone la revinculación con la prueba del caso, después de reautenticarse', async function () {
     vi.mocked(soporte.obtenerCaso).mockResolvedValue(CASO_AJENO);
-    vi.mocked(soporte.proponerCorreccion).mockResolvedValue({ id: 4, estado: 'por_aprobar' });
+    vi.mocked(soporte.revincularPerfil).mockResolvedValue({ id: 4, estado: 'por_aprobar' });
     vi.mocked(soporte.obtenerCorreccion).mockResolvedValue({ ...CORRECCION, propia: true });
-    renderizar('/plataforma/correcciones-vinculo/nueva/7');
+    renderizar('/plataforma/correcciones-vinculo/revincular/7');
     const usuario = userEvent.setup();
 
-    await usuario.click(await screen.findByRole('radio', { name: /Separar el perfil/ }));
+    await usuario.click(
+      await screen.findByRole('radio', { name: /Vincular el perfil a la cuenta/ }),
+    );
     expect(screen.getByText(/otra persona debe aprobarlo/)).toBeInTheDocument();
     await usuario.type(screen.getByLabelText('Motivo'), MOTIVO);
     await usuario.type(await screen.findByLabelText('Código de tu app de autenticación'), '123456');
@@ -269,7 +289,7 @@ describe('Soporte central', function () {
 
     expect(await screen.findByText(/Tú propusiste esta corrección/)).toBeInTheDocument();
     expect(soporte.reautenticarTotpOperador).toHaveBeenCalledWith('123456');
-    expect(soporte.proponerCorreccion).toHaveBeenCalledWith({
+    expect(soporte.revincularPerfil).toHaveBeenCalledWith({
       reclamoId: 7,
       evidenciaId: 31,
       motivo: MOTIVO,
@@ -279,10 +299,10 @@ describe('Soporte central', function () {
 
   it('otra persona aprueba la corrección, salvo que haya un impedimento', async function () {
     vi.mocked(soporte.obtenerCorreccion).mockResolvedValue(CORRECCION);
-    vi.mocked(soporte.aprobarCorreccion).mockResolvedValue({ id: 4, estado: 'separado' });
+    vi.mocked(soporte.aprobarCorreccion).mockResolvedValue({ id: 4, estado: 'revinculado' });
     renderizar('/plataforma/correcciones-vinculo/4');
     const usuario = userEvent.setup();
-    await usuario.click(await screen.findByRole('radio', { name: /Aprobar la separación/ }));
+    await usuario.click(await screen.findByRole('radio', { name: /Aprobar la revinculación/ }));
     await usuario.type(screen.getByLabelText('Motivo'), MOTIVO);
     await usuario.type(await screen.findByLabelText('Código de tu app de autenticación'), '123456');
     vi.mocked(soporte.obtenerCorreccion).mockResolvedValue({
@@ -296,7 +316,7 @@ describe('Soporte central', function () {
       decision: 'aprobada',
       motivo: MOTIVO,
     });
-    expect(screen.getByRole('radio', { name: /Aprobar la separación/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /Aprobar la revinculación/ })).toBeDisabled();
     expect(screen.getByRole('radio', { name: /Rechazar/ })).toBeEnabled();
   });
 
@@ -310,10 +330,132 @@ describe('Soporte central', function () {
     await waitFor(function () {
       expect(soporte.listarCorrecciones).toHaveBeenLastCalledWith({
         estado: 'por_aprobar',
-        reclamoId: null,
+        operacion: '',
         pagina: 1,
       });
     });
+    await usuario.selectOptions(screen.getByLabelText('Operación'), 'separacion_solicitada');
+    await waitFor(function () {
+      expect(soporte.listarCorrecciones).toHaveBeenLastCalledWith({
+        estado: 'por_aprobar',
+        operacion: 'separacion_solicitada',
+        pagina: 1,
+      });
+    });
+  });
+
+  it('presenta las dos operaciones por separado', async function () {
+    renderizar('/plataforma/correcciones-vinculo');
+
+    expect(
+      await screen.findByRole('link', { name: 'Ver las solicitudes de separación' }),
+    ).toHaveAttribute('href', '/plataforma/correcciones-vinculo/solicitudes');
+    expect(screen.getByRole('link', { name: 'Ver los casos pendientes' })).toHaveAttribute(
+      'href',
+      '/plataforma/reclamos?estado=pendiente',
+    );
+  });
+
+  it('un perfil separado solo se revincula con la operación aparte', async function () {
+    vi.mocked(soporte.obtenerCaso).mockResolvedValue({ ...CASO, impedimento: 'perfil_separado' });
+    renderizar('/plataforma/reclamos/7');
+
+    expect(await screen.findByRole('radio', { name: /Vincular el perfil/ })).toBeDisabled();
+    expect(
+      await screen.findByRole('link', { name: 'Proponer la revinculación' }),
+    ).toBeInTheDocument();
+  });
+
+  it('con el contacto cambiado muestra los cambios recortados y no ofrece revincular', async function () {
+    vi.mocked(soporte.obtenerCaso).mockResolvedValue({
+      ...CASO_AJENO,
+      impedimento: 'contacto_cambiado',
+      cambiosContacto: [
+        {
+          id: 1,
+          autor: 'personal',
+          anterior: 'a***@prueba.co',
+          nuevo: null,
+          duranteReclamo: true,
+          cambiadoEn: '2026-12-11T15:00:00.000Z',
+        },
+      ],
+    });
+    renderizar('/plataforma/reclamos/7');
+
+    expect(await screen.findByText('De a***@prueba.co a ninguno')).toBeInTheDocument();
+    expect(screen.getByText(/Personal de la empresa/)).toBeInTheDocument();
+    expect(screen.getByText('Durante un reclamo')).toBeInTheDocument();
+    await waitFor(function () {
+      expect(soporte.listarCorrecciones).toHaveBeenCalled();
+    });
+    expect(
+      screen.queryByRole('link', { name: 'Proponer la revinculación' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('lista las solicitudes de separación y filtra por estado', async function () {
+    vi.mocked(soporte.listarSolicitudesSeparacion).mockResolvedValue({
+      solicitudes: [SOLICITUD],
+      total: 1,
+      pagina: 1,
+      porPagina: 20,
+    });
+    renderizar('/plataforma/correcciones-vinculo/solicitudes');
+    const usuario = userEvent.setup();
+    expect(await screen.findByRole('link', { name: 'Ver la solicitud 9' })).toHaveAttribute(
+      'href',
+      '/plataforma/correcciones-vinculo/solicitudes/9',
+    );
+    await usuario.selectOptions(screen.getByLabelText('Estado'), 'sin_confirmar');
+    await waitFor(function () {
+      expect(soporte.listarSolicitudesSeparacion).toHaveBeenLastCalledWith('sin_confirmar', 1);
+    });
+  });
+
+  it('separa el vínculo de una solicitud confirmada, después de reautenticarse', async function () {
+    vi.mocked(soporte.obtenerSolicitudSeparacion).mockResolvedValue(SOLICITUD);
+    vi.mocked(soporte.separarVinculo).mockResolvedValue({ id: 4, estado: 'por_aprobar' });
+    vi.mocked(soporte.obtenerCorreccion).mockResolvedValue({
+      ...CORRECCION,
+      operacion: 'separacion_solicitada',
+      reclamoId: null,
+      solicitudId: 9,
+      evidencia: null,
+      confirmacion: {
+        solicitadaEn: SOLICITUD.solicitadaEn,
+        reautenticadaEn: SOLICITUD.reautenticadaEn,
+        confirmadaEn: '2026-12-11T15:03:00.000Z',
+      },
+      propia: true,
+    });
+    renderizar('/plataforma/correcciones-vinculo/solicitudes/9');
+    const usuario = userEvent.setup();
+
+    await usuario.click(await screen.findByRole('radio', { name: /Separar el perfil/ }));
+    expect(screen.getByText(/otra persona debe aprobarlo/)).toBeInTheDocument();
+    await usuario.type(screen.getByLabelText('Motivo'), MOTIVO);
+    await usuario.type(await screen.findByLabelText('Código de tu app de autenticación'), '123456');
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar con el código' }));
+
+    expect(await screen.findByText(/Tú propusiste esta corrección/)).toBeInTheDocument();
+    expect(soporte.reautenticarTotpOperador).toHaveBeenCalledWith('123456');
+    expect(soporte.separarVinculo).toHaveBeenCalledWith({ solicitudId: 9, motivo: MOTIVO });
+    expect(screen.getByRole('link', { name: 'Ver la solicitud 9' })).toBeInTheDocument();
+    expect(screen.queryByText('Prueba de control')).not.toBeInTheDocument();
+  });
+
+  it('una solicitud sin confirmar no se puede ejecutar', async function () {
+    vi.mocked(soporte.obtenerSolicitudSeparacion).mockResolvedValue({
+      ...SOLICITUD,
+      estado: 'sin_confirmar',
+      confirmadaEn: null,
+      impedimento: 'sin_confirmar',
+    });
+    renderizar('/plataforma/correcciones-vinculo/solicitudes/9');
+
+    expect(await screen.findByText(/no ha confirmado la solicitud/)).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
   it('los rechazos muestran la huella recortada que entrega la api', async function () {

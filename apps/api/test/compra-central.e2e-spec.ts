@@ -215,6 +215,19 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       `DELETE FROM clientes_estado_historial WHERE cliente_id IN (${perfiles})`,
       parametros,
     );
+    const historial = await poolPropietario().connect();
+    try {
+      await historial.query('BEGIN');
+      await historial.query('ALTER TABLE cambios_correo_contacto DISABLE TRIGGER USER');
+      await historial.query(
+        `DELETE FROM cambios_correo_contacto WHERE cliente_id IN (${perfiles})`,
+        parametros,
+      );
+      await historial.query('ALTER TABLE cambios_correo_contacto ENABLE TRIGGER USER');
+      await historial.query('COMMIT');
+    } finally {
+      historial.release();
+    }
     await poolPropietario().query(`DELETE FROM clientes WHERE id IN (${perfiles})`, parametros);
     await poolPropietario().query(
       `DELETE FROM enlaces_cuenta WHERE usuario_id IN (${cuentas})`,

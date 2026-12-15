@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { EstadoPedido, LineaTraspasoCompra } from '@almacenity/tipos';
+import { declararActor } from '../../comun/clientes/actor-contacto';
 import { MOTIVO_RUTA_PUBLICA, PrismaService } from '../../prisma/prisma.service';
 import type { Transaccion } from '../../seguridad/seguridad.repository';
 
@@ -120,12 +121,14 @@ export class CompraRepository {
     });
   }
 
-  actualizarPerfil(
+  async actualizarPerfil(
     tx: Transaccion,
     empresaId: number,
     id: number,
+    usuarioId: number,
     datos: DatosPerfilCompra,
   ): Promise<PerfilDeCuenta> {
+    await declararActor(tx, usuarioId);
     return tx.cliente.update({
       where: { empresaId_id: { empresaId, id } },
       data: datos,

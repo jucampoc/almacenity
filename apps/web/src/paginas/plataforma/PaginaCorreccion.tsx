@@ -16,8 +16,10 @@ import {
   PERMISO_APROBAR,
   RUTA_CORRECCIONES,
   RUTA_RECLAMOS,
+  RUTA_SOLICITUDES,
   TEXTO_ESTADO_CORRECCION,
-  TEXTO_IMPEDIMENTO_SEPARACION,
+  TEXTO_IMPEDIMENTO_CORRECCION,
+  TEXTO_OPERACION,
   VARIANTE_ESTADO_CORRECCION,
   siONo,
 } from './textos';
@@ -40,14 +42,17 @@ function AccionCorreccion({ correccion }: { correccion: CorreccionVinculo }) {
   if (!permisos.includes(PERMISO_APROBAR)) {
     return null;
   }
+  const revincula = correccion.operacion === 'revinculacion';
   return (
     <FormularioDecision<DecisionAprobacion>
       titulo="Segunda aprobación"
       opciones={[
         {
           valor: 'aprobada',
-          texto: 'Aprobar la separación',
-          ayuda: 'La cuenta actual deja de ver el perfil. Los pedidos siguen en el perfil.',
+          texto: revincula ? 'Aprobar la revinculación' : 'Aprobar la separación',
+          ayuda: revincula
+            ? 'El perfil pasa a la cuenta que demostró control de su contacto. Los pedidos siguen en el perfil.'
+            : 'La cuenta que lo pidió deja de ver el perfil. Los pedidos siguen en el perfil.',
           deshabilitada: correccion.impedimento !== null,
         },
         { valor: 'rechazada', texto: 'Rechazar', ayuda: 'No cambia ningún vínculo.' },
@@ -100,7 +105,7 @@ export function PaginaCorreccion() {
               className="mt-0.5 shrink-0"
               aria-hidden="true"
             />
-            {TEXTO_IMPEDIMENTO_SEPARACION[correccion.impedimento]}
+            {TEXTO_IMPEDIMENTO_CORRECCION[correccion.impedimento]}
           </p>
         )}
         <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-2">
@@ -113,20 +118,42 @@ export function PaginaCorreccion() {
             </p>
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Dato etiqueta="Empresa">{correccion.empresa}</Dato>
-              <Dato etiqueta="Caso">
-                <Link
-                  to={`${RUTA_RECLAMOS}/${correccion.reclamoId}`}
-                  className="inline-flex min-h-12 items-center text-texto-primario hover:underline"
-                >
-                  Ver el caso {correccion.reclamoId}
-                </Link>
-              </Dato>
+              <Dato etiqueta="Operación">{TEXTO_OPERACION[correccion.operacion]}</Dato>
+              {correccion.reclamoId !== null && (
+                <Dato etiqueta="Caso">
+                  <Link
+                    to={`${RUTA_RECLAMOS}/${correccion.reclamoId}`}
+                    className="inline-flex min-h-12 items-center text-texto-primario hover:underline"
+                  >
+                    Ver el caso {correccion.reclamoId}
+                  </Link>
+                </Dato>
+              )}
+              {correccion.solicitudId !== null && (
+                <Dato etiqueta="Solicitud">
+                  <Link
+                    to={`${RUTA_SOLICITUDES}/${correccion.solicitudId}`}
+                    className="inline-flex min-h-12 items-center text-texto-primario hover:underline"
+                  >
+                    Ver la solicitud {correccion.solicitudId}
+                  </Link>
+                </Dato>
+              )}
               <Dato etiqueta="Propuso">{correccion.propuestaPor}</Dato>
               <Dato etiqueta="Fecha">{formatearFechaHora(correccion.propuestaEn)}</Dato>
-              <Dato etiqueta="Prueba de control">
-                Código enviado al correo del perfil, confirmado el{' '}
-                {formatearFechaHora(correccion.evidencia.demostradaEn)}
-              </Dato>
+              {correccion.evidencia && (
+                <Dato etiqueta="Prueba de control">
+                  Código enviado al correo del perfil, confirmado el{' '}
+                  {formatearFechaHora(correccion.evidencia.demostradaEn)}
+                </Dato>
+              )}
+              {correccion.confirmacion && (
+                <Dato etiqueta="Confirmación de la cuenta vinculada">
+                  Se reautenticó el {formatearFechaHora(correccion.confirmacion.reautenticadaEn)} y
+                  confirmó con su correo de acceso el{' '}
+                  {formatearFechaHora(correccion.confirmacion.confirmadaEn)}
+                </Dato>
+              )}
               <Dato etiqueta="Exige segunda aprobación">
                 {siONo(correccion.requiereSegundaAprobacion)}
               </Dato>

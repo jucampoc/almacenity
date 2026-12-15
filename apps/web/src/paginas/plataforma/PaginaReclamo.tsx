@@ -8,6 +8,7 @@ import { MensajeError } from '../../componentes/MensajeError';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { CambiosContacto } from './CambiosContacto';
 import { CargandoSoporte } from './CargandoSoporte';
 import { CorreccionesDelCaso } from './CorreccionesDelCaso';
 import { Dato } from './Dato';
@@ -147,6 +148,7 @@ export function PaginaReclamo() {
         <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-2">
           <div className="flex flex-col gap-4">
             <DatosCaso caso={caso} />
+            <CambiosContacto cambios={caso.cambiosContacto} />
             <section aria-labelledby="titulo-historial" className={CLASES_TARJETA}>
               <h2 id="titulo-historial" className="text-subtitulo font-semibold text-texto">
                 Decisiones

@@ -57,8 +57,11 @@ export const FUNCIONES_PLATAFORMA = [
   'revisar_reclamo_operador(text, integer, text, text, integer)',
   'aprobar_reclamo_operador(text, integer, integer, text, text)',
   'consultar_rechazos_telefono_operador(text, integer, integer, integer)',
-  'consultar_correcciones_vinculo_operador(text, integer, integer, text, integer, integer)',
-  'proponer_correccion_vinculo_operador(text, integer, integer, text)',
+  'cambios_contacto_reclamo_operador(text, integer)',
+  'consultar_solicitudes_separacion_operador(text, integer, text, integer, integer)',
+  'consultar_correcciones_vinculo_operador(text, integer, integer, integer, text, text, integer, integer)',
+  'proponer_separacion_perfil_operador(text, integer, text)',
+  'proponer_revinculacion_operador(text, integer, integer, text)',
   'aprobar_correccion_vinculo_operador(text, integer, text, text)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {

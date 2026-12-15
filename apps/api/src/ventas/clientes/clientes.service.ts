@@ -165,12 +165,17 @@ export class ClientesService {
       if (telefono !== undefined && telefono !== digitosDe(cliente.telefono ?? '')) {
         await exigirTelefonoDisponible(repositorio, tx, telefono, cliente.id);
       }
-      const actualizado = await repositorio.actualizar(tx, id, {
-        nombre: solicitud.nombre?.trim(),
-        telefono,
-        direccion: solicitud.direccion?.trim(),
-        correoContacto: normalizarContacto(solicitud.correoContacto),
-      });
+      const actualizado = await repositorio.actualizar(
+        tx,
+        id,
+        {
+          nombre: solicitud.nombre?.trim(),
+          telefono,
+          direccion: solicitud.direccion?.trim(),
+          correoContacto: normalizarContacto(solicitud.correoContacto),
+        },
+        actor.sub,
+      );
       return aPerfilCliente(actualizado);
     });
   }

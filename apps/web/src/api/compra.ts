@@ -3,6 +3,7 @@ import type {
   CondicionesRegistroCliente,
   EstadoPerfilCompra,
   EstadoPromociones,
+  EstadoSeparacionPerfil,
   LineaTraspasoCompra,
   RespuestaSolicitudEnviada,
   ResultadoActivacion,
@@ -110,6 +111,28 @@ export function confirmarReclamo(correo: string, codigo: string): Promise<Result
   return solicitar<ResultadoReclamoPerfil>('/ventas/compra/reclamos/correo/confirmar', {
     metodo: 'POST',
     cuerpo: { correo, codigo },
+  });
+}
+
+export const clavesSeparacion = {
+  estado: ['separacion-perfil'] as const,
+};
+
+export function consultarSeparacion(): Promise<EstadoSeparacionPerfil> {
+  return solicitar<EstadoSeparacionPerfil>('/ventas/compra/perfil/separacion');
+}
+
+export function solicitarSeparacion(contrasena: string): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/ventas/compra/perfil/separacion', {
+    metodo: 'POST',
+    cuerpo: { contrasena, confirmo: true },
+  });
+}
+
+export function confirmarSeparacion(codigo: string): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/ventas/compra/perfil/separacion/confirmar', {
+    metodo: 'POST',
+    cuerpo: { codigo },
   });
 }
 

@@ -137,6 +137,11 @@ const LLAVES_POSTERIORES_A_LA_MIGRACION = [
   { tabla: 'autorizaciones_promociones', nombre: 'autorizaciones_promociones_cliente_id_fkey' },
   { tabla: 'rechazos_telefono_cliente', nombre: 'rechazos_telefono_cliente_cliente_id_fkey' },
   { tabla: 'evidencias_reclamo_perfil', nombre: 'evidencias_reclamo_perfil_cliente_id_fkey' },
+  {
+    tabla: 'solicitudes_separacion_perfil',
+    nombre: 'solicitudes_separacion_perfil_cliente_id_fkey',
+  },
+  { tabla: 'cambios_correo_contacto', nombre: 'cambios_correo_contacto_cliente_id_fkey' },
 ];
 
 async function restaurarEstadoAnterior(cliente: PoolClient): Promise<void> {

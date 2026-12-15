@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { clavesSoporte, obtenerCaso, proponerCorreccion } from '../../api/soporte';
+import { clavesSoporte, obtenerCaso, revincularPerfil } from '../../api/soporte';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
 import { TAMANO_ICONO } from '../../componentes/iconos';
@@ -10,15 +10,22 @@ import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
 import { Dato } from './Dato';
 import { FormularioDecision } from './FormularioDecision';
-import { CLASES_TARJETA, PERMISO_REVISAR, RUTA_CORRECCIONES, RUTA_RECLAMOS, siONo } from './textos';
+import {
+  CLASES_TARJETA,
+  PERMISO_REVISAR,
+  RUTA_CORRECCIONES,
+  RUTA_RECLAMOS,
+  admiteRevinculacion,
+  siONo,
+} from './textos';
 import { useOperador } from './useOperador';
 
-export function PaginaNuevaCorreccion() {
+export function PaginaRevincular() {
   const { id } = useParams();
   const numero = Number(id);
   const navegar = useNavigate();
   const { permisos } = useOperador();
-  useTituloDocumento('Corregir un vínculo');
+  useTituloDocumento('Revincular un perfil');
   const consulta = useQuery({
     queryKey: clavesSoporte.caso(numero),
     queryFn: function () {
@@ -41,24 +48,19 @@ export function PaginaNuevaCorreccion() {
   } else {
     const caso = consulta.data;
     const { evidencia } = caso;
-    if (
-      !evidencia ||
-      !caso.perfilDeOtraCuenta ||
-      caso.estado !== 'pendiente' ||
-      !permisos.includes(PERMISO_REVISAR)
-    ) {
-      contenido = <EstadoVacio mensaje="Este caso no permite proponer una corrección." />;
+    if (!evidencia || !admiteRevinculacion(caso) || !permisos.includes(PERMISO_REVISAR)) {
+      contenido = <EstadoVacio mensaje="Este caso no permite proponer una revinculación." />;
     } else {
       contenido = (
         <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-2">
           <section aria-labelledby="titulo-vinculo" className={CLASES_TARJETA}>
             <h2 id="titulo-vinculo" className="text-subtitulo font-semibold text-texto">
-              Qué se corrige
+              Qué cambia
             </h2>
             <p className="text-cuerpo text-texto">
-              El perfil deja de estar vinculado a la cuenta que lo tiene. Los pedidos siguen en el
-              perfil y esa cuenta deja de verlos. Quien reclama no queda vinculado: su caso se
-              resuelve después, por separado.
+              El perfil pasa a la cuenta que demostró control de su contacto
+              {caso.perfilDeOtraCuenta && ' y la cuenta que lo tiene hoy deja de verlo'}. Los
+              pedidos no se mueven: siguen en el perfil.
             </p>
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Dato etiqueta="Caso">{caso.id}</Dato>
@@ -67,22 +69,21 @@ export function PaginaNuevaCorreccion() {
                 Código enviado al correo del perfil, confirmado el{' '}
                 {formatearFechaHora(evidencia.demostradaEn)}
               </Dato>
-              <Dato etiqueta="Hay historiales distintos">{siONo(caso.historialesDistintos)}</Dato>
+              <Dato etiqueta="El perfil es de otra cuenta">{siONo(caso.perfilDeOtraCuenta)}</Dato>
             </dl>
           </section>
           <FormularioDecision
-            titulo="Proponer la corrección"
+            titulo="Proponer la revinculación"
             opciones={[
               {
-                valor: 'separar',
-                texto: 'Separar el perfil de su cuenta actual',
-                ayuda: caso.historialesDistintos
-                  ? 'Hay historiales distintos: otra persona debe aprobarlo antes de que cambie algo.'
-                  : 'El perfil no tiene pedidos: se separa al registrar la decisión.',
+                valor: 'revincular',
+                texto: 'Vincular el perfil a la cuenta que reclama',
+                ayuda:
+                  'Si el perfil tiene pedidos, otra persona debe aprobarlo antes de que cambie algo. Si no, se aplica al registrar la decisión.',
               },
             ]}
             registrar={async function (_decision, motivo) {
-              const { id: correccion } = await proponerCorreccion({
+              const { id: correccion } = await revincularPerfil({
                 reclamoId: caso.id,
                 evidenciaId: evidencia.id,
                 motivo,
@@ -104,7 +105,7 @@ export function PaginaNuevaCorreccion() {
         <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
         Volver al caso
       </Link>
-      <h1 className="text-titulo font-bold text-texto">Corregir un vínculo equivocado</h1>
+      <h1 className="text-titulo font-bold text-texto">Revincular a otra cuenta</h1>
       {contenido}
     </>
   );
