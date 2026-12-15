@@ -9,13 +9,10 @@ export interface CandidatoReclamo {
   usuarioId: number | null;
   activo: boolean;
   conPedidos: boolean;
+  separado: boolean;
 }
 
-export interface PerfilPropio {
-  conPedidos: boolean;
-}
-
-export interface PerfilReclamado extends Omit<CandidatoReclamo, 'conPedidos'> {
+export interface PerfilReclamado extends Omit<CandidatoReclamo, 'conPedidos' | 'separado'> {
   correoContacto: string | null;
 }
 
@@ -45,7 +42,7 @@ export class ReclamosRepository {
     return tx.$queryRaw<CandidatoReclamo[]>`
       SELECT c.id, c.usuario_id AS "usuarioId", c.activo, EXISTS (
         SELECT 1 FROM pedidos p WHERE p.empresa_id = c.empresa_id AND p.cliente_id = c.id
-      ) AS "conPedidos"
+      ) AS "conPedidos", c.vinculo_separado_en IS NOT NULL AS "separado"
       FROM clientes c
       WHERE c.empresa_id = ${empresaId} AND c.usuario_id IS DISTINCT FROM ${usuarioId}
         AND regexp_replace(coalesce(c.telefono, ''), '[^0-9]', '', 'g') = ${digitos}
@@ -61,24 +58,17 @@ export class ReclamosRepository {
     return tx.$queryRaw<CandidatoReclamo[]>`
       SELECT c.id, c.usuario_id AS "usuarioId", c.activo, EXISTS (
         SELECT 1 FROM pedidos p WHERE p.empresa_id = c.empresa_id AND p.cliente_id = c.id
-      ) AS "conPedidos"
+      ) AS "conPedidos", c.vinculo_separado_en IS NOT NULL AS "separado"
       FROM clientes c
       WHERE c.empresa_id = ${empresaId} AND c.usuario_id IS DISTINCT FROM ${usuarioId}
         AND c.correo_contacto = ${correo}
       ORDER BY c.creado_en, c.id`;
   }
 
-  async perfilPropio(
-    tx: Transaccion,
-    empresaId: number,
-    usuarioId: number,
-  ): Promise<PerfilPropio | null> {
-    const filas = await tx.$queryRaw<PerfilPropio[]>`
-      SELECT EXISTS (
-        SELECT 1 FROM pedidos p WHERE p.empresa_id = c.empresa_id AND p.cliente_id = c.id
-      ) AS "conPedidos"
-      FROM clientes c WHERE c.empresa_id = ${empresaId} AND c.usuario_id = ${usuarioId}`;
-    return filas[0] ?? null;
+  async tienePerfil(tx: Transaccion, empresaId: number, usuarioId: number): Promise<boolean> {
+    const filas = await tx.$queryRaw<unknown[]>`
+      SELECT 1 FROM clientes WHERE empresa_id = ${empresaId} AND usuario_id = ${usuarioId}`;
+    return filas.length > 0;
   }
 
   async bloquearPerfil(

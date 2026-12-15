@@ -20,6 +20,9 @@ import { MfaPlataformaService } from './mfa/mfa-plataforma.service';
 import { PasskeysPlataformaController } from './mfa/passkeys-plataforma.controller';
 import { PasskeysPlataformaService } from './mfa/passkeys-plataforma.service';
 import { WebauthnPlataformaRepository } from './mfa/webauthn-plataforma.repository';
+import { CorreccionesVinculoController } from './correcciones-vinculo/correcciones-vinculo.controller';
+import { CorreccionesVinculoRepository } from './correcciones-vinculo/correcciones-vinculo.repository';
+import { CorreccionesVinculoService } from './correcciones-vinculo/correcciones-vinculo.service';
 import { ReclamosPlataformaController } from './reclamos/reclamos-plataforma.controller';
 import { ReclamosPlataformaRepository } from './reclamos/reclamos-plataforma.repository';
 import { ReclamosPlataformaService } from './reclamos/reclamos-plataforma.service';
@@ -42,6 +45,7 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     PasskeysPlataformaController,
     EmpresasPlataformaController,
     ReclamosPlataformaController,
+    CorreccionesVinculoController,
   ],
   providers: [
     OrigenPlataformaService,
@@ -55,6 +59,8 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     PasskeysPlataformaService,
     ReclamosPlataformaRepository,
     ReclamosPlataformaService,
+    CorreccionesVinculoRepository,
+    CorreccionesVinculoService,
     WebauthnPlataformaRepository,
     VerificacionCorreoService,
     EnvioEnlacesService,

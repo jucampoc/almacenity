@@ -39,7 +39,7 @@ export async function intentar(
   }
 }
 
-const TABLAS_SIN_ACTUALIZADO_EN = ['revisiones_reclamo_operador'];
+const TABLAS_SIN_ACTUALIZADO_EN = ['revisiones_reclamo_operador', 'correcciones_vinculo_operador'];
 
 export async function insertar(
   cliente: PoolClient,

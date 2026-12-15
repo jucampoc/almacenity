@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   ServiceUnavailableException,
@@ -32,16 +33,17 @@ import { digitosDe } from '../../seguridad/seguridad.service';
 import { CompraRepository } from './compra.repository';
 import { MENSAJE_COMPRA_SOLO_CLIENTES } from './compra.service';
 import {
+  MENSAJE_CUENTA_CON_PERFIL,
   MENSAJE_PERFIL_VINCULADO,
   MENSAJE_RECLAMO_CODIGO_NO_VALIDO,
   MENSAJE_RECLAMO_CODIGO_SOLICITADO,
   MENSAJE_RECLAMO_REGISTRADO,
 } from './reglas-compra';
+import type { Transaccion } from '../../seguridad/seguridad.repository';
 import {
   ReclamosRepository,
   type CandidatoReclamo,
   type MotivoReclamo,
-  type PerfilPropio,
 } from './reclamos.repository';
 
 interface Evaluacion {
@@ -49,20 +51,17 @@ interface Evaluacion {
   requiereSegundaAprobacion: boolean;
 }
 
-export function evaluarReclamo(
-  candidatos: CandidatoReclamo[],
-  propio: PerfilPropio | null,
-): Evaluacion {
+export function evaluarReclamo(candidatos: CandidatoReclamo[]): Evaluacion {
   if (candidatos.length === 0) {
     return { motivo: 'sin_coincidencia', requiereSegundaAprobacion: false };
   }
   const requiereSegundaAprobacion = candidatos.some(function (candidato) {
-    return candidato.conPedidos && (candidato.usuarioId !== null || propio?.conPedidos === true);
+    return candidato.conPedidos && (candidato.usuarioId !== null || candidato.separado);
   });
   const conflicto =
-    propio !== null ||
     candidatos.length > 1 ||
     candidatos[0].usuarioId !== null ||
+    candidatos[0].separado ||
     !candidatos[0].activo;
   return {
     motivo: conflicto ? 'conflicto' : 'contacto_no_verificable',
@@ -93,29 +92,52 @@ export class ReclamosService {
     };
   }
 
+  private async exigirSinPerfil(
+    tx: Transaccion,
+    empresaId: number,
+    usuarioId: number,
+  ): Promise<void> {
+    if (await this.repositorio.tienePerfil(tx, empresaId, usuarioId)) {
+      throw new ConflictException(MENSAJE_CUENTA_CON_PERFIL);
+    }
+  }
+
+  private exigirReclamo(usuario: UsuarioAutenticado): Promise<void> {
+    const exigir = this.exigirSinPerfil.bind(this);
+    return this.repositorio.enEmpresa(usuario.empresaId, function (tx) {
+      return exigir(tx, usuario.empresaId, usuario.sub);
+    });
+  }
+
   async porTelefono(
     usuario: UsuarioAutenticado,
     solicitud: SolicitudReclamoPerfil,
     ip: string,
   ): Promise<RespuestaSolicitudEnviada> {
     const intento = this.intento(usuario, ip);
+    await this.exigirReclamo(usuario);
     await this.limites.exigir(intento);
     await this.limites.registrarFallo(intento);
     const telefono = digitosDe(solicitud.telefono);
     const repositorio = this.repositorio;
+    const compras = this.compras;
+    const exigirSinPerfil = this.exigirSinPerfil.bind(this);
     await repositorio.enEmpresa(usuario.empresaId, async function (tx) {
+      if (!(await compras.bloquearCuentaCliente(tx, usuario.sub))) {
+        throw new ForbiddenException(MENSAJE_COMPRA_SOLO_CLIENTES);
+      }
+      await exigirSinPerfil(tx, usuario.empresaId, usuario.sub);
       const candidatos = await repositorio.candidatosPorTelefono(
         tx,
         usuario.empresaId,
         usuario.sub,
         telefono,
       );
-      const propio = await repositorio.perfilPropio(tx, usuario.empresaId, usuario.sub);
       await repositorio.registrarCaso(tx, usuario.empresaId, {
         usuarioId: usuario.sub,
         clienteId: candidatos[0]?.id ?? null,
         telefono,
-        ...evaluarReclamo(candidatos, propio),
+        ...evaluarReclamo(candidatos),
       });
     });
     return { mensaje: MENSAJE_RECLAMO_REGISTRADO };
@@ -127,6 +149,7 @@ export class ReclamosService {
     ip: string,
   ): Promise<RespuestaSolicitudEnviada> {
     const intento = this.intento(usuario, ip);
+    await this.exigirReclamo(usuario);
     if (!this.envio.disponible()) {
       throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
     }
@@ -146,7 +169,10 @@ export class ReclamosService {
     const compras = this.compras;
     const codigos = this.codigos;
     const codigo = await repositorio.enEmpresa(empresaId, async function (tx) {
-      if (!(await compras.bloquearCuentaCliente(tx, usuarioId))) {
+      if (
+        !(await compras.bloquearCuentaCliente(tx, usuarioId)) ||
+        (await repositorio.tienePerfil(tx, empresaId, usuarioId))
+      ) {
         return null;
       }
       const candidatos = await repositorio.candidatosPorCorreo(tx, empresaId, usuarioId, correo);
@@ -155,7 +181,7 @@ export class ReclamosService {
           usuarioId,
           clienteId: candidatos[0]?.id ?? null,
           correo,
-          ...evaluarReclamo(candidatos, await repositorio.perfilPropio(tx, empresaId, usuarioId)),
+          ...evaluarReclamo(candidatos),
         });
         return null;
       }
@@ -182,18 +208,21 @@ export class ReclamosService {
     ip: string,
   ): Promise<ResultadoReclamoPerfil> {
     const intento = this.intento(usuario, ip);
+    await this.exigirReclamo(usuario);
     await this.limites.exigir(intento);
     const { empresaId, sub: usuarioId } = usuario;
     const correo = normalizarCorreoCuenta(solicitud.correo);
     const repositorio = this.repositorio;
     const compras = this.compras;
     const codigos = this.codigos;
+    const exigirSinPerfil = this.exigirSinPerfil.bind(this);
     const resultado = await repositorio.enEmpresa<'vinculado' | 'en_revision' | null>(
       empresaId,
       async function (tx) {
         if (!(await compras.bloquearCuentaCliente(tx, usuarioId))) {
           return null;
         }
+        await exigirSinPerfil(tx, empresaId, usuarioId);
         const pendiente = await codigos.bloquearPendiente(
           tx,
           empresaId,
@@ -221,10 +250,7 @@ export class ReclamosService {
           return null;
         }
         const candidatos = await repositorio.candidatosPorCorreo(tx, empresaId, usuarioId, correo);
-        const evaluacion = evaluarReclamo(
-          candidatos,
-          await repositorio.perfilPropio(tx, empresaId, usuarioId),
-        );
+        const evaluacion = evaluarReclamo(candidatos);
         if (evaluacion.motivo === 'contacto_no_verificable') {
           await repositorio.vincular(tx, empresaId, perfil.id, usuarioId);
           return 'vinculado';

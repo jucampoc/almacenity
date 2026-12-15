@@ -11,10 +11,17 @@ import { CLASES_BOTON_TEXTO } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { CargandoSoporte } from './CargandoSoporte';
 import { FormularioOperador, MfaOperador } from './AccesoOperador';
-import { PERMISO_RECHAZOS, PERMISO_VER, RUTA_RECHAZOS, RUTA_RECLAMOS } from './textos';
+import {
+  PERMISO_RECHAZOS,
+  PERMISO_VER,
+  RUTA_CORRECCIONES,
+  RUTA_RECHAZOS,
+  RUTA_RECLAMOS,
+} from './textos';
 
 const ENLACES = [
   { ruta: RUTA_RECLAMOS, texto: 'Reclamos', permiso: PERMISO_VER },
+  { ruta: RUTA_CORRECCIONES, texto: 'Correcciones', permiso: PERMISO_VER },
   { ruta: RUTA_RECHAZOS, texto: 'Rechazos por teléfono', permiso: PERMISO_RECHAZOS },
 ];
 

@@ -201,6 +201,12 @@ export class VentasRepository {
 
   buscarClienteDeUsuario(usuarioId: number, tx?: Transaccion): Promise<ClienteDeUsuario | null> {
     return this.prisma.conTransaccion(tx, async function (cliente) {
+      if (tx) {
+        await cliente.$executeRaw`
+          SELECT id FROM clientes
+          WHERE empresa_id = ${empresaExigida()} AND usuario_id = ${usuarioId}
+          FOR KEY SHARE`;
+      }
       return cliente.cliente.findUnique({
         where: { usuarioId, empresaId: empresaExigida() },
         select: { id: true, empresaId: true, activo: true },

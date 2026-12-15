@@ -11,8 +11,10 @@ export const MENSAJE_RESULTADO_NO_VALIDO =
   'Este enlace de resultado venció o ya se usó. Consulta tu pedido en «Mis pedidos».';
 export const MENSAJE_PERFIL_INACTIVO =
   'Tu perfil de cliente en esta tienda está inactivo y no puede hacer pedidos nuevos. Puedes consultar tus pedidos anteriores.';
+export const MENSAJE_CUENTA_CON_PERFIL =
+  'Tu cuenta ya tiene un perfil en esta tienda y no puede reclamar otro. Tu perfil y tus pedidos siguen igual.';
 export const MENSAJE_RECLAMO_REGISTRADO =
-  'Recibimos tu solicitud. El caso queda pendiente de una revisión de seguridad; mientras tanto, tu cuenta y ese perfil siguen separados.';
+  'Recibimos tu solicitud. El caso queda pendiente de una revisión de seguridad; mientras tanto, tu cuenta y ese perfil siguen separados. Si creas un perfil propio antes de la respuesta, tu cuenta conserva ese y ya no podrá recibir el otro.';
 export const MENSAJE_RECLAMO_CODIGO_SOLICITADO =
   'Si hay un perfil de esta tienda con ese correo de contacto, enviamos allí un código que vence en 10 minutos. Escríbelo para confirmar que el perfil es tuyo.';
 export const MENSAJE_RECLAMO_CODIGO_NO_VALIDO =

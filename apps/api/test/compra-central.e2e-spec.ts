@@ -36,6 +36,7 @@ import {
 import { MENSAJE_SIN_CLIENTE } from './../src/ventas/ventas.service';
 import {
   MENSAJE_PERFIL_INACTIVO,
+  MENSAJE_CUENTA_CON_PERFIL,
   MENSAJE_PERFIL_VINCULADO,
   MENSAJE_RECLAMO_CODIGO_NO_VALIDO,
   MENSAJE_RECLAMO_CODIGO_SOLICITADO,
@@ -1056,7 +1057,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         where: { usuarioId: duenoAjeno.id },
         data: { telefono },
       });
-      const { sesion, id } = await clienteConPerfil();
+      const { sesion, id } = await cuentaNueva();
 
       const conflicto = await reclamar(sesion, { telefono, confirmo: true }).expect(202);
       const sinCoincidencia = await reclamar(sesion, {
@@ -1074,7 +1075,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         },
         { clienteId: null, motivo: 'sin_coincidencia', origen: 'compra', segunda: false },
       ]);
-      expect(await prisma.cliente.count({ where: { usuarioId: id } })).toBe(1);
+      expect(await prisma.cliente.count({ where: { usuarioId: id } })).toBe(0);
     });
 
     it('un perfil de otra empresa con el mismo teléfono no es candidato', async function () {
@@ -1087,7 +1088,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
           direccion: 'Calle B',
         },
       });
-      const { sesion, id } = await clienteConPerfil();
+      const { sesion, id } = await cuentaNueva();
 
       await reclamar(sesion, { telefono, confirmo: true }).expect(202);
       expect(await casos(id)).toEqual([
@@ -1192,7 +1193,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
           return pedido.numero;
         }),
       ).toEqual([rows[0].numero]);
-      await confirmar(sesion, correo, codigoRecibido(correo)).expect(400);
+      await confirmar(sesion, correo, codigoRecibido(correo)).expect(409);
     });
 
     it('un código incorrecto, vencido, de otra cuenta o de otra empresa responde el mismo 400 y no vincula', async function () {
@@ -1280,24 +1281,23 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       expect(await prisma.cliente.count({ where: { usuarioId: id } })).toBe(0);
     });
 
-    it('si la cuenta ya tiene perfil o el perfil ya es de otra cuenta, registra el caso con su prueba y no vincula; sin pedidos en ambos no pide segunda aprobación (D96, D171)', async function () {
+    it('una cuenta con perfil no reclama (D174); si el perfil ya es de otra cuenta, registra el caso con su prueba y no vincula (D171)', async function () {
       const correo = correoContacto();
       const perfil = await perfilDelPanel(correo);
       const conPerfil = await clienteConPerfil();
-      await pedirCodigo(conPerfil.sesion, correo);
-      const enRevision = await confirmar(conPerfil.sesion, correo, codigoRecibido(correo)).expect(
-        200,
-      );
-      expect(enRevision.body).toEqual({ vinculado: false, mensaje: MENSAJE_RECLAMO_REGISTRADO });
+      const rechazo = await peticionCentral(
+        app,
+        'post',
+        '/api/ventas/compra/reclamos/correo',
+        conPerfil.sesion,
+      )
+        .send({ correo, confirmo: true })
+        .expect(409);
+      expect(mensaje(rechazo.body)).toBe(MENSAJE_CUENTA_CON_PERFIL);
+      await tareas.esperar();
+      expect(mensajesPara(buzon, correo)).toHaveLength(0);
+      expect(await casosDe(conPerfil.id)).toEqual([]);
       expect((await titular(perfil.id)).usuarioId).toBeNull();
-      expect(await casosDe(conPerfil.id)).toEqual([
-        {
-          clienteId: perfil.id,
-          motivo: 'conflicto',
-          requiereSegundaAprobacion: false,
-          correoDeclarado: correo,
-        },
-      ]);
 
       const primera = await cuentaNueva();
       await pedirCodigo(primera.sesion, correo);
@@ -1305,7 +1305,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       const segunda = await cuentaNueva();
       await pedirCodigo(segunda.sesion, correo);
       const ajeno = await confirmar(segunda.sesion, correo, codigoRecibido(correo)).expect(200);
-      expect(ajeno.body).toEqual(enRevision.body);
+      expect(ajeno.body).toEqual({ vinculado: false, mensaje: MENSAJE_RECLAMO_REGISTRADO });
       expect((await titular(perfil.id)).usuarioId).toBe(primera.id);
       expect((await casosDe(segunda.id))[0]).toMatchObject({ requiereSegundaAprobacion: false });
       expect(
@@ -1314,7 +1314,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
           select: { reclamo: { select: { usuarioId: true } } },
           orderBy: { id: 'asc' },
         }),
-      ).toEqual([{ reclamo: { usuarioId: conPerfil.id } }, { reclamo: { usuarioId: segunda.id } }]);
+      ).toEqual([{ reclamo: { usuarioId: segunda.id } }]);
       await expect(
         poolPropietario().query('UPDATE clientes SET usuario_id = $1 WHERE id = $2', [
           segunda.id,
@@ -1361,7 +1361,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
             return respuesta.status;
           })
           .sort(),
-      ).toEqual([200, 200, 400, 400]);
+      ).toEqual([200, 200, 400, 409]);
       const final = await titular(perfil.id);
       expect([cuentas[0].id, cuentas[1].id]).toContain(final.usuarioId);
     });

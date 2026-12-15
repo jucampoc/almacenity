@@ -317,6 +317,32 @@ const CASOS_LLAVE: CasoLlave[] = [
     },
   },
   {
+    llave: 'correcciones_vinculo_operador_evidencia_id_fkey',
+    tabla: 'correcciones_vinculo_operador',
+    fila: async function (cliente, destino, propia) {
+      const reclamoDestino = await reclamoEn(cliente, destino);
+      const evidencia = await insertar(cliente, 'evidencias_reclamo_perfil', {
+        empresa_id: destino.empresaId,
+        reclamo_id: reclamoDestino,
+        cliente_id: destino.cliente.id,
+        tipo: 'codigo_correo_contacto',
+      });
+      return {
+        empresa_id: propia.empresaId,
+        reclamo_id:
+          destino.empresaId === propia.empresaId
+            ? reclamoDestino
+            : await reclamoEn(cliente, propia),
+        evidencia_id: evidencia.id,
+        cliente_id: destino.cliente.id,
+        cuenta_separada_id: 1,
+        motivo: 'Motivo de prueba',
+        requiere_segunda_aprobacion: false,
+        propuesta_por: await operadorEn(cliente),
+      };
+    },
+  },
+  {
     llave: 'codigos_resultado_compra_pedido_id_fkey',
     tabla: 'codigos_resultado_compra',
     fila: function (_cliente, destino, propia, caso) {
@@ -768,7 +794,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
   });
 
   describe('llaves foráneas hacia registros padre de la misma empresa', function () {
-    it('cubre las 34 llaves entre tablas de negocio', async function () {
+    it('cubre las 35 llaves entre tablas de negocio', async function () {
       const llaves = await prisma.$queryRawUnsafe<{ nombre: string }[]>(
         `SELECT c."conname" AS "nombre" FROM pg_constraint c
          WHERE c."contype" = 'f' AND c."connamespace" = 'public'::regnamespace
@@ -781,7 +807,8 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
              'passkeys_operador'::regclass, 'desafios_webauthn_operador'::regclass,
              'cambios_subdominio_empresa'::regclass, 'invitaciones_dueno'::regclass,
              'eventos_estado_empresa'::regclass, 'codigos_empresa'::regclass,
-             'aprobaciones_reclamo_operador'::regclass)
+             'aprobaciones_reclamo_operador'::regclass,
+             'aprobaciones_correccion_operador'::regclass)
            AND c."confrelid" <> 'operadores_plataforma'::regclass
          ORDER BY c."conname"::text COLLATE "C"`,
       );

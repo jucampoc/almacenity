@@ -102,6 +102,22 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (D170 a D173): registra la segunda aprobación de otra persona con una función acotada, permiso propio y reautenticación.',
   },
+  'GET /api/plataforma/correcciones-vinculo': {
+    exclusion:
+      'Ruta de plataforma (D174): lista las correcciones excepcionales de vínculos, con plataforma.reclamos.ver; sin contactos, pedidos ni identificadores de cuentas o perfiles.',
+  },
+  'GET /api/plataforma/correcciones-vinculo/:id': {
+    exclusion:
+      'Ruta de plataforma (D174): detalle de una corrección con su evidencia, responsables, motivos y fechas; sin datos de clientes.',
+  },
+  'POST /api/plataforma/correcciones-vinculo': {
+    exclusion:
+      'Ruta de plataforma (D174): propone separar un perfil de su cuenta con una función acotada, permiso propio, prueba de control y reautenticación.',
+  },
+  'POST /api/plataforma/correcciones-vinculo/:id/aprobacion': {
+    exclusion:
+      'Ruta de plataforma (D174): segunda aprobación de otra persona con una función acotada, permiso propio y reautenticación.',
+  },
   'GET /api/plataforma/rechazos-telefono': {
     exclusion:
       'Ruta de plataforma (D170 a D173): lista huellas recortadas de los rechazos de una empresa, con permiso propio; nunca el número ni el perfil.',

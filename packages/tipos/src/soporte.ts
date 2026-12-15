@@ -20,6 +20,7 @@ export type ImpedimentoVinculo =
   | 'empresa_no_disponible'
   | 'cuenta_no_disponible'
   | 'cuenta_con_perfil'
+  | 'perfil_de_otra_cuenta'
   | 'perfil_no_disponible'
   | 'ya_vinculado'
   | 'contacto_cambiado'
@@ -98,6 +99,55 @@ export interface SolicitudAprobacionReclamo {
 export interface ResultadoCasoReclamo {
   id: number;
   estado: EstadoCasoReclamo;
+}
+
+export const ESTADOS_CORRECCION_VINCULO = ['por_aprobar', 'separado', 'rechazada'] as const;
+export type EstadoCorreccionVinculo = (typeof ESTADOS_CORRECCION_VINCULO)[number];
+
+export type ImpedimentoSeparacion =
+  | 'empresa_no_disponible'
+  | 'sin_otra_cuenta'
+  | 'contacto_cambiado'
+  | 'contacto_repetido'
+  | 'prueba_usada'
+  | 'caso_cambiado';
+
+export interface CorreccionVinculo {
+  id: number;
+  reclamoId: number;
+  empresa: string;
+  estado: EstadoCorreccionVinculo;
+  motivo: string;
+  evidencia: Omit<EvidenciaCasoReclamo, 'id'>;
+  requiereSegundaAprobacion: boolean;
+  propuestaPor: string;
+  propuestaEn: string;
+  propia: boolean;
+  impedimento: ImpedimentoSeparacion | null;
+  aprobacion: RevisionCasoReclamo['aprobacion'];
+}
+
+export interface PaginaCorreccionesVinculo {
+  correcciones: CorreccionVinculo[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+}
+
+export interface SolicitudCorreccionVinculo {
+  reclamoId: number;
+  evidenciaId: number;
+  motivo: string;
+}
+
+export interface SolicitudAprobacionCorreccion {
+  decision: DecisionAprobacion;
+  motivo: string;
+}
+
+export interface ResultadoCorreccionVinculo {
+  id: number;
+  estado: EstadoCorreccionVinculo;
 }
 
 export interface RechazoTelefonoRegistrado {

@@ -1,13 +1,19 @@
 import type {
+  CorreccionVinculo,
   DetalleCasoReclamo,
   EstadoCasoReclamo,
+  EstadoCorreccionVinculo,
   EstadoMfaOperador,
   EstadoSesionOperador,
   PaginaCasosReclamo,
+  PaginaCorreccionesVinculo,
   PaginaRechazosTelefono,
   RegistroTotpCuenta,
   ResultadoCasoReclamo,
+  ResultadoCorreccionVinculo,
+  SolicitudAprobacionCorreccion,
   SolicitudAprobacionReclamo,
+  SolicitudCorreccionVinculo,
   SolicitudRevisionReclamo,
 } from '@almacenity/tipos';
 import type {
@@ -26,10 +32,22 @@ export const clavesSoporte = {
   caso: function (id: number) {
     return ['plataforma', 'reclamos', id] as const;
   },
+  correcciones: function (filtro: FiltroCorrecciones) {
+    return ['plataforma', 'correcciones', filtro] as const;
+  },
+  correccion: function (id: number) {
+    return ['plataforma', 'correcciones', id] as const;
+  },
   rechazos: function (empresaId: number, pagina: number) {
     return ['plataforma', 'rechazos', { empresaId, pagina }] as const;
   },
 };
+
+export interface FiltroCorrecciones {
+  estado: EstadoCorreccionVinculo | '';
+  reclamoId: number | null;
+  pagina: number;
+}
 
 interface RespuestaFactor {
   mfaCompletado: true;
@@ -131,6 +149,34 @@ export function aprobarCaso(
   solicitud: SolicitudAprobacionReclamo,
 ): Promise<ResultadoCasoReclamo> {
   return enviar(`reclamos/${id}/aprobacion`, solicitud);
+}
+
+export function listarCorrecciones(filtro: FiltroCorrecciones): Promise<PaginaCorreccionesVinculo> {
+  const parametros = new URLSearchParams({ pagina: String(filtro.pagina) });
+  if (filtro.estado) {
+    parametros.set('estado', filtro.estado);
+  }
+  if (filtro.reclamoId !== null) {
+    parametros.set('reclamoId', String(filtro.reclamoId));
+  }
+  return consultar(`correcciones-vinculo?${parametros.toString()}`);
+}
+
+export function obtenerCorreccion(id: number): Promise<CorreccionVinculo> {
+  return consultar(`correcciones-vinculo/${id}`);
+}
+
+export function proponerCorreccion(
+  solicitud: SolicitudCorreccionVinculo,
+): Promise<ResultadoCorreccionVinculo> {
+  return enviar('correcciones-vinculo', solicitud);
+}
+
+export function aprobarCorreccion(
+  id: number,
+  solicitud: SolicitudAprobacionCorreccion,
+): Promise<ResultadoCorreccionVinculo> {
+  return enviar(`correcciones-vinculo/${id}/aprobacion`, solicitud);
 }
 
 export function listarRechazos(empresaId: number, pagina: number): Promise<PaginaRechazosTelefono> {

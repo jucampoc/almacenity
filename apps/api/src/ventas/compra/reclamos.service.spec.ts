@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { TareasCuentasService } from '../../seguridad/cuentas/tareas-cuentas';
 import type { EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
@@ -6,6 +6,7 @@ import type { LimitesCuentasService } from '../../seguridad/limites-cuentas/limi
 import { hashCodigoRegistro } from '../../seguridad/registro-clientes/reglas-registro-clientes';
 import type { CompraRepository } from './compra.repository';
 import {
+  MENSAJE_CUENTA_CON_PERFIL,
   MENSAJE_PERFIL_VINCULADO,
   MENSAJE_RECLAMO_CODIGO_NO_VALIDO,
   MENSAJE_RECLAMO_CODIGO_SOLICITADO,
@@ -17,9 +18,7 @@ import { evaluarReclamo, ReclamosService } from './reclamos.service';
 const TX = { tx: true };
 const CORREO = 'ana@contacto.test';
 const CODIGO = '123456';
-const LIBRE = { id: 8, usuarioId: null, activo: true, conPedidos: false };
-const SIN_PEDIDOS = { conPedidos: false };
-const CON_PEDIDOS = { conPedidos: true };
+const LIBRE = { id: 8, usuarioId: null, activo: true, conPedidos: false, separado: false };
 
 function usuario(clase: UsuarioAutenticado['clase'] = 'cliente'): UsuarioAutenticado {
   return { sub: 9, nombre: 'Ana', empresaId: 4, clase, rolAsignado: null, permisos: [] };
@@ -27,30 +26,32 @@ function usuario(clase: UsuarioAutenticado['clase'] = 'cliente'): UsuarioAutenti
 
 describe('evaluarReclamo', function () {
   it.each([
-    ['sin candidatos', [], null, 'sin_coincidencia', false],
-    ['un perfil libre y una cuenta sin perfil', [LIBRE], null, 'contacto_no_verificable', false],
+    ['sin candidatos', [], 'sin_coincidencia', false],
+    ['un perfil libre', [LIBRE], 'contacto_no_verificable', false],
     [
       'un perfil libre con pedidos',
       [{ ...LIBRE, conPedidos: true }],
-      null,
       'contacto_no_verificable',
       false,
     ],
-    ['varios perfiles libres', [LIBRE, { ...LIBRE, id: 9 }], null, 'conflicto', false],
-    ['un perfil inactivo', [{ ...LIBRE, activo: false }], null, 'conflicto', false],
-    ['un perfil ajeno sin pedidos', [{ ...LIBRE, usuarioId: 3 }], null, 'conflicto', false],
+    ['varios perfiles libres', [LIBRE, { ...LIBRE, id: 9 }], 'conflicto', false],
+    ['un perfil inactivo', [{ ...LIBRE, activo: false }], 'conflicto', false],
+    ['un perfil ajeno sin pedidos', [{ ...LIBRE, usuarioId: 3 }], 'conflicto', false],
     [
       'un perfil ajeno con pedidos',
       [{ ...LIBRE, usuarioId: 3, conPedidos: true }],
-      null,
       'conflicto',
       true,
     ],
-    ['una cuenta con perfil y sin pedidos', [LIBRE], SIN_PEDIDOS, 'conflicto', false],
-    ['pedidos solo en la cuenta', [LIBRE], CON_PEDIDOS, 'conflicto', false],
-    ['pedidos en ambos', [{ ...LIBRE, conPedidos: true }], CON_PEDIDOS, 'conflicto', true],
-  ] as const)('%s', function (_caso, candidatos, propio, motivo, segunda) {
-    expect(evaluarReclamo([...candidatos], propio)).toEqual({
+    ['un perfil que el soporte separó', [{ ...LIBRE, separado: true }], 'conflicto', false],
+    [
+      'un perfil separado con pedidos',
+      [{ ...LIBRE, separado: true, conPedidos: true }],
+      'conflicto',
+      true,
+    ],
+  ] as const)('%s', function (_caso, candidatos, motivo, segunda) {
+    expect(evaluarReclamo([...candidatos])).toEqual({
       motivo,
       requiereSegundaAprobacion: segunda,
     });
@@ -62,7 +63,7 @@ describe('ReclamosService', function () {
     enEmpresa: jest.fn(),
     candidatosPorTelefono: jest.fn(),
     candidatosPorCorreo: jest.fn(),
-    perfilPropio: jest.fn(),
+    tienePerfil: jest.fn(),
     bloquearPerfil: jest.fn(),
     vincular: jest.fn(),
     registrarCaso: jest.fn(),
@@ -109,7 +110,7 @@ describe('ReclamosService', function () {
       return operacion(TX);
     });
     repositorio.candidatosPorCorreo.mockResolvedValue([LIBRE]);
-    repositorio.perfilPropio.mockResolvedValue(null);
+    repositorio.tienePerfil.mockResolvedValue(false);
     repositorio.registrarCaso.mockResolvedValue(55);
     repositorio.bloquearPerfil.mockResolvedValue({ ...LIBRE, correoContacto: CORREO });
     compras.bloquearCuentaCliente.mockResolvedValue(true);
@@ -139,6 +140,61 @@ describe('ReclamosService', function () {
       ).rejects.toThrow(ForbiddenException);
     }
     expect(repositorio.enEmpresa).not.toHaveBeenCalled();
+  });
+
+  describe('cuenta que ya tiene un perfil en la empresa (D174)', function () {
+    const reclamos: [string, () => Promise<unknown>][] = [
+      [
+        'por teléfono',
+        function () {
+          return servicio.porTelefono(usuario(), { telefono: '3001234567', confirmo: true }, 'ip');
+        },
+      ],
+      [
+        'por correo',
+        function () {
+          return servicio.porCorreo(usuario(), { correo: CORREO, confirmo: true }, 'ip');
+        },
+      ],
+      ['con un código pendiente', confirmar],
+    ];
+
+    function nadaRegistrado() {
+      for (const accion of [
+        repositorio.vincular,
+        repositorio.registrarCaso,
+        repositorio.registrarEvidencia,
+        codigos.emitir,
+        codigos.usar,
+        envio.enviarCodigoReclamo,
+      ]) {
+        expect(accion).not.toHaveBeenCalled();
+      }
+    }
+
+    it.each(reclamos)('%s la rechaza sin buscar otros perfiles', async function (_caso, reclamar) {
+      repositorio.tienePerfil.mockResolvedValue(true);
+      await expect(reclamar()).rejects.toThrow(new ConflictException(MENSAJE_CUENTA_CON_PERFIL));
+      await tareas.esperar();
+      expect(repositorio.candidatosPorCorreo).not.toHaveBeenCalled();
+      expect(repositorio.candidatosPorTelefono).not.toHaveBeenCalled();
+      nadaRegistrado();
+    });
+
+    it.each(reclamos)(
+      '%s vuelve a comprobarlo con la cuenta bloqueada',
+      async function (caso, reclamar) {
+        repositorio.tienePerfil.mockResolvedValueOnce(false).mockResolvedValue(true);
+        if (caso === 'por correo') {
+          await expect(reclamar()).resolves.toEqual({ mensaje: MENSAJE_RECLAMO_CODIGO_SOLICITADO });
+        } else {
+          await expect(reclamar()).rejects.toThrow(ConflictException);
+        }
+        await tareas.esperar();
+        expect(compras.bloquearCuentaCliente).toHaveBeenCalledWith(TX, 9);
+        nadaRegistrado();
+      },
+    );
   });
 
   it('por teléfono nunca vincula: registra el caso y responde igual con o sin coincidencia', async function () {
@@ -230,13 +286,12 @@ describe('ReclamosService', function () {
   });
 
   it.each([
-    ['la cuenta ya tiene perfil', SIN_PEDIDOS, [LIBRE], false],
-    ['el perfil ya es de otra cuenta', null, [{ ...LIBRE, usuarioId: 3 }], false],
-    ['el perfil ajeno tiene pedidos', null, [{ ...LIBRE, usuarioId: 3, conPedidos: true }], true],
+    ['el soporte separó antes el perfil', [{ ...LIBRE, separado: true }], false],
+    ['el perfil ya es de otra cuenta', [{ ...LIBRE, usuarioId: 3 }], false],
+    ['el perfil ajeno tiene pedidos', [{ ...LIBRE, usuarioId: 3, conPedidos: true }], true],
   ])(
     'si %s no vincula, guarda la prueba y pide la segunda aprobación solo con historiales distintos (D96, D165, D172)',
-    async function (_caso, propio, candidatos, segunda) {
-      repositorio.perfilPropio.mockResolvedValue(propio);
+    async function (_caso, candidatos, segunda) {
       repositorio.candidatosPorCorreo.mockResolvedValue(candidatos);
 
       await expect(confirmar()).resolves.toEqual({

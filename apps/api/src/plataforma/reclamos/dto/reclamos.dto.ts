@@ -21,16 +21,16 @@ import {
   type SolicitudRevisionReclamo,
 } from '@almacenity/tipos';
 
-const ENTERO_MAXIMO = 2_147_483_647;
+export const ENTERO_MAXIMO = 2_147_483_647;
 const PAGINA_MAXIMA = 100_000;
 const MENSAJE_MOTIVO = `El motivo debe tener entre ${LONGITUD_MOTIVO_SOPORTE.minima} y ${LONGITUD_MOTIVO_SOPORTE.maxima} caracteres`;
 const PATRON_MOTIVO = new RegExp(`\\S[\\s\\S]{${LONGITUD_MOTIVO_SOPORTE.minima - 2},}\\S`);
 
-function aNumero() {
+export function aNumero() {
   return Number;
 }
 
-class PaginaDto {
+export class PaginaDto {
   @Max(PAGINA_MAXIMA, { message: 'La página no es válida' })
   @Min(1, { message: 'La página no es válida' })
   @IsInt({ message: 'La página no es válida' })
@@ -54,7 +54,7 @@ export class ListarRechazosDto extends PaginaDto {
   empresaId: number;
 }
 
-class MotivoDto {
+export class MotivoDto {
   @Matches(PATRON_MOTIVO, { message: MENSAJE_MOTIVO })
   @MaxLength(LONGITUD_MOTIVO_SOPORTE.maxima, { message: MENSAJE_MOTIVO })
   @IsString({ message: 'El motivo es obligatorio' })

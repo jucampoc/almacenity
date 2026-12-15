@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, TriangleAlert } from 'lucide-react';
 import { Link, useParams } from 'react-router';
@@ -10,8 +9,11 @@ import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
+import { CorreccionesDelCaso } from './CorreccionesDelCaso';
+import { Dato } from './Dato';
 import { DecisionCaso } from './DecisionCaso';
 import {
+  CLASES_TARJETA,
   PERMISO_APROBAR,
   PERMISO_REVISAR,
   RUTA_RECLAMOS,
@@ -19,24 +21,9 @@ import {
   TEXTO_IMPEDIMENTO,
   TEXTO_MOTIVO,
   VARIANTE_ESTADO,
+  siONo,
 } from './textos';
 import { useOperador } from './useOperador';
-
-const CLASES_TARJETA =
-  'flex flex-col gap-4 rounded-lg border border-borde bg-superficie p-4 md:p-6';
-
-function siONo(valor: boolean): string {
-  return valor ? 'Sí' : 'No';
-}
-
-function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col">
-      <dt className="text-cuerpo-pequeno text-texto-suave">{etiqueta}</dt>
-      <dd className="break-words text-cuerpo text-texto">{children}</dd>
-    </div>
-  );
-}
 
 function DatosCaso({ caso }: { caso: DetalleCasoReclamo }) {
   return (
@@ -175,7 +162,10 @@ export function PaginaReclamo() {
               )}
             </section>
           </div>
-          <AccionCaso caso={caso} />
+          <div className="flex flex-col gap-4">
+            <CorreccionesDelCaso caso={caso} />
+            <AccionCaso caso={caso} />
+          </div>
         </div>
       </>
     );

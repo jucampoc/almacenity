@@ -10,7 +10,6 @@ import {
   CODIGO_REAUTENTICACION_PENDIENTE,
   type DetalleCasoReclamo,
   type EstadoCasoReclamo,
-  type ImpedimentoVinculo,
   type PaginaCasosReclamo,
   type PaginaRechazosTelefono,
   type ResultadoCasoReclamo,
@@ -34,7 +33,7 @@ export const MENSAJE_CASO_INEXISTENTE = 'El caso no existe.';
 export const MENSAJE_CASO_CAMBIADO =
   'El caso cambió mientras lo revisabas. Vuelve a consultarlo antes de decidir.';
 export const MENSAJE_MISMA_PERSONA =
-  'La segunda aprobación la debe dar una persona distinta de quien revisó el caso.';
+  'La segunda aprobación la debe dar una persona distinta de quien tomó la primera decisión.';
 export const MENSAJE_DECISION_INVALIDA = 'Revisa la decisión y el motivo.';
 export const MENSAJE_VINCULO_IMPEDIDO =
   'No se puede vincular en el estado actual. Los perfiles siguen separados.';
@@ -66,12 +65,21 @@ function aRevision(fila: FilaRevision): RevisionCasoReclamo {
   };
 }
 
-function conflicto(mensaje: string, impedimento: ImpedimentoVinculo | null): ConflictException {
+export function conflicto(mensaje: string, impedimento: string | null): ConflictException {
   return new ConflictException({
     statusCode: 409,
     message: mensaje,
     error: 'Conflict',
     impedimento,
+  });
+}
+
+export function reautenticacionPendiente(): ForbiddenException {
+  return new ForbiddenException({
+    statusCode: 403,
+    message: MENSAJE_REAUTENTICACION_PENDIENTE,
+    error: 'Forbidden',
+    codigo: CODIGO_REAUTENTICACION_PENDIENTE,
   });
 }
 
@@ -198,12 +206,7 @@ export class ReclamosPlataformaService {
       case 'registrada':
         return { id, estado: registrada.estado as EstadoCasoReclamo };
       case 'reautenticacion':
-        throw new ForbiddenException({
-          statusCode: 403,
-          message: MENSAJE_REAUTENTICACION_PENDIENTE,
-          error: 'Forbidden',
-          codigo: CODIGO_REAUTENTICACION_PENDIENTE,
-        });
+        throw reautenticacionPendiente();
       case 'inexistente':
         throw new NotFoundException(MENSAJE_CASO_INEXISTENTE);
       case 'invalida':
