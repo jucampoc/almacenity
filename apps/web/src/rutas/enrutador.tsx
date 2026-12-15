@@ -26,6 +26,12 @@ import { PaginaRestablecerContrasena } from '../paginas/cuentas/PaginaRestablece
 import { PaginaMisSesiones } from '../paginas/PaginaMisSesiones';
 import { PaginaSeguridadCuenta } from '../paginas/PaginaSeguridadCuenta';
 import { PaginaVerificacionMfa } from '../paginas/PaginaVerificacionMfa';
+import { DisenoPlataforma } from '../paginas/plataforma/DisenoPlataforma';
+import { PaginaInicioPlataforma } from '../paginas/plataforma/PaginaInicioPlataforma';
+import { PaginaRechazosTelefono } from '../paginas/plataforma/PaginaRechazosTelefono';
+import { PaginaReclamo } from '../paginas/plataforma/PaginaReclamo';
+import { PaginaReclamos } from '../paginas/plataforma/PaginaReclamos';
+import { RUTA_PLATAFORMA, RUTA_RECHAZOS, RUTA_RECLAMOS } from '../paginas/plataforma/textos';
 import { PaginaVerificarCorreo } from '../paginas/PaginaVerificarCorreo';
 import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
 import { PaginaPerfil } from '../paginas/PaginaPerfil';
@@ -74,6 +80,16 @@ export const rutas: RouteObject[] = [
   { path: RUTA_CONFIRMAR_CORREO, Component: PaginaConfirmarCorreo },
   { path: RUTA_OLVIDE_CONTRASENA, Component: PaginaOlvideContrasena },
   { path: '/verificar-correo', Component: PaginaVerificarCorreo },
+  {
+    path: RUTA_PLATAFORMA,
+    Component: DisenoPlataforma,
+    children: [
+      { index: true, Component: PaginaInicioPlataforma },
+      { path: RUTA_RECLAMOS, Component: PaginaReclamos },
+      { path: `${RUTA_RECLAMOS}/:id`, Component: PaginaReclamo },
+      { path: RUTA_RECHAZOS, Component: PaginaRechazosTelefono },
+    ],
+  },
   {
     Component: DisenoCatalogo,
     children: [

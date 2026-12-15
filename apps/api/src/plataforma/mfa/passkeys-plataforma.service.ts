@@ -179,21 +179,47 @@ export class PasskeysPlataformaService {
     if (sesion.mfaCompletado) {
       throw new ConflictException(MENSAJE_MFA_YA_COMPLETO);
     }
+    const opciones = await this.opcionesAutenticacion(sesion);
+    await this.guardarDesafio(
+      hashDeIdentificadorSesion(sesion.identificador),
+      'autenticacion',
+      opciones.challenge,
+    );
+    return opciones;
+  }
+
+  async opcionesReautenticacion(
+    sesion: SesionPlataformaActual,
+  ): Promise<PublicKeyCredentialRequestOptionsJSON> {
+    const opciones = await this.opcionesAutenticacion(sesion);
+    const repositorio = this.repositorio;
+    const creado = await disponible(function () {
+      return repositorio.crearDesafioReautenticacion(
+        hashDeIdentificadorSesion(sesion.identificador),
+        hashDeDesafio(opciones.challenge),
+      );
+    });
+    if (!creado) {
+      throw new ConflictException(MENSAJE_PASSKEY_NO_PERMITIDA);
+    }
+    return opciones;
+  }
+
+  private async opcionesAutenticacion(
+    sesion: SesionPlataformaActual,
+  ): Promise<PublicKeyCredentialRequestOptionsJSON> {
     const origen = this.origenes.exigir();
-    const hashSesion = hashDeIdentificadorSesion(sesion.identificador);
-    const existentes = await this.passkeys(hashSesion);
+    const existentes = await this.passkeys(hashDeIdentificadorSesion(sesion.identificador));
     if (existentes.length === 0) {
       throw new ConflictException(MENSAJE_PASSKEY_NO_PERMITIDA);
     }
-    const opciones = await generateAuthenticationOptions({
+    return generateAuthenticationOptions({
       rpID: origen.host,
       userVerification: 'required',
       allowCredentials: existentes.map(function (passkey) {
         return { id: passkey.credencialId, transports: transportesDe(passkey) };
       }),
     });
-    await this.guardarDesafio(hashSesion, 'autenticacion', opciones.challenge);
-    return opciones;
   }
 
   async verificar(
@@ -203,9 +229,49 @@ export class PasskeysPlataformaService {
     if (sesion.mfaCompletado) {
       throw new ConflictException(MENSAJE_MFA_YA_COMPLETO);
     }
+    const comprobada = await this.comprobar(sesion, respuesta);
+    const nuevo = generarIdentificadorSesion();
+    const repositorio = this.repositorio;
+    const verificado = await disponible(function () {
+      return repositorio.verificar(
+        hashDeIdentificadorSesion(sesion.identificador),
+        hashDeIdentificadorSesion(nuevo),
+        comprobada.hashDesafio,
+        comprobada.credencialId,
+        comprobada.contador,
+      );
+    });
+    if (!verificado) {
+      throw passkeyInvalida();
+    }
+    return { identificador: nuevo, venceEn: sesion.venceEn };
+  }
+
+  async reautenticar(
+    sesion: SesionPlataformaActual,
+    respuesta: Record<string, unknown>,
+  ): Promise<void> {
+    const comprobada = await this.comprobar(sesion, respuesta);
+    const repositorio = this.repositorio;
+    const reautenticada = await disponible(function () {
+      return repositorio.reautenticar(
+        hashDeIdentificadorSesion(sesion.identificador),
+        comprobada.hashDesafio,
+        comprobada.credencialId,
+        comprobada.contador,
+      );
+    });
+    if (!reautenticada) {
+      throw passkeyInvalida();
+    }
+  }
+
+  private async comprobar(
+    sesion: SesionPlataformaActual,
+    respuesta: Record<string, unknown>,
+  ): Promise<{ hashDesafio: string; credencialId: string; contador: number }> {
     const origen = this.origenes.exigir();
-    const hashSesion = hashDeIdentificadorSesion(sesion.identificador);
-    const existentes = await this.passkeys(hashSesion);
+    const existentes = await this.passkeys(hashDeIdentificadorSesion(sesion.identificador));
     const passkey = existentes.find(function (candidata) {
       return typeof respuesta.id === 'string' && candidata.credencialId === respuesta.id;
     });
@@ -237,21 +303,10 @@ export class PasskeysPlataformaService {
     if (!verificacion.verified || desafio === null) {
       throw passkeyInvalida();
     }
-    const hashDesafio = hashDeDesafio(desafio);
-    const nuevo = generarIdentificadorSesion();
-    const repositorio = this.repositorio;
-    const verificado = await disponible(function () {
-      return repositorio.verificar(
-        hashSesion,
-        hashDeIdentificadorSesion(nuevo),
-        hashDesafio,
-        passkey.credencialId,
-        verificacion.authenticationInfo.newCounter,
-      );
-    });
-    if (!verificado) {
-      throw passkeyInvalida();
-    }
-    return { identificador: nuevo, venceEn: sesion.venceEn };
+    return {
+      hashDesafio: hashDeDesafio(desafio),
+      credencialId: passkey.credencialId,
+      contador: verificacion.authenticationInfo.newCounter,
+    };
   }
 }

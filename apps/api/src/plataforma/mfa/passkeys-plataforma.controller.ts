@@ -5,7 +5,11 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/server';
 import type { Response } from 'express';
-import { AntesDeMfa, ControladorPlataforma } from '../../comun/decoradores/plataforma.decorator';
+import {
+  AntesDeMfa,
+  ControladorPlataforma,
+  CuentaPropiaPlataforma,
+} from '../../comun/decoradores/plataforma.decorator';
 import { cookieDeSesion } from '../autenticacion/cookie-sesion';
 import { OrigenPlataformaService } from '../autenticacion/origen-plataforma.service';
 import type {
@@ -92,5 +96,27 @@ export class PasskeysPlataformaController {
       await this.passkeys.verificar(sesionDe(solicitud), cuerpo.respuesta),
     );
     return { mfaCompletado: true };
+  }
+
+  @CuentaPropiaPlataforma()
+  @Post('opciones-reautenticacion')
+  @HttpCode(200)
+  opcionesReautenticacion(
+    @Req() solicitud: SolicitudPlataforma,
+    @Res({ passthrough: true }) respuesta: Response,
+  ): Promise<PublicKeyCredentialRequestOptionsJSON> {
+    respuesta.setHeader('Cache-Control', 'no-store');
+    return this.passkeys.opcionesReautenticacion(sesionDe(solicitud));
+  }
+
+  @CuentaPropiaPlataforma()
+  @LimitarFallosPlataforma('operador')
+  @Post('reautenticacion')
+  @HttpCode(204)
+  async reautenticar(
+    @Body() cuerpo: RespuestaWebauthnDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<void> {
+    await this.passkeys.reautenticar(sesionDe(solicitud), cuerpo.respuesta);
   }
 }

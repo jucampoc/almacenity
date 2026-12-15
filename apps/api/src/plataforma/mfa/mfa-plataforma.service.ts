@@ -214,6 +214,21 @@ export class MfaPlataformaService {
     return { identificador: nuevo, venceEn: sesion.venceEn };
   }
 
+  async reautenticarTotp(
+    sesion: SesionPlataformaActual,
+    codigo: string,
+    ahora: number = Date.now(),
+  ): Promise<void> {
+    const paso = await this.pasoComprobado(sesion, codigo, true, ahora);
+    const repositorio = this.repositorio;
+    const reautenticada = await disponible(function () {
+      return repositorio.reautenticarTotp(hashDeIdentificadorSesion(sesion.identificador), paso);
+    });
+    if (!reautenticada) {
+      throw codigoInvalido();
+    }
+  }
+
   async usarCodigoRecuperacion(
     sesion: SesionPlataformaActual,
     codigo: string,

@@ -1,16 +1,16 @@
 # Autenticación centralizada
 
-Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el código (la 1 en parte; la 3 y la 4 solo como infraestructura), probadas en una base desechable y con sus migraciones sin aplicar en ninguna base real (secciones 8.1 a 8.4).** El resto de este documento no existe todavía en el código, el esquema ni la configuración, salvo la herramienta de revisión de 28a (sección 6.1). El inicio de sesión sigue siendo el heredado, por teléfono y con JWT. El diseño vigente es el de **D97 a D169** (sección «Diseño vigente»): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador y una entrada central con código de empresa. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice. Las secciones 1 a 6 describen ese diseño anterior y se conservan como historial; la sección 7.5 indica qué decisiones de D43 a D96 siguen vigentes, cuáles quedaron reemplazadas, del todo o en parte, y cuáles estuvieron en suspenso hasta D109. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md).
+Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el código (la 1 en parte; la 3 y la 4 solo como infraestructura), probadas en una base desechable y con sus migraciones sin aplicar en ninguna base real (secciones 8.1 a 8.4).** El resto de este documento no existe todavía en el código, el esquema ni la configuración, salvo la herramienta de revisión de 28a (sección 6.1). El inicio de sesión sigue siendo el heredado, por teléfono y con JWT. El diseño vigente es el de **D97 a D173** (sección «Diseño vigente»): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador y una entrada central con código de empresa. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice. Las secciones 1 a 6 describen ese diseño anterior y se conservan como historial; la sección 7.5 indica qué decisiones de D43 a D96 siguen vigentes, cuáles quedaron reemplazadas, del todo o en parte, y cuáles estuvieron en suspenso hasta D109. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md).
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D169, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D173, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D169)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D173)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D169).**
+**Decisiones aprobadas registradas después (D154 a D173).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
@@ -113,6 +113,10 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Teléfono duplicado (D167).** El alta o la actualización de un perfil de cliente con un teléfono en uso se rechaza con una respuesta genérica que no revela la identidad ni los datos del otro perfil. El detalle queda disponible solo en registros internos autorizados. Precisa D110, D137 y D154.
 - **Registro pendiente repetido (D168).** Una solicitud no verificada no puede cambiar la contraseña ni sustituir datos de acceso. Se mantiene como máximo un registro pendiente por empresa y correo normalizado, la respuesta es genérica y el reenvío del código está limitado. La persona fija o cambia la contraseña solo después de demostrar control del correo. Precisa D102, D138 y D142.
 - **Dominio central disponible (D169).** Con el dominio central configurado, toda compra usa ese flujo. Si el flujo central no está disponible o falta una dependencia requerida, la compra falla de forma cerrada y se explica que se debe intentar después. No se vuelve a HU-12 ni a una compra local. Precisa D58, D102 y D161.
+- **Soporte central restringido (D170).** La revisión de los reclamos conflictivos corresponde a una función central de seguridad, separada de las empresas y del desarrollador. Solo accede a los reclamos y a los datos mínimos para resolverlos; no obtiene acceso general a pedidos ni a datos comerciales. Precisa D148 y D165.
+- **Separación de revisiones (D171).** Una persona revisa el caso y, cuando la vinculación implica historiales distintos, otra persona debe aprobarla. No puede aprobar quien hizo la revisión inicial. Precisa D96 y D165.
+- **Evidencia de los reclamos (D172).** Se prioriza demostrar control del contacto verificable que ya constaba en el perfil. Sin evidencia suficiente, el caso permanece pendiente y los perfiles siguen separados. No se solicitan documentos de identidad como requisito rutinario. Precisa D86, D151 y D165.
+- **Minimización de los rechazos telefónicos (D173).** El registro interno no conserva el teléfono completo. Usa un HMAC con clave para correlacionar eventos sin revelar el número, con la empresa y la versión de la clave. El periodo de retención queda pendiente y debe definirse antes de producción. Precisa D167.
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -124,7 +128,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 
 ## 1. Qué cambia
 
-> **Diseño histórico reemplazado en parte por D97 a D169.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
+> **Diseño histórico reemplazado en parte por D97 a D173.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
 
 Hoy (D1, opción 1, implementada con las fases 6b, 13 y 15f):
 
@@ -196,7 +200,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D169 (sección 7.5).
+Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D173 (sección 7.5).
 
 ### 3.1 Dominios y entrada
 
@@ -579,7 +583,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ## 5. Lo que deja de valer al implementarlo
 
-> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D169 se define al replanificar la fase 28.*
+> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D173 se define al replanificar la fase 28.*
 
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
 - La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
@@ -753,7 +757,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D83 | *D131: las invitaciones de los demás empleados duran 72 horas, conforme a esta decisión.* *Reemplazada en parte por D100 y D101: las 72 horas eran para invitaciones; la vigencia de los enlaces de activación y de restablecimiento está pendiente. Siguen vigentes los 10 minutos de los códigos de verificación y los 5 minutos del traspaso.* Vigencia inicial: 10 minutos para los códigos de verificación, 5 minutos para el traspaso del carrito y 72 horas para las invitaciones. Todos son de un solo uso. Precisada por D85: las 72 horas son para las invitaciones de empleados distintas de la del primer dueño |
 | D84 | *Precisada por D144: Colombia como alcance inicial; SMS sin proveedor.* Los proveedores de SMS y correo deben cubrir los países donde opere Almacenity y conectarse mediante interfaces intercambiables. No se elige ninguna marca ni proveedor sin aprobación |
 | D85 | *D131 confirma: primer Administrador, 24 horas; demás empleados, 72 horas.* *Reemplazada en parte por D100: las invitaciones de empleados pasan a enlaces de activación con vigencia pendiente. D116 sustituye la invitación del primer Administrador (D17) por un enlace al correo verificado y conserva sus 24 horas.* La invitación del primer dueño de una empresa nueva (D17) vence en 24 horas. Las demás invitaciones de empleados (D83) vencen en 72 horas. El primer dueño es una excepción explícita a las 72 horas de D83 |
-| D86 | *D129 y D135 retoman su procedimiento de revisión manual central para recuperar el MFA y el acceso sin correo.* *Diseño histórico reemplazado por D97 y D101: la recuperación ya no depende del teléfono; qué pasa si la persona pierde el acceso a su correo está pendiente.* La recuperación sin el teléfono anterior la atiende un equipo central designado de soporte o seguridad, nunca el dueño de la empresa. Primero se intentan otros factores ya verificados o una sesión activa con reautenticación; si no hay ninguno, se hace una revisión manual central. No se pide documento de identidad como recurso rutinario; si excepcionalmente hace falta evidencia adicional, se limitan su recopilación, su acceso y su retención. Se registra quién revisó el caso, el método, el resultado y la fecha, sin conservar más evidencia de la necesaria |
+| D86 | *Precisada por D172: en los reclamos de perfiles se prioriza el control del contacto que ya constaba.* *D129 y D135 retoman su procedimiento de revisión manual central para recuperar el MFA y el acceso sin correo.* *Diseño histórico reemplazado por D97 y D101: la recuperación ya no depende del teléfono; qué pasa si la persona pierde el acceso a su correo está pendiente.* La recuperación sin el teléfono anterior la atiende un equipo central designado de soporte o seguridad, nunca el dueño de la empresa. Primero se intentan otros factores ya verificados o una sesión activa con reautenticación; si no hay ninguno, se hace una revisión manual central. No se pide documento de identidad como recurso rutinario; si excepcionalmente hace falta evidencia adicional, se limitan su recopilación, su acceso y su retención. Se registra quién revisó el caso, el método, el resultado y la fecha, sin conservar más evidencia de la necesaria |
 | D87 | *Diseño histórico reemplazado por D97: sin identidad global no hay conflictos heredados entre empresas que resolver.* Para resolver una coincidencia heredada se requiere prueba de control de cada cuenta afectada; compartir o controlar un teléfono repetido no basta para demostrar que las cuentas pertenecen a la misma persona. No se fusionan cuentas automáticamente. Si no se puede probar la titularidad, el conflicto queda pendiente y bloquea la migración de esas cuentas, que conservan sus membresías e historial. Precisada por D95 (quién revisa) y D96 (revinculación) |
 | D88 | *Reglas de la herramienta de 28a, conservadas como historial con D89 a D94. Con D112, la auditoría no se ejecuta para preparar fusiones y su copia no se reutiliza para limpiar teléfonos de contacto.* La auditoría de identidades se ejecuta sobre una copia temporal y aislada que contiene solo los campos necesarios, con credenciales separadas, de solo lectura y con `BYPASSRLS`; ni la API ni otros procesos se conectan a esa copia. La copia se elimina al terminar la revisión, según una política de retención pendiente de concretar. Precisada por D91 a D93 |
 | D89 | Antes de ejecutar la auditoría: pruebas unitarias de la clasificación y el enmascarado, y pruebas de la consulta y de sus protecciones en una base desechable con datos ficticios. Deben comprobar que la herramienta no escribe, que rechaza conexiones equivocadas y que falla si RLS oculta registros. Estos requisitos no autorizan ejecutar pruebas contra bases reales ni contra la base de desarrollo. Precisada por D94 |
@@ -763,7 +767,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D93 | La copia de auditoría es temporal y contiene solo los identificadores de usuario y de empresa, la clase, el estado, el teléfono y el correo. Excluye nombres, hashes de contraseña y datos de pedidos. Se documentan su propósito, su autorización y su acceso limitado; el plazo exacto de retención sigue pendiente |
 | D94 | Las pruebas de D89 son unitarias y en una base desechable con datos ficticios, y cubren la agrupación, la clasificación, el enmascarado, las conexiones prohibidas, el rol superusuario, las filas ocultas por RLS y el bloqueo de escrituras. No autorizan usar bases reales, de desarrollo ni e2e |
 | D95 | *Diseño histórico reemplazado por D97: sin identidad global no hay conflictos heredados entre empresas que revisar.* El equipo central de soporte o seguridad designado en D86 también revisa los conflictos heredados de D87. El dueño de la empresa no participa en esa revisión |
-| D96 | *Su segunda aprobación interna se retoma en D165.* *Diseño histórico reemplazado por D97: sin cuentas globales no hay revinculación entre historiales.* Volver a vincular cuentas con historiales distintos requiere una segunda aprobación interna |
+| D96 | *Precisada por D171: quien revisó no aprueba.* *Su segunda aprobación interna se retoma en D165.* *Diseño histórico reemplazado por D97: sin cuentas globales no hay revinculación entre historiales.* Volver a vincular cuentas con historiales distintos requiere una segunda aprobación interna |
 | D97 | *Precisada por D117: cambio del correo de acceso.* Identificador y cuentas por empresa: el correo electrónico verificado es el identificador de inicio de sesión y la contraseña la establece el usuario. Las cuentas y credenciales son propias de cada empresa: el correo es único dentro de cada empresa y puede repetirse en empresas distintas. Reemplaza D44, D45, D47, D52, D53, D65, D66, D78, D87, D95 y D96, y en parte D49, D60, D61, D64, D70, D72 y D75 |
 | D98 | *Precisada por D153.* *Precisada por D133: código público, corto, único, legible y estable.* Acceso central: todo el acceso usa la página central, con código de empresa, correo y contraseña. El código identifica el contexto de la cuenta, pero no concede acceso por sí solo. No se usa el subdominio para autenticar al personal. Precisa D43 y D50; reemplaza D48 y D74 |
 | D99 | Sin nombre de usuario: no hace falta un nombre de usuario separado para iniciar sesión. Si se conserva como alias visible, no sustituye al correo |
@@ -815,10 +819,10 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D145 | Invitación y activación: no hay un enlace de activación separado: la invitación es el enlace de activación. Su vigencia es la existente: 24 horas para el primer Administrador y 72 horas para las invitaciones de empleados (D131). Al aceptarla se verifica el control del correo, y la persona configura su contraseña y, si corresponde, su MFA; la cuenta no se activa antes de completar esos pasos. Estos plazos no se extienden a otros tipos de enlace. Precisa D100, D122 y D131 |
 | D146 | *Precisada por D153: código inicial de las empresas existentes y nombres reservados.* Formato del código de empresa: el formato canónico es de 3 a 40 caracteres ASCII en minúsculas, con letras, números y guiones, que empieza y termina en letra o número. Es único y estable, no es secreto ni factor de autenticación y no es el ID interno de base de datos. Al crear una empresa puede usarse el mismo valor inicial para el subdominio y el código, pero son conceptos separados: cambiar el subdominio no cambia el código de acceso. Un código retirado no se reutiliza por otra empresa. Precisa D98 y D133 |
 | D147 | Plan de migración de las cuentas actuales: reemplaza el plan técnico anterior de la fase 28 por una migración al modelo de cuentas por empresa, sin ejecutar 28a, sin identidades globales y sin fusionar cuentas por teléfono; cuentas, relaciones, pedidos e historial se conservan dentro de cada empresa. Las cuentas con correo comprobable reciben una invitación y verifican el correo antes de activar el acceso nuevo; las cuentas sin correo se actualizan con una sesión válida y reautenticación, y sin sesión ni factores pasan a soporte central (D86, D129, D135). Ningún administrador sustituye el correo de acceso de otra persona. El despliegue es reversible y por etapas: copia de seguridad restaurable, validación previa en un entorno aislado con datos ficticios, migración por empresa, comprobación de conteos y relaciones, registro de resultados y procedimiento de reversión. Los casos ambiguos se bloquean para revisión, sin adivinar identidades ni fusionar historiales. El diseño de la migración es independiente de la herramienta de auditoría antigua, que queda sin uso (D112, D115). Precisa D134 |
-| D148 | *Precisada por D165.* *Precisada por D156: el desarrollador no obtiene acceso comercial por defecto.* *Precisada por D152: el MFA se exige también a los desarrolladores, sin hacerlos administradores de empresa.* Cuentas administrativas: las únicas cuentas administrativas de empresa son el Administrador de la empresa y el Administrador de tienda. El desarrollador de plataforma pertenece a un ámbito separado y no cuenta como administrador de empresa. El soporte central es una función operativa restringida, no un rol con acceso a los datos comerciales de las empresas. Precisa D108 y D114 |
+| D148 | *Precisada por D170.* *Precisada por D165.* *Precisada por D156: el desarrollador no obtiene acceso comercial por defecto.* *Precisada por D152: el MFA se exige también a los desarrolladores, sin hacerlos administradores de empresa.* Cuentas administrativas: las únicas cuentas administrativas de empresa son el Administrador de la empresa y el Administrador de tienda. El desarrollador de plataforma pertenece a un ámbito separado y no cuenta como administrador de empresa. El soporte central es una función operativa restringida, no un rol con acceso a los datos comerciales de las empresas. Precisa D108 y D114 |
 | D149 | Límites de intentos vigentes: D80 se conserva como límite vigente inicial: cinco fallos por cuenta en 15 minutos, con demoras progresivas. D142 añade límites separados por IP y por operación, cuyos umbrales numéricos se calibran con métricas. Las protecciones de D80 no se reducen sin evidencia y una decisión aprobada. Precisa D80 y D142 |
 | D150 | Textos legales como requisito de producción: los términos, el aviso y la política de tratamiento y la autorización de promociones requieren revisión jurídica para Colombia antes de producción. No se redactan ni se declaran definitivos en esta documentación. La autorización de promociones sigue separada, opcional, desmarcada por defecto y con evidencia de versión, aceptación y retiro. Precisa D138 y D140 |
-| D151 | *Precisada por D164 y D165.* *Entrega 8 (sección 8.8): el reclamo con prueba de control del correo de contacto vincula el perfil; la resolución de los casos en revisión sigue bloqueada (D165).* *Precisada por D161: requisito previo del registro nuevo de clientes.* *Precisada por D154: perfiles inactivos.* Reclamo de perfiles de cliente creados por la empresa: crear el perfil no crea una cuenta ni envía invitación. La persona puede reclamarlo al iniciar sesión o registrarse, si confirma expresamente que lo reclama y demuestra control de un contacto que ya estaba registrado y es verificable en ese perfil, por ejemplo mediante un código de un solo uso enviado al correo registrado. La coincidencia de datos por sí sola no basta. Si el contacto no estaba verificado, no puede verificarse o existe un conflicto, los registros se mantienen separados y el caso pasa a revisión; no se vinculan automáticamente. Precisa D72, D100, D102 y D137 |
+| D151 | *Precisada por D172.* *Precisada por D164 y D165.* *Entrega 8 (sección 8.8): el reclamo con prueba de control del correo de contacto vincula el perfil; los casos en revisión los resuelve el soporte central (D165, D170 a D172, sección 8.9).* *Precisada por D161: requisito previo del registro nuevo de clientes.* *Precisada por D154: perfiles inactivos.* Reclamo de perfiles de cliente creados por la empresa: crear el perfil no crea una cuenta ni envía invitación. La persona puede reclamarlo al iniciar sesión o registrarse, si confirma expresamente que lo reclama y demuestra control de un contacto que ya estaba registrado y es verificable en ese perfil, por ejemplo mediante un código de un solo uso enviado al correo registrado. La coincidencia de datos por sí sola no basta. Si el contacto no estaba verificado, no puede verificarse o existe un conflicto, los registros se mantienen separados y el caso pasa a revisión; no se vinculan automáticamente. Precisa D72, D100, D102 y D137 |
 | D152 | *Precisada por D156.* MFA de la clase `desarrollador`: se exige MFA antes de permitir que una cuenta de esa clase entre al panel, por sus privilegios elevados. La clase y el ámbito de desarrollador siguen separados de los administradores de empresa (D148): esta decisión amplía el requisito de MFA a los desarrolladores sin convertirlos en administradores de empresa. Precisa D108, D114 y D148 |
 | D153 | Código inicial y nombres reservados: el subdominio actual se usa como código inicial solo si cumple D146 y no está reservado por D21; en caso contrario, un operador asigna un código válido, único y estable. Al código se le aplica la lista de nombres reservados de D21. El código sigue siendo público, no secreto y no concede acceso; cada solicitud valida la membresía y los permisos correspondientes. Precisa D21, D98, D107, D133 y D146 |
 | D154 | *Precisada por D167.* *Precisada por D157, D158 y D159. Entrega 1 (sección 8.1): desactivación, reactivación, pedidos e historial con el perfil inactivo y auditoría implementados y probados en una base desechable; la migración del historial no se ha aplicado en ninguna base real.* Perfiles de clientes inactivos: desactivar un perfil de cliente conserva el perfil y su historial de pedidos; no borra datos. La cuenta de acceso vinculada sigue funcionando, pero no puede comprar usando ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. Un teléfono de contacto asociado a un perfil inactivo puede reutilizarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151. Precisa D110, D111, D137 y D151 y HU-21 |
@@ -832,15 +836,21 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D162 | *Vigente: procedimiento de la sección 8.1.* Historia de migraciones: `20270107120000_roles_administrador_tienda` y `20270108120000_permiso_clientes_gestionar` se conservan intactas. Antes de desplegar se comprueba el historial de migraciones de cada entorno, y el despliegue se detiene si alguno aplicó la versión editada de la primera migración, hasta acordar su reconciliación. Se aplica con el procedimiento de la sección 8.1 |
 | D163 | *Aprobada el 2026-12-03, al implementar la entrega 4; implementada como infraestructura (sección 8.4).* Cookie de sesión por empresa y contexto por pestaña: en el origen central, cada empresa tiene su propia cookie de sesión `HttpOnly`, `Secure` y `SameSite=Lax`, sin `Domain`, cuyo nombre incluye el código público de la empresa. Cada pestaña guarda solo el código de empresa en `sessionStorage` y lo envía en un encabezado para elegir cuál de sus cookies usa la solicitud. El encabezado no autoriza: la API valida en cada solicitud la sesión, la cuenta, la membresía, la empresa y los permisos. Límite: una sesión por empresa en cada navegador. Precisa D50 (sección 3.3) y D136 |
 | D164 | *Aprobada el 2026-12-14; implementada en la entrega 8, probada en una base desechable (migración sin aplicar en ninguna base real) (sección 8.8).* Contacto verificable del perfil de cliente: el perfil puede guardar un correo de contacto opcional, separado del correo de acceso. Un correo ingresado por la empresa no cuenta como verificado hasta que la persona demuestre control mediante un código de un solo uso. Un perfil sin contacto verificable no se puede reclamar automáticamente. Precisa D137, D144 y D151 |
-| D165 | *Aprobada el 2026-12-14; implementada en parte en la entrega 8: los casos quedan separados y marcados cuando exigen la segunda aprobación, y la base impide cambiar un vínculo; la resolución (responsable, evidencia, decisión, fecha y segunda aprobación) queda bloqueada hasta designar el soporte central (D148) (sección 8.8).* Revisión de reclamos conflictivos: los casos no resolubles automáticamente se mantienen separados y pasan al soporte central de seguridad. Se registran responsable, evidencia revisada, decisión y fecha. Si se pretende volver a vincular cuentas con historiales distintos, se exige una segunda aprobación interna, de acuerdo con D96. La empresa no decide y el sistema no fusiona perfiles ni historiales automáticamente. Precisa D137, D148 y D151 y retoma la segunda aprobación de D96 |
+| D165 | *Precisada por D170 a D172.* *Aprobada el 2026-12-14; implementada: la entrega 8 separa y registra los casos, y el soporte central los resuelve con revisión, segunda aprobación y auditoría (sección 8.9), probada en una base desechable (migración `20270118120000_soporte_reclamos_rechazos` sin aplicar en ninguna base real). La designación de las personas es operativa y siguen bloqueados los casos en que la cuenta ya tiene otro perfil (sección 7.2).* Revisión de reclamos conflictivos: los casos no resolubles automáticamente se mantienen separados y pasan al soporte central de seguridad. Se registran responsable, evidencia revisada, decisión y fecha. Si se pretende volver a vincular cuentas con historiales distintos, se exige una segunda aprobación interna, de acuerdo con D96. La empresa no decide y el sistema no fusiona perfiles ni historiales automáticamente. Precisa D137, D148 y D151 y retoma la segunda aprobación de D96 |
 | D166 | *Aprobada el 2026-12-14; implementada en la entrega 8, probada en una base desechable (migración sin aplicar en ninguna base real); no existe ningún envío de promociones (sección 8.8).* Alcance de la autorización de promociones: la autorización es opcional y corresponde a la persona como cliente de una empresa y un perfil específicos. Es independiente de los términos necesarios para comprar, se puede retirar y no se concede por ser empleado, registrarse o comprar. Precisa D79, D138 y D141 |
-| D167 | *Aprobada el 2026-12-14; implementada en la entrega 8, probada en una base desechable (migración sin aplicar en ninguna base real); el registro interno no tiene ruta ni pantalla de consulta (sección 8.8).* Teléfono duplicado: el alta o la actualización de un perfil de cliente con un teléfono en uso se rechaza con una respuesta genérica que no revela la identidad ni los datos del otro perfil. El detalle queda disponible solo en registros internos autorizados. Precisa D110, D137 y D154 |
+| D167 | *Precisada por D173: el registro interno ya no guarda el número.* *Aprobada el 2026-12-14; implementada en la entrega 8, probada en una base desechable (migración sin aplicar en ninguna base real); el registro interno se consulta con un permiso propio de operador (sección 8.9).* Teléfono duplicado: el alta o la actualización de un perfil de cliente con un teléfono en uso se rechaza con una respuesta genérica que no revela la identidad ni los datos del otro perfil. El detalle queda disponible solo en registros internos autorizados. Precisa D110, D137 y D154 |
 | D168 | *Aprobada el 2026-12-14; implementada en la entrega 8, probada en una base desechable (migración sin aplicar en ninguna base real) (sección 8.8).* Registro pendiente repetido: una solicitud no verificada no puede cambiar la contraseña ni sustituir datos de acceso. Se mantiene como máximo un registro pendiente por empresa y correo normalizado, la respuesta es genérica y el reenvío del código está limitado. La persona fija o cambia la contraseña solo después de demostrar control del correo. Precisa D102, D138 y D142 |
 | D169 | *Aprobada el 2026-12-14; implementada en la entrega 8 y probada en una base desechable (sección 8.8).* Dominio central disponible: con el dominio central configurado, toda compra usa ese flujo. Si el flujo central no está disponible o falta una dependencia requerida, la compra falla de forma cerrada y se explica que se debe intentar después. No se vuelve a HU-12 ni a una compra local. Precisa D58, D102 y D161 |
+| D170 | *Aprobada el 2026-12-14; implementada, probada en una base desechable (migración `20270118120000_soporte_reclamos_rechazos` sin aplicar en ninguna base real) (sección 8.9).* Soporte central restringido: la revisión de los reclamos conflictivos corresponde a una función central de seguridad, separada de las empresas y del desarrollador. Solo accede a los reclamos y a los datos mínimos para resolverlos; no obtiene acceso general a pedidos ni a datos comerciales. Precisa D148 y D165 |
+| D171 | *Aprobada el 2026-12-14; implementada, probada en una base desechable (migración `20270118120000_soporte_reclamos_rechazos` sin aplicar en ninguna base real) (sección 8.9).* Separación de revisiones: una persona revisa el caso y, cuando la vinculación implica historiales distintos, otra persona debe aprobarla. No puede aprobar quien hizo la revisión inicial. Precisa D96 y D165 |
+| D172 | *Aprobada el 2026-12-14; implementada, probada en una base desechable (migración `20270118120000_soporte_reclamos_rechazos` sin aplicar en ninguna base real) (sección 8.9).* Evidencia de los reclamos: se prioriza demostrar control del contacto verificable que ya constaba en el perfil. Sin evidencia suficiente, el caso permanece pendiente y los perfiles siguen separados. No se solicitan documentos de identidad como requisito rutinario. Precisa D86, D151 y D165 |
+| D173 | *Aprobada el 2026-12-14; implementada, probada en una base desechable (migración `20270118120000_soporte_reclamos_rechazos` sin aplicar en ninguna base real) (sección 8.9).* Minimización de los rechazos telefónicos: el registro interno no conserva el teléfono completo. Usa un HMAC con clave para correlacionar eventos sin revelar el número, con la empresa y la versión de la clave. El periodo de retención queda pendiente y debe definirse antes de producción. Precisa D167 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
-No quedan puntos ni propuestas por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador. D157 a D162 registran después las recomendaciones aprobadas sobre reactivación, pedidos e historial y auditoría de perfiles inactivos, la marca de flujos heredados, el enlace heredado de HU-12 y la historia de migraciones. D164 a D169 registran las recomendaciones aprobadas al completar la entrega 8: contacto verificable del perfil, revisión de conflictos, promociones por perfil, teléfono duplicado, registro pendiente repetido y fallo cerrado de la compra.
+**Pregunta abierta (D96, D151, D165).** Una cuenta admite un solo perfil. Si la cuenta que reclama ya tiene uno, ninguna decisión dice qué pasa con ese perfil y sus pedidos al recibir el otro: ¿la cuenta pasa a tener dos perfiles, el actual se separa de la cuenta o el reclamo se niega siempre? Mientras no se decida, el vínculo queda bloqueado y ninguna aprobación lo autoriza (sección 8.9).
+
+No quedan otros puntos ni propuestas por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador. D157 a D162 registran después las recomendaciones aprobadas sobre reactivación, pedidos e historial y auditoría de perfiles inactivos, la marca de flujos heredados, el enlace heredado de HU-12 y la historia de migraciones. D164 a D169 registran las recomendaciones aprobadas al completar la entrega 8: contacto verificable del perfil, revisión de conflictos, promociones por perfil, teléfono duplicado, registro pendiente repetido y fallo cerrado de la compra. D170 a D173 registran las recomendaciones aprobadas para resolver los reclamos conflictivos y minimizar los rechazos por teléfono.
 
 ### 7.3 Pendientes operativos
 
@@ -848,7 +858,9 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 
 - **Umbrales** (D80, D142, D149): los de IP y operación y las demoras adicionales se fijan después de observar métricas. La implementación empieza con D80 y con valores explícitos en configuración.
 - **Proveedor de correo** (D84, D144): no se elige en esta actualización. La implementación usa una interfaz desacoplada para configurarlo después. Bloquea producción.
-- **Soporte central** (D86, D129, D148): acceso mínimo, registro de cada recuperación y sin acceso por defecto a datos comerciales. Recomendación, no decisión: una segunda revisión interna para recuperar el acceso de una cuenta administrativa sin factores. La designación concreta del equipo y los límites de evidencia y retención son tareas operativas antes de producción. D165 también le asigna los reclamos conflictivos de perfiles, con una segunda aprobación interna para revincular historiales distintos: mientras no esté designado ni tenga un rol o permiso propio, esos casos quedan bloqueados.
+- **Soporte central** (D86, D129, D148): acceso mínimo, registro de cada recuperación y sin acceso por defecto a datos comerciales. Recomendación, no decisión: una segunda revisión interna para recuperar el acceso de una cuenta administrativa sin factores. La designación concreta del equipo y los límites de evidencia y retención son tareas operativas antes de producción. D165 también le asigna los reclamos conflictivos de perfiles, con una segunda aprobación interna para revincular historiales distintos: el mecanismo existe desde D170 (permisos de operador propios, sección 8.9), pero hace falta designar al menos dos personas, una para revisar y otra para aprobar.
+- **Retención de los rechazos por teléfono** (D173): no hay plazo definido ni purga. Debe definirse antes de producción.
+- **Clave de los rechazos por teléfono** (D173): custodia y calendario de rotación de `RECHAZOS_TELEFONO_CLAVE`.
 - **Copia de auditoría** (D88, D90, D93): no se crea; su retención queda sin objeto mientras D112 siga vigente.
 - **Expansión a otros países** (D144): pendiente.
 
@@ -953,7 +965,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 | Repetición de un registro pendiente | D168 (no cambia contraseña ni datos) |
 | Compra local con el dominio central configurado | D169 (no existe; fallo cerrado) |
 
-### 7.5 Estado de D43 a D96 con D97 a D169
+### 7.5 Estado de D43 a D96 con D97 a D173
 
 Las decisiones reemplazadas se conservan como historial. «En parte» significa que solo sigue vigente lo que la nota de la fila indica (sección 7.1 y sección 14 de `arquitectura-multiempresa.md`).
 
@@ -1008,7 +1020,7 @@ Las decisiones reemplazadas se conservan como historial. «En parte» significa 
 | D95 | Reemplazada | D97 |
 | D96 | Reemplazada en cuanto a identidades globales; D165 retoma su segunda aprobación para los perfiles de clientes | D97, D165 |
 
-Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D169:
+Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D173:
 
 | Decisión | Estado | Por |
 |---|---|---|
@@ -1052,18 +1064,23 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D169:
 | D110, D137, D154 | Precisadas: el teléfono de otro perfil se rechaza sin revelar datos | D167 |
 | D102, D138, D142 | Precisadas: un registro sin verificar no cambia contraseña ni datos | D168 |
 | D58, D102, D161 | Precisadas: con el dominio central configurado no hay compra local | D169 |
+| D148, D165 | Precisadas: los reclamos los resuelve una función central separada de las empresas y del desarrollador, con datos mínimos | D170 |
+| D96, D165 | Precisadas: si se juntan historiales distintos aprueba otra persona, nunca quien revisó | D171 |
+| D86, D151, D165 | Precisadas: la evidencia es el control del contacto que ya constaba en el perfil, sin documentos de identidad como rutina | D172 |
+| D167 | Precisada: el registro interno guarda un HMAC, no el teléfono | D173 |
 
 ### 7.6 Estado para empezar la implementación
 
-**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169. Con ellos, D97 a D169 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones. No quedan propuestas pendientes de aprobación (sección 7.2).
+**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos, D170 a D173. Con ellos, D97 a D173 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones. Queda una pregunta abierta sobre los reclamos de una cuenta que ya tiene perfil (sección 7.2).
 
-**Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación; elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención.
+**Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación; elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención, incluida la de los rechazos por teléfono (D173).
 
 **Condiciones que bloquean producción:**
 
 - revisión jurídica para Colombia de los términos, el aviso y la política de tratamiento y la autorización de promociones (D140, D150);
 - un proveedor de correo transaccional configurado detrás de la interfaz desacoplada (D84, D144);
 - el soporte central designado, con acceso mínimo, registro de cada recuperación y límites de evidencia y retención (D86, D129, D148);
+- el periodo de retención de los rechazos por teléfono definido y su clave configurada (D173);
 - para migrar datos reales: copia de seguridad restaurable, ensayo en un entorno aislado con datos ficticios y procedimiento de reversión probado (D147);
 - MFA activo para el Administrador de la empresa, el Administrador de tienda y la clase `desarrollador` antes de que accedan al panel nuevo (D114, D148, D152).
 
@@ -1801,9 +1818,9 @@ No se comprobó:
 
 - `POST /api/ventas/compra/reclamos/correo` recibe el correo de contacto y responde siempre igual. Si hay un único perfil activo con ese correo, le envía un código con el mecanismo del registro: 6 dígitos, 10 minutos, un solo uso y cinco intentos. El código queda atado a la empresa, la cuenta, el perfil y el correo.
 - `POST /api/ventas/compra/reclamos/correo/confirmar` valida el código bajo bloqueo. Vincula el perfil solo si sigue activo, sin cuenta, con el mismo correo y sin otro perfil que lo comparta, y si la cuenta no tiene ya un perfil. Desde entonces la cuenta ve los pedidos de ese perfil y empresa. Código incorrecto, vencido, usado, de otra cuenta o de otra empresa responde el mismo 400.
-- Si la cuenta ya tiene un perfil o el perfil ya es de otra cuenta, no se vincula: el caso queda en `reclamos_perfil_cliente` con `requiere_segunda_aprobacion`. Varios perfiles con el mismo correo o uno inactivo quedan como conflicto, sin enviar código.
+- Si la cuenta ya tiene un perfil o el perfil ya es de otra cuenta, no se vincula: el caso queda en `reclamos_perfil_cliente` con la prueba de control ya demostrada, y `requiere_segunda_aprobacion` solo si se juntan historiales distintos (sección 8.9). Varios perfiles con el mismo correo o uno inactivo quedan como conflicto, sin enviar código.
 - `POST /api/ventas/compra/reclamos` (teléfono) solo registra el caso: un teléfono no es verificable (D144).
-- La base solo permite vincular un perfil sin cuenta y con el contacto verificado, y nunca cambiar ni quitar un vínculo. Ninguna ruta vincula por coincidencia de teléfono, correo o nombre.
+- La base solo permite vincular un perfil sin cuenta y con el contacto verificado, y cambiar un vínculo solo dentro de una decisión completa del soporte central (sección 8.9); nunca quitarlo. Ninguna ruta vincula por coincidencia de teléfono, correo o nombre.
 
 **Código de resultado (D73, D143).** `POST /api/ventas/compra/pedidos/:numero/resultado` emite un código de 10 minutos y un solo uso, ligado al pedido y a la tienda; emitir otro invalida el anterior sin duplicar el pedido. La dirección de regreso la calcula el servidor con el subdominio de la empresa de la cuenta y `DOMINIO_PUBLICO`, solo si la tienda está activa; ninguna petición puede indicar un destino. Sin tienda disponible, la dirección es nula y la web ofrece «Ver mi pedido». La tienda lo consume con `POST /api/catalogo/compra/resultado` en `/catalogo/resultado` y vacía el carrito.
 
@@ -1813,14 +1830,14 @@ No se comprobó:
 
 **Interpretaciones de D164 a D169** (revisar si no son las esperadas):
 
-- **Segunda aprobación.** Se exige siempre que el perfil ya tenga cuenta o la cuenta ya tenga perfil, aunque alguno no tenga pedidos.
+- **Segunda aprobación.** Reemplazada por la regla de la sección 8.9: depende de que se junten historiales distintos, no de la colisión.
 - **Registro heredado.** D167 también se aplica a HU-12, que antes creaba un perfil separado y registraba un caso. Sin dominio central, un cliente que la bodega ya registró con su teléfono no puede crear su cuenta por esa vía.
 - **Mensaje conservado.** HU-12 sigue respondiendo «Este teléfono ya tiene una cuenta» cuando el teléfono es el acceso heredado de una cuenta, no el de otro perfil.
 - **Qué es compra local.** D169 cierra el registro y el pedido del propio cliente. Los pedidos que crea el personal y la edición y la cancelación de pedidos pendientes no cambian.
 
 #### Bloqueado
 
-- **Resolución de reclamos conflictivos (D165).** El soporte central no está designado y no tiene rol ni permiso (D148); los permisos de plataforma actuales no lo cubren. Los casos se guardan, pero no hay ruta, pantalla ni registro de responsable, evidencia, decisión y fecha, ni segunda aprobación. Tampoco hay consulta de `rechazos_telefono_cliente`.
+- **Resolución de reclamos conflictivos (D165).** El mecanismo está en la sección 8.9; falta designar a las personas.
 - **Clientes heredados.** Sin correo verificado no pueden usar la entrada central y, con `CENTRAL_ORIGEN` configurado, tampoco comprar por el flujo local. No conviene configurarlo en un entorno con clientes reales antes de la migración (entrega 9).
 - **Textos legales** (D140, D150) y **proveedor de correo** (D84, D144).
 - **Variables operativas**, sin valores por omisión y vacías en `.env.example`, además de las de la sección 8.7:
@@ -1837,7 +1854,7 @@ No se comprobó:
 #### Pendiente
 
 - una misma cuenta no puede ser de empleado y de cliente a la vez;
-- purga de traspasos, códigos, cuentas pendientes vencidas y rechazos por teléfono;
+- purga de traspasos, códigos y cuentas pendientes vencidas;
 - reversión de las dos migraciones.
 
 #### Verificado
@@ -1859,3 +1876,86 @@ No se comprobó:
 - las pantallas visualmente en celular, tableta y escritorio;
 - el envío con un proveedor de correo real;
 - las migraciones en una base real o de desarrollo, ni con datos anteriores de promociones o de registros pendientes.
+
+### 8.9 Estado de la resolución de reclamos y de los rechazos por teléfono (D165, D170 a D173)
+
+Implementado y probado en una base desechable. La migración `20270118120000_soporte_reclamos_rechazos` **no se ha aplicado** en la base de desarrollo ni en ninguna base real.
+
+**Brecha encontrada.** No existía ningún rol ni permiso de soporte central: los permisos de operador solo cubrían empresas. Se creó el mecanismo mínimo con cuentas de operador de plataforma, separadas de usuarios y roles de empresa. Ninguna cuenta recibe los permisos por omisión y no se nombra a ninguna persona.
+
+#### Permisos (D170)
+
+| Permiso de operador | Permite |
+|---|---|
+| `plataforma.reclamos.ver` | consultar los casos y su historial |
+| `plataforma.reclamos.revisar` | registrar la primera revisión |
+| `plataforma.reclamos.aprobar` | aprobar o rechazar una vinculación que exige otra persona |
+| `plataforma.rechazos_telefono.ver` | consultar las huellas de los rechazos de una empresa |
+
+Un operador no puede tener a la vez permisos de reclamos y de empresas: lo impiden un `CHECK` y el script de aprovisionamiento. Ninguna cuenta de empresa, tampoco la del desarrollador, llega a estas rutas.
+
+#### Rutas e interfaz
+
+Solo en el origen reservado de plataforma, con sesión de operador, MFA completo y el permiso indicado:
+
+- `GET /api/plataforma/reclamos` (filtro por estado, 20 por página) y `GET /api/plataforma/reclamos/:id`;
+- `POST /api/plataforma/reclamos/:id/revision` con `{ decision: vincular | no_resuelto, motivo, evidenciaId }`;
+- `POST /api/plataforma/reclamos/:id/aprobacion` con `{ revisionId, decision: aprobada | rechazada, motivo }`;
+- `GET /api/plataforma/rechazos-telefono?empresaId=`;
+- reautenticación: `POST /api/plataforma/mfa/reautenticacion/totp` y `POST /api/plataforma/mfa/passkeys/opciones-reautenticacion` y `…/reautenticacion`.
+
+La web tiene `/plataforma` (acceso y MFA del operador), `/plataforma/reclamos`, `/plataforma/reclamos/:id` y `/plataforma/rechazos-telefono`.
+
+El caso muestra indicadores: empresa, vía, motivo, correo declarado enmascarado, prueba de control, si el contacto sigue vigente, si el perfil es de otra cuenta, si la cuenta ya tiene perfil y si se juntan historiales distintos. No muestra pedidos, cantidades, nombres, teléfonos ni direcciones.
+
+#### Cómo se resuelve un caso
+
+1. **Evidencia (D172).** La única prueba aceptada es el código enviado al correo de contacto que constaba en el perfil. La API la registra sola en `evidencias_reclamo_perfil` cuando la persona confirma el código y hay un conflicto. Un reclamo por teléfono, de varios perfiles con el mismo correo o de un perfil inactivo no tiene prueba: queda pendiente o se cierra como no resuelto.
+2. **Reautenticación.** Cada decisión exige TOTP o passkey en los últimos cinco minutos y la consume. Los códigos de recuperación no sirven.
+3. **Revisión.** Si la vinculación no junta historiales distintos, se completa con la revisión. Si los junta, el caso espera a otra persona.
+4. **Segunda aprobación (D171).** No la puede dar quien revisó; lo impiden la función y un trigger. Rechazar devuelve el caso a revisión.
+5. **Vínculo.** Antes de escribir se comprueban de nuevo, bajo bloqueo y en la misma transacción, la empresa, la cuenta, el perfil, el contacto, la prueba, el estado y la cuenta que tenía el perfil. Si algo cambió, responde 409 y no vincula. Al cambiar de cuenta se retira la autorización de promociones de la anterior (D166). Los pedidos no se mueven ni se fusionan: siguen en su perfil.
+
+**Historiales distintos (D96).** Hay historiales distintos cuando el perfil reclamado tiene pedidos y, además, ya es de otra cuenta o la cuenta que reclama tiene pedidos en su propio perfil. Una colisión sin pedidos no exige segunda aprobación.
+
+**Auditoría.** `revisiones_reclamo_operador` y `aprobaciones_reclamo_operador` guardan quién, evidencia, decisión, motivo y fecha. No admiten cambios ni borrados. La api de empresas no tiene acceso a ellas.
+
+#### Rechazos por teléfono (D173)
+
+`rechazos_telefono_cliente` guarda `telefono_hmac` (HMAC-SHA256 de versión, empresa y dígitos) y `version_clave`. La columna `telefono` queda siempre vacía por un `CHECK` hasta que la contracción la retire. La consulta devuelve solo los primeros 16 caracteres de la huella.
+
+- `RECHAZOS_TELEFONO_CLAVE` (32 bytes en base64) y `RECHAZOS_TELEFONO_CLAVE_VERSION` (entero desde 1). Para rotar se cambian las dos a la vez; las huellas de versiones distintas no se correlacionan. Con un valor inválido la api no arranca.
+- Sin clave configurada el rechazo se registra sin huella y no se puede correlacionar.
+- La migración descarta los teléfonos ya guardados, porque la base no tiene la clave para convertirlos. **Es irreversible.**
+
+#### Interpretaciones (revisar si no son las esperadas)
+
+- cinco minutos de vigencia para la reautenticación, la misma de los desafíos de passkeys;
+- una prueba nueva después de un cierre sin resolver vuelve a abrir el caso;
+- el motivo es texto libre de 10 a 500 caracteres; la interfaz advierte que no se escriban datos personales, pero nada lo impide.
+
+#### Bloqueado o pendiente
+
+- **Cuenta que ya tiene perfil:** bloqueado por la pregunta abierta de la sección 7.2.
+- **Varios perfiles con el mismo correo:** la empresa debe corregir los correos de contacto y la persona, reclamar de nuevo.
+- **Designación** de las personas del soporte central, al menos dos.
+- **Retención de los rechazos por teléfono:** sin plazo y sin purga; debe definirse antes de producción.
+- **Reversión** de la migración y retiro de la columna `telefono`.
+
+#### Riesgos
+
+- La empresa puede cambiar el correo de contacto de un perfil antes del reclamo. El soporte no ve esos cambios, así que la prueba demuestra control del contacto actual, no de que siempre fuera ese.
+- La cuenta que pierde un perfil no recibe aviso.
+- `reclamos_perfil_cliente.telefono_declarado` sigue guardando en claro el teléfono que escribe quien reclama; D173 no lo cubre.
+- Las copias de seguridad anteriores a la migración conservan los teléfonos de los rechazos.
+
+#### Verificado
+
+Se usó un PostgreSQL desechable en un puerto local aleatorio, con datos ficticios y destruido al terminar. Nunca se usó la base de desarrollo ni una base real.
+
+- E2E nuevas en `test/soporte-reclamos.e2e-spec.ts`: permisos, MFA y reautenticación, separación de aprobadores, evidencia insuficiente, revinculación, cambios y aprobaciones simultáneas, aislamiento por empresa y huella sin el número.
+- Migración aplicada aparte sobre una base con todas las anteriores y un teléfono ya guardado: el teléfono se borra, la fila se conserva y el trigger de inmutabilidad queda activo.
+- Resultados finales (2026-12-15): suite e2e completa, 130 suites y 2913 de 2913 pruebas; api, 136 suites y 2023 pruebas unitarias; web, 138 archivos y 2015 pruebas; `build`, `lint`, `format:check` y tipos de la api, sin errores.
+- Corridas anteriores con fallos: la primera completa tuvo 26, 25 por expectativas del esquema, las rutas y los privilegios anteriores y uno por el límite de 5 segundos. La siguiente tuvo uno, en `privilegios-base`, por el mismo límite; esa suite pasó sola. Las dos pruebas que reaplican los privilegios tienen ahora 30 segundos.
+
+No se comprobó: las pantallas en un navegador real ni en celular, tableta y escritorio; passkeys en dispositivos reales; ni la migración en una base real o de desarrollo.

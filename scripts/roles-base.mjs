@@ -14,6 +14,8 @@ export const TABLAS_SIN_ACCESO_APP = [
   'eventos_estado_empresa',
   'limites_plataforma',
   'codigos_empresa',
+  'revisiones_reclamo_operador',
+  'aprobaciones_reclamo_operador',
 ];
 export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
 export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
@@ -44,6 +46,15 @@ export const FUNCIONES_PLATAFORMA = [
   'borrar_limite_plataforma(text)',
   'purgar_limites_plataforma(integer)',
   'asignar_codigo_empresa(text, integer, text)',
+  'reautenticar_totp_operador(text, bigint)',
+  'crear_desafio_reautenticacion_operador(text, text)',
+  'reautenticar_passkey_operador(text, text, text, bigint)',
+  'consultar_reclamos_operador(text, text, integer, integer)',
+  'consultar_reclamo_operador(text, integer)',
+  'historial_reclamo_operador(text, integer)',
+  'revisar_reclamo_operador(text, integer, text, text, integer)',
+  'aprobar_reclamo_operador(text, integer, integer, text, text)',
+  'consultar_rechazos_telefono_operador(text, integer, integer, integer)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

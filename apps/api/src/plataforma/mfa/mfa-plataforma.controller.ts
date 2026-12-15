@@ -110,6 +110,17 @@ export class MfaPlataformaController {
   }
 
   @CuentaPropiaPlataforma()
+  @LimitarFallosPlataforma('operador')
+  @Post('reautenticacion/totp')
+  @HttpCode(204)
+  async reautenticar(
+    @Body() cuerpo: CodigoMfaDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<void> {
+    await this.mfa.reautenticarTotp(sesionDe(solicitud), cuerpo.codigo);
+  }
+
+  @CuentaPropiaPlataforma()
   @Post('codigos-recuperacion')
   @HttpCode(200)
   async regenerarCodigos(

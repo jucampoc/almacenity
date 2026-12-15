@@ -42,6 +42,28 @@ export class WebauthnPlataformaRepository {
     return filas[0]?.creado === true;
   }
 
+  async crearDesafioReautenticacion(hashSesion: string, hashDesafio: string): Promise<boolean> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<{ creado: boolean }[]>`
+        SELECT public.crear_desafio_reautenticacion_operador(${hashSesion}, ${hashDesafio}) AS "creado"`;
+    });
+    return filas[0]?.creado === true;
+  }
+
+  async reautenticar(
+    hashSesion: string,
+    hashDesafio: string,
+    credencialId: string,
+    contador: number,
+  ): Promise<boolean> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<{ reautenticada: boolean }[]>`
+        SELECT public.reautenticar_passkey_operador(
+          ${hashSesion}, ${hashDesafio}, ${credencialId}, ${contador}::bigint) AS "reautenticada"`;
+    });
+    return filas[0]?.reautenticada === true;
+  }
+
   async passkeys(hashSesion: string): Promise<PasskeyGuardada[]> {
     const filas = await this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<FilaPasskey[]>`

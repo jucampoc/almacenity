@@ -21,6 +21,7 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { clavesConCosto } from './detector-claves';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
+import { huellaDe } from './huella-e2e';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA_CLIENTES = '/api/ventas/clientes';
@@ -259,10 +260,10 @@ describe('Pedidos a nombre de un cliente (e2e)', function () {
       });
       expect(
         await prisma.rechazoTelefonoCliente.findMany({
-          where: { telefono: TELEFONO_NUEVO },
-          select: { clienteId: true, operacion: true },
+          where: { telefonoHmac: huellaDe(1, TELEFONO_NUEVO) },
+          select: { clienteId: true, operacion: true, telefono: true },
         }),
-      ).toEqual([{ clienteId: cliente.id, operacion: 'alta' }]);
+      ).toEqual([{ clienteId: cliente.id, operacion: 'alta', telefono: null }]);
       expect(await prisma.cliente.count({ where: { telefono: TELEFONO_NUEVO } })).toBe(1);
     });
 

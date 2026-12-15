@@ -136,6 +136,7 @@ const LLAVES_POSTERIORES_A_LA_MIGRACION = [
   { tabla: 'codigos_verificacion_cuenta', nombre: 'codigos_verificacion_cuenta_cliente_id_fkey' },
   { tabla: 'autorizaciones_promociones', nombre: 'autorizaciones_promociones_cliente_id_fkey' },
   { tabla: 'rechazos_telefono_cliente', nombre: 'rechazos_telefono_cliente_cliente_id_fkey' },
+  { tabla: 'evidencias_reclamo_perfil', nombre: 'evidencias_reclamo_perfil_cliente_id_fkey' },
 ];
 
 async function restaurarEstadoAnterior(cliente: PoolClient): Promise<void> {

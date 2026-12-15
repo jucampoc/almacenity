@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { randomBytes, randomInt } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { PoolClient } from 'pg';
@@ -23,6 +24,7 @@ import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
 
 const CODIGO_LLAVE_FORANEA = '23503';
+const HASH_OPERADOR = '$argon2id$v=19$m=19456,t=2,p=1$c2Fs$aGFzaA';
 const PRODUCTO_CON_CODIGO_A = 'COLISION-A';
 
 interface ValoresA {
@@ -43,6 +45,26 @@ interface CasoLlave {
     propia: Cadena,
     caso: number,
   ) => Record<string, unknown> | Promise<Record<string, unknown>>;
+}
+
+async function reclamoEn(cliente: PoolClient, cadena: Cadena): Promise<number> {
+  const reclamo = await insertar(cliente, 'reclamos_perfil_cliente', {
+    empresa_id: cadena.empresaId,
+    usuario_id: cadena.pedido.creado_por,
+    telefono_declarado: `39${String(randomInt(1e8)).padStart(8, '0')}`,
+    motivo: 'sin_coincidencia',
+    origen: 'compra',
+  });
+  return reclamo.id;
+}
+
+async function operadorEn(cliente: PoolClient): Promise<number> {
+  const operador = await insertar(cliente, 'operadores_plataforma', {
+    nombre: 'Operador de prueba',
+    correo: `llaves.${randomBytes(6).toString('hex')}@prueba.co`,
+    contrasena_hash: HASH_OPERADOR,
+  });
+  return operador.id;
 }
 
 const CASOS_LLAVE: CasoLlave[] = [
@@ -227,8 +249,70 @@ const CASOS_LLAVE: CasoLlave[] = [
       return {
         empresa_id: propia.empresaId,
         cliente_id: destino.cliente.id,
-        telefono: '3990077999',
         operacion: 'alta',
+      };
+    },
+  },
+  {
+    llave: 'evidencias_reclamo_perfil_reclamo_id_fkey',
+    tabla: 'evidencias_reclamo_perfil',
+    fila: async function (cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        reclamo_id: await reclamoEn(cliente, destino),
+        cliente_id: propia.cliente.id,
+        tipo: 'codigo_correo_contacto',
+      };
+    },
+  },
+  {
+    llave: 'evidencias_reclamo_perfil_cliente_id_fkey',
+    tabla: 'evidencias_reclamo_perfil',
+    fila: async function (cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        reclamo_id: await reclamoEn(cliente, propia),
+        cliente_id: destino.cliente.id,
+        tipo: 'codigo_correo_contacto',
+      };
+    },
+  },
+  {
+    llave: 'revisiones_reclamo_operador_reclamo_id_fkey',
+    tabla: 'revisiones_reclamo_operador',
+    fila: async function (cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        reclamo_id: await reclamoEn(cliente, destino),
+        decision: 'no_resuelto',
+        motivo: 'Motivo de prueba',
+        requiere_segunda_aprobacion: false,
+        revisada_por: await operadorEn(cliente),
+      };
+    },
+  },
+  {
+    llave: 'revisiones_reclamo_operador_evidencia_id_fkey',
+    tabla: 'revisiones_reclamo_operador',
+    fila: async function (cliente, destino, propia) {
+      const reclamoDestino = await reclamoEn(cliente, destino);
+      const evidencia = await insertar(cliente, 'evidencias_reclamo_perfil', {
+        empresa_id: destino.empresaId,
+        reclamo_id: reclamoDestino,
+        cliente_id: destino.cliente.id,
+        tipo: 'codigo_correo_contacto',
+      });
+      return {
+        empresa_id: propia.empresaId,
+        reclamo_id:
+          destino.empresaId === propia.empresaId
+            ? reclamoDestino
+            : await reclamoEn(cliente, propia),
+        evidencia_id: evidencia.id,
+        decision: 'no_resuelto',
+        motivo: 'Motivo de prueba',
+        requiere_segunda_aprobacion: false,
+        revisada_por: await operadorEn(cliente),
       };
     },
   },
@@ -684,7 +768,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
   });
 
   describe('llaves foráneas hacia registros padre de la misma empresa', function () {
-    it('cubre las 30 llaves entre tablas de negocio', async function () {
+    it('cubre las 34 llaves entre tablas de negocio', async function () {
       const llaves = await prisma.$queryRawUnsafe<{ nombre: string }[]>(
         `SELECT c."conname" AS "nombre" FROM pg_constraint c
          WHERE c."contype" = 'f' AND c."connamespace" = 'public'::regnamespace
@@ -696,7 +780,9 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
              'factores_totp_operador'::regclass, 'codigos_recuperacion_operador'::regclass,
              'passkeys_operador'::regclass, 'desafios_webauthn_operador'::regclass,
              'cambios_subdominio_empresa'::regclass, 'invitaciones_dueno'::regclass,
-             'eventos_estado_empresa'::regclass, 'codigos_empresa'::regclass)
+             'eventos_estado_empresa'::regclass, 'codigos_empresa'::regclass,
+             'aprobaciones_reclamo_operador'::regclass)
+           AND c."confrelid" <> 'operadores_plataforma'::regclass
          ORDER BY c."conname"::text COLLATE "C"`,
       );
 

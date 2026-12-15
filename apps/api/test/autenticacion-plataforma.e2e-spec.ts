@@ -182,6 +182,7 @@ describe('Inicio de sesión de plataforma y guard exclusivo (e2e)', function () 
       operador: { id: operador.id, nombre: 'Operador e2e', correo: operador.correo },
       mfaCompletado: false,
       venceEn: expect.any(String) as string,
+      permisos: [],
     });
   });
 

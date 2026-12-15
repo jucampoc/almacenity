@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { FiltroUsuarios } from '@almacenity/tipos';
 import { ClaseUsuario, Prisma, Usuario } from '../generated/prisma/client';
 import { empresaExigida } from '../comun/contexto/contexto-peticion';
+import { HuellasTelefono } from '../comun/clientes/huella-telefono';
 import type { RechazoTelefono } from '../comun/clientes/telefono-cliente';
 import { MOTIVO_RUTA_PUBLICA, PrismaService } from '../prisma/prisma.service';
 
@@ -69,7 +71,14 @@ export interface CambiosUsuario {
 
 @Injectable()
 export class SeguridadRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly huellas: HuellasTelefono;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    configuracion: ConfigService,
+  ) {
+    this.huellas = new HuellasTelefono(configuracion);
+  }
 
   buscarUsuarioPorTelefono(telefono: string, tx?: Transaccion): Promise<Usuario | null> {
     return this.prisma.conTransaccion(tx, function (cliente) {
@@ -285,8 +294,10 @@ export class SeguridadRepository {
   }
 
   async registrarRechazoTelefono(empresaId: number, rechazo: RechazoTelefono): Promise<void> {
+    const { telefono, ...datos } = rechazo;
+    const huella = this.huellas.calcular(empresaId, telefono);
     await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
-      return tx.rechazoTelefonoCliente.create({ data: { ...rechazo, empresaId } });
+      return tx.rechazoTelefonoCliente.create({ data: { ...datos, ...huella, empresaId } });
     });
   }
 

@@ -85,6 +85,14 @@ export class MfaPlataformaRepository {
     return filas[0]?.verificado === true;
   }
 
+  async reautenticarTotp(hashSesion: string, paso: number): Promise<boolean> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<{ reautenticada: boolean }[]>`
+        SELECT public.reautenticar_totp_operador(${hashSesion}, ${paso}::bigint) AS "reautenticada"`;
+    });
+    return filas[0]?.reautenticada === true;
+  }
+
   async usarCodigoRecuperacion(
     hashSesion: string,
     hashNuevo: string,

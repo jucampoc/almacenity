@@ -17,7 +17,9 @@ import { evaluarReclamo, ReclamosService } from './reclamos.service';
 const TX = { tx: true };
 const CORREO = 'ana@contacto.test';
 const CODIGO = '123456';
-const LIBRE = { id: 8, usuarioId: null, activo: true };
+const LIBRE = { id: 8, usuarioId: null, activo: true, conPedidos: false };
+const SIN_PEDIDOS = { conPedidos: false };
+const CON_PEDIDOS = { conPedidos: true };
 
 function usuario(clase: UsuarioAutenticado['clase'] = 'cliente'): UsuarioAutenticado {
   return { sub: 9, nombre: 'Ana', empresaId: 4, clase, rolAsignado: null, permisos: [] };
@@ -25,14 +27,30 @@ function usuario(clase: UsuarioAutenticado['clase'] = 'cliente'): UsuarioAutenti
 
 describe('evaluarReclamo', function () {
   it.each([
-    ['sin candidatos', [], false, 'sin_coincidencia', false],
-    ['un perfil libre y una cuenta sin perfil', [LIBRE], false, 'contacto_no_verificable', false],
-    ['varios perfiles libres', [LIBRE, { ...LIBRE, id: 9 }], false, 'conflicto', false],
-    ['un perfil inactivo', [{ ...LIBRE, activo: false }], false, 'conflicto', false],
-    ['un perfil de otra cuenta', [{ ...LIBRE, usuarioId: 3 }], false, 'conflicto', true],
-    ['una cuenta que ya tiene perfil', [LIBRE], true, 'conflicto', true],
-  ] as const)('%s', function (_caso, candidatos, conPerfil, motivo, segunda) {
-    expect(evaluarReclamo([...candidatos], conPerfil)).toEqual({
+    ['sin candidatos', [], null, 'sin_coincidencia', false],
+    ['un perfil libre y una cuenta sin perfil', [LIBRE], null, 'contacto_no_verificable', false],
+    [
+      'un perfil libre con pedidos',
+      [{ ...LIBRE, conPedidos: true }],
+      null,
+      'contacto_no_verificable',
+      false,
+    ],
+    ['varios perfiles libres', [LIBRE, { ...LIBRE, id: 9 }], null, 'conflicto', false],
+    ['un perfil inactivo', [{ ...LIBRE, activo: false }], null, 'conflicto', false],
+    ['un perfil ajeno sin pedidos', [{ ...LIBRE, usuarioId: 3 }], null, 'conflicto', false],
+    [
+      'un perfil ajeno con pedidos',
+      [{ ...LIBRE, usuarioId: 3, conPedidos: true }],
+      null,
+      'conflicto',
+      true,
+    ],
+    ['una cuenta con perfil y sin pedidos', [LIBRE], SIN_PEDIDOS, 'conflicto', false],
+    ['pedidos solo en la cuenta', [LIBRE], CON_PEDIDOS, 'conflicto', false],
+    ['pedidos en ambos', [{ ...LIBRE, conPedidos: true }], CON_PEDIDOS, 'conflicto', true],
+  ] as const)('%s', function (_caso, candidatos, propio, motivo, segunda) {
+    expect(evaluarReclamo([...candidatos], propio)).toEqual({
       motivo,
       requiereSegundaAprobacion: segunda,
     });
@@ -44,10 +62,11 @@ describe('ReclamosService', function () {
     enEmpresa: jest.fn(),
     candidatosPorTelefono: jest.fn(),
     candidatosPorCorreo: jest.fn(),
-    tienePerfil: jest.fn(),
+    perfilPropio: jest.fn(),
     bloquearPerfil: jest.fn(),
     vincular: jest.fn(),
     registrarCaso: jest.fn(),
+    registrarEvidencia: jest.fn(),
   };
   const compras = { bloquearCuentaCliente: jest.fn() };
   const codigos = {
@@ -90,7 +109,8 @@ describe('ReclamosService', function () {
       return operacion(TX);
     });
     repositorio.candidatosPorCorreo.mockResolvedValue([LIBRE]);
-    repositorio.tienePerfil.mockResolvedValue(false);
+    repositorio.perfilPropio.mockResolvedValue(null);
+    repositorio.registrarCaso.mockResolvedValue(55);
     repositorio.bloquearPerfil.mockResolvedValue({ ...LIBRE, correoContacto: CORREO });
     compras.bloquearCuentaCliente.mockResolvedValue(true);
     codigos.bloquearPendiente.mockResolvedValue(pendiente());
@@ -195,6 +215,7 @@ describe('ReclamosService', function () {
         4,
         expect.objectContaining({ motivo, correo: CORREO }),
       );
+      expect(repositorio.registrarEvidencia).not.toHaveBeenCalled();
     },
   );
 
@@ -209,12 +230,13 @@ describe('ReclamosService', function () {
   });
 
   it.each([
-    ['la cuenta ya tiene perfil', true, [LIBRE]],
-    ['el perfil ya es de otra cuenta', false, [{ ...LIBRE, usuarioId: 3 }]],
+    ['la cuenta ya tiene perfil', SIN_PEDIDOS, [LIBRE], false],
+    ['el perfil ya es de otra cuenta', null, [{ ...LIBRE, usuarioId: 3 }], false],
+    ['el perfil ajeno tiene pedidos', null, [{ ...LIBRE, usuarioId: 3, conPedidos: true }], true],
   ])(
-    'si %s no vincula y exige la segunda aprobación (D96, D165)',
-    async function (_caso, conPerfil, candidatos) {
-      repositorio.tienePerfil.mockResolvedValue(conPerfil);
+    'si %s no vincula, guarda la prueba y pide la segunda aprobación solo con historiales distintos (D96, D165, D172)',
+    async function (_caso, propio, candidatos, segunda) {
+      repositorio.perfilPropio.mockResolvedValue(propio);
       repositorio.candidatosPorCorreo.mockResolvedValue(candidatos);
 
       await expect(confirmar()).resolves.toEqual({
@@ -227,8 +249,9 @@ describe('ReclamosService', function () {
         clienteId: 8,
         correo: CORREO,
         motivo: 'conflicto',
-        requiereSegundaAprobacion: true,
+        requiereSegundaAprobacion: segunda,
       });
+      expect(repositorio.registrarEvidencia).toHaveBeenCalledWith(TX, 4, 55, 8);
     },
   );
 

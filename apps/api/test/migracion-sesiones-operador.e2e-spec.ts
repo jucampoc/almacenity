@@ -110,6 +110,7 @@ describe('Migración de sesiones de operadores (e2e)', function () {
       },
       { columna: 'mfa_completado_en', tipo: fecha, nula: true, omision: null },
       { columna: 'actualizado_en', tipo: fecha, nula: false, omision: 'CURRENT_TIMESTAMP' },
+      { columna: 'reautenticada_en', tipo: fecha, nula: true, omision: null },
     ]);
     expect(resultado.motivos).toEqual([
       { motivo: 'cierre' },
@@ -148,6 +149,10 @@ describe('Migración de sesiones de operadores (e2e)', function () {
           'FOREIGN KEY (operador_id) REFERENCES operadores_plataforma(id) ON UPDATE RESTRICT ON DELETE RESTRICT',
       },
       { nombre: 'sesiones_operador_pkey', definicion: 'PRIMARY KEY (id)' },
+      {
+        nombre: 'sesiones_operador_reautenticada_en_check',
+        definicion: 'CHECK (((reautenticada_en IS NULL) OR (mfa_completado_en IS NOT NULL)))',
+      },
       {
         nombre: 'sesiones_operador_ultima_actividad_en_check',
         definicion:

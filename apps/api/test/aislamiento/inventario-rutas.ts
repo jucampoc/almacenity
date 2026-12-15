@@ -86,6 +86,38 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (15h): reactiva una empresa con una función acotada, versión e idempotencia; no lee datos de negocio.',
   },
+  'GET /api/plataforma/reclamos': {
+    exclusion:
+      'Ruta de plataforma (D170 a D173): lista los reclamos con indicadores y el nombre de la empresa, con plataforma.reclamos.ver; sin contactos, pedidos ni datos comerciales.',
+  },
+  'GET /api/plataforma/reclamos/:id': {
+    exclusion:
+      'Ruta de plataforma (D170 a D173): detalle de un reclamo con indicadores y su historial de decisiones; sin pedidos ni datos comerciales.',
+  },
+  'POST /api/plataforma/reclamos/:id/revision': {
+    exclusion:
+      'Ruta de plataforma (D170 a D173): registra la primera revisión con una función acotada, permiso propio y reautenticación.',
+  },
+  'POST /api/plataforma/reclamos/:id/aprobacion': {
+    exclusion:
+      'Ruta de plataforma (D170 a D173): registra la segunda aprobación de otra persona con una función acotada, permiso propio y reautenticación.',
+  },
+  'GET /api/plataforma/rechazos-telefono': {
+    exclusion:
+      'Ruta de plataforma (D170 a D173): lista huellas recortadas de los rechazos de una empresa, con permiso propio; nunca el número ni el perfil.',
+  },
+  'POST /api/plataforma/mfa/reautenticacion/totp': {
+    exclusion:
+      'Ruta de plataforma (D170 a D173): reautentica al operador con TOTP; no lee datos de empresas.',
+  },
+  'POST /api/plataforma/mfa/passkeys/opciones-reautenticacion': {
+    exclusion:
+      'Ruta de plataforma (D170 a D173): genera el desafío de reautenticación con passkey del operador; no lee datos de empresas.',
+  },
+  'POST /api/plataforma/mfa/passkeys/reautenticacion': {
+    exclusion:
+      'Ruta de plataforma (D170 a D173): reautentica al operador con passkey; no lee datos de empresas.',
+  },
   'GET /api/plataforma/mfa': {
     exclusion:
       'Ruta de plataforma (15b-7): consulta el estado del MFA del operador; no lee datos de empresas.',

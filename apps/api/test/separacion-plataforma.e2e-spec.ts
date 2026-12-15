@@ -40,11 +40,16 @@ const TABLAS_PLATAFORMA = [
   'invitaciones_dueno',
   'eventos_estado_empresa',
   'codigos_empresa',
+  'revisiones_reclamo_operador',
+  'aprobaciones_reclamo_operador',
 ];
 const LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
 const RUTAS_PLATAFORMA = [
   'GET /api/plataforma/empresas',
   'GET /api/plataforma/mfa',
+  'GET /api/plataforma/rechazos-telefono',
+  'GET /api/plataforma/reclamos',
+  'GET /api/plataforma/reclamos/:id',
   'GET /api/plataforma/sesion',
   'PATCH /api/plataforma/empresas/:id/codigo',
   'PATCH /api/plataforma/empresas/:id/subdominio',
@@ -53,17 +58,27 @@ const RUTAS_PLATAFORMA = [
   'POST /api/plataforma/empresas/:id/reactivar',
   'POST /api/plataforma/empresas/:id/suspender',
   'POST /api/plataforma/mfa/codigos-recuperacion',
+  'POST /api/plataforma/mfa/passkeys/opciones-reautenticacion',
   'POST /api/plataforma/mfa/passkeys/opciones-registro',
+  'POST /api/plataforma/mfa/passkeys/reautenticacion',
   'POST /api/plataforma/mfa/passkeys/opciones-verificacion',
   'POST /api/plataforma/mfa/passkeys/registro',
   'POST /api/plataforma/mfa/passkeys/verificacion',
+  'POST /api/plataforma/mfa/reautenticacion/totp',
   'POST /api/plataforma/mfa/recuperacion',
   'POST /api/plataforma/mfa/totp',
   'POST /api/plataforma/mfa/totp/confirmar',
   'POST /api/plataforma/mfa/totp/verificar',
+  'POST /api/plataforma/reclamos/:id/aprobacion',
+  'POST /api/plataforma/reclamos/:id/revision',
   'POST /api/plataforma/sesion/cerrar',
   'POST /api/plataforma/sesion/iniciar',
   'POST /api/plataforma/verificacion-correo',
+];
+const RUTAS_SOPORTE = [
+  'GET /api/plataforma/rechazos-telefono',
+  'GET /api/plataforma/reclamos',
+  'GET /api/plataforma/reclamos/:id',
 ];
 const CAMPOS_PERMITIDOS = new Set([
   'operador',
@@ -71,6 +86,7 @@ const CAMPOS_PERMITIDOS = new Set([
   'nombre',
   'correo',
   'mfaCompletado',
+  'permisos',
   'venceEn',
   'totp',
   'codigosRecuperacionDisponibles',
@@ -451,7 +467,7 @@ describe('Separación entre plataforma y empresas (e2e)', function () {
     it('ninguna ruta de consulta de plataforma devuelve datos de negocio', async function () {
       const { completa } = await sesionCompleta();
       for (const ruta of RUTAS_PLATAFORMA.filter(function (texto) {
-        return texto.startsWith('GET ');
+        return texto.startsWith('GET ') && !RUTAS_SOPORTE.includes(texto);
       })) {
         const respuesta = await request(app.getHttpServer())
           .get(ruta.slice(4))

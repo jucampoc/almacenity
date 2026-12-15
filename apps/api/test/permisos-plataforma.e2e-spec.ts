@@ -176,9 +176,19 @@ describe('Permisos de plataforma (e2e)', function () {
   });
 
   it('una ruta de plataforma sin permiso declarado, o con uno fuera del catálogo, se rechaza', async function () {
-    const { sesion } = await operador([...PERMISOS_PLATAFORMA]);
-    await consultar('/api/plataforma/prueba-sin-permiso', sesion).expect(403);
-    await consultar('/api/plataforma/prueba-permiso-ajeno', sesion).expect(403);
+    const deReclamos = function (permiso: string) {
+      return permiso.startsWith('plataforma.reclamos.');
+    };
+    for (const permisos of [
+      PERMISOS_PLATAFORMA.filter(deReclamos),
+      PERMISOS_PLATAFORMA.filter(function (permiso) {
+        return !deReclamos(permiso);
+      }),
+    ]) {
+      const { sesion } = await operador(permisos);
+      await consultar('/api/plataforma/prueba-sin-permiso', sesion).expect(403);
+      await consultar('/api/plataforma/prueba-permiso-ajeno', sesion).expect(403);
+    }
   });
 
   it('retirar el permiso aplica en la siguiente petición', async function () {

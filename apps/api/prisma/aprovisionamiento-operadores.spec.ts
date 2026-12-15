@@ -246,6 +246,16 @@ describe('aprovisionamiento de operadores', function () {
       ],
       [['permisos', '--correo', 'a@b.co', '--permisos', ''], /Permisos no reconocidos/],
       [
+        [
+          'permisos',
+          '--correo',
+          'a@b.co',
+          '--permisos',
+          'plataforma.reclamos.ver,plataforma.empresas.ver',
+        ],
+        /función separada/,
+      ],
+      [
         ['crear', '--correo', 'a@b.co', '--nombre', 'A', '--permisos', 'ninguno'],
         /Opción no reconocida/,
       ],

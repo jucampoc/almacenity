@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   AccionEstadoCliente,
   Origen,
@@ -7,6 +8,7 @@ import {
 } from '../../generated/prisma/client';
 import type { Transaccion } from '../../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../../prisma/prisma.service';
+import { HuellasTelefono } from '../../comun/clientes/huella-telefono';
 import type { RechazoTelefono } from '../../comun/clientes/telefono-cliente';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
 
@@ -50,7 +52,14 @@ export type CambiosCliente = Partial<DatosClienteNuevo>;
 
 @Injectable()
 export class ClientesRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly huellas: HuellasTelefono;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    configuracion: ConfigService,
+  ) {
+    this.huellas = new HuellasTelefono(configuracion);
+  }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
     return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION);
@@ -172,8 +181,10 @@ export class ClientesRepository {
 
   async registrarRechazoTelefono(rechazo: RechazoTelefono): Promise<void> {
     const empresaId = empresaExigida();
+    const { telefono, ...datos } = rechazo;
+    const huella = this.huellas.calcular(empresaId, telefono);
     await this.prisma.enEmpresa(function (tx) {
-      return tx.rechazoTelefonoCliente.create({ data: { ...rechazo, empresaId } });
+      return tx.rechazoTelefonoCliente.create({ data: { ...datos, ...huella, empresaId } });
     });
   }
 }

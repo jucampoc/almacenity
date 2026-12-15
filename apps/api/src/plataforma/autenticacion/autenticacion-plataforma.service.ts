@@ -1,4 +1,5 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+import type { EstadoSesionOperador } from '@almacenity/tipos';
 import { disponible } from '../disponibilidad';
 import {
   SesionesPlataformaService,
@@ -20,11 +21,7 @@ export interface SesionPlataformaIniciada {
   venceEn: Date;
 }
 
-export interface EstadoSesionPlataforma {
-  operador: { id: number; nombre: string; correo: string };
-  mfaCompletado: boolean;
-  venceEn: string;
-}
+export type EstadoSesionPlataforma = EstadoSesionOperador;
 
 function credencialesInvalidas(): UnauthorizedException {
   return new UnauthorizedException(MENSAJE_CREDENCIALES_PLATAFORMA);
@@ -100,6 +97,7 @@ export class AutenticacionPlataformaService {
       operador: { id: operador.id, nombre: operador.nombre, correo: operador.correo },
       mfaCompletado: sesion.mfaCompletado,
       venceEn: sesion.venceEn.toISOString(),
+      permisos: sesion.mfaCompletado ? await this.permisos(sesion) : [],
     };
   }
 

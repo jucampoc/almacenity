@@ -1,0 +1,134 @@
+import type { ReactNode } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { LogOut } from 'lucide-react';
+import { NavLink, Outlet } from 'react-router';
+import type { EstadoSesionOperador } from '@almacenity/tipos';
+import { ErrorApi } from '../../api/cliente';
+import { cerrarSesionOperador, clavesSoporte, obtenerSesionOperador } from '../../api/soporte';
+import { MensajeError } from '../../componentes/MensajeError';
+import { ErroresApi } from '../../componentes/formulario/ErroresApi';
+import { CLASES_BOTON_TEXTO } from '../../componentes/formulario/estilos';
+import { TAMANO_ICONO } from '../../componentes/iconos';
+import { CargandoSoporte } from './CargandoSoporte';
+import { FormularioOperador, MfaOperador } from './AccesoOperador';
+import { PERMISO_RECHAZOS, PERMISO_VER, RUTA_RECHAZOS, RUTA_RECLAMOS } from './textos';
+
+const ENLACES = [
+  { ruta: RUTA_RECLAMOS, texto: 'Reclamos', permiso: PERMISO_VER },
+  { ruta: RUTA_RECHAZOS, texto: 'Rechazos por teléfono', permiso: PERMISO_RECHAZOS },
+];
+
+function claseEnlace({ isActive }: { isActive: boolean }): string {
+  return `flex min-h-12 items-center rounded-sm px-3 text-boton ${
+    isActive ? 'bg-primario-suave text-texto-primario' : 'text-texto hover:bg-primario-suave'
+  }`;
+}
+
+function MarcoAcceso({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
+      <div className="flex w-full max-w-md flex-col gap-6 rounded-lg border border-borde bg-superficie p-6">
+        <h1 className="text-titulo font-bold text-texto">{titulo}</h1>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+export function DisenoPlataforma() {
+  const clienteConsultas = useQueryClient();
+  const consulta = useQuery({
+    queryKey: clavesSoporte.sesion,
+    queryFn: obtenerSesionOperador,
+    retry: false,
+  });
+  const salida = useMutation({
+    mutationFn: cerrarSesionOperador,
+    onSuccess: refrescar,
+  });
+
+  function refrescar() {
+    clienteConsultas.removeQueries({
+      queryKey: clavesSoporte.todo,
+      predicate: function (registrada) {
+        return registrada.queryKey[1] !== 'sesion';
+      },
+    });
+    void clienteConsultas.resetQueries({ queryKey: clavesSoporte.sesion });
+  }
+
+  if (consulta.isPending) {
+    return (
+      <MarcoAcceso titulo="Soporte central">
+        <CargandoSoporte />
+      </MarcoAcceso>
+    );
+  }
+  if (consulta.isError) {
+    const sinSesion = consulta.error instanceof ErrorApi && consulta.error.estado === 401;
+    return (
+      <MarcoAcceso titulo="Soporte central">
+        {sinSesion ? (
+          <FormularioOperador alEntrar={refrescar} />
+        ) : (
+          <MensajeError
+            error={consulta.error}
+            alReintentar={function () {
+              void consulta.refetch();
+            }}
+          />
+        )}
+      </MarcoAcceso>
+    );
+  }
+
+  const sesion: EstadoSesionOperador = consulta.data;
+  if (!sesion.mfaCompletado) {
+    return (
+      <MarcoAcceso titulo="Verificación en dos pasos">
+        <MfaOperador alCompletar={refrescar} />
+      </MarcoAcceso>
+    );
+  }
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-fondo">
+      <header className="border-b border-borde bg-superficie">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
+          <p className="text-cuerpo-destacado font-semibold text-texto">Soporte central</p>
+          <nav aria-label="Soporte central" className="flex flex-wrap gap-1">
+            {ENLACES.filter(function (enlace) {
+              return sesion.permisos.includes(enlace.permiso);
+            }).map(function (enlace) {
+              return (
+                <NavLink key={enlace.ruta} to={enlace.ruta} className={claseEnlace}>
+                  {enlace.texto}
+                </NavLink>
+              );
+            })}
+          </nav>
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+            <p className="truncate text-cuerpo-pequeno text-texto-suave">
+              {sesion.operador.nombre}
+            </p>
+            <button
+              type="button"
+              disabled={salida.isPending}
+              onClick={function () {
+                salida.mutate();
+              }}
+              className={`${CLASES_BOTON_TEXTO} min-h-12 shrink-0`}
+            >
+              <LogOut size={TAMANO_ICONO.control} aria-hidden="true" />
+              Cerrar sesión
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="@container mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-6">
+        <ErroresApi error={salida.error} />
+        <Outlet context={sesion} />
+      </main>
+    </div>
+  );
+}

@@ -15,6 +15,7 @@ import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { asignacionDeRol, clientePropietario } from './propietario';
+import { huellaDe } from './huella-e2e';
 
 const CONTRASENA = 'clave-segura-1';
 const PREFIJO_TELEFONOS = '305999';
@@ -82,7 +83,9 @@ describe('Registro de clientes (e2e)', function () {
     const idsUsuarios = usuarios.map(function (usuario) {
       return usuario.id;
     });
-    await prisma.rechazoTelefonoCliente.deleteMany({ where: { telefono: TELEFONO_ESQUINA } });
+    await prisma.rechazoTelefonoCliente.deleteMany({
+      where: { telefonoHmac: huellaDe(EMPRESA_INICIAL_ID, TELEFONO_ESQUINA) },
+    });
     await prisma.cliente.deleteMany({
       where: {
         OR: [{ id: { in: idsClientesFixture } }, { usuarioId: { in: idsUsuarios } }],
@@ -157,7 +160,7 @@ describe('Registro de clientes (e2e)', function () {
     expect(await prisma.usuario.count({ where: { telefono: TELEFONO_ESQUINA } })).toBe(0);
     expect(
       await prisma.rechazoTelefonoCliente.findMany({
-        where: { telefono: TELEFONO_ESQUINA },
+        where: { telefonoHmac: huellaDe(EMPRESA_INICIAL_ID, TELEFONO_ESQUINA) },
         select: { empresaId: true, clienteId: true, operacion: true, realizadoPorId: true },
       }),
     ).toEqual([

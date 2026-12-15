@@ -274,6 +274,8 @@ model Empresa {
   codigosResultadoCompra  CodigoResultadoCompra[]
   autorizacionesPromo     AutorizacionPromociones[]
   reclamosPerfilCliente   ReclamoPerfilCliente[]
+  evidenciasReclamo       EvidenciaReclamoPerfil[]
+  revisionesReclamo       RevisionReclamoOperador[]
   rechazosTelefono        RechazoTelefonoCliente[]
   codigoRegistrado        CodigoEmpresa?
 
@@ -301,6 +303,8 @@ model OperadorPlataforma {
   invitacionesDueno    InvitacionDueno[]
   eventosEstado        EventoEstadoEmpresa[]
   codigosEmpresa       CodigoEmpresa[]
+  revisionesReclamo    RevisionReclamoOperador[]
+  aprobacionesReclamo  AprobacionReclamoOperador[]
 
   @@map("operadores_plataforma")
 }
@@ -370,6 +374,7 @@ model SesionOperador {
   cerradaEn         DateTime?                   @map("cerrada_en") @db.Timestamptz(3)
   motivoCierre      MotivoCierreSesionOperador? @map("motivo_cierre")
   mfaCompletadoEn   DateTime?                   @map("mfa_completado_en") @db.Timestamptz(3)
+  reautenticadaEn   DateTime?                   @map("reautenticada_en") @db.Timestamptz(3)
   actualizadoEn     DateTime                    @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
   operador          OperadorPlataforma          @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   desafiosWebauthn  DesafioWebauthnOperador[]
@@ -632,6 +637,7 @@ model Cliente {
   codigosVerificacion CodigoVerificacionCuenta[]
   promociones         AutorizacionPromociones[]
   rechazosTelefono    RechazoTelefonoCliente[]
+  evidenciasReclamo   EvidenciaReclamoPerfil[]
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -778,6 +784,10 @@ model ReclamoPerfilCliente {
   usuario Usuario  @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "reclamos_perfil_cliente_usuario_id_fkey")
   cliente Cliente? @relation(fields: [empresaId, clienteId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "reclamos_perfil_cliente_cliente_id_fkey")
 
+  evidencias EvidenciaReclamoPerfil[]
+  revisiones RevisionReclamoOperador[]
+
+  @@unique([empresaId, id])
   @@unique([empresaId, usuarioId, telefonoDeclarado], map: "reclamos_perfil_cliente_declaracion_key")
   @@unique([empresaId, usuarioId, correoDeclarado, motivo], map: "reclamos_perfil_cliente_correo_key")
   @@index([empresaId, clienteId])
@@ -785,10 +795,92 @@ model ReclamoPerfilCliente {
   @@map("reclamos_perfil_cliente")
 }
 
+enum TipoEvidenciaReclamo {
+  codigo_correo_contacto
+
+  @@map("tipo_evidencia_reclamo")
+}
+
+enum DecisionRevisionReclamo {
+  vincular
+  no_resuelto
+
+  @@map("decision_revision_reclamo")
+}
+
+enum DecisionAprobacionReclamo {
+  aprobada
+  rechazada
+
+  @@map("decision_aprobacion_reclamo")
+}
+
+model EvidenciaReclamoPerfil {
+  id            Int                  @id @default(autoincrement())
+  empresaId     Int                  @map("empresa_id")
+  reclamoId     Int                  @map("reclamo_id")
+  clienteId     Int                  @map("cliente_id")
+  tipo          TipoEvidenciaReclamo
+  demostradaEn  DateTime             @default(now()) @map("demostrada_en") @db.Timestamptz(3)
+  creadoEn      DateTime             @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime             @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa    Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reclamo    ReclamoPerfilCliente      @relation(fields: [empresaId, reclamoId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "evidencias_reclamo_perfil_reclamo_id_fkey")
+  cliente    Cliente                   @relation(fields: [empresaId, clienteId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "evidencias_reclamo_perfil_cliente_id_fkey")
+  revisiones RevisionReclamoOperador[]
+
+  @@unique([empresaId, reclamoId, id])
+  @@index([empresaId, clienteId])
+  @@map("evidencias_reclamo_perfil")
+}
+
+model RevisionReclamoOperador {
+  id                        Int                     @id @default(autoincrement())
+  empresaId                 Int                     @map("empresa_id")
+  reclamoId                 Int                     @map("reclamo_id")
+  evidenciaId               Int?                    @map("evidencia_id")
+  clienteId                 Int?                    @map("cliente_id")
+  cuentaAnteriorId          Int?                    @map("cuenta_anterior_id")
+  decision                  DecisionRevisionReclamo
+  motivo                    String
+  requiereSegundaAprobacion Boolean                 @map("requiere_segunda_aprobacion")
+  revisadaPorId             Int                     @map("revisada_por")
+  revisadaEn                DateTime                @default(now()) @map("revisada_en") @db.Timestamptz(3)
+
+  empresa     Empresa                    @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reclamo     ReclamoPerfilCliente       @relation(fields: [empresaId, reclamoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "revisiones_reclamo_operador_reclamo_id_fkey")
+  evidencia   EvidenciaReclamoPerfil?    @relation(fields: [empresaId, reclamoId, evidenciaId], references: [empresaId, reclamoId, id], onDelete: Restrict, onUpdate: Restrict, map: "revisiones_reclamo_operador_evidencia_id_fkey")
+  revisadaPor OperadorPlataforma         @relation(fields: [revisadaPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  aprobacion  AprobacionReclamoOperador?
+
+  @@index([empresaId, reclamoId])
+  @@index([clienteId])
+  @@index([revisadaPorId])
+  @@map("revisiones_reclamo_operador")
+}
+
+model AprobacionReclamoOperador {
+  id            Int                       @id @default(autoincrement())
+  revisionId    Int                       @unique @map("revision_id")
+  decision      DecisionAprobacionReclamo
+  motivo        String
+  resueltaPorId Int                       @map("resuelta_por")
+  resueltaEn    DateTime                  @default(now()) @map("resuelta_en") @db.Timestamptz(3)
+
+  revision    RevisionReclamoOperador @relation(fields: [revisionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  resueltaPor OperadorPlataforma      @relation(fields: [resueltaPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([resueltaPorId])
+  @@map("aprobaciones_reclamo_operador")
+}
+
 model RechazoTelefonoCliente {
   id             Int                      @id @default(autoincrement())
   empresaId      Int                      @map("empresa_id")
-  telefono       String
+  telefono       String?
+  telefonoHmac   String?                  @map("telefono_hmac")
+  versionClave   Int?                     @map("version_clave")
   clienteId      Int?                     @map("cliente_id")
   operacion      OperacionRechazoTelefono
   realizadoPorId Int?                     @map("realizado_por")
@@ -802,6 +894,7 @@ model RechazoTelefonoCliente {
   @@index([empresaId, creadoEn])
   @@index([empresaId, clienteId])
   @@index([empresaId, realizadoPorId])
+  @@index([empresaId, telefonoHmac])
   @@map("rechazos_telefono_cliente")
 }
 

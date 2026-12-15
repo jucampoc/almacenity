@@ -18,6 +18,7 @@ import {
 } from './entrada-sin-eco';
 import {
   esPermisoPlataforma,
+  mezclaSoporteYEmpresas,
   PERMISOS_PLATAFORMA,
 } from '../src/plataforma/permisos/catalogo-permisos-plataforma';
 
@@ -166,6 +167,11 @@ export function analizarPermisos(valor: string): string[] {
   if (texto === '' || desconocidos.length > 0) {
     throw new ErrorAprovisionamiento(
       `Permisos no reconocidos. Usa "ninguno" o una lista separada por comas de: ${PERMISOS_PLATAFORMA.join(', ')}.`,
+    );
+  }
+  if (mezclaSoporteYEmpresas(permisos)) {
+    throw new ErrorAprovisionamiento(
+      'El soporte central de reclamos es una función separada: usa un operador sin permisos de empresas.',
     );
   }
   return permisos.sort();

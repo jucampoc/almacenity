@@ -41,6 +41,7 @@ import {
   ReclamosRepository,
   type CandidatoReclamo,
   type MotivoReclamo,
+  type PerfilPropio,
 } from './reclamos.repository';
 
 interface Evaluacion {
@@ -50,17 +51,19 @@ interface Evaluacion {
 
 export function evaluarReclamo(
   candidatos: CandidatoReclamo[],
-  cuentaConPerfil: boolean,
+  propio: PerfilPropio | null,
 ): Evaluacion {
   if (candidatos.length === 0) {
     return { motivo: 'sin_coincidencia', requiereSegundaAprobacion: false };
   }
-  const requiereSegundaAprobacion =
-    cuentaConPerfil ||
-    candidatos.some(function (candidato) {
-      return candidato.usuarioId !== null;
-    });
-  const conflicto = requiereSegundaAprobacion || candidatos.length > 1 || !candidatos[0].activo;
+  const requiereSegundaAprobacion = candidatos.some(function (candidato) {
+    return candidato.conPedidos && (candidato.usuarioId !== null || propio?.conPedidos === true);
+  });
+  const conflicto =
+    propio !== null ||
+    candidatos.length > 1 ||
+    candidatos[0].usuarioId !== null ||
+    !candidatos[0].activo;
   return {
     motivo: conflicto ? 'conflicto' : 'contacto_no_verificable',
     requiereSegundaAprobacion,
@@ -107,12 +110,12 @@ export class ReclamosService {
         usuario.sub,
         telefono,
       );
-      const conPerfil = await repositorio.tienePerfil(tx, usuario.empresaId, usuario.sub);
+      const propio = await repositorio.perfilPropio(tx, usuario.empresaId, usuario.sub);
       await repositorio.registrarCaso(tx, usuario.empresaId, {
         usuarioId: usuario.sub,
         clienteId: candidatos[0]?.id ?? null,
         telefono,
-        ...evaluarReclamo(candidatos, conPerfil),
+        ...evaluarReclamo(candidatos, propio),
       });
     });
     return { mensaje: MENSAJE_RECLAMO_REGISTRADO };
@@ -152,7 +155,7 @@ export class ReclamosService {
           usuarioId,
           clienteId: candidatos[0]?.id ?? null,
           correo,
-          ...evaluarReclamo(candidatos, await repositorio.tienePerfil(tx, empresaId, usuarioId)),
+          ...evaluarReclamo(candidatos, await repositorio.perfilPropio(tx, empresaId, usuarioId)),
         });
         return null;
       }
@@ -220,19 +223,20 @@ export class ReclamosService {
         const candidatos = await repositorio.candidatosPorCorreo(tx, empresaId, usuarioId, correo);
         const evaluacion = evaluarReclamo(
           candidatos,
-          await repositorio.tienePerfil(tx, empresaId, usuarioId),
+          await repositorio.perfilPropio(tx, empresaId, usuarioId),
         );
         if (evaluacion.motivo === 'contacto_no_verificable') {
           await repositorio.vincular(tx, empresaId, perfil.id, usuarioId);
           return 'vinculado';
         }
-        await repositorio.registrarCaso(tx, empresaId, {
+        const reclamoId = await repositorio.registrarCaso(tx, empresaId, {
           usuarioId,
           clienteId: perfil.id,
           correo,
           motivo: 'conflicto',
           requiereSegundaAprobacion: evaluacion.requiereSegundaAprobacion,
         });
+        await repositorio.registrarEvidencia(tx, empresaId, reclamoId, perfil.id);
         return 'en_revision';
       },
     );

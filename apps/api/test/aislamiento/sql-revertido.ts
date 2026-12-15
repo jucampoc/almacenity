@@ -39,6 +39,8 @@ export async function intentar(
   }
 }
 
+const TABLAS_SIN_ACTUALIZADO_EN = ['revisiones_reclamo_operador'];
+
 export async function insertar(
   cliente: PoolClient,
   tabla: string,
@@ -48,12 +50,15 @@ export async function insertar(
   const valores = columnas.map(function (_columna, indice) {
     return `$${indice + 1}`;
   });
+  const nombres = columnas.map(function (columna) {
+    return `"${columna}"`;
+  });
+  if (!TABLAS_SIN_ACTUALIZADO_EN.includes(tabla)) {
+    nombres.push('"actualizado_en"');
+    valores.push('now()');
+  }
   const { rows } = await cliente.query<Fila>(
-    `INSERT INTO "${tabla}" (${columnas
-      .map(function (columna) {
-        return `"${columna}"`;
-      })
-      .join(', ')}, "actualizado_en") VALUES (${valores.join(', ')}, now()) RETURNING *`,
+    `INSERT INTO "${tabla}" (${nombres.join(', ')}) VALUES (${valores.join(', ')}) RETURNING *`,
     Object.values(datos),
   );
   return rows[0];

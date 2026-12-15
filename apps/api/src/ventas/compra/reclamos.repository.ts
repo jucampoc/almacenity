@@ -8,9 +8,14 @@ export interface CandidatoReclamo {
   id: number;
   usuarioId: number | null;
   activo: boolean;
+  conPedidos: boolean;
 }
 
-export interface PerfilReclamado extends CandidatoReclamo {
+export interface PerfilPropio {
+  conPedidos: boolean;
+}
+
+export interface PerfilReclamado extends Omit<CandidatoReclamo, 'conPedidos'> {
   correoContacto: string | null;
 }
 
@@ -38,10 +43,13 @@ export class ReclamosRepository {
     digitos: string,
   ): Promise<CandidatoReclamo[]> {
     return tx.$queryRaw<CandidatoReclamo[]>`
-      SELECT id, usuario_id AS "usuarioId", activo FROM clientes
-      WHERE empresa_id = ${empresaId} AND usuario_id IS DISTINCT FROM ${usuarioId}
-        AND regexp_replace(coalesce(telefono, ''), '[^0-9]', '', 'g') = ${digitos}
-      ORDER BY creado_en, id`;
+      SELECT c.id, c.usuario_id AS "usuarioId", c.activo, EXISTS (
+        SELECT 1 FROM pedidos p WHERE p.empresa_id = c.empresa_id AND p.cliente_id = c.id
+      ) AS "conPedidos"
+      FROM clientes c
+      WHERE c.empresa_id = ${empresaId} AND c.usuario_id IS DISTINCT FROM ${usuarioId}
+        AND regexp_replace(coalesce(c.telefono, ''), '[^0-9]', '', 'g') = ${digitos}
+      ORDER BY c.creado_en, c.id`;
   }
 
   candidatosPorCorreo(
@@ -51,16 +59,26 @@ export class ReclamosRepository {
     correo: string,
   ): Promise<CandidatoReclamo[]> {
     return tx.$queryRaw<CandidatoReclamo[]>`
-      SELECT id, usuario_id AS "usuarioId", activo FROM clientes
-      WHERE empresa_id = ${empresaId} AND usuario_id IS DISTINCT FROM ${usuarioId}
-        AND correo_contacto = ${correo}
-      ORDER BY creado_en, id`;
+      SELECT c.id, c.usuario_id AS "usuarioId", c.activo, EXISTS (
+        SELECT 1 FROM pedidos p WHERE p.empresa_id = c.empresa_id AND p.cliente_id = c.id
+      ) AS "conPedidos"
+      FROM clientes c
+      WHERE c.empresa_id = ${empresaId} AND c.usuario_id IS DISTINCT FROM ${usuarioId}
+        AND c.correo_contacto = ${correo}
+      ORDER BY c.creado_en, c.id`;
   }
 
-  async tienePerfil(tx: Transaccion, empresaId: number, usuarioId: number): Promise<boolean> {
-    const filas = await tx.$queryRaw<{ id: number }[]>`
-      SELECT id FROM clientes WHERE empresa_id = ${empresaId} AND usuario_id = ${usuarioId}`;
-    return filas.length > 0;
+  async perfilPropio(
+    tx: Transaccion,
+    empresaId: number,
+    usuarioId: number,
+  ): Promise<PerfilPropio | null> {
+    const filas = await tx.$queryRaw<PerfilPropio[]>`
+      SELECT EXISTS (
+        SELECT 1 FROM pedidos p WHERE p.empresa_id = c.empresa_id AND p.cliente_id = c.id
+      ) AS "conPedidos"
+      FROM clientes c WHERE c.empresa_id = ${empresaId} AND c.usuario_id = ${usuarioId}`;
+    return filas[0] ?? null;
   }
 
   async bloquearPerfil(
@@ -91,14 +109,36 @@ export class ReclamosRepository {
     }
   }
 
-  async registrarCaso(tx: Transaccion, empresaId: number, caso: CasoReclamo): Promise<void> {
-    await tx.$executeRaw`
+  async registrarCaso(tx: Transaccion, empresaId: number, caso: CasoReclamo): Promise<number> {
+    const nuevas = await tx.$queryRaw<{ id: number }[]>`
       INSERT INTO reclamos_perfil_cliente
         (empresa_id, usuario_id, cliente_id, telefono_declarado, correo_declarado, motivo,
          requiere_segunda_aprobacion, origen)
       VALUES (${empresaId}, ${caso.usuarioId}, ${caso.clienteId}, ${caso.telefono ?? null},
         ${caso.correo ?? null}, ${caso.motivo}::motivo_reclamo_perfil,
         ${caso.requiereSegundaAprobacion}, 'compra')
-      ON CONFLICT DO NOTHING`;
+      ON CONFLICT DO NOTHING
+      RETURNING id`;
+    if (nuevas[0]) {
+      return nuevas[0].id;
+    }
+    const existentes = await tx.$queryRaw<{ id: number }[]>`
+      SELECT id FROM reclamos_perfil_cliente
+      WHERE empresa_id = ${empresaId} AND usuario_id = ${caso.usuarioId}
+        AND ((telefono_declarado IS NOT NULL AND telefono_declarado = ${caso.telefono ?? null}::text)
+          OR (correo_declarado = ${caso.correo ?? null}::text
+            AND motivo = ${caso.motivo}::motivo_reclamo_perfil))`;
+    return existentes[0].id;
+  }
+
+  async registrarEvidencia(
+    tx: Transaccion,
+    empresaId: number,
+    reclamoId: number,
+    clienteId: number,
+  ): Promise<void> {
+    await tx.$executeRaw`
+      INSERT INTO evidencias_reclamo_perfil (empresa_id, reclamo_id, cliente_id, tipo)
+      VALUES (${empresaId}, ${reclamoId}, ${clienteId}, 'codigo_correo_contacto')`;
   }
 }

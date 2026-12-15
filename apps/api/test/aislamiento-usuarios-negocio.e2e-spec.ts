@@ -558,10 +558,9 @@ const CASOS_POSTERIORES: CasoUsuario[] = [
     columna: 'realizado_por',
     opcional: true,
     alBorrar: 'CASCADE',
-    fila: function (cadena, _usuario, valor, numero) {
+    fila: function (cadena, _usuario, valor) {
       return {
         empresa_id: cadena.empresaId,
-        telefono: String(3000000000 + numero),
         operacion: 'alta',
         realizado_por: valor,
       };

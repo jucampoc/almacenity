@@ -59,6 +59,7 @@ import {
 } from './cuentas-e2e';
 import { hostDeEmpresa, TEXTOS_LEGALES_E2E } from './dominio-e2e';
 import { clientePropietario, poolPropietario } from './propietario';
+import { huellaDe } from './huella-e2e';
 
 const DOMINIO_CORREO = 'compra-e2e.prueba';
 const PREFIJO_TELEFONO = '3990188';
@@ -806,16 +807,34 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       expect(
         await prisma.rechazoTelefonoCliente.findMany({
           where: { realizadoPorId: id },
-          select: { clienteId: true, operacion: true, telefono: true },
+          select: {
+            clienteId: true,
+            operacion: true,
+            telefono: true,
+            telefonoHmac: true,
+            versionClave: true,
+          },
           orderBy: { id: 'asc' },
         }),
       ).toEqual([
-        { clienteId: existente.id, operacion: 'compra', telefono },
-        { clienteId: null, operacion: 'compra', telefono: '3000000001' },
+        {
+          clienteId: existente.id,
+          operacion: 'compra',
+          telefono: null,
+          telefonoHmac: huellaDe(1, telefono),
+          versionClave: 1,
+        },
+        {
+          clienteId: null,
+          operacion: 'compra',
+          telefono: null,
+          telefonoHmac: huellaDe(1, '3000000001'),
+          versionClave: 1,
+        },
       ]);
       await expect(
         poolPropietario().query(
-          "UPDATE rechazos_telefono_cliente SET telefono = '1' WHERE realizado_por = $1",
+          "UPDATE rechazos_telefono_cliente SET operacion = 'alta' WHERE realizado_por = $1",
           [id],
         ),
       ).rejects.toMatchObject({ code: '23514' });
@@ -1051,7 +1070,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
           clienteId: expect.any(Number) as number,
           motivo: 'conflicto',
           origen: 'compra',
-          segunda: true,
+          segunda: false,
         },
         { clienteId: null, motivo: 'sin_coincidencia', origen: 'compra', segunda: false },
       ]);
@@ -1261,7 +1280,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       expect(await prisma.cliente.count({ where: { usuarioId: id } })).toBe(0);
     });
 
-    it('si la cuenta ya tiene perfil o el perfil ya es de otra cuenta, exige la segunda aprobación y no combina historiales (D96)', async function () {
+    it('si la cuenta ya tiene perfil o el perfil ya es de otra cuenta, registra el caso con su prueba y no vincula; sin pedidos en ambos no pide segunda aprobación (D96, D171)', async function () {
       const correo = correoContacto();
       const perfil = await perfilDelPanel(correo);
       const conPerfil = await clienteConPerfil();
@@ -1275,7 +1294,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         {
           clienteId: perfil.id,
           motivo: 'conflicto',
-          requiereSegundaAprobacion: true,
+          requiereSegundaAprobacion: false,
           correoDeclarado: correo,
         },
       ]);
@@ -1288,7 +1307,14 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       const ajeno = await confirmar(segunda.sesion, correo, codigoRecibido(correo)).expect(200);
       expect(ajeno.body).toEqual(enRevision.body);
       expect((await titular(perfil.id)).usuarioId).toBe(primera.id);
-      expect((await casosDe(segunda.id))[0]).toMatchObject({ requiereSegundaAprobacion: true });
+      expect((await casosDe(segunda.id))[0]).toMatchObject({ requiereSegundaAprobacion: false });
+      expect(
+        await prisma.evidenciaReclamoPerfil.findMany({
+          where: { clienteId: perfil.id },
+          select: { reclamo: { select: { usuarioId: true } } },
+          orderBy: { id: 'asc' },
+        }),
+      ).toEqual([{ reclamo: { usuarioId: conPerfil.id } }, { reclamo: { usuarioId: segunda.id } }]);
       await expect(
         poolPropietario().query('UPDATE clientes SET usuario_id = $1 WHERE id = $2', [
           segunda.id,

@@ -12,11 +12,18 @@ export interface RechazoTelefono {
 }
 
 export class TelefonoClienteNoDisponibleException extends ConflictException {
+  readonly #telefono: string;
+
   constructor(
-    readonly telefono: string,
+    telefono: string,
     readonly clienteId: number | null,
   ) {
     super(MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE);
+    this.#telefono = telefono;
+  }
+
+  get telefono(): string {
+    return this.#telefono;
   }
 }
 

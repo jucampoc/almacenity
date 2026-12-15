@@ -18,6 +18,7 @@ import {
 } from './aislamiento/semilla-empresa-b';
 import { DOMINIO_E2E, hostDeEmpresa } from './dominio-e2e';
 import { asignacionDeRol, clientePropietario } from './propietario';
+import { huellaDe } from './huella-e2e';
 
 const HOST_A = hostDeEmpresa('principal');
 const HOST_B = HOST_EMPRESA_B;
@@ -83,7 +84,9 @@ describe('Registro e inicio de sesión resueltos por la empresa del subdominio (
 
   async function limpiar(): Promise<void> {
     const telefonos = { startsWith: PREFIJO_TELEFONO };
-    await prisma.rechazoTelefonoCliente.deleteMany({ where: { telefono: telefonos } });
+    await prisma.rechazoTelefonoCliente.deleteMany({
+      where: { empresaId: EMPRESA_INICIAL_ID },
+    });
     await prisma.cliente.deleteMany({
       where: { OR: [{ telefono: telefonos }, { usuario: { telefono: telefonos } }] },
     });
@@ -297,7 +300,13 @@ describe('Registro e inicio de sesión resueltos por la empresa del subdominio (
       );
       expect(
         await prisma.rechazoTelefonoCliente.findMany({
-          where: { telefono: numero },
+          where: {
+            telefonoHmac: {
+              in: [EMPRESA_INICIAL_ID, semilla.empresaId].map(function (empresaId) {
+                return huellaDe(empresaId, numero);
+              }),
+            },
+          },
           select: { empresaId: true, clienteId: true },
         }),
       ).toEqual([{ empresaId: EMPRESA_INICIAL_ID, clienteId: propio }]);
@@ -333,7 +342,13 @@ describe('Registro e inicio de sesión resueltos por la empresa del subdominio (
       );
       expect(
         await prisma.rechazoTelefonoCliente.findMany({
-          where: { telefono: numero },
+          where: {
+            telefonoHmac: {
+              in: [EMPRESA_INICIAL_ID, semilla.empresaId].map(function (empresaId) {
+                return huellaDe(empresaId, numero);
+              }),
+            },
+          },
           select: { empresaId: true, clienteId: true },
         }),
       ).toEqual([{ empresaId: semilla.empresaId, clienteId: propio }]);

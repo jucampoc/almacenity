@@ -6,6 +6,7 @@ const RUTAS_DE_ENTRADA = ['/seguridad/iniciar-sesion', '/seguridad/entrada'];
 const PREFIJOS_RUTAS_PUBLICAS = [
   '/catalogo',
   '/configuracion/publica',
+  '/plataforma/',
   '/seguridad/mfa/ingreso',
   '/seguridad/registro-cliente',
   '/ventas/compra/traspasos',

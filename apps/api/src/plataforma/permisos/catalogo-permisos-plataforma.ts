@@ -3,10 +3,23 @@ export const PERMISOS_PLATAFORMA = [
   'plataforma.empresas.crear',
   'plataforma.empresas.subdominio',
   'plataforma.empresas.suspender',
+  'plataforma.reclamos.ver',
+  'plataforma.reclamos.revisar',
+  'plataforma.reclamos.aprobar',
+  'plataforma.rechazos_telefono.ver',
 ] as const;
 
 export type PermisoPlataforma = (typeof PERMISOS_PLATAFORMA)[number];
 
 export function esPermisoPlataforma(valor: string): valor is PermisoPlataforma {
   return (PERMISOS_PLATAFORMA as readonly string[]).includes(valor);
+}
+
+export function mezclaSoporteYEmpresas(permisos: readonly string[]): boolean {
+  function tieneAlguno(prefijo: string): boolean {
+    return permisos.some(function (permiso) {
+      return permiso.startsWith(prefijo);
+    });
+  }
+  return tieneAlguno('plataforma.reclamos.') && tieneAlguno('plataforma.empresas.');
 }
