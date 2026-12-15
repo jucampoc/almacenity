@@ -28,6 +28,7 @@ import {
 } from './cuentas/cuentas.controller';
 import { CuentasRepository } from './cuentas/cuentas.repository';
 import { GestionCuentasService } from './cuentas/gestion-cuentas.service';
+import { ReautenticacionCuentaService } from './cuentas/reautenticacion-cuenta.service';
 import { RestablecimientoService } from './cuentas/restablecimiento.service';
 import { TareasCuentasService } from './cuentas/tareas-cuentas';
 import { TextosLegalesService } from './cuentas/textos-legales';
@@ -115,6 +116,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     GestionCuentasService,
     RestablecimientoService,
     CambioCorreoService,
+    ReautenticacionCuentaService,
     EmpleadosService,
     EmpleadosRepository,
     EnlacesCuentaService,
@@ -153,6 +155,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     EnvioEnlacesService,
     PromocionesService,
     TareasCuentasService,
+    ReautenticacionCuentaService,
   ],
 })
 export class SeguridadModule {}

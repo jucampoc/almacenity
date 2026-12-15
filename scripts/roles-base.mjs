@@ -19,7 +19,10 @@ export const TABLAS_SIN_ACCESO_APP = [
   'correcciones_vinculo_operador',
   'aprobaciones_correccion_operador',
 ];
-export const FUNCIONES_APP = ['contar_desarrolladores_activos()'];
+export const FUNCIONES_APP = [
+  'contar_desarrolladores_activos()',
+  'empresas_con_avisos_pendientes()',
+];
 export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
 export const FUNCIONES_PLATAFORMA = [
   'consumir_verificacion_correo_operador(text)',
@@ -63,6 +66,7 @@ export const FUNCIONES_PLATAFORMA = [
   'proponer_separacion_perfil_operador(text, integer, text)',
   'proponer_revinculacion_operador(text, integer, integer, text)',
   'aprobar_correccion_vinculo_operador(text, integer, text, text)',
+  'avisos_correccion_operador(text, integer)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

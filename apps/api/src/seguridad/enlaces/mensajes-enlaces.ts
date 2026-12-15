@@ -70,7 +70,12 @@ export function componerMensajeEnlace(
   };
 }
 
-export type AvisoCuenta = 'cambio_correo_solicitado' | 'correo_cambiado' | 'registro_existente';
+export type AvisoCuenta =
+  | 'cambio_correo_solicitado'
+  | 'correo_cambiado'
+  | 'registro_existente'
+  | 'perfil_separado'
+  | 'perfil_recibido';
 
 const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
   cambio_correo_solicitado: {
@@ -87,6 +92,16 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
     asunto: 'Alguien intentó crear una cuenta con tu correo en Almacenity',
     texto:
       'Alguien intentó crear una cuenta de cliente con este correo en una tienda donde ya tienes una cuenta. No se creó ninguna cuenta nueva. Si fuiste tú, inicia sesión o pide restablecer tu contraseña. Si no fuiste tú, puedes ignorar este mensaje.',
+  },
+  perfil_separado: {
+    asunto: 'Un perfil de cliente se separó de tu cuenta de Almacenity',
+    texto:
+      'El soporte de Almacenity completó una corrección y un perfil de cliente ya no está vinculado a tu cuenta. Tu cuenta sigue funcionando. Si no esperabas este cambio, escribe al soporte: una corrección completada no se deshace, se revisa como un caso nuevo.',
+  },
+  perfil_recibido: {
+    asunto: 'Un perfil de cliente se vinculó a tu cuenta de Almacenity',
+    texto:
+      'El soporte de Almacenity completó una corrección y un perfil de cliente quedó vinculado a tu cuenta. Si no esperabas este cambio, escribe al soporte: una corrección completada no se deshace, se revisa como un caso nuevo.',
   },
 };
 

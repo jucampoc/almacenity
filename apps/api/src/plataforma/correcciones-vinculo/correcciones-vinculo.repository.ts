@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AvisoCorreccion,
   DecisionAprobacion,
   EstadoCorreccionVinculo,
   EstadoSolicitudSeparacion,
@@ -34,6 +35,8 @@ export interface FilaSolicitud {
   solicitadaEn: Date;
   reautenticadaEn: Date;
   confirmadaEn: Date | null;
+  retiradaEn: Date | null;
+  conFactor: boolean;
   conPedidos: boolean;
   impedimento: ImpedimentoSeparacion | null;
   total: number;
@@ -62,6 +65,10 @@ export interface FilaCorreccion {
   aprobacionPor: string | null;
   aprobacionEn: Date | null;
   total: number;
+}
+
+export interface FilaAviso extends Omit<AvisoCorreccion, 'resueltoEn'> {
+  resueltoEn: Date | null;
 }
 
 export interface CorreccionRegistrada {
@@ -93,11 +100,20 @@ export class CorreccionesVinculoRepository {
     });
   }
 
+  avisos(hashSesion: string, id: number): Promise<FilaAviso[]> {
+    return this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<FilaAviso[]>`
+        SELECT "tipo", "estado", "intentos", "fallo", "resuelto_en" AS "resueltoEn"
+        FROM public.avisos_correccion_operador(${hashSesion}, ${id}::integer)`;
+    });
+  }
+
   solicitudes(hashSesion: string, filtro: FiltroSolicitudes): Promise<FilaSolicitud[]> {
     return this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<FilaSolicitud[]>`
         SELECT "id", "empresa", "estado", "solicitada_en" AS "solicitadaEn",
           "reautenticada_en" AS "reautenticadaEn", "confirmada_en" AS "confirmadaEn",
+          "retirada_en" AS "retiradaEn", "con_factor" AS "conFactor",
           "con_pedidos" AS "conPedidos", "impedimento", "total"
         FROM public.consultar_solicitudes_separacion_operador(${hashSesion},
           ${filtro.id ?? null}::integer, ${filtro.estado ?? null}::text,

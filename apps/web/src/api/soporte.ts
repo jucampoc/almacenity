@@ -1,5 +1,5 @@
 import type {
-  CorreccionVinculo,
+  DetalleCorreccionVinculo,
   DetalleCasoReclamo,
   EstadoCasoReclamo,
   EstadoCorreccionVinculo,
@@ -175,7 +175,7 @@ export function listarCorrecciones(filtro: FiltroCorrecciones): Promise<PaginaCo
   return consultar(`correcciones-vinculo?${parametros.toString()}`);
 }
 
-export function obtenerCorreccion(id: number): Promise<CorreccionVinculo> {
+export function obtenerCorreccion(id: number): Promise<DetalleCorreccionVinculo> {
   return consultar(`correcciones-vinculo/${id}`);
 }
 

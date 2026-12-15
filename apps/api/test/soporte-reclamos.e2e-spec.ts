@@ -7,8 +7,9 @@ import pg from 'pg';
 import request from 'supertest';
 import {
   CODIGO_REAUTENTICACION_PENDIENTE,
-  type CorreccionVinculo,
+  type DetalleCorreccionVinculo,
   type DetalleCasoReclamo,
+  type EstadoSeparacionPerfil,
   type PaginaCasosReclamo,
   type PaginaCorreccionesVinculo,
   type PaginaMisPedidos,
@@ -24,9 +25,16 @@ import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
 import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { NOMBRE_COOKIE_SEGURA } from './../src/plataforma/autenticacion/cookie-sesion';
-import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
+import { codigoTotp, generarSecretoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { hashDeIdentificadorSesion } from './../src/plataforma/sesiones/sesiones-plataforma.service';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
+import { cifrarConContexto, leerClaveMfa } from './../src/plataforma/mfa/cifrado-secretos';
+import { LimitesCuentasService } from './../src/seguridad/limites-cuentas/limites-cuentas.service';
+import { contextoCifradoTotp, intentoMfa } from './../src/seguridad/mfa/reglas-mfa';
+import {
+  AvisosVinculoService,
+  MAXIMO_INTENTOS_AVISO,
+} from './../src/ventas/compra/avisos-vinculo.service';
 import {
   limpiarEmpresaB,
   sembrarEmpresaB,
@@ -58,6 +66,7 @@ const TABLAS_AUDITORIA = [
   'revisiones_reclamo_operador',
 ];
 const TABLAS_INMUTABLES = [
+  'avisos_correccion_vinculo',
   ...TABLAS_AUDITORIA,
   'solicitudes_separacion_perfil',
   'cambios_correo_contacto',
@@ -71,6 +80,13 @@ const REVISAR = 'plataforma.reclamos.revisar';
 const APROBAR = 'plataforma.reclamos.aprobar';
 const RECHAZOS = 'plataforma.rechazos_telefono.ver';
 const PATRON_CODIGO = /\b([0-9]{6})\b/;
+const AVISO_PENDIENTE = {
+  tipo: 'perfil_separado',
+  estado: 'pendiente',
+  intentos: 0,
+  fallo: null,
+  resueltoEn: null,
+};
 
 interface Operador {
   id: number;
@@ -105,6 +121,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
   let prisma: PrismaClient;
   let buzon: BuzonLocalCorreo;
   let tareas: TareasCuentasService;
+  let avisos: AvisosVinculoService;
   let semillaB: SemillaEmpresaB;
   let codigoA: string;
   let creadorId: number;
@@ -317,12 +334,12 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
     });
   }
 
-  async function correccion(id: number, persona = aprobadora): Promise<CorreccionVinculo> {
+  async function correccion(id: number, persona = aprobadora): Promise<DetalleCorreccionVinculo> {
     const respuesta = await consultar(
       `/api/plataforma/correcciones-vinculo/${id}`,
       persona.sesion,
     ).expect(200);
-    return respuesta.body as CorreccionVinculo;
+    return respuesta.body as DetalleCorreccionVinculo;
   }
 
   function pedirSeparacion(cuenta: Cuenta, cuerpo: object = {}) {
@@ -441,6 +458,8 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       for (const tabla of TABLAS_INMUTABLES) {
         await cliente.query(`ALTER TABLE ${tabla} DISABLE TRIGGER USER`);
       }
+      await cliente.query(`DELETE FROM avisos_correccion_vinculo WHERE correccion_id IN
+        (SELECT id FROM correcciones_vinculo_operador WHERE cliente_id IN (${perfiles}))`);
       await cliente.query(`DELETE FROM aprobaciones_correccion_operador WHERE correccion_id IN
         (SELECT id FROM correcciones_vinculo_operador WHERE cliente_id IN (${perfiles}))`);
       await cliente.query(
@@ -483,6 +502,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
     configurarAplicacion(app);
     await app.init();
     tareas = app.get(TareasCuentasService);
+    avisos = app.get(AvisosVinculoService);
     prisma = clientePropietario();
     await limpiarEmpresaB(prisma);
     semillaB = await sembrarEmpresaB(prisma);
@@ -1153,6 +1173,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
           resueltaPor: 'Operador de soporte',
           resueltaEn: expect.any(String) as string,
         },
+        avisos: [AVISO_PENDIENTE, { ...AVISO_PENDIENTE, tipo: 'perfil_recibido' }],
       });
       const { rows } = await poolPropietario().query<{
         separada: number;
@@ -1260,7 +1281,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       expect(await titular(caso.perfilId)).toBeNull();
       expect(await detalle(await casoDe(anterior))).toMatchObject({
         estado: 'pendiente',
-        historialesDistintos: true,
+        perfilConPedidos: true,
         impedimento: 'perfil_separado',
       });
     });
@@ -1546,6 +1567,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         propia: false,
         impedimento: null,
         aprobacion: null,
+        avisos: [AVISO_PENDIENTE],
       });
       const despues = await peticionCentral(
         app,
@@ -1619,6 +1641,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       expect(lista.headers['cache-control']).toBe('no-store');
       const { solicitudes } = lista.body as PaginaSolicitudesSeparacion;
       expect(Object.keys(solicitudes[0]).sort()).toEqual([
+        'conFactor',
         'conPedidos',
         'confirmadaEn',
         'empresa',
@@ -1626,6 +1649,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         'id',
         'impedimento',
         'reautenticadaEn',
+        'retiradaEn',
         'solicitadaEn',
       ]);
       const texto = JSON.stringify(lista.body);
@@ -1651,6 +1675,485 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         });
       }
       expect(await visiblesPorEmpresa('solicitudes_separacion_perfil', id)).toEqual([1, 0, 0]);
+    });
+  });
+
+  async function olvidarIntentos(cuenta: Cuenta): Promise<void> {
+    const limites = app.get(LimitesCuentasService);
+    for (const operacion of ['verificacion_correo', 'reautenticacion'] as const) {
+      await limites.registrarExito(intentoMfa(operacion, '', 1, cuenta.id));
+    }
+  }
+
+  function retirarSeparacion(cuenta: Cuenta, cuerpo: object = {}) {
+    return peticionCentral(
+      app,
+      'post',
+      '/api/ventas/compra/perfil/separacion/retirar',
+      cuenta.sesion,
+    ).send({ contrasena: CONTRASENA, ...cuerpo });
+  }
+
+  async function estadoSeparacion(cuenta: Cuenta) {
+    const respuesta = await peticionCentral(
+      app,
+      'get',
+      '/api/ventas/compra/perfil/separacion',
+      cuenta.sesion,
+    ).expect(200);
+    return respuesta.body as EstadoSeparacionPerfil;
+  }
+
+  describe('primer vínculo de un perfil con pedidos (D176)', function () {
+    it('el código no lo vincula: lo revisa el soporte y lo aprueba otra persona, sin mover pedidos', async function () {
+      const correo = `contacto.${randomBytes(5).toString('hex')}@${DOMINIO_CORREO}`;
+      const perfilId = await perfilNuevo(correo);
+      await pedidoDe(perfilId);
+      const antes = await pedidosDe(perfilId);
+      const cuenta = await cuentaNueva();
+      expect(await demostrarContacto(cuenta, correo)).toBe(false);
+      expect(await titular(perfilId)).toBeNull();
+      const caso = await casoDe(cuenta);
+      expect(await detalle(caso)).toMatchObject({
+        motivo: 'conflicto',
+        perfilConPedidos: true,
+        impedimento: null,
+        cambiosContacto: [],
+      });
+
+      expect((await revisar(caso)).body).toEqual({ id: caso, estado: 'por_aprobar' });
+      expect((await aprobar(caso, 'aprobada', revisora)).status).toBe(403);
+      expect(await titular(perfilId)).toBeNull();
+      expect((await aprobar(caso)).body).toEqual({ id: caso, estado: 'vinculado' });
+      expect(await titular(perfilId)).toBe(cuenta.id);
+      expect(await pedidosDe(perfilId)).toEqual(antes);
+    });
+
+    it('la base no admite vincularlo con la decisión de una sola persona ni desde la api', async function () {
+      const correo = `contacto.${randomBytes(5).toString('hex')}@${DOMINIO_CORREO}`;
+      const perfilId = await perfilNuevo(correo);
+      await pedidoDe(perfilId);
+      const cuenta = await cuentaNueva();
+      expect(await demostrarContacto(cuenta, correo)).toBe(false);
+      await expect(
+        poolPropietario().query(
+          `INSERT INTO revisiones_reclamo_operador (empresa_id, reclamo_id, evidencia_id, cliente_id,
+             decision, motivo, requiere_segunda_aprobacion, revisada_por)
+           SELECT empresa_id, reclamo_id, id, cliente_id, 'vincular', $2, false, $3
+           FROM evidencias_reclamo_perfil WHERE reclamo_id = $1`,
+          [await casoDe(cuenta), MOTIVO, revisora.id],
+        ),
+      ).rejects.toMatchObject({ code: CHECK_INCUMPLIDO });
+      const cliente = new pg.Client({ connectionString: process.env.DATABASE_URL });
+      await cliente.connect();
+      try {
+        await cliente.query('BEGIN');
+        await cliente.query("SELECT set_config('app.empresa_id', '1', true)");
+        await expect(
+          cliente.query(
+            'UPDATE clientes SET usuario_id = $1, correo_contacto_verificado_en = now() WHERE id = $2',
+            [cuenta.id, perfilId],
+          ),
+        ).rejects.toMatchObject({ code: CHECK_INCUMPLIDO });
+        await cliente.query('ROLLBACK');
+      } finally {
+        await cliente.end();
+      }
+      expect(await titular(perfilId)).toBeNull();
+    });
+
+    it('un pedido que llega antes de la revisión también exige la segunda persona', async function () {
+      const correo = `contacto.${randomBytes(5).toString('hex')}@${DOMINIO_CORREO}`;
+      const perfilId = await perfilNuevo(`antes.${correo}`);
+      await prisma.cliente.update({ where: { id: perfilId }, data: { correoContacto: correo } });
+      const cuenta = await cuentaNueva();
+      expect(await demostrarContacto(cuenta, correo)).toBe(false);
+      const caso = await casoDe(cuenta);
+      expect((await detalle(caso)).perfilConPedidos).toBe(false);
+      await pedidoDe(perfilId);
+      expect((await revisar(caso)).body).toEqual({ id: caso, estado: 'por_aprobar' });
+      expect(await titular(perfilId)).toBeNull();
+    });
+  });
+
+  describe('retiro de una solicitud de separación (D179)', function () {
+    it('exige la sesión de esa cuenta y su contraseña, y registra quién y cuándo', async function () {
+      const { cuenta, perfilId } = await perfilVinculado(false);
+      const otra = await perfilVinculado(false);
+      const id = await solicitudConfirmada(cuenta);
+      await retirarSeparacion(cuenta, { contrasena: 'otra-clave' }).expect(400);
+      await retirarSeparacion(cuenta, { contrasena: undefined }).expect(400);
+      await retirarSeparacion(otra.cuenta).expect(409);
+      expect((await solicitudSoporte(id)).estado).toBe('confirmada');
+
+      await retirarSeparacion(cuenta).expect(200);
+      expect(
+        await prisma.solicitudSeparacionPerfil.findUniqueOrThrow({ where: { id } }),
+      ).toMatchObject({ retiradaPorId: cuenta.id, retiradaEn: expect.any(Date) as Date });
+      expect(await solicitudSoporte(id)).toMatchObject({
+        estado: 'retirada',
+        retiradaEn: expect.any(String) as string,
+        impedimento: null,
+      });
+      expect(await estadoSeparacion(cuenta)).toMatchObject({ conPerfil: true, estado: null });
+      expect((await separar(id)).status).toBe(409);
+      expect(await titular(perfilId)).toBe(cuenta.id);
+      await retirarSeparacion(cuenta).expect(409);
+      for (const sentencia of [
+        'UPDATE solicitudes_separacion_perfil SET retirada_en = NULL, retirada_por = NULL WHERE id = $1',
+        'UPDATE solicitudes_separacion_perfil SET retirada_en = now() WHERE id = $1',
+      ]) {
+        await expect(poolPropietario().query(sentencia, [id])).rejects.toMatchObject({
+          code: CHECK_INCUMPLIDO,
+        });
+      }
+    });
+
+    it('sin confirmar también se retira, su código deja de servir y se puede pedir otra', async function () {
+      const { cuenta, perfilId } = await perfilVinculado(false);
+      await pedirSeparacion(cuenta).expect(202);
+      const codigo = codigoRecibido(cuenta.correo);
+      const id = await solicitudDe(cuenta);
+      await retirarSeparacion(cuenta).expect(200);
+      await confirmarSeparacion(cuenta, codigo).expect(400);
+      expect((await solicitudSoporte(id)).estado).toBe('retirada');
+      await olvidarIntentos(cuenta);
+
+      const nueva = await solicitudConfirmada(cuenta);
+      expect(nueva).not.toBe(id);
+      expect((await separar(nueva)).body).toMatchObject({ estado: 'separado' });
+      expect(await titular(perfilId)).toBeNull();
+      expect((await solicitudSoporte(id)).estado).toBe('retirada');
+    });
+
+    it('mientras espera la segunda aprobación también se retira, y ya no se puede aprobar', async function () {
+      const { cuenta, perfilId } = await perfilVinculado(true);
+      const { id } = (await separar(await solicitudConfirmada(cuenta))).body as { id: number };
+      await retirarSeparacion(cuenta).expect(200);
+      expect(await correccion(id)).toMatchObject({ estado: 'retirada', avisos: [] });
+      for (const decision of ['aprobada', 'rechazada']) {
+        expect((await resolverCorreccion(id, decision)).status).toBe(409);
+      }
+      expect(await titular(perfilId)).toBe(cuenta.id);
+      expect((await separar(await solicitudConfirmada(cuenta))).body).toMatchObject({
+        estado: 'por_aprobar',
+      });
+    });
+
+    it('una separación ya completada no se retira ni se deshace', async function () {
+      const { cuenta, perfilId } = await perfilVinculado(true);
+      const solicitudId = await solicitudConfirmada(cuenta);
+      const { id } = (await separar(solicitudId)).body as { id: number };
+      expect((await resolverCorreccion(id)).body).toEqual({ id, estado: 'separado' });
+
+      await retirarSeparacion(cuenta).expect(409);
+      await expect(
+        poolPropietario().query(
+          `UPDATE solicitudes_separacion_perfil SET retirada_en = now(), retirada_por = usuario_id
+           WHERE id = $1`,
+          [solicitudId],
+        ),
+      ).rejects.toMatchObject({ code: CHECK_INCUMPLIDO });
+      expect((await correccion(id)).estado).toBe('separado');
+      expect(await titular(perfilId)).toBeNull();
+    });
+
+    it('si el retiro y la aprobación coinciden, solo una vale', async function () {
+      const { cuenta, perfilId } = await perfilVinculado(true);
+      const { id } = (await separar(await solicitudConfirmada(cuenta))).body as { id: number };
+      await reautenticar(aprobadora);
+      const [retiro, aprobacion] = await Promise.all([
+        retirarSeparacion(cuenta),
+        enviar(`/api/plataforma/correcciones-vinculo/${id}/aprobacion`, aprobadora.sesion, {
+          decision: 'aprobada',
+          motivo: MOTIVO,
+        }),
+      ]);
+      expect([retiro.status, aprobacion.status].sort()).toEqual([200, 409]);
+      const { estado } = await correccion(id);
+      expect(estado).toBe(retiro.status === 200 ? 'retirada' : 'separado');
+      expect(await titular(perfilId)).toBe(retiro.status === 200 ? cuenta.id : null);
+    });
+  });
+
+  describe('reautenticación reforzada (D182)', function () {
+    it('con un factor, la contraseña sola no basta ni para pedir ni para retirar', async function () {
+      const { cuenta } = await perfilVinculado(false);
+      expect((await estadoSeparacion(cuenta)).factores).toBeNull();
+      const secreto = generarSecretoTotp();
+      await poolPropietario().query(
+        `INSERT INTO mfa_totp_cuenta (empresa_id, usuario_id, secreto_cifrado, confirmado_en, actualizado_en)
+         VALUES (1, $1, $2, now(), now())`,
+        [
+          cuenta.id,
+          cifrarConContexto(
+            leerClaveMfa(process.env.CUENTAS_CLAVE_MFA) as Buffer,
+            secreto,
+            contextoCifradoTotp(1, cuenta.id),
+          ),
+        ],
+      );
+      expect((await estadoSeparacion(cuenta)).factores).toMatchObject({ totp: true, passkeys: [] });
+      const paso = pasoDeTiempo(Date.now());
+      function factor(numero: number) {
+        return { reautenticacion: { tipo: 'totp', codigo: codigoTotp(secreto, numero) } };
+      }
+
+      await pedirSeparacion(cuenta).expect(400);
+      await pedirSeparacion(cuenta, { contrasena: 'otra-clave', ...factor(paso) }).expect(400);
+      await pedirSeparacion(cuenta, {
+        reautenticacion: { tipo: 'recuperacion', codigo: 'no-existe' },
+      }).expect(400);
+      expect(
+        await prisma.solicitudSeparacionPerfil.count({ where: { usuarioId: cuenta.id } }),
+      ).toBe(0);
+      await expect(
+        poolPropietario().query(
+          `INSERT INTO solicitudes_separacion_perfil (empresa_id, usuario_id, cliente_id, actualizado_en)
+           SELECT 1, usuario_id, id, now() FROM clientes WHERE usuario_id = $1`,
+          [cuenta.id],
+        ),
+      ).rejects.toMatchObject({ code: CHECK_INCUMPLIDO });
+
+      await olvidarIntentos(cuenta);
+      await pedirSeparacion(cuenta, factor(paso)).expect(202);
+      await confirmarSeparacion(cuenta, codigoRecibido(cuenta.correo)).expect(200);
+      const id = await solicitudDe(cuenta);
+      expect(await solicitudSoporte(id)).toMatchObject({ estado: 'confirmada', conFactor: true });
+
+      await retirarSeparacion(cuenta).expect(400);
+      await retirarSeparacion(cuenta, factor(paso)).expect(400);
+      expect((await solicitudSoporte(id)).estado).toBe('confirmada');
+      await olvidarIntentos(cuenta);
+      await retirarSeparacion(cuenta, factor(paso + 1)).expect(200);
+      expect((await solicitudSoporte(id)).estado).toBe('retirada');
+    });
+
+    it('sin MFA bastan la contraseña y el código, y queda registrado que no hubo factor', async function () {
+      const { cuenta } = await perfilVinculado(false);
+      const id = await solicitudConfirmada(cuenta);
+      expect(await solicitudSoporte(id)).toMatchObject({ estado: 'confirmada', conFactor: false });
+    });
+  });
+
+  describe('avisos de correcciones (D180)', function () {
+    function avisosA(cuenta: Cuenta) {
+      return mensajesPara(buzon, cuenta.correo).filter(function (mensaje) {
+        return mensaje.asunto.startsWith('Un perfil de cliente');
+      });
+    }
+
+    async function vaciarCola(): Promise<void> {
+      for (let vuelta = 0; vuelta < 20; vuelta += 1) {
+        const { rows } = await poolPropietario().query(
+          `SELECT 1 FROM avisos_correccion_vinculo
+           WHERE estado = 'pendiente' AND proximo_intento_en <= now() LIMIT 1`,
+        );
+        if (rows.length === 0) {
+          return;
+        }
+        await avisos.procesar();
+      }
+    }
+
+    async function vencerEspera(id: number): Promise<void> {
+      await poolPropietario().query(
+        'UPDATE avisos_correccion_vinculo SET proximo_intento_en = now() WHERE correccion_id = $1',
+        [id],
+      );
+    }
+
+    async function separacionCompleta() {
+      const vinculo = await perfilVinculado(false);
+      const { id } = (await separar(await solicitudConfirmada(vinculo.cuenta))).body as {
+        id: number;
+      };
+      return { ...vinculo, id };
+    }
+
+    beforeEach(vaciarCola);
+
+    it('al revincular avisa una vez a cada cuenta, sin nombres, correos ajenos ni pedidos', async function () {
+      const caso = await casoConOtraCuenta(true);
+      const anterior = caso.anterior as Cuenta;
+      const { id } = (await proponer(caso.id)).body as { id: number };
+      await avisos.procesar();
+      expect((await correccion(id)).avisos).toEqual([]);
+      expect(avisosA(anterior)).toHaveLength(0);
+
+      expect((await resolverCorreccion(id)).status).toBe(200);
+      expect(avisosA(anterior)).toHaveLength(0);
+      await Promise.all([avisos.procesar(), avisos.procesar()]);
+      await vaciarCola();
+
+      const enviados = [...avisosA(anterior), ...avisosA(caso.reclamante)];
+      expect(
+        enviados.map(function (mensaje) {
+          return mensaje.asunto;
+        }),
+      ).toEqual([
+        'Un perfil de cliente se separó de tu cuenta de Almacenity',
+        'Un perfil de cliente se vinculó a tu cuenta de Almacenity',
+      ]);
+      const texto = enviados
+        .map(function (mensaje) {
+          return mensaje.texto;
+        })
+        .join('\n');
+      for (const reservado of [anterior.correo, caso.correo, NOMBRE_PERFIL, 'pedido', 'http']) {
+        expect(texto).not.toContain(reservado);
+      }
+      const enviado = {
+        estado: 'enviado',
+        intentos: 1,
+        fallo: null,
+        resueltoEn: expect.any(String) as string,
+      };
+      expect((await correccion(id)).avisos).toEqual([
+        { tipo: 'perfil_separado', ...enviado },
+        { tipo: 'perfil_recibido', ...enviado },
+      ]);
+      const { rows } = await poolPropietario().query<{ fila: string }>(
+        'SELECT a::text AS fila FROM avisos_correccion_vinculo a WHERE correccion_id = $1',
+        [id],
+      );
+      expect(JSON.stringify(rows)).not.toContain('@');
+    });
+
+    it('al separar solo avisa a la cuenta que lo pidió; una propuesta rechazada no avisa', async function () {
+      const { cuenta, id } = await separacionCompleta();
+      const caso = await casoConOtraCuenta(true);
+      const propuesta = (await proponer(caso.id)).body as { id: number };
+      await resolverCorreccion(propuesta.id, 'rechazada');
+      await vaciarCola();
+      expect(avisosA(cuenta)).toHaveLength(1);
+      expect((await correccion(id)).avisos).toHaveLength(1);
+      expect((await correccion(propuesta.id)).avisos).toEqual([]);
+    });
+
+    it('un fallo se reintenta después de la espera y no duplica ni deshace la corrección', async function () {
+      const { cuenta, perfilId, id } = await separacionCompleta();
+      const envio = jest.spyOn(buzon, 'enviar').mockRejectedValue(new Error('sin canal'));
+      try {
+        await avisos.procesar();
+        expect((await correccion(id)).avisos).toEqual([
+          { ...AVISO_PENDIENTE, intentos: 1, fallo: 'envio_fallido' },
+        ]);
+        await avisos.procesar();
+        expect(envio).toHaveBeenCalledTimes(1);
+      } finally {
+        envio.mockRestore();
+      }
+      await vencerEspera(id);
+      await avisos.procesar();
+      expect(avisosA(cuenta)).toHaveLength(1);
+      expect((await correccion(id)).avisos).toEqual([
+        expect.objectContaining({ estado: 'enviado', intentos: 2, fallo: null }),
+      ]);
+      await avisos.procesar();
+      expect(avisosA(cuenta)).toHaveLength(1);
+      expect(await correccion(id)).toMatchObject({ estado: 'separado' });
+      expect(await titular(perfilId)).toBeNull();
+    });
+
+    it('después del último intento queda registrado como no entregado y el resultado se conserva', async function () {
+      const { perfilId, id } = await separacionCompleta();
+      const envio = jest.spyOn(buzon, 'enviar').mockRejectedValue(new Error('sin canal'));
+      try {
+        for (let intento = 0; intento <= MAXIMO_INTENTOS_AVISO; intento += 1) {
+          await avisos.procesar();
+          await vencerEspera(id).catch(function (error: { code: string }) {
+            expect(error.code).toBe(CHECK_INCUMPLIDO);
+          });
+        }
+        expect(envio).toHaveBeenCalledTimes(MAXIMO_INTENTOS_AVISO);
+      } finally {
+        envio.mockRestore();
+      }
+      expect(await correccion(id)).toMatchObject({
+        estado: 'separado',
+        avisos: [
+          { estado: 'no_entregado', intentos: MAXIMO_INTENTOS_AVISO, fallo: 'envio_fallido' },
+        ],
+      });
+      expect(await titular(perfilId)).toBeNull();
+    });
+
+    it('sin correo verificado no envía y lo registra, sin cambiar la corrección', async function () {
+      const { cuenta, perfilId, id } = await separacionCompleta();
+      await prisma.usuario.update({
+        where: { id: cuenta.id },
+        data: { correoVerificadoEn: null },
+      });
+      await vaciarCola();
+      expect(avisosA(cuenta)).toHaveLength(0);
+      expect(await correccion(id)).toMatchObject({
+        estado: 'separado',
+        avisos: [{ estado: 'no_entregado', intentos: 1, fallo: 'sin_correo_verificado' }],
+      });
+      expect(await titular(perfilId)).toBeNull();
+    });
+
+    it('la cola queda en su empresa, no admite avisos inventados y no se borra', async function () {
+      const { cuenta, id } = await separacionCompleta();
+      const aviso = await prisma.avisoCorreccionVinculo.findFirstOrThrow({
+        where: { correccionId: id },
+      });
+      expect(await visiblesPorEmpresa('avisos_correccion_vinculo', aviso.id)).toEqual([1, 0, 0]);
+      for (const [sentencia, valores] of [
+        [
+          `INSERT INTO avisos_correccion_vinculo (empresa_id, correccion_id, usuario_id, tipo)
+           VALUES (1, $1, $2, 'perfil_recibido')`,
+          [id, cuenta.id],
+        ],
+        ['UPDATE avisos_correccion_vinculo SET usuario_id = 1 WHERE id = $1', [aviso.id]],
+        ['DELETE FROM avisos_correccion_vinculo WHERE id = $1', [aviso.id]],
+      ] as const) {
+        await expect(poolPropietario().query(sentencia, [...valores])).rejects.toMatchObject({
+          code: CHECK_INCUMPLIDO,
+        });
+      }
+    });
+  });
+
+  describe('contacto cambiado antes del reclamo (D181)', function () {
+    it('el código no vincula aunque el perfil no tenga pedidos: lo decide el soporte, que ve el cambio enmascarado', async function () {
+      const correo = `contacto.${randomBytes(5).toString('hex')}@${DOMINIO_CORREO}`;
+      const perfilId = await perfilNuevo(`previo.${correo}`);
+      await prisma.cliente.update({ where: { id: perfilId }, data: { correoContacto: correo } });
+      const cuenta = await cuentaNueva();
+      expect(await demostrarContacto(cuenta, correo)).toBe(false);
+      expect(await titular(perfilId)).toBeNull();
+      const caso = await casoDe(cuenta);
+      const visto = await detalle(caso);
+      expect(visto).toMatchObject({
+        motivo: 'conflicto',
+        impedimento: null,
+        perfilConPedidos: false,
+        cambiosContacto: [
+          {
+            autor: 'desconocido',
+            anterior: `p***@${DOMINIO_CORREO}`,
+            nuevo: `c***@${DOMINIO_CORREO}`,
+            duranteReclamo: false,
+          },
+        ],
+      });
+      expect(JSON.stringify(visto)).not.toContain(correo);
+      expect((await revisar(caso)).body).toEqual({ id: caso, estado: 'vinculado' });
+      expect(await titular(perfilId)).toBe(cuenta.id);
+    });
+
+    it('volver al correo original no borra el cambio: sigue exigiendo revisión', async function () {
+      const correo = `contacto.${randomBytes(5).toString('hex')}@${DOMINIO_CORREO}`;
+      const perfilId = await perfilNuevo(correo);
+      for (const correoContacto of [`otro.${correo}`, correo]) {
+        await prisma.cliente.update({ where: { id: perfilId }, data: { correoContacto } });
+      }
+      const cuenta = await cuentaNueva();
+      expect(await demostrarContacto(cuenta, correo)).toBe(false);
+      expect(await titular(perfilId)).toBeNull();
+      expect((await detalle(await casoDe(cuenta))).estado).toBe('pendiente');
     });
   });
 
@@ -1779,10 +2282,13 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         await directa.end();
       }
       expect((await proponer(caso)).body).toMatchObject({ impedimento: 'sin_vinculo_previo' });
-      expect((await revisar(caso)).body).toEqual({ id: caso, estado: 'vinculado' });
+      expect((await revisar(caso)).body).toEqual({ id: caso, estado: 'por_aprobar' });
+      expect(await titular(perfilId)).toBeNull();
+      expect((await aprobar(caso, 'aprobada', revisora)).status).toBe(403);
+      expect((await aprobar(caso)).body).toEqual({ id: caso, estado: 'vinculado' });
       expect(await titular(perfilId)).toBe(otra.id);
       expect((await detalle(caso)).revisiones).toEqual([
-        expect.objectContaining({ decision: 'vincular', requiereSegundaAprobacion: false }),
+        expect.objectContaining({ decision: 'vincular', requiereSegundaAprobacion: true }),
       ]);
     });
 

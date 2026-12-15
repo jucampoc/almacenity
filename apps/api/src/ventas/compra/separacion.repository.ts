@@ -12,6 +12,7 @@ export interface SolicitudVigente {
   id: number;
   solicitadaEn: Date;
   confirmadaEn: Date | null;
+  retiradaEn: Date | null;
 }
 
 @Injectable()
@@ -20,15 +21,6 @@ export class SeparacionRepository {
 
   enEmpresa<T>(empresaId: number, operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
     return this.prisma.enEmpresaDeSesion(empresaId, operacion);
-  }
-
-  async contrasenaHash(empresaId: number, usuarioId: number): Promise<string | null> {
-    const filas = await this.enEmpresa(empresaId, function (tx) {
-      return tx.$queryRaw<{ hash: string | null }[]>`
-        SELECT contrasena_hash AS hash FROM usuarios
-        WHERE empresa_id = ${empresaId} AND id = ${usuarioId} AND activo`;
-    });
-    return filas[0]?.hash ?? null;
   }
 
   async bloquearCuenta(
@@ -66,7 +58,8 @@ export class SeparacionRepository {
     clienteId: number,
   ): Promise<SolicitudVigente | null> {
     const filas = await tx.$queryRaw<SolicitudVigente[]>`
-      SELECT s.id, s.creado_en AS "solicitadaEn", s.confirmada_en AS "confirmadaEn"
+      SELECT s.id, s.creado_en AS "solicitadaEn", s.confirmada_en AS "confirmadaEn",
+        s.retirada_en AS "retiradaEn"
       FROM solicitudes_separacion_perfil s
       JOIN clientes c ON c.empresa_id = s.empresa_id AND c.id = s.cliente_id
       WHERE s.empresa_id = ${empresaId} AND s.usuario_id = ${usuarioId}
@@ -74,7 +67,7 @@ export class SeparacionRepository {
         AND (c.vinculo_separado_en IS NULL OR c.vinculo_separado_en < s.creado_en)
       ORDER BY s.id DESC
       LIMIT 1`;
-    return filas[0] ?? null;
+    return filas[0] && !filas[0].retiradaEn ? filas[0] : null;
   }
 
   async registrar(
@@ -82,16 +75,24 @@ export class SeparacionRepository {
     empresaId: number,
     usuarioId: number,
     clienteId: number,
+    conFactor: boolean,
   ): Promise<void> {
     await tx.$executeRaw`
       INSERT INTO solicitudes_separacion_perfil
-        (empresa_id, usuario_id, cliente_id, reautenticada_en, creado_en)
-      VALUES (${empresaId}, ${usuarioId}, ${clienteId}, now(), now())`;
+        (empresa_id, usuario_id, cliente_id, factor_verificado, reautenticada_en, creado_en)
+      VALUES (${empresaId}, ${usuarioId}, ${clienteId}, ${conFactor}, now(), now())`;
   }
 
   async confirmar(tx: Transaccion, id: number): Promise<void> {
     await tx.$executeRaw`
       UPDATE solicitudes_separacion_perfil SET confirmada_en = now(), actualizado_en = now()
       WHERE id = ${id} AND confirmada_en IS NULL`;
+  }
+
+  async retirar(tx: Transaccion, id: number, usuarioId: number): Promise<void> {
+    await tx.$executeRaw`
+      UPDATE solicitudes_separacion_perfil
+      SET retirada_en = now(), retirada_por = ${usuarioId}, actualizado_en = now()
+      WHERE id = ${id} AND usuario_id = ${usuarioId} AND retirada_en IS NULL`;
   }
 }

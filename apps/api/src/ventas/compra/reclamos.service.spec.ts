@@ -24,7 +24,7 @@ const LIBRE = {
   activo: true,
   conPedidos: false,
   separado: false,
-  contactoEnDisputa: false,
+  contactoCambiado: false,
 };
 
 function usuario(clase: UsuarioAutenticado['clase'] = 'cliente'): UsuarioAutenticado {
@@ -35,12 +35,7 @@ describe('evaluarReclamo', function () {
   it.each([
     ['sin candidatos', [], 'sin_coincidencia', false],
     ['un perfil libre', [LIBRE], 'contacto_no_verificable', false],
-    [
-      'un perfil libre con pedidos',
-      [{ ...LIBRE, conPedidos: true }],
-      'contacto_no_verificable',
-      false,
-    ],
+    ['un perfil libre con pedidos (D176)', [{ ...LIBRE, conPedidos: true }], 'conflicto', true],
     ['varios perfiles libres', [LIBRE, { ...LIBRE, id: 9 }], 'conflicto', false],
     ['un perfil inactivo', [{ ...LIBRE, activo: false }], 'conflicto', false],
     ['un perfil ajeno sin pedidos', [{ ...LIBRE, usuarioId: 3 }], 'conflicto', false],
@@ -51,10 +46,16 @@ describe('evaluarReclamo', function () {
       true,
     ],
     [
-      'un perfil con el contacto cambiado durante un reclamo',
-      [{ ...LIBRE, contactoEnDisputa: true, conPedidos: true }],
+      'un perfil con el contacto cambiado desde su creación (D181)',
+      [{ ...LIBRE, contactoCambiado: true }],
       'conflicto',
       false,
+    ],
+    [
+      'un perfil con el contacto cambiado y pedidos',
+      [{ ...LIBRE, contactoCambiado: true, conPedidos: true }],
+      'conflicto',
+      true,
     ],
     ['un perfil que el soporte separó', [{ ...LIBRE, separado: true }], 'conflicto', false],
     [
@@ -84,6 +85,7 @@ describe('ReclamosService', function () {
   };
   const compras = { bloquearCuentaCliente: jest.fn() };
   const codigos = {
+    invalidarPendientes: jest.fn(),
     emitir: jest.fn(),
     bloquearPendiente: jest.fn(),
     clientePendiente: jest.fn(),
@@ -301,7 +303,7 @@ describe('ReclamosService', function () {
     expect(envio.enviarCodigoReclamo).not.toHaveBeenCalled();
   });
 
-  it('con el código correcto y sin historiales distintos vincula el perfil', async function () {
+  it('con el código correcto, sin pedidos ni cambios de contacto, vincula el perfil', async function () {
     await expect(confirmar()).resolves.toEqual({
       vinculado: true,
       mensaje: MENSAJE_PERFIL_VINCULADO,
@@ -312,16 +314,13 @@ describe('ReclamosService', function () {
   });
 
   it.each([
-    [
-      'el contacto cambió durante un reclamo',
-      [{ ...LIBRE, contactoEnDisputa: true, conPedidos: true }],
-      false,
-    ],
+    ['el contacto cambió alguna vez', [{ ...LIBRE, contactoCambiado: true }], false],
+    ['el perfil libre ya tiene pedidos', [{ ...LIBRE, conPedidos: true }], true],
     ['el soporte separó antes el perfil', [{ ...LIBRE, separado: true }], false],
     ['el perfil ya es de otra cuenta', [{ ...LIBRE, usuarioId: 3 }], false],
     ['el perfil ajeno tiene pedidos', [{ ...LIBRE, usuarioId: 3, conPedidos: true }], true],
   ])(
-    'si %s no vincula, guarda la prueba y pide la segunda aprobación solo con historiales distintos (D96, D165, D172)',
+    'si %s no vincula, guarda la prueba y pide la segunda aprobación solo si tiene pedidos (D165, D172, D176, D181)',
     async function (_caso, candidatos, segunda) {
       repositorio.candidatosPorCorreo.mockResolvedValue(candidatos);
 

@@ -11,6 +11,7 @@ import type {
   ResultadoReclamoPerfil,
   SolicitudPerfilCompra,
   SolicitudRegistroCuentaCliente,
+  SolicitudRetirarSeparacion,
   SolicitudVerificarRegistroCliente,
   TraspasoCompraConsumido,
   TraspasoCompraEmitido,
@@ -122,10 +123,21 @@ export function consultarSeparacion(): Promise<EstadoSeparacionPerfil> {
   return solicitar<EstadoSeparacionPerfil>('/ventas/compra/perfil/separacion');
 }
 
-export function solicitarSeparacion(contrasena: string): Promise<RespuestaSolicitudEnviada> {
+export function solicitarSeparacion(
+  credenciales: SolicitudRetirarSeparacion,
+): Promise<RespuestaSolicitudEnviada> {
   return solicitar<RespuestaSolicitudEnviada>('/ventas/compra/perfil/separacion', {
     metodo: 'POST',
-    cuerpo: { contrasena, confirmo: true },
+    cuerpo: { ...credenciales, confirmo: true },
+  });
+}
+
+export function retirarSeparacion(
+  credenciales: SolicitudRetirarSeparacion,
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/ventas/compra/perfil/separacion/retirar', {
+    metodo: 'POST',
+    cuerpo: credenciales,
   });
 }
 

@@ -90,7 +90,7 @@ export interface DetalleCasoReclamo {
   contactoVigente: boolean;
   perfilDeOtraCuenta: boolean;
   cuentaConPerfil: boolean;
-  historialesDistintos: boolean;
+  perfilConPedidos: boolean;
   impedimento: ImpedimentoVinculo | null;
   revisionPorAprobar: { id: number; propia: boolean } | null;
   revisiones: RevisionCasoReclamo[];
@@ -126,6 +126,7 @@ export const ESTADOS_CORRECCION_VINCULO = [
   'separado',
   'revinculado',
   'rechazada',
+  'retirada',
 ] as const;
 export type EstadoCorreccionVinculo = (typeof ESTADOS_CORRECCION_VINCULO)[number];
 
@@ -134,6 +135,7 @@ export const ESTADOS_SOLICITUD_SEPARACION = [
   'confirmada',
   'por_aprobar',
   'separado',
+  'retirada',
   'sin_efecto',
 ] as const;
 export type EstadoSolicitudSeparacion = (typeof ESTADOS_SOLICITUD_SEPARACION)[number];
@@ -153,6 +155,8 @@ export interface SolicitudSeparacionSoporte {
   solicitadaEn: string;
   reautenticadaEn: string;
   confirmadaEn: string | null;
+  retiradaEn: string | null;
+  conFactor: boolean;
   conPedidos: boolean;
   impedimento: ImpedimentoSeparacion | null;
 }
@@ -162,6 +166,14 @@ export interface PaginaSolicitudesSeparacion {
   total: number;
   pagina: number;
   porPagina: number;
+}
+
+export interface AvisoCorreccion {
+  tipo: 'perfil_separado' | 'perfil_recibido';
+  estado: 'pendiente' | 'enviado' | 'no_entregado';
+  intentos: number;
+  fallo: 'sin_correo_verificado' | 'envio_fallido' | null;
+  resueltoEn: string | null;
 }
 
 export interface CorreccionVinculo {
@@ -180,6 +192,10 @@ export interface CorreccionVinculo {
   propia: boolean;
   impedimento: ImpedimentoCorreccion | null;
   aprobacion: RevisionCasoReclamo['aprobacion'];
+}
+
+export interface DetalleCorreccionVinculo extends CorreccionVinculo {
+  avisos: AvisoCorreccion[];
 }
 
 export interface PaginaCorreccionesVinculo {

@@ -1,4 +1,5 @@
 import type { AceptacionesActivacion, TextoLegal } from './cuentas.js';
+import type { EstadoMfaCuenta, Reautenticacion } from './mfa.js';
 import type { EstadoPedido } from './ventas.js';
 
 export const RUTA_COMPRA_CENTRAL = '/comprar';
@@ -99,10 +100,15 @@ export interface EstadoSeparacionPerfil {
   estado: 'sin_confirmar' | 'en_revision' | null;
   solicitadaEn: string | null;
   confirmadaEn: string | null;
+  factores: EstadoMfaCuenta | null;
 }
 
-export interface SolicitudSeparacionPerfil {
+export interface SolicitudRetirarSeparacion {
   contrasena: string;
+  reautenticacion?: Reautenticacion;
+}
+
+export interface SolicitudSeparacionPerfil extends SolicitudRetirarSeparacion {
   confirmo: boolean;
 }
 

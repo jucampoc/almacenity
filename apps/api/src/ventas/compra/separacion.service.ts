@@ -9,16 +9,19 @@ import type {
   EstadoSeparacionPerfil,
   RespuestaSolicitudEnviada,
   SolicitudConfirmarSeparacion,
-  SolicitudSeparacionPerfil,
 } from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { hashesCoinciden } from '../../plataforma/verificacion-correo/token-verificacion';
 import { CodigosCuentaRepository } from '../../seguridad/codigos-cuenta/codigos-cuenta.repository';
-import { verificarContrasenaCuenta } from '../../seguridad/contrasenas/contrasena-cuenta';
+import {
+  ReautenticacionCuentaService,
+  type CredencialesReautenticacion,
+} from '../../seguridad/cuentas/reautenticacion-cuenta.service';
 import { EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
 import { MENSAJE_ENVIO_NO_DISPONIBLE } from '../../seguridad/enlaces/mensajes-enlaces';
 import { normalizarCorreoCuenta } from '../../seguridad/enlaces/vigencias-enlaces';
 import { LimitesCuentasService } from '../../seguridad/limites-cuentas/limites-cuentas.service';
+import type { SesionMfaActual } from '../../seguridad/mfa/gestion-mfa.service';
 import { intentoMfa } from '../../seguridad/mfa/reglas-mfa';
 import {
   generarCodigoRegistro,
@@ -31,8 +34,9 @@ import {
   MENSAJE_RECLAMO_CODIGO_NO_VALIDO,
   MENSAJE_SEPARACION_CONFIRMADA,
   MENSAJE_SEPARACION_EN_REVISION,
-  MENSAJE_SEPARACION_REAUTENTICACION,
+  MENSAJE_SEPARACION_RETIRADA,
   MENSAJE_SEPARACION_SIN_CORREO,
+  MENSAJE_SEPARACION_SIN_PENDIENTE,
   MENSAJE_SEPARACION_SIN_PERFIL,
   MENSAJE_SEPARACION_SOLICITADA,
 } from './reglas-compra';
@@ -47,6 +51,7 @@ export class SeparacionService {
     private readonly codigos: CodigosCuentaRepository,
     private readonly limites: LimitesCuentasService,
     private readonly envio: EnvioEnlacesService,
+    private readonly reautenticacion: ReautenticacionCuentaService,
   ) {}
 
   private exigirCliente(usuario: UsuarioAutenticado): void {
@@ -55,8 +60,10 @@ export class SeparacionService {
     }
   }
 
-  async estado(usuario: UsuarioAutenticado): Promise<EstadoSeparacionPerfil> {
+  async estado(actual: SesionMfaActual): Promise<EstadoSeparacionPerfil> {
+    const usuario = actual.usuario;
     this.exigirCliente(usuario);
+    const factores = await this.reautenticacion.factores(actual);
     const { empresaId, sub: usuarioId } = usuario;
     const repositorio = this.repositorio;
     return repositorio.enEmpresa(empresaId, async function (tx) {
@@ -70,15 +77,16 @@ export class SeparacionService {
         estado: vigente ? (vigente.confirmadaEn ? 'en_revision' : 'sin_confirmar') : null,
         solicitadaEn: vigente?.solicitadaEn.toISOString() ?? null,
         confirmadaEn: vigente?.confirmadaEn?.toISOString() ?? null,
+        factores,
       };
     });
   }
 
   async solicitar(
-    usuario: UsuarioAutenticado,
-    solicitud: SolicitudSeparacionPerfil,
-    ip: string,
+    actual: SesionMfaActual,
+    credenciales: CredencialesReautenticacion,
   ): Promise<RespuestaSolicitudEnviada> {
+    const usuario = actual.usuario;
     this.exigirCliente(usuario);
     if (!this.envio.disponible()) {
       throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
@@ -86,17 +94,9 @@ export class SeparacionService {
     const { empresaId, sub: usuarioId } = usuario;
     const repositorio = this.repositorio;
     const codigos = this.codigos;
-    const intento = intentoMfa('reautenticacion', ip, empresaId, usuarioId);
-    await this.limites.exigir(intento);
-    const envio = intentoMfa('verificacion_correo', ip, empresaId, usuarioId);
+    const envio = intentoMfa('verificacion_correo', actual.peticion.ip, empresaId, usuarioId);
     await this.limites.exigir(envio);
-    const hash = await repositorio.contrasenaHash(empresaId, usuarioId);
-    const verificacion = await verificarContrasenaCuenta(solicitud.contrasena, hash);
-    if (!hash || !verificacion.valida) {
-      await this.limites.registrarFallo(intento);
-      throw new BadRequestException(MENSAJE_SEPARACION_REAUTENTICACION);
-    }
-    await this.limites.registrarExito(intento);
+    const { conFactor } = await this.reautenticacion.verificar(actual, credenciales);
     await this.limites.registrarFallo(envio);
     const codigo = generarCodigoRegistro();
     const destinatario = await repositorio.enEmpresa(empresaId, async function (tx) {
@@ -119,7 +119,7 @@ export class SeparacionService {
       if (vigente?.confirmadaEn) {
         throw new ConflictException(MENSAJE_SEPARACION_EN_REVISION);
       }
-      await repositorio.registrar(tx, empresaId, usuarioId, cuenta.clienteId);
+      await repositorio.registrar(tx, empresaId, usuarioId, cuenta.clienteId, conFactor);
       await codigos.emitir(
         tx,
         empresaId,
@@ -184,5 +184,30 @@ export class SeparacionService {
     }
     await this.limites.registrarExito(intento);
     return { mensaje: MENSAJE_SEPARACION_CONFIRMADA };
+  }
+
+  async retirar(
+    actual: SesionMfaActual,
+    credenciales: CredencialesReautenticacion,
+  ): Promise<RespuestaSolicitudEnviada> {
+    const usuario = actual.usuario;
+    this.exigirCliente(usuario);
+    const { empresaId, sub: usuarioId } = usuario;
+    const repositorio = this.repositorio;
+    const codigos = this.codigos;
+    await this.reautenticacion.verificar(actual, credenciales);
+    await repositorio.enEmpresa(empresaId, async function (tx) {
+      const cuenta = await repositorio.bloquearCuenta(tx, empresaId, usuarioId);
+      const vigente =
+        !cuenta || cuenta.clienteId === null
+          ? null
+          : await repositorio.solicitudVigente(tx, empresaId, usuarioId, cuenta.clienteId);
+      if (!vigente) {
+        throw new ConflictException(MENSAJE_SEPARACION_SIN_PENDIENTE);
+      }
+      await repositorio.retirar(tx, vigente.id, usuarioId);
+      await codigos.invalidarPendientes(tx, empresaId, usuarioId, PROPOSITO);
+    });
+    return { mensaje: MENSAJE_SEPARACION_RETIRADA };
   }
 }

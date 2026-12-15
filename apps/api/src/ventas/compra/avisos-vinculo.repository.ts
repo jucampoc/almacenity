@@ -1,0 +1,71 @@
+import { Injectable } from '@nestjs/common';
+import type { FalloAvisoVinculo, TipoAvisoVinculo } from '../../generated/prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+
+export interface AvisoTomado {
+  id: number;
+  empresaId: number;
+  tipo: TipoAvisoVinculo;
+  intentos: number;
+  correo: string | null;
+}
+
+@Injectable()
+export class AvisosVinculoRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async empresasConPendientes(): Promise<number[]> {
+    const filas = await this.prisma.fueraDeEmpresa(
+      'empresas-con-avisos-pendientes',
+      function (cliente) {
+        return cliente.$queryRaw<{ id: number }[]>`
+        SELECT id FROM public.empresas_con_avisos_pendientes() AS e(id)`;
+      },
+    );
+    return filas.map(function (fila) {
+      return fila.id;
+    });
+  }
+
+  async tomar(empresaId: number, esperasMs: readonly number[]): Promise<AvisoTomado | null> {
+    const filas = await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
+      return tx.$queryRaw<AvisoTomado[]>`
+        WITH elegidos AS (
+          SELECT id FROM avisos_correccion_vinculo
+          WHERE empresa_id = ${empresaId} AND estado = 'pendiente' AND proximo_intento_en <= now()
+          ORDER BY proximo_intento_en, id
+          LIMIT 1
+          FOR UPDATE SKIP LOCKED
+        )
+        UPDATE avisos_correccion_vinculo a
+        SET intentos = a.intentos + 1, actualizado_en = now(),
+          proximo_intento_en = now() + interval '1 millisecond'
+            * (${[...esperasMs]}::int[])[LEAST(a.intentos + 1, ${esperasMs.length}::int)]
+        FROM elegidos e, usuarios u
+        WHERE a.id = e.id AND u.empresa_id = a.empresa_id AND u.id = a.usuario_id
+        RETURNING a.id, a.empresa_id AS "empresaId", a.tipo, a.intentos,
+          CASE WHEN u.correo_verificado_en IS NOT NULL THEN u.correo END AS "correo"`;
+    });
+    return filas[0] ?? null;
+  }
+
+  async enviado(aviso: AvisoTomado): Promise<void> {
+    await this.prisma.enEmpresaDeSesion(aviso.empresaId, function (tx) {
+      return tx.$executeRaw`
+        UPDATE avisos_correccion_vinculo
+        SET estado = 'enviado', ultimo_fallo = NULL, resuelto_en = now(), actualizado_en = now()
+        WHERE id = ${aviso.id} AND estado = 'pendiente'`;
+    });
+  }
+
+  async fallido(aviso: AvisoTomado, fallo: FalloAvisoVinculo, definitivo: boolean): Promise<void> {
+    await this.prisma.enEmpresaDeSesion(aviso.empresaId, function (tx) {
+      return tx.$executeRaw`
+        UPDATE avisos_correccion_vinculo
+        SET ultimo_fallo = ${fallo}::fallo_aviso_vinculo, actualizado_en = now(),
+          estado = CASE WHEN ${definitivo} THEN 'no_entregado'::estado_aviso_vinculo ELSE estado END,
+          resuelto_en = CASE WHEN ${definitivo} THEN now() END
+        WHERE id = ${aviso.id} AND estado = 'pendiente' AND intentos = ${aviso.intentos}`;
+    });
+  }
+}

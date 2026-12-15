@@ -11,7 +11,7 @@ import {
   Req,
 } from '@nestjs/common';
 import type {
-  CorreccionVinculo,
+  DetalleCorreccionVinculo,
   PaginaCorreccionesVinculo,
   PaginaSolicitudesSeparacion,
   ResultadoCorreccionVinculo,
@@ -79,7 +79,7 @@ export class CorreccionesVinculoController {
   detalle(
     @Param('id', ParseIntPipe) id: number,
     @Req() solicitud: SolicitudPlataforma,
-  ): Promise<CorreccionVinculo> {
+  ): Promise<DetalleCorreccionVinculo> {
     return this.correcciones.detalle(sesionDe(solicitud), id);
   }
 

@@ -7,6 +7,7 @@ import {
 import {
   CASOS_POR_PAGINA_SOPORTE,
   type CorreccionVinculo,
+  type DetalleCorreccionVinculo,
   type EstadoCorreccionVinculo,
   type EstadoSolicitudSeparacion,
   type OperacionCorreccionVinculo,
@@ -63,6 +64,8 @@ function aSolicitud(fila: FilaSolicitud): SolicitudSeparacionSoporte {
     solicitadaEn: fila.solicitadaEn.toISOString(),
     reautenticadaEn: fila.reautenticadaEn.toISOString(),
     confirmadaEn: fila.confirmadaEn?.toISOString() ?? null,
+    retiradaEn: fila.retiradaEn?.toISOString() ?? null,
+    conFactor: fila.conFactor,
     conPedidos: fila.conPedidos,
     impedimento: fila.impedimento,
   };
@@ -134,10 +137,11 @@ export class CorreccionesVinculoService {
     };
   }
 
-  async detalle(sesion: SesionPlataformaActual, id: number): Promise<CorreccionVinculo> {
+  async detalle(sesion: SesionPlataformaActual, id: number): Promise<DetalleCorreccionVinculo> {
     const repositorio = this.repositorio;
+    const hash = hashDeIdentificadorSesion(sesion.identificador);
     const filas = await disponible(function () {
-      return repositorio.listar(hashDeIdentificadorSesion(sesion.identificador), {
+      return repositorio.listar(hash, {
         id,
         limite: 1,
         salto: 0,
@@ -146,7 +150,15 @@ export class CorreccionesVinculoService {
     if (filas.length === 0) {
       throw new NotFoundException(MENSAJE_CORRECCION_INEXISTENTE);
     }
-    return aCorreccion(filas[0]);
+    const avisos = await disponible(function () {
+      return repositorio.avisos(hash, id);
+    });
+    return {
+      ...aCorreccion(filas[0]),
+      avisos: avisos.map(function (aviso) {
+        return { ...aviso, resueltoEn: aviso.resueltoEn?.toISOString() ?? null };
+      }),
+    };
   }
 
   async solicitudes(

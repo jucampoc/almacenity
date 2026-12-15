@@ -45,7 +45,7 @@ function DatosCaso({ caso }: { caso: DetalleCasoReclamo }) {
         <Dato etiqueta="El contacto sigue en el perfil">{siONo(caso.contactoVigente)}</Dato>
         <Dato etiqueta="El perfil es de otra cuenta">{siONo(caso.perfilDeOtraCuenta)}</Dato>
         <Dato etiqueta="La cuenta ya tiene perfil">{siONo(caso.cuentaConPerfil)}</Dato>
-        <Dato etiqueta="Junta historiales distintos">{siONo(caso.historialesDistintos)}</Dato>
+        <Dato etiqueta="El perfil tiene pedidos">{siONo(caso.perfilConPedidos)}</Dato>
       </dl>
     </section>
   );

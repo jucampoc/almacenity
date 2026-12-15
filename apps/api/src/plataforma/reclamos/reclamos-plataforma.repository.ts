@@ -35,7 +35,7 @@ export interface FilaDetalle {
   contactoVigente: boolean;
   perfilDeOtraCuenta: boolean;
   cuentaConPerfil: boolean;
-  historialesDistintos: boolean;
+  perfilConPedidos: boolean;
   impedimento: ImpedimentoVinculo | null;
   revisionId: number | null;
   revisionPropia: boolean | null;
@@ -116,7 +116,7 @@ export class ReclamosPlataformaRepository {
           "correo_enmascarado" AS "correoEnmascarado", "evidencia_id" AS "evidenciaId",
           "evidencia_tipo" AS "evidenciaTipo", "evidencia_en" AS "evidenciaEn",
           "contacto_vigente" AS "contactoVigente", "perfil_de_otra_cuenta" AS "perfilDeOtraCuenta",
-          "cuenta_con_perfil" AS "cuentaConPerfil", "historiales_distintos" AS "historialesDistintos",
+          "cuenta_con_perfil" AS "cuentaConPerfil", "historiales_distintos" AS "perfilConPedidos",
           "impedimento", "revision_id" AS "revisionId", "revision_propia" AS "revisionPropia"
         FROM public.consultar_reclamo_operador(${hashSesion}, ${id}::integer)`;
     });

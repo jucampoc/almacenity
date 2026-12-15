@@ -10,12 +10,12 @@ export interface CandidatoReclamo {
   activo: boolean;
   conPedidos: boolean;
   separado: boolean;
-  contactoEnDisputa: boolean;
+  contactoCambiado: boolean;
 }
 
 export interface PerfilReclamado extends Omit<
   CandidatoReclamo,
-  'conPedidos' | 'separado' | 'contactoEnDisputa'
+  'conPedidos' | 'separado' | 'contactoCambiado'
 > {
   correoContacto: string | null;
 }
@@ -48,8 +48,8 @@ export class ReclamosRepository {
         SELECT 1 FROM pedidos p WHERE p.empresa_id = c.empresa_id AND p.cliente_id = c.id
       ) AS "conPedidos", c.vinculo_separado_en IS NOT NULL AS "separado", EXISTS (
         SELECT 1 FROM cambios_correo_contacto h
-        WHERE h.empresa_id = c.empresa_id AND h.cliente_id = c.id AND h.durante_reclamo
-      ) AS "contactoEnDisputa"
+        WHERE h.empresa_id = c.empresa_id AND h.cliente_id = c.id
+      ) AS "contactoCambiado"
       FROM clientes c
       WHERE c.empresa_id = ${empresaId} AND c.usuario_id IS DISTINCT FROM ${usuarioId}
         AND regexp_replace(coalesce(c.telefono, ''), '[^0-9]', '', 'g') = ${digitos}
@@ -67,8 +67,8 @@ export class ReclamosRepository {
         SELECT 1 FROM pedidos p WHERE p.empresa_id = c.empresa_id AND p.cliente_id = c.id
       ) AS "conPedidos", c.vinculo_separado_en IS NOT NULL AS "separado", EXISTS (
         SELECT 1 FROM cambios_correo_contacto h
-        WHERE h.empresa_id = c.empresa_id AND h.cliente_id = c.id AND h.durante_reclamo
-      ) AS "contactoEnDisputa"
+        WHERE h.empresa_id = c.empresa_id AND h.cliente_id = c.id
+      ) AS "contactoCambiado"
       FROM clientes c
       WHERE c.empresa_id = ${empresaId} AND c.usuario_id IS DISTINCT FROM ${usuarioId}
         AND c.correo_contacto = ${correo}

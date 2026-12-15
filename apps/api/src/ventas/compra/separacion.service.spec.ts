@@ -1,13 +1,15 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import type { CodigosCuentaRepository } from '../../seguridad/codigos-cuenta/codigos-cuenta.repository';
-import { hashearContrasenaCuenta } from '../../seguridad/contrasenas/contrasena-cuenta';
+import type { ReautenticacionCuentaService } from '../../seguridad/cuentas/reautenticacion-cuenta.service';
 import type { EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
 import type { LimitesCuentasService } from '../../seguridad/limites-cuentas/limites-cuentas.service';
+import type { SesionMfaActual } from '../../seguridad/mfa/gestion-mfa.service';
 import { hashCodigoRegistro } from '../../seguridad/registro-clientes/reglas-registro-clientes';
 import {
   MENSAJE_SEPARACION_EN_REVISION,
   MENSAJE_SEPARACION_SIN_CORREO,
+  MENSAJE_SEPARACION_SIN_PENDIENTE,
   MENSAJE_SEPARACION_SIN_PERFIL,
 } from './reglas-compra';
 import type { SeparacionRepository } from './separacion.repository';
@@ -23,17 +25,26 @@ function usuario(clase: UsuarioAutenticado['clase'] = 'cliente'): UsuarioAutenti
   return { sub: 9, nombre: 'Ana', empresaId: 4, clase, rolAsignado: null, permisos: [] };
 }
 
-describe('SeparacionService (D177)', function () {
+function actual(clase?: UsuarioAutenticado['clase']): SesionMfaActual {
+  return {
+    usuario: usuario(clase),
+    sesionCuenta: undefined,
+    peticion: { ip: 'ip' } as SesionMfaActual['peticion'],
+  };
+}
+
+describe('SeparacionService (D177, D179 y D182)', function () {
   const repositorio = {
     enEmpresa: jest.fn(),
-    contrasenaHash: jest.fn(),
     bloquearCuenta: jest.fn(),
     perfilDeCuenta: jest.fn(),
     solicitudVigente: jest.fn(),
     registrar: jest.fn(),
     confirmar: jest.fn(),
+    retirar: jest.fn(),
   };
   const codigos = {
+    invalidarPendientes: jest.fn(),
     emitir: jest.fn(),
     bloquearPendiente: jest.fn(),
     registrarIntentoFallido: jest.fn(),
@@ -41,24 +52,21 @@ describe('SeparacionService (D177)', function () {
   };
   const limites = { exigir: jest.fn(), registrarFallo: jest.fn(), registrarExito: jest.fn() };
   const envio = { disponible: jest.fn(), enviarCodigoSeparacion: jest.fn() };
+  const reautenticacion = { factores: jest.fn(), verificar: jest.fn() };
   const servicio = new SeparacionService(
     repositorio as unknown as SeparacionRepository,
     codigos as unknown as CodigosCuentaRepository,
     limites as unknown as LimitesCuentasService,
     envio as unknown as EnvioEnlacesService,
+    reautenticacion as unknown as ReautenticacionCuentaService,
   );
-  let hash: string;
 
-  function solicitar(contrasena = CONTRASENA) {
-    return servicio.solicitar(usuario(), { contrasena, confirmo: true }, 'ip');
+  function solicitar() {
+    return servicio.solicitar(actual(), { contrasena: CONTRASENA });
   }
 
-  beforeAll(async function () {
-    hash = await hashearContrasenaCuenta(CONTRASENA);
-  });
-
   beforeEach(function () {
-    for (const grupo of [repositorio, codigos, limites, envio]) {
+    for (const grupo of [repositorio, codigos, limites, envio, reautenticacion]) {
       for (const simulado of Object.values(grupo)) {
         simulado.mockReset();
       }
@@ -69,7 +77,8 @@ describe('SeparacionService (D177)', function () {
     ) {
       return operacion(TX);
     });
-    repositorio.contrasenaHash.mockResolvedValue(hash);
+    reautenticacion.verificar.mockResolvedValue({ conFactor: false });
+    reautenticacion.factores.mockResolvedValue(null);
     repositorio.bloquearCuenta.mockResolvedValue({
       correo: 'Ana@Acceso.test',
       correoVerificadoEn: VERIFICADO,
@@ -79,18 +88,17 @@ describe('SeparacionService (D177)', function () {
     envio.disponible.mockReturnValue(true);
   });
 
-  it('con otra contraseña no registra la solicitud ni envía el código', async function () {
-    await expect(solicitar('otra')).rejects.toThrow(BadRequestException);
+  it('sin reautenticarse no registra la solicitud ni envía el código', async function () {
+    reautenticacion.verificar.mockRejectedValue(new BadRequestException());
+    await expect(solicitar()).rejects.toThrow(BadRequestException);
     expect(repositorio.registrar).not.toHaveBeenCalled();
     expect(codigos.emitir).not.toHaveBeenCalled();
-    expect(limites.registrarFallo).toHaveBeenCalledWith(
-      expect.objectContaining({ operacion: 'reautenticacion' }),
-    );
+    expect(envio.enviarCodigoSeparacion).not.toHaveBeenCalled();
   });
 
   it('reautenticada, registra la solicitud y envía el código solo al correo de acceso', async function () {
     await solicitar();
-    expect(repositorio.registrar).toHaveBeenCalledWith(TX, 4, 9, 8);
+    expect(repositorio.registrar).toHaveBeenCalledWith(TX, 4, 9, 8, false);
     const [destinatario, codigo] = envio.enviarCodigoSeparacion.mock.calls[0] as [string, string];
     expect(destinatario).toBe('ana@acceso.test');
     expect(codigos.emitir).toHaveBeenCalledWith(
@@ -128,13 +136,16 @@ describe('SeparacionService (D177)', function () {
 
   it('solo las cuentas de clientes la piden', async function () {
     for (const clase of ['empleado', 'dueno', 'desarrollador'] as const) {
-      await expect(
-        servicio.solicitar(usuario(clase), { contrasena: CONTRASENA, confirmo: true }, 'ip'),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(servicio.solicitar(actual(clase), { contrasena: CONTRASENA })).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(servicio.retirar(actual(clase), { contrasena: CONTRASENA })).rejects.toThrow(
+        ForbiddenException,
+      );
       await expect(servicio.confirmar(usuario(clase), { codigo: CODIGO }, 'ip')).rejects.toThrow(
         ForbiddenException,
       );
-      await expect(servicio.estado(usuario(clase))).rejects.toThrow(ForbiddenException);
+      await expect(servicio.estado(actual(clase))).rejects.toThrow(ForbiddenException);
     }
   });
 
@@ -170,5 +181,52 @@ describe('SeparacionService (D177)', function () {
       await expect(respuesta).rejects.toThrow(BadRequestException);
       expect(repositorio.confirmar).not.toHaveBeenCalled();
     }
+  });
+
+  it('registra si la cuenta presentó un factor', async function () {
+    reautenticacion.verificar.mockResolvedValue({ conFactor: true });
+    await solicitar();
+    expect(repositorio.registrar).toHaveBeenCalledWith(TX, 4, 9, 8, true);
+  });
+
+  it.each([
+    ['sin confirmar', null],
+    ['confirmada', SOLICITADA],
+  ])(
+    'retira una solicitud %s e invalida el código pendiente',
+    async function (_caso, confirmadaEn) {
+      repositorio.solicitudVigente.mockResolvedValue({
+        id: 1,
+        solicitadaEn: SOLICITADA,
+        confirmadaEn,
+      });
+      await servicio.retirar(actual(), { contrasena: CONTRASENA });
+      expect(reautenticacion.verificar).toHaveBeenCalledWith(actual(), { contrasena: CONTRASENA });
+      expect(repositorio.retirar).toHaveBeenCalledWith(TX, 1, 9);
+      expect(codigos.invalidarPendientes).toHaveBeenCalledWith(TX, 4, 9, 'separacion_perfil');
+    },
+  );
+
+  it('sin reautenticarse no retira nada', async function () {
+    reautenticacion.verificar.mockRejectedValue(new BadRequestException());
+    await expect(servicio.retirar(actual(), { contrasena: 'otra' })).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(repositorio.retirar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sin solicitud pendiente', 8],
+    ['con el perfil ya separado', null],
+  ])('%s el retiro responde 409', async function (_caso, clienteId) {
+    repositorio.bloquearCuenta.mockResolvedValue({
+      correo: 'ana@acceso.test',
+      correoVerificadoEn: VERIFICADO,
+      clienteId,
+    });
+    await expect(servicio.retirar(actual(), { contrasena: CONTRASENA })).rejects.toThrow(
+      new ConflictException(MENSAJE_SEPARACION_SIN_PENDIENTE),
+    );
+    expect(repositorio.retirar).not.toHaveBeenCalled();
   });
 });

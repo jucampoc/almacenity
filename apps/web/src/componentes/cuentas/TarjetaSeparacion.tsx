@@ -1,16 +1,23 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { EstadoMfaCuenta, SolicitudRetirarSeparacion } from '@almacenity/tipos';
 import {
   clavesSeparacion,
   confirmarSeparacion,
   consultarSeparacion,
+  retirarSeparacion,
   solicitarSeparacion,
 } from '../../api/compra';
+import { Reautenticar } from '../../paginas/PaginaSeguridadCuenta';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { MensajeError } from '../MensajeError';
 import { CampoTexto } from '../formulario/CampoTexto';
 import { ErroresApi } from '../formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_SECUNDARIO } from '../formulario/estilos';
+import {
+  CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_SECUNDARIO,
+  CLASES_BOTON_TEXTO,
+} from '../formulario/estilos';
 
 function ConfirmarSolicitud() {
   const clienteConsultas = useQueryClient();
@@ -55,26 +62,117 @@ function ConfirmarSolicitud() {
   );
 }
 
-function PedirSeparacion({ otraVez }: { otraVez: boolean }) {
+function FormularioReautenticado({
+  id,
+  textoBoton,
+  factores,
+  habilitado,
+  alEnviar,
+  children,
+}: {
+  id: string;
+  textoBoton: string;
+  factores: EstadoMfaCuenta | null;
+  habilitado: boolean;
+  alEnviar: (credenciales: SolicitudRetirarSeparacion) => Promise<unknown>;
+  children?: ReactNode;
+}) {
   const clienteConsultas = useQueryClient();
   const [contrasena, asignarContrasena] = useState('');
-  const [confirmo, asignarConfirmo] = useState(false);
+  const [pidiendoFactor, asignarPidiendoFactor] = useState(false);
   const solicitud = useMutation({
-    mutationFn: solicitarSeparacion,
+    mutationFn: alEnviar,
     onSuccess: function () {
-      asignarConfirmo(false);
       return clienteConsultas.invalidateQueries({ queryKey: clavesSeparacion.estado });
     },
     onSettled: function () {
       asignarContrasena('');
+      asignarPidiendoFactor(false);
     },
   });
+  const bloqueado = solicitud.isPending || pidiendoFactor;
   return (
-    <form
-      className="flex flex-col gap-3"
-      onSubmit={function (evento: FormEvent<HTMLFormElement>) {
-        evento.preventDefault();
-        solicitud.mutate(contrasena);
+    <div className="flex flex-col gap-3">
+      <form
+        id={`${id}-formulario`}
+        onSubmit={function (evento: FormEvent<HTMLFormElement>) {
+          evento.preventDefault();
+          if (factores) {
+            asignarPidiendoFactor(true);
+            return;
+          }
+          solicitud.mutate({ contrasena });
+        }}
+      >
+        <fieldset disabled={bloqueado} className="flex flex-col gap-3">
+          {children}
+          <CampoTexto
+            id={`${id}-contrasena`}
+            etiqueta="Tu contraseña actual"
+            type="password"
+            autoComplete="current-password"
+            maxLength={72}
+            required
+            value={contrasena}
+            onChange={function (evento) {
+              asignarContrasena(evento.target.value);
+              solicitud.reset();
+            }}
+          />
+        </fieldset>
+      </form>
+      {pidiendoFactor && factores && (
+        <>
+          <Reautenticar
+            estado={factores}
+            alConfirmar={async function (reautenticacion) {
+              await solicitud.mutateAsync({ contrasena, reautenticacion }).catch(function () {});
+            }}
+          />
+          <button
+            type="button"
+            disabled={solicitud.isPending}
+            className={`${CLASES_BOTON_TEXTO} self-start`}
+            onClick={function () {
+              asignarPidiendoFactor(false);
+            }}
+          >
+            Cancelar
+          </button>
+        </>
+      )}
+      <ErroresApi error={solicitud.error} />
+      {!pidiendoFactor && (
+        <button
+          type="submit"
+          form={`${id}-formulario`}
+          disabled={!habilitado || contrasena === '' || bloqueado}
+          className={CLASES_BOTON_SECUNDARIO}
+        >
+          {solicitud.isPending ? 'Enviando…' : textoBoton}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function PedirSeparacion({
+  otraVez,
+  factores,
+}: {
+  otraVez: boolean;
+  factores: EstadoMfaCuenta | null;
+}) {
+  const [confirmo, asignarConfirmo] = useState(false);
+  return (
+    <FormularioReautenticado
+      id="separacion"
+      textoBoton={otraVez ? 'Enviar un código nuevo' : 'Solicitar la separación'}
+      factores={factores}
+      habilitado={confirmo}
+      alEnviar={async function (credenciales) {
+        await solicitarSeparacion(credenciales);
+        asignarConfirmo(false);
       }}
     >
       <label className="flex min-h-12 items-start gap-3 text-cuerpo text-texto">
@@ -89,32 +187,48 @@ function PedirSeparacion({ otraVez }: { otraVez: boolean }) {
         />
         Quiero separar este perfil de mi cuenta y entiendo que dejaré de ver sus pedidos.
       </label>
-      <CampoTexto
-        id="separacion-contrasena"
-        etiqueta="Tu contraseña actual"
-        type="password"
-        autoComplete="current-password"
-        maxLength={72}
-        required
-        value={contrasena}
-        onChange={function (evento) {
-          asignarContrasena(evento.target.value);
-          solicitud.reset();
-        }}
-      />
-      <ErroresApi error={solicitud.error} />
+    </FormularioReautenticado>
+  );
+}
+
+function RetirarSolicitud({ factores }: { factores: EstadoMfaCuenta | null }) {
+  const [abierto, asignarAbierto] = useState(false);
+  if (!abierto) {
+    return (
       <button
-        type="submit"
-        disabled={!confirmo || contrasena === '' || solicitud.isPending}
-        className={CLASES_BOTON_SECUNDARIO}
+        type="button"
+        className={`${CLASES_BOTON_TEXTO} self-start`}
+        onClick={function () {
+          asignarAbierto(true);
+        }}
       >
-        {solicitud.isPending
-          ? 'Enviando…'
-          : otraVez
-            ? 'Enviar un código nuevo'
-            : 'Solicitar la separación'}
+        Ya no quiero separarlo
       </button>
-    </form>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3 border-t border-borde pt-4">
+      <p className="text-cuerpo text-texto">
+        Puedes retirar la solicitud mientras el soporte no la haya completado. Tu perfil seguirá en
+        tu cuenta.
+      </p>
+      <FormularioReautenticado
+        id="retiro"
+        textoBoton="Retirar la solicitud"
+        factores={factores}
+        habilitado
+        alEnviar={retirarSeparacion}
+      />
+      <button
+        type="button"
+        className={`${CLASES_BOTON_TEXTO} self-start`}
+        onClick={function () {
+          asignarAbierto(false);
+        }}
+      >
+        Conservar la solicitud
+      </button>
+    </div>
   );
 }
 
@@ -147,11 +261,14 @@ export function TarjetaSeparacion({ className }: { className: string }) {
     );
   } else if (consulta.data.estado === 'en_revision') {
     contenido = (
-      <p role="status" className="text-cuerpo text-texto">
-        Confirmaste la solicitud
-        {consulta.data.confirmadaEn && ` el ${formatearFechaHora(consulta.data.confirmadaEn)}`}. El
-        soporte la está revisando y tu perfil sigue igual hasta que termine.
-      </p>
+      <>
+        <p role="status" className="text-cuerpo text-texto">
+          Confirmaste la solicitud
+          {consulta.data.confirmadaEn && ` el ${formatearFechaHora(consulta.data.confirmadaEn)}`}.
+          El soporte la está revisando y tu perfil sigue igual hasta que termine.
+        </p>
+        <RetirarSolicitud factores={consulta.data.factores} />
+      </>
     );
   } else {
     const sinConfirmar = consulta.data.estado === 'sin_confirmar';
@@ -162,7 +279,8 @@ export function TarjetaSeparacion({ className }: { className: string }) {
           perfil y el soporte revisa cada solicitud.
         </p>
         {sinConfirmar && <ConfirmarSolicitud />}
-        <PedirSeparacion otraVez={sinConfirmar} />
+        <PedirSeparacion otraVez={sinConfirmar} factores={consulta.data.factores} />
+        {sinConfirmar && <RetirarSolicitud factores={consulta.data.factores} />}
       </>
     );
   }

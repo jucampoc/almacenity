@@ -1167,24 +1167,12 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       });
     }
 
-    it('con el código del contacto vincula el perfil y la cuenta ve sus pedidos, sin cambiar sus credenciales', async function () {
+    it('con el código del contacto vincula un perfil sin pedidos y la cuenta ve los que haga después, sin cambiar sus credenciales', async function () {
       const correo = correoContacto();
       const perfil = await perfilDelPanel(correo);
       const { sesion, id } = await cuentaNueva();
-      const creador = await prisma.usuario.findFirstOrThrow({
-        where: { empresaId: 1, rolAsignado: { rolOrigen: 'encargada' } },
-      });
-      const { rows } = await poolPropietario().query<{ numero: number }>(
-        `INSERT INTO pedidos (empresa_id, numero, cliente_id, creado_por, total, actualizado_en)
-         SELECT 1, coalesce(max(numero), 0) + 1, $1, $2, 1000, now() FROM pedidos
-         WHERE empresa_id = 1 RETURNING numero`,
-        [perfil.id, creador.id],
-      );
-      pedidosCreados.push({ sesion, numero: rows[0].numero });
       const cuentaAntes = await prisma.usuario.findUniqueOrThrow({ where: { id } });
-      await peticionCentral(app, 'get', `/api/ventas/mis-pedidos/${rows[0].numero}`, sesion).expect(
-        403,
-      );
+      await peticionCentral(app, 'get', '/api/ventas/mis-pedidos/1', sesion).expect(403);
 
       await peticionCentral(app, 'post', '/api/ventas/compra/reclamos/correo', sesion)
         .send({ correo })
@@ -1198,6 +1186,16 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       expect(vinculado).toMatchObject({ usuarioId: id, nombre: 'Perfil a reclamar' });
       expect(vinculado.correoContactoVerificadoEn).not.toBeNull();
       expect(await prisma.usuario.findUniqueOrThrow({ where: { id } })).toEqual(cuentaAntes);
+      const creador = await prisma.usuario.findFirstOrThrow({
+        where: { empresaId: 1, rolAsignado: { rolOrigen: 'encargada' } },
+      });
+      const { rows } = await poolPropietario().query<{ numero: number }>(
+        `INSERT INTO pedidos (empresa_id, numero, cliente_id, creado_por, total, actualizado_en)
+         SELECT 1, coalesce(max(numero), 0) + 1, $1, $2, 1000, now() FROM pedidos
+         WHERE empresa_id = 1 RETURNING numero`,
+        [perfil.id, creador.id],
+      );
+      pedidosCreados.push({ sesion, numero: rows[0].numero });
       const pedidos = await peticionCentral(app, 'get', '/api/ventas/mis-pedidos', sesion).expect(
         200,
       );

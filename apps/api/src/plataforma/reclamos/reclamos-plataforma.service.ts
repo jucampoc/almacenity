@@ -154,7 +154,7 @@ export class ReclamosPlataformaService {
       contactoVigente: caso.contactoVigente,
       perfilDeOtraCuenta: caso.perfilDeOtraCuenta,
       cuentaConPerfil: caso.cuentaConPerfil,
-      historialesDistintos: caso.historialesDistintos,
+      perfilConPedidos: caso.perfilConPedidos,
       impedimento: caso.impedimento,
       revisionPorAprobar:
         caso.revisionId === null

@@ -28,6 +28,7 @@ import {
 import {
   MfaCuentaRepository,
   type Cuenta,
+  type EstadoFactores,
   type ResultadoEliminacion,
 } from './mfa-cuenta.repository';
 import { intentoMfa } from './reglas-mfa';
@@ -45,6 +46,21 @@ interface Gestion {
   peticion: PeticionMfa;
 }
 
+function aEstadoMfa(estado: EstadoFactores, requerido: boolean): EstadoMfaCuenta {
+  return {
+    requerido,
+    passkeys: estado.passkeys.map(function (passkey) {
+      return {
+        id: passkey.id,
+        creadaEn: passkey.creadaEn.toISOString(),
+        ultimoUsoEn: passkey.ultimoUsoEn ? passkey.ultimoUsoEn.toISOString() : null,
+      };
+    }),
+    totp: estado.totp,
+    codigosRecuperacionDisponibles: estado.codigosDisponibles,
+  };
+}
+
 @Injectable()
 export class GestionMfaService {
   constructor(
@@ -56,10 +72,14 @@ export class GestionMfaService {
   ) {}
 
   private gestion(actual: SesionMfaActual): Gestion {
-    const { usuario, sesionCuenta, peticion } = actual;
-    if (!requiereMfa(usuario.clase, usuario.permisos)) {
+    if (!requiereMfa(actual.usuario.clase, actual.usuario.permisos)) {
       throw new ForbiddenException(MENSAJE_MFA_NO_APLICA);
     }
+    return this.propia(actual);
+  }
+
+  private propia(actual: SesionMfaActual): Gestion {
+    const { usuario, sesionCuenta, peticion } = actual;
     const cuenta = { empresaId: usuario.empresaId, usuarioId: usuario.sub };
     if (sesionCuenta) {
       return {
@@ -123,7 +143,19 @@ export class GestionMfaService {
     actual: SesionMfaActual,
     reautenticacion: Reautenticacion,
   ): Promise<void> {
-    await this.reautenticar(this.gestion(actual), reautenticacion);
+    await this.reautenticar(this.propia(actual), reautenticacion);
+  }
+
+  async factoresVigentes(actual: SesionMfaActual): Promise<EstadoMfaCuenta | null> {
+    const { usuario } = actual;
+    const estado = await this.factores.estado({
+      empresaId: usuario.empresaId,
+      usuarioId: usuario.sub,
+    });
+    if (!estado.totp && estado.passkeys.length === 0) {
+      return null;
+    }
+    return aEstadoMfa(estado, requiereMfa(usuario.clase, usuario.permisos));
   }
 
   private async renovar(
@@ -140,23 +172,13 @@ export class GestionMfaService {
 
   async estado(actual: SesionMfaActual): Promise<EstadoMfaCuenta> {
     const gestion = this.gestion(actual);
-    const estado = await this.factores.estado(gestion.cuenta);
-    return {
-      requerido: true,
-      passkeys: estado.passkeys.map(function (passkey) {
-        return {
-          id: passkey.id,
-          creadaEn: passkey.creadaEn.toISOString(),
-          ultimoUsoEn: passkey.ultimoUsoEn ? passkey.ultimoUsoEn.toISOString() : null,
-        };
-      }),
-      totp: estado.totp,
-      codigosRecuperacionDisponibles: estado.codigosDisponibles,
-    };
+    return aEstadoMfa(await this.factores.estado(gestion.cuenta), true);
   }
 
   async opcionesReautenticacion(actual: SesionMfaActual) {
-    const gestion = this.gestion(actual);
+    const gestion = (await this.factoresVigentes(actual))
+      ? this.propia(actual)
+      : this.gestion(actual);
     const opciones = await this.factores.opcionesAutenticacion(
       gestion.cuenta,
       this.exigirWebauthn(gestion),

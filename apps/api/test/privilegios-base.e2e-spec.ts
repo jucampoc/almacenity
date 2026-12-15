@@ -711,6 +711,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'aprobar_correccion_vinculo_operador(text,integer,text,text)',
           'aprobar_reclamo_operador(text,integer,integer,text,text)',
           'asignar_codigo_empresa(text,integer,text)',
+          'avisos_correccion_operador(text,integer)',
           'borrar_limite_plataforma(text)',
           'cambiar_estado_empresa(text,integer,text,text,integer,text)',
           'cambiar_subdominio_empresa(text,integer,text)',
@@ -939,7 +940,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(45);
+      ).toHaveLength(46);
     }, 30_000);
   });
 
@@ -1611,6 +1612,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       ['crear empresas', "INSERT INTO empresas (nombre, identificador) VALUES ('Otra', 'otra')"],
       ['leer el historial de migraciones', 'SELECT * FROM _prisma_migrations'],
       ['ejecutar funciones de la api', 'SELECT contar_desarrolladores_activos()'],
+      ['consultar empresas con avisos', 'SELECT empresas_con_avisos_pendientes()'],
       ['crear una tabla', 'CREATE TABLE prueba_operadores (id int)'],
       ['crear una tabla temporal', 'CREATE TEMPORARY TABLE prueba_operadores (id int)'],
       ['darse CREATEROLE', 'ALTER ROLE CURRENT_USER CREATEROLE'],
@@ -1684,7 +1686,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(45);
+      ).toHaveLength(46);
     }, 30_000);
   });
 });

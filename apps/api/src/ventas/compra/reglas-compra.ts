@@ -19,8 +19,7 @@ export const MENSAJE_RECLAMO_CODIGO_SOLICITADO =
   'Si hay un perfil de esta tienda con ese correo de contacto, enviamos allí un código que vence en 10 minutos. Escríbelo para confirmar que el perfil es tuyo.';
 export const MENSAJE_RECLAMO_CODIGO_NO_VALIDO =
   'El código no es válido o venció. Revísalo o pide uno nuevo.';
-export const MENSAJE_PERFIL_VINCULADO =
-  'El perfil quedó vinculado a tu cuenta. Ya puedes usarlo y ver sus pedidos.';
+export const MENSAJE_PERFIL_VINCULADO = 'El perfil quedó vinculado a tu cuenta. Ya puedes usarlo.';
 export const MENSAJE_SEPARACION_SOLICITADA =
   'Enviamos un código a tu correo de acceso. Vence en 10 minutos. Sin esa confirmación no cambia nada.';
 export const MENSAJE_SEPARACION_CONFIRMADA =
@@ -30,8 +29,10 @@ export const MENSAJE_SEPARACION_EN_REVISION =
   'Ya confirmaste esta solicitud. El soporte la está revisando.';
 export const MENSAJE_SEPARACION_SIN_CORREO =
   'Necesitas un correo de acceso verificado para pedir esto.';
-export const MENSAJE_SEPARACION_REAUTENTICACION =
-  'No pudimos confirmar que eres tú. Revisa tu contraseña.';
+export const MENSAJE_SEPARACION_RETIRADA =
+  'Retiraste la solicitud. Tu perfil sigue en tu cuenta y el soporte ya no la revisará.';
+export const MENSAJE_SEPARACION_SIN_PENDIENTE =
+  'No tienes una solicitud pendiente. Si el soporte ya la completó, no se puede deshacer: pide una corrección nueva al soporte.';
 export const MENSAJE_PEDIDO_INEXISTENTE = 'El pedido no existe';
 
 const PATRON_SUBDOMINIO = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;

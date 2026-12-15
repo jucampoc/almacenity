@@ -13,6 +13,7 @@ const ESTADO: EstadoSeparacionPerfil = {
   estado: null,
   solicitadaEn: null,
   confirmadaEn: null,
+  factores: null,
 };
 
 function renderizar() {
@@ -32,6 +33,7 @@ describe('TarjetaSeparacion', function () {
     vi.mocked(compra.consultarSeparacion).mockResolvedValue(ESTADO);
     vi.mocked(compra.solicitarSeparacion).mockResolvedValue({ mensaje: '' });
     vi.mocked(compra.confirmarSeparacion).mockResolvedValue({ mensaje: '' });
+    vi.mocked(compra.retirarSeparacion).mockResolvedValue({ mensaje: '' });
   });
 
   it('pide la contraseña y la confirmación expresa, y después el código del correo', async function () {
@@ -44,7 +46,9 @@ describe('TarjetaSeparacion', function () {
     await usuario.click(boton);
 
     await usuario.type(await screen.findByLabelText('Código de confirmación'), '123456');
-    expect(vi.mocked(compra.solicitarSeparacion).mock.calls[0][0]).toBe('clave-actual');
+    expect(vi.mocked(compra.solicitarSeparacion).mock.calls[0][0]).toEqual({
+      contrasena: 'clave-actual',
+    });
     expect(screen.getByLabelText('Tu contraseña actual')).toHaveValue('');
     vi.mocked(compra.consultarSeparacion).mockResolvedValue({
       ...ESTADO,
@@ -55,7 +59,49 @@ describe('TarjetaSeparacion', function () {
 
     expect(await screen.findByText(/El soporte la está revisando/)).toBeInTheDocument();
     expect(vi.mocked(compra.confirmarSeparacion).mock.calls[0][0]).toBe('123456');
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Solicitar la separación' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('retira una solicitud en revisión con la contraseña', async function () {
+    vi.mocked(compra.consultarSeparacion).mockResolvedValue({ ...ESTADO, estado: 'en_revision' });
+    const usuario = renderizar();
+    await usuario.click(await screen.findByRole('button', { name: 'Ya no quiero separarlo' }));
+    await usuario.type(screen.getByLabelText('Tu contraseña actual'), 'clave-actual');
+    vi.mocked(compra.consultarSeparacion).mockResolvedValue(ESTADO);
+    await usuario.click(screen.getByRole('button', { name: 'Retirar la solicitud' }));
+
+    expect(await screen.findByRole('button', { name: 'Solicitar la separación' })).toBeDisabled();
+    expect(vi.mocked(compra.retirarSeparacion).mock.calls[0][0]).toEqual({
+      contrasena: 'clave-actual',
+    });
+  });
+
+  it('si la cuenta tiene un factor, lo pide antes de enviar la solicitud', async function () {
+    vi.mocked(compra.consultarSeparacion).mockResolvedValue({
+      ...ESTADO,
+      factores: {
+        requerido: false,
+        passkeys: [],
+        totp: true,
+        codigosRecuperacionDisponibles: 10,
+      },
+    });
+    const usuario = renderizar();
+    await usuario.click(await screen.findByRole('checkbox'));
+    await usuario.type(screen.getByLabelText('Tu contraseña actual'), 'clave-actual');
+    await usuario.click(screen.getByRole('button', { name: 'Solicitar la separación' }));
+    expect(compra.solicitarSeparacion).not.toHaveBeenCalled();
+
+    await usuario.type(screen.getByLabelText('Código de tu app de autenticación'), '123456');
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await waitFor(function () {
+      expect(vi.mocked(compra.solicitarSeparacion).mock.calls[0][0]).toEqual({
+        contrasena: 'clave-actual',
+        reautenticacion: { tipo: 'totp', codigo: '123456' },
+      });
+    });
   });
 
   it('con la contraseña equivocada muestra el error y la borra del campo', async function () {

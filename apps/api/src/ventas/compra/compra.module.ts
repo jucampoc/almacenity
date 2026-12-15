@@ -3,6 +3,8 @@ import { EmpresaPublicaModule } from '../../comun/empresa-publica/empresa-public
 import { InventarioModule } from '../../inventario/inventario.module';
 import { SeguridadModule } from '../../seguridad/seguridad.module';
 import { ClientesRepository } from '../clientes/clientes.repository';
+import { AvisosVinculoRepository } from './avisos-vinculo.repository';
+import { AvisosVinculoService } from './avisos-vinculo.service';
 import { CompraCentralController } from './compra-central.controller';
 import { CompraTiendaController } from './compra-tienda.controller';
 import { CompraRepository } from './compra.repository';
@@ -22,6 +24,8 @@ import { SeparacionService } from './separacion.service';
     ReclamosRepository,
     SeparacionService,
     SeparacionRepository,
+    AvisosVinculoService,
+    AvisosVinculoRepository,
     ClientesRepository,
   ],
 })

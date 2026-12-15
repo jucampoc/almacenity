@@ -1,4 +1,5 @@
 import type {
+  AvisoCorreccion,
   DetalleCasoReclamo,
   EstadoCasoReclamo,
   EstadoCorreccionVinculo,
@@ -51,7 +52,7 @@ export const VARIANTE_ESTADO: Record<EstadoCasoReclamo, VarianteEtiqueta> = {
 
 export const TEXTO_MOTIVO: Record<MotivoCasoReclamo, string> = {
   contacto_no_verificable: 'El contacto no se pudo verificar',
-  conflicto: 'El perfil o la cuenta ya tienen otro vínculo',
+  conflicto: 'El perfil exige revisión: tiene otro vínculo, pedidos o cambios de contacto',
   sin_coincidencia: 'No hay un perfil que coincida',
 };
 
@@ -78,6 +79,7 @@ export const TEXTO_ESTADO_CORRECCION: Record<EstadoCorreccionVinculo, string> = 
   separado: 'Vínculo separado',
   revinculado: 'Perfil revinculado',
   rechazada: 'Rechazada',
+  retirada: 'Retirada por la cuenta',
 };
 
 export const VARIANTE_ESTADO_CORRECCION: Record<EstadoCorreccionVinculo, VarianteEtiqueta> = {
@@ -85,6 +87,7 @@ export const VARIANTE_ESTADO_CORRECCION: Record<EstadoCorreccionVinculo, Variant
   separado: 'exito',
   revinculado: 'exito',
   rechazada: 'neutra',
+  retirada: 'neutra',
 };
 
 export const TEXTO_OPERACION: Record<OperacionCorreccionVinculo, string> = {
@@ -98,6 +101,7 @@ export const TEXTO_ESTADO_SOLICITUD: Record<EstadoSolicitudSeparacion, string> =
   confirmada: 'Pendiente de soporte',
   por_aprobar: 'Espera segunda aprobación',
   separado: 'Vínculo separado',
+  retirada: 'Retirada por la cuenta',
   sin_efecto: 'Sin efecto',
 };
 
@@ -106,6 +110,7 @@ export const VARIANTE_ESTADO_SOLICITUD: Record<EstadoSolicitudSeparacion, Varian
   confirmada: 'advertencia',
   por_aprobar: 'informacion',
   separado: 'exito',
+  retirada: 'neutra',
   sin_efecto: 'neutra',
 };
 
@@ -128,4 +133,26 @@ export const TEXTO_IMPEDIMENTO_CORRECCION: Record<ImpedimentoCorreccion, string>
   prueba_usada: 'Esta prueba de control ya se usó en otra corrección.',
   operacion_retirada:
     'Esta separación se propuso con la regla anterior, sin la confirmación de la cuenta vinculada. Solo se puede rechazar.',
+};
+
+export const TEXTO_TIPO_AVISO: Record<AvisoCorreccion['tipo'], string> = {
+  perfil_separado: 'A la cuenta que tenía el perfil',
+  perfil_recibido: 'A la cuenta que recibió el perfil',
+};
+
+export const TEXTO_ESTADO_AVISO: Record<AvisoCorreccion['estado'], string> = {
+  pendiente: 'Pendiente',
+  enviado: 'Enviado',
+  no_entregado: 'No se pudo entregar',
+};
+
+export const VARIANTE_ESTADO_AVISO: Record<AvisoCorreccion['estado'], VarianteEtiqueta> = {
+  pendiente: 'informacion',
+  enviado: 'exito',
+  no_entregado: 'advertencia',
+};
+
+export const TEXTO_FALLO_AVISO: Record<NonNullable<AvisoCorreccion['fallo']>, string> = {
+  sin_correo_verificado: 'La cuenta no tiene un correo de acceso verificado.',
+  envio_fallido: 'El envío falló.',
 };

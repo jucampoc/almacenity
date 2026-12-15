@@ -7,6 +7,7 @@ import {
   IsDefined,
   IsInt,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -23,7 +24,6 @@ import type {
   SolicitudReclamoPerfil,
   SolicitudReclamoPorCorreo,
   SolicitudResultadoCompra,
-  SolicitudSeparacionPerfil,
   SolicitudTraspasoCompra,
 } from '@almacenity/tipos';
 import { MENSAJES_PEDIDO } from '../../dto/mensajes-ventas';
@@ -33,6 +33,7 @@ import {
   ReglasCorreo,
   ReglasTelefonoOpcional,
 } from '../../../seguridad/cuentas/dto/cuentas.dto';
+import { ReautenticacionDto } from '../../../seguridad/mfa/dto/mfa.dto';
 import { ReglasCodigoVerificacion } from '../../../seguridad/registro-clientes/dto/registro-clientes.dto';
 import { MENSAJES_USUARIO } from '../../../seguridad/dto/mensajes-usuario';
 import { ReglasDireccion, ReglasNombre, ReglasTelefono } from '../../../seguridad/dto/reglas-datos';
@@ -122,12 +123,22 @@ export class ConfirmarReclamoDto implements SolicitudConfirmarReclamo {
   codigo: string;
 }
 
-export class SeparacionPerfilDto implements SolicitudSeparacionPerfil {
+export class RetirarSeparacionDto {
   @MaxLength(200, { message: MENSAJES_USUARIO.contrasenaActualTexto })
   @IsString({ message: MENSAJES_USUARIO.contrasenaActualTexto })
   @IsNotEmpty({ message: MENSAJES_USUARIO.contrasenaActualObligatoria })
   contrasena: string;
 
+  @ValidateNested()
+  @Type(function () {
+    return ReautenticacionDto;
+  })
+  @IsObject()
+  @IsOptional()
+  reautenticacion?: ReautenticacionDto;
+}
+
+export class SeparacionPerfilDto extends RetirarSeparacionDto {
   @Equals(true, { message: MENSAJES_COMPRA_DTO.separacion })
   confirmo: boolean;
 }

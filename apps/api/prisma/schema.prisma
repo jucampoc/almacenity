@@ -279,6 +279,7 @@ model Empresa {
   revisionesReclamo       RevisionReclamoOperador[]
   correccionesVinculo     CorreccionVinculoOperador[]
   solicitudesSeparacion   SolicitudSeparacionPerfil[]
+  avisosCorreccion        AvisoCorreccionVinculo[]
   cambiosCorreoContacto   CambioCorreoContacto[]
   rechazosTelefono        RechazoTelefonoCliente[]
   codigoRegistrado        CodigoEmpresa?
@@ -904,14 +905,17 @@ enum AutorCambioContacto {
 }
 
 model SolicitudSeparacionPerfil {
-  id              Int       @id @default(autoincrement())
-  empresaId       Int       @map("empresa_id")
-  usuarioId       Int       @map("usuario_id")
-  clienteId       Int       @map("cliente_id")
-  reautenticadaEn DateTime  @default(now()) @map("reautenticada_en") @db.Timestamptz(3)
-  confirmadaEn    DateTime? @map("confirmada_en") @db.Timestamptz(3)
-  creadoEn        DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn   DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  id               Int       @id @default(autoincrement())
+  empresaId        Int       @map("empresa_id")
+  usuarioId        Int       @map("usuario_id")
+  clienteId        Int       @map("cliente_id")
+  reautenticadaEn  DateTime  @default(now()) @map("reautenticada_en") @db.Timestamptz(3)
+  confirmadaEn     DateTime? @map("confirmada_en") @db.Timestamptz(3)
+  factorVerificado Boolean   @default(false) @map("factor_verificado")
+  retiradaEn       DateTime? @map("retirada_en") @db.Timestamptz(3)
+  retiradaPorId    Int?      @map("retirada_por")
+  creadoEn         DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn    DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   empresa      Empresa                     @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   usuario      Usuario                     @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "solicitudes_separacion_perfil_usuario_id_fkey")
@@ -965,12 +969,59 @@ model CorreccionVinculoOperador {
   solicitud    SolicitudSeparacionPerfil?   @relation(fields: [empresaId, solicitudId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "correcciones_vinculo_operador_solicitud_id_fkey")
   propuestaPor OperadorPlataforma           @relation(fields: [propuestaPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   aprobacion   AprobacionCorreccionVinculo?
+  avisos       AvisoCorreccionVinculo[]
 
+  @@unique([empresaId, id])
   @@index([empresaId, reclamoId])
   @@index([empresaId, solicitudId])
   @@index([clienteId])
   @@index([propuestaPorId])
   @@map("correcciones_vinculo_operador")
+}
+
+enum TipoAvisoVinculo {
+  perfil_separado
+  perfil_recibido
+
+  @@map("tipo_aviso_vinculo")
+}
+
+enum EstadoAvisoVinculo {
+  pendiente
+  enviado
+  no_entregado
+
+  @@map("estado_aviso_vinculo")
+}
+
+enum FalloAvisoVinculo {
+  sin_correo_verificado
+  envio_fallido
+
+  @@map("fallo_aviso_vinculo")
+}
+
+model AvisoCorreccionVinculo {
+  id               Int                @id @default(autoincrement())
+  empresaId        Int                @map("empresa_id")
+  correccionId     Int                @map("correccion_id")
+  usuarioId        Int                @map("usuario_id")
+  tipo             TipoAvisoVinculo
+  estado           EstadoAvisoVinculo @default(pendiente)
+  intentos         Int                @default(0)
+  proximoIntentoEn DateTime           @default(now()) @map("proximo_intento_en") @db.Timestamptz(3)
+  ultimoFallo      FalloAvisoVinculo? @map("ultimo_fallo")
+  resueltoEn       DateTime?          @map("resuelto_en") @db.Timestamptz(3)
+  creadoEn         DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn    DateTime           @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa    Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  correccion CorreccionVinculoOperador @relation(fields: [empresaId, correccionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "avisos_correccion_vinculo_correccion_id_fkey")
+
+  @@unique([correccionId, tipo])
+  @@index([empresaId, correccionId])
+  @@index([estado, proximoIntentoEn])
+  @@map("avisos_correccion_vinculo")
 }
 
 model AprobacionCorreccionVinculo {

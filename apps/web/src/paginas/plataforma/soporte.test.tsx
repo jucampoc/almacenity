@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import type {
   CorreccionVinculo,
   DetalleCasoReclamo,
+  DetalleCorreccionVinculo,
   EstadoSesionOperador,
   SolicitudSeparacionSoporte,
 } from '@almacenity/tipos';
@@ -31,7 +32,7 @@ const CASO: DetalleCasoReclamo = {
   contactoVigente: true,
   perfilDeOtraCuenta: false,
   cuentaConPerfil: false,
-  historialesDistintos: true,
+  perfilConPedidos: true,
   impedimento: null,
   revisionPorAprobar: null,
   revisiones: [],
@@ -44,7 +45,7 @@ const CASO_AJENO: DetalleCasoReclamo = {
   impedimento: 'perfil_de_otra_cuenta',
 };
 
-const CORRECCION: CorreccionVinculo = {
+const CORRECCION: DetalleCorreccionVinculo = {
   id: 4,
   operacion: 'revinculacion',
   reclamoId: 7,
@@ -60,6 +61,7 @@ const CORRECCION: CorreccionVinculo = {
   propia: false,
   impedimento: null,
   aprobacion: null,
+  avisos: [],
 };
 
 const SOLICITUD: SolicitudSeparacionSoporte = {
@@ -69,6 +71,8 @@ const SOLICITUD: SolicitudSeparacionSoporte = {
   solicitadaEn: '2026-12-11T15:00:00.000Z',
   reautenticadaEn: '2026-12-11T15:00:00.000Z',
   confirmadaEn: '2026-12-11T15:03:00.000Z',
+  retiradaEn: null,
+  conFactor: false,
   conPedidos: true,
   impedimento: null,
 };
@@ -443,6 +447,46 @@ describe('Soporte central', function () {
     expect(soporte.separarVinculo).toHaveBeenCalledWith({ solicitudId: 9, motivo: MOTIVO });
     expect(screen.getByRole('link', { name: 'Ver la solicitud 9' })).toBeInTheDocument();
     expect(screen.queryByText('Prueba de control')).not.toBeInTheDocument();
+  });
+
+  it('una solicitud retirada no se puede ejecutar', async function () {
+    vi.mocked(soporte.obtenerSolicitudSeparacion).mockResolvedValue({
+      ...SOLICITUD,
+      estado: 'retirada',
+      retiradaEn: '2026-12-11T16:00:00.000Z',
+    });
+    renderizar('/plataforma/correcciones-vinculo/solicitudes/9');
+
+    expect(await screen.findByText('La retiró la misma cuenta')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('muestra el estado de los avisos de una corrección completa', async function () {
+    vi.mocked(soporte.obtenerCorreccion).mockResolvedValue({
+      ...CORRECCION,
+      estado: 'revinculado',
+      avisos: [
+        {
+          tipo: 'perfil_separado',
+          estado: 'no_entregado',
+          intentos: 1,
+          fallo: 'sin_correo_verificado',
+          resueltoEn: '2026-12-11T15:05:00.000Z',
+        },
+        {
+          tipo: 'perfil_recibido',
+          estado: 'enviado',
+          intentos: 1,
+          fallo: null,
+          resueltoEn: '2026-12-11T15:05:00.000Z',
+        },
+      ],
+    });
+    renderizar('/plataforma/correcciones-vinculo/4');
+
+    expect(await screen.findByText('No se pudo entregar')).toBeInTheDocument();
+    expect(screen.getByText(/no tiene un correo de acceso verificado/)).toBeInTheDocument();
+    expect(screen.getByText('Enviado')).toBeInTheDocument();
   });
 
   it('una solicitud sin confirmar no se puede ejecutar', async function () {

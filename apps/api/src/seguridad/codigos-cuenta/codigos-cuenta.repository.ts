@@ -18,6 +18,19 @@ export interface DestinoReclamo {
 
 @Injectable()
 export class CodigosCuentaRepository {
+  async invalidarPendientes(
+    tx: Transaccion,
+    empresaId: number,
+    usuarioId: number,
+    proposito: PropositoCodigoCuenta,
+  ): Promise<void> {
+    await tx.$executeRaw`
+      UPDATE codigos_verificacion_cuenta SET invalidado_en = now(), actualizado_en = now()
+      WHERE empresa_id = ${empresaId} AND usuario_id = ${usuarioId}
+        AND proposito = ${proposito}::proposito_codigo_cuenta
+        AND usado_en IS NULL AND invalidado_en IS NULL`;
+  }
+
   async emitir(
     tx: Transaccion,
     empresaId: number,
@@ -27,11 +40,7 @@ export class CodigosCuentaRepository {
     vigenciaMs: number,
     reclamo: DestinoReclamo | null = null,
   ): Promise<void> {
-    await tx.$executeRaw`
-      UPDATE codigos_verificacion_cuenta SET invalidado_en = now(), actualizado_en = now()
-      WHERE empresa_id = ${empresaId} AND usuario_id = ${usuarioId}
-        AND proposito = ${proposito}::proposito_codigo_cuenta
-        AND usado_en IS NULL AND invalidado_en IS NULL`;
+    await this.invalidarPendientes(tx, empresaId, usuarioId, proposito);
     await tx.$executeRaw`
       INSERT INTO codigos_verificacion_cuenta
         (empresa_id, usuario_id, proposito, codigo_hash, cliente_id, correo, creado_en, vence_en)

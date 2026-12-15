@@ -366,6 +366,42 @@ const CASOS_LLAVE: CasoLlave[] = [
     },
   },
   {
+    llave: 'avisos_correccion_vinculo_correccion_id_fkey',
+    tabla: 'avisos_correccion_vinculo',
+    fila: async function (cliente, destino, propia) {
+      const reclamoId = await reclamoEn(cliente, destino);
+      const evidencia = await insertar(cliente, 'evidencias_reclamo_perfil', {
+        empresa_id: destino.empresaId,
+        reclamo_id: reclamoId,
+        cliente_id: destino.cliente.id,
+        tipo: 'codigo_correo_contacto',
+      });
+      const correccion = await insertar(cliente, 'correcciones_vinculo_operador', {
+        empresa_id: destino.empresaId,
+        operacion: 'revinculacion',
+        reclamo_id: reclamoId,
+        evidencia_id: evidencia.id,
+        cliente_id: destino.cliente.id,
+        cuenta_destino_id: 2,
+        motivo: 'Motivo de prueba',
+        requiere_segunda_aprobacion: true,
+        propuesta_por: await operadorEn(cliente),
+      });
+      await insertar(cliente, 'aprobaciones_correccion_operador', {
+        correccion_id: correccion.id,
+        decision: 'aprobada',
+        motivo: 'Motivo de prueba',
+        resuelta_por: await operadorEn(cliente),
+      });
+      return {
+        empresa_id: propia.empresaId,
+        correccion_id: correccion.id,
+        usuario_id: 2,
+        tipo: 'perfil_recibido',
+      };
+    },
+  },
+  {
     llave: 'solicitudes_separacion_perfil_cliente_id_fkey',
     tabla: 'solicitudes_separacion_perfil',
     fila: function (_cliente, destino, propia) {
@@ -840,7 +876,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
   });
 
   describe('llaves foráneas hacia registros padre de la misma empresa', function () {
-    it('cubre las 38 llaves entre tablas de negocio', async function () {
+    it('cubre las 39 llaves entre tablas de negocio', async function () {
       const llaves = await prisma.$queryRawUnsafe<{ nombre: string }[]>(
         `SELECT c."conname" AS "nombre" FROM pg_constraint c
          WHERE c."contype" = 'f' AND c."connamespace" = 'public'::regnamespace

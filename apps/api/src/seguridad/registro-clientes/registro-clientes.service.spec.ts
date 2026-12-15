@@ -59,6 +59,7 @@ describe('RegistroClientesService', function () {
     verificarCorreo: jest.fn(),
   };
   const codigos = {
+    invalidarPendientes: jest.fn(),
     emitir: jest.fn(),
     bloquearPendiente: jest.fn(),
     clientePendiente: jest.fn(),

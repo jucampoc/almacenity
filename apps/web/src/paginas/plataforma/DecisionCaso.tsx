@@ -30,9 +30,9 @@ function opcionesDe({ caso, tipo }: PropiedadesDecisionCaso): OpcionDecision<Dec
     {
       valor: 'vincular',
       texto: 'Vincular el perfil',
-      ayuda: caso.historialesDistintos
-        ? 'Hay historiales distintos: otra persona debe aprobarlo antes de que cambie algo.'
-        : 'No junta historiales distintos: se vincula al registrar la decisión.',
+      ayuda: caso.perfilConPedidos
+        ? 'El perfil tiene pedidos: otra persona debe aprobarlo antes de que cambie algo.'
+        : 'El perfil no tiene pedidos: se vincula al registrar la decisión.',
       deshabilitada: impedida,
     },
     {

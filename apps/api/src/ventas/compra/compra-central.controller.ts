@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Ip, Param, Post, Put, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Ip,
+  Param,
+  Post,
+  Put,
+  Req,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import type {
   CodigoResultadoEmitido,
@@ -12,8 +23,15 @@ import type {
 import { Permiso } from '../../comun/decoradores/permiso.decorator';
 import { Publico } from '../../comun/decoradores/publico.decorator';
 import { UsuarioActual } from '../../comun/decoradores/usuario-actual.decorator';
-import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
+import { MENSAJE_SESION_INVALIDA } from '../../comun/mensajes';
+import type {
+  SolicitudAutenticada,
+  UsuarioAutenticado,
+} from '../../comun/tipos/solicitud-autenticada';
 import { contextoCentralDe } from '../../seguridad/cuentas/central-cuentas.service';
+import { peticionMfaDe } from '../../seguridad/mfa/contexto-mfa.service';
+import { reautenticacionDe } from '../../seguridad/mfa/dto/mfa.dto';
+import type { SesionMfaActual } from '../../seguridad/mfa/gestion-mfa.service';
 import { VALIDAR_NUMERO_PEDIDO } from '../dto/validar-numero';
 import { CompraService } from './compra.service';
 import { ReclamosService } from './reclamos.service';
@@ -25,9 +43,30 @@ import {
   PerfilCompraDto,
   ReclamoPerfilDto,
   ReclamoPorCorreoDto,
+  RetirarSeparacionDto,
   SeparacionPerfilDto,
   VariantesCompraDto,
 } from './dto/compra.dto';
+
+function actualDe(peticion: SolicitudAutenticada): SesionMfaActual {
+  if (!peticion.usuario) {
+    throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
+  }
+  return {
+    usuario: peticion.usuario,
+    sesionCuenta: peticion.sesionCuenta,
+    peticion: peticionMfaDe(peticion),
+  };
+}
+
+function credencialesDe(solicitud: RetirarSeparacionDto) {
+  return {
+    contrasena: solicitud.contrasena,
+    reautenticacion: solicitud.reautenticacion
+      ? reautenticacionDe(solicitud.reautenticacion)
+      : undefined,
+  };
+}
 
 @Controller('ventas/compra')
 export class CompraCentralController {
@@ -78,19 +117,28 @@ export class CompraCentralController {
 
   @Permiso('mis_pedidos.ver')
   @Get('perfil/separacion')
-  estadoSeparacion(@UsuarioActual() usuario: UsuarioAutenticado): Promise<EstadoSeparacionPerfil> {
-    return this.separacion.estado(usuario);
+  estadoSeparacion(@Req() peticion: SolicitudAutenticada): Promise<EstadoSeparacionPerfil> {
+    return this.separacion.estado(actualDe(peticion));
   }
 
   @Permiso('mis_pedidos.ver')
   @Post('perfil/separacion')
   @HttpCode(202)
   solicitarSeparacion(
-    @UsuarioActual() usuario: UsuarioAutenticado,
     @Body() solicitud: SeparacionPerfilDto,
-    @Ip() ip: string,
+    @Req() peticion: SolicitudAutenticada,
   ): Promise<RespuestaSolicitudEnviada> {
-    return this.separacion.solicitar(usuario, solicitud, ip);
+    return this.separacion.solicitar(actualDe(peticion), credencialesDe(solicitud));
+  }
+
+  @Permiso('mis_pedidos.ver')
+  @Post('perfil/separacion/retirar')
+  @HttpCode(200)
+  retirarSeparacion(
+    @Body() solicitud: RetirarSeparacionDto,
+    @Req() peticion: SolicitudAutenticada,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.separacion.retirar(actualDe(peticion), credencialesDe(solicitud));
   }
 
   @Permiso('mis_pedidos.ver')

@@ -85,6 +85,14 @@ export function PaginaSolicitud() {
               <Dato etiqueta="Confirmó con su correo de acceso">
                 {solicitud.confirmadaEn ? formatearFechaHora(solicitud.confirmadaEn) : 'No'}
               </Dato>
+              <Dato etiqueta="Presentó un segundo factor">
+                {solicitud.conFactor ? 'Sí' : 'No, la cuenta no usa verificación en dos pasos'}
+              </Dato>
+              {solicitud.retiradaEn && (
+                <Dato etiqueta="La retiró la misma cuenta">
+                  {formatearFechaHora(solicitud.retiradaEn)}
+                </Dato>
+              )}
               <Dato etiqueta="El perfil tiene pedidos">{siONo(solicitud.conPedidos)}</Dato>
             </dl>
             <EnlacesCorrecciones filtro={{ solicitudId: solicitud.id }} />

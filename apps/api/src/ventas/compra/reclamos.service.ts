@@ -56,13 +56,14 @@ export function evaluarReclamo(candidatos: CandidatoReclamo[]): Evaluacion {
     return { motivo: 'sin_coincidencia', requiereSegundaAprobacion: false };
   }
   const requiereSegundaAprobacion = candidatos.some(function (candidato) {
-    return candidato.conPedidos && (candidato.usuarioId !== null || candidato.separado);
+    return candidato.conPedidos;
   });
   const conflicto =
     candidatos.length > 1 ||
     candidatos[0].usuarioId !== null ||
     candidatos[0].separado ||
-    candidatos[0].contactoEnDisputa ||
+    candidatos[0].conPedidos ||
+    candidatos[0].contactoCambiado ||
     !candidatos[0].activo;
   return {
     motivo: conflicto ? 'conflicto' : 'contacto_no_verificable',

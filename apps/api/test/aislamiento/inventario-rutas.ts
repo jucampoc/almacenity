@@ -319,6 +319,7 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'GET /api/ventas/compra/perfil/separacion': CASO_SEPARACION,
   'POST /api/ventas/compra/perfil/separacion': CASO_SEPARACION,
   'POST /api/ventas/compra/perfil/separacion/confirmar': CASO_SEPARACION,
+  'POST /api/ventas/compra/perfil/separacion/retirar': CASO_SEPARACION,
   'POST /api/ventas/compra/reclamos': CASO_COMPRA,
   'POST /api/ventas/compra/reclamos/correo': CASO_COMPRA,
   'POST /api/ventas/compra/reclamos/correo/confirmar': CASO_COMPRA,
