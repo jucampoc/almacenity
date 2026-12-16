@@ -1,7 +1,8 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import pg from 'pg';
+import pg, { type PoolConfig } from 'pg';
+import { esperasDePool } from '../../comun/configuracion/esperas-postgresql';
 import { PrismaClient } from '../../generated/prisma/client';
 
 export const VARIABLE_URL_PLATAFORMA = 'DATABASE_URL_PLATAFORMA';
@@ -23,7 +24,10 @@ export class ConexionPlataformaService implements OnModuleDestroy {
   private conexion: Conexion | null = null;
   private cerrada = false;
 
-  constructor(private readonly configuracion: ConfigService) {}
+  constructor(
+    private readonly configuracion: ConfigService,
+    @Optional() private readonly esperas: PoolConfig = esperasDePool(configuracion),
+  ) {}
 
   async ejecutar<T>(operacion: (cliente: ClientePlataforma) => Promise<T>): Promise<T> {
     const { cliente } = this.abrir();
@@ -58,7 +62,7 @@ export class ConexionPlataformaService implements OnModuleDestroy {
     if (!URL.canParse(url)) {
       throw new Error(MENSAJE_URL_PLATAFORMA_INVALIDA);
     }
-    const pool = new pg.Pool({ connectionString: url });
+    const pool = new pg.Pool({ connectionString: url, ...this.esperas });
     this.conexion = { pool, cliente: new PrismaClient({ adapter: new PrismaPg(pool) }) };
     return this.conexion;
   }

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { huellaDeClave } from './huella-claves';
 import type { ConexionPlataformaService } from '../conexion/conexion-plataforma.service';
 import type {
   AlmacenLimitesPlataforma,
@@ -15,14 +15,23 @@ interface FilaConsulta {
 }
 
 export function hashDeClave(clave: string): string {
-  return createHash('sha256').update(clave, 'utf8').digest('hex');
+  return huellaDeClave(clave, null);
 }
 
 export class AlmacenLimitesPostgresql implements AlmacenLimitesPlataforma {
-  constructor(private readonly conexion: ConexionPlataformaService) {}
+  private readonly huella: (clave: string) => string;
+
+  constructor(
+    private readonly conexion: ConexionPlataformaService,
+    secreto: Buffer | null = null,
+  ) {
+    this.huella = function (clave) {
+      return huellaDeClave(clave, secreto);
+    };
+  }
 
   async consultar(claves: string[]): Promise<ConsultaFallos> {
-    const hashes = claves.map(hashDeClave);
+    const hashes = claves.map(this.huella);
     const filas = await this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<FilaConsulta[]>`
         SELECT "clave", "fallos", "inicio", "ultimo", "ahora"
@@ -53,7 +62,7 @@ export class AlmacenLimitesPostgresql implements AlmacenLimitesPlataforma {
   }
 
   async contar(clave: string, ventanaMs: number): Promise<ConteoSolicitudes> {
-    const hash = hashDeClave(clave);
+    const hash = this.huella(clave);
     const filas = await this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<ConteoSolicitudes[]>`
         SELECT "total", "restante_ms" AS "restanteMs"
@@ -66,7 +75,7 @@ export class AlmacenLimitesPostgresql implements AlmacenLimitesPlataforma {
   }
 
   async registrarFallos(claves: string[], ventanaMs: number): Promise<void> {
-    const hashes = claves.map(hashDeClave);
+    const hashes = claves.map(this.huella);
     await this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw`
         SELECT public.registrar_fallos_limites_plataforma(${hashes}::text[], ${ventanaMs}::integer)`;
@@ -74,7 +83,7 @@ export class AlmacenLimitesPostgresql implements AlmacenLimitesPlataforma {
   }
 
   async borrar(clave: string): Promise<void> {
-    const hash = hashDeClave(clave);
+    const hash = this.huella(clave);
     await this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw`SELECT public.borrar_limite_plataforma(${hash}::text)`;
     });

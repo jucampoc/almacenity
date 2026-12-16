@@ -1,21 +1,51 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, Optional } from '@nestjs/common';
+import { DESTINO_ALERTAS, type AlertaOperativa, type DestinoAlertas } from './destino-alertas';
 
 export type EventoAlerta =
-  'auditoria_no_registrada' | 'limitador_no_disponible' | 'limite_operacion_alcanzado';
+  | 'auditoria_no_registrada'
+  | 'limitador_no_disponible'
+  | 'limite_operacion_alcanzado'
+  | 'sin_destino_externo'
+  | 'alerta_no_entregada';
 
 export type DatosAlerta = Record<string, string | number>;
 
 export const INTERVALO_ALERTAS_AGRUPADAS_MS = 60_000;
 
 @Injectable()
-export class AlertasService {
+export class AlertasService implements OnApplicationBootstrap {
   private readonly registro = new Logger('Alertas');
   private readonly agrupadas = new Map<string, { emitida: number; omitidas: number }>();
 
+  constructor(
+    @Optional() @Inject(DESTINO_ALERTAS) private readonly destino: DestinoAlertas | null = null,
+  ) {}
+
+  onApplicationBootstrap(): void {
+    if (!this.destino && process.env.NODE_ENV === 'production') {
+      this.escribir('sin_destino_externo', {});
+    }
+  }
+
   emitir(evento: EventoAlerta, datos: DatosAlerta = {}): void {
-    this.registro.error(
-      JSON.stringify({ ...datos, alerta: evento, fecha: new Date().toISOString() }),
-    );
+    const alerta = this.escribir(evento, datos);
+    if (this.destino) {
+      void this.entregar(this.destino, alerta);
+    }
+  }
+
+  private escribir(evento: EventoAlerta, datos: DatosAlerta): AlertaOperativa {
+    const alerta = { ...datos, alerta: evento, fecha: new Date().toISOString() };
+    this.registro.error(JSON.stringify(alerta));
+    return alerta;
+  }
+
+  private async entregar(destino: DestinoAlertas, alerta: AlertaOperativa): Promise<void> {
+    try {
+      await destino.entregar(alerta);
+    } catch {
+      this.escribir('alerta_no_entregada', { evento: alerta.alerta });
+    }
   }
 
   emitirAgrupada(evento: EventoAlerta, datos: DatosAlerta): void {

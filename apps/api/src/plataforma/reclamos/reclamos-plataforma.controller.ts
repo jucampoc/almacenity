@@ -31,7 +31,10 @@ import {
   RevisarReclamoDto,
 } from './dto/reclamos.dto';
 import { ReclamosPlataformaService } from './reclamos-plataforma.service';
-import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
+import {
+  IdentificadorLimite,
+  LimiteOperacion,
+} from '../../comun/decoradores/limite-operacion.decorator';
 
 function sesionDe(solicitud: SolicitudPlataforma): SesionPlataformaActual {
   return solicitud.sesionPlataforma as SesionPlataformaActual;
@@ -64,6 +67,7 @@ export class ReclamosPlataformaController {
 
   @PermisoPlataforma('plataforma.reclamos.revisar')
   @LimiteOperacion('soporte')
+  @IdentificadorLimite('operador')
   @Post('reclamos/:id/revision')
   @HttpCode(200)
   revisar(
@@ -76,6 +80,7 @@ export class ReclamosPlataformaController {
 
   @PermisoPlataforma('plataforma.reclamos.aprobar')
   @LimiteOperacion('soporte')
+  @IdentificadorLimite('operador')
   @Post('reclamos/:id/aprobacion')
   @HttpCode(200)
   aprobar(

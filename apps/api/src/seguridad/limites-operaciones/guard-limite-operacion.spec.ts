@@ -5,11 +5,13 @@ import { ThrottlerException } from '@nestjs/throttler';
 import type { AlertasService } from '../../comun/alertas/alertas.service';
 import {
   LimiteOperacion,
+  OPERACIONES_CON_IDENTIFICADOR,
   OPERACIONES_SENSIBLES,
 } from '../../comun/decoradores/limite-operacion.decorator';
 import type { AlmacenLimitesPlataforma } from '../../plataforma/limites/almacen-limites';
 import { AlmacenLimitesMemoria } from '../../plataforma/limites/almacen-limites-memoria';
 import { GuardLimiteOperacion } from './guard-limite-operacion';
+import { LimitesOperacionesService } from './limites-operaciones.service';
 import { leerUmbralesOperacion, variableDeOperacion } from './reglas-limites-operaciones';
 
 class Rutas {
@@ -63,9 +65,11 @@ describe('GuardLimiteOperacion (D210)', function () {
   ) {
     return new GuardLimiteOperacion(
       new Reflector(),
-      almacen,
-      alertas as unknown as AlertasService,
-      new ConfigService(valores),
+      new LimitesOperacionesService(
+        almacen,
+        alertas as unknown as AlertasService,
+        new ConfigService(valores),
+      ),
     );
   }
 
@@ -88,7 +92,7 @@ describe('GuardLimiteOperacion (D210)', function () {
     await expect(guard.canActivate(contexto(sensible))).rejects.toBeInstanceOf(ThrottlerException);
     expect(setHeader).toHaveBeenCalledWith('Retry-After', '45');
     expect(alertas.emitirAgrupada.mock.calls).toEqual([
-      ['limite_operacion_alcanzado', { operacion: 'restablecimiento', umbral: 2 }],
+      ['limite_operacion_alcanzado', { operacion: 'restablecimiento', dimension: 'ip', umbral: 2 }],
     ]);
     await expect(guard.canActivate(contexto(sensible, '203.0.113.2'))).resolves.toBe(true);
     await expect(guard.canActivate(contexto(otra))).resolves.toBe(true);
@@ -126,27 +130,38 @@ describe('GuardLimiteOperacion (D210)', function () {
 });
 
 describe('umbrales por operación', function () {
-  const completos = Object.fromEntries(
-    OPERACIONES_SENSIBLES.map(function (operacion) {
-      return [variableDeOperacion(operacion), '7'];
+  const completos: Record<string, string> = Object.fromEntries<string>([
+    ...OPERACIONES_SENSIBLES.map(function (operacion) {
+      return [variableDeOperacion(operacion), '7'] as const;
     }),
-  );
+    ...OPERACIONES_CON_IDENTIFICADOR.map(function (operacion) {
+      return [variableDeOperacion(operacion, 'identificador'), '3'] as const;
+    }),
+  ]);
 
   it('fuera de producción son opcionales', function () {
-    expect(Object.values(leerUmbralesOperacion(new ConfigService({})))).toEqual(
-      Array(OPERACIONES_SENSIBLES.length).fill(null),
-    );
+    const { ip, identificador } = leerUmbralesOperacion(new ConfigService({}));
+    expect(Object.values(ip)).toEqual(Array(10).fill(null));
+    expect(Object.values(identificador)).toEqual(Array(9).fill(null));
   });
 
-  it('en producción son obligatorios: sin uno la api no arranca y lo nombra', function () {
-    const { LIMITE_OPERACION_MFA_POR_MINUTO: _mfa, ...resto } = completos;
-    expect(_mfa).toBe('7');
-    expect(function () {
-      leerUmbralesOperacion(new ConfigService({ ...resto, NODE_ENV: 'production' }));
-    }).toThrow(/Faltan: LIMITE_OPERACION_MFA_POR_MINUTO\.$/);
-    expect(
-      leerUmbralesOperacion(new ConfigService({ ...completos, NODE_ENV: 'production' })).mfa,
-    ).toBe(7);
+  it.each(['LIMITE_OPERACION_MFA_POR_MINUTO', 'LIMITE_OPERACION_MFA_POR_IDENTIFICADOR'])(
+    'en producción son obligatorios: sin %s la api no arranca y lo nombra',
+    function (variable) {
+      expect(function () {
+        leerUmbralesOperacion(
+          new ConfigService({ ...completos, [variable]: '', NODE_ENV: 'production' }),
+        );
+      }).toThrow(`Faltan: ${variable}.`);
+    },
+  );
+
+  it('en producción, completos, conserva cada dimensión', function () {
+    const umbrales = leerUmbralesOperacion(
+      new ConfigService({ ...completos, NODE_ENV: 'production' }),
+    );
+    expect([umbrales.ip.mfa, umbrales.identificador.mfa]).toEqual([7, 3]);
+    expect(umbrales.identificador).not.toHaveProperty('activacion');
   });
 
   it.each(['0', '-1', '1.5', 'mil'])('no admite %j', function (valor) {

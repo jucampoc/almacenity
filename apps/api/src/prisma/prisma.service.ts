@@ -3,6 +3,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
+import { esperasDePool } from '../comun/configuracion/esperas-postgresql';
 import { empresaDelContexto } from '../comun/contexto/contexto-peticion';
 import { Prisma, PrismaClient } from '../generated/prisma/client';
 
@@ -52,6 +53,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   constructor(configuracion: ConfigService) {
     const pool = new pg.Pool({
       connectionString: configuracion.getOrThrow<string>('DATABASE_URL'),
+      ...esperasDePool(configuracion),
     });
     super({ adapter: new PrismaPg(pool) });
     this.pool = pool;

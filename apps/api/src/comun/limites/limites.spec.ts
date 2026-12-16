@@ -111,6 +111,12 @@ describe('crearOpcionesLimites', function () {
     ).toEqual([2000, 7, 60]);
   });
 
+  it.each(['0', '-1', 'mil', '1.5'])('no admite %j: antes desactivaba el límite', function (valor) {
+    expect(function () {
+      limites({ LIMITE_PETICIONES_POR_MINUTO: valor });
+    }).toThrow('LIMITE_PETICIONES_POR_MINUTO');
+  });
+
   it('el límite por IP y teléfono solo aplica a las rutas con @LimitarIntentos', function () {
     const omitir = buscar(LIMITE_POR_IDENTIDAD).skipIf;
     expect(omitir?.(contexto(ControladorPrueba.prototype.conLimite))).toBe(false);

@@ -31,7 +31,10 @@ import {
   type EstadoEmpresa,
   type InvitacionDuenoEmitida,
 } from './empresas-plataforma.service';
-import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
+import {
+  IdentificadorLimite,
+  LimiteOperacion,
+} from '../../comun/decoradores/limite-operacion.decorator';
 
 @ControladorPlataforma()
 @Controller('plataforma/empresas')
@@ -55,6 +58,7 @@ export class EmpresasPlataformaController {
 
   @PermisoPlataforma('plataforma.empresas.crear')
   @LimiteOperacion('invitacion')
+  @IdentificadorLimite('operador')
   @Post(':id/invitaciones')
   @HttpCode(201)
   invitarDueno(

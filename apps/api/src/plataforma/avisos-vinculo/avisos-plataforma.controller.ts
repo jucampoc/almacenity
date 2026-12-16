@@ -26,7 +26,10 @@ import type {
 } from '../autenticacion/solicitud-plataforma';
 import { AvisosPlataformaService } from './avisos-plataforma.service';
 import { CerrarAvisoDto, ListarRevisionDto, ReenviarAvisoDto } from './dto/avisos-vinculo.dto';
-import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
+import {
+  IdentificadorLimite,
+  LimiteOperacion,
+} from '../../comun/decoradores/limite-operacion.decorator';
 
 @ControladorPlataforma()
 @Controller('plataforma/avisos-vinculo')
@@ -50,6 +53,7 @@ export class AvisosPlataformaController {
   @PermisoPlataforma('plataforma.avisos_vinculo.reenviar')
   @AuditaSinPermiso('reenvio_aviso')
   @LimiteOperacion('soporte')
+  @IdentificadorLimite('operador')
   @Post(':id/reenvio')
   @HttpCode(200)
   reenviar(
@@ -63,6 +67,7 @@ export class AvisosPlataformaController {
   @PermisoPlataforma('plataforma.avisos_vinculo.cerrar')
   @AuditaSinPermiso('cierre_aviso')
   @LimiteOperacion('soporte')
+  @IdentificadorLimite('operador')
   @Post(':id/cierre')
   @HttpCode(200)
   cerrar(

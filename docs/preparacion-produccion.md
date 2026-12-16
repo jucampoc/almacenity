@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D214. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.21 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D219. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.22 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -10,39 +10,57 @@ Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a 
 - [ ] Textos legales para Colombia revisados (D140, D150).
 - [ ] Proveedor de correo elegido, configurado y validado, con sus credenciales custodiadas (sección 6).
 - [ ] Al menos dos personas de soporte designadas, con sus permisos asignados a mano (sección 5).
-- [ ] Límites por operación sensible calibrados y definidos: sin ellos la api no arranca con `NODE_ENV=production` (sección 2).
+- [ ] Límites por IP y por identificador calibrados, y los demás parámetros obligatorios definidos: sin ellos la api no arranca con `NODE_ENV=production` (sección 2).
 - [ ] Destino externo para las alertas, configurado y probado (sección 3).
 - [ ] Copia restaurable y restauración probada, si el entorno tiene datos reales (sección 7).
 
-## 2. Límites de tráfico (D210)
+## 2. Límites de tráfico (D210, D215 a D217)
 
-| Límite | Alcance | Dónde se guarda | Valor |
+| Límite | Alcance | Dónde se guarda en producción | Valor |
 |---|---|---|---|
-| General | Todas las rutas, por IP | Memoria de cada proceso | `LIMITE_PETICIONES_POR_MINUTO`; 1000 sin valor |
-| Público | Catálogo, configuración y registro heredado, por IP | Memoria de cada proceso | `LIMITE_PUBLICO_POR_MINUTO`; 120 sin valor |
-| Por operación sensible | Cada operación por separado, por IP | PostgreSQL, compartido | `LIMITE_OPERACION_*_POR_MINUTO`; sin valor inicial |
+| General | Todas las rutas, por IP | PostgreSQL, compartido | `LIMITE_PETICIONES_POR_MINUTO`; 1000 sin valor, **sin calibrar** |
+| Público | Catálogo, configuración y registro heredado, por IP | PostgreSQL, compartido | `LIMITE_PUBLICO_POR_MINUTO`; 120 sin valor, **sin calibrar** |
+| Por operación e IP | Cada operación sensible, por IP | PostgreSQL, compartido | `LIMITE_OPERACION_*_POR_MINUTO`; obligatorio |
+| Por operación e identificador | Cada operación sensible, por cuenta, correo, teléfono u operador | PostgreSQL, compartido | `LIMITE_OPERACION_*_POR_IDENTIFICADOR`; obligatorio |
 | Fallos de cuentas, enlaces y operadores | Cuenta, IP y operación o empresa | PostgreSQL, compartido | Secciones 8.3 y 8.4 |
 
-- El general sigue siendo por proceso: con varias instancias, el total real se multiplica. Es una primera barrera, no la protección de las operaciones sensibles.
-- Fuera de producción, una operación sin valor solo tiene el límite general, como hasta ahora.
-- Si PostgreSQL no responde, las operaciones con límite responden 503: no se dejan pasar sin contar.
+- En desarrollo, el general y el público siguen en la memoria del proceso, y una operación sin valor solo tiene el general.
+- Si PostgreSQL no responde, la api responde 503: no deja pasar sin contar.
 
-**Por calibrar.** Faltan los diez valores:
+### Calibrar los valores
 
-- [ ] `LIMITE_OPERACION_INICIO_SESION_POR_MINUTO`
-- [ ] `LIMITE_OPERACION_REGISTRO_POR_MINUTO`
-- [ ] `LIMITE_OPERACION_ACTIVACION_POR_MINUTO`
-- [ ] `LIMITE_OPERACION_RESTABLECIMIENTO_POR_MINUTO`
-- [ ] `LIMITE_OPERACION_CREDENCIALES_PROPIAS_POR_MINUTO`
-- [ ] `LIMITE_OPERACION_MFA_POR_MINUTO`
-- [ ] `LIMITE_OPERACION_INVITACION_POR_MINUTO`
-- [ ] `LIMITE_OPERACION_RECLAMO_PERFIL_POR_MINUTO`
-- [ ] `LIMITE_OPERACION_SESION_OPERADOR_POR_MINUTO`
-- [ ] `LIMITE_OPERACION_SOPORTE_POR_MINUTO`
+Ningún valor está aprobado. Pasos:
 
-Para calibrarlos hacen falta las solicitudes por minuto, IP y ruta de un uso normal, que se obtienen del proxy: la api no las guarda. Todo el personal de una bodega comparte la IP de su Wi-Fi, así que un valor pensado para una sola persona bloquearía a todas. Después, la alerta `limite_operacion_alcanzado` indica qué operación llegó a su límite.
+1. [ ] Designar a la persona responsable de la operación técnica. **Sin designar.**
+2. [ ] Reunir en el proxy, durante un uso normal, las solicitudes por minuto, IP y ruta. La api no las guarda.
+3. [ ] Para los límites por IP, partir del máximo de una bodega completa: todo su personal comparte la IP del Wi-Fi.
+4. [ ] Para los límites por identificador, partir de lo que hace una sola persona. Deben ser menores que los de IP, o no protegerán nada.
+5. [ ] Contrastar 1000 y 120 por minuto con esas medidas.
+6. [ ] Probar los valores en un entorno de ensayo con carga parecida. Medir también cuánto tarda PostgreSQL: en producción cada solicitud escribe en él.
+7. [ ] Aprobarlos por escrito, con fecha y responsable.
+8. [ ] Después de publicar, revisar las alertas `limite_operacion_alcanzado`, que dicen la operación y la dimensión, y ajustar.
 
-- [ ] Revisión y aprobación de los valores por la persona responsable de la operación técnica. **Sin designar.**
+| Operación | Por IP | Por identificador |
+|---|---|---|
+| `INICIO_SESION` | [ ] | [ ] |
+| `REGISTRO` | [ ] | [ ] |
+| `ACTIVACION` | [ ] | No aplica |
+| `RESTABLECIMIENTO` | [ ] | [ ] |
+| `CREDENCIALES_PROPIAS` | [ ] | [ ] |
+| `MFA` | [ ] | [ ] |
+| `INVITACION` | [ ] | [ ] |
+| `RECLAMO_PERFIL` | [ ] | [ ] |
+| `SESION_OPERADOR` | [ ] | [ ] |
+| `SOPORTE` | [ ] | [ ] |
+
+### Otros parámetros obligatorios
+
+La api no arranca con `NODE_ENV=production` si falta alguno:
+
+- [ ] `LIMITES_CLAVE`: 32 bytes aleatorios en base64 (`openssl rand -base64 32`), igual en todas las instancias y distinta de las demás claves. Definir quién la custodia. Cambiarla reinicia los contadores.
+- [ ] `CONFIAR_PROXY`: las direcciones del proxy, como `loopback` si está en el mismo servidor, o `0` si no hay. Comprobar desde fuera que un `X-Forwarded-For` falso no cambia la IP.
+- [ ] `POSTGRES_ESPERA_CONEXION_MS` y `LIMITES_ESPERA_OPERACION_MS`: de 100 a 60000. En desarrollo son 5000 y 2000, valores técnicos sin aprobar.
+- [ ] Tiempo máximo por solicitud en el proxy, mayor que la suma de las esperas y de la transacción más larga, que es de 15 segundos (sección 8.22).
 
 ## 3. Auditoría y alertas (D209, D211, D212)
 
@@ -64,14 +82,19 @@ No lleva operador, aviso, cola, correos, códigos, factores ni el error de la ba
 
 **No hay auditoría duradera fuera de PostgreSQL.** La salida de la api es temporal y depende de quien la recoja. Mientras no haya un destino externo, una caída de la base puede ocultar intentos rechazados sin que nadie se entere.
 
-- [ ] Elegir un destino externo para la salida de la api, fuera del servidor de la base.
-- [ ] Avisar a una persona cuando lleguen `auditoria_no_registrada` o `limitador_no_disponible`.
-- [ ] Probarlo deteniendo una base de ensayo y comprobando que la alerta llega.
-- [ ] Definir cuánto se guardan esas líneas, con la revisión de la sección 4.
+### Elegir y validar el destino externo (D219)
 
-Las conexiones a PostgreSQL no tienen un tiempo máximo de espera propio. Si la red se corta sin rechazar la conexión, una solicitud puede quedar esperando.
+La api tiene una interfaz para entregar las alertas, pero **ningún adaptador y ningún destino**. Al arrancar en producción lo avisa con `sin_destino_externo`.
 
-- [ ] Definir y probar ese tiempo máximo con la base de producción.
+1. [ ] Elegir el destino, fuera del servidor de la base, y quién lo paga y administra. **Sin elegir.**
+2. [ ] Programar su adaptador: una clase que cumpla `DestinoAlertas` (`apps/api/src/comun/alertas/destino-alertas.ts`), con su propio tiempo máximo, sin agregar datos a la alerta ni escribir credenciales en los errores. Registrarlo en `crearDestinoAlertas` con un nombre para `ALERTAS_DESTINO`.
+3. [ ] Guardar sus credenciales fuera del repositorio y definir cómo se rotan.
+4. [ ] Hacer que una persona reciba aviso de `auditoria_no_registrada`, `limitador_no_disponible` y `alerta_no_entregada`.
+5. [ ] Probarlo en un entorno de ensayo: detener PostgreSQL, hacer una solicitud y comprobar que llega `limitador_no_disponible`; después cortar el destino y comprobar que la api sigue respondiendo y que sale `alerta_no_entregada`.
+6. [ ] Comprobar en el destino que las alertas no llevan correos, direcciones IP, códigos ni nombres.
+7. [ ] Definir cuánto tiempo las guarda, con la revisión de la sección 4.
+
+Si la entrega falla, la api no la reintenta: la línea solo queda en su salida.
 
 ### Métricas y topes por calibrar
 
@@ -108,9 +131,19 @@ Esta sección reúne información para la revisión. **No es asesoría legal y l
 
 `limites_plataforma` no es auditoría. Guarda huellas de IP y de cuentas solo mientras dura cada ventana, y su purga actual sigue igual.
 
-- [ ] Revisión jurídica de cada categoría: finalidad, base legal, plazo, y qué pasa si una persona pide borrar sus datos.
-- [ ] Política de retención aprobada y con responsable.
-- [ ] Solo después: diseñar la purga, probarla con datos ficticios y aprobarla como decisión nueva.
+1. [ ] Contratar o designar la asesoría jurídica. **Sin designar.**
+2. [ ] Entregarle esta tabla y las secciones 8.8 a 8.22 de `autenticacion-centralizada.md`.
+3. [ ] Definir por cada categoría: finalidad, base legal, plazo, y qué pasa si una persona pide borrar sus datos.
+4. [ ] Aprobar la política por escrito, con responsable y fecha.
+5. [ ] Solo después: diseñar la purga, probarla con datos ficticios y aprobarla como decisión nueva.
+
+### Textos legales (D138, D140, D150)
+
+1. [ ] Redacción o revisión jurídica para Colombia de los términos, el aviso de tratamiento, la política de tratamiento y la autorización de promociones.
+2. [ ] Publicarlos en direcciones estables y numerar cada versión.
+3. [ ] Definir `CUENTAS_TERMINOS_*`, `CUENTAS_AVISO_TRATAMIENTO_*` y, si hay promociones, `CUENTAS_PROMOCIONES_CORREO_*`. Sin los dos primeros no se pueden activar cuentas.
+4. [ ] Comprobar en la web que cada enlace abre la versión que se acepta, y que las promociones siguen opcionales y desmarcadas.
+5. [ ] Definir qué se hace con quienes ya aceptaron cuando cambie una versión.
 
 ## 5. Soporte y permisos
 
@@ -153,10 +186,10 @@ No hay proveedor elegido ni configurado, y la api solo entrega a un buzón local
 
 1. Cumplir D162: comprobar el historial de migraciones del entorno. Detenerse si aplicó la versión editada de `20270107120000_roles_administrador_tienda`.
 2. **Si el entorno tiene datos reales**, contar con una copia y haberla restaurado con éxito en otro servidor (D214). Las bases locales actuales solo tienen datos ficticios o de migraciones, según informó el dueño del proyecto, y no la necesitan.
-3. Definir las variables. En producción son obligatorios los diez límites de la sección 2.
+3. Definir las variables. En producción son obligatorias las de la sección 2: diecinueve límites, la clave, el proxy y las esperas.
 4. Detener la api anterior de forma ordenada, para que termine los envíos en curso.
 5. Ejecutar `npm run db:deploy`.
-6. Ejecutar **después** `npm run db:roles`. Sin este paso fallan los límites compartidos, los avisos y el panel de soporte.
+6. Ejecutar **después** `npm run db:roles`. Sin este paso fallan los límites compartidos y, en producción, toda la api responde 503.
 7. Iniciar la api nueva y publicar la web.
 8. Asignar los permisos de la sección 5.
 9. Comprobar `GET /api/salud`, un inicio de sesión y que las alertas llegan a su destino.

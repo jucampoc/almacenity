@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
 import { CorreoModule } from '../comun/correo/correo.module';
 import { EmpresaPublicaModule } from '../comun/empresa-publica/empresa-publica.module';
 import { AutenticacionGuard } from '../comun/guards/autenticacion.guard';
 import { GuardLimites } from '../comun/limites/guard-limites';
+import { InterceptorLimiteIdentificador } from './limites-operaciones/interceptor-limite-identificador';
+import { LimitesOperacionesService } from './limites-operaciones/limites-operaciones.service';
 import { GuardLimiteOperacion } from './limites-operaciones/guard-limite-operacion';
 import { LimitesModule } from '../comun/limites/limites.module';
 import { PermisosGuard } from '../comun/guards/permisos.guard';
@@ -143,7 +145,9 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     IngresosMfaService,
     GestionMfaService,
     { provide: APP_GUARD, useClass: GuardLimites },
+    LimitesOperacionesService,
     { provide: APP_GUARD, useClass: GuardLimiteOperacion },
+    { provide: APP_INTERCEPTOR, useClass: InterceptorLimiteIdentificador },
     { provide: APP_GUARD, useClass: AutenticacionGuard },
     { provide: APP_GUARD, useClass: PermisosGuard },
   ],

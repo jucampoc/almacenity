@@ -21,7 +21,10 @@ import type {
 } from '../autenticacion/solicitud-plataforma';
 import { ColaCorreoService } from './cola-correo.service';
 import { ReanudarColaDto } from './dto/cola-correo.dto';
-import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
+import {
+  IdentificadorLimite,
+  LimiteOperacion,
+} from '../../comun/decoradores/limite-operacion.decorator';
 
 @ControladorPlataforma()
 @Controller('plataforma/cola-correo')
@@ -38,6 +41,7 @@ export class ColaCorreoController {
   @PermisoPlataforma('plataforma.cola_correo.reanudar')
   @AuditaSinPermiso('reanudacion_cola')
   @LimiteOperacion('soporte')
+  @IdentificadorLimite('operador')
   @Post(':id/reanudacion')
   @HttpCode(200)
   reanudar(

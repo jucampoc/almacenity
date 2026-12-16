@@ -1,9 +1,11 @@
 import type { Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ConexionPlataformaService } from '../conexion/conexion-plataforma.service';
+import { ConexionLimitesService } from '../conexion/conexion-limites.service';
+import type { ConexionPlataformaService } from '../conexion/conexion-plataforma.service';
 import { ALMACEN_LIMITES_PLATAFORMA, type AlmacenLimitesPlataforma } from './almacen-limites';
 import { AlmacenLimitesMemoria } from './almacen-limites-memoria';
 import { AlmacenLimitesPostgresql } from './almacen-limites-postgresql';
+import { leerClaveLimites } from './huella-claves';
 
 export const VARIABLE_ALMACEN_LIMITES = 'LIMITES_PLATAFORMA_ALMACEN';
 export const ALMACEN_POSTGRESQL = 'postgresql';
@@ -29,11 +31,11 @@ export function crearAlmacenLimites(
   if (tipoDeAlmacenLimites(configuracion) === ALMACEN_MEMORIA) {
     return new AlmacenLimitesMemoria();
   }
-  return new AlmacenLimitesPostgresql(conexion);
+  return new AlmacenLimitesPostgresql(conexion, leerClaveLimites(configuracion));
 }
 
 export const PROVEEDOR_ALMACEN_LIMITES: Provider = {
   provide: ALMACEN_LIMITES_PLATAFORMA,
-  inject: [ConfigService, ConexionPlataformaService],
+  inject: [ConfigService, ConexionLimitesService],
   useFactory: crearAlmacenLimites,
 };

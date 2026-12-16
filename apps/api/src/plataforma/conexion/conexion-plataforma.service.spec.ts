@@ -87,7 +87,12 @@ describe('ConexionPlataformaService', function () {
     await conexion.onModuleDestroy();
 
     expect(crearPool).toHaveBeenCalledTimes(1);
-    expect(crearPool).toHaveBeenCalledWith({ connectionString: urlPlataforma });
+    expect(crearPool).toHaveBeenCalledWith({
+      connectionString: urlPlataforma,
+      connectionTimeoutMillis: 5000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
+    });
     expect(segundo).toBe(primero);
   });
 

@@ -33,7 +33,10 @@ import {
   RevincularPerfilDto,
   SepararVinculoDto,
 } from './dto/correcciones-vinculo.dto';
-import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
+import {
+  IdentificadorLimite,
+  LimiteOperacion,
+} from '../../comun/decoradores/limite-operacion.decorator';
 
 function sesionDe(solicitud: SolicitudPlataforma): SesionPlataformaActual {
   return solicitud.sesionPlataforma as SesionPlataformaActual;
@@ -86,6 +89,7 @@ export class CorreccionesVinculoController {
 
   @PermisoPlataforma('plataforma.reclamos.revisar')
   @LimiteOperacion('soporte')
+  @IdentificadorLimite('operador')
   @Post('separaciones')
   @HttpCode(200)
   separar(
@@ -97,6 +101,7 @@ export class CorreccionesVinculoController {
 
   @PermisoPlataforma('plataforma.reclamos.revisar')
   @LimiteOperacion('soporte')
+  @IdentificadorLimite('operador')
   @Post('revinculaciones')
   @HttpCode(200)
   revincular(
@@ -108,6 +113,7 @@ export class CorreccionesVinculoController {
 
   @PermisoPlataforma('plataforma.reclamos.aprobar')
   @LimiteOperacion('soporte')
+  @IdentificadorLimite('operador')
   @Post(':id/aprobacion')
   @HttpCode(200)
   aprobar(

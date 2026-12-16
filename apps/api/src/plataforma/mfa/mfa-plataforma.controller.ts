@@ -19,7 +19,10 @@ import {
   type RegistroTotp,
   type SesionRotada,
 } from './mfa-plataforma.service';
-import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
+import {
+  IdentificadorLimite,
+  LimiteOperacion,
+} from '../../comun/decoradores/limite-operacion.decorator';
 
 export interface RespuestaMfaCompletado {
   mfaCompletado: true;
@@ -35,6 +38,7 @@ function sesionDe(solicitud: SolicitudPlataforma): SesionPlataformaActual {
 
 @ControladorPlataforma()
 @LimiteOperacion('sesion_operador')
+@IdentificadorLimite('operador')
 @Controller('plataforma/mfa')
 export class MfaPlataformaController {
   constructor(

@@ -19,7 +19,10 @@ import type {
 import { RespuestaWebauthnDto } from './dto/respuesta-webauthn.dto';
 import type { SesionRotada } from './mfa-plataforma.service';
 import { PasskeysPlataformaService } from './passkeys-plataforma.service';
-import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
+import {
+  IdentificadorLimite,
+  LimiteOperacion,
+} from '../../comun/decoradores/limite-operacion.decorator';
 
 export interface RespuestaRegistroPasskey {
   mfaCompletado: true;
@@ -32,6 +35,7 @@ function sesionDe(solicitud: SolicitudPlataforma): SesionPlataformaActual {
 
 @ControladorPlataforma()
 @LimiteOperacion('sesion_operador')
+@IdentificadorLimite('operador')
 @Controller('plataforma/mfa/passkeys')
 export class PasskeysPlataformaController {
   constructor(

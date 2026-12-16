@@ -38,7 +38,10 @@ import {
 } from './dto/cuentas.dto';
 import { GestionCuentasService } from './gestion-cuentas.service';
 import { RestablecimientoService } from './restablecimiento.service';
-import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
+import {
+  IdentificadorLimite,
+  LimiteOperacion,
+} from '../../comun/decoradores/limite-operacion.decorator';
 
 function ipDe(peticion: Request): string {
   return peticion.ip ?? '';
@@ -50,6 +53,7 @@ export class RestablecimientoController {
   constructor(private readonly servicio: RestablecimientoService) {}
 
   @Publico()
+  @IdentificadorLimite('correo_empresa')
   @Post()
   @HttpCode(202)
   solicitar(
@@ -76,6 +80,7 @@ export class CorreoAccesoController {
 
   @SoloSesion()
   @LimiteOperacion('credenciales_propias')
+  @IdentificadorLimite('cuenta')
   @Post('perfil/correo')
   @HttpCode(202)
   solicitar(
@@ -119,6 +124,7 @@ export class UsuariosCuentasController {
   constructor(private readonly servicio: GestionCuentasService) {}
 
   @LimiteOperacion('invitacion')
+  @IdentificadorLimite('cuenta')
   @Post('invitaciones')
   invitar(
     @Body() solicitud: InvitarUsuarioDto,
@@ -129,6 +135,7 @@ export class UsuariosCuentasController {
   }
 
   @LimiteOperacion('invitacion')
+  @IdentificadorLimite('cuenta')
   @Post(':id/invitacion')
   @HttpCode(200)
   reenviar(
@@ -150,6 +157,7 @@ export class UsuariosCuentasController {
   }
 
   @LimiteOperacion('invitacion')
+  @IdentificadorLimite('cuenta')
   @Post(':id/restablecimiento')
   @HttpCode(202)
   restablecer(
@@ -167,6 +175,7 @@ export class EmpleadosCuentasController {
   constructor(private readonly servicio: GestionCuentasService) {}
 
   @LimiteOperacion('invitacion')
+  @IdentificadorLimite('cuenta')
   @Post('invitaciones')
   invitar(
     @Body() solicitud: InvitarEmpleadoDto,
@@ -182,6 +191,7 @@ export class EmpleadosCuentasController {
   }
 
   @LimiteOperacion('invitacion')
+  @IdentificadorLimite('cuenta')
   @Post(':id/invitacion')
   @HttpCode(200)
   reenviar(
@@ -203,6 +213,7 @@ export class EmpleadosCuentasController {
   }
 
   @LimiteOperacion('invitacion')
+  @IdentificadorLimite('cuenta')
   @Post(':id/restablecimiento')
   @HttpCode(202)
   restablecer(

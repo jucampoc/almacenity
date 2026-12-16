@@ -1,3 +1,4 @@
+import { AlertasModule } from '../comun/alertas/alertas.module';
 import { ConfigModule } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ALMACENAMIENTO_ARCHIVOS } from '../comun/almacenamiento/almacenamiento-archivos';
@@ -15,6 +16,7 @@ describe('VentasModule', function () {
   beforeEach(async function () {
     modulo = await Test.createTestingModule({
       imports: [
+        AlertasModule,
         ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
         PrismaModule,
         AlmacenamientoModule,

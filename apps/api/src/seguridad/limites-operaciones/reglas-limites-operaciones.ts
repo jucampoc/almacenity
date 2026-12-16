@@ -1,19 +1,40 @@
 import type { ConfigService } from '@nestjs/config';
 import {
+  OPERACIONES_CON_IDENTIFICADOR,
   OPERACIONES_SENSIBLES,
   type OperacionSensible,
 } from '../../comun/decoradores/limite-operacion.decorator';
 
 export const VENTANA_OPERACION_MS = 60_000;
 
-export type UmbralesOperacion = Record<OperacionSensible, number | null>;
+export type DimensionLimite = 'ip' | 'identificador';
+export type UmbralesOperacion = Record<
+  DimensionLimite,
+  Partial<Record<OperacionSensible, number | null>>
+>;
 
-export function variableDeOperacion(operacion: OperacionSensible): string {
-  return `LIMITE_OPERACION_${operacion.toUpperCase()}_POR_MINUTO`;
+const SUFIJOS: Record<DimensionLimite, string> = {
+  ip: 'POR_MINUTO',
+  identificador: 'POR_IDENTIFICADOR',
+};
+const OPERACIONES: Record<DimensionLimite, readonly OperacionSensible[]> = {
+  ip: OPERACIONES_SENSIBLES,
+  identificador: OPERACIONES_CON_IDENTIFICADOR,
+};
+
+export function variableDeOperacion(
+  operacion: OperacionSensible,
+  dimension: DimensionLimite = 'ip',
+): string {
+  return `LIMITE_OPERACION_${operacion.toUpperCase()}_${SUFIJOS[dimension]}`;
 }
 
-export function claveDeOperacion(operacion: OperacionSensible, ip: string): string {
-  return `operacion:${operacion}:ip:${ip}`;
+export function claveDeOperacion(
+  operacion: OperacionSensible,
+  valor: string,
+  dimension: DimensionLimite = 'ip',
+): string {
+  return `operacion:${operacion}:${dimension}:${valor}`;
 }
 
 function leerUmbral(variable: string, valor: string | undefined): number | null {
@@ -28,13 +49,16 @@ function leerUmbral(variable: string, valor: string | undefined): number | null 
 }
 
 export function leerUmbralesOperacion(configuracion: ConfigService): UmbralesOperacion {
-  const umbrales = {} as UmbralesOperacion;
+  const umbrales: UmbralesOperacion = { ip: {}, identificador: {} };
   const faltantes: string[] = [];
-  for (const operacion of OPERACIONES_SENSIBLES) {
-    const variable = variableDeOperacion(operacion);
-    umbrales[operacion] = leerUmbral(variable, configuracion.get<string>(variable));
-    if (umbrales[operacion] === null) {
-      faltantes.push(variable);
+  for (const dimension of ['ip', 'identificador'] as const) {
+    for (const operacion of OPERACIONES[dimension]) {
+      const variable = variableDeOperacion(operacion, dimension);
+      const umbral = leerUmbral(variable, configuracion.get<string>(variable));
+      umbrales[dimension][operacion] = umbral;
+      if (umbral === null) {
+        faltantes.push(variable);
+      }
     }
   }
   if (faltantes.length > 0 && configuracion.get<string>('NODE_ENV') === 'production') {

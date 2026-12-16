@@ -4987,8 +4987,10 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         const persona = await operador([VER, CERRAR]);
         await reautenticar(persona);
         const caida = new ConexionPlataformaService({
-          get: function () {
-            return 'postgresql://nadie:clave-ficticia@127.0.0.1:1/almacenity_e2e';
+          get: function (variable: string) {
+            return variable === 'DATABASE_URL_PLATAFORMA'
+              ? 'postgresql://nadie:clave-ficticia@127.0.0.1:1/almacenity_e2e'
+              : undefined;
           },
         } as unknown as ConfigService);
         const registrar = jest

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import type { ConexionPlataformaService } from '../conexion/conexion-plataforma.service';
 import { AlmacenLimitesMemoria } from './almacen-limites-memoria';
@@ -7,6 +8,7 @@ import {
   MENSAJE_ALMACEN_INVALIDO,
   MENSAJE_MEMORIA_EN_PRODUCCION,
 } from './almacen-limites.provider';
+import { MENSAJE_CLAVE_LIMITES_INVALIDA, MENSAJE_CLAVE_LIMITES_OBLIGATORIA } from './huella-claves';
 
 const CONEXION = {} as ConexionPlataformaService;
 
@@ -25,10 +27,23 @@ describe('crearAlmacenLimites', function () {
     );
     expect(
       crearAlmacenLimites(
-        configuracion({ NODE_ENV: 'production', LIMITES_PLATAFORMA_ALMACEN: 'postgresql' }),
+        configuracion({
+          NODE_ENV: 'production',
+          LIMITES_PLATAFORMA_ALMACEN: 'postgresql',
+          LIMITES_CLAVE: randomBytes(32).toString('base64'),
+        }),
         CONEXION,
       ),
     ).toBeInstanceOf(AlmacenLimitesPostgresql);
+  });
+
+  it('en producción exige la clave que protege las direcciones e identificadores (D215)', function () {
+    expect(function () {
+      crearAlmacenLimites(configuracion({ NODE_ENV: 'production' }), CONEXION);
+    }).toThrow(MENSAJE_CLAVE_LIMITES_OBLIGATORIA);
+    expect(function () {
+      crearAlmacenLimites(configuracion({ LIMITES_CLAVE: 'corta' }), CONEXION);
+    }).toThrow(MENSAJE_CLAVE_LIMITES_INVALIDA);
   });
 
   it('acepta el almacén en memoria fuera de producción', function () {

@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
-import type { ThrottlerModuleOptions } from '@nestjs/throttler';
+import type { ThrottlerModuleOptions, ThrottlerStorage } from '@nestjs/throttler';
 import {
   GuardAltasPorIp,
   GuardFallosPorIp,
@@ -97,12 +97,22 @@ function claveGeneral(_contexto: ExecutionContext, tracker: string, nombre: stri
 }
 
 function leerLimite(configuracion: ConfigService, variable: string, defecto: number): number {
-  const valor = configuracion.get<string>(variable);
-  return valor === undefined || valor === '' ? defecto : Number(valor);
+  const valor = (configuracion.get<string>(variable) ?? '').trim();
+  if (valor === '') {
+    return defecto;
+  }
+  if (!/^[1-9]\d{0,8}$/.test(valor)) {
+    throw new Error(`${variable} debe ser un entero mayor o igual que 1.`);
+  }
+  return Number(valor);
 }
 
-export function crearOpcionesLimites(configuracion: ConfigService): ThrottlerModuleOptions {
+export function crearOpcionesLimites(
+  configuracion: ConfigService,
+  almacen?: ThrottlerStorage,
+): ThrottlerModuleOptions {
   return {
+    storage: almacen,
     setHeaders: false,
     throttlers: [
       {
