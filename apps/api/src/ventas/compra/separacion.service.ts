@@ -91,6 +91,7 @@ export class SeparacionService {
     if (!this.envio.disponible()) {
       throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
     }
+    await this.envio.exigirSinPausa();
     const { empresaId, sub: usuarioId } = usuario;
     const repositorio = this.repositorio;
     const codigos = this.codigos;
@@ -99,6 +100,7 @@ export class SeparacionService {
     const { conFactor } = await this.reautenticacion.verificar(actual, credenciales);
     await this.limites.registrarFallo(envio);
     const codigo = generarCodigoRegistro();
+    const venceEn = new Date(Date.now() + VIGENCIA_CODIGO_REGISTRO_MS);
     const destinatario = await repositorio.enEmpresa(empresaId, async function (tx) {
       const cuenta = await repositorio.bloquearCuenta(tx, empresaId, usuarioId);
       if (!cuenta) {
@@ -130,7 +132,7 @@ export class SeparacionService {
       );
       return normalizarCorreoCuenta(cuenta.correo);
     });
-    await this.envio.enviarCodigoSeparacion(destinatario, codigo);
+    await this.envio.enviarCodigoSeparacion(destinatario, codigo, venceEn);
     return { mensaje: MENSAJE_SEPARACION_SOLICITADA };
   }
 

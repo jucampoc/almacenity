@@ -138,10 +138,11 @@ export class GestionCuentasService {
     };
   }
 
-  private exigirEnlaces(): void {
+  private async exigirEnlaces(): Promise<void> {
     if (!this.central.disponible()) {
       throw new ServiceUnavailableException(MENSAJE_ENLACES_NO_DISPONIBLES);
     }
+    await this.envio.exigirSinPausa();
   }
 
   private async codigo(tx: Transaccion, empresaId: number): Promise<string> {
@@ -195,6 +196,7 @@ export class GestionCuentasService {
       destinatario: emision.enlace.correo,
       base: this.central.baseEnlace(RUTA_ACTIVAR_CUENTA, emision.codigoEmpresa),
       token: emision.enlace.token,
+      venceEn: emision.enlace.venceEn,
     });
     return { usuario: aResumen(emision.usuario), venceEn: emision.enlace.venceEn.toISOString() };
   }
@@ -206,7 +208,7 @@ export class GestionCuentasService {
     ip: string,
   ): Promise<RespuestaInvitacion> {
     exigirActor(actor, alcance);
-    this.exigirEnlaces();
+    await this.exigirEnlaces();
     const empresaId = empresaExigida();
     const correo = normalizarCorreoCuenta(datos.correo);
     const telefono = datos.telefono?.trim() || null;
@@ -251,7 +253,7 @@ export class GestionCuentasService {
     ip: string,
   ): Promise<RespuestaInvitacion> {
     exigirActor(actor, alcance);
-    this.exigirEnlaces();
+    await this.exigirEnlaces();
     const empresaId = empresaExigida();
     const servicio = this.ayudantes();
     const correo = correoNuevo === undefined ? null : normalizarCorreoCuenta(correoNuevo);
@@ -323,7 +325,7 @@ export class GestionCuentasService {
     ip: string,
   ): Promise<RespuestaSolicitudEnviada> {
     exigirActor(actor, alcance);
-    this.exigirEnlaces();
+    await this.exigirEnlaces();
     const empresaId = empresaExigida();
     await this.limites.registrarEmision({
       proposito: PROPOSITO_RESTABLECIMIENTO,
@@ -360,6 +362,7 @@ export class GestionCuentasService {
         destinatario: emision.enlace.correo,
         base: this.central.baseEnlace(RUTA_RESTABLECER_CONTRASENA, emision.codigoEmpresa),
         token: emision.enlace.token,
+        venceEn: emision.enlace.venceEn,
       });
     }
     return { mensaje: MENSAJE_RESTABLECIMIENTO_INICIADO };

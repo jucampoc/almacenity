@@ -1,6 +1,10 @@
 import type { ConfigService } from '@nestjs/config';
 import { CODIGO_REAUTENTICACION_PENDIENTE } from '@almacenity/tipos';
-import type { EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
+import {
+  AvisoNoEnviado,
+  ResultadoAvisoIncierto,
+  type EnvioEnlacesService,
+} from '../../seguridad/enlaces/envio-enlaces.service';
 import { ESPERAS_INICIALES_AVISOS } from '../../ventas/compra/reglas-avisos-vinculo';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
@@ -18,19 +22,27 @@ const AMBITO = 'a'.repeat(64);
 const MOTIVO = 'El canal volvió a funcionar';
 
 describe('AvisosPlataformaService (D187, D188, D190 a D192, D200 a D202)', function () {
-  const repositorio = { listar: jest.fn(), enRevision: jest.fn(), reenviar: jest.fn() };
+  const repositorio = {
+    listar: jest.fn(),
+    enRevision: jest.fn(),
+    reenviar: jest.fn(),
+    prepararCierre: jest.fn(),
+    cerrar: jest.fn(),
+  };
+  const envio = { admiteConsulta: jest.fn(), consultar: jest.fn() };
 
   function crear(esperas: string | undefined, canal = true) {
     return new AvisosPlataformaService(
       repositorio as unknown as AvisosPlataformaRepository,
       {
+        ...envio,
         disponible: function () {
           return canal;
         },
         ambito: function () {
           return { tipo: 'instancia', huella: AMBITO };
         },
-      } as EnvioEnlacesService,
+      } as unknown as EnvioEnlacesService,
       {
         get: function () {
           return esperas;
@@ -42,6 +54,12 @@ describe('AvisosPlataformaService (D187, D188, D190 a D192, D200 a D202)', funct
   beforeEach(function () {
     repositorio.listar.mockReset().mockResolvedValue([]);
     repositorio.reenviar.mockReset();
+    repositorio.cerrar.mockReset().mockResolvedValue('registrada');
+    repositorio.prepararCierre
+      .mockReset()
+      .mockResolvedValue({ resultado: 'lista', identificador: 'aviso-1', ambito: AMBITO });
+    envio.admiteConsulta.mockReset().mockReturnValue(true);
+    envio.consultar.mockReset().mockResolvedValue('entregado');
   });
 
   it.each([
@@ -146,6 +164,100 @@ describe('AvisosPlataformaService (D187, D188, D190 a D192, D200 a D202)', funct
     ).rejects.toMatchObject({
       status: 403,
       response: { codigo: CODIGO_REAUTENTICACION_PENDIENTE },
+    });
+  });
+
+  describe('cierre sin reenvío de un resultado incierto (D203)', function () {
+    const CONFIRMADA = { generacion: 1, resultado: 'entrega_confirmada' as const, motivo: MOTIVO };
+    const SIN_CONFIRMAR = { ...CONFIRMADA, resultado: 'entrega_no_confirmada' as const };
+
+    it('sin confirmar no consulta al proveedor ni afirma que llegó', async function () {
+      await expect(crear(undefined).cerrar(SESION, 21, SIN_CONFIRMAR)).resolves.toEqual({
+        id: 21,
+        resultado: 'entrega_no_confirmada',
+      });
+      expect(envio.consultar).not.toHaveBeenCalled();
+      expect(repositorio.cerrar).toHaveBeenCalledWith(
+        hashDeIdentificadorSesion(SESION.identificador),
+        { id: 21, ...SIN_CONFIRMAR },
+      );
+    });
+
+    it('con la entrega confirmada pregunta por ese envío y solo entonces lo registra', async function () {
+      await crear(undefined).cerrar(SESION, 21, CONFIRMADA);
+      expect(envio.consultar).toHaveBeenCalledWith('aviso-1:1');
+      expect(repositorio.cerrar).toHaveBeenCalledWith(expect.any(String), {
+        id: 21,
+        ...CONFIRMADA,
+      });
+    });
+
+    it.each(['aceptado', 'no_enviado', 'desconocido'])(
+      'si el proveedor responde «%s» no hay evidencia de entrega y no cambia nada',
+      async function (respuesta) {
+        envio.consultar.mockResolvedValue(respuesta);
+        await expect(crear(undefined).cerrar(SESION, 21, CONFIRMADA)).rejects.toMatchObject({
+          status: 409,
+          response: { impedimento: 'sin_evidencia' },
+        });
+        expect(repositorio.cerrar).not.toHaveBeenCalled();
+      },
+    );
+
+    it('sin consulta en el canal, o con un envío de otro ámbito, no admite confirmar', async function () {
+      envio.admiteConsulta.mockReturnValue(false);
+      await expect(crear(undefined).cerrar(SESION, 21, CONFIRMADA)).rejects.toMatchObject({
+        status: 409,
+      });
+      envio.admiteConsulta.mockReturnValue(true);
+      repositorio.prepararCierre.mockResolvedValue({
+        resultado: 'lista',
+        identificador: 'aviso-1',
+        ambito: 'b'.repeat(64),
+      });
+      await expect(crear(undefined).cerrar(SESION, 21, CONFIRMADA)).rejects.toMatchObject({
+        status: 409,
+      });
+      expect(envio.consultar).not.toHaveBeenCalled();
+      expect(repositorio.cerrar).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [new AvisoNoEnviado(900), 409],
+      [new AvisoNoEnviado(), 503],
+      [new ResultadoAvisoIncierto(), 503],
+    ])('si la consulta falla el aviso no cambia', async function (causa, status) {
+      envio.consultar.mockRejectedValue(causa);
+      await expect(crear(undefined).cerrar(SESION, 21, CONFIRMADA)).rejects.toMatchObject({
+        status,
+      });
+      expect(repositorio.cerrar).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [null, 403],
+      ['reautenticacion', 403],
+      ['inexistente', 404],
+      ['estado', 409],
+    ])(
+      '%s responde %i, también antes de consultar al proveedor',
+      async function (resultado, status) {
+        repositorio.cerrar.mockResolvedValue(resultado);
+        repositorio.prepararCierre.mockResolvedValue(resultado && { resultado });
+        for (const solicitud of [SIN_CONFIRMAR, CONFIRMADA]) {
+          await expect(crear(undefined).cerrar(SESION, 21, solicitud)).rejects.toMatchObject({
+            status,
+          });
+        }
+        expect(envio.consultar).not.toHaveBeenCalled();
+      },
+    );
+
+    it('un motivo que la base no admite responde 400', async function () {
+      repositorio.cerrar.mockResolvedValue('invalida');
+      await expect(crear(undefined).cerrar(SESION, 21, SIN_CONFIRMAR)).rejects.toMatchObject({
+        status: 400,
+      });
     });
   });
 });

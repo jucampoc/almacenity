@@ -155,6 +155,7 @@ export class ReclamosService {
     if (!this.envio.disponible()) {
       throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
     }
+    await this.envio.exigirSinPausa();
     await this.limites.exigir(intento);
     await this.limites.registrarFallo(intento);
     const correo = normalizarCorreoCuenta(solicitud.correo);
@@ -170,6 +171,7 @@ export class ReclamosService {
     const repositorio = this.repositorio;
     const compras = this.compras;
     const codigos = this.codigos;
+    const venceEn = new Date(Date.now() + VIGENCIA_CODIGO_REGISTRO_MS);
     const codigo = await repositorio.enEmpresa(empresaId, async function (tx) {
       if (
         !(await compras.bloquearCuentaCliente(tx, usuarioId)) ||
@@ -204,7 +206,7 @@ export class ReclamosService {
       return nuevo;
     });
     if (codigo) {
-      await this.envio.enviarCodigoReclamo(correo, codigo);
+      await this.envio.enviarCodigoReclamo(correo, codigo, venceEn);
     }
   }
 

@@ -1,5 +1,4 @@
 import type { BloqueoAvisos } from '@almacenity/tipos';
-import { RETRY_AFTER_REPRESENTABLE_S } from '../../comun/correo/correo-transaccional';
 
 export const VARIABLE_ESPERAS_AVISOS = 'AVISOS_VINCULO_ESPERAS_SEGUNDOS';
 export const ESPERAS_INICIALES_AVISOS = '60,300,900,3600,21600';
@@ -48,14 +47,25 @@ export function esperaDeReintentoMs(
   return Math.floor(programada * (1 + azar * VARIACION_MAXIMA_ESPERA));
 }
 
-export function plazoDelProveedorMs(segundos: number | undefined): number | null {
-  return segundos !== undefined && segundos > 0
-    ? Math.ceil(Math.min(segundos, RETRY_AFTER_REPRESENTABLE_S) * 1000)
-    : null;
-}
-
 export function exigeRevision(plazoMs: number | null): boolean {
   return plazoMs !== null && plazoMs > PLAZO_MAXIMO_AUTOMATICO_MS;
+}
+
+export const VARIABLE_AVISOS_POR_MINUTO = 'AVISOS_VINCULO_POR_MINUTO';
+export const AVISOS_POR_MINUTO_INICIAL = 20;
+export const MAXIMO_AVISOS_POR_MINUTO = 1000;
+export const MENSAJE_AVISOS_POR_MINUTO_NO_VALIDOS = `${VARIABLE_AVISOS_POR_MINUTO} debe ser un entero entre 1 y ${MAXIMO_AVISOS_POR_MINUTO}.`;
+
+export function leerAvisosPorMinuto(valor: string | undefined): number {
+  const texto = (valor ?? '').trim();
+  if (texto === '') {
+    return AVISOS_POR_MINUTO_INICIAL;
+  }
+  const maximo = /^\d{1,4}$/.test(texto) ? Number(texto) : 0;
+  if (maximo < 1 || maximo > MAXIMO_AVISOS_POR_MINUTO) {
+    throw new Error(MENSAJE_AVISOS_POR_MINUTO_NO_VALIDOS);
+  }
+  return maximo;
 }
 
 export function claveDeEntrega(identificador: string, generacion: number): string {

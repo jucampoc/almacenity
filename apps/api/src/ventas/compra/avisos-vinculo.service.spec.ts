@@ -86,7 +86,7 @@ describe('AvisosVinculoService (D180, D187, D189, D200, D201)', function () {
     repositorio.tomar.mockResolvedValueOnce(AVISO);
     await servicio.procesar();
     expect(envio.avisar).toHaveBeenCalledWith('perfil_separado', 'ana@acceso.test', CLAVE);
-    expect(repositorio.tomar).toHaveBeenCalledWith(4, [60_000, 120_000], AMBITO);
+    expect(repositorio.tomar).toHaveBeenCalledWith(4, [60_000, 120_000], AMBITO, 20);
     expect(repositorio.enviado).toHaveBeenCalledWith(AVISO);
     expect(repositorio.rechazado).not.toHaveBeenCalled();
     expect(repositorio.incierto).not.toHaveBeenCalled();
@@ -175,13 +175,16 @@ describe('AvisosVinculoService (D180, D187, D189, D200, D201)', function () {
       repositorio.tomarConsulta.mockResolvedValueOnce(AVISO);
     });
 
-    it('un envío aceptado se marca enviado sin otro correo', async function () {
-      envio.consultar.mockResolvedValue('aceptado');
-      await servicio.procesar();
-      expect(envio.consultar).toHaveBeenCalledWith(CLAVE);
-      expect(repositorio.enviado).toHaveBeenCalledWith(AVISO);
-      expect(envio.avisar).not.toHaveBeenCalled();
-    });
+    it.each(['aceptado', 'entregado'])(
+      'un envío %s se marca enviado sin otro correo',
+      async function (respuesta) {
+        envio.consultar.mockResolvedValue(respuesta);
+        await servicio.procesar();
+        expect(envio.consultar).toHaveBeenCalledWith(CLAVE);
+        expect(repositorio.enviado).toHaveBeenCalledWith(AVISO);
+        expect(envio.avisar).not.toHaveBeenCalled();
+      },
+    );
 
     it('un envío que no ocurrió vuelve al calendario', async function () {
       envio.consultar.mockResolvedValue('no_enviado');
@@ -269,6 +272,27 @@ describe('AvisosVinculoService (D180, D187, D189, D200, D201)', function () {
     repositorio.tomar.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(AVISO);
     await servicio.procesar();
     expect(repositorio.enviado).toHaveBeenCalledTimes(1);
+  });
+
+  it('reparte por turnos, no pasa del cupo y la siguiente vuelta empieza por quien sigue (D204)', async function () {
+    valores.AVISOS_VINCULO_POR_MINUTO = '4';
+    servicio = crear('60,120');
+    delete valores.AVISOS_VINCULO_POR_MINUTO;
+    repositorio.empresasConPendientes.mockResolvedValue([4, 5, 6]);
+    repositorio.tomar.mockImplementation(function (empresaId: number) {
+      return Promise.resolve({ ...AVISO, empresaId });
+    });
+    function atendidas() {
+      return repositorio.tomar.mock.calls.map(function ([empresaId]: unknown[]) {
+        return empresaId;
+      });
+    }
+    await servicio.procesar();
+    expect(atendidas()).toEqual([4, 5, 6, 4]);
+    expect(envio.avisar).toHaveBeenCalledTimes(4);
+    repositorio.tomar.mockClear();
+    await servicio.procesar();
+    expect(atendidas()).toEqual([5, 6, 4, 5]);
   });
 
   it('revisa la cola periódicamente, salvo que se desactive', async function () {

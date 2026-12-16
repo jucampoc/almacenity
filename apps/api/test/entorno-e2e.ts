@@ -71,6 +71,7 @@ process.env.PURGA_SESIONES_PLATAFORMA = 'desactivada';
 process.env.PURGA_LIMITES_PLATAFORMA = 'desactivada';
 process.env.AVISOS_VINCULO = 'desactivados';
 process.env.AVISOS_VINCULO_ESPERAS_SEGUNDOS = '60,300,900,3600,21600';
+process.env.AVISOS_VINCULO_POR_MINUTO = '1000';
 process.env.LIMITES_PLATAFORMA_ALMACEN = 'memoria';
 process.env.PLATAFORMA_CLAVE_MFA = randomBytes(32).toString('base64');
 process.env.CUENTAS_CLAVE_MFA = randomBytes(32).toString('base64');

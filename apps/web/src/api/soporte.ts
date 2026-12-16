@@ -1,11 +1,12 @@
 import type {
-  DetalleCorreccionVinculo,
+  ColasCorreo,
   DetalleCasoReclamo,
+  DetalleCorreccionVinculo,
   EstadoCasoReclamo,
   EstadoCorreccionVinculo,
-  EstadoSolicitudSeparacion,
   EstadoMfaOperador,
   EstadoSesionOperador,
+  EstadoSolicitudSeparacion,
   MotivoRevisionAviso,
   OperacionCorreccionVinculo,
   PaginaAvisosEnRevision,
@@ -15,10 +16,13 @@ import type {
   PaginaSolicitudesSeparacion,
   RegistroTotpCuenta,
   ResultadoCasoReclamo,
+  ResultadoCierreRegistrado,
   ResultadoCorreccionVinculo,
+  ResultadoReanudacionCola,
   ResultadoReenvioAviso,
   SolicitudAprobacionCorreccion,
   SolicitudAprobacionReclamo,
+  SolicitudCierreAviso,
   SolicitudReenvioAviso,
   SolicitudRevincularPerfil,
   SolicitudRevisionReclamo,
@@ -56,6 +60,7 @@ export const clavesSoporte = {
   avisosEnRevision: function (motivo: MotivoRevisionAviso | '', pagina: number) {
     return ['plataforma', 'avisos-en-revision', { motivo, pagina }] as const;
   },
+  colasCorreo: ['plataforma', 'cola-correo'] as const,
   rechazos: function (empresaId: number, pagina: number) {
     return ['plataforma', 'rechazos', { empresaId, pagina }] as const;
   },
@@ -236,6 +241,21 @@ export function reenviarAviso(
   solicitud: SolicitudReenvioAviso,
 ): Promise<ResultadoReenvioAviso> {
   return enviar(`avisos-vinculo/${id}/reenvio`, solicitud);
+}
+
+export function cerrarAviso(
+  id: number,
+  solicitud: SolicitudCierreAviso,
+): Promise<ResultadoCierreRegistrado> {
+  return enviar(`avisos-vinculo/${id}/cierre`, solicitud);
+}
+
+export function listarColasCorreo(): Promise<ColasCorreo> {
+  return consultar('cola-correo');
+}
+
+export function reanudarCola(id: string, motivo: string): Promise<ResultadoReanudacionCola> {
+  return enviar(`cola-correo/${id}/reanudacion`, { motivo });
 }
 
 export function listarRechazos(empresaId: number, pagina: number): Promise<PaginaRechazosTelefono> {

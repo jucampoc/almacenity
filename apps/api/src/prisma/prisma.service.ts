@@ -22,6 +22,7 @@ export const MOTIVOS_SIN_EMPRESA = [
   'ruta-publica-hasta-fase-13',
   'resolucion-de-empresa',
   'empresas-con-avisos-pendientes',
+  'plazo-del-correo',
 ] as const;
 
 export type MotivoSinEmpresa = (typeof MOTIVOS_SIN_EMPRESA)[number];

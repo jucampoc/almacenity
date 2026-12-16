@@ -23,6 +23,9 @@ import { WebauthnPlataformaRepository } from './mfa/webauthn-plataforma.reposito
 import { AvisosPlataformaController } from './avisos-vinculo/avisos-plataforma.controller';
 import { AvisosPlataformaRepository } from './avisos-vinculo/avisos-plataforma.repository';
 import { AvisosPlataformaService } from './avisos-vinculo/avisos-plataforma.service';
+import { ColaCorreoController } from './cola-correo/cola-correo.controller';
+import { ColaCorreoRepository } from './cola-correo/cola-correo.repository';
+import { ColaCorreoService } from './cola-correo/cola-correo.service';
 import { CorreccionesVinculoController } from './correcciones-vinculo/correcciones-vinculo.controller';
 import { CorreccionesVinculoRepository } from './correcciones-vinculo/correcciones-vinculo.repository';
 import { CorreccionesVinculoService } from './correcciones-vinculo/correcciones-vinculo.service';
@@ -50,6 +53,7 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     ReclamosPlataformaController,
     CorreccionesVinculoController,
     AvisosPlataformaController,
+    ColaCorreoController,
   ],
   providers: [
     OrigenPlataformaService,
@@ -67,6 +71,8 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     CorreccionesVinculoService,
     AvisosPlataformaRepository,
     AvisosPlataformaService,
+    ColaCorreoRepository,
+    ColaCorreoService,
     WebauthnPlataformaRepository,
     VerificacionCorreoService,
     EnvioEnlacesService,

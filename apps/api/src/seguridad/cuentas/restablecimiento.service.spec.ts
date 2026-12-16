@@ -32,7 +32,7 @@ describe('RestablecimientoService', function () {
     invalidarPendientes: jest.fn(),
   };
   const enlaces = { emitir: jest.fn(), consumir: jest.fn() };
-  const envio = { enviar: jest.fn() };
+  const envio = { enviar: jest.fn(), exigirSinPausa: jest.fn() };
   const limites = {
     registrarEmision: jest.fn(),
     exigirConsumo: jest.fn(),
@@ -110,6 +110,7 @@ describe('RestablecimientoService', function () {
         destinatario: 'ana@bodega.test',
         base: 'https://app.ejemplo.test/restablecer-contrasena?empresa=bodega',
         token: 'secreto',
+        venceEn: VENCE,
       });
 
       envio.enviar.mockClear();
@@ -123,6 +124,16 @@ describe('RestablecimientoService', function () {
       await servicio.solicitar({ codigoEmpresa: 'bodega', correo: 'ana@bodega.test' }, CONTEXTO);
       await tareas.esperar();
       expect(envio.enviar).not.toHaveBeenCalled();
+    });
+
+    it('con el correo en pausa responde igual para todos, sin buscar la cuenta ni gastar límites (D205)', async function () {
+      envio.exigirSinPausa.mockRejectedValue(new Error('en pausa'));
+      await expect(
+        servicio.solicitar({ codigoEmpresa: 'bodega', correo: 'ana@bodega.test' }, CONTEXTO),
+      ).rejects.toThrow('en pausa');
+      expect(central.empresa).not.toHaveBeenCalled();
+      expect(limites.registrarEmision).not.toHaveBeenCalled();
+      expect(enlaces.emitir).not.toHaveBeenCalled();
     });
 
     it('un fallo del envío no cambia la respuesta', async function () {

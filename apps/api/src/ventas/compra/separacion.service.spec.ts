@@ -51,7 +51,11 @@ describe('SeparacionService (D177, D179 y D182)', function () {
     usar: jest.fn(),
   };
   const limites = { exigir: jest.fn(), registrarFallo: jest.fn(), registrarExito: jest.fn() };
-  const envio = { disponible: jest.fn(), enviarCodigoSeparacion: jest.fn() };
+  const envio = {
+    disponible: jest.fn(),
+    enviarCodigoSeparacion: jest.fn(),
+    exigirSinPausa: jest.fn(),
+  };
   const reautenticacion = { factores: jest.fn(), verificar: jest.fn() };
   const servicio = new SeparacionService(
     repositorio as unknown as SeparacionRepository,
@@ -94,6 +98,14 @@ describe('SeparacionService (D177, D179 y D182)', function () {
     expect(repositorio.registrar).not.toHaveBeenCalled();
     expect(codigos.emitir).not.toHaveBeenCalled();
     expect(envio.enviarCodigoSeparacion).not.toHaveBeenCalled();
+  });
+
+  it('con el correo en pausa no registra la solicitud, no emite el código ni gasta límites (D205)', async function () {
+    envio.exigirSinPausa.mockRejectedValue(new Error('en pausa'));
+    await expect(solicitar()).rejects.toThrow('en pausa');
+    expect(limites.registrarFallo).not.toHaveBeenCalled();
+    expect(repositorio.registrar).not.toHaveBeenCalled();
+    expect(codigos.emitir).not.toHaveBeenCalled();
   });
 
   it('reautenticada, registra la solicitud y envía el código solo al correo de acceso', async function () {

@@ -16,7 +16,7 @@ export interface AmbitoCorreo {
   identificador: string;
 }
 
-export type ResultadoConsultaCorreo = 'aceptado' | 'no_enviado' | 'desconocido';
+export type ResultadoConsultaCorreo = 'entregado' | 'aceptado' | 'no_enviado' | 'desconocido';
 
 export interface CorreoTransaccional {
   readonly ambito: AmbitoCorreo;
@@ -53,6 +53,26 @@ export class ErrorCorreoTransaccional extends Error {
   ) {
     super(mensaje);
     this.name = 'ErrorCorreoTransaccional';
+  }
+}
+
+export const MENSAJE_CORREO_EN_PAUSA =
+  'El proveedor de correo pidió esperar: no se envía nada en su ámbito hasta que pase el plazo.';
+export const MENSAJE_PLAZO_SIN_COMPROBAR =
+  'No se pudo comprobar el plazo del proveedor de correo: no se envió el mensaje.';
+export const MENSAJE_CORREO_VENCIDO = 'El código o el enlace venció antes de enviarse.';
+
+export class CorreoEnPausa extends ErrorCorreoTransaccional {
+  constructor(segundos: number) {
+    super(MENSAJE_CORREO_EN_PAUSA, segundos);
+    this.name = 'CorreoEnPausa';
+  }
+}
+
+export class CorreoVencido extends ErrorCorreoTransaccional {
+  constructor() {
+    super(MENSAJE_CORREO_VENCIDO);
+    this.name = 'CorreoVencido';
   }
 }
 
@@ -109,6 +129,12 @@ export function segundosDeRetryAfter(
   }
   const instante = instanteHttp(texto, ahora);
   return instante === undefined ? undefined : Math.max(0, Math.ceil((instante - ahora) / 1000));
+}
+
+export function plazoDelProveedorMs(segundos: number | undefined): number | null {
+  return segundos !== undefined && segundos > 0
+    ? Math.ceil(Math.min(segundos, RETRY_AFTER_REPRESENTABLE_S) * 1000)
+    : null;
 }
 
 const PATRON_DESTINATARIO = /^[^@\s<>"',;]+@[^@\s<>"',;]+$/;

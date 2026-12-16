@@ -1,6 +1,7 @@
 import type {
   AvisoVinculo,
   BloqueoAvisos,
+  ColaCorreo,
   DetalleCasoReclamo,
   EstadoCasoReclamo,
   EstadoCorreccionVinculo,
@@ -10,6 +11,7 @@ import type {
   MotivoCasoReclamo,
   MotivoRevisionAviso,
   OperacionCorreccionVinculo,
+  ResultadoCierreAviso,
   UltimoIntentoAviso,
 } from '@almacenity/tipos';
 import type { VarianteEtiqueta } from '../../componentes/Etiqueta';
@@ -32,6 +34,7 @@ export const PERMISO_VER = 'plataforma.reclamos.ver';
 export const PERMISO_REVISAR = 'plataforma.reclamos.revisar';
 export const PERMISO_APROBAR = 'plataforma.reclamos.aprobar';
 export const PERMISO_REENVIAR = 'plataforma.avisos_vinculo.reenviar';
+export const PERMISO_REANUDAR = 'plataforma.cola_correo.reanudar';
 export const PERMISO_RECHAZOS = 'plataforma.rechazos_telefono.ver';
 
 export function admiteRevinculacion(caso: DetalleCasoReclamo): boolean {
@@ -149,12 +152,25 @@ export const TEXTO_ESTADO_AVISO: Record<AvisoVinculo['estado'], string> = {
   pendiente: 'Pendiente',
   enviado: 'Enviado',
   no_entregado: 'No se pudo entregar',
+  cerrado: 'Cerrado sin reenvío',
 };
 
 export const VARIANTE_ESTADO_AVISO: Record<AvisoVinculo['estado'], VarianteEtiqueta> = {
   pendiente: 'informacion',
   enviado: 'exito',
   no_entregado: 'advertencia',
+  cerrado: 'neutra',
+};
+
+export const TEXTO_CIERRE_AVISO: Record<ResultadoCierreAviso, string> = {
+  entrega_confirmada: 'Cerrado; entrega confirmada por el proveedor',
+  entrega_no_confirmada: 'Cerrado sin reenvío; entrega no confirmada',
+};
+
+export const TEXTO_AMBITO_CORREO: Record<ColaCorreo['tipo'], string> = {
+  cuenta: 'Cuenta del proveedor',
+  credencial: 'Credencial del proveedor',
+  instancia: 'Instancia del proveedor',
 };
 
 export const TEXTO_BLOQUEO_AVISOS: Record<BloqueoAvisos, string> = {

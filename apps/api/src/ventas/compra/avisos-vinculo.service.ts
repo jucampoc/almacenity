@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { BloqueoAvisos } from '@almacenity/tipos';
-import type { AmbitoPlazo } from '../../comun/correo/correo-transaccional';
+import { plazoDelProveedorMs, type AmbitoPlazo } from '../../comun/correo/correo-transaccional';
 import { AvisoNoEnviado, EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
 import { normalizarCorreoCuenta } from '../../seguridad/enlaces/vigencias-enlaces';
 import { AvisosVinculoRepository, type AvisoTomado } from './avisos-vinculo.repository';
@@ -10,13 +10,14 @@ import {
   claveDeEntrega,
   esperaDeReintentoMs,
   INTERVALO_AVISOS_MS,
+  leerAvisosPorMinuto,
   leerEsperasAvisos,
   maximoIntentosAviso,
-  plazoDelProveedorMs,
+  VARIABLE_AVISOS_POR_MINUTO,
   VARIABLE_ESPERAS_AVISOS,
 } from './reglas-avisos-vinculo';
 
-export const LOTE_AVISOS = 20;
+export const LOTE_CONSULTAS = 20;
 export const VARIABLE_AVISOS_VINCULO = 'AVISOS_VINCULO';
 export const AVISOS_VINCULO_DESACTIVADOS = 'desactivados';
 export const MENSAJE_AVISOS_FALLIDOS =
@@ -38,6 +39,8 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
   private periodico: NodeJS.Timeout | null = null;
   private enCurso: Promise<void> | null = null;
   private readonly esperasMs: number[] | null;
+  private readonly avisosPorMinuto: number;
+  private ultimaAtendida = 0;
 
   constructor(
     private readonly repositorio: AvisosVinculoRepository,
@@ -45,6 +48,9 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
     private readonly configuracion: ConfigService,
   ) {
     this.esperasMs = leerEsperasAvisos(configuracion.get<string>(VARIABLE_ESPERAS_AVISOS));
+    this.avisosPorMinuto = leerAvisosPorMinuto(
+      configuracion.get<string>(VARIABLE_AVISOS_POR_MINUTO),
+    );
   }
 
   onApplicationBootstrap(): void {
@@ -96,6 +102,7 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
     }
     const ambito = this.envio.ambito();
     const consultable = this.envio.admiteConsulta();
+    const activas: number[] = [];
     for (const empresaId of empresas) {
       try {
         await this.repositorio.marcarVencidos(empresaId, consultable);
@@ -104,16 +111,52 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
           await this.reconciliar(empresaId, esperasMs, ambito);
         }
         await this.repositorio.aplazarPorAmbito(empresaId, ambito);
-        for (let entregados = 0; entregados < LOTE_AVISOS; entregados += 1) {
-          const aviso = await this.repositorio.tomar(empresaId, esperasMs, ambito);
-          if (!aviso) {
-            break;
-          }
-          await this.entregar(aviso, esperasMs, ambito);
-        }
+        activas.push(empresaId);
       } catch {
         this.registro.warn(MENSAJE_AVISOS_FALLIDOS);
       }
+    }
+    await this.repartir(activas, esperasMs, ambito);
+  }
+
+  private async repartir(
+    empresas: readonly number[],
+    esperasMs: readonly number[],
+    ambito: AmbitoPlazo,
+  ): Promise<void> {
+    const ultima = this.ultimaAtendida;
+    const primera = empresas.findIndex(function (empresaId) {
+      return empresaId > ultima;
+    });
+    let turnos = [
+      ...empresas.slice(Math.max(primera, 0)),
+      ...empresas.slice(0, Math.max(primera, 0)),
+    ];
+    let disponibles = this.avisosPorMinuto;
+    while (turnos.length > 0) {
+      const siguientes: number[] = [];
+      for (const empresaId of turnos) {
+        if (disponibles === 0) {
+          return;
+        }
+        try {
+          const aviso = await this.repositorio.tomar(
+            empresaId,
+            esperasMs,
+            ambito,
+            this.avisosPorMinuto,
+          );
+          if (aviso) {
+            disponibles -= 1;
+            this.ultimaAtendida = empresaId;
+            siguientes.push(empresaId);
+            await this.entregar(aviso, esperasMs, ambito);
+          }
+        } catch {
+          this.registro.warn(MENSAJE_AVISOS_FALLIDOS);
+        }
+      }
+      turnos = siguientes;
     }
   }
 
@@ -122,7 +165,7 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
     esperasMs: readonly number[],
     ambito: AmbitoPlazo,
   ): Promise<void> {
-    for (let consultados = 0; consultados < LOTE_AVISOS; consultados += 1) {
+    for (let consultados = 0; consultados < LOTE_CONSULTAS; consultados += 1) {
       const aviso = await this.repositorio.tomarConsulta(empresaId, esperasMs, ambito);
       if (!aviso) {
         return;
@@ -131,7 +174,7 @@ export class AvisosVinculoService implements OnApplicationBootstrap, OnModuleDes
         const resultado = await this.envio.consultar(
           claveDeEntrega(aviso.identificador, aviso.generacion),
         );
-        if (resultado === 'aceptado') {
+        if (resultado === 'aceptado' || resultado === 'entregado') {
           await this.repositorio.enviado(aviso);
         } else if (resultado === 'no_enviado') {
           await this.repositorio.rechazado(

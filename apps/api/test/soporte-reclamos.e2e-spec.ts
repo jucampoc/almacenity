@@ -11,6 +11,7 @@ import {
   type DetalleCorreccionVinculo,
   type DetalleCasoReclamo,
   type EstadoSeparacionPerfil,
+  type ColasCorreo,
   type PaginaAvisosEnRevision,
   type PaginaCasosReclamo,
   type PaginaCorreccionesVinculo,
@@ -78,6 +79,8 @@ const TABLAS_INMUTABLES = [
   'rechazos_reenvio_aviso',
   'reenvios_aviso_vinculo',
   'intentos_aviso_vinculo',
+  'cierres_aviso_vinculo',
+  'reanudaciones_cola_correo',
   'avisos_correccion_vinculo',
   ...TABLAS_AUDITORIA,
   'solicitudes_separacion_perfil',
@@ -92,6 +95,11 @@ const REVISAR = 'plataforma.reclamos.revisar';
 const APROBAR = 'plataforma.reclamos.aprobar';
 const REENVIAR = 'plataforma.avisos_vinculo.reenviar';
 const RECHAZOS = 'plataforma.rechazos_telefono.ver';
+const REANUDAR = 'plataforma.cola_correo.reanudar';
+const SIN_TRIGGER_PLAZOS = 'ALTER TABLE plazos_proveedor_correo DISABLE TRIGGER USER';
+const VENCER_PLAZOS = `UPDATE plazos_proveedor_correo
+  SET no_enviar_antes_de = now() - interval '1 second' WHERE no_enviar_antes_de > now()`;
+const CON_TRIGGER_PLAZOS = 'ALTER TABLE plazos_proveedor_correo ENABLE TRIGGER USER';
 const PATRON_CODIGO = /\b([0-9]{6})\b/;
 const AVISO_PENDIENTE = {
   id: expect.any(Number) as number,
@@ -103,6 +111,9 @@ const AVISO_PENDIENTE = {
   plazoProveedorEn: null,
   motivoRevision: null,
   ultimoIntento: null,
+  cierre: null,
+  reanudadoEn: null,
+  entregaConsultable: false,
   tipo: 'perfil_separado',
   estado: 'pendiente',
   intentos: 0,
@@ -494,11 +505,15 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         (SELECT id FROM operadores_plataforma WHERE correo LIKE '%@${DOMINIO_CORREO}')`);
       await cliente.query(`DELETE FROM reenvios_aviso_vinculo WHERE aviso_id IN
         (SELECT id FROM avisos_correccion_vinculo WHERE usuario_id IN (${cuentas}))`);
+      await cliente.query(`DELETE FROM cierres_aviso_vinculo WHERE aviso_id IN
+        (SELECT id FROM avisos_correccion_vinculo WHERE usuario_id IN (${cuentas}))`);
       await cliente.query(`DELETE FROM intentos_aviso_vinculo WHERE aviso_id IN
         (SELECT id FROM avisos_correccion_vinculo WHERE usuario_id IN (${cuentas}))`);
       await cliente.query(`DELETE FROM avisos_correccion_vinculo WHERE correccion_id IN
         (SELECT id FROM correcciones_vinculo_operador WHERE cliente_id IN (${perfiles}))
         OR reclamo_id IN (${reclamos})`);
+      await cliente.query(`DELETE FROM reanudaciones_cola_correo WHERE reanudada_por IN
+        (SELECT id FROM operadores_plataforma WHERE correo LIKE '%@${DOMINIO_CORREO}')`);
       await cliente.query(`DELETE FROM aprobaciones_correccion_operador WHERE correccion_id IN
         (SELECT id FROM correcciones_vinculo_operador WHERE cliente_id IN (${perfiles}))`);
       await cliente.query(
@@ -518,6 +533,9 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       }
       await cliente.query(`DELETE FROM pedidos WHERE cliente_id IN (${perfiles})`);
       await cliente.query(`DELETE FROM sesiones_cuenta WHERE usuario_id IN (${cuentas})`);
+      await cliente.query('ALTER TABLE enlaces_cuenta DISABLE TRIGGER USER');
+      await cliente.query(`DELETE FROM enlaces_cuenta WHERE usuario_id IN (${cuentas})`);
+      await cliente.query('ALTER TABLE enlaces_cuenta ENABLE TRIGGER USER');
       await cliente.query(`DELETE FROM aceptaciones_cuenta WHERE usuario_id IN (${cuentas})`);
       await cliente.query(`DELETE FROM clientes WHERE id IN (${perfiles})`);
       await cliente.query(`DELETE FROM usuarios WHERE id IN (${cuentas})`);
@@ -530,8 +548,25 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
     }
   }
 
+  async function vencerPlazos(): Promise<void> {
+    const cliente = await poolPropietario().connect();
+    try {
+      await cliente.query('BEGIN');
+      await cliente.query(SIN_TRIGGER_PLAZOS);
+      await cliente.query(VENCER_PLAZOS);
+      await cliente.query(CON_TRIGGER_PLAZOS);
+      await cliente.query('COMMIT');
+    } catch (error) {
+      await cliente.query('ROLLBACK');
+      throw error;
+    } finally {
+      cliente.release();
+    }
+  }
+
   async function vaciarPlazosYContador(): Promise<void> {
-    await poolPropietario().query('TRUNCATE plazos_proveedor_correo, rechazos_reenvio_suprimidos');
+    await vencerPlazos();
+    await poolPropietario().query('TRUNCATE rechazos_reenvio_suprimidos');
   }
 
   beforeEach(vaciarPlazosYContador);
@@ -2486,7 +2521,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
     }
 
     async function tomarYPerder(avisoId: number) {
-      const tomado = await app.get(AvisosVinculoRepository).tomar(1, [60_000], AMBITO);
+      const tomado = await app.get(AvisosVinculoRepository).tomar(1, [60_000], AMBITO, 1000);
       if (tomado?.id !== avisoId) {
         throw new Error('No se tomó el aviso');
       }
@@ -3012,7 +3047,9 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
             [avisoId],
           );
           await cliente.query('ALTER TABLE avisos_correccion_vinculo ENABLE TRIGGER USER');
-          await cliente.query('TRUNCATE plazos_proveedor_correo');
+          await cliente.query(SIN_TRIGGER_PLAZOS);
+          await cliente.query(VENCER_PLAZOS);
+          await cliente.query(CON_TRIGGER_PLAZOS);
           await cliente.query('COMMIT');
         } catch (error) {
           await cliente.query('ROLLBACK');
@@ -3210,7 +3247,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       it('un reinicio en revisión conserva la espera, y el plazo no se acorta', async function () {
         const { avisoId } = await vinculoAvisado();
         const repositorio = app.get(AvisosVinculoRepository);
-        const tomado = await repositorio.tomar(1, [60_000], AMBITO);
+        const tomado = await repositorio.tomar(1, [60_000], AMBITO, 1000);
         if (tomado?.id !== avisoId) {
           throw new Error('No se tomó el aviso');
         }
@@ -3380,6 +3417,8 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
               'rechazos_reenvio_aviso',
               'rechazos_reenvio_suprimidos',
               'plazos_proveedor_correo',
+              'cierres_aviso_vinculo',
+              'reanudaciones_cola_correo',
             ]) {
               await expect(cliente.query(`SELECT 1 FROM ${tabla}`)).rejects.toMatchObject({
                 code: PRIVILEGIO_INSUFICIENTE,
@@ -3415,10 +3454,6 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         }
       }
 
-      async function vencerAmbito(): Promise<void> {
-        await poolPropietario().query('TRUNCATE plazos_proveedor_correo');
-      }
-
       it('el plazo de un aviso frena a los demás, también tras un reinicio y al reenviar a mano', async function () {
         const agotado = await vinculoAvisado();
         await agotar(agotado.avisoId);
@@ -3449,7 +3484,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         expect(manual.status).toBe(409);
         expect(manual.body).toMatchObject({ impedimento: 'plazo_proveedor' });
 
-        await vencerAmbito();
+        await vencerPlazos();
         expect(await enviosDe(null)).toBe(1);
         expect(await filaAviso(segundo.caso)).toMatchObject({ estado: 'enviado', intentos: 1 });
         expect((await reenviar(agotado.avisoId, 1)).status).toBe(200);
@@ -3471,7 +3506,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
             motivoRevision: 'plazo_proveedor',
           });
         }
-        await vencerAmbito();
+        await vencerPlazos();
         expect(await enviosDe(null)).toBe(0);
       });
 
@@ -3537,9 +3572,9 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         const { avisoId } = await vinculoAvisado();
         const repositorio = app.get(AvisosVinculoRepository);
         await repositorio.aplazarAmbito(1, AMBITO, 600_000);
-        expect(await repositorio.tomar(1, [60_000], AMBITO)).toBeNull();
+        expect(await repositorio.tomar(1, [60_000], AMBITO, 1000)).toBeNull();
         const otro = ambitoDePlazo({ tipo: 'cuenta', identificador: 'cuenta-ficticia' });
-        expect(await repositorio.tomar(1, [60_000], otro)).toMatchObject({ id: avisoId });
+        expect(await repositorio.tomar(1, [60_000], otro, 1000)).toMatchObject({ id: avisoId });
         await expect(
           poolPropietario().query(
             `INSERT INTO intentos_aviso_vinculo (empresa_id, aviso_id, generacion, intento, ambito_hash)
@@ -3781,7 +3816,9 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         } finally {
           envio.mockRestore();
         }
+        await vencerPlazos();
         const normal = await vinculoAvisado();
+        await app.get(AvisosVinculoRepository).aplazarAmbito(1, AMBITO, 86_400_000);
 
         const todos = await listar();
         expect(ids(todos)).toEqual(expect.arrayContaining([incierto.avisoId, conPlazo.avisoId]));
@@ -3868,6 +3905,736 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
           );
         });
         await expect(directa).rejects.toMatchObject({ code: PRIVILEGIO_INSUFICIENTE });
+      });
+    });
+
+    function exigirCerrado(avisoId: number, persona: Operador, cuerpo: object = {}) {
+      return enviar(`/api/plataforma/avisos-vinculo/${avisoId}/cierre`, persona.sesion, {
+        generacion: 1,
+        resultado: 'entrega_no_confirmada',
+        motivo: MOTIVO_CIERRE,
+        ...cuerpo,
+      });
+    }
+
+    const MOTIVO_CIERRE = 'El proveedor no puede decir si lo entregó';
+
+    async function pausar(segundos: number): Promise<void> {
+      const envio = jest
+        .spyOn(buzon, 'enviar')
+        .mockRejectedValue(new ErrorCorreoTransaccional('ocupado', segundos));
+      try {
+        await avisos.procesar();
+      } finally {
+        envio.mockRestore();
+      }
+    }
+
+    async function sinPlazoPropio(ids: number[]): Promise<void> {
+      const cliente = await poolPropietario().connect();
+      try {
+        await cliente.query('BEGIN');
+        await cliente.query('ALTER TABLE avisos_correccion_vinculo DISABLE TRIGGER USER');
+        await cliente.query(
+          `UPDATE avisos_correccion_vinculo SET no_reintentar_antes_de = now() - interval '1 second'
+           WHERE id = ANY ($1)`,
+          [ids],
+        );
+        await cliente.query('ALTER TABLE avisos_correccion_vinculo ENABLE TRIGGER USER');
+        await cliente.query('COMMIT');
+      } catch (error) {
+        await cliente.query('ROLLBACK');
+        throw error;
+      } finally {
+        cliente.release();
+      }
+    }
+
+    describe('cierre sin reenvío de un resultado incierto (D203)', function () {
+      afterEach(function () {
+        delete (buzon as CorreoTransaccional).consultar;
+      });
+
+      async function cerrar(avisoId: number, persona = reenviadora, cuerpo: object = {}) {
+        await reautenticar(persona);
+        return exigirCerrado(avisoId, persona, cuerpo);
+      }
+
+      async function cierreGuardado(avisoId: number) {
+        const { rows } = await poolPropietario().query<Record<string, unknown>>(
+          'SELECT * FROM cierres_aviso_vinculo WHERE aviso_id = $1',
+          [avisoId],
+        );
+        return rows;
+      }
+
+      it('sin evidencia queda cerrado con la entrega sin confirmar, sin enviar ni tocar el negocio', async function () {
+        const { caso, cuenta, perfilId, avisoId } = await vinculoAvisado();
+        const tomado = await tomarYPerder(avisoId);
+        const antes = await fotoDelNegocio(caso, perfilId, cuenta.id);
+        const envio = jest.spyOn(buzon, 'enviar');
+        try {
+          expect((await cerrar(avisoId)).body).toEqual({
+            id: avisoId,
+            resultado: 'entrega_no_confirmada',
+          });
+          await vencer(avisoId);
+          await avisos.procesar();
+          expect(envio).not.toHaveBeenCalled();
+        } finally {
+          envio.mockRestore();
+        }
+        const [aviso] = (await detalle(caso)).avisos;
+        expect(aviso).toMatchObject({
+          estado: 'cerrado',
+          motivoRevision: null,
+          proximoIntentoEn: null,
+          plazoProveedorEn: null,
+          ultimoIntento: { estado: 'incierto' },
+          cierre: {
+            resultado: 'entrega_no_confirmada',
+            motivo: MOTIVO_CIERRE,
+            cerradoPor: 'Operador de soporte',
+            cerradoEn: expect.any(String) as string,
+            evidencia: null,
+            evidenciaEn: null,
+          },
+        });
+        const [guardado, ...otros] = await cierreGuardado(avisoId);
+        expect(otros).toEqual([]);
+        expect(guardado).toMatchObject({ cerrado_por: reenviadora.id, generacion: 1, intento: 1 });
+        for (const reservado of ['@', cuenta.correo, NOMBRE_PERFIL, tomado.identificador]) {
+          expect(JSON.stringify(guardado)).not.toContain(reservado);
+        }
+        expect(await fotoDelNegocio(caso, perfilId, cuenta.id)).toEqual(antes);
+
+        await app.get(AvisosVinculoRepository).rechazado(tomado, 60_000, null, AMBITO);
+        await app.get(AvisosVinculoRepository).enviado(tomado);
+        expect(await filaAviso(caso)).toMatchObject({ estado: 'cerrado', generacion: 1 });
+        expect((await cerrar(avisoId)).status).toBe(409);
+        expect((await reenviar(avisoId, 1, reenviadora, ACEPTA_DUPLICADO)).status).toBe(409);
+      });
+
+      it('la entrega solo se confirma si el proveedor simulado responde que la entregó', async function () {
+        const { caso, avisoId } = await vinculoAvisado();
+        await tomarYPerder(avisoId);
+        const { identificador } = await filaAviso(caso);
+        const confirmar = { resultado: 'entrega_confirmada' };
+        expect((await detalle(caso)).avisos[0].entregaConsultable).toBe(false);
+        expect((await cerrar(avisoId, reenviadora, confirmar)).body).toMatchObject({
+          statusCode: 409,
+          impedimento: 'sin_evidencia',
+        });
+
+        const consultar = jest.fn().mockResolvedValue('aceptado');
+        (buzon as CorreoTransaccional).consultar = consultar;
+        expect((await detalle(caso)).avisos[0].entregaConsultable).toBe(true);
+        expect((await cerrar(avisoId, reenviadora, confirmar)).status).toBe(409);
+        expect(await cierreGuardado(avisoId)).toEqual([]);
+        expect(await filaAviso(caso)).toMatchObject({ resultadoIncierto: true });
+
+        consultar.mockResolvedValue('entregado');
+        expect((await cerrar(avisoId, reenviadora, confirmar)).status).toBe(200);
+        expect(consultar).toHaveBeenLastCalledWith(`${identificador}:1`);
+        expect((await detalle(caso)).avisos[0]).toMatchObject({
+          estado: 'cerrado',
+          ultimoIntento: { estado: 'aceptado' },
+          cierre: {
+            resultado: 'entrega_confirmada',
+            evidencia: 'estado_proveedor',
+            evidenciaEn: expect.any(String) as string,
+          },
+        });
+      });
+
+      it('exige permiso, segundo factor reciente y la generación vigente de un aviso incierto', async function () {
+        const { caso, avisoId } = await vinculoAvisado();
+        expect((await cerrar(avisoId)).status).toBe(409);
+        await tomarYPerder(avisoId);
+        for (const persona of [aprobadora, revisora, await operador([VER, REANUDAR])]) {
+          expect((await cerrar(avisoId, persona)).status).toBe(403);
+        }
+        const { correo } = await crearOperador([VER, REENVIAR]);
+        const sinMfa = { ...reenviadora, sesion: await entrar(correo) };
+        expect((await exigirCerrado(avisoId, sinMfa)).body).toMatchObject({
+          codigo: 'MFA_PENDIENTE',
+        });
+        const persona = await operador([VER, REENVIAR]);
+        expect((await exigirCerrado(avisoId, persona)).body).toMatchObject({
+          codigo: CODIGO_REAUTENTICACION_PENDIENTE,
+        });
+        expect((await cerrar(avisoId, persona, { generacion: 2 })).status).toBe(409);
+        expect((await cerrar(2_000_000_002, persona)).status).toBe(404);
+        expect(await cierreGuardado(avisoId)).toEqual([]);
+        expect(await filaAviso(caso)).toMatchObject({ estado: 'pendiente' });
+      });
+
+      it('rechaza motivos cortos o con datos sensibles, y campos que no pide', async function () {
+        const { avisoId } = await vinculoAvisado();
+        await tomarYPerder(avisoId);
+        await reautenticar(reenviadora);
+        for (const cuerpo of [
+          { motivo: 'corto' },
+          { motivo: 'Lo confirmó ana@ejemplo.test por correo' },
+          { motivo: 'Llamó desde el 300 123 4567 y dijo que sí' },
+          { motivo: 'Llamó desde el +573001234567 y dijo que sí' },
+          { motivo: 'El código que recibió fue 482913' },
+          { motivo: 'Ver https://proveedor.test/mensaje' },
+          { motivo: `Identificador ${'a1B2'.repeat(10)}` },
+          { resultado: 'entregado' },
+          { evidencia: 'me lo dijeron' },
+        ]) {
+          expect((await exigirCerrado(avisoId, reenviadora, cuerpo)).status).toBe(400);
+        }
+        expect(await cierreGuardado(avisoId)).toEqual([]);
+        expect(
+          (
+            await exigirCerrado(avisoId, reenviadora, {
+              motivo: 'Revisado el 2026-12-16 a las 10:30',
+            })
+          ).status,
+        ).toBe(200);
+      });
+
+      it('dos cierres a la vez registran uno, que no se puede cambiar ni simular desde la base', async function () {
+        const { avisoId } = await vinculoAvisado();
+        await tomarYPerder(avisoId);
+        await expect(
+          poolPropietario().query(
+            `UPDATE avisos_correccion_vinculo SET estado = 'cerrado', resultado_incierto = false,
+               revision_desde = NULL, resuelto_en = now() WHERE id = $1`,
+            [avisoId],
+          ),
+        ).rejects.toMatchObject({ code: CHECK_INCUMPLIDO });
+        const otra = await operador([VER, REENVIAR]);
+        await reautenticar(reenviadora);
+        await reautenticar(otra);
+        const respuestas = await Promise.all([
+          exigirCerrado(avisoId, reenviadora),
+          exigirCerrado(avisoId, otra),
+        ]);
+        expect(
+          respuestas
+            .map(function (respuesta) {
+              return respuesta.status;
+            })
+            .sort(),
+        ).toEqual([200, 409]);
+        for (const sentencia of [
+          "UPDATE cierres_aviso_vinculo SET resultado = 'entrega_confirmada' WHERE aviso_id = $1",
+          'DELETE FROM cierres_aviso_vinculo WHERE aviso_id = $1',
+          "UPDATE avisos_correccion_vinculo SET estado = 'enviado', ultimo_fallo = NULL WHERE id = $1",
+        ]) {
+          await expect(poolPropietario().query(sentencia, [avisoId])).rejects.toMatchObject({
+            code: CHECK_INCUMPLIDO,
+          });
+        }
+      });
+    });
+
+    describe('reanudación conjunta de una cola (D204)', function () {
+      const MOTIVO_REANUDAR = 'El proveedor confirmó que volvió a funcionar';
+      let reanudadora: Operador;
+
+      beforeAll(async function () {
+        reanudadora = await operador([VER, REANUDAR]);
+      });
+
+      beforeEach(async function () {
+        await poolPropietario().query(`
+          DO $$ BEGIN
+            ALTER TABLE avisos_correccion_vinculo DISABLE TRIGGER USER;
+            UPDATE avisos_correccion_vinculo SET revision_ambito = NULL WHERE revision_ambito IS NOT NULL;
+            ALTER TABLE avisos_correccion_vinculo ENABLE TRIGGER USER;
+          END $$`);
+      });
+
+      async function cola() {
+        const respuesta = await consultar('/api/plataforma/cola-correo', reanudadora.sesion).expect(
+          200,
+        );
+        const encontrada = (respuesta.body as ColasCorreo).colas.find(function (una) {
+          return una.actual;
+        });
+        if (!encontrada) {
+          throw new Error('No hay una cola del ámbito actual');
+        }
+        return encontrada;
+      }
+
+      function pedir(id: string, persona = reanudadora, motivo = MOTIVO_REANUDAR) {
+        return enviar(`/api/plataforma/cola-correo/${id}/reanudacion`, persona.sesion, { motivo });
+      }
+
+      async function reanudar(id: string, persona = reanudadora, motivo = MOTIVO_REANUDAR) {
+        await reautenticar(persona);
+        return pedir(id, persona, motivo);
+      }
+
+      async function colaDetenida(cantidad: number) {
+        const vinculos = [];
+        for (let indice = 0; indice < cantidad; indice += 1) {
+          vinculos.push(await vinculoAvisado());
+        }
+        await pausar(2 * 86_400);
+        await avisos.procesar();
+        return vinculos;
+      }
+
+      function ids(vinculos: { avisoId: number }[]): number[] {
+        return vinculos.map(function (vinculo) {
+          return vinculo.avisoId;
+        });
+      }
+
+      async function vencerTodo(vinculos: { avisoId: number }[]): Promise<void> {
+        await vencerPlazos();
+        await sinPlazoPropio(ids(vinculos));
+      }
+
+      function trabajador(porMinuto: string): AvisosVinculoService {
+        const real = app.get(ConfigService);
+        return new AvisosVinculoService(
+          app.get(AvisosVinculoRepository),
+          app.get(EnvioEnlacesService),
+          {
+            get: function (variable: string) {
+              return variable === 'AVISOS_VINCULO_POR_MINUTO'
+                ? porMinuto
+                : real.get<string>(variable);
+            },
+          } as unknown as ConfigService,
+        );
+      }
+
+      async function pasarUnMinuto(): Promise<void> {
+        await poolPropietario().query(`
+          DO $$ BEGIN
+            ALTER TABLE intentos_aviso_vinculo DISABLE TRIGGER USER;
+            UPDATE intentos_aviso_vinculo SET iniciado_en = iniciado_en - interval '61 seconds';
+            ALTER TABLE intentos_aviso_vinculo ENABLE TRIGGER USER;
+          END $$`);
+      }
+
+      it('antes del Retry-After no reanuda ni envía; después devuelve toda la cola con un solo registro', async function () {
+        const vinculos = await colaDetenida(3);
+        await vencerPlazos();
+        const incierto = await vinculoAvisado();
+        await tomarYPerder(incierto.avisoId);
+        await app.get(AvisosVinculoRepository).aplazarAmbito(1, AMBITO, 600_000);
+        const detenida = await cola();
+        expect(detenida).toMatchObject({
+          tipo: 'instancia',
+          actual: true,
+          avisos: 3,
+          reanudables: 0,
+          plazoEn: expect.any(String) as string,
+        });
+        expect(JSON.stringify(detenida)).not.toContain(AMBITO.huella);
+        const temprana = await reanudar(detenida.id);
+        expect(temprana.status).toBe(409);
+        expect(temprana.body).toMatchObject({ impedimento: 'plazo_proveedor' });
+        expect(await prisma.reanudacionColaCorreo.count()).toBe(0);
+
+        await vencerTodo(vinculos);
+        const [primero] = vinculos;
+        const antes = await fotoDelNegocio(primero.caso, primero.perfilId, primero.cuenta.id);
+        await avisos.procesar();
+        expect(await filaAviso(primero.caso)).toMatchObject({ estado: 'pendiente' });
+        expect((await cola()).reanudables).toBe(3);
+        expect((await reanudar(detenida.id)).body).toEqual({
+          id: detenida.id,
+          avisosAfectados: 3,
+        });
+        const { rows } = await poolPropietario().query<Record<string, unknown>>(
+          'SELECT * FROM reanudaciones_cola_correo WHERE reanudada_por = $1',
+          [reanudadora.id],
+        );
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+          ambito_hash: AMBITO.huella,
+          motivo: MOTIVO_REANUDAR,
+          avisos_afectados: 3,
+          reanudada_en: expect.any(Date) as Date,
+        });
+        expect(Object.keys(rows[0])).toHaveLength(6);
+
+        const envio = jest.spyOn(buzon, 'enviar');
+        try {
+          await avisos.procesar();
+          expect(envio).toHaveBeenCalledTimes(3);
+        } finally {
+          envio.mockRestore();
+        }
+        for (const { caso } of vinculos) {
+          expect((await detalle(caso)).avisos[0]).toMatchObject({
+            estado: 'enviado',
+            intentos: 1,
+            reenvios: [],
+            reanudadoEn: expect.any(String) as string,
+          });
+        }
+        expect((await filaAviso(primero.caso)).generacion).toBe(2);
+        expect((await filaAviso(vinculos[1].caso)).generacion).toBe(1);
+        expect((await detalle(incierto.caso)).avisos[0].motivoRevision).toBe('resultado_incierto');
+        expect(await fotoDelNegocio(primero.caso, primero.perfilId, primero.cuenta.id)).toEqual(
+          antes,
+        );
+        for (const sentencia of [
+          "UPDATE reanudaciones_cola_correo SET motivo = 'Otro motivo cualquiera'",
+          'DELETE FROM reanudaciones_cola_correo',
+        ]) {
+          await expect(poolPropietario().query(sentencia)).rejects.toMatchObject({
+            code: CHECK_INCUMPLIDO,
+          });
+        }
+      }, 30_000);
+
+      it('la cola sale poco a poco: el cupo por minuto vale entre procesos y tras un reinicio', async function () {
+        const vinculos = await colaDetenida(5);
+        await vencerTodo(vinculos);
+        await pasarUnMinuto();
+        await reanudar((await cola()).id);
+        const envio = jest.spyOn(buzon, 'enviar');
+        try {
+          await Promise.all([trabajador('2').procesar(), trabajador('2').procesar()]);
+          expect(envio).toHaveBeenCalledTimes(2);
+          await trabajador('2').procesar();
+          expect(envio).toHaveBeenCalledTimes(2);
+          await pasarUnMinuto();
+          await trabajador('2').procesar();
+          expect(envio).toHaveBeenCalledTimes(4);
+          await pasarUnMinuto();
+          await trabajador('2').procesar();
+          expect(envio).toHaveBeenCalledTimes(5);
+          const destinos = envio.mock.calls.map(function ([mensaje]) {
+            return mensaje.destinatario;
+          });
+          expect(new Set(destinos).size).toBe(5);
+        } finally {
+          envio.mockRestore();
+        }
+      }, 30_000);
+
+      it('otro plazo largo después de reanudar vuelve a detener la cola sin perder la fecha', async function () {
+        const vinculos = await colaDetenida(2);
+        await vencerTodo(vinculos);
+        const { id } = await cola();
+        expect((await reanudar(id)).status).toBe(200);
+        await pausar(3 * 86_400);
+        await avisos.procesar();
+        const detenida = await cola();
+        expect(detenida).toMatchObject({
+          id,
+          avisos: 2,
+          reanudables: 0,
+          ultimaReanudacion: { avisosAfectados: 2, reanudadaPor: 'Operador de soporte' },
+        });
+        expect(new Date(detenida.plazoEn as string).getTime()).toBeGreaterThan(
+          Date.now() + 2.9 * 86_400_000,
+        );
+        expect((await reanudar(id)).status).toBe(409);
+      }, 30_000);
+
+      it('un aviso que agotó sus intentos también sale con la reanudación', async function () {
+        const vinculo = await vinculoAvisado();
+        for (let intento = 1; intento < MAXIMO_INTENTOS_AVISO; intento += 1) {
+          await vencer(vinculo.avisoId);
+          const envio = jest
+            .spyOn(buzon, 'enviar')
+            .mockRejectedValue(new ErrorCorreoTransaccional('sin canal'));
+          await avisos.procesar();
+          envio.mockRestore();
+        }
+        await vencer(vinculo.avisoId);
+        await pausar(2 * 86_400);
+        expect(await filaAviso(vinculo.caso)).toMatchObject({ intentos: MAXIMO_INTENTOS_AVISO });
+        await vencerTodo([vinculo]);
+        await reanudar((await cola()).id);
+        await avisos.procesar();
+        expect(await filaAviso(vinculo.caso)).toMatchObject({ estado: 'enviado', generacion: 2 });
+      });
+
+      it('dos reanudaciones a la vez registran una, y otro ámbito no se toca', async function () {
+        const vinculos = await colaDetenida(2);
+        await vencerTodo(vinculos);
+        const ajeno = ambitoDePlazo({ tipo: 'credencial', identificador: 'credencial-ficticia' });
+        await app.get(AvisosVinculoRepository).aplazarAmbito(1, ajeno, 1);
+        await poolPropietario().query(
+          'UPDATE avisos_correccion_vinculo SET revision_ambito = $2 WHERE id = $1',
+          [vinculos[1].avisoId, ajeno.huella],
+        );
+        const { id } = await cola();
+        const otra = await operador([VER, REANUDAR]);
+        await reautenticar(reanudadora);
+        await reautenticar(otra);
+        const respuestas = await Promise.all([pedir(id), pedir(id, otra)]);
+        expect(
+          respuestas
+            .map(function (respuesta) {
+              return [respuesta.status, (respuesta.body as { impedimento?: string }).impedimento];
+            })
+            .sort(),
+        ).toEqual([
+          [200, undefined],
+          [409, 'sin_avisos'],
+        ]);
+        expect(await filaAviso(vinculos[0].caso)).toMatchObject({ revisionDesde: null });
+        expect((await filaAviso(vinculos[1].caso)).revisionDesde).not.toBeNull();
+      }, 30_000);
+
+      it('exige su propio permiso, MFA y segundo factor reciente, y un motivo sin datos sensibles', async function () {
+        const vinculos = await colaDetenida(1);
+        await vencerTodo(vinculos);
+        const { id } = await cola();
+        for (const persona of [revisora, reenviadora]) {
+          expect((await reanudar(id, persona)).status).toBe(403);
+        }
+        const { correo } = await crearOperador([VER, REANUDAR]);
+        expect(
+          (await pedir(id, { ...reanudadora, sesion: await entrar(correo) })).body,
+        ).toMatchObject({ codigo: 'MFA_PENDIENTE' });
+        const persona = await operador([VER, REANUDAR]);
+        expect((await pedir(id, persona)).body).toMatchObject({
+          codigo: CODIGO_REAUTENTICACION_PENDIENTE,
+        });
+        for (const motivo of ['corto', 'Lo confirmó soporte@proveedor.test hoy']) {
+          expect((await reanudar(id, persona, motivo)).status).toBe(400);
+        }
+        expect((await reanudar('no-es-una-cola', persona)).status).toBe(400);
+        expect((await reanudar('00000000-0000-4000-8000-000000000000', persona)).status).toBe(404);
+        await consultar('/api/plataforma/cola-correo', reenviadora.sesion).expect(200);
+        const soloReanudar = await operador([REANUDAR]);
+        await consultar('/api/plataforma/cola-correo', soloReanudar.sesion).expect(403);
+        await expect(crearOperador([REANUDAR, 'plataforma.empresas.ver'])).rejects.toMatchObject({
+          code: CHECK_INCUMPLIDO,
+          constraint: 'operadores_plataforma_cola_separada_check',
+        });
+        expect((await filaAviso(vinculos[0].caso)).revisionDesde).not.toBeNull();
+      }, 30_000);
+
+      it('la base no devuelve un aviso a la cola sin una reanudación de su ámbito en la misma transacción', async function () {
+        const vinculos = await colaDetenida(2);
+        await vencerTodo(vinculos);
+        await poolPropietario().query(
+          'UPDATE avisos_correccion_vinculo SET revision_ambito = NULL WHERE id = $1',
+          [vinculos[1].avisoId],
+        );
+        expect((await reanudar((await cola()).id)).status).toBe(200);
+        const { reanudacionId } = await filaAviso(vinculos[0].caso);
+        await poolPropietario().query(
+          'UPDATE avisos_correccion_vinculo SET revision_ambito = $2 WHERE id = $1',
+          [vinculos[1].avisoId, AMBITO.huella],
+        );
+        await expect(
+          poolPropietario().query(
+            `UPDATE avisos_correccion_vinculo SET reanudacion_id = $2, revision_desde = NULL,
+               intentos = 0, ultimo_fallo = NULL WHERE id = $1`,
+            [vinculos[1].avisoId, reanudacionId],
+          ),
+        ).rejects.toMatchObject({ code: CHECK_INCUMPLIDO });
+      }, 30_000);
+    });
+
+    describe('pausa compartida por todos los correos (D205)', function () {
+      const CLAVE_DUENO = {
+        telefono: process.env.SEMILLA_DUENO_TELEFONO,
+        contrasena: process.env.SEMILLA_DUENO_CONTRASENA,
+      };
+
+      async function emitidos() {
+        const { rows } = await poolPropietario().query(
+          `SELECT (SELECT jsonb_agg(to_jsonb(e) ORDER BY e.id) FROM enlaces_cuenta e) AS enlaces,
+             (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM codigos_verificacion_cuenta c) AS codigos,
+             (SELECT count(*) FROM usuarios) AS usuarios,
+             (SELECT count(*) FROM solicitudes_separacion_perfil) AS solicitudes`,
+        );
+        return rows as unknown[];
+      }
+
+      it('invitaciones, restablecimientos y códigos respetan la pausa de un aviso, sin crear ni vencer nada', async function () {
+        const { cuenta, perfilId } = await perfilVinculado(false);
+        const reclamante = await cuentaNueva();
+        const correoLibre = `contacto.${randomBytes(5).toString('hex')}@${DOMINIO_CORREO}`;
+        await perfilNuevo(correoLibre);
+        const inicio = await request(app.getHttpServer())
+          .post('/api/seguridad/iniciar-sesion')
+          .set('Host', hostDeEmpresa('principal'))
+          .send(CLAVE_DUENO)
+          .expect(200);
+        const { tokenAcceso } = inicio.body as RespuestaInicioSesion;
+        const rol = await prisma.rolEmpresa.findFirstOrThrow({
+          where: { empresaId: 1, rolOrigen: 'empleado' },
+        });
+        const administradora = await operador([
+          'plataforma.empresas.ver',
+          'plataforma.empresas.crear',
+        ]);
+        const nuevo = `nuevo.${randomBytes(5).toString('hex')}@${DOMINIO_CORREO}`;
+        const pedidos: [string, number, () => request.Test][] = [
+          [
+            'restablecimiento',
+            202,
+            function () {
+              return peticionCentral(app, 'post', '/api/seguridad/restablecimiento').send({
+                codigoEmpresa: codigoA,
+                correo: cuenta.correo,
+              });
+            },
+          ],
+          [
+            'código de registro',
+            202,
+            function () {
+              return peticionCentral(app, 'post', '/api/seguridad/registro-cliente').send({
+                codigoEmpresa: codigoA,
+                correo: nuevo,
+              });
+            },
+          ],
+          [
+            'código de reclamo',
+            202,
+            function () {
+              return peticionCentral(
+                app,
+                'post',
+                '/api/ventas/compra/reclamos/correo',
+                reclamante.sesion,
+              ).send({ correo: correoLibre, confirmo: true });
+            },
+          ],
+          [
+            'código de separación',
+            202,
+            function () {
+              return pedirSeparacion(cuenta);
+            },
+          ],
+          [
+            'invitación de empleado',
+            201,
+            function () {
+              return request(app.getHttpServer())
+                .post('/api/seguridad/usuarios/invitaciones')
+                .set('Host', hostDeEmpresa('principal'))
+                .set('Authorization', `Bearer ${tokenAcceso}`)
+                .send({ nombre: 'Invitada ficticia', correo: `i.${nuevo}`, rolId: rol.id });
+            },
+          ],
+        ];
+        await vinculoAvisado();
+        await pausar(7200);
+        const antes = await emitidos();
+        const envio = jest.spyOn(buzon, 'enviar');
+        try {
+          for (const [, , pedir] of pedidos) {
+            const respuesta = await pedir();
+            expect(respuesta.status).toBe(503);
+            expect((respuesta.body as { message: string }).message).toContain('en pausa');
+          }
+          expect(
+            (
+              await enviar(
+                `/api/plataforma/empresas/${semillaB.empresaId}/invitaciones`,
+                administradora.sesion,
+                { nombre: 'Dueña ficticia', correo: `d.${nuevo}` },
+              )
+            ).status,
+          ).toBe(503);
+          await tareas.esperar();
+          expect(envio).not.toHaveBeenCalled();
+          expect(await emitidos()).toEqual(antes);
+
+          await vencerPlazos();
+          for (const [nombre, esperado, pedir] of pedidos) {
+            const respuesta = await pedir();
+            expect([nombre, respuesta.status]).toEqual([nombre, esperado]);
+            await tareas.esperar();
+          }
+          expect(envio).toHaveBeenCalledTimes(pedidos.length);
+        } finally {
+          envio.mockRestore();
+        }
+        expect(await titular(perfilId)).toBe(cuenta.id);
+      }, 30_000);
+
+      it('el Retry-After de un restablecimiento detiene los avisos, también tras un reinicio', async function () {
+        const cuenta = await cuentaNueva();
+        const { caso } = await vinculoAvisado();
+        const envio = jest
+          .spyOn(buzon, 'enviar')
+          .mockRejectedValue(new ErrorCorreoTransaccional('ocupado', 1800));
+        try {
+          await peticionCentral(app, 'post', '/api/seguridad/restablecimiento')
+            .send({ codigoEmpresa: codigoA, correo: cuenta.correo })
+            .expect(202);
+          await tareas.esperar();
+          expect(envio).toHaveBeenCalledTimes(1);
+          await new AvisosVinculoService(
+            app.get(AvisosVinculoRepository),
+            app.get(EnvioEnlacesService),
+            app.get(ConfigService),
+          ).procesar();
+          expect(envio).toHaveBeenCalledTimes(1);
+        } finally {
+          envio.mockRestore();
+        }
+        const { noEnviarAntesDe } = await prisma.plazoProveedorCorreo.findUniqueOrThrow({
+          where: { ambitoHash: AMBITO.huella },
+        });
+        expect(noEnviarAntesDe.getTime()).toBeGreaterThan(Date.now() + 1_750_000);
+        expect(await filaAviso(caso)).toMatchObject({ estado: 'pendiente', intentos: 0 });
+      });
+
+      it('nada vencido sale al terminar la pausa: el enlace conserva su plazo y se pide otro', async function () {
+        const cuenta = await cuentaNueva();
+        const envioCuentas = app.get(EnvioEnlacesService);
+        const envio = jest.spyOn(buzon, 'enviar');
+        const vencido = new Date(Date.now() - 1);
+        try {
+          const enlace = {
+            destinatario: cuenta.correo,
+            base: 'https://x.test/',
+            token: 'ficticio',
+          };
+          for (const pedido of [
+            envioCuentas.enviar({
+              ...enlace,
+              proposito: 'restablecimiento_contrasena',
+              venceEn: vencido,
+            }),
+            envioCuentas.enviar({ ...enlace, proposito: 'invitacion_empleado', venceEn: vencido }),
+            envioCuentas.enviarCodigoRegistro(cuenta.correo, '000000', vencido),
+          ]) {
+            await expect(pedido).rejects.toMatchObject({ status: 503 });
+          }
+          expect(envio).not.toHaveBeenCalled();
+        } finally {
+          envio.mockRestore();
+        }
+        const pedir = function () {
+          return peticionCentral(app, 'post', '/api/seguridad/restablecimiento').send({
+            codigoEmpresa: codigoA,
+            correo: cuenta.correo,
+          });
+        };
+        await pedir().expect(202);
+        await tareas.esperar();
+        const previo = await prisma.enlaceCuenta.findFirstOrThrow({
+          where: { usuarioId: cuenta.id, proposito: 'restablecimiento_contrasena' },
+        });
+        await app.get(AvisosVinculoRepository).aplazarAmbito(1, AMBITO, 600_000);
+        await pedir().expect(503);
+        expect(await prisma.enlaceCuenta.findUniqueOrThrow({ where: { id: previo.id } })).toEqual(
+          previo,
+        );
+        await vencerPlazos();
+        await pedir().expect(202);
+        await tareas.esperar();
+        expect(
+          await prisma.enlaceCuenta.findUniqueOrThrow({ where: { id: previo.id } }),
+        ).toMatchObject({ venceEn: previo.venceEn, invalidadoEn: expect.any(Date) as Date });
       });
     });
   });

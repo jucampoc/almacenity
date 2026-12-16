@@ -109,7 +109,7 @@ describe('GestionCuentasService', function () {
   };
   const central = { disponible: jest.fn(), baseEnlace: jest.fn() };
   const enlaces = { emitir: jest.fn() };
-  const envio = { enviar: jest.fn() };
+  const envio = { enviar: jest.fn(), exigirSinPausa: jest.fn() };
   const limites = { registrarEmision: jest.fn() };
   let servicio: GestionCuentasService;
 
@@ -188,6 +188,39 @@ describe('GestionCuentasService', function () {
     );
   });
 
+  describe('con el correo en pausa (D205)', function () {
+    it.each([
+      [
+        'invitar',
+        function () {
+          return servicio.invitar(
+            { nombre: 'A', correo: 'a@b.test', rolId: 31 },
+            'empresa',
+            ADMINISTRADOR,
+            'ip',
+          );
+        },
+      ],
+      [
+        'reenviar la invitación',
+        function () {
+          return servicio.reenviar(9, undefined, 'empresa', ADMINISTRADOR, 'ip');
+        },
+      ],
+      [
+        'restablecer',
+        function () {
+          return servicio.restablecer(9, 'empresa', ADMINISTRADOR, 'ip');
+        },
+      ],
+    ] as const)('%s no crea ni invalida nada y no gasta límites', async function (_caso, pedir) {
+      envio.exigirSinPausa.mockRejectedValue(new Error('en pausa'));
+      await expect(enContexto<unknown>(pedir)).rejects.toThrow('en pausa');
+      expect(limites.registrarEmision).not.toHaveBeenCalled();
+      expect(repositorio.enEmpresaActual).not.toHaveBeenCalled();
+    });
+  });
+
   describe('invitar', function () {
     it('sin entrada central responde 503 antes de crear nada', async function () {
       central.disponible.mockReturnValue(false);
@@ -236,6 +269,7 @@ describe('GestionCuentasService', function () {
         destinatario: 'ana@bodega.test',
         base: 'https://app.ejemplo.test/activar-cuenta?empresa=bodega',
         token: 'secreto',
+        venceEn: VENCE,
       });
       expect(respuesta.venceEn).toBe(VENCE.toISOString());
       expect(respuesta.usuario).toMatchObject({ id: 9, pendienteActivacion: true });

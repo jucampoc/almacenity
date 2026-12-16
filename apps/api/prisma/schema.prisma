@@ -281,6 +281,7 @@ model Empresa {
   solicitudesSeparacion   SolicitudSeparacionPerfil[]
   avisosCorreccion        AvisoCorreccionVinculo[]
   reenviosAviso           ReenvioAvisoVinculo[]
+  cierresAviso            CierreAvisoVinculo[]
   intentosAviso           IntentoAvisoVinculo[]
   cambiosCorreoContacto   CambioCorreoContacto[]
   rechazosTelefono        RechazoTelefonoCliente[]
@@ -301,21 +302,23 @@ model OperadorPlataforma {
   creadoEn           DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn      DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  verificacionesCorreo VerificacionCorreoOperador[]
-  sesiones             SesionOperador[]
-  factorTotp           FactorTotpOperador?
-  codigosRecuperacion  CodigoRecuperacionOperador[]
-  passkeys             PasskeyOperador[]
-  cambiosSubdominio    CambioSubdominioEmpresa[]
-  invitacionesDueno    InvitacionDueno[]
-  eventosEstado        EventoEstadoEmpresa[]
-  codigosEmpresa       CodigoEmpresa[]
-  revisionesReclamo    RevisionReclamoOperador[]
-  aprobacionesReclamo  AprobacionReclamoOperador[]
-  correccionesVinculo  CorreccionVinculoOperador[]
-  aprobacionesVinculo  AprobacionCorreccionVinculo[]
-  reenviosAviso        ReenvioAvisoVinculo[]
-  rechazosReenvio      RechazoReenvioAviso[]
+  verificacionesCorreo   VerificacionCorreoOperador[]
+  sesiones               SesionOperador[]
+  factorTotp             FactorTotpOperador?
+  codigosRecuperacion    CodigoRecuperacionOperador[]
+  passkeys               PasskeyOperador[]
+  cambiosSubdominio      CambioSubdominioEmpresa[]
+  invitacionesDueno      InvitacionDueno[]
+  eventosEstado          EventoEstadoEmpresa[]
+  codigosEmpresa         CodigoEmpresa[]
+  revisionesReclamo      RevisionReclamoOperador[]
+  aprobacionesReclamo    AprobacionReclamoOperador[]
+  correccionesVinculo    CorreccionVinculoOperador[]
+  aprobacionesVinculo    AprobacionCorreccionVinculo[]
+  reenviosAviso          ReenvioAvisoVinculo[]
+  cierresAviso           CierreAvisoVinculo[]
+  rechazosReenvio        RechazoReenvioAviso[]
+  reanudacionColaCorreos ReanudacionColaCorreo[]
 
   @@map("operadores_plataforma")
 }
@@ -995,8 +998,22 @@ enum EstadoAvisoVinculo {
   pendiente
   enviado
   no_entregado
+  cerrado
 
   @@map("estado_aviso_vinculo")
+}
+
+enum ResultadoCierreAviso {
+  entrega_confirmada
+  entrega_no_confirmada
+
+  @@map("resultado_cierre_aviso")
+}
+
+enum EvidenciaCierreAviso {
+  estado_proveedor
+
+  @@map("evidencia_cierre_aviso")
 }
 
 enum FalloAvisoVinculo {
@@ -1024,6 +1041,8 @@ model AvisoCorreccionVinculo {
   noReintentarAntesDe DateTime?          @map("no_reintentar_antes_de") @db.Timestamptz(3)
   revisionDesde       DateTime?          @map("revision_desde") @db.Timestamptz(3)
   resultadoIncierto   Boolean            @default(false) @map("resultado_incierto")
+  revisionAmbito      String?            @map("revision_ambito")
+  reanudacionId       String?            @map("reanudacion_id") @db.Uuid
   resueltoEn          DateTime?          @map("resuelto_en") @db.Timestamptz(3)
   creadoEn            DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn       DateTime           @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
@@ -1033,12 +1052,15 @@ model AvisoCorreccionVinculo {
   reclamo          ReclamoPerfilCliente?      @relation(fields: [empresaId, reclamoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "avisos_correccion_vinculo_reclamo_id_fkey")
   reenvios         ReenvioAvisoVinculo[]
   registroIntentos IntentoAvisoVinculo[]
+  cierre           CierreAvisoVinculo?
+  reanudacion      ReanudacionColaCorreo?     @relation(fields: [reanudacionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([empresaId, id])
   @@unique([correccionId, tipo])
   @@index([empresaId, correccionId])
   @@index([empresaId, reclamoId])
   @@index([estado, proximoIntentoEn])
+  @@index([revisionAmbito])
   @@map("avisos_correccion_vinculo")
 }
 
@@ -1096,11 +1118,53 @@ enum TipoAmbitoCorreo {
 
 model PlazoProveedorCorreo {
   ambitoHash      String           @id @map("ambito_hash")
+  identificador   String           @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tipo            TipoAmbitoCorreo
   noEnviarAntesDe DateTime         @map("no_enviar_antes_de") @db.Timestamptz(3)
   actualizadoEn   DateTime         @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
+  reanudaciones ReanudacionColaCorreo[]
+
   @@map("plazos_proveedor_correo")
+}
+
+model ReanudacionColaCorreo {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ambitoHash      String   @map("ambito_hash")
+  motivo          String
+  avisosAfectados Int      @map("avisos_afectados")
+  reanudadaPorId  Int      @map("reanudada_por")
+  reanudadaEn     DateTime @default(now()) @map("reanudada_en") @db.Timestamptz(3)
+
+  plazo        PlazoProveedorCorreo     @relation(fields: [ambitoHash], references: [ambitoHash], onDelete: Restrict, onUpdate: Restrict)
+  reanudadaPor OperadorPlataforma       @relation(fields: [reanudadaPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  avisos       AvisoCorreccionVinculo[]
+
+  @@index([ambitoHash, reanudadaEn])
+  @@index([reanudadaPorId])
+  @@map("reanudaciones_cola_correo")
+}
+
+model CierreAvisoVinculo {
+  id           Int                   @id @default(autoincrement())
+  empresaId    Int                   @map("empresa_id")
+  avisoId      Int                   @unique @map("aviso_id")
+  generacion   Int
+  intento      Int
+  resultado    ResultadoCierreAviso
+  evidencia    EvidenciaCierreAviso?
+  evidenciaEn  DateTime?             @map("evidencia_en") @db.Timestamptz(3)
+  motivo       String
+  cerradoPorId Int                   @map("cerrado_por")
+  cerradoEn    DateTime              @default(now()) @map("cerrado_en") @db.Timestamptz(3)
+
+  empresa    Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  aviso      AvisoCorreccionVinculo @relation(fields: [empresaId, avisoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "cierres_aviso_vinculo_aviso_id_fkey")
+  cerradoPor OperadorPlataforma     @relation(fields: [cerradoPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([empresaId, avisoId], map: "cierres_aviso_vinculo_empresa_id_aviso_id_key")
+  @@index([cerradoPorId])
+  @@map("cierres_aviso_vinculo")
 }
 
 enum EstadoIntentoAviso {
@@ -1130,6 +1194,7 @@ model IntentoAvisoVinculo {
 
   @@unique([avisoId, generacion, intento])
   @@index([empresaId, avisoId])
+  @@index([ambitoHash, iniciadoEn])
   @@map("intentos_aviso_vinculo")
 }
 

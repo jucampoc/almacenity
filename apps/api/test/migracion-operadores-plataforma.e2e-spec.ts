@@ -112,6 +112,7 @@ describe('Migración de operadores de plataforma (e2e)', function () {
 
     expect(resultado.restricciones).toEqual([
       { nombre: 'operadores_plataforma_avisos_separado_check', tipo: 'c' },
+      { nombre: 'operadores_plataforma_cola_separada_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_contrasena_hash_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_correo_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_nombre_check', tipo: 'c' },
@@ -256,7 +257,9 @@ describe('Migración de operadores de plataforma (e2e)', function () {
       await cliente.query('DROP TABLE rechazos_reenvio_aviso');
       await cliente.query('DROP TABLE reenvios_aviso_vinculo');
       await cliente.query('DROP TABLE intentos_aviso_vinculo');
+      await cliente.query('DROP TABLE cierres_aviso_vinculo');
       await cliente.query('DROP TABLE avisos_correccion_vinculo');
+      await cliente.query('DROP TABLE reanudaciones_cola_correo');
       await cliente.query('DROP TABLE aprobaciones_correccion_operador');
       await cliente.query('DROP TABLE correcciones_vinculo_operador');
       await cliente.query('DROP TABLE aprobaciones_reclamo_operador');

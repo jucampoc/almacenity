@@ -48,10 +48,13 @@ const TABLAS_PLATAFORMA = [
   'rechazos_reenvio_aviso',
   'rechazos_reenvio_suprimidos',
   'plazos_proveedor_correo',
+  'cierres_aviso_vinculo',
+  'reanudaciones_cola_correo',
 ];
 const LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
 const RUTAS_PLATAFORMA = [
   'GET /api/plataforma/avisos-vinculo/en-revision',
+  'GET /api/plataforma/cola-correo',
   'GET /api/plataforma/correcciones-vinculo',
   'GET /api/plataforma/correcciones-vinculo/:id',
   'GET /api/plataforma/correcciones-vinculo/solicitudes',
@@ -64,7 +67,9 @@ const RUTAS_PLATAFORMA = [
   'GET /api/plataforma/sesion',
   'PATCH /api/plataforma/empresas/:id/codigo',
   'PATCH /api/plataforma/empresas/:id/subdominio',
+  'POST /api/plataforma/avisos-vinculo/:id/cierre',
   'POST /api/plataforma/avisos-vinculo/:id/reenvio',
+  'POST /api/plataforma/cola-correo/:id/reanudacion',
   'POST /api/plataforma/correcciones-vinculo/:id/aprobacion',
   'POST /api/plataforma/correcciones-vinculo/revinculaciones',
   'POST /api/plataforma/correcciones-vinculo/separaciones',
@@ -92,6 +97,7 @@ const RUTAS_PLATAFORMA = [
 ];
 const RUTAS_SOPORTE = [
   'GET /api/plataforma/avisos-vinculo/en-revision',
+  'GET /api/plataforma/cola-correo',
   'GET /api/plataforma/correcciones-vinculo',
   'GET /api/plataforma/correcciones-vinculo/:id',
   'GET /api/plataforma/correcciones-vinculo/solicitudes',
@@ -415,7 +421,7 @@ describe('Separación entre plataforma y empresas (e2e)', function () {
       const tablas = await tablasPublicas();
       expect(
         tablas.filter(function (tabla) {
-          return /operador|webauthn|cambios_subdominio|invitaciones_dueno|eventos_estado_empresa|codigos_empresa|reenvios_aviso|rechazos_reenvio|plazos_proveedor/.test(
+          return /operador|webauthn|cambios_subdominio|invitaciones_dueno|eventos_estado_empresa|codigos_empresa|reenvios_aviso|rechazos_reenvio|plazos_proveedor|cierres_aviso|reanudaciones_cola/.test(
             tabla,
           );
         }),

@@ -41,6 +41,16 @@ async function conPlazoVigente(tx: Prisma.TransactionClient, ambito: AmbitoPlazo
   return plazo !== null;
 }
 
+async function conCupo(
+  tx: Prisma.TransactionClient,
+  ambito: AmbitoPlazo,
+  avisosPorMinuto: number,
+): Promise<boolean> {
+  const [{ cupo }] = await tx.$queryRaw<{ cupo: boolean }[]>`
+    SELECT public.cupo_avisos_disponible(${ambito.huella}, ${avisosPorMinuto}::integer) AS cupo`;
+  return cupo;
+}
+
 async function registrarPlazo(
   tx: Prisma.TransactionClient,
   ambito: AmbitoPlazo,
@@ -166,7 +176,7 @@ export class AvisosVinculoRepository {
         UPDATE avisos_correccion_vinculo a
         SET no_reintentar_antes_de = GREATEST(a.no_reintentar_antes_de, e.plazo),
           proximo_intento_en = GREATEST(a.no_reintentar_antes_de, e.plazo),
-          ultimo_fallo = COALESCE(a.ultimo_fallo, 'plazo_proveedor'), revision_desde = now(),
+          revision_ambito = ${ambito.huella}, ultimo_fallo = COALESCE(a.ultimo_fallo, 'plazo_proveedor'), revision_desde = now(),
           actualizado_en = now()
         FROM elegidos e WHERE a.id = e.id`;
     });
@@ -176,9 +186,10 @@ export class AvisosVinculoRepository {
     empresaId: number,
     esperasMs: readonly number[],
     ambito: AmbitoPlazo,
+    avisosPorMinuto: number,
   ): Promise<AvisoTomado | null> {
     return this.prisma.enEmpresaDeSesion(empresaId, async function (tx) {
-      if (await conPlazoVigente(tx, ambito)) {
+      if ((await conPlazoVigente(tx, ambito)) || !(await conCupo(tx, ambito, avisosPorMinuto))) {
         return null;
       }
       const [aviso] = await tx.$queryRaw<AvisoTomado[]>`
@@ -290,7 +301,7 @@ export class AvisosVinculoRepository {
       if (plazoMs !== null) {
         await registrarPlazo(tx, ambito, plazoMs);
       }
-      if (!actual || actual.estado === 'enviado') {
+      if (!actual || actual.estado === 'enviado' || actual.estado === 'cerrado') {
         return;
       }
       if (plazoMs !== null) {
@@ -313,6 +324,7 @@ export class AvisosVinculoRepository {
           UPDATE avisos_correccion_vinculo
           SET ultimo_fallo = CASE WHEN ${incierto} THEN ultimo_fallo ELSE 'envio_fallido' END,
             revision_desde = COALESCE(revision_desde, now()), resultado_incierto = ${incierto},
+            revision_ambito = CASE WHEN NOT ${incierto} THEN ${ambito.huella} END,
             proximo_intento_en = no_reintentar_antes_de, actualizado_en = now()
           WHERE id = ${aviso.id}`;
       } else if (vigente && esperaMs === null) {

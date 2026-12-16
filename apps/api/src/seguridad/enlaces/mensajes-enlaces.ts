@@ -4,6 +4,8 @@ import type { MensajeTransaccional } from '../../comun/correo/correo-transaccion
 
 export const MENSAJE_ENLACE_NO_VALIDO =
   'El enlace no es válido o ya venció. Solicita uno nuevo si lo necesitas.';
+export const MENSAJE_CORREO_PAUSADO =
+  'El envío de correos está en pausa por pedido del proveedor. No se creó ningún enlace ni código: inténtalo más tarde.';
 export const MENSAJE_ENVIO_NO_DISPONIBLE =
   'No se pudo enviar el correo en este momento. Intenta de nuevo más tarde.';
 

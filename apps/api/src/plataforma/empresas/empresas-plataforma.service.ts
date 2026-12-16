@@ -228,6 +228,7 @@ export class EmpresasPlataformaService {
     if (!origen) {
       throw new ServiceUnavailableException(MENSAJE_ENLACES_NO_DISPONIBLES);
     }
+    await this.envio.exigirSinPausa();
     const correo = normalizarCorreoCuenta(datos.correo);
     await this.limites.registrarEmision({
       proposito: 'invitacion_primer_administrador',
@@ -257,6 +258,7 @@ export class EmpresasPlataformaService {
             emitida.codigoEmpresa as string,
           ),
           token,
+          venceEn: emitida.venceEn as Date,
         });
         return { empresaId, venceEn: emitida.venceEn as Date };
       case 'inexistente':

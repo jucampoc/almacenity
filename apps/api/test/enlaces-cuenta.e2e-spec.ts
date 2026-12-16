@@ -515,6 +515,7 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
         destinatario: emitido.correo,
         base: 'http://localhost:5173/cuenta/enlace',
         token: emitido.token,
+        venceEn: emitido.venceEn,
       });
       const [mensaje] = buzon.mensajes();
       expect(mensaje.destinatario).toBe(correo);

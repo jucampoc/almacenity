@@ -5,20 +5,26 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
   AvisoVinculo,
   BloqueoAvisos,
+  CierreAviso,
   MotivoRevisionAviso,
   PaginaAvisosEnRevision,
+  ResultadoCierreRegistrado,
   ResultadoReenvioAviso,
+  SolicitudCierreAviso,
   SolicitudReenvioAviso,
   UltimoIntentoAviso,
 } from '@almacenity/tipos';
-import { EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
+import type { ResultadoConsultaCorreo } from '../../comun/correo/correo-transaccional';
+import { AvisoNoEnviado, EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
 import {
   bloqueoDeAvisos,
+  claveDeEntrega,
   leerEsperasAvisos,
   VARIABLE_ESPERAS_AVISOS,
 } from '../../ventas/compra/reglas-avisos-vinculo';
@@ -45,6 +51,14 @@ export const MENSAJE_AVISO_INCIERTO =
 export const AVISOS_EN_REVISION_POR_PAGINA = 20;
 export const MENSAJE_LIMITE_REENVIOS =
   'Cada aviso admite tres reenvíos en 24 horas, con al menos 15 minutos entre ellos. Consulta en el aviso desde cuándo se puede reenviar.';
+export const MENSAJE_MOTIVO_NO_ADMITIDO =
+  'Revisa el motivo: entre 10 y 500 caracteres, sin correos, teléfonos, códigos ni enlaces.';
+export const MENSAJE_CIERRE_CAMBIADO =
+  'El aviso cambió o ya no tiene un resultado incierto. Vuelve a consultarlo antes de cerrarlo.';
+export const MENSAJE_SIN_EVIDENCIA =
+  'El proveedor no confirma que entregó este envío. Puedes cerrarlo sin reenvío, con la entrega sin confirmar.';
+export const MENSAJE_CONSULTA_FALLIDA =
+  'No se pudo consultar al proveedor de correo. El aviso no cambió: inténtalo más tarde.';
 export const MENSAJE_REENVIO_INVALIDO = 'Revisa el motivo del reenvío.';
 
 export interface AvisosConBloqueo {
@@ -66,7 +80,19 @@ function aIntento(intento: UltimoIntentoAviso | null): UltimoIntentoAviso | null
   );
 }
 
-function proximoIntento(fila: FilaAviso): string | null {
+function aCierre(cierre: CierreAviso | null): CierreAviso | null {
+  return (
+    cierre && {
+      ...cierre,
+      cerradoEn: new Date(cierre.cerradoEn).toISOString(),
+      evidenciaEn: aFecha(cierre.evidenciaEn),
+    }
+  );
+}
+
+function proximoIntento(
+  fila: Pick<FilaAviso, 'motivoRevision' | 'proximoIntentoEn' | 'plazoProveedorEn'>,
+): string | null {
   if (fila.motivoRevision || !fila.proximoIntentoEn) {
     return null;
   }
@@ -75,14 +101,22 @@ function proximoIntento(fila: FilaAviso): string | null {
   ).toISOString();
 }
 
-function aAviso(fila: FilaAviso): AvisoVinculo {
+function aAviso(
+  { ambitoIntento, ...fila }: FilaAviso,
+  ambito: string,
+  admiteConsulta: boolean,
+): AvisoVinculo {
   return {
     ...fila,
+    cierre: aCierre(fila.cierre),
+    reanudadoEn: aFecha(fila.reanudadoEn),
+    entregaConsultable:
+      admiteConsulta && fila.motivoRevision === 'resultado_incierto' && ambitoIntento === ambito,
     proximoIntentoEn: proximoIntento(fila),
     ultimoIntento: aIntento(fila.ultimoIntento),
     resueltoEn: fila.resueltoEn?.toISOString() ?? null,
     reenvioDisponibleEn: fila.reenvioDisponibleEn?.toISOString() ?? null,
-    plazoProveedorEn: fila.plazoProveedorEn?.toISOString() ?? null,
+    plazoProveedorEn: fila.estado === 'cerrado' ? null : aFecha(fila.plazoProveedorEn),
     reenvios: fila.reenvios.map(function (reenvio) {
       return {
         ...reenvio,
@@ -114,8 +148,11 @@ export class AvisosPlataformaService {
     const filas = await disponible(function () {
       return repositorio.listar(hashSesion, origen, ambito);
     });
+    const admiteConsulta = this.envio.admiteConsulta();
     return {
-      avisos: filas.map(aAviso),
+      avisos: filas.map(function (fila) {
+        return aAviso(fila, ambito, admiteConsulta);
+      }),
       bloqueoAvisos: bloqueoDeAvisos(this.esperasMs, this.envio.disponible()),
     };
   }
@@ -198,6 +235,78 @@ export class AvisosPlataformaService {
         throw conflicto(MENSAJE_AVISO_INCIERTO, 'resultado_incierto');
       default:
         throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
+    }
+  }
+
+  async cerrar(
+    sesion: SesionPlataformaActual,
+    id: number,
+    solicitud: SolicitudCierreAviso,
+  ): Promise<ResultadoCierreRegistrado> {
+    const repositorio = this.repositorio;
+    const hash = hashDeIdentificadorSesion(sesion.identificador);
+    if (solicitud.resultado === 'entrega_confirmada') {
+      await this.exigirEntregaConfirmada(hash, id, solicitud.generacion);
+    }
+    const registrado = await disponible(function () {
+      return repositorio.cerrar(hash, {
+        id,
+        generacion: solicitud.generacion,
+        resultado: solicitud.resultado,
+        motivo: solicitud.motivo.normalize('NFC').trim(),
+      });
+    });
+    switch (registrado) {
+      case 'registrada':
+        return { id, resultado: solicitud.resultado };
+      case 'invalida':
+        throw new BadRequestException(MENSAJE_MOTIVO_NO_ADMITIDO);
+      default:
+        throw this.errorDeCierre(registrado);
+    }
+  }
+
+  private errorDeCierre(resultado: string | undefined | null): HttpException {
+    switch (resultado) {
+      case 'reautenticacion':
+        return reautenticacionPendiente();
+      case 'inexistente':
+        return new NotFoundException(MENSAJE_AVISO_INEXISTENTE);
+      case 'estado':
+        return conflicto(MENSAJE_CIERRE_CAMBIADO, null);
+      default:
+        return new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
+    }
+  }
+
+  private async exigirEntregaConfirmada(
+    hash: string,
+    id: number,
+    generacion: number,
+  ): Promise<void> {
+    const repositorio = this.repositorio;
+    const preparado = await disponible(function () {
+      return repositorio.prepararCierre(hash, id, generacion);
+    });
+    if (preparado?.resultado !== 'lista') {
+      throw this.errorDeCierre(preparado?.resultado);
+    }
+    if (!this.envio.admiteConsulta() || preparado.ambito !== this.envio.ambito().huella) {
+      throw conflicto(MENSAJE_SIN_EVIDENCIA, 'sin_evidencia');
+    }
+    let respuesta: ResultadoConsultaCorreo;
+    try {
+      respuesta = await this.envio.consultar(
+        claveDeEntrega(preparado.identificador as string, generacion),
+      );
+    } catch (error) {
+      if (error instanceof AvisoNoEnviado && error.reintentarEnSegundos !== undefined) {
+        throw conflicto(MENSAJE_AVISO_CON_PLAZO, 'plazo_proveedor');
+      }
+      throw new ServiceUnavailableException(MENSAJE_CONSULTA_FALLIDA);
+    }
+    if (respuesta !== 'entregado') {
+      throw conflicto(MENSAJE_SIN_EVIDENCIA, 'sin_evidencia');
     }
   }
 }

@@ -10,7 +10,11 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import type { PaginaAvisosEnRevision, ResultadoReenvioAviso } from '@almacenity/tipos';
+import type {
+  PaginaAvisosEnRevision,
+  ResultadoCierreRegistrado,
+  ResultadoReenvioAviso,
+} from '@almacenity/tipos';
 import {
   AuditaReenvioSinPermiso,
   ControladorPlataforma,
@@ -21,7 +25,7 @@ import type {
   SolicitudPlataforma,
 } from '../autenticacion/solicitud-plataforma';
 import { AvisosPlataformaService } from './avisos-plataforma.service';
-import { ListarRevisionDto, ReenviarAvisoDto } from './dto/avisos-vinculo.dto';
+import { CerrarAvisoDto, ListarRevisionDto, ReenviarAvisoDto } from './dto/avisos-vinculo.dto';
 
 @ControladorPlataforma()
 @Controller('plataforma/avisos-vinculo')
@@ -52,5 +56,16 @@ export class AvisosPlataformaController {
     @Req() solicitud: SolicitudPlataforma,
   ): Promise<ResultadoReenvioAviso> {
     return this.avisos.reenviar(solicitud.sesionPlataforma as SesionPlataformaActual, id, cuerpo);
+  }
+
+  @PermisoPlataforma('plataforma.avisos_vinculo.reenviar')
+  @Post(':id/cierre')
+  @HttpCode(200)
+  cerrar(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() cuerpo: CerrarAvisoDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<ResultadoCierreRegistrado> {
+    return this.avisos.cerrar(solicitud.sesionPlataforma as SesionPlataformaActual, id, cuerpo);
   }
 }

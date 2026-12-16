@@ -469,6 +469,22 @@ const CASOS_LLAVE: CasoLlave[] = [
     },
   },
   {
+    llave: 'cierres_aviso_vinculo_aviso_id_fkey',
+    tabla: 'cierres_aviso_vinculo',
+    fila: async function (cliente, destino, propia) {
+      const aviso = await avisoEn(cliente, destino);
+      return {
+        empresa_id: propia.empresaId,
+        aviso_id: aviso.id,
+        generacion: 1,
+        intento: 1,
+        resultado: 'entrega_no_confirmada',
+        motivo: 'Motivo de prueba',
+        cerrado_por: await operadorEn(cliente),
+      };
+    },
+  },
+  {
     llave: 'avisos_correccion_vinculo_reclamo_id_fkey',
     tabla: 'avisos_correccion_vinculo',
     fila: async function (cliente, destino, propia) {
@@ -988,7 +1004,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
   });
 
   describe('llaves foráneas hacia registros padre de la misma empresa', function () {
-    it('cubre las 42 llaves entre tablas de negocio', async function () {
+    it('cubre las 43 llaves entre tablas de negocio', async function () {
       const llaves = await prisma.$queryRawUnsafe<{ nombre: string }[]>(
         `SELECT c."conname" AS "nombre" FROM pg_constraint c
          WHERE c."contype" = 'f' AND c."connamespace" = 'public'::regnamespace
@@ -1002,7 +1018,9 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
              'cambios_subdominio_empresa'::regclass, 'invitaciones_dueno'::regclass,
              'eventos_estado_empresa'::regclass, 'codigos_empresa'::regclass,
              'aprobaciones_reclamo_operador'::regclass,
-             'aprobaciones_correccion_operador'::regclass)
+             'aprobaciones_correccion_operador'::regclass,
+             'reanudaciones_cola_correo'::regclass)
+           AND c."confrelid" <> 'reanudaciones_cola_correo'::regclass
            AND c."confrelid" <> 'operadores_plataforma'::regclass
          ORDER BY c."conname"::text COLLATE "C"`,
       );

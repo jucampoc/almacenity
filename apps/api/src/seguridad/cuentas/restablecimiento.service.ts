@@ -45,6 +45,7 @@ export class RestablecimientoService {
     contexto: ContextoCentral,
   ): Promise<RespuestaSolicitudEnviada> {
     this.central.exigir(contexto);
+    await this.envio.exigirSinPausa();
     const correo = normalizarCorreoCuenta(solicitud.correo);
     const empresa = await this.central.empresa(solicitud.codigoEmpresa);
     await this.limites.registrarEmision({
@@ -90,6 +91,7 @@ export class RestablecimientoService {
       destinatario: enlace.correo,
       base: this.central.baseEnlace(RUTA_RESTABLECER_CONTRASENA, codigoEmpresa),
       token: enlace.token,
+      venceEn: enlace.venceEn,
     });
   }
 

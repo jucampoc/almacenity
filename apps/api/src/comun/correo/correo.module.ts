@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common';
-import { CORREO_TRANSACCIONAL } from './correo-transaccional';
+import { CorreoSalienteService } from './correo-saliente.service';
+import { PlazosCorreoRepository } from './plazos-correo.repository';
 import { PROVEEDOR_CORREO_TRANSACCIONAL } from './proveedor-correo-transaccional';
 
 @Module({
-  providers: [PROVEEDOR_CORREO_TRANSACCIONAL],
-  exports: [CORREO_TRANSACCIONAL],
+  providers: [PROVEEDOR_CORREO_TRANSACCIONAL, PlazosCorreoRepository, CorreoSalienteService],
+  exports: [CorreoSalienteService],
 })
 export class CorreoModule {}

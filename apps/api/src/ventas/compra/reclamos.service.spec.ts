@@ -93,7 +93,11 @@ describe('ReclamosService', function () {
     usar: jest.fn(),
   };
   const limites = { exigir: jest.fn(), registrarFallo: jest.fn(), registrarExito: jest.fn() };
-  const envio = { disponible: jest.fn(), enviarCodigoReclamo: jest.fn() };
+  const envio = {
+    disponible: jest.fn(),
+    enviarCodigoReclamo: jest.fn(),
+    exigirSinPausa: jest.fn(),
+  };
   let tareas: TareasCuentasService;
   let servicio: ReclamosService;
 
@@ -263,6 +267,17 @@ describe('ReclamosService', function () {
     expect(destinatario).toBe(CORREO);
     expect(hash).toBe(hashCodigoRegistro(4, 9, codigo));
     expect(repositorio.vincular).not.toHaveBeenCalled();
+  });
+
+  it('con el correo en pausa no emite el código ni gasta límites (D205)', async function () {
+    envio.exigirSinPausa.mockRejectedValue(new Error('en pausa'));
+    await expect(
+      servicio.porCorreo(usuario(), { correo: CORREO, confirmo: true }, 'ip'),
+    ).rejects.toThrow('en pausa');
+    await tareas.esperar();
+    expect(limites.registrarFallo).not.toHaveBeenCalled();
+    expect(codigos.emitir).not.toHaveBeenCalled();
+    expect(repositorio.registrarCaso).not.toHaveBeenCalled();
   });
 
   it.each([

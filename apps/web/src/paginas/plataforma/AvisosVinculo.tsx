@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { Send, TriangleAlert } from 'lucide-react';
-import type { AvisoVinculo, BloqueoAvisos } from '@almacenity/tipos';
-import { reenviarAviso } from '../../api/soporte';
+import type { AvisoVinculo, BloqueoAvisos, ResultadoCierreAviso } from '@almacenity/tipos';
+import { cerrarAviso, reenviarAviso } from '../../api/soporte';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
-import { FormularioDecision } from './FormularioDecision';
+import { FormularioDecision, type OpcionDecision } from './FormularioDecision';
 import {
   CLASES_TARJETA,
   PERMISO_REENVIAR,
   TEXTO_BLOQUEO_AVISOS,
+  TEXTO_CIERRE_AVISO,
   TEXTO_ESTADO_AVISO,
   TEXTO_ESTADO_INTENTO,
   TEXTO_FALLO_AVISO,
@@ -27,7 +28,7 @@ interface PropiedadesAvisosVinculo {
 
 interface PropiedadesAviso {
   aviso: AvisoVinculo;
-  alReenviar?: () => void;
+  alResolver?: () => void;
 }
 
 function admiteReenvio(aviso: AvisoVinculo): boolean {
@@ -43,7 +44,42 @@ function sePuedeReenviar(aviso: AvisoVinculo): boolean {
   );
 }
 
-function Aviso({ aviso, alReenviar }: PropiedadesAviso) {
+type DecisionAviso = 'reenviar' | ResultadoCierreAviso;
+
+const OPCION_REENVIAR: OpcionDecision<DecisionAviso> = {
+  valor: 'reenviar',
+  texto: 'Reenviar solo el correo',
+  ayuda:
+    'Empieza un envío nuevo con sus propios intentos. El perfil, la cuenta, el vínculo y los pedidos no cambian. La persona puede recibir el aviso más de una vez.',
+};
+const OPCION_REENVIAR_INCIERTO: OpcionDecision<DecisionAviso> = {
+  valor: 'reenviar',
+  texto: 'Reenviar aunque el correo pueda llegar dos veces',
+  ayuda:
+    'No se sabe si el envío anterior llegó. Tu decisión queda registrada con tu cuenta. El perfil, la cuenta, el vínculo y los pedidos no cambian.',
+};
+const OPCION_CERRAR: OpcionDecision<DecisionAviso> = {
+  valor: 'entrega_no_confirmada',
+  texto: 'Cerrar sin reenviar; entrega no confirmada',
+  ayuda: 'No se envía nada más. El registro no dirá que el correo llegó. No se puede deshacer.',
+};
+const OPCION_CONFIRMAR: OpcionDecision<DecisionAviso> = {
+  valor: 'entrega_confirmada',
+  texto: 'Cerrar con la entrega confirmada por el proveedor',
+  ayuda:
+    'El sistema le pregunta al proveedor por este envío. Solo se cierra si responde que lo entregó.',
+};
+
+function opcionesDe(aviso: AvisoVinculo): OpcionDecision<DecisionAviso>[] {
+  const incierto = aviso.motivoRevision === 'resultado_incierto';
+  return [
+    ...(sePuedeReenviar(aviso) ? [incierto ? OPCION_REENVIAR_INCIERTO : OPCION_REENVIAR] : []),
+    ...(incierto && aviso.entregaConsultable ? [OPCION_CONFIRMAR] : []),
+    ...(incierto ? [OPCION_CERRAR] : []),
+  ];
+}
+
+function Aviso({ aviso, alResolver }: PropiedadesAviso) {
   return (
     <li className="flex flex-col gap-2 border-t border-borde pt-4 first:border-t-0 first:pt-0">
       <p className="flex flex-wrap items-center gap-2 text-cuerpo text-texto">
@@ -64,17 +100,19 @@ function Aviso({ aviso, alReenviar }: PropiedadesAviso) {
           Próximo intento desde: {formatearFechaHora(aviso.proximoIntentoEn)}
         </p>
       )}
-      {aviso.estado !== 'enviado' && !aviso.destinatarioVerificado && (
-        <p className="flex items-start gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto">
-          <TriangleAlert
-            size={TAMANO_ICONO.control}
-            className="mt-0.5 shrink-0"
-            aria-hidden="true"
-          />
-          Bloqueado: la cuenta no tiene un correo de acceso verificado. El aviso se conserva hasta
-          que la persona verifique uno; el soporte no puede escribir otra dirección.
-        </p>
-      )}
+      {aviso.estado !== 'enviado' &&
+        aviso.estado !== 'cerrado' &&
+        !aviso.destinatarioVerificado && (
+          <p className="flex items-start gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto">
+            <TriangleAlert
+              size={TAMANO_ICONO.control}
+              className="mt-0.5 shrink-0"
+              aria-hidden="true"
+            />
+            Bloqueado: la cuenta no tiene un correo de acceso verificado. El aviso se conserva hasta
+            que la persona verifique uno; el soporte no puede escribir otra dirección.
+          </p>
+        )}
       {aviso.ultimoIntento && (
         <p className="text-cuerpo-pequeno text-texto-suave">
           Último intento: {formatearFechaHora(aviso.ultimoIntento.iniciadoEn)}.{' '}
@@ -105,6 +143,26 @@ function Aviso({ aviso, alReenviar }: PropiedadesAviso) {
           reenvíos en 24 horas, con 15 minutos entre ellos.
         </p>
       )}
+      {aviso.reanudadoEn && (
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          El soporte reanudó su cola el {formatearFechaHora(aviso.reanudadoEn)}.
+        </p>
+      )}
+      {aviso.cierre && (
+        <div className="flex flex-col gap-1 rounded-md bg-fondo p-3">
+          <p className="text-cuerpo-pequeno font-semibold text-texto">
+            {TEXTO_CIERRE_AVISO[aviso.cierre.resultado]}
+          </p>
+          <p className="text-cuerpo break-words whitespace-pre-wrap text-texto">
+            {aviso.cierre.motivo}
+          </p>
+          <p className="text-cuerpo-pequeno text-texto-suave">
+            Por {aviso.cierre.cerradoPor} el {formatearFechaHora(aviso.cierre.cerradoEn)}
+            {aviso.cierre.evidenciaEn &&
+              `. El proveedor lo confirmó el ${formatearFechaHora(aviso.cierre.evidenciaEn)}`}
+          </p>
+        </div>
+      )}
       {aviso.reenvios.length > 0 && (
         <ol aria-label="Reenvíos pedidos" className="flex flex-col gap-2">
           {aviso.reenvios.map(function (reenvio) {
@@ -132,14 +190,14 @@ function Aviso({ aviso, alReenviar }: PropiedadesAviso) {
           })}
         </ol>
       )}
-      {alReenviar && (
+      {alResolver && (
         <button
           type="button"
-          onClick={alReenviar}
+          onClick={alResolver}
           className={`${CLASES_BOTON_SECUNDARIO} self-start`}
         >
           <Send size={TAMANO_ICONO.control} aria-hidden="true" />
-          Reenviar aviso
+          {aviso.motivoRevision === 'resultado_incierto' ? 'Resolver aviso' : 'Reenviar aviso'}
         </button>
       )}
     </li>
@@ -152,8 +210,8 @@ export function AvisosVinculo({ avisos, bloqueo, nota }: PropiedadesAvisosVincul
   if (avisos.length === 0) {
     return null;
   }
-  const porReenviar = avisos.find(function (aviso) {
-    return aviso.id === elegido && sePuedeReenviar(aviso);
+  const porResolver = avisos.find(function (aviso) {
+    return aviso.id === elegido && opcionesDe(aviso).length > 0;
   });
   return (
     <div className="flex flex-col gap-4">
@@ -174,16 +232,16 @@ export function AvisosVinculo({ avisos, bloqueo, nota }: PropiedadesAvisosVincul
         )}
         <ul className="flex flex-col gap-4">
           {avisos.map(function (aviso) {
-            const reenviable =
-              sePuedeReenviar(aviso) &&
-              aviso.id !== porReenviar?.id &&
+            const resoluble =
+              opcionesDe(aviso).length > 0 &&
+              aviso.id !== porResolver?.id &&
               permisos.includes(PERMISO_REENVIAR);
             return (
               <Aviso
                 key={aviso.id}
                 aviso={aviso}
-                alReenviar={
-                  reenviable
+                alResolver={
+                  resoluble
                     ? function () {
                         asignarElegido(aviso.id);
                       }
@@ -194,30 +252,23 @@ export function AvisosVinculo({ avisos, bloqueo, nota }: PropiedadesAvisosVincul
           })}
         </ul>
       </section>
-      {porReenviar && (
+      {porResolver && (
         <FormularioDecision
-          key={`${porReenviar.id}-${porReenviar.motivoRevision ?? ''}`}
-          titulo={`Reenviar el aviso ${TEXTO_TIPO_AVISO[porReenviar.tipo].toLowerCase()}`}
-          opciones={[
-            porReenviar.motivoRevision === 'resultado_incierto'
-              ? {
-                  valor: 'reenviar',
-                  texto: 'Reenviar aunque el correo pueda llegar dos veces',
-                  ayuda:
-                    'No se sabe si el envío anterior llegó. Tu decisión queda registrada con tu cuenta. El perfil, la cuenta, el vínculo y los pedidos no cambian.',
-                }
-              : {
-                  valor: 'reenviar',
-                  texto: 'Reenviar solo el correo',
-                  ayuda:
-                    'Empieza un envío nuevo con sus propios intentos. El perfil, la cuenta, el vínculo y los pedidos no cambian. La persona puede recibir el aviso más de una vez.',
-                },
-          ]}
-          registrar={function (_decision, motivo) {
-            return reenviarAviso(porReenviar.id, {
-              generacion: porReenviar.generacion,
+          key={`${porResolver.id}-${porResolver.motivoRevision ?? ''}`}
+          titulo={`${porResolver.motivoRevision === 'resultado_incierto' ? 'Resolver' : 'Reenviar'} el aviso ${TEXTO_TIPO_AVISO[porResolver.tipo].toLowerCase()}`}
+          opciones={opcionesDe(porResolver)}
+          registrar={function (decision, motivo): Promise<unknown> {
+            if (decision !== 'reenviar') {
+              return cerrarAviso(porResolver.id, {
+                generacion: porResolver.generacion,
+                resultado: decision,
+                motivo,
+              });
+            }
+            return reenviarAviso(porResolver.id, {
+              generacion: porResolver.generacion,
               motivo,
-              ...(porReenviar.motivoRevision === 'resultado_incierto' && { aceptaDuplicado: true }),
+              ...(porResolver.motivoRevision === 'resultado_incierto' && { aceptaDuplicado: true }),
             });
           }}
         />

@@ -97,6 +97,7 @@ export class CambioCorreoService {
     if (!usuario) {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
+    await this.envio.exigirSinPausa();
     await this.reautenticar(actual, solicitud);
     const empresaId = usuario.empresaId;
     const correoNuevo = normalizarCorreoCuenta(solicitud.correoNuevo);
@@ -147,6 +148,7 @@ export class CambioCorreoService {
       destinatario: emision.enlace.correo,
       base: this.central.baseEnlace(RUTA_CONFIRMAR_CORREO, emision.codigoEmpresa),
       token: emision.enlace.token,
+      venceEn: emision.enlace.venceEn,
     });
     if (emision.anterior) {
       await this.envio.avisar('cambio_correo_solicitado', normalizarCorreoCuenta(emision.anterior));
@@ -158,6 +160,7 @@ export class CambioCorreoService {
     contexto: ContextoCentral,
   ): Promise<RespuestaSolicitudEnviada> {
     this.central.exigir(contexto);
+    await this.envio.exigirSinPausa();
     const empresa = await this.central.empresa(solicitud.codigoEmpresa);
     if (!empresa) {
       throw enlaceNoValido();

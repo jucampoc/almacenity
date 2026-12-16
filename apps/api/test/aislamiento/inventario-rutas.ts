@@ -131,6 +131,18 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (D202): lista los avisos en revisión de todas las empresas, con plataforma.reclamos.ver; sin correos ni identificadores de cuentas o perfiles.',
   },
+  'POST /api/plataforma/avisos-vinculo/:id/cierre': {
+    exclusion:
+      'Ruta de plataforma (D203): cierra sin reenviar un aviso con resultado incierto, con una función acotada, permiso propio y reautenticación; no cambia vínculos ni pedidos.',
+  },
+  'GET /api/plataforma/cola-correo': {
+    exclusion:
+      'Ruta de plataforma (D204): ámbitos del proveedor con avisos detenidos y sus totales, con plataforma.reclamos.ver; sin empresas, cuentas ni correos.',
+  },
+  'POST /api/plataforma/cola-correo/:id/reanudacion': {
+    exclusion:
+      'Ruta de plataforma (D204): devuelve a la cola los avisos que detuvo el plazo de un ámbito, con una función acotada, permiso propio y reautenticación.',
+  },
   'POST /api/plataforma/avisos-vinculo/:id/reenvio': {
     exclusion:
       'Ruta de plataforma (D188): abre otra generación de entrega de un aviso sin entregar, con una función acotada, permiso propio y reautenticación; no cambia vínculos ni pedidos.',

@@ -7,14 +7,36 @@ import {
   esperaDeReintentoMs,
   exigeRevision,
   ESPERAS_INICIALES_AVISOS,
+  leerAvisosPorMinuto,
   leerEsperasAvisos,
   maximoIntentosAviso,
+  MENSAJE_AVISOS_POR_MINUTO_NO_VALIDOS,
   MENSAJE_ESPERAS_AVISOS_NO_VALIDAS,
-  plazoDelProveedorMs,
 } from './reglas-avisos-vinculo';
-import { RETRY_AFTER_REPRESENTABLE_S } from '../../comun/correo/correo-transaccional';
+import {
+  plazoDelProveedorMs,
+  RETRY_AFTER_REPRESENTABLE_S,
+} from '../../comun/correo/correo-transaccional';
 
 const ESPERAS = [60_000, 300_000, 900_000, 3_600_000, 21_600_000];
+
+describe('cupo de avisos por minuto (D204)', function () {
+  it.each([
+    [undefined, 20],
+    ['', 20],
+    ['1', 1],
+    [' 45 ', 45],
+    ['1000', 1000],
+  ])('%j permite %i', function (valor, maximo) {
+    expect(leerAvisosPorMinuto(valor)).toBe(maximo);
+  });
+
+  it.each(['0', '-1', '1.5', '1001', '1e3', 'muchos'])('rechaza %j', function (valor) {
+    expect(function () {
+      leerAvisosPorMinuto(valor);
+    }).toThrow(MENSAJE_AVISOS_POR_MINUTO_NO_VALIDOS);
+  });
+});
 
 describe('esperas de los avisos de vinculación (D186, D187, D189, D193)', function () {
   it('sin configurar no inventa valores', function () {

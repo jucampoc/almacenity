@@ -80,6 +80,7 @@ export class RegistroClientesService {
     contexto: ContextoCentral,
   ): Promise<RespuestaSolicitudEnviada> {
     this.condiciones(contexto);
+    await this.envio.exigirSinPausa();
     const correo = normalizarCorreoCuenta(solicitud.correo);
     const intento: IntentoCuenta = {
       operacion: 'registro_cliente',
@@ -102,6 +103,7 @@ export class RegistroClientesService {
   private async emitir(empresaId: number, correo: string): Promise<void> {
     const repositorio = this.repositorio;
     const codigos = this.codigos;
+    const venceEn = new Date(Date.now() + VIGENCIA_CODIGO_REGISTRO_MS);
     const envio = await repositorio.enEmpresa<Envio>(empresaId, async function (tx) {
       const existente = await repositorio.bloquearCuentaPorCorreo(tx, empresaId, correo);
       if (existente && (existente.activadaEn !== null || existente.clase !== 'cliente')) {
@@ -129,7 +131,7 @@ export class RegistroClientesService {
       return { tipo: 'codigo', codigo };
     });
     if (envio?.tipo === 'codigo') {
-      await this.envio.enviarCodigoRegistro(correo, envio.codigo);
+      await this.envio.enviarCodigoRegistro(correo, envio.codigo, venceEn);
     } else if (envio?.tipo === 'aviso') {
       await this.envio.avisar('registro_existente', correo);
     }

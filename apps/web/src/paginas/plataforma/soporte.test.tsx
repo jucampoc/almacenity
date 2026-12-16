@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import type {
   AvisoEnRevision,
   AvisoVinculo,
+  ColaCorreo,
   CorreccionVinculo,
   DetalleCasoReclamo,
   DetalleCorreccionVinculo,
@@ -18,6 +19,7 @@ import { rutas } from '../../rutas/enrutador';
 import {
   PERMISO_APROBAR,
   PERMISO_RECHAZOS,
+  PERMISO_REANUDAR,
   PERMISO_REENVIAR,
   PERMISO_REVISAR,
   PERMISO_VER,
@@ -43,6 +45,9 @@ const AVISO: AvisoVinculo = {
   plazoProveedorEn: null,
   motivoRevision: null,
   ultimoIntento: null,
+  cierre: null,
+  reanudadoEn: null,
+  entregaConsultable: false,
 };
 const EN_REVISION: Partial<AvisoVinculo> = {
   estado: 'pendiente',
@@ -171,6 +176,7 @@ describe('Soporte central', function () {
   beforeEach(function () {
     vi.resetAllMocks();
     vi.mocked(webauthn.passkeysDisponibles).mockReturnValue(false);
+    vi.mocked(soporte.listarColasCorreo).mockResolvedValue({ colas: [], avisosPorMinuto: 20 });
     vi.mocked(soporte.obtenerSesionOperador).mockResolvedValue(
       sesionCon([PERMISO_VER, PERMISO_REVISAR, PERMISO_APROBAR, PERMISO_REENVIAR]),
     );
@@ -665,7 +671,8 @@ describe('Soporte central', function () {
     expect(await screen.findByText(/No se sabe si el correo llegó: el/)).toBeInTheDocument();
     expect(screen.getByText(/Sin respuesta confirmada/)).toBeInTheDocument();
     const usuario = userEvent.setup();
-    await usuario.click(screen.getByRole('button', { name: 'Reenviar aviso' }));
+    await usuario.click(screen.getByRole('button', { name: 'Resolver aviso' }));
+    expect(screen.queryByRole('radio', { name: /confirmada por el proveedor/ })).toBeNull();
     await usuario.click(
       await screen.findByRole('radio', {
         name: /Reenviar aunque el correo pueda llegar dos veces/,
@@ -680,6 +687,132 @@ describe('Soporte central', function () {
         motivo: MOTIVO,
         aceptaDuplicado: true,
       });
+    });
+  });
+
+  it('un aviso incierto se puede cerrar sin reenviar, aunque no se pueda reenviar todavía', async function () {
+    vi.mocked(soporte.obtenerCaso).mockResolvedValue({
+      ...CASO,
+      estado: 'vinculado',
+      avisos: [
+        {
+          ...AVISO,
+          ...INCIERTO,
+          entregaConsultable: true,
+          reenvioDisponibleEn: '2026-12-12T15:00:00.000Z',
+        },
+      ],
+    });
+    vi.mocked(soporte.cerrarAviso).mockResolvedValue({
+      id: 21,
+      resultado: 'entrega_no_confirmada',
+    });
+    renderizar('/plataforma/reclamos/7');
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole('button', { name: 'Resolver aviso' }));
+    expect(screen.queryByRole('radio', { name: /Reenviar/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /confirmada por el proveedor/ })).toBeInTheDocument();
+    await usuario.click(screen.getByRole('radio', { name: /entrega no confirmada/ }));
+    await usuario.type(screen.getByLabelText('Motivo'), MOTIVO);
+    await usuario.type(await screen.findByLabelText(/Código de tu app/), '123456');
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar con el código' }));
+    await waitFor(function () {
+      expect(soporte.cerrarAviso).toHaveBeenCalledWith(21, {
+        generacion: 1,
+        resultado: 'entrega_no_confirmada',
+        motivo: MOTIVO,
+      });
+    });
+    expect(soporte.reenviarAviso).not.toHaveBeenCalled();
+  });
+
+  it('un aviso cerrado sin evidencia no dice que llegó y ya no se resuelve', async function () {
+    vi.mocked(soporte.obtenerCaso).mockResolvedValue({
+      ...CASO,
+      estado: 'vinculado',
+      avisos: [
+        {
+          ...AVISO,
+          estado: 'cerrado',
+          fallo: 'resultado_incierto',
+          cierre: {
+            resultado: 'entrega_no_confirmada',
+            motivo: MOTIVO,
+            cerradoPor: 'Operadora de turno',
+            cerradoEn: '2026-12-12T15:00:00.000Z',
+            evidencia: null,
+            evidenciaEn: null,
+          },
+        },
+      ],
+    });
+    renderizar('/plataforma/reclamos/7');
+    expect(
+      await screen.findByText('Cerrado sin reenvío; entrega no confirmada'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Por Operadora de turno/)).toBeInTheDocument();
+    expect(screen.queryByText(/entrega confirmada/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /aviso$/ })).not.toBeInTheDocument();
+  });
+
+  describe('colas detenidas por el proveedor', function () {
+    const COLA: ColaCorreo = {
+      id: '7d4c1c0e-0b0f-4a55-9f7e-3f6f0a1b2c3d',
+      tipo: 'instancia',
+      actual: true,
+      plazoEn: null,
+      avisos: 41,
+      reanudables: 40,
+      ultimaReanudacion: null,
+    };
+
+    beforeEach(function () {
+      vi.mocked(soporte.listarAvisosEnRevision).mockResolvedValue({
+        avisos: [],
+        total: 0,
+        pagina: 1,
+        porPagina: 20,
+      });
+      vi.mocked(soporte.obtenerSesionOperador).mockResolvedValue(
+        sesionCon([PERMISO_VER, PERMISO_REANUDAR]),
+      );
+    });
+
+    it('reanuda la cola completa con motivo y segundo factor', async function () {
+      vi.mocked(soporte.listarColasCorreo).mockResolvedValue({
+        colas: [COLA],
+        avisosPorMinuto: 20,
+      });
+      vi.mocked(soporte.reanudarCola).mockResolvedValue({ id: COLA.id, avisosAfectados: 40 });
+      renderizar('/plataforma/avisos-en-revision');
+      const usuario = userEvent.setup();
+      expect(await screen.findByText(/hasta 20 por minuto/)).toBeInTheDocument();
+      await usuario.click(screen.getByRole('button', { name: 'Reanudar cola' }));
+      await usuario.click(screen.getByRole('radio', { name: /reanudar 40 avisos/ }));
+      await usuario.type(screen.getAllByLabelText('Motivo').at(-1) as HTMLElement, MOTIVO);
+      await usuario.type(await screen.findByLabelText(/Código de tu app/), '123456');
+      await usuario.click(screen.getByRole('button', { name: 'Confirmar con el código' }));
+      await waitFor(function () {
+        expect(soporte.reanudarCola).toHaveBeenCalledWith(COLA.id, MOTIVO);
+      });
+      expect(soporte.reautenticarTotpOperador).toHaveBeenCalledWith('123456');
+    });
+
+    it.each([
+      ['con el plazo vigente', { plazoEn: '2026-12-18T15:00:00.000Z' }, true],
+      ['sin avisos por reanudar', { reanudables: 0 }, true],
+      ['sin el permiso', {}, false],
+    ])('%s no ofrece reanudar', async function (_caso, cambio, conPermiso) {
+      vi.mocked(soporte.obtenerSesionOperador).mockResolvedValue(
+        sesionCon([PERMISO_VER, conPermiso ? PERMISO_REANUDAR : PERMISO_REENVIAR]),
+      );
+      vi.mocked(soporte.listarColasCorreo).mockResolvedValue({
+        colas: [{ ...COLA, ...cambio }],
+        avisosPorMinuto: 20,
+      });
+      renderizar('/plataforma/avisos-en-revision');
+      expect(await screen.findByText('Instancia del proveedor')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Reanudar cola' })).not.toBeInTheDocument();
     });
   });
 

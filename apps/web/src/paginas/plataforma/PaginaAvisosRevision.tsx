@@ -16,6 +16,7 @@ import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
+import { ColasCorreo } from './ColasCorreo';
 import { Dato } from './Dato';
 import {
   RUTA_CORRECCIONES,
@@ -147,7 +148,7 @@ export function PaginaAvisosRevision() {
           <h1 className="text-titulo font-bold text-texto">Avisos en revisión</h1>
           <p className="max-w-3xl text-cuerpo text-texto-suave">
             Correos que el sistema ya no envía solo. Abre el caso o la corrección para revisar el
-            aviso y decidir si se reenvía.
+            aviso y decidir qué hacer.
           </p>
         </div>
         <div className="flex flex-col gap-1 sm:w-64">
@@ -173,6 +174,7 @@ export function PaginaAvisosRevision() {
           </select>
         </div>
       </header>
+      <ColasCorreo />
       {contenido}
     </>
   );

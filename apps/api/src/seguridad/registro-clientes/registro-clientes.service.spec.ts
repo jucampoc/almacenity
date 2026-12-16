@@ -74,7 +74,12 @@ describe('RegistroClientesService', function () {
   const central = { exigir: jest.fn(), empresa: jest.fn() };
   const activacion = { continuar: jest.fn() };
   const limites = { exigir: jest.fn(), registrarFallo: jest.fn(), registrarExito: jest.fn() };
-  const envio = { disponible: jest.fn(), enviarCodigoRegistro: jest.fn(), avisar: jest.fn() };
+  const envio = {
+    disponible: jest.fn(),
+    enviarCodigoRegistro: jest.fn(),
+    avisar: jest.fn(),
+    exigirSinPausa: jest.fn(),
+  };
   const textos: {
     textos: unknown;
     promociones: unknown;
@@ -137,6 +142,16 @@ describe('RegistroClientesService', function () {
       servicio.registrar({ codigoEmpresa: 'tienda', correo: 'a@b.test' }, CONTEXTO),
     ).rejects.toThrow(new ServiceUnavailableException(MENSAJE_TEXTOS_NO_CONFIGURADOS));
     expect(limites.exigir).not.toHaveBeenCalled();
+  });
+
+  it('con el correo en pausa no crea la cuenta pendiente ni el código, ni gasta límites (D205)', async function () {
+    envio.exigirSinPausa.mockRejectedValue(new Error('en pausa'));
+    await expect(
+      servicio.registrar({ codigoEmpresa: 'tienda', correo: 'ana@correo.test' }, CONTEXTO),
+    ).rejects.toThrow('en pausa');
+    expect(limites.registrarFallo).not.toHaveBeenCalled();
+    expect(repositorio.enEmpresa).not.toHaveBeenCalled();
+    expect(codigos.emitir).not.toHaveBeenCalled();
   });
 
   it('crea una cuenta pendiente de esa empresa y envía un código, con respuesta genérica', async function () {

@@ -181,6 +181,53 @@ export interface ReenvioAviso {
   anterior: { intentos: number; fallo: FalloAviso; resueltoEn: string };
 }
 
+export type ResultadoCierreAviso = 'entrega_confirmada' | 'entrega_no_confirmada';
+
+export interface CierreAviso {
+  resultado: ResultadoCierreAviso;
+  motivo: string;
+  cerradoPor: string;
+  cerradoEn: string;
+  evidencia: 'estado_proveedor' | null;
+  evidenciaEn: string | null;
+}
+
+export interface SolicitudCierreAviso {
+  generacion: number;
+  resultado: ResultadoCierreAviso;
+  motivo: string;
+}
+
+export interface ResultadoCierreRegistrado {
+  id: number;
+  resultado: ResultadoCierreAviso;
+}
+
+export interface ColaCorreo {
+  id: string;
+  tipo: 'cuenta' | 'credencial' | 'instancia';
+  actual: boolean;
+  plazoEn: string | null;
+  avisos: number;
+  reanudables: number;
+  ultimaReanudacion: {
+    reanudadaPor: string;
+    reanudadaEn: string;
+    motivo: string;
+    avisosAfectados: number;
+  } | null;
+}
+
+export interface ColasCorreo {
+  colas: ColaCorreo[];
+  avisosPorMinuto: number;
+}
+
+export interface ResultadoReanudacionCola {
+  id: string;
+  avisosAfectados: number;
+}
+
 export interface SolicitudReenvioAviso {
   generacion: number;
   motivo: string;
@@ -209,7 +256,7 @@ export interface AvisoVinculo {
   id: number;
   generacion: number;
   tipo: 'perfil_separado' | 'perfil_recibido';
-  estado: 'pendiente' | 'enviado' | 'no_entregado';
+  estado: 'pendiente' | 'enviado' | 'no_entregado' | 'cerrado';
   intentos: number;
   fallo: FalloAviso | null;
   proximoIntentoEn: string | null;
@@ -220,6 +267,9 @@ export interface AvisoVinculo {
   plazoProveedorEn: string | null;
   motivoRevision: MotivoRevisionAviso | null;
   ultimoIntento: UltimoIntentoAviso | null;
+  cierre: CierreAviso | null;
+  reanudadoEn: string | null;
+  entregaConsultable: boolean;
 }
 
 export interface AvisoEnRevision {

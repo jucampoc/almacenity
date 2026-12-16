@@ -21,6 +21,7 @@ const SESION = { identificador: 'sesion', operadorId: 1 } as unknown as SesionPl
 const INVITACION = { nombre: ' Ana Pérez ', correo: ' Ana@Bodega.CO ' };
 
 interface Dobles {
+  enPausa?: boolean;
   enviados: EnvioEnlace[];
   emisiones: unknown[];
   origen: { origen: string; seguro: boolean } | null;
@@ -40,6 +41,9 @@ function servicio(
     } as unknown as LimitesEnlacesService,
     { origen: dobles.origen } as unknown as OrigenCentralService,
     {
+      exigirSinPausa: function () {
+        return dobles.enPausa ? Promise.reject(new Error('en pausa')) : Promise.resolve();
+      },
       enviar: function (envio: EnvioEnlace) {
         dobles.enviados.push(envio);
         return Promise.resolve();
@@ -57,6 +61,22 @@ function conCentral(): Dobles {
 }
 
 describe('EmpresasPlataformaService (alta e invitación)', function () {
+  it('con el correo en pausa no emite la invitación ni gasta límites (D205)', async function () {
+    const dobles = { ...conCentral(), enPausa: true };
+    const invitarPrimerAdministrador = jest.fn();
+    await expect(
+      servicio({ invitarPrimerAdministrador }, dobles).invitarDueno(
+        SESION,
+        3,
+        { nombre: 'Ana', correo: 'ana@bodega.test' },
+        '203.0.113.7',
+      ),
+    ).rejects.toThrow('en pausa');
+    expect(invitarPrimerAdministrador).not.toHaveBeenCalled();
+    expect(dobles.emisiones).toEqual([]);
+    expect(dobles.enviados).toEqual([]);
+  });
+
   it('sin CENTRAL_ORIGEN la invitación responde 503 sin llamar a la base', async function () {
     const invitar = jest.fn();
     await expect(

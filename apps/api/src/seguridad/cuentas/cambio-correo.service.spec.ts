@@ -64,7 +64,7 @@ describe('CambioCorreoService (D117, D123, D130)', function () {
     correoDeEnlace: jest.fn(),
   };
   const enlaces = { emitir: jest.fn(), consumir: jest.fn() };
-  const envio = { enviar: jest.fn(), avisar: jest.fn() };
+  const envio = { enviar: jest.fn(), avisar: jest.fn(), exigirSinPausa: jest.fn() };
   const limitesEnlaces = {
     registrarEmision: jest.fn(),
     exigirConsumo: jest.fn(),
@@ -135,6 +135,23 @@ describe('CambioCorreoService (D117, D123, D130)', function () {
       expect(repositorio.hashDeCuenta).not.toHaveBeenCalled();
     });
 
+    it('con el correo en pausa no pide ni confirma el cambio, y el enlace no se consume (D205)', async function () {
+      envio.exigirSinPausa.mockRejectedValue(new Error('en pausa'));
+      await expect(
+        servicio.solicitar(actual('empleado'), {
+          correoNuevo: 'nueva@bodega.test',
+          contrasena: 'clave-actual-1',
+        }),
+      ).rejects.toThrow('en pausa');
+      await expect(
+        servicio.confirmar({ codigoEmpresa: 'bodega', token }, CONTEXTO),
+      ).rejects.toThrow('en pausa');
+      expect(repositorio.hashDeCuenta).not.toHaveBeenCalled();
+      expect(limitesEnlaces.registrarEmision).not.toHaveBeenCalled();
+      expect(enlaces.emitir).not.toHaveBeenCalled();
+      expect(enlaces.consumir).not.toHaveBeenCalled();
+    });
+
     it('una contraseña incorrecta responde 400 y cuenta el fallo de reautenticación', async function () {
       await expect(
         servicio.solicitar(actual('empleado'), {
@@ -197,6 +214,7 @@ describe('CambioCorreoService (D117, D123, D130)', function () {
         destinatario: 'nueva@bodega.test',
         base: 'https://app.ejemplo.test/confirmar-correo?empresa=bodega',
         token: 'secreto',
+        venceEn: VENCE,
       });
       expect(envio.avisar).toHaveBeenCalledWith('cambio_correo_solicitado', 'ana@bodega.test');
     });

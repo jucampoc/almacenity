@@ -1,26 +1,64 @@
 import { ServiceUnavailableException } from '@nestjs/common';
+import { CorreoSalienteService } from '../../comun/correo/correo-saliente.service';
+import type { PlazosCorreoRepository } from '../../comun/correo/plazos-correo.repository';
 import { BuzonLocalCorreo } from '../../comun/correo/buzon-local-correo';
 import {
   CorreoNoConfigurado,
   ErrorCorreoTransaccional,
+  type CorreoTransaccional,
 } from '../../comun/correo/correo-transaccional';
 import {
   AvisoNoEnviado,
   EnvioEnlacesService,
   ResultadoAvisoIncierto,
 } from './envio-enlaces.service';
-import { MENSAJE_ENVIO_NO_DISPONIBLE } from './mensajes-enlaces';
+import { MENSAJE_CORREO_PAUSADO, MENSAJE_ENVIO_NO_DISPONIBLE } from './mensajes-enlaces';
 
 const TOKEN = 'TokenSecretoDePrueba_0123456789abcdefghijkl';
+const VENCE = new Date(Date.now() + 3_600_000);
+
+const plazos = { vigente: jest.fn(), registrar: jest.fn() };
+
+function servicioCon(proveedor: CorreoTransaccional): EnvioEnlacesService {
+  return new EnvioEnlacesService(
+    new CorreoSalienteService(proveedor, plazos as unknown as PlazosCorreoRepository),
+  );
+}
 
 describe('EnvioEnlacesService', function () {
+  beforeEach(function () {
+    plazos.vigente.mockReset().mockResolvedValue(null);
+    plazos.registrar.mockReset().mockResolvedValue(undefined);
+  });
+
+  it('en pausa no envía avisos, enlaces ni códigos, y quien los pide recibe un 503 (D205)', async function () {
+    plazos.vigente.mockResolvedValue(new Date(Date.now() + 600_000));
+    const buzon = new BuzonLocalCorreo('test');
+    const envio = servicioCon(buzon);
+    const codigo = ['ana@bodega.co', '123456', VENCE] as const;
+    const enlace = { destinatario: 'ana@bodega.co', base: 'https://x.test', token: TOKEN };
+    await expect(envio.exigirSinPausa()).rejects.toThrow(MENSAJE_CORREO_PAUSADO);
+    for (const pedido of [
+      envio.avisar('perfil_separado', 'ana@bodega.co'),
+      envio.enviar({ ...enlace, proposito: 'invitacion_empleado', venceEn: VENCE }),
+      envio.enviar({ ...enlace, proposito: 'restablecimiento_contrasena', venceEn: VENCE }),
+      envio.enviarCodigoRegistro(...codigo),
+      envio.enviarCodigoSeparacion(...codigo),
+      envio.enviarCodigoReclamo(...codigo),
+    ]) {
+      await expect(pedido).rejects.toBeInstanceOf(ServiceUnavailableException);
+    }
+    expect(buzon.mensajes()).toEqual([]);
+  });
+
   it('envía al buzón local el mensaje con el enlace del propósito', async function () {
     const buzon = new BuzonLocalCorreo('test');
-    await new EnvioEnlacesService(buzon).enviar({
+    await servicioCon(buzon).enviar({
       proposito: 'restablecimiento_contrasena',
       destinatario: 'ana@bodega.co',
       base: 'https://app.almacenity.com/cuenta/restablecer',
       token: TOKEN,
+      venceEn: VENCE,
     });
     const [mensaje] = buzon.mensajes();
     expect(mensaje.destinatario).toBe('ana@bodega.co');
@@ -30,7 +68,7 @@ describe('EnvioEnlacesService', function () {
 
   it('un aviso lleva la clave de idempotencia fuera del texto, y sin clave no la inventa', async function () {
     const buzon = new BuzonLocalCorreo('test');
-    const envio = new EnvioEnlacesService(buzon);
+    const envio = servicioCon(buzon);
     await envio.avisar('perfil_vinculado', 'ana@bodega.co', 'clave-estable');
     await envio.avisar('perfil_vinculado', 'ana@bodega.co');
     const [conClave, sinClave] = buzon.mensajes();
@@ -47,7 +85,7 @@ describe('EnvioEnlacesService', function () {
     const buzon = new BuzonLocalCorreo('test');
     jest.spyOn(buzon, 'enviar').mockRejectedValue(causa);
     await expect(
-      new EnvioEnlacesService(buzon).avisar('perfil_separado', 'ana@bodega.co', 'clave'),
+      servicioCon(buzon).avisar('perfil_separado', 'ana@bodega.co', 'clave'),
     ).rejects.toMatchObject({
       message: MENSAJE_ENVIO_NO_DISPONIBLE,
       reintentarEnSegundos: segundos,
@@ -57,7 +95,7 @@ describe('EnvioEnlacesService', function () {
   it('un error que no es una respuesta del proveedor deja el resultado incierto', async function () {
     const buzon = new BuzonLocalCorreo('test');
     jest.spyOn(buzon, 'enviar').mockRejectedValue(new Error('conexión cortada'));
-    const envio = new EnvioEnlacesService(buzon);
+    const envio = servicioCon(buzon);
     const error: unknown = await envio
       .avisar('perfil_separado', 'ana@bodega.co', 'clave')
       .catch(function (fallo: unknown) {
@@ -68,7 +106,7 @@ describe('EnvioEnlacesService', function () {
   });
 
   it('el buzón local no ofrece consulta: no se inventa esa capacidad', async function () {
-    const envio = new EnvioEnlacesService(new BuzonLocalCorreo('test'));
+    const envio = servicioCon(new BuzonLocalCorreo('test'));
     expect(envio.admiteConsulta()).toBe(false);
     await expect(envio.consultar('clave')).resolves.toBe('desconocido');
   });
@@ -79,9 +117,7 @@ describe('EnvioEnlacesService', function () {
       .mockResolvedValueOnce('aceptado')
       .mockRejectedValueOnce(new ErrorCorreoTransaccional('detalle', 90))
       .mockRejectedValueOnce(new Error('conexión cortada'));
-    const envio = new EnvioEnlacesService(
-      Object.assign(new BuzonLocalCorreo('test'), { consultar }),
-    );
+    const envio = servicioCon(Object.assign(new BuzonLocalCorreo('test'), { consultar }));
     expect(envio.admiteConsulta()).toBe(true);
     await expect(envio.consultar('clave')).resolves.toBe('aceptado');
     expect(consultar).toHaveBeenCalledWith('clave');
@@ -90,12 +126,13 @@ describe('EnvioEnlacesService', function () {
   });
 
   it('si el envío falla responde 503 genérico sin el token, el enlace ni el destinatario', async function () {
-    const error = (await new EnvioEnlacesService(new CorreoNoConfigurado())
+    const error = (await servicioCon(new CorreoNoConfigurado())
       .enviar({
         proposito: 'invitacion_empleado',
         destinatario: 'ana@bodega.co',
         base: 'https://app.almacenity.com/cuenta/invitacion',
         token: TOKEN,
+        venceEn: VENCE,
       })
       .catch(function (fallo: unknown) {
         return fallo;

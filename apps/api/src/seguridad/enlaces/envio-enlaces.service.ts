@@ -1,12 +1,10 @@
-import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
+import { CorreoSalienteService } from '../../comun/correo/correo-saliente.service';
 import {
-  ambitoDePlazo,
-  CORREO_TRANSACCIONAL,
-  CorreoNoConfigurado,
   ErrorCorreoTransaccional,
   type AmbitoPlazo,
-  type CorreoTransaccional,
+  type MensajeTransaccional,
   type ResultadoConsultaCorreo,
 } from '../../comun/correo/correo-transaccional';
 import {
@@ -16,6 +14,7 @@ import {
   componerCodigoSeparacion,
   componerMensajeEnlace,
   enlaceConToken,
+  MENSAJE_CORREO_PAUSADO,
   MENSAJE_ENVIO_NO_DISPONIBLE,
   type AvisoCuenta,
 } from './mensajes-enlaces';
@@ -25,6 +24,7 @@ export interface EnvioEnlace {
   destinatario: string;
   base: string;
   token: string;
+  venceEn: Date;
 }
 
 export class AvisoNoEnviado extends ServiceUnavailableException {
@@ -47,39 +47,45 @@ function falloDelProveedor(error: unknown): AvisoNoEnviado | ResultadoAvisoIncie
 
 @Injectable()
 export class EnvioEnlacesService {
-  constructor(@Inject(CORREO_TRANSACCIONAL) private readonly correo: CorreoTransaccional) {}
+  constructor(private readonly correo: CorreoSalienteService) {}
 
   disponible(): boolean {
-    return !(this.correo instanceof CorreoNoConfigurado);
+    return this.correo.disponible();
   }
 
   ambito(): AmbitoPlazo {
-    return ambitoDePlazo(this.correo.ambito);
+    return this.correo.ambito();
   }
 
   admiteConsulta(): boolean {
-    return this.correo.consultar !== undefined;
+    return this.correo.admiteConsulta();
+  }
+
+  async exigirSinPausa(): Promise<void> {
+    try {
+      await this.correo.exigirSinPausa();
+    } catch {
+      throw new ServiceUnavailableException(MENSAJE_CORREO_PAUSADO);
+    }
   }
 
   async consultar(claveIdempotencia: string): Promise<ResultadoConsultaCorreo> {
     try {
-      return (await this.correo.consultar?.(claveIdempotencia)) ?? 'desconocido';
+      return await this.correo.consultar(claveIdempotencia);
     } catch (error) {
       throw falloDelProveedor(error);
     }
   }
 
   async enviar(envio: EnvioEnlace): Promise<void> {
-    const mensaje = componerMensajeEnlace(
-      envio.proposito,
-      envio.destinatario,
-      enlaceConToken(envio.base, envio.token),
+    await this.entregar(
+      componerMensajeEnlace(
+        envio.proposito,
+        envio.destinatario,
+        enlaceConToken(envio.base, envio.token),
+      ),
+      envio.venceEn,
     );
-    try {
-      await this.correo.enviar(mensaje);
-    } catch {
-      throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
-    }
   }
 
   async avisar(
@@ -95,25 +101,21 @@ export class EnvioEnlacesService {
     }
   }
 
-  async enviarCodigoRegistro(destinatario: string, codigo: string): Promise<void> {
-    try {
-      await this.correo.enviar(componerCodigoRegistro(destinatario, codigo));
-    } catch {
-      throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
-    }
+  enviarCodigoRegistro(destinatario: string, codigo: string, venceEn: Date): Promise<void> {
+    return this.entregar(componerCodigoRegistro(destinatario, codigo), venceEn);
   }
 
-  async enviarCodigoSeparacion(destinatario: string, codigo: string): Promise<void> {
-    try {
-      await this.correo.enviar(componerCodigoSeparacion(destinatario, codigo));
-    } catch {
-      throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
-    }
+  enviarCodigoSeparacion(destinatario: string, codigo: string, venceEn: Date): Promise<void> {
+    return this.entregar(componerCodigoSeparacion(destinatario, codigo), venceEn);
   }
 
-  async enviarCodigoReclamo(destinatario: string, codigo: string): Promise<void> {
+  enviarCodigoReclamo(destinatario: string, codigo: string, venceEn: Date): Promise<void> {
+    return this.entregar(componerCodigoReclamo(destinatario, codigo), venceEn);
+  }
+
+  private async entregar(mensaje: MensajeTransaccional, venceEn: Date): Promise<void> {
     try {
-      await this.correo.enviar(componerCodigoReclamo(destinatario, codigo));
+      await this.correo.enviar(mensaje, venceEn);
     } catch {
       throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
     }

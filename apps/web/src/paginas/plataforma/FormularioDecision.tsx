@@ -74,6 +74,7 @@ export function FormularioDecision<T extends string>({
       void clienteConsultas.invalidateQueries({
         queryKey: ['plataforma', 'avisos-en-revision'],
       });
+      void clienteConsultas.invalidateQueries({ queryKey: clavesSoporte.colasCorreo });
     },
   });
   const listo = decision !== null && motivo.trim().length >= LONGITUD_MOTIVO_SOPORTE.minima;
