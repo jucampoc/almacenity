@@ -15,6 +15,8 @@ import {
   type AlmacenLimitesPlataforma,
 } from '../../plataforma/limites/almacen-limites';
 import { esperaRestanteMs } from '../../plataforma/limites/reglas-limites';
+import { CapacidadCorreoService } from '../capacidad-correo/capacidad-correo.service';
+import { DeteccionAccesosService } from '../deteccion-accesos/deteccion-accesos.service';
 import { normalizarCorreoCuenta } from '../enlaces/vigencias-enlaces';
 import {
   claveDeCuentas,
@@ -32,8 +34,7 @@ export interface IntentoCuenta {
   operacion: OperacionLimitada;
   ip: string;
   empresa: string;
-  correo: string;
-  soloVerificacion?: boolean;
+  correo: string | null;
 }
 
 interface Regla {
@@ -83,6 +84,8 @@ export class LimitesCuentasService {
     @Inject(ALMACEN_LIMITES_PLATAFORMA)
     private readonly almacen: AlmacenLimitesPlataforma | null,
     configuracion: ConfigService,
+    private readonly capacidad: CapacidadCorreoService,
+    private readonly deteccion: DeteccionAccesosService,
   ) {
     this.umbrales = leerUmbrales(configuracion);
   }
@@ -94,34 +97,27 @@ export class LimitesCuentasService {
     return this.almacen;
   }
 
-  private claveDeCuenta(intento: IntentoCuenta): string {
-    return claveDeCuentas(
-      intento.operacion,
-      'cuenta',
-      `${intento.empresa}:${normalizarCorreoCuenta(intento.correo)}`,
-    );
+  private claveDeCuenta({ operacion, empresa, correo }: IntentoCuenta): string | null {
+    return correo === null
+      ? null
+      : claveDeCuentas(operacion, 'cuenta', `${empresa}:${normalizarCorreoCuenta(correo)}`);
   }
 
   private reglas(intento: IntentoCuenta): Regla[] {
-    const umbrales = this.umbrales[intento.operacion];
-    const deCapacidad = OPERACIONES_DE_CAPACIDAD.includes(intento.operacion);
-    if (umbrales.ip === null || (deCapacidad && umbrales.operacion === null)) {
+    const { ip } = this.umbrales[intento.operacion];
+    if (ip === null) {
       throw new ServiceUnavailableException(MENSAJE_LIMITES_SIN_CONFIGURAR);
     }
     const reglas: Regla[] = [
-      { clave: this.claveDeCuenta(intento), limite: FALLOS_POR_CUENTA, progresiva: true },
       {
         clave: claveDeCuentas(intento.operacion, 'ip', intento.ip),
-        limite: umbrales.ip,
+        limite: ip,
         progresiva: false,
       },
     ];
-    if (umbrales.operacion !== null && !intento.soloVerificacion) {
-      reglas.push({
-        clave: claveDeCuentas(intento.operacion, 'operacion', intento.empresa),
-        limite: umbrales.operacion,
-        progresiva: false,
-      });
+    const cuenta = this.claveDeCuenta(intento);
+    if (cuenta !== null) {
+      reglas.push({ clave: cuenta, limite: FALLOS_POR_CUENTA, progresiva: true });
     }
     return reglas;
   }
@@ -149,6 +145,7 @@ export class LimitesCuentasService {
       );
     });
     if (espera > 0) {
+      this.observar(intento, false);
       throw new DemasiadosIntentosCuenta(Math.max(1, Math.ceil(espera / 1000)));
     }
   }
@@ -156,14 +153,53 @@ export class LimitesCuentasService {
   async registrarFallo(intento: IntentoCuenta): Promise<void> {
     const reglas = this.reglas(intento);
     const almacen = this.exigirAlmacen();
-    await disponible(function () {
-      return almacen.registrarFallos(clavesDe(reglas), VENTANA_FALLOS_CUENTAS_MS);
+    const cuenta = this.claveDeCuenta(intento);
+    const demas = clavesDe(reglas).filter(function (clave) {
+      return clave !== cuenta;
     });
+    const fallos = await disponible(async function () {
+      await almacen.registrarFallos(demas, VENTANA_FALLOS_CUENTAS_MS);
+      return cuenta === null ? 0 : (await almacen.contar(cuenta, VENTANA_FALLOS_CUENTAS_MS)).total;
+    });
+    this.observar(intento, fallos === FALLOS_POR_CUENTA);
+  }
+
+  async registrarSolicitud(intento: IntentoCuenta, enviaCorreo: boolean): Promise<void> {
+    const { operacion, empresa, ip } = intento;
+    const limite = this.umbrales[operacion].operacion;
+    if (limite === null || intento.correo === null) {
+      throw new ServiceUnavailableException(MENSAJE_LIMITES_SIN_CONFIGURAR);
+    }
+    await this.exigir(intento);
+    await this.registrarFallo(intento);
+    await this.capacidad.reservar({
+      operacion,
+      empresa,
+      clave: claveDeCuentas(operacion, 'operacion', empresa),
+      limite,
+      ventanaMs: VENTANA_FALLOS_CUENTAS_MS,
+      destinatario: normalizarCorreoCuenta(intento.correo),
+      origen: ip,
+      admiteExcedente: true,
+      enviaCorreo,
+    });
+  }
+
+  private observar(intento: IntentoCuenta, bloqueada: boolean): void {
+    const { operacion, ip, empresa, correo } = intento;
+    if (correo === null || OPERACIONES_DE_CAPACIDAD.includes(operacion)) {
+      return;
+    }
+    const identificador = normalizarCorreoCuenta(correo);
+    this.deteccion.observar({ operacion, ip, empresa, identificador, bloqueada });
   }
 
   async registrarExito(intento: IntentoCuenta): Promise<void> {
     const almacen = this.exigirAlmacen();
     const clave = this.claveDeCuenta(intento);
+    if (clave === null) {
+      return;
+    }
     await disponible(function () {
       return almacen.borrar(clave);
     });

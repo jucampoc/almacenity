@@ -2,6 +2,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router';
 import {
   RUTA_ACTIVAR_CUENTA,
   RUTA_COMPRA_CENTRAL,
+  RUTA_CONFIRMAR_REGISTRO,
   RUTA_CONFIRMAR_CORREO,
   RUTA_RESTABLECER_CONTRASENA,
   RUTA_RESULTADO_TIENDA,
@@ -15,6 +16,7 @@ import { PaginaPedidoRecibido } from '../paginas/catalogo/PaginaPedidoRecibido';
 import { PaginaProductoCatalogo } from '../paginas/catalogo/PaginaProductoCatalogo';
 import { PaginaResultadoCompra } from '../paginas/catalogo/PaginaResultadoCompra';
 import { PaginaComprar } from '../paginas/compra/PaginaComprar';
+import { PaginaConfirmarRegistro } from '../paginas/compra/PaginaConfirmarRegistro';
 import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
 import { PaginaEntrar } from '../paginas/PaginaEntrar';
 import { PaginaIniciarSesion } from '../paginas/PaginaIniciarSesion';
@@ -87,6 +89,7 @@ export const rutas: RouteObject[] = [
   { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
   { path: '/entrar', Component: PaginaEntrar },
   { path: RUTA_COMPRA_CENTRAL, Component: PaginaComprar },
+  { path: RUTA_CONFIRMAR_REGISTRO, Component: PaginaConfirmarRegistro },
   { path: RUTA_VERIFICACION_MFA, Component: PaginaVerificacionMfa },
   { path: '/registro', Component: PaginaRegistro },
   { path: RUTA_ACTIVAR_CUENTA, Component: PaginaActivarCuenta },

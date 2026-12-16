@@ -3,6 +3,7 @@ import type { EstadoMfaCuenta, Reautenticacion } from './mfa.js';
 import type { EstadoPedido } from './ventas.js';
 
 export const RUTA_COMPRA_CENTRAL = '/comprar';
+export const RUTA_CONFIRMAR_REGISTRO = '/confirmar-registro';
 export const RUTA_RESULTADO_TIENDA = '/catalogo/resultado';
 
 export interface LineaTraspasoCompra {
@@ -46,8 +47,7 @@ export interface SolicitudRegistroCuentaCliente {
 
 export interface SolicitudVerificarRegistroCliente {
   codigoEmpresa: string;
-  correo: string;
-  codigo: string;
+  token: string;
   nombre: string;
   contrasena: string;
   aceptaciones: AceptacionesActivacion;

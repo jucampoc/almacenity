@@ -1,17 +1,6 @@
-import type { TextoLegal } from '@almacenity/tipos';
-import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import {
-  condicionesRegistroCliente,
-  registrarCuentaCliente,
-  verificarRegistroCliente,
-} from '../../api/compra';
-import {
-  CamposContrasenaNueva,
-  MENSAJE_CONFIRMACION_DISTINTA,
-} from '../../componentes/cuentas/CamposContrasenaNueva';
-import { IndicadorCarga } from '../../componentes/IndicadorCarga';
+import { registrarCuentaCliente } from '../../api/compra';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
@@ -22,8 +11,6 @@ import {
 import { RUTA_OLVIDE_CONTRASENA } from '../../rutas/navegacion';
 import { RUTA_VERIFICACION_MFA } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
-import { versionDe } from '../../compra/textosLegales';
-import { AceptacionesLegales } from './textosLegales';
 
 type Modo = 'entrar' | 'registro';
 
@@ -75,7 +62,12 @@ export function AccesoCompra({ codigoEmpresa, rutaRetorno, otraEmpresa }: Propie
       {modo === 'entrar' ? (
         <FormularioEntrar codigoEmpresa={codigoEmpresa} rutaRetorno={rutaRetorno} />
       ) : (
-        <RegistroCompra codigoEmpresa={codigoEmpresa} />
+        <RegistroCompra
+          codigoEmpresa={codigoEmpresa}
+          alEntrar={function () {
+            asignarModo('entrar');
+          }}
+        />
       )}
     </section>
   );
@@ -162,26 +154,19 @@ interface RegistroSolicitado {
   mensaje: string;
 }
 
-function RegistroCompra({ codigoEmpresa }: { codigoEmpresa: string }) {
-  const condiciones = useQuery({
-    queryKey: ['compra', 'condiciones-registro', codigoEmpresa],
-    queryFn: condicionesRegistroCliente,
-    staleTime: 60_000,
-  });
-  const [registro, asignarRegistro] = useState<RegistroSolicitado | null>(null);
+interface PropiedadesRegistro {
+  codigoEmpresa: string;
+  alEntrar: () => void;
+}
 
-  if (condiciones.isPending) {
-    return <IndicadorCarga />;
-  }
-  if (condiciones.isError) {
-    return <ErroresApi error={condiciones.error} />;
-  }
+function RegistroCompra({ codigoEmpresa, alEntrar }: PropiedadesRegistro) {
+  const [registro, asignarRegistro] = useState<RegistroSolicitado | null>(null);
   if (registro) {
     return (
-      <CompletarRegistro
+      <EnlaceEnviado
         codigoEmpresa={codigoEmpresa}
         registro={registro}
-        textos={condiciones.data.textos}
+        alEntrar={alEntrar}
         alVolver={function () {
           asignarRegistro(null);
         }}
@@ -228,7 +213,7 @@ function FormularioCorreo({ codigoEmpresa, alSolicitar }: PropiedadesFormularioC
         name="correo"
         type="email"
         autoComplete="email"
-        ayuda="Te enviaremos un código para verificarlo. Después eliges tu contraseña."
+        ayuda="Te enviaremos un enlace para confirmarlo. Al abrirlo eliges tu contraseña."
         required
         maxLength={254}
         value={correo}
@@ -238,141 +223,64 @@ function FormularioCorreo({ codigoEmpresa, alSolicitar }: PropiedadesFormularioC
       />
       <ErroresApi error={error} />
       <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
-        {enviando ? 'Enviando…' : 'Enviar código'}
+        {enviando ? 'Enviando…' : 'Enviar enlace'}
       </button>
     </form>
   );
 }
 
-interface PropiedadesCompletar {
+interface PropiedadesEnlaceEnviado {
   codigoEmpresa: string;
   registro: RegistroSolicitado;
-  textos: TextoLegal[];
+  alEntrar: () => void;
   alVolver: () => void;
 }
 
-function CompletarRegistro({ codigoEmpresa, registro, textos, alVolver }: PropiedadesCompletar) {
-  const { aplicarResultadoCentral } = useSesion();
-  const [codigo, asignarCodigo] = useState('');
-  const [nombre, asignarNombre] = useState('');
-  const [contrasena, asignarContrasena] = useState('');
-  const [confirmacion, asignarConfirmacion] = useState('');
-  const [errorConfirmacion, asignarErrorConfirmacion] = useState<string | undefined>();
-  const [aceptados, asignarAceptados] = useState<Record<string, boolean>>({});
+function EnlaceEnviado({ codigoEmpresa, registro, alEntrar, alVolver }: PropiedadesEnlaceEnviado) {
   const [mensaje, asignarMensaje] = useState(registro.mensaje);
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
-  const todosAceptados = textos.every(function (texto) {
-    return aceptados[texto.finalidad] === true;
-  });
-
-  async function verificar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    asignarError(null);
-    if (contrasena !== confirmacion) {
-      asignarErrorConfirmacion(MENSAJE_CONFIRMACION_DISTINTA);
-      return;
-    }
-    asignarEnviando(true);
-    try {
-      const resultado = await verificarRegistroCliente({
-        codigoEmpresa,
-        correo: registro.correo,
-        codigo,
-        nombre: nombre.trim(),
-        contrasena,
-        aceptaciones: {
-          terminos: versionDe(textos, 'terminos'),
-          avisoTratamiento: versionDe(textos, 'aviso_tratamiento'),
-        },
-      });
-      await aplicarResultadoCentral(resultado);
-    } catch (motivo) {
-      asignarError(motivo);
-      asignarCodigo('');
-      asignarEnviando(false);
-    }
-  }
 
   async function reenviar() {
     asignarError(null);
+    asignarEnviando(true);
     try {
       const respuesta = await registrarCuentaCliente({ codigoEmpresa, correo: registro.correo });
       asignarMensaje(respuesta.mensaje);
     } catch (motivo) {
       asignarError(motivo);
     }
+    asignarEnviando(false);
   }
 
   return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={function (evento) {
-        void verificar(evento);
-      }}
-    >
+    <div className="flex flex-col gap-4">
       <p role="status" className="text-cuerpo text-texto">
         {mensaje}
       </p>
-      <CampoTexto
-        id="codigo-verificacion"
-        etiqueta="Código de verificación"
-        name="codigo"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        pattern="[0-9]{6}"
-        required
-        maxLength={6}
-        value={codigo}
-        onChange={function (evento) {
-          asignarCodigo(evento.target.value.replace(/\D/g, ''));
-        }}
-      />
-      <CampoTexto
-        id="nombre-registro"
-        etiqueta="Nombre"
-        name="nombre"
-        autoComplete="name"
-        required
-        maxLength={100}
-        value={nombre}
-        onChange={function (evento) {
-          asignarNombre(evento.target.value);
-        }}
-      />
-      <CamposContrasenaNueva
-        contrasena={contrasena}
-        confirmacion={confirmacion}
-        errorConfirmacion={errorConfirmacion}
-        alCambiarContrasena={asignarContrasena}
-        alCambiarConfirmacion={function (valor) {
-          asignarConfirmacion(valor);
-          asignarErrorConfirmacion(undefined);
-        }}
-      />
-      <AceptacionesLegales textos={textos} aceptados={aceptados} alCambiar={asignarAceptados} />
+      <p className="text-cuerpo text-texto-suave">
+        Abre el enlace, crea tu cuenta y vuelve a esta pestaña para terminar el pedido. No la
+        cierres: aquí sigue tu compra.
+      </p>
       <ErroresApi error={error} />
-      <button
-        type="submit"
-        disabled={enviando || codigo.length !== 6 || !todosAceptados}
-        className={CLASES_BOTON_PRINCIPAL}
-      >
-        {enviando ? 'Creando cuenta…' : 'Crear cuenta y continuar'}
+      <button type="button" onClick={alEntrar} className={CLASES_BOTON_PRINCIPAL}>
+        Ya creé mi cuenta
       </button>
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
         <button
           type="button"
+          disabled={enviando}
           onClick={function () {
             void reenviar();
           }}
           className={CLASES_BOTON_TEXTO}
         >
-          Enviar otro código
+          {enviando ? 'Enviando…' : 'Enviar otro enlace'}
         </button>
         <button type="button" onClick={alVolver} className={CLASES_BOTON_TEXTO}>
           Usar otro correo
         </button>
       </div>
-    </form>
+    </div>
   );
 }

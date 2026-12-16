@@ -47,7 +47,7 @@ describe('EnvioEnlacesService', function () {
       envio.avisar('perfil_separado', 'ana@bodega.co'),
       envio.enviar({ ...enlace, proposito: 'invitacion_empleado', venceEn: VENCE }),
       envio.enviar({ ...enlace, proposito: 'restablecimiento_contrasena', venceEn: VENCE }),
-      envio.enviarCodigoRegistro(...codigo),
+      envio.enviar({ ...enlace, proposito: 'registro_cliente', venceEn: VENCE }),
       envio.enviarCodigoSeparacion(...codigo),
       envio.enviarCodigoReclamo(...codigo),
     ]) {
@@ -86,7 +86,7 @@ describe('EnvioEnlacesService', function () {
     const buzon = new BuzonLocalCorreo('test');
     jest.spyOn(buzon, 'enviar').mockRejectedValue(new ErrorCorreoTransaccional('ocupado', 90));
     await expect(
-      servicioCon(buzon).enviarCodigoRegistro('ana@bodega.co', '123456', VENCE),
+      servicioCon(buzon).enviarCodigoReclamo('ana@bodega.co', '123456', VENCE),
     ).rejects.toMatchObject({ message: MENSAJE_ENVIO_NO_DISPONIBLE, reintentarEnSegundos: 90 });
   });
 

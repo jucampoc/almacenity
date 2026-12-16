@@ -104,6 +104,7 @@ enum PropositoEnlaceCuenta {
   invitacion_empleado
   restablecimiento_contrasena
   cambio_correo
+  registro_cliente
 
   @@map("proposito_enlace_cuenta")
 }
@@ -1190,6 +1191,25 @@ model RechazoAccionSuprimido {
 
   @@id([accion, codigo, tope, ventanaDesde])
   @@map("rechazos_accion_suprimidos")
+}
+
+enum TipoDeteccionAcceso {
+  bloqueo_cuenta
+  bloqueos_repetidos
+  identificadores_por_origen
+  origenes_por_empresa
+
+  @@map("tipo_deteccion_acceso")
+}
+
+model DeteccionAcceso {
+  tipo      TipoDeteccionAcceso
+  operacion String
+  dia       DateTime            @db.Date
+  total     BigInt
+
+  @@id([tipo, operacion, dia])
+  @@map("detecciones_acceso")
 }
 
 model CierreAvisoVinculo {

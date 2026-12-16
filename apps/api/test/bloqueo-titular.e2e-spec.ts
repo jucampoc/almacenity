@@ -142,19 +142,17 @@ describe('Bloqueo del titular y límites por empresa (D223 a D226, e2e)', functi
     return hashDeClave(claveDeCuentas('inicio_sesion', 'cuenta', `${codigoEmpresa}:${correo}`));
   }
 
-  async function pedirCodigo(correo: string, ip = ipNueva()): Promise<string> {
+  async function pedirRegistro(correo: string, ip = ipNueva()): Promise<string> {
     await enviar('registro-cliente', { correo }, ip).expect(202);
     await app.get(TareasCuentasService).esperar();
-    const recibidos = mensajesPara(buzon, correo);
-    return (/\b\d{6}\b/.exec(recibidos[recibidos.length - 1].texto) as RegExpExecArray)[0];
+    return enlaceRecibido(buzon, correo).token;
   }
 
-  function verificarCodigo(correo: string, codigo: string, ip = ipNueva()) {
+  function verificarRegistro(token: string, ip = ipNueva()) {
     return enviar(
       'registro-cliente/verificar',
       {
-        correo,
-        codigo,
+        token,
         nombre: 'Cliente ficticio',
         contrasena: CONTRASENA,
         aceptaciones: {
@@ -166,8 +164,8 @@ describe('Bloqueo del titular y límites por empresa (D223 a D226, e2e)', functi
     );
   }
 
-  function distinto(codigo: string): string {
-    return String((Number(codigo) + 1) % 1_000_000).padStart(6, '0');
+  function tokenInventado(): string {
+    return randomBytes(32).toString('base64url');
   }
 
   async function limpiar(): Promise<void> {
@@ -224,7 +222,7 @@ describe('Bloqueo del titular y límites por empresa (D223 a D226, e2e)', functi
       await enviar('activacion/consultar', { token }).expect(400);
       await enviar('correo-acceso/confirmar', { token }).expect(400);
       await enviar('restablecimiento', { correo: correoNuevo('inventado') }).expect(202);
-      await verificarCodigo(correoNuevo('inventado'), '123456').expect(400);
+      await verificarRegistro(token).expect(400);
     }
     await app.get(TareasCuentasService).esperar();
     await entrar(titular, CONTRASENA).expect(200);
@@ -384,33 +382,43 @@ describe('Bloqueo del titular y límites por empresa (D223 a D226, e2e)', functi
     }
   }, 60_000);
 
-  it('pedir códigos nuevos invalida los anteriores y no reinicia los fallos de la cuenta ni de la IP (D226)', async function () {
-    const correo = correoNuevo('codigos');
-    let anterior = await pedirCodigo(correo);
-    await verificarCodigo(correo, distinto(anterior)).expect(400);
-    for (let vez = 0; vez < 2; vez += 1) {
+  it('pedir otro enlace de registro invalida el anterior y no reinicia los fallos de la cuenta ni de la IP (D226, D228)', async function () {
+    const correo = correoNuevo('registro');
+    const primero = await pedirRegistro(correo);
+    await pedirRegistro(correo);
+    for (let vez = 0; vez < 5; vez += 1) {
+      await verificarRegistro(primero).expect(400);
       await dejarPasarDemoras();
-      const nuevo = await pedirCodigo(correo);
-      await verificarCodigo(correo, anterior).expect(400);
-      await dejarPasarDemoras();
-      await verificarCodigo(correo, distinto(nuevo)).expect(400);
-      anterior = nuevo;
     }
-    await verificarCodigo(correo, anterior).expect(429);
-    await poolPropietario().query('DELETE FROM limites_plataforma WHERE clave_hash = $1', [
-      hashDeClave(claveDeCuentas('registro_cliente', 'operacion', codigoEmpresa)),
-    ]);
-    await dejarPasarDemoras();
-    const ultimo = await pedirCodigo(correo);
-    await verificarCodigo(correo, ultimo).expect(429);
+    const clave = hashDeClave(
+      claveDeCuentas('verificacion_correo', 'cuenta', `${codigoEmpresa}:${correo}`),
+    );
+    expect((await contadores()).get(clave)).toBe(5);
+    const ultimo = await pedirRegistro(correo);
+    expect((await contadores()).get(clave)).toBe(5);
+    await verificarRegistro(ultimo).expect(429);
+    expect(
+      await clientePropietario().usuario.findFirstOrThrow({ where: { correo } }),
+    ).toMatchObject({ activo: false, contrasenaHash: null });
 
     const ip = ipNueva();
     for (let vez = 0; vez < POR_IP; vez += 1) {
-      await verificarCodigo(correoNuevo('otro'), '123456', ip).expect(400);
+      await verificarRegistro(tokenInventado(), ip).expect(400);
     }
-    const ajeno = correoNuevo('ajeno');
-    const codigo = await pedirCodigo(ajeno, ip);
-    await verificarCodigo(ajeno, codigo, ip).expect(429);
-    await verificarCodigo(ajeno, codigo).expect(200);
+    await poolPropietario().query('DELETE FROM limites_plataforma WHERE clave_hash = $1', [
+      hashDeClave(claveDeCuentas('registro_cliente', 'operacion', codigoEmpresa)),
+    ]);
+    const ajeno = await pedirRegistro(correoNuevo('ajeno'), ip);
+    await verificarRegistro(ajeno, ip).expect(429);
+    await verificarRegistro(ajeno).expect(200);
+  }, 60_000);
+
+  it('quien solo conoce el correo no bloquea la verificación del registro: sin el enlace, los fallos son de su IP (D228)', async function () {
+    const correo = correoNuevo('registro');
+    const token = await pedirRegistro(correo);
+    for (let vez = 0; vez < 20; vez += 1) {
+      await verificarRegistro(tokenInventado()).expect(400);
+    }
+    await verificarRegistro(token).expect(200);
   }, 60_000);
 });

@@ -1,6 +1,8 @@
-import { HttpStatus, ServiceUnavailableException } from '@nestjs/common';
+import { HttpStatus, Logger, ServiceUnavailableException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
+import { AlertasService } from '../../comun/alertas/alertas.service';
 import { AlmacenLimitesMemoria } from '../../plataforma/limites/almacen-limites-memoria';
+import { CapacidadCorreoService } from '../capacidad-correo/capacidad-correo.service';
 import { DemasiadosIntentosEnlace, LimitesEnlacesService } from './limites-enlaces.service';
 import {
   LIMITES_CONSUMO_ENLACE_POR_DEFECTO,
@@ -24,28 +26,41 @@ async function errorDe(promesa: Promise<unknown>): Promise<unknown> {
   }
 }
 
+function crearServicio(almacen: AlmacenLimitesMemoria | null, valores: ConfigService) {
+  return new LimitesEnlacesService(
+    almacen,
+    valores,
+    new CapacidadCorreoService(almacen, new AlertasService(), valores),
+  );
+}
+
 describe('LimitesEnlacesService', function () {
+  beforeEach(function () {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+  });
+
+  afterEach(function () {
+    jest.restoreAllMocks();
+  });
+
   it('usa los umbrales por omisión y lee los configurados', function () {
-    const omision = new LimitesEnlacesService(null, configuracion({}));
+    const omision = crearServicio(null, configuracion({}));
     expect(omision.limitesEmision).toEqual(LIMITES_EMISION_ENLACE_POR_DEFECTO);
     expect(omision.limitesConsumo).toEqual(LIMITES_CONSUMO_ENLACE_POR_DEFECTO);
     expect(
-      new LimitesEnlacesService(null, configuracion({ ENLACES_EMISIONES_POR_CUENTA: '2' }))
-        .limitesEmision.cuenta,
+      crearServicio(null, configuracion({ ENLACES_EMISIONES_POR_CUENTA: '2' })).limitesEmision
+        .cuenta,
     ).toBe(2);
   });
 
   it.each(['0', '-1', '2.5', 'diez'])('rechaza el umbral %s al iniciar', function (valor) {
     expect(function () {
-      return new LimitesEnlacesService(
-        null,
-        configuracion({ ENLACES_FALLOS_CONSUMO_POR_IP: valor }),
-      );
+      return crearServicio(null, configuracion({ ENLACES_FALLOS_CONSUMO_POR_IP: valor }));
     }).toThrow('ENLACES_FALLOS_CONSUMO_POR_IP');
   });
 
   it('sin almacén compartido responde 503', async function () {
-    const servicio = new LimitesEnlacesService(null, configuracion({}));
+    const servicio = crearServicio(null, configuracion({}));
     expect(
       await errorDe(
         servicio.registrarEmision({
@@ -63,7 +78,7 @@ describe('LimitesEnlacesService', function () {
 
   it('cuenta las emisiones por correo normalizado dentro de la empresa y propósito', async function () {
     let ahora = 0;
-    const servicio = new LimitesEnlacesService(
+    const servicio = crearServicio(
       new AlmacenLimitesMemoria(function () {
         return ahora;
       }),
@@ -87,7 +102,7 @@ describe('LimitesEnlacesService', function () {
   });
 
   it('el límite responde igual exista o no la cuenta: solo depende de los datos de la solicitud', async function () {
-    const servicio = new LimitesEnlacesService(
+    const servicio = crearServicio(
       new AlmacenLimitesMemoria(),
       configuracion({ ENLACES_EMISIONES_POR_CUENTA: '1' }),
     );
@@ -103,7 +118,7 @@ describe('LimitesEnlacesService', function () {
   });
 
   it('los fallos de consumo se cuentan por IP sin afectar otras IP', async function () {
-    const servicio = new LimitesEnlacesService(
+    const servicio = crearServicio(
       new AlmacenLimitesMemoria(),
       configuracion({ ENLACES_FALLOS_CONSUMO_POR_IP: '1' }),
     );
@@ -115,7 +130,7 @@ describe('LimitesEnlacesService', function () {
   });
 
   it('la capacidad de la empresa se cuenta aparte de la solicitud y no la gasta quien solo pide (D224)', async function () {
-    const servicio = new LimitesEnlacesService(
+    const servicio = crearServicio(
       new AlmacenLimitesMemoria(),
       configuracion({ ENLACES_EMISIONES_POR_EMPRESA: '2' }),
     );
@@ -128,12 +143,14 @@ describe('LimitesEnlacesService', function () {
         correo: `${indice}@bodega.co`,
       });
     }
-    await servicio.registrarCapacidad({ proposito, empresaId: 2 });
-    await servicio.registrarCapacidad({ proposito, empresaId: 2 });
-    expect(await errorDe(servicio.registrarCapacidad({ proposito, empresaId: 2 }))).toBeInstanceOf(
-      DemasiadosIntentosEnlace,
-    );
-    await servicio.registrarCapacidad({ proposito, empresaId: 3 });
+    await servicio.registrarCapacidad({ proposito, empresaId: 2, correo: 'c1@bodega.co' });
+    await servicio.registrarCapacidad({ proposito, empresaId: 2, correo: 'c2@bodega.co' });
+    expect(
+      await errorDe(
+        servicio.registrarCapacidad({ proposito, empresaId: 2, correo: 'c3@bodega.co' }),
+      ),
+    ).toBeInstanceOf(DemasiadosIntentosEnlace);
+    await servicio.registrarCapacidad({ proposito, empresaId: 3, correo: 'c4@bodega.co' });
     const autenticada = { proposito, ip: 'z', empresaId: 2, correo: 'z@bodega.co' };
     expect(await errorDe(servicio.registrarEmision(autenticada))).toBeInstanceOf(
       DemasiadosIntentosEnlace,

@@ -1,11 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { PedidoCliente, PerfilCompra, VarianteCarrito } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import {
-  condicionesRegistroCliente,
   confirmarReclamo,
   consumirTraspasoCompra,
   emitirResultadoCompra,
@@ -15,7 +14,6 @@ import {
   reclamarPerfil,
   registrarCuentaCliente,
   variantesCompra,
-  verificarRegistroCliente,
 } from '../../api/compra';
 import { crearPedidoCliente } from '../../api/ventas';
 import { guardarCompraEnCurso, leerCompraEnCurso } from '../../compra/almacenamiento';
@@ -37,9 +35,7 @@ const guardarPerfil = vi.mocked(guardarPerfilCompra);
 const reclamar = vi.mocked(reclamarPerfil);
 const pedirCodigo = vi.mocked(pedirCodigoReclamo);
 const confirmarCodigo = vi.mocked(confirmarReclamo);
-const condiciones = vi.mocked(condicionesRegistroCliente);
 const registrar = vi.mocked(registrarCuentaCliente);
-const verificar = vi.mocked(verificarRegistroCliente);
 const crearPedido = vi.mocked(crearPedidoCliente);
 const emitirResultado = vi.mocked(emitirResultadoCompra);
 
@@ -177,49 +173,26 @@ describe('compra en el dominio central', function () {
       expect(perfilActual).not.toHaveBeenCalled();
     });
 
-    it('pide solo el correo y fija nombre y contraseña junto con el código (D168)', async function () {
+    it('para crear la cuenta pide solo el correo, envía un enlace y conserva la compra en la pestaña (D168, D228)', async function () {
       const usuario = userEvent.setup();
-      const sesion = crearSesion();
-      condiciones.mockResolvedValue({
-        textos: [
-          { finalidad: 'terminos', version: 't-1', url: 'https://textos.prueba/t' },
-          { finalidad: 'aviso_tratamiento', version: 'a-1', url: 'https://textos.prueba/a' },
-        ],
-      });
       registrar.mockResolvedValue({ mensaje: 'Revisa tu correo.' });
-      const resultado = { codigoEmpresa: 'bodega', venceEn: '2027-01-20T00:00:00.000Z' };
-      verificar.mockResolvedValue(resultado);
-      renderizar(RUTA, sesion);
+      renderizar(RUTA);
 
       await usuario.click(await screen.findByRole('button', { name: 'Crear cuenta' }));
       await usuario.type(await screen.findByLabelText('Correo'), 'ana@correo.co');
       expect(screen.queryByLabelText('Contraseña nueva')).not.toBeInTheDocument();
-      await usuario.click(screen.getByRole('button', { name: 'Enviar código' }));
-      expect(registrar).toHaveBeenCalledWith({ codigoEmpresa: 'bodega', correo: 'ana@correo.co' });
+      await usuario.click(screen.getByRole('button', { name: 'Enviar enlace' }));
 
-      await usuario.type(await screen.findByLabelText('Código de verificación'), '123456');
-      await usuario.type(screen.getByLabelText('Nombre'), 'Ana');
-      await usuario.type(screen.getByLabelText('Contraseña nueva'), CONTRASENA);
-      await usuario.type(screen.getByLabelText('Confirma la contraseña'), CONTRASENA);
-      expect(screen.queryByLabelText(/promociones/)).not.toBeInTheDocument();
-      const enviar = screen.getByRole('button', { name: 'Crear cuenta y continuar' });
-      expect(enviar).toBeDisabled();
-      await usuario.click(screen.getByLabelText(/Acepto los términos/));
-      await usuario.click(screen.getByLabelText(/Acepto el aviso/));
-      await usuario.click(enviar);
-
-      await waitFor(function () {
-        expect(sesion.aplicarResultadoCentral).toHaveBeenCalledWith(resultado);
-      });
-      expect(verificar).toHaveBeenCalledWith({
-        codigoEmpresa: 'bodega',
-        correo: 'ana@correo.co',
-        codigo: '123456',
-        nombre: 'Ana',
-        contrasena: CONTRASENA,
-        aceptaciones: { terminos: 't-1', avisoTratamiento: 'a-1' },
-      });
-      expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toContain(CONTRASENA);
+      expect(await screen.findByText('Revisa tu correo.')).toBeVisible();
+      expect(screen.queryByLabelText(/Código/)).not.toBeInTheDocument();
+      await usuario.click(screen.getByRole('button', { name: 'Enviar otro enlace' }));
+      expect(registrar.mock.calls).toEqual([
+        [{ codigoEmpresa: 'bodega', correo: 'ana@correo.co' }],
+        [{ codigoEmpresa: 'bodega', correo: 'ana@correo.co' }],
+      ]);
+      await usuario.click(screen.getByRole('button', { name: 'Ya creé mi cuenta' }));
+      expect(screen.getByRole('button', { name: 'Entrar y continuar' })).toBeVisible();
+      expect(leerCompraEnCurso('bodega')).toEqual(COMPRA);
     });
   });
 

@@ -118,8 +118,7 @@ export class ReclamosService {
   ): Promise<RespuestaSolicitudEnviada> {
     const intento = this.intento(usuario, ip);
     await this.exigirReclamo(usuario);
-    await this.limites.exigir(intento);
-    await this.limites.registrarFallo(intento);
+    await this.limites.registrarSolicitud(intento, false);
     const telefono = digitosDe(solicitud.telefono);
     const repositorio = this.repositorio;
     const compras = this.compras;
@@ -156,8 +155,7 @@ export class ReclamosService {
     }
     await this.envio.exigirSinPausa();
     await this.exigirReclamo(usuario);
-    await this.limites.exigir(intento);
-    await this.limites.registrarFallo(intento);
+    await this.limites.registrarSolicitud(intento, true);
     const correo = normalizarCorreoCuenta(solicitud.correo);
     const emitir = this.emitir.bind(this);
     this.tareas.lanzar('reclamo de perfil', function () {
@@ -215,7 +213,7 @@ export class ReclamosService {
     solicitud: SolicitudConfirmarReclamo,
     ip: string,
   ): Promise<ResultadoReclamoPerfil> {
-    const intento = { ...this.intento(usuario, ip), soloVerificacion: true };
+    const intento = this.intento(usuario, ip);
     await this.exigirReclamo(usuario);
     await this.limites.exigir(intento);
     const { empresaId, sub: usuarioId } = usuario;

@@ -105,6 +105,20 @@ export class EnlacesCuentaRepository {
     return filas[0] ?? null;
   }
 
+  correoDeEnlace(
+    empresaId: number,
+    proposito: PropositoEnlaceCuenta,
+    tokenHash: string,
+  ): Promise<string | null> {
+    return this.prisma.enEmpresaDeSesion(empresaId, async function (tx) {
+      const enlace = await tx.enlaceCuenta.findFirst({
+        where: { empresaId, proposito, tokenHash },
+        select: { correo: true },
+      });
+      return enlace?.correo ?? null;
+    });
+  }
+
   async marcarUsado(tx: Transaccion, id: number): Promise<void> {
     await tx.$executeRaw`
       UPDATE enlaces_cuenta SET usado_en = now(), actualizado_en = now() WHERE id = ${id}`;

@@ -1,6 +1,16 @@
-import { HttpStatus, ServiceUnavailableException } from '@nestjs/common';
+import { HttpStatus, Logger, ServiceUnavailableException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
+import { AlertasService } from '../../comun/alertas/alertas.service';
+import type { AlmacenLimitesPlataforma } from '../../plataforma/limites/almacen-limites';
 import { AlmacenLimitesMemoria } from '../../plataforma/limites/almacen-limites-memoria';
+import {
+  CapacidadAgotada,
+  CapacidadCorreoService,
+} from '../capacidad-correo/capacidad-correo.service';
+import type {
+  AccesoObservado,
+  DeteccionAccesosService,
+} from '../deteccion-accesos/deteccion-accesos.service';
 import {
   DemasiadosIntentosCuenta,
   LimitesCuentasService,
@@ -38,13 +48,22 @@ const INTENTO: IntentoCuenta = {
   correo: 'ana@bodega.co',
 };
 
+function capacidadDe(almacen: AlmacenLimitesPlataforma | null, valores: Record<string, string>) {
+  return new CapacidadCorreoService(almacen, new AlertasService(), configuracion(valores));
+}
+
+const SIN_DETECCION = { observar: jest.fn() } as unknown as DeteccionAccesosService;
+
 function servicioConReloj(valores: Record<string, string> = CONFIGURADOS) {
   const reloj = { ahora: 0 };
+  const almacen = new AlmacenLimitesMemoria(function () {
+    return reloj.ahora;
+  });
   const servicio = new LimitesCuentasService(
-    new AlmacenLimitesMemoria(function () {
-      return reloj.ahora;
-    }),
+    almacen,
     configuracion(valores),
+    capacidadDe(almacen, valores),
+    SIN_DETECCION,
   );
   return { servicio, reloj };
 }
@@ -56,6 +75,14 @@ async function fallar(servicio: LimitesCuentasService, intento: IntentoCuenta, v
 }
 
 describe('LimitesCuentasService', function () {
+  beforeEach(function () {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+  });
+
+  afterEach(function () {
+    jest.restoreAllMocks();
+  });
+
   it('el umbral por cuenta es el de D80 y D149: cinco fallos en 15 minutos', function () {
     expect(FALLOS_POR_CUENTA).toBe(5);
     expect(VENTANA_FALLOS_CUENTAS_MS).toBe(15 * 60_000);
@@ -77,12 +104,19 @@ describe('LimitesCuentasService', function () {
       return new LimitesCuentasService(
         null,
         configuracion({ LIMITES_CUENTAS_INICIO_SESION_POR_IP: valor }),
+        capacidadDe(null, {}),
+        SIN_DETECCION,
       );
     }).toThrow('LIMITES_CUENTAS_INICIO_SESION_POR_IP');
   });
 
   it('sin almacén compartido responde 503', async function () {
-    const servicio = new LimitesCuentasService(null, configuracion(CONFIGURADOS));
+    const servicio = new LimitesCuentasService(
+      null,
+      configuracion(CONFIGURADOS),
+      capacidadDe(null, {}),
+      SIN_DETECCION,
+    );
     expect(await errorDe(servicio.exigir(INTENTO))).toBeInstanceOf(ServiceUnavailableException);
   });
 
@@ -152,7 +186,7 @@ describe('LimitesCuentasService', function () {
   );
 
   it.each(['registro_cliente', 'reclamo_perfil'] as const)(
-    '%s conserva el límite de capacidad de la empresa y lo exige configurado (D224)',
+    '%s conserva el límite de capacidad de la empresa y lo exige configurado (D224, D229)',
     async function (operacion) {
       const nombre = `LIMITES_CUENTAS_${operacion.toUpperCase()}`;
       const { servicio } = servicioConReloj({
@@ -160,18 +194,66 @@ describe('LimitesCuentasService', function () {
         [`${nombre}_POR_OPERACION`]: '2',
       });
       const base = { ...INTENTO, operacion };
-      await servicio.registrarFallo({ ...base, ip: 'a', correo: 'a@bodega.co' });
-      await servicio.registrarFallo({ ...base, ip: 'b', correo: 'b@bodega.co' });
-      expect(
-        await errorDe(servicio.exigir({ ...base, ip: 'c', correo: 'c@bodega.co' })),
-      ).toBeInstanceOf(DemasiadosIntentosCuenta);
-      await servicio.exigir({ ...base, ip: 'c', correo: 'c@bodega.co', empresa: 'tercera' });
-      await servicio.exigir({ ...base, ip: 'c', correo: 'c@bodega.co', soloVerificacion: true });
+      await servicio.registrarSolicitud({ ...base, ip: 'a', correo: 'a@bodega.co' }, true);
+      await servicio.registrarSolicitud({ ...base, ip: 'b', correo: 'b@bodega.co' }, true);
+      const tercera = { ...base, ip: 'c', correo: 'c@bodega.co' };
+      expect(await errorDe(servicio.registrarSolicitud(tercera, true))).toBeInstanceOf(
+        CapacidadAgotada,
+      );
+      await servicio.registrarSolicitud({ ...tercera, empresa: 'tercera' }, true);
+      await servicio.exigir(tercera);
 
       const sinCapacidad = servicioConReloj({ [`${nombre}_POR_IP`]: '100' }).servicio;
-      expect(await errorDe(sinCapacidad.exigir(base))).toBeInstanceOf(ServiceUnavailableException);
+      expect(await errorDe(sinCapacidad.registrarSolicitud(base, true))).toBeInstanceOf(
+        ServiceUnavailableException,
+      );
     },
   );
+
+  it('quien agota su límite por IP no gasta la capacidad de la empresa (D229)', async function () {
+    const { servicio } = servicioConReloj({
+      LIMITES_CUENTAS_REGISTRO_CLIENTE_POR_IP: '2',
+      LIMITES_CUENTAS_REGISTRO_CLIENTE_POR_OPERACION: '3',
+    });
+    const base = { ...INTENTO, operacion: 'registro_cliente' as const };
+    for (let indice = 0; indice < 20; indice += 1) {
+      await errorDe(servicio.registrarSolicitud({ ...base, correo: `${indice}@a.co` }, true));
+    }
+    await servicio.registrarSolicitud({ ...base, ip: 'otra', correo: 'ana@a.co' }, true);
+  });
+
+  it('un fallo sin cuenta conocida solo cuenta por IP (D228)', async function () {
+    const { servicio } = servicioConReloj({ LIMITES_CUENTAS_VERIFICACION_CORREO_POR_IP: '6' });
+    const anonimo = { ...INTENTO, operacion: 'verificacion_correo' as const, correo: null };
+    await fallar(servicio, anonimo, 6);
+    await servicio.registrarExito(anonimo);
+    expect(await errorDe(servicio.exigir(anonimo))).toBeInstanceOf(DemasiadosIntentosCuenta);
+    await servicio.exigir({ ...anonimo, ip: 'otra', correo: INTENTO.correo });
+  });
+
+  it('avisa a la detección solo en el quinto fallo de la cuenta y en los rechazos, nunca de la capacidad (D227, D230)', async function () {
+    const observar = jest.fn();
+    const servicio = new LimitesCuentasService(
+      new AlmacenLimitesMemoria(),
+      configuracion(CONFIGURADOS),
+      capacidadDe(null, {}),
+      { observar } as unknown as DeteccionAccesosService,
+    );
+    await fallar(servicio, INTENTO, 6);
+    await errorDe(servicio.exigir(INTENTO));
+    expect(
+      observar.mock.calls.map(function ([acceso]) {
+        return (acceso as AccesoObservado).bloqueada;
+      }),
+    ).toEqual([false, false, false, false, true, false, false]);
+    expect(observar).toHaveBeenLastCalledWith({
+      operacion: 'inicio_sesion',
+      ip: INTENTO.ip,
+      empresa: 'bodega',
+      identificador: 'ana@bodega.co',
+      bloqueada: false,
+    });
+  });
 
   it('responde igual exista o no la cuenta y no revela el correo', async function () {
     const { servicio } = servicioConReloj();

@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D226. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.24 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D230. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.25 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -11,7 +11,9 @@ Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a 
 - [ ] Proveedor de correo elegido, configurado y validado, con sus credenciales custodiadas (sección 6).
 - [ ] Al menos dos personas de soporte designadas, con sus permisos asignados a mano (sección 5).
 - [ ] Límites por IP y por identificador calibrados, y los demás parámetros obligatorios definidos: sin ellos la api no arranca con `NODE_ENV=production` (sección 2).
-- [ ] Destino externo para las alertas, configurado y probado (sección 3).
+- [ ] **Aprobación sobre los bloqueos repetidos de una cuenta** (D227, sección 2). **Sin decidir.**
+- [ ] Capacidad de correos y umbrales de detección calibrados (D229, D230, sección 2).
+- [ ] Destino externo para las alertas, configurado y probado (sección 3). Hoy las alertas se generan, pero no salen de la api.
 - [ ] Copia restaurable y restauración probada, si el entorno tiene datos reales (sección 7).
 
 ## 2. Límites de tráfico (D210, D215 a D217)
@@ -24,18 +26,26 @@ Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a 
 | Por operación e identificador | Cada operación sensible, por cuenta, correo, teléfono u operador | PostgreSQL, compartido | `LIMITE_OPERACION_*_POR_IDENTIFICADOR`; obligatorio |
 | Fallos de cuentas, enlaces y operadores | Cuenta e IP, sin un total por empresa | PostgreSQL, compartido | Secciones 8.3, 8.4 y 8.24 |
 | Capacidad por empresa | Registros, reclamos y emisión de enlaces | PostgreSQL, compartido | Sección 8.24; no bloquea credenciales |
+| Capacidad global de correos | Todas las empresas juntas, por hora | PostgreSQL, compartido | `CORREO_CAPACIDAD_GLOBAL_POR_HORA`; obligatorio |
+| Excedente | Quien no ha usado la capacidad de una empresa agotada, por hora | PostgreSQL, compartido | `CORREO_CAPACIDAD_EXCEDENTE_POR_HORA`; obligatorio y menor que el global |
 
 - En desarrollo, el general y el público siguen en la memoria del proceso, y una operación sin valor solo tiene el general.
 - Si PostgreSQL no responde, la api responde 503: no deja pasar sin contar.
 
-### Riesgo que permanece: bloquear a otra persona (D223 a D226)
+### Riesgo que permanece: bloquear a otra persona (D223 a D227)
 
 Con el código público de una empresa ya no se puede bloquear a todos sus usuarios. Pero quien conozca además el correo de una persona puede bloquear su cuenta hasta 15 minutos, y repetirlo. La salida es «Olvidé mi contraseña»: al completarlo, con su MFA si lo exige, se quita ese bloqueo. Detalle y límites en la sección 8.24 de `autenticacion-centralizada.md`.
 
+Desde D227 estos bloqueos repetidos se miden y generan una alerta, pero **no se impiden**. La alerta no dice qué cuenta es.
+
+- [ ] **Decidir y aprobar por escrito, con responsable y fecha, una de estas opciones. Sin decidir:**
+  - aceptar el riesgo temporal, con el restablecimiento como salida;
+  - adoptar otro factor alternativo, que necesita una decisión nueva y su desarrollo.
 - [ ] Definir cómo atenderá el soporte a quien quede bloqueado: indicarle el restablecimiento, sin pedirle ni cambiarle la contraseña.
 - [ ] Tener el proveedor de correo funcionando: sin correo no hay esa salida.
 - [ ] Calibrar la capacidad por empresa: `LIMITES_CUENTAS_REGISTRO_CLIENTE_POR_OPERACION`, `LIMITES_CUENTAS_RECLAMO_PERFIL_POR_OPERACION` y `ENLACES_EMISIONES_POR_EMPRESA` (50 por hora sin valor).
-- [ ] Vigilar la alerta `limite_operacion_alcanzado` con `dimension: "capacidad_empresa"`: hay restablecimientos que no se están enviando.
+- [ ] Calibrar `CORREO_CAPACIDAD_GLOBAL_POR_HORA` con la cuota del proveedor, dejando margen para los avisos, que no cuentan en ese total, y `CORREO_CAPACIDAD_EXCEDENTE_POR_HORA` como una parte menor.
+- [ ] Vigilar la alerta `limite_operacion_alcanzado` con estas dimensiones: `capacidad_empresa`, la empresa agotó su cupo y se usa el excedente; `capacidad_excedente` y `capacidad_global`, hay correos que no se están enviando.
 - [ ] Borrar de cada entorno las cinco variables retiradas (sección 8.24).
 
 ### Calibrar los valores
@@ -63,6 +73,21 @@ Ningún valor está aprobado. Pasos:
 | `RECLAMO_PERFIL` | [ ] | [ ] |
 | `SESION_OPERADOR` | [ ] | [ ] |
 | `SOPORTE` | [ ] | [ ] |
+
+### Calibrar la detección (D227, D230)
+
+La detección no bloquea a nadie: un valor malo produce ruido o silencio, no cuentas bloqueadas. Ningún valor está propuesto.
+
+| Variable | Rango | Cómo calibrarla |
+|---|---|---|
+| [ ] `DETECCION_BLOQUEOS_VENTANA_MINUTOS` | 31 a 1440 | Tiempo en que se suman los bloqueos de una cuenta |
+| [ ] `DETECCION_BLOQUEOS_POR_CUENTA` | Desde 2 | Más de los que tiene una persona que olvidó su contraseña |
+| [ ] `DETECCION_VENTANA_MINUTOS` | 1 a 1440 | Tiempo en que se suman cuentas u orígenes distintos |
+| [ ] `DETECCION_IDENTIFICADORES_POR_ORIGEN` | Desde 2 | Más que las personas de una bodega que se equivocan detrás del mismo Wi-Fi |
+| [ ] `DETECCION_ORIGENES_POR_EMPRESA` | Desde 2 | Más que los orígenes normales de una empresa: los celulares con datos cambian de IP |
+
+- [ ] Medir primero en un entorno de ensayo con `GET /api/plataforma/metricas-auditoria`, en `detecciones`.
+- [ ] Definir quién recibe las alertas `deteccion_acceso` y qué hace con ellas.
 
 ### Otros parámetros obligatorios
 
@@ -120,7 +145,7 @@ La api tiene una interfaz para entregar las alertas, pero **ningún adaptador y 
 1. [ ] Elegir el destino, fuera del servidor de la base, y quién lo paga y administra. **Sin elegir.**
 2. [ ] Programar su adaptador: una clase que cumpla `DestinoAlertas` (`apps/api/src/comun/alertas/destino-alertas.ts`), con su propio tiempo máximo, sin agregar datos a la alerta ni escribir credenciales en los errores. Registrarlo en `crearDestinoAlertas` con un nombre para `ALERTAS_DESTINO`.
 3. [ ] Guardar sus credenciales fuera del repositorio y definir cómo se rotan.
-4. [ ] Hacer que una persona reciba aviso de `auditoria_no_registrada`, `limitador_no_disponible` y `alerta_no_entregada`.
+4. [ ] Hacer que una persona reciba aviso de `auditoria_no_registrada`, `limitador_no_disponible`, `alerta_no_entregada` y `deteccion_acceso`.
 5. [ ] Probarlo en un entorno de ensayo: detener PostgreSQL, hacer una solicitud y comprobar que llega `limitador_no_disponible`; después cortar el destino y comprobar que la api sigue respondiendo y que sale `alerta_no_entregada`.
 6. [ ] Comprobar en el destino que las alertas no llevan correos, direcciones IP, códigos ni nombres.
 7. [ ] Definir cuánto tiempo las guarda, con la revisión de la sección 4.
@@ -155,6 +180,7 @@ Esta sección reúne información para la revisión. **No es asesoría legal y l
 | Acciones del soporte | `reenvios_aviso_vinculo`, `cierres_aviso_vinculo`, `reanudaciones_cola_correo` | Saber quién actuó, cuándo y por qué | Operador y motivo escrito |
 | Acciones rechazadas | `rechazos_reenvio_aviso`, `rechazos_accion_soporte` | Detectar abusos o permisos mal asignados | Operador |
 | Contadores | `rechazos_reenvio_suprimidos`, `rechazos_accion_suprimidos` | Calibrar los topes | Ninguno directo |
+| Detección de accesos | `detecciones_acceso` | Ver bloqueos repetidos e intentos repartidos | Ninguno directo: totales por día |
 | Rechazos por teléfono | `rechazos_telefono_cliente` | Explicar un rechazo genérico | Huella del teléfono, con clave |
 | Aceptaciones y autorizaciones | `aceptaciones_cuenta`, `autorizaciones_promociones` | Probar qué aceptó cada persona y cuándo | Cuenta y versión del texto |
 | Estado de perfiles | `clientes_estado_historial` | Saber quién desactivó o reactivó un perfil | Usuario y perfil |
@@ -163,7 +189,7 @@ Esta sección reúne información para la revisión. **No es asesoría legal y l
 `limites_plataforma` no es auditoría. Guarda huellas de IP y de cuentas solo mientras dura cada ventana, y su purga actual sigue igual.
 
 1. [ ] Contratar o designar la asesoría jurídica. **Sin designar.**
-2. [ ] Entregarle esta tabla y las secciones 8.8 a 8.24 de `autenticacion-centralizada.md`.
+2. [ ] Entregarle esta tabla y las secciones 8.8 a 8.25 de `autenticacion-centralizada.md`.
 3. [ ] Definir por cada categoría: finalidad, base legal, plazo, y qué pasa si una persona pide borrar sus datos.
 4. [ ] Aprobar la política por escrito, con responsable y fecha.
 5. [ ] Solo después: diseñar la purga, probarla con datos ficticios y aprobarla como decisión nueva.
@@ -217,7 +243,7 @@ No hay proveedor elegido ni configurado, y la api solo entrega a un buzón local
 
 1. Cumplir D162: comprobar el historial de migraciones del entorno. Detenerse si aplicó la versión editada de `20270107120000_roles_administrador_tienda`.
 2. **Si el entorno tiene datos reales**, contar con una copia y haberla restaurado con éxito en otro servidor (D214). Las bases locales actuales solo tienen datos ficticios o de migraciones, según informó el dueño del proyecto, y no la necesitan.
-3. Definir las variables. En producción son obligatorias las de la sección 2: diecinueve límites, la clave, el proxy y los cuatro tiempos de PostgreSQL.
+3. Definir las variables. En producción son obligatorias las de la sección 2: diecinueve límites, los dos de capacidad de correos, los cinco de detección, la clave, el proxy y los cuatro tiempos de PostgreSQL.
 4. Detener la api anterior de forma ordenada, para que termine los envíos en curso.
 5. Ejecutar `npm run db:deploy`.
 6. Ejecutar **después** `npm run db:roles`. Sin este paso fallan los límites compartidos y, en producción, toda la api responde 503.

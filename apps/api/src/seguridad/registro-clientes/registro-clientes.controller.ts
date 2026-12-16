@@ -39,7 +39,6 @@ export class RegistroClientesController {
 
   @Publico()
   @LimiteOperacion('registro')
-  @IdentificadorLimite('correo_empresa')
   @Post('verificar')
   @HttpCode(200)
   async verificar(

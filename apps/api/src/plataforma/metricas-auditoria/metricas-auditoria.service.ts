@@ -11,9 +11,10 @@ export class MetricasAuditoriaService {
 
   async consultar(sesion: SesionPlataformaActual, dias: number): Promise<MetricasAuditoriaSoporte> {
     const repositorio = this.repositorio;
-    const eventos = await disponible(function () {
-      return repositorio.consultar(hashDeIdentificadorSesion(sesion.identificador), dias);
+    const hash = hashDeIdentificadorSesion(sesion.identificador);
+    const [eventos, detecciones] = await disponible(function () {
+      return Promise.all([repositorio.consultar(hash, dias), repositorio.detecciones(hash, dias)]);
     });
-    return { dias, eventos };
+    return { dias, eventos, detecciones };
   }
 }

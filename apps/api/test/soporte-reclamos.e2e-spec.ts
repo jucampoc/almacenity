@@ -288,10 +288,9 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
     )
       .send({
         codigoEmpresa: codigoA,
-        correo,
+        token: enlaceRecibido(buzon, correo).token,
         nombre: 'Cliente del soporte',
         contrasena: CONTRASENA,
-        codigo: codigoRecibido(correo),
         aceptaciones: {
           terminos: TEXTOS_LEGALES_E2E.terminos,
           avisoTratamiento: TEXTOS_LEGALES_E2E.avisoTratamiento,
@@ -4507,7 +4506,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
             },
           ],
           [
-            'código de registro',
+            'enlace de registro',
             202,
             function () {
               return peticionCentral(app, 'post', '/api/seguridad/registro-cliente').send({
@@ -4631,7 +4630,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
               venceEn: vencido,
             }),
             envioCuentas.enviar({ ...enlace, proposito: 'invitacion_empleado', venceEn: vencido }),
-            envioCuentas.enviarCodigoRegistro(cuenta.correo, '000000', vencido),
+            envioCuentas.enviar({ ...enlace, proposito: 'registro_cliente', venceEn: vencido }),
           ]) {
             await expect(pedido).rejects.toMatchObject({ status: 503 });
           }
@@ -4974,6 +4973,14 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
           ]);
         }
         expect(JSON.stringify(despues)).not.toContain('1700000000');
+        await poolPropietario().query(
+          `SELECT sumar_deteccion_acceso('bloqueo_cuenta', 'inicio_sesion')`,
+        );
+        const { detecciones } = await metricas();
+        expect(detecciones.length).toBeGreaterThan(0);
+        for (const deteccion of detecciones) {
+          expect(Object.keys(deteccion).sort()).toEqual(['dia', 'operacion', 'tipo', 'total']);
+        }
         for (const dias of ['0', '32', 'x']) {
           await consultar(`/api/plataforma/metricas-auditoria?dias=${dias}`, persona.sesion).expect(
             400,

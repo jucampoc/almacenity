@@ -6,7 +6,6 @@ import {
   type SolicitudCompletarRestablecimiento,
   type SolicitudRestablecimientoPropio,
 } from '@almacenity/tipos';
-import { AlertasService } from '../../comun/alertas/alertas.service';
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import { esFormatoDeToken } from '../../plataforma/verificacion-correo/token-verificacion';
 import { hashearContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
@@ -56,7 +55,6 @@ export class RestablecimientoService {
     private readonly tareas: TareasCuentasService,
     private readonly limitesCuentas: LimitesCuentasService,
     private readonly ingresosMfa: IngresosMfaService,
-    private readonly alertas: AlertasService,
   ) {}
 
   async solicitar(
@@ -82,19 +80,14 @@ export class RestablecimientoService {
     return { mensaje: MENSAJE_RESTABLECIMIENTO_SOLICITADO };
   }
 
-  private async hayCapacidad(empresaId: number): Promise<boolean> {
+  private async hayCapacidad(empresaId: number, correo: string): Promise<boolean> {
     try {
-      await this.limites.registrarCapacidad({ proposito: PROPOSITO, empresaId });
+      await this.limites.registrarCapacidad({ proposito: PROPOSITO, empresaId, correo });
       return true;
     } catch (error) {
       if (!(error instanceof DemasiadosIntentosEnlace)) {
         throw error;
       }
-      this.alertas.emitirAgrupada('limite_operacion_alcanzado', {
-        operacion: 'restablecimiento',
-        dimension: 'capacidad_empresa',
-        umbral: this.limites.limitesEmision.empresa,
-      });
       return false;
     }
   }
@@ -105,7 +98,7 @@ export class RestablecimientoService {
     correo: string,
   ): Promise<void> {
     const usuarioId = await this.repositorio.cuentaParaRestablecer(empresaId, correo);
-    if (usuarioId === null || !(await this.hayCapacidad(empresaId))) {
+    if (usuarioId === null || !(await this.hayCapacidad(empresaId, correo))) {
       return;
     }
     const enlaces = this.enlaces;

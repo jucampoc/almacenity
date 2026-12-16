@@ -92,7 +92,12 @@ describe('ReclamosService', function () {
     registrarIntentoFallido: jest.fn(),
     usar: jest.fn(),
   };
-  const limites = { exigir: jest.fn(), registrarFallo: jest.fn(), registrarExito: jest.fn() };
+  const limites = {
+    exigir: jest.fn(),
+    registrarSolicitud: jest.fn(),
+    registrarFallo: jest.fn(),
+    registrarExito: jest.fn(),
+  };
   const envio = {
     disponible: jest.fn(),
     enviarCodigoReclamo: jest.fn(),
@@ -275,7 +280,7 @@ describe('ReclamosService', function () {
       servicio.porCorreo(usuario(), { correo: CORREO, confirmo: true }, 'ip'),
     ).rejects.toThrow('en pausa');
     await tareas.esperar();
-    expect(limites.registrarFallo).not.toHaveBeenCalled();
+    expect(limites.registrarSolicitud).not.toHaveBeenCalled();
     expect(repositorio.enEmpresa).not.toHaveBeenCalled();
     expect(codigos.emitir).not.toHaveBeenCalled();
   });
@@ -327,13 +332,14 @@ describe('ReclamosService', function () {
     expect(repositorio.vincular).toHaveBeenCalledWith(TX, 4, 8, 9);
     expect(limites.registrarExito).toHaveBeenCalled();
     expect(limites.exigir).toHaveBeenCalledWith(
-      expect.objectContaining({ operacion: 'reclamo_perfil', soloVerificacion: true }),
+      expect.objectContaining({ operacion: 'reclamo_perfil' }),
     );
-    limites.exigir.mockClear();
+    expect(limites.registrarSolicitud).not.toHaveBeenCalled();
     await servicio.porCorreo(usuario(), { correo: CORREO, confirmo: true }, 'ip');
     await tareas.esperar();
-    expect(limites.exigir).toHaveBeenCalledWith(
-      expect.not.objectContaining({ soloVerificacion: true }),
+    expect(limites.registrarSolicitud).toHaveBeenCalledWith(
+      expect.objectContaining({ operacion: 'reclamo_perfil' }),
+      true,
     );
   });
 

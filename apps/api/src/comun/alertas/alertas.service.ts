@@ -5,6 +5,7 @@ export type EventoAlerta =
   | 'auditoria_no_registrada'
   | 'limitador_no_disponible'
   | 'limite_operacion_alcanzado'
+  | 'deteccion_acceso'
   | 'sin_destino_externo'
   | 'alerta_no_entregada';
 

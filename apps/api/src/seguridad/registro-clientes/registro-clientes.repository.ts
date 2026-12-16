@@ -59,10 +59,4 @@ export class RegistroClientesRepository {
     });
     return creada.id;
   }
-
-  async verificarCorreo(tx: Transaccion, empresaId: number, usuarioId: number): Promise<void> {
-    await tx.$executeRaw`
-      UPDATE usuarios SET correo_verificado_en = now(), actualizado_en = now()
-      WHERE empresa_id = ${empresaId} AND id = ${usuarioId}`;
-  }
 }

@@ -12,6 +12,7 @@ import {
   ReglasCodigoEmpresa,
   ReglasContrasenaNueva,
   ReglasCorreo,
+  EnlaceCuentaDto,
 } from '../../cuentas/dto/cuentas.dto';
 
 export const MENSAJE_CODIGO_FORMATO = 'El código tiene 6 dígitos';
@@ -37,15 +38,9 @@ export class RegistroCuentaClienteDto
 }
 
 export class VerificarRegistroClienteDto
-  extends CodigoEmpresaDto
+  extends EnlaceCuentaDto
   implements SolicitudVerificarRegistroCliente
 {
-  @ReglasCorreo()
-  correo: string;
-
-  @ReglasCodigoVerificacion()
-  codigo: string;
-
   @ReglasNombre()
   nombre: string;
 

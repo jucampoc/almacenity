@@ -17,6 +17,10 @@ import {
 } from '../../plataforma/limites/almacen-limites';
 import { esperaRestanteMs, leerLimite } from '../../plataforma/limites/reglas-limites';
 import {
+  CapacidadAgotada,
+  CapacidadCorreoService,
+} from '../capacidad-correo/capacidad-correo.service';
+import {
   claveDeEnlaces,
   LIMITES_CONSUMO_ENLACE_POR_DEFECTO,
   LIMITES_EMISION_ENLACE_POR_DEFECTO,
@@ -36,7 +40,7 @@ export interface DatosEmisionEnlace {
   correo: string;
 }
 
-export type DatosCapacidadEnlace = Pick<DatosEmisionEnlace, 'proposito' | 'empresaId'>;
+export type DatosCapacidadEnlace = Omit<DatosEmisionEnlace, 'ip'>;
 
 export interface DatosConsumoEnlace {
   proposito: PropositoEnlaceCuenta;
@@ -86,6 +90,7 @@ export class LimitesEnlacesService {
     @Inject(ALMACEN_LIMITES_PLATAFORMA)
     private readonly almacen: AlmacenLimitesPlataforma | null,
     configuracion: ConfigService,
+    private readonly capacidad: CapacidadCorreoService,
   ) {
     this.limitesEmision = leerLimites(
       configuracion,
@@ -104,13 +109,6 @@ export class LimitesEnlacesService {
       throw new ServiceUnavailableException(MENSAJE_PLATAFORMA_NO_DISPONIBLE);
     }
     return this.almacen;
-  }
-
-  private reglaCapacidad(datos: DatosCapacidadEnlace): Regla {
-    return {
-      clave: claveDeEnlaces(datos.proposito, 'emision', 'empresa', String(datos.empresaId)),
-      limite: this.limitesEmision.empresa,
-    };
   }
 
   private reglasSolicitud(datos: DatosEmisionEnlace): Regla[] {
@@ -160,16 +158,33 @@ export class LimitesEnlacesService {
     await this.registrar(reglas, VENTANA_EMISIONES_ENLACE_MS);
   }
 
-  registrarEmision(datos: DatosEmisionEnlace): Promise<void> {
-    return this.contarEmision([...this.reglasSolicitud(datos), this.reglaCapacidad(datos)]);
+  async registrarEmision(datos: DatosEmisionEnlace): Promise<void> {
+    await this.registrarSolicitud(datos);
+    await this.registrarCapacidad(datos);
   }
 
   registrarSolicitud(datos: DatosEmisionEnlace): Promise<void> {
     return this.contarEmision(this.reglasSolicitud(datos));
   }
 
-  registrarCapacidad(datos: DatosCapacidadEnlace): Promise<void> {
-    return this.contarEmision([this.reglaCapacidad(datos)]);
+  async registrarCapacidad({ proposito, empresaId, correo }: DatosCapacidadEnlace): Promise<void> {
+    const empresa = String(empresaId);
+    try {
+      await this.capacidad.reservar({
+        operacion: proposito,
+        empresa,
+        clave: claveDeEnlaces(proposito, 'emision', 'empresa', empresa),
+        limite: this.limitesEmision.empresa,
+        ventanaMs: VENTANA_EMISIONES_ENLACE_MS,
+        destinatario: normalizarCorreoCuenta(correo),
+        admiteExcedente: proposito === 'restablecimiento_contrasena',
+        enviaCorreo: true,
+      });
+    } catch (error) {
+      throw error instanceof CapacidadAgotada
+        ? new DemasiadosIntentosEnlace(error.segundos)
+        : error;
+    }
   }
 
   exigirConsumo(datos: DatosConsumoEnlace): Promise<void> {

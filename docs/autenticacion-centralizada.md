@@ -4,13 +4,13 @@ Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el có
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D226, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D230, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D226)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D230)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D226).**
+**Decisiones aprobadas registradas después (D154 a D230).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
@@ -170,6 +170,10 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Los límites por empresa son de capacidad (D224).** Ningún contador compartido por empresa bloquea credenciales: el inicio de sesión, la reautenticación, la verificación de MFA y de códigos y el consumo de enlaces se limitan por cuenta, cuando se conoce, y por IP. Los límites por empresa quedan para la capacidad (registros, reclamos y emisión de enlaces), en contadores aparte. Precisa D142, D149 y D215.
 - **Salida del titular (D225).** Completar un restablecimiento, con el enlace enviado al correo verificado y el MFA que exija la cuenta, quita solo el bloqueo por fallos de inicio de sesión de esa cuenta. Pedirlo no quita nada. No cambia los contadores por IP, los límites generales ni los del propio restablecimiento, y las respuestas siguen siendo genéricas. Precisa D80, D101 y D149.
 - **Los códigos nuevos no reinician los fallos (D226).** Pedir un código invalida el anterior y gasta su límite de emisión, pero los fallos de verificación de la cuenta y de la IP siguen acumulándose en su ventana. Precisa D80 y D168.
+- **Bloqueos repetidos medidos, sin cambiar los límites (D227).** D80, D149 y D215 se conservan y nada los omite. Los bloqueos por cinco fallos y los bloqueos repetidos de la misma cuenta se miden y generan alertas, con la cuenta protegida por el HMAC de los límites y sin guardar el correo. La salida del titular sigue siendo D225. Aceptar este riesgo temporal o adoptar otro factor alternativo es una decisión operativa **pendiente**, que hace falta antes de producción. Precisa D80, D149 y D225.
+- **El registro se verifica con un enlace (D228).** El registro de clientes se verifica con un enlace aleatorio de un solo uso, ligado al propósito, la cuenta y la empresa, con vencimiento y guardando solo su hash, en lugar de un código de baja entropía. Emitir otro invalida el anterior sin reiniciar fallos ni límites. Se conservan los límites de emisión por IP, destinatario e identificador, y la respuesta genérica. Precisa D138, D168 y D226.
+- **Capacidad de correo repartida (D229).** Unas pocas solicitudes no deben consumir la capacidad de una empresa: se limita por origen y por destinatario, la capacidad compartida se reparte con justicia y un límite global protege al proveedor y al sistema. Los valores son configuración operativa pendiente de calibrar. Precisa D142 y D224.
+- **Detección de intentos repartidos (D230).** La api detecta y mide muchos identificadores desde una IP y muchos orígenes contra una empresa, con huellas HMAC o totales, sin correos ni direcciones IP en claro. Detectar no bloquea: no hay un bloqueo de autenticación por empresa. Las alertas usan la interfaz de D219. Precisa D219 y D224.
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -181,7 +185,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 
 ## 1. Qué cambia
 
-> **Diseño histórico reemplazado en parte por D97 a D226.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
+> **Diseño histórico reemplazado en parte por D97 a D230.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
 
 Hoy (D1, opción 1, implementada con las fases 6b, 13 y 15f):
 
@@ -253,7 +257,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D226 (sección 7.5).
+Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D230 (sección 7.5).
 
 ### 3.1 Dominios y entrada
 
@@ -636,7 +640,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ## 5. Lo que deja de valer al implementarlo
 
-> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D226 se define al replanificar la fase 28.*
+> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D230 se define al replanificar la fase 28.*
 
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
 - La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
@@ -804,7 +808,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D77 | `almacenity.com` queda para información general, `app.almacenity.com` para el acceso central y los subdominios de empresa para páginas públicas. Se reservan nombres como `app`, `api` y `admin` |
 | D78 | *Diseño histórico reemplazado por D97: no se crean cuentas sin contraseña ni con teléfono obligatorio. D109 fija el uso de Google; qué se acepta al activar o registrar una cuenta está pendiente.* Cuentas nuevas con Google: no se exige contraseña; el nombre se presenta para confirmación; el correo cuenta como verificado solo si Google informa `email_verified`; el teléfono sigue siendo obligatorio, único y verificado antes del acceso completo. Aceptar términos y tratamiento de datos es requisito del onboarding; la autorización de promociones es separada y opcional. Antes de completar el onboarding, el acceso se limita a esas tareas. Si el teléfono ya pertenece a otra cuenta, la respuesta es genérica y sugiere iniciar sesión o recuperar el acceso. Precisa D63 |
 | D79 | *Precisada por D166.* *Precisada por D138, D140 y D141.* La autorización para promociones es opcional y se registra por empresa y canal, con fecha y texto o versión aceptada, y se puede retirar. Crear el perfil o comprar no la activa |
-| D80 | *Precisada por D223 a D226: se mantiene, con una salida para el titular.* *D149: sigue vigente como límite inicial.* *Precisada por D142: límites por cuenta, IP y operación; los umbrales numéricos se fijan con métricas reales.* Los límites usan contadores compartidos y atómicos en PostgreSQL, por IP e identificador normalizado. Umbral inicial: cinco fallos por cuenta en 15 minutos, con demoras progresivas y sin bloqueo indefinido por intentos ajenos. Precisa D57 |
+| D80 | *Precisada por D227: los bloqueos repetidos se miden.* *Precisada por D223 a D226: se mantiene, con una salida para el titular.* *D149: sigue vigente como límite inicial.* *Precisada por D142: límites por cuenta, IP y operación; los umbrales numéricos se fijan con métricas reales.* Los límites usan contadores compartidos y atómicos en PostgreSQL, por IP e identificador normalizado. Umbral inicial: cinco fallos por cuenta en 15 minutos, con demoras progresivas y sin bloqueo indefinido por intentos ajenos. Precisa D57 |
 | D81 | Duración inicial de la sesión: máximo 12 horas y 60 minutos de inactividad. Se revoca ante cambios de credenciales o de membresía |
 | D82 | *Precisada por D139: se rechaza la sexta sesión.* Máximo de cinco sesiones simultáneas por cuenta |
 | D83 | *D131: las invitaciones de los demás empleados duran 72 horas, conforme a esta decisión.* *Reemplazada en parte por D100 y D101: las 72 horas eran para invitaciones; la vigencia de los enlaces de activación y de restablecimiento está pendiente. Siguen vigentes los 10 minutos de los códigos de verificación y los 5 minutos del traspaso.* Vigencia inicial: 10 minutos para los códigos de verificación, 5 minutos para el traspaso del carrito y 72 horas para las invitaciones. Todos son de un solo uso. Precisada por D85: las 72 horas son para las invitaciones de empleados distintas de la del primer dueño |
@@ -826,7 +830,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D99 | Sin nombre de usuario: no hace falta un nombre de usuario separado para iniciar sesión. Si se conserva como alias visible, no sustituye al correo |
 | D100 | *Precisada por D151: crear un perfil de cliente no crea cuenta ni envía invitación.* *D145: la invitación es el enlace de activación; no hay un enlace separado.* *D131: invitaciones de empleados de 72 horas; la vigencia de un enlace de activación distinto de una invitación sigue pendiente. D138: aceptaciones antes de activar.* *Precisada por D119 (rol «Empleado» al crear cuentas de empleados) y D123 (corrección de un correo mal digitado).* *Precisada por D105 y D106: con el cambio de terminología, «dueño o administrador» designa al rol Administrador (antes «Dueño»); la delegación en el administrador de tienda la registra D106.* Alta de trabajadores y clientes: el dueño o administrador puede crear cuentas de trabajadores y perfiles de cliente dentro de su empresa. La persona recibe un enlace de activación y establece su contraseña; el administrador nunca la ve ni la elige. Reemplaza D59 y D67, y en parte D56, D83 y D85 |
 | D101 | *Precisada por D156: el desarrollador no establece contraseñas de cuentas empresariales.* *Precisada por D124: el enlace de restablecimiento dura una hora.* *Precisada por D105 y D106: con el cambio de terminología, «dueño o administrador» designa al rol Administrador (antes «Dueño»); la delegación en el administrador de tienda la registra D106.* Restablecimiento iniciado por el administrador: el dueño o administrador puede iniciar un restablecimiento de contraseña para una cuenta de su empresa. Se envía al correo verificado un enlace de un solo uso y con vencimiento, y la persona elige la nueva contraseña. El administrador nunca ve la contraseña, el hash, el enlace ni el código. Reemplaza D86 y, con D100, D67 |
-| D102 | *Precisada por D168 y D169.* *Precisada por D151.* *Precisada por D138.* Registro desde el catálogo: los clientes pueden crear su cuenta desde el catálogo durante la compra. La cuenta y el perfil de cliente quedan asociados a la empresa de esa tienda. Precisa D64 |
+| D102 | *Precisada por D228: se verifica con un enlace.* *Precisada por D168 y D169.* *Precisada por D151.* *Precisada por D138.* Registro desde el catálogo: los clientes pueden crear su cuenta desde el catálogo durante la compra. La cuenta y el perfil de cliente quedan asociados a la empresa de esa tienda. Precisa D64 |
 | D103 | *Precisada por D123: ningún administrador sustituye el correo de acceso de otra persona.* *Precisada por D105 y D106: con el cambio de terminología, «dueño o administrador» designa al rol Administrador (antes «Dueño»); la delegación en el administrador de tienda la registra D106.* Datos que administra la empresa: el dueño o administrador puede ver y administrar los datos de cuentas y clientes de su empresa. No puede consultar credenciales ni acceder a datos de otras empresas. Reemplaza D68 y, en parte, D56 |
 | D104 | *Precisada por D107: denegación por defecto en cada operación de la API.* Autorización por permisos: los roles y permisos autorizan las operaciones de la API y el acceso a los datos de clientes; no son solo controles de navegación de la interfaz. Los correos, los datos de contacto y las compras vinculados a personas son datos personales: los permisos limitan su acceso por empresa y por función |
 | D105 | *Entrega 1 (sección 8.1): nombre visible «Administrador de la empresa» en la interfaz y en los mensajes de la API; el nombre guardado sigue siendo «Dueño».* *Complementada por D113.* Administración de roles y permisos: la administración de roles y permisos queda reservada al administrador de la empresa (el rol antes llamado «Dueño», clase interna `dueno`). La API y la web ya la reservan a la clase `dueno` (D15, secciones 5.9 y 5.10); el nombre visible «Administrador» no está implementado. Precisa D15 |
@@ -873,7 +877,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D146 | *Precisada por D153: código inicial de las empresas existentes y nombres reservados.* Formato del código de empresa: el formato canónico es de 3 a 40 caracteres ASCII en minúsculas, con letras, números y guiones, que empieza y termina en letra o número. Es único y estable, no es secreto ni factor de autenticación y no es el ID interno de base de datos. Al crear una empresa puede usarse el mismo valor inicial para el subdominio y el código, pero son conceptos separados: cambiar el subdominio no cambia el código de acceso. Un código retirado no se reutiliza por otra empresa. Precisa D98 y D133 |
 | D147 | Plan de migración de las cuentas actuales: reemplaza el plan técnico anterior de la fase 28 por una migración al modelo de cuentas por empresa, sin ejecutar 28a, sin identidades globales y sin fusionar cuentas por teléfono; cuentas, relaciones, pedidos e historial se conservan dentro de cada empresa. Las cuentas con correo comprobable reciben una invitación y verifican el correo antes de activar el acceso nuevo; las cuentas sin correo se actualizan con una sesión válida y reautenticación, y sin sesión ni factores pasan a soporte central (D86, D129, D135). Ningún administrador sustituye el correo de acceso de otra persona. El despliegue es reversible y por etapas: copia de seguridad restaurable, validación previa en un entorno aislado con datos ficticios, migración por empresa, comprobación de conteos y relaciones, registro de resultados y procedimiento de reversión. Los casos ambiguos se bloquean para revisión, sin adivinar identidades ni fusionar historiales. El diseño de la migración es independiente de la herramienta de auditoría antigua, que queda sin uso (D112, D115). Precisa D134 |
 | D148 | *Precisada por D170.* *Precisada por D165.* *Precisada por D156: el desarrollador no obtiene acceso comercial por defecto.* *Precisada por D152: el MFA se exige también a los desarrolladores, sin hacerlos administradores de empresa.* Cuentas administrativas: las únicas cuentas administrativas de empresa son el Administrador de la empresa y el Administrador de tienda. El desarrollador de plataforma pertenece a un ámbito separado y no cuenta como administrador de empresa. El soporte central es una función operativa restringida, no un rol con acceso a los datos comerciales de las empresas. Precisa D108 y D114 |
-| D149 | *Precisada por D223 a D225: se mantiene.* Límites de intentos vigentes: D80 se conserva como límite vigente inicial: cinco fallos por cuenta en 15 minutos, con demoras progresivas. D142 añade límites separados por IP y por operación, cuyos umbrales numéricos se calibran con métricas. Las protecciones de D80 no se reducen sin evidencia y una decisión aprobada. Precisa D80 y D142 |
+| D149 | *Precisada por D223 a D225 y D227: se mantiene.* Límites de intentos vigentes: D80 se conserva como límite vigente inicial: cinco fallos por cuenta en 15 minutos, con demoras progresivas. D142 añade límites separados por IP y por operación, cuyos umbrales numéricos se calibran con métricas. Las protecciones de D80 no se reducen sin evidencia y una decisión aprobada. Precisa D80 y D142 |
 | D150 | Textos legales como requisito de producción: los términos, el aviso y la política de tratamiento y la autorización de promociones requieren revisión jurídica para Colombia antes de producción. No se redactan ni se declaran definitivos en esta documentación. La autorización de promociones sigue separada, opcional, desmarcada por defecto y con evidencia de versión, aceptación y retiro. Precisa D138 y D140 |
 | D151 | *Precisada por D176 y D181: un perfil con pedidos, o cuyo contacto cambió alguna vez, solo lo vincula el soporte.* *Precisada por D175 y D178: un perfil separado, o con el contacto cambiado durante un reclamo, solo lo vincula el soporte.* *Precisada por D174: una cuenta con perfil no puede reclamar otro.* *Precisada por D172.* *Precisada por D164 y D165.* *Entrega 8 (sección 8.8): el reclamo con prueba de control del correo de contacto vincula el perfil; los casos en revisión los resuelve el soporte central (D165, D170 a D172, sección 8.9).* *Precisada por D161: requisito previo del registro nuevo de clientes.* *Precisada por D154: perfiles inactivos.* Reclamo de perfiles de cliente creados por la empresa: crear el perfil no crea una cuenta ni envía invitación. La persona puede reclamarlo al iniciar sesión o registrarse, si confirma expresamente que lo reclama y demuestra control de un contacto que ya estaba registrado y es verificable en ese perfil, por ejemplo mediante un código de un solo uso enviado al correo registrado. La coincidencia de datos por sí sola no basta. Si el contacto no estaba verificado, no puede verificarse o existe un conflicto, los registros se mantienen separados y el caso pasa a revisión; no se vinculan automáticamente. Precisa D72, D100, D102 y D137 |
 | D152 | *Precisada por D156.* MFA de la clase `desarrollador`: se exige MFA antes de permitir que una cuenta de esa clase entre al panel, por sus privilegios elevados. La clase y el ámbito de desarrollador siguen separados de los administradores de empresa (D148): esta decisión amplía el requisito de MFA a los desarrolladores sin convertirlos en administradores de empresa. Precisa D108, D114 y D148 |
@@ -892,7 +896,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D165 | *Precisada por D175 y D178.* *Precisada por D174: el reclamo ordinario ya no separa perfiles de otra cuenta; eso exige una corrección aparte (sección 8.10).* *Precisada por D170 a D172.* *Aprobada el 2026-12-14; implementada: la entrega 8 separa y registra los casos, y el soporte central los resuelve con revisión, segunda aprobación y auditoría (sección 8.9), probada en una base desechable (migración `20270118120000_soporte_reclamos_rechazos` sin aplicar en ninguna base real). La designación de las personas es operativa.* Revisión de reclamos conflictivos: los casos no resolubles automáticamente se mantienen separados y pasan al soporte central de seguridad. Se registran responsable, evidencia revisada, decisión y fecha. Si se pretende volver a vincular cuentas con historiales distintos, se exige una segunda aprobación interna, de acuerdo con D96. La empresa no decide y el sistema no fusiona perfiles ni historiales automáticamente. Precisa D137, D148 y D151 y retoma la segunda aprobación de D96 |
 | D166 | *Aprobada el 2026-12-14; implementada en la entrega 8, probada en una base desechable (migración sin aplicar en ninguna base real); no existe ningún envío de promociones (sección 8.8).* Alcance de la autorización de promociones: la autorización es opcional y corresponde a la persona como cliente de una empresa y un perfil específicos. Es independiente de los términos necesarios para comprar, se puede retirar y no se concede por ser empleado, registrarse o comprar. Precisa D79, D138 y D141 |
 | D167 | *Precisada por D173: el registro interno ya no guarda el número.* *Aprobada el 2026-12-14; implementada en la entrega 8, probada en una base desechable (migración sin aplicar en ninguna base real); el registro interno se consulta con un permiso propio de operador (sección 8.9).* Teléfono duplicado: el alta o la actualización de un perfil de cliente con un teléfono en uso se rechaza con una respuesta genérica que no revela la identidad ni los datos del otro perfil. El detalle queda disponible solo en registros internos autorizados. Precisa D110, D137 y D154 |
-| D168 | *Precisada por D226.* *Aprobada el 2026-12-14; implementada en la entrega 8, probada en una base desechable (migración sin aplicar en ninguna base real) (sección 8.8).* Registro pendiente repetido: una solicitud no verificada no puede cambiar la contraseña ni sustituir datos de acceso. Se mantiene como máximo un registro pendiente por empresa y correo normalizado, la respuesta es genérica y el reenvío del código está limitado. La persona fija o cambia la contraseña solo después de demostrar control del correo. Precisa D102, D138 y D142 |
+| D168 | *Precisada por D226 y D228: el registro usa un enlace.* *Aprobada el 2026-12-14; implementada en la entrega 8, probada en una base desechable (migración sin aplicar en ninguna base real) (sección 8.8).* Registro pendiente repetido: una solicitud no verificada no puede cambiar la contraseña ni sustituir datos de acceso. Se mantiene como máximo un registro pendiente por empresa y correo normalizado, la respuesta es genérica y el reenvío del código está limitado. La persona fija o cambia la contraseña solo después de demostrar control del correo. Precisa D102, D138 y D142 |
 | D169 | *Aprobada el 2026-12-14; implementada en la entrega 8 y probada en una base desechable (sección 8.8).* Dominio central disponible: con el dominio central configurado, toda compra usa ese flujo. Si el flujo central no está disponible o falta una dependencia requerida, la compra falla de forma cerrada y se explica que se debe intentar después. No se vuelve a HU-12 ni a una compra local. Precisa D58, D102 y D161 |
 | D170 | *Aprobada el 2026-12-14; implementada, probada en una base desechable (migración `20270118120000_soporte_reclamos_rechazos` sin aplicar en ninguna base real) (sección 8.9).* Soporte central restringido: la revisión de los reclamos conflictivos corresponde a una función central de seguridad, separada de las empresas y del desarrollador. Solo accede a los reclamos y a los datos mínimos para resolverlos; no obtiene acceso general a pedidos ni a datos comerciales. Precisa D148 y D165 |
 | D171 | *Su alcance lo amplía D176: todo perfil con pedidos exige otra persona, también en el primer vínculo.* *Precisada por D176.* *Precisada por D174: quien propone una corrección tampoco la aprueba.* *Aprobada el 2026-12-14; implementada, probada en una base desechable (migración `20270118120000_soporte_reclamos_rechazos` sin aplicar en ninguna base real) (sección 8.9).* Separación de revisiones: una persona revisa el caso y, cuando la vinculación implica historiales distintos, otra persona debe aprobarla. No puede aprobar quien hizo la revisión inicial. Precisa D96 y D165 |
@@ -948,9 +952,13 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D221 | *Aprobada el 2026-12-16; implementada, probada en una base desechable (migración `20270130120000_claves_limites_versionadas` sin aplicar en ninguna base real) (sección 8.23).* Rotación de la clave de los límites: la clave que protege los contadores se rota con una activa y hasta tres anteriores. Durante el solapamiento se comprueban los contadores de todas y los intentos nuevos se registran con la activa. Una anterior se retira cuando vencen sus contadores; en producción la api no arranca si se retira antes. Precisa D215 |
 | D222 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.23).* Tiempo máximo de las consultas: cada consulta de la api tiene un tiempo máximo por operación, que PostgreSQL cancela, y una red que deja de responder cierra la conexión. No hay un corte global: una operación puede pedir más tiempo. Los valores son técnicos y obligatorios en producción. Precisa D218 |
 | D223 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.24).* Sin navegador reconocido: no se crea una cookie ni otro dato del dispositivo que omita límites por IP, identificador o empresa: reconocer un navegador no sustituye la autenticación ni el MFA. D149 (cinco fallos por cuenta en 15 minutos) y D215 (límites independientes por IP e identificador, ambos exigidos) se mantienen. Rechaza la propuesta de la sección 8.23. Precisa D80, D149 y D215 |
-| D224 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.24).* Los límites por empresa son de capacidad: ningún contador compartido por empresa bloquea credenciales: el inicio de sesión, la reautenticación, la verificación de MFA y de códigos y el consumo de enlaces se limitan por cuenta, cuando se conoce, y por IP. Los límites por empresa quedan para la capacidad (registros, reclamos y emisión de enlaces), en contadores aparte. Precisa D142, D149 y D215 |
+| D224 | *Precisada por D229 y D230.* *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.24).* Los límites por empresa son de capacidad: ningún contador compartido por empresa bloquea credenciales: el inicio de sesión, la reautenticación, la verificación de MFA y de códigos y el consumo de enlaces se limitan por cuenta, cuando se conoce, y por IP. Los límites por empresa quedan para la capacidad (registros, reclamos y emisión de enlaces), en contadores aparte. Precisa D142, D149 y D215 |
 | D225 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.24).* Salida del titular: completar un restablecimiento, con el enlace enviado al correo verificado y el MFA que exija la cuenta, quita solo el bloqueo por fallos de inicio de sesión de esa cuenta. Pedirlo no quita nada. No cambia los contadores por IP, los límites generales ni los del propio restablecimiento, y las respuestas siguen siendo genéricas. Precisa D80, D101 y D149 |
-| D226 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.24).* Los códigos nuevos no reinician los fallos: pedir un código invalida el anterior y gasta su límite de emisión, pero los fallos de verificación de la cuenta y de la IP siguen acumulándose en su ventana. Precisa D80 y D168 |
+| D226 | *Precisada por D228.* *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.24).* Los códigos nuevos no reinician los fallos: pedir un código invalida el anterior y gasta su límite de emisión, pero los fallos de verificación de la cuenta y de la IP siguen acumulándose en su ventana. Precisa D80 y D168 |
+| D227 | *Aprobada el 2026-12-16; implementada, probada en una base desechable (migraciones sin aplicar en ninguna base real) (sección 8.25).* Bloqueos repetidos medidos, sin cambiar los límites: D80, D149 y D215 se conservan y nada los omite. Los bloqueos por cinco fallos y los bloqueos repetidos de la misma cuenta se miden y generan alertas, con la cuenta protegida por el HMAC de los límites y sin guardar el correo. La salida del titular sigue siendo D225. Aceptar este riesgo temporal o adoptar otro factor alternativo es una decisión operativa **pendiente**, que hace falta antes de producción. Precisa D80, D149 y D225 |
+| D228 | *Aprobada el 2026-12-16; implementada, probada en una base desechable (migraciones sin aplicar en ninguna base real) (sección 8.25).* El registro se verifica con un enlace: el registro de clientes se verifica con un enlace aleatorio de un solo uso, ligado al propósito, la cuenta y la empresa, con vencimiento y guardando solo su hash, en lugar de un código de baja entropía. Emitir otro invalida el anterior sin reiniciar fallos ni límites. Se conservan los límites de emisión por IP, destinatario e identificador, y la respuesta genérica. Precisa D138, D168 y D226 |
+| D229 | *Aprobada el 2026-12-16; implementada, probada en una base desechable (migraciones sin aplicar en ninguna base real) (sección 8.25).* Capacidad de correo repartida: unas pocas solicitudes no deben consumir la capacidad de una empresa: se limita por origen y por destinatario, la capacidad compartida se reparte con justicia y un límite global protege al proveedor y al sistema. Los valores son configuración operativa pendiente de calibrar. Precisa D142 y D224 |
+| D230 | *Aprobada el 2026-12-16; implementada, probada en una base desechable (migraciones sin aplicar en ninguna base real) (sección 8.25).* Detección de intentos repartidos: la api detecta y mide muchos identificadores desde una IP y muchos orígenes contra una empresa, con huellas HMAC o totales, sin correos ni direcciones IP en claro. Detectar no bloquea: no hay un bloqueo de autenticación por empresa. Las alertas usan la interfaz de D219. Precisa D219 y D224 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -958,7 +966,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 
 **Resuelta por D177.** Qué evidencia basta para corregir un vínculo cuando nadie más demuestra control del contacto del perfil: la solicitud de la propia cuenta vinculada, con reautenticación y confirmación por su correo de acceso. Solo separa; no entrega el perfil a nadie. Si esa cuenta no confirma, el vínculo se conserva.
 
-**Resuelta por D223 a D226.** Si los cinco fallos de D80 y el límite por identificador pueden impedir que el titular entre: sí, durante su ventana, y el titular sale completando el restablecimiento (sección 8.24). No quedan decisiones de diseño por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador. D157 a D162 registran después las recomendaciones aprobadas sobre reactivación, pedidos e historial y auditoría de perfiles inactivos, la marca de flujos heredados, el enlace heredado de HU-12 y la historia de migraciones. D164 a D169 registran las recomendaciones aprobadas al completar la entrega 8: contacto verificable del perfil, revisión de conflictos, promociones por perfil, teléfono duplicado, registro pendiente repetido y fallo cerrado de la compra. D170 a D173 registran las recomendaciones aprobadas para resolver los reclamos conflictivos y minimizar los rechazos por teléfono. D174 registra la de un solo perfil por cuenta y D175 a D178, las de revinculación, separación y cambios del contacto. D179 a D182 registran las de retiro, avisos, cambios previos del contacto y reautenticación reforzada. D183 a D185 precisan el retiro, el aviso del primer vínculo con pedidos y la entrega de avisos. D186 a D188 separan los reintentos del correo de los límites de D80, fijan su calendario inicial y permiten el reenvío por el soporte. D189 a D193 limitan ese calendario y su variación, y dan al reenvío un permiso propio, límites y un destinatario único. D194 a D196 precisan la auditoría de los reenvíos rechazados, la separación del permiso y el alcance de `Retry-After`. D197 y D198 fijan qué guarda esa auditoría y el umbral de 24 horas para la revisión operativa. D199 a D202 agregan el contador de rechazos suprimidos, el plazo compartido del proveedor, el resultado incierto de un envío y la vista general de los avisos en revisión. D203 a D205 permiten cerrar un aviso incierto sin reenviarlo, reanudar en conjunto una cola detenida y aplicar la pausa del proveedor a todos los correos. D206 a D209 dan un permiso propio al cierre, fijan la respuesta durante la pausa, también al confirmar un cambio de correo, y auditan los cierres y reanudaciones rechazados. D210 a D219 preparan producción: límites compartidos por IP e identificador, proxies de confianza, esperas de PostgreSQL, alertas, métricas, retención y copias.
+**Resuelta por D223 a D226.** Si los cinco fallos de D80 y el límite por identificador pueden impedir que el titular entre: sí, durante su ventana, y el titular sale completando el restablecimiento (sección 8.24). No quedan decisiones de diseño por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador. D157 a D162 registran después las recomendaciones aprobadas sobre reactivación, pedidos e historial y auditoría de perfiles inactivos, la marca de flujos heredados, el enlace heredado de HU-12 y la historia de migraciones. D164 a D169 registran las recomendaciones aprobadas al completar la entrega 8: contacto verificable del perfil, revisión de conflictos, promociones por perfil, teléfono duplicado, registro pendiente repetido y fallo cerrado de la compra. D170 a D173 registran las recomendaciones aprobadas para resolver los reclamos conflictivos y minimizar los rechazos por teléfono. D174 registra la de un solo perfil por cuenta y D175 a D178, las de revinculación, separación y cambios del contacto. D179 a D182 registran las de retiro, avisos, cambios previos del contacto y reautenticación reforzada. D183 a D185 precisan el retiro, el aviso del primer vínculo con pedidos y la entrega de avisos. D186 a D188 separan los reintentos del correo de los límites de D80, fijan su calendario inicial y permiten el reenvío por el soporte. D189 a D193 limitan ese calendario y su variación, y dan al reenvío un permiso propio, límites y un destinatario único. D194 a D196 precisan la auditoría de los reenvíos rechazados, la separación del permiso y el alcance de `Retry-After`. D197 y D198 fijan qué guarda esa auditoría y el umbral de 24 horas para la revisión operativa. D199 a D202 agregan el contador de rechazos suprimidos, el plazo compartido del proveedor, el resultado incierto de un envío y la vista general de los avisos en revisión. D203 a D205 permiten cerrar un aviso incierto sin reenviarlo, reanudar en conjunto una cola detenida y aplicar la pausa del proveedor a todos los correos. D206 a D209 dan un permiso propio al cierre, fijan la respuesta durante la pausa, también al confirmar un cambio de correo, y auditan los cierres y reanudaciones rechazados. D210 a D219 preparan producción: límites compartidos por IP e identificador, proxies de confianza, esperas de PostgreSQL, alertas, métricas, retención y copias. D227 a D230 miden los bloqueos repetidos, verifican el registro con un enlace, reparten la capacidad de correos y detectan intentos repartidos.
 
 ### 7.3 Pendientes operativos
 
@@ -973,6 +981,8 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 - **Permisos `plataforma.cola_correo.reanudar` y `plataforma.avisos_vinculo.cerrar`** (D204, D206): falta decidir quién los recibe. Se asignan con el procedimiento de la sección 8.16.
 - **Topes de la auditoría de cierres y reanudaciones** (D209): los valores iniciales de la sección 8.20 son técnicos. Falta contrastarlos con el uso real.
 - **Límites por operación sensible** (D210, D215): faltan los diecinueve valores de producción, diez por IP y nueve por identificador. Sin ellos la api no arranca con `NODE_ENV=production`.
+- **Bloqueos repetidos** (D227): falta **aprobar** si se acepta el riesgo temporal o se adopta otro factor alternativo. Bloquea producción.
+- **Capacidad y detección** (D229, D230): faltan los valores de `CORREO_CAPACIDAD_*` y `DETECCION_*`, siete en total. Sin ellos la api no arranca con `NODE_ENV=production`.
 - **Límite general** (D217): 1000 por minuto sigue sin contrastar con métricas.
 - **Parámetros obligatorios de producción** (D215 a D222): `LIMITES_CLAVE`, `CONFIAR_PROXY`, `POSTGRES_ESPERA_CONEXION_MS`, `POSTGRES_ESPERA_CONSULTA_MS`, `POSTGRES_ESPERA_RED_MS` y `LIMITES_ESPERA_OPERACION_MS`, sin valores aprobados.
 - **Destino externo de las alertas** (D211, D219): hay una interfaz, pero ningún adaptador ni destino. Hasta tenerlo, una caída de PostgreSQL puede ocultar rechazos.
@@ -1085,7 +1095,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 | Repetición de un registro pendiente | D168 (no cambia contraseña ni datos) |
 | Compra local con el dominio central configurado | D169 (no existe; fallo cerrado) |
 
-### 7.5 Estado de D43 a D96 con D97 a D226
+### 7.5 Estado de D43 a D96 con D97 a D230
 
 Las decisiones reemplazadas se conservan como historial. «En parte» significa que solo sigue vigente lo que la nota de la fila indica (sección 7.1 y sección 14 de `arquitectura-multiempresa.md`).
 
@@ -1140,7 +1150,7 @@ Las decisiones reemplazadas se conservan como historial. «En parte» significa 
 | D95 | Reemplazada | D97 |
 | D96 | Reemplazada en cuanto a identidades globales; D165 retoma su segunda aprobación para los perfiles de clientes | D97, D165 |
 
-Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D226:
+Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D230:
 
 | Decisión | Estado | Por |
 |---|---|---|
@@ -1232,16 +1242,22 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D226:
 | D142, D149, D215 | Precisadas: los límites por empresa son de capacidad y no bloquean credenciales | D224 |
 | D80, D101, D149 | Precisadas: el restablecimiento completado quita el bloqueo de esa cuenta | D225 |
 | D80, D168 | Precisadas: un código nuevo no reinicia los fallos | D226 |
+| D80, D149, D225 | Se mantienen: los bloqueos repetidos se miden y alertan | D227 |
+| D138, D168, D226 | Precisadas: el registro usa un enlace, no un código | D228 |
+| D142, D224 | Precisadas: reparto de la capacidad y límite global de correos | D229 |
+| D219, D224 | Precisadas: detección de intentos repartidos, sin bloquear | D230 |
 
 ### 7.6 Estado para empezar la implementación
 
-**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D226. Con ellos, D97 a D226 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
+**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D230. Con ellos, D97 a D230 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
 
 **Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación y las esperas de los avisos de vinculación (D142, D187); contrastar con el proveedor el umbral de 24 horas (D198) y el ámbito, la idempotencia y la consulta de envíos (D200, D201); confirmar la lista de motivos de la auditoría de reenvíos rechazados (D197); elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención, incluida la de los rechazos por teléfono (D173) y, por finalidad, cuánto tiempo guardar las solicitudes de separación, la evidencia y la auditoría de reclamos y correcciones, incluidos los cambios del contacto, los avisos, sus intentos y los reenvíos rechazados (D177 a D180, D194, D199, D201), con revisión jurídica previa. No hay ningún plazo propuesto.
 
 **Condiciones que bloquean producción** (lista de comprobación en `preparacion-produccion.md`):
 
 - los límites por operación sensible calibrados y definidos (D210);
+- la aprobación operativa sobre los bloqueos repetidos de una cuenta: aceptar el riesgo temporal o adoptar otro factor (D227);
+- la capacidad de correos y los umbrales de detección calibrados y definidos (D229, D230);
 - un destino externo para las alertas, configurado y probado (D211);
 - la política de retención de la auditoría, con revisión jurídica y aprobada (D213);
 - revisión jurídica para Colombia de los términos, el aviso y la política de tratamiento y la autorización de promociones (D140, D150);
@@ -1969,9 +1985,9 @@ No se comprobó:
 
 **Registro de clientes (D102, D138, D168).** `POST /api/seguridad/registro-cliente/condiciones`, `POST /api/seguridad/registro-cliente` y `POST /api/seguridad/registro-cliente/verificar`, solo en el origen central.
 
-- El registro pide solo el código de empresa y el correo. Crea una cuenta de clase `cliente` pendiente, sin contraseña, y envía un código de 6 dígitos: 10 minutos, un solo uso y cinco intentos. La respuesta es siempre la misma; si el correo ya tiene una cuenta activa, se avisa a ese correo y no se crea otra.
-- Hay un solo registro pendiente por empresa y correo normalizado. Repetirlo solo emite otro código e invalida el anterior; enviar contraseña o nombre en esa solicitud responde 400. El reenvío está limitado.
-- Verificar exige código, nombre, contraseña y las versiones vigentes de los términos y del aviso. En una transacción verifica el correo, guarda nombre y contraseña, registra las aceptaciones, activa la cuenta y abre la sesión central.
+- El registro pide solo el código de empresa y el correo. Crea una cuenta de clase `cliente` pendiente, sin contraseña, y envía un enlace aleatorio de 10 minutos y un solo uso (D228, sección 8.25; antes era un código de 6 dígitos). La respuesta es siempre la misma; si el correo ya tiene una cuenta activa, se avisa a ese correo y no se crea otra.
+- Hay un solo registro pendiente por empresa y correo normalizado. Repetirlo solo emite otro enlace e invalida el anterior; enviar contraseña o nombre en esa solicitud responde 400. El reenvío está limitado.
+- Verificar exige el enlace, nombre, contraseña y las versiones vigentes de los términos y del aviso. En una transacción verifica el correo, guarda nombre y contraseña, registra las aceptaciones, activa la cuenta y abre la sesión central.
 - La base rechaza una contraseña en una cuenta de cliente pendiente con el correo sin verificar.
 - No pide teléfono ni busca perfiles: no vincula nada. Sin textos legales, umbrales o canal de correo responde 503.
 
@@ -1984,7 +2000,7 @@ No se comprobó:
 
 **Reclamo de perfiles (D137, D151, D161, D164, D165).** Solo para cuentas de cliente con sesión de esa empresa y con confirmación expresa.
 
-- `POST /api/ventas/compra/reclamos/correo` recibe el correo de contacto y responde siempre igual. Si hay un único perfil activo con ese correo, le envía un código con el mecanismo del registro: 6 dígitos, 10 minutos, un solo uso y cinco intentos. El código queda atado a la empresa, la cuenta, el perfil y el correo.
+- `POST /api/ventas/compra/reclamos/correo` recibe el correo de contacto y responde siempre igual. Si hay un único perfil activo con ese correo, le envía un código: 6 dígitos, 10 minutos, un solo uso y cinco intentos. El código queda atado a la empresa, la cuenta, el perfil y el correo.
 - `POST /api/ventas/compra/reclamos/correo/confirmar` valida el código bajo bloqueo. Vincula el perfil solo si sigue activo, sin cuenta, con el mismo correo y sin otro perfil que lo comparta, y nunca lo separó el soporte. Desde entonces la cuenta ve los pedidos de ese perfil y empresa. Código incorrecto, vencido, usado, de otra cuenta o de otra empresa responde el mismo 400.
 - Si la cuenta ya tiene un perfil, las tres rutas responden el mismo 409 sin buscar otros perfiles, sin enviar código y sin registrar un caso (D174). Se vuelve a comprobar con la cuenta bloqueada.
 - Si el perfil ya es de otra cuenta o el soporte lo separó antes, no se vincula: el caso queda en `reclamos_perfil_cliente` con la prueba de control ya demostrada, y `requiere_segunda_aprobacion` solo si se juntan historiales distintos (sección 8.9). Varios perfiles con el mismo correo o uno inactivo quedan como conflicto, sin enviar código.
@@ -2900,7 +2916,7 @@ El código está implementado y probado en una base desechable. La migración `2
 | Operación | Rutas |
 |---|---|
 | `inicio_sesion` | Inicio de sesión heredado y entrada central |
-| `registro` | Registro heredado, y pedir y verificar el código de registro |
+| `registro` | Registro heredado, y pedir y verificar el registro de clientes |
 | `activacion` | Consultar y activar una invitación |
 | `restablecimiento` | Pedir y completar un restablecimiento |
 | `credenciales_propias` | Cambiar la contraseña propia, y pedir y confirmar un cambio de correo |
@@ -3140,7 +3156,7 @@ D223 a D226 están implementadas y probadas en una base desechable. No hay migra
 | Operación | Cuenta | IP | Empresa (capacidad) |
 |---|---|---|---|
 | Inicio de sesión central, reautenticación y MFA | 5 en 15 minutos | Sí | No |
-| Verificar códigos de registro y de separación | 5 en 15 minutos | Sí | No |
+| Verificar enlaces de registro (D228) y códigos de separación | 5 en 15 minutos | Sí | No |
 | Confirmar un reclamo | 5 en 15 minutos | Sí | No |
 | Pedir un registro o un reclamo | 5 en 15 minutos | Sí | Sí |
 | Usar un enlace de cuenta | No: el enlace es de un solo uso | Sí | No |
@@ -3167,10 +3183,10 @@ Al agotarse la capacidad de restablecimientos de una empresa, la respuesta sigue
 #### Limitaciones que permanecen
 
 - Quien conozca el correo puede volver a bloquear la cuenta después de un restablecimiento. Una cuenta con MFA entra en el mismo paso; una sin MFA debe entrar antes de que la bloqueen otra vez.
-- Los códigos de registro no tienen esa salida: cinco códigos errados de un tercero impiden verificar ese correo hasta 15 minutos, y se puede repetir.
-- Quien conozca correos reales puede agotar la capacidad de restablecimientos de la empresa. Con los valores actuales bastan diez cuentas, a cinco solicitudes por hora.
-- Cualquiera puede agotar la capacidad de registros nuevos de una empresa. No afecta a las cuentas que ya existen.
-- Ya no se limita la suma de intentos contra muchas cuentas de una empresa desde muchas IP. Quedan los límites por cuenta y por IP, y ninguna alerta avisa de ese patrón.
+- *Resuelto por D228:* los códigos de registro no tenían esa salida, y un tercero podía impedir verificar un correo.
+- *Reducido por D229:* quien conozca correos reales puede agotar la capacidad de restablecimientos de la empresa. Antes bastaban diez cuentas, a cinco solicitudes por hora.
+- *Reducido por D229:* cualquiera puede agotar la capacidad de registros nuevos de una empresa. No afecta a las cuentas que ya existen.
+- Ya no se limita la suma de intentos contra muchas cuentas de una empresa desde muchas IP. Quedan los límites por cuenta y por IP. Desde D230 ese patrón se detecta, sin bloquear.
 - El ingreso de los operadores de plataforma no cambió: no tienen restablecimiento por enlace y esperan el fin de la ventana.
 
 #### Despliegue
@@ -3197,3 +3213,100 @@ Las pruebas nuevas están en `apps/api/test/bloqueo-titular.e2e-spec.ts`:
 La página de la web se probó con Vitest, sin revisión visual. No se probó con passkeys ni con dispositivos reales.
 
 Resultados finales (2026-12-16): suite e2e completa, 135 suites y 3085 de 3085 pruebas; api, 153 suites y 2334 pruebas unitarias; web, 139 archivos y 2056 pruebas; `build`, `lint`, `format:check` y tipos de la api con sus pruebas, sin errores. En la primera pasada completa fallaron dos pruebas que comprobaban los contadores por empresa retirados; se ajustaron a D224 y se repitió toda la suite.
+
+### 8.25 Estado de los bloqueos repetidos, el enlace de registro, la capacidad y la detección (D227 a D230)
+
+D227 a D230 están implementadas y probadas en una base desechable. Las migraciones `20270131120000_proposito_enlace_registro` y `20270131130000_enlace_registro_y_detecciones` **no se han aplicado** en la base de desarrollo ni en ninguna base real. No hubo conflicto con D80, D149, D215, D224 ni D226: ninguna cambió.
+
+**El sistema no está listo para producción.** Faltan la aprobación sobre los bloqueos repetidos, el destino externo de las alertas y la calibración de los valores, además de lo que ya bloqueaba (sección 7.6).
+
+#### Bloqueos repetidos (D227)
+
+- El quinto fallo de una cuenta suma uno a `bloqueo_cuenta`. Si la misma cuenta se bloquea `DETECCION_BLOQUEOS_POR_CUENTA` veces dentro de `DETECCION_BLOQUEOS_VENTANA_MINUTOS`, suma a `bloqueos_repetidos` y sale una alerta.
+- Se aplica al inicio de sesión central, la reautenticación, el MFA y la verificación de correos.
+- **Riesgo que permanece:** quien conozca el código de la empresa y el correo de una persona puede bloquearla hasta 15 minutos y repetirlo. Ahora se ve, pero no se impide.
+- **Pendiente de aprobación operativa antes de producción:** aceptar ese riesgo temporal, con el restablecimiento de D225 como salida, o adoptar otro factor alternativo. No está decidido, y el código no favorece ninguna opción.
+
+#### Enlace de registro (D228)
+
+| | Antes | Ahora |
+|---|---|---|
+| Secreto | Código de 6 dígitos, unos 20 bits | Token aleatorio de 256 bits |
+| En la base | SHA-256 del código: con una copia de la base se podía probar el millón de valores | SHA-256 del token, imposible de recorrer |
+| Vencimiento | 10 minutos | 10 minutos, el mismo valor técnico |
+| Usos | Uno, con cinco intentos | Uno |
+| Fallos de un tercero sin el correo | Contaban contra la cuenta | Cuentan solo contra su IP |
+
+- `POST /api/seguridad/registro-cliente/verificar` recibe `token` en lugar de `codigo`. El correo lleva a `/confirmar-registro`, en el origen central, donde la persona escribe nombre y contraseña y acepta los textos. La compra sigue en la pestaña donde empezó.
+- Un enlace desconocido, vencido, usado, reemplazado, de otro propósito o de otra empresa responde el mismo 400.
+- Un enlace auténtico que ya no sirve sí cuenta contra su cuenta, hasta cinco en 15 minutos. Pedir otro no borra esos fallos ni los de la IP.
+- Solicitar un registro conserva sus límites: por IP, cinco por destinatario en 15 minutos, y por identificador (D215).
+- Los reclamos de perfil y las separaciones siguen con código, porque D151, D164 y D177 lo aprobaron así. Exigen una sesión abierta, así que un tercero no puede gastar sus intentos.
+- El valor `registro_cliente` de los códigos queda sin uso. Los códigos pendientes al desplegar dejan de servir: hay que pedir un enlace.
+
+#### Capacidad de correos (D229)
+
+El orden de cada solicitud es:
+
+1. Los límites propios de la IP y del destinatario. Si están agotados, no gasta nada de la empresa.
+2. La capacidad de la empresa, la de D224.
+3. Si esa capacidad está agotada, solo pasa quien no la haya usado en esa ventana, con un cupo aparte llamado **excedente**. En un restablecimiento cuenta el destinatario; en un registro o un reclamo, el destinatario y la IP. Las invitaciones y los cambios de correo no usan el excedente.
+4. El límite global por hora, para todas las empresas juntas.
+
+| Variable | Qué limita |
+|---|---|
+| `CORREO_CAPACIDAD_GLOBAL_POR_HORA` | Solicitudes que envían correos, de todas las empresas |
+| `CORREO_CAPACIDAD_EXCEDENTE_POR_HORA` | Parte del global para quien no ha usado la capacidad de una empresa agotada; debe ser menor que el global |
+
+- En producción son obligatorias: sin ellas la api no arranca. En desarrollo, sin valor, no hay límite global ni excedente.
+- El excedente es una interpretación técnica de «reparto justo» para solicitudes que se aceptan o rechazan en el momento. No hay una cola de restablecimientos.
+- La única cola compartida, la de avisos de vinculación, ya se repartía por turnos entre empresas, con un máximo global por minuto (`AVISOS_VINCULO_POR_MINUTO`, D204). No se cambió.
+- Las solicitudes rechazadas conservan su respuesta: la genérica en el restablecimiento y 429 en el registro. Ninguna revela si la cuenta existe.
+
+#### Detección (D230)
+
+| Tipo | Se registra cuando |
+|---|---|
+| `identificadores_por_origen` | Una IP falla con `DETECCION_IDENTIFICADORES_POR_ORIGEN` cuentas distintas |
+| `origenes_por_empresa` | `DETECCION_ORIGENES_POR_EMPRESA` IP distintas fallan contra una misma empresa |
+
+- La ventana es `DETECCION_VENTANA_MINUTOS`. Cuentan los fallos y los intentos rechazados con 429, en cada operación por separado.
+- Los contadores son huellas HMAC en `limites_plataforma`, vencen solos y admiten la rotación de D221.
+- `detecciones_acceso` guarda solo totales por día, tipo y operación. `GET /api/plataforma/metricas-auditoria` los devuelve en `detecciones`.
+- La alerta es `deteccion_acceso`, con `tipo`, `operacion` y `umbral`. Las iguales se agrupan para no repetirse.
+- La detección corre después de responder. Si falla, no cambia la respuesta y sale `limitador_no_disponible`.
+- Las cinco variables `DETECCION_*` son obligatorias en producción. Sin ellas, en desarrollo, solo se cuentan los bloqueos simples.
+- **Las alertas se generan, pero todavía no se entregan fuera de la api**: no hay ningún destino externo configurado (D219).
+
+#### Limitaciones que permanecen
+
+- Ni las alertas ni las métricas dicen qué cuenta, IP o empresa está afectada. Saberlo exige datos que D230 no permite guardar.
+- Un ataque lento, por debajo de los umbrales o repartido en más tiempo que la ventana, no se detecta.
+- El inicio de sesión heredado por teléfono no pasa por esta detección.
+- Muchas personas detrás de una misma IP, como el Wi-Fi de una bodega, pueden parecer un ataque si el umbral es bajo.
+- Con muchas IP y muchos correos reales todavía se pueden agotar el excedente y el límite global. En ese caso no salen restablecimientos de ninguna empresa hasta que pase la ventana, y queda la alerta.
+- Pedir códigos de separación suma en la operación `verificacion_correo`, lo que añade algo de ruido a esa métrica.
+- `detecciones_acceso` no se purga (D213). Crece, como máximo, unas pocas filas por día.
+
+#### Despliegue
+
+1. Cumplir D162 y aplicar las dos migraciones con `npm run db:deploy`. La primera solo agrega el valor del tipo, que PostgreSQL no deja usar en la misma transacción.
+2. Ejecutar `npm run db:roles`. Sin este paso no se registran las detecciones.
+3. Definir las siete variables nuevas en producción.
+4. Publicar la api y la web juntas, porque cambió la verificación del registro.
+
+#### Verificado
+
+Se usó un PostgreSQL desechable en un puerto local aleatorio, con `fsync` y `synchronous_commit` desactivados, datos ficticios y destruido al terminar. Nunca se usó la base de desarrollo, una base real ni un servicio de correo.
+
+- **Bloqueo y recuperación** (`bloqueo-titular.e2e-spec.ts`): el bloqueo de una cuenta no alcanza a otra de su empresa, el restablecimiento completado recupera solo esa cuenta, y pedir enlaces nuevos no reinicia los fallos de la cuenta ni de la IP. Veinte enlaces inventados no impiden verificar un registro.
+- **Enlace** (`compra-central.e2e-spec.ts`): solo se guarda el hash, dura 10 minutos, se usa una vez también con dos solicitudes simultáneas, no sirve para otro propósito ni otra empresa, y todos los fallos responden igual.
+- **Capacidad** (`capacidad-y-deteccion.e2e-spec.ts`): con dos instancias y solicitudes simultáneas no se pasan los topes; quien insiste no recibe más y quienes no habían pedido sí; una IP no agota los registros de las demás; y el límite global detiene el resto sin impedir iniciar sesión.
+- **Detección** (el mismo archivo): se registran el bloqueo repetido, muchos identificadores desde una IP y muchas IP contra una empresa, con una sola detección por ventana; las demás cuentas siguen entrando; y no hay correos, dominios, direcciones IP ni códigos de empresa en las dos tablas, ni tampoco en las alertas.
+- **Migraciones:** aplicadas sobre una base con las anteriores y datos ficticios, las filas de las 71 tablas existentes no cambiaron. El diff de Prisma solo muestra el cambio de nombre de una llave de `invitaciones_dueno`, que ya existía.
+
+La falta de las variables en producción se probó con pruebas unitarias, no arrancando un servidor de producción. La página web se probó con Vitest, sin revisión visual. Los límites compartidos (D217), la salud (D220), la rotación (D221) y los tiempos de consulta (D222) siguen cubiertos por la suite completa, sin cambios.
+
+Resultados finales (2026-12-16): suite e2e completa, 136 suites y 3092 de 3092 pruebas; api, 155 suites y 2352 pruebas unitarias; web, 140 archivos y 2060 pruebas; `build`, `lint`, `format:check` y tipos de la api con sus pruebas, sin errores.
+
+Durante el trabajo, las e2e encontraron un error que las pruebas unitarias no veían: la capacidad y la detección no se conectaban al servicio de límites al arrancar. Ahora son dependencias obligatorias. Además, un caso de detección falló de forma intermitente porque una prueba anterior del mismo archivo ya había emitido la misma alerta, que se agrupa. Se separaron los umbrales y el archivo pasó 14 veces seguidas; la suite completa se repitió después de ese ajuste.

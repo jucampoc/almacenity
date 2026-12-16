@@ -12,6 +12,7 @@ import type {
 } from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { hashesCoinciden } from '../../plataforma/verificacion-correo/token-verificacion';
+import { CapacidadCorreoService } from '../../seguridad/capacidad-correo/capacidad-correo.service';
 import { CodigosCuentaRepository } from '../../seguridad/codigos-cuenta/codigos-cuenta.repository';
 import {
   ReautenticacionCuentaService,
@@ -52,6 +53,7 @@ export class SeparacionService {
     private readonly limites: LimitesCuentasService,
     private readonly envio: EnvioEnlacesService,
     private readonly reautenticacion: ReautenticacionCuentaService,
+    private readonly capacidad: CapacidadCorreoService,
   ) {}
 
   private exigirCliente(usuario: UsuarioAutenticado): void {
@@ -99,6 +101,7 @@ export class SeparacionService {
     await this.limites.exigir(envio);
     const { conFactor } = await this.reautenticacion.verificar(actual, credenciales);
     await this.limites.registrarFallo(envio);
+    await this.capacidad.reservarGlobal('separacion_perfil');
     const codigo = generarCodigoRegistro();
     const venceEn = new Date(Date.now() + VIGENCIA_CODIGO_REGISTRO_MS);
     const destinatario = await repositorio.enEmpresa(empresaId, async function (tx) {

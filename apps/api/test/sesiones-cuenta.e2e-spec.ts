@@ -1,4 +1,7 @@
 import 'dotenv/config';
+import { AlertasService } from './../src/comun/alertas/alertas.service';
+import { CapacidadCorreoService } from './../src/seguridad/capacidad-correo/capacidad-correo.service';
+import type { DeteccionAccesosService } from './../src/seguridad/deteccion-accesos/deteccion-accesos.service';
 import { randomBytes } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { ConfigService } from '@nestjs/config';
@@ -761,9 +764,12 @@ describe('Límites de intentos de cuentas en PostgreSQL (e2e)', function () {
       configuracion({ DATABASE_URL_PLATAFORMA: urlDe('DATABASE_URL_PLATAFORMA') }),
     );
     conexiones.push(conexion);
+    const almacen = new AlmacenLimitesPostgresql(conexion);
     return new LimitesCuentasService(
-      new AlmacenLimitesPostgresql(conexion),
+      almacen,
       configuracion(UMBRALES),
+      new CapacidadCorreoService(almacen, new AlertasService(), configuracion(UMBRALES)),
+      { observar: jest.fn() } as unknown as DeteccionAccesosService,
     );
   }
 

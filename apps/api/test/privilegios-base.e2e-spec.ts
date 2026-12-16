@@ -337,6 +337,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
             'reanudaciones_cola_correo',
             'rechazos_accion_soporte',
             'rechazos_accion_suprimidos',
+            'detecciones_acceso',
           ],
         ],
       );
@@ -404,7 +405,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                               'cierres_aviso_vinculo'::regclass,
                               'reanudaciones_cola_correo'::regclass,
                               'rechazos_accion_soporte'::regclass,
-                              'rechazos_accion_suprimidos'::regclass)
+                              'rechazos_accion_suprimidos'::regclass,
+                              'detecciones_acceso'::regclass)
            AND t.attnum > 0
            AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
              OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
@@ -474,6 +476,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         'reanudaciones_cola_correo',
         'rechazos_accion_soporte',
         'rechazos_accion_suprimidos',
+        'detecciones_acceso',
       ].map(function (tabla) {
         return {
           tabla,
@@ -778,6 +781,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'historial_reclamo_operador(text,integer)',
           'invitar_primer_administrador(text,integer,text,text,text)',
           'metricas_auditoria_soporte(text,integer)',
+          'metricas_detecciones_acceso(text,integer)',
           'passkeys_operador_sesion(text)',
           'plazos_aviso_operador(text,integer,integer)',
           'preparar_cierre_aviso_operador(text,integer,integer)',
@@ -801,6 +805,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'revisar_reclamo_operador(text,integer,text,text,integer)',
           'revision_avisos_operador(text,integer,integer,text)',
           'revocar_sesiones_operador(text)',
+          'sumar_deteccion_acceso(text,text)',
           'totp_operador(text)',
           'usar_codigo_recuperacion_operador(text,text,text)',
           'validar_sesion_operador(text)',
@@ -996,7 +1001,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(66);
+      ).toHaveLength(68);
     }, 30_000);
   });
 
@@ -1745,7 +1750,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(66);
+      ).toHaveLength(68);
     }, 30_000);
   });
 });

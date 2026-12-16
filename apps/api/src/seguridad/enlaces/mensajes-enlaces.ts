@@ -39,6 +39,12 @@ const PLANTILLAS: Record<PropositoEnlaceCuenta, Plantilla> = {
     vigencia:
       'El enlace vence en una hora y solo se puede usar una vez. Hasta confirmarlo, tu correo actual no cambia.',
   },
+  registro_cliente: {
+    asunto: 'Confirma tu correo para crear tu cuenta en Almacenity',
+    accion:
+      'Para confirmar este correo, elegir tu contraseña y crear tu cuenta de cliente, abre este enlace:',
+    vigencia: 'El enlace vence en 10 minutos y solo se puede usar una vez.',
+  },
 };
 
 export function enlaceConToken(base: string, token: string): string {
@@ -112,19 +118,6 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
       'El soporte de Almacenity aprobó un reclamo y un perfil de cliente quedó vinculado a tu cuenta. Si no esperabas este cambio, escribe al soporte: un vínculo completado no se deshace, se revisa como un caso nuevo.',
   },
 };
-
-export function componerCodigoRegistro(destinatario: string, codigo: string): MensajeTransaccional {
-  return {
-    destinatario,
-    asunto: 'Tu código para crear tu cuenta en Almacenity',
-    texto: [
-      'Hola:',
-      '',
-      `Tu código para crear tu cuenta de cliente es ${codigo}.`,
-      'Vence en 10 minutos y solo sirve una vez. Si no pediste crear una cuenta, ignora este mensaje.',
-    ].join('\n'),
-  };
-}
 
 export function componerCodigoReclamo(destinatario: string, codigo: string): MensajeTransaccional {
   return {

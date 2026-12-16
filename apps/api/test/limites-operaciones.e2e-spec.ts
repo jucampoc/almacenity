@@ -55,6 +55,7 @@ const SOLO_POR_IP = [
   'seguridad/mfa/ingreso/totp',
   'seguridad/mfa/ingreso/totp/confirmar',
   'seguridad/mfa/ingreso/totp/verificar',
+  'seguridad/registro-cliente/verificar',
   'seguridad/restablecimiento/completar',
 ];
 const SIN_LIMITE_POR_OPERACION = [

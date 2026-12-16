@@ -384,7 +384,16 @@ export interface EventoAuditoriaSoporte {
   total: number;
 }
 
+export interface DeteccionAcceso {
+  dia: string;
+  tipo:
+    'bloqueo_cuenta' | 'bloqueos_repetidos' | 'identificadores_por_origen' | 'origenes_por_empresa';
+  operacion: string;
+  total: number;
+}
+
 export interface MetricasAuditoriaSoporte {
   dias: number;
   eventos: EventoAuditoriaSoporte[];
+  detecciones: DeteccionAcceso[];
 }

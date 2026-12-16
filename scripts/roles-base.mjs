@@ -26,6 +26,7 @@ export const TABLAS_SIN_ACCESO_APP = [
   'reanudaciones_cola_correo',
   'rechazos_accion_soporte',
   'rechazos_accion_suprimidos',
+  'detecciones_acceso',
 ];
 export const FUNCIONES_APP = [
   'contar_desarrolladores_activos()',
@@ -98,6 +99,8 @@ export const FUNCIONES_PLATAFORMA = [
   'registrar_fallos_limites_versionados(text[], integer, text)',
   'claves_limites_en_uso()',
   'metricas_auditoria_soporte(text, integer)',
+  'sumar_deteccion_acceso(text, text)',
+  'metricas_detecciones_acceso(text, integer)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

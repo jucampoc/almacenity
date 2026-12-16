@@ -38,10 +38,10 @@ export class AlmacenLimitesMemoria implements AlmacenLimitesPlataforma {
     });
   }
 
-  async contar(clave: string, ventanaMs: number): Promise<ConteoSolicitudes> {
-    await this.registrarFallos([clave], ventanaMs);
+  contar(clave: string, ventanaMs: number): Promise<ConteoSolicitudes> {
+    void this.registrarFallos([clave], ventanaMs);
     const { fallos, inicio, ultimo } = this.claves.get(clave) as FallosRegistrados;
-    return { total: fallos, restanteMs: inicio + ventanaMs - ultimo };
+    return Promise.resolve({ total: fallos, restanteMs: inicio + ventanaMs - ultimo });
   }
 
   registrarFallos(claves: string[], ventanaMs: number): Promise<void> {

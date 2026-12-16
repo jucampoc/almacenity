@@ -52,6 +52,7 @@ const TABLAS_PLATAFORMA = [
   'reanudaciones_cola_correo',
   'rechazos_accion_soporte',
   'rechazos_accion_suprimidos',
+  'detecciones_acceso',
 ];
 const LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
 const RUTAS_PLATAFORMA = [
@@ -425,7 +426,7 @@ describe('Separación entre plataforma y empresas (e2e)', function () {
       const tablas = await tablasPublicas();
       expect(
         tablas.filter(function (tabla) {
-          return /operador|webauthn|cambios_subdominio|invitaciones_dueno|eventos_estado_empresa|codigos_empresa|reenvios_aviso|rechazos_reenvio|plazos_proveedor|cierres_aviso|reanudaciones_cola|rechazos_accion/.test(
+          return /operador|webauthn|cambios_subdominio|invitaciones_dueno|eventos_estado_empresa|codigos_empresa|reenvios_aviso|rechazos_reenvio|plazos_proveedor|cierres_aviso|reanudaciones_cola|rechazos_accion|detecciones_acceso/.test(
             tabla,
           );
         }),

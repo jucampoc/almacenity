@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CorreoModule } from '../comun/correo/correo.module';
 import { EnvioEnlacesService } from '../seguridad/enlaces/envio-enlaces.service';
+import { CapacidadCorreoService } from '../seguridad/capacidad-correo/capacidad-correo.service';
 import { LimitesEnlacesService } from '../seguridad/enlaces/limites-enlaces.service';
 import { OrigenCentralService } from '../seguridad/sesiones/origen-central.service';
 import { APP_GUARD } from '@nestjs/core';
@@ -86,6 +87,7 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     WebauthnPlataformaRepository,
     VerificacionCorreoService,
     EnvioEnlacesService,
+    CapacidadCorreoService,
     LimitesEnlacesService,
     OrigenCentralService,
     { provide: APP_GUARD, useClass: PlataformaGuard },

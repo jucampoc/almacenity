@@ -3,7 +3,6 @@ import { generarTokenVerificacion } from '../../plataforma/verificacion-correo/t
 import { verificarContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
 import { EnlaceNoEmitido, type EnlacesCuentaService } from '../enlaces/enlaces-cuenta.service';
 import type { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
-import type { AlertasService } from '../../comun/alertas/alertas.service';
 import type { LimitesCuentasService } from '../limites-cuentas/limites-cuentas.service';
 import type { IngresosMfaService } from '../mfa/ingresos-mfa.service';
 import {
@@ -43,13 +42,11 @@ describe('RestablecimientoService', function () {
   const limites = {
     registrarSolicitud: jest.fn(),
     registrarCapacidad: jest.fn(),
-    limitesEmision: { ip: 20, empresa: 50, cuenta: 5 },
     exigirConsumo: jest.fn(),
     registrarFalloConsumo: jest.fn(),
   };
   const limitesCuentas = { registrarExito: jest.fn() };
   const ingresosMfa = { crear: jest.fn() };
-  const alertas = { emitirAgrupada: jest.fn() };
   const solicitud = { codigoEmpresa: 'bodega', token, contrasena: 'clave-nueva-9' };
   let tareas: TareasCuentasService;
   let servicio: RestablecimientoService;
@@ -89,7 +86,6 @@ describe('RestablecimientoService', function () {
       tareas,
       limitesCuentas as unknown as LimitesCuentasService,
       ingresosMfa as unknown as IngresosMfaService,
-      alertas as unknown as AlertasService,
     );
   });
 
@@ -162,22 +158,20 @@ describe('RestablecimientoService', function () {
       repositorio.cuentaParaRestablecer.mockResolvedValue(9);
       await servicio.solicitar({ codigoEmpresa: 'bodega', correo: 'ana@bodega.test' }, CONTEXTO);
       await tareas.esperar();
-      expect(limites.registrarCapacidad).toHaveBeenCalledTimes(1);
+      expect(limites.registrarCapacidad.mock.calls).toEqual([
+        [{ proposito: 'restablecimiento_contrasena', empresaId: 4, correo: 'ana@bodega.test' }],
+      ]);
       expect(limitesCuentas.registrarExito).not.toHaveBeenCalled();
     });
 
-    it('sin capacidad responde igual, no envía y deja una alerta sin datos de la empresa (D224)', async function () {
+    it('sin capacidad responde igual, no envía nada (D224, D229)', async function () {
       limites.registrarCapacidad.mockRejectedValue(new DemasiadosIntentosEnlace(60));
       await expect(
         servicio.solicitar({ codigoEmpresa: 'bodega', correo: 'ana@bodega.test' }, CONTEXTO),
       ).resolves.toEqual({ mensaje: MENSAJE_RESTABLECIMIENTO_SOLICITADO });
       await tareas.esperar();
       expect(enlaces.emitir).not.toHaveBeenCalled();
-      expect(alertas.emitirAgrupada).toHaveBeenCalledWith('limite_operacion_alcanzado', {
-        operacion: 'restablecimiento',
-        dimension: 'capacidad_empresa',
-        umbral: 50,
-      });
+      expect(envio.enviar).not.toHaveBeenCalled();
     });
 
     it('un fallo del envío no cambia la respuesta', async function () {

@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
+import { RUTA_CONFIRMAR_REGISTRO } from '@almacenity/tipos';
 import type {
   CodigoResultadoEmitido,
   CondicionesRegistroCliente,
@@ -25,10 +26,8 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { calcularHashToken } from './../src/plataforma/verificacion-correo/token-verificacion';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
-import {
-  MENSAJE_CODIGO_NO_VALIDO,
-  MENSAJE_REGISTRO_SOLICITADO,
-} from './../src/seguridad/registro-clientes/reglas-registro-clientes';
+import { MENSAJE_ENLACE_NO_VALIDO } from './../src/seguridad/enlaces/mensajes-enlaces';
+import { MENSAJE_REGISTRO_SOLICITADO } from './../src/seguridad/registro-clientes/reglas-registro-clientes';
 import {
   MENSAJE_PROMOCIONES_SIN_PERFIL,
   PromocionesService,
@@ -52,6 +51,7 @@ import {
 } from './aislamiento/semilla-empresa-b';
 import {
   cookieDeSesionCentral,
+  enlaceRecibido,
   entrarCentral,
   esperarMensaje,
   mensajesPara,
@@ -122,6 +122,12 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
     return (PATRON_CODIGO.exec(ultimo.texto) as RegExpExecArray)[1];
   }
 
+  function tokenRecibido(correo: string): string {
+    const { ruta, token } = enlaceRecibido(buzon, correo);
+    expect(ruta).toBe(RUTA_CONFIRMAR_REGISTRO);
+    return token;
+  }
+
   async function registrar(codigoEmpresa: string, correo: string) {
     const respuesta = await peticionCentral(app, 'post', '/api/seguridad/registro-cliente')
       .send({ codigoEmpresa, correo })
@@ -130,18 +136,12 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
     return respuesta;
   }
 
-  function verificar(
-    codigoEmpresa: string,
-    correo: string,
-    codigo: string,
-    extra: Record<string, unknown> = {},
-  ) {
+  function verificar(codigoEmpresa: string, token: string, extra: Record<string, unknown> = {}) {
     return peticionCentral(app, 'post', '/api/seguridad/registro-cliente/verificar').send({
       codigoEmpresa,
-      correo,
+      token,
       nombre: 'Cliente de compra e2e',
       contrasena: CONTRASENA,
-      codigo,
       aceptaciones: {
         terminos: TEXTOS_LEGALES_E2E.terminos,
         avisoTratamiento: TEXTOS_LEGALES_E2E.avisoTratamiento,
@@ -156,9 +156,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
   ): Promise<{ correo: string; sesion: SesionCentral; id: number }> {
     const correo = correoNuevo();
     await registrar(codigoEmpresa, correo);
-    const verificada = await verificar(codigoEmpresa, correo, codigoRecibido(correo), extra).expect(
-      200,
-    );
+    const verificada = await verificar(codigoEmpresa, tokenRecibido(correo), extra).expect(200);
     const cookie = cookieDeSesionCentral(verificada);
     expect(cookie).not.toBeNull();
     const { rows } = await poolPropietario().query<{ id: number }>(
@@ -434,7 +432,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         .expect(404);
     });
 
-    it('crea una cuenta pendiente de esa empresa y la activa al verificar el código con las aceptaciones', async function () {
+    it('crea una cuenta pendiente de esa empresa y la activa al abrir el enlace con las aceptaciones', async function () {
       const correo = correoNuevo();
       const respuesta = await registrar(codigoA, correo);
       expect(respuesta.body).toEqual({ mensaje: MENSAJE_REGISTRO_SOLICITADO });
@@ -463,7 +461,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       });
       await entrarCentral(app, codigoA, correo, CONTRASENA).expect(401);
 
-      const verificada = await verificar(codigoA, correo, codigoRecibido(correo)).expect(200);
+      const verificada = await verificar(codigoA, tokenRecibido(correo)).expect(200);
       expect(cookieDeSesionCentral(verificada)).not.toBeNull();
       const { rows } = await poolPropietario().query<{
         activo: boolean;
@@ -491,100 +489,153 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       await entrarCentral(app, codigoA, correo, CONTRASENA).expect(200);
     });
 
-    it('un código incorrecto no activa y el límite por cuenta frena los reintentos (D80)', async function () {
+    it('el enlace es aleatorio de 256 bits, de su propósito y cuenta, vence en 10 minutos y la base solo guarda el hash (D228)', async function () {
       const correo = correoNuevo();
       await registrar(codigoA, correo);
-      const codigo = codigoRecibido(correo);
-      const otro = codigo === '000000' ? '000001' : '000000';
-
-      for (let intento = 0; intento < 3; intento += 1) {
-        const fallo = await verificar(codigoA, correo, otro).expect(400);
-        expect(mensaje(fallo.body)).toBe(MENSAJE_CODIGO_NO_VALIDO);
-      }
-      await verificar(codigoA, correo, codigo).expect(429);
-      const { rows } = await poolPropietario().query<{ activo: boolean; intentos: number }>(
-        `SELECT u.activo, c.intentos FROM usuarios u
-         JOIN codigos_verificacion_cuenta c ON c.usuario_id = u.id WHERE u.correo = $1`,
-        [correo],
-      );
-      expect(rows).toEqual([{ activo: false, intentos: 3 }]);
-    });
-
-    it('el quinto intento fallido invalida el código', async function () {
-      const correo = correoNuevo();
-      await registrar(codigoA, correo);
-      const codigo = codigoRecibido(correo);
-      const otro = codigo === '000000' ? '000001' : '000000';
-      await poolPropietario().query(
-        `UPDATE codigos_verificacion_cuenta SET intentos = 4
-         WHERE usuario_id = (SELECT id FROM usuarios WHERE correo = $1)`,
-        [correo],
-      );
-
-      await verificar(codigoA, correo, otro).expect(400);
-      const { rows } = await poolPropietario().query<{ invalidado: Date | null; intentos: number }>(
-        `SELECT invalidado_en AS invalidado, intentos FROM codigos_verificacion_cuenta
-         WHERE usuario_id = (SELECT id FROM usuarios WHERE correo = $1)`,
+      const token = tokenRecibido(correo);
+      expect(Buffer.from(token, 'base64url')).toHaveLength(32);
+      const { rows } = await poolPropietario().query<Record<string, unknown>>(
+        `SELECT to_jsonb(e) AS fila, e.proposito::text, e.correo, e.token_hash AS hash,
+                extract(epoch FROM e.vence_en - e.creado_en)::int AS segundos,
+                e.usuario_id = u.id AS propia,
+                (SELECT count(*)::int FROM codigos_verificacion_cuenta c WHERE c.usuario_id = u.id) AS codigos
+         FROM usuarios u JOIN enlaces_cuenta e ON e.usuario_id = u.id WHERE u.correo = $1`,
         [correo],
       );
       expect(rows).toHaveLength(1);
-      expect(rows[0].intentos).toBe(5);
-      expect(rows[0].invalidado).not.toBeNull();
+      expect(rows[0]).toMatchObject({
+        proposito: 'registro_cliente',
+        correo,
+        hash: calcularHashToken(token),
+        segundos: 600,
+        propia: true,
+        codigos: 0,
+      });
+      expect(JSON.stringify(rows)).not.toContain(token);
     });
 
-    it('un código usado no se reutiliza y pedir otro invalida el anterior', async function () {
+    it('un enlace desconocido, usado, reemplazado o vencido responde igual y no activa (D228)', async function () {
       const correo = correoNuevo();
       await registrar(codigoA, correo);
-      const primero = codigoRecibido(correo);
+      const primero = tokenRecibido(correo);
       await registrar(codigoA, correo);
-      const segundo = codigoRecibido(correo);
+      const segundo = tokenRecibido(correo);
+      expect(segundo).not.toBe(primero);
       const { rows } = await poolPropietario().query<{ pendientes: number }>(
-        `SELECT count(*)::int AS pendientes FROM codigos_verificacion_cuenta
+        `SELECT count(*)::int AS pendientes FROM enlaces_cuenta
          WHERE usuario_id = (SELECT id FROM usuarios WHERE correo = $1)
            AND usado_en IS NULL AND invalidado_en IS NULL`,
         [correo],
       );
       expect(rows[0].pendientes).toBe(1);
-      if (primero !== segundo) {
-        await verificar(codigoA, correo, primero).expect(400);
+      const respuestas = [
+        await verificar(codigoA, randomBytes(32).toString('base64url')),
+        await verificar(codigoA, 'corto'),
+        await verificar(codigoA, primero),
+      ];
+      await verificar(codigoA, segundo).expect(200);
+      respuestas.push(await verificar(codigoA, segundo));
+
+      const vencido = correoNuevo();
+      await registrar(codigoA, vencido);
+      const cliente = await poolPropietario().connect();
+      try {
+        await cliente.query('BEGIN');
+        await cliente.query('ALTER TABLE enlaces_cuenta DISABLE TRIGGER USER');
+        await cliente.query(
+          `UPDATE enlaces_cuenta SET creado_en = creado_en - interval '11 minutes',
+             vence_en = vence_en - interval '11 minutes'
+           WHERE usuario_id = (SELECT id FROM usuarios WHERE correo = $1)`,
+          [vencido],
+        );
+        await cliente.query('ALTER TABLE enlaces_cuenta ENABLE TRIGGER USER');
+        await cliente.query('COMMIT');
+      } finally {
+        cliente.release();
       }
-      await verificar(codigoA, correo, segundo).expect(200);
-      await verificar(codigoA, correo, segundo).expect(400);
+      respuestas.push(await verificar(codigoA, tokenRecibido(vencido)));
+
+      for (const respuesta of respuestas) {
+        expect(respuesta.status).toBe(400);
+        expect(mensaje(respuesta.body)).toBe(MENSAJE_ENLACE_NO_VALIDO);
+        expect(cookieDeSesionCentral(respuesta)).toBeNull();
+      }
+      expect(await prisma.usuario.findFirstOrThrow({ where: { correo: vencido } })).toMatchObject({
+        activo: false,
+        contrasenaHash: null,
+        correoVerificadoEn: null,
+      });
     });
 
-    it('un código vencido no sirve', async function () {
+    it('dos usos simultáneos del enlace activan una sola vez (D228)', async function () {
       const correo = correoNuevo();
       await registrar(codigoA, correo);
-      await poolPropietario().query(
-        `UPDATE codigos_verificacion_cuenta SET creado_en = now() - interval '20 minutes',
-           vence_en = now() - interval '11 minutes'
-         WHERE usuario_id = (SELECT id FROM usuarios WHERE correo = $1)`,
-        [correo],
-      );
-
-      await verificar(codigoA, correo, codigoRecibido(correo)).expect(400);
+      const token = tokenRecibido(correo);
+      const respuestas = await Promise.all([verificar(codigoA, token), verificar(codigoA, token)]);
+      expect(
+        respuestas
+          .map(function (respuesta) {
+            return respuesta.status;
+          })
+          .sort(),
+      ).toEqual([200, 400]);
     });
 
-    it('el código no activa una cuenta del mismo correo en otra empresa: las cuentas son por empresa', async function () {
+    it('el enlace solo sirve para su propósito: no activa invitaciones, no restablece ni cambia correos (D228)', async function () {
       const correo = correoNuevo();
       await registrar(codigoA, correo);
-      const codigo = codigoRecibido(correo);
+      const token = tokenRecibido(correo);
+      const cuerpo = { codigoEmpresa: codigoA, token };
+      for (const [ruta, extra] of [
+        ['activacion/consultar', {}],
+        [
+          'activacion',
+          {
+            nombre: 'Otra',
+            contrasena: CONTRASENA,
+            aceptaciones: {
+              terminos: TEXTOS_LEGALES_E2E.terminos,
+              avisoTratamiento: TEXTOS_LEGALES_E2E.avisoTratamiento,
+            },
+          },
+        ],
+        ['restablecimiento/completar', { contrasena: CONTRASENA }],
+        ['correo-acceso/confirmar', {}],
+      ] as const) {
+        await peticionCentral(app, 'post', `/api/seguridad/${ruta}`)
+          .send({ ...cuerpo, ...extra })
+          .expect(400);
+      }
+      await verificar(codigoA, token).expect(200);
+      await registrar(codigoA, correo);
+      await peticionCentral(app, 'post', '/api/seguridad/restablecimiento')
+        .send({ codigoEmpresa: codigoA, correo })
+        .expect(202);
+      await tareas.esperar();
+      await verificar(codigoA, enlaceRecibido(buzon, correo).token).expect(400);
+    });
 
-      await verificar(codigoB, correo, codigo).expect(400);
+    it('el enlace no activa una cuenta del mismo correo en otra empresa: las cuentas son por empresa', async function () {
+      const correo = correoNuevo();
+      await registrar(codigoA, correo);
+      const deA = tokenRecibido(correo);
+
+      await verificar(codigoB, deA).expect(400);
       await registrar(codigoB, correo);
-      const codigoDeB = codigoRecibido(correo);
-      await verificar(codigoB, correo, codigoDeB).expect(200);
+      await verificar(codigoB, tokenRecibido(correo)).expect(200);
+      const consulta =
+        'SELECT empresa_id AS "empresaId", activo FROM usuarios WHERE correo = $1 ORDER BY empresa_id';
       const { rows: soloB } = await poolPropietario().query<{ empresaId: number; activo: boolean }>(
-        'SELECT empresa_id AS "empresaId", activo FROM usuarios WHERE correo = $1 ORDER BY empresa_id',
+        consulta,
         [correo],
       );
       expect(soloB).toEqual([
         { empresaId: 1, activo: false },
         { empresaId: semillaB.empresaId, activo: true },
       ]);
-      await verificar(codigoA, correo, codigo).expect(200);
+      await verificar(codigoA, deA).expect(200);
       const { rows } = await poolPropietario().query<{ empresaId: number; activo: boolean }>(
-        'SELECT empresa_id AS "empresaId", activo FROM usuarios WHERE correo = $1 ORDER BY empresa_id',
+        consulta,
         [correo],
       );
       expect(rows).toEqual([
@@ -602,13 +653,12 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
 
       const recibidos = mensajesPara(buzon, correo);
       expect(recibidos).toHaveLength(antes + 1);
-      expect(PATRON_CODIGO.test(recibidos[recibidos.length - 1].texto)).toBe(false);
+      expect(recibidos[recibidos.length - 1].texto).not.toContain(RUTA_CONFIRMAR_REGISTRO);
       const { rows } = await poolPropietario().query<{ id: number }>(
         'SELECT id FROM usuarios WHERE correo = $1',
         [correo],
       );
       expect(rows).toEqual([{ id }]);
-      await verificar(codigoA, correo, '123456').expect(400);
     });
 
     it('repetir un registro pendiente no crea otro, no admite contraseña ni datos y no altera la cuenta (D168)', async function () {
@@ -627,7 +677,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       const cuentas = await prisma.usuario.findMany({ where: { correo } });
       expect(cuentas).toEqual([antes]);
       expect(antes).toMatchObject({ contrasenaHash: null, activo: false });
-      await verificar(codigoA, correo, codigoRecibido(correo), {
+      await verificar(codigoA, tokenRecibido(correo), {
         contrasena: 'clave-de-la-titular',
         nombre: 'Titular',
       }).expect(200);
@@ -656,7 +706,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       ).rejects.toMatchObject({ code: expect.stringMatching(/^23(505|514)$/) as string });
     });
 
-    it('el reenvío del código está limitado por correo (D80, D168)', async function () {
+    it('el reenvío del enlace está limitado por correo (D80, D168)', async function () {
       const correo = correoNuevo();
       const estados: number[] = [];
       for (let intento = 0; intento < 8; intento += 1) {

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
+import type { CapacidadCorreoService } from '../../seguridad/capacidad-correo/capacidad-correo.service';
 import type { CodigosCuentaRepository } from '../../seguridad/codigos-cuenta/codigos-cuenta.repository';
 import type { ReautenticacionCuentaService } from '../../seguridad/cuentas/reautenticacion-cuenta.service';
 import type { EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
@@ -57,12 +58,14 @@ describe('SeparacionService (D177, D179 y D182)', function () {
     exigirSinPausa: jest.fn(),
   };
   const reautenticacion = { factores: jest.fn(), verificar: jest.fn() };
+  const capacidad = { reservarGlobal: jest.fn() };
   const servicio = new SeparacionService(
     repositorio as unknown as SeparacionRepository,
     codigos as unknown as CodigosCuentaRepository,
     limites as unknown as LimitesCuentasService,
     envio as unknown as EnvioEnlacesService,
     reautenticacion as unknown as ReautenticacionCuentaService,
+    capacidad as unknown as CapacidadCorreoService,
   );
 
   function solicitar() {
@@ -70,7 +73,7 @@ describe('SeparacionService (D177, D179 y D182)', function () {
   }
 
   beforeEach(function () {
-    for (const grupo of [repositorio, codigos, limites, envio, reautenticacion]) {
+    for (const grupo of [repositorio, codigos, limites, envio, reautenticacion, capacidad]) {
       for (const simulado of Object.values(grupo)) {
         simulado.mockReset();
       }

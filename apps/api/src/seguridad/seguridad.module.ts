@@ -11,6 +11,7 @@ import { LimitesOperacionesService } from './limites-operaciones/limites-operaci
 import { GuardLimiteOperacion } from './limites-operaciones/guard-limite-operacion';
 import { LimitesModule } from '../comun/limites/limites.module';
 import { PermisosGuard } from '../comun/guards/permisos.guard';
+import { ConexionPlataformaModule } from '../plataforma/conexion/conexion-plataforma.module';
 import { LimitesPlataformaModule } from '../plataforma/limites/limites-plataforma.module';
 import { EnlacesCuentaRepository } from './enlaces/enlaces-cuenta.repository';
 import { EnlacesCuentaService } from './enlaces/enlaces-cuenta.service';
@@ -55,6 +56,9 @@ import { GestionMfaService } from './mfa/gestion-mfa.service';
 import { IngresosMfaController } from './mfa/ingresos-mfa.controller';
 import { IngresosMfaService } from './mfa/ingresos-mfa.service';
 import { MfaCuentaRepository } from './mfa/mfa-cuenta.repository';
+import { CapacidadCorreoService } from './capacidad-correo/capacidad-correo.service';
+import { DeteccionAccesosService } from './deteccion-accesos/deteccion-accesos.service';
+import { DeteccionesAccesoRepository } from './deteccion-accesos/detecciones-acceso.repository';
 import { LimitesCuentasService } from './limites-cuentas/limites-cuentas.service';
 import { AutenticadorSesionCuenta } from './sesiones/autenticador-sesion-cuenta.service';
 import { OrigenCentralService } from './sesiones/origen-central.service';
@@ -73,6 +77,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
   imports: [
     LimitesModule,
     LimitesPlataformaModule,
+    ConexionPlataformaModule,
     CorreoModule,
     EmpresaPublicaModule,
     JwtModule.registerAsync({
@@ -130,6 +135,9 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     SesionesCuentaService,
     SesionesCuentaRepository,
     AutenticadorSesionCuenta,
+    CapacidadCorreoService,
+    DeteccionesAccesoRepository,
+    DeteccionAccesosService,
     LimitesCuentasService,
     CodigosCuentaRepository,
     RegistroClientesService,
@@ -155,6 +163,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     SeguridadService,
     SesionesCuentaService,
     LimitesCuentasService,
+    CapacidadCorreoService,
     CentralCuentasService,
     OrigenCentralService,
     CodigosCuentaRepository,

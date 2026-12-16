@@ -13,20 +13,21 @@ import {
 import { TareasCuentasService } from '../cuentas/tareas-cuentas';
 import type { TextosLegalesService } from '../cuentas/textos-legales';
 import * as contrasenas from '../contrasenas/contrasena-cuenta';
+import type { EnlacesCuentaService } from '../enlaces/enlaces-cuenta.service';
 import type { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
-import { MENSAJE_ENVIO_NO_DISPONIBLE } from '../enlaces/mensajes-enlaces';
+import { MENSAJE_ENLACE_NO_VALIDO, MENSAJE_ENVIO_NO_DISPONIBLE } from '../enlaces/mensajes-enlaces';
 import type { LimitesCuentasService } from '../limites-cuentas/limites-cuentas.service';
 import type { RegistroClientesRepository } from './registro-clientes.repository';
 import { RegistroClientesService } from './registro-clientes.service';
 import {
-  esFormatoCodigoRegistro,
   generarCodigoRegistro,
   hashCodigoRegistro,
-  MENSAJE_CODIGO_NO_VALIDO,
   MENSAJE_REGISTRO_SOLICITADO,
 } from './reglas-registro-clientes';
 
 const TX = { tx: true };
+const CORREO = 'ana@correo.test';
+const VENCE = new Date('2027-01-01T00:10:00Z');
 const CONTEXTO = {
   hostname: 'app',
   origen: 'o',
@@ -39,10 +40,10 @@ const TEXTOS = [
   { finalidad: 'aviso_tratamiento', version: 'a1', url: 'https://x.test/a' },
 ];
 
-describe('reglas del código de registro', function () {
+describe('reglas del código de reclamo y separación', function () {
   it('genera seis dígitos y el hash depende de la empresa y la cuenta', function () {
     for (let i = 0; i < 50; i += 1) {
-      expect(esFormatoCodigoRegistro(generarCodigoRegistro())).toBe(true);
+      expect(generarCodigoRegistro()).toMatch(/^[0-9]{6}$/);
     }
     expect(hashCodigoRegistro(1, 2, '123456')).not.toBe(hashCodigoRegistro(2, 2, '123456'));
     expect(hashCodigoRegistro(1, 2, '123456')).not.toBe(hashCodigoRegistro(1, 3, '123456'));
@@ -56,27 +57,24 @@ describe('RegistroClientesService', function () {
     bloquearCuentaPorCorreo: jest.fn(),
     rolCliente: jest.fn(),
     crearPendiente: jest.fn(),
-    verificarCorreo: jest.fn(),
   };
-  const codigos = {
-    invalidarPendientes: jest.fn(),
-    emitir: jest.fn(),
-    bloquearPendiente: jest.fn(),
-    clientePendiente: jest.fn(),
-    registrarIntentoFallido: jest.fn(),
-    usar: jest.fn(),
-  };
+  const enlaces = { emitir: jest.fn(), destinatario: jest.fn(), consumir: jest.fn() };
   const cuentas = {
     registrarAceptaciones: jest.fn(),
     activar: jest.fn(),
     fijarDatosActivacion: jest.fn(),
   };
-  const central = { exigir: jest.fn(), empresa: jest.fn() };
+  const central = { exigir: jest.fn(), empresa: jest.fn(), baseEnlace: jest.fn() };
   const activacion = { continuar: jest.fn() };
-  const limites = { exigir: jest.fn(), registrarFallo: jest.fn(), registrarExito: jest.fn() };
+  const limites = {
+    exigir: jest.fn(),
+    registrarSolicitud: jest.fn(),
+    registrarFallo: jest.fn(),
+    registrarExito: jest.fn(),
+  };
   const envio = {
     disponible: jest.fn(),
-    enviarCodigoRegistro: jest.fn(),
+    enviar: jest.fn(),
     avisar: jest.fn(),
     exigirSinPausa: jest.fn(),
   };
@@ -96,15 +94,14 @@ describe('RegistroClientesService', function () {
 
   const verificacion = {
     codigoEmpresa: 'tienda',
-    correo: 'Ana@Correo.test',
+    token: 't'.repeat(43),
     nombre: ' Ana ',
     contrasena: 'secreta-123',
-    codigo: '123456',
     aceptaciones: { terminos: 't1', avisoTratamiento: 'a1' },
   };
 
   beforeEach(function () {
-    for (const grupo of [repositorio, codigos, cuentas, central, activacion, limites, envio]) {
+    for (const grupo of [repositorio, enlaces, cuentas, central, activacion, limites, envio]) {
       for (const simulado of Object.values(grupo)) {
         simulado.mockReset();
       }
@@ -119,6 +116,14 @@ describe('RegistroClientesService', function () {
     envio.disponible.mockReturnValue(true);
     central.exigir.mockReturnValue(true);
     central.empresa.mockResolvedValue({ id: 4, codigoEmpresa: 'tienda' });
+    central.baseEnlace.mockReturnValue('https://app.x.test/confirmar-registro?empresa=tienda');
+    enlaces.emitir.mockResolvedValue({ token: 'secreto', correo: CORREO, venceEn: VENCE });
+    enlaces.destinatario.mockResolvedValue(CORREO);
+    enlaces.consumir.mockResolvedValue({
+      usuarioId: 40,
+      proposito: 'registro_cliente',
+      correo: CORREO,
+    });
     cuentas.activar.mockResolvedValue(true);
     activacion.continuar.mockResolvedValue({ respuesta: { codigoEmpresa: 'tienda' }, cookie: 'c' });
     tareas = new TareasCuentasService();
@@ -126,7 +131,7 @@ describe('RegistroClientesService', function () {
       central as unknown as CentralCuentasService,
       textos as unknown as TextosLegalesService,
       repositorio as unknown as RegistroClientesRepository,
-      codigos,
+      enlaces as unknown as EnlacesCuentaService,
       cuentas as unknown as CuentasRepository,
       activacion as unknown as ActivacionService,
       limites as unknown as LimitesCuentasService,
@@ -141,20 +146,20 @@ describe('RegistroClientesService', function () {
     await expect(
       servicio.registrar({ codigoEmpresa: 'tienda', correo: 'a@b.test' }, CONTEXTO),
     ).rejects.toThrow(new ServiceUnavailableException(MENSAJE_TEXTOS_NO_CONFIGURADOS));
-    expect(limites.exigir).not.toHaveBeenCalled();
+    expect(limites.registrarSolicitud).not.toHaveBeenCalled();
   });
 
-  it('con el correo en pausa no crea la cuenta pendiente ni el código, ni gasta límites (D205)', async function () {
+  it('con el correo en pausa no crea la cuenta pendiente ni el enlace, ni gasta límites (D205)', async function () {
     envio.exigirSinPausa.mockRejectedValue(new Error('en pausa'));
     await expect(
       servicio.registrar({ codigoEmpresa: 'tienda', correo: 'ana@correo.test' }, CONTEXTO),
     ).rejects.toThrow('en pausa');
-    expect(limites.registrarFallo).not.toHaveBeenCalled();
+    expect(limites.registrarSolicitud).not.toHaveBeenCalled();
     expect(repositorio.enEmpresa).not.toHaveBeenCalled();
-    expect(codigos.emitir).not.toHaveBeenCalled();
+    expect(enlaces.emitir).not.toHaveBeenCalled();
   });
 
-  it('crea una cuenta pendiente de esa empresa y envía un código, con respuesta genérica', async function () {
+  it('crea una cuenta pendiente de esa empresa y envía un enlace, con respuesta genérica', async function () {
     repositorio.bloquearCuentaPorCorreo.mockResolvedValue(null);
     repositorio.rolCliente.mockResolvedValue(6);
     repositorio.crearPendiente.mockResolvedValue(40);
@@ -169,26 +174,22 @@ describe('RegistroClientesService', function () {
     await tareas.esperar();
 
     expect(respuesta).toEqual({ mensaje: MENSAJE_REGISTRO_SOLICITADO });
-    expect(limites.exigir).toHaveBeenCalledWith({
-      operacion: 'registro_cliente',
-      ip: CONTEXTO.ip,
-      empresa: 'tienda',
-      correo: 'ana@correo.test',
+    expect(limites.registrarSolicitud).toHaveBeenCalledWith(
+      { operacion: 'registro_cliente', ip: CONTEXTO.ip, empresa: 'tienda', correo: CORREO },
+      true,
+    );
+    expect(repositorio.crearPendiente).toHaveBeenCalledWith(TX, 4, 6, CORREO);
+    expect(enlaces.emitir).toHaveBeenCalledWith(
+      { empresaId: 4, usuarioId: 40, proposito: 'registro_cliente' },
+      TX,
+    );
+    expect(envio.enviar).toHaveBeenCalledWith({
+      proposito: 'registro_cliente',
+      destinatario: CORREO,
+      base: 'https://app.x.test/confirmar-registro?empresa=tienda',
+      token: 'secreto',
+      venceEn: VENCE,
     });
-    expect(repositorio.crearPendiente).toHaveBeenCalledWith(TX, 4, 6, 'ana@correo.test');
-    const [, , , proposito, codigoHash, vigencia] = codigos.emitir.mock.calls[0] as [
-      unknown,
-      number,
-      number,
-      string,
-      string,
-      number,
-    ];
-    expect(proposito).toBe('registro_cliente');
-    expect(vigencia).toBe(10 * 60_000);
-    const [destinatario, codigo] = envio.enviarCodigoRegistro.mock.calls[0] as [string, string];
-    expect(destinatario).toBe('ana@correo.test');
-    expect(codigoHash).toBe(hashCodigoRegistro(4, 40, codigo));
     expect(envio.avisar).not.toHaveBeenCalled();
   });
 
@@ -210,7 +211,7 @@ describe('RegistroClientesService', function () {
 
     expect(respuesta).toEqual({ mensaje: MENSAJE_REGISTRO_SOLICITADO });
     expect(repositorio.crearPendiente).not.toHaveBeenCalled();
-    expect(envio.enviarCodigoRegistro).not.toHaveBeenCalled();
+    expect(envio.enviar).not.toHaveBeenCalled();
     expect(envio.avisar).toHaveBeenCalledWith('registro_existente', 'ana@correo.test');
   });
 
@@ -240,51 +241,46 @@ describe('RegistroClientesService', function () {
     expect(repositorio.enEmpresa).not.toHaveBeenCalled();
   });
 
-  function prepararCuenta(codigo: string, intentos = 0, vigente = true) {
-    repositorio.bloquearCuentaPorCorreo.mockResolvedValue({
-      id: 40,
-      clase: 'cliente',
-      activadaEn: null,
-    });
-    codigos.bloquearPendiente.mockResolvedValue({
-      id: 70,
-      codigoHash: hashCodigoRegistro(4, 40, codigo),
-      intentos,
-      vigente,
-    });
-  }
-
-  it('un código incorrecto cuenta el intento y el quinto lo invalida, sin activar', async function () {
-    prepararCuenta('654321');
-
+  it.each([
+    ['un enlace desconocido', null, { id: 4, codigoEmpresa: 'tienda' }],
+    ['un código de empresa inexistente', CORREO, null],
+  ])('%s solo cuenta por IP y responde igual (D228)', async function (_caso, correo, empresa) {
+    enlaces.destinatario.mockResolvedValue(correo);
+    central.empresa.mockResolvedValue(empresa);
     await expect(servicio.verificar(verificacion, CONTEXTO)).rejects.toThrow(
-      new BadRequestException(MENSAJE_CODIGO_NO_VALIDO),
+      new BadRequestException(MENSAJE_ENLACE_NO_VALIDO),
     );
-    expect(codigos.registrarIntentoFallido).toHaveBeenCalledWith(TX, 70, false);
-    expect(limites.registrarFallo).toHaveBeenCalledTimes(1);
-
-    prepararCuenta('654321', 4);
-    await expect(servicio.verificar(verificacion, CONTEXTO)).rejects.toThrow(BadRequestException);
-    expect(codigos.registrarIntentoFallido).toHaveBeenLastCalledWith(TX, 70, true);
-    expect(cuentas.activar).not.toHaveBeenCalled();
-    expect(codigos.usar).not.toHaveBeenCalled();
+    expect(limites.registrarFallo.mock.calls).toEqual([
+      [{ operacion: 'verificacion_correo', ip: CONTEXTO.ip, empresa: 'tienda', correo: null }],
+    ]);
+    expect(enlaces.consumir).not.toHaveBeenCalled();
   });
 
-  it('un código correcto pero vencido no activa la cuenta ni fija la contraseña', async function () {
-    prepararCuenta('123456', 0, false);
-    await expect(servicio.verificar(verificacion, CONTEXTO)).rejects.toThrow(BadRequestException);
-    expect(codigos.registrarIntentoFallido).toHaveBeenLastCalledWith(TX, 70, true);
-    expect(cuentas.activar).not.toHaveBeenCalled();
+  it('un enlace de la cuenta vencido o ya usado cuenta contra ella y no fija nada (D80, D228)', async function () {
+    enlaces.consumir.mockResolvedValue(null);
+    await expect(servicio.verificar(verificacion, CONTEXTO)).rejects.toThrow(
+      new BadRequestException(MENSAJE_ENLACE_NO_VALIDO),
+    );
+    expect(limites.registrarFallo).toHaveBeenCalledWith(
+      expect.objectContaining({ operacion: 'verificacion_correo', correo: CORREO }),
+    );
     expect(cuentas.fijarDatosActivacion).not.toHaveBeenCalled();
+    expect(cuentas.activar).not.toHaveBeenCalled();
   });
 
-  it('verifica el correo, registra las aceptaciones, fija el nombre y la contraseña, activa la cuenta y abre la sesión (D168)', async function () {
-    prepararCuenta('123456');
+  it('con la cuenta en su límite no consume el enlace', async function () {
+    limites.exigir.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('límite'));
+    await expect(servicio.verificar(verificacion, CONTEXTO)).rejects.toThrow('límite');
+    expect(enlaces.consumir).not.toHaveBeenCalled();
+  });
 
+  it('consume el enlace, registra las aceptaciones, fija el nombre y la contraseña, activa la cuenta y abre la sesión (D168, D228)', async function () {
     await servicio.verificar(verificacion, CONTEXTO);
 
-    expect(codigos.usar).toHaveBeenCalledWith(TX, 70);
-    expect(repositorio.verificarCorreo).toHaveBeenCalledWith(TX, 4, 40);
+    expect(enlaces.consumir).toHaveBeenCalledWith(
+      { empresaId: 4, proposito: 'registro_cliente', token: verificacion.token },
+      TX,
+    );
     expect(cuentas.registrarAceptaciones).toHaveBeenCalledWith(TX, 4, 40, [
       { finalidad: 'terminos', version: 't1' },
       { finalidad: 'aviso_tratamiento', version: 'a1' },
@@ -310,16 +306,18 @@ describe('RegistroClientesService', function () {
     );
   });
 
-  it('repetir un registro pendiente solo emite otro código: no crea otra cuenta ni toca nombre o contraseña (D168)', async function () {
-    prepararCuenta('123456');
-
-    await servicio.registrar({ codigoEmpresa: 'tienda', correo: 'ana@correo.test' }, CONTEXTO);
+  it('repetir un registro pendiente solo emite otro enlace: no crea otra cuenta ni toca nombre o contraseña (D168)', async function () {
+    repositorio.bloquearCuentaPorCorreo.mockResolvedValue({
+      id: 40,
+      clase: 'cliente',
+      activadaEn: null,
+    });
+    await servicio.registrar({ codigoEmpresa: 'tienda', correo: CORREO }, CONTEXTO);
     await tareas.esperar();
 
-    expect(codigos.emitir).toHaveBeenCalledTimes(1);
+    expect(enlaces.emitir).toHaveBeenCalledTimes(1);
     expect(repositorio.crearPendiente).not.toHaveBeenCalled();
     expect(cuentas.fijarDatosActivacion).not.toHaveBeenCalled();
-    expect(limites.registrarFallo).toHaveBeenCalledTimes(1);
   });
 
   it('sin proveedor de correo falla cerrado con 503 y no registra nada (D169)', async function () {

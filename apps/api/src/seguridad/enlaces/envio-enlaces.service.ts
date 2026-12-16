@@ -12,7 +12,6 @@ import {
 import {
   componerAvisoCuenta,
   componerCodigoReclamo,
-  componerCodigoRegistro,
   componerCodigoSeparacion,
   componerMensajeEnlace,
   enlaceConToken,
@@ -110,10 +109,6 @@ export class EnvioEnlacesService {
     } catch (error) {
       throw falloDelProveedor(error);
     }
-  }
-
-  enviarCodigoRegistro(destinatario: string, codigo: string, venceEn: Date): Promise<void> {
-    return this.entregar(componerCodigoRegistro(destinatario, codigo), venceEn);
   }
 
   enviarCodigoSeparacion(destinatario: string, codigo: string, venceEn: Date): Promise<void> {
