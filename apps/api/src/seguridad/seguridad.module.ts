@@ -6,6 +6,7 @@ import { CorreoModule } from '../comun/correo/correo.module';
 import { EmpresaPublicaModule } from '../comun/empresa-publica/empresa-publica.module';
 import { AutenticacionGuard } from '../comun/guards/autenticacion.guard';
 import { GuardLimites } from '../comun/limites/guard-limites';
+import { GuardLimiteOperacion } from './limites-operaciones/guard-limite-operacion';
 import { LimitesModule } from '../comun/limites/limites.module';
 import { PermisosGuard } from '../comun/guards/permisos.guard';
 import { LimitesPlataformaModule } from '../plataforma/limites/limites-plataforma.module';
@@ -142,6 +143,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     IngresosMfaService,
     GestionMfaService,
     { provide: APP_GUARD, useClass: GuardLimites },
+    { provide: APP_GUARD, useClass: GuardLimiteOperacion },
     { provide: APP_GUARD, useClass: AutenticacionGuard },
     { provide: APP_GUARD, useClass: PermisosGuard },
   ],

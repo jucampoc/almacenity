@@ -1,3 +1,4 @@
+import { AlertasService } from '../../comun/alertas/alertas.service';
 import type { RechazosSoporteService } from '../rechazos-soporte/rechazos-soporte.service';
 import { Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { hashearContrasena } from '../../../prisma/aprovisionamiento-operadores';
@@ -6,10 +7,7 @@ import type {
   AutenticacionPlataformaRepository,
   OperadorParaInicio,
 } from './autenticacion-plataforma.repository';
-import {
-  AutenticacionPlataformaService,
-  MENSAJE_RECHAZO_SIN_REGISTRAR,
-} from './autenticacion-plataforma.service';
+import { AutenticacionPlataformaService } from './autenticacion-plataforma.service';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
 import {
   MENSAJE_CREDENCIALES_PLATAFORMA,
@@ -45,6 +43,7 @@ describe('AutenticacionPlataformaService', function () {
       { auditarReenvioSinPermiso } as unknown as AutenticacionPlataformaRepository,
       {} as SesionesPlataformaService,
       { registrar } as unknown as RechazosSoporteService,
+      new AlertasService(),
     );
 
     beforeEach(function () {
@@ -78,12 +77,19 @@ describe('AutenticacionPlataformaService', function () {
     );
 
     it('si la auditoría falla no lanza, y el registro no lleva datos', async function () {
-      const aviso = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      const aviso = jest.spyOn(Logger.prototype, 'error').mockImplementation();
       auditarReenvioSinPermiso.mockRejectedValue(new Error('postgresql://u:clave@h/b'));
       await expect(
         servicio.auditarSinPermiso(sesion, 'reenvio_aviso', '21'),
       ).resolves.toBeUndefined();
-      expect(aviso.mock.calls).toEqual([[MENSAJE_RECHAZO_SIN_REGISTRAR]]);
+      expect(aviso).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(aviso.mock.calls[0][0] as string)).toEqual({
+        alerta: 'auditoria_no_registrada',
+        registro: 'rechazos_reenvio_aviso',
+        accion: 'reenvio_aviso',
+        codigo: 'sin_permiso',
+        fecha: expect.any(String) as string,
+      });
       aviso.mockRestore();
     });
   });
@@ -141,6 +147,7 @@ describe('AutenticacionPlataformaService', function () {
         repositorio,
         sesiones,
         {} as RechazosSoporteService,
+        new AlertasService(),
       ),
       llamadas,
       correos,

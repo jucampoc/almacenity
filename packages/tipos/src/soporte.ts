@@ -374,3 +374,17 @@ export interface EstadoMfaOperador {
   codigosRecuperacionDisponibles: number;
   passkeys: number;
 }
+
+export interface EventoAuditoriaSoporte {
+  dia: string;
+  accion: 'reenvio_aviso' | 'cierre_aviso' | 'reanudacion_cola';
+  resultado: 'aceptado' | 'rechazado' | 'suprimido';
+  codigo: string | null;
+  tope: 'repetido' | 'maximo' | null;
+  total: number;
+}
+
+export interface MetricasAuditoriaSoporte {
+  dias: number;
+  eventos: EventoAuditoriaSoporte[];
+}

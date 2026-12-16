@@ -1,3 +1,4 @@
+import { AlertasModule } from '../comun/alertas/alertas.module';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -39,6 +40,7 @@ describe('SeguridadModule', function () {
   beforeEach(async function () {
     modulo = await Test.createTestingModule({
       imports: [
+        AlertasModule,
         ConfigModule.forRoot({
           isGlobal: true,
           ignoreEnvFile: true,

@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import type { ConexionPlataformaService } from '../conexion/conexion-plataforma.service';
-import type { AlmacenLimitesPlataforma, ConsultaFallos } from './almacen-limites';
+import type {
+  AlmacenLimitesPlataforma,
+  ConsultaFallos,
+  ConteoSolicitudes,
+} from './almacen-limites';
 
 interface FilaConsulta {
   clave: string;
@@ -46,6 +50,19 @@ export class AlmacenLimitesPostgresql implements AlmacenLimitesPlataforma {
       }),
       ahora: filas[0].ahora.getTime(),
     };
+  }
+
+  async contar(clave: string, ventanaMs: number): Promise<ConteoSolicitudes> {
+    const hash = hashDeClave(clave);
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<ConteoSolicitudes[]>`
+        SELECT "total", "restante_ms" AS "restanteMs"
+        FROM public.contar_limite_operacion(${hash}::text, ${ventanaMs}::integer)`;
+    });
+    if (filas.length === 0) {
+      throw new Error('contar_limite_operacion no devolvió filas.');
+    }
+    return filas[0];
   }
 
   async registrarFallos(claves: string[], ventanaMs: number): Promise<void> {

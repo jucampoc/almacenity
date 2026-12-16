@@ -1,6 +1,7 @@
 import type {
   AlmacenLimitesPlataforma,
   ConsultaFallos,
+  ConteoSolicitudes,
   FallosRegistrados,
 } from './almacen-limites';
 
@@ -35,6 +36,12 @@ export class AlmacenLimitesMemoria implements AlmacenLimitesPlataforma {
       }),
       ahora,
     });
+  }
+
+  async contar(clave: string, ventanaMs: number): Promise<ConteoSolicitudes> {
+    await this.registrarFallos([clave], ventanaMs);
+    const { fallos, inicio, ultimo } = this.claves.get(clave) as FallosRegistrados;
+    return { total: fallos, restanteMs: inicio + ventanaMs - ultimo };
   }
 
   registrarFallos(claves: string[], ventanaMs: number): Promise<void> {

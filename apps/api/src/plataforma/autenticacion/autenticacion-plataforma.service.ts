@@ -1,5 +1,6 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import type { EstadoSesionOperador } from '@almacenity/tipos';
+import { AlertasService } from '../../comun/alertas/alertas.service';
 import type { AccionAuditada } from '../../comun/decoradores/plataforma.decorator';
 import { RechazosSoporteService } from '../rechazos-soporte/rechazos-soporte.service';
 import { disponible } from '../disponibilidad';
@@ -26,8 +27,6 @@ export interface SesionPlataformaIniciada {
 
 export type EstadoSesionPlataforma = EstadoSesionOperador;
 
-export const MENSAJE_RECHAZO_SIN_REGISTRAR =
-  'No se pudo registrar el rechazo de un reenvío sin permiso. El reenvío se rechazó igual.';
 const ENTERO_MAXIMO = 2_147_483_647;
 
 function credencialesInvalidas(): UnauthorizedException {
@@ -36,12 +35,11 @@ function credencialesInvalidas(): UnauthorizedException {
 
 @Injectable()
 export class AutenticacionPlataformaService {
-  private readonly registro = new Logger('AutenticacionPlataforma');
-
   constructor(
     private readonly repositorio: AutenticacionPlataformaRepository,
     private readonly sesiones: SesionesPlataformaService,
     private readonly rechazos: RechazosSoporteService,
+    private readonly alertas: AlertasService,
   ) {}
 
   async iniciarSesion(
@@ -151,7 +149,11 @@ export class AutenticacionPlataformaService {
         avisoId,
       );
     } catch {
-      this.registro.warn(MENSAJE_RECHAZO_SIN_REGISTRAR);
+      this.alertas.emitir('auditoria_no_registrada', {
+        registro: 'rechazos_reenvio_aviso',
+        accion: 'reenvio_aviso',
+        codigo: 'sin_permiso',
+      });
     }
   }
 }

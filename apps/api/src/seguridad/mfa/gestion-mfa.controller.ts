@@ -24,6 +24,7 @@ import {
 } from './dto/mfa.dto';
 import { GestionMfaService, type SesionMfaActual } from './gestion-mfa.service';
 import { responderAcceso } from './ingresos-mfa.controller';
+import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
 
 function actualDe(peticion: SolicitudAutenticada): SesionMfaActual {
   if (!peticion.usuario) {
@@ -37,6 +38,7 @@ function actualDe(peticion: SolicitudAutenticada): SesionMfaActual {
 }
 
 @SoloSesion()
+@LimiteOperacion('mfa')
 @Controller('seguridad/mfa')
 export class GestionMfaController {
   constructor(private readonly servicio: GestionMfaService) {}

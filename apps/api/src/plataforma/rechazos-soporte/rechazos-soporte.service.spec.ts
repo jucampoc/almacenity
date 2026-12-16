@@ -1,12 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AlertasService } from '../../comun/alertas/alertas.service';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
 import type { RechazosSoporteRepository } from './rechazos-soporte.repository';
-import {
-  MENSAJE_RECHAZO_ACCION_SIN_REGISTRAR,
-  RechazosSoporteService,
-} from './rechazos-soporte.service';
+import { RechazosSoporteService } from './rechazos-soporte.service';
 
 const SESION = { identificador: 'sesion-de-prueba', operadorId: 3 } as SesionPlataformaActual;
 const COLA = '7d4c1c0e-0b0f-4a55-9f7e-3f6f0a1b2c3d';
@@ -17,6 +15,7 @@ describe('RechazosSoporteService (D209)', function () {
   function crear(valores: Record<string, string> = {}) {
     return new RechazosSoporteService(
       repositorio as unknown as RechazosSoporteRepository,
+      new AlertasService(),
       new ConfigService(valores),
     );
   }
@@ -99,12 +98,19 @@ describe('RechazosSoporteService (D209)', function () {
     expect(repositorio.registrar).not.toHaveBeenCalled();
   });
 
-  it('si la auditoría falla no cambia la respuesta, y la advertencia no lleva datos', async function () {
-    const advertencia = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+  it('si la auditoría falla no cambia la respuesta, y la alerta no lleva el aviso, el operador ni el error (D211)', async function () {
+    const advertencia = jest.spyOn(Logger.prototype, 'error').mockImplementation();
     repositorio.registrar.mockRejectedValue(new Error('postgresql://u:clave@h/b'));
     await expect(
       crear().registrar(SESION, 'cierre_aviso', '21', 'sin_permiso'),
     ).resolves.toBeUndefined();
-    expect(advertencia.mock.calls).toEqual([[MENSAJE_RECHAZO_ACCION_SIN_REGISTRAR]]);
+    expect(advertencia).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(advertencia.mock.calls[0][0] as string)).toEqual({
+      alerta: 'auditoria_no_registrada',
+      registro: 'rechazos_accion_soporte',
+      accion: 'cierre_aviso',
+      codigo: 'sin_permiso',
+      fecha: expect.any(String) as string,
+    });
   });
 });

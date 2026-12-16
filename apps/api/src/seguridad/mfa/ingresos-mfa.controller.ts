@@ -5,6 +5,7 @@ import { Publico } from '../../comun/decoradores/publico.decorator';
 import { peticionMfaDe } from './contexto-mfa.service';
 import { CodigoMfaDto, RespuestaPasskeyDto } from './dto/mfa.dto';
 import { IngresosMfaService, type AccesoMfaRealizado } from './ingresos-mfa.service';
+import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
 
 export function responderAcceso(
   respuesta: Response,
@@ -18,6 +19,7 @@ export function responderAcceso(
 }
 
 @Publico()
+@LimiteOperacion('mfa')
 @Controller('seguridad/mfa/ingreso')
 export class IngresosMfaController {
   constructor(private readonly servicio: IngresosMfaService) {}

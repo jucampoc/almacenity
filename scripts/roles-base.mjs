@@ -93,6 +93,8 @@ export const FUNCIONES_PLATAFORMA = [
   'colas_correo_operador(text, text)',
   'reanudar_cola_correo_operador(text, text, text)',
   'registrar_rechazo_accion_operador(text, text, text, text, integer, integer)',
+  'contar_limite_operacion(text, integer)',
+  'metricas_auditoria_soporte(text, integer)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

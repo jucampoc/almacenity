@@ -135,6 +135,10 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (D203): cierra sin reenviar un aviso con resultado incierto, con una función acotada, permiso propio y reautenticación; no cambia vínculos ni pedidos.',
   },
+  'GET /api/plataforma/metricas-auditoria': {
+    exclusion:
+      'Ruta de plataforma (D212): totales diarios de la auditoría del soporte, con plataforma.reclamos.ver; sin empresas, operadores, avisos ni colas.',
+  },
   'GET /api/plataforma/cola-correo': {
     exclusion:
       'Ruta de plataforma (D204): ámbitos del proveedor con avisos detenidos y sus totales, con plataforma.reclamos.ver; sin empresas, cuentas ni correos.',

@@ -62,6 +62,7 @@ const RUTAS_PLATAFORMA = [
   'GET /api/plataforma/correcciones-vinculo/solicitudes',
   'GET /api/plataforma/correcciones-vinculo/solicitudes/:id',
   'GET /api/plataforma/empresas',
+  'GET /api/plataforma/metricas-auditoria',
   'GET /api/plataforma/mfa',
   'GET /api/plataforma/rechazos-telefono',
   'GET /api/plataforma/reclamos',
@@ -98,6 +99,7 @@ const RUTAS_PLATAFORMA = [
   'POST /api/plataforma/verificacion-correo',
 ];
 const RUTAS_SOPORTE = [
+  'GET /api/plataforma/metricas-auditoria',
   'GET /api/plataforma/avisos-vinculo/en-revision',
   'GET /api/plataforma/cola-correo',
   'GET /api/plataforma/correcciones-vinculo',

@@ -1,5 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AlertasService } from '../../comun/alertas/alertas.service';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
 import { RechazosSoporteRepository } from './rechazos-soporte.repository';
@@ -16,17 +17,14 @@ import {
   type CodigoRechazoAccion,
 } from './reglas-rechazos-soporte';
 
-export const MENSAJE_RECHAZO_ACCION_SIN_REGISTRAR =
-  'No se pudo registrar el rechazo de una acción del soporte. La acción se rechazó igual.';
-
 @Injectable()
 export class RechazosSoporteService {
-  private readonly registro = new Logger('RechazosSoporte');
   private readonly repeticionMinutos: number;
   private readonly maximos: Record<AccionSoporteAvisos, number>;
 
   constructor(
     private readonly repositorio: RechazosSoporteRepository,
+    private readonly alertas: AlertasService,
     configuracion: ConfigService,
   ) {
     function maximoDe(accion: AccionSoporteAvisos): number {
@@ -68,7 +66,11 @@ export class RechazosSoporteService {
         maximoDiario: this.maximos[accion],
       });
     } catch {
-      this.registro.warn(MENSAJE_RECHAZO_ACCION_SIN_REGISTRAR);
+      this.alertas.emitir('auditoria_no_registrada', {
+        registro: 'rechazos_accion_soporte',
+        accion,
+        codigo,
+      });
     }
   }
 }

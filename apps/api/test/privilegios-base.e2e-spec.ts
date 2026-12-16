@@ -767,6 +767,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'consultar_reclamos_operador(text,text,integer,integer)',
           'consultar_solicitudes_separacion_operador(text,integer,text,integer,integer)',
           'consumir_verificacion_correo_operador(text)',
+          'contar_limite_operacion(text,integer)',
           'crear_desafio_reautenticacion_operador(text,text)',
           'crear_desafio_webauthn_operador(text,text,text)',
           'crear_empresa(text,text,text,text)',
@@ -774,6 +775,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'estado_mfa_operador(text)',
           'historial_reclamo_operador(text,integer)',
           'invitar_primer_administrador(text,integer,text,text,text)',
+          'metricas_auditoria_soporte(text,integer)',
           'passkeys_operador_sesion(text)',
           'plazos_aviso_operador(text,integer,integer)',
           'preparar_cierre_aviso_operador(text,integer,integer)',
@@ -991,7 +993,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(61);
+      ).toHaveLength(63);
     }, 30_000);
   });
 
@@ -1740,7 +1742,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(61);
+      ).toHaveLength(63);
     }, 30_000);
   });
 });

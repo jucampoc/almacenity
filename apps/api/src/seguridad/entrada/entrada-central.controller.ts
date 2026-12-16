@@ -4,12 +4,14 @@ import type { ResultadoEntradaCentral } from '@almacenity/tipos';
 import { Publico } from '../../comun/decoradores/publico.decorator';
 import { EntradaCentralDto } from './dto/entrada-central.dto';
 import { EntradaCentralService } from './entrada-central.service';
+import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
 
 @Controller('seguridad/entrada')
 export class EntradaCentralController {
   constructor(private readonly servicio: EntradaCentralService) {}
 
   @Publico()
+  @LimiteOperacion('inicio_sesion')
   @Post()
   @HttpCode(200)
   async iniciar(

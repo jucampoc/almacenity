@@ -1,0 +1,21 @@
+import { SetMetadata } from '@nestjs/common';
+
+export const OPERACIONES_SENSIBLES = [
+  'inicio_sesion',
+  'registro',
+  'activacion',
+  'restablecimiento',
+  'credenciales_propias',
+  'mfa',
+  'invitacion',
+  'reclamo_perfil',
+  'sesion_operador',
+  'soporte',
+] as const;
+export type OperacionSensible = (typeof OPERACIONES_SENSIBLES)[number];
+
+export const CLAVE_LIMITE_OPERACION = 'limiteOperacion';
+
+export function LimiteOperacion(operacion: OperacionSensible) {
+  return SetMetadata(CLAVE_LIMITE_OPERACION, operacion);
+}

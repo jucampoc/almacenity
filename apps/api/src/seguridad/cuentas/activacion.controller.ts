@@ -5,7 +5,9 @@ import { Publico } from '../../comun/decoradores/publico.decorator';
 import { ActivacionService } from './activacion.service';
 import { contextoCentralDe } from './central-cuentas.service';
 import { ActivarCuentaDto, EnlaceCuentaDto } from './dto/cuentas.dto';
+import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
 
+@LimiteOperacion('activacion')
 @Controller('seguridad/activacion')
 export class ActivacionController {
   constructor(private readonly servicio: ActivacionService) {}

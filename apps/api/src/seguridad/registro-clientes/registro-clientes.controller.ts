@@ -9,6 +9,7 @@ import { Publico } from '../../comun/decoradores/publico.decorator';
 import { contextoCentralDe } from '../cuentas/central-cuentas.service';
 import { RegistroCuentaClienteDto, VerificarRegistroClienteDto } from './dto/registro-clientes.dto';
 import { RegistroClientesService } from './registro-clientes.service';
+import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
 
 @Controller('seguridad/registro-cliente')
 export class RegistroClientesController {
@@ -22,6 +23,7 @@ export class RegistroClientesController {
   }
 
   @Publico()
+  @LimiteOperacion('registro')
   @Post()
   @HttpCode(202)
   registrar(
@@ -32,6 +34,7 @@ export class RegistroClientesController {
   }
 
   @Publico()
+  @LimiteOperacion('registro')
   @Post('verificar')
   @HttpCode(200)
   async verificar(

@@ -32,6 +32,9 @@ import { CorreccionesVinculoService } from './correcciones-vinculo/correcciones-
 import { ReclamosPlataformaController } from './reclamos/reclamos-plataforma.controller';
 import { ReclamosPlataformaRepository } from './reclamos/reclamos-plataforma.repository';
 import { ReclamosPlataformaService } from './reclamos/reclamos-plataforma.service';
+import { MetricasAuditoriaController } from './metricas-auditoria/metricas-auditoria.controller';
+import { MetricasAuditoriaRepository } from './metricas-auditoria/metricas-auditoria.repository';
+import { MetricasAuditoriaService } from './metricas-auditoria/metricas-auditoria.service';
 import { RechazosSoporteRepository } from './rechazos-soporte/rechazos-soporte.repository';
 import { RechazosSoporteService } from './rechazos-soporte/rechazos-soporte.service';
 import { SesionesPlataformaModule } from './sesiones/sesiones-plataforma.module';
@@ -56,6 +59,7 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     CorreccionesVinculoController,
     AvisosPlataformaController,
     ColaCorreoController,
+    MetricasAuditoriaController,
   ],
   providers: [
     OrigenPlataformaService,
@@ -77,6 +81,8 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     ColaCorreoService,
     RechazosSoporteRepository,
     RechazosSoporteService,
+    MetricasAuditoriaRepository,
+    MetricasAuditoriaService,
     WebauthnPlataformaRepository,
     VerificacionCorreoService,
     EnvioEnlacesService,

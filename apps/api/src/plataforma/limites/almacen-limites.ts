@@ -11,7 +11,13 @@ export interface ConsultaFallos {
   ahora: number;
 }
 
+export interface ConteoSolicitudes {
+  total: number;
+  restanteMs: number;
+}
+
 export interface AlmacenLimitesPlataforma {
+  contar(clave: string, ventanaMs: number): Promise<ConteoSolicitudes>;
   consultar(claves: string[], ventanaMs: number): Promise<ConsultaFallos>;
   registrarFallos(claves: string[], ventanaMs: number): Promise<void>;
   borrar(clave: string): Promise<void>;

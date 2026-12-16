@@ -35,6 +35,7 @@ import { RegistroClienteDto } from './dto/registro-cliente.dto';
 import { IniciarSesionDto } from './dto/iniciar-sesion.dto';
 import { ListarUsuariosDto } from './dto/listar-usuarios.dto';
 import { SeguridadService } from './seguridad.service';
+import { LimiteOperacion } from '../comun/decoradores/limite-operacion.decorator';
 
 @Controller('seguridad')
 export class SeguridadController {
@@ -43,6 +44,7 @@ export class SeguridadController {
   @Publico()
   @LimitarIntentos()
   @UseGuards(EmpresaPublicaGuard)
+  @LimiteOperacion('inicio_sesion')
   @Post('iniciar-sesion')
   @HttpCode(200)
   iniciarSesion(
@@ -57,6 +59,7 @@ export class SeguridadController {
   @LimitarIntentos()
   @LimitarAltas()
   @UseGuards(EmpresaPublicaGuard, CompraLocalGuard)
+  @LimiteOperacion('registro')
   @Post('registro')
   registrarCliente(
     @Body() solicitud: RegistroClienteDto,
@@ -81,6 +84,7 @@ export class SeguridadController {
   }
 
   @SoloSesion()
+  @LimiteOperacion('credenciales_propias')
   @Put('perfil/contrasena')
   @HttpCode(204)
   cambiarContrasena(

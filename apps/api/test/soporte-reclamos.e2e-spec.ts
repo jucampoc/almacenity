@@ -12,6 +12,7 @@ import {
   type DetalleCasoReclamo,
   type EstadoSeparacionPerfil,
   type ColasCorreo,
+  type MetricasAuditoriaSoporte,
   type PaginaAvisosEnRevision,
   type PaginaCasosReclamo,
   type PaginaCorreccionesVinculo,
@@ -37,6 +38,8 @@ import type { PrismaClient } from './../src/generated/prisma/client';
 import { NOMBRE_COOKIE_SEGURA } from './../src/plataforma/autenticacion/cookie-sesion';
 import { codigoTotp, generarSecretoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { hashDeIdentificadorSesion } from './../src/plataforma/sesiones/sesiones-plataforma.service';
+import { ConexionPlataformaService } from './../src/plataforma/conexion/conexion-plataforma.service';
+import { RechazosSoporteRepository } from './../src/plataforma/rechazos-soporte/rechazos-soporte.repository';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
 import { cifrarConContexto, leerClaveMfa } from './../src/plataforma/mfa/cifrado-secretos';
 import { EnvioEnlacesService } from './../src/seguridad/enlaces/envio-enlaces.service';
@@ -4920,6 +4923,104 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         expect(await rechazosDeAccion(persona)).toEqual([]);
         await registrar('sin_permiso', 5, 40);
         expect(await rechazosDeAccion(persona)).toHaveLength(1);
+      });
+
+      it('las métricas suman aceptados, rechazados y suprimidos, sin decir quién ni sobre qué (D212)', async function () {
+        const persona = await operador([VER, CERRAR]);
+        async function metricas() {
+          const respuesta = await consultar(
+            '/api/plataforma/metricas-auditoria?dias=2',
+            persona.sesion,
+          ).expect(200);
+          return respuesta.body as MetricasAuditoriaSoporte;
+        }
+        function total(cuerpo: MetricasAuditoriaSoporte, resultado: string, codigo: string | null) {
+          return cuerpo.eventos
+            .filter(function (evento) {
+              return (
+                evento.accion === 'cierre_aviso' &&
+                evento.resultado === resultado &&
+                evento.codigo === codigo
+              );
+            })
+            .reduce(function (suma, evento) {
+              return suma + evento.total;
+            }, 0);
+        }
+        const { avisoId } = await vinculoAvisado();
+        await tomarYPerder(avisoId);
+        const antes = await metricas();
+        for (let vez = 0; vez < 3; vez += 1) {
+          await reautenticar(persona);
+          expect((await exigirCerrado(1_700_000_000, persona)).status).toBe(404);
+        }
+        expect((await exigirCerrado(avisoId, persona)).status).toBe(200);
+        const despues = await metricas();
+        expect([
+          total(despues, 'aceptado', null) - total(antes, 'aceptado', null),
+          total(despues, 'rechazado', 'objeto_inexistente') -
+            total(antes, 'rechazado', 'objeto_inexistente'),
+          total(despues, 'suprimido', 'objeto_inexistente') -
+            total(antes, 'suprimido', 'objeto_inexistente'),
+        ]).toEqual([1, 1, 2]);
+        for (const evento of despues.eventos) {
+          expect(Object.keys(evento).sort()).toEqual([
+            'accion',
+            'codigo',
+            'dia',
+            'resultado',
+            'tope',
+            'total',
+          ]);
+        }
+        expect(JSON.stringify(despues)).not.toContain('1700000000');
+        for (const dias of ['0', '32', 'x']) {
+          await consultar(`/api/plataforma/metricas-auditoria?dias=${dias}`, persona.sesion).expect(
+            400,
+          );
+        }
+        const sinVer = await operador([CERRAR]);
+        await consultar('/api/plataforma/metricas-auditoria', sinVer.sesion).expect(403);
+      }, 30_000);
+
+      it('si PostgreSQL cae después de decidir el rechazo, la respuesta no cambia y solo queda una alerta (D211)', async function () {
+        const persona = await operador([VER, CERRAR]);
+        await reautenticar(persona);
+        const caida = new ConexionPlataformaService({
+          get: function () {
+            return 'postgresql://nadie:clave-ficticia@127.0.0.1:1/almacenity_e2e';
+          },
+        } as unknown as ConfigService);
+        const registrar = jest
+          .spyOn(app.get(RechazosSoporteRepository), 'registrar')
+          .mockImplementation(function (hash, rechazo) {
+            return new RechazosSoporteRepository(caida).registrar(hash, rechazo);
+          });
+        const lineas: string[] = [];
+        const alerta = jest.spyOn(Logger.prototype, 'error').mockImplementation(function (linea) {
+          lineas.push(String(linea));
+        });
+        try {
+          expect((await exigirCerrado(1_600_000_000, persona)).status).toBe(404);
+        } finally {
+          registrar.mockRestore();
+          alerta.mockRestore();
+          await caida.onModuleDestroy();
+        }
+        expect(await rechazosDeAccion(persona)).toEqual([]);
+        expect(
+          lineas.map(function (linea) {
+            return JSON.parse(linea) as unknown;
+          }),
+        ).toEqual([
+          {
+            alerta: 'auditoria_no_registrada',
+            registro: 'rechazos_accion_soporte',
+            accion: 'cierre_aviso',
+            codigo: 'objeto_inexistente',
+            fecha: expect.any(String) as string,
+          },
+        ]);
       });
     });
   });

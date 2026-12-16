@@ -14,6 +14,7 @@ import { cookieDeCierre, cookieDeSesion, leerCookie, nombreCookieSesion } from '
 import { IniciarSesionPlataformaDto } from './dto/iniciar-sesion-plataforma.dto';
 import { OrigenPlataformaService } from './origen-plataforma.service';
 import type { SesionPlataformaActual, SolicitudPlataforma } from './solicitud-plataforma';
+import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
 
 export interface RespuestaInicioSesionPlataforma {
   mfaCompletado: boolean;
@@ -30,6 +31,7 @@ export class AutenticacionPlataformaController {
 
   @SinSesionPlataforma()
   @LimitarFallosPlataforma('correo')
+  @LimiteOperacion('sesion_operador')
   @Post('iniciar')
   @HttpCode(200)
   async iniciar(

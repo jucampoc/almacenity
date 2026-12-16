@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AlertasModule } from './comun/alertas/alertas.module';
 import { AlmacenamientoModule } from './comun/almacenamiento/almacenamiento.module';
 import { ConfiguracionModule } from './comun/configuracion/configuracion.module';
 import { ContextoModule } from './comun/contexto/contexto.module';
@@ -20,6 +21,7 @@ import { CompraModule } from './ventas/compra/compra.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    AlertasModule,
     ContextoModule,
     PrismaModule,
     AlmacenamientoModule,

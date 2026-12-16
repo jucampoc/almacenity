@@ -47,6 +47,7 @@ import {
   SeparacionPerfilDto,
   VariantesCompraDto,
 } from './dto/compra.dto';
+import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
 
 function actualDe(peticion: SolicitudAutenticada): SesionMfaActual {
   if (!peticion.usuario) {
@@ -122,6 +123,7 @@ export class CompraCentralController {
   }
 
   @Permiso('mis_pedidos.ver')
+  @LimiteOperacion('reclamo_perfil')
   @Post('perfil/separacion')
   @HttpCode(202)
   solicitarSeparacion(
@@ -132,6 +134,7 @@ export class CompraCentralController {
   }
 
   @Permiso('mis_pedidos.ver')
+  @LimiteOperacion('reclamo_perfil')
   @Post('perfil/separacion/retirar')
   @HttpCode(200)
   retirarSeparacion(
@@ -142,6 +145,7 @@ export class CompraCentralController {
   }
 
   @Permiso('mis_pedidos.ver')
+  @LimiteOperacion('reclamo_perfil')
   @Post('perfil/separacion/confirmar')
   @HttpCode(200)
   confirmarSeparacion(
@@ -153,6 +157,7 @@ export class CompraCentralController {
   }
 
   @Permiso('mis_pedidos.crear')
+  @LimiteOperacion('reclamo_perfil')
   @Post('reclamos')
   @HttpCode(202)
   reclamar(
@@ -164,6 +169,7 @@ export class CompraCentralController {
   }
 
   @Permiso('mis_pedidos.crear')
+  @LimiteOperacion('reclamo_perfil')
   @Post('reclamos/correo')
   @HttpCode(202)
   reclamarPorCorreo(
@@ -175,6 +181,7 @@ export class CompraCentralController {
   }
 
   @Permiso('mis_pedidos.crear')
+  @LimiteOperacion('reclamo_perfil')
   @Post('reclamos/correo/confirmar')
   @HttpCode(200)
   confirmarReclamo(
