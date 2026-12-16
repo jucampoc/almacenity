@@ -1,10 +1,11 @@
-import { huellaDeClave } from './huella-claves';
 import type { ConexionPlataformaService } from '../conexion/conexion-plataforma.service';
 import type {
   AlmacenLimitesPlataforma,
   ConsultaFallos,
   ConteoSolicitudes,
+  FallosRegistrados,
 } from './almacen-limites';
+import { huellaDeClave, SIN_CLAVES, type ClavesLimites } from './huella-claves';
 
 interface FilaConsulta {
   clave: string;
@@ -18,20 +19,56 @@ export function hashDeClave(clave: string): string {
   return huellaDeClave(clave, null);
 }
 
+function combinar(registros: readonly (FallosRegistrados | null)[]): FallosRegistrados | null {
+  return registros.reduce(function (suma, registro) {
+    if (!suma || !registro) {
+      return suma ?? registro;
+    }
+    return {
+      fallos: suma.fallos + registro.fallos,
+      inicio: Math.max(suma.inicio, registro.inicio),
+      ultimo: Math.max(suma.ultimo, registro.ultimo),
+    };
+  }, null);
+}
+
 export class AlmacenLimitesPostgresql implements AlmacenLimitesPlataforma {
-  private readonly huella: (clave: string) => string;
+  private readonly secretoActivo: Buffer | null;
+  private readonly secretosAnteriores: Buffer[];
 
   constructor(
     private readonly conexion: ConexionPlataformaService,
-    secreto: Buffer | null = null,
+    private readonly claves: ClavesLimites = SIN_CLAVES,
   ) {
-    this.huella = function (clave) {
-      return huellaDeClave(clave, secreto);
-    };
+    this.secretoActivo = claves.activa?.secreto ?? null;
+    this.secretosAnteriores = claves.anteriores.map(function (clave) {
+      return clave.secreto;
+    });
   }
 
   async consultar(claves: string[]): Promise<ConsultaFallos> {
-    const hashes = claves.map(this.huella);
+    const consultarCon = this.consultarCon.bind(this);
+    const consultas = await Promise.all(
+      [this.secretoActivo, ...this.secretosAnteriores].map(function (secreto) {
+        return consultarCon(claves, secreto);
+      }),
+    );
+    return {
+      registros: claves.map(function (_clave, indice) {
+        return combinar(
+          consultas.map(function (consulta) {
+            return consulta.registros[indice];
+          }),
+        );
+      }),
+      ahora: consultas[0].ahora,
+    };
+  }
+
+  private async consultarCon(claves: string[], secreto: Buffer | null): Promise<ConsultaFallos> {
+    const hashes = claves.map(function (clave) {
+      return huellaDeClave(clave, secreto);
+    });
     const filas = await this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<FilaConsulta[]>`
         SELECT "clave", "fallos", "inicio", "ultimo", "ahora"
@@ -62,30 +99,61 @@ export class AlmacenLimitesPostgresql implements AlmacenLimitesPlataforma {
   }
 
   async contar(clave: string, ventanaMs: number): Promise<ConteoSolicitudes> {
-    const hash = this.huella(clave);
+    const hash = huellaDeClave(clave, this.secretoActivo);
+    const idClave = this.claves.activa?.id;
     const filas = await this.conexion.ejecutar(function (cliente) {
-      return cliente.$queryRaw<ConteoSolicitudes[]>`
-        SELECT "total", "restante_ms" AS "restanteMs"
-        FROM public.contar_limite_operacion(${hash}::text, ${ventanaMs}::integer)`;
+      return idClave === undefined
+        ? cliente.$queryRaw<ConteoSolicitudes[]>`
+            SELECT "total", "restante_ms" AS "restanteMs"
+            FROM public.contar_limite_operacion(${hash}::text, ${ventanaMs}::integer)`
+        : cliente.$queryRaw<ConteoSolicitudes[]>`
+            SELECT "total", "restante_ms" AS "restanteMs"
+            FROM public.contar_limite_versionado(${hash}::text, ${ventanaMs}::integer,
+              ${idClave}::text)`;
     });
     if (filas.length === 0) {
-      throw new Error('contar_limite_operacion no devolvió filas.');
+      throw new Error('El conteo de límites no devolvió filas.');
     }
-    return filas[0];
+    const [conteo] = filas;
+    const consultarCon = this.consultarCon.bind(this);
+    const previas = await Promise.all(
+      this.secretosAnteriores.map(function (secreto) {
+        return consultarCon([clave], secreto);
+      }),
+    );
+    return previas.reduce<ConteoSolicitudes>(function (suma, { registros: [registro], ahora }) {
+      return registro
+        ? {
+            total: suma.total + registro.fallos,
+            restanteMs: Math.max(suma.restanteMs, registro.inicio + ventanaMs - ahora),
+          }
+        : suma;
+    }, conteo);
   }
 
   async registrarFallos(claves: string[], ventanaMs: number): Promise<void> {
-    const hashes = claves.map(this.huella);
+    const secreto = this.secretoActivo;
+    const hashes = claves.map(function (clave) {
+      return huellaDeClave(clave, secreto);
+    });
+    const idClave = this.claves.activa?.id;
     await this.conexion.ejecutar(function (cliente) {
-      return cliente.$queryRaw`
-        SELECT public.registrar_fallos_limites_plataforma(${hashes}::text[], ${ventanaMs}::integer)`;
+      return idClave === undefined
+        ? cliente.$queryRaw`
+            SELECT public.registrar_fallos_limites_plataforma(${hashes}::text[],
+              ${ventanaMs}::integer)`
+        : cliente.$queryRaw`
+            SELECT public.registrar_fallos_limites_versionados(${hashes}::text[],
+              ${ventanaMs}::integer, ${idClave}::text)`;
     });
   }
 
   async borrar(clave: string): Promise<void> {
-    const hash = this.huella(clave);
-    await this.conexion.ejecutar(function (cliente) {
-      return cliente.$queryRaw`SELECT public.borrar_limite_plataforma(${hash}::text)`;
-    });
+    for (const secreto of [this.secretoActivo, ...this.secretosAnteriores]) {
+      const hash = huellaDeClave(clave, secreto);
+      await this.conexion.ejecutar(function (cliente) {
+        return cliente.$queryRaw`SELECT public.borrar_limite_plataforma(${hash}::text)`;
+      });
+    }
   }
 }

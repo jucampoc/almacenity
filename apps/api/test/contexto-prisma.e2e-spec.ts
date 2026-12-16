@@ -16,7 +16,8 @@ import {
 import { clientePropietario } from './propietario';
 
 const PREFIJO = 'Contexto prisma e2e';
-const SET_CONFIG = /^SELECT set_config\(\$1, \$2, true\)$/;
+const SET_CONFIG =
+  /^SELECT set_config\(\$1, \$2, true\),\s+set_config\('statement_timeout', \$3, true\)$/;
 const DE_CONTROL = /^(BEGIN|COMMIT|ROLLBACK|SET TRANSACTION ISOLATION LEVEL)/;
 
 interface Sentencia {

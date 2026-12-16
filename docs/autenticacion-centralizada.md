@@ -4,13 +4,13 @@ Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el có
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D219, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D222, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D219)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D222)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D219).**
+**Decisiones aprobadas registradas después (D154 a D222).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
@@ -163,6 +163,9 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Límite general compartido (D217).** En producción el límite general se cuenta en PostgreSQL y se comparte entre las instancias. Conserva 1000 solicitudes por minuto, pendiente de calibrar, y el desarrollo sigue en memoria. Si el almacén no responde, la api responde 503. Precisa D207 y D210.
 - **Esperas finitas de PostgreSQL (D218).** Conectarse, esperar una conexión libre y contar un límite tienen un tiempo máximo, obligatorio en producción. No hay un corte global para las demás consultas. Precisa D57 y D210.
 - **Interfaz para un destino externo de alertas (D219).** Las alertas de D211 se pueden entregar a un destino externo mediante una interfaz desacoplada. Sin un destino configurado la api lo dice al arrancar y no se afirma que la entrega sea duradera. Elegirlo es una tarea operativa. Precisa D211.
+- **Vida y disponibilidad separadas (D220).** La api tiene una comprobación de vida, que no depende de PostgreSQL, y otra de disponibilidad, que verifica la base y el almacén de los límites. Solo la de vida puede decidir un reinicio. Sin sus dependencias, la api responde 503. Precisa D210 y D217.
+- **Rotación de la clave de los límites (D221).** La clave que protege los contadores se rota con una activa y hasta tres anteriores. Durante el solapamiento se comprueban los contadores de todas y los intentos nuevos se registran con la activa. Una anterior se retira cuando vencen sus contadores; en producción la api no arranca si se retira antes. Precisa D215.
+- **Tiempo máximo de las consultas (D222).** Cada consulta de la api tiene un tiempo máximo por operación, que PostgreSQL cancela, y una red que deja de responder cierra la conexión. No hay un corte global: una operación puede pedir más tiempo. Los valores son técnicos y obligatorios en producción. Precisa D218.
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -174,7 +177,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 
 ## 1. Qué cambia
 
-> **Diseño histórico reemplazado en parte por D97 a D219.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
+> **Diseño histórico reemplazado en parte por D97 a D222.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
 
 Hoy (D1, opción 1, implementada con las fases 6b, 13 y 15f):
 
@@ -246,7 +249,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D219 (sección 7.5).
+Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D222 (sección 7.5).
 
 ### 3.1 Dominios y entrada
 
@@ -629,7 +632,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ## 5. Lo que deja de valer al implementarlo
 
-> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D219 se define al replanificar la fase 28.*
+> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D222 se define al replanificar la fase 28.*
 
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
 - La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
@@ -932,11 +935,14 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D212 | *Aprobada el 2026-12-16; implementada, probada en una base desechable (migración `20270129120000_limite_operaciones_y_metricas` sin aplicar en ninguna base real) (sección 8.21).* Métricas de la auditoría: los eventos aceptados, rechazados y suprimidos se cuentan de forma agregada, sin datos sensibles, para calibrar los topes. Los valores iniciales se conservan y no se consideran calibrados. Precisa D199 y D209 |
 | D213 | *Aprobada el 2026-12-16; cumplida: el código no purga ninguna auditoría; sin código nuevo (sección 8.21).* Sin purga de auditoría antes de la política de retención: no se implementa ninguna purga de auditoría ni se proponen plazos hasta que haya una política de retención con revisión jurídica aprobada, que es requisito de producción. Precisa D173, D197, D199 y D209 |
 | D214 | *Aprobada el 2026-12-16; regla de despliegue, sin código (sección 8.21).* Copia antes de migrar: un entorno con datos reales exige una copia restaurable y probada antes de migrar. Las bases locales con datos ficticios o de migraciones no la necesitan. La revisión de D162 y `npm run db:roles` después de `npm run db:deploy` valen para todos. Precisa D147 y D162 |
-| D215 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.22).* Límite por cuenta o identificador: las operaciones sensibles tienen, además del límite por IP, otro independiente por cuenta, operador o identificador normalizado. Se deben cumplir los dos y nunca se usa una clave combinada. Las claves se guardan protegidas con un secreto propio, la respuesta no revela si la cuenta existe y los umbrales de producción son configuración obligatoria por calibrar. Precisa D80, D142 y D210 |
+| D215 | *Precisada por D221. Pendiente de aclarar si puede bloquear al titular (sección 8.23).* *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.22).* Límite por cuenta o identificador: las operaciones sensibles tienen, además del límite por IP, otro independiente por cuenta, operador o identificador normalizado. Se deben cumplir los dos y nunca se usa una clave combinada. Las claves se guardan protegidas con un secreto propio, la respuesta no revela si la cuenta existe y los umbrales de producción son configuración obligatoria por calibrar. Precisa D80, D142 y D210 |
 | D216 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.22).* IP solo desde proxies de confianza: la IP sale únicamente de la cadena de proxies configurados como confiables. En producción hay que indicar sus direcciones, o que no hay proxy: un número de saltos no basta. Precisa D57 y D210 |
-| D217 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.22).* Límite general compartido: en producción el límite general se cuenta en PostgreSQL y se comparte entre las instancias. Conserva 1000 solicitudes por minuto, pendiente de calibrar, y el desarrollo sigue en memoria. Si el almacén no responde, la api responde 503. Precisa D207 y D210 |
-| D218 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.22).* Esperas finitas de PostgreSQL: conectarse, esperar una conexión libre y contar un límite tienen un tiempo máximo, obligatorio en producción. No hay un corte global para las demás consultas. Precisa D57 y D210 |
+| D217 | *Precisada por D220.* *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.22).* Límite general compartido: en producción el límite general se cuenta en PostgreSQL y se comparte entre las instancias. Conserva 1000 solicitudes por minuto, pendiente de calibrar, y el desarrollo sigue en memoria. Si el almacén no responde, la api responde 503. Precisa D207 y D210 |
+| D218 | *Precisada por D222.* *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.22).* Esperas finitas de PostgreSQL: conectarse, esperar una conexión libre y contar un límite tienen un tiempo máximo, obligatorio en producción. No hay un corte global para las demás consultas. Precisa D57 y D210 |
 | D219 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.22).* Interfaz para un destino externo de alertas: las alertas de D211 se pueden entregar a un destino externo mediante una interfaz desacoplada. Sin un destino configurado la api lo dice al arrancar y no se afirma que la entrega sea duradera. Elegirlo es una tarea operativa. Precisa D211 |
+| D220 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.23).* Vida y disponibilidad separadas: la api tiene una comprobación de vida, que no depende de PostgreSQL, y otra de disponibilidad, que verifica la base y el almacén de los límites. Solo la de vida puede decidir un reinicio. Sin sus dependencias, la api responde 503. Precisa D210 y D217 |
+| D221 | *Aprobada el 2026-12-16; implementada, probada en una base desechable (migración `20270130120000_claves_limites_versionadas` sin aplicar en ninguna base real) (sección 8.23).* Rotación de la clave de los límites: la clave que protege los contadores se rota con una activa y hasta tres anteriores. Durante el solapamiento se comprueban los contadores de todas y los intentos nuevos se registran con la activa. Una anterior se retira cuando vencen sus contadores; en producción la api no arranca si se retira antes. Precisa D215 |
+| D222 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.23).* Tiempo máximo de las consultas: cada consulta de la api tiene un tiempo máximo por operación, que PostgreSQL cancela, y una red que deja de responder cierra la conexión. No hay un corte global: una operación puede pedir más tiempo. Los valores son técnicos y obligatorios en producción. Precisa D218 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -944,7 +950,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 
 **Resuelta por D177.** Qué evidencia basta para corregir un vínculo cuando nadie más demuestra control del contacto del perfil: la solicitud de la propia cuenta vinculada, con reautenticación y confirmación por su correo de acceso. Solo separa; no entrega el perfil a nadie. Si esa cuenta no confirma, el vínculo se conserva.
 
-No quedan decisiones de diseño por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador. D157 a D162 registran después las recomendaciones aprobadas sobre reactivación, pedidos e historial y auditoría de perfiles inactivos, la marca de flujos heredados, el enlace heredado de HU-12 y la historia de migraciones. D164 a D169 registran las recomendaciones aprobadas al completar la entrega 8: contacto verificable del perfil, revisión de conflictos, promociones por perfil, teléfono duplicado, registro pendiente repetido y fallo cerrado de la compra. D170 a D173 registran las recomendaciones aprobadas para resolver los reclamos conflictivos y minimizar los rechazos por teléfono. D174 registra la de un solo perfil por cuenta y D175 a D178, las de revinculación, separación y cambios del contacto. D179 a D182 registran las de retiro, avisos, cambios previos del contacto y reautenticación reforzada. D183 a D185 precisan el retiro, el aviso del primer vínculo con pedidos y la entrega de avisos. D186 a D188 separan los reintentos del correo de los límites de D80, fijan su calendario inicial y permiten el reenvío por el soporte. D189 a D193 limitan ese calendario y su variación, y dan al reenvío un permiso propio, límites y un destinatario único. D194 a D196 precisan la auditoría de los reenvíos rechazados, la separación del permiso y el alcance de `Retry-After`. D197 y D198 fijan qué guarda esa auditoría y el umbral de 24 horas para la revisión operativa. D199 a D202 agregan el contador de rechazos suprimidos, el plazo compartido del proveedor, el resultado incierto de un envío y la vista general de los avisos en revisión. D203 a D205 permiten cerrar un aviso incierto sin reenviarlo, reanudar en conjunto una cola detenida y aplicar la pausa del proveedor a todos los correos. D206 a D209 dan un permiso propio al cierre, fijan la respuesta durante la pausa, también al confirmar un cambio de correo, y auditan los cierres y reanudaciones rechazados. D210 a D219 preparan producción: límites compartidos por IP e identificador, proxies de confianza, esperas de PostgreSQL, alertas, métricas, retención y copias.
+**Queda una aclaración por aprobar:** si el límite por identificador y los cinco fallos de D80 pueden impedir que el titular entre (D80, D149 y D215; sección 8.23). No quedan otras decisiones de diseño por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador. D157 a D162 registran después las recomendaciones aprobadas sobre reactivación, pedidos e historial y auditoría de perfiles inactivos, la marca de flujos heredados, el enlace heredado de HU-12 y la historia de migraciones. D164 a D169 registran las recomendaciones aprobadas al completar la entrega 8: contacto verificable del perfil, revisión de conflictos, promociones por perfil, teléfono duplicado, registro pendiente repetido y fallo cerrado de la compra. D170 a D173 registran las recomendaciones aprobadas para resolver los reclamos conflictivos y minimizar los rechazos por teléfono. D174 registra la de un solo perfil por cuenta y D175 a D178, las de revinculación, separación y cambios del contacto. D179 a D182 registran las de retiro, avisos, cambios previos del contacto y reautenticación reforzada. D183 a D185 precisan el retiro, el aviso del primer vínculo con pedidos y la entrega de avisos. D186 a D188 separan los reintentos del correo de los límites de D80, fijan su calendario inicial y permiten el reenvío por el soporte. D189 a D193 limitan ese calendario y su variación, y dan al reenvío un permiso propio, límites y un destinatario único. D194 a D196 precisan la auditoría de los reenvíos rechazados, la separación del permiso y el alcance de `Retry-After`. D197 y D198 fijan qué guarda esa auditoría y el umbral de 24 horas para la revisión operativa. D199 a D202 agregan el contador de rechazos suprimidos, el plazo compartido del proveedor, el resultado incierto de un envío y la vista general de los avisos en revisión. D203 a D205 permiten cerrar un aviso incierto sin reenviarlo, reanudar en conjunto una cola detenida y aplicar la pausa del proveedor a todos los correos. D206 a D209 dan un permiso propio al cierre, fijan la respuesta durante la pausa, también al confirmar un cambio de correo, y auditan los cierres y reanudaciones rechazados. D210 a D219 preparan producción: límites compartidos por IP e identificador, proxies de confianza, esperas de PostgreSQL, alertas, métricas, retención y copias.
 
 ### 7.3 Pendientes operativos
 
@@ -960,7 +966,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 - **Topes de la auditoría de cierres y reanudaciones** (D209): los valores iniciales de la sección 8.20 son técnicos. Falta contrastarlos con el uso real.
 - **Límites por operación sensible** (D210, D215): faltan los diecinueve valores de producción, diez por IP y nueve por identificador. Sin ellos la api no arranca con `NODE_ENV=production`.
 - **Límite general** (D217): 1000 por minuto sigue sin contrastar con métricas.
-- **Parámetros obligatorios de producción** (D215 a D218): `LIMITES_CLAVE`, `CONFIAR_PROXY`, `POSTGRES_ESPERA_CONEXION_MS` y `LIMITES_ESPERA_OPERACION_MS`, sin valores aprobados.
+- **Parámetros obligatorios de producción** (D215 a D222): `LIMITES_CLAVE`, `CONFIAR_PROXY`, `POSTGRES_ESPERA_CONEXION_MS`, `POSTGRES_ESPERA_CONSULTA_MS`, `POSTGRES_ESPERA_RED_MS` y `LIMITES_ESPERA_OPERACION_MS`, sin valores aprobados.
 - **Destino externo de las alertas** (D211, D219): hay una interfaz, pero ningún adaptador ni destino. Hasta tenerlo, una caída de PostgreSQL puede ocultar rechazos.
 - **Lista completa antes de producción:** `preparacion-produccion.md`, con los responsables por designar.
 - **Proveedor de correo** (D84, D144): no se elige en esta actualización. La implementación usa una interfaz desacoplada para configurarlo después. Bloquea producción.
@@ -1071,7 +1077,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 | Repetición de un registro pendiente | D168 (no cambia contraseña ni datos) |
 | Compra local con el dominio central configurado | D169 (no existe; fallo cerrado) |
 
-### 7.5 Estado de D43 a D96 con D97 a D219
+### 7.5 Estado de D43 a D96 con D97 a D222
 
 Las decisiones reemplazadas se conservan como historial. «En parte» significa que solo sigue vigente lo que la nota de la fila indica (sección 7.1 y sección 14 de `arquitectura-multiempresa.md`).
 
@@ -1126,7 +1132,7 @@ Las decisiones reemplazadas se conservan como historial. «En parte» significa 
 | D95 | Reemplazada | D97 |
 | D96 | Reemplazada en cuanto a identidades globales; D165 retoma su segunda aprobación para los perfiles de clientes | D97, D165 |
 
-Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D219:
+Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D222:
 
 | Decisión | Estado | Por |
 |---|---|---|
@@ -1211,10 +1217,13 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D219:
 | D147, D162 | Precisadas: copia restaurable y probada solo con datos reales | D214 |
 | D210 | Precisada: segunda dimensión por identificador, proxies de confianza, límite general compartido y esperas finitas | D215 a D218 |
 | D211 | Precisada: interfaz para un destino externo | D219 |
+| D210, D217 | Precisadas: vida y disponibilidad separadas | D220 |
+| D215 | Precisada: la clave se rota sin reiniciar los contadores | D221 |
+| D218 | Precisada: tiempo máximo por consulta, cancelada en PostgreSQL | D222 |
 
 ### 7.6 Estado para empezar la implementación
 
-**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D219. Con ellos, D97 a D219 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
+**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D222. Con ellos, D97 a D222 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
 
 **Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación y las esperas de los avisos de vinculación (D142, D187); contrastar con el proveedor el umbral de 24 horas (D198) y el ámbito, la idempotencia y la consulta de envíos (D200, D201); confirmar la lista de motivos de la auditoría de reenvíos rechazados (D197); elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención, incluida la de los rechazos por teléfono (D173) y, por finalidad, cuánto tiempo guardar las solicitudes de separación, la evidencia y la auditoría de reclamos y correcciones, incluidos los cambios del contacto, los avisos, sus intentos y los reenvíos rechazados (D177 a D180, D194, D199, D201), con revisión jurídica previa. No hay ningún plazo propuesto.
 
@@ -2931,6 +2940,8 @@ Se usó un PostgreSQL desechable en un puerto local aleatorio, con `fsync` y `sy
 
 Implementado y probado en una base desechable, **sin migración nueva**: usa la función de conteo de D210. No se encontró ninguna contradicción con D197 a D214. Las tareas humanas siguen en `preparacion-produccion.md`, sin hacer.
 
+> **Precisado por D220 a D222 (sección 8.23):** salud separada, rotación de la clave sin reiniciar contadores y tiempo máximo de las consultas.
+
 #### Límite por identificador (D215)
 
 - `@IdentificadorLimite(tipo)` acompaña a `@LimiteOperacion`. El guard cuenta por IP antes de autenticar; un interceptor cuenta por identificador después de autenticar y antes de validar el cuerpo. Cada dimensión tiene su clave y su umbral.
@@ -2953,7 +2964,7 @@ Implementado y probado en una base desechable, **sin migración nueva**: usa la 
 - `LIMITES_CLAVE`, 32 bytes aleatorios en base64. Todas las claves de `limites_plataforma`, también las de los límites anteriores, se guardan como HMAC-SHA-256. Antes eran SHA-256 sin secreto, que se puede adivinar probando correos, teléfonos o direcciones.
 - Es obligatoria en producción. Fuera de ella, sin valor, se usa SHA-256.
 - No se comparte con `RECHAZOS_TELEFONO_CLAVE` ni con las claves de MFA. Debe ser la misma en todas las instancias.
-- **Cambiarla reinicia todos los contadores**, porque las claves anteriores dejan de coincidir. No hace falta conservar la vieja: ninguna ventana dura más de un día y la purga borra lo vencido. Conviene hacerlo con todas las instancias a la vez.
+- **Rotación:** desde D221 se hace sin reiniciar los contadores (sección 8.23).
 
 #### Proxies de confianza (D216)
 
@@ -2979,7 +2990,7 @@ Implementado y probado en una base desechable, **sin migración nueva**: usa la 
 
 - Van de 100 a 60000 milisegundos y son obligatorias en producción. Los valores de desarrollo son técnicos, no aprobados.
 - El pool de los límites corta también las consultas, en el servidor y en el cliente, porque son siempre cortas. Al cortarse una, esa conexión se descarta.
-- Los otros dos pools **no cortan las consultas largas**. Una consulta fuera de una transacción solo termina si la base responde o si el sistema operativo detecta que la conexión murió; para eso se activó `keepAlive`. Ese caso puede tardar minutos.
+- Los otros dos pools no tenían un tiempo máximo por consulta. Lo tienen desde D222 (sección 8.23).
 - **Relación con HTTP:** la api no tiene un tiempo máximo por solicitud; lo pone el proxy. Contar un límite puede tardar hasta dos veces su espera, y una solicitud sensible cuenta hasta cuatro límites: general, público o de identidad, IP e identificador. El primero que falla corta la solicitud con 503. El tiempo del proxy debe ser mayor que esa suma más la transacción más larga; si no, la persona ve un error del proxy aunque la api termine el trabajo.
 
 #### Destino de alertas (D219)
@@ -3004,3 +3015,97 @@ Se usó un PostgreSQL desechable en un puerto local aleatorio, con `fsync` y `sy
 - Alertas: con un destino de prueba que falla, sin datos sensibles ni bucles. No se probó ningún destino real.
 - Arranque de la api compilada con `NODE_ENV=production`: se detuvo al faltar las esperas, los umbrales o la clave, con un proxy por saltos y con el límite general en memoria; completa, arrancó y respondió `/api/salud`.
 - Resultados finales (2026-12-16): suite e2e completa, 133 suites y 3066 de 3066 pruebas; api, 151 suites y 2308 pruebas unitarias; web, 139 archivos y 2055 pruebas; `build`, `lint`, `format:check` y tipos de la api con sus pruebas, sin errores. La suite e2e usa los límites en memoria, salvo las pruebas de límites, que usan PostgreSQL.
+
+### 8.23 Estado de la salud, la rotación de la clave y los tiempos de consulta (D220 a D222), y el bloqueo del titular
+
+D220 a D222 están implementadas y probadas en una base desechable. La migración `20270130120000_claves_limites_versionadas` **no se ha aplicado** en la base de desarrollo ni en ninguna base real. **El bloqueo del titular no se cambió**, porque exige una aclaración.
+
+#### Bloqueo del titular: contradicción sin resolver
+
+Se pidió que unos intentos fallidos ajenos no impidan al titular demostrar credenciales válidas y completar MFA. Eso choca con dos reglas aprobadas, y por eso no se implementó:
+
+- **D215** dice que se deben cumplir los dos límites. Dejar pasar al titular con el límite por identificador agotado es dejar de exigir uno.
+- **D149** dice que las protecciones de D80 no se reducen sin evidencia y una decisión aprobada. Comprobar contraseñas después de cinco fallos permite probar sin ese límite desde muchas direcciones IP: solo quedarían los límites por IP.
+
+A la vez, D80 exige que no haya «bloqueo indefinido por intentos ajenos», y hoy no se cumple del todo: cada bloqueo termina, pero quien conozca el correo puede renovarlo.
+
+| Operación | Qué basta conocer | Efecto en el titular | Renovable |
+|---|---|---|---|
+| Inicio de sesión central y de operadores | Correo, y código de empresa, que es público | Cinco fallos lo dejan fuera hasta 15 minutos; el límite de D215, hasta un minuto | **Sí** |
+| Inicio de sesión heredado | Teléfono | Solo el límite de D215, hasta un minuto. Los demás son por IP | **Sí** |
+| Código de registro | Correo | Cinco códigos errados impiden verificarlo hasta 15 minutos | **Sí** |
+| Pedir un restablecimiento | Correo | No puede pedir otro, pero los enlaces le llegan a él. El último sigue sirviendo | Sí, sin dejarlo fuera |
+| Ingreso con MFA | Haber acertado la contraseña | No afecta a quien solo conoce el correo | No |
+| Credenciales propias, reclamos, invitaciones y soporte | Tener la sesión | No afecta a terceros | No |
+
+**Además, cualquiera puede afectar a una empresa entera.** Los límites por operación cuentan los fallos de toda la empresa, y el código de empresa es público. Con varias direcciones IP se puede agotar `LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION`, o los 100 fallos de enlaces por empresa, y nadie de esa empresa podría entrar o activar su cuenta durante la ventana.
+
+**Aclaración mínima propuesta, sin aprobar:**
+
+1. Un navegador que ya completó un ingreso de esa cuenta, con MFA si lo exige, recibe una cookie firmada que lo reconoce. Sus intentos usan contadores propios de D80 y D215, con los mismos umbrales. Los demás siguen con los actuales, así que adivinar contraseñas no se vuelve más fácil.
+2. Completar un restablecimiento, que demuestra el control del correo, también deja reconocido el navegador. Así el titular siempre tiene una salida desde un equipo nuevo.
+3. Los límites por empresa no se aplican a un navegador reconocido.
+
+Los códigos de registro no tienen esa salida, porque la cuenta aún no existe. Ahí bastaría que pedir un código nuevo reinicie los fallos de verificación, dentro del límite de emisiones.
+
+#### Salud (D220)
+
+| Endpoint | Para qué | Con PostgreSQL caído |
+|---|---|---|
+| `GET /api/salud/vida` | Decidir si se reinicia el proceso | 200 |
+| `GET /api/salud/disponibilidad` | Decidir si recibe tráfico: balanceador, proxy y avisos | 503, con qué dependencia falla |
+| `GET /api/salud` | El anterior; se conserva por compatibilidad | 503 |
+
+- Las dos primeras no gastan el límite general, porque las llama siempre la misma dirección. La de disponibilidad comprueba como máximo una vez por segundo y proceso, y responde en el tiempo de `LIMITES_ESPERA_OPERACION_MS` aunque la base no conteste.
+- No dan nombres de servidores, errores ni versiones.
+- Con el proceso ya iniciado, una caída no lo detiene: vuelve a estar disponible solo cuando la base regresa. También arranca sin PostgreSQL y queda no disponible.
+
+#### Rotación de `LIMITES_CLAVE` (D221)
+
+- `LIMITES_CLAVE` sigue siendo la activa, con el mismo formato: una instalación que ya la usa no cambia nada. `LIMITES_CLAVES_ANTERIORES` admite hasta tres, separadas por comas.
+- Se suman los contadores de todas las claves. Al combinar dos ventanas se espera lo que falte de la más larga, así que durante el solapamiento se puede esperar de más, nunca pasar de más.
+- Cada contador anota un identificador de su clave, que no permite conocerla. En producción la api no arranca si hay contadores vigentes de una clave que no conoce, y dice hasta cuándo conservarla. La ventana más larga de hoy es de una hora.
+- Si el almacén no responde al arrancar, esa revisión no se hace y sale `limitador_no_disponible`.
+- Los contadores escritos antes de la migración no tienen identificador: esperar una hora después de aplicarla antes de la primera rotación.
+
+Pasos:
+
+1. Generar la clave nueva y agregarla a `LIMITES_CLAVES_ANTERIORES` en **todas** las instancias, sin cambiar la activa. Desplegar. Así ninguna ignora lo que cuenten las demás.
+2. Poner la nueva en `LIMITES_CLAVE` y la vieja en `LIMITES_CLAVES_ANTERIORES`. Desplegar.
+3. Pasada una hora, quitar la vieja y desplegar. Si es pronto, la api lo dice y no arranca.
+
+Con una sola instancia se puede empezar por el paso 2. Mientras se despliega el paso 2, dos solicitudes simultáneas en instancias distintas pueden no verse entre sí y pasar del límite por unas pocas.
+
+#### Tiempos de las consultas (D222)
+
+| Tiempo | Variable | En desarrollo | Qué hace al vencer |
+|---|---|---|---|
+| Consulta fuera de una transacción, lote o panel de plataforma | `POSTGRES_ESPERA_CONSULTA_MS` | 15000 | PostgreSQL la cancela y la conexión vuelve al pool |
+| Transacción | El de cada una: 5 o 15 segundos | Igual | PostgreSQL cancela la consulta que siga en curso |
+| Red que deja de responder durante una consulta | `POSTGRES_ESPERA_RED_MS` | 30000 | Se cierra la conexión y el pool crea otra |
+| Contar un límite | `LIMITES_ESPERA_OPERACION_MS` | 2000 | 503, como antes |
+
+- El tiempo se fija en cada operación y no queda en la conexión. `fueraDeEmpresa` admite otro como tercer argumento, para una consulta larga legítima. El pool de plataforma lo tiene fijo, porque solo ejecuta las funciones cortas del panel.
+- `POSTGRES_ESPERA_RED_MS` debe ser mayor que la consulta y la transacción más largas; si no, la api no arranca.
+- Para poder cancelarlas, las consultas sueltas de `fueraDeEmpresa` ahora van en una transacción corta. Son tres viajes más a la base en cada una.
+- Una transacción que vence mientras ejecuta una consulta deja esa consulta, como máximo, otro tanto de su tiempo en PostgreSQL.
+
+#### Despliegue
+
+1. Cumplir D162. Si el entorno tiene datos reales, contar con una copia restaurable y probada (D214).
+2. Definir `POSTGRES_ESPERA_CONSULTA_MS` y `POSTGRES_ESPERA_RED_MS`, además de las variables de la sección 8.22.
+3. Detener la api anterior y ejecutar `npm run db:deploy` y después `npm run db:roles`: hay tres funciones nuevas del rol de plataforma. Sin ellas, con `LIMITES_CLAVE` definida, los límites responden 503.
+4. Iniciar la api nueva y apuntar cada monitor a su endpoint.
+
+El entorno local sigue funcionando sin ninguna variable nueva.
+
+#### Verificado
+
+Se usó un PostgreSQL desechable en un puerto local aleatorio, con `fsync` y `synchronous_commit` desactivados, datos ficticios y destruido al terminar. Nunca se usó la base de desarrollo, una base real ni un servicio de correo.
+
+- Bloqueo del titular: una prueba deja constancia del comportamiento actual. Desde otras direcciones se agotan los cinco fallos, y por separado el límite de D215; el titular recibe 429 con su contraseña correcta, igual que una cuenta que no existe.
+- Salud: con la conexión cortada y congelada, dentro de las pruebas; y con la api compilada en modo producción, pausando y deteniendo el servidor. La vida respondió 200 siempre, lo demás 503, y el proceso siguió vivo.
+- Rotación: suma de contadores, registro con la activa, instancias mezcladas, un límite agotado que sigue agotado, retiro anticipado rechazado, retiro después de la ventana sin bloqueos viejos, y ninguna clave en los mensajes ni en los registros.
+- Tiempos: consultas sueltas, por lotes, del panel y en transacciones, canceladas y comprobadas en `pg_stat_activity`; pool lleno; una operación con más tiempo que no lo deja en la conexión; y una red que muere a mitad de una consulta, sin conexiones colgadas.
+- Migración aplicada aparte sobre una base con todas las anteriores: las 165 filas conservaron sus valores, con la columna nueva vacía. La comparación con el esquema de Prisma solo muestra la diferencia de nombre de una llave de `invitaciones_dueno` que ya existía.
+- Resultados finales (2026-12-16): suite e2e completa, 134 suites y 3079 de 3079 pruebas; api, 153 suites y 2323 pruebas unitarias; web, 139 archivos y 2055 pruebas; `build`, `lint`, `format:check` y tipos de la api con sus pruebas, sin errores.

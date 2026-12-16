@@ -1,3 +1,4 @@
+import { OPCIONES_TRANSACCION_LARGA } from '../../comun/configuracion/esperas-postgresql';
 import { Injectable } from '@nestjs/common';
 import {
   MovimientoInventario,
@@ -35,8 +36,6 @@ export interface DatosMovimiento {
   pedidoId: number | null;
   origen: Origen;
 }
-
-const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
 
 const INCLUSION_HISTORIAL = {
   variante: { select: { id: true, nombre: true } },
@@ -90,7 +89,7 @@ export class MovimientosRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
-    return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION);
+    return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION_LARGA);
   }
 
   bloquearVariantes(tx: Transaccion, ids: number[]): Promise<VarianteBloqueada[]> {

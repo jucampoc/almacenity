@@ -94,6 +94,9 @@ export const FUNCIONES_PLATAFORMA = [
   'reanudar_cola_correo_operador(text, text, text)',
   'registrar_rechazo_accion_operador(text, text, text, text, integer, integer)',
   'contar_limite_operacion(text, integer)',
+  'contar_limite_versionado(text, integer, text)',
+  'registrar_fallos_limites_versionados(text[], integer, text)',
+  'claves_limites_en_uso()',
   'metricas_auditoria_soporte(text, integer)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {

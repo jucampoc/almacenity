@@ -757,6 +757,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'cambios_contacto_reclamo_operador(text,integer)',
           'cerrar_aviso_incierto_operador(text,integer,integer,text,text)',
           'cerrar_sesion_operador(text)',
+          'claves_limites_en_uso()',
           'colas_correo_operador(text,text)',
           'condiciones_reenvio_aviso_operador(text,integer,integer)',
           'confirmar_totp_operador(text,text,bigint,text[])',
@@ -768,6 +769,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'consultar_solicitudes_separacion_operador(text,integer,text,integer,integer)',
           'consumir_verificacion_correo_operador(text)',
           'contar_limite_operacion(text,integer)',
+          'contar_limite_versionado(text,integer,text)',
           'crear_desafio_reautenticacion_operador(text,text)',
           'crear_desafio_webauthn_operador(text,text,text)',
           'crear_empresa(text,text,text,text)',
@@ -791,6 +793,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'reenviar_aviso_revisado_operador(text,integer,integer,text,text,boolean)',
           'regenerar_codigos_recuperacion_operador(text,text[])',
           'registrar_fallos_limites_plataforma(text[],integer)',
+          'registrar_fallos_limites_versionados(text[],integer,text)',
           'registrar_passkey_operador(text,text,text,text,bytea,bigint,text[],text[])',
           'registrar_rechazo_accion_operador(text,text,text,text,integer,integer)',
           'registrar_totp_operador(text,text)',
@@ -993,7 +996,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(63);
+      ).toHaveLength(66);
     }, 30_000);
   });
 
@@ -1742,7 +1745,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(63);
+      ).toHaveLength(66);
     }, 30_000);
   });
 });

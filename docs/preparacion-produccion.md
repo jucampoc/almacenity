@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D219. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.22 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D222. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.23 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -8,6 +8,7 @@ Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a 
 
 - [ ] Política de retención revisada por un profesional jurídico y aprobada (sección 4).
 - [ ] Textos legales para Colombia revisados (D140, D150).
+- [ ] Aclaración aprobada sobre el bloqueo del titular por intentos ajenos (sección 2).
 - [ ] Proveedor de correo elegido, configurado y validado, con sus credenciales custodiadas (sección 6).
 - [ ] Al menos dos personas de soporte designadas, con sus permisos asignados a mano (sección 5).
 - [ ] Límites por IP y por identificador calibrados, y los demás parámetros obligatorios definidos: sin ellos la api no arranca con `NODE_ENV=production` (sección 2).
@@ -26,6 +27,13 @@ Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a 
 
 - En desarrollo, el general y el público siguen en la memoria del proceso, y una operación sin valor solo tiene el general.
 - Si PostgreSQL no responde, la api responde 503: no deja pasar sin contar.
+
+### Riesgo abierto: dejar fuera a otra persona
+
+Con el correo de una persona y el código de su empresa, que es público, un tercero puede agotarle los intentos y repetirlo cada 15 minutos, aunque la contraseña del titular sea correcta. Con varias direcciones IP puede afectar a toda una empresa. Corregirlo exige aclarar D80, D149 y D215: la propuesta está en la sección 8.23 de `autenticacion-centralizada.md`.
+
+- [ ] Aprobar, cambiar o rechazar la aclaración propuesta.
+- [ ] Si se publica antes de resolverlo, aceptarlo por escrito y definir cómo atenderá el soporte a quien quede fuera.
 
 ### Calibrar los valores
 
@@ -57,10 +65,30 @@ Ningún valor está aprobado. Pasos:
 
 La api no arranca con `NODE_ENV=production` si falta alguno:
 
-- [ ] `LIMITES_CLAVE`: 32 bytes aleatorios en base64 (`openssl rand -base64 32`), igual en todas las instancias y distinta de las demás claves. Definir quién la custodia. Cambiarla reinicia los contadores.
+- [ ] `LIMITES_CLAVE`: 32 bytes aleatorios en base64 (`openssl rand -base64 32`), igual en todas las instancias y distinta de las demás claves. Definir quién la custodia y cada cuánto se rota, con los tres pasos de la sección 8.23. Las claves en rotación van en `LIMITES_CLAVES_ANTERIORES`.
 - [ ] `CONFIAR_PROXY`: las direcciones del proxy, como `loopback` si está en el mismo servidor, o `0` si no hay. Comprobar desde fuera que un `X-Forwarded-For` falso no cambia la IP.
-- [ ] `POSTGRES_ESPERA_CONEXION_MS` y `LIMITES_ESPERA_OPERACION_MS`: de 100 a 60000. En desarrollo son 5000 y 2000, valores técnicos sin aprobar.
+- [ ] Tiempos de PostgreSQL, de 100 a 60000 milisegundos. Los de desarrollo son técnicos, **sin aprobar ni calibrar**:
+
+  | Variable | En desarrollo | Cómo calibrarla |
+  |---|---|---|
+  | `POSTGRES_ESPERA_CONEXION_MS` | 5000 | Más que el máximo normal para conectarse con el pool ocupado |
+  | `POSTGRES_ESPERA_CONSULTA_MS` | 15000 | Más que la consulta suelta más lenta en un uso normal |
+  | `POSTGRES_ESPERA_RED_MS` | 30000 | Mayor que la anterior y que 15000, la transacción más larga |
+  | `LIMITES_ESPERA_OPERACION_MS` | 2000 | Baja: cada solicitud espera por ella |
+
 - [ ] Tiempo máximo por solicitud en el proxy, mayor que la suma de las esperas y de la transacción más larga, que es de 15 segundos (sección 8.22).
+
+### Monitores (D220)
+
+| Quién pregunta | Endpoint | Qué hace si falla |
+|---|---|---|
+| Supervisor del proceso o del contenedor | `GET /api/salud/vida` | Reiniciar la api |
+| Balanceador o proxy | `GET /api/salud/disponibilidad` | Dejar de enviarle tráfico, **sin reiniciarla** |
+| Aviso a una persona | `GET /api/salud/disponibilidad` | Revisar PostgreSQL |
+
+- [ ] Configurar cada monitor con su endpoint. Nunca reiniciar por la disponibilidad: una caída de la base reiniciaría la api sin arreglar nada.
+- [ ] Dar al monitor más tiempo que `LIMITES_ESPERA_OPERACION_MS`, y pedir varios fallos seguidos antes de actuar.
+- [ ] Probarlo en un entorno de ensayo deteniendo PostgreSQL: la api no debe reiniciarse y debe volver sola.
 
 ## 3. Auditoría y alertas (D209, D211, D212)
 
@@ -132,7 +160,7 @@ Esta sección reúne información para la revisión. **No es asesoría legal y l
 `limites_plataforma` no es auditoría. Guarda huellas de IP y de cuentas solo mientras dura cada ventana, y su purga actual sigue igual.
 
 1. [ ] Contratar o designar la asesoría jurídica. **Sin designar.**
-2. [ ] Entregarle esta tabla y las secciones 8.8 a 8.22 de `autenticacion-centralizada.md`.
+2. [ ] Entregarle esta tabla y las secciones 8.8 a 8.23 de `autenticacion-centralizada.md`.
 3. [ ] Definir por cada categoría: finalidad, base legal, plazo, y qué pasa si una persona pide borrar sus datos.
 4. [ ] Aprobar la política por escrito, con responsable y fecha.
 5. [ ] Solo después: diseñar la purga, probarla con datos ficticios y aprobarla como decisión nueva.
@@ -186,12 +214,12 @@ No hay proveedor elegido ni configurado, y la api solo entrega a un buzón local
 
 1. Cumplir D162: comprobar el historial de migraciones del entorno. Detenerse si aplicó la versión editada de `20270107120000_roles_administrador_tienda`.
 2. **Si el entorno tiene datos reales**, contar con una copia y haberla restaurado con éxito en otro servidor (D214). Las bases locales actuales solo tienen datos ficticios o de migraciones, según informó el dueño del proyecto, y no la necesitan.
-3. Definir las variables. En producción son obligatorias las de la sección 2: diecinueve límites, la clave, el proxy y las esperas.
+3. Definir las variables. En producción son obligatorias las de la sección 2: diecinueve límites, la clave, el proxy y los cuatro tiempos de PostgreSQL.
 4. Detener la api anterior de forma ordenada, para que termine los envíos en curso.
 5. Ejecutar `npm run db:deploy`.
 6. Ejecutar **después** `npm run db:roles`. Sin este paso fallan los límites compartidos y, en producción, toda la api responde 503.
 7. Iniciar la api nueva y publicar la web.
 8. Asignar los permisos de la sección 5.
-9. Comprobar `GET /api/salud`, un inicio de sesión y que las alertas llegan a su destino.
+9. Comprobar `GET /api/salud/disponibilidad`, un inicio de sesión y que las alertas llegan a su destino.
 
 Las migraciones no tienen reversión: con datos reales, volver atrás es restaurar la copia.

@@ -3,7 +3,11 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
-import { esperasDePool } from '../comun/configuracion/esperas-postgresql';
+import {
+  ESPERA_TRANSACCION_MS,
+  esperasDePool,
+  leerEsperaConsulta,
+} from '../comun/configuracion/esperas-postgresql';
 import { empresaDelContexto } from '../comun/contexto/contexto-peticion';
 import { Prisma, PrismaClient } from '../generated/prisma/client';
 
@@ -48,6 +52,8 @@ const transaccionActiva = new AsyncLocalStorage<true>();
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   readonly pool: pg.Pool;
   private readonly estricto: boolean;
+  private readonly esperaConsultaMs: number;
+  private readonly esperaConexionMs: number;
   private readonly registro = new Logger(PrismaService.name);
 
   constructor(configuracion: ConfigService) {
@@ -57,6 +63,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     });
     super({ adapter: new PrismaPg(pool) });
     this.pool = pool;
+    this.esperaConsultaMs = leerEsperaConsulta(configuracion);
+    this.esperaConexionMs = pool.options.connectionTimeoutMillis as number;
     this.estricto = configuracion.get<string>('CONTEXTO_EMPRESA_ESTRICTO') === 'true';
   }
 
@@ -76,9 +84,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     this.exigirFueraDeTransaccion();
     const empresaId = this.empresaExigida();
     return this.$transaction(async function (tx) {
-      if (empresaId !== null) {
-        await tx.$executeRaw`SELECT set_config(${PARAMETRO_EMPRESA}, ${String(empresaId)}, true)`;
-      }
+      await prepararTransaccion(tx, opciones?.timeout ?? ESPERA_TRANSACCION_MS, empresaId);
       return transaccionActiva.run(true, function () {
         return operacion(tx);
       });
@@ -92,14 +98,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     this.exigirFueraDeTransaccion();
     const empresaId = this.empresaExigida();
     const consultas = construir(this);
-    if (empresaId === null) {
-      return (await this.$transaction(consultas, opciones)) as Resultados<P>;
-    }
     const resultados = await this.$transaction(
-      [
-        this.$executeRaw`SELECT set_config(${PARAMETRO_EMPRESA}, ${String(empresaId)}, true)`,
-        ...consultas,
-      ],
+      [prepararTransaccion(this, this.esperaConsultaMs, empresaId), ...consultas],
       opciones,
     );
     return resultados.slice(1) as Resultados<P>;
@@ -115,10 +115,17 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   async fueraDeEmpresa<T>(
     motivo: MotivoSinEmpresa,
     operacion: (cliente: Transaccion) => Promise<T>,
+    esperaMs = this.esperaConsultaMs,
   ): Promise<T> {
     exigirMotivo(motivo);
     this.exigirFueraDeTransaccion();
-    return operacion(this);
+    return this.$transaction(
+      async function (tx) {
+        await prepararTransaccion(tx, esperaMs, null);
+        return operacion(tx);
+      },
+      { maxWait: this.esperaConexionMs, timeout: esperaMs },
+    );
   }
 
   async enEmpresaPublica<T>(
@@ -131,7 +138,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     }
     this.exigirFueraDeTransaccion();
     return this.$transaction(async function (tx) {
-      await tx.$executeRaw`SELECT set_config(${PARAMETRO_EMPRESA}, ${String(empresaId)}, true)`;
+      await prepararTransaccion(tx, ESPERA_TRANSACCION_MS, empresaId);
       return transaccionActiva.run(true, function () {
         return operacion(tx);
       });
@@ -144,7 +151,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   ): Promise<T> {
     this.exigirFueraDeTransaccion();
     return this.$transaction(async function (tx) {
-      await tx.$executeRaw`SELECT set_config(${PARAMETRO_EMPRESA}, ${String(empresaId)}, true)`;
+      await prepararTransaccion(tx, ESPERA_TRANSACCION_MS, empresaId);
       return transaccionActiva.run(true, function () {
         return operacion(tx);
       });
@@ -158,7 +165,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   ): Promise<T> {
     exigirMotivo(motivo);
     this.exigirFueraDeTransaccion();
-    return this.$transaction(function (tx) {
+    return this.$transaction(async function (tx) {
+      await prepararTransaccion(tx, opciones?.timeout ?? ESPERA_TRANSACCION_MS, null);
       return transaccionActiva.run(true, function () {
         return operacion(tx);
       });
@@ -186,6 +194,17 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     this.registro.warn(MENSAJE_SIN_CONTEXTO);
     return null;
   }
+}
+
+function prepararTransaccion(
+  tx: Transaccion,
+  esperaMs: number,
+  empresaId: number | null,
+): Prisma.PrismaPromise<number> {
+  return empresaId === null
+    ? tx.$executeRaw`SELECT set_config('statement_timeout', ${String(esperaMs)}, true)`
+    : tx.$executeRaw`SELECT set_config(${PARAMETRO_EMPRESA}, ${String(empresaId)}, true),
+        set_config('statement_timeout', ${String(esperaMs)}, true)`;
 }
 
 function exigirMotivo(motivo: MotivoSinEmpresa): void {

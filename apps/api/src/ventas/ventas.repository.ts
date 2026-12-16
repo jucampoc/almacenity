@@ -1,3 +1,4 @@
+import { OPCIONES_TRANSACCION_LARGA } from '../comun/configuracion/esperas-postgresql';
 import { Injectable } from '@nestjs/common';
 import type { ClienteFiltroPedidos } from '@almacenity/tipos';
 import { EstadoPedido, Origen, Prisma } from '../generated/prisma/client';
@@ -11,8 +12,6 @@ import {
   SELECCION_CREDITOS_APROBADOS,
   SELECCION_CUOTAS_PERSISTIDAS,
 } from './facturas/facturas.repository';
-
-const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
 
 const INCLUSION_PEDIDO = {
   detalles: {
@@ -196,7 +195,7 @@ export class VentasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
-    return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION);
+    return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION_LARGA);
   }
 
   buscarClienteDeUsuario(usuarioId: number, tx?: Transaccion): Promise<ClienteDeUsuario | null> {

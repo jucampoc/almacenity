@@ -2,7 +2,7 @@ import { Injectable, OnModuleDestroy, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg, { type PoolConfig } from 'pg';
-import { esperasDePool } from '../../comun/configuracion/esperas-postgresql';
+import { esperasDePlataforma } from '../../comun/configuracion/esperas-postgresql';
 import { PrismaClient } from '../../generated/prisma/client';
 
 export const VARIABLE_URL_PLATAFORMA = 'DATABASE_URL_PLATAFORMA';
@@ -26,7 +26,7 @@ export class ConexionPlataformaService implements OnModuleDestroy {
 
   constructor(
     private readonly configuracion: ConfigService,
-    @Optional() private readonly esperas: PoolConfig = esperasDePool(configuracion),
+    @Optional() private readonly esperas: PoolConfig = esperasDePlataforma(configuracion),
   ) {}
 
   async ejecutar<T>(operacion: (cliente: ClientePlataforma) => Promise<T>): Promise<T> {

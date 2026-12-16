@@ -2013,6 +2013,7 @@ model EventoEstadoEmpresa {
 
 model LimitePlataforma {
   claveHash     String   @id @map("clave_hash")
+  claveId       String?  @map("clave_id")
   fallos        Int
   inicio        DateTime @db.Timestamptz(3)
   ultimo        DateTime @db.Timestamptz(3)

@@ -89,7 +89,9 @@ describe('ConexionPlataformaService', function () {
     expect(crearPool).toHaveBeenCalledTimes(1);
     expect(crearPool).toHaveBeenCalledWith({
       connectionString: urlPlataforma,
+      Client: expect.any(Function) as typeof pg.Client,
       connectionTimeoutMillis: 5000,
+      statement_timeout: 15_000,
       keepAlive: true,
       keepAliveInitialDelayMillis: 10_000,
     });

@@ -1,3 +1,4 @@
+import { OPCIONES_TRANSACCION_LARGA } from '../comun/configuracion/esperas-postgresql';
 import { Injectable } from '@nestjs/common';
 import type { EstadoPagoRegistrado } from '@almacenity/tipos';
 import {
@@ -174,8 +175,6 @@ export interface ResultadoFacturasPorCobrar {
   saldo: Prisma.Decimal;
   antiguedadPromedio: Prisma.Decimal | null;
 }
-
-const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
 
 export interface FacturaCobrableBloqueada {
   id: number;
@@ -444,7 +443,7 @@ export class FinanzasRepository {
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
-    return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION);
+    return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION_LARGA);
   }
 
   async bloquearFacturaCobrable(

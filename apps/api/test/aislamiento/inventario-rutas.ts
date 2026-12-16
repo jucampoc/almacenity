@@ -219,6 +219,12 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'GET /api/reportes/productos': { caso: 'aislamiento-reportes.e2e-spec.ts' },
   'GET /api/reportes/utilidad': { caso: 'aislamiento-reportes.e2e-spec.ts' },
   'GET /api/reportes/ventas': { caso: 'aislamiento-reportes.e2e-spec.ts' },
+  'GET /api/salud/vida': {
+    exclusion: 'Comprobación de vida del proceso (D220): no consulta la base ni datos de empresas.',
+  },
+  'GET /api/salud/disponibilidad': {
+    exclusion: 'Disponibilidad de las dependencias (D220): solo dice si responden.',
+  },
   'GET /api/salud': {
     exclusion:
       'Salud de la plataforma: comprueba la conexión a la base sin leer ni devolver datos de ninguna empresa.',

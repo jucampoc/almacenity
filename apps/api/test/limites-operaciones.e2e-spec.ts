@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { Logger, RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
 import { DiscoveryModule, DiscoveryService, MetadataScanner } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -21,7 +21,14 @@ import { ALMACEN_LIMITES_PLATAFORMA } from './../src/plataforma/limites/almacen-
 import { AlmacenLimitesPostgresql } from './../src/plataforma/limites/almacen-limites-postgresql';
 import { claveDeOperacion } from './../src/seguridad/limites-operaciones/reglas-limites-operaciones';
 import { hashDeClave } from './../src/plataforma/limites/almacen-limites-postgresql';
-import { huellaDeClave } from './../src/plataforma/limites/huella-claves';
+import {
+  huellaDeClave,
+  leerClavesLimites,
+  type ClavesLimites,
+} from './../src/plataforma/limites/huella-claves';
+import { RetiroClavesLimitesService } from './../src/plataforma/limites/retiro-claves-limites.service';
+import { AlertasService } from './../src/comun/alertas/alertas.service';
+import { hashearContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
 import { ConexionLimitesService } from './../src/plataforma/conexion/conexion-limites.service';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
 import { hostDeEmpresa } from './dominio-e2e';
@@ -103,6 +110,26 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
     return { codigoEmpresa: codigoEmpresa as string, existente };
   }
 
+  async function conVariablesDe<T>(valores: Record<string, string>, operacion: () => Promise<T>) {
+    const previas = Object.fromEntries(
+      Object.keys(valores).map(function (variable) {
+        return [variable, process.env[variable]];
+      }),
+    );
+    Object.assign(process.env, valores);
+    try {
+      return await operacion();
+    } finally {
+      for (const [variable, valor] of Object.entries(previas)) {
+        if (valor === undefined) {
+          delete process.env[variable];
+        } else {
+          process.env[variable] = valor;
+        }
+      }
+    }
+  }
+
   function bloqueadas(respuestas: request.Response[]): number {
     return respuestas.filter(function (respuesta) {
       return respuesta.status === 429;
@@ -131,6 +158,8 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
         DELETE FROM enlaces_cuenta WHERE usuario_id IN
           (SELECT id FROM usuarios WHERE correo = 'limites.existente@ejemplo.test');
         ALTER TABLE enlaces_cuenta ENABLE TRIGGER USER;
+        DELETE FROM sesiones_cuenta WHERE usuario_id IN
+          (SELECT id FROM usuarios WHERE correo = 'limites.existente@ejemplo.test');
         DELETE FROM usuarios WHERE correo = 'limites.existente@ejemplo.test';
       END $$`);
     for (const [variable, valor] of Object.entries(anteriores)) {
@@ -258,26 +287,6 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
   describe('dimensión por identificador, proxies y límite general (D215 a D217)', function () {
     const CLAVE = randomBytes(32);
 
-    async function conVariables<T>(valores: Record<string, string>, operacion: () => Promise<T>) {
-      const previas = Object.fromEntries(
-        Object.keys(valores).map(function (variable) {
-          return [variable, process.env[variable]];
-        }),
-      );
-      Object.assign(process.env, valores);
-      try {
-        return await operacion();
-      } finally {
-        for (const [variable, valor] of Object.entries(previas)) {
-          if (valor === undefined) {
-            delete process.env[variable];
-          } else {
-            process.env[variable] = valor;
-          }
-        }
-      }
-    }
-
     function estados(respuestas: request.Response[]): number[] {
       return respuestas.map(function (respuesta) {
         return respuesta.status;
@@ -286,7 +295,7 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
 
     it('en el mismo Wi-Fi una cuenta no gasta el límite de otra, cambiar de IP no lo evita y no se sabe cuál existe', async function () {
       const { codigoEmpresa, existente } = await cuentaFicticia();
-      await conVariables(
+      await conVariablesDe(
         {
           LIMITE_OPERACION_RESTABLECIMIENTO_POR_MINUTO: '8',
           LIMITE_OPERACION_RESTABLECIMIENTO_POR_IDENTIFICADOR: '2',
@@ -339,7 +348,7 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
     }, 60_000);
 
     it('con sesión cuenta por la cuenta, no por lo que envíe', async function () {
-      await conVariables(
+      await conVariablesDe(
         { LIMITE_OPERACION_CREDENCIALES_PROPIAS_POR_IDENTIFICADOR: '2' },
         async function () {
           const app = await crearInstancia();
@@ -369,7 +378,7 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
     }, 60_000);
 
     it('detrás de un proxy de confianza vale la IP que él agrega; sin él, X-Forwarded-For se ignora', async function () {
-      await conVariables({ CONFIAR_PROXY: 'loopback' }, async function () {
+      await conVariablesDe({ CONFIAR_PROXY: 'loopback' }, async function () {
         const app = await crearInstancia();
         const falsas = [];
         for (let vez = 0; vez <= UMBRAL; vez += 1) {
@@ -379,7 +388,7 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
         expect((await pedir(app, '198.51.100.1, 203.0.113.61')).status).toBe(400);
       });
       await poolPropietario().query('DELETE FROM limites_plataforma');
-      await conVariables({ CONFIAR_PROXY: '10.0.0.1' }, async function () {
+      await conVariablesDe({ CONFIAR_PROXY: '10.0.0.1' }, async function () {
         const app = await crearInstancia();
         const directas = [];
         for (let vez = 0; vez <= UMBRAL; vez += 1) {
@@ -390,7 +399,7 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
     }, 60_000);
 
     it('el límite general se comparte entre instancias, y sin el almacén responde 503 con una alerta', async function () {
-      await conVariables(
+      await conVariablesDe(
         { LIMITE_GENERAL_ALMACEN: 'postgresql', LIMITE_PETICIONES_POR_MINUTO: '6' },
         async function () {
           const primera = await crearInstancia();
@@ -435,6 +444,218 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
         },
       );
     }, 60_000);
+  });
+
+  describe('rotación de la clave (D221)', function () {
+    const [VIEJA, NUEVA] = [randomBytes(32), randomBytes(32)].map(function (secreto) {
+      return secreto.toString('base64');
+    });
+
+    function claves(activa: string, anteriores = '', entorno = 'test') {
+      return leerClavesLimites(
+        new ConfigService({
+          LIMITES_CLAVE: activa,
+          LIMITES_CLAVES_ANTERIORES: anteriores,
+          NODE_ENV: entorno,
+        }),
+      );
+    }
+
+    async function conAlmacenes<T>(
+      operacion: (crear: (valores: ClavesLimites) => AlmacenLimitesPostgresql) => Promise<T>,
+    ): Promise<T> {
+      const conexion = new ConexionLimitesService(new ConfigService());
+      try {
+        return await operacion(function (valores) {
+          return new AlmacenLimitesPostgresql(conexion, valores);
+        });
+      } finally {
+        await conexion.onModuleDestroy();
+      }
+    }
+
+    function retiro(activa: string, anteriores: string, entorno: string) {
+      const configuracion = new ConfigService({
+        LIMITES_CLAVE: activa,
+        LIMITES_CLAVES_ANTERIORES: anteriores,
+        NODE_ENV: entorno,
+      });
+      const esperas: Record<string, string> = {
+        POSTGRES_ESPERA_CONEXION_MS: '1000',
+        POSTGRES_ESPERA_CONSULTA_MS: '1000',
+        POSTGRES_ESPERA_RED_MS: '20000',
+        LIMITES_ESPERA_OPERACION_MS: '1000',
+      };
+      const completa = {
+        get: function (variable: string) {
+          return esperas[variable] ?? configuracion.get<string>(variable);
+        },
+      } as unknown as ConfigService;
+      const conexion = new ConexionLimitesService(completa);
+      return new RetiroClavesLimitesService(conexion, new AlertasService(), completa)
+        .onApplicationBootstrap()
+        .finally(function () {
+          return conexion.onModuleDestroy();
+        });
+    }
+
+    it('durante el solapamiento suma lo contado con la clave anterior y registra solo con la activa', async function () {
+      await conAlmacenes(async function (crear) {
+        const antes = crear(claves(VIEJA));
+        const durante = crear(claves(NUEVA, VIEJA));
+        for (let vez = 0; vez < 3; vez += 1) {
+          await antes.contar('rotacion:conteo', 60_000);
+        }
+        expect((await durante.contar('rotacion:conteo', 60_000)).total).toBe(4);
+        const { total, restanteMs } = await durante.contar('rotacion:conteo', 60_000);
+        expect(total).toBe(5);
+        expect(restanteMs).toBeGreaterThan(55_000);
+        expect(restanteMs).toBeLessThanOrEqual(60_000);
+
+        await antes.registrarFallos(['rotacion:fallos'], 900_000);
+        await antes.registrarFallos(['rotacion:fallos'], 900_000);
+        await durante.registrarFallos(['rotacion:fallos'], 900_000);
+        const consulta = await durante.consultar(['rotacion:fallos', 'rotacion:otra']);
+        expect(consulta.registros).toEqual([expect.objectContaining({ fallos: 3 }), null]);
+
+        const { rows } = await poolPropietario().query<{ clave_id: string; fallos: number }>(
+          `SELECT clave_id, fallos FROM limites_plataforma WHERE clave_hash = ANY ($1) ORDER BY fallos`,
+          [
+            [VIEJA, NUEVA].map(function (clave) {
+              return huellaDeClave('rotacion:conteo', Buffer.from(clave, 'base64'));
+            }),
+          ],
+        );
+        expect(rows).toEqual([
+          { clave_id: claves(NUEVA).activa?.id, fallos: 2 },
+          { clave_id: claves(VIEJA).activa?.id, fallos: 3 },
+        ]);
+        await durante.borrar('rotacion:fallos');
+        expect((await durante.consultar(['rotacion:fallos'])).registros).toEqual([null]);
+      });
+    });
+
+    it('un despliegue por instancias no duplica el límite si todas conocen las dos claves', async function () {
+      await conAlmacenes(async function (crear) {
+        const sinCambiar = crear(claves(VIEJA, NUEVA));
+        const cambiada = crear(claves(NUEVA, VIEJA));
+        const totales: number[] = [];
+        for (let vez = 0; vez < 6; vez += 1) {
+          const almacen = vez % 2 === 0 ? sinCambiar : cambiada;
+          totales.push((await almacen.contar('rotacion:mixta', 60_000)).total);
+        }
+        expect(totales).toEqual([1, 2, 3, 4, 5, 6]);
+      });
+    });
+
+    it('un límite ya agotado sigue agotado al rotar, en la api completa', async function () {
+      const ip = '203.0.113.80';
+      await conVariablesDe({ LIMITES_CLAVE: VIEJA }, async function () {
+        const app = await crearInstancia();
+        for (let vez = 0; vez < UMBRAL; vez += 1) {
+          expect((await pedir(app, ip)).status).toBe(400);
+        }
+      });
+      await conVariablesDe(
+        { LIMITES_CLAVE: NUEVA, LIMITES_CLAVES_ANTERIORES: VIEJA },
+        async function () {
+          const app = await crearInstancia();
+          expect((await pedir(app, ip)).status).toBe(429);
+          expect((await pedir(app, '203.0.113.81')).status).toBe(400);
+        },
+      );
+    }, 60_000);
+
+    it('no deja retirar una clave con contadores vigentes; después de la ventana sí, y los viejos no bloquean', async function () {
+      await conAlmacenes(async function (crear) {
+        await crear(claves(VIEJA)).registrarFallos(['rotacion:retiro'], 900_000);
+        await expect(retiro(NUEVA, VIEJA, 'production')).resolves.toBeUndefined();
+        const error: unknown = await retiro(NUEVA, '', 'production').catch(function (
+          fallo: unknown,
+        ) {
+          return fallo;
+        });
+        const mensaje = (error as Error).message;
+        expect(mensaje).toContain('LIMITES_CLAVES_ANTERIORES hasta ');
+        const hasta = new Date(mensaje.slice(mensaje.indexOf('hasta ') + 6, -1)).getTime();
+        expect(hasta).toBeGreaterThan(Date.now() + 890_000);
+        expect(hasta).toBeLessThanOrEqual(Date.now() + 900_000);
+        for (const secreto of [VIEJA, NUEVA]) {
+          expect(mensaje).not.toContain(secreto);
+        }
+        const aviso = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+        await expect(retiro(NUEVA, '', 'development')).resolves.toBeUndefined();
+        expect(aviso).toHaveBeenCalledTimes(1);
+        aviso.mockRestore();
+
+        await poolPropietario().query(
+          `UPDATE limites_plataforma SET inicio = now() - interval '16 minutes',
+             ultimo = now() - interval '16 minutes', vence_en = now() - interval '1 minute'`,
+        );
+        await expect(retiro(NUEVA, '', 'production')).resolves.toBeUndefined();
+        const despues = crear(claves(NUEVA));
+        expect((await despues.consultar(['rotacion:retiro'])).registros).toEqual([null]);
+        expect((await despues.contar('rotacion:retiro', 60_000)).total).toBe(1);
+      });
+    });
+  });
+
+  describe('abuso del límite por identificador: comportamiento actual, pendiente de aclarar D215 y D149', function () {
+    async function entrar(app: NestExpressApplication, ip: string, correo: string, clave: string) {
+      const { codigoEmpresa } = await cuentaFicticia();
+      return peticionCentral(app, 'post', '/api/seguridad/entrada')
+        .set('X-Forwarded-For', ip)
+        .send({ codigoEmpresa, correo, contrasena: clave });
+    }
+
+    it.each([
+      ['cinco fallos (D80, D149)', {}, 5],
+      [
+        'el límite por identificador (D215)',
+        { LIMITE_OPERACION_INICIO_SESION_POR_IDENTIFICADOR: '2' },
+        2,
+      ],
+    ] as [string, Record<string, string>, number][])(
+      'quien conoce el correo agota %s desde otra IP: el titular espera aunque su contraseña sea correcta, y no se sabe si la cuenta existe',
+      async function (_caso, variables, intentos) {
+        const { existente } = await cuentaFicticia();
+        await poolPropietario().query(
+          'UPDATE usuarios SET contrasena_hash = $1 WHERE correo = $2',
+          [await hashearContrasenaCuenta('clave-del-titular-1'), existente],
+        );
+        await conVariablesDe(variables, async function () {
+          const app = await crearInstancia();
+          const titular = await entrar(app, '203.0.113.95', existente, 'clave-del-titular-1');
+          expect(titular.status).toBe(200);
+          await poolPropietario().query('DELETE FROM limites_plataforma');
+          const finales: request.Response[] = [];
+          for (const correo of [existente, 'no.existe@ejemplo.test']) {
+            const vistos = new Set<number>();
+            for (let vez = 0; vez < 40 && vistos.size < 2; vez += 1) {
+              const { status } = await entrar(app, `198.51.100.${vez}`, correo, 'otra-clave-1');
+              vistos.add(status);
+              if (status === 429 && vez < intentos) {
+                await new Promise(function (listo) {
+                  setTimeout(listo, 1100);
+                });
+                vistos.delete(429);
+              }
+            }
+            expect([...vistos].sort()).toEqual([401, 429]);
+            finales.push(await entrar(app, '203.0.113.95', correo, 'clave-del-titular-1'));
+          }
+          expect(
+            finales.map(function (respuesta) {
+              return respuesta.status;
+            }),
+          ).toEqual([429, 429]);
+          expect(Object.keys(finales[0].body as object)).toEqual(
+            Object.keys(finales[1].body as object),
+          );
+        });
+      },
+      60_000,
+    );
   });
 
   describe('esperas de PostgreSQL (D218)', function () {

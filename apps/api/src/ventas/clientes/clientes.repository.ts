@@ -1,3 +1,4 @@
+import { OPCIONES_TRANSACCION_LARGA } from '../../comun/configuracion/esperas-postgresql';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -12,8 +13,6 @@ import { declararActor } from '../../comun/clientes/actor-contacto';
 import { HuellasTelefono } from '../../comun/clientes/huella-telefono';
 import type { RechazoTelefono } from '../../comun/clientes/telefono-cliente';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
-
-const OPCIONES_TRANSACCION = { maxWait: 10000, timeout: 15000 };
 
 export const SELECCION_CLIENTE = {
   id: true,
@@ -63,7 +62,7 @@ export class ClientesRepository {
   }
 
   enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
-    return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION);
+    return this.prisma.enEmpresa(operacion, OPCIONES_TRANSACCION_LARGA);
   }
 
   listar(consulta: ConsultaClientes, activo: boolean): Promise<PerfilSeleccionado[]> {

@@ -10,6 +10,7 @@ import { ContextoModule } from './comun/contexto/contexto.module';
 import { TiempoRealModule } from './comun/tiempo-real/tiempo-real.module';
 import { FiltroExcepciones } from './comun/filtros/filtro-excepciones';
 import { crearExcepcionValidacion } from './comun/validacion/excepcion-validacion';
+import { SaludModule } from './comun/salud/salud.module';
 import { FinanzasModule } from './finanzas/finanzas.module';
 import { InventarioModule } from './inventario/inventario.module';
 import { PlataformaModule } from './plataforma/plataforma.module';
@@ -32,6 +33,7 @@ import { CompraModule } from './ventas/compra/compra.module';
     CompraModule,
     FinanzasModule,
     TiempoRealModule,
+    SaludModule,
     PlataformaModule,
   ],
   controllers: [AppController],
