@@ -57,9 +57,7 @@ describe('LimitesEnlacesService', function () {
       ),
     ).toBeInstanceOf(ServiceUnavailableException);
     expect(
-      await errorDe(
-        servicio.exigirConsumo({ proposito: 'cambio_correo', ip: '1.1.1.1', empresaId: 2 }),
-      ),
+      await errorDe(servicio.exigirConsumo({ proposito: 'cambio_correo', ip: '1.1.1.1' })),
     ).toBeInstanceOf(ServiceUnavailableException);
   });
 
@@ -109,10 +107,36 @@ describe('LimitesEnlacesService', function () {
       new AlmacenLimitesMemoria(),
       configuracion({ ENLACES_FALLOS_CONSUMO_POR_IP: '1' }),
     );
-    const datos = { proposito: 'invitacion_empleado' as const, ip: 'a', empresaId: 2 };
+    const datos = { proposito: 'invitacion_empleado' as const, ip: 'a' };
     await servicio.exigirConsumo(datos);
     await servicio.registrarFalloConsumo(datos);
     expect(await errorDe(servicio.exigirConsumo(datos))).toBeInstanceOf(DemasiadosIntentosEnlace);
     await servicio.exigirConsumo({ ...datos, ip: 'b' });
+  });
+
+  it('la capacidad de la empresa se cuenta aparte de la solicitud y no la gasta quien solo pide (D224)', async function () {
+    const servicio = new LimitesEnlacesService(
+      new AlmacenLimitesMemoria(),
+      configuracion({ ENLACES_EMISIONES_POR_EMPRESA: '2' }),
+    );
+    const proposito = 'restablecimiento_contrasena' as const;
+    for (let indice = 0; indice < 10; indice += 1) {
+      await servicio.registrarSolicitud({
+        proposito,
+        ip: `ip-${indice}`,
+        empresaId: 2,
+        correo: `${indice}@bodega.co`,
+      });
+    }
+    await servicio.registrarCapacidad({ proposito, empresaId: 2 });
+    await servicio.registrarCapacidad({ proposito, empresaId: 2 });
+    expect(await errorDe(servicio.registrarCapacidad({ proposito, empresaId: 2 }))).toBeInstanceOf(
+      DemasiadosIntentosEnlace,
+    );
+    await servicio.registrarCapacidad({ proposito, empresaId: 3 });
+    const autenticada = { proposito, ip: 'z', empresaId: 2, correo: 'z@bodega.co' };
+    expect(await errorDe(servicio.registrarEmision(autenticada))).toBeInstanceOf(
+      DemasiadosIntentosEnlace,
+    );
   });
 });

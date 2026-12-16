@@ -216,7 +216,7 @@ describe('páginas públicas de cuentas', function () {
     });
 
     it('completa con el enlace y avisa que se cerraron las sesiones', async function () {
-      completar.mockResolvedValue(undefined);
+      completar.mockResolvedValue({ codigoEmpresa: 'bodega', mfa: null });
       const usuario = userEvent.setup();
       renderizar(
         '/restablecer-contrasena',
@@ -231,6 +231,29 @@ describe('páginas públicas de cuentas', function () {
         'se cerraron tus sesiones abiertas',
       );
       expect(completar).toHaveBeenCalledWith({ ...ENLACE, contrasena: CONTRASENA });
+    });
+
+    it('si la cuenta exige verificación en dos pasos, continúa con ella', async function () {
+      const mfa = {
+        token: '1.ingreso',
+        venceEn: '2027-01-01T00:00:00Z',
+        requiere: 'verificacion' as const,
+      };
+      completar.mockResolvedValue({ codigoEmpresa: 'bodega', mfa });
+      const aplicarResultadoCentral = vi.fn().mockResolvedValue('mfa');
+      const usuario = userEvent.setup();
+      renderizar(
+        '/restablecer-contrasena',
+        PaginaRestablecerContrasena,
+        `/restablecer-contrasena?empresa=bodega#${TOKEN}`,
+        crearSesion({ aplicarResultadoCentral }),
+      );
+
+      await escribirContrasenas(usuario);
+      await usuario.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+
+      expect(await screen.findByText('Verificación')).toBeInTheDocument();
+      expect(aplicarResultadoCentral).toHaveBeenCalledWith({ codigoEmpresa: 'bodega', mfa });
     });
 
     it('un enlace rechazado muestra el error y limpia las contraseñas', async function () {

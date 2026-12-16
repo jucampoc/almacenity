@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router';
 import { completarRestablecimiento } from '../../api/cuentas';
 import {
   CamposContrasenaNueva,
@@ -9,11 +10,15 @@ import { MarcoPublico } from '../../componentes/cuentas/MarcoPublico';
 import { useEnlaceCuenta } from '../../componentes/cuentas/useEnlaceCuenta';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
+import { RUTA_VERIFICACION_MFA } from '../../sesion/almacenamiento';
+import { useSesion } from '../../sesion/useSesion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
 export function PaginaRestablecerContrasena() {
   useTituloDocumento('Elegir contraseña nueva');
   const enlace = useEnlaceCuenta();
+  const navegar = useNavigate();
+  const { aplicarResultadoCentral } = useSesion();
   const [contrasena, asignarContrasena] = useState('');
   const [confirmacion, asignarConfirmacion] = useState('');
   const [errorConfirmacion, asignarErrorConfirmacion] = useState<string | undefined>();
@@ -33,7 +38,12 @@ export function PaginaRestablecerContrasena() {
     }
     asignarEnviando(true);
     try {
-      await completarRestablecimiento({ ...enlace, contrasena });
+      const { codigoEmpresa, mfa } = await completarRestablecimiento({ ...enlace, contrasena });
+      if (mfa) {
+        await aplicarResultadoCentral({ codigoEmpresa, mfa });
+        navegar(RUTA_VERIFICACION_MFA, { replace: true });
+        return;
+      }
       asignarCompletado(true);
     } catch (motivo) {
       asignarError(motivo);

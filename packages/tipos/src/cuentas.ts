@@ -1,4 +1,4 @@
-import type { Reautenticacion, ResultadoEntradaCentral } from './mfa.js';
+import type { IngresoMfaPendiente, Reautenticacion, ResultadoEntradaCentral } from './mfa.js';
 import type { UsuarioResumen } from './seguridad.js';
 
 export const FINALIDADES_ACEPTACION = ['terminos', 'aviso_tratamiento'] as const;
@@ -74,6 +74,11 @@ export interface SolicitudRestablecimientoPropio {
 
 export interface SolicitudCompletarRestablecimiento extends SolicitudEnlaceCuenta {
   contrasena: string;
+}
+
+export interface ResultadoRestablecimiento {
+  codigoEmpresa: string;
+  mfa: IngresoMfaPendiente | null;
 }
 
 export interface SolicitudCambioCorreo {

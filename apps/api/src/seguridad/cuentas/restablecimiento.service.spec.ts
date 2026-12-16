@@ -3,7 +3,13 @@ import { generarTokenVerificacion } from '../../plataforma/verificacion-correo/t
 import { verificarContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
 import { EnlaceNoEmitido, type EnlacesCuentaService } from '../enlaces/enlaces-cuenta.service';
 import type { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
-import type { LimitesEnlacesService } from '../enlaces/limites-enlaces.service';
+import type { AlertasService } from '../../comun/alertas/alertas.service';
+import type { LimitesCuentasService } from '../limites-cuentas/limites-cuentas.service';
+import type { IngresosMfaService } from '../mfa/ingresos-mfa.service';
+import {
+  DemasiadosIntentosEnlace,
+  type LimitesEnlacesService,
+} from '../enlaces/limites-enlaces.service';
 import { MENSAJE_ENLACE_NO_VALIDO } from '../enlaces/mensajes-enlaces';
 import type { Transaccion } from '../seguridad.repository';
 import type { CentralCuentasService, ContextoCentral } from './central-cuentas.service';
@@ -30,14 +36,21 @@ describe('RestablecimientoService', function () {
     enEmpresa: jest.fn(),
     fijarContrasena: jest.fn(),
     invalidarPendientes: jest.fn(),
+    requisitos: jest.fn(),
   };
   const enlaces = { emitir: jest.fn(), consumir: jest.fn() };
   const envio = { enviar: jest.fn(), exigirSinPausa: jest.fn() };
   const limites = {
-    registrarEmision: jest.fn(),
+    registrarSolicitud: jest.fn(),
+    registrarCapacidad: jest.fn(),
+    limitesEmision: { ip: 20, empresa: 50, cuenta: 5 },
     exigirConsumo: jest.fn(),
     registrarFalloConsumo: jest.fn(),
   };
+  const limitesCuentas = { registrarExito: jest.fn() };
+  const ingresosMfa = { crear: jest.fn() };
+  const alertas = { emitirAgrupada: jest.fn() };
+  const solicitud = { codigoEmpresa: 'bodega', token, contrasena: 'clave-nueva-9' };
   let tareas: TareasCuentasService;
   let servicio: RestablecimientoService;
 
@@ -65,6 +78,7 @@ describe('RestablecimientoService', function () {
       proposito: 'restablecimiento_contrasena',
       correo: 'ana@bodega.test',
     });
+    repositorio.requisitos.mockResolvedValue({ clase: 'empleado', permisos: [] });
     tareas = new TareasCuentasService();
     servicio = new RestablecimientoService(
       central as unknown as CentralCuentasService,
@@ -73,6 +87,9 @@ describe('RestablecimientoService', function () {
       envio as unknown as EnvioEnlacesService,
       limites as unknown as LimitesEnlacesService,
       tareas,
+      limitesCuentas as unknown as LimitesCuentasService,
+      ingresosMfa as unknown as IngresosMfaService,
+      alertas as unknown as AlertasService,
     );
   });
 
@@ -88,7 +105,7 @@ describe('RestablecimientoService', function () {
       await expect(
         servicio.solicitar({ codigoEmpresa: 'bodega', correo: ' Ana@Bodega.test ' }, CONTEXTO),
       ).resolves.toEqual({ mensaje: MENSAJE_RESTABLECIMIENTO_SOLICITADO });
-      expect(limites.registrarEmision).toHaveBeenCalledWith({
+      expect(limites.registrarSolicitud).toHaveBeenCalledWith({
         proposito: 'restablecimiento_contrasena',
         ip: CONTEXTO.ip,
         empresaId: empresa ? 4 : 0,
@@ -132,8 +149,35 @@ describe('RestablecimientoService', function () {
         servicio.solicitar({ codigoEmpresa: 'bodega', correo: 'ana@bodega.test' }, CONTEXTO),
       ).rejects.toThrow('en pausa');
       expect(central.empresa).not.toHaveBeenCalled();
-      expect(limites.registrarEmision).not.toHaveBeenCalled();
+      expect(limites.registrarSolicitud).not.toHaveBeenCalled();
       expect(enlaces.emitir).not.toHaveBeenCalled();
+    });
+
+    it('pedirlo no quita ningún bloqueo, y sin cuenta no gasta la capacidad de la empresa (D224, D225)', async function () {
+      repositorio.cuentaParaRestablecer.mockResolvedValue(null);
+      await servicio.solicitar({ codigoEmpresa: 'bodega', correo: 'otro@bodega.test' }, CONTEXTO);
+      await tareas.esperar();
+      expect(limites.registrarCapacidad).not.toHaveBeenCalled();
+
+      repositorio.cuentaParaRestablecer.mockResolvedValue(9);
+      await servicio.solicitar({ codigoEmpresa: 'bodega', correo: 'ana@bodega.test' }, CONTEXTO);
+      await tareas.esperar();
+      expect(limites.registrarCapacidad).toHaveBeenCalledTimes(1);
+      expect(limitesCuentas.registrarExito).not.toHaveBeenCalled();
+    });
+
+    it('sin capacidad responde igual, no envía y deja una alerta sin datos de la empresa (D224)', async function () {
+      limites.registrarCapacidad.mockRejectedValue(new DemasiadosIntentosEnlace(60));
+      await expect(
+        servicio.solicitar({ codigoEmpresa: 'bodega', correo: 'ana@bodega.test' }, CONTEXTO),
+      ).resolves.toEqual({ mensaje: MENSAJE_RESTABLECIMIENTO_SOLICITADO });
+      await tareas.esperar();
+      expect(enlaces.emitir).not.toHaveBeenCalled();
+      expect(alertas.emitirAgrupada).toHaveBeenCalledWith('limite_operacion_alcanzado', {
+        operacion: 'restablecimiento',
+        dimension: 'capacidad_empresa',
+        umbral: 50,
+      });
     });
 
     it('un fallo del envío no cambia la respuesta', async function () {
@@ -190,6 +234,44 @@ describe('RestablecimientoService', function () {
         ),
       ).rejects.toThrow(new BadRequestException(MENSAJE_ENLACE_NO_VALIDO));
       expect(repositorio.fijarContrasena).not.toHaveBeenCalled();
+      expect(limitesCuentas.registrarExito).not.toHaveBeenCalled();
+    });
+
+    it('sin MFA exigido quita solo el bloqueo de inicio de sesión de esa cuenta (D225)', async function () {
+      await expect(servicio.completar(solicitud, CONTEXTO)).resolves.toEqual({
+        codigoEmpresa: 'bodega',
+        mfa: null,
+      });
+      expect(limitesCuentas.registrarExito.mock.calls).toEqual([
+        [
+          {
+            operacion: 'inicio_sesion',
+            ip: CONTEXTO.ip,
+            empresa: 'bodega',
+            correo: 'ana@bodega.test',
+          },
+        ],
+      ]);
+      expect(ingresosMfa.crear).not.toHaveBeenCalled();
+    });
+
+    it('con MFA exigido pide el factor y conserva el bloqueo hasta completarlo (D225)', async function () {
+      const mfa = { token: '4.x', venceEn: VENCE.toISOString(), requiere: 'verificacion' };
+      repositorio.requisitos.mockResolvedValue({ clase: 'dueno', permisos: [] });
+      ingresosMfa.crear.mockResolvedValue(mfa);
+      await expect(servicio.completar(solicitud, CONTEXTO)).resolves.toEqual({
+        codigoEmpresa: 'bodega',
+        mfa,
+      });
+      expect(ingresosMfa.crear).toHaveBeenCalledWith(
+        expect.objectContaining({ empresaId: 4, usuarioId: 9, metodo: 'central' }),
+      );
+      expect(limitesCuentas.registrarExito).not.toHaveBeenCalled();
+    });
+
+    it('si no se puede quitar el bloqueo, el cambio ya hecho no se informa como fallo', async function () {
+      limitesCuentas.registrarExito.mockRejectedValue(new Error('sin almacén'));
+      await expect(servicio.completar(solicitud, CONTEXTO)).resolves.toMatchObject({ mfa: null });
     });
 
     it('un token con formato inválido no consulta la base y cuenta el fallo', async function () {

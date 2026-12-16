@@ -165,7 +165,7 @@ export class CambioCorreoService {
     if (!empresa) {
       throw enlaceNoValido();
     }
-    const limite = { proposito: PROPOSITO, ip: contexto.ip, empresaId: empresa.id };
+    const limite = { proposito: PROPOSITO, ip: contexto.ip };
     await this.limitesEnlaces.exigirConsumo(limite);
     if (!esFormatoDeToken(solicitud.token)) {
       await this.limitesEnlaces.registrarFalloConsumo(limite);

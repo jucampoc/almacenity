@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D222. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.23 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D226. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.24 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -8,7 +8,6 @@ Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a 
 
 - [ ] Política de retención revisada por un profesional jurídico y aprobada (sección 4).
 - [ ] Textos legales para Colombia revisados (D140, D150).
-- [ ] Aclaración aprobada sobre el bloqueo del titular por intentos ajenos (sección 2).
 - [ ] Proveedor de correo elegido, configurado y validado, con sus credenciales custodiadas (sección 6).
 - [ ] Al menos dos personas de soporte designadas, con sus permisos asignados a mano (sección 5).
 - [ ] Límites por IP y por identificador calibrados, y los demás parámetros obligatorios definidos: sin ellos la api no arranca con `NODE_ENV=production` (sección 2).
@@ -23,17 +22,21 @@ Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a 
 | Público | Catálogo, configuración y registro heredado, por IP | PostgreSQL, compartido | `LIMITE_PUBLICO_POR_MINUTO`; 120 sin valor, **sin calibrar** |
 | Por operación e IP | Cada operación sensible, por IP | PostgreSQL, compartido | `LIMITE_OPERACION_*_POR_MINUTO`; obligatorio |
 | Por operación e identificador | Cada operación sensible, por cuenta, correo, teléfono u operador | PostgreSQL, compartido | `LIMITE_OPERACION_*_POR_IDENTIFICADOR`; obligatorio |
-| Fallos de cuentas, enlaces y operadores | Cuenta, IP y operación o empresa | PostgreSQL, compartido | Secciones 8.3 y 8.4 |
+| Fallos de cuentas, enlaces y operadores | Cuenta e IP, sin un total por empresa | PostgreSQL, compartido | Secciones 8.3, 8.4 y 8.24 |
+| Capacidad por empresa | Registros, reclamos y emisión de enlaces | PostgreSQL, compartido | Sección 8.24; no bloquea credenciales |
 
 - En desarrollo, el general y el público siguen en la memoria del proceso, y una operación sin valor solo tiene el general.
 - Si PostgreSQL no responde, la api responde 503: no deja pasar sin contar.
 
-### Riesgo abierto: dejar fuera a otra persona
+### Riesgo que permanece: bloquear a otra persona (D223 a D226)
 
-Con el correo de una persona y el código de su empresa, que es público, un tercero puede agotarle los intentos y repetirlo cada 15 minutos, aunque la contraseña del titular sea correcta. Con varias direcciones IP puede afectar a toda una empresa. Corregirlo exige aclarar D80, D149 y D215: la propuesta está en la sección 8.23 de `autenticacion-centralizada.md`.
+Con el código público de una empresa ya no se puede bloquear a todos sus usuarios. Pero quien conozca además el correo de una persona puede bloquear su cuenta hasta 15 minutos, y repetirlo. La salida es «Olvidé mi contraseña»: al completarlo, con su MFA si lo exige, se quita ese bloqueo. Detalle y límites en la sección 8.24 de `autenticacion-centralizada.md`.
 
-- [ ] Aprobar, cambiar o rechazar la aclaración propuesta.
-- [ ] Si se publica antes de resolverlo, aceptarlo por escrito y definir cómo atenderá el soporte a quien quede fuera.
+- [ ] Definir cómo atenderá el soporte a quien quede bloqueado: indicarle el restablecimiento, sin pedirle ni cambiarle la contraseña.
+- [ ] Tener el proveedor de correo funcionando: sin correo no hay esa salida.
+- [ ] Calibrar la capacidad por empresa: `LIMITES_CUENTAS_REGISTRO_CLIENTE_POR_OPERACION`, `LIMITES_CUENTAS_RECLAMO_PERFIL_POR_OPERACION` y `ENLACES_EMISIONES_POR_EMPRESA` (50 por hora sin valor).
+- [ ] Vigilar la alerta `limite_operacion_alcanzado` con `dimension: "capacidad_empresa"`: hay restablecimientos que no se están enviando.
+- [ ] Borrar de cada entorno las cinco variables retiradas (sección 8.24).
 
 ### Calibrar los valores
 
@@ -160,7 +163,7 @@ Esta sección reúne información para la revisión. **No es asesoría legal y l
 `limites_plataforma` no es auditoría. Guarda huellas de IP y de cuentas solo mientras dura cada ventana, y su purga actual sigue igual.
 
 1. [ ] Contratar o designar la asesoría jurídica. **Sin designar.**
-2. [ ] Entregarle esta tabla y las secciones 8.8 a 8.23 de `autenticacion-centralizada.md`.
+2. [ ] Entregarle esta tabla y las secciones 8.8 a 8.24 de `autenticacion-centralizada.md`.
 3. [ ] Definir por cada categoría: finalidad, base legal, plazo, y qué pasa si una persona pide borrar sus datos.
 4. [ ] Aprobar la política por escrito, con responsable y fecha.
 5. [ ] Solo después: diseñar la purga, probarla con datos ficticios y aprobarla como decisión nueva.

@@ -199,6 +199,15 @@ export class IngresosMfaService {
       throw new BadRequestException(mensaje);
     }
     await this.limites.registrarExito(intento);
+    const { acceso, datos } = resuelto;
+    if (acceso.metodo === 'central' && datos.correo) {
+      await this.limites.registrarExito({
+        operacion: 'inicio_sesion',
+        ip: peticion.ip,
+        empresa: acceso.codigoEmpresa,
+        correo: datos.correo,
+      });
+    }
     const emitido = await this.accesos.emitir(resuelto.acceso, resultado.version, true);
     return {
       respuesta: {

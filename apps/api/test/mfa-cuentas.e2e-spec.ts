@@ -26,7 +26,6 @@ const COOKIE = '__Host-almacenity_sesion_';
 const INGRESO = '/api/seguridad/mfa/ingreso';
 const UMBRALES_ENTRADA = {
   LIMITES_CUENTAS_INICIO_SESION_POR_IP: '1000',
-  LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION: '1000',
 };
 
 type Rol = 'dueno' | 'desarrollador' | 'administrador_tienda' | 'encargada';

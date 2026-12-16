@@ -11,6 +11,10 @@ export const OPERACIONES_LIMITADAS = [
   'reclamo_perfil',
 ] as const;
 export type OperacionLimitada = (typeof OPERACIONES_LIMITADAS)[number];
+export const OPERACIONES_DE_CAPACIDAD: readonly OperacionLimitada[] = [
+  'registro_cliente',
+  'reclamo_perfil',
+];
 export type AmbitoConfigurable = 'ip' | 'operacion';
 export type AmbitoLimiteCuentas = 'cuenta' | AmbitoConfigurable;
 

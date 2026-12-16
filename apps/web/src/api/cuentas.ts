@@ -3,6 +3,7 @@ import type {
   RespuestaInvitacion,
   RespuestaSolicitudEnviada,
   ResultadoActivacion,
+  ResultadoRestablecimiento,
   SolicitudActivarCuenta,
   SolicitudCambioCorreo,
   SolicitudCompletarRestablecimiento,
@@ -41,8 +42,8 @@ export function solicitarRestablecimiento(
 
 export function completarRestablecimiento(
   solicitud: SolicitudCompletarRestablecimiento,
-): Promise<void> {
-  return solicitar<void>('/seguridad/restablecimiento/completar', {
+): Promise<ResultadoRestablecimiento> {
+  return solicitar<ResultadoRestablecimiento>('/seguridad/restablecimiento/completar', {
     metodo: 'POST',
     cuerpo: solicitud,
   });

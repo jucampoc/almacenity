@@ -36,10 +36,11 @@ export interface DatosEmisionEnlace {
   correo: string;
 }
 
+export type DatosCapacidadEnlace = Pick<DatosEmisionEnlace, 'proposito' | 'empresaId'>;
+
 export interface DatosConsumoEnlace {
   proposito: PropositoEnlaceCuenta;
   ip: string;
-  empresaId: number;
 }
 
 interface Regla {
@@ -105,15 +106,18 @@ export class LimitesEnlacesService {
     return this.almacen;
   }
 
-  private reglasEmision(datos: DatosEmisionEnlace): Regla[] {
+  private reglaCapacidad(datos: DatosCapacidadEnlace): Regla {
+    return {
+      clave: claveDeEnlaces(datos.proposito, 'emision', 'empresa', String(datos.empresaId)),
+      limite: this.limitesEmision.empresa,
+    };
+  }
+
+  private reglasSolicitud(datos: DatosEmisionEnlace): Regla[] {
     const limites = this.limitesEmision;
     const correo = normalizarCorreoCuenta(datos.correo);
     return [
       { clave: claveDeEnlaces(datos.proposito, 'emision', 'ip', datos.ip), limite: limites.ip },
-      {
-        clave: claveDeEnlaces(datos.proposito, 'emision', 'empresa', String(datos.empresaId)),
-        limite: limites.empresa,
-      },
       {
         clave: claveDeEnlaces(datos.proposito, 'emision', 'cuenta', `${datos.empresaId}:${correo}`),
         limite: limites.cuenta,
@@ -125,10 +129,6 @@ export class LimitesEnlacesService {
     const limites = this.limitesConsumo;
     return [
       { clave: claveDeEnlaces(datos.proposito, 'consumo', 'ip', datos.ip), limite: limites.ip },
-      {
-        clave: claveDeEnlaces(datos.proposito, 'consumo', 'empresa', String(datos.empresaId)),
-        limite: limites.empresa,
-      },
     ];
   }
 
@@ -155,10 +155,21 @@ export class LimitesEnlacesService {
     });
   }
 
-  async registrarEmision(datos: DatosEmisionEnlace): Promise<void> {
-    const reglas = this.reglasEmision(datos);
+  private async contarEmision(reglas: Regla[]): Promise<void> {
     await this.exigir(reglas, VENTANA_EMISIONES_ENLACE_MS);
     await this.registrar(reglas, VENTANA_EMISIONES_ENLACE_MS);
+  }
+
+  registrarEmision(datos: DatosEmisionEnlace): Promise<void> {
+    return this.contarEmision([...this.reglasSolicitud(datos), this.reglaCapacidad(datos)]);
+  }
+
+  registrarSolicitud(datos: DatosEmisionEnlace): Promise<void> {
+    return this.contarEmision(this.reglasSolicitud(datos));
+  }
+
+  registrarCapacidad(datos: DatosCapacidadEnlace): Promise<void> {
+    return this.contarEmision([this.reglaCapacidad(datos)]);
   }
 
   exigirConsumo(datos: DatosConsumoEnlace): Promise<void> {

@@ -600,7 +600,7 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
     });
   });
 
-  describe('abuso del límite por identificador: comportamiento actual, pendiente de aclarar D215 y D149', function () {
+  describe('abuso del límite por identificador: D149 y D215 se mantienen (D223)', function () {
     async function entrar(app: NestExpressApplication, ip: string, correo: string, clave: string) {
       const { codigoEmpresa } = await cuentaFicticia();
       return peticionCentral(app, 'post', '/api/seguridad/entrada')

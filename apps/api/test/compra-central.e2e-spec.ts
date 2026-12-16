@@ -1488,11 +1488,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       expect(await prisma.pedido.count({ where: { empresaId: 1 } })).toBe(pedidos);
     });
 
-    it.each([
-      'DOMINIO_PUBLICO',
-      'LIMITES_CUENTAS_INICIO_SESION_POR_IP',
-      'LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION',
-    ])(
+    it.each(['DOMINIO_PUBLICO', 'LIMITES_CUENTAS_INICIO_SESION_POR_IP'])(
       'sin %s no ofrece ni emite la continuación y no reactiva el flujo local',
       async function (variable) {
         const anterior = process.env[variable];

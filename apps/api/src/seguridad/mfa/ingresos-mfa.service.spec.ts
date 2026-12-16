@@ -197,6 +197,27 @@ describe('IngresosMfaService', function () {
     );
   });
 
+  it('solo el ingreso central completado quita el bloqueo de inicio de sesión de esa cuenta (D225)', async function () {
+    const inicio = {
+      operacion: 'inicio_sesion',
+      ip: '203.0.113.5',
+      empresa: 'bodega',
+      correo: 'ana@ejemplo.test',
+    };
+    const { servicio, factores, limites } = preparar('central', true);
+    factores.usarCodigo.mockResolvedValueOnce(null);
+    await expect(servicio.usarCodigo(peticion(CENTRAL), 'X')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(limites.registrarExito).not.toHaveBeenCalled();
+    await servicio.usarCodigo(peticion(CENTRAL), 'A');
+    expect(limites.registrarExito).toHaveBeenCalledWith(inicio);
+
+    const heredado = preparar('heredado', true);
+    await heredado.servicio.usarCodigo(peticion(), 'A');
+    expect(heredado.limites.registrarExito).toHaveBeenCalledTimes(1);
+  });
+
   it('un código incorrecto cuenta un fallo y no emite acceso', async function () {
     const { servicio, factores, accesos, limites } = preparar('heredado', true);
     factores.usarCodigo.mockResolvedValue(null);

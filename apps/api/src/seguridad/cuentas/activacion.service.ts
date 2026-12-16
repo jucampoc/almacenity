@@ -93,7 +93,6 @@ export class ActivacionService {
     const limite: DatosConsumoEnlace = {
       proposito: 'invitacion_empleado',
       ip: contexto.ip,
-      empresaId: empresa.id,
     };
     await this.limites.exigirConsumo(limite);
     return { id: empresa.id, codigoEmpresa: empresa.codigoEmpresa, limite };

@@ -5,7 +5,7 @@ export const VENTANA_FALLOS_CONSUMO_ENLACE_MS = 15 * 60_000;
 export const PREFIJO_CLAVES_ENLACES = 'enlaces';
 
 export type AmbitoEmisionEnlace = 'ip' | 'empresa' | 'cuenta';
-export type AmbitoConsumoEnlace = 'ip' | 'empresa';
+export type AmbitoConsumoEnlace = 'ip';
 
 export const VARIABLES_EMISION_ENLACE: Record<AmbitoEmisionEnlace, string> = {
   ip: 'ENLACES_EMISIONES_POR_IP',
@@ -15,7 +15,6 @@ export const VARIABLES_EMISION_ENLACE: Record<AmbitoEmisionEnlace, string> = {
 
 export const VARIABLES_CONSUMO_ENLACE: Record<AmbitoConsumoEnlace, string> = {
   ip: 'ENLACES_FALLOS_CONSUMO_POR_IP',
-  empresa: 'ENLACES_FALLOS_CONSUMO_POR_EMPRESA',
 };
 
 export const LIMITES_EMISION_ENLACE_POR_DEFECTO: Record<AmbitoEmisionEnlace, number> = {
@@ -26,7 +25,6 @@ export const LIMITES_EMISION_ENLACE_POR_DEFECTO: Record<AmbitoEmisionEnlace, num
 
 export const LIMITES_CONSUMO_ENLACE_POR_DEFECTO: Record<AmbitoConsumoEnlace, number> = {
   ip: 30,
-  empresa: 100,
 };
 
 export function claveDeEnlaces(

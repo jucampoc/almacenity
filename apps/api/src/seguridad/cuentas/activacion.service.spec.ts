@@ -156,7 +156,6 @@ describe('ActivacionService', function () {
       expect(limites.registrarFalloConsumo).toHaveBeenCalledWith({
         proposito: 'invitacion_empleado',
         ip: CONTEXTO.ip,
-        empresaId: 4,
       });
     });
 

@@ -1,18 +1,26 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   RUTA_RESTABLECER_CONTRASENA,
   type RespuestaSolicitudEnviada,
+  type ResultadoRestablecimiento,
   type SolicitudCompletarRestablecimiento,
   type SolicitudRestablecimientoPropio,
 } from '@almacenity/tipos';
+import { AlertasService } from '../../comun/alertas/alertas.service';
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import { esFormatoDeToken } from '../../plataforma/verificacion-correo/token-verificacion';
 import { hashearContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
 import { EnlaceNoEmitido, EnlacesCuentaService } from '../enlaces/enlaces-cuenta.service';
 import { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
-import { LimitesEnlacesService } from '../enlaces/limites-enlaces.service';
+import {
+  DemasiadosIntentosEnlace,
+  LimitesEnlacesService,
+} from '../enlaces/limites-enlaces.service';
 import { MENSAJE_ENLACE_NO_VALIDO } from '../enlaces/mensajes-enlaces';
 import { normalizarCorreoCuenta } from '../enlaces/vigencias-enlaces';
+import { LimitesCuentasService } from '../limites-cuentas/limites-cuentas.service';
+import { IngresosMfaService } from '../mfa/ingresos-mfa.service';
+import { exigeMfa } from './activacion.service';
 import { CentralCuentasService, type ContextoCentral } from './central-cuentas.service';
 import { CuentasRepository } from './cuentas.repository';
 import { MENSAJE_RESTABLECIMIENTO_SOLICITADO } from './mensajes-cuentas';
@@ -29,8 +37,16 @@ function enlaceNoValido(): BadRequestException {
   return new BadRequestException(MENSAJE_ENLACE_NO_VALIDO);
 }
 
+interface Restablecida {
+  usuarioId: number;
+  correo: string;
+  requiereMfa: boolean;
+}
+
 @Injectable()
 export class RestablecimientoService {
+  private readonly registro = new Logger('Restablecimiento');
+
   constructor(
     private readonly central: CentralCuentasService,
     private readonly repositorio: CuentasRepository,
@@ -38,6 +54,9 @@ export class RestablecimientoService {
     private readonly envio: EnvioEnlacesService,
     private readonly limites: LimitesEnlacesService,
     private readonly tareas: TareasCuentasService,
+    private readonly limitesCuentas: LimitesCuentasService,
+    private readonly ingresosMfa: IngresosMfaService,
+    private readonly alertas: AlertasService,
   ) {}
 
   async solicitar(
@@ -48,7 +67,7 @@ export class RestablecimientoService {
     await this.envio.exigirSinPausa();
     const correo = normalizarCorreoCuenta(solicitud.correo);
     const empresa = await this.central.empresa(solicitud.codigoEmpresa);
-    await this.limites.registrarEmision({
+    await this.limites.registrarSolicitud({
       proposito: PROPOSITO,
       ip: contexto.ip,
       empresaId: empresa?.id ?? EMPRESA_DESCONOCIDA,
@@ -63,13 +82,30 @@ export class RestablecimientoService {
     return { mensaje: MENSAJE_RESTABLECIMIENTO_SOLICITADO };
   }
 
+  private async hayCapacidad(empresaId: number): Promise<boolean> {
+    try {
+      await this.limites.registrarCapacidad({ proposito: PROPOSITO, empresaId });
+      return true;
+    } catch (error) {
+      if (!(error instanceof DemasiadosIntentosEnlace)) {
+        throw error;
+      }
+      this.alertas.emitirAgrupada('limite_operacion_alcanzado', {
+        operacion: 'restablecimiento',
+        dimension: 'capacidad_empresa',
+        umbral: this.limites.limitesEmision.empresa,
+      });
+      return false;
+    }
+  }
+
   private async emitirYEnviar(
     empresaId: number,
     codigoEmpresa: string,
     correo: string,
   ): Promise<void> {
     const usuarioId = await this.repositorio.cuentaParaRestablecer(empresaId, correo);
-    if (usuarioId === null) {
+    if (usuarioId === null || !(await this.hayCapacidad(empresaId))) {
       return;
     }
     const enlaces = this.enlaces;
@@ -98,13 +134,13 @@ export class RestablecimientoService {
   async completar(
     solicitud: SolicitudCompletarRestablecimiento,
     contexto: ContextoCentral,
-  ): Promise<void> {
+  ): Promise<ResultadoRestablecimiento> {
     this.central.exigir(contexto);
     const empresa = await this.central.empresa(solicitud.codigoEmpresa);
     if (!empresa) {
       throw enlaceNoValido();
     }
-    const limite = { proposito: PROPOSITO, ip: contexto.ip, empresaId: empresa.id };
+    const limite = { proposito: PROPOSITO, ip: contexto.ip };
     await this.limites.exigirConsumo(limite);
     if (!esFormatoDeToken(solicitud.token)) {
       await this.limites.registrarFalloConsumo(limite);
@@ -113,26 +149,61 @@ export class RestablecimientoService {
     const hash = await hashearContrasenaCuenta(solicitud.contrasena);
     const repositorio = this.repositorio;
     const enlaces = this.enlaces;
-    const completado = await repositorio.enEmpresa(empresa.id, async function (tx) {
-      const consumido = await enlaces.consumir(
-        { empresaId: empresa.id, proposito: PROPOSITO, token: solicitud.token },
-        tx,
-      );
-      if (!consumido) {
-        return false;
-      }
-      await repositorio.fijarContrasena(tx, empresa.id, consumido.usuarioId, hash);
-      await repositorio.invalidarPendientes(
-        tx,
-        empresa.id,
-        consumido.usuarioId,
-        INVALIDADOS_AL_RESTABLECER,
-      );
-      return true;
-    });
+    const completado = await repositorio.enEmpresa<Restablecida | null>(
+      empresa.id,
+      async function (tx) {
+        const consumido = await enlaces.consumir(
+          { empresaId: empresa.id, proposito: PROPOSITO, token: solicitud.token },
+          tx,
+        );
+        if (!consumido) {
+          return null;
+        }
+        await repositorio.fijarContrasena(tx, empresa.id, consumido.usuarioId, hash);
+        await repositorio.invalidarPendientes(
+          tx,
+          empresa.id,
+          consumido.usuarioId,
+          INVALIDADOS_AL_RESTABLECER,
+        );
+        const requisitos = await repositorio.requisitos(tx, empresa.id, consumido.usuarioId);
+        if (!requisitos) {
+          throw new Error('La cuenta desapareció durante el restablecimiento.');
+        }
+        return {
+          usuarioId: consumido.usuarioId,
+          correo: consumido.correo,
+          requiereMfa: exigeMfa(requisitos),
+        };
+      },
+    );
     if (!completado) {
       await this.limites.registrarFalloConsumo(limite);
       throw enlaceNoValido();
+    }
+    if (completado.requiereMfa) {
+      const mfa = await this.ingresosMfa.crear({
+        empresaId: empresa.id,
+        usuarioId: completado.usuarioId,
+        metodo: 'central',
+        verificacion: { hashVerificado: hash, hashNuevo: null },
+      });
+      return { codigoEmpresa: empresa.codigoEmpresa, mfa };
+    }
+    await this.quitarBloqueo(empresa.codigoEmpresa, completado.correo, contexto.ip);
+    return { codigoEmpresa: empresa.codigoEmpresa, mfa: null };
+  }
+
+  private async quitarBloqueo(codigoEmpresa: string, correo: string, ip: string): Promise<void> {
+    try {
+      await this.limitesCuentas.registrarExito({
+        operacion: 'inicio_sesion',
+        ip,
+        empresa: codigoEmpresa,
+        correo,
+      });
+    } catch {
+      this.registro.warn('La contraseña cambió, pero no se pudo quitar el bloqueo de la cuenta.');
     }
   }
 }

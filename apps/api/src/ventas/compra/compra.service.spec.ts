@@ -98,7 +98,6 @@ describe('CompraService', function () {
         DOMINIO_PUBLICO: 'almacenity.test',
         CENTRAL_ORIGEN: 'https://app.almacenity.test',
         LIMITES_CUENTAS_INICIO_SESION_POR_IP: '10',
-        LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION: '10',
       }),
     );
   });

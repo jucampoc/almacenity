@@ -215,7 +215,7 @@ export class ReclamosService {
     solicitud: SolicitudConfirmarReclamo,
     ip: string,
   ): Promise<ResultadoReclamoPerfil> {
-    const intento = this.intento(usuario, ip);
+    const intento = { ...this.intento(usuario, ip), soloVerificacion: true };
     await this.exigirReclamo(usuario);
     await this.limites.exigir(intento);
     const { empresaId, sub: usuarioId } = usuario;

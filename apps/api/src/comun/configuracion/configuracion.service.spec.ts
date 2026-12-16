@@ -109,7 +109,6 @@ describe('ConfiguracionService', function () {
     CENTRAL_ORIGEN: 'https://app.ejemplo.test',
     DOMINIO_PUBLICO: 'ejemplo.test',
     LIMITES_CUENTAS_INICIO_SESION_POR_IP: '10',
-    LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION: '10',
   };
 
   function estado(variables: Record<string, string>, cambios: object = {}) {
@@ -127,13 +126,12 @@ describe('ConfiguracionService', function () {
     expect(estado({ ...COMPLETA, CENTRAL_ORIGEN: '' })).toBe('no_configurada');
   });
 
-  it.each([
-    'DOMINIO_PUBLICO',
-    'LIMITES_CUENTAS_INICIO_SESION_POR_IP',
-    'LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION',
-  ])('con el dominio central y sin %s falla cerrada (D169)', function (variable) {
-    expect(estado({ ...COMPLETA, [variable]: '' })).toBe('no_disponible');
-  });
+  it.each(['DOMINIO_PUBLICO', 'LIMITES_CUENTAS_INICIO_SESION_POR_IP'])(
+    'con el dominio central y sin %s falla cerrada (D169)',
+    function (variable) {
+      expect(estado({ ...COMPLETA, [variable]: '' })).toBe('no_disponible');
+    },
+  );
 
   it('con el dominio central, sin código o suspendida, falla cerrada (D169)', function () {
     expect(estado(COMPLETA, { codigoEmpresa: null })).toBe('no_disponible');

@@ -13,7 +13,7 @@ import { clientePropietario, poolPropietario } from './propietario';
 const VARIABLES = {
   CONFIAR_PROXY: '1',
   LIMITE_PETICIONES_POR_MINUTO: '10',
-  ENLACES_EMISIONES_POR_EMPRESA: '1',
+  ENLACES_EMISIONES_POR_CUENTA: '1',
 };
 const PAUSA_S = 900;
 

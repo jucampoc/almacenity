@@ -52,7 +52,6 @@ const LIMITES: Record<string, string> = {
   ENLACES_EMISIONES_POR_EMPRESA: '3',
   ENLACES_EMISIONES_POR_CUENTA: '2',
   ENLACES_FALLOS_CONSUMO_POR_IP: '10',
-  ENLACES_FALLOS_CONSUMO_POR_EMPRESA: '4',
 };
 const FUNCIONES = [
   { firma: 'crear_empresa(text,text,text,text)', rol: 'DATABASE_URL_PLATAFORMA' },
@@ -818,16 +817,9 @@ describe('Alta de empresas e invitación del primer Administrador por correo (e2
       await invitar((await crearEmpresa()).id, correoNuevo()).expect(429);
     });
 
-    it('los fallos al consumir se limitan por empresa y por IP sin consumir el enlace', async function () {
+    it('los fallos al consumir se limitan por IP y no por empresa, sin consumir el enlace (D224)', async function () {
       const empresa = await crearEmpresa();
       const enlace = await invitarYObtenerEnlace(empresa.id, correoNuevo());
-      for (let intento = 0; intento < 4; intento += 1) {
-        await activar({ ...enlace, token: randomBytes(32).toString('base64url') }).expect(400);
-      }
-      await activar(enlace).expect(429);
-      expect((await enlacesDe(empresa.id))[0].usadoEn).toBeNull();
-
-      reloj += 2 * HORA_MS;
       const otras = [await crearEmpresa(), await crearEmpresa(), await crearEmpresa()];
       let fallos = 0;
       for (const otra of otras) {
@@ -841,6 +833,7 @@ describe('Alta de empresas e invitación del primer Administrador por correo (e2
       }
       expect(fallos).toBe(10);
       await activar(enlace).expect(429);
+      expect((await enlacesDe(empresa.id))[0].usadoEn).toBeNull();
 
       reloj += 2 * HORA_MS;
       await activar(enlace).expect(200);

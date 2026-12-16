@@ -326,6 +326,15 @@ describe('ReclamosService', function () {
     expect(codigos.usar).toHaveBeenCalledWith(TX, 70);
     expect(repositorio.vincular).toHaveBeenCalledWith(TX, 4, 8, 9);
     expect(limites.registrarExito).toHaveBeenCalled();
+    expect(limites.exigir).toHaveBeenCalledWith(
+      expect.objectContaining({ operacion: 'reclamo_perfil', soloVerificacion: true }),
+    );
+    limites.exigir.mockClear();
+    await servicio.porCorreo(usuario(), { correo: CORREO, confirmo: true }, 'ip');
+    await tareas.esperar();
+    expect(limites.exigir).toHaveBeenCalledWith(
+      expect.not.objectContaining({ soloVerificacion: true }),
+    );
   });
 
   it.each([

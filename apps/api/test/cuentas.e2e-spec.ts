@@ -548,9 +548,9 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
             return actual.status;
           })
           .sort(),
-      ).toEqual([204, 400]);
+      ).toEqual([200, 400]);
       await peticionCentral(app, 'get', '/api/seguridad/perfil', sesionObjetivo).expect(401);
-      const ganadora = respuestas[0].status === 204 ? CONTRASENA_NUEVA : 'otra-clave-carrera';
+      const ganadora = respuestas[0].status === 200 ? CONTRASENA_NUEVA : 'otra-clave-carrera';
       await request(app.getHttpServer())
         .post('/api/seguridad/iniciar-sesion')
         .set('Host', HOST_PRINCIPAL)
@@ -572,7 +572,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       const segundo = enlaceRecibido(buzon, correo);
       expect(segundo.token).not.toBe(primero.token);
       await completarRestablecimiento(primero.token).expect(400);
-      await completarRestablecimiento(segundo.token).expect(204);
+      await completarRestablecimiento(segundo.token).expect(200);
       const [cambio] = await enlacesDe(id, 'cambio_correo');
       expect(cambio.invalidadoEn).not.toBeNull();
       await peticionCentral(app, 'get', '/api/seguridad/perfil', sesion).expect(401);
@@ -623,7 +623,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       await tareas.esperar();
       expect(buzon.mensajes()).toHaveLength(antes + 1);
       const enlace = enlaceRecibido(buzon, correo);
-      await completarRestablecimiento(enlace.token).expect(204);
+      await completarRestablecimiento(enlace.token).expect(200);
       await entrar(objetivo.telefono, CONTRASENA_NUEVA);
     });
 

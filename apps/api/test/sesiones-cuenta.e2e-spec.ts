@@ -754,7 +754,6 @@ describe('Límites de intentos de cuentas en PostgreSQL (e2e)', function () {
   const prefijo = `e2e-${sufijo()}`;
   const UMBRALES = {
     LIMITES_CUENTAS_INICIO_SESION_POR_IP: '40',
-    LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION: '1000',
   };
 
   function instancia(): LimitesCuentasService {
@@ -809,9 +808,9 @@ describe('Límites de intentos de cuentas en PostgreSQL (e2e)', function () {
       }),
     );
     expect(await fallosDe(claveDeCuentas('inicio_sesion', 'ip', datos.ip))).toBe(12);
-    expect(await fallosDe(claveDeCuentas('inicio_sesion', 'operacion', `${prefijo}-910001`))).toBe(
-      12,
-    );
+    expect(
+      await fallosDe(claveDeCuentas('inicio_sesion', 'operacion', `${prefijo}-910001`)),
+    ).toBeNull();
     expect(
       await fallosDe(
         claveDeCuentas('inicio_sesion', 'cuenta', `${prefijo}-910001:${datos.correo}`),

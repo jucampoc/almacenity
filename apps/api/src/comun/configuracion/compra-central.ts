@@ -3,11 +3,7 @@ import type { EstadoCompraCentral } from '@almacenity/tipos';
 import type { EmpresaPublica } from '../empresa-publica/empresa-publica.repository';
 import { esEmpresaSuspendida } from '../suspension/empresa-suspendida';
 
-export const VARIABLES_COMPRA_CENTRAL = [
-  'DOMINIO_PUBLICO',
-  'LIMITES_CUENTAS_INICIO_SESION_POR_IP',
-  'LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION',
-];
+export const VARIABLES_COMPRA_CENTRAL = ['DOMINIO_PUBLICO', 'LIMITES_CUENTAS_INICIO_SESION_POR_IP'];
 
 function configurada(configuracion: ConfigService, variable: string): boolean {
   return (configuracion.get<string>(variable) ?? '').trim() !== '';

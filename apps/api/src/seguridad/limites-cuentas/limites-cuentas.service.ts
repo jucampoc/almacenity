@@ -20,6 +20,7 @@ import {
   claveDeCuentas,
   FALLOS_POR_CUENTA,
   leerUmbral,
+  OPERACIONES_DE_CAPACIDAD,
   OPERACIONES_LIMITADAS,
   variableDeLimite,
   VENTANA_FALLOS_CUENTAS_MS,
@@ -32,6 +33,7 @@ export interface IntentoCuenta {
   ip: string;
   empresa: string;
   correo: string;
+  soloVerificacion?: boolean;
 }
 
 interface Regla {
@@ -58,7 +60,9 @@ function leerUmbrales(configuracion: ConfigService): Umbrales {
     const total = variableDeLimite(operacion, 'operacion');
     umbrales[operacion] = {
       ip: leerUmbral(ip, configuracion.get<string>(ip)),
-      operacion: leerUmbral(total, configuracion.get<string>(total)),
+      operacion: OPERACIONES_DE_CAPACIDAD.includes(operacion)
+        ? leerUmbral(total, configuracion.get<string>(total))
+        : null,
     };
   }
   return umbrales;
@@ -100,22 +104,26 @@ export class LimitesCuentasService {
 
   private reglas(intento: IntentoCuenta): Regla[] {
     const umbrales = this.umbrales[intento.operacion];
-    if (umbrales.ip === null || umbrales.operacion === null) {
+    const deCapacidad = OPERACIONES_DE_CAPACIDAD.includes(intento.operacion);
+    if (umbrales.ip === null || (deCapacidad && umbrales.operacion === null)) {
       throw new ServiceUnavailableException(MENSAJE_LIMITES_SIN_CONFIGURAR);
     }
-    return [
+    const reglas: Regla[] = [
       { clave: this.claveDeCuenta(intento), limite: FALLOS_POR_CUENTA, progresiva: true },
       {
         clave: claveDeCuentas(intento.operacion, 'ip', intento.ip),
         limite: umbrales.ip,
         progresiva: false,
       },
-      {
+    ];
+    if (umbrales.operacion !== null && !intento.soloVerificacion) {
+      reglas.push({
         clave: claveDeCuentas(intento.operacion, 'operacion', intento.empresa),
         limite: umbrales.operacion,
         progresiva: false,
-      },
-    ];
+      });
+    }
+    return reglas;
   }
 
   async exigir(intento: IntentoCuenta): Promise<void> {

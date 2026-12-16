@@ -11,6 +11,7 @@ import type { Request } from 'express';
 import type {
   RespuestaInvitacion,
   RespuestaSolicitudEnviada,
+  ResultadoRestablecimiento,
   UsuarioResumen,
 } from '@almacenity/tipos';
 import { MENSAJE_SESION_INVALIDA } from '../../comun/mensajes';
@@ -65,11 +66,11 @@ export class RestablecimientoController {
 
   @Publico()
   @Post('completar')
-  @HttpCode(204)
+  @HttpCode(200)
   completar(
     @Body() solicitud: CompletarRestablecimientoDto,
     @Req() peticion: Request,
-  ): Promise<void> {
+  ): Promise<ResultadoRestablecimiento> {
     return this.servicio.completar(solicitud, contextoCentralDe(peticion));
   }
 }

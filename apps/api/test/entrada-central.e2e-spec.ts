@@ -30,7 +30,6 @@ const RUTA = '/api/seguridad/entrada';
 const CLAVE = 'clave-entrada-e2e-1';
 const UMBRALES = {
   LIMITES_CUENTAS_INICIO_SESION_POR_IP: '1000',
-  LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION: '1000',
 };
 
 function sufijo(): string {

@@ -11,9 +11,7 @@ import { FALLOS_POR_CUENTA, VENTANA_FALLOS_CUENTAS_MS } from './reglas-limites-c
 
 const CONFIGURADOS = {
   LIMITES_CUENTAS_INICIO_SESION_POR_IP: '100',
-  LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION: '1000',
   LIMITES_CUENTAS_REAUTENTICACION_POR_IP: '100',
-  LIMITES_CUENTAS_REAUTENTICACION_POR_OPERACION: '1000',
 };
 
 function configuracion(valores: Record<string, string>): ConfigService {
@@ -63,7 +61,7 @@ describe('LimitesCuentasService', function () {
     expect(VENTANA_FALLOS_CUENTAS_MS).toBe(15 * 60_000);
   });
 
-  it('no inventa umbrales de IP ni de operación: sin configurarlos la operación responde 503', async function () {
+  it('no inventa umbrales: sin configurarlos la operación responde 503', async function () {
     const { servicio } = servicioConReloj({});
     expect(servicio.umbrales.inicio_sesion).toEqual({ ip: null, operacion: null });
     const error = (await errorDe(servicio.exigir(INTENTO))) as ServiceUnavailableException;
@@ -131,19 +129,49 @@ describe('LimitesCuentasService', function () {
     await servicio.exigir({ ...INTENTO, ip: '10.0.0.2', correo: 'd@bodega.co' });
   });
 
-  it('el límite de la operación suma los fallos de la empresa en esa operación', async function () {
-    const { servicio } = servicioConReloj({
-      ...CONFIGURADOS,
-      LIMITES_CUENTAS_INICIO_SESION_POR_OPERACION: '2',
-    });
-    await servicio.registrarFallo({ ...INTENTO, ip: 'a', correo: 'a@bodega.co' });
-    await servicio.registrarFallo({ ...INTENTO, ip: 'b', correo: 'b@bodega.co' });
-    expect(
-      await errorDe(servicio.exigir({ ...INTENTO, ip: 'c', correo: 'c@bodega.co' })),
-    ).toBeInstanceOf(DemasiadosIntentosCuenta);
-    await servicio.exigir({ ...INTENTO, ip: 'c', correo: 'c@bodega.co', empresa: 'tercera' });
-    await servicio.exigir({ ...INTENTO, ip: 'c', operacion: 'reautenticacion' });
-  });
+  it.each(['inicio_sesion', 'reautenticacion', 'verificacion_mfa', 'verificacion_correo'] as const)(
+    'en %s ningún contador de la empresa bloquea otras cuentas, aunque quede la variable retirada (D224)',
+    async function (operacion) {
+      const nombre = `LIMITES_CUENTAS_${operacion.toUpperCase()}`;
+      const { servicio } = servicioConReloj({
+        [`${nombre}_POR_IP`]: '100',
+        [`${nombre}_POR_OPERACION`]: '2',
+      });
+      for (let indice = 0; indice < 50; indice += 1) {
+        const intento = {
+          ...INTENTO,
+          operacion,
+          ip: `ip-${indice}`,
+          correo: `${indice}@bodega.co`,
+        };
+        await servicio.exigir(intento);
+        await servicio.registrarFallo(intento);
+      }
+      await servicio.exigir({ ...INTENTO, operacion });
+    },
+  );
+
+  it.each(['registro_cliente', 'reclamo_perfil'] as const)(
+    '%s conserva el límite de capacidad de la empresa y lo exige configurado (D224)',
+    async function (operacion) {
+      const nombre = `LIMITES_CUENTAS_${operacion.toUpperCase()}`;
+      const { servicio } = servicioConReloj({
+        [`${nombre}_POR_IP`]: '100',
+        [`${nombre}_POR_OPERACION`]: '2',
+      });
+      const base = { ...INTENTO, operacion };
+      await servicio.registrarFallo({ ...base, ip: 'a', correo: 'a@bodega.co' });
+      await servicio.registrarFallo({ ...base, ip: 'b', correo: 'b@bodega.co' });
+      expect(
+        await errorDe(servicio.exigir({ ...base, ip: 'c', correo: 'c@bodega.co' })),
+      ).toBeInstanceOf(DemasiadosIntentosCuenta);
+      await servicio.exigir({ ...base, ip: 'c', correo: 'c@bodega.co', empresa: 'tercera' });
+      await servicio.exigir({ ...base, ip: 'c', correo: 'c@bodega.co', soloVerificacion: true });
+
+      const sinCapacidad = servicioConReloj({ [`${nombre}_POR_IP`]: '100' }).servicio;
+      expect(await errorDe(sinCapacidad.exigir(base))).toBeInstanceOf(ServiceUnavailableException);
+    },
+  );
 
   it('responde igual exista o no la cuenta y no revela el correo', async function () {
     const { servicio } = servicioConReloj();
