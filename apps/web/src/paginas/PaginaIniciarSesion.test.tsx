@@ -86,6 +86,23 @@ describe('PaginaIniciarSesion', function () {
     expect(iniciarSesion).toHaveBeenCalledWith('3000000001', 'clave');
   });
 
+  it('muestra y oculta la contraseña sin iniciar sesión', async function () {
+    const iniciarSesion = vi.fn().mockResolvedValue(undefined);
+    const usuario = userEvent.setup();
+    renderizar(crearSesion({ iniciarSesion }));
+    const campo = screen.getByLabelText('Contraseña');
+    await usuario.type(campo, 'clave');
+    expect(campo).toHaveAttribute('type', 'password');
+
+    await usuario.click(screen.getByRole('button', { name: 'Mostrar contraseña' }));
+    expect(campo).toHaveAttribute('type', 'text');
+    expect(campo).toHaveValue('clave');
+
+    await usuario.click(screen.getByRole('button', { name: 'Ocultar contraseña' }));
+    expect(campo).toHaveAttribute('type', 'password');
+    expect(iniciarSesion).not.toHaveBeenCalled();
+  });
+
   it('muestra los mensajes de un ErrorApi', async function () {
     const iniciarSesion = vi
       .fn()
