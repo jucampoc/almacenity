@@ -23,8 +23,12 @@ export function claveDeParte(
   return `${PREFIJO}:${operacion}:${parte}:${JSON.stringify([empresa, valor])}`;
 }
 
-export function claveExcedenteDestinatario(operacion: string, destinatario: string): string {
-  return `${PREFIJO}:excedente:${operacion}:${JSON.stringify([destinatario])}`;
+export function claveExcedenteDestinatario(
+  operacion: string,
+  empresa: string,
+  destinatario: string,
+): string {
+  return `${PREFIJO}:excedente:${operacion}:${JSON.stringify([empresa, destinatario])}`;
 }
 
 export interface CapacidadGlobal {

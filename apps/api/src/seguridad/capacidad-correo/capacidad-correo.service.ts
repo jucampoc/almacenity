@@ -103,7 +103,7 @@ export class CapacidadCorreoService {
   }
 
   private async reservarExcedente(
-    { operacion, destinatario, enviaCorreo }: ReservaCapacidad,
+    { operacion, empresa, destinatario, enviaCorreo }: ReservaCapacidad,
     total: ConteoSolicitudes,
   ): Promise<void> {
     const { excedente } = this.capacidad;
@@ -114,7 +114,11 @@ export class CapacidadCorreoService {
       await this.contarExcedente(operacion, excedente);
       return;
     }
-    const clave = claveExcedenteDestinatario(operacion, normalizarCorreoCuenta(destinatario));
+    const clave = claveExcedenteDestinatario(
+      operacion,
+      empresa,
+      normalizarCorreoCuenta(destinatario),
+    );
     const cupo = await this.contar(clave, VENTANA_EXCEDENTE_DESTINATARIO_MS);
     if (cupo.total > 1) {
       throw agotada(cupo);

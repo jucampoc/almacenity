@@ -966,7 +966,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D231 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; migración `20270201120000_vigencia_enlace_registro` (sección 8.26).* Vigencia del enlace de registro: el enlace de registro de clientes, aleatorio de 256 bits, de un solo uso y guardado como hash, vence a los 30 minutos. Emitir otro invalida el anterior y conserva los límites de emisión e intentos. No cambia la vigencia de invitaciones, restablecimientos ni otros enlaces. Precisa D228 |
 | D232 | *Precisada por D234: el cupo es independiente por empresa y por tipo de operación.* *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.26).* Un excedente por destinatario en 24 horas: cuando se agota el cupo ordinario de una empresa, cada destinatario normalizado usa como máximo una emisión excedente en una ventana móvil de 24 horas, contada de forma atómica y con su correo protegido por HMAC. El excedente sigue sujeto a los límites por IP y al global por hora, y reutiliza las reglas por operación de D229. Precisa D229 |
 | D233 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.26).* Protección del token en la URL: los enlaces se envían solo por HTTPS, con un origen tomado de los dominios permitidos y nunca de un `Host` sin validar. El token no llega a `Referer`, registros, analítica ni recursos externos: la web usa `Referrer-Policy: no-referrer`, la página de confirmación no carga scripts ni recursos de terceros y la URL se limpia. Se conservan el uso único, el vencimiento, el hash y los límites de consumo de D228. Precisa D124 y D228 |
-| D234 | *Aprobada el 2026-12-16; implementada en parte: falta separar el contador por empresa (sección 8.26).* Excedente por empresa, destinatario y operación: el cupo excedente de correos es independiente por empresa, destinatario y tipo de operación: un correo excedente por destinatario cada 24 horas para cada tipo (registro, restablecimiento y reclamo). Los contadores usan HMAC, no guardan el correo en claro y no sustituyen el límite global de correos. Por tanto, el destinatario puede recibir hasta tres correos excedentes al día por empresa, uno por cada tipo. Precisa D229 y D232 |
+| D234 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.26).* Excedente por empresa, destinatario y operación: el cupo excedente de correos es independiente por empresa, destinatario y tipo de operación: un correo excedente por destinatario cada 24 horas para cada tipo (registro, restablecimiento y reclamo). Los contadores usan HMAC, no guardan el correo en claro y no sustituyen el límite global de correos. Por tanto, el destinatario puede recibir hasta tres correos excedentes al día por empresa, uno por cada tipo. Precisa D229 y D232 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -991,7 +991,6 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 - **Límites por operación sensible** (D210, D215): faltan los diecinueve valores de producción, diez por IP y nueve por identificador. Sin ellos la api no arranca con `NODE_ENV=production`.
 - **Bloqueos repetidos** (D227): falta **aprobar** si se acepta el riesgo temporal o se adopta otro factor alternativo. Bloquea producción.
 - **Capacidad y detección** (D229, D230): faltan los valores de `CORREO_CAPACIDAD_*` y `DETECCION_*`, siete en total. Sin ellos la api no arranca con `NODE_ENV=production`.
-- **Excedente por empresa** (D234): falta separar por empresa el contador del destinatario, que hoy es común a todas (sección 8.26).
 - **Límite general** (D217): 1000 por minuto sigue sin contrastar con métricas.
 - **Parámetros obligatorios de producción** (D215 a D222): `LIMITES_CLAVE`, `CONFIAR_PROXY`, `POSTGRES_ESPERA_CONEXION_MS`, `POSTGRES_ESPERA_CONSULTA_MS`, `POSTGRES_ESPERA_RED_MS` y `LIMITES_ESPERA_OPERACION_MS`, sin valores aprobados.
 - **Destino externo de las alertas** (D211, D219): hay una interfaz, pero ningún adaptador ni destino. Hasta tenerlo, una caída de PostgreSQL puede ocultar rechazos.
@@ -3325,9 +3324,9 @@ Resultados finales (2026-12-16): suite e2e completa, 136 suites y 3092 de 3092 p
 
 Durante el trabajo, las e2e encontraron un error que las pruebas unitarias no veían: la capacidad y la detección no se conectaban al servicio de límites al arrancar. Ahora son dependencias obligatorias. Además, un caso de detección falló de forma intermitente porque una prueba anterior del mismo archivo ya había emitido la misma alerta, que se agrupa. Se separaron los umbrales y el archivo pasó 14 veces seguidas; la suite completa se repitió después de ese ajuste.
 
-### 8.26 Estado de la vigencia del registro, el excedente por destinatario y la protección del token (D231 a D233)
+### 8.26 Estado de la vigencia del registro, el excedente por destinatario y la protección del token (D231 a D234)
 
-D231 a D233 están implementadas y probadas en una base desechable. Hay una migración nueva, `20270201120000_vigencia_enlace_registro`. No cambió ninguna decisión anterior. **El sistema sigue sin estar listo para producción** (sección 7.6).
+D231 a D234 están implementadas y probadas en una base desechable. Hay una migración nueva, `20270201120000_vigencia_enlace_registro`. No cambió ninguna decisión anterior. **El sistema sigue sin estar listo para producción** (sección 7.6).
 
 #### Qué existía y qué cambió
 
@@ -3353,8 +3352,8 @@ D231 a D233 están implementadas y probadas en una base desechable. Hay una migr
 
 - El cupo se cuenta con `contar_limite_operacion`, en la misma tabla y con el mismo HMAC que los demás límites. La ventana empieza con la emisión y los rechazos no la alargan.
 - Sigue el orden de D229: primero la IP y el destinatario, después la empresa, luego este cupo, el excedente común y el global. Si uno de los dos últimos rechaza la solicitud, el destinatario recupera su cupo.
-- **Aprobado en D234:** el cupo es independiente por empresa, destinatario y tipo de operación, hasta tres correos excedentes al día por empresa. **El código todavía no lo cumple del todo:** separa los tipos de operación, pero cuenta las empresas juntas, así que hoy es más estricto. Falta incluir la empresa en la clave del contador (`claveExcedenteDestinatario`) y ajustar sus pruebas; no exige migración. El límite global por hora sigue acotando la suma de todas las empresas.
-- **Así funciona hoy: por operación y para todas las empresas.** Un restablecimiento, un registro y un reclamo tienen cupos separados. Compartirlos revelaría si una cuenta existe: un restablecimiento solo gasta cupo si la cuenta existe, y el registro responde 429 al agotarse.
+- **Aprobado en D234:** el cupo es independiente por empresa, destinatario y tipo de operación, hasta tres correos excedentes al día por empresa. La clave del contador (`claveExcedenteDestinatario`) incluye la operación, la empresa y el destinatario, y se guarda como HMAC. La empresa es su identificador interno o, en el registro, su código, que no cambia ni se reutiliza (D133). No hubo migración. Entre empresas, la suma solo la acotan el excedente común y el límite global, ambos por hora.
+- **Por qué un cupo por operación.** Compartirlo entre restablecimiento, registro y reclamo revelaría si una cuenta existe: un restablecimiento solo gasta cupo si la cuenta existe, y el registro responde 429 al agotarse.
 - El cupo se gasta al autorizar la solicitud. Si después falla el proveedor, no se devuelve.
 - Los reclamos por teléfono no envían correo y no usan este cupo.
 - Rotar `LIMITES_CLAVE` exige conservar la clave anterior hasta 24 horas, lo que duran estos contadores. La API ya no arranca en producción si se retira antes (D221).
@@ -3387,7 +3386,8 @@ Con navegadores reales: la ausencia de `Referer` y la política de contenido **n
 Se usó un PostgreSQL desechable en un puerto local aleatorio, con `fsync` y `synchronous_commit` desactivados, datos ficticios y dobles del proveedor. No se envió ningún correo real.
 
 - **Vigencia:** el enlace sirve a los 29 minutos y no a los 30; se usa una vez, también con dos solicitudes simultáneas; otro enlace invalida el anterior; los de 10 minutos se pueden usar y reemplazar, y la base rechaza otros plazos.
-- **Excedente:** 20 solicitudes simultáneas en dos instancias y 20 empresas, con el mismo destinatario, dan una sola emisión; repetir a las horas siguientes no da otra, y a las 24 horas sí; la base no contiene el correo.
+- **Excedente** (D232, D234): con seis solicitudes simultáneas por operación, en dos instancias, el mismo destinatario obtiene una emisión por cada una de las tres operaciones en una empresa; una hora después no obtiene más en ella, pero sí una por operación en otra. A las 24 horas recupera el cupo. La base no contiene el correo.
+- **Global entre empresas** (D234): con solicitudes simultáneas de varias empresas para un mismo destinatario, la suma de ordinarias y excedentes se detiene en el límite global.
 - **Otros límites:** una IP agotada recibe 429 y no usa el excedente; con el global agotado no sale el correo y el destinatario conserva su cupo.
 - **Token:** no aparece en la salida de la API, ni su hash, con enlaces rechazados, un error inesperado y un proveedor que falla incluyendo el mensaje en su error. Tampoco en las respuestas.
 - **Origen:** `Host` ajeno, 404; `Origin` ajeno, 403; ninguno envía nada. Una base de otro dominio, con otro puerto o con `http` se rechaza antes de llegar al proveedor.
@@ -3395,6 +3395,8 @@ Se usó un PostgreSQL desechable en un puerto local aleatorio, con `fsync` y `sy
 - **Migración:** aplicada sobre una base con las anteriores y datos ficticios, no cambió filas en 72 tablas. El diff de Prisma solo muestra el cambio de nombre de una llave de `invitaciones_dueno`, que ya existía.
 
 Resultados finales (2026-12-16): suite e2e completa, 137 suites y 3101 de 3101 pruebas; API, 155 suites y 2362 pruebas unitarias; web, 142 archivos y 2064 pruebas; `build`, `lint`, `format:check` y tipos de la API con sus pruebas, sin errores.
+
+Después de separar el excedente por empresa (D234, 2026-12-16): suite e2e completa, 137 suites y 3102 de 3102 pruebas; API, 155 suites y 2363 pruebas unitarias. La web no cambió y sus pruebas no se repitieron. Al quitar la empresa o la operación de la clave, las pruebas nuevas fallan, como se esperaba.
 
 - En una pasada completa de la web falló una prueba de `PaginaCobros.completadas.test.tsx`, que este cambio no toca. Pasó en cinco repeticiones aisladas y en la siguiente pasada completa. Es intermitente y su causa no se investigó.
 - Una prueba e2e de notificaciones push (`rls-usuarios`) necesita claves VAPID en el entorno. Sin ellas falla; la suite se ejecutó con claves efímeras.

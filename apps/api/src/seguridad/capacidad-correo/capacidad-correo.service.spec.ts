@@ -13,6 +13,7 @@ import {
 } from './reglas-capacidad-correo';
 
 const HORA_MS = 60 * 60_000;
+const OPERACIONES = ['registro_cliente', 'restablecimiento_contrasena', 'reclamo_perfil'];
 
 function configuracion(valores: Record<string, string>): ConfigService {
   return {
@@ -127,29 +128,54 @@ describe('CapacidadCorreoService (D229)', function () {
     }
   });
 
-  it('cada destinatario usa un solo excedente por operación en 24 horas, en cualquier empresa (D232)', async function () {
+  it('cada destinatario usa un solo excedente por empresa y operación en 24 horas (D232 y D234)', async function () {
     const { servicio, reloj } = crear('100', '50');
-    const enEmpresa = function (empresa: string, cambios: Partial<ReservaCapacidad> = {}) {
-      return reserva({ empresa, limite: 0, ...cambios });
-    };
-    expect(
-      await admitidas(
+    const simultaneas = function (empresa: string, operacion: string) {
+      return admitidas(
         servicio,
         Array.from({ length: 10 }, function (_valor, indice) {
-          return enEmpresa(String(indice), { destinatario: indice % 2 ? ' ANA@a.co' : 'ana@a.co' });
+          return reserva({
+            empresa,
+            operacion,
+            limite: 0,
+            destinatario: `${' '.repeat(indice)}${indice % 2 ? 'ANA@a.co' : 'ana@a.co'}`,
+          });
         }),
-      ),
-    ).toEqual([true, ...Array<boolean>(9).fill(false)]);
-    expect(
-      await admitidas(servicio, [
-        enEmpresa('1', { destinatario: 'beto@a.co' }),
-        enEmpresa('1', { operacion: 'registro_cliente' }),
-      ]),
-    ).toEqual([true, true]);
+      );
+    };
+    const una = [true, ...Array<boolean>(9).fill(false)];
+    const ninguna = Array<boolean>(10).fill(false);
+    for (const empresa of ['1', '2']) {
+      for (const operacion of OPERACIONES) {
+        expect(await simultaneas(empresa, operacion)).toEqual(una);
+      }
+    }
+    expect(await admitidas(servicio, [reserva({ limite: 0, destinatario: 'beto@a.co' })])).toEqual([
+      true,
+    ]);
     reloj.ahora += 24 * HORA_MS - 1;
-    expect(await admitidas(servicio, [enEmpresa('20')])).toEqual([false]);
-    reloj.ahora += 1;
-    expect(await admitidas(servicio, [enEmpresa('21'), enEmpresa('22')])).toEqual([true, false]);
+    for (const empresa of ['1', '2']) {
+      for (const operacion of OPERACIONES) {
+        expect(await simultaneas(empresa, operacion)).toEqual(ninguna);
+      }
+    }
+    reloj.ahora += 1 + HORA_MS;
+    expect(await simultaneas('1', OPERACIONES[0])).toEqual(una);
+  });
+
+  it('el total global limita los excedentes de un mismo destinatario entre empresas (D234)', async function () {
+    const { servicio, emitirAgrupada } = crear('4', '3');
+    await servicio.reservarGlobal('separacion_perfil');
+    await servicio.reservarGlobal('separacion_perfil');
+    const enEmpresas = ['1', '2', '3'].map(function (empresa) {
+      return reserva({ empresa, limite: 0 });
+    });
+    expect(await admitidas(servicio, enEmpresas)).toEqual([true, true, false]);
+    expect(emitirAgrupada).toHaveBeenCalledWith('limite_operacion_alcanzado', {
+      operacion: 'restablecimiento_contrasena',
+      dimension: 'capacidad_global',
+      umbral: 4,
+    });
   });
 
   it('si el excedente común o el total global lo rechazan, el destinatario conserva su cupo (D232)', async function () {

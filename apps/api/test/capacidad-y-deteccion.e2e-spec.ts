@@ -6,7 +6,11 @@ import { Test } from '@nestjs/testing';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
-import { CapacidadCorreoService } from './../src/seguridad/capacidad-correo/capacidad-correo.service';
+import {
+  CapacidadAgotada,
+  CapacidadCorreoService,
+  type ReservaCapacidad,
+} from './../src/seguridad/capacidad-correo/capacidad-correo.service';
 import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
 import { hashearContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
@@ -21,6 +25,7 @@ const OTRA = 'clave-de-un-tercero';
 const CAPACIDAD = 4;
 const EXCEDENTE = 3;
 const GLOBAL = 9;
+const OPERACIONES = ['registro_cliente', 'restablecimiento_contrasena', 'reclamo_perfil'];
 const VARIABLES: Record<string, string> = {
   CONFIAR_PROXY: '1',
   LIMITES_PLATAFORMA_ALMACEN: 'postgresql',
@@ -292,34 +297,90 @@ describe('Capacidad del correo y detección de accesos (D227, D229 y D230, e2e)'
     expect(await rafaga()).toBe(2);
   }, 60_000);
 
-  it('el cupo por destinatario es atómico entre instancias y empresas, y solo guarda su HMAC (D232)', async function () {
-    const destinatario = correoNuevo();
-    const pedidos = Array.from({ length: 20 }, function (_valor, indice) {
-      return instancias[indice % 2].get(CapacidadCorreoService).reservar({
-        operacion: 'restablecimiento_contrasena',
-        empresa: String(1000 + indice),
-        clave: `prueba:${indice}`,
-        limite: 0,
-        ventanaMs: 3_600_000,
-        destinatario,
-        admiteExcedente: true,
-        enviaCorreo: true,
-      });
-    });
-    const resultados = await Promise.allSettled(pedidos);
-    expect(
-      resultados.filter(function (resultado) {
-        return resultado.status === 'fulfilled';
+  async function reservarALaVez(
+    reservas: Pick<ReservaCapacidad, 'operacion' | 'empresa' | 'destinatario' | 'limite'>[],
+  ): Promise<Record<string, number>> {
+    const resultados = await Promise.allSettled(
+      reservas.map(function (reserva, indice) {
+        return instancias[indice % 2].get(CapacidadCorreoService).reservar({
+          ...reserva,
+          clave: `prueba:${reserva.operacion}:${reserva.empresa}`,
+          ventanaMs: 3_600_000,
+          admiteExcedente: true,
+          enviaCorreo: true,
+        });
       }),
-    ).toHaveLength(1);
+    );
+    const aceptadas: Record<string, number> = {};
+    resultados.forEach(function (resultado, indice) {
+      if (resultado.status === 'fulfilled') {
+        const { empresa, operacion } = reservas[indice];
+        const clave = `${empresa}:${operacion}`;
+        aceptadas[clave] = (aceptadas[clave] ?? 0) + 1;
+      } else {
+        expect(resultado.reason).toBeInstanceOf(CapacidadAgotada);
+      }
+    });
+    return aceptadas;
+  }
+
+  it('el cupo del destinatario es atómico e independiente por empresa y operación, y solo guarda su HMAC (D234)', async function () {
+    const destinatario = correoNuevo();
+    const rafaga = function (empresas: string[]) {
+      return reservarALaVez(
+        Array.from({ length: 6 }, function (_valor, vez) {
+          return empresas.flatMap(function (empresa) {
+            return OPERACIONES.map(function (operacion) {
+              return {
+                operacion,
+                empresa,
+                destinatario: `${' '.repeat(vez)}${destinatario}`,
+                limite: 0,
+              };
+            });
+          });
+        }).flat(),
+      );
+    };
+    const unaPorOperacion = function (empresa: string) {
+      return Object.fromEntries(
+        OPERACIONES.map(function (operacion) {
+          return [`${empresa}:${operacion}`, 1];
+        }),
+      );
+    };
+    expect(await rafaga(['1001'])).toEqual(unaPorOperacion('1001'));
+    await dejarPasar(61);
+    expect(await rafaga(['1001', '1002'])).toEqual(unaPorOperacion('1002'));
+    await dejarPasar(61);
+    expect(await rafaga(['1001', '1002'])).toEqual({});
     const { rows } = await poolPropietario().query<{ texto: string; dias: number }>(
       `SELECT jsonb_agg(to_jsonb(l))::text AS texto,
          count(*) FILTER (WHERE vence_en - inicio = interval '24 hours')::int AS dias
        FROM limites_plataforma l`,
     );
-    expect(rows[0].dias).toBe(1);
+    expect(rows[0].dias).toBe(2 * OPERACIONES.length);
     expect(rows[0].texto).not.toContain(destinatario);
     expect(rows[0].texto).not.toContain(DOMINIO);
+  });
+
+  it('el total global acota a todas las empresas juntas, también al excedente y con pedidos simultáneos (D234)', async function () {
+    const destinatario = correoNuevo();
+    const enEmpresas = function (cantidad: number, desde: number, limite: number) {
+      return Array.from({ length: cantidad }, function (_valor, indice) {
+        return {
+          operacion: 'reclamo_perfil',
+          empresa: String(desde + indice),
+          destinatario,
+          limite,
+        };
+      });
+    };
+    expect(suma(Object.values(await reservarALaVez(enEmpresas(GLOBAL - 2, 2000, 1))))).toBe(
+      GLOBAL - 2,
+    );
+    expect(suma(Object.values(await reservarALaVez(enEmpresas(EXCEDENTE, 3000, 0))))).toBe(2);
+    expect(await reservarALaVez(enEmpresas(6, 4000, 1))).toEqual({});
   });
 
   it('en el registro, una IP no gasta la capacidad de las demás y el total de correos tiene tope (D229)', async function () {
