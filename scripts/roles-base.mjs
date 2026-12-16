@@ -20,10 +20,14 @@ export const TABLAS_SIN_ACCESO_APP = [
   'aprobaciones_correccion_operador',
   'reenvios_aviso_vinculo',
   'rechazos_reenvio_aviso',
+  'rechazos_reenvio_suprimidos',
+  'plazos_proveedor_correo',
 ];
 export const FUNCIONES_APP = [
   'contar_desarrolladores_activos()',
   'empresas_con_avisos_pendientes()',
+  'plazo_correo_vigente(text)',
+  'registrar_plazo_correo(text, text, double precision)',
 ];
 export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
 export const FUNCIONES_PLATAFORMA = [
@@ -74,6 +78,9 @@ export const FUNCIONES_PLATAFORMA = [
   'reenviar_aviso_operador(text, integer, integer, text)',
   'condiciones_reenvio_aviso_operador(text, integer, integer)',
   'plazos_aviso_operador(text, integer, integer)',
+  'revision_avisos_operador(text, integer, integer, text)',
+  'avisos_en_revision_operador(text, text, text, integer, integer)',
+  'reenviar_aviso_revisado_operador(text, integer, integer, text, text, boolean)',
   'rechazar_reenvio_sin_permiso_operador(text, integer)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {

@@ -127,6 +127,10 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (D174 a D176): propone pasar un perfil a la cuenta que demostró control del contacto, con una función acotada, permiso propio y reautenticación.',
   },
+  'GET /api/plataforma/avisos-vinculo/en-revision': {
+    exclusion:
+      'Ruta de plataforma (D202): lista los avisos en revisión de todas las empresas, con plataforma.reclamos.ver; sin correos ni identificadores de cuentas o perfiles.',
+  },
   'POST /api/plataforma/avisos-vinculo/:id/reenvio': {
     exclusion:
       'Ruta de plataforma (D188): abre otra generación de entrega de un aviso sin entregar, con una función acotada, permiso propio y reautenticación; no cambia vínculos ni pedidos.',

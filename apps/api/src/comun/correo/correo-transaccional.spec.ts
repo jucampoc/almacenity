@@ -1,5 +1,6 @@
 import { BuzonLocalCorreo, CAPACIDAD_BUZON_LOCAL } from './buzon-local-correo';
 import {
+  ambitoDePlazo,
   CorreoNoConfigurado,
   ErrorCorreoTransaccional,
   MENSAJE_BUZON_SOLO_LOCAL,
@@ -103,6 +104,19 @@ describe('Correo transaccional', function () {
     const ahora = Date.UTC(2026, 11, 15, 12);
     expect(segundosDeRetryAfter('Friday, 15-Dec-77 12:00:00 GMT', ahora)).toBe(0);
     expect(segundosDeRetryAfter('Tuesday, 15-Dec-76 12:00:00 GMT', ahora)).toBeGreaterThan(0);
+  });
+
+  it('el ámbito del plazo es una huella estable que distingue el tipo y no revela el identificador', function () {
+    const cuenta = ambitoDePlazo({ tipo: 'cuenta', identificador: 'cuenta-ficticia' });
+    expect(cuenta).toEqual(ambitoDePlazo({ tipo: 'cuenta', identificador: 'cuenta-ficticia' }));
+    expect(cuenta.huella).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(cuenta)).not.toContain('cuenta-ficticia');
+    for (const otro of [
+      { tipo: 'credencial' as const, identificador: 'cuenta-ficticia' },
+      { tipo: 'cuenta' as const, identificador: 'otra-cuenta' },
+    ]) {
+      expect(ambitoDePlazo(otro).huella).not.toBe(cuenta.huella);
+    }
   });
 
   it('el proveedor queda sin configurar si no se elige canal', function () {

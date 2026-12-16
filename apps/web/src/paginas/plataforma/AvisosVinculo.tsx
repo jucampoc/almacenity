@@ -12,6 +12,7 @@ import {
   PERMISO_REENVIAR,
   TEXTO_BLOQUEO_AVISOS,
   TEXTO_ESTADO_AVISO,
+  TEXTO_ESTADO_INTENTO,
   TEXTO_FALLO_AVISO,
   TEXTO_TIPO_AVISO,
   VARIANTE_ESTADO_AVISO,
@@ -30,7 +31,7 @@ interface PropiedadesAviso {
 }
 
 function admiteReenvio(aviso: AvisoVinculo): boolean {
-  return aviso.estado === 'no_entregado' || aviso.enRevision;
+  return aviso.estado === 'no_entregado' || aviso.motivoRevision !== null;
 }
 
 function sePuedeReenviar(aviso: AvisoVinculo): boolean {
@@ -47,8 +48,10 @@ function Aviso({ aviso, alReenviar }: PropiedadesAviso) {
     <li className="flex flex-col gap-2 border-t border-borde pt-4 first:border-t-0 first:pt-0">
       <p className="flex flex-wrap items-center gap-2 text-cuerpo text-texto">
         {TEXTO_TIPO_AVISO[aviso.tipo]}
-        <Etiqueta variante={aviso.enRevision ? 'advertencia' : VARIANTE_ESTADO_AVISO[aviso.estado]}>
-          {aviso.enRevision ? 'En revisión' : TEXTO_ESTADO_AVISO[aviso.estado]}
+        <Etiqueta
+          variante={aviso.motivoRevision ? 'advertencia' : VARIANTE_ESTADO_AVISO[aviso.estado]}
+        >
+          {aviso.motivoRevision ? 'En revisión' : TEXTO_ESTADO_AVISO[aviso.estado]}
         </Etiqueta>
       </p>
       <p className="text-cuerpo-pequeno text-texto-suave">
@@ -72,15 +75,22 @@ function Aviso({ aviso, alReenviar }: PropiedadesAviso) {
           que la persona verifique uno; el soporte no puede escribir otra dirección.
         </p>
       )}
-      {aviso.enRevision && (
+      {aviso.ultimoIntento && (
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          Último intento: {formatearFechaHora(aviso.ultimoIntento.iniciadoEn)}.{' '}
+          {TEXTO_ESTADO_INTENTO[aviso.ultimoIntento.estado]}.
+        </p>
+      )}
+      {aviso.motivoRevision && (
         <p className="flex items-start gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto">
           <TriangleAlert
             size={TAMANO_ICONO.control}
             className="mt-0.5 shrink-0"
             aria-hidden="true"
           />
-          El proveedor de correo pidió esperar más de 24 horas. El sistema ya no reintenta solo:
-          cuando pase ese plazo, revisa el aviso y decide si lo reenvías.
+          {aviso.motivoRevision === 'resultado_incierto'
+            ? 'No se sabe si el correo llegó: el proveedor no dio una respuesta que se pudiera guardar. El sistema no lo reintenta solo, porque la persona podría recibirlo dos veces.'
+            : 'El proveedor de correo pidió esperar más de 24 horas. El sistema ya no reintenta solo: cuando pase ese plazo, revisa el aviso y decide si lo reenvías.'}
         </p>
       )}
       {aviso.estado !== 'enviado' && aviso.plazoProveedorEn && (
@@ -104,6 +114,11 @@ function Aviso({ aviso, alReenviar }: PropiedadesAviso) {
                   Envío {reenvio.generacion}, pedido por {reenvio.solicitadoPor} el{' '}
                   {formatearFechaHora(reenvio.solicitadoEn)}
                 </p>
+                {reenvio.aceptoDuplicado && (
+                  <p className="text-cuerpo-pequeno text-texto-suave">
+                    Quien lo pidió aceptó que el correo podía llegar dos veces.
+                  </p>
+                )}
                 <p className="text-cuerpo break-words whitespace-pre-wrap text-texto">
                   {reenvio.motivo}
                 </p>
@@ -181,18 +196,29 @@ export function AvisosVinculo({ avisos, bloqueo, nota }: PropiedadesAvisosVincul
       </section>
       {porReenviar && (
         <FormularioDecision
-          key={porReenviar.id}
+          key={`${porReenviar.id}-${porReenviar.motivoRevision ?? ''}`}
           titulo={`Reenviar el aviso ${TEXTO_TIPO_AVISO[porReenviar.tipo].toLowerCase()}`}
           opciones={[
-            {
-              valor: 'reenviar',
-              texto: 'Reenviar solo el correo',
-              ayuda:
-                'Empieza un envío nuevo con sus propios intentos. El perfil, la cuenta, el vínculo y los pedidos no cambian. La persona puede recibir el aviso más de una vez.',
-            },
+            porReenviar.motivoRevision === 'resultado_incierto'
+              ? {
+                  valor: 'reenviar',
+                  texto: 'Reenviar aunque el correo pueda llegar dos veces',
+                  ayuda:
+                    'No se sabe si el envío anterior llegó. Tu decisión queda registrada con tu cuenta. El perfil, la cuenta, el vínculo y los pedidos no cambian.',
+                }
+              : {
+                  valor: 'reenviar',
+                  texto: 'Reenviar solo el correo',
+                  ayuda:
+                    'Empieza un envío nuevo con sus propios intentos. El perfil, la cuenta, el vínculo y los pedidos no cambian. La persona puede recibir el aviso más de una vez.',
+                },
           ]}
           registrar={function (_decision, motivo) {
-            return reenviarAviso(porReenviar.id, { generacion: porReenviar.generacion, motivo });
+            return reenviarAviso(porReenviar.id, {
+              generacion: porReenviar.generacion,
+              motivo,
+              ...(porReenviar.motivoRevision === 'resultado_incierto' && { aceptaDuplicado: true }),
+            });
           }}
         />
       )}

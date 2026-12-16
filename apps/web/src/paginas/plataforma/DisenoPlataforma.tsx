@@ -14,6 +14,7 @@ import { FormularioOperador, MfaOperador } from './AccesoOperador';
 import {
   PERMISO_RECHAZOS,
   PERMISO_VER,
+  RUTA_AVISOS_REVISION,
   RUTA_CORRECCIONES,
   RUTA_RECHAZOS,
   RUTA_RECLAMOS,
@@ -22,6 +23,7 @@ import {
 const ENLACES = [
   { ruta: RUTA_RECLAMOS, texto: 'Reclamos', permiso: PERMISO_VER },
   { ruta: RUTA_CORRECCIONES, texto: 'Correcciones', permiso: PERMISO_VER },
+  { ruta: RUTA_AVISOS_REVISION, texto: 'Avisos en revisión', permiso: PERMISO_VER },
   { ruta: RUTA_RECHAZOS, texto: 'Rechazos por teléfono', permiso: PERMISO_RECHAZOS },
 ];
 

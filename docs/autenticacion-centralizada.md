@@ -4,13 +4,13 @@ Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el có
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D198, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D202, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D198)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D202)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D198).**
+**Decisiones aprobadas registradas después (D154 a D202).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
@@ -142,6 +142,10 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Alcance de `Retry-After` (D196).** Se respeta el tiempo indicado por un `Retry-After` válido y nunca se reintenta antes de ese plazo. El límite de D189 aplica al calendario local, no al plazo que pide el proveedor. Si `Retry-After` supera el máximo aprobado para reintentos automáticos, el aviso queda pendiente y señalado para revisión operativa, sin acortar la espera. El valor de ese máximo no está aprobado. Precisa D187, D189 y D193. *Nota de alcance: D198 aprobó después 24 horas.*
 - **Detalle de la auditoría de rechazos (D197).** Los reenvíos rechazados relevantes para seguridad se registran con códigos fijos, solo con operador, aviso, fecha y código de motivo. No se guardan texto libre, correos, códigos de verificación, factores ni secretos. El registro tiene límites para que los rechazos no saturen la auditoría, y un rechazo no consume el límite de reenvíos aceptados. La retención queda pendiente de revisión jurídica. Precisa D194.
 - **Umbral y alcance del plazo del proveedor (D198).** El máximo inicial para la programación automática es de 24 horas. Nunca se reintenta antes del plazo válido que indique el proveedor. Si el plazo supera 24 horas, el aviso pasa a revisión operativa, sin acortar el plazo ni reintentar antes: las 24 horas son un umbral para revisión, no un permiso para ignorarlo. El mismo plazo bloquea los reenvíos manuales. La fecha límite se guarda en la base y sobrevive al último intento automático y a los reinicios. El calendario de D189 y su variación no cambian. Precisa D189, D191, D193 y D196.
+- **Contador de rechazos suprimidos (D199).** Se conservan los topes de la auditoría de rechazos: un registro por operador, aviso y código cada 15 minutos, y 20 por operador y código en 24 horas. Al alcanzar un tope no se guardan eventos, datos sensibles ni texto libre: solo aumenta un contador agregado por motivo y ventana de tiempo, sin correos, códigos, factores ni secretos, y con un número acotado de filas. Los rechazos siguen fuera de la cuota de reenvíos aceptados y la retención queda pendiente de revisión jurídica. Precisa D194 y D197.
+- **Plazo compartido del proveedor (D200).** La fecha de reanudación de un `Retry-After` válido se guarda en el ámbito real que limita el proveedor (cuenta, credencial o instancia), y la respetan todos los avisos que usan ese ámbito. Se actualiza de forma atómica ante respuestas concurrentes y nunca se acorta. Se conserva D198: hasta 24 horas se programa solo, por encima queda en revisión operativa, y el reenvío manual tampoco se adelanta. Precisa D196 y D198.
+- **Resultado incierto de un envío (D201).** El intento se registra de forma durable antes de llamar al proveedor, con una clave de idempotencia estable si el proveedor la admite. Si no se puede guardar la respuesta, el intento queda con resultado incierto y no se reintenta solo. Si el proveedor permite consultar el resultado, se reconcilia sin duplicar el correo; si no, el aviso queda en revisión operativa con la incertidumbre a la vista, y reenviarlo exige una acción explícita y auditada del soporte. Precisa D185, D187 y D188.
+- **Vista general de avisos en revisión (D202).** El soporte encuentra en una sola vista todos los avisos en revisión, además de verlos en cada caso, con el motivo, la fecha límite aplicable y el estado del último intento, sin datos de contacto completos. Usa los permisos existentes del soporte, las acciones que cambian el estado se registran, y ningún permiso se concede automáticamente ni se combina con los de administración de empresas. Precisa D190, D195 y D198.
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -153,7 +157,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 
 ## 1. Qué cambia
 
-> **Diseño histórico reemplazado en parte por D97 a D198.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
+> **Diseño histórico reemplazado en parte por D97 a D202.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
 
 Hoy (D1, opción 1, implementada con las fases 6b, 13 y 15f):
 
@@ -225,7 +229,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D198 (sección 7.5).
+Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D202 (sección 7.5).
 
 ### 3.1 Dominios y entrada
 
@@ -608,7 +612,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ## 5. Lo que deja de valer al implementarlo
 
-> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D198 se define al replanificar la fase 28.*
+> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D202 se define al replanificar la fase 28.*
 
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
 - La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
@@ -881,7 +885,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D182 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270121120000_retiro_avisos_y_segunda_aprobacion` sin aplicar en ninguna base real) (sección 8.12).* Reautenticación reforzada: para separar un perfil, la cuenta vinculada debe reautenticarse con contraseña y confirmar con el código al correo de acceso verificado; si la cuenta tiene MFA, también debe presentar un factor vigente. Precisa D177 |
 | D183 | *Aprobada el 2026-12-15; implementada, sin migración: ya lo cumplía la entrega anterior; probada en una base desechable (sección 8.13).* Retiro de una solicitud pendiente: la cuenta que la inició puede retirarla mientras esté pendiente, con la reautenticación de D182. No requiere un código adicional al correo porque el vínculo no cambia. Una corrección ya ejecutada no se puede retirar; requiere un nuevo caso. Precisa D179 y D182 |
 | D184 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270122120000_avisos_primer_vinculo` sin aplicar en ninguna base real) (sección 8.13).* Aviso de primer vínculo con pedidos: cuando el soporte complete el primer vínculo de un perfil que tiene pedidos, se envía un aviso al correo de acceso verificado de la cuenta que recibe el perfil. No incluye datos de pedidos. Precisa D176 y D180 |
-| D185 | *Precisada por D186 a D188: la clave de idempotencia es la de cada generación de entrega.* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270122120000_avisos_primer_vinculo` sin aplicar en ninguna base real) (sección 8.13).* Entrega de notificaciones: el envío mediante outbox se trata como entrega al menos una vez, con un identificador estable por aviso e idempotencia del proveedor cuando exista. Un duplicado de correo puede ocurrir; nunca debe repetir la corrección del vínculo. Precisa D180 |
+| D185 | *Precisada por D201: un intento incierto no se reintenta solo.* *Precisada por D186 a D188: la clave de idempotencia es la de cada generación de entrega.* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270122120000_avisos_primer_vinculo` sin aplicar en ninguna base real) (sección 8.13).* Entrega de notificaciones: el envío mediante outbox se trata como entrega al menos una vez, con un identificador estable por aviso e idempotencia del proveedor cuando exista. Un duplicado de correo puede ocurrir; nunca debe repetir la corrección del vínculo. Precisa D180 |
 | D186 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (sección 8.14).* Límites de personas y reintentos de correo: D80 limita los fallos de verificación de personas. No determina la cantidad de reintentos de entrega del correo: son contadores y políticas separados. Precisa D80, D142 y D185 |
 | D187 | *Precisada por D189 y D193.* *Aprobada el 2026-12-15; implementada, probada en una base desechable (sección 8.14).* Calendario de reintentos: los avisos usan reintentos finitos con espera progresiva y variación aleatoria. Los valores iniciales son 60, 300, 900, 3600 y 21600 segundos; se respeta `Retry-After` del proveedor si es mayor. Son valores operativos ajustables con métricas, no una retención ni una regla legal. Precisa D142 y D185 |
 | D188 | *Precisada por D190 a D192.* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270123120000_reenvio_avisos_vinculo` sin aplicar en ninguna base real) (sección 8.14).* Reenvío por el soporte: al agotar los reintentos automáticos, el aviso queda recuperable por el soporte, con registro de quién solicitó el reenvío y cuándo. Reenviar un aviso no repite la operación de negocio. Precisa D180 y D185 |
@@ -893,8 +897,12 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D194 | *Precisada por D197.* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270125120000_plazo_proveedor_y_rechazos_reenvio` sin aplicar en ninguna base real) (sección 8.17).* Auditoría de reenvíos rechazados: un reenvío rechazado no consume el límite de reenvíos aceptados ni se cuenta como uno. Los rechazos relevantes para seguridad se registran en una auditoría limitada: operador, aviso, fecha y motivo. No se registran direcciones de correo, códigos, factores ni secretos. Estos registros se limitan para que solicitudes repetidas no saturen la auditoría. Precisa D191 |
 | D195 | *Aprobada el 2026-12-15; ya la cumple el código de D190, probado en una base desechable (migración `20270124120000_limites_reenvio_avisos` sin aplicar en ninguna base real) (sección 8.16).* Separación del permiso de reenvío: `plataforma.avisos_vinculo.reenviar` permanece separado de los permisos de administración de empresas. Se conservan las comprobaciones de MFA, segundo factor y límites de reenvío. Ningún permiso se concede ni se combina automáticamente. Precisa D170 y D190 |
 | D196 | *Precisada por D198, que aprueba el máximo.* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270125120000_plazo_proveedor_y_rechazos_reenvio` sin aplicar en ninguna base real) (sección 8.17).* Alcance de `Retry-After`: se respeta el tiempo indicado por un `Retry-After` válido y nunca se reintenta antes de ese plazo. El límite de D189 aplica al calendario local, no al plazo que pide el proveedor. Si `Retry-After` supera el máximo aprobado para reintentos automáticos, el aviso queda pendiente y señalado para revisión operativa, sin acortar la espera. El valor de ese máximo no está aprobado. Precisa D187, D189 y D193 |
-| D197 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270125120000_plazo_proveedor_y_rechazos_reenvio` sin aplicar en ninguna base real) (sección 8.17).* Detalle de la auditoría de rechazos: los reenvíos rechazados relevantes para seguridad se registran con códigos fijos, solo con operador, aviso, fecha y código de motivo. No se guardan texto libre, correos, códigos de verificación, factores ni secretos. El registro tiene límites para que los rechazos no saturen la auditoría, y un rechazo no consume el límite de reenvíos aceptados. La retención queda pendiente de revisión jurídica. Precisa D194 |
-| D198 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270125120000_plazo_proveedor_y_rechazos_reenvio` sin aplicar en ninguna base real) (sección 8.17).* Umbral y alcance del plazo del proveedor: el máximo inicial para la programación automática es de 24 horas. Nunca se reintenta antes del plazo válido que indique el proveedor. Si el plazo supera 24 horas, el aviso pasa a revisión operativa, sin acortar el plazo ni reintentar antes: las 24 horas son un umbral para revisión, no un permiso para ignorarlo. El mismo plazo bloquea los reenvíos manuales. La fecha límite se guarda en la base y sobrevive al último intento automático y a los reinicios. El calendario de D189 y su variación no cambian. Precisa D189, D191, D193 y D196 |
+| D197 | *Precisada por D199.* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270125120000_plazo_proveedor_y_rechazos_reenvio` sin aplicar en ninguna base real) (sección 8.17).* Detalle de la auditoría de rechazos: los reenvíos rechazados relevantes para seguridad se registran con códigos fijos, solo con operador, aviso, fecha y código de motivo. No se guardan texto libre, correos, códigos de verificación, factores ni secretos. El registro tiene límites para que los rechazos no saturen la auditoría, y un rechazo no consume el límite de reenvíos aceptados. La retención queda pendiente de revisión jurídica. Precisa D194 |
+| D198 | *Precisada por D200.* *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270125120000_plazo_proveedor_y_rechazos_reenvio` sin aplicar en ninguna base real) (sección 8.17).* Umbral y alcance del plazo del proveedor: el máximo inicial para la programación automática es de 24 horas. Nunca se reintenta antes del plazo válido que indique el proveedor. Si el plazo supera 24 horas, el aviso pasa a revisión operativa, sin acortar el plazo ni reintentar antes: las 24 horas son un umbral para revisión, no un permiso para ignorarlo. El mismo plazo bloquea los reenvíos manuales. La fecha límite se guarda en la base y sobrevive al último intento automático y a los reinicios. El calendario de D189 y su variación no cambian. Precisa D189, D191, D193 y D196 |
+| D199 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270126120000_resultado_incierto_y_plazo_compartido` sin aplicar en ninguna base real) (sección 8.18).* Contador de rechazos suprimidos: se conservan los topes de la auditoría de rechazos: un registro por operador, aviso y código cada 15 minutos, y 20 por operador y código en 24 horas. Al alcanzar un tope no se guardan eventos, datos sensibles ni texto libre: solo aumenta un contador agregado por motivo y ventana de tiempo, sin correos, códigos, factores ni secretos, y con un número acotado de filas. Los rechazos siguen fuera de la cuota de reenvíos aceptados y la retención queda pendiente de revisión jurídica. Precisa D194 y D197 |
+| D200 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270126120000_resultado_incierto_y_plazo_compartido` sin aplicar en ninguna base real) (sección 8.18).* Plazo compartido del proveedor: la fecha de reanudación de un `Retry-After` válido se guarda en el ámbito real que limita el proveedor (cuenta, credencial o instancia), y la respetan todos los avisos que usan ese ámbito. Se actualiza de forma atómica ante respuestas concurrentes y nunca se acorta. Se conserva D198: hasta 24 horas se programa solo, por encima queda en revisión operativa, y el reenvío manual tampoco se adelanta. Precisa D196 y D198 |
+| D201 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270126120000_resultado_incierto_y_plazo_compartido` sin aplicar en ninguna base real) (sección 8.18).* Resultado incierto de un envío: el intento se registra de forma durable antes de llamar al proveedor, con una clave de idempotencia estable si el proveedor la admite. Si no se puede guardar la respuesta, el intento queda con resultado incierto y no se reintenta solo. Si el proveedor permite consultar el resultado, se reconcilia sin duplicar el correo; si no, el aviso queda en revisión operativa con la incertidumbre a la vista, y reenviarlo exige una acción explícita y auditada del soporte. Precisa D185, D187 y D188 |
+| D202 | *Aprobada el 2026-12-15; implementada, probada en una base desechable (migración `20270126120000_resultado_incierto_y_plazo_compartido` sin aplicar en ninguna base real) (sección 8.18).* Vista general de avisos en revisión: el soporte encuentra en una sola vista todos los avisos en revisión, además de verlos en cada caso, con el motivo, la fecha límite aplicable y el estado del último intento, sin datos de contacto completos. Usa los permisos existentes del soporte, las acciones que cambian el estado se registran, y ningún permiso se concede automáticamente ni se combina con los de administración de empresas. Precisa D190, D195 y D198 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -902,7 +910,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 
 **Resuelta por D177.** Qué evidencia basta para corregir un vínculo cuando nadie más demuestra control del contacto del perfil: la solicitud de la propia cuenta vinculada, con reautenticación y confirmación por su correo de acceso. Solo separa; no entrega el perfil a nadie. Si esa cuenta no confirma, el vínculo se conserva.
 
-No quedan decisiones de diseño por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador. D157 a D162 registran después las recomendaciones aprobadas sobre reactivación, pedidos e historial y auditoría de perfiles inactivos, la marca de flujos heredados, el enlace heredado de HU-12 y la historia de migraciones. D164 a D169 registran las recomendaciones aprobadas al completar la entrega 8: contacto verificable del perfil, revisión de conflictos, promociones por perfil, teléfono duplicado, registro pendiente repetido y fallo cerrado de la compra. D170 a D173 registran las recomendaciones aprobadas para resolver los reclamos conflictivos y minimizar los rechazos por teléfono. D174 registra la de un solo perfil por cuenta y D175 a D178, las de revinculación, separación y cambios del contacto. D179 a D182 registran las de retiro, avisos, cambios previos del contacto y reautenticación reforzada. D183 a D185 precisan el retiro, el aviso del primer vínculo con pedidos y la entrega de avisos. D186 a D188 separan los reintentos del correo de los límites de D80, fijan su calendario inicial y permiten el reenvío por el soporte. D189 a D193 limitan ese calendario y su variación, y dan al reenvío un permiso propio, límites y un destinatario único. D194 a D196 precisan la auditoría de los reenvíos rechazados, la separación del permiso y el alcance de `Retry-After`. D197 y D198 fijan qué guarda esa auditoría y el umbral de 24 horas para la revisión operativa.
+No quedan decisiones de diseño por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador. D157 a D162 registran después las recomendaciones aprobadas sobre reactivación, pedidos e historial y auditoría de perfiles inactivos, la marca de flujos heredados, el enlace heredado de HU-12 y la historia de migraciones. D164 a D169 registran las recomendaciones aprobadas al completar la entrega 8: contacto verificable del perfil, revisión de conflictos, promociones por perfil, teléfono duplicado, registro pendiente repetido y fallo cerrado de la compra. D170 a D173 registran las recomendaciones aprobadas para resolver los reclamos conflictivos y minimizar los rechazos por teléfono. D174 registra la de un solo perfil por cuenta y D175 a D178, las de revinculación, separación y cambios del contacto. D179 a D182 registran las de retiro, avisos, cambios previos del contacto y reautenticación reforzada. D183 a D185 precisan el retiro, el aviso del primer vínculo con pedidos y la entrega de avisos. D186 a D188 separan los reintentos del correo de los límites de D80, fijan su calendario inicial y permiten el reenvío por el soporte. D189 a D193 limitan ese calendario y su variación, y dan al reenvío un permiso propio, límites y un destinatario único. D194 a D196 precisan la auditoría de los reenvíos rechazados, la separación del permiso y el alcance de `Retry-After`. D197 y D198 fijan qué guarda esa auditoría y el umbral de 24 horas para la revisión operativa. D199 a D202 agregan el contador de rechazos suprimidos, el plazo compartido del proveedor, el resultado incierto de un envío y la vista general de los avisos en revisión.
 
 ### 7.3 Pendientes operativos
 
@@ -911,7 +919,8 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 - **Umbrales** (D80, D142, D149): los de IP y operación y las demoras adicionales se fijan después de observar métricas. La implementación empieza con D80 y con valores explícitos en configuración.
 - **Esperas de los avisos de vinculación** (D142, D187, D189): cada entorno debe definir `AVISOS_VINCULO_ESPERAS_SEGUNDOS`. `.env.example` trae el calendario inicial aprobado, que se ajusta con métricas. Sin la variable, los avisos quedan pendientes y el panel de soporte muestra el bloqueo.
 - **Máximo de `Retry-After` para la programación automática** (D196, D198): aprobado en 24 horas como valor inicial, constante en el código. Conviene contrastarlo con los plazos que documente y envíe el proveedor elegido.
-- **Auditoría de reenvíos rechazados** (D194, D197): falta la retención, con revisión jurídica, y confirmar los topes técnicos y la lista de motivos de la sección 8.17, que no son valores aprobados.
+- **Auditoría de reenvíos rechazados** (D194, D197, D199): falta la retención, también la del contador de suprimidos y la de los intentos de envío (D201), con revisión jurídica, y confirmar la lista de motivos de las secciones 8.17 y 8.18.
+- **Ámbito e idempotencia del proveedor** (D200, D201): al integrar el proveedor real hay que declarar qué ámbito limita su `Retry-After`, si admite una clave de idempotencia y si permite consultar el resultado de un envío. Nada de esto se ha comprobado (sección 8.18).
 - **Proveedor de correo** (D84, D144): no se elige en esta actualización. La implementación usa una interfaz desacoplada para configurarlo después. Bloquea producción.
 - **Soporte central** (D86, D129, D148): acceso mínimo, registro de cada recuperación y sin acceso por defecto a datos comerciales. Recomendación, no decisión: una segunda revisión interna para recuperar el acceso de una cuenta administrativa sin factores. La designación concreta del equipo y los límites de evidencia y retención son tareas operativas antes de producción. D165 también le asigna los reclamos conflictivos de perfiles, con una segunda aprobación interna para revincular historiales distintos: el mecanismo existe desde D170 (permisos de operador propios, sección 8.9), pero hace falta designar al menos dos personas, una para revisar y otra para aprobar.
 - **Retención de los rechazos por teléfono** (D173): no hay plazo definido ni purga. Debe definirse antes de producción.
@@ -1020,7 +1029,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 | Repetición de un registro pendiente | D168 (no cambia contraseña ni datos) |
 | Compra local con el dominio central configurado | D169 (no existe; fallo cerrado) |
 
-### 7.5 Estado de D43 a D96 con D97 a D198
+### 7.5 Estado de D43 a D96 con D97 a D202
 
 Las decisiones reemplazadas se conservan como historial. «En parte» significa que solo sigue vigente lo que la nota de la fila indica (sección 7.1 y sección 14 de `arquitectura-multiempresa.md`).
 
@@ -1075,7 +1084,7 @@ Las decisiones reemplazadas se conservan como historial. «En parte» significa 
 | D95 | Reemplazada | D97 |
 | D96 | Reemplazada en cuanto a identidades globales; D165 retoma su segunda aprobación para los perfiles de clientes | D97, D165 |
 
-Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D198:
+Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D202:
 
 | Decisión | Estado | Por |
 |---|---|---|
@@ -1145,12 +1154,16 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D198:
 | D187, D189, D193 | Precisadas: el límite del calendario es local y un `Retry-After` excesivo pasa a revisión operativa | D196 |
 | D194 | Precisada: códigos fijos, datos mínimos y topes | D197 |
 | D189, D191, D193, D196 | Precisadas: 24 horas como umbral de revisión, y el plazo del proveedor también bloquea el reenvío manual | D198 |
+| D194, D197 | Precisadas: se conservan los topes y se cuentan los rechazos suprimidos | D199 |
+| D196, D198 | Precisadas: el plazo del proveedor se comparte en su ámbito | D200 |
+| D185, D187, D188 | Precisadas: un resultado incierto no se reintenta solo, y reenviarlo exige aceptar el posible duplicado | D201 |
+| D190, D195, D198 | Precisadas: vista general de los avisos en revisión con los permisos existentes | D202 |
 
 ### 7.6 Estado para empezar la implementación
 
-**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D198. Con ellos, D97 a D198 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
+**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D202. Con ellos, D97 a D202 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
 
-**Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación y las esperas de los avisos de vinculación (D142, D187); contrastar con el proveedor el umbral de 24 horas (D198) y confirmar los topes técnicos de la auditoría de reenvíos rechazados (D197); elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención, incluida la de los rechazos por teléfono (D173) y, por finalidad, cuánto tiempo guardar las solicitudes de separación, la evidencia y la auditoría de reclamos y correcciones, incluidos los cambios del contacto, los avisos y los reenvíos rechazados (D177 a D180, D194), con revisión jurídica previa. No hay ningún plazo propuesto.
+**Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación y las esperas de los avisos de vinculación (D142, D187); contrastar con el proveedor el umbral de 24 horas (D198) y el ámbito, la idempotencia y la consulta de envíos (D200, D201); confirmar la lista de motivos de la auditoría de reenvíos rechazados (D197); elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención, incluida la de los rechazos por teléfono (D173) y, por finalidad, cuánto tiempo guardar las solicitudes de separación, la evidencia y la auditoría de reclamos y correcciones, incluidos los cambios del contacto, los avisos, sus intentos y los reenvíos rechazados (D177 a D180, D194, D199, D201), con revisión jurídica previa. No hay ningún plazo propuesto.
 
 **Condiciones que bloquean producción:**
 
@@ -2506,6 +2519,8 @@ Es una precaución operativa, no una decisión de producto. `operadores:aprovisi
 
 Implementado y probado en una base desechable. La migración `20270125120000_plazo_proveedor_y_rechazos_reenvio` **no se ha aplicado** en la base de desarrollo ni en ninguna base real. D195 y los permisos de los operadores no cambian.
 
+> **Precisado por D199 a D202 (sección 8.18).** Ya no valen el plazo guardado solo por aviso, la falta de un listado general, la falta de un recuento de los rechazos omitidos ni el reintento automático después de perder la respuesta del proveedor.
+
 #### Plazo del proveedor (D198)
 
 - `segundosDeRetryAfter` acepta segundos y los tres formatos de fecha HTTP, en GMT. Un valor inválido (negativo, decimal, con otra zona o con una fecha inexistente) se descarta y rige el calendario local.
@@ -2558,5 +2573,77 @@ Se usó un PostgreSQL desechable en un puerto local aleatorio, con `fsync` y `sy
 - El vencimiento de los plazos se probó cambiando las fechas en la base, no esperando el tiempo real.
 - Migración aplicada aparte sobre una base con todas las anteriores: las 154 filas conservaron sus valores, con las dos columnas nuevas vacías. La comparación con el esquema de Prisma solo muestra la diferencia de nombre de una llave de `invitaciones_dueno` que ya existía.
 - Resultados finales (2026-12-15): suite e2e completa, 130 suites y 3009 de 3009 pruebas; api, 142 suites y 2161 pruebas unitarias; web, 139 archivos y 2044 pruebas; `build`, `lint`, `format:check` y tipos de la api con sus pruebas, sin errores.
+
+No se comprobaron las pantallas visualmente ni en un navegador real.
+
+### 8.18 Estado del contador, el plazo compartido, el resultado incierto y la vista general (D199 a D202)
+
+Implementado y probado en una base desechable, con dobles del proveedor. La migración `20270126120000_resultado_incierto_y_plazo_compartido` **no se ha aplicado** en la base de desarrollo ni en ninguna base real. No se encontró ninguna contradicción con D197 ni D198.
+
+#### Contador de rechazos suprimidos (D199)
+
+- Los topes de la sección 8.17 no cambian. Cuando uno impide registrar un rechazo, `rechazos_reenvio_suprimidos` suma uno, en la misma transacción.
+- Hay una fila por motivo, tope (`repetido` por los 15 minutos, `maximo` por los 20 en 24 horas) y día UTC: como máximo 16 filas al día, sin importar cuántas solicitudes lleguen. Solo guarda el motivo, el tope, la ventana y el total. No guarda operador ni aviso.
+- Un trigger solo admite sumar de uno en uno e impide borrar. Ni la api de las empresas ni el rol de plataforma pueden leer la tabla: no hay ruta ni pantalla.
+
+#### Plazo compartido del proveedor (D200)
+
+- **Ámbito real hoy:** no hay ningún proveedor configurado. El único canal que entrega es `buzon_local`, en memoria y solo para desarrollo y pruebas, así que su ámbito es la instancia. Qué limita el proveedor real se define al integrarlo.
+- Cada adaptador declara su ámbito (`cuenta`, `credencial` o `instancia`) en `CorreoTransaccional.ambito`. La base solo guarda su huella SHA-256, en `plazos_proveedor_correo`.
+- La fecha se amplía con una sola sentencia que conserva la mayor, y un trigger impide acortarla o borrarla. El trabajador la lee con un bloqueo compartido antes de tomar un aviso, de cualquier empresa; el trigger de los intentos la vuelve a comprobar, y el reenvío manual también (409, `plazo_proveedor`).
+- Hasta 24 horas, los demás avisos siguen pendientes y salen solos al vencer. **Interpretación:** con más de 24 horas, cada aviso al que le toca salir pasa a revisión y después exige un reenvío manual. Un plazo largo puede dejar muchos avisos por reenviar uno a uno.
+- Se conserva el plazo propio del aviso (D198): rige el mayor de los dos.
+
+#### Resultado incierto (D201)
+
+- `intentos_aviso_vinculo` guarda cada intento, y se confirma en la base antes de llamar al proveedor. La clave de idempotencia sigue siendo `identificador:generacion`.
+- Solo un `ErrorCorreoTransaccional` del adaptador cuenta como rechazo y vuelve al calendario. Cualquier otro error, como una conexión cortada, deja el resultado incierto.
+- Si no se puede guardar la respuesta, se prueba una vez más y después se marca incierto. Si el proceso cae, la revisión siguiente marca incierto el intento sin respuesta cuando vence su reserva, de al menos 60 segundos. **El adaptador real debe cortar sus llamadas antes de 60 segundos.**
+- Un aviso incierto no se reintenta ni se cierra solo; lo impide también un trigger. Una respuesta tardía del mismo intento sí lo resuelve.
+- **Reconciliación:** el adaptador puede ofrecer `consultar`, que responde `aceptado`, `no_enviado` o `desconocido`. Hoy ningún canal la ofrece y solo se probó con dobles. Se consulta como máximo una vez más que las esperas del calendario, sin enviar ningún correo. `no_enviado` debe ser definitivo: devuelve el aviso al calendario.
+- **Reenvío:** el panel explica la incertidumbre. Reenviar exige `aceptaDuplicado: true`; sin él responde 409 con `impedimento: "resultado_incierto"` y el rechazo se audita con ese código. La aceptación queda en `reenvios_aviso_vinculo.acepto_duplicado`. El reenvío abre otra generación, con otra clave, así que el proveedor no puede reconocerlo como duplicado.
+
+#### Vista general (D202)
+
+- `GET /api/plataforma/avisos-vinculo/en-revision`, con `plataforma.reclamos.ver` y MFA; en la web, `/plataforma/avisos-en-revision`. Filtra por motivo y pagina de 20 en 20, del más antiguo al más reciente.
+- Muestra la empresa, el motivo, desde cuándo está en revisión, la fecha límite, el último intento, si la cuenta tiene un correo verificado y desde cuándo se puede reenviar. No devuelve correos, cuentas, perfiles ni el identificador del aviso.
+- No cambia nada: enlaza al caso o a la corrección, donde está el reenvío, con su propio permiso, reautenticación, motivo y registro. Ningún permiso se concede ni se combina.
+
+#### Datos que toca la migración
+
+Agrega tres tablas, tres tipos, tres valores a tipos existentes y dos columnas con `false` por omisión, reemplaza el `CHECK` de revisión de los avisos, crea funciones y reemplaza otras sin cambiar su firma. No cambia filas. La api anterior conserva las funciones que llama, pero no se probó contra el esquema nuevo y no registra intentos: no debe trabajar junto a la nueva. No hay reversión.
+
+Los intentos anteriores a la migración no tienen registro. Si la api se detiene mientras envía uno, ese aviso se reintenta como antes y puede llegar dos veces.
+
+#### Despliegue
+
+1. Cumplir D162: comprobar el historial de migraciones del entorno y detenerse si aplicó la versión editada de la primera. Hacer copia de seguridad.
+2. Detener la api anterior de forma ordenada, para que termine los envíos en curso, y ejecutar `npm run db:deploy`.
+3. Ejecutar `npm run db:roles`: hay dos funciones nuevas para el rol de la api y tres para el de plataforma. Sin este paso no salen avisos y fallan los detalles del soporte, la vista general y el reenvío.
+4. Iniciar la api nueva y publicar la web.
+5. Mantener sincronizados los relojes de la api y de la base.
+
+No hay variables nuevas. El permiso de reenviar se concede con el procedimiento de la sección 8.16.
+
+#### Riesgos y pendientes
+
+- **Retención** de los rechazos, el contador y los intentos: sin plazo y sin purga. Requiere revisión jurídica y bloquea producción.
+- **Proveedor real.** No se han comprobado su ámbito, su idempotencia, su `Retry-After` ni si permite consultar un envío.
+- **Sin decidir:** un aviso incierto que sí llegó sigue en revisión hasta que se reenvíe, porque no hay una acción para cerrarlo sin enviar.
+- Los demás correos (invitaciones, restablecimientos y códigos) usan el mismo proveedor, pero ni registran ni respetan el plazo compartido.
+- Un envío que ya había salido cuando llega el plazo no se puede detener.
+- No hay alertas: el soporte tiene que abrir la vista general.
+
+#### Verificado
+
+Se usó un PostgreSQL desechable en un puerto local aleatorio, con `fsync` y `synchronous_commit` desactivados, datos ficticios y destruido al terminar. Nunca se usó la base de desarrollo, una base real ni un servicio de correo.
+
+- Contador (`test/rechazos-reenvio-aviso.e2e-spec.ts`): la lógica está en SQL, así que se prueba la función aislada en transacciones revertidas: los dos topes, 520 rechazos en una sola fila, cambio de día, columnas y solo crecimiento. En `test/soporte-reclamos.e2e-spec.ts`, con solicitudes simultáneas.
+- Plazo compartido: otros avisos, servicio creado de nuevo, reenvío manual, más de 24 horas, 20 actualizaciones concurrentes desde dos empresas, envío que espera a una actualización en curso y otro ámbito que no lo hereda.
+- Resultado incierto: corte después de la respuesta del proveedor, con y sin poder registrar la incertidumbre, sin otro correo; intento visible en la base durante la llamada; respuesta tardía; consulta con resultado aceptado, no enviado, desconocido y con `Retry-After`; y reenvío con y sin aceptación. Las caídas se simularon haciendo fallar la escritura, sin matar el proceso, y los vencimientos, cambiando fechas.
+- Vista general: filtro, paginación, permisos, MFA, origen y ausencia de datos sensibles.
+- Migración aplicada aparte sobre una base con todas las anteriores y avisos en cada estado: las 154 filas conservaron sus valores, con las dos columnas nuevas en `false`. La comparación con el esquema de Prisma solo muestra la diferencia de nombre de una llave de `invitaciones_dueno` que ya existía.
+- Resultados finales (2026-12-16): suite e2e completa, 131 suites y 3031 de 3031 pruebas; api, 142 suites y 2177 pruebas unitarias; web, 139 archivos y 2047 pruebas; `build`, `lint`, `format:check` y tipos de la api con sus pruebas, sin errores.
+- Dos pruebas ajenas a este cambio fallaron de forma intermitente y pasaron al repetirlas. `cifrado-secretos.spec.ts` falló en 2 de 25 repeticiones: altera el último carácter en base64, que a veces decodifica a los mismos bytes. `FlujoPedidoCliente.test.tsx` falló una vez por tiempo de espera. No se corrigieron.
 
 No se comprobaron las pantallas visualmente ni en un navegador real.

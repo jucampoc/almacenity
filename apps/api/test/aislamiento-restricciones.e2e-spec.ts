@@ -47,6 +47,39 @@ interface CasoLlave {
   ) => Record<string, unknown> | Promise<Record<string, unknown>>;
 }
 
+async function avisoEn(cliente: PoolClient, destino: Cadena) {
+  const reclamoId = await reclamoEn(cliente, destino);
+  const evidencia = await insertar(cliente, 'evidencias_reclamo_perfil', {
+    empresa_id: destino.empresaId,
+    reclamo_id: reclamoId,
+    cliente_id: destino.cliente.id,
+    tipo: 'codigo_correo_contacto',
+  });
+  const correccion = await insertar(cliente, 'correcciones_vinculo_operador', {
+    empresa_id: destino.empresaId,
+    operacion: 'revinculacion',
+    reclamo_id: reclamoId,
+    evidencia_id: evidencia.id,
+    cliente_id: destino.cliente.id,
+    cuenta_destino_id: 2,
+    motivo: 'Motivo de prueba',
+    requiere_segunda_aprobacion: true,
+    propuesta_por: await operadorEn(cliente),
+  });
+  await insertar(cliente, 'aprobaciones_correccion_operador', {
+    correccion_id: correccion.id,
+    decision: 'aprobada',
+    motivo: 'Motivo de prueba',
+    resuelta_por: await operadorEn(cliente),
+  });
+  return insertar(cliente, 'avisos_correccion_vinculo', {
+    empresa_id: destino.empresaId,
+    correccion_id: correccion.id,
+    usuario_id: 2,
+    tipo: 'perfil_recibido',
+  });
+}
+
 async function reclamoEn(cliente: PoolClient, cadena: Cadena): Promise<number> {
   const reclamo = await insertar(cliente, 'reclamos_perfil_cliente', {
     empresa_id: cadena.empresaId,
@@ -405,36 +438,7 @@ const CASOS_LLAVE: CasoLlave[] = [
     llave: 'reenvios_aviso_vinculo_aviso_id_fkey',
     tabla: 'reenvios_aviso_vinculo',
     fila: async function (cliente, destino, propia) {
-      const reclamoId = await reclamoEn(cliente, destino);
-      const evidencia = await insertar(cliente, 'evidencias_reclamo_perfil', {
-        empresa_id: destino.empresaId,
-        reclamo_id: reclamoId,
-        cliente_id: destino.cliente.id,
-        tipo: 'codigo_correo_contacto',
-      });
-      const correccion = await insertar(cliente, 'correcciones_vinculo_operador', {
-        empresa_id: destino.empresaId,
-        operacion: 'revinculacion',
-        reclamo_id: reclamoId,
-        evidencia_id: evidencia.id,
-        cliente_id: destino.cliente.id,
-        cuenta_destino_id: 2,
-        motivo: 'Motivo de prueba',
-        requiere_segunda_aprobacion: true,
-        propuesta_por: await operadorEn(cliente),
-      });
-      await insertar(cliente, 'aprobaciones_correccion_operador', {
-        correccion_id: correccion.id,
-        decision: 'aprobada',
-        motivo: 'Motivo de prueba',
-        resuelta_por: await operadorEn(cliente),
-      });
-      const aviso = await insertar(cliente, 'avisos_correccion_vinculo', {
-        empresa_id: destino.empresaId,
-        correccion_id: correccion.id,
-        usuario_id: 2,
-        tipo: 'perfil_recibido',
-      });
+      const aviso = await avisoEn(cliente, destino);
       return {
         empresa_id: propia.empresaId,
         aviso_id: aviso.id,
@@ -444,6 +448,23 @@ const CASOS_LLAVE: CasoLlave[] = [
         intentos_anteriores: 6,
         fallo_anterior: 'envio_fallido',
         resuelto_anterior_en: new Date(),
+      };
+    },
+  },
+  {
+    llave: 'intentos_aviso_vinculo_aviso_id_fkey',
+    tabla: 'intentos_aviso_vinculo',
+    fila: async function (cliente, destino, propia) {
+      const aviso = await avisoEn(cliente, destino);
+      await cliente.query('UPDATE avisos_correccion_vinculo SET intentos = 1 WHERE id = $1', [
+        aviso.id,
+      ]);
+      return {
+        empresa_id: propia.empresaId,
+        aviso_id: aviso.id,
+        generacion: 1,
+        intento: 1,
+        ambito_hash: 'a'.repeat(64),
       };
     },
   },
@@ -967,7 +988,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
   });
 
   describe('llaves foráneas hacia registros padre de la misma empresa', function () {
-    it('cubre las 41 llaves entre tablas de negocio', async function () {
+    it('cubre las 42 llaves entre tablas de negocio', async function () {
       const llaves = await prisma.$queryRawUnsafe<{ nombre: string }[]>(
         `SELECT c."conname" AS "nombre" FROM pg_constraint c
          WHERE c."contype" = 'f' AND c."connamespace" = 'public'::regnamespace

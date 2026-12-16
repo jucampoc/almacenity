@@ -4,7 +4,11 @@ import {
   CorreoNoConfigurado,
   ErrorCorreoTransaccional,
 } from '../../comun/correo/correo-transaccional';
-import { EnvioEnlacesService } from './envio-enlaces.service';
+import {
+  AvisoNoEnviado,
+  EnvioEnlacesService,
+  ResultadoAvisoIncierto,
+} from './envio-enlaces.service';
 import { MENSAJE_ENVIO_NO_DISPONIBLE } from './mensajes-enlaces';
 
 const TOKEN = 'TokenSecretoDePrueba_0123456789abcdefghijkl';
@@ -39,8 +43,7 @@ describe('EnvioEnlacesService', function () {
   it.each([
     [new ErrorCorreoTransaccional('detalle del proveedor', 90), 90],
     [new ErrorCorreoTransaccional('detalle del proveedor'), undefined],
-    [new Error('detalle del proveedor'), undefined],
-  ])('un aviso fallido conserva solo el Retry-After', async function (causa, segundos) {
+  ])('un aviso rechazado conserva solo el Retry-After', async function (causa, segundos) {
     const buzon = new BuzonLocalCorreo('test');
     jest.spyOn(buzon, 'enviar').mockRejectedValue(causa);
     await expect(
@@ -49,6 +52,41 @@ describe('EnvioEnlacesService', function () {
       message: MENSAJE_ENVIO_NO_DISPONIBLE,
       reintentarEnSegundos: segundos,
     });
+  });
+
+  it('un error que no es una respuesta del proveedor deja el resultado incierto', async function () {
+    const buzon = new BuzonLocalCorreo('test');
+    jest.spyOn(buzon, 'enviar').mockRejectedValue(new Error('conexión cortada'));
+    const envio = new EnvioEnlacesService(buzon);
+    const error: unknown = await envio
+      .avisar('perfil_separado', 'ana@bodega.co', 'clave')
+      .catch(function (fallo: unknown) {
+        return fallo;
+      });
+    expect(error).toBeInstanceOf(ResultadoAvisoIncierto);
+    expect((error as Error).message).toBe(MENSAJE_ENVIO_NO_DISPONIBLE);
+  });
+
+  it('el buzón local no ofrece consulta: no se inventa esa capacidad', async function () {
+    const envio = new EnvioEnlacesService(new BuzonLocalCorreo('test'));
+    expect(envio.admiteConsulta()).toBe(false);
+    await expect(envio.consultar('clave')).resolves.toBe('desconocido');
+  });
+
+  it('con un doble que admite consulta entrega su resultado y traduce sus errores', async function () {
+    const consultar = jest
+      .fn()
+      .mockResolvedValueOnce('aceptado')
+      .mockRejectedValueOnce(new ErrorCorreoTransaccional('detalle', 90))
+      .mockRejectedValueOnce(new Error('conexión cortada'));
+    const envio = new EnvioEnlacesService(
+      Object.assign(new BuzonLocalCorreo('test'), { consultar }),
+    );
+    expect(envio.admiteConsulta()).toBe(true);
+    await expect(envio.consultar('clave')).resolves.toBe('aceptado');
+    expect(consultar).toHaveBeenCalledWith('clave');
+    await expect(envio.consultar('clave')).rejects.toBeInstanceOf(AvisoNoEnviado);
+    await expect(envio.consultar('clave')).rejects.toBeInstanceOf(ResultadoAvisoIncierto);
   });
 
   it('si el envío falla responde 503 genérico sin el token, el enlace ni el destinatario', async function () {

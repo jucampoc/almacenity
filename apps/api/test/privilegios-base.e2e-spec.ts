@@ -331,6 +331,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
             'aprobaciones_correccion_operador',
             'reenvios_aviso_vinculo',
             'rechazos_reenvio_aviso',
+            'rechazos_reenvio_suprimidos',
+            'plazos_proveedor_correo',
           ],
         ],
       );
@@ -390,7 +392,9 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                               'aprobaciones_reclamo_operador'::regclass,
                               'correcciones_vinculo_operador'::regclass,
                               'aprobaciones_correccion_operador'::regclass, 'reenvios_aviso_vinculo'::regclass,
-                              'rechazos_reenvio_aviso'::regclass)
+                              'rechazos_reenvio_aviso'::regclass,
+                              'rechazos_reenvio_suprimidos'::regclass,
+                              'plazos_proveedor_correo'::regclass)
            AND t.attnum > 0
            AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
              OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
@@ -454,6 +458,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         'aprobaciones_correccion_operador',
         'reenvios_aviso_vinculo',
         'rechazos_reenvio_aviso',
+        'rechazos_reenvio_suprimidos',
+        'plazos_proveedor_correo',
       ].map(function (tabla) {
         return {
           tabla,
@@ -726,6 +732,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'aprobar_reclamo_operador(text,integer,integer,text,text)',
           'asignar_codigo_empresa(text,integer,text)',
           'avisos_correccion_operador(text,integer)',
+          'avisos_en_revision_operador(text,text,text,integer,integer)',
           'avisos_reclamo_operador(text,integer)',
           'avisos_vinculo_operador(text,integer,integer)',
           'borrar_limite_plataforma(text)',
@@ -759,11 +766,13 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'reautenticar_totp_operador(text,bigint)',
           'rechazar_reenvio_sin_permiso_operador(text,integer)',
           'reenviar_aviso_operador(text,integer,integer,text)',
+          'reenviar_aviso_revisado_operador(text,integer,integer,text,text,boolean)',
           'regenerar_codigos_recuperacion_operador(text,text[])',
           'registrar_fallos_limites_plataforma(text[],integer)',
           'registrar_passkey_operador(text,text,text,text,bytea,bigint,text[],text[])',
           'registrar_totp_operador(text,text)',
           'revisar_reclamo_operador(text,integer,text,text,integer)',
+          'revision_avisos_operador(text,integer,integer,text)',
           'revocar_sesiones_operador(text)',
           'totp_operador(text)',
           'usar_codigo_recuperacion_operador(text,text,text)',
@@ -960,7 +969,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(52);
+      ).toHaveLength(55);
     }, 30_000);
   });
 
@@ -1633,6 +1642,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       ['leer el historial de migraciones', 'SELECT * FROM _prisma_migrations'],
       ['ejecutar funciones de la api', 'SELECT contar_desarrolladores_activos()'],
       ['consultar empresas con avisos', 'SELECT empresas_con_avisos_pendientes()'],
+      ['consultar el plazo del correo', "SELECT plazo_correo_vigente('')"],
+      ['cambiar el plazo del correo', "SELECT registrar_plazo_correo('cuenta', '', 1)"],
       ['crear una tabla', 'CREATE TABLE prueba_operadores (id int)'],
       ['crear una tabla temporal', 'CREATE TEMPORARY TABLE prueba_operadores (id int)'],
       ['darse CREATEROLE', 'ALTER ROLE CURRENT_USER CREATEROLE'],
@@ -1706,7 +1717,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(52);
+      ).toHaveLength(55);
     }, 30_000);
   });
 });

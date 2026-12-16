@@ -27,6 +27,7 @@ import { PaginaMisSesiones } from '../paginas/PaginaMisSesiones';
 import { PaginaSeguridadCuenta } from '../paginas/PaginaSeguridadCuenta';
 import { PaginaVerificacionMfa } from '../paginas/PaginaVerificacionMfa';
 import { DisenoPlataforma } from '../paginas/plataforma/DisenoPlataforma';
+import { PaginaAvisosRevision } from '../paginas/plataforma/PaginaAvisosRevision';
 import { PaginaCorreccion } from '../paginas/plataforma/PaginaCorreccion';
 import { PaginaCorrecciones } from '../paginas/plataforma/PaginaCorrecciones';
 import { PaginaInicioPlataforma } from '../paginas/plataforma/PaginaInicioPlataforma';
@@ -39,6 +40,7 @@ import { PaginaSolicitudes } from '../paginas/plataforma/PaginaSolicitudes';
 import {
   RUTA_CORRECCIONES,
   RUTA_PLATAFORMA,
+  RUTA_AVISOS_REVISION,
   RUTA_RECHAZOS,
   RUTA_RECLAMOS,
   RUTA_REVINCULAR,
@@ -104,6 +106,7 @@ export const rutas: RouteObject[] = [
       { path: `${RUTA_SOLICITUDES}/:id`, Component: PaginaSolicitud },
       { path: `${RUTA_REVINCULAR}/:id`, Component: PaginaRevincular },
       { path: `${RUTA_CORRECCIONES}/:id`, Component: PaginaCorreccion },
+      { path: RUTA_AVISOS_REVISION, Component: PaginaAvisosRevision },
       { path: RUTA_RECHAZOS, Component: PaginaRechazosTelefono },
     ],
   },

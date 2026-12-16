@@ -11,6 +11,7 @@ import {
   type DetalleCorreccionVinculo,
   type DetalleCasoReclamo,
   type EstadoSeparacionPerfil,
+  type PaginaAvisosEnRevision,
   type PaginaCasosReclamo,
   type PaginaCorreccionesVinculo,
   type PaginaMisPedidos,
@@ -24,8 +25,10 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
 import {
+  ambitoDePlazo,
   CORREO_TRANSACCIONAL,
   ErrorCorreoTransaccional,
+  type CorreoTransaccional,
   RETRY_AFTER_REPRESENTABLE_S,
   segundosDeRetryAfter,
 } from './../src/comun/correo/correo-transaccional';
@@ -74,6 +77,7 @@ const MAXIMO_INTENTOS_AVISO = 6;
 const TABLAS_INMUTABLES = [
   'rechazos_reenvio_aviso',
   'reenvios_aviso_vinculo',
+  'intentos_aviso_vinculo',
   'avisos_correccion_vinculo',
   ...TABLAS_AUDITORIA,
   'solicitudes_separacion_perfil',
@@ -97,13 +101,23 @@ const AVISO_PENDIENTE = {
   destinatarioVerificado: true,
   reenvioDisponibleEn: null,
   plazoProveedorEn: null,
-  enRevision: false,
+  motivoRevision: null,
+  ultimoIntento: null,
   tipo: 'perfil_separado',
   estado: 'pendiente',
   intentos: 0,
   fallo: null,
   resueltoEn: null,
 };
+
+function intentoDe(estado: 'aceptado' | 'rechazado' | 'incierto', generacion = 1) {
+  return {
+    generacion,
+    estado,
+    iniciadoEn: expect.any(String) as string,
+    resueltoEn: estado === 'incierto' ? null : (expect.any(String) as string),
+  };
+}
 
 interface Operador {
   id: number;
@@ -480,6 +494,8 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         (SELECT id FROM operadores_plataforma WHERE correo LIKE '%@${DOMINIO_CORREO}')`);
       await cliente.query(`DELETE FROM reenvios_aviso_vinculo WHERE aviso_id IN
         (SELECT id FROM avisos_correccion_vinculo WHERE usuario_id IN (${cuentas}))`);
+      await cliente.query(`DELETE FROM intentos_aviso_vinculo WHERE aviso_id IN
+        (SELECT id FROM avisos_correccion_vinculo WHERE usuario_id IN (${cuentas}))`);
       await cliente.query(`DELETE FROM avisos_correccion_vinculo WHERE correccion_id IN
         (SELECT id FROM correcciones_vinculo_operador WHERE cliente_id IN (${perfiles}))
         OR reclamo_id IN (${reclamos})`);
@@ -514,6 +530,12 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
     }
   }
 
+  async function vaciarPlazosYContador(): Promise<void> {
+    await poolPropietario().query('TRUNCATE plazos_proveedor_correo, rechazos_reenvio_suprimidos');
+  }
+
+  beforeEach(vaciarPlazosYContador);
+
   beforeAll(async function () {
     hashFrase = await hashearContrasena(FRASE);
     buzon = new BuzonLocalCorreo('test');
@@ -544,6 +566,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
   afterAll(async function () {
     await tareas.esperar();
     await limpiar();
+    await vaciarPlazosYContador();
     await limpiarEmpresaB(prisma);
     await app.close();
   });
@@ -1995,7 +2018,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       for (let vuelta = 0; vuelta < 20; vuelta += 1) {
         const { rows } = await poolPropietario().query(
           `SELECT 1 FROM avisos_correccion_vinculo
-           WHERE estado = 'pendiente' AND proximo_intento_en <= now() LIMIT 1`,
+           WHERE estado = 'pendiente' AND proximo_intento_en <= now() AND revision_desde IS NULL LIMIT 1`,
         );
         if (rows.length === 0) {
           return;
@@ -2081,6 +2104,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
           intentos: 1,
           fallo: null,
           resueltoEn: expect.any(String) as string,
+          ultimoIntento: intentoDe('aceptado'),
         },
       ]);
       expect(await perfilYPedidos(perfilId)).toEqual(antes);
@@ -2118,7 +2142,9 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
 
       const conFallo = await primerVinculoPorAprobar();
       await aprobar(conFallo.caso);
-      const envio = jest.spyOn(buzon, 'enviar').mockRejectedValue(new Error('sin canal'));
+      const envio = jest
+        .spyOn(buzon, 'enviar')
+        .mockRejectedValue(new ErrorCorreoTransaccional('sin canal'));
       try {
         await avisos.procesar();
         expect(await detalle(conFallo.caso)).toMatchObject({
@@ -2134,41 +2160,62 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       expect(await titular(conFallo.perfilId)).toBe(conFallo.cuenta.id);
     });
 
-    it('un corte entre enviar y marcar puede duplicar el correo, con la misma clave y sin repetir el vínculo (D185)', async function () {
-      const { caso, cuenta, perfilId } = await primerVinculoPorAprobar();
-      await aprobar(caso);
-      const antes = await perfilYPedidos(perfilId);
-      const decisionesAntes = await detalle(caso);
-      const marcar = jest
-        .spyOn(app.get(AvisosVinculoRepository), 'enviado')
-        .mockRejectedValueOnce(new Error('corte'));
-      try {
-        await avisos.procesar();
-        expect((await detalle(caso)).avisos).toEqual([
-          { ...AVISO_PENDIENTE, tipo: 'perfil_recibido', intentos: 1 },
-        ]);
-        await avisos.procesar();
+    it.each([
+      ['se registra la incertidumbre', false],
+      ['el proceso cae antes de registrarla', true],
+    ])(
+      'un corte entre la respuesta del proveedor y su registro deja el resultado incierto, sin otro envío: %s (D201)',
+      async function (_caso, caida) {
+        const { caso, cuenta, perfilId } = await primerVinculoPorAprobar();
+        await aprobar(caso);
+        const antes = await perfilYPedidos(perfilId);
+        const decisionesAntes = await detalle(caso);
+        const repositorio = app.get(AvisosVinculoRepository);
+        const marcar = jest.spyOn(repositorio, 'enviado').mockRejectedValue(new Error('corte'));
+        const incierto = jest.spyOn(repositorio, 'incierto');
+        if (caida) {
+          incierto.mockRejectedValue(new Error('corte'));
+        }
+        try {
+          await avisos.procesar();
+        } finally {
+          marcar.mockRestore();
+          incierto.mockRestore();
+        }
         expect(avisosA(cuenta)).toHaveLength(1);
-        await vencerEspera(caso, 'reclamo_id');
-        await avisos.procesar();
-      } finally {
-        marcar.mockRestore();
-      }
-      const [primero, segundo, ...otros] = avisosA(cuenta);
-      expect(otros).toEqual([]);
-      expect(segundo).toEqual(primero);
-      expect(primero.claveIdempotencia).toEqual(expect.any(String));
-      expect(await perfilYPedidos(perfilId)).toEqual(antes);
-      const despues = await detalle(caso);
-      expect(despues).toMatchObject({
-        estado: 'vinculado',
-        revisiones: decisionesAntes.revisiones,
-        avisos: [{ estado: 'enviado', intentos: 2 }],
-      });
-      expect(await prisma.avisoCorreccionVinculo.count({ where: { reclamoId: caso } })).toBe(1);
-    });
+        if (caida) {
+          expect((await detalle(caso)).avisos).toMatchObject([
+            { motivoRevision: null, ultimoIntento: { estado: 'en_curso' } },
+          ]);
+          await avisos.procesar();
+          expect((await detalle(caso)).avisos[0].motivoRevision).toBeNull();
+        }
+        for (let vuelta = 0; vuelta < 3; vuelta += 1) {
+          await vencerEspera(caso, 'reclamo_id');
+          await avisos.procesar();
+        }
+        expect(avisosA(cuenta)).toHaveLength(1);
+        expect((await detalle(caso)).avisos).toEqual([
+          {
+            ...AVISO_PENDIENTE,
+            tipo: 'perfil_recibido',
+            proximoIntentoEn: null,
+            intentos: 1,
+            fallo: 'resultado_incierto',
+            motivoRevision: 'resultado_incierto',
+            ultimoIntento: intentoDe('incierto'),
+          },
+        ]);
+        expect(await perfilYPedidos(perfilId)).toEqual(antes);
+        expect(await detalle(caso)).toMatchObject({
+          estado: 'vinculado',
+          revisiones: decisionesAntes.revisiones,
+        });
+        expect(await prisma.avisoCorreccionVinculo.count({ where: { reclamoId: caso } })).toBe(1);
+      },
+    );
 
-    it('un corte en el último intento no abre otro: el aviso se cierra sin enviar de nuevo', async function () {
+    it('un aviso anterior a los intentos registrados que agotó el calendario se cierra sin enviar de nuevo', async function () {
       const { caso, cuenta } = await primerVinculoPorAprobar();
       await aprobar(caso);
       for (let intento = 0; intento < MAXIMO_INTENTOS_AVISO; intento += 1) {
@@ -2189,7 +2236,9 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
 
     it('cada espera sigue el calendario aprobado, con una variación que solo la alarga (D187)', async function () {
       const { id } = await separacionCompleta();
-      const envio = jest.spyOn(buzon, 'enviar').mockRejectedValue(new Error('sin canal'));
+      const envio = jest
+        .spyOn(buzon, 'enviar')
+        .mockRejectedValue(new ErrorCorreoTransaccional('sin canal'));
       const esperas: number[] = [];
       try {
         for (let intento = 1; intento < MAXIMO_INTENTOS_AVISO; intento += 1) {
@@ -2274,6 +2323,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         intentos: 1,
         fallo: null,
         resueltoEn: expect.any(String) as string,
+        ultimoIntento: intentoDe('aceptado'),
       };
       expect((await correccion(id)).avisos).toEqual([
         { ...enviado, tipo: 'perfil_separado' },
@@ -2299,11 +2349,18 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
 
     it('un fallo se reintenta después de la espera y no duplica ni deshace la corrección', async function () {
       const { cuenta, perfilId, id } = await separacionCompleta();
-      const envio = jest.spyOn(buzon, 'enviar').mockRejectedValue(new Error('sin canal'));
+      const envio = jest
+        .spyOn(buzon, 'enviar')
+        .mockRejectedValue(new ErrorCorreoTransaccional('sin canal'));
       try {
         await avisos.procesar();
         expect((await correccion(id)).avisos).toEqual([
-          { ...AVISO_PENDIENTE, intentos: 1, fallo: 'envio_fallido' },
+          {
+            ...AVISO_PENDIENTE,
+            intentos: 1,
+            fallo: 'envio_fallido',
+            ultimoIntento: intentoDe('rechazado'),
+          },
         ]);
         await avisos.procesar();
         expect(envio).toHaveBeenCalledTimes(1);
@@ -2324,7 +2381,9 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
 
     it('después del último intento queda registrado como no entregado y el resultado se conserva', async function () {
       const { perfilId, id } = await separacionCompleta();
-      const envio = jest.spyOn(buzon, 'enviar').mockRejectedValue(new Error('sin canal'));
+      const envio = jest
+        .spyOn(buzon, 'enviar')
+        .mockRejectedValue(new ErrorCorreoTransaccional('sin canal'));
       try {
         for (let intento = 0; intento <= MAXIMO_INTENTOS_AVISO; intento += 1) {
           await avisos.procesar();
@@ -2390,6 +2449,8 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
   });
 
   describe('reenvío manual y reintentos de avisos (D186 a D193)', function () {
+    const AMBITO = ambitoDePlazo({ tipo: 'instancia', identificador: 'buzon_local' });
+    const ACEPTA_DUPLICADO = { aceptaDuplicado: true };
     const MOTIVO_REENVIO = 'El canal de correo volvió a funcionar';
 
     async function filaAviso(caso: number) {
@@ -2424,8 +2485,20 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       );
     }
 
+    async function tomarYPerder(avisoId: number) {
+      const tomado = await app.get(AvisosVinculoRepository).tomar(1, [60_000], AMBITO);
+      if (tomado?.id !== avisoId) {
+        throw new Error('No se tomó el aviso');
+      }
+      await vencer(avisoId);
+      await avisos.procesar();
+      return tomado;
+    }
+
     async function agotar(avisoId: number): Promise<(string | undefined)[]> {
-      const envio = jest.spyOn(buzon, 'enviar').mockRejectedValue(new Error('sin canal'));
+      const envio = jest
+        .spyOn(buzon, 'enviar')
+        .mockRejectedValue(new ErrorCorreoTransaccional('sin canal'));
       try {
         for (let intento = 0; intento < MAXIMO_INTENTOS_AVISO; intento += 1) {
           await vencer(avisoId);
@@ -2439,16 +2512,27 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       }
     }
 
-    function pedirReenvio(avisoId: number, generacion: number, persona = reenviadora) {
+    function pedirReenvio(
+      avisoId: number,
+      generacion: number,
+      persona = reenviadora,
+      adicional: object = {},
+    ) {
       return enviar(`/api/plataforma/avisos-vinculo/${avisoId}/reenvio`, persona.sesion, {
         generacion,
         motivo: MOTIVO_REENVIO,
+        ...adicional,
       });
     }
 
-    async function reenviar(avisoId: number, generacion: number, persona = reenviadora) {
+    async function reenviar(
+      avisoId: number,
+      generacion: number,
+      persona = reenviadora,
+      adicional: object = {},
+    ) {
       await reautenticar(persona);
-      return pedirReenvio(avisoId, generacion, persona);
+      return pedirReenvio(avisoId, generacion, persona, adicional);
     }
 
     async function fotoDelNegocio(caso: number, perfilId: number, cuentaId: number) {
@@ -2527,6 +2611,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         motivo: MOTIVO_REENVIO,
         solicitadoPor: 'Operador de soporte',
         solicitadoEn: expect.any(String) as string,
+        aceptoDuplicado: false,
         anterior: {
           intentos: MAXIMO_INTENTOS_AVISO,
           fallo: 'envio_fallido',
@@ -2540,6 +2625,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
           tipo: 'perfil_recibido',
           generacion: 2,
           reenvios: [reenvio],
+          ultimoIntento: intentoDe('rechazado'),
           reenvioDisponibleEn: expect.any(String) as string,
         },
       ]);
@@ -2555,14 +2641,14 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         await avisos.procesar();
         await vencer(avisoId);
         await avisos.procesar();
+        expect(marcar).toHaveBeenCalledTimes(2);
       } finally {
         marcar.mockRestore();
       }
       const recibidos = mensajesPara(buzon, cuenta.correo).filter(function (mensaje) {
         return mensaje.asunto.startsWith('Un perfil de cliente');
       });
-      expect(recibidos).toHaveLength(2);
-      expect(recibidos[0]).toEqual(recibidos[1]);
+      expect(recibidos).toHaveLength(1);
       expect(recibidos[0].claveIdempotencia).toBe(`${identificador}:2`);
       for (const reservado of [cuenta.correo, NOMBRE_PERFIL, MOTIVO_REENVIO, 'pedido', 'http']) {
         expect(recibidos[0].texto).not.toContain(reservado);
@@ -2570,7 +2656,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       expect((await detalle(caso)).avisos[0]).toMatchObject({
         generacion: 2,
         estado: 'enviado',
-        intentos: 2,
+        intentos: 1,
         reenvios: [reenvio],
       });
       expect((await filaAviso(caso)).identificador).toBe(identificador);
@@ -2753,22 +2839,26 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
 
     it('un intento tardío de la generación anterior no cambia la nueva', async function () {
       const { caso, avisoId } = await vinculoAvisado();
-      const repositorio = app.get(AvisosVinculoRepository);
-      const tardio = await repositorio.tomar(1, [60_000]);
+      const tardio = await tomarYPerder(avisoId);
       expect(tardio).toMatchObject({ id: avisoId, generacion: 1, intentos: 1 });
-      if (!tardio) {
-        throw new Error('No se tomó el aviso');
-      }
-      await agotar(avisoId);
-      await reenviar(avisoId, 1);
+      expect((await reenviar(avisoId, 1, reenviadora, ACEPTA_DUPLICADO)).status).toBe(200);
+      const repositorio = app.get(AvisosVinculoRepository);
       await repositorio.enviado(tardio);
-      await repositorio.fallido(tardio, 'envio_fallido', null, null);
+      await repositorio.rechazado(tardio, null, null, AMBITO);
+      await repositorio.incierto(tardio, true);
       expect(await filaAviso(caso)).toMatchObject({
         estado: 'pendiente',
         generacion: 2,
         intentos: 0,
         ultimoFallo: null,
+        resultadoIncierto: false,
       });
+      expect(
+        await prisma.intentoAvisoVinculo.findMany({
+          where: { avisoId },
+          select: { generacion: true, estado: true },
+        }),
+      ).toEqual([{ generacion: 1, estado: 'aceptado' }]);
     });
 
     it('respeta el Retry-After del proveedor cuando es mayor que la espera', async function () {
@@ -2922,6 +3012,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
             [avisoId],
           );
           await cliente.query('ALTER TABLE avisos_correccion_vinculo ENABLE TRIGGER USER');
+          await cliente.query('TRUNCATE plazos_proveedor_correo');
           await cliente.query('COMMIT');
         } catch (error) {
           await cliente.query('ROLLBACK');
@@ -2937,6 +3028,14 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
           [persona.id],
         );
         return rows;
+      }
+
+      async function suprimidos() {
+        const { rows } = await poolPropietario().query(
+          `SELECT motivo::text, tope::text, total::int FROM rechazos_reenvio_suprimidos
+           ORDER BY motivo::text, tope::text`,
+        );
+        return rows as unknown[];
       }
 
       async function motivosDe(persona: Operador) {
@@ -2991,6 +3090,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         const programado = await tiempos(exacto.avisoId);
         expect(programado).toMatchObject({ estado: 'pendiente', revision: false });
         cerca(programado.proximo, DIA_S);
+        await vaciarPlazosYContador();
 
         const largo = await vinculoAvisado();
         expect(await fallarCon(String(DIA_S + 1))).toBe(1);
@@ -3011,7 +3111,10 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
           expect(guardado).toMatchObject({ estado: 'pendiente', revision: true });
           cerca(guardado.plazo, segundos);
           const [aviso] = (await detalle(caso)).avisos;
-          expect(aviso).toMatchObject({ enRevision: true, proximoIntentoEn: null });
+          expect(aviso).toMatchObject({
+            motivoRevision: 'plazo_proveedor',
+            proximoIntentoEn: null,
+          });
           expect(new Date(aviso.plazoProveedorEn as string).getTime()).toBeGreaterThan(
             Date.now() + (segundos - 60) * 1000,
           );
@@ -3032,7 +3135,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         await vencer(avisoId);
         expect(await fallarCon(undefined)).toBe(0);
         expect((await detalle(caso)).avisos[0]).toMatchObject({
-          enRevision: true,
+          motivoRevision: 'plazo_proveedor',
           plazoProveedorEn: null,
           reenvioDisponibleEn: null,
         });
@@ -3079,7 +3182,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         );
         expect(await fallarCon(undefined, reiniciado)).toBe(0);
         expect((await detalle(caso)).avisos[0]).toMatchObject({
-          enRevision: false,
+          motivoRevision: null,
           plazoProveedorEn: expect.any(String) as string,
         });
         const temprano = await reenviar(avisoId, 1);
@@ -3107,47 +3210,35 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       it('un reinicio en revisión conserva la espera, y el plazo no se acorta', async function () {
         const { avisoId } = await vinculoAvisado();
         const repositorio = app.get(AvisosVinculoRepository);
-        const primero = await repositorio.tomar(1, [60_000]);
-        if (primero?.id !== avisoId) {
+        const tomado = await repositorio.tomar(1, [60_000], AMBITO);
+        if (tomado?.id !== avisoId) {
           throw new Error('No se tomó el aviso');
         }
-        await vencer(avisoId);
-        const segundo = await repositorio.tomar(1, [60_000]);
-        if (!segundo) {
-          throw new Error('No se tomó el segundo intento');
-        }
-        await repositorio.fallido(segundo, 'envio_fallido', 60_000, 7_200_000);
-        await repositorio.fallido(primero, 'envio_fallido', 60_000, 600_000);
+        await repositorio.rechazado(tomado, 60_000, 7_200_000, AMBITO);
+        await repositorio.rechazado(tomado, 60_000, 600_000, AMBITO);
         cerca((await tiempos(avisoId)).plazo, 7200);
-        await repositorio.fallido(primero, 'envio_fallido', 60_000, 10_800_000);
+        await repositorio.rechazado(tomado, 60_000, 10_800_000, AMBITO);
         const ampliado = await tiempos(avisoId);
         cerca(ampliado.plazo, 10_800);
         expect(ampliado.proximo).toBe(ampliado.plazo);
-        await repositorio.fallido(primero, 'envio_fallido', 60_000, 2 * DIA_S * 1000);
-        expect(await tiempos(avisoId)).toMatchObject({ revision: true, intentos: 2 });
+        await repositorio.rechazado(tomado, 60_000, 2 * DIA_S * 1000, AMBITO);
+        expect(await tiempos(avisoId)).toMatchObject({ revision: true, intentos: 1 });
         await expect(
           poolPropietario().query(
             'UPDATE avisos_correccion_vinculo SET no_reintentar_antes_de = now() WHERE id = $1',
             [avisoId],
           ),
         ).rejects.toMatchObject({ code: CHECK_INCUMPLIDO });
-        await repositorio.enviado(primero);
+        await repositorio.enviado(tomado);
         expect(await tiempos(avisoId)).toMatchObject({ estado: 'enviado' });
       });
 
       it('una respuesta tardía de otra generación también frena la nueva', async function () {
         const { avisoId } = await vinculoAvisado();
         const repositorio = app.get(AvisosVinculoRepository);
-        const tardio = await repositorio.tomar(1, [60_000]);
-        if (tardio?.id !== avisoId) {
-          throw new Error('No se tomó el aviso');
-        }
-        await agotar(avisoId);
-        await repositorio.fallido(tardio, 'envio_fallido', 60_000, 3_600_000);
-        expect((await reenviar(avisoId, 1)).status).toBe(409);
-        await pasarPlazo(avisoId);
-        expect((await reenviar(avisoId, 1)).status).toBe(200);
-        await repositorio.fallido(tardio, 'envio_fallido', 60_000, 2 * DIA_S * 1000);
+        const tardio = await tomarYPerder(avisoId);
+        expect((await reenviar(avisoId, 1, reenviadora, ACEPTA_DUPLICADO)).status).toBe(200);
+        await repositorio.rechazado(tardio, 60_000, 2 * DIA_S * 1000, AMBITO);
         expect(await tiempos(avisoId)).toMatchObject({
           estado: 'pendiente',
           revision: true,
@@ -3241,6 +3332,10 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
           expect(respuesta.status).toBe(403);
         }
         expect(await rechazosDe(persona)).toHaveLength(20);
+        expect(await suprimidos()).toEqual([
+          { motivo: 'sin_reautenticacion', tope: 'maximo', total: 6 },
+          { motivo: 'sin_reautenticacion', tope: 'repetido', total: 4 },
+        ]);
         expect((await reenviar(1_900_000_000, 1, persona)).status).toBe(404);
         expect((await motivosDe(persona)).at(-1)).toEqual([1_900_000_000, 'aviso_inexistente']);
 
@@ -3281,13 +3376,498 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
           const cliente = new pg.Client({ connectionString: url });
           await cliente.connect();
           try {
-            await expect(
-              cliente.query('SELECT 1 FROM rechazos_reenvio_aviso'),
-            ).rejects.toMatchObject({ code: PRIVILEGIO_INSUFICIENTE });
+            for (const tabla of [
+              'rechazos_reenvio_aviso',
+              'rechazos_reenvio_suprimidos',
+              'plazos_proveedor_correo',
+            ]) {
+              await expect(cliente.query(`SELECT 1 FROM ${tabla}`)).rejects.toMatchObject({
+                code: PRIVILEGIO_INSUFICIENTE,
+              });
+            }
           } finally {
             await cliente.end();
           }
         }
+      });
+    });
+
+    describe('plazo compartido del proveedor (D200)', function () {
+      async function plazoDelAmbito(): Promise<number | null> {
+        const { rows } = await poolPropietario().query<{ segundos: number }>(
+          `SELECT extract(epoch FROM no_enviar_antes_de - now())::float8 AS segundos
+           FROM plazos_proveedor_correo WHERE ambito_hash = $1`,
+          [AMBITO.huella],
+        );
+        return rows[0]?.segundos ?? null;
+      }
+
+      async function enviosDe(causa: Error | null, servicio = avisos): Promise<number> {
+        const envio = jest.spyOn(buzon, 'enviar');
+        if (causa) {
+          envio.mockRejectedValue(causa);
+        }
+        try {
+          await servicio.procesar();
+          return envio.mock.calls.length;
+        } finally {
+          envio.mockRestore();
+        }
+      }
+
+      async function vencerAmbito(): Promise<void> {
+        await poolPropietario().query('TRUNCATE plazos_proveedor_correo');
+      }
+
+      it('el plazo de un aviso frena a los demás, también tras un reinicio y al reenviar a mano', async function () {
+        const agotado = await vinculoAvisado();
+        await agotar(agotado.avisoId);
+        const primero = await vinculoAvisado();
+        const segundo = await vinculoAvisado();
+        expect(await enviosDe(new ErrorCorreoTransaccional('ocupado', 7200))).toBe(1);
+        const plazo = await plazoDelAmbito();
+        expect(plazo).toBeGreaterThan(7170);
+        expect(plazo).toBeLessThanOrEqual(7201);
+
+        const reiniciado = new AvisosVinculoService(
+          app.get(AvisosVinculoRepository),
+          app.get(EnvioEnlacesService),
+          app.get(ConfigService),
+        );
+        await vencer(primero.avisoId);
+        await vencer(segundo.avisoId);
+        expect(await enviosDe(null, reiniciado)).toBe(0);
+        expect(await filaAviso(segundo.caso)).toMatchObject({
+          estado: 'pendiente',
+          intentos: 0,
+          revisionDesde: null,
+        });
+        expect((await detalle(segundo.caso)).avisos[0].plazoProveedorEn).toEqual(
+          expect.any(String),
+        );
+        const manual = await reenviar(agotado.avisoId, 1);
+        expect(manual.status).toBe(409);
+        expect(manual.body).toMatchObject({ impedimento: 'plazo_proveedor' });
+
+        await vencerAmbito();
+        expect(await enviosDe(null)).toBe(1);
+        expect(await filaAviso(segundo.caso)).toMatchObject({ estado: 'enviado', intentos: 1 });
+        expect((await reenviar(agotado.avisoId, 1)).status).toBe(200);
+      });
+
+      it('un plazo compartido de más de 24 horas deja en revisión a los avisos que ya tocaba enviar', async function () {
+        const primero = await vinculoAvisado();
+        const segundo = await vinculoAvisado();
+        expect(await enviosDe(new ErrorCorreoTransaccional('ocupado', 2 * 86_400))).toBe(1);
+        await avisos.procesar();
+        for (const [{ caso }, intentos, fallo] of [
+          [primero, 1, 'envio_fallido'],
+          [segundo, 0, 'plazo_proveedor'],
+        ] as const) {
+          expect((await detalle(caso)).avisos[0]).toMatchObject({
+            estado: 'pendiente',
+            intentos,
+            fallo,
+            motivoRevision: 'plazo_proveedor',
+          });
+        }
+        await vencerAmbito();
+        expect(await enviosDe(null)).toBe(0);
+      });
+
+      it('respuestas concurrentes conservan el plazo mayor, desde cualquier empresa', async function () {
+        const repositorio = app.get(AvisosVinculoRepository);
+        const minutos = Array.from({ length: 20 }, function (_vacio, indice) {
+          return ((indice * 7) % 20) + 1;
+        });
+        await Promise.all(
+          minutos.map(function (minuto, indice) {
+            return repositorio.aplazarAmbito(
+              indice % 2 === 0 ? 1 : semillaB.empresaId,
+              AMBITO,
+              minuto * 60_000,
+            );
+          }),
+        );
+        const plazo = await plazoDelAmbito();
+        expect(plazo).toBeGreaterThan(1170);
+        expect(plazo).toBeLessThanOrEqual(1201);
+        const { rows } = await poolPropietario().query(
+          'SELECT tipo::text, ambito_hash FROM plazos_proveedor_correo',
+        );
+        expect(rows).toEqual([{ tipo: 'instancia', ambito_hash: AMBITO.huella }]);
+        for (const sentencia of [
+          'UPDATE plazos_proveedor_correo SET no_enviar_antes_de = now()',
+          'DELETE FROM plazos_proveedor_correo',
+        ]) {
+          await expect(poolPropietario().query(sentencia)).rejects.toMatchObject({
+            code: CHECK_INCUMPLIDO,
+          });
+        }
+      });
+
+      it('mientras otra respuesta amplía el plazo, el envío espera y lo respeta', async function () {
+        const { caso } = await vinculoAvisado();
+        const repositorio = app.get(AvisosVinculoRepository);
+        await repositorio.aplazarAmbito(1, AMBITO, 1);
+        const cliente = await poolPropietario().connect();
+        const envio = jest.spyOn(buzon, 'enviar');
+        try {
+          await cliente.query('BEGIN');
+          await cliente.query(`SELECT registrar_plazo_correo('instancia', $1, 600000)`, [
+            AMBITO.huella,
+          ]);
+          const enCurso = avisos.procesar();
+          await new Promise(function (listo) {
+            setTimeout(listo, 300);
+          });
+          expect(envio).not.toHaveBeenCalled();
+          await cliente.query('COMMIT');
+          await enCurso;
+          expect(envio).not.toHaveBeenCalled();
+        } finally {
+          await cliente.query('ROLLBACK');
+          cliente.release();
+          envio.mockRestore();
+        }
+        expect(await filaAviso(caso)).toMatchObject({ estado: 'pendiente', intentos: 0 });
+      });
+
+      it('otro ámbito no hereda el plazo, y la base no deja empezar un intento dentro de él', async function () {
+        const { avisoId } = await vinculoAvisado();
+        const repositorio = app.get(AvisosVinculoRepository);
+        await repositorio.aplazarAmbito(1, AMBITO, 600_000);
+        expect(await repositorio.tomar(1, [60_000], AMBITO)).toBeNull();
+        const otro = ambitoDePlazo({ tipo: 'cuenta', identificador: 'cuenta-ficticia' });
+        expect(await repositorio.tomar(1, [60_000], otro)).toMatchObject({ id: avisoId });
+        await expect(
+          poolPropietario().query(
+            `INSERT INTO intentos_aviso_vinculo (empresa_id, aviso_id, generacion, intento, ambito_hash)
+             VALUES (1, $1, 1, 2, $2)`,
+            [avisoId, AMBITO.huella],
+          ),
+        ).rejects.toMatchObject({ code: CHECK_INCUMPLIDO });
+      });
+    });
+
+    describe('resultado incierto (D201)', function () {
+      const doble = function () {
+        return buzon as CorreoTransaccional & { consultar?: jest.Mock };
+      };
+
+      afterEach(function () {
+        delete doble().consultar;
+      });
+
+      function avisosRecibidos(cuenta: Cuenta): number {
+        return mensajesPara(buzon, cuenta.correo).filter(function (mensaje) {
+          return mensaje.asunto.startsWith('Un perfil de cliente');
+        }).length;
+      }
+
+      async function dejarIncierto() {
+        const vinculo = await vinculoAvisado();
+        const envio = jest
+          .spyOn(buzon, 'enviar')
+          .mockRejectedValue(new Error('conexión cortada después de enviar'));
+        try {
+          await avisos.procesar();
+        } finally {
+          envio.mockRestore();
+        }
+        return vinculo;
+      }
+
+      async function vencerConsulta(avisoId: number): Promise<void> {
+        await poolPropietario().query(
+          `UPDATE intentos_aviso_vinculo SET proxima_consulta_en = now() - interval '1 second'
+           WHERE aviso_id = $1 AND proxima_consulta_en IS NOT NULL`,
+          [avisoId],
+        );
+      }
+
+      it('el intento queda confirmado en la base antes de llamar al proveedor', async function () {
+        const { avisoId } = await vinculoAvisado();
+        const vistos: unknown[] = [];
+        const envio = jest.spyOn(buzon, 'enviar').mockImplementation(async function () {
+          const { rows } = await poolPropietario().query(
+            'SELECT generacion, intento, estado::text FROM intentos_aviso_vinculo WHERE aviso_id = $1',
+            [avisoId],
+          );
+          vistos.push(...(rows as unknown[]));
+        });
+        try {
+          await avisos.procesar();
+        } finally {
+          envio.mockRestore();
+        }
+        expect(vistos).toEqual([{ generacion: 1, intento: 1, estado: 'en_curso' }]);
+      });
+
+      it('sin respuesta del proveedor queda en revisión y no se reintenta; reenviar exige aceptar el duplicado', async function () {
+        const { caso, cuenta, perfilId, avisoId } = await dejarIncierto();
+        const antes = await fotoDelNegocio(caso, perfilId, cuenta.id);
+        for (let vuelta = 0; vuelta < 3; vuelta += 1) {
+          await vencer(avisoId);
+          await avisos.procesar();
+        }
+        expect(avisosRecibidos(cuenta)).toBe(0);
+        expect((await detalle(caso)).avisos[0]).toMatchObject({
+          estado: 'pendiente',
+          intentos: 1,
+          motivoRevision: 'resultado_incierto',
+          ultimoIntento: { estado: 'incierto' },
+        });
+        for (const sentencia of [
+          'UPDATE avisos_correccion_vinculo SET intentos = intentos + 1 WHERE id = $1',
+          `UPDATE avisos_correccion_vinculo SET resultado_incierto = false, revision_desde = NULL,
+             ultimo_fallo = NULL WHERE id = $1`,
+          'DELETE FROM intentos_aviso_vinculo WHERE aviso_id = $1',
+        ]) {
+          await expect(poolPropietario().query(sentencia, [avisoId])).rejects.toMatchObject({
+            code: CHECK_INCUMPLIDO,
+          });
+        }
+
+        const persona = await operador([VER, REENVIAR]);
+        for (const adicional of [{}, { aceptaDuplicado: false }]) {
+          const negado = await reenviar(avisoId, 1, persona, adicional);
+          expect(negado.status).toBe(409);
+          expect(negado.body).toMatchObject({ impedimento: 'resultado_incierto' });
+        }
+        const { rows } = await poolPropietario().query(
+          'SELECT aviso_id, motivo::text FROM rechazos_reenvio_aviso WHERE operador_id = $1',
+          [persona.id],
+        );
+        expect(rows).toEqual([{ aviso_id: avisoId, motivo: 'resultado_incierto' }]);
+        expect(await prisma.reenvioAvisoVinculo.count({ where: { avisoId } })).toBe(0);
+
+        expect((await reenviar(avisoId, 1, persona, ACEPTA_DUPLICADO)).body).toEqual({
+          id: avisoId,
+          generacion: 2,
+        });
+        expect((await detalle(caso)).avisos[0].reenvios).toMatchObject([
+          {
+            generacion: 2,
+            aceptoDuplicado: true,
+            anterior: { intentos: 1, fallo: 'resultado_incierto' },
+          },
+        ]);
+        await avisos.procesar();
+        expect(avisosRecibidos(cuenta)).toBe(1);
+        expect(await filaAviso(caso)).toMatchObject({ estado: 'enviado', generacion: 2 });
+        expect(await fotoDelNegocio(caso, perfilId, cuenta.id)).toEqual(antes);
+      });
+
+      it('una respuesta tardía del mismo intento resuelve la incertidumbre', async function () {
+        const aceptado = await vinculoAvisado();
+        const repositorio = app.get(AvisosVinculoRepository);
+        await repositorio.enviado(await tomarYPerder(aceptado.avisoId));
+        expect((await detalle(aceptado.caso)).avisos[0]).toMatchObject({
+          estado: 'enviado',
+          motivoRevision: null,
+          ultimoIntento: { estado: 'aceptado' },
+        });
+
+        const rechazado = await vinculoAvisado();
+        const tardio = await tomarYPerder(rechazado.avisoId);
+        await repositorio.rechazado(tardio, 60_000, null, AMBITO);
+        expect((await detalle(rechazado.caso)).avisos[0]).toMatchObject({
+          estado: 'pendiente',
+          fallo: 'envio_fallido',
+          motivoRevision: null,
+          ultimoIntento: { estado: 'rechazado' },
+        });
+      });
+
+      it('con un proveedor simulado que permite consultar, un envío aceptado se cierra sin otro correo', async function () {
+        const consultar = jest.fn().mockResolvedValue('desconocido');
+        doble().consultar = consultar;
+        const { caso, cuenta, avisoId } = await dejarIncierto();
+        const { identificador } = await filaAviso(caso);
+        await avisos.procesar();
+        expect(consultar).toHaveBeenCalledWith(`${identificador}:1`);
+        expect((await detalle(caso)).avisos[0].motivoRevision).toBe('resultado_incierto');
+        await avisos.procesar();
+        expect(consultar).toHaveBeenCalledTimes(1);
+
+        await vencerConsulta(avisoId);
+        consultar.mockResolvedValue('aceptado');
+        await avisos.procesar();
+        expect(avisosRecibidos(cuenta)).toBe(0);
+        expect((await detalle(caso)).avisos[0]).toMatchObject({
+          estado: 'enviado',
+          intentos: 1,
+          motivoRevision: null,
+        });
+      });
+
+      it('si la consulta confirma que no se envió, vuelve al calendario', async function () {
+        doble().consultar = jest.fn().mockResolvedValue('no_enviado');
+        const { caso, cuenta, avisoId } = await dejarIncierto();
+        await avisos.procesar();
+        expect((await detalle(caso)).avisos[0]).toMatchObject({
+          estado: 'pendiente',
+          fallo: 'envio_fallido',
+          motivoRevision: null,
+        });
+        await vencer(avisoId);
+        await avisos.procesar();
+        expect(avisosRecibidos(cuenta)).toBe(1);
+        expect(await filaAviso(caso)).toMatchObject({ estado: 'enviado', intentos: 2 });
+      });
+
+      it('las consultas se acaban, respetan el plazo compartido y nunca envían', async function () {
+        const consultar = jest.fn().mockResolvedValue('desconocido');
+        doble().consultar = consultar;
+        const { caso, cuenta, avisoId } = await dejarIncierto();
+        for (let vuelta = 0; vuelta < MAXIMO_INTENTOS_AVISO + 3; vuelta += 1) {
+          await vencerConsulta(avisoId);
+          await avisos.procesar();
+        }
+        expect(consultar).toHaveBeenCalledTimes(MAXIMO_INTENTOS_AVISO);
+
+        const otro = await dejarIncierto();
+        consultar.mockClear().mockRejectedValue(new ErrorCorreoTransaccional('ocupado', 900));
+        await avisos.procesar();
+        await vencerConsulta(otro.avisoId);
+        await avisos.procesar();
+        expect(consultar).toHaveBeenCalledTimes(1);
+        for (const { id, persona } of [
+          { id: caso, persona: cuenta },
+          { id: otro.caso, persona: otro.cuenta },
+        ]) {
+          expect((await detalle(id)).avisos[0].motivoRevision).toBe('resultado_incierto');
+          expect(avisosRecibidos(persona)).toBe(0);
+        }
+      });
+    });
+
+    describe('vista general de los avisos en revisión (D202)', function () {
+      const RUTA = '/api/plataforma/avisos-vinculo/en-revision';
+
+      async function listar(motivo?: string): Promise<PaginaAvisosEnRevision['avisos']> {
+        const filtro = motivo ? `&motivo=${motivo}` : '';
+        const encontrados: PaginaAvisosEnRevision['avisos'] = [];
+        for (let pagina = 1; ; pagina += 1) {
+          const respuesta = await consultar(
+            `${RUTA}?pagina=${pagina}${filtro}`,
+            revisora.sesion,
+          ).expect(200);
+          const cuerpo = respuesta.body as PaginaAvisosEnRevision;
+          expect(cuerpo).toMatchObject({ pagina, porPagina: 20 });
+          encontrados.push(...cuerpo.avisos);
+          if (cuerpo.avisos.length === 0 || encontrados.length >= cuerpo.total) {
+            return encontrados;
+          }
+        }
+      }
+
+      function ids(filas: PaginaAvisosEnRevision['avisos']): number[] {
+        return filas.map(function (fila) {
+          return fila.id;
+        });
+      }
+
+      it('reúne los avisos por motivo, sin datos de contacto, y salen al reenviarlos', async function () {
+        const incierto = await vinculoAvisado();
+        await tomarYPerder(incierto.avisoId);
+        const conPlazo = await vinculoAvisado();
+        const envio = jest
+          .spyOn(buzon, 'enviar')
+          .mockRejectedValue(new ErrorCorreoTransaccional('ocupado', 2 * 86_400));
+        try {
+          await avisos.procesar();
+        } finally {
+          envio.mockRestore();
+        }
+        const normal = await vinculoAvisado();
+
+        const todos = await listar();
+        expect(ids(todos)).toEqual(expect.arrayContaining([incierto.avisoId, conPlazo.avisoId]));
+        expect(ids(todos)).not.toContain(normal.avisoId);
+        expect(new Set(ids(todos)).size).toBe(todos.length);
+        const inciertos = await listar('resultado_incierto');
+        const aplazados = await listar('plazo_proveedor');
+        expect(ids(inciertos)).not.toContain(conPlazo.avisoId);
+        expect(ids(aplazados)).not.toContain(incierto.avisoId);
+        expect(inciertos.length + aplazados.length).toBe(todos.length);
+
+        const { nombre } = await prisma.empresa.findUniqueOrThrow({ where: { id: 1 } });
+        const fila = {
+          empresa: nombre,
+          tipo: 'perfil_recibido',
+          correccionId: null,
+          generacion: 1,
+          intentos: 1,
+          revisionDesde: expect.any(String) as string,
+          plazoProveedorEn: expect.any(String) as string,
+          destinatarioVerificado: true,
+          reenvioDisponibleEn: null,
+        };
+        expect(
+          inciertos.find(function (aviso) {
+            return aviso.id === incierto.avisoId;
+          }),
+        ).toEqual({
+          ...fila,
+          id: incierto.avisoId,
+          reclamoId: incierto.caso,
+          motivoRevision: 'resultado_incierto',
+          ultimoIntento: intentoDe('incierto'),
+        });
+        expect(
+          aplazados.find(function (aviso) {
+            return aviso.id === conPlazo.avisoId;
+          }),
+        ).toEqual({
+          ...fila,
+          id: conPlazo.avisoId,
+          reclamoId: conPlazo.caso,
+          motivoRevision: 'plazo_proveedor',
+          ultimoIntento: intentoDe('rechazado'),
+        });
+        const texto = JSON.stringify(todos);
+        const { identificador } = await filaAviso(incierto.caso);
+        for (const reservado of [
+          '@',
+          incierto.cuenta.correo,
+          NOMBRE_PERFIL,
+          identificador,
+          AMBITO.huella,
+        ]) {
+          expect(texto).not.toContain(reservado);
+        }
+
+        await vaciarPlazosYContador();
+        await reenviar(incierto.avisoId, 1, reenviadora, ACEPTA_DUPLICADO);
+        expect(ids(await listar())).not.toContain(incierto.avisoId);
+      });
+
+      it('exige el permiso de ver reclamos, MFA y el origen reservado', async function () {
+        for (const permisos of [[REENVIAR], [RECHAZOS], ['plataforma.empresas.ver']]) {
+          await consultar(RUTA, (await operador(permisos)).sesion).expect(403);
+        }
+        const sinMfa = await crearOperador([VER]);
+        await consultar(RUTA, await entrar(sinMfa.correo)).expect(403);
+        await request(app.getHttpServer()).get(RUTA).set('Host', HOST_PLATAFORMA_E2E).expect(401);
+        const cuenta = await cuentaNueva();
+        const ajena = await request(app.getHttpServer())
+          .get(RUTA)
+          .set('Host', hostDeEmpresa('principal'))
+          .set('Cookie', cuenta.sesion.cookie)
+          .set('X-Almacenity-Empresa', codigoA);
+        expect([401, 403, 404]).toContain(ajena.status);
+        for (const consulta of ['motivo=otro', 'pagina=0', 'pagina=x', 'correo=1']) {
+          await consultar(`${RUTA}?${consulta}`, revisora.sesion).expect(400);
+        }
+        const directa = conPlataforma(function (cliente) {
+          return cliente.query(
+            'SELECT * FROM public.avisos_en_revision_operador($1, NULL, NULL, 0, 20)',
+            [hashDeIdentificadorSesion('inventada')],
+          );
+        });
+        await expect(directa).rejects.toMatchObject({ code: PRIVILEGIO_INSUFICIENTE });
       });
     });
   });

@@ -8,7 +8,9 @@ import type {
   ImpedimentoCorreccion,
   ImpedimentoVinculo,
   MotivoCasoReclamo,
+  MotivoRevisionAviso,
   OperacionCorreccionVinculo,
+  UltimoIntentoAviso,
 } from '@almacenity/tipos';
 import type { VarianteEtiqueta } from '../../componentes/Etiqueta';
 
@@ -24,6 +26,7 @@ export const RUTA_RECLAMOS = '/plataforma/reclamos';
 export const RUTA_CORRECCIONES = '/plataforma/correcciones-vinculo';
 export const RUTA_SOLICITUDES = '/plataforma/correcciones-vinculo/solicitudes';
 export const RUTA_REVINCULAR = '/plataforma/correcciones-vinculo/revincular';
+export const RUTA_AVISOS_REVISION = '/plataforma/avisos-en-revision';
 export const RUTA_RECHAZOS = '/plataforma/rechazos-telefono';
 export const PERMISO_VER = 'plataforma.reclamos.ver';
 export const PERMISO_REVISAR = 'plataforma.reclamos.revisar';
@@ -164,4 +167,18 @@ export const TEXTO_BLOQUEO_AVISOS: Record<BloqueoAvisos, string> = {
 export const TEXTO_FALLO_AVISO: Record<NonNullable<AvisoVinculo['fallo']>, string> = {
   sin_correo_verificado: 'La cuenta no tiene un correo de acceso verificado.',
   envio_fallido: 'El envío falló.',
+  plazo_proveedor: 'No se envió: el proveedor de correo pidió esperar.',
+  resultado_incierto: 'No se sabe si el envío llegó.',
+};
+
+export const TEXTO_MOTIVO_REVISION: Record<MotivoRevisionAviso, string> = {
+  plazo_proveedor: 'El proveedor pidió esperar más de 24 horas',
+  resultado_incierto: 'No se sabe si el correo llegó',
+};
+
+export const TEXTO_ESTADO_INTENTO: Record<UltimoIntentoAviso['estado'], string> = {
+  en_curso: 'En curso, sin respuesta todavía',
+  aceptado: 'Aceptado por el proveedor',
+  rechazado: 'Rechazado por el proveedor',
+  incierto: 'Sin respuesta confirmada',
 };

@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type {
+  AvisoEnRevision,
   AvisoVinculo,
   CorreccionVinculo,
   DetalleCasoReclamo,
@@ -40,12 +41,45 @@ const AVISO: AvisoVinculo = {
   destinatarioVerificado: true,
   reenvioDisponibleEn: null,
   plazoProveedorEn: null,
-  enRevision: false,
+  motivoRevision: null,
+  ultimoIntento: null,
 };
 const EN_REVISION: Partial<AvisoVinculo> = {
   estado: 'pendiente',
   resueltoEn: null,
-  enRevision: true,
+  motivoRevision: 'plazo_proveedor',
+};
+const INCIERTO: Partial<AvisoVinculo> = {
+  ...EN_REVISION,
+  intentos: 1,
+  fallo: 'resultado_incierto',
+  motivoRevision: 'resultado_incierto',
+  ultimoIntento: {
+    generacion: 1,
+    estado: 'incierto',
+    iniciadoEn: '2026-12-11T22:00:00.000Z',
+    resueltoEn: null,
+  },
+};
+const FILA_REVISION: AvisoEnRevision = {
+  id: 21,
+  empresa: 'Bodega de prueba',
+  tipo: 'perfil_recibido',
+  correccionId: null,
+  reclamoId: 7,
+  generacion: 1,
+  intentos: 1,
+  revisionDesde: '2026-12-11T23:00:00.000Z',
+  motivoRevision: 'resultado_incierto',
+  plazoProveedorEn: null,
+  ultimoIntento: {
+    generacion: 1,
+    estado: 'incierto',
+    iniciadoEn: '2026-12-11T22:00:00.000Z',
+    resueltoEn: null,
+  },
+  destinatarioVerificado: true,
+  reenvioDisponibleEn: null,
 };
 
 const CASO: DetalleCasoReclamo = {
@@ -620,6 +654,81 @@ describe('Soporte central', function () {
     expect(screen.getByRole('button', { name: 'Reenviar aviso' })).toBeInTheDocument();
   });
 
+  it('un resultado incierto se explica y solo se reenvía aceptando el posible duplicado', async function () {
+    vi.mocked(soporte.obtenerCaso).mockResolvedValue({
+      ...CASO,
+      estado: 'vinculado',
+      avisos: [{ ...AVISO, ...INCIERTO }],
+    });
+    vi.mocked(soporte.reenviarAviso).mockResolvedValue({ id: 21, generacion: 2 });
+    renderizar('/plataforma/reclamos/7');
+    expect(await screen.findByText(/No se sabe si el correo llegó: el/)).toBeInTheDocument();
+    expect(screen.getByText(/Sin respuesta confirmada/)).toBeInTheDocument();
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole('button', { name: 'Reenviar aviso' }));
+    await usuario.click(
+      await screen.findByRole('radio', {
+        name: /Reenviar aunque el correo pueda llegar dos veces/,
+      }),
+    );
+    await usuario.type(screen.getByLabelText('Motivo'), MOTIVO);
+    await usuario.type(await screen.findByLabelText(/Código de tu app/), '123456');
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar con el código' }));
+    await waitFor(function () {
+      expect(soporte.reenviarAviso).toHaveBeenCalledWith(21, {
+        generacion: 1,
+        motivo: MOTIVO,
+        aceptaDuplicado: true,
+      });
+    });
+  });
+
+  it('la lista general muestra los avisos en revisión, filtra y enlaza a su origen', async function () {
+    vi.mocked(soporte.listarAvisosEnRevision).mockResolvedValue({
+      avisos: [
+        FILA_REVISION,
+        {
+          ...FILA_REVISION,
+          id: 22,
+          reclamoId: null,
+          correccionId: 4,
+          motivoRevision: 'plazo_proveedor',
+          plazoProveedorEn: '2026-12-17T15:00:00.000Z',
+        },
+      ],
+      total: 41,
+      pagina: 1,
+      porPagina: 20,
+    });
+    const enrutador = renderizar('/plataforma/avisos-en-revision');
+    expect(await screen.findByRole('link', { name: 'Ver el caso del aviso 21' })).toHaveAttribute(
+      'href',
+      '/plataforma/reclamos/7',
+    );
+    expect(screen.getByRole('link', { name: 'Ver la corrección del aviso 22' })).toHaveAttribute(
+      'href',
+      '/plataforma/correcciones-vinculo/4',
+    );
+    expect(screen.queryByRole('button', { name: 'Reenviar aviso' })).not.toBeInTheDocument();
+    expect(soporte.listarAvisosEnRevision).toHaveBeenCalledWith('', 1);
+    await userEvent.setup().selectOptions(screen.getByLabelText('Motivo'), 'resultado_incierto');
+    await waitFor(function () {
+      expect(soporte.listarAvisosEnRevision).toHaveBeenCalledWith('resultado_incierto', 1);
+    });
+    expect(enrutador.state.location.search).toBe('?motivo=resultado_incierto');
+  });
+
+  it('la lista general vacía lo dice', async function () {
+    vi.mocked(soporte.listarAvisosEnRevision).mockResolvedValue({
+      avisos: [],
+      total: 0,
+      pagina: 1,
+      porPagina: 20,
+    });
+    renderizar('/plataforma/avisos-en-revision');
+    expect(await screen.findByText(/No hay avisos en revisión/)).toBeInTheDocument();
+  });
+
   it.each([
     ['sin_calendario', /falta configurar las esperas/],
     ['sin_canal', /falta configurar el canal de correo/],
@@ -652,6 +761,7 @@ describe('Soporte central', function () {
               motivo: 'El canal volvió a funcionar',
               solicitadoPor: 'Operadora de turno',
               solicitadoEn: '2026-12-12T15:00:00.000Z',
+              aceptoDuplicado: true,
               anterior: {
                 intentos: 6,
                 fallo: 'envio_fallido',
@@ -665,6 +775,7 @@ describe('Soporte central', function () {
     renderizar('/plataforma/reclamos/7');
     expect(await screen.findByText(/pedido por Operadora de turno/)).toBeInTheDocument();
     expect(screen.getByText('El canal volvió a funcionar')).toBeInTheDocument();
+    expect(screen.getByText(/aceptó que el correo podía llegar dos veces/)).toBeInTheDocument();
     expect(screen.getByText(/El envío 1 no se entregó. Intentos: 6/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reenviar aviso' })).not.toBeInTheDocument();
   });

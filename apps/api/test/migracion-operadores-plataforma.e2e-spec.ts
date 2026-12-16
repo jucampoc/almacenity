@@ -255,6 +255,7 @@ describe('Migración de operadores de plataforma (e2e)', function () {
     const concedidos = await conTransaccionRevertida(async function (cliente) {
       await cliente.query('DROP TABLE rechazos_reenvio_aviso');
       await cliente.query('DROP TABLE reenvios_aviso_vinculo');
+      await cliente.query('DROP TABLE intentos_aviso_vinculo');
       await cliente.query('DROP TABLE avisos_correccion_vinculo');
       await cliente.query('DROP TABLE aprobaciones_correccion_operador');
       await cliente.query('DROP TABLE correcciones_vinculo_operador');

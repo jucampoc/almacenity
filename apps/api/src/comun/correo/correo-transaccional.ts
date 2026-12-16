@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 export const CORREO_TRANSACCIONAL = Symbol('CORREO_TRANSACCIONAL');
 
 export interface MensajeTransaccional {
@@ -7,8 +9,31 @@ export interface MensajeTransaccional {
   claveIdempotencia?: string;
 }
 
+export type TipoAmbitoCorreo = 'cuenta' | 'credencial' | 'instancia';
+
+export interface AmbitoCorreo {
+  tipo: TipoAmbitoCorreo;
+  identificador: string;
+}
+
+export type ResultadoConsultaCorreo = 'aceptado' | 'no_enviado' | 'desconocido';
+
 export interface CorreoTransaccional {
+  readonly ambito: AmbitoCorreo;
   enviar(mensaje: MensajeTransaccional): Promise<void>;
+  consultar?(claveIdempotencia: string): Promise<ResultadoConsultaCorreo>;
+}
+
+export interface AmbitoPlazo {
+  tipo: TipoAmbitoCorreo;
+  huella: string;
+}
+
+export function ambitoDePlazo(ambito: AmbitoCorreo): AmbitoPlazo {
+  return {
+    tipo: ambito.tipo,
+    huella: createHash('sha256').update(`${ambito.tipo}:${ambito.identificador}`).digest('hex'),
+  };
 }
 
 export const MENSAJE_CORREO_NO_CONFIGURADO =
@@ -95,6 +120,8 @@ export function esDestinatarioValido(destinatario: string): boolean {
 }
 
 export class CorreoNoConfigurado implements CorreoTransaccional {
+  readonly ambito: AmbitoCorreo = { tipo: 'instancia', identificador: 'sin_configurar' };
+
   enviar(): Promise<void> {
     return Promise.reject(new ErrorCorreoTransaccional(MENSAJE_CORREO_NO_CONFIGURADO));
   }

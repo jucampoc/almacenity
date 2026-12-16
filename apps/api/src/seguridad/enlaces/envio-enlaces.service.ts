@@ -1,10 +1,13 @@
 import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import {
+  ambitoDePlazo,
   CORREO_TRANSACCIONAL,
   CorreoNoConfigurado,
   ErrorCorreoTransaccional,
+  type AmbitoPlazo,
   type CorreoTransaccional,
+  type ResultadoConsultaCorreo,
 } from '../../comun/correo/correo-transaccional';
 import {
   componerAvisoCuenta,
@@ -30,12 +33,40 @@ export class AvisoNoEnviado extends ServiceUnavailableException {
   }
 }
 
+export class ResultadoAvisoIncierto extends ServiceUnavailableException {
+  constructor() {
+    super(MENSAJE_ENVIO_NO_DISPONIBLE);
+  }
+}
+
+function falloDelProveedor(error: unknown): AvisoNoEnviado | ResultadoAvisoIncierto {
+  return error instanceof ErrorCorreoTransaccional
+    ? new AvisoNoEnviado(error.reintentarEnSegundos)
+    : new ResultadoAvisoIncierto();
+}
+
 @Injectable()
 export class EnvioEnlacesService {
   constructor(@Inject(CORREO_TRANSACCIONAL) private readonly correo: CorreoTransaccional) {}
 
   disponible(): boolean {
     return !(this.correo instanceof CorreoNoConfigurado);
+  }
+
+  ambito(): AmbitoPlazo {
+    return ambitoDePlazo(this.correo.ambito);
+  }
+
+  admiteConsulta(): boolean {
+    return this.correo.consultar !== undefined;
+  }
+
+  async consultar(claveIdempotencia: string): Promise<ResultadoConsultaCorreo> {
+    try {
+      return (await this.correo.consultar?.(claveIdempotencia)) ?? 'desconocido';
+    } catch (error) {
+      throw falloDelProveedor(error);
+    }
   }
 
   async enviar(envio: EnvioEnlace): Promise<void> {
@@ -60,9 +91,7 @@ export class EnvioEnlacesService {
     try {
       await this.correo.enviar(claveIdempotencia ? { ...mensaje, claveIdempotencia } : mensaje);
     } catch (error) {
-      throw new AvisoNoEnviado(
-        error instanceof ErrorCorreoTransaccional ? error.reintentarEnSegundos : undefined,
-      );
+      throw falloDelProveedor(error);
     }
   }
 

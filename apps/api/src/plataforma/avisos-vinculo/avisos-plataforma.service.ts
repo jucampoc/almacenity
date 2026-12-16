@@ -10,8 +10,11 @@ import { ConfigService } from '@nestjs/config';
 import type {
   AvisoVinculo,
   BloqueoAvisos,
+  MotivoRevisionAviso,
+  PaginaAvisosEnRevision,
   ResultadoReenvioAviso,
   SolicitudReenvioAviso,
+  UltimoIntentoAviso,
 } from '@almacenity/tipos';
 import { EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
 import {
@@ -37,6 +40,9 @@ export const MENSAJE_AVISO_SIN_CORREO =
   'La cuenta destinataria no tiene un correo de acceso verificado. El aviso se conserva y se podrá reenviar cuando lo verifique.';
 export const MENSAJE_AVISO_CON_PLAZO =
   'El proveedor de correo pidió esperar antes de otro envío. Consulta en el aviso desde cuándo se puede reenviar.';
+export const MENSAJE_AVISO_INCIERTO =
+  'No se sabe si el último envío llegó. Para reenviarlo, acepta de forma expresa que la persona puede recibir el correo dos veces.';
+export const AVISOS_EN_REVISION_POR_PAGINA = 20;
 export const MENSAJE_LIMITE_REENVIOS =
   'Cada aviso admite tres reenvíos en 24 horas, con al menos 15 minutos entre ellos. Consulta en el aviso desde cuándo se puede reenviar.';
 export const MENSAJE_REENVIO_INVALIDO = 'Revisa el motivo del reenvío.';
@@ -46,10 +52,34 @@ export interface AvisosConBloqueo {
   bloqueoAvisos: BloqueoAvisos | null;
 }
 
+function aFecha(fecha: Date | string | null): string | null {
+  return fecha === null ? null : new Date(fecha).toISOString();
+}
+
+function aIntento(intento: UltimoIntentoAviso | null): UltimoIntentoAviso | null {
+  return (
+    intento && {
+      ...intento,
+      iniciadoEn: new Date(intento.iniciadoEn).toISOString(),
+      resueltoEn: aFecha(intento.resueltoEn),
+    }
+  );
+}
+
+function proximoIntento(fila: FilaAviso): string | null {
+  if (fila.motivoRevision || !fila.proximoIntentoEn) {
+    return null;
+  }
+  return new Date(
+    Math.max(fila.proximoIntentoEn.getTime(), fila.plazoProveedorEn?.getTime() ?? 0),
+  ).toISOString();
+}
+
 function aAviso(fila: FilaAviso): AvisoVinculo {
   return {
     ...fila,
-    proximoIntentoEn: fila.enRevision ? null : (fila.proximoIntentoEn?.toISOString() ?? null),
+    proximoIntentoEn: proximoIntento(fila),
+    ultimoIntento: aIntento(fila.ultimoIntento),
     resueltoEn: fila.resueltoEn?.toISOString() ?? null,
     reenvioDisponibleEn: fila.reenvioDisponibleEn?.toISOString() ?? null,
     plazoProveedorEn: fila.plazoProveedorEn?.toISOString() ?? null,
@@ -80,12 +110,54 @@ export class AvisosPlataformaService {
 
   async listar(hashSesion: string, origen: OrigenAvisos): Promise<AvisosConBloqueo> {
     const repositorio = this.repositorio;
+    const ambito = this.envio.ambito().huella;
     const filas = await disponible(function () {
-      return repositorio.listar(hashSesion, origen);
+      return repositorio.listar(hashSesion, origen, ambito);
     });
     return {
       avisos: filas.map(aAviso),
       bloqueoAvisos: bloqueoDeAvisos(this.esperasMs, this.envio.disponible()),
+    };
+  }
+
+  async enRevision(
+    sesion: SesionPlataformaActual,
+    motivo: MotivoRevisionAviso | null,
+    pagina: number,
+  ): Promise<PaginaAvisosEnRevision> {
+    const repositorio = this.repositorio;
+    const ambito = this.envio.ambito().huella;
+    const porPagina = AVISOS_EN_REVISION_POR_PAGINA;
+    const filas = await disponible(function () {
+      return repositorio.enRevision(
+        hashDeIdentificadorSesion(sesion.identificador),
+        motivo,
+        ambito,
+        (pagina - 1) * porPagina,
+        porPagina,
+      );
+    });
+    return {
+      avisos: filas.map(function (fila) {
+        return {
+          id: fila.id,
+          empresa: fila.empresa,
+          tipo: fila.tipo,
+          correccionId: fila.correccionId,
+          reclamoId: fila.reclamoId,
+          generacion: fila.generacion,
+          intentos: fila.intentos,
+          motivoRevision: fila.motivoRevision,
+          destinatarioVerificado: fila.destinatarioVerificado,
+          revisionDesde: fila.revisionDesde.toISOString(),
+          plazoProveedorEn: aFecha(fila.plazoProveedorEn),
+          reenvioDisponibleEn: aFecha(fila.reenvioDisponibleEn),
+          ultimoIntento: aIntento(fila.ultimoIntento),
+        };
+      }),
+      total: filas[0]?.total ?? 0,
+      pagina,
+      porPagina,
     };
   }
 
@@ -95,13 +167,15 @@ export class AvisosPlataformaService {
     solicitud: SolicitudReenvioAviso,
   ): Promise<ResultadoReenvioAviso> {
     const repositorio = this.repositorio;
+    const ambito = this.envio.ambito().huella;
     const registrado = await disponible(function () {
-      return repositorio.reenviar(
-        hashDeIdentificadorSesion(sesion.identificador),
+      return repositorio.reenviar(hashDeIdentificadorSesion(sesion.identificador), {
         id,
-        solicitud.generacion,
-        solicitud.motivo.normalize('NFC').trim(),
-      );
+        generacion: solicitud.generacion,
+        motivo: solicitud.motivo.normalize('NFC').trim(),
+        ambito,
+        aceptaDuplicado: solicitud.aceptaDuplicado ?? false,
+      });
     });
     switch (registrado?.resultado) {
       case 'registrada':
@@ -120,6 +194,8 @@ export class AvisosPlataformaService {
         throw conflicto(MENSAJE_AVISO_CON_PLAZO, 'plazo_proveedor');
       case 'limite':
         throw new HttpException(MENSAJE_LIMITE_REENVIOS, HttpStatus.TOO_MANY_REQUESTS);
+      case 'incierto':
+        throw conflicto(MENSAJE_AVISO_INCIERTO, 'resultado_incierto');
       default:
         throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
     }

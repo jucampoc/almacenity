@@ -6,7 +6,9 @@ import type {
   EstadoSolicitudSeparacion,
   EstadoMfaOperador,
   EstadoSesionOperador,
+  MotivoRevisionAviso,
   OperacionCorreccionVinculo,
+  PaginaAvisosEnRevision,
   PaginaCasosReclamo,
   PaginaCorreccionesVinculo,
   PaginaRechazosTelefono,
@@ -50,6 +52,9 @@ export const clavesSoporte = {
   },
   solicitud: function (id: number) {
     return ['plataforma', 'solicitudes', id] as const;
+  },
+  avisosEnRevision: function (motivo: MotivoRevisionAviso | '', pagina: number) {
+    return ['plataforma', 'avisos-en-revision', { motivo, pagina }] as const;
   },
   rechazos: function (empresaId: number, pagina: number) {
     return ['plataforma', 'rechazos', { empresaId, pagina }] as const;
@@ -213,6 +218,17 @@ export function aprobarCorreccion(
   solicitud: SolicitudAprobacionCorreccion,
 ): Promise<ResultadoCorreccionVinculo> {
   return enviar(`correcciones-vinculo/${id}/aprobacion`, solicitud);
+}
+
+export function listarAvisosEnRevision(
+  motivo: MotivoRevisionAviso | '',
+  pagina: number,
+): Promise<PaginaAvisosEnRevision> {
+  const parametros = new URLSearchParams({ pagina: String(pagina) });
+  if (motivo) {
+    parametros.set('motivo', motivo);
+  }
+  return consultar(`avisos-vinculo/en-revision?${parametros.toString()}`);
 }
 
 export function reenviarAviso(

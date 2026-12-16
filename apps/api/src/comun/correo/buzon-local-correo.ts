@@ -3,6 +3,7 @@ import {
   esDestinatarioValido,
   MENSAJE_BUZON_SOLO_LOCAL,
   MENSAJE_DESTINATARIO_NO_VALIDO,
+  type AmbitoCorreo,
   type CorreoTransaccional,
   type MensajeTransaccional,
 } from './correo-transaccional';
@@ -17,6 +18,7 @@ export function exigirEntornoLocal(entorno: string | undefined): void {
 }
 
 export class BuzonLocalCorreo implements CorreoTransaccional {
+  readonly ambito: AmbitoCorreo = { tipo: 'instancia', identificador: 'buzon_local' };
   private readonly recibidos: MensajeTransaccional[] = [];
 
   constructor(entorno: string | undefined) {

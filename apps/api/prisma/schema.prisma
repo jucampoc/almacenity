@@ -281,6 +281,7 @@ model Empresa {
   solicitudesSeparacion   SolicitudSeparacionPerfil[]
   avisosCorreccion        AvisoCorreccionVinculo[]
   reenviosAviso           ReenvioAvisoVinculo[]
+  intentosAviso           IntentoAvisoVinculo[]
   cambiosCorreoContacto   CambioCorreoContacto[]
   rechazosTelefono        RechazoTelefonoCliente[]
   codigoRegistrado        CodigoEmpresa?
@@ -1001,6 +1002,8 @@ enum EstadoAvisoVinculo {
 enum FalloAvisoVinculo {
   sin_correo_verificado
   envio_fallido
+  plazo_proveedor
+  resultado_incierto
 
   @@map("fallo_aviso_vinculo")
 }
@@ -1020,14 +1023,16 @@ model AvisoCorreccionVinculo {
   ultimoFallo         FalloAvisoVinculo? @map("ultimo_fallo")
   noReintentarAntesDe DateTime?          @map("no_reintentar_antes_de") @db.Timestamptz(3)
   revisionDesde       DateTime?          @map("revision_desde") @db.Timestamptz(3)
+  resultadoIncierto   Boolean            @default(false) @map("resultado_incierto")
   resueltoEn          DateTime?          @map("resuelto_en") @db.Timestamptz(3)
   creadoEn            DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn       DateTime           @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  empresa    Empresa                    @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  correccion CorreccionVinculoOperador? @relation(fields: [empresaId, correccionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "avisos_correccion_vinculo_correccion_id_fkey")
-  reclamo    ReclamoPerfilCliente?      @relation(fields: [empresaId, reclamoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "avisos_correccion_vinculo_reclamo_id_fkey")
-  reenvios   ReenvioAvisoVinculo[]
+  empresa          Empresa                    @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  correccion       CorreccionVinculoOperador? @relation(fields: [empresaId, correccionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "avisos_correccion_vinculo_correccion_id_fkey")
+  reclamo          ReclamoPerfilCliente?      @relation(fields: [empresaId, reclamoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "avisos_correccion_vinculo_reclamo_id_fkey")
+  reenvios         ReenvioAvisoVinculo[]
+  registroIntentos IntentoAvisoVinculo[]
 
   @@unique([empresaId, id])
   @@unique([correccionId, tipo])
@@ -1045,6 +1050,7 @@ enum MotivoRechazoReenvio {
   sin_correo_verificado
   plazo_proveedor
   limite_reenvios
+  resultado_incierto
 
   @@map("motivo_rechazo_reenvio")
 }
@@ -1062,6 +1068,71 @@ model RechazoReenvioAviso {
   @@map("rechazos_reenvio_aviso")
 }
 
+enum TopeRechazoReenvio {
+  repetido
+  maximo
+
+  @@map("tope_rechazo_reenvio")
+}
+
+model RechazoReenvioSuprimido {
+  motivo       MotivoRechazoReenvio
+  tope         TopeRechazoReenvio
+  ventanaDesde DateTime             @map("ventana_desde") @db.Timestamptz(3)
+  ventanaHasta DateTime             @map("ventana_hasta") @db.Timestamptz(3)
+  total        BigInt
+
+  @@id([motivo, tope, ventanaDesde])
+  @@map("rechazos_reenvio_suprimidos")
+}
+
+enum TipoAmbitoCorreo {
+  cuenta
+  credencial
+  instancia
+
+  @@map("tipo_ambito_correo")
+}
+
+model PlazoProveedorCorreo {
+  ambitoHash      String           @id @map("ambito_hash")
+  tipo            TipoAmbitoCorreo
+  noEnviarAntesDe DateTime         @map("no_enviar_antes_de") @db.Timestamptz(3)
+  actualizadoEn   DateTime         @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  @@map("plazos_proveedor_correo")
+}
+
+enum EstadoIntentoAviso {
+  en_curso
+  aceptado
+  rechazado
+  incierto
+
+  @@map("estado_intento_aviso")
+}
+
+model IntentoAvisoVinculo {
+  id                Int                @id @default(autoincrement())
+  empresaId         Int                @map("empresa_id")
+  avisoId           Int                @map("aviso_id")
+  generacion        Int
+  intento           Int
+  ambitoHash        String             @map("ambito_hash")
+  estado            EstadoIntentoAviso @default(en_curso)
+  iniciadoEn        DateTime           @default(now()) @map("iniciado_en") @db.Timestamptz(3)
+  resueltoEn        DateTime?          @map("resuelto_en") @db.Timestamptz(3)
+  consultas         Int                @default(0)
+  proximaConsultaEn DateTime?          @map("proxima_consulta_en") @db.Timestamptz(3)
+
+  empresa Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  aviso   AvisoCorreccionVinculo @relation(fields: [empresaId, avisoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "intentos_aviso_vinculo_aviso_id_fkey")
+
+  @@unique([avisoId, generacion, intento])
+  @@index([empresaId, avisoId])
+  @@map("intentos_aviso_vinculo")
+}
+
 model ReenvioAvisoVinculo {
   id                 Int               @id @default(autoincrement())
   empresaId          Int               @map("empresa_id")
@@ -1073,6 +1144,7 @@ model ReenvioAvisoVinculo {
   intentosAnteriores Int               @map("intentos_anteriores")
   falloAnterior      FalloAvisoVinculo @map("fallo_anterior")
   resueltoAnteriorEn DateTime          @map("resuelto_anterior_en") @db.Timestamptz(3)
+  aceptoDuplicado    Boolean           @default(false) @map("acepto_duplicado")
 
   empresa       Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   aviso         AvisoCorreccionVinculo @relation(fields: [empresaId, avisoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "reenvios_aviso_vinculo_aviso_id_fkey")

@@ -71,6 +71,9 @@ export function FormularioDecision<T extends string>({
       void clienteConsultas.invalidateQueries({ queryKey: ['plataforma', 'reclamos'] });
       void clienteConsultas.invalidateQueries({ queryKey: ['plataforma', 'correcciones'] });
       void clienteConsultas.invalidateQueries({ queryKey: ['plataforma', 'solicitudes'] });
+      void clienteConsultas.invalidateQueries({
+        queryKey: ['plataforma', 'avisos-en-revision'],
+      });
     },
   });
   const listo = decision !== null && motivo.trim().length >= LONGITUD_MOTIVO_SOPORTE.minima;

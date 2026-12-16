@@ -177,12 +177,14 @@ export interface ReenvioAviso {
   motivo: string;
   solicitadoPor: string;
   solicitadoEn: string;
+  aceptoDuplicado: boolean;
   anterior: { intentos: number; fallo: FalloAviso; resueltoEn: string };
 }
 
 export interface SolicitudReenvioAviso {
   generacion: number;
   motivo: string;
+  aceptaDuplicado?: boolean;
 }
 
 export interface ResultadoReenvioAviso {
@@ -190,7 +192,18 @@ export interface ResultadoReenvioAviso {
   generacion: number;
 }
 
-export type FalloAviso = 'sin_correo_verificado' | 'envio_fallido';
+export type FalloAviso =
+  'sin_correo_verificado' | 'envio_fallido' | 'plazo_proveedor' | 'resultado_incierto';
+
+export const MOTIVOS_REVISION_AVISO = ['plazo_proveedor', 'resultado_incierto'] as const;
+export type MotivoRevisionAviso = (typeof MOTIVOS_REVISION_AVISO)[number];
+
+export interface UltimoIntentoAviso {
+  generacion: number;
+  estado: 'en_curso' | 'aceptado' | 'rechazado' | 'incierto';
+  iniciadoEn: string;
+  resueltoEn: string | null;
+}
 
 export interface AvisoVinculo {
   id: number;
@@ -205,7 +218,31 @@ export interface AvisoVinculo {
   destinatarioVerificado: boolean;
   reenvioDisponibleEn: string | null;
   plazoProveedorEn: string | null;
-  enRevision: boolean;
+  motivoRevision: MotivoRevisionAviso | null;
+  ultimoIntento: UltimoIntentoAviso | null;
+}
+
+export interface AvisoEnRevision {
+  id: number;
+  empresa: string;
+  tipo: AvisoVinculo['tipo'];
+  correccionId: number | null;
+  reclamoId: number | null;
+  generacion: number;
+  intentos: number;
+  revisionDesde: string;
+  motivoRevision: MotivoRevisionAviso;
+  plazoProveedorEn: string | null;
+  ultimoIntento: UltimoIntentoAviso | null;
+  destinatarioVerificado: boolean;
+  reenvioDisponibleEn: string | null;
+}
+
+export interface PaginaAvisosEnRevision {
+  avisos: AvisoEnRevision[];
+  total: number;
+  pagina: number;
+  porPagina: number;
 }
 
 export interface CorreccionVinculo {
