@@ -4,13 +4,13 @@ Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el có
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D230, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D233, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D230)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D233)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D230).**
+**Decisiones aprobadas registradas después (D154 a D233).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
@@ -174,6 +174,9 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **El registro se verifica con un enlace (D228).** El registro de clientes se verifica con un enlace aleatorio de un solo uso, ligado al propósito, la cuenta y la empresa, con vencimiento y guardando solo su hash, en lugar de un código de baja entropía. Emitir otro invalida el anterior sin reiniciar fallos ni límites. Se conservan los límites de emisión por IP, destinatario e identificador, y la respuesta genérica. Precisa D138, D168 y D226.
 - **Capacidad de correo repartida (D229).** Unas pocas solicitudes no deben consumir la capacidad de una empresa: se limita por origen y por destinatario, la capacidad compartida se reparte con justicia y un límite global protege al proveedor y al sistema. Los valores son configuración operativa pendiente de calibrar. Precisa D142 y D224.
 - **Detección de intentos repartidos (D230).** La api detecta y mide muchos identificadores desde una IP y muchos orígenes contra una empresa, con huellas HMAC o totales, sin correos ni direcciones IP en claro. Detectar no bloquea: no hay un bloqueo de autenticación por empresa. Las alertas usan la interfaz de D219. Precisa D219 y D224.
+- **Vigencia del enlace de registro (D231).** El enlace de registro de clientes, aleatorio de 256 bits, de un solo uso y guardado como hash, vence a los 30 minutos. Emitir otro invalida el anterior y conserva los límites de emisión e intentos. No cambia la vigencia de invitaciones, restablecimientos ni otros enlaces. Precisa D228.
+- **Un excedente por destinatario en 24 horas (D232).** Cuando se agota el cupo ordinario de una empresa, cada destinatario normalizado usa como máximo una emisión excedente en una ventana móvil de 24 horas, contada de forma atómica y con su correo protegido por HMAC. El excedente sigue sujeto a los límites por IP y al global por hora, y reutiliza las reglas por operación de D229. Precisa D229.
+- **Protección del token en la URL (D233).** Los enlaces se envían solo por HTTPS, con un origen tomado de los dominios permitidos y nunca de un `Host` sin validar. El token no llega a `Referer`, registros, analítica ni recursos externos: la web usa `Referrer-Policy: no-referrer`, la página de confirmación no carga scripts ni recursos de terceros y la URL se limpia. Se conservan el uso único, el vencimiento, el hash y los límites de consumo de D228. Precisa D124 y D228.
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -185,7 +188,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 
 ## 1. Qué cambia
 
-> **Diseño histórico reemplazado en parte por D97 a D230.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
+> **Diseño histórico reemplazado en parte por D97 a D233.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
 
 Hoy (D1, opción 1, implementada con las fases 6b, 13 y 15f):
 
@@ -257,7 +260,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D230 (sección 7.5).
+Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D233 (sección 7.5).
 
 ### 3.1 Dominios y entrada
 
@@ -640,7 +643,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ## 5. Lo que deja de valer al implementarlo
 
-> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D230 se define al replanificar la fase 28.*
+> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D233 se define al replanificar la fase 28.*
 
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
 - La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
@@ -956,9 +959,12 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D225 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.24).* Salida del titular: completar un restablecimiento, con el enlace enviado al correo verificado y el MFA que exija la cuenta, quita solo el bloqueo por fallos de inicio de sesión de esa cuenta. Pedirlo no quita nada. No cambia los contadores por IP, los límites generales ni los del propio restablecimiento, y las respuestas siguen siendo genéricas. Precisa D80, D101 y D149 |
 | D226 | *Precisada por D228.* *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.24).* Los códigos nuevos no reinician los fallos: pedir un código invalida el anterior y gasta su límite de emisión, pero los fallos de verificación de la cuenta y de la IP siguen acumulándose en su ventana. Precisa D80 y D168 |
 | D227 | *Aprobada el 2026-12-16; implementada, probada en una base desechable (migraciones sin aplicar en ninguna base real) (sección 8.25).* Bloqueos repetidos medidos, sin cambiar los límites: D80, D149 y D215 se conservan y nada los omite. Los bloqueos por cinco fallos y los bloqueos repetidos de la misma cuenta se miden y generan alertas, con la cuenta protegida por el HMAC de los límites y sin guardar el correo. La salida del titular sigue siendo D225. Aceptar este riesgo temporal o adoptar otro factor alternativo es una decisión operativa **pendiente**, que hace falta antes de producción. Precisa D80, D149 y D225 |
-| D228 | *Aprobada el 2026-12-16; implementada, probada en una base desechable (migraciones sin aplicar en ninguna base real) (sección 8.25).* El registro se verifica con un enlace: el registro de clientes se verifica con un enlace aleatorio de un solo uso, ligado al propósito, la cuenta y la empresa, con vencimiento y guardando solo su hash, en lugar de un código de baja entropía. Emitir otro invalida el anterior sin reiniciar fallos ni límites. Se conservan los límites de emisión por IP, destinatario e identificador, y la respuesta genérica. Precisa D138, D168 y D226 |
-| D229 | *Aprobada el 2026-12-16; implementada, probada en una base desechable (migraciones sin aplicar en ninguna base real) (sección 8.25).* Capacidad de correo repartida: unas pocas solicitudes no deben consumir la capacidad de una empresa: se limita por origen y por destinatario, la capacidad compartida se reparte con justicia y un límite global protege al proveedor y al sistema. Los valores son configuración operativa pendiente de calibrar. Precisa D142 y D224 |
+| D228 | *Precisada por D231 (30 minutos) y D233.* *Aprobada el 2026-12-16; implementada, probada en una base desechable (migraciones sin aplicar en ninguna base real) (sección 8.25).* El registro se verifica con un enlace: el registro de clientes se verifica con un enlace aleatorio de un solo uso, ligado al propósito, la cuenta y la empresa, con vencimiento y guardando solo su hash, en lugar de un código de baja entropía. Emitir otro invalida el anterior sin reiniciar fallos ni límites. Se conservan los límites de emisión por IP, destinatario e identificador, y la respuesta genérica. Precisa D138, D168 y D226 |
+| D229 | *Precisada por D232.* *Aprobada el 2026-12-16; implementada, probada en una base desechable (migraciones sin aplicar en ninguna base real) (sección 8.25).* Capacidad de correo repartida: unas pocas solicitudes no deben consumir la capacidad de una empresa: se limita por origen y por destinatario, la capacidad compartida se reparte con justicia y un límite global protege al proveedor y al sistema. Los valores son configuración operativa pendiente de calibrar. Precisa D142 y D224 |
 | D230 | *Aprobada el 2026-12-16; implementada, probada en una base desechable (migraciones sin aplicar en ninguna base real) (sección 8.25).* Detección de intentos repartidos: la api detecta y mide muchos identificadores desde una IP y muchos orígenes contra una empresa, con huellas HMAC o totales, sin correos ni direcciones IP en claro. Detectar no bloquea: no hay un bloqueo de autenticación por empresa. Las alertas usan la interfaz de D219. Precisa D219 y D224 |
+| D231 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; migración `20270201120000_vigencia_enlace_registro` (sección 8.26).* Vigencia del enlace de registro: el enlace de registro de clientes, aleatorio de 256 bits, de un solo uso y guardado como hash, vence a los 30 minutos. Emitir otro invalida el anterior y conserva los límites de emisión e intentos. No cambia la vigencia de invitaciones, restablecimientos ni otros enlaces. Precisa D228 |
+| D232 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.26).* Un excedente por destinatario en 24 horas: cuando se agota el cupo ordinario de una empresa, cada destinatario normalizado usa como máximo una emisión excedente en una ventana móvil de 24 horas, contada de forma atómica y con su correo protegido por HMAC. El excedente sigue sujeto a los límites por IP y al global por hora, y reutiliza las reglas por operación de D229. Precisa D229 |
+| D233 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.26).* Protección del token en la URL: los enlaces se envían solo por HTTPS, con un origen tomado de los dominios permitidos y nunca de un `Host` sin validar. El token no llega a `Referer`, registros, analítica ni recursos externos: la web usa `Referrer-Policy: no-referrer`, la página de confirmación no carga scripts ni recursos de terceros y la URL se limpia. Se conservan el uso único, el vencimiento, el hash y los límites de consumo de D228. Precisa D124 y D228 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -966,7 +972,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 
 **Resuelta por D177.** Qué evidencia basta para corregir un vínculo cuando nadie más demuestra control del contacto del perfil: la solicitud de la propia cuenta vinculada, con reautenticación y confirmación por su correo de acceso. Solo separa; no entrega el perfil a nadie. Si esa cuenta no confirma, el vínculo se conserva.
 
-**Resuelta por D223 a D226.** Si los cinco fallos de D80 y el límite por identificador pueden impedir que el titular entre: sí, durante su ventana, y el titular sale completando el restablecimiento (sección 8.24). No quedan decisiones de diseño por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador. D157 a D162 registran después las recomendaciones aprobadas sobre reactivación, pedidos e historial y auditoría de perfiles inactivos, la marca de flujos heredados, el enlace heredado de HU-12 y la historia de migraciones. D164 a D169 registran las recomendaciones aprobadas al completar la entrega 8: contacto verificable del perfil, revisión de conflictos, promociones por perfil, teléfono duplicado, registro pendiente repetido y fallo cerrado de la compra. D170 a D173 registran las recomendaciones aprobadas para resolver los reclamos conflictivos y minimizar los rechazos por teléfono. D174 registra la de un solo perfil por cuenta y D175 a D178, las de revinculación, separación y cambios del contacto. D179 a D182 registran las de retiro, avisos, cambios previos del contacto y reautenticación reforzada. D183 a D185 precisan el retiro, el aviso del primer vínculo con pedidos y la entrega de avisos. D186 a D188 separan los reintentos del correo de los límites de D80, fijan su calendario inicial y permiten el reenvío por el soporte. D189 a D193 limitan ese calendario y su variación, y dan al reenvío un permiso propio, límites y un destinatario único. D194 a D196 precisan la auditoría de los reenvíos rechazados, la separación del permiso y el alcance de `Retry-After`. D197 y D198 fijan qué guarda esa auditoría y el umbral de 24 horas para la revisión operativa. D199 a D202 agregan el contador de rechazos suprimidos, el plazo compartido del proveedor, el resultado incierto de un envío y la vista general de los avisos en revisión. D203 a D205 permiten cerrar un aviso incierto sin reenviarlo, reanudar en conjunto una cola detenida y aplicar la pausa del proveedor a todos los correos. D206 a D209 dan un permiso propio al cierre, fijan la respuesta durante la pausa, también al confirmar un cambio de correo, y auditan los cierres y reanudaciones rechazados. D210 a D219 preparan producción: límites compartidos por IP e identificador, proxies de confianza, esperas de PostgreSQL, alertas, métricas, retención y copias. D227 a D230 miden los bloqueos repetidos, verifican el registro con un enlace, reparten la capacidad de correos y detectan intentos repartidos.
+**Resuelta por D223 a D226.** Si los cinco fallos de D80 y el límite por identificador pueden impedir que el titular entre: sí, durante su ventana, y el titular sale completando el restablecimiento (sección 8.24). No quedan decisiones de diseño por aprobar. Los pendientes de decisión quedaron resueltos por D145 a D150, y las tres propuestas de coherencia (perfil de cliente creado por la empresa, MFA de la clase `desarrollador` y código inicial con nombres reservados) quedaron aprobadas como D151, D152 y D153 (sección 7.4). D154 a D156 registran después tres decisiones ya aprobadas: perfiles de clientes inactivos, `clientes.gestionar` en el rol Encargada y credenciales frente al desarrollador. D157 a D162 registran después las recomendaciones aprobadas sobre reactivación, pedidos e historial y auditoría de perfiles inactivos, la marca de flujos heredados, el enlace heredado de HU-12 y la historia de migraciones. D164 a D169 registran las recomendaciones aprobadas al completar la entrega 8: contacto verificable del perfil, revisión de conflictos, promociones por perfil, teléfono duplicado, registro pendiente repetido y fallo cerrado de la compra. D170 a D173 registran las recomendaciones aprobadas para resolver los reclamos conflictivos y minimizar los rechazos por teléfono. D174 registra la de un solo perfil por cuenta y D175 a D178, las de revinculación, separación y cambios del contacto. D179 a D182 registran las de retiro, avisos, cambios previos del contacto y reautenticación reforzada. D183 a D185 precisan el retiro, el aviso del primer vínculo con pedidos y la entrega de avisos. D186 a D188 separan los reintentos del correo de los límites de D80, fijan su calendario inicial y permiten el reenvío por el soporte. D189 a D193 limitan ese calendario y su variación, y dan al reenvío un permiso propio, límites y un destinatario único. D194 a D196 precisan la auditoría de los reenvíos rechazados, la separación del permiso y el alcance de `Retry-After`. D197 y D198 fijan qué guarda esa auditoría y el umbral de 24 horas para la revisión operativa. D199 a D202 agregan el contador de rechazos suprimidos, el plazo compartido del proveedor, el resultado incierto de un envío y la vista general de los avisos en revisión. D203 a D205 permiten cerrar un aviso incierto sin reenviarlo, reanudar en conjunto una cola detenida y aplicar la pausa del proveedor a todos los correos. D206 a D209 dan un permiso propio al cierre, fijan la respuesta durante la pausa, también al confirmar un cambio de correo, y auditan los cierres y reanudaciones rechazados. D210 a D219 preparan producción: límites compartidos por IP e identificador, proxies de confianza, esperas de PostgreSQL, alertas, métricas, retención y copias. D227 a D230 miden los bloqueos repetidos, verifican el registro con un enlace, reparten la capacidad de correos y detectan intentos repartidos. D231 a D233 fijan la vigencia de ese enlace en 30 minutos, limitan el excedente a uno por destinatario en 24 horas y protegen el token en la URL.
 
 ### 7.3 Pendientes operativos
 
@@ -1095,7 +1101,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 | Repetición de un registro pendiente | D168 (no cambia contraseña ni datos) |
 | Compra local con el dominio central configurado | D169 (no existe; fallo cerrado) |
 
-### 7.5 Estado de D43 a D96 con D97 a D230
+### 7.5 Estado de D43 a D96 con D97 a D233
 
 Las decisiones reemplazadas se conservan como historial. «En parte» significa que solo sigue vigente lo que la nota de la fila indica (sección 7.1 y sección 14 de `arquitectura-multiempresa.md`).
 
@@ -1150,7 +1156,7 @@ Las decisiones reemplazadas se conservan como historial. «En parte» significa 
 | D95 | Reemplazada | D97 |
 | D96 | Reemplazada en cuanto a identidades globales; D165 retoma su segunda aprobación para los perfiles de clientes | D97, D165 |
 
-Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D230:
+Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D233:
 
 | Decisión | Estado | Por |
 |---|---|---|
@@ -1246,10 +1252,13 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D230:
 | D138, D168, D226 | Precisadas: el registro usa un enlace, no un código | D228 |
 | D142, D224 | Precisadas: reparto de la capacidad y límite global de correos | D229 |
 | D219, D224 | Precisadas: detección de intentos repartidos, sin bloquear | D230 |
+| D228 | Precisada: el enlace de registro dura 30 minutos | D231 |
+| D229 | Precisada: un excedente por destinatario en 24 horas | D232 |
+| D124, D228 | Precisadas: origen permitido y token fuera de `Referer` y registros | D233 |
 
 ### 7.6 Estado para empezar la implementación
 
-**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D230. Con ellos, D97 a D230 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
+**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D233. Con ellos, D97 a D233 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
 
 **Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación y las esperas de los avisos de vinculación (D142, D187); contrastar con el proveedor el umbral de 24 horas (D198) y el ámbito, la idempotencia y la consulta de envíos (D200, D201); confirmar la lista de motivos de la auditoría de reenvíos rechazados (D197); elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención, incluida la de los rechazos por teléfono (D173) y, por finalidad, cuánto tiempo guardar las solicitudes de separación, la evidencia y la auditoría de reclamos y correcciones, incluidos los cambios del contacto, los avisos, sus intentos y los reenvíos rechazados (D177 a D180, D194, D199, D201), con revisión jurídica previa. No hay ningún plazo propuesto.
 
@@ -1261,7 +1270,7 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D230:
 - un destino externo para las alertas, configurado y probado (D211);
 - la política de retención de la auditoría, con revisión jurídica y aprobada (D213);
 - revisión jurídica para Colombia de los términos, el aviso y la política de tratamiento y la autorización de promociones (D140, D150);
-- un proveedor de correo transaccional configurado detrás de la interfaz desacoplada (D84, D144);
+- un proveedor de correo transaccional configurado detrás de la interfaz desacoplada (D84, D144), sin seguimiento de clics ni de aperturas (D233);
 - el soporte central designado, con acceso mínimo, registro de cada recuperación y límites de evidencia y retención (D86, D129, D148);
 - el periodo de retención de los rechazos por teléfono definido y su clave configurada (D173);
 - el periodo de retención de las solicitudes, la evidencia y la auditoría de separaciones, correcciones, cambios del contacto, avisos y reenvíos rechazados, definido por finalidad y con revisión jurídica (D177 a D180, D194);
@@ -1985,7 +1994,7 @@ No se comprobó:
 
 **Registro de clientes (D102, D138, D168).** `POST /api/seguridad/registro-cliente/condiciones`, `POST /api/seguridad/registro-cliente` y `POST /api/seguridad/registro-cliente/verificar`, solo en el origen central.
 
-- El registro pide solo el código de empresa y el correo. Crea una cuenta de clase `cliente` pendiente, sin contraseña, y envía un enlace aleatorio de 10 minutos y un solo uso (D228, sección 8.25; antes era un código de 6 dígitos). La respuesta es siempre la misma; si el correo ya tiene una cuenta activa, se avisa a ese correo y no se crea otra.
+- El registro pide solo el código de empresa y el correo. Crea una cuenta de clase `cliente` pendiente, sin contraseña, y envía un enlace aleatorio de 30 minutos y un solo uso (D228 y D231, secciones 8.25 y 8.26; antes era un código de 6 dígitos). La respuesta es siempre la misma; si el correo ya tiene una cuenta activa, se avisa a ese correo y no se crea otra.
 - Hay un solo registro pendiente por empresa y correo normalizado. Repetirlo solo emite otro enlace e invalida el anterior; enviar contraseña o nombre en esa solicitud responde 400. El reenvío está limitado.
 - Verificar exige el enlace, nombre, contraseña y las versiones vigentes de los términos y del aviso. En una transacción verifica el correo, guarda nombre y contraseña, registra las aceptaciones, activa la cuenta y abre la sesión central.
 - La base rechaza una contraseña en una cuenta de cliente pendiente con el correo sin verificar.
@@ -3233,7 +3242,7 @@ D227 a D230 están implementadas y probadas en una base desechable. Las migracio
 |---|---|---|
 | Secreto | Código de 6 dígitos, unos 20 bits | Token aleatorio de 256 bits |
 | En la base | SHA-256 del código: con una copia de la base se podía probar el millón de valores | SHA-256 del token, imposible de recorrer |
-| Vencimiento | 10 minutos | 10 minutos, el mismo valor técnico |
+| Vencimiento | 10 minutos | 10 minutos; 30 desde D231 (sección 8.26) |
 | Usos | Uno, con cinco intentos | Uno |
 | Fallos de un tercero sin el correo | Contaban contra la cuenta | Cuentan solo contra su IP |
 
@@ -3259,6 +3268,7 @@ El orden de cada solicitud es:
 | `CORREO_CAPACIDAD_EXCEDENTE_POR_HORA` | Parte del global para quien no ha usado la capacidad de una empresa agotada; debe ser menor que el global |
 
 - En producción son obligatorias: sin ellas la api no arranca. En desarrollo, sin valor, no hay límite global ni excedente.
+- *Precisado por D232 (sección 8.26):* cada destinatario usa como máximo un excedente en 24 horas.
 - El excedente es una interpretación técnica de «reparto justo» para solicitudes que se aceptan o rechazan en el momento. No hay una cola de restablecimientos.
 - La única cola compartida, la de avisos de vinculación, ya se repartía por turnos entre empresas, con un máximo global por minuto (`AVISOS_VINCULO_POR_MINUTO`, D204). No se cambió.
 - Las solicitudes rechazadas conservan su respuesta: la genérica en el restablecimiento y 429 en el registro. Ninguna revela si la cuenta existe.
@@ -3310,3 +3320,78 @@ La falta de las variables en producción se probó con pruebas unitarias, no arr
 Resultados finales (2026-12-16): suite e2e completa, 136 suites y 3092 de 3092 pruebas; api, 155 suites y 2352 pruebas unitarias; web, 140 archivos y 2060 pruebas; `build`, `lint`, `format:check` y tipos de la api con sus pruebas, sin errores.
 
 Durante el trabajo, las e2e encontraron un error que las pruebas unitarias no veían: la capacidad y la detección no se conectaban al servicio de límites al arrancar. Ahora son dependencias obligatorias. Además, un caso de detección falló de forma intermitente porque una prueba anterior del mismo archivo ya había emitido la misma alerta, que se agrupa. Se separaron los umbrales y el archivo pasó 14 veces seguidas; la suite completa se repitió después de ese ajuste.
+
+### 8.26 Estado de la vigencia del registro, el excedente por destinatario y la protección del token (D231 a D233)
+
+D231 a D233 están implementadas y probadas en una base desechable. Hay una migración nueva, `20270201120000_vigencia_enlace_registro`. No cambió ninguna decisión anterior. **El sistema sigue sin estar listo para producción** (sección 7.6).
+
+#### Qué existía y qué cambió
+
+| Control | Antes | Ahora |
+|---|---|---|
+| Token de 256 bits, un solo uso, solo el hash en la base | Sí | Igual |
+| Otro enlace invalida el anterior sin reiniciar fallos ni límites | Sí | Igual |
+| Vigencia del enlace de registro | 10 minutos | **30 minutos** (D231) |
+| Excedente | Una vez por destinatario en la ventana de su operación: una hora o 15 minutos | **Además, una vez en 24 horas** (D232) |
+| Token solo en el fragmento (`#`), que el navegador no envía al servidor ni en `Referer` | Sí | Igual |
+| Origen del enlace | `CENTRAL_ORIGEN`, nunca `Host`; un `Host` u `Origin` ajeno se rechaza | Igual, y **se comprueba otra vez antes de enviar** |
+| HTTPS | Obligatorio con `NODE_ENV=production` | **En cualquier entorno**; `http` solo en el propio equipo (`localhost`, `127.0.0.1`, `::1`) |
+| `Referrer-Policy: no-referrer` | Solo en la API | **También en la página web** y en los servidores de Vite |
+| Scripts de terceros en la web | No había ninguno | **El build los bloquea** con una política de contenido |
+| Limpieza de la URL | Al abrir la página, después de pintarla | **Antes de la primera petición** |
+| Registro de errores inesperados | Guardaba la ruta con su consulta | **Guarda la ruta sin la consulta** |
+
+#### Vigencia (D231)
+
+- Los enlaces de 10 minutos ya emitidos conservan ese plazo. La restricción de la base acepta 10 o 30 minutos, solo para este propósito. Sin eso no se podrían usar, reemplazar ni restaurar desde una copia.
+
+#### Excedente por destinatario (D232)
+
+- El cupo se cuenta con `contar_limite_operacion`, en la misma tabla y con el mismo HMAC que los demás límites. La ventana empieza con la emisión y los rechazos no la alargan.
+- Sigue el orden de D229: primero la IP y el destinatario, después la empresa, luego este cupo, el excedente común y el global. Si uno de los dos últimos rechaza la solicitud, el destinatario recupera su cupo.
+- **Es por operación y vale para todas las empresas.** Un restablecimiento, un registro y un reclamo tienen cupos separados. Compartirlos revelaría si una cuenta existe: un restablecimiento solo gasta cupo si la cuenta existe, y el registro responde 429 al agotarse.
+- El cupo se gasta al autorizar la solicitud. Si después falla el proveedor, no se devuelve.
+- Los reclamos por teléfono no envían correo y no usan este cupo.
+- Rotar `LIMITES_CLAVE` exige conservar la clave anterior hasta 24 horas, lo que duran estos contadores. La API ya no arranca en producción si se retira antes (D221).
+
+#### Protección del token (D233)
+
+- La comprobación del origen, la política de `Referer` y la limpieza de la URL protegen todos los enlaces de cuenta, no solo el de registro.
+- La página guarda el token solo en memoria. Si se recarga, hay que volver a abrir el enlace del correo, que sigue sirviendo si no se ha usado.
+- Se interpretó «limpiar después de intercambiarlo» como pasar el token a memoria y limpiar la URL de inmediato, antes de enviarlo. Esperar a la respuesta lo dejaría más tiempo en la barra y en el historial.
+- El token viaja una vez, en el cuerpo de la petición de verificación.
+- La política de contenido (`script-src 'self'; object-src 'none'; base-uri 'none'`) está en la página del build, así que se aplica a toda la web. No limita imágenes ni estilos.
+
+#### Pendiente de validar
+
+Con el proveedor de correo real:
+
+- **Desactivar el seguimiento de clics y de aperturas.** Si el proveedor reescribe los enlaces, recibe el token.
+- Que entregue el enlace completo, con su fragmento, en texto plano.
+- Que sus registros y paneles no muestren el contenido de los mensajes, o quién puede verlo y por cuánto tiempo.
+
+Con el alojamiento de la web, que no está elegido:
+
+- Que envíe `Referrer-Policy: no-referrer` como cabecera. Hoy, fuera de Vite, solo lo garantiza la página.
+- Que no inserte scripts ni analítica, y que redirija de `http` a `https`.
+
+Con navegadores reales: la ausencia de `Referer` y la política de contenido **no se probaron en un navegador**.
+
+#### Verificado
+
+Se usó un PostgreSQL desechable en un puerto local aleatorio, con `fsync` y `synchronous_commit` desactivados, datos ficticios y dobles del proveedor. No se envió ningún correo real.
+
+- **Vigencia:** el enlace sirve a los 29 minutos y no a los 30; se usa una vez, también con dos solicitudes simultáneas; otro enlace invalida el anterior; los de 10 minutos se pueden usar y reemplazar, y la base rechaza otros plazos.
+- **Excedente:** 20 solicitudes simultáneas en dos instancias y 20 empresas, con el mismo destinatario, dan una sola emisión; repetir a las horas siguientes no da otra, y a las 24 horas sí; la base no contiene el correo.
+- **Otros límites:** una IP agotada recibe 429 y no usa el excedente; con el global agotado no sale el correo y el destinatario conserva su cupo.
+- **Token:** no aparece en la salida de la API, ni su hash, con enlaces rechazados, un error inesperado y un proveedor que falla incluyendo el mensaje en su error. Tampoco en las respuestas.
+- **Origen:** `Host` ajeno, 404; `Origin` ajeno, 403; ninguno envía nada. Una base de otro dominio, con otro puerto o con `http` se rechaza antes de llegar al proveedor.
+- **Web:** la dirección está limpia en la primera petición; el token solo va en el cuerpo de la verificación y no queda en el almacenamiento, el historial ni la consola. El servidor de vista previa del build respondió con `Referrer-Policy: no-referrer`.
+- **Migración:** aplicada sobre una base con las anteriores y datos ficticios, no cambió filas en 72 tablas. El diff de Prisma solo muestra el cambio de nombre de una llave de `invitaciones_dueno`, que ya existía.
+
+Resultados finales (2026-12-16): suite e2e completa, 137 suites y 3101 de 3101 pruebas; API, 155 suites y 2362 pruebas unitarias; web, 142 archivos y 2064 pruebas; `build`, `lint`, `format:check` y tipos de la API con sus pruebas, sin errores.
+
+- En una pasada completa de la web falló una prueba de `PaginaCobros.completadas.test.tsx`, que este cambio no toca. Pasó en cinco repeticiones aisladas y en la siguiente pasada completa. Es intermitente y su causa no se investigó.
+- Una prueba e2e de notificaciones push (`rls-usuarios`) necesita claves VAPID en el entorno. Sin ellas falla; la suite se ejecutó con claves efímeras.
+
+**Contacto con la base de desarrollo.** Durante la comprobación de la migración, un `prisma migrate deploy` y un `prisma migrate diff` se conectaron por error a la base de desarrollo, porque `DATABASE_URL_MIGRACIONES` del `.env` tiene prioridad sobre `DATABASE_URL`. El primero respondió que no había migraciones pendientes, así que no aplicó nada; el segundo solo lee. Esa respuesta indica que la base de desarrollo **ya tenía aplicadas todas las migraciones, incluida la nueva**, aunque las secciones anteriores digan lo contrario. No se consultó cuándo ni quién las aplicó. Por eso `20270201120000_vigencia_enlace_registro` no debe editarse. Para apuntar Prisma a otra base hay que definir las dos variables.

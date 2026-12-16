@@ -9,6 +9,8 @@ export const MENSAJE_CORREO_PAUSADO =
 export const MENSAJE_ENVIO_NO_DISPONIBLE =
   'No se pudo enviar el correo en este momento. Intenta de nuevo más tarde.';
 
+export const MENSAJE_BASE_NO_PERMITIDA = 'La dirección base del enlace no es válida.';
+
 interface Plantilla {
   asunto: string;
   accion: string;
@@ -43,14 +45,24 @@ const PLANTILLAS: Record<PropositoEnlaceCuenta, Plantilla> = {
     asunto: 'Confirma tu correo para crear tu cuenta en Almacenity',
     accion:
       'Para confirmar este correo, elegir tu contraseña y crear tu cuenta de cliente, abre este enlace:',
-    vigencia: 'El enlace vence en 10 minutos y solo se puede usar una vez.',
+    vigencia: 'El enlace vence en 30 minutos y solo se puede usar una vez.',
   },
 };
 
-export function enlaceConToken(base: string, token: string): string {
+const EQUIPO_LOCAL = /^(localhost|.+\.localhost|127\.0\.0\.1|\[::1\])$/;
+
+function esSegura(url: URL): boolean {
+  return url.protocol === 'https:' || (url.protocol === 'http:' && EQUIPO_LOCAL.test(url.hostname));
+}
+
+export function enlaceConToken(
+  base: string,
+  token: string,
+  origenPermitido: string | null,
+): string {
   const url = new URL(base);
-  if (url.hash !== '' || (url.protocol !== 'https:' && url.protocol !== 'http:')) {
-    throw new Error('La dirección base del enlace no es válida.');
+  if (url.hash !== '' || !esSegura(url) || url.origin !== origenPermitido) {
+    throw new Error(MENSAJE_BASE_NO_PERMITIDA);
   }
   url.hash = token;
   return url.toString();

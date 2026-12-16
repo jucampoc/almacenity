@@ -13,7 +13,12 @@ import {
   EnvioEnlacesService,
   ResultadoAvisoIncierto,
 } from './envio-enlaces.service';
-import { MENSAJE_CORREO_PAUSADO, MENSAJE_ENVIO_NO_DISPONIBLE } from './mensajes-enlaces';
+import type { OrigenCentralService } from '../sesiones/origen-central.service';
+import {
+  MENSAJE_BASE_NO_PERMITIDA,
+  MENSAJE_CORREO_PAUSADO,
+  MENSAJE_ENVIO_NO_DISPONIBLE,
+} from './mensajes-enlaces';
 
 const TOKEN = 'TokenSecretoDePrueba_0123456789abcdefghijkl';
 const VENCE = new Date(Date.now() + 3_600_000);
@@ -23,6 +28,7 @@ const plazos = { restanteMs: jest.fn(), registrar: jest.fn() };
 function servicioCon(proveedor: CorreoTransaccional): EnvioEnlacesService {
   return new EnvioEnlacesService(
     new CorreoSalienteService(proveedor, plazos as unknown as PlazosCorreoRepository),
+    { origen: { origen: 'https://x.test' } } as unknown as OrigenCentralService,
   );
 }
 
@@ -56,18 +62,39 @@ describe('EnvioEnlacesService', function () {
     expect(buzon.mensajes()).toEqual([]);
   });
 
+  it('no envía un enlace cuya base no sea el origen central (D233)', async function () {
+    const buzon = new BuzonLocalCorreo('test');
+    const envio = servicioCon(buzon);
+    for (const base of [
+      'https://atacante.test/x',
+      'http://x.test/x',
+      'https://x.test.atacante.test',
+    ]) {
+      await expect(
+        envio.enviar({
+          proposito: 'registro_cliente',
+          destinatario: 'ana@bodega.co',
+          base,
+          token: TOKEN,
+          venceEn: VENCE,
+        }),
+      ).rejects.toThrow(MENSAJE_BASE_NO_PERMITIDA);
+    }
+    expect(buzon.mensajes()).toEqual([]);
+  });
+
   it('envía al buzón local el mensaje con el enlace del propósito', async function () {
     const buzon = new BuzonLocalCorreo('test');
     await servicioCon(buzon).enviar({
       proposito: 'restablecimiento_contrasena',
       destinatario: 'ana@bodega.co',
-      base: 'https://app.almacenity.com/cuenta/restablecer',
+      base: 'https://x.test/cuenta/restablecer',
       token: TOKEN,
       venceEn: VENCE,
     });
     const [mensaje] = buzon.mensajes();
     expect(mensaje.destinatario).toBe('ana@bodega.co');
-    expect(mensaje.texto).toContain(`https://app.almacenity.com/cuenta/restablecer#${TOKEN}`);
+    expect(mensaje.texto).toContain(`https://x.test/cuenta/restablecer#${TOKEN}`);
     expect(mensaje.asunto).not.toContain(TOKEN);
   });
 
@@ -154,7 +181,7 @@ describe('EnvioEnlacesService', function () {
       .enviar({
         proposito: 'invitacion_empleado',
         destinatario: 'ana@bodega.co',
-        base: 'https://app.almacenity.com/cuenta/invitacion',
+        base: 'https://x.test/cuenta/invitacion',
         token: TOKEN,
         venceEn: VENCE,
       })

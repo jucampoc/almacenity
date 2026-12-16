@@ -16,12 +16,15 @@ import {
   type AlmacenLimitesPlataforma,
   type ConteoSolicitudes,
 } from '../../plataforma/limites/almacen-limites';
+import { normalizarCorreoCuenta } from '../enlaces/vigencias-enlaces';
 import {
   CLAVE_CAPACIDAD_EXCEDENTE,
   CLAVE_CAPACIDAD_GLOBAL,
   claveDeParte,
+  claveExcedenteDestinatario,
   leerCapacidadGlobal,
   VENTANA_CAPACIDAD_GLOBAL_MS,
+  VENTANA_EXCEDENTE_DESTINATARIO_MS,
   type CapacidadGlobal,
 } from './reglas-capacidad-correo';
 
@@ -91,18 +94,43 @@ export class CapacidadCorreoService {
       if (!reserva.admiteExcedente || !sinUso) {
         throw agotada(total);
       }
-      await this.reservarExcedente(operacion, total);
+      await this.reservarExcedente(reserva, total);
+      return;
     }
     if (reserva.enviaCorreo) {
       await this.reservarGlobal(operacion);
     }
   }
 
-  private async reservarExcedente(operacion: string, total: ConteoSolicitudes): Promise<void> {
+  private async reservarExcedente(
+    { operacion, destinatario, enviaCorreo }: ReservaCapacidad,
+    total: ConteoSolicitudes,
+  ): Promise<void> {
     const { excedente } = this.capacidad;
     if (excedente === null) {
       throw agotada(total);
     }
+    if (!enviaCorreo) {
+      await this.contarExcedente(operacion, excedente);
+      return;
+    }
+    const clave = claveExcedenteDestinatario(operacion, normalizarCorreoCuenta(destinatario));
+    const cupo = await this.contar(clave, VENTANA_EXCEDENTE_DESTINATARIO_MS);
+    if (cupo.total > 1) {
+      throw agotada(cupo);
+    }
+    try {
+      await this.contarExcedente(operacion, excedente);
+      await this.reservarGlobal(operacion);
+    } catch (error) {
+      await this.almacen?.borrar(clave).catch(function () {
+        return undefined;
+      });
+      throw error;
+    }
+  }
+
+  private async contarExcedente(operacion: string, excedente: number): Promise<void> {
     const conteo = await this.contar(CLAVE_CAPACIDAD_EXCEDENTE, VENTANA_CAPACIDAD_GLOBAL_MS);
     if (conteo.total > excedente) {
       this.avisar(operacion, 'capacidad_excedente', excedente);

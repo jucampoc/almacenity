@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { PARAMETRO_EMPRESA_ENLACE } from '@almacenity/tipos';
 
@@ -22,7 +22,7 @@ export function useEnlaceCuenta(): EnlaceCuenta | null {
     return leerEnlaceCuenta(ubicacion.search, ubicacion.hash);
   });
 
-  useEffect(function () {
+  useLayoutEffect(function () {
     if (window.location.hash) {
       window.history.replaceState(
         window.history.state,

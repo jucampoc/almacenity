@@ -2,35 +2,44 @@ import { componerMensajeEnlace, enlaceConToken } from './mensajes-enlaces';
 import { VIGENCIA_ENLACE_MS } from './vigencias-enlaces';
 
 const HORA = 60 * 60_000;
+const CENTRAL = 'https://app.almacenity.com';
 
 describe('Mensajes y vigencias de los enlaces de cuenta', function () {
-  it('las vigencias son las aprobadas (D124, D130, D131, D145) y el registro conserva 10 minutos (D228)', function () {
+  it('las vigencias son las aprobadas (D124, D130, D131, D145) y el registro dura 30 minutos (D231)', function () {
     expect(VIGENCIA_ENLACE_MS).toEqual({
       invitacion_primer_administrador: 24 * HORA,
       invitacion_empleado: 72 * HORA,
       restablecimiento_contrasena: HORA,
-      registro_cliente: HORA / 6,
+      registro_cliente: HORA / 2,
       cambio_correo: HORA,
     });
   });
 
   it('pone el token en el fragmento para que no llegue al servidor ni a sus registros', function () {
-    expect(enlaceConToken('https://app.almacenity.com/cuenta/enlace', 'abc_-1')).toBe(
+    expect(enlaceConToken('https://app.almacenity.com/cuenta/enlace', 'abc_-1', CENTRAL)).toBe(
       'https://app.almacenity.com/cuenta/enlace#abc_-1',
     );
-    expect(enlaceConToken('http://localhost:5173/x?y=1', 't')).toBe(
+    expect(enlaceConToken('http://localhost:5173/x?y=1', 't', 'http://localhost:5173')).toBe(
       'http://localhost:5173/x?y=1#t',
     );
   });
 
-  it.each(['https://app.almacenity.com/x#otro', 'ftp://app.almacenity.com/x', 'no es url'])(
-    'rechaza la base %j',
-    function (base) {
-      expect(function () {
-        return enlaceConToken(base, 't');
-      }).toThrow();
-    },
-  );
+  it.each([
+    ['https://app.almacenity.com/x#otro', CENTRAL],
+    ['ftp://app.almacenity.com/x', 'ftp://app.almacenity.com'],
+    ['no es url', CENTRAL],
+    ['http://app.almacenity.com/x', 'http://app.almacenity.com'],
+    ['http://192.168.1.20:5173/x', 'http://192.168.1.20:5173'],
+    ['https://otro.ejemplo.test/x', CENTRAL],
+    ['https://app.almacenity.com.ejemplo.test/x', CENTRAL],
+    ['https://app.almacenity.com@ejemplo.test/x', CENTRAL],
+    ['https://app.almacenity.com:8443/x', CENTRAL],
+    ['https://app.almacenity.com/x', null],
+  ])('rechaza la base %j si solo se permite %j (D233)', function (base, permitido) {
+    expect(function () {
+      return enlaceConToken(base, 't', permitido);
+    }).toThrow();
+  });
 
   it.each([
     ['invitacion_primer_administrador', '24 horas'],

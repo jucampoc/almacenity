@@ -3,22 +3,25 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 import { OPCIONES_PWA } from './src/pwa/opcionesPwa.ts';
+import { CABECERAS_WEB, pluginPoliticaScripts } from './src/servidor/privacidad.ts';
 import { crearProxyApi } from './src/servidor/proxyApi.ts';
 
 const PROXY_API = crearProxyApi();
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), VitePWA(OPCIONES_PWA)],
+  plugins: [react(), tailwindcss(), VitePWA(OPCIONES_PWA), pluginPoliticaScripts()],
   server: {
     port: 5173,
     strictPort: true,
     host: true,
+    headers: CABECERAS_WEB,
     proxy: PROXY_API,
   },
   preview: {
     port: 4173,
     strictPort: true,
     host: true,
+    headers: CABECERAS_WEB,
     proxy: PROXY_API,
   },
   test: {

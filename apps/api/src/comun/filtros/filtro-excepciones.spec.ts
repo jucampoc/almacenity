@@ -140,7 +140,7 @@ describe('FiltroExcepciones', function () {
     reply: jest.fn(),
     setHeader: jest.fn(),
     getRequestMethod: jest.fn().mockReturnValue('POST'),
-    getRequestUrl: jest.fn().mockReturnValue('/api/prueba'),
+    getRequestUrl: jest.fn().mockReturnValue('/api/prueba?token=secreto'),
   };
   const anfitrion = {
     switchToHttp: function () {
@@ -161,7 +161,7 @@ describe('FiltroExcepciones', function () {
     adaptador.setHeader.mockClear();
   });
 
-  it('registra el error no controlado con método, ruta y pila, y responde 500 genérico', function () {
+  it('registra el error no controlado con método, ruta sin consulta y pila, y responde 500 genérico', function () {
     const registrar = jest.spyOn(Logger.prototype, 'error').mockImplementation(function () {
       return undefined;
     });

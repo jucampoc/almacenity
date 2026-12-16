@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
+import { CapacidadCorreoService } from './../src/seguridad/capacidad-correo/capacidad-correo.service';
 import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
 import { hashearContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
@@ -24,6 +25,7 @@ const VARIABLES: Record<string, string> = {
   CONFIAR_PROXY: '1',
   LIMITES_PLATAFORMA_ALMACEN: 'postgresql',
   LIMITES_CUENTAS_REGISTRO_CLIENTE_POR_OPERACION: String(CAPACIDAD),
+  ENLACES_EMISIONES_POR_IP: '6',
   ENLACES_EMISIONES_POR_EMPRESA: String(CAPACIDAD),
   CORREO_CAPACIDAD_GLOBAL_POR_HORA: String(GLOBAL),
   CORREO_CAPACIDAD_EXCEDENTE_POR_HORA: String(EXCEDENTE),
@@ -260,6 +262,66 @@ describe('Capacidad del correo y detección de accesos (D227, D229 y D230, e2e)'
     expect(Math.max(...recibidos(nuevas))).toBe(1);
   }, 60_000);
 
+  async function agotarEmpresa(): Promise<void> {
+    for (const correo of await crearCuentas(CAPACIDAD)) {
+      await enviar('restablecimiento', { correo }).expect(202);
+    }
+    await esperarTareas();
+  }
+
+  it('cada destinatario recibe un solo correo del excedente en 24 horas, también con pedidos simultáneos (D232)', async function () {
+    const [correo] = await crearCuentas(1);
+    const rafaga = async function () {
+      await Promise.all(
+        Array.from({ length: 4 }, function (_valor, indice) {
+          return enviar('restablecimiento', { correo }, ipNueva(), instancias[indice % 2]).expect(
+            202,
+          );
+        }),
+      );
+      await esperarTareas();
+      return recibidos([correo])[0];
+    };
+    await agotarEmpresa();
+    expect(await rafaga()).toBe(1);
+    await dejarPasar(61);
+    await agotarEmpresa();
+    expect(await rafaga()).toBe(1);
+    await dejarPasar(24 * 60 - 61);
+    await agotarEmpresa();
+    expect(await rafaga()).toBe(2);
+  }, 60_000);
+
+  it('el cupo por destinatario es atómico entre instancias y empresas, y solo guarda su HMAC (D232)', async function () {
+    const destinatario = correoNuevo();
+    const pedidos = Array.from({ length: 20 }, function (_valor, indice) {
+      return instancias[indice % 2].get(CapacidadCorreoService).reservar({
+        operacion: 'restablecimiento_contrasena',
+        empresa: String(1000 + indice),
+        clave: `prueba:${indice}`,
+        limite: 0,
+        ventanaMs: 3_600_000,
+        destinatario,
+        admiteExcedente: true,
+        enviaCorreo: true,
+      });
+    });
+    const resultados = await Promise.allSettled(pedidos);
+    expect(
+      resultados.filter(function (resultado) {
+        return resultado.status === 'fulfilled';
+      }),
+    ).toHaveLength(1);
+    const { rows } = await poolPropietario().query<{ texto: string; dias: number }>(
+      `SELECT jsonb_agg(to_jsonb(l))::text AS texto,
+         count(*) FILTER (WHERE vence_en - inicio = interval '24 hours')::int AS dias
+       FROM limites_plataforma l`,
+    );
+    expect(rows[0].dias).toBe(1);
+    expect(rows[0].texto).not.toContain(destinatario);
+    expect(rows[0].texto).not.toContain(DOMINIO);
+  });
+
   it('en el registro, una IP no gasta la capacidad de las demás y el total de correos tiene tope (D229)', async function () {
     const ip = ipNueva();
     for (let vez = 0; vez < CAPACIDAD; vez += 1) {
@@ -296,6 +358,34 @@ describe('Capacidad del correo y detección de accesos (D227, D229 y D230, e2e)'
       expect.arrayContaining(['capacidad_empresa', 'capacidad_excedente', 'capacidad_global']),
     );
     await enviar('entrada', { correo: cuentas[0], contrasena: CONTRASENA }).expect(200);
+  }, 60_000);
+
+  it('el excedente no evita el límite por IP ni el global, y un rechazo no gasta el cupo del destinatario (D232)', async function () {
+    const [correo, otra] = await crearCuentas(2);
+    const ip = ipNueva();
+    for (let vez = 0; vez < 6; vez += 1) {
+      await enviar('restablecimiento', { correo: correoNuevo() }, ip).expect(202);
+    }
+    await agotarEmpresa();
+    await enviar('restablecimiento', { correo }, ip).expect(429);
+    await esperarTareas();
+    expect(recibidos([correo])).toEqual([0]);
+    await enviar('restablecimiento', { correo }).expect(202);
+    await esperarTareas();
+    expect(recibidos([correo])).toEqual([1]);
+
+    const capacidad = instancias[0].get(CapacidadCorreoService);
+    for (let vez = CAPACIDAD + 1; vez < GLOBAL; vez += 1) {
+      await capacidad.reservarGlobal('separacion_perfil');
+    }
+    await enviar('restablecimiento', { correo: otra }).expect(202);
+    await esperarTareas();
+    expect(recibidos([otra])).toEqual([0]);
+    await dejarPasar(61);
+    await agotarEmpresa();
+    await enviar('restablecimiento', { correo: otra }).expect(202);
+    await esperarTareas();
+    expect(recibidos([otra])).toEqual([1]);
   }, 60_000);
 
   it('el bloqueo repetido de una cuenta se cuenta y alerta, sin tocar a las demás (D227)', async function () {

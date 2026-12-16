@@ -127,6 +127,49 @@ describe('CapacidadCorreoService (D229)', function () {
     }
   });
 
+  it('cada destinatario usa un solo excedente por operación en 24 horas, en cualquier empresa (D232)', async function () {
+    const { servicio, reloj } = crear('100', '50');
+    const enEmpresa = function (empresa: string, cambios: Partial<ReservaCapacidad> = {}) {
+      return reserva({ empresa, limite: 0, ...cambios });
+    };
+    expect(
+      await admitidas(
+        servicio,
+        Array.from({ length: 10 }, function (_valor, indice) {
+          return enEmpresa(String(indice), { destinatario: indice % 2 ? ' ANA@a.co' : 'ana@a.co' });
+        }),
+      ),
+    ).toEqual([true, ...Array<boolean>(9).fill(false)]);
+    expect(
+      await admitidas(servicio, [
+        enEmpresa('1', { destinatario: 'beto@a.co' }),
+        enEmpresa('1', { operacion: 'registro_cliente' }),
+      ]),
+    ).toEqual([true, true]);
+    reloj.ahora += 24 * HORA_MS - 1;
+    expect(await admitidas(servicio, [enEmpresa('20')])).toEqual([false]);
+    reloj.ahora += 1;
+    expect(await admitidas(servicio, [enEmpresa('21'), enEmpresa('22')])).toEqual([true, false]);
+  });
+
+  it('si el excedente común o el total global lo rechazan, el destinatario conserva su cupo (D232)', async function () {
+    for (const [global, excedente, previas] of [
+      ['3', '2', 3],
+      ['10', '1', 0],
+    ] as const) {
+      const { servicio, reloj } = crear(global, excedente);
+      for (let vez = 0; vez < previas; vez += 1) {
+        await servicio.reservarGlobal('separacion_perfil');
+      }
+      if (previas === 0) {
+        await servicio.reservar(reserva({ limite: 0, destinatario: 'beto@a.co' }));
+      }
+      expect(await admitidas(servicio, [reserva({ limite: 0 })])).toEqual([false]);
+      reloj.ahora += HORA_MS;
+      expect(await admitidas(servicio, [reserva({ limite: 0 })])).toEqual([true]);
+    }
+  });
+
   it('lo que no envía correo no gasta el total, y la ventana termina', async function () {
     const { servicio, reloj } = crear('2', '1');
     await admitidas(servicio, [

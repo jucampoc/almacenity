@@ -63,6 +63,7 @@ import {
 import {
   HOST_PLATAFORMA_E2E,
   hostDeEmpresa,
+  ORIGEN_CENTRAL_E2E,
   ORIGEN_PLATAFORMA_E2E,
   TEXTOS_LEGALES_E2E,
 } from './dominio-e2e';
@@ -4620,7 +4621,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         try {
           const enlace = {
             destinatario: cuenta.correo,
-            base: 'https://x.test/',
+            base: `${ORIGEN_CENTRAL_E2E}/`,
             token: 'ficticio',
           };
           for (const pedido of [

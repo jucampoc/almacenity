@@ -159,7 +159,7 @@ export class FiltroExcepciones implements ExceptionFilter {
     const resuelta = resolverExcepcion(excepcion);
     if (resuelta.inesperada) {
       const metodo = String(httpAdapter.getRequestMethod(solicitud));
-      const ruta = String(httpAdapter.getRequestUrl(solicitud));
+      const ruta = String(httpAdapter.getRequestUrl(solicitud)).split('?')[0];
       this.registro.error(
         `Error no controlado en ${metodo} ${ruta}`,
         excepcion instanceof Error ? excepcion.stack : String(excepcion),

@@ -1,5 +1,5 @@
 import { CircleCheck, MailCheck, TriangleAlert } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { verificarCorreoOperador } from '../api/plataforma';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
@@ -23,7 +23,7 @@ export function PaginaVerificarCorreo() {
   const [resultado, asignarResultado] = useState<Resultado>(null);
   const [error, asignarError] = useState<unknown>(null);
 
-  useEffect(function () {
+  useLayoutEffect(function () {
     if (window.location.hash) {
       window.history.replaceState(window.history.state, '', window.location.pathname);
     }

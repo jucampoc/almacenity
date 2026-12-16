@@ -9,6 +9,7 @@ import {
   type MensajeTransaccional,
   type ResultadoConsultaCorreo,
 } from '../../comun/correo/correo-transaccional';
+import { OrigenCentralService } from '../sesiones/origen-central.service';
 import {
   componerAvisoCuenta,
   componerCodigoReclamo,
@@ -57,7 +58,10 @@ function noDisponible(error: unknown, mensajeEnPausa: string): ServiceUnavailabl
 
 @Injectable()
 export class EnvioEnlacesService {
-  constructor(private readonly correo: CorreoSalienteService) {}
+  constructor(
+    private readonly correo: CorreoSalienteService,
+    private readonly origenes: OrigenCentralService,
+  ) {}
 
   disponible(): boolean {
     return this.correo.disponible();
@@ -92,7 +96,7 @@ export class EnvioEnlacesService {
       componerMensajeEnlace(
         envio.proposito,
         envio.destinatario,
-        enlaceConToken(envio.base, envio.token),
+        enlaceConToken(envio.base, envio.token, this.origenes.origen?.origen ?? null),
       ),
       envio.venceEn,
     );

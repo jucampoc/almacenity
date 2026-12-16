@@ -122,6 +122,26 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
     return (PATRON_CODIGO.exec(ultimo.texto) as RegExpExecArray)[1];
   }
 
+  async function ajustarEnlace(correo: string, cambio: string): Promise<void> {
+    const cliente = await poolPropietario().connect();
+    try {
+      await cliente.query('BEGIN');
+      await cliente.query('ALTER TABLE enlaces_cuenta DISABLE TRIGGER USER');
+      await cliente.query(
+        `UPDATE enlaces_cuenta SET ${cambio}
+         WHERE usuario_id IN (SELECT id FROM usuarios WHERE correo LIKE $1)`,
+        [correo],
+      );
+      await cliente.query('ALTER TABLE enlaces_cuenta ENABLE TRIGGER USER');
+      await cliente.query('COMMIT');
+    } catch (error) {
+      await cliente.query('ROLLBACK');
+      throw error;
+    } finally {
+      cliente.release();
+    }
+  }
+
   function tokenRecibido(correo: string): string {
     const { ruta, token } = enlaceRecibido(buzon, correo);
     expect(ruta).toBe(RUTA_CONFIRMAR_REGISTRO);
@@ -489,7 +509,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       await entrarCentral(app, codigoA, correo, CONTRASENA).expect(200);
     });
 
-    it('el enlace es aleatorio de 256 bits, de su propósito y cuenta, vence en 10 minutos y la base solo guarda el hash (D228)', async function () {
+    it('el enlace es aleatorio de 256 bits, de su propósito y cuenta, vence en 30 minutos y la base solo guarda el hash (D228, D231)', async function () {
       const correo = correoNuevo();
       await registrar(codigoA, correo);
       const token = tokenRecibido(correo);
@@ -507,7 +527,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         proposito: 'registro_cliente',
         correo,
         hash: calcularHashToken(token),
-        segundos: 600,
+        segundos: 1800,
         propia: true,
         codigos: 0,
       });
@@ -538,21 +558,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
 
       const vencido = correoNuevo();
       await registrar(codigoA, vencido);
-      const cliente = await poolPropietario().connect();
-      try {
-        await cliente.query('BEGIN');
-        await cliente.query('ALTER TABLE enlaces_cuenta DISABLE TRIGGER USER');
-        await cliente.query(
-          `UPDATE enlaces_cuenta SET creado_en = creado_en - interval '11 minutes',
-             vence_en = vence_en - interval '11 minutes'
-           WHERE usuario_id = (SELECT id FROM usuarios WHERE correo = $1)`,
-          [vencido],
-        );
-        await cliente.query('ALTER TABLE enlaces_cuenta ENABLE TRIGGER USER');
-        await cliente.query('COMMIT');
-      } finally {
-        cliente.release();
-      }
+      await ajustarEnlace(vencido, `creado_en = now() - interval '30 minutes', vence_en = now()`);
       respuestas.push(await verificar(codigoA, tokenRecibido(vencido)));
 
       for (const respuesta of respuestas) {
@@ -565,6 +571,37 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         contrasenaHash: null,
         correoVerificadoEn: null,
       });
+    });
+
+    it('el enlace sirve hasta los 30 minutos, y los de 10 ya emitidos se pueden usar o reemplazar (D231)', async function () {
+      const correo = correoNuevo();
+      await registrar(codigoA, correo);
+      await ajustarEnlace(
+        correo,
+        `creado_en = now() - interval '29 minutes', vence_en = now() + interval '1 minute'`,
+      );
+      await verificar(codigoA, tokenRecibido(correo)).expect(200);
+
+      const diezMinutos = `vence_en = creado_en + interval '10 minutes'`;
+      const anterior = correoNuevo();
+      await registrar(codigoA, anterior);
+      await ajustarEnlace(anterior, diezMinutos);
+      await verificar(codigoA, tokenRecibido(anterior)).expect(200);
+
+      const reemplazado = correoNuevo();
+      await registrar(codigoA, reemplazado);
+      await ajustarEnlace(reemplazado, diezMinutos);
+      const viejo = tokenRecibido(reemplazado);
+      await registrar(codigoA, reemplazado);
+      await verificar(codigoA, viejo).expect(400);
+      await verificar(codigoA, tokenRecibido(reemplazado)).expect(200);
+
+      for (const plazo of ['31 minutes', '20 minutes', '1 hour']) {
+        await registrar(codigoA, correoNuevo('plazo'));
+        await expect(
+          ajustarEnlace('%plazo%', `vence_en = creado_en + interval '${plazo}'`),
+        ).rejects.toMatchObject({ code: '23514' });
+      }
     });
 
     it('dos usos simultáneos del enlace activan una sola vez (D228)', async function () {

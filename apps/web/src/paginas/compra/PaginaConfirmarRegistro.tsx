@@ -161,7 +161,7 @@ export function PaginaConfirmarRegistro() {
   return (
     <MarcoPublico
       titulo={TITULO}
-      descripcion="Elige tu contraseña para crear tu cuenta de cliente. Al crearla, tu correo queda confirmado. El enlace vence 10 minutos después de pedirlo."
+      descripcion="Elige tu contraseña para crear tu cuenta de cliente. Al crearla, tu correo queda confirmado. El enlace vence 30 minutos después de pedirlo."
     >
       <FormularioRegistro
         enlace={enlace}

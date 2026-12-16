@@ -2,6 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 import { leerUmbral } from '../limites-cuentas/reglas-limites-cuentas';
 
 export const VENTANA_CAPACIDAD_GLOBAL_MS = 60 * 60_000;
+export const VENTANA_EXCEDENTE_DESTINATARIO_MS = 24 * 60 * 60_000;
 export const VARIABLE_CAPACIDAD_GLOBAL = 'CORREO_CAPACIDAD_GLOBAL_POR_HORA';
 export const VARIABLE_CAPACIDAD_EXCEDENTE = 'CORREO_CAPACIDAD_EXCEDENTE_POR_HORA';
 export const MENSAJE_CAPACIDAD_OBLIGATORIA = `En producción hay que definir ${VARIABLE_CAPACIDAD_GLOBAL} y ${VARIABLE_CAPACIDAD_EXCEDENTE}, calibradas con métricas y con el límite del proveedor.`;
@@ -20,6 +21,10 @@ export function claveDeParte(
   valor: string,
 ): string {
   return `${PREFIJO}:${operacion}:${parte}:${JSON.stringify([empresa, valor])}`;
+}
+
+export function claveExcedenteDestinatario(operacion: string, destinatario: string): string {
+  return `${PREFIJO}:excedente:${operacion}:${JSON.stringify([destinatario])}`;
 }
 
 export interface CapacidadGlobal {

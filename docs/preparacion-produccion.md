@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D230. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.25 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D233. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.26 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -44,7 +44,7 @@ Desde D227 estos bloqueos repetidos se miden y generan una alerta, pero **no se 
 - [ ] Definir cómo atenderá el soporte a quien quede bloqueado: indicarle el restablecimiento, sin pedirle ni cambiarle la contraseña.
 - [ ] Tener el proveedor de correo funcionando: sin correo no hay esa salida.
 - [ ] Calibrar la capacidad por empresa: `LIMITES_CUENTAS_REGISTRO_CLIENTE_POR_OPERACION`, `LIMITES_CUENTAS_RECLAMO_PERFIL_POR_OPERACION` y `ENLACES_EMISIONES_POR_EMPRESA` (50 por hora sin valor).
-- [ ] Calibrar `CORREO_CAPACIDAD_GLOBAL_POR_HORA` con la cuota del proveedor, dejando margen para los avisos, que no cuentan en ese total, y `CORREO_CAPACIDAD_EXCEDENTE_POR_HORA` como una parte menor.
+- [ ] Calibrar `CORREO_CAPACIDAD_GLOBAL_POR_HORA` con la cuota del proveedor, dejando margen para los avisos, que no cuentan en ese total, y `CORREO_CAPACIDAD_EXCEDENTE_POR_HORA` como una parte menor. Cada destinatario usa como máximo un excedente por operación en 24 horas (D232); ese límite es fijo y no se calibra.
 - [ ] Vigilar la alerta `limite_operacion_alcanzado` con estas dimensiones: `capacidad_empresa`, la empresa agotó su cupo y se usa el excedente; `capacidad_excedente` y `capacidad_global`, hay correos que no se están enviando.
 - [ ] Borrar de cada entorno las cinco variables retiradas (sección 8.24).
 
@@ -93,7 +93,7 @@ La detección no bloquea a nadie: un valor malo produce ruido o silencio, no cue
 
 La api no arranca con `NODE_ENV=production` si falta alguno:
 
-- [ ] `LIMITES_CLAVE`: 32 bytes aleatorios en base64 (`openssl rand -base64 32`), igual en todas las instancias y distinta de las demás claves. Definir quién la custodia y cada cuánto se rota, con los tres pasos de la sección 8.23. Las claves en rotación van en `LIMITES_CLAVES_ANTERIORES`.
+- [ ] `LIMITES_CLAVE`: 32 bytes aleatorios en base64 (`openssl rand -base64 32`), igual en todas las instancias y distinta de las demás claves. Definir quién la custodia y cada cuánto se rota, con los tres pasos de la sección 8.23. Los contadores del excedente duran 24 horas: la clave anterior se conserva al menos ese tiempo. Las claves en rotación van en `LIMITES_CLAVES_ANTERIORES`.
 - [ ] `CONFIAR_PROXY`: las direcciones del proxy, como `loopback` si está en el mismo servidor, o `0` si no hay. Comprobar desde fuera que un `X-Forwarded-For` falso no cambia la IP.
 - [ ] Tiempos de PostgreSQL, de 100 a 60000 milisegundos. Los de desarrollo son técnicos, **sin aprobar ni calibrar**:
 
@@ -189,7 +189,7 @@ Esta sección reúne información para la revisión. **No es asesoría legal y l
 `limites_plataforma` no es auditoría. Guarda huellas de IP y de cuentas solo mientras dura cada ventana, y su purga actual sigue igual.
 
 1. [ ] Contratar o designar la asesoría jurídica. **Sin designar.**
-2. [ ] Entregarle esta tabla y las secciones 8.8 a 8.25 de `autenticacion-centralizada.md`.
+2. [ ] Entregarle esta tabla y las secciones 8.8 a 8.26 de `autenticacion-centralizada.md`.
 3. [ ] Definir por cada categoría: finalidad, base legal, plazo, y qué pasa si una persona pide borrar sus datos.
 4. [ ] Aprobar la política por escrito, con responsable y fecha.
 5. [ ] Solo después: diseñar la purga, probarla con datos ficticios y aprobarla como decisión nueva.
@@ -235,6 +235,8 @@ No hay proveedor elegido ni configurado, y la api solo entrega a un buzón local
 - [ ] **Límite por minuto:** ajustar `AVISOS_VINCULO_POR_MINUTO` (20 sin valor) y contar también los demás correos.
 - [ ] **Tiempo máximo de espera:** el adaptador debe cortar cada llamada **antes de 60 segundos**.
 - [ ] **Recuperación de fallos:** cortar la red durante un envío, reiniciar la api y agotar la cuota. Ningún mensaje debe salir dos veces sin una acción del soporte.
+- [ ] **Seguimiento de clics y aperturas desactivado** (D233): si el proveedor reescribe los enlaces, recibe el token. Comprobarlo con un mensaje real de ensayo: el enlace debe llegar igual, con todo lo que sigue a `#`.
+- [ ] **Contenido de los mensajes:** si sus registros o paneles lo muestran, quién puede verlo y por cuánto tiempo. Incluye enlaces y códigos vigentes.
 - [ ] **Credenciales:** quién las custodia, cómo se rotan y cómo se revocan. Nunca en el repositorio.
 - [ ] **Dominio de envío:** autenticación del dominio y prueba de entrega en los buzones más usados.
 - [ ] **Tratamiento de datos:** dónde guarda los correos y por cuánto tiempo, para la revisión jurídica.
@@ -247,7 +249,11 @@ No hay proveedor elegido ni configurado, y la api solo entrega a un buzón local
 4. Detener la api anterior de forma ordenada, para que termine los envíos en curso.
 5. Ejecutar `npm run db:deploy`.
 6. Ejecutar **después** `npm run db:roles`. Sin este paso fallan los límites compartidos y, en producción, toda la api responde 503.
-7. Iniciar la api nueva y publicar la web.
+7. Iniciar la api nueva y publicar la web, juntas. Comprobar en el alojamiento de la web (D233):
+   - [ ] envía la cabecera `Referrer-Policy: no-referrer`;
+   - [ ] redirige de `http` a `https`;
+   - [ ] no inserta scripts ni analítica propios;
+   - [ ] en un navegador real, al abrir un enlace de registro la barra queda sin el token, la consola no muestra errores de la política de contenido y las peticiones no llevan `Referer`.
 8. Asignar los permisos de la sección 5.
 9. Comprobar `GET /api/salud/disponibilidad`, un inicio de sesión y que las alertas llegan a su destino.
 

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
+import { ORIGEN_CENTRAL_E2E } from './dominio-e2e';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -513,13 +514,13 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
       await app.get(EnvioEnlacesService).enviar({
         proposito: 'invitacion_empleado',
         destinatario: emitido.correo,
-        base: 'http://localhost:5173/cuenta/enlace',
+        base: `${ORIGEN_CENTRAL_E2E}/cuenta/enlace`,
         token: emitido.token,
         venceEn: emitido.venceEn,
       });
       const [mensaje] = buzon.mensajes();
       expect(mensaje.destinatario).toBe(correo);
-      expect(mensaje.texto).toContain(`http://localhost:5173/cuenta/enlace#${emitido.token}`);
+      expect(mensaje.texto).toContain(`${ORIGEN_CENTRAL_E2E}/cuenta/enlace#${emitido.token}`);
       expect(mensaje.texto).toContain('72 horas');
     });
   });
