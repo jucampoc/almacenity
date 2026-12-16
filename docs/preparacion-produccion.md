@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D233. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.26 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D234. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.26 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -44,7 +44,8 @@ Desde D227 estos bloqueos repetidos se miden y generan una alerta, pero **no se 
 - [ ] Definir cómo atenderá el soporte a quien quede bloqueado: indicarle el restablecimiento, sin pedirle ni cambiarle la contraseña.
 - [ ] Tener el proveedor de correo funcionando: sin correo no hay esa salida.
 - [ ] Calibrar la capacidad por empresa: `LIMITES_CUENTAS_REGISTRO_CLIENTE_POR_OPERACION`, `LIMITES_CUENTAS_RECLAMO_PERFIL_POR_OPERACION` y `ENLACES_EMISIONES_POR_EMPRESA` (50 por hora sin valor).
-- [ ] Calibrar `CORREO_CAPACIDAD_GLOBAL_POR_HORA` con la cuota del proveedor, dejando margen para los avisos, que no cuentan en ese total, y `CORREO_CAPACIDAD_EXCEDENTE_POR_HORA` como una parte menor. Cada destinatario usa como máximo un excedente por operación en 24 horas (D232); ese límite es fijo y no se calibra.
+- [ ] Calibrar `CORREO_CAPACIDAD_GLOBAL_POR_HORA` con la cuota del proveedor, dejando margen para los avisos, que no cuentan en ese total, y `CORREO_CAPACIDAD_EXCEDENTE_POR_HORA` como una parte menor. En cada empresa, cada destinatario usa como máximo un excedente por tipo de operación en 24 horas: registro, restablecimiento y reclamo, hasta tres al día por empresa (D232, D234). Ese límite es fijo, no se calibra y no sustituye el global.
+- [ ] Separar por empresa el contador del excedente de cada destinatario (D234): el código todavía cuenta todas las empresas juntas.
 - [ ] Vigilar la alerta `limite_operacion_alcanzado` con estas dimensiones: `capacidad_empresa`, la empresa agotó su cupo y se usa el excedente; `capacidad_excedente` y `capacidad_global`, hay correos que no se están enviando.
 - [ ] Borrar de cada entorno las cinco variables retiradas (sección 8.24).
 
