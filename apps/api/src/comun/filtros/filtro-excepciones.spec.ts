@@ -25,6 +25,7 @@ import {
 function errorDeBodyParser(status: number, type: string, message: string) {
   return Object.assign(new Error(message), { status, statusCode: status, type, expose: true });
 }
+import { ServicioEnPausaException } from './servicio-en-pausa.exception';
 
 describe('resolverExcepcion', function () {
   it('deja intacta una HttpException propia con mensaje en español', function () {
@@ -137,6 +138,7 @@ describe('resolverExcepcion', function () {
 describe('FiltroExcepciones', function () {
   const adaptador = {
     reply: jest.fn(),
+    setHeader: jest.fn(),
     getRequestMethod: jest.fn().mockReturnValue('POST'),
     getRequestUrl: jest.fn().mockReturnValue('/api/prueba'),
   };
@@ -156,6 +158,7 @@ describe('FiltroExcepciones', function () {
 
   beforeEach(function () {
     adaptador.reply.mockClear();
+    adaptador.setHeader.mockClear();
   });
 
   it('registra el error no controlado con método, ruta y pila, y responde 500 genérico', function () {
@@ -173,6 +176,19 @@ describe('FiltroExcepciones', function () {
       500,
     );
     registrar.mockRestore();
+  });
+
+  it('una pausa responde 503 con Retry-After y un cuerpo sin el plazo; otro 503 no lo lleva (D207)', function () {
+    filtro.catch(new ServicioEnPausaException('En pausa', 90), anfitrion);
+    expect(adaptador.setHeader).toHaveBeenCalledWith({ respuesta: true }, 'Retry-After', '90');
+    expect(adaptador.reply).toHaveBeenCalledWith(
+      { respuesta: true },
+      { statusCode: 503, message: 'En pausa', error: 'Service Unavailable' },
+      503,
+    );
+    adaptador.setHeader.mockClear();
+    filtro.catch(new ServiceUnavailableException('No disponible'), anfitrion);
+    expect(adaptador.setHeader).not.toHaveBeenCalled();
   });
 
   it('no registra las excepciones HTTP controladas', function () {

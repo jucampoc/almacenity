@@ -276,8 +276,8 @@ describe('ReclamosService', function () {
     ).rejects.toThrow('en pausa');
     await tareas.esperar();
     expect(limites.registrarFallo).not.toHaveBeenCalled();
+    expect(repositorio.enEmpresa).not.toHaveBeenCalled();
     expect(codigos.emitir).not.toHaveBeenCalled();
-    expect(repositorio.registrarCaso).not.toHaveBeenCalled();
   });
 
   it.each([

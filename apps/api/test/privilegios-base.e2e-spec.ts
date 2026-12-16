@@ -335,6 +335,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
             'plazos_proveedor_correo',
             'cierres_aviso_vinculo',
             'reanudaciones_cola_correo',
+            'rechazos_accion_soporte',
+            'rechazos_accion_suprimidos',
           ],
         ],
       );
@@ -357,7 +359,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                                  'aprobaciones_reclamo_operador_id_seq',
                                  'correcciones_vinculo_operador_id_seq',
                                  'aprobaciones_correccion_operador_id_seq', 'reenvios_aviso_vinculo_id_seq',
-                                 'rechazos_reenvio_aviso_id_seq', 'cierres_aviso_vinculo_id_seq')`,
+                                 'rechazos_reenvio_aviso_id_seq', 'cierres_aviso_vinculo_id_seq',
+                                 'rechazos_accion_soporte_id_seq')`,
       );
       const secuenciaOperadores = await cliente.query<{
         secuencia: string;
@@ -379,7 +382,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                            'aprobaciones_reclamo_operador_id_seq',
                            'correcciones_vinculo_operador_id_seq',
                            'aprobaciones_correccion_operador_id_seq', 'reenvios_aviso_vinculo_id_seq',
-                           'rechazos_reenvio_aviso_id_seq', 'cierres_aviso_vinculo_id_seq']) AS s`,
+                           'rechazos_reenvio_aviso_id_seq', 'cierres_aviso_vinculo_id_seq',
+                           'rechazos_accion_soporte_id_seq']) AS s`,
       );
       const columnas = await cliente.query<{ total: number }>(
         `SELECT count(*)::int AS "total"
@@ -398,7 +402,9 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                               'rechazos_reenvio_suprimidos'::regclass,
                               'plazos_proveedor_correo'::regclass,
                               'cierres_aviso_vinculo'::regclass,
-                              'reanudaciones_cola_correo'::regclass)
+                              'reanudaciones_cola_correo'::regclass,
+                              'rechazos_accion_soporte'::regclass,
+                              'rechazos_accion_suprimidos'::regclass)
            AND t.attnum > 0
            AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
              OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
@@ -466,6 +472,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         'plazos_proveedor_correo',
         'cierres_aviso_vinculo',
         'reanudaciones_cola_correo',
+        'rechazos_accion_soporte',
+        'rechazos_accion_suprimidos',
       ].map(function (tabla) {
         return {
           tabla,
@@ -544,6 +552,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       },
       { secuencia: 'rechazos_reenvio_aviso_id_seq', uso: false, leer: false, actualizar: false },
       { secuencia: 'cierres_aviso_vinculo_id_seq', uso: false, leer: false, actualizar: false },
+      { secuencia: 'rechazos_accion_soporte_id_seq', uso: false, leer: false, actualizar: false },
     ]);
     expect(privilegios.columnasTokens).toBe(0);
   });
@@ -781,6 +790,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'regenerar_codigos_recuperacion_operador(text,text[])',
           'registrar_fallos_limites_plataforma(text[],integer)',
           'registrar_passkey_operador(text,text,text,text,bytea,bigint,text[],text[])',
+          'registrar_rechazo_accion_operador(text,text,text,text,integer,integer)',
           'registrar_totp_operador(text,text)',
           'resoluciones_avisos_operador(text,integer,integer)',
           'revisar_reclamo_operador(text,integer,text,text,integer)',
@@ -981,7 +991,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(60);
+      ).toHaveLength(61);
     }, 30_000);
   });
 
@@ -1730,7 +1740,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(60);
+      ).toHaveLength(61);
     }, 30_000);
   });
 });

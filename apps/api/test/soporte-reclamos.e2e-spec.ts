@@ -52,6 +52,7 @@ import {
 import { AutenticadorWebauthn, type OpcionesDesafio } from './autenticador-webauthn';
 import {
   cookieDeSesionCentral,
+  enlaceRecibido,
   mensajesPara,
   peticionCentral,
   type SesionCentral,
@@ -76,6 +77,7 @@ const TABLAS_AUDITORIA = [
 ];
 const MAXIMO_INTENTOS_AVISO = 6;
 const TABLAS_INMUTABLES = [
+  'rechazos_accion_soporte',
   'rechazos_reenvio_aviso',
   'reenvios_aviso_vinculo',
   'intentos_aviso_vinculo',
@@ -95,6 +97,7 @@ const REVISAR = 'plataforma.reclamos.revisar';
 const APROBAR = 'plataforma.reclamos.aprobar';
 const REENVIAR = 'plataforma.avisos_vinculo.reenviar';
 const RECHAZOS = 'plataforma.rechazos_telefono.ver';
+const CERRAR = 'plataforma.avisos_vinculo.cerrar';
 const REANUDAR = 'plataforma.cola_correo.reanudar';
 const SIN_TRIGGER_PLAZOS = 'ALTER TABLE plazos_proveedor_correo DISABLE TRIGGER USER';
 const VENCER_PLAZOS = `UPDATE plazos_proveedor_correo
@@ -171,6 +174,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
   let revisora: Operador;
   let aprobadora: Operador;
   let reenviadora: Operador;
+  let cerradora: Operador;
   const operadores: number[] = [];
 
   function enviar(ruta: string, sesion: string, cuerpo: object = {}) {
@@ -501,6 +505,8 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       for (const tabla of TABLAS_INMUTABLES) {
         await cliente.query(`ALTER TABLE ${tabla} DISABLE TRIGGER USER`);
       }
+      await cliente.query(`DELETE FROM rechazos_accion_soporte WHERE operador_id IN
+        (SELECT id FROM operadores_plataforma WHERE correo LIKE '%@${DOMINIO_CORREO}')`);
       await cliente.query(`DELETE FROM rechazos_reenvio_aviso WHERE operador_id IN
         (SELECT id FROM operadores_plataforma WHERE correo LIKE '%@${DOMINIO_CORREO}')`);
       await cliente.query(`DELETE FROM reenvios_aviso_vinculo WHERE aviso_id IN
@@ -566,7 +572,9 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
 
   async function vaciarPlazosYContador(): Promise<void> {
     await vencerPlazos();
-    await poolPropietario().query('TRUNCATE rechazos_reenvio_suprimidos');
+    await poolPropietario().query(
+      'TRUNCATE rechazos_reenvio_suprimidos, rechazos_accion_suprimidos',
+    );
   }
 
   beforeEach(vaciarPlazosYContador);
@@ -596,6 +604,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
     revisora = await operador([VER, REVISAR, APROBAR]);
     aprobadora = await operador([VER, APROBAR]);
     reenviadora = await operador([VER, REENVIAR]);
+    cerradora = await operador([VER, CERRAR]);
   });
 
   afterAll(async function () {
@@ -3419,6 +3428,8 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
               'plazos_proveedor_correo',
               'cierres_aviso_vinculo',
               'reanudaciones_cola_correo',
+              'rechazos_accion_soporte',
+              'rechazos_accion_suprimidos',
             ]) {
               await expect(cliente.query(`SELECT 1 FROM ${tabla}`)).rejects.toMatchObject({
                 code: PRIVILEGIO_INSUFICIENTE,
@@ -3955,7 +3966,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         delete (buzon as CorreoTransaccional).consultar;
       });
 
-      async function cerrar(avisoId: number, persona = reenviadora, cuerpo: object = {}) {
+      async function cerrar(avisoId: number, persona = cerradora, cuerpo: object = {}) {
         await reautenticar(persona);
         return exigirCerrado(avisoId, persona, cuerpo);
       }
@@ -4002,7 +4013,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         });
         const [guardado, ...otros] = await cierreGuardado(avisoId);
         expect(otros).toEqual([]);
-        expect(guardado).toMatchObject({ cerrado_por: reenviadora.id, generacion: 1, intento: 1 });
+        expect(guardado).toMatchObject({ cerrado_por: cerradora.id, generacion: 1, intento: 1 });
         for (const reservado of ['@', cuenta.correo, NOMBRE_PERFIL, tomado.identificador]) {
           expect(JSON.stringify(guardado)).not.toContain(reservado);
         }
@@ -4021,7 +4032,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         const { identificador } = await filaAviso(caso);
         const confirmar = { resultado: 'entrega_confirmada' };
         expect((await detalle(caso)).avisos[0].entregaConsultable).toBe(false);
-        expect((await cerrar(avisoId, reenviadora, confirmar)).body).toMatchObject({
+        expect((await cerrar(avisoId, cerradora, confirmar)).body).toMatchObject({
           statusCode: 409,
           impedimento: 'sin_evidencia',
         });
@@ -4029,12 +4040,12 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         const consultar = jest.fn().mockResolvedValue('aceptado');
         (buzon as CorreoTransaccional).consultar = consultar;
         expect((await detalle(caso)).avisos[0].entregaConsultable).toBe(true);
-        expect((await cerrar(avisoId, reenviadora, confirmar)).status).toBe(409);
+        expect((await cerrar(avisoId, cerradora, confirmar)).status).toBe(409);
         expect(await cierreGuardado(avisoId)).toEqual([]);
         expect(await filaAviso(caso)).toMatchObject({ resultadoIncierto: true });
 
         consultar.mockResolvedValue('entregado');
-        expect((await cerrar(avisoId, reenviadora, confirmar)).status).toBe(200);
+        expect((await cerrar(avisoId, cerradora, confirmar)).status).toBe(200);
         expect(consultar).toHaveBeenLastCalledWith(`${identificador}:1`);
         expect((await detalle(caso)).avisos[0]).toMatchObject({
           estado: 'cerrado',
@@ -4051,20 +4062,30 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         const { caso, avisoId } = await vinculoAvisado();
         expect((await cerrar(avisoId)).status).toBe(409);
         await tomarYPerder(avisoId);
-        for (const persona of [aprobadora, revisora, await operador([VER, REANUDAR])]) {
+        for (const persona of [
+          aprobadora,
+          revisora,
+          reenviadora,
+          await operador([VER, REANUDAR]),
+        ]) {
           expect((await cerrar(avisoId, persona)).status).toBe(403);
         }
-        const { correo } = await crearOperador([VER, REENVIAR]);
-        const sinMfa = { ...reenviadora, sesion: await entrar(correo) };
+        const { correo } = await crearOperador([VER, CERRAR]);
+        const sinMfa = { ...cerradora, sesion: await entrar(correo) };
         expect((await exigirCerrado(avisoId, sinMfa)).body).toMatchObject({
           codigo: 'MFA_PENDIENTE',
         });
-        const persona = await operador([VER, REENVIAR]);
+        const persona = await operador([VER, CERRAR]);
         expect((await exigirCerrado(avisoId, persona)).body).toMatchObject({
           codigo: CODIGO_REAUTENTICACION_PENDIENTE,
         });
         expect((await cerrar(avisoId, persona, { generacion: 2 })).status).toBe(409);
         expect((await cerrar(2_000_000_002, persona)).status).toBe(404);
+        expect((await reenviar(avisoId, 1, persona, ACEPTA_DUPLICADO)).status).toBe(403);
+        await expect(crearOperador([CERRAR, 'plataforma.empresas.ver'])).rejects.toMatchObject({
+          code: CHECK_INCUMPLIDO,
+          constraint: 'operadores_plataforma_cierre_separado_check',
+        });
         expect(await cierreGuardado(avisoId)).toEqual([]);
         expect(await filaAviso(caso)).toMatchObject({ estado: 'pendiente' });
       });
@@ -4072,7 +4093,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       it('rechaza motivos cortos o con datos sensibles, y campos que no pide', async function () {
         const { avisoId } = await vinculoAvisado();
         await tomarYPerder(avisoId);
-        await reautenticar(reenviadora);
+        await reautenticar(cerradora);
         for (const cuerpo of [
           { motivo: 'corto' },
           { motivo: 'Lo confirmó ana@ejemplo.test por correo' },
@@ -4084,12 +4105,12 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
           { resultado: 'entregado' },
           { evidencia: 'me lo dijeron' },
         ]) {
-          expect((await exigirCerrado(avisoId, reenviadora, cuerpo)).status).toBe(400);
+          expect((await exigirCerrado(avisoId, cerradora, cuerpo)).status).toBe(400);
         }
         expect(await cierreGuardado(avisoId)).toEqual([]);
         expect(
           (
-            await exigirCerrado(avisoId, reenviadora, {
+            await exigirCerrado(avisoId, cerradora, {
               motivo: 'Revisado el 2026-12-16 a las 10:30',
             })
           ).status,
@@ -4106,11 +4127,11 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
             [avisoId],
           ),
         ).rejects.toMatchObject({ code: CHECK_INCUMPLIDO });
-        const otra = await operador([VER, REENVIAR]);
-        await reautenticar(reenviadora);
+        const otra = await operador([VER, CERRAR]);
+        await reautenticar(cerradora);
         await reautenticar(otra);
         const respuestas = await Promise.all([
-          exigirCerrado(avisoId, reenviadora),
+          exigirCerrado(avisoId, cerradora),
           exigirCerrado(avisoId, otra),
         ]);
         expect(
@@ -4532,6 +4553,8 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
             const respuesta = await pedir();
             expect(respuesta.status).toBe(503);
             expect((respuesta.body as { message: string }).message).toContain('en pausa');
+            expect(Number(respuesta.headers['retry-after'])).toBeGreaterThan(7100);
+            expect(Number(respuesta.headers['retry-after'])).toBeLessThanOrEqual(7201);
           }
           expect(
             (
@@ -4635,6 +4658,268 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         expect(
           await prisma.enlaceCuenta.findUniqueOrThrow({ where: { id: previo.id } }),
         ).toMatchObject({ venceEn: previo.venceEn, invalidadoEn: expect.any(Date) as Date });
+      });
+    });
+
+    describe('cambio de correo durante la pausa (D208)', function () {
+      async function cambioPedido() {
+        const cuenta = await cuentaNueva();
+        const correoNuevo = `cambio.${randomBytes(5).toString('hex')}@${DOMINIO_CORREO}`;
+        await peticionCentral(app, 'post', '/api/seguridad/perfil/correo', cuenta.sesion)
+          .send({ correoNuevo, contrasena: CONTRASENA })
+          .expect(202);
+        await tareas.esperar();
+        const { token, codigoEmpresa } = enlaceRecibido(buzon, correoNuevo);
+        return { cuenta, correoNuevo, cuerpo: { token, codigoEmpresa } };
+      }
+
+      function confirmar(cuerpo: object) {
+        return peticionCentral(app, 'post', '/api/seguridad/correo-acceso/confirmar').send(cuerpo);
+      }
+
+      async function foto(cuenta: Cuenta) {
+        const { rows } = await poolPropietario().query(
+          `SELECT to_jsonb(u) AS cuenta, (SELECT jsonb_agg(to_jsonb(e) ORDER BY e.id)
+             FROM enlaces_cuenta e WHERE e.usuario_id = u.id) AS enlaces
+           FROM usuarios u WHERE u.id = $1`,
+          [cuenta.id],
+        );
+        return rows as { cuenta: unknown; enlaces: { vence_en: string }[] }[];
+      }
+
+      it('no cambia la cuenta ni consume el enlace, y responde igual a un enlace ajeno', async function () {
+        const { cuenta, correoNuevo, cuerpo } = await cambioPedido();
+        const antes = await foto(cuenta);
+        await app.get(AvisosVinculoRepository).aplazarAmbito(1, AMBITO, 600_000);
+        const respuestas = [];
+        for (const intento of [
+          cuerpo,
+          { ...cuerpo, token: 'A'.repeat(43) },
+          { ...cuerpo, codigoEmpresa: 'empresa-inexistente' },
+        ]) {
+          respuestas.push(await confirmar(intento));
+        }
+        for (const respuesta of respuestas) {
+          expect(respuesta.status).toBe(503);
+          expect(respuesta.body).toEqual(respuestas[0].body);
+          const espera = Number(respuesta.headers['retry-after']);
+          expect(espera).toBeGreaterThan(570);
+          expect(espera).toBeLessThanOrEqual(600);
+        }
+        expect(JSON.stringify(respuestas[0].body)).not.toContain('@');
+        expect(await foto(cuenta)).toEqual(antes);
+
+        await vencerPlazos();
+        await confirmar(cuerpo).expect(200);
+        expect((await prisma.usuario.findUniqueOrThrow({ where: { id: cuenta.id } })).correo).toBe(
+          correoNuevo,
+        );
+        await tareas.esperar();
+      });
+
+      it('si el enlace vence durante la pausa no se prolonga: hay que pedir otro cambio', async function () {
+        const { cuenta, correoNuevo, cuerpo } = await cambioPedido();
+        const previo = await prisma.enlaceCuenta.findFirstOrThrow({
+          where: { usuarioId: cuenta.id, proposito: 'cambio_correo' },
+        });
+        expect(previo.venceEn.getTime() - previo.creadoEn.getTime()).toBe(3_600_000);
+        await app.get(AvisosVinculoRepository).aplazarAmbito(1, AMBITO, 600_000);
+        await confirmar(cuerpo).expect(503);
+        await poolPropietario().query(`
+          DO $$ BEGIN
+            ALTER TABLE enlaces_cuenta DISABLE TRIGGER USER;
+            UPDATE enlaces_cuenta SET creado_en = creado_en - interval '1 hour 1 second',
+              vence_en = vence_en - interval '1 hour 1 second' WHERE id = ${previo.id};
+            ALTER TABLE enlaces_cuenta ENABLE TRIGGER USER;
+          END $$`);
+        await confirmar(cuerpo).expect(503);
+        await vencerPlazos();
+        await confirmar(cuerpo).expect(400);
+        expect((await prisma.usuario.findUniqueOrThrow({ where: { id: cuenta.id } })).correo).toBe(
+          cuenta.correo,
+        );
+        await peticionCentral(app, 'post', '/api/seguridad/perfil/correo', cuenta.sesion)
+          .send({ correoNuevo, contrasena: CONTRASENA })
+          .expect(202);
+        await tareas.esperar();
+        const { token } = enlaceRecibido(buzon, correoNuevo);
+        await confirmar({ ...cuerpo, token }).expect(200);
+        await tareas.esperar();
+      });
+    });
+
+    describe('auditoría de cierres y reanudaciones rechazados (D209)', function () {
+      const COLA_INEXISTENTE = '00000000-0000-4000-8000-00000000000';
+
+      async function rechazosDeAccion(persona: Operador) {
+        const { rows } = await poolPropietario().query<Record<string, unknown>>(
+          'SELECT * FROM rechazos_accion_soporte WHERE operador_id = $1 ORDER BY id',
+          [persona.id],
+        );
+        return rows;
+      }
+
+      async function contador() {
+        const { rows } = await poolPropietario().query(
+          `SELECT accion::text, codigo::text, tope::text, total::int FROM rechazos_accion_suprimidos
+           ORDER BY accion::text, codigo::text, tope::text`,
+        );
+        return rows as unknown[];
+      }
+
+      function pedirCola(id: string, persona: Operador, motivo = MOTIVO_CIERRE) {
+        return enviar(`/api/plataforma/cola-correo/${id}/reanudacion`, persona.sesion, { motivo });
+      }
+
+      it('registra cada rechazo con su código, y nada más que operador, acción, objeto y fecha', async function () {
+        const { cuenta, avisoId } = await vinculoAvisado();
+        const cola = `${COLA_INEXISTENTE}1`;
+        const sinPermisos = await operador([VER, REENVIAR]);
+        expect((await exigirCerrado(avisoId, sinPermisos)).status).toBe(403);
+        expect((await pedirCola(cola, sinPermisos)).status).toBe(403);
+
+        const persona = await operador([VER, CERRAR, REANUDAR]);
+        expect((await exigirCerrado(avisoId, persona)).status).toBe(403);
+        expect((await pedirCola(cola, persona)).status).toBe(403);
+        await reautenticar(persona);
+        expect((await exigirCerrado(avisoId, persona)).status).toBe(409);
+        expect((await exigirCerrado(2_000_000_003, persona)).status).toBe(404);
+        expect((await pedirCola(cola, persona)).status).toBe(404);
+        const sensible = `Lo dijo ${cuenta.correo} desde el 3001234567`;
+        expect((await exigirCerrado(avisoId, persona, { motivo: sensible })).status).toBe(400);
+        await tomarYPerder(avisoId);
+        expect(
+          (await exigirCerrado(avisoId, persona, { resultado: 'entrega_confirmada' })).status,
+        ).toBe(409);
+        await app.get(AvisosVinculoRepository).aplazarAmbito(1, AMBITO, 600_000);
+        const { identificador: actual } = await prisma.plazoProveedorCorreo.findUniqueOrThrow({
+          where: { ambitoHash: AMBITO.huella },
+        });
+        expect((await pedirCola(actual, persona)).status).toBe(409);
+        expect((await exigirCerrado(avisoId, persona)).status).toBe(200);
+
+        function resumen(filas: Record<string, unknown>[]) {
+          return filas.map(function (fila) {
+            return [fila.accion, fila.aviso_id ?? fila.cola_id, fila.codigo];
+          });
+        }
+        expect(resumen(await rechazosDeAccion(sinPermisos))).toEqual([
+          ['cierre_aviso', avisoId, 'sin_permiso'],
+          ['reanudacion_cola', cola, 'sin_permiso'],
+        ]);
+        const filas = await rechazosDeAccion(persona);
+        expect(resumen(filas)).toEqual([
+          ['cierre_aviso', avisoId, 'sin_reautenticacion'],
+          ['reanudacion_cola', cola, 'sin_reautenticacion'],
+          ['cierre_aviso', avisoId, 'estado_no_admitido'],
+          ['cierre_aviso', 2_000_000_003, 'objeto_inexistente'],
+          ['reanudacion_cola', cola, 'objeto_inexistente'],
+          ['cierre_aviso', avisoId, 'motivo_no_admitido'],
+          ['cierre_aviso', avisoId, 'sin_evidencia'],
+          ['reanudacion_cola', actual, 'plazo_proveedor'],
+        ]);
+        for (const fila of filas) {
+          expect(Object.keys(fila).sort()).toEqual([
+            'accion',
+            'aviso_id',
+            'codigo',
+            'cola_id',
+            'id',
+            'operador_id',
+            'rechazado_en',
+          ]);
+        }
+        const guardado = JSON.stringify(filas);
+        for (const reservado of ['@', cuenta.correo, '3001234567', MOTIVO_CIERRE, persona.sesion]) {
+          expect(guardado).not.toContain(reservado);
+        }
+        for (const sentencia of [
+          "UPDATE rechazos_accion_soporte SET codigo = 'sin_permiso' WHERE operador_id = $1",
+          'DELETE FROM rechazos_accion_soporte WHERE operador_id = $1',
+        ]) {
+          await expect(poolPropietario().query(sentencia, [persona.id])).rejects.toMatchObject({
+            code: CHECK_INCUMPLIDO,
+          });
+        }
+        const { rows } = await poolPropietario().query(
+          'SELECT 1 FROM rechazos_reenvio_aviso WHERE operador_id = ANY ($1)',
+          [[persona.id, sinPermisos.id]],
+        );
+        expect(rows).toEqual([]);
+      }, 30_000);
+
+      it('los topes valen con solicitudes simultáneas, cada acción tiene el suyo y lo suprimido solo se cuenta', async function () {
+        const persona = await operador([VER]);
+        const iguales = await Promise.all(
+          Array.from({ length: 5 }, function () {
+            return exigirCerrado(1_800_000_000, persona);
+          }),
+        );
+        const cierres = await Promise.all(
+          Array.from({ length: 42 }, function (_vacio, indice) {
+            return exigirCerrado(1_800_000_001 + indice, persona);
+          }),
+        );
+        const colas = await Promise.all(
+          Array.from({ length: 26 }, function (_vacio, indice) {
+            return pedirCola(
+              `00000000-0000-4000-8000-${String(indice).padStart(12, '0')}`,
+              persona,
+            );
+          }),
+        );
+        for (const respuesta of [...iguales, ...cierres, ...colas]) {
+          expect(respuesta.status).toBe(403);
+        }
+        const filas = await rechazosDeAccion(persona);
+        expect(
+          filas.filter(function (fila) {
+            return fila.accion === 'cierre_aviso';
+          }),
+        ).toHaveLength(40);
+        expect(filas).toHaveLength(64);
+        expect(await contador()).toEqual([
+          { accion: 'cierre_aviso', codigo: 'sin_permiso', tope: 'maximo', total: 3 },
+          { accion: 'cierre_aviso', codigo: 'sin_permiso', tope: 'repetido', total: 4 },
+          { accion: 'reanudacion_cola', codigo: 'sin_permiso', tope: 'maximo', total: 2 },
+        ]);
+        for (const sentencia of [
+          'UPDATE rechazos_accion_suprimidos SET total = total + 2',
+          'DELETE FROM rechazos_accion_suprimidos',
+        ]) {
+          await expect(poolPropietario().query(sentencia)).rejects.toMatchObject({
+            code: CHECK_INCUMPLIDO,
+          });
+        }
+      }, 30_000);
+
+      it('la base no acepta topes que desactiven el límite ni un código que no corresponde al permiso', async function () {
+        const persona = await operador([VER]);
+        const hash = hashDeIdentificadorSesion(persona.sesion);
+        function registrar(codigo: string, repeticion: number, maximo: number, sesion = hash) {
+          return conPlataforma(function (cliente) {
+            return cliente.query(
+              `SELECT public.registrar_rechazo_accion_operador($1, 'cierre_aviso', '21', $2, $3, $4)`,
+              [sesion, codigo, repeticion, maximo],
+            );
+          });
+        }
+        for (const [repeticion, maximo] of [
+          [0, 40],
+          [1441, 40],
+          [5, 0],
+          [5, 1001],
+        ]) {
+          await expect(registrar('sin_permiso', repeticion, maximo)).rejects.toMatchObject({
+            code: '22023',
+          });
+        }
+        await expect(registrar('texto libre', 5, 40)).rejects.toMatchObject({ code: '22P02' });
+        await registrar('sin_evidencia', 5, 40);
+        await registrar('sin_permiso', 5, 40, hashDeIdentificadorSesion('inventada'));
+        expect(await rechazosDeAccion(persona)).toEqual([]);
+        await registrar('sin_permiso', 5, 40);
+        expect(await rechazosDeAccion(persona)).toHaveLength(1);
       });
     });
   });

@@ -7,7 +7,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import {
   CLAVE_ANTES_DE_MFA,
-  CLAVE_AUDITA_REENVIO_SIN_PERMISO,
+  CLAVE_AUDITA_SIN_PERMISO,
   CLAVE_CUENTA_PROPIA_PLATAFORMA,
   CLAVE_PERMISO_PLATAFORMA,
   CLAVE_RUTA_PLATAFORMA,
@@ -58,8 +58,8 @@ function preparar(caso: Caso) {
   const consultasPermisos: number[] = [];
   const auditados: unknown[] = [];
   const autenticacion = {
-    auditarReenvioSinPermiso: function (sesion: SesionPlataformaActual, aviso: unknown) {
-      auditados.push([sesion.operadorId, aviso]);
+    auditarSinPermiso: function (sesion: SesionPlataformaActual, accion: string, objeto: unknown) {
+      auditados.push([sesion.operadorId, accion, objeto]);
       return Promise.resolve();
     },
     permisos: function (sesion: SesionPlataformaActual) {
@@ -283,16 +283,17 @@ describe('PlataformaGuard', function () {
   });
 
   it.each([
-    [true, [[7, '21']]],
+    ['reenvio_aviso', [[7, 'reenvio_aviso', '21']]],
+    ['cierre_aviso', [[7, 'cierre_aviso', '21']]],
     [false, []],
   ])(
-    'sin el permiso solo audita las rutas marcadas (%s) y siempre rechaza (D197)',
+    'sin el permiso solo audita las rutas marcadas (%s) y siempre rechaza (D197, D209)',
     async function (marcada, esperados) {
       const { guard, contexto, auditados } = preparar({
         marcas: {
           ...MARCADA,
           [CLAVE_PERMISO_PLATAFORMA]: 'plataforma.avisos_vinculo.reenviar',
-          [CLAVE_AUDITA_REENVIO_SIN_PERMISO]: marcada,
+          [CLAVE_AUDITA_SIN_PERMISO]: marcada,
         },
         cookie: COOKIE,
         sesion: { mfaCompletado: true, operadorId: 7 },

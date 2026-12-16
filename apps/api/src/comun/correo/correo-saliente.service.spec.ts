@@ -15,7 +15,7 @@ import type { PlazosCorreoRepository } from './plazos-correo.repository';
 const MENSAJE = { destinatario: 'ana@bodega.test', asunto: 'Asunto', texto: 'Texto' };
 
 describe('CorreoSalienteService (D200, D205)', function () {
-  const plazos = { vigente: jest.fn(), registrar: jest.fn() };
+  const plazos = { restanteMs: jest.fn(), registrar: jest.fn() };
   let buzon: BuzonLocalCorreo;
 
   function crear(proveedor: CorreoTransaccional = buzon) {
@@ -23,7 +23,7 @@ describe('CorreoSalienteService (D200, D205)', function () {
   }
 
   beforeEach(function () {
-    plazos.vigente.mockReset().mockResolvedValue(null);
+    plazos.restanteMs.mockReset().mockResolvedValue(null);
     plazos.registrar.mockReset().mockResolvedValue(undefined);
     buzon = new BuzonLocalCorreo('test');
   });
@@ -35,32 +35,31 @@ describe('CorreoSalienteService (D200, D205)', function () {
   it('sin plazo entrega el mensaje y consulta solo el ámbito de su proveedor', async function () {
     await crear().enviar(MENSAJE);
     expect(buzon.mensajes()).toEqual([MENSAJE]);
-    expect(plazos.vigente).toHaveBeenCalledWith(ambitoDePlazo(buzon.ambito));
+    expect(plazos.restanteMs).toHaveBeenCalledWith(ambitoDePlazo(buzon.ambito));
     expect(plazos.registrar).not.toHaveBeenCalled();
   });
 
   it('con un plazo vigente no llama al proveedor y dice cuánto falta', async function () {
-    plazos.vigente.mockResolvedValue(new Date(Date.now() + 90_000));
+    plazos.restanteMs.mockResolvedValue(89_000.4);
     const error: unknown = await crear()
       .enviar(MENSAJE)
       .catch(function (fallo: unknown) {
         return fallo;
       });
     expect(error).toBeInstanceOf(CorreoEnPausa);
-    expect((error as CorreoEnPausa).reintentarEnSegundos).toBeGreaterThan(85);
-    expect((error as CorreoEnPausa).reintentarEnSegundos).toBeLessThanOrEqual(90);
+    expect((error as CorreoEnPausa).reintentarEnSegundos).toBe(90);
     expect(buzon.mensajes()).toEqual([]);
   });
 
   it('si no puede comprobar el plazo, no envía', async function () {
-    plazos.vigente.mockRejectedValue(new Error('base caída'));
+    plazos.restanteMs.mockRejectedValue(new Error('base caída'));
     await expect(crear().enviar(MENSAJE)).rejects.toThrow(MENSAJE_PLAZO_SIN_COMPROBAR);
     expect(buzon.mensajes()).toEqual([]);
   });
 
   it('no envía lo que vence mientras espera la comprobación del plazo', async function () {
     const venceEn = new Date(Date.now() + 20);
-    plazos.vigente.mockImplementation(function () {
+    plazos.restanteMs.mockImplementation(function () {
       return new Promise(function (listo) {
         setTimeout(function () {
           listo(null);
@@ -103,7 +102,7 @@ describe('CorreoSalienteService (D200, D205)', function () {
     const consultar = jest.fn().mockResolvedValue('entregado');
     const servicio = crear(Object.assign(buzon, { consultar }));
     await expect(servicio.consultar('clave')).resolves.toBe('entregado');
-    plazos.vigente.mockResolvedValue(new Date(Date.now() + 90_000));
+    plazos.restanteMs.mockResolvedValue(90_000);
     await expect(servicio.consultar('clave')).rejects.toBeInstanceOf(CorreoEnPausa);
     expect(consultar).toHaveBeenCalledTimes(1);
   });
@@ -112,6 +111,6 @@ describe('CorreoSalienteService (D200, D205)', function () {
     const servicio = crear(new CorreoNoConfigurado());
     expect(servicio.disponible()).toBe(false);
     await expect(servicio.exigirSinPausa()).resolves.toBeUndefined();
-    expect(plazos.vigente).not.toHaveBeenCalled();
+    expect(plazos.restanteMs).not.toHaveBeenCalled();
   });
 });

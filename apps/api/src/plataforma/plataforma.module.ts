@@ -32,6 +32,8 @@ import { CorreccionesVinculoService } from './correcciones-vinculo/correcciones-
 import { ReclamosPlataformaController } from './reclamos/reclamos-plataforma.controller';
 import { ReclamosPlataformaRepository } from './reclamos/reclamos-plataforma.repository';
 import { ReclamosPlataformaService } from './reclamos/reclamos-plataforma.service';
+import { RechazosSoporteRepository } from './rechazos-soporte/rechazos-soporte.repository';
+import { RechazosSoporteService } from './rechazos-soporte/rechazos-soporte.service';
 import { SesionesPlataformaModule } from './sesiones/sesiones-plataforma.module';
 import { ConsumoVerificacionCorreoService } from './verificacion-correo/consumo-verificacion-correo.service';
 import { VerificacionCorreoController } from './verificacion-correo/verificacion-correo.controller';
@@ -73,6 +75,8 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     AvisosPlataformaService,
     ColaCorreoRepository,
     ColaCorreoService,
+    RechazosSoporteRepository,
+    RechazosSoporteService,
     WebauthnPlataformaRepository,
     VerificacionCorreoService,
     EnvioEnlacesService,

@@ -6,7 +6,7 @@ export const CLAVE_SIN_SESION_PLATAFORMA = 'sinSesionPlataforma';
 export const CLAVE_ANTES_DE_MFA = 'antesDeMfa';
 export const CLAVE_PERMISO_PLATAFORMA = 'permisoPlataforma';
 export const CLAVE_CUENTA_PROPIA_PLATAFORMA = 'cuentaPropiaPlataforma';
-export const CLAVE_AUDITA_REENVIO_SIN_PERMISO = 'auditaReenvioSinPermiso';
+export const CLAVE_AUDITA_SIN_PERMISO = 'auditaSinPermiso';
 export const PREFIJO_RUTAS_PLATAFORMA = 'plataforma';
 
 export function ControladorPlataforma() {
@@ -29,8 +29,10 @@ export function CuentaPropiaPlataforma() {
   return SetMetadata(CLAVE_CUENTA_PROPIA_PLATAFORMA, true);
 }
 
-export function AuditaReenvioSinPermiso() {
-  return SetMetadata(CLAVE_AUDITA_REENVIO_SIN_PERMISO, true);
+export type AccionAuditada = 'reenvio_aviso' | 'cierre_aviso' | 'reanudacion_cola';
+
+export function AuditaSinPermiso(accion: AccionAuditada) {
+  return SetMetadata(CLAVE_AUDITA_SIN_PERMISO, accion);
 }
 
 const RUTA_PLATAFORMA = `/${PREFIJO_API}/${PREFIJO_RUTAS_PLATAFORMA}`;

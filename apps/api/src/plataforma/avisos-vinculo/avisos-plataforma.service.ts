@@ -32,6 +32,8 @@ import { MENSAJE_PERMISO_PLATAFORMA } from '../autenticacion/mensajes-plataforma
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
 import { disponible } from '../disponibilidad';
 import { conflicto, reautenticacionPendiente } from '../reclamos/respuestas-soporte';
+import { RechazosSoporteService } from '../rechazos-soporte/rechazos-soporte.service';
+import type { CodigoRechazoAccion } from '../rechazos-soporte/reglas-rechazos-soporte';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
 import {
   AvisosPlataformaRepository,
@@ -130,6 +132,40 @@ function aAviso(
   };
 }
 
+function rechazoDeCierre(resultado: string | null | undefined): {
+  codigo: CodigoRechazoAccion;
+  error: HttpException;
+} {
+  switch (resultado) {
+    case 'reautenticacion':
+      return { codigo: 'sin_reautenticacion', error: reautenticacionPendiente() };
+    case 'invalida':
+      return {
+        codigo: 'motivo_no_admitido',
+        error: new BadRequestException(MENSAJE_MOTIVO_NO_ADMITIDO),
+      };
+    case 'inexistente':
+      return {
+        codigo: 'objeto_inexistente',
+        error: new NotFoundException(MENSAJE_AVISO_INEXISTENTE),
+      };
+    case 'estado':
+      return { codigo: 'estado_no_admitido', error: conflicto(MENSAJE_CIERRE_CAMBIADO, null) };
+    case 'plazo':
+      return {
+        codigo: 'plazo_proveedor',
+        error: conflicto(MENSAJE_AVISO_CON_PLAZO, 'plazo_proveedor'),
+      };
+    case 'sin_evidencia':
+      return {
+        codigo: 'sin_evidencia',
+        error: conflicto(MENSAJE_SIN_EVIDENCIA, 'sin_evidencia'),
+      };
+    default:
+      return { codigo: 'sin_permiso', error: new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA) };
+  }
+}
+
 @Injectable()
 export class AvisosPlataformaService {
   private readonly esperasMs: number[] | null;
@@ -137,6 +173,7 @@ export class AvisosPlataformaService {
   constructor(
     private readonly repositorio: AvisosPlataformaRepository,
     private readonly envio: EnvioEnlacesService,
+    private readonly rechazos: RechazosSoporteService,
     configuracion: ConfigService,
   ) {
     this.esperasMs = leerEsperasAvisos(configuracion.get<string>(VARIABLE_ESPERAS_AVISOS));
@@ -246,7 +283,7 @@ export class AvisosPlataformaService {
     const repositorio = this.repositorio;
     const hash = hashDeIdentificadorSesion(sesion.identificador);
     if (solicitud.resultado === 'entrega_confirmada') {
-      await this.exigirEntregaConfirmada(hash, id, solicitud.generacion);
+      await this.exigirEntregaConfirmada(sesion, id, solicitud.generacion);
     }
     const registrado = await disponible(function () {
       return repositorio.cerrar(hash, {
@@ -256,43 +293,37 @@ export class AvisosPlataformaService {
         motivo: solicitud.motivo.normalize('NFC').trim(),
       });
     });
-    switch (registrado) {
-      case 'registrada':
-        return { id, resultado: solicitud.resultado };
-      case 'invalida':
-        throw new BadRequestException(MENSAJE_MOTIVO_NO_ADMITIDO);
-      default:
-        throw this.errorDeCierre(registrado);
+    if (registrado === 'registrada') {
+      return { id, resultado: solicitud.resultado };
     }
+    return this.rechazarCierre(sesion, id, registrado);
   }
 
-  private errorDeCierre(resultado: string | undefined | null): HttpException {
-    switch (resultado) {
-      case 'reautenticacion':
-        return reautenticacionPendiente();
-      case 'inexistente':
-        return new NotFoundException(MENSAJE_AVISO_INEXISTENTE);
-      case 'estado':
-        return conflicto(MENSAJE_CIERRE_CAMBIADO, null);
-      default:
-        return new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
-    }
+  private async rechazarCierre(
+    sesion: SesionPlataformaActual,
+    id: number,
+    resultado: string | null | undefined,
+  ): Promise<never> {
+    const { codigo, error } = rechazoDeCierre(resultado);
+    await this.rechazos.registrar(sesion, 'cierre_aviso', String(id), codigo);
+    throw error;
   }
 
   private async exigirEntregaConfirmada(
-    hash: string,
+    sesion: SesionPlataformaActual,
     id: number,
     generacion: number,
   ): Promise<void> {
     const repositorio = this.repositorio;
+    const hash = hashDeIdentificadorSesion(sesion.identificador);
     const preparado = await disponible(function () {
       return repositorio.prepararCierre(hash, id, generacion);
     });
     if (preparado?.resultado !== 'lista') {
-      throw this.errorDeCierre(preparado?.resultado);
+      return this.rechazarCierre(sesion, id, preparado?.resultado);
     }
     if (!this.envio.admiteConsulta() || preparado.ambito !== this.envio.ambito().huella) {
-      throw conflicto(MENSAJE_SIN_EVIDENCIA, 'sin_evidencia');
+      return this.rechazarCierre(sesion, id, 'sin_evidencia');
     }
     let respuesta: ResultadoConsultaCorreo;
     try {
@@ -301,12 +332,12 @@ export class AvisosPlataformaService {
       );
     } catch (error) {
       if (error instanceof AvisoNoEnviado && error.reintentarEnSegundos !== undefined) {
-        throw conflicto(MENSAJE_AVISO_CON_PLAZO, 'plazo_proveedor');
+        return this.rechazarCierre(sesion, id, 'plazo');
       }
       throw new ServiceUnavailableException(MENSAJE_CONSULTA_FALLIDA);
     }
     if (respuesta !== 'entregado') {
-      throw conflicto(MENSAJE_SIN_EVIDENCIA, 'sin_evidencia');
+      return this.rechazarCierre(sesion, id, 'sin_evidencia');
     }
   }
 }

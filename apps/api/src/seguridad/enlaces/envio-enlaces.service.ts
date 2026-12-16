@@ -1,8 +1,10 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
+import { ServicioEnPausaException } from '../../comun/filtros/servicio-en-pausa.exception';
 import { CorreoSalienteService } from '../../comun/correo/correo-saliente.service';
 import {
   ErrorCorreoTransaccional,
+  plazoDelProveedorMs,
   type AmbitoPlazo,
   type MensajeTransaccional,
   type ResultadoConsultaCorreo,
@@ -45,6 +47,15 @@ function falloDelProveedor(error: unknown): AvisoNoEnviado | ResultadoAvisoIncie
     : new ResultadoAvisoIncierto();
 }
 
+function noDisponible(error: unknown, mensajeEnPausa: string): ServiceUnavailableException {
+  const esperaMs = plazoDelProveedorMs(
+    error instanceof ErrorCorreoTransaccional ? error.reintentarEnSegundos : undefined,
+  );
+  return esperaMs === null
+    ? new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE)
+    : new ServicioEnPausaException(mensajeEnPausa, Math.ceil(esperaMs / 1000));
+}
+
 @Injectable()
 export class EnvioEnlacesService {
   constructor(private readonly correo: CorreoSalienteService) {}
@@ -64,8 +75,8 @@ export class EnvioEnlacesService {
   async exigirSinPausa(): Promise<void> {
     try {
       await this.correo.exigirSinPausa();
-    } catch {
-      throw new ServiceUnavailableException(MENSAJE_CORREO_PAUSADO);
+    } catch (error) {
+      throw noDisponible(error, MENSAJE_CORREO_PAUSADO);
     }
   }
 
@@ -116,8 +127,8 @@ export class EnvioEnlacesService {
   private async entregar(mensaje: MensajeTransaccional, venceEn: Date): Promise<void> {
     try {
       await this.correo.enviar(mensaje, venceEn);
-    } catch {
-      throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
+    } catch (error) {
+      throw noDisponible(error, MENSAJE_ENVIO_NO_DISPONIBLE);
     }
   }
 }

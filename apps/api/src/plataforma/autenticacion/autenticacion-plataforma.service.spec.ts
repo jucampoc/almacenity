@@ -1,3 +1,4 @@
+import type { RechazosSoporteService } from '../rechazos-soporte/rechazos-soporte.service';
 import { Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { hashearContrasena } from '../../../prisma/aprovisionamiento-operadores';
 import type { SesionesPlataformaService } from '../sesiones/sesiones-plataforma.service';
@@ -39,17 +40,29 @@ describe('AutenticacionPlataformaService', function () {
       venceEn: VENCE,
     };
     const auditarReenvioSinPermiso = jest.fn();
+    const registrar = jest.fn();
     const servicio = new AutenticacionPlataformaService(
       { auditarReenvioSinPermiso } as unknown as AutenticacionPlataformaRepository,
       {} as SesionesPlataformaService,
+      { registrar } as unknown as RechazosSoporteService,
     );
 
     beforeEach(function () {
       auditarReenvioSinPermiso.mockReset().mockResolvedValue(undefined);
     });
 
+    it.each(['cierre_aviso', 'reanudacion_cola'] as const)(
+      '%s usa su propia auditoría, no la de los reenvíos (D209)',
+      async function (accion) {
+        registrar.mockReset();
+        await servicio.auditarSinPermiso(sesion, accion, '21');
+        expect(registrar).toHaveBeenCalledWith(sesion, accion, '21', 'sin_permiso');
+        expect(auditarReenvioSinPermiso).not.toHaveBeenCalled();
+      },
+    );
+
     it('registra con el hash de la sesión y el número del aviso', async function () {
-      await servicio.auditarReenvioSinPermiso(sesion, '21');
+      await servicio.auditarSinPermiso(sesion, 'reenvio_aviso', '21');
       expect(auditarReenvioSinPermiso).toHaveBeenCalledWith(
         hashDeIdentificadorSesion(IDENTIFICADOR),
         21,
@@ -59,7 +72,7 @@ describe('AutenticacionPlataformaService', function () {
     it.each(['2147483648', 'ana@ejemplo.test', '-1', '', undefined, ['21']])(
       'no registra un identificador que no es un aviso (%j)',
       async function (aviso) {
-        await servicio.auditarReenvioSinPermiso(sesion, aviso);
+        await servicio.auditarSinPermiso(sesion, 'reenvio_aviso', aviso);
         expect(auditarReenvioSinPermiso).not.toHaveBeenCalled();
       },
     );
@@ -67,7 +80,9 @@ describe('AutenticacionPlataformaService', function () {
     it('si la auditoría falla no lanza, y el registro no lleva datos', async function () {
       const aviso = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
       auditarReenvioSinPermiso.mockRejectedValue(new Error('postgresql://u:clave@h/b'));
-      await expect(servicio.auditarReenvioSinPermiso(sesion, '21')).resolves.toBeUndefined();
+      await expect(
+        servicio.auditarSinPermiso(sesion, 'reenvio_aviso', '21'),
+      ).resolves.toBeUndefined();
       expect(aviso.mock.calls).toEqual([[MENSAJE_RECHAZO_SIN_REGISTRAR]]);
       aviso.mockRestore();
     });
@@ -122,7 +137,11 @@ describe('AutenticacionPlataformaService', function () {
       },
     } as unknown as SesionesPlataformaService;
     return {
-      servicio: new AutenticacionPlataformaService(repositorio, sesiones),
+      servicio: new AutenticacionPlataformaService(
+        repositorio,
+        sesiones,
+        {} as RechazosSoporteService,
+      ),
       llamadas,
       correos,
     };

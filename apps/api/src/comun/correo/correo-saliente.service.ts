@@ -49,14 +49,14 @@ export class CorreoSalienteService {
     if (!this.disponible()) {
       return;
     }
-    let plazo: Date | null;
+    let restanteMs: number | null;
     try {
-      plazo = await this.plazos.vigente(this.ambito());
+      restanteMs = await this.plazos.restanteMs(this.ambito());
     } catch {
       throw new ErrorCorreoTransaccional(MENSAJE_PLAZO_SIN_COMPROBAR);
     }
-    if (plazo) {
-      throw new CorreoEnPausa(Math.max(1, Math.ceil((plazo.getTime() - Date.now()) / 1000)));
+    if (restanteMs !== null) {
+      throw new CorreoEnPausa(Math.max(1, Math.ceil(restanteMs / 1000)));
     }
   }
 

@@ -19,6 +19,7 @@ import { rutas } from '../../rutas/enrutador';
 import {
   PERMISO_APROBAR,
   PERMISO_RECHAZOS,
+  PERMISO_CERRAR,
   PERMISO_REANUDAR,
   PERMISO_REENVIAR,
   PERMISO_REVISAR,
@@ -178,7 +179,7 @@ describe('Soporte central', function () {
     vi.mocked(webauthn.passkeysDisponibles).mockReturnValue(false);
     vi.mocked(soporte.listarColasCorreo).mockResolvedValue({ colas: [], avisosPorMinuto: 20 });
     vi.mocked(soporte.obtenerSesionOperador).mockResolvedValue(
-      sesionCon([PERMISO_VER, PERMISO_REVISAR, PERMISO_APROBAR, PERMISO_REENVIAR]),
+      sesionCon([PERMISO_VER, PERMISO_REVISAR, PERMISO_APROBAR, PERMISO_REENVIAR, PERMISO_CERRAR]),
     );
     vi.mocked(soporte.obtenerMfaOperador).mockResolvedValue({
       mfaCompletado: true,
@@ -724,6 +725,22 @@ describe('Soporte central', function () {
       });
     });
     expect(soporte.reenviarAviso).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [PERMISO_REENVIAR, /Reenviar aunque/, /Cerrar sin reenviar/],
+    [PERMISO_CERRAR, /Cerrar sin reenviar/, /Reenviar aunque/],
+  ])('con solo %s un aviso incierto no ofrece la otra acción', async function (permiso, si, no) {
+    vi.mocked(soporte.obtenerSesionOperador).mockResolvedValue(sesionCon([PERMISO_VER, permiso]));
+    vi.mocked(soporte.obtenerCaso).mockResolvedValue({
+      ...CASO,
+      estado: 'vinculado',
+      avisos: [{ ...AVISO, ...INCIERTO }],
+    });
+    renderizar('/plataforma/reclamos/7');
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Resolver aviso' }));
+    expect(await screen.findByRole('radio', { name: si })).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: no })).not.toBeInTheDocument();
   });
 
   it('un aviso cerrado sin evidencia no dice que llegó y ya no se resuelve', async function () {

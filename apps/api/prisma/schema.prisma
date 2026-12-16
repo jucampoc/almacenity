@@ -317,6 +317,7 @@ model OperadorPlataforma {
   aprobacionesVinculo    AprobacionCorreccionVinculo[]
   reenviosAviso          ReenvioAvisoVinculo[]
   cierresAviso           CierreAvisoVinculo[]
+  rechazosAccion         RechazoAccionSoporte[]
   rechazosReenvio        RechazoReenvioAviso[]
   reanudacionColaCorreos ReanudacionColaCorreo[]
 
@@ -1143,6 +1144,52 @@ model ReanudacionColaCorreo {
   @@index([ambitoHash, reanudadaEn])
   @@index([reanudadaPorId])
   @@map("reanudaciones_cola_correo")
+}
+
+enum AccionSoporteAvisos {
+  cierre_aviso
+  reanudacion_cola
+
+  @@map("accion_soporte_avisos")
+}
+
+enum CodigoRechazoAccion {
+  sin_permiso
+  sin_reautenticacion
+  objeto_inexistente
+  estado_no_admitido
+  plazo_proveedor
+  sin_evidencia
+  motivo_no_admitido
+
+  @@map("codigo_rechazo_accion")
+}
+
+model RechazoAccionSoporte {
+  id          Int                 @id @default(autoincrement())
+  operadorId  Int                 @map("operador_id")
+  accion      AccionSoporteAvisos
+  avisoId     Int?                @map("aviso_id")
+  colaId      String?             @map("cola_id") @db.Uuid
+  codigo      CodigoRechazoAccion
+  rechazadoEn DateTime            @default(now()) @map("rechazado_en") @db.Timestamptz(3)
+
+  operador OperadorPlataforma @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([operadorId, accion, codigo, rechazadoEn], map: "rechazos_accion_soporte_operador_id_accion_codigo_rechazado_idx")
+  @@map("rechazos_accion_soporte")
+}
+
+model RechazoAccionSuprimido {
+  accion       AccionSoporteAvisos
+  codigo       CodigoRechazoAccion
+  tope         TopeRechazoReenvio
+  ventanaDesde DateTime            @map("ventana_desde") @db.Timestamptz(3)
+  ventanaHasta DateTime            @map("ventana_hasta") @db.Timestamptz(3)
+  total        BigInt
+
+  @@id([accion, codigo, tope, ventanaDesde])
+  @@map("rechazos_accion_suprimidos")
 }
 
 model CierreAvisoVinculo {

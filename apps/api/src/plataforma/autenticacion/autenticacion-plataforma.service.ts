@@ -1,5 +1,7 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import type { EstadoSesionOperador } from '@almacenity/tipos';
+import type { AccionAuditada } from '../../comun/decoradores/plataforma.decorator';
+import { RechazosSoporteService } from '../rechazos-soporte/rechazos-soporte.service';
 import { disponible } from '../disponibilidad';
 import {
   hashDeIdentificadorSesion,
@@ -39,6 +41,7 @@ export class AutenticacionPlataformaService {
   constructor(
     private readonly repositorio: AutenticacionPlataformaRepository,
     private readonly sesiones: SesionesPlataformaService,
+    private readonly rechazos: RechazosSoporteService,
   ) {}
 
   async iniciarSesion(
@@ -122,7 +125,22 @@ export class AutenticacionPlataformaService {
     });
   }
 
-  async auditarReenvioSinPermiso(sesion: SesionPlataformaActual, aviso: unknown): Promise<void> {
+  async auditarSinPermiso(
+    sesion: SesionPlataformaActual,
+    accion: AccionAuditada,
+    objeto: unknown,
+  ): Promise<void> {
+    if (accion === 'reenvio_aviso') {
+      await this.auditarReenvioSinPermiso(sesion, objeto);
+    } else {
+      await this.rechazos.registrar(sesion, accion, objeto, 'sin_permiso');
+    }
+  }
+
+  private async auditarReenvioSinPermiso(
+    sesion: SesionPlataformaActual,
+    aviso: unknown,
+  ): Promise<void> {
     const avisoId = typeof aviso === 'string' && /^\d{1,10}$/.test(aviso) ? Number(aviso) : NaN;
     if (!(avisoId <= ENTERO_MAXIMO)) {
       return;

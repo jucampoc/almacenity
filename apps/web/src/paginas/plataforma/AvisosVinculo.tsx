@@ -9,6 +9,7 @@ import { formatearFechaHora } from '../../utilidades/fechas';
 import { FormularioDecision, type OpcionDecision } from './FormularioDecision';
 import {
   CLASES_TARJETA,
+  PERMISO_CERRAR,
   PERMISO_REENVIAR,
   TEXTO_BLOQUEO_AVISOS,
   TEXTO_CIERRE_AVISO,
@@ -70,12 +71,17 @@ const OPCION_CONFIRMAR: OpcionDecision<DecisionAviso> = {
     'El sistema le pregunta al proveedor por este envío. Solo se cierra si responde que lo entregó.',
 };
 
-function opcionesDe(aviso: AvisoVinculo): OpcionDecision<DecisionAviso>[] {
+function opcionesDe(
+  aviso: AvisoVinculo,
+  permisos: readonly string[],
+): OpcionDecision<DecisionAviso>[] {
   const incierto = aviso.motivoRevision === 'resultado_incierto';
+  const reenviable = sePuedeReenviar(aviso) && permisos.includes(PERMISO_REENVIAR);
+  const cerrable = incierto && permisos.includes(PERMISO_CERRAR);
   return [
-    ...(sePuedeReenviar(aviso) ? [incierto ? OPCION_REENVIAR_INCIERTO : OPCION_REENVIAR] : []),
-    ...(incierto && aviso.entregaConsultable ? [OPCION_CONFIRMAR] : []),
-    ...(incierto ? [OPCION_CERRAR] : []),
+    ...(reenviable ? [incierto ? OPCION_REENVIAR_INCIERTO : OPCION_REENVIAR] : []),
+    ...(cerrable && aviso.entregaConsultable ? [OPCION_CONFIRMAR] : []),
+    ...(cerrable ? [OPCION_CERRAR] : []),
   ];
 }
 
@@ -211,7 +217,7 @@ export function AvisosVinculo({ avisos, bloqueo, nota }: PropiedadesAvisosVincul
     return null;
   }
   const porResolver = avisos.find(function (aviso) {
-    return aviso.id === elegido && opcionesDe(aviso).length > 0;
+    return aviso.id === elegido && opcionesDe(aviso, permisos).length > 0;
   });
   return (
     <div className="flex flex-col gap-4">
@@ -233,9 +239,7 @@ export function AvisosVinculo({ avisos, bloqueo, nota }: PropiedadesAvisosVincul
         <ul className="flex flex-col gap-4">
           {avisos.map(function (aviso) {
             const resoluble =
-              opcionesDe(aviso).length > 0 &&
-              aviso.id !== porResolver?.id &&
-              permisos.includes(PERMISO_REENVIAR);
+              opcionesDe(aviso, permisos).length > 0 && aviso.id !== porResolver?.id;
             return (
               <Aviso
                 key={aviso.id}
@@ -256,7 +260,7 @@ export function AvisosVinculo({ avisos, bloqueo, nota }: PropiedadesAvisosVincul
         <FormularioDecision
           key={`${porResolver.id}-${porResolver.motivoRevision ?? ''}`}
           titulo={`${porResolver.motivoRevision === 'resultado_incierto' ? 'Resolver' : 'Reenviar'} el aviso ${TEXTO_TIPO_AVISO[porResolver.tipo].toLowerCase()}`}
-          opciones={opcionesDe(porResolver)}
+          opciones={opcionesDe(porResolver, permisos)}
           registrar={function (decision, motivo): Promise<unknown> {
             if (decision !== 'reenviar') {
               return cerrarAviso(porResolver.id, {

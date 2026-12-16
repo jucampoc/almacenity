@@ -34,6 +34,7 @@ export const PERMISO_VER = 'plataforma.reclamos.ver';
 export const PERMISO_REVISAR = 'plataforma.reclamos.revisar';
 export const PERMISO_APROBAR = 'plataforma.reclamos.aprobar';
 export const PERMISO_REENVIAR = 'plataforma.avisos_vinculo.reenviar';
+export const PERMISO_CERRAR = 'plataforma.avisos_vinculo.cerrar';
 export const PERMISO_REANUDAR = 'plataforma.cola_correo.reanudar';
 export const PERMISO_RECHAZOS = 'plataforma.rechazos_telefono.ver';
 

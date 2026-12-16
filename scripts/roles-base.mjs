@@ -24,6 +24,8 @@ export const TABLAS_SIN_ACCESO_APP = [
   'plazos_proveedor_correo',
   'cierres_aviso_vinculo',
   'reanudaciones_cola_correo',
+  'rechazos_accion_soporte',
+  'rechazos_accion_suprimidos',
 ];
 export const FUNCIONES_APP = [
   'contar_desarrolladores_activos()',
@@ -90,6 +92,7 @@ export const FUNCIONES_PLATAFORMA = [
   'resoluciones_avisos_operador(text, integer, integer)',
   'colas_correo_operador(text, text)',
   'reanudar_cola_correo_operador(text, text, text)',
+  'registrar_rechazo_accion_operador(text, text, text, text, integer, integer)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

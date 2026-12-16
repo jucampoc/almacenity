@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import type { ColasCorreo, ResultadoReanudacionCola } from '@almacenity/tipos';
 import {
+  AuditaSinPermiso,
   ControladorPlataforma,
   PermisoPlataforma,
 } from '../../comun/decoradores/plataforma.decorator';
@@ -34,6 +35,7 @@ export class ColaCorreoController {
   }
 
   @PermisoPlataforma('plataforma.cola_correo.reanudar')
+  @AuditaSinPermiso('reanudacion_cola')
   @Post(':id/reanudacion')
   @HttpCode(200)
   reanudar(

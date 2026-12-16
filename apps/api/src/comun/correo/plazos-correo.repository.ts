@@ -8,12 +8,13 @@ const MOTIVO = 'plazo-del-correo';
 export class PlazosCorreoRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async vigente(ambito: AmbitoPlazo): Promise<Date | null> {
-    const [{ plazo }] = await this.prisma.fueraDeEmpresa(MOTIVO, function (cliente) {
-      return cliente.$queryRaw<{ plazo: Date | null }[]>`
-        SELECT public.plazo_correo_vigente(${ambito.huella}) AS plazo`;
+  async restanteMs(ambito: AmbitoPlazo): Promise<number | null> {
+    const [{ restante }] = await this.prisma.fueraDeEmpresa(MOTIVO, function (cliente) {
+      return cliente.$queryRaw<{ restante: number | null }[]>`
+        SELECT (extract(epoch FROM p.plazo - clock_timestamp()) * 1000)::float8 AS restante
+        FROM (SELECT public.plazo_correo_vigente(${ambito.huella}) AS plazo OFFSET 0) p`;
     });
-    return plazo;
+    return restante;
   }
 
   async registrar(ambito: AmbitoPlazo, esperaMs: number): Promise<void> {

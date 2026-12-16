@@ -7,6 +7,7 @@ export const PERMISOS_PLATAFORMA = [
   'plataforma.reclamos.revisar',
   'plataforma.reclamos.aprobar',
   'plataforma.avisos_vinculo.reenviar',
+  'plataforma.avisos_vinculo.cerrar',
   'plataforma.cola_correo.reanudar',
   'plataforma.rechazos_telefono.ver',
 ] as const;

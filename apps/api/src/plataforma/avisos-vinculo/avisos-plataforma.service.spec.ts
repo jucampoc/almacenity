@@ -8,6 +8,7 @@ import {
 import { ESPERAS_INICIALES_AVISOS } from '../../ventas/compra/reglas-avisos-vinculo';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
+import type { RechazosSoporteService } from '../rechazos-soporte/rechazos-soporte.service';
 import type { AvisosPlataformaRepository } from './avisos-plataforma.repository';
 import { AvisosPlataformaService } from './avisos-plataforma.service';
 
@@ -29,6 +30,7 @@ describe('AvisosPlataformaService (D187, D188, D190 a D192, D200 a D202)', funct
     prepararCierre: jest.fn(),
     cerrar: jest.fn(),
   };
+  const rechazos = { registrar: jest.fn() };
   const envio = { admiteConsulta: jest.fn(), consultar: jest.fn() };
 
   function crear(esperas: string | undefined, canal = true) {
@@ -43,6 +45,7 @@ describe('AvisosPlataformaService (D187, D188, D190 a D192, D200 a D202)', funct
           return { tipo: 'instancia', huella: AMBITO };
         },
       } as unknown as EnvioEnlacesService,
+      rechazos as unknown as RechazosSoporteService,
       {
         get: function () {
           return esperas;
@@ -54,6 +57,7 @@ describe('AvisosPlataformaService (D187, D188, D190 a D192, D200 a D202)', funct
   beforeEach(function () {
     repositorio.listar.mockReset().mockResolvedValue([]);
     repositorio.reenviar.mockReset();
+    rechazos.registrar.mockReset().mockResolvedValue(undefined);
     repositorio.cerrar.mockReset().mockResolvedValue('registrada');
     repositorio.prepararCierre
       .mockReset()
@@ -252,6 +256,35 @@ describe('AvisosPlataformaService (D187, D188, D190 a D192, D200 a D202)', funct
         expect(envio.consultar).not.toHaveBeenCalled();
       },
     );
+
+    it.each([
+      ['reautenticacion', 'sin_reautenticacion'],
+      ['inexistente', 'objeto_inexistente'],
+      ['estado', 'estado_no_admitido'],
+      ['invalida', 'motivo_no_admitido'],
+      [null, 'sin_permiso'],
+    ])(
+      'el rechazo %s se audita como %s, sin el motivo escrito (D209)',
+      async function (resultado, codigo) {
+        repositorio.cerrar.mockResolvedValue(resultado);
+        await expect(crear(undefined).cerrar(SESION, 21, SIN_CONFIRMAR)).rejects.toThrow();
+        expect(rechazos.registrar.mock.calls).toEqual([[SESION, 'cierre_aviso', '21', codigo]]);
+      },
+    );
+
+    it('audita la falta de evidencia y el plazo del proveedor, pero no una consulta caída ni un cierre aceptado', async function () {
+      envio.consultar.mockResolvedValue('aceptado');
+      await expect(crear(undefined).cerrar(SESION, 21, CONFIRMADA)).rejects.toThrow();
+      envio.consultar.mockRejectedValue(new AvisoNoEnviado(900));
+      await expect(crear(undefined).cerrar(SESION, 21, CONFIRMADA)).rejects.toThrow();
+      envio.consultar.mockRejectedValue(new ResultadoAvisoIncierto());
+      await expect(crear(undefined).cerrar(SESION, 21, CONFIRMADA)).rejects.toThrow();
+      await crear(undefined).cerrar(SESION, 21, SIN_CONFIRMAR);
+      expect(rechazos.registrar.mock.calls).toEqual([
+        [SESION, 'cierre_aviso', '21', 'sin_evidencia'],
+        [SESION, 'cierre_aviso', '21', 'plazo_proveedor'],
+      ]);
+    });
 
     it('un motivo que la base no admite responde 400', async function () {
       repositorio.cerrar.mockResolvedValue('invalida');

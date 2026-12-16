@@ -1,4 +1,5 @@
 import { ServiceUnavailableException } from '@nestjs/common';
+import { ServicioEnPausaException } from '../../comun/filtros/servicio-en-pausa.exception';
 import { CorreoSalienteService } from '../../comun/correo/correo-saliente.service';
 import type { PlazosCorreoRepository } from '../../comun/correo/plazos-correo.repository';
 import { BuzonLocalCorreo } from '../../comun/correo/buzon-local-correo';
@@ -17,7 +18,7 @@ import { MENSAJE_CORREO_PAUSADO, MENSAJE_ENVIO_NO_DISPONIBLE } from './mensajes-
 const TOKEN = 'TokenSecretoDePrueba_0123456789abcdefghijkl';
 const VENCE = new Date(Date.now() + 3_600_000);
 
-const plazos = { vigente: jest.fn(), registrar: jest.fn() };
+const plazos = { restanteMs: jest.fn(), registrar: jest.fn() };
 
 function servicioCon(proveedor: CorreoTransaccional): EnvioEnlacesService {
   return new EnvioEnlacesService(
@@ -27,17 +28,21 @@ function servicioCon(proveedor: CorreoTransaccional): EnvioEnlacesService {
 
 describe('EnvioEnlacesService', function () {
   beforeEach(function () {
-    plazos.vigente.mockReset().mockResolvedValue(null);
+    plazos.restanteMs.mockReset().mockResolvedValue(null);
     plazos.registrar.mockReset().mockResolvedValue(undefined);
   });
 
   it('en pausa no envía avisos, enlaces ni códigos, y quien los pide recibe un 503 (D205)', async function () {
-    plazos.vigente.mockResolvedValue(new Date(Date.now() + 600_000));
+    plazos.restanteMs.mockResolvedValue(600_000);
     const buzon = new BuzonLocalCorreo('test');
     const envio = servicioCon(buzon);
     const codigo = ['ana@bodega.co', '123456', VENCE] as const;
     const enlace = { destinatario: 'ana@bodega.co', base: 'https://x.test', token: TOKEN };
-    await expect(envio.exigirSinPausa()).rejects.toThrow(MENSAJE_CORREO_PAUSADO);
+    const pausa: unknown = await envio.exigirSinPausa().catch(function (fallo: unknown) {
+      return fallo;
+    });
+    expect(pausa).toBeInstanceOf(ServicioEnPausaException);
+    expect(pausa).toMatchObject({ message: MENSAJE_CORREO_PAUSADO, reintentarEnSegundos: 600 });
     for (const pedido of [
       envio.avisar('perfil_separado', 'ana@bodega.co'),
       envio.enviar({ ...enlace, proposito: 'invitacion_empleado', venceEn: VENCE }),
@@ -64,6 +69,25 @@ describe('EnvioEnlacesService', function () {
     expect(mensaje.destinatario).toBe('ana@bodega.co');
     expect(mensaje.texto).toContain(`https://app.almacenity.com/cuenta/restablecer#${TOKEN}`);
     expect(mensaje.asunto).not.toContain(TOKEN);
+  });
+
+  it('sin poder comprobar el plazo responde 503 sin inventar un Retry-After (D207)', async function () {
+    plazos.restanteMs.mockRejectedValue(new Error('base caída'));
+    const error: unknown = await servicioCon(new BuzonLocalCorreo('test'))
+      .exigirSinPausa()
+      .catch(function (fallo: unknown) {
+        return fallo;
+      });
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    expect(error).not.toBeInstanceOf(ServicioEnPausaException);
+  });
+
+  it('si el proveedor pide esperar justo al enviar, la respuesta también lleva el plazo (D207)', async function () {
+    const buzon = new BuzonLocalCorreo('test');
+    jest.spyOn(buzon, 'enviar').mockRejectedValue(new ErrorCorreoTransaccional('ocupado', 90));
+    await expect(
+      servicioCon(buzon).enviarCodigoRegistro('ana@bodega.co', '123456', VENCE),
+    ).rejects.toMatchObject({ message: MENSAJE_ENVIO_NO_DISPONIBLE, reintentarEnSegundos: 90 });
   });
 
   it('un aviso lleva la clave de idempotencia fuera del texto, y sin clave no la inventa', async function () {

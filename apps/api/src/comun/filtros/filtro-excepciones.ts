@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { STATUS_CODES } from 'node:http';
+import { ServicioEnPausaException } from './servicio-en-pausa.exception';
 
 export const MENSAJE_ERROR_INESPERADO = 'Ocurrió un error inesperado. Intenta de nuevo.';
 export const MENSAJE_RECURSO_INEXISTENTE = 'El recurso solicitado no existe';
@@ -163,6 +164,9 @@ export class FiltroExcepciones implements ExceptionFilter {
         `Error no controlado en ${metodo} ${ruta}`,
         excepcion instanceof Error ? excepcion.stack : String(excepcion),
       );
+    }
+    if (excepcion instanceof ServicioEnPausaException) {
+      httpAdapter.setHeader(respuesta, 'Retry-After', String(excepcion.reintentarEnSegundos));
     }
     httpAdapter.reply(respuesta, resuelta.cuerpo, resuelta.estado);
   }

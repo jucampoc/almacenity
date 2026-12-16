@@ -16,7 +16,7 @@ import type {
   ResultadoReenvioAviso,
 } from '@almacenity/tipos';
 import {
-  AuditaReenvioSinPermiso,
+  AuditaSinPermiso,
   ControladorPlataforma,
   PermisoPlataforma,
 } from '../../comun/decoradores/plataforma.decorator';
@@ -47,7 +47,7 @@ export class AvisosPlataformaController {
   }
 
   @PermisoPlataforma('plataforma.avisos_vinculo.reenviar')
-  @AuditaReenvioSinPermiso()
+  @AuditaSinPermiso('reenvio_aviso')
   @Post(':id/reenvio')
   @HttpCode(200)
   reenviar(
@@ -58,7 +58,8 @@ export class AvisosPlataformaController {
     return this.avisos.reenviar(solicitud.sesionPlataforma as SesionPlataformaActual, id, cuerpo);
   }
 
-  @PermisoPlataforma('plataforma.avisos_vinculo.reenviar')
+  @PermisoPlataforma('plataforma.avisos_vinculo.cerrar')
+  @AuditaSinPermiso('cierre_aviso')
   @Post(':id/cierre')
   @HttpCode(200)
   cerrar(

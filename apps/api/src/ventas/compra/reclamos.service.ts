@@ -151,11 +151,11 @@ export class ReclamosService {
     ip: string,
   ): Promise<RespuestaSolicitudEnviada> {
     const intento = this.intento(usuario, ip);
-    await this.exigirReclamo(usuario);
     if (!this.envio.disponible()) {
       throw new ServiceUnavailableException(MENSAJE_ENVIO_NO_DISPONIBLE);
     }
     await this.envio.exigirSinPausa();
+    await this.exigirReclamo(usuario);
     await this.limites.exigir(intento);
     await this.limites.registrarFallo(intento);
     const correo = normalizarCorreoCuenta(solicitud.correo);

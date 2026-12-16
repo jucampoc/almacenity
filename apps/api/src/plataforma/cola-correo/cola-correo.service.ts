@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -16,6 +17,8 @@ import type { SesionPlataformaActual } from '../autenticacion/solicitud-platafor
 import { MENSAJE_MOTIVO_NO_ADMITIDO } from '../avisos-vinculo/avisos-plataforma.service';
 import { disponible } from '../disponibilidad';
 import { conflicto, reautenticacionPendiente } from '../reclamos/respuestas-soporte';
+import { RechazosSoporteService } from '../rechazos-soporte/rechazos-soporte.service';
+import type { CodigoRechazoAccion } from '../rechazos-soporte/reglas-rechazos-soporte';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
 import { ColaCorreoRepository } from './cola-correo.repository';
 
@@ -24,6 +27,35 @@ export const MENSAJE_COLA_CON_PLAZO =
   'El plazo que pidió el proveedor sigue vigente. La cola se puede reanudar cuando pase.';
 export const MENSAJE_COLA_VACIA = 'No hay avisos por reanudar en esta cola.';
 
+function rechazoDeReanudacion(resultado: string | undefined): {
+  codigo: CodigoRechazoAccion;
+  error: HttpException;
+} {
+  switch (resultado) {
+    case 'reautenticacion':
+      return { codigo: 'sin_reautenticacion', error: reautenticacionPendiente() };
+    case 'invalida':
+      return {
+        codigo: 'motivo_no_admitido',
+        error: new BadRequestException(MENSAJE_MOTIVO_NO_ADMITIDO),
+      };
+    case 'inexistente':
+      return {
+        codigo: 'objeto_inexistente',
+        error: new NotFoundException(MENSAJE_COLA_INEXISTENTE),
+      };
+    case 'plazo':
+      return {
+        codigo: 'plazo_proveedor',
+        error: conflicto(MENSAJE_COLA_CON_PLAZO, 'plazo_proveedor'),
+      };
+    case 'vacia':
+      return { codigo: 'estado_no_admitido', error: conflicto(MENSAJE_COLA_VACIA, 'sin_avisos') };
+    default:
+      return { codigo: 'sin_permiso', error: new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA) };
+  }
+}
+
 @Injectable()
 export class ColaCorreoService {
   private readonly avisosPorMinuto: number;
@@ -31,6 +63,7 @@ export class ColaCorreoService {
   constructor(
     private readonly repositorio: ColaCorreoRepository,
     private readonly envio: EnvioEnlacesService,
+    private readonly rechazos: RechazosSoporteService,
     configuracion: ConfigService,
   ) {
     this.avisosPorMinuto = leerAvisosPorMinuto(
@@ -72,21 +105,11 @@ export class ColaCorreoService {
         motivo.normalize('NFC').trim(),
       );
     });
-    switch (registrada?.resultado) {
-      case 'registrada':
-        return { id, avisosAfectados: registrada.afectados as number };
-      case 'reautenticacion':
-        throw reautenticacionPendiente();
-      case 'invalida':
-        throw new BadRequestException(MENSAJE_MOTIVO_NO_ADMITIDO);
-      case 'inexistente':
-        throw new NotFoundException(MENSAJE_COLA_INEXISTENTE);
-      case 'plazo':
-        throw conflicto(MENSAJE_COLA_CON_PLAZO, 'plazo_proveedor');
-      case 'vacia':
-        throw conflicto(MENSAJE_COLA_VACIA, 'sin_avisos');
-      default:
-        throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
+    if (registrada?.resultado === 'registrada') {
+      return { id, avisosAfectados: registrada.afectados as number };
     }
+    const { codigo, error } = rechazoDeReanudacion(registrada?.resultado);
+    await this.rechazos.registrar(sesion, 'reanudacion_cola', id, codigo);
+    throw error;
   }
 }

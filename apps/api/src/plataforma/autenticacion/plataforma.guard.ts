@@ -9,12 +9,13 @@ import {
 import { Reflector } from '@nestjs/core';
 import {
   CLAVE_ANTES_DE_MFA,
-  CLAVE_AUDITA_REENVIO_SIN_PERMISO,
+  CLAVE_AUDITA_SIN_PERMISO,
   CLAVE_CUENTA_PROPIA_PLATAFORMA,
   CLAVE_PERMISO_PLATAFORMA,
   CLAVE_RUTA_PLATAFORMA,
   CLAVE_SIN_SESION_PLATAFORMA,
   esRutaDePlataforma,
+  type AccionAuditada,
 } from '../../comun/decoradores/plataforma.decorator';
 import { MENSAJE_RECURSO_INEXISTENTE } from '../../comun/filtros/filtro-excepciones';
 import { esPermisoPlataforma } from '../permisos/catalogo-permisos-plataforma';
@@ -98,8 +99,12 @@ export class PlataformaGuard implements CanActivate {
     }
     const permisos = await this.autenticacion.permisos(sesion);
     if (!permisos.includes(requerido)) {
-      if (this.reflector.getAllAndOverride<boolean>(CLAVE_AUDITA_REENVIO_SIN_PERMISO, objetivos)) {
-        await this.autenticacion.auditarReenvioSinPermiso(sesion, solicitud.params.id);
+      const accion = this.reflector.getAllAndOverride<AccionAuditada | undefined>(
+        CLAVE_AUDITA_SIN_PERMISO,
+        objetivos,
+      );
+      if (accion) {
+        await this.autenticacion.auditarSinPermiso(sesion, accion, solicitud.params.id);
       }
       throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
     }
