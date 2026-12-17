@@ -12,6 +12,7 @@ vi.mock('../../api/cuentas', async function (importarOriginal) {
   return { ...original, invitarEmpleado: vi.fn() };
 });
 
+const MENSAJE = 'Si el correo se puede usar, enviaremos la invitación.';
 const invitar = vi.mocked(invitarEmpleado);
 
 function ListaPrueba() {
@@ -41,21 +42,7 @@ describe('PaginaInvitarEmpleado', function () {
   });
 
   it('invita con el rol Empleado fijo, sin elegir rol ni contraseña', async function () {
-    invitar.mockResolvedValue({
-      usuario: {
-        id: 30,
-        nombre: 'Persona nueva',
-        telefono: null,
-        correo: 'persona@correo.co',
-        correoVerificado: false,
-        clase: 'empleado',
-        rolAsignado: { id: 9, nombre: 'Empleado', clase: 'empleado' },
-        activo: false,
-        pendienteActivacion: true,
-        creadoEn: '2026-12-07T12:00:00.000Z',
-      },
-      venceEn: '2026-12-10T12:00:00.000Z',
-    });
+    invitar.mockResolvedValue({ mensaje: MENSAJE });
     const usuario = userEvent.setup();
     renderizar();
 
@@ -65,9 +52,7 @@ describe('PaginaInvitarEmpleado', function () {
     await usuario.type(screen.getByLabelText('Correo'), 'persona@correo.co');
     await usuario.click(screen.getByRole('button', { name: 'Enviar invitación' }));
 
-    expect(
-      await screen.findByText('Lista con aviso: Invitación enviada a persona@correo.co'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(`Lista con aviso: ${MENSAJE}`)).toBeInTheDocument();
     expect(invitar).toHaveBeenCalledWith({
       nombre: 'Persona nueva',
       correo: 'persona@correo.co',
@@ -75,8 +60,8 @@ describe('PaginaInvitarEmpleado', function () {
     });
   });
 
-  it('un correo en uso muestra el error de la api', async function () {
-    invitar.mockRejectedValue(new ErrorApi(409, ['El correo ya está registrado']));
+  it('un error de la api se muestra y conserva el formulario', async function () {
+    invitar.mockRejectedValue(new ErrorApi(409, ['El teléfono ya está registrado']));
     const usuario = userEvent.setup();
     renderizar();
 
@@ -84,7 +69,7 @@ describe('PaginaInvitarEmpleado', function () {
     await usuario.type(screen.getByLabelText('Correo'), 'persona@correo.co');
     await usuario.click(screen.getByRole('button', { name: 'Enviar invitación' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('El correo ya está registrado');
+    expect(await screen.findByRole('alert')).toHaveTextContent('El teléfono ya está registrado');
     expect(screen.getByLabelText('Nombre')).toHaveValue('Persona nueva');
   });
 });

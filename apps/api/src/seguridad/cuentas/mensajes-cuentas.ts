@@ -35,5 +35,7 @@ export const MENSAJE_ROL_EMPLEADO_NO_COMUN =
 export const MENSAJE_SIN_ROL_EMPLEADO = 'La empresa no tiene el rol predeterminado «Empleado».';
 export const MENSAJE_ACTIVACION_PENDIENTE_NO_SE_CAMBIA =
   'La cuenta todavía no se activó: no se puede activar ni desactivar. Reenvía o revoca la invitación.';
-export const MENSAJE_CORREO_INVITACION_EN_USO =
-  'Ese correo ya lo usa otra cuenta de la empresa: usa otro correo para la invitación.';
+export const MENSAJE_INVITACION_SOLICITADA =
+  'Recibimos la solicitud. Si el correo se puede usar, enviaremos la invitación. El enlace vence en 72 horas.';
+export const MENSAJE_INVITACION_ADMINISTRADOR_SOLICITADA =
+  'Recibimos la solicitud. Si el correo se puede usar, enviaremos la invitación. El enlace vence en 24 horas.';

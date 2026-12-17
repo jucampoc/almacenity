@@ -21,6 +21,7 @@ vi.mock('../../api/roles', async function (importarOriginal) {
   return { ...original, listarRoles: vi.fn() };
 });
 
+const MENSAJE = 'Si el correo se puede usar, enviaremos la invitación.';
 const invitarSimulado = vi.mocked(invitarUsuario);
 const listarRolesSimulado = vi.mocked(listarRoles);
 
@@ -95,30 +96,14 @@ describe('PaginaNuevoUsuario', function () {
     expect(await screen.findByRole('option', { name: 'Bodega nocturna' })).toBeInTheDocument();
   });
 
-  it('envía la invitación, invalida la lista y vuelve con el aviso', async function () {
-    invitarSimulado.mockResolvedValue({
-      usuario: {
-        id: 20,
-        nombre: 'Nueva encargada',
-        telefono: null,
-        correo: 'nueva@correo.co',
-        correoVerificado: false,
-        clase: 'empleado',
-        rolAsignado: { id: 6, nombre: 'Bodega nocturna', clase: 'empleado' },
-        activo: false,
-        pendienteActivacion: true,
-        creadoEn: '2026-10-06T12:00:00.000Z',
-      },
-      venceEn: '2026-10-09T12:00:00.000Z',
-    });
+  it('envía la invitación, invalida la lista y vuelve con el aviso genérico, sin afirmar que se envió (D247)', async function () {
+    invitarSimulado.mockResolvedValue({ mensaje: MENSAJE });
     const { invalidar } = renderizar();
 
     const usuario = await completarFormulario('Bodega nocturna');
     await usuario.click(screen.getByRole('button', { name: 'Enviar invitación' }));
 
-    expect(
-      await screen.findByText('Lista con aviso: Invitación enviada a nueva@correo.co'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(`Lista con aviso: ${MENSAJE}`)).toBeInTheDocument();
     expect(invitarSimulado).toHaveBeenCalledWith({
       nombre: 'Nueva encargada',
       correo: 'nueva@correo.co',

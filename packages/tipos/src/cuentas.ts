@@ -4,7 +4,7 @@ import type {
   Reautenticacion,
   ResultadoEntradaCentral,
 } from './mfa.js';
-import type { ClaseUsuario, UsuarioResumen } from './seguridad.js';
+import type { ClaseUsuario } from './seguridad.js';
 
 export const FINALIDADES_ACEPTACION = ['terminos', 'aviso_tratamiento'] as const;
 
@@ -30,11 +30,6 @@ export interface SolicitudInvitarEmpleado {
 
 export interface SolicitudReenviarInvitacion {
   correo?: string;
-}
-
-export interface RespuestaInvitacion {
-  usuario: UsuarioResumen;
-  venceEn: string;
 }
 
 export interface RespuestaSolicitudEnviada {

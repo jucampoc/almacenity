@@ -4,7 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { RespuestaInicioSesion, RespuestaInvitacion, UsuarioResumen } from '@almacenity/tipos';
+import type { RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 import { AppModule } from './../src/app.module';
 import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
@@ -16,6 +16,7 @@ import { verificarContrasenaCuenta } from './../src/seguridad/contrasenas/contra
 import {
   MENSAJE_CAMBIO_CORREO_SOLICITADO,
   MENSAJE_CORREO_CAMBIADO,
+  MENSAJE_INVITACION_SOLICITADA,
   MENSAJE_RESTABLECIMIENTO_INICIADO,
   MENSAJE_RESTABLECIMIENTO_SOLICITADO,
 } from './../src/seguridad/cuentas/mensajes-cuentas';
@@ -149,6 +150,16 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
     });
   }
 
+  async function idInvitado(correo: string): Promise<number> {
+    await tareas.esperar();
+    const { rows } = await poolPropietario().query<{ id: number }>(
+      'SELECT id FROM usuarios WHERE empresa_id = 1 AND correo = $1',
+      [correo],
+    );
+    expect(rows).toHaveLength(1);
+    return rows[0].id;
+  }
+
   function invitarComoTienda(cuerpo: Record<string, unknown>, token = tokenAdminTienda) {
     return como(token, 'post', '/empleados/invitaciones').send({
       nombre: 'Empleado invitado',
@@ -164,10 +175,8 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
 
   async function invitarYActivar(rol: RolDeSemilla = 'encargada') {
     const correo = correoNuevo(rol);
-    const invitada = await invitarComoAdministrador({ correo, rolId: await rolId(rol) }).expect(
-      201,
-    );
-    const id = (invitada.body as RespuestaInvitacion).usuario.id;
+    await invitarComoAdministrador({ correo, rolId: await rolId(rol) }).expect(202);
+    const id = await idInvitado(correo);
     const activada = await activar(enlaceRecibido(buzon, correo)).expect(200);
     const sesion: SesionCentral = {
       cookie: cookieDeSesionCentral(activada) as string,
@@ -236,21 +245,16 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       const respuesta = await invitarComoAdministrador({
         correo: correo.toUpperCase(),
         rolId: await rolId('empacador'),
-      }).expect(201);
-      const cuerpo = respuesta.body as RespuestaInvitacion;
-      expect(cuerpo.usuario).toMatchObject({
-        correo,
-        activo: false,
-        pendienteActivacion: true,
-        correoVerificado: false,
-      });
+      }).expect(202);
+      expect(respuesta.body).toEqual({ mensaje: MENSAJE_INVITACION_SOLICITADA });
+      const id = await idInvitado(correo);
       const enlace = enlaceRecibido(buzon, correo);
       expect(enlace.ruta).toBe('/activar-cuenta');
       expect(enlace.codigoEmpresa).toBe(codigoEmpresa);
       expect(respuesta.text).not.toContain(enlace.token);
-      const [fila] = await enlacesDe(cuerpo.usuario.id, 'invitacion_empleado');
+      const [fila] = await enlacesDe(id, 'invitacion_empleado');
       expect(fila.venceEn.getTime() - fila.creadoEn.getTime()).toBe(72 * HORA_MS);
-      expect(await cuenta(cuerpo.usuario.id)).toMatchObject({
+      expect(await cuenta(id)).toMatchObject({
         rol: 'empacador',
         activo: false,
         activadaEn: null,
@@ -286,11 +290,11 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
 
     it('una invitación a un rol con gestión de cuentas solo se activa después del MFA', async function () {
       const correo = correoNuevo('tienda');
-      const invitada = await invitarComoAdministrador({
+      await invitarComoAdministrador({
         correo,
         rolId: await rolId('administrador_tienda'),
-      }).expect(201);
-      const id = (invitada.body as RespuestaInvitacion).usuario.id;
+      }).expect(202);
+      const id = await idInvitado(correo);
       const enlace = enlaceRecibido(buzon, correo);
       const consulta = await peticionCentral(app, 'post', '/api/seguridad/activacion/consultar')
         .send({ codigoEmpresa, token: enlace.token })
@@ -321,15 +325,15 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
     it('el Administrador de tienda solo invita con el rol «Empleado» y no puede elegir rol', async function () {
       const correo = correoNuevo('comun');
       await invitarComoTienda({ correo, rolId: await rolId('encargada') }).expect(400);
-      const respuesta = await invitarComoTienda({ correo }).expect(201);
-      const id = (respuesta.body as RespuestaInvitacion).usuario.id;
+      await invitarComoTienda({ correo }).expect(202);
+      const id = await idInvitado(correo);
       expect((await cuenta(id)).rol).toBe('empleado');
       await activar(enlaceRecibido(buzon, correo)).expect(200);
       const perfil = await entrarCentral(app, codigoEmpresa, correo, CONTRASENA).expect(200);
       expect(perfil.body).toMatchObject({ codigoEmpresa });
     });
 
-    it('roles no invitables, de otra empresa o datos repetidos se rechazan sin crear cuentas', async function () {
+    it('roles no invitables, de otra empresa o datos no admitidos se rechazan sin crear cuentas', async function () {
       const correo = correoNuevo('rechazo');
       await invitarComoAdministrador({ correo, rolId: await rolId('cliente') }).expect(400);
       await invitarComoAdministrador({
@@ -350,27 +354,101 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
         correo,
       ]);
       expect(rows).toEqual([]);
-      const ocupado = correoNuevo('ocupado');
-      await invitarComoAdministrador({ correo: ocupado, rolId: await rolId('encargada') }).expect(
-        201,
+    });
+
+    it('una dirección en uso recibe la misma respuesta que una libre, en los dos alcances y sin invitación (D247)', async function () {
+      const ajeno = correoNuevo('ajeno');
+      const otra = await crearUsuario('encargada', { correo: ajeno });
+      const sinVerificar = correoNuevo('sin-verificar');
+      const pendiente = await crearUsuario('empacador', { correo: sinVerificar });
+      await poolPropietario().query(
+        'UPDATE usuarios SET activo = false, correo_verificado_en = NULL WHERE id = $1',
+        [pendiente.id],
       );
-      await invitarComoAdministrador({ correo: ocupado, rolId: await rolId('encargada') }).expect(
-        409,
-      );
+      const rol = await rolId('empacador');
+      for (const invitar of [
+        function (correo: string) {
+          return invitarComoAdministrador({ correo, rolId: rol });
+        },
+        function (correo: string) {
+          return invitarComoTienda({ correo });
+        },
+      ]) {
+        const libre = correoNuevo('libre');
+        const conLibre = await invitar(libre);
+        await idInvitado(libre);
+        expect(mensajesPara(buzon, libre)).toHaveLength(1);
+        for (const ocupado of [ajeno.toUpperCase(), sinVerificar]) {
+          const conOcupado = await invitar(ocupado);
+          await tareas.esperar();
+          expect(conOcupado.status).toBe(202);
+          expect(conOcupado.status).toBe(conLibre.status);
+          expect(conOcupado.text).toBe(conLibre.text);
+          expect(Object.keys(conOcupado.headers).sort()).toEqual(
+            Object.keys(conLibre.headers).sort(),
+          );
+        }
+      }
+      for (const [correo, id] of [
+        [ajeno, otra.id],
+        [sinVerificar, pendiente.id],
+      ] as const) {
+        expect(mensajesPara(buzon, correo)).toEqual([]);
+        expect(await idInvitado(correo)).toBe(id);
+        expect(await enlacesDe(id, 'invitacion_empleado')).toEqual([]);
+      }
+    });
+
+    it('dos invitaciones simultáneas al mismo correo responden igual y crean una sola cuenta (D247)', async function () {
+      const correo = correoNuevo('simultanea');
+      const rol = await rolId('empacador');
+      const respuestas = await Promise.all([
+        invitarComoAdministrador({ correo, rolId: rol }),
+        invitarComoAdministrador({ correo, rolId: rol }),
+      ]);
+      expect([respuestas[0].status, respuestas[1].status]).toEqual([202, 202]);
+      expect(respuestas[0].text).toBe(respuestas[1].text);
+      const id = await idInvitado(correo);
+      expect(await enlacesDe(id, 'invitacion_empleado')).toHaveLength(1);
+      expect(mensajesPara(buzon, correo)).toHaveLength(1);
+    });
+
+    it('corregir una invitación con una dirección en uso responde igual y conserva la anterior (D247)', async function () {
+      const ocupado = correoNuevo('ya-en-uso');
+      await crearUsuario('encargada', { correo: ocupado });
+      const correo = correoNuevo('conserva');
+      await invitarComoAdministrador({ correo, rolId: await rolId('empacador') }).expect(202);
+      const id = await idInvitado(correo);
+      const enlace = enlaceRecibido(buzon, correo);
+      const conOcupado = await como(tokenDueno, 'post', `/usuarios/${id}/invitacion`)
+        .send({ correo: ocupado })
+        .expect(202);
+      await tareas.esperar();
+      expect(mensajesPara(buzon, ocupado)).toEqual([]);
+      expect((await cuenta(id)).correo).toBe(correo);
+      const [pendiente] = await enlacesDe(id, 'invitacion_empleado');
+      expect(pendiente.invalidadoEn).toBeNull();
+      const conLibre = await como(tokenDueno, 'post', `/usuarios/${id}/invitacion`)
+        .send({ correo: correoNuevo('si-libre') })
+        .expect(202);
+      await tareas.esperar();
+      expect(conOcupado.text).toBe(conLibre.text);
+      await activar(enlace).expect(400);
     });
 
     it('reenviar invalida el enlace anterior y corrige el correo; revocar deja la cuenta pendiente sin enlace', async function () {
       const primero = correoNuevo('reenvio');
       const corregido = correoNuevo('corregido');
-      const invitada = await invitarComoAdministrador({
+      await invitarComoAdministrador({
         correo: primero,
         rolId: await rolId('empacador'),
-      }).expect(201);
-      const id = (invitada.body as RespuestaInvitacion).usuario.id;
+      }).expect(202);
+      const id = await idInvitado(primero);
       const anterior = enlaceRecibido(buzon, primero);
       await como(tokenDueno, 'post', `/usuarios/${id}/invitacion`)
         .send({ correo: corregido })
-        .expect(200);
+        .expect(202);
+      await tareas.esperar();
       const nuevo = enlaceRecibido(buzon, corregido);
       expect((await cuenta(id)).correo).toBe(corregido);
       await activar(anterior).expect(400);
@@ -380,7 +458,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       expect((await cuenta(id)).activadaEn).toBeNull();
       await como(tokenDueno, 'patch', `/usuarios/${id}`).send({ activo: true }).expect(409);
 
-      await como(tokenDueno, 'post', `/usuarios/${id}/invitacion`).send({}).expect(200);
+      await como(tokenDueno, 'post', `/usuarios/${id}/invitacion`).send({}).expect(202);
       await activar(enlaceRecibido(buzon, corregido)).expect(200);
       await como(tokenDueno, 'post', `/usuarios/${id}/invitacion`).send({}).expect(409);
       await como(tokenDueno, 'post', `/usuarios/${id}/invitacion/revocar`).expect(409);
@@ -388,7 +466,8 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
 
     it('tres activaciones simultáneas: una sola consume el enlace', async function () {
       const correo = correoNuevo('carrera');
-      await invitarComoAdministrador({ correo, rolId: await rolId('empacador') }).expect(201);
+      await invitarComoAdministrador({ correo, rolId: await rolId('empacador') }).expect(202);
+      await tareas.esperar();
       const enlace = enlaceRecibido(buzon, correo);
       const respuestas = await Promise.all([activar(enlace), activar(enlace), activar(enlace)]);
       expect(
@@ -402,11 +481,11 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
 
     it('un enlace vencido no activa la cuenta', async function () {
       const correo = correoNuevo('vencida');
-      const invitada = await invitarComoAdministrador({
+      await invitarComoAdministrador({
         correo,
         rolId: await rolId('empacador'),
-      }).expect(201);
-      const id = (invitada.body as RespuestaInvitacion).usuario.id;
+      }).expect(202);
+      const id = await idInvitado(correo);
       const [pendiente] = await enlacesDe(id, 'invitacion_empleado');
       await poolPropietario().query(
         'UPDATE enlaces_cuenta SET invalidado_en = now() WHERE id = $1',
@@ -590,14 +669,14 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       expect(buzon.mensajes()).toHaveLength(antes);
 
       const correoPendiente = correoNuevo('pendiente');
-      const invitada = await invitarComoAdministrador({
+      await invitarComoAdministrador({
         correo: correoPendiente,
         rolId: await rolId('empacador'),
-      }).expect(201);
+      }).expect(202);
       await como(
         tokenDueno,
         'post',
-        `/usuarios/${(invitada.body as RespuestaInvitacion).usuario.id}/restablecimiento`,
+        `/usuarios/${await idInvitado(correoPendiente)}/restablecimiento`,
       ).expect(409);
 
       const inactiva = await crearUsuario('empacador', { correo: correoNuevo('inactiva') });
@@ -731,7 +810,8 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       await invitarComoAdministrador({
         correo: correoTienda,
         rolId: await rolId('administrador_tienda'),
-      }).expect(201);
+      }).expect(202);
+      await tareas.esperar();
       const activada = await activar(enlaceRecibido(buzon, correoTienda)).expect(200);
       const sesionTienda = {
         cookie: cookieDeSesionCentral(activada) as string,

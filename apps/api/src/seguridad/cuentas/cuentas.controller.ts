@@ -10,7 +10,6 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type {
-  RespuestaInvitacion,
   RespuestaSolicitudEnviada,
   ResultadoRestablecimiento,
   UsuarioResumen,
@@ -130,24 +129,25 @@ export class UsuariosCuentasController {
   @LimiteOperacion('invitacion')
   @IdentificadorLimite('cuenta')
   @Post('invitaciones')
+  @HttpCode(202)
   invitar(
     @Body() solicitud: InvitarUsuarioDto,
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Req() peticion: Request,
-  ): Promise<RespuestaInvitacion> {
+  ): Promise<RespuestaSolicitudEnviada> {
     return this.servicio.invitar(solicitud, 'empresa', usuario, ipDe(peticion));
   }
 
   @LimiteOperacion('invitacion')
   @IdentificadorLimite('cuenta')
   @Post(':id/invitacion')
-  @HttpCode(200)
+  @HttpCode(202)
   reenviar(
     @Param('id', VALIDAR_ID) id: number,
     @Body() solicitud: ReenviarInvitacionDto,
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Req() peticion: Request,
-  ): Promise<RespuestaInvitacion> {
+  ): Promise<RespuestaSolicitudEnviada> {
     return this.servicio.reenviar(id, solicitud.correo, 'empresa', usuario, ipDe(peticion));
   }
 
@@ -181,11 +181,12 @@ export class EmpleadosCuentasController {
   @LimiteOperacion('invitacion')
   @IdentificadorLimite('cuenta')
   @Post('invitaciones')
+  @HttpCode(202)
   invitar(
     @Body() solicitud: InvitarEmpleadoDto,
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Req() peticion: Request,
-  ): Promise<RespuestaInvitacion> {
+  ): Promise<RespuestaSolicitudEnviada> {
     return this.servicio.invitar(
       { nombre: solicitud.nombre, correo: solicitud.correo, telefono: solicitud.telefono },
       'tienda',
@@ -197,13 +198,13 @@ export class EmpleadosCuentasController {
   @LimiteOperacion('invitacion')
   @IdentificadorLimite('cuenta')
   @Post(':id/invitacion')
-  @HttpCode(200)
+  @HttpCode(202)
   reenviar(
     @Param('id', VALIDAR_ID) id: number,
     @Body() solicitud: ReenviarInvitacionDto,
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Req() peticion: Request,
-  ): Promise<RespuestaInvitacion> {
+  ): Promise<RespuestaSolicitudEnviada> {
     return this.servicio.reenviar(id, solicitud.correo, 'tienda', usuario, ipDe(peticion));
   }
 

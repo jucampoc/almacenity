@@ -329,10 +329,8 @@ describe('PaginaEditarUsuario', function () {
       correoVerificado: false,
     });
     obtenerUsuarioSimulado.mockResolvedValue(pendiente);
-    reenvioSimulado.mockResolvedValue({
-      usuario: { ...pendiente, correo: 'corregido@correo.co' },
-      venceEn: '2026-10-04T12:00:00.000Z',
-    });
+    const mensaje = 'Si el correo se puede usar, enviaremos la invitación.';
+    reenvioSimulado.mockResolvedValue({ mensaje });
     revocacionSimulada.mockResolvedValue(pendiente);
     const usuario = userEvent.setup();
     renderizar(5);
@@ -347,9 +345,13 @@ describe('PaginaEditarUsuario', function () {
     await usuario.click(screen.getByRole('button', { name: 'Reenviar invitación' }));
 
     expect(reenvioSimulado).toHaveBeenCalledWith('usuarios', 5, 'corregido@correo.co');
-    expect(
-      await screen.findByText('Invitación enviada a corregido@correo.co.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(mensaje)).toBeInTheDocument();
+    expect(obtenerUsuarioSimulado).toHaveBeenCalledTimes(1);
+
+    await usuario.clear(correo);
+    await usuario.type(correo, pendiente.correo as string);
+    await usuario.click(screen.getByRole('button', { name: 'Reenviar invitación' }));
+    expect(reenvioSimulado).toHaveBeenLastCalledWith('usuarios', 5, pendiente.correo);
 
     await usuario.click(screen.getByRole('button', { name: 'Anular invitación' }));
     expect(revocacionSimulada).toHaveBeenCalledWith('usuarios', 5);

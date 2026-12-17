@@ -30,19 +30,17 @@ interface PropiedadesAccionesCuenta {
 function InvitacionPendiente({ usuario, alcance, alActualizar }: PropiedadesAccionesCuenta) {
   const [correo, asignarCorreo] = useState(usuario.correo ?? '');
   const [aviso, asignarAviso] = useState<string | null>(null);
+  const [correccionPedida, asignarCorreccionPedida] = useState(false);
 
   const reenvio = useMutation({
-    mutationFn: function () {
-      const corregido = correo.trim();
-      return reenviarInvitacion(
-        alcance,
-        usuario.id,
-        corregido && corregido !== usuario.correo ? corregido : undefined,
-      );
+    mutationFn: function (corregido: string | undefined) {
+      return reenviarInvitacion(alcance, usuario.id, corregido);
     },
-    onSuccess: async function (respuesta) {
-      asignarAviso(`Invitación enviada a ${respuesta.usuario.correo ?? ''}.`);
-      await alActualizar();
+    onSuccess: function (respuesta, corregido) {
+      if (corregido) {
+        asignarCorreccionPedida(true);
+      }
+      asignarAviso(respuesta.mensaje);
     },
   });
 
@@ -60,7 +58,10 @@ function InvitacionPendiente({ usuario, alcance, alActualizar }: PropiedadesAcci
     evento.preventDefault();
     asignarAviso(null);
     revocacion.reset();
-    reenvio.mutate();
+    const escrito = correo.trim();
+    reenvio.mutate(
+      escrito && (correccionPedida || escrito !== usuario.correo) ? escrito : undefined,
+    );
   }
 
   const ocupado = reenvio.isPending || revocacion.isPending;

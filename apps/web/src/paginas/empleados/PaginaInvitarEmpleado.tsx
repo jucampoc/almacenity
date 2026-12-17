@@ -26,9 +26,7 @@ export function PaginaInvitarEmpleado() {
     },
     onSuccess: async function (respuesta) {
       await clienteConsultas.invalidateQueries({ queryKey: clavesEmpleados.todas });
-      const estado: EstadoConAviso = {
-        aviso: `Invitación enviada a ${respuesta.usuario.correo ?? ''}`,
-      };
+      const estado: EstadoConAviso = { aviso: respuesta.mensaje };
       navegar('/empleados', { state: estado });
     },
   });
@@ -47,8 +45,8 @@ export function PaginaInvitarEmpleado() {
     <div className="flex max-w-xl flex-col gap-4">
       <h1 className="text-titulo font-bold text-texto">Invitar empleado</h1>
       <p className="text-cuerpo text-texto-suave">
-        Enviaremos al correo un enlace de activación de un solo uso, válido por 72 horas. La persona
-        elige su contraseña al activarla.
+        Si el correo se puede usar, recibirá un enlace de activación de un solo uso, válido por 72
+        horas. La persona elige su contraseña al activarla.
       </p>
       <form
         onSubmit={enviar}

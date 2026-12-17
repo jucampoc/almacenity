@@ -31,9 +31,7 @@ export function PaginaNuevoUsuario() {
     onSuccess: async function (respuesta) {
       await clienteConsultas.invalidateQueries({ queryKey: clavesUsuarios.todas });
       await clienteConsultas.invalidateQueries({ queryKey: clavesRoles.lista });
-      const estado: EstadoConAviso = {
-        aviso: `Invitación enviada a ${respuesta.usuario.correo ?? ''}`,
-      };
+      const estado: EstadoConAviso = { aviso: respuesta.mensaje };
       navegar('/usuarios', { state: estado });
     },
   });
@@ -56,8 +54,9 @@ export function PaginaNuevoUsuario() {
     <div className="flex max-w-xl flex-col gap-4">
       <h1 className="text-titulo font-bold text-texto">Invitar usuario</h1>
       <p className="text-cuerpo text-texto-suave">
-        Enviaremos al correo un enlace de activación de un solo uso. La persona verifica el correo,
-        elige su contraseña y acepta los términos; nadie más conoce la contraseña.
+        Si el correo se puede usar, recibirá un enlace de activación de un solo uso. La persona
+        verifica el correo, elige su contraseña y acepta los términos; nadie más conoce la
+        contraseña.
       </p>
       <form
         onSubmit={enviar}

@@ -4537,7 +4537,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
           ],
           [
             'invitación de empleado',
-            201,
+            202,
             function () {
               return request(app.getHttpServer())
                 .post('/api/seguridad/usuarios/invitaciones')

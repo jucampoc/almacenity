@@ -10,6 +10,7 @@ import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
+import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
 import { datosActivacion, enlaceRecibido, peticionCentral } from './cuentas-e2e';
 import { hostDeToken } from './dominio-e2e';
@@ -71,15 +72,21 @@ describe('Administración de roles por empresa (e2e)', function () {
     secuencia++;
     const telefono = `${PREFIJO_TELEFONO}${String(secuencia).padStart(3, '0')}`;
     const correo = `usuario-${secuencia}@roles-e2e.prueba`;
-    const respuesta = await como(tokenDueno, 'post', '/seguridad/usuarios/invitaciones')
+    await como(tokenDueno, 'post', '/seguridad/usuarios/invitaciones')
       .send({
         nombre: `Usuario roles e2e ${secuencia}`,
         correo,
         telefono,
         rolId,
       })
-      .expect(201);
-    const usuario = (respuesta.body as { usuario: UsuarioResumen }).usuario;
+      .expect(202);
+    await app.get(TareasCuentasService).esperar();
+    const { id } = await prisma.usuario.findFirstOrThrow({
+      where: { empresaId: 1, correo },
+      select: { id: true },
+    });
+    const usuario = (await como(tokenDueno, 'get', `/seguridad/usuarios/${id}`).expect(200))
+      .body as UsuarioResumen;
     await peticionCentral(app, 'post', '/api/seguridad/activacion')
       .send(datosActivacion(enlaceRecibido(buzon, correo), CONTRASENA_PRUEBA))
       .expect(200);

@@ -9,6 +9,7 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+import type { RespuestaSolicitudEnviada } from '@almacenity/tipos';
 import {
   ControladorPlataforma,
   PermisoPlataforma,
@@ -29,7 +30,6 @@ import {
   type CodigoEmpresaAsignado,
   type EmpresaNueva,
   type EstadoEmpresa,
-  type InvitacionDuenoEmitida,
 } from './empresas-plataforma.service';
 import {
   IdentificadorLimite,
@@ -60,12 +60,12 @@ export class EmpresasPlataformaController {
   @LimiteOperacion('invitacion')
   @IdentificadorLimite('operador')
   @Post(':id/invitaciones')
-  @HttpCode(201)
+  @HttpCode(202)
   invitarDueno(
     @Param('id', ParseIntPipe) id: number,
     @Body() cuerpo: InvitarDuenoDto,
     @Req() solicitud: SolicitudPlataforma,
-  ): Promise<InvitacionDuenoEmitida> {
+  ): Promise<RespuestaSolicitudEnviada> {
     return this.empresas.invitarDueno(
       solicitud.sesionPlataforma as SesionPlataformaActual,
       id,

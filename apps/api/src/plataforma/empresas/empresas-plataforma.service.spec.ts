@@ -11,6 +11,8 @@ import type {
 } from '../../seguridad/enlaces/envio-enlaces.service';
 import type { LimitesEnlacesService } from '../../seguridad/enlaces/limites-enlaces.service';
 import type { OrigenCentralService } from '../../seguridad/sesiones/origen-central.service';
+import { MENSAJE_INVITACION_ADMINISTRADOR_SOLICITADA } from '../../seguridad/cuentas/mensajes-cuentas';
+import { TareasCuentasService } from '../../seguridad/cuentas/tareas-cuentas';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
 import { calcularHashToken } from '../verificacion-correo/token-verificacion';
 import type { EmpresasPlataformaRepository } from './empresas-plataforma.repository';
@@ -19,6 +21,8 @@ import { esCodigoEmpresaValido } from './codigo-empresa';
 
 const SESION = { identificador: 'sesion', operadorId: 1 } as unknown as SesionPlataformaActual;
 const INVITACION = { nombre: ' Ana Pérez ', correo: ' Ana@Bodega.CO ' };
+
+const tareas = new TareasCuentasService();
 
 interface Dobles {
   enPausa?: boolean;
@@ -49,6 +53,7 @@ function servicio(
         return Promise.resolve();
       },
     } as unknown as EnvioEnlacesService,
+    tareas,
   );
 }
 
@@ -136,7 +141,8 @@ describe('EmpresasPlataformaService (alta e invitación)', function () {
       INVITACION,
       '1.1.1.1',
     );
-    expect(respuesta).toEqual({ empresaId: 2, venceEn });
+    expect(respuesta).toEqual({ mensaje: MENSAJE_INVITACION_ADMINISTRADOR_SOLICITADA });
+    await tareas.esperar();
     const argumentos = invitar.mock.calls[0] as unknown[];
     expect(argumentos.slice(1, 4)).toEqual([2, 'Ana Pérez', 'ana@bodega.co']);
     expect(dobles.emisiones).toEqual([
@@ -157,12 +163,27 @@ describe('EmpresasPlataformaService (alta e invitación)', function () {
     expect(JSON.stringify(respuesta)).not.toContain(enviado.token);
   });
 
+  it('con un correo en uso responde lo mismo que con uno libre y no envía nada (D247)', async function () {
+    const dobles = conCentral();
+    const invitar = jest.fn().mockResolvedValue({ resultado: 'correo_en_uso' });
+    await expect(
+      servicio({ invitarPrimerAdministrador: invitar }, dobles).invitarDueno(
+        SESION,
+        2,
+        INVITACION,
+        'ip',
+      ),
+    ).resolves.toEqual({ mensaje: MENSAJE_INVITACION_ADMINISTRADOR_SOLICITADA });
+    await tareas.esperar();
+    expect(dobles.emisiones).toHaveLength(1);
+    expect(dobles.enviados).toEqual([]);
+  });
+
   it('traduce los demás resultados de la emisión sin enviar nada', async function () {
     for (const [resultado, tipo] of [
       ['inexistente', NotFoundException],
       ['con_dueno', ConflictException],
       ['sin_codigo', ConflictException],
-      ['correo_en_uso', ConflictException],
       ['invalida', BadRequestException],
       [null, ForbiddenException],
     ] as const) {

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CorreoModule } from '../comun/correo/correo.module';
+import { TareasCuentasModule } from '../seguridad/cuentas/tareas-cuentas.module';
 import { EnvioEnlacesService } from '../seguridad/enlaces/envio-enlaces.service';
 import { CapacidadCorreoService } from '../seguridad/capacidad-correo/capacidad-correo.service';
 import { LimitesEnlacesService } from '../seguridad/enlaces/limites-enlaces.service';
@@ -49,6 +50,7 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     SesionesPlataformaModule,
     LimitesPlataformaModule,
     CorreoModule,
+    TareasCuentasModule,
   ],
   controllers: [
     AutenticacionPlataformaController,

@@ -20,6 +20,8 @@ import { ALMACEN_LIMITES_PLATAFORMA } from './../src/plataforma/limites/almacen-
 import { AlmacenLimitesMemoria } from './../src/plataforma/limites/almacen-limites-memoria';
 import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { verificarContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
+import { MENSAJE_INVITACION_ADMINISTRADOR_SOLICITADA } from './../src/seguridad/cuentas/mensajes-cuentas';
+import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
 import { siguienteNumero } from './../src/ventas/numeracion';
 import { borrarEmpresasDePrueba, registrarLimpiezaDeEmpresa } from './borrar-empresa-de-prueba';
 import {
@@ -28,6 +30,8 @@ import {
   enlaceRecibido,
   enrolarTotp,
   entrarCentral,
+  esperarMensaje,
+  mensajesPara,
   peticionCentral,
   verificarRecuperacionSinApi,
   type EnlaceRecibido,
@@ -208,7 +212,9 @@ describe('Alta de empresas e invitación del primer Administrador por correo (e2
   }
 
   async function invitarYObtenerEnlace(empresaId: number, correo: string): Promise<EnlaceRecibido> {
-    await invitar(empresaId, correo).expect(201);
+    const previos = mensajesPara(buzon, correo).length;
+    await invitar(empresaId, correo).expect(202);
+    await esperarMensaje(buzon, correo, previos + 1);
     return enlaceRecibido(buzon, correo);
   }
 
@@ -511,17 +517,13 @@ describe('Alta de empresas e invitación del primer Administrador por correo (e2
     it('envía el enlace al correo, responde sin token, guarda solo su hash y crea la cuenta pendiente', async function () {
       const empresa = await crearEmpresa();
       const correo = correoNuevo();
-      const antes = Date.now();
-      const respuesta = await invitar(empresa.id, correo.toUpperCase()).expect(201);
+      const respuesta = await invitar(empresa.id, correo.toUpperCase()).expect(202);
+      await esperarMensaje(buzon, correo);
       const enlace = enlaceRecibido(buzon, correo);
       expect(enlace.url).toBe(
         `${ORIGEN_CENTRAL_E2E}/activar-cuenta?empresa=${empresa.codigoEmpresa}#${enlace.token}`,
       );
-      expect(Object.keys(respuesta.body as object).sort()).toEqual(['empresaId', 'venceEn']);
-      expect(respuesta.text).not.toContain(enlace.token);
-      const venceEn = new Date((respuesta.body as { venceEn: string }).venceEn).getTime();
-      expect(venceEn).toBeGreaterThanOrEqual(antes + 24 * HORA_MS - 60_000);
-      expect(venceEn).toBeLessThanOrEqual(Date.now() + 24 * HORA_MS + 60_000);
+      expect(respuesta.body).toEqual({ mensaje: MENSAJE_INVITACION_ADMINISTRADOR_SOLICITADA });
       const [fila] = await enlacesDe(empresa.id);
       expect(fila.tokenHash).toBe(sha256(enlace.token));
       expect(fila.correo).toBe(correo);
@@ -741,7 +743,7 @@ describe('Alta de empresas e invitación del primer Administrador por correo (e2
       expect((await enlacesDe(empresa.id))[0].usadoEn).toBeNull();
     });
 
-    it('no se invita en la empresa interna, en una inexistente, con datos inválidos ni con un correo en uso', async function () {
+    it('no se invita en la empresa interna, en una inexistente ni con datos inválidos', async function () {
       await invitar(1, correoNuevo()).expect(409);
       await invitar(2_000_000_000, correoNuevo()).expect(404);
       const empresa = await crearEmpresa();
@@ -756,7 +758,7 @@ describe('Alta de empresas e invitación del primer Administrador por correo (e2
       expect(await cuentasDe(empresa.id)).toEqual([]);
     });
 
-    it('no invita a una dirección de recuperación de esa empresa, y sí a la de otra (D246)', async function () {
+    it('no invita a una dirección en uso en esa empresa, sin revelarlo, y sí a la de otra (D246, D247)', async function () {
       const empresa = await crearEmpresa();
       const otra = await crearEmpresa();
       const correo = correoNuevo();
@@ -776,10 +778,13 @@ describe('Alta de empresas e invitación del primer Administrador por correo (e2
       } finally {
         tx.release();
       }
-      const rechazo = await invitar(empresa.id, correo).expect(409);
-      expect(JSON.stringify(rechazo.body)).not.toContain(correo);
+      const conOcupado = await invitar(empresa.id, correo).expect(202);
+      const conLibre = await invitar(otra.id, correo).expect(202);
+      expect(conOcupado.text).toBe(conLibre.text);
       expect(await enlacesDe(empresa.id)).toEqual([]);
-      await invitar(otra.id, correo).expect(201);
+      await app.get(TareasCuentasService).esperar();
+      expect(mensajesPara(buzon, correo)).toHaveLength(1);
+      expect(enlaceRecibido(buzon, correo).codigoEmpresa).toBe(otra.codigoEmpresa);
     });
 
     it('una empresa sin código de empresa no recibe invitaciones', async function () {
@@ -822,14 +827,14 @@ describe('Alta de empresas e invitación del primer Administrador por correo (e2
     it('la emisión se limita por cuenta, por empresa y por IP', async function () {
       const empresa = await crearEmpresa();
       const correo = correoNuevo();
-      await invitar(empresa.id, correo).expect(201);
-      await invitar(empresa.id, correo).expect(201);
+      await invitar(empresa.id, correo).expect(202);
+      await invitar(empresa.id, correo).expect(202);
       await invitar(empresa.id, correo).expect(429);
 
       reloj += 2 * HORA_MS;
       const otraEmpresa = await crearEmpresa();
       for (let intento = 0; intento < 3; intento += 1) {
-        await invitar(otraEmpresa.id, correoNuevo()).expect(201);
+        await invitar(otraEmpresa.id, correoNuevo()).expect(202);
       }
       await invitar(otraEmpresa.id, correoNuevo()).expect(429);
 
@@ -841,8 +846,8 @@ describe('Alta de empresas e invitación del primer Administrador por correo (e2
         await crearEmpresa(),
       ];
       for (const destino of varias) {
-        await invitar(destino.id, correoNuevo()).expect(201);
-        await invitar(destino.id, correoNuevo()).expect(201);
+        await invitar(destino.id, correoNuevo()).expect(202);
+        await invitar(destino.id, correoNuevo()).expect(202);
       }
       await invitar((await crearEmpresa()).id, correoNuevo()).expect(429);
     });

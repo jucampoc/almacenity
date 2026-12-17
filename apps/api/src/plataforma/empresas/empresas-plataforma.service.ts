@@ -6,12 +6,13 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { RUTA_ACTIVAR_CUENTA } from '@almacenity/tipos';
+import { RUTA_ACTIVAR_CUENTA, type RespuestaSolicitudEnviada } from '@almacenity/tipos';
 import { MENSAJE_ENLACES_NO_DISPONIBLES } from '../../seguridad/cuentas/central-cuentas.service';
 import {
-  MENSAJE_CORREO_INVITACION_EN_USO,
   MENSAJE_EMPRESA_SIN_CODIGO,
+  MENSAJE_INVITACION_ADMINISTRADOR_SOLICITADA,
 } from '../../seguridad/cuentas/mensajes-cuentas';
+import { TareasCuentasService } from '../../seguridad/cuentas/tareas-cuentas';
 import { EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.service';
 import { LimitesEnlacesService } from '../../seguridad/enlaces/limites-enlaces.service';
 import { baseDeEnlaceCentral } from '../../seguridad/enlaces/mensajes-enlaces';
@@ -96,11 +97,6 @@ export interface DatosInvitacionDueno {
   correo: string;
 }
 
-export interface InvitacionDuenoEmitida {
-  empresaId: number;
-  venceEn: Date;
-}
-
 export interface CambioSubdominio {
   id: number;
   subdominio: string;
@@ -118,6 +114,7 @@ export class EmpresasPlataformaService {
     private readonly limites: LimitesEnlacesService,
     private readonly origenes: OrigenCentralService,
     private readonly envio: EnvioEnlacesService,
+    private readonly tareas: TareasCuentasService,
   ) {}
 
   async crear(sesion: SesionPlataformaActual, datos: DatosEmpresaNueva): Promise<EmpresaNueva> {
@@ -223,7 +220,7 @@ export class EmpresasPlataformaService {
     empresaId: number,
     datos: DatosInvitacionDueno,
     ip: string,
-  ): Promise<InvitacionDuenoEmitida> {
+  ): Promise<RespuestaSolicitudEnviada> {
     const origen = this.origenes.origen;
     if (!origen) {
       throw new ServiceUnavailableException(MENSAJE_ENLACES_NO_DISPONIBLES);
@@ -238,6 +235,7 @@ export class EmpresasPlataformaService {
     });
     const token = generarTokenVerificacion();
     const repositorio = this.repositorio;
+    const envio = this.envio;
     const emitida = await disponible(function () {
       return repositorio.invitarPrimerAdministrador(
         hashDeIdentificadorSesion(sesion.identificador),
@@ -249,26 +247,28 @@ export class EmpresasPlataformaService {
     });
     switch (emitida?.resultado) {
       case 'emitida':
-        await this.envio.enviar({
-          proposito: 'invitacion_primer_administrador',
-          destinatario: emitida.correoDestino as string,
-          base: baseDeEnlaceCentral(
-            origen.origen,
-            RUTA_ACTIVAR_CUENTA,
-            emitida.codigoEmpresa as string,
-          ),
-          token,
-          venceEn: emitida.venceEn as Date,
+        this.tareas.lanzar('invitación del primer Administrador solicitada', function () {
+          return envio.enviar({
+            proposito: 'invitacion_primer_administrador',
+            destinatario: emitida.correoDestino as string,
+            base: baseDeEnlaceCentral(
+              origen.origen,
+              RUTA_ACTIVAR_CUENTA,
+              emitida.codigoEmpresa as string,
+            ),
+            token,
+            venceEn: emitida.venceEn as Date,
+          });
         });
-        return { empresaId, venceEn: emitida.venceEn as Date };
+        return { mensaje: MENSAJE_INVITACION_ADMINISTRADOR_SOLICITADA };
+      case 'correo_en_uso':
+        return { mensaje: MENSAJE_INVITACION_ADMINISTRADOR_SOLICITADA };
       case 'inexistente':
         throw new NotFoundException(MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
       case 'con_dueno':
         throw new ConflictException(MENSAJE_EMPRESA_CON_DUENO);
       case 'sin_codigo':
         throw new ConflictException(MENSAJE_EMPRESA_SIN_CODIGO);
-      case 'correo_en_uso':
-        throw new ConflictException(MENSAJE_CORREO_INVITACION_EN_USO);
       case 'invalida':
         throw new BadRequestException(MENSAJE_INVITACION_INVALIDA_PLATAFORMA);
       default:

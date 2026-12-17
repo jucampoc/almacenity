@@ -34,7 +34,7 @@ import { CuentasRepository } from './cuentas/cuentas.repository';
 import { GestionCuentasService } from './cuentas/gestion-cuentas.service';
 import { ReautenticacionCuentaService } from './cuentas/reautenticacion-cuenta.service';
 import { RestablecimientoService } from './cuentas/restablecimiento.service';
-import { TareasCuentasService } from './cuentas/tareas-cuentas';
+import { TareasCuentasModule } from './cuentas/tareas-cuentas.module';
 import { TextosLegalesService } from './cuentas/textos-legales';
 import { PermisosController } from './permisos/permisos.controller';
 import { PermisosRepository } from './permisos/permisos.repository';
@@ -87,6 +87,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     ConexionPlataformaModule,
     CorreoModule,
     EmpresaPublicaModule,
+    TareasCuentasModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: function (configuracion: ConfigService) {
@@ -129,7 +130,6 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     TextosLegalesService,
     AceptacionesAccesoService,
     AceptacionesAccesoRepository,
-    TareasCuentasService,
     ActivacionService,
     GestionCuentasService,
     RestablecimientoService,
@@ -183,7 +183,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     CodigosCuentaRepository,
     EnvioEnlacesService,
     PromocionesService,
-    TareasCuentasService,
+    TareasCuentasModule,
     ReautenticacionCuentaService,
   ],
 })

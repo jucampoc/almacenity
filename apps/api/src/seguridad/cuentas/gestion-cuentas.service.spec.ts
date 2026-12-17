@@ -7,6 +7,7 @@ import {
 import type { ClaseUsuario } from '@almacenity/tipos';
 import { ejecutarConContexto, fijarSesionEnContexto } from '../../comun/contexto/contexto-peticion';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
+import { Prisma } from '../../generated/prisma/client';
 import { EnlaceNoEmitido, type EnlacesCuentaService } from '../enlaces/enlaces-cuenta.service';
 import type { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
 import type { LimitesEnlacesService } from '../enlaces/limites-enlaces.service';
@@ -19,9 +20,11 @@ import {
   MENSAJE_CUENTA_INACTIVA,
   MENSAJE_CUENTA_PENDIENTE,
   MENSAJE_EMPRESA_SIN_CODIGO,
+  MENSAJE_INVITACION_SOLICITADA,
   MENSAJE_RESTABLECIMIENTO_INICIADO,
   MENSAJE_ROL_EMPLEADO_NO_COMUN,
 } from './mensajes-cuentas';
+import { TareasCuentasService } from './tareas-cuentas';
 
 const TX = { soy: 'tx' } as unknown as Transaccion;
 const EMPRESA = 4;
@@ -112,6 +115,7 @@ describe('GestionCuentasService', function () {
   const enlaces = { emitir: jest.fn() };
   const envio = { enviar: jest.fn(), exigirSinPausa: jest.fn() };
   const limites = { registrarEmision: jest.fn() };
+  const tareas = new TareasCuentasService();
   let servicio: GestionCuentasService;
 
   function enContexto<T>(operacion: () => Promise<T>): Promise<T> {
@@ -159,6 +163,7 @@ describe('GestionCuentasService', function () {
       enlaces as unknown as EnlacesCuentaService,
       envio as unknown as EnvioEnlacesService,
       limites as unknown as LimitesEnlacesService,
+      tareas,
     );
   });
 
@@ -247,6 +252,7 @@ describe('GestionCuentasService', function () {
           '203.0.113.1',
         );
       });
+      await tareas.esperar();
       expect(limites.registrarEmision).toHaveBeenCalledWith({
         proposito: 'invitacion_empleado',
         ip: '203.0.113.1',
@@ -272,9 +278,7 @@ describe('GestionCuentasService', function () {
         token: 'secreto',
         venceEn: VENCE,
       });
-      expect(respuesta.venceEn).toBe(VENCE.toISOString());
-      expect(respuesta.usuario).toMatchObject({ id: 9, pendienteActivacion: true });
-      expect(JSON.stringify(respuesta)).not.toContain('secreto');
+      expect(respuesta).toEqual({ mensaje: MENSAJE_INVITACION_SOLICITADA });
     });
 
     it('el Administrador de tienda siempre usa el rol «Empleado» e ignora cualquier rol', async function () {
@@ -286,6 +290,7 @@ describe('GestionCuentasService', function () {
           'ip',
         );
       });
+      await tareas.esperar();
       expect(repositorio.rolInvitable).not.toHaveBeenCalled();
       expect(repositorio.rolEmpleadoPredeterminado).toHaveBeenCalledWith(TX);
       expect(repositorio.crearPendiente).toHaveBeenCalledWith(
@@ -342,19 +347,87 @@ describe('GestionCuentasService', function () {
       expect(envio.enviar).not.toHaveBeenCalled();
     });
 
-    it('un correo ya usado en la empresa responde 409', async function () {
+    function pedir(telefono?: string) {
+      return enContexto(function () {
+        return servicio.invitar(
+          { nombre: 'A', correo: 'a@b.test', rolId: 31, telefono },
+          'empresa',
+          ADMINISTRADOR,
+          'ip',
+        );
+      });
+    }
+
+    it('un correo en uso recibe la misma respuesta, sin cuenta ni enlace, y gasta los mismos límites (D247)', async function () {
+      const libre = await pedir();
+      await tareas.esperar();
+      expect(envio.enviar).toHaveBeenCalledTimes(1);
       repositorio.correoOcupado.mockResolvedValue(true);
+      const ocupado = await pedir();
+      await tareas.esperar();
+      expect(ocupado).toEqual(libre);
+      expect(limites.registrarEmision).toHaveBeenCalledTimes(2);
+      expect(repositorio.crearPendiente).toHaveBeenCalledTimes(1);
+      expect(enlaces.emitir).toHaveBeenCalledTimes(1);
+      expect(envio.enviar).toHaveBeenCalledTimes(1);
+    });
+
+    it('una dirección que no sirve como destinatario responde 400 sin gastar límites ni comprobarla', async function () {
       await enContexto(async function () {
         await expect(
           servicio.invitar(
-            { nombre: 'A', correo: 'a@b.test', rolId: 31 },
+            { nombre: 'A', correo: 'a"b@b.test', rolId: 31 },
             'empresa',
             ADMINISTRADOR,
             'ip',
           ),
-        ).rejects.toThrow(ConflictException);
+        ).rejects.toThrow('El correo no tiene un formato válido');
+        await expect(
+          servicio.reenviar(9, 'a"b@b.test', 'empresa', ADMINISTRADOR, 'ip'),
+        ).rejects.toThrow('El correo no tiene un formato válido');
       });
-      expect(repositorio.crearPendiente).not.toHaveBeenCalled();
+      await tareas.esperar();
+      expect(limites.registrarEmision).not.toHaveBeenCalled();
+      expect(repositorio.correoOcupado).not.toHaveBeenCalled();
+    });
+
+    it('responde sin esperar a que se compruebe el correo (D247)', async function () {
+      let terminar: (ocupado: boolean) => void = function () {};
+      repositorio.correoOcupado.mockReturnValue(
+        new Promise<boolean>(function (resolver) {
+          terminar = resolver;
+        }),
+      );
+      await expect(pedir()).resolves.toEqual({ mensaje: MENSAJE_INVITACION_SOLICITADA });
+      terminar(true);
+      await tareas.esperar();
+      expect(envio.enviar).not.toHaveBeenCalled();
+    });
+
+    it('si el correo se ocupa en una carrera tampoco lo revela ni envía nada (D247)', async function () {
+      repositorio.crearPendiente.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('conflicto', {
+          code: 'P2010',
+          clientVersion: 'prueba',
+          meta: {
+            driverAdapterError: {
+              cause: { kind: 'UniqueConstraintViolation', table: 'direcciones_correo_empresa' },
+            },
+          },
+        }),
+      );
+      await expect(pedir()).resolves.toEqual({ mensaje: MENSAJE_INVITACION_SOLICITADA });
+      await tareas.esperar();
+      expect(envio.enviar).not.toHaveBeenCalled();
+    });
+
+    it('un teléfono repetido responde 409 igual con el correo libre que en uso (D247)', async function () {
+      repositorio.telefonoOcupado.mockResolvedValue(true);
+      for (const ocupado of [false, true]) {
+        repositorio.correoOcupado.mockResolvedValue(ocupado);
+        await expect(pedir('3000000009')).rejects.toThrow('El teléfono ya está registrado');
+      }
+      expect(repositorio.correoOcupado).not.toHaveBeenCalled();
     });
   });
 
@@ -388,6 +461,7 @@ describe('GestionCuentasService', function () {
       await enContexto(function () {
         return servicio.reenviar(9, ' Nueva@Bodega.test ', 'tienda', TIENDA, 'ip');
       });
+      await tareas.esperar();
       expect(repositorio.correoOcupado).toHaveBeenCalledWith(TX, 'nueva@bodega.test', 9);
       expect(repositorio.invalidarPendientes).toHaveBeenCalledWith(TX, EMPRESA, 9, [
         'invitacion_primer_administrador',
@@ -395,6 +469,34 @@ describe('GestionCuentasService', function () {
       ]);
       expect(repositorio.reiniciarPendiente).toHaveBeenCalledWith(TX, 9, 'nueva@bodega.test');
       expect(envio.enviar).toHaveBeenCalledTimes(1);
+    });
+
+    it('corregir el correo a uno en uso responde igual y no cambia la invitación (D247)', async function () {
+      repositorio.bloquearGestionada.mockResolvedValue(
+        gestionada({ activadaEn: null, activo: false }),
+      );
+      repositorio.correoOcupado.mockResolvedValue(true);
+      await expect(
+        enContexto(function () {
+          return servicio.reenviar(9, 'ocupado@bodega.test', 'empresa', ADMINISTRADOR, 'ip');
+        }),
+      ).resolves.toEqual({ mensaje: MENSAJE_INVITACION_SOLICITADA });
+      await tareas.esperar();
+      expect(repositorio.invalidarPendientes).not.toHaveBeenCalled();
+      expect(repositorio.reiniciarPendiente).not.toHaveBeenCalled();
+      expect(envio.enviar).not.toHaveBeenCalled();
+    });
+
+    it('reenviar sin cambiar el correo muestra el fallo del envío', async function () {
+      repositorio.bloquearGestionada.mockResolvedValue(
+        gestionada({ activadaEn: null, activo: false }),
+      );
+      envio.enviar.mockRejectedValue(new ServiceUnavailableException());
+      await expect(
+        enContexto(function () {
+          return servicio.reenviar(9, undefined, 'empresa', ADMINISTRADOR, 'ip');
+        }),
+      ).rejects.toThrow(ServiceUnavailableException);
     });
 
     it('revocar invalida las invitaciones y borra la contraseña sin enviar nada', async function () {

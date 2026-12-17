@@ -1,7 +1,6 @@
 import type {
   DatosActivacion,
   EstadoCorreosRecuperacion,
-  RespuestaInvitacion,
   RespuestaSolicitudEnviada,
   ResultadoActivacion,
   ResultadoRestablecimiento,
@@ -93,15 +92,19 @@ export function confirmarCorreoRecuperacion(codigo: string): Promise<RespuestaSo
   });
 }
 
-export function invitarUsuario(solicitud: SolicitudInvitarUsuario): Promise<RespuestaInvitacion> {
-  return solicitar<RespuestaInvitacion>('/seguridad/usuarios/invitaciones', {
+export function invitarUsuario(
+  solicitud: SolicitudInvitarUsuario,
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/seguridad/usuarios/invitaciones', {
     metodo: 'POST',
     cuerpo: solicitud,
   });
 }
 
-export function invitarEmpleado(solicitud: SolicitudInvitarEmpleado): Promise<RespuestaInvitacion> {
-  return solicitar<RespuestaInvitacion>('/seguridad/empleados/invitaciones', {
+export function invitarEmpleado(
+  solicitud: SolicitudInvitarEmpleado,
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/seguridad/empleados/invitaciones', {
     metodo: 'POST',
     cuerpo: solicitud,
   });
@@ -111,8 +114,8 @@ export function reenviarInvitacion(
   alcance: AlcanceCuentas,
   id: number,
   correo?: string,
-): Promise<RespuestaInvitacion> {
-  return solicitar<RespuestaInvitacion>(`/seguridad/${alcance}/${id}/invitacion`, {
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>(`/seguridad/${alcance}/${id}/invitacion`, {
     metodo: 'POST',
     cuerpo: correo ? { correo } : {},
   });

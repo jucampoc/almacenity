@@ -22,6 +22,7 @@ import {
 import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { hashearContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
 import { CorreosRecuperacionService } from './../src/seguridad/correos-recuperacion/correos-recuperacion.service';
+import { MENSAJE_INVITACION_SOLICITADA } from './../src/seguridad/cuentas/mensajes-cuentas';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
 import { borrarEmpresasDePrueba, registrarLimpiezaDeEmpresa } from './borrar-empresa-de-prueba';
 import {
@@ -238,8 +239,10 @@ describe('Correos de recuperación, D245 (e2e)', function () {
           vigente_hasta = vigente_hasta - interval '${horas} hours'
         WHERE usuario_id = ${cuenta.id};
         ALTER TABLE correos_recuperacion_cuenta ENABLE TRIGGER USER;
-        UPDATE direcciones_correo_empresa SET libre_desde = libre_desde - interval '${horas} hours'
-        WHERE usuario_id = ${cuenta.id};
+        IF to_regclass('public.direcciones_correo_empresa') IS NOT NULL THEN
+          UPDATE direcciones_correo_empresa SET libre_desde = libre_desde - interval '${horas} hours'
+          WHERE usuario_id = ${cuenta.id};
+        END IF;
       END $$`);
   }
 
@@ -1098,8 +1101,8 @@ describe('Correos de recuperación, D245 (e2e)', function () {
         '/api/seguridad/usuarios/invitaciones',
         otra.sesion,
       ).send({ nombre: 'Persona invitada', correo, rolId: rows[0].id });
-      expect(invitacion.status).toBe(409);
-      expect((invitacion.body as { message: string }).message).toBe('El correo ya está registrado');
+      expect(invitacion.status).toBe(202);
+      expect(invitacion.body).toEqual({ mensaje: MENSAJE_INVITACION_SOLICITADA });
 
       const cambio = await peticionCentral(app, 'post', '/api/seguridad/perfil/correo', otra.sesion)
         .send({ correoNuevo: correo, contrasena: CLAVE, ...(await factorDe(otra)) })
@@ -1291,6 +1294,137 @@ describe('Correos de recuperación, D245 (e2e)', function () {
         });
       },
     );
+
+    describe('resolución de conflictos por cada titular (D247)', function () {
+      async function contenido(): Promise<unknown> {
+        const { rows } = await poolPropietario().query<object>(
+          `SELECT
+             (SELECT md5(string_agg(to_jsonb(u)::text, '|' ORDER BY u.id)) FROM usuarios u) AS usuarios,
+             (SELECT md5(string_agg(to_jsonb(c)::text, '|' ORDER BY c.id))
+              FROM correos_recuperacion_cuenta c) AS correos,
+             (SELECT md5(string_agg(to_jsonb(h)::text, '|' ORDER BY h.id))
+              FROM correos_recuperacion_historial h) AS historial,
+             to_regclass('public.direcciones_correo_empresa')::text AS tabla`,
+        );
+        return rows[0];
+      }
+
+      async function migrar(): Promise<string> {
+        const tx = await poolPropietario().connect();
+        try {
+          await tx.query('BEGIN');
+          await tx.query(UNICIDAD);
+          await tx.query('COMMIT');
+          return 'aplicada';
+        } catch (error) {
+          await tx.query('ROLLBACK');
+          const { code, message } = error as pg.DatabaseError;
+          return `${code} ${/\((.*)\)/.exec(message)?.[1]}`;
+        } finally {
+          tx.release();
+        }
+      }
+
+      async function seDetieneSinCambios(conflictos: string): Promise<void> {
+        const antes = await contenido();
+        expect(await migrar()).toBe(`23505 ${conflictos}`);
+        expect(await contenido()).toEqual(antes);
+      }
+
+      it('solo cambia cada dirección su titular, con su sesión, y la migración sigue detenida hasta entonces', async function () {
+        const administradora = await abrir(await crearCuenta());
+        const conRecuperacion = await abrir(await crearCuenta('encargada'));
+        const conAcceso = await abrir(await crearCuenta('empacador'));
+        const repetida = nuevoCorreo('repetida');
+        const cuentas = [administradora, conRecuperacion, conAcceso];
+        const tx = await poolPropietario().connect();
+        try {
+          await tx.query(REVERSION_UNICIDAD);
+          await insertarVerificada(tx, administradora, repetida);
+          await insertarVerificada(tx, conRecuperacion, repetida);
+          await insertarVerificada(tx, administradora, conAcceso.correo);
+          await adelantar(conRecuperacion, 48);
+          await seDetieneSinCambios('recuperacion_repetida: 1, recuperacion_igual_a_acceso: 1');
+
+          const ajena = await filaDe(conRecuperacion, repetida);
+          const antes = await contenido();
+          await limpiarLimites();
+          await peticionCentral(
+            app,
+            'patch',
+            `/api/seguridad/usuarios/${conAcceso.id}`,
+            administradora.sesion,
+          )
+            .send({ correo: nuevoCorreo() })
+            .expect(400);
+          const reemplazoAjeno = await pedir(administradora, nuevoCorreo(), ajena.id);
+          expect(reemplazoAjeno.status).toBeGreaterThanOrEqual(400);
+          expect(reemplazoAjeno.status).toBeLessThan(500);
+          await app.get(TareasCuentasService).esperar();
+          expect(await filas(conRecuperacion)).toEqual([ajena]);
+          expect(await contenido()).toMatchObject({
+            correos: (antes as { correos: string }).correos,
+          });
+
+          await registrar(conRecuperacion, nuevoCorreo('propia'), ajena.id);
+          await seDetieneSinCambios('recuperacion_repetida: 1, recuperacion_igual_a_acceso: 1');
+          await adelantar(conRecuperacion, 25);
+          await seDetieneSinCambios('recuperacion_repetida: 0, recuperacion_igual_a_acceso: 1');
+
+          const accesoNuevo = nuevoCorreo('acceso');
+          await limpiarLimites();
+          await peticionCentral(app, 'post', '/api/seguridad/perfil/correo', conAcceso.sesion)
+            .send({ correoNuevo: accesoNuevo, contrasena: CLAVE })
+            .expect(202);
+          await app.get(TareasCuentasService).esperar();
+          await seDetieneSinCambios('recuperacion_repetida: 0, recuperacion_igual_a_acceso: 1');
+          const { codigoEmpresa, token } = enlaceRecibido(buzon, accesoNuevo);
+          await peticionCentral(app, 'post', '/api/seguridad/correo-acceso/confirmar')
+            .send({ codigoEmpresa, token })
+            .expect(200);
+          await app.get(TareasCuentasService).esperar();
+
+          expect(await migrar()).toBe('aplicada');
+          const { rows } = await tx.query<{ correo: string; usuario_id: number }>(
+            `SELECT correo, usuario_id FROM direcciones_correo_empresa
+             WHERE empresa_id = $1 AND correo = ANY($2) ORDER BY correo`,
+            [empresa.id, [repetida, conAcceso.correo, accesoNuevo]],
+          );
+          expect(
+            Object.fromEntries(
+              rows.map(function (fila) {
+                return [fila.correo, fila.usuario_id];
+              }),
+            ),
+          ).toEqual({
+            [repetida]: administradora.id,
+            [conAcceso.correo]: administradora.id,
+            [accesoNuevo]: conAcceso.id,
+          });
+        } finally {
+          const { rows } = await tx.query<{ tabla: string | null }>(
+            `SELECT to_regclass('public.direcciones_correo_empresa')::text AS tabla`,
+          );
+          if (!rows[0].tabla) {
+            await tx.query(`
+              ALTER TABLE correos_recuperacion_historial DISABLE TRIGGER USER;
+              ALTER TABLE correos_recuperacion_cuenta DISABLE TRIGGER USER;`);
+            for (const tabla of ['correos_recuperacion_historial', 'correos_recuperacion_cuenta']) {
+              await tx.query(`DELETE FROM ${tabla} WHERE usuario_id = ANY($1)`, [
+                cuentas.map(function ({ id }) {
+                  return id;
+                }),
+              ]);
+            }
+            await tx.query(`
+              ALTER TABLE correos_recuperacion_historial ENABLE TRIGGER USER;
+              ALTER TABLE correos_recuperacion_cuenta ENABLE TRIGGER USER;`);
+            await tx.query(UNICIDAD);
+          }
+          tx.release();
+        }
+      });
+    });
 
     it('la de unicidad admite la misma dirección en dos empresas', async function () {
       const cuenta = await crearCuenta();
