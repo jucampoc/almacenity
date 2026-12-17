@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D242. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D243. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -268,9 +268,12 @@ Las migraciones no tienen reversión: con datos reales, volver atrás es restaur
 - [ ] Revisión jurídica de los textos que se aceptan en el primer acceso central (D235, D140, D150). **Pendiente.** El control ya está implementado y probado en una base desechable; sin los textos configurados, el acceso central responde 503.
 - [ ] Avisar antes de publicar una versión nueva de un texto: cierra las sesiones centrales abiertas hasta que cada persona la acepte (D235).
 - [ ] Informar a cada empresa qué hace la reversión (D236): cancela las invitaciones pendientes, pero quien ya aceptó conserva su correo verificado y su contraseña nueva.
-- [ ] Aprobar la matriz de evidencia por perfil que exige D240: empleados, Administradores de tienda, Administradores de la empresa y Administradores únicos. **Sin aprobar; bloquea la implementación y el retiro del acceso por teléfono en esos casos.** La propuesta para revisar está en `propuesta-matriz-evidencia.md`. P2, P4, P6 y P8 solo corroboran (D241). D242 ya acepta el código a un contacto de recuperación verificado antes; la matriz completa sigue pendiente.
+- [ ] Aprobar la matriz de evidencia por perfil que exige D240: empleados, Administradores de tienda, Administradores de la empresa y Administradores únicos. **Sin aprobar; bloquea la implementación y el retiro del acceso por teléfono en esos casos.** La propuesta para revisar está en `propuesta-matriz-evidencia.md`. P2, P4, P6 y P8 solo corroboran (D241). D242 ya acepta el código a un contacto de recuperación verificado antes y D243 exige además un código guardado en las cuentas administrativas; la matriz completa sigue pendiente.
 - [ ] Decidir los detalles del contacto de recuperación que D242 deja abiertos: período de espera, otros factores, a quién se notifica un cambio, tipos de contacto y si se puede registrar con una sesión heredada. **Sin decidir.**
-- [ ] Decidir si AAL2 de NIST SP 800-63B es el nivel objetivo para las cuentas administrativas y qué recuperación adicional exigiría. **Sin decidir.** Recomendación sin aprobar, sobre los códigos de recuperación de un solo uso, en `propuesta-matriz-evidencia.md`.
+- [ ] Evaluar el sistema frente a todos los controles aplicables de AAL2, el nivel objetivo de las cuentas administrativas (D243). **Sin evaluar.** Hasta terminar, no afirmar que Almacenity cumple AAL2.
+- [ ] Comprobar si los códigos de recuperación guardados cumplen los requisitos de NIST y corregir lo que falte antes de usarlos en la recuperación central (D243). **Sin hacer.** La lectura preliminar apunta al almacenamiento, al reemplazo y al aviso (sección 8.27).
+- [ ] Implementar la recuperación de las cuentas administrativas con dos pruebas, además de las dos aprobaciones del soporte (D243). **Sin implementar.**
+- [ ] Decidir qué pasa con una cuenta administrativa que perdió el código guardado o no tiene contacto de recuperación. **Sin decidir.** Mientras tanto, su recuperación no se aprueba.
 - [ ] Implementar el registro, el cambio y el uso del contacto de recuperación (D242). **Sin implementar.**
 - [ ] Definir la vía excepcional para las cuentas sin factores ni contactos de recuperación previos, con evaluación de riesgos y revisión jurídica (D241). **Sin definir.** Hasta entonces siguen bloqueadas para el acceso central y conservan el acceso por teléfono.
 - [ ] Decidir qué criterios se aplican a las cuentas de clientes y de la clase `desarrollador`, que D240 no incluye. **Sin decidir.**

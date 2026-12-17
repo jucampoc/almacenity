@@ -4,13 +4,13 @@ Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el có
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D242, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D243, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D242)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D243)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D242).**
+**Decisiones aprobadas registradas después (D154 a D243).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
@@ -186,6 +186,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Matriz de evidencia aprobada (D240).** No se aprueban recuperaciones con criterios improvisados caso por caso. La recuperación requiere una matriz de evidencia aprobada, con criterios distintos para empleados, Administradores de tienda, Administradores de la empresa y Administradores únicos. La evidencia admisible debe ser independiente, verificable y anterior a la solicitud. La llamada al teléfono heredado y la confirmación de la empresa solo corroboran y no bastan por sí solas. Dos personas autorizadas y distintas del soporte revisan y aprueban. Si no hay evidencia admisible, no se concede acceso central ni se retira el acceso heredado por teléfono hasta resolver el caso. El documento de identidad solo puede considerarse como recurso excepcional, sin guardar una copia, y no es un requisito rutinario. Precisa D237, D238 y D239. Estado: sin implementar: no existen el proceso ni una matriz aprobada (sección 8.27), lo que bloquea retirar el acceso por teléfono para esos casos.
 - **Contacto de recuperación y evidencia corroborativa (D241).** Un código enviado a un contacto de recuperación puede servir como vía de recuperación únicamente si ese contacto se registró y verificó antes de la solicitud y no es el mismo que se intenta cambiar. Para el Administrador único, ese contacto debe ser independiente de la empresa. P2, P4, P6 y P8 de la propuesta (documentos laborales, historial de asignación de rol, registros del responsable y registros públicos) son corroborativas: por sí solas no demuestran que quien solicita sea titular de la cuenta y no bastan para aprobar. Una cuenta heredada sin factor ni contacto de recuperación verificado previamente permanece bloqueada para el acceso central, y no se retira su acceso heredado por teléfono mientras no exista una vía alternativa aprobada y comprobable. La aprobación de dos personas de soporte no sustituye la evidencia. La matriz sigue siendo una propuesta pendiente de aprobación, y P1 a P8 no están aprobadas. La vía excepcional para cuentas sin factores ni contactos previos sigue pendiente, incluidas su evaluación de riesgos y su revisión jurídica. Precisa D239 y D240. Estado: sin implementar (sección 8.27).
 - **Registro y uso del contacto de recuperación (D242).** En el alcance de D240 (empleados, Administradores de tienda, Administradores de la empresa y Administradores únicos), un código enviado a un contacto de recuperación puede ser evidencia suficiente para recuperar la cuenta si el contacto se registró y verificó antes de la solicitud y no es el que se intenta cambiar. El contacto se registra mientras la persona todavía tiene acceso a la cuenta, con reautenticación y verificación del contacto. Cambiarlo exige reautenticación y verificar el nuevo, y se notifica el cambio a los contactos pertinentes; un período de espera u otros factores quedan por decidir si no están en las decisiones existentes. El contacto del Administrador único debe ser independiente de la empresa. La recuperación sigue requiriendo la revisión y aprobación de dos personas autorizadas y distintas del soporte. Los registros laborales, las asignaciones de rol, las confirmaciones de la empresa y los registros públicos solo corroboran: no sustituyen el contacto verificado ni bastan por sí solos. Las cuentas heredadas sin factor ni contacto de recuperación verificado previamente siguen bloqueadas para el acceso central y conservan el acceso heredado por teléfono hasta que se apruebe otra vía, sin excepciones caso por caso. No incluye las cuentas de clientes ni la clase `desarrollador`, que siguen pendientes. Precisa D240 y D241. Estado: sin implementar; la matriz completa sigue sin aprobar (sección 8.27).
+- **AAL2 como objetivo de las cuentas administrativas (D243).** Almacenity adopta AAL2 de NIST SP 800-63B como nivel objetivo para las cuentas del Administrador de la empresa, el Administrador de tienda y el Administrador único. No significa que ya lo cumpla: hay que evaluar e implementar todos los controles aplicables, no solo la recuperación. Recuperar una de esas cuentas requiere dos pruebas obtenidas por métodos distintos: el código al contacto de recuperación de D242 y un código de recuperación guardado, de un solo uso, que cumpla los requisitos aplicables de NIST. La aprobación de dos personas autorizadas y distintas del soporte es adicional y no reemplaza ninguna de las dos pruebas. No se da por hecho que los códigos actuales califiquen: antes de usarlos en este flujo se comprueba que cumplen los requisitos de NIST, incluidos entropía suficiente, almacenamiento seguro, uso único y reemplazo y aviso después de usarlos; si no califican, se corrigen antes de habilitar la recuperación AAL2. Así limita D242: en estas cuentas, el código al contacto es necesario, pero ya no basta. Las demás cuentas cubiertas por D240 conservan D242 tal como está. No incluye las cuentas de clientes ni la clase `desarrollador`. Siguen pendientes los tipos de contacto, el período de espera, los contactos que reciben avisos y el registro desde una sesión heredada. Precisa D240 y D242. Estado: sin implementar ni evaluar (sección 8.27).
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -197,7 +198,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 
 ## 1. Qué cambia
 
-> **Diseño histórico reemplazado en parte por D97 a D242.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
+> **Diseño histórico reemplazado en parte por D97 a D243.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
 
 Hoy (D1, opción 1, implementada con las fases 6b, 13 y 15f):
 
@@ -269,7 +270,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D242 (sección 7.5).
+Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D243 (sección 7.5).
 
 ### 3.1 Dominios y entrada
 
@@ -652,7 +653,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ## 5. Lo que deja de valer al implementarlo
 
-> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D242 se define al replanificar la fase 28.*
+> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D243 se define al replanificar la fase 28.*
 
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
 - La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
@@ -983,6 +984,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D240 | *Aprobada el 2026-12-16; sin implementar: no existen el proceso ni una matriz aprobada (sección 8.27).* Matriz de evidencia para recuperaciones centrales: no se aprueban recuperaciones con criterios improvisados caso por caso. La recuperación requiere una matriz de evidencia aprobada, con criterios distintos para empleados, Administradores de tienda, Administradores de la empresa y Administradores únicos. La evidencia admisible debe ser independiente, verificable y anterior a la solicitud. La llamada al teléfono heredado y la confirmación de la empresa solo corroboran y no bastan por sí solas. Dos personas autorizadas y distintas del soporte revisan y aprueban. Si no hay evidencia admisible, no se concede acceso central ni se retira el acceso heredado por teléfono hasta resolver el caso. El documento de identidad solo puede considerarse como recurso excepcional, sin guardar una copia, y no es un requisito rutinario. Precisa D237, D238 y D239 |
 | D241 | *Aprobada el 2026-12-16; sin implementar (sección 8.27).* Contacto de recuperación y evidencia corroborativa: un código enviado a un contacto de recuperación puede servir como vía de recuperación únicamente si ese contacto se registró y verificó antes de la solicitud y no es el mismo que se intenta cambiar. Para el Administrador único, ese contacto debe ser independiente de la empresa. P2, P4, P6 y P8 de la propuesta (documentos laborales, historial de asignación de rol, registros del responsable y registros públicos) son corroborativas: por sí solas no demuestran que quien solicita sea titular de la cuenta y no bastan para aprobar. Una cuenta heredada sin factor ni contacto de recuperación verificado previamente permanece bloqueada para el acceso central, y no se retira su acceso heredado por teléfono mientras no exista una vía alternativa aprobada y comprobable. La aprobación de dos personas de soporte no sustituye la evidencia. La matriz sigue siendo una propuesta pendiente de aprobación, y P1 a P8 no están aprobadas. La vía excepcional para cuentas sin factores ni contactos previos sigue pendiente, incluidas su evaluación de riesgos y su revisión jurídica. Precisa D239 y D240 |
 | D242 | *Aprobada el 2026-12-16; sin implementar; la matriz completa sigue sin aprobar (sección 8.27).* Registro y uso del contacto de recuperación: en el alcance de D240 (empleados, Administradores de tienda, Administradores de la empresa y Administradores únicos), un código enviado a un contacto de recuperación puede ser evidencia suficiente para recuperar la cuenta si el contacto se registró y verificó antes de la solicitud y no es el que se intenta cambiar. El contacto se registra mientras la persona todavía tiene acceso a la cuenta, con reautenticación y verificación del contacto. Cambiarlo exige reautenticación y verificar el nuevo, y se notifica el cambio a los contactos pertinentes; un período de espera u otros factores quedan por decidir si no están en las decisiones existentes. El contacto del Administrador único debe ser independiente de la empresa. La recuperación sigue requiriendo la revisión y aprobación de dos personas autorizadas y distintas del soporte. Los registros laborales, las asignaciones de rol, las confirmaciones de la empresa y los registros públicos solo corroboran: no sustituyen el contacto verificado ni bastan por sí solos. Las cuentas heredadas sin factor ni contacto de recuperación verificado previamente siguen bloqueadas para el acceso central y conservan el acceso heredado por teléfono hasta que se apruebe otra vía, sin excepciones caso por caso. No incluye las cuentas de clientes ni la clase `desarrollador`, que siguen pendientes. Precisa D240 y D241 |
+| D243 | *Aprobada el 2026-12-17; sin implementar ni evaluar (sección 8.27).* AAL2 como objetivo de las cuentas administrativas: Almacenity adopta AAL2 de NIST SP 800-63B como nivel objetivo para las cuentas del Administrador de la empresa, el Administrador de tienda y el Administrador único. No significa que ya lo cumpla: hay que evaluar e implementar todos los controles aplicables, no solo la recuperación. Recuperar una de esas cuentas requiere dos pruebas obtenidas por métodos distintos: el código al contacto de recuperación de D242 y un código de recuperación guardado, de un solo uso, que cumpla los requisitos aplicables de NIST. La aprobación de dos personas autorizadas y distintas del soporte es adicional y no reemplaza ninguna de las dos pruebas. No se da por hecho que los códigos actuales califiquen: antes de usarlos en este flujo se comprueba que cumplen los requisitos de NIST, incluidos entropía suficiente, almacenamiento seguro, uso único y reemplazo y aviso después de usarlos; si no califican, se corrigen antes de habilitar la recuperación AAL2. Así limita D242: en estas cuentas, el código al contacto es necesario, pero ya no basta. Las demás cuentas cubiertas por D240 conservan D242 tal como está. No incluye las cuentas de clientes ni la clase `desarrollador`. Siguen pendientes los tipos de contacto, el período de espera, los contactos que reciben avisos y el registro desde una sesión heredada. Precisa D240 y D242 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -1011,7 +1013,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 - **Parámetros obligatorios de producción** (D215 a D222): `LIMITES_CLAVE`, `CONFIAR_PROXY`, `POSTGRES_ESPERA_CONEXION_MS`, `POSTGRES_ESPERA_CONSULTA_MS`, `POSTGRES_ESPERA_RED_MS` y `LIMITES_ESPERA_OPERACION_MS`, sin valores aprobados.
 - **Destino externo de las alertas** (D211, D219): hay una interfaz, pero ningún adaptador ni destino. Hasta tenerlo, una caída de PostgreSQL puede ocultar rechazos.
 - **Lista completa antes de producción:** `preparacion-produccion.md`, con los responsables por designar.
-- **Migración de cuentas** (D134, D147): falta implementar el proceso de revisión central (D237, D238), con la comprobación de identidad de D239 (sección 8.27). **Lo bloquea la matriz de evidencia que exige D240, sin aprobar:** hay una propuesta en `propuesta-matriz-evidencia.md`. D242 ya acepta como evidencia el código a un contacto de recuperación verificado antes, sin implementar. También falta definir la vía excepcional para las cuentas sin factores ni contactos previos (D241). Las aceptaciones en el primer acceso central (D235) y la reversión (D236) ya están implementadas (sección 8.27); los textos siguen pendientes de revisión jurídica (D140, D150).
+- **Migración de cuentas** (D134, D147): falta implementar el proceso de revisión central (D237, D238), con la comprobación de identidad de D239 (sección 8.27). **Lo bloquea la matriz de evidencia que exige D240, sin aprobar:** hay una propuesta en `propuesta-matriz-evidencia.md`. D242 ya acepta como evidencia el código a un contacto de recuperación verificado antes, sin implementar; en las cuentas administrativas, D243 exige además un código de recuperación guardado. También falta definir la vía excepcional para las cuentas sin factores ni contactos previos (D241). Las aceptaciones en el primer acceso central (D235) y la reversión (D236) ya están implementadas (sección 8.27); los textos siguen pendientes de revisión jurídica (D140, D150).
 - **Proveedor de correo** (D84, D144): no se elige en esta actualización. La implementación usa una interfaz desacoplada para configurarlo después. Bloquea producción.
 - **Soporte central** (D86, D129, D148): acceso mínimo, registro de cada recuperación y sin acceso por defecto a datos comerciales. D239 exige dos personas autorizadas distintas en toda recuperación sin sesión ni factores, también en las cuentas administrativas; antes era solo una recomendación. La designación concreta del equipo y los límites de evidencia y retención son tareas operativas antes de producción. D165 también le asigna los reclamos conflictivos de perfiles, con una segunda aprobación interna para revincular historiales distintos: el mecanismo existe desde D170 (permisos de operador propios, sección 8.9), pero hace falta designar al menos dos personas, una para revisar y otra para aprobar.
 - **Retención de los rechazos por teléfono** (D173): no hay plazo definido ni purga. Debe definirse antes de producción.
@@ -1120,7 +1122,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 | Repetición de un registro pendiente | D168 (no cambia contraseña ni datos) |
 | Compra local con el dominio central configurado | D169 (no existe; fallo cerrado) |
 
-### 7.5 Estado de D43 a D96 con D97 a D242
+### 7.5 Estado de D43 a D96 con D97 a D243
 
 Las decisiones reemplazadas se conservan como historial. «En parte» significa que solo sigue vigente lo que la nota de la fila indica (sección 7.1 y sección 14 de `arquitectura-multiempresa.md`).
 
@@ -1175,7 +1177,7 @@ Las decisiones reemplazadas se conservan como historial. «En parte» significa 
 | D95 | Reemplazada | D97 |
 | D96 | Reemplazada en cuanto a identidades globales; D165 retoma su segunda aprobación para los perfiles de clientes | D97, D165 |
 
-Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D242:
+Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D243:
 
 | Decisión | Estado | Por |
 |---|---|---|
@@ -1282,11 +1284,12 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D242:
 | D237, D238, D239 | Precisadas: sin una matriz de evidencia aprobada por perfil no se aprueba ninguna recuperación central | D240 |
 | D239, D240 | Precisadas: cuándo sirve un contacto de recuperación, qué evidencia solo corrobora y qué cuentas siguen bloqueadas | D241 |
 | D240, D241 | Precisadas: el código a un contacto de recuperación verificado antes puede bastar como evidencia, y cómo se registra y se cambia ese contacto | D242 |
+| D240, D242 | Precisadas: en las cuentas administrativas, el código al contacto es necesario pero no basta; se exige además un código de recuperación guardado | D243 |
 | D124, D228 | Precisadas: origen permitido y token fuera de `Referer` y registros | D233 |
 
 ### 7.6 Estado para empezar la implementación
 
-**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D234; y, para la migración de cuentas, D235 a D242. Con ellos, D97 a D242 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
+**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D234; y, para la migración de cuentas, D235 a D243. Con ellos, D97 a D243 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
 
 **Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación y las esperas de los avisos de vinculación (D142, D187); contrastar con el proveedor el umbral de 24 horas (D198) y el ámbito, la idempotencia y la consulta de envíos (D200, D201); confirmar la lista de motivos de la auditoría de reenvíos rechazados (D197); elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención, incluida la de los rechazos por teléfono (D173) y, por finalidad, cuánto tiempo guardar las solicitudes de separación, la evidencia y la auditoría de reclamos y correcciones, incluidos los cambios del contacto, los avisos, sus intentos y los reenvíos rechazados (D177 a D180, D194, D199, D201), con revisión jurídica previa. No hay ningún plazo propuesto.
 
@@ -1302,7 +1305,7 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D242:
 - el soporte central designado, con acceso mínimo, registro de cada recuperación y límites de evidencia y retención (D86, D129, D148);
 - el periodo de retención de los rechazos por teléfono definido y su clave configurada (D173);
 - el periodo de retención de las solicitudes, la evidencia y la auditoría de separaciones, correcciones, cambios del contacto, avisos y reenvíos rechazados, definido por finalidad y con revisión jurídica (D177 a D180, D194);
-- los textos que se aceptan en el primer acceso central (D235, implementada) revisados jurídicamente y configurados (D140, D150) y, antes de retirar el acceso por teléfono, la revisión central de las cuentas sin correo, sesión ni factores implementada y completada, también para los correos sin verificar o sin control demostrable (D237 a D242);
+- los textos que se aceptan en el primer acceso central (D235, implementada) revisados jurídicamente y configurados (D140, D150) y, antes de retirar el acceso por teléfono, la revisión central de las cuentas sin correo, sesión ni factores implementada y completada, también para los correos sin verificar o sin control demostrable (D237 a D243);
 - para migrar datos reales: copia de seguridad restaurable, ensayo en un entorno aislado con datos ficticios y procedimiento de reversión probado (D147);
 - MFA activo para el Administrador de la empresa, el Administrador de tienda y la clase `desarrollador` antes de que accedan al panel nuevo (D114, D148, D152).
 
@@ -1318,9 +1321,9 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 6. **MFA administrativo** (D108, D114, D121, D129, D148, D152): passkeys, TOTP y códigos de recuperación de un solo uso, exigidos antes del panel a las cuentas administrativas. También se exige a la clase `desarrollador` (D152). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real; la recuperación por el soporte central sin factores sigue bloqueada (sección 8.6).**
 7. **Alta, restablecimiento y cambio de correo** (D100, D101, D116, D117, D122, D123, D135, D138, D145, D156, D160): invitaciones como enlace de activación, aceptaciones, restablecimiento iniciado por un administrador y cambio de correo con reautenticación y aviso al correo anterior. Al ponerlos en funcionamiento, retirar los flujos heredados y el acceso del desarrollador a ellos con controles efectivos en la API, no solo con la marca `@FlujoHeredado` (D160). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real; textos legales, proveedor de correo y variables operativas pendientes, y producción bloqueada por D140 y D150 (sección 8.7).**
 8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143, D151): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado. Reclamo de perfiles creados por la empresa con confirmación y prueba de control de un contacto verificable (D151). **Requisito previo para habilitar el registro nuevo (D161):** sustituir el enlace automático por teléfono del registro heredado de HU-12 por ese reclamo; el registro nuevo no puede usar el enlace heredado. Precisada por D164 a D169. **Implementada, salvo la resolución de los reclamos conflictivos (D165), y probada en una base desechable; dos migraciones sin aplicar en ninguna base real; producción sigue bloqueada (sección 8.8).**
-9. **Migración** (D134, D147): ensayo en un entorno aislado y migración por empresa, reversible y con comprobaciones. **Implementada y probada en una base desechable; migraciones sin aplicar y sin ejecutar en ningún entorno; faltan por implementar D237 a D242 (sección 8.27).**
+9. **Migración** (D134, D147): ensayo en un entorno aislado y migración por empresa, reversible y con comprobaciones. **Implementada y probada en una base desechable; migraciones sin aplicar y sin ejecutar en ningún entorno; faltan por implementar D237 a D243 (sección 8.27).**
 10. **Google** (D109): método opcional vinculado por `sub`, con MFA para las cuentas administrativas.
-11. **Contracción** (requisito previo: resolver por revisión central las cuentas sin correo, sesión ni factores, y las que tienen un correo sin verificar o sin control demostrable, D237 a D242; mientras quede un caso sin resolver, no se retira el teléfono para esa cuenta): retirar el inicio de sesión por teléfono y subdominio, el JWT en `localStorage`, los límites en memoria y la gestión de contraseñas por el dueño.
+11. **Contracción** (requisito previo: resolver por revisión central las cuentas sin correo, sesión ni factores, y las que tienen un correo sin verificar o sin control demostrable, D237 a D243; mientras quede un caso sin resolver, no se retira el teléfono para esa cuenta): retirar el inicio de sesión por teléfono y subdominio, el JWT en `localStorage`, los límites en memoria y la gestión de contraseñas por el dueño.
 
 ### 8.1 Estado de la entrega 1 (autorización y roles)
 
@@ -3442,7 +3445,7 @@ Resultados: suite e2e completa, 138 suites y 3105 de 3105 pruebas; API, 155 suit
 
 ### 8.27 Estado de la entrega 9 (migración de las cuentas actuales, D134 y D147)
 
-**Estado: implementada y probada en una base desechable con datos ficticios.** No se ha ejecutado en ningún entorno. Las migraciones `20270202120000_proposito_migracion_cuenta` y `20270202130000_migracion_cuentas_empresa` **no se han aplicado** en la base de desarrollo ni en ninguna base real (D162 antes de desplegar). Los tres puntos que faltaban se aprobaron como D235 a D237, D238 amplía después el alcance de D237, D239 define cómo se comprueba la identidad y D240 exige una matriz de evidencia aprobada. D235 y D236 están implementadas; D237 a D242, **no** (al final de la sección).
+**Estado: implementada y probada en una base desechable con datos ficticios.** No se ha ejecutado en ningún entorno. Las migraciones `20270202120000_proposito_migracion_cuenta` y `20270202130000_migracion_cuentas_empresa` **no se han aplicado** en la base de desarrollo ni en ninguna base real (D162 antes de desplegar). Los tres puntos que faltaban se aprobaron como D235 a D237, D238 amplía después el alcance de D237, D239 define cómo se comprueba la identidad y D240 exige una matriz de evidencia aprobada. D235 y D236 están implementadas; D237 a D243, **no** (al final de la sección).
 
 #### Qué cambia para cada cuenta
 
@@ -3512,7 +3515,7 @@ La migración no mueve datos. Cada cuenta ya pertenece a una empresa; lo que le 
 
 Los correos actuales los escribió otra persona y nunca se verificaron. Si uno está mal escrito y pertenece a alguien más, esa persona recibe la invitación y, si la acepta, se queda con la cuenta: la contraseña anterior deja de servir. D147 aprueba invitar a esos correos, y un administrador no puede corregirlos (D123). Conviene que cada empresa pida a su personal revisar su correo antes de `invitar`; quien lo encuentre mal lo cambia con su sesión.
 
-#### Decisiones aprobadas después de implementar (D235 a D242)
+#### Decisiones aprobadas después de implementar (D235 a D243)
 
 Esta entrega dejó tres casos sin regla, que se aprobaron el 2026-12-16 como D235 a D237. Con la misma fecha, D238 amplía el alcance de D237, D239 define cómo se comprueba la identidad y D240 exige una matriz de evidencia aprobada:
 
@@ -3526,6 +3529,7 @@ Esta entrega dejó tres casos sin regla, que se aprobaron el 2026-12-16 como D23
 | D240, matriz de evidencia aprobada | **Sin implementar.** La matriz tampoco está aprobada |
 | D241, contacto de recuperación y evidencia corroborativa | **Sin implementar.** No existe el contacto de recuperación ni la vía excepcional |
 | D242, registro y uso del contacto de recuperación | **Sin implementar** |
+| D243, AAL2 como objetivo de las cuentas administrativas | **Sin implementar.** Tampoco se ha evaluado el sistema frente a AAL2 |
 
 **D235.** Sin las aceptaciones vigentes no se crea ninguna sesión central. Usa la tabla `aceptaciones_cuenta` y las versiones `CUENTAS_TERMINOS_*` y `CUENTAS_AVISO_TRATAMIENTO_*` de la entrega 7; no necesitó migraciones.
 
@@ -3587,9 +3591,9 @@ Quien sí recibe y acepta la invitación verifica su correo por esa vía (D147) 
 | Perfil | Evidencia que puede bastar |
 |---|---|
 | Empleado | Código a un contacto de recuperación, con las condiciones de D242. Sin implementar |
-| Administrador de tienda | Código a un contacto de recuperación, con las condiciones de D242. Sin implementar |
-| Administrador de la empresa | Código a un contacto de recuperación, con las condiciones de D242. Sin implementar |
-| Administrador único de una empresa | Lo mismo, con un contacto independiente de la empresa. Sin implementar |
+| Administrador de tienda | Código a un contacto de recuperación (D242) y, además, un código de recuperación guardado (D243). Sin implementar |
+| Administrador de la empresa | Código a un contacto de recuperación (D242) y, además, un código de recuperación guardado (D243). Sin implementar |
+| Administrador único de una empresa | Las mismas dos pruebas, con un contacto independiente de la empresa. Sin implementar |
 
 Las sugerencias están aparte, en `propuesta-matriz-evidencia.md`, y la matriz completa sigue sin aprobar. Las que figuran como «propuesta pendiente» no sirven para aprobar un caso. D240 no nombra las cuentas de clientes ni las de la clase `desarrollador`; sin criterios aprobados, sus casos tampoco se aprueban.
 
@@ -3618,9 +3622,29 @@ Detalles por decidir, porque ninguna decisión los fija para este contacto:
 - qué tipos de contacto se admiten (no hay proveedor de SMS, D144);
 - si una sesión heredada, abierta con teléfono, sirve para registrarlo.
 
-También falta decidir si Almacenity adopta AAL2 de NIST SP 800-63B como nivel objetivo para las cuentas administrativas y qué recuperación adicional exigiría. Hoy no hay un nivel objetivo, y tener MFA no equivale a AAL2. D242 es una decisión de producto: el código al contacto y la aprobación de dos personas no equivalen a los requisitos de recuperación de AAL2. La comparación y una recomendación sin aprobar sobre los códigos de recuperación están en `propuesta-matriz-evidencia.md`.
+**D243.** AAL2 es el nivel objetivo del Administrador de la empresa, el Administrador de tienda y el Administrador único. Así limita D242:
 
-**Estado.** Nada de D237 a D242 está implementado: no hay código, migraciones, permisos ni pruebas, y la matriz de evidencia no está aprobada. **Esto bloquea retirar el inicio por teléfono** para esos casos. Siguen pendientes, como tareas operativas, la designación del equipo, sus límites de acceso y la revisión jurídica de la retención. No se purga nada hasta aprobar una política (D213).
+| Cuentas | Evidencia exigida | Aprobación |
+|---|---|---|
+| Empleados sin rol administrativo | Código al contacto de recuperación (D242) | Dos personas distintas del soporte |
+| Administrador de la empresa, Administrador de tienda y Administrador único | Código al contacto de recuperación **y** código de recuperación guardado, de un solo uso | Las mismas dos personas, además de las dos pruebas |
+| Clientes y clase `desarrollador` | Fuera de D242 y D243. Pendiente | Pendiente |
+
+**Los códigos guardados actuales no se pueden usar todavía en este flujo.** Una lectura preliminar del código, que no sustituye la evaluación, encontró esto:
+
+| Requisito de NIST | Qué hace hoy el código (entrega 6) | Qué falta |
+|---|---|---|
+| Al menos 64 bits de un generador aprobado | Genera 80 bits aleatorios por código | Confirmar que el generador cuenta como aprobado |
+| Guardarlos con una función aprobada, según la sección 3.1.1.2 de NIST (sal y función para contraseñas) | Guarda un SHA-256 sin sal | No parece bastar: evaluarlo y, si se confirma, corregirlo |
+| Invalidarlos al usarlos | Cada código se marca como usado y no sirve otra vez | Confirmarlo en la evaluación |
+| Entregar un código nuevo después de usar uno | No lo hace: la persona tiene que pedir una lista nueva | Corregirlo |
+| Avisar a la persona titular | No envía ningún aviso | Corregirlo |
+
+**Antes de afirmar conformidad con AAL2** falta evaluar, como mínimo: los autenticadores admitidos y sus combinaciones, la opción resistente a la suplantación (phishing), los verificadores y el cifrado, la reautenticación y la duración de las sesiones, la vinculación y la revocación de autenticadores, los límites de intentos, la recuperación, los avisos a la persona y los registros. Tener MFA no equivale a AAL2, y D242 por sí sola no equivale a la recuperación AAL2.
+
+**Sin vía definida:** una cuenta administrativa que haya perdido el código guardado, o que no tenga contacto de recuperación, no puede reunir las dos pruebas. Su recuperación no se aprueba.
+
+**Estado.** Nada de D237 a D243 está implementado: no hay código, migraciones, permisos ni pruebas, y la matriz de evidencia no está aprobada. **Esto bloquea retirar el inicio por teléfono** para esos casos. Siguen pendientes, como tareas operativas, la designación del equipo, sus límites de acceso y la revisión jurídica de la retención. No se purga nada hasta aprobar una política (D213).
 
 #### Verificado
 
