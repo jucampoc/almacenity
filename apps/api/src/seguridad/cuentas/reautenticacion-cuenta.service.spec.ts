@@ -20,6 +20,8 @@ const ACTUAL: SesionMfaActual = {
   peticion: { ip: 'ip' } as SesionMfaActual['peticion'],
 };
 
+const COMPROBADO = { codigoReemplazo: null, enTransaccion: jest.fn() };
+
 describe('ReautenticacionCuentaService (D182)', function () {
   const repositorio = { hashDeCuenta: jest.fn() };
   const limites = { exigir: jest.fn(), registrarFallo: jest.fn(), registrarExito: jest.fn() };
@@ -43,6 +45,7 @@ describe('ReautenticacionCuentaService (D182)', function () {
     }
     repositorio.hashDeCuenta.mockResolvedValue(hash);
     mfa.factoresVigentes.mockResolvedValue(null);
+    mfa.verificarReautenticacion.mockResolvedValue(COMPROBADO);
   });
 
   it('sin MFA basta la contraseña', async function () {
@@ -61,7 +64,7 @@ describe('ReautenticacionCuentaService (D182)', function () {
     expect(limites.registrarFallo).toHaveBeenCalledTimes(1);
     await expect(
       servicio.verificar(ACTUAL, { contrasena: CONTRASENA, reautenticacion: FACTOR }),
-    ).resolves.toEqual({ conFactor: true });
+    ).resolves.toEqual({ conFactor: true, factor: COMPROBADO });
     expect(mfa.verificarReautenticacion).toHaveBeenCalledWith(ACTUAL, FACTOR);
   });
 

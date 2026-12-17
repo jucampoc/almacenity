@@ -24,7 +24,11 @@ import { LimitesEnlacesService } from '../enlaces/limites-enlaces.service';
 import { MENSAJE_ENLACE_NO_VALIDO } from '../enlaces/mensajes-enlaces';
 import { normalizarCorreoCuenta } from '../enlaces/vigencias-enlaces';
 import { LimitesCuentasService } from '../limites-cuentas/limites-cuentas.service';
-import { GestionMfaService, type SesionMfaActual } from '../mfa/gestion-mfa.service';
+import {
+  GestionMfaService,
+  type FactorComprobado,
+  type SesionMfaActual,
+} from '../mfa/gestion-mfa.service';
 import { intentoMfa } from '../mfa/reglas-mfa';
 import {
   CentralCuentasService,
@@ -61,7 +65,7 @@ export class CambioCorreoService {
   private async reautenticar(
     actual: SesionMfaActual,
     solicitud: SolicitudCambioCorreo,
-  ): Promise<void> {
+  ): Promise<FactorComprobado | null> {
     const usuario = actual.usuario;
     const intento = intentoMfa(
       'reautenticacion',
@@ -76,14 +80,16 @@ export class CambioCorreoService {
       await this.limitesCuentas.registrarFallo(intento);
       throw new BadRequestException(MENSAJE_REAUTENTICACION_CORREO);
     }
+    let factor: FactorComprobado | null = null;
     if (requiereMfa(usuario.clase, usuario.permisos)) {
       if (!solicitud.reautenticacion) {
         await this.limitesCuentas.registrarFallo(intento);
         throw new BadRequestException(MENSAJE_REAUTENTICACION_CORREO);
       }
-      await this.gestionMfa.verificarReautenticacion(actual, solicitud.reautenticacion);
+      factor = await this.gestionMfa.verificarReautenticacion(actual, solicitud.reautenticacion);
     }
     await this.limitesCuentas.registrarExito(intento);
+    return factor;
   }
 
   async solicitar(
@@ -98,7 +104,7 @@ export class CambioCorreoService {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
     await this.envio.exigirSinPausa();
-    await this.reautenticar(actual, solicitud);
+    const factor = await this.reautenticar(actual, solicitud);
     const empresaId = usuario.empresaId;
     const correoNuevo = normalizarCorreoCuenta(solicitud.correoNuevo);
     await this.limitesEnlaces.registrarEmision({
@@ -107,11 +113,17 @@ export class CambioCorreoService {
       empresaId,
       correo: correoNuevo,
     });
+    await factor?.enTransaccion(function () {
+      return Promise.resolve();
+    });
     const emitirYEnviar = this.emitirYEnviar.bind(this);
     this.tareas.lanzar('cambio de correo solicitado', function () {
       return emitirYEnviar(empresaId, usuario.sub, correoNuevo);
     });
-    return { mensaje: MENSAJE_CAMBIO_CORREO_SOLICITADO };
+    return {
+      mensaje: MENSAJE_CAMBIO_CORREO_SOLICITADO,
+      ...(factor?.codigoReemplazo && { codigoReemplazo: factor.codigoReemplazo }),
+    };
   }
 
   private async emitirYEnviar(

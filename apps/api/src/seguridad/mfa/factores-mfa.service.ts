@@ -17,12 +17,20 @@ import {
   descifrarConContexto,
   leerClaveMfa,
 } from '../../plataforma/mfa/cifrado-secretos';
-import {
-  generarCodigosRecuperacion,
-  hashDeCodigoRecuperacion,
-} from '../../plataforma/mfa/codigos-recuperacion';
+import { generarCodigoRecuperacion } from '../../plataforma/mfa/codigos-recuperacion';
 import { generarSecretoTotp, pasoDelCodigo, uriOtpauth } from '../../plataforma/mfa/totp';
+import { TareasCuentasService } from '../cuentas/tareas-cuentas';
+import { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
+import type { AvisoCuenta } from '../enlaces/mensajes-enlaces';
+import { normalizarCorreoCuenta } from '../enlaces/vigencias-enlaces';
+import type { Transaccion } from '../seguridad.repository';
 import {
+  buscarCodigoGuardado,
+  hashearCodigoGuardado,
+  prepararCodigosGuardados,
+} from './codigos-guardados';
+import {
+  CodigoNoCanjeado,
   MfaCuentaRepository,
   type ConIngreso,
   type Cuenta,
@@ -50,18 +58,23 @@ export interface CambioConCodigos {
   codigos: string[] | null;
 }
 
+export interface CodigoReconocido {
+  id: number;
+  reemplazo: string;
+  hashReemplazo: string;
+}
+
+export type AvisoCodigos = Extract<
+  AvisoCuenta,
+  'codigo_recuperacion_usado' | 'codigos_recuperacion_regenerados'
+>;
+
 export function leerClaveMfaCuentas(valor: string | undefined): Buffer | null {
   try {
     return leerClaveMfa(valor);
   } catch (error) {
     throw new Error(MENSAJE_CLAVE_MFA_CUENTAS_INVALIDA, { cause: error });
   }
-}
-
-function hashesDe(codigos: string[]): string[] {
-  return codigos.map(function (codigo) {
-    return hashDeCodigoRecuperacion(codigo) as string;
-  });
 }
 
 function transportesDe(passkey: PasskeyGuardada): AuthenticatorTransport[] {
@@ -75,11 +88,13 @@ export class FactoresMfaService {
   constructor(
     private readonly repositorio: MfaCuentaRepository,
     configuracion: ConfigService,
+    private readonly envio: EnvioEnlacesService,
+    private readonly tareas: TareasCuentasService,
   ) {
     this.clave = leerClaveMfaCuentas(configuracion.get<string>(VARIABLE_CLAVE_MFA_CUENTAS));
   }
 
-  private exigirClave(): Buffer {
+  exigirClave(): Buffer {
     if (!this.clave) {
       throw new ServiceUnavailableException(MENSAJE_MFA_NO_DISPONIBLE);
     }
@@ -138,13 +153,13 @@ export class FactoresMfaService {
     if (paso === null) {
       return null;
     }
-    const codigos = conCodigos ? generarCodigosRecuperacion() : null;
+    const preparados = conCodigos ? await prepararCodigosGuardados() : null;
     const resultado = await this.repositorio.confirmarTotp(
       cuenta,
       paso,
-      codigos ? hashesDe(codigos) : null,
+      preparados?.hashes ?? null,
     );
-    return resultado ? { version: resultado.version, codigos } : null;
+    return resultado ? { version: resultado.version, codigos: preparados?.codigos ?? null } : null;
   }
 
   async verificarTotp(
@@ -156,15 +171,52 @@ export class FactoresMfaService {
     return paso === null ? null : this.repositorio.verificarTotp(cuenta, paso);
   }
 
-  usarCodigo(cuenta: ConIngreso, codigo: string): Promise<ResultadoCambio> {
-    const hash = hashDeCodigoRecuperacion(codigo);
-    return hash ? this.repositorio.usarCodigo(cuenta, hash) : Promise.resolve(null);
+  async reconocerCodigo(cuenta: Cuenta, codigo: string): Promise<CodigoReconocido | null> {
+    const id = await buscarCodigoGuardado(codigo, await this.repositorio.codigosVigentes(cuenta));
+    if (id === null) {
+      return null;
+    }
+    const reemplazo = generarCodigoRecuperacion();
+    return { id, reemplazo, hashReemplazo: await hashearCodigoGuardado(reemplazo) };
   }
 
-  async regenerarCodigos(cuenta: Cuenta): Promise<CambioConCodigos | null> {
-    const codigos = generarCodigosRecuperacion();
-    const resultado = await this.repositorio.regenerarCodigos(cuenta, hashesDe(codigos));
-    return resultado ? { version: resultado.version, codigos } : null;
+  async canjearCodigo<T>(
+    cuenta: ConIngreso,
+    codigo: CodigoReconocido,
+    operacion: (tx: Transaccion, version: number) => Promise<T>,
+  ): Promise<{ resultado: T } | null> {
+    const repositorio = this.repositorio;
+    try {
+      const { correo, resultado } = await repositorio.enTransaccion(
+        cuenta.empresaId,
+        async function (tx) {
+          const canje = await repositorio.canjearCodigo(
+            tx,
+            cuenta,
+            codigo.id,
+            codigo.hashReemplazo,
+          );
+          return { correo: canje.correo, resultado: await operacion(tx, canje.version) };
+        },
+      );
+      this.avisar('codigo_recuperacion_usado', correo);
+      return { resultado };
+    } catch (error) {
+      if (error instanceof CodigoNoCanjeado) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  avisar(aviso: AvisoCodigos, correo: string | null): void {
+    if (correo === null) {
+      return;
+    }
+    const envio = this.envio;
+    this.tareas.lanzar('aviso de códigos de recuperación', function () {
+      return envio.avisar(aviso, normalizarCorreoCuenta(correo));
+    });
   }
 
   async opcionesRegistro(
@@ -220,7 +272,7 @@ export class FactoresMfaService {
       return null;
     }
     const credencial = verificacion.registrationInfo.credential;
-    const codigos = conCodigos ? generarCodigosRecuperacion() : null;
+    const preparados = conCodigos ? await prepararCodigosGuardados() : null;
     const resultado = await this.repositorio.registrarPasskey(
       cuenta,
       hashSha256(desafio),
@@ -230,9 +282,9 @@ export class FactoresMfaService {
         contador: credencial.counter,
         transportes: credencial.transports ?? [],
       },
-      codigos ? hashesDe(codigos) : null,
+      preparados?.hashes ?? null,
     );
-    return resultado ? { version: resultado.version, codigos } : null;
+    return resultado ? { version: resultado.version, codigos: preparados?.codigos ?? null } : null;
   }
 
   async opcionesAutenticacion(

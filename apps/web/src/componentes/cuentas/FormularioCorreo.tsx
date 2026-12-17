@@ -8,6 +8,7 @@ import { useSesion } from '../../sesion/useSesion';
 import { AvisoExito } from '../AvisoExito';
 import { CampoTexto } from '../formulario/CampoTexto';
 import { ErroresApi } from '../formulario/ErroresApi';
+import { CodigosRecuperacion } from '../mfa/CodigosRecuperacion';
 import { CLASES_AYUDA, CLASES_BOTON_PRINCIPAL, CLASES_BOTON_TEXTO } from '../formulario/estilos';
 
 const CLASES_ACCIONES = 'mt-auto flex flex-col gap-3 sm:flex-row sm:items-center';
@@ -46,6 +47,7 @@ export function FormularioCorreo({
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
   const [mensaje, asignarMensaje] = useState<string | null>(null);
+  const [reemplazo, asignarReemplazo] = useState<string | null>(null);
 
   async function solicitarCambio(reautenticacion?: Reautenticacion) {
     asignarError(null);
@@ -57,6 +59,7 @@ export function FormularioCorreo({
         reautenticacion,
       });
       asignarMensaje(respuesta.mensaje);
+      asignarReemplazo(respuesta.codigoReemplazo ?? null);
       asignarCorreoNuevo('');
       asignarContrasena('');
       asignarConfirmandoFactor(false);
@@ -135,6 +138,16 @@ export function FormularioCorreo({
       )}
       <ErroresApi error={error} />
       {mensaje && <AvisoExito mensaje={mensaje} />}
+      {reemplazo && (
+        <CodigosRecuperacion
+          codigos={[reemplazo]}
+          reemplazo
+          textoBoton="Ya lo guardé"
+          alContinuar={function () {
+            asignarReemplazo(null);
+          }}
+        />
+      )}
       <div className={CLASES_ACCIONES}>
         {confirmandoFactor ? (
           <button

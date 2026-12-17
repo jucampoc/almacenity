@@ -34,6 +34,7 @@ export interface RespuestaInvitacion {
 
 export interface RespuestaSolicitudEnviada {
   mensaje: string;
+  codigoReemplazo?: string;
 }
 
 export interface TextoLegal {

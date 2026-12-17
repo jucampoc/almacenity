@@ -105,7 +105,7 @@ describe('PaginaCorreoAcceso', function () {
       totp: true,
       codigosRecuperacionDisponibles: 10,
     });
-    solicitar.mockResolvedValue({ mensaje: MENSAJE });
+    solicitar.mockResolvedValue({ mensaje: MENSAJE, codigoReemplazo: 'EEEE-FFFF-GGGG-HHHH' });
     const usuario = userEvent.setup();
     renderizar(DUENO);
 
@@ -126,5 +126,8 @@ describe('PaginaCorreoAcceso', function () {
       contrasena: 'clave-actual',
       reautenticacion: { tipo: 'totp', codigo: '123456' },
     });
+    expect(screen.getByText('EEEE-FFFF-GGGG-HHHH')).toBeInTheDocument();
+    await usuario.click(screen.getByRole('button', { name: 'Ya lo guardé' }));
+    expect(screen.queryByText('EEEE-FFFF-GGGG-HHHH')).not.toBeInTheDocument();
   });
 });

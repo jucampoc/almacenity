@@ -63,9 +63,9 @@ export class SesionesCuentaService {
     private readonly aceptaciones: AceptacionesAccesoService,
   ) {}
 
-  async crear(datos: DatosCrearSesionCuenta): Promise<SesionCuentaCreada | null> {
+  async crear(datos: DatosCrearSesionCuenta, tx?: Transaccion): Promise<SesionCuentaCreada | null> {
     const identificador = generarIdentificadorSesionCuenta();
-    const resultado = await this.repositorio.crear({
+    const nueva = {
       empresaId: datos.empresaId,
       usuarioId: datos.usuarioId,
       identificadorHash: hashDeSesionCuenta(identificador),
@@ -74,7 +74,8 @@ export class SesionesCuentaService {
       mfa: datos.mfa,
       versionEsperada: datos.versionEsperada,
       aceptaciones: { textos: this.aceptaciones.exigirTextos(), recibidas: datos.aceptaciones },
-    });
+    };
+    const resultado = await this.repositorio.crear(nueva, tx);
     if (resultado.resultado === 'maximo') {
       throw new MaximoSesionesAlcanzado();
     }
@@ -114,11 +115,19 @@ export class SesionesCuentaService {
     return { actual: sesionId === sesion.id };
   }
 
-  cerrarPorIdentificador(empresaId: number, identificador: unknown): Promise<boolean> {
+  cerrarPorIdentificador(
+    empresaId: number,
+    identificador: unknown,
+    tx?: Transaccion,
+  ): Promise<boolean> {
     if (!esIdentificadorSesionCuenta(identificador)) {
       return Promise.resolve(false);
     }
-    return this.repositorio.cerrarPorIdentificador(empresaId, hashDeSesionCuenta(identificador));
+    return this.repositorio.cerrarPorIdentificador(
+      empresaId,
+      hashDeSesionCuenta(identificador),
+      tx,
+    );
   }
 
   async cerrarOtras(sesion: SesionDeCuenta): Promise<{ cerradas: number }> {

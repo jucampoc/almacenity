@@ -351,7 +351,7 @@ describe('MFA de cuentas empresariales (e2e)', function () {
         requiere: 'verificacion',
         passkeys: 0,
         totp: true,
-        codigosRecuperacion: 9,
+        codigosRecuperacion: 10,
         aceptaciones: [],
       });
     });
@@ -401,7 +401,7 @@ describe('MFA de cuentas empresariales (e2e)', function () {
             requerido: true,
             totp: true,
             passkeys: [],
-            codigosRecuperacionDisponibles: 9,
+            codigosRecuperacionDisponibles: 10,
           });
         });
       await conToken('post', '/api/seguridad/mfa/codigos-recuperacion', empresas.a, tokenA)

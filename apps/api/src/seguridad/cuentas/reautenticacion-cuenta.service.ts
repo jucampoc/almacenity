@@ -2,7 +2,11 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import type { EstadoMfaCuenta, Reautenticacion } from '@almacenity/tipos';
 import { verificarContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
 import { LimitesCuentasService } from '../limites-cuentas/limites-cuentas.service';
-import { GestionMfaService, type SesionMfaActual } from '../mfa/gestion-mfa.service';
+import {
+  GestionMfaService,
+  type FactorComprobado,
+  type SesionMfaActual,
+} from '../mfa/gestion-mfa.service';
 import { intentoMfa } from '../mfa/reglas-mfa';
 import { CuentasRepository } from './cuentas.repository';
 
@@ -29,7 +33,7 @@ export class ReautenticacionCuentaService {
   async verificar(
     actual: SesionMfaActual,
     credenciales: CredencialesReautenticacion,
-  ): Promise<{ conFactor: boolean }> {
+  ): Promise<{ conFactor: boolean; factor?: FactorComprobado }> {
     const { empresaId, sub: usuarioId } = actual.usuario;
     const intento = intentoMfa('reautenticacion', actual.peticion.ip, empresaId, usuarioId);
     await this.limites.exigir(intento);
@@ -40,10 +44,11 @@ export class ReautenticacionCuentaService {
       await this.limites.registrarFallo(intento);
       throw new BadRequestException(MENSAJE_REAUTENTICACION_CUENTA);
     }
-    if (conFactor && credenciales.reautenticacion) {
-      await this.gestionMfa.verificarReautenticacion(actual, credenciales.reautenticacion);
-    }
+    const factor =
+      conFactor && credenciales.reautenticacion
+        ? await this.gestionMfa.verificarReautenticacion(actual, credenciales.reautenticacion)
+        : undefined;
     await this.limites.registrarExito(intento);
-    return { conFactor };
+    return { conFactor, factor };
   }
 }

@@ -5,9 +5,10 @@ import {
   Param,
   Post,
   Req,
+  Res,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import type {
   RespuestaInvitacion,
   RespuestaSolicitudEnviada,
@@ -87,10 +88,12 @@ export class CorreoAccesoController {
   solicitar(
     @Body() solicitud: CambioCorreoDto,
     @Req() peticion: SolicitudAutenticada,
+    @Res({ passthrough: true }) respuesta: Response,
   ): Promise<RespuestaSolicitudEnviada> {
     if (!peticion.usuario) {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
+    respuesta.setHeader('Cache-Control', 'no-store');
     return this.servicio.solicitar(
       {
         usuario: peticion.usuario,

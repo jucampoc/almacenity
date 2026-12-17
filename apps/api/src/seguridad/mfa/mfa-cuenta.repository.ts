@@ -7,6 +7,7 @@ import {
 } from '../cuentas/aceptaciones-acceso.repository';
 import type { Transaccion } from '../seguridad.repository';
 import type { ContrasenaVerificada } from '../sesiones/sesiones-cuenta.repository';
+import type { CodigoGuardado } from './codigos-guardados';
 
 export type MetodoIngreso = 'central' | 'heredado';
 export type TipoDesafio = 'registro' | 'autenticacion';
@@ -73,6 +74,13 @@ export type ConIngreso = Cuenta & {
 export type ResultadoCambio = { version: number } | null;
 export type ResultadoEliminacion = { version: number } | 'ultimo' | null;
 
+export interface CambioDeCodigos {
+  version: number;
+  correo: string | null;
+}
+
+export class CodigoNoCanjeado extends Error {}
+
 interface FilaPasskey {
   id: number;
   credencial_id: string;
@@ -95,6 +103,14 @@ async function bloquearCuenta(tx: Transaccion, cuenta: Cuenta): Promise<number |
     WHERE empresa_id = ${cuenta.empresaId} AND id = ${cuenta.usuarioId} AND ${CUENTA_HABILITADA}
     FOR UPDATE`;
   return filas[0]?.version ?? null;
+}
+
+async function correoVerificado(tx: Transaccion, cuenta: Cuenta): Promise<string | null> {
+  const filas = await tx.$queryRaw<{ correo: string | null }[]>`
+    SELECT correo FROM usuarios
+    WHERE empresa_id = ${cuenta.empresaId} AND id = ${cuenta.usuarioId}
+      AND correo_verificado_en IS NOT NULL`;
+  return filas[0]?.correo ?? null;
 }
 
 async function tieneFactor(tx: Transaccion, cuenta: Cuenta): Promise<boolean> {
@@ -144,14 +160,18 @@ async function subirVersion(tx: Transaccion, cuenta: Cuenta): Promise<number> {
   return filas[0].version;
 }
 
-async function reemplazarCodigos(tx: Transaccion, cuenta: Cuenta, hashes: string[]): Promise<void> {
-  await tx.$executeRaw`
-    DELETE FROM mfa_codigos_recuperacion_cuenta
-    WHERE empresa_id = ${cuenta.empresaId} AND usuario_id = ${cuenta.usuarioId}`;
+async function insertarCodigos(tx: Transaccion, cuenta: Cuenta, hashes: string[]): Promise<void> {
   await tx.$executeRaw`
     INSERT INTO mfa_codigos_recuperacion_cuenta (empresa_id, usuario_id, codigo_hash)
     SELECT ${cuenta.empresaId}, ${cuenta.usuarioId}, codigo
     FROM unnest(${hashes}::text[]) AS codigo`;
+}
+
+async function reemplazarCodigos(tx: Transaccion, cuenta: Cuenta, hashes: string[]): Promise<void> {
+  await tx.$executeRaw`
+    DELETE FROM mfa_codigos_recuperacion_cuenta
+    WHERE empresa_id = ${cuenta.empresaId} AND usuario_id = ${cuenta.usuarioId}`;
+  await insertarCodigos(tx, cuenta, hashes);
 }
 
 async function consumirDesafio(
@@ -172,6 +192,10 @@ async function consumirDesafio(
 @Injectable()
 export class MfaCuentaRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  enTransaccion<T>(empresaId: number, operacion: (tx: Transaccion) => Promise<T>): Promise<T> {
+    return this.prisma.enEmpresaDeSesion(empresaId, operacion);
+  }
 
   crearIngreso(datos: {
     empresaId: number;
@@ -375,21 +399,35 @@ export class MfaCuentaRepository {
     });
   }
 
-  usarCodigo(cuenta: ConIngreso, hashCodigo: string): Promise<ResultadoCambio> {
-    return this.prisma.enEmpresaDeSesion(cuenta.empresaId, async function (tx) {
-      const version = await bloquearCuenta(tx, cuenta);
-      if (version === null) {
-        return null;
-      }
-      const filas = await tx.$executeRaw`
-        UPDATE mfa_codigos_recuperacion_cuenta SET usado_en = now()
+  codigosVigentes(cuenta: Cuenta): Promise<CodigoGuardado[]> {
+    return this.prisma.enEmpresaDeSesion(cuenta.empresaId, function (tx) {
+      return tx.$queryRaw<CodigoGuardado[]>`
+        SELECT id, codigo_hash AS "hash" FROM mfa_codigos_recuperacion_cuenta
         WHERE empresa_id = ${cuenta.empresaId} AND usuario_id = ${cuenta.usuarioId}
-          AND codigo_hash = ${hashCodigo} AND usado_en IS NULL`;
-      if (filas !== 1 || !(await completarIngreso(tx, cuenta, version))) {
-        return null;
-      }
-      return { version };
+          AND usado_en IS NULL
+        ORDER BY id`;
     });
+  }
+
+  async canjearCodigo(
+    tx: Transaccion,
+    cuenta: ConIngreso,
+    codigoId: number,
+    hashReemplazo: string,
+  ): Promise<CambioDeCodigos> {
+    const version = await bloquearCuenta(tx, cuenta);
+    if (version === null || !(await completarIngreso(tx, cuenta, version))) {
+      throw new CodigoNoCanjeado();
+    }
+    const filas = await tx.$executeRaw`
+      UPDATE mfa_codigos_recuperacion_cuenta SET usado_en = now()
+      WHERE id = ${codigoId} AND empresa_id = ${cuenta.empresaId}
+        AND usuario_id = ${cuenta.usuarioId} AND usado_en IS NULL`;
+    if (filas !== 1) {
+      throw new CodigoNoCanjeado();
+    }
+    await insertarCodigos(tx, cuenta, [hashReemplazo]);
+    return { version, correo: await correoVerificado(tx, cuenta) };
   }
 
   crearDesafio(cuenta: Cuenta, tipo: TipoDesafio, hashDesafio: string): Promise<boolean> {
@@ -470,66 +508,47 @@ export class MfaCuentaRepository {
     });
   }
 
-  eliminarPasskey(cuenta: Cuenta, passkeyId: number): Promise<ResultadoEliminacion> {
-    return this.prisma
-      .enEmpresaDeSesion(cuenta.empresaId, async function (tx) {
-        if ((await bloquearCuenta(tx, cuenta)) === null) {
-          return null;
-        }
-        const borradas = await tx.$executeRaw`
-        DELETE FROM mfa_passkeys_cuenta
-        WHERE id = ${passkeyId} AND empresa_id = ${cuenta.empresaId}
-          AND usuario_id = ${cuenta.usuarioId}`;
-        if (borradas !== 1) {
-          return null;
-        }
-        if (!(await tieneFactor(tx, cuenta))) {
-          throw new UltimoFactor();
-        }
-        return { version: await subirVersion(tx, cuenta) };
-      })
-      .catch(function (error: unknown) {
-        if (error instanceof UltimoFactor) {
-          return 'ultimo' as const;
-        }
-        throw error;
-      });
+  async eliminarPasskey(
+    tx: Transaccion,
+    cuenta: Cuenta,
+    passkeyId: number,
+  ): Promise<ResultadoEliminacion> {
+    if ((await bloquearCuenta(tx, cuenta)) === null) {
+      return null;
+    }
+    const borradas = await tx.$executeRaw`
+      DELETE FROM mfa_passkeys_cuenta
+      WHERE id = ${passkeyId} AND empresa_id = ${cuenta.empresaId}
+        AND usuario_id = ${cuenta.usuarioId}`;
+    return borradas === 1 ? this.conFactorRestante(tx, cuenta) : null;
   }
 
-  eliminarTotp(cuenta: Cuenta): Promise<ResultadoEliminacion> {
-    return this.prisma
-      .enEmpresaDeSesion(cuenta.empresaId, async function (tx) {
-        if ((await bloquearCuenta(tx, cuenta)) === null) {
-          return null;
-        }
-        const borradas = await tx.$executeRaw`
-        DELETE FROM mfa_totp_cuenta
-        WHERE empresa_id = ${cuenta.empresaId} AND usuario_id = ${cuenta.usuarioId}`;
-        if (borradas === 0) {
-          return null;
-        }
-        if (!(await tieneFactor(tx, cuenta))) {
-          throw new UltimoFactor();
-        }
-        return { version: await subirVersion(tx, cuenta) };
-      })
-      .catch(function (error: unknown) {
-        if (error instanceof UltimoFactor) {
-          return 'ultimo' as const;
-        }
-        throw error;
-      });
+  async eliminarTotp(tx: Transaccion, cuenta: Cuenta): Promise<ResultadoEliminacion> {
+    if ((await bloquearCuenta(tx, cuenta)) === null) {
+      return null;
+    }
+    const borradas = await tx.$executeRaw`
+      DELETE FROM mfa_totp_cuenta
+      WHERE empresa_id = ${cuenta.empresaId} AND usuario_id = ${cuenta.usuarioId}`;
+    return borradas > 0 ? this.conFactorRestante(tx, cuenta) : null;
   }
 
-  regenerarCodigos(cuenta: Cuenta, hashesCodigos: string[]): Promise<ResultadoCambio> {
-    return this.prisma.enEmpresaDeSesion(cuenta.empresaId, async function (tx) {
-      if ((await bloquearCuenta(tx, cuenta)) === null || !(await tieneFactor(tx, cuenta))) {
-        return null;
-      }
-      await reemplazarCodigos(tx, cuenta, hashesCodigos);
-      return { version: await subirVersion(tx, cuenta) };
-    });
+  private async conFactorRestante(tx: Transaccion, cuenta: Cuenta): Promise<ResultadoEliminacion> {
+    return (await tieneFactor(tx, cuenta)) ? { version: await subirVersion(tx, cuenta) } : 'ultimo';
+  }
+
+  async regenerarCodigos(
+    tx: Transaccion,
+    cuenta: Cuenta,
+    hashesCodigos: string[],
+  ): Promise<CambioDeCodigos | null> {
+    if ((await bloquearCuenta(tx, cuenta)) === null || !(await tieneFactor(tx, cuenta))) {
+      return null;
+    }
+    await reemplazarCodigos(tx, cuenta, hashesCodigos);
+    return {
+      version: await subirVersion(tx, cuenta),
+      correo: await correoVerificado(tx, cuenta),
+    };
   }
 }
-
-class UltimoFactor extends Error {}

@@ -13,7 +13,13 @@ import type { SesionDeCuenta, UsuarioAutenticado } from '../../comun/tipos/solic
 import { LimitesCuentasService } from '../limites-cuentas/limites-cuentas.service';
 import { AccesoCuentaService, type ContextoAcceso } from './acceso-cuenta.service';
 import { ContextoMfaService, type PeticionMfa } from './contexto-mfa.service';
-import { FactoresMfaService, type ContextoWebauthn } from './factores-mfa.service';
+import {
+  FactoresMfaService,
+  type CodigoReconocido,
+  type ContextoWebauthn,
+} from './factores-mfa.service';
+import type { Transaccion } from '../seguridad.repository';
+import { prepararCodigosGuardados } from './codigos-guardados';
 import { etiquetaCuenta, type AccesoMfaRealizado } from './ingresos-mfa.service';
 import {
   MENSAJE_CODIGO_MFA_INVALIDO,
@@ -37,6 +43,11 @@ export interface SesionMfaActual {
   usuario: UsuarioAutenticado;
   sesionCuenta: SesionDeCuenta | undefined;
   peticion: PeticionMfa;
+}
+
+export interface FactorComprobado {
+  codigoReemplazo: string | null;
+  enTransaccion<T>(operacion: (tx: Transaccion) => Promise<T>): Promise<T>;
 }
 
 interface Gestion {
@@ -112,19 +123,33 @@ export class GestionMfaService {
     return gestion.webauthn;
   }
 
-  private async reautenticar(gestion: Gestion, reautenticacion: Reautenticacion): Promise<void> {
-    const intento = intentoMfa(
+  private intento(gestion: Gestion) {
+    return intentoMfa(
       'reautenticacion',
       gestion.peticion.ip,
       gestion.cuenta.empresaId,
       gestion.cuenta.usuarioId,
     );
+  }
+
+  private async rechazar(gestion: Gestion): Promise<never> {
+    await this.limites.registrarFallo(this.intento(gestion));
+    throw new BadRequestException(MENSAJE_REAUTENTICACION_INVALIDA);
+  }
+
+  private async reautenticar(
+    gestion: Gestion,
+    reautenticacion: Reautenticacion,
+  ): Promise<CodigoReconocido | null> {
+    const intento = this.intento(gestion);
     await this.limites.exigir(intento);
     let resultado;
+    let codigo: CodigoReconocido | null = null;
     if (reautenticacion.tipo === 'totp') {
       resultado = await this.factores.verificarTotp(gestion.cuenta, reautenticacion.codigo);
     } else if (reautenticacion.tipo === 'recuperacion') {
-      resultado = await this.factores.usarCodigo(gestion.cuenta, reautenticacion.codigo);
+      codigo = await this.factores.reconocerCodigo(gestion.cuenta, reautenticacion.codigo);
+      resultado = codigo;
     } else {
       resultado = await this.factores.verificarPasskey(
         gestion.cuenta,
@@ -133,17 +158,50 @@ export class GestionMfaService {
       );
     }
     if (!resultado) {
-      await this.limites.registrarFallo(intento);
-      throw new BadRequestException(MENSAJE_REAUTENTICACION_INVALIDA);
+      return this.rechazar(gestion);
     }
     await this.limites.registrarExito(intento);
+    return codigo;
+  }
+
+  private async consumir(
+    gestion: Gestion,
+    codigo: CodigoReconocido | null,
+  ): Promise<string | null> {
+    if (!codigo) {
+      return null;
+    }
+    await this.cambiar(gestion, codigo, function () {
+      return Promise.resolve();
+    });
+    return codigo.reemplazo;
+  }
+
+  private async cambiar<T>(
+    gestion: Gestion,
+    codigo: CodigoReconocido | null,
+    operacion: (tx: Transaccion) => Promise<T>,
+  ): Promise<T> {
+    if (!codigo) {
+      return this.repositorio.enTransaccion(gestion.cuenta.empresaId, operacion);
+    }
+    const canje = await this.factores.canjearCodigo(gestion.cuenta, codigo, operacion);
+    return canje ? canje.resultado : this.rechazar(gestion);
   }
 
   async verificarReautenticacion(
     actual: SesionMfaActual,
     reautenticacion: Reautenticacion,
-  ): Promise<void> {
-    await this.reautenticar(this.propia(actual), reautenticacion);
+  ): Promise<FactorComprobado> {
+    const gestion = this.propia(actual);
+    const codigo = await this.reautenticar(gestion, reautenticacion);
+    const cambiar = this.cambiar.bind(this);
+    return {
+      codigoReemplazo: codigo?.reemplazo ?? null,
+      enTransaccion: function (operacion) {
+        return cambiar(gestion, codigo, operacion);
+      },
+    };
   }
 
   async factoresVigentes(actual: SesionMfaActual): Promise<EstadoMfaCuenta | null> {
@@ -162,8 +220,9 @@ export class GestionMfaService {
     gestion: Gestion,
     version: number,
     codigos: string[] | null,
+    tx?: Transaccion,
   ): Promise<AccesoMfaRealizado> {
-    const emitido = await this.accesos.emitir(gestion.acceso, version, true);
+    const emitido = await this.accesos.emitir(gestion.acceso, version, true, tx);
     return {
       respuesta: { acceso: emitido.acceso, codigosRecuperacion: codigos },
       cookie: emitido.cookie,
@@ -194,7 +253,9 @@ export class GestionMfaService {
     reautenticacion: Reautenticacion,
   ): Promise<RegistroTotpCuenta> {
     const gestion = this.gestion(actual);
-    await this.reautenticar(gestion, reautenticacion);
+    this.factores.exigirClave();
+    const codigo = await this.reautenticar(gestion, reautenticacion);
+    const reemplazo = await this.consumir(gestion, codigo);
     const datos = await this.repositorio.datosCuenta(gestion.cuenta);
     const registro = datos
       ? await this.factores.nuevoTotp(
@@ -205,7 +266,7 @@ export class GestionMfaService {
     if (!registro) {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
-    return registro;
+    return reemplazo ? { ...registro, codigoReemplazo: reemplazo } : registro;
   }
 
   async confirmarTotp(actual: SesionMfaActual, codigo: string): Promise<AccesoMfaRealizado> {
@@ -213,12 +274,7 @@ export class GestionMfaService {
     if (!(await this.repositorio.totp(gestion.cuenta, false))) {
       throw new ConflictException(MENSAJE_SIN_TOTP_PENDIENTE);
     }
-    const intento = intentoMfa(
-      'reautenticacion',
-      gestion.peticion.ip,
-      gestion.cuenta.empresaId,
-      gestion.cuenta.usuarioId,
-    );
+    const intento = this.intento(gestion);
     await this.limites.exigir(intento);
     const resultado = await this.factores.confirmarTotp(gestion.cuenta, codigo, false);
     if (!resultado) {
@@ -232,7 +288,8 @@ export class GestionMfaService {
   async opcionesRegistro(actual: SesionMfaActual, reautenticacion: Reautenticacion) {
     const gestion = this.gestion(actual);
     const webauthn = this.exigirWebauthn(gestion);
-    await this.reautenticar(gestion, reautenticacion);
+    const codigo = await this.reautenticar(gestion, reautenticacion);
+    const reemplazo = await this.consumir(gestion, codigo);
     const datos = await this.repositorio.datosCuenta(gestion.cuenta);
     const opciones = datos
       ? await this.factores.opcionesRegistro(
@@ -245,7 +302,7 @@ export class GestionMfaService {
     if (!opciones) {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
-    return opciones;
+    return reemplazo ? { ...opciones, codigoReemplazo: reemplazo } : opciones;
   }
 
   async registrarPasskey(
@@ -266,9 +323,11 @@ export class GestionMfaService {
     return this.renovar(gestion, resultado.version, null);
   }
 
-  private async eliminado(
+  private eliminado(
     gestion: Gestion,
     resultado: ResultadoEliminacion,
+    codigo: CodigoReconocido | null,
+    tx: Transaccion,
   ): Promise<AccesoMfaRealizado> {
     if (resultado === 'ultimo') {
       throw new ConflictException(MENSAJE_ULTIMO_FACTOR);
@@ -276,7 +335,7 @@ export class GestionMfaService {
     if (!resultado) {
       throw new NotFoundException(MENSAJE_FACTOR_INEXISTENTE);
     }
-    return this.renovar(gestion, resultado.version, null);
+    return this.renovar(gestion, resultado.version, codigo ? [codigo.reemplazo] : null, tx);
   }
 
   async eliminarPasskey(
@@ -285,11 +344,13 @@ export class GestionMfaService {
     reautenticacion: Reautenticacion,
   ): Promise<AccesoMfaRealizado> {
     const gestion = this.gestion(actual);
-    await this.reautenticar(gestion, reautenticacion);
-    return this.eliminado(
-      gestion,
-      await this.repositorio.eliminarPasskey(gestion.cuenta, passkeyId),
-    );
+    const codigo = await this.reautenticar(gestion, reautenticacion);
+    const repositorio = this.repositorio;
+    const eliminado = this.eliminado.bind(this);
+    return this.cambiar(gestion, codigo, async function (tx) {
+      const resultado = await repositorio.eliminarPasskey(tx, gestion.cuenta, passkeyId);
+      return eliminado(gestion, resultado, codigo, tx);
+    });
   }
 
   async eliminarTotp(
@@ -297,8 +358,13 @@ export class GestionMfaService {
     reautenticacion: Reautenticacion,
   ): Promise<AccesoMfaRealizado> {
     const gestion = this.gestion(actual);
-    await this.reautenticar(gestion, reautenticacion);
-    return this.eliminado(gestion, await this.repositorio.eliminarTotp(gestion.cuenta));
+    const codigo = await this.reautenticar(gestion, reautenticacion);
+    const repositorio = this.repositorio;
+    const eliminado = this.eliminado.bind(this);
+    return this.cambiar(gestion, codigo, async function (tx) {
+      const resultado = await repositorio.eliminarTotp(tx, gestion.cuenta);
+      return eliminado(gestion, resultado, codigo, tx);
+    });
   }
 
   async regenerarCodigos(
@@ -306,11 +372,20 @@ export class GestionMfaService {
     reautenticacion: Reautenticacion,
   ): Promise<AccesoMfaRealizado> {
     const gestion = this.gestion(actual);
-    await this.reautenticar(gestion, reautenticacion);
-    const resultado = await this.factores.regenerarCodigos(gestion.cuenta);
-    if (!resultado) {
-      throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
-    }
-    return this.renovar(gestion, resultado.version, resultado.codigos);
+    const codigo = await this.reautenticar(gestion, reautenticacion);
+    const { codigos, hashes } = await prepararCodigosGuardados();
+    const repositorio = this.repositorio;
+    const renovar = this.renovar.bind(this);
+    let correo: string | null = null;
+    const realizado = await this.cambiar(gestion, codigo, async function (tx) {
+      const resultado = await repositorio.regenerarCodigos(tx, gestion.cuenta, hashes);
+      if (!resultado) {
+        throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
+      }
+      correo = resultado.correo;
+      return renovar(gestion, resultado.version, codigos, tx);
+    });
+    this.factores.avisar('codigos_recuperacion_regenerados', correo);
+    return realizado;
   }
 }

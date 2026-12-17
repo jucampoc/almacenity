@@ -95,6 +95,23 @@ describe('SeparacionService (D177, D179 y D182)', function () {
     envio.disponible.mockReturnValue(true);
   });
 
+  it('con un código de recuperación, la solicitud y su retiro van en la transacción que lo gasta', async function () {
+    const factor = {
+      codigoReemplazo: 'NUEVO',
+      enTransaccion: jest.fn(function (operacion: (tx: unknown) => Promise<unknown>) {
+        return operacion(TX);
+      }),
+    };
+    reautenticacion.verificar.mockResolvedValue({ conFactor: true, factor });
+    await expect(solicitar()).resolves.toMatchObject({ codigoReemplazo: 'NUEVO' });
+    repositorio.solicitudVigente.mockResolvedValue({ id: 3, solicitadaEn: new Date() });
+    await expect(servicio.retirar(actual(), { contrasena: CONTRASENA })).resolves.toMatchObject({
+      codigoReemplazo: 'NUEVO',
+    });
+    expect(factor.enTransaccion).toHaveBeenCalledTimes(2);
+    expect(repositorio.enEmpresa).not.toHaveBeenCalled();
+  });
+
   it('sin reautenticarse no registra la solicitud ni envía el código', async function () {
     reautenticacion.verificar.mockRejectedValue(new BadRequestException());
     await expect(solicitar()).rejects.toThrow(BadRequestException);

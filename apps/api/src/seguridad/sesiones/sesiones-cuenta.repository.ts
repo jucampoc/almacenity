@@ -60,39 +60,49 @@ export class SesionesCuentaRepository {
     return empresa?.activa ? empresa.id : null;
   }
 
-  crear(datos: DatosNuevaSesionCuenta): Promise<ResultadoCreacionSesion> {
-    return this.prisma.enEmpresaDeSesion(datos.empresaId, async function (tx) {
-      const cuentas = await tx.$queryRaw<
-        { version: number; contrasenaHash: string; verificado: boolean }[]
-      >`
+  private en<T>(
+    empresaId: number,
+    operacion: (tx: Transaccion) => Promise<T>,
+    tx?: Transaccion,
+  ): Promise<T> {
+    return tx ? operacion(tx) : this.prisma.enEmpresaDeSesion(empresaId, operacion);
+  }
+
+  crear(datos: DatosNuevaSesionCuenta, enCurso?: Transaccion): Promise<ResultadoCreacionSesion> {
+    return this.en<ResultadoCreacionSesion>(
+      datos.empresaId,
+      async function (tx) {
+        const cuentas = await tx.$queryRaw<
+          { version: number; contrasenaHash: string; verificado: boolean }[]
+        >`
         SELECT u.version_credencial AS "version", u.contrasena_hash AS "contrasenaHash",
           u.correo_verificado_en IS NOT NULL AS "verificado"
         FROM usuarios u
         WHERE u.empresa_id = ${datos.empresaId} AND u.id = ${datos.usuarioId} AND u.activo
         FOR UPDATE`;
-      const cuenta = cuentas[0];
-      if (!cuenta) {
-        return { resultado: 'cuenta_no_vigente' };
-      }
-      if (datos.versionEsperada !== undefined && cuenta.version !== datos.versionEsperada) {
-        return { resultado: 'cuenta_no_vigente' };
-      }
-      const verificacion = datos.verificacion;
-      if (
-        verificacion &&
-        (!cuenta.verificado || cuenta.contrasenaHash !== verificacion.hashVerificado)
-      ) {
-        return { resultado: 'cuenta_no_vigente' };
-      }
-      await completarAceptaciones(tx, datos, datos.aceptaciones);
-      if (verificacion?.hashNuevo) {
-        const actualizadas = await tx.$queryRaw<{ version: number }[]>`
+        const cuenta = cuentas[0];
+        if (!cuenta) {
+          return { resultado: 'cuenta_no_vigente' };
+        }
+        if (datos.versionEsperada !== undefined && cuenta.version !== datos.versionEsperada) {
+          return { resultado: 'cuenta_no_vigente' };
+        }
+        const verificacion = datos.verificacion;
+        if (
+          verificacion &&
+          (!cuenta.verificado || cuenta.contrasenaHash !== verificacion.hashVerificado)
+        ) {
+          return { resultado: 'cuenta_no_vigente' };
+        }
+        await completarAceptaciones(tx, datos, datos.aceptaciones);
+        if (verificacion?.hashNuevo) {
+          const actualizadas = await tx.$queryRaw<{ version: number }[]>`
           UPDATE usuarios SET contrasena_hash = ${verificacion.hashNuevo}
           WHERE empresa_id = ${datos.empresaId} AND id = ${datos.usuarioId}
           RETURNING version_credencial AS "version"`;
-        cuenta.version = actualizadas[0].version;
-      }
-      const conteo = await tx.$queryRaw<{ abiertas: number }[]>`
+          cuenta.version = actualizadas[0].version;
+        }
+        const conteo = await tx.$queryRaw<{ abiertas: number }[]>`
         SELECT count(*)::int AS "abiertas"
         FROM sesiones_cuenta s
         WHERE s.empresa_id = ${datos.empresaId}
@@ -101,10 +111,10 @@ export class SesionesCuentaRepository {
           AND s.version_credencial = ${cuenta.version}
           AND now() < s.vence_en
           AND now() < s.ultima_actividad_en + interval '60 minutes'`;
-      if ((conteo[0]?.abiertas ?? 0) >= MAXIMO_SESIONES_POR_CUENTA) {
-        return { resultado: 'maximo' };
-      }
-      const filas = await tx.$queryRaw<{ id: number; venceEn: Date }[]>`
+        if ((conteo[0]?.abiertas ?? 0) >= MAXIMO_SESIONES_POR_CUENTA) {
+          return { resultado: 'maximo' };
+        }
+        const filas = await tx.$queryRaw<{ id: number; venceEn: Date }[]>`
         INSERT INTO sesiones_cuenta
           (empresa_id, usuario_id, identificador_hash, version_credencial, descripcion, vence_en,
             mfa_verificado_en)
@@ -112,8 +122,10 @@ export class SesionesCuentaRepository {
           ${datos.descripcion}, CURRENT_TIMESTAMP + interval '12 hours',
           CASE WHEN ${datos.mfa === true}::boolean THEN CURRENT_TIMESTAMP END)
         RETURNING id, vence_en AS "venceEn"`;
-      return { resultado: 'creada', id: filas[0].id, venceEn: filas[0].venceEn };
-    });
+        return { resultado: 'creada', id: filas[0].id, venceEn: filas[0].venceEn };
+      },
+      enCurso,
+    );
   }
 
   async validar(
@@ -186,14 +198,19 @@ export class SesionesCuentaRepository {
     return filas.length === 1;
   }
 
-  async cerrarPorIdentificador(empresaId: number, identificadorHash: string): Promise<boolean> {
-    const filas = await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
+  async cerrarPorIdentificador(
+    empresaId: number,
+    identificadorHash: string,
+    enCurso?: Transaccion,
+  ): Promise<boolean> {
+    function cerrar(tx: Transaccion) {
       return tx.$executeRaw`
         UPDATE sesiones_cuenta
         SET cerrada_en = now(), motivo_cierre = 'cierre'
         WHERE identificador_hash = ${identificadorHash} AND empresa_id = ${empresaId}
           AND cerrada_en IS NULL`;
-    });
+    }
+    const filas = await this.en(empresaId, cerrar, enCurso);
     return filas === 1;
   }
 

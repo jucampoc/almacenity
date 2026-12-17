@@ -191,6 +191,29 @@ describe('CambioCorreoService (D117, D123, D130)', function () {
       expect(enviada).toBe(reautenticacion);
     });
 
+    it('un código de recuperación se gasta solo si la solicitud sigue, y devuelve su reemplazo', async function () {
+      const factor = { codigoReemplazo: 'NUEVO', enTransaccion: jest.fn() };
+      gestionMfa.verificarReautenticacion.mockResolvedValue(factor);
+      const solicitud = {
+        correoNuevo: 'nueva@bodega.test',
+        contrasena: 'clave-actual-1',
+        reautenticacion: { tipo: 'recuperacion' as const, codigo: 'AAAA-BBBB-CCCC-DDDD' },
+      };
+      limitesEnlaces.registrarEmision.mockRejectedValueOnce(new Error('límite'));
+      await expect(servicio.solicitar(actual('dueno'), solicitud)).rejects.toThrow('límite');
+      expect(factor.enTransaccion).not.toHaveBeenCalled();
+
+      factor.enTransaccion.mockRejectedValueOnce(new Error('ya usado'));
+      await expect(servicio.solicitar(actual('dueno'), solicitud)).rejects.toThrow('ya usado');
+      await tareas.esperar();
+      expect(enlaces.emitir).not.toHaveBeenCalled();
+
+      await expect(servicio.solicitar(actual('dueno'), solicitud)).resolves.toEqual({
+        mensaje: MENSAJE_CAMBIO_CORREO_SOLICITADO,
+        codigoReemplazo: 'NUEVO',
+      });
+    });
+
     it('envía el enlace al correo nuevo y el aviso al anterior sin cambiar el vigente', async function () {
       await expect(
         servicio.solicitar(actual('empleado'), {

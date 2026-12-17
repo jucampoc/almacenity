@@ -102,7 +102,9 @@ export type AvisoCuenta =
   | 'registro_existente'
   | 'perfil_separado'
   | 'perfil_recibido'
-  | 'perfil_vinculado';
+  | 'perfil_vinculado'
+  | 'codigo_recuperacion_usado'
+  | 'codigos_recuperacion_regenerados';
 
 const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
   cambio_correo_solicitado: {
@@ -134,6 +136,16 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
     asunto: 'Un perfil de cliente se vinculó a tu cuenta de Almacenity',
     texto:
       'El soporte de Almacenity aprobó un reclamo y un perfil de cliente quedó vinculado a tu cuenta. Si no esperabas este cambio, escribe al soporte: un vínculo completado no se deshace, se revisa como un caso nuevo.',
+  },
+  codigo_recuperacion_usado: {
+    asunto: 'Se usó un código de recuperación de tu cuenta de Almacenity',
+    texto:
+      'Se usó un código de recuperación para confirmar tu identidad. Ese código ya no sirve y se entregó uno nuevo en pantalla para reemplazarlo; los demás siguen vigentes. Si no fuiste tú, cambia tu contraseña, genera códigos nuevos en «Seguridad de la cuenta» y avisa al Administrador de tu empresa.',
+  },
+  codigos_recuperacion_regenerados: {
+    asunto: 'Se generaron códigos de recuperación nuevos en tu cuenta de Almacenity',
+    texto:
+      'Se generó una lista nueva de códigos de recuperación y los anteriores ya no sirven. Si no fuiste tú, cambia tu contraseña, genera otra lista en «Seguridad de la cuenta» y avisa al Administrador de tu empresa.',
   },
 };
 

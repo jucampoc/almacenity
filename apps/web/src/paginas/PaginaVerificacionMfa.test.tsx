@@ -154,7 +154,10 @@ describe('PaginaVerificacionMfa', function () {
     vi.mocked(verificarTotpIngreso).mockRejectedValue(
       new ErrorApi(400, ['El código no es válido o ya se usó.']),
     );
-    vi.mocked(usarCodigoIngreso).mockResolvedValue({ acceso: ACCESO, codigosRecuperacion: null });
+    vi.mocked(usarCodigoIngreso).mockResolvedValue({
+      acceso: ACCESO,
+      codigosRecuperacion: ['EEEE-FFFF-GGGG-HHHH'],
+    });
     const completarAcceso = vi.fn().mockResolvedValue(undefined);
     const usuario = userEvent.setup();
     renderizar(conIngreso('verificacion', { completarAcceso }));
@@ -172,6 +175,10 @@ describe('PaginaVerificacionMfa', function () {
     await usuario.click(screen.getByRole('button', { name: 'Usar código de recuperación' }));
 
     expect(usarCodigoIngreso).toHaveBeenCalledWith(TOKEN, 'AAAA-BBBB-CCCC-DDDD', undefined);
+    expect(await screen.findByText('EEEE-FFFF-GGGG-HHHH')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Guarda tu código nuevo' })).toBeInTheDocument();
+    expect(completarAcceso).not.toHaveBeenCalled();
+    await usuario.click(screen.getByRole('button', { name: 'Ya lo guardé, continuar' }));
     expect(completarAcceso).toHaveBeenCalledWith(ACCESO);
     expect(await screen.findByText('Pedidos')).toBeInTheDocument();
   });

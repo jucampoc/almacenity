@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Ip,
   Param,
@@ -130,6 +131,7 @@ export class CompraCentralController {
   @IdentificadorLimite('cuenta')
   @Post('perfil/separacion')
   @HttpCode(202)
+  @Header('Cache-Control', 'no-store')
   solicitarSeparacion(
     @Body() solicitud: SeparacionPerfilDto,
     @Req() peticion: SolicitudAutenticada,
@@ -142,6 +144,7 @@ export class CompraCentralController {
   @IdentificadorLimite('cuenta')
   @Post('perfil/separacion/retirar')
   @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
   retirarSeparacion(
     @Body() solicitud: RetirarSeparacionDto,
     @Req() peticion: SolicitudAutenticada,

@@ -106,7 +106,9 @@ export class GestionMfaController {
   opcionesRegistro(
     @Body() solicitud: ConReautenticacionDto,
     @Req() peticion: SolicitudAutenticada,
+    @Res({ passthrough: true }) respuesta: Response,
   ) {
+    respuesta.setHeader('Cache-Control', 'no-store');
     return this.servicio.opcionesRegistro(
       actualDe(peticion),
       reautenticacionDe(solicitud.reautenticacion),

@@ -6,7 +6,7 @@ import {
   puedeEntrarConEmpresaSuspendida,
 } from '../../comun/suspension/empresa-suspendida';
 import { leerCookie } from '../../plataforma/autenticacion/cookie-sesion';
-import { SeguridadRepository } from '../seguridad.repository';
+import { SeguridadRepository, type Transaccion } from '../seguridad.repository';
 import { cookieDeSesionCuenta, nombreCookieSesionCuenta } from '../sesiones/reglas-sesiones';
 import { SesionesCuentaService } from '../sesiones/sesiones-cuenta.service';
 import { MENSAJE_INGRESO_MFA_INVALIDO } from './mensajes-mfa';
@@ -44,6 +44,7 @@ export class AccesoCuentaService {
     contexto: ContextoAcceso,
     version: number,
     cerrarAnterior: boolean,
+    tx?: Transaccion,
   ): Promise<AccesoEmitido> {
     if (contexto.metodo === 'central') {
       if (cerrarAnterior) {
@@ -53,15 +54,19 @@ export class AccesoCuentaService {
             contexto.cookies,
             nombreCookieSesionCuenta(contexto.codigoEmpresa, contexto.seguro),
           ),
+          tx,
         );
       }
-      const creada = await this.sesiones.crear({
-        empresaId: contexto.empresaId,
-        usuarioId: contexto.usuarioId,
-        agente: contexto.agente,
-        mfa: true,
-        versionEsperada: version,
-      });
+      const creada = await this.sesiones.crear(
+        {
+          empresaId: contexto.empresaId,
+          usuarioId: contexto.usuarioId,
+          agente: contexto.agente,
+          mfa: true,
+          versionEsperada: version,
+        },
+        tx,
+      );
       if (!creada) {
         throw ingresoInvalido();
       }
@@ -82,6 +87,7 @@ export class AccesoCuentaService {
     const usuario = await this.seguridad.buscarUsuarioVigente(
       contexto.usuarioId,
       contexto.empresaId,
+      tx,
     );
     if (!usuario || usuario.versionCredencial !== version) {
       throw ingresoInvalido();

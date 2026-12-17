@@ -58,6 +58,7 @@ export interface RespuestaAccesoMfa {
 export interface RegistroTotpCuenta {
   secreto: string;
   uri: string;
+  codigoReemplazo?: string;
 }
 
 export interface SolicitudCodigoMfa {

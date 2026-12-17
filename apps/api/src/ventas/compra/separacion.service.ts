@@ -22,7 +22,8 @@ import { EnvioEnlacesService } from '../../seguridad/enlaces/envio-enlaces.servi
 import { MENSAJE_ENVIO_NO_DISPONIBLE } from '../../seguridad/enlaces/mensajes-enlaces';
 import { normalizarCorreoCuenta } from '../../seguridad/enlaces/vigencias-enlaces';
 import { LimitesCuentasService } from '../../seguridad/limites-cuentas/limites-cuentas.service';
-import type { SesionMfaActual } from '../../seguridad/mfa/gestion-mfa.service';
+import type { FactorComprobado, SesionMfaActual } from '../../seguridad/mfa/gestion-mfa.service';
+import type { Transaccion } from '../../seguridad/seguridad.repository';
 import { intentoMfa } from '../../seguridad/mfa/reglas-mfa';
 import {
   generarCodigoRegistro,
@@ -45,6 +46,12 @@ import { SeparacionRepository } from './separacion.repository';
 
 const PROPOSITO = 'separacion_perfil';
 
+function respuestaCon(mensaje: string, factor?: FactorComprobado): RespuestaSolicitudEnviada {
+  return factor?.codigoReemplazo
+    ? { mensaje, codigoReemplazo: factor.codigoReemplazo }
+    : { mensaje };
+}
+
 @Injectable()
 export class SeparacionService {
   constructor(
@@ -60,6 +67,16 @@ export class SeparacionService {
     if (usuario.clase !== 'cliente') {
       throw new ForbiddenException(MENSAJE_COMPRA_SOLO_CLIENTES);
     }
+  }
+
+  private enTransaccion<T>(
+    empresaId: number,
+    factor: FactorComprobado | undefined,
+    operacion: (tx: Transaccion) => Promise<T>,
+  ): Promise<T> {
+    return factor
+      ? factor.enTransaccion(operacion)
+      : this.repositorio.enEmpresa(empresaId, operacion);
   }
 
   async estado(actual: SesionMfaActual): Promise<EstadoSeparacionPerfil> {
@@ -99,12 +116,12 @@ export class SeparacionService {
     const codigos = this.codigos;
     const envio = intentoMfa('verificacion_correo', actual.peticion.ip, empresaId, usuarioId);
     await this.limites.exigir(envio);
-    const { conFactor } = await this.reautenticacion.verificar(actual, credenciales);
+    const { conFactor, factor } = await this.reautenticacion.verificar(actual, credenciales);
     await this.limites.registrarFallo(envio);
     await this.capacidad.reservarGlobal('separacion_perfil');
     const codigo = generarCodigoRegistro();
     const venceEn = new Date(Date.now() + VIGENCIA_CODIGO_REGISTRO_MS);
-    const destinatario = await repositorio.enEmpresa(empresaId, async function (tx) {
+    const destinatario = await this.enTransaccion(empresaId, factor, async function (tx) {
       const cuenta = await repositorio.bloquearCuenta(tx, empresaId, usuarioId);
       if (!cuenta) {
         throw new ForbiddenException(MENSAJE_COMPRA_SOLO_CLIENTES);
@@ -136,7 +153,7 @@ export class SeparacionService {
       return normalizarCorreoCuenta(cuenta.correo);
     });
     await this.envio.enviarCodigoSeparacion(destinatario, codigo, venceEn);
-    return { mensaje: MENSAJE_SEPARACION_SOLICITADA };
+    return respuestaCon(MENSAJE_SEPARACION_SOLICITADA, factor);
   }
 
   async confirmar(
@@ -200,8 +217,8 @@ export class SeparacionService {
     const { empresaId, sub: usuarioId } = usuario;
     const repositorio = this.repositorio;
     const codigos = this.codigos;
-    await this.reautenticacion.verificar(actual, credenciales);
-    await repositorio.enEmpresa(empresaId, async function (tx) {
+    const { factor } = await this.reautenticacion.verificar(actual, credenciales);
+    await this.enTransaccion(empresaId, factor, async function (tx) {
       const cuenta = await repositorio.bloquearCuenta(tx, empresaId, usuarioId);
       const vigente =
         !cuenta || cuenta.clienteId === null
@@ -213,6 +230,6 @@ export class SeparacionService {
       await repositorio.retirar(tx, vigente.id, usuarioId);
       await codigos.invalidarPendientes(tx, empresaId, usuarioId, PROPOSITO);
     });
-    return { mensaje: MENSAJE_SEPARACION_RETIRADA };
+    return respuestaCon(MENSAJE_SEPARACION_RETIRADA, factor);
   }
 }

@@ -13,6 +13,10 @@ import type {
 } from '@simplewebauthn/browser';
 import { solicitar } from './cliente';
 
+export type OpcionesRegistroPasskey = PublicKeyCredentialCreationOptionsJSON & {
+  codigoReemplazo?: string;
+};
+
 const RUTA_INGRESO = '/seguridad/mfa/ingreso';
 const RUTA_MFA = '/seguridad/mfa';
 
@@ -122,11 +126,11 @@ export function eliminarTotp(reautenticacion: Reautenticacion): Promise<Respuest
 
 export function opcionesRegistroPasskey(
   reautenticacion: Reautenticacion,
-): Promise<PublicKeyCredentialCreationOptionsJSON> {
-  return solicitar<PublicKeyCredentialCreationOptionsJSON>(
-    `${RUTA_MFA}/passkeys/opciones-registro`,
-    { metodo: 'POST', cuerpo: { reautenticacion } },
-  );
+): Promise<OpcionesRegistroPasskey> {
+  return solicitar<OpcionesRegistroPasskey>(`${RUTA_MFA}/passkeys/opciones-registro`, {
+    metodo: 'POST',
+    cuerpo: { reautenticacion },
+  });
 }
 
 export function registrarPasskey(respuesta: unknown): Promise<RespuestaAccesoMfa> {

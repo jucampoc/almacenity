@@ -1,4 +1,4 @@
-import { componerMensajeEnlace, enlaceConToken } from './mensajes-enlaces';
+import { componerAvisoCuenta, componerMensajeEnlace, enlaceConToken } from './mensajes-enlaces';
 import { VIGENCIA_ENLACE_MS } from './vigencias-enlaces';
 
 const HORA = 60 * 60_000;
@@ -56,4 +56,14 @@ describe('Mensajes y vigencias de los enlaces de cuenta', function () {
     expect(mensaje.texto).toContain('solo se puede usar una vez');
     expect(mensaje.texto).not.toMatch(/promoci/i);
   });
+
+  it.each(['codigo_recuperacion_usado', 'codigos_recuperacion_regenerados'] as const)(
+    'el aviso %s dice qué hacer si no fue la persona y no lleva códigos ni enlaces',
+    function (aviso) {
+      const mensaje = componerAvisoCuenta(aviso, 'ana@bodega.co');
+      expect(mensaje.destinatario).toBe('ana@bodega.co');
+      expect(mensaje.texto).toMatch(/Si no fuiste tú, cambia tu contraseña/);
+      expect(mensaje.texto).not.toMatch(/[A-Z2-7]{4}-|https?:/);
+    },
+  );
 });

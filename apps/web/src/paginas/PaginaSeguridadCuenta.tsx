@@ -169,53 +169,64 @@ export function PaginaSeguridadCuenta() {
   const [accion, asignarAccion] = useState<Accion | null>(null);
   const [registroTotp, asignarRegistroTotp] = useState<RegistroTotpCuenta | null>(null);
   const [codigos, asignarCodigos] = useState<string[] | null>(null);
+  const [reemplazo, asignarReemplazo] = useState<string | null>(null);
   const [aviso, asignarAviso] = useState<string | null>(null);
+  const [error, asignarError] = useState<unknown>(null);
 
   async function aplicar(respuesta: RespuestaAccesoMfa, mensaje: string) {
     await completarAcceso(respuesta.acceso);
     asignarAccion(null);
     asignarRegistroTotp(null);
-    asignarCodigos(respuesta.codigosRecuperacion);
     asignarAviso(mensaje);
     await clienteConsultas.invalidateQueries({ queryKey: clavesMfa.estado });
   }
 
   async function ejecutar(actual: Accion, reautenticacion: Reautenticacion) {
     if (actual.tipo === 'configurar-totp') {
-      asignarRegistroTotp(await nuevoTotp(reautenticacion));
+      const { codigoReemplazo, ...registro } = await nuevoTotp(reautenticacion);
+      asignarReemplazo(codigoReemplazo ?? null);
+      asignarRegistroTotp(registro);
       return;
     }
     if (actual.tipo === 'agregar-passkey') {
-      const opciones = await opcionesRegistroPasskey(reautenticacion);
+      const { codigoReemplazo, ...opciones } = await opcionesRegistroPasskey(reautenticacion);
+      asignarReemplazo(codigoReemplazo ?? null);
       let respuesta;
       try {
         respuesta = await crearPasskey(opciones);
       } catch (motivo) {
+        if (codigoReemplazo) {
+          asignarAccion(null);
+          asignarError(errorDePasskey(motivo));
+          return;
+        }
         throw errorDePasskey(motivo);
       }
       await aplicar(await registrarPasskey(respuesta), 'Se agregó la llave de acceso.');
       return;
     }
     if (actual.tipo === 'quitar-totp') {
-      await aplicar(await eliminarTotp(reautenticacion), 'Se quitó la app de autenticación.');
+      const quitada = await eliminarTotp(reautenticacion);
+      asignarReemplazo(quitada.codigosRecuperacion?.[0] ?? null);
+      await aplicar(quitada, 'Se quitó la app de autenticación.');
       return;
     }
     if (actual.tipo === 'quitar-passkey') {
-      await aplicar(
-        await eliminarPasskey(actual.id, reautenticacion),
-        'Se quitó la llave de acceso.',
-      );
+      const quitada = await eliminarPasskey(actual.id, reautenticacion);
+      asignarReemplazo(quitada.codigosRecuperacion?.[0] ?? null);
+      await aplicar(quitada, 'Se quitó la llave de acceso.');
       return;
     }
-    await aplicar(
-      await regenerarCodigos(reautenticacion),
-      'Se generaron códigos nuevos; los anteriores ya no sirven.',
-    );
+    const regenerados = await regenerarCodigos(reautenticacion);
+    asignarCodigos(regenerados.codigosRecuperacion);
+    await aplicar(regenerados, 'Se generaron códigos nuevos; los anteriores ya no sirven.');
   }
 
   function iniciar(nueva: Accion) {
     asignarAviso(null);
+    asignarError(null);
     asignarCodigos(null);
+    asignarReemplazo(null);
     asignarRegistroTotp(null);
     asignarAccion(nueva);
   }
@@ -243,6 +254,17 @@ export function PaginaSeguridadCuenta() {
         textoBoton="Ya los guardé"
         alContinuar={function () {
           asignarCodigos(null);
+        }}
+      />
+    );
+  } else if (reemplazo) {
+    contenido = (
+      <CodigosRecuperacion
+        codigos={[reemplazo]}
+        reemplazo
+        textoBoton="Ya lo guardé"
+        alContinuar={function () {
+          asignarReemplazo(null);
         }}
       />
     );
@@ -401,6 +423,7 @@ export function PaginaSeguridadCuenta() {
         </p>
       </header>
       {aviso && <AvisoExito mensaje={aviso} />}
+      <ErroresApi error={error} />
       {contenido}
       <p className="max-w-3xl text-cuerpo-pequeno text-texto-suave">{AVISO_SIN_FACTORES}</p>
     </div>

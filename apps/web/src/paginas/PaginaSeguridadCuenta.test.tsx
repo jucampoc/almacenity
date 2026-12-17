@@ -2,7 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { eliminarTotp, obtenerEstadoMfa, regenerarCodigos } from '../api/mfa';
+import {
+  eliminarTotp,
+  nuevoTotp,
+  obtenerEstadoMfa,
+  opcionesRegistroPasskey,
+  regenerarCodigos,
+} from '../api/mfa';
+import { crearPasskey, passkeysDisponibles } from '../componentes/mfa/webauthn';
 import { crearSesion } from '../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
 import { PaginaSeguridadCuenta } from './PaginaSeguridadCuenta';
@@ -97,5 +104,58 @@ describe('PaginaSeguridadCuenta', function () {
         'No puedes quitar tu único factor. Agrega otro antes de quitar este.',
       ),
     ).toBeInTheDocument();
+  });
+
+  async function confirmarConCodigo(usuario: ReturnType<typeof userEvent.setup>) {
+    await usuario.click(screen.getByRole('button', { name: 'Usar un código de recuperación' }));
+    await usuario.type(screen.getByLabelText('Código de recuperación'), 'AAAA-BBBB-CCCC-DDDD');
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar' }));
+  }
+
+  it('al quitar un factor con un código de recuperación muestra su reemplazo', async function () {
+    vi.mocked(eliminarTotp).mockResolvedValue({
+      acceso: ACCESO,
+      codigosRecuperacion: ['EEEE-FFFF-GGGG-HHHH'],
+    });
+    const usuario = userEvent.setup();
+    renderizar(crearSesion({ completarAcceso: vi.fn().mockResolvedValue(undefined) }));
+    await usuario.click(await screen.findByRole('button', { name: 'Quitar' }));
+    await confirmarConCodigo(usuario);
+
+    expect(await screen.findByText('EEEE-FFFF-GGGG-HHHH')).toBeInTheDocument();
+    await usuario.click(screen.getByRole('button', { name: 'Ya lo guardé' }));
+    expect(screen.queryByText('EEEE-FFFF-GGGG-HHHH')).not.toBeInTheDocument();
+  });
+
+  it('al configurar otra app muestra primero el reemplazo y después la clave de la app', async function () {
+    vi.mocked(nuevoTotp).mockResolvedValue({
+      secreto: 'ABCDEFGHIJKLMNOP',
+      uri: 'otpauth://totp/x',
+      codigoReemplazo: 'EEEE-FFFF-GGGG-HHHH',
+    });
+    const usuario = userEvent.setup();
+    renderizar(crearSesion());
+    await usuario.click(await screen.findByRole('button', { name: 'Reemplazar' }));
+    await confirmarConCodigo(usuario);
+
+    expect(await screen.findByText('EEEE-FFFF-GGGG-HHHH')).toBeInTheDocument();
+    await usuario.click(screen.getByRole('button', { name: 'Ya lo guardé' }));
+    expect(await screen.findByText('ABCD EFGH IJKL MNOP')).toBeInTheDocument();
+  });
+
+  it('si la llave de acceso se cancela, muestra el error y no pierde el reemplazo', async function () {
+    vi.mocked(passkeysDisponibles).mockReturnValue(true);
+    vi.mocked(opcionesRegistroPasskey).mockResolvedValue({
+      codigoReemplazo: 'EEEE-FFFF-GGGG-HHHH',
+    } as Awaited<ReturnType<typeof opcionesRegistroPasskey>>);
+    vi.mocked(crearPasskey).mockRejectedValue(new Error('cancelada por la persona'));
+    const usuario = userEvent.setup();
+    renderizar(crearSesion());
+    await usuario.click(await screen.findByRole('button', { name: /Agregar/ }));
+    await confirmarConCodigo(usuario);
+
+    expect(await screen.findByText('EEEE-FFFF-GGGG-HHHH')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(vi.mocked(crearPasskey).mock.calls[0][0]).not.toHaveProperty('codigoReemplazo');
   });
 });

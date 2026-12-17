@@ -16,7 +16,11 @@ import { AceptacionesAccesoService } from '../cuentas/aceptaciones-acceso.servic
 import { LimitesCuentasService } from '../limites-cuentas/limites-cuentas.service';
 import { MENSAJE_ORIGEN_NO_PERMITIDO } from '../sesiones/mensajes-sesiones';
 import type { ContrasenaVerificada } from '../sesiones/sesiones-cuenta.repository';
-import { AccesoCuentaService, type ContextoAcceso } from './acceso-cuenta.service';
+import {
+  AccesoCuentaService,
+  type AccesoEmitido,
+  type ContextoAcceso,
+} from './acceso-cuenta.service';
 import { ContextoMfaService, type PeticionMfa } from './contexto-mfa.service';
 import {
   FactoresMfaService,
@@ -54,6 +58,10 @@ export interface DatosNuevoIngreso {
 export interface AccesoMfaRealizado {
   respuesta: RespuestaAccesoMfa;
   cookie: string | null;
+}
+
+interface CambioConAcceso extends CambioConCodigos {
+  emitido: AccesoEmitido;
 }
 
 interface IngresoResuelto {
@@ -193,7 +201,7 @@ export class IngresosMfaService {
     resuelto: IngresoResuelto,
     peticion: PeticionMfa,
     mensaje: string,
-    operacion: () => Promise<ResultadoCambio | CambioConCodigos | null>,
+    operacion: () => Promise<ResultadoCambio | CambioConCodigos | CambioConAcceso | null>,
   ): Promise<AccesoMfaRealizado> {
     if (resuelto.cuenta.aceptaciones) {
       await this.aceptaciones.exigir(resuelto.cuenta, resuelto.cuenta.aceptaciones.recibidas);
@@ -220,7 +228,10 @@ export class IngresosMfaService {
         correo: datos.correo,
       });
     }
-    const emitido = await this.accesos.emitir(resuelto.acceso, resultado.version, true);
+    const emitido =
+      'emitido' in resultado
+        ? resultado.emitido
+        : await this.accesos.emitir(resuelto.acceso, resultado.version, true);
     return {
       respuesta: {
         acceso: emitido.acceso,
@@ -349,8 +360,20 @@ export class IngresosMfaService {
     const resuelto = await this.resolver(peticion, aceptaciones);
     this.exigirVerificacion(resuelto);
     const factores = this.factores;
-    return this.limitado(resuelto, peticion, MENSAJE_CODIGO_MFA_INVALIDO, function () {
-      return factores.usarCodigo(resuelto.cuenta, codigo);
+    const accesos = this.accesos;
+    return this.limitado(resuelto, peticion, MENSAJE_CODIGO_MFA_INVALIDO, async function () {
+      const reconocido = await factores.reconocerCodigo(resuelto.cuenta, codigo);
+      if (!reconocido) {
+        return null;
+      }
+      const canje = await factores.canjearCodigo(
+        resuelto.cuenta,
+        reconocido,
+        async function (tx, version) {
+          return { version, emitido: await accesos.emitir(resuelto.acceso, version, true, tx) };
+        },
+      );
+      return canje ? { ...canje.resultado, codigos: [reconocido.reemplazo] } : null;
     });
   }
 }

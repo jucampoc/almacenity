@@ -24,6 +24,7 @@ const TERMINOS = {
   version: 'prueba-1',
   url: 'https://ejemplo.test/terminos',
 };
+const TX = { tx: true };
 const ACCESO = { metodo: 'heredado', tokenAcceso: 'jwt', usuario: { id: 9 } };
 
 function preparar(metodo: 'central' | 'heredado', tieneFactor: boolean) {
@@ -52,7 +53,16 @@ function preparar(metodo: 'central' | 'heredado', tieneFactor: boolean) {
     nuevoTotp: jest.fn().mockResolvedValue({ secreto: 'S', uri: 'otpauth://x' }),
     confirmarTotp: jest.fn().mockResolvedValue({ version: 3, codigos: ['A'] }),
     verificarTotp: jest.fn().mockResolvedValue({ version: 2 }),
-    usarCodigo: jest.fn().mockResolvedValue({ version: 2 }),
+    reconocerCodigo: jest
+      .fn()
+      .mockResolvedValue({ id: 5, reemplazo: 'NUEVO', hashReemplazo: 'hash' }),
+    canjearCodigo: jest.fn(async function (
+      _cuenta: unknown,
+      _codigo: unknown,
+      operacion: (tx: unknown, version: number) => Promise<unknown>,
+    ): Promise<{ resultado: unknown } | null> {
+      return { resultado: await operacion(TX, 2) };
+    }),
     opcionesRegistro: jest.fn(),
     verificarPasskey: jest.fn(),
   };
@@ -218,7 +228,7 @@ describe('IngresosMfaService', function () {
       correo: 'ana@ejemplo.test',
     };
     const { servicio, factores, limites } = preparar('central', true);
-    factores.usarCodigo.mockResolvedValueOnce(null);
+    factores.reconocerCodigo.mockResolvedValueOnce(null);
     await expect(servicio.usarCodigo(peticion(CENTRAL), 'X')).rejects.toBeInstanceOf(
       BadRequestException,
     );
@@ -233,13 +243,36 @@ describe('IngresosMfaService', function () {
 
   it('un código incorrecto cuenta un fallo y no emite acceso', async function () {
     const { servicio, factores, accesos, limites } = preparar('heredado', true);
-    factores.usarCodigo.mockResolvedValue(null);
+    factores.reconocerCodigo.mockResolvedValueOnce(null);
 
     await expect(servicio.usarCodigo(peticion(), 'AAAA')).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    expect(limites.registrarFallo).toHaveBeenCalled();
+    expect(factores.canjearCodigo).not.toHaveBeenCalled();
+    factores.canjearCodigo.mockResolvedValueOnce(null);
+    await expect(servicio.usarCodigo(peticion(), 'AAAA')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(limites.registrarFallo).toHaveBeenCalledTimes(2);
     expect(accesos.emitir).not.toHaveBeenCalled();
+  });
+
+  it('el código de recuperación emite el acceso en la transacción del canje y entrega su reemplazo', async function () {
+    const { servicio, accesos, limites } = preparar('heredado', true);
+    await expect(servicio.usarCodigo(peticion(), 'AAAA')).resolves.toEqual({
+      respuesta: { acceso: ACCESO, codigosRecuperacion: ['NUEVO'] },
+      cookie: null,
+    });
+    expect(accesos.emitir.mock.calls).toEqual([
+      [{ metodo: 'heredado', empresaId: 3, usuarioId: 9 }, 2, true, TX],
+    ]);
+    limites.registrarExito.mockClear();
+
+    const sinSesion = new ConflictException();
+    accesos.emitir.mockRejectedValue(sinSesion);
+    await expect(servicio.usarCodigo(peticion(), 'AAAA')).rejects.toBe(sinSesion);
+    expect(limites.registrarFallo).not.toHaveBeenCalled();
+    expect(limites.registrarExito).not.toHaveBeenCalled();
   });
 
   it('con el límite alcanzado no verifica el factor', async function () {
@@ -258,9 +291,13 @@ describe('IngresosMfaService', function () {
     expect(factores.opcionesRegistro).not.toHaveBeenCalled();
   });
 
-  it.each(['verificarTotp', 'usarCodigo', 'confirmarTotp'] as const)(
+  it.each([
+    ['verificarTotp', 'verificarTotp'],
+    ['usarCodigo', 'reconocerCodigo'],
+    ['confirmarTotp', 'confirmarTotp'],
+  ] as const)(
     'en la entrada central %s sin las aceptaciones vigentes no toca el factor, los límites ni emite acceso',
-    async function (operacion) {
+    async function (operacion, comprobacion) {
       const { servicio, factores, accesos, limites, aceptaciones } = preparar(
         'central',
         operacion !== 'confirmarTotp',
@@ -269,7 +306,7 @@ describe('IngresosMfaService', function () {
       aceptaciones.exigir.mockRejectedValue(pendientes);
 
       await expect(servicio[operacion](peticion(CENTRAL), '123456')).rejects.toBe(pendientes);
-      expect(factores[operacion]).not.toHaveBeenCalled();
+      expect(factores[comprobacion]).not.toHaveBeenCalled();
       expect(limites.exigir).not.toHaveBeenCalled();
       expect(accesos.emitir).not.toHaveBeenCalled();
     },

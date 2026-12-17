@@ -106,9 +106,13 @@ export class SeguridadRepository {
     });
   }
 
-  async buscarUsuarioVigente(id: number, empresaId: number): Promise<UsuarioVigente | null> {
-    const filas = await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
-      return tx.$queryRaw<UsuarioVigente[]>`
+  async buscarUsuarioVigente(
+    id: number,
+    empresaId: number,
+    tx?: Transaccion,
+  ): Promise<UsuarioVigente | null> {
+    function buscar(cliente: Transaccion) {
+      return cliente.$queryRaw<UsuarioVigente[]>`
       SELECT
         u.id,
         u.nombre,
@@ -125,7 +129,8 @@ export class SeguridadRepository {
       LEFT JOIN rol_permisos rp ON rp.rol_id = r.id AND rp.empresa_id = r.empresa_id
       WHERE u.id = ${id} AND u.empresa_id = ${empresaId} AND u.activo
       GROUP BY u.id, r.id, e.id`;
-    });
+    }
+    const filas = await (tx ? buscar(tx) : this.prisma.enEmpresaDeSesion(empresaId, buscar));
     return filas[0] ?? null;
   }
 

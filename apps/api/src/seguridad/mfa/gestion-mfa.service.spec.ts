@@ -21,18 +21,38 @@ const DUENO: UsuarioAutenticado = {
   permisos: [],
 };
 
+const TX = { tx: true };
+const RECONOCIDO = { id: 5, reemplazo: 'NUEVO', hashReemplazo: 'hash' };
+const CODIGO = { tipo: 'recuperacion' as const, codigo: 'AAAA-BBBB-CCCC-DDDD' };
+
 function preparar() {
   const repositorio = {
     eliminarTotp: jest.fn().mockResolvedValue({ version: 8 }),
     eliminarPasskey: jest.fn().mockResolvedValue({ version: 8 }),
     datosCuenta: jest.fn().mockResolvedValue({ nombre: 'Ana', correo: 'a@b.test', telefono: '3' }),
     totp: jest.fn(),
+    regenerarCodigos: jest.fn().mockResolvedValue({ version: 8, correo: 'a@b.test' }),
+    enTransaccion: jest.fn(function (
+      _empresa: number,
+      operacion: (tx: unknown) => Promise<unknown>,
+    ) {
+      return operacion(TX);
+    }),
   };
   const factores = {
     verificarTotp: jest.fn().mockResolvedValue({ version: 7 }),
-    usarCodigo: jest.fn().mockResolvedValue({ version: 7 }),
+    reconocerCodigo: jest.fn().mockResolvedValue(RECONOCIDO),
+    canjearCodigo: jest.fn(async function (
+      _cuenta: unknown,
+      _codigo: unknown,
+      operacion: (tx: unknown) => Promise<unknown>,
+    ): Promise<{ resultado: unknown } | null> {
+      return { resultado: await operacion(TX) };
+    }),
+    avisar: jest.fn(),
+    exigirClave: jest.fn(),
+    nuevoTotp: jest.fn().mockResolvedValue({ secreto: 'S', uri: 'otpauth://x' }),
     verificarPasskey: jest.fn(),
-    regenerarCodigos: jest.fn().mockResolvedValue({ version: 8, codigos: ['C1'] }),
     estado: jest.fn(),
   };
   const accesos = {
@@ -115,21 +135,66 @@ describe('GestionMfaService', function () {
   });
 
   it('tras un cambio renueva el acceso del cliente actual con la versión nueva', async function () {
-    const { servicio, accesos } = preparar();
-    const realizado = await servicio.regenerarCodigos(actual(DUENO, true), {
-      tipo: 'recuperacion',
-      codigo: 'AAAA-BBBB-CCCC-DDDD',
-    });
+    const { servicio, accesos, repositorio, factores } = preparar();
+    const realizado = await servicio.regenerarCodigos(actual(DUENO, true), CODIGO);
 
-    expect(realizado).toEqual({
-      respuesta: { acceso: { metodo: 'central' }, codigosRecuperacion: ['C1'] },
+    expect(realizado).toMatchObject({
+      respuesta: { acceso: { metodo: 'central' } },
       cookie: 'cookie',
     });
+    const entregados = realizado.respuesta.codigosRecuperacion as string[];
+    expect(entregados).toHaveLength(10);
+    expect(entregados).not.toContain('NUEVO');
+    const [tx, , hashes] = repositorio.regenerarCodigos.mock.calls[0] as [
+      unknown,
+      unknown,
+      string[],
+    ];
+    expect(tx).toBe(TX);
+    expect(hashes).toHaveLength(10);
+    expect(factores.avisar).toHaveBeenCalledWith('codigos_recuperacion_regenerados', 'a@b.test');
     expect(accesos.emitir).toHaveBeenCalledWith(
       expect.objectContaining({ metodo: 'central', codigoEmpresa: 'bodega', empresaId: 3 }),
       8,
       true,
+      TX,
     );
+  });
+
+  it('un código usado para reautenticarse se canjea con el cambio y devuelve su reemplazo', async function () {
+    const { servicio, factores, repositorio, limites } = preparar();
+    const quitado = await servicio.eliminarTotp(actual(), CODIGO);
+    expect(quitado.respuesta.codigosRecuperacion).toEqual(['NUEVO']);
+    expect(repositorio.enTransaccion).not.toHaveBeenCalled();
+    await expect(servicio.nuevoTotp(actual(), CODIGO)).resolves.toEqual({
+      secreto: 'S',
+      uri: 'otpauth://x',
+      codigoReemplazo: 'NUEVO',
+    });
+    await expect(servicio.nuevoTotp(actual(), TOTP)).resolves.not.toHaveProperty('codigoReemplazo');
+
+    repositorio.eliminarTotp.mockClear();
+    factores.canjearCodigo.mockResolvedValue(null);
+    await expect(servicio.eliminarTotp(actual(), CODIGO)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(repositorio.eliminarTotp).not.toHaveBeenCalled();
+    expect(limites.registrarFallo).toHaveBeenCalledTimes(1);
+  });
+
+  it('para otro flujo, comprobar un código no lo gasta hasta la transacción que lo usa', async function () {
+    const { servicio, factores } = preparar();
+    const factor = await servicio.verificarReautenticacion(actual(), CODIGO);
+    expect(factor.codigoReemplazo).toBe('NUEVO');
+    expect(factores.canjearCodigo).not.toHaveBeenCalled();
+    const operacion = jest.fn().mockResolvedValue('hecho');
+    await expect(factor.enTransaccion(operacion)).resolves.toBe('hecho');
+    expect(factores.canjearCodigo).toHaveBeenCalledTimes(1);
+
+    const conTotp = await servicio.verificarReautenticacion(actual(), TOTP);
+    expect(conTotp.codigoReemplazo).toBeNull();
+    await conTotp.enTransaccion(operacion);
+    expect(factores.canjearCodigo).toHaveBeenCalledTimes(1);
   });
 
   it('la reautenticación con passkey exige un origen válido para WebAuthn', async function () {

@@ -70,6 +70,12 @@ async function agregarCodigo(token: string): Promise<string> {
     await cliente.query('BEGIN');
     await cliente.query("SELECT set_config('app.empresa_id', $1, true)", [String(empresaId)]);
     await cliente.query(
+      `DELETE FROM mfa_codigos_recuperacion_cuenta c USING mfa_ingresos_cuenta i
+       WHERE c.empresa_id = i.empresa_id AND c.usuario_id = i.usuario_id
+         AND i.empresa_id = $1 AND i.identificador_hash = encode(sha256(convert_to($2, 'UTF8')), 'hex')`,
+      [empresaId, token],
+    );
+    await cliente.query(
       `INSERT INTO mfa_codigos_recuperacion_cuenta (empresa_id, usuario_id, codigo_hash)
        SELECT i.empresa_id, i.usuario_id, $2
        FROM mfa_ingresos_cuenta i

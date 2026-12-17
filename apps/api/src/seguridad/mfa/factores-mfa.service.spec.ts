@@ -2,15 +2,19 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
 import { descifrarConContexto } from '../../plataforma/mfa/cifrado-secretos';
-import { hashDeCodigoRecuperacion } from '../../plataforma/mfa/codigos-recuperacion';
 import { codigoTotp, pasoDeTiempo } from '../../plataforma/mfa/totp';
+import { TareasCuentasService } from '../cuentas/tareas-cuentas';
+import type { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
+import { buscarCodigoGuardado, hashearCodigoGuardado } from './codigos-guardados';
 import { FactoresMfaService } from './factores-mfa.service';
 import { MENSAJE_CLAVE_MFA_CUENTAS_INVALIDA } from './mensajes-mfa';
-import type { MfaCuentaRepository } from './mfa-cuenta.repository';
+import { CodigoNoCanjeado, type MfaCuentaRepository } from './mfa-cuenta.repository';
 import { contextoCifradoTotp } from './reglas-mfa';
 
 const CLAVE = randomBytes(32);
 const CUENTA = { empresaId: 3, usuarioId: 9, ingresoId: 11 };
+const CODIGO = 'ABCD-EFGH-IJKL-MNOP';
+const TX = { tx: true };
 const AHORA = Date.UTC(2026, 11, 3, 12, 0, 0);
 
 function configuracion(valor: string | undefined): ConfigService {
@@ -35,16 +39,26 @@ function preparar(valor: string | undefined = CLAVE.toString('base64')) {
     }),
     confirmarTotp: jest.fn().mockResolvedValue({ version: 5 }),
     verificarTotp: jest.fn().mockResolvedValue({ version: 4 }),
-    usarCodigo: jest.fn().mockResolvedValue({ version: 4 }),
-    regenerarCodigos: jest.fn().mockResolvedValue({ version: 6 }),
+    codigosVigentes: jest.fn().mockResolvedValue([]),
+    canjearCodigo: jest.fn().mockResolvedValue({ version: 4, correo: 'Ana@Bodega.test' }),
+    enTransaccion: jest.fn(function (
+      _empresa: number,
+      operacion: (tx: unknown) => Promise<unknown>,
+    ) {
+      return operacion(TX);
+    }),
     estado: jest.fn().mockResolvedValue({ passkeys: [], totp: false, codigosDisponibles: 0 }),
     verificarPasskey: jest.fn(),
   };
+  const envio = { avisar: jest.fn().mockResolvedValue(undefined) };
+  const tareas = new TareasCuentasService();
   const servicio = new FactoresMfaService(
     repositorio as unknown as MfaCuentaRepository,
     configuracion(valor),
+    envio as unknown as EnvioEnlacesService,
+    tareas,
   );
-  return { servicio, repositorio, almacen };
+  return { servicio, repositorio, almacen, envio, tareas };
 }
 
 describe('FactoresMfaService', function () {
@@ -82,11 +96,10 @@ describe('FactoresMfaService', function () {
     expect(resultado?.codigos).toHaveLength(10);
     const [, paso, hashes] = repositorio.confirmarTotp.mock.calls[0] as [unknown, number, string[]];
     expect(paso).toBe(pasoDeTiempo(AHORA));
-    expect(hashes).toEqual(
-      resultado!.codigos!.map(function (c) {
-        return hashDeCodigoRecuperacion(c);
-      }),
-    );
+    expect(hashes).toHaveLength(10);
+    await expect(
+      buscarCodigoGuardado(resultado!.codigos![9], [{ id: 1, hash: hashes[9] }]),
+    ).resolves.toBe(1);
     expect(hashes).not.toContain(resultado!.codigos![0]);
   });
 
@@ -101,16 +114,72 @@ describe('FactoresMfaService', function () {
     expect(repositorio.verificarTotp).not.toHaveBeenCalled();
   });
 
-  it('el código de recuperación se compara por su hash y uno mal formado no consulta', async function () {
+  it('reconocer un código no lo gasta y prepara un reemplazo distinto ya con su hash', async function () {
     const { servicio, repositorio } = preparar();
-    await servicio.usarCodigo(CUENTA, 'ABCD-EFGH-IJKL-MNOP');
-    expect(repositorio.usarCodigo).toHaveBeenCalledWith(
-      CUENTA,
-      hashDeCodigoRecuperacion('ABCD-EFGH-IJKL-MNOP'),
-    );
-    repositorio.usarCodigo.mockClear();
-    await expect(servicio.usarCodigo(CUENTA, '!!')).resolves.toBeNull();
-    expect(repositorio.usarCodigo).not.toHaveBeenCalled();
+    repositorio.codigosVigentes.mockResolvedValue([
+      { id: 5, hash: await hashearCodigoGuardado(CODIGO) },
+    ]);
+    const reconocido = await servicio.reconocerCodigo(CUENTA, CODIGO);
+
+    expect(reconocido?.id).toBe(5);
+    expect(reconocido?.reemplazo).not.toBe(CODIGO);
+    await expect(
+      buscarCodigoGuardado(reconocido!.reemplazo, [{ id: 1, hash: reconocido!.hashReemplazo }]),
+    ).resolves.toBe(1);
+    await expect(servicio.reconocerCodigo(CUENTA, 'AAAA-BBBB-CCCC-DDDD')).resolves.toBeNull();
+    expect(repositorio.canjearCodigo).not.toHaveBeenCalled();
+  });
+
+  describe('canje de un código reconocido', function () {
+    const RECONOCIDO = { id: 5, reemplazo: 'QRST-UVWX-YZ23-4567', hashReemplazo: 'hash-nuevo' };
+
+    it('canjea, ejecuta la operación en la misma transacción y avisa después, sin el código', async function () {
+      const { servicio, repositorio, envio, tareas } = preparar();
+      const operacion = jest.fn(function () {
+        expect(envio.avisar).not.toHaveBeenCalled();
+        return Promise.resolve('hecho');
+      });
+
+      await expect(servicio.canjearCodigo(CUENTA, RECONOCIDO, operacion)).resolves.toEqual({
+        resultado: 'hecho',
+      });
+      await tareas.esperar();
+      expect(repositorio.canjearCodigo).toHaveBeenCalledWith(TX, CUENTA, 5, 'hash-nuevo');
+      expect(operacion).toHaveBeenCalledWith(TX, 4);
+      expect(envio.avisar.mock.calls).toEqual([['codigo_recuperacion_usado', 'ana@bodega.test']]);
+    });
+
+    it('si ya se canjeó devuelve null y, si la operación falla, el error sale y no hay aviso', async function () {
+      const { servicio, repositorio, envio, tareas } = preparar();
+      const fallo = new Error('sin sesión');
+      await expect(
+        servicio.canjearCodigo(CUENTA, RECONOCIDO, function () {
+          return Promise.reject(fallo);
+        }),
+      ).rejects.toBe(fallo);
+      repositorio.canjearCodigo.mockRejectedValue(new CodigoNoCanjeado());
+      const operacion = jest.fn();
+      await expect(servicio.canjearCodigo(CUENTA, RECONOCIDO, operacion)).resolves.toBeNull();
+      await tareas.esperar();
+      expect(operacion).not.toHaveBeenCalled();
+      expect(envio.avisar).not.toHaveBeenCalled();
+    });
+
+    it('sin correo verificado no hay aviso, y un fallo del envío no deshace el canje', async function () {
+      const { servicio, repositorio, envio, tareas } = preparar();
+      function listo() {
+        return Promise.resolve(true);
+      }
+      repositorio.canjearCodigo.mockResolvedValueOnce({ version: 4, correo: null });
+      await servicio.canjearCodigo(CUENTA, RECONOCIDO, listo);
+      await tareas.esperar();
+      expect(envio.avisar).not.toHaveBeenCalled();
+      envio.avisar.mockRejectedValue(new Error('proveedor caído'));
+      await expect(servicio.canjearCodigo(CUENTA, RECONOCIDO, listo)).resolves.toEqual({
+        resultado: true,
+      });
+      await tareas.esperar();
+    });
   });
 
   it('una passkey que no es de la cuenta no se verifica', async function () {

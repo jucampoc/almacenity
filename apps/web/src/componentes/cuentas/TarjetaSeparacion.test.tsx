@@ -104,6 +104,35 @@ describe('TarjetaSeparacion', function () {
     });
   });
 
+  it('con un código de recuperación muestra su reemplazo aunque la tarjeta cambie de estado', async function () {
+    vi.mocked(compra.consultarSeparacion).mockResolvedValue({
+      ...ESTADO,
+      factores: {
+        requerido: false,
+        passkeys: [],
+        totp: true,
+        codigosRecuperacionDisponibles: 10,
+      },
+    });
+    vi.mocked(compra.solicitarSeparacion).mockResolvedValue({
+      mensaje: '',
+      codigoReemplazo: 'EEEE-FFFF-GGGG-HHHH',
+    });
+    const usuario = renderizar();
+    await usuario.click(await screen.findByRole('checkbox'));
+    await usuario.type(screen.getByLabelText('Tu contraseña actual'), 'clave-actual');
+    await usuario.click(screen.getByRole('button', { name: 'Solicitar la separación' }));
+    await usuario.click(screen.getByRole('button', { name: 'Usar un código de recuperación' }));
+    await usuario.type(screen.getByLabelText('Código de recuperación'), 'AAAA-BBBB-CCCC-DDDD');
+    vi.mocked(compra.consultarSeparacion).mockResolvedValue({ ...ESTADO, estado: 'sin_confirmar' });
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar' }));
+
+    expect(await screen.findByLabelText('Código de confirmación')).toBeInTheDocument();
+    expect(screen.getByText('EEEE-FFFF-GGGG-HHHH')).toBeInTheDocument();
+    await usuario.click(screen.getByRole('button', { name: 'Ya lo guardé' }));
+    expect(screen.queryByText('EEEE-FFFF-GGGG-HHHH')).not.toBeInTheDocument();
+  });
+
   it('con la contraseña equivocada muestra el error y la borra del campo', async function () {
     vi.mocked(compra.solicitarSeparacion).mockRejectedValue(
       new ErrorApi(400, ['La contraseña no es correcta']),

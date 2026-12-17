@@ -100,7 +100,12 @@ export function PaginaVerificacionMfa() {
       <Marco>
         <CodigosRecuperacion
           codigos={pendiente.codigos}
-          textoBoton="Ya los guardé, continuar"
+          reemplazo={estado?.requiere === 'verificacion'}
+          textoBoton={
+            estado?.requiere === 'verificacion'
+              ? 'Ya lo guardé, continuar'
+              : 'Ya los guardé, continuar'
+          }
           alContinuar={function () {
             void completarAcceso(pendiente.acceso).then(function () {
               navegar(origen, { replace: true });
