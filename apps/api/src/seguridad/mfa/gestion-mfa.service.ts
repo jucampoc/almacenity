@@ -69,6 +69,7 @@ function aEstadoMfa(estado: EstadoFactores, requerido: boolean): EstadoMfaCuenta
     }),
     totp: estado.totp,
     codigosRecuperacionDisponibles: estado.codigosDisponibles,
+    codigosRecuperacionDeshabilitados: estado.codigosDeshabilitados,
   };
 }
 

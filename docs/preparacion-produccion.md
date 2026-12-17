@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D243. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D244. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -273,10 +273,11 @@ Las migraciones no tienen reversión: con datos reales, volver atrás es restaur
 - [ ] Evaluar el sistema frente a todos los controles aplicables de AAL2, el nivel objetivo de las cuentas administrativas (D243). **Sin evaluar.** Hasta terminar, no afirmar que Almacenity cumple AAL2.
 - [x] Comprobar los códigos de recuperación guardados frente a NIST y corregir el almacenamiento, el reemplazo, el consumo y el aviso (D243). **Implementado y probado en una base desechable** (sección 8.27).
 - [ ] Aplicar `20270203120000_codigos_recuperacion_con_sal` antes de desplegar esa versión de la API. Sin ella, crear o reemplazar códigos falla. **Sin aplicar.**
-- [ ] Decidir el tope de fallos seguidos que deshabilita los códigos guardados y cómo se vuelven a habilitar. NIST admite 100 como máximo. **Sin decidir; bloquea usarlos en la recuperación de D243.**
+- [x] Limitar a 100 los fallos consecutivos de los códigos guardados (D244). **Implementado y probado en una base desechable** (sección 8.27).
+- [ ] Aplicar `20270204120000_limite_fallos_codigos_recuperacion` antes de desplegar esa versión de la API. Sin ella, la API falla al consultar usuarios. **Sin aplicar.**
 - [ ] Decidir si el aviso de uso de un código se reintenta, si se admite una segunda dirección y qué contacto de soporte lleva. **Sin decidir.**
 - [ ] Implementar la recuperación de las cuentas administrativas con dos pruebas, además de las dos aprobaciones del soporte (D243). **Sin implementar.**
-- [ ] Decidir qué pasa con una cuenta administrativa que perdió el código guardado o no tiene contacto de recuperación. **Sin decidir.** Mientras tanto, su recuperación no se aprueba.
+- [ ] Decidir qué pasa con una cuenta administrativa que perdió el código guardado, tiene sus códigos deshabilitados por D244 sin otro factor o no tiene contacto de recuperación. **Sin decidir.** Mientras tanto, su recuperación no se aprueba.
 - [ ] Implementar el registro, el cambio y el uso del contacto de recuperación (D242). **Sin implementar.**
 - [ ] Definir la vía excepcional para las cuentas sin factores ni contactos de recuperación previos, con evaluación de riesgos y revisión jurídica (D241). **Sin definir.** Hasta entonces siguen bloqueadas para el acceso central y conservan el acceso por teléfono.
 - [ ] Decidir qué criterios se aplican a las cuentas de clientes y de la clase `desarrollador`, que D240 no incluye. **Sin decidir.**

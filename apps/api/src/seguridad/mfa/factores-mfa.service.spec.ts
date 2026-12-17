@@ -8,7 +8,7 @@ import type { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
 import { buscarCodigoGuardado, hashearCodigoGuardado } from './codigos-guardados';
 import { FactoresMfaService } from './factores-mfa.service';
 import { MENSAJE_CLAVE_MFA_CUENTAS_INVALIDA } from './mensajes-mfa';
-import { CodigoNoCanjeado, type MfaCuentaRepository } from './mfa-cuenta.repository';
+import { CodigoNoCanjeado, CodigoYaUsado, type MfaCuentaRepository } from './mfa-cuenta.repository';
 import { contextoCifradoTotp } from './reglas-mfa';
 
 const CLAVE = randomBytes(32);
@@ -39,7 +39,8 @@ function preparar(valor: string | undefined = CLAVE.toString('base64')) {
     }),
     confirmarTotp: jest.fn().mockResolvedValue({ version: 5 }),
     verificarTotp: jest.fn().mockResolvedValue({ version: 4 }),
-    codigosVigentes: jest.fn().mockResolvedValue([]),
+    codigosVigentes: jest.fn().mockResolvedValue({ codigos: [], deshabilitados: false }),
+    registrarFalloCodigo: jest.fn().mockResolvedValue(undefined),
     canjearCodigo: jest.fn().mockResolvedValue({ version: 4, correo: 'Ana@Bodega.test' }),
     enTransaccion: jest.fn(function (
       _empresa: number,
@@ -116,9 +117,10 @@ describe('FactoresMfaService', function () {
 
   it('reconocer un código no lo gasta y prepara un reemplazo distinto ya con su hash', async function () {
     const { servicio, repositorio } = preparar();
-    repositorio.codigosVigentes.mockResolvedValue([
-      { id: 5, hash: await hashearCodigoGuardado(CODIGO) },
-    ]);
+    repositorio.codigosVigentes.mockResolvedValue({
+      codigos: [{ id: 5, hash: await hashearCodigoGuardado(CODIGO) }],
+      deshabilitados: false,
+    });
     const reconocido = await servicio.reconocerCodigo(CUENTA, CODIGO);
 
     expect(reconocido?.id).toBe(5);
@@ -126,8 +128,20 @@ describe('FactoresMfaService', function () {
     await expect(
       buscarCodigoGuardado(reconocido!.reemplazo, [{ id: 1, hash: reconocido!.hashReemplazo }]),
     ).resolves.toBe(1);
+    expect(repositorio.registrarFalloCodigo).not.toHaveBeenCalled();
     await expect(servicio.reconocerCodigo(CUENTA, 'AAAA-BBBB-CCCC-DDDD')).resolves.toBeNull();
+    expect(repositorio.registrarFalloCodigo).toHaveBeenCalledTimes(1);
     expect(repositorio.canjearCodigo).not.toHaveBeenCalled();
+  });
+
+  it('con el conjunto deshabilitado un código correcto se trata como uno equivocado', async function () {
+    const { servicio, repositorio } = preparar();
+    repositorio.codigosVigentes.mockResolvedValue({
+      codigos: [{ id: 5, hash: await hashearCodigoGuardado(CODIGO) }],
+      deshabilitados: true,
+    });
+    await expect(servicio.reconocerCodigo(CUENTA, CODIGO)).resolves.toBeNull();
+    expect(repositorio.registrarFalloCodigo).toHaveBeenCalledWith(CUENTA);
   });
 
   describe('canje de un código reconocido', function () {
@@ -163,6 +177,14 @@ describe('FactoresMfaService', function () {
       await tareas.esperar();
       expect(operacion).not.toHaveBeenCalled();
       expect(envio.avisar).not.toHaveBeenCalled();
+      expect(repositorio.registrarFalloCodigo).not.toHaveBeenCalled();
+    });
+
+    it('perder la carrera por un código ya usado cuenta como un fallo', async function () {
+      const { servicio, repositorio } = preparar();
+      repositorio.canjearCodigo.mockRejectedValue(new CodigoYaUsado());
+      await expect(servicio.canjearCodigo(CUENTA, RECONOCIDO, jest.fn())).resolves.toBeNull();
+      expect(repositorio.registrarFalloCodigo).toHaveBeenCalledTimes(1);
     });
 
     it('sin correo verificado no hay aviso, y un fallo del envío no deshace el canje', async function () {

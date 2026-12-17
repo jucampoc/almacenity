@@ -80,6 +80,7 @@ export interface EstadoMfaCuenta {
   passkeys: PasskeyCuentaResumen[];
   totp: boolean;
   codigosRecuperacionDisponibles: number;
+  codigosRecuperacionDeshabilitados: boolean;
 }
 
 export type Reautenticacion =

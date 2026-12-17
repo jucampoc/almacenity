@@ -31,6 +31,7 @@ import {
 } from './codigos-guardados';
 import {
   CodigoNoCanjeado,
+  CodigoYaUsado,
   MfaCuentaRepository,
   type ConIngreso,
   type Cuenta,
@@ -172,8 +173,10 @@ export class FactoresMfaService {
   }
 
   async reconocerCodigo(cuenta: Cuenta, codigo: string): Promise<CodigoReconocido | null> {
-    const id = await buscarCodigoGuardado(codigo, await this.repositorio.codigosVigentes(cuenta));
-    if (id === null) {
+    const { codigos, deshabilitados } = await this.repositorio.codigosVigentes(cuenta);
+    const id = await buscarCodigoGuardado(codigo, codigos);
+    if (id === null || deshabilitados) {
+      await this.repositorio.registrarFalloCodigo(cuenta);
       return null;
     }
     const reemplazo = generarCodigoRecuperacion();
@@ -202,6 +205,9 @@ export class FactoresMfaService {
       this.avisar('codigo_recuperacion_usado', correo);
       return { resultado };
     } catch (error) {
+      if (error instanceof CodigoYaUsado) {
+        await repositorio.registrarFalloCodigo(cuenta);
+      }
       if (error instanceof CodigoNoCanjeado) {
         return null;
       }

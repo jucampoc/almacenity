@@ -75,6 +75,7 @@ function crearUsuario(id: number, rol: Rol, cambios: Partial<UsuarioConRol> = {}
     correo: null,
     correoVerificadoEn: null,
     versionCredencial: 1,
+    codigosRecuperacionFallos: 0,
     contrasenaHash: 'hash-guardado',
     activo: true,
     activadaEn: new Date('2026-10-01T12:00:00.000Z'),

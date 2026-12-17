@@ -69,6 +69,7 @@ function usuarioConRol(id: number): UsuarioConRol {
     rolId: 30,
     activo: false,
     versionCredencial: 1,
+    codigosRecuperacionFallos: 0,
     activadaEn: null,
     creadoEn: VENCE,
     actualizadoEn: VENCE,

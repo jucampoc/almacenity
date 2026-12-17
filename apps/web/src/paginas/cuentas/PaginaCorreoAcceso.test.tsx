@@ -104,6 +104,7 @@ describe('PaginaCorreoAcceso', function () {
       passkeys: [],
       totp: true,
       codigosRecuperacionDisponibles: 10,
+      codigosRecuperacionDeshabilitados: false,
     });
     solicitar.mockResolvedValue({ mensaje: MENSAJE, codigoReemplazo: 'EEEE-FFFF-GGGG-HHHH' });
     const usuario = userEvent.setup();

@@ -6,7 +6,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type pg from 'pg';
 import request from 'supertest';
-import type { IngresoMfaPendiente, RespuestaAccesoMfa } from '@almacenity/tipos';
+import type { EstadoMfaCuenta, IngresoMfaPendiente, RespuestaAccesoMfa } from '@almacenity/tipos';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -19,32 +19,41 @@ import {
   generarCodigoRecuperacion,
   hashDeCodigoRecuperacion,
 } from './../src/plataforma/mfa/codigos-recuperacion';
+import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { hashearContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
 import { FactoresMfaService } from './../src/seguridad/mfa/factores-mfa.service';
+import { MENSAJE_CODIGO_MFA_INVALIDO } from './../src/seguridad/mfa/mensajes-mfa';
+import { MfaCuentaRepository } from './../src/seguridad/mfa/mfa-cuenta.repository';
 import {
   generarIdentificadorSesionCuenta,
   hashDeSesionCuenta,
 } from './../src/seguridad/sesiones/reglas-sesiones';
+import { AutenticadorWebauthn, type OpcionesDesafio } from './autenticador-webauthn';
 import { borrarEmpresasDePrueba, registrarLimpiezaDeEmpresa } from './borrar-empresa-de-prueba';
 import {
+  ACEPTACIONES_E2E,
   cookieDeSesionCentral,
   ENCABEZADO_MFA,
+  enlaceRecibido,
   enrolarTotp,
   entrarCentral,
   mensajesPara,
   peticionCentral,
   type SesionCentral,
 } from './cuentas-e2e';
-import { hostDeEmpresa } from './dominio-e2e';
+import { DOMINIO_E2E, hostDeEmpresa, ORIGEN_CENTRAL_E2E } from './dominio-e2e';
 import { desactivarMfaAutomatico, reactivarMfaAutomatico } from './mfa-automatico-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
 
 const CLAVE = 'clave-codigos-guardados-1';
+const CLAVE_NUEVA = 'clave-codigos-guardados-2';
+const QUINCE_MINUTOS = 16 * 60;
 const MFA = '/api/seguridad/mfa';
 const SEPARACION = '/api/ventas/compra/perfil/separacion';
 const PRISMA = join(__dirname, '..', 'prisma');
 const NOMBRE_MIGRACION = '20270203120000_codigos_recuperacion_con_sal';
+const NOMBRE_MIGRACION_LIMITE = '20270204120000_limite_fallos_codigos_recuperacion';
 const FORMATO_NUEVO = /^pbkdf2-sha256\$600000\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/;
 const ASUNTO_USADO = /código de recuperación/i;
 const VARIABLES: Record<string, string> = {
@@ -68,6 +77,7 @@ interface Cuenta {
 
 interface Enrolada extends Cuenta {
   codigos: string[];
+  secreto: string;
   sesion: SesionCentral;
 }
 
@@ -83,7 +93,9 @@ function estados(respuestas: request.Response[]): number[] {
     .sort();
 }
 
-describe('Códigos de recuperación guardados, D243 (e2e)', function () {
+jest.setTimeout(30_000);
+
+describe('Códigos de recuperación guardados, D243 y D244 (e2e)', function () {
   const previas: Record<string, string | undefined> = {};
   const creadas: number[] = [];
   const registros: string[] = [];
@@ -136,12 +148,13 @@ describe('Códigos de recuperación guardados, D243 (e2e)', function () {
   }
 
   async function enrolar(cuenta: Cuenta): Promise<Enrolada> {
-    const { respuesta } = await enrolarTotp(app, await ingresar(cuenta));
+    const { respuesta, secreto } = await enrolarTotp(app, await ingresar(cuenta));
     const codigos = (respuesta.body as RespuestaAccesoMfa).codigosRecuperacion as string[];
     secretos.push(...codigos);
     return {
       ...cuenta,
       codigos,
+      secreto,
       sesion: {
         cookie: cookieDeSesionCentral(respuesta) as string,
         codigoEmpresa: cuenta.empresa.codigo,
@@ -545,6 +558,350 @@ describe('Códigos de recuperación guardados, D243 (e2e)', function () {
     });
   });
 
+  describe('límite de fallos consecutivos, D244', function () {
+    async function fallos(cuenta: Cuenta): Promise<number> {
+      const { rows } = await poolPropietario().query<{ fallos: number }>(
+        'SELECT codigos_recuperacion_fallos AS fallos FROM usuarios WHERE id = $1',
+        [cuenta.id],
+      );
+      return rows[0].fallos;
+    }
+
+    async function fijarFallos(cuenta: Cuenta, cantidad: number): Promise<void> {
+      await poolPropietario().query(
+        'UPDATE usuarios SET codigos_recuperacion_fallos = $2 WHERE id = $1',
+        [cuenta.id, cantidad],
+      );
+    }
+
+    function totp(cuenta: Enrolada): string {
+      return codigoTotp(cuenta.secreto, pasoDeTiempo(Date.now()) + 1);
+    }
+
+    function enIngreso(ruta: string, token: string) {
+      return peticionCentral(app, 'post', `${MFA}/ingreso${ruta}`).set(ENCABEZADO_MFA, token);
+    }
+
+    function regenerarCon(cuenta: Enrolada, reautenticacion: object) {
+      return peticionCentral(app, 'post', `${MFA}/codigos-recuperacion`, cuenta.sesion).send({
+        reautenticacion,
+      });
+    }
+
+    async function estadoDe(sesion: SesionCentral): Promise<EstadoMfaCuenta> {
+      const respuesta = await peticionCentral(app, 'get', MFA, sesion).expect(200);
+      return respuesta.body as EstadoMfaCuenta;
+    }
+
+    it('suma en un solo contador los fallos con códigos distintos, ya usados o mal escritos, al entrar y al reautenticarse', async function () {
+      const cuenta = await enrolar(await crearCuenta());
+      const ajena = await enrolar(await crearCuenta());
+      reemplazoDe(await usar(cuenta, cuenta.codigos[0], 200));
+      expect(await fallos(cuenta)).toBe(0);
+
+      await usar(cuenta, generarCodigoRecuperacion(), 400);
+      await adelantar(20);
+      await usar(cuenta, cuenta.codigos[0], 400);
+      await adelantar(20);
+      await usar(cuenta, 'no-es-un-codigo', 400);
+      await gestionar(cuenta.sesion, `${MFA}/totp`, generarCodigoRecuperacion()).expect(400);
+      expect(await fallos(cuenta)).toBe(4);
+      expect(await fallos(ajena)).toBe(0);
+    });
+
+    it('el freno de cinco fallos en 15 minutos es independiente y sus rechazos no cuentan', async function () {
+      const cuenta = await enrolar(await crearCuenta());
+      const token = await ingresar(cuenta);
+      for (let intento = 0; intento < 5; intento += 1) {
+        await conCodigo(token, generarCodigoRecuperacion()).expect(400);
+        await adelantar(20);
+      }
+      await conCodigo(token, generarCodigoRecuperacion()).expect(429);
+      expect(await fallos(cuenta)).toBe(5);
+      await adelantar(QUINCE_MINUTOS);
+      await usar(cuenta, generarCodigoRecuperacion(), 400);
+      expect(await fallos(cuenta)).toBe(6);
+    });
+
+    it('esperar, entrar con otro factor, cambiar la contraseña o recibir códigos sin reautenticarse no borra los fallos', async function () {
+      const cuenta = await enrolar(await crearCuenta());
+      await fijarFallos(cuenta, 60);
+      await adelantar(QUINCE_MINUTOS);
+      expect(await fallos(cuenta)).toBe(60);
+
+      await enIngreso('/totp/verificar', await ingresar(cuenta))
+        .send({ codigo: totp(cuenta), aceptaciones: ACEPTACIONES_E2E })
+        .expect(200);
+      expect(await fallos(cuenta)).toBe(60);
+
+      await peticionCentral(app, 'post', '/api/seguridad/restablecimiento')
+        .send({ codigoEmpresa: empresa.codigo, correo: cuenta.correo })
+        .expect(202);
+      await app.get(TareasCuentasService).esperar();
+      await peticionCentral(app, 'post', '/api/seguridad/restablecimiento/completar')
+        .send({
+          codigoEmpresa: empresa.codigo,
+          token: enlaceRecibido(buzon, cuenta.correo).token,
+          contrasena: CLAVE_NUEVA,
+        })
+        .expect(200);
+      expect(await fallos(cuenta)).toBe(60);
+
+      await poolPropietario().query('DELETE FROM mfa_totp_cuenta WHERE usuario_id = $1', [
+        cuenta.id,
+      ]);
+      const entrada = await entrarCentral(app, empresa.codigo, cuenta.correo, CLAVE_NUEVA);
+      const { token } = (entrada.body as { mfa: IngresoMfaPendiente }).mfa;
+      const { respuesta } = await enrolarTotp(app, token);
+      const recibidos = (respuesta.body as RespuestaAccesoMfa).codigosRecuperacion as string[];
+      secretos.push(...recibidos);
+      expect(recibidos).toHaveLength(10);
+      expect(await fallos(cuenta)).toBe(60);
+    });
+
+    it('con 99 fallos un código válido sirve y reinicia el contador', async function () {
+      const cuenta = await enrolar(await crearCuenta());
+      await fijarFallos(cuenta, 99);
+      reemplazoDe(await usar(cuenta, cuenta.codigos[0], 200));
+      expect(await fallos(cuenta)).toBe(0);
+      await usar(cuenta, generarCodigoRecuperacion(), 400);
+      expect(await fallos(cuenta)).toBe(1);
+    });
+
+    it('un código válido cuya operación se deshace ni suma ni reinicia', async function () {
+      const cuenta = await enrolar(await crearCuenta());
+      await fijarFallos(cuenta, 99);
+      await abrirSesiones(cuenta, 4);
+      await usar(cuenta, cuenta.codigos[0], 409);
+      expect(await fallos(cuenta)).toBe(99);
+      expect(await conteo(cuenta)).toEqual({ usados: 0, vigentes: 10 });
+    });
+
+    it('el fallo 100 deshabilita solo los códigos, con la misma respuesta que un código equivocado', async function () {
+      const cuenta = await enrolar(await crearCuenta());
+      await fijarFallos(cuenta, 98);
+      await usar(cuenta, generarCodigoRecuperacion(), 400);
+      expect(await fallos(cuenta)).toBe(99);
+      expect(await estadoDe(cuenta.sesion)).toMatchObject({
+        codigosRecuperacionDisponibles: 10,
+        codigosRecuperacionDeshabilitados: false,
+      });
+      await adelantar(20);
+      const ultimo = await usar(cuenta, generarCodigoRecuperacion(), 400);
+      expect(await fallos(cuenta)).toBe(100);
+      await adelantar(QUINCE_MINUTOS);
+
+      const equivocado = await usar(cuenta, generarCodigoRecuperacion(), 400);
+      await adelantar(20);
+      const correcto = await usar(cuenta, cuenta.codigos[0], 400);
+      expect((correcto.body as { message: unknown }).message).toEqual(MENSAJE_CODIGO_MFA_INVALIDO);
+      expect(correcto.body).toEqual(equivocado.body);
+      expect(correcto.body).toEqual(ultimo.body);
+      expect(await fallos(cuenta)).toBe(100);
+      expect(await conteo(cuenta)).toEqual({ usados: 0, vigentes: 10 });
+      expect(await estadoDe(cuenta.sesion)).toMatchObject({
+        totp: true,
+        codigosRecuperacionDisponibles: 0,
+        codigosRecuperacionDeshabilitados: true,
+      });
+
+      const entrada = await enIngreso('/totp/verificar', await ingresar(cuenta))
+        .send({ codigo: totp(cuenta), aceptaciones: ACEPTACIONES_E2E })
+        .expect(200);
+      expect(cookieDeSesionCentral(entrada)).not.toBeNull();
+      expect(await fallos(cuenta)).toBe(100);
+    });
+
+    it('con los códigos deshabilitados la llave de acceso sigue sirviendo para entrar y para generar una lista nueva', async function () {
+      const cuenta = await enrolar(await crearCuenta());
+      const autenticador = new AutenticadorWebauthn(ORIGEN_CENTRAL_E2E, DOMINIO_E2E);
+      const registro = await gestionar(
+        cuenta.sesion,
+        `${MFA}/passkeys/opciones-registro`,
+        cuenta.codigos[0],
+      ).expect(200);
+      secretos.push((registro.body as { codigoReemplazo: string }).codigoReemplazo);
+      const registrada = await peticionCentral(
+        app,
+        'post',
+        `${MFA}/passkeys/registro`,
+        cuenta.sesion,
+      )
+        .send({ respuesta: autenticador.registro(registro.body as OpcionesDesafio) })
+        .expect(200);
+      const sesion = {
+        cookie: cookieDeSesionCentral(registrada) as string,
+        codigoEmpresa: empresa.codigo,
+      };
+      await fijarFallos(cuenta, 100);
+
+      const token = await ingresar(cuenta);
+      const opciones = await enIngreso('/passkeys/opciones', token).expect(200);
+      await enIngreso('/passkeys/verificar', token)
+        .send({
+          respuesta: autenticador.autenticacion(opciones.body as OpcionesDesafio),
+          aceptaciones: ACEPTACIONES_E2E,
+        })
+        .expect(200);
+      expect(await fallos(cuenta)).toBe(100);
+
+      const desafio = await peticionCentral(
+        app,
+        'post',
+        `${MFA}/reautenticacion/opciones`,
+        sesion,
+      ).expect(200);
+      const regenerados = await regenerarCon(
+        { ...cuenta, sesion },
+        {
+          tipo: 'passkey',
+          respuesta: autenticador.autenticacion(desafio.body as OpcionesDesafio),
+        },
+      ).expect(200);
+      secretos.push(...((regenerados.body as RespuestaAccesoMfa).codigosRecuperacion as string[]));
+      expect(await fallos(cuenta)).toBe(0);
+    });
+
+    it('generar una lista nueva con otro factor válido reinicia el contador, y con uno inválido no', async function () {
+      const cuenta = await enrolar(await crearCuenta());
+      await fijarFallos(cuenta, 100);
+      await regenerarCon(cuenta, { tipo: 'totp', codigo: 'abcdef' }).expect(400);
+      expect(await fallos(cuenta)).toBe(100);
+      await adelantar(20);
+
+      const regenerados = await regenerarCon(cuenta, {
+        tipo: 'totp',
+        codigo: totp(cuenta),
+      }).expect(200);
+      const nuevos = (regenerados.body as RespuestaAccesoMfa).codigosRecuperacion as string[];
+      secretos.push(...nuevos);
+      expect(await fallos(cuenta)).toBe(0);
+      await usar(cuenta, cuenta.codigos[0], 400);
+      expect(await fallos(cuenta)).toBe(1);
+      await adelantar(20);
+      reemplazoDe(await usar(cuenta, nuevos[0], 200));
+      expect(await fallos(cuenta)).toBe(0);
+    });
+
+    it('los fallos simultáneos no se pierden ni pasan de 100', async function () {
+      const cuenta = await enrolar(await crearCuenta());
+      const repositorio = app.get(MfaCuentaRepository);
+      const quien = { empresaId: empresa.id, usuarioId: cuenta.id };
+      await Promise.all(
+        Array.from({ length: 40 }, function () {
+          return repositorio.registrarFalloCodigo(quien);
+        }),
+      );
+      expect(await fallos(cuenta)).toBe(40);
+      await fijarFallos(cuenta, 95);
+      await Promise.all(
+        Array.from({ length: 20 }, function () {
+          return repositorio.registrarFalloCodigo(quien);
+        }),
+      );
+      expect(await fallos(cuenta)).toBe(100);
+    });
+
+    it('si el conjunto se deshabilita mientras se comprueba un código correcto, ese código no entra', async function () {
+      const cuenta = await enrolar(await crearCuenta());
+      await fijarFallos(cuenta, 99);
+      const factores = app.get(FactoresMfaService);
+      const reconocer = factores.reconocerCodigo.bind(factores);
+      jest
+        .spyOn(factores, 'reconocerCodigo')
+        .mockImplementationOnce(async function (quien, codigo) {
+          const reconocido = await reconocer(quien, codigo);
+          expect(reconocido).not.toBeNull();
+          await app.get(MfaCuentaRepository).registrarFalloCodigo(quien);
+          return reconocido;
+        });
+      const respuesta = await usar(cuenta, cuenta.codigos[0], 400);
+      expect(cookieDeSesionCentral(respuesta)).toBeNull();
+      expect(await fallos(cuenta)).toBe(100);
+      expect(await conteo(cuenta)).toEqual({ usados: 0, vigentes: 10 });
+    });
+
+    it('con 99 fallos, un código correcto y varios equivocados a la vez dejan un resultado coherente', async function () {
+      const cuenta = await enrolar(await crearCuenta());
+      await fijarFallos(cuenta, 99);
+      const ingresos: string[] = [];
+      for (let numero = 0; numero < 4; numero += 1) {
+        ingresos.push(await ingresar(cuenta));
+      }
+      const [correcto, ...equivocados] = await Promise.all([
+        conCodigo(ingresos[0], cuenta.codigos[0]),
+        ...ingresos.slice(1).map(function (token) {
+          return conCodigo(token, generarCodigoRecuperacion());
+        }),
+      ]);
+      expect(estados(equivocados)).toEqual([400, 400, 400]);
+      if (correcto.status === 200) {
+        reemplazoDe(correcto);
+        expect(await fallos(cuenta)).toBeLessThanOrEqual(3);
+        expect(await conteo(cuenta)).toEqual({ usados: 1, vigentes: 10 });
+      } else {
+        expect(correcto.status).toBe(400);
+        expect(await fallos(cuenta)).toBe(100);
+        expect(await conteo(cuenta)).toEqual({ usados: 0, vigentes: 10 });
+      }
+    });
+
+    it('sin otro factor no hay ruta alternativa que vuelva a habilitar los códigos', async function () {
+      const cuenta = await enrolar(await crearCuenta());
+      const original = await filas(cuenta);
+      await fijarFallos(cuenta, 100);
+      const [codigo] = cuenta.codigos;
+
+      for (const ruta of [
+        '/codigos-recuperacion',
+        '/totp',
+        '/totp/eliminar',
+        '/passkeys/opciones-registro',
+      ]) {
+        await gestionar(cuenta.sesion, `${MFA}${ruta}`, codigo).expect(400);
+        await adelantar(QUINCE_MINUTOS);
+      }
+      await gestionar(cuenta.sesion, '/api/seguridad/perfil/correo', codigo, {
+        correoNuevo: `nuevo.${sufijo()}@prueba.co`,
+        contrasena: CLAVE,
+      }).expect(400);
+      await adelantar(QUINCE_MINUTOS);
+      await peticionCentral(app, 'post', `${MFA}/totp/confirmar`, cuenta.sesion)
+        .send({ codigo: '123456' })
+        .expect(409);
+      await peticionCentral(app, 'post', `${MFA}/codigos-recuperacion`, cuenta.sesion)
+        .send({})
+        .expect(400);
+
+      const token = await ingresar(cuenta);
+      await enIngreso('/totp', token).expect(409);
+      await enIngreso('/totp/confirmar', token)
+        .send({ codigo: '123456', aceptaciones: ACEPTACIONES_E2E })
+        .expect(409);
+      await enIngreso('/passkeys/opciones-registro', token).expect(409);
+      await conCodigo(token, codigo).expect(400);
+
+      const servidor = app.getHttpServer();
+      const host = hostDeEmpresa(empresa.codigo);
+      const inicio = await request(servidor)
+        .post('/api/seguridad/iniciar-sesion')
+        .set('Host', host)
+        .send({ telefono: cuenta.telefono, contrasena: CLAVE })
+        .expect(200);
+      expect(inicio.body).not.toHaveProperty('tokenAcceso');
+      await adelantar(QUINCE_MINUTOS);
+      await request(servidor)
+        .post(`${MFA}/ingreso/recuperacion`)
+        .set('Host', host)
+        .set(ENCABEZADO_MFA, (inicio.body as { mfa: IngresoMfaPendiente }).mfa.token)
+        .send({ codigo })
+        .expect(400);
+
+      expect(await fallos(cuenta)).toBe(100);
+      expect(await filas(cuenta)).toEqual(original);
+    });
+  });
+
   describe('migración y reversión', function () {
     const MIGRACION = readFileSync(join(PRISMA, 'migrations', NOMBRE_MIGRACION, 'migration.sql'));
     const REVERSION = readFileSync(join(PRISMA, 'reversiones', `${NOMBRE_MIGRACION}.sql`));
@@ -590,6 +947,35 @@ describe('Códigos de recuperación guardados, D243 (e2e)', function () {
         await cliente.query(MIGRACION.toString());
         expect(await restriccion(cliente)).toBe(vigente);
         expect((await cliente.query<{ total: number }>(conteoDe)).rows).toEqual(antes.rows);
+      });
+    });
+
+    it('el contador de D244 solo se puede revertir sin fallos registrados y vuelve a nacer en cero', async function () {
+      const cuenta = await enrolar(await crearCuenta());
+      const migracion = readFileSync(
+        join(PRISMA, 'migrations', NOMBRE_MIGRACION_LIMITE, 'migration.sql'),
+      ).toString();
+      const reversion = readFileSync(
+        join(PRISMA, 'reversiones', `${NOMBRE_MIGRACION_LIMITE}.sql`),
+      ).toString();
+      const fijar = 'UPDATE usuarios SET codigos_recuperacion_fallos = $2 WHERE id = $1';
+      await enTransaccionRevertida(async function (cliente) {
+        await cliente.query(fijar, [cuenta.id, 1]);
+        await expect(cliente.query(reversion)).rejects.toThrow(/Hay fallos de códigos/);
+      });
+      await enTransaccionRevertida(async function (cliente) {
+        await expect(cliente.query(fijar, [cuenta.id, 101])).rejects.toThrow(
+          /usuarios_codigos_recuperacion_fallos_check/,
+        );
+      });
+      await enTransaccionRevertida(async function (cliente) {
+        await cliente.query('UPDATE usuarios SET codigos_recuperacion_fallos = 0');
+        await cliente.query(reversion);
+        await cliente.query(migracion);
+        const { rows } = await cliente.query<{ maximo: number }>(
+          'SELECT max(codigos_recuperacion_fallos) AS maximo FROM usuarios',
+        );
+        expect(rows).toEqual([{ maximo: 0 }]);
       });
     });
   });

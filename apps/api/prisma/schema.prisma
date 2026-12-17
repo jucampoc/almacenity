@@ -493,20 +493,21 @@ model DesafioWebauthnOperador {
 }
 
 model Usuario {
-  id                 Int          @id @default(autoincrement())
-  empresaId          Int          @map("empresa_id")
-  nombre             String
-  telefono           String?
-  correo             String?
-  correoVerificadoEn DateTime?    @map("correo_verificado_en") @db.Timestamptz(3)
-  contrasenaHash     String?      @map("contrasena_hash")
-  clase              ClaseUsuario @default(empleado)
-  rolId              Int?         @map("rol_id")
-  activo             Boolean      @default(true)
-  versionCredencial  Int          @default(1) @map("version_credencial")
-  activadaEn         DateTime?    @default(now()) @map("activada_en") @db.Timestamptz(3)
-  creadoEn           DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn      DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  id                        Int          @id @default(autoincrement())
+  empresaId                 Int          @map("empresa_id")
+  nombre                    String
+  telefono                  String?
+  correo                    String?
+  correoVerificadoEn        DateTime?    @map("correo_verificado_en") @db.Timestamptz(3)
+  contrasenaHash            String?      @map("contrasena_hash")
+  clase                     ClaseUsuario @default(empleado)
+  rolId                     Int?         @map("rol_id")
+  activo                    Boolean      @default(true)
+  versionCredencial         Int          @default(1) @map("version_credencial")
+  codigosRecuperacionFallos Int          @default(0) @map("codigos_recuperacion_fallos")
+  activadaEn                DateTime?    @default(now()) @map("activada_en") @db.Timestamptz(3)
+  creadoEn                  DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn             DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   rolAsignado                 RolEmpresa?                   @relation("RolDelUsuario", fields: [empresaId, rolId, clase], references: [empresaId, id, clase], onDelete: Restrict, onUpdate: Restrict, map: "usuarios_rol_id_fkey")
   rolPermisosAsignados        RolPermiso[]                  @relation("RolPermisosAsignados")

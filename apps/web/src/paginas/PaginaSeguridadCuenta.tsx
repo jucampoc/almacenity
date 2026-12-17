@@ -63,6 +63,15 @@ function errorDePasskey(motivo: unknown): unknown {
     : motivo;
 }
 
+function textoCodigos(estado: EstadoMfaCuenta): string {
+  if (estado.codigosRecuperacionDeshabilitados) {
+    return 'Tus códigos quedaron deshabilitados por demasiados intentos fallidos. Para volver a tenerlos, genera códigos nuevos con tu llave de acceso o tu app.';
+  }
+  return estado.codigosRecuperacionDisponibles === 1
+    ? 'Te queda 1 código sin usar.'
+    : `Te quedan ${estado.codigosRecuperacionDisponibles} códigos sin usar.`;
+}
+
 export function Reautenticar({
   estado,
   alConfirmar,
@@ -72,7 +81,9 @@ export function Reautenticar({
 }) {
   const [error, asignarError] = useState<unknown>(null);
   const [ocupado, asignarOcupado] = useState(false);
-  const [conRecuperacion, asignarConRecuperacion] = useState(!estado.totp);
+  const [recuperacionElegida, asignarConRecuperacion] = useState(!estado.totp);
+  const admiteRecuperacion = !estado.codigosRecuperacionDeshabilitados;
+  const conRecuperacion = admiteRecuperacion && recuperacionElegida;
 
   return (
     <div className="flex flex-col gap-3">
@@ -106,7 +117,12 @@ export function Reautenticar({
         </button>
       )}
       <ErroresApi error={error} />
-      {conRecuperacion ? (
+      {!admiteRecuperacion && (
+        <p className="text-cuerpo text-texto-suave">
+          Tus códigos de recuperación están deshabilitados y no sirven para confirmar.
+        </p>
+      )}
+      {conRecuperacion && (
         <FormularioCodigoMfa
           id="reautenticacion-recuperacion"
           etiqueta="Código de recuperación"
@@ -116,7 +132,8 @@ export function Reautenticar({
             return alConfirmar({ tipo: 'recuperacion', codigo });
           }}
         />
-      ) : (
+      )}
+      {!conRecuperacion && estado.totp && (
         <>
           <FormularioCodigoMfa
             id="reautenticacion-totp"
@@ -126,15 +143,17 @@ export function Reautenticar({
               return alConfirmar({ tipo: 'totp', codigo });
             }}
           />
-          <button
-            type="button"
-            className={`${CLASES_BOTON_TEXTO} self-start`}
-            onClick={function () {
-              asignarConRecuperacion(true);
-            }}
-          >
-            Usar un código de recuperación
-          </button>
+          {admiteRecuperacion && (
+            <button
+              type="button"
+              className={`${CLASES_BOTON_TEXTO} self-start`}
+              onClick={function () {
+                asignarConRecuperacion(true);
+              }}
+            >
+              Usar un código de recuperación
+            </button>
+          )}
         </>
       )}
     </div>
@@ -394,11 +413,7 @@ export function PaginaSeguridadCuenta() {
           titulo="Códigos de recuperación"
           icono={<ListChecks size={TAMANO_ICONO.nav} aria-hidden="true" />}
         >
-          <p className="text-cuerpo text-texto-suave">
-            {estado.codigosRecuperacionDisponibles === 1
-              ? 'Te queda 1 código sin usar.'
-              : `Te quedan ${estado.codigosRecuperacionDisponibles} códigos sin usar.`}
-          </p>
+          <p className="text-cuerpo text-texto-suave">{textoCodigos(estado)}</p>
           <button
             type="button"
             className={`${CLASES_BOTON_SECUNDARIO} mt-auto`}

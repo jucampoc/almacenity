@@ -16,6 +16,8 @@ export const PARAMETROS_CODIGO_GUARDADO = {
   longitudHash: 32,
 } as const;
 
+export const MAXIMO_FALLOS_CODIGOS = 100;
+
 export interface CodigoGuardado {
   id: number;
   hash: string;

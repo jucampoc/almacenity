@@ -7,7 +7,7 @@ import {
 } from '../cuentas/aceptaciones-acceso.repository';
 import type { Transaccion } from '../seguridad.repository';
 import type { ContrasenaVerificada } from '../sesiones/sesiones-cuenta.repository';
-import type { CodigoGuardado } from './codigos-guardados';
+import { MAXIMO_FALLOS_CODIGOS, type CodigoGuardado } from './codigos-guardados';
 
 export type MetodoIngreso = 'central' | 'heredado';
 export type TipoDesafio = 'registro' | 'autenticacion';
@@ -51,6 +51,12 @@ export interface EstadoFactores {
   passkeys: PasskeyGuardada[];
   totp: boolean;
   codigosDisponibles: number;
+  codigosDeshabilitados: boolean;
+}
+
+export interface CodigosVigentes {
+  codigos: CodigoGuardado[];
+  deshabilitados: boolean;
 }
 
 export interface Cuenta {
@@ -80,6 +86,7 @@ export interface CambioDeCodigos {
 }
 
 export class CodigoNoCanjeado extends Error {}
+export class CodigoYaUsado extends CodigoNoCanjeado {}
 
 interface FilaPasskey {
   id: number;
@@ -172,6 +179,20 @@ async function reemplazarCodigos(tx: Transaccion, cuenta: Cuenta, hashes: string
     DELETE FROM mfa_codigos_recuperacion_cuenta
     WHERE empresa_id = ${cuenta.empresaId} AND usuario_id = ${cuenta.usuarioId}`;
   await insertarCodigos(tx, cuenta, hashes);
+}
+
+async function codigosDeshabilitados(tx: Transaccion, cuenta: Cuenta): Promise<boolean> {
+  const filas = await tx.$queryRaw<{ fallos: number }[]>`
+    SELECT codigos_recuperacion_fallos AS "fallos" FROM usuarios
+    WHERE empresa_id = ${cuenta.empresaId} AND id = ${cuenta.usuarioId}`;
+  return (filas[0]?.fallos ?? MAXIMO_FALLOS_CODIGOS) >= MAXIMO_FALLOS_CODIGOS;
+}
+
+async function reiniciarFallosCodigos(tx: Transaccion, cuenta: Cuenta): Promise<void> {
+  await tx.$executeRaw`
+    UPDATE usuarios SET codigos_recuperacion_fallos = 0
+    WHERE empresa_id = ${cuenta.empresaId} AND id = ${cuenta.usuarioId}
+      AND codigos_recuperacion_fallos > 0`;
 }
 
 async function consumirDesafio(
@@ -293,6 +314,7 @@ export class MfaCuentaRepository {
         (SELECT count(*)::int FROM mfa_codigos_recuperacion_cuenta
           WHERE empresa_id = ${cuenta.empresaId} AND usuario_id = ${cuenta.usuarioId}
             AND usado_en IS NULL) AS "codigos"`;
+      const deshabilitados = await codigosDeshabilitados(tx, cuenta);
       return {
         passkeys: passkeys.map(function (fila) {
           return {
@@ -306,7 +328,8 @@ export class MfaCuentaRepository {
           };
         }),
         totp: resumen[0]?.totp === true,
-        codigosDisponibles: resumen[0]?.codigos ?? 0,
+        codigosDisponibles: deshabilitados ? 0 : (resumen[0]?.codigos ?? 0),
+        codigosDeshabilitados: deshabilitados,
       };
     });
   }
@@ -399,13 +422,23 @@ export class MfaCuentaRepository {
     });
   }
 
-  codigosVigentes(cuenta: Cuenta): Promise<CodigoGuardado[]> {
-    return this.prisma.enEmpresaDeSesion(cuenta.empresaId, function (tx) {
-      return tx.$queryRaw<CodigoGuardado[]>`
+  codigosVigentes(cuenta: Cuenta): Promise<CodigosVigentes> {
+    return this.prisma.enEmpresaDeSesion(cuenta.empresaId, async function (tx) {
+      const codigos = await tx.$queryRaw<CodigoGuardado[]>`
         SELECT id, codigo_hash AS "hash" FROM mfa_codigos_recuperacion_cuenta
         WHERE empresa_id = ${cuenta.empresaId} AND usuario_id = ${cuenta.usuarioId}
           AND usado_en IS NULL
         ORDER BY id`;
+      return { codigos, deshabilitados: await codigosDeshabilitados(tx, cuenta) };
+    });
+  }
+
+  async registrarFalloCodigo(cuenta: Cuenta): Promise<void> {
+    await this.prisma.enEmpresaDeSesion(cuenta.empresaId, function (tx) {
+      return tx.$executeRaw`
+        UPDATE usuarios SET codigos_recuperacion_fallos = codigos_recuperacion_fallos + 1
+        WHERE empresa_id = ${cuenta.empresaId} AND id = ${cuenta.usuarioId}
+          AND codigos_recuperacion_fallos < ${MAXIMO_FALLOS_CODIGOS}`;
     });
   }
 
@@ -416,7 +449,11 @@ export class MfaCuentaRepository {
     hashReemplazo: string,
   ): Promise<CambioDeCodigos> {
     const version = await bloquearCuenta(tx, cuenta);
-    if (version === null || !(await completarIngreso(tx, cuenta, version))) {
+    if (
+      version === null ||
+      (await codigosDeshabilitados(tx, cuenta)) ||
+      !(await completarIngreso(tx, cuenta, version))
+    ) {
       throw new CodigoNoCanjeado();
     }
     const filas = await tx.$executeRaw`
@@ -424,9 +461,10 @@ export class MfaCuentaRepository {
       WHERE id = ${codigoId} AND empresa_id = ${cuenta.empresaId}
         AND usuario_id = ${cuenta.usuarioId} AND usado_en IS NULL`;
     if (filas !== 1) {
-      throw new CodigoNoCanjeado();
+      throw new CodigoYaUsado();
     }
     await insertarCodigos(tx, cuenta, [hashReemplazo]);
+    await reiniciarFallosCodigos(tx, cuenta);
     return { version, correo: await correoVerificado(tx, cuenta) };
   }
 
@@ -546,6 +584,7 @@ export class MfaCuentaRepository {
       return null;
     }
     await reemplazarCodigos(tx, cuenta, hashesCodigos);
+    await reiniciarFallosCodigos(tx, cuenta);
     return {
       version: await subirVersion(tx, cuenta),
       correo: await correoVerificado(tx, cuenta),

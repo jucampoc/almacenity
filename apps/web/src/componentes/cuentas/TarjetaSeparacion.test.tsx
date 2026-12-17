@@ -86,6 +86,7 @@ describe('TarjetaSeparacion', function () {
         passkeys: [],
         totp: true,
         codigosRecuperacionDisponibles: 10,
+        codigosRecuperacionDeshabilitados: false,
       },
     });
     const usuario = renderizar();
@@ -112,6 +113,7 @@ describe('TarjetaSeparacion', function () {
         passkeys: [],
         totp: true,
         codigosRecuperacionDisponibles: 10,
+        codigosRecuperacionDeshabilitados: false,
       },
     });
     vi.mocked(compra.solicitarSeparacion).mockResolvedValue({

@@ -63,6 +63,7 @@ describe('PaginaSeguridadCuenta', function () {
       passkeys: [],
       totp: true,
       codigosRecuperacionDisponibles: 4,
+      codigosRecuperacionDeshabilitados: false,
     });
   });
 
@@ -84,6 +85,47 @@ describe('PaginaSeguridadCuenta', function () {
     expect(regenerarCodigos).toHaveBeenCalledWith({ tipo: 'totp', codigo: '123456' });
     expect(completarAcceso).toHaveBeenCalledWith(ACCESO);
     expect(await screen.findByText('AAAA-BBBB-CCCC-DDDD')).toBeInTheDocument();
+  });
+
+  it('con los códigos deshabilitados lo explica y solo deja confirmar con otro factor', async function () {
+    vi.mocked(obtenerEstadoMfa).mockResolvedValue({
+      requerido: true,
+      passkeys: [],
+      totp: true,
+      codigosRecuperacionDisponibles: 0,
+      codigosRecuperacionDeshabilitados: true,
+    });
+    const usuario = userEvent.setup();
+    renderizar(crearSesion());
+
+    expect(
+      await screen.findByText(/Tus códigos quedaron deshabilitados por demasiados intentos/),
+    ).toBeInTheDocument();
+    await usuario.click(screen.getByRole('button', { name: 'Generar códigos nuevos' }));
+    expect(screen.getByLabelText('Código de tu app de autenticación')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Usar un código de recuperación' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('sin app y con los códigos deshabilitados no ofrece ningún código', async function () {
+    vi.mocked(obtenerEstadoMfa).mockResolvedValue({
+      requerido: true,
+      passkeys: [{ id: 1, creadaEn: '2026-12-01T12:00:00.000Z', ultimoUsoEn: null }],
+      totp: false,
+      codigosRecuperacionDisponibles: 0,
+      codigosRecuperacionDeshabilitados: true,
+    });
+    const usuario = userEvent.setup();
+    renderizar(crearSesion());
+
+    await usuario.click(await screen.findByRole('button', { name: 'Generar códigos nuevos' }));
+    expect(
+      screen.getByText(
+        'Tus códigos de recuperación están deshabilitados y no sirven para confirmar.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
   it('muestra el rechazo de la API al quitar el último factor', async function () {
