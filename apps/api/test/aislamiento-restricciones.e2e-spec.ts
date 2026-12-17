@@ -12,8 +12,8 @@ import {
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import {
-  type Cadena,
-  crearCadena,
+  type CadenaConMigracion as Cadena,
+  crearCadenaConMigracion as crearCadena,
   enTransaccionSqlRevertida,
   insertar,
   intentar,
@@ -537,6 +537,44 @@ const CASOS_LLAVE: CasoLlave[] = [
         empresa_id: propia.empresaId,
         usuario_id: propia.pedido.creado_por,
         cliente_id: destino.cliente.id,
+      };
+    },
+  },
+  {
+    llave: 'migraciones_cuentas_detalle_migracion_id_fkey',
+    tabla: 'migraciones_cuentas_detalle',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        migracion_id: destino.migracion.id,
+        usuario_id: propia.pedido.creado_por,
+        situacion: 'sin_correo',
+      };
+    },
+  },
+  {
+    llave: 'comprobaciones_migracion_cuentas_migracion_id_fkey',
+    tabla: 'comprobaciones_migracion_cuentas',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        migracion_id: destino.migracion.id,
+        momento: 'inicial',
+        correcta: true,
+        resultados: '{}',
+      };
+    },
+  },
+  {
+    llave: 'migraciones_cuentas_detalle_cliente_id_fkey',
+    tabla: 'migraciones_cuentas_detalle',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        migracion_id: propia.migracion.id,
+        usuario_id: propia.pedido.creado_por,
+        cliente_id: destino.cliente.id,
+        situacion: 'sin_correo',
       };
     },
   },

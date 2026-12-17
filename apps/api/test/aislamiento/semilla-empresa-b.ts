@@ -81,6 +81,12 @@ export async function borrarExcepcionesDeFacturas(
   }
 }
 
+const TRIGGERS_MIGRACION_CUENTAS = [
+  ['comprobaciones_migracion_cuentas', 'comprobaciones_migracion_cuentas_inmutable'],
+  ['migraciones_cuentas_detalle', 'migraciones_cuentas_detalle_inmutable'],
+  ['migraciones_cuentas', 'migraciones_cuentas_proteger'],
+];
+
 export async function limpiarEmpresaB(prisma: PrismaClient): Promise<void> {
   const empresa = await prisma.empresa.findUnique({
     where: { identificador: EMPRESA_B.identificador },
@@ -100,6 +106,11 @@ export async function limpiarEmpresaB(prisma: PrismaClient): Promise<void> {
         return factura.id;
       }),
     );
+    for (const [tabla, trigger] of TRIGGERS_MIGRACION_CUENTAS) {
+      await tx.$executeRawUnsafe(`ALTER TABLE "${tabla}" DISABLE TRIGGER "${trigger}"`);
+      await tx.$executeRawUnsafe(`DELETE FROM "${tabla}" WHERE empresa_id = $1`, empresaId);
+      await tx.$executeRawUnsafe(`ALTER TABLE "${tabla}" ENABLE TRIGGER "${trigger}"`);
+    }
     await tx.devolucionFoto.deleteMany({ where: { empresaId } });
     await tx.devolucion.deleteMany({ where: { empresaId } });
     await tx.pago.deleteMany({ where: { empresaId } });

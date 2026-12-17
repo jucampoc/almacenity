@@ -192,6 +192,7 @@ export class RegistroClientesService {
           usuarioId,
           solicitud.nombre.trim(),
           contrasenaHash,
+          false,
         );
         await cuentas.registrarAceptaciones(tx, empresa.id, usuarioId, [
           { finalidad: 'terminos', version: versiones.terminos },

@@ -29,6 +29,7 @@
     "archivos:copiar": "ts-node prisma/copiar-archivos-empresa.ts",
     "roles:verificar": "ts-node prisma/verificar-roles.ts",
     "identidades:auditar": "ts-node prisma/auditar-identidades.ts",
+    "cuentas:migrar": "ts-node prisma/migrar-cuentas.ts",
     "operadores:aprovisionar": "ts-node prisma/aprovisionar-operadores.ts"
   },
   "dependencies": {

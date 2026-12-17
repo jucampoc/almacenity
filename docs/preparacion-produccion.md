@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D234. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.26 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D234. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -15,6 +15,7 @@ Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a 
 - [ ] Capacidad de correos y umbrales de detección calibrados (D229, D230, sección 2).
 - [ ] Destino externo para las alertas, configurado y probado (sección 3). Hoy las alertas se generan, pero no salen de la api.
 - [ ] Copia restaurable y restauración probada, si el entorno tiene datos reales (sección 7).
+- [ ] Cuentas actuales migradas por empresa (D134, D147), después de decidir los tres puntos pendientes de la sección 8.27 de `autenticacion-centralizada.md`. **Sin decidir.** Sin correo verificado nadie entra por el acceso central.
 
 ## 2. Límites de tráfico (D210, D215 a D217)
 
@@ -259,3 +260,14 @@ No hay proveedor elegido ni configurado, y la api solo entrega a un buzón local
 9. Comprobar `GET /api/salud/disponibilidad`, un inicio de sesión y que las alertas llegan a su destino.
 
 Las migraciones no tienen reversión: con datos reales, volver atrás es restaurar la copia.
+
+### Migración de las cuentas actuales (D134, D147)
+
+Órdenes, situaciones y reversión en la sección 8.27 de `autenticacion-centralizada.md`.
+
+- [ ] Decidir y aprobar por escrito los tres puntos pendientes: aceptaciones de quien agrega su correo con sesión, cuentas completadas al revertir y recuperación sin sesión ni factores.
+- [ ] Ensayo completo en un entorno aislado con datos ficticios, con su reversión.
+- [ ] Designar quién ejecuta las órdenes y quién revisa las cuentas bloqueadas. **Sin designar.**
+- [ ] Código asignado a cada empresa (D153).
+- [ ] Pedir al personal y a los clientes de cada empresa que revisen su correo antes de invitar: quien reciba una invitación en un correo mal escrito puede quedarse con la cuenta.
+- [ ] Por cada empresa, guardar la referencia de la copia y el resultado de `comprobar`.

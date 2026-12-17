@@ -13,8 +13,8 @@ import {
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import {
-  type Cadena,
-  crearCadena,
+  type CadenaConMigracion as Cadena,
+  crearCadenaConMigracion as crearCadena,
   enTransaccionSqlRevertida,
   insertar,
   intentar,
@@ -592,6 +592,19 @@ const CASOS_POSTERIORES: CasoUsuario[] = [
       };
     },
   },
+  {
+    tabla: 'migraciones_cuentas_detalle',
+    columna: 'usuario_id',
+    opcional: false,
+    fila: function (cadena, _usuario, valor) {
+      return {
+        empresa_id: cadena.empresaId,
+        migracion_id: cadena.migracion.id,
+        usuario_id: valor,
+        situacion: 'sin_correo',
+      };
+    },
+  },
 ];
 
 const TODOS_LOS_CASOS = [...CASOS, ...CASOS_POSTERIORES];
@@ -641,7 +654,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
     await app.close();
   });
 
-  it('las 37 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
+  it('las 38 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
     await enTransaccionSqlRevertida(async function (cliente) {
       const { rows: llaves } = await cliente.query<{ nombre: string; definicion: string }>(
         `SELECT c."conname"::text AS "nombre", pg_get_constraintdef(c."oid") AS "definicion"

@@ -60,6 +60,8 @@ import { CapacidadCorreoService } from './capacidad-correo/capacidad-correo.serv
 import { DeteccionAccesosService } from './deteccion-accesos/deteccion-accesos.service';
 import { DeteccionesAccesoRepository } from './deteccion-accesos/detecciones-acceso.repository';
 import { LimitesCuentasService } from './limites-cuentas/limites-cuentas.service';
+import { MigracionCuentasRepository } from './migracion-cuentas/migracion-cuentas.repository';
+import { MigracionCuentasService } from './migracion-cuentas/migracion-cuentas.service';
 import { AutenticadorSesionCuenta } from './sesiones/autenticador-sesion-cuenta.service';
 import { OrigenCentralService } from './sesiones/origen-central.service';
 import { SesionesCuentaController } from './sesiones/sesiones-cuenta.controller';
@@ -152,6 +154,8 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     ContextoMfaService,
     IngresosMfaService,
     GestionMfaService,
+    MigracionCuentasService,
+    MigracionCuentasRepository,
     { provide: APP_GUARD, useClass: GuardLimites },
     LimitesOperacionesService,
     { provide: APP_GUARD, useClass: GuardLimiteOperacion },

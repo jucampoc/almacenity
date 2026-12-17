@@ -47,6 +47,12 @@ const PLANTILLAS: Record<PropositoEnlaceCuenta, Plantilla> = {
       'Para confirmar este correo, elegir tu contraseña y crear tu cuenta de cliente, abre este enlace:',
     vigencia: 'El enlace vence en 30 minutos y solo se puede usar una vez.',
   },
+  migracion_cuenta: {
+    asunto: 'Confirma tu correo para seguir usando tu cuenta de Almacenity',
+    accion:
+      'Tu cuenta y tu historial no cambian. Para confirmar este correo y elegir la contraseña de tu acceso nuevo, abre este enlace:',
+    vigencia: 'El enlace vence a las 72 horas y solo se puede usar una vez.',
+  },
 };
 
 const EQUIPO_LOCAL = /^(localhost|.+\.localhost|127\.0\.0\.1|\[::1\])$/;

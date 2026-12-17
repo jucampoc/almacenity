@@ -105,8 +105,35 @@ enum PropositoEnlaceCuenta {
   restablecimiento_contrasena
   cambio_correo
   registro_cliente
+  migracion_cuenta
 
   @@map("proposito_enlace_cuenta")
+}
+
+enum EstadoMigracionCuentas {
+  en_curso
+  revertida
+
+  @@map("estado_migracion_cuentas")
+}
+
+enum SituacionCuentaMigracion {
+  invitable
+  sin_correo
+  correo_no_valido
+  verificada
+  inactiva
+  pendiente_activacion
+
+  @@map("situacion_cuenta_migracion")
+}
+
+enum MomentoComprobacionMigracion {
+  inicial
+  posterior
+  reversion
+
+  @@map("momento_comprobacion_migracion")
 }
 
 enum TipoDesafioMfaCuenta {
@@ -287,6 +314,9 @@ model Empresa {
   cambiosCorreoContacto   CambioCorreoContacto[]
   rechazosTelefono        RechazoTelefonoCliente[]
   codigoRegistrado        CodigoEmpresa?
+  migracionesCuentas      MigracionCuentas[]
+  detallesMigracion       DetalleMigracionCuentas[]
+  comprobacionesMigracion ComprobacionMigracionCuentas[]
 
   @@map("empresas")
 }
@@ -523,6 +553,7 @@ model Usuario {
   solicitudesSeparacion       SolicitudSeparacionPerfil[]
   cambiosCorreoContacto       CambioCorreoContacto[]
   rechazosTelefono            RechazoTelefonoCliente[]
+  detallesMigracion           DetalleMigracionCuentas[]
   empresa                     Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([empresaId, id])
@@ -659,6 +690,7 @@ model Cliente {
   evidenciasReclamo     EvidenciaReclamoPerfil[]
   solicitudesSeparacion SolicitudSeparacionPerfil[]
   cambiosContacto       CambioCorreoContacto[]
+  detallesMigracion     DetalleMigracionCuentas[]
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -687,6 +719,62 @@ model EnlaceCuenta {
 
   @@index([empresaId, usuarioId])
   @@map("enlaces_cuenta")
+}
+
+model MigracionCuentas {
+  id              Int                    @id @default(autoincrement())
+  empresaId       Int                    @map("empresa_id")
+  estado          EstadoMigracionCuentas @default(en_curso)
+  datosFicticios  Boolean                @map("datos_ficticios")
+  copiaReferencia String?                @map("copia_referencia")
+  iniciadaEn      DateTime               @default(now()) @map("iniciada_en") @db.Timestamptz(3)
+  revertidaEn     DateTime?              @map("revertida_en") @db.Timestamptz(3)
+  creadoEn        DateTime               @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime               @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa        Empresa                        @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  detalles       DetalleMigracionCuentas[]
+  comprobaciones ComprobacionMigracionCuentas[]
+
+  @@unique([empresaId, id])
+  @@map("migraciones_cuentas")
+}
+
+model DetalleMigracionCuentas {
+  id            Int                      @id @default(autoincrement())
+  empresaId     Int                      @map("empresa_id")
+  migracionId   Int                      @map("migracion_id")
+  usuarioId     Int                      @map("usuario_id")
+  clienteId     Int?                     @map("cliente_id")
+  situacion     SituacionCuentaMigracion
+  creadoEn      DateTime                 @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime                 @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa   Empresa          @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  migracion MigracionCuentas @relation(fields: [empresaId, migracionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "migraciones_cuentas_detalle_migracion_id_fkey")
+  usuario   Usuario          @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "migraciones_cuentas_detalle_usuario_id_fkey")
+  cliente   Cliente?         @relation(fields: [empresaId, clienteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "migraciones_cuentas_detalle_cliente_id_fkey")
+
+  @@index([empresaId, migracionId])
+  @@index([empresaId, usuarioId])
+  @@map("migraciones_cuentas_detalle")
+}
+
+model ComprobacionMigracionCuentas {
+  id            Int                          @id @default(autoincrement())
+  empresaId     Int                          @map("empresa_id")
+  migracionId   Int                          @map("migracion_id")
+  momento       MomentoComprobacionMigracion
+  correcta      Boolean
+  resultados    Json
+  creadoEn      DateTime                     @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime                     @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa   Empresa          @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  migracion MigracionCuentas @relation(fields: [empresaId, migracionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "comprobaciones_migracion_cuentas_migracion_id_fkey")
+
+  @@index([empresaId, migracionId])
+  @@map("comprobaciones_migracion_cuentas")
 }
 
 model AceptacionCuenta {

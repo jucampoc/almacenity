@@ -141,6 +141,10 @@ describe('EnlacesCuentaService (emisión)', function () {
     ['correo_sin_verificar', { activada: true }, 'restablecimiento_contrasena'],
     ['cuenta_activada', { activada: true }, 'invitacion_empleado'],
     ['cuenta_no_activa', {}, 'restablecimiento_contrasena'],
+    ['cuenta_no_activa', {}, 'migracion_cuenta'],
+    ['cuenta_no_activa', { cuenta: activa({ activo: false }) }, 'migracion_cuenta'],
+    ['sin_correo', { cuenta: activa({ correo: null }) }, 'migracion_cuenta'],
+    ['correo_verificado', { cuenta: activa({ correoVerificadoEn: ACTIVADA }) }, 'migracion_cuenta'],
     ['cuenta_no_activa', { cuenta: activa({ activo: false }) }, 'cambio_correo'],
   ] as const)('no emite (%s) ni invalida el pendiente', async function (motivo, datos, proposito) {
     const { simulado, servicio } = repositorio(datos);
@@ -316,6 +320,26 @@ describe('EnlacesCuentaService (consumo)', function () {
     expect(await servicio.consumir({ empresaId: 2, proposito: 'cambio_correo', token })).toBeNull();
     expect(simulado.cambiarCorreoVerificado).not.toHaveBeenCalled();
     expect(simulado.marcarInvalidado).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['verifica el correo de una cuenta activa', activa(), true],
+    ['no repite una verificación', activa({ correoVerificadoEn: ACTIVADA }), false],
+    ['no reactiva una cuenta desactivada', activa({ activo: false }), false],
+    ['no sirve si el correo cambió', activa({ correo: 'otra@bodega.co' }), false],
+  ])('la invitación de migración %s (D147)', async function (_caso, actual, sirve) {
+    const { simulado, servicio } = repositorio({
+      enlace: enlace({ proposito: 'migracion_cuenta' }),
+      cuenta: actual,
+    });
+    const consumido = await servicio.consumir({
+      empresaId: 2,
+      proposito: 'migracion_cuenta',
+      token,
+    });
+    expect(consumido !== null).toBe(sirve);
+    expect(simulado.verificarCorreo).toHaveBeenCalledTimes(sirve ? 1 : 0);
+    expect(simulado.cambiarCorreoVerificado).not.toHaveBeenCalled();
   });
 
   it('una invitación sobre una cuenta ya activada se invalida sin verificar nada', async function () {

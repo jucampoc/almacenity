@@ -237,6 +237,28 @@ export async function crearCadena(
   };
 }
 
+export interface CadenaConMigracion extends Cadena {
+  migracion: Fila;
+}
+
+export async function crearCadenaConMigracion(
+  cliente: PoolClient,
+  empresaId: number,
+  usuarioId: number,
+  sufijo: string,
+): Promise<CadenaConMigracion> {
+  const cadena = await crearCadena(cliente, empresaId, usuarioId, sufijo);
+  const migracion = await insertar(cliente, 'migraciones_cuentas', {
+    empresa_id: empresaId,
+    datos_ficticios: true,
+  });
+  await cliente.query(
+    `UPDATE migraciones_cuentas SET estado = 'revertida', revertida_en = now() WHERE id = $1`,
+    [migracion.id],
+  );
+  return { ...cadena, migracion };
+}
+
 export async function probarInsercion(
   cliente: PoolClient,
   tabla: string,

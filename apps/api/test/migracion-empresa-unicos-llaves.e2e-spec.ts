@@ -142,6 +142,10 @@ const LLAVES_POSTERIORES_A_LA_MIGRACION = [
     nombre: 'solicitudes_separacion_perfil_cliente_id_fkey',
   },
   { tabla: 'cambios_correo_contacto', nombre: 'cambios_correo_contacto_cliente_id_fkey' },
+  {
+    tabla: 'migraciones_cuentas_detalle',
+    nombre: 'migraciones_cuentas_detalle_cliente_id_fkey',
+  },
 ];
 
 async function restaurarEstadoAnterior(cliente: PoolClient): Promise<void> {

@@ -68,7 +68,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Invitaciones (D131).** Primer Administrador, 24 horas; demás empleados, 72 horas (D83). Las 24 horas no se extienden a todas las invitaciones.
 - **País de teléfonos heredados (D132).** Solo la persona titular lo confirma; la empresa puede sugerirlo o precargarlo. Se registran país, número normalizado, fecha y origen de la confirmación.
 - **Código de empresa (D133).** Público, corto, único, legible y estable, distinto del identificador interno; por ejemplo `super-toys`. No es secreto ni sustituye la contraseña. Se pueden reutilizar empresas recientes sin omitir la autenticación ni la validación de la membresía.
-- **Migración (D134).** la fase 28 se replanifica para el modelo de cuentas por empresa. No se ejecuta 28a ni se migra a identidades globales. Compras, membresías e historial siguen ligados a su empresa. Las cuentas con correo conocido usan verificación y activación; las que no tienen correo se resuelven con una sesión válida o mediante revisión central, sin inferir identidad por teléfono. El proceso técnico de migración queda pendiente de diseño.
+- **Migración (D134).** la fase 28 se replanifica para el modelo de cuentas por empresa. No se ejecuta 28a ni se migra a identidades globales. Compras, membresías e historial siguen ligados a su empresa. Las cuentas con correo conocido usan verificación y activación; las que no tienen correo se resuelven con una sesión válida o mediante revisión central, sin inferir identidad por teléfono. El proceso técnico lo define D147 y está implementado en la entrega 9 (sección 8.27).
 - **Pérdida del correo (D135).** Con una sesión y un factor válidos, la persona cambia el correo con reautenticación y verificación; sin correo ni factores, revisión manual central de D86. El Administrador de tienda no cambia el identificador. Se avisa al correo anterior cuando sea posible y se revocan las sesiones tras una recuperación de alto riesgo.
 - **Varias empresas en el navegador (D136).** Sesiones independientes por empresa, contexto separado por pestaña y validación de la membresía en cada solicitud, sin estado compartido que cambie la empresa de otras pestañas.
 - **Registros de clientes (D137).** Sin vinculación automática por teléfono o correo guardado: la persona inicia sesión en la cuenta de esa empresa y confirma que reclama el perfil. Con solo un teléfono no verificado o con una colisión, el registro queda sin vincular hasta una revisión. No se fusionan historiales.
@@ -84,7 +84,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 
 - **Invitación y activación (D145).** La invitación es el enlace de activación: 24 horas para el primer Administrador y 72 horas para los empleados. Al aceptarla se verifica el correo y se configuran la contraseña y, si corresponde, el MFA; la cuenta no se activa antes.
 - **Código de empresa (D146).** De 3 a 40 caracteres ASCII en minúsculas, letras, números y guiones, que empieza y termina en letra o número; único, estable, no secreto, no es factor de autenticación ni el ID interno. Puede nacer con el mismo valor que el subdominio, pero son campos separados; un código retirado no se reutiliza.
-- **Migración (D147).** Plan reversible por etapas, por empresa, sin 28a, sin identidades globales y sin fusiones (sección 6).
+- **Migración (D147).** Plan reversible por etapas, por empresa, sin 28a, sin identidades globales y sin fusiones (sección 6). Implementada y probada en una base desechable; no se ha ejecutado en ningún entorno (sección 8.27).
 - **Cuentas administrativas (D148).** Solo el Administrador de la empresa y el Administrador de tienda. El desarrollador de plataforma está en un ámbito separado y el soporte central es una función operativa restringida, sin acceso por defecto a datos comerciales.
 - **Límites (D149).** D80 sigue vigente como límite inicial; D142 añade límites por IP y operación, que se calibran con métricas.
 - **Textos legales (D150).** La revisión jurídica para Colombia es requisito de producción; no se redactan ni se declaran definitivos aquí.
@@ -664,9 +664,9 @@ Las fases que siguen vigentes: RLS, llaves compuestas, numeración, archivos, ro
 
 > *Diseño histórico reemplazado por D134: los pasos 28a a 28g de esta sección migran a la identidad global y no están vigentes. Con D112, D115 y D134, la auditoría 28a no se ejecuta; las secciones 6.1 y 6.2 quedan como historial de la herramienta.*
 
-Plan vigente (D134): la fase 28 se replanifica para el modelo de cuentas por empresa. No se ejecuta 28a ni se migra a identidades globales. Compras, membresías e historial siguen ligados a su empresa. Las cuentas con correo conocido usan verificación y activación; las que no tienen correo se resuelven con una sesión válida o mediante revisión central, sin inferir identidad por teléfono. El proceso técnico de migración queda pendiente de diseño.
+Plan vigente (D134): la fase 28 se replanifica para el modelo de cuentas por empresa. No se ejecuta 28a ni se migra a identidades globales. Compras, membresías e historial siguen ligados a su empresa. Las cuentas con correo conocido usan verificación y activación; las que no tienen correo se resuelven con una sesión válida o mediante revisión central, sin inferir identidad por teléfono. El proceso técnico lo define D147 y está implementado en la entrega 9 (sección 8.27).
 
-**Plan de migración (D147, aprobado, sin implementar).** Reemplaza los pasos 28a a 28g:
+**Plan de migración (D147, implementado y probado en una base desechable, sin ejecutar en ningún entorno; sección 8.27).** Reemplaza los pasos 28a a 28g:
 
 1. **Preparación.** Copia de seguridad restaurable y procedimiento de reversión probado antes de tocar datos reales.
 2. **Validación previa.** Ensayo completo en un entorno aislado con datos ficticios.
@@ -866,7 +866,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D131 | *Precisada por D145: no hay enlace de activación separado.* Vigencia de invitaciones: la invitación del primer Administrador conserva 24 horas. Las invitaciones de los demás empleados duran 72 horas, conforme a D83. Las 24 horas no se extienden a todas las invitaciones. Si existe un enlace de activación distinto de una invitación, su vigencia queda pendiente hasta que se defina. Reemplaza en parte D124 y confirma D83 y D85 |
 | D132 | Confirmación del país de teléfonos heredados: solo la persona titular confirma el país. La empresa puede sugerir o precargar uno, pero no confirmarlo en nombre de la persona. Se registran el país, el número normalizado, la fecha y el origen de la confirmación. Reemplaza en parte D115 (confirmación por la empresa) y precisa D125 |
 | D133 | *Precisada por D153.* *Precisada por D146: formato canónico.* Código de empresa: es un código público, corto, único, legible y estable, distinto del identificador interno de base de datos. Puede seguir un formato como `super-toys`; no es secreto ni sustituye la contraseña. La persona puede reutilizar empresas recientes sin omitir la autenticación ni la validación de su membresía. Las reglas de formato y longitud siguen pendientes. Precisa D98 |
-| D134 | *Precisada por D147: plan de migración por etapas.* Migración de las cuentas actuales: la fase 28 se replanifica para el modelo de cuentas por empresa. No se ejecuta 28a ni se migra a identidades globales. Compras, membresías e historial siguen ligados a su empresa. Las cuentas con correo conocido usan verificación y activación; las que no tienen correo se resuelven con una sesión válida o mediante revisión central, sin inferir identidad por teléfono. El proceso técnico de migración queda pendiente de diseño |
+| D134 | *Precisada por D147: plan de migración por etapas.* Migración de las cuentas actuales: la fase 28 se replanifica para el modelo de cuentas por empresa. No se ejecuta 28a ni se migra a identidades globales. Compras, membresías e historial siguen ligados a su empresa. Las cuentas con correo conocido usan verificación y activación; las que no tienen correo se resuelven con una sesión válida o mediante revisión central, sin inferir identidad por teléfono. El proceso técnico lo define D147 y está implementado en la entrega 9 (sección 8.27) |
 | D135 | *Precisada por D156.* Pérdida del acceso al correo: si la persona conserva una sesión y un factor válido, puede cambiar el correo con reautenticación y verificación del nuevo. Si perdió el correo y todos los factores, se usa la revisión manual central de D86; el Administrador de tienda no cambia el identificador de acceso. Se notifica el cambio al correo anterior cuando sea posible y se revocan las sesiones después de una recuperación de alto riesgo. Precisa D117 y D123 |
 | D136 | Varias empresas en el navegador: se permiten sesiones independientes para empresas distintas. El contexto de empresa se separa por pestaña y la membresía se valida en cada solicitud. No se usa un estado compartido del navegador que pueda cambiar la empresa activa en otras pestañas. Reemplaza D74 |
 | D137 | *Precisada por D164, D165 y D167.* *Precisada por D161: el enlace heredado por teléfono de HU-12 se sustituye antes de habilitar el registro nuevo.* *Precisada por D154: desactivar un perfil no vincula ni desvincula cuentas.* *Precisada por D151.* Vinculación de registros de clientes: no se vincula automáticamente por coincidencia de teléfono o de correo guardado. La persona inicia sesión en la cuenta de esa empresa y confirma que reclama el perfil. Si el registro solo tiene un teléfono no verificado o hay una colisión, queda sin vincular hasta una revisión. No se fusionan historiales automáticamente. Precisa D72 |
@@ -879,7 +879,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D144 | *Precisada por D164.* País y proveedores: Colombia es el alcance inicial de operación. Para el correo transaccional se elige un proveedor con gestión de entregabilidad, rebotes y notificaciones de seguridad. SMS queda sin proveedor mientras el teléfono no sea método de acceso ni de recuperación. Los proveedores concretos y cualquier expansión a otros países siguen pendientes. Precisa D84 |
 | D145 | Invitación y activación: no hay un enlace de activación separado: la invitación es el enlace de activación. Su vigencia es la existente: 24 horas para el primer Administrador y 72 horas para las invitaciones de empleados (D131). Al aceptarla se verifica el control del correo, y la persona configura su contraseña y, si corresponde, su MFA; la cuenta no se activa antes de completar esos pasos. Estos plazos no se extienden a otros tipos de enlace. Precisa D100, D122 y D131 |
 | D146 | *Precisada por D153: código inicial de las empresas existentes y nombres reservados.* Formato del código de empresa: el formato canónico es de 3 a 40 caracteres ASCII en minúsculas, con letras, números y guiones, que empieza y termina en letra o número. Es único y estable, no es secreto ni factor de autenticación y no es el ID interno de base de datos. Al crear una empresa puede usarse el mismo valor inicial para el subdominio y el código, pero son conceptos separados: cambiar el subdominio no cambia el código de acceso. Un código retirado no se reutiliza por otra empresa. Precisa D98 y D133 |
-| D147 | Plan de migración de las cuentas actuales: reemplaza el plan técnico anterior de la fase 28 por una migración al modelo de cuentas por empresa, sin ejecutar 28a, sin identidades globales y sin fusionar cuentas por teléfono; cuentas, relaciones, pedidos e historial se conservan dentro de cada empresa. Las cuentas con correo comprobable reciben una invitación y verifican el correo antes de activar el acceso nuevo; las cuentas sin correo se actualizan con una sesión válida y reautenticación, y sin sesión ni factores pasan a soporte central (D86, D129, D135). Ningún administrador sustituye el correo de acceso de otra persona. El despliegue es reversible y por etapas: copia de seguridad restaurable, validación previa en un entorno aislado con datos ficticios, migración por empresa, comprobación de conteos y relaciones, registro de resultados y procedimiento de reversión. Los casos ambiguos se bloquean para revisión, sin adivinar identidades ni fusionar historiales. El diseño de la migración es independiente de la herramienta de auditoría antigua, que queda sin uso (D112, D115). Precisa D134 |
+| D147 | *Entrega 9 (sección 8.27): implementada y probada en una base desechable, sin ejecutar en ningún entorno.* Plan de migración de las cuentas actuales: reemplaza el plan técnico anterior de la fase 28 por una migración al modelo de cuentas por empresa, sin ejecutar 28a, sin identidades globales y sin fusionar cuentas por teléfono; cuentas, relaciones, pedidos e historial se conservan dentro de cada empresa. Las cuentas con correo comprobable reciben una invitación y verifican el correo antes de activar el acceso nuevo; las cuentas sin correo se actualizan con una sesión válida y reautenticación, y sin sesión ni factores pasan a soporte central (D86, D129, D135). Ningún administrador sustituye el correo de acceso de otra persona. El despliegue es reversible y por etapas: copia de seguridad restaurable, validación previa en un entorno aislado con datos ficticios, migración por empresa, comprobación de conteos y relaciones, registro de resultados y procedimiento de reversión. Los casos ambiguos se bloquean para revisión, sin adivinar identidades ni fusionar historiales. El diseño de la migración es independiente de la herramienta de auditoría antigua, que queda sin uso (D112, D115). Precisa D134 |
 | D148 | *Precisada por D170.* *Precisada por D165.* *Precisada por D156: el desarrollador no obtiene acceso comercial por defecto.* *Precisada por D152: el MFA se exige también a los desarrolladores, sin hacerlos administradores de empresa.* Cuentas administrativas: las únicas cuentas administrativas de empresa son el Administrador de la empresa y el Administrador de tienda. El desarrollador de plataforma pertenece a un ámbito separado y no cuenta como administrador de empresa. El soporte central es una función operativa restringida, no un rol con acceso a los datos comerciales de las empresas. Precisa D108 y D114 |
 | D149 | *Precisada por D223 a D225 y D227: se mantiene.* Límites de intentos vigentes: D80 se conserva como límite vigente inicial: cinco fallos por cuenta en 15 minutos, con demoras progresivas. D142 añade límites separados por IP y por operación, cuyos umbrales numéricos se calibran con métricas. Las protecciones de D80 no se reducen sin evidencia y una decisión aprobada. Precisa D80 y D142 |
 | D150 | Textos legales como requisito de producción: los términos, el aviso y la política de tratamiento y la autorización de promociones requieren revisión jurídica para Colombia antes de producción. No se redactan ni se declaran definitivos en esta documentación. La autorización de promociones sigue separada, opcional, desmarcada por defecto y con evidencia de versión, aceptación y retiro. Precisa D138 y D140 |
@@ -995,6 +995,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 - **Parámetros obligatorios de producción** (D215 a D222): `LIMITES_CLAVE`, `CONFIAR_PROXY`, `POSTGRES_ESPERA_CONEXION_MS`, `POSTGRES_ESPERA_CONSULTA_MS`, `POSTGRES_ESPERA_RED_MS` y `LIMITES_ESPERA_OPERACION_MS`, sin valores aprobados.
 - **Destino externo de las alertas** (D211, D219): hay una interfaz, pero ningún adaptador ni destino. Hasta tenerlo, una caída de PostgreSQL puede ocultar rechazos.
 - **Lista completa antes de producción:** `preparacion-produccion.md`, con los responsables por designar.
+- **Migración de cuentas** (D134, D147): tres puntos sin regla aprobada: las aceptaciones de quien agrega su correo con sesión, el alcance de la reversión sobre las cuentas ya completadas y la recuperación sin sesión ni factores (sección 8.27).
 - **Proveedor de correo** (D84, D144): no se elige en esta actualización. La implementación usa una interfaz desacoplada para configurarlo después. Bloquea producción.
 - **Soporte central** (D86, D129, D148): acceso mínimo, registro de cada recuperación y sin acceso por defecto a datos comerciales. Recomendación, no decisión: una segunda revisión interna para recuperar el acceso de una cuenta administrativa sin factores. La designación concreta del equipo y los límites de evidencia y retención son tareas operativas antes de producción. D165 también le asigna los reclamos conflictivos de perfiles, con una segunda aprobación interna para revincular historiales distintos: el mecanismo existe desde D170 (permisos de operador propios, sección 8.9), pero hace falta designar al menos dos personas, una para revisar y otra para aprobar.
 - **Retención de los rechazos por teléfono** (D173): no hay plazo definido ni purga. Debe definirse antes de producción.
@@ -1292,7 +1293,7 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 6. **MFA administrativo** (D108, D114, D121, D129, D148, D152): passkeys, TOTP y códigos de recuperación de un solo uso, exigidos antes del panel a las cuentas administrativas. También se exige a la clase `desarrollador` (D152). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real; la recuperación por el soporte central sin factores sigue bloqueada (sección 8.6).**
 7. **Alta, restablecimiento y cambio de correo** (D100, D101, D116, D117, D122, D123, D135, D138, D145, D156, D160): invitaciones como enlace de activación, aceptaciones, restablecimiento iniciado por un administrador y cambio de correo con reautenticación y aviso al correo anterior. Al ponerlos en funcionamiento, retirar los flujos heredados y el acceso del desarrollador a ellos con controles efectivos en la API, no solo con la marca `@FlujoHeredado` (D160). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real; textos legales, proveedor de correo y variables operativas pendientes, y producción bloqueada por D140 y D150 (sección 8.7).**
 8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143, D151): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado. Reclamo de perfiles creados por la empresa con confirmación y prueba de control de un contacto verificable (D151). **Requisito previo para habilitar el registro nuevo (D161):** sustituir el enlace automático por teléfono del registro heredado de HU-12 por ese reclamo; el registro nuevo no puede usar el enlace heredado. Precisada por D164 a D169. **Implementada, salvo la resolución de los reclamos conflictivos (D165), y probada en una base desechable; dos migraciones sin aplicar en ninguna base real; producción sigue bloqueada (sección 8.8).**
-9. **Migración** (D134, D147): ensayo en un entorno aislado y migración por empresa, reversible y con comprobaciones.
+9. **Migración** (D134, D147): ensayo en un entorno aislado y migración por empresa, reversible y con comprobaciones. **Implementada y probada en una base desechable; migraciones sin aplicar y sin ejecutar en ningún entorno; quedan tres puntos por decidir (sección 8.27).**
 10. **Google** (D109): método opcional vinculado por `sub`, con MFA para las cuentas administrativas.
 11. **Contracción:** retirar el inicio de sesión por teléfono y subdominio, el JWT en `localStorage`, los límites en memoria y la gestión de contraseñas por el dueño.
 
@@ -3413,3 +3414,100 @@ Resultados: suite e2e completa, 138 suites y 3105 de 3105 pruebas; API, 155 suit
 - Una prueba e2e de notificaciones push (`rls-usuarios`) necesita claves VAPID en el entorno. Sin ellas falla; la suite se ejecutó con claves efímeras.
 
 **Contacto con la base de desarrollo.** Durante la comprobación de la migración, un `prisma migrate deploy` y un `prisma migrate diff` se conectaron por error a la base de desarrollo, porque `DATABASE_URL_MIGRACIONES` del `.env` tiene prioridad sobre `DATABASE_URL`. El primero respondió que no había migraciones pendientes, así que no aplicó nada; el segundo solo lee. Esa respuesta indica que la base de desarrollo **ya tenía aplicadas todas las migraciones, incluida la nueva**, aunque las secciones anteriores digan lo contrario. No se consultó cuándo ni quién las aplicó. Por eso `20270201120000_vigencia_enlace_registro` no debe editarse. Para apuntar Prisma a otra base hay que definir las dos variables.
+
+### 8.27 Estado de la entrega 9 (migración de las cuentas actuales, D134 y D147)
+
+**Estado: implementada y probada en una base desechable con datos ficticios.** No se ha ejecutado en ningún entorno. Las migraciones `20270202120000_proposito_migracion_cuenta` y `20270202130000_migracion_cuentas_empresa` **no se han aplicado** en la base de desarrollo ni en ninguna base real (D162 antes de desplegar). Hay tres puntos sin regla aprobada, al final de la sección.
+
+#### Qué cambia para cada cuenta
+
+La migración no mueve datos. Cada cuenta ya pertenece a una empresa; lo que le falta para la entrada central es un correo verificado.
+
+| Situación | Cuándo | Qué ocurre |
+|---|---|---|
+| `invitable` | Activa, con un correo bien escrito y sin verificar | Recibe una invitación de 72 horas |
+| `sin_correo` | Activa, sin correo | **Bloqueada para revisión.** La persona puede agregarlo con su sesión y su contraseña (`POST /api/seguridad/perfil/correo`, de la entrega 7) |
+| `correo_no_valido` | Activa, con un correo mal escrito | Igual que la anterior |
+| `verificada` | Ya tiene el correo verificado | Nada |
+| `inactiva` | Desactivada | Nada: no se invita ni se reactiva |
+| `pendiente_activacion` | Invitada y todavía sin activar | Nada: sigue con su propia invitación |
+
+- «Bloqueada» significa que no tiene acceso central. El acceso heredado por teléfono sigue igual para todas las cuentas hasta la contracción.
+- Ninguna orden asigna, corrige ni verifica un correo. Tampoco compara teléfonos ni cuentas de empresas distintas: un mismo correo o teléfono en dos empresas son dos cuentas, y cada una se migra por separado.
+
+#### Aceptar la invitación
+
+- Usa la página `/activar-cuenta` y las rutas de activación que ya existían. La web no cambió.
+- La persona confirma su nombre, elige una contraseña nueva y acepta los textos (D138). En la misma transacción se verifica el correo. La cuenta conserva su identificador, rol, perfil, teléfono y fecha de activación.
+- **La contraseña nueva vale también para el acceso por teléfono**, porque la cuenta tiene una sola. La anterior deja de servir.
+- Las cuentas administrativas completan el MFA antes de tener sesión.
+- El enlace deja de servir si se usa, vence, la cuenta se desactiva, su correo cambia o ya se verificó.
+
+#### Órdenes
+
+`npm run cuentas:migrar -- <orden> --base <nombre> --empresa <código>`
+
+| Orden | Qué hace |
+|---|---|
+| `preparar` | Registra la situación de cada cuenta, el perfil vinculado y los conteos iniciales. Exige `--copia <referencia>` o `--datos-ficticios` (D214) |
+| `invitar` | Envía las invitaciones que faltan. Se puede repetir |
+| `comprobar` | Compara con los datos iniciales y guarda el resultado |
+| `revertir` | Anula las invitaciones pendientes y cierra la migración de esa empresa |
+
+- `--base` debe coincidir con la base conectada; si no, no hace nada. **La orden lee `apps/api/.env`:** para un ensayo hay que definir antes en el entorno las variables de conexión de la base desechable.
+- Termina con 0 si todo está bien, 1 si se detuvo y 2 si hay diferencias o faltan invitaciones.
+- Muestra identificadores y totales, nunca correos, teléfonos ni enlaces.
+- `--copia` solo guarda la referencia. El programa no puede comprobar que la copia exista ni que se haya restaurado.
+- `invitar` respeta la capacidad de correos por empresa y global. Al agotarla se detiene e informa cuántas faltan. Si falla un envío, anula esa invitación y se detiene.
+- `invitar` se detiene antes de empezar sin `CENTRAL_ORIGEN`, textos legales o canal de correo, o con el correo en pausa.
+
+#### Comprobación
+
+- `comprobar` calcula una huella de las filas que existían al preparar: usuarios, perfiles, pedidos, detalles de pedidos entregados, facturas, pagos, devoluciones, cuadres, movimientos, historial de estado de perfiles y aceptaciones. Solo incluye columnas que el uso normal no cambia, así que se puede seguir trabajando.
+- También avisa si un perfil cambió de cuenta, salvo que lo haya separado el soporte central.
+- **Conviene ejecutar `preparar` sin uso del sistema.** Una venta que se guarde en ese instante puede aparecer después como una diferencia que no es un error.
+- Los resultados quedan en `migraciones_cuentas`, `migraciones_cuentas_detalle` y `comprobaciones_migracion_cuentas`: con RLS, sin borrado y sin cambios, salvo pasar una migración a `revertida`.
+
+#### Reversión
+
+1. **Por empresa:** `revertir` anula las invitaciones pendientes. Quien no aceptó queda como estaba. Quien ya aceptó conserva su correo verificado, su contraseña nueva y sus aceptaciones, y puede seguir entrando por teléfono. Después se puede preparar otra vez.
+2. **Del esquema:** `apps/api/prisma/reversiones/20270202130000_migracion_cuentas_empresa.sql`, solo antes de preparar la primera empresa. Después se detiene sin cambios, porque borraría el registro.
+3. **De los datos:** restaurar la copia de D214. Es la única forma de devolver una cuenta ya completada a su estado anterior, y pierde todo lo posterior a la copia.
+
+#### Procedimiento para un entorno con datos reales
+
+1. Resolver los puntos por decidir y las condiciones de la sección 7.6.
+2. Comprobar el historial de migraciones (D162). Hacer la copia y probar su restauración (D214).
+3. Ensayar todo en un entorno aislado con datos ficticios.
+4. Aplicar las migraciones y asignar código a las empresas que no lo tengan (D153). Una empresa suspendida no se puede preparar.
+5. Por cada empresa: `preparar`, `invitar`, `comprobar`. Seguir con la siguiente solo si el resultado es correcto; si no, `revertir` e investigar.
+6. Revisar las cuentas bloqueadas que informa la orden.
+
+#### Riesgo que conviene conocer
+
+Los correos actuales los escribió otra persona y nunca se verificaron. Si uno está mal escrito y pertenece a alguien más, esa persona recibe la invitación y, si la acepta, se queda con la cuenta: la contraseña anterior deja de servir. D147 aprueba invitar a esos correos, y un administrador no puede corregirlos (D123). Conviene que cada empresa pida a su personal revisar su correo antes de `invitar`; quien lo encuentre mal lo cambia con su sesión.
+
+#### Por decidir
+
+Las decisiones aprobadas no resuelven estos tres casos. No se inventó una regla.
+
+1. **Aceptaciones de quien agrega su correo con sesión.** Al confirmar el correo, la cuenta obtiene acceso central sin aceptar los textos, aunque D138 pide aceptarlos antes de activar. Hoy `comprobar` lista esas cuentas. Opciones: a) pedirlos al confirmar el correo; b) pedirlos en el primer ingreso central, que también cubre las cuentas ya verificadas; c) no exigirlos hasta la contracción. **Recomendación: b.**
+2. **Cuentas ya completadas al revertir.** D147 pide reversión, pero no dice qué pasa con lo que la persona ya hizo. Opciones: a) conservarlo, como está implementado; b) quitar la verificación del correo y conservar la contraseña nueva; c) volver también a la contraseña anterior, lo que obliga a guardar su hash durante la migración. **Recomendación: a.**
+3. **Cuentas sin correo, sesión ni factores.** D129 y D135 las envían al soporte central, pero no hay mecanismo, personas ni límites de evidencia. Siguen bloqueadas. Opciones: a) diseñar esa recuperación, con segunda aprobación; b) mantenerlas solo con el acceso por teléfono hasta la contracción y resolverlas antes de retirarlo. **Recomendación: a, antes de la contracción.**
+
+#### Verificado
+
+Se usó un PostgreSQL desechable en un puerto local aleatorio, con `fsync` y `synchronous_commit` desactivados, datos ficticios y un buzón en memoria. No se envió ningún correo real.
+
+- **Dos empresas:** con el mismo correo y teléfono en ambas, migrar una no cambia la cuenta de la otra. Un enlace con el código de otra empresa no sirve.
+- **Datos:** perfiles, pedidos, detalles, facturas, pagos, movimientos, roles y permisos quedan idénticos después de preparar, aceptar y revertir. Un cliente consulta su pedido anterior con la sesión central.
+- **Aceptación:** dos a la vez dejan una sola válida; un enlace vencido no verifica nada; un Administrador no tiene sesión hasta completar el MFA.
+- **Cuentas bloqueadas:** no reciben mensajes ni entran por el acceso central. Una cuenta sin correo lo agregó con su sesión y solo valió al confirmarlo.
+- **Invitaciones:** un fallo de envío y la falta de capacidad detienen la orden, que después continúa sin repetir mensajes.
+- **Comprobación:** detecta un pedido alterado y un perfil que cambió de cuenta.
+- **Reversión:** las invitaciones pendientes dejan de servir y las de la otra empresa siguen vigentes. El esquema se revierte y se vuelve a aplicar sin diferencias antes de usarlo, y se niega después.
+- **Orden de consola:** ejecutada como proceso aparte contra la base desechable; con otro nombre de base no hace nada.
+
+- **Migraciones:** aplicadas desde cero y, después de revertirlas, otra vez sobre la base con datos ficticios. No se ensayaron sobre una copia de datos reales. El diff de Prisma solo muestra el cambio de nombre de una llave de `invitaciones_dueno`, que ya existía.
+
+Resultados (2026-12-16): suite e2e completa, 139 suites y 3129 de 3129 pruebas; la suite nueva pasó además tres veces aislada; API, 158 suites y 2414 pruebas unitarias; `build`, `lint`, `format:check` y tipos de la API con sus pruebas, sin errores. La web no cambió y sus pruebas no se repitieron. Una pasada completa anterior tuvo 20 fallos por los datos que las pruebas nuevas dejaban o suponían; se corrigieron en las pruebas, sin cambiar el código.
