@@ -21,7 +21,7 @@ import { AlmacenLimitesMemoria } from './../src/plataforma/limites/almacen-limit
 import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { verificarContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
 import { siguienteNumero } from './../src/ventas/numeracion';
-import { borrarEmpresasDePrueba } from './borrar-empresa-de-prueba';
+import { borrarEmpresasDePrueba, registrarLimpiezaDeEmpresa } from './borrar-empresa-de-prueba';
 import {
   cookieDeSesionCentral,
   datosActivacion,
@@ -29,6 +29,7 @@ import {
   enrolarTotp,
   entrarCentral,
   peticionCentral,
+  verificarRecuperacionSinApi,
   type EnlaceRecibido,
   type SesionCentral,
 } from './cuentas-e2e';
@@ -40,7 +41,7 @@ import {
   hostDeEmpresa,
 } from './dominio-e2e';
 import { desactivarMfaAutomatico } from './mfa-automatico-e2e';
-import { poolPropietario } from './propietario';
+import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
 
 const FRASE = 'frase de acceso de alta de empresas e2e';
 const CONTRASENA_DUENO = 'clave-dueno-alta-e2e';
@@ -283,6 +284,9 @@ describe('Alta de empresas e invitación del primer Administrador por correo (e2
     await app.init();
     sesionAlta = await operador(['plataforma.empresas.crear']);
     sesionSinPermiso = await operador(['plataforma.empresas.ver']);
+    registrarLimpiezaDeEmpresa(
+      'DELETE FROM codigos_verificacion_cuenta WHERE empresa_id = ANY($1::int[])',
+    );
   });
 
   beforeEach(function () {
@@ -750,6 +754,32 @@ describe('Alta de empresas e invitación del primer Administrador por correo (e2
         .expect(400);
       expect(await enlacesDe(empresa.id)).toEqual([]);
       expect(await cuentasDe(empresa.id)).toEqual([]);
+    });
+
+    it('no invita a una dirección de recuperación de esa empresa, y sí a la de otra (D246)', async function () {
+      const empresa = await crearEmpresa();
+      const otra = await crearEmpresa();
+      const correo = correoNuevo();
+      const { id } = await clientePropietario().usuario.create({
+        data: {
+          nombre: 'Encargada ficticia',
+          correo: correoNuevo(),
+          contrasenaHash: 'sin-uso',
+          ...(await asignacionDeRol('encargada', empresa.id)),
+        },
+      });
+      const tx = await poolPropietario().connect();
+      try {
+        await tx.query('BEGIN');
+        await verificarRecuperacionSinApi(tx, empresa.id, id, correo);
+        await tx.query('COMMIT');
+      } finally {
+        tx.release();
+      }
+      const rechazo = await invitar(empresa.id, correo).expect(409);
+      expect(JSON.stringify(rechazo.body)).not.toContain(correo);
+      expect(await enlacesDe(empresa.id)).toEqual([]);
+      await invitar(otra.id, correo).expect(201);
     });
 
     it('una empresa sin código de empresa no recibe invitaciones', async function () {

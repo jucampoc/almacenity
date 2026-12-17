@@ -39,7 +39,11 @@ import {
   type RechazoTelefono,
 } from '../comun/clientes/telefono-cliente';
 import { violaLlaveForanea } from '../comun/prisma/llave-foranea';
-import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
+import {
+  restriccionUnica,
+  violaDireccionDeEmpresa,
+  violaRestriccionUnica,
+} from '../comun/prisma/restriccion-unica';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { MENSAJE_ROL_INEXISTENTE } from './roles/roles.service';
 import { exigirAdministracionDeEmpresa, MENSAJE_ROL_DE_DESARROLLADOR } from './administracion';
@@ -195,7 +199,10 @@ async function convertirConflicto<T>(
     return await operacion;
   } catch (error) {
     const restriccion = restriccionUnica(error);
-    if (violaRestriccionUnica(restriccion, 'usuarios', 'correo')) {
+    if (
+      violaRestriccionUnica(restriccion, 'usuarios', 'correo') ||
+      violaDireccionDeEmpresa(restriccion)
+    ) {
       throw new ConflictException(MENSAJE_CORREO_REPETIDO);
     }
     if (violaRestriccionUnica(restriccion, 'usuarios', 'telefono')) {

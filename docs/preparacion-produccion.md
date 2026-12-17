@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D245. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D246. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -270,7 +270,7 @@ Las migraciones no tienen reversión: con datos reales, volver atrás es restaur
 - [ ] Informar a cada empresa qué hace la reversión (D236): cancela las invitaciones pendientes, pero quien ya aceptó conserva su correo verificado y su contraseña nueva.
 - [ ] Aprobar la matriz de evidencia por perfil que exige D240: empleados, Administradores de tienda, Administradores de la empresa y Administradores únicos. **Sin aprobar; bloquea la implementación y el retiro del acceso por teléfono en esos casos.** La propuesta para revisar está en `propuesta-matriz-evidencia.md`. P2, P4, P6 y P8 solo corroboran (D241). D242 ya acepta el código a un contacto de recuperación verificado antes y D243 exige además un código guardado en las cuentas administrativas; la matriz completa sigue pendiente.
 - [x] Decidir los detalles del contacto de recuperación que D242 dejó abiertos. **Resuelto por D245:** correo secundario, sesión central, MFA en las cuentas administrativas, espera de 24 horas y avisos a las direcciones verificadas.
-- [ ] Decidir si una dirección de recuperación puede pertenecer a más de una cuenta (opciones en la sección 8.27). **Sin decidir; hoy no hay ninguna regla entre cuentas.** Hace falta antes de implementar la recuperación.
+- [x] Decidir si una dirección de recuperación puede pertenecer a más de una cuenta. **Resuelto por D246:** una sola cuenta por empresa, sin coincidir con ningún correo de acceso de ella; entre empresas puede repetirse. Implementado y probado en una base desechable.
 - [ ] Definir cómo se comprueba que el contacto del Administrador único es independiente de la empresa (D241, D242). **Sin definir.** La pantalla solo lo recomienda.
 - [ ] Evaluar el sistema frente a todos los controles aplicables de AAL2, el nivel objetivo de las cuentas administrativas (D243). **Sin evaluar.** Hasta terminar, no afirmar que Almacenity cumple AAL2.
 - [x] Comprobar los códigos de recuperación guardados frente a NIST y corregir el almacenamiento, el reemplazo, el consumo y el aviso (D243). **Implementado y probado en una base desechable** (sección 8.27).
@@ -282,6 +282,8 @@ Las migraciones no tienen reversión: con datos reales, volver atrás es restaur
 - [ ] Decidir qué pasa con una cuenta administrativa que perdió el código guardado, tiene sus códigos deshabilitados por D244 sin otro factor o no tiene contacto de recuperación. **Sin decidir.** Mientras tanto, su recuperación no se aprueba.
 - [x] Implementar el registro, la verificación y el cambio de los correos de recuperación (D242, D245). **Implementado y probado en una base desechable** (sección 8.27). Sin revisión visual.
 - [ ] Aplicar `20270205120000_correos_recuperacion_cuenta` antes de desplegar esa versión de la API. Sin ella fallan el canje de códigos guardados, la lista nueva y el cambio del correo de acceso. **Sin aplicar.**
+- [ ] Antes de aplicar `20270206120000_unicidad_correos_recuperacion`, buscar direcciones en conflicto con la consulta de la sección 8.27 y definir quién atiende cada caso. **Sin definir.** Con algún conflicto, la migración se detiene sin cambios; cada persona cambia su dirección, nunca un script.
+- [ ] Aplicar `20270206120000_unicidad_correos_recuperacion` antes de desplegar esa versión de la API. Sin ella, la regla de D246 no está protegida ante solicitudes simultáneas ni escrituras directas. **Sin aplicar.**
 - [ ] Implementar el uso de esos correos en la recuperación central (D242). **Sin implementar.**
 - [ ] Definir la vía excepcional para las cuentas sin factores ni contactos de recuperación previos, con evaluación de riesgos y revisión jurídica (D241). **Sin definir.** Hasta entonces siguen bloqueadas para el acceso central y conservan el acceso por teléfono.
 - [ ] Decidir qué criterios se aplican a las cuentas de clientes y de la clase `desarrollador`, que D240 no incluye. **Sin decidir.**

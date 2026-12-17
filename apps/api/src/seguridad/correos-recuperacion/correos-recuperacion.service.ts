@@ -16,7 +16,9 @@ import {
 } from '@almacenity/tipos';
 import { MENSAJE_SESION_INVALIDA } from '../../comun/mensajes';
 import { hashesCoinciden } from '../../plataforma/verificacion-correo/token-verificacion';
+import { restriccionUnica, violaDireccionDeEmpresa } from '../../comun/prisma/restriccion-unica';
 import { CodigosCuentaRepository } from '../codigos-cuenta/codigos-cuenta.repository';
+import { enUsoPorOtraCuenta } from '../cuentas/direcciones-empresa';
 import { ReautenticacionCuentaService } from '../cuentas/reautenticacion-cuenta.service';
 import { TareasCuentasService } from '../cuentas/tareas-cuentas';
 import { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
@@ -45,6 +47,7 @@ import {
   MENSAJE_RECUPERACION_INEXISTENTE,
   MENSAJE_RECUPERACION_MAXIMO,
   MENSAJE_RECUPERACION_NO_APLICA,
+  MENSAJE_RECUPERACION_NO_REGISTRADO,
   MENSAJE_RECUPERACION_REPETIDO,
   MENSAJE_RECUPERACION_SESION_CENTRAL,
   MENSAJE_RECUPERACION_SIN_MFA,
@@ -57,6 +60,17 @@ import {
 export interface CorreoParaRecuperar {
   correo: string;
   exigeCodigoGuardado: boolean;
+}
+
+async function convertirDireccionOcupada<T>(operacion: Promise<T>): Promise<T> {
+  try {
+    return await operacion;
+  } catch (error) {
+    if (violaDireccionDeEmpresa(restriccionUnica(error))) {
+      throw new ConflictException(MENSAJE_RECUPERACION_NO_REGISTRADO);
+    }
+    throw error;
+  }
 }
 
 @Injectable()
@@ -150,7 +164,7 @@ export class CorreosRecuperacionService {
     const venceEn = new Date(Date.now() + VIGENCIA_CODIGO_REGISTRO_MS);
     const repositorio = this.repositorio;
     const codigos = this.codigos;
-    await repositorio.enEmpresa(empresaId, async function (tx) {
+    const disponible = await repositorio.enEmpresa(empresaId, async function (tx) {
       const bloqueada = await repositorio.bloquearCuenta(tx, cuenta);
       if (!bloqueada) {
         throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
@@ -188,8 +202,13 @@ export class CorreosRecuperacionService {
         hashCodigoRegistro(empresaId, usuarioId, codigo),
         VIGENCIA_CODIGO_REGISTRO_MS,
       );
+      return !(await enUsoPorOtraCuenta(tx, empresaId, correo, usuarioId));
     });
-    await this.envio.enviarCodigoCorreoRecuperacion(correo, codigo, venceEn);
+    if (disponible) {
+      await this.envio.enviarCodigoCorreoRecuperacion(correo, codigo, venceEn);
+    } else {
+      await this.envio.avisarDireccionNoDisponible(correo, venceEn);
+    }
     return { mensaje: MENSAJE_RECUPERACION_SOLICITADO };
   }
 
@@ -201,7 +220,7 @@ export class CorreosRecuperacionService {
     await this.limites.exigir(intento);
     const repositorio = this.repositorio;
     const codigos = this.codigos;
-    const avisados = await repositorio.enEmpresa(empresaId, async function (tx) {
+    const operacion = repositorio.enEmpresa(empresaId, async function (tx) {
       const bloqueada = await repositorio.bloquearCuenta(tx, cuenta);
       const direccion = await repositorio.pendiente(tx, cuenta);
       const pendiente = await codigos.bloquearPendiente(
@@ -236,6 +255,7 @@ export class CorreosRecuperacionService {
         reemplazo: direccion.reemplazaId !== null,
       };
     });
+    const avisados = await convertirDireccionOcupada(operacion);
     if (!avisados) {
       await this.limites.registrarFallo(intento);
       throw new BadRequestException(MENSAJE_RECUPERACION_CODIGO_NO_VALIDO);

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { noSirveComoAcceso } from '../cuentas/direcciones-empresa';
 import type { Transaccion } from '../seguridad.repository';
 
 export interface CuentaBloqueada {
@@ -54,21 +55,13 @@ export class EnlacesCuentaRepository {
     return filas[0] ?? null;
   }
 
-  async correoEnUso(
+  correoEnUso(
     tx: Transaccion,
     empresaId: number,
     correo: string,
     exceptoUsuarioId: number,
   ): Promise<boolean> {
-    const filas = await tx.$queryRaw<{ id: number }[]>`
-      SELECT id FROM usuarios
-      WHERE empresa_id = ${empresaId} AND lower(btrim(correo)) = ${correo} AND id <> ${exceptoUsuarioId}
-      UNION ALL
-      SELECT usuario_id FROM correos_recuperacion_cuenta
-      WHERE empresa_id = ${empresaId} AND usuario_id = ${exceptoUsuarioId} AND correo = ${correo}
-        AND verificado_en IS NOT NULL AND (vigente_hasta IS NULL OR now() < vigente_hasta)
-      LIMIT 1`;
-    return filas.length > 0;
+    return noSirveComoAcceso(tx, empresaId, correo, exceptoUsuarioId);
   }
 
   async invalidarPendientes(

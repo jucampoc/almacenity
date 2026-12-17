@@ -27,6 +27,7 @@ export const TABLAS_SIN_ACCESO_APP = [
   'rechazos_accion_soporte',
   'rechazos_accion_suprimidos',
   'detecciones_acceso',
+  'direcciones_correo_empresa',
 ];
 export const FUNCIONES_APP = [
   'contar_desarrolladores_activos()',

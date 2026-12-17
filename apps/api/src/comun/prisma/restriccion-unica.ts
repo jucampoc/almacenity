@@ -1,6 +1,7 @@
 import { Prisma } from '../../generated/prisma/client';
 
 interface CausaErrorAdaptador {
+  kind?: string;
   constraint?: { fields?: string[]; index?: string };
   table?: string;
 }
@@ -15,6 +16,9 @@ export interface RestriccionUnica {
 }
 
 const CODIGO_RESTRICCION_UNICA = 'P2002';
+const CODIGO_CONSULTA_DIRECTA = 'P2010';
+const CAUSA_RESTRICCION_UNICA = 'UniqueConstraintViolation';
+const TABLA_DIRECCIONES = 'direcciones_correo_empresa';
 const SUFIJO_INDICE_UNICO = '_key';
 
 function camposDesdeIndice(indice: string, tabla: string | undefined): string {
@@ -29,13 +33,14 @@ function camposDesdeIndice(indice: string, tabla: string | undefined): string {
 }
 
 export function restriccionUnica(error: unknown): RestriccionUnica | null {
-  if (
-    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-    error.code !== CODIGO_RESTRICCION_UNICA
-  ) {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) {
     return null;
   }
   const causa = (error.meta as MetaErrorAdaptador | undefined)?.driverAdapterError?.cause;
+  const directa = error.code === CODIGO_CONSULTA_DIRECTA && causa?.kind === CAUSA_RESTRICCION_UNICA;
+  if (error.code !== CODIGO_RESTRICCION_UNICA && !directa) {
+    return null;
+  }
   const tabla = causa?.table ?? null;
   const restriccion = causa?.constraint;
   if (restriccion?.fields) {
@@ -53,4 +58,8 @@ export function violaRestriccionUnica(
   campo: string,
 ): boolean {
   return restriccion !== null && restriccion.tabla === tabla && restriccion.campos.includes(campo);
+}
+
+export function violaDireccionDeEmpresa(restriccion: RestriccionUnica | null): boolean {
+  return restriccion?.tabla === TABLA_DIRECCIONES;
 }

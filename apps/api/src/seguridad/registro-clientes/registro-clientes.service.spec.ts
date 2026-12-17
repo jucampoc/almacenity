@@ -55,6 +55,7 @@ describe('RegistroClientesService', function () {
   const repositorio = {
     enEmpresa: jest.fn(),
     bloquearCuentaPorCorreo: jest.fn(),
+    correoOcupado: jest.fn(),
     rolCliente: jest.fn(),
     crearPendiente: jest.fn(),
   };
@@ -213,6 +214,23 @@ describe('RegistroClientesService', function () {
     expect(repositorio.crearPendiente).not.toHaveBeenCalled();
     expect(envio.enviar).not.toHaveBeenCalled();
     expect(envio.avisar).toHaveBeenCalledWith('registro_existente', 'ana@correo.test');
+  });
+
+  it('con una dirección de recuperación de otra cuenta responde igual, no crea la cuenta y solo avisa (D246)', async function () {
+    repositorio.bloquearCuentaPorCorreo.mockResolvedValue(null);
+    repositorio.correoOcupado.mockResolvedValue(true);
+
+    const respuesta = await servicio.registrar(
+      { codigoEmpresa: 'tienda', correo: CORREO },
+      CONTEXTO,
+    );
+    await tareas.esperar();
+
+    expect(respuesta).toEqual({ mensaje: MENSAJE_REGISTRO_SOLICITADO });
+    expect(repositorio.correoOcupado).toHaveBeenCalledWith(TX, 4, CORREO);
+    expect(repositorio.crearPendiente).not.toHaveBeenCalled();
+    expect(enlaces.emitir).not.toHaveBeenCalled();
+    expect(envio.avisar).toHaveBeenCalledWith('direccion_no_disponible', CORREO);
   });
 
   it('con un código de empresa desconocido responde igual y no hace nada', async function () {

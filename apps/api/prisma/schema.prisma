@@ -62,6 +62,13 @@ enum PropositoCodigoCuenta {
   @@map("proposito_codigo_cuenta")
 }
 
+enum UsoDireccionCorreo {
+  acceso
+  recuperacion
+
+  @@map("uso_direccion_correo")
+}
+
 enum AccionCorreoRecuperacion {
   solicitado
   anulado
@@ -311,6 +318,7 @@ model Empresa {
   traspasosCompra         TraspasoCompra[]
   codigosVerificacion     CodigoVerificacionCuenta[]
   correosRecuperacion     CorreoRecuperacionCuenta[]
+  direccionesCorreo       DireccionCorreoEmpresa[]
   cambiosRecuperacion     CorreoRecuperacionHistorial[]
   codigosResultadoCompra  CodigoResultadoCompra[]
   autorizacionesPromo     AutorizacionPromociones[]
@@ -562,6 +570,7 @@ model Usuario {
   codigosVerificacion         CodigoVerificacionCuenta[]
   codigosResultadoCompra      CodigoResultadoCompra[]
   correosRecuperacion         CorreoRecuperacionCuenta[]
+  direccionesCorreo           DireccionCorreoEmpresa[]
   cambiosRecuperacion         CorreoRecuperacionHistorial[]
   autorizacionesPromociones   AutorizacionPromociones[]
   reclamosPerfil              ReclamoPerfilCliente[]
@@ -875,6 +884,23 @@ model CorreoRecuperacionCuenta {
   @@unique([empresaId, id])
   @@index([empresaId, usuarioId])
   @@map("correos_recuperacion_cuenta")
+}
+
+model DireccionCorreoEmpresa {
+  empresaId     Int                @map("empresa_id")
+  correo        String
+  usuarioId     Int                @map("usuario_id")
+  uso           UsoDireccionCorreo
+  libreDesde    DateTime?          @map("libre_desde") @db.Timestamptz(3)
+  creadoEn      DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime           @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "direcciones_correo_empresa_usuario_id_fkey")
+
+  @@id([empresaId, correo])
+  @@index([empresaId, usuarioId])
+  @@map("direcciones_correo_empresa")
 }
 
 model CorreoRecuperacionHistorial {

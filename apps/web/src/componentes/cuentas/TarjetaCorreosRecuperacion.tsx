@@ -65,8 +65,9 @@ function ConfirmarCodigo({
       }}
     >
       <p className="text-cuerpo text-texto">
-        Escribe el código que enviamos a <strong className="break-all">{pendiente.correo}</strong>.
-        Vence el {formatearFechaHora(pendiente.venceEn)}. Mientras no lo confirmes, nada cambia.
+        Revisa el buzón de <strong className="break-all">{pendiente.correo}</strong> y escribe el
+        código que recibió. Si el mensaje dice que ese correo no se puede usar, elige otro. Vence el{' '}
+        {formatearFechaHora(pendiente.venceEn)}. Mientras no lo confirmes, nada cambia.
       </p>
       <CampoTexto
         id="recuperacion-codigo"

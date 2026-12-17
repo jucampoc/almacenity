@@ -1,5 +1,6 @@
 import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import type { ClaseUsuario } from '@almacenity/tipos';
+import { Prisma } from '../../generated/prisma/client';
 import {
   calcularHashToken,
   generarTokenVerificacion,
@@ -33,6 +34,22 @@ const CONTEXTO: ContextoCentral = {
   agente: 'Navegador',
   cookies: undefined,
 };
+
+function direccionOcupada(code: string) {
+  return new Prisma.PrismaClientKnownRequestError('dirección en uso', {
+    code,
+    clientVersion: '7.10.0',
+    meta: {
+      driverAdapterError: {
+        cause: {
+          kind: 'UniqueConstraintViolation',
+          constraint: { index: 'direcciones_correo_empresa_pkey' },
+          table: 'direcciones_correo_empresa',
+        },
+      },
+    },
+  });
+}
 
 function actual(clase: ClaseUsuario, permisos: string[] = []): SesionMfaActual {
   return {
@@ -294,6 +311,15 @@ describe('CambioCorreoService (D117, D123, D130)', function () {
       await tareas.esperar();
       expect(envio.avisar).not.toHaveBeenCalled();
       expect(limitesEnlaces.registrarFalloConsumo).toHaveBeenCalled();
+    });
+
+    it('si otra cuenta ocupa la dirección en ese momento responde como un enlace no válido (D246)', async function () {
+      enlaces.consumir.mockRejectedValue(direccionOcupada('P2010'));
+      await expect(
+        servicio.confirmar({ codigoEmpresa: 'bodega', token }, CONTEXTO),
+      ).rejects.toThrow(new BadRequestException(MENSAJE_ENLACE_NO_VALIDO));
+      await tareas.esperar();
+      expect(envio.avisar).not.toHaveBeenCalled();
     });
   });
 });

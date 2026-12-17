@@ -36,6 +36,7 @@ import { MENSAJE_REGISTRO_SOLICITADO } from './reglas-registro-clientes';
 
 const PROPOSITO: PropositoEnlaceCuenta = 'registro_cliente';
 
+type AvisoRegistro = 'registro_existente' | 'direccion_no_disponible';
 type Verificacion = { usuarioId: number; hash: string } | null;
 
 function enlaceNoValido(): BadRequestException {
@@ -98,16 +99,18 @@ export class RegistroClientesService {
     const repositorio = this.repositorio;
     const enlaces = this.enlaces;
     const empresaId = empresa.id;
-    const emision = await repositorio.enEmpresa<EnlaceEmitido | 'aviso' | null>(
+    const emision = await repositorio.enEmpresa<EnlaceEmitido | AvisoRegistro | null>(
       empresaId,
       async function (tx) {
         const existente = await repositorio.bloquearCuentaPorCorreo(tx, empresaId, correo);
         if (existente && (existente.activadaEn !== null || existente.clase !== 'cliente')) {
-          return 'aviso';
+          return 'registro_existente';
         }
         let usuarioId: number;
         if (existente) {
           usuarioId = existente.id;
+        } else if (await repositorio.correoOcupado(tx, empresaId, correo)) {
+          return 'direccion_no_disponible';
         } else {
           const rolId = await repositorio.rolCliente(tx, empresaId);
           if (rolId === null) {
@@ -118,8 +121,8 @@ export class RegistroClientesService {
         return enlaces.emitir({ empresaId, usuarioId, proposito: PROPOSITO }, tx);
       },
     );
-    if (emision === 'aviso') {
-      await this.envio.avisar('registro_existente', correo);
+    if (typeof emision === 'string') {
+      await this.envio.avisar(emision, correo);
     } else if (emision) {
       await this.envio.enviar({
         proposito: PROPOSITO,

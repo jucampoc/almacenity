@@ -128,6 +128,10 @@ export class EnvioEnlacesService {
     return this.entregar(componerCodigoCorreoRecuperacion(destinatario, codigo), venceEn);
   }
 
+  avisarDireccionNoDisponible(destinatario: string, venceEn: Date): Promise<void> {
+    return this.entregar(componerAvisoCuenta('direccion_no_disponible', destinatario), venceEn);
+  }
+
   enviarCodigoReclamo(destinatario: string, codigo: string, venceEn: Date): Promise<void> {
     return this.entregar(componerCodigoReclamo(destinatario, codigo), venceEn);
   }

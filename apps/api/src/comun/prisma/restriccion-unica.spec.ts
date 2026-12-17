@@ -1,5 +1,9 @@
 import { Prisma } from '../../generated/prisma/client';
-import { restriccionUnica, violaRestriccionUnica } from './restriccion-unica';
+import {
+  restriccionUnica,
+  violaDireccionDeEmpresa,
+  violaRestriccionUnica,
+} from './restriccion-unica';
 
 function crearErrorPrisma(code: string, meta: Record<string, unknown>) {
   return new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
@@ -55,12 +59,39 @@ describe('restriccionUnica', function () {
     expect(restriccionUnica(crearErrorPrisma('P2002', {}))).toEqual({ tabla: null, campos: [] });
   });
 
+  it('reconoce la misma restricción en una consulta directa, y no otro error de una consulta directa', function () {
+    const meta = metaAdaptador('usuarios', { index: 'usuarios_correo_key' });
+    expect(restriccionUnica(crearErrorPrisma('P2010', meta))).toEqual({
+      tabla: 'usuarios',
+      campos: ['correo'],
+    });
+    meta.driverAdapterError.cause.kind = 'postgres';
+    expect(restriccionUnica(crearErrorPrisma('P2010', meta))).toBeNull();
+    expect(restriccionUnica(crearErrorPrisma('P2010', {}))).toBeNull();
+  });
+
   it('devuelve null con otro código de Prisma', function () {
     expect(restriccionUnica(crearErrorPrisma('P2025', {}))).toBeNull();
   });
 
   it('devuelve null con un error que no es de Prisma', function () {
     expect(restriccionUnica(new Error('otro error'))).toBeNull();
+  });
+});
+
+describe('violaDireccionDeEmpresa', function () {
+  it('solo reconoce la tabla de direcciones de la empresa', function () {
+    const direccion = metaAdaptador('direcciones_correo_empresa', {
+      index: 'direcciones_correo_empresa_pkey',
+    });
+    expect(violaDireccionDeEmpresa(restriccionUnica(crearErrorPrisma('P2002', direccion)))).toBe(
+      true,
+    );
+    const usuario = metaAdaptador('usuarios', { index: 'usuarios_correo_key' });
+    expect(violaDireccionDeEmpresa(restriccionUnica(crearErrorPrisma('P2002', usuario)))).toBe(
+      false,
+    );
+    expect(violaDireccionDeEmpresa(null)).toBe(false);
   });
 });
 

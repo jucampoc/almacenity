@@ -1,5 +1,6 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { ClaseUsuario } from '@almacenity/tipos';
+import { Prisma } from '../../generated/prisma/client';
 import type { CodigosCuentaRepository } from '../codigos-cuenta/codigos-cuenta.repository';
 import type { ReautenticacionCuentaService } from '../cuentas/reautenticacion-cuenta.service';
 import { TareasCuentasService } from '../cuentas/tareas-cuentas';
@@ -11,11 +12,28 @@ import type { CorreosRecuperacionRepository } from './correos-recuperacion.repos
 import { CorreosRecuperacionService } from './correos-recuperacion.service';
 import {
   MENSAJE_RECUPERACION_NO_APLICA,
+  MENSAJE_RECUPERACION_NO_REGISTRADO,
   MENSAJE_RECUPERACION_SESION_CENTRAL,
   MENSAJE_RECUPERACION_SIN_MFA,
 } from './reglas-correos-recuperacion';
 
 const SOLICITUD = { correo: 'respaldo@correo.test', contrasena: 'clave-actual-1' };
+
+function direccionOcupada(code: string) {
+  return new Prisma.PrismaClientKnownRequestError('dirección en uso', {
+    code,
+    clientVersion: '7.10.0',
+    meta: {
+      driverAdapterError: {
+        cause: {
+          kind: 'UniqueConstraintViolation',
+          constraint: { index: 'direcciones_correo_empresa_pkey' },
+          table: 'direcciones_correo_empresa',
+        },
+      },
+    },
+  });
+}
 
 function actual(clase: ClaseUsuario, central = true): SesionMfaActual {
   return {
@@ -35,6 +53,7 @@ describe('CorreosRecuperacionService (D245)', function () {
     exigirSinPausa: jest.fn(),
     avisar: jest.fn(),
     enviarCodigoCorreoRecuperacion: jest.fn(),
+    avisarDireccionNoDisponible: jest.fn(),
   };
   let servicio: CorreosRecuperacionService;
 
@@ -100,6 +119,28 @@ describe('CorreosRecuperacionService (D245)', function () {
     expect(reautenticacion.verificar).not.toHaveBeenCalled();
     expect(limites.exigir).not.toHaveBeenCalled();
     expect(repositorio.enEmpresa).not.toHaveBeenCalled();
+  });
+
+  it('una dirección de otra cuenta responde igual que una libre, con un aviso en vez del código (D246)', async function () {
+    repositorio.enEmpresa.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const libre = await servicio.solicitar(actual('empleado'), SOLICITUD);
+    expect(envio.enviarCodigoCorreoRecuperacion).toHaveBeenCalledTimes(1);
+    expect(envio.avisarDireccionNoDisponible).not.toHaveBeenCalled();
+    await expect(servicio.solicitar(actual('empleado'), SOLICITUD)).resolves.toEqual(libre);
+    expect(envio.enviarCodigoCorreoRecuperacion).toHaveBeenCalledTimes(1);
+    expect(envio.avisarDireccionNoDisponible).toHaveBeenCalledWith(
+      SOLICITUD.correo,
+      expect.any(Date),
+    );
+  });
+
+  it('si otra cuenta la registra antes de confirmar responde un 409 genérico y no avisa (D246)', async function () {
+    repositorio.enEmpresa.mockRejectedValue(direccionOcupada('P2010'));
+    await expect(servicio.confirmar(actual('empleado'), '123456')).rejects.toThrow(
+      new ConflictException(MENSAJE_RECUPERACION_NO_REGISTRADO),
+    );
+    expect(limites.registrarExito).not.toHaveBeenCalled();
+    expect(envio.avisar).not.toHaveBeenCalled();
   });
 
   it('para recuperar indica si la cuenta exige además un código guardado (D243)', async function () {

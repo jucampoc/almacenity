@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { noSirveComoAcceso } from '../cuentas/direcciones-empresa';
 import type { Transaccion } from '../seguridad.repository';
 
 export const NOMBRE_REGISTRO_PENDIENTE = 'Registro sin verificar';
@@ -29,6 +30,10 @@ export class RegistroClientesRepository {
       WHERE empresa_id = ${empresaId} AND lower(btrim(correo)) = ${correo}
       FOR UPDATE`;
     return filas[0] ?? null;
+  }
+
+  correoOcupado(tx: Transaccion, empresaId: number, correo: string): Promise<boolean> {
+    return noSirveComoAcceso(tx, empresaId, correo, null);
   }
 
   async rolCliente(tx: Transaccion, empresaId: number): Promise<number | null> {

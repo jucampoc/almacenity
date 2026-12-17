@@ -1,4 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import type { PoolClient } from 'pg';
 import request from 'supertest';
 import type { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
 import type { MensajeTransaccional } from './../src/comun/correo/correo-transaccional';
@@ -162,4 +164,27 @@ export function entrarCentral(
     contrasena,
     aceptaciones: ACEPTACIONES_E2E,
   });
+}
+
+export async function verificarRecuperacionSinApi(
+  tx: PoolClient,
+  empresaId: number,
+  usuarioId: number,
+  correo: string,
+): Promise<void> {
+  await tx.query(
+    `INSERT INTO correos_recuperacion_cuenta (empresa_id, usuario_id, correo) VALUES ($1, $2, $3)`,
+    [empresaId, usuarioId, correo],
+  );
+  await tx.query(
+    `INSERT INTO codigos_verificacion_cuenta
+       (empresa_id, usuario_id, proposito, codigo_hash, creado_en, vence_en, usado_en, actualizado_en)
+     VALUES ($1, $2, 'correo_recuperacion', $3, now(), now() + interval '10 minutes', now(), now())`,
+    [empresaId, usuarioId, randomBytes(32).toString('hex')],
+  );
+  await tx.query(
+    `UPDATE correos_recuperacion_cuenta SET verificado_en = now()
+     WHERE empresa_id = $1 AND usuario_id = $2 AND correo = $3 AND verificado_en IS NULL`,
+    [empresaId, usuarioId, correo],
+  );
 }

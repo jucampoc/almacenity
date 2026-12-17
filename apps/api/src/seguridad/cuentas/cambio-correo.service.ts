@@ -13,6 +13,7 @@ import {
 } from '@almacenity/tipos';
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import { MENSAJE_SESION_INVALIDA } from '../../comun/mensajes';
+import { restriccionUnica, violaDireccionDeEmpresa } from '../../comun/prisma/restriccion-unica';
 import {
   calcularHashToken,
   esFormatoDeToken,
@@ -49,6 +50,18 @@ const PROPOSITO: PropositoEnlaceCuenta = 'cambio_correo';
 
 function enlaceNoValido(): BadRequestException {
   return new BadRequestException(MENSAJE_ENLACE_NO_VALIDO);
+}
+
+async function sinCorreoOcupado<T>(operacion: Promise<T>): Promise<T | null> {
+  try {
+    return await operacion;
+  } catch (error) {
+    const restriccion = restriccionUnica(error);
+    if (restriccion?.tabla === 'usuarios' || violaDireccionDeEmpresa(restriccion)) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 @Injectable()
@@ -192,7 +205,7 @@ export class CambioCorreoService {
     }
     const repositorio = this.repositorio;
     const enlaces = this.enlaces;
-    const avisados = await repositorio.enEmpresa(empresa.id, async function (tx) {
+    const operacion = repositorio.enEmpresa(empresa.id, async function (tx) {
       const correo = await repositorio.correoDeEnlace(
         tx,
         empresa.id,
@@ -216,6 +229,7 @@ export class CambioCorreoService {
         }),
       ];
     });
+    const avisados = await sinCorreoOcupado(operacion);
     if (!avisados) {
       await this.limitesEnlaces.registrarFalloConsumo(limite);
       throw enlaceNoValido();

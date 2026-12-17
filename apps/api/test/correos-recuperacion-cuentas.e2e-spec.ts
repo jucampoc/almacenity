@@ -31,6 +31,7 @@ import {
   entrarCentral,
   mensajesPara,
   peticionCentral,
+  verificarRecuperacionSinApi,
   type SesionCentral,
 } from './cuentas-e2e';
 import { hostDeEmpresa } from './dominio-e2e';
@@ -40,6 +41,7 @@ import { asignacionDeRol, clientePropietario, poolPropietario } from './propieta
 const CLAVE = 'clave-correos-recuperacion-1';
 const RUTA = '/api/seguridad/correos-recuperacion';
 const NOMBRE_MIGRACION = '20270205120000_correos_recuperacion_cuenta';
+const MIGRACION_UNICIDAD = '20270206120000_unicidad_correos_recuperacion';
 const HORA = 60 * 60_000;
 const VARIABLES: Record<string, string> = {
   LIMITES_PLATAFORMA_ALMACEN: 'postgresql',
@@ -47,6 +49,8 @@ const VARIABLES: Record<string, string> = {
   LIMITES_CUENTAS_REAUTENTICACION_POR_IP: '1000',
   LIMITES_CUENTAS_INICIO_SESION_POR_IP: '1000',
   LIMITES_CUENTAS_VERIFICACION_CORREO_POR_IP: '1000',
+  LIMITES_CUENTAS_REGISTRO_CLIENTE_POR_IP: '1000',
+  LIMITES_CUENTAS_REGISTRO_CLIENTE_POR_OPERACION: '1000',
 };
 
 interface Empresa {
@@ -234,6 +238,8 @@ describe('Correos de recuperación, D245 (e2e)', function () {
           vigente_hasta = vigente_hasta - interval '${horas} hours'
         WHERE usuario_id = ${cuenta.id};
         ALTER TABLE correos_recuperacion_cuenta ENABLE TRIGGER USER;
+        UPDATE direcciones_correo_empresa SET libre_desde = libre_desde - interval '${horas} hours'
+        WHERE usuario_id = ${cuenta.id};
       END $$`);
   }
 
@@ -889,13 +895,319 @@ describe('Correos de recuperación, D245 (e2e)', function () {
     }
   });
 
+  describe('unicidad dentro de la empresa (D246)', function () {
+    async function codigoDe(cuenta: Abierta, correo: string): Promise<string> {
+      expect((await pedir(cuenta, correo)).status).toBe(202);
+      return codigoRecibido(correo);
+    }
+
+    async function ocupantes(correo: string, de: Empresa = empresa): Promise<number[]> {
+      const { rows } = await poolPropietario().query<{ usuario_id: number }>(
+        `SELECT usuario_id FROM direcciones_correo_empresa WHERE empresa_id = $1 AND correo = $2`,
+        [de.id, correo],
+      );
+      return rows.map(function (fila) {
+        return fila.usuario_id;
+      });
+    }
+
+    it('la dirección de recuperación de otra cuenta recibe la misma respuesta que una libre y nunca un código', async function () {
+      const duena = await abrir(await crearCuenta());
+      const otra = await abrir(await crearCuenta('encargada'));
+      const ocupada = (await registrar(duena, nuevoCorreo())).correo;
+      const recibidos = mensajesPara(buzon, ocupada).length;
+      const libre = nuevoCorreo();
+
+      const conLibre = await pedir(otra, libre);
+      const estadoLibre = await estadoDe(otra);
+      const conOcupada = await pedir(otra, ocupada.toUpperCase());
+      const estadoOcupada = await estadoDe(otra);
+
+      expect(conOcupada.status).toBe(conLibre.status);
+      expect(conOcupada.body).toEqual(conLibre.body);
+      expect({ ...estadoOcupada.pendiente, venceEn: null }).toEqual({
+        ...estadoLibre.pendiente,
+        venceEn: null,
+      });
+      const [aviso, ...sobran] = mensajesPara(buzon, ocupada).slice(recibidos);
+      expect(sobran).toEqual([]);
+      expect(aviso.texto).not.toMatch(/\b\d{6}\b|#|https?:/);
+      for (const dato of [ocupada, duena.correo, otra.correo, empresa.codigo, 'Cuenta ficticia']) {
+        expect(aviso.asunto + aviso.texto + JSON.stringify(conOcupada.body)).not.toContain(dato);
+      }
+      expect(await ocupantes(ocupada)).toEqual([duena.id]);
+    });
+
+    it('el correo de acceso de otra cuenta tampoco sirve, aunque esté inactiva o sin verificar', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      const inactiva = await crearCuenta('empacador');
+      await poolPropietario().query(
+        'UPDATE usuarios SET activo = false, correo_verificado_en = NULL WHERE id = $1',
+        [inactiva.id],
+      );
+      for (const ajena of [await crearCuenta('cliente'), inactiva]) {
+        expect((await pedir(cuenta, ajena.correo)).status).toBe(202);
+        expect(
+          mensajesPara(buzon, ajena.correo).map(function ({ asunto }) {
+            return asunto;
+          }),
+        ).toEqual(['No se pudo usar tu correo en Almacenity']);
+        expect(await ocupantes(ajena.correo)).toEqual([ajena.id]);
+      }
+      expect((await estadoDe(cuenta)).correos).toEqual([]);
+    });
+
+    it('la misma dirección se admite en otra empresa, como recuperación y como acceso', async function () {
+      const vecina = await crearEmpresa();
+      const deAqui = await abrir(await crearCuenta());
+      const deAlla = await abrir(await crearCuenta('dueno', vecina));
+      const correo = nuevoCorreo();
+      await registrar(deAqui, correo);
+      expect((await registrar(deAlla, correo)).verificado_en).not.toBeNull();
+      await registrar(deAlla, deAqui.correo);
+      expect(await ocupantes(correo)).toEqual([deAqui.id]);
+      expect(await ocupantes(correo, vecina)).toEqual([deAlla.id]);
+      expect(await ocupantes(deAqui.correo, vecina)).toEqual([deAlla.id]);
+    });
+
+    it('si dos cuentas confirman a la vez la misma dirección, solo una la registra y la otra recibe un 409 genérico', async function () {
+      for (let ronda = 0; ronda < 5; ronda += 1) {
+        const cuentas = [
+          await abrir(await crearCuenta('empacador')),
+          await abrir(await crearCuenta('encargada')),
+        ];
+        const correo = nuevoCorreo();
+        const codigos = [await codigoDe(cuentas[0], correo), await codigoDe(cuentas[1], correo)];
+        await limpiarLimites();
+        const respuestas = await Promise.all(
+          cuentas.map(function (cuenta, indice) {
+            return confirmar(cuenta, codigos[indice]);
+          }),
+        );
+        const ganadora = respuestas.findIndex(function ({ status }) {
+          return status === 200;
+        });
+        const perdedora = 1 - ganadora;
+        expect(respuestas[perdedora].status).toBe(409);
+        expect((respuestas[perdedora].body as { message: string }).message).toBe(
+          'No se pudo registrar esa dirección. Usa otra.',
+        );
+        expect(await ocupantes(correo)).toEqual([cuentas[ganadora].id]);
+        expect((await filaDe(cuentas[perdedora], correo)).verificado_en).toBeNull();
+      }
+    });
+
+    it('pedir la misma dirección a la vez desde dos cuentas no la aparta para ninguna', async function () {
+      const cuentas = [
+        await abrir(await crearCuenta('empacador')),
+        await abrir(await crearCuenta('encargada')),
+      ];
+      const correo = nuevoCorreo();
+      await limpiarLimites();
+      const respuestas = await Promise.all(
+        cuentas.map(function (cuenta) {
+          return peticionCentral(app, 'post', RUTA, cuenta.sesion).send({
+            correo,
+            contrasena: CLAVE,
+          });
+        }),
+      );
+      for (const { status } of respuestas) {
+        expect(status).toBe(202);
+      }
+      expect(await ocupantes(correo)).toEqual([]);
+    });
+
+    it.each(['READ COMMITTED', 'REPEATABLE READ', 'SERIALIZABLE'])(
+      'en la base, sin la api y con %s, una verificación y un correo de acceso simultáneos no se duplican',
+      async function (nivel) {
+        const cuenta = await crearCuenta();
+        const otra = await crearCuenta('encargada');
+        const correo = nuevoCorreo();
+        const primera = await poolPropietario().connect();
+        const segunda = await poolPropietario().connect();
+        try {
+          await primera.query(`BEGIN ISOLATION LEVEL ${nivel}`);
+          await segunda.query(`BEGIN ISOLATION LEVEL ${nivel}`);
+          await segunda.query('SELECT count(*) FROM direcciones_correo_empresa');
+          await verificarRecuperacionSinApi(primera, cuenta.empresa.id, cuenta.id, correo);
+          const rival = segunda
+            .query('UPDATE usuarios SET correo = $2 WHERE id = $1', [otra.id, correo.toUpperCase()])
+            .then(
+              function () {
+                return 'aceptada';
+              },
+              function (error: pg.DatabaseError) {
+                return `${error.code} ${error.message} ${error.detail ?? ''}`;
+              },
+            );
+          await primera.query('COMMIT');
+          const resultado = await rival;
+          expect(resultado).toMatch(nivel === 'READ COMMITTED' ? /^23505 / : /^(23505|40001) /);
+          expect(resultado.toLowerCase()).not.toContain(correo);
+        } finally {
+          await primera.query('ROLLBACK');
+          await segunda.query('ROLLBACK');
+          primera.release();
+          segunda.release();
+        }
+        expect(await ocupantes(correo)).toEqual([cuenta.id]);
+      },
+    );
+
+    it('una escritura directa en la base tampoco duplica, y la api no puede tocar la tabla de direcciones', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      const otra = await crearCuenta('encargada');
+      const { correo } = await registrar(cuenta, nuevoCorreo());
+      const tx = await poolPropietario().connect();
+      try {
+        for (const direccion of [correo, cuenta.correo]) {
+          await tx.query('BEGIN');
+          await expect(
+            verificarRecuperacionSinApi(tx, empresa.id, otra.id, direccion),
+          ).rejects.toMatchObject({
+            code: '23505',
+            table: 'direcciones_correo_empresa',
+          });
+          await tx.query('ROLLBACK');
+        }
+      } finally {
+        tx.release();
+      }
+      await expect(crearCuenta('cliente', empresa, correo)).rejects.toThrow();
+      const { rows } = await poolPropietario().query<{ rol: string }>(
+        `SELECT DISTINCT a.grantee::regrole::text AS rol FROM pg_class c, aclexplode(c.relacl) a
+         WHERE c.oid = 'direcciones_correo_empresa'::regclass AND a.grantee <> c.relowner`,
+      );
+      expect(rows).toEqual([]);
+    });
+
+    it('ninguna vía que fija un correo de acceso toma una dirección de recuperación', async function () {
+      const duena = await abrir(await crearCuenta());
+      const otra = await abrir(await crearCuenta());
+      const { correo } = await registrar(duena, nuevoCorreo());
+      const previos = mensajesPara(buzon, correo).length;
+      const { rows } = await poolPropietario().query<{ id: number }>(
+        `SELECT id FROM roles WHERE empresa_id = $1 AND rol_origen = 'empleado'`,
+        [empresa.id],
+      );
+      await limpiarLimites();
+      const invitacion = await peticionCentral(
+        app,
+        'post',
+        '/api/seguridad/usuarios/invitaciones',
+        otra.sesion,
+      ).send({ nombre: 'Persona invitada', correo, rolId: rows[0].id });
+      expect(invitacion.status).toBe(409);
+      expect((invitacion.body as { message: string }).message).toBe('El correo ya está registrado');
+
+      const cambio = await peticionCentral(app, 'post', '/api/seguridad/perfil/correo', otra.sesion)
+        .send({ correoNuevo: correo, contrasena: CLAVE, ...(await factorDe(otra)) })
+        .expect(202);
+      expect(JSON.stringify(cambio.body)).not.toContain(correo);
+      await app.get(TareasCuentasService).esperar();
+      expect(mensajesPara(buzon, correo)).toHaveLength(previos);
+      expect(await ocupantes(correo)).toEqual([duena.id]);
+    });
+
+    it('un registro de cliente con una dirección de recuperación responde como siempre y no crea la cuenta', async function () {
+      const duena = await abrir(await crearCuenta());
+      const { correo } = await registrar(duena, nuevoCorreo());
+      async function registrarse(direccion: string) {
+        await limpiarLimites();
+        const respuesta = await peticionCentral(app, 'post', '/api/seguridad/registro-cliente')
+          .send({ codigoEmpresa: empresa.codigo, correo: direccion })
+          .expect(202);
+        await app.get(TareasCuentasService).esperar();
+        return respuesta.body as object;
+      }
+      const libre = `cliente.${sufijo()}@prueba.co`;
+      expect(await registrarse(correo)).toEqual(await registrarse(libre));
+      expect(avisosDe(correo, /No se pudo usar/)).toHaveLength(1);
+      expect(avisosDe(libre, /Confirma tu correo/)).toHaveLength(1);
+      expect(await ocupantes(correo)).toEqual([duena.id]);
+    });
+
+    it('si la dirección se ocupa después de pedir el cambio de correo, el enlace ya no sirve y nada cambia', async function () {
+      const duena = await abrir(await crearCuenta());
+      const otra = await abrir(await crearCuenta());
+      const correo = nuevoCorreo();
+      await limpiarLimites();
+      await peticionCentral(app, 'post', '/api/seguridad/perfil/correo', otra.sesion)
+        .send({ correoNuevo: correo, contrasena: CLAVE, ...(await factorDe(otra)) })
+        .expect(202);
+      await app.get(TareasCuentasService).esperar();
+      const enlace = enlaceRecibido(buzon, correo);
+      await registrar(duena, correo);
+      await peticionCentral(app, 'post', '/api/seguridad/correo-acceso/confirmar')
+        .send({ codigoEmpresa: enlace.codigoEmpresa, token: enlace.token })
+        .expect(400);
+      expect(await ocupantes(otra.correo)).toEqual([otra.id]);
+    });
+
+    it('confirmar a la vez una dirección como acceso y como recuperación deja una sola', async function () {
+      for (let ronda = 0; ronda < 3; ronda += 1) {
+        const una = await abrir(await crearCuenta());
+        const otra = await abrir(await crearCuenta());
+        const correo = nuevoCorreo();
+        await limpiarLimites();
+        await peticionCentral(app, 'post', '/api/seguridad/perfil/correo', otra.sesion)
+          .send({ correoNuevo: correo, contrasena: CLAVE, ...(await factorDe(otra)) })
+          .expect(202);
+        await app.get(TareasCuentasService).esperar();
+        const { codigoEmpresa, token } = enlaceRecibido(buzon, correo);
+        const codigo = await codigoDe(una, correo);
+        const [acceso, recuperacion] = await Promise.all([
+          peticionCentral(app, 'post', '/api/seguridad/correo-acceso/confirmar').send({
+            codigoEmpresa,
+            token,
+          }),
+          confirmar(una, codigo),
+        ]);
+        expect([
+          [200, 409],
+          [400, 200],
+        ]).toContainEqual([acceso.status, recuperacion.status]);
+        expect(await ocupantes(correo)).toEqual([acceso.status === 200 ? otra.id : una.id]);
+      }
+    });
+
+    it('una dirección reemplazada sigue ocupada mientras sirve y queda libre al cerrarse', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      const otra = await abrir(await crearCuenta('encargada'));
+      const anterior = await registrar(cuenta, nuevoCorreo('anterior'));
+      await adelantar(cuenta, 48);
+      await registrar(cuenta, nuevoCorreo('nueva'), anterior.id);
+      const avisos = avisosDe(anterior.correo, /No se pudo usar/).length;
+      expect((await pedir(otra, anterior.correo)).status).toBe(202);
+      expect(avisosDe(anterior.correo, /No se pudo usar/)).toHaveLength(avisos + 1);
+
+      await adelantar(cuenta, 25);
+      await registrar(otra, anterior.correo);
+      expect(await ocupantes(anterior.correo)).toEqual([otra.id]);
+    });
+
+    it('al cambiar el correo de acceso, el anterior queda libre', async function () {
+      const cuenta = await crearCuenta();
+      const otra = await abrir(await crearCuenta('encargada'));
+      await poolPropietario().query('UPDATE usuarios SET correo = $2 WHERE id = $1', [
+        cuenta.id,
+        nuevoCorreo('acceso'),
+      ]);
+      await registrar(otra, cuenta.correo);
+      expect(await ocupantes(cuenta.correo)).toEqual([otra.id]);
+    });
+  });
+
   describe('migración y reversión', function () {
     const PRISMA = join(__dirname, '..', 'prisma');
-    const MIGRACION = readFileSync(
-      join(PRISMA, 'migrations', NOMBRE_MIGRACION, 'migration.sql'),
-      'utf8',
-    );
-    const REVERSION = readFileSync(join(PRISMA, 'reversiones', `${NOMBRE_MIGRACION}.sql`), 'utf8');
+    function leer(...ruta: string[]): string {
+      return readFileSync(join(PRISMA, ...ruta), 'utf8');
+    }
+    const MIGRACION = leer('migrations', NOMBRE_MIGRACION, 'migration.sql');
+    const REVERSION = leer('reversiones', `${NOMBRE_MIGRACION}.sql`);
+    const UNICIDAD = leer('migrations', MIGRACION_UNICIDAD, 'migration.sql');
+    const REVERSION_UNICIDAD = leer('reversiones', `${MIGRACION_UNICIDAD}.sql`);
 
     async function enTransaccion(operacion: (tx: pg.PoolClient) => Promise<void>) {
       const tx = await poolPropietario().connect();
@@ -908,6 +1220,95 @@ describe('Correos de recuperación, D245 (e2e)', function () {
       }
     }
 
+    async function direcciones(tx: pg.PoolClient): Promise<unknown[]> {
+      const { rows } = await tx.query<object>(
+        `SELECT empresa_id, correo, usuario_id, uso::text, libre_desde
+         FROM direcciones_correo_empresa
+         WHERE libre_desde IS NULL OR libre_desde > now() ORDER BY empresa_id, correo`,
+      );
+      return rows;
+    }
+
+    async function insertarVerificada(tx: pg.PoolClient, cuenta: Cuenta, correo: string) {
+      await tx.query('ALTER TABLE correos_recuperacion_cuenta DISABLE TRIGGER USER');
+      await tx.query(
+        `INSERT INTO correos_recuperacion_cuenta
+           (empresa_id, usuario_id, correo, verificado_en, disponible_desde)
+         VALUES ($1, $2, $3, now(), now() + interval '24 hours')`,
+        [cuenta.empresa.id, cuenta.id, correo],
+      );
+      await tx.query('ALTER TABLE correos_recuperacion_cuenta ENABLE TRIGGER USER');
+    }
+
+    it('la de unicidad reconstruye lo mismo que mantienen los triggers y su reversión no pierde direcciones', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      const anterior = await registrar(cuenta, nuevoCorreo('anterior'));
+      await adelantar(cuenta, 48);
+      await registrar(cuenta, nuevoCorreo('nueva'), anterior.id);
+      await enTransaccion(async function (tx) {
+        const antes = await direcciones(tx);
+        expect(antes.length).toBeGreaterThan(3);
+        await tx.query(REVERSION_UNICIDAD);
+        await tx.query(UNICIDAD);
+        expect(await direcciones(tx)).toEqual(antes);
+      });
+    });
+
+    it.each([
+      { tipo: 'recuperacion_repetida: 1, recuperacion_igual_a_acceso: 0', conAcceso: false },
+      { tipo: 'recuperacion_repetida: 0, recuperacion_igual_a_acceso: 1', conAcceso: true },
+    ])(
+      'la de unicidad se detiene sin cambios ante $tipo y no imprime direcciones',
+      async function ({ tipo, conAcceso }) {
+        const cuenta = await crearCuenta();
+        const otra = await crearCuenta('encargada');
+        const vecina = await crearCuenta('dueno', await crearEmpresa());
+        const correo = conAcceso ? otra.correo : nuevoCorreo();
+        await enTransaccion(async function (tx) {
+          await tx.query(REVERSION_UNICIDAD);
+          await insertarVerificada(tx, cuenta, correo);
+          await insertarVerificada(tx, vecina, correo);
+          if (!conAcceso) {
+            await insertarVerificada(tx, otra, correo);
+          }
+          await tx.query('SAVEPOINT previo');
+          let fallo: pg.DatabaseError | null = null;
+          try {
+            await tx.query(UNICIDAD);
+          } catch (error) {
+            fallo = error as pg.DatabaseError;
+          }
+          expect(fallo?.code).toBe('23505');
+          expect(fallo?.message).toContain(tipo);
+          expect(`${fallo?.message} ${fallo?.detail} ${fallo?.where}`).not.toContain(correo);
+          await tx.query('ROLLBACK TO SAVEPOINT previo');
+          const { rows } = await tx.query<{ tabla: string | null; filas: number }>(
+            `SELECT to_regclass('public.direcciones_correo_empresa')::text AS tabla,
+               (SELECT count(*)::int FROM correos_recuperacion_cuenta WHERE correo = $1) AS filas`,
+            [correo],
+          );
+          expect(rows[0]).toEqual({ tabla: null, filas: conAcceso ? 2 : 3 });
+        });
+      },
+    );
+
+    it('la de unicidad admite la misma dirección en dos empresas', async function () {
+      const cuenta = await crearCuenta();
+      const vecina = await crearCuenta('dueno', await crearEmpresa());
+      const correo = nuevoCorreo();
+      await enTransaccion(async function (tx) {
+        await tx.query(REVERSION_UNICIDAD);
+        await insertarVerificada(tx, cuenta, correo);
+        await insertarVerificada(tx, vecina, correo);
+        await tx.query(UNICIDAD);
+        const { rows } = await tx.query(
+          'SELECT usuario_id FROM direcciones_correo_empresa WHERE correo = $1',
+          [correo],
+        );
+        expect(rows).toHaveLength(2);
+      });
+    });
+
     it('se detiene si hay direcciones y, sin ellas, deja la base como antes y permite volver a migrar', async function () {
       await registrar(await abrir(await crearCuenta('empacador')), nuevoCorreo());
       await enTransaccion(async function (tx) {
@@ -919,12 +1320,14 @@ describe('Correos de recuperación, D245 (e2e)', function () {
           ALTER TABLE correos_recuperacion_cuenta DISABLE TRIGGER USER;
           DELETE FROM correos_recuperacion_historial;
           DELETE FROM correos_recuperacion_cuenta;`);
+        await tx.query(REVERSION_UNICIDAD);
         await tx.query(REVERSION);
         const { rows } = await tx.query<{ tabla: string | null }>(
           `SELECT to_regclass('public.correos_recuperacion_cuenta')::text AS tabla`,
         );
         expect(rows[0].tabla).toBeNull();
         await tx.query(MIGRACION);
+        await tx.query(UNICIDAD);
         await tx.query('SELECT 1 FROM correos_recuperacion_cuenta');
       });
     });

@@ -14,7 +14,8 @@ export const MENSAJE_RECUPERACION_MAXIMO =
 export const MENSAJE_RECUPERACION_INEXISTENTE =
   'El correo de recuperación que quieres cambiar ya no está vigente. Revisa la lista.';
 export const MENSAJE_RECUPERACION_SOLICITADO =
-  'Enviamos un código de seis dígitos a la dirección nueva. Vence en 10 minutos. Mientras no lo confirmes, nada cambia.';
+  'Si esa dirección se puede usar, recibirá un código de seis dígitos que vence en 10 minutos. Mientras no lo confirmes, nada cambia.';
+export const MENSAJE_RECUPERACION_NO_REGISTRADO = 'No se pudo registrar esa dirección. Usa otra.';
 export const MENSAJE_RECUPERACION_CODIGO_NO_VALIDO =
   'El código no es válido o ya venció. Revisa el correo o pide uno nuevo.';
 export const MENSAJE_RECUPERACION_VERIFICADO =

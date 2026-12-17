@@ -16,7 +16,11 @@ import {
 } from '@almacenity/tipos';
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
-import { restriccionUnica, violaRestriccionUnica } from '../../comun/prisma/restriccion-unica';
+import {
+  restriccionUnica,
+  violaDireccionDeEmpresa,
+  violaRestriccionUnica,
+} from '../../comun/prisma/restriccion-unica';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { MENSAJE_SOLO_ADMINISTRACION } from '../administracion';
 import { MENSAJES_USUARIO } from '../dto/mensajes-usuario';
@@ -107,7 +111,8 @@ async function convertirConflicto<T>(operacion: Promise<T>): Promise<T> {
     const restriccion = restriccionUnica(error);
     if (
       violaRestriccionUnica(restriccion, 'usuarios', 'correo') ||
-      violaRestriccionUnica(restriccion, 'usuarios', 'correo_normalizado')
+      violaRestriccionUnica(restriccion, 'usuarios', 'correo_normalizado') ||
+      violaDireccionDeEmpresa(restriccion)
     ) {
       throw new ConflictException(MENSAJE_CORREO_REPETIDO);
     }

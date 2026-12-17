@@ -106,7 +106,8 @@ export type AvisoCuenta =
   | 'codigo_recuperacion_usado'
   | 'codigos_recuperacion_regenerados'
   | 'correo_recuperacion_agregado'
-  | 'correo_recuperacion_cambiado';
+  | 'correo_recuperacion_cambiado'
+  | 'direccion_no_disponible';
 
 const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
   cambio_correo_solicitado: {
@@ -158,6 +159,11 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
     asunto: 'Cambió un correo de recuperación de tu cuenta de Almacenity',
     texto:
       'Se verificó un correo de recuperación nuevo en reemplazo de otro. El nuevo no podrá usarse para recuperar tu cuenta durante las próximas 24 horas. Si no fuiste tú, entra cuanto antes, cambia tu contraseña, reemplaza ese correo en «Correo de acceso» y avisa al Administrador de tu empresa.',
+  },
+  direccion_no_disponible: {
+    asunto: 'No se pudo usar tu correo en Almacenity',
+    texto:
+      'Alguien pidió usar este correo en una empresa de Almacenity y ahí no está disponible para eso. No se creó ni cambió nada. Si fuiste tú, usa otra dirección. Si no fuiste tú, puedes ignorar este mensaje.',
   },
 };
 

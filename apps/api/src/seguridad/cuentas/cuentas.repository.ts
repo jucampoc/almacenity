@@ -3,6 +3,7 @@ import type { ClaseUsuario, FinalidadAceptacion } from '@almacenity/tipos';
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
 import { PrismaService } from '../../prisma/prisma.service';
+import { noSirveComoAcceso } from './direcciones-empresa';
 import {
   SELECCION_ROL_ASIGNADO,
   type Transaccion,
@@ -271,13 +272,8 @@ export class CuentasRepository {
     return filas[0] ?? null;
   }
 
-  async correoOcupado(tx: Transaccion, correo: string, exceptoId: number | null): Promise<boolean> {
-    const filas = await tx.$queryRaw<{ id: number }[]>`
-      SELECT id FROM usuarios
-      WHERE empresa_id = ${empresaExigida()} AND lower(btrim(correo)) = ${correo}
-        AND id IS DISTINCT FROM ${exceptoId}::integer
-      LIMIT 1`;
-    return filas.length > 0;
+  correoOcupado(tx: Transaccion, correo: string, exceptoId: number | null): Promise<boolean> {
+    return noSirveComoAcceso(tx, empresaExigida(), correo, exceptoId);
   }
 
   async telefonoOcupado(tx: Transaccion, telefono: string): Promise<boolean> {

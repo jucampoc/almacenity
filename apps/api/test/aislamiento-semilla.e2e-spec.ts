@@ -35,6 +35,7 @@ const TABLAS_CON_EMPRESA = [
   'comprobaciones_migracion_cuentas',
   'correos_recuperacion_cuenta',
   'correos_recuperacion_historial',
+  'direcciones_correo_empresa',
   'categorias',
   'cuartos',
   'ubicaciones',
@@ -57,6 +58,7 @@ const TABLAS_CON_EMPRESA = [
 ];
 const TABLAS_SEMBRADAS_EN_B = [
   'usuarios',
+  'direcciones_correo_empresa',
   'usuario_permisos_historial',
   'suscripciones_push',
   'clientes',
@@ -130,7 +132,7 @@ describe('Semilla de dos empresas para la suite de aislamiento (e2e)', function 
     for (const tabla of TABLAS_CON_EMPRESA) {
       const [fila] = await prisma.$queryRawUnsafe<Huella[]>(
         `SELECT count(*)::int AS "filas",
-                md5(coalesce(string_agg(to_jsonb(t)::text, '|' ORDER BY t."id"), '')) AS "huella"
+                md5(coalesce(string_agg(to_jsonb(t)::text, '|' ORDER BY to_jsonb(t)::text), '')) AS "huella"
          FROM "${tabla}" t WHERE t."empresa_id" = 1`,
       );
       resultado[tabla] = fila;

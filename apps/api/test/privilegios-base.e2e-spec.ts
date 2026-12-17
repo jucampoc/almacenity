@@ -343,6 +343,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
             'rechazos_accion_soporte',
             'rechazos_accion_suprimidos',
             'detecciones_acceso',
+            'direcciones_correo_empresa',
           ],
         ],
       );
@@ -411,7 +412,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                               'reanudaciones_cola_correo'::regclass,
                               'rechazos_accion_soporte'::regclass,
                               'rechazos_accion_suprimidos'::regclass,
-                              'detecciones_acceso'::regclass)
+                              'detecciones_acceso'::regclass,
+                              'direcciones_correo_empresa'::regclass)
            AND t.attnum > 0
            AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
              OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
@@ -482,6 +484,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         'rechazos_accion_soporte',
         'rechazos_accion_suprimidos',
         'detecciones_acceso',
+        'direcciones_correo_empresa',
       ].map(function (tabla) {
         return {
           tabla,
