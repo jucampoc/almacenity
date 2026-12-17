@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D239. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D240. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -268,7 +268,9 @@ Las migraciones no tienen reversión: con datos reales, volver atrás es restaur
 - [ ] Revisión jurídica de los textos que se aceptan en el primer acceso central (D235, D140, D150). **Pendiente.** El control ya está implementado y probado en una base desechable; sin los textos configurados, el acceso central responde 503.
 - [ ] Avisar antes de publicar una versión nueva de un texto: cierra las sesiones centrales abiertas hasta que cada persona la acepte (D235).
 - [ ] Informar a cada empresa qué hace la reversión (D236): cancela las invitaciones pendientes, pero quien ya aceptó conserva su correo verificado y su contraseña nueva.
-- [ ] Implementar la revisión central de las cuentas sin correo, sesión ni factores, y de las que tienen un correo sin verificar o sin control demostrable (D237, D238), con la comprobación de identidad de D239. **Sin implementar.**
+- [ ] Aprobar la matriz de evidencia por perfil que exige D240: empleados, Administradores de tienda, Administradores de la empresa y Administradores únicos. **Sin aprobar; bloquea la implementación y el retiro del acceso por teléfono en esos casos.** La propuesta para revisar está en `propuesta-matriz-evidencia.md`.
+- [ ] Decidir qué criterios se aplican a las cuentas de clientes y de la clase `desarrollador`, que D240 no incluye. **Sin decidir.**
+- [ ] Implementar la revisión central de las cuentas sin correo, sesión ni factores, y de las que tienen un correo sin verificar o sin control demostrable (D237, D238), con la comprobación de identidad de D239 y la matriz aprobada de D240. **Sin implementar.**
 - [ ] Designar el equipo de soporte central de Almacenity, separado de los Administradores de las empresas, con al menos dos personas autorizadas distintas (D237, D239). **Sin designar.**
 - [ ] Definir los límites de acceso de ese equipo, sin acceso general a datos comerciales (D239). **Sin definir.**
 - [ ] Definir la retención de los registros de esas revisiones, con revisión jurídica (D213, D239). **Sin definir.**
