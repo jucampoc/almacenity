@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D240. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D241. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -268,7 +268,8 @@ Las migraciones no tienen reversión: con datos reales, volver atrás es restaur
 - [ ] Revisión jurídica de los textos que se aceptan en el primer acceso central (D235, D140, D150). **Pendiente.** El control ya está implementado y probado en una base desechable; sin los textos configurados, el acceso central responde 503.
 - [ ] Avisar antes de publicar una versión nueva de un texto: cierra las sesiones centrales abiertas hasta que cada persona la acepte (D235).
 - [ ] Informar a cada empresa qué hace la reversión (D236): cancela las invitaciones pendientes, pero quien ya aceptó conserva su correo verificado y su contraseña nueva.
-- [ ] Aprobar la matriz de evidencia por perfil que exige D240: empleados, Administradores de tienda, Administradores de la empresa y Administradores únicos. **Sin aprobar; bloquea la implementación y el retiro del acceso por teléfono en esos casos.** La propuesta para revisar está en `propuesta-matriz-evidencia.md`.
+- [ ] Aprobar la matriz de evidencia por perfil que exige D240: empleados, Administradores de tienda, Administradores de la empresa y Administradores únicos. **Sin aprobar; bloquea la implementación y el retiro del acceso por teléfono en esos casos.** La propuesta para revisar está en `propuesta-matriz-evidencia.md`. P2, P4, P6 y P8 solo corroboran (D241).
+- [ ] Definir la vía excepcional para las cuentas sin factores ni contactos de recuperación previos, con evaluación de riesgos y revisión jurídica (D241). **Sin definir.** Hasta entonces siguen bloqueadas para el acceso central y conservan el acceso por teléfono.
 - [ ] Decidir qué criterios se aplican a las cuentas de clientes y de la clase `desarrollador`, que D240 no incluye. **Sin decidir.**
 - [ ] Implementar la revisión central de las cuentas sin correo, sesión ni factores, y de las que tienen un correo sin verificar o sin control demostrable (D237, D238), con la comprobación de identidad de D239 y la matriz aprobada de D240. **Sin implementar.**
 - [ ] Designar el equipo de soporte central de Almacenity, separado de los Administradores de las empresas, con al menos dos personas autorizadas distintas (D237, D239). **Sin designar.**

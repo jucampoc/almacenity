@@ -1,6 +1,6 @@
 # Matriz de evidencia para recuperaciones centrales: propuesta
 
-**Estado: propuesta pendiente de aprobación.** Este documento no es una decisión y nada de lo que sugiere se puede usar para aprobar una recuperación. Es material para que el dueño del producto apruebe, cambie o rechace cada fila. Las reglas aprobadas son D237 a D240, en `autenticacion-centralizada.md`.
+**Estado: propuesta pendiente de aprobación.** Este documento no es una decisión y nada de lo que sugiere se puede usar para aprobar una recuperación. Es material para que el dueño del producto apruebe, cambie o rechace cada fila. Las reglas aprobadas son D237 a D241, en `autenticacion-centralizada.md`.
 
 Mientras no haya una matriz aprobada, ninguna recuperación sin sesión ni factores se puede aprobar. La cuenta afectada no obtiene acceso central ni pierde el acceso heredado por teléfono.
 
@@ -27,9 +27,20 @@ La evidencia no decide por sí misma: siempre revisan y aprueban dos personas au
 | Administrador único | P7 | Código enviado a un contacto de recuperación registrado y verificado antes, que no dependa de la empresa | Propuesta pendiente | Lo mismo que P1 | Lo mismo que P1 | Si se debe exigir ese contacto a toda empresa con un solo Administrador |
 | Administrador único | P8 | Registro público de la empresa, consultado en su origen, que nombre a su representante legal desde antes de la solicitud | Propuesta pendiente | Quién representa legalmente a la empresa | Que esa persona sea la titular de la cuenta, ni que sea quien solicita | No toda empresa tiene ese registro. Requiere revisión jurídica |
 
-Ninguna fila dice qué combinación basta. Eso también debe aprobarse para cada perfil.
+Ninguna fila está aprobada. También falta aprobar, para cada perfil, qué se exige junto al código del contacto de recuperación, si se exige algo más.
 
-## Lo que solo corrobora
+## Papel de cada evidencia (D241)
+
+D241 limita para qué podría servir cada fila, pero no aprueba ninguna.
+
+| Filas | Papel | Condiciones |
+|---|---|---|
+| P1, P3, P5, P7 | Posible vía de recuperación | El contacto se registró y verificó antes de la solicitud y no es el que se intenta cambiar. En P7, además, es independiente de la empresa |
+| P2, P4, P6, P8 | Solo corroboran | No demuestran que quien solicita sea titular de la cuenta y no bastan para aprobar |
+
+Si la cuenta no tiene un factor ni un contacto de recuperación verificado previamente, sigue bloqueada para el acceso central y conserva el acceso heredado por teléfono. La aprobación de dos personas del soporte no sustituye la evidencia.
+
+## Otras comprobaciones que solo corroboran
 
 Esta regla ya está aprobada (D239, D240) y vale para todos los perfiles. Ni por separado ni juntas bastan para aprobar.
 
@@ -43,9 +54,10 @@ El documento de identidad no es una fila de la matriz. Es un recurso excepcional
 ## Qué falta decidir
 
 1. Qué evidencias se aprueban, se cambian o se descartan.
-2. Qué combinación basta para cada perfil.
+2. Si el código del contacto de recuperación basta para cada perfil o se exige algo más.
 3. Qué pasa con las cuentas de clientes y de la clase `desarrollador`, que D240 no incluye entre los perfiles. Sin criterios aprobados, sus casos tampoco se pueden aprobar.
 4. Si se diseña el contacto de recuperación, que no resuelve los casos actuales de quien no lo registró.
+5. La vía excepcional para las cuentas sin factores ni contactos previos, con su evaluación de riesgos y su revisión jurídica (D241). Aquí no se propone ninguna.
 
 ## Referencias
 
