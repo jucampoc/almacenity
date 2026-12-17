@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D234. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D237. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -15,7 +15,7 @@ Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a 
 - [ ] Capacidad de correos y umbrales de detección calibrados (D229, D230, sección 2).
 - [ ] Destino externo para las alertas, configurado y probado (sección 3). Hoy las alertas se generan, pero no salen de la api.
 - [ ] Copia restaurable y restauración probada, si el entorno tiene datos reales (sección 7).
-- [ ] Cuentas actuales migradas por empresa (D134, D147), después de decidir los tres puntos pendientes de la sección 8.27 de `autenticacion-centralizada.md`. **Sin decidir.** Sin correo verificado nadie entra por el acceso central.
+- [ ] Cuentas actuales migradas por empresa (D134, D147) (sección 8.27 de `autenticacion-centralizada.md`). Sin correo verificado nadie entra por el acceso central.
 
 ## 2. Límites de tráfico (D210, D215 a D217)
 
@@ -265,7 +265,10 @@ Las migraciones no tienen reversión: con datos reales, volver atrás es restaur
 
 Órdenes, situaciones y reversión en la sección 8.27 de `autenticacion-centralizada.md`.
 
-- [ ] Decidir y aprobar por escrito los tres puntos pendientes: aceptaciones de quien agrega su correo con sesión, cuentas completadas al revertir y recuperación sin sesión ni factores.
+- [ ] Implementar y probar las aceptaciones en el primer acceso central (D235, precisa D138). **Sin implementar.** Necesita los textos legales revisados (D140, D150).
+- [ ] Informar a cada empresa qué hace la reversión (D236): cancela las invitaciones pendientes, pero quien ya aceptó conserva su correo verificado y su contraseña nueva.
+- [ ] Diseñar e implementar la revisión central de las cuentas sin correo, sesión ni factores (D237). **Sin implementar.** Antes de usarla, definir la evidencia admitida y su retención, con revisión jurídica, y designar al menos dos personas autorizadas distintas.
+- [ ] Completar esas revisiones antes de retirar el acceso por teléfono.
 - [ ] Ensayo completo en un entorno aislado con datos ficticios, con su reversión.
 - [ ] Designar quién ejecuta las órdenes y quién revisa las cuentas bloqueadas. **Sin designar.**
 - [ ] Código asignado a cada empresa (D153).
