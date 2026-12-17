@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D237. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D238. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -268,7 +268,9 @@ Las migraciones no tienen reversión: con datos reales, volver atrás es restaur
 - [ ] Revisión jurídica de los textos que se aceptan en el primer acceso central (D235, D140, D150). **Pendiente.** El control ya está implementado y probado en una base desechable; sin los textos configurados, el acceso central responde 503.
 - [ ] Avisar antes de publicar una versión nueva de un texto: cierra las sesiones centrales abiertas hasta que cada persona la acepte (D235).
 - [ ] Informar a cada empresa qué hace la reversión (D236): cancela las invitaciones pendientes, pero quien ya aceptó conserva su correo verificado y su contraseña nueva.
-- [ ] Diseñar e implementar la revisión central de las cuentas sin correo, sesión ni factores (D237). **Sin implementar.** Antes de usarla, definir la evidencia admitida y su retención, con revisión jurídica, y designar al menos dos personas autorizadas distintas.
+- [ ] Decidir qué métodos de comprobación de identidad admite la revisión central, cuáles bastan para aprobar un caso y si las cuentas administrativas necesitan más (D237, D238). **Sin decidir; bloquea la implementación.**
+- [ ] Implementar la revisión central de las cuentas sin correo, sesión ni factores, y de las que tienen un correo sin verificar o sin control demostrable (D237, D238). **Sin implementar.**
+- [ ] Antes de usarla, definir la retención de sus registros, con revisión jurídica, y designar al menos dos personas autorizadas distintas. **Sin definir ni designar.**
 - [ ] Completar esas revisiones antes de retirar el acceso por teléfono.
 - [ ] Ensayo completo en un entorno aislado con datos ficticios, con su reversión.
 - [ ] Designar quién ejecuta las órdenes y quién revisa las cuentas bloqueadas. **Sin designar.**
