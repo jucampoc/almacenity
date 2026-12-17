@@ -63,6 +63,10 @@ export class EnlacesCuentaRepository {
     const filas = await tx.$queryRaw<{ id: number }[]>`
       SELECT id FROM usuarios
       WHERE empresa_id = ${empresaId} AND lower(btrim(correo)) = ${correo} AND id <> ${exceptoUsuarioId}
+      UNION ALL
+      SELECT usuario_id FROM correos_recuperacion_cuenta
+      WHERE empresa_id = ${empresaId} AND usuario_id = ${exceptoUsuarioId} AND correo = ${correo}
+        AND verificado_en IS NOT NULL AND (vigente_hasta IS NULL OR now() < vigente_hasta)
       LIMIT 1`;
     return filas.length > 0;
   }

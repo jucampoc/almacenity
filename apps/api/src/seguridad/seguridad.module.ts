@@ -70,6 +70,9 @@ import { SesionesCuentaController } from './sesiones/sesiones-cuenta.controller'
 import { SesionesCuentaRepository } from './sesiones/sesiones-cuenta.repository';
 import { SesionesCuentaService } from './sesiones/sesiones-cuenta.service';
 import { CodigosCuentaRepository } from './codigos-cuenta/codigos-cuenta.repository';
+import { CorreosRecuperacionController } from './correos-recuperacion/correos-recuperacion.controller';
+import { CorreosRecuperacionRepository } from './correos-recuperacion/correos-recuperacion.repository';
+import { CorreosRecuperacionService } from './correos-recuperacion/correos-recuperacion.service';
 import { PromocionesController } from './promociones/promociones.controller';
 import { PromocionesRepository } from './promociones/promociones.repository';
 import { PromocionesService } from './promociones/promociones.service';
@@ -112,6 +115,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     GestionMfaController,
     RegistroClientesController,
     PromocionesController,
+    CorreosRecuperacionController,
   ],
   providers: [
     SeguridadService,
@@ -150,6 +154,8 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     RegistroClientesRepository,
     PromocionesService,
     PromocionesRepository,
+    CorreosRecuperacionService,
+    CorreosRecuperacionRepository,
     EntradaCentralService,
     EntradaCentralRepository,
     MfaCuentaRepository,

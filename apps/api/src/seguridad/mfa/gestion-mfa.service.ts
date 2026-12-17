@@ -377,16 +377,16 @@ export class GestionMfaService {
     const { codigos, hashes } = await prepararCodigosGuardados();
     const repositorio = this.repositorio;
     const renovar = this.renovar.bind(this);
-    let correo: string | null = null;
+    let correos: string[] = [];
     const realizado = await this.cambiar(gestion, codigo, async function (tx) {
       const resultado = await repositorio.regenerarCodigos(tx, gestion.cuenta, hashes);
       if (!resultado) {
         throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
       }
-      correo = resultado.correo;
+      correos = resultado.correos;
       return renovar(gestion, resultado.version, codigos, tx);
     });
-    this.factores.avisar('codigos_recuperacion_regenerados', correo);
+    this.factores.avisar('codigos_recuperacion_regenerados', correos);
     return realizado;
   }
 }

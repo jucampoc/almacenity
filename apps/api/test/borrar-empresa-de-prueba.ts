@@ -107,6 +107,18 @@ export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> 
     for (const tabla of TABLAS_MFA_CUENTA) {
       await cliente.query(`DELETE FROM ${tabla} WHERE empresa_id = ANY($1::int[])`, [ids]);
     }
+    await borrarConTriggerApagado(
+      cliente,
+      'correos_recuperacion_historial',
+      'correos_recuperacion_historial_inmutable',
+      ids,
+    );
+    await borrarConTriggerApagado(
+      cliente,
+      'correos_recuperacion_cuenta',
+      'correos_recuperacion_cuenta_reglas',
+      ids,
+    );
     await cliente.query('DELETE FROM aceptaciones_cuenta WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM usuarios WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM roles WHERE empresa_id = ANY($1::int[])', [ids]);

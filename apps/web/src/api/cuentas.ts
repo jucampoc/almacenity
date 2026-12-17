@@ -1,5 +1,6 @@
 import type {
   DatosActivacion,
+  EstadoCorreosRecuperacion,
   RespuestaInvitacion,
   RespuestaSolicitudEnviada,
   ResultadoActivacion,
@@ -7,6 +8,7 @@ import type {
   SolicitudActivarCuenta,
   SolicitudCambioCorreo,
   SolicitudCompletarRestablecimiento,
+  SolicitudCorreoRecuperacion,
   SolicitudEnlaceCuenta,
   SolicitudInvitarEmpleado,
   SolicitudInvitarUsuario,
@@ -64,6 +66,30 @@ export function confirmarCambioCorreo(
   return solicitar<RespuestaSolicitudEnviada>('/seguridad/correo-acceso/confirmar', {
     metodo: 'POST',
     cuerpo: solicitud,
+  });
+}
+
+export const clavesCorreosRecuperacion = {
+  estado: ['seguridad', 'correos-recuperacion'] as const,
+};
+
+export function obtenerCorreosRecuperacion(): Promise<EstadoCorreosRecuperacion> {
+  return solicitar<EstadoCorreosRecuperacion>('/seguridad/correos-recuperacion');
+}
+
+export function solicitarCorreoRecuperacion(
+  solicitud: SolicitudCorreoRecuperacion,
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/seguridad/correos-recuperacion', {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function confirmarCorreoRecuperacion(codigo: string): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/seguridad/correos-recuperacion/confirmar', {
+    metodo: 'POST',
+    cuerpo: { codigo },
   });
 }
 

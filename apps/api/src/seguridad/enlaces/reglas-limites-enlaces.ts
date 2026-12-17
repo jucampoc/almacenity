@@ -4,6 +4,7 @@ export const VENTANA_EMISIONES_ENLACE_MS = 60 * 60_000;
 export const VENTANA_FALLOS_CONSUMO_ENLACE_MS = 15 * 60_000;
 export const PREFIJO_CLAVES_ENLACES = 'enlaces';
 
+export type PropositoLimitado = PropositoEnlaceCuenta | 'correo_recuperacion';
 export type AmbitoEmisionEnlace = 'ip' | 'empresa' | 'cuenta';
 export type AmbitoConsumoEnlace = 'ip';
 
@@ -28,7 +29,7 @@ export const LIMITES_CONSUMO_ENLACE_POR_DEFECTO: Record<AmbitoConsumoEnlace, num
 };
 
 export function claveDeEnlaces(
-  proposito: PropositoEnlaceCuenta,
+  proposito: PropositoLimitado,
   operacion: 'emision' | 'consumo',
   ambito: string,
   valor: string,

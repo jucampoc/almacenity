@@ -41,7 +41,9 @@ function preparar(valor: string | undefined = CLAVE.toString('base64')) {
     verificarTotp: jest.fn().mockResolvedValue({ version: 4 }),
     codigosVigentes: jest.fn().mockResolvedValue({ codigos: [], deshabilitados: false }),
     registrarFalloCodigo: jest.fn().mockResolvedValue(undefined),
-    canjearCodigo: jest.fn().mockResolvedValue({ version: 4, correo: 'Ana@Bodega.test' }),
+    canjearCodigo: jest
+      .fn()
+      .mockResolvedValue({ version: 4, correos: ['ana@bodega.test', 'respaldo@ana.test'] }),
     enTransaccion: jest.fn(function (
       _empresa: number,
       operacion: (tx: unknown) => Promise<unknown>,
@@ -160,7 +162,10 @@ describe('FactoresMfaService', function () {
       await tareas.esperar();
       expect(repositorio.canjearCodigo).toHaveBeenCalledWith(TX, CUENTA, 5, 'hash-nuevo');
       expect(operacion).toHaveBeenCalledWith(TX, 4);
-      expect(envio.avisar.mock.calls).toEqual([['codigo_recuperacion_usado', 'ana@bodega.test']]);
+      expect(envio.avisar.mock.calls).toEqual([
+        ['codigo_recuperacion_usado', 'ana@bodega.test'],
+        ['codigo_recuperacion_usado', 'respaldo@ana.test'],
+      ]);
     });
 
     it('si ya se canjeó devuelve null y, si la operación falla, el error sale y no hay aviso', async function () {
@@ -192,7 +197,7 @@ describe('FactoresMfaService', function () {
       function listo() {
         return Promise.resolve(true);
       }
-      repositorio.canjearCodigo.mockResolvedValueOnce({ version: 4, correo: null });
+      repositorio.canjearCodigo.mockResolvedValueOnce({ version: 4, correos: [] });
       await servicio.canjearCodigo(CUENTA, RECONOCIDO, listo);
       await tareas.esperar();
       expect(envio.avisar).not.toHaveBeenCalled();

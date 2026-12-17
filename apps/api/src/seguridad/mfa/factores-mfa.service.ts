@@ -19,10 +19,10 @@ import {
 } from '../../plataforma/mfa/cifrado-secretos';
 import { generarCodigoRecuperacion } from '../../plataforma/mfa/codigos-recuperacion';
 import { generarSecretoTotp, pasoDelCodigo, uriOtpauth } from '../../plataforma/mfa/totp';
+import { avisarDirecciones } from '../correos-recuperacion/avisar-direcciones';
 import { TareasCuentasService } from '../cuentas/tareas-cuentas';
 import { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
 import type { AvisoCuenta } from '../enlaces/mensajes-enlaces';
-import { normalizarCorreoCuenta } from '../enlaces/vigencias-enlaces';
 import type { Transaccion } from '../seguridad.repository';
 import {
   buscarCodigoGuardado,
@@ -190,7 +190,7 @@ export class FactoresMfaService {
   ): Promise<{ resultado: T } | null> {
     const repositorio = this.repositorio;
     try {
-      const { correo, resultado } = await repositorio.enTransaccion(
+      const { correos, resultado } = await repositorio.enTransaccion(
         cuenta.empresaId,
         async function (tx) {
           const canje = await repositorio.canjearCodigo(
@@ -199,10 +199,10 @@ export class FactoresMfaService {
             codigo.id,
             codigo.hashReemplazo,
           );
-          return { correo: canje.correo, resultado: await operacion(tx, canje.version) };
+          return { correos: canje.correos, resultado: await operacion(tx, canje.version) };
         },
       );
-      this.avisar('codigo_recuperacion_usado', correo);
+      this.avisar('codigo_recuperacion_usado', correos);
       return { resultado };
     } catch (error) {
       if (error instanceof CodigoYaUsado) {
@@ -215,14 +215,8 @@ export class FactoresMfaService {
     }
   }
 
-  avisar(aviso: AvisoCodigos, correo: string | null): void {
-    if (correo === null) {
-      return;
-    }
-    const envio = this.envio;
-    this.tareas.lanzar('aviso de códigos de recuperación', function () {
-      return envio.avisar(aviso, normalizarCorreoCuenta(correo));
-    });
+  avisar(aviso: AvisoCodigos, correos: readonly string[]): void {
+    avisarDirecciones(this.tareas, this.envio, aviso, correos);
   }
 
   async opcionesRegistro(

@@ -12,6 +12,7 @@ import {
 import { OrigenCentralService } from '../sesiones/origen-central.service';
 import {
   componerAvisoCuenta,
+  componerCodigoCorreoRecuperacion,
   componerCodigoReclamo,
   componerCodigoSeparacion,
   componerMensajeEnlace,
@@ -117,6 +118,14 @@ export class EnvioEnlacesService {
 
   enviarCodigoSeparacion(destinatario: string, codigo: string, venceEn: Date): Promise<void> {
     return this.entregar(componerCodigoSeparacion(destinatario, codigo), venceEn);
+  }
+
+  enviarCodigoCorreoRecuperacion(
+    destinatario: string,
+    codigo: string,
+    venceEn: Date,
+  ): Promise<void> {
+    return this.entregar(componerCodigoCorreoRecuperacion(destinatario, codigo), venceEn);
   }
 
   enviarCodigoReclamo(destinatario: string, codigo: string, venceEn: Date): Promise<void> {

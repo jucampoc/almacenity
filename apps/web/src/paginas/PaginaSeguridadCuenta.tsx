@@ -75,14 +75,16 @@ function textoCodigos(estado: EstadoMfaCuenta): string {
 export function Reautenticar({
   estado,
   alConfirmar,
+  sinRecuperacion = false,
 }: {
   estado: EstadoMfaCuenta;
+  sinRecuperacion?: boolean;
   alConfirmar: (reautenticacion: Reautenticacion) => Promise<void>;
 }) {
   const [error, asignarError] = useState<unknown>(null);
   const [ocupado, asignarOcupado] = useState(false);
   const [recuperacionElegida, asignarConRecuperacion] = useState(!estado.totp);
-  const admiteRecuperacion = !estado.codigosRecuperacionDeshabilitados;
+  const admiteRecuperacion = !sinRecuperacion && !estado.codigosRecuperacionDeshabilitados;
   const conRecuperacion = admiteRecuperacion && recuperacionElegida;
 
   return (
@@ -117,7 +119,7 @@ export function Reautenticar({
         </button>
       )}
       <ErroresApi error={error} />
-      {!admiteRecuperacion && (
+      {!sinRecuperacion && !admiteRecuperacion && (
         <p className="text-cuerpo text-texto-suave">
           Tus códigos de recuperación están deshabilitados y no sirven para confirmar.
         </p>

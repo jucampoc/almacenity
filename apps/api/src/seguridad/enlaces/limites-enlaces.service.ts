@@ -7,7 +7,6 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import { mensajeDemasiadosIntentos } from '../../comun/limites/guard-limites';
 import { MENSAJE_PLATAFORMA_NO_DISPONIBLE } from '../../plataforma/autenticacion/mensajes-plataforma';
 import { disponible } from '../../plataforma/disponibilidad';
@@ -30,11 +29,12 @@ import {
   VENTANA_FALLOS_CONSUMO_ENLACE_MS,
   type AmbitoConsumoEnlace,
   type AmbitoEmisionEnlace,
+  type PropositoLimitado,
 } from './reglas-limites-enlaces';
 import { normalizarCorreoCuenta } from './vigencias-enlaces';
 
 export interface DatosEmisionEnlace {
-  proposito: PropositoEnlaceCuenta;
+  proposito: PropositoLimitado;
   ip: string;
   empresaId: number;
   correo: string;
@@ -43,7 +43,7 @@ export interface DatosEmisionEnlace {
 export type DatosCapacidadEnlace = Omit<DatosEmisionEnlace, 'ip'>;
 
 export interface DatosConsumoEnlace {
-  proposito: PropositoEnlaceCuenta;
+  proposito: PropositoLimitado;
   ip: string;
 }
 

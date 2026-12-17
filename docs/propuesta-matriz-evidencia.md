@@ -1,6 +1,6 @@
 # Matriz de evidencia para recuperaciones centrales: propuesta
 
-**Estado: propuesta pendiente de aprobación en su conjunto.** Este documento no es una decisión. D242 acepta el código a un contacto de recuperación (P1, P3, P5 y P7) y D243 exige además un código de recuperación guardado en las cuentas administrativas (P3, P5 y P7). De eso solo están implementados la corrección de los códigos guardados y su límite de fallos consecutivos (D244). Nada de lo que hay aquí se puede usar todavía para aprobar una recuperación. Es material para que el dueño del producto apruebe, cambie o rechace cada fila. Las reglas aprobadas son D237 a D244, en `autenticacion-centralizada.md`.
+**Estado: propuesta pendiente de aprobación en su conjunto.** Este documento no es una decisión. D242 acepta el código a un contacto de recuperación (P1, P3, P5 y P7) y D243 exige además un código de recuperación guardado en las cuentas administrativas (P3, P5 y P7). De eso solo están implementados la corrección de los códigos guardados, su límite de fallos consecutivos (D244) y el registro y cambio del contacto, que es un correo secundario (D245). La recuperación no está implementada. Nada de lo que hay aquí se puede usar todavía para aprobar una recuperación. Es material para que el dueño del producto apruebe, cambie o rechace cada fila. Las reglas aprobadas son D237 a D245, en `autenticacion-centralizada.md`.
 
 Mientras no haya una matriz aprobada, ninguna recuperación sin sesión ni factores se puede aprobar. La cuenta afectada no obtiene acceso central ni pierde el acceso heredado por teléfono.
 
@@ -18,25 +18,25 @@ La evidencia no decide por sí misma: siempre revisan y aprueban dos personas au
 
 | Perfil | N.º | Evidencia sugerida | Estado | Qué acredita | Qué no acredita | Qué revisar antes de aprobarla |
 |---|---|---|---|---|---|---|
-| Empleado | P1 | Código enviado a un contacto de recuperación que la persona registró y verificó antes de la solicitud | Criterio aceptado por D242, sin implementar | Que la persona llega al contacto que se eligió desde la cuenta | Que el contacto no haya sido suplantado o presionado | No existe hoy: habría que diseñarlo, y solo serviría a quien lo registre antes de necesitarlo |
+| Empleado | P1 | Código enviado a un contacto de recuperación que la persona registró y verificó antes de la solicitud | Criterio aceptado por D242 y precisado por D245; registro implementado, recuperación sin implementar | Que la persona llega al contacto que se eligió desde la cuenta | Que el contacto no haya sido suplantado o presionado | Ya se puede registrar (D245), pero solo sirve a quien lo haga antes de necesitarlo y después de 24 horas. Falta decidir si una dirección puede pertenecer a más de una cuenta |
 | Empleado | P2 | Documento laboral anterior a la solicitud, comprobado con quien lo emitió | Propuesta pendiente | Que una persona con ese nombre trabajaba en la empresa | Que quien solicita sea esa persona, ni que la cuenta sea suya | Si lo emite la propia empresa, puede no ser independiente. Contiene datos personales |
-| Administrador de tienda | P3 | Código enviado a un contacto de recuperación registrado y verificado antes, como en P1 | Necesario, pero no basta (D243); sin implementar | Lo mismo que P1 | Lo mismo que P1 | D243 exige además un código de recuperación guardado, ya corregido y con un tope de 100 fallos consecutivos (D244) |
+| Administrador de tienda | P3 | Código enviado a un contacto de recuperación registrado y verificado antes, como en P1 | Necesario, pero no basta (D243); registro implementado (D245), recuperación sin implementar | Lo mismo que P1 | Lo mismo que P1 | D243 exige además un código de recuperación guardado, ya corregido y con un tope de 100 fallos consecutivos (D244) |
 | Administrador de tienda | P4 | Registro del sistema, anterior a la solicitud, de quién asignó el rol y cuándo | Propuesta pendiente | Que la cuenta tenía ese rol desde esa fecha | Quién es la persona que solicita | No identifica a nadie: solo podría acompañar a otra evidencia |
-| Administrador de la empresa | P5 | Código enviado a un contacto de recuperación registrado y verificado antes, como en P1 | Necesario, pero no basta (D243); sin implementar | Lo mismo que P1 | Lo mismo que P1 | Lo mismo que P3 |
+| Administrador de la empresa | P5 | Código enviado a un contacto de recuperación registrado y verificado antes, como en P1 | Necesario, pero no basta (D243); registro implementado (D245), recuperación sin implementar | Lo mismo que P1 | Lo mismo que P1 | Lo mismo que P3 |
 | Administrador de la empresa | P6 | Datos de la persona responsable que Almacenity registró al contratar la empresa, si existen | Propuesta pendiente | A quién reconoció la empresa como responsable en esa fecha | Que siga siéndolo, ni que quien solicita sea esa persona | Confirmar si Almacenity conserva ese registro y cómo se verificó |
-| Administrador único | P7 | Código enviado a un contacto de recuperación registrado y verificado antes, que no dependa de la empresa | Necesario, pero no basta (D243); sin implementar | Lo mismo que P1 | Lo mismo que P1 | Si se debe exigir ese contacto a toda empresa con un solo Administrador |
+| Administrador único | P7 | Código enviado a un contacto de recuperación registrado y verificado antes, que no dependa de la empresa | Necesario, pero no basta (D243); registro implementado (D245), recuperación sin implementar | Lo mismo que P1 | Lo mismo que P1 | Si se debe exigir ese contacto a toda empresa con un solo Administrador |
 | Administrador único | P8 | Registro público de la empresa, consultado en su origen, que nombre a su representante legal desde antes de la solicitud | Propuesta pendiente | Quién representa legalmente a la empresa | Que esa persona sea la titular de la cuenta, ni que sea quien solicita | No toda empresa tiene ese registro. Requiere revisión jurídica |
 
 La matriz no está aprobada en conjunto. P2, P4, P6 y P8 siguen como propuesta pendiente y, aunque se aprueben, solo corroboran.
 
-## Papel de cada evidencia (D241 a D243)
+## Papel de cada evidencia (D241 a D245)
 
 D241 limita para qué puede servir cada fila. D242 acepta que el código a un contacto de recuperación baste como evidencia, siempre con la revisión y aprobación de dos personas distintas del soporte. D243 lo limita: en las cuentas administrativas hace falta, además, un código de recuperación guardado.
 
 | Filas | Papel | Condiciones |
 |---|---|---|
-| P1 | Puede bastar como evidencia (D242) | El contacto se registró y verificó antes de la solicitud y no es el que se intenta cambiar |
-| P3, P5, P7 | Una de las dos pruebas exigidas (D243) | El contacto se registró y verificó antes de la solicitud y no es el que se intenta cambiar. En P7, además, es independiente de la empresa. La otra prueba es un código de recuperación guardado, de un solo uso, que cumpla NIST |
+| P1 | Puede bastar como evidencia (D242) | El contacto se registró y verificó antes de la solicitud, no es el que se intenta cambiar y ya había cumplido la espera de 24 horas (D245) |
+| P3, P5, P7 | Una de las dos pruebas exigidas (D243) | Las mismas condiciones del contacto que en P1. En P7, además, es independiente de la empresa. La otra prueba es un código de recuperación guardado, de un solo uso, que cumpla NIST |
 | P2, P4, P6, P8 | Solo corroboran | No demuestran que quien solicita sea titular de la cuenta y no bastan para aprobar |
 
 Si la cuenta no tiene un factor ni un contacto de recuperación verificado previamente, sigue bloqueada para el acceso central y conserva el acceso heredado por teléfono. La aprobación de dos personas del soporte no sustituye la evidencia.
@@ -55,7 +55,7 @@ El documento de identidad no es una fila de la matriz. Es un recurso excepcional
 ## Qué falta decidir
 
 1. Si P2, P4, P6 y P8 se aprueban como corroboración, se cambian o se descartan.
-2. Los detalles del contacto de recuperación que D242 deja abiertos: período de espera, otros factores, a quién se notifica un cambio, tipos de contacto y si se puede registrar con una sesión heredada.
+2. Si una dirección de recuperación puede pertenecer a más de una cuenta y cómo se comprueba que la del Administrador único es independiente de la empresa. D245 ya resolvió los demás detalles que D242 dejó abiertos. Las opciones están en la sección 8.27 de `autenticacion-centralizada.md`.
 3. Qué pasa con las cuentas de clientes y de la clase `desarrollador`, que D240 y D242 no incluyen entre los perfiles. Sin criterios aprobados, sus casos tampoco se pueden aprobar.
 4. Si se exige registrar un contacto de recuperación, por ejemplo a las empresas con un solo Administrador. No resuelve los casos de quien ya perdió el acceso sin registrarlo.
 5. La vía excepcional para las cuentas sin factores ni contactos previos, con su evaluación de riesgos y su revisión jurídica (D241). Aquí no se propone ninguna.

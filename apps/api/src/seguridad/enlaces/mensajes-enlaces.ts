@@ -104,7 +104,9 @@ export type AvisoCuenta =
   | 'perfil_recibido'
   | 'perfil_vinculado'
   | 'codigo_recuperacion_usado'
-  | 'codigos_recuperacion_regenerados';
+  | 'codigos_recuperacion_regenerados'
+  | 'correo_recuperacion_agregado'
+  | 'correo_recuperacion_cambiado';
 
 const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
   cambio_correo_solicitado: {
@@ -115,7 +117,7 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
   correo_cambiado: {
     asunto: 'El correo de acceso de tu cuenta de Almacenity cambió',
     texto:
-      'El correo de acceso de tu cuenta cambió y desde ahora no podrás entrar con este correo. Si no fuiste tú, avisa al Administrador de tu empresa.',
+      'El correo de acceso de tu cuenta cambió y desde ahora no podrás entrar con el correo anterior. Si no fuiste tú, avisa al Administrador de tu empresa.',
   },
   registro_existente: {
     asunto: 'Alguien intentó crear una cuenta con tu correo en Almacenity',
@@ -147,7 +149,33 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
     texto:
       'Se generó una lista nueva de códigos de recuperación y los anteriores ya no sirven. Si no fuiste tú, cambia tu contraseña, genera otra lista en «Seguridad de la cuenta» y avisa al Administrador de tu empresa.',
   },
+  correo_recuperacion_agregado: {
+    asunto: 'Se agregó un correo de recuperación a tu cuenta de Almacenity',
+    texto:
+      'Se verificó un correo de recuperación nuevo en tu cuenta. No podrá usarse para recuperarla durante las próximas 24 horas. Si no fuiste tú, entra cuanto antes, cambia tu contraseña, reemplaza ese correo en «Correo de acceso» y avisa al Administrador de tu empresa.',
+  },
+  correo_recuperacion_cambiado: {
+    asunto: 'Cambió un correo de recuperación de tu cuenta de Almacenity',
+    texto:
+      'Se verificó un correo de recuperación nuevo en reemplazo de otro. El nuevo no podrá usarse para recuperar tu cuenta durante las próximas 24 horas. Si no fuiste tú, entra cuanto antes, cambia tu contraseña, reemplaza ese correo en «Correo de acceso» y avisa al Administrador de tu empresa.',
+  },
 };
+
+export function componerCodigoCorreoRecuperacion(
+  destinatario: string,
+  codigo: string,
+): MensajeTransaccional {
+  return {
+    destinatario,
+    asunto: 'Verifica tu correo de recuperación en Almacenity',
+    texto: [
+      'Hola:',
+      '',
+      `Tu código para verificar este correo como correo de recuperación es ${codigo}.`,
+      'Vence en 10 minutos y solo sirve una vez. No lo compartas. Si no esperabas este correo, ignóralo: sin el código no cambia nada.',
+    ].join('\n'),
+  };
+}
 
 export function componerCodigoReclamo(destinatario: string, codigo: string): MensajeTransaccional {
   return {

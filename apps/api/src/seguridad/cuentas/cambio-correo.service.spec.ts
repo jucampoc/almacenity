@@ -23,7 +23,8 @@ import {
 } from './mensajes-cuentas';
 import { TareasCuentasService } from './tareas-cuentas';
 
-const TX = { soy: 'tx' } as unknown as Transaccion;
+const direcciones = jest.fn();
+const TX = { $queryRaw: direcciones } as unknown as Transaccion;
 const VENCE = new Date('2027-01-01T00:00:00Z');
 const CONTEXTO: ContextoCentral = {
   hostname: 'app.ejemplo.test',
@@ -86,6 +87,7 @@ describe('CambioCorreoService (D117, D123, D130)', function () {
 
   beforeEach(function () {
     jest.resetAllMocks();
+    direcciones.mockResolvedValue([]);
     central.disponible.mockReturnValue(true);
     central.exigir.mockReturnValue(true);
     central.empresa.mockResolvedValue({ id: 4, codigoEmpresa: 'bodega' });
@@ -268,6 +270,20 @@ describe('CambioCorreoService (D117, D123, D130)', function () {
         TX,
       );
       expect(envio.avisar).toHaveBeenCalledWith('correo_cambiado', 'ana@bodega.test');
+    });
+
+    it('avisa también a los correos de recuperación, sin repetir y sin escribir al correo nuevo', async function () {
+      direcciones.mockResolvedValue([
+        { correo: 'nueva@bodega.test' },
+        { correo: 'ana@bodega.test' },
+        { correo: 'respaldo@ana.test' },
+      ]);
+      await servicio.confirmar({ codigoEmpresa: 'bodega', token }, CONTEXTO);
+      await tareas.esperar();
+      expect(envio.avisar.mock.calls).toEqual([
+        ['correo_cambiado', 'ana@bodega.test'],
+        ['correo_cambiado', 'respaldo@ana.test'],
+      ]);
     });
 
     it('si el enlace falla o venció conserva el correo y responde 400', async function () {

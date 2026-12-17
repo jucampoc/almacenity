@@ -1,5 +1,10 @@
-import type { IngresoMfaPendiente, Reautenticacion, ResultadoEntradaCentral } from './mfa.js';
-import type { UsuarioResumen } from './seguridad.js';
+import type {
+  EstadoMfaCuenta,
+  IngresoMfaPendiente,
+  Reautenticacion,
+  ResultadoEntradaCentral,
+} from './mfa.js';
+import type { ClaseUsuario, UsuarioResumen } from './seguridad.js';
 
 export const FINALIDADES_ACEPTACION = ['terminos', 'aviso_tratamiento'] as const;
 
@@ -95,4 +100,45 @@ export interface SolicitudCambioCorreo {
   correoNuevo: string;
   contrasena: string;
   reautenticacion?: Reautenticacion;
+}
+
+export const MAXIMO_CORREOS_RECUPERACION = 2;
+export const HORAS_ESPERA_CORREO_RECUPERACION = 24;
+
+export function admiteCorreosRecuperacion(clase: ClaseUsuario): boolean {
+  return clase === 'dueno' || clase === 'empleado';
+}
+
+export type SituacionCorreoRecuperacion = 'en_espera' | 'disponible' | 'saliente';
+
+export interface CorreoRecuperacion {
+  id: number;
+  correo: string;
+  situacion: SituacionCorreoRecuperacion;
+  verificadoEn: string;
+  disponibleDesde: string;
+  vigenteHasta: string | null;
+}
+
+export interface CorreoRecuperacionPendiente {
+  correo: string;
+  reemplazaId: number | null;
+  venceEn: string;
+}
+
+export interface EstadoCorreosRecuperacion {
+  correos: CorreoRecuperacion[];
+  pendiente: CorreoRecuperacionPendiente | null;
+  factores: EstadoMfaCuenta | null;
+}
+
+export interface SolicitudCorreoRecuperacion {
+  correo: string;
+  reemplazaId?: number;
+  contrasena: string;
+  reautenticacion?: Reautenticacion;
+}
+
+export interface SolicitudConfirmarCorreoRecuperacion {
+  codigo: string;
 }

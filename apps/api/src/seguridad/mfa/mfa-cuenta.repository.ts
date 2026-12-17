@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { direccionesDeAviso } from '../correos-recuperacion/correos-recuperacion.repository';
 import {
   completarAceptaciones,
   type ExigenciaAceptaciones,
@@ -82,7 +83,7 @@ export type ResultadoEliminacion = { version: number } | 'ultimo' | null;
 
 export interface CambioDeCodigos {
   version: number;
-  correo: string | null;
+  correos: string[];
 }
 
 export class CodigoNoCanjeado extends Error {}
@@ -110,14 +111,6 @@ async function bloquearCuenta(tx: Transaccion, cuenta: Cuenta): Promise<number |
     WHERE empresa_id = ${cuenta.empresaId} AND id = ${cuenta.usuarioId} AND ${CUENTA_HABILITADA}
     FOR UPDATE`;
   return filas[0]?.version ?? null;
-}
-
-async function correoVerificado(tx: Transaccion, cuenta: Cuenta): Promise<string | null> {
-  const filas = await tx.$queryRaw<{ correo: string | null }[]>`
-    SELECT correo FROM usuarios
-    WHERE empresa_id = ${cuenta.empresaId} AND id = ${cuenta.usuarioId}
-      AND correo_verificado_en IS NOT NULL`;
-  return filas[0]?.correo ?? null;
 }
 
 async function tieneFactor(tx: Transaccion, cuenta: Cuenta): Promise<boolean> {
@@ -465,7 +458,7 @@ export class MfaCuentaRepository {
     }
     await insertarCodigos(tx, cuenta, [hashReemplazo]);
     await reiniciarFallosCodigos(tx, cuenta);
-    return { version, correo: await correoVerificado(tx, cuenta) };
+    return { version, correos: await direccionesDeAviso(tx, cuenta) };
   }
 
   crearDesafio(cuenta: Cuenta, tipo: TipoDesafio, hashDesafio: string): Promise<boolean> {
@@ -587,7 +580,7 @@ export class MfaCuentaRepository {
     await reiniciarFallosCodigos(tx, cuenta);
     return {
       version: await subirVersion(tx, cuenta),
-      correo: await correoVerificado(tx, cuenta),
+      correos: await direccionesDeAviso(tx, cuenta),
     };
   }
 }

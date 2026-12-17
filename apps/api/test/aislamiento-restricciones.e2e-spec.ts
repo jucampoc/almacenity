@@ -541,6 +541,30 @@ const CASOS_LLAVE: CasoLlave[] = [
     },
   },
   {
+    llave: 'correos_recuperacion_cuenta_reemplaza_id_fkey',
+    tabla: 'correos_recuperacion_cuenta',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        usuario_id: propia.pedido.creado_por,
+        correo: 'llave@recuperacion.prueba',
+        reemplaza_id: destino.correoRecuperacion.id,
+      };
+    },
+  },
+  {
+    llave: 'correos_recuperacion_historial_correo_id_fkey',
+    tabla: 'correos_recuperacion_historial',
+    fila: function (_cliente, destino, propia) {
+      return {
+        empresa_id: propia.empresaId,
+        usuario_id: propia.pedido.creado_por,
+        correo_id: destino.correoRecuperacion.id,
+        accion: 'solicitado',
+      };
+    },
+  },
+  {
     llave: 'migraciones_cuentas_detalle_migracion_id_fkey',
     tabla: 'migraciones_cuentas_detalle',
     fila: function (_cliente, destino, propia) {
@@ -780,6 +804,8 @@ const CASOS_LLAVE: CasoLlave[] = [
     },
   },
 ];
+
+const LLAVE_DE_REEMPLAZO = 'correos_recuperacion_cuenta_reemplazado_por_id_fkey';
 
 function datosReembolso(
   propia: Cadena,
@@ -1042,7 +1068,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
   });
 
   describe('llaves foráneas hacia registros padre de la misma empresa', function () {
-    it('cubre las 43 llaves entre tablas de negocio', async function () {
+    it('cubre las 46 llaves entre tablas de negocio', async function () {
       const llaves = await prisma.$queryRawUnsafe<{ nombre: string }[]>(
         `SELECT c."conname" AS "nombre" FROM pg_constraint c
          WHERE c."contype" = 'f' AND c."connamespace" = 'public'::regnamespace
@@ -1068,9 +1094,12 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
           return fila.nombre;
         }),
       ).toEqual(
-        CASOS_LLAVE.map(function (caso) {
-          return caso.llave;
-        }).sort(),
+        [
+          ...CASOS_LLAVE.map(function (caso) {
+            return caso.llave;
+          }),
+          LLAVE_DE_REEMPLAZO,
+        ].sort(),
       );
     });
 
@@ -1105,6 +1134,30 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
         });
       },
     );
+
+    it(`${LLAVE_DE_REEMPLAZO} rechaza un reemplazo de otra empresa, también sin el trigger`, async function () {
+      await enTransaccionSqlRevertida(async function (cliente) {
+        const cadenaA = await crearCadena(cliente, EMPRESA_INICIAL_ID, usuarioA, 'Reemplazo A');
+        const cadenaB = await crearCadena(
+          cliente,
+          semilla.empresaId,
+          semilla.usuarios.dueno.id,
+          'Reemplazo B',
+        );
+        await cliente.query('ALTER TABLE correos_recuperacion_cuenta DISABLE TRIGGER USER');
+        const error = await intentar(cliente, function () {
+          return cliente.query(
+            `UPDATE correos_recuperacion_cuenta SET anulado_en = NULL, verificado_en = creado_en,
+               disponible_desde = creado_en + interval '24 hours', vigente_hasta = creado_en,
+               reemplazado_por_id = $1 WHERE id = $2`,
+            [cadenaA.correoRecuperacion.id, cadenaB.correoRecuperacion.id],
+          );
+        });
+
+        expect(error?.code).toBe(CODIGO_LLAVE_FORANEA);
+        expect(error?.constraint).toBe(LLAVE_DE_REEMPLAZO);
+      });
+    });
 
     it('ubicaciones_cuarto_fkey conserva ON UPDATE CASCADE dentro de la empresa y ON DELETE RESTRICT', async function () {
       await enTransaccionSqlRevertida(async function (cliente) {

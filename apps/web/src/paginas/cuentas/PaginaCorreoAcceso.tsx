@@ -1,7 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
+import { admiteCorreosRecuperacion } from '@almacenity/tipos';
 import { clavesSeguridad, obtenerPerfilPropio } from '../../api/seguridad';
 import { MensajeError } from '../../componentes/MensajeError';
 import { FormularioCorreo } from '../../componentes/cuentas/FormularioCorreo';
+import { TarjetaCorreosRecuperacion } from '../../componentes/cuentas/TarjetaCorreosRecuperacion';
+import { useSesion } from '../../sesion/useSesion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
 const CLASES_TARJETA =
@@ -9,6 +12,8 @@ const CLASES_TARJETA =
 
 export function PaginaCorreoAcceso() {
   useTituloDocumento('Correo de acceso');
+  const { usuario, sesionCentral } = useSesion();
+  const conRecuperacion = usuario !== null && admiteCorreosRecuperacion(usuario.clase);
   const consulta = useQuery({
     queryKey: clavesSeguridad.perfilPropio,
     queryFn: obtenerPerfilPropio,
@@ -35,9 +40,14 @@ export function PaginaCorreoAcceso() {
   }
 
   return (
-    <div className="flex w-full max-w-xl flex-col gap-4 md:gap-6">
+    <div className="@container flex w-full max-w-6xl flex-col gap-4 md:gap-6">
       <h1 className="text-titulo font-bold text-texto">Correo de acceso</h1>
-      {contenido}
+      <div className="grid grid-cols-1 items-start gap-4 md:gap-6 @3xl:grid-cols-2">
+        <div className="min-w-0">{contenido}</div>
+        {conRecuperacion && (
+          <TarjetaCorreosRecuperacion sesionCentral={sesionCentral} className={CLASES_TARJETA} />
+        )}
+      </div>
     </div>
   );
 }

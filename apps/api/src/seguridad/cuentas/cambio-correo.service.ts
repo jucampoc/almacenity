@@ -17,6 +17,8 @@ import {
   calcularHashToken,
   esFormatoDeToken,
 } from '../../plataforma/verificacion-correo/token-verificacion';
+import { avisarDirecciones } from '../correos-recuperacion/avisar-direcciones';
+import { direccionesDeAviso } from '../correos-recuperacion/correos-recuperacion.repository';
 import { verificarContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
 import { EnlaceNoEmitido, EnlacesCuentaService } from '../enlaces/enlaces-cuenta.service';
 import { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
@@ -144,7 +146,14 @@ export class CambioCorreoService {
           { empresaId, usuarioId, proposito: PROPOSITO, correoNuevo },
           tx,
         );
-        return { enlace, codigoEmpresa, anterior };
+        return {
+          enlace,
+          codigoEmpresa,
+          avisados: [
+            ...(anterior ? [normalizarCorreoCuenta(anterior)] : []),
+            ...(await direccionesDeAviso(tx, { empresaId, usuarioId })),
+          ],
+        };
       } catch (error) {
         if (error instanceof EnlaceNoEmitido) {
           return null;
@@ -162,9 +171,7 @@ export class CambioCorreoService {
       token: emision.enlace.token,
       venceEn: emision.enlace.venceEn,
     });
-    if (emision.anterior) {
-      await this.envio.avisar('cambio_correo_solicitado', normalizarCorreoCuenta(emision.anterior));
-    }
+    avisarDirecciones(this.tareas, this.envio, 'cambio_correo_solicitado', emision.avisados);
   }
 
   async confirmar(
@@ -185,7 +192,7 @@ export class CambioCorreoService {
     }
     const repositorio = this.repositorio;
     const enlaces = this.enlaces;
-    const anterior = await repositorio.enEmpresa(empresa.id, async function (tx) {
+    const avisados = await repositorio.enEmpresa(empresa.id, async function (tx) {
       const correo = await repositorio.correoDeEnlace(
         tx,
         empresa.id,
@@ -195,19 +202,25 @@ export class CambioCorreoService {
         { empresaId: empresa.id, proposito: PROPOSITO, token: solicitud.token },
         tx,
       );
-      return consumido ? { correo } : null;
+      if (!consumido) {
+        return null;
+      }
+      const vigentes = await direccionesDeAviso(tx, {
+        empresaId: empresa.id,
+        usuarioId: consumido.usuarioId,
+      });
+      return [
+        ...(correo ? [normalizarCorreoCuenta(correo)] : []),
+        ...vigentes.filter(function (direccion) {
+          return direccion !== consumido.correo;
+        }),
+      ];
     });
-    if (!anterior) {
+    if (!avisados) {
       await this.limitesEnlaces.registrarFalloConsumo(limite);
       throw enlaceNoValido();
     }
-    if (anterior.correo) {
-      const envio = this.envio;
-      const destinatario = normalizarCorreoCuenta(anterior.correo);
-      this.tareas.lanzar('aviso de correo cambiado', function () {
-        return envio.avisar('correo_cambiado', destinatario);
-      });
-    }
+    avisarDirecciones(this.tareas, this.envio, 'correo_cambiado', avisados);
     return { mensaje: MENSAJE_CORREO_CAMBIADO };
   }
 }

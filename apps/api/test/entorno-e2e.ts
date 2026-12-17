@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createECDH, createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -31,6 +31,15 @@ const LIMITES_DE_PRUEBA: Record<string, string> = {
   ENLACES_FALLOS_CONSUMO_POR_IP: '100000',
 };
 
+const TEXTO_CLAVE_VAPID_E2E = 'clave VAPID ficticia de las pruebas e2e';
+
+function clavesVapidDePrueba(): { publica: string; privada: string } {
+  const privada = createHash('sha256').update(TEXTO_CLAVE_VAPID_E2E).digest();
+  const curva = createECDH('prime256v1');
+  curva.setPrivateKey(privada);
+  return { publica: curva.getPublicKey('base64url'), privada: privada.toString('base64url') };
+}
+
 const MENSAJE_SIN_BASE =
   'Las pruebas e2e necesitan DATABASE_URL de una base de pruebas en el entorno. En local ejecuta "npm run test:e2e" desde la raíz del repositorio.';
 const MENSAJE_BASE_DESARROLLO =
@@ -56,6 +65,10 @@ if (existsSync(archivoEntorno)) {
   }
 }
 
+const vapid = clavesVapidDePrueba();
+process.env.VAPID_CLAVE_PUBLICA = vapid.publica;
+process.env.VAPID_CLAVE_PRIVADA = vapid.privada;
+process.env.VAPID_CONTACTO = 'mailto:notificaciones@pruebas.invalid';
 process.env.ALMACENAMIENTO_DIRECTORIO ??= mkdtempSync(join(tmpdir(), 'almacenity-e2e-'));
 process.env.CONTEXTO_EMPRESA_ESTRICTO ??= 'true';
 process.env.EMPRESA_PUBLICA_LOCAL ??= 'principal';

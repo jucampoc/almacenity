@@ -31,7 +31,7 @@ function preparar() {
     eliminarPasskey: jest.fn().mockResolvedValue({ version: 8 }),
     datosCuenta: jest.fn().mockResolvedValue({ nombre: 'Ana', correo: 'a@b.test', telefono: '3' }),
     totp: jest.fn(),
-    regenerarCodigos: jest.fn().mockResolvedValue({ version: 8, correo: 'a@b.test' }),
+    regenerarCodigos: jest.fn().mockResolvedValue({ version: 8, correos: ['a@b.test'] }),
     enTransaccion: jest.fn(function (
       _empresa: number,
       operacion: (tx: unknown) => Promise<unknown>,
@@ -152,7 +152,7 @@ describe('GestionMfaService', function () {
     ];
     expect(tx).toBe(TX);
     expect(hashes).toHaveLength(10);
-    expect(factores.avisar).toHaveBeenCalledWith('codigos_recuperacion_regenerados', 'a@b.test');
+    expect(factores.avisar).toHaveBeenCalledWith('codigos_recuperacion_regenerados', ['a@b.test']);
     expect(accesos.emitir).toHaveBeenCalledWith(
       expect.objectContaining({ metodo: 'central', codigoEmpresa: 'bodega', empresaId: 3 }),
       8,

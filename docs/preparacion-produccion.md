@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D244. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D245. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -269,16 +269,20 @@ Las migraciones no tienen reversión: con datos reales, volver atrás es restaur
 - [ ] Avisar antes de publicar una versión nueva de un texto: cierra las sesiones centrales abiertas hasta que cada persona la acepte (D235).
 - [ ] Informar a cada empresa qué hace la reversión (D236): cancela las invitaciones pendientes, pero quien ya aceptó conserva su correo verificado y su contraseña nueva.
 - [ ] Aprobar la matriz de evidencia por perfil que exige D240: empleados, Administradores de tienda, Administradores de la empresa y Administradores únicos. **Sin aprobar; bloquea la implementación y el retiro del acceso por teléfono en esos casos.** La propuesta para revisar está en `propuesta-matriz-evidencia.md`. P2, P4, P6 y P8 solo corroboran (D241). D242 ya acepta el código a un contacto de recuperación verificado antes y D243 exige además un código guardado en las cuentas administrativas; la matriz completa sigue pendiente.
-- [ ] Decidir los detalles del contacto de recuperación que D242 deja abiertos: período de espera, otros factores, a quién se notifica un cambio, tipos de contacto y si se puede registrar con una sesión heredada. **Sin decidir.**
+- [x] Decidir los detalles del contacto de recuperación que D242 dejó abiertos. **Resuelto por D245:** correo secundario, sesión central, MFA en las cuentas administrativas, espera de 24 horas y avisos a las direcciones verificadas.
+- [ ] Decidir si una dirección de recuperación puede pertenecer a más de una cuenta (opciones en la sección 8.27). **Sin decidir; hoy no hay ninguna regla entre cuentas.** Hace falta antes de implementar la recuperación.
+- [ ] Definir cómo se comprueba que el contacto del Administrador único es independiente de la empresa (D241, D242). **Sin definir.** La pantalla solo lo recomienda.
 - [ ] Evaluar el sistema frente a todos los controles aplicables de AAL2, el nivel objetivo de las cuentas administrativas (D243). **Sin evaluar.** Hasta terminar, no afirmar que Almacenity cumple AAL2.
 - [x] Comprobar los códigos de recuperación guardados frente a NIST y corregir el almacenamiento, el reemplazo, el consumo y el aviso (D243). **Implementado y probado en una base desechable** (sección 8.27).
 - [ ] Aplicar `20270203120000_codigos_recuperacion_con_sal` antes de desplegar esa versión de la API. Sin ella, crear o reemplazar códigos falla. **Sin aplicar.**
 - [x] Limitar a 100 los fallos consecutivos de los códigos guardados (D244). **Implementado y probado en una base desechable** (sección 8.27).
 - [ ] Aplicar `20270204120000_limite_fallos_codigos_recuperacion` antes de desplegar esa versión de la API. Sin ella, la API falla al consultar usuarios. **Sin aplicar.**
-- [ ] Decidir si el aviso de uso de un código se reintenta, si se admite una segunda dirección y qué contacto de soporte lleva. **Sin decidir.**
+- [ ] Decidir si los avisos de seguridad se reintentan y qué contacto de soporte llevan. **Sin decidir.** Ya llegan a todas las direcciones verificadas de la cuenta (D245).
 - [ ] Implementar la recuperación de las cuentas administrativas con dos pruebas, además de las dos aprobaciones del soporte (D243). **Sin implementar.**
 - [ ] Decidir qué pasa con una cuenta administrativa que perdió el código guardado, tiene sus códigos deshabilitados por D244 sin otro factor o no tiene contacto de recuperación. **Sin decidir.** Mientras tanto, su recuperación no se aprueba.
-- [ ] Implementar el registro, el cambio y el uso del contacto de recuperación (D242). **Sin implementar.**
+- [x] Implementar el registro, la verificación y el cambio de los correos de recuperación (D242, D245). **Implementado y probado en una base desechable** (sección 8.27). Sin revisión visual.
+- [ ] Aplicar `20270205120000_correos_recuperacion_cuenta` antes de desplegar esa versión de la API. Sin ella fallan el canje de códigos guardados, la lista nueva y el cambio del correo de acceso. **Sin aplicar.**
+- [ ] Implementar el uso de esos correos en la recuperación central (D242). **Sin implementar.**
 - [ ] Definir la vía excepcional para las cuentas sin factores ni contactos de recuperación previos, con evaluación de riesgos y revisión jurídica (D241). **Sin definir.** Hasta entonces siguen bloqueadas para el acceso central y conservan el acceso por teléfono.
 - [ ] Decidir qué criterios se aplican a las cuentas de clientes y de la clase `desarrollador`, que D240 no incluye. **Sin decidir.**
 - [ ] Implementar la revisión central de las cuentas sin correo, sesión ni factores, y de las que tienen un correo sin verificar o sin control demostrable (D237, D238), con la comprobación de identidad de D239 y la matriz aprobada de D240. **Sin implementar.**

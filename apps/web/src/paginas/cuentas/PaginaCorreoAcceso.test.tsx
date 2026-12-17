@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { PerfilPropio } from '@almacenity/tipos';
@@ -83,6 +83,19 @@ describe('PaginaCorreoAcceso', function () {
     expect(screen.getByLabelText('Correo nuevo')).toHaveValue('');
     expect(screen.getByLabelText('Tu contraseña actual')).toHaveValue('');
     expect(estadoMfa).not.toHaveBeenCalled();
+  });
+
+  it('muestra los correos de recuperación al personal y no a los demás', async function () {
+    renderizar(ENCARGADA);
+    expect(
+      await screen.findByRole('region', { name: 'Correos de recuperación' }),
+    ).toBeInTheDocument();
+    cleanup();
+    renderizar({ id: 9, nombre: 'Técnico', rolPredeterminado: 'desarrollador' });
+    expect(await screen.findByText('actual@correo.co')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Correos de recuperación' }),
+    ).not.toBeInTheDocument();
   });
 
   it('una contraseña incorrecta muestra el error y conserva lo escrito', async function () {

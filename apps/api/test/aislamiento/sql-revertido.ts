@@ -239,6 +239,7 @@ export async function crearCadena(
 
 export interface CadenaConMigracion extends Cadena {
   migracion: Fila;
+  correoRecuperacion: Fila;
 }
 
 export async function crearCadenaConMigracion(
@@ -256,7 +257,15 @@ export async function crearCadenaConMigracion(
     `UPDATE migraciones_cuentas SET estado = 'revertida', revertida_en = now() WHERE id = $1`,
     [migracion.id],
   );
-  return { ...cadena, migracion };
+  const correoRecuperacion = await insertar(cliente, 'correos_recuperacion_cuenta', {
+    empresa_id: empresaId,
+    usuario_id: usuarioId,
+    correo: 'cadena@recuperacion.prueba',
+  });
+  await cliente.query(`UPDATE correos_recuperacion_cuenta SET anulado_en = now() WHERE id = $1`, [
+    correoRecuperacion.id,
+  ]);
+  return { ...cadena, migracion, correoRecuperacion };
 }
 
 export async function probarInsercion(

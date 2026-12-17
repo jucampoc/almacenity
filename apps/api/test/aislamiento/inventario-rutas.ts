@@ -358,6 +358,15 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'POST /api/seguridad/activacion/consultar': { caso: 'alta-empresas.e2e-spec.ts' },
   'POST /api/seguridad/restablecimiento': { caso: 'cuentas.e2e-spec.ts' },
   'POST /api/seguridad/restablecimiento/completar': { caso: 'cuentas.e2e-spec.ts' },
+  'GET /api/seguridad/correos-recuperacion': {
+    caso: 'correos-recuperacion-cuentas.e2e-spec.ts',
+  },
+  'POST /api/seguridad/correos-recuperacion': {
+    caso: 'correos-recuperacion-cuentas.e2e-spec.ts',
+  },
+  'POST /api/seguridad/correos-recuperacion/confirmar': {
+    caso: 'correos-recuperacion-cuentas.e2e-spec.ts',
+  },
   'POST /api/seguridad/perfil/correo': { caso: 'cuentas.e2e-spec.ts' },
   'POST /api/seguridad/correo-acceso/confirmar': { caso: 'cuentas.e2e-spec.ts' },
   'POST /api/seguridad/usuarios/invitaciones': { caso: 'cuentas.e2e-spec.ts' },

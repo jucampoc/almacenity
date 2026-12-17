@@ -57,8 +57,18 @@ enum PropositoCodigoCuenta {
   registro_cliente
   reclamo_perfil
   separacion_perfil
+  correo_recuperacion
 
   @@map("proposito_codigo_cuenta")
+}
+
+enum AccionCorreoRecuperacion {
+  solicitado
+  anulado
+  verificado
+  reemplazado
+
+  @@map("accion_correo_recuperacion")
 }
 
 enum CanalPromociones {
@@ -300,6 +310,8 @@ model Empresa {
   aceptacionesCuenta      AceptacionCuenta[]
   traspasosCompra         TraspasoCompra[]
   codigosVerificacion     CodigoVerificacionCuenta[]
+  correosRecuperacion     CorreoRecuperacionCuenta[]
+  cambiosRecuperacion     CorreoRecuperacionHistorial[]
   codigosResultadoCompra  CodigoResultadoCompra[]
   autorizacionesPromo     AutorizacionPromociones[]
   reclamosPerfilCliente   ReclamoPerfilCliente[]
@@ -549,6 +561,8 @@ model Usuario {
   aceptaciones                AceptacionCuenta[]
   codigosVerificacion         CodigoVerificacionCuenta[]
   codigosResultadoCompra      CodigoResultadoCompra[]
+  correosRecuperacion         CorreoRecuperacionCuenta[]
+  cambiosRecuperacion         CorreoRecuperacionHistorial[]
   autorizacionesPromociones   AutorizacionPromociones[]
   reclamosPerfil              ReclamoPerfilCliente[]
   solicitudesSeparacion       SolicitudSeparacionPerfil[]
@@ -833,6 +847,54 @@ model CodigoVerificacionCuenta {
   @@index([empresaId, usuarioId])
   @@index([empresaId, clienteId])
   @@map("codigos_verificacion_cuenta")
+}
+
+model CorreoRecuperacionCuenta {
+  id               Int       @id @default(autoincrement())
+  empresaId        Int       @map("empresa_id")
+  usuarioId        Int       @map("usuario_id")
+  correo           String
+  reemplazaId      Int?      @map("reemplaza_id")
+  factorVerificado Boolean   @default(false) @map("factor_verificado")
+  verificadoEn     DateTime? @map("verificado_en") @db.Timestamptz(3)
+  disponibleDesde  DateTime? @map("disponible_desde") @db.Timestamptz(3)
+  reemplazadoPorId Int?      @map("reemplazado_por_id")
+  vigenteHasta     DateTime? @map("vigente_hasta") @db.Timestamptz(3)
+  anuladoEn        DateTime? @map("anulado_en") @db.Timestamptz(3)
+  creadoEn         DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn    DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa        Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario        Usuario                       @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "correos_recuperacion_cuenta_usuario_id_fkey")
+  reemplaza      CorreoRecuperacionCuenta?     @relation("CorreoQueReemplaza", fields: [empresaId, reemplazaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "correos_recuperacion_cuenta_reemplaza_id_fkey")
+  reemplazos     CorreoRecuperacionCuenta[]    @relation("CorreoQueReemplaza")
+  reemplazadoPor CorreoRecuperacionCuenta?     @relation("CorreoReemplazadoPor", fields: [empresaId, reemplazadoPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "correos_recuperacion_cuenta_reemplazado_por_id_fkey")
+  reemplazados   CorreoRecuperacionCuenta[]    @relation("CorreoReemplazadoPor")
+  historial      CorreoRecuperacionHistorial[]
+
+  @@unique([empresaId, id])
+  @@index([empresaId, usuarioId])
+  @@map("correos_recuperacion_cuenta")
+}
+
+model CorreoRecuperacionHistorial {
+  id               Int                      @id @default(autoincrement())
+  empresaId        Int                      @map("empresa_id")
+  usuarioId        Int                      @map("usuario_id")
+  correoId         Int                      @map("correo_id")
+  accion           AccionCorreoRecuperacion
+  reemplazadoPorId Int?                     @map("reemplazado_por_id")
+  vigenteHasta     DateTime?                @map("vigente_hasta") @db.Timestamptz(3)
+  creadoEn         DateTime                 @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn    DateTime                 @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa                  @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario                  @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "correos_recuperacion_historial_usuario_id_fkey")
+  correo  CorreoRecuperacionCuenta @relation(fields: [empresaId, correoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "correos_recuperacion_historial_correo_id_fkey")
+
+  @@index([empresaId, usuarioId])
+  @@index([empresaId, correoId])
+  @@map("correos_recuperacion_historial")
 }
 
 model CodigoResultadoCompra {
