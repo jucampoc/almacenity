@@ -5,6 +5,7 @@ import type { RolEmpresa, SolicitudInvitarUsuario } from '@almacenity/tipos';
 import { invitarUsuario } from '../../api/cuentas';
 import { clavesRoles } from '../../api/roles';
 import { clavesUsuarios } from '../../api/usuarios';
+import { AnularInvitacion } from '../../componentes/cuentas/AnularInvitacion';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
@@ -80,7 +81,7 @@ export function PaginaNuevoUsuario() {
           required
           maxLength={150}
           autoComplete="off"
-          ayuda="Con este correo inicia sesión. Allí llega la invitación."
+          ayuda="Con este correo inicia sesión. Allí llega la invitación. Si ya la pediste, repetirla envía un enlace nuevo."
           value={correo}
           onChange={function (evento) {
             asignarCorreo(evento.target.value);
@@ -115,6 +116,7 @@ export function PaginaNuevoUsuario() {
           </Link>
         </div>
       </form>
+      <AnularInvitacion alcance="usuarios" />
     </div>
   );
 }

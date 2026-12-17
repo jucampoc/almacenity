@@ -87,7 +87,6 @@ function FormularioEmpleado({ empleado }: PropiedadesFormulario) {
       <label className="flex items-center gap-2 text-texto">
         <input
           type="checkbox"
-          disabled={base.pendienteActivacion}
           checked={desactivacion.activo}
           onChange={function (evento) {
             desactivacion.cambiarActivo(evento.target.checked);
@@ -96,11 +95,6 @@ function FormularioEmpleado({ empleado }: PropiedadesFormulario) {
         />
         Cuenta activa
       </label>
-      {base.pendienteActivacion && (
-        <p className="text-cuerpo-pequeno text-texto-suave">
-          La cuenta se activa cuando la persona acepta la invitación.
-        </p>
-      )}
       {desactivacion.confirmando && (
         <ConfirmacionDesactivacion
           mensaje={`${empleado.nombre} no podrá iniciar sesión y perderá el acceso de inmediato.`}
@@ -166,13 +160,7 @@ export function PaginaEditarEmpleado() {
     contenido = (
       <>
         <FormularioEmpleado key={consulta.data.id} empleado={consulta.data} />
-        <AccionesCuenta
-          usuario={consulta.data}
-          alcance="empleados"
-          alActualizar={async function () {
-            await consulta.refetch();
-          }}
-        />
+        <AccionesCuenta usuario={consulta.data} alcance="empleados" />
       </>
     );
   }

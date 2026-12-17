@@ -1,3 +1,4 @@
+import type { AlertasService } from '../../comun/alertas/alertas.service';
 import {
   BadRequestException,
   ConflictException,
@@ -127,7 +128,7 @@ describe('RegistroClientesService', function () {
     });
     cuentas.activar.mockResolvedValue(true);
     activacion.continuar.mockResolvedValue({ respuesta: { codigoEmpresa: 'tienda' }, cookie: 'c' });
-    tareas = new TareasCuentasService();
+    tareas = new TareasCuentasService({ emitirAgrupada: jest.fn() } as unknown as AlertasService);
     servicio = new RegistroClientesService(
       central as unknown as CentralCuentasService,
       textos as unknown as TextosLegalesService,

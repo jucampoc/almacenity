@@ -1,3 +1,4 @@
+import type { AlertasService } from '../../comun/alertas/alertas.service';
 import { ServiceUnavailableException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
@@ -54,7 +55,9 @@ function preparar(valor: string | undefined = CLAVE.toString('base64')) {
     verificarPasskey: jest.fn(),
   };
   const envio = { avisar: jest.fn().mockResolvedValue(undefined) };
-  const tareas = new TareasCuentasService();
+  const tareas = new TareasCuentasService({
+    emitirAgrupada: jest.fn(),
+  } as unknown as AlertasService);
   const servicio = new FactoresMfaService(
     repositorio as unknown as MfaCuentaRepository,
     configuracion(valor),

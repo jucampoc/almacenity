@@ -9,6 +9,10 @@ import {
   type PerfilUsuario,
   type RespuestaInicioSesion,
 } from '@almacenity/tipos';
+import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
+import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
+import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
+import { mensajesPara } from './cuentas-e2e';
 import { AppModule } from './../src/app.module';
 import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from './../src/comun/clientes/telefono-cliente';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
@@ -30,6 +34,7 @@ const PATRON_429 = /^Demasiados intentos\. Intenta de nuevo en \d+ segundos?\.$/
 describe('Registro de clientes (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaClient;
+  let buzon: BuzonLocalCorreo;
   let idsClientesSemilla: number[];
   let idsClientesFixture: number[] = [];
   const anteriores: Record<string, string | undefined> = {};
@@ -60,9 +65,13 @@ describe('Registro de clientes (e2e)', function () {
       anteriores[variable] = process.env[variable];
       process.env[variable] = valor;
     }
+    buzon = new BuzonLocalCorreo('test');
     const moduloPrueba: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(CORREO_TRANSACCIONAL)
+      .useValue(buzon)
+      .compile();
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
@@ -76,7 +85,11 @@ describe('Registro de clientes (e2e)', function () {
   afterAll(async function () {
     const usuarios = await prisma.usuario.findMany({
       where: {
-        OR: [{ telefono: { startsWith: PREFIJO_TELEFONOS } }, { telefono: TELEFONO_ESQUINA }],
+        OR: [
+          { telefono: { startsWith: PREFIJO_TELEFONOS } },
+          { telefono: TELEFONO_ESQUINA },
+          { correo: { endsWith: '@registro-e2e.prueba' } },
+        ],
       },
       select: { id: true },
     });
@@ -123,13 +136,13 @@ describe('Registro de clientes (e2e)', function () {
       ...sesion.usuario,
       permisos: [...PERMISOS_ROL_PREDETERMINADO.cliente],
       telefono: '3059990001',
-      correo: 'nueva@correo.com',
+      correo: null,
       correoVerificado: false,
       rolAsignado: { id: expect.any(Number) as number, nombre: 'Cliente', clase: 'cliente' },
       empresaSuspendida: false,
     });
     const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: sesion.usuario.id } });
-    expect(usuario.correo).toBe('nueva@correo.com');
+    expect(usuario.correo).toBeNull();
     expect(usuario.clase).toBe('cliente');
     const cliente = await prisma.cliente.findUniqueOrThrow({
       where: { usuarioId: sesion.usuario.id },
@@ -140,6 +153,103 @@ describe('Registro de clientes (e2e)', function () {
       direccion: 'Calle 99 # 1-01',
       activo: true,
     });
+  });
+
+  it('un correo libre, uno ocupado y uno con invitación pendiente dan el mismo registro, el mismo perfil y el mismo aviso (D248)', async function () {
+    const libre = 'libre@registro-e2e.prueba';
+    const ocupado = 'ocupado@registro-e2e.prueba';
+    const pendiente = 'pendiente@registro-e2e.prueba';
+    const duena = await prisma.usuario.create({
+      data: {
+        nombre: 'Titular del correo',
+        telefono: '3059990080',
+        correo: ocupado,
+        contrasenaHash: 'sin-uso',
+        ...(await asignacionDeRol('empacador')),
+      },
+    });
+    const invitada = await prisma.usuario.create({
+      data: {
+        nombre: 'Invitada',
+        telefono: '3059990081',
+        correo: pendiente,
+        activo: false,
+        activadaEn: null,
+        contrasenaHash: null,
+        ...(await asignacionDeRol('empacador')),
+      },
+    });
+    const usuariosAntes = await prisma.usuario.count();
+
+    const resultados: { estado: number; cabeceras: string[]; cuerpo: string; perfil: string }[] =
+      [];
+    const registrados: number[] = [];
+    for (const [indice, correo] of [libre, ocupado.toUpperCase(), pendiente].entries()) {
+      const telefono = `305999007${indice}`;
+      const respuesta = await registrar('198.51.100.70', solicitud(telefono, { correo }));
+      const sesion = respuesta.body as RespuestaInicioSesion;
+      const perfil = await request(app.getHttpServer())
+        .get('/api/seguridad/perfil')
+        .set('Authorization', `Bearer ${sesion.tokenAcceso}`)
+        .expect(200);
+      registrados.push(sesion.usuario.id);
+      const comparable = function (valor: unknown) {
+        return JSON.stringify(valor)
+          .replaceAll(sesion.tokenAcceso, 'TOKEN')
+          .replaceAll(telefono, 'TELEFONO')
+          .replaceAll(`"id":${sesion.usuario.id}`, '"id":0');
+      };
+      resultados.push({
+        estado: respuesta.status,
+        cabeceras: Object.keys(respuesta.headers).sort(),
+        cuerpo: comparable(respuesta.body),
+        perfil: comparable(perfil.body),
+      });
+    }
+    await app.get(TareasCuentasService).esperar();
+
+    expect(resultados[0].estado).toBe(201);
+    expect(resultados[1]).toEqual(resultados[0]);
+    expect(resultados[2]).toEqual(resultados[0]);
+    const avisos = [libre, ocupado, pendiente].map(function (correo) {
+      return mensajesPara(buzon, correo).map(function ({ asunto, texto }) {
+        return { asunto, texto };
+      });
+    });
+    expect(avisos[0]).toHaveLength(1);
+    expect(avisos[1]).toEqual(avisos[0]);
+    expect(avisos[2]).toEqual(avisos[0]);
+    expect(avisos[0][0].texto).not.toContain('http');
+
+    expect(await prisma.usuario.count()).toBe(usuariosAntes + 3);
+    expect(await prisma.usuario.findUniqueOrThrow({ where: { id: duena.id } })).toEqual(duena);
+    expect(await prisma.usuario.findUniqueOrThrow({ where: { id: invitada.id } })).toEqual(
+      invitada,
+    );
+    expect(
+      await prisma.usuario.count({ where: { id: { in: registrados }, correo: { not: null } } }),
+    ).toBe(0);
+    expect(
+      await prisma.cliente.count({ where: { usuarioId: { in: [duena.id, invitada.id] } } }),
+    ).toBe(0);
+  });
+
+  it('el teléfono de una invitación sin activar no se distingue de uno libre (D248)', async function () {
+    const invitada = await prisma.usuario.create({
+      data: {
+        nombre: 'Invitada con teléfono',
+        telefono: '3059990085',
+        correo: 'con-telefono@registro-e2e.prueba',
+        activo: false,
+        activadaEn: null,
+        contrasenaHash: null,
+        ...(await asignacionDeRol('empacador')),
+      },
+    });
+    await registrar('198.51.100.71', solicitud('3059990085')).expect(201);
+    expect(
+      (await prisma.usuario.findUniqueOrThrow({ where: { id: invitada.id } })).telefono,
+    ).toBeNull();
   });
 
   it('con el teléfono de Tienda La Esquina responde un 409 genérico, no crea la cuenta y guarda el detalle interno (D167)', async function () {

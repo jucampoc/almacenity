@@ -11,7 +11,6 @@ import {
   RUTA_RESTABLECER_CONTRASENA,
   type ClaseUsuario,
   type RespuestaSolicitudEnviada,
-  type UsuarioResumen,
 } from '@almacenity/tipos';
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
@@ -33,7 +32,7 @@ import { LimitesEnlacesService } from '../enlaces/limites-enlaces.service';
 import { esDestinatarioValido } from '../../comun/correo/correo-transaccional';
 import { normalizarCorreoCuenta } from '../enlaces/vigencias-enlaces';
 import { MENSAJE_ROL_INEXISTENTE } from '../roles/roles.service';
-import { aResumen, MENSAJE_TELEFONO_REPETIDO } from '../seguridad.service';
+import { MENSAJE_TELEFONO_REPETIDO } from '../seguridad.service';
 import type { Transaccion } from '../seguridad.repository';
 import { CentralCuentasService, MENSAJE_ENLACES_NO_DISPONIBLES } from './central-cuentas.service';
 import {
@@ -44,11 +43,10 @@ import {
   type RolInvitable,
 } from './cuentas.repository';
 import {
-  MENSAJE_CUENTA_ACTIVADA,
   MENSAJE_CUENTA_FUERA_DE_ALCANCE,
   MENSAJE_CUENTA_INACTIVA,
-  MENSAJE_CUENTA_PENDIENTE,
   MENSAJE_EMPRESA_SIN_CODIGO,
+  MENSAJE_INVITACION_ANULADA,
   MENSAJE_INVITACION_SOLICITADA,
   MENSAJE_RESTABLECIMIENTO_INICIADO,
   MENSAJE_ROL_EMPLEADO_NO_COMUN,
@@ -101,16 +99,6 @@ function correoDeInvitacion(valor: string): string {
   return correo;
 }
 
-function errorDeEmision(error: unknown): never {
-  if (error instanceof EnlaceNoEmitido) {
-    if (error.motivo === 'cuenta_activada') {
-      throw new ConflictException(MENSAJE_CUENTA_ACTIVADA);
-    }
-    throw new BadRequestException(MENSAJES_USUARIO.correoFormato);
-  }
-  throw error;
-}
-
 async function sinCorreoOcupado<T>(operacion: Promise<T>): Promise<T | null> {
   try {
     return await operacion;
@@ -145,9 +133,7 @@ export class GestionCuentasService {
       rolDeInvitacion: this.rolDeInvitacion.bind(this),
       codigo: this.codigo.bind(this),
       bloquear: this.bloquear.bind(this),
-      bloquearPendiente: this.bloquearPendiente.bind(this),
-      crear: this.crear.bind(this),
-      reemitir: this.reemitir.bind(this),
+      emitirInvitacion: this.emitirInvitacion.bind(this),
       enviarInvitacion: this.enviarInvitacion.bind(this),
     };
   }
@@ -198,7 +184,7 @@ export class GestionCuentasService {
     alcance: AlcanceGestion,
   ): Promise<CuentaGestionada> {
     const cuenta = await this.repositorio.bloquearGestionada(tx, id);
-    if (!cuenta || !enAlcance(cuenta, alcance)) {
+    if (!cuenta || !cuenta.activadaEn || !enAlcance(cuenta, alcance)) {
       throw new NotFoundException(MENSAJE_CUENTA_FUERA_DE_ALCANCE);
     }
     return cuenta;
@@ -250,25 +236,44 @@ export class GestionCuentasService {
       rolId: rol.id,
     };
     this.tareas.lanzar('invitación solicitada', async function () {
-      await servicio.enviarInvitacion(await servicio.crear(cuenta, empresaId, codigoEmpresa));
+      await servicio.enviarInvitacion(
+        await servicio.emitirInvitacion(cuenta, alcance, empresaId, codigoEmpresa),
+      );
     });
     return { mensaje: MENSAJE_INVITACION_SOLICITADA };
   }
 
-  private crear(
+  private emitirInvitacion(
     cuenta: DatosCuentaPendiente,
+    alcance: AlcanceGestion,
     empresaId: number,
     codigoEmpresa: string,
   ): Promise<Emision | null> {
     const { repositorio, enlaces } = this;
     return sinCorreoOcupado(
       repositorio.enEmpresaActual(async function (tx) {
-        if (await repositorio.correoOcupado(tx, cuenta.correo, null)) {
+        const pendienteId = await repositorio.pendientePorCorreo(tx, cuenta.correo);
+        let usuarioId: number;
+        if (pendienteId !== null) {
+          const pendiente = await repositorio.bloquearGestionada(tx, pendienteId);
+          if (!pendiente || pendiente.activadaEn || !enAlcance(pendiente, alcance)) {
+            return null;
+          }
+          await repositorio.invalidarPendientes(
+            tx,
+            empresaId,
+            pendienteId,
+            PROPOSITOS_INVITACION_CUENTA,
+          );
+          await repositorio.renovarPendiente(tx, pendienteId, cuenta);
+          usuarioId = pendienteId;
+        } else if (await repositorio.correoOcupado(tx, cuenta.correo, null)) {
           return null;
+        } else {
+          usuarioId = (await repositorio.crearPendiente(tx, cuenta)).id;
         }
-        const { id } = await repositorio.crearPendiente(tx, cuenta);
         const enlace = await enlaces.emitir(
-          { empresaId, usuarioId: id, proposito: PROPOSITO_INVITACION },
+          { empresaId, usuarioId, proposito: PROPOSITO_INVITACION },
           tx,
         );
         return { enlace, codigoEmpresa };
@@ -276,102 +281,32 @@ export class GestionCuentasService {
     );
   }
 
-  async reenviar(
-    id: number,
-    correoNuevo: string | undefined,
+  anular(
+    correoSolicitado: string,
     alcance: AlcanceGestion,
     actor: UsuarioAutenticado,
-    ip: string,
-  ): Promise<RespuestaSolicitudEnviada> {
+  ): RespuestaSolicitudEnviada {
     exigirActor(actor, alcance);
-    await this.exigirEnlaces();
     const empresaId = empresaExigida();
-    const servicio = this.ayudantes();
-    const correo = correoNuevo === undefined ? null : correoDeInvitacion(correoNuevo);
-    await this.limites.registrarEmision({
-      proposito: PROPOSITO_INVITACION,
-      ip,
-      empresaId,
-      correo: correo ?? `cuenta:${id}`,
-    });
-    if (correo) {
-      await this.repositorio.enEmpresaActual(async function (tx) {
-        await servicio.bloquearPendiente(tx, id, alcance);
-        await servicio.codigo(tx, empresaId);
-      });
-      this.tareas.lanzar('reenvío de invitación solicitado', async function () {
-        await servicio.enviarInvitacion(await servicio.reemitir(id, correo, alcance, empresaId));
-      });
-    } else {
-      await this.enviarInvitacion(await this.reemitir(id, null, alcance, empresaId));
-    }
-    return { mensaje: MENSAJE_INVITACION_SOLICITADA };
-  }
-
-  private async bloquearPendiente(
-    tx: Transaccion,
-    id: number,
-    alcance: AlcanceGestion,
-  ): Promise<CuentaGestionada> {
-    const cuenta = await this.bloquear(tx, id, alcance);
-    if (cuenta.activadaEn) {
-      throw new ConflictException(MENSAJE_CUENTA_ACTIVADA);
-    }
-    return cuenta;
-  }
-
-  private reemitir(
-    id: number,
-    correo: string | null,
-    alcance: AlcanceGestion,
-    empresaId: number,
-  ): Promise<Emision | null> {
-    const servicio = this.ayudantes();
-    return sinCorreoOcupado(
-      this.repositorio.enEmpresaActual(async function (tx) {
-        const cuenta = await servicio.bloquearPendiente(tx, id, alcance);
-        if (correo && (await servicio.repositorio.correoOcupado(tx, correo, cuenta.id))) {
-          return null;
+    const correo = correoDeInvitacion(correoSolicitado);
+    const { repositorio } = this;
+    this.tareas.lanzar('anulación de invitación solicitada', async function () {
+      await repositorio.enEmpresaActual(async function (tx) {
+        const id = await repositorio.pendientePorCorreo(tx, correo);
+        const cuenta = id === null ? null : await repositorio.bloquearGestionada(tx, id);
+        if (!cuenta || cuenta.activadaEn || !enAlcance(cuenta, alcance)) {
+          return;
         }
-        const codigoEmpresa = await servicio.codigo(tx, empresaId);
-        await servicio.repositorio.invalidarPendientes(
+        await repositorio.invalidarPendientes(
           tx,
           empresaId,
           cuenta.id,
           PROPOSITOS_INVITACION_CUENTA,
         );
-        await servicio.repositorio.reiniciarPendiente(tx, cuenta.id, correo);
-        const enlace = await servicio.enlaces
-          .emitir({ empresaId, usuarioId: cuenta.id, proposito: PROPOSITO_INVITACION }, tx)
-          .catch(errorDeEmision);
-        return { enlace, codigoEmpresa };
-      }),
-    );
-  }
-
-  async revocar(
-    id: number,
-    alcance: AlcanceGestion,
-    actor: UsuarioAutenticado,
-  ): Promise<UsuarioResumen> {
-    exigirActor(actor, alcance);
-    const empresaId = empresaExigida();
-    const servicio = this.ayudantes();
-    const usuario = await this.repositorio.enEmpresaActual(async function (tx) {
-      const cuenta = await servicio.bloquear(tx, id, alcance);
-      if (cuenta.activadaEn) {
-        throw new ConflictException(MENSAJE_CUENTA_ACTIVADA);
-      }
-      await servicio.repositorio.invalidarPendientes(
-        tx,
-        empresaId,
-        cuenta.id,
-        PROPOSITOS_INVITACION_CUENTA,
-      );
-      await servicio.repositorio.reiniciarPendiente(tx, cuenta.id, null);
-      return servicio.repositorio.resumen(tx, cuenta.id);
+        await repositorio.reiniciarPendiente(tx, cuenta.id);
+      });
     });
-    return aResumen(usuario);
+    return { mensaje: MENSAJE_INVITACION_ANULADA };
   }
 
   async restablecer(
@@ -392,9 +327,6 @@ export class GestionCuentasService {
     const servicio = this.ayudantes();
     const emision = await this.repositorio.enEmpresaActual(async function (tx) {
       const cuenta = await servicio.bloquear(tx, id, alcance);
-      if (!cuenta.activadaEn) {
-        throw new ConflictException(MENSAJE_CUENTA_PENDIENTE);
-      }
       if (!cuenta.activo) {
         throw new ConflictException(MENSAJE_CUENTA_INACTIVA);
       }

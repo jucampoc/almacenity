@@ -85,11 +85,11 @@ describe('Administración de roles por empresa (e2e)', function () {
       where: { empresaId: 1, correo },
       select: { id: true },
     });
-    const usuario = (await como(tokenDueno, 'get', `/seguridad/usuarios/${id}`).expect(200))
-      .body as UsuarioResumen;
     await peticionCentral(app, 'post', '/api/seguridad/activacion')
       .send(datosActivacion(enlaceRecibido(buzon, correo), CONTRASENA_PRUEBA))
       .expect(200);
+    const usuario = (await como(tokenDueno, 'get', `/seguridad/usuarios/${id}`).expect(200))
+      .body as UsuarioResumen;
     if (!activo) {
       await prisma.usuario.update({ where: { id: usuario.id }, data: { activo: false } });
     }

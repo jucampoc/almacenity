@@ -3,7 +3,7 @@ import type { ClaseUsuario } from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { MENSAJE_SOLO_ADMINISTRACION } from '../administracion';
 import type { FilaRol, RolBloqueado, RolesRepository } from './roles.repository';
-import { MENSAJE_ROL_INEXISTENTE, RolesService } from './roles.service';
+import { MENSAJE_ROL_EN_USO, MENSAJE_ROL_INEXISTENTE, RolesService } from './roles.service';
 
 const VERSION = new Date('2026-11-20T10:00:00.000Z');
 const TX = { soy: 'transaccion' };
@@ -61,6 +61,7 @@ describe('RolesService: quién administra los roles', function () {
     actualizarNombre: jest.fn(),
     tocar: jest.fn(),
     contarUsuarios: jest.fn(),
+    moverInvitaciones: jest.fn(),
     eliminar: jest.fn(),
   };
   const servicio = new RolesService(repositorio as unknown as RolesRepository);
@@ -122,10 +123,17 @@ describe('RolesService: quién administra los roles', function () {
   });
 
   it('el dueño elimina un rol de empleado sin usuarios y el historial queda a su nombre', async function () {
+    repositorio.moverInvitaciones.mockResolvedValue(true);
     await servicio.eliminar(20, DUENO);
 
     expect(repositorio.eliminar).toHaveBeenCalledWith(TX, 20);
     expect(autores()).toEqual([1]);
+  });
+
+  it('si una invitación no puede pasar a «Empleado», el rol no se elimina (D248)', async function () {
+    repositorio.moverInvitaciones.mockResolvedValue(false);
+    await expect(servicio.eliminar(20, DUENO)).rejects.toThrow(MENSAJE_ROL_EN_USO);
+    expect(repositorio.eliminar).not.toHaveBeenCalled();
   });
 
   it('un rol de otra empresa o inexistente responde 404', async function () {

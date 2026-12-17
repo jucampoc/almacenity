@@ -1,3 +1,4 @@
+import type { AlertasService } from '../../comun/alertas/alertas.service';
 import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import type { ClaseUsuario } from '@almacenity/tipos';
 import { Prisma } from '../../generated/prisma/client';
@@ -129,7 +130,7 @@ describe('CambioCorreoService (D117, D123, D130)', function () {
       proposito: 'cambio_correo',
       correo: 'nueva@bodega.test',
     });
-    tareas = new TareasCuentasService();
+    tareas = new TareasCuentasService({ emitirAgrupada: jest.fn() } as unknown as AlertasService);
     servicio = new CambioCorreoService(
       central as unknown as CentralCuentasService,
       repositorio as unknown as CuentasRepository,

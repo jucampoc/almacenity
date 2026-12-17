@@ -29,7 +29,9 @@ function crear(valores: Record<string, string> = COMPLETA) {
   });
   const sumar = jest.fn().mockResolvedValue(undefined);
   const emitirAgrupada = jest.fn();
-  const tareas = new TareasCuentasService();
+  const tareas = new TareasCuentasService({
+    emitirAgrupada: jest.fn(),
+  } as unknown as AlertasService);
   const servicio = new DeteccionAccesosService(
     almacen,
     { sumar } as unknown as DeteccionesAccesoRepository,

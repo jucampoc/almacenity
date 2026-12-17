@@ -1,3 +1,4 @@
+import type { AlertasService } from '../../comun/alertas/alertas.service';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { TareasCuentasService } from '../../seguridad/cuentas/tareas-cuentas';
@@ -142,7 +143,7 @@ describe('ReclamosService', function () {
     codigos.bloquearPendiente.mockResolvedValue(pendiente());
     codigos.clientePendiente.mockResolvedValue(8);
     envio.disponible.mockReturnValue(true);
-    tareas = new TareasCuentasService();
+    tareas = new TareasCuentasService({ emitirAgrupada: jest.fn() } as unknown as AlertasService);
     servicio = new ReclamosService(
       repositorio as unknown as ReclamosRepository,
       compras as unknown as CompraRepository,

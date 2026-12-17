@@ -6,6 +6,7 @@ export type EventoAlerta =
   | 'limitador_no_disponible'
   | 'limite_operacion_alcanzado'
   | 'deteccion_acceso'
+  | 'tarea_cuentas_fallida'
   | 'sin_destino_externo'
   | 'alerta_no_entregada';
 

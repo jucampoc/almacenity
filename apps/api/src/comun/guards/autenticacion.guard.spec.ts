@@ -1,3 +1,4 @@
+import type { AvisoRegistroService } from '../../seguridad/cuentas/aviso-registro.service';
 import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { CODIGO_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
 import { JwtService } from '@nestjs/jwt';
@@ -363,6 +364,7 @@ describe('AutenticacionGuard con la validación real del token', function () {
       repositorio as unknown as SeguridadRepository,
       jwt,
       {} as IngresosMfaService,
+      {} as AvisoRegistroService,
     ),
     empresas as unknown as EmpresaPublicaService,
     { autenticar: jest.fn() } as unknown as AutenticadorSesionCuenta,

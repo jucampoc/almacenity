@@ -93,11 +93,9 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
         <span className={CLASES_ETIQUETA}>Correo de acceso</span>
         <span className="break-all text-texto">{usuario.correo ?? 'Sin correo'}</span>
         <span className="text-cuerpo-pequeno text-texto-suave">
-          {usuario.pendienteActivacion
-            ? 'Se verifica cuando la persona acepta la invitación.'
-            : usuario.correoVerificado
-              ? 'Verificado. Solo la persona puede cambiarlo desde su perfil.'
-              : 'Sin verificar. Solo la persona puede cambiarlo desde su perfil.'}
+          {usuario.correoVerificado
+            ? 'Verificado. Solo la persona puede cambiarlo desde su perfil.'
+            : 'Sin verificar. Solo la persona puede cambiarlo desde su perfil.'}
         </span>
       </div>
       <div className="flex flex-col gap-1">
@@ -139,7 +137,7 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
       <label className="flex items-center gap-2 text-texto">
         <input
           type="checkbox"
-          disabled={esPropio || base.pendienteActivacion}
+          disabled={esPropio}
           checked={desactivacion.activo}
           onChange={function (evento) {
             desactivacion.cambiarActivo(evento.target.checked);
@@ -148,11 +146,6 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
         />
         Usuario activo
       </label>
-      {base.pendienteActivacion && (
-        <p className="text-cuerpo-pequeno text-texto-suave">
-          La cuenta se activa cuando la persona acepta la invitación.
-        </p>
-      )}
       {esPropio && (
         <p className="text-cuerpo-pequeno text-texto-suave">
           No puedes cambiar tu propio rol ni desactivarte.
@@ -223,13 +216,7 @@ export function PaginaEditarUsuario() {
     contenido = (
       <>
         <FormularioDatos key={consulta.data.id} usuario={consulta.data} />
-        <AccionesCuenta
-          usuario={consulta.data}
-          alcance="usuarios"
-          alActualizar={async function () {
-            await consulta.refetch();
-          }}
-        />
+        <AccionesCuenta usuario={consulta.data} alcance="usuarios" />
       </>
     );
   }

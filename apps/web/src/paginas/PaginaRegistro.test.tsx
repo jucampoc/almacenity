@@ -167,6 +167,14 @@ describe('PaginaRegistro', function () {
     expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeEnabled();
   });
 
+  it('avisa que el correo no queda asociado a la cuenta (D248)', async function () {
+    renderizar(crearSesion());
+
+    expect(await screen.findByLabelText('Correo (opcional)')).toHaveAccessibleDescription(
+      'Entras con tu teléfono. El correo no queda asociado a tu cuenta.',
+    );
+  });
+
   it('envía el correo solo si se escribió', async function () {
     registrarSimulado.mockResolvedValue(RESPUESTA);
     renderizar(crearSesion());
@@ -210,13 +218,13 @@ describe('PaginaRegistro', function () {
   });
 
   it('otros errores se muestran sin el enlace para iniciar sesión', async function () {
-    registrarSimulado.mockRejectedValue(new ErrorApi(409, ['El correo ya está registrado']));
+    registrarSimulado.mockRejectedValue(new ErrorApi(400, ['La dirección es obligatoria']));
     renderizar(crearSesion());
     const usuario = await completar();
 
     await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('El correo ya está registrado');
+    expect(await screen.findByRole('alert')).toHaveTextContent('La dirección es obligatoria');
     expect(screen.queryByRole('link', { name: 'Iniciar sesión' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeEnabled();
   });

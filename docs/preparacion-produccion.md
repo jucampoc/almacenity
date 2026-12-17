@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D247. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D248. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -284,7 +284,8 @@ Las migraciones no tienen reversión: con datos reales, volver atrás es restaur
 - [ ] Aplicar `20270205120000_correos_recuperacion_cuenta` antes de desplegar esa versión de la API. Sin ella fallan el canje de códigos guardados, la lista nueva y el cambio del correo de acceso. **Sin aplicar.**
 - [ ] Antes de aplicar `20270206120000_unicidad_correos_recuperacion`, buscar direcciones en conflicto con la consulta de la sección 8.27. **Sin ejecutar.** Con algún conflicto, la migración se detiene sin cambios. Cada titular cambia su propia dirección con su sesión; ni el Administrador, ni el soporte, ni un script lo hacen por otra persona (D247). Quien no pueda autenticarse queda bloqueado, y la migración detenida, hasta que exista la recuperación aprobada.
 - [ ] Definir cómo se avisa a cada titular de que su dirección está en conflicto. **Sin definir.** Aplicar juntas las migraciones de D245 y D246 evita los conflictos, porque la tabla está vacía.
-- [ ] Vigilar en el registro de la API las invitaciones cuyo envío falla: desde D247, quien invita ya no recibe ese error. **Sin hacer.**
+- [ ] Vigilar en el registro de la API las invitaciones cuyo envío falla: desde D247, quien invita ya no recibe ese error. **Sin hacer.** Desde D248 salen como alerta `tarea_cuentas_fallida`, sin datos de la cuenta; falta un destino externo de alertas (D219) y decidir si hace falta un registro duradero.
+- [ ] Decidir si se purgan las invitaciones anuladas o vencidas, que siguen ocupando su correo (D248). **Sin decidir**, y sin plazos hasta aprobar la retención (D213).
 - [ ] Aplicar `20270206120000_unicidad_correos_recuperacion` antes de desplegar esa versión de la API. Sin ella, la regla de D246 no está protegida ante solicitudes simultáneas ni escrituras directas. **Sin aplicar.**
 - [ ] Implementar el uso de esos correos en la recuperación central (D242). **Sin implementar.**
 - [ ] Definir la vía excepcional para las cuentas sin factores ni contactos de recuperación previos, con evaluación de riesgos y revisión jurídica (D241). **Sin definir.** Hasta entonces siguen bloqueadas para el acceso central y conservan el acceso por teléfono.

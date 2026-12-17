@@ -22,7 +22,7 @@ import type {
   SolicitudEnlaceCuenta,
   SolicitudInvitarEmpleado,
   SolicitudInvitarUsuario,
-  SolicitudReenviarInvitacion,
+  SolicitudAnularInvitacion,
   SolicitudRestablecimientoPropio,
 } from '@almacenity/tipos';
 import { MENSAJES_USUARIO } from '../../dto/mensajes-usuario';
@@ -90,12 +90,9 @@ export class InvitarUsuarioDto extends InvitarEmpleadoDto implements SolicitudIn
   rolId!: number;
 }
 
-export class ReenviarInvitacionDto implements SolicitudReenviarInvitacion {
-  @MaxLength(150, { message: MENSAJES_CUENTAS_DTO.correoLongitud })
-  @IsEmail({}, { message: MENSAJES_USUARIO.correoFormato })
-  @IsString({ message: MENSAJES_USUARIO.correoTexto })
-  @IsOptional()
-  correo?: string;
+export class AnularInvitacionDto implements SolicitudAnularInvitacion {
+  @ReglasCorreo()
+  correo: string;
 }
 
 export class EnlaceCuentaDto implements SolicitudEnlaceCuenta {

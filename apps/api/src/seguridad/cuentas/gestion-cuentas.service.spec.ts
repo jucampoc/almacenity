@@ -1,3 +1,4 @@
+import type { AlertasService } from '../../comun/alertas/alertas.service';
 import {
   ConflictException,
   ForbiddenException,
@@ -11,15 +12,14 @@ import { Prisma } from '../../generated/prisma/client';
 import { EnlaceNoEmitido, type EnlacesCuentaService } from '../enlaces/enlaces-cuenta.service';
 import type { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
 import type { LimitesEnlacesService } from '../enlaces/limites-enlaces.service';
-import type { Transaccion, UsuarioConRol } from '../seguridad.repository';
+import type { Transaccion } from '../seguridad.repository';
 import type { CentralCuentasService } from './central-cuentas.service';
 import type { CuentaGestionada, CuentasRepository } from './cuentas.repository';
 import { enAlcance, GestionCuentasService, type AlcanceGestion } from './gestion-cuentas.service';
 import {
-  MENSAJE_CUENTA_ACTIVADA,
   MENSAJE_CUENTA_INACTIVA,
-  MENSAJE_CUENTA_PENDIENTE,
   MENSAJE_EMPRESA_SIN_CODIGO,
+  MENSAJE_INVITACION_ANULADA,
   MENSAJE_INVITACION_SOLICITADA,
   MENSAJE_RESTABLECIMIENTO_INICIADO,
   MENSAJE_ROL_EMPLEADO_NO_COMUN,
@@ -59,26 +59,7 @@ function gestionada(cambios: Partial<CuentaGestionada> = {}): CuentaGestionada {
   };
 }
 
-function usuarioConRol(id: number): UsuarioConRol {
-  return {
-    id,
-    empresaId: EMPRESA,
-    nombre: 'Ana',
-    telefono: null,
-    correo: 'ana@bodega.test',
-    correoVerificadoEn: null,
-    contrasenaHash: null,
-    clase: 'empleado',
-    rolId: 30,
-    activo: false,
-    versionCredencial: 1,
-    codigosRecuperacionFallos: 0,
-    activadaEn: null,
-    creadoEn: VENCE,
-    actualizadoEn: VENCE,
-    rolAsignado: { id: 30, nombre: 'Empleado', clase: 'empleado' },
-  };
-}
+const PENDIENTE = gestionada({ activadaEn: null, activo: false, verificado: false });
 
 describe('enAlcance', function () {
   it.each([
@@ -109,13 +90,15 @@ describe('GestionCuentasService', function () {
     bloquearGestionada: jest.fn(),
     invalidarPendientes: jest.fn(),
     reiniciarPendiente: jest.fn(),
-    resumen: jest.fn(),
+    renovarPendiente: jest.fn(),
+    pendientePorCorreo: jest.fn(),
   };
   const central = { disponible: jest.fn(), baseEnlace: jest.fn() };
   const enlaces = { emitir: jest.fn() };
   const envio = { enviar: jest.fn(), exigirSinPausa: jest.fn() };
   const limites = { registrarEmision: jest.fn() };
-  const tareas = new TareasCuentasService();
+  const emitirAgrupada = jest.fn();
+  const tareas = new TareasCuentasService({ emitirAgrupada } as unknown as AlertasService);
   let servicio: GestionCuentasService;
 
   function enContexto<T>(operacion: () => Promise<T>): Promise<T> {
@@ -145,8 +128,8 @@ describe('GestionCuentasService', function () {
     repositorio.correoOcupado.mockResolvedValue(false);
     repositorio.telefonoOcupado.mockResolvedValue(false);
     repositorio.codigoDeEmpresa.mockResolvedValue('bodega');
-    repositorio.crearPendiente.mockResolvedValue(usuarioConRol(9));
-    repositorio.resumen.mockResolvedValue(usuarioConRol(9));
+    repositorio.crearPendiente.mockResolvedValue({ id: 9 });
+    repositorio.pendientePorCorreo.mockResolvedValue(null);
     repositorio.bloquearGestionada.mockResolvedValue(gestionada());
     central.disponible.mockReturnValue(true);
     central.baseEnlace.mockImplementation(function (ruta: string, codigo: string) {
@@ -180,10 +163,9 @@ describe('GestionCuentasService', function () {
           await expect(
             servicio.invitar({ nombre: 'A', correo: 'a@b.test', rolId: 31 }, alcance, quien, 'ip'),
           ).rejects.toThrow(ForbiddenException);
-          await expect(servicio.reenviar(9, undefined, alcance, quien, 'ip')).rejects.toThrow(
-            ForbiddenException,
-          );
-          await expect(servicio.revocar(9, alcance, quien)).rejects.toThrow(ForbiddenException);
+          expect(function () {
+            servicio.anular('a@b.test', alcance, quien);
+          }).toThrow(ForbiddenException);
           await expect(servicio.restablecer(9, alcance, quien, 'ip')).rejects.toThrow(
             ForbiddenException,
           );
@@ -205,12 +187,6 @@ describe('GestionCuentasService', function () {
             ADMINISTRADOR,
             'ip',
           );
-        },
-      ],
-      [
-        'reenviar la invitación',
-        function () {
-          return servicio.reenviar(9, undefined, 'empresa', ADMINISTRADOR, 'ip');
         },
       ],
       [
@@ -382,9 +358,9 @@ describe('GestionCuentasService', function () {
             'ip',
           ),
         ).rejects.toThrow('El correo no tiene un formato válido');
-        await expect(
-          servicio.reenviar(9, 'a"b@b.test', 'empresa', ADMINISTRADOR, 'ip'),
-        ).rejects.toThrow('El correo no tiene un formato válido');
+        expect(function () {
+          servicio.anular('a"b@b.test', 'empresa', ADMINISTRADOR);
+        }).toThrow('El correo no tiene un formato válido');
       });
       await tareas.esperar();
       expect(limites.registrarEmision).not.toHaveBeenCalled();
@@ -431,84 +407,104 @@ describe('GestionCuentasService', function () {
     });
   });
 
-  describe('reenviar y revocar', function () {
-    it('una cuenta fuera del alcance responde 404 sin revelar más', async function () {
-      repositorio.bloquearGestionada.mockResolvedValue(gestionada({ administrativo: true }));
-      await enContexto(async function () {
-        await expect(servicio.reenviar(9, undefined, 'tienda', TIENDA, 'ip')).rejects.toThrow(
-          NotFoundException,
-        );
-        await expect(servicio.revocar(9, 'tienda', TIENDA)).rejects.toThrow(NotFoundException);
-      });
-      expect(repositorio.invalidarPendientes).not.toHaveBeenCalled();
-    });
-
-    it('no reenvía ni revoca la invitación de una cuenta ya activada', async function () {
-      await enContexto(async function () {
-        await expect(
-          servicio.reenviar(9, undefined, 'empresa', ADMINISTRADOR, 'ip'),
-        ).rejects.toThrow(new ConflictException(MENSAJE_CUENTA_ACTIVADA));
-        await expect(servicio.revocar(9, 'empresa', ADMINISTRADOR)).rejects.toThrow(
-          new ConflictException(MENSAJE_CUENTA_ACTIVADA),
+  describe('repetir y anular una invitación por correo (D248)', function () {
+    function invitar(alcance: AlcanceGestion, quien: UsuarioAutenticado) {
+      return enContexto(function () {
+        return servicio.invitar(
+          { nombre: 'Ana', correo: 'ana@bodega.test', rolId: 31 },
+          alcance,
+          quien,
+          'ip',
         );
       });
-    });
+    }
 
-    it('reenviar invalida las invitaciones previas, borra la contraseña y emite otra', async function () {
-      repositorio.bloquearGestionada.mockResolvedValue(
-        gestionada({ activadaEn: null, activo: false }),
-      );
-      await enContexto(function () {
-        return servicio.reenviar(9, ' Nueva@Bodega.test ', 'tienda', TIENDA, 'ip');
+    function anular(alcance: AlcanceGestion, quien: UsuarioAutenticado) {
+      return enContexto(function () {
+        return Promise.resolve(servicio.anular(' Ana@Bodega.test ', alcance, quien));
       });
+    }
+
+    it('repetirla responde igual, invalida el enlace anterior y emite otro con los datos nuevos', async function () {
+      const primera = await invitar('empresa', ADMINISTRADOR);
       await tareas.esperar();
-      expect(repositorio.correoOcupado).toHaveBeenCalledWith(TX, 'nueva@bodega.test', 9);
+      repositorio.pendientePorCorreo.mockResolvedValue(9);
+      repositorio.bloquearGestionada.mockResolvedValue(PENDIENTE);
+      expect(await invitar('empresa', ADMINISTRADOR)).toEqual(primera);
+      await tareas.esperar();
+      expect(repositorio.crearPendiente).toHaveBeenCalledTimes(1);
       expect(repositorio.invalidarPendientes).toHaveBeenCalledWith(TX, EMPRESA, 9, [
         'invitacion_primer_administrador',
         'invitacion_empleado',
       ]);
-      expect(repositorio.reiniciarPendiente).toHaveBeenCalledWith(TX, 9, 'nueva@bodega.test');
-      expect(envio.enviar).toHaveBeenCalledTimes(1);
+      expect(repositorio.renovarPendiente).toHaveBeenCalledWith(
+        TX,
+        9,
+        expect.objectContaining({ clase: 'empleado', rolId: 31 }),
+      );
+      expect(envio.enviar).toHaveBeenCalledTimes(2);
     });
 
-    it('corregir el correo a uno en uso responde igual y no cambia la invitación (D247)', async function () {
-      repositorio.bloquearGestionada.mockResolvedValue(
-        gestionada({ activadaEn: null, activo: false }),
+    it('repetirla desde la tienda deja el rol «Empleado», nunca el que tuviera antes', async function () {
+      repositorio.pendientePorCorreo.mockResolvedValue(9);
+      repositorio.bloquearGestionada.mockResolvedValue({ ...PENDIENTE, rolId: 77 });
+      await invitar('tienda', TIENDA);
+      await tareas.esperar();
+      expect(repositorio.renovarPendiente).toHaveBeenCalledWith(
+        TX,
+        9,
+        expect.objectContaining({ rolId: 30 }),
       );
-      repositorio.correoOcupado.mockResolvedValue(true);
-      await expect(
-        enContexto(function () {
-          return servicio.reenviar(9, 'ocupado@bodega.test', 'empresa', ADMINISTRADOR, 'ip');
-        }),
-      ).resolves.toEqual({ mensaje: MENSAJE_INVITACION_SOLICITADA });
+    });
+
+    it.each([
+      ['fuera del alcance', { ...PENDIENTE, administrativo: true }],
+      ['activada en una carrera', gestionada()],
+    ])(
+      'con una cuenta %s responde igual y no cambia ni envía nada',
+      async function (_caso, cuenta) {
+        repositorio.pendientePorCorreo.mockResolvedValue(9);
+        repositorio.bloquearGestionada.mockResolvedValue(cuenta);
+        await expect(invitar('tienda', TIENDA)).resolves.toEqual({
+          mensaje: MENSAJE_INVITACION_SOLICITADA,
+        });
+        await expect(anular('tienda', TIENDA)).resolves.toEqual({
+          mensaje: MENSAJE_INVITACION_ANULADA,
+        });
+        await tareas.esperar();
+        expect(repositorio.invalidarPendientes).not.toHaveBeenCalled();
+        expect(repositorio.renovarPendiente).not.toHaveBeenCalled();
+        expect(repositorio.reiniciarPendiente).not.toHaveBeenCalled();
+        expect(envio.enviar).not.toHaveBeenCalled();
+      },
+    );
+
+    it('anular responde lo mismo exista o no, y solo la pendiente pierde su enlace', async function () {
+      const inexistente = await anular('empresa', ADMINISTRADOR);
       await tareas.esperar();
       expect(repositorio.invalidarPendientes).not.toHaveBeenCalled();
-      expect(repositorio.reiniciarPendiente).not.toHaveBeenCalled();
+      repositorio.pendientePorCorreo.mockResolvedValue(9);
+      repositorio.bloquearGestionada.mockResolvedValue(PENDIENTE);
+      expect(await anular('empresa', ADMINISTRADOR)).toEqual(inexistente);
+      await tareas.esperar();
+      expect(repositorio.pendientePorCorreo).toHaveBeenLastCalledWith(TX, 'ana@bodega.test');
+      expect(repositorio.invalidarPendientes).toHaveBeenCalledTimes(1);
+      expect(repositorio.reiniciarPendiente).toHaveBeenCalledWith(TX, 9);
       expect(envio.enviar).not.toHaveBeenCalled();
     });
 
-    it('reenviar sin cambiar el correo muestra el fallo del envío', async function () {
-      repositorio.bloquearGestionada.mockResolvedValue(
-        gestionada({ activadaEn: null, activo: false }),
-      );
-      envio.enviar.mockRejectedValue(new ServiceUnavailableException());
-      await expect(
-        enContexto(function () {
-          return servicio.reenviar(9, undefined, 'empresa', ADMINISTRADOR, 'ip');
-        }),
-      ).rejects.toThrow(ServiceUnavailableException);
-    });
-
-    it('revocar invalida las invitaciones y borra la contraseña sin enviar nada', async function () {
-      repositorio.bloquearGestionada.mockResolvedValue(
-        gestionada({ activadaEn: null, activo: false }),
-      );
-      await enContexto(function () {
-        return servicio.revocar(9, 'empresa', ADMINISTRADOR);
+    it('un fallo del envío no llega a quien invita y sale como alerta sin datos de la cuenta', async function () {
+      envio.enviar.mockRejectedValue(new ServiceUnavailableException('ana@bodega.test'));
+      await expect(invitar('empresa', ADMINISTRADOR)).resolves.toEqual({
+        mensaje: MENSAJE_INVITACION_SOLICITADA,
       });
-      expect(repositorio.invalidarPendientes).toHaveBeenCalled();
-      expect(repositorio.reiniciarPendiente).toHaveBeenCalledWith(TX, 9, null);
-      expect(envio.enviar).not.toHaveBeenCalled();
+      await tareas.esperar();
+      expect(emitirAgrupada.mock.calls).toEqual([
+        [
+          'tarea_cuentas_fallida',
+          { tarea: 'invitación solicitada', causa: 'servicio_no_disponible' },
+        ],
+      ]);
     });
   });
 
@@ -549,15 +545,9 @@ describe('GestionCuentasService', function () {
       expect(envio.enviar).not.toHaveBeenCalled();
     });
 
-    it('una cuenta pendiente o desactivada responde 409', async function () {
+    it('una cuenta desactivada responde 409', async function () {
+      repositorio.bloquearGestionada.mockResolvedValue(gestionada({ activo: false }));
       await enContexto(async function () {
-        repositorio.bloquearGestionada.mockResolvedValue(
-          gestionada({ activadaEn: null, activo: false }),
-        );
-        await expect(servicio.restablecer(9, 'empresa', ADMINISTRADOR, 'ip')).rejects.toThrow(
-          new ConflictException(MENSAJE_CUENTA_PENDIENTE),
-        );
-        repositorio.bloquearGestionada.mockResolvedValue(gestionada({ activo: false }));
         await expect(servicio.restablecer(9, 'empresa', ADMINISTRADOR, 'ip')).rejects.toThrow(
           new ConflictException(MENSAJE_CUENTA_INACTIVA),
         );
@@ -571,6 +561,7 @@ describe('GestionCuentasService', function () {
       ['otro Administrador de tienda', 'tienda', TIENDA, gestionada({ administrativo: true })],
       ['al Administrador de la empresa', 'tienda', TIENDA, gestionada({ clase: 'dueno' })],
       ['una cuenta de otra empresa', 'empresa', ADMINISTRADOR, null],
+      ['una cuenta sin activar', 'empresa', ADMINISTRADOR, PENDIENTE],
     ] as const)('no restablece %s: 404', async function (_caso, alcance, quien, cuenta) {
       repositorio.bloquearGestionada.mockResolvedValue(cuenta);
       await enContexto(async function () {

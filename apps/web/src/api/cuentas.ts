@@ -12,7 +12,6 @@ import type {
   SolicitudInvitarEmpleado,
   SolicitudInvitarUsuario,
   SolicitudRestablecimientoPropio,
-  UsuarioResumen,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
@@ -110,20 +109,13 @@ export function invitarEmpleado(
   });
 }
 
-export function reenviarInvitacion(
+export function anularInvitacion(
   alcance: AlcanceCuentas,
-  id: number,
-  correo?: string,
+  correo: string,
 ): Promise<RespuestaSolicitudEnviada> {
-  return solicitar<RespuestaSolicitudEnviada>(`/seguridad/${alcance}/${id}/invitacion`, {
+  return solicitar<RespuestaSolicitudEnviada>(`/seguridad/${alcance}/invitaciones/anular`, {
     metodo: 'POST',
-    cuerpo: correo ? { correo } : {},
-  });
-}
-
-export function revocarInvitacion(alcance: AlcanceCuentas, id: number): Promise<UsuarioResumen> {
-  return solicitar<UsuarioResumen>(`/seguridad/${alcance}/${id}/invitacion/revocar`, {
-    metodo: 'POST',
+    cuerpo: { correo },
   });
 }
 

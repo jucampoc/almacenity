@@ -5,12 +5,12 @@ import { ClaseUsuario, Prisma, Usuario } from '../generated/prisma/client';
 import { empresaExigida } from '../comun/contexto/contexto-peticion';
 import { HuellasTelefono } from '../comun/clientes/huella-telefono';
 import type { RechazoTelefono } from '../comun/clientes/telefono-cliente';
+import { liberarTelefonoDePendientes } from './cuentas/telefono-pendiente';
 import { MOTIVO_RUTA_PUBLICA, PrismaService } from '../prisma/prisma.service';
 
 export interface DatosNuevoUsuario {
   nombre: string;
   telefono: string;
-  correo: string | null;
   contrasenaHash: string;
   clase: ClaseUsuario;
   rolId: number | null;
@@ -33,7 +33,6 @@ export interface UsuarioParaCambio {
   clase: ClaseUsuario;
   rolId: number | null;
   activo: boolean;
-  pendiente: boolean;
 }
 
 export type Transaccion = Prisma.TransactionClient;
@@ -154,20 +153,15 @@ export class SeguridadRepository {
 
   async bloquearUsuarioParaCambio(tx: Transaccion, id: number): Promise<UsuarioParaCambio | null> {
     const filas = await tx.$queryRaw<UsuarioParaCambio[]>`
-      SELECT id, clase::text AS clase, rol_id AS "rolId", activo, activada_en IS NULL AS pendiente
+      SELECT id, clase::text AS clase, rol_id AS "rolId", activo
       FROM usuarios
-      WHERE id = ${id} AND empresa_id = ${empresaExigida()}
+      WHERE id = ${id} AND empresa_id = ${empresaExigida()} AND activada_en IS NOT NULL
       FOR UPDATE`;
     return filas[0] ?? null;
   }
 
-  buscarUsuarioPorCorreoEnEmpresaPublica(
-    empresaId: number,
-    correo: string,
-  ): Promise<Usuario | null> {
-    return this.prisma.enEmpresaPublica(MOTIVO_RUTA_PUBLICA, empresaId, function (tx) {
-      return tx.usuario.findUnique({ where: { empresaId_correo: { empresaId, correo } } });
-    });
+  liberarTelefonoDePendientes(tx: Transaccion, empresaId: number, telefono: string): Promise<void> {
+    return liberarTelefonoDePendientes(tx, empresaId, telefono);
   }
 
   async bloquearUsuarioActivo(tx: Transaccion, id: number): Promise<Usuario | null> {
@@ -196,6 +190,7 @@ export class SeguridadRepository {
         include: { rolAsignado: SELECCION_ROL_ASIGNADO },
         where: {
           empresaId: empresaExigida(),
+          activadaEn: { not: null },
           rolId: filtro.rolId,
           OR: filtro.busqueda
             ? [

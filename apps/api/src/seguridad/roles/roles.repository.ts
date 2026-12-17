@@ -60,7 +60,7 @@ export class RolesRepository {
           count(*) FILTER (WHERE activo)::int AS activos,
           count(*) FILTER (WHERE NOT activo)::int AS inactivos
         FROM usuarios
-        WHERE empresa_id = ${empresaId} AND rol_id IS NOT NULL
+        WHERE empresa_id = ${empresaId} AND rol_id IS NOT NULL AND activada_en IS NOT NULL
         GROUP BY rol_id`;
       return [roles, conteos];
     });
@@ -79,8 +79,24 @@ export class RolesRepository {
         count(*) FILTER (WHERE activo)::int AS activos,
         count(*) FILTER (WHERE NOT activo)::int AS inactivos
       FROM usuarios
-      WHERE empresa_id = ${empresaExigida()} AND rol_id = ${rolId}`;
+      WHERE empresa_id = ${empresaExigida()} AND rol_id = ${rolId} AND activada_en IS NOT NULL`;
     return filas[0];
+  }
+
+  async moverInvitaciones(tx: Transaccion, rolId: number): Promise<boolean> {
+    const empresaId = empresaExigida();
+    await tx.$executeRaw`
+      UPDATE usuarios u SET rol_id = r.id, actualizado_en = now()
+      FROM roles r
+      WHERE u.empresa_id = ${empresaId} AND u.rol_id = ${rolId} AND u.activada_en IS NULL
+        AND u.clase = 'empleado' AND r.empresa_id = u.empresa_id AND r.id <> ${rolId}
+        AND r.predeterminado AND r.rol_origen = 'empleado' AND r.clase = 'empleado'
+        AND NOT EXISTS (SELECT 1 FROM rol_permisos rp
+          WHERE rp.empresa_id = r.empresa_id AND rp.rol_id = r.id
+            AND rp.permiso = 'empleados.gestionar')`;
+    const quedan = await tx.$queryRaw<{ id: number }[]>`
+      SELECT id FROM usuarios WHERE empresa_id = ${empresaId} AND rol_id = ${rolId} LIMIT 1`;
+    return quedan.length === 0;
   }
 
   async bloquear(tx: Transaccion, id: number): Promise<RolBloqueado | null> {

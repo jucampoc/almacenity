@@ -4,11 +4,8 @@ import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
 import { PrismaService } from '../../prisma/prisma.service';
 import { noSirveComoAcceso } from './direcciones-empresa';
-import {
-  SELECCION_ROL_ASIGNADO,
-  type Transaccion,
-  type UsuarioConRol,
-} from '../seguridad.repository';
+import { liberarTelefonoDePendientes, telefonoDeCuentaActivada } from './telefono-pendiente';
+import type { Transaccion } from '../seguridad.repository';
 
 export const PERMISO_ADMINISTRATIVO_TIENDA = 'empleados.gestionar';
 
@@ -276,27 +273,59 @@ export class CuentasRepository {
     return noSirveComoAcceso(tx, empresaExigida(), correo, exceptoId);
   }
 
-  async telefonoOcupado(tx: Transaccion, telefono: string): Promise<boolean> {
-    const filas = await tx.$queryRaw<{ id: number }[]>`
-      SELECT id FROM usuarios WHERE empresa_id = ${empresaExigida()} AND telefono = ${telefono}
-      LIMIT 1`;
-    return filas.length > 0;
+  telefonoOcupado(tx: Transaccion, telefono: string): Promise<boolean> {
+    return telefonoDeCuentaActivada(tx, empresaExigida(), telefono);
   }
 
-  crearPendiente(tx: Transaccion, datos: DatosCuentaPendiente): Promise<UsuarioConRol> {
+  async pendientePorCorreo(tx: Transaccion, correo: string): Promise<number | null> {
+    const filas = await tx.$queryRaw<{ id: number }[]>`
+      SELECT id FROM usuarios
+      WHERE empresa_id = ${empresaExigida()} AND lower(btrim(correo)) = ${correo}
+        AND activada_en IS NULL
+      LIMIT 1`;
+    return filas[0]?.id ?? null;
+  }
+
+  private async telefonoParaPendiente(
+    tx: Transaccion,
+    telefono: string | null,
+  ): Promise<string | null> {
+    if (telefono === null || (await this.telefonoOcupado(tx, telefono))) {
+      return null;
+    }
+    await liberarTelefonoDePendientes(tx, empresaExigida(), telefono);
+    return telefono;
+  }
+
+  async crearPendiente(tx: Transaccion, datos: DatosCuentaPendiente): Promise<{ id: number }> {
+    const telefono = await this.telefonoParaPendiente(tx, datos.telefono);
     return tx.usuario.create({
       data: {
         empresaId: empresaExigida(),
         nombre: datos.nombre,
         correo: datos.correo,
-        telefono: datos.telefono,
+        telefono,
         clase: datos.clase,
         rolId: datos.rolId,
         contrasenaHash: null,
         activo: false,
         activadaEn: null,
       },
-      include: { rolAsignado: SELECCION_ROL_ASIGNADO },
+      select: { id: true },
+    });
+  }
+
+  async renovarPendiente(tx: Transaccion, id: number, datos: DatosCuentaPendiente): Promise<void> {
+    const telefono = await this.telefonoParaPendiente(tx, datos.telefono);
+    await tx.usuario.updateMany({
+      where: { id, empresaId: empresaExigida(), activadaEn: null },
+      data: {
+        nombre: datos.nombre,
+        telefono,
+        clase: datos.clase,
+        rolId: datos.rolId,
+        contrasenaHash: null,
+      },
     });
   }
 
@@ -330,18 +359,10 @@ export class CuentasRepository {
     };
   }
 
-  async reiniciarPendiente(tx: Transaccion, id: number, correo: string | null): Promise<void> {
+  async reiniciarPendiente(tx: Transaccion, id: number): Promise<void> {
     await tx.$executeRaw`
-      UPDATE usuarios
-      SET contrasena_hash = NULL, correo = COALESCE(${correo}::text, correo), actualizado_en = now()
+      UPDATE usuarios SET contrasena_hash = NULL, actualizado_en = now()
       WHERE empresa_id = ${empresaExigida()} AND id = ${id} AND activada_en IS NULL`;
-  }
-
-  resumen(tx: Transaccion, id: number): Promise<UsuarioConRol> {
-    return tx.usuario.findUniqueOrThrow({
-      where: { id, empresaId: empresaExigida() },
-      include: { rolAsignado: SELECCION_ROL_ASIGNADO },
-    });
   }
 
   async hashDeCuenta(empresaId: number, usuarioId: number): Promise<string | null> {

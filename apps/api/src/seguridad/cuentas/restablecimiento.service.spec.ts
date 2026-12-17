@@ -1,3 +1,4 @@
+import type { AlertasService } from '../../comun/alertas/alertas.service';
 import { BadRequestException } from '@nestjs/common';
 import { generarTokenVerificacion } from '../../plataforma/verificacion-correo/token-verificacion';
 import { verificarContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
@@ -76,7 +77,7 @@ describe('RestablecimientoService', function () {
       correo: 'ana@bodega.test',
     });
     repositorio.requisitos.mockResolvedValue({ clase: 'empleado', permisos: [] });
-    tareas = new TareasCuentasService();
+    tareas = new TareasCuentasService({ emitirAgrupada: jest.fn() } as unknown as AlertasService);
     servicio = new RestablecimientoService(
       central as unknown as CentralCuentasService,
       repositorio as unknown as CuentasRepository,

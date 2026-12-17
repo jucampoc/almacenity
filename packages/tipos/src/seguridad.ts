@@ -99,7 +99,6 @@ export interface UsuarioResumen {
   clase: ClaseUsuario;
   rolAsignado: RolAsignado | null;
   activo: boolean;
-  pendienteActivacion: boolean;
   creadoEn: string;
 }
 

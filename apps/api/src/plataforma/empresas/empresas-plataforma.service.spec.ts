@@ -1,3 +1,4 @@
+import type { AlertasService } from '../../comun/alertas/alertas.service';
 import {
   BadRequestException,
   ConflictException,
@@ -22,7 +23,7 @@ import { esCodigoEmpresaValido } from './codigo-empresa';
 const SESION = { identificador: 'sesion', operadorId: 1 } as unknown as SesionPlataformaActual;
 const INVITACION = { nombre: ' Ana Pérez ', correo: ' Ana@Bodega.CO ' };
 
-const tareas = new TareasCuentasService();
+const tareas = new TareasCuentasService({ emitirAgrupada: jest.fn() } as unknown as AlertasService);
 
 interface Dobles {
   enPausa?: boolean;

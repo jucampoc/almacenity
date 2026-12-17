@@ -62,10 +62,7 @@ export function PaginaEmpleados() {
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-texto">{empleado.nombre}</span>
-                  <EtiquetaEstado
-                    activo={empleado.activo}
-                    pendienteActivacion={empleado.pendienteActivacion}
-                  />
+                  <EtiquetaEstado activo={empleado.activo} />
                 </span>
                 <span className="text-cuerpo-pequeno text-texto-suave">
                   {empleado.telefono ?? empleado.correo ?? ''}
@@ -90,6 +87,10 @@ export function PaginaEmpleados() {
         </Link>
       </div>
       {aviso && <AvisoExito mensaje={aviso} />}
+      <p className="max-w-3xl text-cuerpo-pequeno text-texto-suave">
+        Las invitaciones no aparecen aquí: la cuenta se muestra cuando la persona la activa. Si no
+        recibió el enlace, vuelve a invitarla con el mismo correo.
+      </p>
       <div className="flex max-w-xl flex-col gap-1">
         <label htmlFor="busqueda-empleados" className={CLASES_ETIQUETA}>
           Buscar

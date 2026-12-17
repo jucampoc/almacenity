@@ -266,7 +266,6 @@ describe('Usuarios (e2e)', function () {
       expect(respuesta.body).toMatchObject({
         id: idEmpacador,
         nombre: 'Empacador editado',
-        pendienteActivacion: false,
         correoVerificado: false,
       });
       expect(respuesta.text).not.toContain('contrasena');
@@ -370,8 +369,7 @@ describe('Usuarios (e2e)', function () {
       ['get', '/api/seguridad/usuarios/1'],
       ['patch', '/api/seguridad/usuarios/1'],
       ['post', '/api/seguridad/usuarios/invitaciones'],
-      ['post', '/api/seguridad/usuarios/1/invitacion'],
-      ['post', '/api/seguridad/usuarios/1/invitacion/revocar'],
+      ['post', '/api/seguridad/usuarios/invitaciones/anular'],
       ['post', '/api/seguridad/usuarios/1/restablecimiento'],
     ] as const)('%s %s responde 403', async function (metodo, ruta) {
       await request(app.getHttpServer())

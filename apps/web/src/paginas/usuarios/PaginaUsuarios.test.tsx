@@ -35,7 +35,6 @@ const USUARIOS: UsuarioResumen[] = [
     telefono: '3000000001',
     correo: 'encargada@almacenity.co',
     correoVerificado: true,
-    pendienteActivacion: false,
     clase: 'empleado',
     rolAsignado: { id: 2, nombre: 'Encargada', clase: 'empleado' },
     activo: true,
@@ -47,7 +46,6 @@ const USUARIOS: UsuarioResumen[] = [
     telefono: '3000000002',
     correo: null,
     correoVerificado: false,
-    pendienteActivacion: false,
     clase: 'empleado',
     rolAsignado: { id: 3, nombre: 'Empacador', clase: 'empleado' },
     activo: false,
@@ -232,6 +230,18 @@ describe('PaginaUsuarios', function () {
     await userEvent.click(screen.getByRole('link', { name: 'Invitar usuario' }));
 
     expect(await screen.findByText('Formulario nuevo')).toBeInTheDocument();
+  });
+
+  it('explica que las invitaciones no aparecen y ninguna fila muestra un estado de invitación (D248)', async function () {
+    renderizar();
+
+    await screen.findByRole('table');
+    expect(
+      screen.getByText(
+        /Las invitaciones no aparecen aquí: la cuenta se muestra cuando la persona la activa/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Invitación pendiente')).not.toBeInTheDocument();
   });
 
   it('el dueño llega a los roles desde la lista', async function () {

@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { UsuarioResumen } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { listarRoles } from '../../api/roles';
-import { iniciarRestablecimiento, reenviarInvitacion, revocarInvitacion } from '../../api/cuentas';
+import { iniciarRestablecimiento } from '../../api/cuentas';
 import { actualizarUsuario, obtenerUsuario } from '../../api/usuarios';
 import { ROLES_PRUEBA } from '../../pruebas/roles';
 import { crearSesion } from '../../pruebas/sesion';
@@ -26,8 +26,6 @@ vi.mock('../../api/cuentas', async function (importarOriginal) {
   return {
     ...original,
     iniciarRestablecimiento: vi.fn(),
-    reenviarInvitacion: vi.fn(),
-    revocarInvitacion: vi.fn(),
   };
 });
 
@@ -40,8 +38,6 @@ const listarRolesSimulado = vi.mocked(listarRoles);
 const obtenerUsuarioSimulado = vi.mocked(obtenerUsuario);
 const actualizarUsuarioSimulado = vi.mocked(actualizarUsuario);
 const restablecimientoSimulado = vi.mocked(iniciarRestablecimiento);
-const reenvioSimulado = vi.mocked(reenviarInvitacion);
-const revocacionSimulada = vi.mocked(revocarInvitacion);
 
 function crearUsuario(cambios: Partial<UsuarioResumen> = {}): UsuarioResumen {
   return {
@@ -50,7 +46,6 @@ function crearUsuario(cambios: Partial<UsuarioResumen> = {}): UsuarioResumen {
     telefono: '3000000001',
     correo: 'encargada@correo.co',
     correoVerificado: true,
-    pendienteActivacion: false,
     clase: 'empleado',
     rolAsignado: { id: 2, nombre: 'Encargada', clase: 'empleado' },
     activo: true,
@@ -93,8 +88,6 @@ describe('PaginaEditarUsuario', function () {
     obtenerUsuarioSimulado.mockReset();
     actualizarUsuarioSimulado.mockReset();
     restablecimientoSimulado.mockReset();
-    reenvioSimulado.mockReset();
-    revocacionSimulada.mockReset();
     listarRolesSimulado.mockReset();
     listarRolesSimulado.mockResolvedValue(ROLES_PRUEBA);
     obtenerUsuarioSimulado.mockResolvedValue(crearUsuario());
@@ -322,39 +315,16 @@ describe('PaginaEditarUsuario', function () {
     ).toBeInTheDocument();
   });
 
-  it('una invitación pendiente se reenvía con el correo corregido o se anula', async function () {
-    const pendiente = crearUsuario({
-      activo: false,
-      pendienteActivacion: true,
-      correoVerificado: false,
-    });
-    obtenerUsuarioSimulado.mockResolvedValue(pendiente);
-    const mensaje = 'Si el correo se puede usar, enviaremos la invitación.';
-    reenvioSimulado.mockResolvedValue({ mensaje });
-    revocacionSimulada.mockResolvedValue(pendiente);
-    const usuario = userEvent.setup();
+  it('la ficha no muestra estados ni acciones de invitación (D248)', async function () {
+    obtenerUsuarioSimulado.mockResolvedValue(crearUsuario());
     renderizar(5);
 
-    const correo = await screen.findByLabelText('Correo de la invitación');
-    expect(screen.getByLabelText('Usuario activo')).toBeDisabled();
+    expect(await screen.findByLabelText('Usuario activo')).toBeEnabled();
+    expect(screen.queryByText(/invitaci/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Correo de la invitación')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Enviar enlace de restablecimiento' }),
-    ).not.toBeInTheDocument();
-    await usuario.clear(correo);
-    await usuario.type(correo, 'corregido@correo.co');
-    await usuario.click(screen.getByRole('button', { name: 'Reenviar invitación' }));
-
-    expect(reenvioSimulado).toHaveBeenCalledWith('usuarios', 5, 'corregido@correo.co');
-    expect(await screen.findByText(mensaje)).toBeInTheDocument();
-    expect(obtenerUsuarioSimulado).toHaveBeenCalledTimes(1);
-
-    await usuario.clear(correo);
-    await usuario.type(correo, pendiente.correo as string);
-    await usuario.click(screen.getByRole('button', { name: 'Reenviar invitación' }));
-    expect(reenvioSimulado).toHaveBeenLastCalledWith('usuarios', 5, pendiente.correo);
-
-    await usuario.click(screen.getByRole('button', { name: 'Anular invitación' }));
-    expect(revocacionSimulada).toHaveBeenCalledWith('usuarios', 5);
+      screen.getByRole('button', { name: 'Enviar enlace de restablecimiento' }),
+    ).toBeInTheDocument();
   });
 
   it('muestra "El usuario no existe" con un 404', async function () {

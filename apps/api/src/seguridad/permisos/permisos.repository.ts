@@ -40,8 +40,8 @@ export class PermisosRepository {
 
   buscarUsuarioConRol(id: number): Promise<UsuarioConRolYPermisos | null> {
     return this.prisma.enEmpresa(async function (tx) {
-      return tx.usuario.findUnique({
-        where: { id, empresaId: empresaExigida() },
+      return tx.usuario.findFirst({
+        where: { id, empresaId: empresaExigida(), activadaEn: { not: null } },
         select: SELECCION_PERMISOS_USUARIO,
       });
     });
@@ -49,8 +49,8 @@ export class PermisosRepository {
 
   async existeUsuario(id: number): Promise<boolean> {
     const usuario = await this.prisma.enEmpresa(function (tx) {
-      return tx.usuario.findUnique({
-        where: { id, empresaId: empresaExigida() },
+      return tx.usuario.findFirst({
+        where: { id, empresaId: empresaExigida(), activadaEn: { not: null } },
         select: { id: true },
       });
     });

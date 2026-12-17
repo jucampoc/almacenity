@@ -9,11 +9,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import type {
-  RespuestaSolicitudEnviada,
-  ResultadoRestablecimiento,
-  UsuarioResumen,
-} from '@almacenity/tipos';
+import type { RespuestaSolicitudEnviada, ResultadoRestablecimiento } from '@almacenity/tipos';
 import { MENSAJE_SESION_INVALIDA } from '../../comun/mensajes';
 import { Permiso } from '../../comun/decoradores/permiso.decorator';
 import { Publico } from '../../comun/decoradores/publico.decorator';
@@ -34,7 +30,7 @@ import {
   EnlaceCuentaDto,
   InvitarEmpleadoDto,
   InvitarUsuarioDto,
-  ReenviarInvitacionDto,
+  AnularInvitacionDto,
   RestablecimientoPropioDto,
 } from './dto/cuentas.dto';
 import { GestionCuentasService } from './gestion-cuentas.service';
@@ -140,24 +136,13 @@ export class UsuariosCuentasController {
 
   @LimiteOperacion('invitacion')
   @IdentificadorLimite('cuenta')
-  @Post(':id/invitacion')
+  @Post('invitaciones/anular')
   @HttpCode(202)
-  reenviar(
-    @Param('id', VALIDAR_ID) id: number,
-    @Body() solicitud: ReenviarInvitacionDto,
+  anular(
+    @Body() solicitud: AnularInvitacionDto,
     @UsuarioActual() usuario: UsuarioAutenticado,
-    @Req() peticion: Request,
-  ): Promise<RespuestaSolicitudEnviada> {
-    return this.servicio.reenviar(id, solicitud.correo, 'empresa', usuario, ipDe(peticion));
-  }
-
-  @Post(':id/invitacion/revocar')
-  @HttpCode(200)
-  revocar(
-    @Param('id', VALIDAR_ID) id: number,
-    @UsuarioActual() usuario: UsuarioAutenticado,
-  ): Promise<UsuarioResumen> {
-    return this.servicio.revocar(id, 'empresa', usuario);
+  ): RespuestaSolicitudEnviada {
+    return this.servicio.anular(solicitud.correo, 'empresa', usuario);
   }
 
   @LimiteOperacion('invitacion')
@@ -197,24 +182,13 @@ export class EmpleadosCuentasController {
 
   @LimiteOperacion('invitacion')
   @IdentificadorLimite('cuenta')
-  @Post(':id/invitacion')
+  @Post('invitaciones/anular')
   @HttpCode(202)
-  reenviar(
-    @Param('id', VALIDAR_ID) id: number,
-    @Body() solicitud: ReenviarInvitacionDto,
+  anular(
+    @Body() solicitud: AnularInvitacionDto,
     @UsuarioActual() usuario: UsuarioAutenticado,
-    @Req() peticion: Request,
-  ): Promise<RespuestaSolicitudEnviada> {
-    return this.servicio.reenviar(id, solicitud.correo, 'tienda', usuario, ipDe(peticion));
-  }
-
-  @Post(':id/invitacion/revocar')
-  @HttpCode(200)
-  revocar(
-    @Param('id', VALIDAR_ID) id: number,
-    @UsuarioActual() usuario: UsuarioAutenticado,
-  ): Promise<UsuarioResumen> {
-    return this.servicio.revocar(id, 'tienda', usuario);
+  ): RespuestaSolicitudEnviada {
+    return this.servicio.anular(solicitud.correo, 'tienda', usuario);
   }
 
   @LimiteOperacion('invitacion')

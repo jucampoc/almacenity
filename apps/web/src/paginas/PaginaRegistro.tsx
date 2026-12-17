@@ -172,6 +172,7 @@ export function PaginaRegistro() {
             name="correo"
             type="email"
             autoComplete="email"
+            ayuda="Entras con tu teléfono. El correo no queda asociado a tu cuenta."
             value={correo}
             onChange={function (evento) {
               asignarCorreo(evento.target.value);

@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import type { ClaseUsuario, RolPredeterminado } from '@almacenity/tipos';
@@ -21,7 +16,7 @@ import {
   SeguridadService,
 } from './seguridad.service';
 import { IngresosMfaService } from './mfa/ingresos-mfa.service';
-import { MENSAJE_ACTIVACION_PENDIENTE_NO_SE_CAMBIA } from './cuentas/mensajes-cuentas';
+import { AvisoRegistroService } from './cuentas/aviso-registro.service';
 
 type Rol = RolPredeterminado | 'desarrollador';
 
@@ -178,6 +173,7 @@ describe('SeguridadService (usuarios)', function () {
         { provide: SeguridadRepository, useValue: repositorio },
         { provide: JwtService, useValue: {} },
         { provide: IngresosMfaService, useValue: {} },
+        { provide: AvisoRegistroService, useValue: {} },
       ],
     }).compile();
     servicio = modulo.get(SeguridadService);
@@ -200,7 +196,7 @@ describe('SeguridadService (usuarios)', function () {
           rolAsignado: { id: 12, nombre: 'Rol 12', clase: 'empleado' },
           activo: true,
           correoVerificado: false,
-          pendienteActivacion: false,
+
           creadoEn: '2026-10-01T12:00:00.000Z',
         },
       ]);
@@ -316,31 +312,21 @@ describe('SeguridadService (usuarios)', function () {
   });
 
   describe('actualizarUsuario', function () {
-    it('no activa ni desactiva una cuenta pendiente de activación', async function () {
-      repositorio.buscarUsuarioPorId.mockResolvedValue(
-        crearUsuario(3, 'encargada', { activo: false, activadaEn: null, contrasenaHash: null }),
-      );
-
-      for (const activo of [true, false]) {
-        await expect(servicio.actualizarUsuario(3, { activo }, DUENO_ACTUAL)).rejects.toThrow(
-          new ConflictException(MENSAJE_ACTIVACION_PENDIENTE_NO_SE_CAMBIA),
+    it('una cuenta que no se ha activado no existe para quien administra usuarios (D248)', async function () {
+      const pendiente = crearUsuario(3, 'encargada', {
+        activo: false,
+        activadaEn: null,
+        contrasenaHash: null,
+      });
+      repositorio.buscarUsuarioPorId.mockResolvedValue(pendiente);
+      await expect(servicio.obtenerUsuario(3)).rejects.toThrow('El usuario no existe');
+      repositorio.bloquearUsuarioParaCambio.mockResolvedValue(null);
+      for (const cambios of [{ activo: true }, { activo: false }, { nombre: 'Otro' }]) {
+        await expect(servicio.actualizarUsuario(3, cambios, DUENO_ACTUAL)).rejects.toThrow(
+          'El usuario no existe',
         );
       }
       expect(repositorio.actualizarUsuario).not.toHaveBeenCalled();
-    });
-
-    it('cambia el nombre de una cuenta pendiente', async function () {
-      repositorio.buscarUsuarioPorId.mockResolvedValue(
-        crearUsuario(3, 'encargada', { activo: false, activadaEn: null, contrasenaHash: null }),
-      );
-
-      await servicio.actualizarUsuario(3, { nombre: 'Otro' }, DUENO_ACTUAL);
-
-      expect(repositorio.actualizarUsuario).toHaveBeenCalledWith(
-        3,
-        expect.objectContaining({ nombre: 'Otro' }),
-        TX,
-      );
     });
 
     it('responde 404 si el usuario no existe', async function () {

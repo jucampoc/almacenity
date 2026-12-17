@@ -118,7 +118,7 @@ export class ClientesRepository {
     const filas = await tx.$queryRaw<{ clase: ClaseUsuario }[]>`
       SELECT u.clase::text AS clase
       FROM usuarios u
-      WHERE u.empresa_id = ${empresaExigida()}
+      WHERE u.empresa_id = ${empresaExigida()} AND u.activada_en IS NOT NULL
         AND regexp_replace(u.telefono, '[^0-9]', '', 'g') = ${digitos}
       LIMIT 1`;
     return filas[0]?.clase ?? null;

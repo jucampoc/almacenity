@@ -22,6 +22,7 @@ import { EmpleadosRepository } from './empleados/empleados.repository';
 import { EmpleadosService } from './empleados/empleados.service';
 import { ActivacionController } from './cuentas/activacion.controller';
 import { ActivacionService } from './cuentas/activacion.service';
+import { AvisoRegistroService } from './cuentas/aviso-registro.service';
 import { CambioCorreoService } from './cuentas/cambio-correo.service';
 import { CentralCuentasService } from './cuentas/central-cuentas.service';
 import {
@@ -132,6 +133,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     AceptacionesAccesoRepository,
     ActivacionService,
     GestionCuentasService,
+    AvisoRegistroService,
     RestablecimientoService,
     CambioCorreoService,
     ReautenticacionCuentaService,

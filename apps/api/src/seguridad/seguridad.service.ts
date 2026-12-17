@@ -39,15 +39,11 @@ import {
   type RechazoTelefono,
 } from '../comun/clientes/telefono-cliente';
 import { violaLlaveForanea } from '../comun/prisma/llave-foranea';
-import {
-  restriccionUnica,
-  violaDireccionDeEmpresa,
-  violaRestriccionUnica,
-} from '../comun/prisma/restriccion-unica';
+import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { MENSAJE_ROL_INEXISTENTE } from './roles/roles.service';
 import { exigirAdministracionDeEmpresa, MENSAJE_ROL_DE_DESARROLLADOR } from './administracion';
-import { MENSAJE_ACTIVACION_PENDIENTE_NO_SE_CAMBIA } from './cuentas/mensajes-cuentas';
+import { AvisoRegistroService } from './cuentas/aviso-registro.service';
 import { IngresosMfaService } from './mfa/ingresos-mfa.service';
 import {
   SeguridadRepository,
@@ -180,12 +176,7 @@ async function verificarUltimosActivos(
 }
 
 export const MENSAJE_TELEFONO_REPETIDO = 'El teléfono ya está registrado';
-export const MENSAJE_CORREO_REPETIDO = 'El correo ya está registrado';
 export const MENSAJE_CONTRASENA_ACTUAL_INCORRECTA = 'La contraseña actual no es correcta';
-
-function normalizarCorreo(correo: string): string {
-  return correo.trim().toLowerCase();
-}
 
 export function digitosDe(telefono: string): string {
   return telefono.replace(/\D/g, '');
@@ -199,12 +190,6 @@ async function convertirConflicto<T>(
     return await operacion;
   } catch (error) {
     const restriccion = restriccionUnica(error);
-    if (
-      violaRestriccionUnica(restriccion, 'usuarios', 'correo') ||
-      violaDireccionDeEmpresa(restriccion)
-    ) {
-      throw new ConflictException(MENSAJE_CORREO_REPETIDO);
-    }
     if (violaRestriccionUnica(restriccion, 'usuarios', 'telefono')) {
       throw new ConflictException(mensajeTelefono);
     }
@@ -233,7 +218,6 @@ export function aResumen(usuario: UsuarioConRol): UsuarioResumen {
     rolAsignado: usuario.rolAsignado,
     activo: usuario.activo,
     correoVerificado: usuario.correoVerificadoEn !== null,
-    pendienteActivacion: usuario.activadaEn === null,
     creadoEn: usuario.creadoEn.toISOString(),
   };
 }
@@ -244,6 +228,7 @@ export class SeguridadService {
     private readonly repositorio: SeguridadRepository,
     private readonly jwt: JwtService,
     private readonly ingresosMfa: IngresosMfaService,
+    private readonly avisoRegistro: AvisoRegistroService,
   ) {}
 
   async iniciarSesion(
@@ -257,7 +242,7 @@ export class SeguridadService {
     );
     const { valida: contrasenaValida } = await verificarContrasenaCuenta(
       solicitud.contrasena,
-      usuario ? usuario.contrasenaHash : HASH_SIMULADO,
+      usuario?.contrasenaHash ?? HASH_SIMULADO,
     );
     if (!usuario || !usuario.activo || !contrasenaValida) {
       throw new UnauthorizedException(MENSAJE_CREDENCIALES_INVALIDAS);
@@ -291,17 +276,12 @@ export class SeguridadService {
     if (empresaSuspendida) {
       throw excepcionEmpresaSuspendida();
     }
-    const correo = solicitud.correo ? normalizarCorreo(solicitud.correo) : null;
-    if (
-      await this.repositorio.buscarUsuarioPorTelefonoEnEmpresaPublica(empresaId, solicitud.telefono)
-    ) {
+    const existente = await this.repositorio.buscarUsuarioPorTelefonoEnEmpresaPublica(
+      empresaId,
+      solicitud.telefono,
+    );
+    if (existente && existente.activadaEn !== null) {
       throw new ConflictException(MENSAJE_TELEFONO_CON_CUENTA);
-    }
-    if (
-      correo &&
-      (await this.repositorio.buscarUsuarioPorCorreoEnEmpresaPublica(empresaId, correo))
-    ) {
-      throw new ConflictException(MENSAJE_CORREO_REPETIDO);
     }
     const contrasenaHash = await hash(solicitud.contrasena, COSTO_HASH);
     const repositorio = this.repositorio;
@@ -316,10 +296,10 @@ export class SeguridadService {
         if (!rolCliente) {
           throw new Error(MENSAJE_SIN_ROL_CLIENTE);
         }
+        await repositorio.liberarTelefonoDePendientes(tx, empresaId, solicitud.telefono);
         const creado = await repositorio.crearUsuarioEnTransaccion(tx, empresaId, {
           nombre: solicitud.nombre,
           telefono: solicitud.telefono,
-          correo,
           contrasenaHash,
           clase: ClaseUsuario.cliente,
           rolId: rolCliente.id,
@@ -337,6 +317,9 @@ export class SeguridadService {
       conRechazoRegistrado('registro_heredado', null, this.guardarRechazo(empresaId), crear),
       MENSAJE_TELEFONO_CON_CUENTA,
     );
+    if (solicitud.correo) {
+      this.avisoRegistro.lanzar(empresaId, solicitud.correo);
+    }
     return this.emitirSesion(usuario);
   }
 
@@ -441,7 +424,7 @@ export class SeguridadService {
           const otro = await repositorio.buscarUsuarioPorTelefono(telefono, tx);
           const esCliente = usuario.clase === ClaseUsuario.cliente;
           const digitos = digitosDe(telefono);
-          if (otro && otro.id !== id) {
+          if (otro && otro.id !== id && otro.activadaEn !== null) {
             throw esCliente
               ? new TelefonoClienteNoDisponibleException(digitos, null)
               : new ConflictException(MENSAJE_TELEFONO_REPETIDO);
@@ -452,6 +435,7 @@ export class SeguridadService {
               throw new TelefonoClienteNoDisponibleException(digitos, ocupado);
             }
           }
+          await repositorio.liberarTelefonoDePendientes(tx, empresaId, telefono);
         }
         await repositorio.actualizarUsuario(id, { telefono }, tx);
         if (cambiaTelefono) {
@@ -524,9 +508,6 @@ export class SeguridadService {
           const destino = await resolverRol(repositorio, tx, solicitud.rolId);
           validarActualizacion(usuario, destino, solicitud, actual);
           await verificarUltimosActivos(repositorio, tx, usuario, destino, solicitud, empresaId);
-          if (usuario.pendiente && solicitud.activo !== undefined) {
-            throw new ConflictException(MENSAJE_ACTIVACION_PENDIENTE_NO_SE_CAMBIA);
-          }
           return repositorio.actualizarUsuario(
             id,
             {
@@ -544,7 +525,7 @@ export class SeguridadService {
 
   private async obtenerUsuarioExistente(id: number): Promise<UsuarioConRol> {
     const usuario = await this.repositorio.buscarUsuarioPorId(id);
-    if (!usuario) {
+    if (!usuario || usuario.activadaEn === null) {
       throw new NotFoundException(MENSAJE_USUARIO_INEXISTENTE);
     }
     return usuario;

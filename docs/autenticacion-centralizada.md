@@ -4,13 +4,13 @@ Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el có
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D247, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D248, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D247)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D248)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D247).**
+**Decisiones aprobadas registradas después (D154 a D248).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
@@ -191,6 +191,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Correos de recuperación (D245).** El canal inicial de recuperación es un correo electrónico secundario, distinto del correo de acceso; no se implementan SMS ni otros canales hasta que haya una decisión y un proveedor configurado. Las cuentas administrativas admiten al menos dos direcciones de recuperación verificadas y pueden recibir avisos en al menos dos direcciones verificadas. Agregar o cambiar una dirección requiere sesión central, reautenticación y verificar la dirección; en las cuentas administrativas exige también MFA reciente, y una sesión heredada que solo se autenticó con teléfono no permite registrar ni cambiar estos contactos. Una dirección nueva o cambiada no puede usarse para recuperar la cuenta durante las 24 horas siguientes a su verificación, y la anterior sigue disponible hasta que la nueva pueda usarse, siempre que exista una anterior verificada. Al agregar o cambiar una dirección se avisa a las direcciones verificadas anteriores y a la nueva, sin códigos ni secretos. El contacto usado en una recuperación de D242 debe estar verificado, ser anterior a la solicitud y haber superado la espera; en las cuentas administrativas se aplican además el código guardado de D243 y las dos aprobaciones independientes del soporte. Los clientes y la clase `desarrollador` siguen fuera del alcance de D242 y D243. No significa que el sistema cumpla AAL2. Precisa D242 y D243. Estado: registro, verificación, cambio y espera implementados y probados en una base desechable; migración sin aplicar en ninguna base real; recuperación central sin implementar; la unicidad de las direcciones la fija D246 (sección 8.27).
 - **Unicidad de las direcciones de recuperación (D246).** Dentro de una empresa, una dirección de recuperación solo puede pertenecer a una cuenta, y no puede coincidir con el correo de acceso de ninguna cuenta de esa misma empresa, incluida la cuenta que intenta registrarla. Se permiten coincidencias entre empresas: no se consulta ni se impone unicidad entre ellas. Si una dirección ya está en uso, la API responde de forma genérica y no revela qué cuenta la registró. No se aceptan duplicados, tampoco por carreras de solicitudes concurrentes. Precisa D245. Estado: implementada y probada en una base desechable; migración sin aplicar en ninguna base real; recuperación central y evaluación de AAL2 pendientes (sección 8.27).
 - **Invitaciones y conflictos de direcciones (D247).** La ruta de invitación responde con el mismo código HTTP y el mismo cuerpo genérico si el correo está libre o ya está en uso dentro de la empresa, sin revelar si está en uso ni por qué cuenta. A una dirección en uso no se le crea una invitación ni se le envía un enlace; se conservan los límites de solicitudes, las validaciones y los controles de autorización, y se evitan diferencias de tiempo evidentes. La interfaz tampoco revela el resultado interno. Cada titular resuelve sus propios conflictos cambiando su correo con el flujo autenticado y verificado que corresponda: el del correo de recuperación o el del correo de acceso. Ni el Administrador de la empresa ni el soporte pueden reasignar, liberar o cambiar manualmente el correo de otra persona para superar el conflicto. La migración sigue deteniéndose si detecta conflictos: no se elige un titular automáticamente ni se alteran los datos para continuar. Si un titular no puede autenticarse, el caso queda bloqueado hasta que esté disponible el proceso de recuperación aprobado. Precisa D246. Estado: invitaciones implementadas y probadas en una base desechable, sin migración nueva; la de D246 sigue sin aplicar en ninguna base real (sección 8.27).
+- **Invitaciones y registro heredado sin revelar correos (D248).** ni la lista de cuentas, sus fichas, búsquedas, filtros y contadores, ni las acciones sobre invitaciones permiten deducir si un correo pedido en una invitación ya pertenece a una cuenta. Para quien invita, toda solicitud válida queda en el mismo estado genérico, genere o no una invitación, sin exponer el resultado en campos auxiliares, filtros, contadores, mensajes, tiempos claramente distintos ni errores de entrega, y las invitaciones legítimas siguen funcionando hasta completar el alta. Los errores técnicos de entrega quedan observables para la operación autorizada, sin correos completos, titularidad de cuentas ni el motivo del conflicto para el personal de la empresa. El registro heredado de clientes responde igual con un correo libre o en uso (mismo código HTTP, cuerpo genérico y tiempo razonablemente uniforme), no crea una cuenta duplicada para ese correo, no revela la cuenta existente ni cambia el vínculo de un perfil, y mantiene un canal seguro por el correo para que quien lo controla siga con el flujo correcto. Se usan los registros existentes en vez de guardar datos personales nuevos. Precisa D247. Estado: implementada y probada en una base desechable, sin migración nueva (sección 8.27).
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -202,7 +203,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 
 ## 1. Qué cambia
 
-> **Diseño histórico reemplazado en parte por D97 a D247.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
+> **Diseño histórico reemplazado en parte por D97 a D248.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
 
 Hoy (D1, opción 1, implementada con las fases 6b, 13 y 15f):
 
@@ -274,7 +275,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D247 (sección 7.5).
+Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D248 (sección 7.5).
 
 ### 3.1 Dominios y entrada
 
@@ -657,7 +658,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ## 5. Lo que deja de valer al implementarlo
 
-> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D247 se define al replanificar la fase 28.*
+> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D248 se define al replanificar la fase 28.*
 
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
 - La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
@@ -993,6 +994,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D245 | *Aprobada el 2026-12-17; registro, verificación, cambio y espera implementados y probados en una base desechable; migración sin aplicar en ninguna base real; recuperación central sin implementar; la unicidad de las direcciones la fija D246 (sección 8.27).* Correos de recuperación: el canal inicial de recuperación es un correo electrónico secundario, distinto del correo de acceso; no se implementan SMS ni otros canales hasta que haya una decisión y un proveedor configurado. Las cuentas administrativas admiten al menos dos direcciones de recuperación verificadas y pueden recibir avisos en al menos dos direcciones verificadas. Agregar o cambiar una dirección requiere sesión central, reautenticación y verificar la dirección; en las cuentas administrativas exige también MFA reciente, y una sesión heredada que solo se autenticó con teléfono no permite registrar ni cambiar estos contactos. Una dirección nueva o cambiada no puede usarse para recuperar la cuenta durante las 24 horas siguientes a su verificación, y la anterior sigue disponible hasta que la nueva pueda usarse, siempre que exista una anterior verificada. Al agregar o cambiar una dirección se avisa a las direcciones verificadas anteriores y a la nueva, sin códigos ni secretos. El contacto usado en una recuperación de D242 debe estar verificado, ser anterior a la solicitud y haber superado la espera; en las cuentas administrativas se aplican además el código guardado de D243 y las dos aprobaciones independientes del soporte. Los clientes y la clase `desarrollador` siguen fuera del alcance de D242 y D243. No significa que el sistema cumpla AAL2. Precisa D242 y D243 |
 | D246 | *Aprobada el 2026-12-17; implementada y probada en una base desechable; migración sin aplicar en ninguna base real; recuperación central y evaluación de AAL2 pendientes (sección 8.27).* Unicidad de las direcciones de recuperación: dentro de una empresa, una dirección de recuperación solo puede pertenecer a una cuenta, y no puede coincidir con el correo de acceso de ninguna cuenta de esa misma empresa, incluida la cuenta que intenta registrarla. Se permiten coincidencias entre empresas: no se consulta ni se impone unicidad entre ellas. Si una dirección ya está en uso, la API responde de forma genérica y no revela qué cuenta la registró. No se aceptan duplicados, tampoco por carreras de solicitudes concurrentes. Precisa D245 |
 | D247 | *Aprobada el 2026-12-17; invitaciones implementadas y probadas en una base desechable, sin migración nueva; recuperación central sin implementar (sección 8.27).* Invitaciones y conflictos de direcciones: la ruta de invitación responde con el mismo código HTTP y el mismo cuerpo genérico si el correo está libre o ya está en uso dentro de la empresa, sin revelar si está en uso ni por qué cuenta. A una dirección en uso no se le crea una invitación ni se le envía un enlace; se conservan los límites de solicitudes, las validaciones y los controles de autorización, y se evitan diferencias de tiempo evidentes. La interfaz tampoco revela el resultado interno. Cada titular resuelve sus propios conflictos cambiando su correo con el flujo autenticado y verificado que corresponda: el del correo de recuperación o el del correo de acceso. Ni el Administrador de la empresa ni el soporte pueden reasignar, liberar o cambiar manualmente el correo de otra persona para superar el conflicto. La migración sigue deteniéndose si detecta conflictos: no se elige un titular automáticamente ni se alteran los datos para continuar. Si un titular no puede autenticarse, el caso queda bloqueado hasta que esté disponible el proceso de recuperación aprobado. Precisa D246 |
+| D248 | *Aprobada el 2026-12-17; implementada y probada en una base desechable, sin migración nueva (sección 8.27).* Invitaciones y registro heredado sin revelar correos: ni la lista de cuentas, sus fichas, búsquedas, filtros y contadores, ni las acciones sobre invitaciones permiten deducir si un correo pedido en una invitación ya pertenece a una cuenta. Para quien invita, toda solicitud válida queda en el mismo estado genérico, genere o no una invitación, sin exponer el resultado en campos auxiliares, filtros, contadores, mensajes, tiempos claramente distintos ni errores de entrega, y las invitaciones legítimas siguen funcionando hasta completar el alta. Los errores técnicos de entrega quedan observables para la operación autorizada, sin correos completos, titularidad de cuentas ni el motivo del conflicto para el personal de la empresa. El registro heredado de clientes responde igual con un correo libre o en uso (mismo código HTTP, cuerpo genérico y tiempo razonablemente uniforme), no crea una cuenta duplicada para ese correo, no revela la cuenta existente ni cambia el vínculo de un perfil, y mantiene un canal seguro por el correo para que quien lo controla siga con el flujo correcto. Se usan los registros existentes en vez de guardar datos personales nuevos. Precisa D247 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -1130,7 +1132,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 | Repetición de un registro pendiente | D168 (no cambia contraseña ni datos) |
 | Compra local con el dominio central configurado | D169 (no existe; fallo cerrado) |
 
-### 7.5 Estado de D43 a D96 con D97 a D247
+### 7.5 Estado de D43 a D96 con D97 a D248
 
 Las decisiones reemplazadas se conservan como historial. «En parte» significa que solo sigue vigente lo que la nota de la fila indica (sección 7.1 y sección 14 de `arquitectura-multiempresa.md`).
 
@@ -1185,7 +1187,7 @@ Las decisiones reemplazadas se conservan como historial. «En parte» significa 
 | D95 | Reemplazada | D97 |
 | D96 | Reemplazada en cuanto a identidades globales; D165 retoma su segunda aprobación para los perfiles de clientes | D97, D165 |
 
-Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D247:
+Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D248:
 
 | Decisión | Estado | Por |
 |---|---|---|
@@ -1297,11 +1299,12 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D247:
 | D242, D243 | Precisadas: el contacto es un correo secundario, hasta dos por cuenta, con sesión central, espera de 24 horas, conservación del anterior y avisos a todas las direcciones verificadas | D245 |
 | D245 | Precisada: cada dirección de recuperación es de una sola cuenta dentro de la empresa y no coincide con ningún correo de acceso de esa empresa | D246 |
 | D246 | Precisada: las invitaciones responden igual con una dirección libre o en uso, y cada titular resuelve sus propios conflictos antes de migrar | D247 |
+| D247 | Precisada: la lista de cuentas, sus acciones y el registro heredado de clientes tampoco revelan si un correo está en uso | D248 |
 | D124, D228 | Precisadas: origen permitido y token fuera de `Referer` y registros | D233 |
 
 ### 7.6 Estado para empezar la implementación
 
-**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D234; y, para la migración de cuentas, D235 a D247. Con ellos, D97 a D247 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
+**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D234; y, para la migración de cuentas, D235 a D247. Con ellos, D97 a D248 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
 
 **Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación y las esperas de los avisos de vinculación (D142, D187); contrastar con el proveedor el umbral de 24 horas (D198) y el ámbito, la idempotencia y la consulta de envíos (D200, D201); confirmar la lista de motivos de la auditoría de reenvíos rechazados (D197); elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención, incluida la de los rechazos por teléfono (D173) y, por finalidad, cuánto tiempo guardar las solicitudes de separación, la evidencia y la auditoría de reclamos y correcciones, incluidos los cambios del contacto, los avisos, sus intentos y los reenvíos rechazados (D177 a D180, D194, D199, D201), con revisión jurídica previa. No hay ningún plazo propuesto.
 
@@ -1950,7 +1953,7 @@ No se comprobó:
 **Invitación y activación (D100, D116, D122, D131, D145).**
 
 - Primer Administrador: `POST /api/plataforma/empresas/:id/invitaciones` (operador de plataforma) con `{ nombre, correo }`. La función `invitar_primer_administrador` crea o reutiliza la cuenta pendiente con el rol Administrador predeterminado, invalida la invitación anterior y guarda solo el hash del token nuevo, de 24 horas. Reenviarla a otro correo corrige el de la cuenta pendiente (D123). Se retiraron `emitir_invitacion_dueno`, `aceptar_invitacion_dueno`, la ruta `/api/seguridad/invitaciones/aceptar`, la página `/invitacion` y el limitador de invitaciones por teléfono; `invitaciones_dueno` queda como historial sin acceso de la API.
-- Empleados: `POST /api/seguridad/usuarios/invitaciones` (Administrador de la empresa: `usuarios.gestionar` y clase `dueno`; cualquier rol de clase `dueno` o `empleado` de su empresa) y `POST /api/seguridad/empleados/invitaciones` (`empleados.gestionar` y clase `dueno` o `empleado`; siempre con el rol predeterminado «Empleado», sin elegir rol, D113, D119, D120). La invitación es de 72 horas. Ambos alcances tienen `POST …/:id/invitacion` (reenviar, con corrección opcional del correo) y `POST …/:id/invitacion/revocar`. El Administrador de tienda solo alcanza a empleados comunes de su empresa. Desde D247, invitar y reenviar, también al primer Administrador, responden 202 con un mensaje genérico (sección 8.27).
+- Empleados: `POST /api/seguridad/usuarios/invitaciones` (Administrador de la empresa: `usuarios.gestionar` y clase `dueno`; cualquier rol de clase `dueno` o `empleado` de su empresa) y `POST /api/seguridad/empleados/invitaciones` (`empleados.gestionar` y clase `dueno` o `empleado`; siempre con el rol predeterminado «Empleado», sin elegir rol, D113, D119, D120). La invitación es de 72 horas. Ambos alcances tenían `POST …/:id/invitacion` (reenviar, con corrección opcional del correo) y `POST …/:id/invitacion/revocar`; D248 los reemplaza por repetir la invitación con el mismo correo y por `POST …/invitaciones/anular`. El Administrador de tienda solo alcanza a empleados comunes de su empresa. Desde D247, invitar y reenviar, también al primer Administrador, responden 202 con un mensaje genérico (sección 8.27).
 - Activación: `POST /api/seguridad/activacion/consultar` (nombre, correo, si exige MFA y textos vigentes) y `POST /api/seguridad/activacion` (nombre, contraseña y aceptaciones), solo en el host de `CENTRAL_ORIGEN` y con su `Origin`. El enlace es `https://<CENTRAL_ORIGEN>/activar-cuenta?empresa=<código>#<token>`: el token va en el fragmento y la web lo borra de la barra de direcciones al leerlo. El token es de un solo uso también bajo concurrencia. Al aceptar se verifica el correo, se guarda la contraseña con Argon2id y se registran las aceptaciones.
 - **MFA antes del panel (D108, D122, D152).** Si la cuenta exige MFA (`requiereMfa`), la activación no emite sesión: devuelve el ingreso pendiente de la entrega 6 con `requiere: 'enrolamiento'`, y la cuenta solo queda activa (`activo` y `activada_en`) cuando configura el factor. Las demás cuentas quedan activas y reciben su sesión central.
 - Sin código de empresa la invitación responde 409; sin canal de correo, 503.
@@ -3527,7 +3530,7 @@ La migración no mueve datos. Cada cuenta ya pertenece a una empresa; lo que le 
 
 Los correos actuales los escribió otra persona y nunca se verificaron. Si uno está mal escrito y pertenece a alguien más, esa persona recibe la invitación y, si la acepta, se queda con la cuenta: la contraseña anterior deja de servir. D147 aprueba invitar a esos correos, y un administrador no puede corregirlos (D123). Conviene que cada empresa pida a su personal revisar su correo antes de `invitar`; quien lo encuentre mal lo cambia con su sesión.
 
-#### Decisiones aprobadas después de implementar (D235 a D247)
+#### Decisiones aprobadas después de implementar (D235 a D248)
 
 Esta entrega dejó tres casos sin regla, que se aprobaron el 2026-12-16 como D235 a D237. Con la misma fecha, D238 amplía el alcance de D237, D239 define cómo se comprueba la identidad y D240 exige una matriz de evidencia aprobada:
 
@@ -3546,6 +3549,7 @@ Esta entrega dejó tres casos sin regla, que se aprobaron el 2026-12-16 como D23
 | D245, correos de recuperación | **En parte.** Registro, verificación, cambio, espera y avisos implementados; migración sin aplicar en ninguna base real. Falta la recuperación que los use. La unicidad entre cuentas la fija D246 |
 | D246, unicidad de las direcciones | **Implementada** en la base y la API; migración sin aplicar en ninguna base real |
 | D247, invitaciones y conflictos de direcciones | **Implementada** en la API y la web, sin migración. Los conflictos de quien no pueda autenticarse siguen bloqueados: falta la recuperación central |
+| D248, invitaciones y registro heredado sin revelar correos | **Implementada** en la API y la web, sin migración. Probada en una base desechable |
 
 **D235.** Sin las aceptaciones vigentes no se crea ninguna sesión central. Usa la tabla `aceptaciones_cuenta` y las versiones `CUENTAS_TERMINOS_*` y `CUENTAS_AVISO_TRATAMIENTO_*` de la entrega 7; no necesitó migraciones.
 
@@ -3831,6 +3835,8 @@ Límites de D247:
 - **El teléfono de contacto repetido** sigue respondiendo 409, igual con un correo libre que con uno en uso.
 - **El registro heredado de clientes** (HU-12) sigue respondiendo 409 con un correo repetido. No es una invitación y no funciona con `CENTRAL_ORIGEN` configurado (D169).
 
+*Nota (D248):* los límites de la lista de cuentas, de los fallos del envío y del registro heredado se corrigieron con D248, más abajo. El teléfono repetido de una cuenta ya activada sigue respondiendo 409, pero ya no depende de una invitación pendiente.
+
 Pruebas de D247: en `test/cuentas.e2e-spec.ts`, `test/alta-empresas.e2e-spec.ts` y `test/correos-recuperacion-cuentas.e2e-spec.ts`, más las unitarias de los dos servicios y las de las pantallas. Cubren la misma respuesta con una dirección libre y una en uso, en los dos alcances y en la plataforma; que la dirección en uso no recibe nada; invitaciones simultáneas; la corrección a una dirección en uso; la resolución de los dos tipos de conflicto por sus titulares; que un Administrador no cambia la dirección de otra persona; y que la migración detenida deja iguales las cuentas, las direcciones y su historial.
 
 Resultados de D247 (2026-12-17):
@@ -3839,6 +3845,61 @@ Resultados de D247 (2026-12-17):
 - **API:** 162 suites y 2474 pruebas unitarias.
 - **Web:** 144 archivos y 2090 pruebas, sin fallos en la única corrida.
 - **`build`, `lint`, `format:check` y tipos:** sin errores. Sin revisión visual de las pantallas.
+
+**D248. Lista de cuentas y registro heredado sin revelar correos.** Precisa D247, cuyo texto se conserva. Sin migración ni tablas nuevas: se resolvió con los registros existentes, así que no se guardan datos personales nuevos.
+
+Invitaciones. Una invitación es una cuenta sin activar (`usuarios.activada_en` nulo). D248 la saca de toda vista del personal:
+
+| Qué | Antes | Con D248 |
+|---|---|---|
+| `GET /api/seguridad/empleados` y `GET /api/seguridad/usuarios`, con su búsqueda y el filtro por rol | Mostraban la invitación como «Invitación pendiente» | Solo cuentas activadas. `pendienteActivacion` se quitó de `UsuarioResumen` |
+| Ficha, edición, restablecimiento y permisos de una cuenta sin activar (`GET`/`PATCH …/:id`, `…/:id/restablecimiento`, `…/:id/permisos` y su historial) | 409 o los datos de la invitación | El mismo 404 que una cuenta que no existe |
+| Conteos de usuarios de `GET /api/seguridad/roles` y el mensaje al eliminar un rol | Contaban las invitaciones | Solo cuentas activadas. Al eliminar un rol, sus invitaciones pasan al rol «Empleado» |
+| Reenviar o corregir una invitación (`POST …/:id/invitacion`) | Por id | Ruta retirada (404). Se repite la invitación con el mismo correo |
+| Anular una invitación (`POST …/:id/invitacion/revocar`) | Por id, devolvía la cuenta | Ruta retirada (404). `POST …/usuarios/invitaciones/anular` y `POST …/empleados/invitaciones/anular` reciben `{ correo }` y responden 202 con el mismo mensaje exista o no la invitación |
+
+- **Repetir una invitación** a un correo con una invitación sin activar dentro del alcance de quien invita invalida el enlace anterior y envía otro con los datos de la nueva solicitud: nombre, teléfono y rol. Desde la tienda el rol es siempre «Empleado», aunque la invitación anterior tuviera otro. Si el correo es de una cuenta activada o fuera del alcance, no se hace nada. La respuesta es la misma.
+- **Anular** invalida el enlace y borra la contraseña a medio elegir, sin enviar nada. La cuenta sin activar se conserva y su correo sigue ocupado; una invitación nueva al mismo correo la reutiliza.
+- **Teléfono de contacto.** Una invitación sin activar ya no reserva su teléfono: solo responde 409 el teléfono de una cuenta activada. Si otra solicitud usa ese teléfono (otra invitación, el registro heredado o el perfil propio), se le quita a la invitación. Así ni repetir la solicitud ni cambiar el propio teléfono revelan si la invitación se creó.
+- **Inicio de sesión heredado:** una cuenta sin contraseña compara contra el hash simulado, como una inexistente.
+- **Clientes:** la búsqueda de teléfonos de `ventas/clientes` tampoco cuenta las invitaciones.
+- **La web** ya no muestra invitaciones: las listas explican que la cuenta aparece al activarse, y «Invitar usuario» e «Invitar empleado» tienen «Anular una invitación», con el mensaje de la API.
+
+Fallos del envío. Quien invita recibe siempre el 202. Si una tarea de cuentas en segundo plano falla, `TareasCuentasService` registra un aviso con el nombre de la tarea y emite la alerta agrupada `tarea_cuentas_fallida` de `AlertasService`, con la tarea y la causa (`servicio_no_disponible` u `otra`). No lleva correo, cuenta, empresa ni motivo del conflicto. Mientras no haya destino externo de alertas (D219) solo queda en el registro de la API.
+
+Registro heredado de clientes (`POST /api/seguridad/registro`, HU-12):
+
+| Qué | Antes | Con D248 |
+|---|---|---|
+| Correo en uso en la empresa | 409 «El correo ya está registrado» | El mismo 201 con sesión que un correo libre |
+| Qué se guarda | El correo como correo de acceso, sin verificar | Nunca se guarda: la cuenta se crea sin correo, con su teléfono |
+| Perfil (`GET /api/seguridad/perfil`) | Mostraba el correo | `correo: null` en los dos casos |
+| Canal para quien controla el correo | Ninguno | Después de responder, si hay canal de correo, se envía el mismo aviso `correo_en_registro` a la dirección, esté libre o no, con el cupo de capacidad de `registro_cliente`. No lleva enlaces ni dice si existe una cuenta |
+
+- **No crea una cuenta con ese correo, no cambia la existente ni vincula perfiles.** La cuenta nueva es la del teléfono, igual que si no se hubiera escrito correo. Que se cree en los dos casos es necesario: si un correo en uso impidiera el registro, el inicio de sesión con ese teléfono revelaría el resultado.
+- **El teléfono** conserva su 409 (de cuenta activada o de otro perfil, D167): no depende del correo.
+- **Límites:** se conservan `@LimitarAltas`, `@LimiteOperacion('registro')` y `@IdentificadorLimite('telefono')`. El aviso además pasa por `registrarCapacidad`.
+- **La web** dice junto al campo que se entra con el teléfono y que el correo no queda asociado.
+
+Límites de D248:
+
+- **Cuando la cuenta se activa aparece en la lista.** Si nunca aparece, quien invitó solo sabe que la persona no activó la cuenta, por la razón que sea.
+- **Ya nadie del personal ve las invitaciones pendientes** ni puede corregir el correo de una: se anula y se invita al correo correcto. Una invitación anulada sigue ocupando su correo hasta que se reutilice; liberarlo exigiría una migración o una purga, que no existen.
+- **Repetir una invitación desde la tienda** cambia al rol «Empleado» la invitación pendiente que hubiera hecho el Administrador de la empresa con otro rol. Es el resultado con menos privilegios.
+- **Eliminar el rol «Empleado»** con invitaciones en él responde 409, porque no hay otro rol al que pasarlas, y eso sí revela al Administrador de la empresa que hay invitaciones en el rol.
+- **Los identificadores** de las cuentas son una secuencia común a todas las empresas: una cuenta activada después puede mostrar un salto. No se puede ligar a un correo concreto.
+- **Los correos del registro heredado** que ya estaban guardados no se borran.
+- **El registro heredado sin canal de correo** no envía nada: el correo escrito se descarta.
+- **No hay registro duradero** de los fallos del envío ni consulta para el soporte: solo la alerta en el registro de la API.
+
+Pruebas de D248: `test/cuentas.e2e-spec.ts` compara, en los dos alcances, las respuestas con un correo libre y uno de una cuenta fuera del alcance, y que las listas, las búsquedas, los filtros, el filtro por rol y los conteos de roles no cambian; que la ficha, la edición, el restablecimiento, los permisos y las rutas retiradas responden igual con una invitación que con una cuenta inexistente; repetir y anular una invitación; anular con una invitación, una cuenta activada, una fuera del alcance y ninguna; y que un fallo del proveedor no llega a quien invita y la alerta no lleva datos de la cuenta. `test/registro.e2e-spec.ts` compara el registro con un correo libre, uno de una cuenta activada y uno de una invitación (código, cabeceras, cuerpo, perfil y aviso), que no cambia ninguna cuenta ni perfil y que el teléfono de una invitación se registra como libre; `test/credenciales-empresa.e2e-spec.ts`, con dos empresas. Unitarias de los servicios y pruebas de las pantallas. Siguen las de D247.
+
+Resultados de D248 (2026-12-17):
+
+- **E2e completa:** 142 suites y 3241 pruebas, sin fallos. Antes, una corrida parcial falló por pruebas que aún usaban las rutas retiradas y se ajustaron; otra corrida completa se interrumpió al cerrarse la sesión, sin resultado.
+- **API:** 163 suites y 2478 pruebas unitarias.
+- **Web:** 144 archivos y 2093 pruebas. En una corrida anterior falló la prueba nueva del registro, que no esperaba a que cargara la página; se corrigió la prueba.
+- **`build`, `lint`, `format:check` y tipos:** sin errores. El primer `lint` encontró dos importaciones sin uso, que se quitaron. Sin revisión visual de las pantallas.
 
 Diferencias con NIST SP 800-63B-4, secciones 4.2 y 4.6 (consultadas el 2026-12-17):
 
@@ -3875,7 +3936,7 @@ Resultados (2026-12-17):
 
 **Sin vía definida:** una cuenta administrativa que haya perdido el código guardado, o que no tenga contacto de recuperación, no puede reunir las dos pruebas. Su recuperación no se aprueba.
 
-**Estado.** De D237 a D247 solo están implementados la corrección de los códigos guardados (D243, en parte), su límite de fallos (D244) y el registro y cambio de los correos de recuperación (D242, en parte, y D245), con su unicidad dentro de la empresa (D246), y las invitaciones que no revelan correos en uso (D247). No hay código, permisos ni pruebas de la revisión del soporte ni de la recuperación, y la matriz de evidencia no está aprobada. **Esto bloquea retirar el inicio por teléfono** para esos casos. Siguen pendientes, como tareas operativas, la designación del equipo, sus límites de acceso y la revisión jurídica de la retención. No se purga nada hasta aprobar una política (D213).
+**Estado.** De D237 a D248 solo están implementados la corrección de los códigos guardados (D243, en parte), su límite de fallos (D244) y el registro y cambio de los correos de recuperación (D242, en parte, y D245), con su unicidad dentro de la empresa (D246), y las invitaciones que no revelan correos en uso (D247), tampoco en la lista de cuentas ni en el registro heredado (D248). No hay código, permisos ni pruebas de la revisión del soporte ni de la recuperación, y la matriz de evidencia no está aprobada. **Esto bloquea retirar el inicio por teléfono** para esos casos. Siguen pendientes, como tareas operativas, la designación del equipo, sus límites de acceso y la revisión jurídica de la retención. No se purga nada hasta aprobar una política (D213).
 
 #### Verificado
 

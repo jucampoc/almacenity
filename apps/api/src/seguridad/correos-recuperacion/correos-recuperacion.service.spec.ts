@@ -1,3 +1,4 @@
+import type { AlertasService } from '../../comun/alertas/alertas.service';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { ClaseUsuario } from '@almacenity/tipos';
 import { Prisma } from '../../generated/prisma/client';
@@ -68,7 +69,7 @@ describe('CorreosRecuperacionService (D245)', function () {
       limites as unknown as LimitesCuentasService,
       limitesEnlaces as unknown as LimitesEnlacesService,
       envio as unknown as EnvioEnlacesService,
-      new TareasCuentasService(),
+      new TareasCuentasService({ emitirAgrupada: jest.fn() } as unknown as AlertasService),
     );
   });
 

@@ -83,10 +83,7 @@ export function PaginaUsuarios() {
                 >
                   <span className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-texto">{usuario.nombre}</span>
-                    <EtiquetaEstado
-                      activo={usuario.activo}
-                      pendienteActivacion={usuario.pendienteActivacion}
-                    />
+                    <EtiquetaEstado activo={usuario.activo} />
                   </span>
                   <span className="text-cuerpo-pequeno text-texto-suave">
                     {usuario.telefono ?? usuario.correo ?? ''}
@@ -126,10 +123,7 @@ export function PaginaUsuarios() {
                   <td className="px-4 py-3 text-texto-suave">{usuario.correo ?? '—'}</td>
                   <td className="px-4 py-3 text-texto-suave">{nombreDelRol(usuario)}</td>
                   <td className="px-4 py-3">
-                    <EtiquetaEstado
-                      activo={usuario.activo}
-                      pendienteActivacion={usuario.pendienteActivacion}
-                    />
+                    <EtiquetaEstado activo={usuario.activo} />
                   </td>
                   <td className="px-4 py-3 text-texto-suave">{formatearFecha(usuario.creadoEn)}</td>
                 </tr>
@@ -157,6 +151,12 @@ export function PaginaUsuarios() {
         )}
       </div>
       {aviso && <AvisoExito mensaje={aviso} />}
+      {dueno && (
+        <p className="max-w-3xl text-cuerpo-pequeno text-texto-suave">
+          Las invitaciones no aparecen aquí: la cuenta se muestra cuando la persona la activa. Si no
+          recibió el enlace, vuelve a invitarla con el mismo correo.
+        </p>
+      )}
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="flex flex-1 flex-col gap-1">
           <label htmlFor="busqueda-usuarios" className={CLASES_ETIQUETA}>

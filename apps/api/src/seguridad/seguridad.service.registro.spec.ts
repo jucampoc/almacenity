@@ -7,6 +7,7 @@ import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from '../comun/clientes/telefo
 import { Prisma, type Usuario } from '../generated/prisma/client';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
+import { AvisoRegistroService } from './cuentas/aviso-registro.service';
 import { IngresosMfaService } from './mfa/ingresos-mfa.service';
 
 const TRANSACCION = { simulada: true };
@@ -55,7 +56,7 @@ describe('SeguridadService.registrarCliente', function () {
   let servicio: SeguridadService;
   const repositorio = {
     buscarUsuarioPorTelefonoEnEmpresaPublica: jest.fn(),
-    buscarUsuarioPorCorreoEnEmpresaPublica: jest.fn(),
+    liberarTelefonoDePendientes: jest.fn(),
     enTransaccionDeRegistroPublico: jest.fn(),
     buscarRolCliente: jest.fn(),
     crearUsuarioEnTransaccion: jest.fn(),
@@ -64,6 +65,7 @@ describe('SeguridadService.registrarCliente', function () {
     crearCliente: jest.fn(),
   };
   const jwt = { signAsync: jest.fn() };
+  const avisoRegistro = { lanzar: jest.fn() };
   const solicitud: SolicitudRegistroCliente = {
     nombre: 'Cliente nuevo',
     telefono: '3101234567',
@@ -78,7 +80,7 @@ describe('SeguridadService.registrarCliente', function () {
     jwt.signAsync.mockReset();
     jwt.signAsync.mockResolvedValue('token.firmado');
     repositorio.buscarUsuarioPorTelefonoEnEmpresaPublica.mockResolvedValue(null);
-    repositorio.buscarUsuarioPorCorreoEnEmpresaPublica.mockResolvedValue(null);
+    avisoRegistro.lanzar.mockReset();
     repositorio.enTransaccionDeRegistroPublico.mockImplementation(function (
       _empresaId: number,
       operacion: (tx: unknown) => Promise<unknown>,
@@ -105,6 +107,7 @@ describe('SeguridadService.registrarCliente', function () {
         { provide: SeguridadRepository, useValue: repositorio },
         { provide: JwtService, useValue: jwt },
         { provide: IngresosMfaService, useValue: {} },
+        { provide: AvisoRegistroService, useValue: avisoRegistro },
       ],
     }).compile();
     servicio = modulo.get(SeguridadService);
@@ -140,7 +143,6 @@ describe('SeguridadService.registrarCliente', function () {
     expect(repositorio.crearUsuarioEnTransaccion).toHaveBeenCalledWith(TRANSACCION, EMPRESA, {
       nombre: 'Cliente nuevo',
       telefono: '3101234567',
-      correo: 'ana@correo.com',
       contrasenaHash: expect.any(String) as string,
       clase: 'cliente',
       rolId: 5,
@@ -217,25 +219,47 @@ describe('SeguridadService.registrarCliente', function () {
     expect(repositorio.enTransaccionDeRegistroPublico).not.toHaveBeenCalled();
   });
 
-  it('responde 409 si el correo ya está registrado', async function () {
-    repositorio.buscarUsuarioPorCorreoEnEmpresaPublica.mockResolvedValue(crearUsuario({ id: 3 }));
-
-    await expect(
-      servicio.registrarCliente({ ...solicitud, correo: 'ana@correo.com' }, EMPRESA),
-    ).rejects.toThrow(new ConflictException('El correo ya está registrado'));
-    expect(repositorio.enTransaccionDeRegistroPublico).not.toHaveBeenCalled();
+  it('responde igual con y sin correo: nunca lo guarda ni lo consulta y solo pide el aviso (D248)', async function () {
+    const sinCorreo = await servicio.registrarCliente(solicitud, EMPRESA);
+    expect(avisoRegistro.lanzar).not.toHaveBeenCalled();
+    const conCorreo = await servicio.registrarCliente(
+      { ...solicitud, correo: 'ana@correo.com' },
+      EMPRESA,
+    );
+    expect(conCorreo).toEqual(sinCorreo);
+    expect(avisoRegistro.lanzar).toHaveBeenCalledWith(EMPRESA, 'ana@correo.com');
+    for (const [, , datos] of repositorio.crearUsuarioEnTransaccion.mock.calls as [
+      unknown,
+      number,
+      object,
+    ][]) {
+      expect(datos).not.toHaveProperty('correo');
+    }
   });
 
-  it.each([
-    ['usuarios_telefono_key', 'Este teléfono ya tiene una cuenta. Inicia sesión.'],
-    ['usuarios_correo_key', 'El correo ya está registrado'],
-  ])('convierte un P2002 en %s en 409', async function (indice: string, mensaje: string) {
-    repositorio.crearUsuarioEnTransaccion.mockRejectedValue(crearErrorUnico(indice));
-
-    await expect(servicio.registrarCliente(solicitud, EMPRESA)).rejects.toThrow(
-      new ConflictException(mensaje),
+  it('el teléfono de una invitación sin activar no impide el registro ni lo revela (D248)', async function () {
+    repositorio.buscarUsuarioPorTelefonoEnEmpresaPublica.mockResolvedValue(
+      crearUsuario({ clase: 'empleado', rolId: 2, activo: false, activadaEn: null }),
     );
+    await expect(servicio.registrarCliente(solicitud, EMPRESA)).resolves.toMatchObject({
+      tokenAcceso: 'token.firmado',
+    });
+    expect(repositorio.liberarTelefonoDePendientes).toHaveBeenCalledWith(
+      TRANSACCION,
+      EMPRESA,
+      '3101234567',
+    );
+  });
+
+  it('un teléfono que se ocupa en una carrera responde 409 y no pide el aviso', async function () {
+    repositorio.crearUsuarioEnTransaccion.mockRejectedValue(
+      crearErrorUnico('usuarios_telefono_key'),
+    );
+    await expect(
+      servicio.registrarCliente({ ...solicitud, correo: 'ana@correo.com' }, EMPRESA),
+    ).rejects.toThrow(new ConflictException('Este teléfono ya tiene una cuenta. Inicia sesión.'));
     expect(jwt.signAsync).not.toHaveBeenCalled();
+    expect(avisoRegistro.lanzar).not.toHaveBeenCalled();
   });
 
   it('el rol siempre es cliente aunque la solicitud traiga otro', async function () {
@@ -265,10 +289,7 @@ describe('SeguridadService.registrarCliente', function () {
       2,
       '3101234567',
     );
-    expect(repositorio.buscarUsuarioPorCorreoEnEmpresaPublica).toHaveBeenCalledWith(
-      2,
-      'ana@correo.com',
-    );
+    expect(avisoRegistro.lanzar).toHaveBeenCalledWith(2, 'ana@correo.com');
     expect(repositorio.enTransaccionDeRegistroPublico).toHaveBeenCalledWith(
       2,
       expect.any(Function),

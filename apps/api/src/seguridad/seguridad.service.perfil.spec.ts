@@ -1,3 +1,4 @@
+import type { AvisoRegistroService } from './cuentas/aviso-registro.service';
 import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
 import { hashSync } from 'bcryptjs';
 import { verificarContrasenaCuenta } from './contrasenas/contrasena-cuenta';
@@ -39,6 +40,7 @@ describe('SeguridadService: perfil propio', function () {
     buscarUsuarioPorTelefono: jest.fn(),
     actualizarUsuario: jest.fn(),
     actualizarTelefonoCliente: jest.fn(),
+    liberarTelefonoDePendientes: jest.fn(),
     bloquearPerfilPorTelefono: jest.fn(),
     registrarRechazoTelefono: jest.fn(),
     buscarUsuarioVigente: jest.fn(),
@@ -85,6 +87,7 @@ describe('SeguridadService: perfil propio', function () {
       repositorio as unknown as SeguridadRepository,
       {} as JwtService,
       {} as IngresosMfaService,
+      {} as AvisoRegistroService,
     );
   });
 
@@ -154,6 +157,14 @@ describe('SeguridadService: perfil propio', function () {
       await expect(servicio.actualizarPerfil(9, 1, { telefono: '3009998877' })).rejects.toThrow(
         new ConflictException(MENSAJE_TELEFONO_REPETIDO),
       );
+    });
+
+    it('el teléfono de una invitación sin activar se trata como libre (D248)', async function () {
+      repositorio.buscarUsuarioPorTelefono.mockResolvedValue({ id: 44, activadaEn: null });
+
+      await servicio.actualizarPerfil(9, 1, { telefono: '3009998877' });
+
+      expect(repositorio.liberarTelefonoDePendientes).toHaveBeenCalledWith(TX, 1, '3009998877');
     });
 
     it('si falla la actualización del cliente, el error se propaga y la transacción no se confirma', async function () {

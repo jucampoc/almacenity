@@ -33,6 +33,7 @@ export const MENSAJE_OBLIGATORIOS_DUENO = `El rol Administrador de la empresa de
 export const MENSAJE_ROL_PROTEGIDO =
   'El rol Administrador de la empresa y el rol Cliente no se pueden eliminar';
 export const MENSAJE_VERSION_ROL = 'El rol cambió mientras lo editabas. Vuelve a cargarlo.';
+export const MENSAJE_ROL_EN_USO = 'El rol no se puede eliminar mientras lo use una invitación';
 const LONGITUD_MAXIMA_NOMBRE = 40;
 
 export function mensajePermisosInexistentes(codigos: string[]): string {
@@ -259,6 +260,9 @@ export class RolesService {
       const asignados = conteo.activos + conteo.inactivos;
       if (asignados > 0) {
         throw new ConflictException(mensajeRolConUsuarios(asignados));
+      }
+      if (!(await repositorio.moverInvitaciones(tx, id))) {
+        throw new ConflictException(MENSAJE_ROL_EN_USO);
       }
       await repositorio.registrarHistorial(tx, [
         { rolId: id, nombreRol: rol.nombre, accion: 'eliminado', realizadoPorId: actor.sub },

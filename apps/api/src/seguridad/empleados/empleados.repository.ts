@@ -19,13 +19,13 @@ export interface CambiosEmpleado {
 interface EmpleadoBloqueado {
   id: number;
   rolId: number;
-  pendiente: boolean;
 }
 
 function condicionEmpleadoComun(): Prisma.UsuarioWhereInput {
   return {
     empresaId: empresaExigida(),
     clase: ClaseUsuario.empleado,
+    activadaEn: { not: null },
     rolAsignado: { is: { permisos: { none: { permiso: PERMISO_GESTION_EMPLEADOS } } } },
   };
 }
@@ -64,9 +64,10 @@ export class EmpleadosRepository {
   async bloquearComun(tx: Transaccion, id: number): Promise<EmpleadoBloqueado | null> {
     const empresaId = empresaExigida();
     const usuarios = await tx.$queryRaw<EmpleadoBloqueado[]>`
-      SELECT id, rol_id AS "rolId", activada_en IS NULL AS pendiente
+      SELECT id, rol_id AS "rolId"
       FROM usuarios
       WHERE id = ${id} AND empresa_id = ${empresaId} AND clase = 'empleado' AND rol_id IS NOT NULL
+        AND activada_en IS NOT NULL
       FOR UPDATE`;
     const usuario = usuarios[0];
     if (!usuario) {

@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import type { SolicitudInvitarEmpleado } from '@almacenity/tipos';
 import { invitarEmpleado } from '../../api/cuentas';
 import { clavesEmpleados } from '../../api/empleados';
+import { AnularInvitacion } from '../../componentes/cuentas/AnularInvitacion';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
@@ -70,7 +71,7 @@ export function PaginaInvitarEmpleado() {
           required
           maxLength={150}
           autoComplete="off"
-          ayuda="Con este correo inicia sesión. Allí llega la invitación."
+          ayuda="Con este correo inicia sesión. Allí llega la invitación. Si ya la pediste, repetirla envía un enlace nuevo."
           value={correo}
           onChange={function (evento) {
             asignarCorreo(evento.target.value);
@@ -106,6 +107,7 @@ export function PaginaInvitarEmpleado() {
           </Link>
         </div>
       </form>
+      <AnularInvitacion alcance="empleados" />
     </div>
   );
 }

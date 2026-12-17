@@ -20,9 +20,6 @@ export const MENSAJE_CORREO_CAMBIADO =
   'Tu correo de acceso cambió. Inicia sesión con el correo nuevo.';
 export const MENSAJE_REAUTENTICACION_CORREO =
   'No se pudo confirmar tu identidad. Revisa tu contraseña y, si tu cuenta usa verificación en dos pasos, tu código o llave de acceso.';
-export const MENSAJE_CUENTA_PENDIENTE =
-  'La cuenta todavía no se activó. Reenvía la invitación en lugar de restablecer la contraseña.';
-export const MENSAJE_CUENTA_ACTIVADA = 'La cuenta ya se activó; la invitación ya no aplica.';
 export const MENSAJE_CUENTA_INACTIVA =
   'La cuenta está desactivada. Reactívala antes de restablecer su contraseña.';
 export const MENSAJE_CUENTA_FUERA_DE_ALCANCE = 'La cuenta no existe o no puedes gestionarla.';
@@ -33,9 +30,9 @@ export const MENSAJE_ROL_NO_INVITABLE =
 export const MENSAJE_ROL_EMPLEADO_NO_COMUN =
   'El rol «Empleado» de la empresa tiene permisos de gestión de cuentas. Pide al Administrador de la empresa que lo revise antes de invitar.';
 export const MENSAJE_SIN_ROL_EMPLEADO = 'La empresa no tiene el rol predeterminado «Empleado».';
-export const MENSAJE_ACTIVACION_PENDIENTE_NO_SE_CAMBIA =
-  'La cuenta todavía no se activó: no se puede activar ni desactivar. Reenvía o revoca la invitación.';
 export const MENSAJE_INVITACION_SOLICITADA =
   'Recibimos la solicitud. Si el correo se puede usar, enviaremos la invitación. El enlace vence en 72 horas.';
 export const MENSAJE_INVITACION_ADMINISTRADOR_SOLICITADA =
   'Recibimos la solicitud. Si el correo se puede usar, enviaremos la invitación. El enlace vence en 24 horas.';
+export const MENSAJE_INVITACION_ANULADA =
+  'Recibimos la solicitud. Si había una invitación pendiente para ese correo, su enlace deja de servir.';

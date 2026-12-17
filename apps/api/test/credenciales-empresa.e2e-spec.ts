@@ -25,7 +25,6 @@ const HOST_B = HOST_EMPRESA_B;
 const PREFIJO_TELEFONO = '3990062';
 const CONTRASENA_A = 'clave-credenciales-a';
 const CONTRASENA_B = 'clave-credenciales-b';
-const MENSAJE_CORREO_REPETIDO = 'El correo ya está registrado';
 const MENSAJE_CREDENCIALES_INVALIDAS = 'Credenciales inválidas';
 const MENSAJE_EMPRESA_INEXISTENTE = 'La empresa no existe';
 
@@ -143,8 +142,8 @@ describe('Registro e inicio de sesión resueltos por la empresa del subdominio (
 
       const [usuarioA] = await usuariosDePrueba(EMPRESA_INICIAL_ID);
       const [usuarioB] = await usuariosDePrueba(semilla.empresaId);
-      expect(usuarioA).toMatchObject({ telefono: cuentaA.telefono, correo: cuentaA.correo });
-      expect(usuarioB).toMatchObject({ telefono: cuentaB.telefono, correo: cuentaB.correo });
+      expect(usuarioA).toMatchObject({ telefono: cuentaA.telefono, correo: null });
+      expect(usuarioB).toMatchObject({ telefono: cuentaB.telefono, correo: null });
       expect(usuarioA.id).not.toBe(usuarioB.id);
       const sesionA = registroA.body as RespuestaInicioSesion;
       const sesionB = registroB.body as RespuestaInicioSesion;
@@ -217,21 +216,32 @@ describe('Registro e inicio de sesión resueltos por la empresa del subdominio (
       expect(await usuariosDePrueba(semilla.empresaId)).toHaveLength(0);
     });
 
-    it('el correo repetido en la misma empresa responde 409, sin distinguir mayúsculas', async function () {
-      await registrar(HOST_B, {
-        telefono: telefono('003'),
-        contrasena: CONTRASENA_B,
-        correo: 'repetido@credenciales.prueba',
-      }).expect(201);
+    it('el correo de otra cuenta de la empresa no impide el registro ni se asocia a nadie más (D248)', async function () {
+      const ocupado = await prisma.usuario.create({
+        data: {
+          nombre: 'Credenciales con correo',
+          telefono: telefono('003'),
+          correo: 'repetido@credenciales.prueba',
+          contrasenaHash: 'sin-uso',
+          ...(await asignacionDeRol('empacador', semilla.empresaId)),
+        },
+      });
 
-      const repetido = await registrar(HOST_B, {
+      await registrar(HOST_B, {
         telefono: telefono('004'),
         contrasena: CONTRASENA_B,
         correo: 'Repetido@Credenciales.PRUEBA',
-      }).expect(409);
+      }).expect(201);
 
-      expect(mensaje(repetido.body)).toBe(MENSAJE_CORREO_REPETIDO);
-      expect(await usuariosDePrueba(semilla.empresaId)).toHaveLength(1);
+      const usuarios = await usuariosDePrueba(semilla.empresaId);
+      expect(
+        usuarios.map(function (usuario) {
+          return [usuario.id === ocupado.id, usuario.correo];
+        }),
+      ).toEqual([
+        [true, 'repetido@credenciales.prueba'],
+        [false, null],
+      ]);
       expect(await usuariosDePrueba(EMPRESA_INICIAL_ID)).toHaveLength(0);
     });
 

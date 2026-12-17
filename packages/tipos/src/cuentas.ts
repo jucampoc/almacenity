@@ -28,8 +28,8 @@ export interface SolicitudInvitarEmpleado {
   telefono?: string;
 }
 
-export interface SolicitudReenviarInvitacion {
-  correo?: string;
+export interface SolicitudAnularInvitacion {
+  correo: string;
 }
 
 export interface RespuestaSolicitudEnviada {
