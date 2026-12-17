@@ -59,15 +59,25 @@ El documento de identidad no es una fila de la matriz. Es un recurso excepcional
 4. Si se exige registrar un contacto de recuperación, por ejemplo a las empresas con un solo Administrador. No resuelve los casos de quien ya perdió el acceso sin registrarlo.
 5. La vía excepcional para las cuentas sin factores ni contactos previos, con su evaluación de riesgos y su revisión jurídica (D241). Aquí no se propone ninguna.
 
+6. Si Almacenity adopta AAL2 como nivel objetivo para las cuentas administrativas y, en ese caso, qué recuperación adicional exigiría.
+
+### Recomendación sin aprobar: códigos de recuperación y AAL2
+
+Al decidir el punto 6, conviene considerar los códigos de recuperación de un solo uso que se entregan al configurar el MFA. Ya existen en el código (D114, entrega 6) y hoy sirven para entrar cuando falta otro factor. Lo que falta decidir es si también contarían como uno de los dos códigos en una recuperación más exigente. Es una recomendación, no una decisión.
+
 ## Referencias
 
 Son buenas prácticas. No son decisiones de producto ni requisitos legales para Almacenity.
 
 - **NIST SP 800-63B (revisión 4), sección 4.2, «Account Recovery»:** https://pages.nist.gov/800-63-4/sp800-63b.html#recovery
   - Reconoce códigos de recuperación guardados, códigos enviados a una dirección verificada, contactos de recuperación y repetir la comprobación de identidad. Otro método debe basarse en un análisis de riesgos documentado.
-  - Si la identidad no se comprobó al abrir la cuenta, no admite repetir esa comprobación y pide un código o un contacto de recuperación. Una revisión manual con P2, P4, P6 o P8 se apartaría de esa recomendación.
-  - Para cuentas con autenticación de varios factores (AAL2) pide dos códigos obtenidos por métodos distintos, un código más un factor que la persona conserve, o repetir la comprobación de identidad. Un solo código al contacto, como permite D242, queda por debajo de esa recomendación.
+  - **Cuentas sin verificación formal de identidad:** contempla recuperarlas con un código guardado, un código emitido o un contacto de recuperación establecido antes. Repetir la comprobación de identidad no es una opción, porque nunca se hizo. Las evidencias P2, P4, P6 y P8 no figuran entre esas vías.
+  - **Cuentas cuyo nivel máximo de autenticación es AAL2:** describe opciones más exigentes. Pide una de estas tres:
+    - dos códigos obtenidos por métodos distintos;
+    - un código más un autenticador de un solo factor, vinculado a la cuenta, que la persona todavía controle;
+    - repetir la comprobación de identidad, si la cuenta pasó por ella.
   - Pide avisar a la persona titular de toda recuperación.
+  - **Relación con Almacenity:** tener MFA no convierte una cuenta en AAL2, que exige además otros requisitos. El nivel objetivo de Almacenity no está establecido, así que este documento no afirma que cumpla ni que incumpla AAL2. D242 es una decisión de producto: el código al contacto y la aprobación de dos personas del soporte no equivalen a los requisitos de recuperación de AAL2.
 - **OWASP, Multifactor Authentication Cheat Sheet, «Resetting MFA»:** https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html#resetting-mfa
   - Dice que no hay una única forma mejor de hacerlo y que la recuperación no debe servir para saltarse el MFA.
   - Entre las opciones cita los códigos de un solo uso, un proceso riguroso del soporte para verificar la identidad y que otro usuario de confianza responda por la persona. En Almacenity esto último solo corrobora (D239).

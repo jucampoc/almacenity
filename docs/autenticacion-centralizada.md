@@ -3618,6 +3618,8 @@ Detalles por decidir, porque ninguna decisión los fija para este contacto:
 - qué tipos de contacto se admiten (no hay proveedor de SMS, D144);
 - si una sesión heredada, abierta con teléfono, sirve para registrarlo.
 
+También falta decidir si Almacenity adopta AAL2 de NIST SP 800-63B como nivel objetivo para las cuentas administrativas y qué recuperación adicional exigiría. Hoy no hay un nivel objetivo, y tener MFA no equivale a AAL2. D242 es una decisión de producto: el código al contacto y la aprobación de dos personas no equivalen a los requisitos de recuperación de AAL2. La comparación y una recomendación sin aprobar sobre los códigos de recuperación están en `propuesta-matriz-evidencia.md`.
+
 **Estado.** Nada de D237 a D242 está implementado: no hay código, migraciones, permisos ni pruebas, y la matriz de evidencia no está aprobada. **Esto bloquea retirar el inicio por teléfono** para esos casos. Siguen pendientes, como tareas operativas, la designación del equipo, sus límites de acceso y la revisión jurídica de la retención. No se purga nada hasta aprobar una política (D213).
 
 #### Verificado

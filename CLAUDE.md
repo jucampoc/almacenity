@@ -109,6 +109,8 @@ Recuperación central, D241 (aprobada, sin implementar; precisa D239 y D240): un
 
 Contacto de recuperación, D242 (aprobada, sin implementar; precisa D240 y D241): para empleados, Administradores de tienda, Administradores de la empresa y Administradores únicos, el código a un contacto que cumpla D241 puede bastar como evidencia, siempre con la aprobación de dos personas distintas del soporte. Se registra con acceso a la cuenta, reautenticación y verificación; cambiarlo exige reautenticación, verificar el nuevo y notificar a los contactos pertinentes. No incluye clientes ni la clase `desarrollador`. Por decidir, no lo inventes: período de espera, otros factores, quiénes son los contactos pertinentes, tipos de contacto y si sirve una sesión heredada (sección 8.27). La matriz completa sigue sin aprobar.
 
+Nivel de autenticación: sin decidir si AAL2 de NIST SP 800-63B es el objetivo para las cuentas administrativas ni qué recuperación adicional exigiría. No digas que Almacenity cumple o incumple AAL2, no equipares MFA con AAL2 ni presentes D242 como equivalente a la recuperación AAL2 (`docs/propuesta-matriz-evidencia.md`).
+
 Excepción: AppService (endpoint de salud) usa PrismaService directamente porque es infraestructura, no negocio.
 
 Todo cambio de stock pasa por `MovimientosService.aplicarMovimientos`, dentro de una transacción y con bloqueo de filas (`SELECT … FOR UPDATE`) sobre las variantes afectadas.
