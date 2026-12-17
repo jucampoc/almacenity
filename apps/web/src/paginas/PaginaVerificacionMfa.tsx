@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { KeyRound, Smartphone } from 'lucide-react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import type {
+  AceptacionesAcceso,
   AccesoCompletado,
   EstadoIngresoMfa,
   RegistroTotpCuenta,
@@ -18,6 +19,7 @@ import {
   verificarPasskeyIngreso,
   verificarTotpIngreso,
 } from '../api/mfa';
+import { PasoAceptaciones } from '../componentes/cuentas/PasoAceptaciones';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
 import {
@@ -36,6 +38,7 @@ import {
   usarPasskey,
 } from '../componentes/mfa/webauthn';
 import type { EstadoInicioSesion } from '../rutas/navegacion';
+import { textosPendientesDe } from '../sesion/aceptaciones';
 import { rutaDeEntrada } from '../sesion/almacenamiento';
 import { useSesion } from '../sesion/useSesion';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
@@ -66,6 +69,7 @@ export function PaginaVerificacionMfa() {
   } | null>(null);
   const [ocupado, asignarOcupado] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
+  const [aceptaciones, asignarAceptaciones] = useState<AceptacionesAcceso | undefined>();
 
   useEffect(
     function () {
@@ -119,11 +123,27 @@ export function PaginaVerificacionMfa() {
     navegar(origen, { replace: true });
   }
 
+  async function confirmar(accion: () => Promise<RespuestaAccesoMfa>) {
+    let respuesta: RespuestaAccesoMfa;
+    try {
+      respuesta = await accion();
+    } catch (motivo) {
+      const textos = textosPendientesDe(motivo);
+      if (textos && estado) {
+        asignarEstado({ ...estado, aceptaciones: textos });
+        asignarAceptaciones(undefined);
+        asignarError(motivo);
+      }
+      throw motivo;
+    }
+    await terminar(respuesta);
+  }
+
   async function conPasskey(accion: () => Promise<RespuestaAccesoMfa>) {
     asignarError(null);
     asignarOcupado(true);
     try {
-      await terminar(await accion());
+      await confirmar(accion);
     } catch (motivo) {
       asignarError(errorDePasskey(motivo));
     } finally {
@@ -143,6 +163,18 @@ export function PaginaVerificacionMfa() {
     contenido = <ErroresApi error={errorEstado} />;
   } else if (!estado) {
     contenido = <IndicadorCarga />;
+  } else if (estado.aceptaciones.length > 0 && !aceptaciones) {
+    contenido = (
+      <PasoAceptaciones
+        key={JSON.stringify(estado.aceptaciones)}
+        textos={estado.aceptaciones}
+        error={error}
+        alAceptar={function (aceptadas) {
+          asignarError(null);
+          asignarAceptaciones(aceptadas);
+        }}
+      />
+    );
   } else if (estado.requiere === 'enrolamiento') {
     contenido = (
       <div className="flex flex-col gap-4">
@@ -154,7 +186,9 @@ export function PaginaVerificacionMfa() {
           <RegistroTotp
             registro={registroTotp}
             alConfirmar={async function (codigo) {
-              await terminar(await confirmarTotpIngreso(ingresoToken, codigo));
+              await confirmar(function () {
+                return confirmarTotpIngreso(ingresoToken, codigo, aceptaciones);
+              });
             }}
           />
         ) : (
@@ -167,7 +201,11 @@ export function PaginaVerificacionMfa() {
                 onClick={function () {
                   void conPasskey(async function () {
                     const opciones = await opcionesRegistroIngreso(ingresoToken);
-                    return registrarPasskeyIngreso(ingresoToken, await crearPasskey(opciones));
+                    return registrarPasskeyIngreso(
+                      ingresoToken,
+                      await crearPasskey(opciones),
+                      aceptaciones,
+                    );
                   });
                 }}
               >
@@ -210,7 +248,11 @@ export function PaginaVerificacionMfa() {
             onClick={function () {
               void conPasskey(async function () {
                 const opciones = await opcionesPasskeyIngreso(ingresoToken);
-                return verificarPasskeyIngreso(ingresoToken, await usarPasskey(opciones));
+                return verificarPasskeyIngreso(
+                  ingresoToken,
+                  await usarPasskey(opciones),
+                  aceptaciones,
+                );
               });
             }}
           >
@@ -225,7 +267,9 @@ export function PaginaVerificacionMfa() {
             etiqueta="Código de tu app de autenticación"
             textoBoton="Verificar"
             alEnviar={async function (codigo) {
-              await terminar(await verificarTotpIngreso(ingresoToken, codigo));
+              await confirmar(function () {
+                return verificarTotpIngreso(ingresoToken, codigo, aceptaciones);
+              });
             }}
           />
         )}
@@ -237,7 +281,9 @@ export function PaginaVerificacionMfa() {
             textoBoton="Usar código de recuperación"
             recuperacion
             alEnviar={async function (codigo) {
-              await terminar(await usarCodigoIngreso(ingresoToken, codigo));
+              await confirmar(function () {
+                return usarCodigoIngreso(ingresoToken, codigo, aceptaciones);
+              });
             }}
           />
         ) : (

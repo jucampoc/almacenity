@@ -1,3 +1,4 @@
+import type { AceptacionesAcceso } from './cuentas.js';
 export const MENSAJE_TELEFONO_CON_CUENTA = 'Este teléfono ya tiene una cuenta. Inicia sesión.';
 export const CODIGO_EMPRESA_SUSPENDIDA = 'EMPRESA_SUSPENDIDA';
 export const MENSAJE_EMPRESA_SUSPENDIDA =
@@ -58,6 +59,7 @@ export interface SolicitudEntradaCentral {
   codigoEmpresa: string;
   correo: string;
   contrasena: string;
+  aceptaciones?: AceptacionesAcceso;
 }
 
 export interface RespuestaEntradaCentral {

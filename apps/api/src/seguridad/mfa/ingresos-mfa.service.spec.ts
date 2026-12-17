@@ -4,6 +4,8 @@ import {
   ForbiddenException,
   UnauthorizedException,
 } from '@nestjs/common';
+import type { AceptacionesAccesoService } from '../cuentas/aceptaciones-acceso.service';
+import { AceptacionesPendientes } from '../cuentas/aceptaciones-pendientes';
 import {
   DemasiadosIntentosCuenta,
   type LimitesCuentasService,
@@ -17,6 +19,11 @@ import { generarTokenIngreso, hashSha256 } from './reglas-mfa';
 
 const TOKEN = generarTokenIngreso(3);
 const VENCE = new Date('2026-12-03T12:10:00Z');
+const TERMINOS = {
+  finalidad: 'terminos' as const,
+  version: 'prueba-1',
+  url: 'https://ejemplo.test/terminos',
+};
 const ACCESO = { metodo: 'heredado', tokenAcceso: 'jwt', usuario: { id: 9 } };
 
 function preparar(metodo: 'central' | 'heredado', tieneFactor: boolean) {
@@ -74,14 +81,20 @@ function preparar(metodo: 'central' | 'heredado', tieneFactor: boolean) {
     }),
     webauthnHeredado: jest.fn().mockReturnValue(null),
   };
+  const aceptaciones = {
+    exigirTextos: jest.fn().mockReturnValue([TERMINOS]),
+    pendientes: jest.fn().mockResolvedValue([TERMINOS]),
+    exigir: jest.fn().mockResolvedValue(undefined),
+  };
   const servicio = new IngresosMfaService(
     repositorio as unknown as MfaCuentaRepository,
     factores as unknown as FactoresMfaService,
     accesos as unknown as AccesoCuentaService,
     limites as unknown as LimitesCuentasService,
     contexto as unknown as ContextoMfaService,
+    aceptaciones as unknown as AceptacionesAccesoService,
   );
-  return { servicio, repositorio, factores, accesos, limites };
+  return { servicio, repositorio, factores, accesos, limites, aceptaciones };
 }
 
 function peticion(cambios: Partial<PeticionMfa> = {}): PeticionMfa {
@@ -243,5 +256,45 @@ describe('IngresosMfaService', function () {
     const { servicio, factores } = preparar('heredado', false);
     await expect(servicio.opcionesRegistro(peticion())).rejects.toBeInstanceOf(BadRequestException);
     expect(factores.opcionesRegistro).not.toHaveBeenCalled();
+  });
+
+  it.each(['verificarTotp', 'usarCodigo', 'confirmarTotp'] as const)(
+    'en la entrada central %s sin las aceptaciones vigentes no toca el factor, los límites ni emite acceso',
+    async function (operacion) {
+      const { servicio, factores, accesos, limites, aceptaciones } = preparar(
+        'central',
+        operacion !== 'confirmarTotp',
+      );
+      const pendientes = new AceptacionesPendientes([TERMINOS], false);
+      aceptaciones.exigir.mockRejectedValue(pendientes);
+
+      await expect(servicio[operacion](peticion(CENTRAL), '123456')).rejects.toBe(pendientes);
+      expect(factores[operacion]).not.toHaveBeenCalled();
+      expect(limites.exigir).not.toHaveBeenCalled();
+      expect(accesos.emitir).not.toHaveBeenCalled();
+    },
+  );
+
+  it('entrega las aceptaciones recibidas a la transacción que confirma el factor', async function () {
+    const { servicio, factores } = preparar('central', true);
+    await servicio.verificarTotp(peticion(CENTRAL), '123456', { terminos: 'prueba-1' });
+    expect(factores.verificarTotp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        aceptaciones: { textos: [TERMINOS], recibidas: { terminos: 'prueba-1' } },
+      }),
+      '123456',
+    );
+  });
+
+  it('el estado informa los textos pendientes solo en la entrada central', async function () {
+    const central = preparar('central', true);
+    await expect(central.servicio.estado(peticion(CENTRAL))).resolves.toMatchObject({
+      aceptaciones: [TERMINOS],
+    });
+    const heredado = preparar('heredado', true);
+    await expect(heredado.servicio.estado(peticion())).resolves.toMatchObject({ aceptaciones: [] });
+    await heredado.servicio.verificarTotp(peticion(), '123456');
+    expect(heredado.aceptaciones.exigir).not.toHaveBeenCalled();
+    expect(heredado.aceptaciones.exigirTextos).not.toHaveBeenCalled();
   });
 });

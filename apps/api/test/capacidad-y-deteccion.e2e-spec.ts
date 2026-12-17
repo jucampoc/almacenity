@@ -14,7 +14,7 @@ import {
 import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
 import { hashearContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
-import { enlaceRecibido, mensajesPara, peticionCentral } from './cuentas-e2e';
+import { ACEPTACIONES_E2E, enlaceRecibido, mensajesPara, peticionCentral } from './cuentas-e2e';
 import { desactivarMfaAutomatico, reactivarMfaAutomatico } from './mfa-automatico-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
 
@@ -226,8 +226,16 @@ describe('Capacidad del correo y detección de accesos (D227, D229 y D230, e2e)'
     }
     const { token } = enlaceRecibido(buzon, demas[0]);
     await enviar('restablecimiento/completar', { token, contrasena: CONTRASENA_NUEVA }).expect(200);
-    await enviar('entrada', { correo: demas[0], contrasena: CONTRASENA_NUEVA }).expect(200);
-    await enviar('entrada', { correo: demas[1], contrasena: CONTRASENA }).expect(200);
+    await enviar('entrada', {
+      correo: demas[0],
+      contrasena: CONTRASENA_NUEVA,
+      aceptaciones: ACEPTACIONES_E2E,
+    }).expect(200);
+    await enviar('entrada', {
+      correo: demas[1],
+      contrasena: CONTRASENA,
+      aceptaciones: ACEPTACIONES_E2E,
+    }).expect(200);
   }, 60_000);
 
   it('con pedidos simultáneos en dos instancias reparte sin pasar los topes y favorece a quien no ha recibido (D229)', async function () {
@@ -418,7 +426,11 @@ describe('Capacidad del correo y detección de accesos (D227, D229 y D230, e2e)'
     ).toEqual(
       expect.arrayContaining(['capacidad_empresa', 'capacidad_excedente', 'capacidad_global']),
     );
-    await enviar('entrada', { correo: cuentas[0], contrasena: CONTRASENA }).expect(200);
+    await enviar('entrada', {
+      correo: cuentas[0],
+      contrasena: CONTRASENA,
+      aceptaciones: ACEPTACIONES_E2E,
+    }).expect(200);
   }, 60_000);
 
   it('el excedente no evita el límite por IP ni el global, y un rechazo no gasta el cupo del destinatario (D232)', async function () {
@@ -452,7 +464,11 @@ describe('Capacidad del correo y detección de accesos (D227, D229 y D230, e2e)'
   it('el bloqueo repetido de una cuenta se cuenta y alerta, sin tocar a las demás (D227)', async function () {
     const [titular, vecina] = await crearCuentas(2);
     await bloquear(titular);
-    await enviar('entrada', { correo: vecina, contrasena: CONTRASENA }).expect(200);
+    await enviar('entrada', {
+      correo: vecina,
+      contrasena: CONTRASENA,
+      aceptaciones: ACEPTACIONES_E2E,
+    }).expect(200);
     expect((await totales()).bloqueo_cuenta).toBe(1);
     expect(detecciones()).not.toContain('bloqueos_repetidos');
 
@@ -463,7 +479,11 @@ describe('Capacidad del correo y detección de accesos (D227, D229 y D230, e2e)'
     await bloquear(titular);
     expect(await totales()).toEqual({ bloqueo_cuenta: 2, bloqueos_repetidos: 1 });
     expect(detecciones()).toContain('bloqueos_repetidos');
-    await enviar('entrada', { correo: vecina, contrasena: CONTRASENA }).expect(200);
+    await enviar('entrada', {
+      correo: vecina,
+      contrasena: CONTRASENA,
+      aceptaciones: ACEPTACIONES_E2E,
+    }).expect(200);
     const { rows } = await poolPropietario().query<{ texto: string }>(
       `SELECT (SELECT coalesce(jsonb_agg(to_jsonb(d)), '[]') FROM detecciones_acceso d)::text
          || (SELECT jsonb_agg(to_jsonb(l)) FROM limites_plataforma l)::text AS texto`,
@@ -499,8 +519,16 @@ describe('Capacidad del correo y detección de accesos (D227, D229 y D230, e2e)'
       'identificadores_por_origen',
       'origenes_por_empresa',
     ]);
-    await enviar('entrada', { correo: titular, contrasena: CONTRASENA }).expect(200);
-    await enviar('entrada', { correo: titular, contrasena: CONTRASENA }, ip).expect(200);
+    await enviar('entrada', {
+      correo: titular,
+      contrasena: CONTRASENA,
+      aceptaciones: ACEPTACIONES_E2E,
+    }).expect(200);
+    await enviar(
+      'entrada',
+      { correo: titular, contrasena: CONTRASENA, aceptaciones: ACEPTACIONES_E2E },
+      ip,
+    ).expect(200);
     await dejarPasar(31);
     await enviar('entrada', { correo: correoNuevo(), contrasena: OTRA }, ip).expect(401);
     await esperarTareas();

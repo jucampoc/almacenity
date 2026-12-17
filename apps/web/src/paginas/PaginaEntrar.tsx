@@ -1,12 +1,18 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { CODIGO_MAXIMO_SESIONES } from '@almacenity/tipos';
+import {
+  CODIGO_MAXIMO_SESIONES,
+  type AceptacionesAcceso,
+  type TextoLegal,
+} from '@almacenity/tipos';
 import { ErrorApi } from '../api/cliente';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
+import { PasoAceptaciones } from '../componentes/cuentas/PasoAceptaciones';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
 import { RUTA_OLVIDE_CONTRASENA, type EstadoInicioSesion } from '../rutas/navegacion';
+import { textosPendientesDe } from '../sesion/aceptaciones';
 import { RUTA_VERIFICACION_MFA } from '../sesion/almacenamiento';
 import { useSesion } from '../sesion/useSesion';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
@@ -37,6 +43,7 @@ export function PaginaEntrar() {
   const [contrasena, asignarContrasena] = useState('');
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
+  const [textos, asignarTextos] = useState<TextoLegal[] | null>(null);
 
   if (cargando) {
     return <IndicadorCarga />;
@@ -45,22 +52,56 @@ export function PaginaEntrar() {
     return <Navigate to="/" replace />;
   }
 
-  async function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
+  async function entrar(aceptaciones?: AceptacionesAcceso) {
     asignarError(null);
     asignarEnviando(true);
     try {
-      const resultado = await iniciarSesionCentral(codigoEmpresa, correo, contrasena);
+      const resultado = await (aceptaciones
+        ? iniciarSesionCentral(codigoEmpresa, correo, contrasena, aceptaciones)
+        : iniciarSesionCentral(codigoEmpresa, correo, contrasena));
       if (resultado === 'mfa') {
         navegar(RUTA_VERIFICACION_MFA, { replace: true, state: { origen: estado?.origen } });
         return;
       }
       navegar(estado?.origen ?? '/', { replace: true });
     } catch (motivo) {
+      const pendientes = textosPendientesDe(motivo);
+      asignarTextos(pendientes);
+      if (pendientes) {
+        asignarError(aceptaciones ? motivo : null);
+        asignarEnviando(false);
+        return;
+      }
       asignarError(motivo);
       asignarContrasena('');
       asignarEnviando(false);
     }
+  }
+
+  function volver() {
+    asignarTextos(null);
+    asignarError(null);
+    asignarContrasena('');
+  }
+
+  if (textos) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
+        <div className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-borde bg-superficie p-6">
+          <h1 className="text-titulo font-bold text-texto">Términos y tratamiento de datos</h1>
+          <PasoAceptaciones
+            key={JSON.stringify(textos)}
+            textos={textos}
+            enviando={enviando}
+            error={error}
+            alAceptar={function (aceptaciones) {
+              void entrar(aceptaciones);
+            }}
+            alCancelar={volver}
+          />
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -72,7 +113,8 @@ export function PaginaEntrar() {
         <form
           className="flex flex-col gap-4"
           onSubmit={function (evento) {
-            void enviar(evento);
+            evento.preventDefault();
+            void entrar();
           }}
         >
           <CampoTexto

@@ -59,6 +59,15 @@ export interface AceptacionesActivacion {
   avisoTratamiento: string;
 }
 
+export type AceptacionesAcceso = Partial<AceptacionesActivacion>;
+
+export const CODIGO_ACEPTACIONES_PENDIENTES = 'aceptaciones_pendientes';
+
+export interface RespuestaAceptacionesPendientes {
+  codigo: typeof CODIGO_ACEPTACIONES_PENDIENTES;
+  textos: TextoLegal[];
+}
+
 export interface SolicitudActivarCuenta extends SolicitudEnlaceCuenta {
   nombre: string;
   contrasena: string;

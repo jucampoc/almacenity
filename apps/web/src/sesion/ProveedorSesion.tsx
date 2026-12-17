@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type {
+  AceptacionesAcceso,
   AccesoCompletado,
   PerfilUsuario,
   RespuestaInicioSesion,
@@ -133,8 +134,16 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
       codigoEmpresa: string,
       correo: string,
       contrasena: string,
+      aceptaciones?: AceptacionesAcceso,
     ): Promise<ResultadoAcceso> {
-      return aplicarResultadoCentral(await entrarCentral({ codigoEmpresa, correo, contrasena }));
+      return aplicarResultadoCentral(
+        await entrarCentral({
+          codigoEmpresa,
+          correo,
+          contrasena,
+          ...(aceptaciones ? { aceptaciones } : {}),
+        }),
+      );
     },
     [aplicarResultadoCentral],
   );

@@ -5,6 +5,7 @@ import type {
   SolicitudAutenticada,
   UsuarioAutenticado,
 } from '../../comun/tipos/solicitud-autenticada';
+import { MENSAJE_SESION_SIN_ACEPTACIONES } from '../cuentas/mensajes-cuentas';
 import type { SeguridadService } from '../seguridad.service';
 import { AutenticadorSesionCuenta } from './autenticador-sesion-cuenta.service';
 import { OrigenCentralService } from './origen-central.service';
@@ -36,7 +37,9 @@ const USUARIO: UsuarioAutenticado = {
 function preparar(origen = 'https://app.almacenity.test') {
   const sesiones = {
     empresaDelCodigo: jest.fn().mockResolvedValue(2),
-    validar: jest.fn().mockResolvedValue({ id: 4, usuarioId: 7, venceEn: VENCE }),
+    validar: jest
+      .fn()
+      .mockResolvedValue({ id: 4, usuarioId: 7, venceEn: VENCE, aceptacionesVigentes: true }),
   };
   const seguridad = { obtenerUsuarioVigente: jest.fn().mockResolvedValue(USUARIO) };
   const autenticador = new AutenticadorSesionCuenta(
@@ -61,6 +64,21 @@ function solicitud(cambios: Partial<SolicitudAutenticada> = {}): SolicitudAutent
 }
 
 describe('AutenticadorSesionCuenta', function () {
+  it('una sesión abierta sin las aceptaciones vigentes responde 401 sin cargar la cuenta', async function () {
+    const { autenticador, sesiones, seguridad } = preparar();
+    sesiones.validar.mockResolvedValue({
+      id: 4,
+      usuarioId: 7,
+      venceEn: VENCE,
+      mfaVerificado: true,
+      aceptacionesVigentes: false,
+    });
+    await expect(autenticador.autenticar(solicitud())).rejects.toThrow(
+      new UnauthorizedException(MENSAJE_SESION_SIN_ACEPTACIONES),
+    );
+    expect(seguridad.obtenerUsuarioVigente).not.toHaveBeenCalled();
+  });
+
   it('usa la cookie de la empresa elegida por la pestaña y valida sesión, cuenta y empresa', async function () {
     const { autenticador, sesiones, seguridad } = preparar();
     const resultado = await autenticador.autenticar(solicitud());
@@ -194,6 +212,7 @@ describe('AutenticadorSesionCuenta', function () {
         usuarioId: 7,
         venceEn: VENCE,
         mfaVerificado: false,
+        aceptacionesVigentes: true,
       });
       await expect(autenticador.autenticar(solicitud())).rejects.toBeInstanceOf(
         UnauthorizedException,
@@ -203,6 +222,7 @@ describe('AutenticadorSesionCuenta', function () {
         usuarioId: 7,
         venceEn: VENCE,
         mfaVerificado: true,
+        aceptacionesVigentes: true,
       });
       await expect(autenticador.autenticar(solicitud())).resolves.toBeDefined();
     },
@@ -215,6 +235,7 @@ describe('AutenticadorSesionCuenta', function () {
       usuarioId: 7,
       venceEn: VENCE,
       mfaVerificado: false,
+      aceptacionesVigentes: true,
     });
     await expect(autenticador.autenticar(solicitud())).resolves.toBeDefined();
   });

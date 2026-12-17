@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  completarAceptaciones,
+  type ExigenciaAceptaciones,
+} from '../cuentas/aceptaciones-acceso.repository';
 import type { Transaccion } from '../seguridad.repository';
 import type { ContrasenaVerificada } from '../sesiones/sesiones-cuenta.repository';
 
@@ -61,7 +65,10 @@ export interface DatosCuentaMfa {
   empresaOperativa: boolean;
 }
 
-export type ConIngreso = Cuenta & { ingresoId?: number };
+export type ConIngreso = Cuenta & {
+  ingresoId?: number;
+  aceptaciones?: ExigenciaAceptaciones;
+};
 
 export type ResultadoCambio = { version: number } | null;
 export type ResultadoEliminacion = { version: number } | 'ultimo' | null;
@@ -118,6 +125,9 @@ async function completarIngreso(
       AND now() < vence_en AND version_credencial = ${version}`;
   if (filas !== 1) {
     return false;
+  }
+  if (cuenta.aceptaciones) {
+    await completarAceptaciones(tx, cuenta, cuenta.aceptaciones);
   }
   await tx.$executeRaw`
     UPDATE usuarios SET activo = true, activada_en = now(), actualizado_en = now()

@@ -2,7 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type { PedidoCliente, PerfilCompra, VarianteCarrito } from '@almacenity/tipos';
+import {
+  CODIGO_ACEPTACIONES_PENDIENTES,
+  type PedidoCliente,
+  type PerfilCompra,
+  type VarianteCarrito,
+} from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import {
   confirmarReclamo,
@@ -146,6 +151,41 @@ describe('compra en el dominio central', function () {
         'bodega',
         'ana@correo.co',
         CONTRASENA,
+      );
+    });
+
+    it('pide las aceptaciones pendientes antes de entrar a comprar', async function () {
+      const usuario = userEvent.setup();
+      const sesion = crearSesion();
+      vi.mocked(sesion.iniciarSesionCentral)
+        .mockRejectedValueOnce(
+          new ErrorApi(409, ['Faltan aceptaciones.'], {
+            codigo: CODIGO_ACEPTACIONES_PENDIENTES,
+            textos: [
+              {
+                finalidad: 'aviso_tratamiento',
+                version: 'prueba-a',
+                url: 'https://ejemplo.test/aviso',
+              },
+            ],
+          }),
+        )
+        .mockResolvedValueOnce('completo');
+      renderizar(RUTA, sesion);
+
+      await usuario.type(await screen.findByLabelText('Correo'), 'ana@correo.co');
+      await usuario.type(screen.getByLabelText('Contraseña'), CONTRASENA);
+      await usuario.click(screen.getByRole('button', { name: 'Entrar y continuar' }));
+      await usuario.click(
+        await screen.findByLabelText('Acepto el aviso de tratamiento de datos personales'),
+      );
+      await usuario.click(screen.getByRole('button', { name: 'Aceptar y continuar' }));
+
+      expect(sesion.iniciarSesionCentral).toHaveBeenLastCalledWith(
+        'bodega',
+        'ana@correo.co',
+        CONTRASENA,
+        { avisoTratamiento: 'prueba-a' },
       );
     });
 

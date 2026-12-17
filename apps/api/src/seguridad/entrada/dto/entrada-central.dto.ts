@@ -1,5 +1,6 @@
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import type { SolicitudEntradaCentral } from '@almacenity/tipos';
+import { AceptacionesAccesoDto, ReglasAceptacionesAcceso } from '../../cuentas/dto/cuentas.dto';
 
 export class EntradaCentralDto implements SolicitudEntradaCentral {
   @MaxLength(60, { message: 'El código de empresa no puede tener más de 60 caracteres' })
@@ -16,4 +17,7 @@ export class EntradaCentralDto implements SolicitudEntradaCentral {
   @IsString({ message: 'La contraseña debe ser un texto' })
   @IsNotEmpty({ message: 'La contraseña es obligatoria' })
   contrasena: string;
+
+  @ReglasAceptacionesAcceso()
+  aceptaciones?: AceptacionesAccesoDto;
 }

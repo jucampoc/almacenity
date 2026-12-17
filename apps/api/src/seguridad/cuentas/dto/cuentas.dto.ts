@@ -15,6 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import type {
+  AceptacionesAcceso,
   AceptacionesActivacion,
   SolicitudActivarCuenta,
   SolicitudCompletarRestablecimiento,
@@ -117,6 +118,29 @@ export class AceptacionesDto implements AceptacionesActivacion {
   @IsString({ message: MENSAJES_CUENTAS_DTO.aceptaciones })
   @IsNotEmpty({ message: MENSAJES_CUENTAS_DTO.aceptaciones })
   avisoTratamiento: string;
+}
+
+export class AceptacionesAccesoDto implements AceptacionesAcceso {
+  @MaxLength(100, { message: MENSAJES_CUENTAS_DTO.version })
+  @IsString({ message: MENSAJES_CUENTAS_DTO.version })
+  @IsOptional()
+  terminos?: string;
+
+  @MaxLength(100, { message: MENSAJES_CUENTAS_DTO.version })
+  @IsString({ message: MENSAJES_CUENTAS_DTO.version })
+  @IsOptional()
+  avisoTratamiento?: string;
+}
+
+export function ReglasAceptacionesAcceso() {
+  return applyDecorators(
+    IsOptional(),
+    IsObject({ message: MENSAJES_CUENTAS_DTO.version }),
+    ValidateNested(),
+    Type(function () {
+      return AceptacionesAccesoDto;
+    }),
+  );
 }
 
 export class ActivarCuentaDto extends EnlaceCuentaDto implements SolicitudActivarCuenta {

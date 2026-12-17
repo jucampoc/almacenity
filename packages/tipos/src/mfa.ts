@@ -1,3 +1,4 @@
+import type { AceptacionesAcceso, TextoLegal } from './cuentas.js';
 import type { Permiso } from './permisos.js';
 import type {
   ClaseUsuario,
@@ -42,6 +43,7 @@ export interface EstadoIngresoMfa {
   passkeys: number;
   totp: boolean;
   codigosRecuperacion: number;
+  aceptaciones: TextoLegal[];
 }
 
 export type AccesoCompletado =
@@ -60,6 +62,10 @@ export interface RegistroTotpCuenta {
 
 export interface SolicitudCodigoMfa {
   codigo: string;
+}
+
+export interface SolicitudCodigoIngresoMfa extends SolicitudCodigoMfa {
+  aceptaciones?: AceptacionesAcceso;
 }
 
 export interface PasskeyCuentaResumen {

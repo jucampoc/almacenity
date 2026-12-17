@@ -1,5 +1,6 @@
 import {
   CABECERA_INGRESO_MFA,
+  type AceptacionesAcceso,
   type EstadoIngresoMfa,
   type EstadoMfaCuenta,
   type Reautenticacion,
@@ -36,8 +37,12 @@ export function nuevoTotpIngreso(token: string): Promise<RegistroTotpCuenta> {
   return enIngreso<RegistroTotpCuenta>(token, '/totp');
 }
 
-export function confirmarTotpIngreso(token: string, codigo: string): Promise<RespuestaAccesoMfa> {
-  return enIngreso<RespuestaAccesoMfa>(token, '/totp/confirmar', { codigo });
+export function confirmarTotpIngreso(
+  token: string,
+  codigo: string,
+  aceptaciones?: AceptacionesAcceso,
+): Promise<RespuestaAccesoMfa> {
+  return enIngreso<RespuestaAccesoMfa>(token, '/totp/confirmar', { codigo, aceptaciones });
 }
 
 export function opcionesRegistroIngreso(
@@ -49,12 +54,17 @@ export function opcionesRegistroIngreso(
 export function registrarPasskeyIngreso(
   token: string,
   respuesta: unknown,
+  aceptaciones?: AceptacionesAcceso,
 ): Promise<RespuestaAccesoMfa> {
-  return enIngreso<RespuestaAccesoMfa>(token, '/passkeys/registro', { respuesta });
+  return enIngreso<RespuestaAccesoMfa>(token, '/passkeys/registro', { respuesta, aceptaciones });
 }
 
-export function verificarTotpIngreso(token: string, codigo: string): Promise<RespuestaAccesoMfa> {
-  return enIngreso<RespuestaAccesoMfa>(token, '/totp/verificar', { codigo });
+export function verificarTotpIngreso(
+  token: string,
+  codigo: string,
+  aceptaciones?: AceptacionesAcceso,
+): Promise<RespuestaAccesoMfa> {
+  return enIngreso<RespuestaAccesoMfa>(token, '/totp/verificar', { codigo, aceptaciones });
 }
 
 export function opcionesPasskeyIngreso(
@@ -66,12 +76,17 @@ export function opcionesPasskeyIngreso(
 export function verificarPasskeyIngreso(
   token: string,
   respuesta: unknown,
+  aceptaciones?: AceptacionesAcceso,
 ): Promise<RespuestaAccesoMfa> {
-  return enIngreso<RespuestaAccesoMfa>(token, '/passkeys/verificar', { respuesta });
+  return enIngreso<RespuestaAccesoMfa>(token, '/passkeys/verificar', { respuesta, aceptaciones });
 }
 
-export function usarCodigoIngreso(token: string, codigo: string): Promise<RespuestaAccesoMfa> {
-  return enIngreso<RespuestaAccesoMfa>(token, '/recuperacion', { codigo });
+export function usarCodigoIngreso(
+  token: string,
+  codigo: string,
+  aceptaciones?: AceptacionesAcceso,
+): Promise<RespuestaAccesoMfa> {
+  return enIngreso<RespuestaAccesoMfa>(token, '/recuperacion', { codigo, aceptaciones });
 }
 
 export function obtenerEstadoMfa(): Promise<EstadoMfaCuenta> {

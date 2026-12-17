@@ -34,6 +34,7 @@ import {
   MaximoSesionesAlcanzado,
   SesionesCuentaService,
 } from './../src/seguridad/sesiones/sesiones-cuenta.service';
+import { aceptarTextosE2e, borrarAceptacionesE2e } from './cuentas-e2e';
 import { borrarEmpresasDePrueba } from './borrar-empresa-de-prueba';
 import { HOST_CENTRAL_E2E, ORIGEN_CENTRAL_E2E, hostDeEmpresa } from './dominio-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
@@ -161,6 +162,7 @@ describe('Sesiones de cuentas en el servidor (e2e)', function () {
         contrasenaHash,
       },
     });
+    await aceptarTextosE2e(usuario.id);
     return usuario.id;
   }
 
@@ -231,6 +233,7 @@ describe('Sesiones de cuentas en el servidor (e2e)', function () {
          (SELECT id FROM usuarios WHERE telefono LIKE $1)`,
       [`${PREFIJO_TELEFONO}%`],
     );
+    await borrarAceptacionesE2e(PREFIJO_TELEFONO);
     await clientePropietario().usuario.deleteMany({
       where: { telefono: { startsWith: PREFIJO_TELEFONO } },
     });
@@ -244,6 +247,7 @@ describe('Sesiones de cuentas en el servidor (e2e)', function () {
          (SELECT id FROM usuarios WHERE telefono LIKE $1)`,
       [`${PREFIJO_TELEFONO}%`],
     );
+    await borrarAceptacionesE2e(PREFIJO_TELEFONO);
     await clientePropietario().usuario.deleteMany({
       where: { telefono: { startsWith: PREFIJO_TELEFONO } },
     });

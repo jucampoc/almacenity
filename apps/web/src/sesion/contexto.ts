@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import type {
+  AceptacionesAcceso,
   AccesoCompletado,
   IngresoMfaPendiente,
   PerfilUsuario,
@@ -22,6 +23,7 @@ export interface ValorSesion {
     codigoEmpresa: string,
     correo: string,
     contrasena: string,
+    aceptaciones?: AceptacionesAcceso,
   ) => Promise<ResultadoAcceso>;
   aplicarResultadoCentral: (resultado: ResultadoEntradaCentral) => Promise<ResultadoAcceso>;
   ingresoMfa: IngresoMfaEnCurso | null;

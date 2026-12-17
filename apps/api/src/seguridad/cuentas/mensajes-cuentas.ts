@@ -2,6 +2,12 @@ export const MENSAJE_TEXTOS_NO_CONFIGURADOS =
   'La activación de cuentas no está disponible: faltan las versiones aprobadas de los términos y del aviso de tratamiento de datos.';
 export const MENSAJE_TEXTOS_CAMBIARON =
   'Los textos que aceptaste cambiaron. Revísalos de nuevo y vuelve a aceptarlos.';
+export const MENSAJE_ACEPTACIONES_PENDIENTES =
+  'Para entrar debes aceptar los términos y el aviso de tratamiento de datos vigentes.';
+export const MENSAJE_ACCESO_SIN_TEXTOS =
+  'El acceso no está disponible: faltan las versiones aprobadas de los términos y del aviso de tratamiento de datos.';
+export const MENSAJE_SESION_SIN_ACEPTACIONES =
+  'Tu sesión se cerró porque debes aceptar los términos y el aviso de tratamiento de datos vigentes. Entra de nuevo para revisarlos.';
 export const MENSAJE_ACTIVACION_NO_COMPLETADA =
   'No se pudo completar la activación. Vuelve a abrir el enlace de la invitación.';
 export const MENSAJE_RESTABLECIMIENTO_SOLICITADO =

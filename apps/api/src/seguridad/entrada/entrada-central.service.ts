@@ -27,6 +27,7 @@ import {
 import { SesionesCuentaService } from '../sesiones/sesiones-cuenta.service';
 import { SeguridadService } from '../seguridad.service';
 import { IngresosMfaService } from '../mfa/ingresos-mfa.service';
+import { AceptacionesAccesoService } from '../cuentas/aceptaciones-acceso.service';
 import { ActivacionService } from '../cuentas/activacion.service';
 import { EntradaCentralRepository } from './entrada-central.repository';
 
@@ -65,6 +66,7 @@ export class EntradaCentralService {
     private readonly seguridad: SeguridadService,
     private readonly ingresosMfa: IngresosMfaService,
     private readonly activacion: ActivacionService,
+    private readonly aceptaciones: AceptacionesAccesoService,
   ) {}
 
   private exigirOrigenCentral(contexto: ContextoEntrada): boolean {
@@ -83,6 +85,7 @@ export class EntradaCentralService {
     contexto: ContextoEntrada,
   ): Promise<EntradaRealizada> {
     const seguro = this.exigirOrigenCentral(contexto);
+    this.aceptaciones.exigirTextos();
     const codigo = normalizarCodigoEmpresa(solicitud.codigoEmpresa);
     const correo = normalizarCorreoCuenta(solicitud.correo);
     const intento: IntentoCuenta = {
@@ -145,6 +148,10 @@ export class EntradaCentralService {
       }
       return { respuesta: { codigoEmpresa: codigoValido, mfa: ingreso }, cookie: null };
     }
+    await this.aceptaciones.exigir(
+      { empresaId: empresa.id, usuarioId: cuenta.id },
+      solicitud.aceptaciones,
+    );
     await this.sesiones.cerrarPorIdentificador(
       empresa.id,
       leerCookie(contexto.cookies, nombreCookieSesionCuenta(codigoValido, seguro)),
@@ -154,6 +161,7 @@ export class EntradaCentralService {
       usuarioId: cuenta.id,
       agente: contexto.agente,
       verificacion: contrasena,
+      aceptaciones: solicitud.aceptaciones,
     });
     if (!creada) {
       throw entradaInvalida();

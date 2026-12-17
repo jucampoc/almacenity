@@ -6,11 +6,13 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type {
+  AceptacionesAcceso,
   EstadoIngresoMfa,
   IngresoMfaPendiente,
   RegistroTotpCuenta,
   RespuestaAccesoMfa,
 } from '@almacenity/tipos';
+import { AceptacionesAccesoService } from '../cuentas/aceptaciones-acceso.service';
 import { LimitesCuentasService } from '../limites-cuentas/limites-cuentas.service';
 import { MENSAJE_ORIGEN_NO_PERMITIDO } from '../sesiones/mensajes-sesiones';
 import type { ContrasenaVerificada } from '../sesiones/sesiones-cuenta.repository';
@@ -78,6 +80,7 @@ export class IngresosMfaService {
     private readonly accesos: AccesoCuentaService,
     private readonly limites: LimitesCuentasService,
     private readonly contexto: ContextoMfaService,
+    private readonly aceptaciones: AceptacionesAccesoService,
   ) {}
 
   async crear(datos: DatosNuevoIngreso): Promise<IngresoMfaPendiente | null> {
@@ -99,7 +102,10 @@ export class IngresosMfaService {
     };
   }
 
-  private async resolver(peticion: PeticionMfa): Promise<IngresoResuelto> {
+  private async resolver(
+    peticion: PeticionMfa,
+    recibidas?: AceptacionesAcceso,
+  ): Promise<IngresoResuelto> {
     const leido = leerTokenIngreso(peticion.token);
     if (!leido) {
       throw ingresoInvalido();
@@ -135,7 +141,10 @@ export class IngresosMfaService {
       }
       return {
         ingreso,
-        cuenta,
+        cuenta: {
+          ...cuenta,
+          aceptaciones: { textos: this.aceptaciones.exigirTextos(), recibidas },
+        },
         datos,
         acceso: {
           metodo: 'central',
@@ -186,6 +195,9 @@ export class IngresosMfaService {
     mensaje: string,
     operacion: () => Promise<ResultadoCambio | CambioConCodigos | null>,
   ): Promise<AccesoMfaRealizado> {
+    if (resuelto.cuenta.aceptaciones) {
+      await this.aceptaciones.exigir(resuelto.cuenta, resuelto.cuenta.aceptaciones.recibidas);
+    }
     const intento = intentoMfa(
       'verificacion_mfa',
       peticion.ip,
@@ -226,6 +238,9 @@ export class IngresosMfaService {
       passkeys: resuelto.webauthn ? estado.passkeys.length : 0,
       totp: estado.totp,
       codigosRecuperacion: estado.codigosDisponibles,
+      aceptaciones: resuelto.cuenta.aceptaciones
+        ? await this.aceptaciones.pendientes(resuelto.cuenta)
+        : [],
     };
   }
 
@@ -242,8 +257,12 @@ export class IngresosMfaService {
     return registro;
   }
 
-  async confirmarTotp(peticion: PeticionMfa, codigo: string): Promise<AccesoMfaRealizado> {
-    const resuelto = await this.resolver(peticion);
+  async confirmarTotp(
+    peticion: PeticionMfa,
+    codigo: string,
+    aceptaciones?: AceptacionesAcceso,
+  ): Promise<AccesoMfaRealizado> {
+    const resuelto = await this.resolver(peticion, aceptaciones);
     this.exigirEnrolamiento(resuelto);
     if (!(await this.repositorio.totp(resuelto.cuenta, false))) {
       throw new ConflictException(MENSAJE_SIN_TOTP_PENDIENTE);
@@ -273,8 +292,9 @@ export class IngresosMfaService {
   async registrarPasskey(
     peticion: PeticionMfa,
     respuesta: Record<string, unknown>,
+    aceptaciones?: AceptacionesAcceso,
   ): Promise<AccesoMfaRealizado> {
-    const resuelto = await this.resolver(peticion);
+    const resuelto = await this.resolver(peticion, aceptaciones);
     this.exigirEnrolamiento(resuelto);
     const webauthn = this.exigirWebauthn(resuelto);
     const factores = this.factores;
@@ -283,8 +303,12 @@ export class IngresosMfaService {
     });
   }
 
-  async verificarTotp(peticion: PeticionMfa, codigo: string): Promise<AccesoMfaRealizado> {
-    const resuelto = await this.resolver(peticion);
+  async verificarTotp(
+    peticion: PeticionMfa,
+    codigo: string,
+    aceptaciones?: AceptacionesAcceso,
+  ): Promise<AccesoMfaRealizado> {
+    const resuelto = await this.resolver(peticion, aceptaciones);
     this.exigirVerificacion(resuelto);
     const factores = this.factores;
     return this.limitado(resuelto, peticion, MENSAJE_CODIGO_MFA_INVALIDO, function () {
@@ -306,8 +330,9 @@ export class IngresosMfaService {
   async verificarPasskey(
     peticion: PeticionMfa,
     respuesta: Record<string, unknown>,
+    aceptaciones?: AceptacionesAcceso,
   ): Promise<AccesoMfaRealizado> {
-    const resuelto = await this.resolver(peticion);
+    const resuelto = await this.resolver(peticion, aceptaciones);
     this.exigirVerificacion(resuelto);
     const webauthn = this.exigirWebauthn(resuelto);
     const factores = this.factores;
@@ -316,8 +341,12 @@ export class IngresosMfaService {
     });
   }
 
-  async usarCodigo(peticion: PeticionMfa, codigo: string): Promise<AccesoMfaRealizado> {
-    const resuelto = await this.resolver(peticion);
+  async usarCodigo(
+    peticion: PeticionMfa,
+    codigo: string,
+    aceptaciones?: AceptacionesAcceso,
+  ): Promise<AccesoMfaRealizado> {
+    const resuelto = await this.resolver(peticion, aceptaciones);
     this.exigirVerificacion(resuelto);
     const factores = this.factores;
     return this.limitado(resuelto, peticion, MENSAJE_CODIGO_MFA_INVALIDO, function () {

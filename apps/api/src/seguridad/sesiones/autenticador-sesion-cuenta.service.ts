@@ -17,6 +17,7 @@ import type {
   UsuarioAutenticado,
 } from '../../comun/tipos/solicitud-autenticada';
 import { leerCookie } from '../../plataforma/autenticacion/cookie-sesion';
+import { MENSAJE_SESION_SIN_ACEPTACIONES } from '../cuentas/mensajes-cuentas';
 import { SeguridadService } from '../seguridad.service';
 import { MENSAJE_ORIGEN_NO_PERMITIDO } from './mensajes-sesiones';
 import { OrigenCentralService } from './origen-central.service';
@@ -75,6 +76,9 @@ export class AutenticadorSesionCuenta {
     const validada = await this.sesiones.validar(empresaId, identificador);
     if (!validada) {
       throw sesionInvalida();
+    }
+    if (!validada.aceptacionesVigentes) {
+      throw new UnauthorizedException(MENSAJE_SESION_SIN_ACEPTACIONES);
     }
     const usuario = await this.seguridad.obtenerUsuarioVigente(validada.usuarioId, empresaId);
     if (!usuario || usuario.empresaId !== empresaId || usuario.sub !== validada.usuarioId) {

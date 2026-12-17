@@ -5,6 +5,7 @@ import type { MensajeTransaccional } from './../src/comun/correo/correo-transacc
 import { PREFIJO_COOKIE_SEGURA } from './../src/seguridad/sesiones/reglas-sesiones';
 import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { HOST_CENTRAL_E2E, ORIGEN_CENTRAL_E2E, TEXTOS_LEGALES_E2E } from './dominio-e2e';
+import { poolPropietario } from './propietario';
 
 export const ENCABEZADO_EMPRESA = 'X-Almacenity-Empresa';
 export const ENCABEZADO_MFA = 'X-Almacenity-Mfa';
@@ -16,6 +17,29 @@ export interface EnlaceRecibido {
   codigoEmpresa: string;
   token: string;
   mensaje: MensajeTransaccional;
+}
+
+export const ACEPTACIONES_E2E = {
+  terminos: TEXTOS_LEGALES_E2E.terminos,
+  avisoTratamiento: TEXTOS_LEGALES_E2E.avisoTratamiento,
+};
+
+export async function aceptarTextosE2e(usuarioId: number): Promise<void> {
+  await poolPropietario().query(
+    `INSERT INTO aceptaciones_cuenta (empresa_id, usuario_id, finalidad, version)
+     SELECT u.empresa_id, u.id, t.finalidad::finalidad_aceptacion_cuenta, t.version
+     FROM usuarios u, (VALUES ('terminos', $2), ('aviso_tratamiento', $3)) AS t(finalidad, version)
+     WHERE u.id = $1`,
+    [usuarioId, ACEPTACIONES_E2E.terminos, ACEPTACIONES_E2E.avisoTratamiento],
+  );
+}
+
+export async function borrarAceptacionesE2e(prefijoTelefono: string): Promise<void> {
+  await poolPropietario().query(
+    `DELETE FROM aceptaciones_cuenta WHERE usuario_id IN
+       (SELECT id FROM usuarios WHERE telefono LIKE $1)`,
+    [`${prefijoTelefono}%`],
+  );
 }
 
 export interface SesionCentral {
@@ -103,10 +127,7 @@ export function datosActivacion(
     token: enlace.token,
     nombre,
     contrasena,
-    aceptaciones: {
-      terminos: TEXTOS_LEGALES_E2E.terminos,
-      avisoTratamiento: TEXTOS_LEGALES_E2E.avisoTratamiento,
-    },
+    aceptaciones: ACEPTACIONES_E2E,
   };
 }
 
@@ -121,7 +142,10 @@ export async function enrolarTotp(app: INestApplication, tokenIngreso: string) {
     '/api/seguridad/mfa/ingreso/totp/confirmar',
   )
     .set(ENCABEZADO_MFA, tokenIngreso)
-    .send({ codigo: codigoTotp(secreto, pasoDeTiempo(Date.now())) })
+    .send({
+      codigo: codigoTotp(secreto, pasoDeTiempo(Date.now())),
+      aceptaciones: ACEPTACIONES_E2E,
+    })
     .expect(200);
   return { secreto, respuesta: confirmacion };
 }
@@ -136,5 +160,6 @@ export function entrarCentral(
     codigoEmpresa,
     correo,
     contrasena,
+    aceptaciones: ACEPTACIONES_E2E,
   });
 }

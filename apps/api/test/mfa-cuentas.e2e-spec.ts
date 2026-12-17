@@ -13,6 +13,7 @@ import { LimitesCuentasService } from './../src/seguridad/limites-cuentas/limite
 import { intentoMfa } from './../src/seguridad/mfa/reglas-mfa';
 import { SesionesCuentaService } from './../src/seguridad/sesiones/sesiones-cuenta.service';
 import { AutenticadorWebauthn, type OpcionesDesafio } from './autenticador-webauthn';
+import { ACEPTACIONES_E2E } from './cuentas-e2e';
 import { borrarEmpresasDePrueba } from './borrar-empresa-de-prueba';
 import { DOMINIO_E2E, HOST_CENTRAL_E2E, ORIGEN_CENTRAL_E2E, hostDeEmpresa } from './dominio-e2e';
 import { desactivarMfaAutomatico } from './mfa-automatico-e2e';
@@ -218,9 +219,13 @@ describe('MFA de cuentas empresariales (e2e)', function () {
           .set('Host', empresas.a.host)
           .set('X-Almacenity-Mfa', pendiente.token)
           .expect(401);
-        await ingreso('get', '', pendiente.token, heredado(empresas.a))
-          .expect(200)
-          .expect({ requiere: 'enrolamiento', passkeys: 0, totp: false, codigosRecuperacion: 0 });
+        await ingreso('get', '', pendiente.token, heredado(empresas.a)).expect(200).expect({
+          requiere: 'enrolamiento',
+          passkeys: 0,
+          totp: false,
+          codigosRecuperacion: 0,
+          aceptaciones: [],
+        });
       },
     );
 
@@ -342,9 +347,13 @@ describe('MFA de cuentas empresariales (e2e)', function () {
       await ingreso('post', '/recuperacion', segundo.token, heredado(empresas.a))
         .send({ codigo: codigos[0] })
         .expect(400);
-      await ingreso('get', '', segundo.token, heredado(empresas.a))
-        .expect(200)
-        .expect({ requiere: 'verificacion', passkeys: 0, totp: true, codigosRecuperacion: 9 });
+      await ingreso('get', '', segundo.token, heredado(empresas.a)).expect(200).expect({
+        requiere: 'verificacion',
+        passkeys: 0,
+        totp: true,
+        codigosRecuperacion: 9,
+        aceptaciones: [],
+      });
     });
 
     it('un JWT heredado sin prueba MFA, con una prueba falsificada o de otra versión no da acceso', async function () {
@@ -591,7 +600,12 @@ describe('MFA de cuentas empresariales (e2e)', function () {
         .post('/api/seguridad/entrada')
         .set('Host', HOST_CENTRAL_E2E)
         .set('Origin', ORIGEN_CENTRAL_E2E)
-        .send({ codigoEmpresa: empresa.codigo, correo: cuenta.correo, contrasena: CLAVE });
+        .send({
+          codigoEmpresa: empresa.codigo,
+          correo: cuenta.correo,
+          contrasena: CLAVE,
+          aceptaciones: ACEPTACIONES_E2E,
+        });
     }
 
     function conCookie(ruta: string, codigo: string, cookie: string) {
@@ -617,7 +631,10 @@ describe('MFA de cuentas empresariales (e2e)', function () {
       expect(cookiesDe(registro)).toHaveLength(0);
       const secreto = (registro.body as { secreto: string }).secreto;
       const confirmada = await ingreso('post', '/totp/confirmar', pendiente.mfa.token, CENTRAL)
-        .send({ codigo: codigoTotp(secreto, pasoDeTiempo(Date.now())) })
+        .send({
+          codigo: codigoTotp(secreto, pasoDeTiempo(Date.now())),
+          aceptaciones: ACEPTACIONES_E2E,
+        })
         .expect(200);
       const cuerpo = confirmada.body as RespuestaAccesoMfa;
       expect(cuerpo.acceso).toMatchObject({ metodo: 'central', codigoEmpresa: empresas.a.codigo });

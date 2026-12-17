@@ -1,7 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { CODIGO_MAXIMO_SESIONES } from '@almacenity/tipos';
+import {
+  CODIGO_ACEPTACIONES_PENDIENTES,
+  CODIGO_MAXIMO_SESIONES,
+  type TextoLegal,
+} from '@almacenity/tipos';
 import { ErrorApi } from '../api/cliente';
 import { crearSesion } from '../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
@@ -95,5 +99,99 @@ describe('PaginaEntrar', function () {
 
     expect(await screen.findByText(AYUDA_MAXIMO_SESIONES)).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Ya tienes cinco sesiones abiertas');
+  });
+
+  describe('con aceptaciones pendientes', function () {
+    const TERMINOS: TextoLegal = {
+      finalidad: 'terminos',
+      version: 'prueba-1',
+      url: 'https://ejemplo.test/terminos',
+    };
+    const AVISO: TextoLegal = {
+      finalidad: 'aviso_tratamiento',
+      version: 'prueba-a',
+      url: 'https://ejemplo.test/aviso',
+    };
+
+    function pendientes(mensaje: string, textos: TextoLegal[]) {
+      return new ErrorApi(409, [mensaje], { codigo: CODIGO_ACEPTACIONES_PENDIENTES, textos });
+    }
+
+    it('sin ninguna aceptación pide las dos, con su enlace, y entra al enviarlas', async function () {
+      const iniciarSesionCentral = vi
+        .fn()
+        .mockRejectedValueOnce(pendientes('Faltan aceptaciones.', [TERMINOS, AVISO]))
+        .mockResolvedValueOnce('completo');
+      const usuario = userEvent.setup();
+      renderizar(crearSesion({ iniciarSesionCentral }));
+      await completarYEnviar();
+
+      const continuar = await screen.findByRole('button', { name: 'Aceptar y continuar' });
+      expect(continuar).toBeDisabled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Leer los términos y condiciones' })).toHaveAttribute(
+        'href',
+        TERMINOS.url,
+      );
+      await usuario.click(screen.getByLabelText('Acepto los términos y condiciones'));
+      expect(continuar).toBeDisabled();
+      await usuario.click(
+        screen.getByLabelText('Acepto el aviso de tratamiento de datos personales'),
+      );
+      await usuario.click(continuar);
+
+      expect(iniciarSesionCentral).toHaveBeenLastCalledWith('bodega', 'ana@prueba.co', 'clave', {
+        terminos: 'prueba-1',
+        avisoTratamiento: 'prueba-a',
+      });
+      expect(await screen.findByText('Pedidos')).toBeInTheDocument();
+    });
+
+    it('con una versión desactualizada pide solo ese texto', async function () {
+      const iniciarSesionCentral = vi
+        .fn()
+        .mockRejectedValueOnce(pendientes('Faltan aceptaciones.', [TERMINOS]))
+        .mockResolvedValueOnce('completo');
+      const usuario = userEvent.setup();
+      renderizar(crearSesion({ iniciarSesionCentral }));
+      await completarYEnviar();
+
+      await usuario.click(await screen.findByLabelText('Acepto los términos y condiciones'));
+      expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+      await usuario.click(screen.getByRole('button', { name: 'Aceptar y continuar' }));
+      expect(iniciarSesionCentral).toHaveBeenLastCalledWith('bodega', 'ana@prueba.co', 'clave', {
+        terminos: 'prueba-1',
+      });
+    });
+
+    it('si los textos cambian al aceptar, muestra el aviso y las casillas sin marcar', async function () {
+      const iniciarSesionCentral = vi
+        .fn()
+        .mockRejectedValueOnce(pendientes('Faltan aceptaciones.', [TERMINOS]))
+        .mockRejectedValueOnce(
+          pendientes('Los textos cambiaron.', [{ ...TERMINOS, version: 'prueba-2' }]),
+        );
+      const usuario = userEvent.setup();
+      renderizar(crearSesion({ iniciarSesionCentral }));
+      await completarYEnviar();
+
+      await usuario.click(await screen.findByLabelText('Acepto los términos y condiciones'));
+      await usuario.click(screen.getByRole('button', { name: 'Aceptar y continuar' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Los textos cambiaron.');
+      expect(screen.getByLabelText('Acepto los términos y condiciones')).not.toBeChecked();
+    });
+
+    it('volver descarta la contraseña y no entra', async function () {
+      const iniciarSesionCentral = vi
+        .fn()
+        .mockRejectedValueOnce(pendientes('Faltan aceptaciones.', [TERMINOS]));
+      const usuario = userEvent.setup();
+      renderizar(crearSesion({ iniciarSesionCentral }));
+      await completarYEnviar();
+
+      await usuario.click(await screen.findByRole('button', { name: 'Volver a iniciar sesión' }));
+      expect(screen.getByLabelText('Contraseña')).toHaveValue('');
+      expect(iniciarSesionCentral).toHaveBeenCalledTimes(1);
+    });
   });
 });

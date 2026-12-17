@@ -51,6 +51,16 @@ function Consumidor() {
       <button
         type="button"
         onClick={function () {
+          void sesion.iniciarSesionCentral('bodega', 'ana@prueba.co', 'clave', {
+            terminos: 'prueba-1',
+          });
+        }}
+      >
+        Entrar aceptando
+      </button>
+      <button
+        type="button"
+        onClick={function () {
           sesion.cerrarSesion();
         }}
       >
@@ -98,6 +108,22 @@ describe('sesión central por pestaña', function () {
     });
     expect(leerEmpresaPestana()).toBe('bodega');
     expect(localStorage.length).toBe(0);
+  });
+
+  it('envía las aceptaciones junto con las credenciales', async function () {
+    entrarSimulado.mockResolvedValue({ codigoEmpresa: 'bodega', venceEn: '2026-12-03T22:00:00Z' });
+    obtenerPerfilSimulado.mockResolvedValue(perfil);
+    renderizar();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar aceptando' }));
+
+    expect(await screen.findByText('Con sesión: Ana')).toBeInTheDocument();
+    expect(entrarSimulado).toHaveBeenCalledWith({
+      codigoEmpresa: 'bodega',
+      correo: 'ana@prueba.co',
+      contrasena: 'clave',
+      aceptaciones: { terminos: 'prueba-1' },
+    });
   });
 
   it('en una pestaña con código ignora el token heredado compartido entre pestañas', function () {

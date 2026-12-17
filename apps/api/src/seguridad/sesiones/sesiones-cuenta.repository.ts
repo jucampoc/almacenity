@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import type { TextoLegal } from '@almacenity/tipos';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  completarAceptaciones,
+  textosPendientes,
+  type ExigenciaAceptaciones,
+} from '../cuentas/aceptaciones-acceso.repository';
 import type { Transaccion } from '../seguridad.repository';
 import { MAXIMO_SESIONES_POR_CUENTA } from './reglas-sesiones';
 
@@ -11,6 +17,7 @@ export interface DatosNuevaSesionCuenta {
   verificacion?: ContrasenaVerificada;
   mfa?: boolean;
   versionEsperada?: number;
+  aceptaciones: ExigenciaAceptaciones;
 }
 
 export interface ContrasenaVerificada {
@@ -28,6 +35,7 @@ export interface SesionCuentaValidada {
   usuarioId: number;
   venceEn: Date;
   mfaVerificado: boolean;
+  aceptacionesVigentes: boolean;
 }
 
 export interface SesionCuentaListada {
@@ -76,6 +84,7 @@ export class SesionesCuentaRepository {
       ) {
         return { resultado: 'cuenta_no_vigente' };
       }
+      await completarAceptaciones(tx, datos, datos.aceptaciones);
       if (verificacion?.hashNuevo) {
         const actualizadas = await tx.$queryRaw<{ version: number }[]>`
           UPDATE usuarios SET contrasena_hash = ${verificacion.hashNuevo}
@@ -110,9 +119,10 @@ export class SesionesCuentaRepository {
   async validar(
     empresaId: number,
     identificadorHash: string,
+    textos: TextoLegal[],
   ): Promise<SesionCuentaValidada | null> {
-    const filas = await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
-      return tx.$queryRaw<SesionCuentaValidada[]>`
+    return this.prisma.enEmpresaDeSesion(empresaId, async function (tx) {
+      const filas = await tx.$queryRaw<Omit<SesionCuentaValidada, 'aceptacionesVigentes'>[]>`
         UPDATE sesiones_cuenta s
         SET ultima_actividad_en = GREATEST(s.ultima_actividad_en, now())
         FROM usuarios u
@@ -127,8 +137,23 @@ export class SesionesCuentaRepository {
           AND u.version_credencial = s.version_credencial
         RETURNING s.id, s.usuario_id AS "usuarioId", s.vence_en AS "venceEn",
           s.mfa_verificado_en IS NOT NULL AS "mfaVerificado"`;
+      const sesion = filas[0];
+      if (!sesion) {
+        return null;
+      }
+      const pendientes = await textosPendientes(
+        tx,
+        { empresaId, usuarioId: sesion.usuarioId },
+        textos,
+      );
+      if (pendientes.length > 0) {
+        await tx.$executeRaw`
+          UPDATE sesiones_cuenta
+          SET cerrada_en = now(), motivo_cierre = 'revocacion'
+          WHERE id = ${sesion.id} AND empresa_id = ${empresaId} AND cerrada_en IS NULL`;
+      }
+      return { ...sesion, aceptacionesVigentes: pendientes.length === 0 };
     });
-    return filas[0] ?? null;
   }
 
   listarAbiertas(empresaId: number, usuarioId: number): Promise<SesionCuentaListada[]> {

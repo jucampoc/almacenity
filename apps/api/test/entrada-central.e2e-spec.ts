@@ -19,6 +19,7 @@ import {
   CODIGO_MAXIMO_SESIONES,
   MENSAJE_MAXIMO_SESIONES,
 } from './../src/seguridad/sesiones/mensajes-sesiones';
+import { ACEPTACIONES_E2E, borrarAceptacionesE2e } from './cuentas-e2e';
 import { borrarEmpresasDePrueba } from './borrar-empresa-de-prueba';
 import { HOST_CENTRAL_E2E, ORIGEN_CENTRAL_E2E, hostDeEmpresa } from './dominio-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
@@ -130,7 +131,7 @@ describe('Inicio de sesión central (e2e)', function () {
     if (opciones.cookies && opciones.cookies.length > 0) {
       solicitud = solicitud.set('Cookie', opciones.cookies.join('; '));
     }
-    return solicitud.send(datos);
+    return solicitud.send({ aceptaciones: ACEPTACIONES_E2E, ...datos });
   }
 
   function pedir(
@@ -167,6 +168,7 @@ describe('Inicio de sesión central (e2e)', function () {
          (SELECT id FROM usuarios WHERE telefono LIKE $1)`,
       [`${PREFIJO_TELEFONO}%`],
     );
+    await borrarAceptacionesE2e(PREFIJO_TELEFONO);
     await clientePropietario().usuario.deleteMany({
       where: { telefono: { startsWith: PREFIJO_TELEFONO } },
     });

@@ -1,5 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type { AceptacionesAcceso } from '@almacenity/tipos';
 import type { SesionDeCuenta } from '../../comun/tipos/solicitud-autenticada';
+import { AceptacionesAccesoService } from '../cuentas/aceptaciones-acceso.service';
 import type { Transaccion } from '../seguridad.repository';
 import {
   CODIGO_MAXIMO_SESIONES,
@@ -25,6 +27,7 @@ export interface DatosCrearSesionCuenta {
   verificacion?: ContrasenaVerificada;
   mfa?: boolean;
   versionEsperada?: number;
+  aceptaciones?: AceptacionesAcceso;
 }
 
 export interface SesionCuentaCreada {
@@ -55,7 +58,10 @@ export class MaximoSesionesAlcanzado extends ConflictException {
 
 @Injectable()
 export class SesionesCuentaService {
-  constructor(private readonly repositorio: SesionesCuentaRepository) {}
+  constructor(
+    private readonly repositorio: SesionesCuentaRepository,
+    private readonly aceptaciones: AceptacionesAccesoService,
+  ) {}
 
   async crear(datos: DatosCrearSesionCuenta): Promise<SesionCuentaCreada | null> {
     const identificador = generarIdentificadorSesionCuenta();
@@ -67,6 +73,7 @@ export class SesionesCuentaService {
       verificacion: datos.verificacion,
       mfa: datos.mfa,
       versionEsperada: datos.versionEsperada,
+      aceptaciones: { textos: this.aceptaciones.exigirTextos(), recibidas: datos.aceptaciones },
     });
     if (resultado.resultado === 'maximo') {
       throw new MaximoSesionesAlcanzado();
@@ -81,11 +88,15 @@ export class SesionesCuentaService {
     return this.repositorio.buscarEmpresaPorCodigo(codigo);
   }
 
-  validar(empresaId: number, identificador: unknown): Promise<SesionCuentaValidada | null> {
+  async validar(empresaId: number, identificador: unknown): Promise<SesionCuentaValidada | null> {
     if (!esIdentificadorSesionCuenta(identificador)) {
-      return Promise.resolve(null);
+      return null;
     }
-    return this.repositorio.validar(empresaId, hashDeSesionCuenta(identificador));
+    return this.repositorio.validar(
+      empresaId,
+      hashDeSesionCuenta(identificador),
+      this.aceptaciones.exigirTextos(),
+    );
   }
 
   async listar(sesion: SesionDeCuenta): Promise<SesionPropia[]> {

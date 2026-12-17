@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { CODIGO_ACEPTACIONES_PENDIENTES, type TextoLegal } from '@almacenity/tipos';
 import { ErrorApi } from '../api/cliente';
 import {
   confirmarTotpIngreso,
@@ -97,6 +98,7 @@ describe('PaginaVerificacionMfa', function () {
       passkeys: 0,
       totp: false,
       codigosRecuperacion: 0,
+      aceptaciones: [],
     });
     renderizar(conIngreso('enrolamiento'));
 
@@ -112,6 +114,7 @@ describe('PaginaVerificacionMfa', function () {
       passkeys: 0,
       totp: false,
       codigosRecuperacion: 0,
+      aceptaciones: [],
     });
     vi.mocked(nuevoTotpIngreso).mockResolvedValue({
       secreto: 'ABCDEFGHIJKLMNOP',
@@ -132,7 +135,7 @@ describe('PaginaVerificacionMfa', function () {
     await usuario.type(screen.getByLabelText('Código de la app'), '123456');
     await usuario.click(screen.getByRole('button', { name: 'Confirmar' }));
 
-    expect(confirmarTotpIngreso).toHaveBeenCalledWith(TOKEN, '123456');
+    expect(confirmarTotpIngreso).toHaveBeenCalledWith(TOKEN, '123456', undefined);
     expect(await screen.findByText('AAAA-BBBB-CCCC-DDDD')).toBeInTheDocument();
     expect(completarAcceso).not.toHaveBeenCalled();
     await usuario.click(screen.getByRole('button', { name: 'Ya los guardé, continuar' }));
@@ -146,6 +149,7 @@ describe('PaginaVerificacionMfa', function () {
       passkeys: 0,
       totp: true,
       codigosRecuperacion: 9,
+      aceptaciones: [],
     });
     vi.mocked(verificarTotpIngreso).mockRejectedValue(
       new ErrorApi(400, ['El código no es válido o ya se usó.']),
@@ -167,8 +171,83 @@ describe('PaginaVerificacionMfa', function () {
     await usuario.type(screen.getByLabelText('Código de recuperación'), 'AAAA-BBBB-CCCC-DDDD');
     await usuario.click(screen.getByRole('button', { name: 'Usar código de recuperación' }));
 
-    expect(usarCodigoIngreso).toHaveBeenCalledWith(TOKEN, 'AAAA-BBBB-CCCC-DDDD');
+    expect(usarCodigoIngreso).toHaveBeenCalledWith(TOKEN, 'AAAA-BBBB-CCCC-DDDD', undefined);
     expect(completarAcceso).toHaveBeenCalledWith(ACCESO);
     expect(await screen.findByText('Pedidos')).toBeInTheDocument();
+  });
+
+  describe('con aceptaciones pendientes', function () {
+    const TERMINOS: TextoLegal = {
+      finalidad: 'terminos',
+      version: 'prueba-1',
+      url: 'https://ejemplo.test/terminos',
+    };
+    const AVISO: TextoLegal = {
+      finalidad: 'aviso_tratamiento',
+      version: 'prueba-a',
+      url: 'https://ejemplo.test/aviso',
+    };
+    const ESTADO = {
+      requiere: 'verificacion' as const,
+      passkeys: 0,
+      totp: true,
+      codigosRecuperacion: 9,
+    };
+
+    beforeEach(function () {
+      vi.mocked(verificarTotpIngreso).mockReset();
+    });
+
+    it('pide aceptarlas antes de mostrar los factores y las envía con el código', async function () {
+      vi.mocked(estadoIngreso).mockResolvedValue({ ...ESTADO, aceptaciones: [TERMINOS, AVISO] });
+      vi.mocked(verificarTotpIngreso).mockResolvedValue({
+        acceso: ACCESO,
+        codigosRecuperacion: null,
+      });
+      const usuario = userEvent.setup();
+      renderizar(conIngreso('verificacion'));
+
+      const continuar = await screen.findByRole('button', { name: 'Aceptar y continuar' });
+      expect(continuar).toBeDisabled();
+      expect(screen.queryByLabelText('Código de tu app de autenticación')).not.toBeInTheDocument();
+      await usuario.click(screen.getByLabelText('Acepto los términos y condiciones'));
+      expect(continuar).toBeDisabled();
+      await usuario.click(
+        screen.getByLabelText('Acepto el aviso de tratamiento de datos personales'),
+      );
+      await usuario.click(continuar);
+      expect(verificarTotpIngreso).not.toHaveBeenCalled();
+
+      await usuario.type(screen.getByLabelText('Código de tu app de autenticación'), '123456');
+      await usuario.click(screen.getByRole('button', { name: 'Verificar' }));
+      expect(verificarTotpIngreso).toHaveBeenCalledWith(TOKEN, '123456', {
+        terminos: 'prueba-1',
+        avisoTratamiento: 'prueba-a',
+      });
+      expect(await screen.findByText('Pedidos')).toBeInTheDocument();
+    });
+
+    it('si un texto cambia antes de confirmar, vuelve a pedir solo el pendiente y no entra', async function () {
+      vi.mocked(estadoIngreso).mockResolvedValue({ ...ESTADO, aceptaciones: [TERMINOS] });
+      vi.mocked(verificarTotpIngreso).mockRejectedValue(
+        new ErrorApi(409, ['Los textos cambiaron.'], {
+          codigo: CODIGO_ACEPTACIONES_PENDIENTES,
+          textos: [{ ...TERMINOS, version: 'prueba-2' }],
+        }),
+      );
+      const completarAcceso = vi.fn();
+      const usuario = userEvent.setup();
+      renderizar(conIngreso('verificacion', { completarAcceso }));
+
+      await usuario.click(await screen.findByLabelText('Acepto los términos y condiciones'));
+      await usuario.click(screen.getByRole('button', { name: 'Aceptar y continuar' }));
+      await usuario.type(screen.getByLabelText('Código de tu app de autenticación'), '123456');
+      await usuario.click(screen.getByRole('button', { name: 'Verificar' }));
+
+      expect(await screen.findByText('Los textos cambiaron.')).toBeInTheDocument();
+      expect(screen.getByLabelText('Acepto los términos y condiciones')).not.toBeChecked();
+      expect(screen.getByRole('button', { name: 'Aceptar y continuar' })).toBeDisabled();
+      expect(completarAcceso).not.toHaveBeenCalled();
+    });
   });
 });

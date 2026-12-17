@@ -15,6 +15,8 @@ import {
   MaximoSesionesAlcanzado,
   type SesionesCuentaService,
 } from '../sesiones/sesiones-cuenta.service';
+import type { AceptacionesAccesoService } from '../cuentas/aceptaciones-acceso.service';
+import { AceptacionesPendientes } from '../cuentas/aceptaciones-pendientes';
 import type { ActivacionService } from '../cuentas/activacion.service';
 import type { IngresosMfaService } from '../mfa/ingresos-mfa.service';
 import type { SeguridadService } from '../seguridad.service';
@@ -43,6 +45,7 @@ describe('EntradaCentralService', function () {
   const seguridad = { obtenerUsuarioVigente: jest.fn() };
   const ingresosMfa = { crear: jest.fn() };
   const activacion = { resolverPendiente: jest.fn() };
+  const aceptaciones = { exigirTextos: jest.fn(), exigir: jest.fn() };
   const INGRESO = { token: '4.ficticio', venceEn: VENCE.toISOString(), requiere: 'enrolamiento' };
   let servicio: EntradaCentralService;
   let hashArgon: string;
@@ -92,6 +95,7 @@ describe('EntradaCentralService', function () {
       seguridad as unknown as SeguridadService,
       ingresosMfa as unknown as IngresosMfaService,
       activacion as unknown as ActivacionService,
+      aceptaciones as unknown as AceptacionesAccesoService,
     );
   });
 
@@ -352,5 +356,62 @@ describe('EntradaCentralService', function () {
 
     await expect(servicio.iniciar(solicitud, contexto)).rejects.toThrow(UnauthorizedException);
     expect(activacion.resolverPendiente).not.toHaveBeenCalled();
+  });
+
+  describe('aceptaciones vigentes', function () {
+    const ACEPTADAS = { terminos: 'prueba-1', avisoTratamiento: 'prueba-a' };
+
+    it('con aceptaciones pendientes no crea sesión ni cierra la anterior', async function () {
+      const pendientes = new AceptacionesPendientes([], false);
+      aceptaciones.exigir.mockRejectedValue(pendientes);
+
+      await expect(servicio.iniciar(solicitud, contexto)).rejects.toBe(pendientes);
+      expect(aceptaciones.exigir).toHaveBeenCalledWith({ empresaId: 4, usuarioId: 9 }, undefined);
+      expect(sesiones.cerrarPorIdentificador).not.toHaveBeenCalled();
+      expect(sesiones.crear).not.toHaveBeenCalled();
+    });
+
+    it('envía las recibidas a la transacción que crea la sesión', async function () {
+      await servicio.iniciar({ ...solicitud, aceptaciones: ACEPTADAS }, contexto);
+
+      expect(sesiones.crear).toHaveBeenCalledWith(
+        expect.objectContaining({ aceptaciones: ACEPTADAS }),
+      );
+    });
+
+    it('unas credenciales incorrectas responden lo mismo sin revelar aceptaciones', async function () {
+      await expect(
+        servicio.iniciar({ ...solicitud, contrasena: 'otra-clave-1' }, contexto),
+      ).rejects.toThrow(MENSAJE_ENTRADA_INVALIDA);
+      expect(aceptaciones.exigir).not.toHaveBeenCalled();
+    });
+
+    it('si la cuenta exige MFA las deja para el momento de confirmar el factor', async function () {
+      seguridad.obtenerUsuarioVigente.mockResolvedValue({
+        sub: 9,
+        empresaId: 4,
+        clase: 'dueno',
+        permisos: [],
+      });
+      const realizada = await servicio.iniciar(solicitud, contexto);
+
+      expect(realizada).toEqual({
+        respuesta: { codigoEmpresa: 'bodega', mfa: INGRESO },
+        cookie: null,
+      });
+      expect(aceptaciones.exigir).not.toHaveBeenCalled();
+      expect(sesiones.crear).not.toHaveBeenCalled();
+    });
+
+    it('sin textos configurados responde 503 antes de comprobar la cuenta', async function () {
+      aceptaciones.exigirTextos.mockImplementation(function () {
+        throw new ServiceUnavailableException();
+      });
+      await expect(servicio.iniciar(solicitud, contexto)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+      expect(limites.exigir).not.toHaveBeenCalled();
+      expect(repositorio.buscarCuenta).not.toHaveBeenCalled();
+    });
   });
 });

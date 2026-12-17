@@ -265,7 +265,8 @@ Las migraciones no tienen reversión: con datos reales, volver atrás es restaur
 
 Órdenes, situaciones y reversión en la sección 8.27 de `autenticacion-centralizada.md`.
 
-- [ ] Implementar y probar las aceptaciones en el primer acceso central (D235, precisa D138). **Sin implementar.** Necesita los textos legales revisados (D140, D150).
+- [ ] Revisión jurídica de los textos que se aceptan en el primer acceso central (D235, D140, D150). **Pendiente.** El control ya está implementado y probado en una base desechable; sin los textos configurados, el acceso central responde 503.
+- [ ] Avisar antes de publicar una versión nueva de un texto: cierra las sesiones centrales abiertas hasta que cada persona la acepte (D235).
 - [ ] Informar a cada empresa qué hace la reversión (D236): cancela las invitaciones pendientes, pero quien ya aceptó conserva su correo verificado y su contraseña nueva.
 - [ ] Diseñar e implementar la revisión central de las cuentas sin correo, sesión ni factores (D237). **Sin implementar.** Antes de usarla, definir la evidencia admitida y su retención, con revisión jurídica, y designar al menos dos personas autorizadas distintas.
 - [ ] Completar esas revisiones antes de retirar el acceso por teléfono.

@@ -32,7 +32,7 @@ import { hashearContrasenaCuenta } from './../src/seguridad/contrasenas/contrase
 import { ConexionLimitesService } from './../src/plataforma/conexion/conexion-limites.service';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
 import { hostDeEmpresa } from './dominio-e2e';
-import { peticionCentral } from './cuentas-e2e';
+import { ACEPTACIONES_E2E, peticionCentral } from './cuentas-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
 
 const UMBRAL = 5;
@@ -160,6 +160,8 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
           (SELECT id FROM usuarios WHERE correo = 'limites.existente@ejemplo.test');
         ALTER TABLE enlaces_cuenta ENABLE TRIGGER USER;
         DELETE FROM sesiones_cuenta WHERE usuario_id IN
+          (SELECT id FROM usuarios WHERE correo = 'limites.existente@ejemplo.test');
+        DELETE FROM aceptaciones_cuenta WHERE usuario_id IN
           (SELECT id FROM usuarios WHERE correo = 'limites.existente@ejemplo.test');
         DELETE FROM usuarios WHERE correo = 'limites.existente@ejemplo.test';
       END $$`);
@@ -606,7 +608,7 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
       const { codigoEmpresa } = await cuentaFicticia();
       return peticionCentral(app, 'post', '/api/seguridad/entrada')
         .set('X-Forwarded-For', ip)
-        .send({ codigoEmpresa, correo, contrasena: clave });
+        .send({ codigoEmpresa, correo, contrasena: clave, aceptaciones: ACEPTACIONES_E2E });
     }
 
     it.each([

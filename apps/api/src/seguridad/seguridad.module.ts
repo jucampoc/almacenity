@@ -48,6 +48,8 @@ import { SeguridadService } from './seguridad.service';
 import { EntradaCentralController } from './entrada/entrada-central.controller';
 import { EntradaCentralRepository } from './entrada/entrada-central.repository';
 import { EntradaCentralService } from './entrada/entrada-central.service';
+import { AceptacionesAccesoRepository } from './cuentas/aceptaciones-acceso.repository';
+import { AceptacionesAccesoService } from './cuentas/aceptaciones-acceso.service';
 import { AccesoCuentaService } from './mfa/acceso-cuenta.service';
 import { ContextoMfaService } from './mfa/contexto-mfa.service';
 import { FactoresMfaService } from './mfa/factores-mfa.service';
@@ -121,6 +123,8 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     CuentasRepository,
     CentralCuentasService,
     TextosLegalesService,
+    AceptacionesAccesoService,
+    AceptacionesAccesoRepository,
     TareasCuentasService,
     ActivacionService,
     GestionCuentasService,

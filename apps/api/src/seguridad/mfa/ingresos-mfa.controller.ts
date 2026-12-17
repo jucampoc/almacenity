@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import type { EstadoIngresoMfa, RegistroTotpCuenta, RespuestaAccesoMfa } from '@almacenity/tipos';
 import { Publico } from '../../comun/decoradores/publico.decorator';
 import { peticionMfaDe } from './contexto-mfa.service';
-import { CodigoMfaDto, RespuestaPasskeyDto } from './dto/mfa.dto';
+import { CodigoIngresoMfaDto, RespuestaPasskeyIngresoDto } from './dto/ingreso-mfa.dto';
 import { IngresosMfaService, type AccesoMfaRealizado } from './ingresos-mfa.service';
 import { LimiteOperacion } from '../../comun/decoradores/limite-operacion.decorator';
 
@@ -42,13 +42,17 @@ export class IngresosMfaController {
   @Post('totp/confirmar')
   @HttpCode(200)
   async confirmarTotp(
-    @Body() solicitud: CodigoMfaDto,
+    @Body() solicitud: CodigoIngresoMfaDto,
     @Req() peticion: Request,
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<RespuestaAccesoMfa> {
     return responderAcceso(
       respuesta,
-      await this.servicio.confirmarTotp(peticionMfaDe(peticion), solicitud.codigo),
+      await this.servicio.confirmarTotp(
+        peticionMfaDe(peticion),
+        solicitud.codigo,
+        solicitud.aceptaciones,
+      ),
     );
   }
 
@@ -61,26 +65,34 @@ export class IngresosMfaController {
   @Post('passkeys/registro')
   @HttpCode(200)
   async registrarPasskey(
-    @Body() solicitud: RespuestaPasskeyDto,
+    @Body() solicitud: RespuestaPasskeyIngresoDto,
     @Req() peticion: Request,
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<RespuestaAccesoMfa> {
     return responderAcceso(
       respuesta,
-      await this.servicio.registrarPasskey(peticionMfaDe(peticion), solicitud.respuesta),
+      await this.servicio.registrarPasskey(
+        peticionMfaDe(peticion),
+        solicitud.respuesta,
+        solicitud.aceptaciones,
+      ),
     );
   }
 
   @Post('totp/verificar')
   @HttpCode(200)
   async verificarTotp(
-    @Body() solicitud: CodigoMfaDto,
+    @Body() solicitud: CodigoIngresoMfaDto,
     @Req() peticion: Request,
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<RespuestaAccesoMfa> {
     return responderAcceso(
       respuesta,
-      await this.servicio.verificarTotp(peticionMfaDe(peticion), solicitud.codigo),
+      await this.servicio.verificarTotp(
+        peticionMfaDe(peticion),
+        solicitud.codigo,
+        solicitud.aceptaciones,
+      ),
     );
   }
 
@@ -93,26 +105,34 @@ export class IngresosMfaController {
   @Post('passkeys/verificar')
   @HttpCode(200)
   async verificarPasskey(
-    @Body() solicitud: RespuestaPasskeyDto,
+    @Body() solicitud: RespuestaPasskeyIngresoDto,
     @Req() peticion: Request,
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<RespuestaAccesoMfa> {
     return responderAcceso(
       respuesta,
-      await this.servicio.verificarPasskey(peticionMfaDe(peticion), solicitud.respuesta),
+      await this.servicio.verificarPasskey(
+        peticionMfaDe(peticion),
+        solicitud.respuesta,
+        solicitud.aceptaciones,
+      ),
     );
   }
 
   @Post('recuperacion')
   @HttpCode(200)
   async usarCodigo(
-    @Body() solicitud: CodigoMfaDto,
+    @Body() solicitud: CodigoIngresoMfaDto,
     @Req() peticion: Request,
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<RespuestaAccesoMfa> {
     return responderAcceso(
       respuesta,
-      await this.servicio.usarCodigo(peticionMfaDe(peticion), solicitud.codigo),
+      await this.servicio.usarCodigo(
+        peticionMfaDe(peticion),
+        solicitud.codigo,
+        solicitud.aceptaciones,
+      ),
     );
   }
 }

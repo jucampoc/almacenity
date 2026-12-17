@@ -5,6 +5,7 @@ import {
   hashDeCodigoRecuperacion,
 } from './../src/plataforma/mfa/codigos-recuperacion';
 import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
+import { ACEPTACIONES_E2E } from './cuentas-e2e';
 import { ORIGEN_CENTRAL_E2E } from './dominio-e2e';
 import { poolPropietario } from './propietario';
 
@@ -86,17 +87,18 @@ async function agregarCodigo(token: string): Promise<string> {
 }
 
 async function completar(original: PeticionOriginal, ingreso: IngresoPendiente) {
+  const aceptaciones = original.central ? ACEPTACIONES_E2E : undefined;
   let respuesta: Response;
   if (ingreso.requiere === 'enrolamiento') {
     const registro = await preparar(original, 'post', '/totp', ingreso.token).expect(200);
     const secreto = (registro.body as { secreto: string }).secreto;
     respuesta = await preparar(original, 'post', '/totp/confirmar', ingreso.token)
-      .send({ codigo: codigoTotp(secreto, pasoDeTiempo(Date.now())) })
+      .send({ codigo: codigoTotp(secreto, pasoDeTiempo(Date.now())), aceptaciones })
       .expect(200);
   } else {
     const codigo = await agregarCodigo(ingreso.token);
     respuesta = await preparar(original, 'post', '/recuperacion', ingreso.token)
-      .send({ codigo })
+      .send({ codigo, aceptaciones })
       .expect(200);
   }
   return respuesta;

@@ -14,6 +14,7 @@ import { hashearContrasenaCuenta } from './../src/seguridad/contrasenas/contrase
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
 import { claveDeCuentas } from './../src/seguridad/limites-cuentas/reglas-limites-cuentas';
 import {
+  ACEPTACIONES_E2E,
   cookieDeSesionCentral,
   ENCABEZADO_MFA,
   enlaceRecibido,
@@ -77,7 +78,7 @@ describe('Bloqueo del titular y límites por empresa (D223 a D226, e2e)', functi
   }
 
   function entrar(correo: string, contrasena: string, ip = ipNueva(), destino = app) {
-    return enviar('entrada', { correo, contrasena }, ip, destino);
+    return enviar('entrada', { correo, contrasena, aceptaciones: ACEPTACIONES_E2E }, ip, destino);
   }
 
   async function dejarPasarDemoras(): Promise<void> {
@@ -342,7 +343,7 @@ describe('Bloqueo del titular y límites por empresa (D223 a D226, e2e)', functi
       return peticionCentral(app, 'post', '/api/seguridad/mfa/ingreso/recuperacion')
         .set('X-Forwarded-For', ipNueva())
         .set(ENCABEZADO_MFA, mfa?.token as string)
-        .send({ codigo: valor });
+        .send({ codigo: valor, aceptaciones: ACEPTACIONES_E2E });
     }
     const errado = await usar('AAAA-AAAA-AAAA-AAAA');
     expect(errado.status).toBe(400);

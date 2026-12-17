@@ -178,7 +178,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Un excedente por destinatario en 24 horas (D232).** Cuando se agota el cupo ordinario de una empresa, cada destinatario normalizado usa como máximo una emisión excedente en una ventana móvil de 24 horas, contada de forma atómica y con su correo protegido por HMAC. El excedente sigue sujeto a los límites por IP y al global por hora, y reutiliza las reglas por operación de D229. Precisa D229.
 - **Protección del token en la URL (D233).** Los enlaces se envían solo por HTTPS, con un origen tomado de los dominios permitidos y nunca de un `Host` sin validar. El token no llega a `Referer`, registros, analítica ni recursos externos: la web usa `Referrer-Policy: no-referrer`, la página de confirmación no carga scripts ni recursos de terceros y la URL se limpia. Se conservan el uso único, el vencimiento, el hash y los límites de consumo de D228. Precisa D124 y D228.
 - **Excedente por empresa, destinatario y operación (D234).** El cupo excedente de correos es independiente por empresa, destinatario y tipo de operación: un correo excedente por destinatario cada 24 horas para cada tipo (registro, restablecimiento y reclamo). Los contadores usan HMAC, no guardan el correo en claro y no sustituyen el límite global de correos. Por tanto, el destinatario puede recibir hasta tres correos excedentes al día por empresa, uno por cada tipo. Precisa D229 y D232.
-- **Aceptación en el primer acceso central (D235).** Las cuentas heredadas aceptan los términos y el aviso de tratamiento vigentes en su primer acceso central, antes de crear la sesión central o permitir el acceso al panel. Se registran la empresa, la versión y la fecha. Si ya existe una aceptación de la versión vigente, no se pide otra vez. Los textos siguen sujetos a revisión jurídica (D140, D150). Precisa D138 y D147. Estado: sin implementar para las cuentas que ya tienen el correo verificado; la invitación de la entrega 9 ya pide y registra las aceptaciones (sección 8.27).
+- **Aceptación en el primer acceso central (D235).** Las cuentas heredadas aceptan los términos y el aviso de tratamiento vigentes en su primer acceso central, antes de crear la sesión central o permitir el acceso al panel. Se registran la empresa, la versión y la fecha. Si ya existe una aceptación de la versión vigente, no se pide otra vez. Los textos siguen sujetos a revisión jurídica (D140, D150). Precisa D138 y D147. Estado: implementada y probada en una base desechable (sección 8.27); **la revisión jurídica de los textos sigue pendiente**.
 - **Reversión después de la aceptación (D236).** Revertir la migración de una empresa cancela las invitaciones pendientes y cierra esa migración. Quien ya aceptó conserva su correo verificado, la contraseña que estableció, sus aceptaciones, sus datos y su historial. El hash de la contraseña anterior no se guarda ni se restaura. Precisa D134 y D147. Estado: implementada en la entrega 9 y probada en una base desechable, sin ejecutar en ningún entorno (sección 8.27).
 - **Cuentas sin correo, sesión ni factores (D237).** Antes de retirar el acceso por teléfono, las cuentas sin correo, sesión ni factores pasan a revisión central (D86, D121, D129, D135). Cada caso exige la revisión y la aprobación de dos personas autorizadas distintas, y registra responsables, evidencia, motivo, decisión y fecha. No se pide documento de identidad como requisito rutinario. La cuenta no obtiene acceso central hasta completar la revisión. La retención y la designación del equipo son tareas operativas. Precisa D86, D121, D129, D135 y D147. Estado: sin implementar: el proceso de soporte no existe (sección 8.27).
 
@@ -970,7 +970,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D232 | *Precisada por D234: el cupo es independiente por empresa y por tipo de operación.* *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.26).* Un excedente por destinatario en 24 horas: cuando se agota el cupo ordinario de una empresa, cada destinatario normalizado usa como máximo una emisión excedente en una ventana móvil de 24 horas, contada de forma atómica y con su correo protegido por HMAC. El excedente sigue sujeto a los límites por IP y al global por hora, y reutiliza las reglas por operación de D229. Precisa D229 |
 | D233 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.26).* Protección del token en la URL: los enlaces se envían solo por HTTPS, con un origen tomado de los dominios permitidos y nunca de un `Host` sin validar. El token no llega a `Referer`, registros, analítica ni recursos externos: la web usa `Referrer-Policy: no-referrer`, la página de confirmación no carga scripts ni recursos de terceros y la URL se limpia. Se conservan el uso único, el vencimiento, el hash y los límites de consumo de D228. Precisa D124 y D228 |
 | D234 | *Aprobada el 2026-12-16; implementada, probada por HTTP con dos empresas en una base desechable; sin migración (sección 8.26).* Excedente por empresa, destinatario y operación: el cupo excedente de correos es independiente por empresa, destinatario y tipo de operación: un correo excedente por destinatario cada 24 horas para cada tipo (registro, restablecimiento y reclamo). Los contadores usan HMAC, no guardan el correo en claro y no sustituyen el límite global de correos. Por tanto, el destinatario puede recibir hasta tres correos excedentes al día por empresa, uno por cada tipo. Precisa D229 y D232 |
-| D235 | *Aprobada el 2026-12-16; sin implementar para las cuentas que ya tienen el correo verificado; la invitación de la entrega 9 ya pide y registra las aceptaciones (sección 8.27).* Aceptación en el primer acceso central: las cuentas heredadas aceptan los términos y el aviso de tratamiento vigentes en su primer acceso central, antes de crear la sesión central o permitir el acceso al panel. Se registran la empresa, la versión y la fecha. Si ya existe una aceptación de la versión vigente, no se pide otra vez. Los textos siguen sujetos a revisión jurídica (D140, D150). Precisa D138 y D147 |
+| D235 | *Aprobada el 2026-12-16; implementada y probada en una base desechable (sección 8.27); revisión jurídica de los textos pendiente.* Aceptación en el primer acceso central: las cuentas heredadas aceptan los términos y el aviso de tratamiento vigentes en su primer acceso central, antes de crear la sesión central o permitir el acceso al panel. Se registran la empresa, la versión y la fecha. Si ya existe una aceptación de la versión vigente, no se pide otra vez. Los textos siguen sujetos a revisión jurídica (D140, D150). Precisa D138 y D147 |
 | D236 | *Aprobada el 2026-12-16; implementada en la entrega 9 y probada en una base desechable, sin ejecutar en ningún entorno (sección 8.27).* Reversión después de la aceptación: revertir la migración de una empresa cancela las invitaciones pendientes y cierra esa migración. Quien ya aceptó conserva su correo verificado, la contraseña que estableció, sus aceptaciones, sus datos y su historial. El hash de la contraseña anterior no se guarda ni se restaura. Precisa D134 y D147 |
 | D237 | *Aprobada el 2026-12-16; sin implementar: el proceso de soporte no existe (sección 8.27).* Cuentas sin correo, sesión ni factores: antes de retirar el acceso por teléfono, las cuentas sin correo, sesión ni factores pasan a revisión central (D86, D121, D129, D135). Cada caso exige la revisión y la aprobación de dos personas autorizadas distintas, y registra responsables, evidencia, motivo, decisión y fecha. No se pide documento de identidad como requisito rutinario. La cuenta no obtiene acceso central hasta completar la revisión. La retención y la designación del equipo son tareas operativas. Precisa D86, D121, D129, D135 y D147 |
 
@@ -1001,7 +1001,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 - **Parámetros obligatorios de producción** (D215 a D222): `LIMITES_CLAVE`, `CONFIAR_PROXY`, `POSTGRES_ESPERA_CONEXION_MS`, `POSTGRES_ESPERA_CONSULTA_MS`, `POSTGRES_ESPERA_RED_MS` y `LIMITES_ESPERA_OPERACION_MS`, sin valores aprobados.
 - **Destino externo de las alertas** (D211, D219): hay una interfaz, pero ningún adaptador ni destino. Hasta tenerlo, una caída de PostgreSQL puede ocultar rechazos.
 - **Lista completa antes de producción:** `preparacion-produccion.md`, con los responsables por designar.
-- **Migración de cuentas** (D134, D147): falta implementar las aceptaciones en el primer acceso central (D235) y el proceso de revisión central de las cuentas sin correo, sesión ni factores (D237). La reversión (D236) ya está implementada (sección 8.27).
+- **Migración de cuentas** (D134, D147): falta implementar el proceso de revisión central de las cuentas sin correo, sesión ni factores (D237). Las aceptaciones en el primer acceso central (D235) y la reversión (D236) ya están implementadas (sección 8.27); los textos siguen pendientes de revisión jurídica (D140, D150).
 - **Proveedor de correo** (D84, D144): no se elige en esta actualización. La implementación usa una interfaz desacoplada para configurarlo después. Bloquea producción.
 - **Soporte central** (D86, D129, D148): acceso mínimo, registro de cada recuperación y sin acceso por defecto a datos comerciales. Recomendación, no decisión: una segunda revisión interna para recuperar el acceso de una cuenta administrativa sin factores; para las cuentas sin correo, sesión ni factores, D237 ya exige dos personas autorizadas distintas. La designación concreta del equipo y los límites de evidencia y retención son tareas operativas antes de producción. D165 también le asigna los reclamos conflictivos de perfiles, con una segunda aprobación interna para revincular historiales distintos: el mecanismo existe desde D170 (permisos de operador propios, sección 8.9), pero hace falta designar al menos dos personas, una para revisar y otra para aprobar.
 - **Retención de los rechazos por teléfono** (D173): no hay plazo definido ni purga. Debe definirse antes de producción.
@@ -1287,7 +1287,7 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D237:
 - el soporte central designado, con acceso mínimo, registro de cada recuperación y límites de evidencia y retención (D86, D129, D148);
 - el periodo de retención de los rechazos por teléfono definido y su clave configurada (D173);
 - el periodo de retención de las solicitudes, la evidencia y la auditoría de separaciones, correcciones, cambios del contacto, avisos y reenvíos rechazados, definido por finalidad y con revisión jurídica (D177 a D180, D194);
-- las aceptaciones en el primer acceso central implementadas (D235) y, antes de retirar el acceso por teléfono, la revisión central de las cuentas sin correo, sesión ni factores implementada y completada (D237);
+- los textos que se aceptan en el primer acceso central (D235, implementada) revisados jurídicamente y configurados (D140, D150) y, antes de retirar el acceso por teléfono, la revisión central de las cuentas sin correo, sesión ni factores implementada y completada (D237);
 - para migrar datos reales: copia de seguridad restaurable, ensayo en un entorno aislado con datos ficticios y procedimiento de reversión probado (D147);
 - MFA activo para el Administrador de la empresa, el Administrador de tienda y la clase `desarrollador` antes de que accedan al panel nuevo (D114, D148, D152).
 
@@ -1303,7 +1303,7 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 6. **MFA administrativo** (D108, D114, D121, D129, D148, D152): passkeys, TOTP y códigos de recuperación de un solo uso, exigidos antes del panel a las cuentas administrativas. También se exige a la clase `desarrollador` (D152). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real; la recuperación por el soporte central sin factores sigue bloqueada (sección 8.6).**
 7. **Alta, restablecimiento y cambio de correo** (D100, D101, D116, D117, D122, D123, D135, D138, D145, D156, D160): invitaciones como enlace de activación, aceptaciones, restablecimiento iniciado por un administrador y cambio de correo con reautenticación y aviso al correo anterior. Al ponerlos en funcionamiento, retirar los flujos heredados y el acceso del desarrollador a ellos con controles efectivos en la API, no solo con la marca `@FlujoHeredado` (D160). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real; textos legales, proveedor de correo y variables operativas pendientes, y producción bloqueada por D140 y D150 (sección 8.7).**
 8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143, D151): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado. Reclamo de perfiles creados por la empresa con confirmación y prueba de control de un contacto verificable (D151). **Requisito previo para habilitar el registro nuevo (D161):** sustituir el enlace automático por teléfono del registro heredado de HU-12 por ese reclamo; el registro nuevo no puede usar el enlace heredado. Precisada por D164 a D169. **Implementada, salvo la resolución de los reclamos conflictivos (D165), y probada en una base desechable; dos migraciones sin aplicar en ninguna base real; producción sigue bloqueada (sección 8.8).**
-9. **Migración** (D134, D147): ensayo en un entorno aislado y migración por empresa, reversible y con comprobaciones. **Implementada y probada en una base desechable; migraciones sin aplicar y sin ejecutar en ningún entorno; faltan por implementar D235 y D237 (sección 8.27).**
+9. **Migración** (D134, D147): ensayo en un entorno aislado y migración por empresa, reversible y con comprobaciones. **Implementada y probada en una base desechable; migraciones sin aplicar y sin ejecutar en ningún entorno; falta por implementar D237 (sección 8.27).**
 10. **Google** (D109): método opcional vinculado por `sub`, con MFA para las cuentas administrativas.
 11. **Contracción** (requisito previo: resolver por revisión central las cuentas sin correo, sesión ni factores, D237): retirar el inicio de sesión por teléfono y subdominio, el JWT en `localStorage`, los límites en memoria y la gestión de contraseñas por el dueño.
 
@@ -3427,7 +3427,7 @@ Resultados: suite e2e completa, 138 suites y 3105 de 3105 pruebas; API, 155 suit
 
 ### 8.27 Estado de la entrega 9 (migración de las cuentas actuales, D134 y D147)
 
-**Estado: implementada y probada en una base desechable con datos ficticios.** No se ha ejecutado en ningún entorno. Las migraciones `20270202120000_proposito_migracion_cuenta` y `20270202130000_migracion_cuentas_empresa` **no se han aplicado** en la base de desarrollo ni en ninguna base real (D162 antes de desplegar). Los tres puntos que faltaban se aprobaron como D235 a D237; D235 y D237 **no están implementadas** (al final de la sección).
+**Estado: implementada y probada en una base desechable con datos ficticios.** No se ha ejecutado en ningún entorno. Las migraciones `20270202120000_proposito_migracion_cuenta` y `20270202130000_migracion_cuentas_empresa` **no se han aplicado** en la base de desarrollo ni en ninguna base real (D162 antes de desplegar). Los tres puntos que faltaban se aprobaron como D235 a D237; D235 y D236 están implementadas y D237 **no** (al final de la sección).
 
 #### Qué cambia para cada cuenta
 
@@ -3438,7 +3438,7 @@ La migración no mueve datos. Cada cuenta ya pertenece a una empresa; lo que le 
 | `invitable` | Activa, con un correo bien escrito y sin verificar | Recibe una invitación de 72 horas |
 | `sin_correo` | Activa, sin correo | **Bloqueada para revisión.** La persona puede agregarlo con su sesión y su contraseña (`POST /api/seguridad/perfil/correo`, de la entrega 7) |
 | `correo_no_valido` | Activa, con un correo mal escrito | Igual que la anterior |
-| `verificada` | Ya tiene el correo verificado | Nada |
+| `verificada` | Ya tiene el correo verificado | Nada. En su primer acceso central acepta los textos vigentes (D235) |
 | `inactiva` | Desactivada | Nada: no se invita ni se reactiva |
 | `pendiente_activacion` | Invitada y todavía sin activar | Nada: sigue con su propia invitación |
 
@@ -3486,7 +3486,7 @@ La migración no mueve datos. Cada cuenta ya pertenece a una empresa; lo que le 
 
 #### Procedimiento para un entorno con datos reales
 
-1. Implementar D235 y cumplir las condiciones de la sección 7.6.
+1. Configurar los textos legales ya revisados por un profesional jurídico (D140, D150, D235) y cumplir las condiciones de la sección 7.6.
 2. Comprobar el historial de migraciones (D162). Hacer la copia y probar su restauración (D214).
 3. Ensayar todo en un entorno aislado con datos ficticios.
 4. Aplicar las migraciones y asignar código a las empresas que no lo tengan (D153). Una empresa suspendida no se puede preparar.
@@ -3503,11 +3503,26 @@ Esta entrega dejó tres casos sin regla. Se aprobaron el 2026-12-16:
 
 | Decisión | Estado en el código |
 |---|---|
-| D235, aceptaciones en el primer acceso central | **Sin implementar** para quien verificó su correo sin pasar por la invitación. Hoy entra sin aceptar los textos, y `comprobar` solo lista esas cuentas |
+| D235, aceptaciones en el primer acceso central | Implementada y probada en una base desechable. Textos pendientes de revisión jurídica |
 | D236, reversión después de la aceptación | Implementada |
 | D237, revisión central sin correo, sesión ni factores | **Sin implementar.** No existen el proceso, sus permisos ni su registro |
 
-**D235.** La comprobación va en el ingreso central, antes de crear la sesión. La tabla `aceptaciones_cuenta` ya guarda empresa, finalidad, versión y fecha. Quien aceptó al usar su invitación no vuelve a aceptar la misma versión. Los textos los debe revisar un profesional jurídico (D140, D150); no hay textos definitivos.
+**D235.** Sin las aceptaciones vigentes no se crea ninguna sesión central. Usa la tabla `aceptaciones_cuenta` y las versiones `CUENTAS_TERMINOS_*` y `CUENTAS_AVISO_TRATAMIENTO_*` de la entrega 7; no necesitó migraciones.
+
+| Momento | Qué ocurre si falta una aceptación |
+|---|---|
+| Entrada sin MFA | Con la contraseña correcta responde 409 con `codigo: "aceptaciones_pendientes"` y los textos que faltan. La web los muestra y repite la entrada con `aceptaciones: { terminos, avisoTratamiento }` |
+| Entrada con MFA, o restablecimiento que abre el MFA | El ingreso pendiente informa los textos en `GET /api/seguridad/mfa/ingreso`. Se aceptan antes de ver los factores y viajan con la confirmación del factor. Sin ellas responde 409, sin guardar el factor ni gastar el código |
+| Sesión central ya abierta | Responde 401 y la sesión queda cerrada. La persona vuelve a entrar y acepta |
+| Textos sin configurar | 503 en la entrada, en el ingreso con MFA y en las sesiones abiertas. Nadie entra por el acceso central |
+
+- Solo se pide lo que falta. Si cambia la versión de un texto, se pide ese texto y se conserva el registro anterior. **Publicar una versión nueva cierra las sesiones centrales abiertas** a medida que se usan.
+- La aceptación se registra en la misma transacción que crea la sesión o confirma el factor, con la cuenta bloqueada: dos entradas simultáneas no la repiten. Guarda empresa, cuenta, finalidad, versión y fecha.
+- La creación de la sesión lo comprueba siempre, sea cual sea la ruta. Una contraseña incorrecta recibe el 401 genérico, sin textos.
+- La activación por invitación y el registro de clientes no cambiaron: quien ya aceptó ahí la versión vigente no la acepta otra vez.
+- **El acceso heredado por teléfono no pide aceptaciones**, porque no es acceso central. Sigue igual hasta retirarlo.
+
+**La revisión jurídica de los textos sigue pendiente (D140, D150):** no hay textos definitivos y las pruebas usan versiones ficticias. Sin ella no se puede habilitar producción.
 
 **D236.** Qué cambia al revertir una empresa:
 

@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
+import type { AceptacionesAcceso, TextoLegal } from '@almacenity/tipos';
 import { registrarCuentaCliente } from '../../api/compra';
+import { PasoAceptaciones } from '../../componentes/cuentas/PasoAceptaciones';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
@@ -9,6 +11,7 @@ import {
   CLASES_BOTON_TEXTO,
 } from '../../componentes/formulario/estilos';
 import { RUTA_OLVIDE_CONTRASENA } from '../../rutas/navegacion';
+import { textosPendientesDe } from '../../sesion/aceptaciones';
 import { RUTA_VERIFICACION_MFA } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
 
@@ -85,28 +88,57 @@ function FormularioEntrar({ codigoEmpresa, rutaRetorno }: PropiedadesEntrar) {
   const [contrasena, asignarContrasena] = useState('');
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
+  const [textos, asignarTextos] = useState<TextoLegal[] | null>(null);
 
-  async function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
+  async function entrar(aceptaciones?: AceptacionesAcceso) {
     asignarError(null);
     asignarEnviando(true);
     try {
-      const resultado = await iniciarSesionCentral(codigoEmpresa, correo, contrasena);
+      const resultado = await (aceptaciones
+        ? iniciarSesionCentral(codigoEmpresa, correo, contrasena, aceptaciones)
+        : iniciarSesionCentral(codigoEmpresa, correo, contrasena));
       if (resultado === 'mfa') {
         navegar(RUTA_VERIFICACION_MFA, { replace: true, state: { origen: rutaRetorno } });
       }
     } catch (motivo) {
+      const pendientes = textosPendientesDe(motivo);
+      asignarTextos(pendientes);
+      if (pendientes) {
+        asignarError(aceptaciones ? motivo : null);
+        asignarEnviando(false);
+        return;
+      }
       asignarError(motivo);
       asignarContrasena('');
       asignarEnviando(false);
     }
   }
 
+  if (textos) {
+    return (
+      <PasoAceptaciones
+        key={JSON.stringify(textos)}
+        textos={textos}
+        enviando={enviando}
+        error={error}
+        alAceptar={function (aceptaciones) {
+          void entrar(aceptaciones);
+        }}
+        alCancelar={function () {
+          asignarTextos(null);
+          asignarError(null);
+          asignarContrasena('');
+        }}
+      />
+    );
+  }
+
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={function (evento) {
-        void enviar(evento);
+        evento.preventDefault();
+        void entrar();
       }}
     >
       <CampoTexto
