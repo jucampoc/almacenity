@@ -164,10 +164,14 @@ export class LimitesCuentasService {
     this.observar(intento, fallos === FALLOS_POR_CUENTA);
   }
 
-  async registrarSolicitud(intento: IntentoCuenta, enviaCorreo: boolean): Promise<void> {
+  async registrarSolicitud(
+    intento: IntentoCuenta,
+    enviaCorreo: boolean,
+    destinatario = intento.correo,
+  ): Promise<void> {
     const { operacion, empresa, ip } = intento;
     const limite = this.umbrales[operacion].operacion;
-    if (limite === null || intento.correo === null) {
+    if (limite === null || destinatario === null) {
       throw new ServiceUnavailableException(MENSAJE_LIMITES_SIN_CONFIGURAR);
     }
     await this.exigir(intento);
@@ -178,7 +182,7 @@ export class LimitesCuentasService {
       clave: claveDeCuentas(operacion, 'operacion', empresa),
       limite,
       ventanaMs: VENTANA_FALLOS_CUENTAS_MS,
-      destinatario: normalizarCorreoCuenta(intento.correo),
+      destinatario: normalizarCorreoCuenta(destinatario),
       origen: ip,
       admiteExcedente: true,
       enviaCorreo,

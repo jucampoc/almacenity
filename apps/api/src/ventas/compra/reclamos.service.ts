@@ -155,8 +155,8 @@ export class ReclamosService {
     }
     await this.envio.exigirSinPausa();
     await this.exigirReclamo(usuario);
-    await this.limites.registrarSolicitud(intento, true);
     const correo = normalizarCorreoCuenta(solicitud.correo);
+    await this.limites.registrarSolicitud(intento, true, correo);
     const emitir = this.emitir.bind(this);
     this.tareas.lanzar('reclamo de perfil', function () {
       return emitir(usuario, correo);

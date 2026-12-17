@@ -338,8 +338,9 @@ describe('ReclamosService', function () {
     await servicio.porCorreo(usuario(), { correo: CORREO, confirmo: true }, 'ip');
     await tareas.esperar();
     expect(limites.registrarSolicitud).toHaveBeenCalledWith(
-      expect.objectContaining({ operacion: 'reclamo_perfil' }),
+      expect.objectContaining({ operacion: 'reclamo_perfil', empresa: '4', correo: 'cuenta:9' }),
       true,
+      CORREO,
     );
   });
 

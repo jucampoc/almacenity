@@ -222,6 +222,25 @@ describe('LimitesCuentasService', function () {
     await servicio.registrarSolicitud({ ...base, ip: 'otra', correo: 'ana@a.co' }, true);
   });
 
+  it('en un reclamo la capacidad cuenta el correo que recibe el código, y el límite propio, la cuenta (D234)', async function () {
+    const { servicio } = servicioConReloj({
+      LIMITES_CUENTAS_RECLAMO_PERFIL_POR_IP: '100',
+      LIMITES_CUENTAS_RECLAMO_PERFIL_POR_OPERACION: '1',
+      CORREO_CAPACIDAD_GLOBAL_POR_HORA: '100',
+      CORREO_CAPACIDAD_EXCEDENTE_POR_HORA: '50',
+    });
+    const pedir = function (cuenta: string, destinatario: string) {
+      const intento = { ...INTENTO, operacion: 'reclamo_perfil' as const, correo: cuenta };
+      return servicio.registrarSolicitud({ ...intento, ip: cuenta }, true, destinatario);
+    };
+    await pedir('cuenta:1', 'otra@a.co');
+    await pedir('cuenta:2', 'ana@a.co');
+    expect(await errorDe(pedir('cuenta:3', ' ANA@a.co'))).toBeInstanceOf(CapacidadAgotada);
+    await pedir('cuenta:5', 'beto@a.co');
+    await fallar(servicio, { ...INTENTO, operacion: 'reclamo_perfil', correo: 'cuenta:4' }, 5);
+    expect(await errorDe(pedir('cuenta:4', 'caro@a.co'))).toBeInstanceOf(DemasiadosIntentosCuenta);
+  });
+
   it('un fallo sin cuenta conocida solo cuenta por IP (D228)', async function () {
     const { servicio } = servicioConReloj({ LIMITES_CUENTAS_VERIFICACION_CORREO_POR_IP: '6' });
     const anonimo = { ...INTENTO, operacion: 'verificacion_correo' as const, correo: null };
