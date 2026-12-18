@@ -34,7 +34,10 @@ import { DisenoPlataforma } from '../paginas/plataforma/DisenoPlataforma';
 import { PaginaAvisosRevision } from '../paginas/plataforma/PaginaAvisosRevision';
 import { PaginaCorreccion } from '../paginas/plataforma/PaginaCorreccion';
 import { PaginaCorrecciones } from '../paginas/plataforma/PaginaCorrecciones';
+import { PaginaEmpresa } from '../paginas/plataforma/PaginaEmpresa';
+import { PaginaEmpresas } from '../paginas/plataforma/PaginaEmpresas';
 import { PaginaInicioPlataforma } from '../paginas/plataforma/PaginaInicioPlataforma';
+import { PaginaNuevaEmpresa } from '../paginas/plataforma/PaginaNuevaEmpresa';
 import { PaginaRechazosTelefono } from '../paginas/plataforma/PaginaRechazosTelefono';
 import { PaginaReclamo } from '../paginas/plataforma/PaginaReclamo';
 import { PaginaReclamos } from '../paginas/plataforma/PaginaReclamos';
@@ -43,6 +46,8 @@ import { PaginaSolicitud } from '../paginas/plataforma/PaginaSolicitud';
 import { PaginaSolicitudes } from '../paginas/plataforma/PaginaSolicitudes';
 import {
   RUTA_CORRECCIONES,
+  RUTA_EMPRESAS,
+  RUTA_NUEVA_EMPRESA,
   RUTA_PLATAFORMA,
   RUTA_AVISOS_REVISION,
   RUTA_RECHAZOS,
@@ -106,6 +111,9 @@ export const rutas: RouteObject[] = [
     Component: DisenoPlataforma,
     children: [
       { index: true, Component: PaginaInicioPlataforma },
+      { path: RUTA_EMPRESAS, Component: PaginaEmpresas },
+      { path: RUTA_NUEVA_EMPRESA, Component: PaginaNuevaEmpresa },
+      { path: `${RUTA_EMPRESAS}/:id`, Component: PaginaEmpresa },
       { path: RUTA_RECLAMOS, Component: PaginaReclamos },
       { path: `${RUTA_RECLAMOS}/:id`, Component: PaginaReclamo },
       { path: RUTA_CORRECCIONES, Component: PaginaCorrecciones },

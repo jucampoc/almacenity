@@ -63,6 +63,7 @@ const RUTAS_PLATAFORMA = [
   'GET /api/plataforma/correcciones-vinculo/solicitudes',
   'GET /api/plataforma/correcciones-vinculo/solicitudes/:id',
   'GET /api/plataforma/empresas',
+  'GET /api/plataforma/empresas/:id',
   'GET /api/plataforma/metricas-auditoria',
   'GET /api/plataforma/mfa',
   'GET /api/plataforma/rechazos-telefono',
@@ -501,7 +502,7 @@ describe('Separación entre plataforma y empresas (e2e)', function () {
         return texto.startsWith('GET ') && !RUTAS_SOPORTE.includes(texto);
       })) {
         const respuesta = await request(app.getHttpServer())
-          .get(ruta.slice(4))
+          .get(ruta.slice(4).replace(':id', '1'))
           .set('Host', HOST_PLATAFORMA_E2E)
           .set('Cookie', `${NOMBRE_COOKIE_SEGURA}=${completa}`)
           .expect(200);

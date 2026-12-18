@@ -12,15 +12,19 @@ import { TAMANO_ICONO } from '../../componentes/iconos';
 import { CargandoSoporte } from './CargandoSoporte';
 import { FormularioOperador, MfaOperador } from './AccesoOperador';
 import {
+  PERMISO_EMPRESAS_VER,
   PERMISO_RECHAZOS,
   PERMISO_VER,
   RUTA_AVISOS_REVISION,
   RUTA_CORRECCIONES,
+  RUTA_EMPRESAS,
   RUTA_RECHAZOS,
   RUTA_RECLAMOS,
+  TITULO_PLATAFORMA,
 } from './textos';
 
 const ENLACES = [
+  { ruta: RUTA_EMPRESAS, texto: 'Empresas', permiso: PERMISO_EMPRESAS_VER },
   { ruta: RUTA_RECLAMOS, texto: 'Reclamos', permiso: PERMISO_VER },
   { ruta: RUTA_CORRECCIONES, texto: 'Correcciones', permiso: PERMISO_VER },
   { ruta: RUTA_AVISOS_REVISION, texto: 'Avisos en revisión', permiso: PERMISO_VER },
@@ -68,7 +72,7 @@ export function DisenoPlataforma() {
 
   if (consulta.isPending) {
     return (
-      <MarcoAcceso titulo="Soporte central">
+      <MarcoAcceso titulo={TITULO_PLATAFORMA}>
         <CargandoSoporte />
       </MarcoAcceso>
     );
@@ -76,7 +80,7 @@ export function DisenoPlataforma() {
   if (consulta.isError) {
     const sinSesion = consulta.error instanceof ErrorApi && consulta.error.estado === 401;
     return (
-      <MarcoAcceso titulo="Soporte central">
+      <MarcoAcceso titulo={TITULO_PLATAFORMA}>
         {sinSesion ? (
           <FormularioOperador alEntrar={refrescar} />
         ) : (
@@ -104,8 +108,8 @@ export function DisenoPlataforma() {
     <div className="flex min-h-dvh flex-col bg-fondo">
       <header className="border-b border-borde bg-superficie">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
-          <p className="text-cuerpo-destacado font-semibold text-texto">Soporte central</p>
-          <nav aria-label="Soporte central" className="flex flex-wrap gap-1">
+          <p className="text-cuerpo-destacado font-semibold text-texto">{TITULO_PLATAFORMA}</p>
+          <nav aria-label={TITULO_PLATAFORMA} className="flex flex-wrap gap-1">
             {ENLACES.filter(function (enlace) {
               return sesion.permisos.includes(enlace.permiso);
             }).map(function (enlace) {

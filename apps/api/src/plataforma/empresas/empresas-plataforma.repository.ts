@@ -1,20 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import type {
+  EmpresaPlataforma as DatosEmpresaPlataforma,
+  EstadoOperativoEmpresa,
+} from '@almacenity/tipos';
 import { ConexionPlataformaService } from '../conexion/conexion-plataforma.service';
 
-export interface EmpresaPlataforma {
-  id: number;
-  nombre: string;
-  identificador: string;
-  subdominio: string;
-  codigoEmpresa: string | null;
-  interna: boolean;
-  activa: boolean;
-  estadoOperativo: EstadoOperativo;
-  versionEstado: number;
-  creadoEn: Date;
-}
+export type EmpresaPlataforma = Omit<DatosEmpresaPlataforma, 'creadoEn'> & { creadoEn: Date };
 
-export type EstadoOperativo = 'activa' | 'suspendida';
+export type EstadoOperativo = EstadoOperativoEmpresa;
 
 export type ResultadoCambioEstado =
   | 'cambiado'
@@ -73,7 +66,7 @@ export interface InvitacionEmitida {
 export class EmpresasPlataformaRepository {
   constructor(private readonly conexion: ConexionPlataformaService) {}
 
-  listar(): Promise<EmpresaPlataforma[]> {
+  listar(nombre: string, estado: EstadoOperativo | null): Promise<EmpresaPlataforma[]> {
     return this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<EmpresaPlataforma[]>`
         SELECT "id", "nombre", "identificador", "subdominio", "codigo_empresa" AS "codigoEmpresa",
@@ -81,6 +74,8 @@ export class EmpresasPlataformaRepository {
                "estado_operativo" AS "estadoOperativo", "version_estado" AS "versionEstado",
                "creado_en" AS "creadoEn"
         FROM public."empresas"
+        WHERE strpos(lower("nombre"), lower(${nombre}::text)) > 0
+          AND (${estado}::text IS NULL OR "estado_operativo" = ${estado}::text)
         ORDER BY "id"`;
     });
   }

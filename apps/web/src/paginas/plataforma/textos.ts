@@ -5,6 +5,7 @@ import type {
   DetalleCasoReclamo,
   EstadoCasoReclamo,
   EstadoCorreccionVinculo,
+  EstadoOperativoEmpresa,
   EstadoSolicitudSeparacion,
   ImpedimentoCorreccion,
   ImpedimentoVinculo,
@@ -24,12 +25,19 @@ export function siONo(valor: boolean): string {
 }
 
 export const RUTA_PLATAFORMA = '/plataforma';
+export const TITULO_PLATAFORMA = 'Plataforma de Almacenity';
+export const RUTA_EMPRESAS = '/plataforma/empresas';
+export const RUTA_NUEVA_EMPRESA = '/plataforma/empresas/nueva';
 export const RUTA_RECLAMOS = '/plataforma/reclamos';
 export const RUTA_CORRECCIONES = '/plataforma/correcciones-vinculo';
 export const RUTA_SOLICITUDES = '/plataforma/correcciones-vinculo/solicitudes';
 export const RUTA_REVINCULAR = '/plataforma/correcciones-vinculo/revincular';
 export const RUTA_AVISOS_REVISION = '/plataforma/avisos-en-revision';
 export const RUTA_RECHAZOS = '/plataforma/rechazos-telefono';
+export const PERMISO_EMPRESAS_VER = 'plataforma.empresas.ver';
+export const PERMISO_EMPRESAS_CREAR = 'plataforma.empresas.crear';
+export const PERMISO_EMPRESAS_SUBDOMINIO = 'plataforma.empresas.subdominio';
+export const PERMISO_EMPRESAS_SUSPENDER = 'plataforma.empresas.suspender';
 export const PERMISO_VER = 'plataforma.reclamos.ver';
 export const PERMISO_REVISAR = 'plataforma.reclamos.revisar';
 export const PERMISO_APROBAR = 'plataforma.reclamos.aprobar';
@@ -37,6 +45,16 @@ export const PERMISO_REENVIAR = 'plataforma.avisos_vinculo.reenviar';
 export const PERMISO_CERRAR = 'plataforma.avisos_vinculo.cerrar';
 export const PERMISO_REANUDAR = 'plataforma.cola_correo.reanudar';
 export const PERMISO_RECHAZOS = 'plataforma.rechazos_telefono.ver';
+
+export const TEXTO_ESTADO_EMPRESA: Record<EstadoOperativoEmpresa, string> = {
+  activa: 'Activa',
+  suspendida: 'Suspendida',
+};
+
+export const VARIANTE_ESTADO_EMPRESA: Record<EstadoOperativoEmpresa, VarianteEtiqueta> = {
+  activa: 'exito',
+  suspendida: 'advertencia',
+};
 
 export function admiteRevinculacion(caso: DetalleCasoReclamo): boolean {
   return (

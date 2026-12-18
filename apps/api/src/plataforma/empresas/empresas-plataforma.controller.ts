@@ -2,11 +2,13 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Param,
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import type { RespuestaSolicitudEnviada } from '@almacenity/tipos';
@@ -23,6 +25,7 @@ import { CambiarEstadoEmpresaDto } from './dto/cambiar-estado-empresa.dto';
 import { CambiarSubdominioDto } from './dto/cambiar-subdominio.dto';
 import { CrearEmpresaDto } from './dto/crear-empresa.dto';
 import { InvitarDuenoDto } from './dto/invitar-dueno.dto';
+import { ListarEmpresasDto } from './dto/listar-empresas.dto';
 import type { EmpresaPlataforma } from './empresas-plataforma.repository';
 import {
   EmpresasPlataformaService,
@@ -42,9 +45,17 @@ export class EmpresasPlataformaController {
   constructor(private readonly empresas: EmpresasPlataformaService) {}
 
   @PermisoPlataforma('plataforma.empresas.ver')
+  @Header('Cache-Control', 'no-store')
   @Get()
-  listar(): Promise<EmpresaPlataforma[]> {
-    return this.empresas.listar();
+  listar(@Query() filtro: ListarEmpresasDto): Promise<EmpresaPlataforma[]> {
+    return this.empresas.listar(filtro);
+  }
+
+  @PermisoPlataforma('plataforma.empresas.ver')
+  @Header('Cache-Control', 'no-store')
+  @Get(':id')
+  obtener(@Param('id', ParseIntPipe) id: number): Promise<EmpresaPlataforma> {
+    return this.empresas.obtener(id);
   }
 
   @PermisoPlataforma('plataforma.empresas.crear')

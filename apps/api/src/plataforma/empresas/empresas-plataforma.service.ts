@@ -6,7 +6,11 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { RUTA_ACTIVAR_CUENTA, type RespuestaSolicitudEnviada } from '@almacenity/tipos';
+import {
+  RUTA_ACTIVAR_CUENTA,
+  type FiltroEmpresasPlataforma,
+  type RespuestaSolicitudEnviada,
+} from '@almacenity/tipos';
 import { MENSAJE_ENLACES_NO_DISPONIBLES } from '../../seguridad/cuentas/central-cuentas.service';
 import {
   MENSAJE_EMPRESA_SIN_CODIGO,
@@ -32,6 +36,8 @@ import {
   type EmpresaPlataforma,
   type EstadoOperativo,
 } from './empresas-plataforma.repository';
+
+const ENTERO_MAXIMO = 2_147_483_647;
 
 export const MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE = 'La empresa no existe.';
 export const MENSAJE_SUBDOMINIO_INVALIDO =
@@ -276,11 +282,26 @@ export class EmpresasPlataformaService {
     }
   }
 
-  listar(): Promise<EmpresaPlataforma[]> {
+  listar(filtro: FiltroEmpresasPlataforma): Promise<EmpresaPlataforma[]> {
     const repositorio = this.repositorio;
+    const nombre = (filtro.nombre ?? '').normalize('NFC').trim();
     return disponible(function () {
-      return repositorio.listar();
+      return repositorio.listar(nombre, filtro.estado ?? null);
     });
+  }
+
+  async obtener(empresaId: number): Promise<EmpresaPlataforma> {
+    const repositorio = this.repositorio;
+    const empresa =
+      empresaId > ENTERO_MAXIMO
+        ? null
+        : await disponible(function () {
+            return repositorio.buscar(empresaId);
+          });
+    if (!empresa) {
+      throw new NotFoundException(MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
+    }
+    return empresa;
   }
 
   async cambiarSubdominio(

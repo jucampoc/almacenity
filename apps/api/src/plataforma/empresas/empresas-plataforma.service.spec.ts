@@ -367,3 +367,31 @@ describe('EmpresasPlataformaService (código de empresa)', function () {
     }
   });
 });
+
+describe('EmpresasPlataformaService (listado y ficha)', function () {
+  it('normaliza el nombre buscado y pasa el estado pedido', async function () {
+    const listar = jest.fn().mockResolvedValue([]);
+    const empresas = servicio({ listar });
+    await empresas.listar({ nombre: '  Bodega  ', estado: 'suspendida' });
+    await empresas.listar({});
+    expect(listar.mock.calls).toEqual([
+      ['Bodega', 'suspendida'],
+      ['', null],
+    ]);
+  });
+
+  it('una empresa inexistente o un identificador fuera de rango responde 404', async function () {
+    const buscar = jest.fn().mockResolvedValue(null);
+    const empresas = servicio({ buscar });
+    await expect(empresas.obtener(9)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(empresas.obtener(2_147_483_648)).rejects.toBeInstanceOf(NotFoundException);
+    expect(buscar.mock.calls).toEqual([[9]]);
+  });
+
+  it('si la base no responde, el listado y la ficha responden 503', async function () {
+    const caida = jest.fn().mockRejectedValue(new Error('sin conexión'));
+    const empresas = servicio({ listar: caida, buscar: caida });
+    await expect(empresas.listar({})).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(empresas.obtener(1)).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+});

@@ -63,6 +63,10 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (15c): lista empresas con id, nombre, identificador, activa y fecha de creación; no lee datos de negocio.',
   },
+  'GET /api/plataforma/empresas/:id': {
+    exclusion:
+      'Ruta de plataforma: muestra los mismos campos de identificación y estado del listado para una empresa; no lee datos de negocio.',
+  },
   'PATCH /api/plataforma/empresas/:id/subdominio': {
     exclusion:
       'Ruta de plataforma (15d): cambia el subdominio de una empresa con una función acotada y auditada; no lee datos de negocio.',

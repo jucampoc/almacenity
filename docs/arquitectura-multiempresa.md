@@ -2792,6 +2792,44 @@ Credenciales de base por flujo. Ningún rol tiene `BYPASSRLS` y ninguno de estos
 - OWASP, almacenamiento de contraseñas: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 - OWASP, autenticación y límites de intentos: https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
 
+### 10.2 Panel de empresas de la plataforma
+
+Implementado sobre la fase 15, sin decisiones nuevas, sin migración y sin permisos nuevos. No adelanta la fase 16.
+
+**Quién lo usa.** Un operador de plataforma (`operadores_plataforma`), con su propia sesión y MFA (15b), en `PLATAFORMA_ORIGEN`. No es el Administrador de una empresa (clase `dueno`) ni la clase `desarrollador`, que conserva solo `permisos.administrar` (D156): sus cuentas reciben 401 en estas rutas. «Administrador de plataforma» no es una clase ni un rol del sistema: es un operador con permisos `plataforma.empresas.*`, que se asignan con `operadores:aprovisionar`. Ese operador no puede tener a la vez permisos del soporte central (D170, D195).
+
+**Qué existía y qué se agregó.**
+
+| Operación | Ruta | Permiso | Estado |
+|---|---|---|---|
+| Listar empresas | `GET /api/plataforma/empresas` | `plataforma.empresas.ver` | Existía (15c). Ahora admite `nombre` y `estado` |
+| Ver una empresa | `GET /api/plataforma/empresas/:id` | `plataforma.empresas.ver` | Nueva |
+| Crear una empresa | `POST /api/plataforma/empresas` | `plataforma.empresas.crear` | Existía (15e); ahora con interfaz |
+| Invitar al primer Administrador | `POST …/:id/invitaciones` | `plataforma.empresas.crear` | Existía (D116); ahora con interfaz |
+| Asignar el código pendiente | `PATCH …/:id/codigo` | `plataforma.empresas.crear` | Existía (D133, D146); ahora con interfaz |
+| Cambiar el subdominio | `PATCH …/:id/subdominio` | `plataforma.empresas.subdominio` | Existía (D19); ahora con interfaz |
+| Suspender y reactivar | `POST …/:id/suspender` y `…/:id/reactivar` | `plataforma.empresas.suspender` | Existía (15h); ahora con interfaz |
+
+**API.**
+- `nombre` (hasta 80 caracteres) busca por coincidencia parcial sin distinguir mayúsculas; sí distingue tildes. `%` y `_` se tratan como texto. `estado` es `activa` o `suspendida`, el estado operativo de D20. Otro valor o un parámetro desconocido responde 400.
+- El listado sigue siendo un arreglo completo, ordenado por `id`.
+- La ficha devuelve los mismos campos del listado: identificación, publicación, estado, versión y fecha de creación. Una empresa inexistente responde 404. Las dos lecturas llevan `Cache-Control: no-store`.
+- El rol de base de la plataforma sigue leyendo solo `empresas` y `operadores_plataforma`.
+
+**Web.** `/plataforma/empresas` (tarjetas con búsqueda, filtro y 24 por página), `/plataforma/empresas/:id` y `/plataforma/empresas/nueva`. Cada acción aparece solo con su permiso; la autorización la decide la API. La empresa interna no ofrece suspensión ni invitación. Un cambio de estado exige motivo y usa versión e idempotencia: un reintento tras un fallo de red conserva la clave, y un 409 recarga el estado y borra el motivo. El encabezado y el acceso de `/plataforma` pasan de «Soporte central» a «Plataforma de Almacenity», porque ya no son solo del soporte.
+
+**Bloqueado: datos internos de una empresa.** El panel no muestra pedidos, clientes, productos, facturas, usuarios ni totales. D6 solo los permite con un acceso de soporte temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño y auditado en `accesos_soporte`, y nada de eso existe (fase 16). Antes de implementarlo falta decidir la duración de esas sesiones (pendiente en la sección 14) y diseñar cómo aprueba el Administrador de la empresa, qué datos abarca cada acceso y el acceso de emergencia.
+
+**Límites.**
+- Muestra todas las empresas registradas, no solo las que pagan: no hay planes, contratos ni suscripciones (fases 18 a 20), así que tampoco hay filtro por plan ni por pago.
+- No hay estado «cancelada» (fase 21), ni rutas para renombrar una empresa, publicarla o retirarla, ni para consultar los eventos de suspensión.
+- La API no informa si una empresa ya tiene Administrador: invitar responde 409 en ese caso.
+- Suspender, cambiar el subdominio, crear e invitar exigen sesión con MFA, pero no una reautenticación reciente como las decisiones del soporte central. Exigirla sería una decisión nueva.
+
+**Pruebas.** E2E `test/panel-empresas-plataforma.e2e-spec.ts` (búsqueda, filtro, validación, ficha, aislamiento entre empresas, permisos con llamadas directas, MFA y cuentas de empresa), `separacion-plataforma` y el inventario de rutas actualizados; unitarias del servicio; web `empresas.test.tsx`. Sin revisión visual.
+
+**Resultados (2026-12-18, PostgreSQL desechable con datos ficticios).** E2E: 147 suites y 3339 pruebas. Unitarias de la API: 166 y 2530. Web: 150 archivos y 2186 pruebas. Compilación, lint, tipos y formato sin errores.
+
 ## 11. Migración de la bodega actual
 
 - Se crea `empresas` con una fila para la bodega actual.

@@ -227,14 +227,12 @@ describe('Soporte central', function () {
     expect(await screen.findByText('No hay casos con este filtro.')).toBeInTheDocument();
   });
 
-  it('una cuenta sin permisos de soporte no ve secciones', async function () {
-    vi.mocked(soporte.obtenerSesionOperador).mockResolvedValue(
-      sesionCon(['plataforma.empresas.ver']),
-    );
+  it('una cuenta sin permisos no ve secciones', async function () {
+    vi.mocked(soporte.obtenerSesionOperador).mockResolvedValue(sesionCon([]));
     renderizar('/plataforma');
 
     expect(
-      await screen.findByText('Tu cuenta de operador no tiene funciones de soporte.'),
+      await screen.findByText('Tu cuenta de operador no tiene funciones asignadas.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Reclamos' })).not.toBeInTheDocument();
   });
